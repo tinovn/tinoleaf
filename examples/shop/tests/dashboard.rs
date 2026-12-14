@@ -88,6 +88,7 @@ async fn the_numbers_compare_this_month_with_the_last(app: Application) {
     assert_eq!(revenue["value"], 700_000);
     assert_eq!(revenue["badge"]["label"], "+100,0%");
     assert_eq!(revenue["badge"]["color"], "success");
+    assert_eq!(revenue["description"], "so với cùng kỳ tháng trước");
 
     let orders = stat("Đơn hàng");
     assert_eq!(orders["value"], 3);
