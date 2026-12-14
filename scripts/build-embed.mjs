@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // pnpm build:embed — build renderer/ and put the bundle into crates/tinoleaf-react/dist/, which the crate
-// embeds with laravel::embed!("dist") and every Tinoleaf server serves under /vendor/tinoleaf/.
+// embeds with laravel::embed!("dist"), and the same bytes into go/dist/, which the Go module embeds with
+// //go:embed dist (Go cannot embed files outside its module folder). Every Tinoleaf server serves them
+// under /vendor/tinoleaf/.
 // dist/BUILD.txt says what was built: versions, the source commit, sizes. Commit the renderer change first,
 // then run this on linuxtest (CI builds there too, and scripts/check-dist.mjs compares byte for byte):
-//   …/shared/tools/agy-rgen.sh 'TINOLEAF_SOURCE=<commit> pnpm build:embed' crates/tinoleaf-react/dist
+//   …/shared/tools/agy-rgen.sh 'TINOLEAF_SOURCE=<commit> pnpm build:embed' crates/tinoleaf-react/dist go/dist
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -13,6 +15,8 @@ import { gzipSync } from "node:zlib";
 
 export const root = fileURLToPath(new URL("..", import.meta.url));
 export const distDir = join(root, "crates/tinoleaf-react/dist");
+/** The Go module's copy of distDir, byte for byte. */
+export const goDistDir = join(root, "go/dist");
 const rendererDir = join(root, "renderer");
 /** tinoleaf.js after gzip, in bytes (plan tds-04 P6). */
 const JS_GZIP_BUDGET = 250_000;
@@ -76,7 +80,9 @@ export function buildInto(outDir) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = join(rendererDir, "dist");
   buildInto(out);
-  rmSync(distDir, { recursive: true, force: true });
-  cpSync(out, distDir, { recursive: true });
+  for (const dir of [distDir, goDistDir]) {
+    rmSync(dir, { recursive: true, force: true });
+    cpSync(out, dir, { recursive: true });
+  }
   process.stdout.write(readFileSync(join(distDir, "BUILD.txt"), "utf8"));
 }
