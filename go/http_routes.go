@@ -50,6 +50,7 @@ func (p *Panel[U]) register(app *laravel.Registrar) error {
 					api.Delete("/_records/{resource}/{key}", p.destroyIn).Name(name + "records.destroy")
 					api.Post("/_action/{resource}/{action}", p.actionOn).Name(name + "action")
 					api.Get("/_options/{resource}/{name}", p.optionsOf).Name(name + "options")
+					api.Get("/_widgets/{id}", p.widgetData).Name(name + "widgets")
 				})
 			})
 			panel.Get("", p.shell).Name(name + "home")

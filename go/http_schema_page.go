@@ -29,6 +29,11 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 	switch {
 	case q.Page == "":
 		page.Page = schema.PageMeta{Kind: schema.PageKindDashboard, Title: textDashboard.in(p.locale)}
+		widgets, err := p.visibleWidgets(r, user)
+		if err != nil {
+			return web.Fail(err)
+		}
+		page.Widgets = widgets
 	case len(segments) == 1 || len(segments) == 2 && segments[1] == "create":
 		res := p.findResource(segments[0])
 		if res == nil {

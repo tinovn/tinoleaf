@@ -104,7 +104,20 @@ func productsResource() *tinoleaf.Resource[Product, User] {
 // shop seeds three categories (the third outside the category resource's Query) and products.
 func shop(t *testing.T) (*laraveltest.Client, *laraveltest.Client) {
 	t.Helper()
-	c := newApp(t, shopPanel(true).Resource(productsResource()))
+	return shopWith(t, nil)
+}
+
+// shopWith is shop with dashboard widgets built on the products resource of the panel.
+func shopWith(t *testing.T, widgets func(products *tinoleaf.Resource[Product, User]) []tinoleaf.Widget[User]) (*laraveltest.Client, *laraveltest.Client) {
+	t.Helper()
+	products := productsResource()
+	panel := shopPanel(true).Resource(products)
+	if widgets != nil {
+		for _, w := range widgets(products) {
+			panel.Widget(w)
+		}
+	}
+	c := newApp(t, panel)
 	ctx := c.Context()
 	for _, name := range []string{"Bánh kem", "Bánh mì", "Kín"} {
 		if err := model.Create(ctx, &Category{Name: name}); err != nil {
