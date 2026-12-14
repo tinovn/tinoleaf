@@ -1,7 +1,9 @@
 package tinoleaf_test
 
 import (
+	"context"
 	json "encoding/json/v2"
+	"errors"
 	"strconv"
 	"strings"
 	"testing"
@@ -32,16 +34,15 @@ func TestRecordShowsOnlyFormFields(t *testing.T) {
 	a.Get("/admin/_records/products/99").AssertNotFound()
 	a.Get("/admin/_records/categories/2").AssertForbidden() // CanView refuses
 	// Without CanViewAny, nothing tells which keys exist.
-	clerk := c.ActingAs(makeUser(t, c, "clerk@example.vn", false, false))
-	clerk.Get("/admin/_records/products/1").AssertForbidden()
-	clerk.Get("/admin/_records/products/99").AssertForbidden()
+	s := staff(t, c)
+	s.Get("/admin/_records/products/1").AssertForbidden()
+	s.Get("/admin/_records/products/99").AssertForbidden()
 }
 
 func TestCreateChecksPermissionThenInputThenScope(t *testing.T) {
 	c, a := shop(t)
-	clerk := c.ActingAs(makeUser(t, c, "clerk@example.vn", false, false))
 	// 403 before 422: a user who may not create learns nothing from validation.
-	clerk.PostJSON("/admin/_records/products", map[string]any{}).AssertForbidden()
+	staff(t, c).PostJSON("/admin/_records/products", map[string]any{}).AssertForbidden()
 
 	res := a.PostJSON("/admin/_records/products", map[string]any{"price": 1}).AssertStatus(422)
 	assertSchema(t, "ValidationError", res.Body)
@@ -66,6 +67,7 @@ func TestCreateChecksPermissionThenInputThenScope(t *testing.T) {
 func TestUpdateChecksTheRecordThenPermission(t *testing.T) {
 	c, a := shop(t)
 	a.PatchJSON("/admin/_records/products/5", map[string]any{"name": "x"}).AssertNotFound()
+	staff(t, c).PatchJSON("/admin/_records/products/2", map[string]any{"name": ""}).AssertForbidden()
 	// CanUpdate refuses product 1 (price 390000): 403 before validation.
 	a.PatchJSON("/admin/_records/products/1", map[string]any{"name": ""}).AssertForbidden()
 
@@ -91,6 +93,8 @@ func TestUpdateChecksTheRecordThenPermission(t *testing.T) {
 func TestDeleteAndBulkDelete(t *testing.T) {
 	c, a := shop(t)
 	a.DeleteJSON("/admin/_records/products/1").AssertForbidden() // visible: CanDelete refuses
+	staffer := staff(t, c)
+	staffer.DeleteJSON("/admin/_records/products/3").AssertForbidden()
 	a.DeleteJSON("/admin/_records/products/5").AssertNotFound()
 	a.DeleteJSON("/admin/_records/products/3").AssertNoContent()
 
@@ -123,8 +127,7 @@ func TestDeleteAndBulkDelete(t *testing.T) {
 	if n, _ := model.Query[Product]().Count(c.Context()); n != 3 {
 		t.Errorf("products left: %d", n)
 	}
-	clerk := c.ActingAs(makeUser(t, c, "clerk@example.vn", false, false))
-	clerk.PostJSON("/admin/_action/products/bulk_delete", map[string]any{"ids": []string{"1"}}).AssertForbidden()
+	staffer.PostJSON("/admin/_action/products/bulk_delete", map[string]any{"ids": []string{"1"}}).AssertForbidden()
 }
 
 func TestOptions(t *testing.T) {
@@ -139,6 +142,32 @@ func TestOptions(t *testing.T) {
 	a.Get("/admin/_options/products/category_id?record=5").AssertNotFound()
 	a.Get("/admin/_options/products/name").AssertNotFound()
 	a.Get("/admin/_options/products/category_id?q=" + strings.Repeat("a", 101)).AssertStatus(422)
-	clerk := c.ActingAs(makeUser(t, c, "clerk@example.vn", false, false))
-	clerk.Get("/admin/_options/products/category_id").AssertForbidden()
+	staff(t, c).Get("/admin/_options/products/category_id").AssertForbidden()
+}
+
+func TestBulkDeleteFailingHalfwayDeletesNothing(t *testing.T) {
+	r := productsResource()
+	r.Delete = func(ctx context.Context, _ *User, p *Product) error {
+		if p.ID == 4 {
+			return errors.New("the bakery still sells it")
+		}
+		return model.Delete(ctx, p)
+	}
+	c := newApp(t, shopPanel(true).Resource(r))
+	ctx := c.Context()
+	for _, name := range []string{"Bánh kem", "Bánh mì"} {
+		if err := model.Create(ctx, &Category{Name: name}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, p := range []Product{{Name: "Một", SKU: "A", CategoryID: 1}, {Name: "Hai", SKU: "B", CategoryID: 1}, {Name: "Ba", SKU: "C", CategoryID: 2}, {Name: "Bốn", SKU: "D", CategoryID: 2}} {
+		if err := model.Create(ctx, &p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a := c.ActingAs(makeUser(t, c, "admin@example.vn", true, false))
+	a.PostJSON("/admin/_action/products/bulk_delete", map[string]any{"ids": []string{"3", "4"}}).AssertStatus(500)
+	if n, _ := model.Query[Product]().Count(ctx); n != 4 {
+		t.Errorf("products left after a failed batch: %d", n)
+	}
 }

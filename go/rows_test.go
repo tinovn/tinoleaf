@@ -93,10 +93,10 @@ func productsResource() *tinoleaf.Resource[Product, User] {
 		CanViewAny: isAdmin, CanCreate: isAdmin,
 		CanView: func(*Product) auth.Ability[User] { return isAdmin },
 		CanUpdate: func(p *Product) auth.Ability[User] {
-			return func(context.Context, *User) error { return auth.Allow(p.Price < 100000) }
+			return func(_ context.Context, u *User) error { return auth.Allow(p.Price < 100000 && u.Email != staffEmail) }
 		},
 		CanDelete: func(p *Product) auth.Ability[User] {
-			return func(context.Context, *User) error { return auth.Allow(!p.Visible) }
+			return func(_ context.Context, u *User) error { return auth.Allow(!p.Visible && u.Email != staffEmail) }
 		},
 	}
 }
@@ -173,11 +173,18 @@ func TestRowsProjectTheDeclaredColumns(t *testing.T) {
 }
 
 func TestSearchIgnoresMarksAndCase(t *testing.T) {
-	_, a := shop(t)
+	c, a := shop(t)
+	nfd := "Ba\u0301nh mi\u0300 que" // stored decomposed
+	if err := model.Create(c.Context(), &Product{Name: nfd, SKU: "BM-0300", CategoryID: 2, Price: 5000}); err != nil {
+		t.Fatal(err)
+	}
 	for _, registered := range []bool{true, false} { // tinoleaf_fold, then nested replace()
 		foldsql.Registered.Store(registered)
 		if got := names(rowsOf(t, a, "q="+url.QueryEscape("banh kem"))); got != `"BÁNH KEM ĐẶC BIỆT","Bánh kem dâu 20 cm"` {
 			t.Errorf("registered=%v: %s", registered, got)
+		}
+		if got := names(rowsOf(t, a, "q="+url.QueryEscape("bánh MÌ"))); got != `"`+nfd+`","Bánh mì bơ tỏi"` {
+			t.Errorf("registered=%v: NFD: %s", registered, got)
 		}
 		if got := names(rowsOf(t, a, "q="+url.QueryEscape("DAC biet"))); got != `"BÁNH KEM ĐẶC BIỆT"` {
 			t.Errorf("registered=%v: %s", registered, got)
@@ -236,7 +243,14 @@ func TestRowsSortFilterAndPage(t *testing.T) {
 
 func TestRowsNeedViewAny(t *testing.T) {
 	c, a := shop(t)
+	staff(t, c).Get("/admin/_rows/products").AssertForbidden()
 	a.Get("/admin/_rows/secrets").AssertForbidden()
 	a.Get("/admin/_rows/nothing").AssertNotFound()
 	c.Get("/admin/_rows/products").AssertUnauthorized()
+}
+
+// staff signs in an admin who passes the panel gate but has no permission on the test resources.
+func staff(t *testing.T, c *laraveltest.Client) *laraveltest.Client {
+	t.Helper()
+	return c.ActingAs(makeUser(t, c, staffEmail, true, false))
 }

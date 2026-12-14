@@ -28,7 +28,11 @@ type categoryInput struct {
 	Name string `json:"name"`
 }
 
-func isAdmin(_ context.Context, u *User) error { return auth.Allow(u.IsAdmin) }
+// staffEmail is an admin who may open the panel but holds no permission on the test resources, so tests
+// reach the resource policies past the panel gate.
+const staffEmail = "staff@example.vn"
+
+func isAdmin(_ context.Context, u *User) error { return auth.Allow(u.IsAdmin && u.Email != staffEmail) }
 
 func categoriesResource(create bool) *tinoleaf.Resource[Category, User] {
 	r := &tinoleaf.Resource[Category, User]{
