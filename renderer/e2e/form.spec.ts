@@ -47,9 +47,14 @@ test.describe.serial("product create and edit forms", () => {
       await expect(name).toBeVisible();
       await sku.fill("BK-0142");
 
-      // Relationship combobox: filter without accents then pick a category.
+      // Relationship combobox: query _options?q= without accents then pick a category.
       await category.click();
+      const filteredOptions = page.waitForResponse((res) => {
+        const u = new URL(res.url());
+        return u.pathname === "/admin/_options/products/category_id" && u.searchParams.get("q") === "banh";
+      });
       await category.fill("banh");
+      expect((await filteredOptions).status()).toBe(200);
       await page.getByRole("option", { name: "Bánh kem" }).click();
       await expect(category).toHaveValue("Bánh kem");
 

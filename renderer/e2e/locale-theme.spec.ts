@@ -82,7 +82,7 @@ test.describe.serial("signed-in locale, theme, narrow screen, and sign-out", () 
     await context.close();
   });
 
-  test("switching to English from the account menu updates texts and money without reload, survives reload, and switches back", async () => {
+  test("switching to English from the topbar updates texts and money without reload, survives reload, and switches back", async () => {
     const page = await context.newPage();
     try {
       await page.goto("/admin/products?q=BK-0142");
@@ -91,8 +91,7 @@ test.describe.serial("signed-in locale, theme, narrow screen, and sign-out", () 
       await expect(table.getByRole("row", { name: /Bánh kem dâu 20 cm/ })).toContainText("390.000");
 
       await markDocument(page, 2);
-      await page.getByRole("button", { name: /^Tài khoản/ }).click();
-      await page.getByRole("menuitemradio", { name: "English" }).click();
+      await page.getByRole("tablist", { name: "Ngôn ngữ" }).getByRole("tab", { name: "English" }).click();
       await expectSameDocument(page, 2);
       await expect(page.locator("html")).toHaveAttribute("lang", "en");
 
@@ -112,10 +111,9 @@ test.describe.serial("signed-in locale, theme, narrow screen, and sign-out", () 
       await expect(page.locator("html")).toHaveAttribute("lang", "en");
       await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
 
-      // Switch back to Vietnamese from the account menu.
+      // Switch back to Vietnamese from the topbar.
       await markDocument(page, 3);
-      await page.getByRole("button", { name: /^Account/ }).click();
-      await page.getByRole("menuitemradio", { name: "Tiếng Việt" }).click();
+      await page.getByRole("tablist", { name: "Language" }).getByRole("tab", { name: "Tiếng Việt" }).click();
       await expectSameDocument(page, 3);
       await expect(page.locator("html")).toHaveAttribute("lang", "vi");
       await expect(page.getByRole("button", { name: "Lưu" })).toBeVisible();
@@ -182,6 +180,14 @@ test.describe.serial("signed-in locale, theme, narrow screen, and sign-out", () 
       await expect(categoriesTable).not.toHaveAttribute("aria-busy", "true");
       await expect(categoriesTable.locator("tbody tr").first()).toBeVisible();
       await expectNoSideScroll(page, "danh sách danh mục 390px");
+
+      // Below 768 px Topbar.locale moves the language switch into the account menu.
+      await page.getByRole("button", { name: /^Tài khoản/ }).click();
+      await page.getByRole("menuitemradio", { name: "English" }).click();
+      await expect(page.locator("html")).toHaveAttribute("lang", "en");
+      await page.getByRole("button", { name: /^Account/ }).click();
+      await page.getByRole("menuitemradio", { name: "Tiếng Việt" }).click();
+      await expect(page.locator("html")).toHaveAttribute("lang", "vi");
     } finally {
       await page.close();
     }
