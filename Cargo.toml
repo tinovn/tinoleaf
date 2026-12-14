@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*", "examples/shop"]
 
 [workspace.package]
 version = "0.1.0"
@@ -22,3 +22,4 @@ tokio = "1"
 tracing = "0.1"
 trybuild = "1"
 tinoleaf = { path = "crates/tinoleaf" }
+tinoleaf-react = { path = "crates/tinoleaf-react" }

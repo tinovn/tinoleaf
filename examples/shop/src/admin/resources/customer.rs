@@ -1,0 +1,151 @@
+//! Resource Tinoleaf cho `Customer`, sinh bởi `make:tinoleaf-resource --generate` rồi sửa tay: nhãn tiếng
+//! Việt, hạng khách thành nhãn màu và ô chọn.
+//!
+//! Không đưa vào bảng, form và input (thêm tay nếu chắc chắn):
+//! - `id`: app tự đặt
+//! - `created_at`: app tự đặt
+//! - `updated_at`: app tự đặt
+
+use laravel::db::Builder;
+use laravel::model::{create, update};
+use laravel::validation::Sometimes;
+use tinoleaf::prelude::*;
+
+use crate::models::{Customer, User};
+use crate::policies::CustomerPolicy;
+
+pub struct CustomerResource;
+
+/// Hạng khách: giá trị lưu, nhãn, màu.
+const TIERS: [(&str, &str, Color); 3] = [
+    ("vip", "Thân thiết", Color::Success),
+    ("new", "Mới", Color::Info),
+    ("regular", "Thường", Color::Neutral),
+];
+
+fn tier_choices() -> impl Iterator<Item = (&'static str, &'static str)> {
+    TIERS.iter().map(|(value, label, _)| (*value, *label))
+}
+
+impl Resource for CustomerResource {
+    type Model = Customer;
+    type User = User;
+    type CreateInput = CustomerCreateInput;
+    type UpdateInput = CustomerUpdateInput;
+
+    const SLUG: &'static str = "customers";
+    const ICON: Icon = Icon::Users;
+
+    fn label() -> &'static str {
+        "khách hàng"
+    }
+
+    fn plural_label() -> &'static str {
+        "Khách hàng"
+    }
+
+    fn table(table: Table<Customer>) -> Table<Customer> {
+        let tier = TIERS.iter().fold(
+            BadgeColumn::make(Customer::tier).label("Hạng"),
+            |column, (value, label, color)| column.option(*value, *label, *color),
+        );
+        table
+            .column(
+                TextColumn::make(Customer::name)
+                    .label("Khách")
+                    .description(Customer::email)
+                    .searchable()
+                    .sortable(),
+            )
+            .column(tier)
+            .filter(
+                SelectFilter::make(Customer::tier)
+                    .label("Hạng")
+                    .options(tier_choices())
+                    .chips(),
+            )
+            .default_sort(Customer::name, SortDirection::Asc)
+            .action(EditAction)
+            .action(DeleteAction)
+            .bulk_action(BulkDeleteAction)
+    }
+
+    fn form(form: Form<Customer>) -> Form<Customer> {
+        form.field(TextInput::make(Customer::name).label("Tên").required())
+            .field(TextInput::make(Customer::email).label("Email").email().required())
+            .field(TextInput::make(Customer::phone).label("Điện thoại").tel())
+            .field(
+                Select::make(Customer::tier)
+                    .label("Hạng")
+                    .options(tier_choices())
+                    .required(),
+            )
+    }
+
+    fn query(_user: &User) -> Builder<Customer> {
+        // Mọi khách, cho ai qua được CustomerPolicy.
+        Customer::query()
+    }
+
+    fn can_view_any(user: &User) -> bool {
+        CustomerPolicy::view_any(user)
+    }
+
+    fn can_view(user: &User, record: &Customer) -> bool {
+        CustomerPolicy::view(user, record)
+    }
+
+    fn can_create(user: &User) -> bool {
+        CustomerPolicy::create(user)
+    }
+
+    fn can_update(user: &User, record: &Customer) -> bool {
+        CustomerPolicy::update(user, record)
+    }
+
+    fn can_delete(user: &User, record: &Customer) -> bool {
+        CustomerPolicy::delete(user, record)
+    }
+
+    async fn create(input: CustomerCreateInput) -> laravel::Result<Customer> {
+        create!(Customer { ..input }).await
+    }
+
+    async fn update(mut record: Customer, input: CustomerUpdateInput) -> laravel::Result<Customer> {
+        update!(record { ..input }).await?;
+        Ok(record)
+    }
+
+    async fn delete(record: Customer) -> laravel::Result<()> {
+        record.delete().await?;
+        Ok(())
+    }
+}
+
+/// Trường khi tạo: chỉ những trường này được ghi.
+#[laravel::input(fills = Customer)]
+#[validate(authenticated)]
+pub struct CustomerCreateInput {
+    #[validate(required, max_length(255))]
+    pub name: String,
+    #[validate(required, max_length(255), email, unique(Customer::email))]
+    pub email: String,
+    #[validate(max_length(255))]
+    pub phone: Option<String>,
+    #[validate(required, one_of("vip", "new", "regular"))]
+    pub tier: String,
+}
+
+/// Trường khi sửa: trường không gửi lên thì giữ nguyên.
+#[laravel::input(fills = Customer)]
+#[validate(authenticated)]
+pub struct CustomerUpdateInput {
+    #[validate(required, max_length(255))]
+    pub name: Sometimes<String>,
+    #[validate(required, max_length(255), email, unique(Customer::email, ignore = route("key")))]
+    pub email: Sometimes<String>,
+    #[validate(max_length(255))]
+    pub phone: Sometimes<Option<String>>,
+    #[validate(required, one_of("vip", "new", "regular"))]
+    pub tier: Sometimes<String>,
+}
