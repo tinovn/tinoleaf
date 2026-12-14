@@ -16,7 +16,7 @@ export function formatMoney(amount: number, currency: string, locale: Locale, de
   const value = decimals > 0 ? amount / 10 ** decimals : amount;
   if (currency === "VND") {
     const digits = formatNumber(value, locale, decimals);
-    return locale === "vi" ? `${digits} đ` : `${digits} VND`;
+    return locale === "vi" ? `${digits}\u00a0đ` : `${digits}\u00a0VND`;
   }
   return value.toLocaleString(INTL[locale], {
     style: "currency",
