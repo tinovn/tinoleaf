@@ -5,6 +5,7 @@ use laravel::auth::{Auth, Authenticatable};
 use laravel::container::Inject;
 use laravel::http::{Json, Request};
 
+use super::support::{forbidden, not_found};
 use crate::i18n::Text;
 use crate::panel::Panel;
 use crate::schema::{BulkAction, Can, Icon, NavGroup, NavItem, Page, PageKind, PageMeta, RowAction};
@@ -93,6 +94,26 @@ pub(crate) async fn show<U: Authenticatable>(
                 )
             }
         }
+        [slug, key, "edit"] => {
+            let resource = panel.find_resource(slug).ok_or_else(not_found)?;
+            let (row, title) = resource.viewable(&user, key).await?;
+            let meta = resource.meta();
+            (
+                PageMeta {
+                    kind: PageKind::Edit,
+                    title,
+                    resource: Some(meta),
+                    record_key: Some((*key).to_owned()),
+                    can: Can {
+                        create: false,
+                        update: row.update,
+                        delete: row.delete,
+                    },
+                },
+                None,
+                Some(resource.form().schema),
+            )
+        }
         _ => return Err(not_found()),
     };
     Ok(Json(Page {
@@ -141,12 +162,4 @@ pub(crate) async fn navigation<U: Authenticatable>(panel: &Panel<U>, user: &U) -
         }
     }
     Ok(groups)
-}
-
-fn not_found() -> laravel::Error {
-    laravel::abort_with(404, "Not Found")
-}
-
-fn forbidden() -> laravel::Error {
-    laravel::abort_with(403, "This action is unauthorized.")
 }

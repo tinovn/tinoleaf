@@ -7,8 +7,8 @@ use super::{FieldBase, FormField, field_options};
 use crate::schema::FieldKind;
 use crate::value::IntegerValue;
 
-/// An amount of money: `MoneyInput::make(Product::price).min(0)`, in VND unless `currency(..)` says
-/// otherwise.
+/// An amount of money: `MoneyInput::make(Product::price)`, in VND unless `currency(..)` says otherwise,
+/// and at least 0 unless `min(..)` says otherwise.
 #[derive(Clone, Debug)]
 pub struct MoneyInput<M> {
     base: FieldBase,
@@ -28,7 +28,7 @@ impl<M: Model> MoneyInput<M> {
             base: FieldBase::new(column.name()),
             currency: "VND".to_owned(),
             decimals: None,
-            min: None,
+            min: Some(0),
             max: None,
             model: PhantomData,
         }
@@ -48,7 +48,8 @@ impl<M: Model> MoneyInput<M> {
         self
     }
 
-    /// Smallest value the field takes, in the stored unit; keep it equal to the input type's rule.
+    /// Smallest value the field takes, in the stored unit (default 0); keep it equal to the input type's
+    /// rule.
     #[must_use]
     pub fn min(mut self, min: i64) -> Self {
         self.min = Some(min);

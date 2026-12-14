@@ -1,6 +1,7 @@
 //! A small app for the HTTP tests: users with a role and a lock flag, products and categories, one panel.
-//! Roles: `admin` uses the panel and every resource; `viewer` uses the panel and lists products only;
-//! `customer` may not use the panel.
+//! Roles: `admin` uses the panel and every resource; `viewer` lists products and views the visible ones,
+//! writes nothing and cannot list categories; `staff` sees only its own products (`query(user)`), creates
+//! and edits them, deletes only hidden ones, and lists categories; `customer` may not use the panel.
 
 #![allow(dead_code, reason = "each test file uses a part of the app")]
 
@@ -8,9 +9,10 @@ use laravel::auth::{Authenticatable, RememberToken};
 use laravel::db::Builder;
 use laravel::foundation::ApplicationBuilder;
 use laravel::hash::PasswordHash;
-use laravel::model::{self, Faker, IntoCreate, create, factory, model};
+use laravel::model::{self, Faker, IntoCreate, create, factory, model, update};
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
+use laravel::validation::Sometimes;
 use serde_json::Value;
 use tinoleaf::prelude::*;
 use tinoleaf::{Renderer, TinoleafServiceProvider};
@@ -67,8 +69,57 @@ pub struct Product {
     pub sku: String,
     pub category_id: u64,
     pub price: i64,
+    pub visible: bool,
+    pub owner_id: Option<u64>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+}
+
+pub async fn category(name: &str) -> Category {
+    create!(Category { name: name }).await.expect("category")
+}
+
+/// A product of `category`, owned by `owner` when given.
+pub async fn product(name: &str, sku: &str, category: &Category, owner: Option<&User>, visible: bool) -> Product {
+    create!(Product {
+        name: name,
+        sku: sku,
+        category_id: category.id,
+        price: 100_000,
+        visible: visible,
+        owner_id: owner.map(|owner| owner.id),
+    })
+    .await
+    .expect("product")
+}
+
+#[laravel::input(fills = Product)]
+#[validate(authenticated)]
+pub struct NewProduct {
+    #[validate(required.message("Nhập tên sản phẩm."), max_length(120).message("Tên sản phẩm tối đa 120 ký tự."))]
+    pub name: String,
+    #[validate(required.message("Nhập mã sản phẩm."), unique(Product::sku).message("Mã sản phẩm đã có."))]
+    pub sku: String,
+    #[validate(required, exists(Category::id))]
+    pub category_id: u64,
+    #[validate(min_value(0))]
+    pub price: i64,
+    #[serde(default)]
+    pub visible: bool,
+}
+
+#[laravel::input(fills = Product)]
+#[validate(authenticated)]
+pub struct EditProduct {
+    #[validate(required.message("Nhập tên sản phẩm."), max_length(120).message("Tên sản phẩm tối đa 120 ký tự."))]
+    pub name: Sometimes<String>,
+    #[validate(required, unique(Product::sku, ignore = route("key")).message("Mã sản phẩm đã có."))]
+    pub sku: Sometimes<String>,
+    #[validate(required, exists(Category::id))]
+    pub category_id: Sometimes<u64>,
+    #[validate(min_value(0))]
+    pub price: Sometimes<i64>,
+    pub visible: Sometimes<bool>,
 }
 
 #[laravel::input]
@@ -82,8 +133,12 @@ fn is_admin(user: &User) -> bool {
     user.role == "admin"
 }
 
+fn is_staff(user: &User) -> bool {
+    user.role == "staff"
+}
+
 pub fn can_use_panel(user: &User) -> bool {
-    user.role == "admin" || user.role == "viewer"
+    matches!(user.role.as_str(), "admin" | "viewer" | "staff")
 }
 
 fn not_locked(user: &User) -> bool {
@@ -99,8 +154,8 @@ pub struct ProductResource;
 impl Resource for ProductResource {
     type Model = Product;
     type User = User;
-    type CreateInput = NameInput;
-    type UpdateInput = NameInput;
+    type CreateInput = NewProduct;
+    type UpdateInput = EditProduct;
     const SLUG: &'static str = "products";
     const ICON: Icon = Icon::Cube;
 
@@ -123,38 +178,65 @@ impl Resource for ProductResource {
                     .relationship(Category::name)
                     .label("Danh mục"),
             )
+            .column(TextColumn::make(Product::sku).label("Mã").searchable().mono())
+            .column(MoneyColumn::make(Product::price).label("Giá").sortable())
+            .column(ToggleColumn::make(Product::visible).label("Hiện"))
+            .filter(
+                SelectFilter::make(Product::category_id)
+                    .relationship(Category::name)
+                    .label("Danh mục"),
+            )
+            .filter(TernaryFilter::make(Product::visible).label("Hiện"))
             .action(EditAction)
             .action(DeleteAction)
+            .bulk_action(BulkDeleteAction)
     }
     fn form(form: Form<Product>) -> Form<Product> {
         form.field(TextInput::make(Product::name).label("Tên sản phẩm").required())
+            .field(TextInput::make(Product::sku).label("Mã").required())
+            .field(
+                Select::make(Product::category_id)
+                    .relationship(Category::name)
+                    .label("Danh mục"),
+            )
+            .field(MoneyInput::make(Product::price).label("Giá"))
+            .field(Toggle::make(Product::visible).label("Hiện"))
     }
-    fn query(_user: &User) -> Builder<Product> {
-        Product::query()
+    fn query(user: &User) -> Builder<Product> {
+        match is_staff(user) {
+            true => Product::query().filter(Product::owner_id.eq(user.id)),
+            false => Product::query(),
+        }
     }
     fn can_view_any(user: &User) -> bool {
         can_use_panel(user)
     }
-    fn can_view(user: &User, _record: &Product) -> bool {
-        can_use_panel(user)
+    fn can_view(user: &User, record: &Product) -> bool {
+        is_admin(user) || is_staff(user) || (user.role == "viewer" && record.visible)
     }
     fn can_create(user: &User) -> bool {
-        is_admin(user)
+        is_admin(user) || is_staff(user)
     }
     fn can_update(user: &User, _record: &Product) -> bool {
-        is_admin(user)
+        is_admin(user) || is_staff(user)
     }
-    fn can_delete(user: &User, _record: &Product) -> bool {
-        is_admin(user)
+    fn can_delete(user: &User, record: &Product) -> bool {
+        is_admin(user) || (is_staff(user) && !record.visible)
     }
-    async fn create(_input: NameInput) -> laravel::Result<Product> {
-        not_written().await
+    async fn create(input: NewProduct) -> laravel::Result<Product> {
+        create!(Product { ..input }).await
     }
-    async fn update(_record: Product, _input: NameInput) -> laravel::Result<Product> {
-        not_written().await
+    async fn update(mut record: Product, input: EditProduct) -> laravel::Result<Product> {
+        update!(record { ..input }).await?;
+        Ok(record)
     }
-    async fn delete(_record: Product) -> laravel::Result<()> {
-        not_written().await
+    async fn delete(record: Product) -> laravel::Result<()> {
+        // A product whose SKU starts with `LOCKED` cannot be deleted: bulk delete must roll back.
+        if record.sku.starts_with("LOCKED") {
+            return Err(laravel::abort_with(409, "locked"));
+        }
+        record.delete().await?;
+        Ok(())
     }
     async fn navigation_badge(user: &User) -> laravel::Result<Option<u64>> {
         Ok(is_admin(user).then_some(7))
@@ -178,7 +260,10 @@ impl Resource for CategoryResource {
         "Danh mục"
     }
     fn table(table: Table<Category>) -> Table<Category> {
-        table.column(TextColumn::make(Category::name))
+        // Sorted by a column the table does not show.
+        table
+            .column(TextColumn::make(Category::name))
+            .default_sort(Category::created_at, SortDirection::Asc)
     }
     fn form(form: Form<Category>) -> Form<Category> {
         form.field(TextInput::make(Category::name))
@@ -187,7 +272,7 @@ impl Resource for CategoryResource {
         Category::query()
     }
     fn can_view_any(user: &User) -> bool {
-        is_admin(user)
+        is_admin(user) || is_staff(user)
     }
     fn can_view(user: &User, _record: &Category) -> bool {
         is_admin(user)

@@ -22,8 +22,8 @@ impl std::error::Error for PanelError {}
 const PER_PAGE: [u32; 4] = [10, 25, 50, 100];
 
 impl<U: Send + Sync + 'static> Panel<U> {
-    /// Checks what types cannot: `access` is set, the path and slugs are valid and unique, every
-    /// relationship points to a model with a resource in this panel, page sizes and form columns are
+    /// Checks what types cannot: `access` is set, the path and slugs are valid and unique, each model has
+    /// one resource, every relationship points to a model with a resource in this panel, page sizes and form columns are
     /// allowed, relationship columns are neither sortable nor searchable (0.1.0).
     pub fn check(&self) -> Result<(), PanelError> {
         let panel = &self.id;
@@ -40,7 +40,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             ));
         }
         let mut slugs = HashSet::new();
-        let models: HashSet<_> = self.resources().map(|r| r.model().0).collect();
+        let mut models = HashSet::new();
         for resource in self.resources() {
             let slug = resource.slug();
             if !valid_slug(slug) {
@@ -49,6 +49,16 @@ impl<U: Send + Sync + 'static> Panel<U> {
             if !slugs.insert(slug) {
                 return fail(format!("two resources use the slug `{slug}`."));
             }
+            // Related titles and choices are found by model, so a model has one resource (0.1.0).
+            let (model, model_name) = resource.model();
+            if !models.insert(model) {
+                return fail(format!(
+                    "two resources use the model `{model_name}`; 0.1.0 has one resource per model."
+                ));
+            }
+        }
+        for resource in self.resources() {
+            let slug = resource.slug();
             let table = resource.table();
             if let Some(per_page) = table.schema.per_page
                 && !PER_PAGE.contains(&per_page)

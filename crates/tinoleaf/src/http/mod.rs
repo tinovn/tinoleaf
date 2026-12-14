@@ -2,10 +2,15 @@
 //! `schema/v1/http-contract.md` is the contract they follow.
 
 mod access;
+pub(crate) mod actions;
 mod auth;
 pub(crate) mod headers;
+pub(crate) mod options;
+pub(crate) mod records;
+pub(crate) mod rows;
 mod schema_page;
 mod shell;
+mod support;
 
 use laravel::auth::Authenticatable;
 use laravel::container::Registrar;
@@ -26,6 +31,13 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, path
             route.middleware(PanelAccess::<U>::new()).group(|route| {
                 route.get("/_me", auth::me::<U>);
                 route.get("/_schema", schema_page::show::<U>);
+                route.get("/_rows/{resource}", rows::show::<U>);
+                route.post("/_records/{resource}", records::create::<U>);
+                route.get("/_records/{resource}/{key}", records::show::<U>);
+                route.patch("/_records/{resource}/{key}", records::edit::<U>);
+                route.delete("/_records/{resource}/{key}", records::delete::<U>);
+                route.post("/_action/{resource}/{action}", actions::run::<U>);
+                route.get("/_options/{resource}/{name}", options::show::<U>);
             });
             route.get("/", shell::show::<U>);
             route.get("/{*rest}", shell::show::<U>);

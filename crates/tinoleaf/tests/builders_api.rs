@@ -288,6 +288,9 @@ fn bad_slugs_paths_page_sizes_and_sorted_relationships_do_not_boot() {
     assert!(check_error(shop().resource::<ProductResource>()).contains("two resources use the slug `products`"));
     assert!(check_error(shop().path("/Admin")).contains("path `/Admin`"));
     assert!(check_error(shop().path("/admin/")).contains("path `/admin/`"));
-    assert!(check_error(shop().resource::<BadPageSize>()).contains("per_page(30)"));
-    assert!(check_error(shop().resource::<SortedRelation>()).contains("cannot be sortable or searchable"));
+    let alone = || Panel::make("admin").access(admin);
+    assert!(check_error(alone().resource::<BadPageSize>()).contains("per_page(30)"));
+    let sorted = alone().resource::<SortedRelation>().resource::<CategoryResource>();
+    assert!(check_error(sorted).contains("cannot be sortable or searchable"));
+    assert!(check_error(shop().resource::<SortedRelation>()).contains("two resources use the model `Product`"));
 }
