@@ -148,7 +148,6 @@ impl<U: Send + Sync + 'static> Panel<U> {
         self
     }
 
-    #[allow(dead_code, reason = "read by the HTTP handlers of P3 and P4")]
     pub(crate) fn info(&self) -> PanelInfo {
         PanelInfo {
             id: self.id.clone(),
@@ -157,6 +156,19 @@ impl<U: Send + Sync + 'static> Panel<U> {
             locale: self.locale,
             timezone: self.timezone.clone(),
         }
+    }
+
+    /// `view_panel`: false without `access(..)`, so a panel never opens by default.
+    pub(crate) fn allows(&self, user: &U) -> bool {
+        self.access.is_some_and(|view_panel| view_panel(user))
+    }
+
+    pub(crate) fn passes_login_guard(&self, user: &U) -> bool {
+        self.login_guard.is_none_or(|guard| guard(user))
+    }
+
+    pub(crate) fn find_resource(&self, slug: &str) -> Option<&Arc<dyn ErasedResource<U>>> {
+        self.resources().find(|resource| resource.slug() == slug)
     }
 
     pub(crate) fn resources(&self) -> impl Iterator<Item = &Arc<dyn ErasedResource<U>>> {
