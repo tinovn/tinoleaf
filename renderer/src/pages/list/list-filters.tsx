@@ -2,6 +2,12 @@
 // `display: chips` becomes the chip group; other filters are drop-downs. A `select` without static options loads
 // its first 50 choices from `_options`. Changes apply at once; every change goes back to page 1. The search waits
 // 300 ms after typing and for the input method to finish a word (use-ime-safe-search.ts).
+//
+// Below 768 px FilterBar 2.11.3 puts drop-downs on a fixed two-column grid, which cuts "Trên cửa hàng: tất cả" at
+// 390 px. Here they wrap instead: each drop-down is as wide as its longest choice (at least 160 px) and grows to
+// fill its row, so two share a row only when both fit (reports/yeu-cau-design-system.md item 5).
+const WRAP_SELECTS = "max-md:[&_div:has(>span>select)]:flex max-md:[&_div:has(>span>select)]:flex-wrap";
+const SELECT_WIDTH = "max-md:w-auto max-md:min-w-40 max-md:flex-[1_1_auto]";
 import { useQueries } from "@tanstack/react-query";
 import { FilterBar, setFilter, setQuery, type FilterBarActiveItem, type FilterBarSelect, type TableState } from "../../tino-ui";
 import { queryKeys, useApi } from "../../api/queries";
@@ -57,6 +63,7 @@ export function ListFilters({ resource, label, locale, table, state, setState }:
       onChange: set(f.name),
       disabled: f.type === "select" && !f.options && !loaded[remote.indexOf(f)]?.isSuccess,
       options: [{ value: "", label: t.filterAllOf(f.label) }, ...choicesOf(f)],
+      className: SELECT_WIDTH,
     }));
 
   const active: FilterBarActiveItem[] = [];
@@ -75,6 +82,7 @@ export function ListFilters({ resource, label, locale, table, state, setState }:
   return (
     <div {...search.handlers}>
       <FilterBar
+        className={WRAP_SELECTS}
         label={t.listFilters(lowerFirst(label, locale))}
         search={
           searchable.length
