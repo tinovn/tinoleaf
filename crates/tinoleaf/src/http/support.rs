@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::fmt::Display;
 
 use laravel::auth::{Auth, Authenticatable};
+use laravel::model::Model;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
@@ -70,6 +71,16 @@ pub(crate) async fn related_titles<U: Send + Sync + 'static>(
         return Ok(HashMap::new());
     }
     related.titles(user, relation.title, keys).await
+}
+
+/// Runs `work` in a transaction on the connection of `M` (not always the default one), so its writes roll
+/// back together when it fails.
+pub(crate) async fn transaction<M: Model, T>(work: impl AsyncFnOnce() -> laravel::Result<T>) -> laravel::Result<T> {
+    let connection = match M::META.connection {
+        Some(name) => laravel::db::connection(name)?,
+        None => laravel::db::default_connection()?,
+    };
+    connection.transaction(async move |_| work().await).await
 }
 
 #[cfg(test)]

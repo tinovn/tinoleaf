@@ -14,13 +14,15 @@ const MARKS: [char; 8] = [
 /// which suits the small tables of an admin panel in 0.1.0.
 ///
 /// `table` and `column` are names from the model's metadata and typed columns, never text from a
-/// request.
-pub(super) fn folded_column(table: &str, column: &str) -> Expr {
-    let safe = |name: &str| name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
-    assert!(
-        safe(table) && safe(column),
-        "a searched column is a model column, not `{table}.{column}`"
-    );
+/// request. A name that is not a plain identifier is an error (`Panel::check` refuses such a searchable
+/// column at boot; a table renamed with `#[model(table = ..)]` would reach this check).
+pub(super) fn folded_column(table: &str, column: &str) -> laravel::Result<Expr> {
+    if !(plain_identifier(table) && plain_identifier(column)) {
+        return Err(laravel::abort_with(
+            500,
+            format!("Tinoleaf search: `{table}.{column}` is not a plain table and column name."),
+        ));
+    }
     let mut sql = format!("lower(\"{table}\".\"{column}\")");
     for mark in MARKS {
         sql = format!("replace({sql}, '{mark}', '')");
@@ -30,5 +32,10 @@ pub(super) fn folded_column(table: &str, column: &str) -> Expr {
             sql = format!("replace({sql}, '{letter}', '{plain}')");
         }
     }
-    Expr::from(laravel::db::raw!(AssertSqlSafe(sql)))
+    Ok(Expr::from(laravel::db::raw!(AssertSqlSafe(sql))))
+}
+
+/// ASCII letters, digits and `_`: safe to quote into SQL as is.
+pub(crate) fn plain_identifier(name: &str) -> bool {
+    !name.is_empty() && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }

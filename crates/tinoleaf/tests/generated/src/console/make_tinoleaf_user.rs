@@ -9,8 +9,30 @@ use crate::models::User;
 #[command("make:tinoleaf-user")]
 pub async fn make_tinoleaf_user(console: &mut Console) -> laravel::Result<()> {
     let name = console.ask("Tên").required(true).await?;
-    let email = console.ask("Email").required(true).await?;
-    let password = console.password("Mật khẩu").required(true).await?;
+    // The panel's login trims the email it is given, so the stored one is trimmed too.
+    let email = console
+        .ask("Email")
+        .required(true)
+        .validate(|email: &String| {
+            if email.trim().contains('@') {
+                Ok(())
+            } else {
+                Err("Nhập một địa chỉ email.")
+            }
+        })
+        .await?;
+    let email = email.trim().to_owned();
+    let password = console
+        .password("Mật khẩu")
+        .required(true)
+        .validate(|password: &String| {
+            if password.chars().count() >= 12 {
+                Ok(())
+            } else {
+                Err("Mật khẩu cần ít nhất 12 ký tự.")
+            }
+        })
+        .await?;
     create!(User {
         name: &name,
         email: &email,

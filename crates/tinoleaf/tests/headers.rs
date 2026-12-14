@@ -100,3 +100,22 @@ async fn routes_outside_the_panel_are_left_alone(app: Application) {
     );
     assert_ne!(response.header("cache-control"), Some("no-store"));
 }
+
+#[laravel::test(app = common::create)]
+async fn a_wrong_method_has_the_headers(app: Application) {
+    let admin = user("admin").await;
+    let responses = [
+        app.put("/admin/_me")
+            .header("accept", "application/json")
+            .acting_as(&admin)
+            .await,
+        app.delete("/admin/_rows/products")
+            .header("accept", "application/json")
+            .acting_as(&admin)
+            .await,
+    ];
+    for response in &responses {
+        assert_eq!(response.status().as_u16(), 405);
+        assert_security_headers(response);
+    }
+}

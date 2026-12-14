@@ -75,6 +75,12 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 return fail(format!("`{slug}` form: columns({columns}) must be 1 or 2."));
             }
             for column in &table.columns {
+                if column.schema.searchable && !crate::search::sql::plain_identifier(column.source) {
+                    return fail(format!(
+                        "`{slug}` table: the searchable column `{}` must have a plain name (letters, digits, `_`).",
+                        column.source
+                    ));
+                }
                 if column.relation.is_some() && (column.schema.sortable || column.schema.searchable) {
                     return fail(format!(
                         "`{slug}` table: the relationship column `{}` cannot be sortable or searchable in 0.1.0.",

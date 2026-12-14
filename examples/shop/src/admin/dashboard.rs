@@ -14,7 +14,7 @@ const LOW_STOCK: i32 = 10;
 /// Doanh thu, đơn, khách mới của tháng này so với cùng kỳ tháng trước, và sản phẩm sắp hết.
 pub fn numbers() -> StatsWidget<User> {
     StatsWidget::make("so-lieu")
-        .can_view(OrderResource::can_view_any)
+        .can_view(sees_every_number)
         .stat(
             Stat::money("Doanh thu tháng", revenue)
                 .icon(Icon::Coins)
@@ -51,6 +51,11 @@ pub fn latest_orders() -> TableWidget<OrderResource> {
         .column(MoneyColumn::make(Order::total).label("Tổng"))
         .column(status_badge())
         .column(DateColumn::make(Order::placed_at).label("Lúc đặt"))
+}
+
+/// The numbers count orders, customers and products: only for someone who may list all three.
+fn sees_every_number(user: &User) -> bool {
+    OrderResource::can_view_any(user) && CustomerResource::can_view_any(user) && ProductResource::can_view_any(user)
 }
 
 async fn revenue(context: WidgetContext<User>) -> laravel::Result<StatValue> {

@@ -4,7 +4,7 @@
 //! the framework's `contains` in 0.1.0, and boot says so.
 
 mod normalize;
-mod sql;
+pub(crate) mod sql;
 
 use laravel::db::{Condition, Driver, col};
 use laravel::model::Model;
@@ -40,11 +40,12 @@ pub(crate) fn condition<M: Model>(columns: &[&'static str], text: &str) -> larav
     let fold_marks = folds_marks(M::META.connection)?;
     let folded = fold(text);
     let table = M::META.table;
-    Ok(columns
+    let conditions = columns
         .iter()
         .map(|column| match fold_marks {
-            true => sql::folded_column(table, column).contains(&folded),
-            false => col(qualified(table, column)).contains(text),
+            true => Ok(sql::folded_column(table, column)?.contains(&folded)),
+            false => Ok(col(qualified(table, column)).contains(text)),
         })
-        .reduce(|any, next| any | next))
+        .collect::<laravel::Result<Vec<_>>>()?;
+    Ok(conditions.into_iter().reduce(|any, next| any | next))
 }

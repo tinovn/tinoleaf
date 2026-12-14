@@ -52,6 +52,9 @@ pub trait Resource: Send + Sync + 'static {
     fn query(user: &Self::User) -> Builder<Self::Model>;
 
     fn can_view_any(user: &Self::User) -> bool;
+    /// Opens one record (`_records` GET, the edit page). It does not hide the record from the list,
+    /// table widgets, relationship titles or `_options`, which follow `can_view_any`: to hide records,
+    /// filter them out in `query(user)`.
     fn can_view(user: &Self::User, record: &Self::Model) -> bool;
     fn can_create(user: &Self::User) -> bool;
     fn can_update(user: &Self::User, record: &Self::Model) -> bool;
@@ -94,8 +97,19 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     fn record<'a>(&'a self, panel: &'a Panel<U>, user: &'a U, key: &'a str) -> BoxFuture<'a, laravel::Result<Record>>;
     /// A record the user may view: what they may do with it, and its title for the edit page.
     fn viewable<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, laravel::Result<(RowCan, String)>>;
-    fn store<'a>(&'a self, user: &'a U, request: &'a Request) -> BoxFuture<'a, laravel::Result<Saved>>;
-    fn update<'a>(&'a self, user: &'a U, key: &'a str, request: &'a Request) -> BoxFuture<'a, laravel::Result<Saved>>;
+    fn store<'a>(
+        &'a self,
+        panel: &'a Panel<U>,
+        user: &'a U,
+        request: &'a Request,
+    ) -> BoxFuture<'a, laravel::Result<Saved>>;
+    fn update<'a>(
+        &'a self,
+        panel: &'a Panel<U>,
+        user: &'a U,
+        key: &'a str,
+        request: &'a Request,
+    ) -> BoxFuture<'a, laravel::Result<Saved>>;
     fn destroy<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, laravel::Result<()>>;
     fn bulk_delete<'a>(
         &'a self,
@@ -199,17 +213,23 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         })
     }
 
-    fn store<'a>(&'a self, user: &'a R::User, request: &'a Request) -> BoxFuture<'a, laravel::Result<Saved>> {
-        Box::pin(records::store::<R>(user, request))
+    fn store<'a>(
+        &'a self,
+        panel: &'a Panel<R::User>,
+        user: &'a R::User,
+        request: &'a Request,
+    ) -> BoxFuture<'a, laravel::Result<Saved>> {
+        Box::pin(records::store::<R>(panel, user, request))
     }
 
     fn update<'a>(
         &'a self,
+        panel: &'a Panel<R::User>,
         user: &'a R::User,
         key: &'a str,
         request: &'a Request,
     ) -> BoxFuture<'a, laravel::Result<Saved>> {
-        Box::pin(records::update::<R>(user, key, request))
+        Box::pin(records::update::<R>(panel, user, key, request))
     }
 
     fn destroy<'a>(&'a self, user: &'a R::User, key: &'a str) -> BoxFuture<'a, laravel::Result<()>> {

@@ -9,3 +9,9 @@
 ## 1.0 · 14/12/2026 · chốt
 Bản đầu. Nút: cột `text`, `number`, `money`, `badge`, `toggle`, `date`; lọc `select`, `ternary`; action `edit`, `delete`, `bulk_delete`; trường `text`, `textarea`, `select`, `toggle`, `number`, `money`, `date`, `datetime`; widget `stats`, `table`. Phản hồi: `Boot`, `Page`, `Rows`, `Record`, `Saved`, `Options`, `ActionResult`, `Me`, `Error`, `ValidationError`, `StatsData`, `TableWidgetData`; thân gửi `LoginRequest`, `RecordInput`, `BulkActionRequest`.
 Không có ở v1 (thêm sau theo luật trên): widget `chart`, action tuỳ chỉnh, chọn nhiều, tải tệp, trang Xem.
+
+## 1.0 · 14/12/2026 · ghi thêm vào `http-contract.md` §6 (không đổi kiểu)
+Renderer kiểm `GET _me` trước mỗi lệnh ghi, giữ form khi gặp `401` lúc còn chữ chưa lưu, `PATCH` chỉ gửi trường đã đổi (tds-04 P8). Máy chủ không đổi; bản Go không phải làm gì thêm.
+
+## 1.0 · 14/12/2026 · `http-contract.md` §7 (không đổi kiểu)
+Header bảo mật có cả trên `405` (sai phương thức): máy chủ Rust đặt middleware header thêm ở tầng toàn cục (review P8, L9). Bản Go làm tương tự.
