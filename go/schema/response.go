@@ -1,0 +1,268 @@
+package schema
+
+import (
+	"encoding/json/jsontext"
+	json "encoding/json/v2"
+)
+
+// RowCan describes the per-record actions allowed for the current user.
+type RowCan struct {
+	Update bool `json:"update"`
+	Delete bool `json:"delete"`
+}
+
+// Row is one record in a table list: _key, _can, and the declared column values.
+type Row struct {
+	Key    string            `json:"_key"`
+	Can    RowCan            `json:"_can"`
+	Values map[string]Scalar `json:",embed"`
+}
+
+// PaginatorLink is a single navigation link emitted by the framework paginator.
+type PaginatorLink struct {
+	URL    *string `json:"url"`
+	Label  string  `json:"label"`
+	Page   *int    `json:"page"`
+	Active bool    `json:"active"`
+
+	omitPage bool
+}
+
+type nullInt struct {
+	val *int
+	set bool
+}
+
+func (n nullInt) IsZero() bool { return !n.set }
+
+func (n nullInt) MarshalJSONTo(enc *jsontext.Encoder) error {
+	if n.val == nil {
+		return enc.WriteToken(jsontext.Null)
+	}
+	return enc.WriteToken(jsontext.Int(int64(*n.val)))
+}
+
+type nullString struct {
+	val *string
+	set bool
+}
+
+func (n nullString) IsZero() bool { return !n.set }
+
+func (n nullString) MarshalJSONTo(enc *jsontext.Encoder) error {
+	if n.val == nil {
+		return enc.WriteToken(jsontext.Null)
+	}
+	return enc.WriteToken(jsontext.String(*n.val))
+}
+
+// MarshalJSONTo encodes PaginatorLink, keeping explicit null on page and omitting it only when unmarshaled absent.
+func (l PaginatorLink) MarshalJSONTo(enc *jsontext.Encoder) error {
+	return json.MarshalEncode(enc, struct {
+		URL    *string `json:"url"`
+		Label  string  `json:"label"`
+		Page   nullInt `json:"page,omitzero"`
+		Active bool    `json:"active"`
+	}{
+		URL:    l.URL,
+		Label:  l.Label,
+		Page:   nullInt{val: l.Page, set: l.Page != nil || !l.omitPage},
+		Active: l.Active,
+	})
+}
+
+// UnmarshalJSONFrom decodes PaginatorLink while remembering whether "page" was absent.
+func (l *PaginatorLink) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	raw, err := dec.ReadValue()
+	if err != nil {
+		return err
+	}
+	type alias PaginatorLink
+	var a alias
+	if err := json.Unmarshal(raw, &a, dec.Options()); err != nil {
+		return err
+	}
+	present, _, err := scanObjectNulls(raw)
+	if err != nil {
+		return err
+	}
+	*l = PaginatorLink(a)
+	l.omitPage = !present["page"]
+	return nil
+}
+
+type rowsNullMask uint8
+
+const (
+	rowsNullPath rowsNullMask = 1 << iota
+	rowsNullFirstPageURL
+	rowsNullLastPageURL
+	rowsNullNextPageURL
+	rowsNullPrevPageURL
+)
+
+// Rows is the paginated response of GET {path}/_rows/{resource}.
+type Rows struct {
+	CurrentPage  int             `json:"current_page"`
+	Data         []Row           `json:"data"`
+	From         *int            `json:"from"`
+	To           *int            `json:"to"`
+	LastPage     int             `json:"last_page"`
+	PerPage      int             `json:"per_page"`
+	Total        int             `json:"total"`
+	Path         *string         `json:"path,omitempty"`
+	FirstPageURL *string         `json:"first_page_url,omitempty"`
+	LastPageURL  *string         `json:"last_page_url,omitempty"`
+	NextPageURL  *string         `json:"next_page_url,omitempty"`
+	PrevPageURL  *string         `json:"prev_page_url,omitempty"`
+	Links        []PaginatorLink `json:"links,omitempty"`
+
+	nullFields rowsNullMask
+}
+
+// MarshalJSONTo encodes Rows, preserving any optional paginator URL keys explicitly set to null on unmarshal.
+func (r Rows) MarshalJSONTo(enc *jsontext.Encoder) error {
+	return json.MarshalEncode(enc, struct {
+		CurrentPage  int             `json:"current_page"`
+		Data         []Row           `json:"data"`
+		From         *int            `json:"from"`
+		To           *int            `json:"to"`
+		LastPage     int             `json:"last_page"`
+		PerPage      int             `json:"per_page"`
+		Total        int             `json:"total"`
+		Path         nullString      `json:"path,omitzero"`
+		FirstPageURL nullString      `json:"first_page_url,omitzero"`
+		LastPageURL  nullString      `json:"last_page_url,omitzero"`
+		NextPageURL  nullString      `json:"next_page_url,omitzero"`
+		PrevPageURL  nullString      `json:"prev_page_url,omitzero"`
+		Links        []PaginatorLink `json:"links,omitempty"`
+	}{
+		CurrentPage:  r.CurrentPage,
+		Data:         r.Data,
+		From:         r.From,
+		To:           r.To,
+		LastPage:     r.LastPage,
+		PerPage:      r.PerPage,
+		Total:        r.Total,
+		Path:         nullString{val: r.Path, set: r.Path != nil || r.nullFields&rowsNullPath != 0},
+		FirstPageURL: nullString{val: r.FirstPageURL, set: r.FirstPageURL != nil || r.nullFields&rowsNullFirstPageURL != 0},
+		LastPageURL:  nullString{val: r.LastPageURL, set: r.LastPageURL != nil || r.nullFields&rowsNullLastPageURL != 0},
+		NextPageURL:  nullString{val: r.NextPageURL, set: r.NextPageURL != nil || r.nullFields&rowsNullNextPageURL != 0},
+		PrevPageURL:  nullString{val: r.PrevPageURL, set: r.PrevPageURL != nil || r.nullFields&rowsNullPrevPageURL != 0},
+		Links:        r.Links,
+	})
+}
+
+// UnmarshalJSONFrom decodes Rows and remembers which optional paginator URL keys were explicitly null.
+func (r *Rows) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	raw, err := dec.ReadValue()
+	if err != nil {
+		return err
+	}
+	type alias Rows
+	var a alias
+	if err := json.Unmarshal(raw, &a, dec.Options()); err != nil {
+		return err
+	}
+	_, nulls, err := scanObjectNulls(raw)
+	if err != nil {
+		return err
+	}
+	var mask rowsNullMask
+	if nulls["path"] {
+		mask |= rowsNullPath
+	}
+	if nulls["first_page_url"] {
+		mask |= rowsNullFirstPageURL
+	}
+	if nulls["last_page_url"] {
+		mask |= rowsNullLastPageURL
+	}
+	if nulls["next_page_url"] {
+		mask |= rowsNullNextPageURL
+	}
+	if nulls["prev_page_url"] {
+		mask |= rowsNullPrevPageURL
+	}
+	*r = Rows(a)
+	r.nullFields = mask
+	return nil
+}
+
+// Record is the response of GET {path}/_records/{resource}/{key}.
+type Record struct {
+	Key    string            `json:"key"`
+	Data   map[string]Scalar `json:"data"`
+	Labels map[string]string `json:"labels,omitempty"`
+	Can    RowCan            `json:"can"`
+}
+
+// Saved is the response of POST (201) and PATCH (200) on _records.
+type Saved struct {
+	Key string `json:"key"`
+}
+
+// Options is the response of GET {path}/_options/{resource}/{field}.
+type Options struct {
+	Data []Choice `json:"data"`
+}
+
+// NotificationStatus indicates the visual severity of an action notification.
+type NotificationStatus string
+
+const (
+	// NotificationSuccess indicates an action succeeded.
+	NotificationSuccess NotificationStatus = "success"
+	// NotificationWarning indicates an action completed with warnings.
+	NotificationWarning NotificationStatus = "warning"
+	// NotificationDanger indicates an action failed or was destructive.
+	NotificationDanger NotificationStatus = "danger"
+	// NotificationInfo indicates a neutral informational notice.
+	NotificationInfo NotificationStatus = "info"
+)
+
+// Notification is a toast message returned after executing an action.
+type Notification struct {
+	Status NotificationStatus `json:"status"`
+	Title  string             `json:"title"`
+	Body   string             `json:"body,omitempty"`
+}
+
+// ActionResult is the response of POST {path}/_action/{resource}/{action}.
+type ActionResult struct {
+	Notification Notification `json:"notification"`
+	Redirect     string       `json:"redirect,omitempty"`
+}
+
+// Me is the response of GET {path}/_me describing the signed-in user.
+type Me struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Email string `json:"email"`
+}
+
+// Error is the JSON error body returned for 401, 403, 404, 429, and 500 responses.
+type Error struct {
+	Message string `json:"message"`
+}
+
+// ValidationError is the JSON body returned for 422 validation failures.
+type ValidationError struct {
+	Message string              `json:"message"`
+	Errors  map[string][]string `json:"errors"`
+}
+
+// LoginRequest is the JSON request body of POST {path}/_login.
+type LoginRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+	Remember bool   `json:"remember,omitzero"`
+}
+
+// BulkActionRequest is the JSON request body of POST {path}/_action/{resource}/bulk_delete.
+type BulkActionRequest struct {
+	IDs []string `json:"ids"`
+}
+
+// RecordInput is the JSON request body of POST and PATCH on _records.
+type RecordInput map[string]Scalar

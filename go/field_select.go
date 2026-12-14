@@ -1,0 +1,102 @@
+package tinoleaf
+
+import "github.com/tinovn/tinoleaf/go/schema"
+
+// Select is a form field choosing one value from static options or a related resource:
+// NewSelect(&p.CategoryID).Relationship(func(c *Category) *string { return &c.Name }).
+type Select struct {
+	fieldBase
+	options    []schema.Choice
+	searchable bool
+}
+
+// NewSelect returns a select field for the model field pointer storing the chosen value.
+// It panics when field is nil.
+func NewSelect[T any](field *T) *Select {
+	f := &Select{fieldBase: newFieldBase(field)}
+	f.def.build = func(n nodeName) schema.Field {
+		var options []schema.Choice
+		if len(f.options) > 0 {
+			options = make([]schema.Choice, len(f.options))
+			copy(options, f.options)
+		}
+		return schema.SelectField{
+			Name:        n.Name,
+			Label:       f.resolvedLabel(n.Label),
+			Required:    f.def.required,
+			Disabled:    f.disabled,
+			Hint:        f.hint,
+			Placeholder: f.placeholder,
+			Span:        f.span,
+			Default:     f.defaultVal,
+			Options:     options,
+			Searchable:  f.searchable,
+		}
+	}
+	return f
+}
+
+// Label sets the label shown above the field. Default: derived from the column name.
+func (f *Select) Label(label string) *Select {
+	f.setLabel(label)
+	return f
+}
+
+// Required marks the field as required in the form. The input type's validation rules still decide on the server.
+func (f *Select) Required() *Select {
+	f.setRequired()
+	return f
+}
+
+// Disabled shows the field as read-only and non-editable.
+func (f *Select) Disabled() *Select {
+	f.setDisabled()
+	return f
+}
+
+// Hint sets the help text displayed under the field.
+func (f *Select) Hint(hint string) *Select {
+	f.setHint(hint)
+	return f
+}
+
+// Placeholder sets the placeholder text shown before a value is selected.
+func (f *Select) Placeholder(placeholder string) *Select {
+	f.setPlaceholder(placeholder)
+	return f
+}
+
+// ColumnSpanFull stretches the field across the entire row of a two-column form.
+func (f *Select) ColumnSpanFull() *Select {
+	f.setColumnSpanFull()
+	return f
+}
+
+// Option adds a static choice in declaration order and clears any earlier Relationship.
+func (f *Select) Option(value, label string) *Select {
+	f.def.relation = relation{}
+	f.options = append(f.options, schema.Choice{Value: value, Label: label})
+	f.def.choices = append(f.def.choices, value)
+	return f
+}
+
+// Relationship loads choices from the related model's resource, shown by its title field.
+// It clears any earlier static Option calls; the related model must have a resource in the panel.
+func (f *Select) Relationship[R any, V any](title func(target *R) *V) *Select {
+	f.def.relation = belongsTo(title)
+	f.options = nil
+	f.def.choices = nil
+	return f
+}
+
+// Searchable adds a search box to the dropdown of choices.
+func (f *Select) Searchable() *Select {
+	f.searchable = true
+	return f
+}
+
+// Default sets the initially selected value on the create form.
+func (f *Select) Default(value string) *Select {
+	f.defaultVal = schema.String(value)
+	return f
+}

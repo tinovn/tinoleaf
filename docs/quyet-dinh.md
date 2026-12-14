@@ -131,3 +131,17 @@ Báo cáo đầy đủ nằm trong hồ sơ của plan (`review-p8-rust.md`): 0 
   - **L5.** Số tiền và số nguyên trên 2^53 − 1 không bị chặn ở input; trình duyệt làm tròn. Tiền VND thực tế nhỏ hơn rất nhiều; thêm trần ở 0.2.0.
   - **L7.** Kiểm cache lúc khởi động chỉ xét store cấp trên, không xét store con của `Failover` hay store `Custom`.
   - **L10b.** Đường `ADMIN_EMAILS` của `tinoleaf:install` dựa vào việc app xoá `email_verified_at` khi người dùng đổi email.
+
+## 14. Bản Go: kết quả spike và API (14/12/2026)
+Spike ngày 1 trên `go.laravel.com v0.3.0` (8/8 ca đạt, chi tiết ở plan tds-08 `reports/spike-go.md`):
+- **Tìm không dấu SQLite:** `modernc.org/sqlite` `RegisterDeterministicScalarFunction` chạy với driver `go.laravel.com/db/sqlite` và `laraveltest.RefreshDatabase`. Gói con `go/sqlitefold` đăng ký `tinoleaf_fold`; lõi không import `modernc.org/sqlite`, không có hàm thì dùng `replace()` lồng như Rust.
+- **Nhóm route panel:** `route.Prefix(path).Without(inertia.Middleware{}).JSON()` bỏ được Inertia app thêm sau package. Header bảo mật: prepend vào `m.Web` (có trên 401, 403 CSRF, 404, 422, 429) và `m.Global` (có trên 405), lọc theo `{path}`.
+- **Con trỏ trường → cột:** `db.Fields` của framework (cùng luật tên cột với `model`), so địa chỉ con trỏ với prototype `new(M)`; không `unsafe`, không tự viết luật snake.
+- **Đăng nhập:** `auth.Validate` (không phiên) → kiểm `Access` + `LoginGuard` → `auth.Login(r, user, remember)` (đổi id phiên, `remember_web` chỉ khi nhớ). Bộ đếm: `rate.Attempt` lấy lượt nguyên tử như `rate_limit::attempt`; store đọc từ `config.Cache.Store` (`discard` → dừng app, `memory` → cảnh báo). `Retry-After` theo GCRA của framework: hợp đồng chỉ đòi có header.
+- **Khoá bản ghi:** khoá `int` đọc bằng `ParseInt` và phải bằng đúng `FormatInt` (`012`, `12.0`, `+12` → 404); khoá `string` giữ nguyên.
+
+API Go (tương ứng Rust, theo idiom Go/Halogen):
+- `tinoleaf.New(panels...)` vào `laravel.Options.Packages`; `tinoleaf.NewPanel[User]("admin").Access(ability).LoginGuard(fn).Brand(..).Resource(..)`.
+- `&tinoleaf.Resource[M, U]{Slug, Icon, Label, PluralLabel, Table: func(p *M) *tinoleaf.Table, Form: func(p *M) *tinoleaf.Form, Query, CanViewAny, CanView, CanCreate, CanUpdate, CanDelete, Create: tinoleaf.CreateWith(fn), Update: tinoleaf.UpdateWith(fn), Delete, NavigationBadge}`. Policy là `auth.Ability[U]` (bản ghi: `func(*M) auth.Ability[U]`) như policy của Laravel Go; thiếu `Query` hoặc một trong 5 policy → `laravel.New` lỗi. `Delete` nil = `model.Delete`.
+- Builder: `tinoleaf.NewTextColumn(&p.Name)`, `NewMoneyColumn` chỉ nhận trường số nguyên, `NewToggleColumn` chỉ `bool`, `NewDateColumn` chọn `date`/`datetime` theo kiểu (`date.Date` / `time.Time`); sai kiểu không biên dịch. Quan hệ: `.Relationship(func(c *Category) *string { return &c.Name })` (method generic của Go 1.27).
+- Thông báo lỗi khởi động bằng tiếng Anh như bản Rust (cho lập trình viên); chữ giao diện vẫn tiếng Việt.

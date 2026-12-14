@@ -1,0 +1,58 @@
+package tinoleaf
+
+import "github.com/tinovn/tinoleaf/go/schema"
+
+// NumberColumn displays a numeric model field: NewNumberColumn(&p.Stock).Suffix("cái").
+type NumberColumn struct {
+	columnBase
+	decimals *int
+	suffix   string
+}
+
+// NewNumberColumn returns a number column for an integer or floating-point model field pointer.
+// It panics when field is nil.
+func NewNumberColumn[T NumberValue](field *T) *NumberColumn {
+	c := &NumberColumn{columnBase: newColumnBase(field)}
+	c.def.build = func(n nodeName) schema.Column {
+		return schema.NumberColumn{
+			Name:      n.Name,
+			Label:     c.resolvedLabel(n.Label),
+			Sortable:  c.def.sortable,
+			HideBelow: c.hideBelow,
+			Decimals:  cloneIntPtr(c.decimals),
+			Suffix:    c.suffix,
+		}
+	}
+	return c
+}
+
+// Label sets the column header label. Default: derived from the column name.
+func (c *NumberColumn) Label(label string) *NumberColumn {
+	c.setLabel(label)
+	return c
+}
+
+// Sortable lets the user sort rows by this column.
+func (c *NumberColumn) Sortable() *NumberColumn {
+	c.setSortable()
+	return c
+}
+
+// HideBelow hides the column on viewports narrower than breakpoint.
+func (c *NumberColumn) HideBelow(breakpoint schema.Breakpoint) *NumberColumn {
+	c.setHideBelow(breakpoint)
+	return c
+}
+
+// Decimals sets the number of digits shown after the decimal separator.
+func (c *NumberColumn) Decimals(decimals uint8) *NumberColumn {
+	d := int(decimals)
+	c.decimals = &d
+	return c
+}
+
+// Suffix sets the unit shown after the number, such as "cái" or "kg".
+func (c *NumberColumn) Suffix(suffix string) *NumberColumn {
+	c.suffix = suffix
+	return c
+}

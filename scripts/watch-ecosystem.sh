@@ -41,16 +41,20 @@ echo
 echo "## crates.io"
 for c in laravel-rust filament-rust halogen; do crate "$c"; done
 echo
-echo "## Go (bản Go của Tinoleaf làm sau)"
+echo "## Go (bản Go của Tinoleaf: go/, plan tds-08)"
 go_module go.laravel.com
+go_module halogenhq.dev/halogen
 echo
 echo "## Filament cho Laravel for Rust / Go (filamentphp/filament, nhánh 6.x)"
 for p in laravel-rust laravel-go rust; do commits filamentphp/filament 6.x "$p"; done
 echo "  mô-đun laravel-rust/filament/src: $(listing filamentphp/filament 6.x laravel-rust/filament/src)"
 echo "  trang docs laravel-rust/docs: $(listing filamentphp/filament 6.x laravel-rust/docs)"
+echo "  mô-đun laravel-go/filament: $(listing filamentphp/filament 6.x laravel-go/filament)"
+echo "  trang docs laravel-go/docs: $(listing filamentphp/filament 6.x laravel-go/docs)"
 echo
 echo "## Halogen (halogenhq/halogen)"
 gh api repos/halogenhq/halogen --jq '"  sao: \(.stargazers_count), đẩy lần cuối: \(.pushed_at[0:10])"' 2>/dev/null || echo "  không đọc được"
+commits halogenhq/halogen main go
 gh api "repos/halogenhq/halogen/releases?per_page=3" --jq '.[] | "    \(.published_at[0:10]) \(.tag_name)"' 2>/dev/null || true
 echo
 echo "## Starter laravel/rust (nhánh 0.x)"

@@ -1,0 +1,393 @@
+package schema
+
+import (
+	"encoding/json/jsontext"
+	json "encoding/json/v2"
+	"fmt"
+)
+
+// Column is a table column node discriminated by its JSON "type" field.
+type Column interface {
+	isColumn()
+}
+
+// Columns is a slice of Column nodes that dispatches on "type" when unmarshaled.
+type Columns []Column
+
+// UnmarshalJSONFrom decodes a JSON array of column nodes by inspecting each node's "type".
+func (cs *Columns) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	items, err := unmarshalTaggedSlice(dec, "column", unmarshalColumn)
+	if err != nil {
+		return err
+	}
+	*cs = items
+	return nil
+}
+
+func unmarshalColumn(raw jsontext.Value, opts json.Options) (Column, error) {
+	typ, err := peekNodeType(raw, "column")
+	if err != nil {
+		return nil, err
+	}
+	switch typ {
+	case "text":
+		var v TextColumn
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
+	case "number":
+		var v NumberColumn
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
+	case "money":
+		var v MoneyColumn
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
+	case "badge":
+		var v BadgeColumn
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
+	case "toggle":
+		var v ToggleColumn
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
+	case "date":
+		var v DateColumn
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
+	default:
+		return nil, fmt.Errorf("schema: unknown column type %q", typ)
+	}
+}
+
+// TextColumn displays a text value, with optional secondary description, mono font, and copy button.
+type TextColumn struct {
+	Name        string     `json:"name"`
+	Label       string     `json:"label"`
+	Sortable    bool       `json:"sortable,omitzero"`
+	Searchable  bool       `json:"searchable,omitzero"`
+	HideBelow   Breakpoint `json:"hide_below,omitempty"`
+	Description string     `json:"description,omitempty"`
+	Mono        bool       `json:"mono,omitzero"`
+	Copyable    bool       `json:"copyable,omitzero"`
+}
+
+func (TextColumn) isColumn() {}
+
+// MarshalJSONTo encodes TextColumn with "type": "text".
+func (c TextColumn) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias TextColumn
+	return marshalTagged(enc, "text", alias(c))
+}
+
+// UnmarshalJSONFrom decodes TextColumn and checks that "type" is "text".
+func (c *TextColumn) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias TextColumn
+	return unmarshalTagged(dec, "text", (*alias)(c))
+}
+
+// NumberColumn displays a formatted numeric value with optional decimals and suffix.
+type NumberColumn struct {
+	Name       string     `json:"name"`
+	Label      string     `json:"label"`
+	Sortable   bool       `json:"sortable,omitzero"`
+	Searchable bool       `json:"searchable,omitzero"`
+	HideBelow  Breakpoint `json:"hide_below,omitempty"`
+	Decimals   *int       `json:"decimals,omitempty"`
+	Suffix     string     `json:"suffix,omitempty"`
+}
+
+func (NumberColumn) isColumn() {}
+
+// MarshalJSONTo encodes NumberColumn with "type": "number".
+func (c NumberColumn) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias NumberColumn
+	return marshalTagged(enc, "number", alias(c))
+}
+
+// UnmarshalJSONFrom decodes NumberColumn and checks that "type" is "number".
+func (c *NumberColumn) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias NumberColumn
+	return unmarshalTagged(dec, "number", (*alias)(c))
+}
+
+// MoneyColumn displays an integer minor-unit money value formatted with its ISO 4217 currency.
+type MoneyColumn struct {
+	Name       string     `json:"name"`
+	Label      string     `json:"label"`
+	Sortable   bool       `json:"sortable,omitzero"`
+	Searchable bool       `json:"searchable,omitzero"`
+	HideBelow  Breakpoint `json:"hide_below,omitempty"`
+	Currency   string     `json:"currency"`
+	Decimals   *int       `json:"decimals,omitempty"`
+}
+
+func (MoneyColumn) isColumn() {}
+
+// MarshalJSONTo encodes MoneyColumn with "type": "money".
+func (c MoneyColumn) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias MoneyColumn
+	return marshalTagged(enc, "money", alias(c))
+}
+
+// UnmarshalJSONFrom decodes MoneyColumn and checks that "type" is "money".
+func (c *MoneyColumn) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias MoneyColumn
+	return unmarshalTagged(dec, "money", (*alias)(c))
+}
+
+// BadgeOption maps a raw cell value to a display label and semantic color.
+type BadgeOption struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+	Color Color  `json:"color"`
+}
+
+// BadgeColumn renders enum values as colored badges.
+type BadgeColumn struct {
+	Name       string        `json:"name"`
+	Label      string        `json:"label"`
+	Sortable   bool          `json:"sortable,omitzero"`
+	Searchable bool          `json:"searchable,omitzero"`
+	HideBelow  Breakpoint    `json:"hide_below,omitempty"`
+	Options    []BadgeOption `json:"options"`
+}
+
+func (BadgeColumn) isColumn() {}
+
+// MarshalJSONTo encodes BadgeColumn with "type": "badge".
+func (c BadgeColumn) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias BadgeColumn
+	return marshalTagged(enc, "badge", alias(c))
+}
+
+// UnmarshalJSONFrom decodes BadgeColumn and checks that "type" is "badge".
+func (c *BadgeColumn) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias BadgeColumn
+	return unmarshalTagged(dec, "badge", (*alias)(c))
+}
+
+// ToggleColumn displays a read-only boolean indicator.
+type ToggleColumn struct {
+	Name       string     `json:"name"`
+	Label      string     `json:"label"`
+	Sortable   bool       `json:"sortable,omitzero"`
+	Searchable bool       `json:"searchable,omitzero"`
+	HideBelow  Breakpoint `json:"hide_below,omitempty"`
+}
+
+func (ToggleColumn) isColumn() {}
+
+// MarshalJSONTo encodes ToggleColumn with "type": "toggle".
+func (c ToggleColumn) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias ToggleColumn
+	return marshalTagged(enc, "toggle", alias(c))
+}
+
+// UnmarshalJSONFrom decodes ToggleColumn and checks that "type" is "toggle".
+func (c *ToggleColumn) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias ToggleColumn
+	return unmarshalTagged(dec, "toggle", (*alias)(c))
+}
+
+// DateFormat selects whether a DateColumn renders a date or a date and time.
+type DateFormat string
+
+const (
+	// DateFormatDate renders a calendar date (YYYY-MM-DD).
+	DateFormatDate DateFormat = "date"
+	// DateFormatDatetime renders an RFC 3339 timestamp in the panel time zone.
+	DateFormatDatetime DateFormat = "datetime"
+)
+
+// DateColumn displays a date or datetime value.
+type DateColumn struct {
+	Name       string     `json:"name"`
+	Label      string     `json:"label"`
+	Sortable   bool       `json:"sortable,omitzero"`
+	Searchable bool       `json:"searchable,omitzero"`
+	HideBelow  Breakpoint `json:"hide_below,omitempty"`
+	Format     DateFormat `json:"format"`
+}
+
+func (DateColumn) isColumn() {}
+
+// MarshalJSONTo encodes DateColumn with "type": "date".
+func (c DateColumn) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias DateColumn
+	return marshalTagged(enc, "date", alias(c))
+}
+
+// UnmarshalJSONFrom decodes DateColumn and checks that "type" is "date".
+func (c *DateColumn) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias DateColumn
+	return unmarshalTagged(dec, "date", (*alias)(c))
+}
+
+// Filter is a table filter node discriminated by its JSON "type" field.
+type Filter interface {
+	isFilter()
+}
+
+// Filters is a slice of Filter nodes that dispatches on "type" when unmarshaled.
+type Filters []Filter
+
+// UnmarshalJSONFrom decodes a JSON array of filter nodes by inspecting each node's "type".
+func (fs *Filters) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	items, err := unmarshalTaggedSlice(dec, "filter", unmarshalFilter)
+	if err != nil {
+		return err
+	}
+	*fs = items
+	return nil
+}
+
+func unmarshalFilter(raw jsontext.Value, opts json.Options) (Filter, error) {
+	typ, err := peekNodeType(raw, "filter")
+	if err != nil {
+		return nil, err
+	}
+	switch typ {
+	case "select":
+		var v SelectFilter
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
+	case "ternary":
+		var v TernaryFilter
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
+	default:
+		return nil, fmt.Errorf("schema: unknown filter type %q", typ)
+	}
+}
+
+// FilterDisplay selects how a SelectFilter renders its choices.
+type FilterDisplay string
+
+const (
+	// FilterDisplayDropdown renders the filter as a dropdown menu.
+	FilterDisplayDropdown FilterDisplay = "dropdown"
+	// FilterDisplayChips renders the filter as selectable chips.
+	FilterDisplayChips FilterDisplay = "chips"
+)
+
+// SelectFilter filters rows by a single selected value sent as filter[name]=<value>.
+type SelectFilter struct {
+	Name       string        `json:"name"`
+	Label      string        `json:"label"`
+	Options    []Choice      `json:"options,omitempty"`
+	Searchable bool          `json:"searchable,omitzero"`
+	Display    FilterDisplay `json:"display,omitempty"`
+}
+
+func (SelectFilter) isFilter() {}
+
+// MarshalJSONTo encodes SelectFilter with "type": "select".
+func (f SelectFilter) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias SelectFilter
+	return marshalTagged(enc, "select", alias(f))
+}
+
+// UnmarshalJSONFrom decodes SelectFilter and checks that "type" is "select".
+func (f *SelectFilter) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias SelectFilter
+	return unmarshalTagged(dec, "select", (*alias)(f))
+}
+
+// TernaryFilter filters rows by a boolean column sent as filter[name]=true or false.
+type TernaryFilter struct {
+	Name       string `json:"name"`
+	Label      string `json:"label"`
+	TrueLabel  string `json:"true_label,omitempty"`
+	FalseLabel string `json:"false_label,omitempty"`
+}
+
+func (TernaryFilter) isFilter() {}
+
+// MarshalJSONTo encodes TernaryFilter with "type": "ternary".
+func (f TernaryFilter) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias TernaryFilter
+	return marshalTagged(enc, "ternary", alias(f))
+}
+
+// UnmarshalJSONFrom decodes TernaryFilter and checks that "type" is "ternary".
+func (f *TernaryFilter) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias TernaryFilter
+	return unmarshalTagged(dec, "ternary", (*alias)(f))
+}
+
+// RowActionType identifies an action available on an individual table row.
+type RowActionType string
+
+const (
+	// RowActionEdit opens the record edit page.
+	RowActionEdit RowActionType = "edit"
+	// RowActionDelete deletes the record.
+	RowActionDelete RowActionType = "delete"
+)
+
+// RowAction declares a per-row action enabled on a table.
+type RowAction struct {
+	Type RowActionType `json:"type"`
+}
+
+// BulkActionType identifies an action available for multiple selected table rows.
+type BulkActionType string
+
+const (
+	// BulkActionDelete deletes the selected records in bulk.
+	BulkActionDelete BulkActionType = "bulk_delete"
+)
+
+// BulkAction declares a bulk action enabled on a table.
+type BulkAction struct {
+	Type BulkActionType `json:"type"`
+}
+
+// SortDirection specifies ascending or descending sort order.
+type SortDirection string
+
+const (
+	// SortAsc sorts values in ascending order.
+	SortAsc SortDirection = "asc"
+	// SortDesc sorts values in descending order.
+	SortDesc SortDirection = "desc"
+)
+
+// Sort specifies a table column and its sort direction.
+type Sort struct {
+	Column    string        `json:"column"`
+	Direction SortDirection `json:"direction"`
+}
+
+// EmptyState customizes the message shown when a table has no rows.
+type EmptyState struct {
+	Title       string `json:"title"`
+	Description string `json:"description,omitempty"`
+}
+
+// Table describes a resource list table's columns, filters, actions, sorting, and paging.
+type Table struct {
+	Columns     Columns      `json:"columns"`
+	Filters     Filters      `json:"filters,omitempty"`
+	Actions     []RowAction  `json:"actions,omitempty"`
+	BulkActions []BulkAction `json:"bulk_actions,omitempty"`
+	DefaultSort *Sort        `json:"default_sort,omitempty"`
+	PerPage     int          `json:"per_page,omitzero"`
+	EmptyState  *EmptyState  `json:"empty_state,omitempty"`
+}

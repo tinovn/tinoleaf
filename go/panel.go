@@ -1,0 +1,95 @@
+package tinoleaf
+
+import (
+	laravel "go.laravel.com"
+	"go.laravel.com/auth"
+)
+
+// Locale is the language of a panel's interface and messages.
+type Locale string
+
+const (
+	// Vi is Vietnamese, the default.
+	Vi Locale = "vi"
+	// En is English.
+	En Locale = "en"
+)
+
+// Panel is an admin panel for users of type U, served under its path. Build it with NewPanel and install it
+// with New(panel) in laravel.Options.Packages.
+type Panel[U auth.Authenticatable] struct {
+	id         string
+	path       string
+	brand      string
+	logoURL    string
+	locale     Locale
+	timezone   string
+	access     auth.Ability[U]
+	loginGuard func(user *U) bool
+	nav        []navEntry[U]
+}
+
+// navEntry is a resource in menu order, or (resource nil) the start of a labelled group.
+type navEntry[U auth.Authenticatable] struct {
+	group    string
+	resource ResourceOf[U]
+}
+
+// NewPanel returns a panel with the id (a slug, such as "admin") served at /<id>, in Vietnamese, in the
+// Asia/Ho_Chi_Minh time zone. Access is required.
+func NewPanel[U auth.Authenticatable](id string) *Panel[U] {
+	return &Panel[U]{id: id, path: "/" + id, brand: id, locale: Vi, timezone: "Asia/Ho_Chi_Minh"}
+}
+
+// Path sets the URL prefix, such as "/admin".
+func (p *Panel[U]) Path(path string) *Panel[U] { p.path = path; return p }
+
+// Brand sets the name shown in the sidebar, the sign-in page and the browser tab.
+func (p *Panel[U]) Brand(name string) *Panel[U] { p.brand = name; return p }
+
+// Logo sets the URL of the logo shown beside the brand name.
+func (p *Panel[U]) Logo(url string) *Panel[U] { p.logoURL = url; return p }
+
+// Locale sets the language: Vi (default) or En.
+func (p *Panel[U]) Locale(locale Locale) *Panel[U] { p.locale = locale; return p }
+
+// Timezone sets the IANA time zone dates are shown in, such as "Asia/Ho_Chi_Minh".
+func (p *Panel[U]) Timezone(name string) *Panel[U] { p.timezone = name; return p }
+
+// Access is the policy that lets a user into the panel at all. It runs at sign-in, before the session is
+// kept, and on every request. Required.
+func (p *Panel[U]) Access(ability auth.Ability[U]) *Panel[U] { p.access = ability; return p }
+
+// LoginGuard adds a check of the application's own sign-in rules (locked, banned, two-factor…): false
+// refuses the sign-in and every request of a session that already exists.
+func (p *Panel[U]) LoginGuard(guard func(user *U) bool) *Panel[U] { p.loginGuard = guard; return p }
+
+// NavigationGroup starts a labelled group of the menu; resources added after it belong to it.
+func (p *Panel[U]) NavigationGroup(label string) *Panel[U] {
+	p.nav = append(p.nav, navEntry[U]{group: label})
+	return p
+}
+
+// Resource adds a resource, in menu order.
+func (p *Panel[U]) Resource(r ResourceOf[U]) *Panel[U] {
+	p.nav = append(p.nav, navEntry[U]{resource: r})
+	return p
+}
+
+func (p *Panel[U]) resources() []ResourceOf[U] {
+	var out []ResourceOf[U]
+	for _, e := range p.nav {
+		if e.resource != nil {
+			out = append(out, e.resource)
+		}
+	}
+	return out
+}
+
+func (p *Panel[U]) panelPath() string { return p.path }
+
+// register checks the panel and installs its routes; the routes come with the sign-in and data endpoints.
+func (p *Panel[U]) register(app *laravel.Registrar) error {
+	_, err := p.check()
+	return err
+}

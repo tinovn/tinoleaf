@@ -1,0 +1,69 @@
+package tinoleaf
+
+import "github.com/tinovn/tinoleaf/go/schema"
+
+// Toggle is a boolean switch form field: NewToggle(&p.Visible).Default(true).
+type Toggle struct {
+	fieldBase
+}
+
+// NewToggle returns a toggle switch field for a bool or *bool model field pointer.
+// It panics when field is nil.
+func NewToggle[T BoolValue](field *T) *Toggle {
+	f := &Toggle{fieldBase: newFieldBase(field)}
+	f.def.build = func(n nodeName) schema.Field {
+		return schema.ToggleField{
+			Name:        n.Name,
+			Label:       f.resolvedLabel(n.Label),
+			Required:    f.def.required,
+			Disabled:    f.disabled,
+			Hint:        f.hint,
+			Placeholder: f.placeholder,
+			Span:        f.span,
+			Default:     f.defaultVal,
+		}
+	}
+	return f
+}
+
+// Label sets the label shown above the field. Default: derived from the column name.
+func (f *Toggle) Label(label string) *Toggle {
+	f.setLabel(label)
+	return f
+}
+
+// Required marks the field as required in the form. The input type's validation rules still decide on the server.
+func (f *Toggle) Required() *Toggle {
+	f.setRequired()
+	return f
+}
+
+// Disabled shows the field as read-only and non-editable.
+func (f *Toggle) Disabled() *Toggle {
+	f.setDisabled()
+	return f
+}
+
+// Hint sets the help text displayed under the field.
+func (f *Toggle) Hint(hint string) *Toggle {
+	f.setHint(hint)
+	return f
+}
+
+// Placeholder sets the placeholder text for the field.
+func (f *Toggle) Placeholder(placeholder string) *Toggle {
+	f.setPlaceholder(placeholder)
+	return f
+}
+
+// ColumnSpanFull stretches the field across the entire row of a two-column form.
+func (f *Toggle) ColumnSpanFull() *Toggle {
+	f.setColumnSpanFull()
+	return f
+}
+
+// Default sets the initial switch value on the create form.
+func (f *Toggle) Default(value bool) *Toggle {
+	f.defaultVal = schema.Bool(value)
+	return f
+}

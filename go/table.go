@@ -1,0 +1,72 @@
+package tinoleaf
+
+import "github.com/tinovn/tinoleaf/go/schema"
+
+// Table declares the list page of a resource: columns, filters, row and bulk actions, default sort and
+// page size. Build it with NewTable in the resource's Table function.
+type Table struct {
+	columns     []Column
+	filters     []Filter
+	actions     []schema.RowAction
+	bulkActions []schema.BulkAction
+	sortField   fieldRef
+	sortDesc    bool
+	perPage     int
+	emptyState  *schema.EmptyState
+}
+
+// NewTable returns an empty table: 25 rows a page, newest record first.
+func NewTable() *Table { return &Table{} }
+
+// Column adds a column, shown in the order added.
+func (t *Table) Column(c Column) *Table { t.columns = append(t.columns, c); return t }
+
+// Filter adds a filter above the table.
+func (t *Table) Filter(f Filter) *Table { t.filters = append(t.filters, f); return t }
+
+// EditAction adds the row action that opens the edit page (shown when CanUpdate allows the row).
+func (t *Table) EditAction() *Table {
+	t.actions = append(t.actions, schema.RowAction{Type: schema.RowActionEdit})
+	return t
+}
+
+// DeleteAction adds the row action that deletes one record (shown when CanDelete allows the row).
+func (t *Table) DeleteAction() *Table {
+	t.actions = append(t.actions, schema.RowAction{Type: schema.RowActionDelete})
+	return t
+}
+
+// BulkDeleteAction lets the user select rows and delete them at once; each record is still checked with
+// CanDelete, and one refused record refuses the whole batch.
+func (t *Table) BulkDeleteAction() *Table {
+	t.bulkActions = append(t.bulkActions, schema.BulkAction{Type: schema.BulkActionDelete})
+	return t
+}
+
+// DefaultSort sorts rows by field (a pointer such as &p.CreatedAt) when the request names no sort; without
+// it, rows come newest key first.
+func (t *Table) DefaultSort(field any, direction SortDirection) *Table {
+	t.sortField = refOf(field)
+	t.sortDesc = direction == Desc
+	return t
+}
+
+// PerPage sets the rows per page: 10, 25 (the default), 50 or 100.
+func (t *Table) PerPage(n int) *Table { t.perPage = n; return t }
+
+// EmptyState sets what the table says when it has no row, such as "Chưa có sản phẩm"; description may be
+// empty.
+func (t *Table) EmptyState(title, description string) *Table {
+	t.emptyState = &schema.EmptyState{Title: title, Description: description}
+	return t
+}
+
+// SortDirection is the order of a sort.
+type SortDirection int
+
+const (
+	// Asc sorts from smallest to largest.
+	Asc SortDirection = iota
+	// Desc sorts from largest to smallest.
+	Desc
+)
