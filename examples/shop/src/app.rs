@@ -14,7 +14,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))
         .with_providers(|providers| {
-            providers.add(TinoleafServiceProvider::<React>::new());
+            providers.add(TinoleafServiceProvider::<React>::new().panel(crate::admin::panel));
         })
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();

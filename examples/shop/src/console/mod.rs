@@ -1,4 +1,6 @@
+mod demo_users;
 mod inspire;
+mod make_tinoleaf_user;
 
 use laravel::schedule::{self, Schedule};
 

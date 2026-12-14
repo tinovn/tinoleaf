@@ -1,0 +1,19 @@
+//! Panel quản trị: Tinoleaf vẽ từ các khai báo này. Thêm resource bằng make:tinoleaf-resource.
+
+pub mod resources;
+
+use tinoleaf::prelude::*;
+
+use crate::models::User;
+use crate::policies::AdminPolicy;
+
+pub fn panel() -> Panel<User> {
+    Panel::make("admin")
+        .path("/admin")
+        .brand("Shop")
+        .locale(Locale::Vi)
+        .access(AdminPolicy::view_panel)
+        .login_guard(AdminPolicy::login_guard)
+        .resource::<resources::CategoryResource>()
+        .resource::<resources::ProductResource>()
+}
