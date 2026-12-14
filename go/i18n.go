@@ -1,0 +1,70 @@
+package tinoleaf
+
+import "fmt"
+
+// text is one of Tinoleaf's own messages, in the panel's language. Messages of the framework stay in
+// English; the renderer does not show them (schema/v1/http-contract.md §6).
+type text int
+
+const (
+	textLoginFailed text = iota
+	textEmailRequired
+	textPasswordRequired
+	textNoPanelAccess
+	textChoiceNotAllowed
+	textDashboard
+	textCreate
+	textSearchTooLong
+	textUnknownSort
+	textUnknownDirection
+	textUnknownFilter
+	textIdsCount
+)
+
+var texts = map[text][2]string{ // {vi, en}
+	textLoginFailed: {
+		"Không đăng nhập được: email hoặc mật khẩu sai, hoặc tài khoản không được vào khu quản trị.",
+		"Could not sign in: the email or password is wrong, or the account may not use the admin area.",
+	},
+	textEmailRequired:    {"Nhập email.", "Enter your email."},
+	textPasswordRequired: {"Nhập mật khẩu.", "Enter your password."},
+	textNoPanelAccess:    {"Tài khoản này không được vào khu quản trị.", "This account may not use the admin area."},
+	textChoiceNotAllowed: {"Lựa chọn này không có trong danh sách.", "This choice is not in the list."},
+	textDashboard:        {"Tổng quan", "Dashboard"},
+	textCreate:           {"Thêm", "New"},
+	textSearchTooLong:    {"Từ khoá tìm kiếm dài tối đa 100 ký tự.", "The search text may have at most 100 characters."},
+	textUnknownSort:      {"Bảng không sắp xếp được theo cột này.", "The table cannot be sorted by this column."},
+	textUnknownDirection: {"Chiều sắp xếp là asc hoặc desc.", "The sort direction is asc or desc."},
+	textUnknownFilter:    {"Bộ lọc hoặc giá trị lọc không hợp lệ.", "The filter or its value is not valid."},
+	textIdsCount:         {"Chọn từ 1 đến 100 bản ghi.", "Select from 1 to 100 records."},
+}
+
+func (t text) in(locale Locale) string {
+	if locale == En {
+		return texts[t][1]
+	}
+	return texts[t][0]
+}
+
+// deletedTitle is the title of a bulk delete: "Đã xoá 10 bản ghi", or "Đã xoá 8 trong 10 bản ghi" when some
+// were skipped.
+func deletedTitle(locale Locale, deleted, selected int) string {
+	switch {
+	case locale == En && deleted == selected:
+		return fmt.Sprintf("Deleted %d records", deleted)
+	case locale == En:
+		return fmt.Sprintf("Deleted %d of %d records", deleted, selected)
+	case deleted == selected:
+		return fmt.Sprintf("Đã xoá %d bản ghi", deleted)
+	default:
+		return fmt.Sprintf("Đã xoá %d trong %d bản ghi", deleted, selected)
+	}
+}
+
+// deletedBody says why records of a bulk delete were skipped.
+func deletedBody(locale Locale, skipped int) string {
+	if locale == En {
+		return fmt.Sprintf("%d records may not be deleted.", skipped)
+	}
+	return fmt.Sprintf("%d bản ghi không có quyền xoá.", skipped)
+}
