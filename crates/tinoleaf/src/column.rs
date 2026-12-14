@@ -1,6 +1,18 @@
 //! Table columns. Each builder takes a typed column of the model (`Product::name`), so a typo or a column
 //! of another model fails `cargo build`. `TextColumn` is the pattern the other column builders follow.
 
+mod badge;
+mod date;
+mod money;
+mod number;
+mod toggle;
+
+pub use badge::BadgeColumn;
+pub use date::DateColumn;
+pub use money::MoneyColumn;
+pub use number::NumberColumn;
+pub use toggle::ToggleColumn;
+
 use std::any::TypeId;
 use std::marker::PhantomData;
 
@@ -124,7 +136,6 @@ macro_rules! column_options {
         }
     };
 }
-#[allow(unused_imports, reason = "used by the builders added next to this one")]
 pub(crate) use column_options;
 
 /// A column shown as text: `TextColumn::make(Product::name)`.

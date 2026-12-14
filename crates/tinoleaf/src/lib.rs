@@ -20,7 +20,7 @@ mod table;
 pub mod value;
 
 pub use action::{BulkDeleteAction, DeleteAction, EditAction};
-pub use column::{TableColumn, TextColumn};
+pub use column::{BadgeColumn, DateColumn, MoneyColumn, NumberColumn, TableColumn, TextColumn, ToggleColumn};
 pub use field::{FormField, TextInput};
 pub use filter::TableFilter;
 pub use form::{Form, Section};
@@ -35,6 +35,7 @@ pub use table::Table;
 pub mod prelude {
     pub use crate::schema::{Breakpoint, Color, Icon, Locale, SortDirection};
     pub use crate::{
-        BulkDeleteAction, DeleteAction, EditAction, Form, Panel, Resource, Section, Table, TextColumn, TextInput,
+        BadgeColumn, BulkDeleteAction, DateColumn, DeleteAction, EditAction, Form, MoneyColumn, NumberColumn, Panel,
+        Resource, Section, Table, TextColumn, TextInput, ToggleColumn,
     };
 }
