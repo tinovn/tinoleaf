@@ -68,7 +68,10 @@ test("a save refused for CSRF is not sent again, keeps the typed text and saves 
   // A real mismatch: a broken XSRF-TOKEN cookie, and writes sent without Sec-Fetch-Site (with it, the framework
   // lets a same-origin request through without the token). The browser adds that header back on its own, so
   // writes go out through route.fetch, with the page's cookies and the X-XSRF-TOKEN the renderer computed.
-  await context.addCookies([{ name: "XSRF-TOKEN", value: "hong", url: page.url() }]);
+  // Same name, host and path as the server's cookie, so it replaces it instead of standing next to it.
+  const xsrf = (await context.cookies()).find((c) => c.name === "XSRF-TOKEN");
+  expect(xsrf, "the server set an XSRF-TOKEN cookie").toBeTruthy();
+  await context.addCookies([{ ...xsrf!, value: "hong" }]);
   let writes = 0;
   await page.route("**/admin/_records/products/**", async (route) => {
     if (route.request().method() === "GET") return route.continue();
