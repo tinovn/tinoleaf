@@ -140,9 +140,9 @@ func compileTable(t *Table, r resolver) (*compiledTable, error) {
 			return nil, err
 		}
 		out.sort, out.sortDesc = &sort, t.sortDesc
-		direction := schema.SortDirectionAsc
+		direction := schema.SortAsc
 		if t.sortDesc {
-			direction = schema.SortDirectionDesc
+			direction = schema.SortDesc
 		}
 		out.schema.DefaultSort = &schema.Sort{Column: sort.Name, Direction: direction}
 	}

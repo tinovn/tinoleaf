@@ -106,7 +106,7 @@ func TestAValidPanelResolvesItsColumns(t *testing.T) {
 		if l := m.table.columns[1].node.(schema.TextColumn).Label; l != "Category" {
 			t.Errorf("default label %q", l)
 		}
-		if s := m.table.schema.DefaultSort; s == nil || s.Column != "name" || s.Direction != schema.SortDirectionDesc {
+		if s := m.table.schema.DefaultSort; s == nil || s.Column != "name" || s.Direction != schema.SortDesc {
 			t.Errorf("default sort %+v", s)
 		}
 		if len(m.table.schema.Columns) != 2 || len(resources) != 2 {

@@ -39,7 +39,7 @@ func (t *Table) DeleteAction() *Table {
 // BulkDeleteAction lets the user select rows and delete them at once; each record is still checked with
 // CanDelete, and one refused record refuses the whole batch.
 func (t *Table) BulkDeleteAction() *Table {
-	t.bulkActions = append(t.bulkActions, schema.BulkAction{Type: schema.BulkActionBulkDelete})
+	t.bulkActions = append(t.bulkActions, schema.BulkAction{Type: schema.BulkActionDelete})
 	return t
 }
 
