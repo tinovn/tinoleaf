@@ -74,11 +74,12 @@ impl Resource for OrderResource {
             )
             .column(MoneyColumn::make(Order::total).label("Tổng").sortable())
             .column(status_badge())
-            .column(DateColumn::make(Order::placed_at).label("Lúc").sortable())
+            .column(DateColumn::make(Order::placed_at).label("Lúc đặt").sortable())
             .filter(
                 SelectFilter::make(Order::status)
                     .label("Trạng thái")
-                    .options(status_choices()),
+                    .options(status_choices())
+                    .chips(),
             )
             .default_sort(Order::placed_at, SortDirection::Desc)
             .action(EditAction)
@@ -150,6 +151,15 @@ impl Resource for OrderResource {
     async fn delete(record: Order) -> laravel::Result<()> {
         record.delete().await?;
         Ok(())
+    }
+
+    /// Số đơn chờ xử lý cạnh mục "Đơn hàng" của menu.
+    async fn navigation_badge(user: &User) -> laravel::Result<Option<u64>> {
+        let waiting = Self::query(user)
+            .filter(Order::status.eq(OrderStatus::New))
+            .count()
+            .await?;
+        Ok(Some(waiting))
     }
 }
 

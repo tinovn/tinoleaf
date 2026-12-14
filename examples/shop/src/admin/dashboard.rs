@@ -50,7 +50,7 @@ pub fn latest_orders() -> TableWidget<OrderResource> {
         )
         .column(MoneyColumn::make(Order::total).label("Tổng"))
         .column(status_badge())
-        .column(DateColumn::make(Order::placed_at).label("Lúc"))
+        .column(DateColumn::make(Order::placed_at).label("Lúc đặt"))
 }
 
 async fn revenue(context: WidgetContext<User>) -> laravel::Result<StatValue> {

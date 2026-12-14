@@ -50,21 +50,20 @@ impl Resource for CustomerResource {
             |column, (value, label, color)| column.option(*value, *label, *color),
         );
         table
-            .column(TextColumn::make(Customer::name).label("Khách").searchable().sortable())
             .column(
-                TextColumn::make(Customer::email)
-                    .label("Email")
+                TextColumn::make(Customer::name)
+                    .label("Khách")
+                    .description(Customer::email)
                     .searchable()
-                    .hide_below(Breakpoint::Md),
-            )
-            .column(
-                TextColumn::make(Customer::phone)
-                    .label("Điện thoại")
-                    .searchable()
-                    .hide_below(Breakpoint::Lg),
+                    .sortable(),
             )
             .column(tier)
-            .filter(SelectFilter::make(Customer::tier).label("Hạng").options(tier_choices()))
+            .filter(
+                SelectFilter::make(Customer::tier)
+                    .label("Hạng")
+                    .options(tier_choices())
+                    .chips(),
+            )
             .default_sort(Customer::name, SortDirection::Asc)
             .action(EditAction)
             .action(DeleteAction)
