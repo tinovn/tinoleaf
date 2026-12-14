@@ -61,3 +61,8 @@ jobs:
       - name: go/dist is the renderer bundle of crates/tinoleaf-react/dist, byte for byte
         working-directory: .
         run: diff -r go/dist crates/tinoleaf-react/dist
+      - name: Demo scripts syntax and Go demo bundle
+        working-directory: .
+        run: |
+          bash -n scripts/demo/build-bundles.sh scripts/demo/reset.sh
+          bash scripts/demo/build-bundles.sh go

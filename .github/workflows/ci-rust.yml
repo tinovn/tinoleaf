@@ -45,6 +45,8 @@ jobs:
       # Includes tests/schema_v1.rs: every schema/v1 fixture passes the JSON Schema and reads into the Rust
       # types and back unchanged.
       - run: cargo test --workspace --locked
+      - name: Demo scripts syntax
+        run: bash -n scripts/demo/build-bundles.sh scripts/demo/reset.sh
 
   schema-types:
     runs-on: [self-hosted, linuxtest, tinoleaf-ci]
