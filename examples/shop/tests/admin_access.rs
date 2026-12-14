@@ -10,7 +10,7 @@ use support::{admin, assert_schema, assert_security_headers, category, product, 
 /// Every GET endpoint of the panel, for the catalog.
 const READS: [&str; 8] = [
     "/admin/_me",
-    "/admin/_schema?page=dashboard",
+    "/admin/_schema?page=",
     "/admin/_widgets/so-lieu",
     "/admin/_widgets/don-moi",
     "/admin/_schema?page=products",
@@ -95,7 +95,7 @@ async fn an_admin_reads_every_endpoint(app: Application) {
     let cake = product(&cakes, "Bánh kem dâu", "BK-0001", 390_000).await;
     for (path, definition) in [
         ("/admin/_me", "Me"),
-        ("/admin/_schema?page=dashboard", "Page"),
+        ("/admin/_schema?page=", "Page"),
         ("/admin/_schema?page=products", "Page"),
         ("/admin/_schema?page=categories", "Page"),
         ("/admin/_rows/products", "Rows"),
@@ -114,7 +114,7 @@ async fn an_admin_reads_every_endpoint(app: Application) {
             .header("accept", "application/json")
             .acting_as(&admin)
             .await;
-        response.assert_status(200);
+        assert_eq!(response.status().as_u16(), 200, "{path}");
         assert_schema(definition, &response);
         assert_security_headers(&response);
     }
