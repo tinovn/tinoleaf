@@ -367,7 +367,7 @@ fn new_fields_take_their_label_from_the_column_name() {
     );
     assert_eq!(
         field(MoneyInput::make(Product::compare_at_price)),
-        json!({"type": "money", "name": "compare_at_price", "label": "Compare at price", "currency": "VND"})
+        json!({"type": "money", "name": "compare_at_price", "label": "Compare at price", "currency": "VND", "min": 0})
     );
     assert_eq!(
         field(DatePicker::make(Item::due_on)),
@@ -422,14 +422,14 @@ fn each_field_option_adds_only_its_own_key() {
     assert_eq!(field(number().default(1.0)), weight("default", json!(1)));
 
     let amount = |key: &str, value: Value| {
-        let mut expected = json!({"type": "money", "name": "amount", "label": "Amount", "currency": "VND"});
+        let mut expected = json!({"type": "money", "name": "amount", "label": "Amount", "currency": "VND", "min": 0});
         expected[key] = value;
         expected
     };
     let money = || MoneyInput::make(Item::amount);
     assert_eq!(field(money().currency("USD")), amount("currency", json!("USD")));
     assert_eq!(field(money().decimals(2)), amount("decimals", json!(2)));
-    assert_eq!(field(money().min(0)), amount("min", json!(0)));
+    assert_eq!(field(money().min(-500)), amount("min", json!(-500)));
     assert_eq!(field(money().max(100_000)), amount("max", json!(100_000)));
     assert_eq!(field(money().default(5_000)), amount("default", json!(5_000)));
 

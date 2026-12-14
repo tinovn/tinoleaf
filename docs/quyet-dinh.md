@@ -68,4 +68,5 @@ Nhánh `spike/day1` (không merge), starter `laravel/rust` nhánh `0.x` @ `dba6a
 - Một model chỉ một resource trong panel (0.1.0): tiêu đề quan hệ và lựa chọn tra resource theo model, `Panel::check()` từ chối model thứ hai.
 - Xoá hàng loạt: `ids` 1–100 (trùng tính một lần), một khoá ngoài phạm vi → `404` cả lô; xoá trong một transaction (lỗi giữa chừng thì không xoá gì); xoá bản ghi được phép, báo "Đã xoá 8 trong 10 bản ghi" (`warning`) hoặc "Đã xoá 10 bản ghi" (`success`).
 - Trang sửa: nạp qua `query(user)`, cần `view_any` và `view`; `can.update`, `can.delete` theo bản ghi. Tiêu đề: cột đầu của bảng khi là cột `text` của model, không thì nhãn resource kèm khoá.
+- Tiền: lưu số nguyên (đồng với VND, đơn vị nhỏ nhất với tiền khác), JSON là số nguyên; `MoneyInput` mặc định `min(0)` (số âm, ví dụ hoàn tiền: `.min(-…)`), renderer định dạng.
 - Ghi luôn qua `R::create`, `R::update`, `R::delete` (lệnh sinh mã dùng `create!`, `update!`, `model.delete()` để giữ hook, sự kiện, timestamp). `UpdateInput` dùng `Sometimes<T>` để PATCH thiếu trường thì giữ nguyên; `unique(.., ignore = route("key"))` bỏ qua bản ghi đang sửa (tên tham số route là `key`, đã có test).
