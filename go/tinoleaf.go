@@ -13,6 +13,8 @@ import (
 	"strings"
 
 	laravel "go.laravel.com"
+
+	"github.com/tinovn/tinoleaf/go/internal/commands"
 )
 
 // SchemaVersion is the version of the Tinoleaf schema this module emits and its embedded renderer reads.
@@ -69,6 +71,8 @@ func (p *Package) Register(app *laravel.Registrar) error {
 		}
 	}
 	app.Assets(AssetNamespace, files)
+	// The commands are there before any panel exists: tinoleaf:install writes the first one.
+	app.Commands(&commands.Install{}, &commands.MakeResource{})
 	return nil
 }
 

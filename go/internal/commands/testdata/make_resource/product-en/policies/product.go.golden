@@ -1,0 +1,47 @@
+package policies
+
+// Who may do what with Product. Everything is refused: edit each function before using the resource.
+
+import (
+	"context"
+
+	"go.laravel.com/auth"
+
+	"example.com/shop/models"
+)
+
+// ProductViewAny: who sees the list.
+func ProductViewAny(_ context.Context, _ *models.User) error {
+	// TODO(tinoleaf): who may? For example: return auth.Allow(user.IsAdmin)
+	return auth.Allow(false)
+}
+
+// ProductView: who sees one record.
+func ProductView(_ *models.Product) auth.Ability[models.User] {
+	return func(_ context.Context, _ *models.User) error {
+		// TODO(tinoleaf): who may? For example: return auth.Allow(user.IsAdmin)
+		return auth.Allow(false)
+	}
+}
+
+// ProductCreate: who creates.
+func ProductCreate(_ context.Context, _ *models.User) error {
+	// TODO(tinoleaf): who may? For example: return auth.Allow(user.IsAdmin)
+	return auth.Allow(false)
+}
+
+// ProductUpdate: who edits this record.
+func ProductUpdate(_ *models.Product) auth.Ability[models.User] {
+	return func(_ context.Context, _ *models.User) error {
+		// TODO(tinoleaf): who may? For example: return auth.Allow(user.IsAdmin)
+		return auth.Allow(false)
+	}
+}
+
+// ProductDelete: who deletes this record.
+func ProductDelete(_ *models.Product) auth.Ability[models.User] {
+	return func(_ context.Context, _ *models.User) error {
+		// TODO(tinoleaf): who may? For example: return auth.Allow(user.IsAdmin)
+		return auth.Allow(false)
+	}
+}

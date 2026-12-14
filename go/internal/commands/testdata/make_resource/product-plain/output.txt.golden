@@ -1,0 +1,9 @@
+--- stderr ---
+Đã tạo admin/resources/product.go
+Đã tạo policies/product.go
+Đăng ký trong panel (admin/panel.go):
+và thêm vào import (nếu chưa có):
+Policy của Product đang từ chối mọi việc: resource không hiện và mọi endpoint trả 403 cho tới khi bạn sửa policies/product.go (ví dụ: return auth.Allow(user.IsAdmin)).
+--- stdout ---
+	Resource(resources.Products())
+	"example.com/shop/admin/resources"

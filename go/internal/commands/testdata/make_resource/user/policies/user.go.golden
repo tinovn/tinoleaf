@@ -1,0 +1,47 @@
+package policies
+
+// Ai được làm gì với User. Mặc định từ chối hết: sửa từng hàm trước khi dùng resource.
+
+import (
+	"context"
+
+	"go.laravel.com/auth"
+
+	"example.com/shop/models"
+)
+
+// UserViewAny: ai thấy danh sách.
+func UserViewAny(_ context.Context, _ *models.User) error {
+	// TODO(tinoleaf): cho phép ai? Ví dụ: return auth.Allow(user.IsAdmin)
+	return auth.Allow(false)
+}
+
+// UserView: ai xem một bản ghi.
+func UserView(_ *models.User) auth.Ability[models.User] {
+	return func(_ context.Context, _ *models.User) error {
+		// TODO(tinoleaf): cho phép ai? Ví dụ: return auth.Allow(user.IsAdmin)
+		return auth.Allow(false)
+	}
+}
+
+// UserCreate: ai tạo mới.
+func UserCreate(_ context.Context, _ *models.User) error {
+	// TODO(tinoleaf): cho phép ai? Ví dụ: return auth.Allow(user.IsAdmin)
+	return auth.Allow(false)
+}
+
+// UserUpdate: ai sửa bản ghi này.
+func UserUpdate(_ *models.User) auth.Ability[models.User] {
+	return func(_ context.Context, _ *models.User) error {
+		// TODO(tinoleaf): cho phép ai? Ví dụ: return auth.Allow(user.IsAdmin)
+		return auth.Allow(false)
+	}
+}
+
+// UserDelete: ai xoá bản ghi này.
+func UserDelete(_ *models.User) auth.Ability[models.User] {
+	return func(_ context.Context, _ *models.User) error {
+		// TODO(tinoleaf): cho phép ai? Ví dụ: return auth.Allow(user.IsAdmin)
+		return auth.Allow(false)
+	}
+}

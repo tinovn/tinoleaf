@@ -1,0 +1,25 @@
+{{define "admin_policy.go.tmpl"}}// Package policies {{.Header}}
+package policies
+
+import (
+	"context"
+{{if .Emails}}	"slices"
+{{end}}
+	"go.laravel.com/auth"
+
+	"{{.Module}}/models"
+)
+{{if .Emails}}
+// AdminEmails {{.EmailsDoc}}
+var AdminEmails = []string{}
+{{end}}
+// ViewPanel: {{.ViewDoc}}
+func ViewPanel(_ context.Context, {{.ViewUser}} *models.User) error {
+{{.ViewBody}}
+}
+
+// LoginGuard: {{.GuardDoc}}
+func LoginGuard({{.GuardUser}} *models.User) bool {
+{{.GuardBody}}
+}
+{{end}}

@@ -1,0 +1,23 @@
+// Package policies quyết định ai được vào panel quản trị và được làm gì với từng model. Không đọc biến môi trường: quyền nằm trong mã.
+package policies
+
+import (
+	"context"
+
+	"go.laravel.com/auth"
+
+	"example.com/shop/models"
+)
+
+// ViewPanel: người có IsAdmin vào được panel.
+func ViewPanel(_ context.Context, user *models.User) error {
+	return auth.Allow(user.IsAdmin)
+}
+
+// LoginGuard: từ chối tài khoản bị khoá, bị cấm hoặc tạm ngưng, đã bật 2FA (Tinoleaf 0.1 chưa có bước 2FA), chưa xác minh email. Tinoleaf hỏi khi đăng nhập và ở mọi request.
+func LoginGuard(user *models.User) bool {
+	return !user.IsLocked &&
+		user.BannedAt == nil &&
+		user.TwoFactorSecret == nil &&
+		user.EmailVerifiedAt != nil
+}

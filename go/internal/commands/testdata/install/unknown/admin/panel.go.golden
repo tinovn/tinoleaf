@@ -1,0 +1,19 @@
+// Package admin là panel quản trị: Tinoleaf vẽ từ các khai báo này. Thêm resource bằng make:tinoleaf-resource.
+package admin
+
+import (
+	tinoleaf "github.com/tinovn/tinoleaf/go"
+
+	"example.com/shop/models"
+	"example.com/shop/policies"
+)
+
+// Panel là panel quản trị ở /quan-tri.
+func Panel() *tinoleaf.Panel[models.User] {
+	return tinoleaf.NewPanel[models.User]("quan-tri").
+		Path("/quan-tri").
+		Brand("Tiệm \"Lá\"").
+		Locale(tinoleaf.Vi).
+		Access(policies.ViewPanel).
+		LoginGuard(policies.LoginGuard)
+}

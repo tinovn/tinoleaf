@@ -1,0 +1,22 @@
+// Package policies quyết định ai được vào panel quản trị và được làm gì với từng model. Không đọc biến môi trường: quyền nằm trong mã.
+package policies
+
+import (
+	"context"
+
+	"go.laravel.com/auth"
+
+	"example.com/shop/models"
+)
+
+// ViewPanel: chưa ai vào được panel.
+func ViewPanel(_ context.Context, _ *models.User) error {
+	// TODO(tinoleaf): ai được vào panel?
+	return auth.Allow(false)
+}
+
+// LoginGuard: mọi tài khoản đăng nhập được.
+func LoginGuard(_ *models.User) bool {
+	// TODO(tinoleaf): chặn tài khoản bị khoá hoặc chưa xác minh, nếu app có.
+	return true
+}

@@ -1,0 +1,139 @@
+{{define "resource.go.tmpl"}}package resources
+
+// {{.Header}}
+{{- if .LeftOut}}
+//
+// {{.LeftOutTitle}}
+{{- range .LeftOut}}
+// - {{.Name}}: {{.Why}}
+{{- end}}
+{{- end}}
+
+import (
+	"context"
+{{- if .NeedsStrconv}}
+	"strconv"
+{{- end}}
+{{- if .HasTime}}
+	"time"
+{{- end}}
+
+{{if .HasDate}}	"go.laravel.com/date"
+{{end}}{{if .Generated}}	"go.laravel.com/db"
+{{end}}	"go.laravel.com/model"
+{{if .Generated}}	"go.laravel.com/validation"
+{{if .HasRule}}	"go.laravel.com/validation/rule"
+{{end}}{{end}}	"go.laravel.com/web"
+
+	tinoleaf "github.com/tinovn/tinoleaf/go"
+	"github.com/tinovn/tinoleaf/go/schema"
+
+	"{{.Module}}/models"
+	"{{.Module}}/policies"
+)
+
+// {{.ResourceDoc}}
+func {{.PluralModel}}() *tinoleaf.Resource[models.{{.Model}}, models.User] {
+	return &tinoleaf.Resource[models.{{.Model}}, models.User]{
+		Slug: {{quote .Slug}},
+		Icon: schema.IconDoc,
+		// {{.LabelNote}}
+		Label:       {{quote .Label}},
+		PluralLabel: {{quote .PluralLabel}},
+		Table: func({{if .HasColumns}}r{{else}}_{{end}} *models.{{.Model}}) *tinoleaf.Table {
+			return tinoleaf.NewTable().
+{{- range .Columns}}
+				Column({{.}}).
+{{- end}}
+				EditAction().
+				DeleteAction().
+				BulkDeleteAction()
+		},
+		Form: func({{if .HasFields}}r{{else}}_{{end}} *models.{{.Model}}) *tinoleaf.Form {
+			return tinoleaf.NewForm(){{range .FormFields}}.
+				Field({{.}}){{end}}
+		},
+		Query: func(_ context.Context, _ *models.User) *model.Builder[models.{{.Model}}] {
+			// {{.QueryNote}}
+			// return model.Query[models.{{.Model}}]().Where("user_id", "=", user.ID)
+			return model.Query[models.{{.Model}}]()
+		},
+		CanViewAny: policies.{{.Model}}ViewAny,
+		CanView:    policies.{{.Model}}View,
+		CanCreate:  policies.{{.Model}}Create,
+		CanUpdate:  policies.{{.Model}}Update,
+		CanDelete:  policies.{{.Model}}Delete,
+{{- if .Generated}}
+		Create: tinoleaf.CreateWith(func(ctx context.Context, _ *models.User, {{if .HasFields}}in{{else}}_{{end}} {{.Model}}CreateInput) (*models.{{.Model}}, error) {
+{{- if .MissingTodo}}
+			// {{.MissingTodo}}
+{{- end}}
+			record := models.{{.Model}}{{if .PlainCreate}}{
+{{- range .PlainCreate}}
+				{{.}}: in.{{.}},
+{{- end}}
+			}{{else}}{}{{end}}
+{{- range .SometimesCreate}}
+			if v, ok := in.{{.}}.Get(); ok {
+				record.{{.}} = v
+			}
+{{- end}}
+			return &record, model.Create(ctx, &record)
+		}),
+		Update: tinoleaf.UpdateWith(func(ctx context.Context, _ *models.User, record *models.{{.Model}}, {{if .HasFields}}in{{else}}_{{end}} {{.Model}}UpdateInput) error {
+			return model.Update(ctx, record, db.Values{{if .HasFields}}{
+{{- range .Fields}}
+				{{quote .Column}}: in.{{.Name}},
+{{- end}}
+			}{{else}}{}{{end}})
+		}),
+{{- else}}
+		Create: tinoleaf.CreateWith(func(_ context.Context, _ *models.User, _ {{.Model}}CreateInput) (*models.{{.Model}}, error) {
+			// {{.WriteTodo}}
+			return nil, &web.Error{Status: 501}
+		}),
+		Update: tinoleaf.UpdateWith(func(_ context.Context, _ *models.User, _ *models.{{.Model}}, _ {{.Model}}UpdateInput) error {
+			// {{.WriteTodo}}
+			return &web.Error{Status: 501}
+		}),
+{{- end}}
+	}
+}
+
+// {{.CreateDoc}}
+type {{.Model}}CreateInput struct{{if .HasFields}} {
+{{- range .Fields}}
+	{{.Name}} {{.CreateType}} `json:"{{.JSON}}"`
+{{- end}}
+}{{else}}{}{{end}}
+{{- if .Generated}}
+
+func (f *{{.Model}}CreateInput) Rules() validation.Rules {
+	return validation.For(f{{if .CreateRules}},
+{{- range .CreateRules}}
+		rule.Field(&f.{{.Field}}, {{.Expr}}),
+{{- end}}
+	{{end}})
+}
+{{- end}}
+
+// {{.UpdateDoc}}
+type {{.Model}}UpdateInput struct{{if .HasFields}} {
+{{- range .Fields}}
+	{{.Name}} {{.UpdateType}} `json:"{{.JSON}}"`
+{{- end}}
+}{{else}}{}{{end}}
+{{- if .Generated}}
+
+func (f *{{.Model}}UpdateInput) Rules({{if .HasUnique}}r{{else}}_{{end}} *web.Request) (validation.Rules, error) {
+{{- if .KeyParse}}
+	{{.KeyParse}}
+{{- end}}
+	return validation.For(f{{if .UpdateRules}},
+{{- range .UpdateRules}}
+		rule.Field(&f.{{.Field}}, {{.Expr}}),
+{{- end}}
+	{{end}}), nil
+}
+{{- end}}
+{{end}}

@@ -1,0 +1,16 @@
+--- stderr ---
+Đã tạo admin/resources/order.go
+Đã tạo policies/order.go
+Trường không đưa vào bảng, form và input (thêm tay nếu chắc chắn):
+Kiểm lại Code: input kiểm unique; bỏ nếu cột không có khoá unique.
+Quan hệ CustomerID cần resource của Customer trong panel; thiếu thì panel không khởi động.
+Đăng ký trong panel (admin/panel.go):
+và thêm vào import (nếu chưa có):
+Policy của Order đang từ chối mọi việc: resource không hiện và mọi endpoint trả 403 cho tới khi bạn sửa policies/order.go (ví dụ: return auth.Allow(user.IsAdmin)).
+--- stdout ---
+  ID: app tự đặt
+  Status: kiểu OrderStatus chưa có ô nhập
+  CreatedAt: app tự đặt
+  UpdatedAt: app tự đặt
+	Resource(resources.Orders())
+	"example.com/shop/admin/resources"

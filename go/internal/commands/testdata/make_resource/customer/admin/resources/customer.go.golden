@@ -1,0 +1,120 @@
+package resources
+
+// Resource Tinoleaf cho Customer, sinh bởi make:tinoleaf-resource.
+//
+// Không đưa vào bảng, form và input (thêm tay nếu chắc chắn):
+// - ID: app tự đặt
+// - CreatedAt: app tự đặt
+// - UpdatedAt: app tự đặt
+
+import (
+	"context"
+	"strconv"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	tinoleaf "github.com/tinovn/tinoleaf/go"
+	"github.com/tinovn/tinoleaf/go/schema"
+
+	"example.com/shop/models"
+	"example.com/shop/policies"
+)
+
+// Customers là resource Tinoleaf cho Customer.
+func Customers() *tinoleaf.Resource[models.Customer, models.User] {
+	return &tinoleaf.Resource[models.Customer, models.User]{
+		Slug: "customers",
+		Icon: schema.IconDoc,
+		// Nhãn người dùng thấy: đổi sang tiếng Việt, ví dụ "sản phẩm" và "Sản phẩm".
+		Label:       "customer",
+		PluralLabel: "Customers",
+		Table: func(r *models.Customer) *tinoleaf.Table {
+			return tinoleaf.NewTable().
+				Column(tinoleaf.NewTextColumn(&r.Name).Searchable().Sortable()).
+				Column(tinoleaf.NewTextColumn(&r.Email).Searchable().Sortable()).
+				Column(tinoleaf.NewTextColumn(&r.Phone)).
+				Column(tinoleaf.NewTextColumn(&r.Tier)).
+				EditAction().
+				DeleteAction().
+				BulkDeleteAction()
+		},
+		Form: func(r *models.Customer) *tinoleaf.Form {
+			return tinoleaf.NewForm().
+				Field(tinoleaf.NewTextInput(&r.Name).Required()).
+				Field(tinoleaf.NewTextInput(&r.Email).Required()).
+				Field(tinoleaf.NewTextInput(&r.Phone)).
+				Field(tinoleaf.NewTextInput(&r.Tier))
+		},
+		Query: func(_ context.Context, _ *models.User) *model.Builder[models.Customer] {
+			// Mọi bản ghi, cho ai qua được policy. Lọc theo người dùng nếu cần, ví dụ:
+			// return model.Query[models.Customer]().Where("user_id", "=", user.ID)
+			return model.Query[models.Customer]()
+		},
+		CanViewAny: policies.CustomerViewAny,
+		CanView:    policies.CustomerView,
+		CanCreate:  policies.CustomerCreate,
+		CanUpdate:  policies.CustomerUpdate,
+		CanDelete:  policies.CustomerDelete,
+		Create: tinoleaf.CreateWith(func(ctx context.Context, _ *models.User, in CustomerCreateInput) (*models.Customer, error) {
+			record := models.Customer{
+				Name:  in.Name,
+				Email: in.Email,
+				Phone: in.Phone,
+			}
+			if v, ok := in.Tier.Get(); ok {
+				record.Tier = v
+			}
+			return &record, model.Create(ctx, &record)
+		}),
+		Update: tinoleaf.UpdateWith(func(ctx context.Context, _ *models.User, record *models.Customer, in CustomerUpdateInput) error {
+			return model.Update(ctx, record, db.Values{
+				"name":  in.Name,
+				"email": in.Email,
+				"phone": in.Phone,
+				"tier":  in.Tier,
+			})
+		}),
+	}
+}
+
+// CustomerCreateInput là các trường khi tạo: chỉ những trường này được ghi.
+type CustomerCreateInput struct {
+	Name  string                       `json:"name"`
+	Email string                       `json:"email"`
+	Phone *string                      `json:"phone"`
+	Tier  validation.Sometimes[string] `json:"tier"`
+}
+
+func (f *CustomerCreateInput) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required, rule.Max(255)),
+		rule.Field(&f.Email, rule.Required, rule.Max(255), model.Unique[models.Customer]()),
+		rule.Field(&f.Phone, rule.Max(255)),
+		rule.Field(&f.Tier, rule.Max(255)),
+	)
+}
+
+// CustomerUpdateInput là các trường khi sửa: trường không gửi lên thì giữ nguyên.
+type CustomerUpdateInput struct {
+	Name  validation.Sometimes[string]  `json:"name"`
+	Email validation.Sometimes[string]  `json:"email"`
+	Phone validation.Sometimes[*string] `json:"phone"`
+	Tier  validation.Sometimes[string]  `json:"tier"`
+}
+
+func (f *CustomerUpdateInput) Rules(r *web.Request) (validation.Rules, error) {
+	key, err := strconv.ParseInt(r.PathValue("key"), 10, 64)
+	if err != nil {
+		return validation.Rules{}, err
+	}
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required, rule.Max(255)),
+		rule.Field(&f.Email, rule.Required, rule.Max(255), model.Unique[models.Customer]().Ignore(key)),
+		rule.Field(&f.Phone, rule.Max(255)),
+		rule.Field(&f.Tier, rule.Max(255)),
+	), nil
+}

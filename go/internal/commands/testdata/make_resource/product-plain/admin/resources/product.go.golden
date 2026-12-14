@@ -1,0 +1,60 @@
+package resources
+
+// Resource Tinoleaf cho Product, sinh bởi make:tinoleaf-resource.
+
+import (
+	"context"
+
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	tinoleaf "github.com/tinovn/tinoleaf/go"
+	"github.com/tinovn/tinoleaf/go/schema"
+
+	"example.com/shop/models"
+	"example.com/shop/policies"
+)
+
+// Products là resource Tinoleaf cho Product.
+func Products() *tinoleaf.Resource[models.Product, models.User] {
+	return &tinoleaf.Resource[models.Product, models.User]{
+		Slug: "products",
+		Icon: schema.IconDoc,
+		// Nhãn người dùng thấy: đổi sang tiếng Việt, ví dụ "sản phẩm" và "Sản phẩm".
+		Label:       "product",
+		PluralLabel: "Products",
+		Table: func(_ *models.Product) *tinoleaf.Table {
+			return tinoleaf.NewTable().
+				EditAction().
+				DeleteAction().
+				BulkDeleteAction()
+		},
+		Form: func(_ *models.Product) *tinoleaf.Form {
+			return tinoleaf.NewForm()
+		},
+		Query: func(_ context.Context, _ *models.User) *model.Builder[models.Product] {
+			// Mọi bản ghi, cho ai qua được policy. Lọc theo người dùng nếu cần, ví dụ:
+			// return model.Query[models.Product]().Where("user_id", "=", user.ID)
+			return model.Query[models.Product]()
+		},
+		CanViewAny: policies.ProductViewAny,
+		CanView:    policies.ProductView,
+		CanCreate:  policies.ProductCreate,
+		CanUpdate:  policies.ProductUpdate,
+		CanDelete:  policies.ProductDelete,
+		Create: tinoleaf.CreateWith(func(_ context.Context, _ *models.User, _ ProductCreateInput) (*models.Product, error) {
+			// TODO(tinoleaf): chạy lại với --generate, hoặc thêm trường vào input rồi ghi bằng model.Create/model.Update.
+			return nil, &web.Error{Status: 501}
+		}),
+		Update: tinoleaf.UpdateWith(func(_ context.Context, _ *models.User, _ *models.Product, _ ProductUpdateInput) error {
+			// TODO(tinoleaf): chạy lại với --generate, hoặc thêm trường vào input rồi ghi bằng model.Create/model.Update.
+			return &web.Error{Status: 501}
+		}),
+	}
+}
+
+// ProductCreateInput là các trường khi tạo: chỉ những trường này được ghi.
+type ProductCreateInput struct{}
+
+// ProductUpdateInput là các trường khi sửa: trường không gửi lên thì giữ nguyên.
+type ProductUpdateInput struct{}

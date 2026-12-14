@@ -1,0 +1,12 @@
+{{define "admin_test.go.tmpl"}}package admin_test
+
+import (
+	"testing"
+
+	"{{.Module}}/tests"
+)
+
+func TestTheAdminPanelBootsAndAsksForASignIn(t *testing.T) {
+	tests.New(t).GetJSON({{quote .Path}} + "/_me").AssertUnauthorized()
+}
+{{end}}

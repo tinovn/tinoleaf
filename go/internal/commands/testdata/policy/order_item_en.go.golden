@@ -1,0 +1,47 @@
+package policies
+
+// Who may do what with OrderItem. Everything is refused: edit each function before using the resource.
+
+import (
+	"context"
+
+	"go.laravel.com/auth"
+
+	"example.com/shop/models"
+)
+
+// OrderItemViewAny: who sees the list.
+func OrderItemViewAny(_ context.Context, _ *models.User) error {
+	// TODO(tinoleaf): who may? For example: return auth.Allow(user.IsAdmin)
+	return auth.Allow(false)
+}
+
+// OrderItemView: who sees one record.
+func OrderItemView(_ *models.OrderItem) auth.Ability[models.User] {
+	return func(_ context.Context, _ *models.User) error {
+		// TODO(tinoleaf): who may? For example: return auth.Allow(user.IsAdmin)
+		return auth.Allow(false)
+	}
+}
+
+// OrderItemCreate: who creates.
+func OrderItemCreate(_ context.Context, _ *models.User) error {
+	// TODO(tinoleaf): who may? For example: return auth.Allow(user.IsAdmin)
+	return auth.Allow(false)
+}
+
+// OrderItemUpdate: who edits this record.
+func OrderItemUpdate(_ *models.OrderItem) auth.Ability[models.User] {
+	return func(_ context.Context, _ *models.User) error {
+		// TODO(tinoleaf): who may? For example: return auth.Allow(user.IsAdmin)
+		return auth.Allow(false)
+	}
+}
+
+// OrderItemDelete: who deletes this record.
+func OrderItemDelete(_ *models.OrderItem) auth.Ability[models.User] {
+	return func(_ context.Context, _ *models.User) error {
+		// TODO(tinoleaf): who may? For example: return auth.Allow(user.IsAdmin)
+		return auth.Allow(false)
+	}
+}

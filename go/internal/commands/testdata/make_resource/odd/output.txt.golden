@@ -1,0 +1,19 @@
+--- stderr ---
+Đã tạo admin/resources/odd_item.go
+Đã tạo policies/odd_item.go
+Trường không đưa vào bảng, form và input (thêm tay nếu chắc chắn):
+Quan hệ AuthorID cần resource của Author trong panel; thiếu thì panel không khởi động.
+Kiểm lại ReviewerEmail: không đọc được cột tiêu đề hoặc khoá của Author, nên để ô nhập thường và không kiểm bản ghi có tồn tại.
+Kiểm lại MetricID: không đọc được cột tiêu đề hoặc khoá của Metric, nên để ô nhập thường và không kiểm bản ghi có tồn tại.
+Kiểm lại Create: Status, SecretNote bắt buộc nhưng không có trong input, Create sẽ báo thiếu cột. Đặt giá trị trong Create.
+Đăng ký trong panel (admin/panel.go):
+và thêm vào import (nếu chưa có):
+Policy của OddItem đang từ chối mọi việc: resource không hiện và mọi endpoint trả 403 cho tới khi bạn sửa policies/odd_item.go (ví dụ: return auth.Allow(user.IsAdmin)).
+--- stdout ---
+  ID: app tự đặt
+  Status: kiểu ItemStatus chưa có ô nhập
+  SecretNote: json:"-"
+  CreatedAt: app tự đặt
+  UpdatedAt: app tự đặt
+	Resource(resources.OddItems())
+	"example.com/shop/admin/resources"

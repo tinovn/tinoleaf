@@ -1,0 +1,47 @@
+package policies
+
+// Ai được làm gì với Category. Mặc định từ chối hết: sửa từng hàm trước khi dùng resource.
+
+import (
+	"context"
+
+	"go.laravel.com/auth"
+
+	"example.com/shop/models"
+)
+
+// CategoryViewAny: ai thấy danh sách.
+func CategoryViewAny(_ context.Context, _ *models.User) error {
+	// TODO(tinoleaf): cho phép ai? Ví dụ: return auth.Allow(user.IsAdmin)
+	return auth.Allow(false)
+}
+
+// CategoryView: ai xem một bản ghi.
+func CategoryView(_ *models.Category) auth.Ability[models.User] {
+	return func(_ context.Context, _ *models.User) error {
+		// TODO(tinoleaf): cho phép ai? Ví dụ: return auth.Allow(user.IsAdmin)
+		return auth.Allow(false)
+	}
+}
+
+// CategoryCreate: ai tạo mới.
+func CategoryCreate(_ context.Context, _ *models.User) error {
+	// TODO(tinoleaf): cho phép ai? Ví dụ: return auth.Allow(user.IsAdmin)
+	return auth.Allow(false)
+}
+
+// CategoryUpdate: ai sửa bản ghi này.
+func CategoryUpdate(_ *models.Category) auth.Ability[models.User] {
+	return func(_ context.Context, _ *models.User) error {
+		// TODO(tinoleaf): cho phép ai? Ví dụ: return auth.Allow(user.IsAdmin)
+		return auth.Allow(false)
+	}
+}
+
+// CategoryDelete: ai xoá bản ghi này.
+func CategoryDelete(_ *models.Category) auth.Ability[models.User] {
+	return func(_ context.Context, _ *models.User) error {
+		// TODO(tinoleaf): cho phép ai? Ví dụ: return auth.Allow(user.IsAdmin)
+		return auth.Allow(false)
+	}
+}
