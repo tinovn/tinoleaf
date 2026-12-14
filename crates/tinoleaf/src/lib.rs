@@ -7,6 +7,7 @@
 
 mod action;
 mod column;
+mod commands;
 mod field;
 mod filter;
 mod form;
