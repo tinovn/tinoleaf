@@ -1,0 +1,147 @@
+use serde::{Deserialize, Serialize};
+
+/// Language of the panel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Locale {
+    Vi,
+    En,
+}
+
+/// Semantic color; the renderer maps it to its palette.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Color {
+    Success,
+    Warning,
+    Danger,
+    Info,
+    Neutral,
+}
+
+/// Hide a column below this width: `md` = 768 px, `lg` = 1024 px.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Breakpoint {
+    Md,
+    Lg,
+}
+
+/// Two-layer icon of Tino Design System v2.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Icon {
+    Activity,
+    Badge,
+    Bars,
+    Bell,
+    Blocks,
+    Bolt,
+    Bot,
+    Calendar,
+    Card,
+    Chat,
+    Check,
+    Clipboard,
+    Clock,
+    Code,
+    Coins,
+    Cpu,
+    Crown,
+    Cube,
+    Doc,
+    Filter,
+    Flag,
+    Flow,
+    Gauge,
+    Gear,
+    Globe,
+    Grid,
+    Help,
+    Hourglass,
+    Inbox,
+    Key,
+    Layers,
+    List,
+    Lock,
+    Mail,
+    Moon,
+    Pie,
+    Plug,
+    Radar,
+    Send,
+    Server,
+    Shield,
+    Sliders,
+    Sun,
+    Tag,
+    Template,
+    User,
+    Users,
+    Warning,
+}
+
+impl Icon {
+    /// Every icon, in the order of the JSON Schema.
+    pub const ALL: [Icon; 48] = [
+        Icon::Activity,
+        Icon::Badge,
+        Icon::Bars,
+        Icon::Bell,
+        Icon::Blocks,
+        Icon::Bolt,
+        Icon::Bot,
+        Icon::Calendar,
+        Icon::Card,
+        Icon::Chat,
+        Icon::Check,
+        Icon::Clipboard,
+        Icon::Clock,
+        Icon::Code,
+        Icon::Coins,
+        Icon::Cpu,
+        Icon::Crown,
+        Icon::Cube,
+        Icon::Doc,
+        Icon::Filter,
+        Icon::Flag,
+        Icon::Flow,
+        Icon::Gauge,
+        Icon::Gear,
+        Icon::Globe,
+        Icon::Grid,
+        Icon::Help,
+        Icon::Hourglass,
+        Icon::Inbox,
+        Icon::Key,
+        Icon::Layers,
+        Icon::List,
+        Icon::Lock,
+        Icon::Mail,
+        Icon::Moon,
+        Icon::Pie,
+        Icon::Plug,
+        Icon::Radar,
+        Icon::Send,
+        Icon::Server,
+        Icon::Shield,
+        Icon::Sliders,
+        Icon::Sun,
+        Icon::Tag,
+        Icon::Template,
+        Icon::User,
+        Icon::Users,
+        Icon::Warning,
+    ];
+}
+
+/// One choice of a select field or filter.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Choice {
+    pub value: String,
+    pub label: String,
+}
+
+pub(crate) fn is_false(flag: &bool) -> bool {
+    !*flag
+}

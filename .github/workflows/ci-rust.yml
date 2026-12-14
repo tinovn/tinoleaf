@@ -1,0 +1,58 @@
+# PR gate. Runs only on this repository's self-hosted runner (labels linuxtest, tinoleaf-ci): no
+# GitHub-hosted runner, no secrets, no `environment:`. The repository is private and accepts no fork pull
+# requests; before it ever becomes public, the runner must go (docs/quyet-dinh.md, "public gate").
+# Actions are pinned by commit SHA.
+name: ci-rust
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-rust-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  RUST_BACKTRACE: "1"
+
+jobs:
+  rust:
+    runs-on: [self-hosted, linuxtest, tinoleaf-ci]
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the toolchain of rust-toolchain.toml
+        run: rustup toolchain install
+      - name: Rust 1.99 or newer
+        run: |
+          v=$(rustc --version | awk '{print $2}')
+          echo "rustc $v"
+          [ "$(printf '1.99.0\n%s\n' "$v" | sort -V | head -1)" = 1.99.0 ] || { echo "::error::rustc $v is older than 1.99"; exit 1; }
+      - uses: ./.github/actions/ci-cache
+        with:
+          family: rust
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # Includes tests/schema_v1.rs: every schema/v1 fixture passes the JSON Schema and reads into the Rust
+      # types and back unchanged.
+      - run: cargo test --workspace --locked
+
+  schema-types:
+    runs-on: [self-hosted, linuxtest, tinoleaf-ci]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: pnpm install --frozen-lockfile
+      - name: types.gen.ts matches the JSON Schema
+        run: |
+          pnpm run -s schema:types
+          git diff --exit-code -- schema/v1/types.gen.ts

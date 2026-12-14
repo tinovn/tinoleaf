@@ -1,0 +1,105 @@
+use serde::{Deserialize, Serialize};
+
+use super::common::{Icon, Locale};
+use super::form::Form;
+use super::table::Table;
+use super::widget::Widget;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Brand {
+    pub name: String,
+    /// Same-origin URL of the logo image.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub logo_url: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PanelInfo {
+    pub id: String,
+    /// URL prefix of the panel, such as `/admin`.
+    pub path: String,
+    pub brand: Brand,
+    pub locale: Locale,
+    /// IANA time zone used to show dates.
+    pub timezone: String,
+}
+
+/// JSON in the `data-boot` attribute of the HTML shell: enough to draw the login page without a request.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Boot {
+    pub schema: u32,
+    pub panel: PanelInfo,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NavItem {
+    pub label: String,
+    /// Page id, as in `GET {path}/_schema?page=`.
+    pub page: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<Icon>,
+    /// Count next to the item, computed on each `_schema` request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub badge: Option<u64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NavGroup {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    pub items: Vec<NavItem>,
+}
+
+/// What the current user may do on a page: hidden in the interface and refused by the server.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Can {
+    pub create: bool,
+    pub update: bool,
+    pub delete: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ResourceMeta {
+    pub slug: String,
+    /// Plural label, such as `Sản phẩm`.
+    pub label: String,
+    /// Such as `sản phẩm`.
+    pub singular_label: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PageKind {
+    Dashboard,
+    List,
+    Create,
+    Edit,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PageMeta {
+    pub kind: PageKind,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resource: Option<ResourceMeta>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record_key: Option<String>,
+    pub can: Can,
+}
+
+/// Response of `GET {path}/_schema?page=<page id>`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Page {
+    pub schema: u32,
+    pub panel: PanelInfo,
+    /// Menu, only with the items the user may open.
+    pub navigation: Vec<NavGroup>,
+    pub page: PageMeta,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub table: Option<Table>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub form: Option<Form>,
+    /// Only the widgets the user may see.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub widgets: Vec<Widget>,
+}

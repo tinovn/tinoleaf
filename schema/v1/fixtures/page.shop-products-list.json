@@ -1,0 +1,150 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Bán hàng",
+      "items": [
+        {
+          "label": "Đơn hàng",
+          "page": "orders",
+          "icon": "clipboard",
+          "badge": 38
+        },
+        {
+          "label": "Khách hàng",
+          "page": "customers",
+          "icon": "users"
+        }
+      ]
+    },
+    {
+      "label": "Hàng hoá",
+      "items": [
+        {
+          "label": "Sản phẩm",
+          "page": "products",
+          "icon": "cube"
+        },
+        {
+          "label": "Danh mục",
+          "page": "categories",
+          "icon": "tag"
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "list",
+    "title": "Sản phẩm",
+    "resource": {
+      "slug": "products",
+      "label": "Sản phẩm",
+      "singular_label": "sản phẩm"
+    },
+    "can": {
+      "create": true,
+      "update": true,
+      "delete": true
+    }
+  },
+  "table": {
+    "columns": [
+      {
+        "type": "text",
+        "name": "name",
+        "label": "Sản phẩm",
+        "description": "sku",
+        "sortable": true,
+        "searchable": true
+      },
+      {
+        "type": "text",
+        "name": "sku",
+        "label": "Mã sản phẩm",
+        "mono": true,
+        "copyable": true,
+        "searchable": true,
+        "hide_below": "lg"
+      },
+      {
+        "type": "text",
+        "name": "category.name",
+        "label": "Danh mục",
+        "hide_below": "md"
+      },
+      {
+        "type": "money",
+        "name": "price",
+        "label": "Giá bán",
+        "currency": "VND",
+        "sortable": true
+      },
+      {
+        "type": "number",
+        "name": "stock",
+        "label": "Tồn kho",
+        "suffix": "cái",
+        "sortable": true
+      },
+      {
+        "type": "toggle",
+        "name": "visible",
+        "label": "Hiện"
+      }
+    ],
+    "filters": [
+      {
+        "type": "select",
+        "name": "category_id",
+        "label": "Danh mục",
+        "searchable": true
+      },
+      {
+        "type": "ternary",
+        "name": "visible",
+        "label": "Hiện",
+        "true_label": "Đang hiện",
+        "false_label": "Đang ẩn"
+      }
+    ],
+    "actions": [
+      {
+        "type": "edit"
+      },
+      {
+        "type": "delete"
+      }
+    ],
+    "bulk_actions": [
+      {
+        "type": "bulk_delete"
+      }
+    ],
+    "default_sort": {
+      "column": "name",
+      "direction": "asc"
+    },
+    "empty_state": {
+      "title": "Chưa có sản phẩm",
+      "description": "Bấm Thêm sản phẩm để tạo sản phẩm đầu tiên."
+    }
+  }
+}

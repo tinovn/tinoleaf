@@ -1,0 +1,16 @@
+name: ci build cache
+description: >-
+  A cargo target directory per job family in the runner's home on /data (sets CARGO_TARGET_DIR), so a job
+  rebuilds only what changed. Wipes every cache of this runner when /data runs low or the caches pass
+  40 GB, and prunes the ones no job used for 7 days.
+inputs:
+  family:
+    description: Cache family; the directory is ~/ci-cache/target-<family>.
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        FAMILY: ${{ inputs.family }}
+      run: bash "$GITHUB_ACTION_PATH/cache.sh" "$FAMILY"

@@ -1,0 +1,148 @@
+# Hợp đồng HTTP của Tinoleaf · schema v1
+
+Hợp đồng giữa máy chủ Tinoleaf (bản Laravel for Rust bây giờ, bản Laravel Go sau) và renderer (React, `dist/` dùng chung). Mọi máy chủ phát **đúng** JSON này; renderer không biết máy chủ viết bằng ngôn ngữ gì.
+
+- Gốc hợp đồng: `tinoleaf.schema.json` (JSON Schema 2020-12) và `fixtures/*.json`. Tệp này mô tả phần JSON Schema không nói được: route, thứ tự kiểm, mã lỗi, header.
+- Kiểm tra: mỗi máy chủ có test so phản hồi thật với JSON Schema (Rust: `crates/tinoleaf/tests/schema_v1.rs` và test tích hợp; Go: `santhosh-tekuri/jsonschema`). Tên tệp fixture bắt đầu bằng tên `$defs` viết kebab (`page.shop-products-list.json` → `Page`).
+- Đổi hợp đồng: theo luật ở `CHANGELOG.md` (chỉ thêm).
+
+## 1. Quy ước JSON
+
+| Điểm | Luật |
+|---|---|
+| Mã hoá | UTF-8; khoá `snake_case` |
+| Loại nút | Thẻ `type` (`{"type": "money", ...}`); renderer gặp loại lạ thì bỏ qua nút đó |
+| Trường tuỳ chọn | Không có thì **bỏ khoá**, không gửi `null`. Cờ `false` và mảng tuỳ chọn rỗng cũng bỏ (renderer coi thiếu = `false` / `[]`). Mảng bắt buộc (`data`, `navigation`, `columns`, `sections`, `fields`) luôn là mảng, kể cả `[]`. Go: trường tuỳ chọn dùng `omitempty`; slice bắt buộc khởi tạo `[]T{}` vì slice `nil` ra `null` |
+| `null` | Chỉ ở: giá trị ô và trường khi CSDL lưu `null`; khoá phân trang `from`, `to`, `*_url`, `links[].url`, `links[].page` |
+| Khoá bản ghi | Luôn là **chuỗi** (`"12"`, UUID, ULID): `_key`, `record_key`, `Record.key`, `Saved.key`, `ids[]`, `Me.id`, giá trị lựa chọn của quan hệ. Khoá không chứa `/` |
+| Tiền | Số nguyên theo đơn vị nhỏ nhất (VND: đồng; USD: cent, `decimals: 2`), trong khoảng ±(2^53 − 1). Request và response như nhau. Renderer định dạng |
+| Số khác | JSON number; renderer định dạng theo ngôn ngữ |
+| Ngày | `YYYY-MM-DD` |
+| Ngày giờ | RFC 3339 có múi giờ (`2026-12-14T05:33:43.984424Z` hay `+07:00`); renderer hiện theo `panel.timezone`, gửi lại RFC 3339 có múi giờ |
+| Giá trị ô, trường | Chuỗi, số, boolean hoặc `null`; không mảng, không đối tượng (`Scalar`) |
+| Cột qua quan hệ | Khoá phẳng có dấu chấm (`"category.name": "Bánh kem"`), máy chủ điền giá trị |
+
+## 2. Trang khung HTML và đường dẫn
+
+`{path}` là tiền tố của panel (`/admin`). Mọi route dưới đây nằm trong nhóm `web` của app (phiên, cookie, CSRF).
+
+- `GET {path}` và `GET {path}/{rest...}` (mọi đường dẫn con không bắt đầu bằng `_`) → `200` HTML, không cần đăng nhập:
+
+```html
+<!DOCTYPE html>
+<html lang="{locale}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{brand.name}</title>
+<link rel="stylesheet" href="{asset tinoleaf.css}">
+<script type="module" src="{asset tinoleaf.js}"></script>
+</head>
+<body><div id="tinoleaf" data-boot="{Boot JSON, thoát HTML}"></div></body>
+</html>
+```
+
+- Không script inline, không style inline trong khung. `data-boot` là `Boot` (`fixtures/boot.shop.json`): đủ để vẽ trang đăng nhập mà không gọi API.
+- Asset: tệp của bundle phục vụ ở `/vendor/tinoleaf/<tệp>?id=<băm>` bằng cơ chế tệp vendor của framework (Rust: `routing().assets` + `url::vendor_asset`; Go: `app.Assets` + `view.VendorAsset`). Bundle luôn có `tinoleaf.js` và `tinoleaf.css`.
+- Đường dẫn của renderer và **page id** (phần sau `{path}/`, gửi ở `_schema?page=`):
+
+| Trang | URL | page id |
+|---|---|---|
+| Đăng nhập | `{path}/login` | (không gọi `_schema`; vẽ từ `Boot`) |
+| Tổng quan | `{path}` | `""` |
+| Danh sách | `{path}/{resource}` | `products` |
+| Tạo | `{path}/{resource}/create` | `products/create` |
+| Sửa | `{path}/{resource}/{key}/edit` | `products/12/edit` |
+
+## 3. Header renderer gửi và CSRF
+
+- Mọi lệnh gọi API: `fetch` với `credentials: "same-origin"`, `Accept: application/json`; có thân thì `Content-Type: application/json`.
+- `POST`, `PATCH`, `DELETE`: thêm `X-XSRF-TOKEN: decodeURIComponent(<cookie XSRF-TOKEN>)` khi có cookie đó. Renderer chỉ chép lại giá trị cookie, không giải mã (Go mã hoá cookie này, Rust không; cả hai tự kiểm).
+- Máy chủ (middleware CSRF của framework, giữ nguyên): cho qua khi `Sec-Fetch-Site: same-origin`; nếu không thì kiểm `_token`, `X-CSRF-TOKEN` hoặc `X-XSRF-TOKEN`. Sai → `403`, header `X-CSRF-Error: token-mismatch`, thân `Error`. Hai framework giống hệt nhau.
+- Renderer gặp `403` có `X-CSRF-Error: token-mismatch`: gọi `GET {path}/_me` (làm mới cookie), thử lại **một** lần; vẫn sai thì báo lỗi.
+
+## 4. Endpoint
+
+Quyền: **khách** = không cần đăng nhập; **panel** = đã đăng nhập (không thì `401`) và qua `view_panel` của panel (không thì `403`); **policy** = thêm quyền của resource (`view_any`, `view`, `create`, `update`, `delete`), mặc định từ chối. Bản ghi luôn lấy qua `query(user)` của resource: ngoài phạm vi người dùng thì `404` như không tồn tại. **Quyền kiểm trước dữ liệu**: người không có quyền nhận `403`, không bao giờ thấy `422`.
+
+| Method + URI | Quyền | Thân gửi | Thành công | Lỗi |
+|---|---|---|---|---|
+| `POST {path}/_login` | khách | `LoginRequest` | `204` | `422`, `429` |
+| `POST {path}/_logout` | khách | — | `204` | — |
+| `GET {path}/_me` | panel | — | `200 Me` | `401`, `403` |
+| `GET {path}/_schema?page=` | panel; trang theo policy | — | `200 Page` | `401`, `403`, `404` |
+| `GET {path}/_rows/{resource}` | panel + `view_any` | query §5 | `200 Rows` | `401`, `403`, `404`, `422` |
+| `GET {path}/_records/{resource}/{key}` | panel + `view_any` + `view(record)` | — | `200 Record` | `401`, `403`, `404` |
+| `POST {path}/_records/{resource}` | panel + `create` | `RecordInput` | `201 Saved` | `401`, `403`, `404`, `422` |
+| `PATCH {path}/_records/{resource}/{key}` | panel + `update(record)` | `RecordInput` (trường vắng = giữ nguyên) | `200 Saved` | `401`, `403`, `404`, `422` |
+| `DELETE {path}/_records/{resource}/{key}` | panel + `delete(record)` | — | `204` | `401`, `403`, `404` |
+| `POST {path}/_action/{resource}/bulk_delete` | panel + `view_any`; `delete` từng bản ghi | `BulkActionRequest` (1–100 khoá) | `200 ActionResult` | `401`, `403`, `404`, `422` |
+| `GET {path}/_options/{resource}/{field}?q=&record=` | panel + `create` (có `record`: `update` bản ghi đó) + `view_any` của resource đích | — | `200 Options` (≤ 50) | `401`, `403`, `404`, `422` |
+| `GET {path}/_widgets/{id}` | panel + quyền của widget (bảng: thêm `view_any` của resource) | — | `200 StatsData` hoặc `200 TableWidgetData` | `401`, `403`, `404`, `500` |
+
+Chi tiết:
+
+- **`_login`**, đúng thứ tự: (1) chuẩn hoá email (cắt khoảng trắng, chữ thường); (2) giới hạn thử theo tài khoản 5 lần / 15 phút **và** theo IP 20 lần / 15 phút (IP theo cấu hình proxy tin cậy của app); hết lượt → `429` + `Retry-After`, không kiểm mật khẩu; (3) kiểm mật khẩu **không** giữ phiên (Rust `Auth::validate`, Go `auth.Validate`); (4) `view_panel` **và** `login_guard`; (5) sai ở (3) hay (4): tính một lần sai, không giữ phiên, không đặt cookie ghi nhớ, trả **cùng một** `422` (`fixtures/validation-error.login.json`, chữ theo `panel.locale`) cho mọi nguyên nhân; (6) đạt: đổi id phiên, cookie ghi nhớ chỉ khi `remember: true`, xoá bộ đếm của tài khoản, `204`. Renderer sau đó gọi `_me`.
+- **`_logout`**: đăng xuất, huỷ phiên, đổi token CSRF; luôn `204`.
+- **`_schema`**: `page.kind = list` có `table`; `create`, `edit` có `form`; `dashboard` có `widgets` (bỏ khoá khi không còn widget nào người dùng được xem). Trang `edit` nạp bản ghi qua `query(user)` (không có → `404`) và kiểm `view`. `navigation` chỉ có mục người dùng mở được; `badge` tính mỗi lần gọi. `page.can` ẩn nút, máy chủ vẫn từ chối ở endpoint ghi.
+- **`_rows`**: mỗi dòng chỉ có `_key`, `_can` và các khoá cột đã khai (kể cả khoá `description` của cột `text`); không lộ cột khác.
+- **`_records` GET**: `data` chỉ có trường của form; `labels` cho trường `select` không có `options` tĩnh.
+- **`bulk_delete`**: kiểm `delete` từng bản ghi, xoá được bao nhiêu báo bấy nhiêu trong `notification` (`warning` khi có bản ghi bị bỏ qua). Tên action khác → `404`.
+- **Ghi**: luôn qua thao tác ghi từng bản ghi của ORM (giữ hook, sự kiện, timestamp), không ghi mức truy vấn.
+
+## 5. Tham số của `_rows` và `_options`
+
+| Tham số | Luật | Sai |
+|---|---|---|
+| `page` | số nguyên ≥ 1, mặc định 1 | framework xử lý như của nó |
+| `per_page` | 10, 25, 50, 100; giá trị khác → `per_page` của bảng (mặc định 25) | — |
+| `sort` | tên một cột có `sortable` | `422` |
+| `dir` | `asc` hoặc `desc`, mặc định `asc` | `422` |
+| không có `sort` | `table.default_sort`, không có thì khoá giảm dần | — |
+| `q` | cắt khoảng trắng; rỗng = không tìm; ≤ 100 ký tự Unicode | `422` khi dài hơn |
+| `filter[<name>]` | `<name>` là một bộ lọc đã khai; `select`: một giá trị; `ternary`: `true` hoặc `false`; rỗng = bỏ qua | `422` |
+| `record` (`_options`) | khoá bản ghi đang sửa | `404` ngoài phạm vi |
+
+Tìm kiếm: so khớp "chứa" trên mọi cột `searchable` (nối OR), **không phân biệt dấu và hoa thường**: chuẩn hoá cả hai phía (Unicode NFD, bỏ dấu, `đ`/`Đ` → `d`, chữ thường) và thoát `%`, `_`, `\` của LIKE. 0.1.0: đủ trên SQLite; driver khác so khớp không bỏ dấu và ghi cảnh báo lúc khởi động. `_options` tìm trên cột tiêu đề của resource đích, trả 50 lựa chọn đầu.
+
+Phân trang: hình JSON phân trang của framework (Rust và Go cùng 13 khoá). Hợp đồng chỉ bắt buộc `current_page`, `data`, `from`, `to`, `last_page`, `per_page`, `total`; các khoá URL và `links` tuỳ chọn, renderer không dùng.
+
+## 6. Mã trạng thái và cách renderer xử lý
+
+| Mã | Thân | Renderer |
+|---|---|---|
+| `200`, `201` | theo bảng §4 | — |
+| `204` | trống | — |
+| `401` | `Error` | sang `{path}/login`, nhớ trang đang mở để quay lại |
+| `403` | `Error` (+ `X-CSRF-Error` khi sai CSRF, §3) | trang hoặc thông báo "không có quyền" |
+| `404` | `Error` | trang "không tìm thấy" |
+| `422` | `ValidationError` | hiện lỗi theo từng trường (`errors`); không hiện `message` tổng |
+| `429` | `Error`, header `Retry-After` (giây) | "thử lại sau N giây" |
+| `500` | `Error` (không lộ SQL hay chi tiết) | thông báo lỗi chung, nút thử lại; widget lỗi không làm hỏng widget khác |
+
+Renderer **không** hiện nguyên văn `message` của `401`, `403`, `404`, `429`, `500` và `message` tổng của `422`: framework viết tiếng Anh; renderer dùng chữ của chính nó theo ngôn ngữ đang chọn. Chữ trong `errors` của `422` thì hiện (máy chủ Tinoleaf viết theo `panel.locale`).
+
+## 7. Header bảo mật
+
+Trên **mọi** phản hồi có đường dẫn dưới `{path}`, kể cả lỗi của framework (`401`, `403` CSRF, `404`, `422`, `429`): middleware đặt **trước** middleware CSRF trong nhóm `web` (Rust: `middleware().web(prepend)`; Go: `m.Web.Prepend`), lọc theo `{path}`.
+
+```
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+X-Frame-Options: DENY
+X-Content-Type-Options: nosniff
+Referrer-Policy: same-origin
+Cache-Control: no-store          (phản hồi JSON)
+```
+
+## 8. Khác biệt framework đã chốt cách làm chung
+
+| Điểm | Laravel for Rust 0.3 | Laravel Go 0.3 | Hợp đồng |
+|---|---|---|---|
+| CSRF | `PreventRequestForgery`, cookie `XSRF-TOKEN` không mã hoá | `ValidateCSRFToken`, cookie `XSRF-TOKEN` mã hoá bởi `EncryptCookies` | renderer chép nguyên cookie sang `X-XSRF-TOKEN`; `403` + `X-CSRF-Error: token-mismatch` ở cả hai |
+| Phân trang | `paginate(n)`, 13 khoá | `Paginate(r, r.Page(n))`, cùng 13 khoá | bắt buộc 7 khoá (§5) để không khoá chặt vào một framework |
+| JSON qua Inertia của app | JSON thường đi qua middleware Inertia không đổi (spike S6) | bỏ hẳn bằng `.Without(inertia.Middleware{})` + `.JSON()` | renderer luôn gửi `Accept: application/json`; lỗi luôn là JSON |
+| Đăng nhập | `Auth::validate` → `view_panel` → `login` | `auth.Validate` → `Access` → `auth.Login` | thứ tự và một lỗi `422` chung (§4) |
+| Bộ đếm thử | `laravel::rate_limit` trên cache của app | `go.laravel.com/rate` trên cache của app | `429` + `Retry-After` |
+| Tìm không dấu SQLite | `replace()` lồng (không đăng ký được hàm SQLite) | hàm Go tự đăng ký hoặc `replace()` lồng | cùng ngữ nghĩa §5 |
+| Thông báo kiểm dữ liệu | tiếng Anh, đổi từng quy tắc bằng `.message()` | tiếng Anh, đổi bằng `.Message()` | lệnh sinh mã viết sẵn chữ tiếng Việt |
+| Khoá bản ghi | `u64` | `int64`, UUID, ULID | luôn chuỗi |

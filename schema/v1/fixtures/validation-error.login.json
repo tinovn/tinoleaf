@@ -1,0 +1,8 @@
+{
+  "message": "Không đăng nhập được: email hoặc mật khẩu sai, hoặc tài khoản không được vào khu quản trị.",
+  "errors": {
+    "email": [
+      "Không đăng nhập được: email hoặc mật khẩu sai, hoặc tài khoản không được vào khu quản trị."
+    ]
+  }
+}

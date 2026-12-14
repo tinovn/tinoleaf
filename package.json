@@ -1,0 +1,12 @@
+{
+  "name": "tinoleaf-workspace",
+  "private": true,
+  "license": "MIT",
+  "packageManager": "pnpm@11.20.0",
+  "scripts": {
+    "schema:types": "json2ts --input schema/v1/tinoleaf.schema.json --output schema/v1/types.gen.ts --unreachableDefinitions --additionalProperties false --bannerComment \"/* Generated from schema/v1/tinoleaf.schema.json by json-schema-to-typescript (pnpm schema:types). Do not edit. */\""
+  },
+  "devDependencies": {
+    "json-schema-to-typescript": "16.0.0"
+  }
+}

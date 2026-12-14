@@ -1,0 +1,155 @@
+use serde::{Deserialize, Serialize};
+
+use super::common::{Breakpoint, Choice, Color, is_false};
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Column {
+    pub name: String,
+    pub label: String,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub sortable: bool,
+    /// Searched by `?q=`, ignoring accents and case.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub searchable: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hide_below: Option<Breakpoint>,
+    #[serde(flatten)]
+    pub kind: ColumnKind,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ColumnKind {
+    Text {
+        /// Row field shown as a second line.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        description: Option<String>,
+        #[serde(default, skip_serializing_if = "is_false")]
+        mono: bool,
+        #[serde(default, skip_serializing_if = "is_false")]
+        copyable: bool,
+    },
+    Number {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        decimals: Option<u8>,
+        /// Unit after the number, such as `cái`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        suffix: Option<String>,
+    },
+    Money {
+        /// ISO 4217 code.
+        currency: String,
+        /// Minor-unit digits: the value is an integer count of 10^-decimals units. `None` = 0, as for VND.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        decimals: Option<u8>,
+    },
+    Badge {
+        options: Vec<BadgeOption>,
+    },
+    /// Shows a boolean; not editable in the row.
+    Toggle,
+    Date {
+        format: DateFormat,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BadgeOption {
+    pub value: String,
+    pub label: String,
+    pub color: Color,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DateFormat {
+    Date,
+    Datetime,
+}
+
+/// Sent as `filter[name]=<value>`; a ternary filter sends `true` or `false`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Filter {
+    pub name: String,
+    pub label: String,
+    #[serde(flatten)]
+    pub kind: FilterKind,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum FilterKind {
+    Select {
+        /// Static choices. `None`: the renderer loads them from `GET {path}/_options/{resource}/{name}`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        options: Option<Vec<Choice>>,
+        #[serde(default, skip_serializing_if = "is_false")]
+        searchable: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        display: Option<FilterDisplay>,
+    },
+    Ternary {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        true_label: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        false_label: Option<String>,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FilterDisplay {
+    Dropdown,
+    Chips,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum RowAction {
+    Edit,
+    Delete,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum BulkAction {
+    BulkDelete,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SortDirection {
+    Asc,
+    Desc,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Sort {
+    pub column: String,
+    pub direction: SortDirection,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EmptyState {
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Table {
+    pub columns: Vec<Column>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub filters: Vec<Filter>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub actions: Vec<RowAction>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bulk_actions: Vec<BulkAction>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_sort: Option<Sort>,
+    /// Default page size: 10, 25, 50 or 100. `None` = 25.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub per_page: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub empty_state: Option<EmptyState>,
+}

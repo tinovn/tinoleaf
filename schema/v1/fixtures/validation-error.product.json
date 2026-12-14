@@ -1,0 +1,11 @@
+{
+  "message": "Tên sản phẩm tối đa 120 ký tự. (and 1 more error)",
+  "errors": {
+    "name": [
+      "Tên sản phẩm tối đa 120 ký tự."
+    ],
+    "sku": [
+      "Mã sản phẩm đã có."
+    ]
+  }
+}
