@@ -7,9 +7,10 @@ import { isApiError } from "../api/errors";
 import { queryKeys, useApi } from "../api/queries";
 import { retryAfterText, useText, type Text } from "../i18n";
 import { pageHref, safeNext, type Router } from "../router";
-import type { Boot } from "../schema";
+import type { Boot, Locale } from "../schema";
 import { LoginArt } from "../brand/login-art";
 import { PanelLogo } from "../brand/tinoleaf-logo";
+import { LangSwitch } from "../shell/lang-switch";
 import type { Theme } from "../shell/use-theme";
 
 function loginError(t: Text, error: unknown): string {
@@ -26,9 +27,10 @@ export interface LoginPageProps {
   next: string | null;
   theme: Theme;
   onToggleTheme: () => void;
+  onLocale: (locale: Locale) => void;
 }
 
-export function LoginPage({ boot, router, next, theme, onToggleTheme }: LoginPageProps) {
+export function LoginPage({ boot, router, next, theme, onToggleTheme, onLocale }: LoginPageProps) {
   const t = useText();
   const api = useApi();
   const queryClient = useQueryClient();
@@ -62,9 +64,12 @@ export function LoginPage({ boot, router, next, theme, onToggleTheme }: LoginPag
       brand={{ logo: <PanelLogo brand={boot.panel.brand} />, name: boot.panel.brand.name }}
       hero={<AuthHero canvas={<LoginArt />} label={t.loginHeroLabel} title={t.loginHeroTitle} text={t.loginHeroText} />}
       actions={
-        <IconButton label={t.themeToggle} onClick={onToggleTheme}>
-          <DuoIcon name={theme === "dark" ? "sun" : "moon"} className="size-5" />
-        </IconButton>
+        <>
+          <LangSwitch onChange={onLocale} className="max-sm:hidden" />
+          <IconButton label={t.themeToggle} onClick={onToggleTheme}>
+            <DuoIcon name={theme === "dark" ? "sun" : "moon"} className="size-5" />
+          </IconButton>
+        </>
       }
       foot={t.loginFoot}
     >

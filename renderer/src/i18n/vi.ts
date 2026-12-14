@@ -16,8 +16,8 @@ export const vi = {
   retryLater: "Thử lại sau ít phút.",
   schemaMismatchTitle: "Renderer và panel không cùng phiên bản",
   schemaMismatch: (renderer: number, panel: string) => `Renderer dựng cho schema ${renderer}, panel gửi schema ${panel}.`,
-  sessionRefreshed: "Phiên vừa được làm mới, bấm lại để gửi.",
-  unsupported: (type: string) => `Loại "${type}" chưa hỗ trợ`,
+  sessionRefreshed: "Phiên đăng nhập vừa được làm mới, bấm lại để gửi.",
+  unsupported: (type: string) => `Loại "${type}" chưa được hỗ trợ`,
   backToDashboard: "Về trang tổng quan",
   loginTitle: "Đăng nhập",
   loginEmail: "Email",
@@ -27,12 +27,11 @@ export const vi = {
   loginFailed: "Không đăng nhập được. Kiểm tra email và mật khẩu rồi thử lại.",
   // Trang danh sách
   listCreate: (singular: string) => `Tạo ${singular}`,
-  listSearch: (columns: string[]) => `Tìm ${columns.join(" hoặc ")}`,
+  listSearch: (columns: string[]) => `Tìm không cần dấu: ${columns.join(", ")}`,
   listFilters: (label: string) => `Bộ lọc ${label}`,
   listCaption: (label: string) => `Danh sách ${label}`,
   listTotal: (count: string, label: string) => `${count} ${label}`,
   listEmptyTitle: (label: string) => `Chưa có ${label}`,
-  listNoMatch: "Không có kết quả",
   filterAll: "Tất cả",
   filterAllOf: (label: string) => `${label}: tất cả`,
   filterKeyword: "Từ khoá",
@@ -42,7 +41,7 @@ export const vi = {
   // Ô của bảng
   valueYes: "Có",
   valueNo: "Không",
-  copyValue: (label: string) => `Chép ${label}`,
+  copyValue: (label: string) => `Sao chép ${label}`,
   // Form tạo và sửa
   formSave: "Lưu",
   formCreate: (singular: string) => `Tạo ${singular}`,
@@ -68,14 +67,14 @@ export const vi = {
   deleted: (singular: string) => `Đã xoá ${singular}`,
   deleteForbidden: "Tài khoản của bạn không được xoá bản ghi này.",
   deleteFailed: "Chưa xoá được",
-  sessionRefreshedDelete: "Phiên vừa được làm mới, bấm Xoá lại để xoá.",
+  sessionRefreshedDelete: "Phiên đăng nhập vừa được làm mới, bấm Xoá lại để xoá.",
   // Trang đăng nhập và khung
   loginTitleOf: (brand: string) => `Đăng nhập ${brand}`,
   loginSub: "Dùng email và mật khẩu quản trị viên cấp cho bạn.",
   loginHeroLabel: "Hình lá trang trí",
-  loginHeroTitle: "Dữ liệu quản trị của bạn ở một chỗ.",
-  loginHeroText: "Tiếng Việt trước, tiền VND, tìm không cần dấu.",
-  loginFoot: "Panel quản trị dựng bằng Tinoleaf, mã nguồn mở MIT.",
+  loginHeroTitle: "Dữ liệu quản trị của bạn ở cùng một nơi.",
+  loginHeroText: "Tiếng Việt trước, tiền tính bằng đồng, tìm không cần dấu.",
+  loginFoot: "Panel quản trị dựng bằng Tinoleaf, mã nguồn mở theo giấy phép MIT.",
   themeToggle: "Đổi giao diện sáng / tối",
   signOut: "Đăng xuất",
   noAccessTitle: "Tài khoản này không được vào khu quản trị",
@@ -83,10 +82,17 @@ export const vi = {
   signOutFailed: "Chưa đăng xuất được. Thử lại sau ít phút.",
   // Tổng quan
   dashboardEmptyTitle: "Chưa có số liệu nào",
-  dashboardEmptyText: "Khi app khai báo widget cho trang tổng quan, số liệu hiện ở đây.",
+  dashboardEmptyText: "Khi ứng dụng khai báo widget cho trang tổng quan, số liệu sẽ hiện ở đây.",
   widgetAll: "Xem tất cả",
   widgetEmpty: "Chưa có dữ liệu",
   widgetFailed: "Không tải được số liệu",
+  // Ô tiền: tên đọc cho trình đọc màn hình, kèm đơn vị
+  moneyLabel: (label: string, currency: string) =>
+    `${label}, đơn vị ${currency === "VND" ? "đồng" : currency}`,
+  // Ngôn ngữ: tên mỗi thứ tiếng viết bằng chính thứ tiếng đó
+  langGroup: "Ngôn ngữ",
+  langVi: "Tiếng Việt",
+  langEn: "English",
 };
 
 export type Text = typeof vi;

@@ -20,7 +20,7 @@ it("shows a date as DD/MM/YYYY in a <time> element", () => {
   const time = container.querySelector("time");
   expect(time?.textContent).toBe("14/12/2026");
   expect(time?.getAttribute("datetime")).toBe("2026-12-14");
-  expect(draw("2026-12-14", date, enCtx).textContent).toBe("Dec 14, 2026");
+  expect(draw("2026-12-14", date, enCtx).textContent).toBe("14 Dec 2026");
 });
 
 it("shows a date-time in the panel time zone", () => {
@@ -28,7 +28,7 @@ it("shows a date-time in the panel time zone", () => {
   const time = container.querySelector("time");
   expect(time?.textContent).toBe("14/12/2026 12:33");
   expect(time?.getAttribute("datetime")).toBe("2026-12-14T05:33:43Z");
-  expect(draw("2026-12-14T05:33:43Z", datetime, enCtx).textContent).toBe("Dec 14, 2026, 12:33");
+  expect(draw("2026-12-14T05:33:43Z", datetime, enCtx).textContent).toBe("14 Dec 2026, 12:33");
   expect(draw("2026-12-14T05:33:43Z", datetime, { ...ctx, timezone: "UTC" }).textContent).toBe("14/12/2026 05:33");
 });
 

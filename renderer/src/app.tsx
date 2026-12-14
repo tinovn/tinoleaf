@@ -6,6 +6,7 @@ import { labelsEn, TinoUIProvider, ToastProvider, type SearchParamsAdapter } fro
 import type { ApiClient } from "./api/client";
 import { ApiContext } from "./api/queries";
 import { TextProvider } from "./i18n";
+import { useLocaleChoice } from "./i18n/use-locale";
 import { LoginPage } from "./pages/login-page";
 import { SchemaPage } from "./pages/schema-page";
 import { PanelShell } from "./shell/panel-shell";
@@ -38,16 +39,17 @@ export function App({ boot, router, api, queryClient }: AppProps) {
   );
   const pageId = pageIdOf(route);
   const { theme, toggle } = useTheme();
+  const [locale, setLocale] = useLocaleChoice(boot.panel.locale);
 
   return (
     <QueryClientProvider client={queryClient}>
       <ApiContext.Provider value={api}>
         <RouterContext.Provider value={router}>
-          <TextProvider locale={boot.panel.locale}>
+          <TextProvider locale={locale}>
             <TinoUIProvider
               link={link}
               navigate={router.navigate}
-              labels={boot.panel.locale === "en" ? labelsEn : undefined}
+              labels={locale === "en" ? labelsEn : undefined}
               searchParams={searchParams}
             >
               <ToastProvider>
@@ -58,6 +60,7 @@ export function App({ boot, router, api, queryClient }: AppProps) {
                     next={location.params.get("next")}
                     theme={theme}
                     onToggleTheme={toggle}
+                    onLocale={setLocale}
                   />
                 ) : (
                   <PanelShell
@@ -67,6 +70,7 @@ export function App({ boot, router, api, queryClient }: AppProps) {
                     pathname={location.pathname}
                     theme={theme}
                     onToggleTheme={toggle}
+                    onLocale={setLocale}
                   >
                     {pageId === null ? <NotFoundState /> : <SchemaPage key={pageId} pageId={pageId} />}
                   </PanelShell>

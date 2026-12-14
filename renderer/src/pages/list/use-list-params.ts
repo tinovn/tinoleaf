@@ -61,7 +61,8 @@ export function toRowsParams(state: TableState): RowsParams {
     per_page: state.pageSize,
     sort: state.sort?.key,
     dir: state.sort?.dir,
-    q: state.q,
+    // Spaces at either end are not part of the search (and do not make a second request).
+    q: state.q.trim(),
     filter: state.filters,
   };
 }

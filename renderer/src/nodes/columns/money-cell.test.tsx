@@ -15,9 +15,9 @@ const usd: MoneyColumn = { type: "money", name: "price_usd", label: "Giá USD", 
 const draw = (value: Scalar | undefined, col: MoneyColumn = vnd, c: CellContext = ctx) =>
   render(<MoneyCell column={col} value={value} row={row} ctx={c} />).container;
 
-it("shows VND with đ after a non-breaking space", () => {
+it("shows VND with đ after a non-breaking space, ₫ first in English", () => {
   expect(draw(390000).textContent).toBe("390.000\u00a0đ");
-  expect(draw(390000, vnd, enCtx).textContent).toBe("390,000\u00a0VND");
+  expect(draw(390000, vnd, enCtx).textContent).toBe("₫390,000");
 });
 
 it("reads the amount in the smallest unit", () => {

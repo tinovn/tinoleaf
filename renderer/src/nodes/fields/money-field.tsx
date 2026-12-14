@@ -1,28 +1,66 @@
-// `money` field, temporary (P5 brings the real one with typing in the panel language): digits only, the value is an
-// integer in the smallest unit (http-contract.md §1) shown grouped, e.g. 390000 → "390.000" with unit "đ".
+// `money` field: the amount is an integer in the smallest unit (http-contract.md §1), typed in the panel language.
+// Typing 390000 shows "390.000"; pasting "390.000 đ" or "390,000" gives 390000; VND takes whole numbers only. The
+// caret stays after the same digit when group marks come or go. A leading "-" only when `min` allows negatives;
+// `min` and `max` are checked by the form rules. An amount past Number.MAX_SAFE_INTEGER is refused as typed.
+import { useLayoutEffect, useRef, useState } from "react";
 import { TextInput } from "../../tino-ui";
-import { formatNumber } from "../../format";
+import { currencyUnit } from "../../format";
+import {
+  joinMoney,
+  meaningfulBefore,
+  moneyAmount,
+  moneyText,
+  positionAfter,
+  splitMoney,
+} from "../../form/money-input";
 import type { MoneyField as MoneyFieldNode } from "../../schema";
 import { controlProps, type FieldProps } from "./field-props";
 import { FieldShell } from "./field-shell";
 
 export function MoneyField({ field, value, onChange, onBlur, error, ids, ctx }: FieldProps<MoneyFieldNode>) {
+  const { locale } = ctx;
   const decimals = field.decimals ?? 0;
-  const shown = typeof value === "number" ? formatNumber(value / 10 ** decimals, ctx.locale, decimals) : "";
+  const negative = field.min === undefined || field.min < 0;
+  const amount = typeof value === "number" ? value : null;
+  const caret = useRef<number | null>(null);
+  const [text, setText] = useState(() => moneyText(amount, locale, decimals));
+  const [seen, setSeen] = useState(amount);
+  if (amount !== seen) {
+    setSeen(amount);
+    // A new outer amount the text does not stand for (form reset, saved record): show it.
+    const parts = splitMoney(text, locale, decimals, negative);
+    if (!parts || moneyAmount(parts, decimals) !== amount) setText(moneyText(amount, locale, decimals));
+  }
+
+  // tino-ui TextInput takes no ref: the input is found by its id.
+  useLayoutEffect(() => {
+    const el = document.getElementById(ids.control);
+    if (caret.current === null || !(el instanceof HTMLInputElement)) return;
+    if (el === document.activeElement) el.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  }, [text, ids.control]);
+
   return (
     <FieldShell field={field} ids={ids} error={error}>
       <TextInput
         {...controlProps(field, ids, error)}
-        inputMode="numeric"
-        unit={field.currency === "VND" ? "đ" : field.currency}
+        aria-label={ctx.text.moneyLabel(field.label, field.currency)}
+        inputMode={decimals > 0 || negative ? "decimal" : "numeric"}
+        unit={currencyUnit(field.currency, locale)}
         className="tabular-nums"
         invalid={Boolean(error)}
         placeholder={field.placeholder}
         autoComplete="off"
-        value={shown}
+        value={text}
         onChange={(e) => {
-          const digits = e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
-          onChange(digits === "" ? null : Number(digits));
+          const raw = e.target.value;
+          const parts = splitMoney(raw, locale, decimals, negative);
+          if (!parts) return; // refused: the text stays as it was
+          const next = joinMoney(parts, locale);
+          const at = e.target.selectionStart ?? raw.length;
+          caret.current = positionAfter(next, meaningfulBefore(raw, at, locale), locale);
+          setText(next);
+          onChange(moneyAmount(parts, decimals));
         }}
         onBlur={onBlur}
       />

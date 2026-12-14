@@ -2,7 +2,7 @@
 // widgets on a grid by `span` — full rows, and `main` + `side` sharing a row as the split columns (one column at
 // ≤ 1100 px). Each widget fetches and fails on its own; the page only lays them out.
 import { EmptyState, PageHeader, cx } from "../tino-ui";
-import { useText } from "../i18n";
+import { useLocale, useText } from "../i18n";
 import { WidgetNode } from "../nodes/widgets";
 import type { WidgetContext } from "../nodes/widgets/widget-props";
 import type { Page, UnknownNode, Widget } from "../schema";
@@ -15,7 +15,8 @@ function spanOf(widget: Widget | UnknownNode): "full" | "main" | "side" {
 export function DashboardPage({ page }: { page: Page }) {
   const t = useText();
   const widgets: ReadonlyArray<Widget | UnknownNode> = page.widgets ?? [];
-  const { locale, timezone, path } = page.panel;
+  const locale = useLocale();
+  const { timezone, path } = page.panel;
   const ctx: WidgetContext = { locale, timezone, text: t, base: path };
   return (
     <>

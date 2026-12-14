@@ -1,7 +1,7 @@
 // Frame of every signed-in page (design: showcase tinoleaf frame): tino-ui AppFrame + Sidebar + Topbar. The menu
 // comes from `navigation` of the current page's schema (the last one stays while the next page loads); the open
-// item follows the route. The top bar has no global search or bell (not in 0.1.0): theme switch and the account
-// menu with sign-out. The sidebar collapses (kept in localStorage) and is a drawer at ≤ 1024 px (tino-ui).
+// item follows the route. The top bar has no global search or bell (not in 0.1.0): language and theme switches,
+// and the account menu with the language group and sign-out. The sidebar collapses (kept in localStorage) and is a drawer at ≤ 1024 px (tino-ui).
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { AppFrame, Sidebar, Topbar, useToast, type DuoIconName, type NavGroup as UINavGroup } from "../tino-ui";
@@ -10,7 +10,8 @@ import { queryKeys, useApi, useMe } from "../api/queries";
 import { PanelLogo } from "../brand/tinoleaf-logo";
 import { useText } from "../i18n";
 import { loginHref, pageHref, useRouter, type Route } from "../router";
-import type { Boot, NavGroup } from "../schema";
+import type { Boot, Locale, NavGroup } from "../schema";
+import { LangMenuItems, LangSwitch } from "./lang-switch";
 import { NoAccessPage } from "./no-access-page";
 import type { Theme } from "./use-theme";
 
@@ -68,10 +69,11 @@ export interface PanelShellProps {
   pathname: string;
   theme: Theme;
   onToggleTheme: () => void;
+  onLocale: (locale: Locale) => void;
   children: ReactNode;
 }
 
-export function PanelShell({ boot, route, pageId, pathname, theme, onToggleTheme, children }: PanelShellProps) {
+export function PanelShell({ boot, route, pageId, pathname, theme, onToggleTheme, onLocale, children }: PanelShellProps) {
   const t = useText();
   const api = useApi();
   const router = useRouter();
@@ -136,6 +138,8 @@ export function PanelShell({ boot, route, pageId, pathname, theme, onToggleTheme
           user={{ name, email: me.data?.email ?? "", initials: initialsOf(name) }}
           signOut={{ onClick: () => void signOut() }}
           theme={{ mode: theme, onToggle: onToggleTheme }}
+          right={<LangSwitch onChange={onLocale} className="max-md:hidden" />}
+          menu={<LangMenuItems onChange={onLocale} />}
         />
       }
     >

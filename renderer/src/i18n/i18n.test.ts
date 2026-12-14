@@ -1,0 +1,110 @@
+// The two text files stay in step: same keys, same kind of value, no empty or broken sentence, and no Vietnamese
+// left in the English file (except the language's own name, written in that language).
+import { describe, expect, it } from "vitest";
+import { en } from "./en";
+import { vi, type Text } from "./vi";
+
+const VI_LOWER = "àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ";
+const VIETNAMESE = new RegExp(`[${VI_LOWER}${VI_LOWER.toUpperCase()}]`);
+const hasVietnamese = (s: string) => VIETNAMESE.test(s.normalize("NFC"));
+
+type FnKey = { [K in keyof Text]: Text[K] extends (...args: never[]) => string ? K : never }[keyof Text];
+type Args<K extends FnKey> = Text[K] extends (...args: infer P) => string ? P : never;
+
+// Sample calls for every sentence that takes values; the type makes a new function key without samples fail typecheck.
+const samples: { [K in FnKey]: Args<K>[] } = {
+  retryAfterSeconds: [[1], [30]],
+  retryAfterMinutes: [[1], [14]],
+  schemaMismatch: [[1, "2"]],
+  unsupported: [["chart"]],
+  listCreate: [["sản phẩm"]],
+  listSearch: [[["tên"]], [["tên", "mã"]]],
+  listFilters: [["sản phẩm"]],
+  listCaption: [["sản phẩm"]],
+  listTotal: [["1.204", "sản phẩm"]],
+  listEmptyTitle: [["sản phẩm"]],
+  filterAllOf: [["Trạng thái"]],
+  rowActions: [["Bánh mì"]],
+  copyValue: [["Mã sản phẩm"]],
+  formCreate: [["sản phẩm"]],
+  created: [["sản phẩm"]],
+  ruleMaxLength: [["120"]],
+  ruleMin: [["0"]],
+  ruleMax: [["1.000"]],
+  deleteTitle: [["sản phẩm"]],
+  deleteText: [["Bánh mì"]],
+  bulkDeleteTitle: [["3", "sản phẩm"]],
+  deleted: [["sản phẩm"]],
+  loginTitleOf: [["Shop"]],
+  moneyLabel: [
+    ["Giá bán", "VND"],
+    ["Giá bán", "USD"],
+  ],
+};
+
+const call = (fn: unknown, args: readonly unknown[]) => (fn as (...a: readonly unknown[]) => unknown)(...args);
+const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D");
+const plainArgs = (args: readonly unknown[]) =>
+  args.map((a) => (typeof a === "string" ? plain(a) : Array.isArray(a) ? a.map((s: string) => plain(s)) : a));
+
+const keys = Object.keys(vi) as (keyof Text)[];
+const locales: [string, Text][] = [
+  ["vi", vi],
+  ["en", en],
+];
+
+describe("vi.ts and en.ts", () => {
+  it("have exactly the same keys", () => {
+    expect(Object.keys(en).sort()).toEqual([...keys].sort());
+  });
+
+  it.each(keys)("%s has the same kind of value in both", (key) => {
+    const [a, b] = [vi[key], en[key]];
+    expect(typeof b).toBe(typeof a);
+    if (typeof a === "function" && typeof b === "function") expect(b.length).toBe(a.length);
+  });
+
+  it("have samples for every sentence that takes values", () => {
+    const fnKeys = keys.filter((key) => typeof vi[key] === "function");
+    expect(Object.keys(samples).sort()).toEqual(fnKeys.sort());
+  });
+});
+
+describe.each(locales)("%s.ts values", (_, text) => {
+  it.each(keys.filter((key) => typeof text[key] === "string"))("%s is a trimmed, non-empty sentence", (key) => {
+    const value = text[key] as string;
+    expect(value).not.toBe("");
+    expect(value.trim()).toBe(value);
+  });
+
+  it.each(Object.keys(samples) as FnKey[])("%s returns a whole sentence", (key) => {
+    for (const args of samples[key]) {
+      const value = call(text[key], args);
+      expect(typeof value).toBe("string");
+      expect(value).not.toBe("");
+      expect(value).not.toMatch(/undefined|NaN|\[object/);
+    }
+  });
+});
+
+describe("en.ts", () => {
+  it.each(keys.filter((key) => key !== "langVi"))("%s has no Vietnamese letter", (key) => {
+    const value = en[key];
+    if (typeof value === "string") {
+      expect(hasVietnamese(value), value).toBe(false);
+      return;
+    }
+    // Called with the samples stripped of accents, so only the sentence itself can bring Vietnamese letters.
+    for (const args of samples[key as FnKey]) {
+      const out = String(call(value, plainArgs(args)));
+      expect(hasVietnamese(out), out).toBe(false);
+    }
+  });
+
+  it("detects Vietnamese letters, composed or not", () => {
+    expect(hasVietnamese("Tạo sản phẩm")).toBe(true);
+    expect(hasVietnamese("Đ")).toBe(true);
+    expect(hasVietnamese("Tạo")).toBe(true);
+    expect(hasVietnamese("Create product, 390,000 ₫ × 2 — done")).toBe(false);
+  });
+});

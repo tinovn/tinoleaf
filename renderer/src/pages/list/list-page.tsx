@@ -15,7 +15,7 @@ import {
 import { ConfirmDelete, type DeleteTarget } from "../../actions/confirm-delete";
 import { redirectHref } from "../../actions/run-bulk-delete";
 import { queryKeys, useApi } from "../../api/queries";
-import { useText } from "../../i18n";
+import { lowerFirst, useLocale, useText } from "../../i18n";
 import { formatNumber } from "../../format";
 import { tableColumns } from "../../nodes/columns";
 import { UnsupportedNode } from "../../nodes/unsupported-node";
@@ -27,14 +27,13 @@ import { PER_PAGE, toRowsParams, useListParams } from "./use-list-params";
 
 const NOTHING: ReadonlySet<string> = new Set();
 
-const lowerFirst = (s: string, locale: string) => s.charAt(0).toLocaleLowerCase(locale) + s.slice(1);
-
 export function ListPage({ page, table }: { page: Page; table: Table }) {
   const t = useText();
   const api = useApi();
   const { navigate } = useTinoLink();
   const router = useRouter();
-  const { locale, timezone, path } = page.panel;
+  const locale = useLocale();
+  const { timezone, path } = page.panel;
   const resource = page.page.resource ?? { slug: "", label: page.page.title, singular_label: page.page.title };
   const can = page.page.can;
 

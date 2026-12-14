@@ -8,7 +8,7 @@ import { Banner, Breadcrumbs, Button, Card, PageHeader, SaveBar, useTinoLink } f
 import { isApiError } from "../api/errors";
 import { queryKeys, useApi } from "../api/queries";
 import { ConfirmDelete, type DeleteTarget } from "../actions/confirm-delete";
-import { retryAfterText, useText, type Text } from "../i18n";
+import { retryAfterText, useLocale, useText, type Text } from "../i18n";
 import { FieldNode, type FieldContext, type FieldIds } from "../nodes/fields";
 import { UnsupportedNode } from "../nodes/unsupported-node";
 import { useNotify } from "../notify/notify";
@@ -89,7 +89,8 @@ function FormBody({ page, form, resource, record }: FormBodyProps) {
   const notify = useNotify();
   const { navigate } = useTinoLink();
   const router = useRouter();
-  const { locale, timezone, path } = page.panel;
+  const locale = useLocale();
+  const { timezone, path } = page.panel;
   const formId = useId();
 
   const fields = useMemo(
