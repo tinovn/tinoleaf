@@ -1,5 +1,5 @@
 //! `_login`, `_logout` and `_me`. The order of `_login` is part of the contract
-//! (`schema/v1/http-contract.md` §4): take an attempt by IP and by account, check the password without
+//! (`schema/v1/http-contract.md` §4): take an attempt by IP, by account and IP, and by account, check the password without
 //! keeping a session, check `access` and `login_guard`, and only then keep the session. Every refusal
 //! gives the same `422`, so the answer does not tell whether an account exists or may use the panel.
 
@@ -29,13 +29,21 @@ pub(crate) struct LoginInput {
     pub remember: Option<bool>,
 }
 
-/// Logins of one account, and of one IP address (an IPv6 /64) over every account.
-fn account_limit() -> Limit {
+/// Logins of one account from one IP address, as in Laravel's starter kits: someone elsewhere who only
+/// knows the email cannot lock its owner out.
+fn account_ip_limit() -> Limit {
     Limit::per(5, 15.minutes())
 }
 
+/// Logins of one IP address (an IPv6 /64) over every account.
 fn ip_limit() -> Limit {
     Limit::per(20, 15.minutes())
+}
+
+/// Logins of one account from every IP address: a wide ceiling against guessing spread over many
+/// addresses, high enough that one person cannot reach it by mistake.
+fn account_limit() -> Limit {
+    Limit::per(50, 60.minutes())
 }
 
 pub(crate) async fn login<U: Authenticatable>(
@@ -56,11 +64,15 @@ pub(crate) async fn login<U: Authenticatable>(
         invalid!(email => Text::EmailRequired.get(locale));
     }
     // Attempts are taken before the password check, atomically, so parallel requests cannot all pass
-    // a read-only check before any failure is counted. A refusal keeps both; a success gives the
-    // account's back (the IP's stays taken: the framework does not export giving one back).
-    let by_account = format!("tinoleaf:{}:login:account:{}", panel.id, email.to_lowercase());
-    let by_ip = format!("tinoleaf:{}:login:ip:{}", panel.id, ip_key(request.ip()));
+    // a read-only check before any failure is counted. A refusal keeps them all; a success clears the
+    // account's (the IP's stays taken: the framework does not export giving one back).
+    let account = email.to_lowercase();
+    let ip = ip_key(request.ip());
+    let by_ip = format!("tinoleaf:{}:login:ip:{ip}", panel.id);
+    let by_account_ip = format!("tinoleaf:{}:login:account-ip:{account}|{ip}", panel.id);
+    let by_account = format!("tinoleaf:{}:login:account:{account}", panel.id);
     rate_limit::attempt(&by_ip, ip_limit()).await??;
+    rate_limit::attempt(&by_account_ip, account_ip_limit()).await??;
     rate_limit::attempt(&by_account, account_limit()).await??;
 
     // The email as typed (trimmed): the app's users table decides how case is compared.
@@ -68,6 +80,7 @@ pub(crate) async fn login<U: Authenticatable>(
     let Some(user) = user.filter(|user| panel.allows(user) && panel.passes_login_guard(user)) else {
         invalid!(email => Text::LoginFailed.get(locale));
     };
+    rate_limit::clear(&by_account_ip).await?;
     rate_limit::clear(&by_account).await?;
     // A new session id (no fixation); the remember cookie only when asked for.
     auth.login(&user).remember(input.remember.unwrap_or(false)).await?;

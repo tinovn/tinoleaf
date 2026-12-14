@@ -15,3 +15,6 @@ Renderer kiểm `GET _me` trước mỗi lệnh ghi, giữ form khi gặp `401` 
 
 ## 1.0 · 14/12/2026 · `http-contract.md` §7 (không đổi kiểu)
 Header bảo mật có cả trên `405` (sai phương thức): máy chủ Rust đặt middleware header thêm ở tầng toàn cục (review P8, L9). Bản Go làm tương tự.
+
+## 1.0 · 14/12/2026 · `http-contract.md` §4 (không đổi kiểu)
+Bộ đếm đăng nhập: thay bộ đếm theo tài khoản (5 lần / 15 phút) bằng bộ đếm theo tài khoản và IP (5 lần / 15 phút) cộng trần rộng theo tài khoản trên mọi IP (50 lần / 60 phút); bộ đếm theo IP giữ nguyên. Lý do ở `docs/quyet-dinh.md` §13 (review P8, M2). Bản Go làm tương tự.

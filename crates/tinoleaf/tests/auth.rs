@@ -1,5 +1,6 @@
 //! `_login`, `_logout`, `_me`: the order of `schema/v1/http-contract.md` §4. Every refusal looks the same,
-//! keeps no session and sets no remember cookie; attempts are counted by account and by IP.
+//! keeps no session and sets no remember cookie; attempts are counted by account and IP, by IP, and by
+//! account over every IP.
 
 mod common;
 
@@ -234,4 +235,40 @@ async fn logout_ends_the_session(app: Application) {
         .assert_status(401);
     // A guest may call it too.
     app.post("/admin/_logout").await.assert_status(204);
+}
+
+#[laravel::test(app = common::create)]
+async fn someone_elsewhere_cannot_lock_an_account_out(app: Application) {
+    let admin = user("admin").await;
+    let attempt = |ip: [u8; 4], password: &str| {
+        app.post("/admin/_login")
+            .with_ip(ip)
+            .json(json!({ "email": admin.email, "password": password }))
+    };
+    for _ in 0..5 {
+        attempt([198, 51, 100, 7], "wrong password").await.assert_status(422);
+    }
+    attempt([198, 51, 100, 7], "password").await.assert_status(429);
+    // The owner, from their own address, still signs in.
+    attempt([203, 0, 113, 20], "password").await.assert_status(204);
+}
+
+#[laravel::test(app = common::create)]
+async fn fifty_failures_of_an_account_from_anywhere_in_an_hour_get_429(app: Application) {
+    let admin = user("admin").await;
+    let attempt = |ip: [u8; 4], password: &str| {
+        app.post("/admin/_login")
+            .with_ip(ip)
+            .json(json!({ "email": admin.email, "password": password }))
+    };
+    // Four from each address: under the limits by account and IP, and by IP.
+    for i in 0..50u8 {
+        attempt([198, 51, 100, i / 4], "wrong password")
+            .await
+            .assert_status(422);
+    }
+    attempt([203, 0, 113, 30], "password")
+        .await
+        .assert_status(429)
+        .assert_guest();
 }
