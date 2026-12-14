@@ -22,7 +22,7 @@ pub mod value;
 pub use action::{BulkDeleteAction, DeleteAction, EditAction};
 pub use column::{BadgeColumn, DateColumn, MoneyColumn, NumberColumn, TableColumn, TextColumn, ToggleColumn};
 pub use field::{FormField, TextInput};
-pub use filter::TableFilter;
+pub use filter::{SelectFilter, TableFilter, TernaryFilter};
 pub use form::{Form, Section};
 pub use panel::Panel;
 pub use panel_check::PanelError;
@@ -36,6 +36,6 @@ pub mod prelude {
     pub use crate::schema::{Breakpoint, Color, Icon, Locale, SortDirection};
     pub use crate::{
         BadgeColumn, BulkDeleteAction, DateColumn, DeleteAction, EditAction, Form, MoneyColumn, NumberColumn, Panel,
-        Resource, Section, Table, TextColumn, TextInput, ToggleColumn,
+        Resource, Section, SelectFilter, Table, TernaryFilter, TextColumn, TextInput, ToggleColumn,
     };
 }
