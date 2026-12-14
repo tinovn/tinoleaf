@@ -1,6 +1,7 @@
 package tinoleaf
 
 import (
+	"context"
 	"fmt"
 	"reflect"
 
@@ -12,6 +13,13 @@ import (
 // resourceRuntime is a resource as the panel serves it, without its model type.
 type resourceRuntime[U auth.Authenticatable] interface {
 	meta() *resourceMeta
+	canViewAny(ctx context.Context, user *U) (bool, error)
+	canCreate(ctx context.Context, user *U) (bool, error)
+	// badge is the menu number, nil for none.
+	badge(ctx context.Context, user *U) (*int64, error)
+	// viewable checks a record the user may view (CanViewAny, then Query, then CanView) and returns
+	// what the user may do with it and its title.
+	viewable(ctx context.Context, user *U, key string) (schema.RowCan, string, error)
 }
 
 // resourceMeta is what the panel knows of a resource without its model type.
@@ -21,6 +29,7 @@ type resourceMeta struct {
 	model                    modelInfo
 	table                    *compiledTable
 	form                     *compiledForm // nil: no create or edit page
+	creates, updates         bool          // the resource has a Create, an Update
 }
 
 // compiledResource is a resource checked and resolved at Register.
@@ -60,6 +69,7 @@ func (r *Resource[M, U]) compile(p *Panel[U]) (resourceRuntime[U], error) {
 	}
 	c := &compiledResource[M, U]{def: r, m: resourceMeta{
 		slug: r.Slug, label: r.Label, pluralLabel: r.PluralLabel, icon: r.Icon, model: info,
+		creates: r.Create != nil, updates: r.Update != nil,
 	}}
 	proto := new(M)
 	table := r.Table(proto)

@@ -38,6 +38,7 @@ func (p *Panel[U]) register(app *laravel.Registrar) error {
 				api.Post("/_logout", p.logout).Name(name + "sign-out")
 				api.Middleware(panelAccess[U]{panel: p}).Group(func(api *routing.Router) {
 					api.Get("/_me", p.me).Name(name + "me")
+					api.Get("/_schema", p.schemaPage).Name(name + "schema")
 				})
 			})
 			panel.Get("", p.shell).Name(name + "home")

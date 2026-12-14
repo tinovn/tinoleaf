@@ -65,6 +65,13 @@ var migrations = []db.Migration{
 		})
 	}},
 	{Name: "0002_create_sessions_table", Run: session.CreateTable},
+	{Name: "0004_create_categories_table", Run: func(ctx context.Context) error {
+		return schema.Create(ctx, "categories", func(t *schema.Blueprint) {
+			t.ID()
+			t.String("name")
+			t.Timestamps()
+		})
+	}},
 	{Name: "0003_create_cache_tables", Run: cache.CreateTables},
 }
 

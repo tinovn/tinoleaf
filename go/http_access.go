@@ -2,7 +2,6 @@ package tinoleaf
 
 import (
 	"context"
-	"errors"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/web"
@@ -33,12 +32,8 @@ func (a panelAccess[U]) Handle(r *web.Request, next web.Next) *web.Response {
 // allows reports whether user may use the panel: Access allows it and LoginGuard passes. An error other
 // than a denial (a failing query in the policy) is returned.
 func (p *Panel[U]) allows(ctx context.Context, user *U) (bool, error) {
-	err := auth.AuthorizeFor(ctx, user, p.access)
-	var denial *auth.Denial
-	if errors.As(err, &denial) {
-		return false, nil
-	}
-	if err != nil {
+	ok, err := allowed(ctx, user, p.access)
+	if err != nil || !ok {
 		return false, err
 	}
 	return p.loginGuard == nil || p.loginGuard(user), nil
