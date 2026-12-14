@@ -27,3 +27,11 @@ func TestTheRendererIsServedUnderVendorTinoleaf(t *testing.T) {
 	client.Get("/vendor/tinoleaf/tinoleaf.js").AssertOK()
 	client.Get("/vendor/tinoleaf/tinoleaf.css").AssertOK()
 }
+
+// The generators are there even before the app has a panel; a user mistake exits 1 and writes nothing.
+func TestTheCommandsAreRegistered(t *testing.T) {
+	c := newApp(t)
+	c.Command("tinoleaf:install --path=Quan-Tri").AssertFailed()
+	c.Command("make:tinoleaf-resource product").AssertFailed()
+	c.Command("make:tinoleaf-resource Panel").AssertFailed()
+}
