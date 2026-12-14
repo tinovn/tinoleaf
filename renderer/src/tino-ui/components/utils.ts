@@ -1,4 +1,4 @@
-// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
+// tino-ui 2.14.0 (273b2ce). Không sửa tay: chạy sync
 // Tiện ích và kiểu dùng chung của các component.
 
 /** Ghép class, bỏ giá trị rỗng. */
@@ -30,12 +30,19 @@ export const HUE_CLASS: Record<Hue, string> = {
 /** Vòng focus 2px màu ink (DESIGN-SYSTEM §10). */
 export const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
-/** Khung ô nhập chung (2.8.0): TextInput, Textarea, SelectInput, DateTimeInput, SearchBox, OtpInput, Combobox, CopyField.
- *  Nền panel, viền line-strong (≥ 3:1), hover viền ink-3, focus viền brand-ink 1,5px + quầng focus-halo, lỗi viền
- *  bad-dot 1,5px, khoá nền panel-2 chữ ink-3. Chữ gợi ý ink-3 (≥ 4,5:1). Chiều cao do component đặt (md 42, sm 36).
- *  `within`: khung là phần tử bọc (label/span chứa <input>), dùng focus-within/has-disabled; không thì khung là chính
- *  <input>/<textarea>/<select>. */
+/** Khung ô nhập chung (2.8.0; 2.14.0 viền nhạt lại theo thiết kế v2 và khu khách Tino): TextInput, Textarea,
+ *  SelectInput, DateTimeInput, DateRangeInput, SearchBox, OtpInput, Combobox, MoneyInput, nút tìm Topbar, ô số dòng
+ *  Pagination. Nền panel, viền nghỉ line-2, di chuột ink-4 (không đè focus hay khoá), focus viền brand-ink 1,5px +
+ *  quầng focus-halo, lỗi viền bad-dot 1,5px (giữ cả khi focus), khoá nền panel-2 chữ ink-3 viền line. Chữ gợi ý
+ *  ink-3 (≥ 4,5:1). Chiều cao do component đặt (md 42, filter 38, sm 36).
+ *  `within`: khung là phần tử bọc (label/span/div chứa <input>), dùng focus-within/has-disabled; không thì khung là
+ *  chính <input>/<textarea>/<select>/<button>. */
 export function fieldBox({ within = false, invalid = false }: { within?: boolean; invalid?: boolean } = {}): string {
+  const rest = invalid
+    ? "ring-[1.5px] ring-bad-dot"
+    : within
+      ? "ring-1 ring-line-2 hover:not-focus-within:not-has-disabled:ring-ink-4"
+      : "ring-1 ring-line-2 hover:not-focus:not-disabled:ring-ink-4";
   const focus = within
     ? invalid
       ? "focus-within:ring-[1.5px] focus-within:ring-bad-dot focus-within:shadow-[0_0_0_4px_var(--color-focus-halo)]"
@@ -45,7 +52,7 @@ export function fieldBox({ within = false, invalid = false }: { within?: boolean
       : "focus:ring-[1.5px] focus:ring-brand-ink focus:shadow-[0_0_0_4px_var(--color-focus-halo)]";
   return cx(
     "rounded-tile bg-panel text-ink ring-inset transition-shadow",
-    invalid ? "ring-[1.5px] ring-bad-dot" : "ring-1 ring-line-strong hover:ring-ink-3",
+    rest,
     focus,
     within
       ? "has-disabled:cursor-not-allowed has-disabled:bg-panel-2 has-disabled:text-ink-3 has-disabled:ring-1 has-disabled:ring-line"

@@ -1,4 +1,4 @@
-// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
+// tino-ui 2.14.0 (273b2ce). Không sửa tay: chạy sync
 // DataTable của Tino v2 (hợp đồng chốt ở 2.0.0; trong dòng 2.x chỉ thêm prop tuỳ chọn). Xem docs/data-table.md.
 // - mode "client": bảng tự lọc, tìm (không dấu), sắp xếp, chia trang trên `rows`;
 // - mode "server": bảng chỉ hiện `rows` và phát state mới; app gọi API theo state (useTableState cùng tham số).
@@ -9,7 +9,7 @@
 // - 2.11.0 theo bảng khu khách Tino (docs/quy-cach-bang.md): đầu bảng viết hoa 11 px, ô đệm 14 / 16 px, cột ngắn một
 //   dòng; rowButtons (nút icon), mobile="cards" (≤ 767 px mỗi hàng thành thẻ), noun ở chân bảng, bốn trạng thái
 //   (đang tải, trống, không có kết quả lọc có "Xoá lọc", lỗi); không có title thì hàng lọc ra ngoài thẻ.
-import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
+import { isValidElement, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { useLabels, useTinoLink } from "../context/tino-ui-provider";
 import { Button } from "./button";
 import { Checkbox } from "./checkbox";
@@ -20,6 +20,7 @@ import {
   growWidth,
   HeaderCell,
   LoadMoreFooter,
+  maxWidthStyle,
   SkeletonRows,
   TablePager,
   Toolbar,
@@ -140,17 +141,61 @@ export { RowButton, type RowButtonProps } from "./data-table-parts";
 
 const INTERACTIVE = "a,button,input,select,textarea,label,[role=menuitem]";
 
+function primaryTitle(node: ReactNode): string | undefined {
+  if (typeof node === "string") return node || undefined;
+  if (isValidElement<{ children?: ReactNode }>(node) && typeof node.props.children === "string") {
+    return node.props.children || undefined;
+  }
+  return undefined;
+}
+
 // Ô chính kiểu Tino (2.11.0): tên 15 px đậm, dòng phụ 13 px ink-3 cách 2 px, ô icon 40 px phía trước nếu có `lead`.
-function renderCellContent<R>(c: Column<R>, row: R, isPrimary: boolean, cards: boolean): ReactNode {
+// 2.14.0: khi cột khác đặt `grow`, ô đầu giữ nguyên tên một dòng ở ≥ 1241 px và chỉ cắt "…" kèm `title` khi chật (≤ 1240 px);
+// cột đặt `maxWidth` cắt một dòng (hoặc tối đa 2 dòng `line-clamp-2` khi kèm `wrap: true`) và gắn `title` khi `cell` trả chuỗi.
+function renderCellContent<R>(
+  c: Column<R>,
+  row: R,
+  isPrimary: boolean,
+  cards: boolean,
+  hasOtherGrow: boolean,
+): ReactNode {
   const main = c.cell(row);
   const strong = isPrimary && !c.mono && !c.numeric;
+  const primaryBesideGrow = isPrimary && hasOtherGrow;
+  const maxStyle = maxWidthStyle(c);
+  const align = c.align ?? (c.numeric ? "right" : "left");
+  const alignBox = align === "right" ? "ml-auto" : align === "center" ? "mx-auto" : undefined;
+  const stringTitle = typeof main === "string" && main ? main : undefined;
+  const tightPrimaryCap =
+    primaryBesideGrow && !c.maxWidth && !c.wrap
+      ? cards
+        ? "md:max-wide:max-w-[160px]"
+        : "max-wide:max-w-[160px]"
+      : undefined;
+  const nameTitle = c.maxWidth ? stringTitle : isPrimary ? primaryTitle(main) : undefined;
   let content: ReactNode = main;
   if (c.sub) {
     const sub = c.sub(row);
+    const mainCls =
+      c.maxWidth && c.wrap
+        ? "line-clamp-2 whitespace-normal"
+        : cards && isPrimary
+          ? "md:truncate"
+          : "truncate";
     content = (
-      <div className="min-w-0">
+      <div
+        className={cx(
+          "min-w-0",
+          tightPrimaryCap,
+          c.maxWidth && alignBox,
+          c.maxWidth && cards && (c.wrap ? "max-md:w-auto! max-md:max-w-full!" : "max-md:max-w-full!"),
+        )}
+        style={maxStyle}
+      >
         {/* Chế độ thẻ (≤ 767 px): tên ô đầu xuống dòng được để không cắt nhãn cạnh tên; từ 768 px giữ một dòng. */}
-        <div className={cx(cards && isPrimary ? "md:truncate" : "truncate", strong && "text-[15px] font-semibold text-ink")}>{main}</div>
+        <div className={cx(mainCls, strong && "text-[15px] font-semibold text-ink")} title={nameTitle}>
+          {main}
+        </div>
         {sub !== undefined && sub !== null && sub !== "" && (
           <div
             className={cx(
@@ -163,8 +208,42 @@ function renderCellContent<R>(c: Column<R>, row: R, isPrimary: boolean, cards: b
         )}
       </div>
     );
+  } else if (c.maxWidth) {
+    content = c.wrap ? (
+      <div className={cx("min-w-0", alignBox, cards && "max-md:w-auto! max-md:max-w-full!")} style={maxStyle}>
+        <div className={cx("line-clamp-2 whitespace-normal", strong && "text-[15px] font-semibold text-ink")} title={stringTitle}>
+          {main}
+        </div>
+      </div>
+    ) : (
+      <div
+        className={cx("truncate", strong && "text-[15px] font-semibold text-ink", alignBox, cards && "max-md:max-w-full!")}
+        style={maxStyle}
+        title={stringTitle}
+      >
+        {main}
+      </div>
+    );
   } else if (strong && (typeof main === "string" || typeof main === "number")) {
-    content = <span className={cx("text-[15px] font-semibold text-ink", c.grow && "block truncate")}>{main}</span>;
+    const clip = c.grow || (primaryBesideGrow && !c.wrap);
+    content = (
+      <span
+        className={cx(
+          "text-[15px] font-semibold text-ink",
+          clip && (cards && primaryBesideGrow ? "block md:truncate" : "block truncate"),
+          tightPrimaryCap,
+        )}
+        title={clip ? nameTitle : undefined}
+      >
+        {main}
+      </span>
+    );
+  } else if (primaryBesideGrow && !c.wrap) {
+    content = (
+      <div className={cx(cards ? "md:truncate" : "truncate", tightPrimaryCap)} title={nameTitle}>
+        {main}
+      </div>
+    );
   }
   if (!c.lead) return content;
   return (
@@ -303,8 +382,10 @@ export function DataTable<R>(props: DataTableProps<R>) {
           {selection.bulkActions}
         </BulkBar>
       )}
-      {/* `relative`: chữ sr-only (định vị tuyệt đối) ở đầu cột thao tác hay sắp xếp nằm gọn trong hộp cuộn, không làm cả trang cuộn ngang. */}
-      <div className="relative overflow-x-auto">
+      {/* `relative`: chữ sr-only (định vị tuyệt đối) ở đầu cột thao tác hay sắp xếp nằm gọn trong hộp cuộn, không làm cả trang cuộn ngang.
+          `overflow-y-hidden` (2.14.0): theo CSS, `overflow-x: auto` kéo `overflow-y` thành `auto` dễ sinh thanh cuộn dọc lồng
+          nếu phần tử con tràn dọc; menu "…" vẽ qua portal ra `<body>` nên không bị cắt. */}
+      <div className="relative overflow-x-auto overflow-y-hidden">
         <table aria-label={props.caption} aria-busy={loading || undefined} className={cx("w-full border-collapse text-sm", cards && "max-md:block")}>
           {/* Trống hoặc lỗi: bỏ đầu bảng như Tino, chỉ còn khối trạng thái. */}
           <thead className={cx(embedded ? "border-b border-line" : "bg-panel-2", "max-md:hidden", bodyNote != null && !loading && "hidden")}>
@@ -386,7 +467,7 @@ export function DataTable<R>(props: DataTableProps<R>) {
                             {c.header}
                           </span>
                         )}
-                        {renderCellContent(c, row, colIdx === 0, cards)}
+                        {renderCellContent(c, row, colIdx === 0, cards, grow !== null && !c.grow)}
                       </td>
                     ))}
                     {hasActions && (

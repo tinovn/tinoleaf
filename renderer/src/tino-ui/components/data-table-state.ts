@@ -1,4 +1,4 @@
-// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
+// tino-ui 2.14.0 (273b2ce). Không sửa tay: chạy sync
 // Trạng thái của DataTable và các phép chuyển. Hợp đồng chốt ở 2.0.0: trong dòng 2.x chỉ thêm trường tuỳ chọn.
 // Luật: đổi sắp xếp, lọc, ô tìm hay số dòng mỗi trang thì về trang 1 và bỏ con trỏ.
 import type { ReactNode } from "react";
@@ -64,6 +64,9 @@ export interface Column<R> {
   wrap?: boolean;
   /** (2.11.0) Bề rộng tối thiểu của cột, VD "140px", để cột không bị ép hẹp khi bảng đông cột. */
   minWidth?: string;
+  /** (2.14.0) Bề rộng tối đa của cột chữ dài, VD "220px": mặc định giữ một dòng, cắt bằng "…"; kèm `wrap: true` thì
+   *  xuống tối đa 2 dòng (`line-clamp-2`); tự gắn `title` khi `cell` trả về chuỗi. */
+  maxWidth?: string;
   /** (2.11.0) Phần đứng trước nội dung ô, thường là ô icon 40 px (`<IconTile size={40} … />`) ở cột đầu. */
   lead?: (row: R) => ReactNode;
   /** (2.11.0) Chế độ thẻ (`mobile="cards"`, ≤ 767 px): hiện tên cột phía trên giá trị. Mặc định `true`; đặt `false`
