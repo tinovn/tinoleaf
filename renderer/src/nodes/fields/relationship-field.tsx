@@ -1,7 +1,8 @@
-// Relationship field (`select` without static options): Combobox over the first choices of `_options`, filtered
-// inside Combobox (accents ignored). The saved choice is shown from `Record.labels` until, or even without, the list.
-// Combobox takes no onBlur or aria-describedby: a wrapper reports leaving the field; hint and error stay visible.
+// Relationship field (`select` without static options): Combobox backed by server-side `_options/{resource}/{field}?q=`.
+// Typing sends a debounced query to the server and shows loading state until results arrive. The saved choice comes
+// from `Record.labels` until, or even without, the initial list.
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { queryKeys, useApi } from "../../api/queries";
 import { Combobox, type ComboboxOption } from "../../tino-ui";
 import type { SelectField as SelectFieldNode } from "../../schema";
@@ -10,7 +11,10 @@ import { FieldShell } from "./field-shell";
 
 export function RelationshipField({ field, value, onChange, onBlur, error, ids, ctx }: FieldProps<SelectFieldNode>) {
   const api = useApi();
-  const params = { record: ctx.recordKey };
+  const [search, setSearch] = useState("");
+  const [picked, setPicked] = useState<ComboboxOption | null>(null);
+  const trimmed = search.trim();
+  const params = trimmed ? { q: trimmed, record: ctx.recordKey } : { record: ctx.recordKey };
   const choices = useQuery({
     queryKey: queryKeys.options(ctx.resource, field.name, params),
     queryFn: ({ signal }) => api.options(ctx.resource, field.name, params, signal),
@@ -19,30 +23,38 @@ export function RelationshipField({ field, value, onChange, onBlur, error, ids, 
 
   const current = value === null ? null : String(value);
   const options: ComboboxOption[] = (choices.data?.data ?? []).map((c) => ({ value: c.value, label: c.label }));
-  const saved = ctx.labels[field.name];
-  if (current !== null && saved !== undefined && !options.some((o) => o.value === current)) {
-    options.unshift({ value: current, label: saved });
+  if (!trimmed && current !== null && !options.some((o) => o.value === current)) {
+    const saved = ctx.labels[field.name];
+    if (picked?.value === current) options.unshift(picked);
+    else if (saved !== undefined) options.unshift({ value: current, label: saved });
   }
+
+  const describedBy = [field.hint ? ids.hint : null, error ? ids.error : null].filter(Boolean).join(" ");
 
   return (
     <FieldShell field={field} ids={ids} error={error}>
-      <div
-        className="w-full min-w-0"
-        onBlur={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onBlur();
+      <Combobox
+        id={ids.control}
+        label={field.label}
+        value={current}
+        onChange={(next) => {
+          const chosen = options.find((o) => o.value === next);
+          if (chosen) setPicked(chosen);
+          setSearch("");
+          onChange(next);
         }}
-      >
-        <Combobox
-          id={ids.control}
-          label={field.label}
-          value={current}
-          onChange={onChange}
-          options={options}
-          placeholder={field.placeholder ?? ctx.text.selectPlaceholder}
-          invalid={Boolean(error)}
-          disabled={field.disabled}
-        />
-      </div>
+        options={options}
+        onQueryChange={setSearch}
+        loading={choices.isFetching}
+        onBlur={() => {
+          setSearch("");
+          onBlur();
+        }}
+        aria-describedby={describedBy || undefined}
+        placeholder={field.placeholder ?? ctx.text.selectPlaceholder}
+        invalid={Boolean(error)}
+        disabled={field.disabled}
+      />
     </FieldShell>
   );
 }
