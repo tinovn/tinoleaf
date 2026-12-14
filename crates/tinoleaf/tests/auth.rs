@@ -44,13 +44,71 @@ async fn remember_sets_the_remember_cookie(app: Application) {
 }
 
 #[laravel::test(app = common::create)]
-async fn the_email_is_trimmed_and_lowercased(app: Application) {
-    let admin = user("admin").await;
-    let typed = format!("  {}  ", admin.email.to_uppercase());
-    login(&app, &typed, "password")
+async fn the_email_is_trimmed_and_looked_up_as_typed(app: Application) {
+    let admin = create!(User::factory() { role: "admin", email: "Minh.Anh@example.com" })
+        .await
+        .unwrap();
+    login(&app, "  Minh.Anh@example.com  ", "password")
         .await
         .assert_status(204)
         .assert_authenticated_as(&admin);
+}
+
+#[laravel::test(app = common::create)]
+async fn the_account_counter_ignores_case(app: Application) {
+    let admin = create!(User::factory() { role: "admin", email: "Minh.Anh@example.com" })
+        .await
+        .unwrap();
+    for typed in [
+        "minh.anh@example.com",
+        "MINH.ANH@EXAMPLE.COM",
+        "Minh.Anh@example.com",
+        " minh.ANH@example.com",
+        "Minh.anh@Example.com",
+    ] {
+        login(&app, typed, "wrong password").await.assert_status(422);
+    }
+    login(&app, &admin.email, "password")
+        .await
+        .assert_status(429)
+        .assert_guest();
+}
+
+#[laravel::test(app = common::create)]
+async fn parallel_failures_cannot_pass_the_account_limit(app: Application) {
+    let admin = user("admin").await;
+    let attempt = || login(&app, &admin.email, "wrong password");
+    let responses = tokio::join!(
+        attempt(),
+        attempt(),
+        attempt(),
+        attempt(),
+        attempt(),
+        attempt(),
+        attempt(),
+        attempt()
+    );
+    let statuses = [
+        responses.0,
+        responses.1,
+        responses.2,
+        responses.3,
+        responses.4,
+        responses.5,
+        responses.6,
+        responses.7,
+    ]
+    .map(|response| response.status().as_u16());
+    assert_eq!(
+        statuses.iter().filter(|status| **status == 422).count(),
+        5,
+        "{statuses:?}"
+    );
+    assert_eq!(
+        statuses.iter().filter(|status| **status == 429).count(),
+        3,
+        "{statuses:?}"
+    );
 }
 
 #[laravel::test(app = common::create)]

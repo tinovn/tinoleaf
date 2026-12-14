@@ -1,7 +1,9 @@
 //! `_login`, `_logout` and `_me`. The order of `_login` is part of the contract
-//! (`schema/v1/http-contract.md` §4): count attempts by account and by IP, check the password without
+//! (`schema/v1/http-contract.md` §4): take an attempt by IP and by account, check the password without
 //! keeping a session, check `access` and `login_guard`, and only then keep the session. Every refusal
 //! gives the same `422`, so the answer does not tell whether an account exists or may use the panel.
+
+use std::net::IpAddr;
 
 use laravel::auth::{Auth, Authenticatable};
 use laravel::container::Inject;
@@ -27,7 +29,7 @@ pub(crate) struct LoginInput {
     pub remember: Option<bool>,
 }
 
-/// Failed logins of one account, and of one IP address over every account.
+/// Logins of one account, and of one IP address (an IPv6 /64) over every account.
 fn account_limit() -> Limit {
     Limit::per(5, 15.minutes())
 }
@@ -43,7 +45,7 @@ pub(crate) async fn login<U: Authenticatable>(
 ) -> laravel::Result<StatusCode> {
     let locale = panel.locale;
     let input: LoginInput = request.validate().await?;
-    let email = input.email.as_deref().map(normalize_email).unwrap_or_default();
+    let email = input.email.as_deref().map(str::trim).unwrap_or_default();
     let Some(password) = input.password.filter(|password| !password.as_ref().is_empty()) else {
         if email.is_empty() {
             invalid!(email => Text::EmailRequired.get(locale), password => Text::PasswordRequired.get(locale));
@@ -53,15 +55,17 @@ pub(crate) async fn login<U: Authenticatable>(
     if email.is_empty() {
         invalid!(email => Text::EmailRequired.get(locale));
     }
-    let by_account = format!("tinoleaf:{}:login:account:{email}", panel.id);
-    let by_ip = format!("tinoleaf:{}:login:ip:{}", panel.id, request.ip());
-    rate_limit::check(&by_account, account_limit()).await??;
-    rate_limit::check(&by_ip, ip_limit()).await??;
+    // Attempts are taken before the password check, atomically, so parallel requests cannot all pass
+    // a read-only check before any failure is counted. A refusal keeps both; a success gives the
+    // account's back (the IP's stays taken: the framework does not export giving one back).
+    let by_account = format!("tinoleaf:{}:login:account:{}", panel.id, email.to_lowercase());
+    let by_ip = format!("tinoleaf:{}:login:ip:{}", panel.id, ip_key(request.ip()));
+    rate_limit::attempt(&by_ip, ip_limit()).await??;
+    rate_limit::attempt(&by_account, account_limit()).await??;
 
-    let user = auth.validate(&email, &password).await?;
+    // The email as typed (trimmed): the app's users table decides how case is compared.
+    let user = auth.validate(email, &password).await?;
     let Some(user) = user.filter(|user| panel.allows(user) && panel.passes_login_guard(user)) else {
-        rate_limit::hit(&by_account, account_limit()).await?;
-        rate_limit::hit(&by_ip, ip_limit()).await?;
         invalid!(email => Text::LoginFailed.get(locale));
     };
     rate_limit::clear(&by_account).await?;
@@ -70,9 +74,19 @@ pub(crate) async fn login<U: Authenticatable>(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Trims and lowercases, so `" Admin@Example.com"` counts and signs in as `admin@example.com`.
-fn normalize_email(email: &str) -> String {
-    email.trim().to_lowercase()
+/// The address an IP counter is kept for: an IPv4 address, or the /64 of an IPv6 one, since one
+/// machine usually holds a whole /64.
+fn ip_key(ip: IpAddr) -> String {
+    match ip {
+        IpAddr::V4(v4) => v4.to_string(),
+        IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
+            Some(v4) => v4.to_string(),
+            None => {
+                let [a, b, c, d, ..] = v6.segments();
+                format!("{a:x}:{b:x}:{c:x}:{d:x}::/64")
+            }
+        },
+    }
 }
 
 /// Signs out, clears the session and gives it a new id and CSRF token. Open to guests: it changes
@@ -105,10 +119,13 @@ pub(crate) fn describe<U: Authenticatable + Serialize>(user: &U) -> laravel::Res
 
 #[cfg(test)]
 mod tests {
-    use super::normalize_email;
+    use super::ip_key;
 
     #[test]
-    fn emails_are_trimmed_and_lowercased() {
-        assert_eq!(normalize_email("  Minh.Anh@Example.COM "), "minh.anh@example.com");
+    fn ip_counters_cover_an_ipv6_64() {
+        assert_eq!(ip_key("203.0.113.7".parse().unwrap()), "203.0.113.7");
+        assert_eq!(ip_key("::ffff:203.0.113.7".parse().unwrap()), "203.0.113.7");
+        assert_eq!(ip_key("2001:db8:1:2:aaaa::1".parse().unwrap()), "2001:db8:1:2::/64");
+        assert_eq!(ip_key("2001:db8:1:2:bbbb::9".parse().unwrap()), "2001:db8:1:2::/64");
     }
 }

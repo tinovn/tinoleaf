@@ -55,3 +55,15 @@ async fn two_panels_for_one_user_type_do_not_boot() {
 async fn the_test_app_boots() {
     common::create().boot().await.expect("the test app boots");
 }
+
+#[laravel::test]
+async fn a_cache_store_that_keeps_nothing_does_not_boot() {
+    let error = common::configure()
+        .with_envs([("CACHE_STORE", "discard")])
+        .create()
+        .boot()
+        .await
+        .expect_err("booting must fail")
+        .to_string();
+    assert!(error.contains("keeps nothing"), "{error}");
+}

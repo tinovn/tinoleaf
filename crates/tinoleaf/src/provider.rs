@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use std::marker::PhantomData;
 
 use laravel::auth::Authenticatable;
+use laravel::config::cache::StoreConfig;
 use laravel::container::{Container, Registrar};
 use laravel::foundation::ServiceProvider;
 use serde::Serialize;
@@ -17,7 +18,8 @@ use crate::renderer::Renderer;
 /// ```
 ///
 /// Boot stops the app, with a message saying how to fix it, when a panel cannot work
-/// ([`Panel::check`]) or when two panels use the same user type (one panel per user type in 0.1.0).
+/// ([`Panel::check`]), when two panels use the same user type (one panel per user type in 0.1.0), or
+/// when the default cache store keeps nothing (login attempts would never be counted).
 /// Two panels on one path are refused earlier, by the router, when the app is created.
 pub struct TinoleafServiceProvider<R> {
     panels: Vec<Box<dyn PanelEntry>>,
@@ -62,6 +64,7 @@ impl<R: Renderer> ServiceProvider for TinoleafServiceProvider<R> {
     }
 
     async fn boot(&self, _app: &Container) -> laravel::Result<()> {
+        check_cache_store()?;
         let mut users = HashSet::new();
         for entry in &self.panels {
             let (path, user, check) = entry.check();
@@ -76,6 +79,28 @@ impl<R: Renderer> ServiceProvider for TinoleafServiceProvider<R> {
             }
         }
         Ok(())
+    }
+}
+
+/// Login attempts are counted in the default cache store: `discard` would turn the limit off, and
+/// `memory` counts per process.
+fn check_cache_store() -> laravel::Result<()> {
+    let config = laravel::config();
+    let name = &config.cache.default;
+    match config.cache.stores.get(name) {
+        Some(StoreConfig::Discard) => Err(laravel::abort_with(
+            500,
+            format!(
+                "Tinoleaf: the cache store `{name}` keeps nothing, so failed logins would never be counted; set `CACHE_STORE` to a shared store, such as `database` or `redis`."
+            ),
+        )),
+        Some(StoreConfig::Memory) => {
+            tracing::warn!(
+                "Tinoleaf: cache store `{name}` only reaches this process, so each process counts failed logins on its own. Set `CACHE_STORE` to a shared store, such as `database`, when the app runs several processes."
+            );
+            Ok(())
+        }
+        _ => Ok(()),
     }
 }
 

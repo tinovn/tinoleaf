@@ -13,9 +13,11 @@ publish.workspace = true
 laravel-rust = { workspace = true, features = ["database"] }
 serde.workspace = true
 serde_json.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
 # The library enables only `database`; like an app, its tests pick the driver (docs/quyet-dinh.md, S9).
 laravel-rust = { workspace = true, features = ["database-sqlite"] }
 jsonschema.workspace = true
+tokio = { workspace = true, features = ["macros"] }
 trybuild.workspace = true
