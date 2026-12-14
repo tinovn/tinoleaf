@@ -1,5 +1,6 @@
 //! Panel quản trị: Tinoleaf vẽ từ các khai báo này. Thêm resource bằng make:tinoleaf-resource.
 
+mod dashboard;
 pub mod resources;
 
 use tinoleaf::prelude::*;

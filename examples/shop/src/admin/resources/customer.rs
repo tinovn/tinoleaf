@@ -1,4 +1,5 @@
-//! Resource Tinoleaf cho `Customer`, sinh bởi `make:tinoleaf-resource`.
+//! Resource Tinoleaf cho `Customer`, sinh bởi `make:tinoleaf-resource --generate` rồi sửa tay: nhãn tiếng
+//! Việt, hạng khách thành nhãn màu và ô chọn.
 //!
 //! Không đưa vào bảng, form và input (thêm tay nếu chắc chắn):
 //! - `id`: app tự đặt
@@ -15,6 +16,17 @@ use crate::policies::CustomerPolicy;
 
 pub struct CustomerResource;
 
+/// Hạng khách: giá trị lưu, nhãn, màu.
+const TIERS: [(&str, &str, Color); 3] = [
+    ("vip", "Thân thiết", Color::Success),
+    ("new", "Mới", Color::Info),
+    ("regular", "Thường", Color::Neutral),
+];
+
+fn tier_choices() -> impl Iterator<Item = (&'static str, &'static str)> {
+    TIERS.iter().map(|(value, label, _)| (*value, *label))
+}
+
 impl Resource for CustomerResource {
     type Model = Customer;
     type User = User;
@@ -22,38 +34,43 @@ impl Resource for CustomerResource {
     type UpdateInput = CustomerUpdateInput;
 
     const SLUG: &'static str = "customers";
-    const ICON: Icon = Icon::Doc;
+    const ICON: Icon = Icon::Users;
 
-    // Nhãn người dùng thấy: đổi sang tiếng Việt, ví dụ "sản phẩm" và "Sản phẩm".
     fn label() -> &'static str {
-        "customer"
+        "khách hàng"
     }
 
     fn plural_label() -> &'static str {
-        "Customers"
+        "Khách hàng"
     }
 
     fn table(table: Table<Customer>) -> Table<Customer> {
+        let tier = TIERS
+            .iter()
+            .fold(BadgeColumn::make(Customer::tier).label("Hạng"), |column, (value, label, color)| {
+                column.option(*value, *label, *color)
+            });
         table
-            .column(TextColumn::make(Customer::name).searchable().sortable())
-            .column(TextColumn::make(Customer::email).searchable().sortable())
-            .column(TextColumn::make(Customer::phone))
-            .column(TextColumn::make(Customer::tier))
+            .column(TextColumn::make(Customer::name).label("Khách").searchable().sortable())
+            .column(TextColumn::make(Customer::email).label("Email").searchable().hide_below(Breakpoint::Md))
+            .column(TextColumn::make(Customer::phone).label("Điện thoại").searchable().hide_below(Breakpoint::Lg))
+            .column(tier)
+            .filter(SelectFilter::make(Customer::tier).label("Hạng").options(tier_choices()))
+            .default_sort(Customer::name, SortDirection::Asc)
             .action(EditAction)
             .action(DeleteAction)
             .bulk_action(BulkDeleteAction)
     }
 
     fn form(form: Form<Customer>) -> Form<Customer> {
-        form.field(TextInput::make(Customer::name).required())
-            .field(TextInput::make(Customer::email).required())
-            .field(TextInput::make(Customer::phone))
-            .field(TextInput::make(Customer::tier).required())
+        form.field(TextInput::make(Customer::name).label("Tên").required())
+            .field(TextInput::make(Customer::email).label("Email").email().required())
+            .field(TextInput::make(Customer::phone).label("Điện thoại").tel())
+            .field(Select::make(Customer::tier).label("Hạng").options(tier_choices()).required())
     }
 
     fn query(_user: &User) -> Builder<Customer> {
-        // Mọi bản ghi, cho ai qua được policy. Lọc theo người dùng nếu cần, ví dụ:
-        // .filter(Customer::user_id.eq(user.id))
+        // Mọi khách, cho ai qua được CustomerPolicy.
         Customer::query()
     }
 
@@ -98,11 +115,11 @@ impl Resource for CustomerResource {
 pub struct CustomerCreateInput {
     #[validate(required, max_length(255))]
     pub name: String,
-    #[validate(required, max_length(255), unique(Customer::email))]
+    #[validate(required, max_length(255), email, unique(Customer::email))]
     pub email: String,
     #[validate(max_length(255))]
     pub phone: Option<String>,
-    #[validate(required, max_length(255))]
+    #[validate(required, one_of("vip", "new", "regular"))]
     pub tier: String,
 }
 
@@ -112,10 +129,10 @@ pub struct CustomerCreateInput {
 pub struct CustomerUpdateInput {
     #[validate(required, max_length(255))]
     pub name: Sometimes<String>,
-    #[validate(required, max_length(255), unique(Customer::email, ignore = route("key")))]
+    #[validate(required, max_length(255), email, unique(Customer::email, ignore = route("key")))]
     pub email: Sometimes<String>,
     #[validate(max_length(255))]
     pub phone: Sometimes<Option<String>>,
-    #[validate(required, max_length(255))]
+    #[validate(required, one_of("vip", "new", "regular"))]
     pub tier: Sometimes<String>,
 }

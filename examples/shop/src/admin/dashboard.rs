@@ -4,7 +4,7 @@
 use laravel::time::{Timestamp, ToSpan};
 use tinoleaf::prelude::*;
 
-use super::resources::{CustomerResource, OrderResource, ProductResource};
+use super::resources::{CustomerResource, OrderResource, ProductResource, status_badge};
 use crate::models::{Customer, Order, OrderStatus, Product, User};
 
 /// Còn dưới số này là sắp hết hàng.
@@ -115,14 +115,4 @@ fn with_trend(value: StatValue, now: f64, before: f64) -> StatValue {
     } else {
         value
     }
-}
-
-fn status_badge() -> BadgeColumn<Order> {
-    BadgeColumn::make(Order::status)
-        .label("Trạng thái")
-        .option("new", "Chờ xử lý", Color::Warning)
-        .option("ship", "Đang giao", Color::Info)
-        .option("paid", "Đã thanh toán", Color::Success)
-        .option("cancel", "Đã huỷ", Color::Neutral)
-        .option("refund", "Hoàn tiền", Color::Danger)
 }

@@ -7,5 +7,5 @@ mod product;
 
 pub use category::CategoryResource;
 pub use customer::CustomerResource;
-pub use order::OrderResource;
+pub use order::{OrderResource, status_badge};
 pub use product::ProductResource;
