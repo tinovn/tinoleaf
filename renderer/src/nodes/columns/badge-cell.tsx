@@ -1,7 +1,15 @@
-// `badge` column cell. Placeholder that shows the raw value; the real cell and its tests come next.
-import type { BadgeColumn } from "../../schema";
+// `badge` column: the label of the matching option in a StatusBadge toned by the option colour. The label is always
+// shown, so status is never told by colour alone; a value with no option is shown as sent in a grey badge.
+import { StatusBadge, type Tone } from "../../tino-ui";
+import type { BadgeColumn, Color } from "../../schema";
 import { isEmpty, type CellProps } from "./cell-props";
 
-export function BadgeCell({ value }: CellProps<BadgeColumn>) {
-  return isEmpty(value) ? null : <>{String(value)}</>;
+const TONE: Record<Color, Tone> = { success: "ok", warning: "warn", danger: "bad", info: "info", neutral: "off" };
+
+export function BadgeCell({ column, value }: CellProps<BadgeColumn>) {
+  if (isEmpty(value)) return null;
+  const text = String(value);
+  const option = column.options.find((o) => o.value === text);
+  if (!option) return <StatusBadge tone="off">{text}</StatusBadge>;
+  return <StatusBadge tone={TONE[option.color]}>{option.label}</StatusBadge>;
 }
