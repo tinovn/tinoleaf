@@ -1,0 +1,165 @@
+package feature_test
+
+import (
+	"slices"
+	"testing"
+	"time"
+
+	json "encoding/json/v2"
+
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+
+	"github.com/tinovn/tinoleaf/go/examples/shop/models"
+	"github.com/tinovn/tinoleaf/go/examples/shop/tests"
+)
+
+// The dashboard numbers: this month against the same days of last month, in the panel's time zone
+// (Asia/Ho_Chi_Minh).
+
+var vietnam = func() *time.Location {
+	zone, err := time.LoadLocation("Asia/Ho_Chi_Minh")
+	if err != nil {
+		panic(err)
+	}
+	return zone
+}()
+
+// vn is a time on the panel's clock in 2026.
+func vn(month time.Month, day, hour, minute int) time.Time {
+	return time.Date(2026, month, day, hour, minute, 0, 0, vietnam)
+}
+
+func order(t *testing.T, c *laraveltest.Client, code string, total int64, status models.OrderStatus, placedAt time.Time) {
+	t.Helper()
+	if err := model.Create(c.Context(), &models.Order{Code: code, ItemsCount: 1, Total: total, Status: status, PlacedAt: placedAt}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func customer(t *testing.T, c *laraveltest.Client, email string, createdAt time.Time) {
+	t.Helper()
+	m := models.Customer{Name: email, Email: email, Tier: "regular"}
+	if err := model.Create(c.Context(), &m); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Table("customers").Where("id", "=", m.ID).Update(c.Context(), db.Values{"created_at": createdAt, "updated_at": createdAt}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+type stat struct {
+	Label       string `json:"label"`
+	Value       float64
+	Description string
+	Badge       struct{ Label, Color string }
+}
+
+func TestTheNumbersCompareThisMonthWithTheLast(t *testing.T) {
+	c := tests.New(t)
+	c.TravelTo(vn(12, 15, 10, 0))
+	// 00:30 on 1 December in Vietnam is still November in UTC: it counts for December.
+	order(t, c, "1001", 200_000, models.OrderStatusNew, vn(12, 1, 0, 30))
+	order(t, c, "1002", 500_000, models.OrderStatusPaid, vn(12, 3, 10, 0))
+	order(t, c, "1003", 300_000, models.OrderStatusCancel, vn(12, 5, 9, 0))
+	// Last month counts up to 15 November 10:00 only, the same point of the month as today.
+	order(t, c, "1004", 350_000, models.OrderStatusPaid, vn(11, 10, 15, 0))
+	order(t, c, "1005", 100_000, models.OrderStatusRefund, vn(11, 1, 0, 10))
+	order(t, c, "1006", 900_000, models.OrderStatusPaid, vn(11, 20, 9, 0))
+	customer(t, c, "moi@example.vn", vn(12, 2, 8, 0))
+	customer(t, c, "cu1@example.vn", vn(11, 10, 8, 0))
+	customer(t, c, "cu2@example.vn", vn(11, 12, 8, 0))
+	customer(t, c, "cu3@example.vn", vn(11, 25, 8, 0))
+	cakes := category(t, c, "Bánh kem", "banh-kem")
+	for sku, stock := range map[string]int32{"BK-1": 3, "BK-2": 0, "BK-3": 10} {
+		product(t, c, cakes, sku, sku, 100_000, stock)
+	}
+
+	boss := admin(c)
+	res := c.ActingAs(&boss).GetJSON("/admin/_widgets/so-lieu").AssertOK()
+	assertSchema(t, "StatsData", res)
+	var body struct{ Stats []stat }
+	if err := json.Unmarshal([]byte(res.Body), &body, json.RejectUnknownMembers(false), json.MatchCaseInsensitiveNames(true)); err != nil {
+		t.Fatal(err)
+	}
+	stats := map[string]stat{}
+	for _, s := range body.Stats {
+		stats[s.Label] = s
+	}
+	check := func(label string, value float64, badge, color, description string) {
+		t.Helper()
+		s := stats[label]
+		if s.Value != value || s.Badge.Label != badge || color != "" && s.Badge.Color != color || description != "" && s.Description != description {
+			t.Errorf("%s = %+v, want %v, %q %q, %q", label, s, value, badge, color, description)
+		}
+	}
+	// Cancelled and refunded orders bring no revenue: 200 000 + 500 000 against 350 000.
+	check("Doanh thu tháng", 700_000, "+100,0%", "success", "so với cùng kỳ tháng trước")
+	check("Đơn hàng", 3, "+50,0%", "", "1 chờ xử lý")
+	check("Khách mới", 1, "-50,0%", "danger", "")
+	check("Sắp hết hàng", 2, "Cần nhập", "", "1 hết hẳn")
+}
+
+func TestTheLatestOrdersComeFirst(t *testing.T) {
+	c := tests.New(t)
+	for day, code := range []string{"1001", "1002", "1003", "1004", "1005", "1006"} {
+		order(t, c, code, 100_000, models.OrderStatusPaid, vn(12, day+1, 9, 0))
+	}
+	boss := admin(c)
+	res := c.ActingAs(&boss).GetJSON("/admin/_widgets/don-moi").AssertOK()
+	assertSchema(t, "TableWidgetData", res)
+	var body struct {
+		Data []struct {
+			Code string `json:"code"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(res.Body), &body, json.RejectUnknownMembers(false)); err != nil {
+		t.Fatal(err)
+	}
+	var codes []string
+	for _, row := range body.Data {
+		codes = append(codes, row.Code)
+	}
+	if want := []string{"1006", "1005", "1004", "1003", "1002"}; !slices.Equal(codes, want) {
+		t.Errorf("latest orders %v, want %v", codes, want)
+	}
+}
+
+func TestTheMenuCountsWaitingOrders(t *testing.T) {
+	c := tests.New(t)
+	order(t, c, "1001", 100_000, models.OrderStatusNew, vn(12, 1, 9, 0))
+	order(t, c, "1002", 100_000, models.OrderStatusNew, vn(12, 2, 9, 0))
+	order(t, c, "1003", 100_000, models.OrderStatusPaid, vn(12, 3, 9, 0))
+	boss := admin(c)
+	res := c.ActingAs(&boss).GetJSON("/admin/_schema?page=").AssertOK()
+	assertSchema(t, "Page", res)
+	var page struct {
+		Navigation []struct {
+			Label string `json:"label"`
+			Items []struct {
+				Page  string `json:"page"`
+				Badge *int   `json:"badge"`
+			} `json:"items"`
+		} `json:"navigation"`
+	}
+	if err := json.Unmarshal([]byte(res.Body), &page, json.RejectUnknownMembers(false)); err != nil {
+		t.Fatal(err)
+	}
+	var groups []string
+	for _, g := range page.Navigation {
+		groups = append(groups, g.Label)
+		if g.Label != "Bán hàng" {
+			continue
+		}
+		if g.Items[0].Page != "orders" || g.Items[0].Badge == nil || *g.Items[0].Badge != 2 {
+			t.Errorf("orders menu item %+v, want a badge of 2", g.Items[0])
+		}
+		if g.Items[1].Page != "customers" || g.Items[1].Badge != nil {
+			t.Errorf("customers menu item %+v, want no badge", g.Items[1])
+		}
+	}
+	if n := len(groups); n < 2 || groups[n-2] != "Bán hàng" || groups[n-1] != "Hàng hoá" {
+		t.Errorf("menu groups %v", groups)
+	}
+}

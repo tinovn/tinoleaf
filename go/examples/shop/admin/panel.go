@@ -14,6 +14,7 @@ import (
 
 // Panel is the admin panel at /admin.
 func Panel() *tinoleaf.Panel[models.User] {
+	orders, customers, products := resources.Orders(), resources.Customers(), resources.Products()
 	return tinoleaf.NewPanel[models.User]("admin").
 		Path("/admin").
 		Brand("Shop").
@@ -21,11 +22,13 @@ func Panel() *tinoleaf.Panel[models.User] {
 		Access(policies.ViewPanel).
 		LoginGuard(policies.LoginGuard).
 		NavigationGroup("Bán hàng").
-		Resource(resources.Orders()).
-		Resource(resources.Customers()).
+		Resource(orders).
+		Resource(customers).
 		NavigationGroup("Hàng hoá").
-		Resource(resources.Products()).
-		Resource(resources.Categories())
+		Resource(products).
+		Resource(resources.Categories()).
+		Widget(Numbers(orders, customers, products)).
+		Widget(LatestOrders(orders))
 }
 
 // docs:end
