@@ -10,6 +10,8 @@ import { ApiContext, createQueryClient } from "./api/queries";
 import { createSessionGuard } from "./api/session-guard";
 import { TextProvider } from "./i18n";
 import { SchemaPage } from "./pages/schema-page";
+import { createRouter, RouterContext } from "./router";
+import { ToastProvider } from "./tino-ui";
 import { parseBoot, type Page } from "./schema";
 
 // Vitest runs from renderer/ (pnpm -C renderer test); import.meta.url is not a file URL under jsdom.
@@ -67,9 +69,13 @@ describe("Page fixtures render", () => {
     render(
       <QueryClientProvider client={createQueryClient()}>
         <ApiContext.Provider value={api}>
-          <TextProvider locale="vi">
-            <SchemaPage pageId="x" />
-          </TextProvider>
+          <RouterContext.Provider value={createRouter()}>
+            <TextProvider locale="vi">
+              <ToastProvider>
+                <SchemaPage pageId="x" />
+              </ToastProvider>
+            </TextProvider>
+          </RouterContext.Provider>
         </ApiContext.Provider>
       </QueryClientProvider>,
     );

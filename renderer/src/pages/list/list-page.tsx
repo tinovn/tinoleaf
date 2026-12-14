@@ -1,7 +1,7 @@
 // List page of a resource (docs/quy-cach-bang.md of tino-ui): PageHeader with "Tạo …", filter row, DataTable in
 // server mode on `_rows/{resource}`. Search, filters, sort and page live on the URL (use-list-params.ts).
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   Button,
@@ -12,12 +12,14 @@ import {
   useTinoLink,
   type MenuItem,
 } from "../../tino-ui";
+import { ConfirmDelete, type DeleteTarget } from "../../actions/confirm-delete";
+import { redirectHref } from "../../actions/run-bulk-delete";
 import { queryKeys, useApi } from "../../api/queries";
 import { useText } from "../../i18n";
 import { formatNumber } from "../../format";
 import { tableColumns } from "../../nodes/columns";
 import { UnsupportedNode } from "../../nodes/unsupported-node";
-import { pageHref } from "../../router";
+import { pageHref, useRouter } from "../../router";
 import type { Page, Row, Table } from "../../schema";
 import { ApiErrorView } from "../../states/api-error-view";
 import { ListFilters } from "./list-filters";
@@ -31,6 +33,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   const t = useText();
   const api = useApi();
   const { navigate } = useTinoLink();
+  const router = useRouter();
   const { locale, timezone, path } = page.panel;
   const resource = page.page.resource ?? { slug: "", label: page.page.title, singular_label: page.page.title };
   const can = page.page.can;
@@ -62,10 +65,30 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
     actions.has("edit") && row._can.update ? pageHref(path, `${resource.slug}/${row._key}/edit`) : undefined;
   const primary = table.columns[0]?.name;
   const nameOf = (row: Row) => String(primary && row[primary] !== undefined ? row[primary] : row._key);
+  const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
   const rowActions = (row: Row): MenuItem[] => {
     const href = editHref(row);
-    return href ? [{ key: "edit", label: t.edit, onSelect: () => navigate(href) }] : [];
+    const items: MenuItem[] = href ? [{ key: "edit", label: t.edit, onSelect: () => navigate(href) }] : [];
+    if (actions.has("delete") && can.delete && row._can.delete) {
+      items.push({
+        key: "delete",
+        label: t.delete,
+        tone: "danger",
+        onSelect: () => setDeleting({ kind: "one", key: row._key, name: nameOf(row) }),
+      });
+    }
+    return items;
   };
+  const bulkActions = (
+    <Button
+      kind="danger"
+      size="sm"
+      icon={<Trash2 aria-hidden="true" className="size-4" strokeWidth={2} />}
+      onClick={() => setDeleting({ kind: "many", keys: [...selected] })}
+    >
+      {t.deleteSelected}
+    </Button>
+  );
 
   const label = lowerFirst(resource.label, locale);
   // Sub-title: how many records there are; while searching or filtering the table footer gives the count instead.
@@ -119,12 +142,26 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
               action={createButton}
             />
           }
-          selection={bulkDelete ? { selected, onChange: (keys) => setSelection({ rowsKey, keys }) } : undefined}
+          selection={
+            bulkDelete ? { selected, onChange: (keys) => setSelection({ rowsKey, keys }), bulkActions } : undefined
+          }
           rowHref={editHref}
-          rowActions={actions.has("edit") ? rowActions : undefined}
+          rowActions={actions.has("edit") || actions.has("delete") ? rowActions : undefined}
           rowActionsLabel={(row) => t.rowActions(nameOf(row))}
         />
       </div>
+      <ConfirmDelete
+        resource={resource.slug}
+        singular={resource.singular_label}
+        locale={locale}
+        target={deleting}
+        onClose={() => setDeleting(null)}
+        onDeleted={(result) => {
+          setSelection({ rowsKey, keys: new Set() });
+          const href = redirectHref(path, result?.redirect);
+          if (href) router.navigate(href);
+        }}
+      />
     </>
   );
 }
