@@ -11,7 +11,7 @@ const orders = fixture<TableWidgetData>("table-widget-data.shop-orders");
 it("an unknown widget type shows the unsupported box and loads nothing", () => {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   const { widget } = renderWidget(<WidgetNode widget={{ type: "chart", id: "x" }} ctx={ctx} />, pending);
-  expect(screen.getByText('Loại "chart" chưa hỗ trợ')).toBeTruthy();
+  expect(screen.getByText('Loại "chart" chưa được hỗ trợ')).toBeTruthy();
   expect(widget).not.toHaveBeenCalled();
   warn.mockRestore();
 });

@@ -133,7 +133,7 @@ describe("edit page", () => {
     const name = await screen.findByDisplayValue("Bánh kem dâu 20 cm");
     await user.type(name, " mới");
     await user.click(screen.getByRole("button", { name: "Lưu" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("Phiên vừa được làm mới");
+    expect((await screen.findByRole("alert")).textContent).toContain("Phiên đăng nhập vừa được làm mới");
     expect(name).toHaveProperty("value", "Bánh kem dâu 20 cm mới");
     expect(sent("PATCH", "_records/products/1")).toHaveLength(1);
   });

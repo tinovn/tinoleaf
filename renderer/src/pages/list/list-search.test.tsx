@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { renderPanel } from "../../test-utils/render-panel";
 
 const wait = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
-const searchBox = () => screen.findByRole("searchbox", { name: "Tìm sản phẩm hoặc mã sản phẩm, không cần dấu" });
+const searchBox = () => screen.findByRole("searchbox", { name: "Tìm không cần dấu: sản phẩm, mã sản phẩm" });
 
 describe("list search", () => {
   it("searches 300 ms after typing, trims spaces for the server and keeps q on the URL", async () => {

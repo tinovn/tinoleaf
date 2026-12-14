@@ -15,7 +15,7 @@ import {
 import { ConfirmDelete, type DeleteTarget } from "../../actions/confirm-delete";
 import { redirectHref } from "../../actions/run-bulk-delete";
 import { queryKeys, useApi } from "../../api/queries";
-import { useLocale, useText } from "../../i18n";
+import { lowerFirst, useLocale, useText } from "../../i18n";
 import { formatNumber } from "../../format";
 import { tableColumns } from "../../nodes/columns";
 import { UnsupportedNode } from "../../nodes/unsupported-node";
@@ -26,8 +26,6 @@ import { ListFilters } from "./list-filters";
 import { PER_PAGE, toRowsParams, useListParams } from "./use-list-params";
 
 const NOTHING: ReadonlySet<string> = new Set();
-
-const lowerFirst = (s: string, locale: string) => s.charAt(0).toLocaleLowerCase(locale) + s.slice(1);
 
 export function ListPage({ page, table }: { page: Page; table: Table }) {
   const t = useText();

@@ -5,11 +5,9 @@
 import { useQueries } from "@tanstack/react-query";
 import { FilterBar, setFilter, setQuery, type FilterBarActiveItem, type FilterBarSelect, type TableState } from "../../tino-ui";
 import { queryKeys, useApi } from "../../api/queries";
-import { useText } from "../../i18n";
+import { lowerFirst, useText } from "../../i18n";
 import type { Choice, Filter, Table } from "../../schema";
 import { useImeSafeSearch } from "./use-ime-safe-search";
-
-const lowerFirst = (s: string, locale: string) => s.charAt(0).toLocaleLowerCase(locale) + s.slice(1);
 
 export interface ListFiltersProps {
   resource: string;

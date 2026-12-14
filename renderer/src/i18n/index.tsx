@@ -23,6 +23,9 @@ export function TextProvider({ locale, children }: { locale: Locale; children: R
 export const useText = (): Text => useContext(TextContext);
 export const useLocale = (): Locale => useContext(LocaleContext);
 
+/** An app label inside a renderer sentence: "Mã sản phẩm" → "mã sản phẩm" ("Sao chép mã sản phẩm"). */
+export const lowerFirst = (s: string, locale: string) => s.charAt(0).toLocaleLowerCase(locale) + s.slice(1);
+
 /** "Thử lại sau 15 phút" from Retry-After seconds (seconds below one minute). */
 export function retryAfterText(t: Text, seconds: number | undefined): string {
   if (seconds === undefined) return t.retryLater;

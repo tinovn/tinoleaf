@@ -10,7 +10,7 @@ it("draws a grey box with the type and warns once in the console", () => {
       <UnsupportedNode type="chart" where="widget" />
     </TextProvider>,
   );
-  expect(screen.getByText('Loại "chart" chưa hỗ trợ')).toBeTruthy();
+  expect(screen.getByText('Loại "chart" chưa được hỗ trợ')).toBeTruthy();
   expect(warn).toHaveBeenCalledWith('Tinoleaf: unsupported widget type "chart" skipped');
 });
 

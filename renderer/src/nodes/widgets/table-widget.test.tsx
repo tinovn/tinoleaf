@@ -100,6 +100,6 @@ it("a column of an unknown type is reported above the table, the rest still show
   const columns = [...widget.columns, sparkline] as unknown as TableNode["columns"];
   renderWidget(<TableWidget widget={{ ...widget, columns }} ctx={ctx} />, ok);
   expect(await screen.findByText("DH-1042")).toBeTruthy();
-  expect(screen.getByText('Loại "sparkline" chưa hỗ trợ')).toBeTruthy();
+  expect(screen.getByText('Loại "sparkline" chưa được hỗ trợ')).toBeTruthy();
   warn.mockRestore();
 });
