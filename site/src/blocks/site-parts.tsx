@@ -65,11 +65,14 @@ export function CodeSample({
         </span>
         <CopyButton text={code} label={s.copyCode} />
       </figcaption>
-      {/* Rust keeps its indentation: long lines scroll inside the block (focusable for the keyboard), the page
+      {/* Keep source indentation: long lines scroll inside the block (focusable for the keyboard), the page
           itself never scrolls sideways. */}
       <pre
         tabIndex={0}
-        className={cx("overflow-x-auto px-4 py-3.5 font-mono text-[13px] leading-[1.7] whitespace-pre", FOCUS_RING)}
+        className={cx(
+          "overflow-x-auto px-4 py-3.5 font-mono text-[13px] leading-[1.7] whitespace-pre [tab-size:4]",
+          FOCUS_RING,
+        )}
       >
         <code>{code}</code>
       </pre>

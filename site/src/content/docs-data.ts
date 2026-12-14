@@ -9,6 +9,7 @@ export type Block =
   | { kind: "h2"; id: string; text: Text }
   | { kind: "list" | "steps"; items: Text[] }
   | { kind: "code"; lang: string; file?: string; code: string }
+  | { kind: "tabs"; rust: Block[]; go: Block[] }
   | { kind: "callout"; tone: "info" | "warn"; text: Text }
   | { kind: "table"; head: Text[]; rows: Text[][] }
   | { kind: "cards"; items: Array<{ slug: DocSlug; title: Text; desc: Text }> }
