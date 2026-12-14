@@ -1,0 +1,247 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Đủ loại",
+      "logo_url": "/images/logo.svg"
+    },
+    "locale": "en",
+    "timezone": "UTC"
+  },
+  "navigation": [
+    {
+      "label": "Group",
+      "items": [
+        {
+          "label": "Items",
+          "page": "items",
+          "icon": "layers",
+          "badge": 0
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "list",
+    "title": "Items",
+    "resource": {
+      "slug": "items",
+      "label": "Items",
+      "singular_label": "item"
+    },
+    "can": {
+      "create": false,
+      "update": true,
+      "delete": true
+    }
+  },
+  "table": {
+    "columns": [
+      {
+        "type": "text",
+        "name": "title",
+        "label": "Title",
+        "sortable": true,
+        "searchable": true,
+        "hide_below": "md",
+        "description": "subtitle",
+        "mono": true,
+        "copyable": true
+      },
+      {
+        "type": "number",
+        "name": "weight",
+        "label": "Weight",
+        "decimals": 2,
+        "suffix": "kg"
+      },
+      {
+        "type": "money",
+        "name": "amount",
+        "label": "Amount",
+        "currency": "USD",
+        "decimals": 2
+      },
+      {
+        "type": "badge",
+        "name": "state",
+        "label": "State",
+        "options": [
+          {
+            "value": "on",
+            "label": "On",
+            "color": "success"
+          }
+        ]
+      },
+      {
+        "type": "toggle",
+        "name": "enabled",
+        "label": "Enabled"
+      },
+      {
+        "type": "date",
+        "name": "due_on",
+        "label": "Due",
+        "format": "date"
+      }
+    ],
+    "filters": [
+      {
+        "type": "select",
+        "name": "state",
+        "label": "State",
+        "options": [
+          {
+            "value": "on",
+            "label": "On"
+          },
+          {
+            "value": "off",
+            "label": "Off"
+          }
+        ],
+        "display": "chips"
+      },
+      {
+        "type": "select",
+        "name": "owner_id",
+        "label": "Owner"
+      },
+      {
+        "type": "ternary",
+        "name": "enabled",
+        "label": "Enabled"
+      }
+    ],
+    "actions": [
+      {
+        "type": "edit"
+      },
+      {
+        "type": "delete"
+      }
+    ],
+    "bulk_actions": [
+      {
+        "type": "bulk_delete"
+      }
+    ],
+    "default_sort": {
+      "column": "due_on",
+      "direction": "desc"
+    },
+    "per_page": 50,
+    "empty_state": {
+      "title": "No items"
+    }
+  },
+  "form": {
+    "sections": [
+      {
+        "title": "All fields",
+        "description": "One of each.",
+        "fields": [
+          {
+            "type": "text",
+            "name": "title",
+            "label": "Title",
+            "required": true,
+            "disabled": true,
+            "hint": "Hint",
+            "placeholder": "Placeholder",
+            "span": "full",
+            "default": "x",
+            "input": "email",
+            "max_length": 10,
+            "mono": true,
+            "suffix": "@"
+          },
+          {
+            "type": "textarea",
+            "name": "notes",
+            "label": "Notes",
+            "max_length": 500,
+            "rows": 3
+          },
+          {
+            "type": "select",
+            "name": "state",
+            "label": "State",
+            "options": [
+              {
+                "value": "on",
+                "label": "On"
+              }
+            ],
+            "default": "on"
+          },
+          {
+            "type": "select",
+            "name": "owner_id",
+            "label": "Owner",
+            "searchable": true
+          },
+          {
+            "type": "toggle",
+            "name": "enabled",
+            "label": "Enabled",
+            "default": false
+          },
+          {
+            "type": "number",
+            "name": "weight",
+            "label": "Weight",
+            "min": 0,
+            "max": 99.5,
+            "step": 0.5,
+            "suffix": "kg"
+          },
+          {
+            "type": "money",
+            "name": "amount",
+            "label": "Amount",
+            "currency": "USD",
+            "decimals": 2,
+            "min": 0,
+            "max": 100000
+          },
+          {
+            "type": "date",
+            "name": "due_on",
+            "label": "Due"
+          },
+          {
+            "type": "datetime",
+            "name": "starts_at",
+            "label": "Starts"
+          }
+        ]
+      }
+    ]
+  },
+  "widgets": [
+    {
+      "type": "stats",
+      "id": "numbers",
+      "title": "Numbers",
+      "span": "main"
+    },
+    {
+      "type": "table",
+      "id": "latest",
+      "title": "Latest",
+      "span": "side",
+      "resource": "items",
+      "columns": [
+        {
+          "type": "text",
+          "name": "title",
+          "label": "Title"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "current_page": 1,
+  "data": [
+    {
+      "_key": "1",
+      "_can": {
+        "update": true,
+        "delete": false
+      },
+      "name": "Bánh kem dâu 20 cm",
+      "sku": "BK-0142",
+      "category.name": "Bánh kem",
+      "price": 390000,
+      "stock": 32,
+      "visible": true
+    },
+    {
+      "_key": "2",
+      "_can": {
+        "update": true,
+        "delete": true
+      },
+      "name": "Croissant bơ",
+      "sku": "BN-0007",
+      "category.name": "Bánh ngọt",
+      "price": 35000,
+      "stock": 6,
+      "visible": true
+    },
+    {
+      "_key": "5",
+      "_can": {
+        "update": true,
+        "delete": true
+      },
+      "name": "Bánh trung thu 2026",
+      "sku": "BT-0001",
+      "category.name": null,
+      "price": 85000,
+      "stock": 15,
+      "visible": false
+    }
+  ],
+  "first_page_url": "http://localhost/admin/_rows/products?page=1",
+  "from": 1,
+  "last_page": 8,
+  "last_page_url": "http://localhost/admin/_rows/products?page=8",
+  "links": [
+    {
+      "url": null,
+      "label": "&laquo; Previous",
+      "page": null,
+      "active": false
+    },
+    {
+      "url": "http://localhost/admin/_rows/products?page=1",
+      "label": "1",
+      "page": 1,
+      "active": true
+    },
+    {
+      "url": "http://localhost/admin/_rows/products?page=2",
+      "label": "2",
+      "page": 2,
+      "active": false
+    },
+    {
+      "url": "http://localhost/admin/_rows/products?page=2",
+      "label": "Next &raquo;",
+      "page": 2,
+      "active": false
+    }
+  ],
+  "next_page_url": "http://localhost/admin/_rows/products?page=2",
+  "path": "http://localhost/admin/_rows/products",
+  "per_page": 3,
+  "prev_page_url": null,
+  "to": 3,
+  "total": 24
+}

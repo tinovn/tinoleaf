@@ -1,0 +1,40 @@
+# Quyết định kỹ thuật
+
+Mỗi mục: quyết định, lý do, ngày. Mục mới thêm ở cuối.
+
+## 1. Phiên bản framework và Rust (14/12/2026)
+- `laravel-rust = ">=0.3.0, <0.4"`. Ngày 14/12 crates.io vẫn chỉ có 0.3.0 (08/12); trước 1.0 mỗi minor có thể phá API (0.1 → 0.2 → 0.3 trong 8 ngày). Nâng minor: đọc `UPGRADE.md` của framework, chạy canary, ghi lý do vào đây. Canary thứ Hai hằng tuần chạy tay, không commit `Cargo.lock` của canary, không có job `cargo update` tự động.
+- Rust ≥ 1.99, `rust-toolchain.toml` ghim 1.99.1 (bản framework 0.3 đòi).
+
+## 2. Kết quả spike ngày 1 (14/12/2026)
+Nhánh `spike/day1` (không merge), starter `laravel/rust` nhánh `0.x` @ `dba6abd`. 13 ca thử đều đạt.
+- **Handler generic** (`rows::<U>`) đăng ký được trong `routing().web(...)` từ provider generic: chọn bậc **A** của thang dự phòng.
+- **Middleware generic**: macro `#[middleware]` từ chối tham số kiểu; dùng struct `PanelAccess<U>` cài trait `laravel::http::Middleware` (người dùng qua `request.user::<U>()`, panel qua `laravel::resolve`).
+- **Đăng nhập**: `Auth::validate` kiểm mật khẩu không giữ phiên (thời gian như nhau khi email lạ); `login` đổi id phiên; cookie ghi nhớ chỉ khi gọi `.remember(true)`. Bộ đếm thử dùng `laravel::rate_limit` trên cache của app: app chạy nhiều tiến trình phải dùng cache dùng chung (database, redis). IP theo `trust_proxies` của app.
+- **Header bảo mật**: middleware prepend vào nhóm `web`, lọc theo `{path}`; nhờ vậy có cả trên `403` CSRF và lỗi của framework.
+- **JSON và Inertia**: JSON thường đi qua middleware Inertia của starter không đổi; lỗi là JSON khi `Accept: application/json`.
+- **Tên cột**: `Column::name()` là `const fn`; khoá model: `M::META.key.name()`. Framework không có `M::query()` generic công khai, nên trait `Resource` bắt buộc `query(user) -> Builder<M>` (lệnh sinh mã viết sẵn).
+- **Kiểm dữ liệu sau kiểm quyền**: handler kiểm policy rồi gọi `request.validate::<T>()`; người không có quyền nhận `403`, không thấy `422`.
+- **Thông báo kiểm dữ liệu**: framework chỉ có tiếng Anh, đổi được từng quy tắc (`.message`, `label`), không có chỗ đổi ngôn ngữ chung. Lệnh sinh mã viết chữ tiếng Việt; renderer không hiện `message` tổng của framework.
+- **Tìm không dấu SQLite**: framework không cho đăng ký hàm SQLite; dùng `replace()` lồng quanh `lower()` (tên cột từ danh sách trắng) và `contains` của framework (tự thoát `%`, `_`, `\`). Quét cả bảng: chấp nhận ở 0.1.0; 0.2.0 xét cột tìm kiếm phụ hoặc `unaccent` của PostgreSQL.
+- **Tính năng `database`**: crate thư viện chỉ bật `database` thì không biên dịch một mình (facade đòi một driver). `tinoleaf` bật `database`; `[dev-dependencies]` bật `database-sqlite` cho test; CI chạy cả workspace; `cargo package` sau này cần cờ driver.
+
+## 3. Schema v1 trung lập ngôn ngữ (14/12/2026)
+- Gốc hợp đồng là `schema/v1/tinoleaf.schema.json` + `fixtures/`, không phải kiểu Rust: bản Laravel Go sẽ phát cùng JSON và dùng chung `dist/` của renderer. Kiểu Rust ở `crates/tinoleaf/src/schema/` được **kiểm theo** JSON Schema: mọi fixture phải qua JSON Schema và đọc vào kiểu Rust rồi ghi ra không đổi (`tests/schema_v1.rs`); `page.all-kinds.json` phải dùng mọi loại nút. Không dùng `schemars` (JSON Schema sinh ra từ Rust mang hình serde, khó đọc với ngôn ngữ khác).
+- Quy ước chung: thẻ `type`; trường tuỳ chọn thì bỏ khoá, không `null`; cờ `false` và mảng tuỳ chọn rỗng bỏ; khoá bản ghi luôn chuỗi; tiền số nguyên đơn vị nhỏ nhất; ngày giờ RFC 3339. Chi tiết: `schema/v1/http-contract.md`.
+- `types.gen.ts` sinh từ JSON Schema bằng `json-schema-to-typescript` 16.0.0; CI so lệch.
+- Lệch so với plan phase 1, có lý do:
+  - Trang đăng nhập không đi qua `_schema` (không có `page.kind = login`): khung HTML mang `Boot` trong `data-boot`, đủ để vẽ trang đăng nhập. Không phải mở `_schema` cho khách, bớt một lần gọi.
+  - Lựa chọn của `select`: có `options` là tĩnh, không có thì renderer gọi `_options`. Không có cờ `remote` (cờ này làm kiểu TypeScript sinh ra thành giao kiểu khó dùng và cho phép tổ hợp sai).
+  - Widget số liệu: `value` là số thô + `format` (`number`, `money`, `percent`), renderer định dạng; chip ("+12,1%", "Cần nhập") là `badge.label` máy chủ viết sẵn.
+  - `Rows` chỉ bắt buộc 7 khoá phân trang mà renderer dùng; khoá URL và `links` tuỳ chọn.
+  - `_login` thành công trả `204` (như phase 3 và bản Go), renderer gọi `_me` sau đó.
+- Bảng lệch Shop ↔ MVP (14/12, lead quyết theo uỷ quyền) thêm: cột `number`, trường `number`, `description` của cột `text`, `display: chips` của lọc `select`, `badge` và nhóm có nhãn của menu, `empty_state` của bảng.
+
+## 4. Mã khung (canopy) (14/12/2026)
+- Giữ: tách crate lõi và crate renderer; trait `Renderer` (`ID`, `SCHEMA_VERSION`, `assets()`), nay `assets()` trả `laravel::embed::Embedded` từ `laravel::embed!("dist")` thay `build.rs` + `include_bytes!`; kiểm phiên bản schema của renderer lúc biên dịch.
+- Bỏ: `Node` + map thuộc tính tự do (thay bằng enum gắn thẻ), builder theo tên chuỗi và macro `columns!`/`HasColumns` (P2 làm builder cột có kiểu), `plugin.rs`, `async-trait`, `[features]`. `panel.rs`, `resource.rs`, `provider.rs` viết lại ở P2–P3 theo kết quả spike (trait `Resource` có `query(user)`, provider generic theo kiểu người dùng).
+
+## 5. CI (14/12/2026)
+- Chỉ chạy trên runner tự host của repo (nhãn `linuxtest`, `tinoleaf-ci`); không runner GitHub-hosted. Thư mục target của cargo nằm trong home của runner, tự xoá khi đĩa còn dưới 50 GB, quá 80 %, hoặc cache quá 40 GB (`.github/actions/ci-cache`).
+- **Cổng trước khi công khai** (bắt buộc trước khi repo thành public): gỡ runner tự host, chuyển CI sang cách an toàn, bật duyệt workflow cho người ngoài, quét bí mật cả lịch sử, Sếp đồng ý.

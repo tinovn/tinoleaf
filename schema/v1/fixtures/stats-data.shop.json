@@ -1,0 +1,43 @@
+{
+  "stats": [
+    {
+      "label": "Doanh thu tháng",
+      "value": 128400000,
+      "format": "money",
+      "currency": "VND",
+      "icon": "coins",
+      "color": "success",
+      "badge": {
+        "label": "+12,1%",
+        "color": "success"
+      },
+      "description": "so với tháng trước"
+    },
+    {
+      "label": "Đơn hàng",
+      "value": 1204,
+      "format": "number",
+      "icon": "clipboard",
+      "color": "info"
+    },
+    {
+      "label": "Khách mới",
+      "value": 86,
+      "format": "number",
+      "icon": "users",
+      "color": "neutral"
+    },
+    {
+      "label": "Tỉ lệ huỷ",
+      "value": 2.5,
+      "format": "percent",
+      "decimals": 1,
+      "icon": "warning",
+      "color": "warning",
+      "badge": {
+        "label": "Cần xem",
+        "color": "warning"
+      }
+    }
+  ]
+}

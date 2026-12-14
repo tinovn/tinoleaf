@@ -1,0 +1,17 @@
+{
+  "data": [
+    {
+      "_key": "1042",
+      "_can": {
+        "update": true,
+        "delete": false
+      },
+      "code": "DH-1042",
+      "items_label": "3 món",
+      "customer.name": "Lê Thu Hà",
+      "total": 815000,
+      "status": "new",
+      "placed_at": "2026-12-14T09:12:00+07:00"
+    }
+  ]
+}

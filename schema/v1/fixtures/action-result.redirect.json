@@ -1,0 +1,7 @@
+{
+  "notification": {
+    "status": "success",
+    "title": "Đã lưu"
+  },
+  "redirect": "products"
+}

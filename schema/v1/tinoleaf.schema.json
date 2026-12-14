@@ -1,0 +1,1820 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:tinoleaf:schema:v1",
+  "title": "TinoleafSchemaV1",
+  "description": "Tinoleaf schema v1: the JSON a Tinoleaf server sends to its renderer, the same for every server language. See http-contract.md.",
+  "$defs": {
+    "SchemaVersion": {
+      "const": 1,
+      "description": "Schema version. v1 only ever gains optional fields and new node types."
+    },
+    "Key": {
+      "type": "string",
+      "description": "Record key, always a string (integer, UUID and ULID keys alike).",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "Slug": {
+      "type": "string",
+      "description": "Resource slug used in URLs.",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "maxLength": 64
+    },
+    "FieldName": {
+      "type": "string",
+      "description": "Name of a column or field of the record, as sent in rows and request bodies.",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_.]*$",
+      "maxLength": 128
+    },
+    "Locale": {
+      "enum": [
+        "vi",
+        "en"
+      ],
+      "description": "Language of the panel."
+    },
+    "Color": {
+      "enum": [
+        "success",
+        "warning",
+        "danger",
+        "info",
+        "neutral"
+      ],
+      "description": "Semantic color; the renderer maps it to its palette."
+    },
+    "Icon": {
+      "enum": [
+        "activity",
+        "badge",
+        "bars",
+        "bell",
+        "blocks",
+        "bolt",
+        "bot",
+        "calendar",
+        "card",
+        "chat",
+        "check",
+        "clipboard",
+        "clock",
+        "code",
+        "coins",
+        "cpu",
+        "crown",
+        "cube",
+        "doc",
+        "filter",
+        "flag",
+        "flow",
+        "gauge",
+        "gear",
+        "globe",
+        "grid",
+        "help",
+        "hourglass",
+        "inbox",
+        "key",
+        "layers",
+        "list",
+        "lock",
+        "mail",
+        "moon",
+        "pie",
+        "plug",
+        "radar",
+        "send",
+        "server",
+        "shield",
+        "sliders",
+        "sun",
+        "tag",
+        "template",
+        "user",
+        "users",
+        "warning"
+      ],
+      "description": "Two-layer icon of Tino Design System v2."
+    },
+    "Breakpoint": {
+      "enum": [
+        "md",
+        "lg"
+      ],
+      "description": "Hide below this width: md = 768 px, lg = 1024 px."
+    },
+    "Scalar": {
+      "type": [
+        "string",
+        "number",
+        "boolean",
+        "null"
+      ],
+      "description": "A value of a record field. null only when the stored value is null."
+    },
+    "DefaultValue": {
+      "type": [
+        "string",
+        "number",
+        "boolean"
+      ],
+      "description": "Initial value of a field on a create form."
+    },
+    "Currency": {
+      "type": "string",
+      "description": "ISO 4217 code.",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "Decimals": {
+      "type": "integer",
+      "description": "Digits after the decimal point.",
+      "minimum": 0,
+      "maximum": 6
+    },
+    "Choice": {
+      "type": "object",
+      "description": "One choice of a select field or filter.",
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "Brand": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "logo_url": {
+          "type": "string",
+          "description": "Same-origin URL of the logo image."
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "PanelInfo": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "path": {
+          "type": "string",
+          "description": "URL prefix of the panel.",
+          "pattern": "^(/[a-z0-9_-]+)+$"
+        },
+        "brand": {
+          "$ref": "#/$defs/Brand"
+        },
+        "locale": {
+          "$ref": "#/$defs/Locale"
+        },
+        "timezone": {
+          "type": "string",
+          "description": "IANA time zone used to show dates, such as Asia/Ho_Chi_Minh."
+        }
+      },
+      "required": [
+        "id",
+        "path",
+        "brand",
+        "locale",
+        "timezone"
+      ],
+      "additionalProperties": false
+    },
+    "Boot": {
+      "type": "object",
+      "description": "JSON in the data-boot attribute of the HTML shell. Enough to draw the login page without a request.",
+      "properties": {
+        "schema": {
+          "$ref": "#/$defs/SchemaVersion"
+        },
+        "panel": {
+          "$ref": "#/$defs/PanelInfo"
+        }
+      },
+      "required": [
+        "schema",
+        "panel"
+      ],
+      "additionalProperties": false
+    },
+    "NavItem": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "page": {
+          "type": "string",
+          "description": "Page id, see Page."
+        },
+        "icon": {
+          "$ref": "#/$defs/Icon"
+        },
+        "badge": {
+          "type": "integer",
+          "description": "Count shown next to the item, computed on each _schema request.",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "label",
+        "page"
+      ],
+      "additionalProperties": false
+    },
+    "NavGroup": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NavItem"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "Can": {
+      "type": "object",
+      "description": "What the current user may do on this page. Hidden in the interface AND refused by the server.",
+      "properties": {
+        "create": {
+          "type": "boolean"
+        },
+        "update": {
+          "type": "boolean"
+        },
+        "delete": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "create",
+        "update",
+        "delete"
+      ],
+      "additionalProperties": false
+    },
+    "RowCan": {
+      "type": "object",
+      "properties": {
+        "update": {
+          "type": "boolean"
+        },
+        "delete": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "update",
+        "delete"
+      ],
+      "additionalProperties": false
+    },
+    "ResourceMeta": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "$ref": "#/$defs/Slug"
+        },
+        "label": {
+          "type": "string",
+          "description": "Plural label, such as Sản phẩm."
+        },
+        "singular_label": {
+          "type": "string",
+          "description": "Such as sản phẩm."
+        }
+      },
+      "required": [
+        "slug",
+        "label",
+        "singular_label"
+      ],
+      "additionalProperties": false
+    },
+    "PageMeta": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "dashboard",
+            "list",
+            "create",
+            "edit"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "resource": {
+          "$ref": "#/$defs/ResourceMeta"
+        },
+        "record_key": {
+          "$ref": "#/$defs/Key"
+        },
+        "can": {
+          "$ref": "#/$defs/Can"
+        }
+      },
+      "required": [
+        "kind",
+        "title",
+        "can"
+      ],
+      "additionalProperties": false
+    },
+    "Page": {
+      "type": "object",
+      "description": "Response of GET {path}/_schema?page=<page id>.",
+      "properties": {
+        "schema": {
+          "$ref": "#/$defs/SchemaVersion"
+        },
+        "panel": {
+          "$ref": "#/$defs/PanelInfo"
+        },
+        "navigation": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NavGroup"
+          },
+          "description": "Menu, only with items the user may open."
+        },
+        "page": {
+          "$ref": "#/$defs/PageMeta"
+        },
+        "table": {
+          "$ref": "#/$defs/Table"
+        },
+        "form": {
+          "$ref": "#/$defs/Form"
+        },
+        "widgets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Widget"
+          },
+          "description": "Only widgets the user may see."
+        }
+      },
+      "required": [
+        "schema",
+        "panel",
+        "navigation",
+        "page"
+      ],
+      "additionalProperties": false
+    },
+    "Column": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/TextColumn"
+        },
+        {
+          "$ref": "#/$defs/NumberColumn"
+        },
+        {
+          "$ref": "#/$defs/MoneyColumn"
+        },
+        {
+          "$ref": "#/$defs/BadgeColumn"
+        },
+        {
+          "$ref": "#/$defs/ToggleColumn"
+        },
+        {
+          "$ref": "#/$defs/DateColumn"
+        }
+      ]
+    },
+    "TextColumn": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "text"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "sortable": {
+          "type": "boolean"
+        },
+        "searchable": {
+          "type": "boolean",
+          "description": "Searched by ?q= (accent and case insensitive)."
+        },
+        "hide_below": {
+          "$ref": "#/$defs/Breakpoint"
+        },
+        "description": {
+          "$ref": "#/$defs/FieldName",
+          "description": "Row field shown as a second line."
+        },
+        "mono": {
+          "type": "boolean"
+        },
+        "copyable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "NumberColumn": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "number"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "sortable": {
+          "type": "boolean"
+        },
+        "searchable": {
+          "type": "boolean",
+          "description": "Searched by ?q= (accent and case insensitive)."
+        },
+        "hide_below": {
+          "$ref": "#/$defs/Breakpoint"
+        },
+        "decimals": {
+          "$ref": "#/$defs/Decimals"
+        },
+        "suffix": {
+          "type": "string",
+          "description": "Unit after the number, such as cái."
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "MoneyColumn": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "money"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "sortable": {
+          "type": "boolean"
+        },
+        "searchable": {
+          "type": "boolean",
+          "description": "Searched by ?q= (accent and case insensitive)."
+        },
+        "hide_below": {
+          "$ref": "#/$defs/Breakpoint"
+        },
+        "currency": {
+          "$ref": "#/$defs/Currency"
+        },
+        "decimals": {
+          "$ref": "#/$defs/Decimals",
+          "description": "Minor-unit digits: the value is an integer count of 10^-decimals units. 0 for VND."
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label",
+        "currency"
+      ],
+      "additionalProperties": false
+    },
+    "BadgeOption": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "color": {
+          "$ref": "#/$defs/Color"
+        }
+      },
+      "required": [
+        "value",
+        "label",
+        "color"
+      ],
+      "additionalProperties": false
+    },
+    "BadgeColumn": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "badge"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "sortable": {
+          "type": "boolean"
+        },
+        "searchable": {
+          "type": "boolean",
+          "description": "Searched by ?q= (accent and case insensitive)."
+        },
+        "hide_below": {
+          "$ref": "#/$defs/Breakpoint"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BadgeOption"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label",
+        "options"
+      ],
+      "additionalProperties": false
+    },
+    "ToggleColumn": {
+      "type": "object",
+      "description": "Shows a boolean; not editable in the row.",
+      "properties": {
+        "type": {
+          "const": "toggle"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "sortable": {
+          "type": "boolean"
+        },
+        "searchable": {
+          "type": "boolean",
+          "description": "Searched by ?q= (accent and case insensitive)."
+        },
+        "hide_below": {
+          "$ref": "#/$defs/Breakpoint"
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "DateColumn": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "date"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "sortable": {
+          "type": "boolean"
+        },
+        "searchable": {
+          "type": "boolean",
+          "description": "Searched by ?q= (accent and case insensitive)."
+        },
+        "hide_below": {
+          "$ref": "#/$defs/Breakpoint"
+        },
+        "format": {
+          "enum": [
+            "date",
+            "datetime"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label",
+        "format"
+      ],
+      "additionalProperties": false
+    },
+    "Filter": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/SelectFilter"
+        },
+        {
+          "$ref": "#/$defs/TernaryFilter"
+        }
+      ]
+    },
+    "SelectFilter": {
+      "type": "object",
+      "description": "Sent as filter[name]=<value>.",
+      "properties": {
+        "type": {
+          "const": "select"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Choice"
+          },
+          "description": "Static choices. Without options, the renderer loads choices from GET {path}/_options/{resource}/{name}."
+        },
+        "searchable": {
+          "type": "boolean"
+        },
+        "display": {
+          "enum": [
+            "dropdown",
+            "chips"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "TernaryFilter": {
+      "type": "object",
+      "description": "Sent as filter[name]=true or false.",
+      "properties": {
+        "type": {
+          "const": "ternary"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "true_label": {
+          "type": "string"
+        },
+        "false_label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "RowAction": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "enum": [
+            "edit",
+            "delete"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "BulkAction": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "enum": [
+            "bulk_delete"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "Sort": {
+      "type": "object",
+      "properties": {
+        "column": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "direction": {
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        }
+      },
+      "required": [
+        "column",
+        "direction"
+      ],
+      "additionalProperties": false
+    },
+    "EmptyState": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "additionalProperties": false
+    },
+    "Table": {
+      "type": "object",
+      "properties": {
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Column"
+          },
+          "minItems": 1
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Filter"
+          }
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RowAction"
+          }
+        },
+        "bulk_actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BulkAction"
+          }
+        },
+        "default_sort": {
+          "$ref": "#/$defs/Sort"
+        },
+        "per_page": {
+          "enum": [
+            10,
+            25,
+            50,
+            100
+          ],
+          "description": "Default page size. Default 25."
+        },
+        "empty_state": {
+          "$ref": "#/$defs/EmptyState"
+        }
+      },
+      "required": [
+        "columns"
+      ],
+      "additionalProperties": false
+    },
+    "Field": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/TextField"
+        },
+        {
+          "$ref": "#/$defs/TextareaField"
+        },
+        {
+          "$ref": "#/$defs/SelectField"
+        },
+        {
+          "$ref": "#/$defs/ToggleField"
+        },
+        {
+          "$ref": "#/$defs/NumberField"
+        },
+        {
+          "$ref": "#/$defs/MoneyField"
+        },
+        {
+          "$ref": "#/$defs/DateField"
+        },
+        {
+          "$ref": "#/$defs/DatetimeField"
+        }
+      ]
+    },
+    "TextField": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "text"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "span": {
+          "enum": [
+            "full"
+          ],
+          "description": "Take the whole row of a two-column form."
+        },
+        "default": {
+          "$ref": "#/$defs/DefaultValue"
+        },
+        "input": {
+          "enum": [
+            "text",
+            "email",
+            "tel",
+            "url"
+          ]
+        },
+        "max_length": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "mono": {
+          "type": "boolean"
+        },
+        "suffix": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "TextareaField": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "textarea"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "span": {
+          "enum": [
+            "full"
+          ],
+          "description": "Take the whole row of a two-column form."
+        },
+        "default": {
+          "$ref": "#/$defs/DefaultValue"
+        },
+        "max_length": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rows": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 20
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "SelectField": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "select"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "span": {
+          "enum": [
+            "full"
+          ],
+          "description": "Take the whole row of a two-column form."
+        },
+        "default": {
+          "$ref": "#/$defs/DefaultValue"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Choice"
+          },
+          "description": "Static choices. Without options, the renderer loads choices from GET {path}/_options/{resource}/{name}."
+        },
+        "searchable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "ToggleField": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "toggle"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "span": {
+          "enum": [
+            "full"
+          ],
+          "description": "Take the whole row of a two-column form."
+        },
+        "default": {
+          "$ref": "#/$defs/DefaultValue"
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "NumberField": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "number"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "span": {
+          "enum": [
+            "full"
+          ],
+          "description": "Take the whole row of a two-column form."
+        },
+        "default": {
+          "$ref": "#/$defs/DefaultValue"
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "step": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "suffix": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "MoneyField": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "money"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "span": {
+          "enum": [
+            "full"
+          ],
+          "description": "Take the whole row of a two-column form."
+        },
+        "default": {
+          "$ref": "#/$defs/DefaultValue"
+        },
+        "currency": {
+          "$ref": "#/$defs/Currency"
+        },
+        "decimals": {
+          "$ref": "#/$defs/Decimals"
+        },
+        "min": {
+          "type": "integer"
+        },
+        "max": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label",
+        "currency"
+      ],
+      "additionalProperties": false
+    },
+    "DateField": {
+      "type": "object",
+      "description": "Value YYYY-MM-DD.",
+      "properties": {
+        "type": {
+          "const": "date"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "span": {
+          "enum": [
+            "full"
+          ],
+          "description": "Take the whole row of a two-column form."
+        },
+        "default": {
+          "$ref": "#/$defs/DefaultValue"
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "DatetimeField": {
+      "type": "object",
+      "description": "Value RFC 3339 with offset; shown in the panel time zone.",
+      "properties": {
+        "type": {
+          "const": "datetime"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "span": {
+          "enum": [
+            "full"
+          ],
+          "description": "Take the whole row of a two-column form."
+        },
+        "default": {
+          "$ref": "#/$defs/DefaultValue"
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "Section": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "aside": {
+          "type": "boolean",
+          "description": "Draw in the narrow side column."
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Field"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "fields"
+      ],
+      "additionalProperties": false
+    },
+    "Form": {
+      "type": "object",
+      "properties": {
+        "columns": {
+          "enum": [
+            1,
+            2
+          ],
+          "description": "Default 1."
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Section"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "sections"
+      ],
+      "additionalProperties": false
+    },
+    "Widget": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/StatsWidget"
+        },
+        {
+          "$ref": "#/$defs/TableWidget"
+        }
+      ]
+    },
+    "StatsWidget": {
+      "type": "object",
+      "description": "Data: GET {path}/_widgets/{id} returns StatsData.",
+      "properties": {
+        "type": {
+          "const": "stats"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "title": {
+          "type": "string"
+        },
+        "span": {
+          "enum": [
+            "full",
+            "main",
+            "side"
+          ],
+          "description": "Default full."
+        }
+      },
+      "required": [
+        "type",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "TableWidget": {
+      "type": "object",
+      "description": "Data: GET {path}/_widgets/{id} returns TableWidgetData.",
+      "properties": {
+        "type": {
+          "const": "table"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "title": {
+          "type": "string"
+        },
+        "span": {
+          "enum": [
+            "full",
+            "main",
+            "side"
+          ],
+          "description": "Default full."
+        },
+        "resource": {
+          "$ref": "#/$defs/Slug"
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Column"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "resource",
+        "columns"
+      ],
+      "additionalProperties": false
+    },
+    "StatBadge": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "color": {
+          "$ref": "#/$defs/Color"
+        }
+      },
+      "required": [
+        "label",
+        "color"
+      ],
+      "additionalProperties": false
+    },
+    "Stat": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number"
+        },
+        "format": {
+          "enum": [
+            "number",
+            "money",
+            "percent"
+          ]
+        },
+        "currency": {
+          "$ref": "#/$defs/Currency"
+        },
+        "decimals": {
+          "$ref": "#/$defs/Decimals"
+        },
+        "description": {
+          "type": "string"
+        },
+        "badge": {
+          "$ref": "#/$defs/StatBadge"
+        },
+        "icon": {
+          "$ref": "#/$defs/Icon"
+        },
+        "color": {
+          "$ref": "#/$defs/Color"
+        }
+      },
+      "required": [
+        "label",
+        "value",
+        "format"
+      ],
+      "additionalProperties": false
+    },
+    "StatsData": {
+      "type": "object",
+      "properties": {
+        "stats": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Stat"
+          }
+        }
+      },
+      "required": [
+        "stats"
+      ],
+      "additionalProperties": false
+    },
+    "TableWidgetData": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Row"
+          }
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "Row": {
+      "type": "object",
+      "description": "One record of a list: _key, _can and the declared columns only.",
+      "properties": {
+        "_key": {
+          "$ref": "#/$defs/Key"
+        },
+        "_can": {
+          "$ref": "#/$defs/RowCan"
+        }
+      },
+      "required": [
+        "_key",
+        "_can"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/Scalar"
+      }
+    },
+    "PaginatorLink": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "page": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "active": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "url",
+        "label",
+        "active"
+      ],
+      "additionalProperties": false
+    },
+    "Rows": {
+      "type": "object",
+      "description": "Response of GET {path}/_rows/{resource}: the paginator JSON of the framework.",
+      "properties": {
+        "current_page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Row"
+          }
+        },
+        "from": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "to": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "last_page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "per_page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "first_page_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_page_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "next_page_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "prev_page_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PaginatorLink"
+          }
+        }
+      },
+      "required": [
+        "current_page",
+        "data",
+        "from",
+        "to",
+        "last_page",
+        "per_page",
+        "total"
+      ],
+      "additionalProperties": false
+    },
+    "Record": {
+      "type": "object",
+      "description": "Response of GET {path}/_records/{resource}/{key}.",
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/Key"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Scalar"
+          },
+          "description": "Values of the form fields."
+        },
+        "labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Label of the current value of select fields without static options."
+        },
+        "can": {
+          "$ref": "#/$defs/RowCan"
+        }
+      },
+      "required": [
+        "key",
+        "data",
+        "can"
+      ],
+      "additionalProperties": false
+    },
+    "Saved": {
+      "type": "object",
+      "description": "Response of POST (201) and PATCH (200) on _records.",
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/Key"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "additionalProperties": false
+    },
+    "Options": {
+      "type": "object",
+      "description": "Response of GET {path}/_options/{resource}/{field}.",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Choice"
+          },
+          "maxItems": 50
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "Notification": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": [
+            "success",
+            "warning",
+            "danger",
+            "info"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "title"
+      ],
+      "additionalProperties": false
+    },
+    "ActionResult": {
+      "type": "object",
+      "properties": {
+        "notification": {
+          "$ref": "#/$defs/Notification"
+        },
+        "redirect": {
+          "type": "string",
+          "description": "Page id to open next."
+        }
+      },
+      "required": [
+        "notification"
+      ],
+      "additionalProperties": false
+    },
+    "Me": {
+      "type": "object",
+      "description": "Response of GET {path}/_me.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Key"
+        },
+        "name": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "email"
+      ],
+      "additionalProperties": false
+    },
+    "Error": {
+      "type": "object",
+      "description": "Body of 401, 403, 404, 429 and 500. Do not show message as is: the renderer has its own text per status.",
+      "properties": {
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "ValidationError": {
+      "type": "object",
+      "description": "Body of 422. errors maps a field name (dotted when nested) to its messages.",
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "errors": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          }
+        }
+      },
+      "required": [
+        "message",
+        "errors"
+      ],
+      "additionalProperties": false
+    },
+    "LoginRequest": {
+      "type": "object",
+      "description": "Body of POST {path}/_login.",
+      "properties": {
+        "email": {
+          "type": "string"
+        },
+        "password": {
+          "type": "string"
+        },
+        "remember": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "email",
+        "password"
+      ],
+      "additionalProperties": false
+    },
+    "BulkActionRequest": {
+      "type": "object",
+      "description": "Body of POST {path}/_action/{resource}/bulk_delete.",
+      "properties": {
+        "ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Key"
+          },
+          "minItems": 1,
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "ids"
+      ],
+      "additionalProperties": false
+    },
+    "RecordInput": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Scalar"
+      },
+      "description": "Body of POST and PATCH on _records: form field values."
+    }
+  }
+}

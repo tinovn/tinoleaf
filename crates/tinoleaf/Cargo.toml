@@ -1,0 +1,20 @@
+[package]
+name = "tinoleaf"
+description = "Admin panels for Laravel for Rust, drawn from a versioned JSON schema"
+keywords = ["admin", "laravel", "panel"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+laravel-rust = { workspace = true, features = ["database"] }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+# The library enables only `database`; like an app, its tests pick the driver (docs/quyet-dinh.md, S9).
+laravel-rust = { workspace = true, features = ["database-sqlite"] }
+jsonschema.workspace = true

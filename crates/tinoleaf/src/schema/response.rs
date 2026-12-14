@@ -1,0 +1,129 @@
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+use super::common::{Choice, is_false};
+
+/// What the current user may do with one record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RowCan {
+    pub update: bool,
+    pub delete: bool,
+}
+
+/// One record of a list: `_key`, `_can` and the declared columns only.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Row {
+    #[serde(rename = "_key")]
+    pub key: String,
+    #[serde(rename = "_can")]
+    pub can: RowCan,
+    /// Column name → string, number, boolean, or null when the stored value is null.
+    #[serde(flatten)]
+    pub values: Map<String, Value>,
+}
+
+/// Response of `GET {path}/_rows/{resource}`: the paginator JSON of the framework.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Rows {
+    pub current_page: u64,
+    pub data: Vec<Row>,
+    pub from: Option<u64>,
+    pub to: Option<u64>,
+    pub last_page: u64,
+    pub per_page: u64,
+    pub total: u64,
+    /// The framework's other keys (`path`, `*_page_url`, `links`), passed through; the renderer does not
+    /// need them.
+    #[serde(flatten)]
+    pub paginator: Map<String, Value>,
+}
+
+/// Response of `GET {path}/_records/{resource}/{key}`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Record {
+    pub key: String,
+    /// Values of the form fields.
+    pub data: Map<String, Value>,
+    /// Label of the current value of select fields without static choices.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub labels: BTreeMap<String, String>,
+    pub can: RowCan,
+}
+
+/// Response of `POST` (201) and `PATCH` (200) on `_records`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Saved {
+    pub key: String,
+}
+
+/// Response of `GET {path}/_options/{resource}/{field}`: at most 50 choices.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Options {
+    pub data: Vec<Choice>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NotificationStatus {
+    Success,
+    Warning,
+    Danger,
+    Info,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Notification {
+    pub status: NotificationStatus,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActionResult {
+    pub notification: Notification,
+    /// Page id to open next.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub redirect: Option<String>,
+}
+
+/// Response of `GET {path}/_me`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Me {
+    pub id: String,
+    pub name: String,
+    pub email: String,
+}
+
+/// Body of 401, 403, 404, 429 and 500 (`Error` in the JSON Schema).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ErrorBody {
+    pub message: String,
+}
+
+/// Body of 422: field name (dotted when nested) → messages.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ValidationError {
+    pub message: String,
+    pub errors: BTreeMap<String, Vec<String>>,
+}
+
+/// Body of `POST {path}/_login`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LoginRequest {
+    pub email: String,
+    pub password: String,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub remember: bool,
+}
+
+/// Body of `POST {path}/_action/{resource}/bulk_delete`: 1 to 100 keys.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BulkActionRequest {
+    pub ids: Vec<String>,
+}
+
+/// Body of `POST` and `PATCH` on `_records`: form field values.
+pub type RecordInput = Map<String, Value>;
