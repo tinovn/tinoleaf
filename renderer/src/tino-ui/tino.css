@@ -1,0 +1,418 @@
+/* tino-ui 2.11.3 (424e9ec). Không sửa tay: chạy sync */
+/* Tino v2: token cho Tailwind CSS v4 (4.3). Nguồn: design-source/v2-20261210/handoff/tino.css + tino-v2.css.
+   Trong CSS của app:   @import "tailwindcss";  @import "./tino-ui/tino.css";  @import "./tino-ui/tino-fonts.css";
+   Chỉ có token, variant và biến bố cục. Giao diện viết bằng utility.
+   Thuộc tính trạng thái đặt trên <html>: data-theme="dark" (tối), data-area="admin" (khu nhân viên),
+   data-mini="1" (thanh bên thu gọn, chỉ từ 1025 px), data-nav="open" (ngăn kéo ≤ 1024 px),
+   data-corner="soft" (bo gọn), data-hero="mint" (khối chính nền sáng).
+   Lệch thiết kế đã duyệt (Sếp 10/12/2026, CHANGELOG.md):
+   - chữ và icon trên nền brand dùng on-brand #052E16 (thiết kế #FFFFFF, 2,4:1), kể cả mục menu đang chọn;
+   - bỏ `@custom-variant hover (&:hover)`: dùng hover mặc định của Tailwind (chỉ khi có chuột). */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+@custom-variant admin (&:where([data-area=admin], [data-area=admin] *));
+/* (2.7.0) focus bằng bàn phím cho chỉ báo không phải outline (nền, vạch): :focus-visible trừ khi vừa bấm chuột
+   (focus-modality.ts đặt <html data-modality="pointer">). Viền outline đã có luật chung ở cuối tệp. */
+@custom-variant focus-kbd (&:focus-visible:where(:root:not([data-modality=pointer]) *));
+@custom-variant mini {
+  @media (width >= 1025px) {
+    &:where([data-mini="1"] *) {
+      @slot;
+    }
+  }
+}
+
+@theme static {
+  --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* điểm ngắt riêng của khung: desk: từ 1025 px (thanh bên cố định), wide: từ 1241 px */
+  --breakpoint-desk: 1025px;
+  --breakpoint-wide: 1241px;
+
+  /* bề mặt: bg-canvas bg-panel bg-panel-2 bg-panel-3 · border-line border-line-2 */
+  --color-canvas: #f3f5f8;
+  --color-panel: #ffffff;
+  --color-panel-2: #f6f8fa;
+  --color-panel-3: #eceff3;
+  --color-line: #e4e8ee;
+  --color-line-2: #d3d9e1;
+  /* viền ô nhập (2.8.0): ≥ 3:1 trên panel 3,32 / panel-2 3,12 / canvas 3,04 (WCAG 1.4.11) */
+  --color-line-strong: #848e9c;
+  /* chữ: text-ink text-ink-2 text-ink-3 text-ink-4 */
+  --color-ink: #0d1008;
+  /* Viền focus (2.5.0): mực trên nội dung; thanh bên và thanh trên đặt lại thành frame-ink (khung nhân viên ở giao diện
+     sáng nền mực, viền mực chỉ 1:1); khung nổi bên trong thanh đặt lại thành ink. Xem tino-contrast.test.ts. */
+  --color-focus: var(--color-ink);
+  --color-ink-2: #465160;
+  --color-ink-3: #5f6b7a;
+  --color-ink-4: #9aa4b2;
+  /* thương hiệu (2.8.0, Sếp 12/12 "nút chính xanh đậm chữ trắng"): nền có chữ/icon dùng bg-brand-fill + text-on-brand
+     (trắng 5,04:1; hover 6,56:1). brand #0FC259 chỉ cho chỗ không có chữ: chấm trạng thái, thanh tiến độ, biểu đồ,
+     viền nhấn (trắng trên brand 2,36:1, trượt AA). brand-hover là nền hover của brand không có chữ.
+     Chữ màu brand dùng text-brand-ink. */
+  --color-brand: #0fc259;
+  --color-brand-hover: #0db153;
+  --color-brand-ink: #0a803b;
+  --color-brand-fill: #0a803b;
+  --color-brand-fill-hover: #086c32;
+  --color-on-brand: #ffffff;
+  /* quầng focus của ô nhập (trang trí; chỉ báo là viền brand-ink 1,5px) */
+  --color-focus-halo: rgb(10 128 59 / 0.18);
+  /* mục đang chọn (2.7.0, Sếp 12/12 "menu xanh chữ trắng"): mục menu thanh bên và Segmented. Nút chính giữ brand.
+     Trắng trên #0a803b 5,04:1; nền so với thanh bên 5,04 (sáng) / 3,57 (tối), với rãnh panel-3 4,37 / 3,09. */
+  --color-selected: var(--color-brand-fill);
+  --color-on-selected: var(--color-on-brand);
+  --color-brand-50: #edfcf3;
+  --color-brand-100: #d9fae7;
+  --color-brand-200: #b6f2ce;
+  --color-neon: #34e27c;
+  --color-deep: #08632e;
+  --color-forest: #052e16;
+  /* trạng thái: text-ok bg-ok-bg … */
+  --color-ok: #0a803b;
+  --color-ok-bg: #e3f8ec;
+  --color-warn: #a34a00;
+  --color-warn-bg: #fff4e5;
+  --color-warn-bar: #f08c00;
+  --color-bad: #b42318;
+  --color-bad-bg: #fef1f0;
+  --color-bad-dot: #e5484d;
+  --color-info: #1d4ed8;
+  --color-info-bg: #e8effd;
+  --color-off: #5f6b7a;
+  --color-off-bg: #eceff3;
+  /* ô icon: bg-hue-green-bg text-hue-green … */
+  --color-hue-green: #0a9e4a;
+  --color-hue-green-bg: #e3f8ec;
+  --color-hue-blue: #1d6ff2;
+  --color-hue-blue-bg: #e8f1ff;
+  --color-hue-violet: #6d4ae8;
+  --color-hue-violet-bg: #f0ebff;
+  --color-hue-amber: #b97a00;
+  --color-hue-amber-bg: #fef3d6;
+  --color-hue-red: #d93a3f;
+  --color-hue-red-bg: #ffecec;
+  --color-hue-teal: #0d8f84;
+  --color-hue-teal-bg: #dff6f2;
+  --color-hue-slate: #465160;
+  --color-hue-slate-bg: #eceff3;
+  /* điều hướng khu khách: mục đang chọn nền brand, chữ và icon on-brand, ô số đếm nền trắng mờ */
+  --color-nav-hover: #f1f4f7;
+  --color-nav-cur-bg: #0fc259;
+  --color-nav-cur-fg: #052e16;
+  --color-nav-cur-ic: #052e16;
+  --color-nav-cur-chip: rgb(255 255 255 / 0.32);
+  /* chú thích nổi (tooltip) */
+  --color-tip: #0f172a;
+  --color-tip-fg: #ffffff;
+  /* khu nhân viên: nền mực, chữ nhạt, mục đang chọn xanh neon mờ */
+  --color-adm: #0d1008;
+  --color-adm-text: #c5cec8;
+  --color-adm-muted: #84908a;
+  --color-adm-hover: rgb(255 255 255 / 0.06);
+  --color-adm-cur: rgb(52 226 124 / 0.14);
+  --color-adm-line: rgb(255 255 255 / 0.08);
+  /* khung (thanh bên + thanh trên): một bộ, đổi theo data-area="admin" ở @layer base */
+  --color-frame-bg: #ffffff;
+  --color-frame-ink: #0d1008;
+  --color-frame-ink-2: #465160;
+  --color-frame-ink-3: #5f6b7a;
+  --color-frame-ctl: #f3f5f8;
+  --color-frame-hover: #f1f4f7;
+  --color-frame-cur-bg: var(--color-selected);
+  --color-frame-cur-fg: var(--color-on-selected);
+  --color-frame-cur-ic: var(--color-on-selected);
+  /* ô số đếm trên mục đang chọn: lớp tối, chữ trắng 7,11:1 (lớp trắng 32% chỉ 2,85:1) */
+  --color-frame-cur-chip: rgb(0 0 0 / 0.2);
+  --color-frame-n-bg: #eceff3;
+  --color-frame-div: #d3d9e1;
+  --color-frame-kbd: #ffffff;
+  --color-frame-av-bg: #08632e;
+  --color-frame-av-fg: #ffffff;
+  --color-frame-tip: #0f172a;
+  --color-frame-tip-fg: #ffffff;
+  /* khối chính (hero): bg-hero + text-hero-ink … */
+  --color-hero-ink: #ffffff;
+  --color-hero-ink-2: #a9b6ae;
+  --color-hero-line: rgb(255 255 255 / 0.1);
+  --color-hero-chip: rgb(255 255 255 / 0.1);
+  --color-hero-stroke: #34e27c;
+  --color-hero-accent: #34e27c;
+  --color-hero-dot-ring: rgb(52 226 124 / 0.28);
+  --color-hero-tip: #ffffff;
+  --color-hero-tip-fg: #0d1008;
+  --color-hero-tip-fg-2: #5f6b7a;
+  /* khối 3D trang đăng nhập: nền xanh đêm cố định ở cả sáng và tối, chữ nhạt */
+  --color-auth-hero-ink: #e7eeea;
+  /* khối mã: chữ xanh nhạt trên nền mực bg-adm (CodeBlock) */
+  --color-code-ink: #cfe9d9;
+  /* lớp phủ sau ngăn kéo và hộp thoại */
+  --color-scrim: rgb(13 16 8 / 0.42);
+
+  /* bo góc: rounded-ctl rounded-card rounded-tile rounded-nav rounded-frame */
+  --radius-ctl: 999px;
+  --radius-card: 20px;
+  --radius-tile: 12px;
+  --radius-nav: 12px;
+  --radius-frame: 24px;
+  /* bóng: shadow-card shadow-ctl shadow-pop shadow-btn shadow-hero-ring shadow-frame-cur.
+     Trỏ qua biến --tino-shadow-* (2.8.0): Tailwind chép thẳng giá trị bóng vào utility lúc build (để thay màu bóng),
+     nên ghi đè --shadow-* ở khối giao diện tối / khu nhân viên không có tác dụng (thẻ, nút phụ mất viền ở tối).
+     Giá trị thật đặt ở @layer base: :root (sáng) và các khối ghi đè. */
+  --shadow-card: var(--tino-shadow-card);
+  --shadow-ctl: var(--tino-shadow-ctl);
+  --shadow-pop: var(--tino-shadow-pop);
+  --shadow-btn: var(--tino-shadow-btn);
+  --shadow-hero-ring: var(--tino-shadow-hero-ring);
+  --shadow-frame-cur: var(--tino-shadow-frame-cur);
+  /* nền: bg-hero (khối chính), bg-frame-glow (vệt sáng góc khung nhân viên) */
+  --background-image-hero:
+    radial-gradient(110% 150% at 100% 0%, rgb(15 194 89 / 0.26), transparent 56%), linear-gradient(#0d1008, #0d1008);
+  --background-image-frame-glow: linear-gradient(transparent, transparent);
+  --background-image-auth-hero: radial-gradient(120% 85% at 65% 25%, #123d26 0%, #08170f 52%, #040b07 100%);
+  --ease-tino: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@layer base {
+  :root {
+    --tino-shadow-card:
+      0 0 0 1px rgb(16 24 40 / 0.05), 0 1px 2px rgb(16 24 40 / 0.04), 0 8px 20px -12px rgb(16 24 40 / 0.1);
+    --tino-shadow-ctl: 0 0 0 1px rgb(16 24 40 / 0.07), 0 1px 2px rgb(16 24 40 / 0.05);
+    --tino-shadow-pop: 0 0 0 1px rgb(16 24 40 / 0.06), 0 18px 44px -14px rgb(16 24 40 / 0.26);
+    --tino-shadow-btn: 0 1px 2px rgb(5 46 22 / 0.22), inset 0 1px 0 rgb(255 255 255 / 0.28);
+    --tino-shadow-hero-ring: 0 0 0 0 transparent;
+    --tino-shadow-frame-cur: 0 0 0 0 transparent;
+    color-scheme: light;
+    /* icon 2 lớp: độ đậm lớp nhạt (opacity-(--duo-o)) */
+    --duo-o: 0.32;
+
+    /* bố cục khung: dùng bằng utility, VD w-(--side-w), grid-cols-(--cols-kpi), p-(--page-pad) */
+    --side-w: 264px;
+    --side-el-w: 264px;
+    --side-pad: 14px 14px 16px;
+    --side-tx: 0;
+    --side-shadow: 0 0 0 0 transparent;
+    --scrim-o: 0;
+    --scrim-v: hidden;
+    --scrim-pe: none;
+    --nav-fs: 14px;
+    --nav-mh: 40px;
+    --nav-lh: 1.5;
+    --top-pad: 0 24px 0 14px;
+    --page-pad: 28px 32px 48px;
+    --frame-r: 24px 0 0 0;
+    --cols-hero: minmax(0, 1.45fr) minmax(0, 1fr);
+    --cols-split: minmax(0, 1.45fr) minmax(0, 1fr);
+    --cols-kpi: repeat(2, minmax(0, 1fr));
+    --cols-kpi4: repeat(4, minmax(0, 1fr));
+    --cols-2: repeat(2, minmax(0, 1fr));
+    --cols-legend: repeat(5, minmax(0, 1fr));
+    --cols-auth: minmax(0, 1fr) minmax(0, 1.05fr);
+    --cols-side: minmax(0, 1fr) 380px;
+    --cols-live: 300px minmax(0, 1fr) 320px;
+    --cols-geo: minmax(0, 1fr) 300px;
+  }
+
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --duo-o: 0.42;
+    --color-canvas: #090d0b;
+    --color-panel: #111815;
+    --color-panel-2: #161f1b;
+    --color-panel-3: #1c2621;
+    --color-line: #222c27;
+    --color-line-2: #33403a;
+    --color-line-strong: #5f6d66;
+    --color-focus-halo: rgb(61 220 132 / 0.24);
+    --color-ink: #e9f0ec;
+    --color-ink-2: #bcc8c1;
+    --color-ink-3: #93a099;
+    --color-ink-4: #6c7a73;
+    --color-brand-ink: #3ddc84;
+    --color-brand-50: rgb(15 194 89 / 0.1);
+    --color-brand-100: rgb(15 194 89 / 0.16);
+    --color-brand-200: rgb(15 194 89 / 0.32);
+    --color-ok: #4fd283;
+    --color-ok-bg: rgb(15 194 89 / 0.14);
+    --color-warn: #f2b552;
+    --color-warn-bg: rgb(229 158 11 / 0.14);
+    --color-warn-bar: #e9a82a;
+    --color-bad: #ff8a7e;
+    --color-bad-bg: rgb(217 45 32 / 0.17);
+    --color-bad-dot: #f0473a;
+    --color-info: #8bb1ff;
+    --color-info-bg: rgb(59 130 246 / 0.16);
+    --color-off: #93a099;
+    --color-off-bg: #1c2621;
+    --color-hue-green: #4fd283;
+    --color-hue-green-bg: rgb(15 194 89 / 0.14);
+    --color-hue-blue: #8bb1ff;
+    --color-hue-blue-bg: rgb(59 130 246 / 0.16);
+    --color-hue-violet: #b8a4ff;
+    --color-hue-violet-bg: rgb(150 120 255 / 0.16);
+    --color-hue-amber: #f2b552;
+    --color-hue-amber-bg: rgb(229 158 11 / 0.14);
+    --color-hue-red: #ff8a7e;
+    --color-hue-red-bg: rgb(229 72 77 / 0.16);
+    --color-hue-teal: #5eead4;
+    --color-hue-teal-bg: rgb(45 212 191 / 0.14);
+    --color-hue-slate: #bcc8c1;
+    --color-hue-slate-bg: rgb(148 161 154 / 0.14);
+    --color-nav-hover: #161f1b;
+    --color-tip: #e9f0ec;
+    --color-tip-fg: #0d1008;
+    --color-adm: #060a08;
+    --color-frame-bg: #111815;
+    --color-frame-ink: #e9f0ec;
+    --color-frame-ink-2: #bcc8c1;
+    --color-frame-ink-3: #93a099;
+    --color-frame-ctl: #090d0b;
+    --color-frame-hover: #161f1b;
+    --color-frame-n-bg: #1c2621;
+    --color-frame-div: #33403a;
+    --color-frame-kbd: #111815;
+    --color-frame-tip: #e9f0ec;
+    --color-frame-tip-fg: #0d1008;
+    --color-scrim: rgb(0 0 0 / 0.6);
+    --tino-shadow-card: 0 0 0 1px #222c27;
+    --tino-shadow-ctl: 0 0 0 1px #33403a;
+    --tino-shadow-pop: 0 0 0 1px #33403a, 0 18px 44px -12px rgb(0 0 0 / 0.6);
+    --tino-shadow-hero-ring: 0 0 0 1px #222c27;
+    --background-image-hero:
+      radial-gradient(110% 150% at 100% 0%, rgb(15 194 89 / 0.2), transparent 56%), linear-gradient(#111815, #111815);
+  }
+
+  [data-corner="soft"] {
+    --radius-ctl: 10px;
+    --radius-card: 14px;
+    --radius-tile: 10px;
+    --radius-nav: 8px;
+  }
+
+  /* Khu nhân viên: khung nền mực + neon, ở cả sáng và tối (nền lấy --color-adm của theme đang bật). */
+  [data-area="admin"] {
+    --color-frame-bg: var(--color-adm);
+    --color-frame-ink: #ffffff;
+    --color-frame-ink-2: var(--color-adm-text);
+    --color-frame-ink-3: var(--color-adm-muted);
+    --color-frame-ctl: rgb(255 255 255 / 0.08);
+    --color-frame-hover: var(--color-adm-hover);
+    --color-frame-cur-bg: var(--color-adm-cur);
+    --color-frame-cur-fg: #ffffff;
+    --color-frame-cur-ic: #34e27c;
+    --color-frame-cur-chip: rgb(255 255 255 / 0.12);
+    --color-frame-n-bg: rgb(255 255 255 / 0.12);
+    --color-frame-div: rgb(255 255 255 / 0.28);
+    --color-frame-kbd: rgb(255 255 255 / 0.1);
+    --color-frame-av-bg: #34e27c;
+    --color-frame-av-fg: #052e16;
+    --color-frame-tip: #ffffff;
+    --color-frame-tip-fg: #0d1008;
+    --tino-shadow-frame-cur: inset 0 0 0 1px rgb(52 226 124 / 0.22);
+    --background-image-frame-glow: radial-gradient(120% 50% at 0% 0%, rgb(15 194 89 / 0.16), transparent 60%);
+  }
+
+  [data-hero="mint"]:not([data-theme="dark"]) {
+    --color-hero-ink: #0d1008;
+    --color-hero-ink-2: #465160;
+    --color-hero-line: rgb(13 16 8 / 0.08);
+    --color-hero-chip: rgb(255 255 255 / 0.75);
+    --color-hero-stroke: #0ca94e;
+    --color-hero-accent: #0a803b;
+    --color-hero-dot-ring: rgb(12 169 78 / 0.22);
+    --color-hero-tip: #0f172a;
+    --color-hero-tip-fg: #ffffff;
+    --color-hero-tip-fg-2: #b6c0cc;
+    --tino-shadow-hero-ring: 0 0 0 1px #c3f4d7;
+    --background-image-hero:
+      radial-gradient(90% 130% at 100% 0%, rgb(52 226 124 / 0.34), transparent 60%),
+      linear-gradient(135deg, #e1faeb, #f5fdf9);
+  }
+
+  /* Thanh bên thu gọn: chỉ từ 1025 px (Sếp 10/12); dưới đó thanh bên là ngăn kéo. */
+  @media (width >= 1025px) {
+    [data-mini="1"] {
+      --side-w: 84px;
+      --side-el-w: 84px;
+      --side-pad: 14px 8px 16px;
+      --nav-fs: 10.5px;
+      --nav-mh: 54px;
+      --nav-lh: 1.25;
+    }
+  }
+  @media (width <= 1240px) {
+    :root {
+      --cols-live: minmax(0, 1fr);
+      --cols-geo: minmax(0, 1fr) 280px;
+      --cols-hero: minmax(0, 1fr);
+      --cols-kpi: repeat(4, minmax(0, 1fr));
+    }
+    :root[data-mini="1"] {
+      --cols-hero: minmax(0, 1.45fr) minmax(0, 1fr);
+      --cols-kpi: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (width <= 1100px) {
+    :root,
+    :root[data-mini="1"] {
+      --cols-hero: minmax(0, 1fr);
+      --cols-kpi: repeat(4, minmax(0, 1fr));
+      --cols-split: minmax(0, 1fr);
+    }
+  }
+  @media (width <= 1024px) {
+    :root,
+    :root[data-mini="1"] {
+      --side-w: 0px;
+      --side-el-w: min(300px, 86vw);
+      --side-tx: -100%;
+      --top-pad: 0 16px;
+      --page-pad: 22px 20px 40px;
+      --frame-r: 20px 20px 0 0;
+      --cols-auth: minmax(0, 1fr);
+      --cols-side: minmax(0, 1fr);
+    }
+    :root[data-nav="open"] {
+      --side-tx: 0;
+      --scrim-o: 1;
+      --scrim-v: visible;
+      --scrim-pe: auto;
+      --side-shadow: 24px 0 48px -24px rgb(13 16 8 / 0.4);
+    }
+  }
+  @media (width <= 900px) {
+    :root,
+    :root[data-mini="1"] {
+      --cols-kpi: repeat(2, minmax(0, 1fr));
+      --cols-kpi4: repeat(2, minmax(0, 1fr));
+      --cols-legend: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (width <= 767px) {
+    :root,
+    :root[data-mini="1"] {
+      --top-pad: 0 12px;
+      --page-pad: 18px 14px 32px;
+      --cols-2: minmax(0, 1fr);
+      --cols-geo: minmax(0, 1fr);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Viền focus chỉ cho bàn phím (2.7.0, focus-modality.ts): sau cú bấm chuột/chạm, phím không dời focus (Shift, cuộn
+   trang) không làm hiện viền ở phần tử vừa bấm; bàn phím dời focus thì thuộc tính bị bỏ và viền hiện lại. Ô nhập chữ
+   giữ viền (người dùng cần thấy ô đang gõ). Ngoài @layer để thắng lớp utilities (FOCUS_RING) và luật :focus-visible
+   trong @layer base của app. Tắt bằng outline-style (không chuyển tiếp): đổi outline-color sẽ để viền loé màu chữ rồi
+   mờ dần theo transition-colors. */
+:root[data-modality="pointer"] :focus-visible:not(input, textarea, select, [contenteditable]) {
+  outline-style: none;
+}

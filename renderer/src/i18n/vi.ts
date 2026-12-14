@@ -1,0 +1,30 @@
+// Chữ của renderer, tiếng Việt (ngôn ngữ mặc định). Chữ từ máy chủ (nhãn cột, tiêu đề trang…) không ở đây.
+export const vi = {
+  loading: "Đang tải",
+  notFoundTitle: "Không tìm thấy trang",
+  notFoundText: "Đường dẫn không đúng, hoặc bản ghi đã bị xoá.",
+  forbiddenTitle: "Không có quyền",
+  forbiddenText: "Tài khoản của bạn không được mở trang này.",
+  serverErrorTitle: "Không tải được dữ liệu",
+  serverErrorText: "Máy chủ đang gặp lỗi. Thử lại sau ít phút.",
+  networkErrorTitle: "Mất kết nối",
+  networkErrorText: "Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.",
+  badResponseText: "Máy chủ trả về dữ liệu không đọc được.",
+  throttledTitle: "Thao tác quá nhiều lần",
+  retryAfterSeconds: (n: number) => `Thử lại sau ${n} giây.`,
+  retryAfterMinutes: (n: number) => `Thử lại sau ${n} phút.`,
+  retryLater: "Thử lại sau ít phút.",
+  schemaMismatchTitle: "Renderer và panel không cùng phiên bản",
+  schemaMismatch: (renderer: number, panel: string) => `Renderer dựng cho schema ${renderer}, panel gửi schema ${panel}.`,
+  sessionRefreshed: "Phiên vừa được làm mới, bấm lại để gửi.",
+  unsupported: (type: string) => `Loại "${type}" chưa hỗ trợ`,
+  backToDashboard: "Về trang tổng quan",
+  loginTitle: "Đăng nhập",
+  loginEmail: "Email",
+  loginPassword: "Mật khẩu",
+  loginRemember: "Ghi nhớ đăng nhập",
+  loginSubmit: "Đăng nhập",
+  loginFailed: "Không đăng nhập được. Kiểm tra email và mật khẩu rồi thử lại.",
+};
+
+export type Text = typeof vi;

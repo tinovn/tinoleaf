@@ -1,0 +1,28 @@
+// Same strict flags as tino-design-system (tsconfig.base.json), so the copied src/tino-ui type-checks as is.
+// @schema points at the language-neutral contract schema/v1 (read only: types.gen.ts is generated).
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["vite/client", "node"],
+    "paths": {
+      "@schema/*": ["../schema/v1/*"]
+    }
+  },
+  "include": ["src", "dev", "vite.config.ts", "../schema/v1/types.gen.ts"]
+}

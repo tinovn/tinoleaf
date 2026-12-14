@@ -1,0 +1,17 @@
+/* tino-ui 2.11.3 (424e9ec). Không sửa tay: chạy sync */
+/* Font tự host của Tino v2 (SIL OFL 1.1, xem fonts/OFL-*.txt). Bản variable, bộ chữ latin + latin-ext +
+   tiếng Việt. Đường dẫn tương đối: tệp này và thư mục fonts/ luôn đi cùng nhau trong bản chép. */
+@font-face {
+  font-family: "Inter";
+  src: url("./fonts/inter-latin-latin-ext-vietnamese.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("./fonts/jetbrains-mono-latin-latin-ext-vietnamese.woff2") format("woff2");
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+}

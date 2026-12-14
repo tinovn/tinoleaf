@@ -1,0 +1,151 @@
+// History API router of the panel (5 routes, no react-router). The panel prefix comes from Boot.panel.path.
+// Routes and page ids: schema/v1/http-contract.md §2. Segments starting with "_" belong to the API.
+import { useMemo, useSyncExternalStore } from "react";
+
+export type Route =
+  | { name: "login" }
+  | { name: "dashboard" }
+  | { name: "list"; resource: string }
+  | { name: "create"; resource: string }
+  | { name: "edit"; resource: string; key: string }
+  | { name: "not-found" };
+
+/** "/admin/" → "/admin"; "/" → "" (panel at the site root). */
+export const normalizeBase = (base: string): string => base.replace(/\/+$/, "");
+
+const decode = (segment: string): string | null => {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return null;
+  }
+};
+
+export function parseRoute(pathname: string, rawBase: string): Route {
+  const base = normalizeBase(rawBase);
+  if (pathname !== base && !pathname.startsWith(`${base}/`)) return { name: "not-found" };
+  const rest = pathname.slice(base.length).replace(/^\//, "").replace(/\/$/, "");
+  if (rest === "") return { name: "dashboard" };
+  const parts = rest.split("/").map(decode);
+  if (parts.some((p) => p === null || p === "" || p.startsWith("_"))) return { name: "not-found" };
+  const [first, second, third] = parts as string[];
+  if (parts.length === 1) return first === "login" ? { name: "login" } : { name: "list", resource: first! };
+  if (first === "login") return { name: "not-found" };
+  if (parts.length === 2 && second === "create") return { name: "create", resource: first! };
+  if (parts.length === 3 && third === "edit") return { name: "edit", resource: first!, key: second! };
+  return { name: "not-found" };
+}
+
+/** Page id sent to `_schema?page=`; null for routes that do not load a schema. */
+export function pageIdOf(route: Route): string | null {
+  switch (route.name) {
+    case "dashboard":
+      return "";
+    case "list":
+      return route.resource;
+    case "create":
+      return `${route.resource}/create`;
+    case "edit":
+      return `${route.resource}/${route.key}/edit`;
+    default:
+      return null;
+  }
+}
+
+/** URL of a page id (NavItem.page, ActionResult.redirect). */
+export function pageHref(rawBase: string, pageId: string): string {
+  const base = normalizeBase(rawBase);
+  if (pageId === "") return base || "/";
+  return `${base}/${pageId.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+const ORIGIN = "http://tinoleaf.invalid";
+
+/**
+ * `next` after sign-in: only a path inside the panel (not the login page itself), else null.
+ * Rejects other origins, "//host", backslashes and paths that leave the panel after normalising "..".
+ */
+export function safeNext(next: string | null | undefined, rawBase: string): string | null {
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) return null;
+  let url: URL;
+  try {
+    url = new URL(next, ORIGIN);
+  } catch {
+    return null;
+  }
+  const base = normalizeBase(rawBase);
+  if (url.origin !== ORIGIN) return null;
+  const inPanel = base === "" || url.pathname === base || url.pathname.startsWith(`${base}/`);
+  if (!inPanel || parseRoute(url.pathname, base).name === "login") return null;
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+export function loginHref(rawBase: string, next?: string | null): string {
+  const login = `${normalizeBase(rawBase)}/login`;
+  const target = safeNext(next, rawBase);
+  return target ? `${login}?next=${encodeURIComponent(target)}` : login;
+}
+
+export interface Router {
+  /** pathname + search of the current URL. */
+  current(): string;
+  subscribe(onChange: () => void): () => void;
+  navigate(href: string, options?: { replace?: boolean }): void;
+  /** Full page load (used when the signed-in user changed). */
+  reload(): void;
+}
+
+const URL_EVENT = "tinoleaf:navigate";
+// tino-ui writes the query string itself when no adapter is given; listen to it too.
+const TINO_UI_URL_EVENT = "tino-ui:urlchange";
+
+export function createRouter(win: Window = window): Router {
+  return {
+    current: () => `${win.location.pathname}${win.location.search}`,
+    subscribe(onChange) {
+      win.addEventListener("popstate", onChange);
+      win.addEventListener(URL_EVENT, onChange);
+      win.addEventListener(TINO_UI_URL_EVENT, onChange);
+      return () => {
+        win.removeEventListener("popstate", onChange);
+        win.removeEventListener(URL_EVENT, onChange);
+        win.removeEventListener(TINO_UI_URL_EVENT, onChange);
+      };
+    },
+    navigate(href, options) {
+      const url = new URL(href, win.location.href);
+      if (url.origin !== win.location.origin) {
+        win.location.assign(url.href);
+        return;
+      }
+      const target = `${url.pathname}${url.search}${url.hash}`;
+      const samePage = url.pathname === win.location.pathname;
+      if (options?.replace) win.history.replaceState(null, "", target);
+      else win.history.pushState(null, "", target);
+      win.dispatchEvent(new Event(URL_EVENT));
+      if (!samePage && !options?.replace) win.scrollTo(0, 0);
+    },
+    reload: () => win.location.reload(),
+  };
+}
+
+/** 401 anywhere: open the login page and remember the current page for `next` (nothing when already there). */
+export function goToLogin(router: Router, rawBase: string): void {
+  const current = router.current();
+  if (parseRoute(new URL(current, ORIGIN).pathname, rawBase).name === "login") return;
+  router.navigate(loginHref(rawBase, current), { replace: true });
+}
+
+export interface Location {
+  pathname: string;
+  search: string;
+  params: URLSearchParams;
+}
+
+export function useLocation(router: Router): Location {
+  const current = useSyncExternalStore(router.subscribe, router.current, router.current);
+  return useMemo(() => {
+    const url = new URL(current, ORIGIN);
+    return { pathname: url.pathname, search: url.search, params: url.searchParams };
+  }, [current]);
+}

@@ -1,0 +1,286 @@
+#!/usr/bin/env node
+// Fixture server: answers like a Tinoleaf server (schema/v1/http-contract.md) from schema/v1/fixtures, so the
+// renderer runs without the Rust side. Node standard library only.
+//   node dev/fixture-server.mjs [--port 47601] [--dist dist]
+// Serves the HTML shell (data-boot), the built bundle under /vendor/tinoleaf/, and the JSON endpoints, with
+// the same security headers and CSP as a real server (§7). Sign in with any email and the password "password".
+// State (session, product rows) lives in memory and resets on restart. Not for production.
+import { randomBytes } from "node:crypto";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import { extname, join, normalize, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = fileURLToPath(new URL(".", import.meta.url));
+const fixturesDir = resolve(here, "../../schema/v1/fixtures");
+
+function arg(name, fallback) {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
+}
+
+export const CSP =
+  "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; " +
+  "font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
+
+const MIME = {
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".woff2": "font/woff2",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".txt": "text/plain; charset=utf-8",
+};
+
+export function loadFixtures(dir = fixturesDir) {
+  const out = {};
+  for (const name of readdirSync(dir)) {
+    if (name.endsWith(".json")) out[name.slice(0, -5)] = JSON.parse(readFileSync(join(dir, name), "utf8"));
+  }
+  return out;
+}
+
+const fold = (s) =>
+  String(s ?? "")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[đĐ]/g, "d")
+    .toLowerCase();
+
+const escapeAttr = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+function parseCookies(header = "") {
+  const out = {};
+  for (const part of header.split(";")) {
+    const eq = part.indexOf("=");
+    if (eq > 0) out[part.slice(0, eq).trim()] = decodeURIComponent(part.slice(eq + 1).trim());
+  }
+  return out;
+}
+
+async function readBody(req) {
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  if (!chunks.length) return undefined;
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    return null;
+  }
+}
+
+/** Creates the request handler. `dist` is the built renderer (vite build) served under /vendor/tinoleaf/. */
+export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
+  const boot = fixtures["boot.shop"];
+  const base = boot.panel.path;
+  const sessions = new Set();
+  let products = structuredClone(fixtures["rows.shop-products"].data);
+  let nextKey = 100;
+
+  const pages = {
+    "": fixtures["page.shop-dashboard"],
+    products: fixtures["page.shop-products-list"],
+    "products/create": fixtures["page.shop-products-create"],
+  };
+  const widgetData = {};
+  for (const widget of fixtures["page.shop-dashboard"].widgets ?? []) {
+    widgetData[widget.id] = widget.type === "stats" ? fixtures["stats-data.shop"] : fixtures["table-widget-data.shop-orders"];
+  }
+
+  function securityHeaders(res) {
+    res.setHeader("Content-Security-Policy", CSP);
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "same-origin");
+  }
+
+  function send(res, status, body, headers = {}) {
+    for (const [k, v] of Object.entries(headers)) res.setHeader(k, v);
+    if (body === undefined) {
+      res.writeHead(status).end();
+      return;
+    }
+    res.setHeader("Content-Type", "application/json");
+    res.setHeader("Cache-Control", "no-store");
+    res.writeHead(status).end(JSON.stringify(body));
+  }
+
+  const error = (res, status, message, headers) => send(res, status, { message }, headers);
+
+  function serveAsset(res, rel) {
+    if (!dist) return error(res, 404, "Not Found");
+    const root = resolve(dist);
+    const file = normalize(join(root, rel));
+    if (!file.startsWith(root + sep) || !existsSync(file) || !statSync(file).isFile()) return error(res, 404, "Not Found");
+    res.setHeader("Content-Type", MIME[extname(file)] ?? "application/octet-stream");
+    res.writeHead(200).end(readFileSync(file));
+  }
+
+  function shell(res) {
+    const html =
+      `<!DOCTYPE html>\n<html lang="${boot.panel.locale}">\n<head>\n<meta charset="utf-8">\n` +
+      `<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${escapeAttr(boot.panel.brand.name)}</title>\n` +
+      `<link rel="stylesheet" href="/vendor/tinoleaf/tinoleaf.css?id=fixture">\n` +
+      `<script type="module" src="/vendor/tinoleaf/tinoleaf.js?id=fixture"></script>\n</head>\n` +
+      `<body><div id="tinoleaf" data-boot="${escapeAttr(JSON.stringify(boot))}"></div></body>\n</html>\n`;
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.writeHead(200).end(html);
+  }
+
+  function listRows(url) {
+    const q = fold(url.searchParams.get("q")?.trim());
+    let rows = q ? products.filter((r) => fold(r.name).includes(q) || fold(r.sku).includes(q)) : products.slice();
+    const visible = url.searchParams.get("filter[visible]");
+    if (visible === "true" || visible === "false") rows = rows.filter((r) => String(r.visible) === visible);
+    const sort = url.searchParams.get("sort") ?? "name";
+    const dir = url.searchParams.get("dir") === "desc" ? -1 : 1;
+    rows.sort((a, b) => (a[sort] > b[sort] ? dir : a[sort] < b[sort] ? -dir : 0));
+    const perPage = [10, 25, 50, 100].includes(Number(url.searchParams.get("per_page")))
+      ? Number(url.searchParams.get("per_page"))
+      : 25;
+    const lastPage = Math.max(1, Math.ceil(rows.length / perPage));
+    const page = Math.min(Math.max(1, Number(url.searchParams.get("page")) || 1), lastPage);
+    const data = rows.slice((page - 1) * perPage, page * perPage);
+    const from = data.length ? (page - 1) * perPage + 1 : null;
+    return {
+      current_page: page,
+      data,
+      from,
+      to: from === null ? null : from + data.length - 1,
+      last_page: lastPage,
+      per_page: perPage,
+      total: rows.length,
+    };
+  }
+
+  async function api(req, res, url, rest) {
+    const method = req.method ?? "GET";
+    const cookies = parseCookies(req.headers.cookie);
+    const signedIn = sessions.has(cookies.tinoleaf_fixture_session);
+
+    // Like the framework: renew XSRF-TOKEN on every response; writes need the header unless same-origin.
+    const token = cookies["XSRF-TOKEN"] ?? randomBytes(16).toString("hex");
+    res.setHeader("Set-Cookie", [`XSRF-TOKEN=${encodeURIComponent(token)}; Path=/; SameSite=Lax`]);
+    if (method !== "GET" && req.headers["sec-fetch-site"] !== "same-origin" && req.headers["x-xsrf-token"] !== token) {
+      return error(res, 403, "CSRF token mismatch.", { "X-CSRF-Error": "token-mismatch" });
+    }
+
+    if (rest === "_login" && method === "POST") {
+      const body = await readBody(req);
+      if (!body || body.password !== "password") return send(res, 422, fixtures["validation-error.login"]);
+      const id = randomBytes(16).toString("hex");
+      sessions.add(id);
+      res.setHeader("Set-Cookie", [
+        `XSRF-TOKEN=${encodeURIComponent(randomBytes(16).toString("hex"))}; Path=/; SameSite=Lax`,
+        `tinoleaf_fixture_session=${id}; Path=/; HttpOnly; SameSite=Lax`,
+      ]);
+      return send(res, 204);
+    }
+    if (rest === "_logout" && method === "POST") {
+      sessions.delete(cookies.tinoleaf_fixture_session);
+      res.setHeader("Set-Cookie", ["tinoleaf_fixture_session=; Path=/; Max-Age=0"]);
+      return send(res, 204);
+    }
+    if (!signedIn) return send(res, 401, fixtures["error.unauthenticated"]);
+
+    const parts = rest.split("/").map(decodeURIComponent);
+    const [endpoint, resource, third, fourth] = parts;
+
+    if (endpoint === "_me" && method === "GET") return send(res, 200, fixtures["me.admin"]);
+    if (endpoint === "_schema" && method === "GET") {
+      const page = url.searchParams.get("page") ?? "";
+      const edit = /^products\/([^/]+)\/edit$/.exec(page);
+      if (edit) {
+        if (!products.some((r) => r._key === edit[1])) return error(res, 404, "Not Found");
+        const doc = structuredClone(fixtures["page.shop-products-edit"]);
+        doc.page.record_key = edit[1];
+        return send(res, 200, doc);
+      }
+      return pages[page] ? send(res, 200, pages[page]) : error(res, 404, "Not Found");
+    }
+    if (endpoint === "_widgets" && method === "GET") {
+      return widgetData[resource] ? send(res, 200, widgetData[resource]) : error(res, 404, "Not Found");
+    }
+    if (resource !== "products") return error(res, 404, "Not Found");
+
+    if (endpoint === "_rows" && method === "GET" && parts.length === 2) {
+      if ((url.searchParams.get("q") ?? "").length > 100) return send(res, 422, { message: "q", errors: { q: ["q"] } });
+      return send(res, 200, listRows(url));
+    }
+    if (endpoint === "_options" && method === "GET" && parts.length === 3) {
+      const q = fold(url.searchParams.get("q"));
+      const data = fixtures["options.shop-categories"].data.filter((c) => fold(c.label).includes(q));
+      return send(res, 200, { data: data.slice(0, 50) });
+    }
+    if (endpoint === "_action" && method === "POST" && third === "bulk_delete" && parts.length === 3) {
+      const body = await readBody(req);
+      const ids = Array.isArray(body?.ids) ? body.ids.map(String) : [];
+      if (ids.length < 1 || ids.length > 100) return send(res, 422, { message: "ids", errors: { ids: ["ids"] } });
+      products = products.filter((r) => !ids.includes(r._key) || !r._can.delete);
+      return send(res, 200, fixtures["action-result.bulk-delete"]);
+    }
+    if (endpoint === "_records") {
+      const key = third;
+      const row = key === undefined ? undefined : products.find((r) => r._key === key);
+      if (method === "POST" && parts.length === 2) {
+        const body = await readBody(req);
+        if (!body || typeof body.name !== "string" || body.name.trim() === "" || body.name.length > 120) {
+          return send(res, 422, fixtures["validation-error.product"]);
+        }
+        const created = { _key: String(nextKey++), _can: { update: true, delete: true }, "category.name": null, ...body };
+        products.push(created);
+        return send(res, 201, { key: created._key });
+      }
+      if (parts.length !== 3 || fourth !== undefined) return error(res, 404, "Not Found");
+      if (!row) return error(res, 404, "Not Found");
+      if (method === "GET") {
+        const record = structuredClone(fixtures["record.shop-product"]);
+        record.key = row._key;
+        record.can = row._can;
+        return send(res, 200, record);
+      }
+      if (method === "PATCH") {
+        const body = await readBody(req);
+        if (!row._can.update) return error(res, 403, "This action is unauthorized.");
+        if (body && typeof body.name === "string" && body.name.trim() === "") {
+          return send(res, 422, fixtures["validation-error.product"]);
+        }
+        Object.assign(row, body ?? {});
+        return send(res, 200, { key: row._key });
+      }
+      if (method === "DELETE") {
+        if (!row._can.delete) return error(res, 403, "This action is unauthorized.");
+        products = products.filter((r) => r !== row);
+        return send(res, 204);
+      }
+    }
+    return error(res, 404, "Not Found");
+  }
+
+  return async function handle(req, res) {
+    const url = new URL(req.url ?? "/", "http://fixture.invalid");
+    const path = url.pathname;
+    if (path.startsWith("/vendor/tinoleaf/")) return serveAsset(res, path.slice("/vendor/tinoleaf/".length));
+    if (path !== base && !path.startsWith(`${base}/`)) return error(res, 404, "Not Found");
+    securityHeaders(res);
+    const rest = path.slice(base.length).replace(/^\/+/, "");
+    if (rest.startsWith("_")) return api(req, res, url, rest);
+    if (req.method !== "GET" && req.method !== "HEAD") return error(res, 405, "Method Not Allowed");
+    return shell(res);
+  };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const port = Number(arg("port", process.env.FIXTURE_PORT ?? 47601));
+  const dist = resolve(here, "..", arg("dist", "dist"));
+  const handler = createFixtureHandler({ dist });
+  createServer((req, res) => {
+    handler(req, res).catch((err) => {
+      console.error(err);
+      if (!res.headersSent) res.writeHead(500, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ message: "Server Error" }));
+    });
+  }).listen(port, "127.0.0.1", () => {
+    console.log(`fixture server: http://127.0.0.1:${port}/admin (bundle from ${dist})`);
+  });
+}
