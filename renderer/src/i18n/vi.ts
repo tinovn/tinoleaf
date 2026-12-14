@@ -27,7 +27,7 @@ export const vi = {
   loginFailed: "Không đăng nhập được. Kiểm tra email và mật khẩu rồi thử lại.",
   // Trang danh sách
   listCreate: (singular: string) => `Tạo ${singular}`,
-  listSearch: (columns: string[]) => `Tìm ${columns.join(" hoặc ")}`,
+  listSearch: (columns: string[]) => `Tìm ${columns.join(" hoặc ")}, không cần dấu`,
   listFilters: (label: string) => `Bộ lọc ${label}`,
   listCaption: (label: string) => `Danh sách ${label}`,
   listTotal: (count: string, label: string) => `${count} ${label}`,
@@ -90,6 +90,10 @@ export const vi = {
   // Ô tiền: tên đọc cho trình đọc màn hình, kèm đơn vị
   moneyLabel: (label: string, currency: string) =>
     `${label}, đơn vị ${currency === "VND" ? "đồng" : currency}`,
+  // Ngôn ngữ: tên mỗi thứ tiếng viết bằng chính thứ tiếng đó
+  langGroup: "Ngôn ngữ",
+  langVi: "Tiếng Việt",
+  langEn: "English",
 };
 
 export type Text = typeof vi;

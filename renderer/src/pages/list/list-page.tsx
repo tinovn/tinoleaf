@@ -15,7 +15,7 @@ import {
 import { ConfirmDelete, type DeleteTarget } from "../../actions/confirm-delete";
 import { redirectHref } from "../../actions/run-bulk-delete";
 import { queryKeys, useApi } from "../../api/queries";
-import { useText } from "../../i18n";
+import { useLocale, useText } from "../../i18n";
 import { formatNumber } from "../../format";
 import { tableColumns } from "../../nodes/columns";
 import { UnsupportedNode } from "../../nodes/unsupported-node";
@@ -34,7 +34,8 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   const api = useApi();
   const { navigate } = useTinoLink();
   const router = useRouter();
-  const { locale, timezone, path } = page.panel;
+  const locale = useLocale();
+  const { timezone, path } = page.panel;
   const resource = page.page.resource ?? { slug: "", label: page.page.title, singular_label: page.page.title };
   const can = page.page.can;
 

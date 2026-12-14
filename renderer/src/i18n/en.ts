@@ -28,7 +28,7 @@ export const en: Text = {
   loginSubmit: "Sign in",
   loginFailed: "Could not sign in. Check the email and password and try again.",
   listCreate: (singular) => `Create ${singular}`,
-  listSearch: (columns) => `Search ${columns.join(" or ")}`,
+  listSearch: (columns) => `Search ${columns.join(" or ")}, accents optional`,
   listFilters: (label) => `${label} filters`,
   listCaption: (label) => `${label} list`,
   listTotal: (count, label) => `${count} ${label}`,
@@ -84,4 +84,7 @@ export const en: Text = {
   widgetEmpty: "No data yet",
   widgetFailed: "Could not load the figures",
   moneyLabel: (label, currency) => `${label}, in ${currency === "VND" ? "Vietnamese dong" : currency}`,
+  langGroup: "Language",
+  langVi: "Tiếng Việt",
+  langEn: "English",
 };

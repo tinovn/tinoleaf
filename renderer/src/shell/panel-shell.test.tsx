@@ -13,6 +13,7 @@ const meForbidden: Route = (req) =>
 afterEach(() => {
   window.localStorage.clear();
   delete document.documentElement.dataset.theme;
+  document.documentElement.lang = "";
 });
 
 describe("panel frame", () => {
@@ -41,6 +42,23 @@ describe("panel frame", () => {
     await user.click(await screen.findByRole("button", { name: "Chuyển sang giao diện tối" }));
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(window.localStorage.getItem("tinoleaf.theme")).toBe("dark");
+  });
+
+  it("switches to English from the account menu without reload, and keeps it after reload", async () => {
+    const user = userEvent.setup();
+    const first = renderPanel("/admin/products");
+    await user.click(await screen.findByRole("button", { name: /Tài khoản/ }));
+    await user.click(screen.getByRole("menuitemradio", { name: "English" }));
+    expect(await screen.findByRole("button", { name: "Switch to dark theme" })).toBeTruthy();
+    expect(screen.getByRole("searchbox").getAttribute("placeholder")).toContain("accents optional");
+    expect(document.documentElement.lang).toBe("en");
+    expect(window.localStorage.getItem("tinoleaf.locale")).toBe("en");
+    expect(first.sent("GET", "_schema")).toHaveLength(1);
+    first.unmount();
+
+    renderPanel("/admin/products");
+    expect(await screen.findByRole("button", { name: "Switch to dark theme" })).toBeTruthy();
+    expect(document.documentElement.lang).toBe("en");
   });
 
   it("_me 403: the no-access page with sign-out, without menu or server text", async () => {
