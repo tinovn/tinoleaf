@@ -1,0 +1,108 @@
+use std::marker::PhantomData;
+use std::sync::Arc;
+
+use laravel::db::col;
+use laravel::model::Model;
+use serde_json::Value;
+
+use super::{DashboardWidget, ErasedWidget, WidgetBase};
+use crate::column::ColumnSpec;
+use crate::http::rows::project;
+use crate::panel::Panel;
+use crate::resource::{BoxFuture, Resource};
+use crate::schema::{self, TableWidgetData, WidgetKind, WidgetSpan};
+use crate::search::qualified;
+use crate::table::Table;
+
+/// The latest records of resource `R`, newest first, with a link to the full list:
+///
+/// ```ignore
+/// TableWidget::<OrderResource>::latest("don-moi-nhat", 5)
+///     .title("Đơn mới nhất")
+///     .columns(|table| table.column(TextColumn::make(Order::code)).column(MoneyColumn::make(Order::total)))
+/// ```
+///
+/// Rows come through `R::query(user)`; the widget shows only to users with `R::can_view_any`.
+pub struct TableWidget<R: Resource> {
+    base: WidgetBase<R::User>,
+    limit: u64,
+    columns: Vec<ColumnSpec>,
+    resource: PhantomData<fn() -> R>,
+}
+
+impl<R: Resource> TableWidget<R> {
+    /// The `limit` newest records (by key). `id` names the widget in `_widgets/{id}`.
+    pub fn latest(id: &str, limit: u64) -> Self {
+        Self {
+            base: WidgetBase::new(id),
+            limit,
+            columns: Vec::new(),
+            resource: PhantomData,
+        }
+    }
+
+    /// The columns, built like the columns of the resource's table.
+    #[must_use]
+    pub fn columns(mut self, columns: impl FnOnce(Table<R::Model>) -> Table<R::Model>) -> Self {
+        self.columns = columns(Table::new()).into_spec().columns;
+        self
+    }
+
+    /// Heading shown above the widget.
+    #[must_use]
+    pub fn title(mut self, title: impl Into<String>) -> Self {
+        self.base.title = Some(title.into());
+        self
+    }
+
+    /// Width on the dashboard: `full`, `main` (two thirds) or `side` (one third).
+    #[must_use]
+    pub fn span(mut self, span: WidgetSpan) -> Self {
+        self.base.span = Some(span);
+        self
+    }
+
+    /// Who may see the widget, besides the panel's `access` and the resource's `view_any`.
+    #[must_use]
+    pub fn can_view(mut self, can_view: fn(&R::User) -> bool) -> Self {
+        self.base.can_view = Some(can_view);
+        self
+    }
+}
+
+impl<R: Resource> From<TableWidget<R>> for DashboardWidget<R::User> {
+    fn from(widget: TableWidget<R>) -> Self {
+        Self(Arc::new(widget))
+    }
+}
+
+impl<R: Resource> ErasedWidget<R::User> for TableWidget<R> {
+    fn id(&self) -> &str {
+        &self.base.id
+    }
+
+    fn schema(&self) -> schema::Widget {
+        self.base.schema(WidgetKind::Table {
+            resource: R::SLUG.to_owned(),
+            columns: self.columns.iter().map(|column| column.schema.clone()).collect(),
+        })
+    }
+
+    fn visible(&self, user: &R::User) -> bool {
+        self.base.allows(user) && R::can_view_any(user)
+    }
+
+    fn resource(&self) -> Option<&'static str> {
+        Some(R::SLUG)
+    }
+
+    fn data<'a>(&'a self, panel: &'a Panel<R::User>, user: Arc<R::User>) -> BoxFuture<'a, laravel::Result<Value>> {
+        Box::pin(async move {
+            let meta = <R::Model as Model>::META;
+            let key = col(qualified(meta.table, meta.key.name()));
+            let models = R::query(&user).order_by(key.desc()).limit(self.limit).get().await?;
+            let data = project::<R>(panel, &user, &self.columns, &models).await?;
+            Ok(serde_json::to_value(TableWidgetData { data })?)
+        })
+    }
+}

@@ -297,6 +297,23 @@ impl Resource for CategoryResource {
     }
 }
 
+/// Products the user may see, with a fixed trend.
+async fn product_count(context: WidgetContext<User>) -> laravel::Result<StatValue> {
+    let count = ProductResource::query(&context.user).count().await?;
+    Ok(StatValue::new(count).trend(12.14))
+}
+
+async fn price_total(context: WidgetContext<User>) -> laravel::Result<StatValue> {
+    let prices = ProductResource::query(&context.user).pluck(Product::price).await?;
+    Ok(prices.iter().sum::<i64>().into())
+}
+
+/// Fails with an SQL error, which must not reach the browser.
+async fn broken(_: WidgetContext<User>) -> laravel::Result<StatValue> {
+    let count = laravel::db::table("bang_khong_co").count().await?;
+    Ok(count.into())
+}
+
 pub fn panel() -> Panel<User> {
     Panel::make("admin")
         .brand("Tiệm bánh Lá")
@@ -305,6 +322,34 @@ pub fn panel() -> Panel<User> {
         .navigation_group("Hàng hoá")
         .resource::<ProductResource>()
         .resource::<CategoryResource>()
+        .widget(
+            StatsWidget::make("tong-quan")
+                .stat(Stat::number("Sản phẩm", product_count).icon(Icon::Cube))
+                .stat(Stat::money("Tổng giá", price_total).description("mọi sản phẩm")),
+        )
+        .widget(
+            StatsWidget::make("chi-quan-tri")
+                .title("Chỉ quản trị")
+                .can_view(is_admin)
+                .stat(Stat::percent("Tỉ lệ", |_| async {
+                    Ok(StatValue::new(2.5).badge("Cần xem", Color::Warning))
+                })),
+        )
+        .widget(StatsWidget::make("hong").stat(Stat::number("Hỏng", broken)))
+        .widget(
+            TableWidget::<ProductResource>::latest("san-pham-moi", 2)
+                .title("Sản phẩm mới")
+                .span(WidgetSpan::Main)
+                .columns(|table| {
+                    table
+                        .column(TextColumn::make(Product::name).description(Product::sku))
+                        .column(TextColumn::make(Product::category_id).relationship(Category::name))
+                }),
+        )
+        .widget(
+            TableWidget::<CategoryResource>::latest("danh-muc-moi", 5)
+                .columns(|table| table.column(TextColumn::make(Category::name))),
+        )
 }
 
 /// A stand-in for `tinoleaf-react`, whose bundle the core crate cannot depend on.

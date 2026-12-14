@@ -13,6 +13,7 @@ use laravel::validation::invalid;
 use serde_json::{Map, Value};
 
 use super::support::{current_user, fields_and_key, forbidden, not_found, related_titles, text};
+use crate::column::ColumnSpec;
 use crate::i18n::Text;
 use crate::panel::Panel;
 use crate::resource::Resource;
@@ -134,22 +135,34 @@ pub(crate) async fn rows<R: Resource>(
     let page = builder
         .paginate(page_size(query.per_page, table.schema.per_page))
         .await?;
-    let mut rows = Vec::with_capacity(page.items().len());
-    for model in page.items() {
+    let rows = project::<R>(panel, user, &table.columns, page.items()).await?;
+    let mut rows = rows.into_iter();
+    let page = page.map(|_| rows.next().expect("one row for each model of the page"));
+    Ok(serde_json::to_value(page)?)
+}
+
+/// Models as rows: only the declared columns (and the `description` keys of text columns), `_key`, and
+/// `_can` for the user. Related titles come through the related resource, one query per relationship
+/// column. `_rows` and table widgets share it.
+pub(crate) async fn project<R: Resource>(
+    panel: &Panel<R::User>,
+    user: &R::User,
+    columns: &[ColumnSpec],
+    models: &[R::Model],
+) -> laravel::Result<Vec<Row>> {
+    let key = <R::Model as Model>::META.key.name();
+    let mut rows = Vec::with_capacity(models.len());
+    for model in models {
         let (fields, key) = fields_and_key(model, key)?;
-        rows.push((
-            fields,
-            key,
-            RowCan {
-                update: R::can_update(user, model),
-                delete: R::can_delete(user, model),
-            },
-        ));
+        let can = RowCan {
+            update: R::can_update(user, model),
+            delete: R::can_delete(user, model),
+        };
+        rows.push((fields, key, can));
     }
 
-    // Titles of related records, one query per relationship column.
     let mut related: HashMap<(&'static str, &'static str), HashMap<String, Value>> = HashMap::new();
-    for relation in table.columns.iter().filter_map(|c| c.relation.as_ref()) {
+    for relation in columns.iter().filter_map(|c| c.relation.as_ref()) {
         let keys: BTreeSet<String> = rows
             .iter()
             .filter_map(|(fields, _, _)| fields.get(relation.foreign_key))
@@ -162,11 +175,11 @@ pub(crate) async fn rows<R: Resource>(
         );
     }
 
-    let rows: Vec<Row> = rows
+    Ok(rows
         .into_iter()
         .map(|(fields, key, can)| {
             let mut values = Map::new();
-            for column in &table.columns {
+            for column in columns {
                 let value = match &column.relation {
                     Some(relation) => fields
                         .get(relation.foreign_key)
@@ -189,10 +202,7 @@ pub(crate) async fn rows<R: Resource>(
             }
             Row { key, can, values }
         })
-        .collect();
-    let mut rows = rows.into_iter();
-    let page = page.map(|_| rows.next().expect("one row for each model of the page"));
-    Ok(serde_json::to_value(page)?)
+        .collect())
 }
 
 #[cfg(test)]

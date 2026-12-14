@@ -23,7 +23,8 @@ const PER_PAGE: [u32; 4] = [10, 25, 50, 100];
 
 impl<U: Send + Sync + 'static> Panel<U> {
     /// Checks what types cannot: `access` is set, the path and slugs are valid and unique, each model has
-    /// one resource, every relationship points to a model with a resource in this panel, page sizes and form columns are
+    /// one resource, every relationship points to a model with a resource in this panel, widget ids are valid
+    /// and unique and a table widget's resource is in the panel, page sizes and form columns are
     /// allowed, relationship columns are neither sortable nor searchable (0.1.0).
     pub fn check(&self) -> Result<(), PanelError> {
         let panel = &self.id;
@@ -89,6 +90,23 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 .chain(form.fields.iter().filter_map(|f| f.relation.as_ref()));
             for relation in relations {
                 check_relation(slug, relation, &models).or_else(fail)?;
+            }
+        }
+        let mut widgets = HashSet::new();
+        for widget in &self.widgets {
+            let id = widget.0.id();
+            if !valid_slug(id) {
+                return fail(format!("widget id `{id}` must use lowercase letters, digits and `-`."));
+            }
+            if !widgets.insert(id) {
+                return fail(format!("two widgets use the id `{id}`."));
+            }
+            if let Some(slug) = widget.0.resource()
+                && !slugs.contains(slug)
+            {
+                return fail(format!(
+                    "widget `{id}` reads the resource `{slug}`, which the panel does not have."
+                ));
             }
         }
         Ok(())

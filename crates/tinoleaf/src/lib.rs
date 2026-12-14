@@ -22,6 +22,7 @@ pub mod schema;
 mod search;
 mod table;
 pub mod value;
+mod widget;
 
 pub use action::{BulkDeleteAction, DeleteAction, EditAction};
 pub use column::{BadgeColumn, DateColumn, MoneyColumn, NumberColumn, TableColumn, TextColumn, ToggleColumn};
@@ -35,13 +36,15 @@ pub use renderer::Renderer;
 pub use resource::Resource;
 pub use schema::SCHEMA_VERSION;
 pub use table::Table;
+pub use widget::{DashboardWidget, Stat, StatValue, StatsWidget, TableWidget, WidgetContext};
 
 /// `use tinoleaf::prelude::*;` in a resource file.
 pub mod prelude {
-    pub use crate::schema::{Breakpoint, Color, Icon, Locale, SortDirection};
+    pub use crate::schema::{Breakpoint, Color, Icon, Locale, SortDirection, WidgetSpan};
     pub use crate::{
         BadgeColumn, BulkDeleteAction, DateColumn, DatePicker, DateTimePicker, DeleteAction, EditAction, Form,
-        MoneyColumn, MoneyInput, NumberColumn, NumberInput, Panel, Resource, Section, Select, SelectFilter, Table,
-        TernaryFilter, TextColumn, TextInput, Textarea, Toggle, ToggleColumn,
+        MoneyColumn, MoneyInput, NumberColumn, NumberInput, Panel, Resource, Section, Select, SelectFilter, Stat,
+        StatValue, StatsWidget, Table, TableWidget, TernaryFilter, TextColumn, TextInput, Textarea, Toggle,
+        ToggleColumn, WidgetContext,
     };
 }
