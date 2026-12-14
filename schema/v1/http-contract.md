@@ -115,12 +115,17 @@ Phân trang: hình JSON phân trang của framework (Rust và Go cùng 13 khoá)
 |---|---|---|
 | `200`, `201` | theo bảng §4 | — |
 | `204` | trống | — |
-| `401` | `Error` | sang `{path}/login`, nhớ trang đang mở để quay lại |
+| `401` | `Error` | sang `{path}/login`, nhớ trang đang mở để quay lại; form còn chữ chưa lưu thì giữ trang (xem dưới) |
 | `403` | `Error` (+ `X-CSRF-Error` khi sai CSRF, §3) | trang hoặc thông báo "không có quyền" |
 | `404` | `Error` | trang "không tìm thấy" |
 | `422` | `ValidationError` | hiện lỗi theo từng trường (`errors`); không hiện `message` tổng |
 | `429` | `Error`, header `Retry-After` (giây) | "thử lại sau N giây" |
 | `500` | `Error` (không lộ SQL hay chi tiết) | thông báo lỗi chung, nút thử lại; widget lỗi không làm hỏng widget khác |
+
+Hai việc renderer làm thêm (14/12/2026, tds-04 P8), máy chủ không đổi:
+- **Kiểm người dùng trước khi ghi.** Trước mỗi `POST`, `PATCH`, `DELETE` (trừ `_login`, `_logout`), renderer gọi `GET {path}/_me`; người dùng khác người lúc mở trang (tab khác đã đăng xuất rồi đăng nhập người khác) thì tải lại trang, không ghi. Lý do: middleware CSRF của framework cho qua `Sec-Fetch-Site: same-origin` mà không kiểm token (§3), nên token cũ của tab không chặn được lệnh ghi dưới tên người mới.
+- **`401` khi form còn chữ chưa lưu**: giữ trang và chữ, báo phiên đăng nhập đã hết, mở trang đăng nhập ở tab mới; đăng nhập lại rồi bấm lưu (vẫn qua bước kiểm người dùng ở trên). Không còn chữ chưa lưu thì sang trang đăng nhập như bảng trên.
+- `PATCH` chỉ gửi các trường đã đổi (trường vắng là giữ nguyên, §4).
 
 Renderer **không** hiện nguyên văn `message` của `401`, `403`, `404`, `429`, `500` và `message` tổng của `422`: framework viết tiếng Anh; renderer dùng chữ của chính nó theo ngôn ngữ đang chọn. Chữ trong `errors` của `422` thì hiện (máy chủ Tinoleaf viết theo `panel.locale`).
 
