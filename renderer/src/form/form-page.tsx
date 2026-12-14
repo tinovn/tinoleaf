@@ -210,7 +210,9 @@ function FormBody({ page, form, resource, record }: FormBodyProps) {
   const twoCols = form.columns !== 1;
   const card = (section: Form["sections"][number], i: number, stretch = false) => {
     const hasHeader = Boolean(section.title || section.description);
-    const items = (section.fields as ReadonlyArray<Field | UnknownNode>).map((field, j) => {
+    const fieldsInSection = section.fields as ReadonlyArray<Field | UnknownNode>;
+    const sectionTwoCols = twoCols && fieldsInSection.filter((f) => !isFullField(f)).length >= 2;
+    const items = fieldsInSection.map((field, j) => {
       const key = isKnownField(field) ? field.name : `unknown-${j}`;
       const node = isKnownField(field) ? (
         <FieldNode
@@ -226,7 +228,7 @@ function FormBody({ page, form, resource, record }: FormBodyProps) {
       ) : (
         <UnsupportedNode key={key} type={String(field.type)} where="field" />
       );
-      return twoCols && isFullField(field) ? <FormGrid.Full key={key}>{node}</FormGrid.Full> : node;
+      return sectionTwoCols && isFullField(field) ? <FormGrid.Full key={key}>{node}</FormGrid.Full> : node;
     });
     const bodyPad = cx(
       "flex-1 px-5 pb-5 max-sm:px-4 max-sm:pb-4",
@@ -243,7 +245,7 @@ function FormBody({ page, form, resource, record }: FormBodyProps) {
       >
         <div className="flex h-full flex-col">
           <div className={bodyPad}>
-            {!twoCols ? (
+            {!sectionTwoCols ? (
               <div className="flex flex-col gap-4">{items}</div>
             ) : section.aside && hasSplit ? (
               <div className="grid grid-cols-1 gap-x-5 gap-y-4 @[520px]:grid-cols-2 [&>*]:min-w-0">{items}</div>

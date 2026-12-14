@@ -309,5 +309,7 @@ describe("form layout", () => {
     expect(screen.getByText("Khối 1").closest(".col-span-full")).toBeNull();
     expect(screen.getByText("Khối 2").closest(".col-span-full")).toBeNull();
     expect(screen.getByText("Khối 3").closest(".col-span-full")).toBeTruthy();
+    // Single-field sections stay single-column so the lone field fills the card width.
+    expect(form.querySelector(".md\\:grid-cols-2")).toBeNull();
   });
 });
