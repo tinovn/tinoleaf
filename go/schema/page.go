@@ -1,0 +1,84 @@
+package schema
+
+// Brand identifies the panel name and optional logo shown in the UI shell.
+type Brand struct {
+	Name    string `json:"name"`
+	LogoURL string `json:"logo_url,omitempty"`
+}
+
+// PanelInfo describes a panel's routing prefix, branding, language, and time zone.
+type PanelInfo struct {
+	ID       string `json:"id"`
+	Path     string `json:"path"`
+	Brand    Brand  `json:"brand"`
+	Locale   Locale `json:"locale"`
+	Timezone string `json:"timezone"`
+}
+
+// Boot is the JSON placed in the HTML shell's data-boot attribute.
+type Boot struct {
+	Schema int       `json:"schema"`
+	Panel  PanelInfo `json:"panel"`
+}
+
+// NavItem is a single entry inside a navigation group.
+type NavItem struct {
+	Label string `json:"label"`
+	Page  string `json:"page"`
+	Icon  Icon   `json:"icon,omitempty"`
+	Badge *int   `json:"badge,omitempty"`
+}
+
+// NavGroup is a section of the sidebar navigation menu.
+type NavGroup struct {
+	Label string    `json:"label,omitempty"`
+	Items []NavItem `json:"items"`
+}
+
+// Can describes what the current user is allowed to do on a page.
+type Can struct {
+	Create bool `json:"create"`
+	Update bool `json:"update"`
+	Delete bool `json:"delete"`
+}
+
+// ResourceMeta describes the resource a page belongs to.
+type ResourceMeta struct {
+	Slug          string `json:"slug"`
+	Label         string `json:"label"`
+	SingularLabel string `json:"singular_label"`
+}
+
+// PageKind identifies the kind of panel page.
+type PageKind string
+
+const (
+	// PageKindDashboard is the panel dashboard page.
+	PageKindDashboard PageKind = "dashboard"
+	// PageKindList is a resource list page.
+	PageKindList PageKind = "list"
+	// PageKindCreate is a resource create page.
+	PageKindCreate PageKind = "create"
+	// PageKindEdit is a resource edit page.
+	PageKindEdit PageKind = "edit"
+)
+
+// PageMeta holds the header metadata and permissions for a page.
+type PageMeta struct {
+	Kind      PageKind      `json:"kind"`
+	Title     string        `json:"title"`
+	Resource  *ResourceMeta `json:"resource,omitempty"`
+	RecordKey string        `json:"record_key,omitempty"`
+	Can       Can           `json:"can"`
+}
+
+// Page is the response of GET {path}/_schema?page=<page id>.
+type Page struct {
+	Schema     int        `json:"schema"`
+	Panel      PanelInfo  `json:"panel"`
+	Navigation []NavGroup `json:"navigation"`
+	Page       PageMeta   `json:"page"`
+	Table      *Table     `json:"table,omitempty"`
+	Form       *Form      `json:"form,omitempty"`
+	Widgets    Widgets    `json:"widgets,omitempty"`
+}
