@@ -42,7 +42,7 @@ export const vi = {
   // Ô của bảng
   valueYes: "Có",
   valueNo: "Không",
-  copyValue: (label: string) => `Chép ${label}`,
+  copyValue: (label: string) => `Sao chép ${label}`,
   // Form tạo và sửa
   formSave: "Lưu",
   formCreate: (singular: string) => `Tạo ${singular}`,
@@ -73,9 +73,9 @@ export const vi = {
   loginTitleOf: (brand: string) => `Đăng nhập ${brand}`,
   loginSub: "Dùng email và mật khẩu quản trị viên cấp cho bạn.",
   loginHeroLabel: "Hình lá trang trí",
-  loginHeroTitle: "Dữ liệu quản trị của bạn ở một chỗ.",
-  loginHeroText: "Tiếng Việt trước, tiền VND, tìm không cần dấu.",
-  loginFoot: "Panel quản trị dựng bằng Tinoleaf, mã nguồn mở MIT.",
+  loginHeroTitle: "Dữ liệu quản trị của bạn ở cùng một nơi.",
+  loginHeroText: "Tiếng Việt trước, tiền tính bằng đồng, tìm không cần dấu.",
+  loginFoot: "Panel quản trị dựng bằng Tinoleaf, mã nguồn mở theo giấy phép MIT.",
   themeToggle: "Đổi giao diện sáng / tối",
   signOut: "Đăng xuất",
   noAccessTitle: "Tài khoản này không được vào khu quản trị",
@@ -83,7 +83,7 @@ export const vi = {
   signOutFailed: "Chưa đăng xuất được. Thử lại sau ít phút.",
   // Tổng quan
   dashboardEmptyTitle: "Chưa có số liệu nào",
-  dashboardEmptyText: "Khi app khai báo widget cho trang tổng quan, số liệu hiện ở đây.",
+  dashboardEmptyText: "Khi ứng dụng khai báo widget cho trang tổng quan, số liệu sẽ hiện ở đây.",
   widgetAll: "Xem tất cả",
   widgetEmpty: "Chưa có dữ liệu",
   widgetFailed: "Không tải được số liệu",
