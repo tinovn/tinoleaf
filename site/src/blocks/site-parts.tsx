@@ -116,7 +116,7 @@ export function LinkButton({
   );
 }
 
-/** Live demo links, shared credentials, and 30-minute reset notice (same-tab external links). */
+/** Live demo links, shared credentials, and 30-minute reset notice (same-origin full-page links). */
 export function LiveDemoCard({ className }: { className?: string }) {
   const s = siteText(useLang());
   return (

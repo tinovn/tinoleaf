@@ -61,7 +61,8 @@ function SiteLink({ href, onClick, target, ...rest }: UILinkProps) {
       e.altKey ||
       (target && target !== "_self") ||
       !href.startsWith("/") ||
-      href.startsWith("//")
+      href.startsWith("//") ||
+      parseSiteRoute(new URL(href, window.location.origin).pathname).kind === "not-found"
     ) {
       return;
     }

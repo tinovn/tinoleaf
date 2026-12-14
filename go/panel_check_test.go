@@ -209,4 +209,55 @@ func TestThePanelCheckStopsLaravelNew(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "two panels use the path `/admin`") {
 		t.Fatalf("laravel.New with two panels: %v", err)
 	}
+	_, err = laravel.New(laravel.Options{
+		Config:   laraveltest.Config(),
+		Env:      config.NewEnv(nil),
+		Packages: []laravel.Package{New(panel().AssetPrefix("go/"))},
+	})
+	if err == nil || !strings.Contains(err.Error(), "asset prefix `go/`") {
+		t.Fatalf("laravel.New with bad asset prefix: %v", err)
+	}
+}
+
+func TestAssetPrefixValidation(t *testing.T) {
+	for _, valid := range []string{"", "/go", "/app/go", "/v1.0/admin_ui"} {
+		if _, err := panel().AssetPrefix(valid).check(); err != nil {
+			t.Errorf("AssetPrefix(%q) returned unexpected error: %v", valid, err)
+		}
+	}
+	for _, invalid := range []string{
+		"/",
+		"go",
+		"/go/",
+		"//evil.com",
+		"/go//sub",
+		`/\evil.com`,
+		"/go?a=1",
+		"/go#frag",
+		`/go"x`,
+		"/go admin",
+		"/go\n",
+		"https://example.com",
+	} {
+		_, err := panel().AssetPrefix(invalid).check()
+		if err == nil || !strings.Contains(err.Error(), "asset prefix") {
+			t.Errorf("AssetPrefix(%q): got %v, want error containing %q", invalid, err, "asset prefix")
+		}
+	}
+}
+
+func TestPrefixAssetURL(t *testing.T) {
+	cases := []struct {
+		prefix, raw, want string
+	}{
+		{"", "https://tinoleaf.tino.page/vendor/tinoleaf/tinoleaf.js?id=abc123", "https://tinoleaf.tino.page/vendor/tinoleaf/tinoleaf.js?id=abc123"},
+		{"/go", "https://tinoleaf.tino.page/vendor/tinoleaf/tinoleaf.js?id=abc123", "/go/vendor/tinoleaf/tinoleaf.js?id=abc123"},
+		{"/go", "http://127.0.0.1:8132/vendor/tinoleaf/tinoleaf.css?id=def456", "/go/vendor/tinoleaf/tinoleaf.css?id=def456"},
+		{"/app/go", "/vendor/tinoleaf/tinoleaf.js?id=abc123", "/app/go/vendor/tinoleaf/tinoleaf.js?id=abc123"},
+	}
+	for _, c := range cases {
+		if got := prefixAssetURL(c.prefix, c.raw); got != c.want {
+			t.Errorf("prefixAssetURL(%q, %q) = %q, want %q", c.prefix, c.raw, got, c.want)
+		}
+	}
 }

@@ -17,15 +17,16 @@ const (
 // Panel is an admin panel for users of type U, served under its path. Build it with NewPanel and install it
 // with New(panel) in laravel.Options.Packages.
 type Panel[U auth.Authenticatable] struct {
-	id         string
-	path       string
-	brand      string
-	logoURL    string
-	locale     Locale
-	timezone   string
-	access     auth.Ability[U]
-	loginGuard func(user *U) bool
-	nav        []navEntry[U]
+	id          string
+	path        string
+	assetPrefix string
+	brand       string
+	logoURL     string
+	locale      Locale
+	timezone    string
+	access      auth.Ability[U]
+	loginGuard  func(user *U) bool
+	nav         []navEntry[U]
 
 	// runtime is the panel's resources as Register compiled them.
 	runtime []resourceRuntime[U]
@@ -47,6 +48,11 @@ func NewPanel[U auth.Authenticatable](id string) *Panel[U] {
 
 // Path sets the URL prefix, such as "/admin".
 func (p *Panel[U]) Path(path string) *Panel[U] { p.path = path; return p }
+
+// AssetPrefix sets an optional URL path prefix prepended to /vendor/tinoleaf/ asset URLs in the HTML
+// shell, such as "/go" when a reverse proxy strips that prefix before forwarding asset requests.
+// Empty by default; the app itself still serves the bundle at /vendor/tinoleaf/.
+func (p *Panel[U]) AssetPrefix(prefix string) *Panel[U] { p.assetPrefix = prefix; return p }
 
 // Brand sets the name shown in the sidebar, the sign-in page and the browser tab.
 func (p *Panel[U]) Brand(name string) *Panel[U] { p.brand = name; return p }

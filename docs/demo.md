@@ -1,12 +1,12 @@
 # Chạy 2 bản demo trực tuyến (Shop Rust và Shop Go)
 
-Tài liệu vận hành cho hai bản demo công khai của Tinoleaf chạy sau nginx trên máy production (`sv251`):
+Tài liệu vận hành cho hai bản demo công khai của Tinoleaf chạy chung một tên miền và một chứng chỉ TLS sau nginx trên máy production (`sv251`):
 
-| Dịch vụ | Tên miền | Cổng nội bộ (`127.0.0.1`) | Ứng dụng nguồn |
+| Dịch vụ | URL công khai | Cổng nội bộ (`127.0.0.1`) | Ứng dụng nguồn |
 |---|---|---|---|
-| Site tĩnh | `https://tinoleaf.tino.page` | tĩnh (`site/dist`) | `site/` |
-| Demo Laravel for Rust | `https://rust.tinoleaf.tino.page/admin` | `127.0.0.1:8131` | `examples/shop` |
-| Demo Laravel Go | `https://go.tinoleaf.tino.page/admin` | `127.0.0.1:8132` | `go/examples/shop` |
+| Site tĩnh | `https://tinoleaf.tino.page/` | tĩnh (`site/dist`) | `site/` |
+| Demo Laravel for Rust | `https://tinoleaf.tino.page/rust/admin` | `127.0.0.1:8131` | `examples/shop` |
+| Demo Laravel Go | `https://tinoleaf.tino.page/go/admin` | `127.0.0.1:8132` | `go/examples/shop` |
 
 Cả hai bản chạy dưới `systemd`, tài khoản Linux không quyền, không cần ra mạng, dùng SQLite cục bộ và đặt lại dữ liệu mẫu mỗi **30 phút**.
 
@@ -18,9 +18,9 @@ Cả hai bản chạy dưới `systemd`, tài khoản Linux không quyền, khô
 
 Mật khẩu không đặt làm mặc định trong mã nguồn; máy chủ truyền qua biến môi trường `SHOP_ADMIN_PASSWORD` khi chạy `scripts/demo/reset.sh`.
 
-## 2. Proxy tin cậy và header từ nginx
+## 2. Proxy tin cậy, định tuyến đường dẫn con và header từ nginx
 
-Cả hai Shop chỉ tin cậy duy nhất reverse proxy ở **`127.0.0.1`**, cấu hình bằng API chuẩn của framework (không sửa mã panel):
+Cả hai Shop chỉ tin cậy duy nhất reverse proxy ở **`127.0.0.1`**, cấu hình bằng API chuẩn của framework:
 
 - **Laravel for Rust 0.3** (`examples/shop/src/app.rs`):
   `middleware.trust_proxies(["127.0.0.1"]);`
@@ -30,9 +30,17 @@ Cả hai Shop chỉ tin cậy duy nhất reverse proxy ở **`127.0.0.1`**, cấ
 Nhờ đó:
 - Khi request đến từ `127.0.0.1` (nginx cục bộ), framework đọc IP thật của khách từ `X-Forwarded-For` (bộ đếm đăng nhập `5/15 phút` theo email + IP và `20/15 phút` theo IP tính riêng từng khách, không gộp chung về `127.0.0.1`), và đọc `X-Forwarded-Proto: https` để sinh URL `https://` và gắn cờ `Secure` cho cookie.
 - Mọi kết nối không đến từ `127.0.0.1` đều bị framework gỡ toàn bộ header `Forwarded` / `X-Forwarded-*`, nên header giả từ khách bị bỏ qua.
-- Ở `APP_ENV=production`, `TrustHosts` mặc định của cả hai framework chỉ chấp nhận `Host` khớp `APP_URL` (và subdomain); host khác nhận `400 Bad Request`.
+- Ở `APP_ENV=production`, `TrustHosts` mặc định của cả hai framework chỉ chấp nhận `Host` khớp `APP_URL` (`tinoleaf.tino.page` và subdomain); host khác nhận `400 Bad Request`.
 
-Nginx cần chuyển tiếp các header sau về `127.0.0.1:8131` / `127.0.0.1:8132`:
+### Quy tắc định tuyến trên nginx
+
+Hai bản demo dùng chung tên miền `tinoleaf.tino.page` với các quy tắc sau (tương ứng cho `/rust` → `127.0.0.1:8131` và `/go` → `127.0.0.1:8132`):
+
+1. **Chuyển hướng đường gốc ngắn:** `GET /rust` (và `/rust/`) trả `302` sang `/rust/admin`; `GET /go` (và `/go/`) trả `302` sang `/go/admin`.
+2. **Giữ nguyên đường dẫn cho ứng dụng:** `/rust/` chuyển nguyên đường dẫn về `http://127.0.0.1:8131` (ứng dụng nhận `/rust/admin/...`), và `/go/` chuyển nguyên đường dẫn về `http://127.0.0.1:8132` (ứng dụng nhận `/go/admin/...`).
+3. **Bỏ tiền tố cho tệp giao diện:** `/rust/vendor/` chuyển về `http://127.0.0.1:8131/vendor/` và `/go/vendor/` chuyển về `http://127.0.0.1:8132/vendor/`. Mỗi bản có mã băm bundle khác nhau nên không dùng chung `/vendor/tinoleaf/`; nhờ `ASSET_PREFIX=/rust` (`/go`), khung HTML phát đường dẫn tương đối gốc `/rust/vendor/tinoleaf/tinoleaf.{css,js}?id=<hash>` (cùng origin với CSP `'self'`), còn ứng dụng vẫn phục vụ bundle tại `/vendor/tinoleaf/`.
+4. **Giới hạn tốc độ đăng nhập:** đặt `limit_req` riêng cho `/rust/admin/_login` và `/go/admin/_login`.
+5. **Header chuyển tiếp** trên mọi `location` proxy về `127.0.0.1:8131` / `127.0.0.1:8132`:
 
 ```nginx
 proxy_set_header Host $host;
@@ -48,17 +56,21 @@ Không đưa `.env`, `APP_KEY` hay mật khẩu vào gói build hoặc git. Trê
 
 | Biến | Giá trị (Rust) | Giá trị (Go) | Ghi chú |
 |---|---|---|---|
-| `APP_NAME` | `Shop` | `Shop` | Tên app; cookie phiên mặc định là `shop_session` |
+| `APP_NAME` | `Shop` | `Shop` | Tên ứng dụng |
 | `APP_ENV` | `production` | `production` | Bật `TrustHosts`, tắt trang lỗi debug |
 | `APP_DEBUG` | `false` | `false` | Bắt buộc `false` ở production |
 | `APP_KEY` | `base64:...` | `base64:...` | Sinh riêng từng bản bằng `./shop key:generate --show` |
-| `APP_URL` | `https://rust.tinoleaf.tino.page` | `https://go.tinoleaf.tino.page` | Quyết định host tin cậy (`TrustHosts`) và cờ `Secure` mặc định ở Rust |
+| `APP_URL` | `https://tinoleaf.tino.page` | `https://tinoleaf.tino.page` | Tên miền chung; quyết định host tin cậy (`TrustHosts`) và cờ `Secure` mặc định ở Rust |
 | `APP_BASE_PATH` | `<thư mục bản>` | `<thư mục bản>` | Thư mục giải nén gói (chứa `shop`, `public/`, bản Rust thêm `resources/views/`) |
+| `ADMIN_PATH` | `/rust/admin` | `/go/admin` | Đường dẫn panel dưới đường dẫn con (mặc định `/admin` nếu không đặt) |
+| `ASSET_PREFIX` | `/rust` | `/go` | Tiền tố ghép vào URL `/vendor/tinoleaf/` trong khung HTML (mặc định rỗng) |
 | `SERVER_HOST` | `127.0.0.1` | `127.0.0.1` | Chỉ nghe cục bộ sau nginx |
 | `SERVER_PORT` | `8131` | `8132` | Cổng upstream tương ứng |
 | `SESSION_DRIVER` | `database` | `database` | Lưu phiên trong SQLite |
 | `SESSION_LIFETIME` | `120` | `120` | Thời hạn phiên (phút) |
-| `SESSION_SECURE_COOKIE` | `true` | `true` | Gắn cờ `Secure` trên cả `shop_session` và `XSRF-TOKEN` |
+| `SESSION_PATH` | `/rust` | `/go` | Giới hạn đường dẫn của cả cookie phiên và `XSRF-TOKEN` để hai demo không ghi đè nhau |
+| `SESSION_COOKIE` | `tinoleaf_rust_session` | `tinoleaf_go_session` | Tên cookie phiên riêng cho từng bản |
+| `SESSION_SECURE_COOKIE` | `true` | `true` | Gắn cờ `Secure` trên cả cookie phiên và `XSRF-TOKEN` |
 | `SESSION_SAME_SITE` | `lax` | `lax` | Gắn `SameSite=Lax` |
 | `CACHE_STORE` | `database` | `database` | Lưu bộ đếm đăng nhập trong SQLite (không dùng `memory`) |
 | `QUEUE_CONNECTION` | `sync` | `sync` | Không cần worker nền |

@@ -40,6 +40,12 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 self.path
             ));
         }
+        if !self.asset_prefix.is_empty() && !valid_asset_prefix(&self.asset_prefix) {
+            return fail(format!(
+                "asset_prefix `{}` must start with `/`, not end with `/`, and contain no `?`, `#`, `\"`, `\\`, `//` or whitespace.",
+                self.asset_prefix
+            ));
+        }
         let mut slugs = HashSet::new();
         let mut models = HashSet::new();
         for resource in self.resources() {
@@ -149,6 +155,16 @@ fn valid_path(path: &str) -> bool {
                     .bytes()
                     .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
         })
+}
+
+fn valid_asset_prefix(prefix: &str) -> bool {
+    prefix.starts_with('/')
+        && !prefix.ends_with('/')
+        && !prefix.contains("//")
+        && !prefix.contains('\\')
+        && !prefix
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control() || matches!(c, '?' | '#' | '"'))
 }
 
 fn valid_slug(slug: &str) -> bool {

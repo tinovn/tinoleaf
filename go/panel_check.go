@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"time"
+	"unicode"
 )
 
 // check compiles the panel's resources and checks what types cannot, once, when the app boots: Access is
@@ -21,6 +23,9 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 	}
 	if !validPath(p.path) {
 		return nil, fail("path `%s` must look like `/admin` (lowercase letters, digits, `-`, `_`).", p.path)
+	}
+	if p.assetPrefix != "" && !validAssetPrefix(p.assetPrefix) {
+		return nil, fail("asset prefix `%s` must start with `/`, not end with `/`, and contain no `?`, `#`, `\"`, `\\`, `//` or whitespace.", p.assetPrefix)
 	}
 	if _, err := time.LoadLocation(p.timezone); err != nil {
 		return nil, fail("time zone `%s` is not an IANA name such as Asia/Ho_Chi_Minh.", p.timezone)
@@ -121,6 +126,19 @@ func validPath(path string) bool {
 			return false
 		}
 		segment++
+	}
+	return true
+}
+
+func validAssetPrefix(prefix string) bool {
+	if !strings.HasPrefix(prefix, "/") || strings.HasSuffix(prefix, "/") ||
+		strings.Contains(prefix, "//") || strings.Contains(prefix, `\`) {
+		return false
+	}
+	for _, r := range prefix {
+		if unicode.IsSpace(r) || unicode.IsControl(r) || r == '?' || r == '#' || r == '"' {
+			return false
+		}
 	}
 	return true
 }
