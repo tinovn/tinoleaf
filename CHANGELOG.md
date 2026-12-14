@@ -1,0 +1,73 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [0.1.0] - Unreleased
+
+### Added
+
+#### Schema v1 and HTTP contract
+
+- Language-neutral JSON Schema 2020-12 contract (`schema/v1/tinoleaf.schema.json`), fixtures (`schema/v1/fixtures/`), generated TypeScript definitions (`schema/v1/types.gen.ts`), and additive evolution rules (`schema/v1/CHANGELOG.md`).
+- HTTP contract (`schema/v1/http-contract.md`) defining the HTML shell with `data-boot`, JSON endpoints (`_login`, `_logout`, `_me`, `_schema`, `_rows`, `_records`, `_action/{resource}/bulk_delete`, `_options`, `_widgets`), CSRF token handling, authorization-before-validation ordering, and error payloads.
+
+#### Typed builders and `Resource` trait
+
+- `Panel` builder (`Panel::make`, `path`, `brand`, `logo_url`, `locale`, `timezone`, `access`, `login_guard`, `navigation_group`, `resource`, `widget`) defaulting to Vietnamese (`Locale::Vi`) and `Asia/Ho_Chi_Minh`, validated at startup by `Panel::check`.
+- `Resource` trait requiring explicit `query(user)` row scoping, all five policy checks (`can_view_any`, `can_view`, `can_create`, `can_update`, `can_delete`) with no permissive defaults, typed `CreateInput` and `UpdateInput`, model-level `create` / `update` / `delete`, and optional `navigation_badge`.
+- Typed table builders accepting model columns at compile time: `Table`, `TextColumn`, `NumberColumn`, `MoneyColumn`, `BadgeColumn`, `ToggleColumn`, `DateColumn`, `SelectFilter`, `TernaryFilter`, `EditAction`, `DeleteAction`, and `BulkDeleteAction`.
+- Typed form builders accepting model columns at compile time: `Form`, `Section`, `TextInput`, `Textarea`, `Select`, `Toggle`, `NumberInput`, `MoneyInput`, `DatePicker`, and `DateTimePicker`.
+
+#### Provider, login, session, and security headers
+
+- `TinoleafServiceProvider::<R>` registering panel routes, vendor assets under `/vendor/tinoleaf/`, console commands, compile-time renderer schema version checks, and boot checks for `Panel::check`, duplicate panel user types, and `discard` / `memory` cache stores.
+- Dedicated panel sign-in (`POST {path}/_login`) and sign-out (`POST {path}/_logout`) checking atomic IP (`20` per `15` minutes, IPv6 `/64`) and account (`5` per `15` minutes) rate limits before password verification, verifying credentials via `Auth::validate` plus `access` and `login_guard` before opening a session, rotating the session ID on sign-in, and returning one uniform `422` error when credentials or panel access checks fail without logging out an existing application session.
+- Request-level `PanelAccess` middleware enforcing authentication (`401`), `access`, and `login_guard` (`403`) on every panel endpoint, plus `GET {path}/_me` for the signed-in user.
+- Security headers middleware prepended to the panel path (`Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, and `Cache-Control: no-store`), applied to HTML, JSON, and framework error responses alike.
+
+#### Tables, forms, and VND money
+
+- Paginated resource lists (`GET {path}/_rows/{resource}`) projecting only declared columns and per-row `_can` flags, with strict primary-key tie-breaking, whitelist-validated `sort` and `filter[name]` parameters, `per_page` clamping (`10`, `25`, `50`, `100`), and `belongs_to` relationship titles loaded through the target resource's `query(user)` and `can_view_any`.
+- Accent-insensitive and case-insensitive Vietnamese search on SQLite across `searchable` columns (`đ`/`Đ` and Unicode combining marks folded, `LIKE` wildcards escaped, `q` capped at 100 characters).
+- Record read, create, update, and delete endpoints (`_records/{resource}` and `_records/{resource}/{key}`) enforcing `query(user)` scoping (`404` outside scope) and policy checks (`403`) before input validation (`422`), with canonical key parsing and partial `PATCH` updates via `Sometimes<T>`.
+- Transactional bulk delete (`POST {path}/_action/{resource}/bulk_delete` for 1–100 IDs) checking `query(user)` across the batch, applying per-record `can_delete`, and reporting exact deleted vs skipped counts.
+- Remote relationship option lookup (`GET {path}/_options/{resource}/{field}`) for form fields and table filters, scoped by both the caller's permission and the target resource's `query(user)` and `can_view_any` (up to 50 choices).
+- Integer money handling (`MoneyColumn`, `MoneyInput`) defaulting to `VND` (`min(0)` by default) with locale-aware formatting and VND input handling in the renderer.
+
+#### Dashboard widgets
+
+- `StatsWidget` and `Stat::number`, `Stat::money`, and `Stat::percent` builders computed asynchronously with `WidgetContext` (`user`, `timezone`), supporting percentage `.trend(..)` chips and explicit `.badge(..)` overrides.
+- `TableWidget::<R>::latest(id, limit)` showing the latest 1–100 records through `R::query(user)` with declared columns, relationship titles, and a link to the resource list.
+- Per-widget `can_view` authorization in both `_schema` and `GET {path}/_widgets/{id}`, plus isolated `500` error reporting via `laravel::report` so one failing widget does not break others or leak SQL details.
+
+#### Console commands and code generation
+
+- `tinoleaf:install [--path=/admin] [--lang=vi|en]` generating `src/admin/mod.rs`, `src/admin/resources/mod.rs`, `src/policies/admin.rs`, `src/policies/mod.rs`, `src/console/make_tinoleaf_user.rs`, and `tests/admin_panel.rs` without overwriting existing files, inspecting `User` with `syn` to derive safe `view_panel` and `login_guard` defaults.
+- `make:tinoleaf-resource <Model> [--generate] [--lang=vi|en]` generating a `Resource` implementation, `CreateInput` / `UpdateInput` structs, and a deny-by-default policy where all five permissions return `false`, while automatically excluding keys, timestamps, secrets, privilege flags, financial balances, personal identifiers, and `#[serde(skip)]` fields.
+- `make:tinoleaf-user` application console command (scaffolded by `tinoleaf:install` when `User` matches the starter model) to create an administrator interactively.
+
+#### Embedded renderer (`tinoleaf-react`)
+
+- React 19 + Tailwind CSS v4 single-page renderer built on Tino Design System v2 (`renderer/`) and embedded into `crates/tinoleaf-react` via `laravel::embed!("dist")`, verified in CI by `pnpm check:dist` and `scripts/check-tino-ui.mjs`.
+- Vietnamese and English UI strings, sign-in and no-access screens, dashboard, data tables with chips/select/ternary filters and IME-safe search, create/edit forms with field-level `422` validation errors and VND money inputs, single and bulk delete confirmations, automatic CSRF cookie retry on `token-mismatch`, and empty/loading/error states.
+
+#### Shop example application
+
+- `examples/shop` sample bakery app on Laravel for Rust and SQLite with `Category`, `Product`, `Customer`, and `Order` resources, deterministic Vietnamese seed data, month-to-date dashboard stats and latest orders widget, `shop:demo-users` helper, and integration tests validating permissions, security headers, and `schema/v1` compliance.
+
+### Known limitations
+
+- `laravel-rust` is pinned to `>=0.3.0, <0.4` because pre-1.0 minor releases can introduce breaking API changes (`docs/quyet-dinh.md` §1).
+- `tinoleaf` enables only the `database` feature of `laravel-rust` and cannot be compiled standalone without an application or test target enabling a database driver feature (`docs/quyet-dinh.md` §2).
+- Accent-insensitive Vietnamese search is implemented only on SQLite in `0.1.0` via nested `replace()` calls around `lower()` (full table scan); other database drivers use mark-sensitive `contains` and log a warning at boot (`docs/quyet-dinh.md` §2, §9).
+- Relationship columns (`belongs_to`) cannot be marked `sortable` or `searchable` in `0.1.0`, table `per_page` is restricted to `10`, `25`, `50`, or `100`, and form layouts are restricted to `1` or `2` columns (`docs/quyet-dinh.md` §7).
+- At most one panel per user type is supported in `0.1.0` because panels are registered in the service container by user type (`docs/quyet-dinh.md` §8).
+- Successful sign-ins reset the per-account login counter (`5` attempts per `15` minutes) but still count toward the per-IP limit (`20` attempts per `15` minutes) because `laravel-rust` `0.3.0` does not expose `Bucket::give_back`, and multi-process deployments must configure a shared cache store (`database` or `redis`) instead of `memory` (`docs/quyet-dinh.md` §8).
+- `Auth::validate` rehashes outdated password hashes when a password matches, making a correct password check slightly slower even for users denied panel access, bounded by the account and IP rate limits (`docs/quyet-dinh.md` §8).
+- At most one resource per model is permitted in a panel in `0.1.0` (`Panel::check` rejects a duplicate model) (`docs/quyet-dinh.md` §9).
+- Dashboard widget queries are not cached in `0.1.0` and run on each dashboard load (`docs/quyet-dinh.md` §10).
+- The generated `login_guard` rejects users with two-factor authentication enabled (`two_factor_secret` or `two_factor_confirmed_at`) because `0.1.0` has no two-factor sign-in step (`docs/quyet-dinh.md` §11).
+- `make:tinoleaf-resource --generate` parses `src/models/<model>.rs` directly (with no database schema fallback if the file is missing), omits unsupported field types (such as enums, `usize`, or `Json`) and `owner_key` `exists` rules for manual review, uses basic English pluralization, and `tinoleaf:install` writes `make:tinoleaf-user` only when `User` matches the starter fields (`docs/quyet-dinh.md` §11).
+- Aggregate columns over relationships (counts, sums, latest values) and computed columns are not available in `0.1.0` (`docs/quyet-dinh.md` §12).
