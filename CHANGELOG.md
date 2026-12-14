@@ -51,11 +51,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 #### Embedded renderer (`tinoleaf-react`)
 
 - React 19 + Tailwind CSS v4 single-page renderer built on Tino Design System v2 (`renderer/`) and embedded into `crates/tinoleaf-react` via `laravel::embed!("dist")`, verified in CI by `pnpm check:dist` and `scripts/check-tino-ui.mjs`.
-- Vietnamese and English UI strings, sign-in and no-access screens, dashboard, data tables with chips/select/ternary filters and IME-safe search, create/edit forms with field-level `422` validation errors and VND money inputs, single and bulk delete confirmations, automatic CSRF cookie retry on `token-mismatch`, and empty/loading/error states.
+- Vietnamese and English UI strings, sign-in and no-access screens, dashboard, data tables with chips/select/ternary filters and IME-safe search, create/edit forms with field-level `422` validation errors and VND money inputs, single and bulk delete confirmations, one retry of a read after a CSRF `token-mismatch` (writes are never resent automatically), a `_me` check before every write so a tab never writes as a user who signed in elsewhere, unsaved forms kept on `401`, and empty/loading/error states.
 
 #### Shop example application
 
-- `examples/shop` sample bakery app on Laravel for Rust and SQLite with `Category`, `Product`, `Customer`, and `Order` resources, deterministic Vietnamese seed data, month-to-date dashboard stats and latest orders widget, `shop:demo-users` helper, and integration tests validating permissions, security headers, and `schema/v1` compliance.
+- `examples/shop` sample bakery app on Laravel for Rust and SQLite with `Category`, `Product`, `Customer`, and `Order` resources, deterministic Vietnamese seed data, dashboard stats compared with the same days of the previous month, a latest orders widget, a waiting-orders count in the menu, `shop:demo-users` helper, and integration tests validating permissions, security headers, and `schema/v1` compliance.
 
 ### Known limitations
 
