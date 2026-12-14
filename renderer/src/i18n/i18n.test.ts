@@ -2,6 +2,7 @@
 // left in the English file (except the language's own name, written in that language).
 import { describe, expect, it } from "vitest";
 import { en } from "./en";
+import { lowerFirst } from "./index";
 import { vi, type Text } from "./vi";
 
 const VI_LOWER = "àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ";
@@ -106,5 +107,18 @@ describe("en.ts", () => {
     expect(hasVietnamese("Đ")).toBe(true);
     expect(hasVietnamese("Tạo")).toBe(true);
     expect(hasVietnamese("Create product, 390,000 ₫ × 2 — done")).toBe(false);
+  });
+});
+
+describe("lowerFirst (an app label inside a renderer sentence)", () => {
+  it.each([
+    ["Mã sản phẩm", "vi", "mã sản phẩm"],
+    ["Đơn hàng", "vi", "đơn hàng"],
+    ["SKU", "vi", "SKU"],
+    ["VAT rate", "en", "VAT rate"],
+    ["Product", "en", "product"],
+    ["A", "en", "a"],
+  ])("%s (%s) → %s", (label, locale, lowered) => {
+    expect(lowerFirst(label, locale)).toBe(lowered);
   });
 });
