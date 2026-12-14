@@ -11,7 +11,7 @@ import { PanelLogo } from "../brand/tinoleaf-logo";
 import { useText } from "../i18n";
 import { loginHref, pageHref, useRouter, type Route } from "../router";
 import type { Boot, Locale, NavGroup } from "../schema";
-import { LangMenuItems, LangSwitch } from "./lang-switch";
+import { useTopbarLocale } from "./lang-switch";
 import { NoAccessPage } from "./no-access-page";
 import type { Theme } from "./use-theme";
 
@@ -88,6 +88,7 @@ export function PanelShell({ boot, route, pageId, pathname, theme, onToggleTheme
     placeholderData: keepPreviousData,
   });
   const [mini, setMini] = useState(readMini);
+  const topbarLocale = useTopbarLocale(onLocale);
 
   const signOut = async () => {
     try {
@@ -138,8 +139,7 @@ export function PanelShell({ boot, route, pageId, pathname, theme, onToggleTheme
           user={{ name, email: me.data?.email ?? "", initials: initialsOf(name) }}
           signOut={{ onClick: () => void signOut() }}
           theme={{ mode: theme, onToggle: onToggleTheme }}
-          right={<LangSwitch onChange={onLocale} className="max-md:hidden" />}
-          menu={<LangMenuItems onChange={onLocale} />}
+          locale={topbarLocale}
         />
       }
     >
