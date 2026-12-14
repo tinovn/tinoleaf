@@ -1,0 +1,152 @@
+//! `GET {path}/_schema?page=<page id>`: one page as schema v1, filtered by the user's permissions. What a
+//! user may not do is hidden here and refused again by every endpoint that reads or writes.
+
+use laravel::auth::{Auth, Authenticatable};
+use laravel::container::Inject;
+use laravel::http::{Json, Request};
+
+use crate::i18n::Text;
+use crate::panel::Panel;
+use crate::schema::{BulkAction, Can, Icon, NavGroup, NavItem, Page, PageKind, PageMeta, RowAction};
+
+#[laravel::query]
+pub(crate) struct PageQuery {
+    #[default]
+    pub page: String,
+}
+
+const NOTHING: Can = Can {
+    create: false,
+    update: false,
+    delete: false,
+};
+
+pub(crate) async fn show<U: Authenticatable>(
+    auth: Auth<U>,
+    panel: Inject<Panel<U>>,
+    request: Request,
+) -> laravel::Result<Json<Page>> {
+    let user = auth
+        .user()
+        .await?
+        .ok_or_else(|| laravel::abort_with(401, "Unauthenticated."))?;
+    let query: PageQuery = request.query().await?;
+    let locale = panel.locale;
+    let segments: Vec<&str> = query.page.split('/').collect();
+    let (meta, table, form) = match segments.as_slice() {
+        [""] => (
+            PageMeta {
+                kind: PageKind::Dashboard,
+                title: Text::Dashboard.get(locale).to_owned(),
+                resource: None,
+                record_key: None,
+                can: NOTHING,
+            },
+            None,
+            None,
+        ),
+        [slug] | [slug, "create"] => {
+            let resource = panel.find_resource(slug).ok_or_else(not_found)?;
+            if !resource.can_view_any(&user) {
+                return Err(forbidden());
+            }
+            let meta = resource.meta();
+            if segments.len() == 1 {
+                let table = resource.table().schema;
+                let can = Can {
+                    create: resource.can_create(&user),
+                    update: table.actions.contains(&RowAction::Edit),
+                    delete: table.actions.contains(&RowAction::Delete)
+                        || table.bulk_actions.contains(&BulkAction::BulkDelete),
+                };
+                (
+                    PageMeta {
+                        kind: PageKind::List,
+                        title: meta.label.clone(),
+                        resource: Some(meta),
+                        record_key: None,
+                        can,
+                    },
+                    Some(table),
+                    None,
+                )
+            } else {
+                if !resource.can_create(&user) {
+                    return Err(forbidden());
+                }
+                let title = format!("{} {}", Text::Create.get(locale), meta.singular_label);
+                let can = Can {
+                    create: true,
+                    update: false,
+                    delete: false,
+                };
+                (
+                    PageMeta {
+                        kind: PageKind::Create,
+                        title,
+                        resource: Some(meta),
+                        record_key: None,
+                        can,
+                    },
+                    None,
+                    Some(resource.form().schema),
+                )
+            }
+        }
+        _ => return Err(not_found()),
+    };
+    Ok(Json(Page {
+        schema: crate::SCHEMA_VERSION,
+        panel: panel.info(),
+        navigation: navigation(&panel, &user).await?,
+        page: meta,
+        table,
+        form,
+        widgets: Vec::new(),
+    }))
+}
+
+/// The dashboard, then each group with the resources the user may list; a group with none is left out.
+/// Badges are read on every call.
+pub(crate) async fn navigation<U: Authenticatable>(panel: &Panel<U>, user: &U) -> laravel::Result<Vec<NavGroup>> {
+    let dashboard = NavItem {
+        label: Text::Dashboard.get(panel.locale).to_owned(),
+        page: String::new(),
+        icon: Some(Icon::Gauge),
+        badge: None,
+    };
+    let mut groups = vec![NavGroup {
+        label: None,
+        items: vec![dashboard],
+    }];
+    for group in &panel.groups {
+        let mut items = Vec::new();
+        for resource in group.resources.iter().filter(|resource| resource.can_view_any(user)) {
+            let meta = resource.meta();
+            let badge = resource.navigation_badge(user).await?;
+            items.push(NavItem {
+                label: meta.label,
+                page: meta.slug,
+                icon: Some(resource.icon()),
+                badge,
+            });
+        }
+        if group.label.is_none() && groups.len() == 1 {
+            groups[0].items.extend(items);
+        } else if !items.is_empty() {
+            groups.push(NavGroup {
+                label: group.label.clone(),
+                items,
+            });
+        }
+    }
+    Ok(groups)
+}
+
+fn not_found() -> laravel::Error {
+    laravel::abort_with(404, "Not Found")
+}
+
+fn forbidden() -> laravel::Error {
+    laravel::abort_with(403, "This action is unauthorized.")
+}

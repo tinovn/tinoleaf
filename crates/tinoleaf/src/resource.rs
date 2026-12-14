@@ -1,6 +1,7 @@
 use std::any::TypeId;
 use std::future::Future;
 use std::marker::PhantomData;
+use std::pin::Pin;
 
 use laravel::db::Builder;
 use laravel::model::Model;
@@ -68,15 +69,18 @@ pub trait Resource: Send + Sync + 'static {
 /// A resource without its type parameters, so that one panel holds many.
 pub(crate) trait ErasedResource<U>: Send + Sync {
     fn slug(&self) -> &'static str;
-    #[allow(dead_code, reason = "read by the HTTP handlers of P3 and P4")]
     fn icon(&self) -> Icon;
-    #[allow(dead_code, reason = "read by the HTTP handlers of P3 and P4")]
     fn meta(&self) -> ResourceMeta;
     /// `TypeId` and name of the model, to find the resource of a relationship's model.
     fn model(&self) -> (TypeId, &'static str);
     fn table(&self) -> TableSpec;
     fn form(&self) -> FormSpec;
+    fn can_view_any(&self, user: &U) -> bool;
+    fn can_create(&self, user: &U) -> bool;
+    fn navigation_badge<'a>(&'a self, user: &'a U) -> BoxFuture<'a, laravel::Result<Option<u64>>>;
 }
+
+pub(crate) type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 pub(crate) struct Erased<R>(PhantomData<fn() -> R>);
 
@@ -113,5 +117,17 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
 
     fn form(&self) -> FormSpec {
         R::form(Form::new()).into_spec()
+    }
+
+    fn can_view_any(&self, user: &R::User) -> bool {
+        R::can_view_any(user)
+    }
+
+    fn can_create(&self, user: &R::User) -> bool {
+        R::can_create(user)
+    }
+
+    fn navigation_badge<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, laravel::Result<Option<u64>>> {
+        Box::pin(R::navigation_badge(user))
     }
 }

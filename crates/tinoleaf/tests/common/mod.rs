@@ -1,0 +1,304 @@
+//! A small app for the HTTP tests: users with a role and a lock flag, products and categories, one panel.
+//! Roles: `admin` uses the panel and every resource; `viewer` uses the panel and lists products only;
+//! `customer` may not use the panel.
+
+#![allow(dead_code, reason = "each test file uses a part of the app")]
+
+use laravel::auth::{Authenticatable, RememberToken};
+use laravel::db::Builder;
+use laravel::foundation::ApplicationBuilder;
+use laravel::hash::PasswordHash;
+use laravel::model::{self, Faker, IntoCreate, create, factory, model};
+use laravel::testing::prelude::*;
+use laravel::time::Timestamp;
+use serde_json::Value;
+use tinoleaf::prelude::*;
+use tinoleaf::{Renderer, TinoleafServiceProvider};
+
+laravel::db::migrations!(fn migrations = "tests/fixtures/migrations");
+
+#[model]
+#[derive(Authenticatable)]
+pub struct User {
+    pub id: u64,
+    pub name: String,
+    pub email: String,
+    #[serde(skip)]
+    pub password: PasswordHash,
+    pub role: String,
+    pub is_locked: bool,
+    #[serde(skip)]
+    pub remember_token: Option<RememberToken>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[factory(User)]
+pub struct UserFactory;
+
+impl UserFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<User> {
+        create!(User {
+            name: fake.name(),
+            email: fake.unique().email(),
+            password: "password",
+            role: "admin",
+            is_locked: false,
+        })
+    }
+}
+
+pub async fn user(role: &str) -> User {
+    create!(User::factory() { role: role }).await.expect("user")
+}
+
+#[model]
+pub struct Category {
+    pub id: u64,
+    pub name: String,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct Product {
+    pub id: u64,
+    pub name: String,
+    pub sku: String,
+    pub category_id: u64,
+    pub price: i64,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct NameInput {
+    #[validate(required)]
+    pub name: String,
+}
+
+fn is_admin(user: &User) -> bool {
+    user.role == "admin"
+}
+
+pub fn can_use_panel(user: &User) -> bool {
+    user.role == "admin" || user.role == "viewer"
+}
+
+fn not_locked(user: &User) -> bool {
+    !user.is_locked
+}
+
+async fn not_written<T>() -> laravel::Result<T> {
+    Err(laravel::abort_with(501, "writes come in phase 4"))
+}
+
+pub struct ProductResource;
+
+impl Resource for ProductResource {
+    type Model = Product;
+    type User = User;
+    type CreateInput = NameInput;
+    type UpdateInput = NameInput;
+    const SLUG: &'static str = "products";
+    const ICON: Icon = Icon::Cube;
+
+    fn label() -> &'static str {
+        "sản phẩm"
+    }
+    fn plural_label() -> &'static str {
+        "Sản phẩm"
+    }
+    fn table(table: Table<Product>) -> Table<Product> {
+        table
+            .column(
+                TextColumn::make(Product::name)
+                    .label("Sản phẩm")
+                    .searchable()
+                    .sortable(),
+            )
+            .column(
+                TextColumn::make(Product::category_id)
+                    .relationship(Category::name)
+                    .label("Danh mục"),
+            )
+            .action(EditAction)
+            .action(DeleteAction)
+    }
+    fn form(form: Form<Product>) -> Form<Product> {
+        form.field(TextInput::make(Product::name).label("Tên sản phẩm").required())
+    }
+    fn query(_user: &User) -> Builder<Product> {
+        Product::query()
+    }
+    fn can_view_any(user: &User) -> bool {
+        can_use_panel(user)
+    }
+    fn can_view(user: &User, _record: &Product) -> bool {
+        can_use_panel(user)
+    }
+    fn can_create(user: &User) -> bool {
+        is_admin(user)
+    }
+    fn can_update(user: &User, _record: &Product) -> bool {
+        is_admin(user)
+    }
+    fn can_delete(user: &User, _record: &Product) -> bool {
+        is_admin(user)
+    }
+    async fn create(_input: NameInput) -> laravel::Result<Product> {
+        not_written().await
+    }
+    async fn update(_record: Product, _input: NameInput) -> laravel::Result<Product> {
+        not_written().await
+    }
+    async fn delete(_record: Product) -> laravel::Result<()> {
+        not_written().await
+    }
+    async fn navigation_badge(user: &User) -> laravel::Result<Option<u64>> {
+        Ok(is_admin(user).then_some(7))
+    }
+}
+
+pub struct CategoryResource;
+
+impl Resource for CategoryResource {
+    type Model = Category;
+    type User = User;
+    type CreateInput = NameInput;
+    type UpdateInput = NameInput;
+    const SLUG: &'static str = "categories";
+    const ICON: Icon = Icon::Tag;
+
+    fn label() -> &'static str {
+        "danh mục"
+    }
+    fn plural_label() -> &'static str {
+        "Danh mục"
+    }
+    fn table(table: Table<Category>) -> Table<Category> {
+        table.column(TextColumn::make(Category::name))
+    }
+    fn form(form: Form<Category>) -> Form<Category> {
+        form.field(TextInput::make(Category::name))
+    }
+    fn query(_user: &User) -> Builder<Category> {
+        Category::query()
+    }
+    fn can_view_any(user: &User) -> bool {
+        is_admin(user)
+    }
+    fn can_view(user: &User, _record: &Category) -> bool {
+        is_admin(user)
+    }
+    fn can_create(user: &User) -> bool {
+        is_admin(user)
+    }
+    fn can_update(user: &User, _record: &Category) -> bool {
+        is_admin(user)
+    }
+    fn can_delete(user: &User, _record: &Category) -> bool {
+        is_admin(user)
+    }
+    async fn create(_input: NameInput) -> laravel::Result<Category> {
+        not_written().await
+    }
+    async fn update(_record: Category, _input: NameInput) -> laravel::Result<Category> {
+        not_written().await
+    }
+    async fn delete(_record: Category) -> laravel::Result<()> {
+        not_written().await
+    }
+}
+
+pub fn panel() -> Panel<User> {
+    Panel::make("admin")
+        .brand("Tiệm bánh Lá")
+        .access(can_use_panel)
+        .login_guard(not_locked)
+        .navigation_group("Hàng hoá")
+        .resource::<ProductResource>()
+        .resource::<CategoryResource>()
+}
+
+/// A stand-in for `tinoleaf-react`, whose bundle the core crate cannot depend on.
+pub struct TestRenderer;
+
+impl Renderer for TestRenderer {
+    const ID: &'static str = "test";
+    const SCHEMA_VERSION: u32 = 1;
+
+    fn assets() -> laravel::embed::Embedded {
+        laravel::embed!("tests/fixtures/dist")
+    }
+}
+
+pub fn configure() -> ApplicationBuilder {
+    configure_with(TinoleafServiceProvider::<TestRenderer>::new().panel(panel))
+}
+
+pub fn configure_with(provider: TinoleafServiceProvider<TestRenderer>) -> ApplicationBuilder {
+    Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_migrations(migrations())
+        .with_providers(|providers| {
+            providers.add(provider);
+        })
+        .with_auth(|auth, _| {
+            auth.session::<model::Users<User>>();
+        })
+        .with_routing(|routing, _| {
+            routing.web(|route| {
+                route.get("/outside", async || "outside the panel");
+            });
+        })
+        .with_envs([
+            ("APP_ENV", "testing"),
+            ("DB_CONNECTION", "sqlite"),
+            ("DATABASE_URL", "sqlite://tests/storage/testing.sqlite?mode=rwc"),
+            ("BCRYPT_ROUNDS", "4"),
+            ("CACHE_STORE", "memory"),
+            ("SESSION_DRIVER", "memory"),
+            ("QUEUE_CONNECTION", "sync"),
+            ("MAIL_MAILER", "log"),
+            ("OTEL_SDK_DISABLED", "true"),
+        ])
+        .refresh_database()
+}
+
+pub fn create() -> Application {
+    configure().create()
+}
+
+/// Checks a JSON value against one definition of `schema/v1/tinoleaf.schema.json`.
+pub fn assert_schema(definition: &str, value: &Value) {
+    let path = format!("{}/../../schema/v1/tinoleaf.schema.json", env!("CARGO_MANIFEST_DIR"));
+    let mut schema: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    schema["$ref"] = Value::from(format!("#/$defs/{definition}"));
+    let validator = jsonschema::draft202012::new(&schema).unwrap();
+    let errors: Vec<String> = validator
+        .iter_errors(value)
+        .map(|error| format!("{} at {}", error, error.instance_path()))
+        .collect();
+    assert!(
+        errors.is_empty(),
+        "{definition} does not match schema v1: {errors:#?}\n{value:#}"
+    );
+}
+
+/// A schema v1 fixture.
+pub fn fixture(name: &str) -> Value {
+    let path = format!("{}/../../schema/v1/fixtures/{name}.json", env!("CARGO_MANIFEST_DIR"));
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+pub fn assert_security_headers(response: &laravel::testing::TestResponse) {
+    response
+        .assert_header("x-frame-options", "DENY")
+        .assert_header("x-content-type-options", "nosniff")
+        .assert_header("referrer-policy", "same-origin")
+        .assert_header("cache-control", "no-store")
+        .assert_header_contains("content-security-policy", "script-src 'self'")
+        .assert_header_contains("content-security-policy", "frame-ancestors 'none'");
+}
