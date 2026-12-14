@@ -11,7 +11,7 @@ use crate::models::{Customer, Order, OrderStatus, Product, User};
 const LOW_STOCK: i32 = 10;
 
 // docs:start dashboard-widgets
-/// Doanh thu, đơn, khách mới của tháng này so với tháng trước, và sản phẩm sắp hết.
+/// Doanh thu, đơn, khách mới của tháng này so với cùng kỳ tháng trước, và sản phẩm sắp hết.
 pub fn numbers() -> StatsWidget<User> {
     StatsWidget::make("so-lieu")
         .can_view(OrderResource::can_view_any)
@@ -66,7 +66,7 @@ async fn revenue(context: WidgetContext<User>) -> laravel::Result<StatValue> {
     };
     let now = sum(this_month.0, this_month.1).await?;
     let before = sum(last_month.0, last_month.1).await?;
-    Ok(with_trend(StatValue::new(now), now as f64, before as f64).description("so với tháng trước"))
+    Ok(with_trend(StatValue::new(now), now as f64, before as f64).description("so với cùng kỳ tháng trước"))
 }
 
 async fn orders(context: WidgetContext<User>) -> laravel::Result<StatValue> {
@@ -119,20 +119,23 @@ async fn low_stock(context: WidgetContext<User>) -> laravel::Result<StatValue> {
 }
 // docs:end
 
-/// `[đầu tháng này, đầu tháng sau)` và `[đầu tháng trước, đầu tháng này)` theo múi giờ của panel.
-type Month = (Timestamp, Timestamp);
+/// Tháng này `[đầu tháng này, đầu tháng sau)` và cùng kỳ tháng trước `[đầu tháng trước, giờ này một tháng
+/// trước)`, theo múi giờ của panel: ngày 14 so với 14 ngày đầu tháng trước, không so với cả tháng.
+type Period = (Timestamp, Timestamp);
 
-fn months(timezone: &str) -> laravel::Result<(Month, Month)> {
-    let start = laravel::now().in_tz(timezone)?.first_of_month()?.start_of_day()?;
+fn months(timezone: &str) -> laravel::Result<(Period, Period)> {
+    let now = laravel::now().in_tz(timezone)?;
+    let start = now.first_of_month()?.start_of_day()?;
     let next = start.checked_add(1.month())?;
     let previous = start.checked_sub(1.month())?;
+    let a_month_ago = now.checked_sub(1.month())?;
     Ok((
         (start.timestamp(), next.timestamp()),
-        (previous.timestamp(), start.timestamp()),
+        (previous.timestamp(), a_month_ago.timestamp()),
     ))
 }
 
-/// Phần trăm thay đổi so với tháng trước; tháng trước bằng 0 thì không có chip.
+/// Phần trăm thay đổi so với cùng kỳ tháng trước; kỳ trước bằng 0 thì không có chip.
 fn with_trend(value: StatValue, now: f64, before: f64) -> StatValue {
     if before > 0.0 {
         value.trend((now - before) / before * 100.0)

@@ -1,4 +1,5 @@
-//! The dashboard numbers: this month against last month, in the panel's timezone (Asia/Ho_Chi_Minh).
+//! The dashboard numbers: this month against the same days of last month, in the panel's timezone
+//! (Asia/Ho_Chi_Minh).
 
 mod support;
 
@@ -51,11 +52,14 @@ async fn the_numbers_compare_this_month_with_the_last(app: Application) {
     order("1001", 200_000, OrderStatus::New, vn(12, 1, 0, 30)).await;
     order("1002", 500_000, OrderStatus::Paid, vn(12, 3, 10, 0)).await;
     order("1003", 300_000, OrderStatus::Cancel, vn(12, 5, 9, 0)).await;
-    order("1004", 350_000, OrderStatus::Paid, vn(11, 20, 15, 0)).await;
-    order("1005", 100_000, OrderStatus::Refund, vn(11, 30, 23, 30)).await;
+    // Last month counts up to 15 November 10:00 only, the same point of the month as today.
+    order("1004", 350_000, OrderStatus::Paid, vn(11, 10, 15, 0)).await;
+    order("1005", 100_000, OrderStatus::Refund, vn(11, 1, 0, 10)).await;
+    order("1006", 900_000, OrderStatus::Paid, vn(11, 20, 9, 0)).await;
     customer("moi@example.vn", vn(12, 2, 8, 0)).await;
     customer("cu1@example.vn", vn(11, 10, 8, 0)).await;
     customer("cu2@example.vn", vn(11, 12, 8, 0)).await;
+    customer("cu3@example.vn", vn(11, 25, 8, 0)).await;
     let cakes = category("Bánh kem", "banh-kem").await;
     for (sku, stock) in [("BK-1", 3), ("BK-2", 0), ("BK-3", 10)] {
         create!(Product {
