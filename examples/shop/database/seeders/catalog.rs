@@ -14,8 +14,10 @@ const CATEGORIES: [(&str, &str); 6] = [
 ];
 
 /// Sản phẩm: (danh mục, tên, SKU, giá nghìn đồng, giá so sánh, tồn kho, đang hiện).
+type ProductRow = (usize, &'static str, &'static str, i64, Option<i64>, i32, bool);
+
 #[rustfmt::skip]
-const PRODUCTS: [(usize, &str, &str, i64, Option<i64>, i32, bool); 60] = [
+const PRODUCTS: [ProductRow; 60] = [
     (0, "Bánh kem dâu 20 cm", "BK-0142", 390, Some(450), 32, true),
     (0, "Bánh kem socola 20 cm", "BK-0023", 285, Some(335), 7, true),
     (0, "Bánh kem trà xanh 18 cm", "BK-0036", 320, None, 14, true),

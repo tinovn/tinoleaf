@@ -1,4 +1,5 @@
-//! Resource Tinoleaf cho `Category`, sinh bởi `make:tinoleaf-resource`.
+//! Resource Tinoleaf cho `Category`, sinh bởi `make:tinoleaf-resource --generate` rồi sửa tay: nhãn tiếng
+//! Việt, và không xoá danh mục còn sản phẩm.
 //!
 //! Không đưa vào bảng, form và input (thêm tay nếu chắc chắn):
 //! - `id`: app tự đặt
@@ -10,7 +11,7 @@ use laravel::model::{create, update};
 use laravel::validation::Sometimes;
 use tinoleaf::prelude::*;
 
-use crate::models::{Category, User};
+use crate::models::{Category, Product, User};
 use crate::policies::CategoryPolicy;
 
 pub struct CategoryResource;
@@ -22,34 +23,39 @@ impl Resource for CategoryResource {
     type UpdateInput = CategoryUpdateInput;
 
     const SLUG: &'static str = "categories";
-    const ICON: Icon = Icon::Doc;
+    const ICON: Icon = Icon::Tag;
 
-    // Nhãn người dùng thấy: đổi sang tiếng Việt, ví dụ "sản phẩm" và "Sản phẩm".
     fn label() -> &'static str {
-        "category"
+        "danh mục"
     }
 
     fn plural_label() -> &'static str {
-        "Categories"
+        "Danh mục"
     }
 
     fn table(table: Table<Category>) -> Table<Category> {
         table
-            .column(TextColumn::make(Category::name).searchable().sortable())
-            .column(TextColumn::make(Category::slug).searchable().sortable())
+            .column(TextColumn::make(Category::name).label("Tên").searchable().sortable())
+            .column(TextColumn::make(Category::slug).label("Đường dẫn").mono().searchable())
+            .default_sort(Category::name, SortDirection::Asc)
             .action(EditAction)
             .action(DeleteAction)
             .bulk_action(BulkDeleteAction)
     }
 
     fn form(form: Form<Category>) -> Form<Category> {
-        form.field(TextInput::make(Category::name).required())
-            .field(TextInput::make(Category::slug).required())
+        form.field(TextInput::make(Category::name).label("Tên").required())
+            .field(
+                TextInput::make(Category::slug)
+                    .label("Đường dẫn")
+                    .mono()
+                    .hint("Chữ thường, số và dấu gạch ngang, ví dụ banh-kem.")
+                    .required(),
+            )
     }
 
     fn query(_user: &User) -> Builder<Category> {
-        // Mọi bản ghi, cho ai qua được policy. Lọc theo người dùng nếu cần, ví dụ:
-        // .filter(Category::user_id.eq(user.id))
+        // Mọi danh mục, cho ai qua được CategoryPolicy.
         Category::query()
     }
 
@@ -83,6 +89,19 @@ impl Resource for CategoryResource {
     }
 
     async fn delete(record: Category) -> laravel::Result<()> {
+        let products = Product::query()
+            .filter(Product::category_id.eq(record.id))
+            .count()
+            .await?;
+        if products > 0 {
+            return Err(laravel::abort_with(
+                409,
+                format!(
+                    "Danh mục {} còn {products} sản phẩm: chuyển sản phẩm sang danh mục khác trước khi xoá.",
+                    record.name
+                ),
+            ));
+        }
         record.delete().await?;
         Ok(())
     }
@@ -94,7 +113,7 @@ impl Resource for CategoryResource {
 pub struct CategoryCreateInput {
     #[validate(required, max_length(255))]
     pub name: String,
-    #[validate(required, max_length(255), unique(Category::slug))]
+    #[validate(required, max_length(255), alpha_dash, ascii, lowercase, unique(Category::slug))]
     pub slug: String,
 }
 
@@ -104,6 +123,6 @@ pub struct CategoryCreateInput {
 pub struct CategoryUpdateInput {
     #[validate(required, max_length(255))]
     pub name: Sometimes<String>,
-    #[validate(required, max_length(255), unique(Category::slug, ignore = route("key")))]
+    #[validate(required, max_length(255), alpha_dash, ascii, lowercase, unique(Category::slug, ignore = route("key")))]
     pub slug: Sometimes<String>,
 }
