@@ -1,0 +1,34 @@
+# Site gate (site/): type check, static build, then the build is checked for what the `'self'`-only CSP and the
+# rename need (site/scripts/check-build.mjs). Same runner and rules as ci-web: self-hosted (labels linuxtest,
+# tinoleaf-ci), no secrets, no `environment:`, actions pinned by commit SHA. The site is not published.
+name: ci-site
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-site-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CI: "1"
+
+jobs:
+  site:
+    runs-on: [self-hosted, linuxtest, tinoleaf-ci]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: node --version && pnpm --version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -C site typecheck
+      # Rust samples come from examples/shop: a missing `// docs:start <id>` fails the build.
+      - run: pnpm -C site build
+      - run: node site/scripts/check-build.mjs
