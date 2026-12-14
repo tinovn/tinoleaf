@@ -170,3 +170,31 @@ func TestStatsWidget(t *testing.T) {
 		t.Errorf("staff dashboard widgets %v", ids)
 	}
 }
+
+type camelInput struct {
+	Name       string `json:"name"`
+	CategoryID int64  `json:"categoryId"`
+}
+
+type untaggedInput struct {
+	Name       string `json:"name"`
+	CategoryID int64
+}
+
+// The relationship's value is checked against the category resource under `category_id`: an input that takes
+// the same model field under another key would skip that check, so the app does not start.
+func TestARelationshipInputUnderAnotherNameStopsTheApp(t *testing.T) {
+	create := func(ctx context.Context, _ *User, in camelInput) (*Product, error) { return nil, nil }
+	r := productsResource()
+	r.Create = tinoleaf.CreateWith(create)
+	err := panelError(t, shopPanel(true).Resource(r))
+	if err == nil || !strings.Contains(err.Error(), "takes CategoryID as `categoryId`") || !strings.Contains(err.Error(), `json:"category_id"`) {
+		t.Fatalf("camelCase input: %v", err)
+	}
+	update := func(ctx context.Context, _ *User, _ *Product, in untaggedInput) error { return nil }
+	r = productsResource()
+	r.Update = tinoleaf.UpdateWith(update)
+	if err := panelError(t, shopPanel(true).Resource(r)); err == nil || !strings.Contains(err.Error(), "takes CategoryID as `CategoryID`") {
+		t.Fatalf("untagged input: %v", err)
+	}
+}

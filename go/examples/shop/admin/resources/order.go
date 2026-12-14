@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -127,25 +128,15 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 			return &o, model.Create(ctx, &o)
 		}),
 		Update: tinoleaf.UpdateWith(func(ctx context.Context, _ *models.User, o *models.Order, in OrderUpdateInput) error {
-			if v, ok := in.Code.Get(); ok {
-				o.Code = v
-			}
-			if v, ok := in.CustomerID.Get(); ok {
-				o.CustomerID = v
-			}
-			if v, ok := in.ItemsCount.Get(); ok {
-				o.ItemsCount = v
-			}
-			if v, ok := in.Total.Get(); ok {
-				o.Total = v
-			}
-			if v, ok := in.Status.Get(); ok {
-				o.Status = v
-			}
-			if v, ok := in.PlacedAt.Get(); ok {
-				o.PlacedAt = v
-			}
-			return model.Save(ctx, o)
+			// Only the fields the request sent: a column it left out keeps what is in the database now.
+			return model.Update(ctx, o, db.Values{
+				"code":        in.Code,
+				"customer_id": in.CustomerID,
+				"items_count": in.ItemsCount,
+				"total":       in.Total,
+				"status":      in.Status,
+				"placed_at":   in.PlacedAt,
+			})
 		}),
 		NavigationBadge: func(ctx context.Context, user *models.User) (int64, error) {
 			waiting, err := orderQuery(ctx, user).WhereEq("status", models.OrderStatusNew).Count(ctx)

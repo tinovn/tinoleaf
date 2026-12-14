@@ -3,6 +3,7 @@ package resources
 import (
 	"context"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -85,19 +86,13 @@ func Customers() *tinoleaf.Resource[models.Customer, models.User] {
 			return &c, model.Create(ctx, &c)
 		}),
 		Update: tinoleaf.UpdateWith(func(ctx context.Context, _ *models.User, c *models.Customer, in CustomerUpdateInput) error {
-			if v, ok := in.Name.Get(); ok {
-				c.Name = v
-			}
-			if v, ok := in.Email.Get(); ok {
-				c.Email = v
-			}
-			if v, ok := in.Phone.Get(); ok {
-				c.Phone = v
-			}
-			if v, ok := in.Tier.Get(); ok {
-				c.Tier = v
-			}
-			return model.Save(ctx, c)
+			// Only the fields the request sent: a column it left out keeps what is in the database now.
+			return model.Update(ctx, c, db.Values{
+				"name":  in.Name,
+				"email": in.Email,
+				"phone": in.Phone,
+				"tier":  in.Tier,
+			})
 		}),
 	}
 }

@@ -1,9 +1,11 @@
 package tinoleaf
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"reflect"
+	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/web"
@@ -98,6 +100,70 @@ func (r *Resource[M, U]) compile(p *Panel[U]) (resourceRuntime[U], error) {
 		if c.m.form, err = compileForm(form, resolver{proto: reflect.ValueOf(proto), where: where + " form"}); err != nil {
 			return nil, err
 		}
+		if err := checkRelationInputs(where, c.m.form.fields, r.Create, r.Update); err != nil {
+			return nil, err
+		}
 	}
 	return c, nil
+}
+
+// checkRelationInputs: a relationship's value is checked against the related resource under the form
+// field's name (the column), so an input field for the same model field must take it under that JSON name;
+// under another name the check would read a key the input never binds.
+func checkRelationInputs[M, U any](where string, fields []compiledField, create Creator[M, U], update Updater[M, U]) error {
+	var inputs []reflect.Type
+	if create != nil {
+		inputs = append(inputs, reflect.TypeOf(create.newInput()).Elem())
+	}
+	if update != nil {
+		inputs = append(inputs, reflect.TypeOf(update.newInput()).Elem())
+	}
+	for _, f := range fields {
+		if f.relation == nil {
+			continue
+		}
+		for _, in := range inputs {
+			if key, ok := jsonKeys(in)[f.source.Field]; ok && key != f.name {
+				return fmt.Errorf("%s: input %s takes %s as `%s`, but the form sends the relationship as `%s` and checks it there. Tag the field json:\"%s\".",
+					where, in, f.source.Field, key, f.name, f.name)
+			}
+		}
+	}
+	return nil
+}
+
+// jsonKeys maps each Go field name of struct t to the key encoding/json/v2 binds it from: the tag's name, else
+// the field name; fields of embedded structs without a tag are promoted.
+func jsonKeys(t reflect.Type) map[string]string {
+	keys := map[string]string{}
+	if t.Kind() != reflect.Struct {
+		return keys
+	}
+	for _, sf := range reflect.VisibleFields(t) {
+		if !sf.IsExported() || len(sf.Index) > 1 && !promoted(t, sf.Index) {
+			continue
+		}
+		tag := sf.Tag.Get("json")
+		if tag == "-" {
+			continue
+		}
+		name, _, _ := strings.Cut(tag, ",")
+		if sf.Anonymous && name == "" && sf.Type.Kind() == reflect.Struct {
+			continue
+		}
+		keys[sf.Name] = cmp.Or(name, sf.Name)
+	}
+	return keys
+}
+
+// promoted: every struct on the path to the field at index is embedded without a json name.
+func promoted(t reflect.Type, index []int) bool {
+	for _, i := range index[:len(index)-1] {
+		sf := t.Field(i)
+		if name, _, _ := strings.Cut(sf.Tag.Get("json"), ","); !sf.Anonymous || name != "" {
+			return false
+		}
+		t = sf.Type
+	}
+	return true
 }

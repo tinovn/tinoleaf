@@ -1,12 +1,15 @@
 package tinoleaf_test
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	tinoleaf "github.com/tinovn/tinoleaf/go"
 	"github.com/tinovn/tinoleaf/go/internal/schematest"
 )
 
@@ -160,4 +163,26 @@ func TestThePanelGateOnEveryEndpoint(t *testing.T) {
 
 	admin := makeUser(t, c, "admin@example.vn", true, false)
 	c.ActingAs(admin).Get("/admin/_me").AssertOK()
+}
+
+// An Access policy that fails (a database error, not a refusal) answers like a refusal at sign-in: a 404
+// or 500 would tell that the password was right. The error is reported.
+func TestAFailingAccessPolicyAnswersLikeARefusal(t *testing.T) {
+	broken := errors.New("roles table is down")
+	panel := tinoleaf.NewPanel[User]("admin").
+		Access(func(ctx context.Context, u *User) error {
+			if u.Email == "broken@example.vn" {
+				return broken
+			}
+			return viewPanel(ctx, u)
+		}).
+		LoginGuard(func(u *User) bool { return !u.IsLocked })
+	c := newApp(t, panel)
+	makeUser(t, c, "broken@example.vn", true, false)
+	makeUser(t, c, "admin@example.vn", true, false)
+	failed := c.PostJSON("/admin/_login", loginBody("broken@example.vn", password, false)).AssertStatus(422)
+	wrong := c.PostJSON("/admin/_login", loginBody("admin@example.vn", "wrong password!", false)).AssertStatus(422)
+	sameJSON(t, []byte(failed.Body), []byte(wrong.Body))
+	c.AssertReported(broken)
+	c.GetJSON("/admin/_me").AssertUnauthorized()
 }

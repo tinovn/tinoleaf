@@ -3,6 +3,7 @@ package resources
 import (
 	"context"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -134,31 +135,17 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 			return &p, model.Create(ctx, &p)
 		}),
 		Update: tinoleaf.UpdateWith(func(ctx context.Context, _ *models.User, p *models.Product, in ProductUpdateInput) error {
-			if v, ok := in.CategoryID.Get(); ok {
-				p.CategoryID = v
-			}
-			if v, ok := in.Name.Get(); ok {
-				p.Name = v
-			}
-			if v, ok := in.SKU.Get(); ok {
-				p.SKU = v
-			}
-			if v, ok := in.Price.Get(); ok {
-				p.Price = v
-			}
-			if v, ok := in.ComparePrice.Get(); ok {
-				p.ComparePrice = v
-			}
-			if v, ok := in.Stock.Get(); ok {
-				p.Stock = v
-			}
-			if v, ok := in.IsVisible.Get(); ok {
-				p.IsVisible = v
-			}
-			if v, ok := in.Description.Get(); ok {
-				p.Description = v
-			}
-			return model.Save(ctx, p)
+			// Only the fields the request sent: a column it left out keeps what is in the database now.
+			return model.Update(ctx, p, db.Values{
+				"category_id":   in.CategoryID,
+				"name":          in.Name,
+				"sku":           in.SKU,
+				"price":         in.Price,
+				"compare_price": in.ComparePrice,
+				"stock":         in.Stock,
+				"is_visible":    in.IsVisible,
+				"description":   in.Description,
+			})
 		}),
 	}
 }

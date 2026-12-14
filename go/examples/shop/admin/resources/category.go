@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -59,13 +60,11 @@ func Categories() *tinoleaf.Resource[models.Category, models.User] {
 			return &c, model.Create(ctx, &c)
 		}),
 		Update: tinoleaf.UpdateWith(func(ctx context.Context, _ *models.User, c *models.Category, in CategoryUpdateInput) error {
-			if v, ok := in.Name.Get(); ok {
-				c.Name = v
-			}
-			if v, ok := in.Slug.Get(); ok {
-				c.Slug = v
-			}
-			return model.Save(ctx, c)
+			// Only the fields the request sent: a column it left out keeps what is in the database now.
+			return model.Update(ctx, c, db.Values{
+				"name": in.Name,
+				"slug": in.Slug,
+			})
 		}),
 		Delete: func(ctx context.Context, _ *models.User, c *models.Category) error {
 			products, err := model.Query[models.Product]().WhereEq("category_id", c.ID).Count(ctx)
