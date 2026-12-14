@@ -19,7 +19,8 @@ export type Block =
       items: Array<{ icon: "layers" | "grid" | "lock" | "blocks"; title: Text; desc: Text }>;
     }
   | { kind: "faq"; items: Array<{ q: Text; a: Text }> }
-  | { kind: "preview"; preview: "table" | "form" | "stats" | "modal" | "toast" };
+  | { kind: "preview"; preview: "table" | "form" | "stats" | "modal" | "toast" }
+  | { kind: "demo" };
 
 export type DocSlug =
   | "installation"
@@ -97,6 +98,12 @@ export const DOCS: DocPage[] = [
         "Start from an application created with the Laravel for Rust or Laravel Go starter, with its database configured and migrated.",
         "Bắt đầu từ một ứng dụng tạo bằng bộ khởi tạo Laravel for Rust hoặc Laravel Go, đã cấu hình và chạy migration cơ sở dữ liệu.",
       ),
+      h2("live-demo", "Live demo", "Xem demo"),
+      p(
+        "Try both Shop demos before installing: the Rust and Go servers emit the same schema v1 JSON and embed the same renderer.",
+        "Thử trực tiếp cả hai bản mẫu Shop trước khi cài đặt: máy chủ Rust và Go phát cùng JSON schema v1 và nhúng chung một renderer.",
+      ),
+      { kind: "demo" },
       h2("requirements", "Requirements", "Yêu cầu"),
       table(
         [t("Needs", "Cần"), t("Version", "Phiên bản"), t("Notes", "Ghi chú")],

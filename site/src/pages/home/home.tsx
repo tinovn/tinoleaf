@@ -1,10 +1,10 @@
 // Home (after canopy/Home.dc.html): what Tinoleaf is and its three differences, a resource next to the list it
-// draws, features, quickstart. Comparison table, plugins and the demo panel are outside 0.1.0.
+// draws, features, live demos, quickstart. Comparison table and plugins are outside 0.1.0.
 import { CopyButton, DuoIcon, IconTile, Note, StepCards, cx } from "@tino/ui";
 import { ArrowRight } from "lucide-react";
 import { ProductsPreview } from "../../blocks/preview-products";
 import { LeafArt } from "../../brand";
-import { CodeSample, LinkButton, SiteFooter, SiteHeader } from "../../blocks/site-parts";
+import { CodeSample, LinkButton, LiveDemoCard, SiteFooter, SiteHeader } from "../../blocks/site-parts";
 import { INSTALL, snippet } from "../../content/docs-data";
 import { FEATURES, siteText } from "../../content/site-text";
 import { useSiteEnv } from "../../env";
@@ -117,7 +117,17 @@ export function SiteHome() {
           </div>
         </section>
 
-        <section className={SECTION} aria-labelledby="tl-quick">
+        <section className={SECTION} aria-labelledby="tl-demo">
+          <div className={INNER}>
+            <h2 id="tl-demo" className={H2}>
+              {s.demoTitle}
+            </h2>
+            <p className="mt-3 max-w-[60ch] text-base leading-relaxed text-ink-2">{s.demoSub}</p>
+            <LiveDemoCard className="mt-6" />
+          </div>
+        </section>
+
+        <section className={cx(SECTION, "bg-canvas")} aria-labelledby="tl-quick">
           <div className={INNER}>
             <h2 id="tl-quick" className={H2}>
               {s.quickTitle}

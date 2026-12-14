@@ -3,6 +3,11 @@ import type { Hue } from "@tino/ui";
 import type { Lang } from "../i18n";
 import { INSTALL } from "./docs-data";
 
+export const DEMO_RUST_URL = "https://rust.tinoleaf.tino.page/admin";
+export const DEMO_GO_URL = "https://go.tinoleaf.tino.page/admin";
+export const DEMO_EMAIL = "admin@example.com";
+export const DEMO_PASSWORD = "tinoleaf-demo-2026";
+
 const vi = {
   navDocs: "Tài liệu",
   navQuick: "Bắt đầu nhanh",
@@ -24,6 +29,16 @@ const vi = {
   featTitle: "Những gì một trang quản trị cần, có sẵn.",
   featSub:
     "Màn hình thông thường không cần route, controller hay component React. Bạn viết phần riêng của ứng dụng, Tinoleaf lo phần còn lại.",
+  demoTitle: "Xem demo",
+  demoSub:
+    "Hai bản ứng dụng mẫu Shop chạy thật dùng chung một giao diện Tinoleaf: một bản trên Laravel for Rust, một bản trên Laravel Go.",
+  demoRust: "Demo Laravel for Rust",
+  demoGo: "Demo Laravel Go",
+  demoAccountLabel: "Tài khoản demo",
+  demoPasswordLabel: "Mật khẩu",
+  demoCopyEmail: "Sao chép email demo",
+  demoCopyPassword: "Sao chép mật khẩu demo",
+  demoResetNotice: "Dữ liệu mẫu, tự đặt lại mỗi 30 phút. Đừng nhập thông tin thật.",
   quickTitle: "Bắt đầu nhanh",
   quickSub: "Bốn bước từ một ứng dụng Laravel for Rust tới trang sản phẩm chạy được.",
   steps: [
@@ -84,6 +99,16 @@ const en: SiteText = {
   featTitle: "What an admin panel needs, built in.",
   featSub:
     "Standard screens need no routes, controllers or React components. Write what makes your app different; Tinoleaf handles the rest.",
+  demoTitle: "Live demo",
+  demoSub:
+    "Two live Shop sample applications sharing the same Tinoleaf interface: one on Laravel for Rust, one on Laravel Go.",
+  demoRust: "Demo Laravel for Rust",
+  demoGo: "Demo Laravel Go",
+  demoAccountLabel: "Demo account",
+  demoPasswordLabel: "Password",
+  demoCopyEmail: "Copy demo email",
+  demoCopyPassword: "Copy demo password",
+  demoResetNotice: "Sample data resets every 30 minutes. Do not enter real information.",
   quickTitle: "Quickstart",
   quickSub: "Four steps from a Laravel for Rust application to a working products page.",
   steps: [

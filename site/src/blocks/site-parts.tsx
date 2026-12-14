@@ -1,10 +1,10 @@
 // Parts shared by Home and Docs: text with `code`, the ink code block with a copy button, links drawn as buttons,
 // the language switch, the site header and footer.
-import { CopyButton, DuoIcon, IconButton, Segmented, cx, FOCUS_RING, useTinoLink } from "@tino/ui";
-import { Menu, X } from "lucide-react";
+import { CopyButton, DuoIcon, IconButton, Note, Segmented, cx, FOCUS_RING, useTinoLink } from "@tino/ui";
+import { ArrowRight, Menu, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { TinoleafLogo } from "../brand";
-import { siteText } from "../content/site-text";
+import { DEMO_EMAIL, DEMO_GO_URL, DEMO_PASSWORD, DEMO_RUST_URL, siteText } from "../content/site-text";
 import { useSiteEnv } from "../env";
 import { useLang } from "../i18n";
 
@@ -113,6 +113,47 @@ export function LinkButton({
       {icon}
       {children}
     </Link>
+  );
+}
+
+/** Live demo links, shared credentials, and 30-minute reset notice (same-tab external links). */
+export function LiveDemoCard({ className }: { className?: string }) {
+  const s = siteText(useLang());
+  return (
+    <div className={cx("rounded-card border border-line bg-panel p-6 shadow-card max-sm:p-4", className)}>
+      <div className="flex flex-wrap gap-3">
+        <LinkButton
+          href={DEMO_RUST_URL}
+          size="lg"
+          icon={<ArrowRight aria-hidden="true" className="size-[18px]" strokeWidth={2} />}
+        >
+          {s.demoRust}
+        </LinkButton>
+        <LinkButton
+          href={DEMO_GO_URL}
+          kind="secondary"
+          size="lg"
+          icon={<ArrowRight aria-hidden="true" className="size-[18px]" strokeWidth={2} />}
+        >
+          {s.demoGo}
+        </LinkButton>
+      </div>
+      <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-ctl bg-panel-2 px-4 py-3 text-sm text-ink-2">
+        <div className="inline-flex items-center gap-2">
+          <span>{s.demoAccountLabel}:</span>
+          <code className="font-mono font-semibold text-ink">{DEMO_EMAIL}</code>
+          <CopyButton text={DEMO_EMAIL} label={s.demoCopyEmail} />
+        </div>
+        <div className="inline-flex items-center gap-2">
+          <span>{s.demoPasswordLabel}:</span>
+          <code className="font-mono font-semibold text-ink">{DEMO_PASSWORD}</code>
+          <CopyButton text={DEMO_PASSWORD} label={s.demoCopyPassword} />
+        </div>
+      </div>
+      <Note className="mt-4">
+        <span className="tabular-nums">{s.demoResetNotice}</span>
+      </Note>
+    </div>
   );
 }
 
