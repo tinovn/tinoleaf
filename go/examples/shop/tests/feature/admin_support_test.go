@@ -51,10 +51,10 @@ func assertSecurityHeaders(t *testing.T, res *webtest.Response) {
 	t.Helper()
 	for k, v := range map[string]string{"X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin"} {
 		if got := res.Header.Get(k); got != v {
-			t.Errorf("%s %s: %s = %q, want %q", res.Request.Method, res.Request.URL, k, got, v)
+			t.Errorf("%s = %q, want %q", k, got, v)
 		}
 	}
 	if csp := res.Header.Get("Content-Security-Policy"); !strings.Contains(csp, "frame-ancestors 'none'") {
-		t.Errorf("%s %s: Content-Security-Policy = %q", res.Request.Method, res.Request.URL, csp)
+		t.Errorf("Content-Security-Policy = %q", csp)
 	}
 }

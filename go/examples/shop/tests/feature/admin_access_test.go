@@ -102,8 +102,8 @@ func TestAnAdminReadsEveryEndpoint(t *testing.T) {
 		{fmt.Sprintf("/admin/_records/products/%d", cake.ID), "Record"},
 	} {
 		res := as.GetJSON(tc.path)
-		if res.StatusCode != 200 {
-			t.Errorf("%s: %d %s", tc.path, res.StatusCode, res.Body)
+		if res.Status != 200 {
+			t.Errorf("%s: %d %s", tc.path, res.Status, res.Body)
 			continue
 		}
 		assertSchema(t, tc.def, res)
@@ -123,7 +123,7 @@ func TestTheProductSearchIgnoresAccents(t *testing.T) {
 		var rows struct {
 			Data []map[string]any `json:"data"`
 		}
-		res := as.GetJSON("/admin/_rows/products?search=" + url.QueryEscape(query)).AssertOK()
+		res := as.GetJSON("/admin/_rows/products?q=" + url.QueryEscape(query)).AssertOK()
 		if err := json.Unmarshal([]byte(res.Body), &rows, json.RejectUnknownMembers(false)); err != nil {
 			t.Fatal(err)
 		}
