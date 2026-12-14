@@ -11,6 +11,7 @@ pub(crate) mod rows;
 mod schema_page;
 mod shell;
 mod support;
+mod widgets;
 
 use laravel::auth::Authenticatable;
 use laravel::container::Registrar;
@@ -38,6 +39,7 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, path
                 route.delete("/_records/{resource}/{key}", records::delete::<U>);
                 route.post("/_action/{resource}/{action}", actions::run::<U>);
                 route.get("/_options/{resource}/{name}", options::show::<U>);
+                route.get("/_widgets/{id}", widgets::show::<U>);
             });
             route.get("/", shell::show::<U>);
             route.get("/{*rest}", shell::show::<U>);

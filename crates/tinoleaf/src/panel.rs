@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use crate::resource::{Erased, ErasedResource, Resource};
 use crate::schema::{Brand, Locale, PanelInfo};
+use crate::widget::DashboardWidget;
 
 /// One admin area at `path`, for the app's user type `U`:
 ///
@@ -25,6 +26,7 @@ pub struct Panel<U> {
     pub(crate) access: Option<fn(&U) -> bool>,
     pub(crate) login_guard: Option<fn(&U) -> bool>,
     pub(crate) groups: Vec<NavigationGroup<U>>,
+    pub(crate) widgets: Vec<DashboardWidget<U>>,
 }
 
 /// Resources under one menu heading; the first group may have none.
@@ -53,6 +55,7 @@ impl<U> Clone for Panel<U> {
             access: self.access,
             login_guard: self.login_guard,
             groups: self.groups.clone(),
+            widgets: self.widgets.clone(),
         }
     }
 }
@@ -72,6 +75,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             access: None,
             login_guard: None,
             groups: Vec::new(),
+            widgets: Vec::new(),
         }
     }
 
@@ -145,6 +149,14 @@ impl<U: Send + Sync + 'static> Panel<U> {
         }
         let group = self.groups.last_mut().expect("a group exists");
         group.resources.push(Arc::new(Erased::<R>::new()));
+        self
+    }
+
+    /// A dashboard widget, in the order shown: [`StatsWidget`](crate::StatsWidget) or
+    /// [`TableWidget`](crate::TableWidget).
+    #[must_use]
+    pub fn widget(mut self, widget: impl Into<DashboardWidget<U>>) -> Self {
+        self.widgets.push(widget.into());
         self
     }
 

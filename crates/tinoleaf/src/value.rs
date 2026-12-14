@@ -42,6 +42,11 @@ pub trait NumberLiteral: sealed::Sealed + Copy {
     ///
     /// On NaN or infinity, when the panel boots.
     fn to_json(self) -> serde_json::Number;
+
+    /// False for NaN and infinity, which have no JSON form.
+    fn is_finite(self) -> bool {
+        true
+    }
 }
 
 macro_rules! sealed {
@@ -110,6 +115,10 @@ impl NumberLiteral for f64 {
             return (self as i64).into();
         }
         serde_json::Number::from_f64(self).expect("a number in a Tinoleaf builder must be finite")
+    }
+
+    fn is_finite(self) -> bool {
+        f64::is_finite(self)
     }
 }
 

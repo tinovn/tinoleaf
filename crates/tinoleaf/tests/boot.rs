@@ -132,3 +132,47 @@ fn two_resources_for_one_model_do_not_boot() {
         "{error}"
     );
 }
+
+#[test]
+fn widget_ids_and_table_widget_resources_are_checked() {
+    let bad_id = panel().widget(StatsWidget::<User>::make("Tổng quan"));
+    assert!(
+        bad_id
+            .check()
+            .unwrap_err()
+            .to_string()
+            .contains("widget id `Tổng quan`")
+    );
+    let twice = panel().widget(StatsWidget::<User>::make("tong-quan"));
+    assert!(
+        twice
+            .check()
+            .unwrap_err()
+            .to_string()
+            .contains("two widgets use the id `tong-quan`")
+    );
+    let missing = Panel::make("admin")
+        .access(common::can_use_panel)
+        .resource::<common::CategoryResource>()
+        .widget(TableWidget::<ProductResource>::latest("san-pham", 5));
+    assert!(
+        missing
+            .check()
+            .unwrap_err()
+            .to_string()
+            .contains("reads the resource `products`")
+    );
+    // Owners are users, and the panel has no resource for them.
+    let unrelated = panel().widget(
+        TableWidget::<ProductResource>::latest("san-pham", 5)
+            .column(TextColumn::make(Product::owner_id).relationship(User::email)),
+    );
+    let error = unrelated.check().unwrap_err().to_string();
+    assert!(error.contains("`widget san-pham` uses a relationship to"), "{error}");
+    let too_many = panel().widget(TableWidget::<ProductResource>::latest("nhieu", 500));
+    let error = too_many.check().unwrap_err().to_string();
+    assert!(
+        error.contains("widget `nhieu` shows 500 rows; use 1 to 100."),
+        "{error}"
+    );
+}

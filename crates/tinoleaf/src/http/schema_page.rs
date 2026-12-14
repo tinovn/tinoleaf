@@ -116,6 +116,7 @@ pub(crate) async fn show<U: Authenticatable>(
         }
         _ => return Err(not_found()),
     };
+    let meta_kind = meta.kind;
     Ok(Json(Page {
         schema: crate::SCHEMA_VERSION,
         panel: panel.info(),
@@ -123,7 +124,15 @@ pub(crate) async fn show<U: Authenticatable>(
         page: meta,
         table,
         form,
-        widgets: Vec::new(),
+        widgets: match meta_kind {
+            PageKind::Dashboard => panel
+                .widgets
+                .iter()
+                .filter(|widget| widget.0.visible(&user))
+                .map(|widget| widget.0.schema())
+                .collect(),
+            _ => Vec::new(),
+        },
     }))
 }
 
