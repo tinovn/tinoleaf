@@ -253,3 +253,61 @@ describe("edit page", () => {
     expect(await screen.findByText("Đã xoá sản phẩm")).toBeTruthy();
   });
 });
+
+describe("form layout", () => {
+  it("renders a single-section form without max-w cap, in FormGrid with full-width rows for textarea, url, toggle and span=full", async () => {
+    const singleSection: Route = (req) => {
+      if (req.url.pathname !== "/admin/_schema" || req.url.searchParams.get("page") !== "products/create") return;
+      const page = fixture("page.shop-products-create") as Record<string, unknown>;
+      page.form = {
+        sections: [
+          {
+            title: "Thông tin",
+            fields: [
+              { type: "text", name: "name", label: "Tên sản phẩm", span: "full" },
+              { type: "text", name: "sku", label: "Mã sản phẩm" },
+              { type: "text", name: "slug", label: "Đường dẫn" },
+              { type: "text", name: "website", label: "Trang web", input: "url" },
+              { type: "textarea", name: "description", label: "Mô tả" },
+              { type: "toggle", name: "visible", label: "Hiện" },
+            ],
+          },
+        ],
+      };
+      return json(page);
+    };
+    renderPanel("/admin/products/create", [singleSection]);
+    const form = await screen.findByRole("form", { name: "Thêm sản phẩm" });
+    expect(form.querySelector("[class*='max-w-[880px]']")).toBeNull();
+    const grid = form.querySelector(".md\\:grid-cols-2");
+    expect(grid).toBeTruthy();
+    for (const label of ["Tên sản phẩm", "Trang web", "Mô tả"]) {
+      expect(screen.getByLabelText(label).closest(".col-span-full")).toBeTruthy();
+    }
+    expect(screen.getByRole("switch", { name: "Hiện" }).closest(".col-span-full")).toBeTruthy();
+    expect(screen.getByLabelText("Mã sản phẩm").closest(".col-span-full")).toBeNull();
+    expect(screen.getByLabelText("Đường dẫn").closest(".col-span-full")).toBeNull();
+  });
+
+  it("places multiple main-only sections in PageGrid and spans an odd trailing section full width", async () => {
+    const threeMain: Route = (req) => {
+      if (req.url.pathname !== "/admin/_schema" || req.url.searchParams.get("page") !== "products/create") return;
+      const page = fixture("page.shop-products-create") as Record<string, unknown>;
+      page.form = {
+        sections: [
+          { title: "Khối 1", fields: [{ type: "text", name: "a", label: "Trường A" }] },
+          { title: "Khối 2", fields: [{ type: "text", name: "b", label: "Trường B" }] },
+          { title: "Khối 3", fields: [{ type: "text", name: "c", label: "Trường C" }] },
+        ],
+      };
+      return json(page);
+    };
+    renderPanel("/admin/products/create", [threeMain]);
+    const form = await screen.findByRole("form", { name: "Thêm sản phẩm" });
+    const pageGrid = form.querySelector(".wide\\:grid-cols-2");
+    expect(pageGrid).toBeTruthy();
+    expect(screen.getByText("Khối 1").closest(".col-span-full")).toBeNull();
+    expect(screen.getByText("Khối 2").closest(".col-span-full")).toBeNull();
+    expect(screen.getByText("Khối 3").closest(".col-span-full")).toBeTruthy();
+  });
+});

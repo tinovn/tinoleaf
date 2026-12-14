@@ -1,10 +1,11 @@
-// Create and edit pages drawn from `form` (design: showcase tinoleaf product-edit). Sections are cards of field rows;
-// `aside` sections go to the right column from 1024 px, one column below. Save: create → POST then the new record's
-// edit page with "Đã tạo …"; edit → PATCH, stay with "Đã lưu thay đổi". Delete (edit page) → confirm → list.
+// Create and edit pages drawn from `form`: sections are full-width cards with FormGrid fields (2 cols from 768 px,
+// long fields spanning full width). When both main and `aside` sections exist they use `--cols-split`; multiple
+// main-only sections share a `PageGrid`. Save: create → POST then the new record's edit page with "Đã tạo …";
+// edit → PATCH, stay with "Đã lưu thay đổi". Delete (edit page) → confirm → list.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { Banner, Breadcrumbs, Button, Card, PageHeader, SaveBar, useTinoLink } from "../tino-ui";
+import { Banner, Breadcrumbs, Button, Card, FormGrid, PageGrid, PageHeader, SaveBar, cx, useTinoLink } from "../tino-ui";
 import { isApiError } from "../api/errors";
 import { queryKeys, useApi } from "../api/queries";
 import { ConfirmDelete, type DeleteTarget } from "../actions/confirm-delete";
@@ -78,6 +79,17 @@ function bannerText(banner: FormBanner, t: Text): { title: string; text?: string
   if (isApiError(err, "throttled")) return { title: t.formFailed, text: retryAfterText(t, err.retryAfter) };
   if (isApiError(err, "network")) return { title: t.networkErrorText };
   return { title: t.formFailed };
+}
+
+/** Fields that take the full row inside a two-column form grid. */
+function isFullField(field: Field | UnknownNode): boolean {
+  if (!isKnownField(field)) return true;
+  return (
+    field.span === "full" ||
+    field.type === "textarea" ||
+    field.type === "toggle" ||
+    (field.type === "text" && field.input === "url")
+  );
 }
 
 interface FormBodyProps {
@@ -167,9 +179,11 @@ function FormBody({ page, form, resource, record }: FormBodyProps) {
 
   const main = form.sections.filter((s) => !s.aside);
   const side = form.sections.filter((s) => s.aside);
+  const hasSplit = main.length > 0 && side.length > 0;
+  const flat = hasSplit ? [] : main.length > 0 ? main : side;
   // SaveBar closes the last card in reading order: the right column on wide screens (as in the design), the end
   // of the page once the columns stack (≤ 1100 px), so no field sits below the save button.
-  const last = side.at(-1) ?? main.at(-1);
+  const last = (hasSplit ? side : flat).at(-1);
   const banner = state.banner ? bannerText(state.banner, t) : null;
 
   const saveBar = (
@@ -193,29 +207,55 @@ function FormBody({ page, form, resource, record }: FormBodyProps) {
     </SaveBar>
   );
 
-  const card = (section: Form["sections"][number], i: number) => (
-    <Card key={i} title={section.title} sub={section.description} flush>
-      <div className="px-5 pb-2 max-sm:px-4">
-        {(section.fields as ReadonlyArray<Field | UnknownNode>).map((field, j) =>
-          isKnownField(field) ? (
-            <FieldNode
-              key={field.name}
-              field={field}
-              value={state.values[field.name] ?? null}
-              onChange={(value) => state.setValue(field.name, value)}
-              onBlur={() => state.blur(field.name)}
-              error={state.errorOf(field.name)}
-              ids={idsOf(field.name)}
-              ctx={ctx}
-            />
-          ) : (
-            <UnsupportedNode key={`unknown-${j}`} type={String(field.type)} where="field" />
-          ),
-        )}
-      </div>
-      {section === last && saveBar}
-    </Card>
-  );
+  const twoCols = form.columns !== 1;
+  const card = (section: Form["sections"][number], i: number, stretch = false) => {
+    const hasHeader = Boolean(section.title || section.description);
+    const items = (section.fields as ReadonlyArray<Field | UnknownNode>).map((field, j) => {
+      const key = isKnownField(field) ? field.name : `unknown-${j}`;
+      const node = isKnownField(field) ? (
+        <FieldNode
+          key={key}
+          field={field}
+          value={state.values[field.name] ?? null}
+          onChange={(value) => state.setValue(field.name, value)}
+          onBlur={() => state.blur(field.name)}
+          error={state.errorOf(field.name)}
+          ids={idsOf(field.name)}
+          ctx={ctx}
+        />
+      ) : (
+        <UnsupportedNode key={key} type={String(field.type)} where="field" />
+      );
+      return twoCols && isFullField(field) ? <FormGrid.Full key={key}>{node}</FormGrid.Full> : node;
+    });
+    const bodyPad = cx(
+      "flex-1 px-5 pb-5 max-sm:px-4 max-sm:pb-4",
+      section.aside && hasSplit && "@container",
+      !hasHeader && "pt-5 max-sm:pt-4",
+    );
+    return (
+      <Card
+        key={i}
+        title={section.title}
+        sub={section.description}
+        flush
+        className={stretch ? "flex-1" : undefined}
+      >
+        <div className="flex h-full flex-col">
+          <div className={bodyPad}>
+            {!twoCols ? (
+              <div className="flex flex-col gap-4">{items}</div>
+            ) : section.aside && hasSplit ? (
+              <div className="grid grid-cols-1 gap-x-5 gap-y-4 @[520px]:grid-cols-2 [&>*]:min-w-0">{items}</div>
+            ) : (
+              <FormGrid>{items}</FormGrid>
+            )}
+          </div>
+          {section === last && saveBar}
+        </div>
+      </Card>
+    );
+  };
 
   return (
     <>
@@ -241,10 +281,28 @@ function FormBody({ page, form, resource, record }: FormBodyProps) {
             }
           />
         )}
-        <div className={side.length ? "grid grid-cols-(--cols-split) items-start gap-6" : "max-w-[880px]"}>
-          <div className="min-w-0 space-y-6">{main.map(card)}</div>
-          {side.length > 0 && <div className="min-w-0 space-y-6">{side.map(card)}</div>}
-        </div>
+        {hasSplit ? (
+          <div className="grid grid-cols-(--cols-split) items-stretch gap-5">
+            <div className="flex min-w-0 flex-col gap-5">
+              {main.map((section, i) => card(section, i, i === main.length - 1))}
+            </div>
+            <div className="flex min-w-0 flex-col gap-5">
+              {side.map((section, i) => card(section, i, i === side.length - 1))}
+            </div>
+          </div>
+        ) : flat.length > 1 ? (
+          <PageGrid cols={2}>
+            {flat.map((section, i) =>
+              flat.length % 2 === 1 && i === flat.length - 1 ? (
+                <PageGrid.Full key={i}>{card(section, i)}</PageGrid.Full>
+              ) : (
+                card(section, i)
+              ),
+            )}
+          </PageGrid>
+        ) : (
+          <div className="min-w-0">{flat.map((section, i) => card(section, i))}</div>
+        )}
       </form>
       <ConfirmDelete
         resource={resource.slug}

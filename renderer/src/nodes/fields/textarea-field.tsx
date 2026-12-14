@@ -6,7 +6,7 @@ import { FieldShell } from "./field-shell";
 
 export function TextareaField({ field, value, onChange, onBlur, error, ids }: FieldProps<Node>) {
   return (
-    <FieldShell field={field} ids={ids} error={error} block>
+    <FieldShell field={field} ids={ids} error={error}>
       <Textarea
         {...controlProps(field, ids, error)}
         rows={field.rows ?? 4}
