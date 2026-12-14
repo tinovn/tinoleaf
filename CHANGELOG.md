@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-14
 
 ### Added
 
@@ -23,7 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 #### Provider, login, session, and security headers
 
 - `TinoleafServiceProvider::<R>` registering panel routes, vendor assets under `/vendor/tinoleaf/`, console commands, compile-time renderer schema version checks, and boot checks for `Panel::check`, duplicate panel user types, and `discard` / `memory` cache stores.
-- Dedicated panel sign-in (`POST {path}/_login`) and sign-out (`POST {path}/_logout`) checking atomic IP (`20` per `15` minutes, IPv6 `/64`) and account (`5` per `15` minutes) rate limits before password verification, verifying credentials via `Auth::validate` plus `access` and `login_guard` before opening a session, rotating the session ID on sign-in, and returning one uniform `422` error when credentials or panel access checks fail without logging out an existing application session.
+- Dedicated panel sign-in (`POST {path}/_login`) and sign-out (`POST {path}/_logout`) checking atomic IP (`20` per `15` minutes, IPv6 `/64`), account-and-IP (`5` per `15` minutes) and account (`50` per `60` minutes) rate limits before password verification, verifying credentials via `Auth::validate` plus `access` and `login_guard` before opening a session, rotating the session ID on sign-in, and returning one uniform `422` error when credentials or panel access checks fail without logging out an existing application session.
 - Request-level `PanelAccess` middleware enforcing authentication (`401`), `access`, and `login_guard` (`403`) on every panel endpoint, plus `GET {path}/_me` for the signed-in user.
 - Security headers middleware prepended to the panel path (`Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, and `Cache-Control: no-store`), applied to HTML, JSON, and framework error responses alike.
 
@@ -51,7 +51,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 #### Embedded renderer (`tinoleaf-react`)
 
 - React 19 + Tailwind CSS v4 single-page renderer built on Tino Design System v2 (`renderer/`) and embedded into `crates/tinoleaf-react` via `laravel::embed!("dist")`, verified in CI by `pnpm check:dist` and `scripts/check-tino-ui.mjs`.
-- Vietnamese and English UI strings, sign-in and no-access screens, dashboard, data tables with chips/select/ternary filters and IME-safe search, create/edit forms with field-level `422` validation errors and VND money inputs, single and bulk delete confirmations, one retry of a read after a CSRF `token-mismatch` (writes are never resent automatically), a `_me` check before every write so a tab never writes as a user who signed in elsewhere, unsaved forms kept on `401`, and empty/loading/error states.
+- Vietnamese and English UI strings, sign-in and no-access screens, dashboard, data tables with chips/select/ternary filters and IME-safe search, create/edit forms with field-level `422` validation errors and VND money inputs (a create leaves out empty fields, an edit sends only changed ones), single and bulk delete confirmations, one retry of a read after a CSRF `token-mismatch` (writes are never resent automatically), a `_me` check before every write so a tab never writes as a user who signed in elsewhere, unsaved forms kept on `401`, and empty/loading/error states.
+
+#### Documentation site
+
+- `site/`: Home and ten Docs pages (installation, quickstart, panels, resources, forms, tables, actions, widgets, access, commands) in English at `/` and Vietnamese at `/vi/`, built to static files that run under a `'self'`-only CSP. Rust samples are read from `examples/shop` at build time, so a page asking for a missing `// docs:start <id>` fails the build. The site is not published yet.
 
 #### Shop example application
 
@@ -64,12 +68,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Accent-insensitive Vietnamese search is implemented only on SQLite in `0.1.0` via nested `replace()` calls around `lower()` (full table scan); other database drivers use mark-sensitive `contains` and log a warning at boot (`docs/quyet-dinh.md` §2, §9).
 - Relationship columns (`belongs_to`) cannot be marked `sortable` or `searchable` in `0.1.0`, table `per_page` is restricted to `10`, `25`, `50`, or `100`, and form layouts are restricted to `1` or `2` columns (`docs/quyet-dinh.md` §7).
 - At most one panel per user type is supported in `0.1.0` because panels are registered in the service container by user type (`docs/quyet-dinh.md` §8).
-- Successful sign-ins reset the per-account login counter (`5` attempts per `15` minutes) but still count toward the per-IP limit (`20` attempts per `15` minutes) because `laravel-rust` `0.3.0` does not expose `Bucket::give_back`, and multi-process deployments must configure a shared cache store (`database` or `redis`) instead of `memory` (`docs/quyet-dinh.md` §8).
+- Successful sign-ins reset the account-and-IP and account login counters but still count toward the per-IP limit (`20` attempts per `15` minutes) because `laravel-rust` `0.3.0` does not expose `Bucket::give_back`, and multi-process deployments must configure a shared cache store (`database` or `redis`) instead of `memory` (`docs/quyet-dinh.md` §8).
 - `Auth::validate` rehashes outdated password hashes when a password matches, making a correct password check slightly slower even for users denied panel access, bounded by the account and IP rate limits (`docs/quyet-dinh.md` §8).
 - At most one resource per model is permitted in a panel in `0.1.0` (`Panel::check` rejects a duplicate model) (`docs/quyet-dinh.md` §9).
 - Dashboard widget queries are not cached in `0.1.0` and run on each dashboard load (`docs/quyet-dinh.md` §10).
 - The generated `login_guard` rejects users with two-factor authentication enabled (`two_factor_secret` or `two_factor_confirmed_at`) because `0.1.0` has no two-factor sign-in step (`docs/quyet-dinh.md` §11).
 - `make:tinoleaf-resource --generate` parses `src/models/<model>.rs` directly (with no database schema fallback if the file is missing), omits unsupported field types (such as enums, `usize`, or `Json`) and `owner_key` `exists` rules for manual review, uses basic English pluralization, and `tinoleaf:install` writes `make:tinoleaf-user` only when `User` matches the starter fields (`docs/quyet-dinh.md` §11).
 - Aggregate columns over relationships (counts, sums, latest values) and computed columns are not available in `0.1.0` (`docs/quyet-dinh.md` §12).
-- The per-account login limit is keyed by email only, so someone who knows an admin's email can keep that account at `429` with one wrong attempt every 3 minutes; open sessions and remember cookies keep working (`docs/quyet-dinh.md` §13).
 - Accent-insensitive search folds Vietnamese letters only; integer amounts above 2^53 − 1 are not capped by inputs; the boot check of cache stores does not look inside `Failover` or `Custom` stores (`docs/quyet-dinh.md` §13).

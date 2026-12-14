@@ -64,7 +64,7 @@ luôn bind, `LIKE` được thoát.
 ## 4. Đăng nhập
 
 `src/http/auth.rs`, đúng thứ tự trong `http-contract.md` §4: cắt khoảng trắng email → lấy lượt của bộ đếm theo
-IP rồi theo tài khoản (nguyên tử, trước khi kiểm mật khẩu; hết lượt `429`) → `Auth::validate` (không giữ phiên)
+IP, theo tài khoản và IP, rồi theo tài khoản (nguyên tử, trước khi kiểm mật khẩu; hết lượt `429`) → `Auth::validate` (không giữ phiên)
 → `view_panel` và `login_guard` → sai ở bất kỳ bước nào trả **cùng một** `422` → đúng thì đổi id phiên, cookie ghi
 nhớ chỉ khi được yêu cầu, `204`. Bộ đếm nằm ở cache mặc định của app (`laravel::rate_limit`).
 
