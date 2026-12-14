@@ -61,6 +61,19 @@ it("refuses an amount past Number.MAX_SAFE_INTEGER and keeps the last one", () =
   expect(onChange).not.toHaveBeenCalled();
 });
 
+it("writes the amount in the new language when the panel language changes", async () => {
+  const user = userEvent.setup();
+  const usd: Node = { ...field, currency: "USD", decimals: 2 };
+  const usdControl = () => screen.getByLabelText("Giá bán, đơn vị USD") as HTMLInputElement;
+  const { update, onChange } = renderField(MoneyField, { field: usd, value: 1999 });
+  expect(usdControl().value).toBe("19,99");
+  // Only the marks follow ctx.locale here (the harness keeps the Vietnamese texts).
+  update({ ctx: { locale: "en" } });
+  expect(usdControl().value).toBe("19.99");
+  await user.type(usdControl(), "{Backspace}");
+  expect(onChange).toHaveBeenLastCalledWith(1990);
+});
+
 it("shows a new outer amount (form reset) and English marks", () => {
   const { update, unmount } = renderField(MoneyField, { field, value: 1000 });
   update({ value: 2500000 });

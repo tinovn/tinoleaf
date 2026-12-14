@@ -3,7 +3,7 @@
 // edit page with "Đã tạo …"; edit → PATCH, stay with "Đã lưu thay đổi". Delete (edit page) → confirm → list.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Trash2 } from "lucide-react";
-import { useCallback, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Banner, Breadcrumbs, Button, Card, PageHeader, SaveBar, useTinoLink } from "../tino-ui";
 import { isApiError } from "../api/errors";
 import { queryKeys, useApi } from "../api/queries";
@@ -12,7 +12,7 @@ import { retryAfterText, useLocale, useText, type Text } from "../i18n";
 import { FieldNode, type FieldContext, type FieldIds } from "../nodes/fields";
 import { UnsupportedNode } from "../nodes/unsupported-node";
 import { useNotify } from "../notify/notify";
-import { pageHref, useRouter } from "../router";
+import { loginHref, pageHref, useRouter } from "../router";
 import { isKnownField, type Field, type Form, type Page, type RecordData, type ResourceMeta, type UnknownNode } from "../schema";
 import { ApiErrorView } from "../states/api-error-view";
 import { LoadingState } from "../states/loading-state";
@@ -30,18 +30,22 @@ export function FormPage({ page, form }: { page: Page; form: Form }) {
 
 function EditForm({ page, form, resource, recordKey }: { page: Page; form: Form; resource: ResourceMeta; recordKey: string }) {
   const api = useApi();
+  // The form starts only from a copy fetched after the page opened: a cached one may predate someone else's change,
+  // which saving would then undo. Once drawn, a failed background refetch leaves the form (and the typing) alone.
+  const [openedAt] = useState(() => Date.now());
   const record = useQuery({
     queryKey: queryKeys.record(resource.slug, recordKey),
     queryFn: () => api.record(resource.slug, recordKey),
+    refetchOnMount: "always",
   });
-  if (record.isPending || record.isError) {
+  if (record.data === undefined || record.dataUpdatedAt < openedAt) {
     return (
       <>
         <FormHeader page={page} />
-        {record.isPending ? (
-          <LoadingState />
-        ) : (
+        {record.isError && !record.isFetching ? (
           <ApiErrorView error={record.error} onRetry={() => void record.refetch()} />
+        ) : (
+          <LoadingState />
         )}
       </>
     );
@@ -69,6 +73,7 @@ function bannerText(banner: FormBanner, t: Text): { title: string; text?: string
   const err = banner.error;
   if (isApiError(err, "forbidden")) return { title: t.formForbidden };
   if (isApiError(err, "session-refreshed")) return { title: t.sessionRefreshed };
+  if (isApiError(err, "unauthenticated")) return { title: t.sessionEnded, text: t.sessionEndedText };
   if (isApiError(err, "not-found")) return { title: t.notFoundText };
   if (isApiError(err, "throttled")) return { title: t.formFailed, text: retryAfterText(t, err.retryAfter) };
   if (isApiError(err, "network")) return { title: t.networkErrorText };
@@ -115,7 +120,10 @@ function FormBody({ page, form, resource, record }: FormBodyProps) {
     [idsOf],
   );
   const [initial] = useState(() => initialValues(fields, record));
-  const state = useFormState(fields, initial, locale, focusField);
+  const state = useFormState(fields, initial, locale, focusField, Boolean(record));
+  // Unsaved input keeps the page on a 401 (the banner then says to sign in again in another tab). It stays unsaved
+  // while a save is on its way, until the server took it.
+  useEffect(() => (state.dirty ? api.holdPage() : undefined), [api, state.dirty]);
   const ctx: FieldContext = {
     locale,
     timezone,
@@ -213,7 +221,26 @@ function FormBody({ page, form, resource, record }: FormBodyProps) {
     <>
       <FormHeader page={page} actions={deleteButton} />
       <form noValidate aria-label={page.page.title} onSubmit={(e) => void onSubmit(e)} className="space-y-4">
-        {banner && <Banner tone="bad" role="alert" title={banner.title} text={banner.text} />}
+        {banner && (
+          <Banner
+            tone="bad"
+            role="alert"
+            title={banner.title}
+            text={banner.text}
+            action={
+              state.banner?.kind === "error" && isApiError(state.banner.error, "unauthenticated") ? (
+                <a
+                  href={loginHref(path)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm font-semibold text-brand-ink underline underline-offset-2"
+                >
+                  {t.sessionEndedSignIn}
+                </a>
+              ) : undefined
+            }
+          />
+        )}
         <div className={side.length ? "grid grid-cols-(--cols-split) items-start gap-6" : "max-w-[880px]"}>
           <div className="min-w-0 space-y-6">{main.map(card)}</div>
           {side.length > 0 && <div className="min-w-0 space-y-6">{side.map(card)}</div>}

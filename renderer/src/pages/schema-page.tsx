@@ -9,7 +9,8 @@ import { ListPage } from "./list/list-page";
 export function SchemaPage({ pageId }: { pageId: string }) {
   const schema = useSchema(pageId);
   if (schema.isPending) return <LoadingState />;
-  if (schema.isError) return <ApiErrorView error={schema.error} onRetry={() => void schema.refetch()} />;
+  // A failed background refetch keeps the page on screen (an open form keeps what was typed).
+  if (schema.data === undefined) return <ApiErrorView error={schema.error} onRetry={() => void schema.refetch()} />;
   const page = schema.data;
   if (page.page.kind === "dashboard") return <DashboardPage page={page} />;
   if (page.page.kind === "list" && page.table) return <ListPage page={page} table={page.table} />;

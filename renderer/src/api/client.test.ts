@@ -12,6 +12,9 @@ interface Reply {
 
 const ME = { id: "1", name: "Minh Anh", email: "minhanh@example.com" };
 const OTHER = { id: "2", name: "Lan", email: "lan@example.com" };
+/** The `_me` check every write starts with: the session still belongs to the same user. */
+const ME_OK: Reply = { status: 200, body: ME };
+const UNAUTHENTICATED: Reply = { status: 401, body: { message: "Unauthenticated." } };
 const CSRF: Reply = { status: 403, body: { message: "CSRF token mismatch." }, headers: { "X-CSRF-Error": "token-mismatch" } };
 const PAGE = { schema: 1, panel: {}, navigation: [], page: { kind: "dashboard", title: "Tổng quan", can: {} } };
 
@@ -60,9 +63,9 @@ describe("request headers", () => {
   });
 
   it("writes copy the XSRF-TOKEN cookie (URL-decoded) into X-XSRF-TOKEN and send JSON", async () => {
-    const { api, calls } = setup([{ status: 201, body: { key: "9" } }]);
+    const { api, calls } = setup([ME_OK, { status: 201, body: { key: "9" } }]);
     await expect(api.create("products", { name: "Bánh mì", price: 15000 })).resolves.toEqual({ key: "9" });
-    const { url, init } = calls[0]!;
+    const { url, init } = calls[1]!;
     expect(url).toBe("/admin/_records/products");
     expect(init.method).toBe("POST");
     expect(init.headers).toEqual({
@@ -74,9 +77,9 @@ describe("request headers", () => {
   });
 
   it("no cookie, no header", async () => {
-    const { api, calls } = setup([{ status: 204 }], "");
+    const { api, calls } = setup([ME_OK, { status: 204 }], "");
     await api.remove("products", "5");
-    expect(calls[0]!.init.headers).toEqual({ Accept: "application/json" });
+    expect(calls[1]!.init.headers).toEqual({ Accept: "application/json" });
   });
 
   it("builds the _rows query from the list state; empty filters and blank search are left out", async () => {
@@ -105,6 +108,16 @@ describe("request headers", () => {
     const { api, calls } = setup([{ status: 200, body: { key: "a b", data: {}, can: {} } }]);
     await api.record("products", "a b");
     expect(calls[0]!.url).toBe("/admin/_records/products/a%20b");
+  });
+
+  it("encodes the dot segments . and .., which the browser would otherwise resolve away", async () => {
+    const { api, calls } = setup([
+      { status: 200, body: { key: "..", data: {}, can: {} } },
+      { status: 200, body: { key: ".", data: {}, can: {} } },
+    ]);
+    await api.record("tags", "..");
+    await api.record("tags", ".");
+    expect(calls.map((c) => c.url)).toEqual(["/admin/_records/tags/%2E%2E", "/admin/_records/tags/%2E"]);
   });
 });
 
@@ -208,19 +221,19 @@ describe("CSRF error (403 + X-CSRF-Error: token-mismatch)", () => {
   ];
 
   it.each(writes)("%s: refreshes the session, never sends the write again", async (_name, run, first) => {
-    const { api, methods, reload, toLogin } = setup([CSRF, { status: 200, body: ME }]);
+    const { api, methods, reload, toLogin } = setup([ME_OK, CSRF, { status: 200, body: ME }]);
     const error = await errorOf(run(api));
     expect(error.kind).toBe("session-refreshed");
-    expect(methods()).toEqual([first, "GET /admin/_me"]);
+    expect(methods()).toEqual(["GET /admin/_me", first, "GET /admin/_me"]);
     expect(reload).not.toHaveBeenCalled();
     expect(toLogin).not.toHaveBeenCalled();
   });
 
   it("_me 401 after a CSRF error: login page, nothing sent again", async () => {
-    const { api, methods, toLogin } = setup([CSRF, { status: 401, body: { message: "Unauthenticated." } }]);
+    const { api, methods, toLogin } = setup([ME_OK, CSRF, UNAUTHENTICATED]);
     expect((await errorOf(api.create("products", { name: "A" }))).kind).toBe("unauthenticated");
     expect(toLogin).toHaveBeenCalledTimes(1);
-    expect(methods()).toEqual(["POST /admin/_records/products", "GET /admin/_me"]);
+    expect(methods()).toEqual(["GET /admin/_me", "POST /admin/_records/products", "GET /admin/_me"]);
   });
 
   it("_me 401 after a CSRF error on a GET: login page, the GET is not sent again", async () => {
@@ -233,13 +246,19 @@ describe("CSRF error (403 + X-CSRF-Error: token-mismatch)", () => {
   it("_me with another user after a CSRF error: page reload, nothing sent again", async () => {
     const { api, methods, reload } = setup([
       { status: 200, body: ME },
+      ME_OK,
       CSRF,
       { status: 200, body: OTHER },
     ]);
     await api.me();
     expect((await errorOf(api.update("products", "1", { name: "A" }))).kind).toBe("user-changed");
     expect(reload).toHaveBeenCalledTimes(1);
-    expect(methods()).toEqual(["GET /admin/_me", "PATCH /admin/_records/products/1", "GET /admin/_me"]);
+    expect(methods()).toEqual([
+      "GET /admin/_me",
+      "GET /admin/_me",
+      "PATCH /admin/_records/products/1",
+      "GET /admin/_me",
+    ]);
   });
 
   it("_me with another user after a CSRF error on a GET: reload, the GET is not sent again", async () => {
@@ -270,6 +289,40 @@ describe("user change outside CSRF", () => {
     expect(reload).not.toHaveBeenCalled();
     expect((await errorOf(api.me())).kind).toBe("user-changed");
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("a write first checks _me: signed in as someone else meanwhile, the page reloads and nothing is written", async () => {
+    const { api, methods, reload } = setup([{ status: 200, body: ME }, { status: 200, body: OTHER }]);
+    await api.me();
+    expect((await errorOf(api.update("products", "1", { name: "A" }))).kind).toBe("user-changed");
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(methods()).toEqual(["GET /admin/_me", "GET /admin/_me"]);
+  });
+
+  it("a write after the session ended: login page, nothing written", async () => {
+    const { api, methods, toLogin } = setup([UNAUTHENTICATED]);
+    expect((await errorOf(api.remove("products", "1"))).kind).toBe("unauthenticated");
+    expect(toLogin).toHaveBeenCalledTimes(1);
+    expect(methods()).toEqual(["GET /admin/_me"]);
+  });
+
+  it("a held page (unsaved input) stays on a 401; after the release a 401 goes to the login page", async () => {
+    const { api, toLogin } = setup([UNAUTHENTICATED, UNAUTHENTICATED]);
+    const release = api.holdPage();
+    expect((await errorOf(api.update("products", "1", { name: "A" }))).kind).toBe("unauthenticated");
+    expect(toLogin).not.toHaveBeenCalled();
+    release();
+    release();
+    expect((await errorOf(api.schema(""))).kind).toBe("unauthenticated");
+    expect(toLogin).toHaveBeenCalledTimes(1);
+  });
+
+  it("after a 401 the next user who signs in is accepted without a reload", async () => {
+    const { api, reload } = setup([{ status: 200, body: ME }, UNAUTHENTICATED, { status: 200, body: OTHER }]);
+    await api.me();
+    await errorOf(api.schema(""));
+    await expect(api.me()).resolves.toEqual(OTHER);
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it("after sign-out the next user is accepted without a reload", async () => {

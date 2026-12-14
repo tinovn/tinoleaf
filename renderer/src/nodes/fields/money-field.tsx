@@ -25,6 +25,12 @@ export function MoneyField({ field, value, onChange, onBlur, error, ids, ctx }: 
   const caret = useRef<number | null>(null);
   const [text, setText] = useState(() => moneyText(amount, locale, decimals));
   const [seen, setSeen] = useState(amount);
+  const [seenLocale, setSeenLocale] = useState(locale);
+  if (locale !== seenLocale) {
+    // The marks changed meaning ("19,99" is 19.99 in vi, 1999 in en): write the amount in the new language.
+    setSeenLocale(locale);
+    setText(moneyText(amount, locale, decimals));
+  }
   if (amount !== seen) {
     setSeen(amount);
     // A new outer amount the text does not stand for (form reset, saved record): show it.

@@ -77,9 +77,17 @@ describe("initialValues and payloadOf", () => {
     expect(initialValues(fields, record)).toEqual({ name: "Bánh", stock: 3, visible: null, slug: null });
   });
 
-  it("sends only enabled form fields, empty text as null, never extra keys", () => {
+  it("create sends only enabled form fields, leaves empty ones out, never extra keys", () => {
     const values = { name: "  ", stock: 2, visible: true, slug: "x", extra: "nope" };
-    expect(payloadOf(fields, values)).toEqual({ name: null, stock: 2, visible: true });
+    expect(payloadOf(fields, values)).toEqual({ stock: 2, visible: true });
+    expect(payloadOf(fields, { name: "Bánh", stock: null, visible: false })).toEqual({ name: "Bánh", visible: false });
+  });
+
+  it("edit sends only what changed, and null for a field emptied", () => {
+    const loaded = { name: "Bánh", stock: 3, visible: true, slug: "banh" };
+    expect(payloadOf(fields, { ...loaded, name: "Bánh mới" }, loaded)).toEqual({ name: "Bánh mới" });
+    expect(payloadOf(fields, { ...loaded, name: " ", stock: null }, loaded)).toEqual({ name: null, stock: null });
+    expect(payloadOf(fields, loaded, loaded)).toEqual({});
   });
 });
 

@@ -21,7 +21,7 @@ import type {
   ValidationError,
 } from "../schema";
 import { SCHEMA_VERSION } from "../schema";
-import { normalizeBase } from "../router";
+import { normalizeBase, segment } from "../router";
 import { ApiError, parseRetryAfter } from "./errors";
 import type { SessionGuard } from "./session-guard";
 import { readXsrfToken } from "./xsrf";
@@ -63,7 +63,7 @@ export interface ApiClientOptions {
 
 export type ApiClient = ReturnType<typeof createApiClient>;
 
-const segment = (value: string) => encodeURIComponent(value);
+
 
 export function createApiClient(options: ApiClientOptions) {
   const base = normalizeBase(options.base);
@@ -126,8 +126,8 @@ export function createApiClient(options: ApiClientOptions) {
   const isCsrfError = (res: Response) =>
     res.status === 403 && res.headers.get("X-CSRF-Error") === "token-mismatch";
 
-  /** GET _me after a CSRF error: renews the XSRF-TOKEN cookie and checks the session still has the same user. */
-  async function refreshSession(opts: RequestOptions): Promise<void> {
+  /** GET _me: renews the XSRF-TOKEN cookie and checks the session still belongs to the same user. */
+  async function checkSession(opts: RequestOptions): Promise<void> {
     const res = await send("GET", "_me", {});
     // Login page: there is no session yet (401) or not a panel one (403); the cookie is renewed either way.
     if (opts.guest && !res.ok) return;
@@ -136,9 +136,13 @@ export function createApiClient(options: ApiClientOptions) {
   }
 
   async function request<T>(method: Method, path: string, opts: RequestOptions = {}): Promise<T> {
+    // A write goes out only while the session still belongs to the user this page was drawn for: the framework
+    // lets a same-origin request through without the CSRF token, so after a sign-in as someone else in another
+    // window the write would otherwise be stored as theirs.
+    if (method !== "GET" && !opts.guest) await checkSession(opts);
     let res = await send(method, path, opts);
     if (isCsrfError(res)) {
-      await refreshSession(opts);
+      await checkSession(opts);
       // A write is never sent a second time on its own (it may already have had an effect the user did not see).
       if (method !== "GET") throw new ApiError("session-refreshed", { status: 403 });
       res = await send(method, path, opts);
@@ -201,6 +205,9 @@ export function createApiClient(options: ApiClientOptions) {
     widget: (id: string) => request<StatsData | TableWidgetData>("GET", `_widgets/${segment(id)}`),
 
     login: (body: LoginRequest) => request<void>("POST", "_login", { body, guest: true }),
+
+    /** Keep the page on a 401 while it has unsaved input (see session-guard.ts). Returns the release. */
+    holdPage: () => guard.hold(),
 
     async logout(): Promise<void> {
       await request<void>("POST", "_logout", { guest: true });

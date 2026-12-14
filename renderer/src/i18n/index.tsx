@@ -24,7 +24,12 @@ export const useText = (): Text => useContext(TextContext);
 export const useLocale = (): Locale => useContext(LocaleContext);
 
 /** An app label inside a renderer sentence: "Mã sản phẩm" → "mã sản phẩm" ("Sao chép mã sản phẩm"). */
-export const lowerFirst = (s: string, locale: string) => s.charAt(0).toLocaleLowerCase(locale) + s.slice(1);
+export function lowerFirst(s: string, locale: string): string {
+  // An abbreviation such as "SKU" or "VAT" keeps its capitals.
+  const word = s.split(" ")[0] ?? "";
+  if (word.length > 1 && word === word.toLocaleUpperCase(locale)) return s;
+  return s.charAt(0).toLocaleLowerCase(locale) + s.slice(1);
+}
 
 /** "Thử lại sau 15 phút" from Retry-After seconds (seconds below one minute). */
 export function retryAfterText(t: Text, seconds: number | undefined): string {
