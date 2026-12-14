@@ -58,6 +58,7 @@ export const vi = {
   ruleMin: (min: string) => `Không được nhỏ hơn ${min}.`,
   ruleMax: (max: string) => `Không được lớn hơn ${max}.`,
   ruleNumber: "Nhập một số.",
+  selectPlaceholder: "Chọn một mục",
   // Xoá
   deleteTitle: (singular: string) => `Xoá ${singular}?`,
   deleteText: (name: string) => `"${name}" sẽ bị xoá và không khôi phục được.`,

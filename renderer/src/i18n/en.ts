@@ -57,6 +57,7 @@ export const en: Text = {
   ruleMin: (min) => `Must be at least ${min}.`,
   ruleMax: (max) => `Must be at most ${max}.`,
   ruleNumber: "Enter a number.",
+  selectPlaceholder: "Choose one",
   deleteTitle: (singular) => `Delete ${singular}?`,
   deleteText: (name) => `"${name}" will be deleted and cannot be restored.`,
   bulkDeleteTitle: (count, singular) => `Delete ${count} ${singular}?`,
