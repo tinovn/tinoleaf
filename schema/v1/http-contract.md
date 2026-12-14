@@ -77,7 +77,7 @@ Quyền: **khách** = không cần đăng nhập; **panel** = đã đăng nhập
 | `PATCH {path}/_records/{resource}/{key}` | panel + `update(record)` | `RecordInput` (trường vắng = giữ nguyên) | `200 Saved` | `401`, `403`, `404`, `422` |
 | `DELETE {path}/_records/{resource}/{key}` | panel + `delete(record)` | — | `204` | `401`, `403`, `404` |
 | `POST {path}/_action/{resource}/bulk_delete` | panel + `view_any`; `delete` từng bản ghi | `BulkActionRequest` (1–100 khoá) | `200 ActionResult` | `401`, `403`, `404`, `422` |
-| `GET {path}/_options/{resource}/{field}?q=&record=` | panel + `create` (có `record`: `update` bản ghi đó) + `view_any` của resource đích | — | `200 Options` (≤ 50) | `401`, `403`, `404`, `422` |
+| `GET {path}/_options/{resource}/{field}?q=&record=` | panel + (trường form quan hệ: `create`, có `record` thì `update` bản ghi đó; bộ lọc quan hệ của bảng: `view_any`) + `view_any` của resource đích | — | `200 Options` (≤ 50) | `401`, `403`, `404`, `422` |
 | `GET {path}/_widgets/{id}` | panel + quyền của widget (bảng: thêm `view_any` của resource) | — | `200 StatsData` hoặc `200 TableWidgetData` | `401`, `403`, `404`, `500` |
 
 Chi tiết:
@@ -87,7 +87,9 @@ Chi tiết:
 - **`_schema`**: `page.kind = list` có `table`; `create`, `edit` có `form`; `dashboard` có `widgets` (bỏ khoá khi không còn widget nào người dùng được xem). Trang `edit` nạp bản ghi qua `query(user)` (không có → `404`) và kiểm `view`. `navigation` chỉ có mục người dùng mở được; `badge` tính mỗi lần gọi. `page.can` ẩn nút, máy chủ vẫn từ chối ở endpoint ghi. Trang danh sách: `can.create` là quyền tạo; `can.update`, `can.delete` chỉ cho biết bảng có action sửa, xoá (hoặc xoá hàng loạt); quyền của từng dòng ở `_can`.
 - **`_rows`**: mỗi dòng chỉ có `_key`, `_can` và các khoá cột đã khai (kể cả khoá `description` của cột `text`); không lộ cột khác.
 - **`_records` GET**: `data` chỉ có trường của form; `labels` cho trường `select` không có `options` tĩnh.
-- **`bulk_delete`**: kiểm `delete` từng bản ghi, xoá được bao nhiêu báo bấy nhiêu trong `notification` (`warning` khi có bản ghi bị bỏ qua). Tên action khác → `404`.
+- **`_options`**: `{field}` là tên một trường `select` có quan hệ của form, hoặc một bộ lọc `select` có quan hệ của bảng (renderer gọi cho bộ lọc không có `options` tĩnh); tên khác → `404`. Có `record` thì chỉ xét trường của form. Lựa chọn lấy qua `query(user)` của resource đích, sắp theo cột tiêu đề.
+- **`_records` GET** và trang `edit`: khoá trong URL phải đúng dạng chuỗi của khoá (`12`, không `012` hay `12.0`), sai dạng → `404`. Trường `select` trả giá trị dạng chuỗi (như `Choice.value`). Tiêu đề trang `edit`: giá trị cột đầu của bảng khi đó là cột `text` của model, không thì nhãn resource kèm khoá.
+- **`bulk_delete`**: `ids` trùng nhau tính một lần; có khoá nằm ngoài `query(user)` (hoặc sai dạng) → `404` cả lô, không xoá gì. Kiểm `delete` từng bản ghi, xoá được bao nhiêu báo bấy nhiêu trong `notification` (`warning` khi có bản ghi bị bỏ qua). Tên action khác → `404`.
 - **Ghi**: luôn qua thao tác ghi từng bản ghi của ORM (giữ hook, sự kiện, timestamp), không ghi mức truy vấn.
 
 ## 5. Tham số của `_rows` và `_options`

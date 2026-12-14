@@ -78,11 +78,17 @@ async fn rows_sort_by_key_descending_by_default_and_by_a_sortable_column(app: Ap
     let b = product("B", "B-1", &cakes, None, true).await;
     let c = product("C", "C-1", &cakes, None, true).await;
     let [a, b, c] = [a.id, b.id, c.id].map(|id| id.to_string());
-    assert_eq!(keys(&rows(&app, &admin, "").await.json()), [&c, &b, &a]);
-    assert_eq!(keys(&rows(&app, &admin, "?sort=name").await.json()), [&a, &b, &c]);
+    assert_eq!(
+        keys(&rows(&app, &admin, "").await.json()),
+        [c.as_str(), b.as_str(), a.as_str()]
+    );
+    assert_eq!(
+        keys(&rows(&app, &admin, "?sort=name").await.json()),
+        [a.as_str(), b.as_str(), c.as_str()]
+    );
     assert_eq!(
         keys(&rows(&app, &admin, "?sort=name&dir=desc").await.json()),
-        [&c, &b, &a]
+        [c.as_str(), b.as_str(), a.as_str()]
     );
 }
 
