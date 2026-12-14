@@ -134,3 +134,33 @@ async fn the_latest_orders_come_first(app: Application) {
         .collect();
     assert_eq!(codes, ["1006", "1005", "1004", "1003", "1002"]);
 }
+
+#[laravel::test]
+async fn the_menu_counts_waiting_orders(app: Application) {
+    order("1001", 100_000, OrderStatus::New, vn(12, 1, 9, 0)).await;
+    order("1002", 100_000, OrderStatus::New, vn(12, 2, 9, 0)).await;
+    order("1003", 100_000, OrderStatus::Paid, vn(12, 3, 9, 0)).await;
+
+    let response = app
+        .get("/admin/_schema?page=")
+        .header("accept", "application/json")
+        .acting_as(&admin().await)
+        .await;
+    response.assert_status(200);
+    assert_schema("Page", &response);
+    let menu: Vec<(String, Vec<(String, Value)>)> = response.json()["navigation"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|group| {
+            let items = group["items"].as_array().unwrap().iter();
+            let items = items.map(|item| (item["page"].as_str().unwrap().to_owned(), item["badge"].clone()));
+            (group["label"].as_str().unwrap_or("").to_owned(), items.collect())
+        })
+        .collect();
+    let groups: Vec<&str> = menu.iter().map(|(label, _)| label.as_str()).collect();
+    assert!(groups.ends_with(&["Bán hàng", "Hàng hoá"]), "{groups:?}");
+    let sales = &menu.iter().find(|(label, _)| label == "Bán hàng").unwrap().1;
+    assert_eq!(sales[0], ("orders".to_owned(), Value::from(2)));
+    assert_eq!(sales[1], ("customers".to_owned(), Value::Null));
+}
