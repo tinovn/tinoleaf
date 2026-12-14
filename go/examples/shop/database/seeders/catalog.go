@@ -1,0 +1,136 @@
+package seeders
+
+import (
+	"context"
+
+	"go.laravel.com/model"
+
+	"github.com/tinovn/tinoleaf/go/examples/shop/models"
+)
+
+type categorySeed struct {
+	name string
+	slug string
+}
+
+// Categories: (name, slug).
+var categorySeeds = [6]categorySeed{
+	{"Bánh kem", "banh-kem"},
+	{"Bánh ngọt", "banh-ngot"},
+	{"Bánh mì", "banh-mi"},
+	{"Theo mùa", "theo-mua"},
+	{"Đồ uống", "do-uong"},
+	{"Quà tặng", "qua-tang"},
+}
+
+type productSeed struct {
+	category     int
+	name         string
+	sku          string
+	price        int64 // Thousands of dong.
+	comparePrice int64 // Thousands of dong; 0 means NULL.
+	stock        int32
+	isVisible    bool
+}
+
+// Products: (category index, name, SKU, price in thousands of dong, compare price, stock, visible).
+var productSeeds = [60]productSeed{
+	{0, "Bánh kem dâu 20 cm", "BK-0142", 390, 450, 32, true},
+	{0, "Bánh kem socola 20 cm", "BK-0023", 285, 335, 7, true},
+	{0, "Bánh kem trà xanh 18 cm", "BK-0036", 320, 0, 14, true},
+	{0, "Bánh kem bắp 16 cm", "BK-0049", 360, 0, 21, true},
+	{0, "Bánh kem chanh dây 20 cm", "BK-0062", 395, 0, 28, true},
+	{0, "Tiramisu hộp", "BK-0188", 120, 0, 0, true},
+	{0, "Bánh kem sầu riêng 20 cm", "BK-0088", 470, 0, 42, true},
+	{0, "Bánh kem cà phê 18 cm", "BK-0101", 275, 0, 3, true},
+	{0, "Bánh kem việt quất 16 cm", "BK-0114", 315, 0, 10, true},
+	{0, "Bánh kem phô mai 20 cm", "BK-0127", 350, 400, 17, true},
+	{1, "Croissant bơ", "BN-0007", 35, 0, 6, true},
+	{1, "Bánh su kem", "BN-0028", 25, 0, 10, true},
+	{1, "Bánh bông lan trứng muối", "BN-0041", 20, 0, 17, true},
+	{1, "Bánh tart trứng", "BN-0054", 60, 0, 24, true},
+	{1, "Bánh flan", "BN-0067", 55, 0, 31, true},
+	{1, "Bánh cuộn lá dứa", "BN-0080", 50, 0, 38, true},
+	{1, "Bánh quy bơ hộp", "BN-0093", 45, 0, 45, true},
+	{1, "Bánh muffin việt quất", "BN-0106", 40, 0, 6, true},
+	{1, "Bánh mousse xoài", "BN-0119", 40, 0, 13, true},
+	{1, "Bánh chuối nướng", "BN-0132", 35, 0, 20, true},
+	{2, "Bánh mì bơ tỏi", "BM-0031", 45, 0, 40, true},
+	{2, "Bánh mì hoa cúc", "BM-0033", 30, 0, 13, true},
+	{2, "Bánh mì nguyên cám", "BM-0046", 25, 0, 20, true},
+	{2, "Bánh mì sữa", "BM-0059", 25, 0, 27, true},
+	{2, "Bánh mì xúc xích", "BM-0072", 20, 0, 34, true},
+	{2, "Bánh mì nho khô", "BM-0085", 15, 0, 41, true},
+	{2, "Bánh mì gối", "BM-0098", 50, 0, 2, true},
+	{2, "Bánh mì đen lúa mạch", "BM-0111", 50, 0, 9, true},
+	{2, "Bánh mì phô mai", "BM-0124", 45, 0, 16, true},
+	{2, "Bánh mì chà bông", "BM-0137", 40, 0, 23, true},
+	{3, "Bánh trung thu 2026", "BT-0001", 85, 0, 15, false},
+	{3, "Bánh trung thu thập cẩm", "BT-0038", 110, 160, 16, true},
+	{3, "Bánh trung thu đậu xanh", "BT-0051", 65, 0, 23, true},
+	{3, "Bánh khúc cây Giáng sinh", "BT-0064", 100, 0, 30, true},
+	{3, "Bánh gừng Giáng sinh", "BT-0077", 55, 0, 37, true},
+	{3, "Bánh chưng nhỏ", "BT-0090", 95, 0, 44, false},
+	{3, "Bánh tét lá cẩm", "BT-0103", 50, 0, 5, false},
+	{3, "Bánh dẻo sen", "BT-0116", 85, 0, 12, true},
+	{3, "Bánh pía", "BT-0129", 45, 0, 19, true},
+	{3, "Bánh in", "BT-0142", 80, 0, 26, true},
+	{4, "Cà phê sữa đá", "DU-0030", 25, 0, 12, true},
+	{4, "Trà đào cam sả", "DU-0043", 65, 0, 19, true},
+	{4, "Trà sữa trân châu", "DU-0056", 60, 0, 26, true},
+	{4, "Nước cam ép", "DU-0069", 55, 0, 33, true},
+	{4, "Sinh tố bơ", "DU-0082", 50, 0, 40, true},
+	{4, "Cacao nóng", "DU-0095", 45, 0, 1, true},
+	{4, "Trà chanh", "DU-0108", 45, 0, 8, true},
+	{4, "Bạc xỉu", "DU-0121", 40, 0, 15, true},
+	{4, "Matcha latte", "DU-0134", 35, 0, 22, true},
+	{4, "Nước ép dưa hấu", "DU-0147", 30, 0, 29, true},
+	{5, "Hộp quà Tết", "QT-0035", 115, 0, 15, true},
+	{5, "Giỏ bánh sinh nhật", "QT-0048", 150, 200, 22, true},
+	{5, "Hộp bánh quy 500 g", "QT-0061", 185, 0, 29, true},
+	{5, "Hộp quà trung thu 4 bánh", "QT-0074", 225, 0, 36, true},
+	{5, "Thiệp chúc mừng", "QT-0087", 260, 0, 43, true},
+	{5, "Nến sinh nhật", "QT-0100", 300, 350, 4, true},
+	{5, "Hộp quà cưới", "QT-0113", 335, 0, 11, true},
+	{5, "Bộ trà chiều", "QT-0126", 370, 0, 18, true},
+	{5, "Hộp socola", "QT-0139", 410, 0, 25, true},
+	{5, "Bộ dao cắt bánh", "QT-0152", 445, 495, 32, true},
+}
+
+// catalog seeds the fixed 6 categories and 60 products deterministically.
+func catalog(ctx context.Context) error {
+	categories := make([]models.Category, len(categorySeeds))
+	for i, row := range categorySeeds {
+		categories[i] = models.Category{
+			Name: row.name,
+			Slug: row.slug,
+		}
+	}
+	if err := model.CreateMany(ctx, categories); err != nil {
+		return err
+	}
+
+	products := make([]models.Product, len(productSeeds))
+	for i, row := range productSeeds {
+		var comparePrice *int64
+		if row.comparePrice > 0 {
+			comparePrice = new(row.comparePrice * 1_000)
+		}
+		var description *string
+		if row.sku == "BK-0142" {
+			description = new("Cốt bông lan vani, kem tươi và dâu Đà Lạt. Đặt trước 6 giờ.")
+		}
+		products[i] = models.Product{
+			CategoryID:   categories[row.category].ID,
+			Name:         row.name,
+			SKU:          row.sku,
+			Price:        row.price * 1_000,
+			ComparePrice: comparePrice,
+			Stock:        row.stock,
+			IsVisible:    row.isVisible,
+			Description:  description,
+		}
+	}
+
+	return model.InsertMany(ctx, products)
+}

@@ -50,6 +50,14 @@ jobs:
       - run: go vet ./...
       # Includes internal/schematest: every schema/v1 fixture passes tinoleaf.schema.json.
       - run: go test -count=1 ./...
+      # The Shop example is its own module (go/examples/shop, replace ../..): format, vet and its tests.
+      - name: Shop example
+        working-directory: go/examples/shop
+        run: |
+          out=$(gofmt -l .)
+          [ -z "$out" ] || { echo "::error::not gofmt-formatted:"; echo "$out"; exit 1; }
+          go vet ./...
+          go test -count=1 ./...
       - name: go/dist is the renderer bundle of crates/tinoleaf-react/dist, byte for byte
         working-directory: .
         run: diff -r go/dist crates/tinoleaf-react/dist

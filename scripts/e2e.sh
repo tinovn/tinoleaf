@@ -3,6 +3,7 @@
 # build and embed the renderer, start Shop through examples/shop/scripts/run-shop-e2e.sh (fresh SQLite, demo
 # data, accounts with a password made for this run), wait for it, run Playwright, stop Shop.
 #   ~/bin/rtest env CI=1 E2E_PORT=3600 CARGO_PROFILE_DEV_DEBUG=line-tables-only bash scripts/e2e.sh </dev/null
+# E2E_SHOP=go runs the same tests against the Go Shop (go/examples/shop/scripts/run-shop-e2e.sh) instead.
 # Extra arguments go to Playwright (a spec file, --grep …).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -18,7 +19,12 @@ pnpm install --frozen-lockfile >/dev/null
 node scripts/build-embed.mjs >/dev/null
 
 log=$(mktemp)
-examples/shop/scripts/run-shop-e2e.sh "$port" >"$log" 2>&1 &
+case "${E2E_SHOP:-rust}" in
+  rust) start=examples/shop/scripts/run-shop-e2e.sh ;;
+  go) start=go/examples/shop/scripts/run-shop-e2e.sh ;;
+  *) echo "e2e: E2E_SHOP must be rust or go"; exit 2 ;;
+esac
+"$start" "$port" >"$log" 2>&1 &
 shop=$!
 trap 'kill "$shop" 2>/dev/null || true; wait "$shop" 2>/dev/null || true; rm -f "$log"' EXIT
 
