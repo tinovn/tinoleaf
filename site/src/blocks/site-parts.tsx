@@ -32,7 +32,7 @@ export function Rich({ text }: { text: string }) {
     <>
       {text.split("`").map((part, i) =>
         i % 2 === 1 ? (
-          <code key={i} className="rounded-md bg-panel-3 px-1.5 py-0.5 font-mono text-[0.88em] text-ink">
+          <code key={i} className="rounded-md bg-panel-3 px-1.5 py-0.5 font-mono text-[0.88em] text-ink [overflow-wrap:anywhere]">
             {part}
           </code>
         ) : (
