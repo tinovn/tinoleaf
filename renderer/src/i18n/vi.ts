@@ -69,6 +69,24 @@ export const vi = {
   deleteForbidden: "Tài khoản của bạn không được xoá bản ghi này.",
   deleteFailed: "Chưa xoá được",
   sessionRefreshedDelete: "Phiên vừa được làm mới, bấm Xoá lại để xoá.",
+  // Trang đăng nhập và khung
+  loginTitleOf: (brand: string) => `Đăng nhập ${brand}`,
+  loginSub: "Dùng email và mật khẩu quản trị viên cấp cho bạn.",
+  loginHeroLabel: "Hình lá trang trí",
+  loginHeroTitle: "Dữ liệu quản trị của bạn ở một chỗ.",
+  loginHeroText: "Tiếng Việt trước, tiền VND, tìm không cần dấu.",
+  loginFoot: "Panel quản trị dựng bằng Tinoleaf, mã nguồn mở MIT.",
+  themeToggle: "Đổi giao diện sáng / tối",
+  signOut: "Đăng xuất",
+  noAccessTitle: "Tài khoản này không được vào khu quản trị",
+  noAccessText: "Đăng xuất rồi đăng nhập bằng tài khoản quản trị.",
+  signOutFailed: "Chưa đăng xuất được. Thử lại sau ít phút.",
+  // Tổng quan
+  dashboardEmptyTitle: "Chưa có số liệu nào",
+  dashboardEmptyText: "Khi app khai báo widget cho trang tổng quan, số liệu hiện ở đây.",
+  widgetAll: "Xem tất cả",
+  widgetEmpty: "Chưa có dữ liệu",
+  widgetFailed: "Không tải được số liệu",
 };
 
 export type Text = typeof vi;

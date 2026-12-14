@@ -8,6 +8,8 @@ import { ApiContext } from "./api/queries";
 import { TextProvider } from "./i18n";
 import { LoginPage } from "./pages/login-page";
 import { SchemaPage } from "./pages/schema-page";
+import { PanelShell } from "./shell/panel-shell";
+import { useTheme } from "./shell/use-theme";
 import { pageIdOf, parseRoute, RouterContext, useLocation, type Router } from "./router";
 import { createRouterLink } from "./router-link";
 import type { Boot } from "./schema";
@@ -35,6 +37,7 @@ export function App({ boot, router, api, queryClient }: AppProps) {
     [location, router],
   );
   const pageId = pageIdOf(route);
+  const { theme, toggle } = useTheme();
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -49,11 +52,24 @@ export function App({ boot, router, api, queryClient }: AppProps) {
             >
               <ToastProvider>
                 {route.name === "login" ? (
-                  <LoginPage boot={boot} router={router} next={location.params.get("next")} />
+                  <LoginPage
+                    boot={boot}
+                    router={router}
+                    next={location.params.get("next")}
+                    theme={theme}
+                    onToggleTheme={toggle}
+                  />
                 ) : (
-                  <main className="mx-auto max-w-[1480px] px-5 py-6">
+                  <PanelShell
+                    boot={boot}
+                    route={route}
+                    pageId={pageId}
+                    pathname={location.pathname}
+                    theme={theme}
+                    onToggleTheme={toggle}
+                  >
                     {pageId === null ? <NotFoundState /> : <SchemaPage key={pageId} pageId={pageId} />}
-                  </main>
+                  </PanelShell>
                 )}
               </ToastProvider>
             </TinoUIProvider>

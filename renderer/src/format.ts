@@ -63,3 +63,27 @@ export function formatDateTime(value: string, locale: Locale, timeZone: string):
   const date = formatDate(`${parts.year}-${parts.month}-${parts.day}`, "en");
   return `${date}, ${pad(Number(parts.hour))}:${parts.minute}`;
 }
+
+/** Large amounts in short form for figures: 128400000 VND → "128,4 tr" (vi), "₫128.4M" (en); below a million as
+ *  formatMoney. */
+export function formatMoneyCompact(amount: number, currency: string, locale: Locale, decimals = 0): string {
+  const value = decimals > 0 ? amount / 10 ** decimals : amount;
+  if (locale === "vi" && currency === "VND") {
+    const abs = Math.abs(value);
+    if (abs >= 1e9) return `${formatNumber(value / 1e9, locale, abs >= 1e11 ? 0 : 1).replace(/,0$/, "")}\u00a0tỷ`;
+    if (abs >= 1e6) return `${formatNumber(value / 1e6, locale, abs >= 1e8 ? 0 : 1).replace(/,0$/, "")}\u00a0tr`;
+    return formatMoney(amount, currency, locale, decimals);
+  }
+  if (Math.abs(value) < 1e6) return formatMoney(amount, currency, locale, decimals);
+  return value.toLocaleString(INTL[locale], {
+    style: "currency",
+    currency,
+    notation: "compact",
+    maximumFractionDigits: 1,
+  });
+}
+
+/** A percentage given in points: 2.5 → "2,5%" (vi), "2.5%" (en). */
+export function formatPercent(value: number, locale: Locale, decimals?: number): string {
+  return `${formatNumber(value, locale, decimals)}%`;
+}
