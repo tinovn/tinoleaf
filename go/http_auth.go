@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/rate"
 	"go.laravel.com/validation"
@@ -83,7 +84,10 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 	if user != nil {
 		allowed, err := p.allows(r, user)
 		if err != nil {
-			return web.Fail(err)
+			// A policy that fails instead of refusing gets the same answer as a refusal: a 404 or 500 here
+			// would tell that the password was right.
+			laravel.Report(r, err)
+			allowed = false
 		}
 		if !allowed {
 			user = nil
