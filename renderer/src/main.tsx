@@ -7,6 +7,7 @@ import { createQueryClient } from "./api/queries";
 import { createSessionGuard } from "./api/session-guard";
 import { App } from "./app";
 import { createRouter, goToLogin } from "./router";
+import { applyTheme, initialTheme } from "./shell/use-theme";
 import { parseBoot, type Boot } from "./schema";
 
 function mount(root: HTMLElement, boot: Boot) {
@@ -20,6 +21,9 @@ function mount(root: HTMLElement, boot: Boot) {
     </StrictMode>,
   );
 }
+
+// Before the first paint, so a dark page never flashes light.
+applyTheme(initialTheme());
 
 const root = document.getElementById("tinoleaf");
 if (root) {

@@ -49,6 +49,9 @@ function defaults(req: SentRequest): Response {
   if (path === "_rows/products") return json(fixture("rows.shop-products"));
   if (path.startsWith("_options/")) return json(fixture("options.shop-categories"));
   if (path.startsWith("_records/products/") && req.method === "GET") return json(fixture("record.shop-product"));
+  if (path === "_widgets/tong-quan") return json(fixture("stats-data.shop"));
+  if (path === "_widgets/don-moi-nhat") return json(fixture("table-widget-data.shop-orders"));
+  if (path === "_logout" && req.method === "POST") return new Response(null, { status: 204 });
   return json({ message: "Not Found" }, 404);
 }
 

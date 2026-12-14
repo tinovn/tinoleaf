@@ -1,0 +1,145 @@
+// Frame of every signed-in page (design: showcase tinoleaf frame): tino-ui AppFrame + Sidebar + Topbar. The menu
+// comes from `navigation` of the current page's schema (the last one stays while the next page loads); the open
+// item follows the route. The top bar has no global search or bell (not in 0.1.0): theme switch and the account
+// menu with sign-out. The sidebar collapses (kept in localStorage) and is a drawer at ≤ 1024 px (tino-ui).
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
+import { AppFrame, Sidebar, Topbar, useToast, type DuoIconName, type NavGroup as UINavGroup } from "../tino-ui";
+import { isApiError } from "../api/errors";
+import { queryKeys, useApi, useMe } from "../api/queries";
+import { PanelLogo } from "../brand/tinoleaf-logo";
+import { useText } from "../i18n";
+import { loginHref, pageHref, useRouter, type Route } from "../router";
+import type { Boot, NavGroup } from "../schema";
+import { NoAccessPage } from "./no-access-page";
+import type { Theme } from "./use-theme";
+
+const MINI_KEY = "tinoleaf.sidebar-mini";
+const DEFAULT_ICON: DuoIconName = "doc";
+
+/** Initials of a name for the avatar: first letters of the first and last words ("Minh Anh" → "MA"). */
+export function initialsOf(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "";
+  const first = words[0]!.charAt(0);
+  const last = words.length > 1 ? words.at(-1)!.charAt(0) : "";
+  return `${first}${last}`.toLocaleUpperCase();
+}
+
+/** Page id of the menu item that is open for a route: the resource of list, create and edit pages. */
+export function navKeyOf(route: Route): string | null {
+  switch (route.name) {
+    case "dashboard":
+      return "";
+    case "list":
+    case "create":
+    case "edit":
+      return route.resource;
+    default:
+      return null;
+  }
+}
+
+function toGroups(navigation: readonly NavGroup[], base: string): UINavGroup[] {
+  return navigation.map((group) => ({
+    label: group.label,
+    items: group.items.map((item) => ({
+      key: item.page,
+      label: item.label,
+      icon: (item.icon as DuoIconName | undefined) ?? DEFAULT_ICON,
+      href: pageHref(base, item.page),
+      count: item.badge,
+    })),
+  }));
+}
+
+function readMini(): boolean {
+  try {
+    return window.localStorage.getItem(MINI_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export interface PanelShellProps {
+  boot: Boot;
+  route: Route;
+  pageId: string | null;
+  pathname: string;
+  theme: Theme;
+  onToggleTheme: () => void;
+  children: ReactNode;
+}
+
+export function PanelShell({ boot, route, pageId, pathname, theme, onToggleTheme, children }: PanelShellProps) {
+  const t = useText();
+  const api = useApi();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const me = useMe();
+  const base = boot.panel.path;
+  const schema = useQuery({
+    queryKey: queryKeys.schema(pageId ?? ""),
+    queryFn: () => api.schema(pageId ?? ""),
+    enabled: pageId !== null,
+    placeholderData: keepPreviousData,
+  });
+  const [mini, setMini] = useState(readMini);
+
+  const signOut = async () => {
+    try {
+      await api.logout();
+    } catch (err) {
+      if (!isApiError(err, "unauthenticated")) {
+        toast({ tone: "bad", title: t.signOutFailed, duration: 0 });
+        return;
+      }
+    }
+    // Nothing of this session may stay on screen or in the cache.
+    queryClient.clear();
+    router.navigate(loginHref(base), { replace: true });
+  };
+
+  // Signed in to the app but without `view_panel`: no frame, only the way out.
+  if (me.isError && isApiError(me.error, "forbidden")) {
+    return <NoAccessPage brand={boot.panel.brand} onSignOut={() => void signOut()} />;
+  }
+
+  const name = me.data?.name ?? "";
+  return (
+    <AppFrame
+      locationKey={pathname}
+      mini={mini}
+      onMiniChange={(next) => {
+        setMini(next);
+        try {
+          window.localStorage.setItem(MINI_KEY, next ? "1" : "0");
+        } catch {
+          // storage blocked: the choice lasts until reload
+        }
+      }}
+      sidebar={
+        <Sidebar
+          brand={{
+            href: pageHref(base, ""),
+            name: boot.panel.brand.name,
+            logo: <PanelLogo brand={boot.panel.brand} tone="frame" />,
+            mark: <PanelLogo brand={boot.panel.brand} mark />,
+          }}
+          groups={toGroups(schema.data?.navigation ?? [], base)}
+          current={navKeyOf(route) ?? ""}
+        />
+      }
+      topbar={
+        <Topbar
+          user={{ name, email: me.data?.email ?? "", initials: initialsOf(name) }}
+          signOut={{ onClick: () => void signOut() }}
+          theme={{ mode: theme, onToggle: onToggleTheme }}
+        />
+      }
+    >
+      {children}
+    </AppFrame>
+  );
+}

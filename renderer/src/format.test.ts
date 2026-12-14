@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDateTime, formatMoney, formatNumber } from "./format";
+import { formatDate, formatDateTime, formatMoney, formatMoneyCompact, formatNumber, formatPercent } from "./format";
 
 const NBSP = "\u00a0";
 
@@ -66,5 +66,26 @@ describe("formatDateTime", () => {
 
   it("shows an unparseable value as sent", () => {
     expect(formatDateTime("not a date", "vi", "Asia/Ho_Chi_Minh")).toBe("not a date");
+  });
+});
+
+describe("formatMoneyCompact", () => {
+  it("shortens large VND in Vietnamese: tr and tỷ, no trailing ,0", () => {
+    expect(formatMoneyCompact(128_400_000, "VND", "vi")).toBe("128,4 tr");
+    expect(formatMoneyCompact(5_000_000, "VND", "vi")).toBe("5 tr");
+    expect(formatMoneyCompact(2_350_000_000, "VND", "vi")).toBe("2,4 tỷ");
+    expect(formatMoneyCompact(390_000, "VND", "vi")).toBe("390.000 đ");
+  });
+
+  it("uses Intl compact notation in English, the full amount below a million", () => {
+    expect(formatMoneyCompact(128_400_000, "VND", "en")).toBe("₫128.4M");
+    expect(formatMoneyCompact(390_000, "VND", "en")).toBe(formatMoney(390_000, "VND", "en"));
+  });
+});
+
+describe("formatPercent", () => {
+  it("writes points with the language's decimal mark", () => {
+    expect(formatPercent(2.5, "vi", 1)).toBe("2,5%");
+    expect(formatPercent(2.5, "en", 1)).toBe("2.5%");
   });
 });

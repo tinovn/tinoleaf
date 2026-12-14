@@ -2,12 +2,15 @@
 // (http-contract.md §4). 422: the server sends one shared error for every cause; its field text is shown as is.
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState, type FormEvent } from "react";
-import { Banner, Button, Checkbox, TextInput } from "../tino-ui";
+import { AuthHero, AuthLayout, Banner, Button, Checkbox, DuoIcon, IconButton, TextInput } from "../tino-ui";
 import { isApiError } from "../api/errors";
 import { queryKeys, useApi } from "../api/queries";
 import { retryAfterText, useText, type Text } from "../i18n";
 import { pageHref, safeNext, type Router } from "../router";
 import type { Boot } from "../schema";
+import { LoginArt } from "../brand/login-art";
+import { PanelLogo } from "../brand/tinoleaf-logo";
+import type { Theme } from "../shell/use-theme";
 
 function loginError(t: Text, error: unknown): string {
   if (isApiError(error, "validation")) return Object.values(error.fieldErrors).flat()[0] ?? t.loginFailed;
@@ -17,7 +20,15 @@ function loginError(t: Text, error: unknown): string {
   return t.serverErrorText;
 }
 
-export function LoginPage({ boot, router, next }: { boot: Boot; router: Router; next: string | null }) {
+export interface LoginPageProps {
+  boot: Boot;
+  router: Router;
+  next: string | null;
+  theme: Theme;
+  onToggleTheme: () => void;
+}
+
+export function LoginPage({ boot, router, next, theme, onToggleTheme }: LoginPageProps) {
   const t = useText();
   const api = useApi();
   const queryClient = useQueryClient();
@@ -47,13 +58,20 @@ export function LoginPage({ boot, router, next }: { boot: Boot; router: Router; 
   };
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-[400px] flex-col justify-center gap-6 px-5 py-10">
-      <div>
-        <p className="text-[13px] font-semibold text-ink-3">{boot.panel.brand.name}</p>
-        <h1 className="mt-1 text-2xl font-[750] tracking-[-0.02em]">{t.loginTitle}</h1>
-      </div>
-      {error && <Banner tone="bad" role="alert" title={error} />}
-      <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
+    <AuthLayout
+      brand={{ logo: <PanelLogo brand={boot.panel.brand} />, name: boot.panel.brand.name }}
+      hero={<AuthHero canvas={<LoginArt />} label={t.loginHeroLabel} title={t.loginHeroTitle} text={t.loginHeroText} />}
+      actions={
+        <IconButton label={t.themeToggle} onClick={onToggleTheme}>
+          <DuoIcon name={theme === "dark" ? "sun" : "moon"} className="size-5" />
+        </IconButton>
+      }
+      foot={t.loginFoot}
+    >
+      <h1 className="text-[26px] leading-tight font-bold tracking-[-0.03em]">{t.loginTitleOf(boot.panel.brand.name)}</h1>
+      <p className="mt-1.5 text-sm text-ink-3">{t.loginSub}</p>
+      <form className="mt-6 flex flex-col gap-4" onSubmit={submit} noValidate>
+        {error && <Banner tone="bad" role="alert" title={error} />}
         <div className="flex flex-col gap-1.5">
           {/* TextInput draws its own <label> box: the visible label is a sibling, tied by id. */}
           <label className="text-sm font-semibold" htmlFor={`${id}-email`}>
@@ -82,10 +100,10 @@ export function LoginPage({ boot, router, next }: { boot: Boot; router: Router; 
           />
         </div>
         <Checkbox checked={remember} onChange={setRemember} label={t.loginRemember} />
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" size="lg" className="mt-1 w-full" disabled={busy}>
           {t.loginSubmit}
         </Button>
       </form>
-    </main>
+    </AuthLayout>
   );
 }
