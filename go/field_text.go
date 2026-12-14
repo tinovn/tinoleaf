@@ -1,0 +1,113 @@
+package tinoleaf
+
+import "github.com/tinovn/tinoleaf/go/schema"
+
+// TextInput is a single-line text form field: NewTextInput(&p.Name).Required().
+type TextInput struct {
+	fieldBase
+	input     schema.TextInputType
+	maxLength uint32
+	mono      bool
+	suffix    string
+}
+
+// NewTextInput returns a single-line text field for a string or *string model field pointer.
+// It panics when field is nil.
+func NewTextInput[T TextValue](field *T) *TextInput {
+	f := &TextInput{fieldBase: newFieldBase(field)}
+	f.def.build = func(n nodeName) schema.Field {
+		return schema.TextField{
+			Name:        n.Name,
+			Label:       f.resolvedLabel(n.Label),
+			Required:    f.def.required,
+			Disabled:    f.disabled,
+			Hint:        f.hint,
+			Placeholder: f.placeholder,
+			Span:        f.span,
+			Default:     f.defaultVal,
+			Input:       f.input,
+			MaxLength:   int(f.maxLength),
+			Mono:        f.mono,
+			Suffix:      f.suffix,
+		}
+	}
+	return f
+}
+
+// Label sets the label shown above the field. Default: derived from the column name.
+func (f *TextInput) Label(label string) *TextInput {
+	f.setLabel(label)
+	return f
+}
+
+// Required marks the field as required in the form. The input type's validation rules still decide on the server.
+func (f *TextInput) Required() *TextInput {
+	f.setRequired()
+	return f
+}
+
+// Disabled shows the field as read-only and non-editable.
+func (f *TextInput) Disabled() *TextInput {
+	f.setDisabled()
+	return f
+}
+
+// Hint sets the help text displayed under the field.
+func (f *TextInput) Hint(hint string) *TextInput {
+	f.setHint(hint)
+	return f
+}
+
+// Placeholder sets the placeholder text inside the input.
+func (f *TextInput) Placeholder(placeholder string) *TextInput {
+	f.setPlaceholder(placeholder)
+	return f
+}
+
+// ColumnSpanFull stretches the field across the entire row of a two-column form.
+func (f *TextInput) ColumnSpanFull() *TextInput {
+	f.setColumnSpanFull()
+	return f
+}
+
+// Email selects an email input with email keyboard and autocomplete.
+func (f *TextInput) Email() *TextInput {
+	f.input = schema.TextInputEmail
+	return f
+}
+
+// Tel selects a telephone input with a phone keyboard.
+func (f *TextInput) Tel() *TextInput {
+	f.input = schema.TextInputTel
+	return f
+}
+
+// URL selects a URL input.
+func (f *TextInput) URL() *TextInput {
+	f.input = schema.TextInputURL
+	return f
+}
+
+// MaxLength sets the maximum number of characters accepted by the input; keep it aligned with server rules.
+func (f *TextInput) MaxLength(maxLength uint32) *TextInput {
+	f.maxLength = maxLength
+	return f
+}
+
+// Mono renders the input in a monospace font, for codes such as SKUs.
+func (f *TextInput) Mono() *TextInput {
+	f.mono = true
+	return f
+}
+
+// Suffix sets text shown after the value, such as a unit or domain.
+func (f *TextInput) Suffix(suffix string) *TextInput {
+	f.suffix = suffix
+	return f
+}
+
+// Default sets the initial value on the create form.
+func (f *TextInput) Default(value string) *TextInput {
+	f.defaultVal = schema.String(value)
+	return f
+}
