@@ -1,5 +1,6 @@
-// The ten Docs pages, in English and Vietnamese, about what 0.1.0 does. Rust samples come from examples/shop at
-// build time through `snippet("<id>")`: a missing `// docs:start <id>` fails the build (scripts/extract-snippets.mjs).
+// The ten Docs pages, in English and Vietnamese, about what 0.1.0 does. Rust and Go samples come from
+// examples/shop and go/examples/shop at build time through `snippet("<id>")`, `goSnippet("<id>")` and
+// `dualSnippet("<id>")`: a missing `// docs:start <id>` fails the build (scripts/extract-snippets.mjs).
 // `code` in backticks is drawn as a <code> element.
 import { SNIPPETS } from "virtual:shop-snippets";
 import type { Text } from "../i18n";
@@ -42,6 +43,7 @@ export interface DocPage {
 export const FIRST_DOC: DocSlug = "installation";
 const REPO = "https://github.com/tinovn/tinoleaf";
 export const INSTALL = `cargo add --git ${REPO} --tag v0.1.0 tinoleaf tinoleaf-react`;
+const GO_INSTALL = "GOPRIVATE=github.com/tinovn go get github.com/tinovn/tinoleaf/go@go/v0.1.0";
 
 /** A sample from examples/shop, as a Rust code block. */
 export function snippet(id: string): { kind: "code"; lang: "rust"; file: string; code: string } {
@@ -50,12 +52,25 @@ export function snippet(id: string): { kind: "code"; lang: "rust"; file: string;
   return { kind: "code", lang: "rust", file: `examples/shop/${found.file}`, code: found.code };
 }
 
+/** A sample from go/examples/shop, as a Go code block. */
+export function goSnippet(id: string): { kind: "code"; lang: "go"; file: string; code: string } {
+  const found = SNIPPETS[`go:${id}`];
+  if (!found) throw new Error(`no docs:start ${id} in go/examples/shop`);
+  return { kind: "code", lang: "go", file: `go/examples/shop/${found.file}`, code: found.code };
+}
+
+/** Paired Rust and Go samples from examples/shop and go/examples/shop with the same id. */
+function dualSnippet(id: string): Block {
+  return { kind: "tabs", rust: [snippet(id)], go: [goSnippet(id)] };
+}
+
 const t = (en: string, vi: string): Text => ({ en, vi });
 const p = (en: string, vi: string): Block => ({ kind: "p", text: t(en, vi) });
 const h2 = (id: string, en: string, vi: string): Block => ({ kind: "h2", id, text: t(en, vi) });
 const info = (en: string, vi: string): Block => ({ kind: "callout", tone: "info", text: t(en, vi) });
 const warn = (en: string, vi: string): Block => ({ kind: "callout", tone: "warn", text: t(en, vi) });
 const sh = (code: string): Block => ({ kind: "code", lang: "sh", code });
+const tabs = (rust: Block[], go: Block[]): Block => ({ kind: "tabs", rust, go });
 const list = (...items: Text[]): Block => ({ kind: "list", items });
 const table = (head: Text[], ...rows: Text[][]): Block => ({ kind: "table", head, rows });
 const same = (s: string): Text => t(s, s);
@@ -74,13 +89,13 @@ export const DOCS: DocPage[] = [
     slug: "installation",
     title: t("Installation", "Cài đặt"),
     lead: t(
-      "Add Tinoleaf and its React renderer to a Laravel for Rust application, register the provider and open the panel.",
-      "Thêm Tinoleaf và renderer React vào ứng dụng Laravel for Rust, đăng ký provider rồi mở panel.",
+      "Add Tinoleaf and its React renderer to a Laravel for Rust or Laravel Go application, register it and open the panel.",
+      "Thêm Tinoleaf và renderer React vào ứng dụng Laravel for Rust hoặc Laravel Go, đăng ký rồi mở panel.",
     ),
     blocks: [
       info(
-        "Start from an application created with the Laravel for Rust installer, with its database configured and migrated.",
-        "Bắt đầu từ một ứng dụng tạo bằng trình cài đặt Laravel for Rust, đã cấu hình và chạy migration cơ sở dữ liệu.",
+        "Start from an application created with the Laravel for Rust or Laravel Go starter, with its database configured and migrated.",
+        "Bắt đầu từ một ứng dụng tạo bằng bộ khởi tạo Laravel for Rust hoặc Laravel Go, đã cấu hình và chạy migration cơ sở dữ liệu.",
       ),
       h2("requirements", "Requirements", "Yêu cầu"),
       table(
@@ -89,15 +104,34 @@ export const DOCS: DocPage[] = [
           same("Laravel for Rust"),
           same("0.3"),
           t(
-            "The starter app has a `User` model and a session guard but no login page; Tinoleaf brings its own login page",
+            "The starter application has a `User` model and a session guard but no login page; Tinoleaf brings its own login page",
             "Ứng dụng mẫu có model `User` và guard session nhưng không có trang đăng nhập; Tinoleaf tự có trang đăng nhập",
           ),
         ],
         [same("Rust"), same("1.99+"), t("`rustfmt` for the generators", "Cần `rustfmt` cho các lệnh sinh mã")],
         [
+          same("Laravel Go"),
+          same("v0.3.0"),
+          t(
+            "Same starter layout with `models.User` and a session guard; Tinoleaf brings its own login page",
+            "Cùng cấu trúc ứng dụng mẫu với `models.User` và guard session; Tinoleaf tự có trang đăng nhập",
+          ),
+        ],
+        [
+          same("Go"),
+          same("1.27"),
+          t(
+            "Required for Go 1.27 generic methods such as `Relationship` and formatted generated code",
+            "Cần cho phương thức generic của Go 1.27 như `Relationship` và định dạng mã sinh",
+          ),
+        ],
+        [
           t("Database", "Cơ sở dữ liệu"),
           same("SQLite"),
-          t("PostgreSQL comes in 0.2.0, then MySQL", "PostgreSQL có ở 0.2.0, sau đó tới MySQL"),
+          t(
+            "Accent-insensitive Vietnamese search on SQLite; PostgreSQL comes in 0.2.0, then MySQL",
+            "Tìm kiếm tiếng Việt không dấu trên SQLite; PostgreSQL có ở 0.2.0, sau đó tới MySQL",
+          ),
         ],
         [
           t("Browsers", "Trình duyệt"),
@@ -105,40 +139,135 @@ export const DOCS: DocPage[] = [
           t("Current Chrome, Edge, Firefox and Safari", "Chrome, Edge, Firefox và Safari bản hiện tại"),
         ],
       ),
-      h2("add-the-crates", "Add the crates", "Thêm crate"),
-      sh(INSTALL),
-      p(
-        "`tinoleaf` holds the declarations, the HTTP endpoints and the generators. `tinoleaf-react` embeds the prebuilt renderer in your binary. Keep both on the same tag. `tinoleaf` turns on only the `database` feature of `laravel-rust`; your application keeps choosing its driver, such as `database-sqlite`.",
-        "`tinoleaf` chứa phần khai báo, các endpoint HTTP và lệnh sinh mã. `tinoleaf-react` nhúng renderer đã dựng sẵn vào binary. Giữ hai crate cùng một tag. `tinoleaf` chỉ bật tính năng `database` của `laravel-rust`; ứng dụng vẫn tự chọn driver, ví dụ `database-sqlite`.",
+      h2("add-tinoleaf", "Add Tinoleaf", "Thêm Tinoleaf"),
+      tabs(
+        [
+          sh(INSTALL),
+          p(
+            "`tinoleaf` holds the declarations, the HTTP endpoints and the generators. `tinoleaf-react` embeds the prebuilt renderer in your binary. Keep both on the same tag. `tinoleaf` turns on only the `database` feature of `laravel-rust`; your application keeps choosing its driver, such as `database-sqlite`.",
+            "`tinoleaf` chứa phần khai báo, các endpoint HTTP và lệnh sinh mã. `tinoleaf-react` nhúng renderer đã dựng sẵn vào tệp thực thi. Giữ hai crate cùng một tag. `tinoleaf` chỉ bật tính năng `database` của `laravel-rust`; ứng dụng vẫn tự chọn driver, ví dụ `database-sqlite`.",
+          ),
+        ],
+        [
+          sh(GO_INSTALL),
+          p(
+            "While the repository is private, set `GOPRIVATE=github.com/tinovn` when running `go get github.com/tinovn/tinoleaf/go@go/v0.1.0`. The single module `github.com/tinovn/tinoleaf/go` includes the builders, HTTP endpoints, generators and the prebuilt embedded renderer.",
+            "Khi kho mã nguồn còn ở chế độ riêng tư, cần đặt `GOPRIVATE=github.com/tinovn` khi chạy `go get github.com/tinovn/tinoleaf/go@go/v0.1.0`. Module duy nhất `github.com/tinovn/tinoleaf/go` đã gồm phần khai báo, các endpoint HTTP, lệnh sinh mã và bộ renderer nhúng sẵn.",
+          ),
+        ],
       ),
-      h2("register-the-provider", "Register the provider", "Đăng ký provider"),
-      p(
-        "In `src/app.rs`, add the provider with the renderer and your panel. On the very first run, before the next step creates `src/admin/mod.rs`, leave out `.panel(..)`.",
-        "Trong `src/app.rs`, thêm provider với renderer và panel của bạn. Ở lần chạy đầu tiên, trước khi bước sau tạo `src/admin/mod.rs`, bỏ `.panel(..)`.",
+      h2("register-the-provider", "Register Tinoleaf", "Đăng ký Tinoleaf"),
+      tabs(
+        [
+          p(
+            "In `src/app.rs`, add the provider with the renderer and your panel. On the very first run, before the next step creates `src/admin/mod.rs`, leave out `.panel(..)`.",
+            "Trong `src/app.rs`, thêm provider với renderer và panel của bạn. Ở lần chạy đầu tiên, trước khi bước sau tạo `src/admin/mod.rs`, bỏ `.panel(..)`.",
+          ),
+          {
+            kind: "code",
+            lang: "rust",
+            file: "src/app.rs",
+            code: "use tinoleaf::TinoleafServiceProvider;\nuse tinoleaf_react::React;",
+          },
+          snippet("provider-registration"),
+        ],
+        [
+          p(
+            "In `bootstrap/app.go`, register the Tinoleaf package in `laravel.Options.Packages`. On the very first run, before the next step creates `admin/panel.go`, call `tinoleaf.New()` with no panel.",
+            "Trong `bootstrap/app.go`, đăng ký gói Tinoleaf trong `laravel.Options.Packages`. Ở lần chạy đầu tiên, trước khi bước sau tạo `admin/panel.go`, gọi `tinoleaf.New()` chưa truyền panel.",
+          ),
+          {
+            kind: "code",
+            lang: "go",
+            file: "bootstrap/app.go",
+            code: 'import (\n\ttinoleaf "github.com/tinovn/tinoleaf/go"\n\t_ "github.com/tinovn/tinoleaf/go/sqlitefold"\n)',
+          },
+          goSnippet("provider-registration"),
+          p(
+            "When your application uses SQLite, keep the blank import `_ \"github.com/tinovn/tinoleaf/go/sqlitefold\"`. It registers the `tinoleaf_fold` SQLite function for fast accent-insensitive Vietnamese search; without it, Tinoleaf falls back to nested `replace()` calls with the same results more slowly. On PostgreSQL or MySQL, search uses plain case-insensitive `LIKE` and logs a warning at boot.",
+            "Khi ứng dụng dùng SQLite, giữ dòng import trống `_ \"github.com/tinovn/tinoleaf/go/sqlitefold\"`. Gói con này đăng ký hàm SQLite `tinoleaf_fold` giúp tìm kiếm tiếng Việt không dấu nhanh hơn; nếu không import, Tinoleaf tự dùng các hàm `replace()` lồng nhau cho cùng kết quả nhưng chậm hơn. Trên PostgreSQL hoặc MySQL, tìm kiếm dùng `LIKE` không phân biệt hoa thường và ghi cảnh báo lúc khởi động.",
+          ),
+        ],
       ),
-      { kind: "code", lang: "rust", file: "src/app.rs", code: "use tinoleaf::TinoleafServiceProvider;\nuse tinoleaf_react::React;" },
-      snippet("provider-registration"),
       h2("install-the-panel", "Install the panel", "Cài panel"),
-      sh("cargo run -- tinoleaf:install"),
-      p(
-        "The command writes the panel in `src/admin/mod.rs`, an access policy in `src/policies/admin.rs`, the `make:tinoleaf-user` command and a panel test, then prints the module lines to add to `src/lib.rs`, `src/console/mod.rs` and `src/app.rs`. Files you already have are never overwritten. `--path` changes where the panel lives (default `/admin`); `--lang en` writes English messages and comments.",
-        "Lệnh tạo panel ở `src/admin/mod.rs`, policy truy cập ở `src/policies/admin.rs`, lệnh `make:tinoleaf-user` và một test panel, rồi in các dòng module cần thêm vào `src/lib.rs`, `src/console/mod.rs` và `src/app.rs`. Tệp đã có không bao giờ bị ghi đè. `--path` đổi chỗ của panel (mặc định `/admin`); `--lang en` viết thông báo và chú thích bằng tiếng Anh.",
+      tabs(
+        [
+          sh("cargo run -- tinoleaf:install"),
+          p(
+            "The command writes the panel in `src/admin/mod.rs`, an access policy in `src/policies/admin.rs`, the `make:tinoleaf-user` command and a panel test, then prints the module lines to add to `src/lib.rs`, `src/console/mod.rs` and `src/app.rs`. Files you already have are never overwritten. `--path` changes where the panel lives (default `/admin`); `--lang en` writes English messages and comments.",
+            "Lệnh tạo panel ở `src/admin/mod.rs`, policy truy cập ở `src/policies/admin.rs`, lệnh `make:tinoleaf-user` và một test panel, rồi in các dòng module cần thêm vào `src/lib.rs`, `src/console/mod.rs` và `src/app.rs`. Tệp đã có không bao giờ bị ghi đè. `--path` đổi chỗ của panel (mặc định `/admin`); `--lang en` viết thông báo và chú thích bằng tiếng Anh.",
+          ),
+        ],
+        [
+          sh("go run . tinoleaf:install"),
+          p(
+            "The command writes the panel in `admin/panel.go`, an access policy in `policies/admin.go`, the `make:tinoleaf-user` command and a panel test, then prints the lines to add to `bootstrap/app.go` and your command list. Files you already have are never overwritten. `--path` changes where the panel lives (default `/admin`); `--lang en` writes English messages and comments.",
+            "Lệnh tạo panel ở `admin/panel.go`, policy truy cập ở `policies/admin.go`, lệnh `make:tinoleaf-user` và một test panel, rồi in các dòng cần thêm vào `bootstrap/app.go` và danh sách lệnh của ứng dụng. Tệp đã có không bao giờ bị ghi đè. `--path` đổi chỗ của panel (mặc định `/admin`); `--lang en` viết thông báo và chú thích bằng tiếng Anh.",
+          ),
+        ],
       ),
       h2("choose-who-may-enter", "Choose who may enter", "Chọn ai được vào"),
       p(
-        "The panel asks `access` and `login_guard` at login and on every request. The Shop sample lets in users with `is_admin` whose email is verified:",
-        "Panel hỏi `access` và `login_guard` lúc đăng nhập và ở mọi request. Ứng dụng mẫu Shop cho vào người có `is_admin` và đã xác minh email:",
+        "The panel asks `access` and `login_guard` (in Go: `Access` and `LoginGuard`) at login and on every request. The Shop sample lets in users with admin access whose email is verified:",
+        "Panel hỏi `access` và `login_guard` (ở bản Go là `Access` và `LoginGuard`) lúc đăng nhập và ở mọi request. Ứng dụng mẫu Shop cho vào người dùng có quyền quản trị và đã xác minh email:",
       ),
-      snippet("admin-policy"),
+      dualSnippet("admin-policy"),
       warn(
-        "When the user model has no admin field, the generated policy lets in only the emails listed in `ADMIN_EMAILS`, and only once they are verified. Until you add an email, nobody may enter.",
-        "Khi model người dùng không có trường quản trị, policy sinh ra chỉ cho vào các email trong `ADMIN_EMAILS`, và chỉ khi đã xác minh. Chưa thêm email nào thì không ai vào được.",
+        "When the user model has no admin field, the generated policy lets in only the emails listed in `ADMIN_EMAILS` (in Go: `AdminEmails`), and only once they are verified. Until you add an email, nobody may enter.",
+        "Khi model người dùng không có trường quản trị, policy sinh ra chỉ cho vào các email trong `ADMIN_EMAILS` (ở bản Go là `AdminEmails`), và chỉ khi đã xác minh. Chưa thêm email nào thì không ai vào được.",
+      ),
+      h2("generate-a-resource", "Generate a resource", "Sinh resource"),
+      tabs(
+        [
+          sh("cargo run -- make:tinoleaf-resource Product --generate"),
+          p(
+            "Generates `src/admin/resources/product.rs` and `src/policies/product.rs` from your model, then prints the lines to register them. Every generated policy permission returns `false` until you edit it; sensitive fields are left out and listed at the top of the file.",
+            "Sinh `src/admin/resources/product.rs` và `src/policies/product.rs` từ model rồi in các dòng để đăng ký. Mọi quyền sinh ra trong policy đều từ chối (`false`) cho tới khi bạn sửa; các trường nhạy cảm bị bỏ ra và liệt kê ở đầu tệp.",
+          ),
+        ],
+        [
+          sh("go run . make:tinoleaf-resource Product --generate"),
+          p(
+            "Generates `admin/resources/product.go` and `policies/product.go` from your model, then prints the lines to register them. Every generated policy refuses all access until you edit it; sensitive fields are left out and listed at the top of the file.",
+            "Sinh `admin/resources/product.go` và `policies/product.go` từ model rồi in các dòng để đăng ký. Mọi quyền sinh ra trong policy đều từ chối cho tới khi bạn sửa; các trường nhạy cảm bị bỏ ra và liệt kê ở đầu tệp.",
+          ),
+        ],
       ),
       h2("create-a-user-and-log-in", "Create a user and log in", "Tạo người dùng và đăng nhập"),
-      sh("cargo run -- make:tinoleaf-user\ncargo run"),
+      tabs(
+        [sh("cargo run -- make:tinoleaf-user\ncargo run")],
+        [sh("go run . make:tinoleaf-user\ngo run .")],
+      ),
       p(
         "The command asks for a name, an email and a password of at least 12 characters. Open `/admin`: it shows the login page, then the dashboard.",
         "Lệnh hỏi tên, email và mật khẩu ít nhất 12 ký tự. Mở `/admin`: panel hiện trang đăng nhập, rồi tới dashboard.",
+      ),
+      h2("go-differences", "Differences in the Go version", "Khác biệt của bản Go"),
+      p(
+        "The Go module lives in the same repository (`github.com/tinovn/tinoleaf/go`), emits the same `schema/v1` JSON and embeds the same prebuilt renderer (`dist/`), with a Go API matching Rust:",
+        "Bản Go nằm cùng kho mã nguồn (`github.com/tinovn/tinoleaf/go`), phát cùng JSON `schema/v1` và nhúng cùng bộ renderer dựng sẵn (`dist/`), với API viết theo phong cách Go tương ứng bản Rust:",
+      ),
+      list(
+        t(
+          "Abilities are `auth.Ability[U]` functions (`func(*M) auth.Ability[U]` for per-record checks), matching Laravel Go policies; leaving out `Query` or any of the five permissions fails `laravel.New` at boot.",
+          "Quyền là hàm `auth.Ability[U]` (theo bản ghi: `func(*M) auth.Ability[U]`), đúng kiểu policy của Laravel Go; thiếu `Query` hoặc một trong năm quyền thì `laravel.New` báo lỗi lúc khởi động.",
+        ),
+        t(
+          "Columns and fields take struct field pointers (`&p.Name`) resolved through `db.Fields`, checked at compile time (`NewMoneyColumn` accepts only integers, `NewToggleColumn` only `bool`, `NewDateColumn` picks date or datetime from `date.Date` or `time.Time`). Relationships use Go 1.27 generic `Relationship` methods.",
+          "Cột và trường nhận con trỏ trường của struct (`&p.Name`) đọc qua `db.Fields`, kiểm tra kiểu lúc biên dịch (`NewMoneyColumn` chỉ nhận số nguyên, `NewToggleColumn` chỉ nhận `bool`, `NewDateColumn` chọn ngày hoặc ngày giờ theo `date.Date` hay `time.Time`). Quan hệ dùng phương thức generic `Relationship` của Go 1.27.",
+        ),
+        t(
+          "Record keys are always strings in JSON in both versions; the Go version parses integer keys strictly (`012`, `12.0` and `+12` return `404`) and keeps string keys unchanged.",
+          "Khoá bản ghi luôn là chuỗi trong JSON ở cả hai phiên bản; bản Go kiểm tra chặt khoá số nguyên (`012`, `12.0` và `+12` trả `404`) và giữ nguyên khoá chuỗi.",
+        ),
+        t(
+          "Importing `_ \"github.com/tinovn/tinoleaf/go/sqlitefold\"` registers the `tinoleaf_fold` SQLite function on `modernc.org/sqlite`; the core module does not import SQLite and falls back to nested `replace()` calls like Rust when `sqlitefold` is not imported.",
+          "Import `_ \"github.com/tinovn/tinoleaf/go/sqlitefold\"` đăng ký hàm SQLite `tinoleaf_fold` với `modernc.org/sqlite`; lõi không import SQLite và tự dùng `replace()` lồng như bản Rust khi không import `sqlitefold`.",
+        ),
+        t(
+          "Sign-in checks `auth.Validate`, `Access` and `LoginGuard` before calling `auth.Login`, using atomic `rate.Attempt` limits; panel routes strip Inertia via `.Without(inertia.Middleware{}).JSON()`. Boot errors are in English like Rust while panel text defaults to Vietnamese.",
+          "Đăng nhập kiểm `auth.Validate`, `Access` và `LoginGuard` trước khi gọi `auth.Login` cùng bộ đếm `rate.Attempt`; nhóm route panel bỏ middleware Inertia bằng `.Without(inertia.Middleware{}).JSON()`. Thông báo lỗi lúc khởi động bằng tiếng Anh như bản Rust, còn chữ giao diện mặc định vẫn là tiếng Việt.",
+        ),
       ),
       h2("when-the-app-does-not-start", "When the app does not start", "Khi ứng dụng không khởi động"),
       {
@@ -147,15 +276,15 @@ export const DOCS: DocPage[] = [
           {
             q: t("The app stops at boot with a panel error", "Ứng dụng dừng lúc khởi động vì lỗi panel"),
             a: t(
-              "`Panel::check` runs at boot and names what is wrong: two resources for one model, a relationship column marked sortable or searchable, a relationship whose target model has no resource in the panel. Fix the declaration it names.",
-              "`Panel::check` chạy lúc khởi động và nêu đúng chỗ sai: hai resource cho một model, cột quan hệ đặt sắp xếp hay tìm kiếm, quan hệ mà model đích chưa có resource trong panel. Sửa khai báo được nêu.",
+              "`Panel::check` in Rust (and `tinoleaf.New` in Go) runs at boot and names what is wrong: missing access check, two resources for one model, a relationship column marked sortable or searchable, or a relationship whose target model has no resource in the panel. Fix the declaration it names.",
+              "`Panel::check` ở bản Rust (và `tinoleaf.New` ở bản Go) chạy lúc khởi động và nêu đúng chỗ sai: thiếu quyền truy cập, hai resource cho một model, cột quan hệ đặt sắp xếp hay tìm kiếm, hoặc quan hệ mà model đích chưa có resource trong panel. Sửa khai báo được nêu.",
             ),
           },
           {
             q: t("The build fails on the schema version", "Biên dịch lỗi vì phiên bản schema"),
             a: t(
-              "`tinoleaf` and `tinoleaf-react` are on different tags; the schema version is checked at compile time. Put both on the same tag and run `cargo update -p tinoleaf -p tinoleaf-react`.",
-              "`tinoleaf` và `tinoleaf-react` khác tag; phiên bản schema được kiểm lúc biên dịch. Đặt cả hai cùng một tag rồi chạy `cargo update -p tinoleaf -p tinoleaf-react`.",
+              "In Rust, `tinoleaf` and `tinoleaf-react` are on different tags; the schema version is checked at compile time. Put both on the same tag and run `cargo update -p tinoleaf -p tinoleaf-react`. In Go, the renderer is embedded inside `github.com/tinovn/tinoleaf/go` and checked against `SchemaVersion` at boot.",
+              "Ở bản Rust, `tinoleaf` và `tinoleaf-react` khác tag; phiên bản schema được kiểm lúc biên dịch. Đặt cả hai cùng một tag rồi chạy `cargo update -p tinoleaf -p tinoleaf-react`. Ở bản Go, renderer nằm sẵn trong `github.com/tinovn/tinoleaf/go` và được kiểm khớp `SchemaVersion` lúc khởi động.",
             ),
           },
         ],
@@ -173,37 +302,48 @@ export const DOCS: DocPage[] = [
     slug: "quickstart",
     title: t("Quickstart", "Bắt đầu nhanh"),
     lead: t(
-      "Build a products resource with a searchable list, a validated form, a policy and a test, as in the Shop sample.",
-      "Dựng resource sản phẩm có danh sách tìm được, form có kiểm tra, policy và một test, như ứng dụng mẫu Shop.",
+      "Build a products resource with a searchable list, a validated form, a policy and a test, as in the Rust and Go Shop samples.",
+      "Dựng resource sản phẩm có danh sách tìm được, form có kiểm tra, policy và một test, như ứng dụng mẫu Shop bản Rust và bản Go.",
     ),
     blocks: [
       h2("generate", "Generate the resource", "Sinh resource"),
-      sh("cargo run -- make:tinoleaf-resource Product --generate"),
-      p(
-        "`--generate` reads `src/models/product.rs` and fills the table, the form and the input structs from the model's fields. It writes `src/admin/resources/product.rs` and `src/policies/product.rs`, then prints the lines to register them. Fields it leaves out, such as passwords or `is_admin`, are listed at the top of the file with the reason.",
-        "`--generate` đọc `src/models/product.rs` rồi điền bảng, form và struct input từ các trường của model. Lệnh tạo `src/admin/resources/product.rs` và `src/policies/product.rs`, rồi in các dòng để đăng ký. Trường bị bỏ ra, như mật khẩu hay `is_admin`, được liệt kê ở đầu tệp kèm lý do.",
+      tabs(
+        [
+          sh("cargo run -- make:tinoleaf-resource Product --generate"),
+          p(
+            "`--generate` reads `src/models/product.rs` and fills the table, the form and the input structs from the model's fields. It writes `src/admin/resources/product.rs` and `src/policies/product.rs`, then prints the lines to register them. Fields it leaves out, such as passwords or `is_admin`, are listed at the top of the file with the reason.",
+            "`--generate` đọc `src/models/product.rs` rồi điền bảng, form và struct input từ các trường của model. Lệnh tạo `src/admin/resources/product.rs` và `src/policies/product.rs`, rồi in các dòng để đăng ký. Trường bị bỏ ra, như mật khẩu hay `is_admin`, được liệt kê ở đầu tệp kèm lý do.",
+          ),
+        ],
+        [
+          sh("go run . make:tinoleaf-resource Product --generate"),
+          p(
+            "`--generate` reads `models/product.go` and fills the table, the form and the input structs from the model's fields. It writes `admin/resources/product.go` and `policies/product.go`, then prints the lines to register them. Fields it leaves out, such as passwords or `IsAdmin`, are listed at the top of the file with the reason.",
+            "`--generate` đọc `models/product.go` rồi điền bảng, form và struct input từ các trường của model. Lệnh tạo `admin/resources/product.go` và `policies/product.go`, rồi in các dòng để đăng ký. Trường bị bỏ ra, như mật khẩu hay `IsAdmin`, được liệt kê ở đầu tệp kèm lý do.",
+          ),
+        ],
       ),
       h2("register", "Register it in the panel", "Đăng ký vào panel"),
-      snippet("panel"),
+      dualSnippet("panel"),
       h2("allow", "Allow what users may do", "Cho phép người dùng làm gì"),
       p(
-        "Every generated permission returns `false`, so the new page is closed until you edit the policy:",
-        "Mọi quyền sinh ra đều trả `false`, nên trang mới đóng cho tới khi bạn sửa policy:",
+        "Every generated permission denies access by default (`false` in Rust, `auth.Deny` in Go), so the new page is closed until you edit the policy:",
+        "Mọi quyền sinh ra đều mặc định từ chối (`false` ở bản Rust, `auth.Deny` ở bản Go), nên trang mới đóng cho tới khi bạn sửa policy:",
       ),
-      snippet("product-policy"),
+      dualSnippet("product-policy"),
       h2("shape", "Shape the list and the form", "Chỉnh danh sách và form"),
       p(
-        "Labels, columns, filters and form sections are plain Rust. This is the Shop's product table:",
-        "Nhãn, cột, bộ lọc và khối form đều là Rust thường. Đây là bảng sản phẩm của Shop:",
+        "Labels, columns, filters and form sections are plain Rust or Go. This is the Shop's product table:",
+        "Nhãn, cột, bộ lọc và khối form đều là mã Rust hoặc Go thường. Đây là bảng sản phẩm của Shop:",
       ),
-      snippet("product-table"),
+      dualSnippet("product-table"),
       { kind: "preview", preview: "table" },
       h2("test", "Test it", "Viết test"),
       p(
-        "The panel's endpoints are ordinary routes, so `#[laravel::test]` drives them with a logged-in user and checks the answers against the schema:",
-        "Các endpoint của panel là route thường, nên `#[laravel::test]` gọi chúng với một người dùng đã đăng nhập và đối chiếu câu trả lời với schema:",
+        "The panel's endpoints are ordinary routes, so your test client (`#[laravel::test]` in Rust, `laraveltest` in Go) drives them with a logged-in user and checks the answers against schema v1:",
+        "Các endpoint của panel là route thường, nên bộ test (`#[laravel::test]` ở bản Rust, `laraveltest` ở bản Go) gọi chúng với một người dùng đã đăng nhập và đối chiếu câu trả lời với schema v1:",
       ),
-      snippet("products-test"),
+      dualSnippet("products-test"),
       {
         kind: "cards",
         items: [
