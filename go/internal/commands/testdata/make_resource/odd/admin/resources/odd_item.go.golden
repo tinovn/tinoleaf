@@ -1,0 +1,161 @@
+package resources
+
+// Resource Tinoleaf cho OddItem, sinh bởi make:tinoleaf-resource.
+//
+// Không đưa vào bảng, form và input (thêm tay nếu chắc chắn):
+// - ID: app tự đặt
+// - Status: kiểu ItemStatus chưa có ô nhập
+// - SecretNote: json:"-"
+// - CreatedAt: app tự đặt
+// - UpdatedAt: app tự đặt
+
+import (
+	"context"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	tinoleaf "github.com/tinovn/tinoleaf/go"
+	"github.com/tinovn/tinoleaf/go/schema"
+
+	"example.com/shop/models"
+	"example.com/shop/policies"
+)
+
+// OddItems là resource Tinoleaf cho OddItem.
+func OddItems() *tinoleaf.Resource[models.OddItem, models.User] {
+	return &tinoleaf.Resource[models.OddItem, models.User]{
+		Slug: "odd-items",
+		Icon: schema.IconDoc,
+		// Nhãn người dùng thấy: đổi sang tiếng Việt, ví dụ "sản phẩm" và "Sản phẩm".
+		Label:       "odd item",
+		PluralLabel: "Odd items",
+		Table: func(r *models.OddItem) *tinoleaf.Table {
+			return tinoleaf.NewTable().
+				Column(tinoleaf.NewTextColumn(&r.Title).Searchable().Sortable()).
+				Column(tinoleaf.NewTextColumn(&r.Subtitle)).
+				Column(tinoleaf.NewDateColumn(&r.Day).Sortable()).
+				Column(tinoleaf.NewDateColumn(&r.EndDay).Sortable()).
+				Column(tinoleaf.NewNumberColumn(&r.Rating)).
+				Column(tinoleaf.NewNumberColumn(&r.Discount)).
+				Column(tinoleaf.NewToggleColumn(&r.Published)).
+				Column(tinoleaf.NewTextColumn(&r.AuthorID).Relationship(func(t *models.Author) **string { return &t.Title })).
+				Column(tinoleaf.NewTextColumn(&r.ReviewerEmail)).
+				Column(tinoleaf.NewNumberColumn(&r.MetricID)).
+				EditAction().
+				DeleteAction().
+				BulkDeleteAction()
+		},
+		Form: func(r *models.OddItem) *tinoleaf.Form {
+			return tinoleaf.NewForm().
+				Field(tinoleaf.NewTextInput(&r.Title).Required()).
+				Field(tinoleaf.NewTextInput(&r.Subtitle)).
+				Field(tinoleaf.NewDatePicker(&r.Day).Required()).
+				Field(tinoleaf.NewDatePicker(&r.EndDay)).
+				Field(tinoleaf.NewNumberInput(&r.Rating).Required()).
+				Field(tinoleaf.NewNumberInput(&r.Discount)).
+				Field(tinoleaf.NewToggle(&r.Published)).
+				Field(tinoleaf.NewSelect(&r.AuthorID).Relationship(func(t *models.Author) **string { return &t.Title }).Required()).
+				Field(tinoleaf.NewTextInput(&r.ReviewerEmail)).
+				Field(tinoleaf.NewNumberInput(&r.MetricID).Required())
+		},
+		Query: func(_ context.Context, _ *models.User) *model.Builder[models.OddItem] {
+			// Mọi bản ghi, cho ai qua được policy. Lọc theo người dùng nếu cần, ví dụ:
+			// return model.Query[models.OddItem]().Where("user_id", "=", user.ID)
+			return model.Query[models.OddItem]()
+		},
+		CanViewAny: policies.OddItemViewAny,
+		CanView:    policies.OddItemView,
+		CanCreate:  policies.OddItemCreate,
+		CanUpdate:  policies.OddItemUpdate,
+		CanDelete:  policies.OddItemDelete,
+		Create: tinoleaf.CreateWith(func(ctx context.Context, _ *models.User, in OddItemCreateInput) (*models.OddItem, error) {
+			// TODO(tinoleaf): Status, SecretNote bắt buộc nhưng không có trong input; đặt giá trị ở đây, ví dụ record.Status = ...
+			record := models.OddItem{
+				Title:         in.Title,
+				Subtitle:      in.Subtitle,
+				Day:           in.Day,
+				EndDay:        in.EndDay,
+				Rating:        in.Rating,
+				Discount:      in.Discount,
+				AuthorID:      in.AuthorID,
+				ReviewerEmail: in.ReviewerEmail,
+				MetricID:      in.MetricID,
+			}
+			if v, ok := in.Published.Get(); ok {
+				record.Published = v
+			}
+			return &record, model.Create(ctx, &record)
+		}),
+		Update: tinoleaf.UpdateWith(func(ctx context.Context, _ *models.User, record *models.OddItem, in OddItemUpdateInput) error {
+			return model.Update(ctx, record, db.Values{
+				"title":          in.Title,
+				"subtitle":       in.Subtitle,
+				"day":            in.Day,
+				"end_day":        in.EndDay,
+				"rating":         in.Rating,
+				"discount":       in.Discount,
+				"published":      in.Published,
+				"author_id":      in.AuthorID,
+				"reviewer_email": in.ReviewerEmail,
+				"metric_id":      in.MetricID,
+			})
+		}),
+	}
+}
+
+// OddItemCreateInput là các trường khi tạo: chỉ những trường này được ghi.
+type OddItemCreateInput struct {
+	Title         string                     `json:"title"`
+	Subtitle      *string                    `json:"subtitle"`
+	Day           date.Date                  `json:"day"`
+	EndDay        *date.Date                 `json:"end_day"`
+	Rating        float64                    `json:"rating"`
+	Discount      *float64                   `json:"discount"`
+	Published     validation.Sometimes[bool] `json:"published"`
+	AuthorID      int64                      `json:"author_id"`
+	ReviewerEmail *string                    `json:"reviewer_email"`
+	MetricID      int64                      `json:"metric_id"`
+}
+
+func (f *OddItemCreateInput) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Title, rule.Required, rule.Max(255)),
+		rule.Field(&f.Subtitle, rule.Max(255)),
+		rule.Field(&f.Day, rule.Required),
+		rule.Field(&f.Rating, rule.Required),
+		rule.Field(&f.AuthorID, rule.Required, model.Exists[models.Author]()),
+		rule.Field(&f.ReviewerEmail, rule.Max(255)),
+		rule.Field(&f.MetricID, rule.Required),
+	)
+}
+
+// OddItemUpdateInput là các trường khi sửa: trường không gửi lên thì giữ nguyên.
+type OddItemUpdateInput struct {
+	Title         validation.Sometimes[string]     `json:"title"`
+	Subtitle      validation.Sometimes[*string]    `json:"subtitle"`
+	Day           validation.Sometimes[date.Date]  `json:"day"`
+	EndDay        validation.Sometimes[*date.Date] `json:"end_day"`
+	Rating        validation.Sometimes[float64]    `json:"rating"`
+	Discount      validation.Sometimes[*float64]   `json:"discount"`
+	Published     validation.Sometimes[bool]       `json:"published"`
+	AuthorID      validation.Sometimes[int64]      `json:"author_id"`
+	ReviewerEmail validation.Sometimes[*string]    `json:"reviewer_email"`
+	MetricID      validation.Sometimes[int64]      `json:"metric_id"`
+}
+
+func (f *OddItemUpdateInput) Rules(_ *web.Request) (validation.Rules, error) {
+	return validation.For(f,
+		rule.Field(&f.Title, rule.Required, rule.Max(255)),
+		rule.Field(&f.Subtitle, rule.Max(255)),
+		rule.Field(&f.Day, rule.Required),
+		rule.Field(&f.Rating, rule.Required),
+		rule.Field(&f.AuthorID, rule.Required, model.Exists[models.Author]()),
+		rule.Field(&f.ReviewerEmail, rule.Max(255)),
+		rule.Field(&f.MetricID, rule.Required),
+	), nil
+}

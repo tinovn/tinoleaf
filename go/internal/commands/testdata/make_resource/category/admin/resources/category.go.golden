@@ -1,0 +1,102 @@
+package resources
+
+// Resource Tinoleaf cho Category, sinh bởi make:tinoleaf-resource.
+//
+// Không đưa vào bảng, form và input (thêm tay nếu chắc chắn):
+// - ID: app tự đặt
+// - CreatedAt: app tự đặt
+// - UpdatedAt: app tự đặt
+
+import (
+	"context"
+	"strconv"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	tinoleaf "github.com/tinovn/tinoleaf/go"
+	"github.com/tinovn/tinoleaf/go/schema"
+
+	"example.com/shop/models"
+	"example.com/shop/policies"
+)
+
+// Categories là resource Tinoleaf cho Category.
+func Categories() *tinoleaf.Resource[models.Category, models.User] {
+	return &tinoleaf.Resource[models.Category, models.User]{
+		Slug: "categories",
+		Icon: schema.IconDoc,
+		// Nhãn người dùng thấy: đổi sang tiếng Việt, ví dụ "sản phẩm" và "Sản phẩm".
+		Label:       "category",
+		PluralLabel: "Categories",
+		Table: func(r *models.Category) *tinoleaf.Table {
+			return tinoleaf.NewTable().
+				Column(tinoleaf.NewTextColumn(&r.Name).Searchable().Sortable()).
+				Column(tinoleaf.NewTextColumn(&r.Slug).Searchable().Sortable()).
+				EditAction().
+				DeleteAction().
+				BulkDeleteAction()
+		},
+		Form: func(r *models.Category) *tinoleaf.Form {
+			return tinoleaf.NewForm().
+				Field(tinoleaf.NewTextInput(&r.Name).Required()).
+				Field(tinoleaf.NewTextInput(&r.Slug).Required())
+		},
+		Query: func(_ context.Context, _ *models.User) *model.Builder[models.Category] {
+			// Mọi bản ghi, cho ai qua được policy. Lọc theo người dùng nếu cần, ví dụ:
+			// return model.Query[models.Category]().Where("user_id", "=", user.ID)
+			return model.Query[models.Category]()
+		},
+		CanViewAny: policies.CategoryViewAny,
+		CanView:    policies.CategoryView,
+		CanCreate:  policies.CategoryCreate,
+		CanUpdate:  policies.CategoryUpdate,
+		CanDelete:  policies.CategoryDelete,
+		Create: tinoleaf.CreateWith(func(ctx context.Context, _ *models.User, in CategoryCreateInput) (*models.Category, error) {
+			record := models.Category{
+				Name: in.Name,
+				Slug: in.Slug,
+			}
+			return &record, model.Create(ctx, &record)
+		}),
+		Update: tinoleaf.UpdateWith(func(ctx context.Context, _ *models.User, record *models.Category, in CategoryUpdateInput) error {
+			return model.Update(ctx, record, db.Values{
+				"name": in.Name,
+				"slug": in.Slug,
+			})
+		}),
+	}
+}
+
+// CategoryCreateInput là các trường khi tạo: chỉ những trường này được ghi.
+type CategoryCreateInput struct {
+	Name string `json:"name"`
+	Slug string `json:"slug"`
+}
+
+func (f *CategoryCreateInput) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required, rule.Max(255)),
+		rule.Field(&f.Slug, rule.Required, rule.Max(255), model.Unique[models.Category]()),
+	)
+}
+
+// CategoryUpdateInput là các trường khi sửa: trường không gửi lên thì giữ nguyên.
+type CategoryUpdateInput struct {
+	Name validation.Sometimes[string] `json:"name"`
+	Slug validation.Sometimes[string] `json:"slug"`
+}
+
+func (f *CategoryUpdateInput) Rules(r *web.Request) (validation.Rules, error) {
+	key, err := strconv.ParseInt(r.PathValue("key"), 10, 64)
+	if err != nil {
+		return validation.Rules{}, err
+	}
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required, rule.Max(255)),
+		rule.Field(&f.Slug, rule.Required, rule.Max(255), model.Unique[models.Category]().Ignore(key)),
+	), nil
+}

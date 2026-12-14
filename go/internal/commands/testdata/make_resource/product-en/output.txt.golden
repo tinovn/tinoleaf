@@ -1,0 +1,15 @@
+--- stderr ---
+Created admin/resources/product.go
+Created policies/product.go
+Fields left out of the table, the form and the inputs (add them by hand if you are sure):
+The relationship CategoryID needs a resource of Category in the panel, or the panel does not boot.
+Check SKU: the inputs check unique; drop it if the column is not unique.
+Register it in the panel (admin/panel.go):
+and add to the imports (if not there yet):
+Product policies refuse everything: the resource stays hidden and every endpoint answers 403 until you edit policies/product.go (for example: return auth.Allow(user.IsAdmin)).
+--- stdout ---
+  ID: set by the app
+  CreatedAt: set by the app
+  UpdatedAt: set by the app
+	Resource(resources.Products())
+	"example.com/shop/admin/resources"

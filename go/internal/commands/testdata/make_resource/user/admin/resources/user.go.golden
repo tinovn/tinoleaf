@@ -1,0 +1,107 @@
+package resources
+
+// Resource Tinoleaf cho User, sinh bởi make:tinoleaf-resource.
+//
+// Không đưa vào bảng, form và input (thêm tay nếu chắc chắn):
+// - ID: app tự đặt
+// - EmailVerifiedAt: cấp quyền
+// - Password: json:"-"
+// - RememberToken: json:"-"
+// - IsAdmin: cấp quyền
+// - CreatedAt: app tự đặt
+// - UpdatedAt: app tự đặt
+
+import (
+	"context"
+	"strconv"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	tinoleaf "github.com/tinovn/tinoleaf/go"
+	"github.com/tinovn/tinoleaf/go/schema"
+
+	"example.com/shop/models"
+	"example.com/shop/policies"
+)
+
+// Users là resource Tinoleaf cho User.
+func Users() *tinoleaf.Resource[models.User, models.User] {
+	return &tinoleaf.Resource[models.User, models.User]{
+		Slug: "users",
+		Icon: schema.IconDoc,
+		// Nhãn người dùng thấy: đổi sang tiếng Việt, ví dụ "sản phẩm" và "Sản phẩm".
+		Label:       "user",
+		PluralLabel: "Users",
+		Table: func(r *models.User) *tinoleaf.Table {
+			return tinoleaf.NewTable().
+				Column(tinoleaf.NewTextColumn(&r.Name).Searchable().Sortable()).
+				Column(tinoleaf.NewTextColumn(&r.Email).Searchable().Sortable()).
+				EditAction().
+				DeleteAction().
+				BulkDeleteAction()
+		},
+		Form: func(r *models.User) *tinoleaf.Form {
+			return tinoleaf.NewForm().
+				Field(tinoleaf.NewTextInput(&r.Name).Required()).
+				Field(tinoleaf.NewTextInput(&r.Email).Required())
+		},
+		Query: func(_ context.Context, _ *models.User) *model.Builder[models.User] {
+			// Mọi bản ghi, cho ai qua được policy. Lọc theo người dùng nếu cần, ví dụ:
+			// return model.Query[models.User]().Where("user_id", "=", user.ID)
+			return model.Query[models.User]()
+		},
+		CanViewAny: policies.UserViewAny,
+		CanView:    policies.UserView,
+		CanCreate:  policies.UserCreate,
+		CanUpdate:  policies.UserUpdate,
+		CanDelete:  policies.UserDelete,
+		Create: tinoleaf.CreateWith(func(ctx context.Context, _ *models.User, in UserCreateInput) (*models.User, error) {
+			// TODO(tinoleaf): Password, IsAdmin bắt buộc nhưng không có trong input; đặt giá trị ở đây, ví dụ record.Password = ...
+			record := models.User{
+				Name:  in.Name,
+				Email: in.Email,
+			}
+			return &record, model.Create(ctx, &record)
+		}),
+		Update: tinoleaf.UpdateWith(func(ctx context.Context, _ *models.User, record *models.User, in UserUpdateInput) error {
+			return model.Update(ctx, record, db.Values{
+				"name":  in.Name,
+				"email": in.Email,
+			})
+		}),
+	}
+}
+
+// UserCreateInput là các trường khi tạo: chỉ những trường này được ghi.
+type UserCreateInput struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+}
+
+func (f *UserCreateInput) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required, rule.Max(255)),
+		rule.Field(&f.Email, rule.Required, rule.Max(255), model.Unique[models.User]()),
+	)
+}
+
+// UserUpdateInput là các trường khi sửa: trường không gửi lên thì giữ nguyên.
+type UserUpdateInput struct {
+	Name  validation.Sometimes[string] `json:"name"`
+	Email validation.Sometimes[string] `json:"email"`
+}
+
+func (f *UserUpdateInput) Rules(r *web.Request) (validation.Rules, error) {
+	key, err := strconv.ParseInt(r.PathValue("key"), 10, 64)
+	if err != nil {
+		return validation.Rules{}, err
+	}
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required, rule.Max(255)),
+		rule.Field(&f.Email, rule.Required, rule.Max(255), model.Unique[models.User]().Ignore(key)),
+	), nil
+}

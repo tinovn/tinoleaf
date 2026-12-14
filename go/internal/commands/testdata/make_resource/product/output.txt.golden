@@ -1,0 +1,15 @@
+--- stderr ---
+Đã tạo admin/resources/product.go
+Đã tạo policies/product.go
+Trường không đưa vào bảng, form và input (thêm tay nếu chắc chắn):
+Quan hệ CategoryID cần resource của Category trong panel; thiếu thì panel không khởi động.
+Kiểm lại SKU: input kiểm unique; bỏ nếu cột không có khoá unique.
+Đăng ký trong panel (admin/panel.go):
+và thêm vào import (nếu chưa có):
+Policy của Product đang từ chối mọi việc: resource không hiện và mọi endpoint trả 403 cho tới khi bạn sửa policies/product.go (ví dụ: return auth.Allow(user.IsAdmin)).
+--- stdout ---
+  ID: app tự đặt
+  CreatedAt: app tự đặt
+  UpdatedAt: app tự đặt
+	Resource(resources.Products())
+	"example.com/shop/admin/resources"

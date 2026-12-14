@@ -1,0 +1,19 @@
+--- stderr ---
+Đã tạo admin/resources/user.go
+Đã tạo policies/user.go
+Trường không đưa vào bảng, form và input (thêm tay nếu chắc chắn):
+Kiểm lại Email: input kiểm unique; bỏ nếu cột không có khoá unique.
+Kiểm lại Create: Password, IsAdmin bắt buộc nhưng không có trong input, Create sẽ báo thiếu cột. Đặt giá trị trong Create.
+Đăng ký trong panel (admin/panel.go):
+và thêm vào import (nếu chưa có):
+Policy của User đang từ chối mọi việc: resource không hiện và mọi endpoint trả 403 cho tới khi bạn sửa policies/user.go (ví dụ: return auth.Allow(user.IsAdmin)).
+--- stdout ---
+  ID: app tự đặt
+  EmailVerifiedAt: cấp quyền
+  Password: json:"-"
+  RememberToken: json:"-"
+  IsAdmin: cấp quyền
+  CreatedAt: app tự đặt
+  UpdatedAt: app tự đặt
+	Resource(resources.Users())
+	"example.com/shop/admin/resources"

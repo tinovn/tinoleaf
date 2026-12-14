@@ -1,0 +1,147 @@
+package resources
+
+// Resource Tinoleaf cho Product, sinh bởi make:tinoleaf-resource.
+//
+// Không đưa vào bảng, form và input (thêm tay nếu chắc chắn):
+// - ID: app tự đặt
+// - CreatedAt: app tự đặt
+// - UpdatedAt: app tự đặt
+
+import (
+	"context"
+	"strconv"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	tinoleaf "github.com/tinovn/tinoleaf/go"
+	"github.com/tinovn/tinoleaf/go/schema"
+
+	"example.com/shop/models"
+	"example.com/shop/policies"
+)
+
+// Products là resource Tinoleaf cho Product.
+func Products() *tinoleaf.Resource[models.Product, models.User] {
+	return &tinoleaf.Resource[models.Product, models.User]{
+		Slug: "products",
+		Icon: schema.IconDoc,
+		// Nhãn người dùng thấy: đổi sang tiếng Việt, ví dụ "sản phẩm" và "Sản phẩm".
+		Label:       "product",
+		PluralLabel: "Products",
+		Table: func(r *models.Product) *tinoleaf.Table {
+			return tinoleaf.NewTable().
+				Column(tinoleaf.NewTextColumn(&r.CategoryID).Relationship(func(t *models.Category) *string { return &t.Name })).
+				Column(tinoleaf.NewTextColumn(&r.Name).Searchable().Sortable()).
+				Column(tinoleaf.NewTextColumn(&r.SKU).Searchable().Sortable()).
+				Column(tinoleaf.NewMoneyColumn(&r.Price).Sortable()).
+				Column(tinoleaf.NewMoneyColumn(&r.ComparePrice).Sortable()).
+				Column(tinoleaf.NewNumberColumn(&r.Stock)).
+				Column(tinoleaf.NewToggleColumn(&r.IsVisible)).
+				EditAction().
+				DeleteAction().
+				BulkDeleteAction()
+		},
+		Form: func(r *models.Product) *tinoleaf.Form {
+			return tinoleaf.NewForm().
+				Field(tinoleaf.NewSelect(&r.CategoryID).Relationship(func(t *models.Category) *string { return &t.Name }).Required()).
+				Field(tinoleaf.NewTextInput(&r.Name).Required()).
+				Field(tinoleaf.NewTextInput(&r.SKU).Required()).
+				Field(tinoleaf.NewMoneyInput(&r.Price).Required()).
+				Field(tinoleaf.NewMoneyInput(&r.ComparePrice)).
+				Field(tinoleaf.NewNumberInput(&r.Stock)).
+				Field(tinoleaf.NewToggle(&r.IsVisible)).
+				Field(tinoleaf.NewTextarea(&r.Description))
+		},
+		Query: func(_ context.Context, _ *models.User) *model.Builder[models.Product] {
+			// Mọi bản ghi, cho ai qua được policy. Lọc theo người dùng nếu cần, ví dụ:
+			// return model.Query[models.Product]().Where("user_id", "=", user.ID)
+			return model.Query[models.Product]()
+		},
+		CanViewAny: policies.ProductViewAny,
+		CanView:    policies.ProductView,
+		CanCreate:  policies.ProductCreate,
+		CanUpdate:  policies.ProductUpdate,
+		CanDelete:  policies.ProductDelete,
+		Create: tinoleaf.CreateWith(func(ctx context.Context, _ *models.User, in ProductCreateInput) (*models.Product, error) {
+			record := models.Product{
+				CategoryID:   in.CategoryID,
+				Name:         in.Name,
+				SKU:          in.SKU,
+				Price:        in.Price,
+				ComparePrice: in.ComparePrice,
+				IsVisible:    in.IsVisible,
+				Description:  in.Description,
+			}
+			if v, ok := in.Stock.Get(); ok {
+				record.Stock = v
+			}
+			return &record, model.Create(ctx, &record)
+		}),
+		Update: tinoleaf.UpdateWith(func(ctx context.Context, _ *models.User, record *models.Product, in ProductUpdateInput) error {
+			return model.Update(ctx, record, db.Values{
+				"category_id":   in.CategoryID,
+				"name":          in.Name,
+				"sku":           in.SKU,
+				"price":         in.Price,
+				"compare_price": in.ComparePrice,
+				"stock":         in.Stock,
+				"is_visible":    in.IsVisible,
+				"description":   in.Description,
+			})
+		}),
+	}
+}
+
+// ProductCreateInput là các trường khi tạo: chỉ những trường này được ghi.
+type ProductCreateInput struct {
+	CategoryID   int64                       `json:"category_id"`
+	Name         string                      `json:"name"`
+	SKU          string                      `json:"sku"`
+	Price        int64                       `json:"price"`
+	ComparePrice *int64                      `json:"compare_price"`
+	Stock        validation.Sometimes[int32] `json:"stock"`
+	IsVisible    bool                        `json:"is_visible"`
+	Description  *string                     `json:"description"`
+}
+
+func (f *ProductCreateInput) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.CategoryID, rule.Required, model.Exists[models.Category]()),
+		rule.Field(&f.Name, rule.Required, rule.Max(255)),
+		rule.Field(&f.SKU, rule.Required, rule.Max(255), model.Unique[models.Product]()),
+		rule.Field(&f.Price, rule.Required, rule.Min(0)),
+		rule.Field(&f.ComparePrice, rule.Min(0)),
+		rule.Field(&f.Description, rule.Max(10000)),
+	)
+}
+
+// ProductUpdateInput là các trường khi sửa: trường không gửi lên thì giữ nguyên.
+type ProductUpdateInput struct {
+	CategoryID   validation.Sometimes[int64]   `json:"category_id"`
+	Name         validation.Sometimes[string]  `json:"name"`
+	SKU          validation.Sometimes[string]  `json:"sku"`
+	Price        validation.Sometimes[int64]   `json:"price"`
+	ComparePrice validation.Sometimes[*int64]  `json:"compare_price"`
+	Stock        validation.Sometimes[int32]   `json:"stock"`
+	IsVisible    validation.Sometimes[bool]    `json:"is_visible"`
+	Description  validation.Sometimes[*string] `json:"description"`
+}
+
+func (f *ProductUpdateInput) Rules(r *web.Request) (validation.Rules, error) {
+	key, err := strconv.ParseInt(r.PathValue("key"), 10, 64)
+	if err != nil {
+		return validation.Rules{}, err
+	}
+	return validation.For(f,
+		rule.Field(&f.CategoryID, rule.Required, model.Exists[models.Category]()),
+		rule.Field(&f.Name, rule.Required, rule.Max(255)),
+		rule.Field(&f.SKU, rule.Required, rule.Max(255), model.Unique[models.Product]().Ignore(key)),
+		rule.Field(&f.Price, rule.Required, rule.Min(0)),
+		rule.Field(&f.ComparePrice, rule.Min(0)),
+		rule.Field(&f.Description, rule.Max(10000)),
+	), nil
+}

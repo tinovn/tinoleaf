@@ -1,0 +1,128 @@
+package resources
+
+// Resource Tinoleaf cho Order, sinh bởi make:tinoleaf-resource.
+//
+// Không đưa vào bảng, form và input (thêm tay nếu chắc chắn):
+// - ID: app tự đặt
+// - Status: kiểu OrderStatus chưa có ô nhập
+// - CreatedAt: app tự đặt
+// - UpdatedAt: app tự đặt
+
+import (
+	"context"
+	"strconv"
+	"time"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	tinoleaf "github.com/tinovn/tinoleaf/go"
+	"github.com/tinovn/tinoleaf/go/schema"
+
+	"example.com/shop/models"
+	"example.com/shop/policies"
+)
+
+// Orders là resource Tinoleaf cho Order.
+func Orders() *tinoleaf.Resource[models.Order, models.User] {
+	return &tinoleaf.Resource[models.Order, models.User]{
+		Slug: "orders",
+		Icon: schema.IconDoc,
+		// Nhãn người dùng thấy: đổi sang tiếng Việt, ví dụ "sản phẩm" và "Sản phẩm".
+		Label:       "order",
+		PluralLabel: "Orders",
+		Table: func(r *models.Order) *tinoleaf.Table {
+			return tinoleaf.NewTable().
+				Column(tinoleaf.NewTextColumn(&r.Code).Searchable().Sortable()).
+				Column(tinoleaf.NewTextColumn(&r.CustomerID).Relationship(func(t *models.Customer) *string { return &t.Name })).
+				Column(tinoleaf.NewNumberColumn(&r.ItemsCount)).
+				Column(tinoleaf.NewMoneyColumn(&r.Total).Sortable()).
+				Column(tinoleaf.NewDateColumn(&r.PlacedAt).Sortable()).
+				EditAction().
+				DeleteAction().
+				BulkDeleteAction()
+		},
+		Form: func(r *models.Order) *tinoleaf.Form {
+			return tinoleaf.NewForm().
+				Field(tinoleaf.NewTextInput(&r.Code).Required()).
+				Field(tinoleaf.NewSelect(&r.CustomerID).Relationship(func(t *models.Customer) *string { return &t.Name })).
+				Field(tinoleaf.NewNumberInput(&r.ItemsCount).Required()).
+				Field(tinoleaf.NewMoneyInput(&r.Total).Required()).
+				Field(tinoleaf.NewDateTimePicker(&r.PlacedAt).Required())
+		},
+		Query: func(_ context.Context, _ *models.User) *model.Builder[models.Order] {
+			// Mọi bản ghi, cho ai qua được policy. Lọc theo người dùng nếu cần, ví dụ:
+			// return model.Query[models.Order]().Where("user_id", "=", user.ID)
+			return model.Query[models.Order]()
+		},
+		CanViewAny: policies.OrderViewAny,
+		CanView:    policies.OrderView,
+		CanCreate:  policies.OrderCreate,
+		CanUpdate:  policies.OrderUpdate,
+		CanDelete:  policies.OrderDelete,
+		Create: tinoleaf.CreateWith(func(ctx context.Context, _ *models.User, in OrderCreateInput) (*models.Order, error) {
+			record := models.Order{
+				Code:       in.Code,
+				CustomerID: in.CustomerID,
+				ItemsCount: in.ItemsCount,
+				Total:      in.Total,
+				PlacedAt:   in.PlacedAt,
+			}
+			return &record, model.Create(ctx, &record)
+		}),
+		Update: tinoleaf.UpdateWith(func(ctx context.Context, _ *models.User, record *models.Order, in OrderUpdateInput) error {
+			return model.Update(ctx, record, db.Values{
+				"code":        in.Code,
+				"customer_id": in.CustomerID,
+				"items_count": in.ItemsCount,
+				"total":       in.Total,
+				"placed_at":   in.PlacedAt,
+			})
+		}),
+	}
+}
+
+// OrderCreateInput là các trường khi tạo: chỉ những trường này được ghi.
+type OrderCreateInput struct {
+	Code       string    `json:"code"`
+	CustomerID *int64    `json:"customer_id"`
+	ItemsCount int32     `json:"items_count"`
+	Total      int64     `json:"total"`
+	PlacedAt   time.Time `json:"placed_at"`
+}
+
+func (f *OrderCreateInput) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Code, rule.Required, rule.Max(255), model.Unique[models.Order]()),
+		rule.Field(&f.CustomerID, model.Exists[models.Customer]()),
+		rule.Field(&f.ItemsCount, rule.Required),
+		rule.Field(&f.Total, rule.Required, rule.Min(0)),
+		rule.Field(&f.PlacedAt, rule.Required),
+	)
+}
+
+// OrderUpdateInput là các trường khi sửa: trường không gửi lên thì giữ nguyên.
+type OrderUpdateInput struct {
+	Code       validation.Sometimes[string]    `json:"code"`
+	CustomerID validation.Sometimes[*int64]    `json:"customer_id"`
+	ItemsCount validation.Sometimes[int32]     `json:"items_count"`
+	Total      validation.Sometimes[int64]     `json:"total"`
+	PlacedAt   validation.Sometimes[time.Time] `json:"placed_at"`
+}
+
+func (f *OrderUpdateInput) Rules(r *web.Request) (validation.Rules, error) {
+	key, err := strconv.ParseInt(r.PathValue("key"), 10, 64)
+	if err != nil {
+		return validation.Rules{}, err
+	}
+	return validation.For(f,
+		rule.Field(&f.Code, rule.Required, rule.Max(255), model.Unique[models.Order]().Ignore(key)),
+		rule.Field(&f.CustomerID, model.Exists[models.Customer]()),
+		rule.Field(&f.ItemsCount, rule.Required),
+		rule.Field(&f.Total, rule.Required, rule.Min(0)),
+		rule.Field(&f.PlacedAt, rule.Required),
+	), nil
+}

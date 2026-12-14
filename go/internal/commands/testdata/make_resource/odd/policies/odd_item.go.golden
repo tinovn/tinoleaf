@@ -1,0 +1,47 @@
+package policies
+
+// Ai được làm gì với OddItem. Mặc định từ chối hết: sửa từng hàm trước khi dùng resource.
+
+import (
+	"context"
+
+	"go.laravel.com/auth"
+
+	"example.com/shop/models"
+)
+
+// OddItemViewAny: ai thấy danh sách.
+func OddItemViewAny(_ context.Context, _ *models.User) error {
+	// TODO(tinoleaf): cho phép ai? Ví dụ: return auth.Allow(user.IsAdmin)
+	return auth.Allow(false)
+}
+
+// OddItemView: ai xem một bản ghi.
+func OddItemView(_ *models.OddItem) auth.Ability[models.User] {
+	return func(_ context.Context, _ *models.User) error {
+		// TODO(tinoleaf): cho phép ai? Ví dụ: return auth.Allow(user.IsAdmin)
+		return auth.Allow(false)
+	}
+}
+
+// OddItemCreate: ai tạo mới.
+func OddItemCreate(_ context.Context, _ *models.User) error {
+	// TODO(tinoleaf): cho phép ai? Ví dụ: return auth.Allow(user.IsAdmin)
+	return auth.Allow(false)
+}
+
+// OddItemUpdate: ai sửa bản ghi này.
+func OddItemUpdate(_ *models.OddItem) auth.Ability[models.User] {
+	return func(_ context.Context, _ *models.User) error {
+		// TODO(tinoleaf): cho phép ai? Ví dụ: return auth.Allow(user.IsAdmin)
+		return auth.Allow(false)
+	}
+}
+
+// OddItemDelete: ai xoá bản ghi này.
+func OddItemDelete(_ *models.OddItem) auth.Ability[models.User] {
+	return func(_ context.Context, _ *models.User) error {
+		// TODO(tinoleaf): cho phép ai? Ví dụ: return auth.Allow(user.IsAdmin)
+		return auth.Allow(false)
+	}
+}
