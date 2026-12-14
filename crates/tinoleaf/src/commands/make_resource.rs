@@ -328,10 +328,8 @@ pub(crate) fn generate_resource(
             (
                 "query_note",
                 lang.pick(
-                    "Mọi bản ghi, cho ai qua được policy. Lọc theo người dùng nếu cần, ví dụ \
-                     .filter(Model::user_id.eq(user.id)).",
-                    "Every record, for whoever passes the policy. Filter by user when needed, for example \
-                     .filter(Model::user_id.eq(user.id)).",
+                    "Mọi bản ghi, cho ai qua được policy. Lọc theo người dùng nếu cần, ví dụ:",
+                    "Every record, for whoever passes the policy. Filter by user when needed, for example:",
                 ),
             ),
             ("writes", &writes),

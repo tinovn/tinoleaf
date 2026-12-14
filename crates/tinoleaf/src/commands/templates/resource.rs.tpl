@@ -38,6 +38,7 @@ impl Resource for {{Model}}Resource {
 
     fn query(_user: &User) -> Builder<{{Model}}> {
         // {{query_note}}
+        // .filter({{Model}}::user_id.eq(user.id))
         {{Model}}::query()
     }
 

@@ -1,0 +1,1 @@
+//! Resource của panel.

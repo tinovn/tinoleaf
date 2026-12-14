@@ -101,53 +101,73 @@ struct Guard {
     /// `true`: a `bool`; `false`: an `Option<..>`.
     flag: bool,
     expression: &'static str,
+    /// Who it refuses, in Vietnamese and in English.
+    refuses: (&'static str, &'static str),
 }
+
+const LOCKED: (&str, &str) = ("bị khoá", "locked");
+const BANNED: (&str, &str) = ("bị cấm", "banned");
+const INACTIVE: (&str, &str) = ("không hoạt động", "inactive");
+const TWO_FACTOR: (&str, &str) = (
+    "đã bật 2FA (Tinoleaf 0.1 chưa có bước 2FA)",
+    "with 2FA (Tinoleaf 0.1 has no 2FA step)",
+);
+const UNVERIFIED: (&str, &str) = ("chưa xác minh email", "with an unverified email");
 
 const GUARDS: [Guard; 9] = [
     Guard {
         field: "is_locked",
         flag: true,
         expression: "!user.is_locked",
+        refuses: LOCKED,
     },
     Guard {
         field: "locked_at",
         flag: false,
         expression: "user.locked_at.is_none()",
+        refuses: LOCKED,
     },
     Guard {
         field: "is_banned",
         flag: true,
         expression: "!user.is_banned",
+        refuses: BANNED,
     },
     Guard {
         field: "banned_at",
         flag: false,
         expression: "user.banned_at.is_none()",
+        refuses: BANNED,
     },
     Guard {
         field: "is_active",
         flag: true,
         expression: "user.is_active",
+        refuses: INACTIVE,
     },
     Guard {
         field: "disabled_at",
         flag: false,
         expression: "user.disabled_at.is_none()",
+        refuses: INACTIVE,
     },
     Guard {
         field: "two_factor_secret",
         flag: false,
         expression: "user.two_factor_secret.is_none()",
+        refuses: TWO_FACTOR,
     },
     Guard {
         field: "two_factor_confirmed_at",
         flag: false,
         expression: "user.two_factor_confirmed_at.is_none()",
+        refuses: TWO_FACTOR,
     },
     Guard {
         field: "email_verified_at",
         flag: false,
         expression: "user.email_verified_at.is_some()",
+        refuses: UNVERIFIED,
     },
 ];
 
@@ -214,7 +234,7 @@ pub(crate) fn install_files(path: &str, app_name: &str, user: Option<&ModelInfo>
         )
     };
 
-    let guards: Vec<&str> = GUARDS
+    let guards: Vec<&Guard> = GUARDS
         .iter()
         .filter(|guard| {
             field(guard.field).is_some_and(|field| match guard.flag {
@@ -222,7 +242,6 @@ pub(crate) fn install_files(path: &str, app_name: &str, user: Option<&ModelInfo>
                 false => field.optional,
             })
         })
-        .map(|guard| guard.expression)
         .collect();
     let (guard_user, guard_body, guard_doc) = if guards.is_empty() {
         warnings.push(
@@ -243,18 +262,31 @@ pub(crate) fn install_files(path: &str, app_name: &str, user: Option<&ModelInfo>
                     "TODO(tinoleaf): refuse locked or unverified accounts, if the app has them.",
                 )
             ),
-            lang.pick("Mọi tài khoản đăng nhập được.", "Every account may sign in."),
+            lang.pick("Mọi tài khoản đăng nhập được.", "Every account may sign in.")
+                .to_owned(),
         )
     } else {
+        let mut refused: Vec<&str> = Vec::new();
+        for guard in &guards {
+            let who = lang.pick(guard.refuses.0, guard.refuses.1);
+            if !refused.contains(&who) {
+                refused.push(who);
+            }
+        }
+        let expressions: Vec<&str> = guards.iter().map(|guard| guard.expression).collect();
         (
             "user",
-            format!("        {}", guards.join("\n            && ")),
-            lang.pick(
-                "Từ chối tài khoản bị khoá, bị cấm, không hoạt động, đã bật 2FA (Tinoleaf 0.1 chưa có bước 2FA) \
-                 hoặc chưa xác minh email; Tinoleaf hỏi khi đăng nhập và ở mọi request.",
-                "Refuses locked, banned or inactive accounts, accounts with 2FA (Tinoleaf 0.1 has no 2FA step) and \
-                 unverified emails; Tinoleaf asks at sign-in and on every request.",
-            ),
+            format!("        {}", expressions.join("\n            && ")),
+            match lang {
+                Lang::Vi => format!(
+                    "Từ chối tài khoản {}. Tinoleaf hỏi khi đăng nhập và ở mọi request.",
+                    refused.join(", ")
+                ),
+                Lang::En => format!(
+                    "Refuses accounts that are {}. Tinoleaf asks at sign-in and on every request.",
+                    refused.join(", ")
+                ),
+            },
         )
     };
 
@@ -293,7 +325,7 @@ pub(crate) fn install_files(path: &str, app_name: &str, user: Option<&ModelInfo>
             ("view_doc", view_doc),
             ("view_user", view_user),
             ("view_body", &view_body),
-            ("guard_doc", guard_doc),
+            ("guard_doc", &guard_doc),
             ("guard_user", guard_user),
             ("guard_body", &guard_body),
         ],
