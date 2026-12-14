@@ -1,0 +1,82 @@
+// List state ↔ URL. The URL uses the same names as `_rows` (http-contract.md §5): ?q&sort&dir&page&per_page and
+// filter[<name>], so a list link opens the same rows. Defaults are left out of the URL.
+import { useCallback, useMemo } from "react";
+import { useSearchParamsAdapter, type TableState } from "../../tino-ui";
+import type { RowsParams } from "../../api/client";
+import type { Table } from "../../schema";
+
+/** Page sizes the server accepts (§5); any other value falls back to the table's own size. */
+export const PER_PAGE = [10, 25, 50, 100] as const;
+
+const defaultPerPage = (table: Table) => table.per_page ?? 25;
+
+const defaultSort = (table: Table): TableState["sort"] =>
+  table.default_sort ? { key: table.default_sort.column, dir: table.default_sort.direction } : null;
+
+export function readListState(params: URLSearchParams, table: Table): TableState {
+  const sortable = new Set(table.columns.filter((c) => c.sortable).map((c) => c.name));
+  const sortKey = params.get("sort");
+  const sort =
+    sortKey && sortable.has(sortKey)
+      ? { key: sortKey, dir: params.get("dir") === "desc" ? ("desc" as const) : ("asc" as const) }
+      : defaultSort(table);
+  const page = Number.parseInt(params.get("page") ?? "", 10);
+  const perPage = Number(params.get("per_page"));
+  const filters: Record<string, string> = {};
+  for (const filter of table.filters ?? []) {
+    const value = params.get(`filter[${filter.name}]`);
+    if (value) filters[filter.name] = value;
+  }
+  return {
+    sort,
+    page: Number.isFinite(page) && page > 1 ? page : 1,
+    pageSize: (PER_PAGE as readonly number[]).includes(perPage) ? perPage : defaultPerPage(table),
+    cursor: null,
+    filters,
+    q: params.get("q") ?? "",
+  };
+}
+
+/** The list part of the URL for a state; keys of other features (none yet) are kept. */
+export function writeListState(state: TableState, table: Table, keep?: URLSearchParams): URLSearchParams {
+  const next = new URLSearchParams();
+  for (const [key, value] of keep ?? []) {
+    if (!/^(q|sort|dir|page|per_page|filter\[.*\])$/.test(key)) next.append(key, value);
+  }
+  if (state.q.trim()) next.set("q", state.q);
+  const fallback = defaultSort(table);
+  if (state.sort && (state.sort.key !== fallback?.key || state.sort.dir !== fallback?.dir)) {
+    next.set("sort", state.sort.key);
+    next.set("dir", state.sort.dir);
+  }
+  for (const [name, value] of Object.entries(state.filters)) if (value) next.set(`filter[${name}]`, value);
+  if (state.pageSize !== defaultPerPage(table)) next.set("per_page", String(state.pageSize));
+  if (state.page > 1) next.set("page", String(state.page));
+  return next;
+}
+
+export function toRowsParams(state: TableState): RowsParams {
+  return {
+    page: state.page,
+    per_page: state.pageSize,
+    sort: state.sort?.key,
+    dir: state.sort?.dir,
+    q: state.q,
+    filter: state.filters,
+  };
+}
+
+/** The list state on the URL, through the provider's search params adapter (router history, back button). */
+export function useListParams(table: Table): [TableState, (next: TableState) => void] {
+  const { params, setParams } = useSearchParamsAdapter();
+  const state = useMemo(() => readListState(params, table), [params, table]);
+  const setState = useCallback(
+    (next: TableState) => {
+      // Typing in search replaces the entry (no history step per word); sort, filter and page add one, so the back
+      // button returns to the previous view.
+      setParams(writeListState(next, table, params), { replace: next.q !== state.q });
+    },
+    [params, setParams, state.q, table],
+  );
+  return [state, setState];
+}

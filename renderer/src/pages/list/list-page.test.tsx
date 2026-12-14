@@ -1,0 +1,125 @@
+// List page through the whole app (router, provider, API client): URL ↔ `_rows` parameters and the two empty
+// states. Fixtures of schema/v1 stand in for the server.
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it } from "vitest";
+import { createApiClient } from "../../api/client";
+import { createQueryClient } from "../../api/queries";
+import { createSessionGuard } from "../../api/session-guard";
+import { App } from "../../app";
+import { createRouter } from "../../router";
+import type { Boot } from "../../schema";
+
+const dir = resolve(process.cwd(), "../schema/v1/fixtures");
+const fixture = (name: string) => JSON.parse(readFileSync(`${dir}/${name}.json`, "utf8")) as unknown;
+const boot = fixture("boot.shop") as Boot;
+
+function setup(path: string, rows: unknown = fixture("rows.shop-products")) {
+  window.history.replaceState(null, "", path);
+  const requests: URL[] = [];
+  const fetch = async (input: RequestInfo | URL) => {
+    const url = new URL(String(input), "http://panel.test");
+    requests.push(url);
+    const body = url.pathname.endsWith("/_schema")
+      ? fixture("page.shop-products-list")
+      : url.pathname.includes("/_options/")
+        ? fixture("options.shop-categories")
+        : rows;
+    return new Response(JSON.stringify(body), { status: 200 });
+  };
+  const router = createRouter();
+  const api = createApiClient({
+    base: boot.panel.path,
+    guard: createSessionGuard({ reload: () => {}, toLogin: () => {} }),
+    fetch,
+    cookie: () => "",
+  });
+  render(<App boot={boot} router={router} api={api} queryClient={createQueryClient()} />);
+  const rowsRequests = () => requests.filter((u) => u.pathname === "/admin/_rows/products");
+  return { router, rowsRequests };
+}
+
+const params = (url: URL | undefined) => Object.fromEntries(url?.searchParams ?? []);
+
+describe("list page", () => {
+  beforeEach(() => window.history.replaceState(null, "", "/"));
+
+  it("loads _rows with the URL state and draws the rows", async () => {
+    const { rowsRequests } = setup("/admin/products?q=banh&sort=price&dir=desc&page=2&filter%5Bvisible%5D=true");
+    expect(await screen.findByText("Bánh kem dâu 20 cm")).toBeTruthy();
+    expect(params(rowsRequests()[0])).toEqual({
+      page: "2",
+      per_page: "25",
+      sort: "price",
+      dir: "desc",
+      q: "banh",
+      "filter[visible]": "true",
+    });
+    expect(screen.getByRole("heading", { name: "Sản phẩm" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tạo sản phẩm" })).toBeTruthy();
+    expect(screen.queryByText("24 sản phẩm")).toBeNull();
+  });
+
+  it("shows the record count under the title when nothing is filtered", async () => {
+    setup("/admin/products");
+    expect(await screen.findByText("24 sản phẩm")).toBeTruthy();
+  });
+
+  it("sorting by a column updates the URL and asks _rows again", async () => {
+    const user = userEvent.setup();
+    const { router, rowsRequests } = setup("/admin/products");
+    await screen.findByText("Croissant bơ");
+    const header = screen.getByRole("columnheader", { name: /Giá bán/ });
+    await user.click(within(header).getByRole("button"));
+    await waitFor(() => expect(router.current()).toBe("/admin/products?sort=price&dir=asc"));
+    await waitFor(() => expect(params(rowsRequests().at(-1))).toMatchObject({ sort: "price", dir: "asc" }));
+    expect(header.getAttribute("aria-sort")).toBe("ascending");
+  });
+
+  it("a filter updates the URL, goes back to page 1 and is undone by the back button", async () => {
+    const user = userEvent.setup();
+    const { router, rowsRequests } = setup("/admin/products?page=3");
+    await screen.findByText("Croissant bơ");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Hiện" }), "false");
+    await waitFor(() => expect(router.current()).toBe("/admin/products?filter%5Bvisible%5D=false"));
+    await waitFor(() => expect(params(rowsRequests().at(-1))).toMatchObject({ "filter[visible]": "false" }));
+    expect(params(rowsRequests().at(-1)).page).toBeUndefined();
+    act(() => window.history.back());
+    await waitFor(() => expect(router.current()).toBe("/admin/products?page=3"));
+  });
+
+  it("selected rows show a count and are cleared when the page changes", async () => {
+    const user = userEvent.setup();
+    const { router } = setup("/admin/products");
+    await screen.findByText("Croissant bơ");
+    await user.click(screen.getAllByRole("checkbox", { name: /Chọn hàng/ })[0]!);
+    expect(screen.getByText("1 đã chọn")).toBeTruthy();
+    act(() => router.navigate("/admin/products?page=2"));
+    await waitFor(() => expect(screen.queryByText("1 đã chọn")).toBeNull());
+  });
+
+  it("empty list: the resource's empty state with the create button", async () => {
+    setup("/admin/products", fixture("rows.empty"));
+    expect(await screen.findByText("Chưa có sản phẩm")).toBeTruthy();
+    expect(screen.getByText("Bấm Thêm sản phẩm để tạo sản phẩm đầu tiên.")).toBeTruthy();
+    expect(screen.queryByText("Không có kết quả")).toBeNull();
+  });
+
+  it("empty while searching: no results and a clear button, not the empty state", async () => {
+    const user = userEvent.setup();
+    const { router } = setup("/admin/products?q=zzz", fixture("rows.empty"));
+    expect(await screen.findByText("Không có kết quả")).toBeTruthy();
+    expect(screen.queryByText("Chưa có sản phẩm")).toBeNull();
+    await user.click(screen.getAllByRole("button", { name: "Xoá lọc" })[0]!);
+    await waitFor(() => expect(router.current()).toBe("/admin/products"));
+  });
+
+  it("loads the choices of a filter without static options from _options", async () => {
+    setup("/admin/products");
+    const select = await screen.findByRole("combobox", { name: "Danh mục" });
+    await waitFor(() => expect(within(select).getAllByRole("option").length).toBeGreaterThan(1));
+    expect(within(select).getAllByRole("option")[0]!.textContent).toBe("Danh mục: tất cả");
+  });
+});

@@ -25,6 +25,24 @@ export const vi = {
   loginRemember: "Ghi nhớ đăng nhập",
   loginSubmit: "Đăng nhập",
   loginFailed: "Không đăng nhập được. Kiểm tra email và mật khẩu rồi thử lại.",
+  // Trang danh sách
+  listCreate: (singular: string) => `Tạo ${singular}`,
+  listSearch: (columns: string[]) => `Tìm ${columns.join(" hoặc ")}`,
+  listFilters: (label: string) => `Bộ lọc ${label}`,
+  listCaption: (label: string) => `Danh sách ${label}`,
+  listTotal: (count: string, label: string) => `${count} ${label}`,
+  listEmptyTitle: (label: string) => `Chưa có ${label}`,
+  listNoMatch: "Không có kết quả",
+  filterAll: "Tất cả",
+  filterAllOf: (label: string) => `${label}: tất cả`,
+  filterKeyword: "Từ khoá",
+  rowActions: (name: string) => `Thao tác cho ${name}`,
+  edit: "Sửa",
+  delete: "Xoá",
+  // Ô của bảng
+  valueYes: "Có",
+  valueNo: "Không",
+  copyValue: (label: string) => `Chép ${label}`,
 };
 
 export type Text = typeof vi;
