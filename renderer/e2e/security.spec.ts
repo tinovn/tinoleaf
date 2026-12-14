@@ -122,3 +122,27 @@ test("after another tab signs in as someone else, a save in this tab writes noth
   expect(await productName(context, key)).toBe(before);
   await expect(tab1.getByRole("textbox", { name: "Tên" })).toHaveValue(before);
 });
+
+test("no page of the panel breaks the CSP or logs an error", async ({ page }) => {
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(`page error: ${error.message}`));
+  page.on("console", (message) => {
+    // The browser logs every 401 answer (the login page asks _me before anyone signed in): expected.
+    if (/status of 401/.test(message.text())) return;
+    if (message.type() === "error" || message.type() === "warning") problems.push(`${message.type()}: ${message.text()}`);
+  });
+  await page.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (event) =>
+      console.error(`CSP ${event.effectiveDirective} blocked ${event.blockedURI || "inline"}`),
+    );
+  });
+  await page.goto("/admin/login");
+  await signIn(page, ADMIN);
+  const key = await cakeKey(page);
+  for (const path of ["/admin", "/admin/orders", "/admin/customers", "/admin/products", "/admin/products/create", `/admin/products/${key}/edit`, "/admin/categories"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+  }
+  expect(problems).toEqual([]);
+});
