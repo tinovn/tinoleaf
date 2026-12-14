@@ -1,0 +1,139 @@
+package resources
+
+import (
+	"context"
+
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	tinoleaf "github.com/tinovn/tinoleaf/go"
+	"github.com/tinovn/tinoleaf/go/schema"
+
+	"github.com/tinovn/tinoleaf/go/examples/shop/models"
+	"github.com/tinovn/tinoleaf/go/examples/shop/policies"
+)
+
+type customerTierOption struct {
+	value string
+	label string
+	color schema.Color
+}
+
+var customerTiers = []customerTierOption{
+	{value: "vip", label: "Thân thiết", color: schema.ColorSuccess},
+	{value: "new", label: "Mới", color: schema.ColorInfo},
+	{value: "regular", label: "Thường", color: schema.ColorNeutral},
+}
+
+// Customers is the admin resource for shop customers.
+func Customers() *tinoleaf.Resource[models.Customer, models.User] {
+	return &tinoleaf.Resource[models.Customer, models.User]{
+		Slug:        "customers",
+		Icon:        schema.IconUsers,
+		Label:       "khách hàng",
+		PluralLabel: "Khách hàng",
+		Table: func(c *models.Customer) *tinoleaf.Table {
+			tierCol := tinoleaf.NewBadgeColumn(&c.Tier).Label("Hạng")
+			tierFilter := tinoleaf.NewSelectFilter(&c.Tier).Label("Hạng")
+			for _, t := range customerTiers {
+				tierCol.Option(t.value, t.label, t.color)
+				tierFilter.Option(t.value, t.label)
+			}
+			return tinoleaf.NewTable().
+				Column(
+					tinoleaf.NewTextColumn(&c.Name).
+						Label("Khách").
+						Description(&c.Email).
+						Searchable().
+						Sortable(),
+				).
+				Column(tierCol).
+				Filter(tierFilter.Chips()).
+				DefaultSort(&c.Name, tinoleaf.Asc).
+				EditAction().
+				DeleteAction().
+				BulkDeleteAction()
+		},
+		Form: func(c *models.Customer) *tinoleaf.Form {
+			tierSelect := tinoleaf.NewSelect(&c.Tier).Label("Hạng")
+			for _, t := range customerTiers {
+				tierSelect.Option(t.value, t.label)
+			}
+			return tinoleaf.NewForm().
+				Field(tinoleaf.NewTextInput(&c.Name).Label("Tên").Required()).
+				Field(tinoleaf.NewTextInput(&c.Email).Label("Email").Email().Required()).
+				Field(tinoleaf.NewTextInput(&c.Phone).Label("Điện thoại").Tel()).
+				Field(tierSelect.Required())
+		},
+		Query: func(context.Context, *models.User) *model.Builder[models.Customer] {
+			return model.Query[models.Customer]()
+		},
+		CanViewAny: policies.CustomerViewAny,
+		CanView:    policies.CustomerView,
+		CanCreate:  policies.CustomerCreate,
+		CanUpdate:  policies.CustomerUpdate,
+		CanDelete:  policies.CustomerDelete,
+		Create: tinoleaf.CreateWith(func(ctx context.Context, _ *models.User, in CustomerCreateInput) (*models.Customer, error) {
+			c := models.Customer{
+				Name:  in.Name,
+				Email: in.Email,
+				Phone: in.Phone,
+				Tier:  in.Tier,
+			}
+			return &c, model.Create(ctx, &c)
+		}),
+		Update: tinoleaf.UpdateWith(func(ctx context.Context, _ *models.User, c *models.Customer, in CustomerUpdateInput) error {
+			if v, ok := in.Name.Get(); ok {
+				c.Name = v
+			}
+			if v, ok := in.Email.Get(); ok {
+				c.Email = v
+			}
+			if v, ok := in.Phone.Get(); ok {
+				c.Phone = v
+			}
+			if v, ok := in.Tier.Get(); ok {
+				c.Tier = v
+			}
+			return model.Save(ctx, c)
+		}),
+	}
+}
+
+// CustomerCreateInput holds the fields accepted when creating a customer.
+type CustomerCreateInput struct {
+	Name  string  `json:"name"`
+	Email string  `json:"email"`
+	Phone *string `json:"phone"`
+	Tier  string  `json:"tier"`
+}
+
+// Rules validates fields for creating a customer.
+func (f *CustomerCreateInput) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required, rule.Max(255)),
+		rule.Field(&f.Email, rule.Required, rule.Max(255), rule.Email, model.Unique[models.Customer]()),
+		rule.Field(&f.Phone, rule.Max(255)),
+		rule.Field(&f.Tier, rule.Required, rule.In("vip", "new", "regular")),
+	)
+}
+
+// CustomerUpdateInput holds the fields accepted when partially updating a customer.
+type CustomerUpdateInput struct {
+	Name  validation.Sometimes[string]  `json:"name"`
+	Email validation.Sometimes[string]  `json:"email"`
+	Phone validation.Sometimes[*string] `json:"phone"`
+	Tier  validation.Sometimes[string]  `json:"tier"`
+}
+
+// Rules validates fields for updating a customer, ignoring the edited record's own email.
+func (f *CustomerUpdateInput) Rules(r *web.Request) (validation.Rules, error) {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required, rule.Max(255)),
+		rule.Field(&f.Email, rule.Required, rule.Max(255), rule.Email, model.Unique[models.Customer]().Ignore(routeKey(r))),
+		rule.Field(&f.Phone, rule.Max(255)),
+		rule.Field(&f.Tier, rule.Required, rule.In("vip", "new", "regular")),
+	), nil
+}
