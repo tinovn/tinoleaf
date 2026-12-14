@@ -35,7 +35,7 @@ describe("create page", () => {
     expect(screen.getByRole("alert").textContent).toContain("Chưa lưu được");
     expect(field("Tên sản phẩm").getAttribute("aria-invalid")).toBe("true");
     expect(document.activeElement).toBe(field("Tên sản phẩm"));
-    expect(field("Giá bán").getAttribute("aria-invalid")).toBe("true");
+    expect(field("Giá bán, đơn vị đồng").getAttribute("aria-invalid")).toBe("true");
     expect(screen.getAllByText("Ô này không được để trống.")).toHaveLength(2);
     expect(sent("POST", "_records/products")).toHaveLength(0);
   });
@@ -56,8 +56,8 @@ describe("create page", () => {
       req.method === "POST" && req.url.pathname === "/admin/_records/products" ? json({ key: "25" }, 201) : undefined;
     const { sent, router } = renderPanel("/admin/products/create", [createPage, created]);
     await user.type(await screen.findByRole("textbox", { name: "Tên sản phẩm" }), "Bánh mì");
-    await user.type(field("Giá bán"), "25000");
-    expect(field("Giá bán")).toHaveProperty("value", "25.000");
+    await user.type(field("Giá bán, đơn vị đồng"), "25000");
+    expect(field("Giá bán, đơn vị đồng")).toHaveProperty("value", "25.000");
     await user.click(screen.getByRole("button", { name: "Tạo sản phẩm" }));
     await waitFor(() => expect(router.current()).toBe("/admin/products/25/edit"));
     expect(sent("POST", "_records/products")[0]?.body).toEqual({

@@ -27,7 +27,7 @@ describe("formatNumber", () => {
 describe("formatMoney", () => {
   it("shows VND with đ in Vietnamese and VND in English, after a non-breaking space", () => {
     expect(formatMoney(390000, "VND", "vi")).toBe(`390.000${NBSP}đ`);
-    expect(formatMoney(390000, "VND", "en")).toBe(`390,000${NBSP}VND`);
+    expect(formatMoney(390000, "VND", "en")).toBe("₫390,000");
   });
 
   it("reads the amount in the smallest unit", () => {
@@ -39,8 +39,8 @@ describe("formatMoney", () => {
 describe("formatDate", () => {
   it("shows a plain date without any time zone shift", () => {
     expect(formatDate("2026-12-14", "vi")).toBe("14/12/2026");
-    expect(formatDate("2026-12-14", "en")).toBe("Dec 14, 2026");
-    expect(formatDate("2026-01-01", "en")).toBe("Jan 1, 2026");
+    expect(formatDate("2026-12-14", "en")).toBe("14 Dec 2026");
+    expect(formatDate("2026-01-01", "en")).toBe("1 Jan 2026");
   });
 
   it("shows a value that is not YYYY-MM-DD as sent", () => {
@@ -51,7 +51,7 @@ describe("formatDate", () => {
 describe("formatDateTime", () => {
   it("shows the moment in the panel time zone", () => {
     expect(formatDateTime("2026-12-14T05:33:43Z", "vi", "Asia/Ho_Chi_Minh")).toBe("14/12/2026 12:33");
-    expect(formatDateTime("2026-12-14T05:33:43Z", "en", "Asia/Ho_Chi_Minh")).toBe("Dec 14, 2026, 12:33");
+    expect(formatDateTime("2026-12-14T05:33:43Z", "en", "Asia/Ho_Chi_Minh")).toBe("14 Dec 2026, 12:33");
     expect(formatDateTime("2026-12-14T05:33:43Z", "vi", "UTC")).toBe("14/12/2026 05:33");
   });
 
@@ -62,6 +62,10 @@ describe("formatDateTime", () => {
 
   it("shows midnight as 00", () => {
     expect(formatDateTime("2026-12-14T17:00:00Z", "vi", "Asia/Ho_Chi_Minh")).toBe("15/12/2026 00:00");
+  });
+
+  it("reads a date-time without offset as UTC, not the browser zone", () => {
+    expect(formatDateTime("2026-12-14T05:33:43", "vi", "Asia/Ho_Chi_Minh")).toBe("14/12/2026 12:33");
   });
 
   it("shows an unparseable value as sent", () => {

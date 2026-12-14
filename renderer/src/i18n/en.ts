@@ -83,4 +83,5 @@ export const en: Text = {
   widgetAll: "View all",
   widgetEmpty: "No data yet",
   widgetFailed: "Could not load the figures",
+  moneyLabel: (label, currency) => `${label}, in ${currency === "VND" ? "Vietnamese dong" : currency}`,
 };

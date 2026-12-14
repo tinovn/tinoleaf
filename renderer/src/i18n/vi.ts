@@ -87,6 +87,9 @@ export const vi = {
   widgetAll: "Xem tất cả",
   widgetEmpty: "Chưa có dữ liệu",
   widgetFailed: "Không tải được số liệu",
+  // Ô tiền: tên đọc cho trình đọc màn hình, kèm đơn vị
+  moneyLabel: (label: string, currency: string) =>
+    `${label}, đơn vị ${currency === "VND" ? "đồng" : currency}`,
 };
 
 export type Text = typeof vi;
