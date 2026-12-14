@@ -17,5 +17,7 @@ pub fn panel() -> Panel<User> {
         .login_guard(AdminPolicy::login_guard)
         .resource::<resources::CategoryResource>()
         .resource::<resources::ProductResource>()
+        .resource::<resources::CustomerResource>()
+        .resource::<resources::OrderResource>()
 }
 // docs:end
