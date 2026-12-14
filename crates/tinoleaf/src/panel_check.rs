@@ -24,7 +24,7 @@ const PER_PAGE: [u32; 4] = [10, 25, 50, 100];
 impl<U: Send + Sync + 'static> Panel<U> {
     /// Checks what types cannot: `access` is set, the path and slugs are valid and unique, each model has
     /// one resource, every relationship points to a model with a resource in this panel, widget ids are valid
-    /// and unique and a table widget's resource is in the panel, page sizes and form columns are
+    /// and unique, a table widget's resource is in the panel and it shows 1 to 100 rows, page sizes and form columns are
     /// allowed, relationship columns are neither sortable nor searchable (0.1.0).
     pub fn check(&self) -> Result<(), PanelError> {
         let panel = &self.id;
@@ -101,12 +101,19 @@ impl<U: Send + Sync + 'static> Panel<U> {
             if !widgets.insert(id) {
                 return fail(format!("two widgets use the id `{id}`."));
             }
-            if let Some(slug) = widget.0.resource()
-                && !slugs.contains(slug)
+            if let Some((slug, model)) = widget.0.resource()
+                && !self
+                    .resources()
+                    .any(|resource| resource.slug() == slug && resource.model().0 == model)
             {
                 return fail(format!(
                     "widget `{id}` reads the resource `{slug}`, which the panel does not have."
                 ));
+            }
+            if let Some(limit) = widget.0.limit()
+                && !(1..=100).contains(&limit)
+            {
+                return fail(format!("widget `{id}` shows {limit} rows; use 1 to 100."));
             }
             for relation in widget.0.columns().iter().filter_map(|column| column.relation.as_ref()) {
                 check_relation(&format!("widget {id}"), relation, &models).or_else(fail)?;

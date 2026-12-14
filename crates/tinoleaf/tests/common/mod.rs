@@ -337,6 +337,20 @@ pub fn panel() -> Panel<User> {
         )
         .widget(StatsWidget::make("hong").stat(Stat::number("Hỏng", broken)))
         .widget(
+            StatsWidget::make("chia-cho-khong")
+                .can_view(is_admin)
+                .stat(Stat::percent("Tỉ lệ huỷ", |_| async {
+                    Ok(StatValue::new(f64::NAN))
+                })),
+        )
+        .widget(
+            StatsWidget::make("tang-vo-cuc")
+                .can_view(is_admin)
+                .stat(Stat::number("Đơn", |_| async {
+                    Ok(StatValue::new(3).trend(f64::INFINITY))
+                })),
+        )
+        .widget(
             TableWidget::<ProductResource>::latest("san-pham-moi", 2)
                 .title("Sản phẩm mới")
                 .span(WidgetSpan::Main)

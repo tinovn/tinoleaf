@@ -4,6 +4,7 @@
 mod stats;
 mod table;
 
+use std::any::TypeId;
 use std::sync::Arc;
 
 use serde_json::Value;
@@ -33,8 +34,10 @@ pub(crate) trait ErasedWidget<U>: Send + Sync {
     /// The widget's `can_view` (default: everyone who may use the panel), and for a table widget the
     /// resource's `view_any`.
     fn visible(&self, user: &U) -> bool;
-    /// The resource a table widget reads, which the panel must have.
-    fn resource(&self) -> Option<&'static str>;
+    /// The slug and model of the resource a table widget reads, which the panel must have.
+    fn resource(&self) -> Option<(&'static str, TypeId)>;
+    /// How many rows a table widget shows.
+    fn limit(&self) -> Option<u64>;
     /// A table widget's columns, whose relationships the panel checks like a table's.
     fn columns(&self) -> &[ColumnSpec];
     fn data<'a>(&'a self, panel: &'a Panel<U>, user: Arc<U>) -> BoxFuture<'a, laravel::Result<Value>>;

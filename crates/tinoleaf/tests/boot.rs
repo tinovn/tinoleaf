@@ -169,4 +169,10 @@ fn widget_ids_and_table_widget_resources_are_checked() {
     );
     let error = unrelated.check().unwrap_err().to_string();
     assert!(error.contains("`widget san-pham` uses a relationship to"), "{error}");
+    let too_many = panel().widget(TableWidget::<ProductResource>::latest("nhieu", 500));
+    let error = too_many.check().unwrap_err().to_string();
+    assert!(
+        error.contains("widget `nhieu` shows 500 rows; use 1 to 100."),
+        "{error}"
+    );
 }

@@ -1,3 +1,4 @@
+use std::any::TypeId;
 use std::future::Future;
 use std::sync::Arc;
 
@@ -22,9 +23,16 @@ type Fetch<U> = Arc<dyn Fn(WidgetContext<U>) -> BoxFuture<'static, laravel::Resu
 ///
 /// ```ignore
 /// StatsWidget::make("tong-quan")
+///     .can_view(OrderResource::can_view_any)
 ///     .stat(Stat::money("Doanh thu tháng", |ctx| async move { revenue(&ctx).await }).icon(Icon::Coins))
-///     .stat(Stat::number("Đơn hàng", |_| async { Ok(Order::query().count().await?.into()) }))
+///     .stat(Stat::number("Đơn hàng", |ctx| async move {
+///         Ok(OrderResource::query(&ctx.user).count().await?.into())
+///     }))
 /// ```
+///
+/// Everyone who may use the panel sees it unless `can_view` says otherwise, and the closures read
+/// what they like: count through `R::query(&ctx.user)` and limit the widget with
+/// `can_view(R::can_view_any)`, so that a user sees only numbers of records they may list.
 pub struct StatsWidget<U> {
     base: WidgetBase<U>,
     stats: Vec<Stat<U>>,
@@ -86,7 +94,11 @@ impl<U: Send + Sync + 'static> ErasedWidget<U> for StatsWidget<U> {
         self.base.allows(user)
     }
 
-    fn resource(&self) -> Option<&'static str> {
+    fn resource(&self) -> Option<(&'static str, TypeId)> {
+        None
+    }
+
+    fn limit(&self) -> Option<u64> {
         None
     }
 
@@ -103,7 +115,7 @@ impl<U: Send + Sync + 'static> ErasedWidget<U> for StatsWidget<U> {
                     timezone: panel.timezone.clone(),
                 };
                 let value = (stat.fetch)(context).await?;
-                stats.push(stat.schema(value, panel.locale));
+                stats.push(stat.schema(value, panel.locale)?);
             }
             Ok(serde_json::to_value(schema::StatsData { stats })?)
         })
@@ -161,7 +173,7 @@ impl<U: Send + Sync + 'static> Stat<U> {
         stat
     }
 
-    /// A percentage: `2.5` shows as 2,5 %.
+    /// A percentage: `2.5` shows as 2,5%.
     pub fn percent<F, Fut>(label: &str, fetch: F) -> Self
     where
         F: Fn(WidgetContext<U>) -> Fut + Send + Sync + 'static,
@@ -202,13 +214,18 @@ impl<U: Send + Sync + 'static> Stat<U> {
         self
     }
 
-    fn schema(&self, value: StatValue, locale: Locale) -> schema::Stat {
-        let badge = value
-            .badge
-            .or_else(|| value.trend.map(|trend| trend_badge(trend, locale)));
-        schema::Stat {
+    fn schema(&self, value: StatValue, locale: Locale) -> laravel::Result<schema::Stat> {
+        let Some(number) = value.value else {
+            return Err(laravel::abort_with(
+                500,
+                format!("the stat `{}` is not a finite number", self.label),
+            ));
+        };
+        let trend = value.trend.filter(|trend| trend.is_finite());
+        let badge = value.badge.or_else(|| trend.map(|trend| trend_badge(trend, locale)));
+        Ok(schema::Stat {
             label: self.label.clone(),
-            value: value.value,
+            value: number,
             format: self.format,
             currency: self.currency.clone(),
             decimals: self.decimals,
@@ -216,7 +233,7 @@ impl<U: Send + Sync + 'static> Stat<U> {
             badge,
             icon: self.icon,
             color: self.color,
-        }
+        })
     }
 }
 
@@ -228,26 +245,27 @@ impl<U: Send + Sync + 'static> Stat<U> {
 /// ```
 #[derive(Clone, Debug)]
 pub struct StatValue {
-    value: Number,
+    /// `None` for NaN or infinity (a division by zero): the widget fails instead of the request.
+    value: Option<Number>,
     trend: Option<f64>,
     badge: Option<StatBadge>,
     description: Option<String>,
 }
 
 impl StatValue {
-    /// # Panics
-    ///
-    /// Panics when the number is NaN or infinite.
+    /// A NaN or infinite number (such as `0.0 / 0.0` on an empty shop) makes the widget answer `500`;
+    /// return 0 or a badge such as "Chưa có dữ liệu" instead.
     pub fn new(value: impl NumberLiteral) -> Self {
         Self {
-            value: value.to_json(),
+            value: value.is_finite().then(|| value.to_json()),
             trend: None,
             badge: None,
             description: None,
         }
     }
 
-    /// Change in percent, with its sign: a badge "+12,1%" (green when up, red when down).
+    /// Change in percent, with its sign: a badge "+12,1%" (green when up, red when down). NaN or
+    /// infinity (last period was 0) shows no badge.
     #[must_use]
     pub fn trend(mut self, percent: f64) -> Self {
         self.trend = Some(percent);

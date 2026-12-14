@@ -38,7 +38,15 @@ async fn the_dashboard_lists_only_the_widgets_the_user_may_see(app: Application)
     let viewer = user("viewer").await;
     assert_eq!(
         dashboard_ids(&app, &admin).await,
-        ["tong-quan", "chi-quan-tri", "hong", "san-pham-moi", "danh-muc-moi"]
+        [
+            "tong-quan",
+            "chi-quan-tri",
+            "hong",
+            "chia-cho-khong",
+            "tang-vo-cuc",
+            "san-pham-moi",
+            "danh-muc-moi"
+        ]
     );
     assert_eq!(
         dashboard_ids(&app, &viewer).await,
@@ -51,7 +59,7 @@ async fn the_dashboard_lists_only_the_widgets_the_user_may_see(app: Application)
         .await
         .json();
     assert_eq!(
-        body["widgets"][3],
+        body["widgets"][5],
         json!({
             "type": "table", "id": "san-pham-moi", "title": "Sản phẩm mới", "span": "main", "resource": "products",
             "columns": [
@@ -135,4 +143,18 @@ async fn a_failing_widget_is_a_plain_500_and_the_others_still_load(app: Applicat
     // stays in the log.
     assert!(!failed.text().contains("bang_khong_co"), "{}", failed.text());
     widget(&app, &admin, "tong-quan").await.assert_ok();
+}
+
+#[laravel::test(app = common::create)]
+async fn a_number_that_is_not_finite_fails_the_widget_and_an_infinite_trend_shows_no_badge(app: Application) {
+    let admin = user("admin").await;
+    let failed = widget(&app, &admin, "chia-cho-khong").await;
+    failed.assert_status(500);
+    assert_eq!(failed.json()["message"], "The widget could not be loaded.");
+    let response = widget(&app, &admin, "tang-vo-cuc").await;
+    response.assert_ok();
+    assert_eq!(
+        response.json(),
+        json!({ "stats": [{ "label": "Đơn", "value": 3, "format": "number" }] })
+    );
 }

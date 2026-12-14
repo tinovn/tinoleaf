@@ -1,3 +1,4 @@
+use std::any::TypeId;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
@@ -31,7 +32,7 @@ pub struct TableWidget<R: Resource> {
 }
 
 impl<R: Resource> TableWidget<R> {
-    /// The `limit` newest records (by key). `id` names the widget in `_widgets/{id}`.
+    /// The `limit` newest records (by key), 1 to 100. `id` names the widget in `_widgets/{id}`.
     pub fn latest(id: &str, limit: u64) -> Self {
         Self {
             base: WidgetBase::new(id),
@@ -92,8 +93,12 @@ impl<R: Resource> ErasedWidget<R::User> for TableWidget<R> {
         self.base.allows(user) && R::can_view_any(user)
     }
 
-    fn resource(&self) -> Option<&'static str> {
-        Some(R::SLUG)
+    fn resource(&self) -> Option<(&'static str, TypeId)> {
+        Some((R::SLUG, TypeId::of::<R::Model>()))
+    }
+
+    fn limit(&self) -> Option<u64> {
+        Some(self.limit)
     }
 
     fn columns(&self) -> &[ColumnSpec] {
