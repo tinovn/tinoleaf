@@ -1,0 +1,40 @@
+use std::marker::PhantomData;
+
+use laravel::model::{Column, Model};
+use serde_json::Value;
+
+use super::{FieldBase, FormField, field_options};
+use crate::schema::FieldKind;
+use crate::value::BoolValue;
+
+/// An on/off switch: `Toggle::make(Product::visible).default(true)`.
+#[derive(Clone, Debug)]
+pub struct Toggle<M> {
+    base: FieldBase,
+    model: PhantomData<fn() -> M>,
+}
+
+field_options!(Toggle);
+
+impl<M: Model> Toggle<M> {
+    /// Takes a `bool` column.
+    pub fn make<T: BoolValue>(column: Column<M, T>) -> Self {
+        Self {
+            base: FieldBase::new(column.name()),
+            model: PhantomData,
+        }
+    }
+
+    /// Initial value on the create form.
+    #[must_use]
+    pub fn default(mut self, value: bool) -> Self {
+        self.base.default = Some(Value::Bool(value));
+        self
+    }
+}
+
+impl<M> From<Toggle<M>> for FormField<M> {
+    fn from(field: Toggle<M>) -> Self {
+        FormField::new(field.base.spec(FieldKind::Toggle, None))
+    }
+}

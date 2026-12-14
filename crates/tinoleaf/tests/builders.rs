@@ -7,7 +7,7 @@ use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use serde_json::{Value, json};
 use tinoleaf::prelude::*;
-use tinoleaf::{TableColumn, TableFilter};
+use tinoleaf::{FormField, TableColumn, TableFilter};
 
 #[model]
 pub struct Category {
@@ -152,6 +152,21 @@ resource!(
     |f| f
 );
 
+resource!(SelectOptionsLast, Item, "select-options-last", |t| t, |f: Form<
+    Item,
+>| f.field(
+    Select::make(Item::owner_id)
+        .relationship(Owner::name)
+        .options([("1", "An")])
+));
+resource!(SelectRelationLast, Item, "select-relation-last", |t| t, |f: Form<
+    Item,
+>| f.field(
+    Select::make(Item::owner_id)
+        .options([("1", "An")])
+        .relationship(Owner::name)
+));
+
 fn admin(user: &Staff) -> bool {
     user.is_admin
 }
@@ -176,6 +191,10 @@ fn column<M: Model>(column: impl Into<TableColumn<M>>) -> Value {
 
 fn filter<M: Model>(filter: impl Into<TableFilter<M>>) -> Value {
     to_value(&Table::new().filter(filter).schema().filters[0])
+}
+
+fn field<M: Model>(field: impl Into<FormField<M>>) -> Value {
+    to_value(&Form::new().field(field).schema().sections[0].fields[0])
 }
 
 #[test]
@@ -318,5 +337,126 @@ fn the_later_of_options_and_relationship_wins_in_a_select_filter() {
     );
     assert_eq!(check_alone::<FilterOptionsLast>(), Ok(()));
     let error = check_alone::<FilterRelationLast>().unwrap_err();
+    assert!(error.contains("relationship to `Owner` through `owner_id`"), "{error}");
+}
+
+#[test]
+fn new_fields_take_their_label_from_the_column_name() {
+    assert_eq!(
+        field(Textarea::make(Product::description)),
+        json!({"type": "textarea", "name": "description", "label": "Description"})
+    );
+    let category = json!({"type": "select", "name": "category_id", "label": "Category"});
+    assert_eq!(field(Select::make(Product::category_id)), category);
+    assert_eq!(
+        field(Select::make(Product::category_id).relationship(Category::name)),
+        category
+    );
+    assert_eq!(
+        field(Toggle::make(Product::visible)),
+        json!({"type": "toggle", "name": "visible", "label": "Visible"})
+    );
+    assert_eq!(
+        field(NumberInput::make(Product::stock)),
+        json!({"type": "number", "name": "stock", "label": "Stock"})
+    );
+    assert_eq!(
+        field(MoneyInput::make(Product::compare_at_price)),
+        json!({"type": "money", "name": "compare_at_price", "label": "Compare at price", "currency": "VND"})
+    );
+    assert_eq!(
+        field(DatePicker::make(Item::due_on)),
+        json!({"type": "date", "name": "due_on", "label": "Due on"})
+    );
+    assert_eq!(
+        field(DateTimePicker::make(Product::published_at)),
+        json!({"type": "datetime", "name": "published_at", "label": "Published at"})
+    );
+}
+
+#[test]
+fn each_field_option_adds_only_its_own_key() {
+    let notes = |key: &str, value: Value| {
+        let mut expected = json!({"type": "textarea", "name": "notes", "label": "Notes"});
+        expected[key] = value;
+        expected
+    };
+    let textarea = || Textarea::make(Item::notes);
+    assert_eq!(field(textarea().max_length(500)), notes("max_length", json!(500)));
+    assert_eq!(field(textarea().rows(3)), notes("rows", json!(3)));
+    assert_eq!(field(textarea().default("Ghi chú")), notes("default", json!("Ghi chú")));
+
+    let state = |key: &str, value: Value| {
+        let mut expected = json!({"type": "select", "name": "state", "label": "State"});
+        expected[key] = value;
+        expected
+    };
+    let select = || Select::make(Item::state);
+    assert_eq!(
+        field(select().options([("on", "Bật")])),
+        state("options", json!([{"value": "on", "label": "Bật"}]))
+    );
+    assert_eq!(field(select().searchable()), state("searchable", json!(true)));
+    assert_eq!(field(select().default("on")), state("default", json!("on")));
+
+    assert_eq!(
+        field(Toggle::make(Item::enabled).default(false)),
+        json!({"type": "toggle", "name": "enabled", "label": "Enabled", "default": false})
+    );
+
+    let weight = |key: &str, value: Value| {
+        let mut expected = json!({"type": "number", "name": "weight", "label": "Weight"});
+        expected[key] = value;
+        expected
+    };
+    let number = || NumberInput::make(Item::weight);
+    assert_eq!(field(number().min(0)), weight("min", json!(0)));
+    assert_eq!(field(number().max(99.5)), weight("max", json!(99.5)));
+    assert_eq!(field(number().step(0.5)), weight("step", json!(0.5)));
+    assert_eq!(field(number().suffix("kg")), weight("suffix", json!("kg")));
+    assert_eq!(field(number().default(1.0)), weight("default", json!(1)));
+
+    let amount = |key: &str, value: Value| {
+        let mut expected = json!({"type": "money", "name": "amount", "label": "Amount", "currency": "VND"});
+        expected[key] = value;
+        expected
+    };
+    let money = || MoneyInput::make(Item::amount);
+    assert_eq!(field(money().currency("USD")), amount("currency", json!("USD")));
+    assert_eq!(field(money().decimals(2)), amount("decimals", json!(2)));
+    assert_eq!(field(money().min(0)), amount("min", json!(0)));
+    assert_eq!(field(money().max(100_000)), amount("max", json!(100_000)));
+    assert_eq!(field(money().default(5_000)), amount("default", json!(5_000)));
+
+    assert_eq!(
+        field(
+            DatePicker::make(Item::due_on)
+                .label("Hạn")
+                .required()
+                .disabled()
+                .hint("Gợi ý")
+                .placeholder("dd/mm/yyyy")
+                .column_span_full()
+        ),
+        json!({
+            "type": "date", "name": "due_on", "label": "Hạn", "required": true, "disabled": true,
+            "hint": "Gợi ý", "placeholder": "dd/mm/yyyy", "span": "full"
+        })
+    );
+}
+
+#[test]
+fn the_later_of_options_and_relationship_wins_in_a_select_field() {
+    let owner = || Select::make(Item::owner_id);
+    assert_eq!(
+        field(owner().options([("1", "An")]).relationship(Owner::name)),
+        json!({"type": "select", "name": "owner_id", "label": "Owner"})
+    );
+    assert_eq!(
+        field(owner().relationship(Owner::name).options([("1", "An")])),
+        json!({"type": "select", "name": "owner_id", "label": "Owner", "options": [{"value": "1", "label": "An"}]})
+    );
+    assert_eq!(check_alone::<SelectOptionsLast>(), Ok(()));
+    let error = check_alone::<SelectRelationLast>().unwrap_err();
     assert!(error.contains("relationship to `Owner` through `owner_id`"), "{error}");
 }

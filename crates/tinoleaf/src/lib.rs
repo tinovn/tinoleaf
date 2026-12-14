@@ -21,7 +21,7 @@ pub mod value;
 
 pub use action::{BulkDeleteAction, DeleteAction, EditAction};
 pub use column::{BadgeColumn, DateColumn, MoneyColumn, NumberColumn, TableColumn, TextColumn, ToggleColumn};
-pub use field::{FormField, TextInput};
+pub use field::{DatePicker, DateTimePicker, FormField, MoneyInput, NumberInput, Select, TextInput, Textarea, Toggle};
 pub use filter::{SelectFilter, TableFilter, TernaryFilter};
 pub use form::{Form, Section};
 pub use panel::Panel;
@@ -35,7 +35,8 @@ pub use table::Table;
 pub mod prelude {
     pub use crate::schema::{Breakpoint, Color, Icon, Locale, SortDirection};
     pub use crate::{
-        BadgeColumn, BulkDeleteAction, DateColumn, DeleteAction, EditAction, Form, MoneyColumn, NumberColumn, Panel,
-        Resource, Section, SelectFilter, Table, TernaryFilter, TextColumn, TextInput, ToggleColumn,
+        BadgeColumn, BulkDeleteAction, DateColumn, DatePicker, DateTimePicker, DeleteAction, EditAction, Form,
+        MoneyColumn, MoneyInput, NumberColumn, NumberInput, Panel, Resource, Section, Select, SelectFilter, Table,
+        TernaryFilter, TextColumn, TextInput, Textarea, Toggle, ToggleColumn,
     };
 }
