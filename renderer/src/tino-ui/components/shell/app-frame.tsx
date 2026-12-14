@@ -1,4 +1,4 @@
-// tino-ui 2.14.0 (273b2ce). Không sửa tay: chạy sync
+// tino-ui 2.15.0 (5884dcc). Không sửa tay: chạy sync
 // Khung app Tino v2 (DESIGN-SYSTEM §5): thanh bên + thanh trên cùng màu (token frame-*), vùng nội dung nền
 // canvas bo góc 24, tự cuộn. Khu nhân viên: area="nhan-vien" đặt data-area="admin" ở gốc khung, token frame-*
 // đổi sang nền mực + neon.
@@ -53,9 +53,8 @@ export interface AppFrameProps {
   locationKey?: string;
   /** (2.6.0) Gọi khi ngăn kéo (≤1024 px) mở hoặc đóng, thay cho việc đọc `<html data-nav>`. */
   onNavOpenChange?: (open: boolean) => void;
-  /** (2.7.0) Bề rộng vùng nội dung: "default" giới hạn 1760 px (2.8.0, trước là 1480: màn 1920 chỉ dùng 1416 px);
-   *  "full" trải hết khung cho trang rộng (VD bảng
-   *  Kanban: dải cột tự cuộn ngang, trang cuộn dọc). App đặt theo trang, VD `width={isBoard ? "full" : undefined}`. */
+  /** (2.7.0) Bề rộng vùng nội dung; từ 2.15.0 cả `"default"` và `"full"` đều trải hết khung (đệm `--page-pad`,
+   *  không còn trần `max-w-[1760px]`). Giữ prop để tương thích với app đã truyền `width="full"`. */
   width?: "default" | "full";
   className?: string;
 }
@@ -79,7 +78,6 @@ export function AppFrame({
   mainId = "noi-dung",
   locationKey,
   onNavOpenChange,
-  width = "default",
   className,
 }: AppFrameProps) {
   const [ownMini, setOwnMini] = useState(false);
@@ -171,7 +169,7 @@ export function AppFrame({
               <main
                 id={mainId}
                 tabIndex={-1}
-                className={cx("p-(--page-pad) focus:outline-hidden", width === "full" ? "min-w-0" : "max-w-[1760px]")}
+                className="min-w-0 p-(--page-pad) focus:outline-hidden"
               >
                 {children}
               </main>

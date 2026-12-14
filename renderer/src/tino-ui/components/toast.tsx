@@ -1,4 +1,4 @@
-// tino-ui 2.14.0 (273b2ce). Không sửa tay: chạy sync
+// tino-ui 2.15.0 (5884dcc). Không sửa tay: chạy sync
 // Thông báo ngắn ở góc dưới phải. <ToastProvider> bọc app một lần; useToast() trả hàm toast({ … }).
 // Hàng đợi: hiện tối đa 3, cái mới ở dưới; tự ẩn sau `duration` (mặc định 5 giây, 0 là không tự ẩn).
 // Vùng aria-live="polite" đọc thông báo thường; tone "bad" đọc ngay (role="alert").

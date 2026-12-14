@@ -1,8 +1,8 @@
 renderer 0.1.0
 schema 1
-tino-ui 2.14.0
-source d942d2d
+tino-ui 2.15.0
+source 7f34cb6
 fonts/inter-latin-latin-ext-vietnamese.woff2 115848 bytes, gzip 115826
 fonts/jetbrains-mono-latin-latin-ext-vietnamese.woff2 35812 bytes, gzip 35845
-tinoleaf.css 81532 bytes, gzip 15206
-tinoleaf.js 443338 bytes, gzip 131814
+tinoleaf.css 82827 bytes, gzip 15480
+tinoleaf.js 451276 bytes, gzip 133874

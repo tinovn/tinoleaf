@@ -1,4 +1,4 @@
-// tino-ui 2.14.0 (273b2ce). Không sửa tay: chạy sync
+// tino-ui 2.15.0 (5884dcc). Không sửa tay: chạy sync
 import { Check, ChevronDown, Copy } from "lucide-react";
 import {
   useEffect,
@@ -75,7 +75,7 @@ export function FieldRow({
     : children;
 
   return (
-    <div className={cx("flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-line py-3.5 first:border-t-0", className)}>
+    <div className={cx("@container flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-line py-3.5 first:border-t-0", className)}>
       <div className="min-w-0 flex-[1_1_220px]">
         {controlId ? (
           <label htmlFor={controlId} className="block text-sm font-semibold">
@@ -94,7 +94,7 @@ export function FieldRow({
         className={
           block
             ? "flex basis-full flex-col"
-            : "flex min-w-0 flex-[0_1_280px] flex-col items-end max-md:basis-full max-md:items-start"
+            : "flex min-w-0 basis-full flex-col items-start @[520px]:flex-[0_1_280px] @[520px]:items-end md:has-[[role=switch]]:basis-auto md:has-[[role=switch]]:flex-[0_1_auto] md:has-[[role=switch]]:max-w-[280px] md:has-[[role=switch]]:items-end"
         }
       >
         {content}

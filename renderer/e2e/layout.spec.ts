@@ -1,5 +1,5 @@
-// Layout rules checked on the real page: no empty column beside a lone overview widget at 1440, and no drop-down
-// of the filter row cutting its text at 390.
+// Layout rules checked on the real page: full-width content and equal-height form columns at 1920, no empty column
+// beside a lone overview widget or horizontal table scroll at 1440, and single-column forms / readable filters at 390.
 import { expect, test, type Page } from "@playwright/test";
 import { ADMIN_STATE } from "./fixtures/login";
 
@@ -13,6 +13,74 @@ test("at 1440 the latest-orders table, alone in its row, is as wide as the widge
   const grid = await latest.locator("..").boundingBox();
   const table = await latest.boundingBox();
   expect(table?.width).toBeCloseTo(grid?.width ?? 0, 0);
+});
+
+test("at 1920 a single-section form fills the content width in two columns and has no overflow", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/admin/customers/create");
+  const form = page.getByRole("form");
+  const name = page.getByRole("textbox", { name: "Tên" });
+  const email = page.getByRole("textbox", { name: "Email" });
+  await expect(name).toBeVisible();
+  await expect(email).toBeVisible();
+
+  const card = form.locator("section").first();
+  const formBox = await form.boundingBox();
+  const cardBox = await card.boundingBox();
+  expect(cardBox?.width ?? 0).toBeGreaterThan(1400);
+  expect(cardBox?.width).toBeCloseTo(formBox?.width ?? 0, 0);
+
+  const nameBox = await name.boundingBox();
+  const emailBox = await email.boundingBox();
+  expect(Math.abs((nameBox?.y ?? 0) - (emailBox?.y ?? 0))).toBeLessThanOrEqual(4);
+  expect((emailBox?.x ?? 0) - (nameBox?.x ?? 0)).toBeGreaterThan(200);
+
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("at 1920 a split form aligns both cards to equal height across the full width", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/admin/orders/create");
+  const form = page.getByRole("form");
+  await expect(page.getByRole("textbox", { name: "Mã đơn" })).toBeVisible();
+  const cards = form.locator("section");
+  await expect(cards).toHaveCount(2);
+  const left = await cards.nth(0).boundingBox();
+  const right = await cards.nth(1).boundingBox();
+  expect(left).toBeTruthy();
+  expect(right).toBeTruthy();
+  expect(Math.abs(left!.y - right!.y)).toBeLessThanOrEqual(2);
+  expect(Math.abs(left!.height - right!.height)).toBeLessThanOrEqual(2);
+  expect(right!.x + right!.width - left!.x).toBeGreaterThan(1400);
+});
+
+test("at 390 the product create form stacks to one column without horizontal overflow", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/admin/products/create");
+  const name = page.getByRole("textbox", { name: "Tên" });
+  const sku = page.getByRole("textbox", { name: "SKU" });
+  await expect(name).toBeVisible();
+  const nameBox = await name.boundingBox();
+  const skuBox = await sku.boundingBox();
+  expect((skuBox?.y ?? 0) - (nameBox?.y ?? 0)).toBeGreaterThan(40);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("at 1440 product and order tables fit inside their containers without horizontal scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const path of ["/admin/products", "/admin/orders"]) {
+    await page.goto(path);
+    const table = page.getByRole("table");
+    await expect(table).toBeVisible();
+    await expect(table).not.toHaveAttribute("aria-busy", "true");
+    const overflow = await table.evaluate((el) => {
+      const box = el.parentElement;
+      return box ? box.scrollWidth - box.clientWidth : 0;
+    });
+    expect(overflow, `${path} table fits without horizontal scroll at 1440`).toBeLessThanOrEqual(0);
+  }
 });
 
 /** For each drop-down of the filter row: room for text inside it, and the width its chosen text needs. */

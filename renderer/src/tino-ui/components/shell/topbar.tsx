@@ -1,10 +1,11 @@
-// tino-ui 2.14.0 (273b2ce). Không sửa tay: chạy sync
+// tino-ui 2.15.0 (5884dcc). Không sửa tay: chạy sync
 // Thanh trên 68, cùng màu thanh bên (token frame-*):
 // trái: nút mở ngăn kéo (≤1024) · nút thu gọn (≥1025) · `left` (bộ chọn ngữ cảnh không phải tài khoản như website WAF, hoặc StaffBadge) · ô tìm ⌘K
 // phải: `alert` (TopbarAlert) · `right` (LiveLink, QuotaChip gộp gói + hạn mức, EnvChip) · sáng/tối (`theme`) · `actions` · menu tài khoản (`AccountMenu`, kèm đổi tài khoản nếu nhiều tài khoản).
-// Ô tìm dùng chung kiểu SearchBox (cao 36, bo 10, rộng tối đa 360), mở bảng tìm của app (onOpen); ⌘K / Ctrl+K cũng mở. Dưới 1241 px ô tìm co thành nút tròn.
+// Ô tìm dùng chung kiểu SearchBox (cao 36, bo 10, rộng tối đa 360): truyền `onSubmit` (+ `options` tuỳ chọn) thì Topbar
+// tự mở khung thả xuống ngay dưới ô tìm (2.15.0); chỉ có `onOpen` thì giữ hành vi cũ. ⌘K / Ctrl+K mở ô tìm. Dưới 1241 px co thành nút tròn.
 import { Menu, PanelLeft, Search } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useLabels } from "../../context/tino-ui-provider";
 import { DuoIcon } from "../../icons/duo-icon";
 import { IconButton } from "../button";
@@ -21,12 +22,9 @@ import {
   type TopbarUser,
 } from "./account-menu";
 import { useFrame } from "./app-frame";
+import { TopbarSearchPanel, type SearchOption, type TopbarSearch } from "./topbar-search";
 
-export interface TopbarSearch {
-  /** Chữ mờ trong ô tìm, VD "Tìm website, sự kiện, IP…". */
-  hint: string;
-  onOpen: () => void;
-}
+export type { SearchOption, TopbarSearch };
 
 export interface TopbarProps {
   left?: ReactNode;
@@ -47,26 +45,86 @@ export interface TopbarProps {
   locale?: TopbarLocale;
 }
 
-function useSearchShortcut(onOpen: (() => void) | undefined) {
+function useSearchShortcut(onTrigger: (() => void) | undefined) {
   useEffect(() => {
-    if (!onOpen) return;
+    if (!onTrigger) return;
     const onKey = (e: KeyboardEvent) => {
       if (!e.defaultPrevented && (e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        onOpen();
+        onTrigger();
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onOpen]);
+  }, [onTrigger]);
 }
 
 export function Topbar({ left, search, alert, right, actions, user, menu, signOut, theme, accounts, locale }: TopbarProps) {
   const labels = useLabels();
   const { mini, toggleMini, openNav, navOpen, navId } = useFrame();
-  useSearchShortcut(search?.onOpen);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchPanelId = useId();
+  const headerRef = useRef<HTMLElement>(null);
+  const desktopSearchRef = useRef<HTMLButtonElement>(null);
+  const mobileSearchRef = useRef<HTMLButtonElement>(null);
+  const lastSearchTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const dropdownSubmit = search?.onSubmit;
+  const dropdownMode = Boolean(dropdownSubmit);
+  const isDropdownOpen = dropdownMode && searchOpen;
+
+  const getVisibleSearchTrigger = useCallback(() => {
+    const desktop = desktopSearchRef.current;
+    const mobile = mobileSearchRef.current;
+    if (desktop && desktop.getBoundingClientRect().width > 0) return desktop;
+    if (mobile && mobile.getBoundingClientRect().width > 0) return mobile;
+    return lastSearchTriggerRef.current ?? desktop ?? mobile;
+  }, []);
+
+  const closeSearch = useCallback(() => setSearchOpen(false), []);
+
+  const onShortcut = useCallback(() => {
+    if (!search) return;
+    if (dropdownSubmit) {
+      if (searchOpen) {
+        searchInputRef.current?.focus();
+      } else {
+        lastSearchTriggerRef.current = null;
+        setSearchOpen(true);
+      }
+    } else {
+      search.onOpen?.();
+    }
+  }, [search, dropdownSubmit, searchOpen]);
+
+  useSearchShortcut(search ? onShortcut : undefined);
+
+  const onDesktopSearchClick = () => {
+    if (!search) return;
+    if (dropdownSubmit) {
+      lastSearchTriggerRef.current = desktopSearchRef.current;
+      setSearchOpen((prev) => !prev);
+    } else {
+      search.onOpen?.();
+    }
+  };
+
+  const onMobileSearchClick = () => {
+    if (!search) return;
+    if (dropdownSubmit) {
+      lastSearchTriggerRef.current = mobileSearchRef.current;
+      setSearchOpen((prev) => !prev);
+    } else {
+      search.onOpen?.();
+    }
+  };
+
   return (
-    <header className="@container/top relative z-30 flex h-[68px] min-w-0 [--color-focus:var(--color-frame-ink)] shrink-0 items-center gap-2 bg-frame-bg p-(--top-pad) text-frame-ink max-md:gap-1.5">
+    <header
+      ref={headerRef}
+      className="@container/top relative z-30 flex h-[68px] min-w-0 [--color-focus:var(--color-frame-ink)] shrink-0 items-center gap-2 bg-frame-bg p-(--top-pad) text-frame-ink max-md:gap-1.5"
+    >
       <IconButton label={labels.openMenu} onClick={openNav} aria-expanded={navOpen} aria-controls={navId} className="desk:hidden">
         <Menu className="size-5" strokeWidth={2} />
       </IconButton>
@@ -85,9 +143,12 @@ export function Topbar({ left, search, alert, right, actions, user, menu, signOu
       {left}
       {search && (
         <button
+          ref={desktopSearchRef}
           type="button"
           aria-keyshortcuts="Meta+K Control+K"
-          onClick={search.onOpen}
+          aria-expanded={dropdownMode ? isDropdownOpen : undefined}
+          aria-controls={isDropdownOpen ? searchPanelId : undefined}
+          onClick={onDesktopSearchClick}
           className={cx(
             "flex min-w-[92px] max-w-[360px] flex-[0_8_360px] items-center gap-2 pr-2 pl-3 text-left max-wide:hidden",
             SEARCH_BOX_HEIGHT.sm,
@@ -109,7 +170,15 @@ export function Topbar({ left, search, alert, right, actions, user, menu, signOu
       )}
       <div className="ml-auto flex min-w-0 shrink items-center gap-2 @max-[1200px]/top:gap-1.5 max-md:gap-1.5">
         {search && (
-          <IconButton label={labels.search} onClick={search.onOpen} className="wide:hidden">
+          <IconButton
+            ref={mobileSearchRef}
+            label={labels.search}
+            aria-keyshortcuts="Meta+K Control+K"
+            aria-expanded={dropdownMode ? isDropdownOpen : undefined}
+            aria-controls={isDropdownOpen ? searchPanelId : undefined}
+            onClick={onMobileSearchClick}
+            className="wide:hidden"
+          >
             <Search className="size-[19px]" strokeWidth={2} />
           </IconButton>
         )}
@@ -136,6 +205,22 @@ export function Topbar({ left, search, alert, right, actions, user, menu, signOu
         {actions}
         <AccountMenu user={user} menu={menu} signOut={signOut} theme={theme} accounts={accounts} locale={locale} />
       </div>
+      {isDropdownOpen && dropdownSubmit && (
+        <TopbarSearchPanel
+          panelId={searchPanelId}
+          hint={search.hint}
+          placeholder={search.placeholder}
+          onSubmit={dropdownSubmit}
+          options={search.options}
+          mini={mini}
+          headerRef={headerRef}
+          desktopTriggerRef={desktopSearchRef}
+          mobileTriggerRef={mobileSearchRef}
+          inputRef={searchInputRef}
+          getVisibleTrigger={getVisibleSearchTrigger}
+          onClose={closeSearch}
+        />
+      )}
     </header>
   );
 }

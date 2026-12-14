@@ -1,5 +1,5 @@
-// A field row of the design system (FieldRow: label and hint on the left, control on the right from 768 px) with
-// the label tied to the control via htmlFor and hint/error ids wired for aria-describedby.
+// Field wrapper inside form cards: stacked label-over-control for FormGrid (full cell width, 72ch hint measure),
+// and horizontal FieldRow for toggle switches (label left, switch right), with htmlFor and hint/error ids wired.
 import type { ReactNode } from "react";
 import { FieldRow } from "../../tino-ui";
 import type { Field } from "../../schema";
@@ -9,23 +9,41 @@ export interface FieldShellProps {
   field: Field;
   ids: FieldIds;
   error?: string;
-  /** Control under the label across the whole row (textarea). */
-  block?: boolean;
   children: ReactNode;
 }
 
-export function FieldShell({ field, ids, error, block, children }: FieldShellProps) {
+export function FieldShell({ field, ids, error, children }: FieldShellProps) {
+  if (field.type === "toggle") {
+    return (
+      <FieldRow
+        label={field.label}
+        hint={field.hint}
+        error={error}
+        htmlFor={ids.control}
+        hintId={ids.hint}
+        errorId={ids.error}
+        className="border-t-0! py-1!"
+      >
+        {children}
+      </FieldRow>
+    );
+  }
   return (
-    <FieldRow
-      label={field.label}
-      hint={field.hint}
-      error={error}
-      htmlFor={ids.control}
-      hintId={ids.hint}
-      errorId={ids.error}
-      block={block}
-    >
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label htmlFor={ids.control} className="block text-sm font-semibold text-ink">
+        {field.label}
+      </label>
       {children}
-    </FieldRow>
+      {field.hint && (
+        <p id={ids.hint} className="max-w-[72ch] text-[12.5px] leading-normal text-ink-3">
+          {field.hint}
+        </p>
+      )}
+      {error && (
+        <p id={ids.error} className="text-[13px] leading-normal text-bad">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-// tino-ui 2.14.0 (273b2ce). Không sửa tay: chạy sync
+// tino-ui 2.15.0 (5884dcc). Không sửa tay: chạy sync
 import type { ReactNode } from "react";
 import { useLabels } from "../context/tino-ui-provider";
 import { cx, type Tone } from "./utils";
@@ -30,9 +30,10 @@ export interface MeterProps {
   className?: string;
 }
 
-/** Thanh tiến độ %: mặc định từ 80% đổi warn-bar, từ 90% đổi bad-dot; bật `invert` cho nghĩa "đầy là tốt" hoặc cố định `tone`. */
+/** Thanh tiến độ %: bằng 0 không vẽ phần màu, giữ sàn 2% khi 0 < pct < 2; mặc định từ 80% đổi warn-bar, từ 90% đổi bad-dot; bật `invert` cho nghĩa "đầy là tốt" hoặc cố định `tone`. */
 export function Meter({ label, ariaLabel, value, pct, invert, tone, className }: MeterProps) {
   const clamped = Math.min(100, Math.max(0, pct));
+  const fillWidth = clamped <= 0 ? 0 : Math.max(2, clamped);
   return (
     <div className={cx("grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 text-[13.5px]", className)}>
       {label && <span className="text-ink-2">{label}</span>}
@@ -45,10 +46,12 @@ export function Meter({ label, ariaLabel, value, pct, invert, tone, className }:
         aria-label={ariaLabel ?? label}
         className="col-span-full h-1.5 overflow-hidden rounded-full bg-panel-3"
       >
-        <i
-          className={cx("block h-full rounded-[inherit]", barColor(pct, invert, tone))}
-          style={{ width: `${Math.min(100, Math.max(2, pct))}%` }}
-        />
+        {fillWidth > 0 && (
+          <i
+            className={cx("block h-full rounded-[inherit]", barColor(pct, invert, tone))}
+            style={{ width: `${fillWidth}%` }}
+          />
+        )}
       </span>
     </div>
   );
