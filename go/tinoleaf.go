@@ -34,18 +34,39 @@ func Assets() fs.FS {
 }
 
 // Package installs Tinoleaf in a Laravel application: list it in laravel.Options.Packages.
-type Package struct{}
-
-// New returns the Tinoleaf package.
-func New() *Package {
-	return &Package{}
+type Package struct {
+	panels []AnyPanel
 }
 
-// Register installs the package: it serves the renderer bundle under /vendor/tinoleaf/.
+// AnyPanel is a panel for any user type, as New takes it. Only *Panel implements it.
+type AnyPanel interface {
+	panelPath() string
+	register(app *laravel.Registrar) error
+}
+
+// New returns the Tinoleaf package serving panels. With no panel it serves only the renderer bundle, so an
+// application can install Tinoleaf before declaring its first panel.
+func New(panels ...AnyPanel) *Package {
+	return &Package{panels: panels}
+}
+
+// Register installs the package: it checks every panel (a mistake stops the application with a message
+// saying how to fix it), serves the renderer bundle under /vendor/tinoleaf/ and each panel under its
+// path. The framework may call it more than once; each call starts from the declarations again.
 func (p *Package) Register(app *laravel.Registrar) error {
 	files := Assets()
 	if err := checkRendererSchema(files); err != nil {
 		return err
+	}
+	paths := map[string]bool{}
+	for _, panel := range p.panels {
+		if paths[panel.panelPath()] {
+			return fmt.Errorf("Tinoleaf: two panels use the path `%s`.", panel.panelPath())
+		}
+		paths[panel.panelPath()] = true
+		if err := panel.register(app); err != nil {
+			return err
+		}
 	}
 	app.Assets(AssetNamespace, files)
 	return nil
