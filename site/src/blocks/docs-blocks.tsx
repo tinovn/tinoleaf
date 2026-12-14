@@ -24,6 +24,7 @@ import { siteText } from "../content/site-text";
 import { useSiteEnv } from "../env";
 import { ProductsPreview } from "./preview-products";
 import { CodeSample, Rich } from "./site-parts";
+import { StackTabs } from "./stack-tabs";
 
 function Preview({ kind }: { kind: Extract<Block, { kind: "preview" }>["preview"] }) {
   const { lang } = useSiteEnv();
@@ -177,6 +178,17 @@ export function DocBlock({ block }: { block: Block }) {
       );
     case "code":
       return <CodeSample code={block.code} lang={block.lang} file={block.file} />;
+    case "tabs":
+      return (
+        <StackTabs
+          rust={block.rust.map((child, i) => (
+            <DocBlock key={`rust-${i}`} block={child} />
+          ))}
+          go={block.go.map((child, i) => (
+            <DocBlock key={`go-${i}`} block={child} />
+          ))}
+        />
+      );
     case "callout":
       return <Callout tone={block.tone} title={<Rich text={block.text[lang]} />} />;
     case "table":
