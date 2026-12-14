@@ -57,6 +57,9 @@ test("sign-in page passes axe in light and dark themes at 1440 and 390", async (
   await page.getByRole("button", { name: "Đổi giao diện sáng / tối" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expectNoViolations(page, "đăng nhập 390 tối");
+  // The pointer still rests on the theme button at the right edge: its tooltip is showing.
+  await page.getByRole("button", { name: "Đổi giao diện sáng / tối" }).hover();
+  await expectNoSideScroll(page, "đăng nhập 390px, tooltip nút sáng/tối đang hiện");
 });
 
 test.describe.serial("signed-in locale, theme, narrow screen, and sign-out", () => {
