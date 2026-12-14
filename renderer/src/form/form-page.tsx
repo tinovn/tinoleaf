@@ -158,7 +158,9 @@ function FormBody({ page, form, resource, record }: FormBodyProps) {
 
   const main = form.sections.filter((s) => !s.aside);
   const side = form.sections.filter((s) => s.aside);
-  const last = main.at(-1) ?? side.at(-1);
+  // SaveBar closes the last card in reading order: the right column on wide screens (as in the design), the end
+  // of the page once the columns stack (≤ 1100 px), so no field sits below the save button.
+  const last = side.at(-1) ?? main.at(-1);
   const banner = state.banner ? bannerText(state.banner, t) : null;
 
   const saveBar = (
