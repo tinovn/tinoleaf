@@ -10,7 +10,7 @@ import { FEATURES, siteText } from "../../content/site-text";
 import { useSiteEnv } from "../../env";
 
 const SECTION = "px-[clamp(16px,4vw,40px)] py-[clamp(48px,7vw,80px)]";
-const INNER = "mx-auto max-w-[1240px]";
+const INNER = "w-full";
 const H2 = "text-[clamp(28px,3.4vw,40px)] leading-[1.1] font-bold tracking-[-0.035em] text-balance";
 
 /** The table of the Shop's product resource, from examples/shop. */
@@ -69,7 +69,7 @@ export function SiteHome() {
                     {s.navQuick}
                   </LinkButton>
                 </div>
-                <div className="mt-5 flex w-full max-w-[440px] items-center gap-3 rounded-[14px] bg-adm py-2 pr-2 pl-4">
+                <div className="mt-5 flex w-full max-w-[72ch] items-center gap-3 rounded-[14px] bg-adm py-2 pr-2 pl-4">
                   <span className="sr-only">{s.install}</span>
                   <code className="min-w-0 flex-1 font-mono text-sm break-words text-code-ink">
                     <span aria-hidden="true" className="mr-2 text-neon">
@@ -105,12 +105,12 @@ export function SiteHome() {
               {s.featTitle}
             </h2>
             <p className="mt-3 max-w-[60ch] text-base leading-relaxed text-ink-2">{s.featSub}</p>
-            <ul className="mt-8 grid grid-cols-3 gap-4 max-lg:grid-cols-2 max-md:grid-cols-1">
+            <ul className="mt-8 grid grid-cols-3 items-stretch gap-5 max-lg:grid-cols-2 max-md:grid-cols-1">
               {FEATURES.map((f) => (
-                <li key={f.icon} className="rounded-card bg-panel p-5 shadow-card max-sm:p-4">
+                <li key={f.icon} className="flex flex-col rounded-card bg-panel p-5 shadow-card max-sm:p-4">
                   <IconTile icon={f.icon} hue={f.hue} size={42} />
                   <h3 className="mt-4 text-[15px] font-semibold">{f[lang][0]}</h3>
-                  <p className="mt-1 text-sm leading-relaxed text-ink-3">{f[lang][1]}</p>
+                  <p className="mt-1 max-w-[72ch] text-sm leading-relaxed text-ink-3">{f[lang][1]}</p>
                 </li>
               ))}
             </ul>
@@ -150,7 +150,7 @@ export function SiteHome() {
                 <p className="text-[clamp(24px,3vw,34px)] leading-[1.1] font-bold tracking-[-0.03em]">
                   {s.ctaTitle}
                 </p>
-                <p className="mt-2.5 text-base leading-relaxed text-adm-text">{s.ctaText}</p>
+                <p className="mt-2.5 max-w-[72ch] text-base leading-relaxed text-adm-text">{s.ctaText}</p>
               </div>
               <div className="relative flex flex-wrap gap-3">
                 <LinkButton href={href.docs("quickstart")} size="lg">

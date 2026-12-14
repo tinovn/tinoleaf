@@ -31,7 +31,7 @@ export function SiteDocs({ slug }: { slug: string }) {
   return (
     <div className="min-h-dvh bg-panel font-sans text-ink">
       <SiteHeader current="docs" />
-      <div className="mx-auto grid max-w-[1440px] gap-10 px-[clamp(16px,4vw,40px)] lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_200px]">
+      <div className="grid w-full gap-10 px-[clamp(16px,4vw,40px)] lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_220px]">
         <nav
           aria-label={s.docsNav}
           className="sticky top-16 max-h-[calc(100dvh-64px)] overflow-y-auto border-r border-line py-8 pr-4 max-lg:hidden"
@@ -68,7 +68,7 @@ export function SiteDocs({ slug }: { slug: string }) {
         </nav>
 
         <main className="min-w-0 py-8 lg:py-10">
-          <div className="mx-auto max-w-[780px]">
+          <div className="min-w-0">
             <Note className="mb-5">{s.previewNotice}</Note>
             <label className="mb-6 block lg:hidden">
               <span className="mb-1.5 block text-[13px] font-semibold text-ink-3">{s.docsPick}</span>
@@ -87,7 +87,7 @@ export function SiteDocs({ slug }: { slug: string }) {
             <h1 className="mt-1.5 text-[clamp(30px,4vw,40px)] leading-[1.08] font-extrabold tracking-[-0.035em]">
               {page.title[lang]}
             </h1>
-            <p className="mt-3 text-[17px] leading-relaxed text-ink-2">
+            <p className="mt-3 max-w-[72ch] text-[17px] leading-relaxed text-ink-2">
               <Rich text={page.lead[lang]} />
             </p>
             <div className="mt-8 flex flex-col gap-5">

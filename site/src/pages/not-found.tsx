@@ -11,7 +11,7 @@ export function SiteNotFound() {
   return (
     <div className="flex min-h-dvh flex-col bg-panel font-sans text-ink">
       <SiteHeader current="none" />
-      <main className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col items-center justify-center px-[clamp(16px,4vw,40px)] py-20 text-center">
+      <main className="flex w-full flex-1 flex-col items-center justify-center px-[clamp(16px,4vw,40px)] py-20 text-center">
         <IconTile icon="doc" hue="green" size={52} />
         <p className="mt-5 font-mono text-[13px] font-semibold tracking-[0.06em] text-brand-ink tabular-nums">
           404

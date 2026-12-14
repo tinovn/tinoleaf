@@ -7,6 +7,7 @@ import {
   Collapsible,
   ConfirmDialog,
   FieldRow,
+  FormGrid,
   IconTile,
   ItemCard,
   Kpi,
@@ -58,24 +59,29 @@ function Preview({ kind }: { kind: Extract<Block, { kind: "preview" }>["preview"
   }
   if (kind === "form") {
     return (
-      <Card flush>
-        <div className="px-5 pb-1 max-sm:px-4">
-          <FieldRow label={en ? "Price" : "Giá bán"}>
+      <Card>
+        <FormGrid>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <label htmlFor="docs-preview-price" className="text-sm font-semibold text-ink">
+              {en ? "Price" : "Giá bán"}
+            </label>
             <TextInput
-              aria-label={en ? "Price" : "Giá bán"}
+              id="docs-preview-price"
               unit={en ? "₫" : "đ"}
               defaultValue={en ? "390,000" : "390.000"}
               inputMode="numeric"
             />
-          </FieldRow>
-          <FieldRow label={en ? "Visible in the shop" : "Hiện trên cửa hàng"}>
-            <Switch
-              checked={visible}
-              onChange={setVisible}
-              label={en ? "Visible in the shop" : "Hiện trên cửa hàng"}
-            />
-          </FieldRow>
-        </div>
+          </div>
+          <div className="flex items-end">
+            <FieldRow label={en ? "Visible in the shop" : "Hiện trên cửa hàng"} className="w-full border-t-0! py-2!">
+              <Switch
+                checked={visible}
+                onChange={setVisible}
+                label={en ? "Visible in the shop" : "Hiện trên cửa hàng"}
+              />
+            </FieldRow>
+          </div>
+        </FormGrid>
       </Card>
     );
   }
@@ -138,7 +144,7 @@ export function DocBlock({ block }: { block: Block }) {
   switch (block.kind) {
     case "p":
       return (
-        <p className="text-base leading-[1.75] text-ink-2">
+        <p className="max-w-[72ch] text-base leading-[1.75] text-ink-2">
           <Rich text={block.text[lang]} />
         </p>
       );
@@ -153,7 +159,7 @@ export function DocBlock({ block }: { block: Block }) {
       );
     case "list":
       return (
-        <ul className="list-disc space-y-2 pl-5 text-base leading-relaxed text-ink-2 marker:text-ink-3">
+        <ul className="max-w-[72ch] list-disc space-y-2 pl-5 text-base leading-relaxed text-ink-2 marker:text-ink-3">
           {block.items.map((x, i) => (
             <li key={i}>
               <Rich text={x[lang]} />
@@ -163,7 +169,7 @@ export function DocBlock({ block }: { block: Block }) {
       );
     case "steps":
       return (
-        <ol className="space-y-3">
+        <ol className="max-w-[72ch] space-y-3">
           {block.items.map((x, i) => (
             <li key={i} className="flex gap-3 text-base leading-relaxed text-ink-2">
               <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-100 text-[13px] font-semibold text-brand-ink tabular-nums">
@@ -225,7 +231,7 @@ export function DocBlock({ block }: { block: Block }) {
       );
     case "cards":
       return (
-        <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
+        <div className="grid grid-cols-2 items-stretch gap-4 max-sm:grid-cols-1">
           {block.items.map((c) => (
             <ItemCard
               key={c.slug}
@@ -240,12 +246,12 @@ export function DocBlock({ block }: { block: Block }) {
       );
     case "feature":
       return (
-        <ul className="grid grid-cols-3 gap-4 max-md:grid-cols-1">
+        <ul className="grid grid-cols-3 items-stretch gap-4 max-md:grid-cols-1">
           {block.items.map((f) => (
             <li key={f.icon} className="rounded-card bg-panel-2 p-4">
               <IconTile icon={f.icon} hue="green" size={36} />
               <b className="mt-3 block text-[15px] font-semibold">{f.title[lang]}</b>
-              <span className="mt-1 block text-[13.5px] leading-relaxed text-ink-3">{f.desc[lang]}</span>
+              <span className="mt-1 block max-w-[72ch] text-[13.5px] leading-relaxed text-ink-3">{f.desc[lang]}</span>
             </li>
           ))}
         </ul>
@@ -255,7 +261,7 @@ export function DocBlock({ block }: { block: Block }) {
         <div className="space-y-2">
           {block.items.map((f, i) => (
             <Collapsible key={i} title={f.q[lang]}>
-              <p className="text-[15px] leading-relaxed text-ink-2">
+              <p className="max-w-[72ch] text-[15px] leading-relaxed text-ink-2">
                 <Rich text={f.a[lang]} />
               </p>
             </Collapsible>

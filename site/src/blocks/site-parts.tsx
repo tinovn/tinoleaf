@@ -121,33 +121,35 @@ export function LiveDemoCard({ className }: { className?: string }) {
   const s = siteText(useLang());
   return (
     <div className={cx("rounded-card border border-line bg-panel p-6 shadow-card max-sm:p-4", className)}>
-      <div className="flex flex-wrap gap-3">
-        <LinkButton
-          href={DEMO_RUST_URL}
-          size="lg"
-          icon={<ArrowRight aria-hidden="true" className="size-[18px]" strokeWidth={2} />}
-        >
-          {s.demoRust}
-        </LinkButton>
-        <LinkButton
-          href={DEMO_GO_URL}
-          kind="secondary"
-          size="lg"
-          icon={<ArrowRight aria-hidden="true" className="size-[18px]" strokeWidth={2} />}
-        >
-          {s.demoGo}
-        </LinkButton>
-      </div>
-      <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-ctl bg-panel-2 px-4 py-3 text-sm text-ink-2">
-        <div className="inline-flex items-center gap-2">
-          <span>{s.demoAccountLabel}:</span>
-          <code className="font-mono font-semibold text-ink">{DEMO_EMAIL}</code>
-          <CopyButton text={DEMO_EMAIL} label={s.demoCopyEmail} />
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap gap-3">
+          <LinkButton
+            href={DEMO_RUST_URL}
+            size="lg"
+            icon={<ArrowRight aria-hidden="true" className="size-[18px]" strokeWidth={2} />}
+          >
+            {s.demoRust}
+          </LinkButton>
+          <LinkButton
+            href={DEMO_GO_URL}
+            kind="secondary"
+            size="lg"
+            icon={<ArrowRight aria-hidden="true" className="size-[18px]" strokeWidth={2} />}
+          >
+            {s.demoGo}
+          </LinkButton>
         </div>
-        <div className="inline-flex items-center gap-2">
-          <span>{s.demoPasswordLabel}:</span>
-          <code className="font-mono font-semibold text-ink">{DEMO_PASSWORD}</code>
-          <CopyButton text={DEMO_PASSWORD} label={s.demoCopyPassword} />
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-ctl bg-panel-2 px-4 py-3 text-sm text-ink-2">
+          <div className="inline-flex items-center gap-2">
+            <span>{s.demoAccountLabel}:</span>
+            <code className="font-mono font-semibold text-ink">{DEMO_EMAIL}</code>
+            <CopyButton text={DEMO_EMAIL} label={s.demoCopyEmail} />
+          </div>
+          <div className="inline-flex items-center gap-2">
+            <span>{s.demoPasswordLabel}:</span>
+            <code className="font-mono font-semibold text-ink">{DEMO_PASSWORD}</code>
+            <CopyButton text={DEMO_PASSWORD} label={s.demoCopyPassword} />
+          </div>
         </div>
       </div>
       <Note className="mt-4">
@@ -186,7 +188,7 @@ export function SiteHeader({ current }: { current: "home" | "docs" | "none" }) {
     ));
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-panel">
-      <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-3 px-[clamp(16px,4vw,40px)]">
+      <div className="flex h-16 w-full items-center gap-3 px-[clamp(16px,4vw,40px)]">
         <IconButton
           label={s.menu}
           aria-expanded={open}
@@ -231,7 +233,7 @@ export function SiteFooter() {
   const s = siteText(lang);
   return (
     <footer className="border-t border-line">
-      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-6 gap-y-3 px-[clamp(16px,4vw,40px)] py-6 text-[13.5px] text-ink-3">
+      <div className="flex w-full flex-wrap items-center gap-x-6 gap-y-3 px-[clamp(16px,4vw,40px)] py-6 text-[13.5px] text-ink-3">
         <span>
           Tinoleaf · MIT · {s.by}
         </span>
