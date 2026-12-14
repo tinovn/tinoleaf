@@ -1,0 +1,11 @@
+package admin_test
+
+import (
+	"testing"
+
+	"example.com/shop/tests"
+)
+
+func TestTheAdminPanelBootsAndAsksForASignIn(t *testing.T) {
+	tests.New(t).GetJSON("/quan-tri" + "/_me").AssertUnauthorized()
+}

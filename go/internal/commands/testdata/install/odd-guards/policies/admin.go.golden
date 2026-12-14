@@ -1,0 +1,24 @@
+// Package policies decides who may use the admin panel and what they may do with each model. Nothing comes from environment variables: access lives in code.
+package policies
+
+import (
+	"context"
+	"slices"
+
+	"go.laravel.com/auth"
+
+	"example.com/shop/models"
+)
+
+// AdminEmails TODO(tinoleaf): emails that may use the panel. Empty: nobody may.
+var AdminEmails = []string{}
+
+// ViewPanel: users listed in AdminEmails may use the panel.
+func ViewPanel(_ context.Context, user *models.User) error {
+	return auth.Allow(slices.Contains(AdminEmails, user.Email))
+}
+
+// LoginGuard: refuses accounts that are with an unverified email. Tinoleaf asks at sign-in and on every request.
+func LoginGuard(user *models.User) bool {
+	return user.EmailVerifiedAt != nil
+}

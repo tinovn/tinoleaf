@@ -105,10 +105,10 @@ type guard struct {
 }
 
 var (
-	locked    = [2]string{"bị khoá", "locked"}
-	banned    = [2]string{"bị cấm hoặc tạm ngưng", "banned or suspended"}
-	inactive  = [2]string{"không hoạt động", "inactive"}
-	twoFactor = [2]string{"đã bật 2FA (Tinoleaf 0.1 chưa có bước 2FA)", "with 2FA (Tinoleaf 0.1 has no 2FA step)"}
+	locked     = [2]string{"bị khoá", "locked"}
+	banned     = [2]string{"bị cấm hoặc tạm ngưng", "banned or suspended"}
+	inactive   = [2]string{"không hoạt động", "inactive"}
+	twoFactor  = [2]string{"đã bật 2FA (Tinoleaf 0.1 chưa có bước 2FA)", "with 2FA (Tinoleaf 0.1 has no 2FA step)"}
 	unverified = [2]string{"chưa xác minh email", "with an unverified email"}
 
 	not    = func(f string) string { return "!user." + f }
@@ -151,7 +151,8 @@ func installFiles(path, appName, module string, user *modelparse.Model, lang Lan
 
 	policy := map[string]any{
 		"Module": module,
-		"Header": lang.pick("Không đọc biến môi trường: quyền nằm trong mã.", "Nothing comes from environment variables: access lives in code."),
+		"Header": lang.pick("quyết định ai được vào panel quản trị và được làm gì với từng model. Không đọc biến môi trường: quyền nằm trong mã.",
+			"decides who may use the admin panel and what they may do with each model. Nothing comes from environment variables: access lives in code."),
 	}
 	admin, hasAdmin := field("is_admin")
 	email, hasEmail := field("email")
@@ -224,8 +225,9 @@ func installFiles(path, appName, module string, user *modelparse.Model, lang Lan
 	}
 	if out.panel, err = render("admin_panel.go.tmpl", map[string]any{
 		"Module": module, "ID": strings.ReplaceAll(path[1:], "/", "-"), "Path": path, "Brand": appName,
-		"Header": lang.pick("Tinoleaf vẽ từ các khai báo này. Thêm resource bằng make:tinoleaf-resource.", "Tinoleaf draws it from these declarations. Add resources with make:tinoleaf-resource."),
-		"Doc":    lang.pick("là panel quản trị ở "+path+".", "is the admin panel at "+path+"."),
+		"Header": lang.pick("là panel quản trị: Tinoleaf vẽ từ các khai báo này. Thêm resource bằng make:tinoleaf-resource.",
+			"is the admin panel: Tinoleaf draws it from these declarations. Add resources with make:tinoleaf-resource."),
+		"Doc": lang.pick("là panel quản trị ở "+path+".", "is the admin panel at "+path+"."),
 	}); err != nil {
 		return out, err
 	}

@@ -1,0 +1,19 @@
+// Package admin is the admin panel: Tinoleaf draws it from these declarations. Add resources with make:tinoleaf-resource.
+package admin
+
+import (
+	tinoleaf "github.com/tinovn/tinoleaf/go"
+
+	"example.com/shop/models"
+	"example.com/shop/policies"
+)
+
+// Panel is the admin panel at /quan-tri.
+func Panel() *tinoleaf.Panel[models.User] {
+	return tinoleaf.NewPanel[models.User]("quan-tri").
+		Path("/quan-tri").
+		Brand("Tiệm \"Lá\"").
+		Locale(tinoleaf.Vi).
+		Access(policies.ViewPanel).
+		LoginGuard(policies.LoginGuard)
+}
