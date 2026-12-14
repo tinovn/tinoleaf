@@ -26,7 +26,7 @@ import (
 )
 
 func Options() laravel.Options {
-	return laravel.Options{
+	opts := laravel.Options{
 		Routes: laravel.Routes{
 			Web:      routes.Web,
 			API:      routes.API,
@@ -61,6 +61,19 @@ func Options() laravel.Options {
 		Packages: []laravel.Package{tinoleaf.New(admin.Panel())},
 		// docs:end
 	}
+	// Apply ADMIN_PATH and ASSET_PREFIX from env (including laraveltest.Env) without modifying
+	// the docs:start panel or provider-registration snippets extracted by site/.
+	panel := admin.Panel()
+	opts.Configure = func(_ *config.Config, env *config.Env) {
+		if path := env.String("ADMIN_PATH", ""); path != "" {
+			panel.Path(path)
+		}
+		if prefix := env.String("ASSET_PREFIX", ""); prefix != "" {
+			panel.AssetPrefix(prefix)
+		}
+	}
+	opts.Packages = []laravel.Package{tinoleaf.New(panel)}
+	return opts
 }
 
 func share(r *web.Request) (inertia.Props, error) {

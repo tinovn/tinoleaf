@@ -49,8 +49,14 @@ impl<R: Renderer> TinoleafServiceProvider<R> {
 
     /// Adds the panel that `make` builds; it is built once when the app registers its services.
     #[must_use]
-    pub fn panel<U: Authenticatable + Serialize>(mut self, make: fn() -> Panel<U>) -> Self {
-        self.panels.push(Box::new(make));
+    pub fn panel<U: Authenticatable + Serialize>(
+        mut self,
+        make: impl Fn() -> Panel<U> + Send + Sync + 'static,
+    ) -> Self {
+        self.panels.push(Box::new(PanelFactory {
+            make,
+            user: PhantomData,
+        }));
         self
     }
 }
@@ -118,15 +124,24 @@ trait PanelEntry: Send + Sync {
     fn check(&self) -> (String, TypeId, Result<(), crate::PanelError>);
 }
 
-impl<U: Authenticatable + Serialize> PanelEntry for fn() -> Panel<U> {
+struct PanelFactory<U, F> {
+    make: F,
+    user: PhantomData<fn() -> U>,
+}
+
+impl<U, F> PanelEntry for PanelFactory<U, F>
+where
+    U: Authenticatable + Serialize,
+    F: Fn() -> Panel<U> + Send + Sync + 'static,
+{
     fn register(&self, app: &mut Registrar) {
-        let panel = self();
+        let panel = (self.make)();
         crate::http::register::<U>(app, panel.path.clone());
         app.instance(panel);
     }
 
     fn check(&self) -> (String, TypeId, Result<(), crate::PanelError>) {
-        let panel = self();
+        let panel = (self.make)();
         (panel.path.clone(), TypeId::of::<U>(), panel.check())
     }
 }
