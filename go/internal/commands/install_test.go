@@ -119,3 +119,16 @@ func TestWriteNewNeverOverwrites(t *testing.T) {
 		t.Errorf("the link's target was created")
 	}
 }
+
+func TestThePolicyRefusesEverything(t *testing.T) {
+	for _, lang := range []Lang{Vi, En} {
+		got, err := policyFile("example.com/shop", "OrderItem", lang)
+		if err != nil {
+			t.Fatal(err)
+		}
+		golden(t, "policy/order_item_"+string(lang)+".go.golden", got)
+		if n := strings.Count(got, "return auth.Allow(false)"); n != 5 || strings.Contains(got, "auth.Allow(true)") {
+			t.Errorf("%s: %d refusals", lang, n)
+		}
+	}
+}

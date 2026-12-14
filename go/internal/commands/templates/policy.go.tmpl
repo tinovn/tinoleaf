@@ -1,0 +1,48 @@
+{{define "policy.go.tmpl"}}package policies
+
+// {{.Header}}
+
+import (
+	"context"
+
+	"go.laravel.com/auth"
+
+	"{{.Module}}/models"
+)
+
+// {{.Model}}ViewAny: {{.ViewAny}}
+func {{.Model}}ViewAny(_ context.Context, _ *models.User) error {
+	// {{.Todo}}
+	return auth.Allow(false)
+}
+
+// {{.Model}}View: {{.View}}
+func {{.Model}}View(_ *models.{{.Model}}) auth.Ability[models.User] {
+	return func(_ context.Context, _ *models.User) error {
+		// {{.Todo}}
+		return auth.Allow(false)
+	}
+}
+
+// {{.Model}}Create: {{.Create}}
+func {{.Model}}Create(_ context.Context, _ *models.User) error {
+	// {{.Todo}}
+	return auth.Allow(false)
+}
+
+// {{.Model}}Update: {{.Update}}
+func {{.Model}}Update(_ *models.{{.Model}}) auth.Ability[models.User] {
+	return func(_ context.Context, _ *models.User) error {
+		// {{.Todo}}
+		return auth.Allow(false)
+	}
+}
+
+// {{.Model}}Delete: {{.Delete}}
+func {{.Model}}Delete(_ *models.{{.Model}}) auth.Ability[models.User] {
+	return func(_ context.Context, _ *models.User) error {
+		// {{.Todo}}
+		return auth.Allow(false)
+	}
+}
+{{end}}
