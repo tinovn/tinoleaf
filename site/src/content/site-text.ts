@@ -3,8 +3,8 @@ import type { Hue } from "@tino/ui";
 import type { Lang } from "../i18n";
 import { INSTALL } from "./docs-data";
 
-export const DEMO_RUST_URL = "https://rust.tinoleaf.tino.page/admin";
-export const DEMO_GO_URL = "https://go.tinoleaf.tino.page/admin";
+export const DEMO_RUST_URL = "/rust/admin";
+export const DEMO_GO_URL = "/go/admin";
 export const DEMO_EMAIL = "admin@example.com";
 export const DEMO_PASSWORD = "tinoleaf-demo-2026";
 

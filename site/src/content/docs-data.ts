@@ -374,6 +374,13 @@ export const DOCS: DocPage[] = [
         [t("Method", "Hàm"), t("What it sets", "Đặt gì")],
         [same("`make(id)`"), t("The panel's id; one panel per user type", "Id của panel; mỗi kiểu người dùng một panel")],
         [same("`path`"), t("Where it lives, such as `/admin`", "Đường dẫn, ví dụ `/admin`")],
+        [
+          same("`asset_prefix`"),
+          t(
+            "Optional subpath prepended to `/vendor/tinoleaf/` asset URLs in the HTML shell when a reverse proxy strips it (Go: `AssetPrefix`)",
+            "Tiền tố tuỳ chọn ghép vào URL `/vendor/tinoleaf/` trong khung HTML khi reverse proxy bỏ nó đi (Go: `AssetPrefix`)",
+          ),
+        ],
         [same("`brand`"), t("Name in the menu and the page title", "Tên trên menu và tiêu đề trang")],
         [
           same("`logo_url`"),
@@ -393,6 +400,31 @@ export const DOCS: DocPage[] = [
       p(
         "The panel speaks Vietnamese first and English as well; each user can switch, and the choice is kept in the browser. Money is VND by default: `390.000 đ` in Vietnamese, `₫390,000` in English. Search ignores Vietnamese accents: `banh kem` finds `Bánh kem dâu`.",
         "Panel nói tiếng Việt trước, có tiếng Anh; mỗi người dùng tự đổi được, lựa chọn lưu trong trình duyệt. Tiền mặc định là VND: `390.000 đ` khi tiếng Việt, `₫390,000` khi tiếng Anh. Tìm kiếm bỏ qua dấu tiếng Việt: gõ `banh kem` ra `Bánh kem dâu`.",
+      ),
+      h2("subpath", "Running a panel under a subpath", "Chạy panel dưới đường dẫn con"),
+      p(
+        "To serve a panel under a subpath such as `/rust/admin` or `/go/admin` behind a reverse proxy, set both `path` and `asset_prefix` (in Go: `Path` and `AssetPrefix`). The proxy forwards the panel path unchanged to the application and strips the prefix before forwarding `/vendor/tinoleaf/` asset requests, while the application keeps serving the renderer bundle at `/vendor/tinoleaf/`.",
+        "Để chạy panel dưới đường dẫn con như `/rust/admin` hoặc `/go/admin` sau reverse proxy, đặt cả `path` và `asset_prefix` (ở bản Go là `Path` và `AssetPrefix`). Proxy chuyển nguyên đường dẫn của panel vào ứng dụng và bỏ tiền tố khi chuyển các tệp giao diện tới `/vendor/tinoleaf/`, trong khi ứng dụng vẫn phục vụ bundle ở `/vendor/tinoleaf/`.",
+      ),
+      tabs(
+        [
+          {
+            kind: "code",
+            lang: "rust",
+            code: 'Panel::make("admin")\n    .path("/rust/admin")\n    .asset_prefix("/rust")',
+          },
+        ],
+        [
+          {
+            kind: "code",
+            lang: "go",
+            code: 'tinoleaf.NewPanel[models.User]("admin").\n\tPath("/go/admin").\n\tAssetPrefix("/go")',
+          },
+        ],
+      ),
+      p(
+        "When several applications share one domain, isolate their cookies per subpath with `SESSION_PATH` (for example `/rust` or `/go`) and a distinct `SESSION_COOKIE` name; both Laravel for Rust and Laravel Go scope `XSRF-TOKEN` to `SESSION_PATH` as well.",
+        "Khi nhiều ứng dụng dùng chung một tên miền, tách cookie theo từng đường dẫn con bằng `SESSION_PATH` (ví dụ `/rust` hoặc `/go`) và đặt `SESSION_COOKIE` riêng; cả Laravel for Rust và Laravel Go đều đặt cookie `XSRF-TOKEN` theo `SESSION_PATH`.",
       ),
       h2("checked-at-boot", "Checked at boot", "Kiểm lúc khởi động"),
       p(

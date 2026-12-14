@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- `Panel::asset_prefix` (Rust) and `Panel.AssetPrefix` (Go) to prepend a reverse-proxy subpath prefix (such as `/rust` or `/go`) to `/vendor/tinoleaf/` asset URLs in the HTML shell while keeping content hashes, same-origin CSP `'self'`, and app asset serving at `/vendor/tinoleaf/` (validated at boot; documented in `schema/v1/http-contract.md` §2).
+
 ## [go/v0.1.0] - 2026-12-14
 
 The Laravel Go version (`go/`, module `github.com/tinovn/tinoleaf/go`), same scope as `0.1.0`.
