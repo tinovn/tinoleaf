@@ -24,7 +24,7 @@ async function cakeKey(page: Page): Promise<string> {
 async function productName(context: BrowserContext, key: string): Promise<string> {
   const res = await context.request.get(`/admin/_records/products/${key}`, { headers: JSON_ACCEPT });
   expect(res.status()).toBe(200);
-  return ((await res.json()) as { values: { name: string } }).values.name;
+  return ((await res.json()) as { data: { name: string } }).data.name;
 }
 
 test("the panel page and its JSON carry the security headers", async ({ page }) => {
@@ -65,8 +65,9 @@ test("a save refused for CSRF is not sent again, keeps the typed text and saves 
   const name = page.getByRole("textbox", { name: "Tên" });
   await expect(name).toHaveValue(/Bánh kem dâu/);
 
-  // A real mismatch: a broken XSRF-TOKEN cookie, and no Sec-Fetch-Site header on writes (with it, the framework
-  // lets a same-origin request through without the token).
+  // A real mismatch: a broken XSRF-TOKEN cookie, and writes sent without Sec-Fetch-Site (with it, the framework
+  // lets a same-origin request through without the token). The browser adds that header back on its own, so
+  // writes go out through route.fetch, with the page's cookies and the X-XSRF-TOKEN the renderer computed.
   await context.addCookies([{ name: "XSRF-TOKEN", value: "hong", url: page.url() }]);
   let writes = 0;
   await page.route("**/admin/_records/products/**", async (route) => {
@@ -74,7 +75,7 @@ test("a save refused for CSRF is not sent again, keeps the typed text and saves 
     writes += 1;
     const headers = { ...route.request().headers() };
     delete headers["sec-fetch-site"];
-    await route.continue({ headers });
+    await route.fulfill({ response: await route.fetch({ headers }) });
   });
 
   const typed = "Bánh kem dâu 20 cm (thử phiên)";
