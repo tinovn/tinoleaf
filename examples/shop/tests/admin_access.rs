@@ -110,7 +110,7 @@ async fn an_admin_reads_every_endpoint(app: Application) {
         assert_security_headers(&response);
     }
     let record = app
-        .get(&format!("/admin/_records/products/{}", cake.id))
+        .get(format!("/admin/_records/products/{}", cake.id))
         .acting_as(&admin)
         .await;
     record.assert_status(200);

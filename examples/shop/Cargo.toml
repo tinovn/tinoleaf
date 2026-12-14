@@ -22,3 +22,7 @@ tinoleaf.workspace = true
 tinoleaf-react.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "macros"] }
 tracing.workspace = true
+
+[dev-dependencies]
+# Checks the panel's JSON against schema/v1 in the tests.
+jsonschema.workspace = true

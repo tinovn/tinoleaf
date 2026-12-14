@@ -44,7 +44,10 @@ pub fn assert_schema(definition: &str, response: &TestResponse) {
         .iter_errors(&body)
         .map(|error| format!("{error} at {}", error.instance_path()))
         .collect();
-    assert!(errors.is_empty(), "{definition} does not match schema v1: {errors:#?}\n{body:#}");
+    assert!(
+        errors.is_empty(),
+        "{definition} does not match schema v1: {errors:#?}\n{body:#}"
+    );
 }
 
 /// The headers `schema/v1/http-contract.md` §7 puts on every panel response.
