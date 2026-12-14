@@ -65,19 +65,17 @@ test("a save refused for CSRF is not sent again, keeps the typed text and saves 
   const name = page.getByRole("textbox", { name: "Tên" });
   await expect(name).toHaveValue(/Bánh kem dâu/);
 
-  // A real mismatch: a broken XSRF-TOKEN cookie, and writes sent without Sec-Fetch-Site (with it, the framework
-  // lets a same-origin request through without the token). The browser adds that header back on its own, so
-  // writes go out through route.fetch, with the page's cookies and the X-XSRF-TOKEN the renderer computed.
-  // Same name, host and path as the server's cookie, so it replaces it instead of standing next to it.
-  const xsrf = (await context.cookies()).find((c) => c.name === "XSRF-TOKEN");
-  expect(xsrf, "the server set an XSRF-TOKEN cookie").toBeTruthy();
-  await context.addCookies([{ ...xsrf!, value: "hong" }]);
+  // A real mismatch from the server: the first write goes out with a stale X-XSRF-TOKEN and without
+  // Sec-Fetch-Site (with it, the framework lets a same-origin request through without the token). The browser
+  // adds that header back on its own, so writes go out through route.fetch, with the page's cookies. The renderer
+  // checks _me before each write, which renews the cookie: the second write carries the real token.
   let writes = 0;
   await page.route("**/admin/_records/products/**", async (route) => {
     if (route.request().method() === "GET") return route.continue();
     writes += 1;
     const headers = { ...route.request().headers() };
     delete headers["sec-fetch-site"];
+    if (writes === 1) headers["x-xsrf-token"] = "hong";
     await route.fulfill({ response: await route.fetch({ headers }) });
   });
 
