@@ -60,12 +60,8 @@ describe("create page", () => {
     expect(field("Giá bán, đơn vị đồng")).toHaveProperty("value", "25.000");
     await user.click(screen.getByRole("button", { name: "Tạo sản phẩm" }));
     await waitFor(() => expect(router.current()).toBe("/admin/products/25/edit"));
-    expect(sent("POST", "_records/products")[0]?.body).toEqual({
-      name: "Bánh mì",
-      sku: null,
-      price: 25000,
-      visible: true,
-    });
+    // The empty SKU is left out: the app applies its own default.
+    expect(sent("POST", "_records/products")[0]?.body).toEqual({ name: "Bánh mì", price: 25000, visible: true });
     expect(await screen.findByText("Đã tạo sản phẩm")).toBeTruthy();
   });
 });

@@ -28,7 +28,8 @@ export function initialValues(fields: readonly Field[], record?: RecordData): Va
 }
 
 /**
- * What is sent: only the form's own fields, not disabled ones; empty text becomes null. Editing (`loaded` given):
+ * What is sent: only the form's own fields, not disabled ones; empty text counts as empty. Creating: empty fields
+ * are left out. Editing (`loaded` given), with null for a field emptied:
  * only the fields changed since the record was loaded or last saved — an absent field is kept by the server, so a
  * change someone else made meanwhile to another field is not written back with the old value.
  */
@@ -38,7 +39,11 @@ export function payloadOf(fields: readonly Field[], values: Values, loaded?: Val
     if (f.disabled) continue;
     const value = values[f.name] ?? null;
     if (loaded && value === (loaded[f.name] ?? null)) continue;
-    input[f.name] = typeof value === "string" && isBlank(value) ? null : value;
+    const sent = typeof value === "string" && isBlank(value) ? null : value;
+    // Creating: an empty field is left out, so the app uses its default (http-contract.md: optional = no key).
+    // Editing: null clears the stored value.
+    if (!loaded && sent === null) continue;
+    input[f.name] = sent;
   }
   return input;
 }
