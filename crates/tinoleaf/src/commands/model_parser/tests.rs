@@ -11,7 +11,12 @@ fn field(name: &str, ty: &str) -> FieldInfo {
 }
 
 fn names(source: &str) -> Vec<String> {
-    parse(source, None).unwrap().fields.into_iter().map(|field| field.name).collect()
+    parse(source, None)
+        .unwrap()
+        .fields
+        .into_iter()
+        .map(|field| field.name)
+        .collect()
 }
 
 #[test]
@@ -57,7 +62,10 @@ fn a_product_has_its_columns_kinds_and_category() {
 
 #[test]
 fn has_many_fields_are_not_columns() {
-    assert_eq!(names(include_str!("../fixtures/category.rs")), ["id", "name", "slug", "created_at", "updated_at"]);
+    assert_eq!(
+        names(include_str!("../fixtures/category.rs")),
+        ["id", "name", "slug", "created_at", "updated_at"]
+    );
     assert_eq!(
         names(include_str!("../fixtures/customer.rs")),
         ["id", "name", "email", "phone", "tier", "created_at", "updated_at"]
@@ -83,10 +91,18 @@ fn an_order_has_an_optional_customer_and_an_enum_status() {
 #[test]
 fn serde_skip_and_other_types_are_marked() {
     let user = parse(include_str!("../fixtures/user.rs"), None).unwrap();
-    let skipped: Vec<_> = user.fields.iter().filter(|field| field.serde_skip).map(|field| field.name.as_str()).collect();
+    let skipped: Vec<_> = user
+        .fields
+        .iter()
+        .filter(|field| field.serde_skip)
+        .map(|field| field.name.as_str())
+        .collect();
     assert_eq!(skipped, ["password", "two_factor_secret", "remember_token"]);
     let password = user.fields.iter().find(|field| field.name == "password").unwrap();
-    assert_eq!((password.ty.as_str(), password.kind()), ("PasswordHash", FieldKind::Other));
+    assert_eq!(
+        (password.ty.as_str(), password.kind()),
+        ("PasswordHash", FieldKind::Other)
+    );
 }
 
 #[test]

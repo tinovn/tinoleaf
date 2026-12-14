@@ -13,6 +13,7 @@ publish.workspace = true
 laravel-rust = { workspace = true, features = ["database"] }
 serde.workspace = true
 serde_json.workspace = true
+syn.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]

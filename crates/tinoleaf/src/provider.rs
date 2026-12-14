@@ -57,6 +57,8 @@ impl<R: Renderer> TinoleafServiceProvider<R> {
 
 impl<R: Renderer> ServiceProvider for TinoleafServiceProvider<R> {
     fn register(&self, app: &mut Registrar) {
+        // `tinoleaf:install` and `make:tinoleaf-resource`, even before the app has a panel.
+        app.discover(env!("CARGO_CRATE_NAME"));
         app.routing().assets("tinoleaf", R::assets());
         for panel in &self.panels {
             panel.register(app);

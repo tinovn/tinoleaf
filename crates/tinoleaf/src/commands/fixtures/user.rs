@@ -13,6 +13,7 @@ pub struct User {
     #[serde(skip)]
     pub password: PasswordHash,
     pub is_admin: bool,
+    #[default]
     pub is_locked: bool,
     pub api_token: Option<String>,
     #[serde(skip)]

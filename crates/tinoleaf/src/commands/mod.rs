@@ -52,7 +52,10 @@ pub(crate) fn write_new(
     }
     std::fs::write(&path, contents)?;
     // Templates are already formatted; rustfmt applies the app's own `rustfmt.toml`, if any.
-    let _ = std::process::Command::new("rustfmt").args(["--edition", "2024"]).arg(&path).output();
+    let _ = std::process::Command::new("rustfmt")
+        .args(["--edition", "2024"])
+        .arg(&path)
+        .output();
     console.success(match lang {
         Lang::Vi => format!("Đã tạo {relative}"),
         Lang::En => format!("Created {relative}"),

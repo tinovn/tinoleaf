@@ -129,7 +129,9 @@ fn is_serde_skip(attr: &Attribute) -> bool {
 
 /// `foreign_key = "author_email"` of `#[belongs_to(..)]`.
 fn foreign_key(attrs: &[Attribute]) -> Option<String> {
-    let attr = attrs.iter().find(|attr| attr.path().segments.last().is_some_and(|s| s.ident == "belongs_to"))?;
+    let attr = attrs
+        .iter()
+        .find(|attr| attr.path().segments.last().is_some_and(|s| s.ident == "belongs_to"))?;
     let mut key = None;
     let _ = attr.parse_nested_meta(|meta| {
         let value: syn::LitStr = meta.value()?.parse()?;
@@ -168,7 +170,12 @@ fn generic_argument<'a>(ty: &'a Type, wrapper: &str) -> Option<&'a Type> {
 /// The last segment's name: `crate::models::Category` → `Category`.
 fn type_name(ty: &Type) -> String {
     match ty {
-        Type::Path(path) => path.path.segments.last().map(|s| s.ident.to_string()).unwrap_or_default(),
+        Type::Path(path) => path
+            .path
+            .segments
+            .last()
+            .map(|s| s.ident.to_string())
+            .unwrap_or_default(),
         _ => String::new(),
     }
 }
