@@ -1,0 +1,11 @@
+@import "tailwindcss";
+@import "../../renderer/src/tino-ui/tino.css";
+@import "../../renderer/src/tino-ui/tino-fonts.css";
+
+/* Tailwind v4 classes used by tino-ui and by the site. */
+@source "../../renderer/src/tino-ui";
+@source ".";
+
+body {
+  background: var(--color-canvas);
+}

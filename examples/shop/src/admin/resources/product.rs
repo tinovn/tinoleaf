@@ -34,6 +34,7 @@ impl Resource for ProductResource {
         "Sản phẩm"
     }
 
+    // docs:start product-table
     fn table(table: Table<Product>) -> Table<Product> {
         table
             .column(
@@ -80,7 +81,9 @@ impl Resource for ProductResource {
             .action(DeleteAction)
             .bulk_action(BulkDeleteAction)
     }
+    // docs:end
 
+    // docs:start product-form
     fn form(form: Form<Product>) -> Form<Product> {
         form.section(
             Section::make("Thông tin")
@@ -107,7 +110,9 @@ impl Resource for ProductResource {
                 .field(Toggle::make(Product::is_visible).label("Hiện trên cửa hàng")),
         )
     }
+    // docs:end
 
+    // docs:start product-access
     fn query(_user: &User) -> Builder<Product> {
         // Mọi sản phẩm, cho ai qua được ProductPolicy.
         Product::query()
@@ -132,6 +137,7 @@ impl Resource for ProductResource {
     fn can_delete(user: &User, record: &Product) -> bool {
         ProductPolicy::delete(user, record)
     }
+    // docs:end
 
     async fn create(input: ProductCreateInput) -> laravel::Result<Product> {
         create!(Product { ..input }).await
@@ -148,6 +154,7 @@ impl Resource for ProductResource {
     }
 }
 
+// docs:start product-input
 /// Trường khi tạo: chỉ những trường này được ghi.
 #[laravel::input(fills = Product)]
 #[validate(authenticated)]
@@ -167,6 +174,7 @@ pub struct ProductCreateInput {
     #[validate(max_length(10_000))]
     pub description: Option<String>,
 }
+// docs:end
 
 /// Trường khi sửa: trường không gửi lên thì giữ nguyên.
 #[laravel::input(fills = Product)]

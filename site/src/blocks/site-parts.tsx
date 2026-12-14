@@ -1,0 +1,204 @@
+// Parts shared by Home and Docs: text with `code`, the ink code block with a copy button, links drawn as buttons,
+// the language switch, the site header and footer.
+import { CopyButton, DuoIcon, IconButton, Segmented, cx, FOCUS_RING, useTinoLink } from "@tino/ui";
+import { Menu, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { TinoleafLogo } from "../brand";
+import { siteText } from "../content/site-text";
+import { useSiteEnv } from "../env";
+import { useLang } from "../i18n";
+
+/** Switches the language on the same page. */
+export function LangSwitch({ className }: { className?: string }) {
+  const { lang, setLang } = useSiteEnv();
+  const s = siteText(lang);
+  return (
+    <Segmented
+      label={s.langGroup}
+      value={lang}
+      onChange={setLang}
+      options={[
+        ["vi", "Tiếng Việt"],
+        ["en", "English"],
+      ]}
+      className={className}
+    />
+  );
+}
+
+/** Text with `code`: split into <code> elements, never inserted as HTML. */
+export function Rich({ text }: { text: string }) {
+  return (
+    <>
+      {text.split("`").map((part, i) =>
+        i % 2 === 1 ? (
+          <code key={i} className="rounded-md bg-panel-3 px-1.5 py-0.5 font-mono text-[0.88em] text-ink">
+            {part}
+          </code>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
+
+/** Code block: file name (if any), language and a copy button on top; long lines wrap. */
+export function CodeSample({
+  code,
+  lang,
+  file,
+  className,
+}: {
+  code: string;
+  lang: string;
+  file?: string;
+  className?: string;
+}) {
+  const s = siteText(useLang());
+  return (
+    <figure className={cx("min-w-0 overflow-hidden rounded-card bg-adm text-code-ink", className)}>
+      <figcaption className="flex h-12 items-center gap-3 border-b border-adm-line pr-2.5 pl-4">
+        <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-adm-text">{file ?? ""}</span>
+        <span className="font-mono text-[11.5px] font-semibold tracking-[0.06em] text-adm-text uppercase">
+          {lang}
+        </span>
+        <CopyButton text={code} label={s.copyCode} />
+      </figcaption>
+      {/* Rust keeps its indentation: long lines scroll inside the block (focusable for the keyboard), the page
+          itself never scrolls sideways. */}
+      <pre
+        tabIndex={0}
+        className={cx("overflow-x-auto px-4 py-3.5 font-mono text-[13px] leading-[1.7] whitespace-pre", FOCUS_RING)}
+      >
+        <code>{code}</code>
+      </pre>
+    </figure>
+  );
+}
+
+const LINK_KIND = {
+  primary: "bg-brand-fill text-on-brand shadow-btn hover:bg-brand-fill-hover",
+  secondary: "bg-panel text-ink shadow-ctl hover:text-brand-ink",
+};
+
+/** A link drawn as a button (the design system's Button takes no href). */
+export function LinkButton({
+  href,
+  kind = "primary",
+  size = "md",
+  icon,
+  children,
+}: {
+  href: string;
+  kind?: keyof typeof LINK_KIND;
+  size?: "md" | "lg";
+  icon?: ReactNode;
+  children: ReactNode;
+}) {
+  const { Link } = useTinoLink();
+  return (
+    <Link
+      href={href}
+      className={cx(
+        "inline-flex items-center justify-center gap-2 rounded-ctl font-semibold whitespace-nowrap transition-colors duration-200",
+        size === "lg" ? "h-12 px-5 text-[15px]" : "h-10 px-4 text-sm",
+        LINK_KIND[kind],
+        FOCUS_RING,
+      )}
+    >
+      {icon}
+      {children}
+    </Link>
+  );
+}
+
+export function SiteHeader({ current }: { current: "home" | "docs" | "none" }) {
+  const { lang, theme, toggleTheme, href } = useSiteEnv();
+  const { Link } = useTinoLink();
+  const s = siteText(lang);
+  const dark = theme === "dark";
+  const [open, setOpen] = useState(false);
+  const links: Array<[string, string, boolean]> = [
+    [href.docs(), s.navDocs, current === "docs"],
+    [href.docs("quickstart"), s.navQuick, false],
+  ];
+  const link = (block: boolean) =>
+    links.map(([to, label, on]) => (
+      <Link
+        key={to}
+        href={to}
+        onClick={() => setOpen(false)}
+        aria-current={on ? "page" : undefined}
+        className={cx(
+          "inline-flex h-9 items-center rounded-full px-3 text-sm font-medium whitespace-nowrap text-ink-2 hover:bg-panel-3 hover:text-ink",
+          on && "bg-panel-3 font-semibold text-ink",
+          block && "h-10",
+          FOCUS_RING,
+        )}
+      >
+        {label}
+      </Link>
+    ));
+  return (
+    <header className="sticky top-0 z-40 border-b border-line bg-panel">
+      <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-3 px-[clamp(16px,4vw,40px)]">
+        <IconButton
+          label={s.menu}
+          aria-expanded={open}
+          aria-controls="tl-site-menu"
+          onClick={() => setOpen(!open)}
+          className="lg:hidden"
+        >
+          {open ? <X className="size-5" strokeWidth={2} /> : <Menu className="size-5" strokeWidth={2} />}
+        </IconButton>
+        <Link href={href.home()} onClick={() => setOpen(false)} className={cx("rounded-lg", FOCUS_RING)}>
+          <TinoleafLogo />
+        </Link>
+        <nav aria-label={s.navDocs} className="ml-3 flex gap-1 max-lg:hidden">
+          {link(false)}
+        </nav>
+        <span className="flex-1" />
+        <LangSwitch className="max-md:hidden" />
+        <IconButton label={s.themeToggle} onClick={toggleTheme}>
+          <DuoIcon name={dark ? "sun" : "moon"} className="size-5" />
+        </IconButton>
+        <span className="max-sm:hidden">
+          <LinkButton href={href.docs("installation")}>{s.start}</LinkButton>
+        </span>
+      </div>
+      {open && (
+        <nav
+          id="tl-site-menu"
+          aria-label={s.menu}
+          className="flex flex-col gap-1 border-t border-line px-4 py-3 lg:hidden"
+        >
+          {link(true)}
+          <LangSwitch className="mt-2 self-start md:hidden" />
+        </nav>
+      )}
+    </header>
+  );
+}
+
+export function SiteFooter() {
+  const { lang, href } = useSiteEnv();
+  const { Link } = useTinoLink();
+  const s = siteText(lang);
+  return (
+    <footer className="border-t border-line">
+      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-6 gap-y-3 px-[clamp(16px,4vw,40px)] py-6 text-[13.5px] text-ink-3">
+        <span>
+          Tinoleaf · MIT · {s.by}
+        </span>
+        <span className="flex-1" />
+        <Link href={href.docs()} className={cx("text-ink-2 hover:text-ink", FOCUS_RING)}>
+          {s.navDocs}
+        </Link>
+        <Link href={href.docs("quickstart")} className={cx("text-ink-2 hover:text-ink", FOCUS_RING)}>
+          {s.navQuick}
+        </Link>
+      </div>
+    </footer>
+  );
+}
