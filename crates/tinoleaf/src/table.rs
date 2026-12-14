@@ -129,7 +129,7 @@ impl<M: Model> Table<M> {
 
 /// A table without its model type, as a panel keeps it: the schema plus what the server needs (row keys,
 /// relationships, filters).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub(crate) struct TableSpec {
     pub(crate) schema: schema::Table,
     pub(crate) columns: Vec<ColumnSpec>,

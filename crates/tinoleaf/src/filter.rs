@@ -2,7 +2,10 @@
 
 use std::marker::PhantomData;
 
+use laravel::db::{Condition, IntoExpr};
 use laravel::model::{Column, Model};
+use serde::de::DeserializeOwned;
+use serde_json::Value;
 
 use crate::column::Relation;
 use crate::label::default_label;
@@ -10,17 +13,29 @@ use crate::schema::{self, Choice, FilterDisplay, FilterKind};
 use crate::value::BoolValue;
 
 /// A filter with what the server needs besides its schema.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub(crate) struct FilterSpec {
     pub(crate) schema: schema::Filter,
     /// Choices of a relationship `select` come from this relation, through the related resource.
     pub(crate) relation: Option<Relation>,
+    pub(crate) column: &'static str,
+    /// The condition for a value from the request, read as the column's type and bound; `None` when
+    /// the value does not fit the type.
+    pub(crate) condition: fn(&'static str, &str) -> Option<Condition>,
 }
 
 impl FilterSpec {
     /// The filter of model column `column`, with the default label when none was set.
-    fn new(column: &'static str, label: Option<String>, kind: FilterKind, relation: Option<Relation>) -> Self {
+    fn new(
+        column: &'static str,
+        label: Option<String>,
+        kind: FilterKind,
+        relation: Option<Relation>,
+        condition: fn(&'static str, &str) -> Option<Condition>,
+    ) -> Self {
         Self {
+            column,
+            condition,
             schema: schema::Filter {
                 name: column.to_owned(),
                 label: label.unwrap_or_else(|| default_label(column)),
@@ -57,13 +72,15 @@ pub struct SelectFilter<M> {
     relation: Option<Relation>,
     searchable: bool,
     display: Option<FilterDisplay>,
+    condition: fn(&'static str, &str) -> Option<Condition>,
     model: PhantomData<fn() -> M>,
 }
 
 impl<M: Model> SelectFilter<M> {
     /// Takes the model column the rows are filtered on.
-    pub fn make<T>(column: Column<M, T>) -> Self {
+    pub fn make<T: DeserializeOwned + IntoExpr + 'static>(column: Column<M, T>) -> Self {
         Self {
+            condition: equals::<T>,
             column: column.name(),
             label: None,
             options: None,
@@ -130,7 +147,13 @@ impl<M> From<SelectFilter<M>> for TableFilter<M> {
             searchable: filter.searchable,
             display: filter.display,
         };
-        TableFilter::new(FilterSpec::new(filter.column, filter.label, kind, filter.relation))
+        TableFilter::new(FilterSpec::new(
+            filter.column,
+            filter.label,
+            kind,
+            filter.relation,
+            filter.condition,
+        ))
     }
 }
 
@@ -184,6 +207,15 @@ impl<M> From<TernaryFilter<M>> for TableFilter<M> {
             true_label: filter.true_label,
             false_label: filter.false_label,
         };
-        TableFilter::new(FilterSpec::new(filter.column, filter.label, kind, None))
+        TableFilter::new(FilterSpec::new(filter.column, filter.label, kind, None, equals::<bool>))
     }
+}
+
+/// `column = value`, with the value from the request read as `T`: as text first, then as JSON
+/// (`"3"` for an integer column, `"true"` for a boolean one).
+fn equals<T: DeserializeOwned + IntoExpr>(column: &'static str, raw: &str) -> Option<Condition> {
+    let value = serde_json::from_value::<T>(Value::String(raw.to_owned()))
+        .or_else(|_| serde_json::from_str::<T>(raw))
+        .ok()?;
+    Some(laravel::db::col(column).eq(value))
 }
