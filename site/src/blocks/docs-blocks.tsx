@@ -23,7 +23,7 @@ import { money } from "../content/sample-data";
 import { siteText } from "../content/site-text";
 import { useSiteEnv } from "../env";
 import { ProductsPreview } from "./preview-products";
-import { CodeSample, Rich } from "./site-parts";
+import { CodeSample, LiveDemoCard, Rich } from "./site-parts";
 import { StackTabs } from "./stack-tabs";
 
 function Preview({ kind }: { kind: Extract<Block, { kind: "preview" }>["preview"] }) {
@@ -269,5 +269,7 @@ export function DocBlock({ block }: { block: Block }) {
           <Preview kind={block.preview} />
         </figure>
       );
+    case "demo":
+      return <LiveDemoCard />;
   }
 }
