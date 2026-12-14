@@ -92,3 +92,21 @@ Nhánh `spike/day1` (không merge), starter `laravel/rust` nhánh `0.x` @ `dba6a
   - Không `--generate`: bảng và form trống, input rỗng, `create`/`update` trả `501` kèm TODO.
   - Đã cắt: dựng từ `schema().columns(table)` khi không đọc được tệp model (lệnh báo lỗi, gợi ý bỏ `--generate`); `snake`/`plural` tự viết (framework không có), số nhiều bất quy tắc (`person`) phải sửa tay.
 - Test: đầu ra so với `crates/tinoleaf/tests/generated/` (cập nhật bằng `TINOLEAF_BLESS=1`), chạy lại không đổi tệp nào, và `tests/generated_code.rs` biên dịch chính các tệp đó với model Shop rồi `Panel::check()`. Kiểm trên bản chép `examples/shop` (`cargo check`, `_rows` 403 khi policy chưa sửa) làm ở P7 khi app Shop có đủ model.
+
+## 12. App mẫu Shop (14/12/2026)
+- `examples/shop`: bản chép starter `laravel/rust` 0.x (giữ Inertia, trang Welcome, `/api/version`), thành viên workspace, `publish = false`, SQLite (`database-sqlite`). Thêm vào app: dòng provider trong `src/app.rs`, `src/admin/`, `src/policies/`, lệnh `make:tinoleaf-user` và `shop:demo-users`, model + migration + seeder `Category`, `Product`, `Customer`, `Order`, cột `users.is_admin`. Test `cargo test -p shop` chạy trong `cargo test --workspace` của CI.
+- Resource sinh bằng `make:tinoleaf-resource <Model> --generate` rồi sửa tay theo bảng lệch đã duyệt (`gap-shop-mvp.md` của plan tds-03); policy sinh ra trả `false`, sửa thành `user.is_admin` cho cả năm quyền; mọi endpoint có test với người quản trị (200, kiểm theo `schema/v1`), người dùng thường (đăng nhập qua `_login` ra cùng `422` như sai mật khẩu; `acting_as` ra `403`) và khách (`401`), kèm header bảo mật.
+- Dữ liệu mẫu cố định (không ngẫu nhiên): 6 danh mục, 60 sản phẩm, 150 khách (`@example.vn`, số điện thoại che giữa `09XX *** XXX`), 300 đơn, đơn mới nhất `10482` trước giờ chạy seeder vài phút. Seeder chạy dưới 1 giây trên SQLite.
+- Tổng quan: 4 số (doanh thu tháng, đơn hàng, khách mới, sắp hết hàng) và 5 đơn mới nhất. Tháng tính theo múi giờ của panel (`Asia/Ho_Chi_Minh`): 00:30 ngày 1 giờ Việt Nam thuộc tháng mới. So sánh với **cùng kỳ tháng trước** (ngày 14 so với 14 ngày đầu tháng trước, ngày 31/3 so với cả tháng 2), không với cả tháng trước: so cả tháng thì giữa tháng luôn ra khoảng −50%. Doanh thu chỉ tính đơn `new`, `ship`, `paid`; sắp hết hàng là tồn kho dưới 10.
+- Menu hai nhóm "Bán hàng" (Đơn hàng, Khách hàng) và "Hàng hoá" (Sản phẩm, Danh mục); cạnh "Đơn hàng" là số đơn chờ xử lý (`navigation_badge`).
+- `scripts/run-shop-e2e.sh <cổng>`: SQLite mới trong thư mục tạm (xoá khi dừng), `APP_KEY` mới mỗi lần, `migrate:fresh --seed`, `shop:demo-users` (`admin@example.com`, `admin2@example.com` vào được panel; `user@example.com` không; cùng mật khẩu từ `SHOP_ADMIN_PASSWORD`, ít nhất 12 ký tự; lệnh chỉ chạy ở `local`/`testing`), máy chủ nghe `127.0.0.1:<cổng>`. Đã thử: lên trong khoảng 40 giây kể cả dựng, `/admin/_me` khách `401` đủ header, `user@` `422`, `admin2@` `204`, widget và `_rows` `200`.
+- Dấu đoạn mã cho trang tài liệu: `provider-registration`, `panel`, `admin-policy`, `product-resource`, `product-policy`, `dashboard-widgets`, `products-test`. Đổi id phải báo phiên làm site.
+- Lệch so với bảng lệch đã duyệt, **lead quyết theo uỷ quyền**:
+  | Dòng | Bảng lệch | Shop 0.1.0 | Lý do |
+  |---|---|---|---|
+  | 7, 13 | SKU ở dòng phụ của cột "Sản phẩm"; tìm theo tên hoặc SKU | SKU là cột riêng, chữ đơn cách, ẩn dưới màn `md` | Ô tìm chỉ tìm trên cột khai `searchable`; dòng phụ không tìm được. Giữ được tìm theo SKU |
+  | 22 | Danh mục: cột số sản phẩm (máy chủ đếm), "Hiện" | Chỉ tên và đường dẫn | Crate chưa có cột tổng hợp qua quan hệ; `Category` theo plan không có `is_visible` |
+  | 23 | "3 món" ở dòng phụ cột "Đơn" | Cột số "Số món" có đơn vị "món", ẩn dưới `md` | Dòng phụ lấy nguyên giá trị cột, không có đơn vị |
+  | 28 | Khách: "Số đơn", "Đã chi", "Đơn gần nhất" | Không có | Cột tổng hợp qua quan hệ (đếm, cộng, lớn nhất) để 0.2.0, cùng nhóm cột tính toán của dòng 10 |
+  | 18 | "Mở bán từ" của sản phẩm | Không có | `Product` theo plan không có trường này |
+  Danh mục xoá khi còn sản phẩm trả `409` kèm số sản phẩm (khoá ngoại `restrict`); đường dẫn danh mục chỉ nhận chữ thường ASCII, số và gạch ngang.
