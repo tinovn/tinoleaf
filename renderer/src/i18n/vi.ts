@@ -27,9 +27,10 @@ export const vi = {
   loginFailed: "Không đăng nhập được. Kiểm tra email và mật khẩu rồi thử lại.",
   // Trang danh sách
   listCreate: (singular: string) => `Tạo ${singular}`,
-  listSearch: (columns: string[]) => `Tìm theo ${columns.join(", ")}, không cần dấu`,
+  listSearch: (columns: string[]) => `Tìm ${columns.join(" hoặc ")}`,
   listFilters: (label: string) => `Bộ lọc ${label}`,
   listCaption: (label: string) => `Danh sách ${label}`,
+  listTotal: (count: string, label: string) => `${count} ${label}`,
   listEmptyTitle: (label: string) => `Chưa có ${label}`,
   listNoMatch: "Không có kết quả",
   filterAll: "Tất cả",

@@ -14,6 +14,7 @@ import {
 } from "../../tino-ui";
 import { queryKeys, useApi } from "../../api/queries";
 import { useText } from "../../i18n";
+import { formatNumber } from "../../format";
 import { tableColumns } from "../../nodes/columns";
 import { UnsupportedNode } from "../../nodes/unsupported-node";
 import { pageHref } from "../../router";
@@ -21,6 +22,8 @@ import type { Page, Row, Table } from "../../schema";
 import { ApiErrorView } from "../../states/api-error-view";
 import { ListFilters } from "./list-filters";
 import { PER_PAGE, toRowsParams, useListParams } from "./use-list-params";
+
+const NOTHING: ReadonlySet<string> = new Set();
 
 const lowerFirst = (s: string, locale: string) => s.charAt(0).toLocaleLowerCase(locale) + s.slice(1);
 
@@ -49,9 +52,10 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   }, [lastPage, state, setState]);
 
   const bulkDelete = can.delete && (table.bulk_actions ?? []).some((a) => a.type === "bulk_delete");
-  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  // Selected keys belong to the rows on screen: another page, sort or filter starts with nothing selected.
   const rowsKey = JSON.stringify(params);
-  useEffect(() => setSelected(new Set()), [rowsKey]);
+  const [selection, setSelection] = useState(() => ({ rowsKey, keys: new Set<string>() }));
+  const selected = selection.rowsKey === rowsKey ? selection.keys : NOTHING;
 
   const actions = new Set((table.actions ?? []).map((a) => a.type));
   const editHref = (row: Row) =>
@@ -64,6 +68,9 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   };
 
   const label = lowerFirst(resource.label, locale);
+  // Sub-title: how many records there are; while searching or filtering the table footer gives the count instead.
+  const filtering = state.q.trim() !== "" || Object.keys(state.filters).length > 0;
+  const sub = rows.data && !filtering ? t.listTotal(formatNumber(rows.data.total, locale), label) : undefined;
   const icon = page.navigation.flatMap((g) => g.items).find((i) => i.page === resource.slug)?.icon;
   const createButton = can.create ? (
     <Button
@@ -76,7 +83,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
 
   return (
     <>
-      <PageHeader title={page.page.title} actions={createButton} />
+      <PageHeader title={page.page.title} sub={sub} actions={createButton} />
       <div className="space-y-3">
         {unknown.map((type) => (
           <UnsupportedNode key={type} type={type} where="column" />
@@ -112,7 +119,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
               action={createButton}
             />
           }
-          selection={bulkDelete ? { selected, onChange: setSelected } : undefined}
+          selection={bulkDelete ? { selected, onChange: (keys) => setSelection({ rowsKey, keys }) } : undefined}
           rowHref={editHref}
           rowActions={actions.has("edit") ? rowActions : undefined}
           rowActionsLabel={(row) => t.rowActions(nameOf(row))}
