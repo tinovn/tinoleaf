@@ -149,3 +149,55 @@ func (p *Panel[U]) navigation(r *web.Request, user *U) ([]schema.NavGroup, error
 	}
 	return groups, nil
 }
+
+// rowsOf answers GET {path}/_rows/{resource}.
+func (p *Panel[U]) rowsOf(r *web.Request) *web.Response {
+	return p.withResource(r, func(res resourceRuntime[U], user *U) *web.Response { return res.rows(r, p, user) })
+}
+
+// withResource runs handle for the resource named in the path, 404 when there is none.
+func (p *Panel[U]) withResource(r *web.Request, handle func(res resourceRuntime[U], user *U) *web.Response) *web.Response {
+	res := p.findResource(r.PathValue("resource"))
+	if res == nil {
+		return web.Fail(errNotFound)
+	}
+	return handle(res, auth.User[U](r))
+}
+
+func (p *Panel[U]) storeIn(r *web.Request) *web.Response {
+	return p.withResource(r, func(res resourceRuntime[U], user *U) *web.Response { return res.store(r, p, user) })
+}
+
+func (p *Panel[U]) recordOf(r *web.Request) *web.Response {
+	return p.withResource(r, func(res resourceRuntime[U], user *U) *web.Response {
+		return res.record(r, p, user, r.PathValue("key"))
+	})
+}
+
+func (p *Panel[U]) updateIn(r *web.Request) *web.Response {
+	return p.withResource(r, func(res resourceRuntime[U], user *U) *web.Response {
+		return res.update(r, p, user, r.PathValue("key"))
+	})
+}
+
+func (p *Panel[U]) destroyIn(r *web.Request) *web.Response {
+	return p.withResource(r, func(res resourceRuntime[U], user *U) *web.Response {
+		return res.destroy(r, user, r.PathValue("key"))
+	})
+}
+
+// actionOn answers POST {path}/_action/{resource}/{action}: only bulk_delete in 0.1.0.
+func (p *Panel[U]) actionOn(r *web.Request) *web.Response {
+	return p.withResource(r, func(res resourceRuntime[U], user *U) *web.Response {
+		if r.PathValue("action") != "bulk_delete" {
+			return web.Fail(errNotFound)
+		}
+		return res.bulkDelete(r, p, user)
+	})
+}
+
+func (p *Panel[U]) optionsOf(r *web.Request) *web.Response {
+	return p.withResource(r, func(res resourceRuntime[U], user *U) *web.Response {
+		return res.options(r, p, user, r.PathValue("name"))
+	})
+}

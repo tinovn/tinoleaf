@@ -32,14 +32,14 @@ func allowed[U any](ctx context.Context, user *U, ability auth.Ability[U]) (bool
 func parseKey(t reflect.Type, raw string) (any, bool) {
 	switch t.Kind() {
 	case reflect.String:
-		return raw, true
-	case reflect.Int, reflect.Int32, reflect.Int64:
+		return reflect.ValueOf(raw).Convert(t).Interface(), true
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
 		n, err := strconv.ParseInt(raw, 10, t.Bits())
 		if err != nil || strconv.FormatInt(n, 10) != raw {
 			return nil, false
 		}
 		return reflect.ValueOf(n).Convert(t).Interface(), true
-	case reflect.Uint, reflect.Uint32, reflect.Uint64:
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
 		n, err := strconv.ParseUint(raw, 10, t.Bits())
 		if err != nil || strconv.FormatUint(n, 10) != raw {
 			return nil, false

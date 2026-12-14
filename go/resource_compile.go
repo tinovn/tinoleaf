@@ -6,6 +6,7 @@ import (
 	"reflect"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/web"
 
 	"github.com/tinovn/tinoleaf/go/schema"
 )
@@ -20,6 +21,16 @@ type resourceRuntime[U auth.Authenticatable] interface {
 	// viewable checks a record the user may view (CanViewAny, then Query, then CanView) and returns
 	// what the user may do with it and its title.
 	viewable(ctx context.Context, user *U, key string) (schema.RowCan, string, error)
+	// titles reads the title column of the records with keys, through Query(user).
+	titles(ctx context.Context, user *U, title column, keys []string) (map[string]schema.Scalar, error)
+	rows(r *web.Request, p *Panel[U], user *U) *web.Response
+	record(r *web.Request, p *Panel[U], user *U, key string) *web.Response
+	store(r *web.Request, p *Panel[U], user *U) *web.Response
+	update(r *web.Request, p *Panel[U], user *U, key string) *web.Response
+	destroy(r *web.Request, user *U, key string) *web.Response
+	bulkDelete(r *web.Request, p *Panel[U], user *U) *web.Response
+	options(r *web.Request, p *Panel[U], user *U, name string) *web.Response
+	choices(r *web.Request, user *U, title column, q string) ([]schema.Choice, error)
 }
 
 // resourceMeta is what the panel knows of a resource without its model type.

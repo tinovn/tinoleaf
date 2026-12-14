@@ -65,6 +65,17 @@ var migrations = []db.Migration{
 		})
 	}},
 	{Name: "0002_create_sessions_table", Run: session.CreateTable},
+	{Name: "0005_create_products_table", Run: func(ctx context.Context) error {
+		return schema.Create(ctx, "products", func(t *schema.Blueprint) {
+			t.ID()
+			t.String("name")
+			t.String("sku")
+			t.ForeignID("category_id")
+			t.BigInteger("price")
+			t.Boolean("visible").Default(true)
+			t.Timestamps()
+		})
+	}},
 	{Name: "0004_create_categories_table", Run: func(ctx context.Context) error {
 		return schema.Create(ctx, "categories", func(t *schema.Blueprint) {
 			t.ID()

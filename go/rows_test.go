@@ -1,0 +1,256 @@
+package tinoleaf_test
+
+import (
+	"context"
+	json "encoding/json/v2"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+
+	tinoleaf "github.com/tinovn/tinoleaf/go"
+	"github.com/tinovn/tinoleaf/go/internal/foldsql"
+	tinoschema "github.com/tinovn/tinoleaf/go/schema"
+	_ "github.com/tinovn/tinoleaf/go/sqlitefold"
+)
+
+type Product struct {
+	ID         int64     `json:"id"`
+	Name       string    `json:"name"`
+	SKU        string    `json:"sku"`
+	CategoryID int64     `json:"category_id"`
+	Price      int64     `json:"price"`
+	Visible    bool      `json:"visible"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+type productInput struct {
+	Name       string `json:"name"`
+	CategoryID int64  `json:"category_id"`
+	Price      int64  `json:"price"`
+}
+
+func (f *productInput) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Name, rule.Required), rule.Field(&f.CategoryID, rule.Required))
+}
+
+type productPatch struct {
+	Name       validation.Sometimes[string] `json:"name"`
+	CategoryID validation.Sometimes[int64]  `json:"category_id"`
+	Price      validation.Sometimes[int64]  `json:"price"`
+}
+
+func (f *productPatch) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Name, rule.Required))
+}
+
+func productsResource() *tinoleaf.Resource[Product, User] {
+	return &tinoleaf.Resource[Product, User]{
+		Slug: "products", Icon: tinoschema.IconCube, Label: "sản phẩm", PluralLabel: "Sản phẩm",
+		Table: func(p *Product) *tinoleaf.Table {
+			return tinoleaf.NewTable().
+				Column(tinoleaf.NewTextColumn(&p.Name).Label("Tên").Searchable().Sortable().Description(&p.SKU)).
+				Column(tinoleaf.NewTextColumn(&p.CategoryID).Label("Danh mục").Relationship(func(c *Category) *string { return &c.Name })).
+				Column(tinoleaf.NewMoneyColumn(&p.Price).Label("Giá").Sortable()).
+				Column(tinoleaf.NewToggleColumn(&p.Visible).Label("Hiện")).
+				Filter(tinoleaf.NewSelectFilter(&p.CategoryID).Label("Danh mục").Relationship(func(c *Category) *string { return &c.Name })).
+				Filter(tinoleaf.NewTernaryFilter(&p.Visible).Label("Hiện")).
+				EditAction()
+		},
+		Form: func(p *Product) *tinoleaf.Form {
+			return tinoleaf.NewForm().
+				Field(tinoleaf.NewTextInput(&p.Name).Label("Tên").Required()).
+				Field(tinoleaf.NewSelect(&p.CategoryID).Label("Danh mục").Relationship(func(c *Category) *string { return &c.Name })).
+				Field(tinoleaf.NewMoneyInput(&p.Price).Label("Giá"))
+		},
+		Create: tinoleaf.CreateWith(func(ctx context.Context, _ *User, in productInput) (*Product, error) {
+			p := Product{Name: in.Name, SKU: "MOI", CategoryID: in.CategoryID, Price: in.Price, Visible: true}
+			return &p, model.Create(ctx, &p)
+		}),
+		Update: tinoleaf.UpdateWith(func(ctx context.Context, _ *User, p *Product, in productPatch) error {
+			if v, ok := in.Name.Get(); ok {
+				p.Name = v
+			}
+			if v, ok := in.CategoryID.Get(); ok {
+				p.CategoryID = v
+			}
+			if v, ok := in.Price.Get(); ok {
+				p.Price = v
+			}
+			return model.Save(ctx, p)
+		}),
+		// "Ẩn đi" is outside every user's scope.
+		Query: func(context.Context, *User) *model.Builder[Product] {
+			return model.Query[Product]().Where("name", "<>", "Ẩn đi")
+		},
+		CanViewAny: isAdmin, CanCreate: isAdmin,
+		CanView: func(*Product) auth.Ability[User] { return isAdmin },
+		CanUpdate: func(p *Product) auth.Ability[User] {
+			return func(_ context.Context, u *User) error { return auth.Allow(p.Price < 100000 && u.Email != staffEmail) }
+		},
+		CanDelete: func(p *Product) auth.Ability[User] {
+			return func(_ context.Context, u *User) error { return auth.Allow(!p.Visible && u.Email != staffEmail) }
+		},
+	}
+}
+
+// shop seeds three categories (the third outside the category resource's Query) and products.
+func shop(t *testing.T) (*laraveltest.Client, *laraveltest.Client) {
+	t.Helper()
+	c := newApp(t, shopPanel(true).Resource(productsResource()))
+	ctx := c.Context()
+	for _, name := range []string{"Bánh kem", "Bánh mì", "Kín"} {
+		if err := model.Create(ctx, &Category{Name: name}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, p := range []Product{
+		{Name: "Bánh kem dâu 20 cm", SKU: "BK-0142", CategoryID: 1, Price: 390000, Visible: true},
+		{Name: "Bánh mì bơ tỏi", SKU: "BM-0007", CategoryID: 2, Price: 35000, Visible: true},
+		{Name: "BÁNH KEM ĐẶC BIỆT", SKU: "BK-0200", CategoryID: 1, Price: 520000},
+		{Name: "Giảm 50%_off", SKU: "KM-0001", CategoryID: 3, Price: 10000, Visible: true},
+		{Name: "Ẩn đi", SKU: "AN-0001", CategoryID: 1, Price: 1},
+	} {
+		if err := model.Create(ctx, &p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	admin := makeUser(t, c, "admin@example.vn", true, false)
+	return c, c.ActingAs(admin)
+}
+
+type rowsPage struct {
+	Total   int              `json:"total"`
+	PerPage int              `json:"per_page"`
+	Data    []tinoschema.Row `json:"data"`
+}
+
+func rowsOf(t *testing.T, a *laraveltest.Client, query string) rowsPage {
+	t.Helper()
+	res := a.Get("/admin/_rows/products?" + query).AssertOK()
+	assertSchema(t, "Rows", res.Body)
+	var page rowsPage
+	if err := json.Unmarshal([]byte(res.Body), &page, json.RejectUnknownMembers(false)); err != nil {
+		t.Fatal(err)
+	}
+	return page
+}
+
+func names(page rowsPage) string {
+	var out []string
+	for _, row := range page.Data {
+		out = append(out, string(row.Values["name"].Raw()))
+	}
+	return strings.Join(out, ",")
+}
+
+func TestRowsProjectTheDeclaredColumns(t *testing.T) {
+	_, a := shop(t)
+	res := a.Get("/admin/_rows/products").AssertOK()
+	var keys map[string]any
+	if err := json.Unmarshal([]byte(res.Body), &keys); err != nil {
+		t.Fatal(err)
+	}
+	if len(keys) != 13 {
+		t.Errorf("paginator keys %v", keys)
+	}
+	page := rowsOf(t, a, "")
+	if page.Total != 4 || page.PerPage != 25 {
+		t.Errorf("total %d per page %d", page.Total, page.PerPage)
+	}
+	// Newest key first; product 4 is in category 3, which the category resource does not show.
+	row, _ := json.Marshal(page.Data[0])
+	sameJSON(t, row, []byte(`{"_key":"4","_can":{"update":true,"delete":false},"name":"Giảm 50%_off","sku":"KM-0001","category.name":null,"price":10000,"visible":true}`))
+	row, _ = json.Marshal(page.Data[3])
+	sameJSON(t, row, []byte(`{"_key":"1","_can":{"update":false,"delete":false},"name":"Bánh kem dâu 20 cm","sku":"BK-0142","category.name":"Bánh kem","price":390000,"visible":true}`))
+}
+
+func TestSearchIgnoresMarksAndCase(t *testing.T) {
+	c, a := shop(t)
+	nfd := "Ba\u0301nh mi\u0300 que" // stored decomposed
+	if err := model.Create(c.Context(), &Product{Name: nfd, SKU: "BM-0300", CategoryID: 2, Price: 5000}); err != nil {
+		t.Fatal(err)
+	}
+	for _, registered := range []bool{true, false} { // tinoleaf_fold, then nested replace()
+		foldsql.Registered.Store(registered)
+		if got := names(rowsOf(t, a, "q="+url.QueryEscape("banh kem"))); got != `"BÁNH KEM ĐẶC BIỆT","Bánh kem dâu 20 cm"` {
+			t.Errorf("registered=%v: %s", registered, got)
+		}
+		if got := names(rowsOf(t, a, "q="+url.QueryEscape("bánh MÌ"))); got != `"`+nfd+`","Bánh mì bơ tỏi"` {
+			t.Errorf("registered=%v: NFD: %s", registered, got)
+		}
+		if got := names(rowsOf(t, a, "q="+url.QueryEscape("DAC biet"))); got != `"BÁNH KEM ĐẶC BIỆT"` {
+			t.Errorf("registered=%v: %s", registered, got)
+		}
+		if got := names(rowsOf(t, a, "q="+url.QueryEscape("50%_"))); got != `"Giảm 50%_off"` {
+			t.Errorf("registered=%v: %%: %s", registered, got)
+		}
+		if got := names(rowsOf(t, a, "q="+url.QueryEscape("0%"))); got != `"Giảm 50%_off"` {
+			t.Errorf("registered=%v: %%: %s", registered, got)
+		}
+		if got := rowsOf(t, a, "q="+url.QueryEscape("ẩn đi")).Total; got != 0 {
+			t.Errorf("a record outside Query was found")
+		}
+	}
+	foldsql.Registered.Store(true)
+	res := a.Get("/admin/_rows/products?q=" + strings.Repeat("a", 101)).AssertStatus(422)
+	assertSchema(t, "ValidationError", res.Body)
+}
+
+func TestRowsSortFilterAndPage(t *testing.T) {
+	_, a := shop(t)
+	if got := names(rowsOf(t, a, "sort=price&dir=desc")); got != `"BÁNH KEM ĐẶC BIỆT","Bánh kem dâu 20 cm","Bánh mì bơ tỏi","Giảm 50%_off"` {
+		t.Errorf("sort: %s", got)
+	}
+	if got := names(rowsOf(t, a, "filter[category_id]=1&sort=name")); got != `"BÁNH KEM ĐẶC BIỆT","Bánh kem dâu 20 cm"` {
+		t.Errorf("filter: %s", got)
+	}
+	if got := rowsOf(t, a, "filter[visible]=false").Total; got != 1 {
+		t.Errorf("ternary filter: %d", got)
+	}
+	if got := rowsOf(t, a, "filter[visible]=").Total; got != 4 {
+		t.Errorf("empty filter: %d", got)
+	}
+	if got := rowsOf(t, a, "per_page=10").PerPage; got != 10 {
+		t.Errorf("per_page %d", got)
+	}
+	if got := rowsOf(t, a, "per_page=7").PerPage; got != 25 {
+		t.Errorf("per_page 7 → %d", got)
+	}
+	for query, field := range map[string]string{
+		"sort=sku":               "sort",
+		"sort=category.name":     "sort",
+		"sort=visible":           "sort",
+		"dir=up":                 "dir",
+		"filter[nope]=1":         "filter.nope",
+		"filter[category_id]=a1": "filter.category_id",
+		"filter[visible]=1":      "filter.visible",
+	} {
+		res := a.Get("/admin/_rows/products?" + query).AssertStatus(422)
+		assertSchema(t, "ValidationError", res.Body)
+		if !strings.Contains(res.Body, `"`+field+`"`) {
+			t.Errorf("%s: %s", query, res.Body)
+		}
+	}
+}
+
+func TestRowsNeedViewAny(t *testing.T) {
+	c, a := shop(t)
+	staff(t, c).Get("/admin/_rows/products").AssertForbidden()
+	a.Get("/admin/_rows/secrets").AssertForbidden()
+	a.Get("/admin/_rows/nothing").AssertNotFound()
+	c.Get("/admin/_rows/products").AssertUnauthorized()
+}
+
+// staff signs in an admin who passes the panel gate but has no permission on the test resources.
+func staff(t *testing.T, c *laraveltest.Client) *laraveltest.Client {
+	t.Helper()
+	return c.ActingAs(makeUser(t, c, staffEmail, true, false))
+}
