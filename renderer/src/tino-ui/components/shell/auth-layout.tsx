@@ -1,4 +1,4 @@
-// tino-ui 2.11.3 (424e9ec). Không sửa tay: chạy sync
+// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
 // Trang đăng nhập (DESIGN-SYSTEM §8): một mẫu cho khách và nhân viên. Trái: logo + tên tool (+ nhãn NHÂN VIÊN),
 // form ở giữa (tối đa 400), dòng chân. Phải (từ 1025 px): khối 3D nền xanh đêm bo 28.
 // `hero` là slot: ở 2.0.0 app truyền <AuthHero canvas={canvas đang có của app} …/>; khối 3D chung có từ 2.1.0.
@@ -21,7 +21,7 @@ export interface AuthLayoutProps {
 
 export function AuthLayout({ brand, area = "khach", hero, actions, foot, children }: AuthLayoutProps) {
   return (
-    <div className="grid min-h-dvh grid-cols-(--cols-auth) bg-panel font-sans text-[15px] text-ink antialiased">
+    <div className="grid min-h-dvh grid-cols-(--cols-auth) overflow-x-clip bg-panel font-sans text-[15px] text-ink antialiased">
       <main className="flex min-h-dvh flex-col px-[clamp(20px,5vw,56px)] pt-[26px] pb-6">
         {/* Một dòng ở 390 px kể cả tên tool dài (Sendmail, Feedback): dưới 768 px khoảng cách 8 px và chip
             NHÂN VIÊN chỉ còn icon (chữ vẫn đọc cho trình đọc màn hình). flex-wrap giữ cho khổ hẹp hơn nữa. */}
@@ -30,7 +30,12 @@ export function AuthLayout({ brand, area = "khach", hero, actions, foot, childre
           <i className="h-5 w-px shrink-0 bg-line-2" />
           <b className="text-base font-[650] tracking-[-0.01em] whitespace-nowrap">{brand.name}</b>
           {area === "nhan-vien" && <StaffBadge />}
-          {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
+          {/* Nút góc phải trên (VD đổi sáng/tối): canh tooltip bám mép phải để không bị cắt hay tràn ngang ở 390 px. */}
+          {actions && (
+            <div className="ml-auto flex items-center gap-2 [&_[role=tooltip]]:right-0 [&_[role=tooltip]]:left-auto [&_[role=tooltip]]:translate-x-0">
+              {actions}
+            </div>
+          )}
         </div>
         <div className="m-auto w-full max-w-[400px] py-10">{children}</div>
         {foot && <div className="text-[13px] text-ink-3">{foot}</div>}

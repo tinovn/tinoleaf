@@ -1,4 +1,4 @@
-// tino-ui 2.11.3 (424e9ec). Không sửa tay: chạy sync
+// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
 // Trạng thái của DataTable và các phép chuyển. Hợp đồng chốt ở 2.0.0: trong dòng 2.x chỉ thêm trường tuỳ chọn.
 // Luật: đổi sắp xếp, lọc, ô tìm hay số dòng mỗi trang thì về trang 1 và bỏ con trỏ.
 import type { ReactNode } from "react";
@@ -46,8 +46,8 @@ export interface Column<R> {
   align?: "left" | "right" | "center";
   /** Bề rộng cột, VD "160px" hoặc "20%". */
   width?: string;
-  /** Ẩn cột phụ dưới khổ: "desk" (≤1024) hoặc "md" (≤767). */
-  hideBelow?: "desk" | "md";
+  /** Ẩn cột phụ dưới khổ: "wide" (≤1535), "desk" (≤1024) hoặc "md" (≤767). */
+  hideBelow?: "wide" | "desk" | "md";
   /** Cột chính chiếm phần bề rộng còn lại và cắt chữ dài bằng "…" (thay vì làm bảng cuộn ngang ở khổ hẹp). */
   grow?: boolean;
   /** (2.10.0) Cột số: mặc định căn phải, `tabular-nums` và dùng font giao diện (`font-sans`). */
@@ -56,6 +56,9 @@ export interface Column<R> {
   mono?: boolean;
   /** (2.10.0) Dòng phụ 13 px `ink-3`, cắt 1 dòng ngay dưới nội dung ô (dùng cho ô chính ở cột đầu). */
   sub?: (row: R) => ReactNode;
+  /** (2.12.0) Cho phép dòng phụ (`sub`) xuống dòng thay vì cắt 1 dòng (`truncate`), ví dụ khi kèm nhãn trạng thái hoặc
+   *  ghi chú ngắn ở màn hẹp. Mặc định `false`. */
+  subWrap?: boolean;
   /** (2.11.0) Cho chữ trong ô xuống dòng. Mặc định: cột đầu (ô chính) xuống dòng được, mọi cột khác giữ một dòng
    *  (nhãn trạng thái, gói, số, tiền, ngày, nút). Đặt `true` cho cột chữ dài như mô tả, lý do. */
   wrap?: boolean;

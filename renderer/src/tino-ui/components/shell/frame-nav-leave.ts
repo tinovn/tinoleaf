@@ -1,4 +1,4 @@
-// tino-ui 2.11.3 (424e9ec). Không sửa tay: chạy sync
+// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
 // Nội bộ (không xuất ra index): AppFrame cho Sidebar biết lần đóng ngăn kéo gần nhất có trả focus về nút mở không.
 // Đóng bằng Esc, lớp phủ, nút: trả focus. Đóng vì đổi trang (URL đổi, bấm mục menu sang trang khác): không trả,
 // focus đi theo trang mới (2.6.0).

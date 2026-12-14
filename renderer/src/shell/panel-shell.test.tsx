@@ -44,6 +44,19 @@ describe("panel frame", () => {
     expect(window.localStorage.getItem("tinoleaf.theme")).toBe("dark");
   });
 
+  it("switches language from the topbar segmented control without reload", async () => {
+    const user = userEvent.setup();
+    renderPanel("/admin/products");
+    const viGroup = await screen.findByRole("tablist", { name: "Ngôn ngữ" });
+    await user.click(within(viGroup).getByRole("tab", { name: "English" }));
+    expect(await screen.findByRole("button", { name: "Switch to dark theme" })).toBeTruthy();
+    expect(document.documentElement.lang).toBe("en");
+    const enGroup = screen.getByRole("tablist", { name: "Language" });
+    await user.click(within(enGroup).getByRole("tab", { name: "Tiếng Việt" }));
+    expect(await screen.findByRole("button", { name: "Chuyển sang giao diện tối" })).toBeTruthy();
+    expect(document.documentElement.lang).toBe("vi");
+  });
+
   it("switches to English from the account menu without reload, and keeps it after reload", async () => {
     const user = userEvent.setup();
     const first = renderPanel("/admin/products");

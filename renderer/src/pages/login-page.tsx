@@ -59,60 +59,56 @@ export function LoginPage({ boot, router, next, theme, onToggleTheme, onLocale }
     }
   };
 
-  // overflow-x-clip: the tooltip of the theme button at the right edge must not scroll a narrow screen sideways
-  // (AppFrame clips, AuthLayout of tino-ui 2.11.3 does not; reports/yeu-cau-design-system.md item 4).
   return (
-    <div className="overflow-x-clip">
-      <AuthLayout
-        brand={{ logo: <PanelLogo brand={boot.panel.brand} />, name: boot.panel.brand.name }}
-        hero={<AuthHero canvas={<LoginArt />} label={t.loginHeroLabel} title={t.loginHeroTitle} text={t.loginHeroText} />}
-        actions={
-          <>
-            <LangSwitch onChange={onLocale} className="max-sm:hidden" />
-            <IconButton label={t.themeToggle} onClick={onToggleTheme}>
-              <DuoIcon name={theme === "dark" ? "sun" : "moon"} className="size-5" />
-            </IconButton>
-          </>
-        }
-        foot={t.loginFoot}
-      >
-        <h1 className="text-[26px] leading-tight font-bold tracking-[-0.03em]">{t.loginTitleOf(boot.panel.brand.name)}</h1>
-        <p className="mt-1.5 text-sm text-ink-3">{t.loginSub}</p>
-        <form className="mt-6 flex flex-col gap-4" onSubmit={submit} noValidate>
-          {error && <Banner tone="bad" role="alert" title={error} />}
-          <div className="flex flex-col gap-1.5">
-            {/* TextInput draws its own <label> box: the visible label is a sibling, tied by id. */}
-            <label className="text-sm font-semibold" htmlFor={`${id}-email`}>
-              {t.loginEmail}
-            </label>
-            <TextInput
-              id={`${id}-email`}
-              type="email"
-              autoComplete="username"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-semibold" htmlFor={`${id}-password`}>
-              {t.loginPassword}
-            </label>
-            <TextInput
-              id={`${id}-password`}
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
-          <Checkbox checked={remember} onChange={setRemember} label={t.loginRemember} />
-          <Button type="submit" size="lg" className="mt-1 w-full" disabled={busy}>
-            {t.loginSubmit}
-          </Button>
-        </form>
-      </AuthLayout>
-    </div>
+    <AuthLayout
+      brand={{ logo: <PanelLogo brand={boot.panel.brand} />, name: boot.panel.brand.name }}
+      hero={<AuthHero canvas={<LoginArt />} label={t.loginHeroLabel} title={t.loginHeroTitle} text={t.loginHeroText} />}
+      actions={
+        <>
+          <LangSwitch onChange={onLocale} className="max-sm:hidden" />
+          <IconButton label={t.themeToggle} onClick={onToggleTheme}>
+            <DuoIcon name={theme === "dark" ? "sun" : "moon"} className="size-5" />
+          </IconButton>
+        </>
+      }
+      foot={t.loginFoot}
+    >
+      <h1 className="text-[26px] leading-tight font-bold tracking-[-0.03em]">{t.loginTitleOf(boot.panel.brand.name)}</h1>
+      <p className="mt-1.5 text-sm text-ink-3">{t.loginSub}</p>
+      <form className="mt-6 flex flex-col gap-4" onSubmit={submit} noValidate>
+        {error && <Banner tone="bad" role="alert" title={error} />}
+        <div className="flex flex-col gap-1.5">
+          {/* TextInput draws its own <label> box: the visible label is a sibling, tied by id. */}
+          <label className="text-sm font-semibold" htmlFor={`${id}-email`}>
+            {t.loginEmail}
+          </label>
+          <TextInput
+            id={`${id}-email`}
+            type="email"
+            autoComplete="username"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label className="text-sm font-semibold" htmlFor={`${id}-password`}>
+            {t.loginPassword}
+          </label>
+          <TextInput
+            id={`${id}-password`}
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </div>
+        <Checkbox checked={remember} onChange={setRemember} label={t.loginRemember} />
+        <Button type="submit" size="lg" className="mt-1 w-full" disabled={busy}>
+          {t.loginSubmit}
+        </Button>
+      </form>
+    </AuthLayout>
   );
 }

@@ -60,17 +60,20 @@ function StatsLoading({ title }: { title: string | undefined }) {
   return (
     <div aria-busy="true">
       <Title title={title} />
-      <KpiGrid className="max-sm:grid-cols-1">
+      <KpiGrid>
         {Array.from({ length: LOADING_CARDS }, (_, i) => (
-          <div key={i} className="flex flex-col gap-2.5 rounded-card bg-panel p-5 shadow-card max-sm:p-4">
-            <div className="flex items-center gap-3">
-              <Skeleton className="size-9 rounded-tile" />
-              <div className="flex-1 space-y-2">
-                <Skeleton className="h-3 w-20" />
-                <Skeleton className="h-5 w-24" />
+          <div
+            key={i}
+            className="@container/kpi flex min-w-0 flex-col gap-2.5 rounded-card bg-panel p-5 shadow-card max-sm:p-4"
+          >
+            <div className="flex min-w-0 flex-col items-start gap-2 @min-[168px]/kpi:flex-row @min-[168px]/kpi:items-center @min-[168px]/kpi:gap-3">
+              <Skeleton className="size-9 shrink-0 rounded-tile" />
+              <div className="w-full min-w-0 space-y-2 @min-[168px]/kpi:w-auto @min-[168px]/kpi:flex-1">
+                <Skeleton className="h-3 w-20 max-w-full" />
+                <Skeleton className="h-5 w-24 max-w-full" />
               </div>
             </div>
-            <Skeleton className="h-5 w-28" />
+            <Skeleton className="h-5 w-28 max-w-full" />
           </div>
         ))}
       </KpiGrid>
@@ -103,7 +106,7 @@ export function StatsWidget({ widget, ctx }: { widget: StatsNode; ctx: WidgetCon
   return (
     <div>
       <Title title={widget.title} />
-      <KpiGrid className="max-sm:grid-cols-1">
+      <KpiGrid>
         {stats.map((stat, i) => (
           <Kpi
             key={i}

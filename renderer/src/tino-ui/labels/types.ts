@@ -1,4 +1,4 @@
-// tino-ui 2.11.3 (424e9ec). Không sửa tay: chạy sync
+// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
 // Mọi chữ hiển thị của tino-ui. App truyền `labels` (Partial) vào TinoUIProvider để đè bản tiếng Việt.
 export interface Labels {
   close: string;
@@ -91,4 +91,17 @@ export interface Labels {
   loadMore: string;
   loadingMore: string;
   notifications: string;
+  /** (2.12.0) Nhãn nhóm và hai ô của `DateRangeInput` trên hàng lọc. */
+  dateRange: string;
+  dateFrom: string;
+  dateTo: string;
+  clearDateRange: string;
+  /** (2.12.0) Nhãn trạng thái chỉ đọc theo quyền của `RowButton` khi không truyền `readOnlyReason`. */
+  readOnly: string;
+  /** (2.12.0) Định dạng rút gọn cho trục dọc biểu đồ (VD "1,5 nghìn", "2,5 triệu"). */
+  compactNumber: (n: number) => string;
+  /** (2.12.0) Chữ thay cho phần trăm khi hạn mức không giới hạn (QuotaChip pct=null). */
+  unlimited: string;
+  /** (2.12.0) Nhãn nhóm chọn ngôn ngữ trên thanh trên và trong menu tài khoản (Topbar.locale). */
+  language: string;
 }

@@ -1,7 +1,8 @@
-// tino-ui 2.11.3 (424e9ec). Không sửa tay: chạy sync
+// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
 import { Check, ChevronDown, Copy } from "lucide-react";
 import {
   useEffect,
+  useId,
   useRef,
   useState,
   type InputHTMLAttributes,
@@ -12,24 +13,82 @@ import { useLabels } from "../context/tino-ui-provider";
 import type { FieldVariant } from "./search-box-style";
 import { cx, fieldBox, FOCUS_RING } from "./utils";
 
+export interface FieldRowIds {
+  /** id đặt lên điều khiển (khớp `htmlFor` của `<label>`). */
+  id: string;
+  /** id của đoạn gợi ý (chỉ có giá trị khi truyền `hint`). */
+  hintId?: string;
+  /** id của đoạn lỗi (chỉ có giá trị khi truyền `error`). */
+  errorId?: string;
+  /** Chuỗi ghép sẵn cho `aria-describedby` từ `hintId` và `errorId` đang hiện. */
+  describedBy?: string;
+}
+
 export type FieldRowProps = {
   label: string;
   hint?: string;
-  /** (2.8.0) Chữ lỗi dưới điều khiển, màu bad. App vẫn đặt `invalid`/`aria-invalid` cho ô và nối `aria-describedby`. */
+  /** (2.8.0) Chữ lỗi dưới điều khiển, màu bad. */
   error?: ReactNode;
-  children: ReactNode;
+  /** (2.12.0) Gắn nhãn là `<label htmlFor={...}>` trỏ tới `id` của điều khiển. */
+  htmlFor?: string;
+  /** (2.12.0) Bí danh của `htmlFor` (ưu tiên `htmlFor` khi truyền cả hai). */
+  id?: string;
+  /** (2.12.0) Đặt `id` lên đoạn gợi ý để điều khiển nối `aria-describedby`. */
+  hintId?: string;
+  /** (2.12.0) Đặt `id` lên đoạn lỗi để điều khiển nối `aria-describedby`. */
+  errorId?: string;
+  /** Điều khiển của hàng, hoặc hàm nhận `{ id, hintId, errorId, describedBy }` do `FieldRow` cấp. */
+  children: ReactNode | ((ids: FieldRowIds) => ReactNode);
   block?: boolean;
   className?: string;
 };
 
 /** Hàng form: nhãn + gợi ý bên trái, điều khiển bên phải từ 768 px; dưới 768 px một cột, điều khiển rộng hết hàng.
- *  Tách nhau bằng border-t. */
-export function FieldRow({ label, hint, error, children, block, className }: FieldRowProps) {
+ *  Tách nhau bằng border-t. Truyền `htmlFor`/`id` hoặc hàm con để nhãn thành `<label>` và gợi ý/lỗi có `id` nối `aria-describedby`. */
+export function FieldRow({
+  label,
+  hint,
+  error,
+  htmlFor,
+  id,
+  hintId,
+  errorId,
+  children,
+  block,
+  className,
+}: FieldRowProps) {
+  const autoId = useId();
+  const isRenderProp = typeof children === "function";
+  const explicitFor = htmlFor ?? id;
+  const controlId = explicitFor ?? (isRenderProp ? autoId : undefined);
+  const resolvedHintId = hint ? (hintId ?? (controlId ? `${controlId}-hint` : undefined)) : undefined;
+  const resolvedErrorId = error ? (errorId ?? (controlId ? `${controlId}-error` : undefined)) : undefined;
+  const describedBy = [resolvedHintId, resolvedErrorId].filter(Boolean).join(" ") || undefined;
+
+  const content = isRenderProp
+    ? children({
+        id: controlId ?? autoId,
+        hintId: resolvedHintId,
+        errorId: resolvedErrorId,
+        describedBy,
+      })
+    : children;
+
   return (
     <div className={cx("flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-line py-3.5 first:border-t-0", className)}>
       <div className="min-w-0 flex-[1_1_220px]">
-        <p className="text-sm font-semibold">{label}</p>
-        {hint && <p className="mt-0.5 text-[13px] leading-normal text-ink-3">{hint}</p>}
+        {controlId ? (
+          <label htmlFor={controlId} className="block text-sm font-semibold">
+            {label}
+          </label>
+        ) : (
+          <p className="text-sm font-semibold">{label}</p>
+        )}
+        {hint && (
+          <p id={resolvedHintId} className="mt-0.5 text-[13px] leading-normal text-ink-3">
+            {hint}
+          </p>
+        )}
       </div>
       <div
         className={
@@ -38,8 +97,12 @@ export function FieldRow({ label, hint, error, children, block, className }: Fie
             : "flex min-w-0 flex-[0_1_280px] flex-col items-end max-md:basis-full max-md:items-start"
         }
       >
-        {children}
-        {error && <p className="mt-1.5 text-[13px] leading-normal text-bad">{error}</p>}
+        {content}
+        {error && (
+          <p id={resolvedErrorId} className="mt-1.5 text-[13px] leading-normal text-bad">
+            {error}
+          </p>
+        )}
       </div>
     </div>
   );

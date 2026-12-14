@@ -1,4 +1,4 @@
-// tino-ui 2.11.3 (424e9ec). Không sửa tay: chạy sync
+// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
 import { Plus } from "lucide-react";
 import { useLabels, useTinoLink } from "../context/tino-ui-provider";
 import { DuoIcon } from "../icons/duo-icon";

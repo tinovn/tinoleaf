@@ -1,9 +1,9 @@
 // `money` field: the amount is an integer in the smallest unit (http-contract.md §1), typed in the panel language.
-// Typing 390000 shows "390.000"; pasting "390.000 đ" or "390,000" gives 390000; VND takes whole numbers only. The
-// caret stays after the same digit when group marks come or go. A leading "-" only when `min` allows negatives;
-// `min` and `max` are checked by the form rules. An amount past Number.MAX_SAFE_INTEGER is refused as typed.
+// Non-negative whole VND uses tino-ui MoneyInput (IME-safe, formats with thousands separators and ₫, sends integer
+// dong or null). Other currencies, decimals, or fields allowing negative values fall back to TextInput + money-input
+// helpers until MoneyInput supports them.
 import { useLayoutEffect, useRef, useState } from "react";
-import { TextInput } from "../../tino-ui";
+import { MoneyInput, TextInput } from "../../tino-ui";
 import { currencyUnit } from "../../format";
 import {
   joinMoney,
@@ -17,7 +17,7 @@ import type { MoneyField as MoneyFieldNode } from "../../schema";
 import { controlProps, type FieldProps } from "./field-props";
 import { FieldShell } from "./field-shell";
 
-export function MoneyField({ field, value, onChange, onBlur, error, ids, ctx }: FieldProps<MoneyFieldNode>) {
+function CustomCurrencyMoneyInput({ field, value, onChange, onBlur, error, ids, ctx }: FieldProps<MoneyFieldNode>) {
   const { locale } = ctx;
   const decimals = field.decimals ?? 0;
   const negative = field.min === undefined || field.min < 0;
@@ -47,29 +47,55 @@ export function MoneyField({ field, value, onChange, onBlur, error, ids, ctx }: 
   }, [text, ids.control]);
 
   return (
+    <TextInput
+      {...controlProps(field, ids, error)}
+      aria-label={ctx.text.moneyLabel(field.label, field.currency)}
+      inputMode={decimals > 0 || negative ? "decimal" : "numeric"}
+      unit={currencyUnit(field.currency, locale)}
+      className="tabular-nums"
+      invalid={Boolean(error)}
+      placeholder={field.placeholder}
+      autoComplete="off"
+      value={text}
+      onChange={(e) => {
+        const raw = e.target.value;
+        const parts = splitMoney(raw, locale, decimals, negative);
+        if (!parts) return; // refused: the text stays as it was
+        const next = joinMoney(parts, locale);
+        const at = e.target.selectionStart ?? raw.length;
+        caret.current = positionAfter(next, meaningfulBefore(raw, at, locale), locale);
+        setText(next);
+        onChange(moneyAmount(parts, decimals));
+      }}
+      onBlur={onBlur}
+    />
+  );
+}
+
+export function MoneyField(props: FieldProps<MoneyFieldNode>) {
+  const { field, value, onChange, onBlur, error, ids, ctx } = props;
+  const decimals = field.decimals ?? 0;
+  const negative = field.min === undefined || field.min < 0;
+  const useVndInput = field.currency === "VND" && decimals === 0 && !negative;
+  const amount = typeof value === "number" ? value : null;
+
+  return (
     <FieldShell field={field} ids={ids} error={error}>
-      <TextInput
-        {...controlProps(field, ids, error)}
-        aria-label={ctx.text.moneyLabel(field.label, field.currency)}
-        inputMode={decimals > 0 || negative ? "decimal" : "numeric"}
-        unit={currencyUnit(field.currency, locale)}
-        className="tabular-nums"
-        invalid={Boolean(error)}
-        placeholder={field.placeholder}
-        autoComplete="off"
-        value={text}
-        onChange={(e) => {
-          const raw = e.target.value;
-          const parts = splitMoney(raw, locale, decimals, negative);
-          if (!parts) return; // refused: the text stays as it was
-          const next = joinMoney(parts, locale);
-          const at = e.target.selectionStart ?? raw.length;
-          caret.current = positionAfter(next, meaningfulBefore(raw, at, locale), locale);
-          setText(next);
-          onChange(moneyAmount(parts, decimals));
-        }}
-        onBlur={onBlur}
-      />
+      {useVndInput ? (
+        <MoneyInput
+          {...controlProps(field, ids, error)}
+          aria-label={ctx.text.moneyLabel(field.label, field.currency)}
+          currency="VND"
+          locale={ctx.locale === "en" ? "en-US" : "vi-VN"}
+          invalid={Boolean(error)}
+          placeholder={field.placeholder}
+          value={amount}
+          onChange={onChange}
+          onBlur={onBlur}
+        />
+      ) : (
+        <CustomCurrencyMoneyInput {...props} />
+      )}
     </FieldShell>
   );
 }

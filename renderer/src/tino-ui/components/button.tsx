@@ -1,5 +1,6 @@
-// tino-ui 2.11.3 (424e9ec). Không sửa tay: chạy sync
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, HTMLAttributeAnchorTarget, ReactNode } from "react";
+import { useTinoLink, type UILinkProps } from "../context/tino-ui-provider";
 import { cx, FOCUS_RING } from "./utils";
 
 export type ButtonKind = "primary" | "secondary" | "danger" | "ghost";
@@ -20,34 +21,77 @@ const BTN_SIZE: Record<ButtonSize, string> = {
   lg: "h-12 px-5 text-[15px]",
 };
 
+const BUTTON_ONLY_KEYS = new Set([
+  "form",
+  "formAction",
+  "formEncType",
+  "formMethod",
+  "formNoValidate",
+  "formTarget",
+  "name",
+  "value",
+  "popoverTarget",
+  "popoverTargetAction",
+]);
+
+function pickLinkProps(rest: ButtonHTMLAttributes<HTMLButtonElement>): Omit<UILinkProps, "href" | "children"> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(rest)) {
+    if (!BUTTON_ONLY_KEYS.has(key)) out[key] = value;
+  }
+  return out as Omit<UILinkProps, "href" | "children">;
+}
+
 export type ButtonProps = {
   kind?: ButtonKind;
   size?: ButtonSize;
   icon?: ReactNode;
+  /** (2.12.0) Có thì vẽ liên kết (`Link` của `TinoUIProvider`) thay cho `<button>`, giữ nguyên kiểu, cỡ và icon. */
+  href?: string;
+  /** Thuộc tính mở thẻ mới khi dùng với `href`. */
+  target?: HTMLAttributeAnchorTarget;
+  /** Quan hệ liên kết khi dùng với `href` (mặc định `"noopener noreferrer"` khi `target="_blank"`). */
+  rel?: string;
+  /** Gợi ý tải tệp khi dùng với `href`. */
+  download?: AnchorHTMLAttributes<HTMLAnchorElement>["download"];
 } & ButtonHTMLAttributes<HTMLButtonElement>;
 
-/** Nút thao tác: cao 40 (sm 32, lg 48), viên, 14/600. */
+/** Nút thao tác: cao 40 (sm 32, lg 48), viên, 14/600. Khi có `href` sẽ vẽ `Link` của `TinoUIProvider`. */
 export function Button({
   kind = "primary",
   size = "md",
   icon,
+  href,
+  target,
+  rel,
+  download,
   children,
   className,
   type = "button",
+  disabled,
   ...rest
 }: ButtonProps) {
+  const { Link } = useTinoLink();
+  const cls = cx(
+    "inline-flex items-center justify-center gap-2 rounded-ctl font-semibold whitespace-nowrap no-underline transition-colors duration-200 disabled:cursor-not-allowed disabled:text-ink-3 disabled:shadow-none",
+    FOCUS_RING,
+    BTN_SIZE[size],
+    BTN_KIND[kind],
+    className,
+  );
+
+  if (href && !disabled) {
+    const safeRel = target === "_blank" ? (rel ?? "noopener noreferrer") : rel;
+    return (
+      <Link href={href} target={target} rel={safeRel} download={download} className={cls} {...pickLinkProps(rest)}>
+        {icon}
+        {children}
+      </Link>
+    );
+  }
+
   return (
-    <button
-      type={type}
-      className={cx(
-        "inline-flex items-center justify-center gap-2 rounded-ctl font-semibold whitespace-nowrap transition-colors duration-200 disabled:cursor-not-allowed disabled:text-ink-3 disabled:shadow-none",
-        FOCUS_RING,
-        BTN_SIZE[size],
-        BTN_KIND[kind],
-        className,
-      )}
-      {...rest}
-    >
+    <button type={type} disabled={disabled} className={cls} {...rest}>
       {icon}
       {children}
     </button>

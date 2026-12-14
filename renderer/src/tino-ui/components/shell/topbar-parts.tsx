@@ -1,4 +1,4 @@
-// tino-ui 2.11.3 (424e9ec). Không sửa tay: chạy sync
+// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
 // Khối gắn vào slot của Topbar:
 // - TopbarPicker: ô chọn ngữ cảnh không phải tài khoản (VD chọn website của WAF), slot `left`;
 //   không dùng TopbarPicker để chọn tài khoản hay hiện gói (2.10.0: đổi tài khoản nằm trong AccountMenu, gói gộp vào QuotaChip);
@@ -72,6 +72,9 @@ export function TopbarPicker({ label, icon, initials, title, note, value, option
   );
 }
 
+/** (2.12.0) Mức màu cho thanh và vòng hạn mức của QuotaChip. */
+export type QuotaTone = "ok" | "warn" | "bad";
+
 export interface QuotaRow {
   key: string;
   label: string;
@@ -79,6 +82,8 @@ export interface QuotaRow {
   value: ReactNode;
   /** 0–100 (có thể vượt 100 sau khi hạ gói); null là không giới hạn: không vẽ thanh. */
   pct: number | null;
+  /** (2.12.0) Vẽ gạch phân tách phía trên dòng (VD tách phần mua thêm). */
+  divider?: boolean;
 }
 
 /** (2.5.0) Bảng chi tiết của ô hạn mức: bấm ô thì mở. */
@@ -101,7 +106,14 @@ export interface QuotaChipProps {
   max: string;
   /** VD "thư tháng này" hoặc "yêu cầu tháng 11". */
   note: string;
-  pct: number;
+  /** 0–100; (2.12.0) `null` là không giới hạn: không vẽ thanh, hiện chữ "Không giới hạn" (hoặc `pctLabel`). */
+  pct: number | null;
+  /** (2.12.0) Chuỗi phần trăm do app định dạng (VD "dưới 1%", "trên 99%"), thay cho `${Math.round(pct)}%`. */
+  pctLabel?: string;
+  /** (2.12.0) Ghi đè mức màu thanh/vòng theo ngưỡng riêng của app; mặc định >= 90 "bad", >= 80 "warn", còn lại "ok". */
+  tone?: QuotaTone;
+  /** (2.12.0) Giữ số `used / max` hiển thị khi thu gọn và ở điện thoại thay vì chỉ còn thanh + phần trăm. */
+  keepNumbers?: boolean;
   /** Nhãn của liên kết, VD "Mua thêm yêu cầu". */
   label: string;
   /** (2.10.0) Tên gói gộp chung trong ô hạn mức (VD "Gói Cao nhất", "Gói Pro"); nhỏ ở trên, đi trước thanh Meter. */
@@ -110,11 +122,34 @@ export interface QuotaChipProps {
   detail?: QuotaDetail;
 }
 
-const quotaBarColor = (p: number): string => (p >= 90 ? "bg-bad-dot" : p >= 80 ? "bg-warn-bar" : "bg-brand");
+const resolveQuotaTone = (pct: number | null, tone?: QuotaTone): QuotaTone =>
+  tone ?? (pct === null ? "ok" : pct >= 90 ? "bad" : pct >= 80 ? "warn" : "ok");
 
-function QuotaRing({ pct, size = 34 }: { pct: number; size?: number }) {
+const QUOTA_BAR: Record<QuotaTone, string> = {
+  ok: "bg-brand",
+  warn: "bg-warn-bar",
+  bad: "bg-bad-dot",
+};
+const QUOTA_RING: Record<QuotaTone, string> = {
+  ok: "stroke-brand",
+  warn: "stroke-warn-bar",
+  bad: "stroke-bad-dot",
+};
+const QUOTA_TEXT: Record<QuotaTone, string> = {
+  ok: "text-frame-ink",
+  warn: "text-warn",
+  bad: "text-bad",
+};
+const QUOTA_PANEL_TEXT: Record<QuotaTone, string> = {
+  ok: "text-brand-ink",
+  warn: "text-warn",
+  bad: "text-bad",
+};
+
+function QuotaRing({ pct, tone, label, size = 34 }: { pct: number; tone?: QuotaTone; label?: string; size?: number }) {
   const c = 2 * Math.PI * 14;
   const value = Math.max(0, Math.min(100, pct));
+  const resolved = resolveQuotaTone(pct, tone);
   return (
     <span className="relative shrink-0" style={{ width: size, height: size }}>
       <svg viewBox="0 0 36 36" aria-hidden="true" className="size-full -rotate-90">
@@ -123,12 +158,12 @@ function QuotaRing({ pct, size = 34 }: { pct: number; size?: number }) {
           cx="18"
           cy="18"
           r="14"
-          className={cx("fill-none stroke-4 [stroke-linecap:round]", value >= 80 ? "stroke-warn-bar" : "stroke-brand")}
+          className={cx("fill-none stroke-4 [stroke-linecap:round]", QUOTA_RING[resolved])}
           strokeDasharray={`${(value / 100) * c} ${c}`}
         />
       </svg>
       <b className={cx("absolute inset-0 grid place-items-center font-bold tracking-[-0.02em] tabular-nums", size > 40 ? "text-[12px]" : "text-[9.5px]")}>
-        {Math.round(value)}%
+        {label ?? `${Math.round(value)}%`}
       </b>
     </span>
   );
@@ -139,18 +174,55 @@ const CHIP =
 const COMPACT_SR = "max-xl:sr-only @max-[900px]/top:sr-only";
 const COMPACT_HIDE = "max-xl:hidden @max-[900px]/top:hidden";
 
-export function QuotaChip({ href, used, max, note, pct, label, plan, detail }: QuotaChipProps) {
+export function QuotaChip({ href, used, max, note, pct, pctLabel, tone, keepNumbers, label, plan, detail }: QuotaChipProps) {
+  const labels = useLabels();
   const { Link } = useTinoLink();
-  const clamped = Math.min(100, Math.max(0, pct));
-  const pctText = `${Math.round(clamped)}%`;
+  const unlimited = pct === null;
+  const clamped = unlimited ? 0 : Math.min(100, Math.max(0, pct));
+  const resolvedTone = resolveQuotaTone(pct, tone);
+  const pctText = pctLabel ?? (unlimited ? labels.unlimited : `${Math.round(clamped)}%`);
   const fillWidth = clamped <= 0 ? 0 : Math.min(100, Math.max(4, clamped));
   const planText = typeof plan === "string" || typeof plan === "number" ? String(plan) : undefined;
-  const usageLine = note ? `${used} / ${max} ${note}` : `${used} / ${max}`;
-  const summaryTitle = [planText, usageLine, pctText].filter(Boolean).join(" · ");
+  const usageBase = max ? `${used} / ${max}` : used;
+  const usageLine = note ? `${usageBase} ${note}` : usageBase;
+  const summaryTitle = [planText, usageLine, !usageLine.includes(pctText) ? pctText : undefined].filter(Boolean).join(" · ");
 
-  // Dưới 1280 px (max-xl) hoặc vùng nội dung thanh trên < 900 px: chỉ hiện thanh + phần trăm; tên gói và số đầy đủ giữ
-  // trong sr-only (tên truy cập) và title. Thanh vẽ bằng span/i giống Meter (không đặt role="progressbar" lồng trong button/link).
-  const body = (
+  // Dưới 1280 px (max-xl) hoặc vùng nội dung thanh trên < 900 px: mặc định chỉ hiện thanh + phần trăm (tên gói và số
+  // đầy đủ giữ trong sr-only và title). Với `keepNumbers`, giữ số `used / max` hiển thị ở cả màn hẹp và điện thoại.
+  // Thanh vẽ bằng span/i giống Meter (không đặt role="progressbar" lồng trong button/link).
+  const body = keepNumbers ? (
+    <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 overflow-hidden max-xl:flex-row max-xl:items-center max-xl:gap-2 @max-[900px]/top:flex-row @max-[900px]/top:items-center @max-[900px]/top:gap-2">
+      <span
+        className={cx(
+          "flex min-w-0 items-center gap-1.5",
+          unlimited ? "max-xl:contents @max-[900px]/top:contents" : "max-md:contents",
+        )}
+      >
+        {plan && (
+          <span className={cx("max-w-[116px] min-w-0 truncate text-[11px] leading-none font-semibold text-frame-ink-2", COMPACT_SR)}>
+            {plan}
+            {" "}
+          </span>
+        )}
+        {!unlimited && (
+          <span aria-hidden="true" className="h-1.5 w-10 shrink-0 overflow-hidden rounded-full bg-line-2 max-md:hidden">
+            <i className={cx("block h-full rounded-[inherit]", QUOTA_BAR[resolvedTone])} style={{ width: `${fillWidth}%` }} />
+          </span>
+        )}
+        <span className={cx("shrink-0 text-[11.5px] leading-none font-semibold tabular-nums", COMPACT_SR, QUOTA_TEXT[resolvedTone])}>
+          {pctText}
+        </span>
+      </span>
+      <span className="block max-w-[230px] min-w-0 truncate text-[12px] leading-tight tabular-nums @max-[1050px]/top:max-w-[180px] max-md:max-w-[164px]">
+        {" "}
+        <b className={cx("font-[650]", QUOTA_TEXT[resolvedTone])}>{used}</b>
+        <span className="font-medium text-frame-ink-3">
+          {max ? ` / ${max}` : unlimited ? ` · ${pctText}` : ""}
+          {note && <span className={COMPACT_SR}>{` ${note}`}</span>}
+        </span>
+      </span>
+    </span>
+  ) : (
     <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 overflow-hidden max-xl:flex-initial max-xl:flex-row max-xl:items-center max-xl:gap-2 @max-[900px]/top:flex-initial @max-[900px]/top:flex-row @max-[900px]/top:items-center @max-[900px]/top:gap-2">
       <span className="flex min-w-0 items-center gap-1.5">
         {plan && (
@@ -159,10 +231,12 @@ export function QuotaChip({ href, used, max, note, pct, label, plan, detail }: Q
             {" "}
           </span>
         )}
-        <span aria-hidden="true" className="h-1.5 w-10 shrink-0 overflow-hidden rounded-full bg-line-2 max-md:w-8">
-          <i className={cx("block h-full rounded-[inherit]", quotaBarColor(pct))} style={{ width: `${fillWidth}%` }} />
-        </span>
-        <span className="shrink-0 text-[11.5px] leading-none font-semibold text-frame-ink tabular-nums">
+        {!unlimited && (
+          <span aria-hidden="true" className="h-1.5 w-10 shrink-0 overflow-hidden rounded-full bg-line-2 max-md:w-8">
+            <i className={cx("block h-full rounded-[inherit]", QUOTA_BAR[resolvedTone])} style={{ width: `${fillWidth}%` }} />
+          </span>
+        )}
+        <span className={cx("shrink-0 text-[11.5px] leading-none font-semibold tabular-nums", QUOTA_TEXT[resolvedTone])}>
           {pctText}
         </span>
       </span>
@@ -170,8 +244,7 @@ export function QuotaChip({ href, used, max, note, pct, label, plan, detail }: Q
         {" "}
         <b className="font-[650] text-frame-ink">{used}</b>
         <span className="font-medium text-frame-ink-3">
-          {" / "}
-          {max}
+          {max ? ` / ${max}` : ""}
           {note ? ` ${note}` : ""}
         </span>
       </span>
@@ -186,6 +259,10 @@ export function QuotaChip({ href, used, max, note, pct, label, plan, detail }: Q
         href={href}
         label={label}
         pct={pct}
+        pctLabel={pctLabel}
+        pctText={pctText}
+        tone={resolvedTone}
+        fillWidth={fillWidth}
         title={summaryTitle}
         body={body}
       />
@@ -210,13 +287,17 @@ export function QuotaChip({ href, used, max, note, pct, label, plan, detail }: Q
 }
 
 /** Ô hạn mức có bảng chi tiết. Khung nằm ngay sau nút (Tab đi thẳng vào), Esc hoặc bấm ra ngoài thì đóng.
- *  Dưới 1280 px nút chỉ còn thanh + phần trăm (đủ số trong title và tên truy cập); dưới 768 px khung trải ngang màn hình. */
+ *  Dưới 1280 px nút chỉ còn thanh + phần trăm (hoặc giữ số `used / max` khi bật `keepNumbers`); dưới 768 px khung trải ngang màn hình. */
 function QuotaChipDetail({
   detail,
   plan,
   href,
   label,
   pct,
+  pctLabel,
+  pctText,
+  tone,
+  fillWidth,
   title,
   body,
 }: {
@@ -224,7 +305,11 @@ function QuotaChipDetail({
   plan?: ReactNode;
   href: string;
   label: string;
-  pct: number;
+  pct: number | null;
+  pctLabel?: string;
+  pctText: string;
+  tone: QuotaTone;
+  fillWidth: number;
   title: string;
   body: ReactNode;
 }) {
@@ -249,6 +334,7 @@ function QuotaChipDetail({
   }, [open]);
   const action = detail.action ?? { label, href };
   const detailPlan = detail.plan ?? plan;
+  const longPctLabel = pct !== null && pctLabel !== undefined && pctLabel.length > 4;
   const actionCls = cx(
     "inline-flex h-10 w-full items-center justify-center gap-2 rounded-tile bg-brand-fill px-4 text-sm font-semibold text-on-brand hover:bg-brand-fill-hover",
     FOCUS_RING,
@@ -277,16 +363,41 @@ function QuotaChipDetail({
           aria-label={detail.title}
           className="absolute top-[calc(100%+8px)] right-0 z-50 flex w-[320px] flex-col gap-4 rounded-2xl bg-panel p-4 text-ink shadow-pop [--color-focus:var(--color-ink)] max-md:fixed max-md:inset-x-3 max-md:top-[64px] max-md:w-auto"
         >
-          <div className="flex items-center gap-3">
-            <QuotaRing pct={pct} size={46} />
-            <div className="min-w-0">
-              <b className="block text-sm font-[650]">{detail.title}</b>
-              {detailPlan && <span className="block truncate text-[12.5px] text-ink-3">{detailPlan}</span>}
+          {pct === null ? (
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <b className="block text-sm font-[650]">{detail.title}</b>
+                {detailPlan && <span className="block truncate text-[12.5px] text-ink-3">{detailPlan}</span>}
+              </div>
+              <span className="shrink-0 text-[12.5px] font-semibold text-brand-ink">{pctText}</span>
             </div>
-          </div>
+          ) : longPctLabel ? (
+            <div className="flex flex-col gap-2">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <b className="block text-sm font-[650]">{detail.title}</b>
+                  {detailPlan && <span className="block truncate text-[12.5px] text-ink-3">{detailPlan}</span>}
+                </div>
+                <span className={cx("shrink-0 text-[12.5px] font-semibold tabular-nums", QUOTA_PANEL_TEXT[tone])}>
+                  {pctLabel}
+                </span>
+              </div>
+              <span aria-hidden="true" className="h-1.5 w-full overflow-hidden rounded-full bg-panel-3">
+                <i className={cx("block h-full rounded-[inherit]", QUOTA_BAR[tone])} style={{ width: `${fillWidth}%` }} />
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-3">
+              <QuotaRing pct={pct} tone={tone} label={pctLabel} size={46} />
+              <div className="min-w-0">
+                <b className="block text-sm font-[650]">{detail.title}</b>
+                {detailPlan && <span className="block truncate text-[12.5px] text-ink-3">{detailPlan}</span>}
+              </div>
+            </div>
+          )}
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {detail.rows.map((r) => (
-              <li key={r.key}>
+              <li key={r.key} className={r.divider ? "border-t border-line pt-3" : undefined}>
                 {r.pct === null ? (
                   <div className="flex items-center justify-between gap-3 text-[13.5px]">
                     <span className="text-ink-2">{r.label}</span>

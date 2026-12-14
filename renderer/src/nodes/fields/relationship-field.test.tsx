@@ -11,17 +11,38 @@ import { vi as viText } from "../../i18n/vi";
 import type { FieldContext } from "./field-props";
 import type { Options, SelectField as Node } from "../../schema";
 import { RelationshipField } from "./relationship-field";
-import { renderField } from "./test-helpers";
+import { describedBy, renderField } from "./test-helpers";
 
 const fixture = JSON.parse(
   readFileSync(resolve(process.cwd(), "../schema/v1/fixtures/options.shop-categories.json"), "utf8"),
 ) as Options;
 
+const fold = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[đĐ]/g, "d")
+    .toLowerCase();
+
 const field: Node = { type: "select", name: "category_id", label: "Danh mục" };
 const control = () => screen.getByRole("combobox", { name: "Danh mục" }) as HTMLInputElement;
 
-function setup(opts: { value?: string | null; error?: string; field?: Node; ctx?: Partial<FieldContext> } = {}, load?: Promise<Options>) {
-  const options = vi.fn<ApiClient["options"]>().mockReturnValue(load ?? Promise.resolve(fixture));
+function setup(
+  opts: { value?: string | null; error?: string; field?: Node; ctx?: Partial<FieldContext> } = {},
+  impl?: ApiClient["options"] | Promise<Options>,
+) {
+  const options = vi.fn<ApiClient["options"]>();
+  if (typeof impl === "function") {
+    options.mockImplementation(impl);
+  } else if (impl) {
+    options.mockReturnValue(impl);
+  } else {
+    options.mockImplementation((_resource, _field, params) => {
+      const q = fold(params?.q ?? "");
+      const data = q ? fixture.data.filter((c) => fold(c.label).includes(q)) : fixture.data;
+      return Promise.resolve({ data });
+    });
+  }
   const api = { options } as unknown as ApiClient;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -72,15 +93,48 @@ it("closes the list with Escape without changing the value", async () => {
   expect(control().value).toBe("Bánh kem");
 });
 
-it("filters the loaded choices while typing, accents ignored", async () => {
+it("queries _options with q when typing and picks a server-filtered choice", async () => {
   const user = userEvent.setup();
-  const { onChange } = setup();
+  const { onChange, options } = setup({ ctx: { recordKey: "1" } });
   await user.click(control());
   await screen.findByRole("option", { name: "Bánh kem" });
   await user.type(control(), "ngot");
-  expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Bánh ngọt"]);
+  await waitFor(() => {
+    expect(options).toHaveBeenCalledWith("products", "category_id", { q: "ngot", record: "1" }, expect.any(AbortSignal));
+  });
+  await waitFor(() => {
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Bánh ngọt"]);
+  });
   await user.keyboard("{Enter}");
   expect(onChange).toHaveBeenLastCalledWith("4");
+  expect(control().value).toBe("Bánh ngọt");
+});
+
+it("shows loading state while server options are in flight and keeps a picked out-of-page choice", async () => {
+  const user = userEvent.setup();
+  let resolveSearch!: (value: Options) => void;
+  const { onChange } = setup({ value: "3", ctx: { labels: { category_id: "Bánh kem" } } }, (_r, _f, params) => {
+    if (params?.q === "dac") {
+      return new Promise<Options>((resolve) => {
+        resolveSearch = resolve;
+      });
+    }
+    return Promise.resolve(fixture);
+  });
+  await user.click(control());
+  await screen.findByRole("option", { name: "Bánh kem" });
+  await user.clear(control());
+  await user.type(control(), "dac");
+  await waitFor(() => {
+    expect(screen.getByRole("listbox").getAttribute("aria-busy")).toBe("true");
+  });
+  expect(screen.getByRole("status").textContent).toContain("Đang tải");
+
+  resolveSearch({ data: [{ value: "99", label: "Bánh đặc biệt" }] });
+  const remoteOption = await screen.findByRole("option", { name: "Bánh đặc biệt" });
+  await user.click(remoteOption);
+  expect(onChange).toHaveBeenLastCalledWith("99");
+  expect(control().value).toBe("Bánh đặc biệt");
 });
 
 it("shows the saved choice from the record labels before the list loads", () => {
@@ -98,10 +152,12 @@ it("keeps the saved choice first when the list does not have it", async () => {
   expect(control().value).toBe("Bánh mì");
 });
 
-it("shows the error and marks the control invalid", () => {
-  setup({ error: "Chọn một danh mục" });
+it("shows the error, marks the control invalid, and links hint and error via aria-describedby", () => {
+  setup({ field: { ...field, hint: "Chọn danh mục chính" }, error: "Chọn một danh mục" });
   expect(screen.getByText("Chọn một danh mục").id).toBe("e");
+  expect(screen.getByText("Chọn danh mục chính").id).toBe("h");
   expect(control().getAttribute("aria-invalid")).toBe("true");
+  expect(describedBy(control())).toEqual(["h", "e"]);
 });
 
 it("reports leaving the field once focus is outside it", async () => {
