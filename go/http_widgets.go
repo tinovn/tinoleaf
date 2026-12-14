@@ -1,0 +1,112 @@
+package tinoleaf
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/auth"
+	"go.laravel.com/web"
+
+	"github.com/tinovn/tinoleaf/go/schema"
+)
+
+// widgetChecker is a widget the panel check compiles (a table widget).
+type widgetChecker[U auth.Authenticatable] interface {
+	check(resources []resourceRuntime[U]) error
+}
+
+// resourceWidget is a widget that also needs its resource's CanViewAny.
+type resourceWidget[U auth.Authenticatable] interface {
+	resourceVisible(ctx context.Context, user *U) (bool, error)
+}
+
+// Widget adds a dashboard widget, in page order: NewStatsWidget or NewTableWidget.
+func (p *Panel[U]) Widget(w Widget[U]) *Panel[U] {
+	p.widgets = append(p.widgets, w)
+	return p
+}
+
+// checkWidgets: ids are slugs and unique, table widgets compile against the panel's resources.
+func (p *Panel[U]) checkWidgets(resources []resourceRuntime[U]) error {
+	ids := map[string]bool{}
+	for _, w := range p.widgets {
+		id := w.base().id
+		if !validSlug(id) {
+			return fmt.Errorf("Tinoleaf panel `%s`: widget id `%s` must use lowercase letters, digits and `-`.", p.id, id)
+		}
+		if ids[id] {
+			return fmt.Errorf("Tinoleaf panel `%s`: two widgets use the id `%s`.", p.id, id)
+		}
+		ids[id] = true
+		if c, ok := w.(widgetChecker[U]); ok {
+			if err := c.check(resources); err != nil {
+				return fmt.Errorf("Tinoleaf panel `%s`: %w", p.id, err)
+			}
+		}
+	}
+	return nil
+}
+
+// widgetVisible is the widget's CanView (default: everyone who may use the panel), and for a table widget
+// the resource's CanViewAny.
+func (p *Panel[U]) widgetVisible(ctx context.Context, user *U, w Widget[U]) (bool, error) {
+	if can := w.base().canView; can != nil {
+		if ok, err := allowed(ctx, user, can); err != nil || !ok {
+			return false, err
+		}
+	}
+	if rw, ok := w.(resourceWidget[U]); ok {
+		return rw.resourceVisible(ctx, user)
+	}
+	return true, nil
+}
+
+// visibleWidgets are the dashboard's widgets the user may see, nil when none.
+func (p *Panel[U]) visibleWidgets(ctx context.Context, user *U) (schema.Widgets, error) {
+	var out schema.Widgets
+	for _, w := range p.widgets {
+		ok, err := p.widgetVisible(ctx, user, w)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			out = append(out, w.node())
+		}
+	}
+	return out, nil
+}
+
+// widgetData answers GET {path}/_widgets/{id} (schema/v1/http-contract.md §4): 404 for an unknown id, 403
+// when the user may not see it, the data, or 500 with a plain message when it fails (the cause is reported
+// once, with the widget id; a 4xx error from a closure is answered as it is).
+func (p *Panel[U]) widgetData(r *web.Request) *web.Response {
+	user := auth.User[U](r)
+	id := r.PathValue("id")
+	var w Widget[U]
+	for _, candidate := range p.widgets {
+		if candidate.base().id == id {
+			w = candidate
+		}
+	}
+	if w == nil {
+		return web.Fail(errNotFound)
+	}
+	if ok, err := p.widgetVisible(r, user, w); err != nil || !ok {
+		return web.Fail(forbiddenOr(err))
+	}
+	location, err := time.LoadLocation(p.timezone)
+	if err != nil {
+		return web.Fail(err)
+	}
+	data, err := w.load(WidgetContext[U]{Context: r, User: user, Timezone: location}, p)
+	if err != nil {
+		if web.StatusOf(err) < 500 {
+			return web.Fail(err)
+		}
+		laravel.Report(r, fmt.Errorf("Tinoleaf widget `%s`: %w", id, err))
+		return web.JSON(map[string]string{"message": "The widget could not be loaded."}).WithStatus(500)
+	}
+	return web.JSON(data)
+}

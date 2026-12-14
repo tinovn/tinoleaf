@@ -29,6 +29,8 @@ type Panel[U auth.Authenticatable] struct {
 
 	// runtime is the panel's resources as Register compiled them.
 	runtime []resourceRuntime[U]
+
+	widgets []Widget[U]
 }
 
 // navEntry is a resource in menu order, or (resource nil) the start of a labelled group.

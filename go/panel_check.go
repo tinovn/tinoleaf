@@ -97,6 +97,9 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 		}
 		out = append(out, rt)
 	}
+	if err := p.checkWidgets(out); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
