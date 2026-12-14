@@ -20,6 +20,7 @@ use crate::widget::DashboardWidget;
 pub struct Panel<U> {
     pub(crate) id: String,
     pub(crate) path: String,
+    pub(crate) asset_prefix: String,
     pub(crate) brand: Brand,
     pub(crate) locale: Locale,
     pub(crate) timezone: String,
@@ -49,6 +50,7 @@ impl<U> Clone for Panel<U> {
         Self {
             id: self.id.clone(),
             path: self.path.clone(),
+            asset_prefix: self.asset_prefix.clone(),
             brand: self.brand.clone(),
             locale: self.locale,
             timezone: self.timezone.clone(),
@@ -66,6 +68,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
         Self {
             id: id.to_owned(),
             path: format!("/{id}"),
+            asset_prefix: String::new(),
             brand: Brand {
                 name: id.to_owned(),
                 logo_url: None,
@@ -83,6 +86,15 @@ impl<U: Send + Sync + 'static> Panel<U> {
     #[must_use]
     pub fn path(mut self, path: &str) -> Self {
         self.path = path.to_owned();
+        self
+    }
+
+    /// Optional URL path prefix prepended to `/vendor/tinoleaf/` asset URLs in the HTML shell,
+    /// such as `/rust` when a reverse proxy strips that prefix before forwarding asset requests.
+    /// Empty by default; the app itself still serves the bundle at `/vendor/tinoleaf/`.
+    #[must_use]
+    pub fn asset_prefix(mut self, prefix: &str) -> Self {
+        self.asset_prefix = prefix.to_owned();
         self
     }
 

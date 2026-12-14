@@ -28,10 +28,37 @@ pub(crate) async fn show<U: Authenticatable>(panel: Inject<Panel<U>>, request: R
          <link rel=\"stylesheet\" href=\"{css}\">\n<script type=\"module\" src=\"{js}\"></script>\n</head>\n\
          <body><div id=\"tinoleaf\" data-boot=\"{boot}\"></div></body>\n</html>\n",
         title = escape(&panel.brand.name),
-        css = escape(&laravel::url::vendor_asset("tinoleaf", "tinoleaf.css")),
-        js = escape(&laravel::url::vendor_asset("tinoleaf", "tinoleaf.js")),
+        css = escape(&asset_url(
+            &panel.asset_prefix,
+            &laravel::url::vendor_asset("tinoleaf", "tinoleaf.css"),
+        )),
+        js = escape(&asset_url(
+            &panel.asset_prefix,
+            &laravel::url::vendor_asset("tinoleaf", "tinoleaf.js"),
+        )),
         boot = escape(&boot),
     )))
+}
+
+/// Applies `prefix` to a URL returned by `laravel::url::vendor_asset`. When `prefix` is empty the
+/// framework URL is kept unchanged; otherwise the origin (if present) is stripped so the HTML shell
+/// emits a root-relative path with the content-hash query intact, staying same-origin for CSP `'self'`.
+fn asset_url(prefix: &str, raw: &str) -> String {
+    if prefix.is_empty() {
+        return raw.to_owned();
+    }
+    let path_and_query = match raw.find("://") {
+        Some(scheme_end) => {
+            let after_scheme = &raw[scheme_end + 3..];
+            match after_scheme.find('/') {
+                Some(slash) => &after_scheme[slash..],
+                None => "/",
+            }
+        }
+        None if raw.starts_with('/') => raw,
+        None => return format!("{prefix}/{raw}"),
+    };
+    format!("{prefix}{path_and_query}")
 }
 
 /// Escapes text for an HTML element or a double-quoted attribute.
@@ -52,11 +79,34 @@ fn escape(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::escape;
+    use super::{asset_url, escape};
 
     #[test]
     fn escapes_markup_and_quotes() {
         assert_eq!(escape(r#"<b a="1">&'"#), "&lt;b a=&quot;1&quot;&gt;&amp;&#39;");
         assert_eq!(escape("Tiệm bánh Lá"), "Tiệm bánh Lá");
+    }
+
+    #[test]
+    fn prefixes_vendor_asset_urls_as_root_relative_paths() {
+        assert_eq!(
+            asset_url("", "https://tinoleaf.tino.page/vendor/tinoleaf/tinoleaf.js?id=abc123"),
+            "https://tinoleaf.tino.page/vendor/tinoleaf/tinoleaf.js?id=abc123"
+        );
+        assert_eq!(
+            asset_url(
+                "/rust",
+                "https://tinoleaf.tino.page/vendor/tinoleaf/tinoleaf.js?id=abc123"
+            ),
+            "/rust/vendor/tinoleaf/tinoleaf.js?id=abc123"
+        );
+        assert_eq!(
+            asset_url("/rust", "http://127.0.0.1:8131/vendor/tinoleaf/tinoleaf.css?id=def456"),
+            "/rust/vendor/tinoleaf/tinoleaf.css?id=def456"
+        );
+        assert_eq!(
+            asset_url("/app/rust", "/vendor/tinoleaf/tinoleaf.js?id=abc123"),
+            "/app/rust/vendor/tinoleaf/tinoleaf.js?id=abc123"
+        );
     }
 }

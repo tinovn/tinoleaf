@@ -85,3 +85,39 @@ func TestTheShellPage(t *testing.T) {
 		t.Errorf("boot %s: %v", boot, err)
 	}
 }
+
+func TestTheShellPageWithAssetPrefix(t *testing.T) {
+	c := newApp(t, adminPanel().Path("/go/admin").AssetPrefix("/go"))
+	res := c.Get("/go/admin/login").AssertOK()
+	assertPanelHeaders(t, res)
+	body := res.Body
+	for _, want := range []string{
+		`<link rel="stylesheet" href="/go/vendor/tinoleaf/tinoleaf.css?id=`,
+		`<script type="module" src="/go/vendor/tinoleaf/tinoleaf.js?id=`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing %q in %s", want, body)
+		}
+	}
+	if strings.Contains(body, `href="http`) || strings.Contains(body, `src="http`) {
+		t.Errorf("prefixed assets should be root-relative: %s", body)
+	}
+	m := bootAttr.FindStringSubmatch(body)
+	if m == nil {
+		t.Fatalf("no boot attribute: %s", body)
+	}
+	boot := html.UnescapeString(m[1])
+	assertSchema(t, "Boot", boot)
+	var parsed struct {
+		Panel struct {
+			Path string `json:"path"`
+		} `json:"panel"`
+	}
+	if err := json.Unmarshal([]byte(boot), &parsed); err != nil || parsed.Panel.Path != "/go/admin" {
+		t.Errorf("boot %s: %v", boot, err)
+	}
+
+	c.Get("/vendor/tinoleaf/tinoleaf.js").AssertOK()
+	c.Get("/vendor/tinoleaf/tinoleaf.css").AssertOK()
+	c.Get("/go/vendor/tinoleaf/tinoleaf.js").AssertNotFound()
+}

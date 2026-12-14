@@ -3,6 +3,7 @@ package tinoleaf
 import (
 	json "encoding/json/v2"
 	"html"
+	"net/url"
 	"strings"
 
 	"go.laravel.com/view"
@@ -23,11 +24,27 @@ func (p *Panel[U]) shell(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	css := prefixAssetURL(p.assetPrefix, view.VendorAsset(r, AssetNamespace, "tinoleaf.css"))
+	js := prefixAssetURL(p.assetPrefix, view.VendorAsset(r, AssetNamespace, "tinoleaf.js"))
 	return web.HTML("<!DOCTYPE html>\n<html lang=\"" + string(p.locale) + "\">\n<head>\n<meta charset=\"utf-8\">\n" +
 		"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>" + html.EscapeString(p.brand) + "</title>\n" +
-		"<link rel=\"stylesheet\" href=\"" + html.EscapeString(view.VendorAsset(r, AssetNamespace, "tinoleaf.css")) + "\">\n" +
-		"<script type=\"module\" src=\"" + html.EscapeString(view.VendorAsset(r, AssetNamespace, "tinoleaf.js")) + "\"></script>\n</head>\n" +
+		"<link rel=\"stylesheet\" href=\"" + html.EscapeString(css) + "\">\n" +
+		"<script type=\"module\" src=\"" + html.EscapeString(js) + "\"></script>\n</head>\n" +
 		"<body><div id=\"tinoleaf\" data-boot=\"" + html.EscapeString(string(boot)) + "\"></div></body>\n</html>\n")
+}
+
+// prefixAssetURL applies prefix to the URL from view.VendorAsset. When prefix is empty raw is returned
+// unchanged; otherwise the origin is stripped so the shell emits a root-relative path with the content
+// hash intact (for example /go/vendor/tinoleaf/tinoleaf.js?id=<hash>), staying same-origin for CSP 'self'.
+func prefixAssetURL(prefix, raw string) string {
+	if prefix == "" {
+		return raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return prefix + raw
+	}
+	return prefix + u.RequestURI()
 }
 
 // info is the panel as the renderer knows it.

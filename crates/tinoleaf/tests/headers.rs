@@ -3,9 +3,19 @@
 
 mod common;
 
-use common::{assert_security_headers, fixture, user};
+use common::{TestRenderer, assert_security_headers, fixture, panel, user};
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
+use tinoleaf::TinoleafServiceProvider;
+use tinoleaf::prelude::*;
+
+fn subpath_panel() -> Panel<common::User> {
+    panel().path("/rust/admin").asset_prefix("/rust")
+}
+
+fn subpath_app() -> Application {
+    common::configure_with(TinoleafServiceProvider::<TestRenderer>::new().panel(subpath_panel)).create()
+}
 
 fn boot_of(html: &str) -> Value {
     let start = html.find("data-boot=\"").expect("data-boot") + "data-boot=\"".len();
@@ -118,4 +128,32 @@ async fn a_wrong_method_has_the_headers(app: Application) {
         assert_eq!(response.status().as_u16(), 405);
         assert_security_headers(response);
     }
+}
+
+#[laravel::test(app = subpath_app)]
+async fn the_shell_uses_asset_prefix_while_bundle_stays_at_root(app: Application) {
+    let response = app.get("/rust/admin/login").await;
+    response
+        .assert_ok()
+        .assert_header_contains("content-type", "text/html")
+        .assert_see(r#"href="/rust/vendor/tinoleaf/tinoleaf.css?id="#)
+        .assert_see(r#"src="/rust/vendor/tinoleaf/tinoleaf.js?id="#);
+    assert_security_headers(&response);
+
+    let html = response.text();
+    assert!(
+        !html.contains(r#"href="http"#) && !html.contains(r#"src="http"#),
+        "prefixed assets should be root-relative: {html}"
+    );
+    assert_eq!(boot_of(&html)["panel"]["path"], "/rust/admin");
+
+    app.get("/vendor/tinoleaf/tinoleaf.js")
+        .await
+        .assert_ok()
+        .assert_header_contains("content-type", "javascript");
+    app.get("/vendor/tinoleaf/tinoleaf.css")
+        .await
+        .assert_ok()
+        .assert_header_contains("content-type", "css");
+    app.get("/rust/vendor/tinoleaf/tinoleaf.js").await.assert_status(404);
 }

@@ -26,6 +26,10 @@ fn second_panel() -> Panel<User> {
     panel().path("/staff")
 }
 
+fn bad_asset_prefix() -> Panel<User> {
+    panel().asset_prefix("rust/")
+}
+
 #[laravel::test]
 async fn a_panel_without_access_does_not_boot() {
     let error = boot_error(TinoleafServiceProvider::new().panel(without_access)).await;
@@ -175,4 +179,41 @@ fn widget_ids_and_table_widget_resources_are_checked() {
         error.contains("widget `nhieu` shows 500 rows; use 1 to 100."),
         "{error}"
     );
+}
+
+#[test]
+fn asset_prefix_is_checked() {
+    for valid in ["", "/rust", "/app/rust", "/v1.0/admin_ui"] {
+        panel()
+            .asset_prefix(valid)
+            .check()
+            .unwrap_or_else(|e| panic!("expected `{valid}` to be valid, got {e}"));
+    }
+    for invalid in [
+        "/",
+        "rust",
+        "/rust/",
+        "//evil.com",
+        "/rust//sub",
+        r"/\evil.com",
+        "/rust?a=1",
+        "/rust#frag",
+        "/rust\"x",
+        "/rust admin",
+        "/rust\n",
+        "https://example.com",
+    ] {
+        let error = panel()
+            .asset_prefix(invalid)
+            .check()
+            .expect_err(&format!("expected `{invalid}` to be rejected"))
+            .to_string();
+        assert!(error.contains("asset_prefix"), "for `{invalid}`: {error}");
+    }
+}
+
+#[laravel::test]
+async fn an_invalid_asset_prefix_does_not_boot() {
+    let error = boot_error(TinoleafServiceProvider::new().panel(bad_asset_prefix)).await;
+    assert!(error.contains("asset_prefix `rust/`"), "{error}");
 }

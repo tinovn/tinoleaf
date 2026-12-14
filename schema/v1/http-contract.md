@@ -43,7 +43,7 @@ Hợp đồng giữa máy chủ Tinoleaf (bản Laravel for Rust bây giờ, b�
 ```
 
 - Không script inline, không style inline trong khung. `data-boot` là `Boot` (`fixtures/boot.shop.json`): đủ để vẽ trang đăng nhập mà không gọi API.
-- Asset: tệp của bundle phục vụ ở `/vendor/tinoleaf/<tệp>?id=<băm>` bằng cơ chế tệp vendor của framework (Rust: `routing().assets` + `url::vendor_asset`; Go: `app.Assets` + `view.VendorAsset`). Bundle luôn có `tinoleaf.js` và `tinoleaf.css`.
+- Asset: tệp của bundle phục vụ ở `/vendor/tinoleaf/<tệp>?id=<băm>` bằng cơ chế tệp vendor của framework (Rust: `routing().assets` + `url::vendor_asset`; Go: `app.Assets` + `view.VendorAsset`). Bundle luôn có `tinoleaf.js` và `tinoleaf.css`. Khi panel chạy dưới đường dẫn con sau reverse proxy và đặt tiền tố tệp giao diện (Rust `Panel::asset_prefix`, Go `Panel.AssetPrefix`, mặc định rỗng), khung HTML đặt đường dẫn tương đối gốc `{asset_prefix}/vendor/tinoleaf/<tệp>?id=<băm>` để proxy bỏ `{asset_prefix}` trước khi chuyển vào `/vendor/tinoleaf/` của ứng dụng; đường ứng dụng phục vụ tệp giao diện không đổi.
 - Đường dẫn của renderer và **page id** (phần sau `{path}/`, gửi ở `_schema?page=`):
 
 | Trang | URL | page id |
