@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-14
 
 ### Added
 
@@ -51,7 +51,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 #### Embedded renderer (`tinoleaf-react`)
 
 - React 19 + Tailwind CSS v4 single-page renderer built on Tino Design System v2 (`renderer/`) and embedded into `crates/tinoleaf-react` via `laravel::embed!("dist")`, verified in CI by `pnpm check:dist` and `scripts/check-tino-ui.mjs`.
-- Vietnamese and English UI strings, sign-in and no-access screens, dashboard, data tables with chips/select/ternary filters and IME-safe search, create/edit forms with field-level `422` validation errors and VND money inputs, single and bulk delete confirmations, one retry of a read after a CSRF `token-mismatch` (writes are never resent automatically), a `_me` check before every write so a tab never writes as a user who signed in elsewhere, unsaved forms kept on `401`, and empty/loading/error states.
+- Vietnamese and English UI strings, sign-in and no-access screens, dashboard, data tables with chips/select/ternary filters and IME-safe search, create/edit forms with field-level `422` validation errors and VND money inputs (a create leaves out empty fields, an edit sends only changed ones), single and bulk delete confirmations, one retry of a read after a CSRF `token-mismatch` (writes are never resent automatically), a `_me` check before every write so a tab never writes as a user who signed in elsewhere, unsaved forms kept on `401`, and empty/loading/error states.
+
+#### Documentation site
+
+- `site/`: Home and ten Docs pages (installation, quickstart, panels, resources, forms, tables, actions, widgets, access, commands) in English at `/` and Vietnamese at `/vi/`, built to static files that run under a `'self'`-only CSP. Rust samples are read from `examples/shop` at build time, so a page asking for a missing `// docs:start <id>` fails the build. The site is not published yet.
 
 #### Shop example application
 
