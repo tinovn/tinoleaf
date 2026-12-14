@@ -1,5 +1,6 @@
 // Accounts of examples/shop/scripts/run-shop-e2e.sh: two administrators and one user who may not open the
 // panel, all with the password in SHOP_ADMIN_PASSWORD (scripts/e2e.sh makes one per run).
+import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 
 const password = process.env.SHOP_ADMIN_PASSWORD ?? "";
@@ -7,6 +8,9 @@ const password = process.env.SHOP_ADMIN_PASSWORD ?? "";
 export const ADMIN = { email: "admin@example.com", password };
 export const ADMIN_2 = { email: "admin2@example.com", password };
 export const USER = { email: "user@example.com", password };
+
+/** Session of ADMIN saved by signed-in.setup.ts; `test.use({ storageState: ADMIN_STATE })` starts signed in. */
+export const ADMIN_STATE = join(import.meta.dirname, "..", ".auth", "admin.json");
 
 export interface Account {
   email: string;
