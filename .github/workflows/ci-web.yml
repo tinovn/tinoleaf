@@ -33,4 +33,5 @@ jobs:
       - run: pnpm -C renderer lint
       - run: pnpm -C renderer typecheck
       - run: pnpm -C renderer test
-      - run: pnpm -C renderer build
+      # Builds the renderer (tinoleaf.js gzip budget) and compares it with crates/tinoleaf-react/dist/
+      - run: pnpm check:dist
