@@ -17,7 +17,7 @@ use crate::i18n::Text;
 use crate::panel::Panel;
 use crate::resource::Resource;
 use crate::schema::{ColumnKind, Row, RowCan, SortDirection};
-use crate::search::{self, MAX_QUERY_CHARS};
+use crate::search::{self, MAX_QUERY_CHARS, qualified};
 use crate::table::Table;
 
 #[laravel::query]
@@ -27,8 +27,10 @@ pub(crate) struct RowsQuery {
     #[default]
     pub q: String,
     pub per_page: Option<u64>,
+    /// Any JSON value, so that one blank or odd entry (the framework turns `filter[x]=` into null) does
+    /// not drop the whole map: a blank one is skipped, a non-text one is `422`.
     #[default]
-    pub filter: BTreeMap<String, String>,
+    pub filter: BTreeMap<String, Value>,
 }
 
 pub(crate) async fn show<U: Authenticatable>(
@@ -62,6 +64,8 @@ pub(crate) async fn rows<R: Resource>(
     let locale = panel.locale;
     let table = R::table(Table::new()).into_spec();
     let key = <R::Model as Model>::META.key.name();
+    let model_table = <R::Model as Model>::META.table;
+    let column = |name: &str| col(qualified(model_table, name));
     let mut builder = R::query(user);
 
     if query.q.chars().count() > MAX_QUERY_CHARS {
@@ -73,16 +77,23 @@ pub(crate) async fn rows<R: Resource>(
         .filter(|c| c.schema.searchable && c.relation.is_none())
         .map(|c| c.source)
         .collect();
-    if let Some(condition) = search::condition(&searchable, &query.q, search::folds_marks()?) {
+    if let Some(condition) = search::condition::<R::Model>(&searchable, &query.q)? {
         builder = builder.filter(condition);
     }
 
-    for (name, raw) in query.filter.iter().filter(|(_, raw)| !raw.is_empty()) {
+    for (name, value) in &query.filter {
+        let raw = match value {
+            Value::Null => continue,
+            Value::String(raw) if raw.is_empty() => continue,
+            Value::String(raw) => Some(raw.as_str()),
+            _ => None,
+        };
         let condition = table
             .filters
             .iter()
             .find(|filter| filter.schema.name == *name)
-            .and_then(|filter| (filter.condition)(filter.column, raw));
+            .zip(raw)
+            .and_then(|(filter, raw)| (filter.condition)(column(filter.column), raw));
         let Some(condition) = condition else {
             invalid!(format!("filter.{name}") => Text::UnknownFilter.get(locale));
         };
@@ -105,22 +116,20 @@ pub(crate) async fn rows<R: Resource>(
             };
             (column.source, direction)
         }
-        None => match &table.schema.default_sort {
-            Some(sort) => (
-                table
-                    .columns
-                    .iter()
-                    .find(|c| c.schema.name == sort.column)
-                    .map_or(key, |c| c.source),
-                sort.direction,
-            ),
-            None => (key, SortDirection::Desc),
+        None => match (table.default_sort_column, &table.schema.default_sort) {
+            (Some(column), Some(sort)) => (column, sort.direction),
+            _ => (key, SortDirection::Desc),
         },
     };
-    builder = builder.order_by(match direction {
-        SortDirection::Asc => col(sort).asc(),
-        SortDirection::Desc => col(sort).desc(),
-    });
+    let order = |name: &str| match direction {
+        SortDirection::Asc => column(name).asc(),
+        SortDirection::Desc => column(name).desc(),
+    };
+    builder = builder.order_by(order(sort));
+    if sort != key {
+        // A tie-breaker, so that equal values keep one order from page to page.
+        builder = builder.order_by(order(key));
+    }
 
     let page = builder
         .paginate(page_size(query.per_page, table.schema.per_page))
@@ -139,7 +148,7 @@ pub(crate) async fn rows<R: Resource>(
     }
 
     // Titles of related records, one query per relationship column.
-    let mut related: HashMap<&'static str, HashMap<String, Value>> = HashMap::new();
+    let mut related: HashMap<(&'static str, &'static str), HashMap<String, Value>> = HashMap::new();
     for relation in table.columns.iter().filter_map(|c| c.relation.as_ref()) {
         let keys: BTreeSet<String> = rows
             .iter()
@@ -148,7 +157,7 @@ pub(crate) async fn rows<R: Resource>(
             .map(text)
             .collect();
         related.insert(
-            relation.foreign_key,
+            (relation.foreign_key, relation.title),
             related_titles(panel, user, relation, keys.into_iter().collect()).await?,
         );
     }
@@ -161,7 +170,7 @@ pub(crate) async fn rows<R: Resource>(
                 let value = match &column.relation {
                     Some(relation) => fields
                         .get(relation.foreign_key)
-                        .and_then(|fk| related.get(relation.foreign_key)?.get(&text(fk)))
+                        .and_then(|fk| related.get(&(relation.foreign_key, relation.title))?.get(&text(fk)))
                         .cloned()
                         .unwrap_or(Value::Null),
                     None => fields.get(column.source).cloned().unwrap_or(Value::Null),

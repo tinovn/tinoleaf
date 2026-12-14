@@ -42,6 +42,9 @@ async fn search_ignores_marks_and_case(app: Application) {
     assert_eq!(names(&app, &admin, "banh kem").await, ["Bánh kem dâu"]);
     assert_eq!(names(&app, &admin, "DO UONG").await, ["Đồ uống đá"]);
     assert_eq!(names(&app, &admin, "  bánh ").await, ["Bánh kem dâu", "Bánh mì"]);
+    // Text stored decomposed (NFD) is found too.
+    product("Ba\u{0301}nh bao", "BB-01", &cakes, None, true).await;
+    assert_eq!(names(&app, &admin, "banh bao").await, ["Ba\u{0301}nh bao"]);
     // Every searchable column, joined by OR: `sku` here.
     assert_eq!(names(&app, &admin, "bm-0").await, ["Bánh mì"]);
 }

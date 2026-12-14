@@ -18,7 +18,7 @@ use crate::i18n::Text;
 use crate::panel::Panel;
 use crate::resource::Resource;
 use crate::schema::{Choice, Options};
-use crate::search::{self, MAX_QUERY_CHARS};
+use crate::search::{self, MAX_QUERY_CHARS, qualified};
 use crate::table::Table;
 
 /// Most choices one call returns.
@@ -72,11 +72,11 @@ pub(crate) async fn choices<R: Resource>(user: &R::User, title: &'static str, q:
         return Err(forbidden());
     }
     let mut builder = R::query(user);
-    if let Some(condition) = search::condition(&[title], q, search::folds_marks()?) {
+    if let Some(condition) = search::condition::<R::Model>(&[title], q)? {
         builder = builder.filter(condition);
     }
     let models = builder
-        .order_by(laravel::db::col(title).asc())
+        .order_by(laravel::db::col(qualified(<R::Model as Model>::META.table, title)).asc())
         .limit(MAX_CHOICES)
         .get()
         .await?;
@@ -99,14 +99,18 @@ pub(crate) async fn show<U: Authenticatable>(
     let user = current_user(&auth).await?;
     let resource = panel.find_resource(&slug).ok_or_else(not_found)?;
     let query: OptionsQuery = request.query().await?;
-    if query.q.chars().count() > MAX_QUERY_CHARS {
-        invalid!(q => Text::SearchTooLong.get(panel.locale));
-    }
     let relation = resource.relation(&user, &name, query.record.as_deref()).await?;
     let related = panel
         .resources()
         .find(|related| related.model().0 == relation.model)
         .ok_or_else(not_found)?;
+    // Permissions first, then the length of `q`.
+    if !related.can_view_any(&user) {
+        return Err(forbidden());
+    }
+    if query.q.chars().count() > MAX_QUERY_CHARS {
+        invalid!(q => Text::SearchTooLong.get(panel.locale));
+    }
     let data = related.choices(&user, relation.title, &query.q).await?;
     Ok(Json(Options { data }))
 }

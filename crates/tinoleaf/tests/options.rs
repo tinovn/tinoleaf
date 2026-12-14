@@ -53,6 +53,10 @@ async fn the_related_resource_must_be_listable(app: Application) {
     let viewer = user("viewer").await;
     category("Bánh kem").await;
     options(&app, &viewer, "").await.assert_status(403);
+    // Permissions come before the length of `q`.
+    options(&app, &viewer, &format!("?q={}", "a".repeat(101)))
+        .await
+        .assert_status(403);
 }
 
 #[laravel::test(app = common::create)]

@@ -51,13 +51,18 @@ pub(crate) async fn bulk_delete<R: Resource>(
         return Err(not_found());
     }
     let selected = models.len();
-    let mut deleted = 0;
-    for model in models {
-        if R::can_delete(user, &model) {
-            R::delete(model).await?;
-            deleted += 1;
+    // All or nothing: a failure part way (a foreign key, say) rolls back the records already deleted.
+    let deleted = laravel::db::transaction(async |_| {
+        let mut deleted = 0;
+        for model in models {
+            if R::can_delete(user, &model) {
+                R::delete(model).await?;
+                deleted += 1;
+            }
         }
-    }
+        Ok(deleted)
+    })
+    .await?;
     let skipped = selected - deleted;
     Ok(ActionResult {
         notification: Notification {

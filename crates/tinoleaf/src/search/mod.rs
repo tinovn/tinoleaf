@@ -7,31 +7,44 @@ mod normalize;
 mod sql;
 
 use laravel::db::{Condition, Driver, col};
+use laravel::model::Model;
 
 pub(crate) use normalize::fold;
 
-/// Longest search text, in characters: every searched column is wrapped in 134 `replace()` calls.
+/// Longest search text, in characters: every searched column is wrapped in about 140 `replace()` calls.
 pub(crate) const MAX_QUERY_CHARS: usize = 100;
 
-/// Whether the default connection folds marks in SQL (SQLite in 0.1.0).
-pub(crate) fn folds_marks() -> laravel::Result<bool> {
-    Ok(laravel::db::default_connection()?.driver() == Driver::Sqlite)
+/// Whether a connection (the default one for `None`) folds marks in SQL (SQLite in 0.1.0).
+pub(crate) fn folds_marks(connection: Option<&str>) -> laravel::Result<bool> {
+    let connection = match connection {
+        Some(name) => laravel::db::connection(name)?,
+        None => laravel::db::default_connection()?,
+    };
+    Ok(connection.driver() == Driver::Sqlite)
 }
 
-/// The condition matching rows where any of `columns` contains `text`; `None` when there is nothing to
-/// search. Column names come from the table's typed columns, never from the request; the text is
-/// always bound, with `%`, `_` and `\` matching only themselves.
-pub(crate) fn condition(columns: &[&'static str], text: &str, fold_marks: bool) -> Option<Condition> {
+/// `table.column`, as the query builder quotes it: a `query(user)` that joins another table must not
+/// make a column name ambiguous.
+pub(crate) fn qualified(table: &str, column: &str) -> String {
+    format!("{table}.{column}")
+}
+
+/// The condition matching rows of model `M` where any of `columns` contains `text`; `None` when there is
+/// nothing to search. Column names come from the table's typed columns, never from the request; the
+/// text is always bound, with `%`, `_` and `\` matching only themselves.
+pub(crate) fn condition<M: Model>(columns: &[&'static str], text: &str) -> laravel::Result<Option<Condition>> {
     let text = text.trim();
     if text.is_empty() {
-        return None;
+        return Ok(None);
     }
+    let fold_marks = folds_marks(M::META.connection)?;
     let folded = fold(text);
-    columns
+    let table = M::META.table;
+    Ok(columns
         .iter()
         .map(|column| match fold_marks {
-            true => sql::folded_column(column).contains(&folded),
-            false => col(*column).contains(text),
+            true => sql::folded_column(table, column).contains(&folded),
+            false => col(qualified(table, column)).contains(text),
         })
-        .reduce(|any, next| any | next)
+        .reduce(|any, next| any | next))
 }

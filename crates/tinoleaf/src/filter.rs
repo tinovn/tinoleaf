@@ -2,7 +2,7 @@
 
 use std::marker::PhantomData;
 
-use laravel::db::{Condition, IntoExpr};
+use laravel::db::{Condition, Expr, IntoExpr};
 use laravel::model::{Column, Model};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -19,9 +19,9 @@ pub(crate) struct FilterSpec {
     /// Choices of a relationship `select` come from this relation, through the related resource.
     pub(crate) relation: Option<Relation>,
     pub(crate) column: &'static str,
-    /// The condition for a value from the request, read as the column's type and bound; `None` when
-    /// the value does not fit the type.
-    pub(crate) condition: fn(&'static str, &str) -> Option<Condition>,
+    /// The condition on the column (qualified by its table) for a value from the request, read as the
+    /// column's type and bound; `None` when the value does not fit the type.
+    pub(crate) condition: fn(Expr, &str) -> Option<Condition>,
 }
 
 impl FilterSpec {
@@ -31,7 +31,7 @@ impl FilterSpec {
         label: Option<String>,
         kind: FilterKind,
         relation: Option<Relation>,
-        condition: fn(&'static str, &str) -> Option<Condition>,
+        condition: fn(Expr, &str) -> Option<Condition>,
     ) -> Self {
         Self {
             column,
@@ -72,7 +72,7 @@ pub struct SelectFilter<M> {
     relation: Option<Relation>,
     searchable: bool,
     display: Option<FilterDisplay>,
-    condition: fn(&'static str, &str) -> Option<Condition>,
+    condition: fn(Expr, &str) -> Option<Condition>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -213,9 +213,9 @@ impl<M> From<TernaryFilter<M>> for TableFilter<M> {
 
 /// `column = value`, with the value from the request read as `T`: as text first, then as JSON
 /// (`"3"` for an integer column, `"true"` for a boolean one).
-fn equals<T: DeserializeOwned + IntoExpr>(column: &'static str, raw: &str) -> Option<Condition> {
+fn equals<T: DeserializeOwned + IntoExpr>(column: Expr, raw: &str) -> Option<Condition> {
     let value = serde_json::from_value::<T>(Value::String(raw.to_owned()))
         .or_else(|_| serde_json::from_str::<T>(raw))
         .ok()?;
-    Some(laravel::db::col(column).eq(value))
+    Some(column.eq(value))
 }

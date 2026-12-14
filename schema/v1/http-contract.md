@@ -89,7 +89,7 @@ Chi tiết:
 - **`_records` GET**: `data` chỉ có trường của form; `labels` cho trường `select` không có `options` tĩnh.
 - **`_options`**: `{field}` là tên một trường `select` có quan hệ của form, hoặc một bộ lọc `select` có quan hệ của bảng (renderer gọi cho bộ lọc không có `options` tĩnh); tên khác → `404`. Có `record` thì chỉ xét trường của form. Lựa chọn lấy qua `query(user)` của resource đích, sắp theo cột tiêu đề.
 - **`_records` GET** và trang `edit`: khoá trong URL phải đúng dạng chuỗi của khoá (`12`, không `012` hay `12.0`), sai dạng → `404`. Trường `select` trả giá trị dạng chuỗi (như `Choice.value`). Tiêu đề trang `edit`: giá trị cột đầu của bảng khi đó là cột `text` của model, không thì nhãn resource kèm khoá.
-- **`bulk_delete`**: `ids` trùng nhau tính một lần; có khoá nằm ngoài `query(user)` (hoặc sai dạng) → `404` cả lô, không xoá gì. Kiểm `delete` từng bản ghi, xoá được bao nhiêu báo bấy nhiêu trong `notification` (`warning` khi có bản ghi bị bỏ qua). Tên action khác → `404`.
+- **`bulk_delete`**: `ids` trùng nhau tính một lần; có khoá nằm ngoài `query(user)` (hoặc sai dạng) → `404` cả lô, không xoá gì. Xoá trong một transaction: lỗi giữa chừng thì không xoá gì. Kiểm `delete` từng bản ghi, xoá được bao nhiêu báo bấy nhiêu trong `notification` (`warning` khi có bản ghi bị bỏ qua). Tên action khác → `404`.
 - **Ghi**: luôn qua thao tác ghi từng bản ghi của ORM (giữ hook, sự kiện, timestamp), không ghi mức truy vấn.
 
 ## 5. Tham số của `_rows` và `_options`

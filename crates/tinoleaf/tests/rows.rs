@@ -103,6 +103,7 @@ async fn only_declared_sorts_and_filters_are_accepted(app: Application) {
         ("?filter[owner_id]=1", "filter.owner_id"),
         ("?filter[visible]=maybe", "filter.visible"),
         ("?filter[category_id]=abc", "filter.category_id"),
+        ("?filter[visible][a]=1", "filter.visible"),
     ] {
         let response = rows(&app, &admin, query).await;
         response.assert_status(422);
@@ -131,6 +132,48 @@ async fn filters_narrow_the_rows(app: Application) {
         [cake.id.to_string()]
     );
     assert_eq!(keys(&rows(&app, &admin, "?filter[visible]=").await.json()).len(), 2);
+    // A blank filter beside a set one: the set one still applies.
+    let mixed = rows(&app, &admin, "?filter[category_id]=&filter[visible]=true")
+        .await
+        .json();
+    assert_eq!(keys(&mixed), [cake.id.to_string()]);
+}
+
+#[laravel::test(app = common::create)]
+async fn equal_values_keep_one_order_by_key(app: Application) {
+    let admin = user("admin").await;
+    let cakes = category("Bánh kem").await;
+    let ids: Vec<String> = [
+        product("A", "A-1", &cakes, None, true).await,
+        product("B", "B-1", &cakes, None, true).await,
+        product("C", "C-1", &cakes, None, true).await,
+    ]
+    .iter()
+    .map(|product| product.id.to_string())
+    .collect();
+    assert_eq!(keys(&rows(&app, &admin, "?sort=price").await.json()), ids);
+    let mut descending = ids.clone();
+    descending.reverse();
+    assert_eq!(
+        keys(&rows(&app, &admin, "?sort=price&dir=desc").await.json()),
+        descending
+    );
+}
+
+#[laravel::test(app = common::create)]
+async fn the_default_sort_may_use_a_column_the_table_does_not_show(app: Application) {
+    let admin = user("admin").await;
+    let ids: Vec<String> = [category("A").await, category("B").await, category("C").await]
+        .iter()
+        .map(|category| category.id.to_string())
+        .collect();
+    let body = app
+        .get("/admin/_rows/categories")
+        .header("accept", "application/json")
+        .acting_as(&admin)
+        .await
+        .json();
+    assert_eq!(keys(&body), ids);
 }
 
 #[laravel::test(app = common::create)]

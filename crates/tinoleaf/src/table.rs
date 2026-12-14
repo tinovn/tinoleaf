@@ -26,6 +26,8 @@ pub struct Table<M> {
     actions: Vec<RowAction>,
     bulk_actions: Vec<BulkAction>,
     default_sort: Option<Sort>,
+    /// The model column of `default_sort`, for the server's `order by`.
+    default_sort_column: Option<&'static str>,
     per_page: Option<u32>,
     empty_state: Option<EmptyState>,
     model: PhantomData<fn() -> M>,
@@ -39,6 +41,7 @@ impl<M> Default for Table<M> {
             actions: Vec::new(),
             bulk_actions: Vec::new(),
             default_sort: None,
+            default_sort_column: None,
             per_page: None,
             empty_state: None,
             model: PhantomData,
@@ -84,6 +87,7 @@ impl<M: Model> Table<M> {
             column: column.name().to_owned(),
             direction,
         });
+        self.default_sort_column = Some(column.name());
         self
     }
 
@@ -123,6 +127,7 @@ impl<M: Model> Table<M> {
             schema,
             columns: self.columns,
             filters: self.filters,
+            default_sort_column: self.default_sort_column,
         }
     }
 }
@@ -134,4 +139,5 @@ pub(crate) struct TableSpec {
     pub(crate) schema: schema::Table,
     pub(crate) columns: Vec<ColumnSpec>,
     pub(crate) filters: Vec<FilterSpec>,
+    pub(crate) default_sort_column: Option<&'static str>,
 }

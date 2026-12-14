@@ -67,6 +67,23 @@ async fn a_key_outside_query_user_is_404_and_nothing_is_deleted(app: Application
 }
 
 #[laravel::test(app = common::create)]
+async fn a_failure_part_way_deletes_nothing(app: Application) {
+    let admin = user("admin").await;
+    let cakes = category("Bánh kem").await;
+    let a = product("A", "A-1", &cakes, None, true).await;
+    let b = product("B", "B-1", &cakes, None, true).await;
+    let locked = product("C", "LOCKED-1", &cakes, None, true).await;
+    bulk(&app, &admin, &[&a, &b, &locked]).await.assert_status(409);
+    let left = app
+        .get("/admin/_rows/products")
+        .header("accept", "application/json")
+        .acting_as(&admin)
+        .await
+        .json();
+    assert_eq!(left["total"], 3);
+}
+
+#[laravel::test(app = common::create)]
 async fn ids_must_be_1_to_100(app: Application) {
     let admin = user("admin").await;
     let too_many: Vec<String> = (1..=101).map(|id| id.to_string()).collect();

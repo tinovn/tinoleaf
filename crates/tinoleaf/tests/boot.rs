@@ -2,7 +2,8 @@
 
 mod common;
 
-use common::{TestRenderer, User, panel};
+use common::{EditProduct, NewProduct, Product, ProductResource, TestRenderer, User, panel};
+use laravel::db::Builder;
 use tinoleaf::TinoleafServiceProvider;
 use tinoleaf::prelude::*;
 
@@ -66,4 +67,68 @@ async fn a_cache_store_that_keeps_nothing_does_not_boot() {
         .expect_err("booting must fail")
         .to_string();
     assert!(error.contains("keeps nothing"), "{error}");
+}
+
+/// A second resource for `Product`, which a panel refuses: titles and choices are found by model.
+struct HiddenProducts;
+
+impl Resource for HiddenProducts {
+    type Model = Product;
+    type User = User;
+    type CreateInput = NewProduct;
+    type UpdateInput = EditProduct;
+    const SLUG: &'static str = "hidden-products";
+    const ICON: Icon = Icon::Cube;
+
+    fn label() -> &'static str {
+        "sản phẩm ẩn"
+    }
+    fn plural_label() -> &'static str {
+        "Sản phẩm ẩn"
+    }
+    fn table(table: Table<Product>) -> Table<Product> {
+        ProductResource::table(table)
+    }
+    fn form(form: Form<Product>) -> Form<Product> {
+        ProductResource::form(form)
+    }
+    fn query(user: &User) -> Builder<Product> {
+        ProductResource::query(user)
+    }
+    fn can_view_any(_user: &User) -> bool {
+        false
+    }
+    fn can_view(_user: &User, _record: &Product) -> bool {
+        false
+    }
+    fn can_create(_user: &User) -> bool {
+        false
+    }
+    fn can_update(_user: &User, _record: &Product) -> bool {
+        false
+    }
+    fn can_delete(_user: &User, _record: &Product) -> bool {
+        false
+    }
+    async fn create(input: NewProduct) -> laravel::Result<Product> {
+        ProductResource::create(input).await
+    }
+    async fn update(record: Product, input: EditProduct) -> laravel::Result<Product> {
+        ProductResource::update(record, input).await
+    }
+    async fn delete(record: Product) -> laravel::Result<()> {
+        ProductResource::delete(record).await
+    }
+}
+
+#[test]
+fn two_resources_for_one_model_do_not_boot() {
+    let error = panel()
+        .resource::<HiddenProducts>()
+        .check()
+        .expect_err("one resource per model");
+    assert!(
+        error.to_string().contains("two resources use the model `Product`"),
+        "{error}"
+    );
 }

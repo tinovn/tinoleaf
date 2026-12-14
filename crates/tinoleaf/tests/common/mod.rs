@@ -231,6 +231,10 @@ impl Resource for ProductResource {
         Ok(record)
     }
     async fn delete(record: Product) -> laravel::Result<()> {
+        // A product whose SKU starts with `LOCKED` cannot be deleted: bulk delete must roll back.
+        if record.sku.starts_with("LOCKED") {
+            return Err(laravel::abort_with(409, "locked"));
+        }
         record.delete().await?;
         Ok(())
     }
@@ -256,7 +260,10 @@ impl Resource for CategoryResource {
         "Danh mục"
     }
     fn table(table: Table<Category>) -> Table<Category> {
-        table.column(TextColumn::make(Category::name))
+        // Sorted by a column the table does not show.
+        table
+            .column(TextColumn::make(Category::name))
+            .default_sort(Category::created_at, SortDirection::Asc)
     }
     fn form(form: Form<Category>) -> Form<Category> {
         form.field(TextInput::make(Category::name))
