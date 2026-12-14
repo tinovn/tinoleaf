@@ -11,6 +11,8 @@ mod customer_model;
 mod order_model;
 #[path = "../src/commands/fixtures/product.rs"]
 mod product_model;
+#[path = "../src/commands/fixtures/promotion.rs"]
+mod promotion_model;
 #[path = "../src/commands/fixtures/user.rs"]
 mod user_model;
 
@@ -22,6 +24,7 @@ mod models {
     pub use crate::customer_model::Customer;
     pub use crate::order_model::Order;
     pub use crate::product_model::Product;
+    pub use crate::promotion_model::Promotion;
     pub use crate::user_model::User;
 
     #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Enum)]
@@ -45,6 +48,8 @@ mod customer_policy;
 mod order_policy;
 #[path = "generated/src/policies/product.rs"]
 mod product_policy;
+#[path = "generated/src/policies/promotion.rs"]
+mod promotion_policy;
 
 mod policies {
     pub use crate::admin_policy::AdminPolicy;
@@ -52,6 +57,7 @@ mod policies {
     pub use crate::customer_policy::CustomerPolicy;
     pub use crate::order_policy::OrderPolicy;
     pub use crate::product_policy::ProductPolicy;
+    pub use crate::promotion_policy::PromotionPolicy;
     pub use crate::user_policy::UserPolicy;
 }
 
@@ -68,6 +74,8 @@ mod customer_resource;
 mod order_resource;
 #[path = "generated/src/admin/resources/product.rs"]
 mod product_resource;
+#[path = "generated/src/admin/resources/promotion.rs"]
+mod promotion_resource;
 #[path = "generated/src/admin/resources/user.rs"]
 mod user_resource;
 
@@ -85,6 +93,7 @@ fn the_generated_panel_passes_its_checks() {
         .resource::<customer_resource::CustomerResource>()
         .resource::<order_resource::OrderResource>()
         .resource::<product_resource::ProductResource>()
+        .resource::<promotion_resource::PromotionResource>()
         .resource::<user_resource::UserResource>();
     panel.check().unwrap();
 }

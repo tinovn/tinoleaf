@@ -39,10 +39,9 @@ impl Resource for ProductResource {
             .column(TextColumn::make(Product::name).searchable().sortable())
             .column(TextColumn::make(Product::sku).searchable().sortable())
             .column(MoneyColumn::make(Product::price).sortable())
-            .column(NumberColumn::make(Product::compare_price))
+            .column(MoneyColumn::make(Product::compare_price).sortable())
             .column(NumberColumn::make(Product::stock))
             .column(ToggleColumn::make(Product::is_visible))
-            .column(TextColumn::make(Product::description))
             .action(EditAction)
             .action(DeleteAction)
             .bulk_action(BulkDeleteAction)
@@ -57,10 +56,10 @@ impl Resource for ProductResource {
         .field(TextInput::make(Product::name).required())
         .field(TextInput::make(Product::sku).required())
         .field(MoneyInput::make(Product::price).required())
-        .field(NumberInput::make(Product::compare_price))
+        .field(MoneyInput::make(Product::compare_price))
         .field(NumberInput::make(Product::stock))
         .field(Toggle::make(Product::is_visible))
-        .field(TextInput::make(Product::description))
+        .field(Textarea::make(Product::description))
     }
 
     fn query(_user: &User) -> Builder<Product> {
@@ -116,12 +115,11 @@ pub struct ProductCreateInput {
     pub sku: String,
     #[validate(required, min_value(0))]
     pub price: i64,
+    #[validate(min_value(0))]
     pub compare_price: Option<i64>,
-    #[serde(default)]
-    pub stock: i32,
-    #[serde(default)]
-    pub is_visible: bool,
-    #[validate(max_length(255))]
+    pub stock: Sometimes<i32>,
+    pub is_visible: Sometimes<bool>,
+    #[validate(max_length(10_000))]
     pub description: Option<String>,
 }
 
@@ -137,9 +135,10 @@ pub struct ProductUpdateInput {
     pub sku: Sometimes<String>,
     #[validate(required, min_value(0))]
     pub price: Sometimes<i64>,
+    #[validate(min_value(0))]
     pub compare_price: Sometimes<Option<i64>>,
     pub stock: Sometimes<i32>,
     pub is_visible: Sometimes<bool>,
-    #[validate(max_length(255))]
+    #[validate(max_length(10_000))]
     pub description: Sometimes<Option<String>>,
 }

@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use laravel::console::{Console, command};
 
 use super::model_parser::{FieldInfo, FieldKind, ModelInfo, parse};
-use super::sensitive_fields::reason;
+use super::sensitive_fields::{Reason, reason};
 use super::{Lang, fill, plural, snake, write_new};
 
 const RESOURCE: &str = include_str!("templates/resource.rs.tpl");
@@ -16,8 +16,73 @@ const POLICY: &str = include_str!("templates/policy.rs.tpl");
 const TITLES: [&str; 7] = ["name", "title", "label", "code", "sku", "email", "slug"];
 /// Text columns that are usually unique.
 const UNIQUE: [&str; 4] = ["sku", "email", "code", "slug"];
-/// Integer columns that hold money.
+/// Integer columns that hold money, with `_price`, `_amount`, `_total` and `_vnd` names.
 const MONEY: [&str; 3] = ["price", "amount", "total"];
+/// Text columns that hold long text: a `Textarea`, and no table column.
+const LONG_TEXT: [&str; 9] = [
+    "description",
+    "content",
+    "body",
+    "note",
+    "notes",
+    "summary",
+    "bio",
+    "address",
+    "details",
+];
+/// Names the generated file already uses: a model named so would clash with them.
+const RESERVED: [&str; 41] = [
+    "Self",
+    "Admin",
+    "Builder",
+    "Sometimes",
+    "Timestamp",
+    "Date",
+    "Resource",
+    "Panel",
+    "Table",
+    "Form",
+    "Section",
+    "Icon",
+    "Color",
+    "Locale",
+    "Breakpoint",
+    "SortDirection",
+    "WidgetSpan",
+    "BadgeColumn",
+    "BulkDeleteAction",
+    "DateColumn",
+    "DatePicker",
+    "DateTimePicker",
+    "DeleteAction",
+    "EditAction",
+    "MoneyColumn",
+    "MoneyInput",
+    "NumberColumn",
+    "NumberInput",
+    "Select",
+    "SelectFilter",
+    "Stat",
+    "StatValue",
+    "StatsWidget",
+    "TableWidget",
+    "TernaryFilter",
+    "TextColumn",
+    "TextInput",
+    "Textarea",
+    "Toggle",
+    "ToggleColumn",
+    "WidgetContext",
+];
+
+/// What the generator knows of a related model, read from its file.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Related {
+    /// The text column that names a record: see [`title_column`].
+    pub(crate) title: Option<String>,
+    /// Its primary key.
+    pub(crate) key: Option<String>,
+}
 
 /// Create a Tinoleaf resource and a policy for a model.
 #[command("make:tinoleaf-resource")]
@@ -39,6 +104,18 @@ pub async fn make_resource(
             "Tên model viết như tên struct: Product, OrderItem.",
             "Write the model as its struct name: Product, OrderItem.",
         ));
+        return Ok(1);
+    }
+    if RESERVED.contains(&model.as_str()) {
+        console.error(match lang {
+            Lang::Vi => format!(
+                "{model} trùng một tên mà tệp sinh ra đã dùng (Tinoleaf hoặc framework): viết resource này bằng tay."
+            ),
+            Lang::En => format!(
+                "{model} clashes with a name the generated file already uses (Tinoleaf or the framework): write \
+                 this resource by hand."
+            ),
+        });
         return Ok(1);
     }
     let base = laravel::config().app.base_path.clone();
@@ -63,18 +140,23 @@ pub async fn make_resource(
     } else {
         None
     };
-    let mut titles = BTreeMap::new();
+    let mut related = BTreeMap::new();
     for relation in info.iter().flat_map(|info| &info.relations) {
-        let title = read(&relation.model)
+        let model = read(&relation.model)
             .ok()
-            .and_then(|source| parse(&source, Some(&relation.model)).ok())
-            .and_then(|related| title_column(&related));
-        if let Some(title) = title {
-            titles.insert(relation.model.clone(), title);
+            .and_then(|source| parse(&source, Some(&relation.model)).ok());
+        if let Some(model) = model {
+            related.insert(
+                relation.model.clone(),
+                Related {
+                    title: title_column(&model),
+                    key: model.key().map(str::to_owned),
+                },
+            );
         }
     }
 
-    let generated = generate_resource(&model, info.as_ref(), &titles, lang);
+    let generated = generate_resource(&model, info.as_ref(), &related, lang);
     write_new(
         console,
         lang,
@@ -144,7 +226,9 @@ pub(crate) fn title_column(model: &ModelInfo) -> Option<String> {
     let texts: Vec<&FieldInfo> = model
         .fields
         .iter()
-        .filter(|field| field.kind() == FieldKind::Text && reason(&field.name, field.serde_skip).is_none())
+        .filter(|field| {
+            field.kind() == FieldKind::Text && reason(&field.name, field.serde_skip, field.key, false).is_none()
+        })
         .collect();
     TITLES
         .iter()
@@ -164,7 +248,7 @@ struct Piece {
 pub(crate) fn generate_resource(
     model: &str,
     info: Option<&ModelInfo>,
-    titles: &BTreeMap<String, String>,
+    related: &BTreeMap<String, Related>,
     lang: Lang,
 ) -> Generated {
     let file = snake(model);
@@ -173,16 +257,20 @@ pub(crate) fn generate_resource(
     let mut left_out = Vec::new();
     let mut checks = Vec::new();
     let mut pieces = Vec::new();
+    // Left out but needed by `create!`: neither optional nor filled by the database.
+    let mut missing = Vec::new();
 
     for field in info.iter().flat_map(|info| &info.fields) {
-        if let Some(why) = reason(&field.name, field.serde_skip) {
-            left_out.push((field.name.clone(), why.text(lang).to_owned()));
-            continue;
-        }
-        if field.kind() == FieldKind::Other {
-            let why = match lang {
-                Lang::Vi => format!("kiểu {} chưa có ô nhập", field.ty),
-                Lang::En => format!("type {} has no input yet", field.ty),
+        let why = reason(&field.name, field.serde_skip, field.key, model == "User");
+        let other = field.kind() == FieldKind::Other;
+        if why.is_some() || other {
+            if !field.optional && !field.has_default && why != Some(Reason::SetByApp) {
+                missing.push(field.name.clone());
+            }
+            let why = match (why, lang) {
+                (Some(why), _) => why.text(lang).to_owned(),
+                (None, Lang::Vi) => format!("kiểu {} chưa có ô nhập", field.ty),
+                (None, Lang::En) => format!("type {} has no input yet", field.ty),
             };
             left_out.push((field.name.clone(), why));
             continue;
@@ -192,15 +280,32 @@ pub(crate) fn generate_resource(
                 .iter()
                 .find(|relation| relation.foreign_key == field.name)
         });
-        let title = relation.and_then(|relation| titles.get(&relation.model).map(|title| (relation, title)));
-        if let (Some(relation), None) = (relation, title) {
-            checks.push(match lang {
-                Lang::Vi => format!(
-                    "Kiểm lại {}: không tìm thấy cột chữ của {} để làm tiêu đề, nên để ô số.",
+        let known = relation.and_then(|relation| related.get(&relation.model));
+        // A relationship through another column than the related key is not drawn as a select.
+        let title = relation
+            .filter(|relation| relation.owner_key.is_none())
+            .zip(known.and_then(|known| known.title.as_ref()));
+        let exists = known
+            .and_then(|known| known.key.as_ref())
+            .filter(|_| relation.is_some_and(|relation| relation.owner_key.is_none()));
+        if let Some(relation) = relation {
+            checks.push(match (lang, title.is_some()) {
+                (Lang::Vi, true) => format!(
+                    "Quan hệ {} cần resource của {} trong panel; thiếu thì panel không khởi động.",
                     field.name, relation.model
                 ),
-                Lang::En => format!(
-                    "Check {}: no text column of {} to show as its title, so it is a number input.",
+                (Lang::En, true) => format!(
+                    "The relationship {} needs a resource of {} in the panel, or the panel does not boot.",
+                    field.name, relation.model
+                ),
+                (Lang::Vi, false) => format!(
+                    "Kiểm lại {}: không đọc được cột tiêu đề hoặc khoá của {}, nên để ô nhập thường và không kiểm bản \
+                     ghi có tồn tại.",
+                    field.name, relation.model
+                ),
+                (Lang::En, false) => format!(
+                    "Check {}: the title column or the key of {} is unknown, so it is a plain input and the inputs do \
+                     not check that the record exists.",
                     field.name, relation.model
                 ),
             });
@@ -229,8 +334,21 @@ pub(crate) fn generate_resource(
         pieces.push(piece(
             model,
             field,
-            title.map(|(relation, title)| (relation.model.as_str(), title.as_str())),
+            title.map(|(relation, title)| (relation.model.as_str(), title.as_str(), exists.map(String::as_str))),
         ));
+    }
+    if !missing.is_empty() {
+        let list = missing.join(", ");
+        checks.push(match lang {
+            Lang::Vi => format!(
+                "Kiểm lại create: {list} bắt buộc nhưng không có trong input, create sẽ báo thiếu cột. Đặt giá trị \
+                 trong create."
+            ),
+            Lang::En => format!(
+                "Check create: {list} is required but not in the input, so create fails on a missing column. Set it \
+                 in create."
+            ),
+        });
     }
 
     let header = match lang {
@@ -255,18 +373,35 @@ pub(crate) fn generate_resource(
     let mut uses = String::from("use laravel::db::Builder;\n");
     if generated {
         uses.push_str("use laravel::model::{create, update};\n");
-        let time_types: Vec<_> = time_types.into_iter().collect();
-        match time_types.as_slice() {
-            [] => {}
-            [one] => uses.push_str(&format!("use laravel::time::{one};\n")),
-            many => uses.push_str(&format!("use laravel::time::{{{}}};\n", many.join(", "))),
+        if time_types.contains("Date") {
+            uses.push_str("use laravel::time::civil::Date;\n");
+        }
+        if time_types.contains("Timestamp") {
+            uses.push_str("use laravel::time::Timestamp;\n");
         }
         uses.push_str("use laravel::validation::Sometimes;\n");
     }
 
     let writes = if generated {
+        let todo = if missing.is_empty() {
+            String::new()
+        } else {
+            let list = missing.join(", ");
+            match lang {
+                Lang::Vi => format!(
+                    "        // TODO(tinoleaf): {list} bắt buộc nhưng không có trong input; đặt giá trị ở đây, ví dụ \
+                     create!({model} {{ {}: .., ..input }}).\n",
+                    missing[0]
+                ),
+                Lang::En => format!(
+                    "        // TODO(tinoleaf): {list} is required but not in the input; set it here, for example \
+                     create!({model} {{ {}: .., ..input }}).\n",
+                    missing[0]
+                ),
+            }
+        };
         format!(
-            "\n    async fn create(input: {model}CreateInput) -> laravel::Result<{model}> {{\n        \
+            "\n    async fn create(input: {model}CreateInput) -> laravel::Result<{model}> {{\n{todo}        \
              create!({model} {{ ..input }}).await\n    }}\n\n    \
              async fn update(mut record: {model}, input: {model}UpdateInput) -> laravel::Result<{model}> {{\n        \
              update!(record {{ ..input }}).await?;\n        Ok(record)\n    }}\n"
@@ -286,6 +421,7 @@ pub(crate) fn generate_resource(
 
     let columns: String = pieces
         .iter()
+        .filter(|piece| !piece.column.is_empty())
         .map(|piece| format!("\n            {}", piece.column))
         .collect();
     let fields: String = pieces
@@ -388,18 +524,29 @@ pub(crate) fn generate_resource(
     }
 }
 
-fn piece(model: &str, field: &FieldInfo, relation: Option<(&str, &str)>) -> Piece {
+/// `relation`: the related model, its title column and its key, for a foreign key.
+fn piece(model: &str, field: &FieldInfo, relation: Option<(&str, &str, Option<&str>)>) -> Piece {
     let name = &field.name;
     let column = format!("{model}::{name}");
     let required = !field.optional && !field.has_default && field.kind() != FieldKind::Bool;
-    let money = field.kind() == FieldKind::Integer && (MONEY.contains(&name.as_str()) || name.ends_with("_vnd"));
+    let money = field.kind() == FieldKind::Integer
+        && (MONEY.contains(&name.as_str())
+            || ["_price", "_amount", "_total", "_vnd"]
+                .iter()
+                .any(|end| name.ends_with(end)));
     let searchable = field.kind() == FieldKind::Text && TITLES.contains(&name.as_str());
+    let long = field.kind() == FieldKind::Text && LONG_TEXT.contains(&name.as_str());
 
     let (table, form, mut rules) = match (field.kind(), relation) {
-        (FieldKind::Integer, Some((related, title))) => (
+        (FieldKind::Integer | FieldKind::Text, Some((related, title, key))) => (
             format!("TextColumn::make({column}).relationship({related}::{title})"),
             format!("Select::make({column}).relationship({related}::{title})"),
-            vec![format!("exists({related}::id)")],
+            key.map(|key| format!("exists({related}::{key})")).into_iter().collect(),
+        ),
+        (FieldKind::Text, _) if long => (
+            String::new(),
+            format!("Textarea::make({column})"),
+            vec!["max_length(10_000)".to_owned()],
         ),
         (FieldKind::Text, _) => (
             format!(
@@ -456,7 +603,13 @@ fn piece(model: &str, field: &FieldInfo, relation: Option<(&str, &str)>) -> Piec
     } else {
         field.ty.clone()
     };
-    let default = if !field.optional && (field.has_default || field.kind() == FieldKind::Bool) {
+    // `#[default]`: left out, the database fills it. A bool box that is not sent is unchecked.
+    let create_ty = if !field.optional && field.has_default {
+        format!("Sometimes<{ty}>")
+    } else {
+        ty.clone()
+    };
+    let default = if !field.optional && !field.has_default && field.kind() == FieldKind::Bool {
         "\n    #[serde(default)]"
     } else {
         ""
@@ -469,9 +622,13 @@ fn piece(model: &str, field: &FieldInfo, relation: Option<(&str, &str)>) -> Piec
         }
     };
     Piece {
-        column: format!(".column({table})"),
+        column: if table.is_empty() {
+            String::new()
+        } else {
+            format!(".column({table})")
+        },
         field: form,
-        create: format!("{}{default}\n    pub {name}: {ty},", attr(&create_rules)),
+        create: format!("{}{default}\n    pub {name}: {create_ty},", attr(&create_rules)),
         update: format!("{}\n    pub {name}: Sometimes<{ty}>,", attr(&update_rules)),
     }
 }

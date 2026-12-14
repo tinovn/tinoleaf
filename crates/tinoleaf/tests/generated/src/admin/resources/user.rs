@@ -5,6 +5,7 @@
 //! - `email_verified_at`: cấp quyền
 //! - `password`: #[serde(skip)]
 //! - `is_admin`: cấp quyền
+//! - `is_locked`: cấp quyền
 //! - `api_token`: thông tin đăng nhập hoặc bí mật
 //! - `two_factor_secret`: #[serde(skip)]
 //! - `remember_token`: #[serde(skip)]
@@ -43,7 +44,6 @@ impl Resource for UserResource {
         table
             .column(TextColumn::make(User::name).searchable().sortable())
             .column(TextColumn::make(User::email).searchable().sortable())
-            .column(ToggleColumn::make(User::is_locked))
             .action(EditAction)
             .action(DeleteAction)
             .bulk_action(BulkDeleteAction)
@@ -52,7 +52,6 @@ impl Resource for UserResource {
     fn form(form: Form<User>) -> Form<User> {
         form.field(TextInput::make(User::name).required())
             .field(TextInput::make(User::email).required())
-            .field(Toggle::make(User::is_locked))
     }
 
     fn query(_user: &User) -> Builder<User> {
@@ -82,6 +81,7 @@ impl Resource for UserResource {
     }
 
     async fn create(input: UserCreateInput) -> laravel::Result<User> {
+        // TODO(tinoleaf): password, is_admin bắt buộc nhưng không có trong input; đặt giá trị ở đây, ví dụ create!(User { password: .., ..input }).
         create!(User { ..input }).await
     }
 
@@ -104,8 +104,6 @@ pub struct UserCreateInput {
     pub name: String,
     #[validate(required, max_length(255), unique(User::email))]
     pub email: String,
-    #[serde(default)]
-    pub is_locked: bool,
 }
 
 /// Trường khi sửa: trường không gửi lên thì giữ nguyên.
@@ -116,5 +114,4 @@ pub struct UserUpdateInput {
     pub name: Sometimes<String>,
     #[validate(required, max_length(255), unique(User::email, ignore = route("key")))]
     pub email: Sometimes<String>,
-    pub is_locked: Sometimes<bool>,
 }

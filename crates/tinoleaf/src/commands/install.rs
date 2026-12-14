@@ -71,8 +71,8 @@ pub async fn install(
     console.info(lang.pick("Thêm vào src/lib.rs:", "Add to src/lib.rs:"));
     console.line("pub mod admin;\npub mod policies;");
     console.info(lang.pick(
-        "Trong src/app.rs, nối panel vào provider:",
-        "In src/app.rs, give the panel to the provider:",
+        "Trong src/app.rs, thay dòng đăng ký TinoleafServiceProvider đang có bằng dòng sau (thêm .panel):",
+        "In src/app.rs, replace the line that registers TinoleafServiceProvider with this one (adds .panel):",
     ));
     console.line(
         "providers.add(tinoleaf::TinoleafServiceProvider::<tinoleaf_react::React>::new().panel(crate::admin::panel));",
@@ -106,7 +106,7 @@ struct Guard {
 }
 
 const LOCKED: (&str, &str) = ("bị khoá", "locked");
-const BANNED: (&str, &str) = ("bị cấm", "banned");
+const BANNED: (&str, &str) = ("bị cấm hoặc tạm ngưng", "banned or suspended");
 const INACTIVE: (&str, &str) = ("không hoạt động", "inactive");
 const TWO_FACTOR: (&str, &str) = (
     "đã bật 2FA (Tinoleaf 0.1 chưa có bước 2FA)",
@@ -114,7 +114,7 @@ const TWO_FACTOR: (&str, &str) = (
 );
 const UNVERIFIED: (&str, &str) = ("chưa xác minh email", "with an unverified email");
 
-const GUARDS: [Guard; 9] = [
+const GUARDS: [Guard; 14] = [
     Guard {
         field: "is_locked",
         flag: true,
@@ -140,9 +140,39 @@ const GUARDS: [Guard; 9] = [
         refuses: BANNED,
     },
     Guard {
+        field: "is_blocked",
+        flag: true,
+        expression: "!user.is_blocked",
+        refuses: BANNED,
+    },
+    Guard {
+        field: "blocked_at",
+        flag: false,
+        expression: "user.blocked_at.is_none()",
+        refuses: BANNED,
+    },
+    Guard {
+        field: "is_suspended",
+        flag: true,
+        expression: "!user.is_suspended",
+        refuses: BANNED,
+    },
+    Guard {
+        field: "suspended_at",
+        flag: false,
+        expression: "user.suspended_at.is_none()",
+        refuses: BANNED,
+    },
+    Guard {
         field: "is_active",
         flag: true,
         expression: "user.is_active",
+        refuses: INACTIVE,
+    },
+    Guard {
+        field: "is_disabled",
+        flag: true,
+        expression: "!user.is_disabled",
         refuses: INACTIVE,
     },
     Guard {
@@ -175,6 +205,8 @@ pub(crate) fn install_files(path: &str, app_name: &str, user: Option<&ModelInfo>
     let field = |name: &str| user.and_then(|user| user.fields.iter().find(|field| field.name == name));
     let is_admin = field("is_admin").is_some_and(|field| field.kind() == FieldKind::Bool && !field.optional);
     let email = field("email").is_some_and(|field| field.kind() == FieldKind::Text && !field.optional);
+    // Without verification, whoever signs up first with a listed email would get in.
+    let verified = field("email_verified_at").is_some_and(|field| field.optional);
     let mut warnings = Vec::new();
 
     let (admin_emails, view_user, view_body, view_doc) = if is_admin {
@@ -187,7 +219,7 @@ pub(crate) fn install_files(path: &str, app_name: &str, user: Option<&ModelInfo>
                 "Users with `is_admin` may use the panel.",
             ),
         )
-    } else if email {
+    } else if email && verified {
         warnings.push(
             lang.pick(
                 "User không có is_admin: chưa ai vào được panel. Thêm email vào ADMIN_EMAILS trong \
@@ -214,10 +246,21 @@ pub(crate) fn install_files(path: &str, app_name: &str, user: Option<&ModelInfo>
         )
     } else {
         warnings.push(
-            lang.pick(
-                "Không đọc được User (src/models/user.rs): view_panel trả false; sửa trước khi dùng panel.",
-                "Could not read User (src/models/user.rs): view_panel returns false; edit it before using the panel.",
-            )
+            if user.is_none() {
+                lang.pick(
+                    "Không đọc được User (src/models/user.rs): view_panel trả false; sửa trước khi dùng panel.",
+                    "Could not read User (src/models/user.rs): view_panel returns false; edit it before using the \
+                     panel.",
+                )
+            } else {
+                lang.pick(
+                    "User không có is_admin, cũng không có email_verified_at để tin danh sách email (ai đăng ký \
+                     trước bằng email đó sẽ vào được): view_panel trả false. Thêm cột is_admin rồi sửa view_panel.",
+                    "User has no is_admin, and no email_verified_at to trust a list of emails (whoever signs up \
+                     first with one would get in): view_panel returns false. Add an is_admin column and edit \
+                     view_panel.",
+                )
+            }
             .to_owned(),
         );
         (
@@ -234,15 +277,40 @@ pub(crate) fn install_files(path: &str, app_name: &str, user: Option<&ModelInfo>
         )
     };
 
-    let guards: Vec<&Guard> = GUARDS
-        .iter()
-        .filter(|guard| {
-            field(guard.field).is_some_and(|field| match guard.flag {
-                true => field.kind() == FieldKind::Bool && !field.optional,
-                false => field.optional,
-            })
-        })
-        .collect();
+    let mut guards: Vec<&Guard> = Vec::new();
+    for guard in &GUARDS {
+        let Some(field) = field(guard.field) else { continue };
+        let fits = match guard.flag {
+            true => field.kind() == FieldKind::Bool && !field.optional,
+            false => field.optional,
+        };
+        if fits {
+            guards.push(guard);
+        } else {
+            warnings.push(match (lang, guard.flag) {
+                (Lang::Vi, true) => format!(
+                    "User.{} không phải bool: login_guard bỏ qua; tự thêm nếu cần.",
+                    guard.field
+                ),
+                (Lang::Vi, false) => {
+                    format!(
+                        "User.{} không phải Option: login_guard bỏ qua; tự thêm nếu cần.",
+                        guard.field
+                    )
+                }
+                (Lang::En, true) => {
+                    format!(
+                        "User.{} is not a bool: login_guard skips it; add it by hand if needed.",
+                        guard.field
+                    )
+                }
+                (Lang::En, false) => format!(
+                    "User.{} is not an Option: login_guard skips it; add it by hand if needed.",
+                    guard.field
+                ),
+            });
+        }
+    }
     let (guard_user, guard_body, guard_doc) = if guards.is_empty() {
         warnings.push(
             lang.pick(

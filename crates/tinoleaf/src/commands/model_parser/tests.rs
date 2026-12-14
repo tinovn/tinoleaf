@@ -7,6 +7,7 @@ fn field(name: &str, ty: &str) -> FieldInfo {
         optional: false,
         has_default: false,
         serde_skip: false,
+        key: false,
     }
 }
 
@@ -56,6 +57,7 @@ fn a_product_has_its_columns_kinds_and_category() {
         [RelationInfo {
             foreign_key: "category_id".to_owned(),
             model: "Category".to_owned(),
+            owner_key: None,
         }]
     );
 }
@@ -84,6 +86,7 @@ fn an_order_has_an_optional_customer_and_an_enum_status() {
         [RelationInfo {
             foreign_key: "customer_id".to_owned(),
             model: "Customer".to_owned(),
+            owner_key: None,
         }]
     );
 }
@@ -123,5 +126,37 @@ fn a_foreign_key_attribute_and_a_chosen_struct() {
     let post = parse(source, Some("Post")).unwrap();
     assert_eq!(post.relations[0].foreign_key, "author_email");
     assert_eq!(post.relations[0].model, "User");
+    assert_eq!(post.relations[0].owner_key.as_deref(), Some("email"));
     assert!(parse("fn main(", None).unwrap_err().starts_with("not valid Rust"));
+}
+
+#[test]
+fn a_key_field_and_unreadable_serde_attributes() {
+    let source = r#"
+        #[model]
+        pub struct Country {
+            #[key]
+            pub code: String,
+            pub name: String,
+            #[serde(rename(serialize = "pw"), skip)]
+            pub pass_phrase: String,
+            #[serde(with = "secret", skip_deserializing)]
+            pub note: String,
+            #[serde(something weird)]
+            pub hidden: String,
+        }
+    "#;
+    let country = parse(source, None).unwrap();
+    assert_eq!(country.key(), Some("code"));
+    let skipped: Vec<_> = country
+        .fields
+        .iter()
+        .filter(|field| field.serde_skip)
+        .map(|field| field.name.as_str())
+        .collect();
+    assert_eq!(skipped, ["pass_phrase", "hidden"]);
+    assert_eq!(
+        parse(include_str!("../fixtures/product.rs"), None).unwrap().key(),
+        Some("id")
+    );
 }

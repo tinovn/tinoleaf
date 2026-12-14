@@ -82,6 +82,7 @@ impl Resource for OrderResource {
     }
 
     async fn create(input: OrderCreateInput) -> laravel::Result<Order> {
+        // TODO(tinoleaf): status bắt buộc nhưng không có trong input; đặt giá trị ở đây, ví dụ create!(Order { status: .., ..input }).
         create!(Order { ..input }).await
     }
 

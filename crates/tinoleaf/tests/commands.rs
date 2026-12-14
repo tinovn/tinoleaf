@@ -9,22 +9,24 @@ use std::path::{Path, PathBuf};
 use laravel::testing::prelude::*;
 use tinoleaf::TinoleafServiceProvider;
 
-const MODELS: [(&str, &str); 5] = [
+const MODELS: [(&str, &str); 6] = [
     ("category", include_str!("../src/commands/fixtures/category.rs")),
     ("product", include_str!("../src/commands/fixtures/product.rs")),
     ("customer", include_str!("../src/commands/fixtures/customer.rs")),
     ("order", include_str!("../src/commands/fixtures/order.rs")),
     ("user", include_str!("../src/commands/fixtures/user.rs")),
+    ("promotion", include_str!("../src/commands/fixtures/promotion.rs")),
 ];
 
 /// The files the commands write, relative to the app.
-const WRITTEN: [&str; 16] = [
+const WRITTEN: [&str; 18] = [
     "src/admin/mod.rs",
     "src/admin/resources/mod.rs",
     "src/admin/resources/category.rs",
     "src/admin/resources/customer.rs",
     "src/admin/resources/order.rs",
     "src/admin/resources/product.rs",
+    "src/admin/resources/promotion.rs",
     "src/admin/resources/user.rs",
     "src/console/make_tinoleaf_user.rs",
     "src/policies/admin.rs",
@@ -33,6 +35,7 @@ const WRITTEN: [&str; 16] = [
     "src/policies/mod.rs",
     "src/policies/order.rs",
     "src/policies/product.rs",
+    "src/policies/promotion.rs",
     "src/policies/user.rs",
     "tests/admin_panel.rs",
 ];
@@ -93,7 +96,7 @@ async fn install_and_generate_write_the_expected_files_once(app: Application) {
             "providers.add(tinoleaf::TinoleafServiceProvider::<tinoleaf_react::React>::new().panel(crate::admin::panel));",
         )
         .assert_output_contains("mod make_tinoleaf_user;");
-    for model in ["Category", "Product", "Customer", "Order"] {
+    for model in ["Category", "Product", "Customer", "Order", "Promotion"] {
         app.command(&format!("make:tinoleaf-resource {model} --generate"))
             .await
             .assert_successful()
@@ -105,7 +108,9 @@ async fn install_and_generate_write_the_expected_files_once(app: Application) {
         .assert_successful()
         .assert_output_contains("  password: #[serde(skip)]")
         .assert_output_contains("  is_admin: cấp quyền")
-        .assert_output_contains("  api_token: thông tin đăng nhập hoặc bí mật");
+        .assert_output_contains("  api_token: thông tin đăng nhập hoặc bí mật")
+        .assert_output_contains("  is_locked: cấp quyền")
+        .assert_error_output_contains("Kiểm lại create: password, is_admin bắt buộc");
 
     let written = snapshot(&base);
     let golden = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/generated");
@@ -145,6 +150,10 @@ async fn bad_names_and_missing_models_stop_the_command(app: Application) {
         .await
         .assert_exit_code(1)
         .assert_error_output_contains("Cannot read src/models/invoice.rs");
+    app.command("make:tinoleaf-resource Table")
+        .await
+        .assert_exit_code(1)
+        .assert_error_output_contains("Table trùng một tên");
     app.command("tinoleaf:install --path=Admin")
         .await
         .assert_exit_code(1)

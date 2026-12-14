@@ -134,3 +134,33 @@ fn the_panel_takes_the_path_and_the_app_name() {
     assert!(files.panel.contains(".brand(\"Tiệm \\\"Lá\\\"\")"));
     assert!(files.test.contains("app.get(\"/quan-tri/_me\")"));
 }
+
+#[test]
+fn a_list_of_emails_needs_verified_emails() {
+    let unverified = user(
+        r#"
+        #[model]
+        pub struct User {
+            pub id: u64,
+            pub email: String,
+            pub is_active: Option<bool>,
+        }
+    "#,
+    );
+    let files = install_files("/admin", "Shop", Some(&unverified), Lang::Vi);
+    assert!(!files.admin_policy.contains("ADMIN_EMAILS"), "{}", files.admin_policy);
+    assert!(
+        files
+            .admin_policy
+            .contains("pub fn view_panel(_user: &User) -> bool {\n        // TODO(tinoleaf)")
+    );
+    assert!(
+        files
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("email_verified_at"))
+    );
+    // A guard field of another type is skipped, with a warning.
+    assert!(!files.admin_policy.contains("user.is_active"));
+    assert!(files.warnings.iter().any(|warning| warning.contains("User.is_active")));
+}

@@ -22,6 +22,8 @@ pub(crate) struct FieldInfo {
     /// `#[default]`: the database fills it when left out.
     pub(crate) has_default: bool,
     pub(crate) serde_skip: bool,
+    /// `#[key]`: the primary key, when it is not `id`.
+    pub(crate) key: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,6 +43,8 @@ pub(crate) enum FieldKind {
 pub(crate) struct RelationInfo {
     pub(crate) foreign_key: String,
     pub(crate) model: String,
+    /// `owner_key = "email"`: the related model's column the foreign key holds, when it is not its key.
+    pub(crate) owner_key: Option<String>,
 }
 
 /// The `#[model]` struct of `source`; `name` picks one when the file has several.
@@ -72,8 +76,9 @@ pub(crate) fn parse(source: &str, name: Option<&str>) -> Result<ModelInfo, Strin
             if let Some(model) = generic_argument(&field.ty, "BelongsTo") {
                 let (model, _) = unwrap_option(model);
                 relations.push(RelationInfo {
-                    foreign_key: foreign_key(&field.attrs).unwrap_or_else(|| format!("{name}_id")),
+                    foreign_key: belongs_to_option(&field.attrs, "foreign_key").unwrap_or_else(|| format!("{name}_id")),
                     model: type_name(model),
+                    owner_key: belongs_to_option(&field.attrs, "owner_key"),
                 });
             }
             continue;
@@ -88,6 +93,7 @@ pub(crate) fn parse(source: &str, name: Option<&str>) -> Result<ModelInfo, Strin
             optional,
             has_default: has_attr(&field.attrs, "default"),
             serde_skip: field.attrs.iter().any(is_serde_skip),
+            key: has_attr(&field.attrs, "key"),
         });
     }
     Ok(ModelInfo {
@@ -116,31 +122,39 @@ fn is_serde_skip(attr: &Attribute) -> bool {
         return false;
     }
     let mut skip = false;
-    let _ = attr.parse_nested_meta(|meta| {
+    let read = attr.parse_nested_meta(|meta| {
         if meta.path.is_ident("skip") || meta.path.is_ident("skip_serializing") {
             skip = true;
         } else if meta.input.peek(syn::Token![=]) {
             meta.value()?.parse::<syn::Expr>()?;
+        } else if meta.input.peek(syn::token::Paren) {
+            meta.parse_nested_meta(|nested| {
+                if nested.input.peek(syn::Token![=]) {
+                    nested.value()?.parse::<syn::Expr>()?;
+                }
+                Ok(())
+            })?;
         }
         Ok(())
     });
-    skip
+    // An attribute it cannot read counts as a skip: the field stays out rather than in.
+    skip || read.is_err()
 }
 
-/// `foreign_key = "author_email"` of `#[belongs_to(..)]`.
-fn foreign_key(attrs: &[Attribute]) -> Option<String> {
+/// `option = "value"` of `#[belongs_to(..)]`, such as `foreign_key = "author_email"`.
+fn belongs_to_option(attrs: &[Attribute], option: &str) -> Option<String> {
     let attr = attrs
         .iter()
         .find(|attr| attr.path().segments.last().is_some_and(|s| s.ident == "belongs_to"))?;
-    let mut key = None;
+    let mut found = None;
     let _ = attr.parse_nested_meta(|meta| {
         let value: syn::LitStr = meta.value()?.parse()?;
-        if meta.path.is_ident("foreign_key") {
-            key = Some(value.value());
+        if meta.path.is_ident(option) {
+            found = Some(value.value());
         }
         Ok(())
     });
-    key
+    found
 }
 
 /// `T` of `Option<T>`, and whether it was optional.
@@ -177,6 +191,17 @@ fn type_name(ty: &Type) -> String {
             .map(|s| s.ident.to_string())
             .unwrap_or_default(),
         _ => String::new(),
+    }
+}
+
+impl ModelInfo {
+    /// The primary key: the `#[key]` field, else `id`.
+    pub(crate) fn key(&self) -> Option<&str> {
+        self.fields
+            .iter()
+            .find(|field| field.key)
+            .or_else(|| self.fields.iter().find(|field| field.name == "id"))
+            .map(|field| field.name.as_str())
     }
 }
 

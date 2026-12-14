@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use super::{generate_resource, title_column};
+use super::{Related, generate_resource, title_column};
 use crate::commands::Lang;
 use crate::commands::model_parser::parse;
 
@@ -14,8 +14,14 @@ fn code(text: &str) -> String {
 
 fn product() -> super::Generated {
     let product = parse(include_str!("../fixtures/product.rs"), None).unwrap();
-    let titles = BTreeMap::from([("Category".to_owned(), "name".to_owned())]);
-    generate_resource("Product", Some(&product), &titles, Lang::Vi)
+    let related = BTreeMap::from([(
+        "Category".to_owned(),
+        Related {
+            title: Some("name".to_owned()),
+            key: Some("id".to_owned()),
+        },
+    )]);
+    generate_resource("Product", Some(&product), &related, Lang::Vi)
 }
 
 #[test]
@@ -67,8 +73,11 @@ fn sensitive_fields_of_a_user_stay_out_of_inputs_columns_and_search() {
     }
     assert!(resource.contains("TextColumn::make(User::email).searchable().sortable()"));
     assert!(resource.contains("unique(User::email, ignore = route(\"key\"))"));
-    // `is_locked` is not sensitive: an admin may lock an account.
-    assert!(resource.contains("Toggle::make(User::is_locked)"));
+    // What `login_guard` reads grants access: an admin who may edit users must not unlock one by mistake.
+    assert!(!resource.contains("User::is_locked"));
+    // `password` is required and left out: `create` says so.
+    assert!(generated.resource.contains("// TODO(tinoleaf): password"));
+    assert!(generated.checks.iter().any(|check| check.contains("password")));
 }
 
 #[test]
@@ -80,20 +89,20 @@ fn a_product_maps_each_kind_of_field() {
         ".column(TextColumn::make(Product::category_id).relationship(Category::name))",
         ".column(TextColumn::make(Product::name).searchable().sortable())",
         ".column(MoneyColumn::make(Product::price).sortable())",
-        ".column(NumberColumn::make(Product::compare_price))",
+        ".column(MoneyColumn::make(Product::compare_price).sortable())",
         ".column(ToggleColumn::make(Product::is_visible))",
         ".field(Select::make(Product::category_id).relationship(Category::name).required())",
         ".field(MoneyInput::make(Product::price).required())",
         ".field(NumberInput::make(Product::stock))",
-        ".field(TextInput::make(Product::description))",
+        ".field(Textarea::make(Product::description))",
         "#[validate(required, exists(Category::id))]\n    pub category_id: u64,",
         "#[validate(required, max_length(255), unique(Product::sku))]\n    pub sku: String,",
         "#[validate(required, max_length(255), unique(Product::sku, ignore = route(\"key\")))]\n    pub sku: Sometimes<String>,",
         "#[validate(required, min_value(0))]\n    pub price: i64,",
-        "#[serde(default)]\n    pub stock: i32,",
-        "#[serde(default)]\n    pub is_visible: bool,",
+        "    pub stock: Sometimes<i32>,",
+        "    pub is_visible: Sometimes<bool>,",
         "pub is_visible: Sometimes<bool>,",
-        "#[validate(max_length(255))]\n    pub description: Option<String>,",
+        "#[validate(max_length(10_000))]\n    pub description: Option<String>,",
         "pub compare_price: Sometimes<Option<i64>>,",
         "#[laravel::input(fills = Product)]",
         "create!(Product { ..input }).await",
@@ -103,6 +112,8 @@ fn a_product_maps_each_kind_of_field() {
         assert!(resource.contains(line), "missing {line:?} in:\n{resource}");
     }
     assert!(!resource.contains("Product::id"));
+    assert!(!resource.contains("serde(default)"), "{resource}");
+    assert!(!resource.contains(".column(TextColumn::make(Product::description))"));
     assert!(
         generated.checks.iter().any(|check| check.contains("sku")),
         "{:?}",
@@ -142,6 +153,58 @@ fn an_order_leaves_its_enum_out_and_falls_back_without_a_title() {
             .any(|check| check.starts_with("Check customer_id")),
         "{:?}",
         generated.checks
+    );
+    assert!(!generated.resource.contains("exists("));
+    // `status` is required and left out.
+    assert!(generated.resource.contains("// TODO(tinoleaf): status is required"));
+}
+
+#[test]
+fn dates_keys_and_owner_keys() {
+    let source = r#"
+        #[model]
+        pub struct Holiday {
+            pub id: u64,
+            pub country_code: String,
+            pub name: String,
+            pub day: Date,
+            pub author_email: Option<String>,
+            #[belongs_to(foreign_key = "country_code")]
+            pub country: BelongsTo<Country>,
+            #[belongs_to(foreign_key = "author_email", owner_key = "email")]
+            pub author: BelongsTo<Option<User>>,
+        }
+    "#;
+    let holiday = parse(source, None).unwrap();
+    let related = BTreeMap::from([
+        (
+            "Country".to_owned(),
+            Related {
+                title: Some("name".to_owned()),
+                key: Some("code".to_owned()),
+            },
+        ),
+        (
+            "User".to_owned(),
+            Related {
+                title: Some("name".to_owned()),
+                key: Some("id".to_owned()),
+            },
+        ),
+    ]);
+    let generated = generate_resource("Holiday", Some(&holiday), &related, Lang::En);
+    let resource = &generated.resource;
+    assert!(resource.contains("use laravel::time::civil::Date;"), "{resource}");
+    assert!(resource.contains(".field(DatePicker::make(Holiday::day).required())"));
+    assert!(resource.contains("#[validate(required, exists(Country::code))]\n    pub country_code: String,"));
+    // Through `owner_key`: a plain input, no `exists` on the wrong column.
+    assert!(resource.contains(".field(TextInput::make(Holiday::author_email))"));
+    assert!(!resource.contains("exists(User::"));
+    assert!(
+        generated
+            .checks
+            .iter()
+            .any(|check| check.starts_with("Check author_email"))
     );
 }
 
