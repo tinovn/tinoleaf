@@ -70,8 +70,8 @@ export function formatMoneyCompact(amount: number, currency: string, locale: Loc
   const value = decimals > 0 ? amount / 10 ** decimals : amount;
   if (locale === "vi" && currency === "VND") {
     const abs = Math.abs(value);
-    if (abs >= 1e9) return `${formatNumber(value / 1e9, locale, abs >= 1e11 ? 0 : 1).replace(/,0$/, "")}\u00a0tỷ`;
-    if (abs >= 1e6) return `${formatNumber(value / 1e6, locale, abs >= 1e8 ? 0 : 1).replace(/,0$/, "")}\u00a0tr`;
+    if (abs >= 1e9) return `${formatNumber(value / 1e9, locale, 1).replace(/,0$/, "")}\u00a0tỷ`;
+    if (abs >= 1e6) return `${formatNumber(value / 1e6, locale, 1).replace(/,0$/, "")}\u00a0tr`;
     return formatMoney(amount, currency, locale, decimals);
   }
   if (Math.abs(value) < 1e6) return formatMoney(amount, currency, locale, decimals);
