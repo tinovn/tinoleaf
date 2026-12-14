@@ -13,6 +13,7 @@ func createUsersTable(ctx context.Context) error {
 		table.String("email").Unique()
 		table.Timestamp("email_verified_at").Nullable()
 		table.String("password")
+		table.Boolean("is_admin").Default(false)
 		table.RememberToken()
 		table.Timestamps()
 	})
