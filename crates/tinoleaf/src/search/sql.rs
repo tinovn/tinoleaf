@@ -9,7 +9,10 @@ use super::normalize::FOLD;
 ///
 /// `column` is a model column name from a typed column, never text from a request.
 pub(super) fn folded_column(column: &str) -> Expr {
-    debug_assert!(column.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'), "column name `{column}`");
+    debug_assert!(
+        column.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'),
+        "column name `{column}`"
+    );
     let mut sql = format!("lower(\"{column}\")");
     for (plain, marked) in FOLD {
         for letter in marked.chars() {

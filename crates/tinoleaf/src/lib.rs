@@ -19,6 +19,7 @@ mod provider;
 pub mod renderer;
 mod resource;
 pub mod schema;
+mod search;
 mod table;
 pub mod value;
 

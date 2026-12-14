@@ -3,14 +3,21 @@ use std::future::Future;
 use std::marker::PhantomData;
 use std::pin::Pin;
 
+use std::collections::HashMap;
+
 use laravel::db::Builder;
+use laravel::http::Request;
 use laravel::model::Model;
 use laravel::validation::ValidatesRequest;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde_json::Value;
 
+use crate::column::Relation;
 use crate::form::{Form, FormSpec};
-use crate::schema::{Icon, ResourceMeta};
+use crate::http::{actions, options, records, rows};
+use crate::panel::Panel;
+use crate::schema::{ActionResult, Choice, Icon, Locale, Record, ResourceMeta, RowCan, Saved};
 use crate::table::{Table, TableSpec};
 
 /// A model the panel lists, creates, edits and deletes.
@@ -78,6 +85,42 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     fn can_view_any(&self, user: &U) -> bool;
     fn can_create(&self, user: &U) -> bool;
     fn navigation_badge<'a>(&'a self, user: &'a U) -> BoxFuture<'a, laravel::Result<Option<u64>>>;
+    fn rows<'a>(
+        &'a self,
+        panel: &'a Panel<U>,
+        user: &'a U,
+        query: rows::RowsQuery,
+    ) -> BoxFuture<'a, laravel::Result<Value>>;
+    fn record<'a>(&'a self, panel: &'a Panel<U>, user: &'a U, key: &'a str) -> BoxFuture<'a, laravel::Result<Record>>;
+    /// A record the user may view: what they may do with it, and its title for the edit page.
+    fn viewable<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, laravel::Result<(RowCan, String)>>;
+    fn store<'a>(&'a self, user: &'a U, request: &'a Request) -> BoxFuture<'a, laravel::Result<Saved>>;
+    fn update<'a>(&'a self, user: &'a U, key: &'a str, request: &'a Request) -> BoxFuture<'a, laravel::Result<Saved>>;
+    fn destroy<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, laravel::Result<()>>;
+    fn bulk_delete<'a>(
+        &'a self,
+        user: &'a U,
+        locale: Locale,
+        request: &'a Request,
+    ) -> BoxFuture<'a, laravel::Result<ActionResult>>;
+    fn relation<'a>(
+        &'a self,
+        user: &'a U,
+        name: &'a str,
+        record: Option<&'a str>,
+    ) -> BoxFuture<'a, laravel::Result<Relation>>;
+    fn titles<'a>(
+        &'a self,
+        user: &'a U,
+        title: &'static str,
+        keys: Vec<String>,
+    ) -> BoxFuture<'a, laravel::Result<HashMap<String, Value>>>;
+    fn choices<'a>(
+        &'a self,
+        user: &'a U,
+        title: &'static str,
+        q: &'a str,
+    ) -> BoxFuture<'a, laravel::Result<Vec<Choice>>>;
 }
 
 pub(crate) type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -129,5 +172,83 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
 
     fn navigation_badge<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, laravel::Result<Option<u64>>> {
         Box::pin(R::navigation_badge(user))
+    }
+
+    fn rows<'a>(
+        &'a self,
+        panel: &'a Panel<R::User>,
+        user: &'a R::User,
+        query: rows::RowsQuery,
+    ) -> BoxFuture<'a, laravel::Result<Value>> {
+        Box::pin(rows::rows::<R>(panel, user, query))
+    }
+
+    fn record<'a>(
+        &'a self,
+        panel: &'a Panel<R::User>,
+        user: &'a R::User,
+        key: &'a str,
+    ) -> BoxFuture<'a, laravel::Result<Record>> {
+        Box::pin(records::record::<R>(panel, user, key))
+    }
+
+    fn viewable<'a>(&'a self, user: &'a R::User, key: &'a str) -> BoxFuture<'a, laravel::Result<(RowCan, String)>> {
+        Box::pin(async move {
+            let (model, can) = records::viewable::<R>(user, key).await?;
+            Ok((can, records::title::<R>(&model)?))
+        })
+    }
+
+    fn store<'a>(&'a self, user: &'a R::User, request: &'a Request) -> BoxFuture<'a, laravel::Result<Saved>> {
+        Box::pin(records::store::<R>(user, request))
+    }
+
+    fn update<'a>(
+        &'a self,
+        user: &'a R::User,
+        key: &'a str,
+        request: &'a Request,
+    ) -> BoxFuture<'a, laravel::Result<Saved>> {
+        Box::pin(records::update::<R>(user, key, request))
+    }
+
+    fn destroy<'a>(&'a self, user: &'a R::User, key: &'a str) -> BoxFuture<'a, laravel::Result<()>> {
+        Box::pin(records::destroy::<R>(user, key))
+    }
+
+    fn bulk_delete<'a>(
+        &'a self,
+        user: &'a R::User,
+        locale: Locale,
+        request: &'a Request,
+    ) -> BoxFuture<'a, laravel::Result<ActionResult>> {
+        Box::pin(actions::bulk_delete::<R>(user, locale, request))
+    }
+
+    fn relation<'a>(
+        &'a self,
+        user: &'a R::User,
+        name: &'a str,
+        record: Option<&'a str>,
+    ) -> BoxFuture<'a, laravel::Result<Relation>> {
+        Box::pin(options::relation::<R>(user, name, record))
+    }
+
+    fn titles<'a>(
+        &'a self,
+        user: &'a R::User,
+        title: &'static str,
+        keys: Vec<String>,
+    ) -> BoxFuture<'a, laravel::Result<HashMap<String, Value>>> {
+        Box::pin(records::titles::<R>(user, title, keys))
+    }
+
+    fn choices<'a>(
+        &'a self,
+        user: &'a R::User,
+        title: &'static str,
+        q: &'a str,
+    ) -> BoxFuture<'a, laravel::Result<Vec<Choice>>> {
+        Box::pin(options::choices::<R>(user, title, q))
     }
 }

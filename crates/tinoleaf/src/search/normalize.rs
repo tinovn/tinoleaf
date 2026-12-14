@@ -15,7 +15,11 @@ pub(super) const FOLD: &[(char, &str)] = &[
 pub(crate) fn fold(text: &str) -> String {
     text.chars()
         .filter(|c| !('\u{0300}'..='\u{036F}').contains(c))
-        .map(|c| FOLD.iter().find(|(_, marked)| marked.contains(c)).map_or(c, |(plain, _)| *plain))
+        .map(|c| {
+            FOLD.iter()
+                .find(|(_, marked)| marked.contains(c))
+                .map_or(c, |(plain, _)| *plain)
+        })
         .flat_map(char::to_lowercase)
         .collect()
 }
@@ -26,7 +30,10 @@ mod tests {
 
     #[test]
     fn the_table_has_134_letters() {
-        assert_eq!(FOLD.iter().map(|(_, marked)| marked.chars().count()).sum::<usize>(), 134);
+        assert_eq!(
+            FOLD.iter().map(|(_, marked)| marked.chars().count()).sum::<usize>(),
+            134
+        );
     }
 
     #[test]

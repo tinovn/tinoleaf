@@ -12,7 +12,9 @@ use crate::column::Relation;
 use crate::panel::Panel;
 
 pub(crate) async fn current_user<U: Authenticatable>(auth: &Auth<U>) -> laravel::Result<U> {
-    auth.user().await?.ok_or_else(|| laravel::abort_with(401, "Unauthenticated."))
+    auth.user()
+        .await?
+        .ok_or_else(|| laravel::abort_with(401, "Unauthenticated."))
 }
 
 pub(crate) fn not_found() -> laravel::Error {
@@ -33,7 +35,10 @@ pub(crate) fn parse_key<K: DeserializeOwned + Display>(raw: &str) -> Option<K> {
 }
 
 /// A model as JSON fields, and its key as text (keys are always text in schema v1).
-pub(crate) fn fields_and_key<M: Serialize>(model: &M, key_column: &str) -> laravel::Result<(Map<String, Value>, String)> {
+pub(crate) fn fields_and_key<M: Serialize>(
+    model: &M,
+    key_column: &str,
+) -> laravel::Result<(Map<String, Value>, String)> {
     let Value::Object(fields) = serde_json::to_value(model)? else {
         return Err(laravel::abort_with(500, "a model must serialize to a JSON object"));
     };

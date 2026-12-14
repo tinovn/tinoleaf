@@ -16,7 +16,6 @@ pub(crate) enum Text {
     UnknownDirection,
     UnknownFilter,
     IdsCount,
-    Deleted,
 }
 
 impl Text {
@@ -48,8 +47,24 @@ impl Text {
             (Self::UnknownFilter, Locale::En) => "The filter or its value is not valid.",
             (Self::IdsCount, Locale::Vi) => "Chọn từ 1 đến 100 bản ghi.",
             (Self::IdsCount, Locale::En) => "Select from 1 to 100 records.",
-            (Self::Deleted, Locale::Vi) => "Đã xoá",
-            (Self::Deleted, Locale::En) => "Deleted",
         }
+    }
+}
+
+/// Title of a bulk delete: `Đã xoá 10 bản ghi`, or `Đã xoá 8 trong 10 bản ghi` when some were skipped.
+pub(crate) fn deleted_title(locale: Locale, deleted: usize, selected: usize) -> String {
+    match (locale, deleted == selected) {
+        (Locale::Vi, true) => format!("Đã xoá {deleted} bản ghi"),
+        (Locale::Vi, false) => format!("Đã xoá {deleted} trong {selected} bản ghi"),
+        (Locale::En, true) => format!("Deleted {deleted} records"),
+        (Locale::En, false) => format!("Deleted {deleted} of {selected} records"),
+    }
+}
+
+/// Why records of a bulk delete were skipped.
+pub(crate) fn deleted_body(locale: Locale, skipped: usize) -> String {
+    match locale {
+        Locale::Vi => format!("{skipped} bản ghi không có quyền xoá."),
+        Locale::En => format!("{skipped} records may not be deleted."),
     }
 }

@@ -51,7 +51,11 @@ pub(crate) fn page_size(requested: Option<u64>, table: Option<u32>) -> u64 {
     }
 }
 
-pub(crate) async fn rows<R: Resource>(panel: &Panel<R::User>, user: &R::User, query: RowsQuery) -> laravel::Result<Value> {
+pub(crate) async fn rows<R: Resource>(
+    panel: &Panel<R::User>,
+    user: &R::User,
+    query: RowsQuery,
+) -> laravel::Result<Value> {
     if !R::can_view_any(user) {
         return Err(forbidden());
     }
@@ -63,8 +67,12 @@ pub(crate) async fn rows<R: Resource>(panel: &Panel<R::User>, user: &R::User, qu
     if query.q.chars().count() > MAX_QUERY_CHARS {
         invalid!(q => Text::SearchTooLong.get(locale));
     }
-    let searchable: Vec<&'static str> =
-        table.columns.iter().filter(|c| c.schema.searchable && c.relation.is_none()).map(|c| c.source).collect();
+    let searchable: Vec<&'static str> = table
+        .columns
+        .iter()
+        .filter(|c| c.schema.searchable && c.relation.is_none())
+        .map(|c| c.source)
+        .collect();
     if let Some(condition) = search::condition(&searchable, &query.q, search::folds_marks()?) {
         builder = builder.filter(condition);
     }
@@ -88,7 +96,10 @@ pub(crate) async fn rows<R: Resource>(panel: &Panel<R::User>, user: &R::User, qu
     };
     let (sort, direction) = match &query.sort {
         Some(name) => {
-            let column = table.columns.iter().find(|c| c.schema.sortable && c.relation.is_none() && c.schema.name == *name);
+            let column = table
+                .columns
+                .iter()
+                .find(|c| c.schema.sortable && c.relation.is_none() && c.schema.name == *name);
             let Some(column) = column else {
                 invalid!(sort => Text::UnknownSort.get(locale));
             };
@@ -96,7 +107,11 @@ pub(crate) async fn rows<R: Resource>(panel: &Panel<R::User>, user: &R::User, qu
         }
         None => match &table.schema.default_sort {
             Some(sort) => (
-                table.columns.iter().find(|c| c.schema.name == sort.column).map_or(key, |c| c.source),
+                table
+                    .columns
+                    .iter()
+                    .find(|c| c.schema.name == sort.column)
+                    .map_or(key, |c| c.source),
                 sort.direction,
             ),
             None => (key, SortDirection::Desc),
@@ -107,11 +122,20 @@ pub(crate) async fn rows<R: Resource>(panel: &Panel<R::User>, user: &R::User, qu
         SortDirection::Desc => col(sort).desc(),
     });
 
-    let page = builder.paginate(page_size(query.per_page, table.schema.per_page)).await?;
+    let page = builder
+        .paginate(page_size(query.per_page, table.schema.per_page))
+        .await?;
     let mut rows = Vec::with_capacity(page.items().len());
     for model in page.items() {
         let (fields, key) = fields_and_key(model, key)?;
-        rows.push((fields, key, RowCan { update: R::can_update(user, model), delete: R::can_delete(user, model) }));
+        rows.push((
+            fields,
+            key,
+            RowCan {
+                update: R::can_update(user, model),
+                delete: R::can_delete(user, model),
+            },
+        ));
     }
 
     // Titles of related records, one query per relationship column.
@@ -123,28 +147,41 @@ pub(crate) async fn rows<R: Resource>(panel: &Panel<R::User>, user: &R::User, qu
             .filter(|value| !value.is_null())
             .map(text)
             .collect();
-        related.insert(relation.foreign_key, titles(panel, user, relation, keys.into_iter().collect()).await?);
+        related.insert(
+            relation.foreign_key,
+            titles(panel, user, relation, keys.into_iter().collect()).await?,
+        );
     }
 
-    let mut rows = rows.into_iter();
-    let page = page.map(|_| {
-        let (fields, key, can) = rows.next().unwrap_or_default();
-        let mut values = Map::new();
-        for column in &table.columns {
-            let value = match &column.relation {
-                Some(relation) => fields
-                    .get(relation.foreign_key)
-                    .and_then(|fk| related.get(relation.foreign_key)?.get(&text(fk)))
-                    .cloned()
-                    .unwrap_or(Value::Null),
-                None => fields.get(column.source).cloned().unwrap_or(Value::Null),
-            };
-            values.insert(column.schema.name.clone(), value);
-            if let ColumnKind::Text { description: Some(description), .. } = &column.schema.kind {
-                values.insert(description.clone(), fields.get(description).cloned().unwrap_or(Value::Null));
+    let rows: Vec<Row> = rows
+        .into_iter()
+        .map(|(fields, key, can)| {
+            let mut values = Map::new();
+            for column in &table.columns {
+                let value = match &column.relation {
+                    Some(relation) => fields
+                        .get(relation.foreign_key)
+                        .and_then(|fk| related.get(relation.foreign_key)?.get(&text(fk)))
+                        .cloned()
+                        .unwrap_or(Value::Null),
+                    None => fields.get(column.source).cloned().unwrap_or(Value::Null),
+                };
+                values.insert(column.schema.name.clone(), value);
+                if let ColumnKind::Text {
+                    description: Some(description),
+                    ..
+                } = &column.schema.kind
+                {
+                    values.insert(
+                        description.clone(),
+                        fields.get(description).cloned().unwrap_or(Value::Null),
+                    );
+                }
             }
-        }
-        Row { key, can, values }
-    });
+            Row { key, can, values }
+        })
+        .collect();
+    let mut rows = rows.into_iter();
+    let page = page.map(|_| rows.next().expect("one row for each model of the page"));
     Ok(serde_json::to_value(page)?)
 }
