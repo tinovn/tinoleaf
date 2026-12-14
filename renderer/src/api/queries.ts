@@ -1,0 +1,43 @@
+// react-query wiring: one key shape per endpoint, no automatic retries (a failed query shows ErrorState with a
+// Retry button the user presses; writes are never re-sent, see client.ts).
+import { QueryClient, useQuery } from "@tanstack/react-query";
+import { createContext, useContext } from "react";
+import type { ApiClient, OptionsParams, RowsParams } from "./client";
+
+export const queryKeys = {
+  me: () => ["me"] as const,
+  schema: (page: string) => ["schema", page] as const,
+  rows: (resource: string, params: RowsParams) => ["rows", resource, params] as const,
+  record: (resource: string, key: string) => ["record", resource, key] as const,
+  widget: (id: string) => ["widget", id] as const,
+  options: (resource: string, field: string, params: OptionsParams) =>
+    ["options", resource, field, params.q ?? "", params.record ?? null] as const,
+};
+
+export function createQueryClient(): QueryClient {
+  return new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, refetchOnWindowFocus: false },
+      mutations: { retry: 0 },
+    },
+  });
+}
+
+export const ApiContext = createContext<ApiClient | null>(null);
+
+export function useApi(): ApiClient {
+  const api = useContext(ApiContext);
+  if (!api) throw new Error("useApi outside ApiContext");
+  return api;
+}
+
+export function useMe() {
+  const api = useApi();
+  // Re-checked when the tab regains focus: signing in as someone else in another tab reloads this one.
+  return useQuery({ queryKey: queryKeys.me(), queryFn: () => api.me(), refetchOnWindowFocus: true });
+}
+
+export function useSchema(page: string) {
+  const api = useApi();
+  return useQuery({ queryKey: queryKeys.schema(page), queryFn: () => api.schema(page) });
+}

@@ -1,0 +1,462 @@
+// tino-ui 2.11.3 (424e9ec). Không sửa tay: chạy sync
+import { Check, ChevronRight } from "lucide-react";
+import { useCallback, useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useLabels, useTinoLink } from "../context/tino-ui-provider";
+import { DuoIcon, type DuoIconName } from "../icons/duo-icon";
+import { StatusBadge } from "./badge";
+import { centerTabScrollLeft, useScrollEdges, type FadeSurface } from "./page-tabs-scroll";
+import { IconTile } from "./tile";
+import { cx, FOCUS_RING, type Hue, type Tone } from "./utils";
+
+export interface BreadcrumbsProps {
+  items: Array<[string, string?]>;
+  className?: string;
+}
+
+/** Đường dẫn cấp trang; mục cuối mang aria-current="page". */
+export function Breadcrumbs({ items, className }: BreadcrumbsProps) {
+  const labels = useLabels();
+  const { Link } = useTinoLink();
+  return (
+    <nav
+      aria-label={labels.breadcrumbs}
+      className={cx("mb-3 flex flex-wrap items-center gap-1.5 text-[13.5px] text-ink-3", className)}
+    >
+      {items.map(([label, href], i) =>
+        i < items.length - 1 ? (
+          <span key={`${label}-${i}`} className="contents">
+            {href ? (
+              <Link href={href} className={cx("hover:text-ink", FOCUS_RING)}>
+                {label}
+              </Link>
+            ) : (
+              <span>{label}</span>
+            )}
+            <ChevronRight aria-hidden="true" className="size-3.5" strokeWidth={2} />
+          </span>
+        ) : (
+          <span key={`${label}-${i}`} aria-current="page" className="text-ink">
+            {label}
+          </span>
+        ),
+      )}
+    </nav>
+  );
+}
+
+export interface PageHeaderProps {
+  title: string;
+  sub?: ReactNode;
+  /** (2.10.0) Liên kết quay lại (VD `<BackLink>`) đặt phía trên tiêu đề, cách 8 px. */
+  back?: ReactNode;
+  /** (2.10.0) Hàng thông tin ngắn ngay dưới tiêu đề/mô tả (VD nhãn trạng thái + thời điểm), cách 8 px. */
+  meta?: ReactNode;
+  icon?: DuoIconName;
+  hue?: Hue;
+  badge?: [Tone, string];
+  actions?: ReactNode;
+  className?: string;
+}
+
+/** Đầu trang gọn: BackLink 13 px (tuỳ chọn), tiêu đề 26/700, mô tả 14 px tối đa 72ch, hàng meta và nhóm nút căn theo dòng tiêu đề. */
+export function PageHeader({ title, sub, back, meta, icon, hue, badge, actions, className }: PageHeaderProps) {
+  return (
+    <div className={cx("mb-5", className)}>
+      {back && <div className="mb-2">{back}</div>}
+      <div className="flex items-start justify-between gap-4 max-sm:flex-col max-sm:gap-3">
+        <div className="flex min-w-0 flex-1 items-start gap-4 max-sm:w-full">
+          {icon && <IconTile icon={icon} hue={hue} size={52} className="shrink-0" />}
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-[26px] leading-tight font-bold tracking-[-0.025em] text-ink">{title}</h1>
+              {badge && <StatusBadge tone={badge[0]}>{badge[1]}</StatusBadge>}
+            </div>
+            {sub && <p className="mt-1 max-w-[72ch] text-sm text-ink-3">{sub}</p>}
+            {meta && <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-3">{meta}</div>}
+          </div>
+        </div>
+        {actions && (
+          // Dưới 640 px nút có chữ giãn chia đều hàng; nút chỉ có icon (button có aria-label: Menu "…", Popover "?", Button
+          // không chữ) giữ cỡ (2.11.1).
+          <div className="flex shrink-0 flex-wrap items-center gap-2.5 max-sm:w-full max-sm:[&>*:not(button[aria-label])]:flex-1">
+            {actions}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Ẩn khỏi mắt mà vẫn là phần tử `display: inline` cạnh nhãn: tên truy cập ghép liền ("Mục, gói hiện tại chưa gồm").
+ *  Phần tử `sr-only` (position: absolute) bị trình duyệt chèn khoảng trắng trước dấu phẩy. */
+const INLINE_SR = "[font-size:0]";
+
+/** Vòng focus nằm trong hộp 44 px của tab để không bị vùng cuộn ngang cắt mất ở mép trên/dưới. */
+const TAB_FOCUS_RING = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
+
+function isErrorCount(count: number | string | undefined): boolean {
+  return typeof count === "string" && /(^|[\s,(])(lỗi|errors?)([\s,)]|$)/i.test(count.trim());
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+function alignTab(row: HTMLDivElement, tab: HTMLElement | null, animate: boolean) {
+  if (!tab) return;
+  const left = centerTabScrollLeft({
+    tabOffsetLeft: tab.offsetLeft,
+    tabOffsetWidth: tab.offsetWidth,
+    rowClientWidth: row.clientWidth,
+    rowScrollWidth: row.scrollWidth,
+  });
+  if (left === null) return;
+  if (animate && typeof row.scrollTo === "function") {
+    row.scrollTo({ left, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  } else {
+    row.scrollLeft = left;
+  }
+}
+
+export type PageTabCountTone = "default" | "bad";
+
+export type PageTabItem<V extends string = string> =
+  | [value: V, label: string, href?: string, locked?: boolean]
+  | {
+      value: V;
+      label: string;
+      href?: string;
+      locked?: boolean;
+      /** (2.10.0) Viên số đếm hoặc nhãn ngắn sau tên tab (VD 12, "99+", "Lỗi"). */
+      count?: number | string;
+      /** (2.10.0) Tông màu cho `count`; chuỗi chứa "lỗi"/"error" tự dùng tông `bad`. */
+      countTone?: PageTabCountTone;
+    };
+
+export interface PageTabsProps<V extends string = string> {
+  value: V;
+  tabs: Array<PageTabItem<V>>;
+  onChange?: (v: V) => void;
+  label: string;
+  /** (2.10.0) Tiền tố sinh `id` (`${idPrefix}-tab-${value}`) và `aria-controls` (`${idPrefix}-panel-${value}`). */
+  idPrefix?: string;
+  /** (2.10.0) `auto` (mặc định): mũi tên đổi tab ngay; `manual`: mũi tên chỉ dời focus, Enter/Space mới chọn. */
+  activation?: "auto" | "manual";
+  /** (2.10.0) Nền dưới hàng tab cho mép mờ khi tràn ngang (`canvas` mặc định, `panel` khi đặt trong thẻ). */
+  surface?: FadeSurface;
+  className?: string;
+}
+
+/** (2.10.0) Thuộc tính ARIA gắn lên vùng nội dung tabpanel khớp với `PageTabs idPrefix`. */
+export function pageTabPanelProps(
+  idPrefix: string,
+  value: string,
+): {
+  role: "tabpanel";
+  id: string;
+  "aria-labelledby": string;
+} {
+  return {
+    role: "tabpanel",
+    id: `${idPrefix}-panel-${value}`,
+    "aria-labelledby": `${idPrefix}-tab-${value}`,
+  };
+}
+
+/** Tab cấp trang cao 44 px: hỗ trợ nút onChange hoặc liên kết href, mục khoá theo gói, viên count, idPrefix,
+ *  kích hoạt auto/manual, tự căn giữa và mép mờ hai bên khi tràn ngang. */
+export function PageTabs<V extends string>({
+  value,
+  tabs,
+  onChange,
+  label,
+  idPrefix,
+  activation = "auto",
+  surface = "canvas",
+  className,
+}: PageTabsProps<V>) {
+  const labels = useLabels();
+  const { Link, navigate } = useTinoLink();
+  const listRef = useRef<HTMLDivElement>(null);
+  const prevValueRef = useRef(value);
+  const items = tabs.map((t) =>
+    Array.isArray(t) ? { value: t[0], label: t[1], href: t[2], locked: t[3], count: undefined, countTone: undefined } : t,
+  );
+  const activeIdx = items.findIndex((t) => t.value === value);
+  const focusIdx = activeIdx >= 0 ? activeIdx : 0;
+
+  const realign = useCallback(() => {
+    const row = listRef.current;
+    if (!row) return;
+    const tab = row.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    alignTab(row, tab, false);
+  }, []);
+
+  const { edges, refresh } = useScrollEdges(listRef, items.length, realign);
+
+  // Căn tab đang chọn vào giữa hàng khi tràn ngang: lúc gắn đặt ngay, lúc đổi tab cuộn mượt (trừ reduced motion).
+  // Không dùng scrollIntoView để trang không bị nhảy theo chiều dọc.
+  useEffect(() => {
+    const changed = prevValueRef.current !== value;
+    prevValueRef.current = value;
+    const row = listRef.current;
+    if (!row || activeIdx < 0 || activeIdx >= items.length) return;
+    const tab = row.querySelectorAll<HTMLElement>('[role="tab"]')[activeIdx] ?? null;
+    alignTab(row, tab, changed);
+    refresh();
+  }, [value, activeIdx, items.length, refresh]);
+
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>, idx: number) => {
+    const len = items.length;
+    if (len === 0) return;
+    if (activation === "manual" && (e.key === "Enter" || e.key === " ")) {
+      const current = items[idx];
+      if (!current) return;
+      e.preventDefault();
+      onChange?.(current.value);
+      if (current.href) navigate(current.href);
+      return;
+    }
+    let next = -1;
+    if (e.key === "ArrowRight") next = (idx + 1) % len;
+    else if (e.key === "ArrowLeft") next = (idx - 1 + len) % len;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = len - 1;
+    if (next < 0) return;
+    const target = items[next];
+    if (!target) return;
+    e.preventDefault();
+    const row = listRef.current;
+    const targetEl = row?.querySelectorAll<HTMLElement>('[role="tab"]')[next] ?? null;
+    targetEl?.focus({ preventScroll: true });
+    if (activation === "manual") {
+      if (row) {
+        alignTab(row, targetEl, true);
+        refresh();
+      }
+      return;
+    }
+    onChange?.(target.value);
+    if (target.href) navigate(target.href);
+  };
+
+  const fadeBg = surface === "panel" ? "from-panel" : "from-canvas";
+
+  return (
+    <div className={cx("relative mb-5", className)}>
+      <div
+        ref={listRef}
+        role="tablist"
+        aria-label={label}
+        className="relative flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none]"
+      >
+        {items.map((t, i) => {
+          const selected = t.value === value;
+          const tabIndex = i === focusIdx ? 0 : -1;
+          const tabId = idPrefix ? `${idPrefix}-tab-${t.value}` : undefined;
+          const panelId = idPrefix ? `${idPrefix}-panel-${t.value}` : undefined;
+          const hasCount = t.count !== undefined && t.count !== null && t.count !== "";
+          const badCount = hasCount && (t.countTone === "bad" || isErrorCount(t.count));
+          const cls = cx(
+            // transition-none: tránh quy tắc reduced-motion (transition-duration: 0.01ms trên *) làm trễ đổi font-weight khi đo căn giữa.
+            "relative -mb-px inline-flex h-11 shrink-0 items-center gap-1.5 rounded-t-lg px-3 text-sm whitespace-nowrap transition-none hover:bg-panel-2",
+            TAB_FOCUS_RING,
+            selected ? "font-semibold text-ink" : "font-medium text-ink-3 hover:text-ink",
+          );
+          const title = t.locked ? `${t.label} (${labels.navLocked})` : undefined;
+          const labelNode = t.locked ? (
+            <span>
+              {t.label}
+              <span className={INLINE_SR}>, {labels.navLocked}</span>
+            </span>
+          ) : (
+            t.label
+          );
+          const countNode = hasCount && (
+            <>
+              {" "}
+              <span
+                className={cx(
+                  "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-[11px] leading-none font-semibold tabular-nums",
+                  badCount ? "bg-bad-bg text-bad" : selected ? "bg-brand-100 text-brand-ink" : "bg-panel-3 text-ink-3",
+                )}
+              >
+                {t.count}
+              </span>
+            </>
+          );
+          const lockNode = t.locked && (
+            <DuoIcon
+              name="lock"
+              aria-hidden="true"
+              className={cx("size-4 shrink-0", selected ? "text-ink" : "text-ink-3")}
+            />
+          );
+          const underlineNode = selected && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute right-3 bottom-0 left-3 h-0.5 rounded-full bg-brand-fill"
+            />
+          );
+          const content = (
+            <>
+              {labelNode}
+              {countNode}
+              {lockNode}
+              {underlineNode}
+            </>
+          );
+          const handleClick = () => onChange?.(t.value);
+          const handleKey = (e: KeyboardEvent<HTMLElement>) => onKeyDown(e, i);
+          return t.href ? (
+            <Link
+              key={t.value}
+              id={tabId}
+              href={t.href}
+              role="tab"
+              aria-selected={selected}
+              aria-controls={panelId}
+              tabIndex={tabIndex}
+              title={title}
+              onClick={handleClick}
+              onKeyDown={handleKey}
+              className={cls}
+            >
+              {content}
+            </Link>
+          ) : (
+            <button
+              key={t.value}
+              id={tabId}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              aria-controls={panelId}
+              tabIndex={tabIndex}
+              title={title}
+              onClick={handleClick}
+              onKeyDown={handleKey}
+              className={cls}
+            >
+              {content}
+            </button>
+          );
+        })}
+      </div>
+      <span
+        aria-hidden="true"
+        data-scroll-fade="left"
+        className={cx(
+          "pointer-events-none absolute top-0 bottom-px left-0 w-7 bg-linear-to-r to-transparent transition-opacity duration-150 motion-reduce:transition-none",
+          fadeBg,
+          edges.left ? "opacity-100" : "opacity-0",
+        )}
+      />
+      <span
+        aria-hidden="true"
+        data-scroll-fade="right"
+        className={cx(
+          "pointer-events-none absolute top-0 right-0 bottom-px w-7 bg-linear-to-l to-transparent transition-opacity duration-150 motion-reduce:transition-none",
+          fadeBg,
+          edges.right ? "opacity-100" : "opacity-0",
+        )}
+      />
+    </div>
+  );
+}
+
+export interface StepperProps {
+  steps: string[];
+  current: number;
+  done?: boolean[];
+  disabled?: boolean[];
+  captions?: string[];
+  onStepClick?: (index: number) => void;
+  className?: string;
+}
+
+/** Các bước của màn tạo mới: xong = nền brand + dấu tích, đang ở = nền ink. */
+export function Stepper({ steps, current, done, disabled, captions, onStepClick, className }: StepperProps) {
+  const labels = useLabels();
+  return (
+    <ol aria-label={labels.steps} className={cx("mb-6 flex items-center gap-3", className)}>
+      {steps.map((s, i) => {
+        const isDone = done ? Boolean(done[i]) : i < current;
+        const isCurrent = i === current;
+        const isDisabled = Boolean(disabled?.[i]);
+        const interactive = Boolean(onStepClick);
+        const canClick = interactive && !isDisabled;
+        const caption = captions?.[i];
+        const hideBelowMd = interactive ? "max-[767px]:sr-only" : "max-[767px]:hidden";
+
+        const circle = (
+          <span
+            className={cx(
+              "grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold tabular-nums",
+              isDone ? "bg-brand-fill text-on-brand" : isCurrent ? "bg-ink text-panel" : "text-ink-3 ring-1 ring-line-2 ring-inset",
+              canClick &&
+                (isDone
+                  ? "transition-colors group-hover:bg-brand-fill-hover"
+                  : !isCurrent && "transition-colors group-hover:text-ink group-hover:ring-ink"),
+            )}
+          >
+            {isDone ? <Check aria-hidden="true" className="size-4" strokeWidth={2.6} /> : i + 1}
+          </span>
+        );
+
+        const nameCls = cx(
+          "text-sm whitespace-nowrap",
+          isCurrent ? "font-semibold text-ink" : "font-medium text-ink-3",
+          canClick && !isCurrent && "transition-colors group-hover:text-ink",
+        );
+
+        const label = caption ? (
+          <span className={cx("flex min-w-0 flex-col text-left", hideBelowMd)}>
+            <span className={cx(nameCls, "leading-tight")}>{s}</span>{" "}
+            <span className="text-xs whitespace-nowrap text-ink-3">{caption}</span>
+          </span>
+        ) : (
+          <span className={cx(nameCls, hideBelowMd)}>{s}</span>
+        );
+
+        const connector = i < steps.length - 1 && (
+          <i aria-hidden="true" className={cx("h-0.5 min-w-3 flex-1 rounded-full", isDone ? "bg-brand" : "bg-line")} />
+        );
+
+        return (
+          <li
+            key={`${s}-${i}`}
+            aria-current={isCurrent ? "step" : undefined}
+            className={cx("flex min-w-0 items-center gap-2.5", i < steps.length - 1 && "flex-1")}
+          >
+            {onStepClick ? (
+              <button
+                type="button"
+                disabled={isDisabled}
+                onClick={() => onStepClick(i)}
+                className={cx(
+                  "relative flex min-w-0 items-center gap-2.5 rounded-ctl text-left",
+                  FOCUS_RING,
+                  isDisabled ? "disabled:cursor-not-allowed disabled:opacity-40" : "group cursor-pointer",
+                )}
+              >
+                {circle} {label}
+                {isDone && <span className="sr-only"> {labels.stepDone}</span>}
+              </button>
+            ) : (
+              <>
+                {circle}
+                {label}
+              </>
+            )}
+            {connector}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

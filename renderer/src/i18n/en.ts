@@ -1,0 +1,30 @@
+// Renderer text, English. Same keys as vi.ts (typed by it).
+import type { Text } from "./vi";
+
+export const en: Text = {
+  loading: "Loading",
+  notFoundTitle: "Page not found",
+  notFoundText: "The link is wrong, or the record was deleted.",
+  forbiddenTitle: "No permission",
+  forbiddenText: "Your account may not open this page.",
+  serverErrorTitle: "Could not load the data",
+  serverErrorText: "The server has an error. Try again in a few minutes.",
+  networkErrorTitle: "Connection lost",
+  networkErrorText: "Could not reach the server. Check the network and try again.",
+  badResponseText: "The server sent data that could not be read.",
+  throttledTitle: "Too many attempts",
+  retryAfterSeconds: (n) => `Try again in ${n} ${n === 1 ? "second" : "seconds"}.`,
+  retryAfterMinutes: (n) => `Try again in ${n} ${n === 1 ? "minute" : "minutes"}.`,
+  retryLater: "Try again in a few minutes.",
+  schemaMismatchTitle: "Renderer and panel versions differ",
+  schemaMismatch: (renderer, panel) => `The renderer is built for schema ${renderer}, the panel sent schema ${panel}.`,
+  sessionRefreshed: "Your session was just refreshed. Press the button again to send.",
+  unsupported: (type) => `Type "${type}" is not supported yet`,
+  backToDashboard: "Back to the dashboard",
+  loginTitle: "Sign in",
+  loginEmail: "Email",
+  loginPassword: "Password",
+  loginRemember: "Remember me",
+  loginSubmit: "Sign in",
+  loginFailed: "Could not sign in. Check the email and password and try again.",
+};

@@ -1,0 +1,167 @@
+// tino-ui 2.11.3 (424e9ec). Không sửa tay: chạy sync
+import { ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
+import { useTinoLink } from "../context/tino-ui-provider";
+import { DUO, DuoIcon, type DuoIconName } from "../icons/duo-icon";
+import { IconTile } from "./tile";
+import { cx, FOCUS_RING, TONE_CLASS, type Hue, type Tone } from "./utils";
+
+export interface CardProps {
+  title?: ReactNode;
+  sub?: ReactNode;
+  /** Icon 20 px đặt trước tiêu đề (tên DuoIcon hoặc phần tử tuỳ chọn). */
+  icon?: DuoIconName | ReactNode;
+  /** Hành động bên phải đầu thẻ (giữ tương thích cũ; ưu tiên `actions` nếu truyền cả hai). */
+  action?: ReactNode;
+  /** Hành động bên phải đầu thẻ, căn giữa với đầu thẻ. */
+  actions?: ReactNode;
+  /** Kẻ đường phân cách mảnh giữa đầu thẻ và thân thẻ (mặc định không kẻ). */
+  divider?: boolean;
+  children: ReactNode;
+  className?: string;
+  flush?: boolean;
+}
+
+function renderCardIcon(icon: DuoIconName | ReactNode) {
+  if (icon == null) return null;
+  if (typeof icon === "string" && icon in DUO) {
+    return <DuoIcon name={icon as DuoIconName} className="size-5 shrink-0 text-brand-ink" />;
+  }
+  return <span className="grid size-5 shrink-0 place-items-center text-ink-2 [&>svg]:size-5">{icon}</span>;
+}
+
+/** Thẻ nội dung nền panel, đệm 20 px (16 px dưới 640 px), đầu thẻ gọn một hàng. */
+export function Card({
+  title,
+  sub,
+  icon,
+  action,
+  actions,
+  divider = false,
+  children,
+  className,
+  flush,
+}: CardProps) {
+  const rightSlot = actions ?? action;
+  const hasHeader = Boolean(title || sub || rightSlot);
+  const iconNode = title ? renderCardIcon(icon) : null;
+
+  return (
+    <section className={cx("min-w-0 overflow-hidden rounded-card bg-panel shadow-card", className)}>
+      {hasHeader && (
+        <header
+          className={cx(
+            "flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 pt-5 pb-3 max-sm:px-4 max-sm:pt-4",
+            divider && "border-b border-line",
+          )}
+        >
+          <div className="min-w-[min(100%,140px)] flex-1">
+            {title && (
+              <h2 className="flex items-center gap-2 text-[15px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                {iconNode}
+                <span className="min-w-0">{title}</span>
+              </h2>
+            )}
+            {sub && <p className={cx("text-[13px] leading-normal text-ink-3", Boolean(title) && "mt-0.5")}>{sub}</p>}
+          </div>
+          {rightSlot && (
+            <div className="flex max-w-full min-w-0 shrink-0 flex-wrap items-center gap-2">{rightSlot}</div>
+          )}
+        </header>
+      )}
+      <div
+        className={
+          flush
+            ? undefined
+            : cx("px-5 pb-5 max-sm:px-4 max-sm:pb-4", !hasHeader ? "pt-5 max-sm:pt-4" : divider && "pt-3")
+        }
+      >
+        {children}
+      </div>
+    </section>
+  );
+}
+
+export interface CardLinkProps {
+  href: string;
+  children: ReactNode;
+  className?: string;
+}
+
+/** Liên kết góc thẻ kèm mũi tên phải. */
+export function CardLink({ href, children, className }: CardLinkProps) {
+  const { Link } = useTinoLink();
+  return (
+    <Link
+      href={href}
+      className={cx(
+        "inline-flex items-center gap-0.5 text-[13.5px] font-semibold whitespace-nowrap text-brand-ink hover:text-ink",
+        FOCUS_RING,
+        className,
+      )}
+    >
+      {children}
+      <ChevronRight aria-hidden="true" className="size-4" strokeWidth={2} />
+    </Link>
+  );
+}
+
+export interface KpiProps {
+  label: string;
+  value: ReactNode;
+  icon: DuoIconName;
+  hue: Hue;
+  chip?: string;
+  tone?: Tone;
+  note?: string;
+  href?: string;
+  className?: string;
+}
+
+/** Thẻ số liệu: ô icon 36, nhãn 12.5, giá trị 21/650 tabular-nums và dòng chip/ghi chú. */
+export function Kpi({ label, value, icon, hue, chip, tone = "off", note, href, className }: KpiProps) {
+  const { Link } = useTinoLink();
+  const cls = cx(
+    "flex min-w-0 flex-col justify-between gap-2.5 rounded-card bg-panel p-5 shadow-card transition-transform duration-200 hover:-translate-y-0.5 max-sm:p-4",
+    href && FOCUS_RING,
+    className,
+  );
+  const content = (
+    <>
+      <div className="flex min-w-0 items-center gap-3">
+        <IconTile icon={icon} hue={hue} />
+        <div className="min-w-0 flex-1">
+          <p className="break-words text-[12.5px] leading-snug font-medium text-ink-3 max-md:text-xs">{label}</p>
+          <p className="text-[21px] leading-tight font-[650] tracking-[-0.03em] whitespace-nowrap tabular-nums">
+            {value}
+          </p>
+        </div>
+      </div>
+      <p className="flex min-h-5 min-w-0 items-start gap-2 text-xs text-ink-3">
+        {chip && (
+          <span className={cx("shrink-0 rounded-full px-2 py-0.5 font-semibold", TONE_CLASS[tone])}>
+            {chip}
+          </span>
+        )}
+        {note && <span className="mt-0.5 line-clamp-2 min-w-0 flex-1 break-words">{note}</span>}
+      </p>
+    </>
+  );
+  return href ? (
+    <Link href={href} className={cls}>
+      {content}
+    </Link>
+  ) : (
+    <div className={cls}>{content}</div>
+  );
+}
+
+export interface KpiGridProps {
+  children: ReactNode;
+  className?: string;
+}
+
+/** Lưới 4 thẻ số (2 cột từ 900px trở xuống). */
+export function KpiGrid({ children, className }: KpiGridProps) {
+  return <div className={cx("grid grid-cols-4 gap-4 max-[900px]:grid-cols-2", className)}>{children}</div>;
+}

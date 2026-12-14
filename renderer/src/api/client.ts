@@ -1,0 +1,206 @@
+// The only place that talks to the Tinoleaf server (schema/v1/http-contract.md §3–§6).
+//
+// CSRF rule (red team group 8): a 403 with X-CSRF-Error refreshes the session cookie with GET {path}/_me, then
+//   - _me 401            → login page, nothing is sent again;
+//   - _me another user   → full page reload, nothing is sent again;
+//   - same user, GET     → the GET is sent once more (at most once);
+//   - same user, write   → never sent again: ApiError "session-refreshed", the form keeps what was typed and
+//                          the user presses the button again.
+import type {
+  ActionResult,
+  LoginRequest,
+  Me,
+  Options,
+  Page,
+  RecordData,
+  RecordInput,
+  Rows,
+  Saved,
+  StatsData,
+  TableWidgetData,
+  ValidationError,
+} from "../schema";
+import { SCHEMA_VERSION } from "../schema";
+import { normalizeBase } from "../router";
+import { ApiError, parseRetryAfter } from "./errors";
+import type { SessionGuard } from "./session-guard";
+import { readXsrfToken } from "./xsrf";
+
+export interface RowsParams {
+  page?: number;
+  per_page?: number;
+  sort?: string;
+  dir?: "asc" | "desc";
+  q?: string;
+  /** filter[<name>]=<value>; empty values are left out. */
+  filter?: Record<string, string>;
+}
+
+export interface OptionsParams {
+  q?: string;
+  /** Key of the record being edited. */
+  record?: string;
+}
+
+type Method = "GET" | "POST" | "PATCH" | "DELETE";
+
+interface RequestOptions {
+  query?: URLSearchParams;
+  body?: unknown;
+  /** Guest endpoints (_login, _logout): a 401 is not a reason to go to the login page. */
+  guest?: boolean;
+}
+
+export interface ApiClientOptions {
+  /** Boot.panel.path, such as /admin. */
+  base: string;
+  guard: SessionGuard;
+  fetch?: typeof fetch;
+  cookie?: () => string;
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>;
+
+const segment = (value: string) => encodeURIComponent(value);
+
+export function createApiClient(options: ApiClientOptions) {
+  const base = normalizeBase(options.base);
+  const doFetch = options.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
+  const cookie = options.cookie ?? (() => document.cookie);
+  const { guard } = options;
+
+  async function send(method: Method, path: string, opts: RequestOptions): Promise<Response> {
+    const headers: Record<string, string> = { Accept: "application/json" };
+    if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+    if (method !== "GET") {
+      const token = readXsrfToken(cookie());
+      if (token) headers["X-XSRF-TOKEN"] = token;
+    }
+    const query = opts.query?.toString();
+    try {
+      return await doFetch(`${base}/${path}${query ? `?${query}` : ""}`, {
+        method,
+        headers,
+        credentials: "same-origin",
+        body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+      });
+    } catch (cause) {
+      throw new ApiError("network", { cause });
+    }
+  }
+
+  async function json<T>(res: Response): Promise<T> {
+    try {
+      return (await res.json()) as T;
+    } catch (cause) {
+      throw new ApiError("bad-response", { status: res.status, cause });
+    }
+  }
+
+  async function read<T>(res: Response, opts: RequestOptions): Promise<T> {
+    if (res.ok) return res.status === 204 ? (undefined as T) : json<T>(res);
+    const status = res.status;
+    switch (status) {
+      case 401:
+        if (!opts.guest) guard.unauthenticated();
+        throw new ApiError("unauthenticated", { status });
+      case 403:
+        throw new ApiError("forbidden", { status });
+      case 404:
+        throw new ApiError("not-found", { status });
+      case 422: {
+        const body = await json<ValidationError>(res);
+        throw new ApiError("validation", { status, fieldErrors: body?.errors ?? {} });
+      }
+      case 429:
+        throw new ApiError("throttled", { status, retryAfter: parseRetryAfter(res.headers.get("Retry-After")) });
+      default:
+        throw new ApiError("server", { status });
+    }
+  }
+
+  const isCsrfError = (res: Response) =>
+    res.status === 403 && res.headers.get("X-CSRF-Error") === "token-mismatch";
+
+  /** GET _me after a CSRF error: renews the XSRF-TOKEN cookie and checks the session still has the same user. */
+  async function refreshSession(opts: RequestOptions): Promise<void> {
+    const res = await send("GET", "_me", {});
+    // Login page: there is no session yet (401) or not a panel one (403); the cookie is renewed either way.
+    if (opts.guest && !res.ok) return;
+    const me = await read<Me>(res, {});
+    if (!guard.accept(me)) throw new ApiError("user-changed");
+  }
+
+  async function request<T>(method: Method, path: string, opts: RequestOptions = {}): Promise<T> {
+    let res = await send(method, path, opts);
+    if (isCsrfError(res)) {
+      await refreshSession(opts);
+      // A write is never sent a second time on its own (it may already have had an effect the user did not see).
+      if (method !== "GET") throw new ApiError("session-refreshed", { status: 403 });
+      res = await send(method, path, opts);
+    }
+    return read<T>(res, opts);
+  }
+
+  return {
+    async me(): Promise<Me> {
+      const me = await request<Me>("GET", "_me");
+      if (!guard.accept(me)) throw new ApiError("user-changed");
+      return me;
+    },
+
+    async schema(page: string): Promise<Page> {
+      const result = await request<Page>("GET", "_schema", { query: new URLSearchParams({ page }) });
+      if (result?.schema !== SCHEMA_VERSION) throw new ApiError("schema-version", { schemaVersion: result?.schema });
+      return result;
+    },
+
+    rows(resource: string, params: RowsParams = {}): Promise<Rows> {
+      const query = new URLSearchParams();
+      if (params.page && params.page > 1) query.set("page", String(params.page));
+      if (params.per_page) query.set("per_page", String(params.per_page));
+      if (params.sort) {
+        query.set("sort", params.sort);
+        if (params.dir) query.set("dir", params.dir);
+      }
+      const q = params.q?.trim();
+      if (q) query.set("q", q);
+      for (const [name, value] of Object.entries(params.filter ?? {})) {
+        if (value !== "") query.set(`filter[${name}]`, value);
+      }
+      return request<Rows>("GET", `_rows/${segment(resource)}`, { query });
+    },
+
+    record: (resource: string, key: string) =>
+      request<RecordData>("GET", `_records/${segment(resource)}/${segment(key)}`),
+
+    create: (resource: string, input: RecordInput) =>
+      request<Saved>("POST", `_records/${segment(resource)}`, { body: input }),
+
+    update: (resource: string, key: string, input: RecordInput) =>
+      request<Saved>("PATCH", `_records/${segment(resource)}/${segment(key)}`, { body: input }),
+
+    remove: (resource: string, key: string) =>
+      request<void>("DELETE", `_records/${segment(resource)}/${segment(key)}`),
+
+    bulkDelete: (resource: string, ids: string[]) =>
+      request<ActionResult>("POST", `_action/${segment(resource)}/bulk_delete`, { body: { ids } }),
+
+    options(resource: string, field: string, params: OptionsParams = {}): Promise<Options> {
+      const query = new URLSearchParams();
+      const q = params.q?.trim();
+      if (q) query.set("q", q);
+      if (params.record) query.set("record", params.record);
+      return request<Options>("GET", `_options/${segment(resource)}/${segment(field)}`, { query });
+    },
+
+    widget: (id: string) => request<StatsData | TableWidgetData>("GET", `_widgets/${segment(id)}`),
+
+    login: (body: LoginRequest) => request<void>("POST", "_login", { body, guest: true }),
+
+    async logout(): Promise<void> {
+      await request<void>("POST", "_logout", { guest: true });
+      guard.reset();
+    },
+  };
+}

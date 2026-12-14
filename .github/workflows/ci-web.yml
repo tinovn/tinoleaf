@@ -1,0 +1,36 @@
+# Renderer gate (renderer/, scripts/check-tino-ui.mjs). Runs only on this repository's self-hosted runner
+# (labels linuxtest, tinoleaf-ci), like ci-rust: no GitHub-hosted runner, no secrets, no `environment:`. The
+# runner has Node 26 and pnpm 11; no setup-node (nothing downloaded per job, no package-manager cache).
+# Actions are pinned by commit SHA.
+name: ci-web
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-web-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CI: "1"
+
+jobs:
+  renderer:
+    runs-on: [self-hosted, linuxtest, tinoleaf-ci]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: node --version && pnpm --version
+      - run: pnpm install --frozen-lockfile
+      # eslint + check-tino-ui (lock of tino-ui from a release tag, brand guard, no colour hex codes)
+      - run: pnpm -C renderer lint
+      - run: pnpm -C renderer typecheck
+      - run: pnpm -C renderer test
+      - run: pnpm -C renderer build
