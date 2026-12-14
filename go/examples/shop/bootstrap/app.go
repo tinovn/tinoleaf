@@ -9,8 +9,10 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
-	"github.com/tinovn/tinoleaf/go"
+	tinoleaf "github.com/tinovn/tinoleaf/go"
+	_ "github.com/tinovn/tinoleaf/go/sqlitefold"
 
+	"github.com/tinovn/tinoleaf/go/examples/shop/admin"
 	"github.com/tinovn/tinoleaf/go/examples/shop/commands"
 	"github.com/tinovn/tinoleaf/go/examples/shop/database/migrations"
 	"github.com/tinovn/tinoleaf/go/examples/shop/database/schema"
@@ -53,7 +55,9 @@ func Options() laravel.Options {
 
 		Services: laravel.BuildServices(services.New),
 
-		Packages: []laravel.Package{tinoleaf.New()},
+		// docs:start provider-registration
+		Packages: []laravel.Package{tinoleaf.New(admin.Panel())},
+		// docs:end
 	}
 }
 
