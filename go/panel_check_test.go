@@ -48,6 +48,17 @@ func col(field any) *testColumn {
 	return c
 }
 
+// testField is a minimal form field, as testColumn.
+type testField struct{ def fieldDef }
+
+func (f *testField) fieldDef() *fieldDef { return &f.def }
+
+func input(field any) *testField {
+	f := &testField{def: fieldDef{ref: refOf(field)}}
+	f.def.build = func(n nodeName) schema.Field { return schema.TextField{Name: n.Name, Label: n.Label} }
+	return f
+}
+
 func (c *testColumn) sortable() *testColumn   { c.def.sortable = true; return c }
 func (c *testColumn) searchable() *testColumn { c.def.searchable = true; return c }
 func (c *testColumn) category() *testColumn {
@@ -148,9 +159,20 @@ func TestPanelMistakesStopTheApp(t *testing.T) {
 		})), "no resource for `tinoleaf.checkCategory`"},
 		"form columns": {panel().Resource(func() *Resource[checkProduct, checkUser] {
 			r := products(plainTable)
-			r.Form = func(p *checkProduct) *Form { return NewForm().Columns(3) }
+			r.Form = func(p *checkProduct) *Form { return NewForm().Columns(3).Section(NewSection("").Field(input(&p.Name))) }
 			return r
 		}()), "Columns(3) must be 1 or 2"},
+		"no column": {panel().Resource(products(func(*checkProduct) *Table { return NewTable() })), "table has no column"},
+		"no field": {panel().Resource(func() *Resource[checkProduct, checkUser] {
+			r := products(plainTable)
+			r.Form = func(*checkProduct) *Form { return NewForm() }
+			return r
+		}()), "form has no field"},
+		"empty section": {panel().Resource(func() *Resource[checkProduct, checkUser] {
+			r := products(plainTable)
+			r.Form = func(p *checkProduct) *Form { return NewForm().Field(input(&p.Name)).Section(NewSection("Giá")) }
+			return r
+		}()), `section 2 ("Giá") has no field`},
 	}
 	for name, unset := range policies {
 		r := products(plainTable)

@@ -52,6 +52,19 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 			return nil, fail("%v", err)
 		}
 		m := rt.meta()
+		if len(m.table.columns) == 0 {
+			return nil, fail("`%s` table has no column. Add at least one: NewTable().Column(tinoleaf.NewTextColumn(&p.Name)).", m.slug)
+		}
+		if m.form != nil {
+			if len(m.form.schema.Sections) == 0 {
+				return nil, fail("`%s` form has no field. Add at least one: NewForm().Field(tinoleaf.NewTextInput(&p.Name)).", m.slug)
+			}
+			for i, s := range m.form.schema.Sections {
+				if len(s.Fields) == 0 {
+					return nil, fail("`%s` form: section %d (%q) has no field.", m.slug, i+1, s.Title)
+				}
+			}
+		}
 		if t := m.table.schema.PerPage; t != 0 && !slices.Contains([]int{10, 25, 50, 100}, t) {
 			return nil, fail("`%s` table: PerPage(%d) must be 10, 25, 50 or 100.", m.slug, t)
 		}

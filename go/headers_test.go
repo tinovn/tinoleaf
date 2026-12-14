@@ -1,0 +1,87 @@
+package tinoleaf_test
+
+import (
+	json "encoding/json/v2"
+	"html"
+	"regexp"
+	"strings"
+	"testing"
+
+	"go.laravel.com/webtest"
+)
+
+var panelHeaders = map[string]string{
+	"Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
+	"X-Frame-Options":         "DENY",
+	"X-Content-Type-Options":  "nosniff",
+	"Referrer-Policy":         "same-origin",
+	"Cache-Control":           "no-store",
+}
+
+func assertPanelHeaders(t *testing.T, res *webtest.Response) {
+	t.Helper()
+	for k, v := range panelHeaders {
+		if got := res.Header.Get(k); got != v {
+			t.Errorf("%s %s: %s = %q, want %q", res.Request.Method, res.Request.URL.Path, k, got, v)
+		}
+	}
+}
+
+func TestSecurityHeadersOnEveryPanelResponse(t *testing.T) {
+	c := newApp(t)
+	makeUser(t, c, "admin@example.vn", true, false)
+	assertPanelHeaders(t, c.Get("/admin").AssertOK())
+	assertPanelHeaders(t, c.Get("/admin/products/12/edit").AssertOK())
+	assertPanelHeaders(t, c.Get("/admin/_me").AssertUnauthorized())
+	assertPanelHeaders(t, c.Get("/admin/_nothing").AssertNotFound())
+	assertPanelHeaders(t, c.PutJSON("/admin/_me", nil).AssertMethodNotAllowed())
+	assertPanelHeaders(t, c.DeleteJSON("/admin/_login").AssertMethodNotAllowed())
+	assertPanelHeaders(t, c.PostJSON("/admin/_login", map[string]any{}).AssertStatus(422))
+	csrf := c.WithHeader("Sec-Fetch-Site", "cross-site").PostJSON("/admin/_login", loginBody("admin@example.vn", password, false))
+	csrf.AssertForbidden().AssertHeader("X-CSRF-Error", "token-mismatch")
+	assertPanelHeaders(t, csrf)
+	for range 5 {
+		c.PostJSON("/admin/_login", loginBody("admin@example.vn", "wrong password!", false))
+	}
+	assertPanelHeaders(t, c.PostJSON("/admin/_login", loginBody("admin@example.vn", password, false)).AssertTooManyRequests())
+	c.PostJSON("/admin/_logout", nil).AssertNoContent()
+
+	// The app's own pages keep the app's headers.
+	for _, path := range []string{"/session-id", "/administrator"} {
+		if got := c.Get(path).Header.Get("Content-Security-Policy"); got != "" {
+			t.Errorf("%s has the panel's policy", path)
+		}
+	}
+}
+
+var bootAttr = regexp.MustCompile(`<div id="tinoleaf" data-boot="([^"]*)"></div>`)
+
+func TestTheShellPage(t *testing.T) {
+	c := newApp(t)
+	res := c.Get("/admin/orders").AssertOK()
+	body := res.Body
+	if strings.Contains(body, "<script>") || strings.Contains(body, "<style") || strings.Contains(body, " style=") {
+		t.Errorf("inline script or style: %s", body)
+	}
+	for _, want := range []string{`<html lang="vi">`, `<title>Tiệm bánh &lt;Lá&gt;</title>`, `/vendor/tinoleaf/tinoleaf.css?id=`, `<script type="module" src="`, `/vendor/tinoleaf/tinoleaf.js?id=`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("no %q in %s", want, body)
+		}
+	}
+	m := bootAttr.FindStringSubmatch(body)
+	if m == nil {
+		t.Fatalf("no boot attribute: %s", body)
+	}
+	boot := html.UnescapeString(m[1])
+	assertSchema(t, "Boot", boot)
+	var parsed struct {
+		Panel struct {
+			Brand struct {
+				Name string `json:"name"`
+			} `json:"brand"`
+		} `json:"panel"`
+	}
+	if err := json.Unmarshal([]byte(boot), &parsed); err != nil || parsed.Panel.Brand.Name != "Tiệm bánh <Lá>" {
+		t.Errorf("boot %s: %v", boot, err)
+	}
+}

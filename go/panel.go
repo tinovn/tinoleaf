@@ -1,7 +1,6 @@
 package tinoleaf
 
 import (
-	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 )
 
@@ -27,6 +26,9 @@ type Panel[U auth.Authenticatable] struct {
 	access     auth.Ability[U]
 	loginGuard func(user *U) bool
 	nav        []navEntry[U]
+
+	// runtime is the panel's resources as Register compiled them.
+	runtime []resourceRuntime[U]
 }
 
 // navEntry is a resource in menu order, or (resource nil) the start of a labelled group.
@@ -87,9 +89,3 @@ func (p *Panel[U]) resources() []ResourceOf[U] {
 }
 
 func (p *Panel[U]) panelPath() string { return p.path }
-
-// register checks the panel and installs its routes; the routes come with the sign-in and data endpoints.
-func (p *Panel[U]) register(app *laravel.Registrar) error {
-	_, err := p.check()
-	return err
-}
