@@ -33,8 +33,12 @@ func isAdmin(_ context.Context, u *User) error { return auth.Allow(u.IsAdmin) }
 func categoriesResource(create bool) *tinoleaf.Resource[Category, User] {
 	r := &tinoleaf.Resource[Category, User]{
 		Slug: "categories", Icon: tinoschema.IconTag, Label: "danh mục", PluralLabel: "Danh mục",
-		Table: func(c *Category) *tinoleaf.Table { return tinoleaf.NewTable().EditAction() },
-		Form:  func(c *Category) *tinoleaf.Form { return tinoleaf.NewForm() },
+		Table: func(c *Category) *tinoleaf.Table {
+			return tinoleaf.NewTable().Column(tinoleaf.NewTextColumn(&c.Name).Label("Tên").Searchable()).EditAction()
+		},
+		Form: func(c *Category) *tinoleaf.Form {
+			return tinoleaf.NewForm().Field(tinoleaf.NewTextInput(&c.Name).Label("Tên").Required())
+		},
 		// Category 3 is outside every user's scope.
 		Query: func(context.Context, *User) *model.Builder[Category] {
 			return model.Query[Category]().Where("id", "<>", 3)
@@ -67,7 +71,7 @@ func secretsResource() *tinoleaf.Resource[Secret, User] {
 	never := func(*Secret) auth.Ability[User] { return nobody }
 	return &tinoleaf.Resource[Secret, User]{
 		Slug: "secrets", Label: "bí mật", PluralLabel: "Bí mật",
-		Table:      func(*Secret) *tinoleaf.Table { return tinoleaf.NewTable() },
+		Table:      func(s *Secret) *tinoleaf.Table { return tinoleaf.NewTable().Column(tinoleaf.NewNumberColumn(&s.ID)) },
 		Query:      func(context.Context, *User) *model.Builder[Secret] { return model.Query[Secret]() },
 		CanViewAny: nobody, CanCreate: nobody, CanView: never, CanUpdate: never, CanDelete: never,
 	}
@@ -116,7 +120,7 @@ func TestSchemaPages(t *testing.T) {
 		t.Errorf("create %+v", create.Page)
 	}
 	edit := pageOf(t, a.Get("/admin/_schema?page=categories/1/edit").AssertOK().Body)
-	if edit.Page.Kind != tinoschema.PageKindEdit || edit.Page.RecordKey != "1" || edit.Page.Title != "danh mục 1" ||
+	if edit.Page.Kind != tinoschema.PageKindEdit || edit.Page.RecordKey != "1" || edit.Page.Title != "Bánh kem" ||
 		edit.Page.Can != (tinoschema.Can{}) { // no Update writer, CanDelete refuses
 		t.Errorf("edit %+v", edit.Page)
 	}
