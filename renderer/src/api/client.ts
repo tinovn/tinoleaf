@@ -49,6 +49,8 @@ interface RequestOptions {
   body?: unknown;
   /** Guest endpoints (_login, _logout): a 401 is not a reason to go to the login page. */
   guest?: boolean;
+  /** react-query cancels a superseded GET (fast typing in search). */
+  signal?: AbortSignal;
 }
 
 export interface ApiClientOptions {
@@ -83,8 +85,10 @@ export function createApiClient(options: ApiClientOptions) {
         headers,
         credentials: "same-origin",
         body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+        signal: opts.signal,
       });
     } catch (cause) {
+      if (opts.signal?.aborted) throw cause;
       throw new ApiError("network", { cause });
     }
   }
@@ -155,7 +159,7 @@ export function createApiClient(options: ApiClientOptions) {
       return result;
     },
 
-    rows(resource: string, params: RowsParams = {}): Promise<Rows> {
+    rows(resource: string, params: RowsParams = {}, signal?: AbortSignal): Promise<Rows> {
       const query = new URLSearchParams();
       if (params.page && params.page > 1) query.set("page", String(params.page));
       if (params.per_page) query.set("per_page", String(params.per_page));
@@ -168,7 +172,7 @@ export function createApiClient(options: ApiClientOptions) {
       for (const [name, value] of Object.entries(params.filter ?? {})) {
         if (value !== "") query.set(`filter[${name}]`, value);
       }
-      return request<Rows>("GET", `_rows/${segment(resource)}`, { query });
+      return request<Rows>("GET", `_rows/${segment(resource)}`, { query, signal });
     },
 
     record: (resource: string, key: string) =>
@@ -186,12 +190,12 @@ export function createApiClient(options: ApiClientOptions) {
     bulkDelete: (resource: string, ids: string[]) =>
       request<ActionResult>("POST", `_action/${segment(resource)}/bulk_delete`, { body: { ids } }),
 
-    options(resource: string, field: string, params: OptionsParams = {}): Promise<Options> {
+    options(resource: string, field: string, params: OptionsParams = {}, signal?: AbortSignal): Promise<Options> {
       const query = new URLSearchParams();
       const q = params.q?.trim();
       if (q) query.set("q", q);
       if (params.record) query.set("record", params.record);
-      return request<Options>("GET", `_options/${segment(resource)}/${segment(field)}`, { query });
+      return request<Options>("GET", `_options/${segment(resource)}/${segment(field)}`, { query, signal });
     },
 
     widget: (id: string) => request<StatsData | TableWidgetData>("GET", `_widgets/${segment(id)}`),
