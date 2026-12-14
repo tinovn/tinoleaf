@@ -69,6 +69,7 @@ impl Resource for OrderResource {
             .column(
                 NumberColumn::make(Order::items_count)
                     .label("Số món")
+                    .suffix("món")
                     .hide_below(Breakpoint::Md),
             )
             .column(MoneyColumn::make(Order::total).label("Tổng").sortable())
