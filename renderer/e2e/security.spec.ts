@@ -33,6 +33,14 @@ test("the panel page and its JSON carry the security headers", async ({ page }) 
   expect(shell.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
   expect(shell.headers()["x-frame-options"]).toBe("DENY");
 
+  // The renderer embedded in tinoleaf-react, served by the app.
+  const script = await page.request.get("/vendor/tinoleaf/tinoleaf.js");
+  expect(script.status()).toBe(200);
+  expect(script.headers()["content-type"]).toContain("javascript");
+  const style = await page.request.get("/vendor/tinoleaf/tinoleaf.css");
+  expect(style.status()).toBe(200);
+  expect(style.headers()["content-type"]).toContain("text/css");
+
   const guest = await page.request.get("/admin/_me", { headers: JSON_ACCEPT });
   expect(guest.status()).toBe(401);
   expect(guest.headers()["cache-control"]).toContain("no-store");
