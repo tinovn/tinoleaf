@@ -181,6 +181,11 @@ fn check_alone<R: Resource<User = Staff>>() -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
+fn fixture(name: &str) -> Value {
+    let path = format!("{}/../../schema/v1/fixtures/{name}.json", env!("CARGO_MANIFEST_DIR"));
+    serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap()
+}
+
 fn to_value<T: serde::Serialize>(value: &T) -> Value {
     serde_json::to_value(value).unwrap()
 }
@@ -459,4 +464,186 @@ fn the_later_of_options_and_relationship_wins_in_a_select_field() {
     assert_eq!(check_alone::<SelectOptionsLast>(), Ok(()));
     let error = check_alone::<SelectRelationLast>().unwrap_err();
     assert!(error.contains("relationship to `Owner` through `owner_id`"), "{error}");
+}
+
+#[test]
+fn the_product_table_equals_the_list_fixture() {
+    let table = Table::<Product>::new()
+        .column(
+            TextColumn::make(Product::name)
+                .label("Sản phẩm")
+                .description(Product::sku)
+                .sortable()
+                .searchable(),
+        )
+        .column(
+            TextColumn::make(Product::sku)
+                .label("Mã sản phẩm")
+                .mono()
+                .copyable()
+                .searchable()
+                .hide_below(Breakpoint::Lg),
+        )
+        .column(
+            TextColumn::make(Product::category_id)
+                .relationship(Category::name)
+                .label("Danh mục")
+                .hide_below(Breakpoint::Md),
+        )
+        .column(MoneyColumn::make(Product::price).label("Giá bán").sortable())
+        .column(
+            NumberColumn::make(Product::stock)
+                .label("Tồn kho")
+                .suffix("cái")
+                .sortable(),
+        )
+        .column(ToggleColumn::make(Product::visible).label("Hiện"))
+        .filter(
+            SelectFilter::make(Product::category_id)
+                .relationship(Category::name)
+                .label("Danh mục")
+                .searchable(),
+        )
+        .filter(
+            TernaryFilter::make(Product::visible)
+                .label("Hiện")
+                .true_label("Đang hiện")
+                .false_label("Đang ẩn"),
+        )
+        .action(EditAction)
+        .action(DeleteAction)
+        .bulk_action(BulkDeleteAction)
+        .default_sort(Product::name, SortDirection::Asc)
+        .empty_state("Chưa có sản phẩm", Some("Bấm Thêm sản phẩm để tạo sản phẩm đầu tiên."));
+    assert_eq!(to_value(&table.schema()), fixture("page.shop-products-list")["table"]);
+}
+
+#[test]
+fn the_product_form_equals_the_create_fixture() {
+    let form = Form::<Product>::new()
+        .columns(2)
+        .section(
+            Section::make("Thông tin")
+                .field(
+                    TextInput::make(Product::name)
+                        .label("Tên sản phẩm")
+                        .required()
+                        .max_length(120)
+                        .column_span_full(),
+                )
+                .field(
+                    TextInput::make(Product::sku)
+                        .label("Mã sản phẩm")
+                        .required()
+                        .max_length(32)
+                        .mono()
+                        .hint("Không trùng với sản phẩm khác."),
+                )
+                .field(
+                    Select::make(Product::category_id)
+                        .relationship(Category::name)
+                        .label("Danh mục")
+                        .required()
+                        .searchable(),
+                )
+                .field(
+                    Textarea::make(Product::description)
+                        .label("Mô tả")
+                        .max_length(2000)
+                        .rows(5)
+                        .column_span_full(),
+                ),
+        )
+        .section(
+            Section::make("Giá và kho")
+                .field(MoneyInput::make(Product::price).label("Giá bán").required().min(0))
+                .field(
+                    MoneyInput::make(Product::compare_at_price)
+                        .label("Giá so sánh")
+                        .min(0)
+                        .hint("Để trống nếu không giảm giá."),
+                )
+                .field(
+                    NumberInput::make(Product::stock)
+                        .label("Tồn kho")
+                        .required()
+                        .min(0)
+                        .step(1)
+                        .suffix("cái")
+                        .default(0),
+                ),
+        )
+        .section(
+            Section::make("Hiển thị")
+                .aside()
+                .field(Toggle::make(Product::visible).label("Hiện trên cửa hàng").default(true))
+                .field(DateTimePicker::make(Product::published_at).label("Mở bán từ")),
+        );
+    assert_eq!(to_value(&form.schema()), fixture("page.shop-products-create")["form"]);
+}
+
+#[test]
+fn every_kind_equals_the_all_kinds_fixture() {
+    let table = Table::<Item>::new()
+        .column(
+            TextColumn::make(Item::title)
+                .sortable()
+                .searchable()
+                .hide_below(Breakpoint::Md)
+                .description(Item::subtitle)
+                .mono()
+                .copyable(),
+        )
+        .column(NumberColumn::make(Item::weight).decimals(2).suffix("kg"))
+        .column(MoneyColumn::make(Item::amount).currency("USD").decimals(2))
+        .column(BadgeColumn::make(Item::state).option("on", "On", Color::Success))
+        .column(ToggleColumn::make(Item::enabled))
+        .column(DateColumn::make(Item::due_on).label("Due"))
+        .filter(
+            SelectFilter::make(Item::state)
+                .options([("on", "On"), ("off", "Off")])
+                .chips(),
+        )
+        .filter(SelectFilter::make(Item::owner_id).relationship(Owner::name))
+        .filter(TernaryFilter::make(Item::enabled))
+        .action(EditAction)
+        .action(DeleteAction)
+        .bulk_action(BulkDeleteAction)
+        .default_sort(Item::due_on, SortDirection::Desc)
+        .per_page(50)
+        .empty_state("No items", None);
+    let form = Form::<Item>::new().section(
+        Section::make("All fields")
+            .description("One of each.")
+            .field(
+                TextInput::make(Item::title)
+                    .required()
+                    .disabled()
+                    .hint("Hint")
+                    .placeholder("Placeholder")
+                    .column_span_full()
+                    .default("x")
+                    .email()
+                    .max_length(10)
+                    .mono()
+                    .suffix("@"),
+            )
+            .field(Textarea::make(Item::notes).max_length(500).rows(3))
+            .field(Select::make(Item::state).options([("on", "On")]).default("on"))
+            .field(Select::make(Item::owner_id).relationship(Owner::name).searchable())
+            .field(Toggle::make(Item::enabled).default(false))
+            .field(NumberInput::make(Item::weight).min(0).max(99.5).step(0.5).suffix("kg"))
+            .field(
+                MoneyInput::make(Item::amount)
+                    .currency("USD")
+                    .decimals(2)
+                    .min(0)
+                    .max(100_000),
+            )
+            .field(DatePicker::make(Item::due_on).label("Due"))
+            .field(DateTimePicker::make(Item::starts_at).label("Starts")),
+    );
+    let expected = fixture("page.all-kinds");
+    assert_eq!(to_value(&table.schema()), expected["table"]);
+    assert_eq!(to_value(&form.schema()), expected["form"]);
 }
