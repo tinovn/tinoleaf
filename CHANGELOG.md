@@ -21,6 +21,7 @@ The Laravel Go version (`go/`, module `github.com/tinovn/tinoleaf/go`), same sco
 ### Known limitations
 
 - Same as `0.1.0`: PostgreSQL and MySQL are not tested (search keeps Vietnamese marks there), no chart widgets, no custom actions, no aggregate columns through relationships; planned for 0.2.0.
+- Someone who knows an admin's email can keep that account at `429` from about three IP addresses (the account limit of 50 per hour), as in `0.1.0`; a known-device cookie or an unlock command is planned for 0.2.0.
 - The repository and the module are private; the module is not on the public Go proxy.
 
 ## [0.1.0] - 2026-12-14
