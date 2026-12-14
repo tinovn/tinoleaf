@@ -18,3 +18,4 @@ serde_json.workspace = true
 # The library enables only `database`; like an app, its tests pick the driver (docs/quyet-dinh.md, S9).
 laravel-rust = { workspace = true, features = ["database-sqlite"] }
 jsonschema.workspace = true
+trybuild.workspace = true
