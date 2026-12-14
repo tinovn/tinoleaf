@@ -1,4 +1,4 @@
-// tino-ui 2.14.0 (273b2ce). Không sửa tay: chạy sync
+// tino-ui 2.15.0 (5884dcc). Không sửa tay: chạy sync
 import { ChevronRight } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { useTinoLink } from "../context/tino-ui-provider";
@@ -47,7 +47,7 @@ export function Card({
   const iconNode = title ? renderCardIcon(icon) : null;
 
   return (
-    <section className={cx("min-w-0 overflow-hidden rounded-card bg-panel shadow-card", className)}>
+    <section className={cx("flex min-w-0 flex-col overflow-hidden rounded-card bg-panel shadow-card", className)}>
       {hasHeader && (
         <header
           className={cx(
@@ -70,11 +70,10 @@ export function Card({
         </header>
       )}
       <div
-        className={
-          flush
-            ? undefined
-            : cx("px-5 pb-5 max-sm:px-4 max-sm:pb-4", !hasHeader ? "pt-5 max-sm:pt-4" : divider && "pt-3")
-        }
+        className={cx(
+          "flex-1",
+          !flush && cx("px-5 pb-5 max-sm:px-4 max-sm:pb-4", !hasHeader ? "pt-5 max-sm:pt-4" : divider && "pt-3"),
+        )}
       >
         {children}
       </div>

@@ -1,5 +1,5 @@
-// tino-ui 2.14.0 (273b2ce). Không sửa tay: chạy sync
-import type { AnchorHTMLAttributes, ButtonHTMLAttributes, HTMLAttributeAnchorTarget, ReactNode } from "react";
+// tino-ui 2.15.0 (5884dcc). Không sửa tay: chạy sync
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, HTMLAttributeAnchorTarget, ReactNode, Ref } from "react";
 import { useTinoLink, type UILinkProps } from "../context/tino-ui-provider";
 import { cx, FOCUS_RING } from "./utils";
 
@@ -104,6 +104,7 @@ export type IconButtonProps = {
   /** (2.6.0) Phần đọc của huy hiệu, nối sau `label` bằng dấu phẩy, VD "2 chưa đọc" → "Thông báo, 2 chưa đọc".
    *  `false`: không nối gì (nhãn đã nói số). Bỏ trống: như cũ, huy hiệu là số/chuỗi thì nối "label badge". */
   badgeLabel?: string | false;
+  ref?: Ref<HTMLButtonElement>;
 } & ButtonHTMLAttributes<HTMLButtonElement>;
 
 function iconButtonName(label: string, badge: ReactNode, badgeLabel: string | false | undefined): string {
@@ -120,10 +121,12 @@ export function IconButton({
   badgeLabel,
   className,
   type = "button",
+  ref,
   ...rest
 }: IconButtonProps) {
   return (
     <button
+      ref={ref}
       type={type}
       aria-label={iconButtonName(label, badge, badgeLabel)}
       className={cx(

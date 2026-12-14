@@ -1,4 +1,4 @@
-// tino-ui 2.14.0 (273b2ce). Không sửa tay: chạy sync
+// tino-ui 2.15.0 (5884dcc). Không sửa tay: chạy sync
 // Mọi chữ hiển thị của tino-ui. App truyền `labels` (Partial) vào TinoUIProvider để đè bản tiếng Việt.
 export interface Labels {
   close: string;
@@ -15,6 +15,8 @@ export interface Labels {
   searchShortcut: string;
   /** (2.8.0) Nút xoá nhanh chữ đang nhập trong SearchBox. */
   clearSearch: string;
+  /** (2.15.0) Nhãn danh sách gợi ý tìm kiếm trong khung thả xuống của Topbar. */
+  searchSuggestions: string;
   noMatch: string;
   breadcrumbs: string;
   steps: string;

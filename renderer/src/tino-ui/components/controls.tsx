@@ -1,10 +1,12 @@
-// tino-ui 2.14.0 (273b2ce). Không sửa tay: chạy sync
+// tino-ui 2.15.0 (5884dcc). Không sửa tay: chạy sync
 import { Search, X } from "lucide-react";
 import {
   useEffect,
+  useImperativeHandle,
   useRef,
   useState,
   type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
   type KeyboardEvent,
   type Ref,
 } from "react";
@@ -251,13 +253,29 @@ export interface SearchBoxProps {
   /** (2.11.0) "filter": ô tìm của hàng lọc trang danh sách, viên bo tròn hết cao 38 px như khu khách Tino (bỏ qua `size`).
    *  Mặc định "field": như cũ. */
   variant?: FieldVariant;
+  /** (2.15.0) Tham chiếu trực tiếp tới `<input>` bên trong (VD tự focus khi mở khung thả xuống). */
+  inputRef?: Ref<HTMLInputElement | null>;
+  /** (2.15.0) Thuộc tính bổ sung chuyển xuống `<input>` (VD `role="combobox"`, `aria-activedescendant`, `onKeyDown`). */
+  inputProps?: Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "placeholder" | "type">;
 }
 
 /** Ô tìm kiếm dùng chung (sm 36 px / md 42 px, bo 10, nền panel, viền nghỉ line-2), có nút xoá nhanh và phím tắt tuỳ chọn. */
-export function SearchBox({ value, onChange, placeholder, className, delay = 0, shortcut, size = "sm", variant = "field" }: SearchBoxProps) {
+export function SearchBox({
+  value,
+  onChange,
+  placeholder,
+  className,
+  delay = 0,
+  shortcut,
+  size = "sm",
+  variant = "field",
+  inputRef: externalInputRef,
+  inputProps,
+}: SearchBoxProps) {
   const labels = useLabels();
   const hint = placeholder ?? labels.search;
   const inputRef = useRef<HTMLInputElement>(null);
+  useImperativeHandle<HTMLInputElement | null, HTMLInputElement | null>(externalInputRef, () => inputRef.current, []);
   const [text, setText] = useState(value);
   const [seen, setSeen] = useState(value);
   // Chữ đã gửi mà app chưa trả về qua `value`: không gửi lại (Enter rồi hết giờ chờ).
@@ -310,6 +328,7 @@ export function SearchBox({ value, onChange, placeholder, className, delay = 0, 
     >
       <Search aria-hidden="true" className={cx("shrink-0 text-ink-3", isMd ? "size-[18px]" : "size-4")} strokeWidth={2} />
       <input
+        {...inputProps}
         ref={inputRef}
         type="search"
         value={shown}
@@ -319,12 +338,14 @@ export function SearchBox({ value, onChange, placeholder, className, delay = 0, 
             setSent(text);
             push.current(text);
           }
+          inputProps?.onKeyDown?.(e);
         }}
         placeholder={hint}
-        aria-label={hint}
+        aria-label={inputProps?.["aria-label"] ?? hint}
         className={cx(
           "min-w-0 flex-1 border-0 bg-transparent placeholder:text-ink-3 focus:outline-hidden [&::-webkit-search-cancel-button]:appearance-none",
           isMd ? "h-10 text-sm" : filter ? "h-[34px] text-sm" : "h-8 text-[13.5px]",
+          inputProps?.className,
         )}
       />
       {hasText && (
