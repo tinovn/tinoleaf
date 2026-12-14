@@ -11,7 +11,8 @@ const control = () => screen.getByLabelText("Tồn kho") as HTMLInputElement;
 it("is a text input with the suffix as its unit", () => {
   renderField(NumberField, { field: { ...field, suffix: "cái" }, value: 1204 });
   expect(control().type).toBe("text");
-  expect(control().value).toBe("1204");
+  // Grouped as everywhere else in the panel (list cells show 1.204 too).
+  expect(control().value).toBe("1.204");
   expect(screen.getByText("cái")).toBeTruthy();
 });
 
@@ -40,12 +41,40 @@ it("keeps a comma being typed and sends the decimal", async () => {
   expect(control().value).toBe("12,5");
 });
 
-it("accepts a point as the decimal separator too, but only one separator", async () => {
+it("reads marks in the panel language: vi groups with a point and uses a comma for decimals", async () => {
   const user = userEvent.setup();
   const { onChange } = renderField(NumberField, { field });
-  await user.type(control(), "0.25,");
-  expect(control().value).toBe("0.25");
-  expect(onChange).toHaveBeenLastCalledWith(0.25);
+  await user.type(control(), "1.500,5,");
+  expect(control().value).toBe("1.500,5");
+  expect(onChange).toHaveBeenLastCalledWith(1500.5);
+});
+
+it("reads marks in the panel language: en groups with a comma and uses a point for decimals", async () => {
+  const user = userEvent.setup();
+  const { onChange } = renderField(NumberField, { field, ctx: { locale: "en" } });
+  await user.type(control(), "1,500.5.");
+  expect(control().value).toBe("1,500.5");
+  expect(onChange).toHaveBeenLastCalledWith(1500.5);
+});
+
+it("leaving the field shows the number it stands for, grouped", async () => {
+  const user = userEvent.setup();
+  const { onChange } = renderField(NumberField, { field });
+  await user.type(control(), "1.5");
+  expect(onChange).toHaveBeenLastCalledWith(15);
+  await user.tab();
+  expect(control().value).toBe("15");
+  await user.clear(control());
+  await user.type(control(), "1500");
+  await user.tab();
+  expect(control().value).toBe("1.500");
+});
+
+it("refuses a minus sign when min does not allow negatives", async () => {
+  const user = userEvent.setup();
+  renderField(NumberField, { field: { ...field, min: 0 } });
+  await user.type(control(), "-5");
+  expect(control().value).toBe("5");
 });
 
 it("sends null for text that is not a number yet, and once cleared", async () => {

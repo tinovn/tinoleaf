@@ -1,6 +1,6 @@
 // Create and edit pages through the whole app: browser rules, payload, 422 on the right fields, refreshed session,
-// 403, and delete with confirmation.
-import { screen, waitFor, within } from "@testing-library/react";
+// ended session, 403, a fresh record on every visit, and delete with confirmation.
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { fixture, json, renderPanel, type Route } from "../test-utils/render-panel";
@@ -70,18 +70,6 @@ describe("create page", () => {
   });
 });
 
-const FORM_KEYS = [
-  "name",
-  "sku",
-  "category_id",
-  "description",
-  "price",
-  "compare_at_price",
-  "stock",
-  "visible",
-  "published_at",
-];
-
 const answer =
   (method: string, path: string, res: () => Response): Route =>
   (req) =>
@@ -98,9 +86,8 @@ describe("edit page", () => {
     expect(screen.getByText("Có thay đổi chưa lưu")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Lưu" }));
     expect(await screen.findByText("Đã lưu thay đổi")).toBeTruthy();
-    const body = sent("PATCH", "_records/products/1")[0]?.body as Record<string, unknown>;
-    expect(Object.keys(body).sort()).toEqual([...FORM_KEYS].sort());
-    expect(body).toMatchObject({ name: "Bánh kem dâu 22 cm", category_id: "3", price: 390000 });
+    // Only what changed: a field someone else changed meanwhile is not written back with the old value.
+    expect(sent("PATCH", "_records/products/1")[0]?.body).toEqual({ name: "Bánh kem dâu 22 cm" });
     expect(router.current()).toBe("/admin/products/1/edit");
     expect(screen.queryByText("Có thay đổi chưa lưu")).toBeNull();
   });
@@ -136,6 +123,87 @@ describe("edit page", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Phiên đăng nhập vừa được làm mới");
     expect(name).toHaveProperty("value", "Bánh kem dâu 20 cm mới");
     expect(sent("PATCH", "_records/products/1")).toHaveLength(1);
+  });
+
+  it("an ended session keeps what was typed, stays and offers the sign-in page in a new tab; Save works after", async () => {
+    const user = userEvent.setup();
+    let ended = false;
+    const session: Route = (req) =>
+      ended && (req.url.pathname === "/admin/_me" || req.method === "PATCH")
+        ? json({ message: "Unauthenticated." }, 401)
+        : undefined;
+    const saved = answer("PATCH", "_records/products/1", () => json({ key: "1" }));
+    const { sent, router } = renderPanel("/admin/products/1/edit", [session, saved]);
+    const name = await screen.findByDisplayValue("Bánh kem dâu 20 cm");
+    await user.type(name, " mới");
+    ended = true;
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Phiên đăng nhập đã hết");
+    const link = within(alert).getByRole("link", { name: "Mở trang đăng nhập ở tab mới" });
+    expect(link.getAttribute("href")).toBe("/admin/login");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toContain("noopener");
+    expect(router.current()).toBe("/admin/products/1/edit");
+    expect(name).toHaveProperty("value", "Bánh kem dâu 20 cm mới");
+    expect(sent("PATCH", "_records/products/1")).toHaveLength(0);
+
+    ended = false; // signed in again in the other tab, as the same user
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(await screen.findByText("Đã lưu thay đổi")).toBeTruthy();
+    expect(sent("PATCH", "_records/products/1")[0]?.body).toEqual({ name: "Bánh kem dâu 20 cm mới" });
+  });
+
+  it("an ended session with nothing typed goes to the login page", async () => {
+    const user = userEvent.setup();
+    let ended = false;
+    const session: Route = (req) =>
+      ended && req.url.pathname === "/admin/_me" ? json({ message: "Unauthenticated." }, 401) : undefined;
+    const { router, sent } = renderPanel("/admin/products/1/edit", [session]);
+    await screen.findByDisplayValue("Bánh kem dâu 20 cm");
+    ended = true;
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    await waitFor(() => expect(router.current()).toBe("/admin/login?next=%2Fadmin%2Fproducts%2F1%2Fedit"));
+    expect(sent("PATCH", "_records/products/1")).toHaveLength(0);
+  });
+
+  it("coming back to an edit page starts from the record as it is now, not the cached copy", async () => {
+    let name = "Bánh kem dâu 20 cm";
+    const record: Route = (req) => {
+      if (req.method !== "GET" || req.url.pathname !== "/admin/_records/products/1") return undefined;
+      const body = fixture("record.shop-product") as { data: Record<string, unknown> };
+      return json({ ...body, data: { ...body.data, name } });
+    };
+    const { router } = renderPanel("/admin/products/1/edit", [record]);
+    await screen.findByDisplayValue("Bánh kem dâu 20 cm");
+    act(() => router.navigate("/admin/products"));
+    await screen.findByRole("searchbox");
+    name = "Bánh kem dâu 24 cm";
+    act(() => router.navigate("/admin/products/1/edit"));
+    expect(await screen.findByDisplayValue("Bánh kem dâu 24 cm")).toBeTruthy();
+    expect(screen.queryByDisplayValue("Bánh kem dâu 20 cm")).toBeNull();
+  });
+
+  it("a failed background refetch (network back) leaves the open form and what was typed", async () => {
+    const user = userEvent.setup();
+    let broken = false;
+    const down: Route = (req) =>
+      broken && req.method === "GET" && /^\/admin\/_(schema|records)/.test(req.url.pathname)
+        ? json({ message: "Server Error" }, 500)
+        : undefined;
+    const { requests } = renderPanel("/admin/products/1/edit", [down]);
+    const name = await screen.findByDisplayValue("Bánh kem dâu 20 cm");
+    await user.type(name, " mới");
+    broken = true;
+    const before = requests.length;
+    act(() => {
+      window.dispatchEvent(new Event("offline"));
+      window.dispatchEvent(new Event("online"));
+    });
+    await waitFor(() => expect(requests.length).toBeGreaterThan(before));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByRole("textbox", { name: "Tên sản phẩm" })).toHaveProperty("value", "Bánh kem dâu 20 cm mới");
+    expect(screen.queryByText("Không tải được dữ liệu")).toBeNull();
   });
 
   it("403 on save says so and keeps what was typed", async () => {

@@ -2,8 +2,9 @@
 // - Start: the record's values when editing, else each field's `default` (a switch without one starts off).
 // - Browser rules (client-rules.ts) show when a field is left and on save; a 422 maps errors to fields and wins
 //   until that field changes; the first field in error gets the focus.
-// - Errors that are not about a field (403, refreshed session, network, server) go to the banner; what the user
-//   typed is kept and nothing is sent again by itself.
+// - Errors that are not about a field (403, refreshed session, ended session, network, server) go to the banner;
+//   what the user typed is kept and nothing is sent again by itself.
+// - Editing sends only the fields changed since the record was loaded or last saved.
 import { useCallback, useMemo, useRef, useState } from "react";
 import { isApiError, type ApiError } from "../api/errors";
 import { useText } from "../i18n";
@@ -26,12 +27,17 @@ export function initialValues(fields: readonly Field[], record?: RecordData): Va
   );
 }
 
-/** What is sent: only the form's own fields, not disabled ones; empty text becomes null. */
-export function payloadOf(fields: readonly Field[], values: Values): RecordInput {
+/**
+ * What is sent: only the form's own fields, not disabled ones; empty text becomes null. Editing (`loaded` given):
+ * only the fields changed since the record was loaded or last saved — an absent field is kept by the server, so a
+ * change someone else made meanwhile to another field is not written back with the old value.
+ */
+export function payloadOf(fields: readonly Field[], values: Values, loaded?: Values): RecordInput {
   const input: RecordInput = {};
   for (const f of fields) {
     if (f.disabled) continue;
     const value = values[f.name] ?? null;
+    if (loaded && value === (loaded[f.name] ?? null)) continue;
     input[f.name] = typeof value === "string" && isBlank(value) ? null : value;
   }
   return input;
@@ -55,6 +61,7 @@ export function useFormState(
   initial: Values,
   locale: Locale,
   focusField: (name: string) => void,
+  editing = false,
 ): FormState {
   const t = useText();
   const [values, setValues] = useState(initial);
@@ -102,7 +109,7 @@ export function useFormState(
     setSubmitting(true);
     setBanner(null);
     try {
-      const result = await send(payloadOf(fields, values));
+      const result = await send(payloadOf(fields, values, editing ? baseline : undefined));
       setBaseline(values);
       setServerErrors({});
       setShown(new Set());
@@ -114,9 +121,10 @@ export function useFormState(
         setBanner({ kind: "invalid", other });
         const first = fields.find((f) => byField[f.name]);
         if (first) focusField(first.name);
-      } else if (isApiError(err, "unauthenticated") || isApiError(err, "user-changed")) {
-        // The session guard is already taking the user to the login page or reloading.
+      } else if (isApiError(err, "user-changed")) {
+        // The session guard is reloading the page.
       } else {
+        // A 401 lands here only while the page is held (unsaved input): the banner says to sign in again.
         setBanner({ kind: "error", error: err instanceof Error ? err : new Error(String(err)) });
       }
       return undefined;

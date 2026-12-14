@@ -7,7 +7,7 @@ import { createApiClient } from "../api/client";
 import { createQueryClient } from "../api/queries";
 import { createSessionGuard } from "../api/session-guard";
 import { App } from "../app";
-import { createRouter } from "../router";
+import { createRouter, goToLogin } from "../router";
 import type { Boot } from "../schema";
 
 const dir = resolve(process.cwd(), "../schema/v1/fixtures");
@@ -74,7 +74,7 @@ export function renderPanel(path: string, routes: Route[] = []) {
   const router = createRouter();
   const api = createApiClient({
     base: boot.panel.path,
-    guard: createSessionGuard({ reload: () => {}, toLogin: () => {} }),
+    guard: createSessionGuard({ reload: () => {}, toLogin: () => goToLogin(router, boot.panel.path) }),
     fetch,
     cookie: () => "XSRF-TOKEN=t",
   });

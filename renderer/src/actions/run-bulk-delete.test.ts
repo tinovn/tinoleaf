@@ -11,7 +11,7 @@ describe("redirectHref (ActionResult.redirect stays inside the panel)", () => {
     expect(redirectHref("/admin", pageId)).toBe(href);
   });
 
-  it.each(["https://evil.test/x", "//evil.test", "/admin/products", "products?x=1", "a\\b", "_rows/products", "login", "products//edit", "javascript:alert(1)"])(
+  it.each(["https://evil.test/x", "//evil.test", "/admin/products", "products?x=1", "a\\b", "_rows/products", "login", "products//edit", "javascript:alert(1)", "..", "products/../create", "./products"])(
     "refuses %j",
     (pageId) => {
       expect(redirectHref("/admin", pageId)).toBeNull();

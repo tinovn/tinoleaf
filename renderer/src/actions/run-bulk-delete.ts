@@ -17,8 +17,9 @@ export function runBulkDelete(api: ApiClient, resource: string, keys: readonly s
 /** Link for a `redirect` page id, or null when it is not a plain page of this panel ("products", "products/12/edit"). */
 export function redirectHref(base: string, pageId: string | undefined): string | null {
   if (pageId === undefined) return null;
-  // A page id is path segments only: no scheme, host, query, fragment, backslash or empty segment.
+  // A page id is path segments only: no scheme, host, query, fragment, backslash, empty or dot segment.
   if (!/^[^/\\?#:]+(\/[^/\\?#:]+)*$/.test(pageId) && pageId !== "") return null;
+  if (pageId.split("/").some((part) => part === "." || part === "..")) return null;
   const href = pageHref(base, pageId);
   const route = parseRoute(href, base);
   return route.name === "not-found" || route.name === "login" ? null : href;

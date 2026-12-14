@@ -48,7 +48,8 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   });
 
   // After deleting the last rows of the last page the server answers an empty page: go to the new last page.
-  const lastPage = rows.data?.last_page;
+  // Not from placeholder data: that belongs to the previous query (another filter, another page count).
+  const lastPage = rows.isPlaceholderData ? undefined : rows.data?.last_page;
   useEffect(() => {
     if (lastPage && state.page > lastPage) setState(setPage(state, lastPage));
   }, [lastPage, state, setState]);

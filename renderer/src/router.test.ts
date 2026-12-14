@@ -45,6 +45,9 @@ describe("page ids and links", () => {
     expect(pageHref("/admin", "")).toBe("/admin");
     expect(pageHref("/", "")).toBe("/");
     expect(pageHref("/admin", "products/a b/edit")).toBe("/admin/products/a%20b/edit");
+    // A record key "." or ".." stays a segment instead of being resolved away by the browser.
+    expect(pageHref("/admin", "tags/../edit")).toBe("/admin/tags/%2E%2E/edit");
+    expect(pageHref("/admin", "tags/./edit")).toBe("/admin/tags/%2E/edit");
   });
 });
 
@@ -72,6 +75,12 @@ describe("safeNext", () => {
     "javascript:alert(1)",
   ])("drops %s", (next) => {
     expect(safeNext(next, "/admin")).toBeNull();
+  });
+
+  it("a panel at the site root drops a next that normalises to //host", () => {
+    expect(safeNext("/products?page=2", "/")).toBe("/products?page=2");
+    expect(safeNext("/..//evil.example", "/")).toBeNull();
+    expect(safeNext("/a/..//evil.example/x", "")).toBeNull();
   });
 
   it("loginHref carries only a safe next", () => {

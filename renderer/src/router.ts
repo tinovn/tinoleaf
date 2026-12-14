@@ -53,10 +53,14 @@ export function pageIdOf(route: Route): string | null {
 }
 
 /** URL of a page id (NavItem.page, ActionResult.redirect). */
+/** One URL path segment; "." and ".." are encoded too, or the browser would resolve them away. */
+export const segment = (value: string) =>
+  value === "." || value === ".." ? value.replace(/\./g, "%2E") : encodeURIComponent(value);
+
 export function pageHref(rawBase: string, pageId: string): string {
   const base = normalizeBase(rawBase);
   if (pageId === "") return base || "/";
-  return `${base}/${pageId.split("/").map(encodeURIComponent).join("/")}`;
+  return `${base}/${pageId.split("/").map(segment).join("/")}`;
 }
 
 const ORIGIN = "http://tinoleaf.invalid";
@@ -74,7 +78,8 @@ export function safeNext(next: string | null | undefined, rawBase: string): stri
     return null;
   }
   const base = normalizeBase(rawBase);
-  if (url.origin !== ORIGIN) return null;
+  // "/..//host" normalises to "//host": a protocol-relative URL once it is navigated to.
+  if (url.origin !== ORIGIN || url.pathname.startsWith("//")) return null;
   const inPanel = base === "" || url.pathname === base || url.pathname.startsWith(`${base}/`);
   if (!inPanel || parseRoute(url.pathname, base).name === "login") return null;
   return `${url.pathname}${url.search}${url.hash}`;
