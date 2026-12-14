@@ -1,4 +1,6 @@
 mod catalog;
+mod customers;
+mod orders;
 
 use laravel::db::seeder;
 use laravel::model::create;
@@ -6,6 +8,8 @@ use laravel::model::create;
 use crate::models::User;
 
 pub use catalog::catalog;
+pub use customers::customers;
+pub use orders::orders;
 
 #[seeder(default, without_events)]
 pub async fn database() -> laravel::Result<()> {
@@ -18,6 +22,8 @@ pub async fn database() -> laravel::Result<()> {
     .await?;
 
     catalog().await?;
+    customers().await?;
+    orders().await?;
 
     Ok(())
 }
