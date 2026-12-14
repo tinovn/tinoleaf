@@ -1,17 +1,22 @@
-// `select` field. Placeholder: a plain text input of the raw value; the real field and its tests come next.
-import { TextInput } from "../../tino-ui";
+// `select` field with static `options`: SelectInput in form size, placeholder first (value "" → null).
+import { SelectInput } from "../../tino-ui";
 import type { SelectField as Node } from "../../schema";
 import { controlProps, type FieldProps } from "./field-props";
 import { FieldShell } from "./field-shell";
 
-export function SelectField({ field, value, onChange, onBlur, error, ids }: FieldProps<Node>) {
+export function SelectField({ field, value, onChange, onBlur, error, ids, ctx }: FieldProps<Node>) {
+  const options = [
+    { value: "", label: field.placeholder ?? ctx.text.selectPlaceholder },
+    ...(field.options ?? []),
+  ];
   return (
     <FieldShell field={field} ids={ids} error={error}>
-      <TextInput
+      <SelectInput
         {...controlProps(field, ids, error)}
-        invalid={Boolean(error)}
+        aria-invalid={Boolean(error) || undefined}
+        options={options}
         value={value === null ? "" : String(value)}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => onChange(e.target.value === "" ? null : e.target.value)}
         onBlur={onBlur}
       />
     </FieldShell>
