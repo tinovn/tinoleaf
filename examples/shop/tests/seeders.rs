@@ -51,7 +51,7 @@ async fn database_seeder_populates_fixed_shop_data(app: Application) -> laravel:
 
         let phone = customer.phone.as_deref().expect("seeded customer must have phone");
         assert!(phone.contains("***"), "phone must be masked: {phone}");
-        let digits = phone.chars().filter(|ch| ch.is_ascii_digit()).count();
+        let digits = phone.chars().filter(char::is_ascii_digit).count();
         assert!(digits <= 7, "phone has too many visible digits ({digits}): {phone}");
     }
 
@@ -90,7 +90,7 @@ async fn database_seeder_populates_fixed_shop_data(app: Application) -> laravel:
         match order.status {
             OrderStatus::New => {
                 assert!(
-                    order.placed_at >= cutoff_ts && order.placed_at <= now_ts,
+                    (cutoff_ts..=now_ts).contains(&order.placed_at),
                     "new order {} placed_at {} outside last 48 hours",
                     order.code,
                     order.placed_at
