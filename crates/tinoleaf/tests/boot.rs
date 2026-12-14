@@ -162,4 +162,11 @@ fn widget_ids_and_table_widget_resources_are_checked() {
             .to_string()
             .contains("reads the resource `products`")
     );
+    // Owners are users, and the panel has no resource for them.
+    let unrelated = panel().widget(
+        TableWidget::<ProductResource>::latest("san-pham", 5)
+            .column(TextColumn::make(Product::owner_id).relationship(User::email)),
+    );
+    let error = unrelated.check().unwrap_err().to_string();
+    assert!(error.contains("`widget san-pham` uses a relationship to"), "{error}");
 }

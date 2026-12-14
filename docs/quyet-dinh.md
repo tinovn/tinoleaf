@@ -70,3 +70,11 @@ Nhánh `spike/day1` (không merge), starter `laravel/rust` nhánh `0.x` @ `dba6a
 - Trang sửa: nạp qua `query(user)`, cần `view_any` và `view`; `can.update`, `can.delete` theo bản ghi. Tiêu đề: cột đầu của bảng khi là cột `text` của model, không thì nhãn resource kèm khoá.
 - Tiền: lưu số nguyên (đồng với VND, đơn vị nhỏ nhất với tiền khác), JSON là số nguyên; `MoneyInput` mặc định `min(0)` (số âm, ví dụ hoàn tiền: `.min(-…)`), renderer định dạng.
 - Ghi luôn qua `R::create`, `R::update`, `R::delete` (lệnh sinh mã dùng `create!`, `update!`, `model.delete()` để giữ hook, sự kiện, timestamp). `UpdateInput` dùng `Sometimes<T>` để PATCH thiếu trường thì giữ nguyên; `unique(.., ignore = route("key"))` bỏ qua bản ghi đang sửa (tên tham số route là `key`, đã có test).
+
+## 10. Widget dashboard (14/12/2026)
+- `Panel::widget(..)` nhận `StatsWidget` hoặc `TableWidget`, hiện theo thứ tự khai. `can_view` mặc định: ai vào được panel; widget bảng thêm `view_any` của resource. `_schema` trang tổng quan chỉ liệt kê widget người dùng được xem; `_widgets/{id}` kiểm lại y như vậy (`403`).
+- `Stat::number|money|percent(nhãn, closure)`: closure nhận `WidgetContext { user, timezone }`, trả `StatValue` (số thô, renderer định dạng). `.trend(12.1)` thành chip "+12,1%" (xanh khi tăng, đỏ khi giảm, xám khi 0) theo ngôn ngữ panel; `.badge(..)` thắng `trend`.
+- `TableWidget::<R>::latest(id, n)`: n bản ghi mới nhất theo khoá, qua `R::query(user)`, chỉ cột đã khai (chiếu dòng dùng chung với `_rows`, cùng `_can` và tiêu đề quan hệ). Renderer dựng link "Tất cả" từ `resource`.
+- Widget lỗi 5xx: `500` "The widget could not be loaded.", lỗi gốc chỉ vào log (`tracing::error!`), không trả SQL; lỗi 4xx trong closure trả như cũ. Widget khác không bị ảnh hưởng vì mỗi widget một request.
+- `Panel::check()`: id widget dạng slug, không trùng; resource của widget bảng phải có trong panel; quan hệ của cột widget kiểm như cột bảng.
+- Không cache số liệu ở 0.1.0 (truy vấn chạy mỗi lần mở trang); ghi lộ trình.

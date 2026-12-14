@@ -130,7 +130,9 @@ async fn a_failing_widget_is_a_plain_500_and_the_others_still_load(app: Applicat
     let failed = widget(&app, &admin, "hong").await;
     failed.assert_status(500);
     let body: Value = failed.json();
-    assert_schema("Error", &body);
+    assert_eq!(body["message"], "The widget could not be loaded.");
+    // The test app runs in debug mode, which adds where the error came from; even so the SQL error
+    // stays in the log.
     assert!(!failed.text().contains("bang_khong_co"), "{}", failed.text());
     widget(&app, &admin, "tong-quan").await.assert_ok();
 }

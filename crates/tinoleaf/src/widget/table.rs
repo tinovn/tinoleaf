@@ -6,20 +6,20 @@ use laravel::model::Model;
 use serde_json::Value;
 
 use super::{DashboardWidget, ErasedWidget, WidgetBase};
-use crate::column::ColumnSpec;
+use crate::column::{ColumnSpec, TableColumn};
 use crate::http::rows::project;
 use crate::panel::Panel;
 use crate::resource::{BoxFuture, Resource};
 use crate::schema::{self, TableWidgetData, WidgetKind, WidgetSpan};
 use crate::search::qualified;
-use crate::table::Table;
 
 /// The latest records of resource `R`, newest first, with a link to the full list:
 ///
 /// ```ignore
 /// TableWidget::<OrderResource>::latest("don-moi-nhat", 5)
 ///     .title("Đơn mới nhất")
-///     .columns(|table| table.column(TextColumn::make(Order::code)).column(MoneyColumn::make(Order::total)))
+///     .column(TextColumn::make(Order::code))
+///     .column(MoneyColumn::make(Order::total))
 /// ```
 ///
 /// Rows come through `R::query(user)`; the widget shows only to users with `R::can_view_any`.
@@ -41,10 +41,10 @@ impl<R: Resource> TableWidget<R> {
         }
     }
 
-    /// The columns, built like the columns of the resource's table.
+    /// A column, as in the resource's table.
     #[must_use]
-    pub fn columns(mut self, columns: impl FnOnce(Table<R::Model>) -> Table<R::Model>) -> Self {
-        self.columns = columns(Table::new()).into_spec().columns;
+    pub fn column(mut self, column: impl Into<TableColumn<R::Model>>) -> Self {
+        self.columns.push(column.into().spec);
         self
     }
 
@@ -94,6 +94,10 @@ impl<R: Resource> ErasedWidget<R::User> for TableWidget<R> {
 
     fn resource(&self) -> Option<&'static str> {
         Some(R::SLUG)
+    }
+
+    fn columns(&self) -> &[ColumnSpec] {
+        &self.columns
     }
 
     fn data<'a>(&'a self, panel: &'a Panel<R::User>, user: Arc<R::User>) -> BoxFuture<'a, laravel::Result<Value>> {

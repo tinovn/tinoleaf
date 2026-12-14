@@ -4,6 +4,7 @@ use std::sync::Arc;
 use serde_json::{Number, Value};
 
 use super::{DashboardWidget, ErasedWidget, WidgetBase};
+use crate::column::ColumnSpec;
 use crate::panel::Panel;
 use crate::resource::BoxFuture;
 use crate::schema::{self, Color, Icon, Locale, StatBadge, StatFormat, WidgetKind, WidgetSpan};
@@ -87,6 +88,10 @@ impl<U: Send + Sync + 'static> ErasedWidget<U> for StatsWidget<U> {
 
     fn resource(&self) -> Option<&'static str> {
         None
+    }
+
+    fn columns(&self) -> &[ColumnSpec] {
+        &[]
     }
 
     fn data<'a>(&'a self, panel: &'a Panel<U>, user: Arc<U>) -> BoxFuture<'a, laravel::Result<Value>> {
@@ -274,11 +279,8 @@ impl<T: NumberLiteral> From<T> for StatValue {
 
 /// `+12,1%` in Vietnamese, `+12.1%` in English; one decimal; green up, red down, grey flat.
 fn trend_badge(percent: f64, locale: Locale) -> StatBadge {
-    // `-0.0` would print as "-0,0%".
-    let rounded = match (percent * 10.0).round() / 10.0 {
-        zero if zero == 0.0 => 0.0,
-        rounded => rounded,
-    };
+    // Adding 0.0 turns `-0.0` (which prints as "-0,0%") into `0.0`.
+    let rounded = (percent * 10.0).round() / 10.0 + 0.0;
     let sign = if rounded > 0.0 { "+" } else { "" };
     let mut label = format!("{sign}{rounded:.1}%");
     if locale == Locale::Vi {

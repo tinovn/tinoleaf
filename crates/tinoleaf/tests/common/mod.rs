@@ -340,16 +340,10 @@ pub fn panel() -> Panel<User> {
             TableWidget::<ProductResource>::latest("san-pham-moi", 2)
                 .title("Sản phẩm mới")
                 .span(WidgetSpan::Main)
-                .columns(|table| {
-                    table
-                        .column(TextColumn::make(Product::name).description(Product::sku))
-                        .column(TextColumn::make(Product::category_id).relationship(Category::name))
-                }),
+                .column(TextColumn::make(Product::name).description(Product::sku))
+                .column(TextColumn::make(Product::category_id).relationship(Category::name)),
         )
-        .widget(
-            TableWidget::<CategoryResource>::latest("danh-muc-moi", 5)
-                .columns(|table| table.column(TextColumn::make(Category::name))),
-        )
+        .widget(TableWidget::<CategoryResource>::latest("danh-muc-moi", 5).column(TextColumn::make(Category::name)))
 }
 
 /// A stand-in for `tinoleaf-react`, whose bundle the core crate cannot depend on.

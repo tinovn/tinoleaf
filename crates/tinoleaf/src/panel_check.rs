@@ -108,6 +108,9 @@ impl<U: Send + Sync + 'static> Panel<U> {
                     "widget `{id}` reads the resource `{slug}`, which the panel does not have."
                 ));
             }
+            for relation in widget.0.columns().iter().filter_map(|column| column.relation.as_ref()) {
+                check_relation(&format!("widget {id}"), relation, &models).or_else(fail)?;
+            }
         }
         Ok(())
     }

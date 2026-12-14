@@ -11,6 +11,7 @@ use serde_json::Value;
 pub use stats::{Stat, StatValue, StatsWidget, WidgetContext};
 pub use table::TableWidget;
 
+use crate::column::ColumnSpec;
 use crate::panel::Panel;
 use crate::resource::BoxFuture;
 use crate::schema::{self, WidgetSpan};
@@ -34,6 +35,8 @@ pub(crate) trait ErasedWidget<U>: Send + Sync {
     fn visible(&self, user: &U) -> bool;
     /// The resource a table widget reads, which the panel must have.
     fn resource(&self) -> Option<&'static str>;
+    /// A table widget's columns, whose relationships the panel checks like a table's.
+    fn columns(&self) -> &[ColumnSpec];
     fn data<'a>(&'a self, panel: &'a Panel<U>, user: Arc<U>) -> BoxFuture<'a, laravel::Result<Value>>;
 }
 
