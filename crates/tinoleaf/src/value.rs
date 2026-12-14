@@ -28,6 +28,22 @@ pub trait TemporalValue: sealed::Sealed {
     const FORMAT: DateFormat;
 }
 
+/// A calendar date: `civil::Date`. For `DatePicker`.
+pub trait DateValue: TemporalValue {}
+
+/// A moment in time: `Timestamp`. For `DateTimePicker`.
+pub trait DateTimeValue: TemporalValue {}
+
+/// A number written in a builder, such as `.min(0)` or `.step(0.5)`: an integer or a finite `f64`.
+pub trait NumberLiteral: sealed::Sealed + Copy {
+    /// The number as JSON; a whole `f64` becomes an integer (`0.0` → `0`).
+    ///
+    /// # Panics
+    ///
+    /// On NaN or infinity, when the panel boots.
+    fn to_json(self) -> serde_json::Number;
+}
+
 macro_rules! sealed {
     ($($t:ty),*) => {
         $(
@@ -67,3 +83,44 @@ kind!(NumberValue: i8, i16, i32, i64, u8, u16, u32, u64, f32, f64);
 kind!(IntegerValue: i8, i16, i32, i64, u8, u16, u32, u64);
 kind!(BoolValue: bool);
 temporal!(Date => DateFormat::Date, Timestamp => DateFormat::Datetime);
+kind!(DateValue: Date);
+kind!(DateTimeValue: Timestamp);
+
+macro_rules! integer_literal {
+    ($($t:ty),*) => {
+        $(
+            impl NumberLiteral for $t {
+                fn to_json(self) -> serde_json::Number {
+                    self.into()
+                }
+            }
+        )*
+    };
+}
+
+integer_literal!(i32, i64, u32, u64);
+
+impl NumberLiteral for f64 {
+    fn to_json(self) -> serde_json::Number {
+        #[allow(
+            clippy::cast_possible_truncation,
+            reason = "only whole numbers inside the i64 range are cast"
+        )]
+        if self.fract() == 0.0 && self.abs() < 9.0e15 {
+            return (self as i64).into();
+        }
+        serde_json::Number::from_f64(self).expect("a number in a Tinoleaf builder must be finite")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::NumberLiteral;
+
+    #[test]
+    fn whole_floats_become_integers() {
+        assert_eq!(serde_json::json!(0.0_f64.to_json()), serde_json::json!(0));
+        assert_eq!(serde_json::json!(99.5_f64.to_json()), serde_json::json!(99.5));
+        assert_eq!(serde_json::json!((-3_i64).to_json()), serde_json::json!(-3));
+    }
+}
