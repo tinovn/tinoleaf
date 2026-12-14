@@ -1,0 +1,117 @@
+use std::any::TypeId;
+use std::future::Future;
+use std::marker::PhantomData;
+
+use laravel::db::Builder;
+use laravel::model::Model;
+use laravel::validation::ValidatesRequest;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
+use crate::form::{Form, FormSpec};
+use crate::schema::{Icon, ResourceMeta};
+use crate::table::{Table, TableSpec};
+
+/// A model the panel lists, creates, edits and deletes.
+///
+/// Every permission is required and has no default: a resource that forgets one does not compile.
+/// `make:tinoleaf-resource` writes them all returning `false`. The server checks them on every read and
+/// write, before validating input; the interface only hides what they refuse.
+pub trait Resource: Send + Sync + 'static {
+    type Model: Model + Serialize;
+    /// The panel's user type, as `Panel<U>`.
+    type User: Send + Sync + 'static;
+    /// Body of `POST _records/{resource}`, validated after `can_create`.
+    type CreateInput: DeserializeOwned + ValidatesRequest + Send + 'static;
+    /// Body of `PATCH _records/{resource}/{key}`, validated after `can_update`.
+    type UpdateInput: DeserializeOwned + ValidatesRequest + Send + 'static;
+
+    /// URL segment, such as `products`.
+    const SLUG: &'static str;
+    const ICON: Icon;
+
+    /// Singular, such as `sản phẩm`.
+    fn label() -> &'static str;
+    /// Plural, such as `Sản phẩm`; menu and page title.
+    fn plural_label() -> &'static str;
+
+    fn table(table: Table<Self::Model>) -> Table<Self::Model>;
+    fn form(form: Form<Self::Model>) -> Form<Self::Model>;
+
+    /// The records `user` may reach. Every endpoint loads records through it, so a record outside it
+    /// answers 404 as if it did not exist. Without a restriction, return `Model::query()`; add `.with(..)`
+    /// for the relationships the table shows.
+    fn query(user: &Self::User) -> Builder<Self::Model>;
+
+    fn can_view_any(user: &Self::User) -> bool;
+    fn can_view(user: &Self::User, record: &Self::Model) -> bool;
+    fn can_create(user: &Self::User) -> bool;
+    fn can_update(user: &Self::User, record: &Self::Model) -> bool;
+    fn can_delete(user: &Self::User, record: &Self::Model) -> bool;
+
+    /// Saves a new record from validated input. Write through the model (`create!`, `save`) so its hooks,
+    /// events and timestamps run.
+    fn create(input: Self::CreateInput) -> impl Future<Output = laravel::Result<Self::Model>> + Send;
+    fn update(
+        record: Self::Model,
+        input: Self::UpdateInput,
+    ) -> impl Future<Output = laravel::Result<Self::Model>> + Send;
+    fn delete(record: Self::Model) -> impl Future<Output = laravel::Result<()>> + Send;
+
+    /// Count next to the menu item, such as new orders; read on each page load. Default: none.
+    fn navigation_badge(user: &Self::User) -> impl Future<Output = laravel::Result<Option<u64>>> + Send {
+        let _ = user;
+        async { Ok(None) }
+    }
+}
+
+/// A resource without its type parameters, so that one panel holds many.
+pub(crate) trait ErasedResource<U>: Send + Sync {
+    fn slug(&self) -> &'static str;
+    #[allow(dead_code, reason = "read by the HTTP handlers of P3 and P4")]
+    fn icon(&self) -> Icon;
+    #[allow(dead_code, reason = "read by the HTTP handlers of P3 and P4")]
+    fn meta(&self) -> ResourceMeta;
+    /// `TypeId` and name of the model, to find the resource of a relationship's model.
+    fn model(&self) -> (TypeId, &'static str);
+    fn table(&self) -> TableSpec;
+    fn form(&self) -> FormSpec;
+}
+
+pub(crate) struct Erased<R>(PhantomData<fn() -> R>);
+
+impl<R> Erased<R> {
+    pub(crate) fn new() -> Self {
+        Self(PhantomData)
+    }
+}
+
+impl<R: Resource> ErasedResource<R::User> for Erased<R> {
+    fn slug(&self) -> &'static str {
+        R::SLUG
+    }
+
+    fn icon(&self) -> Icon {
+        R::ICON
+    }
+
+    fn meta(&self) -> ResourceMeta {
+        ResourceMeta {
+            slug: R::SLUG.to_owned(),
+            label: R::plural_label().to_owned(),
+            singular_label: R::label().to_owned(),
+        }
+    }
+
+    fn model(&self) -> (TypeId, &'static str) {
+        (TypeId::of::<R::Model>(), <R::Model as Model>::META.name)
+    }
+
+    fn table(&self) -> TableSpec {
+        R::table(Table::new()).into_spec()
+    }
+
+    fn form(&self) -> FormSpec {
+        R::form(Form::new()).into_spec()
+    }
+}

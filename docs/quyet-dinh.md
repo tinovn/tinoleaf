@@ -38,3 +38,12 @@ Nhánh `spike/day1` (không merge), starter `laravel/rust` nhánh `0.x` @ `dba6a
 ## 5. CI (14/12/2026)
 - Chỉ chạy trên runner tự host của repo (nhãn `linuxtest`, `tinoleaf-ci`); không runner GitHub-hosted. Thư mục target của cargo nằm trong home của runner, tự xoá khi đĩa còn dưới 50 GB, quá 80 %, hoặc cache quá 40 GB (`.github/actions/ci-cache`).
 - **Cổng trước khi công khai** (bắt buộc trước khi repo thành public): gỡ runner tự host, chuyển CI sang cách an toàn, bật duyệt workflow cho người ngoài, quét bí mật cả lịch sử, Sếp đồng ý.
+
+## 6. Bản Go cùng repo (14/12/2026, coordinator chốt)
+- Bản Go của Tinoleaf (cho Laravel for Go) nằm trong chính repo này, thư mục `go/`, module `github.com/tinovn/tinoleaf/go`. Dùng chung `schema/v1` (JSON Schema + fixture là hợp đồng gốc) và renderer `dist/`. Làm sau khi schema v1 và renderer chạy với Shop bản Rust; không nằm trong hộp 20 ngày của 0.1.0.
+
+## 7. Builder có kiểu (14/12/2026)
+- Builder nhận cột có kiểu của model (`TextColumn::make(Product::name)`), tên cột lấy bằng `Column::name()` công khai của framework (spike S8). Cột của model khác, `MoneyColumn` trên `String`, `Toggle` trên `i64` là lỗi `cargo build`.
+- Kiểu giá trị (`value.rs`): `TextValue`, `NumberValue`, `IntegerValue` (tiền lưu số nguyên: VND theo đồng, tiền khác theo đơn vị nhỏ nhất), `BoolValue`, `TemporalValue` (`civil::Date` hiện ngày, `Timestamp` hiện ngày giờ), `DateValue`, `DateTimeValue`; `Option<T>` dùng được ở mọi chỗ `T` dùng được.
+- Tiền mặc định `VND`, ngôn ngữ mặc định tiếng Việt, múi giờ mặc định `Asia/Ho_Chi_Minh`.
+- Quan hệ `belongs_to` (`.relationship(Category::name)`) chỉ dùng được khi model đích có resource trong panel: lựa chọn và tên hiển thị đọc qua `query(user)` và quyền của resource đích. `Panel::check()` từ chối panel thiếu resource đó, thiếu `access(..)`, đường dẫn hay slug sai, `per_page` ngoài {10, 25, 50, 100}, form khác 1 hoặc 2 cột, cột quan hệ có sắp xếp hay tìm kiếm (0.1.0 chưa hỗ trợ).

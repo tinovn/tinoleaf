@@ -1,0 +1,117 @@
+//! Checks a panel once, when the app boots: a mistake stops the app with a message saying how to fix it,
+//! instead of failing on a request later.
+
+use std::collections::HashSet;
+use std::fmt;
+
+use crate::column::Relation;
+use crate::panel::Panel;
+
+/// Why a panel cannot boot.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PanelError(String);
+
+impl fmt::Display for PanelError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for PanelError {}
+
+const PER_PAGE: [u32; 4] = [10, 25, 50, 100];
+
+impl<U: Send + Sync + 'static> Panel<U> {
+    /// Checks what types cannot: `access` is set, the path and slugs are valid and unique, every
+    /// relationship points to a model with a resource in this panel, page sizes and form columns are
+    /// allowed, relationship columns are neither sortable nor searchable (0.1.0).
+    pub fn check(&self) -> Result<(), PanelError> {
+        let panel = &self.id;
+        let fail = |message: String| Err(PanelError(format!("Tinoleaf panel `{panel}`: {message}")));
+        if self.access.is_none() {
+            return fail(
+                "no `access(..)`. Add `.access(AdminPolicy::view_panel)`: it decides who may use the panel.".into(),
+            );
+        }
+        if !valid_path(&self.path) {
+            return fail(format!(
+                "path `{}` must look like `/admin` (lowercase letters, digits, `-`, `_`).",
+                self.path
+            ));
+        }
+        let mut slugs = HashSet::new();
+        let models: HashSet<_> = self.resources().map(|r| r.model().0).collect();
+        for resource in self.resources() {
+            let slug = resource.slug();
+            if !valid_slug(slug) {
+                return fail(format!("slug `{slug}` must use lowercase letters, digits and `-`."));
+            }
+            if !slugs.insert(slug) {
+                return fail(format!("two resources use the slug `{slug}`."));
+            }
+            let table = resource.table();
+            if let Some(per_page) = table.schema.per_page
+                && !PER_PAGE.contains(&per_page)
+            {
+                return fail(format!(
+                    "`{slug}` table: per_page({per_page}) must be 10, 25, 50 or 100."
+                ));
+            }
+            let form = resource.form();
+            if let Some(columns) = form.schema.columns
+                && !(1..=2).contains(&columns)
+            {
+                return fail(format!("`{slug}` form: columns({columns}) must be 1 or 2."));
+            }
+            for column in &table.columns {
+                if column.relation.is_some() && (column.schema.sortable || column.schema.searchable) {
+                    return fail(format!(
+                        "`{slug}` table: the relationship column `{}` cannot be sortable or searchable in 0.1.0.",
+                        column.schema.name
+                    ));
+                }
+            }
+            let relations = table
+                .columns
+                .iter()
+                .filter_map(|c| c.relation.as_ref())
+                .chain(table.filters.iter().filter_map(|f| f.relation.as_ref()))
+                .chain(form.fields.iter().filter_map(|f| f.relation.as_ref()));
+            for relation in relations {
+                check_relation(slug, relation, &models).or_else(fail)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+fn check_relation(slug: &str, relation: &Relation, models: &HashSet<std::any::TypeId>) -> Result<(), String> {
+    if models.contains(&relation.model) {
+        return Ok(());
+    }
+    Err(format!(
+        "`{slug}` uses a relationship to `{}` through `{}`, but the panel has no resource for `{}`. Add one with \
+         `.resource::<..>()`: its `query(user)` and policy decide which records the relationship may show.",
+        relation.model_name, relation.foreign_key, relation.model_name
+    ))
+}
+
+fn valid_path(path: &str) -> bool {
+    path.len() > 1
+        && path.starts_with('/')
+        && path[1..].split('/').all(|segment| {
+            !segment.is_empty()
+                && segment
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
+        })
+}
+
+fn valid_slug(slug: &str) -> bool {
+    !slug.is_empty()
+        && slug.len() <= 64
+        && !slug.starts_with('-')
+        && slug
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}

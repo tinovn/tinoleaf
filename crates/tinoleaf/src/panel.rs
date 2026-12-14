@@ -1,0 +1,165 @@
+use std::sync::Arc;
+
+use crate::resource::{Erased, ErasedResource, Resource};
+use crate::schema::{Brand, Locale, PanelInfo};
+
+/// One admin area at `path`, for the app's user type `U`:
+///
+/// ```ignore
+/// Panel::make("admin")
+///     .brand("Tiệm bánh Lá")
+///     .access(AdminPolicy::view_panel)
+///     .navigation_group("Bán hàng")
+///     .resource::<OrderResource>()
+///     .navigation_group("Hàng hoá")
+///     .resource::<ProductResource>()
+/// ```
+///
+/// `access` is required: a panel without it does not boot.
+pub struct Panel<U> {
+    pub(crate) id: String,
+    pub(crate) path: String,
+    pub(crate) brand: Brand,
+    pub(crate) locale: Locale,
+    pub(crate) timezone: String,
+    pub(crate) access: Option<fn(&U) -> bool>,
+    pub(crate) login_guard: Option<fn(&U) -> bool>,
+    pub(crate) groups: Vec<NavigationGroup<U>>,
+}
+
+/// Resources under one menu heading; the first group may have none.
+pub(crate) struct NavigationGroup<U> {
+    pub(crate) label: Option<String>,
+    pub(crate) resources: Vec<Arc<dyn ErasedResource<U>>>,
+}
+
+impl<U> Clone for NavigationGroup<U> {
+    fn clone(&self) -> Self {
+        Self {
+            label: self.label.clone(),
+            resources: self.resources.clone(),
+        }
+    }
+}
+
+impl<U> Clone for Panel<U> {
+    fn clone(&self) -> Self {
+        Self {
+            id: self.id.clone(),
+            path: self.path.clone(),
+            brand: self.brand.clone(),
+            locale: self.locale,
+            timezone: self.timezone.clone(),
+            access: self.access,
+            login_guard: self.login_guard,
+            groups: self.groups.clone(),
+        }
+    }
+}
+
+impl<U: Send + Sync + 'static> Panel<U> {
+    /// A panel at `/{id}`, in Vietnamese, in the Asia/Ho_Chi_Minh time zone, branded `id`.
+    pub fn make(id: &str) -> Self {
+        Self {
+            id: id.to_owned(),
+            path: format!("/{id}"),
+            brand: Brand {
+                name: id.to_owned(),
+                logo_url: None,
+            },
+            locale: Locale::Vi,
+            timezone: "Asia/Ho_Chi_Minh".to_owned(),
+            access: None,
+            login_guard: None,
+            groups: Vec::new(),
+        }
+    }
+
+    /// URL prefix, such as `/admin`.
+    #[must_use]
+    pub fn path(mut self, path: &str) -> Self {
+        self.path = path.to_owned();
+        self
+    }
+
+    /// Name in the sidebar and the browser tab.
+    #[must_use]
+    pub fn brand(mut self, name: impl Into<String>) -> Self {
+        self.brand.name = name.into();
+        self
+    }
+
+    /// Logo image served by the app itself (the panel's CSP allows images from the same origin only).
+    #[must_use]
+    pub fn logo_url(mut self, url: impl Into<String>) -> Self {
+        self.brand.logo_url = Some(url.into());
+        self
+    }
+
+    /// Language of the interface and of Tinoleaf's own messages. Default Vietnamese.
+    #[must_use]
+    pub fn locale(mut self, locale: Locale) -> Self {
+        self.locale = locale;
+        self
+    }
+
+    /// IANA time zone the renderer shows dates in.
+    #[must_use]
+    pub fn timezone(mut self, timezone: impl Into<String>) -> Self {
+        self.timezone = timezone.into();
+        self
+    }
+
+    /// Who may use the panel at all (`view_panel`). Checked on login before the session is kept, and on
+    /// every request.
+    #[must_use]
+    pub fn access(mut self, view_panel: fn(&U) -> bool) -> Self {
+        self.access = Some(view_panel);
+        self
+    }
+
+    /// The app's own login rules the panel's login page must not bypass (locked, banned, two-factor).
+    #[must_use]
+    pub fn login_guard(mut self, guard: fn(&U) -> bool) -> Self {
+        self.login_guard = Some(guard);
+        self
+    }
+
+    /// Starts a menu heading; the resources added after it go under it.
+    #[must_use]
+    pub fn navigation_group(mut self, label: impl Into<String>) -> Self {
+        self.groups.push(NavigationGroup {
+            label: Some(label.into()),
+            resources: Vec::new(),
+        });
+        self
+    }
+
+    #[must_use]
+    pub fn resource<R: Resource<User = U>>(mut self) -> Self {
+        if self.groups.is_empty() {
+            self.groups.push(NavigationGroup {
+                label: None,
+                resources: Vec::new(),
+            });
+        }
+        let group = self.groups.last_mut().expect("a group exists");
+        group.resources.push(Arc::new(Erased::<R>::new()));
+        self
+    }
+
+    #[allow(dead_code, reason = "read by the HTTP handlers of P3 and P4")]
+    pub(crate) fn info(&self) -> PanelInfo {
+        PanelInfo {
+            id: self.id.clone(),
+            path: self.path.clone(),
+            brand: self.brand.clone(),
+            locale: self.locale,
+            timezone: self.timezone.clone(),
+        }
+    }
+
+    pub(crate) fn resources(&self) -> impl Iterator<Item = &Arc<dyn ErasedResource<U>>> {
+        self.groups.iter().flat_map(|group| group.resources.iter())
+    }
+}

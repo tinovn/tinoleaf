@@ -1,0 +1,233 @@
+//! Form fields. Each builder takes a typed column of the model, so a typo or a column of another model
+//! fails `cargo build`. `TextInput` is the pattern the other field builders follow.
+
+mod date;
+mod money;
+mod number;
+mod select;
+mod textarea;
+mod toggle;
+
+pub use date::{DatePicker, DateTimePicker};
+pub use money::MoneyInput;
+pub use number::NumberInput;
+pub use select::Select;
+pub use textarea::Textarea;
+pub use toggle::Toggle;
+
+use std::marker::PhantomData;
+
+use laravel::model::{Column, Model};
+use serde_json::Value;
+
+use crate::column::Relation;
+use crate::label::default_label;
+use crate::schema::{self, FieldKind, FieldSpan, TextInputType};
+use crate::value::TextValue;
+
+/// A field with what the server needs besides its schema.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct FieldSpec {
+    pub(crate) schema: schema::Field,
+    /// Choices of a relationship `select` come from this relation, through the related resource.
+    pub(crate) relation: Option<Relation>,
+}
+
+/// A field of a form of model `M`, as [`Section::field`](crate::Section::field) takes it. Every field
+/// builder converts into it.
+#[derive(Clone, Debug)]
+pub struct FormField<M> {
+    pub(crate) spec: FieldSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+impl<M> FormField<M> {
+    pub(crate) fn new(spec: FieldSpec) -> Self {
+        Self {
+            spec,
+            model: PhantomData,
+        }
+    }
+}
+
+/// Options every field builder has. A builder keeps one in `base` and gets the methods from
+/// `field_options!`; its own `default(..)` takes the value type of the field.
+#[derive(Clone, Debug)]
+pub(crate) struct FieldBase {
+    pub(crate) column: &'static str,
+    pub(crate) label: Option<String>,
+    pub(crate) required: bool,
+    pub(crate) disabled: bool,
+    pub(crate) hint: Option<String>,
+    pub(crate) placeholder: Option<String>,
+    pub(crate) span: Option<FieldSpan>,
+    pub(crate) default: Option<Value>,
+}
+
+impl FieldBase {
+    pub(crate) fn new(column: &'static str) -> Self {
+        Self {
+            column,
+            label: None,
+            required: false,
+            disabled: false,
+            hint: None,
+            placeholder: None,
+            span: None,
+            default: None,
+        }
+    }
+
+    pub(crate) fn spec(self, kind: FieldKind, relation: Option<Relation>) -> FieldSpec {
+        FieldSpec {
+            schema: schema::Field {
+                name: self.column.to_owned(),
+                label: self.label.unwrap_or_else(|| default_label(self.column)),
+                required: self.required,
+                disabled: self.disabled,
+                hint: self.hint,
+                placeholder: self.placeholder,
+                span: self.span,
+                default: self.default,
+                kind,
+            },
+            relation,
+        }
+    }
+}
+
+/// `label`, `required`, `disabled`, `hint`, `placeholder` and `column_span_full` for a field builder with
+/// a `base: FieldBase` field.
+macro_rules! field_options {
+    ($builder:ident) => {
+        impl<M> $builder<M> {
+            /// Label above the field. Default: from the column name (`category_id` → `Category`).
+            #[must_use]
+            pub fn label(mut self, label: impl Into<String>) -> Self {
+                self.base.label = Some(label.into());
+                self
+            }
+
+            /// Marks the field as required in the form. The input type's rules still decide on the server.
+            #[must_use]
+            pub fn required(mut self) -> Self {
+                self.base.required = true;
+                self
+            }
+
+            /// Shown but not editable.
+            #[must_use]
+            pub fn disabled(mut self) -> Self {
+                self.base.disabled = true;
+                self
+            }
+
+            /// Help text under the field.
+            #[must_use]
+            pub fn hint(mut self, hint: impl Into<String>) -> Self {
+                self.base.hint = Some(hint.into());
+                self
+            }
+
+            #[must_use]
+            pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
+                self.base.placeholder = Some(placeholder.into());
+                self
+            }
+
+            /// Takes the whole row of a two-column form.
+            #[must_use]
+            pub fn column_span_full(mut self) -> Self {
+                self.base.span = Some($crate::schema::FieldSpan::Full);
+                self
+            }
+        }
+    };
+}
+pub(crate) use field_options;
+
+/// A one-line text field: `TextInput::make(Product::name)`.
+#[derive(Clone, Debug)]
+pub struct TextInput<M> {
+    base: FieldBase,
+    input: Option<TextInputType>,
+    max_length: Option<u32>,
+    mono: bool,
+    suffix: Option<String>,
+    model: PhantomData<fn() -> M>,
+}
+
+field_options!(TextInput);
+
+impl<M: Model> TextInput<M> {
+    pub fn make<T: TextValue>(column: Column<M, T>) -> Self {
+        Self {
+            base: FieldBase::new(column.name()),
+            input: None,
+            max_length: None,
+            mono: false,
+            suffix: None,
+            model: PhantomData,
+        }
+    }
+
+    /// Email keyboard and autocomplete.
+    #[must_use]
+    pub fn email(mut self) -> Self {
+        self.input = Some(TextInputType::Email);
+        self
+    }
+
+    /// Phone keyboard.
+    #[must_use]
+    pub fn tel(mut self) -> Self {
+        self.input = Some(TextInputType::Tel);
+        self
+    }
+
+    #[must_use]
+    pub fn url(mut self) -> Self {
+        self.input = Some(TextInputType::Url);
+        self
+    }
+
+    /// Longest value the field takes, in characters; keep it equal to the input type's rule.
+    #[must_use]
+    pub fn max_length(mut self, max_length: u32) -> Self {
+        self.max_length = Some(max_length);
+        self
+    }
+
+    /// Monospaced, for codes.
+    #[must_use]
+    pub fn mono(mut self) -> Self {
+        self.mono = true;
+        self
+    }
+
+    /// Text after the value, such as a unit.
+    #[must_use]
+    pub fn suffix(mut self, suffix: impl Into<String>) -> Self {
+        self.suffix = Some(suffix.into());
+        self
+    }
+
+    /// Initial value on the create form.
+    #[must_use]
+    pub fn default(mut self, value: impl Into<String>) -> Self {
+        self.base.default = Some(Value::String(value.into()));
+        self
+    }
+}
+
+impl<M> From<TextInput<M>> for FormField<M> {
+    fn from(field: TextInput<M>) -> Self {
+        let kind = FieldKind::Text {
+            input: field.input,
+            max_length: field.max_length,
+            mono: field.mono,
+            suffix: field.suffix,
+        };
+        FormField::new(field.base.spec(kind, None))
+    }
+}

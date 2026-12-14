@@ -1,0 +1,217 @@
+//! Table columns. Each builder takes a typed column of the model (`Product::name`), so a typo or a column
+//! of another model fails `cargo build`. `TextColumn` is the pattern the other column builders follow.
+
+mod badge;
+mod date;
+mod money;
+mod number;
+mod toggle;
+
+pub use badge::BadgeColumn;
+pub use date::DateColumn;
+pub use money::MoneyColumn;
+pub use number::NumberColumn;
+pub use toggle::ToggleColumn;
+
+use std::any::TypeId;
+use std::marker::PhantomData;
+
+use laravel::model::{Column, Model};
+
+use crate::label::{default_label, relation_key};
+use crate::schema::{self, Breakpoint, ColumnKind};
+
+/// A `belongs_to` link used to show or choose a related record: the server reads `title` of the record
+/// of model `model` whose key is in `foreign_key`, through that model's resource (its `query(user)` and
+/// policy apply).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Relation {
+    pub(crate) foreign_key: &'static str,
+    pub(crate) model: TypeId,
+    pub(crate) model_name: &'static str,
+    pub(crate) title: &'static str,
+}
+
+impl Relation {
+    pub(crate) fn new<R: Model, V>(foreign_key: &'static str, title: Column<R, V>) -> Self {
+        Self {
+            foreign_key,
+            model: TypeId::of::<R>(),
+            model_name: R::META.name,
+            title: title.name(),
+        }
+    }
+}
+
+/// A column with what the server needs besides its schema.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct ColumnSpec {
+    pub(crate) schema: schema::Column,
+    /// Model column the value comes from (the foreign key for a relationship column).
+    #[allow(dead_code, reason = "read by the HTTP handlers of P3 and P4")]
+    pub(crate) source: &'static str,
+    pub(crate) relation: Option<Relation>,
+}
+
+/// A column of a table of model `M`, as [`Table::column`](crate::Table::column) takes it. Every column
+/// builder converts into it.
+#[derive(Clone, Debug)]
+pub struct TableColumn<M> {
+    pub(crate) spec: ColumnSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+impl<M> TableColumn<M> {
+    pub(crate) fn new(spec: ColumnSpec) -> Self {
+        Self {
+            spec,
+            model: PhantomData,
+        }
+    }
+}
+
+/// Options every column builder has. A builder keeps one in `base` and gets the methods from
+/// `column_options!`.
+#[derive(Clone, Debug)]
+pub(crate) struct ColumnBase {
+    pub(crate) column: &'static str,
+    pub(crate) label: Option<String>,
+    pub(crate) sortable: bool,
+    pub(crate) searchable: bool,
+    pub(crate) hide_below: Option<Breakpoint>,
+}
+
+impl ColumnBase {
+    pub(crate) fn new(column: &'static str) -> Self {
+        Self {
+            column,
+            label: None,
+            sortable: false,
+            searchable: false,
+            hide_below: None,
+        }
+    }
+
+    /// The column's schema under `name` (the row key), with the default label when none was set.
+    pub(crate) fn spec(self, name: String, kind: ColumnKind, relation: Option<Relation>) -> ColumnSpec {
+        ColumnSpec {
+            schema: schema::Column {
+                name,
+                label: self.label.unwrap_or_else(|| default_label(self.column)),
+                sortable: self.sortable,
+                searchable: self.searchable,
+                hide_below: self.hide_below,
+                kind,
+            },
+            source: self.column,
+            relation,
+        }
+    }
+}
+
+/// `label`, `sortable` and `hide_below` for a column builder with a `base: ColumnBase` field.
+macro_rules! column_options {
+    ($builder:ident) => {
+        impl<M> $builder<M> {
+            /// Header label. Default: from the column name (`category_id` → `Category`).
+            #[must_use]
+            pub fn label(mut self, label: impl Into<String>) -> Self {
+                self.base.label = Some(label.into());
+                self
+            }
+
+            /// Lets the user sort the rows by this column.
+            #[must_use]
+            pub fn sortable(mut self) -> Self {
+                self.base.sortable = true;
+                self
+            }
+
+            /// Hides the column on screens narrower than `breakpoint`.
+            #[must_use]
+            pub fn hide_below(mut self, breakpoint: $crate::schema::Breakpoint) -> Self {
+                self.base.hide_below = Some(breakpoint);
+                self
+            }
+        }
+    };
+}
+pub(crate) use column_options;
+
+/// A column shown as text: `TextColumn::make(Product::name)`.
+#[derive(Clone, Debug)]
+pub struct TextColumn<M> {
+    base: ColumnBase,
+    description: Option<&'static str>,
+    mono: bool,
+    copyable: bool,
+    relation: Option<Relation>,
+    model: PhantomData<fn() -> M>,
+}
+
+column_options!(TextColumn);
+
+impl<M: Model> TextColumn<M> {
+    pub fn make<T>(column: Column<M, T>) -> Self {
+        Self {
+            base: ColumnBase::new(column.name()),
+            description: None,
+            mono: false,
+            copyable: false,
+            relation: None,
+            model: PhantomData,
+        }
+    }
+
+    /// Searched by the table's search box, ignoring accents and case.
+    #[must_use]
+    pub fn searchable(mut self) -> Self {
+        self.base.searchable = true;
+        self
+    }
+
+    /// Shows another column of the row as a second line, such as the SKU under the name.
+    #[must_use]
+    pub fn description<T>(mut self, column: Column<M, T>) -> Self {
+        self.description = Some(column.name());
+        self
+    }
+
+    /// Monospaced, for codes.
+    #[must_use]
+    pub fn mono(mut self) -> Self {
+        self.mono = true;
+        self
+    }
+
+    /// Adds a copy button.
+    #[must_use]
+    pub fn copyable(mut self) -> Self {
+        self.copyable = true;
+        self
+    }
+
+    /// Shows `title` of the related record instead of the foreign key:
+    /// `TextColumn::make(Product::category_id).relationship(Category::name)`. The related model needs a
+    /// resource in the panel.
+    #[must_use]
+    pub fn relationship<R: Model, V>(mut self, title: Column<R, V>) -> Self {
+        self.relation = Some(Relation::new(self.base.column, title));
+        self
+    }
+}
+
+impl<M> From<TextColumn<M>> for TableColumn<M> {
+    fn from(column: TextColumn<M>) -> Self {
+        let name = match &column.relation {
+            Some(relation) => relation_key(relation.foreign_key, relation.title),
+            None => column.base.column.to_owned(),
+        };
+        let kind = ColumnKind::Text {
+            description: column.description.map(str::to_owned),
+            mono: column.mono,
+            copyable: column.copyable,
+        };
+        TableColumn::new(column.base.spec(name, kind, column.relation))
+    }
+}
