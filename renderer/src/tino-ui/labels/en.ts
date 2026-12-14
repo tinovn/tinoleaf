@@ -1,4 +1,4 @@
-// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
+// tino-ui 2.14.0 (273b2ce). Không sửa tay: chạy sync
 import { formatCompactEn } from "../components/bar-chart-scale";
 import type { Labels } from "./types";
 

@@ -1,4 +1,4 @@
-// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
+// tino-ui 2.14.0 (273b2ce). Không sửa tay: chạy sync
 // Phân trang ở chân bảng: theo trang (số trang có dấu "…") hoặc theo con trỏ (chỉ trước/sau).
 // DataTable dùng; app cũng dùng riêng được.
 // 2.11.0 theo `.kh-pgr` của khu khách Tino: trái "1–20 / 135 dịch vụ" (danh từ do app truyền); phải ô "20 / trang"
@@ -8,7 +8,7 @@
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { useLabels } from "../context/tino-ui-provider";
-import { cx, FOCUS_RING } from "./utils";
+import { cx, fieldBox, FOCUS_RING } from "./utils";
 
 interface SizeProps {
   pageSize?: number;
@@ -66,9 +66,9 @@ export function Pagination(props: PaginationProps) {
         value={props.pageSize}
         onChange={(e) => props.onPageSize?.(Number(e.target.value))}
         className={cx(
-          // Ô chọn giữ viền line-strong (≥ 3:1) như mọi ô nhập; nút số dùng viền nhạt như Tino (chữ số tự nói là nút).
-          "h-9 cursor-pointer appearance-none rounded-full bg-panel pr-8 pl-3.5 text-sm font-medium text-ink-2 ring-1 ring-line-strong ring-inset hover:ring-ink-3",
-          FOCUS_RING,
+          // Ô chọn số dòng dùng khung fieldBox chung (viên 36 px, viền nghỉ line-2, di chuột ink-4, focus brand-ink).
+          "h-9 cursor-pointer appearance-none border-0 pr-8 pl-3.5 text-sm font-medium focus:outline-hidden",
+          fieldBox().replace(/\brounded-tile\b/, "rounded-full"),
         )}
       >
         {props.pageSizes.map((n) => (

@@ -1,5 +1,5 @@
-// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
-// Khung dùng chung cho SearchBox và nút tìm trên Topbar (2.10.0): nền panel, viền line-strong, bo 10, focus fieldBox.
+// tino-ui 2.14.0 (273b2ce). Không sửa tay: chạy sync
+// Khung dùng chung cho SearchBox và nút tìm trên Topbar (2.10.0; 2.14.0 viền line-2, di chuột ink-4): nền panel, bo 10, focus fieldBox.
 import { fieldBox } from "./utils";
 
 export type SearchBoxSize = "sm" | "md";
@@ -13,7 +13,7 @@ export const SEARCH_BOX_HEIGHT: Record<SearchBoxSize, string> = {
  *  như khu khách Tino). */
 export type FieldVariant = "field" | "filter";
 
-/** Class khung ô tìm dùng chung: nền panel, viền line-strong, bo góc 10 px (hoặc viên khi `pill`), focus kiểu fieldBox. */
+/** Class khung ô tìm dùng chung: nền panel, viền nghỉ line-2, di chuột ink-4, bo góc 10 px (hoặc viên khi `pill`), focus kiểu fieldBox. */
 export function searchBoxFrame(options?: { within?: boolean; pill?: boolean }): string {
   return fieldBox({ within: options?.within }).replace(/\brounded-tile\b/, options?.pill ? "rounded-full" : "rounded-[10px]");
 }

@@ -1,5 +1,5 @@
-// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
-// Tệp sinh từ design-source/v2-20261210/handoff/icons bằng scripts/gen-icons.mjs. Không sửa tay: chạy pnpm gen:icons.
+// tino-ui 2.14.0 (273b2ce). Không sửa tay: chạy sync
+// Tệp sinh từ design-source/v2-20261210/handoff/icons và design-source/additions-20261213/icons bằng scripts/gen-icons.mjs. Không sửa tay: chạy pnpm gen:icons.
 import type { ReactElement } from "react";
 
 export const DUO = {
@@ -10,6 +10,17 @@ export const DUO = {
       </g>
       <g fill="currentColor">
         <path d="M6.5 12.5h2.4l2-5 2.6 9 2-4h2" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+      </g>
+    </>
+  ),
+  archive: (
+    <>
+      <g fill="currentColor" className="opacity-(--duo-o)">
+        <path d="M4 8.5h16V17a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" />
+      </g>
+      <g fill="currentColor">
+        <rect x="2.5" y="4" width="19" height="4.5" rx="2" />
+        <rect x="9" y="12.2" width="6" height="2.2" rx="1.1" />
       </g>
     </>
   ),
@@ -77,6 +88,25 @@ export const DUO = {
         <circle cx="12" cy="3.7" r="1.5" />
         <circle cx="9" cy="14" r="1.6" />
         <circle cx="15" cy="14" r="1.6" />
+      </g>
+    </>
+  ),
+  bug: (
+    <>
+      <g fill="currentColor" className="opacity-(--duo-o)">
+        <rect x="6" y="8.6" width="12" height="12.2" rx="6" />
+      </g>
+      <g fill="currentColor">
+        <path d="M8.2 9.4a3.8 3.8 0 0 1 7.6 0z" />
+        <rect x="11" y="9.2" width="2" height="11.4" rx="1" />
+        <rect x="8.3" y="3.5" width="1.9" height="3.6" rx="0.95" transform="rotate(-28 9.25 5.3)" />
+        <rect x="13.8" y="3.5" width="1.9" height="3.6" rx="0.95" transform="rotate(28 14.75 5.3)" />
+        <rect x="3.2" y="13.5" width="3.6" height="2" rx="1" />
+        <rect x="17.2" y="13.5" width="3.6" height="2" rx="1" />
+        <rect x="3.8" y="9.8" width="3.8" height="2" rx="1" transform="rotate(16 5.7 10.8)" />
+        <rect x="16.4" y="9.8" width="3.8" height="2" rx="1" transform="rotate(-16 18.3 10.8)" />
+        <rect x="3.8" y="17.1" width="3.8" height="2" rx="1" transform="rotate(-16 5.7 18.1)" />
+        <rect x="16.4" y="17.1" width="3.8" height="2" rx="1" transform="rotate(16 18.3 18.1)" />
       </g>
     </>
   ),
@@ -200,6 +230,18 @@ export const DUO = {
       </g>
     </>
   ),
+  database: (
+    <>
+      <g fill="currentColor" className="opacity-(--duo-o)">
+        <path d="M4 6v12.6a8 2.8 0 0 0 16 0V6z" />
+      </g>
+      <g fill="currentColor">
+        <ellipse cx="12" cy="6" rx="8" ry="2.8" />
+        <path d="M4 10.6a8 2.8 0 0 0 16 0v1.8a8 2.8 0 0 1-16 0z" />
+        <path d="M4 16.8a8 2.8 0 0 0 16 0v1.8a8 2.8 0 0 1-16 0z" />
+      </g>
+    </>
+  ),
   doc: (
     <>
       <g fill="currentColor" className="opacity-(--duo-o)">
@@ -208,6 +250,16 @@ export const DUO = {
       <g fill="currentColor">
         <path d="M13.5 2.5l6 6h-3.6a2.4 2.4 0 0 1-2.4-2.4z" />
         <path d="M8 13h8M8 17h5" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" />
+      </g>
+    </>
+  ),
+  download: (
+    <>
+      <g fill="currentColor" className="opacity-(--duo-o)">
+        <path d="M4.4 13a1.4 1.4 0 0 1 1.4 1.4v2.1a1.2 1.2 0 0 0 1.2 1.2h10a1.2 1.2 0 0 0 1.2-1.2v-2.1a1.4 1.4 0 1 1 2.8 0V17a3.5 3.5 0 0 1-3.5 3.5h-11A3.5 3.5 0 0 1 3 17v-2.6A1.4 1.4 0 0 1 4.4 13z" />
+      </g>
+      <g fill="currentColor">
+        <path d="M12 3a1.4 1.4 0 0 1 1.4 1.4v5.8h2.4a1.2 1.2 0 0 1 .9 2l-3.8 4.1a1.2 1.2 0 0 1-1.8 0l-3.8-4.1a1.2 1.2 0 0 1 .9-2h2.4V4.4A1.4 1.4 0 0 1 12 3z" />
       </g>
     </>
   ),
@@ -242,6 +294,16 @@ export const DUO = {
       </g>
     </>
   ),
+  folder: (
+    <>
+      <g fill="currentColor" className="opacity-(--duo-o)">
+        <path d="M5.5 4.5h3.8c.9 0 1.7.4 2.2 1.1l.9 1.2c.3.4.7.6 1.2.6h4.9a3 3 0 0 1 3 3v6.1a3 3 0 0 1-3 3h-13a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3z" />
+      </g>
+      <g fill="currentColor">
+        <path d="M2.5 11.4a2.4 2.4 0 0 1 2.4-2.4h14.2a2.4 2.4 0 0 1 2.4 2.4v5.1a3 3 0 0 1-3 3h-13a3 3 0 0 1-3-3z" />
+      </g>
+    </>
+  ),
   gauge: (
     <>
       <g fill="currentColor" className="opacity-(--duo-o)">
@@ -268,6 +330,19 @@ export const DUO = {
         <rect x="10.3" y="2.2" width="3.4" height="4.4" rx="1.2" transform="rotate(225 12 12)" />
         <rect x="10.3" y="2.2" width="3.4" height="4.4" rx="1.2" transform="rotate(270 12 12)" />
         <rect x="10.3" y="2.2" width="3.4" height="4.4" rx="1.2" transform="rotate(315 12 12)" />
+      </g>
+    </>
+  ),
+  "git-branch": (
+    <>
+      <g fill="currentColor" className="opacity-(--duo-o)">
+        <rect x="5.8" y="6" width="2.4" height="12" rx="1.2" />
+        <path d="M18.2 8v1.7a5.5 5.5 0 0 1-5.5 5.5H7v-2.4h5.7a3.1 3.1 0 0 0 3.1-3.1V8z" />
+      </g>
+      <g fill="currentColor">
+        <circle cx="7" cy="6" r="2.9" />
+        <circle cx="7" cy="18" r="2.9" />
+        <circle cx="17" cy="8" r="2.9" />
       </g>
     </>
   ),
@@ -345,6 +420,16 @@ export const DUO = {
       </g>
     </>
   ),
+  link: (
+    <>
+      <g fill="currentColor" className="opacity-(--duo-o)">
+        <path fillRule="evenodd" transform="rotate(-45 12 12)" d="M5.8 7.5h4.8a4.5 4.5 0 0 1 0 9H5.8a4.5 4.5 0 0 1 0-9zm0 2.6a1.9 1.9 0 0 0 0 3.8h4.8a1.9 1.9 0 0 0 0-3.8z" />
+      </g>
+      <g fill="currentColor">
+        <path fillRule="evenodd" transform="rotate(-45 12 12)" d="M13.4 7.5h4.8a4.5 4.5 0 0 1 0 9h-4.8a4.5 4.5 0 0 1 0-9zm0 2.6a1.9 1.9 0 0 0 0 3.8h4.8a1.9 1.9 0 0 0 0-3.8z" />
+      </g>
+    </>
+  ),
   list: (
     <>
       <g fill="currentColor" className="opacity-(--duo-o)">
@@ -419,6 +504,19 @@ export const DUO = {
       </g>
     </>
   ),
+  rocket: (
+    <>
+      <g fill="currentColor" className="opacity-(--duo-o)">
+        <path d="M9.6 8.8H6.2a2.6 2.6 0 0 0-2.3 1.4l-1.1 2.2a1 1 0 0 0 .9 1.4h3.5z" />
+        <path d="M15.2 14.4v3.4a2.6 2.6 0 0 1-1.4 2.3l-2.2 1.1a1 1 0 0 1-1.4-.9v-3.5z" />
+        <path d="M7.2 14.8c-1.8 1.2-3 3.2-3.2 5.2 2-.2 4-1.4 5.2-3.2z" />
+        <circle cx="14.5" cy="9.5" r="1.9" />
+      </g>
+      <g fill="currentColor">
+        <path fillRule="evenodd" d="M20.6 3.4c-3.8-.2-7.4 1.4-10 4-1.8 1.8-3 4-3.5 6.1l3.4 3.4c2.1-.5 4.3-1.7 6.1-3.5 2.6-2.6 4.2-6.2 4-10zm-6.1 4.2a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8z" />
+      </g>
+    </>
+  ),
   send: (
     <>
       <g fill="currentColor" className="opacity-(--duo-o)">
@@ -490,6 +588,17 @@ export const DUO = {
         <rect x="6" y="6" width="12" height="4" rx="1.4" />
         <rect x="6" y="12" width="5" height="6" rx="1.4" />
         <path d="M13.8 13h4.2M13.8 16.5h4.2" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
+      </g>
+    </>
+  ),
+  terminal: (
+    <>
+      <g fill="currentColor" className="opacity-(--duo-o)">
+        <rect x="2.5" y="4" width="19" height="16" rx="4" />
+      </g>
+      <g fill="currentColor">
+        <path d="M6.5 9.7a1 1 0 0 1 1.4-1.4l3.2 3a1 1 0 0 1 0 1.4l-3.2 3a1 1 0 0 1-1.4-1.4L8.9 12z" />
+        <rect x="12.5" y="13.7" width="5.2" height="2" rx="1" />
       </g>
     </>
   ),

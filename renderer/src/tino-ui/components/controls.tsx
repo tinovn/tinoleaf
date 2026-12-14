@@ -1,4 +1,4 @@
-// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
+// tino-ui 2.14.0 (273b2ce). Không sửa tay: chạy sync
 import { Search, X } from "lucide-react";
 import {
   useEffect,
@@ -132,8 +132,8 @@ export function Segmented<V extends string>({ value, options, onChange, label, c
             className={cx(
               "h-8 rounded-lg px-3 text-[13px] whitespace-nowrap transition-colors",
               FOCUS_RING,
-              // Mục đang chọn (2.7.0, 2.10.0): nền selected chữ trắng như mục menu đang chọn; cao tổng 36 px.
-              selected ? "bg-selected font-semibold text-on-selected shadow-ctl" : "font-medium text-ink-3 hover:text-ink",
+              // Mục đang chọn theo thiết kế v2 (2.14.0): nền panel chữ ink nổi bằng shadow-ctl trên rãnh panel-3; cao tổng 36 px.
+              selected ? "bg-panel font-semibold text-ink shadow-ctl" : "font-medium text-ink-3 hover:text-ink",
             )}
           >
             {text}
@@ -159,8 +159,8 @@ export interface FilterChipsProps<V extends string = string> {
   className?: string;
 }
 
-/** Viên lọc cao 34 px (2.11.0, như `.kh-chip` của Tino) có số đếm tuỳ chọn theo từng viên; đang chọn nền selected chữ
- *  trắng, tràn ngang có mép mờ hai bên. */
+/** Viên lọc cao 34 px (2.11.0, như `.kh-chip` của Tino; 2.14.0 số đếm thành chữ thường cạnh nhãn như thiết kế v2) có
+ *  số đếm tuỳ chọn theo từng viên; đang chọn nền selected chữ trắng, tràn ngang có mép mờ hai bên. */
 export function FilterChips<V extends string>({
   value,
   options,
@@ -200,12 +200,11 @@ export function FilterChips<V extends string>({
             >
               {text}
               {n != null && (
-                // Số đếm trong viên nhỏ 20 px như Tino; đang chọn: viên trắng chữ selected (5:1) thay nền trắng mờ
-                // của Tino (chữ trắng trên xanh pha trắng chỉ 3,5:1).
+                // Số đếm dạng chữ thường cạnh nhãn (thiết kế v2): bỏ viên nền 20 px để tránh viên lồng trong viên.
                 <span
                   className={cx(
-                    "inline-grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-xs font-semibold tabular-nums",
-                    selected ? "bg-on-selected text-selected" : "bg-panel-3 text-ink-2",
+                    "tabular-nums",
+                    selected ? "font-normal text-on-selected" : "font-medium text-ink-3",
                   )}
                 >
                   {n}
@@ -254,7 +253,7 @@ export interface SearchBoxProps {
   variant?: FieldVariant;
 }
 
-/** Ô tìm kiếm dùng chung (sm 36 px / md 42 px, bo 10, nền panel, viền line-strong), có nút xoá nhanh và phím tắt tuỳ chọn. */
+/** Ô tìm kiếm dùng chung (sm 36 px / md 42 px, bo 10, nền panel, viền nghỉ line-2), có nút xoá nhanh và phím tắt tuỳ chọn. */
 export function SearchBox({ value, onChange, placeholder, className, delay = 0, shortcut, size = "sm", variant = "field" }: SearchBoxProps) {
   const labels = useLabels();
   const hint = placeholder ?? labels.search;

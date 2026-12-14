@@ -1,4 +1,4 @@
-/* tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync */
+/* tino-ui 2.14.0 (273b2ce). Không sửa tay: chạy sync */
 /* Tino v2: token cho Tailwind CSS v4 (4.3). Nguồn: design-source/v2-20261210/handoff/tino.css + tino-v2.css.
    Trong CSS của app:   @import "tailwindcss";  @import "./tino-ui/tino.css";  @import "./tino-ui/tino-fonts.css";
    Chỉ có token, variant và biến bố cục. Giao diện viết bằng utility.
@@ -36,7 +36,8 @@
   --color-panel-3: #eceff3;
   --color-line: #e4e8ee;
   --color-line-2: #d3d9e1;
-  /* viền ô nhập (2.8.0): ≥ 3:1 trên panel 3,32 / panel-2 3,12 / canvas 3,04 (WCAG 1.4.11) */
+  /* viền ô chọn nhỏ chỉ nhận ra bằng viền (RadioCards; ≥ 3:1 trên panel 3,32 / panel-2 3,12 / canvas 3,04).
+     Ô nhập dùng line-2 lúc nghỉ và ink-4 khi di chuột (2.14.0, lệch đã duyệt 14/12 theo thiết kế v2 và khu khách). */
   --color-line-strong: #848e9c;
   /* chữ: text-ink text-ink-2 text-ink-3 text-ink-4 */
   --color-ink: #0d1008;
@@ -58,8 +59,9 @@
   --color-on-brand: #ffffff;
   /* quầng focus của ô nhập (trang trí; chỉ báo là viền brand-ink 1,5px) */
   --color-focus-halo: rgb(10 128 59 / 0.18);
-  /* mục đang chọn (2.7.0, Sếp 12/12 "menu xanh chữ trắng"): mục menu thanh bên và Segmented. Nút chính giữ brand.
-     Trắng trên #0a803b 5,04:1; nền so với thanh bên 5,04 (sáng) / 3,57 (tối), với rãnh panel-3 4,37 / 3,09. */
+  /* mục đang chọn (2.7.0, Sếp 12/12 "menu xanh chữ trắng"; 2.14.0 Segmented quay về nền panel trên rãnh panel-3):
+     áp cho mục menu thanh bên, viên lọc và trang hiện tại của phân trang. Trắng trên #0a803b 5,04:1; nền so với thanh
+     bên 5,04 (sáng) / 3,57 (tối). */
   --color-selected: var(--color-brand-fill);
   --color-on-selected: var(--color-on-brand);
   --color-brand-50: #edfcf3;

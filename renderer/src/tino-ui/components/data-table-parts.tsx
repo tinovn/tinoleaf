@@ -1,4 +1,4 @@
-// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
+// tino-ui 2.14.0 (273b2ce). Không sửa tay: chạy sync
 // Phần của DataTable: ô tiêu đề sắp xếp được, thanh công cụ, thanh chọn hàng loạt, hàng khung xương, nút icon của hàng.
 // 2.11.0 theo `.kh-tbl` của khu khách Tino: đầu bảng chữ 11 px viết hoa giãn chữ, ô đệm 14 / 16 px (ô đầu và ô cuối
 // 20 px), cột ngắn giữ một dòng.
@@ -45,11 +45,19 @@ export const cellClass = <R,>(c: Column<R>, body = false, primary = false, embed
 
 /** Style bề rộng của ô tiêu đề (và ô cột grow): `grow` là growWidth(columns) (null khi bảng không có cột grow). */
 export function cellStyle<R>(c: Column<R>, grow: string | null, header: boolean): CSSProperties | undefined {
-  if (c.grow && grow) return header && c.minWidth ? { width: grow, minWidth: c.minWidth } : { width: grow };
+  // Cột grow giữ sàn tối thiểu 120 px ở đầu cột khi app không đặt minWidth để không bị ép về 0 px làm chồng chữ tiêu đề.
+  if (c.grow && grow) return header ? { width: grow, minWidth: c.minWidth ?? "120px" } : { width: grow };
   if (!header || (!c.width && !c.minWidth)) return undefined;
   if (!c.width) return { minWidth: c.minWidth };
   const fixed = grow !== null && !c.width.trim().endsWith("%");
   return { width: c.width, ...(c.minWidth ? { minWidth: c.minWidth } : fixed ? { minWidth: c.width } : {}) };
+}
+
+/** Style giới hạn bề rộng nội dung cho cột đặt `maxWidth` (2.14.0). Khi kèm `wrap: true`, dùng `width: max-content`
+ *  kẹp bởi `maxWidth` để cột giữ bề rộng tự nhiên tới ngưỡng (tối đa 2 dòng) mà không bị cột `grow` ép xuống một từ. */
+export function maxWidthStyle<R>(c: Column<R>): CSSProperties | undefined {
+  if (!c.maxWidth) return undefined;
+  return c.wrap ? { width: "max-content", maxWidth: c.maxWidth } : { maxWidth: c.maxWidth };
 }
 
 export function HeaderCell<R>({
