@@ -9,7 +9,9 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/web"
 
 	tinoleaf "github.com/tinovn/tinoleaf/go"
 	tinoschema "github.com/tinovn/tinoleaf/go/schema"
@@ -102,4 +104,69 @@ func panelError(t *testing.T, panel *tinoleaf.Panel[User]) error {
 		Packages: []laravel.Package{tinoleaf.New(panel)},
 	})
 	return err
+}
+
+func numbers(products *tinoleaf.Resource[Product, User]) []tinoleaf.Widget[User] {
+	return []tinoleaf.Widget[User]{
+		tinoleaf.NewStatsWidget[User]("so-lieu").
+			Stat(tinoleaf.StatNumber("Sản phẩm", func(ctx tinoleaf.WidgetContext[User]) (tinoleaf.StatValue, error) {
+				n, err := products.Query(ctx, ctx.User).Count(ctx)
+				return tinoleaf.Value(n).Trend(12.14).Description(ctx.User.Email + " " + ctx.Timezone.String()), err
+			})).
+			Stat(tinoleaf.StatMoney("Doanh thu", func(tinoleaf.WidgetContext[User]) (tinoleaf.StatValue, error) {
+				return tinoleaf.Value(390000).Badge("Cần xem", tinoschema.ColorWarning), nil
+			})),
+		tinoleaf.NewStatsWidget[User]("chia-cho-khong").
+			Stat(tinoleaf.StatPercent("Tỉ lệ huỷ", func(tinoleaf.WidgetContext[User]) (tinoleaf.StatValue, error) {
+				zero := 0.0
+				return tinoleaf.Value(zero / zero), nil
+			})),
+		tinoleaf.NewStatsWidget[User]("loi-sql").
+			Stat(tinoleaf.StatNumber("Lỗi", func(ctx tinoleaf.WidgetContext[User]) (tinoleaf.StatValue, error) {
+				_, err := db.Table("no_such_table").Count(ctx)
+				return tinoleaf.Value(0), err
+			})),
+		tinoleaf.NewStatsWidget[User]("tu-choi").
+			Stat(tinoleaf.StatNumber("Từ chối", func(tinoleaf.WidgetContext[User]) (tinoleaf.StatValue, error) {
+				return tinoleaf.Value(0), &web.Error{Status: 409, Message: "Đang khoá sổ."}
+			})),
+		tinoleaf.NewStatsWidget[User]("chi-admin-so").CanView(isAdmin).
+			Stat(tinoleaf.StatNumber("Bí mật", func(tinoleaf.WidgetContext[User]) (tinoleaf.StatValue, error) {
+				return tinoleaf.Value(1), nil
+			})),
+	}
+}
+
+func TestStatsWidget(t *testing.T) {
+	c, a := shopWith(t, numbers)
+	res := a.Get("/admin/_widgets/so-lieu").AssertOK()
+	assertSchema(t, "StatsData", res.Body)
+	sameJSON(t, []byte(res.Body), []byte(`{"stats":[
+		{"label":"Sản phẩm","value":4,"format":"number","description":"admin@example.vn Asia/Ho_Chi_Minh","badge":{"label":"+12,1%","color":"success"}},
+		{"label":"Doanh thu","value":390000,"format":"money","currency":"VND","badge":{"label":"Cần xem","color":"warning"}}]}`))
+
+	// A failure is a plain 500: no SQL, no stat label; a 4xx from a closure is answered as it is.
+	for _, id := range []string{"chia-cho-khong", "loi-sql"} {
+		res := a.Get("/admin/_widgets/" + id).AssertStatus(500)
+		sameJSON(t, []byte(res.Body), []byte(`{"message":"The widget could not be loaded."}`))
+	}
+	a.Get("/admin/_widgets/tu-choi").AssertStatus(409)
+
+	// The staff user may use the panel: stats without CanView show; the one with CanView does not.
+	s := staff(t, c)
+	s.Get("/admin/_widgets/so-lieu").AssertOK()
+	s.Get("/admin/_widgets/chi-admin-so").AssertForbidden()
+	page := pageOf(t, s.Get("/admin/_schema").AssertOK().Body)
+	var ids []string
+	for _, w := range page.Widgets {
+		node, _ := json.Marshal(w)
+		var head struct {
+			ID string `json:"id"`
+		}
+		_ = json.Unmarshal(node, &head, json.RejectUnknownMembers(false))
+		ids = append(ids, head.ID)
+	}
+	if strings.Join(ids, ",") != "so-lieu,chia-cho-khong,loi-sql,tu-choi" {
+		t.Errorf("staff dashboard widgets %v", ids)
+	}
 }
