@@ -1,7 +1,7 @@
 //! React renderer of Tinoleaf, embedded in the application binary.
 //!
-//! `dist/` holds the browser bundle, built from `renderer/` of this repository. Until the renderer is
-//! built, `dist/tinoleaf.js` only says so on the page.
+//! `dist/` holds the browser bundle, built from `renderer/` of this repository by `pnpm build:embed`;
+//! `dist/BUILD.txt` says which build it is. CI rebuilds it and fails when the committed files differ.
 
 use laravel::embed::Embedded;
 use tinoleaf::Renderer;
