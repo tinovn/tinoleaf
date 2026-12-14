@@ -1,4 +1,4 @@
-//! `shop:demo-users`: hai người dùng mẫu cho test e2e của panel, chỉ ở máy dev và khi test.
+//! `shop:demo-users`: người dùng mẫu cho test e2e của panel, chỉ ở máy dev và khi test.
 
 use laravel::config::app::Environment;
 use laravel::console::{Console, command};
@@ -6,7 +6,8 @@ use laravel::model::create;
 
 use crate::models::User;
 
-/// Tạo `admin@example.com` (vào được panel) và `user@example.com` (không vào được), mật khẩu đọc từ `SHOP_ADMIN_PASSWORD`.
+/// Tạo `admin@example.com` và `admin2@example.com` (vào được panel) và `user@example.com` (không vào được),
+/// cùng mật khẩu đọc từ `SHOP_ADMIN_PASSWORD`.
 #[command("shop:demo-users")]
 pub async fn demo_users(console: &mut Console) -> laravel::Result<u8> {
     let environment = &laravel::config().app.env;
@@ -24,6 +25,7 @@ pub async fn demo_users(console: &mut Console) -> laravel::Result<u8> {
 
     for (email, name, is_admin) in [
         ("admin@example.com", "Quản trị Shop", true),
+        ("admin2@example.com", "Quản trị thứ hai", true),
         ("user@example.com", "Người dùng Shop", false),
     ] {
         User::update_or_create(
@@ -38,6 +40,6 @@ pub async fn demo_users(console: &mut Console) -> laravel::Result<u8> {
         )
         .await?;
     }
-    console.success("Đã tạo admin@example.com và user@example.com.");
+    console.success("Đã tạo admin@example.com, admin2@example.com và user@example.com.");
     Ok(0)
 }

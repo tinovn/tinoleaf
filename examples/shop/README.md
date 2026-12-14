@@ -15,12 +15,13 @@ SHOP_ADMIN_PASSWORD='mật khẩu của bạn' cargo run -p shop -- shop:demo-us
 cargo run -p shop                                  # http://127.0.0.1:8000/admin
 ```
 
-`shop:demo-users` chỉ chạy khi `APP_ENV` là `local` hoặc `testing`. Nó tạo `admin@example.com` (vào được
-panel) và `user@example.com` (không vào được), mật khẩu lấy từ `SHOP_ADMIN_PASSWORD` (ít nhất 12 ký tự).
+`shop:demo-users` chỉ chạy khi `APP_ENV` là `local` hoặc `testing`. Nó tạo `admin@example.com` và
+`admin2@example.com` (vào được panel) và `user@example.com` (không vào được), cùng mật khẩu lấy từ
+`SHOP_ADMIN_PASSWORD` (ít nhất 12 ký tự).
 Muốn tự đặt người quản trị: `cargo run -p shop -- make:tinoleaf-user`.
 
 Cho test e2e: `SHOP_ADMIN_PASSWORD='…' examples/shop/scripts/run-shop-e2e.sh <cổng>` dựng Shop, tạo
-SQLite mới trong thư mục tạm, nạp dữ liệu mẫu, tạo hai người dùng trên rồi chạy máy chủ ở cổng đó. Dừng bằng
+SQLite mới trong thư mục tạm, nạp dữ liệu mẫu, tạo ba người dùng trên rồi chạy máy chủ ở cổng đó. Dừng bằng
 Ctrl+C; thư mục tạm bị xoá.
 
 ## Tinoleaf nằm ở đâu

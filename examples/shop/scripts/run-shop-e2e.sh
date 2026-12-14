@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Chạy Shop cho test e2e của panel: SQLite mới trong thư mục tạm, dữ liệu mẫu,
-# admin@example.com (vào được panel) và user@example.com (không vào được).
+# admin@example.com, admin2@example.com (vào được panel) và user@example.com (không vào được),
+# cùng mật khẩu SHOP_ADMIN_PASSWORD.
 #
 #   SHOP_ADMIN_PASSWORD='...' examples/shop/scripts/run-shop-e2e.sh 3606
 #
