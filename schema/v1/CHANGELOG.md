@@ -12,3 +12,6 @@ Không có ở v1 (thêm sau theo luật trên): widget `chart`, action tuỳ ch
 
 ## 1.0 · 14/12/2026 · ghi thêm vào `http-contract.md` §6 (không đổi kiểu)
 Renderer kiểm `GET _me` trước mỗi lệnh ghi, giữ form khi gặp `401` lúc còn chữ chưa lưu, `PATCH` chỉ gửi trường đã đổi (tds-04 P8). Máy chủ không đổi; bản Go không phải làm gì thêm.
+
+## 1.0 · 14/12/2026 · `http-contract.md` §7 (không đổi kiểu)
+Header bảo mật có cả trên `405` (sai phương thức): máy chủ Rust đặt middleware header thêm ở tầng toàn cục (review P8, L9). Bản Go làm tương tự.

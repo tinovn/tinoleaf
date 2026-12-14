@@ -1,6 +1,8 @@
 //! `_records`: read, create, update and delete one record (`schema/v1/http-contract.md` §4). A record is
 //! always loaded through `R::query(user)`, so one outside the user's scope is `404` like a missing one.
 //! Permissions are checked before the body is validated: a user who may not write never sees a `422`.
+//! A write may only point a relationship at a record the user may list in the related resource, and must
+//! leave the record inside `query(user)`; otherwise nothing is written.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -9,10 +11,14 @@ use laravel::container::Inject;
 use laravel::http::{Created, Json, Request, StatusCode};
 use laravel::model::Model;
 use laravel::routing::Params;
+use laravel::validation::invalid;
 use serde_json::Value;
 
-use super::support::{current_user, fields_and_key, forbidden, not_found, parse_key, related_titles, text};
+use super::support::{
+    current_user, fields_and_key, forbidden, not_found, parse_key, related_titles, text, transaction,
+};
 use crate::form::Form;
+use crate::i18n::Text;
 use crate::panel::Panel;
 use crate::resource::Resource;
 use crate::schema::{ColumnKind, FieldKind, Record, RowCan, Saved};
@@ -26,8 +32,12 @@ pub(crate) async fn find<R: Resource>(user: &R::User, raw: &str) -> laravel::Res
 
 /// A record the user may view (`view_any` and `view`), with what they may do with it.
 pub(crate) async fn viewable<R: Resource>(user: &R::User, raw: &str) -> laravel::Result<(R::Model, RowCan)> {
+    // `view_any` first: a user who may not list the resource learns nothing about which keys exist.
+    if !R::can_view_any(user) {
+        return Err(forbidden());
+    }
     let model = find::<R>(user, raw).await?;
-    if !(R::can_view_any(user) && R::can_view(user, &model)) {
+    if !R::can_view(user, &model) {
         return Err(forbidden());
     }
     let can = RowCan {
@@ -96,25 +106,80 @@ pub(crate) async fn titles<R: Resource>(
     Ok(titles)
 }
 
-pub(crate) async fn store<R: Resource>(user: &R::User, request: &Request) -> laravel::Result<Saved> {
+pub(crate) async fn store<R: Resource>(
+    panel: &Panel<R::User>,
+    user: &R::User,
+    request: &Request,
+) -> laravel::Result<Saved> {
     if !R::can_create(user) {
         return Err(forbidden());
     }
     let input: R::CreateInput = request.validate().await?;
-    let model = R::create(input).await?;
-    let (_, key) = fields_and_key(&model, <R::Model as Model>::META.key.name())?;
+    check_relations::<R>(panel, user, request).await?;
+    let key = transaction::<R::Model, _>(async move || {
+        let model = R::create(input).await?;
+        in_scope::<R>(user, &model).await
+    })
+    .await?;
     Ok(Saved { key })
 }
 
-pub(crate) async fn update<R: Resource>(user: &R::User, raw: &str, request: &Request) -> laravel::Result<Saved> {
+pub(crate) async fn update<R: Resource>(
+    panel: &Panel<R::User>,
+    user: &R::User,
+    raw: &str,
+    request: &Request,
+) -> laravel::Result<Saved> {
     let model = find::<R>(user, raw).await?;
     if !R::can_update(user, &model) {
         return Err(forbidden());
     }
     let input: R::UpdateInput = request.validate().await?;
-    let model = R::update(model, input).await?;
-    let (_, key) = fields_and_key(&model, <R::Model as Model>::META.key.name())?;
+    check_relations::<R>(panel, user, request).await?;
+    let key = transaction::<R::Model, _>(async move || {
+        let model = R::update(model, input).await?;
+        in_scope::<R>(user, &model).await
+    })
+    .await?;
     Ok(Saved { key })
+}
+
+/// A relationship `select` may only hold a record the user may list in the related resource: the
+/// choices `_options` offers. `exists(..)` rules check the whole table, so this is checked here: `422` on
+/// the field otherwise. A field the body leaves out or sends as `null` is not checked.
+async fn check_relations<R: Resource>(
+    panel: &Panel<R::User>,
+    user: &R::User,
+    request: &Request,
+) -> laravel::Result<()> {
+    let body: serde_json::Map<String, Value> = request.json()?;
+    for field in R::form(Form::new()).into_spec().fields {
+        let (Some(relation), Some(value)) = (&field.relation, body.get(&field.schema.name)) else {
+            continue;
+        };
+        if value.is_null() {
+            continue;
+        }
+        let key = text(value);
+        if !related_titles(panel, user, relation, vec![key.clone()])
+            .await?
+            .contains_key(&key)
+        {
+            invalid!(field.schema.name.clone() => Text::ChoiceNotAllowed.get(panel.locale));
+        }
+    }
+    Ok(())
+}
+
+/// The key of a record just written, still inside the user's `query(user)`: a write must not move a
+/// record out of the user's scope (an owner column changed, say). `403` rolls the write back.
+async fn in_scope<R: Resource>(user: &R::User, model: &R::Model) -> laravel::Result<String> {
+    let (_, key) = fields_and_key(model, <R::Model as Model>::META.key.name())?;
+    let parsed = parse_key::<<R::Model as Model>::Key>(&key).ok_or_else(forbidden)?;
+    if R::query(user).find(parsed).await?.is_none() {
+        return Err(forbidden());
+    }
+    Ok(key)
 }
 
 pub(crate) async fn destroy<R: Resource>(user: &R::User, raw: &str) -> laravel::Result<()> {
@@ -143,7 +208,7 @@ pub(crate) async fn create<U: Authenticatable>(
 ) -> laravel::Result<Created<Saved>> {
     let user = current_user(&auth).await?;
     let resource = panel.find_resource(&slug).ok_or_else(not_found)?;
-    Ok(Created(resource.store(&user, &request).await?))
+    Ok(Created(resource.store(&panel, &user, &request).await?))
 }
 
 pub(crate) async fn edit<U: Authenticatable>(
@@ -154,7 +219,7 @@ pub(crate) async fn edit<U: Authenticatable>(
 ) -> laravel::Result<Json<Saved>> {
     let user = current_user(&auth).await?;
     let resource = panel.find_resource(&slug).ok_or_else(not_found)?;
-    Ok(Json(resource.update(&user, &key, &request).await?))
+    Ok(Json(resource.update(&panel, &user, &key, &request).await?))
 }
 
 pub(crate) async fn delete<U: Authenticatable>(

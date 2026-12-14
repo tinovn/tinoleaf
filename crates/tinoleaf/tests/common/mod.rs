@@ -268,8 +268,12 @@ impl Resource for CategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.field(TextInput::make(Category::name))
     }
-    fn query(_user: &User) -> Builder<Category> {
-        Category::query()
+    fn query(user: &User) -> Builder<Category> {
+        // Staff do not see the internal category, so no product of theirs may point at it.
+        match is_staff(user) {
+            true => Category::query().filter(Category::name.ne("Nội bộ")),
+            false => Category::query(),
+        }
     }
     fn can_view_any(user: &User) -> bool {
         is_admin(user) || is_staff(user)

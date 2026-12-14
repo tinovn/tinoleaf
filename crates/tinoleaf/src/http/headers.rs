@@ -7,8 +7,9 @@ pub(crate) const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src
      frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
 
 /// Security headers on every response under the panel's path. Prepended to the `web` group, so it also
-/// covers the errors that the session, CSRF and auth layers return (spike S6). Panel responses are
-/// per user, so none is stored by caches.
+/// covers the errors that the session, CSRF and auth layers return (spike S6), and to the global
+/// middleware, so a `405` of the router has them too. Panel responses are per user, so none is stored
+/// by caches.
 pub(crate) struct SecurityHeaders {
     pub(crate) path: String,
 }

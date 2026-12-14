@@ -195,3 +195,61 @@ async fn the_edit_page_loads_the_record_through_query_user(app: Application) {
     page(&viewer, &hidden).await.assert_status(403);
     page(&staff, &cake).await.assert_status(404);
 }
+
+#[laravel::test(app = common::create)]
+async fn a_write_stays_inside_what_the_user_may_see(app: Application) {
+    let staff = user("staff").await;
+    let cakes = category("Bánh kem").await;
+    let internal = category("Nội bộ").await;
+    let own = product("Bánh của tôi", "OWN-1", &cakes, Some(&staff), true).await;
+
+    // A category the staff may not list (`_options` never offers it): 422 on the field, nothing written.
+    let refused = app
+        .post("/admin/_records/products")
+        .acting_as(&staff)
+        .json(input("Mới", "NEW-1", internal.id))
+        .await;
+    refused.assert_status(422);
+    assert_schema("ValidationError", &refused.json());
+    assert_eq!(
+        refused.json()["errors"]["category_id"][0],
+        "Lựa chọn này không có trong danh sách."
+    );
+    app.patch(path(&own))
+        .acting_as(&staff)
+        .json(json!({ "category_id": internal.id.to_string() }))
+        .await
+        .assert_status(422);
+    app.patch(path(&own))
+        .acting_as(&staff)
+        .json(json!({ "name": "Bánh đổi tên", "category_id": cakes.id.to_string() }))
+        .await
+        .assert_ok();
+
+    // A new product has no owner, so it would land outside the staff's query(user): 403, rolled back.
+    app.post("/admin/_records/products")
+        .acting_as(&staff)
+        .json(input("Mới", "NEW-2", cakes.id))
+        .await
+        .assert_status(403);
+    app.assert_database_missing("products", json!({ "sku": "NEW-2" })).await;
+
+    // The admin lists every category.
+    app.post("/admin/_records/products")
+        .acting_as(&user("admin").await)
+        .json(input("Mới", "NEW-3", internal.id))
+        .await
+        .assert_status(201);
+}
+
+#[laravel::test(app = common::create)]
+async fn a_user_who_may_not_list_learns_no_keys(app: Application) {
+    // The viewer may not list categories: the same 403 whether the key exists or not.
+    let viewer = user("viewer").await;
+    let cakes = category("Bánh kem").await;
+    for key in [cakes.id.to_string(), "999".to_owned()] {
+        get(&app, &viewer, &format!("/admin/_records/categories/{key}"))
+            .await
+            .assert_status(403);
+    }
+}

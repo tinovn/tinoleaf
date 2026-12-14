@@ -131,7 +131,7 @@ Renderer **không** hiện nguyên văn `message` của `401`, `403`, `404`, `42
 
 ## 7. Header bảo mật
 
-Trên **mọi** phản hồi có đường dẫn dưới `{path}`, kể cả lỗi của framework (`401`, `403` CSRF, `404`, `422`, `429`): middleware đặt **trước** middleware CSRF trong nhóm `web` (Rust: `middleware().web(prepend)`; Go: `m.Web.Prepend`), lọc theo `{path}`.
+Trên **mọi** phản hồi có đường dẫn dưới `{path}`, kể cả lỗi của framework (`401`, `403` CSRF, `404`, `405`, `422`, `429`): middleware đặt **trước** middleware CSRF trong nhóm `web` (Rust: `middleware().web(prepend)`; Go: `m.Web.Prepend`), và thêm một lần ở middleware toàn cục (Rust: `middleware().prepend`), vì `405` do router trả trước khi nhóm nào chạy; lọc theo `{path}`. Bản Go kiểm `405` theo cùng cách.
 
 ```
 Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'

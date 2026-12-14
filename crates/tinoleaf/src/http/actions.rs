@@ -10,7 +10,7 @@ use laravel::model::Model;
 use laravel::routing::Params;
 use laravel::validation::invalid;
 
-use super::support::{current_user, forbidden, not_found, parse_key};
+use super::support::{current_user, forbidden, not_found, parse_key, transaction};
 use crate::i18n::{Text, deleted_body, deleted_title};
 use crate::panel::Panel;
 use crate::resource::Resource;
@@ -52,7 +52,7 @@ pub(crate) async fn bulk_delete<R: Resource>(
     }
     let selected = models.len();
     // All or nothing: a failure part way (a foreign key, say) rolls back the records already deleted.
-    let deleted = laravel::db::transaction(async |_| {
+    let deleted = transaction::<R::Model, _>(async || {
         let mut deleted = 0;
         for model in models {
             if R::can_delete(user, &model) {

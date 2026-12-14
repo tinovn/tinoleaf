@@ -153,7 +153,11 @@ pub(crate) async fn navigation<U: Authenticatable>(panel: &Panel<U>, user: &U) -
         let mut items = Vec::new();
         for resource in group.resources.iter().filter(|resource| resource.can_view_any(user)) {
             let meta = resource.meta();
-            let badge = resource.navigation_badge(user).await?;
+            // A failing count must not break every page: report it and leave the badge out.
+            let badge = resource.navigation_badge(user).await.unwrap_or_else(|error| {
+                laravel::report(error.context(format!("Tinoleaf navigation badge `{}`", meta.slug)));
+                None
+            });
             items.push(NavItem {
                 label: meta.label,
                 page: meta.slug,

@@ -110,3 +110,24 @@ Nhánh `spike/day1` (không merge), starter `laravel/rust` nhánh `0.x` @ `dba6a
   | 28 | Khách: "Số đơn", "Đã chi", "Đơn gần nhất" | Không có | Cột tổng hợp qua quan hệ (đếm, cộng, lớn nhất) để 0.2.0, cùng nhóm cột tính toán của dòng 10 |
   | 18 | "Mở bán từ" của sản phẩm | Không có | `Product` theo plan không có trường này |
   Danh mục xoá khi còn sản phẩm trả `409` kèm số sản phẩm (khoá ngoại `restrict`); đường dẫn danh mục chỉ nhận chữ thường ASCII, số và gạch ngang.
+
+## 13. Review độc lập trước 0.1.0 (14/12/2026)
+Báo cáo đầy đủ nằm trong hồ sơ của plan (`review-p8-rust.md`): 0 Critical, 1 High, 2 Medium, 12 Low.
+- **Đã sửa:**
+  - **H1, ghi ra ngoài phạm vi.** Giá trị của ô chọn quan hệ khi tạo hay sửa phải là bản ghi người dùng được liệt kê ở resource đích (`view_any` + `query(user)` của nó, đúng những gì `_options` đưa ra); không thì `422` trên trường đó ("Lựa chọn này không có trong danh sách."). `exists(..)` trong input chỉ kiểm cả bảng nên không đủ. Sau khi ghi, bản ghi phải còn trong `query(user)` (ví dụ không đổi được cột chủ sở hữu sang người khác); không thì `403` và quay lui, vì ghi chạy trong transaction trên kết nối của model.
+  - **L1.** `_records` GET và trang sửa kiểm `view_any` trước khi đọc, nên người không được liệt kê không dò được khoá nào có thật.
+  - **L2.** Xoá hàng loạt chạy transaction trên kết nối của model, không phải kết nối mặc định.
+  - **L3.** Tìm kiếm không còn `assert!`: tên không phải định danh thường thì trả lỗi, không panic; `Panel::check()` từ chối cột `searchable` có tên như vậy.
+  - **L6.** `navigation_badge` lỗi thì báo qua `laravel::report` và bỏ số, không làm hỏng `_schema` của mọi trang.
+  - **L8.** Lọc trường nhạy cảm tách cả chữ hoa (`isAdmin`), so thêm gốc trong một từ (`superadmin`, `apikey`, `authtoken`, `passcode`, `twofactor`), thêm `owner`, `cvv`, `cvc`.
+  - **L9.** Header bảo mật có cả trên `405`: middleware header đặt thêm ở tầng toàn cục (`http-contract.md` §7).
+  - **L10a.** `make:tinoleaf-user` cắt khoảng trắng email, đòi có `@`, mật khẩu ít nhất 12 ký tự.
+  - **L11.** Widget số liệu của Shop chỉ hiện cho người liệt kê được cả đơn, khách và sản phẩm.
+  - **L12.** Doc của `can_view`: chỉ chặn mở một bản ghi; muốn ẩn khỏi danh sách thì lọc trong `query(user)`.
+- **Lead quyết theo uỷ quyền, giữ ở 0.1.0:**
+  - **M2, khoá tài khoản từ xa.** Giữ bộ đếm theo tài khoản (5 lần / 15 phút, chỉ theo email). Đổi lại: ai biết email quản trị có thể giữ tài khoản đó ở `429` bằng một lần sai mỗi 3 phút. Phiên đang mở và cookie ghi nhớ vẫn dùng được; người vận hành mở khoá bằng cách xoá khoá bộ đếm của email đó trong cache. Lý do: với khu quản trị, dò mật khẩu phân tán vào một tài khoản là rủi ro lớn hơn; khoá theo `email + IP` sẽ cho mỗi IP thêm 5 lần với mỗi tài khoản. Xem lại ở 0.2.0 (ví dụ khoá chặt theo `email + IP` kèm trần rộng hơn theo email).
+  - **M1.** MySQL chưa hỗ trợ ở 0.1.0. Trước khi hỗ trợ: khoá bộ đếm phải gộp chữ như collation của CSDL (NFKC, bỏ dấu, chữ thường), không thì `ádmin@` và `admin@` có hai bộ đếm.
+  - **L4.** Tìm không dấu chỉ gộp chữ tiếng Việt; chữ có dấu của ngôn ngữ khác (`Ö`, `İ`) có thể không khớp. Để sau.
+  - **L5.** Số tiền và số nguyên trên 2^53 − 1 không bị chặn ở input; trình duyệt làm tròn. Tiền VND thực tế nhỏ hơn rất nhiều; thêm trần ở 0.2.0.
+  - **L7.** Kiểm cache lúc khởi động chỉ xét store cấp trên, không xét store con của `Failover` hay store `Custom`.
+  - **L10b.** Đường `ADMIN_EMAILS` của `tinoleaf:install` dựa vào việc app xoá `email_verified_at` khi người dùng đổi email.

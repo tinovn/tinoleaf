@@ -431,6 +431,14 @@ pub(crate) fn install_files(path: &str, app_name: &str, user: Option<&ModelInfo>
                 ("ask_name", lang.pick("Tên", "Name")),
                 ("ask_email", "Email"),
                 ("ask_password", lang.pick("Mật khẩu", "Password")),
+                (
+                    "bad_email",
+                    lang.pick("Nhập một địa chỉ email.", "Enter an email address."),
+                ),
+                (
+                    "short_password",
+                    lang.pick("Mật khẩu cần ít nhất 12 ký tự.", "Use at least 12 characters."),
+                ),
                 ("extra", &extra),
                 ("done", &done),
             ],

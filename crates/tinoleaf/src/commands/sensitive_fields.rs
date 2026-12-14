@@ -1,6 +1,7 @@
 //! Fields the generator never puts in an input, a column or a search box: keys, timestamps,
-//! credentials, what grants access, money the user holds and personal data. The name is split on `_`
-//! and each word is compared, so `encrypted_password`, `is_superuser` and `wallet_balance` stay out too.
+//! credentials, what grants access, money the user holds and personal data. The name is split on `_` and
+//! before capitals (`isAdmin`), and each word is compared, so `encrypted_password`, `is_superuser` and
+//! `wallet_balance` stay out too; a few roots also match inside one word (`superadmin`, `apikey`).
 //! The list errs on the side of leaving out: the generated file lists every field it left out, so that a
 //! developer who is sure adds it by hand.
 
@@ -56,8 +57,22 @@ const CREDENTIAL: &[&str] = &[
     "nonce",
     "signature",
 ];
-/// Words of what grants access: `is_admin`, `role_id`, `permissions`, `email_verified_at`, `is_locked`.
+/// Roots of a credential matched inside a word, for names written as one word: `apikey`, `authtoken`.
+const CREDENTIAL_ROOTS: &[&str] = &[
+    "passw",
+    "passcode",
+    "token",
+    "secret",
+    "apikey",
+    "privkey",
+    "privatekey",
+    "twofactor",
+];
+/// Words of what grants access: `is_admin`, `role_id`, `permissions`, `email_verified_at`, `is_locked`,
+/// and who owns a record (`owner_id`), which a `query(user)` often filters on.
 const GRANTS: &[&str] = &[
+    "owner",
+    "owners",
     "admin",
     "administrator",
     "superuser",
@@ -81,17 +96,21 @@ const GRANTS: &[&str] = &[
     "suspended",
     "disabled",
 ];
+/// Roots of what grants access matched inside a word: `superadmin`, `isadmin`, `superuser`.
+const GRANTS_ROOTS: &[&str] = &["admin", "superuser"];
 /// Words of money or credit the user holds: `balance`, `credits_left`, `wallet_id`, `loyalty_points`.
 const MONEY: &[&str] = &[
     "balance", "credit", "credits", "wallet", "points", "salary", "payout", "payouts",
 ];
 /// Words of personal data: `ssn`, `national_id`, `passport_number`, `bank_account`.
-const PERSONAL: &[&str] = &["ssn", "national", "passport", "iban", "bank", "card", "cccd", "cmnd"];
+const PERSONAL: &[&str] = &[
+    "ssn", "national", "passport", "iban", "bank", "card", "cvv", "cvc", "cccd", "cmnd",
+];
 
 /// Why `name` stays out of generated code, or `None` when it may go in. `user_model` is true for the model
 /// the panel signs in, where `is_active` decides who may sign in.
 pub(crate) fn reason(name: &str, serde_skip: bool, key: bool, user_model: bool) -> Option<Reason> {
-    let name = name.to_ascii_lowercase();
+    let name = snake(name);
     if serde_skip {
         return Some(Reason::SerdeSkip);
     }
@@ -100,9 +119,10 @@ pub(crate) fn reason(name: &str, serde_skip: bool, key: bool, user_model: bool) 
     }
     let words: Vec<&str> = name.split('_').filter(|word| !word.is_empty()).collect();
     let has = |list: &[&str]| words.iter().any(|word| list.contains(word));
-    if has(CREDENTIAL) {
+    let has_root = |roots: &[&str]| words.iter().any(|word| roots.iter().any(|root| word.contains(root)));
+    if has(CREDENTIAL) || has_root(CREDENTIAL_ROOTS) {
         Some(Reason::Credential)
-    } else if has(GRANTS) || (user_model && has(&["active", "inactive", "enabled"])) {
+    } else if has(GRANTS) || has_root(GRANTS_ROOTS) || (user_model && has(&["active", "inactive", "enabled"])) {
         Some(Reason::GrantsAccess)
     } else if has(MONEY) {
         Some(Reason::Money)
@@ -111,6 +131,20 @@ pub(crate) fn reason(name: &str, serde_skip: bool, key: bool, user_model: bool) 
     } else {
         None
     }
+}
+
+/// `isAdmin` → `is_admin`; a name already in snake case stays as it is, in lower case.
+fn snake(name: &str) -> String {
+    let mut out = String::with_capacity(name.len() + 4);
+    let mut previous_lower = false;
+    for c in name.chars() {
+        if c.is_ascii_uppercase() && previous_lower {
+            out.push('_');
+        }
+        previous_lower = c.is_ascii_lowercase() || c.is_ascii_digit();
+        out.push(c.to_ascii_lowercase());
+    }
+    out
 }
 
 #[cfg(test)]
@@ -185,6 +219,18 @@ mod tests {
             "passport_number",
             "bank_account",
             "card_number",
+            "superadmin",
+            "isAdmin",
+            "apikey",
+            "authtoken",
+            "accessToken",
+            "privatekey",
+            "passcode",
+            "twofactor",
+            "owner_id",
+            "is_owner",
+            "cvv",
+            "cvc",
         ] {
             assert!(reason(name, false, false, false).is_some(), "{name} should stay out");
         }
@@ -207,8 +253,9 @@ mod tests {
             "published_at",
             "category_id",
             "user_id",
-            "owner",
             "stock",
+            "isVisible",
+            "categoryId",
             "description",
             "phone",
             "tier",

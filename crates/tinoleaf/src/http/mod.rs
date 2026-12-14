@@ -21,7 +21,10 @@ use access::PanelAccess;
 use headers::SecurityHeaders;
 
 pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, path: String) {
+    // In the `web` group (outermost there), for the errors of the session, CSRF and auth layers, and in
+    // the global middleware, for what the router answers before any group runs (`405`).
     let headers_path = path.clone();
+    app.middleware().prepend(SecurityHeaders { path: path.clone() });
     app.middleware().web(move |web| {
         web.prepend(SecurityHeaders { path: headers_path });
     });
