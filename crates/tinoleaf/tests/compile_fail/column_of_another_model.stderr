@@ -1,0 +1,21 @@
+error[E0277]: the trait bound `TableColumn<Product>: From<tinoleaf::TextColumn<Category>>` is not satisfied
+  --> tests/compile_fail/column_of_another_model.rs:23:44
+   |
+23 |     let _ = Table::<Product>::new().column(TextColumn::make(Category::name));
+   |                                     ------ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `From<tinoleaf::TextColumn<Category>>` is not implemented for `TableColumn<Product>`
+   |                                     |
+   |                                     required by a bound introduced by this call
+   |
+   = help: `TableColumn<M>` implements trait `From<T>`:
+             From<BadgeColumn<M>>
+             From<DateColumn<M>>
+             From<MoneyColumn<M>>
+             From<NumberColumn<M>>
+             From<ToggleColumn<M>>
+             From<tinoleaf::TextColumn<M>>
+   = note: required for `tinoleaf::TextColumn<Category>` to implement `Into<TableColumn<Product>>`
+note: required by a bound in `tinoleaf::Table::<M>::column`
+  --> src/table.rs
+   |
+   |     pub fn column(mut self, column: impl Into<TableColumn<M>>) -> Self {
+   |                                          ^^^^^^^^^^^^^^^^^^^^ required by this bound in `Table::<M>::column`

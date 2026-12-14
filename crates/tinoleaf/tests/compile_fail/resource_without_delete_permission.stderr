@@ -1,0 +1,7 @@
+error[E0046]: not all trait items implemented, missing: `can_delete`
+  --> tests/compile_fail/resource_without_delete_permission.rs:33:1
+   |
+33 | impl Resource for ProductResource {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ missing `can_delete` in implementation
+   |
+   = help: implement the missing item: `fn can_delete(_: &<Self as tinoleaf::Resource>::User, _: &<Self as tinoleaf::Resource>::Model) -> bool { todo!() }`
