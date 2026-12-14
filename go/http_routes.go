@@ -3,6 +3,7 @@ package tinoleaf
 import (
 	"fmt"
 	"log/slog"
+	"strings"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -24,6 +25,9 @@ func (p *Panel[U]) register(app *laravel.Registrar) error {
 	case "memory":
 		slog.Warn("tinoleaf: the cache store is memory; sign-in counters are lost on restart and not shared between servers. Use database or redis in production.", "panel", p.id)
 	}
+	if !defaultDatabaseIsSQLite(app.Config().Database) {
+		slog.Warn("tinoleaf: search ignores Vietnamese marks only on SQLite in 0.1.0; on this database `banh` does not find `bánh`.", "panel", p.id)
+	}
 	p.runtime = resources
 
 	app.Middleware(func(m *laravel.Middleware) {
@@ -39,6 +43,13 @@ func (p *Panel[U]) register(app *laravel.Registrar) error {
 				api.Middleware(panelAccess[U]{panel: p}).Group(func(api *routing.Router) {
 					api.Get("/_me", p.me).Name(name + "me")
 					api.Get("/_schema", p.schemaPage).Name(name + "schema")
+					api.Get("/_rows/{resource}", p.rowsOf).Name(name + "rows")
+					api.Post("/_records/{resource}", p.storeIn).Name(name + "records.store")
+					api.Get("/_records/{resource}/{key}", p.recordOf).Name(name + "records.show")
+					api.Patch("/_records/{resource}/{key}", p.updateIn).Name(name + "records.update")
+					api.Delete("/_records/{resource}/{key}", p.destroyIn).Name(name + "records.destroy")
+					api.Post("/_action/{resource}/{action}", p.actionOn).Name(name + "action")
+					api.Get("/_options/{resource}/{name}", p.optionsOf).Name(name + "options")
 				})
 			})
 			panel.Get("", p.shell).Name(name + "home")
@@ -46,4 +57,13 @@ func (p *Panel[U]) register(app *laravel.Registrar) error {
 		})
 	})
 	return nil
+}
+
+// defaultDatabaseIsSQLite reports whether the default connection's URL scheme is SQLite's.
+func defaultDatabaseIsSQLite(cfg config.Database) bool {
+	url := cfg.URL
+	if c, ok := cfg.Connections[cfg.Default]; cfg.Default != "" && ok {
+		url = c.URL
+	}
+	return url == "" || strings.HasPrefix(url, "sqlite:") || strings.HasPrefix(url, "file:")
 }
