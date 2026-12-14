@@ -1,9 +1,9 @@
-// tino-ui 2.11.3 (424e9ec). Không sửa tay: chạy sync
+// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
 // Hàng lọc chuẩn của trang danh sách (2.10.0; 2.11.0 theo `.kh-tools` của khu khách Tino): đặt ngoài thẻ bảng, phía
 // trên, cách bảng 12 px. Ô tìm luôn đứng đầu hàng; ô chọn và viên lọc dạng viên bo tròn hết (ô 38 px, viên 34 px);
 // nút bên phải. Không nhãn nổi trên ô, không nút "Lọc"/"Tìm": đổi là áp ngay. Có điều kiện lọc thì dòng
 // "Đang lọc: … Xoá lọc" ngay dưới hàng.
-// ≤ 1024 px: ô tìm một hàng riêng rộng hết. ≤ 767 px: ô chọn xếp lưới 2 cột (ô lẻ cuối rộng hết hàng), viên lọc cuộn ngang có mép mờ.
+// ≤ 1024 px: ô tìm một hàng riêng rộng hết. ≤ 767 px: ô chọn xuống dòng theo nội dung (mỗi ô ≥ 160 px, giãn hết hàng), viên lọc cuộn ngang có mép mờ.
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useLabels } from "../context/tino-ui-provider";
@@ -33,8 +33,8 @@ export interface FilterBarSelect {
 /** (2.11.0) Viên lọc trong hàng lọc: dùng khi có ≤ 5 lựa chọn (nhiều hơn thì dùng ô chọn). */
 export interface FilterBarChips {
   value: string;
-  /** [giá trị, nhãn, số đếm?]; giá trị "" là "tất cả". */
-  options: Array<[string, string, number?]>;
+  /** [giá trị, nhãn, số đếm?]; bỏ số đếm hoặc truyền `null`/`undefined` cho từng viên không có tổng; giá trị "" là "tất cả". */
+  options: Array<[string, string, (number | null)?]>;
   onChange: (value: string) => void;
   /** Tên nhóm viên cho trình đọc màn hình; mặc định nhãn `filter` ("Lọc"). */
   label?: string;
@@ -52,7 +52,10 @@ export interface FilterBarActiveItem {
 export interface FilterBarProps {
   /** Ô tìm, luôn đứng đầu hàng: viên 38 px rộng tới 320 px; ≤ 1024 px một hàng riêng rộng hết. */
   search?: FilterBarSearch;
-  /** Ô chọn thả xuống dạng viên 38 px, rộng 150–240 px theo nội dung; ≤ 767 px xếp lưới 2 cột (ô lẻ cuối rộng hết hàng). */
+  /** (2.12.0) Điều khiển tìm riêng do app đưa vào (VD `Combobox variant="filter"` chọn người nhận hoặc tài khoản)
+   *  thay cho `SearchBox` mặc định; đứng đầu hàng cùng bề rộng (rộng tới 320 px, ≤ 1024 px một hàng riêng rộng hết). */
+  searchSlot?: ReactNode;
+  /** Ô chọn thả xuống dạng viên 38 px, rộng 150–240 px theo nội dung; ≤ 767 px xuống dòng theo nội dung (mỗi ô ≥ 160 px, giãn hết hàng). */
   selects?: FilterBarSelect[];
   /** (2.11.0) Viên lọc có số đếm, đứng sau ô chọn. */
   chips?: FilterBarChips;
@@ -68,7 +71,7 @@ export interface FilterBarProps {
 }
 
 /** Mẫu hàng lọc chuẩn cho trang danh sách: lọc áp ngay khi đổi, không nhãn trên đầu ô, không cần nút "Tìm". */
-export function FilterBar({ search, selects, chips, active, actions, children, label, className }: FilterBarProps) {
+export function FilterBar({ search, searchSlot, selects, chips, active, actions, children, label, className }: FilterBarProps) {
   const labels = useLabels();
   const hasSelects = Boolean(selects && selects.length > 0) || Boolean(children);
   const activeItems = active?.items ?? [];
@@ -76,7 +79,9 @@ export function FilterBar({ search, selects, chips, active, actions, children, l
   return (
     <div role="group" aria-label={label ?? labels.filter} className={cx("min-w-0", className)}>
       <div className="flex flex-wrap items-center gap-2.5">
-        {search && (
+        {searchSlot ? (
+          <div className="min-w-0 flex-[0_1_320px] max-desk:flex-[1_1_100%]">{searchSlot}</div>
+        ) : search ? (
           <SearchBox
             variant="filter"
             value={search.value}
@@ -86,10 +91,11 @@ export function FilterBar({ search, selects, chips, active, actions, children, l
             shortcut={search.shortcut}
             className="min-w-0 flex-[0_1_320px] max-desk:flex-[1_1_100%]"
           />
-        )}
+        ) : null}
         {hasSelects && (
-          // Dưới 768 px xếp lưới 2 cột, ô lẻ cuối giãn hết hàng (1 ô = hết hàng, 2 ô = 2 cột, 3+ ô = lưới 2 cột).
-          <div className="flex min-w-0 items-center gap-2.5 max-md:grid max-md:w-full max-md:grid-cols-2 max-md:[&>*:last-child:nth-child(odd)]:col-span-2">
+          // Dưới 768 px xuống dòng theo nội dung: mỗi ô tối thiểu 160 px (min-w-40), rộng theo lựa chọn dài nhất và giãn
+          // hết hàng để nhãn dài ("Trên cửa hàng: tất cả") không bị cắt ở 390 px.
+          <div className="flex min-w-0 items-center gap-2.5 max-md:w-full max-md:flex-wrap">
             {selects?.map((s) => (
               <SelectInput
                 key={s.key}
@@ -99,7 +105,10 @@ export function FilterBar({ search, selects, chips, active, actions, children, l
                 disabled={s.disabled}
                 onChange={(e) => s.onChange(e.target.value)}
                 options={s.options}
-                className={cx("md:w-auto md:min-w-[150px] md:max-w-[240px]", s.className)}
+                className={cx(
+                  "md:w-auto md:min-w-[150px] md:max-w-[240px] max-md:w-auto max-md:min-w-40 max-md:max-w-full max-md:flex-[1_1_auto]",
+                  s.className,
+                )}
               />
             ))}
             {children}

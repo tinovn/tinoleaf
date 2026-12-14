@@ -1,4 +1,4 @@
-// tino-ui 2.11.3 (424e9ec). Không sửa tay: chạy sync
+// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
 import { useLabels } from "../context/tino-ui-provider";
 import type { DuoIconName } from "../icons/duo-icon";
 import { IconTile } from "./tile";

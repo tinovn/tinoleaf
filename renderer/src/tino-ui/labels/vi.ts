@@ -1,4 +1,5 @@
-// tino-ui 2.11.3 (424e9ec). Không sửa tay: chạy sync
+// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
+import { formatCompactVi } from "../components/bar-chart-scale";
 import type { Labels } from "./types";
 
 export const vi: Labels = {
@@ -72,4 +73,12 @@ export const vi: Labels = {
   loadMore: "Tải thêm",
   loadingMore: "Đang tải…",
   notifications: "Thông báo",
+  dateRange: "Khoảng ngày",
+  dateFrom: "Từ ngày",
+  dateTo: "Đến ngày",
+  clearDateRange: "Xoá khoảng ngày",
+  readOnly: "Chỉ đọc",
+  compactNumber: formatCompactVi,
+  unlimited: "Không giới hạn",
+  language: "Ngôn ngữ",
 };

@@ -1,4 +1,4 @@
-// tino-ui 2.11.3 (424e9ec). Không sửa tay: chạy sync
+// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
 // Nguồn trạng thái của DataTable, một trong ba:
 // - có `urlKey`: đọc/ghi query string qua adapter searchParams của TinoUIProvider (ghi bằng replace, Back đọc lại);
 // - không có: bảng tự giữ.
@@ -12,8 +12,8 @@ import { readTableState, writeTableState, type UrlRules } from "./data-table-url
 export interface FilterChipGroup {
   /** Khoá lọc (trùng `key` của cột có filterValue ở chế độ client). */
   key: string;
-  /** [giá trị, nhãn, số đếm?]; giá trị "" là "tất cả". */
-  options: Array<[string, string, number?]>;
+  /** [giá trị, nhãn, số đếm?]; bỏ số đếm hoặc truyền `null`/`undefined` khi không có tổng; giá trị "" là "tất cả". */
+  options: Array<[string, string, (number | null)?]>;
   /** Tên nhóm chip cho trình đọc màn hình (2.2.0); mặc định nhãn `filter` ("Lọc"). */
   label?: string;
 }

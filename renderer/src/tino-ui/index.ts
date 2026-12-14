@@ -1,6 +1,6 @@
-// tino-ui 2.11.3 (424e9ec). Không sửa tay: chạy sync
+// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
 // Điểm vào của tino-ui. App import từ bản chép `<dest>/index.ts`.
-export const TINO_UI_VERSION = "2.11.3";
+export const TINO_UI_VERSION = "2.12.0";
 
 export * from "./context/tino-ui-provider";
 export type { Labels } from "./labels/types";
@@ -16,10 +16,12 @@ export * from "./components/card";
 export * from "./components/action-card";
 export * from "./components/step-cards";
 export * from "./components/item-card";
+export * from "./components/link-card";
 export * from "./components/note";
 export * from "./components/meter";
 export * from "./components/controls";
 export * from "./components/form";
+export { MoneyInput, type MoneyCurrency, type MoneyInputProps } from "./components/money-input";
 export * from "./components/otp-input";
 export * from "./components/feedback";
 export * from "./components/code";

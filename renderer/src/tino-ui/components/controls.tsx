@@ -1,6 +1,13 @@
-// tino-ui 2.11.3 (424e9ec). Không sửa tay: chạy sync
+// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
 import { Search, X } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type KeyboardEvent,
+  type Ref,
+} from "react";
 import { useLabels } from "../context/tino-ui-provider";
 import { Kbd } from "./kbd";
 import { useScrollEdges, type FadeSurface } from "./page-tabs-scroll";
@@ -9,29 +16,59 @@ import { cx, FOCUS_RING } from "./utils";
 
 export type { FieldVariant, SearchBoxSize };
 
-export interface SwitchProps {
+export type SwitchProps = {
   checked: boolean;
   onChange: (v: boolean) => void;
-  label: string;
-  disabled?: boolean;
-  className?: string;
-}
+  /** Nhãn đọc màn hình khi không gắn với `<label htmlFor={id}>`. */
+  label?: string;
+  /** (2.12.0) Trạng thái lỗi (đặt `aria-invalid="true"` và viền báo lỗi `ring-bad-dot`). */
+  invalid?: boolean;
+  ref?: Ref<HTMLButtonElement>;
+} & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onChange" | "children" | "role" | "type">;
 
-/** Công tắc bật/tắt (role="switch"), Space/Enter đảo trạng thái. */
-export function Switch({ checked, onChange, label, disabled, className }: SwitchProps) {
+/** Công tắc bật/tắt (`role="switch"`), Space/Enter đảo trạng thái; nhận `...rest` của `<button>` (`id`, `aria-describedby`, `aria-invalid`). */
+export function Switch({
+  checked,
+  onChange,
+  label,
+  invalid,
+  disabled,
+  className,
+  onClick,
+  "aria-label": ariaLabel,
+  "aria-invalid": ariaInvalid,
+  ref,
+  ...rest
+}: SwitchProps) {
+  const resolvedInvalid = ariaInvalid ?? (invalid ? true : undefined);
+  const isInvalid =
+    Boolean(invalid) || (ariaInvalid !== undefined && ariaInvalid !== false && ariaInvalid !== "false");
+
   return (
     <button
+      {...rest}
+      ref={ref}
       type="button"
       role="switch"
       aria-checked={checked}
-      aria-label={label}
+      aria-label={ariaLabel ?? label}
+      aria-invalid={resolvedInvalid}
       disabled={disabled}
-      onClick={() => onChange(!checked)}
+      onClick={(e) => {
+        onClick?.(e);
+        if (!e.defaultPrevented) onChange(!checked);
+      }}
       className={cx(
         "relative h-[26px] w-11 shrink-0 rounded-full transition-colors duration-200 disabled:opacity-40",
         FOCUS_RING,
         // Bật: nền brand giữ nhận diện, viền trong brand-ink để phần báo trạng thái đạt ≥ 3:1 (brand trên panel sáng 2,36:1).
-        checked ? "bg-brand ring-[1.5px] ring-brand-ink ring-inset" : "bg-line-2",
+        isInvalid
+          ? checked
+            ? "bg-brand ring-[1.5px] ring-bad-dot ring-inset"
+            : "bg-line-2 ring-[1.5px] ring-bad-dot ring-inset"
+          : checked
+            ? "bg-brand ring-[1.5px] ring-brand-ink ring-inset"
+            : "bg-line-2",
         className,
       )}
     >
@@ -112,7 +149,9 @@ const CHIP_FOCUS_RING = "focus-visible:outline-2 focus-visible:-outline-offset-2
 
 export interface FilterChipsProps<V extends string = string> {
   value: V;
-  options: Array<[V, string, number?]>;
+  /** [giá trị, nhãn, số đếm?]; bỏ phần tử thứ 3 hoặc truyền `null`/`undefined` để bỏ số đếm của từng viên
+   *  (ví dụ danh sách tải nối theo con trỏ không có tổng). */
+  options: Array<[V, string, (number | null)?]>;
   onChange: (v: V) => void;
   label?: string;
   /** (2.10.0) Nền dưới hàng viên lọc cho mép mờ khi tràn ngang (`canvas` mặc định, `panel` khi nằm trong thẻ). */
@@ -120,8 +159,8 @@ export interface FilterChipsProps<V extends string = string> {
   className?: string;
 }
 
-/** Viên lọc cao 34 px (2.11.0, như `.kh-chip` của Tino) có số đếm trong viên nhỏ; đang chọn nền selected chữ trắng,
- *  tràn ngang có mép mờ hai bên. */
+/** Viên lọc cao 34 px (2.11.0, như `.kh-chip` của Tino) có số đếm tuỳ chọn theo từng viên; đang chọn nền selected chữ
+ *  trắng, tràn ngang có mép mờ hai bên. */
 export function FilterChips<V extends string>({
   value,
   options,

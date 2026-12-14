@@ -1,4 +1,4 @@
-// tino-ui 2.11.3 (424e9ec). Không sửa tay: chạy sync
+// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
 // Thanh bên 264 (thu gọn 84 từ 1025 px: icon trên, chữ 10.5 dưới; ≤1024 px là ngăn kéo).
 // Không chứa logo hay tên tool cố định: app truyền `brand` (cấu hình 4 tool ở brand/products.ts).
 // Không hiện thanh cuộn: menu dài thì có nút "Xem thêm / Lên đầu" ở đáy.
@@ -154,11 +154,18 @@ export function Sidebar({ brand, groups, current, footer, env }: SidebarProps) {
           className={cx("mb-5 flex h-10 min-w-0 items-center gap-1.5 rounded-nav mini:justify-center mini:px-1", FOCUS_RING)}
         >
           <span className="hidden mini:block">{brand.mark}</span>
-          {/* App tự đặt cỡ logo và khoảng trống quanh nó (logo ngang cao tối thiểu 20 px theo bộ nhận diện Tino).
-              Liên kết không đệm ngang khi đầy đủ, khoảng cách 6 px để tên tool 14 px đủ chỗ trong thanh bên 264 px. */}
+          {/* App tự đặt cỡ logo (cao tối thiểu 20 px) và khoảng trống quanh nó (VD lề trái 5 px để đủ 19 px).
+              Tên ngắn (< 8 ký tự) giữ 14 px như cũ; tên dài (>= 8 ký tự) dùng 13 px để vẫn hiện trọn trong thanh bên 264 px. */}
           <span className="contents mini:hidden">{brand.logo}</span>
           <i className="h-5 w-px shrink-0 bg-frame-div mini:hidden" />
-          <b className="min-w-0 truncate text-sm font-[650] tracking-[-0.02em] text-frame-ink mini:hidden">{brand.name}</b>
+          <b
+            className={cx(
+              "min-w-0 truncate font-[650] tracking-[-0.02em] text-frame-ink mini:hidden",
+              brand.name.length >= 8 ? "text-[13px]" : "text-sm",
+            )}
+          >
+            {brand.name}
+          </b>
         </Link>
         <nav
           ref={nav}

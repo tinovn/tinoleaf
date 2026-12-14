@@ -1,4 +1,4 @@
-// tino-ui 2.11.3 (424e9ec). Không sửa tay: chạy sync
+// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
 // Thanh trên 68, cùng màu thanh bên (token frame-*):
 // trái: nút mở ngăn kéo (≤1024) · nút thu gọn (≥1025) · `left` (bộ chọn ngữ cảnh không phải tài khoản như website WAF, hoặc StaffBadge) · ô tìm ⌘K
 // phải: `alert` (TopbarAlert) · `right` (LiveLink, QuotaChip gộp gói + hạn mức, EnvChip) · sáng/tối (`theme`) · `actions` · menu tài khoản (`AccountMenu`, kèm đổi tài khoản nếu nhiều tài khoản).
@@ -8,10 +8,18 @@ import { useEffect, type ReactNode } from "react";
 import { useLabels } from "../../context/tino-ui-provider";
 import { DuoIcon } from "../../icons/duo-icon";
 import { IconButton } from "../button";
+import { Segmented } from "../controls";
 import { Kbd } from "../kbd";
 import { SEARCH_BOX_HEIGHT, searchBoxFrame } from "../search-box-style";
 import { cx, FOCUS_RING } from "../utils";
-import { AccountMenu, type SignOut, type TopbarAccounts, type TopbarTheme, type TopbarUser } from "./account-menu";
+import {
+  AccountMenu,
+  type SignOut,
+  type TopbarAccounts,
+  type TopbarLocale,
+  type TopbarTheme,
+  type TopbarUser,
+} from "./account-menu";
 import { useFrame } from "./app-frame";
 
 export interface TopbarSearch {
@@ -35,6 +43,8 @@ export interface TopbarProps {
   theme?: TopbarTheme;
   /** (2.10.0) Danh sách đổi tài khoản trong AccountMenu (menuitemradio); chỉ có 1 tài khoản thì tự ẩn. */
   accounts?: TopbarAccounts;
+  /** (2.12.0) Chọn ngôn ngữ: Segmented trên thanh từ 768 px; dưới đó là nhóm menuitemradio trong AccountMenu. */
+  locale?: TopbarLocale;
 }
 
 function useSearchShortcut(onOpen: (() => void) | undefined) {
@@ -51,7 +61,7 @@ function useSearchShortcut(onOpen: (() => void) | undefined) {
   }, [onOpen]);
 }
 
-export function Topbar({ left, search, alert, right, actions, user, menu, signOut, theme, accounts }: TopbarProps) {
+export function Topbar({ left, search, alert, right, actions, user, menu, signOut, theme, accounts, locale }: TopbarProps) {
   const labels = useLabels();
   const { mini, toggleMini, openNav, navOpen, navId } = useFrame();
   useSearchShortcut(search?.onOpen);
@@ -105,6 +115,15 @@ export function Topbar({ left, search, alert, right, actions, user, menu, signOu
         )}
         {alert}
         {right}
+        {locale && locale.options.length > 1 && (
+          <Segmented
+            label={locale.label ?? labels.language}
+            value={locale.value}
+            options={locale.options}
+            onChange={locale.onChange}
+            className="shrink-0 max-md:hidden admin:bg-frame-ctl admin:[&_button[aria-selected=false]]:text-frame-ink-2 admin:[&_button[aria-selected=false]]:hover:text-frame-ink"
+          />
+        )}
         {theme && (
           <IconButton
             label={theme.mode === "dark" ? labels.themeToLight : labels.themeToDark}
@@ -115,7 +134,7 @@ export function Topbar({ left, search, alert, right, actions, user, menu, signOu
           </IconButton>
         )}
         {actions}
-        <AccountMenu user={user} menu={menu} signOut={signOut} theme={theme} accounts={accounts} />
+        <AccountMenu user={user} menu={menu} signOut={signOut} theme={theme} accounts={accounts} locale={locale} />
       </div>
     </header>
   );

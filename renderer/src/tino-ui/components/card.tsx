@@ -1,6 +1,6 @@
-// tino-ui 2.11.3 (424e9ec). Không sửa tay: chạy sync
+// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
 import { ChevronRight } from "lucide-react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useTinoLink } from "../context/tino-ui-provider";
 import { DUO, DuoIcon, type DuoIconName } from "../icons/duo-icon";
 import { IconTile } from "./tile";
@@ -118,21 +118,21 @@ export interface KpiProps {
   className?: string;
 }
 
-/** Thẻ số liệu: ô icon 36, nhãn 12.5, giá trị 21/650 tabular-nums và dòng chip/ghi chú. */
+/** Thẻ số liệu: ô icon 36, nhãn 12.5, giá trị co cỡ theo bề rộng thẻ (tối đa 21/650 tabular-nums) và dòng chip/ghi chú. */
 export function Kpi({ label, value, icon, hue, chip, tone = "off", note, href, className }: KpiProps) {
   const { Link } = useTinoLink();
   const cls = cx(
-    "flex min-w-0 flex-col justify-between gap-2.5 rounded-card bg-panel p-5 shadow-card transition-transform duration-200 hover:-translate-y-0.5 max-sm:p-4",
+    "@container/kpi flex min-w-0 flex-col justify-between gap-2.5 rounded-card bg-panel p-5 shadow-card transition-transform duration-200 hover:-translate-y-0.5 max-sm:p-4",
     href && FOCUS_RING,
     className,
   );
   const content = (
     <>
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 flex-col items-start gap-2 @min-[168px]/kpi:flex-row @min-[168px]/kpi:items-center @min-[168px]/kpi:gap-3">
         <IconTile icon={icon} hue={hue} />
-        <div className="min-w-0 flex-1">
+        <div className="w-full min-w-0 @min-[168px]/kpi:w-auto @min-[168px]/kpi:flex-1">
           <p className="break-words text-[12.5px] leading-snug font-medium text-ink-3 max-md:text-xs">{label}</p>
-          <p className="text-[21px] leading-tight font-[650] tracking-[-0.03em] whitespace-nowrap tabular-nums">
+          <p className="text-[clamp(15px,13cqi,21px)] leading-tight font-[650] tracking-[-0.03em] whitespace-nowrap tabular-nums">
             {value}
           </p>
         </div>
@@ -158,10 +158,24 @@ export function Kpi({ label, value, icon, hue, chip, tone = "off", note, href, c
 
 export interface KpiGridProps {
   children: ReactNode;
+  /** (2.12.0) Bề rộng tối thiểu mỗi cột (px hoặc chuỗi CSS, VD 220 hoặc "14rem"). Khi truyền, lưới tự chia cột
+   *  bằng auto-fit thay vì cố định 4/2 cột. */
+  minColumnWidth?: number | string;
   className?: string;
 }
 
-/** Lưới 4 thẻ số (2 cột từ 900px trở xuống). */
-export function KpiGrid({ children, className }: KpiGridProps) {
+/** Lưới 4 thẻ số (2 cột từ 900px trở xuống), hoặc tự chia cột theo `minColumnWidth`. */
+export function KpiGrid({ children, minColumnWidth, className }: KpiGridProps) {
+  if (minColumnWidth !== undefined) {
+    const minWidth = typeof minColumnWidth === "number" ? `${minColumnWidth}px` : minColumnWidth;
+    return (
+      <div
+        style={{ "--kpi-min": minWidth } as CSSProperties}
+        className={cx("grid grid-cols-[repeat(auto-fit,minmax(min(100%,var(--kpi-min)),1fr))] gap-4", className)}
+      >
+        {children}
+      </div>
+    );
+  }
   return <div className={cx("grid grid-cols-4 gap-4 max-[900px]:grid-cols-2", className)}>{children}</div>;
 }

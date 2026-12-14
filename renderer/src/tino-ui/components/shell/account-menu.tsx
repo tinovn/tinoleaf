@@ -1,4 +1,4 @@
-// tino-ui 2.11.3 (424e9ec). Không sửa tay: chạy sync
+// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
 // Nút avatar + menu tài khoản ở cuối thanh trên. Esc hoặc bấm ra ngoài thì đóng, trả focus về nút.
 // 2.4.0: bàn phím (mũi tên lên/xuống vòng, Home/End, focus mục đầu khi mở) đi qua mọi mục menuitem, menuitemradio,
 // menuitemcheckbox đang hiện và không bị khoá; chọn menuitem/menuitemradio thì đóng. `theme`: dòng đổi giao diện sáng/tối
@@ -46,6 +46,15 @@ export interface TopbarAccounts {
   onChange: (value: string) => void;
 }
 
+/** (2.12.0) Chọn ngôn ngữ: Segmented trên thanh trên từ 768 px và nhóm menuitemradio trong AccountMenu dưới 768 px. */
+export interface TopbarLocale {
+  /** Nhãn nhóm cho trình đọc màn hình và tiêu đề nhỏ trong menu; mặc định dùng `labels.language`. */
+  label?: string;
+  value: string;
+  options: Array<[string, string]>;
+  onChange: (value: string) => void;
+}
+
 export interface AccountMenuProps {
   user: TopbarUser;
   /** Các mục menu: thẻ role="menuitem", hoặc nhóm role="menuitemradio"/"menuitemcheckbox" (VD chọn ngôn ngữ). */
@@ -55,6 +64,8 @@ export interface AccountMenuProps {
   theme?: TopbarTheme;
   /** (2.10.0) Đổi tài khoản cho người thuộc nhiều tài khoản; chỉ có 1 tài khoản thì tự ẩn danh sách. */
   accounts?: TopbarAccounts;
+  /** (2.12.0) Chọn ngôn ngữ bằng menuitemradio trong menu, chỉ hiện dưới 768 px (từ 768 px ở trên Topbar). */
+  locale?: TopbarLocale;
 }
 
 /** Các mục nhận phím của menu: đang hiện (bỏ dòng chỉ dành cho khổ khác) và không bị khoá. */
@@ -83,7 +94,7 @@ const ROW = "flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left tex
 
 const ITEM = "mt-1.5 flex h-[42px] w-full items-center gap-3 border-t border-line px-2.5 text-sm font-medium text-ink-2 hover:text-bad";
 
-export function AccountMenu({ user, menu, signOut, theme, accounts }: AccountMenuProps) {
+export function AccountMenu({ user, menu, signOut, theme, accounts, locale }: AccountMenuProps) {
   const labels = useLabels();
   const { Link } = useTinoLink();
   const [open, setOpen] = useState(false);
@@ -120,6 +131,7 @@ export function AccountMenu({ user, menu, signOut, theme, accounts }: AccountMen
   };
 
   const accountGroup = accounts && accounts.options.length > 1 ? accounts : null;
+  const localeGroup = locale && locale.options.length > 1 ? locale : null;
   const triggerTitle = user.roles ? `${user.name} · ${user.roles}` : user.name;
 
   return (
@@ -210,6 +222,43 @@ export function AccountMenu({ user, menu, signOut, theme, accounts }: AccountMen
                     <span className="min-w-0 flex-1 leading-tight">
                       <span className="block truncate">{acc.label}</span>
                       {acc.note && <span className="block truncate text-xs font-normal text-ink-3">{acc.note}</span>}
+                    </span>
+                    <Check aria-hidden="true" className={cx("size-4 shrink-0 text-brand-ink", !active && "opacity-0")} strokeWidth={2.2} />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {localeGroup && (
+            <div
+              role="group"
+              aria-label={localeGroup.label ?? labels.language}
+              className={cx(
+                "flex flex-col md:hidden",
+                theme && !accountGroup && "mt-1.5 border-t border-line pt-1.5",
+                Boolean(menu) && "mb-1.5 border-b border-line pb-1.5",
+              )}
+            >
+              <span className="px-2.5 pt-1 pb-1 text-[11px] font-bold tracking-[0.07em] text-ink-3 uppercase">
+                {localeGroup.label ?? labels.language}
+              </span>
+              {localeGroup.options.map(([v, name]) => {
+                const active = v === localeGroup.value;
+                return (
+                  <button
+                    key={v}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={active}
+                    onClick={() => localeGroup.onChange(v)}
+                    className={cx(
+                      "flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm transition-colors",
+                      active ? "bg-brand-50 font-semibold text-ink" : "font-medium text-ink-2 hover:bg-panel-2 hover:text-ink",
+                      FOCUS_RING,
+                    )}
+                  >
+                    <span lang={v} className="min-w-0 flex-1 truncate">
+                      {name}
                     </span>
                     <Check aria-hidden="true" className={cx("size-4 shrink-0 text-brand-ink", !active && "opacity-0")} strokeWidth={2.2} />
                   </button>

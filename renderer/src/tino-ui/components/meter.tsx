@@ -1,9 +1,21 @@
-// tino-ui 2.11.3 (424e9ec). Không sửa tay: chạy sync
+// tino-ui 2.12.0 (b5a9cca). Không sửa tay: chạy sync
 import type { ReactNode } from "react";
 import { useLabels } from "../context/tino-ui-provider";
-import { cx } from "./utils";
+import { cx, type Tone } from "./utils";
 
-const barColor = (p: number): string => (p >= 90 ? "bg-bad-dot" : p >= 80 ? "bg-warn-bar" : "bg-brand");
+const TONE_BAR: Record<Tone, string> = {
+  ok: "bg-brand",
+  warn: "bg-warn-bar",
+  bad: "bg-bad-dot",
+  info: "bg-info",
+  off: "bg-off",
+};
+
+function barColor(p: number, invert?: boolean, tone?: Tone): string {
+  if (tone) return TONE_BAR[tone];
+  if (invert) return p <= 10 ? "bg-bad-dot" : p <= 20 ? "bg-warn-bar" : "bg-brand";
+  return p >= 90 ? "bg-bad-dot" : p >= 80 ? "bg-warn-bar" : "bg-brand";
+}
 
 export interface MeterProps {
   label?: string;
@@ -11,11 +23,15 @@ export interface MeterProps {
   ariaLabel?: string;
   value?: ReactNode;
   pct: number;
+  /** (2.12.0) Đảo ngưỡng màu cho nghĩa "đầy là tốt" (VD tồn kho): ≤ 10% đỏ, ≤ 20% hổ phách, > 20% xanh. */
+  invert?: boolean;
+  /** (2.12.0) Chỉ định cố định sắc thái màu thanh, ưu tiên hơn ngưỡng tự động và `invert`. */
+  tone?: Tone;
   className?: string;
 }
 
-/** Thanh tiến độ %: từ 80% đổi warn-bar, từ 90% đổi bad-dot. */
-export function Meter({ label, ariaLabel, value, pct, className }: MeterProps) {
+/** Thanh tiến độ %: mặc định từ 80% đổi warn-bar, từ 90% đổi bad-dot; bật `invert` cho nghĩa "đầy là tốt" hoặc cố định `tone`. */
+export function Meter({ label, ariaLabel, value, pct, invert, tone, className }: MeterProps) {
   const clamped = Math.min(100, Math.max(0, pct));
   return (
     <div className={cx("grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 text-[13.5px]", className)}>
@@ -30,7 +46,7 @@ export function Meter({ label, ariaLabel, value, pct, className }: MeterProps) {
         className="col-span-full h-1.5 overflow-hidden rounded-full bg-panel-3"
       >
         <i
-          className={cx("block h-full rounded-[inherit]", barColor(pct))}
+          className={cx("block h-full rounded-[inherit]", barColor(pct, invert, tone))}
           style={{ width: `${Math.min(100, Math.max(2, pct))}%` }}
         />
       </span>
