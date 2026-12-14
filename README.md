@@ -18,7 +18,16 @@ Version `0.1.0`. This repository is private and the crates are not published on 
 
 ## Support matrix
 
-<!-- lead: support matrix -->
+| | Supported in 0.1.0 | Tested |
+|---|---|---|
+| `laravel-rust` | `>= 0.3.0, < 0.4` | 0.3.0 |
+| Rust | `>= 1.99`, edition 2024 | 1.99.1 |
+| SQLite | yes, with accent-insensitive search | every CI run (`examples/shop` and the crate tests) |
+| PostgreSQL | not tested; search is case-insensitive but keeps Vietnamese marks (the app logs a warning at boot) | planned for 0.2.0 |
+| MySQL | not supported | — |
+| Browsers | evergreen browsers with ES2022 modules | Chromium in the renderer end-to-end tests |
+| Panel languages | Vietnamese (default), English | both |
+| Money | VND by default; any ISO 4217 currency stored as an integer in its smallest unit | VND |
 
 ## Getting started
 
@@ -119,7 +128,16 @@ See [`examples/shop`](examples/shop) for the complete sample application, includ
 
 ## Security
 
-<!-- lead: security -->
+Tinoleaf denies by default and keeps every decision on the server; the renderer only draws what it receives.
+
+- **Permissions.** Every resource implements five checks (`can_view_any`, `can_view`, `can_create`, `can_update`, `can_delete`) with no permissive default, and generated policies return `false` until you edit them. The panel itself is gated by `access(..)` and `login_guard(..)` on every request, so locking an account also shuts its open sessions.
+- **Row scoping.** `query(user)` is applied to every read and write, including lookups by key (`404` outside the scope), bulk delete, widget numbers, relationship titles and option lists (through the target resource's `query(user)` and `can_view_any`). Permission is checked before data is read or input is validated.
+- **What leaves the server.** Rows contain only the declared columns plus `_can` flags; writes go through typed `CreateInput` / `UpdateInput` structs, so undeclared fields cannot be mass-assigned. Errors never carry SQL: a failing widget returns a generic `500` and is reported through `laravel::report`.
+- **Sign-in.** `POST _login` takes an attempt from both an IP limit (20 per 15 minutes, IPv6 by `/64`) and an account limit (5 per 15 minutes) before checking the password, checks `access` and `login_guard` before keeping a session, answers every failure with the same `422`, and rotates the session id on success. Counters live in the app's default cache: use a shared store (`database`, `redis`) when the app runs several processes.
+- **Requests.** Sort, filter and search names must be declared on the table; values are always bound; `LIKE` wildcards are escaped; `q` is capped at 100 characters, bulk actions at 100 ids, `per_page` at 10/25/50/100. CSRF is the framework's middleware, unchanged.
+- **Headers.** Every response under the panel path, including framework errors, carries a `self`-only Content-Security-Policy with `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin` and `Cache-Control: no-store`.
+
+The full request rules are in [`schema/v1/http-contract.md`](schema/v1/http-contract.md); accepted limitations are listed in [`CHANGELOG.md`](CHANGELOG.md). Report a vulnerability privately to the maintainers, not in a public issue.
 
 ## Repository layout
 
