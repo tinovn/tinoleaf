@@ -83,7 +83,7 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 
 The same rules as the Rust version (see the root README and `schema/v1/http-contract.md`): sign-in through `auth.Validate` then the panel's `Access` and `LoginGuard`, one uniform `422` for every refusal, throttling before the password is checked (account and IP 5 per 15 minutes, account 50 per hour, IP 20 per 15 minutes with IPv6 `/64`), permission before validation (`403` before `422`), `Query(user)` on every load, selected relationships checked against the target resource's `Query`, writes that leave the scope rolled back, and the security headers on every panel response.
 
-Differences from Rust that users can notice: the framework's CSRF cookie is encrypted, so the renderer takes the token from the page's boot data; policies are `auth.Ability[U]` functions (`auth.Allow(user.IsAdmin)`).
+Differences from Rust that users can notice: Laravel Go encrypts the `XSRF-TOKEN` cookie (the renderer copies it unchanged into `X-XSRF-TOKEN` and the framework checks it, as `schema/v1/http-contract.md` §3 says); policies are `auth.Ability[U]` functions (`auth.Allow(user.IsAdmin)`).
 
 ## Development
 
