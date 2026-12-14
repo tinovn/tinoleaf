@@ -1,10 +1,40 @@
 //! Tinoleaf: admin panels for Laravel for Rust.
 //!
 //! The server describes each page as schema v1 JSON (`schema/v1/tinoleaf.schema.json`, the same for every
-//! server language) and a renderer crate such as `tinoleaf-react` draws it in the browser.
+//! server language) and a renderer crate such as `tinoleaf-react` draws it in the browser. A panel lists
+//! resources; each resource declares its table and form with builders that take typed model columns
+//! (`TextColumn::make(Product::name)`), so a typo fails `cargo build`.
 
+mod action;
+mod column;
+mod field;
+mod filter;
+mod form;
+mod label;
+mod panel;
+mod panel_check;
 pub mod renderer;
+mod resource;
 pub mod schema;
+mod table;
+pub mod value;
 
+pub use action::{BulkDeleteAction, DeleteAction, EditAction};
+pub use column::{TableColumn, TextColumn};
+pub use field::{FormField, TextInput};
+pub use filter::TableFilter;
+pub use form::{Form, Section};
+pub use panel::Panel;
+pub use panel_check::PanelError;
 pub use renderer::Renderer;
+pub use resource::Resource;
 pub use schema::SCHEMA_VERSION;
+pub use table::Table;
+
+/// `use tinoleaf::prelude::*;` in a resource file.
+pub mod prelude {
+    pub use crate::schema::{Breakpoint, Color, Icon, Locale, SortDirection};
+    pub use crate::{
+        BulkDeleteAction, DeleteAction, EditAction, Form, Panel, Resource, Section, Table, TextColumn, TextInput,
+    };
+}
