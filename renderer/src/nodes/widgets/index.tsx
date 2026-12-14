@@ -1,8 +1,17 @@
-// Dashboard widget by type. Temporary: every widget shows as unsupported until stats and table land (P4 agy).
-import type { UnknownNode, Widget } from "../../schema";
+// Dashboard widget by type. A type this renderer does not know (sent by a newer server) is a grey box and loads
+// nothing (http-contract.md §1).
+import { isKnownWidget, type UnknownNode, type Widget } from "../../schema";
 import { UnsupportedNode } from "../unsupported-node";
+import { StatsWidget } from "./stats-widget";
+import { TableWidget } from "./table-widget";
 import type { WidgetContext } from "./widget-props";
 
-export function WidgetNode({ widget }: { widget: Widget | UnknownNode; ctx: WidgetContext }) {
-  return <UnsupportedNode type={String(widget.type)} where="widget" />;
+export function WidgetNode({ widget, ctx }: { widget: Widget | UnknownNode; ctx: WidgetContext }) {
+  if (!isKnownWidget(widget)) return <UnsupportedNode type={String(widget.type)} where="widget" />;
+  switch (widget.type) {
+    case "stats":
+      return <StatsWidget widget={widget} ctx={ctx} />;
+    case "table":
+      return <TableWidget widget={widget} ctx={ctx} />;
+  }
 }
