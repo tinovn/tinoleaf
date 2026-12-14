@@ -1,0 +1,128 @@
+package tinoleaf
+
+import "github.com/tinovn/tinoleaf/go/schema"
+
+// columnBase holds the options shared by every table column builder.
+type columnBase struct {
+	def       columnDef
+	label     string
+	hasLabel  bool
+	hideBelow schema.Breakpoint
+}
+
+func newColumnBase(field any) columnBase {
+	return columnBase{
+		def: columnDef{ref: refOf(field)},
+	}
+}
+
+func (b *columnBase) columnDef() *columnDef { return &b.def }
+
+func (b *columnBase) setLabel(label string) {
+	b.label = label
+	b.hasLabel = true
+}
+
+func (b *columnBase) setSortable() { b.def.sortable = true }
+
+func (b *columnBase) setHideBelow(breakpoint schema.Breakpoint) { b.hideBelow = breakpoint }
+
+func (b *columnBase) resolvedLabel(fallback string) string {
+	return resolveLabel(b.label, b.hasLabel, fallback)
+}
+
+func resolveLabel(custom string, hasCustom bool, fallback string) string {
+	if hasCustom {
+		return custom
+	}
+	return fallback
+}
+
+func cloneIntPtr(p *int) *int {
+	if p == nil {
+		return nil
+	}
+	v := *p
+	return &v
+}
+
+// TextColumn displays a model field as text: NewTextColumn(&p.Name).
+type TextColumn struct {
+	columnBase
+	mono     bool
+	copyable bool
+}
+
+// NewTextColumn returns a text column for field, a pointer into the model prototype such as &p.Name.
+// It panics when field is nil.
+func NewTextColumn[T any](field *T) *TextColumn {
+	c := &TextColumn{columnBase: newColumnBase(field)}
+	c.def.build = func(n nodeName) schema.Column {
+		desc := ""
+		if c.def.description.valid() {
+			desc = n.Description
+		}
+		return schema.TextColumn{
+			Name:        n.Name,
+			Label:       c.resolvedLabel(n.Label),
+			Sortable:    c.def.sortable,
+			Searchable:  c.def.searchable,
+			HideBelow:   c.hideBelow,
+			Description: desc,
+			Mono:        c.mono,
+			Copyable:    c.copyable,
+		}
+	}
+	return c
+}
+
+// Label sets the column header label. Default: derived from the column name (category_id -> "Category").
+func (c *TextColumn) Label(label string) *TextColumn {
+	c.setLabel(label)
+	return c
+}
+
+// Sortable lets the user sort rows by this column.
+func (c *TextColumn) Sortable() *TextColumn {
+	c.setSortable()
+	return c
+}
+
+// Searchable includes this column in the table's search box, ignoring accents and case.
+func (c *TextColumn) Searchable() *TextColumn {
+	c.def.searchable = true
+	return c
+}
+
+// HideBelow hides the column on viewports narrower than breakpoint.
+func (c *TextColumn) HideBelow(breakpoint schema.Breakpoint) *TextColumn {
+	c.setHideBelow(breakpoint)
+	return c
+}
+
+// Description shows another field of the same row as a second line under the primary value, such as SKU
+// under the product name. It panics when field is nil or not a pointer.
+func (c *TextColumn) Description(field any) *TextColumn {
+	c.def.description = refOf(field)
+	return c
+}
+
+// Mono renders the value in a monospace font, for codes such as SKUs.
+func (c *TextColumn) Mono() *TextColumn {
+	c.mono = true
+	return c
+}
+
+// Copyable adds a copy button beside the cell value.
+func (c *TextColumn) Copyable() *TextColumn {
+	c.copyable = true
+	return c
+}
+
+// Relationship displays the title field of the related record instead of the foreign key:
+// NewTextColumn(&p.CategoryID).Relationship(func(c *Category) *string { return &c.Name }).
+// The related model must have a resource in the panel.
+func (c *TextColumn) Relationship[R any, V any](title func(target *R) *V) *TextColumn {
+	c.def.relation = belongsTo(title)
+	return c
+}
