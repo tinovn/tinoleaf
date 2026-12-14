@@ -2,9 +2,14 @@ package migrations
 
 import "go.laravel.com/db"
 
+// All lists the application's migrations, which migrate runs in name order.
 var All = []db.Migration{
 	{Name: "0001_01_01_000000_create_users_table", Run: createUsersTable},
 	{Name: "0001_01_01_000001_create_sessions_table", Run: createSessionsTable},
 	{Name: "0001_01_01_000002_create_cache_table", Run: createCacheTable},
 	{Name: "0001_01_01_000003_create_jobs_table", Run: createJobsTable},
+	{Name: "2026_12_14_000001_create_categories_table", Run: createCategoriesTable},
+	{Name: "2026_12_14_000002_create_products_table", Run: createProductsTable},
+	{Name: "2026_12_14_000003_create_customers_table", Run: createCustomersTable},
+	{Name: "2026_12_14_000004_create_orders_table", Run: createOrdersTable},
 }
