@@ -1,0 +1,649 @@
+//! Column, filter and field builders: default labels come from the column name, every option adds only its
+//! own key, and whole tables and forms equal the schema v1 fixtures.
+
+use laravel::db::Builder;
+use laravel::model::{Model, model};
+use laravel::time::Timestamp;
+use laravel::time::civil::Date;
+use serde_json::{Value, json};
+use tinoleaf::prelude::*;
+use tinoleaf::{FormField, TableColumn, TableFilter};
+
+#[model]
+pub struct Category {
+    pub id: u64,
+    pub name: String,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct Product {
+    pub id: u64,
+    pub name: String,
+    pub sku: String,
+    pub category_id: u64,
+    pub description: Option<String>,
+    pub price: i64,
+    pub compare_at_price: Option<i64>,
+    pub stock: i64,
+    pub visible: bool,
+    pub published_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+/// One column of each kind, as `page.all-kinds.json` needs.
+#[model]
+pub struct Item {
+    pub id: u64,
+    pub title: String,
+    pub subtitle: String,
+    pub weight: f64,
+    pub amount: i64,
+    pub state: String,
+    pub enabled: bool,
+    pub due_on: Date,
+    pub owner_id: u64,
+    pub notes: String,
+    pub starts_at: Timestamp,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct Owner {
+    pub id: u64,
+    pub name: String,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+pub struct Staff {
+    pub is_admin: bool,
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct NameInput {
+    #[validate(required)]
+    pub name: String,
+}
+
+fn not_called<T>() -> laravel::Result<T> {
+    Err(laravel::abort_with(501, "not called in this test"))
+}
+
+macro_rules! resource {
+    ($resource:ident, $model:ident, $slug:literal, $table:expr, $form:expr) => {
+        pub struct $resource;
+
+        impl Resource for $resource {
+            type Model = $model;
+            type User = Staff;
+            type CreateInput = NameInput;
+            type UpdateInput = NameInput;
+            const SLUG: &'static str = $slug;
+            const ICON: Icon = Icon::Cube;
+
+            fn label() -> &'static str {
+                "mục"
+            }
+            fn plural_label() -> &'static str {
+                "Mục"
+            }
+            fn table(table: Table<$model>) -> Table<$model> {
+                $table(table)
+            }
+            fn form(form: Form<$model>) -> Form<$model> {
+                $form(form)
+            }
+            fn query(_user: &Staff) -> Builder<$model> {
+                $model::query()
+            }
+            fn can_view_any(user: &Staff) -> bool {
+                user.is_admin
+            }
+            fn can_view(user: &Staff, _record: &$model) -> bool {
+                user.is_admin
+            }
+            fn can_create(user: &Staff) -> bool {
+                user.is_admin
+            }
+            fn can_update(user: &Staff, _record: &$model) -> bool {
+                user.is_admin
+            }
+            fn can_delete(user: &Staff, _record: &$model) -> bool {
+                user.is_admin
+            }
+            async fn create(_input: NameInput) -> laravel::Result<$model> {
+                not_called()
+            }
+            async fn update(_record: $model, _input: NameInput) -> laravel::Result<$model> {
+                not_called()
+            }
+            async fn delete(_record: $model) -> laravel::Result<()> {
+                not_called()
+            }
+        }
+    };
+}
+
+resource!(
+    FilterOptionsLast,
+    Item,
+    "filter-options-last",
+    |t: Table<Item>| t.filter(
+        SelectFilter::make(Item::owner_id)
+            .relationship(Owner::name)
+            .options([("1", "An")])
+    ),
+    |f| f
+);
+resource!(
+    FilterRelationLast,
+    Item,
+    "filter-relation-last",
+    |t: Table<Item>| t.filter(
+        SelectFilter::make(Item::owner_id)
+            .options([("1", "An")])
+            .relationship(Owner::name)
+    ),
+    |f| f
+);
+
+resource!(SelectOptionsLast, Item, "select-options-last", |t| t, |f: Form<
+    Item,
+>| f.field(
+    Select::make(Item::owner_id)
+        .relationship(Owner::name)
+        .options([("1", "An")])
+));
+resource!(SelectRelationLast, Item, "select-relation-last", |t| t, |f: Form<
+    Item,
+>| f.field(
+    Select::make(Item::owner_id)
+        .options([("1", "An")])
+        .relationship(Owner::name)
+));
+
+fn admin(user: &Staff) -> bool {
+    user.is_admin
+}
+
+/// `check()` of a panel holding only resource `R`: a relationship left in `R` fails, as `Owner` has no
+/// resource there.
+fn check_alone<R: Resource<User = Staff>>() -> Result<(), String> {
+    Panel::make("admin")
+        .access(admin)
+        .resource::<R>()
+        .check()
+        .map_err(|error| error.to_string())
+}
+
+fn fixture(name: &str) -> Value {
+    let path = format!("{}/../../schema/v1/fixtures/{name}.json", env!("CARGO_MANIFEST_DIR"));
+    serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap()
+}
+
+fn to_value<T: serde::Serialize>(value: &T) -> Value {
+    serde_json::to_value(value).unwrap()
+}
+
+fn column<M: Model>(column: impl Into<TableColumn<M>>) -> Value {
+    to_value(&Table::new().column(column).schema().columns[0])
+}
+
+fn filter<M: Model>(filter: impl Into<TableFilter<M>>) -> Value {
+    to_value(&Table::new().filter(filter).schema().filters[0])
+}
+
+fn field<M: Model>(field: impl Into<FormField<M>>) -> Value {
+    to_value(&Form::new().field(field).schema().sections[0].fields[0])
+}
+
+#[test]
+fn new_columns_take_their_label_from_the_column_name() {
+    assert_eq!(
+        column(NumberColumn::make(Product::stock)),
+        json!({"type": "number", "name": "stock", "label": "Stock"})
+    );
+    assert_eq!(
+        column(MoneyColumn::make(Product::compare_at_price)),
+        json!({"type": "money", "name": "compare_at_price", "label": "Compare at price", "currency": "VND"})
+    );
+    assert_eq!(
+        column(BadgeColumn::make(Product::category_id)),
+        json!({"type": "badge", "name": "category_id", "label": "Category", "options": []})
+    );
+    assert_eq!(
+        column(ToggleColumn::make(Product::visible)),
+        json!({"type": "toggle", "name": "visible", "label": "Visible"})
+    );
+    assert_eq!(
+        column(DateColumn::make(Product::published_at)),
+        json!({"type": "date", "name": "published_at", "label": "Published at", "format": "datetime"})
+    );
+    assert_eq!(
+        column(DateColumn::make(Item::due_on)),
+        json!({"type": "date", "name": "due_on", "label": "Due on", "format": "date"})
+    );
+}
+
+#[test]
+fn each_column_option_adds_only_its_own_key() {
+    let stock = || NumberColumn::make(Product::stock);
+    assert_eq!(
+        column(stock().decimals(1)),
+        json!({"type": "number", "name": "stock", "label": "Stock", "decimals": 1})
+    );
+    assert_eq!(
+        column(stock().suffix("cái")),
+        json!({"type": "number", "name": "stock", "label": "Stock", "suffix": "cái"})
+    );
+    let price = || MoneyColumn::make(Product::price);
+    assert_eq!(
+        column(price().currency("USD")),
+        json!({"type": "money", "name": "price", "label": "Price", "currency": "USD"})
+    );
+    assert_eq!(
+        column(price().decimals(2)),
+        json!({"type": "money", "name": "price", "label": "Price", "currency": "VND", "decimals": 2})
+    );
+    assert_eq!(
+        column(
+            BadgeColumn::make(Item::state)
+                .option("on", "Bật", Color::Success)
+                .option("off", "Tắt", Color::Neutral)
+        ),
+        json!({"type": "badge", "name": "state", "label": "State", "options": [
+            {"value": "on", "label": "Bật", "color": "success"},
+            {"value": "off", "label": "Tắt", "color": "neutral"}
+        ]})
+    );
+    assert_eq!(
+        column(
+            ToggleColumn::make(Product::visible)
+                .label("Hiện")
+                .sortable()
+                .hide_below(Breakpoint::Md)
+        ),
+        json!({"type": "toggle", "name": "visible", "label": "Hiện", "sortable": true, "hide_below": "md"})
+    );
+}
+
+#[test]
+fn per_page_is_left_to_the_server_until_set() {
+    assert_eq!(Table::<Product>::new().schema().per_page, None);
+    assert_eq!(Table::<Product>::new().per_page(50).schema().per_page, Some(50));
+}
+
+#[test]
+fn new_filters_take_their_label_from_the_column_name() {
+    let category = json!({"type": "select", "name": "category_id", "label": "Category"});
+    assert_eq!(filter(SelectFilter::make(Product::category_id)), category);
+    assert_eq!(
+        filter(SelectFilter::make(Product::category_id).relationship(Category::name)),
+        category
+    );
+    assert_eq!(
+        filter(TernaryFilter::make(Product::visible)),
+        json!({"type": "ternary", "name": "visible", "label": "Visible"})
+    );
+}
+
+#[test]
+fn each_filter_option_adds_only_its_own_key() {
+    let state = || SelectFilter::make(Item::state);
+    assert_eq!(
+        filter(state().label("Trạng thái")),
+        json!({"type": "select", "name": "state", "label": "Trạng thái"})
+    );
+    assert_eq!(
+        filter(state().options([("on", "Bật"), ("off", "Tắt")])),
+        json!({"type": "select", "name": "state", "label": "State", "options": [
+            {"value": "on", "label": "Bật"},
+            {"value": "off", "label": "Tắt"}
+        ]})
+    );
+    assert_eq!(
+        filter(state().searchable()),
+        json!({"type": "select", "name": "state", "label": "State", "searchable": true})
+    );
+    assert_eq!(
+        filter(state().chips()),
+        json!({"type": "select", "name": "state", "label": "State", "display": "chips"})
+    );
+    let visible = || TernaryFilter::make(Product::visible);
+    assert_eq!(
+        filter(visible().label("Hiện")),
+        json!({"type": "ternary", "name": "visible", "label": "Hiện"})
+    );
+    assert_eq!(
+        filter(visible().true_label("Đang hiện")),
+        json!({"type": "ternary", "name": "visible", "label": "Visible", "true_label": "Đang hiện"})
+    );
+    assert_eq!(
+        filter(visible().false_label("Đang ẩn")),
+        json!({"type": "ternary", "name": "visible", "label": "Visible", "false_label": "Đang ẩn"})
+    );
+}
+
+#[test]
+fn the_later_of_options_and_relationship_wins_in_a_select_filter() {
+    let owner = || SelectFilter::make(Item::owner_id);
+    assert_eq!(
+        filter(owner().options([("1", "An")]).relationship(Owner::name)),
+        json!({"type": "select", "name": "owner_id", "label": "Owner"})
+    );
+    assert_eq!(
+        filter(owner().relationship(Owner::name).options([("1", "An")])),
+        json!({"type": "select", "name": "owner_id", "label": "Owner", "options": [{"value": "1", "label": "An"}]})
+    );
+    assert_eq!(check_alone::<FilterOptionsLast>(), Ok(()));
+    let error = check_alone::<FilterRelationLast>().unwrap_err();
+    assert!(error.contains("relationship to `Owner` through `owner_id`"), "{error}");
+}
+
+#[test]
+fn new_fields_take_their_label_from_the_column_name() {
+    assert_eq!(
+        field(Textarea::make(Product::description)),
+        json!({"type": "textarea", "name": "description", "label": "Description"})
+    );
+    let category = json!({"type": "select", "name": "category_id", "label": "Category"});
+    assert_eq!(field(Select::make(Product::category_id)), category);
+    assert_eq!(
+        field(Select::make(Product::category_id).relationship(Category::name)),
+        category
+    );
+    assert_eq!(
+        field(Toggle::make(Product::visible)),
+        json!({"type": "toggle", "name": "visible", "label": "Visible"})
+    );
+    assert_eq!(
+        field(NumberInput::make(Product::stock)),
+        json!({"type": "number", "name": "stock", "label": "Stock"})
+    );
+    assert_eq!(
+        field(MoneyInput::make(Product::compare_at_price)),
+        json!({"type": "money", "name": "compare_at_price", "label": "Compare at price", "currency": "VND"})
+    );
+    assert_eq!(
+        field(DatePicker::make(Item::due_on)),
+        json!({"type": "date", "name": "due_on", "label": "Due on"})
+    );
+    assert_eq!(
+        field(DateTimePicker::make(Product::published_at)),
+        json!({"type": "datetime", "name": "published_at", "label": "Published at"})
+    );
+}
+
+#[test]
+fn each_field_option_adds_only_its_own_key() {
+    let notes = |key: &str, value: Value| {
+        let mut expected = json!({"type": "textarea", "name": "notes", "label": "Notes"});
+        expected[key] = value;
+        expected
+    };
+    let textarea = || Textarea::make(Item::notes);
+    assert_eq!(field(textarea().max_length(500)), notes("max_length", json!(500)));
+    assert_eq!(field(textarea().rows(3)), notes("rows", json!(3)));
+    assert_eq!(field(textarea().default("Ghi chú")), notes("default", json!("Ghi chú")));
+
+    let state = |key: &str, value: Value| {
+        let mut expected = json!({"type": "select", "name": "state", "label": "State"});
+        expected[key] = value;
+        expected
+    };
+    let select = || Select::make(Item::state);
+    assert_eq!(
+        field(select().options([("on", "Bật")])),
+        state("options", json!([{"value": "on", "label": "Bật"}]))
+    );
+    assert_eq!(field(select().searchable()), state("searchable", json!(true)));
+    assert_eq!(field(select().default("on")), state("default", json!("on")));
+
+    assert_eq!(
+        field(Toggle::make(Item::enabled).default(false)),
+        json!({"type": "toggle", "name": "enabled", "label": "Enabled", "default": false})
+    );
+
+    let weight = |key: &str, value: Value| {
+        let mut expected = json!({"type": "number", "name": "weight", "label": "Weight"});
+        expected[key] = value;
+        expected
+    };
+    let number = || NumberInput::make(Item::weight);
+    assert_eq!(field(number().min(0)), weight("min", json!(0)));
+    assert_eq!(field(number().max(99.5)), weight("max", json!(99.5)));
+    assert_eq!(field(number().step(0.5)), weight("step", json!(0.5)));
+    assert_eq!(field(number().suffix("kg")), weight("suffix", json!("kg")));
+    assert_eq!(field(number().default(1.0)), weight("default", json!(1)));
+
+    let amount = |key: &str, value: Value| {
+        let mut expected = json!({"type": "money", "name": "amount", "label": "Amount", "currency": "VND"});
+        expected[key] = value;
+        expected
+    };
+    let money = || MoneyInput::make(Item::amount);
+    assert_eq!(field(money().currency("USD")), amount("currency", json!("USD")));
+    assert_eq!(field(money().decimals(2)), amount("decimals", json!(2)));
+    assert_eq!(field(money().min(0)), amount("min", json!(0)));
+    assert_eq!(field(money().max(100_000)), amount("max", json!(100_000)));
+    assert_eq!(field(money().default(5_000)), amount("default", json!(5_000)));
+
+    assert_eq!(
+        field(
+            DatePicker::make(Item::due_on)
+                .label("Hạn")
+                .required()
+                .disabled()
+                .hint("Gợi ý")
+                .placeholder("dd/mm/yyyy")
+                .column_span_full()
+        ),
+        json!({
+            "type": "date", "name": "due_on", "label": "Hạn", "required": true, "disabled": true,
+            "hint": "Gợi ý", "placeholder": "dd/mm/yyyy", "span": "full"
+        })
+    );
+}
+
+#[test]
+fn the_later_of_options_and_relationship_wins_in_a_select_field() {
+    let owner = || Select::make(Item::owner_id);
+    assert_eq!(
+        field(owner().options([("1", "An")]).relationship(Owner::name)),
+        json!({"type": "select", "name": "owner_id", "label": "Owner"})
+    );
+    assert_eq!(
+        field(owner().relationship(Owner::name).options([("1", "An")])),
+        json!({"type": "select", "name": "owner_id", "label": "Owner", "options": [{"value": "1", "label": "An"}]})
+    );
+    assert_eq!(check_alone::<SelectOptionsLast>(), Ok(()));
+    let error = check_alone::<SelectRelationLast>().unwrap_err();
+    assert!(error.contains("relationship to `Owner` through `owner_id`"), "{error}");
+}
+
+#[test]
+fn the_product_table_equals_the_list_fixture() {
+    let table = Table::<Product>::new()
+        .column(
+            TextColumn::make(Product::name)
+                .label("Sản phẩm")
+                .description(Product::sku)
+                .sortable()
+                .searchable(),
+        )
+        .column(
+            TextColumn::make(Product::sku)
+                .label("Mã sản phẩm")
+                .mono()
+                .copyable()
+                .searchable()
+                .hide_below(Breakpoint::Lg),
+        )
+        .column(
+            TextColumn::make(Product::category_id)
+                .relationship(Category::name)
+                .label("Danh mục")
+                .hide_below(Breakpoint::Md),
+        )
+        .column(MoneyColumn::make(Product::price).label("Giá bán").sortable())
+        .column(
+            NumberColumn::make(Product::stock)
+                .label("Tồn kho")
+                .suffix("cái")
+                .sortable(),
+        )
+        .column(ToggleColumn::make(Product::visible).label("Hiện"))
+        .filter(
+            SelectFilter::make(Product::category_id)
+                .relationship(Category::name)
+                .label("Danh mục")
+                .searchable(),
+        )
+        .filter(
+            TernaryFilter::make(Product::visible)
+                .label("Hiện")
+                .true_label("Đang hiện")
+                .false_label("Đang ẩn"),
+        )
+        .action(EditAction)
+        .action(DeleteAction)
+        .bulk_action(BulkDeleteAction)
+        .default_sort(Product::name, SortDirection::Asc)
+        .empty_state("Chưa có sản phẩm", Some("Bấm Thêm sản phẩm để tạo sản phẩm đầu tiên."));
+    assert_eq!(to_value(&table.schema()), fixture("page.shop-products-list")["table"]);
+}
+
+#[test]
+fn the_product_form_equals_the_create_fixture() {
+    let form = Form::<Product>::new()
+        .columns(2)
+        .section(
+            Section::make("Thông tin")
+                .field(
+                    TextInput::make(Product::name)
+                        .label("Tên sản phẩm")
+                        .required()
+                        .max_length(120)
+                        .column_span_full(),
+                )
+                .field(
+                    TextInput::make(Product::sku)
+                        .label("Mã sản phẩm")
+                        .required()
+                        .max_length(32)
+                        .mono()
+                        .hint("Không trùng với sản phẩm khác."),
+                )
+                .field(
+                    Select::make(Product::category_id)
+                        .relationship(Category::name)
+                        .label("Danh mục")
+                        .required()
+                        .searchable(),
+                )
+                .field(
+                    Textarea::make(Product::description)
+                        .label("Mô tả")
+                        .max_length(2000)
+                        .rows(5)
+                        .column_span_full(),
+                ),
+        )
+        .section(
+            Section::make("Giá và kho")
+                .field(MoneyInput::make(Product::price).label("Giá bán").required().min(0))
+                .field(
+                    MoneyInput::make(Product::compare_at_price)
+                        .label("Giá so sánh")
+                        .min(0)
+                        .hint("Để trống nếu không giảm giá."),
+                )
+                .field(
+                    NumberInput::make(Product::stock)
+                        .label("Tồn kho")
+                        .required()
+                        .min(0)
+                        .step(1)
+                        .suffix("cái")
+                        .default(0),
+                ),
+        )
+        .section(
+            Section::make("Hiển thị")
+                .aside()
+                .field(Toggle::make(Product::visible).label("Hiện trên cửa hàng").default(true))
+                .field(DateTimePicker::make(Product::published_at).label("Mở bán từ")),
+        );
+    assert_eq!(to_value(&form.schema()), fixture("page.shop-products-create")["form"]);
+}
+
+#[test]
+fn every_kind_equals_the_all_kinds_fixture() {
+    let table = Table::<Item>::new()
+        .column(
+            TextColumn::make(Item::title)
+                .sortable()
+                .searchable()
+                .hide_below(Breakpoint::Md)
+                .description(Item::subtitle)
+                .mono()
+                .copyable(),
+        )
+        .column(NumberColumn::make(Item::weight).decimals(2).suffix("kg"))
+        .column(MoneyColumn::make(Item::amount).currency("USD").decimals(2))
+        .column(BadgeColumn::make(Item::state).option("on", "On", Color::Success))
+        .column(ToggleColumn::make(Item::enabled))
+        .column(DateColumn::make(Item::due_on).label("Due"))
+        .filter(
+            SelectFilter::make(Item::state)
+                .options([("on", "On"), ("off", "Off")])
+                .chips(),
+        )
+        .filter(SelectFilter::make(Item::owner_id).relationship(Owner::name))
+        .filter(TernaryFilter::make(Item::enabled))
+        .action(EditAction)
+        .action(DeleteAction)
+        .bulk_action(BulkDeleteAction)
+        .default_sort(Item::due_on, SortDirection::Desc)
+        .per_page(50)
+        .empty_state("No items", None);
+    let form = Form::<Item>::new().section(
+        Section::make("All fields")
+            .description("One of each.")
+            .field(
+                TextInput::make(Item::title)
+                    .required()
+                    .disabled()
+                    .hint("Hint")
+                    .placeholder("Placeholder")
+                    .column_span_full()
+                    .default("x")
+                    .email()
+                    .max_length(10)
+                    .mono()
+                    .suffix("@"),
+            )
+            .field(Textarea::make(Item::notes).max_length(500).rows(3))
+            .field(Select::make(Item::state).options([("on", "On")]).default("on"))
+            .field(Select::make(Item::owner_id).relationship(Owner::name).searchable())
+            .field(Toggle::make(Item::enabled).default(false))
+            .field(NumberInput::make(Item::weight).min(0).max(99.5).step(0.5).suffix("kg"))
+            .field(
+                MoneyInput::make(Item::amount)
+                    .currency("USD")
+                    .decimals(2)
+                    .min(0)
+                    .max(100_000),
+            )
+            .field(DatePicker::make(Item::due_on).label("Due"))
+            .field(DateTimePicker::make(Item::starts_at).label("Starts")),
+    );
+    let expected = fixture("page.all-kinds");
+    assert_eq!(to_value(&table.schema()), expected["table"]);
+    assert_eq!(to_value(&form.schema()), expected["form"]);
+}

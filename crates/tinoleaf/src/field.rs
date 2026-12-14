@@ -1,6 +1,20 @@
 //! Form fields. Each builder takes a typed column of the model, so a typo or a column of another model
 //! fails `cargo build`. `TextInput` is the pattern the other field builders follow.
 
+mod date;
+mod money;
+mod number;
+mod select;
+mod textarea;
+mod toggle;
+
+pub use date::{DatePicker, DateTimePicker};
+pub use money::MoneyInput;
+pub use number::NumberInput;
+pub use select::Select;
+pub use textarea::Textarea;
+pub use toggle::Toggle;
+
 use std::marker::PhantomData;
 
 use laravel::model::{Column, Model};
@@ -130,7 +144,6 @@ macro_rules! field_options {
         }
     };
 }
-#[allow(unused_imports, reason = "used by the builders added next to this one")]
 pub(crate) use field_options;
 
 /// A one-line text field: `TextInput::make(Product::name)`.
