@@ -25,11 +25,10 @@ const STATUSES: [(&str, &str, Color); 5] = [
 
 /// Cột trạng thái dạng nhãn màu.
 pub fn status_badge() -> BadgeColumn<Order> {
-    STATUSES
-        .iter()
-        .fold(BadgeColumn::make(Order::status).label("Trạng thái"), |column, (value, label, color)| {
-            column.option(*value, *label, *color)
-        })
+    STATUSES.iter().fold(
+        BadgeColumn::make(Order::status).label("Trạng thái"),
+        |column, (value, label, color)| column.option(*value, *label, *color),
+    )
 }
 
 fn status_choices() -> impl Iterator<Item = (&'static str, &'static str)> {
@@ -43,7 +42,7 @@ impl Resource for OrderResource {
     type UpdateInput = OrderUpdateInput;
 
     const SLUG: &'static str = "orders";
-    const ICON: Icon = Icon::Bars;
+    const ICON: Icon = Icon::Clipboard;
 
     fn label() -> &'static str {
         "đơn hàng"
@@ -55,8 +54,18 @@ impl Resource for OrderResource {
 
     fn table(table: Table<Order>) -> Table<Order> {
         table
-            .column(TextColumn::make(Order::code).label("Đơn").mono().searchable().sortable())
-            .column(TextColumn::make(Order::customer_id).label("Khách").relationship(Customer::name))
+            .column(
+                TextColumn::make(Order::code)
+                    .label("Đơn")
+                    .mono()
+                    .searchable()
+                    .sortable(),
+            )
+            .column(
+                TextColumn::make(Order::customer_id)
+                    .label("Khách")
+                    .relationship(Customer::name),
+            )
             .column(
                 NumberColumn::make(Order::items_count)
                     .label("Số món")
@@ -65,7 +74,11 @@ impl Resource for OrderResource {
             .column(MoneyColumn::make(Order::total).label("Tổng").sortable())
             .column(status_badge())
             .column(DateColumn::make(Order::placed_at).label("Lúc").sortable())
-            .filter(SelectFilter::make(Order::status).label("Trạng thái").options(status_choices()))
+            .filter(
+                SelectFilter::make(Order::status)
+                    .label("Trạng thái")
+                    .options(status_choices()),
+            )
             .default_sort(Order::placed_at, SortDirection::Desc)
             .action(EditAction)
             .action(DeleteAction)

@@ -45,15 +45,24 @@ impl Resource for CustomerResource {
     }
 
     fn table(table: Table<Customer>) -> Table<Customer> {
-        let tier = TIERS
-            .iter()
-            .fold(BadgeColumn::make(Customer::tier).label("Hạng"), |column, (value, label, color)| {
-                column.option(*value, *label, *color)
-            });
+        let tier = TIERS.iter().fold(
+            BadgeColumn::make(Customer::tier).label("Hạng"),
+            |column, (value, label, color)| column.option(*value, *label, *color),
+        );
         table
             .column(TextColumn::make(Customer::name).label("Khách").searchable().sortable())
-            .column(TextColumn::make(Customer::email).label("Email").searchable().hide_below(Breakpoint::Md))
-            .column(TextColumn::make(Customer::phone).label("Điện thoại").searchable().hide_below(Breakpoint::Lg))
+            .column(
+                TextColumn::make(Customer::email)
+                    .label("Email")
+                    .searchable()
+                    .hide_below(Breakpoint::Md),
+            )
+            .column(
+                TextColumn::make(Customer::phone)
+                    .label("Điện thoại")
+                    .searchable()
+                    .hide_below(Breakpoint::Lg),
+            )
             .column(tier)
             .filter(SelectFilter::make(Customer::tier).label("Hạng").options(tier_choices()))
             .default_sort(Customer::name, SortDirection::Asc)
@@ -66,7 +75,12 @@ impl Resource for CustomerResource {
         form.field(TextInput::make(Customer::name).label("Tên").required())
             .field(TextInput::make(Customer::email).label("Email").email().required())
             .field(TextInput::make(Customer::phone).label("Điện thoại").tel())
-            .field(Select::make(Customer::tier).label("Hạng").options(tier_choices()).required())
+            .field(
+                Select::make(Customer::tier)
+                    .label("Hạng")
+                    .options(tier_choices())
+                    .required(),
+            )
     }
 
     fn query(_user: &User) -> Builder<Customer> {

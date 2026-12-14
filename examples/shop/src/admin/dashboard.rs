@@ -15,10 +15,26 @@ const LOW_STOCK: i32 = 10;
 pub fn numbers() -> StatsWidget<User> {
     StatsWidget::make("so-lieu")
         .can_view(OrderResource::can_view_any)
-        .stat(Stat::money("Doanh thu tháng", revenue).icon(Icon::Coins))
-        .stat(Stat::number("Đơn hàng", orders).icon(Icon::Bars))
-        .stat(Stat::number("Khách mới", new_customers).icon(Icon::Users))
-        .stat(Stat::number("Sắp hết hàng", low_stock).icon(Icon::Cube))
+        .stat(
+            Stat::money("Doanh thu tháng", revenue)
+                .icon(Icon::Coins)
+                .color(Color::Success),
+        )
+        .stat(
+            Stat::number("Đơn hàng", orders)
+                .icon(Icon::Clipboard)
+                .color(Color::Info),
+        )
+        .stat(
+            Stat::number("Khách mới", new_customers)
+                .icon(Icon::Users)
+                .color(Color::Neutral),
+        )
+        .stat(
+            Stat::number("Sắp hết hàng", low_stock)
+                .icon(Icon::Cube)
+                .color(Color::Warning),
+        )
 }
 
 /// Năm đơn mới nhất, link "Tất cả" sang danh sách đơn.
@@ -27,7 +43,11 @@ pub fn latest_orders() -> TableWidget<OrderResource> {
         .title("Đơn mới nhất")
         .span(WidgetSpan::Main)
         .column(TextColumn::make(Order::code).label("Đơn").mono())
-        .column(TextColumn::make(Order::customer_id).label("Khách").relationship(Customer::name))
+        .column(
+            TextColumn::make(Order::customer_id)
+                .label("Khách")
+                .relationship(Customer::name),
+        )
         .column(MoneyColumn::make(Order::total).label("Tổng"))
         .column(status_badge())
         .column(DateColumn::make(Order::placed_at).label("Lúc"))
@@ -91,7 +111,11 @@ async fn low_stock(context: WidgetContext<User>) -> laravel::Result<StatValue> {
         .count()
         .await?;
     let value = StatValue::new(low).description(format!("{out} hết hẳn"));
-    Ok(if low > 0 { value.badge("Cần nhập", Color::Warning) } else { value })
+    Ok(if low > 0 {
+        value.badge("Cần nhập", Color::Warning)
+    } else {
+        value
+    })
 }
 // docs:end
 

@@ -1,0 +1,131 @@
+//! The dashboard numbers: this month against last month, in the panel's timezone (Asia/Ho_Chi_Minh).
+
+mod support;
+
+use app::models::{Customer, Order, OrderStatus, Product};
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use laravel::time::Timestamp;
+use laravel::time::civil;
+use serde_json::Value;
+use support::{admin, assert_schema, category};
+
+/// A time on the panel's clock.
+fn vn(month: i8, day: i8, hour: i8, minute: i8) -> Timestamp {
+    civil::date(2026, month, day)
+        .at(hour, minute, 0, 0)
+        .in_tz("Asia/Ho_Chi_Minh")
+        .unwrap()
+        .timestamp()
+}
+
+async fn order(code: &str, total: i64, status: OrderStatus, placed_at: Timestamp) {
+    create!(Order {
+        code,
+        customer_id: None::<u64>,
+        items_count: 1u32,
+        total,
+        status,
+        placed_at,
+    })
+    .await
+    .unwrap();
+}
+
+async fn customer(email: &str, created_at: Timestamp) {
+    create!(Customer {
+        name: email,
+        email,
+        tier: "regular",
+        created_at,
+        updated_at: created_at,
+    })
+    .await
+    .unwrap();
+}
+
+#[laravel::test]
+async fn the_numbers_compare_this_month_with_the_last(app: Application) {
+    app.travel_to(vn(12, 15, 10, 0));
+    // 00:30 on 1 December in Vietnam is still November in UTC: it counts for December.
+    order("1001", 200_000, OrderStatus::New, vn(12, 1, 0, 30)).await;
+    order("1002", 500_000, OrderStatus::Paid, vn(12, 3, 10, 0)).await;
+    order("1003", 300_000, OrderStatus::Cancel, vn(12, 5, 9, 0)).await;
+    order("1004", 350_000, OrderStatus::Paid, vn(11, 20, 15, 0)).await;
+    order("1005", 100_000, OrderStatus::Refund, vn(11, 30, 23, 30)).await;
+    customer("moi@example.vn", vn(12, 2, 8, 0)).await;
+    customer("cu1@example.vn", vn(11, 10, 8, 0)).await;
+    customer("cu2@example.vn", vn(11, 12, 8, 0)).await;
+    let cakes = category("Bánh kem", "banh-kem").await;
+    for (sku, stock) in [("BK-1", 3), ("BK-2", 0), ("BK-3", 10)] {
+        create!(Product {
+            category: &cakes,
+            name: sku,
+            sku,
+            price: 100_000i64,
+            stock,
+        })
+        .await
+        .unwrap();
+    }
+
+    let response = app
+        .get("/admin/_widgets/so-lieu")
+        .header("accept", "application/json")
+        .acting_as(&admin().await)
+        .await;
+    response.assert_status(200);
+    assert_schema("StatsData", &response);
+    let stats = response.json()["stats"].as_array().unwrap().clone();
+    let stat = |label: &str| -> Value { stats.iter().find(|stat| stat["label"] == label).unwrap().clone() };
+
+    // Cancelled and refunded orders bring no revenue: 200 000 + 500 000 against 350 000.
+    let revenue = stat("Doanh thu tháng");
+    assert_eq!(revenue["value"], 700_000);
+    assert_eq!(revenue["badge"]["label"], "+100,0%");
+    assert_eq!(revenue["badge"]["color"], "success");
+
+    let orders = stat("Đơn hàng");
+    assert_eq!(orders["value"], 3);
+    assert_eq!(orders["badge"]["label"], "+50,0%");
+    assert_eq!(orders["description"], "1 chờ xử lý");
+
+    let customers = stat("Khách mới");
+    assert_eq!(customers["value"], 1);
+    assert_eq!(customers["badge"]["label"], "-50,0%");
+    assert_eq!(customers["badge"]["color"], "danger");
+
+    let low = stat("Sắp hết hàng");
+    assert_eq!(low["value"], 2);
+    assert_eq!(low["description"], "1 hết hẳn");
+    assert_eq!(low["badge"]["label"], "Cần nhập");
+}
+
+#[laravel::test]
+async fn the_latest_orders_come_first(app: Application) {
+    for (code, day) in [
+        ("1001", 1),
+        ("1002", 2),
+        ("1003", 3),
+        ("1004", 4),
+        ("1005", 5),
+        ("1006", 6),
+    ] {
+        order(code, 100_000, OrderStatus::Paid, vn(12, day, 9, 0)).await;
+    }
+
+    let response = app
+        .get("/admin/_widgets/don-moi")
+        .header("accept", "application/json")
+        .acting_as(&admin().await)
+        .await;
+    response.assert_status(200);
+    assert_schema("TableWidgetData", &response);
+    let codes: Vec<String> = response.json()["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row["code"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(codes, ["1006", "1005", "1004", "1003", "1002"]);
+}

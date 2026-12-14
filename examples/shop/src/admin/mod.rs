@@ -20,5 +20,7 @@ pub fn panel() -> Panel<User> {
         .resource::<resources::ProductResource>()
         .resource::<resources::CustomerResource>()
         .resource::<resources::OrderResource>()
+        .widget(dashboard::numbers())
+        .widget(dashboard::latest_orders())
 }
 // docs:end
