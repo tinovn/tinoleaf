@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [go/v0.1.0] - 2026-12-14
+
+The Laravel Go version (`go/`, module `github.com/tinovn/tinoleaf/go`), same scope as `0.1.0`.
+
+### Added
+
+- Package `tinoleaf.New(panels...)` for `laravel.Options.Packages` on `go.laravel.com v0.3.0` (Go 1.27): panel routes under each panel's path, the renderer bundle under `/vendor/tinoleaf/` (`go/dist`, identical to `crates/tinoleaf-react/dist`, checked in CI), a boot check of the renderer's schema version, and `tinoleaf:install`, `make:tinoleaf-resource`.
+- Typed builders: `NewPanel[U]`, `Resource[M, U]` (required `Query` and five `auth.Ability` policies, `CreateWith` / `UpdateWith`, optional `Delete` and `NavigationBadge`), text, number, money, badge, toggle and date columns, select and ternary filters, text, textarea, select, toggle, number, money, date and date-time inputs, sections; field types are checked by generics at compile time and the panel is checked at boot with fix-it messages.
+- The same HTTP contract as Rust: `_login`, `_logout`, `_me`, `_schema`, `_rows`, `_records`, `_action/{resource}/bulk_delete`, `_options`, `_widgets`, with sign-in throttling before password checks, a uniform `422` for every sign-in refusal, permission before validation, `Query(user)` on every load, relationship values checked against the target resource, scope rollback on writes, and the security headers on every panel response.
+- Dashboard widgets: `NewStatsWidget` (number, money, percent; trend or badge chip) and `NewTableWidget` (latest records through the resource's `Query`); failures answer a generic `500` and are reported once.
+- Accent-insensitive search: `go/fold` (Vietnamese letters and combining marks) and `go/sqlitefold`, which registers the SQLite function `tinoleaf_fold`; without it, nested `replace()`; other databases use `LIKE` with a boot warning.
+- Generators that never overwrite files: `tinoleaf:install` (panel, admin policy from the `User` model with deny-by-default fallbacks, `make:tinoleaf-user`, a test) and `make:tinoleaf-resource Model [--generate]` (resource and inputs from the model's fields, sensitive fields left out, policies that refuse everything).
+- `go/examples/shop`: the Rust Shop in Go (SQLite, Vietnamese data, four resources, dashboard, tests); `scripts/e2e.sh` with `E2E_SHOP=go` runs the renderer's end-to-end suite against it unchanged.
+
+### Known limitations
+
+- Same as `0.1.0`: PostgreSQL and MySQL are not tested (search keeps Vietnamese marks there), no chart widgets, no custom actions, no aggregate columns through relationships; planned for 0.2.0.
+- The repository and the module are private; the module is not on the public Go proxy.
+
 ## [0.1.0] - 2026-12-14
 
 ### Added
