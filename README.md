@@ -16,6 +16,8 @@ Tinoleaf is an admin panel for [Laravel for Rust](https://laravel.com/rust). You
 
 Version `0.1.0`. This repository is private and the crates are not published on crates.io.
 
+The Laravel Go version (`go/`, module `github.com/tinovn/tinoleaf/go`) is in progress: same schema v1, same HTTP contract and the same embedded renderer.
+
 ## Support matrix
 
 | | Supported in 0.1.0 | Tested |

@@ -1,0 +1,55 @@
+# Go gate (go/: the Tinoleaf module for Laravel Go, and its Shop example). Runs only on this repository's
+# self-hosted runner (labels linuxtest, tinoleaf-ci), like ci-rust: no GitHub-hosted runner, no secrets, no
+# `environment:`. Go comes from setup-go (the version of go/go.mod, no setup-go cache); the module and build
+# caches live in the runner's home through .github/actions/ci-cache. Actions are pinned by commit SHA.
+name: ci-go
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-go-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CI: "1"
+  # -modcacherw: the cache guard of ci-cache must be able to delete the module cache.
+  GOFLAGS: -mod=readonly -modcacherw
+  GOTOOLCHAIN: local
+
+jobs:
+  go:
+    runs-on: [self-hosted, linuxtest, tinoleaf-ci]
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: go
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with: { go-version-file: go/go.mod, cache: false }
+      - uses: ./.github/actions/ci-cache
+        with:
+          family: go
+      - name: Go caches in the cache directory
+        run: |
+          echo "GOCACHE=$CARGO_TARGET_DIR/build" >>"$GITHUB_ENV"
+          echo "GOMODCACHE=$CARGO_TARGET_DIR/mod" >>"$GITHUB_ENV"
+      - run: go version
+      - name: gofmt
+        run: |
+          out=$(gofmt -l .)
+          [ -z "$out" ] || { echo "::error::not gofmt-formatted:"; echo "$out"; exit 1; }
+      - run: go vet ./...
+      # Includes internal/schematest: every schema/v1 fixture passes tinoleaf.schema.json.
+      - run: go test -count=1 ./...
+      - name: go/dist is the renderer bundle of crates/tinoleaf-react/dist, byte for byte
+        working-directory: .
+        run: diff -r go/dist crates/tinoleaf-react/dist
