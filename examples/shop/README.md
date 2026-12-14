@@ -46,6 +46,7 @@ Ctrl+C; thư mục tạm bị xoá.
 
 ## Đoạn mã cho trang tài liệu
 
-Trang tài liệu lấy đoạn mã giữa `// docs:start <id>` và `// docs:end`. Id cố định: `provider-registration`,
-`panel`, `admin-policy`, `product-resource`, `product-policy`, `dashboard-widgets`, `products-test`. Đổi id phải
-báo phiên làm trang tài liệu.
+Trang tài liệu (`site/`) lấy đoạn mã giữa `// docs:start <id>` và `// docs:end` (lồng nhau được). Id cố định:
+`provider-registration`, `panel`, `admin-policy`, `product-resource` (trong đó có `product-table`, `product-form`,
+`product-access`, `product-input`), `product-policy`, `dashboard-widgets`, `products-test`. Thiếu id mà trang cần thì
+site dựng lỗi.
