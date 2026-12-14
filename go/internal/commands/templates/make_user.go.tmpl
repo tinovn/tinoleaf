@@ -1,0 +1,59 @@
+{{define "make_user.go.tmpl"}}package commands
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"unicode/utf8"
+
+	"go.laravel.com/console"
+{{if .Verified}}	"go.laravel.com/date"
+{{end}}	"go.laravel.com/hash"
+	"go.laravel.com/model"
+
+	"{{.Module}}/models"
+)
+
+// MakeTinoleafUser {{.Doc}}
+type MakeTinoleafUser struct{}
+
+func (*MakeTinoleafUser) Name() string        { return "make:tinoleaf-user" }
+func (*MakeTinoleafUser) Description() string { return {{quote .Description}} }
+
+func (*MakeTinoleafUser) Run(ctx context.Context, c *console.Console) error {
+	name, err := c.Ask(ctx, {{quote .AskName}}, console.Required())
+	if err != nil {
+		return err
+	}
+	// The panel's sign-in trims the email it is given, so the stored one is trimmed too.
+	email, err := c.Ask(ctx, {{quote .AskEmail}}, console.Required(), console.Validate(func(email string) error {
+		if !strings.Contains(strings.TrimSpace(email), "@") {
+			return errors.New({{quote .BadEmail}})
+		}
+		return nil
+	}))
+	if err != nil {
+		return err
+	}
+	password, err := c.Secret(ctx, {{quote .AskPassword}}, console.Required(), console.Validate(func(password string) error {
+		if utf8.RuneCountInString(password) < 12 {
+			return errors.New({{quote .ShortPassword}})
+		}
+		return nil
+	}))
+	if err != nil {
+		return err
+	}
+	hashed, err := hash.Make(ctx, password)
+	if err != nil {
+		return err
+	}
+{{if .Verified}}	now := date.Now(ctx)
+{{end}}	user := models.User{Name: name, Email: strings.TrimSpace(email), Password: hashed{{if .IsAdmin}}, IsAdmin: true{{end}}{{if .Verified}}, EmailVerifiedAt: &now{{end}}}
+	if err := model.Create(ctx, &user); err != nil {
+		return err
+	}
+	c.Success({{quote .Done}})
+	return nil
+}
+{{end}}

@@ -1,0 +1,20 @@
+{{define "admin_panel.go.tmpl"}}// Package admin is the admin panel. {{.Header}}
+package admin
+
+import (
+	tinoleaf "github.com/tinovn/tinoleaf/go"
+
+	"{{.Module}}/models"
+	"{{.Module}}/policies"
+)
+
+// Panel {{.Doc}}
+func Panel() *tinoleaf.Panel[models.User] {
+	return tinoleaf.NewPanel[models.User]({{quote .ID}}).
+		Path({{quote .Path}}).
+		Brand({{quote .Brand}}).
+		Locale(tinoleaf.Vi).
+		Access(policies.ViewPanel).
+		LoginGuard(policies.LoginGuard)
+}
+{{end}}
