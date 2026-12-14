@@ -1,0 +1,24 @@
+[package]
+name = "shop"
+description = "Sample shop on Laravel for Rust with a Tinoleaf admin panel"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+# Keep `app` as the library name, as in the starter.
+[lib]
+name = "app"
+
+[dependencies]
+# The starter's own features (Inertia, MiniJinja) plus SQLite: 0.1.0 runs Shop on SQLite only.
+laravel-rust = { workspace = true, features = ["database-sqlite", "inertia", "minijinja"] }
+mimalloc = "0.1"
+serde.workspace = true
+serde_json.workspace = true
+thiserror = "2"
+tinoleaf.workspace = true
+tinoleaf-react.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "macros"] }
+tracing.workspace = true

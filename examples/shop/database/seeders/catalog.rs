@@ -1,0 +1,104 @@
+use laravel::db::seeder;
+use laravel::model::create;
+
+use crate::models::{Category, Product};
+
+/// Danh mục: (tên, slug).
+const CATEGORIES: [(&str, &str); 6] = [
+    ("Bánh kem", "banh-kem"),
+    ("Bánh ngọt", "banh-ngot"),
+    ("Bánh mì", "banh-mi"),
+    ("Theo mùa", "theo-mua"),
+    ("Đồ uống", "do-uong"),
+    ("Quà tặng", "qua-tang"),
+];
+
+/// Sản phẩm: (danh mục, tên, SKU, giá nghìn đồng, giá so sánh, tồn kho, đang hiện).
+#[rustfmt::skip]
+const PRODUCTS: [(usize, &str, &str, i64, Option<i64>, i32, bool); 60] = [
+    (0, "Bánh kem dâu 20 cm", "BK-0142", 390, Some(450), 32, true),
+    (0, "Bánh kem socola 20 cm", "BK-0023", 285, Some(335), 7, true),
+    (0, "Bánh kem trà xanh 18 cm", "BK-0036", 320, None, 14, true),
+    (0, "Bánh kem bắp 16 cm", "BK-0049", 360, None, 21, true),
+    (0, "Bánh kem chanh dây 20 cm", "BK-0062", 395, None, 28, true),
+    (0, "Tiramisu hộp", "BK-0188", 120, None, 0, true),
+    (0, "Bánh kem sầu riêng 20 cm", "BK-0088", 470, None, 42, true),
+    (0, "Bánh kem cà phê 18 cm", "BK-0101", 275, None, 3, true),
+    (0, "Bánh kem việt quất 16 cm", "BK-0114", 315, None, 10, true),
+    (0, "Bánh kem phô mai 20 cm", "BK-0127", 350, Some(400), 17, true),
+    (1, "Croissant bơ", "BN-0007", 35, None, 6, true),
+    (1, "Bánh su kem", "BN-0028", 25, None, 10, true),
+    (1, "Bánh bông lan trứng muối", "BN-0041", 20, None, 17, true),
+    (1, "Bánh tart trứng", "BN-0054", 60, None, 24, true),
+    (1, "Bánh flan", "BN-0067", 55, None, 31, true),
+    (1, "Bánh cuộn lá dứa", "BN-0080", 50, None, 38, true),
+    (1, "Bánh quy bơ hộp", "BN-0093", 45, None, 45, true),
+    (1, "Bánh muffin việt quất", "BN-0106", 40, None, 6, true),
+    (1, "Bánh mousse xoài", "BN-0119", 40, None, 13, true),
+    (1, "Bánh chuối nướng", "BN-0132", 35, None, 20, true),
+    (2, "Bánh mì bơ tỏi", "BM-0031", 45, None, 40, true),
+    (2, "Bánh mì hoa cúc", "BM-0033", 30, None, 13, true),
+    (2, "Bánh mì nguyên cám", "BM-0046", 25, None, 20, true),
+    (2, "Bánh mì sữa", "BM-0059", 25, None, 27, true),
+    (2, "Bánh mì xúc xích", "BM-0072", 20, None, 34, true),
+    (2, "Bánh mì nho khô", "BM-0085", 15, None, 41, true),
+    (2, "Bánh mì gối", "BM-0098", 50, None, 2, true),
+    (2, "Bánh mì đen lúa mạch", "BM-0111", 50, None, 9, true),
+    (2, "Bánh mì phô mai", "BM-0124", 45, None, 16, true),
+    (2, "Bánh mì chà bông", "BM-0137", 40, None, 23, true),
+    (3, "Bánh trung thu 2026", "BT-0001", 85, None, 15, false),
+    (3, "Bánh trung thu thập cẩm", "BT-0038", 110, Some(160), 16, true),
+    (3, "Bánh trung thu đậu xanh", "BT-0051", 65, None, 23, true),
+    (3, "Bánh khúc cây Giáng sinh", "BT-0064", 100, None, 30, true),
+    (3, "Bánh gừng Giáng sinh", "BT-0077", 55, None, 37, true),
+    (3, "Bánh chưng nhỏ", "BT-0090", 95, None, 44, false),
+    (3, "Bánh tét lá cẩm", "BT-0103", 50, None, 5, false),
+    (3, "Bánh dẻo sen", "BT-0116", 85, None, 12, true),
+    (3, "Bánh pía", "BT-0129", 45, None, 19, true),
+    (3, "Bánh in", "BT-0142", 80, None, 26, true),
+    (4, "Cà phê sữa đá", "DU-0030", 25, None, 12, true),
+    (4, "Trà đào cam sả", "DU-0043", 65, None, 19, true),
+    (4, "Trà sữa trân châu", "DU-0056", 60, None, 26, true),
+    (4, "Nước cam ép", "DU-0069", 55, None, 33, true),
+    (4, "Sinh tố bơ", "DU-0082", 50, None, 40, true),
+    (4, "Cacao nóng", "DU-0095", 45, None, 1, true),
+    (4, "Trà chanh", "DU-0108", 45, None, 8, true),
+    (4, "Bạc xỉu", "DU-0121", 40, None, 15, true),
+    (4, "Matcha latte", "DU-0134", 35, None, 22, true),
+    (4, "Nước ép dưa hấu", "DU-0147", 30, None, 29, true),
+    (5, "Hộp quà Tết", "QT-0035", 115, None, 15, true),
+    (5, "Giỏ bánh sinh nhật", "QT-0048", 150, Some(200), 22, true),
+    (5, "Hộp bánh quy 500 g", "QT-0061", 185, None, 29, true),
+    (5, "Hộp quà trung thu 4 bánh", "QT-0074", 225, None, 36, true),
+    (5, "Thiệp chúc mừng", "QT-0087", 260, None, 43, true),
+    (5, "Nến sinh nhật", "QT-0100", 300, Some(350), 4, true),
+    (5, "Hộp quà cưới", "QT-0113", 335, None, 11, true),
+    (5, "Bộ trà chiều", "QT-0126", 370, None, 18, true),
+    (5, "Hộp socola", "QT-0139", 410, None, 25, true),
+    (5, "Bộ dao cắt bánh", "QT-0152", 445, Some(495), 32, true),
+];
+
+/// 6 danh mục, 60 sản phẩm, lần nào chạy cũng như nhau.
+#[seeder]
+pub async fn catalog() -> laravel::Result<()> {
+    let mut categories = Vec::with_capacity(CATEGORIES.len());
+    for (name, slug) in CATEGORIES {
+        categories.push(create!(Category { name, slug }).await?);
+    }
+
+    for (category, name, sku, price, compare_price, stock, is_visible) in PRODUCTS {
+        create!(Product {
+            category: &categories[category],
+            name,
+            sku,
+            price: price * 1_000,
+            compare_price: compare_price.map(|price| price * 1_000),
+            stock,
+            is_visible,
+            description: (sku == "BK-0142").then_some("Cốt bông lan vani, kem tươi và dâu Đà Lạt. Đặt trước 6 giờ."),
+        })
+        .await?;
+    }
+
+    Ok(())
+}
