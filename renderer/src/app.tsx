@@ -2,13 +2,13 @@
 // router, and the page of the current route.
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { labelsEn, TinoUIProvider, type SearchParamsAdapter } from "./tino-ui";
+import { labelsEn, TinoUIProvider, ToastProvider, type SearchParamsAdapter } from "./tino-ui";
 import type { ApiClient } from "./api/client";
 import { ApiContext } from "./api/queries";
 import { TextProvider } from "./i18n";
 import { LoginPage } from "./pages/login-page";
 import { SchemaPage } from "./pages/schema-page";
-import { pageIdOf, parseRoute, useLocation, type Router } from "./router";
+import { pageIdOf, parseRoute, RouterContext, useLocation, type Router } from "./router";
 import { createRouterLink } from "./router-link";
 import type { Boot } from "./schema";
 import { NotFoundState } from "./states/api-error-view";
@@ -39,22 +39,26 @@ export function App({ boot, router, api, queryClient }: AppProps) {
   return (
     <QueryClientProvider client={queryClient}>
       <ApiContext.Provider value={api}>
-        <TextProvider locale={boot.panel.locale}>
-          <TinoUIProvider
-            link={link}
-            navigate={router.navigate}
-            labels={boot.panel.locale === "en" ? labelsEn : undefined}
-            searchParams={searchParams}
-          >
-            {route.name === "login" ? (
-              <LoginPage boot={boot} router={router} next={location.params.get("next")} />
-            ) : (
-              <main className="mx-auto max-w-[1480px] px-5 py-6">
-                {pageId === null ? <NotFoundState /> : <SchemaPage key={pageId} pageId={pageId} />}
-              </main>
-            )}
-          </TinoUIProvider>
-        </TextProvider>
+        <RouterContext.Provider value={router}>
+          <TextProvider locale={boot.panel.locale}>
+            <TinoUIProvider
+              link={link}
+              navigate={router.navigate}
+              labels={boot.panel.locale === "en" ? labelsEn : undefined}
+              searchParams={searchParams}
+            >
+              <ToastProvider>
+                {route.name === "login" ? (
+                  <LoginPage boot={boot} router={router} next={location.params.get("next")} />
+                ) : (
+                  <main className="mx-auto max-w-[1480px] px-5 py-6">
+                    {pageId === null ? <NotFoundState /> : <SchemaPage key={pageId} pageId={pageId} />}
+                  </main>
+                )}
+              </ToastProvider>
+            </TinoUIProvider>
+          </TextProvider>
+        </RouterContext.Provider>
       </ApiContext.Provider>
     </QueryClientProvider>
   );

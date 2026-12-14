@@ -43,6 +43,31 @@ export const vi = {
   valueYes: "Có",
   valueNo: "Không",
   copyValue: (label: string) => `Chép ${label}`,
+  // Form tạo và sửa
+  formSave: "Lưu",
+  formCreate: (singular: string) => `Tạo ${singular}`,
+  formCancel: "Huỷ",
+  formUnsaved: "Có thay đổi chưa lưu",
+  formInvalid: "Chưa lưu được. Sửa các ô được đánh dấu rồi lưu lại.",
+  formForbidden: "Tài khoản của bạn không được lưu thay đổi này. Dữ liệu đã nhập vẫn còn.",
+  formFailed: "Chưa lưu được. Dữ liệu đã nhập vẫn còn, thử lại sau ít phút.",
+  created: (singular: string) => `Đã tạo ${singular}`,
+  saved: "Đã lưu thay đổi",
+  ruleRequired: "Ô này không được để trống.",
+  ruleMaxLength: (max: string) => `Tối đa ${max} ký tự.`,
+  ruleMin: (min: string) => `Không được nhỏ hơn ${min}.`,
+  ruleMax: (max: string) => `Không được lớn hơn ${max}.`,
+  ruleNumber: "Nhập một số.",
+  // Xoá
+  deleteTitle: (singular: string) => `Xoá ${singular}?`,
+  deleteText: (name: string) => `"${name}" sẽ bị xoá và không khôi phục được.`,
+  bulkDeleteTitle: (count: string, singular: string) => `Xoá ${count} ${singular}?`,
+  bulkDeleteText: "Các bản ghi đã chọn sẽ bị xoá và không khôi phục được.",
+  deleteSelected: "Xoá đã chọn",
+  deleted: (singular: string) => `Đã xoá ${singular}`,
+  deleteForbidden: "Tài khoản của bạn không được xoá bản ghi này.",
+  deleteFailed: "Chưa xoá được",
+  sessionRefreshedDelete: "Phiên vừa được làm mới, bấm Xoá lại để xoá.",
 };
 
 export type Text = typeof vi;
