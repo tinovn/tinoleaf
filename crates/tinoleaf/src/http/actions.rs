@@ -14,10 +14,18 @@ use super::support::{current_user, forbidden, not_found, parse_key};
 use crate::i18n::{Text, deleted_body, deleted_title};
 use crate::panel::Panel;
 use crate::resource::Resource;
-use crate::schema::{ActionResult, BulkActionRequest, Locale, Notification, NotificationStatus};
+use crate::schema::{ActionResult, Locale, Notification, NotificationStatus};
 
 /// Most records one bulk action takes.
 const MAX_IDS: usize = 100;
+
+/// Body of a bulk action (`BulkActionRequest`). `ids` is optional here so that a missing one gets
+/// Tinoleaf's message in the panel's language.
+#[laravel::input]
+#[validate(anyone)]
+pub(crate) struct BulkInput {
+    pub ids: Option<Vec<String>>,
+}
 
 pub(crate) async fn bulk_delete<R: Resource>(
     user: &R::User,
@@ -27,8 +35,8 @@ pub(crate) async fn bulk_delete<R: Resource>(
     if !R::can_view_any(user) {
         return Err(forbidden());
     }
-    let body: BulkActionRequest = request.json()?;
-    let ids: BTreeSet<String> = body.ids.into_iter().collect();
+    let body: BulkInput = request.validate().await?;
+    let ids: BTreeSet<String> = body.ids.unwrap_or_default().into_iter().collect();
     if ids.is_empty() || ids.len() > MAX_IDS {
         invalid!(ids => Text::IdsCount.get(locale));
     }

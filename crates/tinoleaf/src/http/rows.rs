@@ -12,7 +12,7 @@ use laravel::routing::Params;
 use laravel::validation::invalid;
 use serde_json::{Map, Value};
 
-use super::support::{current_user, fields_and_key, forbidden, not_found, text, titles};
+use super::support::{current_user, fields_and_key, forbidden, not_found, related_titles, text};
 use crate::i18n::Text;
 use crate::panel::Panel;
 use crate::resource::Resource;
@@ -149,7 +149,7 @@ pub(crate) async fn rows<R: Resource>(
             .collect();
         related.insert(
             relation.foreign_key,
-            titles(panel, user, relation, keys.into_iter().collect()).await?,
+            related_titles(panel, user, relation, keys.into_iter().collect()).await?,
         );
     }
 
@@ -185,3 +185,6 @@ pub(crate) async fn rows<R: Resource>(
     let page = page.map(|_| rows.next().expect("one row for each model of the page"));
     Ok(serde_json::to_value(page)?)
 }
+
+#[cfg(test)]
+mod tests;

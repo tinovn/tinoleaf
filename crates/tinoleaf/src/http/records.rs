@@ -11,7 +11,7 @@ use laravel::model::Model;
 use laravel::routing::Params;
 use serde_json::Value;
 
-use super::support::{current_user, fields_and_key, forbidden, not_found, parse_key, text, titles};
+use super::support::{current_user, fields_and_key, forbidden, not_found, parse_key, related_titles, text};
 use crate::form::Form;
 use crate::panel::Panel;
 use crate::resource::Resource;
@@ -66,7 +66,7 @@ pub(crate) async fn record<R: Resource>(panel: &Panel<R::User>, user: &R::User, 
             value = Value::String(text(&value));
         }
         if let (Some(relation), Value::String(related)) = (&field.relation, &value) {
-            let title = titles(panel, user, relation, vec![related.clone()])
+            let title = related_titles(panel, user, relation, vec![related.clone()])
                 .await?
                 .remove(related);
             if let Some(title) = title.filter(|title| !title.is_null()) {

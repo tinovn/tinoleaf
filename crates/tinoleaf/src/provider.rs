@@ -65,6 +65,11 @@ impl<R: Renderer> ServiceProvider for TinoleafServiceProvider<R> {
 
     async fn boot(&self, _app: &Container) -> laravel::Result<()> {
         check_cache_store()?;
+        if let Ok(false) = crate::search::folds_marks() {
+            tracing::warn!(
+                "Tinoleaf: search ignores Vietnamese marks only on SQLite in 0.1.0; on this database `banh` does not find `bánh`."
+            );
+        }
         let mut users = HashSet::new();
         for entry in &self.panels {
             let (path, user, check) = entry.check();

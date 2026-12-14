@@ -57,7 +57,7 @@ pub(crate) fn text(value: &Value) -> String {
 
 /// Titles of the related records whose keys are `keys`, read through the related resource: its
 /// `query(user)` limits the records and a user without its `view_any` gets no title at all.
-pub(crate) async fn titles<U: Send + Sync + 'static>(
+pub(crate) async fn related_titles<U: Send + Sync + 'static>(
     panel: &Panel<U>,
     user: &U,
     relation: &Relation,

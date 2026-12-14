@@ -25,21 +25,4 @@ pub(crate) fn fold(text: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{FOLD, fold};
-
-    #[test]
-    fn the_table_has_134_letters() {
-        assert_eq!(
-            FOLD.iter().map(|(_, marked)| marked.chars().count()).sum::<usize>(),
-            134
-        );
-    }
-
-    #[test]
-    fn folds_marks_case_and_decomposed_text() {
-        assert_eq!(fold("Bánh KEM Đặc biệt"), "banh kem dac biet");
-        assert_eq!(fold("Ba\u{0301}nh"), "banh");
-        assert_eq!(fold("100% GG_01"), "100% gg_01");
-    }
-}
+mod tests;

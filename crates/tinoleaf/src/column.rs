@@ -48,7 +48,6 @@ impl Relation {
 pub(crate) struct ColumnSpec {
     pub(crate) schema: schema::Column,
     /// Model column the value comes from (the foreign key for a relationship column).
-    #[allow(dead_code, reason = "read by the HTTP handlers of P3 and P4")]
     pub(crate) source: &'static str,
     pub(crate) relation: Option<Relation>,
 }
