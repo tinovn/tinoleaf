@@ -7,6 +7,7 @@ use tinoleaf::prelude::*;
 use crate::models::User;
 use crate::policies::AdminPolicy;
 
+// docs:start panel
 pub fn panel() -> Panel<User> {
     Panel::make("admin")
         .path("/admin")
@@ -17,3 +18,4 @@ pub fn panel() -> Panel<User> {
         .resource::<resources::CategoryResource>()
         .resource::<resources::ProductResource>()
 }
+// docs:end

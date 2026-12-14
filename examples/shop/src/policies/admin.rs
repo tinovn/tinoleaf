@@ -2,6 +2,7 @@
 
 use crate::models::User;
 
+// docs:start admin-policy
 pub struct AdminPolicy;
 
 impl AdminPolicy {
@@ -15,3 +16,4 @@ impl AdminPolicy {
         user.email_verified_at.is_some()
     }
 }
+// docs:end

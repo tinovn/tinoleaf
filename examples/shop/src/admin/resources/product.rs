@@ -14,6 +14,7 @@ use tinoleaf::prelude::*;
 use crate::models::{Category, Product, User};
 use crate::policies::ProductPolicy;
 
+// docs:start product-resource
 pub struct ProductResource;
 
 impl Resource for ProductResource {
@@ -186,3 +187,4 @@ pub struct ProductUpdateInput {
     #[validate(max_length(10_000))]
     pub description: Sometimes<Option<String>>,
 }
+// docs:end

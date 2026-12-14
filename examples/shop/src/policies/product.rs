@@ -4,6 +4,7 @@ use laravel::auth::policy;
 
 use crate::models::{Product, User};
 
+// docs:start product-policy
 pub struct ProductPolicy;
 
 #[policy]
@@ -28,3 +29,4 @@ impl ProductPolicy {
         user.is_admin
     }
 }
+// docs:end
