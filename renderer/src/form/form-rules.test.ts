@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import { vi as text } from "../i18n/vi";
+import type { Field } from "../schema";
+import { checkField } from "./client-rules";
+import { fromLocalInput, toLocalInput } from "./datetime-value";
+import { mapErrors } from "./map-errors";
+import { initialValues, payloadOf } from "./use-form-state";
+
+const check = (field: Field, value: Parameters<typeof checkField>[1]) => checkField(field, value, text, "vi");
+
+describe("checkField (browser mirror of server rules)", () => {
+  const name: Field = { type: "text", name: "name", label: "Tên", required: true, max_length: 5 };
+
+  it("required: empty, blank and null fail; a value passes", () => {
+    expect(check(name, "")).toBe(text.ruleRequired);
+    expect(check(name, "   ")).toBe(text.ruleRequired);
+    expect(check(name, null)).toBe(text.ruleRequired);
+    expect(check(name, "Bánh")).toBeUndefined();
+  });
+
+  it("max_length counts characters, not UTF-16 units", () => {
+    expect(check(name, "🎂🎂🎂🎂🎂")).toBeUndefined();
+    expect(check(name, "Bánh k")).toBe(text.ruleMaxLength("5"));
+  });
+
+  it("optional empty fields, disabled fields and switches never block", () => {
+    expect(check({ ...name, required: false }, "")).toBeUndefined();
+    expect(check({ ...name, disabled: true }, "")).toBeUndefined();
+    expect(check({ type: "toggle", name: "visible", label: "Hiện", required: true }, null)).toBeUndefined();
+  });
+
+  it("min and max of numbers and money, shown in the panel language", () => {
+    const stock: Field = { type: "number", name: "stock", label: "Tồn kho", min: 0, max: 1000 };
+    expect(check(stock, -1)).toBe(text.ruleMin("0"));
+    expect(check(stock, 1001)).toBe(text.ruleMax("1.000"));
+    expect(check(stock, "abc")).toBe(text.ruleNumber);
+    const price: Field = { type: "money", name: "price", label: "Giá", currency: "VND", min: 1000 };
+    expect(check(price, 999)).toBe(text.ruleMin("1.000 đ"));
+    expect(check(price, 1000)).toBeUndefined();
+  });
+});
+
+describe("mapErrors (422 → fields)", () => {
+  it("maps exact and nested keys to the field; unknown keys stay apart", () => {
+    const mapped = mapErrors(
+      {
+        name: ["Tên quá dài.", "Tên đã có."],
+        "items.0.name": ["Tên dòng 1 bắt buộc."],
+        "items.1.qty": ["Số lượng sai."],
+        token: ["Không hợp lệ."],
+      },
+      ["name", "items"],
+    );
+    expect(mapped.byField).toEqual({ name: "Tên quá dài.", items: "Tên dòng 1 bắt buộc." });
+    expect(mapped.other).toEqual(["Không hợp lệ."]);
+  });
+
+  it("prefers the longest matching field name", () => {
+    expect(mapErrors({ "price.sale.0": ["x"] }, ["price", "price.sale"]).byField).toEqual({ "price.sale": "x" });
+  });
+});
+
+describe("initialValues and payloadOf", () => {
+  const fields: Field[] = [
+    { type: "text", name: "name", label: "Tên" },
+    { type: "number", name: "stock", label: "Tồn kho", default: 0 },
+    { type: "toggle", name: "visible", label: "Hiện" },
+    { type: "text", name: "slug", label: "Đường dẫn", disabled: true },
+  ];
+
+  it("create starts from defaults; a switch without default starts off", () => {
+    expect(initialValues(fields)).toEqual({ name: null, stock: 0, visible: false, slug: null });
+  });
+
+  it("edit starts from the record, missing keys as null", () => {
+    const record = { key: "1", data: { name: "Bánh", stock: 3 }, can: { update: true, delete: true } };
+    expect(initialValues(fields, record)).toEqual({ name: "Bánh", stock: 3, visible: null, slug: null });
+  });
+
+  it("sends only enabled form fields, empty text as null, never extra keys", () => {
+    const values = { name: "  ", stock: 2, visible: true, slug: "x", extra: "nope" };
+    expect(payloadOf(fields, values)).toEqual({ name: null, stock: 2, visible: true });
+  });
+});
+
+describe("datetime values in the panel time zone", () => {
+  it("shows RFC 3339 as wall time of the panel zone", () => {
+    expect(toLocalInput("2026-12-01T08:00:00+07:00", "Asia/Ho_Chi_Minh")).toBe("2026-12-01T08:00");
+    expect(toLocalInput("2026-12-14T05:33:43.984424Z", "Asia/Ho_Chi_Minh")).toBe("2026-12-14T12:33");
+    expect(toLocalInput(null, "Asia/Ho_Chi_Minh")).toBe("");
+    expect(toLocalInput("not a date", "Asia/Ho_Chi_Minh")).toBe("");
+  });
+
+  it("sends wall time back as RFC 3339 with the zone offset, across clock changes", () => {
+    expect(fromLocalInput("2026-12-01T09:30", "Asia/Ho_Chi_Minh")).toBe("2026-12-01T09:30:00+07:00");
+    expect(fromLocalInput("2026-07-01T09:30", "America/New_York")).toBe("2026-07-01T09:30:00-04:00");
+    expect(fromLocalInput("2026-12-01T09:30", "America/New_York")).toBe("2026-12-01T09:30:00-05:00");
+    expect(fromLocalInput("2026-12-01T09:30", "UTC")).toBe("2026-12-01T09:30:00+00:00");
+    expect(fromLocalInput("", "UTC")).toBeNull();
+  });
+});

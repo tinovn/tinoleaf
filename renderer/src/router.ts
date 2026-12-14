@@ -1,6 +1,6 @@
 // History API router of the panel (5 routes, no react-router). The panel prefix comes from Boot.panel.path.
 // Routes and page ids: schema/v1/http-contract.md §2. Segments starting with "_" belong to the API.
-import { useMemo, useSyncExternalStore } from "react";
+import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
 
 export type Route =
   | { name: "login" }
@@ -140,6 +140,15 @@ export interface Location {
   pathname: string;
   search: string;
   params: URLSearchParams;
+}
+
+/** The panel's router, for navigation that needs `replace` (tino-ui's `navigate` only pushes). */
+export const RouterContext = createContext<Router | null>(null);
+
+export function useRouter(): Router {
+  const router = useContext(RouterContext);
+  if (!router) throw new Error("useRouter needs <RouterContext.Provider>");
+  return router;
 }
 
 export function useLocation(router: Router): Location {
