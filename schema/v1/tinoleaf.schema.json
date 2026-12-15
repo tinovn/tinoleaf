@@ -1048,10 +1048,6 @@
         "soft_deletes": {
           "type": "boolean",
           "description": "True when the resource supports soft deletes (deleted_at)."
-        },
-        "trashed_filter": {
-          "type": "boolean",
-          "description": "True when the list page shows the Trashed filter (filter[trashed]=with|only)."
         }
       },
       "required": [

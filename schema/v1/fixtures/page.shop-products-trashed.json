@@ -158,7 +158,6 @@
       "title": "Chưa có sản phẩm",
       "description": "Bấm Thêm sản phẩm để tạo sản phẩm đầu tiên."
     },
-    "soft_deletes": true,
-    "trashed_filter": true
+    "soft_deletes": true
   }
 }

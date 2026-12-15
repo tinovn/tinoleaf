@@ -200,8 +200,7 @@
     "empty_state": {
       "title": "No items"
     },
-    "soft_deletes": true,
-    "trashed_filter": true
+    "soft_deletes": true
   },
   "form": {
     "sections": [

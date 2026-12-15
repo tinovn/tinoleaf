@@ -33,10 +33,10 @@
       "visible": false
     }
   ],
-  "first_page_url": "http://localhost/admin/_rows/products?filter%5Btrashed%5D=only&page=1",
+  "first_page_url": "http://localhost/admin/_rows/products?trashed=only&page=1",
   "from": 1,
   "last_page": 1,
-  "last_page_url": "http://localhost/admin/_rows/products?filter%5Btrashed%5D=only&page=1",
+  "last_page_url": "http://localhost/admin/_rows/products?trashed=only&page=1",
   "links": [
     {
       "url": null,
@@ -45,7 +45,7 @@
       "active": false
     },
     {
-      "url": "http://localhost/admin/_rows/products?filter%5Btrashed%5D=only&page=1",
+      "url": "http://localhost/admin/_rows/products?trashed=only&page=1",
       "label": "1",
       "page": 1,
       "active": true
