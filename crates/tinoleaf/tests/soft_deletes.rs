@@ -188,7 +188,11 @@ async fn cake(name: &str, owner: Option<&User>, trashed: bool) -> Cake {
     .await
     .expect("cake");
     if trashed {
-        update!(cake { deleted_at: Timestamp::now() }).await.expect("trash the cake");
+        update!(cake {
+            deleted_at: Timestamp::now()
+        })
+        .await
+        .expect("trash the cake");
     }
     cake
 }
@@ -216,7 +220,10 @@ fn names(rows: &Value) -> Vec<String> {
 }
 
 async fn is_trashed(id: u64) -> Option<bool> {
-    Cake::find(id).await.expect("read").map(|cake| cake.deleted_at.is_some())
+    Cake::find(id)
+        .await
+        .expect("read")
+        .map(|cake| cake.deleted_at.is_some())
 }
 
 #[laravel::test(app = app)]
@@ -228,11 +235,20 @@ async fn the_list_hides_the_trash_unless_asked(app: Application) {
     let default = get(&app, &admin, "/admin/_rows/cakes").await.assert_ok().json();
     assert_schema("Rows", &default);
     assert_eq!(names(&default), ["Bông lan"]);
-    let without = get(&app, &admin, "/admin/_rows/cakes?trashed=without").await.assert_ok().json();
+    let without = get(&app, &admin, "/admin/_rows/cakes?trashed=without")
+        .await
+        .assert_ok()
+        .json();
     assert_eq!(names(&without), ["Bông lan"]);
-    let with = get(&app, &admin, "/admin/_rows/cakes?trashed=with").await.assert_ok().json();
+    let with = get(&app, &admin, "/admin/_rows/cakes?trashed=with")
+        .await
+        .assert_ok()
+        .json();
     assert_eq!(names(&with), ["Bông lan", "Su kem"]);
-    let only = get(&app, &admin, "/admin/_rows/cakes?trashed=only").await.assert_ok().json();
+    let only = get(&app, &admin, "/admin/_rows/cakes?trashed=only")
+        .await
+        .assert_ok()
+        .json();
     assert_schema("Rows", &only);
     assert_eq!(names(&only), ["Su kem"]);
     let row = &only["data"][0]["_can"];
@@ -245,16 +261,25 @@ async fn the_list_hides_the_trash_unless_asked(app: Application) {
     assert!(live.get("trashed").is_none() && live.get("restore").is_none());
     assert_eq!(live["actions"]["rename"], true);
 
-    get(&app, &admin, "/admin/_rows/cakes?trashed=all").await.assert_status(422);
-    get(&app, &admin, "/admin/_rows/slices?trashed=only").await.assert_status(422);
-    get(&app, &admin, "/admin/_rows/slices?trashed=without").await.assert_ok();
+    get(&app, &admin, "/admin/_rows/cakes?trashed=all")
+        .await
+        .assert_status(422);
+    get(&app, &admin, "/admin/_rows/slices?trashed=only")
+        .await
+        .assert_status(422);
+    get(&app, &admin, "/admin/_rows/slices?trashed=without")
+        .await
+        .assert_ok();
 }
 
 #[laravel::test(app = app)]
 async fn staff_sees_restore_but_not_force_delete(app: Application) {
     let staff = user("staff").await;
     cake("Của mình", Some(&staff), true).await;
-    let rows = get(&app, &staff, "/admin/_rows/cakes?trashed=only").await.assert_ok().json();
+    let rows = get(&app, &staff, "/admin/_rows/cakes?trashed=only")
+        .await
+        .assert_ok()
+        .json();
     let row = &rows["data"][0]["_can"];
     assert_eq!(row["restore"], true);
     assert!(row.get("force_delete").is_none());
@@ -325,10 +350,21 @@ async fn choices_and_titles_skip_the_trash(app: Application) {
     let admin = user("admin").await;
     let live = cake("Bông lan", None, false).await;
     let gone = cake("Su kem", None, true).await;
-    create!(Slice { cake_id: gone.id, label: "Miếng 1" }).await.expect("slice");
+    create!(Slice {
+        cake_id: gone.id,
+        label: "Miếng 1"
+    })
+    .await
+    .expect("slice");
 
-    let options = get(&app, &admin, "/admin/_options/slices/cake_id").await.assert_ok().json();
-    assert_eq!(options["data"], json!([{ "value": live.id.to_string(), "label": "Bông lan" }]));
+    let options = get(&app, &admin, "/admin/_options/slices/cake_id")
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(
+        options["data"],
+        json!([{ "value": live.id.to_string(), "label": "Bông lan" }])
+    );
     let rows = get(&app, &admin, "/admin/_rows/slices").await.assert_ok().json();
     assert_eq!(rows["data"][0]["cake_id"], Value::Null);
 }
@@ -410,17 +446,22 @@ async fn force_delete_needs_its_own_permission(app: Application) {
     action(&app, &staff, "force_delete", json!({ "key": own.id.to_string() }))
         .await
         .assert_status(403);
-    action(&app, &staff, "bulk_force_delete", json!({ "ids": [own.id.to_string()] }))
-        .await
-        .assert_ok()
-        .assert_json_path(
-            "notification",
-            json!({
-                "status": "warning",
-                "title": "Đã xoá vĩnh viễn 0 trong 1 bản ghi",
-                "body": "1 bản ghi không có quyền xoá vĩnh viễn."
-            }),
-        );
+    action(
+        &app,
+        &staff,
+        "bulk_force_delete",
+        json!({ "ids": [own.id.to_string()] }),
+    )
+    .await
+    .assert_ok()
+    .assert_json_path(
+        "notification",
+        json!({
+            "status": "warning",
+            "title": "Đã xoá vĩnh viễn 0 trong 1 bản ghi",
+            "body": "1 bản ghi không có quyền xoá vĩnh viễn."
+        }),
+    );
     assert_eq!(is_trashed(own.id).await, Some(true));
     // Only a record in the trash is deleted for good.
     action(&app, &admin, "force_delete", json!({ "key": live.id.to_string() }))
@@ -442,7 +483,12 @@ async fn a_foreign_key_turns_force_delete_into_409_and_keeps_everything(app: App
     let admin = user("admin").await;
     let free = cake("Không ai dùng", None, true).await;
     let used = cake("Đang có miếng", None, true).await;
-    create!(Slice { cake_id: used.id, label: "Miếng 1" }).await.expect("slice");
+    create!(Slice {
+        cake_id: used.id,
+        label: "Miếng 1"
+    })
+    .await
+    .expect("slice");
 
     let response = action(
         &app,

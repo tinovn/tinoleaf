@@ -483,7 +483,11 @@ pub(crate) fn generate_resource(
             ),
             (
                 "trash_actions",
-                if soft { "\n            .action(RestoreAction)\n            .action(ForceDeleteAction)" } else { "" },
+                if soft {
+                    "\n            .action(RestoreAction)\n            .action(ForceDeleteAction)"
+                } else {
+                    ""
+                },
             ),
             (
                 "trash_bulk_actions",

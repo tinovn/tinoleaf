@@ -81,7 +81,11 @@ pub(crate) async fn run<R: Resource>(
 ) -> laravel::Result<ActionResult> {
     let table = R::table(Table::new()).into_spec();
     let (operation, bulk, declared) = match name {
-        "restore" => (Operation::Restore, false, table.schema.actions.contains(&RowAction::Restore)),
+        "restore" => (
+            Operation::Restore,
+            false,
+            table.schema.actions.contains(&RowAction::Restore),
+        ),
         "force_delete" => (
             Operation::ForceDelete,
             false,
@@ -147,9 +151,7 @@ pub(crate) async fn run<R: Resource>(
             }
             match operation {
                 Operation::Restore => {
-                    UpdateBuilder::new(&mut model)
-                        .set(column, None::<Timestamp>)
-                        .await?;
+                    UpdateBuilder::new(&mut model).set(column, None::<Timestamp>).await?;
                 }
                 Operation::ForceDelete => R::delete(model).await?,
             }

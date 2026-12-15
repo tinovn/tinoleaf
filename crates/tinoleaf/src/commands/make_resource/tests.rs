@@ -260,8 +260,16 @@ fn a_model_with_deleted_at_gets_the_trash_with_both_abilities_refused() {
     assert_eq!(policy.matches("        false").count(), 7, "{policy}");
     assert!(policy.contains("pub fn restore(_user: &User, _record: &Coupon) -> bool {"));
     assert!(policy.contains("pub fn force_delete(_user: &User, _record: &Coupon) -> bool {"));
-    assert!(generated.policy.contains("// TODO(tinoleaf): who may restore from the trash?"));
-    assert!(generated.policy.contains("// TODO(tinoleaf): who may? A force delete cannot be undone."));
+    assert!(
+        generated
+            .policy
+            .contains("// TODO(tinoleaf): who may restore from the trash?")
+    );
+    assert!(
+        generated
+            .policy
+            .contains("// TODO(tinoleaf): who may? A force delete cannot be undone.")
+    );
 
     // Without deleted_at nothing about the trash is written.
     let plain = product();

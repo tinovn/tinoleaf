@@ -87,7 +87,9 @@ async fn action_relation<R: Resource>(
     let fields = match action {
         ResolvedAction::Record(action) => {
             // Custom actions take only records outside the trash, as `_action` does.
-            let key = record.and_then(parse_key::<<R::Model as Model>::Key>).ok_or_else(not_found)?;
+            let key = record
+                .and_then(parse_key::<<R::Model as Model>::Key>)
+                .ok_or_else(not_found)?;
             let model = super::trash::live::<R>(user).find(key).await?.ok_or_else(not_found)?;
             if !action.can_run(user, &model) {
                 return Err(forbidden());

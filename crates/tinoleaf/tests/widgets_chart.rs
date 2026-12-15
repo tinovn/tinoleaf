@@ -13,33 +13,32 @@ fn is_admin(user: &User) -> bool {
 }
 
 fn app() -> Application {
-    let provider = tinoleaf::TinoleafServiceProvider::<common::TestRenderer>::new().panel(|| {
-        Panel::make("admin")
-            .path("/admin")
-            .brand("Tiệm bánh")
-            .access(can_use_panel)
-            .resource::<common::CategoryResource>()
-            .widget(
-                ChartWidget::make("doanh-thu", "Doanh thu theo ngày")
-                    .bar()
-                    .money("VND")
-                    .ranges([("7d", "7 ngày"), ("30d", "30 ngày")])
-                    .default_range("7d")
-                    .can_view(is_admin)
-                    .load(|ctx| async move {
-                        let range = ctx.range().unwrap_or("none").to_owned();
-                        Ok(ChartData::new(["01/12", "02/12"])
-                            .summary(format!("{}:{range}", ctx.timezone()))
-                            .series(ChartSeries::new("Doanh thu", [100_000_i64, 250_000_i64])))
-                    }),
-            )
-            .widget(
-                ChartWidget::make("hong", "Biểu đồ hỏng")
-                    .line()
-                    .load(|_| async { Ok(ChartData::new(["01/12", "02/12"]).series(ChartSeries::new("Đơn", [1_i64]))) }),
-            )
-            .widget(StatsWidget::make("tong-quan").stat(Stat::number("Đơn", |_| async { Ok(StatValue::new(3)) })))
-    });
+    let provider =
+        tinoleaf::TinoleafServiceProvider::<common::TestRenderer>::new().panel(|| {
+            Panel::make("admin")
+                .path("/admin")
+                .brand("Tiệm bánh")
+                .access(can_use_panel)
+                .resource::<common::CategoryResource>()
+                .widget(
+                    ChartWidget::make("doanh-thu", "Doanh thu theo ngày")
+                        .bar()
+                        .money("VND")
+                        .ranges([("7d", "7 ngày"), ("30d", "30 ngày")])
+                        .default_range("7d")
+                        .can_view(is_admin)
+                        .load(|ctx| async move {
+                            let range = ctx.range().unwrap_or("none").to_owned();
+                            Ok(ChartData::new(["01/12", "02/12"])
+                                .summary(format!("{}:{range}", ctx.timezone()))
+                                .series(ChartSeries::new("Doanh thu", [100_000_i64, 250_000_i64])))
+                        }),
+                )
+                .widget(ChartWidget::make("hong", "Biểu đồ hỏng").line().load(|_| async {
+                    Ok(ChartData::new(["01/12", "02/12"]).series(ChartSeries::new("Đơn", [1_i64])))
+                }))
+                .widget(StatsWidget::make("tong-quan").stat(Stat::number("Đơn", |_| async { Ok(StatValue::new(3)) })))
+        });
     common::configure_with(provider).create()
 }
 

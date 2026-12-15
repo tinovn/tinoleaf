@@ -19,7 +19,13 @@ async fn database_seeder_populates_fixed_shop_data(app: Application) -> laravel:
     // 1. Counts: 6 categories, 60 products on sale plus 2 in the trash, 150 customers, 300 orders.
     app.assert_database_count("categories", 6).await;
     app.assert_database_count("products", 62).await;
-    assert_eq!(Product::query().filter(Product::deleted_at.is_not_null()).count().await?, 2);
+    assert_eq!(
+        Product::query()
+            .filter(Product::deleted_at.is_not_null())
+            .count()
+            .await?,
+        2
+    );
     app.assert_database_count("customers", 150).await;
     app.assert_database_count("orders", 300).await;
 

@@ -240,7 +240,9 @@ pub(crate) async fn run<U: Authenticatable>(
         return Ok(Json(resource.bulk_delete(&user, panel.locale, &request).await?));
     }
     if trash::is_trash_action(&action) {
-        return Ok(Json(resource.trash_action(&user, panel.locale, &action, &request).await?));
+        return Ok(Json(
+            resource.trash_action(&user, panel.locale, &action, &request).await?,
+        ));
     }
     Ok(Json(
         resource
