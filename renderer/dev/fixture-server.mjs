@@ -74,7 +74,10 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
   const boot = fixtures["boot.shop"];
   const base = boot.panel.path;
   const sessions = new Set();
-  let products = structuredClone(fixtures["rows.shop-products"].data);
+  let products = [
+    ...structuredClone(fixtures["rows.shop-products"].data),
+    ...structuredClone(fixtures["rows.shop-products-trashed"].data),
+  ];
   let orders = structuredClone(fixtures["rows.shop-orders"].data);
   let nextKey = 100;
 
@@ -88,7 +91,7 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
 
   const pages = {
     "": fixtures["page.shop-dashboard"],
-    products: fixtures["page.shop-products-list"],
+    products: fixtures["page.shop-products-trashed"],
     "products/create": fixtures["page.shop-products-create"],
     orders: ordersListPage,
   };
@@ -138,8 +141,15 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
   }
 
   function listRows(url) {
+    const trashed = url.searchParams.get("trashed") ?? "without";
+    let rows = products.filter((r) => {
+      const isTrashed = Boolean(r._can?.trashed);
+      if (trashed === "only") return isTrashed;
+      if (trashed === "with") return true;
+      return !isTrashed;
+    });
     const q = fold(url.searchParams.get("q")?.trim());
-    let rows = q ? products.filter((r) => fold(r.name).includes(q) || fold(r.sku).includes(q)) : products.slice();
+    if (q) rows = rows.filter((r) => fold(r.name).includes(q) || fold(r.sku).includes(q));
     const visible = url.searchParams.get("filter[visible]");
     if (visible === "true" || visible === "false") rows = rows.filter((r) => String(r.visible) === visible);
     const sort = url.searchParams.get("sort") ?? "name";
@@ -271,9 +281,15 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
       const page = url.searchParams.get("page") ?? "";
       const edit = /^products\/([^/]+)\/edit$/.exec(page);
       if (edit) {
-        if (!products.some((r) => r._key === edit[1])) return error(res, 404, "Not Found");
+        const row = products.find((r) => r._key === edit[1]);
+        if (!row) return error(res, 404, "Not Found");
         const doc = structuredClone(fixtures["page.shop-products-edit"]);
         doc.page.record_key = edit[1];
+        doc.page.title = String(row.name ?? edit[1]);
+        if (row._can?.trashed) {
+          doc.page.trashed = true;
+          doc.page.can = { create: false, update: false, delete: false };
+        }
         return send(res, 200, doc);
       }
       const orderView = /^orders\/([^/]+)$/.exec(page);
@@ -393,12 +409,51 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
       const data = fixtures["options.shop-categories"].data.filter((c) => fold(c.label).includes(q));
       return send(res, 200, { data: data.slice(0, 50) });
     }
-    if (endpoint === "_action" && method === "POST" && third === "bulk_delete" && parts.length === 3) {
+    if (endpoint === "_action" && method === "POST" && parts.length === 3) {
       const body = await readBody(req);
-      const ids = Array.isArray(body?.ids) ? body.ids.map(String) : [];
-      if (ids.length < 1 || ids.length > 100) return send(res, 422, { message: "ids", errors: { ids: ["ids"] } });
-      products = products.filter((r) => !ids.includes(r._key) || !r._can.delete);
-      return send(res, 200, fixtures["action-result.bulk-delete"]);
+      if (third === "bulk_delete") {
+        const ids = Array.isArray(body?.ids) ? body.ids.map(String) : [];
+        if (ids.length < 1 || ids.length > 100) return send(res, 422, { message: "ids", errors: { ids: ["ids"] } });
+        for (const r of products) {
+          if (ids.includes(r._key) && !r._can.trashed && r._can.delete) {
+            r._can = { update: false, delete: false, restore: true, force_delete: true, trashed: true };
+          }
+        }
+        return send(res, 200, fixtures["action-result.bulk-delete"]);
+      }
+      if (third === "restore") {
+        const row = products.find((r) => r._key === String(body?.key ?? "") && r._can?.trashed);
+        if (!row) return error(res, 404, "Not Found");
+        row._can = { update: true, delete: true };
+        return send(res, 200, { notification: { status: "success", title: "Đã khôi phục sản phẩm" } });
+      }
+      if (third === "bulk_restore") {
+        const ids = Array.isArray(body?.ids) ? body.ids.map(String) : [];
+        if (ids.length < 1 || ids.length > 100) return send(res, 422, { message: "ids", errors: { ids: ["ids"] } });
+        let count = 0;
+        for (const r of products) {
+          if (ids.includes(r._key) && r._can?.trashed && r._can?.restore) {
+            r._can = { update: true, delete: true };
+            count++;
+          }
+        }
+        return send(res, 200, { notification: { status: "success", title: `Đã khôi phục ${count} sản phẩm` } });
+      }
+      if (third === "force_delete") {
+        const row = products.find((r) => r._key === String(body?.key ?? "") && r._can?.trashed);
+        if (!row) return error(res, 404, "Not Found");
+        products = products.filter((r) => r !== row);
+        return send(res, 200, { notification: { status: "success", title: "Đã xoá vĩnh viễn sản phẩm" } });
+      }
+      if (third === "bulk_force_delete") {
+        const ids = Array.isArray(body?.ids) ? body.ids.map(String) : [];
+        if (ids.length < 1 || ids.length > 100) return send(res, 422, { message: "ids", errors: { ids: ["ids"] } });
+        const before = products.length;
+        products = products.filter((r) => !(ids.includes(r._key) && r._can?.trashed && r._can?.force_delete));
+        return send(res, 200, {
+          notification: { status: "success", title: `Đã xoá vĩnh viễn ${before - products.length} sản phẩm` },
+        });
+      }
     }
     if (endpoint === "_records") {
       const key = third;
@@ -417,6 +472,14 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
       if (method === "GET") {
         const record = structuredClone(fixtures["record.shop-product"]);
         record.key = row._key;
+        record.data = {
+          ...record.data,
+          name: row.name ?? record.data.name,
+          sku: row.sku ?? record.data.sku,
+          price: row.price ?? record.data.price,
+          stock: row.stock ?? record.data.stock,
+          visible: row.visible ?? record.data.visible,
+        };
         record.can = row._can;
         return send(res, 200, record);
       }
@@ -431,7 +494,7 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
       }
       if (method === "DELETE") {
         if (!row._can.delete) return error(res, 403, "This action is unauthorized.");
-        products = products.filter((r) => r !== row);
+        row._can = { update: false, delete: false, restore: true, force_delete: true, trashed: true };
         return send(res, 204);
       }
     }
