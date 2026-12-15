@@ -127,6 +127,17 @@ describe("request headers", () => {
     ]);
   });
 
+  it("globalSearch calls GET _search?q= with trimmed text and AbortSignal", async () => {
+    const controller = new AbortController();
+    const { api, calls } = setup([{ status: 200, body: { hits: [] } }]);
+    await expect(api.globalSearch("  banh mi  ", controller.signal)).resolves.toEqual({ hits: [] });
+    const url = new URL(calls[0]!.url, "http://x.invalid");
+    expect(url.pathname).toBe("/admin/_search");
+    expect([...url.searchParams]).toEqual([["q", "banh mi"]]);
+    expect(calls[0]!.init.method).toBe("GET");
+    expect(calls[0]!.init.signal).toBe(controller.signal);
+  });
+
   it("runAction sends POST _action/{resource}/{action} with JSON body and XSRF token", async () => {
     const { api, calls } = setup([ME_OK, { status: 200, body: { notification: { status: "success", title: "OK" } } }]);
     await api.runAction("orders", "cancel-order", { key: "1", reason: "Khách huỷ", data: { restock: true } });

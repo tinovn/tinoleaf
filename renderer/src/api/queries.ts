@@ -14,6 +14,8 @@ export const queryKeys = {
   record: (resource: string, key: string) => ["record", resource, key] as const,
   infolist: (resource: string, key: string) => ["infolist", resource, key] as const,
   widget: (id: string, range?: string) => (range ? (["widget", id, range] as const) : (["widget", id] as const)),
+  globalSearchScope: (panel: string) => [panel, "global-search"] as const,
+  globalSearch: (panel: string, q: string) => [panel, "global-search", q] as const,
   options: (resource: string, field: string, params: OptionsParams) =>
     ["options", resource, field, params.q ?? "", params.record ?? null, params.action ?? null] as const,
 };

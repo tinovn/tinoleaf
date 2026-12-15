@@ -89,12 +89,15 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
     if (!existing.has("done")) statusCol.options.push({ value: "done", label: "Hoàn tất", color: "success" });
   }
 
-  const dashboardPage = fixtures["page.shop-dashboard-chart"] ?? fixtures["page.shop-dashboard"];
+  const globalSearchConfig = fixtures["page.shop-dashboard-search"]?.global_search;
+  const withGlobalSearch = (page) =>
+    page && globalSearchConfig && !page.global_search ? { ...page, global_search: globalSearchConfig } : page;
+  const dashboardPage = withGlobalSearch(fixtures["page.shop-dashboard-chart"] ?? fixtures["page.shop-dashboard"]);
   const pages = {
     "": dashboardPage,
-    products: fixtures["page.shop-products-trashed"],
-    "products/create": fixtures["page.shop-products-create"],
-    orders: ordersListPage,
+    products: withGlobalSearch(fixtures["page.shop-products-trashed"]),
+    "products/create": withGlobalSearch(fixtures["page.shop-products-create"]),
+    orders: withGlobalSearch(ordersListPage),
   };
   const widgetData = {};
   const chartWidgets = new Map();
@@ -317,6 +320,19 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
     const [endpoint, resource, third, fourth] = parts;
 
     if (endpoint === "_me" && method === "GET") return send(res, 200, fixtures["me.admin"]);
+    if (endpoint === "_search" && method === "GET") {
+      const raw = (url.searchParams.get("q") ?? "").trim();
+      if ([...raw].length > 100) {
+        return send(res, 422, { message: "Validation failed.", errors: { q: ["Từ khoá tìm kiếm tối đa 100 ký tự."] } });
+      }
+      if (!raw) return send(res, 200, { hits: [] });
+      const folded = fold(raw);
+      const sourceHits = fixtures["global-search.shop"]?.hits ?? [];
+      const hits = sourceHits.filter(
+        (h) => fold(h.title).includes(folded) || fold(h.subtitle).includes(folded) || fold(h.resource_label).includes(folded),
+      );
+      return send(res, 200, { hits });
+    }
     if (endpoint === "_schema" && method === "GET") {
       const page = url.searchParams.get("page") ?? "";
       const edit = /^products\/([^/]+)\/edit$/.exec(page);

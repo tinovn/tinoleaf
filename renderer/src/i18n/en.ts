@@ -143,4 +143,9 @@ export const en: Text = {
   // Chart widget
   chartRangeLabel: "Time range",
   chartEmptyText: "No data recorded for this period.",
+  // Panel-wide global search
+  globalSearchPlaceholder: "Search records, pages…",
+  globalSearchPage: "Page",
+  globalSearchTooLong: "Search text can be at most 100 characters.",
+  globalSearchFailed: "Could not search right now. Try again later.",
 };
