@@ -1,6 +1,7 @@
 ---
 title: Khối và bố cục form
 navTitle: Khối và bố cục form
+groupTitle: Hướng dẫn
 description: Sắp xếp các trường nhập liệu theo lưới 1 hoặc 2 cột, thẻ Section có hoặc không tiêu đề, cột bên .aside() và trường trải hết hàng trong Rust.
 order: 41
 ---

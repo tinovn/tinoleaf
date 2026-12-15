@@ -12,6 +12,10 @@ In Tinoleaf for Go, `Resource.Form` describes how the create and edit screens ar
 
 :::preview form
 
+## Form component library {#component-library}
+
+:::gallery forms
+
 ## How declarative forms work {#how-forms-work}
 
 - **Shared layout for create and edit:** one `Form: func(p *models.Product) *tinoleaf.Form` powers both `{path}/{slug}/create` and `{path}/{slug}/{key}/edit`.

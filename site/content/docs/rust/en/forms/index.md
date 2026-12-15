@@ -12,6 +12,10 @@ In Tinoleaf, `Resource::form` describes how the create and edit screens arrange 
 
 :::preview form
 
+## Form component library {#component-library}
+
+:::gallery forms
+
 ## How declarative forms work {#how-forms-work}
 
 - **Shared layout for create and edit:** one `Form<Self::Model>` powers both `{path}/{slug}/create` and `{path}/{slug}/{key}/edit`.

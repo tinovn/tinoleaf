@@ -12,6 +12,10 @@ order: 50
 
 :::preview table
 
+## Table component library {#component-library}
+
+:::gallery tables
+
 ## Table-level methods {#table-methods}
 
 | Method | Purpose |

@@ -12,6 +12,10 @@ order: 50
 
 :::preview table
 
+## Thư viện component Bảng {#thu-vien-component}
+
+:::gallery tables
+
 ## Các phương thức trên `Table` {#phuong-thuc-table}
 
 | Phương thức | Công dụng |

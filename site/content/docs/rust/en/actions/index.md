@@ -16,6 +16,10 @@ Version `0.1.0` ships three built-in table actions—`EditAction`, `DeleteAction
 
 :::preview modal
 
+## Action component library {#component-library}
+
+:::gallery actions
+
 ## Per-row visibility and server re-verification {#per-row}
 
 Every row returned by `GET {path}/_rows/{resource}` includes `_can: { view, update, delete }`. When `can_update` or `can_delete` returns `false` for a row, the renderer hides that button on the row, and `PATCH` / `DELETE` endpoints enforce the exact same check on the server (`403`).

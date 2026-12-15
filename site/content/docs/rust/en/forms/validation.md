@@ -1,6 +1,7 @@
 ---
 title: Validation
 navTitle: Validation
+groupTitle: Guides
 description: Validate create and partial update payloads on the Rust server with #[laravel::input], Sometimes<T>, unique route ignores, and relationship scope checks.
 order: 43
 ---

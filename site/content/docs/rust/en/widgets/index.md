@@ -10,6 +10,10 @@ The panel dashboard at `{path}` displays the widgets registered on `Panel::widge
 
 :::preview stats
 
+## Widget component library {#component-library}
+
+:::gallery widgets
+
 {{snippet:dashboard-widgets}}
 
 ## Layout spans, permissions, and error isolation {#spans-and-isolation}

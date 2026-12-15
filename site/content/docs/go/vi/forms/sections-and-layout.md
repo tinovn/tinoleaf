@@ -1,6 +1,7 @@
 ---
 title: Khối và bố cục form
 navTitle: Khối và bố cục form
+groupTitle: Hướng dẫn
 description: Sắp xếp các trường nhập liệu Go theo lưới 1 hoặc 2 cột, thẻ NewSection có hoặc không tiêu đề, cột bên .Aside() và trường trải hết hàng.
 order: 41
 ---

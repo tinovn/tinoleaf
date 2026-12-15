@@ -10,6 +10,10 @@ Trang tổng quan tại `{path}` hiển thị các widget đăng ký qua `Panel.
 
 :::preview stats
 
+## Thư viện component Widget {#thu-vien-component}
+
+:::gallery widgets
+
 {{go-snippet:dashboard-widgets}}
 
 ## Độ rộng bố cục, phân quyền và cô lập lỗi {#bo-cuc-va-co-lap-loi}

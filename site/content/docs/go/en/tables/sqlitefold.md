@@ -1,6 +1,7 @@
 ---
 title: SQLite accent folding
 navTitle: SQLite accent folding
+groupTitle: Guides
 description: Accelerate accent-insensitive Vietnamese search on SQLite using github.com/tinovn/tinoleaf/go/sqlitefold and github.com/tinovn/tinoleaf/go/fold.
 order: 53
 ---

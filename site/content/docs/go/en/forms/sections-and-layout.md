@@ -1,6 +1,7 @@
 ---
 title: Sections and layout
 navTitle: Sections and layout
+groupTitle: Guides
 description: Arrange Go form fields into one or two columns, titled or untitled sections, narrow .Aside() panels, and full-width rows.
 order: 41
 ---

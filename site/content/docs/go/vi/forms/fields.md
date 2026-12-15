@@ -1,6 +1,7 @@
 ---
 title: Các loại trường
 navTitle: Các loại trường
+groupTitle: Hướng dẫn
 description: Tra cứu tám hàm tạo trường nhập liệu có kiểm kiểu trong Go, ràng buộc generic, tuỳ chọn dùng chung và ô chọn quan hệ.
 order: 42
 ---

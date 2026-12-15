@@ -1,6 +1,7 @@
 ---
 title: Columns
 navTitle: Columns
+groupTitle: Guides
 description: Reference all six typed Rust column builders, two-line descriptions, colored status badges, and responsive Breakpoint hiding.
 order: 51
 ---

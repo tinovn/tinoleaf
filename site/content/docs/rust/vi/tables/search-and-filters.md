@@ -1,6 +1,7 @@
 ---
 title: Tìm kiếm và bộ lọc
 navTitle: Tìm kiếm và bộ lọc
+groupTitle: Hướng dẫn
 description: Cấu hình tìm kiếm tiếng Việt không dấu trên SQLite, bộ lọc SelectFilter dạng chip hoặc quan hệ, TernaryFilter và sắp xếp theo danh sách trắng trong Rust.
 order: 52
 ---

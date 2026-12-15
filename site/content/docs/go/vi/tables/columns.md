@@ -1,6 +1,7 @@
 ---
 title: Các loại cột
 navTitle: Các loại cột
+groupTitle: Hướng dẫn
 description: Tra cứu sáu hàm tạo cột có kiểm kiểu trong Go, dòng mô tả phụ, nhãn trạng thái nhiều màu và ẩn cột theo Breakpoint.
 order: 51
 ---

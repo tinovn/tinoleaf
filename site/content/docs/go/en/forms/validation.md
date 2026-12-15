@@ -1,6 +1,7 @@
 ---
 title: Validation
 navTitle: Validation
+groupTitle: Guides
 description: Validate create and partial update payloads on the Go server with validation.For, validation.Sometimes, model.Unique.Ignore, and relationship scope checks.
 order: 43
 ---

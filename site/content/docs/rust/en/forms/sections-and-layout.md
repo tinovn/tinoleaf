@@ -1,6 +1,7 @@
 ---
 title: Sections and layout
 navTitle: Sections and layout
+groupTitle: Guides
 description: Arrange form fields into one or two columns, titled or untitled sections, narrow .aside() panels, and full-width rows in Rust.
 order: 41
 ---

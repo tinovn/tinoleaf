@@ -16,6 +16,10 @@ Bản `go/v0.1.0` tích hợp sẵn ba thao tác trên bảng—`.EditAction()`,
 
 :::preview modal
 
+## Thư viện component Action {#thu-vien-component}
+
+:::gallery actions
+
 ## Ẩn hiện theo dòng và kiểm tra lại trên máy chủ {#quyen-tung-dong}
 
 Mỗi dòng trả về từ `GET {path}/_rows/{resource}` đều kèm `_can: { view, update, delete }`. Khi `CanUpdate` hoặc `CanDelete` từ chối một bản ghi, renderer ẩn nút tương ứng trên dòng đó, đồng thời `PATCH` / `DELETE` luôn chạy lại đúng hàm quyền đó trên máy chủ (`403`).

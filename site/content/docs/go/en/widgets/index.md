@@ -10,6 +10,10 @@ The panel dashboard at `{path}` renders the widgets registered on `Panel.Widget(
 
 :::preview stats
 
+## Widget component library {#component-library}
+
+:::gallery widgets
+
 {{go-snippet:dashboard-widgets}}
 
 ## Layout spans, permissions, and error isolation {#spans-and-isolation}

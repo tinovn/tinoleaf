@@ -1,6 +1,7 @@
 ---
 title: Search and filters
 navTitle: Search and filters
+groupTitle: Guides
 description: Configure accent-insensitive Vietnamese search on SQLite, chip and relationship SelectFilters, TernaryFilters, and whitelist-validated sorting in Go.
 order: 52
 ---

@@ -12,6 +12,10 @@ Trong Tinoleaf, `Resource::form` mô tả cách trang tạo mới và trang ch�
 
 :::preview form
 
+## Thư viện component Form {#thu-vien-component}
+
+:::gallery forms
+
 ## Cách form khai báo vận hành {#cach-form-van-hanh}
 
 - **Dùng chung cho tạo và sửa:** một `Form<Self::Model>` duy nhất phục vụ cả `{path}/{slug}/create` lẫn `{path}/{slug}/{key}/edit`.

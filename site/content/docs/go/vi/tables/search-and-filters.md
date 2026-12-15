@@ -1,6 +1,7 @@
 ---
 title: Tìm kiếm và bộ lọc
 navTitle: Tìm kiếm và bộ lọc
+groupTitle: Hướng dẫn
 description: Cấu hình tìm kiếm tiếng Việt không dấu trên SQLite, bộ lọc NewSelectFilter dạng chip hoặc quan hệ, NewTernaryFilter và sắp xếp theo danh sách trắng trong Go.
 order: 52
 ---

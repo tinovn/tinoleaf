@@ -16,6 +16,10 @@ Version `go/v0.1.0` ships three built-in table actions—`.EditAction()`, `.Dele
 
 :::preview modal
 
+## Action component library {#component-library}
+
+:::gallery actions
+
 ## Per-row visibility and server re-verification {#per-row}
 
 Every row returned by `GET {path}/_rows/{resource}` includes `_can: { view, update, delete }`. When `CanUpdate` or `CanDelete` denies a row, the renderer omits that button on the row, and `PATCH` / `DELETE` endpoints re-run the exact same ability on the server (`403`).

@@ -12,6 +12,10 @@ Trong Tinoleaf bản Go, `Resource.Form` mô tả cách trang tạo mới và tr
 
 :::preview form
 
+## Thư viện component Form {#thu-vien-component}
+
+:::gallery forms
+
 ## Cách form khai báo vận hành {#cach-form-van-hanh}
 
 - **Dùng chung cho tạo và sửa:** một hàm `Form: func(p *models.Product) *tinoleaf.Form` phục vụ cả `{path}/{slug}/create` lẫn `{path}/{slug}/{key}/edit`.

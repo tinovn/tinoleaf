@@ -1,6 +1,7 @@
 ---
 title: Gói sqlitefold và fold
 navTitle: Gói sqlitefold và fold
+groupTitle: Hướng dẫn
 description: Tăng tốc tìm kiếm tiếng Việt không dấu trên SQLite bằng hai gói con github.com/tinovn/tinoleaf/go/sqlitefold và github.com/tinovn/tinoleaf/go/fold.
 order: 53
 ---

@@ -1,6 +1,7 @@
 ---
 title: Kiểm tra dữ liệu
 navTitle: Kiểm tra dữ liệu
+groupTitle: Hướng dẫn
 description: Kiểm tra dữ liệu tạo mới và sửa một phần trên máy chủ Go với validation.For, validation.Sometimes, model.Unique.Ignore và kiểm tra phạm vi quan hệ.
 order: 43
 ---
