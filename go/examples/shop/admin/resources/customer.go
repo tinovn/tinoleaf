@@ -97,6 +97,12 @@ func Customers() *tinoleaf.Resource[models.Customer, models.User] {
 		},
 		GlobalSearchColumns:  func(c *models.Customer) []any { return []any{&c.Name, &c.Email} },
 		GlobalSearchSubtitle: func(c *models.Customer) string { return c.Email },
+		// The customer's orders below the customer page; an order created there belongs to the customer.
+		Relations: []tinoleaf.RelationOf[models.Customer, models.User]{
+			tinoleaf.NewHasMany[models.Customer, models.Order, models.User]("orders", Orders(), func(o *models.Order) any { return &o.CustomerID }).
+				Title("Đơn hàng của khách").
+				Form(customerOrderForm),
+		},
 		Query: func(context.Context, *models.User) *model.Builder[models.Customer] {
 			return model.Query[models.Customer]()
 		},

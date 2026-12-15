@@ -52,6 +52,11 @@ func Categories() *tinoleaf.Resource[models.Category, models.User] {
 		CanCreate:  policies.CategoryCreate,
 		CanUpdate:  policies.CategoryUpdate,
 		CanDelete:  policies.CategoryDelete,
+		// The category's products, shown on the category page.
+		Relations: []tinoleaf.RelationOf[models.Category, models.User]{
+			tinoleaf.NewHasMany[models.Category, models.Product, models.User]("products", Products(), func(p *models.Product) any { return &p.CategoryID }).
+				Title("Sản phẩm trong danh mục"),
+		},
 		Create: tinoleaf.CreateWith(func(ctx context.Context, _ *models.User, in CategoryCreateInput) (*models.Category, error) {
 			c := models.Category{
 				Name: in.Name,

@@ -164,6 +164,11 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 		CanCreate:  policies.ProductCreate,
 		CanUpdate:  policies.ProductUpdate,
 		CanDelete:  policies.ProductDelete,
+		// The product's tags: attach or detach them on the edit page.
+		Relations: []tinoleaf.RelationOf[models.Product, models.User]{
+			tinoleaf.NewBelongsToMany[models.Product, models.Tag, models.User]("tags", "tags", Tags(), func(t *models.Tag) *string { return &t.Name }).
+				Title("Nhãn"),
+		},
 		// Soft deletes: Delete moves a product to the trash; restore and force delete need their own permission.
 		SoftDelete:     func(p *models.Product) **time.Time { return &p.DeletedAt },
 		CanRestore:     policies.ProductRestore,

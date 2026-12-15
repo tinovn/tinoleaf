@@ -154,6 +154,21 @@ func markPaidAction() *tinoleaf.BulkAction[models.Order, models.User] {
 // docs:end
 
 // Orders is the admin resource for shop orders.
+// customerOrderForm is an order of one customer, edited under the customer page: the server sets the
+// customer, so the form has no customer select.
+func customerOrderForm(o *models.Order) *tinoleaf.Form {
+	statusSelect := tinoleaf.NewSelect(&o.Status).Label("Trạng thái")
+	for _, s := range orderStatuses {
+		statusSelect.Option(string(s.value), s.label)
+	}
+	return tinoleaf.NewForm().
+		Field(tinoleaf.NewTextInput(&o.Code).Label("Mã đơn").Mono().Required()).
+		Field(statusSelect.Required()).
+		Field(tinoleaf.NewDateTimePicker(&o.PlacedAt).Label("Đặt lúc").Required()).
+		Field(tinoleaf.NewNumberInput(&o.ItemsCount).Label("Số món").Min(1).Required()).
+		Field(tinoleaf.NewMoneyInput(&o.Total).Label("Tổng").Required())
+}
+
 func Orders() *tinoleaf.Resource[models.Order, models.User] {
 	confirmOrder := confirmOrderAction()
 	cancelOrder := cancelOrderAction()
