@@ -295,7 +295,8 @@ function ImportCsvDialogInner({
             className="sr-only"
             onChange={(e) => {
               const next = e.target.files?.[0] ?? null;
-              selectFile(next);
+              e.target.value = "";
+              if (next) selectFile(next);
             }}
           />
           {file ? (
