@@ -1,0 +1,62 @@
+---
+title: BadgeColumn
+navTitle: BadgeColumn
+groupTitle: Columns
+description: Semantic status badge column in Go mapping raw record values to explicit labels across five schema.Color tones.
+order: 50.4
+---
+
+`tinoleaf.NewBadgeColumn` maps raw record status strings to human-readable labels inside a `StatusBadge` styled with one of the five semantic `schema.Color` constants (`ColorSuccess`, `ColorWarning`, `ColorDanger`, `ColorInfo`, `ColorNeutral`), ensuring status is never communicated by color alone.
+
+:::showcase column-badge
+
+## Usage {#usage}
+
+{{go-snippet:order-badge}}
+
+## Options {#options}
+
+### `NewBadgeColumn` {#new-badge-column}
+
+Creates a badge column bound to a status field pointer on the model prototype.
+
+```go check="NewBadgeColumn"
+tinoleaf.NewBadgeColumn(&o.Status)
+```
+
+### `Option` {#option}
+
+Registers one `(raw_value, display_label, schema.Color)` mapping. Chain `.Option(..)` for each domain state.
+
+```go check="NewBadgeColumn,Option,ColorWarning,ColorInfo,ColorSuccess,ColorDanger,ColorNeutral"
+tinoleaf.NewBadgeColumn(&o.Status).
+	Option("new", "Pending", schema.ColorWarning).
+	Option("ship", "Shipping", schema.ColorInfo).
+	Option("paid", "Paid", schema.ColorSuccess).
+	Option("cancel", "Cancelled", schema.ColorDanger).
+	Option("draft", "Draft", schema.ColorNeutral)
+```
+
+### `Label`, `Sortable`, `HideBelow` {#common}
+
+Sets the column header, enables sorting on the underlying status field, and hides below `schema.BreakpointMd` or `schema.BreakpointLg`.
+
+```go check="NewBadgeColumn,Label,Sortable,HideBelow,BreakpointMd"
+tinoleaf.NewBadgeColumn(&o.Status).
+	Label("Status").
+	Sortable().
+	HideBelow(schema.BreakpointMd)
+```
+
+## Testing {#testing}
+
+```go check="ActingAs,Get,AssertOK"
+client.ActingAs(adminUser).
+	Get("/admin/_rows/orders?filter[status]=new").
+	AssertOK()
+```
+
+:::cards
+- tables/select-filter | SelectFilter | Pair with `NewSelectFilter(&o.Status).Chips()` for one-click status filtering.
+- reference/icons-and-colors | Icons, colors and layout tokens | Reference all five `schema.Color` constants.
+:::

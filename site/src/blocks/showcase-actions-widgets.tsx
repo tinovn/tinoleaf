@@ -109,13 +109,7 @@ export function ActionAndWidgetShowcase({ kind }: { kind: DocShowcaseKind }) {
           caption={title}
           title={title}
           actions={
-            <CardLink
-              href="#xem-tat-ca"
-              onClick={(e) => {
-                e.preventDefault();
-                toast({ tone: "info", title: en ? "Navigates to /admin/orders" : "Chuyển tới danh sách /admin/orders" });
-              }}
-            >
+            <CardLink href={en ? "#options" : "#tuy-chon"}>
               {text.widgetAll}
             </CardLink>
           }

@@ -1,0 +1,62 @@
+---
+title: BadgeColumn
+navTitle: BadgeColumn
+groupTitle: Cột bảng
+description: Cột nhãn trạng thái ngữ nghĩa trong Go, ánh xạ giá trị chuỗi sang StatusBadge có chữ rõ ràng và 5 sắc thái schema.Color.
+order: 50.4
+---
+
+`tinoleaf.NewBadgeColumn` ánh xạ giá trị trạng thái thô của bản ghi sang nhãn văn bản rõ nghĩa bên trong `StatusBadge` cùng 5 hằng số `schema.Color` (`ColorSuccess`, `ColorWarning`, `ColorDanger`, `ColorInfo`, `ColorNeutral`), đảm bảo trạng thái không bao giờ chỉ phân biệt qua màu sắc.
+
+:::showcase column-badge
+
+## Cách dùng {#cach-dung}
+
+{{go-snippet:order-badge}}
+
+## Các tuỳ chọn {#tuy-chon}
+
+### `NewBadgeColumn` {#new-badge-column}
+
+Khởi tạo cột nhãn trạng thái từ con trỏ trường trạng thái trên model.
+
+```go check="NewBadgeColumn"
+tinoleaf.NewBadgeColumn(&o.Status)
+```
+
+### `Option` {#option}
+
+Đăng ký một ánh xạ `(giá_trị_thô, nhãn_hiển_thị, schema.Color)`. Gọi nối tiếp cho từng trạng thái của nghiệp vụ.
+
+```go check="NewBadgeColumn,Option,ColorWarning,ColorInfo,ColorSuccess,ColorDanger,ColorNeutral"
+tinoleaf.NewBadgeColumn(&o.Status).
+	Option("new", "Chờ xử lý", schema.ColorWarning).
+	Option("ship", "Đang giao", schema.ColorInfo).
+	Option("paid", "Đã thanh toán", schema.ColorSuccess).
+	Option("cancel", "Đã huỷ", schema.ColorDanger).
+	Option("draft", "Nháp", schema.ColorNeutral)
+```
+
+### `Label`, `Sortable`, `HideBelow` {#common}
+
+Đặt tiêu đề cột, bật sắp xếp theo trường gốc và ẩn dưới điểm ngắt màn hình.
+
+```go check="NewBadgeColumn,Label,Sortable,HideBelow,BreakpointMd"
+tinoleaf.NewBadgeColumn(&o.Status).
+	Label("Trạng thái").
+	Sortable().
+	HideBelow(schema.BreakpointMd)
+```
+
+## Kiểm thử {#kiem-thu}
+
+```go check="ActingAs,Get,AssertOK"
+client.ActingAs(adminUser).
+	Get("/admin/_rows/orders?filter[status]=new").
+	AssertOK()
+```
+
+:::cards
+- tables/select-filter | SelectFilter | Kết hợp `NewSelectFilter(&o.Status).Chips()` để lọc nhanh theo trạng thái.
+- reference/icons-and-colors | Biểu tượng, màu và khung | Tra cứu đủ 5 hằng số `schema.Color`.
+:::

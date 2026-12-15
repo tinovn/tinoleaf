@@ -7,6 +7,9 @@ import { extractAllSnippets } from "./extract-snippets.mjs";
 
 const CONTENT_DIR = fileURLToPath(new URL("../content/docs", import.meta.url));
 const OUT_DIR = fileURLToPath(new URL("../out", import.meta.url));
+const CATALOG = JSON.parse(
+  readFileSync(fileURLToPath(new URL("../src/content/component-catalog.json", import.meta.url)), "utf8"),
+);
 
 function walkMd(dir) {
   return readdirSync(dir, { withFileTypes: true })
@@ -102,7 +105,23 @@ export function renderCleanMarkdownFile(rawSource, label, edition, lang, snippet
       continue;
     }
 
-    if (/^:::preview\s+/.test(trimmed)) {
+    if (/^:::(?:preview|showcase)\s+/.test(trimmed)) {
+      i++;
+      continue;
+    }
+
+    const galleryMatch = /^:::gallery\s+([a-z]+)$/.exec(trimmed);
+    if (galleryMatch) {
+      const scope = galleryMatch[1];
+      const groupKeys = CATALOG.scopeGroups[scope];
+      if (!groupKeys) throw new Error(`${label}: unknown :::gallery scope "${scope}"`);
+      for (const grpKey of groupKeys) {
+        out.push("", `### ${CATALOG.groupLabels[grpKey][lang]}`, "");
+        for (const item of CATALOG.items.filter((it) => it.group === grpKey)) {
+          const name = edition === "go" ? item.goName : item.rustName;
+          out.push(`- [\`${name}\` — ${item.title[lang]}](${docUrl(item.slug, lang, edition)}): ${item.summary[lang]}`);
+        }
+      }
       i++;
       continue;
     }

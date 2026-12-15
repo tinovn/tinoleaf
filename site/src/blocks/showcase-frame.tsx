@@ -55,9 +55,9 @@ export function ShowcaseFrame({ children, valuePreview, onReset }: ShowcaseFrame
             )}
           >
             {isDark ? (
-              <Sun aria-hidden="true" className="size-4" strokeWidth={1.9} />
+              <Sun aria-hidden="true" className="size-4" strokeWidth={2} />
             ) : (
-              <Moon aria-hidden="true" className="size-4" strokeWidth={1.9} />
+              <Moon aria-hidden="true" className="size-4" strokeWidth={2} />
             )}
             <span>{isDark ? s.showcaseLightShort : s.showcaseDarkShort}</span>
           </button>
