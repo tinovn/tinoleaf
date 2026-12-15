@@ -199,5 +199,6 @@ export const en: Text = {
   csvImportForbidden: "Your account is not allowed to import CSV for this resource.",
   csvImportRowErrorsTitle: (total) => `${total} invalid ${total === "1" ? "row" : "rows"} — nothing was saved`,
   csvImportRowLine: (line, field) => `Row ${line} · ${field}:`,
+  csvImportWholeRow: "Whole row",
   csvImportMoreErrors: (remaining) => `${remaining} more ${remaining === "1" ? "error" : "errors"}`,
 };

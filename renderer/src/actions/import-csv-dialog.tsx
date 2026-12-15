@@ -202,7 +202,8 @@ function ImportCsvDialogInner({
     const items: Array<{ key: string; line: number; fieldLabel: string; message: string }> = [];
     for (const row of rowErrorState.rows) {
       for (const [field, messages] of Object.entries(row.errors)) {
-        const fieldLabel = columnLabels.get(field) ?? field;
+        // `_row`: the row fails as a whole (its record would leave what the user may see), not on one column.
+        const fieldLabel = columnLabels.get(field) ?? (field === "_row" ? t.csvImportWholeRow : field);
         messages.forEach((message, idx) => {
           items.push({
             key: `${row.line}-${field}-${idx}`,
@@ -214,7 +215,7 @@ function ImportCsvDialogInner({
       }
     }
     return items;
-  }, [columnLabels, rowErrorState]);
+  }, [columnLabels, rowErrorState, t]);
 
   const remainingErrors = rowErrorState ? Math.max(0, rowErrorState.total - rowErrorState.rows.length) : 0;
 

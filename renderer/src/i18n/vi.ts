@@ -206,6 +206,7 @@ export const vi = {
   csvImportForbidden: "Tài khoản của bạn không được nhập tệp CSV cho tài nguyên này.",
   csvImportRowErrorsTitle: (total: string) => `Có ${total} dòng không hợp lệ — chưa lưu bản ghi nào`,
   csvImportRowLine: (line: string, field: string) => `Dòng ${line} · ${field}:`,
+  csvImportWholeRow: "Cả dòng",
   csvImportMoreErrors: (remaining: string) => `Còn ${remaining} lỗi khác`,
 };
 

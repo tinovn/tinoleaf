@@ -105,8 +105,13 @@ describe("ImportCsvDialog on ListPage", () => {
 
   it("renders per-row errors box and overflow notice when 422 CsvImportFailed has more errors than shown", async () => {
     const user = userEvent.setup();
+    const failed = fixture("csv-import-failed.rows") as { row_errors: unknown[] };
     const failedBody = {
-      ...(fixture("csv-import-failed.rows") as Record<string, unknown>),
+      ...failed,
+      row_errors: [
+        ...failed.row_errors,
+        { line: 7, errors: { _row: ["Dòng này tạo ra bản ghi nằm ngoài phạm vi bạn được xem."] } },
+      ],
       total_errors: 57,
     };
     const importFail: Route = (req) =>
@@ -128,8 +133,9 @@ describe("ImportCsvDialog on ListPage", () => {
     expect(within(dialog).getByText("Mã sản phẩm đã tồn tại.")).toBeTruthy();
     expect(within(dialog).getByText("Dòng 5 · ID danh mục:")).toBeTruthy();
     expect(within(dialog).getByText("Dòng 5 · Giá bán (VND):")).toBeTruthy();
-    // 57 total failing rows - 2 shown row_errors = 55 remaining.
-    expect(within(dialog).getByText("Còn 55 lỗi khác")).toBeTruthy();
+    expect(within(dialog).getByText("Dòng 7 · Cả dòng:")).toBeTruthy();
+    // 57 total failing rows - 3 shown row_errors = 54 remaining.
+    expect(within(dialog).getByText("Còn 54 lỗi khác")).toBeTruthy();
   });
 
   it("shows whole-file validation banner on 422 ValidationError, 413 payload-too-large, and 429 rate limit", async () => {
