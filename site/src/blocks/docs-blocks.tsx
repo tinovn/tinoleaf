@@ -1,3 +1,4 @@
+"use client";
 // Blocks of a Docs page: paragraph, heading, list, steps, table, code, callout, link cards, questions and a
 // preview drawn with the design system's real components (no API call); previous and next page cards.
 import {

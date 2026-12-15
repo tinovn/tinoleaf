@@ -1,3 +1,4 @@
+"use client";
 // Parts shared by Home and Docs: text with `code`, the ink code block with a copy button, links drawn as buttons,
 // the language switch, the site header and footer.
 import { CopyButton, DuoIcon, IconButton, Note, Segmented, cx, FOCUS_RING, useTinoLink } from "@tino/ui";

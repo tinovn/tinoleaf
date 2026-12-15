@@ -1,13 +1,14 @@
-// Home (after canopy/Home.dc.html): what Tinoleaf is and its three differences, a resource next to the list it
-// draws, features, live demos, quickstart. Comparison table and plugins are outside 0.1.0.
+"use client";
+// Home: what Tinoleaf is and its three differences, a resource next to the list it draws, features, live demos,
+// quickstart. Comparison table and plugins are outside 0.1.0.
 import { CopyButton, DuoIcon, IconTile, Note, StepCards, cx } from "@tino/ui";
 import { ArrowRight } from "lucide-react";
-import { ProductsPreview } from "../../blocks/preview-products";
-import { LeafArt } from "../../brand";
-import { CodeSample, LinkButton, LiveDemoCard, SiteFooter, SiteHeader } from "../../blocks/site-parts";
-import { INSTALL, snippet } from "../../content/docs-data";
-import { FEATURES, siteText } from "../../content/site-text";
-import { useSiteEnv } from "../../env";
+import { ProductsPreview } from "../blocks/preview-products";
+import { LeafArt } from "../brand";
+import { CodeSample, LinkButton, LiveDemoCard, SiteFooter, SiteHeader } from "../blocks/site-parts";
+import { INSTALL, snippet } from "../content/docs-data";
+import { FEATURES, siteText } from "../content/site-text";
+import { useSiteEnv } from "../env";
 
 const SECTION = "px-[clamp(16px,4vw,40px)] py-[clamp(48px,7vw,80px)]";
 const INNER = "w-full";

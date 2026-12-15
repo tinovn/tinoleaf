@@ -1,12 +1,13 @@
-// A Docs page (after canopy/Docs.dc.html): page list on the left (from 1024 px; narrower, a page picker), the
-// article blocks, "on this page" on the right from 1280 px, previous and next page.
+"use client";
+// A Docs page: page list on the left (from 1024 px; narrower, a page picker), the article blocks,
+// "on this page" on the right from 1280 px, previous and next page.
 import { cx, FOCUS_RING, Note, SelectInput, useTinoLink } from "@tino/ui";
 import { useEffect } from "react";
-import { DocBlock, PagerLink } from "../../blocks/docs-blocks";
-import { Rich, SiteFooter, SiteHeader } from "../../blocks/site-parts";
-import { DOC_NAV, DOCS, type Block, type DocPage, type DocSlug } from "../../content/docs-data";
-import { siteText } from "../../content/site-text";
-import { useSiteEnv } from "../../env";
+import { DocBlock, PagerLink } from "../blocks/docs-blocks";
+import { Rich, SiteFooter, SiteHeader } from "../blocks/site-parts";
+import { DOC_NAV, DOCS, type Block, type DocPage, type DocSlug } from "../content/docs-data";
+import { siteText } from "../content/site-text";
+import { useSiteEnv } from "../env";
 
 /** Scrolls to a heading of the page (without changing the URL). */
 const scrollTo = (id: string) =>

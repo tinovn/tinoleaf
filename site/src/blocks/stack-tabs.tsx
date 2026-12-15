@@ -1,7 +1,7 @@
-// Synced Rust / Go tab switcher for docs blocks, built on tino-ui's PageTabs: keyboard accessible
-// (role="tablist"/"tab"/"tabpanel", arrow keys, Home/End) and remembers the chosen language across
-// every tab group on the page and across visits.
-import { PageTabs, pageTabPanelProps } from "@tino/ui";
+"use client";
+// Synced Rust / Go stack switcher for Home and Docs, sharing localStorage key `tinoleaf:stack`:
+// keyboard accessible (role="tablist"/"tab"/"tabpanel", arrow keys, Home/End), SSR-safe (defaults to Rust).
+import { PageTabs, Segmented, pageTabPanelProps } from "@tino/ui";
 import { useId, useSyncExternalStore, type ReactNode } from "react";
 import { siteText } from "../content/site-text";
 import { useSiteEnv } from "../env";
@@ -13,6 +13,7 @@ const STACK_EVENT = "tinoleaf:stack";
 let currentStack: ServerStack | null = null;
 
 function readStack(): ServerStack {
+  if (typeof window === "undefined") return "rust";
   if (currentStack !== null) return currentStack;
   try {
     const stored = window.localStorage.getItem(STACK_KEY);
@@ -25,6 +26,10 @@ function readStack(): ServerStack {
   }
   currentStack = "rust";
   return currentStack;
+}
+
+function readServerStack(): ServerStack {
+  return "rust";
 }
 
 function writeStack(next: ServerStack): void {
@@ -52,8 +57,32 @@ function subscribeStack(onChange: () => void): () => void {
   };
 }
 
+export function useServerStack(): [ServerStack, (next: ServerStack) => void] {
+  const stack = useSyncExternalStore(subscribeStack, readStack, readServerStack);
+  return [stack, writeStack];
+}
+
+/** Compact Rust | Go segmented toggle synced with Docs StackTabs via `tinoleaf:stack`. */
+export function StackSwitch({ className, label }: { className?: string; label?: string }) {
+  const [stack, setStack] = useServerStack();
+  const { lang } = useSiteEnv();
+  const s = siteText(lang);
+  return (
+    <Segmented
+      label={label ?? s.stackGroup}
+      value={stack}
+      onChange={setStack}
+      options={[
+        ["rust", "Rust"],
+        ["go", "Go"],
+      ]}
+      className={className}
+    />
+  );
+}
+
 export function StackTabs({ rust, go }: { rust: ReactNode; go: ReactNode }) {
-  const stack = useSyncExternalStore(subscribeStack, readStack);
+  const [stack, setStack] = useServerStack();
   const { lang } = useSiteEnv();
   const s = siteText(lang);
   const idPrefix = useId();
@@ -61,7 +90,7 @@ export function StackTabs({ rust, go }: { rust: ReactNode; go: ReactNode }) {
     <div className="min-w-0">
       <PageTabs
         value={stack}
-        onChange={writeStack}
+        onChange={setStack}
         label={s.stackGroup}
         idPrefix={idPrefix}
         surface="panel"

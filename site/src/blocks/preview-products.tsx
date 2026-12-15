@@ -1,3 +1,4 @@
+"use client";
 // The products list Tinoleaf draws, as a static preview: tino-ui's DataTable over fixed sample rows.
 import { DataTable, IconTile, StatusBadge, type Column } from "@tino/ui";
 import { siteText } from "../content/site-text";
