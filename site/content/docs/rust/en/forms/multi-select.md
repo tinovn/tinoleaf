@@ -2,17 +2,17 @@
 title: MultiSelect
 navTitle: MultiSelect
 groupTitle: Fields
-description: Multi-value picker backed by static options or a belongs_to_many relationship in Rust, with removable chips and accent-insensitive filtering.
+description: Multi-value picker backed by static options or the records of another resource in Rust, with removable chips and accent-insensitive filtering.
 order: 40.81
 ---
 
-`MultiSelect` lets users pick multiple string values stored either in a JSON column (`Json<Vec<String>>` or `Vec<String>`) or through a `belongs_to_many` relationship. The renderer draws a floating multi-select listbox with removable chips and `Backspace` deletion.
+`MultiSelect` lets users pick multiple string values stored in a JSON column (`Json<Vec<String>>` or `Vec<String>`), chosen from static options or from the records of another resource. The renderer draws a floating multi-select listbox with removable chips and `Backspace` deletion.
 
 :::showcase field-multi-select
 
 ## Usage {#usage}
 
-```rust check="MultiSelect,make,belongs_to_many,label,options,searchable,min_items,max_items,default"
+```rust check="MultiSelect,make,relationship,label,options,searchable,min_items,max_items,default"
 let allergens = MultiSelect::make(Product::allergens)
     .label("Allergens")
     .options([
@@ -25,7 +25,8 @@ let allergens = MultiSelect::make(Product::allergens)
     .max_items(5)
     .default(["milk"]);
 
-let tags = MultiSelect::belongs_to_many("tag_ids", Product::tags, Tag::name)
+let tags = MultiSelect::make(Product::tag_ids)
+    .relationship(Tag::name)
     .label("Tags")
     .searchable()
     .min_items(1)
@@ -42,13 +43,15 @@ Creates a multi-select field bound to a column implementing `StringListValue` (`
 MultiSelect::make(Product::allergens)
 ```
 
-### `belongs_to_many` {#belongs-to-many}
+### `relationship` {#relationship}
 
-Binds a virtual field to a `#[belongs_to_many]` relation on the model, exchanged under `name` (for example `"tag_ids"`), loading choices from `GET {path}/_options/{resource}/{name}` using the target model's title column.
+Takes the choices from the records of another resource, shown by its title column and loaded from `GET {path}/_options/{resource}/{name}`. The list column stores the keys of the chosen records. On save the server checks every key against the target resource's `query(user)`; a key outside it is a `422` on the field and nothing is written. Reading the record returns each key's title in `multi_labels`, only for records the user may see.
 
-```rust check="MultiSelect,belongs_to_many"
-MultiSelect::belongs_to_many("tag_ids", Product::tags, Tag::name)
+```rust check="MultiSelect,make,relationship"
+MultiSelect::make(Product::tag_ids).relationship(Tag::name)
 ```
+
+A many-to-many relationship through a join table (`MultiSelect::belongs_to_many`) is not available in this release: `Panel::check` refuses it at startup. The join table will be read and saved together with relation managers.
 
 ### `options` {#options}
 

@@ -218,6 +218,41 @@ describe("view page", () => {
     await waitFor(() => expect(router.current()).toBe("/admin/orders"));
   });
 
+  it("runs the record's page actions from the header and reloads the record afterwards", async () => {
+    const user = userEvent.setup();
+    const pageDoc = fixture<Page>("page.shop-order-view");
+    const recDoc = fixture<InfolistRecord>("infolist-record.shop-order");
+    const meDoc = fixture("me.admin");
+    let reads = 0;
+    let sent: unknown;
+
+    renderApp("/admin/orders/1", (url, init) => {
+      if (url.pathname === "/admin/_me") return new Response(JSON.stringify(meDoc), { status: 200 });
+      if (url.pathname === "/admin/_schema") return new Response(JSON.stringify(pageDoc), { status: 200 });
+      if (url.pathname === "/admin/_infolist/orders/1") {
+        reads += 1;
+        return new Response(JSON.stringify(recDoc), { status: 200 });
+      }
+      if (url.pathname === "/admin/_action/orders/confirm-order" && init?.method === "POST") {
+        sent = JSON.parse(String(init.body));
+        return new Response(JSON.stringify({ notification: { status: "success", title: "Đã xác nhận đơn 10482" } }), {
+          status: 200,
+        });
+      }
+      return new Response(JSON.stringify({ message: "Not Found" }), { status: 404 });
+    });
+
+    expect(await screen.findByText("Lan Nguyễn")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Huỷ đơn" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Xác nhận & giao" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Xác nhận" }));
+
+    await waitFor(() => expect(sent).toEqual({ key: "1" }));
+    expect(await screen.findByText("Đã xác nhận đơn 10482")).toBeTruthy();
+    await waitFor(() => expect(reads).toBeGreaterThan(1));
+  });
+
   it("list page links rows with ViewAction + _can.view to the view route and shows Xem in row menu", async () => {
     const user = userEvent.setup();
     const listDoc = fixture<Page>("page.shop-orders-actions");

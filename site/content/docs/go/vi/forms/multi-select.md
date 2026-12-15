@@ -2,17 +2,17 @@
 title: MultiSelect
 navTitle: MultiSelect
 groupTitle: Trường nhập
-description: Ô chọn nhiều giá trị từ danh sách tĩnh hoặc quan hệ nhiều-nhiều trong Go, hiển thị thẻ đã chọn kèm nút gỡ và tìm kiếm không cần dấu.
+description: Ô chọn nhiều giá trị từ danh sách tĩnh hoặc từ bản ghi của resource khác trong Go, hiển thị thẻ đã chọn kèm nút gỡ và tìm kiếm không cần dấu.
 order: 40.81
 ---
 
-`tinoleaf.NewMultiSelect` và `tinoleaf.NewMultiSelectRelation` cho phép chọn nhiều giá trị dạng mảng chuỗi `[]string` (lưu trên cột JSON `db.JSON[[]string]` hoặc quan hệ nhiều-nhiều). Bộ hiển thị vẽ danh sách nổi nhiều lựa chọn với các thẻ đã chọn có nút gỡ nhanh và phím `Backspace`.
+`tinoleaf.NewMultiSelect` cho phép chọn nhiều giá trị dạng mảng chuỗi `[]string` (lưu trên cột JSON `db.JSON[[]string]`), lựa chọn là danh sách tĩnh hoặc bản ghi của một resource khác. Bộ hiển thị vẽ danh sách nổi nhiều lựa chọn với các thẻ đã chọn có nút gỡ nhanh và phím `Backspace`.
 
 :::showcase field-multi-select
 
 ## Cách dùng {#cach-dung}
 
-```go check="NewMultiSelect,NewMultiSelectRelation,Label,Option,Searchable,MinItems,MaxItems,Default"
+```go check="NewMultiSelect,Relationship,Label,Option,Searchable,MinItems,MaxItems,Default"
 allergens := tinoleaf.NewMultiSelect(&p.Allergens).
 	Label("Chất gây dị ứng").
 	Option("milk", "Sữa").
@@ -23,11 +23,8 @@ allergens := tinoleaf.NewMultiSelect(&p.Allergens).
 	MaxItems(5).
 	Default("milk")
 
-tags := tinoleaf.NewMultiSelectRelation(
-	"tag_ids",
-	"tags",
-	func(t *models.Tag) *string { return &t.Name },
-).
+tags := tinoleaf.NewMultiSelect(&p.TagIDs).
+	Relationship(func(t *models.Tag) *string { return &t.Name }).
 	Label("Nhãn phân loại").
 	Searchable().
 	MinItems(1).
@@ -44,13 +41,15 @@ Khởi tạo ô chọn nhiều gắn với con trỏ trường thoả `StringLis
 tinoleaf.NewMultiSelect(&p.Allergens)
 ```
 
-### `NewMultiSelectRelation` {#new-multi-select-relation}
+### `Relationship` {#relationship}
 
-Gắn trường chọn nhiều ảo theo quan hệ nhiều-nhiều `relationName` trên model, gửi mảng khoá dưới tên JSON `name` (ví dụ `"tag_ids"`) và tải danh sách lựa chọn từ `GET {path}/_options/{resource}/{name}`.
+Lấy lựa chọn là bản ghi của resource khác, hiện theo trường tiêu đề, tải từ `GET {path}/_options/{resource}/{name}`. Cột danh sách lưu khoá của các bản ghi đã chọn. Khi lưu, máy chủ kiểm từng khoá phải là bản ghi người dùng được xem trong `Query(ctx, user)` của resource đích; một khoá ngoài phạm vi trả `422` trên trường đó và không ghi gì. Khi đọc bản ghi, tiêu đề của từng khoá trả trong `multi_labels`, chỉ gồm bản ghi người dùng được xem.
 
-```go check="NewMultiSelectRelation"
-tinoleaf.NewMultiSelectRelation("tag_ids", "tags", func(t *models.Tag) *string { return &t.Name })
+```go check="NewMultiSelect,Relationship"
+tinoleaf.NewMultiSelect(&p.TagIDs).Relationship(func(t *models.Tag) *string { return &t.Name })
 ```
+
+Quan hệ nhiều-nhiều qua bảng nối (`tinoleaf.NewMultiSelectRelation`) chưa dùng được trong bản này: panel báo lỗi lúc khởi động. Bảng nối sẽ được đọc và lưu cùng phần quản lý bản ghi liên quan.
 
 ### `Option` và `Options` {#options}
 

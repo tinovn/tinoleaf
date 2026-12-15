@@ -137,6 +137,7 @@ export function useFinishCustomAction(resource: string, panelPath: string) {
       void queryClient.invalidateQueries({ queryKey: queryKeys.schemas() });
       if (target.kind === "row") {
         void queryClient.invalidateQueries({ queryKey: queryKeys.record(resource, target.key) });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.infolist(resource, target.key) });
       }
       onCompleted?.(result);
       const href = redirectHref(panelPath, result.redirect);

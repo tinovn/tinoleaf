@@ -15,7 +15,9 @@ import {
   cx,
   type DuoIconName,
 } from "../tino-ui";
+import { ActionDialog, actionIcon } from "../actions/action-dialog";
 import { ConfirmDelete, type DeleteTarget } from "../actions/confirm-delete";
+import { actionButtonKind, actionRunKey, useCustomActionRunner } from "../actions/run-custom-action";
 import { queryKeys, useApi } from "../api/queries";
 import { useLocale, useText } from "../i18n";
 import { EntryNode, type EntryContext } from "../nodes/entries";
@@ -44,7 +46,8 @@ export interface ViewPageProps {
   infolist: Infolist;
   /** Optional custom header action nodes rendered before Edit/Delete. */
   headerActions?: ReactNode;
-  /** Optional renderer for server-declared custom header actions once the record has loaded. */
+  /** Optional renderer for server-declared custom header actions once the record has loaded; by default
+   * each of `page.actions` is a button that runs it (with its dialog when it has one). */
   renderActions?: (ctx: ViewPageActionContext) => ReactNode;
 }
 
@@ -254,6 +257,7 @@ export function ViewPage({ page, infolist, headerActions, renderActions }: ViewP
   const resource = page.page.resource;
   const recordKey = page.page.record_key;
   const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
+  const custom = useCustomActionRunner({ resource: resource?.slug ?? "", panelPath: path });
 
   const icon = resource
     ? (page.navigation.flatMap((g) => g.items).find((i) => i.page === resource.slug)?.icon as DuoIconName | undefined)
@@ -297,7 +301,23 @@ export function ViewPage({ page, infolist, headerActions, renderActions }: ViewP
   const editHref = pageHref(path, `${resource.slug}/${data.key}/edit`);
   const canUpdate = Boolean(page.page.can.update && data.can.update);
   const canDelete = Boolean(page.page.can.delete && data.can.delete);
-  const customActions = renderActions ? renderActions({ page, record: data, actions: page.actions ?? [] }) : null;
+  const pageActions = page.actions ?? [];
+  const target = { kind: "row" as const, key: data.key, name: page.page.title };
+  const customActions = renderActions
+    ? renderActions({ page, record: data, actions: pageActions })
+    : pageActions.length > 0
+      ? pageActions.map((action) => (
+          <Button
+            key={action.name}
+            kind={actionButtonKind(action.color)}
+            icon={actionIcon(action.icon, "md")}
+            disabled={custom.runningKey === actionRunKey(action.name, target)}
+            onClick={() => custom.trigger(action, target)}
+          >
+            {action.label}
+          </Button>
+        ))
+      : null;
   const hasAnyAction = Boolean(headerActions || customActions || canUpdate || canDelete);
 
   const actions = hasAnyAction ? (
@@ -342,6 +362,14 @@ export function ViewPage({ page, infolist, headerActions, renderActions }: ViewP
         target={deleting}
         onClose={() => setDeleting(null)}
         onDeleted={() => router.navigate(listHref, { replace: true })}
+      />
+      <ActionDialog
+        resource={resource.slug}
+        panelPath={path}
+        timezone={timezone}
+        state={custom.dialog}
+        onClose={custom.closeDialog}
+        onCompleted={custom.handleDialogCompleted}
       />
     </>
   );

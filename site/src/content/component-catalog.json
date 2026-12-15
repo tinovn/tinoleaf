@@ -105,7 +105,7 @@
       "rustName": "MultiSelect",
       "goName": "NewMultiSelect",
       "title": { "vi": "Ô chọn nhiều", "en": "Multi-select" },
-      "summary": { "vi": "Chọn nhiều giá trị từ danh sách tĩnh hoặc quan hệ belongs_to_many có tìm kiếm và thẻ gỡ nhanh.", "en": "Pick multiple values from static options or a searchable belongs_to_many relationship with removable chips." }
+      "summary": { "vi": "Chọn nhiều giá trị từ danh sách tĩnh hoặc từ bản ghi của resource khác, có tìm kiếm và thẻ gỡ nhanh.", "en": "Pick multiple values from static options or from the records of another resource, with search and removable chips." }
     },
     {
       "id": "field-checkbox-list",

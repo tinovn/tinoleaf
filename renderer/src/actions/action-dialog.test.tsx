@@ -52,8 +52,12 @@ describe("custom actions on list page and ActionDialog", () => {
     expect(screen.queryByRole("menuitem", { name: "Xoá" })).toBeNull();
     await user.keyboard("{Escape}");
 
-    // Row 2 (10481): update=false, delete=false, confirm-order=false, cancel-order=false → menu trigger omitted
-    expect(screen.queryByRole("button", { name: "Thao tác cho 10481" })).toBeNull();
+    // Row 2 (10481): view=true but update, delete and both custom actions false → the menu offers only "Xem"
+    await user.click(await screen.findByRole("button", { name: "Thao tác cho 10481" }));
+    expect(screen.getByRole("menuitem", { name: "Xem" })).toBeTruthy();
+    for (const name of ["Sửa", "Xoá", "Xác nhận & giao", "Huỷ đơn"]) {
+      expect(screen.queryByRole("menuitem", { name })).toBeNull();
+    }
   });
 
   it("hides custom row action when row._can.actions omits its key", async () => {

@@ -2,17 +2,17 @@
 title: MultiSelect
 navTitle: MultiSelect
 groupTitle: Fields
-description: Multi-value picker backed by static options or a many-to-many relationship in Go, with removable chips and accent-insensitive filtering.
+description: Multi-value picker backed by static options or the records of another resource in Go, with removable chips and accent-insensitive filtering.
 order: 40.81
 ---
 
-`tinoleaf.NewMultiSelect` and `tinoleaf.NewMultiSelectRelation` let users select multiple string values stored in a JSON column (`db.JSON[[]string]` or `[]string`) or synced through a many-to-many relationship. The renderer draws a floating multi-select listbox with removable chips and `Backspace` deletion.
+`tinoleaf.NewMultiSelect` lets users select multiple string values stored in a JSON column (`db.JSON[[]string]` or `[]string`), chosen from static options or from the records of another resource. The renderer draws a floating multi-select listbox with removable chips and `Backspace` deletion.
 
 :::showcase field-multi-select
 
 ## Usage {#usage}
 
-```go check="NewMultiSelect,NewMultiSelectRelation,Label,Option,Searchable,MinItems,MaxItems,Default"
+```go check="NewMultiSelect,Relationship,Label,Option,Searchable,MinItems,MaxItems,Default"
 allergens := tinoleaf.NewMultiSelect(&p.Allergens).
 	Label("Allergens").
 	Option("milk", "Milk").
@@ -23,11 +23,8 @@ allergens := tinoleaf.NewMultiSelect(&p.Allergens).
 	MaxItems(5).
 	Default("milk")
 
-tags := tinoleaf.NewMultiSelectRelation(
-	"tag_ids",
-	"tags",
-	func(t *models.Tag) *string { return &t.Name },
-).
+tags := tinoleaf.NewMultiSelect(&p.TagIDs).
+	Relationship(func(t *models.Tag) *string { return &t.Name }).
 	Label("Tags").
 	Searchable().
 	MinItems(1).
@@ -44,13 +41,15 @@ Creates a multi-select field bound to a field pointer satisfying `StringListValu
 tinoleaf.NewMultiSelect(&p.Allergens)
 ```
 
-### `NewMultiSelectRelation` {#new-multi-select-relation}
+### `Relationship` {#relationship}
 
-Binds a virtual field to a many-to-many relation named `relationName` on the model, exchanged under JSON key `name` (such as `"tag_ids"`), loading choices from `GET {path}/_options/{resource}/{name}`.
+Takes the choices from the records of another resource, shown by its title field and loaded from `GET {path}/_options/{resource}/{name}`. The list column stores the keys of the chosen records. On save the server checks every key against the target resource's `Query(ctx, user)`; a key outside it is a `422` on the field and nothing is written. Reading the record returns each key's title in `multi_labels`, only for records the user may see.
 
-```go check="NewMultiSelectRelation"
-tinoleaf.NewMultiSelectRelation("tag_ids", "tags", func(t *models.Tag) *string { return &t.Name })
+```go check="NewMultiSelect,Relationship"
+tinoleaf.NewMultiSelect(&p.TagIDs).Relationship(func(t *models.Tag) *string { return &t.Name })
 ```
+
+A many-to-many relationship through a join table (`tinoleaf.NewMultiSelectRelation`) is not available in this release: the panel refuses it at startup. The join table will be read and saved together with relation managers.
 
 ### `Option` and `Options` {#options}
 

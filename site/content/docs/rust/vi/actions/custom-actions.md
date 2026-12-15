@@ -68,6 +68,18 @@ HeaderAction::<User>::make("recalculate-stock", "Đồng bộ tồn kho")
 3. **Dùng lại trên dòng và đầu trang sửa:** chỉ cho phép cùng tên giữa `Table::action` và `Resource::header_actions` khi khai báo schema hoàn toàn khớp nhau (nên tách thành hàm helper dùng chung như ví dụ Shop).
 4. **Kiểu người dùng và trường quan hệ khớp panel:** `User` của action phải khớp `Resource::User`, `min_reason` nằm trong `1..=500`, và mọi `Select` quan hệ trong hộp thoại phải trỏ tới model đã đăng ký resource trong panel.
 
+## Máy chủ kiểm gì khi chạy action {#tren-may-chu}
+
+`POST {path}/_action/{resource}/{action}` kiểm theo thứ tự sau, dừng ở bước đầu tiên không đạt:
+
+1. Tên action có trên resource (`404` nếu không), người dùng được `can_view_any` (`403`).
+2. Action một bản ghi: `key` phải là bản ghi trong `query(user)` (`404`). Action hàng loạt: `ids` từ 1 đến 100 khoá (`422`), một khoá ngoài `query(user)` thì cả lô `404`.
+3. `can_run` chạy **trước** mọi bước kiểm dữ liệu: người không có quyền nhận `403`, không bao giờ nhận `422`. Với action hàng loạt, bản ghi `can_run` từ chối bị bỏ qua và thông báo ghi số bản ghi đã bỏ qua; nếu cả lô bị từ chối thì không chạy gì và trả thông báo cảnh báo.
+4. Lý do được cắt khoảng trắng hai đầu, dài tối đa 1.000 ký tự và ít nhất `min_reason` ký tự khi action dùng `.confirm_reason(..)`; rồi đến các trường của hộp thoại. Khoá của trường quan hệ phải là bản ghi người dùng được xem ở resource đích. Sai thì `422` trên đúng trường.
+5. Handler chạy trong một giao dịch trên kết nối của model. Handler lỗi thì mọi thay đổi bị huỷ. Với action một bản ghi, nếu sau khi chạy bản ghi không còn trong `query(user)` (đổi chủ, bị xoá) thì giao dịch bị huỷ và trả `403`.
+
+Mỗi dòng của bảng có `_can.actions` cho biết người dùng chạy được action dòng nào, nên nút không được phép không hiện.
+
 ## Kết quả `ActionOutcome` {#action-outcome}
 
 Mọi handler trả về `ActionOutcome` với 4 mức thông báo (`ActionOutcome::success`, `warning`, `danger`, `info`), tuỳ chọn nội dung phụ `.body(...)` và điều hướng nội bộ `.redirect("orders")`:

@@ -68,6 +68,18 @@ HeaderAction::<User>::make("recalculate-stock", "Sync inventory")
 3. **Shared row + edit header actions:** reusing a name across `Table::action` and `Resource::header_actions` is allowed only when both definitions emit identical schemas (extract a helper function as in Shop).
 4. **Type and relation integrity:** the action's `User` type must match `Resource::User`, `min_reason` must be in `1..=500`, and every relationship `Select` field in a dialog must target a model registered in the panel.
 
+## What the server checks {#server-checks}
+
+`POST {path}/_action/{resource}/{action}` checks in this order and stops at the first step that fails:
+
+1. The action exists on the resource (`404` otherwise) and the user passes `can_view_any` (`403`).
+2. A single-record action needs a `key` inside `query(user)` (`404`). A bulk action needs 1 to 100 `ids` (`422`); one key outside `query(user)` refuses the whole batch with `404`.
+3. `can_run` runs **before** any input is checked: a user without permission gets `403`, never `422`. In a bulk action, records refused by `can_run` are skipped and the notification says how many; when it refuses the whole batch, nothing runs and a warning is returned.
+4. The reason is trimmed, at most 1,000 characters, and at least `min_reason` characters for an action with `.confirm_reason(..)`; then the dialog fields. Relationship keys must be records the user may see in the target resource. A failure is a `422` on that field.
+5. The handler runs in one transaction on the model's connection. A failing handler rolls everything back. For a single-record action, when the record is no longer in `query(user)` afterwards (owner changed, record deleted), the transaction is rolled back and the answer is `403`.
+
+Each table row carries `_can.actions`, so the buttons a user may not run are hidden.
+
 ## Returning `ActionOutcome` {#action-outcome}
 
 Handlers return an `ActionOutcome` with one of four notification tones (`ActionOutcome::success`, `warning`, `danger`, `info`), optional `.body(...)`, and optional in-panel `.redirect("orders")`:

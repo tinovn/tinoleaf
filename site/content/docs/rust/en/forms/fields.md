@@ -17,7 +17,7 @@ Tinoleaf ships twelve typed field builders in `tinoleaf::prelude::*`. Every buil
 | `MoneyInput` | `IntegerValue` (`i64`, `i32`, `u64`…) | `.currency("VND")`, `.decimals(u8)`, `.min(i64)` (default `0`), `.max(i64)`, `.default(i64)` |
 | `NumberInput` | `NumberValue` (integers, `f32`, `f64`) | `.min(..)`, `.max(..)`, `.step(..)`, `.suffix(..)`, `.default(..)` |
 | `Select` | Any column `T` | `.options([(val, label)])`, `.relationship(Related::title)`, `.searchable()`, `.default(..)` |
-| `MultiSelect` | `StringListValue` (`Vec<String>`, `Json<Vec<String>>`) or `belongs_to_many` | `.options([(val, label)])`, `MultiSelect::belongs_to_many(..)`, `.searchable()`, `.min_items(..)`, `.max_items(..)`, `.default(..)` |
+| `MultiSelect` | `StringListValue` (`Vec<String>`, `Json<Vec<String>>`) | `.options([(val, label)])`, `.relationship(Related::title)`, `.searchable()`, `.min_items(..)`, `.max_items(..)`, `.default(..)` |
 | `CheckboxList` | `StringListValue` (`Vec<String>`, `Json<Vec<String>>`) | `.options(..)`, `.options_with_description(..)`, `.columns(1..=3)`, `.bulk_toggleable()`, `.min_items(..)`, `.max_items(..)`, `.default(..)` |
 | `Radio` | Any column `T` | `.options(..)`, `.options_with_description(..)`, `.cards()`, `.default(..)` |
 | `TagsInput` | `StringListValue` (`Vec<String>`, `Json<Vec<String>>`) | `.suggestions(..)`, `.max_items(..)`, `.max_tag_length(..)`, `.default(..)` |

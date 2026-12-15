@@ -2,17 +2,17 @@
 title: MultiSelect
 navTitle: MultiSelect
 groupTitle: Trường nhập
-description: Ô chọn nhiều giá trị từ danh sách tĩnh hoặc quan hệ belongs_to_many trong Rust, hiển thị thẻ đã chọn kèm nút gỡ và tìm kiếm không cần dấu.
+description: Ô chọn nhiều giá trị từ danh sách tĩnh hoặc từ bản ghi của resource khác trong Rust, hiển thị thẻ đã chọn kèm nút gỡ và tìm kiếm không cần dấu.
 order: 40.81
 ---
 
-`MultiSelect` cho phép chọn nhiều giá trị dạng mảng chuỗi `Vec<String>` (lưu trên cột JSON `Json<Vec<String>>` hoặc quan hệ nhiều-nhiều `belongs_to_many`). Bộ hiển thị vẽ khung chọn mở danh sách nổi nhiều lựa chọn với các thẻ đã chọn có nút gỡ nhanh và phím `Backspace`.
+`MultiSelect` cho phép chọn nhiều giá trị dạng mảng chuỗi `Vec<String>` (lưu trên cột JSON `Json<Vec<String>>`), lựa chọn là danh sách tĩnh hoặc bản ghi của một resource khác. Bộ hiển thị vẽ khung chọn mở danh sách nổi nhiều lựa chọn với các thẻ đã chọn có nút gỡ nhanh và phím `Backspace`.
 
 :::showcase field-multi-select
 
 ## Cách dùng {#cach-dung}
 
-```rust check="MultiSelect,make,belongs_to_many,label,options,searchable,min_items,max_items,default"
+```rust check="MultiSelect,make,relationship,label,options,searchable,min_items,max_items,default"
 let allergens = MultiSelect::make(Product::allergens)
     .label("Chất gây dị ứng")
     .options([
@@ -25,7 +25,8 @@ let allergens = MultiSelect::make(Product::allergens)
     .max_items(5)
     .default(["milk"]);
 
-let tags = MultiSelect::belongs_to_many("tag_ids", Product::tags, Tag::name)
+let tags = MultiSelect::make(Product::tag_ids)
+    .relationship(Tag::name)
     .label("Nhãn phân loại")
     .searchable()
     .min_items(1)
@@ -42,13 +43,15 @@ Khởi tạo trường chọn nhiều gắn với cột thoả `StringListValue`
 MultiSelect::make(Product::allergens)
 ```
 
-### `belongs_to_many` {#belongs-to-many}
+### `relationship` {#relationship}
 
-Gắn trường chọn nhiều ảo theo quan hệ nhiều-nhiều `#[belongs_to_many]` trên model, gửi mảng khoá dưới tên `name` (ví dụ `"tag_ids"`) và tải danh sách lựa chọn từ `GET {path}/_options/{resource}/{name}` theo cột tiêu đề của resource đích.
+Lấy lựa chọn là bản ghi của resource khác, hiện theo cột tiêu đề, tải từ `GET {path}/_options/{resource}/{name}`. Cột danh sách lưu khoá của các bản ghi đã chọn. Khi lưu, máy chủ kiểm từng khoá phải là bản ghi người dùng được xem trong `query(user)` của resource đích; một khoá ngoài phạm vi trả `422` trên trường đó và không ghi gì. Khi đọc bản ghi, tiêu đề của từng khoá trả trong `multi_labels`, chỉ gồm bản ghi người dùng được xem.
 
-```rust check="MultiSelect,belongs_to_many"
-MultiSelect::belongs_to_many("tag_ids", Product::tags, Tag::name)
+```rust check="MultiSelect,make,relationship"
+MultiSelect::make(Product::tag_ids).relationship(Tag::name)
 ```
+
+Quan hệ nhiều-nhiều qua bảng nối (`MultiSelect::belongs_to_many`) chưa dùng được trong bản này: `Panel::check` báo lỗi lúc khởi động. Bảng nối sẽ được đọc và lưu cùng phần quản lý bản ghi liên quan.
 
 ### `options` {#options}
 

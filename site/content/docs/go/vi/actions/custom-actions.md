@@ -71,6 +71,18 @@ tinoleaf.NewHeaderAction[models.User]("recalculate-stock", "Đồng bộ tồn k
 3. **Dùng lại trên dòng và đầu trang sửa:** chỉ cho phép cùng tên giữa `Table.Action` và `Resource.HeaderActions` khi lược đồ sinh ra hoàn toàn trùng khớp.
 4. **Kiểu model/user và trường quan hệ khớp panel:** kiểu `M`, `U` phải khớp `Resource[M, U]`, `MinReason` nằm trong `1..=500`, và mọi `NewInputSelect` quan hệ trong hộp thoại phải trỏ tới model đã đăng ký resource trong panel.
 
+## Máy chủ kiểm gì khi chạy action {#tren-may-chu}
+
+`POST {path}/_action/{resource}/{action}` kiểm theo thứ tự sau, dừng ở bước đầu tiên không đạt:
+
+1. Tên action có trên resource (`404` nếu không), người dùng qua `CanViewAny` (`403`).
+2. Action một bản ghi: `key` phải là bản ghi trong `Query(ctx, user)` (`404`). Action hàng loạt: `ids` từ 1 đến 100 khoá (`422`), một khoá ngoài `Query(ctx, user)` thì cả lô `404`.
+3. `CanRun` chạy **trước** mọi bước kiểm dữ liệu: người không có quyền nhận `403`, không bao giờ nhận `422`. Với action hàng loạt, bản ghi `CanRun` từ chối bị bỏ qua và thông báo ghi số bản ghi đã bỏ qua; nếu cả lô bị từ chối thì không chạy gì và trả thông báo cảnh báo.
+4. Lý do được cắt khoảng trắng hai đầu, dài tối đa 1.000 ký tự và ít nhất `MinReason` ký tự khi action dùng `.ConfirmReason(..)`; rồi đến các trường của hộp thoại theo kiểu `In`. Khoá của trường quan hệ phải là bản ghi người dùng được xem ở resource đích. Sai thì `422` trên đúng trường.
+5. Handler chạy trong một giao dịch. Handler trả lỗi thì mọi thay đổi bị huỷ. Với action một bản ghi, nếu sau khi chạy bản ghi không còn trong `Query(ctx, user)` (đổi chủ, bị xoá) thì giao dịch bị huỷ và trả `403`.
+
+Kiểu `In` của hộp thoại không được có phương thức `Authorize`: ai được chạy action là việc của `CanRun`. Mỗi dòng của bảng có `_can.actions` cho biết người dùng chạy được action dòng nào, nên nút không được phép không hiện.
+
 ## Kết quả `ActionOutcome` {#action-outcome}
 
 Mọi handler trả về `ActionOutcome` với 4 mức thông báo (`ActionSuccess`, `ActionWarning`, `ActionDanger`, `ActionInfo`), tuỳ chọn nội dung phụ `.WithBody(...)` và điều hướng nội bộ `.WithRedirect("orders")`:
