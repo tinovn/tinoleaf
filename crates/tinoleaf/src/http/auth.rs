@@ -6,7 +6,6 @@
 use std::net::IpAddr;
 
 use laravel::auth::{Auth, Authenticatable};
-use laravel::container::Inject;
 use laravel::hash::Password;
 use laravel::http::{Json, Request, StatusCode};
 use laravel::rate_limit::{self, Limit};
@@ -14,6 +13,7 @@ use laravel::time::ToSpan;
 use laravel::validation::invalid;
 use serde::Serialize;
 use serde_json::Value;
+use std::sync::Arc;
 
 use crate::i18n::Text;
 use crate::panel::Panel;
@@ -48,7 +48,7 @@ fn account_limit() -> Limit {
 
 pub(crate) async fn login<U: Authenticatable>(
     auth: Auth<U>,
-    panel: Inject<Panel<U>>,
+    panel: Arc<Panel<U>>,
     request: Request,
 ) -> laravel::Result<StatusCode> {
     let locale = panel.locale;

@@ -2,12 +2,12 @@
 //! user may not do is hidden here and refused again by every endpoint that reads or writes.
 
 use laravel::auth::{Auth, Authenticatable};
-use laravel::container::Inject;
 use laravel::http::{Json, Request};
+use std::sync::Arc;
 
 use super::support::{forbidden, not_found};
 use crate::i18n::Text;
-use crate::panel::Panel;
+use crate::panel::{Panel, Panels};
 use crate::schema::{
     BulkAction, Can, GlobalSearchConfig, Icon, NavGroup, NavItem, Page, PageKind, PageMeta, RowAction,
 };
@@ -26,7 +26,8 @@ const NOTHING: Can = Can {
 
 pub(crate) async fn show<U: Authenticatable>(
     auth: Auth<U>,
-    panel: Inject<Panel<U>>,
+    panel: Arc<Panel<U>>,
+    panels: &Panels,
     request: Request,
 ) -> laravel::Result<Json<Page>> {
     let user = auth
@@ -189,7 +190,7 @@ pub(crate) async fn show<U: Authenticatable>(
         },
         relations,
         global_search: global_search(&panel, &user),
-        panels: Vec::new(),
+        panels: panels.links(&panel, &user),
         notifications: None,
     }))
 }

@@ -13,11 +13,12 @@ import (
 
 // register checks the panel and installs its middleware and routes. Every call starts from the
 // declarations again, so the framework may call it more than once.
-func (p *Panel[U]) register(app *laravel.Registrar) error {
+func (p *Panel[U]) register(app *laravel.Registrar, all []AnyPanel) error {
 	resources, err := p.check()
 	if err != nil {
 		return err
 	}
+	p.all = all
 	// Sign-in counters live in the cache: a store that keeps nothing would let every attempt through.
 	switch store := app.Config().Cache.Store; store {
 	case "discard":

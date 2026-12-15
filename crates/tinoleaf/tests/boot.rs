@@ -51,9 +51,55 @@ fn two_panels_on_one_path_do_not_start() {
 }
 
 #[laravel::test]
-async fn two_panels_for_one_user_type_do_not_boot() {
+async fn two_panels_with_one_id_do_not_boot() {
     let error = boot_error(TinoleafServiceProvider::new().panel(panel).panel(second_panel)).await;
-    assert!(error.contains("one panel per user type"), "{error}");
+    assert!(error.contains("two panels use the id `admin`"), "{error}");
+}
+
+fn nested_panel() -> Panel<User> {
+    Panel::make("stock").path("/admin/stock").access(common::can_use_panel)
+}
+
+fn vendor_panel() -> Panel<User> {
+    Panel::make("assets").path("/vendor").access(common::can_use_panel)
+}
+
+fn side_panel() -> Panel<User> {
+    Panel::make("administration").access(common::can_use_panel)
+}
+
+fn grey_panel() -> Panel<User> {
+    panel().brand_color("grey")
+}
+
+#[laravel::test]
+async fn a_brand_colour_that_is_not_hex_does_not_boot() {
+    let error = boot_error(TinoleafServiceProvider::new().panel(grey_panel)).await;
+    assert!(
+        error.contains("brand_color `grey` must be `#` and six hex digits"),
+        "{error}"
+    );
+}
+
+#[laravel::test]
+async fn nested_panels_do_not_boot() {
+    let error = boot_error(TinoleafServiceProvider::new().panel(panel).panel(nested_panel)).await;
+    assert!(error.contains("`/admin` and `/admin/stock` are nested"), "{error}");
+}
+
+#[laravel::test]
+async fn a_panel_under_vendor_does_not_boot() {
+    let error = boot_error(TinoleafServiceProvider::new().panel(vendor_panel)).await;
+    assert!(error.contains("is under `/vendor`"), "{error}");
+}
+
+#[laravel::test]
+async fn panels_of_one_user_type_side_by_side_boot() {
+    common::configure_with(TinoleafServiceProvider::new().panel(panel).panel(side_panel))
+        .create()
+        .boot()
+        .await
+        .expect("`/administration` is not inside `/admin`");
 }
 
 #[laravel::test]

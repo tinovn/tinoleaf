@@ -9,7 +9,6 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
 
 use laravel::auth::{Auth, Authenticatable};
-use laravel::container::Inject;
 use laravel::db::col;
 use laravel::http::{Download, IntoResponse, Json, Request, Response, StatusCode, UploadedFile};
 use laravel::model::Model;
@@ -19,6 +18,7 @@ use laravel::time::ToSpan;
 use laravel::validation::{InvalidInput, Validate, ValidationError, invalid};
 use serde::Deserialize;
 use serde_json::{Map, Value};
+use std::sync::Arc;
 
 use super::records::{check_field_relations, in_scope, save_joins};
 use super::rows::{self, RowsQuery};
@@ -67,7 +67,7 @@ pub(crate) struct ExportIds {
 
 pub(crate) async fn export<U: Authenticatable>(
     auth: Auth<U>,
-    panel: Inject<Panel<U>>,
+    panel: Arc<Panel<U>>,
     Params(slug): Params<String>,
     request: Request,
 ) -> laravel::Result<Response> {
@@ -92,7 +92,7 @@ pub(crate) async fn export<U: Authenticatable>(
 
 pub(crate) async fn template<U: Authenticatable>(
     auth: Auth<U>,
-    panel: Inject<Panel<U>>,
+    panel: Arc<Panel<U>>,
     Params(slug): Params<String>,
 ) -> laravel::Result<Response> {
     let user = current_user(&auth).await?;
@@ -121,7 +121,7 @@ pub(crate) struct ImportUpload {
 
 pub(crate) async fn import<U: Authenticatable>(
     auth: Auth<U>,
-    panel: Inject<Panel<U>>,
+    panel: Arc<Panel<U>>,
     Params(slug): Params<String>,
     mut request: Request,
 ) -> laravel::Result<Response> {

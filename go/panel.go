@@ -24,6 +24,7 @@ type Panel[U auth.Authenticatable] struct {
 	assetPrefix string
 	brand       string
 	logoURL     string
+	brandColor  string
 	locale      Locale
 	timezone    string
 	access      auth.Ability[U]
@@ -39,6 +40,9 @@ type Panel[U auth.Authenticatable] struct {
 
 	globalSearchPlaceholder    string
 	globalSearchPlaceholderSet bool
+
+	// all is every panel of the application, as Register received them, for the panel picker.
+	all []AnyPanel
 }
 
 // navEntry is a resource in menu order, or (resource nil) the start of a labelled group.
@@ -66,6 +70,10 @@ func (p *Panel[U]) Brand(name string) *Panel[U] { p.brand = name; return p }
 
 // Logo sets the URL of the logo shown beside the brand name.
 func (p *Panel[U]) Logo(url string) *Panel[U] { p.logoURL = url; return p }
+
+// BrandColor sets the brand colour as #rrggbb, such as "#1a40a0": buttons, the selected menu item and
+// brand text take it, at AA contrast on light and dark surfaces. Default Tino green.
+func (p *Panel[U]) BrandColor(color string) *Panel[U] { p.brandColor = color; return p }
 
 // Locale sets the language: Vi (default) or En.
 func (p *Panel[U]) Locale(locale Locale) *Panel[U] { p.locale = locale; return p }
@@ -118,5 +126,6 @@ func (p *Panel[U]) resources() []ResourceOf[U] {
 }
 
 func (p *Panel[U]) panelPath() string { return p.path }
+func (p *Panel[U]) panelID() string   { return p.id }
 
 func (p *Panel[U]) globalSearchPlaceholderText() string { return p.globalSearchPlaceholder }

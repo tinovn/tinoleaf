@@ -36,8 +36,17 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 	if p.access == nil {
 		return nil, fail("no Access(..). Add .Access(policies.ViewAdminPanel): it decides who may use the panel.")
 	}
+	if !validSlug(p.id) {
+		return nil, fail("the id must use lowercase letters, digits and `-`, such as `admin`.")
+	}
 	if !validPath(p.path) {
 		return nil, fail("path `%s` must look like `/admin` (lowercase letters, digits, `-`, `_`).", p.path)
+	}
+	if p.path == "/vendor" || strings.HasPrefix(p.path, "/vendor/") {
+		return nil, fail("path `%s` is under `/vendor`, where the app serves Tinoleaf's assets; pick another path.", p.path)
+	}
+	if p.brandColor != "" && !validColor(p.brandColor) {
+		return nil, fail("brand colour `%s` must be `#` and six hex digits, such as `#1a40a0`.", p.brandColor)
 	}
 	if p.assetPrefix != "" && !validAssetPrefix(p.assetPrefix) {
 		return nil, fail("asset prefix `%s` must start with `/`, not end with `/`, and contain no `?`, `#`, `\"`, `\\`, `//` or whitespace.", p.assetPrefix)
@@ -209,6 +218,18 @@ func validAssetPrefix(prefix string) bool {
 	}
 	for _, r := range prefix {
 		if unicode.IsSpace(r) || unicode.IsControl(r) || r == '?' || r == '#' || r == '"' {
+			return false
+		}
+	}
+	return true
+}
+
+func validColor(color string) bool {
+	if len(color) != 7 || color[0] != '#' {
+		return false
+	}
+	for _, c := range color[1:] {
+		if !strings.ContainsRune("0123456789abcdefABCDEF", c) {
 			return false
 		}
 	}

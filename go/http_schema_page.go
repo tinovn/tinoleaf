@@ -1,6 +1,7 @@
 package tinoleaf
 
 import (
+	"context"
 	"log/slog"
 	"slices"
 	"strings"
@@ -128,7 +129,34 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 	if page.GlobalSearch, err = p.searchBar(r, user); err != nil {
 		return web.Fail(err)
 	}
+	if page.Panels, err = p.panelLinks(r.Context(), user); err != nil {
+		return web.Fail(err)
+	}
 	return web.JSON(page)
+}
+
+// panelLinks lists the panels of user type U that user may open, the current one marked, when there are at
+// least two; none otherwise. A panel the user may not open is left out, so its existence is not shown.
+// Panels of another user type sign in through their own guard and are not listed.
+func (p *Panel[U]) panelLinks(ctx context.Context, user *U) ([]schema.PanelLink, error) {
+	var links []schema.PanelLink
+	for _, entry := range p.all {
+		other, ok := entry.(*Panel[U])
+		if !ok {
+			continue
+		}
+		allowed, err := other.allows(ctx, user)
+		if err != nil {
+			return nil, err
+		}
+		if allowed {
+			links = append(links, schema.PanelLink{ID: other.id, Name: other.brand, Path: other.path, Current: other == p})
+		}
+	}
+	if len(links) < 2 {
+		return nil, nil
+	}
+	return links, nil
 }
 
 func (p *Panel[U]) findResource(slug string) resourceRuntime[U] {

@@ -16,6 +16,9 @@ pub struct Brand {
     /// Same-origin URL of the logo image.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub logo_url: Option<String>,
+    /// Brand colour as `#rrggbb`; the renderer derives the panel's brand tokens from it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

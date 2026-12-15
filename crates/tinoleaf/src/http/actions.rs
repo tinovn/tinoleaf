@@ -8,7 +8,6 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use laravel::auth::{Auth, Authenticatable};
-use laravel::container::Inject;
 use laravel::http::{Json, Request};
 use laravel::model::Model;
 use laravel::routing::Params;
@@ -230,7 +229,7 @@ fn context<U>(panel: &Panel<U>, user: &Arc<U>, reason: Option<String>) -> Action
 
 pub(crate) async fn run<U: Authenticatable>(
     auth: Auth<U>,
-    panel: Inject<Panel<U>>,
+    panel: Arc<Panel<U>>,
     Params((slug, action)): Params<(String, String)>,
     request: Request,
 ) -> laravel::Result<Json<ActionResult>> {

@@ -44,7 +44,7 @@ const RESERVED_ACTION_NAMES: [&str; 8] = [
 ];
 
 impl<U: Send + Sync + 'static> Panel<U> {
-    /// Checks what types cannot: `access` is set, the path and slugs are valid and unique, each model has
+    /// Checks what types cannot: `access` is set, the id, path and slugs are valid and unique, each model has
     /// one resource, every relationship points to a model with a resource in this panel, widget ids are valid
     /// and unique, a table widget's resource is in the panel and it shows 1 to 100 rows, page sizes and form columns are
     /// allowed, relationship columns are neither sortable nor searchable (0.1.0), and at most five demo logins
@@ -57,10 +57,26 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 "no `access(..)`. Add `.access(AdminPolicy::view_panel)`: it decides who may use the panel.".into(),
             );
         }
+        if !valid_slug(&self.id) {
+            return fail("the id must use lowercase letters, digits and `-`, such as `admin`.".into());
+        }
         if !valid_path(&self.path) {
             return fail(format!(
                 "path `{}` must look like `/admin` (lowercase letters, digits, `-`, `_`).",
                 self.path
+            ));
+        }
+        if self.path == "/vendor" || self.path.starts_with("/vendor/") {
+            return fail(format!(
+                "path `{}` is under `/vendor`, where the app serves Tinoleaf's assets; pick another path.",
+                self.path
+            ));
+        }
+        if let Some(color) = &self.brand.color
+            && !valid_color(color)
+        {
+            return fail(format!(
+                "brand_color `{color}` must be `#` and six hex digits, such as `#1a40a0`."
             ));
         }
         if !self.asset_prefix.is_empty() && !valid_asset_prefix(&self.asset_prefix) {
@@ -810,6 +826,10 @@ fn valid_path(path: &str) -> bool {
                     .bytes()
                     .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
         })
+}
+
+fn valid_color(color: &str) -> bool {
+    color.len() == 7 && color.starts_with('#') && color[1..].bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 fn valid_asset_prefix(prefix: &str) -> bool {

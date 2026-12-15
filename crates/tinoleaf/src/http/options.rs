@@ -5,11 +5,11 @@
 //! list the related resource; the choices come through its `query(user)`.
 
 use laravel::auth::{Auth, Authenticatable};
-use laravel::container::Inject;
 use laravel::http::{Json, Request};
 use laravel::model::Model;
 use laravel::routing::Params;
 use laravel::validation::invalid;
+use std::sync::Arc;
 
 use super::records::find;
 use super::support::{current_user, fields_and_key, forbidden, not_found, parse_key, text};
@@ -137,7 +137,7 @@ pub(crate) async fn choices<R: Resource>(user: &R::User, title: &'static str, q:
 
 pub(crate) async fn show<U: Authenticatable>(
     auth: Auth<U>,
-    panel: Inject<Panel<U>>,
+    panel: Arc<Panel<U>>,
     Params((slug, name)): Params<(String, String)>,
     request: Request,
 ) -> laravel::Result<Json<Options>> {

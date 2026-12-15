@@ -4,7 +4,9 @@
     "id": "admin",
     "path": "/admin",
     "brand": {
-      "name": "Tiệm bánh Lá"
+      "name": "Tiệm bánh Lá",
+      "logo_url": "/images/logo.svg",
+      "color": "#1a40a0"
     },
     "locale": "vi",
     "timezone": "Asia/Ho_Chi_Minh"

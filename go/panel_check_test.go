@@ -214,6 +214,28 @@ func TestThePanelCheckStopsLaravelNew(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "two panels use the path `/admin`") {
 		t.Fatalf("laravel.New with two panels: %v", err)
 	}
+	for _, tc := range []struct {
+		panels []AnyPanel
+		want   string
+	}{
+		{[]AnyPanel{panel(), panel().Path("/staff")}, "two panels use the id `admin`"},
+		{[]AnyPanel{panel(), NewPanel[checkUser]("stock").Access(allow).Path("/admin/stock")}, "the panels at `/admin` and `/admin/stock` are nested"},
+		{[]AnyPanel{NewPanel[checkUser]("stock").Access(allow).Path("/admin/stock"), panel()}, "the panels at `/admin/stock` and `/admin` are nested"},
+		{[]AnyPanel{NewPanel[checkUser]("assets").Access(allow).Path("/vendor/tinoleaf")}, "is under `/vendor`"},
+		{[]AnyPanel{NewPanel[checkUser]("Admin").Access(allow).Path("/admin")}, "the id must use lowercase letters"},
+		{[]AnyPanel{panel().BrandColor("1a40a0")}, "brand colour `1a40a0` must be `#` and six hex digits"},
+	} {
+		_, err = laravel.New(laravel.Options{Config: laraveltest.Config(), Env: config.NewEnv(nil), Packages: []laravel.Package{New(tc.panels...)}})
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("laravel.New: %v, want %q", err, tc.want)
+		}
+	}
+	// Side by side, two panels of one user type start: /administration is not inside /admin.
+	if _, err = laravel.New(laravel.Options{Config: laraveltest.Config(), Env: config.NewEnv(nil), Packages: []laravel.Package{
+		New(panel(), NewPanel[checkUser]("administration").Access(allow)),
+	}}); err != nil {
+		t.Fatalf("laravel.New with two panels side by side: %v", err)
+	}
 	_, err = laravel.New(laravel.Options{
 		Config:   laraveltest.Config(),
 		Env:      config.NewEnv(nil),

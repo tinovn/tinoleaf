@@ -10,12 +10,12 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use laravel::auth::{Auth, Authenticatable};
-use laravel::container::Inject;
 use laravel::http::{Created, Json, Request, StatusCode};
 use laravel::model::Model;
 use laravel::routing::Params;
 use laravel::validation::invalid;
 use serde_json::Value;
+use std::sync::Arc;
 
 use super::support::{
     current_user, fields_and_key, forbidden, not_found, parse_key, related_titles, text, transaction,
@@ -327,7 +327,7 @@ pub(crate) async fn destroy<R: Resource>(user: &R::User, raw: &str) -> laravel::
 
 pub(crate) async fn show<U: Authenticatable>(
     auth: Auth<U>,
-    panel: Inject<Panel<U>>,
+    panel: Arc<Panel<U>>,
     Params((slug, key)): Params<(String, String)>,
 ) -> laravel::Result<Json<Record>> {
     let user = current_user(&auth).await?;
@@ -337,7 +337,7 @@ pub(crate) async fn show<U: Authenticatable>(
 
 pub(crate) async fn create<U: Authenticatable>(
     auth: Auth<U>,
-    panel: Inject<Panel<U>>,
+    panel: Arc<Panel<U>>,
     Params(slug): Params<String>,
     request: Request,
 ) -> laravel::Result<Created<Saved>> {
@@ -348,7 +348,7 @@ pub(crate) async fn create<U: Authenticatable>(
 
 pub(crate) async fn edit<U: Authenticatable>(
     auth: Auth<U>,
-    panel: Inject<Panel<U>>,
+    panel: Arc<Panel<U>>,
     Params((slug, key)): Params<(String, String)>,
     request: Request,
 ) -> laravel::Result<Json<Saved>> {
@@ -359,7 +359,7 @@ pub(crate) async fn edit<U: Authenticatable>(
 
 pub(crate) async fn delete<U: Authenticatable>(
     auth: Auth<U>,
-    panel: Inject<Panel<U>>,
+    panel: Arc<Panel<U>>,
     Params((slug, key)): Params<(String, String)>,
 ) -> laravel::Result<StatusCode> {
     let user = current_user(&auth).await?;

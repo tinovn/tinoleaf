@@ -4,13 +4,13 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use laravel::auth::{Auth, Authenticatable};
-use laravel::container::Inject;
 use laravel::db::{Builder, col};
 use laravel::http::{Json, Request};
 use laravel::model::Model;
 use laravel::routing::Params;
 use laravel::validation::invalid;
 use serde_json::{Map, Value};
+use std::sync::Arc;
 
 use super::support::{current_user, fields_and_key, forbidden, not_found, related_titles, text};
 use super::trash;
@@ -40,7 +40,7 @@ pub(crate) struct RowsQuery {
 
 pub(crate) async fn show<U: Authenticatable>(
     auth: Auth<U>,
-    panel: Inject<Panel<U>>,
+    panel: Arc<Panel<U>>,
     Params(slug): Params<String>,
     request: Request,
 ) -> laravel::Result<Json<Value>> {

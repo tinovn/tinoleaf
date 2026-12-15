@@ -1,7 +1,8 @@
+use std::any::Any;
 use std::sync::Arc;
 
 use crate::resource::{Erased, ErasedResource, Resource};
-use crate::schema::{Brand, DemoLogin, Locale, PanelInfo};
+use crate::schema::{Brand, DemoLogin, Locale, PanelInfo, PanelLink};
 use crate::widget::DashboardWidget;
 
 /// One admin area at `path`, for the app's user type `U`:
@@ -76,6 +77,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             brand: Brand {
                 name: id.to_owned(),
                 logo_url: None,
+                color: None,
             },
             locale: Locale::Vi,
             timezone: "Asia/Ho_Chi_Minh".to_owned(),
@@ -115,6 +117,14 @@ impl<U: Send + Sync + 'static> Panel<U> {
     #[must_use]
     pub fn logo_url(mut self, url: impl Into<String>) -> Self {
         self.brand.logo_url = Some(url.into());
+        self
+    }
+
+    /// Brand colour as `#rrggbb`, such as `#1a40a0`: buttons, the selected menu item and brand text take it,
+    /// at AA contrast on light and dark surfaces. Default Tino green.
+    #[must_use]
+    pub fn brand_color(mut self, color: impl Into<String>) -> Self {
+        self.brand.color = Some(color.into());
         self
     }
 
@@ -232,5 +242,33 @@ impl<U: Send + Sync + 'static> Panel<U> {
 
     pub(crate) fn resources(&self) -> impl Iterator<Item = &Arc<dyn ErasedResource<U>>> {
         self.groups.iter().flat_map(|group| group.resources.iter())
+    }
+}
+
+/// Every panel of the app, so that a page links to the other panels its user may open.
+pub(crate) struct Panels(Vec<Arc<dyn Any + Send + Sync>>);
+
+impl Panels {
+    pub(crate) fn new(panels: Vec<Arc<dyn Any + Send + Sync>>) -> Self {
+        Self(panels)
+    }
+
+    /// The panels of user type `U` that `user` may open, `current` marked, when there are at least two;
+    /// none otherwise. A panel the user may not open is left out, so its existence is not shown. Panels of
+    /// another user type sign in through their own guard and are not listed.
+    pub(crate) fn links<U: Send + Sync + 'static>(&self, current: &Panel<U>, user: &U) -> Vec<PanelLink> {
+        let links: Vec<PanelLink> = self
+            .0
+            .iter()
+            .filter_map(|panel| panel.downcast_ref::<Panel<U>>())
+            .filter(|panel| panel.allows(user) && panel.passes_login_guard(user))
+            .map(|panel| PanelLink {
+                id: panel.id.clone(),
+                name: panel.brand.name.clone(),
+                path: panel.path.clone(),
+                current: panel.id == current.id,
+            })
+            .collect();
+        if links.len() < 2 { Vec::new() } else { links }
     }
 }

@@ -1,6 +1,6 @@
-use std::any::TypeId;
-use std::collections::HashSet;
+use std::any::Any;
 use std::marker::PhantomData;
+use std::sync::Arc;
 
 use laravel::auth::Authenticatable;
 use laravel::config::cache::StoreConfig;
@@ -8,7 +8,7 @@ use laravel::container::{Container, Registrar};
 use laravel::foundation::ServiceProvider;
 use serde::Serialize;
 
-use crate::panel::Panel;
+use crate::panel::{Panel, Panels};
 use crate::renderer::Renderer;
 
 /// Adds Tinoleaf to a Laravel for Rust app, with renderer `R`:
@@ -17,10 +17,18 @@ use crate::renderer::Renderer;
 /// providers.add(TinoleafServiceProvider::<tinoleaf_react::React>::new().panel(crate::admin::panel));
 /// ```
 ///
+/// Several panels may share one user type, each with its own path and `access(..)`:
+///
+/// ```ignore
+/// TinoleafServiceProvider::<tinoleaf_react::React>::new()
+///     .panel(crate::admin::panel)
+///     .panel(crate::warehouse::panel)
+/// ```
+///
 /// Boot stops the app, with a message saying how to fix it, when a panel cannot work
-/// ([`Panel::check`]), when two panels use the same user type (one panel per user type in 0.1.0), or
-/// when the default cache store keeps nothing (login attempts would never be counted).
-/// Two panels on one path are refused earlier, by the router, when the app is created.
+/// ([`Panel::check`]), when two panels share an id, when one panel's path is inside another's (such as
+/// `/admin` and `/admin/stock`), or when the default cache store keeps nothing (login attempts would never
+/// be counted). Two panels on one path are refused earlier, by the router, when the app is created.
 pub struct TinoleafServiceProvider<R> {
     panels: Vec<Box<dyn PanelEntry>>,
     renderer: PhantomData<fn() -> R>,
@@ -66,8 +74,10 @@ impl<R: Renderer> ServiceProvider for TinoleafServiceProvider<R> {
         // `tinoleaf:install` and `make:tinoleaf-resource`, even before the app has a panel.
         app.discover(env!("CARGO_CRATE_NAME"));
         app.routing().assets("tinoleaf", R::assets());
-        for panel in &self.panels {
-            panel.register(app);
+        let built: Vec<BuiltPanel> = self.panels.iter().map(|entry| entry.build()).collect();
+        let panels = Arc::new(Panels::new(built.iter().map(|panel| panel.shared.clone()).collect()));
+        for panel in built {
+            (panel.register)(app, panels.clone());
         }
     }
 
@@ -78,18 +88,27 @@ impl<R: Renderer> ServiceProvider for TinoleafServiceProvider<R> {
                 "Tinoleaf: search ignores Vietnamese marks only on SQLite in 0.1.0; on this database `banh` does not find `bánh`."
             );
         }
-        let mut users = HashSet::new();
+        let mut seen: Vec<(String, String)> = Vec::new();
         for entry in &self.panels {
-            let (path, user, check) = entry.check();
+            let (id, path, check) = entry.check();
             check.map_err(|error| laravel::abort_with(500, error.to_string()))?;
-            if !users.insert(user) {
-                return Err(laravel::abort_with(
-                    500,
-                    format!(
-                        "Tinoleaf: the panel at `{path}` uses the same user type as another panel; 0.1.0 has one panel per user type."
-                    ),
-                ));
+            for (other_id, other_path) in &seen {
+                if *other_id == id {
+                    return Err(laravel::abort_with(
+                        500,
+                        format!("Tinoleaf: two panels use the id `{id}`; give each panel its own id."),
+                    ));
+                }
+                if inside(&path, other_path) || inside(other_path, &path) {
+                    return Err(laravel::abort_with(
+                        500,
+                        format!(
+                            "Tinoleaf: the panels at `{other_path}` and `{path}` are nested; put panels side by side, such as `/admin` and `/warehouse`."
+                        ),
+                    ));
+                }
             }
+            seen.push((id, path));
         }
         Ok(())
     }
@@ -117,11 +136,27 @@ fn check_cache_store() -> laravel::Result<()> {
     }
 }
 
+/// Whether `path` is `parent` or below it, segment by segment: `/admin/stock` is inside `/admin`,
+/// `/administration` is not.
+fn inside(path: &str, parent: &str) -> bool {
+    path.strip_prefix(parent)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
 /// A panel without its user type, so that one provider holds several.
 trait PanelEntry: Send + Sync {
-    fn register(&self, app: &mut Registrar);
-    /// Path, user type and the result of [`Panel::check`].
-    fn check(&self) -> (String, TypeId, Result<(), crate::PanelError>);
+    /// Builds the panel once: its routes and the other panels' pickers share it.
+    fn build(&self) -> BuiltPanel;
+    /// Id, path and the result of [`Panel::check`].
+    fn check(&self) -> (String, String, Result<(), crate::PanelError>);
+}
+
+/// Adds a built panel's routes, given every panel of the app.
+type RegisterRoutes = Box<dyn FnOnce(&mut Registrar, Arc<Panels>)>;
+
+struct BuiltPanel {
+    shared: Arc<dyn Any + Send + Sync>,
+    register: RegisterRoutes,
 }
 
 struct PanelFactory<U, F> {
@@ -134,14 +169,16 @@ where
     U: Authenticatable + Serialize,
     F: Fn() -> Panel<U> + Send + Sync + 'static,
 {
-    fn register(&self, app: &mut Registrar) {
-        let panel = (self.make)();
-        crate::http::register::<U>(app, panel.path.clone());
-        app.instance(panel);
+    fn build(&self) -> BuiltPanel {
+        let panel = Arc::new((self.make)());
+        BuiltPanel {
+            shared: panel.clone(),
+            register: Box::new(move |app, panels| crate::http::register::<U>(app, panel, panels)),
+        }
     }
 
-    fn check(&self) -> (String, TypeId, Result<(), crate::PanelError>) {
+    fn check(&self) -> (String, String, Result<(), crate::PanelError>) {
         let panel = (self.make)();
-        (panel.path.clone(), TypeId::of::<U>(), panel.check())
+        (panel.id.clone(), panel.path.clone(), panel.check())
     }
 }

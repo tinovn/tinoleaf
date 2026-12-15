@@ -411,6 +411,7 @@ mod tests {
                 brand: Brand {
                     name: "Shop".into(),
                     logo_url: None,
+                    color: None,
                 },
                 locale: Locale::Vi,
                 timezone: "Asia/Ho_Chi_Minh".into(),

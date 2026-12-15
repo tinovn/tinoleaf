@@ -202,6 +202,11 @@
         "logo_url": {
           "type": "string",
           "description": "Same-origin URL of the logo image."
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Brand colour of the panel as #rrggbb. The renderer derives the panel's brand tokens from it (fill, hover, text on light and dark surfaces, text on the fill) at AA contrast; absent means Tino green."
         }
       },
       "required": [

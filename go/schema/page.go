@@ -4,6 +4,8 @@ package schema
 type Brand struct {
 	Name    string `json:"name"`
 	LogoURL string `json:"logo_url,omitempty"`
+	// Color is the brand colour as #rrggbb; the renderer derives the panel's brand tokens from it.
+	Color string `json:"color,omitempty"`
 }
 
 // PanelInfo describes a panel's routing prefix, branding, language, and time zone.

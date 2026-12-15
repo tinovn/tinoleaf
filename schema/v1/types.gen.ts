@@ -325,6 +325,10 @@ export interface Brand {
    * Same-origin URL of the logo image.
    */
   logo_url?: string;
+  /**
+   * Brand colour of the panel as #rrggbb. The renderer derives the panel's brand tokens from it (fill, hover, text on light and dark surfaces, text on the fill) at AA contrast; absent means Tino green.
+   */
+  color?: string;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema

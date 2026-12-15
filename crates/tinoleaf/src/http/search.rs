@@ -5,12 +5,12 @@
 //! filtered by the same words.
 
 use laravel::auth::{Auth, Authenticatable};
-use laravel::container::Inject;
 use laravel::http::{Json, Request};
 use laravel::model::Model;
 use laravel::rate_limit::{self, Limit};
 use laravel::time::ToSpan;
 use laravel::validation::invalid;
+use std::sync::Arc;
 
 use super::records::title;
 use super::support::{current_user, fields_and_key};
@@ -39,7 +39,7 @@ fn limit() -> Limit {
 
 pub(crate) async fn show<U: Authenticatable>(
     auth: Auth<U>,
-    panel: Inject<Panel<U>>,
+    panel: Arc<Panel<U>>,
     request: Request,
 ) -> laravel::Result<Json<GlobalSearchResponse>> {
     let user = current_user(&auth).await?;

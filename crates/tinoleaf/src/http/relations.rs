@@ -8,13 +8,13 @@
 use std::collections::BTreeSet;
 
 use laravel::auth::{Auth, Authenticatable};
-use laravel::container::Inject;
 use laravel::db::{Builder, Condition, col};
 use laravel::http::{Created, Json, Request, StatusCode};
 use laravel::model::Model;
 use laravel::routing::Params;
 use laravel::validation::invalid;
 use serde_json::Value;
+use std::sync::Arc;
 
 use super::actions::{BulkInput, MAX_IDS};
 use super::records::{check_field_relations, find, in_scope};
@@ -315,7 +315,7 @@ fn unexpected() -> laravel::Error {
 
 pub(crate) async fn rows<U: Authenticatable>(
     auth: Auth<U>,
-    panel: Inject<Panel<U>>,
+    panel: Arc<Panel<U>>,
     Params(path): Params<(String, String, String)>,
     request: Request,
 ) -> laravel::Result<Json<Value>> {
@@ -328,7 +328,7 @@ pub(crate) async fn rows<U: Authenticatable>(
 
 pub(crate) async fn create<U: Authenticatable>(
     auth: Auth<U>,
-    panel: Inject<Panel<U>>,
+    panel: Arc<Panel<U>>,
     Params(path): Params<(String, String, String)>,
     mut request: Request,
 ) -> laravel::Result<Created<Saved>> {
@@ -340,7 +340,7 @@ pub(crate) async fn create<U: Authenticatable>(
 
 pub(crate) async fn update<U: Authenticatable>(
     auth: Auth<U>,
-    panel: Inject<Panel<U>>,
+    panel: Arc<Panel<U>>,
     Params((slug, key, name, child)): Params<(String, String, String, String)>,
     mut request: Request,
 ) -> laravel::Result<Json<Saved>> {
@@ -359,7 +359,7 @@ pub(crate) async fn update<U: Authenticatable>(
 
 pub(crate) async fn delete<U: Authenticatable>(
     auth: Auth<U>,
-    panel: Inject<Panel<U>>,
+    panel: Arc<Panel<U>>,
     Params((slug, key, name, child)): Params<(String, String, String, String)>,
 ) -> laravel::Result<StatusCode> {
     match answer(auth, &panel, (slug, key, name), RelationOp::Delete(&child)).await? {
@@ -376,7 +376,7 @@ pub(crate) struct AttachOptionsQuery {
 
 pub(crate) async fn attach_options<U: Authenticatable>(
     auth: Auth<U>,
-    panel: Inject<Panel<U>>,
+    panel: Arc<Panel<U>>,
     Params(path): Params<(String, String, String)>,
     request: Request,
 ) -> laravel::Result<Json<Options>> {
@@ -389,7 +389,7 @@ pub(crate) async fn attach_options<U: Authenticatable>(
 
 pub(crate) async fn attach<U: Authenticatable>(
     auth: Auth<U>,
-    panel: Inject<Panel<U>>,
+    panel: Arc<Panel<U>>,
     Params(path): Params<(String, String, String)>,
     request: Request,
 ) -> laravel::Result<Json<ActionResult>> {
@@ -401,7 +401,7 @@ pub(crate) async fn attach<U: Authenticatable>(
 
 pub(crate) async fn detach<U: Authenticatable>(
     auth: Auth<U>,
-    panel: Inject<Panel<U>>,
+    panel: Arc<Panel<U>>,
     Params(path): Params<(String, String, String)>,
     request: Request,
 ) -> laravel::Result<Json<ActionResult>> {
