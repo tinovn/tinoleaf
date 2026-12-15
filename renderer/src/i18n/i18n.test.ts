@@ -15,6 +15,7 @@ type Args<K extends FnKey> = Text[K] extends (...args: infer P) => string ? P : 
 // Sample calls for every sentence that takes values; the type makes a new function key without samples fail typecheck.
 const samples: { [K in FnKey]: Args<K>[] } = {
   retryAfterSeconds: [[1], [30]],
+  newPasswordHint: [[8], [12]],
   retryAfterMinutes: [[1], [14]],
   schemaMismatch: [[1, "2"]],
   unsupported: [["chart"]],

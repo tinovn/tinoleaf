@@ -6,6 +6,7 @@ import type { ApiClient, OptionsParams, RowsParams } from "./client";
 
 export const queryKeys = {
   me: () => ["me"] as const,
+  sessions: () => ["profile-sessions"] as const,
   schemas: () => ["schema"] as const,
   schema: (page: string) => ["schema", page] as const,
   rows: (resource: string, params: RowsParams) => ["rows", resource, params] as const,

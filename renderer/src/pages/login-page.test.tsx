@@ -116,3 +116,67 @@ describe("login page", () => {
     expect(hero.querySelector("svg")).not.toBeNull();
   });
 });
+
+describe("two-step sign-in", () => {
+  const challenge = login(() => json(fixture("login-challenge-response.2fa")));
+  const code =
+    (res: () => Response): Route =>
+    (req) =>
+      req.url.pathname === "/admin/_login/2fa" && req.method === "POST" ? res() : undefined;
+
+  it("shows no steps before the server asks for a code", () => {
+    renderPanel("/admin/login");
+    expect(screen.queryByRole("list", { name: /bước/i })).toBeNull();
+  });
+
+  it("asks for the 6-digit code after the password and signs in with it", async () => {
+    const user = userEvent.setup();
+    const { sent, router } = renderPanel("/admin/login", [challenge, code(() => new Response(null, { status: 204 }))]);
+    await signIn(user);
+    expect(await screen.findByRole("heading", { level: 1, name: "Nhập mã xác thực" })).toBeTruthy();
+    const steps = screen.getByRole("list", { name: /bước/i });
+    expect(within(steps).getByText("Mã 6 số").closest("li")?.getAttribute("aria-current")).toBe("step");
+    await user.keyboard("123456");
+    await waitFor(() => expect(sent("POST", "_login/2fa")).toHaveLength(1));
+    expect(sent("POST", "_login/2fa")[0]?.body).toEqual({ code: "123456" });
+    await waitFor(() => expect(router.current()).toBe("/admin"));
+  });
+
+  it("a wrong code shows the server's text and stays on the code step", async () => {
+    const user = userEvent.setup();
+    const wrong = { message: "Dữ liệu không hợp lệ.", errors: { code: ["Mã xác thực không đúng hoặc đã được dùng."] } };
+    renderPanel("/admin/login", [challenge, code(() => json(wrong, 422))]);
+    await signIn(user);
+    await screen.findByRole("heading", { level: 1, name: "Nhập mã xác thực" });
+    await user.keyboard("000000");
+    expect((await screen.findByRole("alert")).textContent).toContain("Mã xác thực không đúng hoặc đã được dùng.");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Nhập mã xác thực");
+  });
+
+  it("a recovery code goes to the same endpoint", async () => {
+    const user = userEvent.setup();
+    const { sent } = renderPanel("/admin/login", [challenge, code(() => new Response(null, { status: 204 }))]);
+    await signIn(user);
+    await user.click(await screen.findByRole("button", { name: "Dùng mã khôi phục" }));
+    await user.type(screen.getByLabelText("Mã khôi phục"), "7k3qd-m9xab");
+    await user.click(screen.getByRole("button", { name: "Xác nhận" }));
+    await waitFor(() => expect(sent("POST", "_login/2fa")[0]?.body).toEqual({ code: "7k3qd-m9xab" }));
+  });
+
+  it("429 on the code goes back to the password with the wait", async () => {
+    const user = userEvent.setup();
+    const body = fixture("error.too-many-attempts");
+    renderPanel("/admin/login", [challenge, code(() => json(body, 429, { "Retry-After": "300" }))]);
+    await signIn(user);
+    await screen.findByRole("heading", { level: 1, name: "Nhập mã xác thực" });
+    await user.keyboard("111111");
+    expect((await screen.findByRole("alert")).textContent).toContain("Thử lại sau 5 phút.");
+    expect(screen.getByLabelText("Mật khẩu")).toBeTruthy();
+    expect(screen.queryByRole("list", { name: /bước/i })).toBeNull();
+  });
+
+  it("a staff panel shows the staff badge on the sign-in page", () => {
+    renderPanel("/admin/login", [], fixture("boot.staff") as Boot);
+    expect(screen.getAllByText("NHÂN VIÊN").length).toBeGreaterThan(0);
+  });
+});

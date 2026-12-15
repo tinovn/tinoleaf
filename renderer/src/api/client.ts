@@ -15,18 +15,23 @@ import type {
   FileItem,
   GlobalSearchResponse,
   InfolistRecord,
+  LoginChallengeResponse,
   LoginRequest,
   Me,
   NotificationsListResponse,
   NotificationsUnreadCount,
   Options,
   Page,
+  PasswordChangeRequest,
   RecordData,
   RecordInput,
+  RecoveryCodesResponse,
   Rows,
   Saved,
+  SessionsResponse,
   StatsData,
   TableWidgetData,
+  TwoFactorSetupResponse,
   ValidationError,
 } from "../schema";
 import { SCHEMA_VERSION } from "../schema";
@@ -458,7 +463,32 @@ export function createApiClient(options: ApiClientOptions) {
     markAllNotificationsRead: () =>
       request<NotificationsUnreadCount>("POST", "_notifications/read-all", { body: {} }),
 
-    login: (body: LoginRequest) => request<void>("POST", "_login", { body, guest: true }),
+    /** 204 signs in; 200 `{two_factor_required: true}` means the code goes to loginTwoFactor next. */
+    login: (body: LoginRequest) =>
+      request<LoginChallengeResponse | undefined>("POST", "_login", { body, guest: true }),
+
+    loginTwoFactor: (code: string) => request<void>("POST", "_login/2fa", { body: { code }, guest: true }),
+
+    changePassword: (body: PasswordChangeRequest) => request<void>("POST", "_profile/password", { body }),
+
+    twoFactorSetup: (currentPassword: string) =>
+      request<TwoFactorSetupResponse>("POST", "_profile/2fa/setup", { body: { current_password: currentPassword } }),
+
+    twoFactorConfirm: (code: string) =>
+      request<RecoveryCodesResponse>("POST", "_profile/2fa/confirm", { body: { code } }),
+
+    newRecoveryCodes: (currentPassword: string) =>
+      request<RecoveryCodesResponse>("POST", "_profile/2fa/recovery-codes", {
+        body: { current_password: currentPassword },
+      }),
+
+    twoFactorDisable: (currentPassword: string) =>
+      request<void>("DELETE", "_profile/2fa", { body: { current_password: currentPassword } }),
+
+    sessions: (signal?: AbortSignal) => request<SessionsResponse>("GET", "_profile/sessions", { signal }),
+
+    revokeOtherSessions: (currentPassword: string) =>
+      request<void>("POST", "_profile/sessions/revoke-others", { body: { current_password: currentPassword } }),
 
     /** Keep the page on a 401 while it has unsaved input (see session-guard.ts). Returns the release. */
     holdPage: () => guard.hold(),
