@@ -17,5 +17,5 @@ Mỗi thẻ dưới đây vẽ trực tiếp hình thái thật của một comp
 - tables | Bảng | Xem cách kết hợp các cột, `go/sqlitefold`, bộ lọc và phân trang.
 - infolists | Infolist | Xem cách tổ chức `NewInfolistSection`, cột phụ `.Aside()` và sáu mục hiển thị chỉ đọc.
 - actions | Action | Xem cách kiểm quyền `auth.Ability` từng dòng và giao dịch xoá hàng loạt.
-- widgets | Bảng điều khiển và widget | Xem cách gắn `NewStatsWidget` và `NewTableWidget` lên trang tổng quan.
+- widgets | Bảng điều khiển và widget | Xem cách gắn `NewStatsWidget`, `NewChartWidget` và `NewTableWidget` lên trang tổng quan.
 :::

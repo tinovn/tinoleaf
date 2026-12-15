@@ -357,6 +357,27 @@ function MiniPreview({ kind, en }: { kind: DocShowcaseKind; en: boolean }) {
           <StatusBadge tone="warn">{en ? "New" : "Mới"}</StatusBadge>
         </div>
       );
+    case "widget-chart":
+      return (
+        <div className="rounded-lg border border-line bg-panel px-3 py-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[12px] font-semibold text-ink tabular-nums">
+              {en ? "₫140.6M" : "140,6 tr"}
+            </span>
+            <StatusBadge tone="ok" dot={false}>
+              +14,2%
+            </StatusBadge>
+          </div>
+          <div className="mt-2 flex h-9 items-end gap-1.5">
+            <span className="h-4 flex-1 rounded-t-[3px] bg-brand-200" />
+            <span className="h-6 flex-1 rounded-t-[3px] bg-brand-200" />
+            <span className="h-5 flex-1 rounded-t-[3px] bg-brand-200" />
+            <span className="h-7 flex-1 rounded-t-[3px] bg-brand-200" />
+            <span className="h-6 flex-1 rounded-t-[3px] bg-brand-200" />
+            <span className="h-9 flex-1 rounded-t-[3px] bg-brand" />
+          </div>
+        </div>
+      );
   }
 }
 
