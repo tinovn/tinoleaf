@@ -95,8 +95,10 @@ func TestASearchFindsOnlyWhatTheUserMayListAndLinksToAPageTheyMayOpen(t *testing
 	staff := makeUser(t, c, staffEmail, true, false)
 	viewer := makeUser(t, c, viewerEmail, true, false)
 	// Category 2 may not be viewed, category 3 is outside every user's scope.
-	for _, name := range []string{"Bánh kem", "Bánh kem ẩn", "Bánh kem ngoài"} {
-		if err := model.Create(ctx, &Category{Name: name}); err != nil {
+	var cats [3]Category
+	for i, name := range []string{"Bánh kem", "Bánh kem ẩn", "Bánh kem ngoài"} {
+		cats[i] = Category{Name: name}
+		if err := model.Create(ctx, &cats[i]); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -110,7 +112,7 @@ func TestASearchFindsOnlyWhatTheUserMayListAndLinksToAPageTheyMayOpen(t *testing
 	want := []searchHit{
 		{"cakes", "Bánh kem dâu", cakeHref(strawberry)},
 		{"cakes", "Bánh kem socola", cakeHref(chocolate)},
-		{"categories", "Bánh kem", "/admin/categories/1/edit"},
+		{"categories", "Bánh kem", "/admin/categories/" + strconv.FormatInt(cats[0].ID, 10) + "/edit"},
 		{"categories", "Bánh kem ẩn", "/admin/categories?q=banh%20kem"},
 	}
 	if got := searchHits(t, body); !slices.Equal(got, want) {

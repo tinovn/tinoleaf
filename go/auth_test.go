@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -28,7 +29,7 @@ func loginFixture(t *testing.T) []byte {
 
 func TestSignInKeepsTheSessionOnlyForAPanelUser(t *testing.T) {
 	c := newApp(t)
-	makeUser(t, c, "admin@example.vn", true, false)
+	admin := makeUser(t, c, "admin@example.vn", true, false)
 	before := c.Get("/session-id").AssertOK().Body
 
 	res := c.PostJSON("/admin/_login", loginBody("  admin@example.vn ", password, false))
@@ -38,7 +39,7 @@ func TestSignInKeepsTheSessionOnlyForAPanelUser(t *testing.T) {
 	}
 	me := c.Get("/admin/_me").AssertOK()
 	assertSchema(t, "Me", me.Body)
-	sameJSON(t, []byte(me.Body), []byte(`{"id":"1","name":"Minh Anh","email":"admin@example.vn"}`))
+	sameJSON(t, []byte(me.Body), []byte(fmt.Sprintf(`{"id":%q,"name":"Minh Anh","email":"admin@example.vn"}`, strconv.FormatInt(admin.ID, 10))))
 
 	c.PostJSON("/admin/_logout", nil).AssertNoContent()
 	c.Get("/admin/_me").AssertUnauthorized()

@@ -12,8 +12,8 @@ publish = false
 name = "app"
 
 [dependencies]
-# The starter's own features (Inertia, MiniJinja) plus SQLite: 0.1.0 runs Shop on SQLite only.
-laravel-rust = { workspace = true, features = ["database-sqlite", "inertia", "minijinja"] }
+# The starter's own features (Inertia, MiniJinja) plus all three database drivers for SQLite, PostgreSQL, and MySQL.
+laravel-rust = { workspace = true, features = ["database-sqlite", "database-postgres", "database-mysql", "inertia", "minijinja"] }
 mimalloc = "0.1"
 serde.workspace = true
 serde_json.workspace = true

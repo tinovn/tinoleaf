@@ -1,12 +1,20 @@
 package tests
 
 import (
+	"os"
 	"testing"
 
 	"go.laravel.com/laraveltest"
 
 	"github.com/tinovn/tinoleaf/go/examples/shop/bootstrap"
 )
+
+func testDatabaseURL() string {
+	if u := os.Getenv("TINOLEAF_TEST_DATABASE_URL"); u != "" {
+		return u
+	}
+	return "sqlite::memory:"
+}
 
 func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 	with = append([]laraveltest.Option{
@@ -16,7 +24,7 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 			"BCRYPT_ROUNDS":        "4",
 			"BROADCAST_CONNECTION": "discard",
 			"CACHE_STORE":          "memory",
-			"DATABASE_URL":         "sqlite::memory:",
+			"DATABASE_URL":         testDatabaseURL(),
 			"FEATURE_STORE":        "memory",
 			"INERTIA_SSR":          "false",
 			"MAIL_MAILER":          "log",

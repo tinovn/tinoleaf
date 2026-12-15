@@ -1,0 +1,443 @@
+//! Multi-database search matrix across SQLite, PostgreSQL, and MySQL:
+//! 1. Vietnamese NFC (`Bánh mì Đắk Lắk`, `Sữa đặc Ông Thọ`) and NFD (`Ba\u{0301}nh mi\u{0300}`)
+//!    folding on `_rows`, `_options`, `_relations`, `_export`, and `_search`.
+//! 2. `LIKE` wildcard escaping (`100%` vs `1000`, `SKU_01` vs `SKU901`, `a\b` vs `ab`) across all
+//!    five search surfaces.
+
+mod common;
+
+use std::collections::BTreeSet;
+
+use common::{
+    Category, CategoryResource, EditProduct, NameInput, NewProduct, Product, ProductResource, User, assert_schema,
+    category, product, user,
+};
+use laravel::db::Builder;
+use laravel::model::{BelongsToMany, Column, create, model, update};
+use laravel::testing::prelude::*;
+use laravel::time::Timestamp;
+use laravel::validation::Sometimes;
+use tinoleaf::prelude::*;
+
+const NFC_BANH_MI: &str = "Bánh mì Đắk Lắk";
+const NFC_SUA_DAC: &str = "Sữa đặc Ông Thọ";
+const NFD_BANH_MI: &str = "Ba\u{0301}nh mi\u{0300}";
+const DISTRACTOR: &str = "Trà xanh Thái Nguyên";
+
+#[model]
+pub struct Combo {
+    pub id: u64,
+    pub name: String,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[belongs_to_many]
+    pub categories: BelongsToMany<Category>,
+}
+
+#[laravel::input(fills = Combo)]
+#[validate(authenticated)]
+pub struct NewCombo {
+    #[validate(required)]
+    pub name: String,
+}
+
+#[laravel::input(fills = Combo)]
+#[validate(authenticated)]
+pub struct EditCombo {
+    pub name: Sometimes<String>,
+}
+
+struct MatrixProducts;
+
+impl Resource for MatrixProducts {
+    type Model = Product;
+    type User = User;
+    type CreateInput = NewProduct;
+    type UpdateInput = EditProduct;
+    const SLUG: &'static str = "products";
+    const ICON: Icon = Icon::Cube;
+
+    fn label() -> &'static str {
+        ProductResource::label()
+    }
+    fn plural_label() -> &'static str {
+        ProductResource::plural_label()
+    }
+    fn table(table: Table<Product>) -> Table<Product> {
+        ProductResource::table(table).export_csv(CsvExport::make().filename("products.csv").can_export(|_: &User| true))
+    }
+    fn form(form: Form<Product>) -> Form<Product> {
+        ProductResource::form(form)
+    }
+    fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
+        ProductResource::infolist(infolist)
+    }
+    fn globally_searchable_columns() -> &'static [Column<Product, String>] {
+        &[Product::name, Product::sku]
+    }
+    fn query(user: &User) -> Builder<Product> {
+        ProductResource::query(user)
+    }
+    fn can_view_any(user: &User) -> bool {
+        ProductResource::can_view_any(user)
+    }
+    fn can_view(user: &User, record: &Product) -> bool {
+        ProductResource::can_view(user, record)
+    }
+    fn can_create(user: &User) -> bool {
+        ProductResource::can_create(user)
+    }
+    fn can_update(user: &User, record: &Product) -> bool {
+        ProductResource::can_update(user, record)
+    }
+    fn can_delete(user: &User, record: &Product) -> bool {
+        ProductResource::can_delete(user, record)
+    }
+    async fn create(input: NewProduct) -> laravel::Result<Product> {
+        create!(Product { ..input }).await
+    }
+    async fn update(mut record: Product, input: EditProduct) -> laravel::Result<Product> {
+        update!(record { ..input }).await?;
+        Ok(record)
+    }
+    async fn delete(record: Product) -> laravel::Result<()> {
+        record.delete().await?;
+        Ok(())
+    }
+}
+
+struct MatrixCategories;
+
+impl Resource for MatrixCategories {
+    type Model = Category;
+    type User = User;
+    type CreateInput = NameInput;
+    type UpdateInput = NameInput;
+    const SLUG: &'static str = "categories";
+    const ICON: Icon = Icon::Tag;
+
+    fn label() -> &'static str {
+        CategoryResource::label()
+    }
+    fn plural_label() -> &'static str {
+        CategoryResource::plural_label()
+    }
+    fn table(table: Table<Category>) -> Table<Category> {
+        CategoryResource::table(table)
+    }
+    fn form(form: Form<Category>) -> Form<Category> {
+        CategoryResource::form(form)
+    }
+    fn globally_searchable_columns() -> &'static [Column<Category, String>] {
+        &[Category::name]
+    }
+    fn relations() -> Vec<RelationManager<Category, User>> {
+        vec![RelationManager::has_many::<MatrixProducts>("products", Product::category_id).into()]
+    }
+    fn query(user: &User) -> Builder<Category> {
+        CategoryResource::query(user)
+    }
+    fn can_view_any(user: &User) -> bool {
+        CategoryResource::can_view_any(user)
+    }
+    fn can_view(user: &User, record: &Category) -> bool {
+        CategoryResource::can_view(user, record)
+    }
+    fn can_create(user: &User) -> bool {
+        CategoryResource::can_create(user)
+    }
+    fn can_update(_user: &User, _record: &Category) -> bool {
+        true
+    }
+    fn can_delete(user: &User, record: &Category) -> bool {
+        CategoryResource::can_delete(user, record)
+    }
+    async fn create(input: NameInput) -> laravel::Result<Category> {
+        CategoryResource::create(input).await
+    }
+    async fn update(record: Category, input: NameInput) -> laravel::Result<Category> {
+        CategoryResource::update(record, input).await
+    }
+    async fn delete(record: Category) -> laravel::Result<()> {
+        CategoryResource::delete(record).await
+    }
+}
+
+struct MatrixCombos;
+
+impl Resource for MatrixCombos {
+    type Model = Combo;
+    type User = User;
+    type CreateInput = NewCombo;
+    type UpdateInput = EditCombo;
+    const SLUG: &'static str = "combos";
+    const ICON: Icon = Icon::Cube;
+
+    fn label() -> &'static str {
+        "combo"
+    }
+    fn plural_label() -> &'static str {
+        "Combo"
+    }
+    fn table(table: Table<Combo>) -> Table<Combo> {
+        table.column(TextColumn::make(Combo::name).label("Tên").searchable())
+    }
+    fn form(form: Form<Combo>) -> Form<Combo> {
+        form.field(TextInput::make(Combo::name).label("Tên"))
+    }
+    fn relations() -> Vec<RelationManager<Combo, User>> {
+        vec![
+            RelationManager::belongs_to_many::<MatrixCategories, _>("categories", Combo::categories, Category::name)
+                .into(),
+        ]
+    }
+    fn query(_user: &User) -> Builder<Combo> {
+        Combo::query()
+    }
+    fn can_view_any(_user: &User) -> bool {
+        true
+    }
+    fn can_view(_user: &User, _record: &Combo) -> bool {
+        true
+    }
+    fn can_create(_user: &User) -> bool {
+        true
+    }
+    fn can_update(_user: &User, _record: &Combo) -> bool {
+        true
+    }
+    fn can_delete(_user: &User, _record: &Combo) -> bool {
+        true
+    }
+    async fn create(input: NewCombo) -> laravel::Result<Combo> {
+        create!(Combo { ..input }).await
+    }
+    async fn update(mut record: Combo, input: EditCombo) -> laravel::Result<Combo> {
+        update!(record { ..input }).await?;
+        Ok(record)
+    }
+    async fn delete(record: Combo) -> laravel::Result<()> {
+        record.delete().await?;
+        Ok(())
+    }
+}
+
+fn matrix_app() -> Application {
+    let provider = tinoleaf::TinoleafServiceProvider::<common::TestRenderer>::new().panel(|| {
+        Panel::make("admin")
+            .access(common::can_use_panel)
+            .resource::<MatrixProducts>()
+            .resource::<MatrixCategories>()
+            .resource::<MatrixCombos>()
+    });
+    common::configure_with(provider).create()
+}
+
+fn encode(text: &str) -> String {
+    text.bytes()
+        .map(|byte| match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => (byte as char).to_string(),
+            _ => format!("%{byte:02X}"),
+        })
+        .collect()
+}
+
+fn set_of(items: &[&str]) -> BTreeSet<String> {
+    items.iter().map(|s| (*s).to_owned()).collect()
+}
+
+async fn row_names(app: &Application, admin: &User, path: &str, q: &str) -> BTreeSet<String> {
+    let response = app
+        .get(format!("{path}?q={}", encode(q)))
+        .header("accept", "application/json")
+        .acting_as(admin)
+        .await;
+    response.assert_ok();
+    assert_schema("Rows", &response.json());
+    response.json()["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row["name"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+async fn option_labels(app: &Application, admin: &User, path: &str, q: &str) -> BTreeSet<String> {
+    let response = app
+        .get(format!("{path}?q={}", encode(q)))
+        .header("accept", "application/json")
+        .acting_as(admin)
+        .await;
+    response.assert_ok();
+    assert_schema("Options", &response.json());
+    response.json()["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["label"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+async fn global_hit_titles(app: &Application, admin: &User, q: &str, resource: &str) -> BTreeSet<String> {
+    let response = app
+        .get(format!("/admin/_search?q={}", encode(q)))
+        .header("accept", "application/json")
+        .acting_as(admin)
+        .await;
+    response.assert_ok();
+    assert_schema("GlobalSearchResponse", &response.json());
+    response.json()["hits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|hit| hit["resource"].as_str() == Some(resource))
+        .map(|hit| hit["title"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+async fn export_first_column(app: &Application, admin: &User, q: &str) -> BTreeSet<String> {
+    let response = app
+        .get(format!("/admin/_export/products?q={}", encode(q)))
+        .header("accept", "application/json")
+        .acting_as(admin)
+        .await;
+    response.assert_ok();
+    let body = response.text();
+    let body = body.strip_prefix('\u{FEFF}').unwrap_or(&body);
+    body.lines()
+        .skip(1)
+        .filter(|line| !line.is_empty())
+        .map(|line| line.split(',').next().unwrap().trim_matches('"').to_owned())
+        .collect()
+}
+
+#[laravel::test(app = matrix_app)]
+async fn vietnamese_nfc_and_nfd_matrix_matches_across_all_search_surfaces(app: Application) {
+    let admin = user("admin").await;
+    let shelf = category(NFC_BANH_MI).await;
+    category(NFC_SUA_DAC).await;
+    category(NFD_BANH_MI).await;
+    category(DISTRACTOR).await;
+
+    product(NFC_BANH_MI, "BM-DL-01", &shelf, None, true).await;
+    product(NFC_SUA_DAC, "SD-OT-01", &shelf, None, true).await;
+    product(NFD_BANH_MI, "BM-NFD-01", &shelf, None, true).await;
+    product(DISTRACTOR, "TX-TN-01", &shelf, None, true).await;
+
+    let combo = create!(Combo { name: "Combo sáng" }).await.unwrap();
+
+    let cases: &[(&str, &[&str])] = &[
+        ("banh mi", &[NFC_BANH_MI, NFD_BANH_MI]),
+        ("dak lak", &[NFC_BANH_MI]),
+        ("ĐẮK", &[NFC_BANH_MI]),
+        ("sua dac", &[NFC_SUA_DAC]),
+        ("ong tho", &[NFC_SUA_DAC]),
+    ];
+
+    let rel_rows = format!("/admin/_relations/categories/{}/products/_rows", shelf.id);
+    let attach_opts = format!("/admin/_relations/combos/{}/categories/_attach-options", combo.id);
+
+    for &(query, expected) in cases {
+        let want = set_of(expected);
+        assert_eq!(
+            row_names(&app, &admin, "/admin/_rows/products", query).await,
+            want,
+            "_rows `{query}`"
+        );
+        assert_eq!(
+            option_labels(&app, &admin, "/admin/_options/products/category_id", query).await,
+            want,
+            "_options `{query}`"
+        );
+        assert_eq!(
+            row_names(&app, &admin, &rel_rows, query).await,
+            want,
+            "_relations/_rows `{query}`"
+        );
+        assert_eq!(
+            option_labels(&app, &admin, &attach_opts, query).await,
+            want,
+            "_relations/_attach-options `{query}`"
+        );
+        assert_eq!(
+            export_first_column(&app, &admin, query).await,
+            want,
+            "_export `{query}`"
+        );
+        assert_eq!(
+            global_hit_titles(&app, &admin, query, "products").await,
+            want,
+            "_search products `{query}`"
+        );
+        assert_eq!(
+            global_hit_titles(&app, &admin, query, "categories").await,
+            want,
+            "_search categories `{query}`"
+        );
+    }
+}
+
+#[laravel::test(app = matrix_app)]
+async fn like_wildcards_do_not_bleed_across_all_search_surfaces(app: Application) {
+    let admin = user("admin").await;
+    let shelf = category("Giảm 100%").await;
+    category("Giảm 1000").await;
+    category("Mã SKU_01").await;
+    category("Mã SKU901").await;
+    category("Đường a\\b").await;
+    category("Đường ab").await;
+
+    product("Giảm 100%", "W-100-PCT", &shelf, None, true).await;
+    product("Giảm 1000", "W-1000", &shelf, None, true).await;
+    product("Mã SKU_01", "SKU_01", &shelf, None, true).await;
+    product("Mã SKU901", "SKU901", &shelf, None, true).await;
+    product("Đường a\\b", "W-SLASH", &shelf, None, true).await;
+    product("Đường ab", "W-PLAIN", &shelf, None, true).await;
+
+    let combo = create!(Combo { name: "Combo ký tự" }).await.unwrap();
+
+    let cases: &[(&str, &str)] = &[("100%", "Giảm 100%"), ("SKU_01", "Mã SKU_01"), ("a\\b", "Đường a\\b")];
+
+    let rel_rows = format!("/admin/_relations/categories/{}/products/_rows", shelf.id);
+    let attach_opts = format!("/admin/_relations/combos/{}/categories/_attach-options", combo.id);
+
+    for &(query, expected) in cases {
+        let want = set_of(&[expected]);
+        assert_eq!(
+            row_names(&app, &admin, "/admin/_rows/products", query).await,
+            want,
+            "_rows `{query}`"
+        );
+        assert_eq!(
+            option_labels(&app, &admin, "/admin/_options/products/category_id", query).await,
+            want,
+            "_options `{query}`"
+        );
+        assert_eq!(
+            row_names(&app, &admin, &rel_rows, query).await,
+            want,
+            "_relations/_rows `{query}`"
+        );
+        assert_eq!(
+            option_labels(&app, &admin, &attach_opts, query).await,
+            want,
+            "_relations/_attach-options `{query}`"
+        );
+        assert_eq!(
+            export_first_column(&app, &admin, query).await,
+            want,
+            "_export `{query}`"
+        );
+        assert_eq!(
+            global_hit_titles(&app, &admin, query, "products").await,
+            want,
+            "_search products `{query}`"
+        );
+        assert_eq!(
+            global_hit_titles(&app, &admin, query, "categories").await,
+            want,
+            "_search categories `{query}`"
+        );
+    }
+}

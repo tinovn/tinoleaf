@@ -1,5 +1,5 @@
-//! Search of `_rows`: "contains" on every searchable column, ignoring case and Vietnamese marks on
-//! SQLite; `%`, `_` and `\` match only themselves; at most 100 characters.
+//! Search of `_rows`: "contains" on every searchable column, ignoring case and Vietnamese marks
+//! across SQLite, PostgreSQL, and MySQL; `%`, `_` and `\` match only themselves; at most 100 characters.
 
 mod common;
 

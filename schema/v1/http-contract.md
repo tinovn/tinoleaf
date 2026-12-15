@@ -173,7 +173,7 @@ Chi tiết:
 | `index` (`_files`) | số nguyên ≥ 0 chỉ vị trí tệp của trường `file_upload` có `multiple` (mặc định `0`) | `404` khi vượt phạm vi; `422` khi sai dạng |
 | `unread_only` (`_notifications`) | `true` hoặc `false` (mặc định `false`); `true` chỉ lấy thông báo chưa đọc | `422` khi giá trị khác |
 
-Tìm kiếm: so khớp "chứa" trên mọi cột `searchable` (nối OR), **không phân biệt dấu và hoa thường**: chuẩn hoá cả hai phía (Unicode NFD, bỏ dấu, `đ`/`Đ` → `d`, chữ thường) và thoát `%`, `_`, `\` của LIKE. 0.1.0: đủ trên SQLite; driver khác so khớp không bỏ dấu và ghi cảnh báo lúc khởi động. `_options` tìm trên cột tiêu đề của resource đích, trả 50 lựa chọn đầu.
+Tìm kiếm: so khớp "chứa" trên mọi cột `searchable` (nối OR), **không phân biệt dấu tiếng Việt (NFC, NFD, `đ`/`Đ` → `d`) và hoa thường** đồng nhất trên SQLite, PostgreSQL và MySQL / MariaDB: chuẩn hoá cả hai phía bằng cùng bảng gấp (134 nguyên âm có dấu + `đ`/`Đ` và 8 dấu tổ hợp `U+0300..U+0323`, chữ thường) và thoát `%`, `_`, `\` của LIKE để các ký tự đại diện luôn khớp đúng chính nó (áp dụng cho `_rows`, `_options`, `_relations`, `_export` và `_search`). `_options` tìm trên cột tiêu đề của resource đích, trả 50 lựa chọn đầu.
 
 Phân trang: hình JSON phân trang của framework (Rust và Go cùng 13 khoá). Hợp đồng chỉ bắt buộc `current_page`, `data`, `from`, `to`, `last_page`, `per_page`, `total`; các khoá URL và `links` tuỳ chọn, renderer không dùng.
 
@@ -231,6 +231,6 @@ Content-Disposition: attachment; filename="<ascii-safe>"; filename*=UTF-8''<enco
 | JSON qua Inertia của app | JSON thường đi qua middleware Inertia không đổi (spike S6) | bỏ hẳn bằng `.Without(inertia.Middleware{})` + `.JSON()` | renderer luôn gửi `Accept: application/json`; lỗi luôn là JSON |
 | Đăng nhập | `Auth::validate` → `view_panel` → `login` | `auth.Validate` → `Access` → `auth.Login` | thứ tự và một lỗi `422` chung (§4) |
 | Bộ đếm thử | `laravel::rate_limit` trên cache của app | `go.laravel.com/rate` trên cache của app | `429` + `Retry-After` |
-| Tìm không dấu SQLite | `replace()` lồng (không đăng ký được hàm SQLite) | hàm Go tự đăng ký hoặc `replace()` lồng | cùng ngữ nghĩa §5 |
+| Tìm không dấu đa CSDL | SQLite `replace()` lồng; PostgreSQL `translate(lower(cast(... as text)), ...)`; MySQL/MariaDB `replace()` lồng quanh `lower(cast(... as char))` | SQLite hàm Go tự đăng ký (`sqlitefold`) hoặc `replace()` lồng; PostgreSQL `translate(...)`; MySQL/MariaDB `replace()` lồng + `escape '\\'` | cùng ngữ nghĩa §5 |
 | Thông báo kiểm dữ liệu | tiếng Anh, đổi từng quy tắc bằng `.message()` | tiếng Anh, đổi bằng `.Message()` | lệnh sinh mã viết sẵn chữ tiếng Việt |
 | Khoá bản ghi | `u64` | `int64`, UUID, ULID | luôn chuỗi |

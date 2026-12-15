@@ -1,0 +1,297 @@
+package tinoleaf_test
+
+// Multi-database search matrix across SQLite, PostgreSQL, and MySQL:
+// 1. Vietnamese NFC ("Bánh mì Đắk Lắk", "Sữa đặc Ông Thọ") and NFD ("Ba\u0301nh mi\u0300")
+//    folding on _rows, _options, _relations, _export, and _search.
+// 2. LIKE wildcard escaping ("100%" vs "1000", "SKU_01" vs "SKU901", "a\b" vs "ab") across all
+//    five search surfaces.
+
+import (
+	"context"
+	json "encoding/json/v2"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+
+	tinoleaf "github.com/tinovn/tinoleaf/go"
+	tinoschema "github.com/tinovn/tinoleaf/go/schema"
+)
+
+const (
+	matrixNFCBanhMi  = "Bánh mì Đắk Lắk"
+	matrixNFCSuaDac  = "Sữa đặc Ông Thọ"
+	matrixNFDBanhMi  = "Ba\u0301nh mi\u0300"
+	matrixDistractor = "Trà xanh Thái Nguyên"
+)
+
+func matrixApp(t *testing.T) (*laraveltest.Client, *laraveltest.Client) {
+	t.Helper()
+	allow := func(context.Context, *User) error { return nil }
+
+	products := &tinoleaf.Resource[Product, User]{
+		Slug:        "products",
+		Icon:        tinoschema.IconCube,
+		Label:       "sản phẩm",
+		PluralLabel: "Sản phẩm",
+		Table: func(p *Product) *tinoleaf.Table {
+			return tinoleaf.NewTable().
+				Column(tinoleaf.NewTextColumn(&p.Name).Label("Sản phẩm").Searchable().Sortable()).
+				Column(tinoleaf.NewTextColumn(&p.SKU).Label("Mã").Searchable().Mono()).
+				Column(tinoleaf.NewTextColumn(&p.CategoryID).Label("Danh mục").Relationship(func(c *Category) *string { return &c.Name })).
+				Column(tinoleaf.NewMoneyColumn(&p.Price).Label("Giá").Sortable()).
+				Column(tinoleaf.NewToggleColumn(&p.Visible).Label("Hiện")).
+				ExportCSV(tinoleaf.NewCSVExport[User]().Filename("products.csv").CanExport(allow))
+		},
+		Form: func(p *Product) *tinoleaf.Form {
+			return tinoleaf.NewForm().
+				Field(tinoleaf.NewTextInput(&p.Name).Label("Tên sản phẩm").Required()).
+				Field(tinoleaf.NewTextInput(&p.SKU).Label("Mã").Required()).
+				Field(tinoleaf.NewSelect(&p.CategoryID).Label("Danh mục").Relationship(func(c *Category) *string { return &c.Name })).
+				Field(tinoleaf.NewMoneyInput(&p.Price).Label("Giá")).
+				Field(tinoleaf.NewToggle(&p.Visible).Label("Hiện"))
+		},
+		GlobalSearchColumns: func(p *Product) []any { return []any{&p.Name, &p.SKU} },
+		Query:               func(context.Context, *User) *model.Builder[Product] { return model.Query[Product]() },
+		CanViewAny:          allow,
+		CanView:             func(*Product) auth.Ability[User] { return allow },
+		CanCreate:           allow,
+		CanUpdate:           func(*Product) auth.Ability[User] { return allow },
+		CanDelete:           func(*Product) auth.Ability[User] { return allow },
+	}
+
+	categories := &tinoleaf.Resource[Category, User]{
+		Slug:        "categories",
+		Icon:        tinoschema.IconTag,
+		Label:       "danh mục",
+		PluralLabel: "Danh mục",
+		Table: func(c *Category) *tinoleaf.Table {
+			return tinoleaf.NewTable().Column(tinoleaf.NewTextColumn(&c.Name).Label("Tên").Searchable())
+		},
+		Form: func(c *Category) *tinoleaf.Form {
+			return tinoleaf.NewForm().Field(tinoleaf.NewTextInput(&c.Name).Label("Tên"))
+		},
+		GlobalSearchColumns: func(c *Category) []any { return []any{&c.Name} },
+		Relations: []tinoleaf.RelationOf[Category, User]{
+			tinoleaf.NewHasMany[Category, Product, User]("products", products, func(p *Product) any { return &p.CategoryID }),
+		},
+		Query:      func(context.Context, *User) *model.Builder[Category] { return model.Query[Category]() },
+		CanViewAny: allow,
+		CanView:    func(*Category) auth.Ability[User] { return allow },
+		CanCreate:  allow,
+		CanUpdate:  func(*Category) auth.Ability[User] { return allow },
+		CanDelete:  func(*Category) auth.Ability[User] { return allow },
+	}
+
+	combos := &tinoleaf.Resource[Combo, User]{
+		Slug:        "combos",
+		Icon:        tinoschema.IconCube,
+		Label:       "combo",
+		PluralLabel: "Combo",
+		Table: func(c *Combo) *tinoleaf.Table {
+			return tinoleaf.NewTable().Column(tinoleaf.NewTextColumn(&c.Name).Label("Tên").Searchable())
+		},
+		Form: func(c *Combo) *tinoleaf.Form {
+			return tinoleaf.NewForm().Field(tinoleaf.NewTextInput(&c.Name).Label("Tên"))
+		},
+		Relations: []tinoleaf.RelationOf[Combo, User]{
+			tinoleaf.NewBelongsToMany[Combo, Category, User]("categories", "categories", categories, func(c *Category) *string { return &c.Name }),
+		},
+		Query:      func(context.Context, *User) *model.Builder[Combo] { return model.Query[Combo]() },
+		CanViewAny: allow,
+		CanView:    func(*Combo) auth.Ability[User] { return allow },
+		CanCreate:  allow,
+		CanUpdate:  func(*Combo) auth.Ability[User] { return allow },
+		CanDelete:  func(*Combo) auth.Ability[User] { return allow },
+	}
+
+	c := newApp(t, adminPanel().Resource(products).Resource(categories).Resource(combos))
+	admin := c.ActingAs(makeUser(t, c, "matrix-admin@example.vn", true, false))
+	return c, admin
+}
+
+func matrixCreateCategory(t *testing.T, c *laraveltest.Client, name string) int64 {
+	t.Helper()
+	row := Category{Name: name}
+	if err := model.Create(c.Context(), &row); err != nil {
+		t.Fatal(err)
+	}
+	return row.ID
+}
+
+func matrixCreateProduct(t *testing.T, c *laraveltest.Client, name, sku string, categoryID int64) {
+	t.Helper()
+	row := Product{Name: name, SKU: sku, CategoryID: categoryID, Price: 100000, Visible: true}
+	if err := model.Create(c.Context(), &row); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func matrixRowNames(t *testing.T, admin *laraveltest.Client, path, q string) []string {
+	t.Helper()
+	res := admin.Get(path + "?q=" + url.QueryEscape(q)).AssertOK()
+	assertSchema(t, "Rows", res.Body)
+	var page rowsPage
+	if err := json.Unmarshal([]byte(res.Body), &page, json.RejectUnknownMembers(false)); err != nil {
+		t.Fatal(err)
+	}
+	out := make([]string, 0, len(page.Data))
+	for _, row := range page.Data {
+		var name string
+		if err := json.Unmarshal(row.Values["name"].Raw(), &name); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, name)
+	}
+	slices.Sort(out)
+	return out
+}
+
+func matrixOptionLabels(t *testing.T, admin *laraveltest.Client, path, q string) []string {
+	t.Helper()
+	res := admin.Get(path + "?q=" + url.QueryEscape(q)).AssertOK()
+	assertSchema(t, "Options", res.Body)
+	var opts tinoschema.Options
+	if err := json.Unmarshal([]byte(res.Body), &opts); err != nil {
+		t.Fatal(err)
+	}
+	out := make([]string, 0, len(opts.Data))
+	for _, item := range opts.Data {
+		out = append(out, item.Label)
+	}
+	slices.Sort(out)
+	return out
+}
+
+func matrixGlobalHitTitles(t *testing.T, admin *laraveltest.Client, q, resource string) []string {
+	t.Helper()
+	res := admin.Get("/admin/_search?q=" + url.QueryEscape(q)).AssertOK()
+	assertSchema(t, "GlobalSearchResponse", res.Body)
+	var body tinoschema.GlobalSearchResponse
+	if err := json.Unmarshal([]byte(res.Body), &body); err != nil {
+		t.Fatal(err)
+	}
+	out := []string{}
+	for _, hit := range body.Hits {
+		if hit.Resource == resource {
+			out = append(out, hit.Title)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+func matrixExportFirstColumn(t *testing.T, admin *laraveltest.Client, q string) []string {
+	t.Helper()
+	res := admin.Get("/admin/_export/products?q=" + url.QueryEscape(q)).AssertOK()
+	body := strings.TrimPrefix(res.Body, "\uFEFF")
+	lines := strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n")
+	out := []string{}
+	for _, line := range lines[1:] {
+		if line == "" {
+			continue
+		}
+		first, _, _ := strings.Cut(line, ",")
+		out = append(out, strings.Trim(first, `"`))
+	}
+	slices.Sort(out)
+	return out
+}
+
+func assertMatrixSurfaces(t *testing.T, admin *laraveltest.Client, relRows, attachOpts, query string, want []string) {
+	t.Helper()
+	sortedWant := slices.Clone(want)
+	slices.Sort(sortedWant)
+
+	check := func(surface string, got []string) {
+		t.Helper()
+		if !slices.Equal(got, sortedWant) {
+			t.Errorf("%s %q: got %q, want %q", surface, query, got, sortedWant)
+		}
+	}
+
+	check("_rows", matrixRowNames(t, admin, "/admin/_rows/products", query))
+	check("_options", matrixOptionLabels(t, admin, "/admin/_options/products/category_id", query))
+	check("_relations/_rows", matrixRowNames(t, admin, relRows, query))
+	check("_relations/_attach-options", matrixOptionLabels(t, admin, attachOpts, query))
+	check("_export", matrixExportFirstColumn(t, admin, query))
+	check("_search products", matrixGlobalHitTitles(t, admin, query, "products"))
+	check("_search categories", matrixGlobalHitTitles(t, admin, query, "categories"))
+}
+
+func TestVietnameseNFCAndNFDMatrixMatchesAcrossAllSearchSurfaces(t *testing.T) {
+	c, admin := matrixApp(t)
+	shelfID := matrixCreateCategory(t, c, matrixNFCBanhMi)
+	matrixCreateCategory(t, c, matrixNFCSuaDac)
+	matrixCreateCategory(t, c, matrixNFDBanhMi)
+	matrixCreateCategory(t, c, matrixDistractor)
+
+	matrixCreateProduct(t, c, matrixNFCBanhMi, "BM-DL-01", shelfID)
+	matrixCreateProduct(t, c, matrixNFCSuaDac, "SD-OT-01", shelfID)
+	matrixCreateProduct(t, c, matrixNFDBanhMi, "BM-NFD-01", shelfID)
+	matrixCreateProduct(t, c, matrixDistractor, "TX-TN-01", shelfID)
+
+	combo := Combo{Name: "Combo sáng"}
+	if err := model.Create(c.Context(), &combo); err != nil {
+		t.Fatal(err)
+	}
+
+	relRows := "/admin/_relations/categories/" + strconv.FormatInt(shelfID, 10) + "/products/_rows"
+	attachOpts := "/admin/_relations/combos/" + strconv.FormatInt(combo.ID, 10) + "/categories/_attach-options"
+
+	cases := []struct {
+		query string
+		want  []string
+	}{
+		{"banh mi", []string{matrixNFCBanhMi, matrixNFDBanhMi}},
+		{"dak lak", []string{matrixNFCBanhMi}},
+		{"ĐẮK", []string{matrixNFCBanhMi}},
+		{"sua dac", []string{matrixNFCSuaDac}},
+		{"ong tho", []string{matrixNFCSuaDac}},
+	}
+	for _, tc := range cases {
+		assertMatrixSurfaces(t, admin, relRows, attachOpts, tc.query, tc.want)
+	}
+}
+
+func TestLikeWildcardsDoNotBleedAcrossAllSearchSurfaces(t *testing.T) {
+	c, admin := matrixApp(t)
+	shelfID := matrixCreateCategory(t, c, "Giảm 100%")
+	matrixCreateCategory(t, c, "Giảm 1000")
+	matrixCreateCategory(t, c, "Mã SKU_01")
+	matrixCreateCategory(t, c, "Mã SKU901")
+	matrixCreateCategory(t, c, `Đường a\b`)
+	matrixCreateCategory(t, c, "Đường ab")
+
+	matrixCreateProduct(t, c, "Giảm 100%", "W-100-PCT", shelfID)
+	matrixCreateProduct(t, c, "Giảm 1000", "W-1000", shelfID)
+	matrixCreateProduct(t, c, "Mã SKU_01", "SKU_01", shelfID)
+	matrixCreateProduct(t, c, "Mã SKU901", "SKU901", shelfID)
+	matrixCreateProduct(t, c, `Đường a\b`, "W-SLASH", shelfID)
+	matrixCreateProduct(t, c, "Đường ab", "W-PLAIN", shelfID)
+
+	combo := Combo{Name: "Combo ký tự"}
+	if err := model.Create(c.Context(), &combo); err != nil {
+		t.Fatal(err)
+	}
+
+	relRows := "/admin/_relations/categories/" + strconv.FormatInt(shelfID, 10) + "/products/_rows"
+	attachOpts := "/admin/_relations/combos/" + strconv.FormatInt(combo.ID, 10) + "/categories/_attach-options"
+
+	cases := []struct {
+		query string
+		want  string
+	}{
+		{"100%", "Giảm 100%"},
+		{"SKU_01", "Mã SKU_01"},
+		{`a\b`, `Đường a\b`},
+	}
+	for _, tc := range cases {
+		assertMatrixSurfaces(t, admin, relRows, attachOpts, tc.query, []string{tc.want})
+	}
+}
