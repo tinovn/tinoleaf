@@ -12,7 +12,16 @@ type Textarea struct {
 // NewTextarea returns a multi-line text field for a string or *string model field pointer.
 // It panics when field is nil.
 func NewTextarea[T TextValue](field *T) *Textarea {
-	f := &Textarea{fieldBase: newFieldBase(field)}
+	return buildTextarea(newFieldBase(field))
+}
+
+// NewInputTextarea returns an untyped multi-line text field for a custom action dialog.
+func NewInputTextarea(name, label string) *Textarea {
+	return buildTextarea(newInputFieldBase(name, label))
+}
+
+func buildTextarea(base fieldBase) *Textarea {
+	f := &Textarea{fieldBase: base}
 	f.def.build = func(n nodeName) schema.Field {
 		return schema.TextareaField{
 			Name:        n.Name,

@@ -10,7 +10,16 @@ type DatePicker struct {
 // NewDatePicker returns a calendar date field for a date.Date or *date.Date model field pointer.
 // It panics when field is nil.
 func NewDatePicker[T DateValue](field *T) *DatePicker {
-	f := &DatePicker{fieldBase: newFieldBase(field)}
+	return buildDatePicker(newFieldBase(field))
+}
+
+// NewInputDatePicker returns an untyped calendar date field for a custom action dialog.
+func NewInputDatePicker(name, label string) *DatePicker {
+	return buildDatePicker(newInputFieldBase(name, label))
+}
+
+func buildDatePicker(base fieldBase) *DatePicker {
+	f := &DatePicker{fieldBase: base}
 	f.def.build = func(n nodeName) schema.Field {
 		return schema.DateField{
 			Name:        n.Name,
@@ -71,7 +80,16 @@ type DateTimePicker struct {
 // NewDateTimePicker returns a timestamp field for a time.Time or *time.Time model field pointer.
 // It panics when field is nil.
 func NewDateTimePicker[T DateTimeValue](field *T) *DateTimePicker {
-	f := &DateTimePicker{fieldBase: newFieldBase(field)}
+	return buildDateTimePicker(newFieldBase(field))
+}
+
+// NewInputDateTimePicker returns an untyped date and time field for a custom action dialog.
+func NewInputDateTimePicker(name, label string) *DateTimePicker {
+	return buildDateTimePicker(newInputFieldBase(name, label))
+}
+
+func buildDateTimePicker(base fieldBase) *DateTimePicker {
+	f := &DateTimePicker{fieldBase: base}
 	f.def.build = func(n nodeName) schema.Field {
 		return schema.DatetimeField{
 			Name:        n.Name,

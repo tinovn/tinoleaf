@@ -10,7 +10,16 @@ type Toggle struct {
 // NewToggle returns a toggle switch field for a bool or *bool model field pointer.
 // It panics when field is nil.
 func NewToggle[T BoolValue](field *T) *Toggle {
-	f := &Toggle{fieldBase: newFieldBase(field)}
+	return buildToggle(newFieldBase(field))
+}
+
+// NewInputToggle returns an untyped toggle switch field for a custom action dialog.
+func NewInputToggle(name, label string) *Toggle {
+	return buildToggle(newInputFieldBase(name, label))
+}
+
+func buildToggle(base fieldBase) *Toggle {
+	f := &Toggle{fieldBase: base}
 	f.def.build = func(n nodeName) schema.Field {
 		return schema.ToggleField{
 			Name:        n.Name,

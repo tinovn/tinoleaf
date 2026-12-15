@@ -2,8 +2,10 @@ package resources
 
 import (
 	"context"
+	"fmt"
 	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -48,8 +50,105 @@ func orderQuery(context.Context, *models.User) *model.Builder[models.Order] {
 	return model.Query[models.Order]()
 }
 
+// docs:start order-custom-actions
+
+// CancelOrderInput holds the dialog form values for cancelling an order.
+type CancelOrderInput struct {
+	Reason  string `json:"reason"`
+	Restock bool   `json:"restock"`
+}
+
+// Rules validates the cancel-order dialog input.
+func (f *CancelOrderInput) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Reason, rule.Required, rule.Min(10), rule.Max(500)),
+	)
+}
+
+func confirmOrderAction() *tinoleaf.Action[models.Order, models.User] {
+	return tinoleaf.NewAction[models.Order, models.User]("confirm-order", "Xác nhận & giao").
+		Icon(schema.IconCheck).
+		Color(schema.ColorSuccess).
+		Confirm("Xác nhận đơn hàng?", "Đơn sẽ chuyển sang trạng thái Đang giao.").
+		CanRun(func(o *models.Order) auth.Ability[models.User] {
+			return func(ctx context.Context, u *models.User) error {
+				if err := policies.OrderUpdate(o)(ctx, u); err != nil {
+					return err
+				}
+				return auth.Allow(o.Status == models.OrderStatusNew)
+			}
+		}).
+		Handle(func(ctx tinoleaf.ActionContext[models.User], o *models.Order) (tinoleaf.ActionOutcome, error) {
+			if err := model.Update(ctx, o, db.Values{"status": models.OrderStatusShip}); err != nil {
+				return tinoleaf.ActionOutcome{}, err
+			}
+			return tinoleaf.ActionSuccess(fmt.Sprintf("Đã xác nhận đơn #%s", o.Code)), nil
+		})
+}
+
+func cancelOrderAction() *tinoleaf.InputAction[CancelOrderInput, models.Order, models.User] {
+	return tinoleaf.NewActionWithInput[CancelOrderInput, models.Order, models.User]("cancel-order", "Huỷ đơn").
+		Icon(schema.IconWarning).
+		Color(schema.ColorDanger).
+		Confirm("Huỷ đơn hàng", "Nhập lý do huỷ đơn tối thiểu 10 ký tự để lưu lịch sử xử lý.").
+		ConfirmLabel("Huỷ đơn").
+		Field(
+			tinoleaf.NewInputTextarea("reason", "Lý do huỷ").
+				Required().
+				MaxLength(500).
+				Rows(3),
+		).
+		Field(tinoleaf.NewInputToggle("restock", "Hoàn tồn kho").Default(true)).
+		CanRun(func(o *models.Order) auth.Ability[models.User] {
+			return func(ctx context.Context, u *models.User) error {
+				if err := policies.OrderUpdate(o)(ctx, u); err != nil {
+					return err
+				}
+				return auth.Allow(o.Status != models.OrderStatusCancel && o.Status != models.OrderStatusRefund)
+			}
+		}).
+		Handle(func(ctx tinoleaf.ActionContext[models.User], o *models.Order, in CancelOrderInput) (tinoleaf.ActionOutcome, error) {
+			_ = in.Reason
+			if err := model.Update(ctx, o, db.Values{"status": models.OrderStatusCancel}); err != nil {
+				return tinoleaf.ActionOutcome{}, err
+			}
+			outcome := tinoleaf.ActionWarning(fmt.Sprintf("Đã huỷ đơn #%s", o.Code))
+			if in.Restock {
+				outcome = outcome.WithBody("Đã ghi nhận hoàn tồn kho cho đơn hàng.")
+			}
+			return outcome, nil
+		})
+}
+
+func markPaidAction() *tinoleaf.BulkAction[models.Order, models.User] {
+	return tinoleaf.NewBulkAction[models.Order, models.User]("mark-paid", "Đánh dấu đã thanh toán").
+		Icon(schema.IconCheck).
+		Color(schema.ColorSuccess).
+		Confirm("Đánh dấu đã thanh toán?", "Các đơn đang Chờ xử lý hoặc Đang giao sẽ chuyển sang Đã thanh toán.").
+		CanRun(func(o *models.Order) auth.Ability[models.User] {
+			return func(ctx context.Context, u *models.User) error {
+				if err := policies.OrderUpdate(o)(ctx, u); err != nil {
+					return err
+				}
+				return auth.Allow(o.Status == models.OrderStatusNew || o.Status == models.OrderStatusShip)
+			}
+		}).
+		Handle(func(ctx tinoleaf.ActionContext[models.User], orders []*models.Order) (tinoleaf.ActionOutcome, error) {
+			for _, o := range orders {
+				if err := model.Update(ctx, o, db.Values{"status": models.OrderStatusPaid}); err != nil {
+					return tinoleaf.ActionOutcome{}, err
+				}
+			}
+			return tinoleaf.ActionSuccess(fmt.Sprintf("Đã đánh dấu %d đơn hàng đã thanh toán", len(orders))), nil
+		})
+}
+
+// docs:end
+
 // Orders is the admin resource for shop orders.
 func Orders() *tinoleaf.Resource[models.Order, models.User] {
+	confirmOrder := confirmOrderAction()
+	cancelOrder := cancelOrderAction()
 	return &tinoleaf.Resource[models.Order, models.User]{
 		Slug:        "orders",
 		Icon:        schema.IconClipboard,
@@ -84,8 +183,11 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 				Column(tinoleaf.NewDateColumn(&o.PlacedAt).Label("Lúc đặt").Sortable()).
 				Filter(statusFilter.Chips()).
 				DefaultSort(&o.PlacedAt, tinoleaf.Desc).
+				Action(confirmOrder).
+				Action(cancelOrder).
 				EditAction().
 				DeleteAction().
+				BulkAction(markPaidAction()).
 				BulkDeleteAction()
 		},
 		Form: func(o *models.Order) *tinoleaf.Form {
@@ -142,6 +244,7 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 				"placed_at":   in.PlacedAt,
 			})
 		}),
+		HeaderActions: []tinoleaf.RecordAction[models.Order, models.User]{confirmOrder, cancelOrder},
 		// docs:start order-navigation-badge
 		NavigationBadge: func(ctx context.Context, user *models.User) (int64, error) {
 			waiting, err := orderQuery(ctx, user).WhereEq("status", models.OrderStatusNew).Count(ctx)

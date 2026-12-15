@@ -20,6 +20,16 @@ func newFieldBase(field any) fieldBase {
 	}
 }
 
+func newInputFieldBase(name, label string) fieldBase {
+	b := fieldBase{
+		def: fieldDef{name: name},
+	}
+	if label != "" {
+		b.setLabel(label)
+	}
+	return b
+}
+
 func (b *fieldBase) fieldDef() *fieldDef { return &b.def }
 
 func (b *fieldBase) setLabel(label string) {

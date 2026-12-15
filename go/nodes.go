@@ -48,6 +48,7 @@ type columnDef struct {
 // fieldDef is what a form field builder hands the panel; see columnDef.
 type fieldDef struct {
 	ref      fieldRef
+	name     string // non-empty for untyped action dialog fields (NewInput*)
 	relation relation
 	required bool
 	// choices are the values of a select with static options, nil otherwise.

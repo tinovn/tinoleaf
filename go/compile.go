@@ -43,11 +43,14 @@ type compiledField struct {
 }
 
 type compiledTable struct {
-	schema   schema.Table
-	columns  []compiledColumn
-	filters  []compiledFilter
-	sort     *column // default sort column, nil: newest key first
-	sortDesc bool
+	schema            schema.Table
+	columns           []compiledColumn
+	filters           []compiledFilter
+	customRowActions  []*compiledAction
+	customBulkActions []*compiledAction
+	headerActions     []*compiledAction
+	sort              *column // default sort column, nil: newest key first
+	sortDesc          bool
 }
 
 type compiledForm struct {
@@ -87,12 +90,47 @@ func (r resolver) relation(rel relation, fk column) (*compiledRelation, error) {
 
 func compileTable(t *Table, r resolver) (*compiledTable, error) {
 	out := &compiledTable{schema: schema.Table{
-		Columns:     []schema.Column{},
-		Actions:     t.actions,
-		BulkActions: t.bulkActions,
-		PerPage:     t.perPage,
-		EmptyState:  t.emptyState,
+		Columns:    []schema.Column{},
+		PerPage:    t.perPage,
+		EmptyState: t.emptyState,
 	}}
+	for _, entry := range t.actions {
+		if entry.custom == nil {
+			out.schema.Actions = append(out.schema.Actions, schema.RowAction{Type: entry.builtin})
+			continue
+		}
+		ca, err := compileAction(entry.custom.rowActionDef(), actionSlotRow, r)
+		if err != nil {
+			return nil, err
+		}
+		out.customRowActions = append(out.customRowActions, ca)
+		s := ca.schema
+		out.schema.Actions = append(out.schema.Actions, schema.RowAction{Type: schema.RowActionCustom, Custom: &s})
+	}
+	for _, entry := range t.bulkActions {
+		if entry.custom == nil {
+			out.schema.BulkActions = append(out.schema.BulkActions, schema.BulkAction{Type: entry.builtin})
+			continue
+		}
+		ca, err := compileAction(entry.custom.bulkActionDef(), actionSlotBulk, r)
+		if err != nil {
+			return nil, err
+		}
+		out.customBulkActions = append(out.customBulkActions, ca)
+		s := ca.schema
+		out.schema.BulkActions = append(out.schema.BulkActions, schema.BulkAction{Type: schema.BulkActionCustom, Custom: &s})
+	}
+	for _, ha := range t.headerActions {
+		if ha == nil {
+			return nil, fmt.Errorf("%s: nil header action", r.where)
+		}
+		ca, err := compileAction(ha.headerActionDef(), actionSlotListHeader, resolver{where: r.where})
+		if err != nil {
+			return nil, err
+		}
+		out.headerActions = append(out.headerActions, ca)
+		out.schema.HeaderActions = append(out.schema.HeaderActions, ca.schema)
+	}
 	for _, c := range t.columns {
 		def := c.columnDef()
 		source, err := r.field(def.ref)

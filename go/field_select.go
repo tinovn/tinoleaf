@@ -13,7 +13,16 @@ type Select struct {
 // NewSelect returns a select field for the model field pointer storing the chosen value.
 // It panics when field is nil.
 func NewSelect[T any](field *T) *Select {
-	f := &Select{fieldBase: newFieldBase(field)}
+	return buildSelect(newFieldBase(field))
+}
+
+// NewInputSelect returns an untyped select field for a custom action dialog.
+func NewInputSelect(name, label string) *Select {
+	return buildSelect(newInputFieldBase(name, label))
+}
+
+func buildSelect(base fieldBase) *Select {
+	f := &Select{fieldBase: base}
 	f.def.build = func(n nodeName) schema.Field {
 		var options []schema.Choice
 		if len(f.options) > 0 {
