@@ -172,6 +172,36 @@ function MiniPreview({ kind, en }: { kind: DocShowcaseKind; en: boolean }) {
           </div>
         </div>
       );
+    case "layout-tabs":
+      return (
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 border-b border-line pb-1.5 text-[11px]">
+            <span className="inline-flex items-center gap-1 border-b-2 border-brand-fill pb-1 font-semibold text-ink">
+              {en ? "Details" : "Thông tin"}
+              <span className="rounded-full bg-bad-bg px-1.5 py-0.5 text-[10px] leading-none font-semibold text-bad tabular-nums">
+                {en ? "1 error" : "1 lỗi"}
+              </span>
+            </span>
+            <span className="pb-1 font-medium text-ink-3">{en ? "Options" : "Tuỳ chọn"}</span>
+          </div>
+          <div className="rounded-lg border border-line bg-panel p-2">
+            <span className="block h-2.5 w-3/4 rounded-xs bg-panel-3" />
+          </div>
+        </div>
+      );
+    case "layout-fieldset":
+      return (
+        <div className="rounded-lg border border-line bg-panel p-2">
+          <div className="rounded-md border border-line bg-panel-2/60 p-2">
+            <span className="block text-[10.5px] font-semibold text-ink-2">{en ? "Pricing & stock" : "Giá & Tồn kho"}</span>
+            <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+              <span className="block h-3 rounded-xs bg-panel-3" />
+              <span className="block h-3 rounded-xs bg-panel-3" />
+              <span className="block h-3 rounded-xs bg-panel-3" />
+            </div>
+          </div>
+        </div>
+      );
     case "column-text":
       return (
         <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2">

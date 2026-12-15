@@ -116,7 +116,7 @@ function Preview({ kind }: { kind: DocPreviewKind }) {
 }
 
 function ComponentShowcase({ kind }: { kind: DocShowcaseKind }) {
-  if (kind.startsWith("field-") || kind === "layout-section") {
+  if (kind.startsWith("field-") || kind.startsWith("layout-")) {
     return <FieldAndLayoutShowcase kind={kind} />;
   }
   if (kind.startsWith("column-") || kind.startsWith("filter-")) {

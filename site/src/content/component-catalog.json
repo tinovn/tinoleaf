@@ -145,7 +145,27 @@
       "rustName": "Section",
       "goName": "NewSection",
       "title": { "vi": "Khu biểu mẫu", "en": "Form section" },
-      "summary": { "vi": "Thẻ gom nhóm trường có tiêu đề, mô tả và cột phụ aside hai cột.", "en": "Titled card grouping fields into main and aside two-column layouts." }
+      "summary": { "vi": "Thẻ gom nhóm trường có tiêu đề, mô tả, lưới 1–4 cột và cột phụ aside.", "en": "Titled card grouping fields into 1–4 column grids and main/aside splits." }
+    },
+    {
+      "id": "layout-tabs",
+      "slug": "forms/tabs",
+      "group": "layout",
+      "schemaType": "tabs",
+      "rustName": "Tab",
+      "goName": "NewTab",
+      "title": { "vi": "Tab biểu mẫu", "en": "Form tabs" },
+      "summary": { "vi": "Chia biểu mẫu dài thành nhiều tab ngang, giữ dữ liệu khi chuyển tab và đếm lỗi 422.", "en": "Splits long forms into horizontal tabs, preserves values across tabs, and badges validation errors." }
+    },
+    {
+      "id": "layout-fieldset",
+      "slug": "forms/fieldset",
+      "group": "layout",
+      "schemaType": "fieldset",
+      "rustName": "Fieldset",
+      "goName": "NewFieldset",
+      "title": { "vi": "Khung nhóm trường", "en": "Fieldset" },
+      "summary": { "vi": "Khung gom nhóm phẳng có tiêu đề phụ và lưới 1–4 cột riêng bên trong Section.", "en": "Flat titled field group with its own 1–4 column grid nested inside a Section." }
     },
     {
       "id": "column-text",

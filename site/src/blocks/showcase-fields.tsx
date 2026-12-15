@@ -1,7 +1,7 @@
 "use client";
 // Live interactive showcases for all 12 Form Fields and Form Section layout,
 // reusing real renderer field components (`renderer/src/nodes/fields/*`) and `schema/v1/fixtures` data without network calls.
-import { Card, Combobox, FormGrid } from "@tino/ui";
+import { Button, Card, Combobox, FormGrid, PageTabs, SaveBar, pageTabPanelProps } from "@tino/ui";
 import { useId, useState } from "react";
 import { en as rendererEn } from "../../../renderer/src/i18n/en";
 import { vi as rendererVi } from "../../../renderer/src/i18n/vi";
@@ -60,6 +60,7 @@ export function FieldAndLayoutShowcase({ kind }: { kind: DocShowcaseKind }) {
   const [stockVal, setStockVal] = useState<Scalar>(32);
   const [weightVal, setWeightVal] = useState<Scalar>(1.5);
   const [vndVal, setVndVal] = useState<Scalar>(390000);
+  const [compareVal, setCompareVal] = useState<Scalar>(450000);
   const [usdVal, setUsdVal] = useState<Scalar>(1999);
   const [dateVal, setDateVal] = useState<Scalar>("2026-12-15");
   const [dtVal, setDtVal] = useState<Scalar>("2026-12-15T09:30:00+07:00");
@@ -68,6 +69,8 @@ export function FieldAndLayoutShowcase({ kind }: { kind: DocShowcaseKind }) {
   const [tierVal, setTierVal] = useState<Scalar>("vip");
   const [deliveryVal, setDeliveryVal] = useState<Scalar>("pickup");
   const [tagsVal, setTagsVal] = useState<string[]>(en ? ["Message", "Candles"] : ["Ghi chữ", "Nến"]);
+  const [activeTab, setActiveTab] = useState<"thong-tin" | "hien-thi">("thong-tin");
+  const [tabValidated, setTabValidated] = useState(false);
 
   if (kind === "field-text") {
     const emptyErr = typeof nameVal === "string" && nameVal.trim() === "" ? (en ? "Name is required." : "Vui lòng nhập tên sản phẩm.") : undefined;
@@ -440,6 +443,232 @@ export function FieldAndLayoutShowcase({ kind }: { kind: DocShowcaseKind }) {
             ids={makeIds(prefix, "tags")}
             ctx={ctx}
           />
+        </Card>
+      </ShowcaseFrame>
+    );
+  }
+
+  if (kind === "layout-tabs") {
+    const nameMissing = typeof nameVal !== "string" || nameVal.trim() === "";
+    const skuMissing = typeof skuVal !== "string" || skuVal.trim() === "";
+    const tab1ErrorCount = (tabValidated && nameMissing ? 1 : 0) + (tabValidated && skuMissing ? 1 : 0);
+    const tabsPrefix = `${prefix}-layout-tabs`;
+    const tab1ErrorText = (n: number) => (en ? `${n} ${n === 1 ? "error" : "errors"}` : `${n} lỗi`);
+    const handleCheckTabs = () => {
+      setTabValidated(true);
+      if (nameMissing || skuMissing) {
+        setActiveTab("thong-tin");
+      }
+    };
+    return (
+      <ShowcaseFrame
+        valuePreview={{
+          active_tab: activeTab,
+          name: nameVal || null,
+          sku: skuVal || null,
+          price: vndVal,
+          options: tagsVal,
+          is_visible: toggleVal,
+        }}
+        onReset={() => {
+          setNameVal("Bánh kem dâu 20 cm");
+          setSkuVal("BK-0142");
+          setVndVal(390000);
+          setTagsVal(en ? ["Message", "Candles"] : ["Ghi chữ", "Nến"]);
+          setToggleVal(true);
+          setActiveTab("thong-tin");
+          setTabValidated(false);
+        }}
+      >
+        <div>
+          <PageTabs
+            label={en ? "Form sections" : "Mục biểu mẫu"}
+            idPrefix={tabsPrefix}
+            value={activeTab}
+            onChange={setActiveTab}
+            tabs={[
+              {
+                value: "thong-tin",
+                label: en ? "Details & pricing" : "Thông tin & Giá",
+                count: tab1ErrorCount > 0 ? tab1ErrorText(tab1ErrorCount) : undefined,
+                countTone: tab1ErrorCount > 0 ? "bad" : undefined,
+              },
+              {
+                value: "hien-thi",
+                label: en ? "Description & options" : "Mô tả & Tuỳ chọn",
+              },
+            ]}
+          />
+          <div {...pageTabPanelProps(tabsPrefix, activeTab)}>
+            {activeTab === "thong-tin" ? (
+              <Card
+                title={en ? "Product details" : "Thông tin sản phẩm"}
+                sub={en ? "Clear Name then switch tabs and press Save to see error jump." : "Thử xoá trống Tên rồi sang tab 2 và bấm Lưu để xem tự nhảy về tab có lỗi."}
+                flush
+              >
+                <div className="px-5 pb-5 max-sm:px-4 max-sm:pb-4">
+                  <div className="grid grid-cols-1 gap-x-5 gap-y-4 md:grid-cols-2 lg:grid-cols-3 [&>*]:min-w-0">
+                    <div className="min-w-0 md:col-span-2 lg:col-span-2">
+                      <TextField
+                        field={{ type: "text", name: "name", label: en ? "Name" : "Tên sản phẩm", required: true }}
+                        value={nameVal}
+                        onChange={setNameVal}
+                        onBlur={() => setTabValidated(true)}
+                        error={tabValidated && nameMissing ? (en ? "This field is required." : "Ô này không được để trống.") : undefined}
+                        ids={makeIds(prefix, "tab-name")}
+                        ctx={ctx}
+                      />
+                    </div>
+                    <TextField
+                      field={{ type: "text", name: "sku", label: "SKU", mono: true, required: true }}
+                      value={skuVal}
+                      onChange={setSkuVal}
+                      onBlur={() => setTabValidated(true)}
+                      error={tabValidated && skuMissing ? (en ? "This field is required." : "Ô này không được để trống.") : undefined}
+                      ids={makeIds(prefix, "tab-sku")}
+                      ctx={ctx}
+                    />
+                    <div className="col-span-full min-w-0">
+                      <MoneyField
+                        field={{ type: "money", name: "price", label: en ? "Price" : "Giá bán", currency: "VND", min: 0 }}
+                        value={vndVal}
+                        onChange={setVndVal}
+                        onBlur={noop}
+                        ids={makeIds(prefix, "tab-price")}
+                        ctx={ctx}
+                      />
+                    </div>
+                  </div>
+                </div>
+                <SaveBar note={en ? "Values stay intact across tabs." : "Dữ liệu giữ nguyên khi chuyển tab."}>
+                  <Button size="sm" onClick={handleCheckTabs}>
+                    {en ? "Save" : "Lưu"}
+                  </Button>
+                </SaveBar>
+              </Card>
+            ) : (
+              <Card title={en ? "Storefront & options" : "Mô tả & tuỳ chọn"} flush>
+                <div className="space-y-4 px-5 pb-5 max-sm:px-4 max-sm:pb-4">
+                  <TagsField
+                    field={{
+                      type: "tags",
+                      name: "options",
+                      label: en ? "Serving options" : "Tuỳ chọn kèm theo",
+                      suggestions: en ? ["Message", "Candles", "Gift box"] : ["Ghi chữ", "Nến", "Hộp quà"],
+                      max_items: 6,
+                    }}
+                    value={tagsVal}
+                    onChange={setTagsVal}
+                    onBlur={noop}
+                    ids={makeIds(prefix, "tab-tags")}
+                    ctx={ctx}
+                  />
+                  <ToggleField
+                    field={{ type: "toggle", name: "is_visible", label: en ? "Visible in the shop" : "Hiện trên cửa hàng" }}
+                    value={toggleVal}
+                    onChange={setToggleVal}
+                    onBlur={noop}
+                    ids={makeIds(prefix, "tab-vis")}
+                    ctx={ctx}
+                  />
+                </div>
+                <SaveBar note={en ? "Save validates fields in every tab." : "Bấm Lưu sẽ kiểm dữ liệu của mọi tab."}>
+                  <Button
+                    kind="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setNameVal("");
+                      setTabValidated(true);
+                      setActiveTab("thong-tin");
+                    }}
+                  >
+                    {en ? "Simulate Tab 1 error" : "Thử lỗi ở Tab 1"}
+                  </Button>
+                  <Button size="sm" onClick={handleCheckTabs}>
+                    {en ? "Save" : "Lưu"}
+                  </Button>
+                </SaveBar>
+              </Card>
+            )}
+          </div>
+        </div>
+      </ShowcaseFrame>
+    );
+  }
+
+  if (kind === "layout-fieldset") {
+    return (
+      <ShowcaseFrame
+        valuePreview={{
+          name: nameVal,
+          sku: skuVal,
+          price: vndVal,
+          compare_price: compareVal,
+          stock: stockVal,
+        }}
+        onReset={() => {
+          setNameVal("Bánh kem dâu 20 cm");
+          setSkuVal("BK-0142");
+          setVndVal(390000);
+          setCompareVal(450000);
+          setStockVal(32);
+        }}
+      >
+        <Card
+          title={en ? "Product details" : "Thông tin sản phẩm"}
+          sub={en ? "3-column section with a flat 3-column Fieldset inside." : "Section 3 cột chứa khung Fieldset phẳng 3 cột bên trong."}
+        >
+          <div className="grid grid-cols-1 gap-x-5 gap-y-4 md:grid-cols-2 lg:grid-cols-3 [&>*]:min-w-0">
+            <div className="min-w-0 md:col-span-2 lg:col-span-2">
+              <TextField
+                field={{ type: "text", name: "name", label: en ? "Product name" : "Tên sản phẩm", required: true }}
+                value={nameVal}
+                onChange={setNameVal}
+                onBlur={noop}
+                ids={makeIds(prefix, "fs-name")}
+                ctx={ctx}
+              />
+            </div>
+            <TextField
+              field={{ type: "text", name: "sku", label: "SKU", mono: true, required: true }}
+              value={skuVal}
+              onChange={setSkuVal}
+              onBlur={noop}
+              ids={makeIds(prefix, "fs-sku")}
+              ctx={ctx}
+            />
+            <fieldset className="col-span-full min-w-0 rounded-tile border border-line bg-panel-2/50 p-4">
+              <legend className="px-1.5 text-[13px] font-semibold text-ink-2">
+                {en ? "Pricing & stock" : "Giá & Tồn kho"}
+              </legend>
+              <div className="mt-2 grid grid-cols-1 gap-x-5 gap-y-4 md:grid-cols-2 lg:grid-cols-3 [&>*]:min-w-0">
+                <MoneyField
+                  field={{ type: "money", name: "price", label: en ? "Price" : "Giá bán", currency: "VND", required: true, min: 0 }}
+                  value={vndVal}
+                  onChange={setVndVal}
+                  onBlur={noop}
+                  ids={makeIds(prefix, "fs-price")}
+                  ctx={ctx}
+                />
+                <MoneyField
+                  field={{ type: "money", name: "compare_price", label: en ? "Compare-at price" : "Giá so sánh", currency: "VND", min: 0 }}
+                  value={compareVal}
+                  onChange={setCompareVal}
+                  onBlur={noop}
+                  ids={makeIds(prefix, "fs-compare")}
+                  ctx={ctx}
+                />
+                <NumberField
+                  field={{ type: "number", name: "stock", label: en ? "Stock" : "Tồn kho", min: 0, suffix: en ? "pcs" : "cái" }}
+                  value={stockVal}
+                  onChange={setStockVal}
+                  onBlur={noop}
+                  ids={makeIds(prefix, "fs-stock")}
+                  ctx={ctx}
+                />
+              </div>
+            </fieldset>
+          </div>
         </Card>
       </ShowcaseFrame>
     );
