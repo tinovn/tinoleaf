@@ -23,7 +23,7 @@ The Shop panel groups four resources under two Vietnamese menu headings and atta
 The Shop seeder creates deterministic Vietnamese sample records in under a second on SQLite:
 
 - `6` categories, `60` bakery products, `150` customers (`@example.vn` emails and masked phone numbers), and `300` orders (latest order `10482` placed 34 minutes before seeding).
-- `shop:demo-users` (`examples/shop/src/console/demo_users.rs`) creates `admin@example.com` and `admin2@example.com` (panel admins) plus `user@example.com` (a regular account refused by `AdminPolicy`), reading their password from `SHOP_ADMIN_PASSWORD` (minimum 12 characters). It runs only when `APP_ENV` is `local` or `testing`.
+- `shop:demo-users` (`examples/shop/src/console/demo_users.rs`) creates `admin@example.com` and `admin2@example.com` (admins of both panels), `kho@example.com` (kitchen staff who open only the Bếp & Kho panel at `/warehouse`, `src/warehouse/mod.rs`) plus `user@example.com` (a regular account refused by `AdminPolicy`), reading their password from `SHOP_ADMIN_PASSWORD` (minimum 12 characters). It runs only when `APP_ENV` is `local` or `testing`.
 
 ```sh
 cargo run -p shop -- migrate:fresh --seed
