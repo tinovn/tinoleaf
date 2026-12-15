@@ -1,32 +1,71 @@
 ---
-title: Table widget
-navTitle: Table widget
-description: Show the 1 to 100 latest scoped records of a Go Resource on the dashboard with NewTableWidget, relationship titles, and a view-all link.
+title: TableWidget
+navTitle: TableWidget
+groupTitle: Widgets
+description: Compact dashboard table displaying the 1 to 100 latest scoped records of a Go Resource with NewTableWidget, relationship titles, and a view-all link.
 order: 72
 ---
 
-`tinoleaf.NewTableWidget(id, resource, limit, columnsFn)` renders a compact table of the newest `1` to `100` records (ordered by primary key descending) of `resource`, complete with a link to the full resource list.
+`tinoleaf.NewTableWidget(id, resource, limit, columnsFn)` renders a compact table of the newest `1` to `100` records (ordered by primary key descending) of `resource` on the dashboard, loading rows automatically through `resource.Query(ctx, ctx.User)` and linking directly to the full resource list.
 
-## Declaring a `TableWidget` {#declaring-table-widget}
+:::showcase widget-table
 
-```go check="NewTableWidget,NewTextColumn,NewMoneyColumn,NewDateColumn,WidgetSpanMain,Title,Span,Relationship"
+## Usage {#usage}
+
+```go check="NewTableWidget,NewTextColumn,NewMoneyColumn,NewDateColumn,WidgetSpanMain,Title,Span,Label,Mono,Relationship"
 tinoleaf.NewTableWidget("don-moi", orders, 5, func(o *models.Order) []tinoleaf.Column {
 	return []tinoleaf.Column{
-		tinoleaf.NewTextColumn(&o.Code).Label("Đơn").Mono(),
-		tinoleaf.NewTextColumn(&o.CustomerID).Label("Khách").Relationship(func(c *models.Customer) *string { return &c.Name }),
-		tinoleaf.NewMoneyColumn(&o.Total).Label("Tổng"),
-		tinoleaf.NewDateColumn(&o.PlacedAt).Label("Lúc đặt"),
+		tinoleaf.NewTextColumn(&o.Code).Label("Order").Mono(),
+		tinoleaf.NewTextColumn(&o.CustomerID).Label("Customer").Relationship(func(c *models.Customer) *string { return &c.Name }),
+		tinoleaf.NewMoneyColumn(&o.Total).Label("Total"),
+		tinoleaf.NewDateColumn(&o.PlacedAt).Label("Placed at"),
 	}
-}).Title("Đơn mới nhất").Span(schema.WidgetSpanMain)
+}).Title("Latest orders").Span(schema.WidgetSpanMain)
 ```
 
-## Automatic scoping, authorization, and boot checks {#scoping-and-checks}
+## Options {#options}
 
-- **Shared row projection and scoping:** `TableWidget` queries `resource.Query(ctx, ctx.User)` and uses the exact same projection pipeline as `GET _rows/{resource}`, including per-row `_can` flags and scoped `belongs_to` relationship titles.
-- **Automatic `CanViewAny` gate:** a `TableWidget` is visible only when both the widget's optional `.CanView(..)` ability and `resource.CanViewAny` allow the user.
-- **Startup validation:** `tinoleaf.New` verifies that `id` is a unique valid slug, `limit` is `1..100`, `columnsFn` returns at least one column, `resource` is registered on the exact same `Panel` instance, and every `.Relationship(..)` column points to a model with a registered resource.
+### `NewTableWidget` {#new-table-widget}
+
+Creates a table widget bound to a `*Resource[M, U]` instance registered on the same `Panel`, taking a unique slug `id`, a `limit` between `1` and `100`, and a `func(p *M) []tinoleaf.Column` builder returning at least one column (verified at startup by `tinoleaf.New`).
+
+```go check="NewTableWidget,NewTextColumn,NewMoneyColumn"
+tinoleaf.NewTableWidget("don-moi", orders, 5, func(o *models.Order) []tinoleaf.Column {
+	return []tinoleaf.Column{
+		tinoleaf.NewTextColumn(&o.Code),
+		tinoleaf.NewMoneyColumn(&o.Total),
+	}
+})
+```
+
+### `Title` and `Span` {#title-and-span}
+
+Configures the card heading and dashboard grid span (`schema.WidgetSpanFull`, `schema.WidgetSpanMain` two thirds, or `schema.WidgetSpanSide` one third).
+
+```go check="NewTableWidget,NewTextColumn,Title,Span,WidgetSpanMain"
+tinoleaf.NewTableWidget("don-moi", orders, 5, func(o *models.Order) []tinoleaf.Column {
+	return []tinoleaf.Column{tinoleaf.NewTextColumn(&o.Code)}
+}).Title("Latest orders").Span(schema.WidgetSpanMain)
+```
+
+### `CanView` {#can-view}
+
+Adds an optional `auth.Ability[U]` check on top of `resource.CanViewAny`. Both abilities must allow the user for the widget to appear in `_schema?page=` and answer `GET _widgets/{id}`.
+
+```go check="NewTableWidget,NewTextColumn,CanView"
+tinoleaf.NewTableWidget("don-moi", orders, 5, func(o *models.Order) []tinoleaf.Column {
+	return []tinoleaf.Column{tinoleaf.NewTextColumn(&o.Code)}
+}).CanView(policies.ViewAdminPanel)
+```
+
+## Testing {#testing}
+
+```go check="ActingAs,Get,AssertOK,AssertForbidden"
+client.ActingAs(adminUser).Get("/admin/_widgets/don-moi").AssertOK()
+client.ActingAs(viewerUser).Get("/admin/_widgets/don-moi").AssertForbidden()
+```
 
 :::cards
-- widgets/stats-widget | Stats widget | Build KPI metric cards with `NewStatsWidget` and `tinoleaf.Value`.
-- tables/columns | Columns | Reference all Go column constructors usable inside `NewTableWidget`.
+- widgets/stats-widget | StatsWidget | Build KPI metric cards with `NewStatsWidget` and `tinoleaf.Value`.
+- tables/text-column | TextColumn | Reference all Go column constructors usable inside `NewTableWidget`.
 :::
