@@ -77,7 +77,8 @@ impl<M: Model> Table<M> {
     }
 
     /// A button on each row: [`ViewAction`](crate::ViewAction), [`EditAction`](crate::EditAction),
-    /// [`DeleteAction`](crate::DeleteAction), or a custom [`Action`](crate::Action).
+    /// [`DeleteAction`](crate::DeleteAction), [`RestoreAction`](crate::RestoreAction),
+    /// [`ForceDeleteAction`](crate::ForceDeleteAction), or a custom [`Action`](crate::Action).
     #[must_use]
     pub fn action(mut self, action: impl Into<TableRowAction<M>>) -> Self {
         match action.into().kind {
@@ -90,8 +91,9 @@ impl<M: Model> Table<M> {
         self
     }
 
-    /// A button for the selected rows: [`BulkDeleteAction`](crate::BulkDeleteAction) or a custom
-    /// [`BulkCustomAction`](crate::BulkCustomAction).
+    /// A button for the selected rows: [`BulkDeleteAction`](crate::BulkDeleteAction),
+    /// [`BulkRestoreAction`](crate::BulkRestoreAction), [`BulkForceDeleteAction`](crate::BulkForceDeleteAction),
+    /// or a custom [`BulkCustomAction`](crate::BulkCustomAction).
     #[must_use]
     pub fn bulk_action(mut self, action: impl Into<TableBulkAction<M>>) -> Self {
         match action.into().kind {

@@ -28,8 +28,9 @@ pub mod value;
 mod widget;
 
 pub use action::{
-    Action, ActionContext, ActionOutcome, BulkCustomAction, BulkDeleteAction, DeleteAction, EditAction, HeaderAction,
-    NoInput, ResourceAction, TableBulkAction, TableHeaderAction, TableRowAction, TypedInput, ViewAction,
+    Action, ActionContext, ActionOutcome, BulkCustomAction, BulkDeleteAction, BulkForceDeleteAction, BulkRestoreAction,
+    DeleteAction, EditAction, ForceDeleteAction, HeaderAction, NoInput, ResourceAction, RestoreAction, TableBulkAction,
+    TableHeaderAction, TableRowAction, TypedInput, ViewAction,
 };
 pub use column::{BadgeColumn, DateColumn, MoneyColumn, NumberColumn, TableColumn, TextColumn, ToggleColumn};
 pub use entry::{BadgeEntry, BooleanEntry, DateEntry, InfolistEntry, MoneyEntry, NumberEntry, TextEntry};
@@ -56,10 +57,11 @@ pub mod prelude {
     };
     pub use crate::{
         Action, ActionContext, ActionField, ActionOutcome, BadgeColumn, BadgeEntry, BooleanEntry, BulkCustomAction,
-        BulkDeleteAction, CheckboxList, DateColumn, DateEntry, DatePicker, DateTimePicker, DeleteAction, EditAction,
-        Form, HeaderAction, Infolist, InfolistSection, MoneyColumn, MoneyEntry, MoneyInput, MultiSelect, NoInput,
-        NumberColumn, NumberEntry, NumberInput, Panel, Radio, Resource, ResourceAction, Section, Select, SelectFilter,
-        Stat, StatValue, StatsWidget, Table, TableWidget, TagsInput, TernaryFilter, TextColumn, TextEntry, TextInput,
-        Textarea, Toggle, ToggleColumn, TypedInput, ViewAction, WidgetContext,
+        BulkDeleteAction, BulkForceDeleteAction, BulkRestoreAction, CheckboxList, DateColumn, DateEntry, DatePicker,
+        DateTimePicker, DeleteAction, EditAction, ForceDeleteAction, Form, HeaderAction, Infolist, InfolistSection,
+        MoneyColumn, MoneyEntry, MoneyInput, MultiSelect, NoInput, NumberColumn, NumberEntry, NumberInput, Panel,
+        Radio, Resource, ResourceAction, RestoreAction, Section, Select, SelectFilter, Stat, StatValue, StatsWidget,
+        Table, TableWidget, TagsInput, TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn,
+        TypedInput, ViewAction, WidgetContext,
     };
 }
