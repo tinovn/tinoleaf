@@ -57,6 +57,17 @@ pub trait Resource: Send + Sync + 'static {
         infolist
     }
 
+    /// String columns searched by panel-wide global search (`⌘K`). Default: empty (excluded from global search).
+    fn globally_searchable_columns() -> &'static [Column<Self::Model, String>] {
+        &[]
+    }
+
+    /// Optional secondary line shown under the record title in global search results. Default: `None`.
+    fn global_search_subtitle(record: &Self::Model) -> Option<String> {
+        let _ = record;
+        None
+    }
+
     /// The records `user` may reach. Every endpoint loads records through it, so a record outside it
     /// answers 404 as if it did not exist. Without a restriction, return `Model::query()`; add `.with(..)`
     /// for the relationships the table shows.
@@ -121,6 +132,8 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     fn table(&self) -> TableSpec;
     fn form(&self) -> FormSpec;
     fn infolist(&self) -> InfolistSpec;
+    /// Column names searched by panel-wide global search (`⌘K`). Empty when global search is disabled on this resource.
+    fn globally_searchable_columns(&self) -> Vec<&'static str>;
     /// Name of the soft-delete timestamp column when soft deletes are enabled on the resource.
     fn soft_delete_column(&self) -> Option<&'static str>;
     /// Metadata for every custom action declared on the table or edit/view page header, for `Panel::check`.
@@ -253,6 +266,13 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
 
     fn infolist(&self) -> InfolistSpec {
         R::infolist(Infolist::new()).into_spec()
+    }
+
+    fn globally_searchable_columns(&self) -> Vec<&'static str> {
+        R::globally_searchable_columns()
+            .iter()
+            .map(|column| column.name())
+            .collect()
     }
 
     fn soft_delete_column(&self) -> Option<&'static str> {

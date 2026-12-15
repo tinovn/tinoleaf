@@ -6,6 +6,7 @@ use std::fmt;
 
 use crate::action::{ActionCheckInfo, ActionSlot};
 use crate::column::Relation;
+use crate::commands::{Lang, sensitive_fields};
 use crate::field::FieldSpec;
 use crate::form::FormSpec;
 use crate::panel::Panel;
@@ -62,6 +63,15 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 "asset_prefix `{}` must start with `/`, not end with `/`, and contain no `?`, `#`, `\"`, `\\`, `//` or whitespace.",
                 self.asset_prefix
             ));
+        }
+        if let Some(placeholder) = self.global_search_placeholder_text()
+            && placeholder.trim().is_empty()
+        {
+            return fail(
+                "global_search_placeholder cannot be empty. Pass a non-empty string or omit \
+                 `.global_search_placeholder(..)` to use the default placeholder."
+                    .into(),
+            );
         }
         if self.demo_logins.len() > 5 {
             return fail(format!("{} demo logins; at most 5.", self.demo_logins.len()));
@@ -177,6 +187,8 @@ impl<U: Send + Sync + 'static> Panel<U> {
             for relation in relations {
                 check_relation(slug, relation, &models).or_else(fail)?;
             }
+            let global_search_columns = resource.globally_searchable_columns();
+            check_global_search_columns(slug, &global_search_columns).or_else(fail)?;
             let actions = resource.action_checks();
             check_actions(slug, resource.user_type(), &actions, &models).or_else(fail)?;
         }
@@ -577,4 +589,69 @@ pub(crate) fn valid_slug(slug: &str) -> bool {
         && slug
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+fn check_global_search_columns(slug: &str, columns: &[&'static str]) -> Result<(), String> {
+    let mut seen = HashSet::new();
+    for &column in columns {
+        if !crate::search::sql::plain_identifier(column) {
+            return Err(format!(
+                "`{slug}` global search: column `{column}` must have a plain identifier (letters, digits, `_`). \
+                 Remove it from `globally_searchable_columns()`."
+            ));
+        }
+        if !seen.insert(column) {
+            return Err(format!(
+                "`{slug}` global search: duplicate column `{column}` in `globally_searchable_columns()`. \
+                 List each column once."
+            ));
+        }
+        if let Some(reason) = sensitive_fields::forbidden_in_global_search(column) {
+            return Err(format!(
+                "`{slug}` global search: sensitive column `{column}` ({}) cannot be indexed in global search. \
+                 Remove it from `globally_searchable_columns()`.",
+                reason.text(Lang::En)
+            ));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::check_global_search_columns;
+
+    #[test]
+    fn global_search_column_validation_rejects_bad_identifiers_duplicates_and_sensitive_fields() {
+        check_global_search_columns("orders", &["code", "customer_name", "customer_email"])
+            .expect("normal string columns pass");
+
+        let bad_ident =
+            check_global_search_columns("orders", &["orders.code"]).expect_err("dotted identifier must be rejected");
+        assert!(bad_ident.contains("plain identifier"));
+        assert!(bad_ident.contains("globally_searchable_columns"));
+
+        let dup = check_global_search_columns("orders", &["code", "code"]).expect_err("duplicate must be rejected");
+        assert!(dup.contains("duplicate column `code`"));
+
+        for sensitive in [
+            "password",
+            "password_hash",
+            "remember_token",
+            "two_factor_secret",
+            "recovery_codes",
+            "api_token",
+            "client_secret",
+            "ssn",
+            "cccd",
+        ] {
+            let err =
+                check_global_search_columns("users", &[sensitive]).expect_err("sensitive column must be rejected");
+            assert!(err.contains(sensitive), "missing column in `{err}`");
+            assert!(
+                err.contains("globally_searchable_columns"),
+                "missing fix hint in `{err}`"
+            );
+        }
+    }
 }
