@@ -25,6 +25,7 @@ const fixtures = readdirSync(`${dir}fixtures`)
 const defOf = (name: string) => {
   if (name.startsWith("widget-data.chart-")) return "ChartWidgetData";
   if (name.startsWith("global-search.")) return "GlobalSearchResponse";
+  if (name.startsWith("notifications-list.")) return "NotificationsListResponse";
   return name
     .split(".")[0]!
     .split("-")
@@ -34,6 +35,7 @@ const defOf = (name: string) => {
 
 describe("schema/v1 fixtures", () => {
   const ajv = new Ajv2020({ allErrors: true, strict: false });
+  ajv.addFormat("date-time", /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/);
   ajv.addSchema(schema, "tinoleaf");
 
   it("has fixtures", () => {
@@ -97,6 +99,116 @@ describe("schema/v1 fixtures", () => {
         key: "1",
         title: "Bánh",
         href: "/admin/products/1",
+      }),
+    ).toBe(false);
+  });
+
+  it("rejects invalid v1.5 FileUploadField, FileItem, Row.media, Page.panels, and Notifications shapes", () => {
+    const validateUpload = ajv.getSchema("tinoleaf#/$defs/FileUploadField")!;
+    expect(
+      validateUpload({
+        type: "file_upload",
+        name: "photo",
+        label: "Ảnh",
+        max_kb: 20481,
+        accept: ["image/png"],
+      }),
+    ).toBe(false);
+    expect(
+      validateUpload({
+        type: "file_upload",
+        name: "photo",
+        label: "Ảnh",
+        max_kb: 1024,
+        accept: [],
+      }),
+    ).toBe(false);
+    expect(
+      validateUpload({
+        type: "file_upload",
+        name: "photo",
+        label: "Ảnh",
+        max_kb: 1024,
+        accept: ["image/png"],
+        help: "use hint",
+      }),
+    ).toBe(false);
+    expect(
+      validateUpload({
+        type: "file_upload",
+        name: "photo",
+        label: "Ảnh",
+        max_kb: 1024,
+        accept: ["image/png"],
+        column_span: 2,
+      }),
+    ).toBe(false);
+
+    const validateFileItem = ajv.getSchema("tinoleaf#/$defs/FileItem")!;
+    expect(validateFileItem({ value: "products/a.png", url: "https://cdn.example/a.png" })).toBe(false);
+
+    const validateRow = ajv.getSchema("tinoleaf#/$defs/Row")!;
+    expect(
+      validateRow({
+        _key: "1",
+        _can: { update: true, delete: false },
+        media: { image_path: "https://cdn.example/a.png" },
+      }),
+    ).toBe(false);
+
+    const validatePage = ajv.getSchema("tinoleaf#/$defs/Page")!;
+    expect(
+      validatePage({
+        schema: 1,
+        panel: {
+          id: "admin",
+          path: "/admin",
+          brand: { name: "Shop" },
+          locale: "vi",
+          timezone: "Asia/Ho_Chi_Minh",
+        },
+        navigation: [],
+        page: {
+          kind: "dashboard",
+          title: "Tổng quan",
+          can: { create: false, update: false, delete: false },
+        },
+        panels: [{ id: "admin", name: "Shop", path: "/admin", current: true }],
+      }),
+    ).toBe(false);
+
+    const validateNotifList = ajv.getSchema("tinoleaf#/$defs/NotificationsListResponse")!;
+    expect(
+      validateNotifList({
+        unread_count: 1,
+        items: Array.from({ length: 51 }, (_, i) => ({
+          id: `n-${i + 1}`,
+          status: "info",
+          title: `Thông báo ${i + 1}`,
+          read: true,
+          created_at: "2026-12-16T08:00:00+07:00",
+        })),
+      }),
+    ).toBe(false);
+
+    const validateNotifItem = ajv.getSchema("tinoleaf#/$defs/PanelNotificationItem")!;
+    expect(
+      validateNotifItem({
+        id: "n-1",
+        status: "info",
+        title: "Kiểm tra",
+        href: "https://evil.example/phish",
+        read: false,
+        created_at: "2026-12-16T08:00:00+07:00",
+      }),
+    ).toBe(false);
+    expect(
+      validateNotifItem({
+        id: "n-1",
+        tone: "info",
+        title: "Kiểm tra",
+        read: false,
+        created_at: "2026-12-16T08:00:00+07:00",
       }),
     ).toBe(false);
   });

@@ -143,7 +143,7 @@ export type Decimals = number;
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Column".
  */
-export type Column = TextColumn | NumberColumn | MoneyColumn | BadgeColumn | ToggleColumn | DateColumn;
+export type Column = TextColumn | NumberColumn | MoneyColumn | BadgeColumn | ToggleColumn | DateColumn | ImageColumn;
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Filter".
@@ -174,7 +174,8 @@ export type Field =
   | MultiSelectField
   | CheckboxListField
   | RadioField
-  | TagsField;
+  | TagsField
+  | FileUploadField;
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "BulkAction".
@@ -259,7 +260,7 @@ export type SectionItem = Field | Fieldset;
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Entry".
  */
-export type Entry = TextEntry | NumberEntry | MoneyEntry | BadgeEntry | BooleanEntry | DateEntry;
+export type Entry = TextEntry | NumberEntry | MoneyEntry | BadgeEntry | BooleanEntry | DateEntry | ImageEntry;
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Widget".
@@ -496,6 +497,13 @@ export interface Page {
    */
   relations?: [RelationManager, ...RelationManager[]];
   global_search?: GlobalSearchConfig;
+  /**
+   * Panels the current user may access; emitted only when the user can access 2 or more panels.
+   *
+   * @minItems 2
+   */
+  panels?: [PanelLink, PanelLink, ...PanelLink[]];
+  notifications?: NotificationsConfig;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -647,6 +655,24 @@ export interface DateColumn {
   searchable?: boolean;
   hide_below?: Breakpoint;
   format: "date" | "datetime";
+}
+/**
+ * Displays a thumbnail image loaded from Row.media.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "ImageColumn".
+ */
+export interface ImageColumn {
+  type: "image";
+  name: FieldName;
+  label: string;
+  sortable?: boolean;
+  /**
+   * Searched by ?q= (accent and case insensitive).
+   */
+  searchable?: boolean;
+  hide_below?: Breakpoint;
+  rounded?: "md" | "full";
 }
 /**
  * Sent as filter[name]=<value>.
@@ -987,6 +1013,34 @@ export interface TagsField {
   max_tag_length?: number;
 }
 /**
+ * Upload one or more files or images via private staging endpoints.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "FileUploadField".
+ */
+export interface FileUploadField {
+  type: "file_upload";
+  name: FieldName;
+  label: string;
+  required?: boolean;
+  disabled?: boolean;
+  hint?: string;
+  placeholder?: string;
+  /**
+   * Columns occupied in a multi-column form (1..4 or full row).
+   */
+  span?: "full" | 1 | 2 | 3 | 4;
+  default?: DefaultValue;
+  image?: boolean;
+  multiple?: boolean;
+  max_files?: number;
+  max_kb: number;
+  /**
+   * @minItems 1
+   */
+  accept: [string, ...string[]];
+}
+/**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Sort".
  */
@@ -1203,6 +1257,22 @@ export interface DateEntry {
   span?: "full";
 }
 /**
+ * Displays a read-only image or image grid on a record view page.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "ImageEntry".
+ */
+export interface ImageEntry {
+  type: "image";
+  name: FieldName;
+  label: string;
+  multiple?: boolean;
+  /**
+   * Take the whole row of a multi-column infolist section.
+   */
+  span?: "full";
+}
+/**
  * Data: GET {path}/_widgets/{id} returns StatsData.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1327,6 +1397,28 @@ export interface GlobalSearchConfig {
   placeholder?: string;
 }
 /**
+ * One panel the current user may switch to in a multi-panel application.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "PanelLink".
+ */
+export interface PanelLink {
+  id: Slug;
+  name: string;
+  path: string;
+  current?: boolean;
+}
+/**
+ * Notification center configuration; present on Page only when the panel enables database notifications.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "NotificationsConfig".
+ */
+export interface NotificationsConfig {
+  unread_count: number;
+  poll_seconds?: number;
+}
+/**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "StatBadge".
  */
@@ -1364,7 +1456,7 @@ export interface TableWidgetData {
   data: Row[];
 }
 /**
- * One record of a list: _key, _can and the declared columns only.
+ * One record of a list: _key, _can, optional media URLs for image columns, and the declared columns only.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Row".
@@ -1372,7 +1464,20 @@ export interface TableWidgetData {
 export interface Row {
   _key: Key;
   _can: RowCan;
-  [k: string]: Scalar | Key | RowCan;
+  /**
+   * Same-origin thumbnail URLs for ImageColumn cells (column name -> relative URL).
+   */
+  media?: {
+    [k: string]: string;
+  };
+  [k: string]:
+    | Scalar
+    | Key
+    | RowCan
+    | {
+        [k: string]: string;
+      }
+    | undefined;
 }
 /**
  * One named numeric series of a ChartWidget.
@@ -1465,6 +1570,19 @@ export interface Rows {
   links?: PaginatorLink[];
 }
 /**
+ * Metadata and same-origin URL of a stored or staged file; also the 200 response of POST {path}/_uploads/{resource}/{field}.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "FileItem".
+ */
+export interface FileItem {
+  value: string;
+  url: string;
+  name?: string;
+  mime?: string;
+  size?: number;
+}
+/**
  * Response of GET {path}/_records/{resource}/{key}.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1491,6 +1609,12 @@ export interface Record {
     [k: string]: {
       [k: string]: string;
     };
+  };
+  /**
+   * Same-origin preview metadata for file_upload fields (field -> FileItem[]).
+   */
+  files?: {
+    [k: string]: FileItem[];
   };
   can: RowCan;
 }
@@ -1950,4 +2074,41 @@ export interface GlobalSearchResponse {
         GlobalSearchHit,
         GlobalSearchHit
       ];
+}
+/**
+ * One persistent notification item in a user's panel inbox.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "PanelNotificationItem".
+ */
+export interface PanelNotificationItem {
+  id: string;
+  status: "success" | "warning" | "danger" | "info";
+  title: string;
+  body?: string;
+  href?: string;
+  read: boolean;
+  created_at: string;
+}
+/**
+ * Response of GET {path}/_notifications.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "NotificationsListResponse".
+ */
+export interface NotificationsListResponse {
+  unread_count: number;
+  /**
+   * @maxItems 50
+   */
+  items: PanelNotificationItem[];
+}
+/**
+ * Response of POST {path}/_notifications/{id}/read and POST {path}/_notifications/read-all.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "NotificationsUnreadCount".
+ */
+export interface NotificationsUnreadCount {
+  unread_count: number;
 }
