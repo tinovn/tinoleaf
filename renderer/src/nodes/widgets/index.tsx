@@ -2,6 +2,7 @@
 // nothing (http-contract.md §1).
 import { isKnownWidget, type UnknownNode, type Widget } from "../../schema";
 import { UnsupportedNode } from "../unsupported-node";
+import { ChartWidget } from "./chart-widget";
 import { StatsWidget } from "./stats-widget";
 import { TableWidget } from "./table-widget";
 import type { WidgetContext } from "./widget-props";
@@ -13,5 +14,7 @@ export function WidgetNode({ widget, ctx }: { widget: Widget | UnknownNode; ctx:
       return <StatsWidget widget={widget} ctx={ctx} />;
     case "table":
       return <TableWidget widget={widget} ctx={ctx} />;
+    case "chart":
+      return <ChartWidget widget={widget} ctx={ctx} />;
   }
 }

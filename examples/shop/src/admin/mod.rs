@@ -1,6 +1,6 @@
 //! Panel quản trị: Tinoleaf vẽ từ các khai báo này. Thêm resource bằng make:tinoleaf-resource.
 
-mod dashboard;
+pub mod dashboard;
 pub mod resources;
 
 use tinoleaf::prelude::*;
@@ -23,6 +23,7 @@ pub fn panel() -> Panel<User> {
         .resource::<resources::ProductResource>()
         .resource::<resources::CategoryResource>()
         .widget(dashboard::numbers())
+        .widget(dashboard::revenue_chart())
         .widget(dashboard::latest_orders())
 }
 // docs:end

@@ -1,6 +1,7 @@
-//! Dashboard widgets: numbers (`StatsWidget`) and the latest records of a resource (`TableWidget`).
+//! Dashboard widgets: numbers (`StatsWidget`), latest records (`TableWidget`), and charts (`ChartWidget`).
 //! Each loads its own data from `GET {path}/_widgets/{id}`, so one that fails leaves the others alone.
 
+mod chart;
 mod stats;
 mod table;
 
@@ -9,6 +10,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
+pub use chart::{ChartData, ChartSeries, ChartWidget};
 pub use stats::{Stat, StatValue, StatsWidget, WidgetContext};
 pub use table::TableWidget;
 
@@ -40,6 +42,10 @@ pub(crate) trait ErasedWidget<U>: Send + Sync {
     fn limit(&self) -> Option<u64>;
     /// A table widget's columns, whose relationships the panel checks like a table's.
     fn columns(&self) -> &[ColumnSpec];
+    /// Extra widget-specific checks run during `Panel::check`.
+    fn check(&self) -> Result<(), String> {
+        Ok(())
+    }
     fn data<'a>(&'a self, panel: &'a Panel<U>, user: Arc<U>) -> BoxFuture<'a, laravel::Result<Value>>;
 }
 

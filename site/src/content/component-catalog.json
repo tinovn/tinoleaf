@@ -386,6 +386,16 @@
       "goName": "NewTableWidget",
       "title": { "vi": "Widget bảng mới nhất", "en": "Table widget" },
       "summary": { "vi": "Bảng gọn hiển thị N bản ghi mới nhất theo phạm vi dòng của người dùng.", "en": "Compact dashboard table showing the latest N scoped records of a resource." }
+    },
+    {
+      "id": "widget-chart",
+      "slug": "widgets/chart-widget",
+      "group": "widgets",
+      "schemaType": "chart",
+      "rustName": "ChartWidget",
+      "goName": "NewChartWidget",
+      "title": { "vi": "Widget biểu đồ", "en": "Chart widget" },
+      "summary": { "vi": "Biểu đồ cột chồng, cột nhóm, đường và vùng hero vẽ trên tino-ui, hỗ trợ đổi khoảng thời gian độc lập.", "en": "Stacked bar, grouped bar, line, and hero area charts on tino-ui with independent range switching." }
     }
   ]
 }

@@ -1,0 +1,262 @@
+"use client";
+// Interactive preview showcase for `ChartWidget`: switches across all four variants (`bar`, `grouped_bar`, `line`,
+// `area_hero`) and time ranges (`7d`, `14d`, `30d`) in both light and dark themes using `tino-ui` charts directly.
+import {
+  AreaChart,
+  BarChart,
+  Card,
+  DuoIcon,
+  LineChart,
+  Segmented,
+  StatusBadge,
+  type BarSeries,
+  type LineSeries,
+} from "@tino/ui";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { formatMoney, formatMoneyCompact } from "../../../renderer/src/format";
+import type { ChartVariant } from "../../../renderer/src/schema";
+import revenueFixture from "../../../schema/v1/fixtures/widget-data.chart-revenue.json";
+import { useSiteEnv } from "../env";
+import { ShowcaseFrame } from "./showcase-frame";
+
+type RangeKey = "7d" | "14d" | "30d";
+
+interface RangeDataset {
+  labels: string[];
+  online: number[];
+  store: number[];
+  total: number[];
+  delta: string;
+}
+
+function buildDataset(range: RangeKey): RangeDataset {
+  const baseLabels = revenueFixture.labels;
+  const baseTotal = revenueFixture.series[0]!.values;
+
+  let labels: string[];
+  let total: number[];
+  let delta: string;
+
+  if (range === "7d") {
+    labels = baseLabels.slice(-7);
+    total = baseTotal.slice(-7);
+    delta = "+9,4%";
+  } else if (range === "30d") {
+    labels = Array.from({ length: 30 }, (_, i) => {
+      const day = i + 1;
+      return `${String(day).padStart(2, "0")}/11`;
+    });
+    total = Array.from({ length: 30 }, (_, i) => baseTotal[i % baseTotal.length]!);
+    delta = "+18,6%";
+  } else {
+    labels = baseLabels;
+    total = baseTotal;
+    delta = revenueFixture.delta;
+  }
+
+  const online = total.map((v) => Math.round(v * 0.68));
+  const store = total.map((v, i) => v - online[i]!);
+  return { labels, online, store, total, delta };
+}
+
+export function ChartWidgetShowcase() {
+  const { lang } = useSiteEnv();
+  const en = lang === "en";
+  const [variant, setVariant] = useState<ChartVariant>("bar");
+  const [range, setRange] = useState<RangeKey>("14d");
+  const barBoxRef = useRef<HTMLDivElement>(null);
+  const [barWidth, setBarWidth] = useState(0);
+  const isBar = variant === "bar" || variant === "grouped_bar";
+
+  useEffect(() => {
+    if (!isBar) {
+      return;
+    }
+    const el = barBoxRef.current;
+    if (!el) {
+      return;
+    }
+    const update = () => {
+      setBarWidth(el.clientWidth);
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+    };
+  }, [isBar]);
+
+  const dataset = useMemo(() => buildDataset(range), [range]);
+  const totalSum = useMemo(() => dataset.total.reduce((acc, v) => acc + v, 0), [dataset.total]);
+  const summaryText = useMemo(() => formatMoney(totalSum, "VND", lang, 0), [totalSum, lang]);
+  const formatVal = useMemo(() => (v: number) => formatMoney(v, "VND", lang, 0), [lang]);
+  const formatAxis = useMemo(
+    () => (v: number) => (v === 0 ? "0" : formatMoneyCompact(v, "VND", lang, 0)),
+    [lang],
+  );
+
+  const variantOptions: Array<[ChartVariant, string]> = en
+    ? [
+        ["bar", "Stacked bar"],
+        ["grouped_bar", "Grouped bar"],
+        ["line", "Line"],
+        ["area_hero", "Hero area"],
+      ]
+    : [
+        ["bar", "Cột chồng"],
+        ["grouped_bar", "Cột nhóm"],
+        ["line", "Đường"],
+        ["area_hero", "Vùng hero"],
+      ];
+
+  const rangeOptions: Array<[RangeKey, string]> = en
+    ? [
+        ["7d", "7 days"],
+        ["14d", "14 days"],
+        ["30d", "30 days"],
+      ]
+    : [
+        ["7d", "7 ngày"],
+        ["14d", "14 ngày"],
+        ["30d", "30 ngày"],
+      ];
+
+  const title = en ? "Daily revenue" : "Doanh thu theo ngày";
+  const subtitle = en ? "Paid orders in store timezone" : "Đơn đã thanh toán theo múi giờ cửa hàng";
+  const onlineLabel = en ? "Online" : "Trực tuyến";
+  const storeLabel = en ? "In-store" : "Tại cửa hàng";
+  const baseEvery = range === "30d" ? 5 : range === "14d" ? 2 : 1;
+  const every = useMemo(() => {
+    const count = dataset.labels.length;
+    if (count <= 1 || barWidth <= 0) return baseEvery;
+    const maxLabels = Math.max(2, Math.floor(barWidth / 64));
+    let step = Math.max(baseEvery, Math.ceil(count / maxLabels));
+    while (step > baseEvery && count > 2 && step < count - 1 && (count - 1) % step === 1) {
+      step += 1;
+    }
+    return step;
+  }, [baseEvery, dataset.labels.length, barWidth]);
+
+  const barSeries: BarSeries[] = [
+    { name: onlineLabel, color: "bg-brand", data: dataset.online },
+    { name: storeLabel, color: "bg-hue-blue", data: dataset.store },
+  ];
+
+  const lineSeries: LineSeries[] = [
+    { name: onlineLabel, color: "stroke-brand", dot: "bg-brand", values: dataset.online },
+    { name: storeLabel, color: "stroke-hue-blue", dot: "bg-hue-blue", values: dataset.store },
+  ];
+
+  const reset = () => {
+    setVariant("bar");
+    setRange("14d");
+  };
+
+  const rangeControl = (
+    <Segmented
+      label={en ? "Time range" : "Khoảng thời gian"}
+      value={range}
+      options={rangeOptions}
+      onChange={setRange}
+    />
+  );
+
+  return (
+    <ShowcaseFrame
+      onReset={reset}
+      valuePreview={{ variant, range, points: dataset.labels.length, format: "money", currency: "VND" }}
+    >
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[13px] font-medium text-ink-2">{en ? "Variant" : "Biến thể"}</span>
+          <Segmented
+            label={en ? "Chart variant" : "Biến thể biểu đồ"}
+            value={variant}
+            options={variantOptions}
+            onChange={setVariant}
+          />
+        </div>
+
+        {variant === "area_hero" ? (
+          <section
+            aria-label={title}
+            className="flex min-w-0 flex-col justify-between overflow-hidden rounded-card bg-hero px-5 pt-[18px] pb-3.5 text-hero-ink shadow-hero-ring"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+              <div className="min-w-0">
+                <h3 className="flex items-center gap-2 text-[13px] font-medium text-hero-ink-2">
+                  <DuoIcon name="bars" className="size-[18px] shrink-0 text-hero-accent" />
+                  <span>{title}</span>
+                </h3>
+                <p className="mt-0.5 text-[12.5px] text-hero-ink-2">{subtitle}</p>
+                <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                  <b className="font-mono text-[32px] leading-[1.05] font-bold tracking-[-0.035em] tabular-nums">
+                    {summaryText}
+                  </b>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-hero-chip px-2.5 py-[3px] text-[12.5px] font-semibold text-hero-accent tabular-nums">
+                    {dataset.delta}
+                  </span>
+                </p>
+              </div>
+              <div data-theme="dark" className="shrink-0">
+                {rangeControl}
+              </div>
+            </div>
+            <div className="mt-3">
+              <AreaChart
+                values={dataset.total}
+                labels={dataset.labels}
+                label={title}
+                tip={(i) => (
+                  <>
+                    <b>{dataset.labels[i]}</b>
+                    <span>{formatVal(dataset.total[i] ?? 0)}</span>
+                  </>
+                )}
+              />
+            </div>
+          </section>
+        ) : (
+          <Card
+            title={title}
+            sub={subtitle}
+            actions={
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-base font-[650] tracking-[-0.02em] text-ink tabular-nums">
+                    {summaryText}
+                  </span>
+                  <StatusBadge tone="ok" dot={false}>
+                    {dataset.delta}
+                  </StatusBadge>
+                </div>
+                {rangeControl}
+              </>
+            }
+          >
+            {variant === "line" ? (
+              <LineChart label={title} labels={dataset.labels} series={lineSeries} format={formatVal} />
+            ) : (
+              <div ref={barBoxRef}>
+                <BarChart
+                  label={title}
+                  labels={dataset.labels}
+                  series={barSeries}
+                  mode={variant === "grouped_bar" ? "grouped" : "stacked"}
+                  yAxis={formatAxis}
+                  formatValue={formatVal}
+                  highlightLast={variant === "bar"}
+                  every={every}
+                />
+              </div>
+            )}
+          </Card>
+        )}
+      </div>
+    </ShowcaseFrame>
+  );
+}

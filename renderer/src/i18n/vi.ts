@@ -147,6 +147,9 @@ export const vi = {
   // Bố cục biểu mẫu (Tab, lưới 1–4 cột, Fieldset)
   formTabsLabel: "Mục biểu mẫu",
   tabErrorCount: (n: number) => `${n} lỗi`,
+  // Widget biểu đồ
+  chartRangeLabel: "Khoảng thời gian",
+  chartEmptyText: "Chưa có số liệu trong khoảng thời gian này.",
 };
 
 export type Text = typeof vi;

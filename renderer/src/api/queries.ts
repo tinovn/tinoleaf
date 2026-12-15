@@ -13,7 +13,7 @@ export const queryKeys = {
   rowsOf: (resource: string) => ["rows", resource] as const,
   record: (resource: string, key: string) => ["record", resource, key] as const,
   infolist: (resource: string, key: string) => ["infolist", resource, key] as const,
-  widget: (id: string) => ["widget", id] as const,
+  widget: (id: string, range?: string) => (range ? (["widget", id, range] as const) : (["widget", id] as const)),
   options: (resource: string, field: string, params: OptionsParams) =>
     ["options", resource, field, params.q ?? "", params.record ?? null, params.action ?? null] as const,
 };

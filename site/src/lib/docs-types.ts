@@ -42,7 +42,8 @@ export type DocShowcaseKind =
   | "action-bulk-delete"
   | "action-custom"
   | "widget-stats"
-  | "widget-table";
+  | "widget-table"
+  | "widget-chart";
 
 export type DocGalleryScope = "all" | "forms" | "tables" | "infolists" | "actions" | "widgets";
 

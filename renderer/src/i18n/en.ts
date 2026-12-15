@@ -140,4 +140,7 @@ export const en: Text = {
   // Form layout (Tabs, 1-4 column grid, Fieldset)
   formTabsLabel: "Form sections",
   tabErrorCount: (n) => `${n} ${n === 1 ? "error" : "errors"}`,
+  // Chart widget
+  chartRangeLabel: "Time range",
+  chartEmptyText: "No data recorded for this period.",
 };

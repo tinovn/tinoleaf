@@ -9,6 +9,7 @@
 import type {
   ActionRequest,
   ActionResult,
+  ChartWidgetData,
   InfolistRecord,
   LoginRequest,
   Me,
@@ -223,7 +224,10 @@ export function createApiClient(options: ApiClientOptions) {
       return request<Options>("GET", `_options/${segment(resource)}/${segment(field)}`, { query, signal });
     },
 
-    widget: (id: string) => request<StatsData | TableWidgetData>("GET", `_widgets/${segment(id)}`),
+    widget(id: string, range?: string): Promise<StatsData | TableWidgetData | ChartWidgetData> {
+      const query = range ? new URLSearchParams({ range }) : undefined;
+      return request<StatsData | TableWidgetData | ChartWidgetData>("GET", `_widgets/${segment(id)}`, { query });
+    },
 
     login: (body: LoginRequest) => request<void>("POST", "_login", { body, guest: true }),
 

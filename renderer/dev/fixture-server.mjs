@@ -89,15 +89,55 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
     if (!existing.has("done")) statusCol.options.push({ value: "done", label: "Hoàn tất", color: "success" });
   }
 
+  const dashboardPage = fixtures["page.shop-dashboard-chart"] ?? fixtures["page.shop-dashboard"];
   const pages = {
-    "": fixtures["page.shop-dashboard"],
+    "": dashboardPage,
     products: fixtures["page.shop-products-trashed"],
     "products/create": fixtures["page.shop-products-create"],
     orders: ordersListPage,
   };
   const widgetData = {};
-  for (const widget of fixtures["page.shop-dashboard"].widgets ?? []) {
-    widgetData[widget.id] = widget.type === "stats" ? fixtures["stats-data.shop"] : fixtures["table-widget-data.shop-orders"];
+  const chartWidgets = new Map();
+  for (const widget of dashboardPage.widgets ?? []) {
+    if (widget.type === "stats") widgetData[widget.id] = fixtures["stats-data.shop"];
+    else if (widget.type === "table") widgetData[widget.id] = fixtures["table-widget-data.shop-orders"];
+    else if (widget.type === "chart") chartWidgets.set(widget.id, widget);
+  }
+
+  function chartFixtureForRange(range) {
+    const baseChart = fixtures["widget-data.chart-revenue"];
+    if (!range || range === "14d") return baseChart;
+    if (range === "7d") {
+      const labels = baseChart.labels.slice(-7);
+      const values = baseChart.series[0].values.slice(-7);
+      const sum = values.reduce((a, b) => a + b, 0);
+      return {
+        ...baseChart,
+        labels,
+        series: [{ ...baseChart.series[0], values }],
+        summary: `${sum.toLocaleString("vi-VN")} đ`,
+        delta: "+9,4%",
+      };
+    }
+    if (range === "30d") {
+      const labels = [];
+      const values = [];
+      const src = baseChart.series[0].values;
+      for (let i = 0; i < 30; i++) {
+        const day = i + 1;
+        labels.push(`${String(day).padStart(2, "0")}/11`);
+        values.push(src[i % src.length]);
+      }
+      const sum = values.reduce((a, b) => a + b, 0);
+      return {
+        ...baseChart,
+        labels,
+        series: [{ ...baseChart.series[0], values }],
+        summary: `${sum.toLocaleString("vi-VN")} đ`,
+        delta: "+18,6%",
+      };
+    }
+    return null;
   }
 
   function securityHeaders(res) {
@@ -310,6 +350,14 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
       return pages[page] ? send(res, 200, pages[page]) : error(res, 404, "Not Found");
     }
     if (endpoint === "_widgets" && method === "GET") {
+      if (chartWidgets.has(resource)) {
+        const range = url.searchParams.get("range");
+        const chart = chartFixtureForRange(range);
+        if (!chart) {
+          return send(res, 422, { message: "Validation failed.", errors: { range: ["Khoảng thời gian không hợp lệ."] } });
+        }
+        return send(res, 200, chart);
+      }
       return widgetData[resource] ? send(res, 200, widgetData[resource]) : error(res, 404, "Not Found");
     }
     if (resource === "orders") {
