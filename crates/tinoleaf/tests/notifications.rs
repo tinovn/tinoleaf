@@ -79,6 +79,22 @@ async fn a_user_reads_and_marks_only_their_own_notifications_of_this_panel(app: 
         page.json()["notifications"],
         json!({"unread_count": 2, "poll_seconds": 60})
     );
+    // A record's view page carries the bell and the panel switcher too.
+    let cakes = common::category("Bánh kem").await;
+    let cake = common::product("Bánh kem dâu", "BK-0001", &cakes, Some(&owner), true).await;
+    let view = get(&app, &owner, &format!("/admin/_schema?page=products/{}", cake.id)).await;
+    view.assert_ok();
+    assert_eq!(view.json()["page"]["kind"], "view", "{}", view.json());
+    assert_eq!(
+        view.json()["notifications"],
+        json!({"unread_count": 2, "poll_seconds": 60})
+    );
+    assert_eq!(
+        view.json()["panels"].as_array().map(Vec::len),
+        Some(2),
+        "{}",
+        view.json()
+    );
 
     let list = get(&app, &owner, "/admin/_notifications").await;
     list.assert_ok();
