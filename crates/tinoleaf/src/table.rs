@@ -66,7 +66,8 @@ impl<M: Model> Table<M> {
         self
     }
 
-    /// A button on each row: [`EditAction`](crate::EditAction) or [`DeleteAction`](crate::DeleteAction).
+    /// A button on each row: [`ViewAction`](crate::ViewAction), [`EditAction`](crate::EditAction) or
+    /// [`DeleteAction`](crate::DeleteAction).
     #[must_use]
     pub fn action(mut self, action: impl Into<RowAction>) -> Self {
         self.actions.push(action.into());

@@ -16,6 +16,7 @@ use serde_json::Value;
 use crate::column::Relation;
 use crate::form::{Form, FormSpec};
 use crate::http::{actions, options, records, rows};
+use crate::infolist::{Infolist, InfolistSpec};
 use crate::panel::Panel;
 use crate::schema::{ActionResult, Choice, Icon, Locale, Record, ResourceMeta, RowCan, Saved};
 use crate::table::{Table, TableSpec};
@@ -45,6 +46,11 @@ pub trait Resource: Send + Sync + 'static {
 
     fn table(table: Table<Self::Model>) -> Table<Self::Model>;
     fn form(form: Form<Self::Model>) -> Form<Self::Model>;
+
+    /// Read-only detail layout for `{path}/{resource}/{key}`. Default: empty (no view page).
+    fn infolist(infolist: Infolist<Self::Model>) -> Infolist<Self::Model> {
+        infolist
+    }
 
     /// The records `user` may reach. Every endpoint loads records through it, so a record outside it
     /// answers 404 as if it did not exist. Without a restriction, return `Model::query()`; add `.with(..)`
@@ -85,6 +91,7 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     fn model(&self) -> (TypeId, &'static str);
     fn table(&self) -> TableSpec;
     fn form(&self) -> FormSpec;
+    fn infolist(&self) -> InfolistSpec;
     fn can_view_any(&self, user: &U) -> bool;
     fn can_create(&self, user: &U) -> bool;
     fn navigation_badge<'a>(&'a self, user: &'a U) -> BoxFuture<'a, laravel::Result<Option<u64>>>;
@@ -174,6 +181,10 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
 
     fn form(&self) -> FormSpec {
         R::form(Form::new()).into_spec()
+    }
+
+    fn infolist(&self) -> InfolistSpec {
+        R::infolist(Infolist::new()).into_spec()
     }
 
     fn can_view_any(&self, user: &R::User) -> bool {

@@ -8,11 +8,13 @@
 mod action;
 mod column;
 mod commands;
+mod entry;
 mod field;
 mod filter;
 mod form;
 mod http;
 mod i18n;
+mod infolist;
 mod label;
 mod panel;
 mod panel_check;
@@ -25,11 +27,13 @@ mod table;
 pub mod value;
 mod widget;
 
-pub use action::{BulkDeleteAction, DeleteAction, EditAction};
+pub use action::{BulkDeleteAction, DeleteAction, EditAction, ViewAction};
 pub use column::{BadgeColumn, DateColumn, MoneyColumn, NumberColumn, TableColumn, TextColumn, ToggleColumn};
+pub use entry::{BadgeEntry, BooleanEntry, DateEntry, InfolistEntry, MoneyEntry, NumberEntry, TextEntry};
 pub use field::{DatePicker, DateTimePicker, FormField, MoneyInput, NumberInput, Select, TextInput, Textarea, Toggle};
 pub use filter::{SelectFilter, TableFilter, TernaryFilter};
 pub use form::{Form, Section};
+pub use infolist::{Infolist, InfolistSection};
 pub use panel::Panel;
 pub use panel_check::PanelError;
 pub use provider::TinoleafServiceProvider;
@@ -43,9 +47,10 @@ pub use widget::{DashboardWidget, Stat, StatValue, StatsWidget, TableWidget, Wid
 pub mod prelude {
     pub use crate::schema::{Breakpoint, Color, Icon, Locale, SortDirection, WidgetSpan};
     pub use crate::{
-        BadgeColumn, BulkDeleteAction, DateColumn, DatePicker, DateTimePicker, DeleteAction, EditAction, Form,
-        MoneyColumn, MoneyInput, NumberColumn, NumberInput, Panel, Resource, Section, Select, SelectFilter, Stat,
-        StatValue, StatsWidget, Table, TableWidget, TernaryFilter, TextColumn, TextInput, Textarea, Toggle,
-        ToggleColumn, WidgetContext,
+        BadgeColumn, BadgeEntry, BooleanEntry, BulkDeleteAction, DateColumn, DateEntry, DatePicker, DateTimePicker,
+        DeleteAction, EditAction, Form, Infolist, InfolistSection, MoneyColumn, MoneyEntry, MoneyInput, NumberColumn,
+        NumberEntry, NumberInput, Panel, Resource, Section, Select, SelectFilter, Stat, StatValue, StatsWidget, Table,
+        TableWidget, TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn, ViewAction,
+        WidgetContext,
     };
 }

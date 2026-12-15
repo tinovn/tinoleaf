@@ -6,6 +6,7 @@ use std::fmt;
 
 use crate::column::Relation;
 use crate::panel::Panel;
+use crate::schema::RowAction;
 
 /// Why a panel cannot boot.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -92,6 +93,31 @@ impl<U: Send + Sync + 'static> Panel<U> {
             {
                 return fail(format!("`{slug}` form: columns({columns}) must be 1 or 2."));
             }
+            let infolist = resource.infolist();
+            if let Some(columns) = infolist.schema.columns
+                && !(1..=3).contains(&columns)
+            {
+                return fail(format!("`{slug}` infolist: columns({columns}) must be 1, 2 or 3."));
+            }
+            for (index, section) in infolist.schema.sections.iter().enumerate() {
+                if section.entries.is_empty() {
+                    return fail(format!("`{slug}` infolist: section {} has no entry.", index + 1));
+                }
+                if let Some(columns) = section.columns
+                    && !(1..=3).contains(&columns)
+                {
+                    return fail(format!(
+                        "`{slug}` infolist: section {} columns({columns}) must be 1, 2 or 3.",
+                        index + 1
+                    ));
+                }
+            }
+            if table.schema.actions.contains(&RowAction::View) && infolist.is_empty() {
+                return fail(format!(
+                    "`{slug}` table uses `ViewAction`, but the resource has no infolist. Implement `fn infolist` \
+                     with at least one entry."
+                ));
+            }
             for column in &table.columns {
                 if column.schema.searchable && !crate::search::sql::plain_identifier(column.source) {
                     return fail(format!(
@@ -111,7 +137,8 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 .iter()
                 .filter_map(|c| c.relation.as_ref())
                 .chain(table.filters.iter().filter_map(|f| f.relation.as_ref()))
-                .chain(form.fields.iter().filter_map(|f| f.relation.as_ref()));
+                .chain(form.fields.iter().filter_map(|f| f.relation.as_ref()))
+                .chain(infolist.entries.iter().filter_map(|e| e.relation.as_ref()));
             for relation in relations {
                 check_relation(slug, relation, &models).or_else(fail)?;
             }
