@@ -87,6 +87,12 @@
         "name": "due_on",
         "label": "Due",
         "format": "date"
+      },
+      {
+        "type": "image",
+        "name": "photo",
+        "label": "Photo",
+        "rounded": "md"
       }
     ],
     "filters": [
@@ -387,6 +393,22 @@
             "default": [
               "Candle"
             ]
+          },
+          {
+            "type": "file_upload",
+            "name": "attachments",
+            "label": "Attachments",
+            "hint": "Upload up to 5 images.",
+            "span": "full",
+            "image": true,
+            "multiple": true,
+            "max_files": 5,
+            "max_kb": 5120,
+            "accept": [
+              "image/jpeg",
+              "image/png",
+              "image/webp"
+            ]
           }
         ]
       },
@@ -507,6 +529,13 @@
             "name": "due_on",
             "label": "Due",
             "format": "date",
+            "span": "full"
+          },
+          {
+            "type": "image",
+            "name": "photo",
+            "label": "Photo",
+            "multiple": true,
             "span": "full"
           }
         ]
@@ -667,5 +696,22 @@
   ],
   "global_search": {
     "placeholder": "Search items…"
+  },
+  "panels": [
+    {
+      "id": "admin",
+      "name": "Đủ loại",
+      "path": "/admin",
+      "current": true
+    },
+    {
+      "id": "warehouse",
+      "name": "Warehouse",
+      "path": "/warehouse"
+    }
+  ],
+  "notifications": {
+    "unread_count": 3,
+    "poll_seconds": 60
   }
 }

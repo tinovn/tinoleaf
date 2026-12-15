@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Bán hàng",
+      "items": [
+        {
+          "label": "Đơn hàng",
+          "page": "orders",
+          "icon": "clipboard",
+          "badge": 38
+        },
+        {
+          "label": "Khách hàng",
+          "page": "customers",
+          "icon": "users"
+        }
+      ]
+    },
+    {
+      "label": "Hàng hoá",
+      "items": [
+        {
+          "label": "Sản phẩm",
+          "page": "products",
+          "icon": "cube"
+        },
+        {
+          "label": "Danh mục",
+          "page": "categories",
+          "icon": "tag"
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "edit",
+    "title": "Bánh kem dâu 20 cm",
+    "resource": {
+      "slug": "products",
+      "label": "Sản phẩm",
+      "singular_label": "sản phẩm"
+    },
+    "record_key": "1",
+    "can": {
+      "create": true,
+      "update": true,
+      "delete": false
+    }
+  },
+  "form": {
+    "columns": 2,
+    "sections": [
+      {
+        "title": "Thông tin",
+        "fields": [
+          {
+            "type": "text",
+            "name": "name",
+            "label": "Tên sản phẩm",
+            "required": true,
+            "max_length": 120,
+            "span": "full"
+          },
+          {
+            "type": "text",
+            "name": "sku",
+            "label": "Mã sản phẩm",
+            "required": true,
+            "max_length": 32,
+            "mono": true
+          },
+          {
+            "type": "money",
+            "name": "price",
+            "label": "Giá bán",
+            "required": true,
+            "currency": "VND",
+            "min": 0
+          },
+          {
+            "type": "file_upload",
+            "name": "image_path",
+            "label": "Ảnh đại diện",
+            "hint": "Ảnh vuông định dạng JPG, PNG, WebP hoặc GIF, tối đa 2 MB.",
+            "span": "full",
+            "image": true,
+            "max_kb": 2048,
+            "accept": [
+              "image/jpeg",
+              "image/png",
+              "image/webp",
+              "image/gif"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -504,6 +504,17 @@
         },
         "global_search": {
           "$ref": "#/$defs/GlobalSearchConfig"
+        },
+        "panels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PanelLink"
+          },
+          "minItems": 2,
+          "description": "Panels the current user may access; emitted only when the user can access 2 or more panels."
+        },
+        "notifications": {
+          "$ref": "#/$defs/NotificationsConfig"
         }
       },
       "required": [
@@ -533,6 +544,9 @@
         },
         {
           "$ref": "#/$defs/DateColumn"
+        },
+        {
+          "$ref": "#/$defs/ImageColumn"
         }
       ]
     },
@@ -774,6 +788,43 @@
         "name",
         "label",
         "format"
+      ],
+      "additionalProperties": false
+    },
+    "ImageColumn": {
+      "type": "object",
+      "description": "Displays a thumbnail image loaded from Row.media.",
+      "properties": {
+        "type": {
+          "const": "image"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "sortable": {
+          "type": "boolean"
+        },
+        "searchable": {
+          "type": "boolean",
+          "description": "Searched by ?q= (accent and case insensitive)."
+        },
+        "hide_below": {
+          "$ref": "#/$defs/Breakpoint"
+        },
+        "rounded": {
+          "enum": [
+            "md",
+            "full"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label"
       ],
       "additionalProperties": false
     },
@@ -1224,6 +1275,51 @@
       },
       "additionalProperties": false
     },
+    "PanelLink": {
+      "type": "object",
+      "description": "One panel the current user may switch to in a multi-panel application.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Slug"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^/[a-z0-9/_-]*[a-z0-9_-]$"
+        },
+        "current": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "NotificationsConfig": {
+      "type": "object",
+      "description": "Notification center configuration; present on Page only when the panel enables database notifications.",
+      "properties": {
+        "unread_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "poll_seconds": {
+          "type": "integer",
+          "minimum": 30,
+          "maximum": 300
+        }
+      },
+      "required": [
+        "unread_count"
+      ],
+      "additionalProperties": false
+    },
     "Field": {
       "oneOf": [
         {
@@ -1261,6 +1357,9 @@
         },
         {
           "$ref": "#/$defs/TagsField"
+        },
+        {
+          "$ref": "#/$defs/FileUploadField"
         }
       ]
     },
@@ -1949,6 +2048,78 @@
       ],
       "additionalProperties": false
     },
+    "FileUploadField": {
+      "type": "object",
+      "description": "Upload one or more files or images via private staging endpoints.",
+      "properties": {
+        "type": {
+          "const": "file_upload"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "span": {
+          "enum": [
+            "full",
+            1,
+            2,
+            3,
+            4
+          ],
+          "description": "Columns occupied in a multi-column form (1..4 or full row)."
+        },
+        "default": {
+          "$ref": "#/$defs/DefaultValue"
+        },
+        "image": {
+          "type": "boolean"
+        },
+        "multiple": {
+          "type": "boolean"
+        },
+        "max_files": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "max_kb": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20480
+        },
+        "accept": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label",
+        "max_kb",
+        "accept"
+      ],
+      "additionalProperties": false
+    },
     "Fieldset": {
       "type": "object",
       "description": "Lightweight titled group of fields inside a form section.",
@@ -2147,6 +2318,9 @@
         },
         {
           "$ref": "#/$defs/DateEntry"
+        },
+        {
+          "$ref": "#/$defs/ImageEntry"
         }
       ]
     },
@@ -2348,6 +2522,36 @@
         "name",
         "label",
         "format"
+      ],
+      "additionalProperties": false
+    },
+    "ImageEntry": {
+      "type": "object",
+      "description": "Displays a read-only image or image grid on a record view page.",
+      "properties": {
+        "type": {
+          "const": "image"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "multiple": {
+          "type": "boolean"
+        },
+        "span": {
+          "enum": [
+            "full"
+          ],
+          "description": "Take the whole row of a multi-column infolist section."
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label"
       ],
       "additionalProperties": false
     },
@@ -2742,13 +2946,21 @@
     },
     "Row": {
       "type": "object",
-      "description": "One record of a list: _key, _can and the declared columns only.",
+      "description": "One record of a list: _key, _can, optional media URLs for image columns, and the declared columns only.",
       "properties": {
         "_key": {
           "$ref": "#/$defs/Key"
         },
         "_can": {
           "$ref": "#/$defs/RowCan"
+        },
+        "media": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^/"
+          },
+          "description": "Same-origin thumbnail URLs for ImageColumn cells (column name -> relative URL)."
         }
       },
       "required": [
@@ -2874,6 +3086,35 @@
       ],
       "additionalProperties": false
     },
+    "FileItem": {
+      "type": "object",
+      "description": "Metadata and same-origin URL of a stored or staged file; also the 200 response of POST {path}/_uploads/{resource}/{field}.",
+      "properties": {
+        "value": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^/"
+        },
+        "name": {
+          "type": "string"
+        },
+        "mime": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "value",
+        "url"
+      ],
+      "additionalProperties": false
+    },
     "Record": {
       "type": "object",
       "description": "Response of GET {path}/_records/{resource}/{key}.",
@@ -2904,6 +3145,16 @@
             }
           },
           "description": "Labels of current values of multi_select fields without static options (field -> { value: label })."
+        },
+        "files": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/FileItem"
+            }
+          },
+          "description": "Same-origin preview metadata for file_upload fields (field -> FileItem[])."
         },
         "can": {
           "$ref": "#/$defs/RowCan"
@@ -3293,6 +3544,86 @@
       },
       "required": [
         "hits"
+      ],
+      "additionalProperties": false
+    },
+    "PanelNotificationItem": {
+      "type": "object",
+      "description": "One persistent notification item in a user's panel inbox.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "success",
+            "warning",
+            "danger",
+            "info"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "body": {
+          "type": "string"
+        },
+        "href": {
+          "type": "string",
+          "pattern": "^/"
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "title",
+        "read",
+        "created_at"
+      ],
+      "additionalProperties": false
+    },
+    "NotificationsListResponse": {
+      "type": "object",
+      "description": "Response of GET {path}/_notifications.",
+      "properties": {
+        "unread_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PanelNotificationItem"
+          },
+          "maxItems": 50
+        }
+      },
+      "required": [
+        "unread_count",
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "NotificationsUnreadCount": {
+      "type": "object",
+      "description": "Response of POST {path}/_notifications/{id}/read and POST {path}/_notifications/read-all.",
+      "properties": {
+        "unread_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "unread_count"
       ],
       "additionalProperties": false
     }

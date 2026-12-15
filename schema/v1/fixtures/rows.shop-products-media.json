@@ -1,0 +1,37 @@
+{
+  "current_page": 1,
+  "data": [
+    {
+      "_key": "1",
+      "_can": {
+        "update": true,
+        "delete": false
+      },
+      "media": {
+        "image_path": "/admin/_files/products/1/image_path"
+      },
+      "image_path": "products/covers/0193c8f29a.webp",
+      "name": "Bánh kem dâu 20 cm",
+      "sku": "BK-0142",
+      "price": 390000,
+      "stock": 32
+    },
+    {
+      "_key": "2",
+      "_can": {
+        "update": true,
+        "delete": true
+      },
+      "image_path": null,
+      "name": "Croissant bơ",
+      "sku": "BN-0007",
+      "price": 35000,
+      "stock": 6
+    }
+  ],
+  "from": 1,
+  "last_page": 1,
+  "per_page": 25,
+  "to": 2,
+  "total": 2
+}
