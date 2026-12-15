@@ -72,9 +72,15 @@ func (f *Radio) Placeholder(placeholder string) *Radio {
 	return f
 }
 
-// ColumnSpanFull stretches the field across the entire row of a two-column form.
+// ColumnSpanFull stretches the field across the entire row of a multi-column form.
 func (f *Radio) ColumnSpanFull() *Radio {
 	f.setColumnSpanFull()
+	return f
+}
+
+// ColumnSpan stretches the field across n columns (1..4) of a multi-column form, section or fieldset.
+func (f *Radio) ColumnSpan(n int) *Radio {
+	f.setColumnSpan(n)
 	return f
 }
 

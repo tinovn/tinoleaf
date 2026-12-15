@@ -311,6 +311,7 @@ func compileActionFields(fields []Field, r resolver) ([]compiledField, schema.Fi
 			source:   source,
 			relation: rel,
 			required: def.required,
+			span:     def.span,
 			choices:  def.choices,
 			node:     def.build(n),
 		}

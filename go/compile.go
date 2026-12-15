@@ -40,6 +40,7 @@ type compiledField struct {
 	manyToMany string
 	relation   *compiledRelation
 	required   bool
+	span       schema.FieldSpan
 	choices    []string
 	validate   func(name string) error
 }
@@ -55,9 +56,17 @@ type compiledTable struct {
 	sortDesc          bool
 }
 
+type compiledSectionMeta struct {
+	hasColumns         bool
+	fieldsetHasColumns []bool
+}
+
 type compiledForm struct {
-	schema schema.Form
-	fields []compiledField
+	schema       schema.Form
+	fields       []compiledField
+	hasColumns   bool
+	sectionsMeta []compiledSectionMeta
+	tabsMeta     [][]compiledSectionMeta
 }
 
 type compiledEntry struct {
@@ -202,43 +211,127 @@ func compileTable(t *Table, r resolver) (*compiledTable, error) {
 }
 
 func compileForm(f *Form, r resolver) (*compiledForm, error) {
-	out := &compiledForm{schema: schema.Form{Columns: f.columns, Sections: []schema.Section{}}}
-	for _, s := range f.sections {
-		section := schema.Section{Title: s.title, Description: s.description, Aside: s.aside, Fields: []schema.Field{}}
-		for _, fl := range s.fields {
-			def := fl.fieldDef()
-			var source column
-			var n nodeName
-			if def.ref.valid() {
-				var err error
-				source, err = r.field(def.ref)
-				if err != nil {
-					return nil, err
-				}
-				n = nodeName{Name: source.Name, Label: defaultLabel(source.Name)}
-			} else {
-				n = nodeName{Name: def.name, Label: defaultLabel(def.name)}
-			}
-			rel, err := r.relation(def.relation, column{Name: n.Name})
-			if err != nil {
-				return nil, err
-			}
-			cf := compiledField{
-				name:       n.Name,
-				source:     source,
-				manyToMany: def.manyToMany,
-				relation:   rel,
-				required:   def.required,
-				choices:    def.choices,
-				validate:   def.validate,
-				node:       def.build(n),
-			}
-			out.fields = append(out.fields, cf)
-			section.Fields = append(section.Fields, cf.node)
+	out := &compiledForm{
+		schema:     schema.Form{Columns: f.columns, Sections: []schema.Section{}},
+		hasColumns: f.hasColumns,
+	}
+	for i, s := range f.sections {
+		section, meta, err := compileFormSection(s, r, &out.fields)
+		if err != nil {
+			return nil, fmt.Errorf("%s section %d: %w", r.where, i+1, err)
 		}
 		out.schema.Sections = append(out.schema.Sections, section)
+		out.sectionsMeta = append(out.sectionsMeta, meta)
+	}
+	for i, t := range f.tabs {
+		if t == nil {
+			return nil, fmt.Errorf("%s: nil tab at index %d", r.where, i+1)
+		}
+		tab := schema.FormTab{
+			ID:       t.id,
+			Label:    t.label,
+			Icon:     t.icon,
+			Sections: []schema.Section{},
+		}
+		var secMetas []compiledSectionMeta
+		for j, s := range t.sections {
+			section, meta, err := compileFormSection(s, r, &out.fields)
+			if err != nil {
+				return nil, fmt.Errorf("%s tab %q section %d: %w", r.where, t.id, j+1, err)
+			}
+			tab.Sections = append(tab.Sections, section)
+			secMetas = append(secMetas, meta)
+		}
+		out.schema.Tabs = append(out.schema.Tabs, tab)
+		out.tabsMeta = append(out.tabsMeta, secMetas)
 	}
 	return out, nil
+}
+
+func compileFormField(fl Field, r resolver) (compiledField, error) {
+	if fl == nil {
+		return compiledField{}, fmt.Errorf("nil form field")
+	}
+	def := fl.fieldDef()
+	var source column
+	var n nodeName
+	if def.ref.valid() {
+		var err error
+		source, err = r.field(def.ref)
+		if err != nil {
+			return compiledField{}, err
+		}
+		n = nodeName{Name: source.Name, Label: defaultLabel(source.Name)}
+	} else {
+		n = nodeName{Name: def.name, Label: defaultLabel(def.name)}
+	}
+	rel, err := r.relation(def.relation, column{Name: n.Name})
+	if err != nil {
+		return compiledField{}, err
+	}
+	return compiledField{
+		name:       n.Name,
+		source:     source,
+		manyToMany: def.manyToMany,
+		relation:   rel,
+		required:   def.required,
+		span:       def.span,
+		choices:    def.choices,
+		validate:   def.validate,
+		node:       def.build(n),
+	}, nil
+}
+
+func compileFormSection(s *Section, r resolver, flatFields *[]compiledField) (schema.Section, compiledSectionMeta, error) {
+	if s == nil {
+		return schema.Section{}, compiledSectionMeta{}, fmt.Errorf("nil section")
+	}
+	hasFieldset := false
+	for _, item := range s.items {
+		if item.fieldset != nil {
+			hasFieldset = true
+			break
+		}
+	}
+	section := schema.Section{
+		Title:       s.title,
+		Description: s.description,
+		Aside:       s.aside,
+		Columns:     s.columns,
+		Fields:      schema.Fields{},
+	}
+	meta := compiledSectionMeta{hasColumns: s.hasColumns}
+	for _, item := range s.items {
+		if item.fieldset != nil {
+			fs := schema.Fieldset{
+				Title:   item.fieldset.title,
+				Columns: item.fieldset.columns,
+				Fields:  schema.Fields{},
+			}
+			for _, fl := range item.fieldset.fields {
+				cf, err := compileFormField(fl, r)
+				if err != nil {
+					return schema.Section{}, compiledSectionMeta{}, err
+				}
+				*flatFields = append(*flatFields, cf)
+				fs.Fields = append(fs.Fields, cf.node)
+			}
+			section.Items = append(section.Items, fs)
+			meta.fieldsetHasColumns = append(meta.fieldsetHasColumns, item.fieldset.hasColumns)
+			continue
+		}
+		cf, err := compileFormField(item.field, r)
+		if err != nil {
+			return schema.Section{}, compiledSectionMeta{}, err
+		}
+		*flatFields = append(*flatFields, cf)
+		if hasFieldset {
+			section.Items = append(section.Items, cf.node)
+		} else {
+			section.Fields = append(section.Fields, cf.node)
+		}
+	}
+	return section, meta, nil
 }
 
 func compileInfolist(il *Infolist, r resolver) (*compiledInfolist, error) {

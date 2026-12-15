@@ -69,9 +69,15 @@ func (f *Textarea) Placeholder(placeholder string) *Textarea {
 	return f
 }
 
-// ColumnSpanFull stretches the field across the entire row of a two-column form.
+// ColumnSpanFull stretches the field across the entire row of a multi-column form.
 func (f *Textarea) ColumnSpanFull() *Textarea {
 	f.setColumnSpanFull()
+	return f
+}
+
+// ColumnSpan stretches the field across n columns (1..4) of a multi-column form, section or fieldset.
+func (f *Textarea) ColumnSpan(n int) *Textarea {
+	f.setColumnSpan(n)
 	return f
 }
 
