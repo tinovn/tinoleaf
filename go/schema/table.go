@@ -341,6 +341,10 @@ const (
 	RowActionEdit RowActionType = "edit"
 	// RowActionDelete deletes the record.
 	RowActionDelete RowActionType = "delete"
+	// RowActionRestore restores a soft-deleted record from the trash.
+	RowActionRestore RowActionType = "restore"
+	// RowActionForceDelete permanently deletes a record.
+	RowActionForceDelete RowActionType = "force_delete"
 	// RowActionCustom runs a server-defined custom action on the row.
 	RowActionCustom RowActionType = "custom"
 )
@@ -357,6 +361,10 @@ type BulkActionType string
 const (
 	// BulkActionDelete deletes the selected records in bulk.
 	BulkActionDelete BulkActionType = "bulk_delete"
+	// BulkActionRestore restores the selected soft-deleted records in bulk.
+	BulkActionRestore BulkActionType = "bulk_restore"
+	// BulkActionForceDelete permanently deletes the selected records in bulk.
+	BulkActionForceDelete BulkActionType = "bulk_force_delete"
 	// BulkActionCustom runs a server-defined custom action on selected rows.
 	BulkActionCustom BulkActionType = "custom"
 )
@@ -399,4 +407,5 @@ type Table struct {
 	DefaultSort   *Sort          `json:"default_sort,omitempty"`
 	PerPage       int            `json:"per_page,omitzero"`
 	EmptyState    *EmptyState    `json:"empty_state,omitempty"`
+	SoftDeletes   bool           `json:"soft_deletes,omitzero"`
 }

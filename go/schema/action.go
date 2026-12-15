@@ -77,7 +77,7 @@ func (a *RowAction) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 		return err
 	}
 	switch RowActionType(typ) {
-	case RowActionView, RowActionEdit, RowActionDelete:
+	case RowActionView, RowActionEdit, RowActionDelete, RowActionRestore, RowActionForceDelete:
 		var builtin struct {
 			Type RowActionType `json:"type"`
 		}
@@ -127,7 +127,7 @@ func (a *BulkAction) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 		return err
 	}
 	switch BulkActionType(typ) {
-	case BulkActionDelete:
+	case BulkActionDelete, BulkActionRestore, BulkActionForceDelete:
 		var builtin struct {
 			Type BulkActionType `json:"type"`
 		}

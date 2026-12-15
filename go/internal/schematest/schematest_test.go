@@ -12,6 +12,9 @@ import (
 // defOf maps a fixture name to its $defs name: page.shop-products-list.json → Page,
 // validation-error.login.json → ValidationError.
 func defOf(file string) string {
+	if strings.HasPrefix(file, "widget-data.chart-") {
+		return "ChartWidgetData"
+	}
 	kebab, _, _ := strings.Cut(strings.TrimSuffix(file, ".json"), ".")
 	var b strings.Builder
 	for _, part := range strings.Split(kebab, "-") {

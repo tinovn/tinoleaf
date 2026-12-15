@@ -42,6 +42,12 @@ func unmarshalWidget(raw jsontext.Value, opts json.Options) (Widget, error) {
 			return nil, err
 		}
 		return v, nil
+	case "chart":
+		var v ChartWidget
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
 	default:
 		return nil, fmt.Errorf("schema: unknown widget type %q", typ)
 	}
@@ -103,6 +109,68 @@ func (w *TableWidget) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	return unmarshalTagged(dec, "table", (*alias)(w))
 }
 
+// ChartVariant selects the visual style of a ChartWidget.
+type ChartVariant string
+
+const (
+	// ChartVariantBar renders a stacked vertical bar chart.
+	ChartVariantBar ChartVariant = "bar"
+	// ChartVariantGroupedBar renders a grouped vertical bar chart.
+	ChartVariantGroupedBar ChartVariant = "grouped_bar"
+	// ChartVariantLine renders a line chart.
+	ChartVariantLine ChartVariant = "line"
+	// ChartVariantAreaHero renders a hero-styled single-series area chart.
+	ChartVariantAreaHero ChartVariant = "area_hero"
+)
+
+// ChartValueFormat selects how a ChartWidget formats axis and tooltip values.
+type ChartValueFormat string
+
+const (
+	// ChartValueFormatNumber formats values as plain numbers.
+	ChartValueFormatNumber ChartValueFormat = "number"
+	// ChartValueFormatMoney formats values as minor-unit currency amounts.
+	ChartValueFormatMoney ChartValueFormat = "money"
+	// ChartValueFormatPercent formats values as percentages.
+	ChartValueFormatPercent ChartValueFormat = "percent"
+)
+
+// ChartRangeOption is one selectable time range option on a ChartWidget.
+type ChartRangeOption struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+}
+
+// ChartWidget declares a dashboard chart widget whose data is loaded from GET {path}/_widgets/{id}?range=<key>.
+type ChartWidget struct {
+	ID            string             `json:"id"`
+	Title         string             `json:"title"`
+	Subtitle      string             `json:"subtitle,omitempty"`
+	Span          WidgetSpan         `json:"span,omitempty"`
+	Variant       ChartVariant       `json:"variant"`
+	Format        ChartValueFormat   `json:"format,omitempty"`
+	Currency      string             `json:"currency,omitempty"`
+	YAxis         bool               `json:"y_axis,omitzero"`
+	HighlightLast bool               `json:"highlight_last,omitzero"`
+	Every         int                `json:"every,omitzero"`
+	Ranges        []ChartRangeOption `json:"ranges,omitempty"`
+	DefaultRange  string             `json:"default_range,omitempty"`
+}
+
+func (ChartWidget) isWidget() {}
+
+// MarshalJSONTo encodes ChartWidget with "type": "chart".
+func (w ChartWidget) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias ChartWidget
+	return marshalTagged(enc, "chart", alias(w))
+}
+
+// UnmarshalJSONFrom decodes ChartWidget and checks that "type" is "chart".
+func (w *ChartWidget) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias ChartWidget
+	return unmarshalTagged(dec, "chart", (*alias)(w))
+}
+
 // StatFormat selects how the renderer formats a Stat's numeric value.
 type StatFormat string
 
@@ -142,4 +210,20 @@ type StatsData struct {
 // TableWidgetData is the response of GET {path}/_widgets/{id} for a TableWidget.
 type TableWidgetData struct {
 	Data []Row `json:"data"`
+}
+
+// ChartSeriesData is one named numeric series returned by a ChartWidget endpoint.
+type ChartSeriesData struct {
+	Name   string    `json:"name"`
+	Color  Color     `json:"color,omitempty"`
+	Values []float64 `json:"values"`
+}
+
+// ChartWidgetData is the response of GET {path}/_widgets/{id}?range=<key> for a ChartWidget.
+type ChartWidgetData struct {
+	Labels    []string          `json:"labels"`
+	Series    []ChartSeriesData `json:"series"`
+	Summary   string            `json:"summary,omitempty"`
+	Delta     string            `json:"delta,omitempty"`
+	DeltaTone Color             `json:"delta_tone,omitempty"`
 }
