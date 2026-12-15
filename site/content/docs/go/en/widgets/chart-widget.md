@@ -95,5 +95,5 @@ payload, err := chart.Data(ctx, "7d")
 
 :::cards
 - widgets/stats-widget | StatsWidget | Pair KPI cards across the top row above your chart.
-- widgets/table-widget | TableWidget | Place a latest-records table (`WidgetSpanSide`) beside a chart (`WidgetSpanMain`).
+- widgets/table-widget | TableWidget | A latest-records table: give a wide table the whole row; pair only a narrow one (`WidgetSpanSide`) with a chart (`WidgetSpanMain`).
 :::

@@ -91,5 +91,5 @@ let payload = chart.data(ctx, Some("7d")).await?;
 
 :::cards
 - widgets/stats-widget | StatsWidget | Ghép hàng thẻ số liệu KPI phía trên biểu đồ.
-- widgets/table-widget | TableWidget | Ghép đôi bảng bản ghi mới nhất (`span: Side`) cạnh biểu đồ (`span: Main`).
+- widgets/table-widget | TableWidget | Bảng bản ghi mới nhất: nhiều cột thì để cả hàng; chỉ bảng ít cột mới ghép `span: Side` cạnh biểu đồ `span: Main`.
 :::

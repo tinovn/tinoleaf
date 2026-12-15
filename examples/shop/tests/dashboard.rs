@@ -252,10 +252,10 @@ async fn the_revenue_chart_buckets_paid_orders_in_vietnam_timezone(app: Applicat
             widgets[1]["type"].as_str(),
             widgets[1]["span"].as_str()
         ),
-        (Some("revenue-chart"), Some("chart"), Some("main"))
+        (Some("revenue-chart"), Some("chart"), Some("full"))
     );
     assert_eq!(
         (widgets[2]["id"].as_str(), widgets[2]["span"].as_str()),
-        (Some("don-moi"), Some("side"))
+        (Some("don-moi"), Some("full"))
     );
 }
