@@ -50,6 +50,12 @@ type resourceRuntime[U auth.Authenticatable] interface {
 	relation(r *web.Request, p *Panel[U], user *U, key, name string, op relationOp) *web.Response
 	// relationChild answers the child side of a _relations request once the parent passed its checks.
 	relationChild(r *web.Request, p *Panel[U], user *U, rel *compiledRelationManager, op relationOp) *web.Response
+	// exportCSV, importTemplate and importCSV answer _export and _import (http_csv.go).
+	exportCSV(r *web.Request, p *Panel[U], user *U) *web.Response
+	importTemplate(r *web.Request, user *U) *web.Response
+	importCSV(r *web.Request, p *Panel[U], user *U) *web.Response
+	// csvOffers is the CSV export and import of the list page, each only when user may use it.
+	csvOffers(ctx context.Context, user *U) (*schema.CSVExportSpec, *schema.CSVImportSpec, error)
 }
 
 // resourceMeta is what the panel knows of a resource without its model type.

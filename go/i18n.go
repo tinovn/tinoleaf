@@ -160,3 +160,34 @@ func forceDeletedBody(locale Locale, skipped int) string {
 	}
 	return fmt.Sprintf("%d bản ghi không có quyền xoá vĩnh viễn.", skipped)
 }
+
+// csvText is one message of CSV export and import, {vi, en}; some take fmt arguments.
+type csvText [2]string
+
+func (t csvText) in(locale Locale, args ...any) string {
+	format := t[0]
+	if locale == En {
+		format = t[1]
+	}
+	if len(args) == 0 {
+		return format
+	}
+	return fmt.Sprintf(format, args...)
+}
+
+var (
+	csvYes          = csvText{"Có", "Yes"}
+	csvNo           = csvText{"Không", "No"}
+	csvFileMissing  = csvText{"Chọn một tệp CSV để nhập.", "Choose a CSV file to import."}
+	csvTooLarge     = csvText{"Tệp lớn hơn %d KB. Chia nhỏ tệp rồi nhập từng phần.", "The file is larger than %d KB. Split it and import each part."}
+	csvNotUTF8      = csvText{"Tệp phải là văn bản UTF-8. Trong Excel, chọn lưu dạng CSV UTF-8.", "The file must be UTF-8 text. In Excel, save it as CSV UTF-8."}
+	csvMalformed    = csvText{"Tệp CSV sai định dạng: có ô mở dấu ngoặc kép mà không đóng.", "The CSV file is malformed: a quoted cell is never closed."}
+	csvNoRows       = csvText{"Tệp không có dòng dữ liệu nào dưới dòng tiêu đề.", "The file has no data rows below the header row."}
+	csvTooManyRows  = csvText{"Tệp có hơn %d dòng dữ liệu. Chia nhỏ tệp rồi nhập từng phần.", "The file has more than %d data rows. Split it and import each part."}
+	csvUnknown      = csvText{"Cột \"%s\" không có trong tệp mẫu.", "Column \"%s\" is not in the template."}
+	csvDuplicate    = csvText{"Cột \"%s\" xuất hiện hai lần.", "Column \"%s\" appears twice."}
+	csvMissing      = csvText{"Thiếu cột \"%s\".", "Column \"%s\" is missing."}
+	csvOutOfScope   = csvText{"Dòng này tạo ra bản ghi nằm ngoài phạm vi bạn được xem.", "This row would create a record outside what you may see."}
+	csvFailed       = csvText{"Chưa nhập dòng nào: %d dòng có lỗi. Sửa tệp rồi tải lên lại.", "Nothing was imported: %d rows have errors. Fix the file and upload it again."}
+	csvImportedText = csvText{"Đã nhập %d %s", "Imported %d %s"}
+)

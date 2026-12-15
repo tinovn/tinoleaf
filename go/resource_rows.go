@@ -41,6 +41,25 @@ func (c *compiledResource[M, U]) rows(r *web.Request, p *Panel[U], user *U) *web
 
 // rowsIn answers a page of the rows of table, narrowed by narrow when given (a relation's children).
 func (c *compiledResource[M, U]) rowsIn(r *web.Request, p *Panel[U], user *U, table *compiledTable, narrow func(*model.Builder[M]) *model.Builder[M]) *web.Response {
+	builder, err := c.listQuery(r, p, user, table, narrow)
+	if err != nil {
+		return web.Fail(err)
+	}
+	page, err := builder.Paginate(r, r.Page(pageSize(r.URL.Query().Get("per_page"), table.schema.PerPage)))
+	if err != nil {
+		return web.Fail(err)
+	}
+	projected, err := c.project(r, p, user, table.columns, page.Items())
+	if err != nil {
+		return web.Fail(err)
+	}
+	i := 0
+	return web.JSON(page.Map(func(M) schema.Row { i++; return projected[i-1] }))
+}
+
+// listQuery is Query(user) narrowed by the request's trash state, search and filters on table, in the
+// order it asks for: what _rows pages through and _export writes out.
+func (c *compiledResource[M, U]) listQuery(r *web.Request, p *Panel[U], user *U, table *compiledTable, narrow func(*model.Builder[M]) *model.Builder[M]) (*model.Builder[M], error) {
 	params := r.URL.Query()
 	qualified := func(col column) string { return c.m.model.Table + "." + col.Name }
 	var invalid validation.Errors
@@ -73,7 +92,7 @@ func (c *compiledResource[M, U]) rowsIn(r *web.Request, p *Panel[U], user *U, ta
 		}
 		var err error
 		if builder, err = search(r, builder, c.m.model.Table, searchable, q); err != nil {
-			return web.Fail(err)
+			return nil, err
 		}
 	}
 
@@ -127,23 +146,13 @@ func (c *compiledResource[M, U]) rowsIn(r *web.Request, p *Panel[U], user *U, ta
 		direction = db.Desc
 	}
 	if len(invalid) > 0 {
-		return web.Fail(&web.InputError{Fields: invalid})
+		return nil, &web.InputError{Fields: invalid}
 	}
 	builder = builder.OrderByDirection(qualified(sort), direction)
 	if sort.Name != c.m.model.Key.Name {
 		builder = builder.OrderByDirection(qualified(c.m.model.Key), direction)
 	}
-
-	page, err := builder.Paginate(r, r.Page(pageSize(params.Get("per_page"), table.schema.PerPage)))
-	if err != nil {
-		return web.Fail(err)
-	}
-	projected, err := c.project(r, p, user, table.columns, page.Items())
-	if err != nil {
-		return web.Fail(err)
-	}
-	i := 0
-	return web.JSON(page.Map(func(M) schema.Row { i++; return projected[i-1] }))
+	return builder, nil
 }
 
 // filterParams returns the filter[name] parameters by name.

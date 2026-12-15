@@ -54,6 +54,9 @@ func (p *Panel[U]) register(app *laravel.Registrar) error {
 						data.Get("/_options/{resource}/{name}", p.optionsOf).Name(name + "options")
 						data.Get("/_widgets/{id}", p.widgetData).Name(name + "widgets")
 						data.Get("/_search", p.globalSearch).Name(name + "search")
+						data.Get("/_export/{resource}", p.exportCSV).Name(name + "export")
+						data.Get("/_import/{resource}/template", p.importTemplate).Name(name + "import.template")
+						data.Post("/_import/{resource}", p.importCSV).Name(name + "import")
 						// On a child's route the child's key is {key}, as on its own _records route, so an Ignore(key)
 						// rule of the child's input leaves the child itself out.
 						relations := "/_relations/{resource}/{parent}/{relation}"

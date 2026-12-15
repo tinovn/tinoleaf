@@ -54,6 +54,9 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 				return web.Fail(err)
 			}
 			table.HeaderActions = headerActions
+			if table.CSVExport, table.CSVImport, err = res.csvOffers(r, user); err != nil {
+				return web.Fail(err)
+			}
 			page.Page = schema.PageMeta{Kind: schema.PageKindList, Title: m.pluralLabel, Resource: m.schemaMeta(), Can: schema.Can{
 				Create: canCreate && m.form != nil && m.creates,
 				Update: slices.Contains(table.Actions, schema.RowAction{Type: schema.RowActionEdit}),
