@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::action::{BulkAction, CustomAction, RowAction};
 use super::common::{Breakpoint, Choice, Color, is_false};
+use super::csv::{CsvExportSpec, CsvImportSpec};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Column {
@@ -145,4 +146,10 @@ pub struct Table {
     /// Whether the resource supports soft deletes (`deleted_at`).
     #[serde(default, skip_serializing_if = "is_false")]
     pub soft_deletes: bool,
+    /// CSV export configuration when the user may export.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub csv_export: Option<CsvExportSpec>,
+    /// CSV import configuration when the user may import and create.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub csv_import: Option<CsvImportSpec>,
 }

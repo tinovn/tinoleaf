@@ -158,6 +158,8 @@ impl<M: Model> Table<M> {
             per_page: self.per_page,
             empty_state: self.empty_state,
             soft_deletes: false,
+            csv_export: None,
+            csv_import: None,
         };
         TableSpec {
             schema,

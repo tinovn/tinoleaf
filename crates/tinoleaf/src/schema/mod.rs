@@ -7,22 +7,28 @@
 
 mod action;
 mod common;
+mod csv;
 mod form;
 mod infolist;
 mod page;
+mod relation;
 mod response;
+mod search;
 mod table;
 mod widget;
 
 pub use action::{ActionConfirm, ActionConfirmKind, BulkAction, CustomAction, RowAction};
 pub use common::{Breakpoint, Choice, ChoiceWithDescription, Color, Icon, Locale};
+pub use csv::{CsvExportSpec, CsvImportColumn, CsvImportFailed, CsvImportResult, CsvImportRowError, CsvImportSpec};
 pub use form::{Field, FieldKind, FieldSpan, Fieldset, Form, FormTab, Section, SectionItem, TextInputType};
 pub use infolist::{Entry, EntryKind, EntrySpan, Infolist, InfolistSection};
 pub use page::{Boot, Brand, Can, DemoLogin, NavGroup, NavItem, Page, PageKind, PageMeta, PanelInfo, ResourceMeta};
+pub use relation::{AttachRequest, DetachRequest, RelationCan, RelationKind, RelationManager};
 pub use response::{
     ActionRequest, ActionResult, BulkActionRequest, ErrorBody, InfolistRecord, LoginRequest, Me, Notification,
     NotificationStatus, Options, Record, RecordInput, Row, RowCan, Rows, Saved, ValidationError,
 };
+pub use search::{GlobalSearchConfig, GlobalSearchHit, GlobalSearchResponse};
 pub use table::{
     BadgeOption, Column, ColumnKind, DateFormat, EmptyState, Filter, FilterDisplay, FilterKind, Sort, SortDirection,
     Table,
