@@ -28,6 +28,7 @@ func Panel() *tinoleaf.Panel[models.User] {
 		Resource(products).
 		Resource(resources.Categories()).
 		Widget(Numbers(orders, customers, products)).
+		Widget(RevenueChart(orders)).
 		Widget(LatestOrders(orders))
 }
 

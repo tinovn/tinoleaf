@@ -11,6 +11,9 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
+	tinoleaf "github.com/tinovn/tinoleaf/go"
+	shopadmin "github.com/tinovn/tinoleaf/go/examples/shop/admin"
+	"github.com/tinovn/tinoleaf/go/examples/shop/admin/resources"
 	"github.com/tinovn/tinoleaf/go/examples/shop/models"
 	"github.com/tinovn/tinoleaf/go/examples/shop/tests"
 )
@@ -161,5 +164,100 @@ func TestTheMenuCountsWaitingOrders(t *testing.T) {
 	}
 	if n := len(groups); n < 2 || groups[n-2] != "Bán hàng" || groups[n-1] != "Hàng hoá" {
 		t.Errorf("menu groups %v", groups)
+	}
+}
+
+func TestTheRevenueChartBucketsPaidOrdersInVietnamTimezone(t *testing.T) {
+	c := tests.New(t)
+	c.TravelTo(vn(12, 15, 10, 0))
+
+	// Boundary orders around local midnight (Asia/Ho_Chi_Minh = UTC+7):
+	// 23:30 on 8 Dec is before the 7d window [09/12 00:00, 16/12 00:00), but inside 14d (and previous 7d window).
+	order(t, c, "2001", 400_000, models.OrderStatusPaid, vn(12, 8, 23, 30))
+	// 00:30 on 9 Dec is 17:30 UTC on 8 Dec, yet belongs to 09/12 in Vietnam time.
+	order(t, c, "2002", 250_000, models.OrderStatusPaid, vn(12, 9, 0, 30))
+	// 23:30 on 14 Dec stays on 14/12.
+	order(t, c, "2003", 600_000, models.OrderStatusPaid, vn(12, 14, 23, 30))
+	// 00:30 on 15 Dec is 17:30 UTC on 14 Dec, yet belongs to 15/12 in Vietnam time.
+	order(t, c, "2004", 350_000, models.OrderStatusPaid, vn(12, 15, 0, 30))
+	// Unpaid / non-paid orders must never be counted in daily revenue.
+	order(t, c, "2005", 999_000, models.OrderStatusNew, vn(12, 15, 1, 0))
+	order(t, c, "2006", 888_000, models.OrderStatusShip, vn(12, 15, 2, 0))
+	order(t, c, "2007", 777_000, models.OrderStatusCancel, vn(12, 14, 10, 0))
+	order(t, c, "2008", 666_000, models.OrderStatusRefund, vn(12, 14, 11, 0))
+
+	boss := admin(c)
+	chart := shopadmin.RevenueChart(resources.Orders())
+	ctx := tinoleaf.WidgetContext[models.User]{Context: c.Context(), User: &boss, Timezone: vietnam}
+
+	// 7d window: [09/12, 15/12] -> 7 labels, total = 250k + 600k + 350k = 1.200.000 đ, prev 7d = 400k -> +200,0%.
+	data7d, err := chart.Data(ctx, "7d")
+	if err != nil {
+		t.Fatalf("Data 7d: %v", err)
+	}
+	wantLabels7d := []string{"09/12", "10/12", "11/12", "12/12", "13/12", "14/12", "15/12"}
+	if !slices.Equal(data7d.Labels, wantLabels7d) {
+		t.Fatalf("7d labels = %v, want %v", data7d.Labels, wantLabels7d)
+	}
+	if len(data7d.Series) != 1 || data7d.Series[0].Name != "Doanh thu" {
+		t.Fatalf("7d series = %+v", data7d.Series)
+	}
+	wantVals7d := []float64{250_000, 0, 0, 0, 0, 600_000, 350_000}
+	if !slices.Equal(data7d.Series[0].Values, wantVals7d) {
+		t.Fatalf("7d values = %v, want %v", data7d.Series[0].Values, wantVals7d)
+	}
+	if data7d.Summary != "1.200.000 đ" || data7d.Delta != "+200,0%" {
+		t.Fatalf("7d summary=%q delta=%q", data7d.Summary, data7d.Delta)
+	}
+
+	// Default (14d) includes 08/12 (400k) as well -> total = 1.600.000 đ.
+	data14d, err := chart.Data(ctx, "")
+	if err != nil {
+		t.Fatalf("Data 14d: %v", err)
+	}
+	if len(data14d.Labels) != 14 || data14d.Labels[0] != "02/12" || data14d.Labels[13] != "15/12" {
+		t.Fatalf("14d labels = %v", data14d.Labels)
+	}
+	at := func(label string) float64 {
+		idx := slices.Index(data14d.Labels, label)
+		if idx < 0 {
+			t.Fatalf("missing label %s", label)
+		}
+		return data14d.Series[0].Values[idx]
+	}
+	if at("08/12") != 400_000 || at("09/12") != 250_000 || at("14/12") != 600_000 || at("15/12") != 350_000 {
+		t.Fatalf("14d buckets = %v", data14d.Series[0].Values)
+	}
+	if data14d.Summary != "1.600.000 đ" {
+		t.Fatalf("14d summary = %q, want 1.600.000 đ", data14d.Summary)
+	}
+
+	// 30d returns 30 daily labels.
+	data30d, err := chart.Data(ctx, "30d")
+	if err != nil {
+		t.Fatalf("Data 30d: %v", err)
+	}
+	if len(data30d.Labels) != 30 {
+		t.Fatalf("30d labels len = %d, want 30", len(data30d.Labels))
+	}
+
+	// Dashboard schema layout: stats (full), revenue-chart (main), don-moi (side).
+	res := c.ActingAs(&boss).GetJSON("/admin/_schema?page=").AssertOK()
+	assertSchema(t, "Page", res)
+	var page struct {
+		Widgets []struct {
+			Type string `json:"type"`
+			ID   string `json:"id"`
+			Span string `json:"span"`
+		} `json:"widgets"`
+	}
+	if err := json.Unmarshal([]byte(res.Body), &page, json.RejectUnknownMembers(false)); err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Widgets) != 3 ||
+		page.Widgets[0].ID != "so-lieu" || page.Widgets[0].Span != "full" ||
+		page.Widgets[1].ID != "revenue-chart" || page.Widgets[1].Type != "chart" || page.Widgets[1].Span != "main" ||
+		page.Widgets[2].ID != "don-moi" || page.Widgets[2].Span != "side" {
+		t.Fatalf("dashboard widgets = %+v", page.Widgets)
 	}
 }
