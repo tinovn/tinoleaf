@@ -7,7 +7,7 @@
 //! - `updated_at`: app tự đặt
 
 use laravel::db::Builder;
-use laravel::model::{create, update};
+use laravel::model::{Column, create, update};
 use laravel::validation::Sometimes;
 use tinoleaf::prelude::*;
 
@@ -115,6 +115,14 @@ impl Resource for CustomerResource {
                     .aside()
                     .entry(DateEntry::make(Customer::created_at).label("Ngày tạo")),
             )
+    }
+
+    fn globally_searchable_columns() -> &'static [Column<Customer, String>] {
+        &[Customer::name, Customer::email]
+    }
+
+    fn global_search_subtitle(record: &Customer) -> Option<String> {
+        Some(record.email.clone())
     }
 
     fn query(_user: &User) -> Builder<Customer> {

@@ -160,6 +160,14 @@ impl Resource for ProductResource {
     }
     // docs:end
 
+    fn globally_searchable_columns() -> &'static [Column<Product, String>] {
+        &[Product::name, Product::sku]
+    }
+
+    fn global_search_subtitle(record: &Product) -> Option<String> {
+        Some(format!("Mã {}", record.sku))
+    }
+
     // docs:start product-access
     fn query(_user: &User) -> Builder<Product> {
         // Mọi sản phẩm, cho ai qua được ProductPolicy.

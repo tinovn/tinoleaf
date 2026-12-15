@@ -4,7 +4,7 @@
 //! Không đưa vào bảng, form và input: `id`, `created_at`, `updated_at` (app tự đặt).
 
 use laravel::db::Builder;
-use laravel::model::{create, update};
+use laravel::model::{Column, create, update};
 use laravel::time::Timestamp;
 use laravel::validation::Sometimes;
 use tinoleaf::prelude::*;
@@ -240,6 +240,19 @@ impl Resource for OrderResource {
             )
     }
     // docs:end
+
+    fn globally_searchable_columns() -> &'static [Column<Order, String>] {
+        &[Order::code]
+    }
+
+    fn global_search_subtitle(record: &Order) -> Option<String> {
+        // Nhãn trạng thái, như cột Trạng thái của bảng.
+        let value = serde_json::to_value(record.status).ok()?;
+        STATUSES
+            .iter()
+            .find(|(stored, _, _)| value.as_str() == Some(*stored))
+            .map(|(_, label, _)| (*label).to_owned())
+    }
 
     fn query(_user: &User) -> Builder<Order> {
         // Mọi đơn, cho ai qua được OrderPolicy.
