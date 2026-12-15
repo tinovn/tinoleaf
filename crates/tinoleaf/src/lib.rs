@@ -38,7 +38,7 @@ pub use field::{
     Select, TagsInput, TextInput, Textarea, Toggle, Untyped,
 };
 pub use filter::{SelectFilter, TableFilter, TernaryFilter};
-pub use form::{Form, Section};
+pub use form::{Fieldset, Form, Section, Tab, Tabs};
 pub use infolist::{Infolist, InfolistSection};
 pub use panel::Panel;
 pub use panel_check::PanelError;
@@ -57,9 +57,9 @@ pub mod prelude {
     pub use crate::{
         Action, ActionContext, ActionField, ActionOutcome, BadgeColumn, BadgeEntry, BooleanEntry, BulkCustomAction,
         BulkDeleteAction, CheckboxList, DateColumn, DateEntry, DatePicker, DateTimePicker, DeleteAction, EditAction,
-        Form, HeaderAction, Infolist, InfolistSection, MoneyColumn, MoneyEntry, MoneyInput, MultiSelect, NoInput,
-        NumberColumn, NumberEntry, NumberInput, Panel, Radio, Resource, ResourceAction, Section, Select, SelectFilter,
-        Stat, StatValue, StatsWidget, Table, TableWidget, TagsInput, TernaryFilter, TextColumn, TextEntry, TextInput,
-        Textarea, Toggle, ToggleColumn, TypedInput, ViewAction, WidgetContext,
+        Fieldset, Form, HeaderAction, Infolist, InfolistSection, MoneyColumn, MoneyEntry, MoneyInput, MultiSelect,
+        NoInput, NumberColumn, NumberEntry, NumberInput, Panel, Radio, Resource, ResourceAction, Section, Select,
+        SelectFilter, Stat, StatValue, StatsWidget, Tab, Table, TableWidget, Tabs, TagsInput, TernaryFilter,
+        TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn, TypedInput, ViewAction, WidgetContext,
     };
 }

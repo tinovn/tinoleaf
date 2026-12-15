@@ -7,8 +7,9 @@ use std::fmt;
 use crate::action::{ActionCheckInfo, ActionSlot};
 use crate::column::Relation;
 use crate::field::FieldSpec;
+use crate::form::FormSpec;
 use crate::panel::Panel;
-use crate::schema::{CustomAction, FieldKind, RowAction};
+use crate::schema::{CustomAction, FieldKind, FieldSpan, RowAction, Section as SchemaSection, SectionItem};
 use crate::value::MAX_ARRAY_ITEMS;
 
 /// Why a panel cannot boot.
@@ -102,11 +103,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 ));
             }
             let form = resource.form();
-            if let Some(columns) = form.schema.columns
-                && !(1..=2).contains(&columns)
-            {
-                return fail(format!("`{slug}` form: columns({columns}) must be 1 or 2."));
-            }
+            check_form(slug, &form).or_else(fail)?;
             let infolist = resource.infolist();
             if let Some(columns) = infolist.schema.columns
                 && !(1..=3).contains(&columns)
@@ -131,9 +128,6 @@ impl<U: Send + Sync + 'static> Panel<U> {
                     "`{slug}` table uses `ViewAction`, but the resource has no infolist. Implement `fn infolist` \
                      with at least one entry."
                 ));
-            }
-            for field in &form.fields {
-                check_field(slug, field).or_else(fail)?;
             }
             for column in &table.columns {
                 if column.schema.searchable && !crate::search::sql::plain_identifier(column.source) {
@@ -193,8 +187,100 @@ impl<U: Send + Sync + 'static> Panel<U> {
     }
 }
 
+fn check_form(slug: &str, form: &FormSpec) -> Result<(), String> {
+    if let Some(columns) = form.schema.columns
+        && !(1..=4).contains(&columns)
+    {
+        return Err(format!("`{slug}` form: columns({columns}) must be 1, 2, 3 or 4."));
+    }
+    if !form.schema.sections.is_empty() && !form.schema.tabs.is_empty() {
+        return Err(format!(
+            "`{slug}` form: cannot mix top-level sections/fields with `tabs(..)`. Put every section inside a `Tab`."
+        ));
+    }
+    for (index, section) in form.schema.sections.iter().enumerate() {
+        check_form_section(slug, &format!("section {}", index + 1), section)?;
+    }
+    let mut tab_ids = HashSet::new();
+    for tab in &form.schema.tabs {
+        if !valid_slug(&tab.id) {
+            return Err(format!(
+                "`{slug}` form: tab id `{}` must use lowercase letters, digits and `-`.",
+                tab.id
+            ));
+        }
+        if !tab_ids.insert(tab.id.as_str()) {
+            return Err(format!("`{slug}` form: two tabs use the id `{}`.", tab.id));
+        }
+        if tab.label.trim().is_empty() {
+            return Err(format!("`{slug}` form: tab `{}` label cannot be empty.", tab.id));
+        }
+        if tab.sections.is_empty() {
+            return Err(format!("`{slug}` form: tab `{}` has no section.", tab.id));
+        }
+        for (index, section) in tab.sections.iter().enumerate() {
+            check_form_section(slug, &format!("tab `{}` section {}", tab.id, index + 1), section)?;
+        }
+    }
+    let mut seen_fields = HashSet::new();
+    for field in &form.fields {
+        let name = field.schema.name.as_str();
+        if !seen_fields.insert(name) {
+            return Err(format!("`{slug}` form: duplicate field `{name}`."));
+        }
+        check_field(slug, field)?;
+    }
+    Ok(())
+}
+
+fn check_form_section(slug: &str, where_sec: &str, section: &SchemaSection) -> Result<(), String> {
+    if let Some(columns) = section.columns
+        && !(1..=4).contains(&columns)
+    {
+        return Err(format!(
+            "`{slug}` form: {where_sec} columns({columns}) must be 1, 2, 3 or 4."
+        ));
+    }
+    if section.fields.is_empty() && section.items.is_empty() {
+        return Err(format!("`{slug}` form: {where_sec} has no field."));
+    }
+    for (index, item) in section.items.iter().enumerate() {
+        let SectionItem::Fieldset(fieldset) = item else {
+            continue;
+        };
+        if fieldset.title.trim().is_empty() {
+            return Err(format!(
+                "`{slug}` form: {where_sec} fieldset {} title cannot be empty.",
+                index + 1
+            ));
+        }
+        if let Some(columns) = fieldset.columns
+            && !(1..=4).contains(&columns)
+        {
+            return Err(format!(
+                "`{slug}` form: {where_sec} fieldset `{}` columns({columns}) must be 1, 2, 3 or 4.",
+                fieldset.title
+            ));
+        }
+        if fieldset.fields.is_empty() {
+            return Err(format!(
+                "`{slug}` form: {where_sec} fieldset `{}` has no field.",
+                fieldset.title
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn check_field(slug: &str, field: &FieldSpec) -> Result<(), String> {
     let name = &field.schema.name;
+    if let Some(FieldSpan::Columns(cols)) = field.schema.span
+        && !(1..=4).contains(&cols)
+    {
+        return Err(format!(
+            "`{slug}` form: field `{name}` column_span({cols}) must be 1, 2, 3 or 4."
+        ));
+    }
     // Reading and saving a join table is not wired yet: an edit form would start empty and a save could
     // clear the links. Refuse it at boot until relation managers (0.2 phase 05).
     if field.many_to_many_method.is_some() {
@@ -362,6 +448,13 @@ fn check_actions(
             }
             if !field_names.insert(field_name) {
                 return Err(format!("{where_label}: duplicate dialog field `{field_name}`."));
+            }
+            if let Some(FieldSpan::Columns(cols)) = field.schema.span
+                && !(1..=4).contains(&cols)
+            {
+                return Err(format!(
+                    "{where_label}: dialog field `{field_name}` column_span({cols}) must be 1, 2, 3 or 4."
+                ));
             }
             if let Some(relation) = &field.relation {
                 check_relation(&format!("{slug} action `{name}`"), relation, models)?;
