@@ -11,7 +11,7 @@ pub(crate) mod records;
 pub(crate) mod rows;
 mod schema_page;
 mod shell;
-mod support;
+pub(crate) mod support;
 pub(crate) mod trash;
 mod widgets;
 

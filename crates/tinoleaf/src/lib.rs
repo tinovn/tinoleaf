@@ -15,6 +15,7 @@ mod form;
 mod http;
 mod i18n;
 mod infolist;
+mod join;
 mod label;
 mod panel;
 mod panel_check;

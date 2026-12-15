@@ -306,15 +306,6 @@ fn check_field(slug: &str, field: &FieldSpec) -> Result<(), String> {
             "`{slug}` form: field `{name}` column_span({cols}) must be 1, 2, 3 or 4."
         ));
     }
-    // Reading and saving a join table is not wired yet: an edit form would start empty and a save could
-    // clear the links. Refuse it at boot until relation managers (0.2 phase 05).
-    if field.many_to_many_method.is_some() {
-        return Err(format!(
-            "`{slug}` form: `MultiSelect::belongs_to_many(\"{name}\", ..)` is not supported yet (the join table is \
-             read and saved with relation managers in a later 0.2 release). Use `MultiSelect::make` on a JSON \
-             list column, with `.relationship(..)` for related keys."
-        ));
-    }
     match &field.schema.kind {
         FieldKind::MultiSelect {
             options,
@@ -483,6 +474,13 @@ fn check_actions(
             }
             if let Some(relation) = &field.relation {
                 check_relation(&format!("{slug} action `{name}`"), relation, models)?;
+            }
+            // A dialog has no record to join to: its values go to the action's handler.
+            if field.join.is_some() {
+                return Err(format!(
+                    "{where_label}: dialog field `{field_name}` uses `MultiSelect::belongs_to_many`, which only works \
+                     in the resource form, where the record is saved. A dialog's values go to the action's handler."
+                ));
             }
         }
 

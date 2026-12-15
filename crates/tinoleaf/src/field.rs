@@ -23,13 +23,13 @@ pub use tags::TagsInput;
 pub use textarea::Textarea;
 pub use toggle::Toggle;
 
-use std::any::TypeId;
 use std::marker::PhantomData;
 
 use laravel::model::{Column, Model};
 use serde_json::Value;
 
 use crate::column::Relation;
+use crate::join::Join;
 use crate::label::default_label;
 use crate::schema::{self, FieldKind, FieldSpan, TextInputType};
 use crate::value::TextValue;
@@ -44,9 +44,9 @@ pub(crate) struct FieldSpec {
     pub(crate) schema: schema::Field,
     /// Choices of a relationship `select` or `multi_select` come from this relation, through the related resource.
     pub(crate) relation: Option<Relation>,
-    /// `TypeId` of the `#[belongs_to_many]` relation method passed to `MultiSelect::belongs_to_many`;
-    /// `Panel::check` refuses such a field until the join table is read and saved (relation managers).
-    pub(crate) many_to_many_method: Option<TypeId>,
+    /// The join table of a `MultiSelect::belongs_to_many` field: the field is not a column, its keys are
+    /// read from and saved to the join table, within the related resource's `query(user)`.
+    pub(crate) join: Option<Join>,
 }
 
 /// A field of a form of model `M`, as [`Section::field`](crate::Section::field) takes it. Every field
@@ -122,7 +122,7 @@ impl FieldBase {
                 kind,
             },
             relation,
-            many_to_many_method: None,
+            join: None,
         }
     }
 }
