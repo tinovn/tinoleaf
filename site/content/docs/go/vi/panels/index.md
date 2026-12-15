@@ -25,9 +25,19 @@ Một `*tinoleaf.Panel[U]` định nghĩa một khu quản trị hoàn chỉnh g
 | `.LoginGuard(fn)` | `nil` (`true`) | Hàm `func(user *U) bool` kiểm trạng thái tài khoản lúc đăng nhập và trên mọi request |
 | `.NavigationGroup("...")` | Không nhóm | Mở một nhóm menu có tiêu đề; các `.Resource(..)` phía sau thuộc nhóm này |
 | `.Resource(r)` | — | Đăng ký một `*Resource[M, U]` theo thứ tự xuất hiện trên menu |
-| `.Widget(w)` | — | Thêm `*StatsWidget[U]` hoặc `*TableWidget[M, U]` lên trang tổng quan |
+| `.Widget(w)` | — | Thêm `*StatsWidget[U]`, `*ChartWidget[U]` hoặc `*TableWidget[M, U]` lên trang tổng quan |
+| `.GlobalSearchPlaceholder("...")` | Mặc định theo ngôn ngữ | Chữ gợi ý hiển thị trong ô tìm kiếm toàn panel (`⌘K`) trên `Topbar` |
+
+## Thông báo kiểm dữ liệu {#thong-bao-kiem-du-lieu}
+
+Khi panel đặt `.Locale(tinoleaf.Vi)` (mặc định), Tinoleaf tự dịch các câu lỗi kiểm dữ liệu mặc định tiếng Anh của `go.laravel.com/validation` sang tiếng Việt trên mọi phản hồi `422` của các đường dữ liệu panel (`_records`, `_action` và các endpoint dữ liệu khác), đồng thời thay tên trường bằng nhãn đã khai báo trên form hoặc hộp thoại thao tác (khoá lồng nhau như `items.0.name` dùng nhãn của trường gốc `items`).
+
+- Đặt `.Locale(tinoleaf.En)` thì câu mặc định tiếng Anh của framework được giữ nguyên.
+- Câu thông báo riêng gắn bằng `.Message("...")` trên quy tắc và các thông báo do Tinoleaf tự viết luôn giữ nguyên.
+- Các đường đăng nhập và đăng xuất (`_login`, `_logout`) dùng bộ thông báo riêng, không đi qua lớp dịch này.
 
 :::cards
+- navigation/global-search | Tìm kiếm toàn panel (⌘K) | Khai báo cột tìm toàn cục trên Resource và tuỳ chỉnh chữ gợi ý trên `Topbar`.
 - panels/boot-checks | Kiểm tra lúc khởi động | Xem toàn bộ quy tắc mà `tinoleaf.New` rà soát khi khởi tạo `laravel.New`.
 - production | Triển khai production | Chạy panel Go dưới đường dẫn con với `AssetPrefix`, `SESSION_PATH` và nginx.
 :::

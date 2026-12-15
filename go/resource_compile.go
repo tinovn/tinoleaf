@@ -38,9 +38,24 @@ type resourceRuntime[U auth.Authenticatable] interface {
 	bulkDelete(r *web.Request, p *Panel[U], user *U) *web.Response
 	// customAction answers POST _action/{resource}/{action} for a custom action of the resource.
 	customAction(r *web.Request, p *Panel[U], user *U, name string) *web.Response
+	// actionFields returns the dialog fields of custom action name, or nil when name is not a custom action.
+	actionFields(name string) []compiledField
 	trashAction(r *web.Request, p *Panel[U], user *U, name string) *web.Response
 	options(r *web.Request, p *Panel[U], user *U, name string) *web.Response
 	choices(r *web.Request, user *U, title column, q string) ([]schema.Choice, error)
+	// globalSearch answers one resource's part of GET _search: its records matching q, as hits.
+	globalSearch(r *web.Request, path string, user *U, q string) ([]schema.GlobalSearchHit, error)
+	// relation answers one _relations request on the relation name of record key: the parent's checks,
+	// then relationChild of the child resource.
+	relation(r *web.Request, p *Panel[U], user *U, key, name string, op relationOp) *web.Response
+	// relationChild answers the child side of a _relations request once the parent passed its checks.
+	relationChild(r *web.Request, p *Panel[U], user *U, rel *compiledRelationManager, op relationOp) *web.Response
+	// exportCSV, importTemplate and importCSV answer _export and _import (http_csv.go).
+	exportCSV(r *web.Request, p *Panel[U], user *U) *web.Response
+	importTemplate(r *web.Request, user *U) *web.Response
+	importCSV(r *web.Request, p *Panel[U], user *U) *web.Response
+	// csvOffers is the CSV export and import of the list page, each only when user may use it.
+	csvOffers(ctx context.Context, user *U) (*schema.CSVExportSpec, *schema.CSVImportSpec, error)
 }
 
 // resourceMeta is what the panel knows of a resource without its model type.
@@ -53,7 +68,9 @@ type resourceMeta struct {
 	form                     *compiledForm     // nil: no create or edit page
 	infolist                 *compiledInfolist // nil: no view page
 	softDelete               *column           // nil: hard delete
+	globalSearchColumns      []column
 	pageHeaderActions        []*compiledAction
+	relations                []*compiledRelationManager
 	creates, updates         bool // the resource has a Create, an Update
 }
 
@@ -64,6 +81,17 @@ type compiledResource[M any, U auth.Authenticatable] struct {
 }
 
 func (c *compiledResource[M, U]) meta() *resourceMeta { return &c.m }
+
+func (m *resourceMeta) globalSearchColumnNames() []string {
+	if len(m.globalSearchColumns) == 0 {
+		return nil
+	}
+	names := make([]string, len(m.globalSearchColumns))
+	for i, c := range m.globalSearchColumns {
+		names[i] = c.Name
+	}
+	return names
+}
 
 func (r *Resource[M, U]) compile(p *Panel[U]) (resourceRuntime[U], error) {
 	where := fmt.Sprintf("resource `%s`", r.Slug)
@@ -151,7 +179,59 @@ func (r *Resource[M, U]) compile(p *Panel[U]) (resourceRuntime[U], error) {
 			return nil, err
 		}
 	}
+	if r.GlobalSearchColumns != nil {
+		cols, err := compileGlobalSearchColumns(where, reflect.ValueOf(proto), r.GlobalSearchColumns(proto))
+		if err != nil {
+			return nil, err
+		}
+		c.m.globalSearchColumns = cols
+	}
+	if len(r.Relations) > 0 {
+		for _, rel := range r.Relations {
+			if rel == nil {
+				return nil, fmt.Errorf("%s: nil relation manager in Relations. Remove the nil entry or pass NewHasMany/NewBelongsToMany.", where)
+			}
+			compiled, err := rel.compileRelation(where)
+			if err != nil {
+				return nil, err
+			}
+			c.m.relations = append(c.m.relations, compiled)
+		}
+	}
 	return c, nil
+}
+
+func compileGlobalSearchColumns(where string, proto reflect.Value, ptrs []any) ([]column, error) {
+	if len(ptrs) == 0 {
+		return nil, nil
+	}
+	modelType := proto.Elem().Type()
+	cols := make([]column, 0, len(ptrs))
+	for i, ptr := range ptrs {
+		if ptr == nil {
+			return nil, fmt.Errorf("%s global search column %d: nil pointer. Pass a pointer to a string field of %s such as &p.Name, or remove it from GlobalSearchColumns.", where, i+1, modelType)
+		}
+		rv := reflect.ValueOf(ptr)
+		if rv.Kind() != reflect.Pointer || rv.IsNil() {
+			return nil, fmt.Errorf("%s global search column %d: expected a pointer to a string field of %s such as &p.Name, got %T. Fix GlobalSearchColumns.", where, i+1, modelType, ptr)
+		}
+		col, err := (fieldRef{ptr: rv}).resolve(proto)
+		if err != nil {
+			return nil, fmt.Errorf("%s global search: %w", where, err)
+		}
+		if !isStringColumnType(col.Type) {
+			return nil, fmt.Errorf("%s global search: column `%s` (%s) must be a string column (string or *string). Remove it from GlobalSearchColumns.", where, col.Name, col.Type)
+		}
+		cols = append(cols, col)
+	}
+	return cols, nil
+}
+
+func isStringColumnType(t reflect.Type) bool {
+	if t.Kind() == reflect.String {
+		return true
+	}
+	return t.Kind() == reflect.Pointer && t.Elem().Kind() == reflect.String
 }
 
 // checkRelationInputs: a relationship's value is checked against the related resource under the form

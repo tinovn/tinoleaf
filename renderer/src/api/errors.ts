@@ -1,5 +1,7 @@
 // Errors of the API layer, one kind per way the interface reacts (http-contract.md §6). The server's `message`
 // of 401/403/404/429/500 and the overall `message` of 422 are never kept: the renderer has its own text.
+import type { CsvImportRowError } from "../schema";
+
 export type ApiErrorKind =
   /** 401, or the session ended while refreshing after a CSRF error. The router goes to /login. */
   | "unauthenticated"
@@ -8,7 +10,9 @@ export type ApiErrorKind =
   | "not-found"
   /** 409: server conflict (for example a foreign-key restriction on permanent delete). */
   | "conflict"
-  /** 422: `fieldErrors` maps a field name (dotted when nested) to its messages. */
+  /** 413: uploaded file exceeds the server's max_kb limit (for example CSV import). */
+  | "payload-too-large"
+  /** 422: `fieldErrors` maps a field name (dotted when nested) to its messages, or `rowErrors` for CSV import. */
   | "validation"
   /** 429: `retryAfter` in seconds when the server sent Retry-After. */
   | "throttled"
@@ -31,6 +35,8 @@ export class ApiError extends Error {
   readonly kind: ApiErrorKind;
   readonly status: number | undefined;
   readonly fieldErrors: FieldErrors;
+  readonly rowErrors: readonly CsvImportRowError[];
+  readonly totalErrors: number | undefined;
   readonly detail: string | undefined;
   readonly retryAfter: number | undefined;
   readonly schemaVersion: unknown;
@@ -40,6 +46,8 @@ export class ApiError extends Error {
     init: {
       status?: number;
       fieldErrors?: FieldErrors;
+      rowErrors?: readonly CsvImportRowError[];
+      totalErrors?: number;
       detail?: string;
       retryAfter?: number;
       schemaVersion?: unknown;
@@ -51,6 +59,8 @@ export class ApiError extends Error {
     this.kind = kind;
     this.status = init.status;
     this.fieldErrors = init.fieldErrors ?? {};
+    this.rowErrors = init.rowErrors ?? [];
+    this.totalErrors = init.totalErrors;
     this.detail = init.detail;
     this.retryAfter = init.retryAfter;
     this.schemaVersion = init.schemaVersion;

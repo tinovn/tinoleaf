@@ -11,6 +11,7 @@ use laravel::model::{create, update};
 use laravel::validation::Sometimes;
 use tinoleaf::prelude::*;
 
+use super::ProductResource;
 use crate::models::{Category, Product, User};
 use crate::policies::CategoryPolicy;
 
@@ -107,6 +108,15 @@ impl Resource for CategoryResource {
         Ok(())
     }
     // docs:end
+
+    /// Sản phẩm của danh mục, xem ngay trên trang danh mục.
+    fn relations() -> Vec<RelationManager<Category, User>> {
+        vec![
+            RelationManager::has_many::<ProductResource>("products", Product::category_id)
+                .title("Sản phẩm trong danh mục")
+                .into(),
+        ]
+    }
 }
 
 /// Trường khi tạo: chỉ những trường này được ghi.

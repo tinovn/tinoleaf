@@ -3,7 +3,7 @@
 // renders a responsive card grid where each card draws a real non-image UI miniature of the component
 // (zero nested <button>/<input> elements inside <Link> for strict HTML5/ARIA compliance) and opens its showcase page.
 import { cx, fieldBox, FOCUS_RING, IconTile, StatusBadge, useTinoLink } from "@tino/ui";
-import { Calendar, Check, ChevronDown, Clock, Copy, Pencil, RotateCcw, Search, Trash2 } from "lucide-react";
+import { Calendar, Check, ChevronDown, Clock, Copy, Download, Pencil, RotateCcw, Search, Trash2, Upload } from "lucide-react";
 import {
   COMPONENT_GROUP_LABELS,
   componentDisplayName,
@@ -390,6 +390,26 @@ function MiniPreview({ kind, en }: { kind: DocShowcaseKind; en: boolean }) {
           </span>
         </div>
       );
+    case "action-export-csv":
+      return (
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-panel px-3 py-2 text-[12px]">
+          <span className="font-mono text-[11.5px] text-ink-2">don-hang.csv</span>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-ctl border border-line bg-panel-2 px-2.5 py-1 text-[11px] font-semibold text-ink">
+            <Download className="size-3" strokeWidth={2} />
+            {en ? "Export CSV" : "Xuất CSV"}
+          </span>
+        </div>
+      );
+    case "action-import-csv":
+      return (
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-line-2 bg-panel px-3 py-2 text-[12px]">
+          <span className="truncate font-mono text-[11.5px] text-ink-2">san-pham.csv</span>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-ctl bg-brand-100 px-2.5 py-1 text-[11px] font-semibold text-brand-ink">
+            <Upload className="size-3" strokeWidth={2} />
+            {en ? "Import CSV" : "Nhập CSV"}
+          </span>
+        </div>
+      );
     case "widget-stats":
       return (
         <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2">
@@ -429,6 +449,25 @@ function MiniPreview({ kind, en }: { kind: DocShowcaseKind; en: boolean }) {
             <span className="h-7 flex-1 rounded-t-[3px] bg-brand-200" />
             <span className="h-6 flex-1 rounded-t-[3px] bg-brand-200" />
             <span className="h-9 flex-1 rounded-t-[3px] bg-brand" />
+          </div>
+        </div>
+      );
+    case "relation-manager":
+      return (
+        <div className="space-y-1.5 rounded-lg border border-line bg-panel px-3 py-2">
+          <div className="flex items-center justify-between gap-2 border-b border-line pb-1.5">
+            <span className="text-[11.5px] font-semibold text-ink">
+              {en ? "Customer orders" : "Đơn hàng của khách"}
+            </span>
+            <span className="rounded-md bg-brand-100 px-2 py-0.5 text-[10.5px] font-semibold text-brand-ink">
+              {en ? "Create" : "Tạo đơn"}
+            </span>
+          </div>
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="font-mono text-ink-2">DH-10482</span>
+            <StatusBadge tone="ok" dot={false}>
+              {en ? "Paid" : "Đã thanh toán"}
+            </StatusBadge>
           </div>
         </div>
       );

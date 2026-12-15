@@ -4,9 +4,10 @@
 //! A write may only point a relationship at a record the user may list in the related resource, and must
 //! leave the record inside `query(user)`; otherwise nothing is written. On a resource with soft deletes a
 //! record in the trash still opens (flagged `_can.trashed`), but only one outside it is deleted, into the
-//! trash.
+//! trash. A `MultiSelect::belongs_to_many` field reads and saves its join table within the related
+//! resource's `query(user)`: joined records the user may not see stay joined and out of sight.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use laravel::auth::{Auth, Authenticatable};
 use laravel::container::Inject;
@@ -85,6 +86,15 @@ pub(crate) async fn record<R: Resource>(panel: &Panel<R::User>, user: &R::User, 
     let mut multi_labels = BTreeMap::new();
     for field in &form.fields {
         let name = field.schema.name.as_str();
+        if let Some(titles) = joined_titles::<R>(panel, user, field, &model).await? {
+            let keys = titles.iter().map(|(key, _)| Value::String(key.clone())).collect();
+            data.insert(name.to_owned(), Value::Array(keys));
+            let labels: BTreeMap<String, String> = titles.into_iter().filter_map(|(k, t)| Some((k, t?))).collect();
+            if !labels.is_empty() {
+                multi_labels.insert(name.to_owned(), labels);
+            }
+            continue;
+        }
         let mut value = fields.get(name).cloned().unwrap_or(Value::Null);
         if matches!(field.schema.kind, FieldKind::Select { .. }) && !value.is_null() {
             value = Value::String(text(&value));
@@ -123,6 +133,70 @@ pub(crate) async fn record<R: Resource>(panel: &Panel<R::User>, user: &R::User, 
     })
 }
 
+/// For a `MultiSelect::belongs_to_many` field: the records joined to `model` that the user may list in the
+/// related resource, in join order, each with its title (`None` when empty). `None` for any other field.
+async fn joined_titles<R: Resource>(
+    panel: &Panel<R::User>,
+    user: &R::User,
+    field: &FieldSpec,
+    model: &R::Model,
+) -> laravel::Result<Option<Vec<(String, Option<String>)>>> {
+    let (Some(join), Some(relation)) = (&field.join, &field.relation) else {
+        return Ok(None);
+    };
+    let Some(table) = join.table::<R::Model>() else {
+        return Ok(None);
+    };
+    let keys = table.keys(model).await?;
+    let found = related_titles(panel, user, relation, keys.clone()).await?;
+    let titles = keys
+        .into_iter()
+        .filter_map(|key| {
+            let title = found.get(&key)?;
+            let title = Some(text(title)).filter(|title| !title.is_empty());
+            Some((key, title))
+        })
+        .collect();
+    Ok(Some(titles))
+}
+
+/// Saves the join tables of the `MultiSelect::belongs_to_many` fields that `body` sends, inside the write's
+/// transaction. Every key sent was checked to be a record the user may list (`check_relations`); keys the
+/// user may see but the body leaves out are detached; keys the user may not see stay joined.
+pub(crate) async fn save_joins<R: Resource>(
+    panel: &Panel<R::User>,
+    user: &R::User,
+    fields: &[FieldSpec],
+    model: &R::Model,
+    body: &serde_json::Map<String, Value>,
+) -> laravel::Result<()> {
+    for field in fields {
+        let (Some(join), Some(relation), Some(value)) = (&field.join, &field.relation, body.get(&field.schema.name))
+        else {
+            continue;
+        };
+        let Some(table) = join.table::<R::Model>() else {
+            continue;
+        };
+        let wanted: BTreeSet<String> = match value {
+            Value::Null => BTreeSet::new(),
+            Value::Array(items) => items.iter().filter(|item| !item.is_null()).map(text).collect(),
+            other => BTreeSet::from([text(other)]),
+        };
+        let joined = table.keys(model).await?;
+        let visible = related_titles(panel, user, relation, joined.clone()).await?;
+        let detach = joined
+            .iter()
+            .filter(|key| visible.contains_key(*key) && !wanted.contains(*key))
+            .cloned()
+            .collect();
+        let attach = wanted.into_iter().filter(|key| !joined.contains(key)).collect();
+        table.detach(model, detach).await?;
+        table.attach(model, attach).await?;
+    }
+    Ok(())
+}
+
 /// Titles of the records of `R` whose keys are `keys`, among those the user may see outside the trash, by
 /// key.
 pub(crate) async fn titles<R: Resource>(
@@ -152,8 +226,11 @@ pub(crate) async fn store<R: Resource>(
     }
     let input: R::CreateInput = request.validate().await?;
     check_relations::<R>(panel, user, request).await?;
+    let body: serde_json::Map<String, Value> = request.json()?;
+    let fields = R::form(Form::new()).into_spec().fields;
     let key = transaction::<R::Model, _>(async move || {
         let model = R::create(input).await?;
+        save_joins::<R>(panel, user, &fields, &model, &body).await?;
         in_scope::<R>(user, &model).await
     })
     .await?;
@@ -172,8 +249,11 @@ pub(crate) async fn update<R: Resource>(
     }
     let input: R::UpdateInput = request.validate().await?;
     check_relations::<R>(panel, user, request).await?;
+    let body: serde_json::Map<String, Value> = request.json()?;
+    let fields = R::form(Form::new()).into_spec().fields;
     let key = transaction::<R::Model, _>(async move || {
         let model = R::update(model, input).await?;
+        save_joins::<R>(panel, user, &fields, &model, &body).await?;
         in_scope::<R>(user, &model).await
     })
     .await?;
@@ -224,7 +304,7 @@ pub(crate) async fn check_field_relations<U: Send + Sync + 'static>(
 
 /// The key of a record just written, still inside the user's `query(user)`: a write must not move a
 /// record out of the user's scope (an owner column changed, say). `403` rolls the write back.
-async fn in_scope<R: Resource>(user: &R::User, model: &R::Model) -> laravel::Result<String> {
+pub(crate) async fn in_scope<R: Resource>(user: &R::User, model: &R::Model) -> laravel::Result<String> {
     let (_, key) = fields_and_key(model, <R::Model as Model>::META.key.name())?;
     let parsed = parse_key::<<R::Model as Model>::Key>(&key).ok_or_else(forbidden)?;
     if R::query(user).find(parsed).await?.is_none() {

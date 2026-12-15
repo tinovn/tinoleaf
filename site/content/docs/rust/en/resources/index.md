@@ -51,9 +51,11 @@ No endpoint trusts the browser interface:
 - resources/list-page | List page | Row projection, relationship titles, sorting, pagination, and empty states.
 - resources/create-and-edit-pages | Create and edit pages | `CreateInput`, partial `PATCH` updates with `Sometimes<T>`, and custom `create`/`update`/`delete` logic.
 - resources/view-page | View page | Read-only `Infolist`, `ViewAction`, `_infolist` projection, and `can_view` enforcement.
+- resources/relation-managers | Relation managers | Declare `RelationManager::has_many` and `belongs_to_many` below edit and view pages.
 - resources/authorization | Authorization | All five policy methods, authorization-before-validation ordering, and per-row `_can` flags.
 - resources/scoping | Row scoping | Enforcing `query(user)` across reads, relationship options, bulk deletes, and write transactions.
 - resources/navigation-and-labels | Labels, URLs and menu badges | Slugs, canonical record keys, 48 two-layer icons, menu groups, and live `navigation_badge` counts.
+- navigation/global-search | Global search (⌘K) | Declare `globally_searchable_columns`, `global_search_subtitle`, and Topbar quick search.
 :::
 
 ## Trait reference {#trait-reference}
@@ -66,7 +68,10 @@ No endpoint trusts the browser interface:
 | `label()`, `plural_label()` | Functions | Singular and plural display names (for buttons, titles, and menu items) |
 | `table(..)`, `form(..)` | Functions | Declarative `Table<Self::Model>` and `Form<Self::Model>` builders |
 | `infolist(..)` | Optional fn | Declarative `Infolist<Self::Model>` for the read-only view page (empty by default) |
+| `globally_searchable_columns()` | Optional fn | String columns `&'static [Column<Self::Model, String>]` indexed by panel-wide `⌘K` global search (`&[]` by default) |
+| `global_search_subtitle(record)` | Optional fn | Secondary `Option<String>` line shown below the record title in `⌘K` hits (`None` by default) |
 | `query(user)` | Function | `Builder<Self::Model>` scoping every read and write for `user` |
 | `can_view_any`, `can_view`, `can_create`, `can_update`, `can_delete` | Functions | Required server-side authorization checks (no permissive defaults) |
 | `create`, `update`, `delete` | Async functions | Model persistence hooks preserving ORM events and timestamps |
 | `navigation_badge(user)` | Optional async fn | Optional live counter displayed beside the menu item (`Ok(None)` by default) |
+| `relations()` | Optional fn | `Vec<RelationManager<Self::Model, Self::User>>` rendered below edit and view pages (empty by default) |

@@ -49,7 +49,18 @@ Takes the choices from the records of another resource, shown by its title field
 tinoleaf.NewMultiSelect(&p.TagIDs).Relationship(func(t *models.Tag) *string { return &t.Name })
 ```
 
-A many-to-many relationship through a join table (`tinoleaf.NewMultiSelectRelation`) is not available in this release: the panel refuses it at startup. The join table will be read and saved together with relation managers.
+### `NewMultiSelectRelation` {#new-multi-select-relation}
+
+Chooses multiple records through a `belongs_to_many` relationship of the model: the field is not a column, its keys are read from and saved to the join table. The first argument is the name sent (such as `"tag_ids"`), the second the relationship name (`db.ColumnName` of the field tagged `model:"belongs_to_many"`, such as `Tags` → `"tags"`), the third the title field of the related model.
+
+```go check="NewMultiSelectRelation"
+tinoleaf.NewMultiSelectRelation("tag_ids", "tags", func(t *models.Tag) *string { return &t.Name }).Label("Tags")
+```
+
+- Opening the edit form: the value is the keys of the joined records the user may see in the related resource's `Query(ctx, user)`.
+- Saving: adds and removes only within that scope, in the record's transaction. Joined records the user may not see stay joined. A new key outside the scope is a `422` on the field and nothing is written.
+- A body without the field leaves the join table alone.
+- The panel refuses to start when the model has no `belongs_to_many` relationship of that name, when the relationship holds another model than the title field's, or when the field sits in an action dialog.
 
 ### `Option` and `Options` {#options}
 

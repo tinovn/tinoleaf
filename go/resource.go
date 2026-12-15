@@ -33,6 +33,12 @@ type Resource[M any, U auth.Authenticatable] struct {
 	Form func(p *M) *Form
 	// Infolist declares the read-only record view page; p as in Table. Nil: no view page.
 	Infolist func(p *M) *Infolist
+	// GlobalSearchColumns returns pointers to string fields of the prototype model p (such as &p.Code,
+	// &p.CustomerName) searched by panel-wide global search (⌘K). Nil or empty: excluded from global search.
+	GlobalSearchColumns func(p *M) []any
+	// GlobalSearchSubtitle returns an optional secondary line shown under the record title in global
+	// search results. Nil or returning "" omits the subtitle.
+	GlobalSearchSubtitle func(record *M) string
 
 	// Query returns the records user may see. Required.
 	Query func(ctx context.Context, user *U) *model.Builder[M]
@@ -69,6 +75,10 @@ type Resource[M any, U auth.Authenticatable] struct {
 
 	// NavigationBadge returns a number shown beside the menu item, such as orders waiting; nil for none.
 	NavigationBadge func(ctx context.Context, user *U) (int64, error)
+
+	// Relations declares related-records managers (has_many and belongs_to_many) shown below the edit
+	// and view pages of this resource.
+	Relations []RelationOf[M, U]
 }
 
 // Creator stores a record from the input of a create request. Build it with CreateWith.

@@ -29,6 +29,20 @@ func (c *compiledResource[M, U]) record(r *web.Request, p *Panel[U], user *U, ra
 	v := reflect.ValueOf(record).Elem()
 	out := schema.Record{Key: keyText(v.FieldByIndex(c.m.model.Key.Index)), Data: map[string]schema.FieldValue{}, Can: can}
 	for _, f := range c.m.form.fields {
+		if f.joinIndex != nil {
+			keys, labels, err := c.joinedTitles(r, p, user, record, f)
+			if err != nil {
+				return web.Fail(err)
+			}
+			out.Data[f.name] = schema.Strings(keys)
+			if len(labels) > 0 {
+				if out.MultiLabels == nil {
+					out.MultiLabels = map[string]map[string]string{}
+				}
+				out.MultiLabels[f.name] = labels
+			}
+			continue
+		}
 		fv := fieldValue(v.FieldByIndex(f.source.Index))
 		if value, ok := fv.AsScalar(); ok {
 			if _, isSelect := f.node.(schema.SelectField); isSelect && !value.IsNull() {
@@ -86,10 +100,17 @@ func (c *compiledResource[M, U]) store(r *web.Request, p *Panel[U], user *U) *we
 	if err := c.checkRelations(r, p, user); err != nil {
 		return web.Fail(err)
 	}
+	body, err := r.JSON[map[string]jsontext.Value]()
+	if err != nil {
+		return web.Fail(err)
+	}
 	var key string
-	err := db.Transaction(r, func(ctx context.Context) error {
+	err = db.Transaction(r, func(ctx context.Context) error {
 		record, err := c.def.Create.create(ctx, user, input)
 		if err != nil {
+			return err
+		}
+		if err := c.saveJoins(ctx, p, user, record, body); err != nil {
 			return err
 		}
 		key, err = c.inScope(ctx, user, record)
@@ -119,9 +140,16 @@ func (c *compiledResource[M, U]) update(r *web.Request, p *Panel[U], user *U, ra
 	if err := c.checkRelations(r, p, user); err != nil {
 		return web.Fail(err)
 	}
+	body, err := r.JSON[map[string]jsontext.Value]()
+	if err != nil {
+		return web.Fail(err)
+	}
 	var key string
 	err = db.Transaction(r, func(ctx context.Context) error {
 		if err := c.def.Update.update(ctx, user, record, input); err != nil {
+			return err
+		}
+		if err := c.saveJoins(ctx, p, user, record, body); err != nil {
 			return err
 		}
 		key, err = c.inScope(ctx, user, record)
@@ -131,6 +159,111 @@ func (c *compiledResource[M, U]) update(r *web.Request, p *Panel[U], user *U, ra
 		return web.Fail(err)
 	}
 	return web.JSON(schema.Saved{Key: key})
+}
+
+// joinedKeys are the keys of every record joined to record through the belongs_to_many relationship of a
+// NewMultiSelectRelation field, whatever the user may see.
+func (c *compiledResource[M, U]) joinedKeys(ctx context.Context, record *M, f compiledField) ([]string, error) {
+	loaded := *record
+	if err := model.Load(ctx, &loaded, f.manyToMany); err != nil {
+		return nil, err
+	}
+	list := reflect.ValueOf(&loaded).Elem().FieldByIndex(f.joinIndex)
+	keys := make([]string, 0, list.Len())
+	for i := range list.Len() {
+		item := reflect.Indirect(list.Index(i))
+		keys = append(keys, keyText(item.FieldByIndex(f.relation.target.Key.Index)))
+	}
+	return keys, nil
+}
+
+// joinedTitles are the records joined to record that the user may list in the related resource, in join
+// order, with their non-empty titles by key.
+func (c *compiledResource[M, U]) joinedTitles(ctx context.Context, p *Panel[U], user *U, record *M, f compiledField) ([]string, map[string]string, error) {
+	joined, err := c.joinedKeys(ctx, record, f)
+	if err != nil {
+		return nil, nil, err
+	}
+	titles, err := p.relatedTitles(ctx, user, f.relation, joined)
+	if err != nil {
+		return nil, nil, err
+	}
+	keys := []string{}
+	labels := map[string]string{}
+	for _, key := range joined {
+		title, ok := titles[key]
+		if !ok {
+			continue
+		}
+		keys = append(keys, key)
+		if text := scalarText(title); !title.IsNull() && text != "" {
+			labels[key] = text
+		}
+	}
+	return keys, labels, nil
+}
+
+// saveJoins saves the join tables of the NewMultiSelectRelation fields body sends, inside the write's
+// transaction. Every key sent was checked to be a record the user may list (checkRelations); joined keys
+// the user may see but body leaves out are detached; joined keys the user may not see stay.
+func (c *compiledResource[M, U]) saveJoins(ctx context.Context, p *Panel[U], user *U, record *M, body map[string]jsontext.Value) error {
+	for _, f := range c.m.form.fields {
+		raw, ok := body[f.name]
+		if f.joinIndex == nil || f.relation == nil || !ok {
+			continue
+		}
+		var wanted []string
+		switch raw.Kind() {
+		case 'n':
+		case '[':
+			var items []jsontext.Value
+			if err := json.Unmarshal(raw, &items); err != nil {
+				return err
+			}
+			for _, item := range items {
+				if item.Kind() != 'n' {
+					wanted = append(wanted, rawKey(item))
+				}
+			}
+		default:
+			wanted = []string{rawKey(raw)}
+		}
+		joined, err := c.joinedKeys(ctx, record, f)
+		if err != nil {
+			return err
+		}
+		visible, err := p.relatedTitles(ctx, user, f.relation, joined)
+		if err != nil {
+			return err
+		}
+		keyType := f.relation.target.Key.Type
+		var detach, attach []any
+		for _, key := range joined {
+			if _, seen := visible[key]; seen && !slices.Contains(wanted, key) {
+				if k, ok := parseKey(keyType, key); ok {
+					detach = append(detach, k)
+				}
+			}
+		}
+		for _, key := range slices.Compact(slices.Sorted(slices.Values(wanted))) {
+			if !slices.Contains(joined, key) {
+				if k, ok := parseKey(keyType, key); ok {
+					attach = append(attach, k)
+				}
+			}
+		}
+		if len(detach) > 0 {
+			if _, err := model.Detach(ctx, record, f.manyToMany, detach...); err != nil {
+				return err
+			}
+		}
+		if len(attach) > 0 {
+			if err := model.Attach(ctx, record, f.manyToMany, attach...); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // destroy answers DELETE {path}/_records/{resource}/{key}: the record through Query(user) outside the

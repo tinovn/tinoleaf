@@ -16,6 +16,8 @@ Tinoleaf ships three built-in table actions (`EditAction`, `DeleteAction`, `Bulk
 | `Action` | `Table::action(...)` / `Resource::header_actions()` | Row menu and/or edit page header | Mandatory `can_run(user, record)` |
 | `HeaderAction` | `Table::header_action(...)` | List page header | Mandatory `can_run(user)` |
 | `BulkCustomAction` | `Table::bulk_action(...)` | Selected rows toolbar | Mandatory `can_run(user, record)` per record |
+| `CsvExport` | `Table::export_csv(...)` | List page header and bulk selection toolbar | `Resource::can_view_any` + mandatory `can_export(user)` |
+| `CsvImport` | `Table::import_csv(...)` | List page header (CSV import dialog) | `Resource::can_create` + mandatory `can_import(user)` |
 
 :::preview modal
 
@@ -42,5 +44,6 @@ Every row returned by `GET {path}/_rows/{resource}` includes `_can: { view, upda
 :::cards
 - actions/custom-actions | Custom actions | Declare `Action`, `HeaderAction`, and `BulkCustomAction` with mandatory `can_run`.
 - actions/modals-and-forms | Confirmation dialogs and modal forms | Confirm, type-name, required reason, and typed dialog input forms.
+- actions/exports-and-imports | Exports and imports (CSV) | Configure `CsvExport` and `CsvImport` with UTF-8 BOM, formula safety, and transactional row errors.
 - resources/authorization | Authorization | Configure `can_update`, `can_delete`, and `query(user)` scoping.
 :::

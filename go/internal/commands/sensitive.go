@@ -117,6 +117,17 @@ func SensitiveReason(name string, jsonSkip, key, userModel bool) Reason {
 	return ReasonNone
 }
 
+// ForbiddenInGlobalSearch reports whether a column name is a credential, secret, or sensitive
+// personal identifier that must never be indexed by panel-wide global search.
+func ForbiddenInGlobalSearch(name string) Reason {
+	switch r := SensitiveReason(name, false, false, false); r {
+	case ReasonCredential, ReasonPersonal:
+		return r
+	default:
+		return ReasonNone
+	}
+}
+
 // snake is isAdmin → is_admin, CategoryID → category_id, APIKey → apikey; a snake-case name stays as it
 // is, in lower case (the Rust version's rule).
 func snake(name string) string {

@@ -49,7 +49,18 @@ Lấy lựa chọn là bản ghi của resource khác, hiện theo trường ti�
 tinoleaf.NewMultiSelect(&p.TagIDs).Relationship(func(t *models.Tag) *string { return &t.Name })
 ```
 
-Quan hệ nhiều-nhiều qua bảng nối (`tinoleaf.NewMultiSelectRelation`) chưa dùng được trong bản này: panel báo lỗi lúc khởi động. Bảng nối sẽ được đọc và lưu cùng phần quản lý bản ghi liên quan.
+### `NewMultiSelectRelation` {#new-multi-select-relation}
+
+Chọn nhiều bản ghi qua một quan hệ `belongs_to_many` của model: trường không phải cột, khoá được đọc và lưu thẳng vào bảng nối. Tham số thứ nhất là tên gửi lên (như `"tag_ids"`), thứ hai là tên quan hệ (`db.ColumnName` của trường gắn `model:"belongs_to_many"`, như `Tags` → `"tags"`), thứ ba là trường tiêu đề của model đích.
+
+```go check="NewMultiSelectRelation"
+tinoleaf.NewMultiSelectRelation("tag_ids", "tags", func(t *models.Tag) *string { return &t.Name }).Label("Nhãn")
+```
+
+- Mở form sửa: giá trị là khoá các bản ghi đã gắn mà người dùng được xem trong `Query(ctx, user)` của resource đích.
+- Lưu: chỉ thêm và gỡ trong phạm vi đó, trong cùng giao dịch với bản ghi. Bản ghi đã gắn mà người dùng không được xem vẫn giữ nguyên. Khoá mới ngoài phạm vi trả `422` trên trường và không ghi gì.
+- Thân gửi không có trường này thì bảng nối giữ nguyên.
+- Panel báo lỗi lúc khởi động khi model không có quan hệ `belongs_to_many` tên đó, khi quan hệ giữ model khác model của trường tiêu đề, hoặc khi trường nằm trong hộp thoại action.
 
 ### `Option` và `Options` {#options}
 

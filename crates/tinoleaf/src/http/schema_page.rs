@@ -8,7 +8,9 @@ use laravel::http::{Json, Request};
 use super::support::{forbidden, not_found};
 use crate::i18n::Text;
 use crate::panel::Panel;
-use crate::schema::{BulkAction, Can, Icon, NavGroup, NavItem, Page, PageKind, PageMeta, RowAction};
+use crate::schema::{
+    BulkAction, Can, GlobalSearchConfig, Icon, NavGroup, NavItem, Page, PageKind, PageMeta, RowAction,
+};
 
 #[laravel::query]
 pub(crate) struct PageQuery {
@@ -34,6 +36,8 @@ pub(crate) async fn show<U: Authenticatable>(
     let query: PageQuery = request.query().await?;
     let locale = panel.locale;
     let segments: Vec<&str> = query.page.split('/').collect();
+    // Only an edit page sets them; the view page answers on its own below.
+    let mut relations = Vec::new();
     let (meta, table, form, actions) = match segments.as_slice() {
         [""] => (
             PageMeta {
@@ -55,8 +59,17 @@ pub(crate) async fn show<U: Authenticatable>(
             }
             let meta = resource.meta();
             if segments.len() == 1 {
-                let mut table = resource.table().schema;
+                let spec = resource.table();
+                let mut table = spec.schema;
                 table.header_actions = resource.list_header_actions(&user);
+                table.csv_export = spec
+                    .csv_export
+                    .filter(|export| export.can_export(&user))
+                    .map(|export| export.spec().clone());
+                table.csv_import = spec
+                    .csv_import
+                    .filter(|import| import.can_import(&user) && resource.can_create(&user))
+                    .map(|import| import.spec().clone());
                 let can = Can {
                     create: resource.can_create(&user),
                     update: table.actions.contains(&RowAction::Edit),
@@ -126,11 +139,14 @@ pub(crate) async fn show<U: Authenticatable>(
                 actions,
             );
             page.page.trashed = row.trashed;
+            page.global_search = global_search(&panel, &user);
+            page.relations = resource.relation_schemas(&user, row.update, true);
             return Ok(Json(page));
         }
         [slug, key, "edit"] => {
             let resource = panel.find_resource(slug).ok_or_else(not_found)?;
             let (row, title, page_actions) = resource.viewable(&user, key).await?;
+            relations = resource.relation_schemas(&user, row.update, false);
             let meta = resource.meta();
             (
                 PageMeta {
@@ -171,7 +187,19 @@ pub(crate) async fn show<U: Authenticatable>(
                 .collect(),
             _ => Vec::new(),
         },
+        relations,
+        global_search: global_search(&panel, &user),
     }))
+}
+
+/// The search bar, when at least one resource the user may list is searched panel-wide.
+pub(crate) fn global_search<U: Authenticatable>(panel: &Panel<U>, user: &U) -> Option<GlobalSearchConfig> {
+    panel
+        .resources()
+        .any(|resource| !resource.globally_searchable_columns().is_empty() && resource.can_view_any(user))
+        .then(|| GlobalSearchConfig {
+            placeholder: panel.global_search_placeholder_text().map(str::to_owned),
+        })
 }
 
 /// The dashboard, then each group with the resources the user may list; a group with none is left out.

@@ -6,10 +6,16 @@ use std::fmt;
 
 use crate::action::{ActionCheckInfo, ActionSlot};
 use crate::column::Relation;
+use crate::commands::{Lang, sensitive_fields};
+use crate::csv::{MAX_CSV_IMPORT_KB, MAX_CSV_ROWS};
 use crate::field::FieldSpec;
 use crate::form::FormSpec;
 use crate::panel::Panel;
-use crate::schema::{BulkAction, CustomAction, FieldKind, FieldSpan, RowAction, Section as SchemaSection, SectionItem};
+use crate::relation_manager::RelationCheckInfo;
+use crate::schema::{
+    BulkAction, CustomAction, FieldKind, FieldSpan, RelationKind, RowAction, Section as SchemaSection, SectionItem,
+};
+use crate::table::TableSpec;
 use crate::value::MAX_ARRAY_ITEMS;
 
 /// Why a panel cannot boot.
@@ -63,6 +69,15 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 self.asset_prefix
             ));
         }
+        if let Some(placeholder) = self.global_search_placeholder_text()
+            && placeholder.trim().is_empty()
+        {
+            return fail(
+                "global_search_placeholder cannot be empty. Pass a non-empty string or omit \
+                 `.global_search_placeholder(..)` to use the default placeholder."
+                    .into(),
+            );
+        }
         if self.demo_logins.len() > 5 {
             return fail(format!("{} demo logins; at most 5.", self.demo_logins.len()));
         }
@@ -76,6 +91,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
         }
         let mut slugs = HashSet::new();
         let mut models = HashSet::new();
+        let mut registered = HashMap::new();
         for resource in self.resources() {
             let slug = resource.slug();
             if !valid_slug(slug) {
@@ -91,6 +107,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
                     "two resources use the model `{model_name}`; 0.1.0 has one resource per model."
                 ));
             }
+            registered.insert(slug, model);
         }
         for resource in self.resources() {
             let slug = resource.slug();
@@ -177,8 +194,13 @@ impl<U: Send + Sync + 'static> Panel<U> {
             for relation in relations {
                 check_relation(slug, relation, &models).or_else(fail)?;
             }
+            let global_search_columns = resource.globally_searchable_columns();
+            check_global_search_columns(slug, &global_search_columns).or_else(fail)?;
             let actions = resource.action_checks();
             check_actions(slug, resource.user_type(), &actions, &models).or_else(fail)?;
+            let relation_managers = resource.relation_checks();
+            check_relation_managers(slug, &relation_managers, &registered, &models).or_else(fail)?;
+            check_csv(slug, resource.model(), resource.user_type(), &table, &form).or_else(fail)?;
         }
         let mut widgets = HashSet::new();
         for widget in &self.widgets {
@@ -306,15 +328,6 @@ fn check_field(slug: &str, field: &FieldSpec) -> Result<(), String> {
             "`{slug}` form: field `{name}` column_span({cols}) must be 1, 2, 3 or 4."
         ));
     }
-    // Reading and saving a join table is not wired yet: an edit form would start empty and a save could
-    // clear the links. Refuse it at boot until relation managers (0.2 phase 05).
-    if field.many_to_many_method.is_some() {
-        return Err(format!(
-            "`{slug}` form: `MultiSelect::belongs_to_many(\"{name}\", ..)` is not supported yet (the join table is \
-             read and saved with relation managers in a later 0.2 release). Use `MultiSelect::make` on a JSON \
-             list column, with `.relationship(..)` for related keys."
-        ));
-    }
     match &field.schema.kind {
         FieldKind::MultiSelect {
             options,
@@ -410,6 +423,94 @@ fn check_relation(slug: &str, relation: &Relation, models: &HashSet<std::any::Ty
     ))
 }
 
+fn check_relation_managers(
+    slug: &str,
+    relations: &[RelationCheckInfo],
+    registered: &HashMap<&'static str, std::any::TypeId>,
+    models: &HashSet<std::any::TypeId>,
+) -> Result<(), String> {
+    let mut seen_names = HashSet::new();
+    for rel in relations {
+        let name = rel.name.as_str();
+        if !valid_slug(name) {
+            return Err(format!(
+                "`{slug}` relation `{name}`: name must be a slug (lowercase letters, digits and `-`, 1 to 64 characters). \
+                 Rename it to a valid slug such as `orders` or `product-tags`."
+            ));
+        }
+        if !seen_names.insert(name) {
+            return Err(format!(
+                "`{slug}`: two relation managers use the name `{name}`. Give each relation on `{slug}` a unique slug name."
+            ));
+        }
+        if rel.title.trim().is_empty() {
+            return Err(format!(
+                "`{slug}` relation `{name}`: title cannot be empty. Pass a non-empty heading to `.title(..)`."
+            ));
+        }
+        if registered.get(rel.child_slug) != Some(&rel.child_model.0) {
+            return Err(format!(
+                "`{slug}` relation `{name}` targets resource `{}` (model `{}`), which is not registered in this panel. \
+                 Add `.resource::<..>()` for `{}` to the panel: its `query(user)` and policies guard the related records.",
+                rel.child_slug, rel.child_model.1, rel.child_model.1
+            ));
+        }
+        let where_rel = format!("{slug} relation `{name}`");
+        if rel.table.columns.is_empty() {
+            return Err(format!(
+                "`{where_rel}` table has no column. Add at least one column via `.table(|t| t.column(..))`."
+            ));
+        }
+        if let Some(per_page) = rel.table.schema.per_page
+            && !PER_PAGE.contains(&per_page)
+        {
+            return Err(format!(
+                "`{where_rel}` table: per_page({per_page}) must be 10, 25, 50 or 100."
+            ));
+        }
+        for column in &rel.table.columns {
+            if column.schema.searchable && !crate::search::sql::plain_identifier(column.source) {
+                return Err(format!(
+                    "`{where_rel}` table: the searchable column `{}` must have a plain name (letters, digits, `_`).",
+                    column.source
+                ));
+            }
+            if column.relation.is_some() && (column.schema.sortable || column.schema.searchable) {
+                return Err(format!(
+                    "`{where_rel}` table: the relationship column `{}` cannot be sortable or searchable in 0.1.0.",
+                    column.schema.name
+                ));
+            }
+            if let Some(col_rel) = &column.relation {
+                check_relation(&where_rel, col_rel, models)?;
+            }
+        }
+        for filter in &rel.table.filters {
+            if let Some(filter_rel) = &filter.relation {
+                check_relation(&where_rel, filter_rel, models)?;
+            }
+        }
+        if let Some(form) = &rel.form {
+            check_form(&where_rel, form)?;
+            for field in &form.fields {
+                if let Some(field_rel) = &field.relation {
+                    check_relation(&where_rel, field_rel, models)?;
+                }
+            }
+            if rel.kind == RelationKind::HasMany
+                && let Some(fk) = rel.foreign_key
+                && form.fields.iter().any(|field| field.schema.name == fk)
+            {
+                return Err(format!(
+                    "`{slug}` relation `{name}`: `has_many` form must not include the parent foreign-key column `{fk}`. \
+                     Remove `{fk}` from `.form(..)`: the server binds it to the parent record automatically."
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn check_actions(
     slug: &str,
     resource_user: (std::any::TypeId, &'static str),
@@ -484,6 +585,13 @@ fn check_actions(
             if let Some(relation) = &field.relation {
                 check_relation(&format!("{slug} action `{name}`"), relation, models)?;
             }
+            // A dialog has no record to join to: its values go to the action's handler.
+            if field.join.is_some() {
+                return Err(format!(
+                    "{where_label}: dialog field `{field_name}` uses `MultiSelect::belongs_to_many`, which only works \
+                     in the resource form, where the record is saved. A dialog's values go to the action's handler."
+                ));
+            }
         }
 
         match action.slot {
@@ -549,6 +657,150 @@ fn check_actions(
     Ok(())
 }
 
+fn check_csv(
+    slug: &str,
+    resource_model: (std::any::TypeId, &'static str),
+    resource_user: (std::any::TypeId, &'static str),
+    table: &TableSpec,
+    form: &FormSpec,
+) -> Result<(), String> {
+    if let Some(export) = &table.csv_export {
+        if export.user_type.0 != resource_user.0 {
+            return Err(format!(
+                "`{slug}` table: CSV export user type `{}` does not match resource user `{}`. Pass a `can_export` \
+                 closure accepting `&{}`.",
+                export.user_type.1, resource_user.1, resource_user.1
+            ));
+        }
+        if !export.has_can_export {
+            return Err(format!(
+                "`{slug}` table: CSV export is missing `can_export(..)`. Add `.can_export(Policy::view_any)` to \
+                 declare who may export rows."
+            ));
+        }
+        if !(1..=MAX_CSV_ROWS).contains(&export.spec.max_rows) {
+            return Err(format!(
+                "`{slug}` table: CSV export `max_rows({})` must be between 1 and {MAX_CSV_ROWS}.",
+                export.spec.max_rows
+            ));
+        }
+        if let Some(filename) = &export.spec.filename
+            && !valid_csv_filename(filename)
+        {
+            return Err(format!(
+                "`{slug}` table: CSV export `filename(\"{filename}\")` must be a non-empty file name without path \
+                 separators, `..` or control characters."
+            ));
+        }
+        if table.columns.is_empty() {
+            return Err(format!(
+                "`{slug}` table: CSV export needs at least one declared column. Add `.column(..)` to the table."
+            ));
+        }
+    }
+    if let Some(import) = &table.csv_import {
+        if import.user_type.0 != resource_user.0 {
+            return Err(format!(
+                "`{slug}` table: CSV import user type `{}` does not match resource user `{}`. Declare \
+                 `CsvImport::<Model, {}>::make()`.",
+                import.user_type.1, resource_user.1, resource_user.1
+            ));
+        }
+        if !import.has_can_import {
+            return Err(format!(
+                "`{slug}` table: CSV import is missing `can_import(..)`. Add `.can_import(Policy::create)` to \
+                 declare who may import rows."
+            ));
+        }
+        if !(1..=MAX_CSV_ROWS).contains(&import.spec.max_rows) {
+            return Err(format!(
+                "`{slug}` table: CSV import `max_rows({})` must be between 1 and {MAX_CSV_ROWS}.",
+                import.spec.max_rows
+            ));
+        }
+        if !(1..=MAX_CSV_IMPORT_KB).contains(&import.spec.max_kb) {
+            return Err(format!(
+                "`{slug}` table: CSV import `max_kilobytes({})` must be between 1 and {MAX_CSV_IMPORT_KB}.",
+                import.spec.max_kb
+            ));
+        }
+        if import.spec.columns.is_empty() {
+            return Err(format!(
+                "`{slug}` table: CSV import has no columns. Add at least one `.column(name, label, required)`."
+            ));
+        }
+        let form_fields: HashSet<&str> = form.fields.iter().map(|f| f.schema.name.as_str()).collect();
+        let is_user_model = resource_model.0 == resource_user.0;
+        let mut seen_names = HashSet::new();
+        let mut seen_labels = HashSet::new();
+        for column in &import.spec.columns {
+            if !valid_field_name(&column.name) {
+                return Err(format!(
+                    "`{slug}` table: CSV import column `{}` must be a valid field name (letters, digits, `_`, `.`, \
+                     up to 128 characters).",
+                    column.name
+                ));
+            }
+            if column.label.trim().is_empty() {
+                return Err(format!(
+                    "`{slug}` table: CSV import column `{}` label cannot be empty. Pass a human-readable header label.",
+                    column.name
+                ));
+            }
+            if !seen_names.insert(column.name.as_str()) {
+                return Err(format!(
+                    "`{slug}` table: duplicate CSV import column `{}`. Remove the duplicate `.column(..)` call.",
+                    column.name
+                ));
+            }
+            let normalized_label = column.label.trim().to_lowercase();
+            if !seen_labels.insert(normalized_label) {
+                return Err(format!(
+                    "`{slug}` table: duplicate CSV import column label `{}`. Give each imported column a distinct label.",
+                    column.label
+                ));
+            }
+            if let Some(why) = sensitive_fields::reason(&column.name, false, false, is_user_model) {
+                return Err(format!(
+                    "`{slug}` table: CSV import column `{}` is blocked because it is sensitive ({}). Remove it from \
+                     `CsvImport`.",
+                    column.name,
+                    why.text(Lang::En)
+                ));
+            }
+            if !form_fields.contains(column.name.as_str()) {
+                return Err(format!(
+                    "`{slug}` table: CSV import column `{}` is not a field of the create form. Add `{}` to \
+                     `Resource::form` or remove it from `CsvImport`.",
+                    column.name, column.name
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn valid_csv_filename(name: &str) -> bool {
+    let trimmed = name.trim();
+    !trimmed.is_empty()
+        && trimmed != "."
+        && trimmed != ".."
+        && !name.contains('/')
+        && !name.contains('\\')
+        && !name.contains("..")
+        && !name.chars().any(char::is_control)
+}
+
+fn valid_field_name(name: &str) -> bool {
+    let bytes = name.as_bytes();
+    !bytes.is_empty()
+        && bytes.len() <= 128
+        && (bytes[0].is_ascii_alphabetic() || bytes[0] == b'_')
+        && bytes[1..]
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || *b == b'_' || *b == b'.')
+}
+
 fn valid_path(path: &str) -> bool {
     path.len() > 1
         && path.starts_with('/')
@@ -577,4 +829,69 @@ pub(crate) fn valid_slug(slug: &str) -> bool {
         && slug
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+fn check_global_search_columns(slug: &str, columns: &[&'static str]) -> Result<(), String> {
+    let mut seen = HashSet::new();
+    for &column in columns {
+        if !crate::search::sql::plain_identifier(column) {
+            return Err(format!(
+                "`{slug}` global search: column `{column}` must have a plain identifier (letters, digits, `_`). \
+                 Remove it from `globally_searchable_columns()`."
+            ));
+        }
+        if !seen.insert(column) {
+            return Err(format!(
+                "`{slug}` global search: duplicate column `{column}` in `globally_searchable_columns()`. \
+                 List each column once."
+            ));
+        }
+        if let Some(reason) = sensitive_fields::forbidden_in_global_search(column) {
+            return Err(format!(
+                "`{slug}` global search: sensitive column `{column}` ({}) cannot be indexed in global search. \
+                 Remove it from `globally_searchable_columns()`.",
+                reason.text(Lang::En)
+            ));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::check_global_search_columns;
+
+    #[test]
+    fn global_search_column_validation_rejects_bad_identifiers_duplicates_and_sensitive_fields() {
+        check_global_search_columns("orders", &["code", "customer_name", "customer_email"])
+            .expect("normal string columns pass");
+
+        let bad_ident =
+            check_global_search_columns("orders", &["orders.code"]).expect_err("dotted identifier must be rejected");
+        assert!(bad_ident.contains("plain identifier"));
+        assert!(bad_ident.contains("globally_searchable_columns"));
+
+        let dup = check_global_search_columns("orders", &["code", "code"]).expect_err("duplicate must be rejected");
+        assert!(dup.contains("duplicate column `code`"));
+
+        for sensitive in [
+            "password",
+            "password_hash",
+            "remember_token",
+            "two_factor_secret",
+            "recovery_codes",
+            "api_token",
+            "client_secret",
+            "ssn",
+            "cccd",
+        ] {
+            let err =
+                check_global_search_columns("users", &[sensitive]).expect_err("sensitive column must be rejected");
+            assert!(err.contains(sensitive), "missing column in `{err}`");
+            assert!(
+                err.contains("globally_searchable_columns"),
+                "missing fix hint in `{err}`"
+            );
+        }
+    }
 }

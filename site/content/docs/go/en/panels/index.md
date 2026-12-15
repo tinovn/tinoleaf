@@ -25,9 +25,19 @@ A `*tinoleaf.Panel[U]` defines one complete admin area mounted at a URL prefix (
 | `.LoginGuard(fn)` | `nil` (`true`) | `func(user *U) bool` enforcing account status checks on sign-in and every request |
 | `.NavigationGroup("...")` | Ungrouped | Starts a titled sidebar menu group; subsequent `.Resource(..)` calls belong to it |
 | `.Resource(r)` | — | Registers a `*Resource[M, U]` in menu order |
-| `.Widget(w)` | — | Appends a `*StatsWidget[U]` or `*TableWidget[M, U]` to the dashboard |
+| `.Widget(w)` | — | Appends a `*StatsWidget[U]`, `*ChartWidget[U]`, or `*TableWidget[M, U]` to the dashboard |
+| `.GlobalSearchPlaceholder("...")` | Locale default | Custom placeholder shown inside the Topbar global search bar (`⌘K`) |
+
+## Validation messages {#validation-messages}
+
+When a panel uses `.Locale(tinoleaf.Vi)` (the default), Tinoleaf translates default English `go.laravel.com/validation` messages into Vietnamese on every `422` response from panel data routes (`_records`, `_action`, and other panel data endpoints), substituting the field's declared form or action-dialog label (nested keys such as `items.0.name` use the root `items` field's label).
+
+- With `.Locale(tinoleaf.En)`, default English framework messages stay unchanged.
+- Custom rule messages set via `.Message("...")` and Tinoleaf's own messages are always preserved as written.
+- Sign-in and sign-out routes (`_login`, `_logout`) keep their own messages and are not rewritten.
 
 :::cards
+- navigation/global-search | Global search (⌘K) | Declare globally searchable columns on resources and customize the Topbar placeholder.
 - panels/boot-checks | Boot checks | See every startup check `tinoleaf.New` performs during `laravel.New`.
 - production | Production | Run a Go panel under a subpath with `AssetPrefix`, `SESSION_PATH`, and nginx.
 :::

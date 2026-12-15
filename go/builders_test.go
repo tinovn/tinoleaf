@@ -74,6 +74,7 @@ type builderItem struct {
 	Reference      string
 	TabNote        string
 	CreatedAt      time.Time
+	Tags           []builderTag `model:"belongs_to_many"`
 }
 
 type builderProduct struct {

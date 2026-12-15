@@ -19,6 +19,7 @@ func Panel() *tinoleaf.Panel[models.User] {
 		Path("/admin").
 		Brand("Shop").
 		Locale(tinoleaf.Vi).
+		GlobalSearchPlaceholder("Tìm đơn hàng, sản phẩm, khách hàng").
 		Access(policies.ViewPanel).
 		LoginGuard(policies.LoginGuard).
 		NavigationGroup("Bán hàng").
@@ -27,6 +28,7 @@ func Panel() *tinoleaf.Panel[models.User] {
 		NavigationGroup("Hàng hoá").
 		Resource(products).
 		Resource(resources.Categories()).
+		Resource(resources.Tags()).
 		Widget(Numbers(orders, customers, products)).
 		Widget(RevenueChart(orders)).
 		Widget(LatestOrders(orders))

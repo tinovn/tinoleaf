@@ -1,0 +1,25 @@
+{
+  "message": "Có 2 dòng không hợp lệ. Không có bản ghi nào được lưu.",
+  "row_errors": [
+    {
+      "line": 3,
+      "errors": {
+        "sku": [
+          "Mã sản phẩm đã tồn tại."
+        ]
+      }
+    },
+    {
+      "line": 5,
+      "errors": {
+        "category_id": [
+          "Danh mục không tồn tại hoặc ngoài phạm vi."
+        ],
+        "price": [
+          "Giá bán phải lớn hơn hoặc bằng 0."
+        ]
+      }
+    }
+  ],
+  "total_errors": 2
+}

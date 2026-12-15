@@ -1,0 +1,138 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Hàng hoá",
+      "items": [
+        {
+          "label": "Sản phẩm",
+          "page": "products",
+          "icon": "cube"
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "list",
+    "title": "Sản phẩm",
+    "resource": {
+      "slug": "products",
+      "label": "Sản phẩm",
+      "singular_label": "sản phẩm"
+    },
+    "can": {
+      "create": true,
+      "update": true,
+      "delete": true
+    }
+  },
+  "table": {
+    "columns": [
+      {
+        "type": "text",
+        "name": "name",
+        "label": "Sản phẩm",
+        "description": "sku",
+        "sortable": true,
+        "searchable": true
+      },
+      {
+        "type": "text",
+        "name": "sku",
+        "label": "Mã sản phẩm",
+        "mono": true,
+        "searchable": true,
+        "hide_below": "lg"
+      },
+      {
+        "type": "text",
+        "name": "category.name",
+        "label": "Danh mục",
+        "hide_below": "md"
+      },
+      {
+        "type": "money",
+        "name": "price",
+        "label": "Giá bán",
+        "currency": "VND",
+        "sortable": true
+      },
+      {
+        "type": "number",
+        "name": "stock",
+        "label": "Tồn kho",
+        "suffix": "cái",
+        "sortable": true
+      }
+    ],
+    "actions": [
+      {
+        "type": "edit"
+      },
+      {
+        "type": "delete"
+      }
+    ],
+    "bulk_actions": [
+      {
+        "type": "bulk_delete"
+      }
+    ],
+    "default_sort": {
+      "column": "name",
+      "direction": "asc"
+    },
+    "csv_export": {
+      "filename": "san-pham.csv",
+      "max_rows": 10000
+    },
+    "csv_import": {
+      "max_rows": 1000,
+      "max_kb": 2048,
+      "columns": [
+        {
+          "name": "name",
+          "label": "Tên sản phẩm",
+          "required": true
+        },
+        {
+          "name": "sku",
+          "label": "SKU",
+          "required": true
+        },
+        {
+          "name": "category_id",
+          "label": "ID danh mục",
+          "required": true
+        },
+        {
+          "name": "price",
+          "label": "Giá bán (VND)",
+          "required": true
+        },
+        {
+          "name": "stock",
+          "label": "Tồn kho"
+        }
+      ]
+    }
+  }
+}

@@ -18,6 +18,7 @@ async fn database_seeder_populates_fixed_shop_data(app: Application) -> laravel:
 
     // 1. Counts: 6 categories, 60 products on sale plus 2 in the trash, 150 customers, 300 orders.
     app.assert_database_count("categories", 6).await;
+    app.assert_database_count("tags", 4).await;
     app.assert_database_count("products", 62).await;
     assert_eq!(
         Product::query()

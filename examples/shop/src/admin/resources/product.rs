@@ -12,7 +12,8 @@ use laravel::time::Timestamp;
 use laravel::validation::Sometimes;
 use tinoleaf::prelude::*;
 
-use crate::models::{Category, Product, User};
+use super::TagResource;
+use crate::models::{Category, Product, Tag, User};
 use crate::policies::ProductPolicy;
 
 // docs:start product-resource
@@ -85,6 +86,20 @@ impl Resource for ProductResource {
             .bulk_action(BulkDeleteAction)
             .bulk_action(BulkRestoreAction)
             .bulk_action(BulkForceDeleteAction)
+            .export_csv(
+                CsvExport::make()
+                    .filename("san-pham.csv")
+                    .can_export(ProductPolicy::view_any),
+            )
+            .import_csv(
+                CsvImport::<Product, User>::make()
+                    .can_import(ProductPolicy::create)
+                    .column("name", "Tên", true)
+                    .column("sku", "SKU", true)
+                    .column("category_id", "ID danh mục", true)
+                    .column("price", "Giá bán (VND)", true)
+                    .column("stock", "Tồn kho", false),
+            )
     }
     // docs:end
 
@@ -148,11 +163,25 @@ impl Resource for ProductResource {
                                 .searchable()
                                 .max_items(5),
                         )
+                        .field(
+                            MultiSelect::belongs_to_many("tag_ids", Product::tags, Tag::name)
+                                .label("Nhãn")
+                                .searchable()
+                                .max_items(5),
+                        )
                         .field(Toggle::make(Product::is_visible).label("Hiện trên cửa hàng")),
                 ),
         ])
     }
     // docs:end
+
+    fn globally_searchable_columns() -> &'static [Column<Product, String>] {
+        &[Product::name, Product::sku]
+    }
+
+    fn global_search_subtitle(record: &Product) -> Option<String> {
+        Some(format!("Mã {}", record.sku))
+    }
 
     // docs:start product-access
     fn query(_user: &User) -> Builder<Product> {
@@ -230,6 +259,15 @@ impl Resource for ProductResource {
         record.delete().await?;
         Ok(())
     }
+
+    /// Nhãn của sản phẩm: gắn thêm hoặc gỡ ngay trên trang sửa.
+    fn relations() -> Vec<RelationManager<Product, User>> {
+        vec![
+            RelationManager::belongs_to_many::<TagResource, _>("tags", Product::tags, Tag::name)
+                .title("Nhãn")
+                .into(),
+        ]
+    }
 }
 
 // docs:start product-input
@@ -260,6 +298,10 @@ pub struct ProductCreateInput {
     #[fill(skip)]
     #[validate(max_items(2), each(one_of("web", "pos")))]
     pub channels: Sometimes<Vec<String>>,
+    /// Khoá các nhãn, Tinoleaf lưu vào bảng nối `product_tag`.
+    #[fill(skip)]
+    #[validate(max_items(5))]
+    pub tag_ids: Sometimes<Vec<String>>,
 }
 // docs:end
 
@@ -291,6 +333,9 @@ pub struct ProductUpdateInput {
     #[fill(skip)]
     #[validate(max_items(2), each(one_of("web", "pos")))]
     pub channels: Sometimes<Vec<String>>,
+    #[fill(skip)]
+    #[validate(max_items(5))]
+    pub tag_ids: Sometimes<Vec<String>>,
 }
 // docs:end
 // docs:end

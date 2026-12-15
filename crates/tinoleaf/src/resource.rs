@@ -13,16 +13,20 @@ use laravel::time::Timestamp;
 use laravel::validation::ValidatesRequest;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::action::{ActionCheckInfo, ActionSlot, ResourceAction};
 use crate::column::Relation;
+use crate::field::FieldSpec;
 use crate::form::{Form, FormSpec};
-use crate::http::{actions, options, records, rows, trash};
+use crate::http::relations::{self, RelationOp, RelationReply};
+use crate::http::{actions, csv, options, records, rows, search, trash};
 use crate::infolist::{Infolist, InfolistSpec};
 use crate::panel::Panel;
+use crate::relation_manager::{RelationCheckInfo, RelationManager};
 use crate::schema::{
-    ActionResult, Choice, CustomAction, Icon, InfolistRecord, Locale, Record, ResourceMeta, RowCan, Saved,
+    ActionResult, Choice, CsvImportFailed, CustomAction, GlobalSearchHit, Icon, InfolistRecord, Locale, Record,
+    RelationCan, RelationKind, RelationManager as RelationManagerSchema, ResourceMeta, RowCan, Saved,
 };
 use crate::table::{Table, TableSpec};
 
@@ -55,6 +59,17 @@ pub trait Resource: Send + Sync + 'static {
     /// Read-only detail layout for `{path}/{resource}/{key}`. Default: empty (no view page).
     fn infolist(infolist: Infolist<Self::Model>) -> Infolist<Self::Model> {
         infolist
+    }
+
+    /// String columns searched by panel-wide global search (`⌘K`). Default: empty (excluded from global search).
+    fn globally_searchable_columns() -> &'static [Column<Self::Model, String>] {
+        &[]
+    }
+
+    /// Optional secondary line shown under the record title in global search results. Default: `None`.
+    fn global_search_subtitle(record: &Self::Model) -> Option<String> {
+        let _ = record;
+        None
     }
 
     /// The records `user` may reach. Every endpoint loads records through it, so a record outside it
@@ -107,6 +122,11 @@ pub trait Resource: Send + Sync + 'static {
         let _ = user;
         async { Ok(None) }
     }
+
+    /// Related-records managers (`has_many` / `belongs_to_many`) shown below the edit and view pages. Default: none.
+    fn relations() -> Vec<RelationManager<Self::Model, Self::User>> {
+        Vec::new()
+    }
 }
 
 /// A resource without its type parameters, so that one panel holds many.
@@ -121,10 +141,16 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     fn table(&self) -> TableSpec;
     fn form(&self) -> FormSpec;
     fn infolist(&self) -> InfolistSpec;
+    /// Column names searched by panel-wide global search (`⌘K`). Empty when global search is disabled on this resource.
+    fn globally_searchable_columns(&self) -> Vec<&'static str>;
     /// Name of the soft-delete timestamp column when soft deletes are enabled on the resource.
     fn soft_delete_column(&self) -> Option<&'static str>;
     /// Metadata for every custom action declared on the table or edit/view page header, for `Panel::check`.
     fn action_checks(&self) -> Vec<ActionCheckInfo>;
+    /// Dialog fields of custom action `name` on this resource, for translating `422` errors with field labels.
+    fn action_fields(&self, name: &str) -> Option<Vec<FieldSpec>>;
+    /// Metadata for every relation manager declared on the resource, for `Panel::check`.
+    fn relation_checks(&self) -> Vec<RelationCheckInfo>;
     /// List-page header actions that `user` is allowed to run (`can_run(user)`).
     fn list_header_actions(&self, user: &U) -> Vec<CustomAction>;
     fn can_view_any(&self, user: &U) -> bool;
@@ -204,6 +230,41 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
         title: &'static str,
         q: &'a str,
     ) -> BoxFuture<'a, laravel::Result<Vec<Choice>>>;
+    fn global_search<'a>(
+        &'a self,
+        path: &'a str,
+        user: &'a U,
+        q: &'a str,
+    ) -> BoxFuture<'a, laravel::Result<Vec<GlobalSearchHit>>>;
+    /// Runs one `_relations` request on the relation `name` of record `key`.
+    fn run_relation<'a>(
+        &'a self,
+        panel: &'a Panel<U>,
+        user: &'a U,
+        key: &'a str,
+        name: &'a str,
+        op: RelationOp<'a>,
+    ) -> BoxFuture<'a, laravel::Result<RelationReply>>;
+    /// The relation managers shown under a record's edit page (or view page, read-only unless the relation
+    /// allows writes there) whose child resource the user may list; `may_update` is `update(record)`.
+    fn relation_schemas(&self, user: &U, may_update: bool, on_view: bool) -> Vec<RelationManagerSchema>;
+    /// `_export`: the rows `query` matches, or the `ids` it selects, as a CSV file of at most `max_rows`.
+    fn export_csv<'a>(
+        &'a self,
+        panel: &'a Panel<U>,
+        user: &'a U,
+        query: rows::RowsQuery,
+        ids: Option<Vec<String>>,
+        max_rows: u32,
+    ) -> BoxFuture<'a, laravel::Result<Vec<u8>>>;
+    /// `_import`: one record for each row (line number, cells by column), all or none.
+    fn import_csv<'a>(
+        &'a self,
+        panel: &'a Panel<U>,
+        user: &'a U,
+        request: &'a mut Request,
+        rows: Vec<(u64, Map<String, Value>)>,
+    ) -> BoxFuture<'a, laravel::Result<Result<u64, CsvImportFailed>>>;
 }
 
 pub(crate) type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -255,6 +316,13 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         R::infolist(Infolist::new()).into_spec()
     }
 
+    fn globally_searchable_columns(&self) -> Vec<&'static str> {
+        R::globally_searchable_columns()
+            .iter()
+            .map(|column| column.name())
+            .collect()
+    }
+
     fn soft_delete_column(&self) -> Option<&'static str> {
         R::soft_delete_column().map(|column| column.name())
     }
@@ -275,6 +343,17 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
             checks.push(action.check_info());
         }
         checks
+    }
+
+    fn action_fields(&self, name: &str) -> Option<Vec<FieldSpec>> {
+        crate::action::resource_action_fields::<R>(name)
+    }
+
+    fn relation_checks(&self) -> Vec<RelationCheckInfo> {
+        R::relations()
+            .into_iter()
+            .map(|relation| relation.check_info())
+            .collect()
     }
 
     fn list_header_actions(&self, user: &R::User) -> Vec<CustomAction> {
@@ -429,5 +508,69 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         q: &'a str,
     ) -> BoxFuture<'a, laravel::Result<Vec<Choice>>> {
         Box::pin(options::choices::<R>(user, title, q))
+    }
+
+    fn global_search<'a>(
+        &'a self,
+        path: &'a str,
+        user: &'a R::User,
+        q: &'a str,
+    ) -> BoxFuture<'a, laravel::Result<Vec<GlobalSearchHit>>> {
+        Box::pin(search::hits::<R>(path, user, q))
+    }
+
+    fn run_relation<'a>(
+        &'a self,
+        panel: &'a Panel<R::User>,
+        user: &'a R::User,
+        key: &'a str,
+        name: &'a str,
+        op: RelationOp<'a>,
+    ) -> BoxFuture<'a, laravel::Result<RelationReply>> {
+        Box::pin(relations::run::<R>(panel, user, key, name, op))
+    }
+
+    fn export_csv<'a>(
+        &'a self,
+        panel: &'a Panel<R::User>,
+        user: &'a R::User,
+        query: rows::RowsQuery,
+        ids: Option<Vec<String>>,
+        max_rows: u32,
+    ) -> BoxFuture<'a, laravel::Result<Vec<u8>>> {
+        Box::pin(csv::export_rows::<R>(panel, user, query, ids, max_rows))
+    }
+
+    fn import_csv<'a>(
+        &'a self,
+        panel: &'a Panel<R::User>,
+        user: &'a R::User,
+        request: &'a mut Request,
+        rows: Vec<(u64, Map<String, Value>)>,
+    ) -> BoxFuture<'a, laravel::Result<Result<u64, CsvImportFailed>>> {
+        Box::pin(csv::import_rows::<R>(panel, user, request, rows))
+    }
+
+    fn relation_schemas(&self, user: &R::User, may_update: bool, on_view: bool) -> Vec<RelationManagerSchema> {
+        R::relations()
+            .into_iter()
+            .filter(|relation| relation.0.child_can_view_any(user))
+            .map(|relation| {
+                let writes = may_update && (!on_view || relation.allow_on_view());
+                let can = match relation.kind() {
+                    RelationKind::HasMany => RelationCan {
+                        create: writes && relation.0.form_spec().is_some() && relation.0.child_can_create(user),
+                        attach: false,
+                        detach: false,
+                    },
+                    RelationKind::BelongsToMany => RelationCan {
+                        create: false,
+                        attach: writes,
+                        detach: writes,
+                    },
+                };
+                relation.schema(can)
+            })
+            .collect()
     }
 }

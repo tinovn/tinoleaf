@@ -27,9 +27,12 @@ order: 50
 | `.empty_state(title, desc)` | Tiêu đề và câu mô tả tuỳ chọn khi bảng không có bản ghi nào khớp |
 | `.action(..)` | Gắn `EditAction` (`can_update`) hoặc `DeleteAction` (`can_delete`) lên từng dòng được phép |
 | `.bulk_action(..)` | Gắn `BulkDeleteAction` (`can_delete` từng dòng) cho các dòng đang chọn |
+| `.export_csv(..)` | Bật nút xuất CSV trên đầu trang và thanh chọn nhiều dòng qua `CsvExport` (`can_export` bắt buộc) |
+| `.import_csv(..)` | Bật nút nhập CSV mở hộp thoại tải tệp mẫu và kiểm lỗi theo dòng qua `CsvImport` (`can_import` bắt buộc) |
 
 :::cards
 - tables/columns | Các loại cột | Cấu hình sáu loại cột, dòng phụ `.description(..)`, nhãn màu và ẩn cột trên màn hẹp.
 - tables/search-and-filters | Tìm kiếm và bộ lọc | Tìm tiếng Việt không dấu, lọc theo quan hệ, chip lọc và sắp xếp.
 - actions | Action | Cơ chế cờ `_can` từng dòng và xoá hàng loạt trong một transaction.
+- actions/exports-and-imports | Xuất và nhập CSV | Cấu hình `CsvExport` và `CsvImport` ở cấp `Table` với kiểm quyền bắt buộc.
 :::

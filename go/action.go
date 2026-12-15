@@ -307,13 +307,15 @@ func compileActionFields(fields []Field, r resolver) ([]compiledField, schema.Fi
 		}
 		n := nodeName{Name: name, Label: defaultLabel(name)}
 		cf := compiledField{
-			name:     n.Name,
-			source:   source,
-			relation: rel,
-			required: def.required,
-			span:     def.span,
-			choices:  def.choices,
-			node:     def.build(n),
+			name:       n.Name,
+			label:      resolveLabel(def.label, def.hasLabel, n.Label),
+			source:     source,
+			manyToMany: def.manyToMany,
+			relation:   rel,
+			required:   def.required,
+			span:       def.span,
+			choices:    def.choices,
+			node:       def.build(n),
 		}
 		out = append(out, cf)
 		nodes = append(nodes, cf.node)

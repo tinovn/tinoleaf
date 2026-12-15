@@ -29,8 +29,10 @@ On `PATCH {path}/_records/{slug}/{key}`, the renderer sends **only changed field
 - **Edit page heading:** opening `{path}/{slug}/{key}/edit` requires both `CanViewAny` and `CanView(record)` and uses the first table column's value when it is a direct `TextColumn` of the model (falling back to `{Label} #{key}`).
 - **Account-switch protection before writes:** before every `POST`, `PATCH`, or `DELETE`, the renderer calls `GET {path}/_me` and reloads without writing if another tab switched users.
 - **Unsaved form preservation on `401`:** if a session expires while a form has unsaved edits, the renderer keeps the form state intact and prompts the user to sign in again in a new tab.
+- **Relation managers below the edit page:** when a resource populates `Resource.Relations`, related-records tables render outside `</form>` on the edit page (never on create) so child modals never submit the parent form or lose unsaved input.
 
 :::cards
+- resources/relation-managers | Relation managers | Declare `NewHasMany` and `NewBelongsToMany` tables below the edit page.
 - forms | Forms | Organize sections, `.Aside()` columns, and all eight Go field builders.
 - forms/validation | Validation | Write `Rules()` methods with `validation.For`, `rule.*`, and `model.Unique`.
 :::

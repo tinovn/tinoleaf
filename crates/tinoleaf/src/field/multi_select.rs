@@ -1,10 +1,10 @@
-use std::any::TypeId;
 use std::marker::PhantomData;
 
-use laravel::model::{Column, ManyToMany, Model};
+use laravel::model::{Column, IntoKeys, JoinItem, ManyToMany, Model};
 
 use super::{FieldBase, FieldSpec, FormField, field_options};
 use crate::column::Relation;
+use crate::join::Join;
 use crate::schema::{Choice, FieldKind};
 use crate::value::{StringListValue, serialize_string_list};
 
@@ -15,7 +15,7 @@ pub struct MultiSelect<M> {
     base: FieldBase,
     options: Option<Vec<Choice>>,
     relation: Option<Relation>,
-    many_to_many_method: Option<TypeId>,
+    join: Option<Join>,
     searchable: bool,
     min_items: Option<u16>,
     max_items: Option<u16>,
@@ -31,7 +31,7 @@ impl<M: Model> MultiSelect<M> {
             base: FieldBase::new(column.name()),
             options: None,
             relation: None,
-            many_to_many_method: None,
+            join: None,
             searchable: false,
             min_items: None,
             max_items: None,
@@ -40,17 +40,21 @@ impl<M: Model> MultiSelect<M> {
     }
 
     /// Chooses multiple related records through a `#[belongs_to_many]` relation method of `M`,
-    /// sent under `name` (such as `"tag_ids"`) and shown by `title` (`Tag::name`).
-    pub fn belongs_to_many<R, J, F, V>(name: &'static str, _relation: F, title: Column<R, V>) -> Self
+    /// sent under `name` (such as `"tag_ids"`) and shown by `title` (`Tag::name`). The keys are read from
+    /// and saved to the join table, within the related resource's `query(user)`: a save leaves joined
+    /// records the user may not see in place.
+    pub fn belongs_to_many<R, J, F, V>(name: &'static str, relation: F, title: Column<R, V>) -> Self
     where
         R: Model,
+        J: JoinItem<R>,
         F: Fn(&M) -> ManyToMany<M, R, J> + Copy + Send + Sync + 'static,
+        Vec<R::Key>: IntoKeys<R, J::Values>,
     {
         Self {
             base: FieldBase::new(name),
             options: None,
             relation: Some(Relation::new(name, title)),
-            many_to_many_method: Some(TypeId::of::<F>()),
+            join: Some(Join::new(relation)),
             searchable: false,
             min_items: None,
             max_items: None,
@@ -72,7 +76,7 @@ impl<M: Model> MultiSelect<M> {
         });
         self.options = Some(choices.collect());
         self.relation = None;
-        self.many_to_many_method = None;
+        self.join = None;
         self
     }
 
@@ -80,7 +84,7 @@ impl<M: Model> MultiSelect<M> {
     #[must_use]
     pub fn relationship<R: Model, V>(mut self, title: Column<R, V>) -> Self {
         self.relation = Some(Relation::new(self.base.column, title));
-        self.many_to_many_method = None;
+        self.join = None;
         self.options = None;
         self
     }
@@ -128,7 +132,7 @@ impl<M> From<MultiSelect<M>> for FormField<M> {
             max_items: field.max_items,
         };
         let mut spec: FieldSpec = field.base.spec(kind, field.relation);
-        spec.many_to_many_method = field.many_to_many_method;
+        spec.join = field.join;
         FormField::new(spec)
     }
 }

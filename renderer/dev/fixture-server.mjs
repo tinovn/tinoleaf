@@ -79,9 +79,62 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
     ...structuredClone(fixtures["rows.shop-products-trashed"].data),
   ];
   let orders = structuredClone(fixtures["rows.shop-orders"].data);
+  let customerOrders = [
+    {
+      _key: "10482",
+      _can: { view: true, update: true, delete: true },
+      code: "DH-10482",
+      total: 450000,
+      status: "paid",
+      placed_at: "2026-12-14T02:30:00Z",
+    },
+    {
+      _key: "10485",
+      _can: { view: true, update: true, delete: true },
+      code: "DH-10485",
+      total: 285000,
+      status: "new",
+      placed_at: "2026-12-15T03:15:00Z",
+    },
+    {
+      _key: "10471",
+      _can: { view: true, update: true, delete: true },
+      code: "DH-10471",
+      total: 620000,
+      status: "paid",
+      placed_at: "2026-12-11T09:45:00Z",
+    },
+    {
+      _key: "10459",
+      _can: { view: true, update: true, delete: true },
+      code: "DH-10459",
+      total: 190000,
+      status: "cancel",
+      placed_at: "2026-12-08T07:10:00Z",
+    },
+  ];
+  const allTags = [
+    { _key: "1", _can: { view: true, update: false, delete: false }, name: "Bán chạy", slug: "ban-chay" },
+    { _key: "2", _can: { view: true, update: false, delete: false }, name: "Ít ngọt", slug: "it-ngot" },
+    { _key: "3", _can: { view: true, update: false, delete: false }, name: "Sinh nhật", slug: "sinh-nhat" },
+    { _key: "4", _can: { view: true, update: false, delete: false }, name: "Theo mùa", slug: "theo-mua" },
+    { _key: "5", _can: { view: true, update: false, delete: false }, name: "Ăn chay", slug: "an-chay" },
+    { _key: "6", _can: { view: true, update: false, delete: false }, name: "Giao nhanh", slug: "giao-nhanh" },
+  ];
+  let productAttachedTagIds = ["1", "2", "3"];
   let nextKey = 100;
 
   const ordersListPage = structuredClone(fixtures["page.shop-orders-actions"]);
+  if (fixtures["page.shop-orders-csv"]?.table?.csv_export && ordersListPage.table) {
+    ordersListPage.table.csv_export = structuredClone(fixtures["page.shop-orders-csv"].table.csv_export);
+  }
+  const productsListPage = structuredClone(fixtures["page.shop-products-trashed"]);
+  if (fixtures["page.shop-products-csv"]?.table?.csv_export && productsListPage.table) {
+    productsListPage.table.csv_export = structuredClone(fixtures["page.shop-products-csv"].table.csv_export);
+  }
+  if (fixtures["page.shop-products-csv"]?.table?.csv_import && productsListPage.table) {
+    productsListPage.table.csv_import = structuredClone(fixtures["page.shop-products-csv"].table.csv_import);
+  }
   const statusCol = ordersListPage.table?.columns?.find((c) => c.type === "badge" && c.name === "status");
   if (statusCol && Array.isArray(statusCol.options)) {
     const existing = new Set(statusCol.options.map((o) => o.value));
@@ -89,12 +142,15 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
     if (!existing.has("done")) statusCol.options.push({ value: "done", label: "Hoàn tất", color: "success" });
   }
 
-  const dashboardPage = fixtures["page.shop-dashboard-chart"] ?? fixtures["page.shop-dashboard"];
+  const globalSearchConfig = fixtures["page.shop-dashboard-search"]?.global_search;
+  const withGlobalSearch = (page) =>
+    page && globalSearchConfig && !page.global_search ? { ...page, global_search: globalSearchConfig } : page;
+  const dashboardPage = withGlobalSearch(fixtures["page.shop-dashboard-chart"] ?? fixtures["page.shop-dashboard"]);
   const pages = {
     "": dashboardPage,
-    products: fixtures["page.shop-products-trashed"],
-    "products/create": fixtures["page.shop-products-create"],
-    orders: ordersListPage,
+    products: withGlobalSearch(productsListPage),
+    "products/create": withGlobalSearch(fixtures["page.shop-products-create"]),
+    orders: withGlobalSearch(ordersListPage),
   };
   const widgetData = {};
   const chartWidgets = new Map();
@@ -237,6 +293,28 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
     };
   }
 
+  function paginateRows(rows, url, defaultSort = "code", defaultDir = "desc") {
+    const sort = url.searchParams.get("sort") ?? defaultSort;
+    const dir = (url.searchParams.get("dir") ?? defaultDir) === "asc" ? 1 : -1;
+    const sorted = rows.slice().sort((a, b) => (a[sort] > b[sort] ? dir : a[sort] < b[sort] ? -dir : 0));
+    const perPage = [10, 25, 50, 100].includes(Number(url.searchParams.get("per_page")))
+      ? Number(url.searchParams.get("per_page"))
+      : 10;
+    const lastPage = Math.max(1, Math.ceil(sorted.length / perPage));
+    const page = Math.min(Math.max(1, Number(url.searchParams.get("page")) || 1), lastPage);
+    const data = sorted.slice((page - 1) * perPage, page * perPage);
+    const from = data.length ? (page - 1) * perPage + 1 : null;
+    return {
+      current_page: page,
+      data,
+      from,
+      to: from === null ? null : from + data.length - 1,
+      last_page: lastPage,
+      per_page: perPage,
+      total: sorted.length,
+    };
+  }
+
   function orderEditPage(order) {
     const basePage = fixtures["page.shop-orders-actions"];
     const customActions = (basePage.table?.actions ?? []).filter(
@@ -317,8 +395,24 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
     const [endpoint, resource, third, fourth] = parts;
 
     if (endpoint === "_me" && method === "GET") return send(res, 200, fixtures["me.admin"]);
+    if (endpoint === "_search" && method === "GET") {
+      const raw = (url.searchParams.get("q") ?? "").trim();
+      if ([...raw].length > 100) {
+        return send(res, 422, { message: "Validation failed.", errors: { q: ["Từ khoá tìm kiếm tối đa 100 ký tự."] } });
+      }
+      if (!raw) return send(res, 200, { hits: [] });
+      const folded = fold(raw);
+      const sourceHits = fixtures["global-search.shop"]?.hits ?? [];
+      const hits = sourceHits.filter(
+        (h) => fold(h.title).includes(folded) || fold(h.subtitle).includes(folded) || fold(h.resource_label).includes(folded),
+      );
+      return send(res, 200, { hits });
+    }
     if (endpoint === "_schema" && method === "GET") {
       const page = url.searchParams.get("page") ?? "";
+      if (page === "products/tags/edit" && fixtures["page.shop-product-tags"]) {
+        return send(res, 200, structuredClone(fixtures["page.shop-product-tags"]));
+      }
       const edit = /^products\/([^/]+)\/edit$/.exec(page);
       if (edit) {
         const row = products.find((r) => r._key === edit[1]);
@@ -347,7 +441,105 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
         if (!order) return error(res, 404, "Not Found");
         return send(res, 200, orderEditPage(order));
       }
+      if (page === "customers/1/edit" && fixtures["page.shop-customer-relations"]) {
+        return send(res, 200, structuredClone(fixtures["page.shop-customer-relations"]));
+      }
+      if (page === "customers/2/edit" && fixtures["page.shop-customer-relations"] && fixtures["page.shop-product-tags"]) {
+        const doc = structuredClone(fixtures["page.shop-customer-relations"]);
+        doc.page.record_key = "2";
+        doc.page.title = "Trần Minh Khoa";
+        const tagsRel = structuredClone(fixtures["page.shop-product-tags"].relations[0]);
+        tagsRel.title = "Nhãn phân nhóm";
+        doc.relations = [...doc.relations, tagsRel];
+        return send(res, 200, doc);
+      }
       return pages[page] ? send(res, 200, pages[page]) : error(res, 404, "Not Found");
+    }
+    if (endpoint === "_relations" && parts.length >= 5) {
+      const [, relResource, , relName, sub, childKey] = parts;
+      if (relResource === "customers" && relName === "orders") {
+        if (sub === "_rows" && method === "GET") {
+          const q = fold(url.searchParams.get("q")?.trim());
+          const filtered = q ? customerOrders.filter((r) => fold(r.code).includes(q)) : customerOrders;
+          return send(res, 200, paginateRows(filtered, url, "placed_at", "desc"));
+        }
+        if (sub === "_records" && method === "POST" && !childKey) {
+          const body = await readBody(req);
+          if (!body || typeof body.code !== "string" || body.code.trim() === "") {
+            return send(res, 422, { message: "Validation failed.", errors: { code: ["Mã đơn không được để trống."] } });
+          }
+          const created = {
+            _key: String(10500 + nextKey++),
+            _can: { view: true, update: true, delete: true },
+            code: body.code.trim(),
+            total: Number(body.total ?? 0),
+            status: "new",
+            placed_at: new Date().toISOString(),
+          };
+          customerOrders.unshift(created);
+          return send(res, 201, { key: created._key });
+        }
+        if (sub === "_records" && childKey) {
+          const row = customerOrders.find((r) => r._key === childKey);
+          if (!row) return error(res, 404, "Not Found");
+          if (method === "PATCH") {
+            const body = (await readBody(req)) ?? {};
+            if (body.code !== undefined) row.code = String(body.code);
+            if (body.total !== undefined) row.total = Number(body.total);
+            return send(res, 200, { key: row._key });
+          }
+          if (method === "DELETE") {
+            customerOrders = customerOrders.filter((r) => r._key !== childKey);
+            return send(res, 204);
+          }
+        }
+      }
+      if (relName === "tags") {
+        if (sub === "_rows" && method === "GET") {
+          const attached = allTags.filter((t) => productAttachedTagIds.includes(t._key));
+          const q = fold(url.searchParams.get("q")?.trim());
+          const filtered = q ? attached.filter((t) => fold(t.name).includes(q) || fold(t.slug).includes(q)) : attached;
+          return send(res, 200, paginateRows(filtered, url, "name", "asc"));
+        }
+        if (sub === "_attach-options" && method === "GET") {
+          const q = fold(url.searchParams.get("q")?.trim());
+          const avail = allTags
+            .filter((t) => !productAttachedTagIds.includes(t._key))
+            .filter((t) => !q || fold(t.name).includes(q))
+            .map((t) => ({ value: t._key, label: t.name }));
+          return send(res, 200, { data: avail });
+        }
+        if (sub === "_attach" && method === "POST") {
+          const body = (await readBody(req)) ?? {};
+          const id = String(body.id ?? "");
+          if (!allTags.some((t) => t._key === id)) return error(res, 404, "Not Found");
+          if (!productAttachedTagIds.includes(id)) productAttachedTagIds.push(id);
+          return send(res, 200, { notification: { status: "success", title: "Đã thêm nhãn" } });
+        }
+        if (sub === "_detach" && method === "POST") {
+          const body = (await readBody(req)) ?? {};
+          const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
+          productAttachedTagIds = productAttachedTagIds.filter((id) => !ids.includes(id));
+          return send(res, 200, { notification: { status: "success", title: `Đã gỡ ${ids.length} nhãn` } });
+        }
+      }
+      return error(res, 404, "Not Found");
+    }
+    if (resource === "customers" && endpoint === "_records" && parts.length === 3 && fourth === undefined) {
+      if (third === "1" || third === "2") {
+        if (method === "GET") {
+          return send(res, 200, {
+            key: third,
+            data:
+              third === "1"
+                ? { name: "Lan Nguyễn", email: "lan.nguyen@example.com", phone: "0903 456 789" }
+                : { name: "Trần Minh Khoa", email: "khoa.tran@example.com", phone: "0912 345 678" },
+            can: { update: true, delete: false },
+          });
+        }
+        if (method === "PATCH") return send(res, 200, { key: third });
+      }
+      return error(res, 404, "Not Found");
     }
     if (endpoint === "_widgets" && method === "GET") {
       if (chartWidgets.has(resource)) {
@@ -361,6 +553,14 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
       return widgetData[resource] ? send(res, 200, widgetData[resource]) : error(res, 404, "Not Found");
     }
     if (resource === "orders") {
+      if (endpoint === "_export" && method === "GET" && parts.length === 2) {
+        const csv = "\uFEFFMã đơn,Khách hàng,Trạng thái,Tổng tiền\r\n10482,Lan Nguyễn,Chờ xử lý,515000\r\n";
+        res.setHeader("Content-Type", "text/csv; charset=utf-8");
+        res.setHeader("Content-Disposition", 'attachment; filename="don-hang.csv"');
+        res.setHeader("Cache-Control", "no-store");
+        res.writeHead(200).end(csv);
+        return;
+      }
       if (endpoint === "_rows" && method === "GET" && parts.length === 2) {
         return send(res, 200, listOrderRows(url));
       }
@@ -447,6 +647,32 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
       return error(res, 404, "Not Found");
     }
     if (resource !== "products") return error(res, 404, "Not Found");
+
+    if (endpoint === "_export" && method === "GET" && parts.length === 2) {
+      const csv = "\uFEFFTên sản phẩm,SKU,Danh mục,Giá bán,Tồn kho\r\nCroissant bơ,BN-0007,Bánh ngọt,35000,6\r\n";
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", 'attachment; filename="san-pham.csv"');
+      res.setHeader("Cache-Control", "no-store");
+      res.writeHead(200).end(csv);
+      return;
+    }
+    if (endpoint === "_import" && method === "GET" && third === "template" && parts.length === 3) {
+      const csv = "\uFEFFTên sản phẩm,SKU,ID danh mục,Giá bán (VND),Tồn kho\r\n";
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", 'attachment; filename="san-pham-mau.csv"');
+      res.setHeader("Cache-Control", "no-store");
+      res.writeHead(200).end(csv);
+      return;
+    }
+    if (endpoint === "_import" && method === "POST" && parts.length === 2) {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const raw = Buffer.concat(chunks).toString("utf8");
+      if (raw.includes("loi.csv") || raw.includes("ERROR")) {
+        return send(res, 422, fixtures["csv-import-failed.rows"]);
+      }
+      return send(res, 200, fixtures["csv-import-result.ok"]);
+    }
 
     if (endpoint === "_rows" && method === "GET" && parts.length === 2) {
       if ((url.searchParams.get("q") ?? "").length > 100) return send(res, 422, { message: "q", errors: { q: ["q"] } });

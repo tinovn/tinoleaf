@@ -133,6 +133,15 @@ pub(crate) fn reason(name: &str, serde_skip: bool, key: bool, user_model: bool) 
     }
 }
 
+/// Whether `name` is a credential, secret, or sensitive personal identifier that must never be
+/// searched through panel-wide global search (`⌘K`).
+pub(crate) fn forbidden_in_global_search(name: &str) -> Option<Reason> {
+    match reason(name, false, false, false) {
+        Some(found @ (Reason::Credential | Reason::Personal)) => Some(found),
+        _ => None,
+    }
+}
+
 /// `isAdmin` → `is_admin`; a name already in snake case stays as it is, in lower case.
 fn snake(name: &str) -> String {
     let mut out = String::with_capacity(name.len() + 4);

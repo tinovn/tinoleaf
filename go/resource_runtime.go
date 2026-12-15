@@ -166,6 +166,11 @@ func (c *compiledResource[M, U]) findListHeaderAction(name string) *compiledActi
 	return nil
 }
 
+func (c *compiledResource[M, U]) actionFields(name string) []compiledField {
+	fields, _ := c.findActionFields(name)
+	return fields
+}
+
 func (c *compiledResource[M, U]) findActionFields(name string) ([]compiledField, bool) {
 	if a := c.findRecordAction(name); a != nil {
 		return a.fields, true

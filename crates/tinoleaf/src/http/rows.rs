@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use laravel::auth::{Auth, Authenticatable};
 use laravel::container::Inject;
-use laravel::db::col;
+use laravel::db::{Builder, col};
 use laravel::http::{Json, Request};
 use laravel::model::Model;
 use laravel::routing::Params;
@@ -18,9 +18,9 @@ use crate::column::ColumnSpec;
 use crate::i18n::Text;
 use crate::panel::Panel;
 use crate::resource::Resource;
-use crate::schema::{ColumnKind, Row, RowAction, RowCan, SortDirection};
+use crate::schema::{ColumnKind, Locale, Row, RowAction, RowCan, SortDirection};
 use crate::search::{self, MAX_QUERY_CHARS, qualified};
-use crate::table::Table;
+use crate::table::{Table, TableSpec};
 
 #[laravel::query]
 pub(crate) struct RowsQuery {
@@ -66,12 +66,39 @@ pub(crate) async fn rows<R: Resource>(
     if !R::can_view_any(user) {
         return Err(forbidden());
     }
-    let locale = panel.locale;
-    let table = R::table(Table::new()).into_spec();
+    rows_of::<R>(panel, user, query, R::table(Table::new()).into_spec(), R::query(user)).await
+}
+
+/// One page of `builder` (a narrowing of `R::query(user)`) as rows of `table`: `_rows`, and the rows of a
+/// relation manager, whose table is its own.
+pub(crate) async fn rows_of<R: Resource>(
+    panel: &Panel<R::User>,
+    user: &R::User,
+    query: RowsQuery,
+    table: TableSpec,
+    builder: Builder<R::Model>,
+) -> laravel::Result<Value> {
+    let builder = filtered::<R>(panel.locale, &query, &table, builder)?;
+    let page = builder
+        .paginate(page_size(query.per_page, table.schema.per_page))
+        .await?;
+    let rows = project::<R>(panel, user, &table.columns, page.items()).await?;
+    let mut rows = rows.into_iter();
+    let page = page.map(|_| rows.next().expect("one row for each model of the page"));
+    Ok(serde_json::to_value(page)?)
+}
+
+/// `builder` narrowed by the trash state, search and filters `query` names on `table`, in the order it asks
+/// for: what `_rows` pages through and `_export` writes out.
+pub(crate) fn filtered<R: Resource>(
+    locale: Locale,
+    query: &RowsQuery,
+    table: &TableSpec,
+    mut builder: Builder<R::Model>,
+) -> laravel::Result<Builder<R::Model>> {
     let key = <R::Model as Model>::META.key.name();
     let model_table = <R::Model as Model>::META.table;
     let column = |name: &str| col(qualified(model_table, name));
-    let mut builder = R::query(user);
     match (query.trashed.as_deref().unwrap_or_default(), R::soft_delete_column()) {
         ("" | "without", Some(deleted_at)) => builder = builder.filter(deleted_at.is_null()),
         ("" | "without", None) | ("with", Some(_)) => {}
@@ -141,14 +168,7 @@ pub(crate) async fn rows<R: Resource>(
         // A tie-breaker, so that equal values keep one order from page to page.
         builder = builder.order_by(order(key));
     }
-
-    let page = builder
-        .paginate(page_size(query.per_page, table.schema.per_page))
-        .await?;
-    let rows = project::<R>(panel, user, &table.columns, page.items()).await?;
-    let mut rows = rows.into_iter();
-    let page = page.map(|_| rows.next().expect("one row for each model of the page"));
-    Ok(serde_json::to_value(page)?)
+    Ok(builder)
 }
 
 /// Models as rows: only the declared columns (and the `description` keys of text columns), `_key`, and

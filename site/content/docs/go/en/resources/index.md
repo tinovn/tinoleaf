@@ -51,9 +51,11 @@ Every panel request enforces three server-side invariants:
 - resources/list-page | List page | Row projection, relationship titles, sorting, pagination, and empty states.
 - resources/create-and-edit-pages | Create and edit pages | `CreateWith`, partial `PATCH` updates with `validation.Sometimes[T]`, and custom `Delete` logic.
 - resources/view-page | View page | Read-only `Infolist`, `ViewAction`, `_infolist` projection, and `CanView` enforcement.
+- resources/relation-managers | Relation managers | Declare `NewHasMany` and `NewBelongsToMany` in `Resource.Relations` below edit and view pages.
 - resources/authorization | Authorization | All five `auth.Ability` policies, authorization-before-validation ordering, and per-row `_can` flags.
 - resources/scoping | Row scoping | Enforcing `Query(ctx, user)` across reads, relationship options, bulk deletes, and write transactions.
 - resources/navigation-and-labels | Labels, URLs and menu badges | Slugs, canonical integer/string keys, 48 two-layer icons, menu groups, and `NavigationBadge`.
+- navigation/global-search | Global search (⌘K) | Declare `GlobalSearchColumns`, `GlobalSearchSubtitle`, and Topbar quick search.
 :::
 
 ## Struct reference {#struct-reference}
@@ -64,9 +66,12 @@ Every panel request enforces three server-side invariants:
 | `Label`, `PluralLabel` | `string` | Singular and plural display names |
 | `Table`, `Form` | `func(p *M) *Table` / `*Form` | Declarative table and form builders receiving a prototype `*M` |
 | `Infolist` | `func(p *M) *Infolist` | Optional declarative layout for the read-only record view page (`nil` disables the view route) |
+| `GlobalSearchColumns` | `func(p *M) []any` | Optional pointers to string model fields (`string`/`*string`) indexed by `⌘K` global search (`nil` disables) |
+| `GlobalSearchSubtitle` | `func(record *M) string` | Optional secondary line below the record title in `⌘K` hits (`nil` or `""` omits) |
 | `Query` | `func(context.Context, *U) *model.Builder[M]` | Required row scope applied to every read and write |
 | `CanViewAny`, `CanCreate` | `auth.Ability[U]` | Required resource-level policies |
 | `CanView`, `CanUpdate`, `CanDelete` | `func(*M) auth.Ability[U]` | Required record-level policies |
 | `Create`, `Update` | `Creator[M, U]`, `Updater[M, U]` | Built with `tinoleaf.CreateWith` and `tinoleaf.UpdateWith` (`nil` omits create or edit page) |
 | `Delete` | `func(context.Context, *U, *M) error` | Optional custom delete handler (`nil` runs `model.Delete(ctx, record)`) |
 | `NavigationBadge` | `func(context.Context, *U) (int64, error)` | Optional live counter beside the menu item (`nil` omits badge) |
+| `Relations` | `[]RelationOf[M, U]` | `NewHasMany` and `NewBelongsToMany` managers rendered below edit and view pages |

@@ -1044,7 +1044,7 @@ fn multi_value_field_builders_and_boot_checks() {
     assert!(
         check_alone::<MultiSelectRelMissing>()
             .unwrap_err()
-            .contains("`MultiSelect::belongs_to_many(\"tag_ids\", ..)` is not supported yet")
+            .contains("the panel has no resource for `Tag`")
     );
     assert_eq!(check_alone::<MultiSelectOptionsLast>(), Ok(()));
     assert!(

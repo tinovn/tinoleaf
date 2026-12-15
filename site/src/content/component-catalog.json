@@ -6,15 +6,17 @@
     "filters": { "vi": "Bộ lọc bảng (Filters)", "en": "Table filters" },
     "entries": { "vi": "Mục xem chi tiết (Infolist entries)", "en": "Infolist entries" },
     "actions": { "vi": "Thao tác dòng và hàng loạt (Actions)", "en": "Row and bulk actions" },
-    "widgets": { "vi": "Widget bảng điều khiển (Widgets)", "en": "Dashboard widgets" }
+    "widgets": { "vi": "Widget bảng điều khiển (Widgets)", "en": "Dashboard widgets" },
+    "relations": { "vi": "Quản lý bản ghi liên quan (Relation Managers)", "en": "Relation managers" }
   },
   "scopeGroups": {
-    "all": ["fields", "layout", "columns", "filters", "entries", "actions", "widgets"],
+    "all": ["fields", "layout", "columns", "filters", "entries", "actions", "widgets", "relations"],
     "forms": ["fields", "layout"],
     "tables": ["columns", "filters"],
     "infolists": ["entries"],
     "actions": ["actions"],
-    "widgets": ["widgets"]
+    "widgets": ["widgets"],
+    "relations": ["relations"]
   },
   "items": [
     {
@@ -368,6 +370,26 @@
       "summary": { "vi": "Thao tác dòng, đầu trang và hàng loạt có can_run bắt buộc, hộp xác nhận và biểu mẫu riêng.", "en": "Row, header, and bulk actions with mandatory can_run checks, confirmations, and typed forms." }
     },
     {
+      "id": "action-export-csv",
+      "slug": "actions/exports-and-imports",
+      "group": "actions",
+      "schemaType": "csv_export",
+      "rustName": "CsvExport",
+      "goName": "NewCSVExport",
+      "title": { "vi": "Xuất CSV", "en": "CSV export" },
+      "summary": { "vi": "Xuất bảng theo bộ lọc hoặc dòng đang chọn với BOM UTF-8 cho Excel và chống chèn công thức CSV.", "en": "Exports filtered or selected rows with Excel UTF-8 BOM and CSV formula injection escaping." }
+    },
+    {
+      "id": "action-import-csv",
+      "slug": "actions/exports-and-imports",
+      "group": "actions",
+      "schemaType": "csv_import",
+      "rustName": "CsvImport",
+      "goName": "NewCSVImport",
+      "title": { "vi": "Nhập CSV", "en": "CSV import" },
+      "summary": { "vi": "Hộp thoại tải tệp mẫu .csv, kiểm tra theo danh sách cột và báo lỗi từng dòng trong một giao dịch.", "en": "Dialog with downloadable .csv template, allowlisted columns, and transactional per-row error reporting." }
+    },
+    {
       "id": "widget-stats",
       "slug": "widgets/stats-widget",
       "group": "widgets",
@@ -396,6 +418,16 @@
       "goName": "NewChartWidget",
       "title": { "vi": "Widget biểu đồ", "en": "Chart widget" },
       "summary": { "vi": "Biểu đồ cột chồng, cột nhóm, đường và vùng hero vẽ trên tino-ui, hỗ trợ đổi khoảng thời gian độc lập.", "en": "Stacked bar, grouped bar, line, and hero area charts on tino-ui with independent range switching." }
+    },
+    {
+      "id": "relation-manager",
+      "slug": "resources/relation-managers",
+      "group": "relations",
+      "schemaType": "relation_manager",
+      "rustName": "RelationManager",
+      "goName": "NewHasMany / NewBelongsToMany",
+      "title": { "vi": "Quản lý bản ghi liên quan", "en": "Relation manager" },
+      "summary": { "vi": "Bảng bản ghi con has_many và belongs_to_many đặt ngoài form sửa và xem, mở hộp thoại riêng không mất dữ liệu cha.", "en": "Embedded has_many and belongs_to_many tables below edit and view pages with isolated modal create, edit, attach, and detach." }
     }
   ]
 }

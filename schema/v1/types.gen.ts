@@ -279,6 +279,13 @@ export type ChartVariant = "bar" | "grouped_bar" | "line" | "area_hero";
  * via the `definition` "ChartValueFormat".
  */
 export type ChartValueFormat = "number" | "money" | "percent";
+/**
+ * Relationship cardinality managed by a RelationManager.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "RelationKind".
+ */
+export type RelationKind = "has_many" | "belongs_to_many";
 
 /**
  * Tinoleaf schema v1: the JSON a Tinoleaf server sends to its renderer, the same for every server language. See http-contract.md.
@@ -482,6 +489,13 @@ export interface Page {
    * Only widgets the user may see.
    */
   widgets?: Widget[];
+  /**
+   * Relation managers on an edit or view page that the user may view; omitted when none are visible.
+   *
+   * @minItems 1
+   */
+  relations?: [RelationManager, ...RelationManager[]];
+  global_search?: GlobalSearchConfig;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -509,6 +523,8 @@ export interface Table {
    * True when the resource supports soft deletes (deleted_at).
    */
   soft_deletes?: boolean;
+  csv_export?: CsvExportSpec;
+  csv_import?: CsvImportSpec;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -987,6 +1003,41 @@ export interface EmptyState {
   description?: string;
 }
 /**
+ * CSV export configuration for a table when the current user may export.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "CsvExportSpec".
+ */
+export interface CsvExportSpec {
+  filename?: string;
+  max_rows: number;
+}
+/**
+ * CSV import configuration for a table when the current user may import and create.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "CsvImportSpec".
+ */
+export interface CsvImportSpec {
+  max_rows: number;
+  max_kb: number;
+  /**
+   * @minItems 1
+   */
+  columns: [CsvImportColumn, ...CsvImportColumn[]];
+}
+/**
+ * One column accepted by a table's CSV importer.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "CsvImportColumn".
+ */
+export interface CsvImportColumn {
+  name: FieldName;
+  label: string;
+  required?: boolean;
+}
+/**
  * Lightweight titled group of fields inside a form section.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1229,6 +1280,51 @@ export interface ChartWidget {
 export interface ChartRangeOption {
   key: Slug;
   label: string;
+}
+/**
+ * Related-records manager rendered below an edit or view page.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "RelationManager".
+ */
+export interface RelationManager {
+  name: Slug;
+  kind: RelationKind;
+  title: string;
+  resource: ResourceMeta;
+  icon?: Icon;
+  can: RelationCan;
+  table: Table;
+  form?: Form;
+}
+/**
+ * Permissions for a relation manager. create applies only to has_many; attach and detach apply only to belongs_to_many.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "RelationCan".
+ */
+export interface RelationCan {
+  /**
+   * Whether the user may create child records (meaningful only for has_many).
+   */
+  create: boolean;
+  /**
+   * Whether the user may attach existing records (meaningful only for belongs_to_many).
+   */
+  attach: boolean;
+  /**
+   * Whether the user may detach linked records (meaningful only for belongs_to_many).
+   */
+  detach: boolean;
+}
+/**
+ * Global search bar configuration; present on Page only when the current user can search at least one resource.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "GlobalSearchConfig".
+ */
+export interface GlobalSearchConfig {
+  placeholder?: string;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1541,4 +1637,317 @@ export interface ActionRequest {
  */
 export interface RecordInput {
   [k: string]: FieldValue;
+}
+/**
+ * Body of POST {path}/_relations/{resource}/{key}/{relation}/_attach.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "AttachRequest".
+ */
+export interface AttachRequest {
+  id: Key;
+}
+/**
+ * Body of POST {path}/_relations/{resource}/{key}/{relation}/_detach.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "DetachRequest".
+ */
+export interface DetachRequest {
+  /**
+   * @minItems 1
+   * @maxItems 100
+   */
+  ids: [Key, ...Key[]];
+}
+/**
+ * Body of 200 on POST {path}/_import/{resource} when every row succeeded.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "CsvImportResult".
+ */
+export interface CsvImportResult {
+  imported: number;
+  notification: Notification;
+}
+/**
+ * Validation errors for one row of an imported CSV file (line 1 is the header).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "CsvImportRowError".
+ */
+export interface CsvImportRowError {
+  line: number;
+  errors: {
+    /**
+     * @minItems 1
+     */
+    [k: string]: [string, ...string[]];
+  };
+}
+/**
+ * Body of 422 on POST {path}/_import/{resource} when one or more rows failed validation; nothing is written.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "CsvImportFailed".
+ */
+export interface CsvImportFailed {
+  message: string;
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  row_errors: [CsvImportRowError, ...CsvImportRowError[]];
+  total_errors: number;
+}
+/**
+ * One record returned by GET {path}/_search.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "GlobalSearchHit".
+ */
+export interface GlobalSearchHit {
+  resource: Slug;
+  resource_label: string;
+  icon?: Icon;
+  key: Key;
+  title: string;
+  subtitle?: string;
+  href: string;
+}
+/**
+ * Response of GET {path}/_search?q=.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "GlobalSearchResponse".
+ */
+export interface GlobalSearchResponse {
+  /**
+   * @maxItems 20
+   */
+  hits:
+    | []
+    | [GlobalSearchHit]
+    | [GlobalSearchHit, GlobalSearchHit]
+    | [GlobalSearchHit, GlobalSearchHit, GlobalSearchHit]
+    | [GlobalSearchHit, GlobalSearchHit, GlobalSearchHit, GlobalSearchHit]
+    | [GlobalSearchHit, GlobalSearchHit, GlobalSearchHit, GlobalSearchHit, GlobalSearchHit]
+    | [GlobalSearchHit, GlobalSearchHit, GlobalSearchHit, GlobalSearchHit, GlobalSearchHit, GlobalSearchHit]
+    | [
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit
+      ]
+    | [
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit
+      ]
+    | [
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit
+      ]
+    | [
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit
+      ]
+    | [
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit
+      ]
+    | [
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit
+      ]
+    | [
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit
+      ]
+    | [
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit
+      ]
+    | [
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit
+      ]
+    | [
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit
+      ]
+    | [
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit
+      ]
+    | [
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit
+      ]
+    | [
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit
+      ]
+    | [
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit,
+        GlobalSearchHit
+      ];
 }

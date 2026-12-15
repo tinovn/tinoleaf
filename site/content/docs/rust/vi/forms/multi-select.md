@@ -51,7 +51,18 @@ Lấy lựa chọn là bản ghi của resource khác, hiện theo cột tiêu �
 MultiSelect::make(Product::tag_ids).relationship(Tag::name)
 ```
 
-Quan hệ nhiều-nhiều qua bảng nối (`MultiSelect::belongs_to_many`) chưa dùng được trong bản này: `Panel::check` báo lỗi lúc khởi động. Bảng nối sẽ được đọc và lưu cùng phần quản lý bản ghi liên quan.
+### `belongs_to_many` {#belongs-to-many}
+
+Chọn nhiều bản ghi qua một quan hệ `#[belongs_to_many]` của model: trường không phải cột, khoá được đọc và lưu thẳng vào bảng nối. Tham số thứ nhất là tên gửi lên (như `"tag_ids"`), thứ hai là phương thức quan hệ, thứ ba là cột tiêu đề của model đích.
+
+```rust check="MultiSelect,belongs_to_many"
+MultiSelect::belongs_to_many("tag_ids", Product::tags, Tag::name).label("Nhãn")
+```
+
+- Mở form sửa: giá trị là khoá các bản ghi đã gắn mà người dùng được xem trong `query(user)` của resource đích.
+- Lưu: chỉ thêm và gỡ trong phạm vi đó, trong cùng giao dịch với bản ghi. Bản ghi đã gắn mà người dùng không được xem vẫn giữ nguyên. Khoá mới ngoài phạm vi trả `422` trên trường và không ghi gì.
+- Thân gửi không có trường này thì bảng nối giữ nguyên.
+- Kiểu input nhận trường bằng `#[fill(skip)]` để không ghi vào cột. Không dùng được trong hộp thoại action: `Panel::check` báo lỗi lúc khởi động.
 
 ### `options` {#options}
 

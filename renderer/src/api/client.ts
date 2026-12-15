@@ -10,6 +10,9 @@ import type {
   ActionRequest,
   ActionResult,
   ChartWidgetData,
+  CsvImportFailed,
+  CsvImportResult,
+  GlobalSearchResponse,
   InfolistRecord,
   LoginRequest,
   Me,
@@ -49,6 +52,52 @@ export interface OptionsParams {
   action?: string;
 }
 
+export interface ExportCsvParams {
+  sort?: string;
+  dir?: "asc" | "desc";
+  q?: string;
+  /** filter[<name>]=<value>; empty values are left out. */
+  filter?: Record<string, string>;
+  /** Soft-delete filter (`with` or `only`); default (`without`) is omitted. */
+  trashed?: "with" | "only";
+  /** Selected record keys (1..=100) to export instead of the full filtered set. */
+  ids?: readonly string[];
+}
+
+export interface CsvDownload {
+  blob: Blob;
+  filename: string | undefined;
+}
+
+/** Extracts a safe basename from a Content-Disposition header (RFC 6266 / RFC 5987). */
+export function parseContentDispositionFilename(header: string | null): string | undefined {
+  if (!header) return undefined;
+  const sanitize = (raw: string): string | undefined => {
+    const clean = raw
+      .replace(/[\r\n\0]/g, "")
+      .replace(/^.*[/\\]/, "")
+      .trim();
+    return clean && clean !== "." && clean !== ".." ? clean : undefined;
+  };
+  const star = /;\s*filename\*\s*=\s*(?:UTF-8|utf-8)\x27\x27([^;]+)/i.exec(header);
+  if (star?.[1]) {
+    try {
+      return sanitize(decodeURIComponent(star[1].trim().replace(/^\x22(.*)\x22$/, "$1")));
+    } catch {
+      return sanitize(star[1]);
+    }
+  }
+  const quoted = /;\s*filename\s*=\s*\x22((?:\\.|[^\x22\\])*)\x22/i.exec(header);
+  if (quoted?.[1] !== undefined) {
+    return sanitize(quoted[1].replace(/\\(.)/g, "$1"));
+  }
+  const bare = /;\s*filename\s*=\s*([^;\s]+)/i.exec(header);
+  if (bare?.[1]) {
+    return sanitize(bare[1]);
+  }
+  return undefined;
+}
+
 type Method = "GET" | "POST" | "PATCH" | "DELETE";
 
 interface RequestOptions {
@@ -80,7 +129,8 @@ export function createApiClient(options: ApiClientOptions) {
 
   async function send(method: Method, path: string, opts: RequestOptions): Promise<Response> {
     const headers: Record<string, string> = { Accept: "application/json" };
-    if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+    const isFormData = typeof FormData !== "undefined" && opts.body instanceof FormData;
+    if (opts.body !== undefined && !isFormData) headers["Content-Type"] = "application/json";
     if (method !== "GET") {
       const token = readXsrfToken(cookie());
       if (token) headers["X-XSRF-TOKEN"] = token;
@@ -91,7 +141,7 @@ export function createApiClient(options: ApiClientOptions) {
         method,
         headers,
         credentials: "same-origin",
-        body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+        body: opts.body === undefined ? undefined : isFormData ? (opts.body as FormData) : JSON.stringify(opts.body),
         signal: opts.signal,
       });
     } catch (cause) {
@@ -108,8 +158,7 @@ export function createApiClient(options: ApiClientOptions) {
     }
   }
 
-  async function read<T>(res: Response, opts: RequestOptions): Promise<T> {
-    if (res.ok) return res.status === 204 ? (undefined as T) : json<T>(res);
+  async function readError(res: Response, opts: RequestOptions): Promise<never> {
     const status = res.status;
     switch (status) {
       case 401:
@@ -124,8 +173,17 @@ export function createApiClient(options: ApiClientOptions) {
         const detail = typeof body?.message === "string" && body.message.trim() ? body.message.trim() : undefined;
         throw new ApiError("conflict", { status, detail });
       }
+      case 413:
+        throw new ApiError("payload-too-large", { status });
       case 422: {
-        const body = await json<ValidationError>(res);
+        const body = await json<Partial<ValidationError> & Partial<CsvImportFailed>>(res);
+        if (Array.isArray(body?.row_errors) && body.row_errors.length > 0) {
+          throw new ApiError("validation", {
+            status,
+            rowErrors: body.row_errors,
+            totalErrors: typeof body.total_errors === "number" ? body.total_errors : body.row_errors.length,
+          });
+        }
         throw new ApiError("validation", { status, fieldErrors: body?.errors ?? {} });
       }
       case 429:
@@ -133,6 +191,24 @@ export function createApiClient(options: ApiClientOptions) {
       default:
         throw new ApiError("server", { status });
     }
+  }
+
+  async function read<T>(res: Response, opts: RequestOptions): Promise<T> {
+    if (res.ok) return res.status === 204 ? (undefined as T) : json<T>(res);
+    return readError(res, opts);
+  }
+
+  async function requestBlob(path: string, opts: RequestOptions = {}): Promise<CsvDownload> {
+    let res = await send("GET", path, opts);
+    if (isCsrfError(res)) {
+      await checkSession(opts);
+      res = await send("GET", path, opts);
+    }
+    if (!res.ok) return readError(res, opts);
+    return {
+      blob: await res.blob(),
+      filename: parseContentDispositionFilename(res.headers.get("Content-Disposition")),
+    };
   }
 
   const isCsrfError = (res: Response) =>
@@ -215,6 +291,38 @@ export function createApiClient(options: ApiClientOptions) {
     runAction: (resource: string, action: string, body: ActionRequest = {}) =>
       request<ActionResult>("POST", `_action/${segment(resource)}/${segment(action)}`, { body }),
 
+    exportCsv(resource: string, params: ExportCsvParams = {}, signal?: AbortSignal): Promise<CsvDownload> {
+      const query = new URLSearchParams();
+      if (params.sort) {
+        query.set("sort", params.sort);
+        if (params.dir) query.set("dir", params.dir);
+      }
+      const q = params.q?.trim();
+      if (q) query.set("q", q);
+      for (const [name, value] of Object.entries(params.filter ?? {})) {
+        if (value !== "") query.set(`filter[${name}]`, value);
+      }
+      if (params.trashed === "with" || params.trashed === "only") {
+        query.set("trashed", params.trashed);
+      }
+      for (const id of params.ids ?? []) {
+        query.append("ids[]", id);
+      }
+      return requestBlob(`_export/${segment(resource)}`, { query, signal });
+    },
+
+    importTemplateUrl: (resource: string) => `${base}/_import/${segment(resource)}/template`,
+
+    importTemplate(resource: string, signal?: AbortSignal): Promise<CsvDownload> {
+      return requestBlob(`_import/${segment(resource)}/template`, { signal });
+    },
+
+    importCsv(resource: string, file: File): Promise<CsvImportResult> {
+      const form = new FormData();
+      form.append("file", file);
+      return request<CsvImportResult>("POST", `_import/${segment(resource)}`, { body: form });
+    },
+
     options(resource: string, field: string, params: OptionsParams = {}, signal?: AbortSignal): Promise<Options> {
       const query = new URLSearchParams();
       const q = params.q?.trim();
@@ -224,9 +332,87 @@ export function createApiClient(options: ApiClientOptions) {
       return request<Options>("GET", `_options/${segment(resource)}/${segment(field)}`, { query, signal });
     },
 
+    relationRows(
+      resource: string,
+      key: string,
+      relation: string,
+      params: RowsParams = {},
+      signal?: AbortSignal,
+    ): Promise<Rows> {
+      const query = new URLSearchParams();
+      if (params.page && params.page > 1) query.set("page", String(params.page));
+      if (params.per_page) query.set("per_page", String(params.per_page));
+      if (params.sort) {
+        query.set("sort", params.sort);
+        if (params.dir) query.set("dir", params.dir);
+      }
+      const q = params.q?.trim();
+      if (q) query.set("q", q);
+      for (const [name, value] of Object.entries(params.filter ?? {})) {
+        if (value !== "") query.set(`filter[${name}]`, value);
+      }
+      if (params.trashed === "with" || params.trashed === "only") {
+        query.set("trashed", params.trashed);
+      }
+      return request<Rows>("GET", `_relations/${segment(resource)}/${segment(key)}/${segment(relation)}/_rows`, {
+        query,
+        signal,
+      });
+    },
+
+    relationCreate: (resource: string, key: string, relation: string, input: RecordInput) =>
+      request<Saved>("POST", `_relations/${segment(resource)}/${segment(key)}/${segment(relation)}/_records`, {
+        body: input,
+      }),
+
+    relationUpdate: (resource: string, key: string, relation: string, childKey: string, input: RecordInput) =>
+      request<Saved>(
+        "PATCH",
+        `_relations/${segment(resource)}/${segment(key)}/${segment(relation)}/_records/${segment(childKey)}`,
+        { body: input },
+      ),
+
+    relationRemove: (resource: string, key: string, relation: string, childKey: string) =>
+      request<void>(
+        "DELETE",
+        `_relations/${segment(resource)}/${segment(key)}/${segment(relation)}/_records/${segment(childKey)}`,
+      ),
+
+    relationAttachOptions(
+      resource: string,
+      key: string,
+      relation: string,
+      params: { q?: string } = {},
+      signal?: AbortSignal,
+    ): Promise<Options> {
+      const query = new URLSearchParams();
+      const q = params.q?.trim();
+      if (q) query.set("q", q);
+      return request<Options>(
+        "GET",
+        `_relations/${segment(resource)}/${segment(key)}/${segment(relation)}/_attach-options`,
+        { query, signal },
+      );
+    },
+
+    relationAttach: (resource: string, key: string, relation: string, id: string) =>
+      request<ActionResult>("POST", `_relations/${segment(resource)}/${segment(key)}/${segment(relation)}/_attach`, {
+        body: { id },
+      }),
+
+    relationDetach: (resource: string, key: string, relation: string, ids: string[]) =>
+      request<ActionResult>("POST", `_relations/${segment(resource)}/${segment(key)}/${segment(relation)}/_detach`, {
+        body: { ids },
+      }),
+
     widget(id: string, range?: string): Promise<StatsData | TableWidgetData | ChartWidgetData> {
       const query = range ? new URLSearchParams({ range }) : undefined;
       return request<StatsData | TableWidgetData | ChartWidgetData>("GET", `_widgets/${segment(id)}`, { query });
+    },
+
+    globalSearch(q: string, signal?: AbortSignal): Promise<GlobalSearchResponse> {
+      const query = new URLSearchParams({ q: q.trim() });
+      return request<GlobalSearchResponse>("GET", "_search", { query, signal });
     },
 
     login: (body: LoginRequest) => request<void>("POST", "_login", { body, guest: true }),

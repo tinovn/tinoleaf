@@ -1,8 +1,8 @@
 use laravel::db::Json;
-use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, BelongsToMany, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
-use crate::models::Category;
+use crate::models::{Category, Tag};
 
 #[model]
 pub struct Product {
@@ -31,6 +31,8 @@ pub struct Product {
 
     #[belongs_to]
     pub category: BelongsTo<Category>,
+    #[belongs_to_many]
+    pub tags: BelongsToMany<Tag>,
 }
 
 #[factory(Product)]

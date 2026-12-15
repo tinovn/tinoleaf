@@ -27,4 +27,5 @@ type Product struct {
 	UpdatedAt time.Time  `json:"updated_at"`
 
 	Category *Category `json:"category,omitzero" model:"belongs_to"`
+	Tags     []Tag     `json:"tags,omitzero" model:"belongs_to_many"`
 }

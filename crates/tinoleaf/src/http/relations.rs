@@ -1,0 +1,412 @@
+//! `_relations`: the records related to one record through a relation manager declared on its resource
+//! (`schema/v1/http-contract.md` §4). Parent first, then child: the parent resource (`404`), its
+//! `view_any` (`403`), the parent through its `query(user)` (`404`) and `view` (`403`), the relation and
+//! the kind the operation needs (`404`), `view_any` of the child (`403`), and `update(parent)` before
+//! any write or attach list (`403` before `422`). Every child query starts from `Child::query(user)`
+//! narrowed to the parent, so a child of another parent, or one out of the user's sight, is `404`.
+
+use std::collections::BTreeSet;
+
+use laravel::auth::{Auth, Authenticatable};
+use laravel::container::Inject;
+use laravel::db::{Builder, Condition, col};
+use laravel::http::{Created, Json, Request, StatusCode};
+use laravel::model::Model;
+use laravel::routing::Params;
+use laravel::validation::invalid;
+use serde_json::Value;
+
+use super::actions::{BulkInput, MAX_IDS};
+use super::records::{check_field_relations, find, in_scope};
+use super::rows::{self, RowsQuery};
+use super::support::{current_user, fields_and_key, forbidden, not_found, parse_key, transaction};
+use super::trash;
+use crate::form::FormSpec;
+use crate::i18n::{self, Text};
+use crate::join::JoinTable;
+use crate::panel::Panel;
+use crate::relation_manager::ForeignKey;
+use crate::resource::Resource;
+use crate::schema::{ActionResult, Choice, Notification, NotificationStatus, Options, RelationKind, Saved};
+use crate::search::{self, MAX_QUERY_CHARS, qualified};
+use crate::table::TableSpec;
+
+/// Choices `_attach-options` returns, as `_options`.
+const MAX_CHOICES: u64 = 50;
+
+/// What a request asks of a relation.
+pub(crate) enum RelationOp<'a> {
+    Rows(RowsQuery),
+    Create(&'a mut Request),
+    Update(&'a str, &'a mut Request),
+    Delete(&'a str),
+    AttachOptions(String),
+    Attach(&'a Request),
+    Detach(&'a Request),
+}
+
+impl RelationOp<'_> {
+    /// The kind of relation the operation needs; rows are read from either.
+    fn kind(&self) -> Option<RelationKind> {
+        match self {
+            Self::Rows(_) => None,
+            Self::Create(_) | Self::Update(..) | Self::Delete(_) => Some(RelationKind::HasMany),
+            Self::AttachOptions(_) | Self::Attach(_) | Self::Detach(_) => Some(RelationKind::BelongsToMany),
+        }
+    }
+}
+
+/// The answer to a [`RelationOp`].
+pub(crate) enum RelationReply {
+    Rows(Value),
+    Saved(Saved),
+    Deleted,
+    Options(Options),
+    Done(ActionResult),
+}
+
+/// Checks the parent and the relation, then runs `op` on its children.
+pub(crate) async fn run<R: Resource>(
+    panel: &Panel<R::User>,
+    user: &R::User,
+    key: &str,
+    name: &str,
+    op: RelationOp<'_>,
+) -> laravel::Result<RelationReply> {
+    if !R::can_view_any(user) {
+        return Err(forbidden());
+    }
+    let parent = find::<R>(user, key).await?;
+    if !R::can_view(user, &parent) {
+        return Err(forbidden());
+    }
+    let relation = R::relations()
+        .into_iter()
+        .find(|relation| relation.name() == name)
+        .ok_or_else(not_found)?;
+    if op.kind().is_some_and(|kind| kind != relation.kind()) {
+        return Err(not_found());
+    }
+    if !relation.0.child_can_view_any(user) {
+        return Err(forbidden());
+    }
+    if !matches!(op, RelationOp::Rows(_)) && !R::can_update(user, &parent) {
+        return Err(forbidden());
+    }
+    let (_, parent_key) = fields_and_key(&parent, <R::Model as Model>::META.key.name())?;
+    relation.0.run(panel, user, &parent, &parent_key, op).await
+}
+
+/// A `has_many` relation: children whose foreign key holds the parent's key. The server sets that key on
+/// every child it writes, whatever the body sends.
+pub(crate) async fn has_many<R: Resource>(
+    panel: &Panel<R::User>,
+    user: &R::User,
+    foreign: &dyn ForeignKey<R::Model>,
+    table: TableSpec,
+    form: Option<&FormSpec>,
+    parent_key: &str,
+    op: RelationOp<'_>,
+) -> laravel::Result<RelationReply> {
+    let of_parent = foreign.condition(parent_key).ok_or_else(not_found)?;
+    // The parent's key goes into the input before validation, over anything the body sends: a required
+    // foreign key passes, and a child cannot be moved to another parent.
+    let pin_input = |request: &mut Request| -> laravel::Result<()> {
+        let (name, value) = (foreign.name(), foreign.input(parent_key).ok_or_else(not_found)?);
+        request.transform_input(move |input| {
+            input.insert(name.to_owned(), value.clone());
+        });
+        Ok(())
+    };
+    match op {
+        RelationOp::Rows(query) => {
+            let builder = R::query(user).filter(of_parent);
+            Ok(RelationReply::Rows(
+                rows::rows_of::<R>(panel, user, query, table, builder).await?,
+            ))
+        }
+        RelationOp::Create(request) => {
+            let form = form.ok_or_else(not_found)?;
+            if !R::can_create(user) {
+                return Err(forbidden());
+            }
+            pin_input(request)?;
+            let input: R::CreateInput = request.validate().await?;
+            check_field_relations(panel, user, &form.fields, &request.json()?).await?;
+            let key = transaction::<R::Model, _>(async move || {
+                let mut child = R::create(input).await?;
+                foreign.pin(&mut child, parent_key).await?;
+                in_scope::<R>(user, &child).await
+            })
+            .await?;
+            Ok(RelationReply::Saved(Saved { key }))
+        }
+        RelationOp::Update(child_key, request) => {
+            let form = form.ok_or_else(not_found)?;
+            let child = child_of::<R>(R::query(user).filter(of_parent), child_key).await?;
+            if !R::can_update(user, &child) {
+                return Err(forbidden());
+            }
+            pin_input(request)?;
+            let input: R::UpdateInput = request.validate().await?;
+            check_field_relations(panel, user, &form.fields, &request.json()?).await?;
+            let key = transaction::<R::Model, _>(async move || {
+                let mut child = R::update(child, input).await?;
+                foreign.pin(&mut child, parent_key).await?;
+                in_scope::<R>(user, &child).await
+            })
+            .await?;
+            Ok(RelationReply::Saved(Saved { key }))
+        }
+        RelationOp::Delete(child_key) => {
+            let child = child_of::<R>(trash::live::<R>(user).filter(of_parent), child_key).await?;
+            if !R::can_delete(user, &child) {
+                return Err(forbidden());
+            }
+            trash::delete::<R>(child).await?;
+            Ok(RelationReply::Deleted)
+        }
+        RelationOp::AttachOptions(_) | RelationOp::Attach(_) | RelationOp::Detach(_) => Err(not_found()),
+    }
+}
+
+/// The child `raw` among `children`; `404` when it is not one of them.
+async fn child_of<R: Resource>(children: Builder<R::Model>, raw: &str) -> laravel::Result<R::Model> {
+    let key = parse_key::<<R::Model as Model>::Key>(raw).ok_or_else(not_found)?;
+    children.find(key).await?.ok_or_else(not_found)
+}
+
+/// A `belongs_to_many` relation: records joined to the parent through the join table. Attaching and
+/// detaching change only the join table, never the records.
+pub(crate) async fn belongs_to_many<M: Send + Sync, R: Resource>(
+    panel: &Panel<R::User>,
+    user: &R::User,
+    join: &dyn JoinTable<M>,
+    title: &'static str,
+    table: TableSpec,
+    parent: &M,
+    op: RelationOp<'_>,
+) -> laravel::Result<RelationReply> {
+    let joined = join.keys(parent).await?;
+    let locale = panel.locale;
+    let singular = R::label();
+    match op {
+        RelationOp::Rows(query) => {
+            let builder = R::query(user).filter(among::<R>(&joined)?);
+            Ok(RelationReply::Rows(
+                rows::rows_of::<R>(panel, user, query, table, builder).await?,
+            ))
+        }
+        RelationOp::AttachOptions(q) => {
+            let q = q.trim();
+            if q.chars().count() > MAX_QUERY_CHARS {
+                invalid!(q => Text::SearchTooLong.get(locale));
+            }
+            let mut builder = trash::live::<R>(user);
+            if let Some(condition) = search::condition::<R::Model>(&[title], q)? {
+                builder = builder.filter(condition);
+            }
+            let model_table = <R::Model as Model>::META.table;
+            let key_column = <R::Model as Model>::META.key.name();
+            // Joined records are left out: a few more are read so that a page of 50 stays full.
+            let models = builder
+                .order_by(col(qualified(model_table, title)).asc())
+                .limit(MAX_CHOICES + joined.len() as u64)
+                .get()
+                .await?;
+            let mut data = Vec::new();
+            for model in &models {
+                let (fields, key) = fields_and_key(model, key_column)?;
+                if joined.contains(&key) {
+                    continue;
+                }
+                let label = match fields.get(title) {
+                    Some(Value::String(text)) => text.clone(),
+                    Some(Value::Null) | None => String::new(),
+                    Some(other) => other.to_string(),
+                };
+                data.push(Choice { value: key, label });
+                if data.len() as u64 == MAX_CHOICES {
+                    break;
+                }
+            }
+            Ok(RelationReply::Options(Options { data }))
+        }
+        RelationOp::Attach(request) => {
+            let body: serde_json::Map<String, Value> = request.json()?;
+            let Some(Value::String(id)) = body.get("id") else {
+                invalid!(id => Text::ChoiceNotAllowed.get(locale));
+            };
+            // Only a record the user may list, outside the trash; another is as if it did not exist.
+            let key = parse_key::<<R::Model as Model>::Key>(id).ok_or_else(not_found)?;
+            trash::live::<R>(user).find(key).await?.ok_or_else(not_found)?;
+            if !joined.contains(id) {
+                let keys = vec![id.clone()];
+                transaction::<R::Model, _>(async move || join.attach(parent, keys).await).await?;
+            }
+            Ok(RelationReply::Done(done(i18n::attached_title(locale, singular))))
+        }
+        RelationOp::Detach(request) => {
+            let body: BulkInput = request.validate().await?;
+            let ids: BTreeSet<String> = body.ids.unwrap_or_default().into_iter().collect();
+            if ids.is_empty() || ids.len() > MAX_IDS {
+                invalid!(ids => Text::IdsCount.get(locale));
+            }
+            // Each must be joined and in the user's sight: one that is not is `404` for the whole batch.
+            let visible = R::query(user)
+                .filter(among::<R>(&joined)?)
+                .find_many(
+                    ids.iter()
+                        .map(|id| parse_key::<<R::Model as Model>::Key>(id))
+                        .collect::<Option<Vec<_>>>()
+                        .ok_or_else(not_found)?,
+                )
+                .await?;
+            if visible.len() != ids.len() {
+                return Err(not_found());
+            }
+            let count = ids.len();
+            let keys: Vec<String> = ids.into_iter().collect();
+            transaction::<R::Model, _>(async move || join.detach(parent, keys).await).await?;
+            Ok(RelationReply::Done(done(i18n::detached_title(locale, count, singular))))
+        }
+        RelationOp::Create(_) | RelationOp::Update(..) | RelationOp::Delete(_) => Err(not_found()),
+    }
+}
+
+/// Records of `R` whose key is one of `keys` (none for an empty list).
+fn among<R: Resource>(keys: &[String]) -> laravel::Result<Condition> {
+    let model_table = <R::Model as Model>::META.table;
+    let column = col(qualified(model_table, <R::Model as Model>::META.key.name()));
+    let parsed: Vec<<R::Model as Model>::Key> = keys.iter().filter_map(|key| parse_key(key)).collect();
+    Ok(if parsed.is_empty() {
+        column.is_null()
+    } else {
+        column.is_in(parsed)
+    })
+}
+
+fn done(title: String) -> ActionResult {
+    ActionResult {
+        notification: Notification {
+            status: NotificationStatus::Success,
+            title,
+            body: None,
+        },
+        redirect: None,
+    }
+}
+
+/// One `_relations` request: the parent resource, then [`run`].
+async fn answer<U: Authenticatable>(
+    auth: Auth<U>,
+    panel: &Panel<U>,
+    (slug, key, name): (String, String, String),
+    op: RelationOp<'_>,
+) -> laravel::Result<RelationReply> {
+    let user = current_user(&auth).await?;
+    let resource = panel.find_resource(&slug).ok_or_else(not_found)?;
+    resource.run_relation(panel, &user, &key, &name, op).await
+}
+
+fn unexpected() -> laravel::Error {
+    laravel::abort_with(500, "unexpected relation reply")
+}
+
+pub(crate) async fn rows<U: Authenticatable>(
+    auth: Auth<U>,
+    panel: Inject<Panel<U>>,
+    Params(path): Params<(String, String, String)>,
+    request: Request,
+) -> laravel::Result<Json<Value>> {
+    let query: RowsQuery = request.query().await?;
+    match answer(auth, &panel, path, RelationOp::Rows(query)).await? {
+        RelationReply::Rows(rows) => Ok(Json(rows)),
+        _ => Err(unexpected()),
+    }
+}
+
+pub(crate) async fn create<U: Authenticatable>(
+    auth: Auth<U>,
+    panel: Inject<Panel<U>>,
+    Params(path): Params<(String, String, String)>,
+    mut request: Request,
+) -> laravel::Result<Created<Saved>> {
+    match answer(auth, &panel, path, RelationOp::Create(&mut request)).await? {
+        RelationReply::Saved(saved) => Ok(Created(saved)),
+        _ => Err(unexpected()),
+    }
+}
+
+pub(crate) async fn update<U: Authenticatable>(
+    auth: Auth<U>,
+    panel: Inject<Panel<U>>,
+    Params((slug, key, name, child)): Params<(String, String, String, String)>,
+    mut request: Request,
+) -> laravel::Result<Json<Saved>> {
+    match answer(
+        auth,
+        &panel,
+        (slug, key, name),
+        RelationOp::Update(&child, &mut request),
+    )
+    .await?
+    {
+        RelationReply::Saved(saved) => Ok(Json(saved)),
+        _ => Err(unexpected()),
+    }
+}
+
+pub(crate) async fn delete<U: Authenticatable>(
+    auth: Auth<U>,
+    panel: Inject<Panel<U>>,
+    Params((slug, key, name, child)): Params<(String, String, String, String)>,
+) -> laravel::Result<StatusCode> {
+    match answer(auth, &panel, (slug, key, name), RelationOp::Delete(&child)).await? {
+        RelationReply::Deleted => Ok(StatusCode::NO_CONTENT),
+        _ => Err(unexpected()),
+    }
+}
+
+#[laravel::query]
+pub(crate) struct AttachOptionsQuery {
+    #[default]
+    pub q: String,
+}
+
+pub(crate) async fn attach_options<U: Authenticatable>(
+    auth: Auth<U>,
+    panel: Inject<Panel<U>>,
+    Params(path): Params<(String, String, String)>,
+    request: Request,
+) -> laravel::Result<Json<Options>> {
+    let query: AttachOptionsQuery = request.query().await?;
+    match answer(auth, &panel, path, RelationOp::AttachOptions(query.q)).await? {
+        RelationReply::Options(options) => Ok(Json(options)),
+        _ => Err(unexpected()),
+    }
+}
+
+pub(crate) async fn attach<U: Authenticatable>(
+    auth: Auth<U>,
+    panel: Inject<Panel<U>>,
+    Params(path): Params<(String, String, String)>,
+    request: Request,
+) -> laravel::Result<Json<ActionResult>> {
+    match answer(auth, &panel, path, RelationOp::Attach(&request)).await? {
+        RelationReply::Done(result) => Ok(Json(result)),
+        _ => Err(unexpected()),
+    }
+}
+
+pub(crate) async fn detach<U: Authenticatable>(
+    auth: Auth<U>,
+    panel: Inject<Panel<U>>,
+    Params(path): Params<(String, String, String)>,
+    request: Request,
+) -> laravel::Result<Json<ActionResult>> {
+    match answer(auth, &panel, path, RelationOp::Detach(&request)).await? {
+        RelationReply::Done(result) => Ok(Json(result)),
+        _ => Err(unexpected()),
+    }
+}

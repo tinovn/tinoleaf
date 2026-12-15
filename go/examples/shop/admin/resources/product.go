@@ -75,7 +75,21 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 				ForceDeleteAction().
 				BulkDeleteAction().
 				BulkRestoreAction().
-				BulkForceDeleteAction()
+				BulkForceDeleteAction().
+				ExportCSV(
+					tinoleaf.NewCSVExport[models.User]().
+						Filename("san-pham.csv").
+						CanExport(policies.ProductViewAny),
+				).
+				ImportCSV(
+					tinoleaf.NewCSVImport[models.Product, models.User]().
+						CanImport(policies.ProductCreate).
+						Column("name", "Tên", true).
+						Column("sku", "SKU", true).
+						Column("category_id", "ID danh mục", true).
+						Column("price", "Giá bán (VND)", true).
+						Column("stock", "Tồn kho", false),
+				)
 		},
 		// docs:end
 		// docs:start product-form
@@ -142,11 +156,19 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 										Searchable().
 										MaxItems(5),
 								).
+								Field(
+									tinoleaf.NewMultiSelectRelation("tag_ids", "tags", func(t *models.Tag) *string { return &t.Name }).
+										Label("Nhãn").
+										Searchable().
+										MaxItems(5),
+								).
 								Field(tinoleaf.NewToggle(&p.IsVisible).Label("Hiện trên cửa hàng")),
 						),
 				)
 		},
 		// docs:end
+		GlobalSearchColumns:  func(p *models.Product) []any { return []any{&p.Name, &p.SKU} },
+		GlobalSearchSubtitle: func(p *models.Product) string { return "Mã " + p.SKU },
 		// docs:start product-access
 		Query: func(context.Context, *models.User) *model.Builder[models.Product] {
 			return model.Query[models.Product]()
@@ -156,6 +178,11 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 		CanCreate:  policies.ProductCreate,
 		CanUpdate:  policies.ProductUpdate,
 		CanDelete:  policies.ProductDelete,
+		// The product's tags: attach or detach them on the edit page.
+		Relations: []tinoleaf.RelationOf[models.Product, models.User]{
+			tinoleaf.NewBelongsToMany[models.Product, models.Tag, models.User]("tags", "tags", Tags(), func(t *models.Tag) *string { return &t.Name }).
+				Title("Nhãn"),
+		},
 		// Soft deletes: Delete moves a product to the trash; restore and force delete need their own permission.
 		SoftDelete:     func(p *models.Product) **time.Time { return &p.DeletedAt },
 		CanRestore:     policies.ProductRestore,
@@ -241,6 +268,8 @@ type ProductCreateInput struct {
 	Options      validation.Sometimes[[]string] `json:"options"`
 	Allergens    validation.Sometimes[[]string] `json:"allergens"`
 	Channels     validation.Sometimes[[]string] `json:"channels"`
+	// TagIDs are the keys of the product's tags; Tinoleaf saves them in the product_tag join table.
+	TagIDs validation.Sometimes[[]string] `json:"tag_ids"`
 }
 
 // Rules validates fields for creating a product.
@@ -255,6 +284,7 @@ func (f *ProductCreateInput) Rules() validation.Rules {
 		rule.Field(&f.Options, rule.Max(6), rule.Each(rule.Required, rule.Max(32))),
 		rule.Field(&f.Allergens, rule.Max(5), rule.Each(rule.In("milk", "egg", "nut", "gluten"))),
 		rule.Field(&f.Channels, rule.Max(2), rule.Each(rule.In("web", "pos"))),
+		rule.Field(&f.TagIDs, rule.Max(5)),
 	)
 }
 
@@ -275,6 +305,8 @@ type ProductUpdateInput struct {
 	Options      validation.Sometimes[[]string] `json:"options"`
 	Allergens    validation.Sometimes[[]string] `json:"allergens"`
 	Channels     validation.Sometimes[[]string] `json:"channels"`
+	// TagIDs are the keys of the product's tags; Tinoleaf saves them in the product_tag join table.
+	TagIDs validation.Sometimes[[]string] `json:"tag_ids"`
 }
 
 // Rules validates fields for updating a product, ignoring the edited record's own SKU.
@@ -289,6 +321,7 @@ func (f *ProductUpdateInput) Rules(r *web.Request) (validation.Rules, error) {
 		rule.Field(&f.Options, rule.Max(6), rule.Each(rule.Required, rule.Max(32))),
 		rule.Field(&f.Allergens, rule.Max(5), rule.Each(rule.In("milk", "egg", "nut", "gluten"))),
 		rule.Field(&f.Channels, rule.Max(2), rule.Each(rule.In("web", "pos"))),
+		rule.Field(&f.TagIDs, rule.Max(5)),
 	), nil
 }
 

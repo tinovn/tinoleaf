@@ -200,7 +200,26 @@
     "empty_state": {
       "title": "No items"
     },
-    "soft_deletes": true
+    "soft_deletes": true,
+    "csv_export": {
+      "filename": "items.csv",
+      "max_rows": 10000
+    },
+    "csv_import": {
+      "max_rows": 1000,
+      "max_kb": 2048,
+      "columns": [
+        {
+          "name": "title",
+          "label": "Title",
+          "required": true
+        },
+        {
+          "name": "weight",
+          "label": "Weight"
+        }
+      ]
+    }
   },
   "form": {
     "sections": [
@@ -569,5 +588,84 @@
       ],
       "default_range": "14d"
     }
-  ]
+  ],
+  "relations": [
+    {
+      "name": "notes",
+      "kind": "has_many",
+      "title": "Item notes",
+      "resource": {
+        "slug": "notes",
+        "label": "Notes",
+        "singular_label": "note"
+      },
+      "icon": "doc",
+      "can": {
+        "create": true,
+        "attach": false,
+        "detach": false
+      },
+      "table": {
+        "columns": [
+          {
+            "type": "text",
+            "name": "body",
+            "label": "Body",
+            "searchable": true
+          }
+        ],
+        "actions": [
+          {
+            "type": "edit"
+          },
+          {
+            "type": "delete"
+          }
+        ]
+      },
+      "form": {
+        "sections": [
+          {
+            "fields": [
+              {
+                "type": "textarea",
+                "name": "body",
+                "label": "Body",
+                "required": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "tags",
+      "kind": "belongs_to_many",
+      "title": "Item tags",
+      "resource": {
+        "slug": "tags",
+        "label": "Tags",
+        "singular_label": "tag"
+      },
+      "icon": "tag",
+      "can": {
+        "create": false,
+        "attach": true,
+        "detach": true
+      },
+      "table": {
+        "columns": [
+          {
+            "type": "text",
+            "name": "name",
+            "label": "Name",
+            "searchable": true
+          }
+        ]
+      }
+    }
+  ],
+  "global_search": {
+    "placeholder": "Search items…"
+  }
 }

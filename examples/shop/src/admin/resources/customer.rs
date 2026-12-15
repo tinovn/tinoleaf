@@ -7,11 +7,12 @@
 //! - `updated_at`: app tự đặt
 
 use laravel::db::Builder;
-use laravel::model::{create, update};
+use laravel::model::{Column, create, update};
 use laravel::validation::Sometimes;
 use tinoleaf::prelude::*;
 
-use crate::models::{Customer, User};
+use super::{OrderResource, customer_order_form};
+use crate::models::{Customer, Order, User};
 use crate::policies::CustomerPolicy;
 
 pub struct CustomerResource;
@@ -70,6 +71,11 @@ impl Resource for CustomerResource {
             .action(EditAction)
             .action(DeleteAction)
             .bulk_action(BulkDeleteAction)
+            .export_csv(
+                CsvExport::make()
+                    .filename("khach-hang.csv")
+                    .can_export(CustomerPolicy::view_any),
+            )
     }
     // docs:end
 
@@ -117,6 +123,14 @@ impl Resource for CustomerResource {
             )
     }
 
+    fn globally_searchable_columns() -> &'static [Column<Customer, String>] {
+        &[Customer::name, Customer::email]
+    }
+
+    fn global_search_subtitle(record: &Customer) -> Option<String> {
+        Some(record.email.clone())
+    }
+
     fn query(_user: &User) -> Builder<Customer> {
         // Mọi khách, cho ai qua được CustomerPolicy.
         Customer::query()
@@ -154,6 +168,16 @@ impl Resource for CustomerResource {
     async fn delete(record: Customer) -> laravel::Result<()> {
         record.delete().await?;
         Ok(())
+    }
+
+    /// Đơn của khách ngay dưới trang khách; đơn tạo ở đây thuộc về khách này.
+    fn relations() -> Vec<RelationManager<Customer, User>> {
+        vec![
+            RelationManager::has_many::<OrderResource>("orders", Order::customer_id)
+                .title("Đơn hàng của khách")
+                .form(customer_order_form)
+                .into(),
+        ]
     }
 }
 

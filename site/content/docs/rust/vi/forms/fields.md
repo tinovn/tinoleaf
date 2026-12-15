@@ -17,7 +17,7 @@ Tinoleaf cung cấp mười hai builder trường nhập liệu trong `tinoleaf:
 | `MoneyInput` | `IntegerValue` (`i64`, `i32`, `u64`…) | `.currency("VND")`, `.decimals(u8)`, `.min(i64)` (mặc định `0`), `.max(i64)`, `.default(i64)` |
 | `NumberInput` | `NumberValue` (số nguyên, `f32`, `f64`) | `.min(..)`, `.max(..)`, `.step(..)`, `.suffix(..)`, `.default(..)` |
 | `Select` | Mọi cột `T` | `.options([(val, label)])`, `.relationship(Related::title)`, `.searchable()`, `.default(..)` |
-| `MultiSelect` | `StringListValue` (`Vec<String>`, `Json<Vec<String>>`) | `.options([(val, label)])`, `.relationship(Related::title)`, `.searchable()`, `.min_items(..)`, `.max_items(..)`, `.default(..)` |
+| `MultiSelect` | `StringListValue` (`Vec<String>`, `Json<Vec<String>>`), hoặc bảng nối: `MultiSelect::belongs_to_many("tag_ids", Model::tags, Related::title)` | `.options([(val, label)])`, `.relationship(Related::title)`, `.searchable()`, `.min_items(..)`, `.max_items(..)`, `.default(..)` |
 | `CheckboxList` | `StringListValue` (`Vec<String>`, `Json<Vec<String>>`) | `.options(..)`, `.options_with_description(..)`, `.columns(1..=3)`, `.bulk_toggleable()`, `.min_items(..)`, `.max_items(..)`, `.default(..)` |
 | `Radio` | Mọi cột `T` | `.options(..)`, `.options_with_description(..)`, `.cards()`, `.default(..)` |
 | `TagsInput` | `StringListValue` (`Vec<String>`, `Json<Vec<String>>`) | `.suggestions(..)`, `.max_items(..)`, `.max_tag_length(..)`, `.default(..)` |

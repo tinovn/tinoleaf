@@ -493,6 +493,17 @@
             "$ref": "#/$defs/Widget"
           },
           "description": "Only widgets the user may see."
+        },
+        "relations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RelationManager"
+          },
+          "minItems": 1,
+          "description": "Relation managers on an edit or view page that the user may view; omitted when none are visible."
+        },
+        "global_search": {
+          "$ref": "#/$defs/GlobalSearchConfig"
         }
       },
       "required": [
@@ -1048,11 +1059,169 @@
         "soft_deletes": {
           "type": "boolean",
           "description": "True when the resource supports soft deletes (deleted_at)."
+        },
+        "csv_export": {
+          "$ref": "#/$defs/CsvExportSpec"
+        },
+        "csv_import": {
+          "$ref": "#/$defs/CsvImportSpec"
         }
       },
       "required": [
         "columns"
       ],
+      "additionalProperties": false
+    },
+    "CsvExportSpec": {
+      "type": "object",
+      "description": "CSV export configuration for a table when the current user may export.",
+      "properties": {
+        "filename": {
+          "type": "string",
+          "minLength": 1
+        },
+        "max_rows": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50000
+        }
+      },
+      "required": [
+        "max_rows"
+      ],
+      "additionalProperties": false
+    },
+    "CsvImportColumn": {
+      "type": "object",
+      "description": "One column accepted by a table's CSV importer.",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "required": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "CsvImportSpec": {
+      "type": "object",
+      "description": "CSV import configuration for a table when the current user may import and create.",
+      "properties": {
+        "max_rows": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50000
+        },
+        "max_kb": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10240
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CsvImportColumn"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "max_rows",
+        "max_kb",
+        "columns"
+      ],
+      "additionalProperties": false
+    },
+    "RelationKind": {
+      "type": "string",
+      "enum": [
+        "has_many",
+        "belongs_to_many"
+      ],
+      "description": "Relationship cardinality managed by a RelationManager."
+    },
+    "RelationCan": {
+      "type": "object",
+      "description": "Permissions for a relation manager. create applies only to has_many; attach and detach apply only to belongs_to_many.",
+      "properties": {
+        "create": {
+          "type": "boolean",
+          "description": "Whether the user may create child records (meaningful only for has_many)."
+        },
+        "attach": {
+          "type": "boolean",
+          "description": "Whether the user may attach existing records (meaningful only for belongs_to_many)."
+        },
+        "detach": {
+          "type": "boolean",
+          "description": "Whether the user may detach linked records (meaningful only for belongs_to_many)."
+        }
+      },
+      "required": [
+        "create",
+        "attach",
+        "detach"
+      ],
+      "additionalProperties": false
+    },
+    "RelationManager": {
+      "type": "object",
+      "description": "Related-records manager rendered below an edit or view page.",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/Slug"
+        },
+        "kind": {
+          "$ref": "#/$defs/RelationKind"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "resource": {
+          "$ref": "#/$defs/ResourceMeta"
+        },
+        "icon": {
+          "$ref": "#/$defs/Icon"
+        },
+        "can": {
+          "$ref": "#/$defs/RelationCan"
+        },
+        "table": {
+          "$ref": "#/$defs/Table"
+        },
+        "form": {
+          "$ref": "#/$defs/Form"
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "title",
+        "resource",
+        "can",
+        "table"
+      ],
+      "additionalProperties": false
+    },
+    "GlobalSearchConfig": {
+      "type": "object",
+      "description": "Global search bar configuration; present on Page only when the current user can search at least one resource.",
+      "properties": {
+        "placeholder": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
       "additionalProperties": false
     },
     "Field": {
@@ -2970,6 +3139,162 @@
         "$ref": "#/$defs/FieldValue"
       },
       "description": "Body of POST and PATCH on _records: form field values."
+    },
+    "AttachRequest": {
+      "type": "object",
+      "description": "Body of POST {path}/_relations/{resource}/{key}/{relation}/_attach.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Key"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "DetachRequest": {
+      "type": "object",
+      "description": "Body of POST {path}/_relations/{resource}/{key}/{relation}/_detach.",
+      "properties": {
+        "ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Key"
+          },
+          "minItems": 1,
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "ids"
+      ],
+      "additionalProperties": false
+    },
+    "CsvImportResult": {
+      "type": "object",
+      "description": "Body of 200 on POST {path}/_import/{resource} when every row succeeded.",
+      "properties": {
+        "imported": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "notification": {
+          "$ref": "#/$defs/Notification"
+        }
+      },
+      "required": [
+        "imported",
+        "notification"
+      ],
+      "additionalProperties": false
+    },
+    "CsvImportRowError": {
+      "type": "object",
+      "description": "Validation errors for one row of an imported CSV file (line 1 is the header).",
+      "properties": {
+        "line": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "errors": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          }
+        }
+      },
+      "required": [
+        "line",
+        "errors"
+      ],
+      "additionalProperties": false
+    },
+    "CsvImportFailed": {
+      "type": "object",
+      "description": "Body of 422 on POST {path}/_import/{resource} when one or more rows failed validation; nothing is written.",
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "row_errors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CsvImportRowError"
+          },
+          "minItems": 1,
+          "maxItems": 50
+        },
+        "total_errors": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "message",
+        "row_errors",
+        "total_errors"
+      ],
+      "additionalProperties": false
+    },
+    "GlobalSearchHit": {
+      "type": "object",
+      "description": "One record returned by GET {path}/_search.",
+      "properties": {
+        "resource": {
+          "$ref": "#/$defs/Slug"
+        },
+        "resource_label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "icon": {
+          "$ref": "#/$defs/Icon"
+        },
+        "key": {
+          "$ref": "#/$defs/Key"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "subtitle": {
+          "type": "string"
+        },
+        "href": {
+          "type": "string",
+          "pattern": "^/"
+        }
+      },
+      "required": [
+        "resource",
+        "resource_label",
+        "key",
+        "title",
+        "href"
+      ],
+      "additionalProperties": false
+    },
+    "GlobalSearchResponse": {
+      "type": "object",
+      "description": "Response of GET {path}/_search?q=.",
+      "properties": {
+        "hits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GlobalSearchHit"
+          },
+          "maxItems": 20
+        }
+      },
+      "required": [
+        "hits"
+      ],
+      "additionalProperties": false
     }
   }
 }

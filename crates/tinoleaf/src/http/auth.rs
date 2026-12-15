@@ -119,15 +119,20 @@ pub(crate) async fn me<U: Authenticatable + Serialize>(auth: Auth<U>) -> laravel
 
 /// `id` is the auth id as text; `email` the login field; `name` the `name` field, else the email.
 pub(crate) fn describe<U: Authenticatable + Serialize>(user: &U) -> laravel::Result<Me> {
-    let id = match serde_json::to_value(user.auth_id())? {
-        Value::String(id) => id,
-        other => other.to_string(),
-    };
+    let id = auth_id_text(user)?;
     let fields = serde_json::to_value(user)?;
     let text = |name: &str| fields.get(name).and_then(Value::as_str).map(str::to_owned);
     let email = text(U::LOGIN_FIELD).unwrap_or_default();
     let name = text("name").unwrap_or_else(|| email.clone());
     Ok(Me { id, name, email })
+}
+
+/// The user's auth id as text (`12`, `"ab"` → `ab`), for `_me` and per-user counters.
+pub(crate) fn auth_id_text<U: Authenticatable>(user: &U) -> laravel::Result<String> {
+    Ok(match serde_json::to_value(user.auth_id())? {
+        Value::String(id) => id,
+        other => other.to_string(),
+    })
 }
 
 #[cfg(test)]

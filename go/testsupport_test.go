@@ -102,6 +102,8 @@ var migrations = []db.Migration{
 			t.Timestamps()
 		})
 	}},
+	// A combo joins categories through category_combo (NewMultiSelectRelation).
+	{Name: "0007_create_combos_table", Run: createCombos},
 }
 
 func viewPanel(_ context.Context, u *User) error { return auth.Allow(u.IsAdmin) }

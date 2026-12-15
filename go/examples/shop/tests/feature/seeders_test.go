@@ -32,6 +32,7 @@ func TestDatabaseSeederPopulatesFixedShopData(t *testing.T) {
 	client.AssertDatabaseCount("users", 1)
 	client.AssertDatabaseHas("users", db.Values{"name": "Test User", "email": "test@example.com"})
 	client.AssertDatabaseCount("categories", 6)
+	client.AssertDatabaseCount("tags", 4)
 	client.AssertDatabaseCount("products", 62)
 	client.AssertDatabaseCount("customers", 150)
 	client.AssertDatabaseCount("orders", 300)

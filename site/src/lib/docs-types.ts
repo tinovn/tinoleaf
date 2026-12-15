@@ -41,11 +41,14 @@ export type DocShowcaseKind =
   | "action-force-delete"
   | "action-bulk-delete"
   | "action-custom"
+  | "action-export-csv"
+  | "action-import-csv"
   | "widget-stats"
   | "widget-table"
-  | "widget-chart";
+  | "widget-chart"
+  | "relation-manager";
 
-export type DocGalleryScope = "all" | "forms" | "tables" | "infolists" | "actions" | "widgets";
+export type DocGalleryScope = "all" | "forms" | "tables" | "infolists" | "actions" | "widgets" | "relations";
 
 export interface DocHeading {
   id: string;

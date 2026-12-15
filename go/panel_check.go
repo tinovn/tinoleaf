@@ -9,6 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/tinovn/tinoleaf/go/internal/commands"
 	"github.com/tinovn/tinoleaf/go/schema"
 )
 
@@ -41,6 +42,9 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 	if p.assetPrefix != "" && !validAssetPrefix(p.assetPrefix) {
 		return nil, fail("asset prefix `%s` must start with `/`, not end with `/`, and contain no `?`, `#`, `\"`, `\\`, `//` or whitespace.", p.assetPrefix)
 	}
+	if p.globalSearchPlaceholderSet && strings.TrimSpace(p.globalSearchPlaceholderText()) == "" {
+		return nil, fail("GlobalSearchPlaceholder cannot be empty. Pass a non-empty string or omit .GlobalSearchPlaceholder(..) to use the default placeholder.")
+	}
 	if len(p.demoLogins) > 5 {
 		return nil, fail("%d demo logins; at most 5.", len(p.demoLogins))
 	}
@@ -59,6 +63,7 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 		return nil, fail("locale `%s` must be tinoleaf.Vi or tinoleaf.En.", p.locale)
 	}
 	slugs := map[string]bool{}
+	slugModels := map[string]reflect.Type{}
 	models := map[reflect.Type]bool{}
 	for _, r := range p.resources() {
 		slug := r.slug()
@@ -69,6 +74,7 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 			return nil, fail("two resources use the slug `%s`.", slug)
 		}
 		slugs[slug] = true
+		slugModels[slug] = r.modelType()
 		// Related titles and choices are found by model, so a model has one resource (0.1.0).
 		if models[r.modelType()] {
 			return nil, fail("two resources use the model `%s`; 0.1.0 has one resource per model.", r.modelType())
@@ -154,7 +160,16 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 					m.slug, rel.target.Type, rel.target.Type)
 			}
 		}
+		if err := checkGlobalSearchColumns(m.slug, m.globalSearchColumnNames()); err != nil {
+			return nil, fail("%v", err)
+		}
 		if err := checkResourceActions(m, models); err != nil {
+			return nil, fail("%v", err)
+		}
+		if err := checkRelationManagers(m, slugModels, models); err != nil {
+			return nil, fail("%v", err)
+		}
+		if err := checkResourceCSV(m); err != nil {
 			return nil, fail("%v", err)
 		}
 		out = append(out, rt)
@@ -226,6 +241,23 @@ func plainIdentifier(name string) bool {
 	return true
 }
 
+func checkGlobalSearchColumns(slug string, columns []string) error {
+	seen := map[string]bool{}
+	for _, col := range columns {
+		if !plainIdentifier(col) {
+			return fmt.Errorf("`%s` global search: column `%s` must have a plain identifier (letters, digits, `_`). Remove it from GlobalSearchColumns.", slug, col)
+		}
+		if seen[col] {
+			return fmt.Errorf("`%s` global search: duplicate column `%s` in GlobalSearchColumns. List each column once.", slug, col)
+		}
+		seen[col] = true
+		if reason := commands.ForbiddenInGlobalSearch(col); reason != commands.ReasonNone {
+			return fmt.Errorf("`%s` global search: sensitive column `%s` (%s) cannot be indexed in global search. Remove it from GlobalSearchColumns.", slug, col, reason.Text(commands.En))
+		}
+	}
+	return nil
+}
+
 func checkResourceActions(m *resourceMeta, models map[reflect.Type]bool) error {
 	var all []*compiledAction
 	all = append(all, m.table.customRowActions...)
@@ -289,6 +321,10 @@ func checkResourceActions(m *resourceMeta, models map[reflect.Type]bool) error {
 				return fmt.Errorf("`%s action %s` uses a relationship to `%s`, but the panel has no resource for `%s`. Add one with .Resource(..): its Query and policies decide which records the relationship may show.",
 					m.slug, name, f.relation.target.Type, f.relation.target.Type)
 			}
+			// A dialog has no record to join to: its values go to the action's handler.
+			if f.manyToMany != "" {
+				return fmt.Errorf("%s: dialog field `%s` uses NewMultiSelectRelation, which only works in the resource form, where the record is saved. A dialog's values go to the action's handler.", where, f.name)
+			}
 		}
 
 		switch action.slot {
@@ -339,6 +375,187 @@ func checkResourceActions(m *resourceMeta, models map[reflect.Type]bool) error {
 		}
 	}
 	return nil
+}
+
+func checkRelationManagers(m *resourceMeta, slugModels map[string]reflect.Type, models map[reflect.Type]bool) error {
+	seenNames := map[string]bool{}
+	for _, rel := range m.relations {
+		name := rel.name
+		if !validSlug(name) {
+			return fmt.Errorf("`%s` relation `%s`: name must be a slug (lowercase letters, digits and `-`, 1 to 64 characters). Rename it to a valid slug such as `orders` or `product-tags`.", m.slug, name)
+		}
+		if seenNames[name] {
+			return fmt.Errorf("`%s`: two relation managers use the name `%s`. Give each relation on `%s` a unique slug name.", m.slug, name, m.slug)
+		}
+		seenNames[name] = true
+		if strings.TrimSpace(rel.title) == "" {
+			return fmt.Errorf("`%s` relation `%s`: title cannot be empty. Pass a non-empty heading to .Title(..).", m.slug, name)
+		}
+		if regModel, ok := slugModels[rel.childSlug]; !ok || regModel != rel.childModel {
+			return fmt.Errorf("`%s` relation `%s` targets resource `%s` (model `%s`), which is not registered in this panel. Add .Resource(..) for `%s` on the panel: its Query and policies guard the related records.",
+				m.slug, name, rel.childSlug, rel.childModel, rel.childSlug)
+		}
+		whereRel := fmt.Sprintf("%s relation `%s`", m.slug, name)
+		if len(rel.table.columns) == 0 {
+			return fmt.Errorf("`%s` table has no column. Add at least one column via .Table(func(p *C) *Table { return NewTable().Column(..) }).", whereRel)
+		}
+		if t := rel.table.schema.PerPage; t != 0 && !slices.Contains([]int{10, 25, 50, 100}, t) {
+			return fmt.Errorf("`%s` table: PerPage(%d) must be 10, 25, 50 or 100.", whereRel, t)
+		}
+		for _, c := range rel.table.columns {
+			if c.searchable && !plainIdentifier(c.source.Name) {
+				return fmt.Errorf("`%s` table: the searchable column `%s` must have a plain name (letters, digits, `_`).", whereRel, c.source.Name)
+			}
+			if c.relation != nil && (c.sortable || c.searchable) {
+				return fmt.Errorf("`%s` table: the relationship column `%s` cannot be sortable or searchable in 0.1.0.", whereRel, c.name)
+			}
+			if c.relation != nil && !models[c.relation.target.Type] {
+				return fmt.Errorf("`%s` uses a relationship to `%s`, but the panel has no resource for `%s`. Add one with .Resource(..): its Query and policies decide which records the relationship may show.",
+					whereRel, c.relation.target.Type, c.relation.target.Type)
+			}
+		}
+		for _, f := range rel.table.filters {
+			if f.relation != nil && !models[f.relation.target.Type] {
+				return fmt.Errorf("`%s` uses a relationship to `%s`, but the panel has no resource for `%s`. Add one with .Resource(..): its Query and policies decide which records the relationship may show.",
+					whereRel, f.relation.target.Type, f.relation.target.Type)
+			}
+		}
+		if rel.form != nil {
+			if err := checkForm(whereRel, rel.form); err != nil {
+				return err
+			}
+			for _, f := range rel.form.fields {
+				if f.relation != nil && !models[f.relation.target.Type] {
+					return fmt.Errorf("`%s` uses a relationship to `%s`, but the panel has no resource for `%s`. Add one with .Resource(..): its Query and policies decide which records the relationship may show.",
+						whereRel, f.relation.target.Type, f.relation.target.Type)
+				}
+			}
+			if rel.kind == schema.RelationKindHasMany && rel.foreignKey != nil {
+				fk := rel.foreignKey.Name
+				for _, f := range rel.form.fields {
+					if f.name == fk || f.source.Name == fk {
+						return fmt.Errorf("`%s` relation `%s`: has_many form must not include the parent foreign-key column `%s`. Remove `%s` from .Form(..): the server binds it to the parent record automatically.",
+							m.slug, name, fk, fk)
+					}
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func checkResourceCSV(m *resourceMeta) error {
+	if exp := m.table.csvExport; exp != nil {
+		if exp.userType != nil && exp.userType != m.userType {
+			return fmt.Errorf("`%s` table: CSV export user type `%s` does not match resource user `%s`. Declare NewCSVExport[%s]().",
+				m.slug, exp.userType, m.userType, m.userType)
+		}
+		if !exp.hasCanExport {
+			return fmt.Errorf("`%s` table: CSV export is missing CanExport(..). Add .CanExport(policies.ViewAny...) to declare who may export rows.", m.slug)
+		}
+		if exp.spec.MaxRows < 1 || exp.spec.MaxRows > MaxCSVRows {
+			return fmt.Errorf("`%s` table: CSV export MaxRows(%d) must be between 1 and %d.", m.slug, exp.spec.MaxRows, MaxCSVRows)
+		}
+		if exp.filenameSet && !validCSVFilename(exp.spec.Filename) {
+			return fmt.Errorf("`%s` table: CSV export Filename(%q) must be a non-empty file name without path separators, `..` or control characters.",
+				m.slug, exp.spec.Filename)
+		}
+		if len(m.table.columns) == 0 {
+			return fmt.Errorf("`%s` table: CSV export needs at least one declared column. Add .Column(..) to the table.", m.slug)
+		}
+	}
+	if imp := m.table.csvImport; imp != nil {
+		if imp.modelType != nil && imp.modelType != m.model.Type {
+			return fmt.Errorf("`%s` table: CSV import model type `%s` does not match resource model `%s`. Declare NewCSVImport[%s, %s]().",
+				m.slug, imp.modelType, m.model.Type, m.model.Type, m.userType)
+		}
+		if imp.userType != nil && imp.userType != m.userType {
+			return fmt.Errorf("`%s` table: CSV import user type `%s` does not match resource user `%s`. Declare NewCSVImport[%s, %s]().",
+				m.slug, imp.userType, m.userType, m.model.Type, m.userType)
+		}
+		if !imp.hasCanImport {
+			return fmt.Errorf("`%s` table: CSV import is missing CanImport(..). Add .CanImport(policies.Create...) to declare who may import rows.", m.slug)
+		}
+		if imp.spec.MaxRows < 1 || imp.spec.MaxRows > MaxCSVRows {
+			return fmt.Errorf("`%s` table: CSV import MaxRows(%d) must be between 1 and %d.", m.slug, imp.spec.MaxRows, MaxCSVRows)
+		}
+		if imp.spec.MaxKB < 1 || imp.spec.MaxKB > MaxCSVImportKB {
+			return fmt.Errorf("`%s` table: CSV import MaxKB(%d) must be between 1 and %d.", m.slug, imp.spec.MaxKB, MaxCSVImportKB)
+		}
+		if m.form == nil || !m.creates {
+			return fmt.Errorf("`%s` table: CSV import requires both Resource.Form and Resource.Create (via CreateWith). Configure Form and Create on the resource.", m.slug)
+		}
+		if len(imp.spec.Columns) == 0 {
+			return fmt.Errorf("`%s` table: CSV import has no columns. Add at least one .Column(name, label, required).", m.slug)
+		}
+		formFields := map[string]bool{}
+		for _, f := range m.form.fields {
+			formFields[f.name] = true
+		}
+		isUserModel := m.model.Type == m.userType
+		seenNames := map[string]bool{}
+		seenLabels := map[string]bool{}
+		for _, col := range imp.spec.Columns {
+			if !validFieldName(col.Name) {
+				return fmt.Errorf("`%s` table: CSV import column `%s` must be a valid field name (letters, digits, `_`, `.`, up to 128 characters).",
+					m.slug, col.Name)
+			}
+			if strings.TrimSpace(col.Label) == "" {
+				return fmt.Errorf("`%s` table: CSV import column `%s` label cannot be empty. Pass a human-readable header label.", m.slug, col.Name)
+			}
+			if seenNames[col.Name] {
+				return fmt.Errorf("`%s` table: duplicate CSV import column `%s`. Remove the duplicate .Column(..) call.", m.slug, col.Name)
+			}
+			seenNames[col.Name] = true
+			normalizedLabel := strings.ToLower(strings.TrimSpace(col.Label))
+			if seenLabels[normalizedLabel] {
+				return fmt.Errorf("`%s` table: duplicate CSV import column label `%s`. Give each imported column a distinct label.", m.slug, col.Label)
+			}
+			seenLabels[normalizedLabel] = true
+			if why := commands.SensitiveReason(col.Name, false, false, isUserModel); why != commands.ReasonNone {
+				return fmt.Errorf("`%s` table: CSV import column `%s` is blocked because it is sensitive (%s). Remove it from NewCSVImport.",
+					m.slug, col.Name, why.Text(commands.En))
+			}
+			if !formFields[col.Name] {
+				return fmt.Errorf("`%s` table: CSV import column `%s` is not a field of the create form. Add `%s` to Resource.Form or remove it from NewCSVImport.",
+					m.slug, col.Name, col.Name)
+			}
+		}
+	}
+	return nil
+}
+
+func validCSVFilename(name string) bool {
+	trimmed := strings.TrimSpace(name)
+	if trimmed == "" || trimmed == "." || trimmed == ".." {
+		return false
+	}
+	if strings.ContainsAny(name, `/\`) || strings.Contains(name, "..") {
+		return false
+	}
+	for _, r := range name {
+		if unicode.IsControl(r) {
+			return false
+		}
+	}
+	return true
+}
+
+func validFieldName(name string) bool {
+	if name == "" || len(name) > 128 {
+		return false
+	}
+	b0 := name[0]
+	if !(b0 >= 'a' && b0 <= 'z' || b0 >= 'A' && b0 <= 'Z' || b0 == '_') {
+		return false
+	}
+	for i := 1; i < len(name); i++ {
+		b := name[i]
+		if !(b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || b == '_' || b == '.') {
+			return false
+		}
+	}
+	return true
 }
 
 func validFieldSpan(span schema.FieldSpan) bool {
@@ -407,11 +624,6 @@ func checkForm(slug string, cf *compiledForm) error {
 		seenFields[f.name] = true
 		if f.span != "" && !validFieldSpan(f.span) {
 			return fmt.Errorf("`%s` form: field `%s` ColumnSpan(%s) must be 1, 2, 3 or 4.", slug, f.name, f.span)
-		}
-		// Reading and saving a join table is not wired yet: an edit form would start empty and a save
-		// could clear the links. Refused until relation managers (0.2 phase 05).
-		if f.manyToMany != "" {
-			return fmt.Errorf("`%s` form: NewMultiSelectRelation(%q, %q, ..) is not supported yet (the join table is read and saved with relation managers in a later 0.2 release). Use NewMultiSelect on a JSON list field, with .Relationship(..) for related keys.", slug, f.name, f.manyToMany)
 		}
 		if f.validate != nil {
 			if err := f.validate(f.name); err != nil {

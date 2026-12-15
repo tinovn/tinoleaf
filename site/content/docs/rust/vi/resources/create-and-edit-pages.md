@@ -31,8 +31,10 @@ Mọi lệnh ghi đều chạy qua `Resource::create`, `Resource::update` và `R
 - **Tiêu đề trang sửa:** khi mở `{path}/{slug}/{key}/edit` (cần cả `can_view_any` và `can_view`), Tinoleaf lấy giá trị cột đầu tiên của bảng làm tiêu đề nếu đó là `TextColumn` trực tiếp của model; nếu không sẽ hiển thị nhãn resource kèm khoá.
 - **Kiểm tra đổi tài khoản trước khi ghi:** trước mỗi lệnh `POST`, `PATCH` hoặc `DELETE`, renderer gọi `GET {path}/_me`. Nếu ở một tab khác người dùng đã đăng xuất rồi đăng nhập tài khoản khác, trang sẽ tải lại thay vì ghi nhầm dưới tên người mới.
 - **Giữ dữ liệu nháp khi hết phiên (`401`):** nếu phiên hết hạn khi form đang có nội dung chưa lưu, renderer giữ nguyên chữ trên màn hình, báo hết phiên và mở trang đăng nhập ở tab mới để bạn đăng nhập lại rồi bấm lưu tiếp.
+- **Bản ghi liên quan dưới trang sửa:** nếu resource khai báo `Resource::relations()`, khối quản lý bản ghi liên quan được vẽ ngay bên dưới `</form>` của trang sửa (không bao giờ hiện trên trang tạo mới) và mở hộp thoại riêng nên thao tác trên bản ghi con không làm mất dữ liệu đang gõ dở trên form cha.
 
 :::cards
+- resources/relation-managers | Quản lý bản ghi liên quan | Quản lý bản ghi `has_many` và `belongs_to_many` ngay dưới trang sửa.
 - forms | Form | Tổ chức khối `Section`, cột phụ `.aside()` và tám loại trường nhập liệu.
 - forms/validation | Kiểm tra dữ liệu | Khai báo luật kiểm tra trên struct input và kiểm tra khoá ngoại.
 :::

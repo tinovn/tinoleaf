@@ -4,7 +4,7 @@
 //! Không đưa vào bảng, form và input: `id`, `created_at`, `updated_at` (app tự đặt).
 
 use laravel::db::Builder;
-use laravel::model::{create, update};
+use laravel::model::{Column, create, update};
 use laravel::time::Timestamp;
 use laravel::validation::Sometimes;
 use tinoleaf::prelude::*;
@@ -49,11 +49,7 @@ fn status_entry() -> BadgeEntry<Order> {
 #[laravel::input]
 #[validate(authenticated)]
 pub struct CancelOrderInput {
-    #[validate(
-        required.message("Nhập lý do huỷ."),
-        min_length(10).message("Lý do huỷ cần ít nhất 10 ký tự."),
-        max_length(500).message("Lý do huỷ dài tối đa 500 ký tự.")
-    )]
+    #[validate(required, min_length(10), max_length(500))]
     pub reason: String,
     #[serde(default)]
     pub restock: bool,
@@ -136,6 +132,20 @@ fn mark_paid_action() -> BulkCustomAction<Order, User> {
 }
 // docs:end
 
+/// Đơn của một khách, sửa ngay dưới trang khách: khách do máy chủ gán, nên form không có ô chọn khách.
+pub fn customer_order_form(form: Form<Order>) -> Form<Order> {
+    form.field(TextInput::make(Order::code).label("Mã đơn").mono().required())
+        .field(
+            Select::make(Order::status)
+                .label("Trạng thái")
+                .options(status_choices())
+                .required(),
+        )
+        .field(DateTimePicker::make(Order::placed_at).label("Đặt lúc").required())
+        .field(NumberInput::make(Order::items_count).label("Số món").min(1).required())
+        .field(MoneyInput::make(Order::total).label("Tổng").required())
+}
+
 impl Resource for OrderResource {
     type Model = Order;
     type User = User;
@@ -190,6 +200,11 @@ impl Resource for OrderResource {
             .action(DeleteAction)
             .bulk_action(mark_paid_action())
             .bulk_action(BulkDeleteAction)
+            .export_csv(
+                CsvExport::make()
+                    .filename("don-hang.csv")
+                    .can_export(OrderPolicy::view_any),
+            )
     }
 
     fn form(form: Form<Order>) -> Form<Order> {
@@ -244,6 +259,19 @@ impl Resource for OrderResource {
             )
     }
     // docs:end
+
+    fn globally_searchable_columns() -> &'static [Column<Order, String>] {
+        &[Order::code]
+    }
+
+    fn global_search_subtitle(record: &Order) -> Option<String> {
+        // Nhãn trạng thái, như cột Trạng thái của bảng.
+        let value = serde_json::to_value(record.status).ok()?;
+        STATUSES
+            .iter()
+            .find(|(stored, _, _)| value.as_str() == Some(*stored))
+            .map(|(_, label, _)| (*label).to_owned())
+    }
 
     fn query(_user: &User) -> Builder<Order> {
         // Mọi đơn, cho ai qua được OrderPolicy.

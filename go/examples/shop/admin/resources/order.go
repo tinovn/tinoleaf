@@ -69,11 +69,7 @@ type CancelOrderInput struct {
 // Rules validates the cancel-order dialog input.
 func (f *CancelOrderInput) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Reason,
-			rule.Required.Message("Nhập lý do huỷ."),
-			rule.Min(10).Message("Lý do huỷ cần ít nhất 10 ký tự."),
-			rule.Max(500).Message("Lý do huỷ dài tối đa 500 ký tự."),
-		),
+		rule.Field(&f.Reason, rule.Required, rule.Min(10), rule.Max(500)),
 	)
 }
 
@@ -158,6 +154,21 @@ func markPaidAction() *tinoleaf.BulkAction[models.Order, models.User] {
 // docs:end
 
 // Orders is the admin resource for shop orders.
+// customerOrderForm is an order of one customer, edited under the customer page: the server sets the
+// customer, so the form has no customer select.
+func customerOrderForm(o *models.Order) *tinoleaf.Form {
+	statusSelect := tinoleaf.NewSelect(&o.Status).Label("Trạng thái")
+	for _, s := range orderStatuses {
+		statusSelect.Option(string(s.value), s.label)
+	}
+	return tinoleaf.NewForm().
+		Field(tinoleaf.NewTextInput(&o.Code).Label("Mã đơn").Mono().Required()).
+		Field(statusSelect.Required()).
+		Field(tinoleaf.NewDateTimePicker(&o.PlacedAt).Label("Đặt lúc").Required()).
+		Field(tinoleaf.NewNumberInput(&o.ItemsCount).Label("Số món").Min(1).Required()).
+		Field(tinoleaf.NewMoneyInput(&o.Total).Label("Tổng").Required())
+}
+
 func Orders() *tinoleaf.Resource[models.Order, models.User] {
 	confirmOrder := confirmOrderAction()
 	cancelOrder := cancelOrderAction()
@@ -201,7 +212,12 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 				EditAction().
 				DeleteAction().
 				BulkAction(markPaidAction()).
-				BulkDeleteAction()
+				BulkDeleteAction().
+				ExportCSV(
+					tinoleaf.NewCSVExport[models.User]().
+						Filename("don-hang.csv").
+						CanExport(policies.OrderViewAny),
+				)
 		},
 		Form: func(o *models.Order) *tinoleaf.Form {
 			statusSelect := tinoleaf.NewSelect(&o.Status).Label("Trạng thái")
@@ -254,6 +270,16 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 				)
 		},
 		// docs:end
+		GlobalSearchColumns: func(o *models.Order) []any { return []any{&o.Code} },
+		// The status label, as in the Trạng thái column.
+		GlobalSearchSubtitle: func(o *models.Order) string {
+			for _, s := range orderStatuses {
+				if s.value == o.Status {
+					return s.label
+				}
+			}
+			return ""
+		},
 		Query:      orderQuery,
 		CanViewAny: policies.OrderViewAny,
 		CanView:    policies.OrderView,

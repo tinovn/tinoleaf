@@ -16,6 +16,8 @@ Tinoleaf hỗ trợ cả ba thao tác tích hợp sẵn (`EditAction`, `DeleteAc
 | `Action` | `Table::action(...)` / `Resource::header_actions()` | Thực đơn dòng và/hoặc đầu trang sửa | `can_run(user, record)` bắt buộc |
 | `HeaderAction` | `Table::header_action(...)` | Đầu trang danh sách | `can_run(user)` bắt buộc |
 | `BulkCustomAction` | `Table::bulk_action(...)` | Thanh chọn nhiều dòng | `can_run(user, record)` từng bản ghi |
+| `CsvExport` | `Table::export_csv(...)` | Đầu trang danh sách và thanh chọn nhiều dòng | `Resource::can_view_any` + `can_export(user)` bắt buộc |
+| `CsvImport` | `Table::import_csv(...)` | Đầu trang danh sách (hộp thoại nhập CSV) | `Resource::can_create` + `can_import(user)` bắt buộc |
 
 :::preview modal
 
@@ -42,5 +44,6 @@ Mỗi dòng trả về từ `GET {path}/_rows/{resource}` đều kèm `_can: { v
 :::cards
 - actions/custom-actions | Thao tác tự định nghĩa | Khai báo `Action`, `HeaderAction`, `BulkCustomAction` với `can_run` bắt buộc.
 - actions/modals-and-forms | Hộp thoại xác nhận và biểu mẫu | Hộp xác nhận thường, gõ tên, bắt buộc lý do và biểu mẫu có kiểu `Input`.
+- actions/exports-and-imports | Xuất và nhập CSV | Cấu hình `CsvExport` và `CsvImport` với BOM UTF-8, chống chèn công thức và giao dịch kiểm lỗi theo dòng.
 - resources/authorization | Phân quyền resource | Cấu hình `can_update`, `can_delete` và phạm vi `query(user)`.
 :::

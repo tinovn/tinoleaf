@@ -16,6 +16,8 @@ Tinoleaf ships three built-in table actions (`.EditAction()`, `.DeleteAction()`,
 | `Table.Action(...)` / `Resource.HeaderActions` | Row menu and/or edit page header | Mandatory `CanRun(record)` |
 | `Table.HeaderAction(...)` | List page header | Mandatory `CanRun(ability)` |
 | `Table.BulkAction(...)` | Selected rows toolbar | Mandatory `CanRun(record)` per record |
+| `Table.ExportCSV(...)` | List page header and bulk selection toolbar | `Resource.CanViewAny` + mandatory `CanExport(ability)` |
+| `Table.ImportCSV(...)` | List page header (CSV import dialog) | `Resource.CanCreate` + mandatory `CanImport(ability)` |
 
 :::preview modal
 
@@ -42,5 +44,6 @@ Every row returned by `GET {path}/_rows/{resource}` includes `_can: { view, upda
 :::cards
 - actions/custom-actions | Custom actions | Declare `NewAction`, `NewHeaderAction`, and `NewBulkAction` with mandatory `CanRun`.
 - actions/modals-and-forms | Confirmation dialogs and modal forms | Confirm, type-name, required reason, and typed `WithInput` dialog forms.
+- actions/exports-and-imports | Exports and imports (CSV) | Configure `NewCSVExport` and `NewCSVImport` with UTF-8 BOM, formula safety, and transactional row errors.
 - resources/authorization | Authorization | Configure `CanUpdate`, `CanDelete`, and `Query` scoping.
 :::
