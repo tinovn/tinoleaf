@@ -150,7 +150,7 @@ func checkRelationInputs[M, U any](where string, fields []compiledField, create 
 		inputs = append(inputs, reflect.TypeOf(update.newInput()).Elem())
 	}
 	for _, f := range fields {
-		if f.relation == nil {
+		if f.relation == nil || f.source.Field == "" {
 			continue
 		}
 		for _, in := range inputs {

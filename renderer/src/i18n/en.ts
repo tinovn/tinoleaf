@@ -103,4 +103,15 @@ export const en: Text = {
   actionReasonTooShort: (min) => `Reason must be at least ${min} characters.`,
   actionReasonTooLong: (max) => `Reason must be at most ${max} characters.`,
   actionSessionEndedText: "What you typed is still here. Sign in again in a new tab, then try again.",
+  // Multi-select and tag fields
+  ruleMinItems: (min) => `Choose at least ${min} items.`,
+  ruleMaxItems: (max) => `Choose at most ${max} items.`,
+  ruleMaxTagLength: (max) => `Each tag can be at most ${max} characters.`,
+  selectAll: "Select all",
+  deselectAll: "Deselect all",
+  multiSelectPlaceholder: "Choose options",
+  multiSelectSearchPlaceholder: "Search options",
+  tagsPlaceholder: "Type a tag and press Enter",
+  removeItem: (label) => `Remove ${label}`,
+  noOptionsFound: "No matching options",
 };

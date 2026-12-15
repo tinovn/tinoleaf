@@ -61,15 +61,18 @@ func Customers() *tinoleaf.Resource[models.Customer, models.User] {
 		},
 		// docs:end
 		Form: func(c *models.Customer) *tinoleaf.Form {
-			tierSelect := tinoleaf.NewSelect(&c.Tier).Label("Hạng")
-			for _, t := range customerTiers {
-				tierSelect.Option(t.value, t.label)
-			}
+			tierRadio := tinoleaf.NewRadio(&c.Tier).
+				Label("Hạng khách hàng").
+				OptionWithDescription("regular", "Thường", "Tích điểm cơ bản 1%").
+				OptionWithDescription("vip", "Thân thiết", "Ưu đãi sinh nhật và miễn phí giao gần").
+				OptionWithDescription("new", "Mới", "Khách vừa đăng ký trong 30 ngày").
+				Cards().
+				Required()
 			return tinoleaf.NewForm().
 				Field(tinoleaf.NewTextInput(&c.Name).Label("Tên").Required()).
 				Field(tinoleaf.NewTextInput(&c.Email).Label("Email").Email().Required()).
 				Field(tinoleaf.NewTextInput(&c.Phone).Label("Điện thoại").Tel()).
-				Field(tierSelect.Required())
+				Field(tierRadio)
 		},
 		Infolist: func(c *models.Customer) *tinoleaf.Infolist {
 			tierEntry := tinoleaf.NewBadgeEntry(&c.Tier).Label("Hạng")

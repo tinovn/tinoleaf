@@ -34,12 +34,14 @@ type compiledFilter struct {
 }
 
 type compiledField struct {
-	node     schema.Field
-	name     string
-	source   column
-	relation *compiledRelation
-	required bool
-	choices  []string
+	node       schema.Field
+	name       string
+	source     column
+	manyToMany string
+	relation   *compiledRelation
+	required   bool
+	choices    []string
+	validate   func(name string) error
 }
 
 type compiledTable struct {
@@ -205,16 +207,32 @@ func compileForm(f *Form, r resolver) (*compiledForm, error) {
 		section := schema.Section{Title: s.title, Description: s.description, Aside: s.aside, Fields: []schema.Field{}}
 		for _, fl := range s.fields {
 			def := fl.fieldDef()
-			source, err := r.field(def.ref)
+			var source column
+			var n nodeName
+			if def.ref.valid() {
+				var err error
+				source, err = r.field(def.ref)
+				if err != nil {
+					return nil, err
+				}
+				n = nodeName{Name: source.Name, Label: defaultLabel(source.Name)}
+			} else {
+				n = nodeName{Name: def.name, Label: defaultLabel(def.name)}
+			}
+			rel, err := r.relation(def.relation, column{Name: n.Name})
 			if err != nil {
 				return nil, err
 			}
-			rel, err := r.relation(def.relation, source)
-			if err != nil {
-				return nil, err
+			cf := compiledField{
+				name:       n.Name,
+				source:     source,
+				manyToMany: def.manyToMany,
+				relation:   rel,
+				required:   def.required,
+				choices:    def.choices,
+				validate:   def.validate,
+				node:       def.build(n),
 			}
-			n := nodeName{Name: source.Name, Label: defaultLabel(source.Name)}
-			cf := compiledField{name: n.Name, source: source, relation: rel, required: def.required, choices: def.choices, node: def.build(n)}
 			out.fields = append(out.fields, cf)
 			section.Fields = append(section.Fields, cf.node)
 		}

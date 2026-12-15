@@ -9,6 +9,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
@@ -35,6 +36,10 @@ type checkProduct struct {
 	Name       string
 	Odd        string `db:"odd-name"`
 	CategoryID int64
+	Allergens  db.JSON[[]string]
+	Channels   db.JSON[[]string]
+	Tier       string
+	Options    db.JSON[[]string]
 }
 
 // testColumn is a minimal column so the panel checks are tested without the real builders.
@@ -277,5 +282,101 @@ func TestDemoLoginValidation(t *testing.T) {
 		if _, err := panel().DemoLogin(c[0], c[1], c[2]).check(); err == nil || !strings.Contains(err.Error(), "demo login") {
 			t.Errorf("DemoLogin(%q, %q, %q): got %v", c[0], c[1], c[2], err)
 		}
+	}
+}
+
+func TestMultiValueFieldBootChecksAndValueHelpers(t *testing.T) {
+	checkForm := func(build func(*checkProduct) *Form) error {
+		r := products(plainTable)
+		r.Form = build
+		_, err := panel().Resource(r).check()
+		return err
+	}
+
+	cases := []struct {
+		name string
+		form func(*checkProduct) *Form
+		want string
+	}{
+		{
+			name: "multi_select without options or relation",
+			form: func(p *checkProduct) *Form { return NewForm().Field(NewMultiSelect(&p.Allergens)) },
+			want: "multi_select `allergens` needs static Options(..)",
+		},
+		{
+			name: "multi_select min > max",
+			form: func(p *checkProduct) *Form {
+				return NewForm().Field(NewMultiSelect(&p.Allergens).Option("milk", "Sữa").MinItems(4).MaxItems(2))
+			},
+			want: "MinItems(4) cannot exceed MaxItems(2)",
+		},
+		{
+			name: "multi_select missing related resource",
+			form: func(p *checkProduct) *Form {
+				return NewForm().Field(NewMultiSelectRelation("tag_ids", "tags", func(c *checkCategory) *string { return &c.Name }))
+			},
+			want: "no resource for",
+		},
+		{
+			name: "checkbox_list empty options",
+			form: func(p *checkProduct) *Form { return NewForm().Field(NewCheckboxList(&p.Channels)) },
+			want: "checkbox_list `channels` needs at least one option",
+		},
+		{
+			name: "checkbox_list columns out of range",
+			form: func(p *checkProduct) *Form {
+				return NewForm().Field(NewCheckboxList(&p.Channels).Option("web", "Web").Columns(4))
+			},
+			want: "Columns(4) must be 1, 2 or 3",
+		},
+		{
+			name: "radio empty options",
+			form: func(p *checkProduct) *Form { return NewForm().Field(NewRadio(&p.Tier)) },
+			want: "radio `tier` needs at least one option",
+		},
+		{
+			name: "tags max_items over 100",
+			form: func(p *checkProduct) *Form { return NewForm().Field(NewTagsInput(&p.Options).MaxItems(101)) },
+			want: "MaxItems(101) must be between 1 and 100",
+		},
+		{
+			name: "tags zero max_tag_length",
+			form: func(p *checkProduct) *Form { return NewForm().Field(NewTagsInput(&p.Options).MaxTagLength(0)) },
+			want: "MaxTagLength(0) must be at least 1",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := checkForm(tc.form)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("got %v, want error containing %q", err, tc.want)
+			}
+		})
+	}
+
+	// Pure string-list helpers and fieldValue reflect conversion.
+	raw, err := SerializeStringListJSON([]string{"Ghi chữ", "Nến"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := ParseStringListJSON(raw)
+	if err != nil || len(parsed) != 2 || parsed[0] != "Ghi chữ" || parsed[1] != "Nến" {
+		t.Fatalf("ParseStringListJSON = %v, %v", parsed, err)
+	}
+	if err := ValidateStringList(parsed, 1, 2, 7); err != nil {
+		t.Fatalf("ValidateStringList valid: %v", err)
+	}
+	if err := ValidateStringList(parsed, 3, 0, 0); err == nil {
+		t.Fatal("expected minItems error")
+	}
+	if err := ValidateStringList(parsed, 0, 1, 0); err == nil {
+		t.Fatal("expected maxItems error")
+	}
+	if err := ValidateStringList(parsed, 0, 0, 6); err == nil {
+		t.Fatal("expected maxTagLength error on Unicode rune count")
+	}
+	tooMany := make([]string, MaxArrayItems+1)
+	if _, err := ParseStringListJSON(`["` + strings.Join(tooMany, `","`) + `"]`); err == nil {
+		t.Fatal("expected hard cap error above MaxArrayItems")
 	}
 }

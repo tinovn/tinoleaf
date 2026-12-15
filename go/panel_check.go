@@ -133,6 +133,11 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 		}
 		if m.form != nil {
 			for _, f := range m.form.fields {
+				if f.validate != nil {
+					if err := f.validate(f.name); err != nil {
+						return nil, fail("`%s` form: %v", m.slug, err)
+					}
+				}
 				relations = append(relations, f.relation)
 			}
 		}

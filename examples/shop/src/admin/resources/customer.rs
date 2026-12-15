@@ -78,9 +78,14 @@ impl Resource for CustomerResource {
             .field(TextInput::make(Customer::email).label("Email").email().required())
             .field(TextInput::make(Customer::phone).label("Điện thoại").tel())
             .field(
-                Select::make(Customer::tier)
-                    .label("Hạng")
-                    .options(tier_choices())
+                Radio::make(Customer::tier)
+                    .label("Hạng khách hàng")
+                    .options_with_description([
+                        ("regular", "Thường", "Tích điểm cơ bản 1%"),
+                        ("vip", "Thân thiết", "Ưu đãi sinh nhật và miễn phí giao gần"),
+                        ("new", "Mới", "Khách vừa đăng ký trong 30 ngày"),
+                    ])
+                    .cards()
                     .required(),
             )
     }

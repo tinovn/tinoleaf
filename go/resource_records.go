@@ -28,24 +28,27 @@ func (c *compiledResource[M, U]) record(r *web.Request, p *Panel[U], user *U, ra
 	v := reflect.ValueOf(record).Elem()
 	out := schema.Record{Key: keyText(v.FieldByIndex(c.m.model.Key.Index)), Data: map[string]schema.FieldValue{}, Can: can}
 	for _, f := range c.m.form.fields {
-		value := cell(v.FieldByIndex(f.source.Index))
-		if _, isSelect := f.node.(schema.SelectField); isSelect && !value.IsNull() {
-			value = schema.String(scalarText(value))
-		}
-		if f.relation != nil && !value.IsNull() {
-			key := scalarText(value)
-			titles, err := p.relatedTitles(r, user, f.relation, []string{key})
-			if err != nil {
-				return web.Fail(err)
+		fv := fieldValue(v.FieldByIndex(f.source.Index))
+		if value, ok := fv.AsScalar(); ok {
+			if _, isSelect := f.node.(schema.SelectField); isSelect && !value.IsNull() {
+				value = schema.String(scalarText(value))
 			}
-			if title, ok := titles[key]; ok && !title.IsNull() {
-				if out.Labels == nil {
-					out.Labels = map[string]string{}
+			if f.relation != nil && !value.IsNull() {
+				key := scalarText(value)
+				titles, err := p.relatedTitles(r, user, f.relation, []string{key})
+				if err != nil {
+					return web.Fail(err)
 				}
-				out.Labels[f.name] = scalarText(title)
+				if title, ok := titles[key]; ok && !title.IsNull() {
+					if out.Labels == nil {
+						out.Labels = map[string]string{}
+					}
+					out.Labels[f.name] = scalarText(title)
+				}
 			}
+			fv = value.FieldValue()
 		}
-		out.Data[f.name] = value.FieldValue()
+		out.Data[f.name] = fv
 	}
 	return web.JSON(out)
 }

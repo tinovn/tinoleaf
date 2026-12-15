@@ -6,7 +6,7 @@
 //! - `created_at`: app tự đặt
 //! - `updated_at`: app tự đặt
 
-use laravel::db::Builder;
+use laravel::db::{Builder, Json};
 use laravel::model::{create, update};
 use laravel::validation::Sometimes;
 use tinoleaf::prelude::*;
@@ -95,7 +95,31 @@ impl Resource for ProductResource {
                         .relationship(Category::name)
                         .required(),
                 )
-                .field(Textarea::make(Product::description).label("Mô tả")),
+                .field(
+                    MultiSelect::make(Product::allergens)
+                        .label("Chất gây dị ứng")
+                        .options([("milk", "Sữa"), ("egg", "Trứng"), ("nut", "Hạt"), ("gluten", "Lúa mì")])
+                        .searchable()
+                        .max_items(5),
+                )
+                .field(Textarea::make(Product::description).label("Mô tả"))
+                .field(
+                    TagsInput::make(Product::options)
+                        .label("Tuỳ chọn kèm theo")
+                        .suggestions(["Ghi chữ", "Nến", "Hộp quà", "Giao nhanh"])
+                        .max_items(6)
+                        .max_tag_length(32),
+                )
+                .field(
+                    CheckboxList::make(Product::channels)
+                        .label("Kênh mở bán")
+                        .options_with_description([
+                            ("web", "Website cửa hàng", "Đặt giao tận nơi trong ngày"),
+                            ("pos", "Quầy tại tiệm", "Bán trực tiếp tại quầy"),
+                        ])
+                        .columns(2)
+                        .bulk_toggleable(),
+                ),
         )
         .section(
             Section::make("Giá và kho")
@@ -140,11 +164,35 @@ impl Resource for ProductResource {
     // docs:end
 
     async fn create(input: ProductCreateInput) -> laravel::Result<Product> {
-        create!(Product { ..input }).await
+        let options = input.options.present().cloned().unwrap_or_default();
+        let allergens = input.allergens.present().cloned().unwrap_or_default();
+        let channels = input.channels.present().cloned().unwrap_or_default();
+        create!(Product {
+            options: Json(options),
+            allergens: Json(allergens),
+            channels: Json(channels),
+            ..input
+        })
+        .await
     }
 
     async fn update(mut record: Product, input: ProductUpdateInput) -> laravel::Result<Product> {
+        let options = input.options.present().cloned();
+        let allergens = input.allergens.present().cloned();
+        let channels = input.channels.present().cloned();
         update!(record { ..input }).await?;
+        if let Some(values) = options {
+            update!(record { options: Json(values) }).await?;
+        }
+        if let Some(values) = allergens {
+            update!(record {
+                allergens: Json(values)
+            })
+            .await?;
+        }
+        if let Some(values) = channels {
+            update!(record { channels: Json(values) }).await?;
+        }
         Ok(record)
     }
 
@@ -173,6 +221,15 @@ pub struct ProductCreateInput {
     pub is_visible: Sometimes<bool>,
     #[validate(max_length(10_000))]
     pub description: Option<String>,
+    #[fill(skip)]
+    #[validate(max_items(6), each(required, max_length(32)))]
+    pub options: Sometimes<Vec<String>>,
+    #[fill(skip)]
+    #[validate(max_items(5), each(one_of("milk", "egg", "nut", "gluten")))]
+    pub allergens: Sometimes<Vec<String>>,
+    #[fill(skip)]
+    #[validate(max_items(2), each(one_of("web", "pos")))]
+    pub channels: Sometimes<Vec<String>>,
 }
 // docs:end
 
@@ -195,6 +252,15 @@ pub struct ProductUpdateInput {
     pub is_visible: Sometimes<bool>,
     #[validate(max_length(10_000))]
     pub description: Sometimes<Option<String>>,
+    #[fill(skip)]
+    #[validate(max_items(6), each(required, max_length(32)))]
+    pub options: Sometimes<Vec<String>>,
+    #[fill(skip)]
+    #[validate(max_items(5), each(one_of("milk", "egg", "nut", "gluten")))]
+    pub allergens: Sometimes<Vec<String>>,
+    #[fill(skip)]
+    #[validate(max_items(2), each(one_of("web", "pos")))]
+    pub channels: Sometimes<Vec<String>>,
 }
 // docs:end
 // docs:end

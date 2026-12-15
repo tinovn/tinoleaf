@@ -12,4 +12,5 @@ var All = []db.Migration{
 	{Name: "2026_12_14_000002_create_products_table", Run: createProductsTable},
 	{Name: "2026_12_14_000003_create_customers_table", Run: createCustomersTable},
 	{Name: "2026_12_14_000004_create_orders_table", Run: createOrdersTable},
+	{Name: "2026_12_15_000001_add_product_multi_fields", Run: addProductMultiFields},
 }

@@ -8,30 +8,45 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { isApiError, type ApiError } from "../api/errors";
 import { useText } from "../i18n";
-import type { Field, FieldValue, Locale, RecordData, RecordInput, Scalar } from "../schema";
+import type { Field, FieldValue, Locale, RecordData, RecordInput } from "../schema";
 import { checkField, isBlank } from "./client-rules";
 import { mapErrors } from "./map-errors";
 
-export type Values = Record<string, Scalar>;
+export type Values = Record<string, FieldValue>;
 
 export type FormBanner =
   | { kind: "invalid"; other: string[] }
   | { kind: "error"; error: ApiError | Error };
 
-const scalarOf = (value: FieldValue | undefined): Scalar => (Array.isArray(value) ? null : (value ?? null));
+const isArrayField = (field: Field): boolean =>
+  field.type === "multi_select" || field.type === "checkbox_list" || field.type === "tags";
+
+const normalizeValue = (field: Field, value: FieldValue | undefined): FieldValue => {
+  if (isArrayField(field)) return Array.isArray(value) ? [...value] : [];
+  return Array.isArray(value) ? null : (value ?? null);
+};
+
+export function equalFieldValue(a: FieldValue | undefined, b: FieldValue | undefined): boolean {
+  const left = a ?? null;
+  const right = b ?? null;
+  if (Array.isArray(left) && Array.isArray(right)) {
+    return left.length === right.length && left.every((item, i) => item === right[i]);
+  }
+  return left === right;
+}
 
 export function initialValues(fields: readonly Field[], record?: RecordData): Values {
   return Object.fromEntries(
-    fields.map((f) => [
-      f.name,
-      scalarOf(record ? record.data[f.name] : (f.default ?? (f.type === "toggle" ? false : null))),
-    ]),
+    fields.map((f) => {
+      const raw = record ? record.data[f.name] : (f.default ?? (f.type === "toggle" ? false : isArrayField(f) ? [] : null));
+      return [f.name, normalizeValue(f, raw)];
+    }),
   );
 }
 
 /**
  * What is sent: only the form's own fields, not disabled ones; empty text counts as empty. Creating: empty fields
- * are left out. Editing (`loaded` given), with null for a field emptied:
+ * are left out. Editing (`loaded` given), with null for a scalar field emptied or [] for a cleared list:
  * only the fields changed since the record was loaded or last saved — an absent field is kept by the server, so a
  * change someone else made meanwhile to another field is not written back with the old value.
  */
@@ -39,8 +54,14 @@ export function payloadOf(fields: readonly Field[], values: Values, loaded?: Val
   const input: RecordInput = {};
   for (const f of fields) {
     if (f.disabled) continue;
-    const value = values[f.name] ?? null;
-    if (loaded && value === (loaded[f.name] ?? null)) continue;
+    const empty: FieldValue = isArrayField(f) ? [] : null;
+    const value = values[f.name] ?? empty;
+    if (loaded && equalFieldValue(value, loaded[f.name] ?? empty)) continue;
+    if (Array.isArray(value)) {
+      if (!loaded && value.length === 0) continue;
+      input[f.name] = [...value];
+      continue;
+    }
     const sent = typeof value === "string" && isBlank(value) ? null : value;
     // Creating: an empty field is left out, so the app uses its default (http-contract.md: optional = no key).
     // Editing: null clears the stored value.
@@ -52,7 +73,7 @@ export function payloadOf(fields: readonly Field[], values: Values, loaded?: Val
 
 export interface FormState {
   values: Values;
-  setValue: (name: string, value: Scalar) => void;
+  setValue: (name: string, value: FieldValue) => void;
   blur: (name: string) => void;
   errorOf: (name: string) => string | undefined;
   banner: FormBanner | null;
@@ -89,7 +110,7 @@ export function useFormState(
     return errors;
   }, [fields, values, t, locale]);
 
-  const setValue = useCallback((name: string, value: Scalar) => {
+  const setValue = useCallback((name: string, value: FieldValue) => {
     setValues((v) => ({ ...v, [name]: value }));
     setServerErrors((e) => {
       if (!(name in e)) return e;
@@ -141,7 +162,10 @@ export function useFormState(
     }
   };
 
-  const dirty = fields.some((f) => (values[f.name] ?? null) !== (baseline[f.name] ?? null));
+  const dirty = fields.some((f) => {
+    const empty: FieldValue = isArrayField(f) ? [] : null;
+    return !equalFieldValue(values[f.name] ?? empty, baseline[f.name] ?? empty);
+  });
   const reset = () => {
     setValues(baseline);
     setServerErrors({});

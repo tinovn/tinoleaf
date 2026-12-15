@@ -1,20 +1,29 @@
 //! Form fields. Each builder takes a typed column of the model, so a typo or a column of another model
 //! fails `cargo build`. `TextInput` is the pattern the other field builders follow.
 
+mod checkbox_list;
 mod date;
 mod money;
+mod multi_select;
 mod number;
+mod radio;
 mod select;
+mod tags;
 mod textarea;
 mod toggle;
 
+pub use checkbox_list::CheckboxList;
 pub use date::{DatePicker, DateTimePicker};
 pub use money::MoneyInput;
+pub use multi_select::MultiSelect;
 pub use number::NumberInput;
+pub use radio::Radio;
 pub use select::Select;
+pub use tags::TagsInput;
 pub use textarea::Textarea;
 pub use toggle::Toggle;
 
+use std::any::TypeId;
 use std::marker::PhantomData;
 
 use laravel::model::{Column, Model};
@@ -33,8 +42,15 @@ pub struct Untyped;
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct FieldSpec {
     pub(crate) schema: schema::Field,
-    /// Choices of a relationship `select` come from this relation, through the related resource.
+    /// Choices of a relationship `select` or `multi_select` come from this relation, through the related resource.
     pub(crate) relation: Option<Relation>,
+    /// `TypeId` of the `#[belongs_to_many]` relation method passed to `MultiSelect::belongs_to_many`,
+    /// exposed for record reading and relation checking on the server.
+    #[allow(
+        dead_code,
+        reason = "wired in http/records.rs for belongs_to_many reading and syncing"
+    )]
+    pub(crate) many_to_many_method: Option<TypeId>,
 }
 
 /// A field of a form of model `M`, as [`Section::field`](crate::Section::field) takes it. Every field
@@ -110,6 +126,7 @@ impl FieldBase {
                 kind,
             },
             relation,
+            many_to_many_method: None,
         }
     }
 }

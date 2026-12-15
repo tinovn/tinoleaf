@@ -13,7 +13,7 @@ type Column interface {
 }
 
 // Field is a form field: NewTextInput, NewTextarea, NewSelect, NewToggle, NewNumberInput, NewMoneyInput,
-// NewDatePicker or NewDateTimePicker.
+// NewDatePicker, NewDateTimePicker, NewMultiSelect, NewMultiSelectRelation, NewCheckboxList, NewRadio, or NewTagsInput.
 type Field interface {
 	fieldDef() *fieldDef
 }
@@ -53,13 +53,15 @@ type columnDef struct {
 
 // fieldDef is what a form field builder hands the panel; see columnDef.
 type fieldDef struct {
-	ref      fieldRef
-	name     string // non-empty for untyped action dialog fields (NewInput*)
-	relation relation
-	required bool
-	// choices are the values of a select with static options, nil otherwise.
-	choices []string
-	build   func(n nodeName) schema.Field
+	ref        fieldRef
+	name       string // untyped action dialog fields (NewInput*) and virtual fields (NewMultiSelectRelation)
+	manyToMany string // model relation name for NewMultiSelectRelation
+	relation   relation
+	required   bool
+	// choices are the values of a field with static options, nil otherwise.
+	choices  []string
+	validate func(name string) error
+	build    func(n nodeName) schema.Field
 }
 
 // filterDef is what a filter builder hands the panel; see columnDef.

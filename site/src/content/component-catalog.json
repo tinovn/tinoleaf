@@ -98,6 +98,46 @@
       "summary": { "vi": "Nhập giờ theo múi giờ panel và gửi chuỗi RFC 3339 có độ lệch.", "en": "Wall-clock input in the panel timezone emitting RFC 3339 timestamps." }
     },
     {
+      "id": "field-multi-select",
+      "slug": "forms/multi-select",
+      "group": "fields",
+      "schemaType": "multi_select",
+      "rustName": "MultiSelect",
+      "goName": "NewMultiSelect",
+      "title": { "vi": "Ô chọn nhiều", "en": "Multi-select" },
+      "summary": { "vi": "Chọn nhiều giá trị từ danh sách tĩnh hoặc quan hệ belongs_to_many có tìm kiếm và thẻ gỡ nhanh.", "en": "Pick multiple values from static options or a searchable belongs_to_many relationship with removable chips." }
+    },
+    {
+      "id": "field-checkbox-list",
+      "slug": "forms/checkbox-list",
+      "group": "fields",
+      "schemaType": "checkbox_list",
+      "rustName": "CheckboxList",
+      "goName": "NewCheckboxList",
+      "title": { "vi": "Danh sách chọn nhiều", "en": "Checkbox list" },
+      "summary": { "vi": "Danh sách ô đánh dấu xếp 1–3 cột có mô tả phụ và nút chọn tất cả.", "en": "Multi-choice checkbox grid (1–3 columns) with descriptions and bulk toggle." }
+    },
+    {
+      "id": "field-radio",
+      "slug": "forms/radio",
+      "group": "fields",
+      "schemaType": "radio",
+      "rustName": "Radio",
+      "goName": "NewRadio",
+      "title": { "vi": "Chọn một mục", "en": "Radio" },
+      "summary": { "vi": "Chọn một giá trị dạng danh sách radio hoặc thẻ RadioCards có mô tả.", "en": "Single-choice vertical radio list or Tino UI RadioCards with descriptions." }
+    },
+    {
+      "id": "field-tags",
+      "slug": "forms/tags-input",
+      "group": "fields",
+      "schemaType": "tags",
+      "rustName": "TagsInput",
+      "goName": "NewTagsInput",
+      "title": { "vi": "Ô nhập thẻ", "en": "Tags input" },
+      "summary": { "vi": "Nhập thẻ tự do an toàn bộ gõ tiếng Việt kết hợp dải gợi ý chọn nhanh.", "en": "IME-safe free-text tag pills paired with clickable suggestion chips." }
+    },
+    {
       "id": "layout-section",
       "slug": "forms/section",
       "group": "layout",

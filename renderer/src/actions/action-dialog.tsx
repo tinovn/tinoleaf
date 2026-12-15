@@ -16,7 +16,7 @@ import { retryAfterText, useLocale, useText, type Text } from "../i18n";
 import { FieldNode, type FieldContext, type FieldIds } from "../nodes/fields";
 import { UnsupportedNode } from "../nodes/unsupported-node";
 import { loginHref } from "../router";
-import { isKnownField, type ActionResult, type Field, type Icon, type Scalar, type UnknownNode } from "../schema";
+import { isKnownField, type ActionResult, type Field, type FieldValue, type Icon, type UnknownNode } from "../schema";
 import {
   actionRunKey,
   confirmTargetName,
@@ -193,7 +193,7 @@ function ActionDialogInner({
 
   const reasonError = reasonServerError ?? (reasonTouched ? reasonClientError : undefined);
 
-  const setFieldValue = useCallback((name: string, value: Scalar) => {
+  const setFieldValue = useCallback((name: string, value: FieldValue) => {
     setValues((prev) => ({ ...prev, [name]: value }));
     setServerErrors((prev) => {
       if (!(name in prev)) return prev;

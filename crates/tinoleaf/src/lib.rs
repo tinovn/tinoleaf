@@ -34,8 +34,8 @@ pub use action::{
 pub use column::{BadgeColumn, DateColumn, MoneyColumn, NumberColumn, TableColumn, TextColumn, ToggleColumn};
 pub use entry::{BadgeEntry, BooleanEntry, DateEntry, InfolistEntry, MoneyEntry, NumberEntry, TextEntry};
 pub use field::{
-    ActionField, DatePicker, DateTimePicker, FormField, MoneyInput, NumberInput, Select, TextInput, Textarea, Toggle,
-    Untyped,
+    ActionField, CheckboxList, DatePicker, DateTimePicker, FormField, MoneyInput, MultiSelect, NumberInput, Radio,
+    Select, TagsInput, TextInput, Textarea, Toggle, Untyped,
 };
 pub use filter::{SelectFilter, TableFilter, TernaryFilter};
 pub use form::{Form, Section};
@@ -56,10 +56,10 @@ pub mod prelude {
     };
     pub use crate::{
         Action, ActionContext, ActionField, ActionOutcome, BadgeColumn, BadgeEntry, BooleanEntry, BulkCustomAction,
-        BulkDeleteAction, DateColumn, DateEntry, DatePicker, DateTimePicker, DeleteAction, EditAction, Form,
-        HeaderAction, Infolist, InfolistSection, MoneyColumn, MoneyEntry, MoneyInput, NoInput, NumberColumn,
-        NumberEntry, NumberInput, Panel, Resource, ResourceAction, Section, Select, SelectFilter, Stat, StatValue,
-        StatsWidget, Table, TableWidget, TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle,
-        ToggleColumn, TypedInput, ViewAction, WidgetContext,
+        BulkDeleteAction, CheckboxList, DateColumn, DateEntry, DatePicker, DateTimePicker, DeleteAction, EditAction,
+        Form, HeaderAction, Infolist, InfolistSection, MoneyColumn, MoneyEntry, MoneyInput, MultiSelect, NoInput,
+        NumberColumn, NumberEntry, NumberInput, Panel, Radio, Resource, ResourceAction, Section, Select, SelectFilter,
+        Stat, StatValue, StatsWidget, Table, TableWidget, TagsInput, TernaryFilter, TextColumn, TextEntry, TextInput,
+        Textarea, Toggle, ToggleColumn, TypedInput, ViewAction, WidgetContext,
     };
 }

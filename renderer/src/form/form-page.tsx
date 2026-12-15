@@ -105,6 +105,9 @@ function isFullField(field: Field | UnknownNode): boolean {
     field.span === "full" ||
     field.type === "textarea" ||
     field.type === "toggle" ||
+    field.type === "checkbox_list" ||
+    field.type === "tags" ||
+    (field.type === "radio" && Boolean(field.cards)) ||
     (field.type === "text" && field.input === "url")
   );
 }
@@ -143,9 +146,25 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
     (name: string) => {
       const ids = idsOf(name);
       const control = document.getElementById(ids.control);
-      if (control) control.focus();
-      // Controls without an id (switch): bring the error into view once it is drawn.
-      else requestAnimationFrame(() => document.getElementById(ids.error)?.scrollIntoView({ block: "center" }));
+      if (control) {
+        if (
+          control instanceof HTMLInputElement ||
+          control instanceof HTMLSelectElement ||
+          control instanceof HTMLTextAreaElement ||
+          control instanceof HTMLButtonElement
+        ) {
+          control.focus();
+        } else {
+          const focusable = control.querySelector<HTMLElement>(
+            'input:not([disabled]), button:not([disabled]), [tabindex="0"]',
+          );
+          if (focusable) focusable.focus();
+          else control.focus();
+        }
+      } else {
+        // Controls without an id (switch): bring the error into view once it is drawn.
+        requestAnimationFrame(() => document.getElementById(ids.error)?.scrollIntoView({ block: "center" }));
+      }
     },
     [idsOf],
   );
@@ -164,6 +183,7 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
     resource: resource.slug,
     recordKey: record?.key,
     labels: record?.labels ?? {},
+    multiLabels: record?.multi_labels ?? {},
   };
 
   const listHref = pageHref(path, resource.slug);
