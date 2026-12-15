@@ -20,6 +20,8 @@ syn = { version = "2", default-features = false, features = ["full", "parsing"] 
 jsonschema = { version = "0.66", default-features = false }
 tokio = "1"
 tracing = "0.1"
+# NFKD for the login rate-limit key; the same version url/idna already builds.
+icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
 trybuild = "1"
 tinoleaf = { path = "crates/tinoleaf" }
 tinoleaf-react = { path = "crates/tinoleaf-react" }

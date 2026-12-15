@@ -3437,6 +3437,7 @@ dependencies = [
 name = "tinoleaf"
 version = "0.1.0"
 dependencies = [
+ "icu_normalizer",
  "jsonschema",
  "laravel-rust",
  "serde",

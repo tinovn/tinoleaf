@@ -66,7 +66,7 @@ pub(crate) async fn login<U: Authenticatable>(
     // Attempts are taken before the password check, atomically, so parallel requests cannot all pass
     // a read-only check before any failure is counted. A refusal keeps them all; a success clears the
     // account's (the IP's stays taken: the framework does not export giving one back).
-    let account = email.to_lowercase();
+    let account = login_rate_key(email);
     let ip = ip_key(request.ip());
     let by_ip = format!("tinoleaf:{}:login:ip:{ip}", panel.id);
     let by_account_ip = format!("tinoleaf:{}:login:account-ip:{account}|{ip}", panel.id);
@@ -85,6 +85,26 @@ pub(crate) async fn login<U: Authenticatable>(
     // A new session id (no fixation); the remember cookie only when asked for.
     auth.login(&user).remember(input.remember.unwrap_or(false)).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// The account a sign-in attempt counts against: the email in compatibility form, without marks, in lower
+/// case. `ADMIN@x`, `ádmin@x`, `a\u{301}dmin@x` and full-width `ａｄｍｉｎ@x` share one counter: a users table
+/// whose collation ignores case, accents and width (MySQL `utf8mb4_0900_ai_ci`) finds one user for all of
+/// them, so separate counters would multiply the guesses allowed.
+pub(crate) fn login_rate_key(email: &str) -> String {
+    let decomposed = icu_normalizer::DecomposingNormalizerBorrowed::new_nfkd().normalize(email);
+    // Combining marks outside U+0300..U+036F (which `fold` drops itself).
+    let marks = [
+        '\u{1AB0}'..='\u{1AFF}',
+        '\u{1DC0}'..='\u{1DFF}',
+        '\u{20D0}'..='\u{20FF}',
+        '\u{FE20}'..='\u{FE2F}',
+    ];
+    let kept: String = decomposed
+        .chars()
+        .filter(|c| !marks.iter().any(|range| range.contains(c)))
+        .collect();
+    crate::search::fold(&kept)
 }
 
 /// The address an IP counter is kept for: an IPv4 address, or the /64 of an IPv6 one, since one
@@ -137,7 +157,23 @@ pub(crate) fn auth_id_text<U: Authenticatable>(user: &U) -> laravel::Result<Stri
 
 #[cfg(test)]
 mod tests {
-    use super::ip_key;
+    use super::{ip_key, login_rate_key};
+
+    #[test]
+    fn spellings_of_one_email_give_one_rate_key() {
+        for email in [
+            "admin@tino.vn",
+            "ADMIN@TINO.VN",
+            "\u{e1}dmin@tino.vn",
+            "a\u{301}dmin@tino.vn",
+            "\u{ff41}\u{ff44}\u{ff4d}\u{ff49}\u{ff4e}@tino.vn",
+            "\u{1ea0}DMIN@tino.vn",
+        ] {
+            assert_eq!(login_rate_key(email), "admin@tino.vn", "{email:?}");
+        }
+        assert_eq!(login_rate_key("\u{111}\u{1ea1}t@x.vn"), "dat@x.vn");
+        assert_ne!(login_rate_key("admin2@tino.vn"), login_rate_key("admin@tino.vn"));
+    }
 
     #[test]
     fn ip_counters_cover_an_ipv6_64() {

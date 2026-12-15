@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"strings"
 	"time"
+	"unicode"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -13,6 +14,9 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"golang.org/x/text/unicode/norm"
+
+	"github.com/tinovn/tinoleaf/go/fold"
 	"github.com/tinovn/tinoleaf/go/schema"
 )
 
@@ -62,7 +66,7 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 	// Attempts are taken before the password check, atomically, so parallel requests cannot all pass a
 	// read-only check before any failure is counted. A refusal keeps them all; a success clears the
 	// account's (the IP's stays taken).
-	account := strings.ToLower(email)
+	account := loginRateKey(email)
 	ip := ipKey(r.IP())
 	byIP := fmt.Sprintf("tinoleaf:%s:login:ip:%s", p.id, ip)
 	byAccountIP := fmt.Sprintf("tinoleaf:%s:login:account-ip:%s|%s", p.id, account, ip)
@@ -112,6 +116,20 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 
 // ipKey is the address an IP counter is kept for: an IPv4 address, or the /64 of an IPv6 one, since one
 // machine usually holds a whole /64.
+// loginRateKey is the account a sign-in attempt counts against: the email in compatibility form, without
+// marks, in lower case. "ADMIN@x", "ádmin@x", "a\u0301dmin@x" and full-width "ａｄｍｉｎ@x" share one counter:
+// a users table whose collation ignores case, accents and width (MySQL utf8mb4_0900_ai_ci) finds one user
+// for all of them, so separate counters would multiply the guesses allowed.
+func loginRateKey(email string) string {
+	kept := strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Mn, r) {
+			return -1
+		}
+		return r
+	}, norm.NFKD.String(email))
+	return fold.Fold(kept)
+}
+
 func ipKey(ip string) string {
 	addr, err := netip.ParseAddr(ip)
 	if err != nil {

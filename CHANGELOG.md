@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Sign-in counters by account now share one key for every spelling of an email: Unicode compatibility form (NFKD), combining marks dropped, `đ` → `d`, lower case. On a users table whose collation ignores accents and width (MySQL `utf8mb4_0900_ai_ci`), `ádmin@x`, `a\u0301dmin@x` and full-width `ａｄｍｉｎ@x` no longer get separate guesses.
 - `site/`: migrated from Vite SPA to Next.js 16 App Router static export (`output: "export"`, `trailingSlash: false`) emitting full static HTML to `site/out/` with static `<html lang="en|vi">`, Metadata API SEO tags (canonical, `hreflang`, Open Graph, Twitter card), synchronous `/theme-init.js` dark-mode init, equal Laravel for Rust and Laravel Go coverage on Home synced with `tinoleaf:stack`, and full-width balanced layouts across 1920, 1440, and 390 viewports.
 
 ## [go/v0.1.0] - 2026-12-14
