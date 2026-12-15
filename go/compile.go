@@ -36,6 +36,7 @@ type compiledFilter struct {
 type compiledField struct {
 	node       schema.Field
 	name       string
+	label      string
 	source     column
 	manyToMany string
 	relation   *compiledRelation
@@ -271,6 +272,7 @@ func compileFormField(fl Field, r resolver) (compiledField, error) {
 	}
 	return compiledField{
 		name:       n.Name,
+		label:      resolveLabel(def.label, def.hasLabel, n.Label),
 		source:     source,
 		manyToMany: def.manyToMany,
 		relation:   rel,

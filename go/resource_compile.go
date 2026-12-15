@@ -38,6 +38,8 @@ type resourceRuntime[U auth.Authenticatable] interface {
 	bulkDelete(r *web.Request, p *Panel[U], user *U) *web.Response
 	// customAction answers POST _action/{resource}/{action} for a custom action of the resource.
 	customAction(r *web.Request, p *Panel[U], user *U, name string) *web.Response
+	// actionFields returns the dialog fields of custom action name, or nil when name is not a custom action.
+	actionFields(name string) []compiledField
 	trashAction(r *web.Request, p *Panel[U], user *U, name string) *web.Response
 	options(r *web.Request, p *Panel[U], user *U, name string) *web.Response
 	choices(r *web.Request, user *U, title column, q string) ([]schema.Choice, error)

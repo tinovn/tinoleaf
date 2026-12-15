@@ -39,6 +39,8 @@ func (b *fieldBase) fieldDef() *fieldDef { return &b.def }
 func (b *fieldBase) setLabel(label string) {
 	b.label = label
 	b.hasLabel = true
+	b.def.label = label
+	b.def.hasLabel = true
 }
 
 func (b *fieldBase) setRequired() { b.def.required = true }
