@@ -40,7 +40,7 @@ export interface ParsedMarkdownDoc {
 
 const PREVIEW_KINDS = new Set<DocPreviewKind>(["table", "form", "stats", "modal", "toast"]);
 const SHOWCASE_KINDS = new Set<DocShowcaseKind>(COMPONENT_CATALOG.map((item) => item.id));
-const GALLERY_SCOPES = new Set<DocGalleryScope>(["all", "forms", "tables", "infolists", "actions", "widgets"]);
+const GALLERY_SCOPES = new Set<DocGalleryScope>(["all", "forms", "tables", "infolists", "actions", "widgets", "relations"]);
 
 function stripQuotes(raw: string): string {
   const trimmed = raw.trim();

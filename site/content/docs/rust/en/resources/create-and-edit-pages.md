@@ -31,8 +31,10 @@ Writes always execute through your `Resource::create`, `Resource::update`, and `
 - **Edit page heading:** when opening `{path}/{slug}/{key}/edit` (which checks both `can_view_any` and `can_view`), Tinoleaf uses the first table column's value as the page title if it is a direct `TextColumn` of the model, falling back to `{label} #{key}`.
 - **Account-switch protection before writes:** before every `POST`, `PATCH`, or `DELETE`, the renderer calls `GET {path}/_me`. If another browser tab signed out and signed in as a different user, the renderer reloads instead of submitting under the new user's session.
 - **Unsaved form preservation on `401`:** if a session expires while a form has unsaved edits, the renderer keeps the form values on screen, notifies the user, and opens sign-in in a new tab so work is not lost.
+- **Relation managers below the edit page:** when a resource declares `Resource::relations()`, related-records tables render outside `</form>` on the edit page (never on create) so modal create, edit, or attach never submits the parent form or clears unsaved edits.
 
 :::cards
+- resources/relation-managers | Relation managers | Manage `has_many` and `belongs_to_many` records below the edit page.
 - forms | Forms | Organize sections, `.aside()` columns, and all eight field types.
 - forms/validation | Validation | Write server-side rules and relationship checks on input structs.
 :::

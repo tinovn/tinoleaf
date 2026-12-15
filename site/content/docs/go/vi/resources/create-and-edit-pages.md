@@ -29,8 +29,10 @@ Trang tạo mới (`{path}/{slug}/create`) và trang chỉnh sửa (`{path}/{slu
 - **Tiêu đề trang sửa:** mở `{path}/{slug}/{key}/edit` đòi hỏi cả `CanViewAny` và `CanView(record)`, lấy giá trị cột đầu tiên của bảng làm tiêu đề nếu đó là `TextColumn` trực tiếp của model (nếu không thì dùng `{Label} #{key}`).
 - **Kiểm tra đổi tài khoản trước khi ghi:** trước mọi `POST`, `PATCH` hoặc `DELETE`, renderer gọi `GET {path}/_me` và tải lại trang nếu tab khác đã đổi người đăng nhập.
 - **Giữ bản nháp khi hết phiên (`401`):** khi phiên hết hạn lúc form còn dữ liệu chưa lưu, renderer giữ nguyên nội dung trên màn hình và mở tab đăng nhập mới để người dùng đăng nhập lại rồi lưu tiếp.
+- **Bản ghi liên quan dưới trang sửa:** khi resource khai báo `Resource.Relations`, khối quản lý bản ghi liên quan được vẽ bên ngoài `</form>` của trang sửa (không bao giờ hiện trên trang tạo mới) nên thao tác trên bản ghi con không làm mất dữ liệu đang nhập ở form cha.
 
 :::cards
+- resources/relation-managers | Quản lý bản ghi liên quan | Khai báo `NewHasMany` và `NewBelongsToMany` bên dưới trang sửa.
 - forms | Form | Tổ chức khối `NewSection`, cột phụ `.Aside()` và tám builder trường nhập liệu.
 - forms/validation | Kiểm tra dữ liệu | Viết phương thức `Rules()` với `validation.For`, `rule.*` và `model.Unique`.
 :::

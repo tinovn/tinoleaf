@@ -51,6 +51,7 @@ Mọi request tới panel đều tuân thủ ba chốt chặn trên máy chủ:
 - resources/list-page | Trang danh sách | Chiếu cột, tải tiêu đề quan hệ, sắp xếp, phân trang và trạng thái rỗng.
 - resources/create-and-edit-pages | Trang tạo và sửa | `CreateWith`, sửa một phần bằng `validation.Sometimes[T]` và tuỳ biến hàm `Delete`.
 - resources/view-page | Trang xem chi tiết | Khai báo `Infolist`, `ViewAction`, endpoint `_infolist` và kiểm quyền `CanView`.
+- resources/relation-managers | Quản lý bản ghi liên quan | Khai báo `NewHasMany` và `NewBelongsToMany` trong `Resource.Relations` bên dưới trang Sửa và Xem.
 - resources/authorization | Phân quyền resource | Năm hàm `auth.Ability`, thứ tự kiểm quyền trước kiểm dữ liệu và cờ `_can` từng dòng.
 - resources/scoping | Giới hạn phạm vi dòng | Áp `Query(ctx, user)` xuyên suốt truy vấn đọc, ô chọn quan hệ, xoá hàng loạt và transaction ghi.
 - resources/navigation-and-labels | Nhãn, đường dẫn và số đếm menu | Quy tắc `Slug`, khoá số nguyên/chuỗi chuẩn tắc, 48 biểu tượng 2 lớp, nhóm menu và `NavigationBadge`.
@@ -70,3 +71,4 @@ Mọi request tới panel đều tuân thủ ba chốt chặn trên máy chủ:
 | `Create`, `Update` | `Creator[M, U]`, `Updater[M, U]` | Dựng qua `tinoleaf.CreateWith` và `tinoleaf.UpdateWith` (`nil` thì bỏ trang tạo hoặc sửa) |
 | `Delete` | `func(context.Context, *U, *M) error` | Hàm xoá tuỳ chọn (`nil` sẽ gọi `model.Delete(ctx, record)`) |
 | `NavigationBadge` | `func(context.Context, *U) (int64, error)` | Hàm đếm số cạnh mục menu (`nil` nếu không hiện số) |
+| `Relations` | `[]RelationOf[M, U]` | Danh sách `NewHasMany` và `NewBelongsToMany` hiển thị dưới trang Sửa và Xem |
