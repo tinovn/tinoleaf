@@ -14,7 +14,7 @@ mod widget;
 
 pub use common::{Breakpoint, Choice, Color, Icon, Locale};
 pub use form::{Field, FieldKind, FieldSpan, Form, Section, TextInputType};
-pub use page::{Boot, Brand, Can, NavGroup, NavItem, Page, PageKind, PageMeta, PanelInfo, ResourceMeta};
+pub use page::{Boot, Brand, Can, DemoLogin, NavGroup, NavItem, Page, PageKind, PageMeta, PanelInfo, ResourceMeta};
 pub use response::{
     ActionResult, BulkActionRequest, ErrorBody, LoginRequest, Me, Notification, NotificationStatus, Options, Record,
     RecordInput, Row, RowCan, Rows, Saved, ValidationError,

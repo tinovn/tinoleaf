@@ -13,7 +13,7 @@ use crate::routes;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
-/// Registers Tinoleaf with optional `ADMIN_PATH` and `ASSET_PREFIX` overrides from config/env,
+/// Registers Tinoleaf with optional `ADMIN_PATH`, `ASSET_PREFIX` and `DEMO_LOGINS` overrides from config/env,
 /// keeping `crate::admin::panel` (extracted verbatim by `site/`) unchanged.
 struct ShopAdminProvider(OnceLock<TinoleafServiceProvider<React>>);
 
@@ -33,6 +33,11 @@ impl ServiceProvider for ShopAdminProvider {
             }
             if let Some(prefix) = admin.asset_prefix.as_deref().filter(|s| !s.is_empty()) {
                 panel = panel.asset_prefix(prefix);
+            }
+            for entry in admin.demo_logins.as_deref().unwrap_or_default().split(';') {
+                if let [label, email, password] = entry.splitn(3, '|').collect::<Vec<_>>()[..] {
+                    panel = panel.demo_login(label.trim(), email.trim(), password);
+                }
             }
             panel
         });

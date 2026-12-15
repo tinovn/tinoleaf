@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/rust/admin",
+    "brand": {
+      "name": "Shop"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "demo_logins": [
+    {
+      "label": "Quản trị Shop",
+      "email": "admin@example.com",
+      "password": "tinoleaf-demo-2026"
+    },
+    {
+      "label": "Người dùng không có quyền",
+      "email": "user@example.com",
+      "password": "tinoleaf-demo-2026"
+    }
+  ]
+}

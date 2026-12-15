@@ -3,6 +3,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import type { Boot } from "../schema";
 import { fixture, json, renderPanel, type Route } from "../test-utils/render-panel";
 
 const login =
@@ -55,5 +56,26 @@ describe("login page", () => {
       email: "minhanh@example.com",
       password: "sai-mat-khau",
     });
+  });
+
+  it("a demo panel fills the form with its first account and switches to another", async () => {
+    const user = userEvent.setup();
+    const demo = fixture("boot.demo") as Boot;
+    const ok = login(() => new Response(null, { status: 204 }));
+    const { sent } = renderPanel("/admin/login", [ok], { ...demo, panel: { ...demo.panel, path: "/admin" } });
+    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("admin@example.com");
+    expect((screen.getByLabelText("Mật khẩu") as HTMLInputElement).value).toBe("tinoleaf-demo-2026");
+    await user.click(screen.getByRole("button", { name: /Người dùng không có quyền/ }));
+    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("user@example.com");
+    expect(screen.getByRole("button", { name: /Người dùng không có quyền/ }).getAttribute("aria-pressed")).toBe("true");
+    await user.click(screen.getByRole("button", { name: "Đăng nhập" }));
+    await waitFor(() => expect(sent("POST", "_login")).toHaveLength(1));
+    expect(sent("POST", "_login")[0]?.body).toEqual({ email: "user@example.com", password: "tinoleaf-demo-2026" });
+  });
+
+  it("a panel without demo accounts shows none and starts empty", () => {
+    renderPanel("/admin/login");
+    expect(screen.queryByText("Tài khoản demo")).toBeNull();
+    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("");
   });
 });

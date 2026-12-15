@@ -3,6 +3,7 @@ package tinoleaf_test
 import (
 	json "encoding/json/v2"
 	"html"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -120,4 +121,52 @@ func TestTheShellPageWithAssetPrefix(t *testing.T) {
 	c.Get("/vendor/tinoleaf/tinoleaf.js").AssertOK()
 	c.Get("/vendor/tinoleaf/tinoleaf.css").AssertOK()
 	c.Get("/go/vendor/tinoleaf/tinoleaf.js").AssertNotFound()
+}
+
+func TestTheShellListsDemoLoginsOnlyWhenSet(t *testing.T) {
+	plain := newApp(t).Get("/admin/login").AssertOK()
+	if m := bootAttr.FindStringSubmatch(plain.Body); m == nil || strings.Contains(html.UnescapeString(m[1]), "demo_logins") {
+		t.Fatalf("a panel without demo logins must not send any: %s", plain.Body)
+	}
+
+	c := newApp(t, adminPanel().
+		DemoLogin("Quản trị Shop", "admin@example.com", "tinoleaf-demo-2026").
+		DemoLogin("Người dùng không có quyền", "user@example.com", "tinoleaf-demo-2026"))
+	res := c.Get("/admin/login").AssertOK()
+	m := bootAttr.FindStringSubmatch(res.Body)
+	if m == nil {
+		t.Fatalf("no boot attribute: %s", res.Body)
+	}
+	boot := html.UnescapeString(m[1])
+	assertSchema(t, "Boot", boot)
+	var parsed struct {
+		DemoLogins []struct {
+			Label    string `json:"label"`
+			Email    string `json:"email"`
+			Password string `json:"password"`
+		} `json:"demo_logins"`
+	}
+	if err := json.Unmarshal([]byte(boot), &parsed); err != nil {
+		t.Fatal(err)
+	}
+	if len(parsed.DemoLogins) != 2 || parsed.DemoLogins[0].Email != "admin@example.com" ||
+		parsed.DemoLogins[1].Label != "Người dùng không có quyền" || parsed.DemoLogins[1].Password != "tinoleaf-demo-2026" {
+		t.Errorf("demo logins %+v", parsed.DemoLogins)
+	}
+}
+
+// The renderer loads parts of itself on demand (the login page's 3D scene): every file under dist/chunks is
+// served beside tinoleaf.js.
+func TestLazyChunksOfTheBundleAreServed(t *testing.T) {
+	entries, err := os.ReadDir("dist/chunks")
+	if err != nil || len(entries) == 0 {
+		t.Fatalf("dist/chunks: %v (%d files)", err, len(entries))
+	}
+	c := newApp(t)
+	for _, e := range entries {
+		res := c.Get("/vendor/tinoleaf/chunks/" + e.Name()).AssertOK()
+		if ct := res.Header.Get("Content-Type"); !strings.Contains(ct, "javascript") {
+			t.Errorf("%s: content-type %q", e.Name(), ct)
+		}
+	}
 }

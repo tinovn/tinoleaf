@@ -17,6 +17,16 @@ fn subpath_app() -> Application {
     common::configure_with(TinoleafServiceProvider::<TestRenderer>::new().panel(subpath_panel)).create()
 }
 
+fn demo_panel() -> Panel<common::User> {
+    panel()
+        .demo_login("Quản trị Shop", "admin@example.com", "tinoleaf-demo-2026")
+        .demo_login("Người dùng không có quyền", "user@example.com", "tinoleaf-demo-2026")
+}
+
+fn demo_app() -> Application {
+    common::configure_with(TinoleafServiceProvider::<TestRenderer>::new().panel(demo_panel)).create()
+}
+
 fn boot_of(html: &str) -> Value {
     let start = html.find("data-boot=\"").expect("data-boot") + "data-boot=\"".len();
     let end = start + html[start..].find('"').expect("end of data-boot");
@@ -156,4 +166,14 @@ async fn the_shell_uses_asset_prefix_while_bundle_stays_at_root(app: Application
         .assert_ok()
         .assert_header_contains("content-type", "css");
     app.get("/rust/vendor/tinoleaf/tinoleaf.js").await.assert_status(404);
+}
+
+#[laravel::test(app = demo_app)]
+async fn the_shell_lists_demo_logins_only_when_the_panel_sets_them(app: Application) {
+    let response = app.get("/admin/login").await;
+    response.assert_ok();
+    assert_eq!(
+        boot_of(&response.text())["demo_logins"],
+        fixture("boot.demo")["demo_logins"]
+    );
 }

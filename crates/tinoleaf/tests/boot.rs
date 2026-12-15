@@ -182,6 +182,31 @@ fn widget_ids_and_table_widget_resources_are_checked() {
 }
 
 #[test]
+fn demo_logins_are_checked() {
+    panel()
+        .demo_login("Quản trị", "a@example.com", "x")
+        .check()
+        .expect("one demo login is valid");
+    let six = (0..6).fold(panel(), |p, i| {
+        p.demo_login(format!("Tài khoản {i}"), format!("u{i}@example.com"), "x")
+    });
+    let error = six.check().expect_err("six demo logins").to_string();
+    assert!(error.contains("at most 5"), "{error}");
+    for (label, email, password) in [
+        ("", "a@example.com", "x"),
+        ("Quản trị", "", "x"),
+        ("Quản trị", "a@example.com", ""),
+    ] {
+        let error = panel()
+            .demo_login(label, email, password)
+            .check()
+            .expect_err("incomplete demo login")
+            .to_string();
+        assert!(error.contains("demo login"), "{error}");
+    }
+}
+
+#[test]
 fn asset_prefix_is_checked() {
     for valid in ["", "/rust", "/app/rust", "/v1.0/admin_ui"] {
         panel()

@@ -261,3 +261,21 @@ func TestPrefixAssetURL(t *testing.T) {
 		}
 	}
 }
+
+func TestDemoLoginValidation(t *testing.T) {
+	if _, err := panel().DemoLogin("Quản trị", "a@example.com", "x").check(); err != nil {
+		t.Fatalf("one demo login: %v", err)
+	}
+	six := panel()
+	for i := range 6 {
+		six.DemoLogin("Tài khoản "+strconv.Itoa(i), "u"+strconv.Itoa(i)+"@example.com", "x")
+	}
+	if _, err := six.check(); err == nil || !strings.Contains(err.Error(), "at most 5") {
+		t.Errorf("six demo logins: got %v", err)
+	}
+	for _, c := range [][3]string{{"", "a@example.com", "x"}, {"Quản trị", "", "x"}, {"Quản trị", "a@example.com", ""}} {
+		if _, err := panel().DemoLogin(c[0], c[1], c[2]).check(); err == nil || !strings.Contains(err.Error(), "demo login") {
+			t.Errorf("DemoLogin(%q, %q, %q): got %v", c[0], c[1], c[2], err)
+		}
+	}
+}
