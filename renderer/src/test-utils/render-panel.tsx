@@ -55,7 +55,7 @@ function defaults(req: SentRequest): Response {
   return json({ message: "Not Found" }, 404);
 }
 
-export function renderPanel(path: string, routes: Route[] = []) {
+export function renderPanel(path: string, routes: Route[] = [], panelBoot: Boot = boot) {
   window.history.replaceState(null, "", path);
   const requests: SentRequest[] = [];
   const fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -73,12 +73,12 @@ export function renderPanel(path: string, routes: Route[] = []) {
   };
   const router = createRouter();
   const api = createApiClient({
-    base: boot.panel.path,
-    guard: createSessionGuard({ reload: () => {}, toLogin: () => goToLogin(router, boot.panel.path) }),
+    base: panelBoot.panel.path,
+    guard: createSessionGuard({ reload: () => {}, toLogin: () => goToLogin(router, panelBoot.panel.path) }),
     fetch,
     cookie: () => "XSRF-TOKEN=t",
   });
-  const utils = render(<App boot={boot} router={router} api={api} queryClient={createQueryClient()} />);
+  const utils = render(<App boot={panelBoot} router={router} api={api} queryClient={createQueryClient()} />);
   const sent = (method: string, path: string) =>
     requests.filter((r) => r.method === method && r.url.pathname === `/admin/${path}`);
   return { ...utils, router, requests, sent };

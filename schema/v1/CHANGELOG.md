@@ -6,6 +6,9 @@
 - Mỗi lần thêm: sửa `tinoleaf.schema.json` + kiểu Rust ở `crates/tinoleaf/src/schema/` + fixture (`page.all-kinds.json` phải dùng mọi loại nút), chạy `pnpm schema:types`, ghi một mục dưới đây (ngày, thêm gì, vì sao), báo renderer (tds-04) và bản Go.
 - Máy chủ của mọi ngôn ngữ phát cùng JSON; xem `http-contract.md`.
 
+## 1.1 · 15/12/2026 · thêm `Boot.demo_logins`
+Trường tuỳ chọn `demo_logins` (mảng 1–5 `DemoLogin`: `label`, `email`, `password`) trong `Boot`, fixture `boot.demo.json`. Lý do: Sếp muốn trang đăng nhập của demo công khai có sẵn tài khoản để thử (15/12). Rust `Panel::demo_login`, Go `Panel.DemoLogin`; renderer điền sẵn tài khoản đầu. Không đặt thì không phát, panel cũ không đổi.
+
 ## 1.0 · 14/12/2026 · chốt
 Bản đầu. Nút: cột `text`, `number`, `money`, `badge`, `toggle`, `date`; lọc `select`, `ternary`; action `edit`, `delete`, `bulk_delete`; trường `text`, `textarea`, `select`, `toggle`, `number`, `money`, `date`, `datetime`; widget `stats`, `table`. Phản hồi: `Boot`, `Page`, `Rows`, `Record`, `Saved`, `Options`, `ActionResult`, `Me`, `Error`, `ValidationError`, `StatsData`, `TableWidgetData`; thân gửi `LoginRequest`, `RecordInput`, `BulkActionRequest`.
 Không có ở v1 (thêm sau theo luật trên): widget `chart`, action tuỳ chỉnh, chọn nhiều, tải tệp, trang Xem.

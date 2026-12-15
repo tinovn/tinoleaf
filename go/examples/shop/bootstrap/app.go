@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"strings"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -61,7 +63,7 @@ func Options() laravel.Options {
 		Packages: []laravel.Package{tinoleaf.New(admin.Panel())},
 		// docs:end
 	}
-	// Apply ADMIN_PATH and ASSET_PREFIX from env (including laraveltest.Env) without modifying
+	// Apply ADMIN_PATH, ASSET_PREFIX and DEMO_LOGINS from env (including laraveltest.Env) without modifying
 	// the docs:start panel or provider-registration snippets extracted by site/.
 	panel := admin.Panel()
 	opts.Configure = func(_ *config.Config, env *config.Env) {
@@ -70,6 +72,12 @@ func Options() laravel.Options {
 		}
 		if prefix := env.String("ASSET_PREFIX", ""); prefix != "" {
 			panel.AssetPrefix(prefix)
+		}
+		// Public demo only: "Label|email|password" entries joined by ";", listed on the login page.
+		for _, entry := range strings.Split(env.String("DEMO_LOGINS", ""), ";") {
+			if parts := strings.SplitN(entry, "|", 3); len(parts) == 3 {
+				panel.DemoLogin(strings.TrimSpace(parts[0]), strings.TrimSpace(parts[1]), parts[2])
+			}
 		}
 	}
 	opts.Packages = []laravel.Package{tinoleaf.New(panel)}
