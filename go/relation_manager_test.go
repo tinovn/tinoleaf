@@ -378,7 +378,7 @@ func TestPanelCheckRejectsInvalidRelationManagers(t *testing.T) {
 		}
 	})
 
-	t.Run("multi_select relation in form stays blocked", func(t *testing.T) {
+	t.Run("multi_select in a relation form names a relationship of the child model", func(t *testing.T) {
 		customers := relCustomerResource(
 			NewHasMany[relCustomer, relOrder, checkUser]("orders", orders, func(o *relOrder) any { return &o.CustomerID }).
 				Form(func(o *relOrder) *Form {
@@ -389,10 +389,10 @@ func TestPanelCheckRejectsInvalidRelationManagers(t *testing.T) {
 		)
 		_, err := NewPanel[checkUser]("admin").Path("/admin").Access(allow).Resource(customers).Resource(orders).Resource(tags).check()
 		if err == nil {
-			t.Fatal("expected NewMultiSelectRelation to stay blocked in Panel.check")
+			t.Fatal("expected Panel.check to refuse a relationship relOrder does not have")
 		}
-		if !strings.Contains(err.Error(), "NewMultiSelectRelation") {
-			t.Fatalf("error %q should mention NewMultiSelectRelation", err.Error())
+		if !strings.Contains(err.Error(), "relOrder has no belongs_to_many field") {
+			t.Fatalf("error %q should name the missing belongs_to_many field", err.Error())
 		}
 	})
 }

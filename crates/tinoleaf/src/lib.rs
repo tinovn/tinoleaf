@@ -69,9 +69,9 @@ pub mod prelude {
         BulkDeleteAction, BulkForceDeleteAction, BulkRestoreAction, ChartData, ChartSeries, ChartWidget, CheckboxList,
         CsvExport, CsvImport, DateColumn, DateEntry, DatePicker, DateTimePicker, DeleteAction, EditAction, Fieldset,
         ForceDeleteAction, Form, HeaderAction, Infolist, InfolistSection, MoneyColumn, MoneyEntry, MoneyInput,
-        MultiSelect, NoInput, NumberColumn, NumberEntry, NumberInput, Panel, Radio, RelationManager, Resource, ResourceAction,
-        RestoreAction, Section, Select, SelectFilter, Stat, StatValue, StatsWidget, Tab, Table, TableWidget, Tabs,
-        TagsInput, TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn, TypedInput,
-        ViewAction, WidgetContext,
+        MultiSelect, NoInput, NumberColumn, NumberEntry, NumberInput, Panel, Radio, RelationManager, Resource,
+        ResourceAction, RestoreAction, Section, Select, SelectFilter, Stat, StatValue, StatsWidget, Tab, Table,
+        TableWidget, Tabs, TagsInput, TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn,
+        TypedInput, ViewAction, WidgetContext,
     };
 }
