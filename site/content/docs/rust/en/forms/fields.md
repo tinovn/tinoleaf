@@ -2,11 +2,11 @@
 title: Fields
 navTitle: Fields
 groupTitle: Guides
-description: Reference all twelve typed Rust form field builders, their model column value bounds, shared options, and scoped relationship selects.
+description: Reference all thirteen typed Rust form field builders, their model column value bounds, shared options, and scoped relationship selects.
 order: 42
 ---
 
-Tinoleaf ships twelve typed field builders in `tinoleaf::prelude::*`. Every builder accepts `Option<T>` columns wherever `T` is accepted.
+Tinoleaf ships thirteen typed field builders in `tinoleaf::prelude::*`. Every builder accepts `Option<T>` columns wherever `T` is accepted.
 
 ## Field builders and value bounds {#field-builders}
 
@@ -24,6 +24,7 @@ Tinoleaf ships twelve typed field builders in `tinoleaf::prelude::*`. Every buil
 | `Toggle` | `BoolValue` (`bool`) | `.default(bool)` |
 | `DatePicker` | `DateValue` (`civil::Date`) | Exchanges `YYYY-MM-DD` strings |
 | `DateTimePicker` | `DateTimeValue` (`Timestamp`) | Exchanges RFC 3339 timestamps in the panel's time zone |
+| `FileUpload` | `Option<String>` or `Json<Vec<String>>` | `.image()`, `.multiple()`, `.max_files(..)`, `.max_kb(..)`, `.accepted_types(..)`, `.disk(..)`, `.directory(..)` |
 
 ## Shared options on every field {#shared-options}
 

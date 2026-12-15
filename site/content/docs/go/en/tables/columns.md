@@ -2,13 +2,13 @@
 title: Columns
 navTitle: Columns
 groupTitle: Guides
-description: Reference all six typed Go column constructors, two-line descriptions, colored status badges, and responsive Breakpoint hiding.
+description: Reference all seven typed Go column constructors, two-line descriptions, colored status badges, same-origin thumbnails, and responsive Breakpoint hiding.
 order: 51
 ---
 
 Every column constructor takes a typed field pointer into the prototype struct (`&p.Name`) and shares `.Label(..)`, `.Sortable()`, and `.HideBelow(schema.BreakpointMd | schema.BreakpointLg)`.
 
-## All six column constructors {#column-builders}
+## All seven column constructors {#column-builders}
 
 | Constructor | Generic bound | Specific options |
 | --- | --- | --- |
@@ -18,6 +18,7 @@ Every column constructor takes a typed field pointer into the prototype struct (
 | `NewBadgeColumn(&o.Status)` | Any `*T` | `.Option(value, label, schema.Color)` (`ColorSuccess`, `ColorWarning`, `ColorDanger`, `ColorInfo`, `ColorNeutral`) |
 | `NewToggleColumn(&p.IsVisible)` | `BoolValue` | Read-only boolean indicator |
 | `NewDateColumn(&o.PlacedAt)` | `TemporalValue` | Automatic `"date"` (`date.Date`) or `"datetime"` (`time.Time`) formatting |
+| `NewImageColumn(&p.ImagePath)` | `TextValue` (`string`, `*string`) | `.Circular()` (`rounded: "full"`), loads same-origin thumbnails from `Row.Media` |
 
 ## Secondary lines and copyable codes {#descriptions-and-codes}
 

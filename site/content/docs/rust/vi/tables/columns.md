@@ -2,13 +2,13 @@
 title: Các loại cột
 navTitle: Các loại cột
 groupTitle: Hướng dẫn
-description: Tra cứu sáu builder cột có kiểm kiểu trong Rust, dòng mô tả phụ, nhãn trạng thái nhiều màu và ẩn cột theo Breakpoint.
+description: Tra cứu bảy builder cột có kiểm kiểu trong Rust, dòng mô tả phụ, nhãn trạng thái nhiều màu, ảnh thu nhỏ và ẩn cột theo Breakpoint.
 order: 51
 ---
 
 Mọi builder cột đều nhận `laravel::model::Column<M, T>` và dùng chung ba phương thức `.label(..)`, `.sortable()` và `.hide_below(Breakpoint::Md | Breakpoint::Lg)`.
 
-## Sáu builder cột dữ liệu {#sau-builder-cot}
+## Bảy builder cột dữ liệu {#sau-builder-cot}
 
 | Builder | Ràng buộc cột | Tuỳ chọn riêng |
 | --- | --- | --- |
@@ -18,6 +18,7 @@ Mọi builder cột đều nhận `laravel::model::Column<M, T>` và dùng chung
 | `BadgeColumn` | Mọi cột `T` | `.option(value, label, Color)` (`Success`, `Warning`, `Danger`, `Info`, `Neutral`) |
 | `ToggleColumn` | `BoolValue` | Hiển thị trạng thái bật/tắt chỉ đọc |
 | `DateColumn` | `TemporalValue` | Tự chọn `"date"` (`civil::Date`) hoặc `"datetime"` (`Timestamp`) |
+| `ImageColumn` | `TextValue` (`String`, `Option<String>`) | `.circular()` (`rounded: "full"`), tải ảnh cùng nguồn từ `Row.media` |
 
 ## Dòng mô tả phụ và mã có nút sao chép {#dong-phu-va-ma}
 

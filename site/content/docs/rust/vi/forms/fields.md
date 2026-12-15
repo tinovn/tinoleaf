@@ -2,11 +2,11 @@
 title: Các loại trường
 navTitle: Các loại trường
 groupTitle: Hướng dẫn
-description: Tra cứu mười hai builder trường nhập liệu có kiểm kiểu trong Rust, ràng buộc kiểu cột model, tuỳ chọn dùng chung và ô chọn quan hệ.
+description: Tra cứu mười ba builder trường nhập liệu có kiểm kiểu trong Rust, ràng buộc kiểu cột model, tuỳ chọn dùng chung và ô chọn quan hệ.
 order: 42
 ---
 
-Tinoleaf cung cấp mười hai builder trường nhập liệu trong `tinoleaf::prelude::*`. Mọi builder đều chấp nhận cột `Option<T>` ở mọi vị trí chấp nhận `T`.
+Tinoleaf cung cấp mười ba builder trường nhập liệu trong `tinoleaf::prelude::*`. Mọi builder đều chấp nhận cột `Option<T>` ở mọi vị trí chấp nhận `T`.
 
 ## Bảng các builder trường và ràng buộc kiểu {#bang-builder-truong}
 
@@ -24,6 +24,7 @@ Tinoleaf cung cấp mười hai builder trường nhập liệu trong `tinoleaf:
 | `Toggle` | `BoolValue` (`bool`) | `.default(bool)` |
 | `DatePicker` | `DateValue` (`civil::Date`) | Trao đổi chuỗi ngày `YYYY-MM-DD` |
 | `DateTimePicker` | `DateTimeValue` (`Timestamp`) | Trao đổi chuỗi ngày giờ RFC 3339 theo múi giờ của panel |
+| `FileUpload` | `Option<String>` hoặc `Json<Vec<String>>` | `.image()`, `.multiple()`, `.max_files(..)`, `.max_kb(..)`, `.accepted_types(..)`, `.disk(..)`, `.directory(..)` |
 
 ## Sáu tuỳ chọn dùng chung cho mọi trường {#tuy-chon-chung}
 

@@ -16,6 +16,14 @@ import { ShowcaseFrame } from "./showcase-frame";
 
 const ENRICHED_ROWS: Row[] = rowsFixture.data.map((row, idx) => ({
   ...row,
+  media:
+    idx === 0
+      ? { image_path: "/images/panel-products.webp", avatar: "/images/panel-form.webp" }
+      : idx === 2
+        ? { image_path: "/images/panel-form.webp", avatar: "/images/panel-dashboard.webp" }
+        : undefined,
+  image_path: idx === 0 ? "products/covers/0193c8f29a.webp" : idx === 2 ? "products/covers/0193c8f29b.webp" : null,
+  avatar: idx === 0 ? "customers/avatars/lan.webp" : idx === 2 ? "customers/avatars/tu.webp" : null,
   weight: idx === 0 ? 1.25 : idx === 1 ? 0.12 : 0.45,
   usd_price: idx === 0 ? 1599 : idx === 1 ? 199 : 399,
   status: idx === 0 ? "paid" : idx === 1 ? "ship" : "new",
@@ -81,6 +89,13 @@ export function ColumnAndFilterShowcase({ kind }: { kind: DocShowcaseKind }) {
           { type: "text", name: "name", label: en ? "Product" : "Sản phẩm" },
           { type: "date", name: "available_on", label: en ? "Date" : "Ngày mở bán", format: "date", sortable: true },
           { type: "date", name: "placed_at", label: en ? "Timestamp (+07:00)" : "Thời điểm (+07:00)", format: "datetime", sortable: true },
+        ];
+      case "column-image":
+        return [
+          { type: "image", name: "image_path", label: en ? "Image" : "Ảnh", rounded: "md" },
+          { type: "image", name: "avatar", label: en ? "Circular" : "Tròn", rounded: "full" },
+          { type: "text", name: "name", label: en ? "Product" : "Sản phẩm", description: "sku" },
+          { type: "money", name: "price", label: en ? "Price" : "Giá", currency: "VND" },
         ];
       default:
         return [

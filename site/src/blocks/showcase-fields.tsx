@@ -1,8 +1,9 @@
 "use client";
 // Live interactive showcases for all 12 Form Fields and Form Section layout,
 // reusing real renderer field components (`renderer/src/nodes/fields/*`) and `schema/v1/fixtures` data without network calls.
-import { Button, Card, Combobox, FormGrid, PageTabs, SaveBar, pageTabPanelProps } from "@tino/ui";
-import { useId, useState } from "react";
+import { Button, Card, Combobox, DuoIcon, FormGrid, IconButton, PageTabs, SaveBar, StatusBadge, cx, pageTabPanelProps } from "@tino/ui";
+import { Upload, X } from "lucide-react";
+import { useId, useRef, useState } from "react";
 import { en as rendererEn } from "../../../renderer/src/i18n/en";
 import { vi as rendererVi } from "../../../renderer/src/i18n/vi";
 import { CheckboxListField } from "../../../renderer/src/nodes/fields/checkbox-list-field";
@@ -69,6 +70,17 @@ export function FieldAndLayoutShowcase({ kind }: { kind: DocShowcaseKind }) {
   const [tierVal, setTierVal] = useState<Scalar>("vip");
   const [deliveryVal, setDeliveryVal] = useState<Scalar>("pickup");
   const [tagsVal, setTagsVal] = useState<string[]>(en ? ["Message", "Candles"] : ["Ghi chữ", "Nến"]);
+  const [uploadItems, setUploadItems] = useState<Array<{ value: string; name: string; sizeText: string; isImage: boolean; url: string }>>([
+    {
+      value: "products/covers/0193c8f29a.webp",
+      name: "banh-kem-dau.webp",
+      sizeText: "140 KB",
+      isImage: true,
+      url: "/images/panel-products.webp",
+    },
+  ]);
+  const [uploadError, setUploadError] = useState<string | undefined>(undefined);
+  const uploadInputRef = useRef<HTMLInputElement>(null);
   const [activeTab, setActiveTab] = useState<"thong-tin" | "hien-thi">("thong-tin");
   const [tabValidated, setTabValidated] = useState(false);
 
@@ -443,6 +455,143 @@ export function FieldAndLayoutShowcase({ kind }: { kind: DocShowcaseKind }) {
             ids={makeIds(prefix, "tags")}
             ctx={ctx}
           />
+        </Card>
+      </ShowcaseFrame>
+    );
+  }
+
+  if (kind === "field-file-upload") {
+    const uploadIds = makeIds(prefix, "upload");
+    const uploadField = {
+      type: "file_upload" as const,
+      name: "image_path",
+      label: en ? "Product image" : "Ảnh sản phẩm",
+      image: true,
+      max_kb: 2048,
+      accept: ["image/jpeg", "image/png", "image/webp", "image/gif"] as [string, ...string[]],
+      hint: en
+        ? "Simulated local upload — SVG/HTML and files over 2 MB are rejected."
+        : "Mô phỏng chọn tệp cục bộ — chặn SVG/HTML và tệp vượt quá 2 MB.",
+    };
+    const handlePickLocal = (picked: File | null) => {
+      if (!picked) return;
+      setUploadError(undefined);
+      const lowerName = picked.name.toLowerCase();
+      if (picked.type === "image/svg+xml" || lowerName.endsWith(".svg") || lowerName.endsWith(".html")) {
+        setUploadError(en ? "SVG and HTML files are blocked for security." : "Chặn tệp SVG và HTML để bảo vệ CSP.");
+        return;
+      }
+      if (picked.size > 2048 * 1024) {
+        setUploadError(en ? "File exceeds the maximum size of 2 MB." : "Tệp vượt quá dung lượng tối đa 2 MB.");
+        return;
+      }
+      const isRaster = ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(picked.type);
+      const kb = Math.max(1, Math.ceil(picked.size / 1024));
+      setUploadItems([
+        {
+          value: `upload:${Math.random().toString(16).slice(2, 18).padEnd(32, "0")}`,
+          name: picked.name,
+          sizeText: `${kb} KB`,
+          isImage: isRaster,
+          url: "/images/panel-form.webp",
+        },
+      ]);
+    };
+
+    return (
+      <ShowcaseFrame
+        valuePreview={{ image_path: uploadItems[0]?.value ?? null }}
+        onReset={() => {
+          setUploadError(undefined);
+          setUploadItems([
+            {
+              value: "products/covers/0193c8f29a.webp",
+              name: "banh-kem-dau.webp",
+              sizeText: "140 KB",
+              isImage: true,
+              url: "/images/panel-products.webp",
+            },
+          ]);
+        }}
+      >
+        <Card>
+          <FieldShell field={uploadField} ids={uploadIds} error={uploadError}>
+            <div
+              className={cx(
+                "rounded-xl border border-dashed bg-panel-2 p-4 transition-colors",
+                uploadError ? "border-bad-dot focus-within:border-brand-ink" : "border-line-2 focus-within:border-brand-ink hover:border-ink-4",
+              )}
+            >
+              <input
+                ref={uploadInputRef}
+                id={uploadIds.control}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                aria-label={uploadField.label}
+                className="sr-only"
+                onChange={(e) => {
+                  const next = e.target.files?.[0] ?? null;
+                  e.target.value = "";
+                  handlePickLocal(next);
+                }}
+              />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-tile bg-panel text-ink-3 shadow-ctl">
+                    <Upload aria-hidden="true" className="size-5" strokeWidth={2} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-ink">
+                      {en ? "Drop an image here or choose one" : "Kéo thả ảnh vào đây hoặc bấm để chọn"}
+                    </p>
+                    <p className="text-xs text-ink-3 tabular-nums">{en ? "Up to 2 MB" : "Tối đa 2 MB"}</p>
+                  </div>
+                </div>
+                <Button kind="secondary" size="sm" onClick={() => uploadInputRef.current?.click()}>
+                  {en ? "Choose image" : "Chọn ảnh"}
+                </Button>
+              </div>
+              {uploadItems.length > 0 && (
+                <ul className="mt-3 flex flex-col gap-2 border-t border-line pt-3">
+                  {uploadItems.map((item) => (
+                    <li key={item.value} className="flex items-center gap-3 rounded-lg border border-line bg-panel p-2.5">
+                      {item.isImage ? (
+                        <img
+                          src={item.url}
+                          alt={item.name}
+                          loading="lazy"
+                          className="size-16 shrink-0 rounded-lg bg-panel-2 object-cover ring-1 ring-line"
+                        />
+                      ) : (
+                        <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-panel-2 text-ink-2 ring-1 ring-line">
+                          <DuoIcon name="doc" className="size-6" />
+                        </span>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-ink">{item.name}</p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                          <span className="text-xs text-ink-3 tabular-nums">{item.sizeText}</span>
+                          {item.value.startsWith("upload:") && (
+                            <StatusBadge tone="ok">{en ? "Uploaded" : "Đã tải lên"}</StatusBadge>
+                          )}
+                        </div>
+                      </div>
+                      <IconButton
+                        label={en ? `Remove ${item.name}` : `Xoá ${item.name}`}
+                        onClick={() => {
+                          setUploadError(undefined);
+                          setUploadItems([]);
+                        }}
+                        className="size-8! bg-panel! text-ink-2! shadow-ctl hover:text-bad!"
+                      >
+                        <X aria-hidden="true" className="size-4" strokeWidth={2} />
+                      </IconButton>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </FieldShell>
         </Card>
       </ShowcaseFrame>
     );
