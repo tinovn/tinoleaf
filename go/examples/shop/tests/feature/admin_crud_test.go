@@ -584,10 +584,18 @@ func TestAdminProductMultiFieldsAndCustomerRadioCards(t *testing.T) {
 	admin := client.ActingAs(crudAdmin(t, client))
 	cat := category(t, client, "Bánh kem", "banh-kem")
 
-	// Schemas pass v1.2 JSON Schema and expose all four new field types.
+	// Schemas pass v1.3 JSON Schema: products uses 2 tabs + 3-col fieldset and exposes all multi-value fields.
 	prodSchema := admin.Get("/admin/_schema?page=products/create").AssertOK()
 	schematest.Assert(t, "Page", []byte(prodSchema.Body))
-	for _, want := range []string{`"type":"tags"`, `"type":"multi_select"`, `"type":"checkbox_list"`} {
+	for _, want := range []string{
+		`"sections":[]`,
+		`"tabs":[`,
+		`"type":"fieldset"`,
+		`"Giá & Tồn kho"`,
+		`"type":"tags"`,
+		`"type":"multi_select"`,
+		`"type":"checkbox_list"`,
+	} {
 		if !strings.Contains(prodSchema.Body, want) {
 			t.Errorf("products create schema missing %s", want)
 		}

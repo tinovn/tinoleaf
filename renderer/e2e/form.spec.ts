@@ -184,6 +184,17 @@ test.describe.serial("product create and edit forms", () => {
       await page.getByRole("menuitem", { name: "Sửa" }).click();
       await expect(page).toHaveURL(/\/admin\/products\/[^/]+\/edit$/);
 
+      const tabs = page.getByRole("tablist");
+      await expect(tabs).toBeVisible();
+      const infoTab = page.getByRole("tab", { name: /Thông tin & Giá/ });
+      const optionsTab = page.getByRole("tab", { name: /Mô tả & Tuỳ chọn/ });
+      await expect(infoTab).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByRole("group", { name: "Giá & Tồn kho" })).toBeVisible();
+
+      // Switch to Tab 2 ("Mô tả & Tuỳ chọn") where TagsInput, MultiSelect and CheckboxList live.
+      await optionsTab.click();
+      await expect(optionsTab).toHaveAttribute("aria-selected", "true");
+
       const tagsInput = page.getByRole("textbox", { name: "Tuỳ chọn kèm theo" });
       await expect(tagsInput).toBeVisible();
       await expect(page.getByRole("button", { name: "Gỡ Ghi chữ" })).toBeVisible();
@@ -201,6 +212,20 @@ test.describe.serial("product create and edit forms", () => {
       await allergens.press("Escape");
       await expect(page.getByRole("button", { name: "Gỡ Hạt" })).toBeVisible();
 
+      // Also test cross-tab error jump: clear Tên on Tab 1, switch back to Tab 2, click Lưu → jumps to Tab 1 with 1 lỗi.
+      await infoTab.click();
+      const nameInput = page.getByRole("textbox", { name: "Tên" });
+      const originalName = await nameInput.inputValue();
+      await nameInput.fill("");
+      await optionsTab.click();
+      await page.getByRole("button", { name: "Lưu" }).click();
+      await expect(infoTab).toHaveAttribute("aria-selected", "true");
+      await expect(infoTab).toContainText("1 lỗi");
+      await expect(nameInput).toHaveAttribute("aria-invalid", "true");
+      await nameInput.fill(originalName);
+      await expect(infoTab).not.toContainText("lỗi");
+      await optionsTab.click();
+
       const patchProduct = page.waitForResponse(
         (res) =>
           res.request().method() === "PATCH" && /\/admin\/_records\/products\/[^/]+$/.test(new URL(res.url()).pathname),
@@ -210,6 +235,7 @@ test.describe.serial("product create and edit forms", () => {
       await expect(page.getByText("Đã lưu thay đổi")).toBeVisible();
 
       await page.reload();
+      await page.getByRole("tab", { name: /Mô tả & Tuỳ chọn/ }).click();
       await expect(page.getByRole("button", { name: "Gỡ Ghi chữ" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Gỡ Nến" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Gỡ Đá khô" })).toBeVisible();
