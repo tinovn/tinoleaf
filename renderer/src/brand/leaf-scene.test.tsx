@@ -193,9 +193,12 @@ describe("LeafScene", () => {
       for (const cb of [...resizeCallbacks]) cb();
     });
 
-    await waitFor(() => expect(mockMount).toHaveBeenCalledTimes(1));
+    // The fallback SVG goes once the scene reports ready, a render after mount.
+    await waitFor(() => {
+      expect(mockMount).toHaveBeenCalledTimes(1);
+      expect(container.querySelector("svg")).toBeNull();
+    });
     expect(container.querySelector("canvas")).not.toBeNull();
-    expect(container.querySelector("svg")).toBeNull();
   });
 
   it("mounts the 3D scene when WebGL is available and disposes everything on unmount", async () => {
@@ -204,12 +207,14 @@ describe("LeafScene", () => {
     const { loseContext } = stubWebGL(true);
 
     const { container, unmount } = render(<LeafScene />);
-    await waitFor(() => expect(mockMount).toHaveBeenCalledTimes(1));
+    await waitFor(() => {
+      expect(mockMount).toHaveBeenCalledTimes(1);
+      expect(container.querySelector("svg")).toBeNull();
+    });
 
     // Probe context was released immediately after capability check.
     expect(loseContext).toHaveBeenCalledTimes(1);
     expect(container.querySelector("canvas")).not.toBeNull();
-    expect(container.querySelector("svg")).toBeNull();
 
     unmount();
     expect(mockDispose).toHaveBeenCalledTimes(1);
