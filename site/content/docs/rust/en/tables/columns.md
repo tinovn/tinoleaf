@@ -1,0 +1,43 @@
+---
+title: Columns
+navTitle: Columns
+description: Reference all six typed Rust column builders, two-line descriptions, colored status badges, and responsive Breakpoint hiding.
+order: 51
+---
+
+Every column builder takes a typed `laravel::model::Column<M, T>` and shares `.label(..)`, `.sortable()`, and `.hide_below(Breakpoint::Md | Breakpoint::Lg)`.
+
+## All six column builders {#column-builders}
+
+| Builder | Column bound | Specific options |
+| --- | --- | --- |
+| `TextColumn` | Any column `T` | `.searchable()`, `.description(Model::col)`, `.mono()`, `.copyable()`, `.relationship(Related::title)` |
+| `MoneyColumn` | `IntegerValue` | `.currency("VND")`, `.decimals(u8)` |
+| `NumberColumn` | `NumberValue` | `.decimals(u8)`, `.suffix("cái")` |
+| `BadgeColumn` | Any column `T` | `.option(value, label, Color)` (`Success`, `Warning`, `Danger`, `Info`, `Neutral`) |
+| `ToggleColumn` | `BoolValue` | Read-only boolean indicator |
+| `DateColumn` | `TemporalValue` | Automatic `"date"` (`civil::Date`) or `"datetime"` (`Timestamp`) formatting |
+
+## Secondary lines and copyable codes {#descriptions-and-codes}
+
+`TextColumn::description` displays a second column from the same row underneath the primary text (such as a customer's email below their name in `CustomerResource`), while `.mono()` and `.copyable()` format codes like order numbers or SKUs:
+
+{{snippet:customer-table}}
+
+> [!NOTE]
+> The table search box queries columns marked `.searchable()`. A column attached only via `.description(..)` is not searched automatically—if users need to search by SKU as well as product name, declare SKU as its own `.searchable()` column (and use `.hide_below(Breakpoint::Md)` on narrow screens).
+
+## Colored status badges {#badge-columns}
+
+`BadgeColumn` maps stored string or enum values to localized labels and semantic `Color` tokens (`Color::Success`, `Warning`, `Danger`, `Info`, `Neutral`), ensuring status is communicated by clear text rather than color alone:
+
+{{snippet:order-badge}}
+
+## Responsive hiding {#responsive-hiding}
+
+Call `.hide_below(Breakpoint::Md)` (hides below `768 px`) or `.hide_below(Breakpoint::Lg)` (hides below `1024 px`) on secondary columns so mobile viewports stay clean without horizontal overflow.
+
+:::cards
+- tables/search-and-filters | Search and filters | Combine searchable text columns with `SelectFilter` and `TernaryFilter`.
+- reference/icons-and-colors | Icons, colors and layout tokens | See all `Color` and `Breakpoint` enum values.
+:::

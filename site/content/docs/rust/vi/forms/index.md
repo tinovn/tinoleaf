@@ -1,0 +1,26 @@
+---
+title: Form
+navTitle: Tổng quan
+sectionTitle: Form
+description: Khai báo biểu mẫu tạo mới và chỉnh sửa chia theo khối bằng Rust có kiểm kiểu, kết hợp kiểm tra dữ liệu chặt chẽ trên CreateInput và UpdateInput.
+order: 40
+---
+
+Trong Tinoleaf, `Resource::form` mô tả cách trang tạo mới và trang chỉnh sửa sắp xếp các trường nhập liệu, gợi ý, giá trị mặc định và ô chọn quan hệ, còn `CreateInput` cùng `UpdateInput` thực thi toàn bộ luật kiểm tra dữ liệu trên máy chủ.
+
+{{snippet:product-form}}
+
+:::preview form
+
+## Cách form khai báo vận hành {#cach-form-van-hanh}
+
+- **Dùng chung cho tạo và sửa:** một `Form<Self::Model>` duy nhất phục vụ cả `{path}/{slug}/create` lẫn `{path}/{slug}/{key}/edit`.
+- **Gắn chặt cột model lúc biên dịch:** mọi builder trường nhận `Column<M, T>` (`TextInput::make(Product::name)`, `MoneyInput::make(Product::price)`), bắt lỗi gõ sai tên trường hoặc lệch kiểu ngay ở bước `cargo build`.
+- **Gửi dữ liệu tối giản:** form tạo bỏ qua các ô để trống để CSDL tự điền mặc định; form sửa (`PATCH`) chỉ gửi các trường người dùng vừa thay đổi, khớp với `Sometimes<T>` trên `UpdateInput`.
+- **Trả lỗi đúng từng trường:** lỗi kiểm tra `422` gắn thẳng vào trường tương ứng theo ngôn ngữ của panel.
+
+:::cards
+- forms/sections-and-layout | Khối và bố cục form | Cấu hình lưới 1 hoặc 2 cột, khối `Section`, cột bên `.aside()` và trường trải rộng.
+- forms/fields | Các loại trường | Tra cứu đủ tám builder trường nhập liệu, tuỳ chọn chung và ô chọn quan hệ.
+- forms/validation | Kiểm tra dữ liệu | Viết quy tắc `#[laravel::input]`, cập nhật một phần `PATCH` và kiểm tra trùng khoá.
+:::

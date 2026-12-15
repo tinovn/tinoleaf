@@ -1,0 +1,43 @@
+---
+title: Các loại cột
+navTitle: Các loại cột
+description: Tra cứu sáu builder cột có kiểm kiểu trong Rust, dòng mô tả phụ, nhãn trạng thái nhiều màu và ẩn cột theo Breakpoint.
+order: 51
+---
+
+Mọi builder cột đều nhận `laravel::model::Column<M, T>` và dùng chung ba phương thức `.label(..)`, `.sortable()` và `.hide_below(Breakpoint::Md | Breakpoint::Lg)`.
+
+## Sáu builder cột dữ liệu {#sau-builder-cot}
+
+| Builder | Ràng buộc cột | Tuỳ chọn riêng |
+| --- | --- | --- |
+| `TextColumn` | Mọi cột `T` | `.searchable()`, `.description(Model::col)`, `.mono()`, `.copyable()`, `.relationship(Related::title)` |
+| `MoneyColumn` | `IntegerValue` | `.currency("VND")`, `.decimals(u8)` |
+| `NumberColumn` | `NumberValue` | `.decimals(u8)`, `.suffix("cái")` |
+| `BadgeColumn` | Mọi cột `T` | `.option(value, label, Color)` (`Success`, `Warning`, `Danger`, `Info`, `Neutral`) |
+| `ToggleColumn` | `BoolValue` | Hiển thị trạng thái bật/tắt chỉ đọc |
+| `DateColumn` | `TemporalValue` | Tự chọn `"date"` (`civil::Date`) hoặc `"datetime"` (`Timestamp`) |
+
+## Dòng mô tả phụ và mã có nút sao chép {#dong-phu-va-ma}
+
+`TextColumn::description` hiển thị thêm giá trị của một cột khác cùng bản ghi ở dòng thứ hai ngay dưới chữ chính (như email dưới tên khách hàng trong `CustomerResource`), còn `.mono()` và `.copyable()` dùng cho mã đơn hoặc SKU:
+
+{{snippet:customer-table}}
+
+> [!NOTE]
+> Ô tìm kiếm của bảng chỉ tìm trên các cột đánh dấu `.searchable()`. Cột chỉ gắn vào `.description(..)` không tự động được tìm—nếu muốn tìm theo cả tên lẫn SKU, hãy khai báo SKU thành một cột `.searchable()` riêng (kết hợp `.hide_below(Breakpoint::Md)` trên màn nhỏ).
+
+## Cột nhãn trạng thái nhiều màu (`BadgeColumn`) {#cot-nhan-mau}
+
+`BadgeColumn` ánh xạ giá trị chuỗi hoặc enum lưu trong CSDL sang nhãn chữ rõ nghĩa và màu ngữ nghĩa `Color` (`Success`, `Warning`, `Danger`, `Info`, `Neutral`), đảm bảo trạng thái luôn có chữ đi kèm chứ không chỉ dựa vào màu sắc:
+
+{{snippet:order-badge}}
+
+## Ẩn cột phụ trên màn hình hẹp {#an-cot-man-nho}
+
+Gọi `.hide_below(Breakpoint::Md)` (ẩn dưới `768 px`) hoặc `.hide_below(Breakpoint::Lg)` (ẩn dưới `1024 px`) trên các cột phụ để giao diện di động gọn gàng và không tràn ngang.
+
+:::cards
+- tables/search-and-filters | Tìm kiếm và bộ lọc | Kết hợp cột `.searchable()` với `SelectFilter` và `TernaryFilter`.
+- reference/icons-and-colors | Biểu tượng, màu và khung | Xem toàn bộ giá trị của `Color` và `Breakpoint`.
+:::
