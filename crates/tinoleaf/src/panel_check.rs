@@ -7,6 +7,7 @@ use std::fmt;
 use crate::action::{ActionCheckInfo, ActionSlot};
 use crate::column::Relation;
 use crate::commands::{Lang, sensitive_fields};
+use crate::csv::{MAX_CSV_IMPORT_KB, MAX_CSV_ROWS};
 use crate::field::FieldSpec;
 use crate::form::FormSpec;
 use crate::panel::Panel;
@@ -14,6 +15,7 @@ use crate::relation_manager::RelationCheckInfo;
 use crate::schema::{
     BulkAction, CustomAction, FieldKind, FieldSpan, RelationKind, RowAction, Section as SchemaSection, SectionItem,
 };
+use crate::table::TableSpec;
 use crate::value::MAX_ARRAY_ITEMS;
 
 /// Why a panel cannot boot.
@@ -198,6 +200,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             check_actions(slug, resource.user_type(), &actions, &models).or_else(fail)?;
             let relation_managers = resource.relation_checks();
             check_relation_managers(slug, &relation_managers, &registered, &models).or_else(fail)?;
+            check_csv(slug, resource.model(), resource.user_type(), &table, &form).or_else(fail)?;
         }
         let mut widgets = HashSet::new();
         for widget in &self.widgets {
@@ -652,6 +655,150 @@ fn check_actions(
         }
     }
     Ok(())
+}
+
+fn check_csv(
+    slug: &str,
+    resource_model: (std::any::TypeId, &'static str),
+    resource_user: (std::any::TypeId, &'static str),
+    table: &TableSpec,
+    form: &FormSpec,
+) -> Result<(), String> {
+    if let Some(export) = &table.csv_export {
+        if export.user_type.0 != resource_user.0 {
+            return Err(format!(
+                "`{slug}` table: CSV export user type `{}` does not match resource user `{}`. Pass a `can_export` \
+                 closure accepting `&{}`.",
+                export.user_type.1, resource_user.1, resource_user.1
+            ));
+        }
+        if !export.has_can_export {
+            return Err(format!(
+                "`{slug}` table: CSV export is missing `can_export(..)`. Add `.can_export(Policy::view_any)` to \
+                 declare who may export rows."
+            ));
+        }
+        if !(1..=MAX_CSV_ROWS).contains(&export.spec.max_rows) {
+            return Err(format!(
+                "`{slug}` table: CSV export `max_rows({})` must be between 1 and {MAX_CSV_ROWS}.",
+                export.spec.max_rows
+            ));
+        }
+        if let Some(filename) = &export.spec.filename
+            && !valid_csv_filename(filename)
+        {
+            return Err(format!(
+                "`{slug}` table: CSV export `filename(\"{filename}\")` must be a non-empty file name without path \
+                 separators, `..` or control characters."
+            ));
+        }
+        if table.columns.is_empty() {
+            return Err(format!(
+                "`{slug}` table: CSV export needs at least one declared column. Add `.column(..)` to the table."
+            ));
+        }
+    }
+    if let Some(import) = &table.csv_import {
+        if import.user_type.0 != resource_user.0 {
+            return Err(format!(
+                "`{slug}` table: CSV import user type `{}` does not match resource user `{}`. Declare \
+                 `CsvImport::<Model, {}>::make()`.",
+                import.user_type.1, resource_user.1, resource_user.1
+            ));
+        }
+        if !import.has_can_import {
+            return Err(format!(
+                "`{slug}` table: CSV import is missing `can_import(..)`. Add `.can_import(Policy::create)` to \
+                 declare who may import rows."
+            ));
+        }
+        if !(1..=MAX_CSV_ROWS).contains(&import.spec.max_rows) {
+            return Err(format!(
+                "`{slug}` table: CSV import `max_rows({})` must be between 1 and {MAX_CSV_ROWS}.",
+                import.spec.max_rows
+            ));
+        }
+        if !(1..=MAX_CSV_IMPORT_KB).contains(&import.spec.max_kb) {
+            return Err(format!(
+                "`{slug}` table: CSV import `max_kilobytes({})` must be between 1 and {MAX_CSV_IMPORT_KB}.",
+                import.spec.max_kb
+            ));
+        }
+        if import.spec.columns.is_empty() {
+            return Err(format!(
+                "`{slug}` table: CSV import has no columns. Add at least one `.column(name, label, required)`."
+            ));
+        }
+        let form_fields: HashSet<&str> = form.fields.iter().map(|f| f.schema.name.as_str()).collect();
+        let is_user_model = resource_model.0 == resource_user.0;
+        let mut seen_names = HashSet::new();
+        let mut seen_labels = HashSet::new();
+        for column in &import.spec.columns {
+            if !valid_field_name(&column.name) {
+                return Err(format!(
+                    "`{slug}` table: CSV import column `{}` must be a valid field name (letters, digits, `_`, `.`, \
+                     up to 128 characters).",
+                    column.name
+                ));
+            }
+            if column.label.trim().is_empty() {
+                return Err(format!(
+                    "`{slug}` table: CSV import column `{}` label cannot be empty. Pass a human-readable header label.",
+                    column.name
+                ));
+            }
+            if !seen_names.insert(column.name.as_str()) {
+                return Err(format!(
+                    "`{slug}` table: duplicate CSV import column `{}`. Remove the duplicate `.column(..)` call.",
+                    column.name
+                ));
+            }
+            let normalized_label = column.label.trim().to_lowercase();
+            if !seen_labels.insert(normalized_label) {
+                return Err(format!(
+                    "`{slug}` table: duplicate CSV import column label `{}`. Give each imported column a distinct label.",
+                    column.label
+                ));
+            }
+            if let Some(why) = sensitive_fields::reason(&column.name, false, false, is_user_model) {
+                return Err(format!(
+                    "`{slug}` table: CSV import column `{}` is blocked because it is sensitive ({}). Remove it from \
+                     `CsvImport`.",
+                    column.name,
+                    why.text(Lang::En)
+                ));
+            }
+            if !form_fields.contains(column.name.as_str()) {
+                return Err(format!(
+                    "`{slug}` table: CSV import column `{}` is not a field of the create form. Add `{}` to \
+                     `Resource::form` or remove it from `CsvImport`.",
+                    column.name, column.name
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn valid_csv_filename(name: &str) -> bool {
+    let trimmed = name.trim();
+    !trimmed.is_empty()
+        && trimmed != "."
+        && trimmed != ".."
+        && !name.contains('/')
+        && !name.contains('\\')
+        && !name.contains("..")
+        && !name.chars().any(char::is_control)
+}
+
+fn valid_field_name(name: &str) -> bool {
+    let bytes = name.as_bytes();
+    !bytes.is_empty()
+        && bytes.len() <= 128
+        && (bytes[0].is_ascii_alphabetic() || bytes[0] == b'_')
+        && bytes[1..]
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || *b == b'_' || *b == b'.')
 }
 
 fn valid_path(path: &str) -> bool {

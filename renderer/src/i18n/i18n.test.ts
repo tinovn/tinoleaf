@@ -65,6 +65,13 @@ const samples: { [K in FnKey]: Args<K>[] } = {
   relationEmptyHasManyText: [["đơn hàng"]],
   relationEmptyBelongsToManyText: [["nhãn"]],
   relationSearchPlaceholder: [["đơn hàng"]],
+  csvExportSelected: [["1"], ["3"]],
+  csvImportTitle: [["sản phẩm"]],
+  csvImportDescription: [["1.000", "2 MB"]],
+  csvFileTooLarge: [["2 MB"]],
+  csvImportRowErrorsTitle: [["1"], ["2"]],
+  csvImportRowLine: [["4", "SKU"]],
+  csvImportMoreErrors: [["1"], ["5"]],
 };
 
 const call = (fn: unknown, args: readonly unknown[]) => (fn as (...a: readonly unknown[]) => unknown)(...args);

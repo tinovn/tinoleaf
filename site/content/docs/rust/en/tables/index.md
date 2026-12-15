@@ -27,9 +27,12 @@ order: 50
 | `.empty_state(title, desc)` | Custom heading and optional subtitle when no rows match |
 | `.action(..)` | Adds `EditAction` (`can_update`) or `DeleteAction` (`can_delete`) to each permitted row |
 | `.bulk_action(..)` | Adds `BulkDeleteAction` (`can_delete` per row) for multi-row selection |
+| `.export_csv(..)` | Enables CSV export in the page header and bulk toolbar via `CsvExport` (mandatory `can_export`) |
+| `.import_csv(..)` | Enables the CSV import dialog with template download and row validation via `CsvImport` (mandatory `can_import`) |
 
 :::cards
 - tables/columns | Columns | Configure all six column types, secondary `.description(..)` lines, badges, and responsive breakpoints.
 - tables/search-and-filters | Search and filters | Enable accent-insensitive Vietnamese search, relationship filters, chips, and sorting.
 - actions | Actions | Understand row `_can` flags and transactional `bulk_delete`.
+- actions/exports-and-imports | Exports and imports (CSV) | Configure `CsvExport` and `CsvImport` on `Table` with mandatory policy checks.
 :::

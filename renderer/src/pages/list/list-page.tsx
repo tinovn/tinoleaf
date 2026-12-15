@@ -1,7 +1,7 @@
 // List page of a resource (docs/quy-cach-bang.md of tino-ui): PageHeader with "Tạo …", filter row, DataTable in
 // server mode on `_rows/{resource}`. Search, filters, sort and page live on the URL (use-list-params.ts).
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Download, Eye, Pencil, Plus, RotateCcw, Trash2, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
@@ -17,6 +17,8 @@ import {
 import { ActionDialog, actionIcon } from "../../actions/action-dialog";
 import { ConfirmDelete, type DeleteTarget } from "../../actions/confirm-delete";
 import { ConfirmForceDelete, type ForceDeleteTarget } from "../../actions/confirm-force-delete";
+import { useCsvExport } from "../../actions/export-csv";
+import { ImportCsvDialog } from "../../actions/import-csv-dialog";
 import { BULK_MAX, redirectHref } from "../../actions/run-bulk-delete";
 import {
   actionButtonKind,
@@ -98,7 +100,9 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   const customRowActions = useMemo(() => (table.actions ?? []).filter(isCustomAction), [table.actions]);
   const customBulkActions = useMemo(() => (table.bulk_actions ?? []).filter(isCustomAction), [table.bulk_actions]);
   const customHeaderActions = useMemo(() => table.header_actions ?? [], [table.header_actions]);
-  const hasBulk = bulkDelete || bulkRestore || bulkForceDelete || customBulkActions.length > 0;
+  const hasBulk = bulkDelete || bulkRestore || bulkForceDelete || customBulkActions.length > 0 || Boolean(table.csv_export);
+  const csvExport = useCsvExport(resource.slug, table.csv_export);
+  const [importOpen, setImportOpen] = useState(false);
   // Selected keys belong to the rows on screen: another page, sort or filter starts with nothing selected.
   const rowsKey = JSON.stringify(params);
   const [selection, setSelection] = useState(() => ({ rowsKey, keys: new Set<string>() }));
@@ -251,6 +255,17 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   const showActiveBulk = !table.soft_deletes || activeSelectedKeys.length > 0;
   const bulkActions = (
     <>
+      {table.csv_export && selected.size > 0 && (
+        <Button
+          kind="secondary"
+          size="sm"
+          icon={<Download aria-hidden="true" className="size-4" strokeWidth={2} />}
+          disabled={csvExport.busy !== null}
+          onClick={() => void csvExport.exportRows(state, [...selected])}
+        >
+          {t.csvExportSelected(formatNumber(selected.size, locale))}
+        </Button>
+      )}
       {showActiveBulk &&
         customBulkActions.map((action) => {
           const target = { kind: "bulk" as const, keys: table.soft_deletes ? activeSelectedKeys : [...selected] };
@@ -315,7 +330,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
     </Button>
   ) : undefined;
   const headerActions =
-    customHeaderActions.length > 0 || createButton ? (
+    customHeaderActions.length > 0 || table.csv_import || table.csv_export || createButton ? (
       <>
         {customHeaderActions.map((action) => {
           const target = { kind: "header" as const, name: action.label };
@@ -331,6 +346,25 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
             </Button>
           );
         })}
+        {table.csv_import && (
+          <Button
+            kind="secondary"
+            icon={<Upload aria-hidden="true" className="size-[18px]" strokeWidth={2} />}
+            onClick={() => setImportOpen(true)}
+          >
+            {t.csvImport}
+          </Button>
+        )}
+        {table.csv_export && (
+          <Button
+            kind="secondary"
+            icon={<Download aria-hidden="true" className="size-[18px]" strokeWidth={2} />}
+            disabled={csvExport.busy !== null}
+            onClick={() => void csvExport.exportRows(state)}
+          >
+            {csvExport.busy === "all" ? t.csvExporting : t.csvExport}
+          </Button>
+        )}
         {createButton}
       </>
     ) : undefined;
@@ -425,6 +459,16 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
         onClose={custom.closeDialog}
         onCompleted={custom.handleDialogCompleted}
       />
+      {table.csv_import && (
+        <ImportCsvDialog
+          open={importOpen}
+          onClose={() => setImportOpen(false)}
+          resource={resource.slug}
+          singular={resource.singular_label}
+          panelPath={path}
+          spec={table.csv_import}
+        />
+      )}
     </>
   );
 }

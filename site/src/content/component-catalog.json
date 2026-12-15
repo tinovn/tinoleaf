@@ -370,6 +370,26 @@
       "summary": { "vi": "Thao tác dòng, đầu trang và hàng loạt có can_run bắt buộc, hộp xác nhận và biểu mẫu riêng.", "en": "Row, header, and bulk actions with mandatory can_run checks, confirmations, and typed forms." }
     },
     {
+      "id": "action-export-csv",
+      "slug": "actions/exports-and-imports",
+      "group": "actions",
+      "schemaType": "csv_export",
+      "rustName": "CsvExport",
+      "goName": "NewCSVExport",
+      "title": { "vi": "Xuất CSV", "en": "CSV export" },
+      "summary": { "vi": "Xuất bảng theo bộ lọc hoặc dòng đang chọn với BOM UTF-8 cho Excel và chống chèn công thức CSV.", "en": "Exports filtered or selected rows with Excel UTF-8 BOM and CSV formula injection escaping." }
+    },
+    {
+      "id": "action-import-csv",
+      "slug": "actions/exports-and-imports",
+      "group": "actions",
+      "schemaType": "csv_import",
+      "rustName": "CsvImport",
+      "goName": "NewCSVImport",
+      "title": { "vi": "Nhập CSV", "en": "CSV import" },
+      "summary": { "vi": "Hộp thoại tải tệp mẫu .csv, kiểm tra theo danh sách cột và báo lỗi từng dòng trong một giao dịch.", "en": "Dialog with downloadable .csv template, allowlisted columns, and transactional per-row error reporting." }
+    },
+    {
       "id": "widget-stats",
       "slug": "widgets/stats-widget",
       "group": "widgets",

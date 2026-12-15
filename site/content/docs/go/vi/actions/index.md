@@ -16,6 +16,8 @@ Tinoleaf hỗ trợ ba thao tác tích hợp sẵn (`.EditAction()`, `.DeleteAct
 | `Table.Action(...)` / `Resource.HeaderActions` | Thực đơn dòng và/hoặc đầu trang sửa | `CanRun(record)` bắt buộc |
 | `Table.HeaderAction(...)` | Đầu trang danh sách | `CanRun(ability)` bắt buộc |
 | `Table.BulkAction(...)` | Thanh chọn nhiều dòng | `CanRun(record)` từng bản ghi |
+| `Table.ExportCSV(...)` | Đầu trang danh sách và thanh chọn nhiều dòng | `Resource.CanViewAny` + `CanExport(ability)` bắt buộc |
+| `Table.ImportCSV(...)` | Đầu trang danh sách (hộp thoại nhập CSV) | `Resource.CanCreate` + `CanImport(ability)` bắt buộc |
 
 :::preview modal
 
@@ -42,5 +44,6 @@ Mỗi dòng trả về từ `GET {path}/_rows/{resource}` đều kèm `_can: { v
 :::cards
 - actions/custom-actions | Thao tác tự định nghĩa | Khai báo `NewAction`, `NewHeaderAction`, `NewBulkAction` với `CanRun` bắt buộc.
 - actions/modals-and-forms | Hộp thoại xác nhận và biểu mẫu | Hộp xác nhận thường, gõ tên, bắt buộc lý do và biểu mẫu `WithInput`.
+- actions/exports-and-imports | Xuất và nhập CSV | Cấu hình `NewCSVExport` và `NewCSVImport` với BOM UTF-8, chống chèn công thức và giao dịch kiểm lỗi theo dòng.
 - resources/authorization | Phân quyền resource | Cấu hình `CanUpdate`, `CanDelete` và phạm vi `Query`.
 :::

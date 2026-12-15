@@ -7,6 +7,7 @@ use crate::action::{
     TableHeaderAction, TableRowAction, TableRowActionKind,
 };
 use crate::column::{ColumnSpec, TableColumn};
+use crate::csv::{CsvExport, CsvImport, ErasedCsvExport, ErasedCsvImport};
 use crate::filter::{FilterSpec, TableFilter};
 use crate::schema::{self, BulkAction, EmptyState, RowAction, Sort, SortDirection};
 
@@ -37,6 +38,8 @@ pub struct Table<M> {
     default_sort_column: Option<&'static str>,
     per_page: Option<u32>,
     empty_state: Option<EmptyState>,
+    csv_export: Option<ErasedCsvExport>,
+    csv_import: Option<ErasedCsvImport>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -54,6 +57,8 @@ impl<M> Default for Table<M> {
             default_sort_column: None,
             per_page: None,
             empty_state: None,
+            csv_export: None,
+            csv_import: None,
             model: PhantomData,
         }
     }
@@ -141,6 +146,20 @@ impl<M: Model> Table<M> {
         self
     }
 
+    /// Enables CSV export on this table. By default, exports the columns declared on the table.
+    #[must_use]
+    pub fn export_csv<U: Send + Sync + 'static>(mut self, export: CsvExport<U>) -> Self {
+        self.csv_export = Some(ErasedCsvExport::from_builder(export));
+        self
+    }
+
+    /// Enables CSV import on this table.
+    #[must_use]
+    pub fn import_csv<U: Send + Sync + 'static>(mut self, import: CsvImport<M, U>) -> Self {
+        self.csv_import = Some(ErasedCsvImport::from_builder(import));
+        self
+    }
+
     /// The table as schema v1.
     pub fn schema(&self) -> schema::Table {
         self.clone().into_spec().schema
@@ -169,12 +188,14 @@ impl<M: Model> Table<M> {
             custom_bulk_actions: self.custom_bulk_actions,
             header_actions: self.header_actions,
             default_sort_column: self.default_sort_column,
+            csv_export: self.csv_export,
+            csv_import: self.csv_import,
         }
     }
 }
 
 /// A table without its model type, as a panel keeps it: the schema plus what the server needs (row keys,
-/// relationships, filters, custom action handlers).
+/// relationships, filters, custom action handlers, CSV export/import policies).
 #[derive(Clone, Debug)]
 pub(crate) struct TableSpec {
     pub(crate) schema: schema::Table,
@@ -184,6 +205,8 @@ pub(crate) struct TableSpec {
     pub(crate) custom_bulk_actions: Vec<ErasedTableAction>,
     pub(crate) header_actions: Vec<ErasedTableAction>,
     pub(crate) default_sort_column: Option<&'static str>,
+    pub(crate) csv_export: Option<ErasedCsvExport>,
+    pub(crate) csv_import: Option<ErasedCsvImport>,
 }
 
 #[allow(dead_code)] // Typed lookups used by the HTTP action dispatcher, row capability projection, and options endpoint.

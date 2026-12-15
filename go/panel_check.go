@@ -169,6 +169,9 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 		if err := checkRelationManagers(m, slugModels, models); err != nil {
 			return nil, fail("%v", err)
 		}
+		if err := checkResourceCSV(m); err != nil {
+			return nil, fail("%v", err)
+		}
 		out = append(out, rt)
 	}
 	if err := p.checkWidgets(out); err != nil {
@@ -439,6 +442,120 @@ func checkRelationManagers(m *resourceMeta, slugModels map[string]reflect.Type, 
 		}
 	}
 	return nil
+}
+
+func checkResourceCSV(m *resourceMeta) error {
+	if exp := m.table.csvExport; exp != nil {
+		if exp.userType != nil && exp.userType != m.userType {
+			return fmt.Errorf("`%s` table: CSV export user type `%s` does not match resource user `%s`. Declare NewCSVExport[%s]().",
+				m.slug, exp.userType, m.userType, m.userType)
+		}
+		if !exp.hasCanExport {
+			return fmt.Errorf("`%s` table: CSV export is missing CanExport(..). Add .CanExport(policies.ViewAny...) to declare who may export rows.", m.slug)
+		}
+		if exp.spec.MaxRows < 1 || exp.spec.MaxRows > MaxCSVRows {
+			return fmt.Errorf("`%s` table: CSV export MaxRows(%d) must be between 1 and %d.", m.slug, exp.spec.MaxRows, MaxCSVRows)
+		}
+		if exp.filenameSet && !validCSVFilename(exp.spec.Filename) {
+			return fmt.Errorf("`%s` table: CSV export Filename(%q) must be a non-empty file name without path separators, `..` or control characters.",
+				m.slug, exp.spec.Filename)
+		}
+		if len(m.table.columns) == 0 {
+			return fmt.Errorf("`%s` table: CSV export needs at least one declared column. Add .Column(..) to the table.", m.slug)
+		}
+	}
+	if imp := m.table.csvImport; imp != nil {
+		if imp.modelType != nil && imp.modelType != m.model.Type {
+			return fmt.Errorf("`%s` table: CSV import model type `%s` does not match resource model `%s`. Declare NewCSVImport[%s, %s]().",
+				m.slug, imp.modelType, m.model.Type, m.model.Type, m.userType)
+		}
+		if imp.userType != nil && imp.userType != m.userType {
+			return fmt.Errorf("`%s` table: CSV import user type `%s` does not match resource user `%s`. Declare NewCSVImport[%s, %s]().",
+				m.slug, imp.userType, m.userType, m.model.Type, m.userType)
+		}
+		if !imp.hasCanImport {
+			return fmt.Errorf("`%s` table: CSV import is missing CanImport(..). Add .CanImport(policies.Create...) to declare who may import rows.", m.slug)
+		}
+		if imp.spec.MaxRows < 1 || imp.spec.MaxRows > MaxCSVRows {
+			return fmt.Errorf("`%s` table: CSV import MaxRows(%d) must be between 1 and %d.", m.slug, imp.spec.MaxRows, MaxCSVRows)
+		}
+		if imp.spec.MaxKB < 1 || imp.spec.MaxKB > MaxCSVImportKB {
+			return fmt.Errorf("`%s` table: CSV import MaxKB(%d) must be between 1 and %d.", m.slug, imp.spec.MaxKB, MaxCSVImportKB)
+		}
+		if m.form == nil || !m.creates {
+			return fmt.Errorf("`%s` table: CSV import requires both Resource.Form and Resource.Create (via CreateWith). Configure Form and Create on the resource.", m.slug)
+		}
+		if len(imp.spec.Columns) == 0 {
+			return fmt.Errorf("`%s` table: CSV import has no columns. Add at least one .Column(name, label, required).", m.slug)
+		}
+		formFields := map[string]bool{}
+		for _, f := range m.form.fields {
+			formFields[f.name] = true
+		}
+		isUserModel := m.model.Type == m.userType
+		seenNames := map[string]bool{}
+		seenLabels := map[string]bool{}
+		for _, col := range imp.spec.Columns {
+			if !validFieldName(col.Name) {
+				return fmt.Errorf("`%s` table: CSV import column `%s` must be a valid field name (letters, digits, `_`, `.`, up to 128 characters).",
+					m.slug, col.Name)
+			}
+			if strings.TrimSpace(col.Label) == "" {
+				return fmt.Errorf("`%s` table: CSV import column `%s` label cannot be empty. Pass a human-readable header label.", m.slug, col.Name)
+			}
+			if seenNames[col.Name] {
+				return fmt.Errorf("`%s` table: duplicate CSV import column `%s`. Remove the duplicate .Column(..) call.", m.slug, col.Name)
+			}
+			seenNames[col.Name] = true
+			normalizedLabel := strings.ToLower(strings.TrimSpace(col.Label))
+			if seenLabels[normalizedLabel] {
+				return fmt.Errorf("`%s` table: duplicate CSV import column label `%s`. Give each imported column a distinct label.", m.slug, col.Label)
+			}
+			seenLabels[normalizedLabel] = true
+			if why := commands.SensitiveReason(col.Name, false, false, isUserModel); why != commands.ReasonNone {
+				return fmt.Errorf("`%s` table: CSV import column `%s` is blocked because it is sensitive (%s). Remove it from NewCSVImport.",
+					m.slug, col.Name, why.Text(commands.En))
+			}
+			if !formFields[col.Name] {
+				return fmt.Errorf("`%s` table: CSV import column `%s` is not a field of the create form. Add `%s` to Resource.Form or remove it from NewCSVImport.",
+					m.slug, col.Name, col.Name)
+			}
+		}
+	}
+	return nil
+}
+
+func validCSVFilename(name string) bool {
+	trimmed := strings.TrimSpace(name)
+	if trimmed == "" || trimmed == "." || trimmed == ".." {
+		return false
+	}
+	if strings.ContainsAny(name, `/\`) || strings.Contains(name, "..") {
+		return false
+	}
+	for _, r := range name {
+		if unicode.IsControl(r) {
+			return false
+		}
+	}
+	return true
+}
+
+func validFieldName(name string) bool {
+	if name == "" || len(name) > 128 {
+		return false
+	}
+	b0 := name[0]
+	if !(b0 >= 'a' && b0 <= 'z' || b0 >= 'A' && b0 <= 'Z' || b0 == '_') {
+		return false
+	}
+	for i := 1; i < len(name); i++ {
+		b := name[i]
+		if !(b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || b == '_' || b == '.') {
+			return false
+		}
+	}
+	return true
 }
 
 func validFieldSpan(span schema.FieldSpan) bool {
