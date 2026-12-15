@@ -257,6 +257,21 @@ function MiniPreview({ kind, en }: { kind: DocShowcaseKind; en: boolean }) {
           </span>
         </div>
       );
+    case "action-custom":
+      return (
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-panel px-3 py-2 text-[12px]">
+          <span className="font-mono font-semibold text-ink">10482</span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 rounded-md bg-brand-100 px-2 py-1 text-[11px] font-semibold text-brand-ink">
+              <Check className="size-3" strokeWidth={2.4} />
+              {en ? "Confirm" : "Xác nhận"}
+            </span>
+            <span className="rounded-md bg-bad-bg px-2 py-1 text-[11px] font-semibold text-bad">
+              {en ? "Cancel" : "Huỷ đơn"}
+            </span>
+          </span>
+        </div>
+      );
     case "widget-stats":
       return (
         <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2">

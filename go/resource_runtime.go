@@ -72,12 +72,123 @@ func (c *compiledResource[M, U]) rowCan(ctx context.Context, user *U, record *M)
 	return schema.RowCan{Update: update, Delete: del}, err
 }
 
-func (c *compiledResource[M, U]) viewable(ctx context.Context, user *U, raw string) (schema.RowCan, string, error) {
+func (c *compiledResource[M, U]) viewable(ctx context.Context, user *U, raw string) (schema.RowCan, string, []schema.CustomAction, error) {
 	record, can, err := c.viewableRecord(ctx, user, raw)
 	if err != nil {
-		return can, "", err
+		return can, "", nil, err
 	}
-	return can, c.title(record), nil
+	actions, err := c.pageActionsFor(ctx, user, record)
+	if err != nil {
+		return can, "", nil, err
+	}
+	return can, c.title(record), actions, nil
+}
+
+func (c *compiledResource[M, U]) listHeaderActions(ctx context.Context, user *U) ([]schema.CustomAction, error) {
+	if len(c.m.table.headerActions) == 0 {
+		return nil, nil
+	}
+	var out []schema.CustomAction
+	for _, action := range c.m.table.headerActions {
+		ok, err := c.canRunHeaderAction(ctx, user, action)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			out = append(out, action.schema)
+		}
+	}
+	return out, nil
+}
+
+func (c *compiledResource[M, U]) pageActionsFor(ctx context.Context, user *U, record *M) ([]schema.CustomAction, error) {
+	if len(c.m.pageHeaderActions) == 0 {
+		return nil, nil
+	}
+	var out []schema.CustomAction
+	for _, action := range c.m.pageHeaderActions {
+		ok, err := c.canRunRecordAction(ctx, user, action, record)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			out = append(out, action.schema)
+		}
+	}
+	return out, nil
+}
+
+// Action lookup and execution helpers used by the HTTP action dispatcher, row capability builder, and options endpoint.
+
+func (c *compiledResource[M, U]) findRecordAction(name string) *compiledAction {
+	for _, a := range c.m.table.customRowActions {
+		if a.name == name {
+			return a
+		}
+	}
+	for _, a := range c.m.pageHeaderActions {
+		if a.name == name {
+			return a
+		}
+	}
+	return nil
+}
+
+func (c *compiledResource[M, U]) findBulkAction(name string) *compiledAction {
+	for _, a := range c.m.table.customBulkActions {
+		if a.name == name {
+			return a
+		}
+	}
+	return nil
+}
+
+func (c *compiledResource[M, U]) findListHeaderAction(name string) *compiledAction {
+	for _, a := range c.m.table.headerActions {
+		if a.name == name {
+			return a
+		}
+	}
+	return nil
+}
+
+func (c *compiledResource[M, U]) findActionFields(name string) ([]compiledField, bool) {
+	if a := c.findRecordAction(name); a != nil {
+		return a.fields, true
+	}
+	if a := c.findBulkAction(name); a != nil {
+		return a.fields, true
+	}
+	if a := c.findListHeaderAction(name); a != nil {
+		return a.fields, true
+	}
+	return nil, false
+}
+
+func (c *compiledResource[M, U]) canRunRecordAction(ctx context.Context, user *U, action *compiledAction, record *M) (bool, error) {
+	if action == nil || action.canRunRecord == nil {
+		return false, nil
+	}
+	return action.canRunRecord(ctx, user, record)
+}
+
+func (c *compiledResource[M, U]) canRunHeaderAction(ctx context.Context, user *U, action *compiledAction) (bool, error) {
+	if action == nil || action.canRunHeader == nil {
+		return false, nil
+	}
+	return action.canRunHeader(ctx, user)
+}
+
+func (c *compiledResource[M, U]) runRecordAction(ctx ActionContext[U], action *compiledAction, record *M, input any) (ActionOutcome, error) {
+	return action.runRecord(ctx.Context, ctx.User, ctx.Locale, ctx.Timezone, ctx.Reason, record, input)
+}
+
+func (c *compiledResource[M, U]) runBulkAction(ctx ActionContext[U], action *compiledAction, records []*M, input any) (ActionOutcome, error) {
+	return action.runBulk(ctx.Context, ctx.User, ctx.Locale, ctx.Timezone, ctx.Reason, records, input)
+}
+
+func (c *compiledResource[M, U]) runHeaderAction(ctx ActionContext[U], action *compiledAction, input any) (ActionOutcome, error) {
+	return action.runHeader(ctx.Context, ctx.User, ctx.Locale, ctx.Timezone, ctx.Reason, input)
 }
 
 // title is a record's title: the value of the table's first column when it is a text column of the model,

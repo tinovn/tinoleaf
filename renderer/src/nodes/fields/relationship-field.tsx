@@ -3,6 +3,7 @@
 // from `Record.labels` until, or even without, the initial list.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import type { OptionsParams } from "../../api/client";
 import { queryKeys, useApi } from "../../api/queries";
 import { Combobox, type ComboboxOption } from "../../tino-ui";
 import type { SelectField as SelectFieldNode } from "../../schema";
@@ -14,7 +15,9 @@ export function RelationshipField({ field, value, onChange, onBlur, error, ids, 
   const [search, setSearch] = useState("");
   const [picked, setPicked] = useState<ComboboxOption | null>(null);
   const trimmed = search.trim();
-  const params = trimmed ? { q: trimmed, record: ctx.recordKey } : { record: ctx.recordKey };
+  const params: OptionsParams = { record: ctx.recordKey };
+  if (trimmed) params.q = trimmed;
+  if (ctx.actionName) params.action = ctx.actionName;
   const choices = useQuery({
     queryKey: queryKeys.options(ctx.resource, field.name, params),
     queryFn: ({ signal }) => api.options(ctx.resource, field.name, params, signal),

@@ -27,10 +27,16 @@ mod table;
 pub mod value;
 mod widget;
 
-pub use action::{BulkDeleteAction, DeleteAction, EditAction, ViewAction};
+pub use action::{
+    Action, ActionContext, ActionOutcome, BulkCustomAction, BulkDeleteAction, DeleteAction, EditAction, HeaderAction,
+    NoInput, ResourceAction, TableBulkAction, TableHeaderAction, TableRowAction, TypedInput, ViewAction,
+};
 pub use column::{BadgeColumn, DateColumn, MoneyColumn, NumberColumn, TableColumn, TextColumn, ToggleColumn};
 pub use entry::{BadgeEntry, BooleanEntry, DateEntry, InfolistEntry, MoneyEntry, NumberEntry, TextEntry};
-pub use field::{DatePicker, DateTimePicker, FormField, MoneyInput, NumberInput, Select, TextInput, Textarea, Toggle};
+pub use field::{
+    ActionField, DatePicker, DateTimePicker, FormField, MoneyInput, NumberInput, Select, TextInput, Textarea, Toggle,
+    Untyped,
+};
 pub use filter::{SelectFilter, TableFilter, TernaryFilter};
 pub use form::{Form, Section};
 pub use infolist::{Infolist, InfolistSection};
@@ -45,12 +51,15 @@ pub use widget::{DashboardWidget, Stat, StatValue, StatsWidget, TableWidget, Wid
 
 /// `use tinoleaf::prelude::*;` in a resource file.
 pub mod prelude {
-    pub use crate::schema::{Breakpoint, Color, Icon, Locale, SortDirection, WidgetSpan};
+    pub use crate::schema::{
+        ActionConfirm, ActionConfirmKind, Breakpoint, Color, Icon, Locale, SortDirection, WidgetSpan,
+    };
     pub use crate::{
-        BadgeColumn, BadgeEntry, BooleanEntry, BulkDeleteAction, DateColumn, DateEntry, DatePicker, DateTimePicker,
-        DeleteAction, EditAction, Form, Infolist, InfolistSection, MoneyColumn, MoneyEntry, MoneyInput, NumberColumn,
-        NumberEntry, NumberInput, Panel, Resource, Section, Select, SelectFilter, Stat, StatValue, StatsWidget, Table,
-        TableWidget, TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn, ViewAction,
-        WidgetContext,
+        Action, ActionContext, ActionField, ActionOutcome, BadgeColumn, BadgeEntry, BooleanEntry, BulkCustomAction,
+        BulkDeleteAction, DateColumn, DateEntry, DatePicker, DateTimePicker, DeleteAction, EditAction, Form,
+        HeaderAction, Infolist, InfolistSection, MoneyColumn, MoneyEntry, MoneyInput, NoInput, NumberColumn,
+        NumberEntry, NumberInput, Panel, Resource, ResourceAction, Section, Select, SelectFilter, Stat, StatValue,
+        StatsWidget, Table, TableWidget, TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle,
+        ToggleColumn, TypedInput, ViewAction, WidgetContext,
     };
 }

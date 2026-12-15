@@ -14,7 +14,16 @@ type TextInput struct {
 // NewTextInput returns a single-line text field for a string or *string model field pointer.
 // It panics when field is nil.
 func NewTextInput[T TextValue](field *T) *TextInput {
-	f := &TextInput{fieldBase: newFieldBase(field)}
+	return buildTextInput(newFieldBase(field))
+}
+
+// NewInputText returns an untyped single-line text field for a custom action dialog.
+func NewInputText(name, label string) *TextInput {
+	return buildTextInput(newInputFieldBase(name, label))
+}
+
+func buildTextInput(base fieldBase) *TextInput {
+	f := &TextInput{fieldBase: base}
 	f.def.build = func(n nodeName) schema.Field {
 		return schema.TextField{
 			Name:        n.Name,

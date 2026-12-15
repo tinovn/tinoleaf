@@ -7,6 +7,7 @@
 //   - same user, write   → never sent again: ApiError "session-refreshed", the form keeps what was typed and
 //                          the user presses the button again.
 import type {
+  ActionRequest,
   ActionResult,
   InfolistRecord,
   LoginRequest,
@@ -39,8 +40,10 @@ export interface RowsParams {
 
 export interface OptionsParams {
   q?: string;
-  /** Key of the record being edited. */
+  /** Key of the record being edited or targeted by a single-record action. */
   record?: string;
+  /** Custom action name when loading options for an action dialog field. */
+  action?: string;
 }
 
 type Method = "GET" | "POST" | "PATCH" | "DELETE";
@@ -198,11 +201,15 @@ export function createApiClient(options: ApiClientOptions) {
     bulkDelete: (resource: string, ids: string[]) =>
       request<ActionResult>("POST", `_action/${segment(resource)}/bulk_delete`, { body: { ids } }),
 
+    runAction: (resource: string, action: string, body: ActionRequest = {}) =>
+      request<ActionResult>("POST", `_action/${segment(resource)}/${segment(action)}`, { body }),
+
     options(resource: string, field: string, params: OptionsParams = {}, signal?: AbortSignal): Promise<Options> {
       const query = new URLSearchParams();
       const q = params.q?.trim();
       if (q) query.set("q", q);
       if (params.record) query.set("record", params.record);
+      if (params.action) query.set("action", params.action);
       return request<Options>("GET", `_options/${segment(resource)}/${segment(field)}`, { query, signal });
     },
 

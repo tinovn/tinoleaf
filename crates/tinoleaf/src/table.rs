@@ -2,6 +2,10 @@ use std::marker::PhantomData;
 
 use laravel::model::{Column, Model};
 
+use crate::action::{
+    ErasedBulkAction, ErasedHeaderAction, ErasedRecordAction, ErasedTableAction, TableBulkAction, TableBulkActionKind,
+    TableHeaderAction, TableRowAction, TableRowActionKind,
+};
 use crate::column::{ColumnSpec, TableColumn};
 use crate::filter::{FilterSpec, TableFilter};
 use crate::schema::{self, BulkAction, EmptyState, RowAction, Sort, SortDirection};
@@ -24,7 +28,10 @@ pub struct Table<M> {
     columns: Vec<ColumnSpec>,
     filters: Vec<FilterSpec>,
     actions: Vec<RowAction>,
+    custom_row_actions: Vec<ErasedTableAction>,
     bulk_actions: Vec<BulkAction>,
+    custom_bulk_actions: Vec<ErasedTableAction>,
+    header_actions: Vec<ErasedTableAction>,
     default_sort: Option<Sort>,
     /// The model column of `default_sort`, for the server's `order by`.
     default_sort_column: Option<&'static str>,
@@ -39,7 +46,10 @@ impl<M> Default for Table<M> {
             columns: Vec::new(),
             filters: Vec::new(),
             actions: Vec::new(),
+            custom_row_actions: Vec::new(),
             bulk_actions: Vec::new(),
+            custom_bulk_actions: Vec::new(),
+            header_actions: Vec::new(),
             default_sort: None,
             default_sort_column: None,
             per_page: None,
@@ -66,18 +76,38 @@ impl<M: Model> Table<M> {
         self
     }
 
-    /// A button on each row: [`ViewAction`](crate::ViewAction), [`EditAction`](crate::EditAction) or
-    /// [`DeleteAction`](crate::DeleteAction).
+    /// A button on each row: [`ViewAction`](crate::ViewAction), [`EditAction`](crate::EditAction),
+    /// [`DeleteAction`](crate::DeleteAction), or a custom [`Action`](crate::Action).
     #[must_use]
-    pub fn action(mut self, action: impl Into<RowAction>) -> Self {
-        self.actions.push(action.into());
+    pub fn action(mut self, action: impl Into<TableRowAction<M>>) -> Self {
+        match action.into().kind {
+            TableRowActionKind::Builtin(builtin) => self.actions.push(builtin),
+            TableRowActionKind::Custom(custom) => {
+                self.actions.push(RowAction::Custom(custom.schema.clone()));
+                self.custom_row_actions.push(custom);
+            }
+        }
         self
     }
 
-    /// A button for the selected rows: [`BulkDeleteAction`](crate::BulkDeleteAction).
+    /// A button for the selected rows: [`BulkDeleteAction`](crate::BulkDeleteAction) or a custom
+    /// [`BulkCustomAction`](crate::BulkCustomAction).
     #[must_use]
-    pub fn bulk_action(mut self, action: impl Into<BulkAction>) -> Self {
-        self.bulk_actions.push(action.into());
+    pub fn bulk_action(mut self, action: impl Into<TableBulkAction<M>>) -> Self {
+        match action.into().kind {
+            TableBulkActionKind::Builtin(builtin) => self.bulk_actions.push(builtin),
+            TableBulkActionKind::Custom(custom) => {
+                self.bulk_actions.push(BulkAction::Custom(custom.schema.clone()));
+                self.custom_bulk_actions.push(custom);
+            }
+        }
+        self
+    }
+
+    /// A button in the list page header: [`HeaderAction`](crate::HeaderAction).
+    #[must_use]
+    pub fn header_action(mut self, action: impl Into<TableHeaderAction>) -> Self {
+        self.header_actions.push(action.into().action);
         self
     }
 
@@ -115,12 +145,13 @@ impl<M: Model> Table<M> {
     }
 
     pub(crate) fn into_spec(self) -> TableSpec {
+        let header_schemas = self.header_actions.iter().map(|a| a.schema.clone()).collect();
         let schema = schema::Table {
             columns: self.columns.iter().map(|c| c.schema.clone()).collect(),
             filters: self.filters.iter().map(|f| f.schema.clone()).collect(),
             actions: self.actions,
             bulk_actions: self.bulk_actions,
-            header_actions: Vec::new(),
+            header_actions: header_schemas,
             default_sort: self.default_sort,
             per_page: self.per_page,
             empty_state: self.empty_state,
@@ -129,17 +160,63 @@ impl<M: Model> Table<M> {
             schema,
             columns: self.columns,
             filters: self.filters,
+            custom_row_actions: self.custom_row_actions,
+            custom_bulk_actions: self.custom_bulk_actions,
+            header_actions: self.header_actions,
             default_sort_column: self.default_sort_column,
         }
     }
 }
 
 /// A table without its model type, as a panel keeps it: the schema plus what the server needs (row keys,
-/// relationships, filters).
+/// relationships, filters, custom action handlers).
 #[derive(Clone, Debug)]
 pub(crate) struct TableSpec {
     pub(crate) schema: schema::Table,
     pub(crate) columns: Vec<ColumnSpec>,
     pub(crate) filters: Vec<FilterSpec>,
+    pub(crate) custom_row_actions: Vec<ErasedTableAction>,
+    pub(crate) custom_bulk_actions: Vec<ErasedTableAction>,
+    pub(crate) header_actions: Vec<ErasedTableAction>,
     pub(crate) default_sort_column: Option<&'static str>,
+}
+
+#[allow(dead_code)] // Typed lookups used by the HTTP action dispatcher, row capability projection, and options endpoint.
+impl TableSpec {
+    pub(crate) fn row_actions<M: 'static, U: 'static>(&self) -> Vec<std::sync::Arc<dyn ErasedRecordAction<M, U>>> {
+        self.custom_row_actions
+            .iter()
+            .filter_map(|action| action.as_record::<M, U>().cloned())
+            .collect()
+    }
+
+    pub(crate) fn find_row_action<M: 'static, U: 'static>(
+        &self,
+        name: &str,
+    ) -> Option<std::sync::Arc<dyn ErasedRecordAction<M, U>>> {
+        self.custom_row_actions
+            .iter()
+            .find(|action| action.schema.name == name)
+            .and_then(|action| action.as_record::<M, U>().cloned())
+    }
+
+    pub(crate) fn find_bulk_action<M: 'static, U: 'static>(
+        &self,
+        name: &str,
+    ) -> Option<std::sync::Arc<dyn ErasedBulkAction<M, U>>> {
+        self.custom_bulk_actions
+            .iter()
+            .find(|action| action.schema.name == name)
+            .and_then(|action| action.as_bulk::<M, U>().cloned())
+    }
+
+    pub(crate) fn find_header_action<U: 'static>(
+        &self,
+        name: &str,
+    ) -> Option<std::sync::Arc<dyn ErasedHeaderAction<U>>> {
+        self.header_actions
+            .iter()
+            .find(|action| action.schema.name == name)
+            .and_then(|action| action.as_header::<U>().cloned())
+    }
 }

@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use laravel::model::{Column, Model};
 use serde_json::Value;
 
-use super::{FieldBase, FormField, field_options};
+use super::{ActionField, FieldBase, FormField, Untyped, field_options};
 use crate::schema::FieldKind;
 use crate::value::TextValue;
 
@@ -28,7 +28,21 @@ impl<M: Model> Textarea<M> {
             model: PhantomData,
         }
     }
+}
 
+impl Textarea<Untyped> {
+    /// An untyped multi-line text field for a custom action dialog: `Textarea::make_untyped("reason")`.
+    pub fn make_untyped(name: &'static str) -> Self {
+        Self {
+            base: FieldBase::new(name),
+            max_length: None,
+            rows: None,
+            model: PhantomData,
+        }
+    }
+}
+
+impl<M> Textarea<M> {
     /// Longest value the field takes, in characters; keep it equal to the input type's rule.
     #[must_use]
     pub fn max_length(mut self, max_length: u32) -> Self {
@@ -58,5 +72,11 @@ impl<M> From<Textarea<M>> for FormField<M> {
             rows: field.rows,
         };
         FormField::new(field.base.spec(kind, None))
+    }
+}
+
+impl<M> From<Textarea<M>> for ActionField {
+    fn from(field: Textarea<M>) -> Self {
+        FormField::from(field).into()
     }
 }

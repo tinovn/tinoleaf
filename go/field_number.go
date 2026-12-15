@@ -31,7 +31,16 @@ type NumberInput struct {
 // NewNumberInput returns a number field for an integer or floating-point model field pointer.
 // It panics when field is nil.
 func NewNumberInput[T NumberValue](field *T) *NumberInput {
-	f := &NumberInput{fieldBase: newFieldBase(field)}
+	return buildNumberInput(newFieldBase(field))
+}
+
+// NewInputNumber returns an untyped number field for a custom action dialog.
+func NewInputNumber(name, label string) *NumberInput {
+	return buildNumberInput(newInputFieldBase(name, label))
+}
+
+func buildNumberInput(base fieldBase) *NumberInput {
+	f := &NumberInput{fieldBase: base}
 	f.def.build = func(n nodeName) schema.Field {
 		return schema.NumberField{
 			Name:        n.Name,

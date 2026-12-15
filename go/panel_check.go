@@ -12,6 +12,17 @@ import (
 	"github.com/tinovn/tinoleaf/go/schema"
 )
 
+var reservedActionNames = []string{
+	"bulk_delete",
+	"edit",
+	"delete",
+	"view",
+	"restore",
+	"force_delete",
+	"bulk_restore",
+	"bulk_force_delete",
+}
+
 // check compiles the panel's resources and checks what types cannot, once, when the app boots: Access is
 // set, the path and slugs are valid and unique, each model has one resource, every relationship points to a
 // model with a resource in this panel, page sizes and form columns are allowed, relationship columns are
@@ -136,6 +147,9 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 					m.slug, rel.target.Type, rel.target.Type)
 			}
 		}
+		if err := checkResourceActions(m, models); err != nil {
+			return nil, fail("%v", err)
+		}
 		out = append(out, rt)
 	}
 	if err := p.checkWidgets(out); err != nil {
@@ -203,4 +217,116 @@ func plainIdentifier(name string) bool {
 		}
 	}
 	return true
+}
+
+func checkResourceActions(m *resourceMeta, models map[reflect.Type]bool) error {
+	var all []*compiledAction
+	all = append(all, m.table.customRowActions...)
+	all = append(all, m.table.customBulkActions...)
+	all = append(all, m.table.headerActions...)
+	all = append(all, m.pageHeaderActions...)
+
+	rowNames := map[string]schema.CustomAction{}
+	pageHeaderNames := map[string]schema.CustomAction{}
+	bulkNames := map[string]bool{}
+	listHeaderNames := map[string]bool{}
+
+	for _, action := range all {
+		name := action.name
+		where := fmt.Sprintf("`%s` %s `%s`", m.slug, action.slot.label(), name)
+		if slices.Contains(reservedActionNames, name) {
+			return fmt.Errorf("%s: `%s` is a reserved action name and cannot be used for a custom action.", where, name)
+		}
+		if !validSlug(name) {
+			return fmt.Errorf("%s: action name `%s` must use lowercase letters, digits and `-`.", where, name)
+		}
+		if strings.TrimSpace(action.schema.Label) == "" {
+			return fmt.Errorf("%s: action label cannot be empty.", where)
+		}
+		if action.modelType != nil && action.modelType != m.model.Type {
+			return fmt.Errorf("%s: model type `%s` does not match resource model `%s`.", where, action.modelType, m.model.Type)
+		}
+		if action.userType != nil && action.userType != m.userType {
+			return fmt.Errorf("%s: user type `%s` does not match resource user `%s`.", where, action.userType, m.userType)
+		}
+		if !action.hasCanRun {
+			return fmt.Errorf("%s: missing CanRun(..). Every custom action must declare its authorization policy explicitly.", where)
+		}
+		if !action.hasHandle {
+			return fmt.Errorf("%s: missing Handle(..). Add .Handle(..) to execute the action.", where)
+		}
+		if c := action.schema.Confirm; c != nil {
+			if strings.TrimSpace(c.Title) == "" {
+				return fmt.Errorf("%s: confirmation dialog title cannot be empty.", where)
+			}
+			if action.minReasonSet && (action.minReason < 1 || action.minReason > 500) {
+				return fmt.Errorf("%s: min_reason(%d) must be between 1 and 500.", where, action.minReason)
+			}
+			if c.MinReason != 0 && (c.MinReason < 1 || c.MinReason > 500) {
+				return fmt.Errorf("%s: min_reason(%d) must be between 1 and 500.", where, c.MinReason)
+			}
+		}
+		fieldNames := map[string]bool{}
+		for _, f := range action.fields {
+			if strings.TrimSpace(f.name) == "" {
+				return fmt.Errorf("%s: dialog field name cannot be empty.", where)
+			}
+			if fieldNames[f.name] {
+				return fmt.Errorf("%s: duplicate dialog field `%s`.", where, f.name)
+			}
+			fieldNames[f.name] = true
+			if f.relation != nil && !models[f.relation.target.Type] {
+				return fmt.Errorf("`%s action %s` uses a relationship to `%s`, but the panel has no resource for `%s`. Add one with .Resource(..): its Query and policies decide which records the relationship may show.",
+					m.slug, name, f.relation.target.Type, f.relation.target.Type)
+			}
+		}
+
+		switch action.slot {
+		case actionSlotRow:
+			if _, exists := rowNames[name]; exists {
+				return fmt.Errorf("`%s`: two row actions use the name `%s`.", m.slug, name)
+			}
+			if bulkNames[name] || listHeaderNames[name] {
+				return fmt.Errorf("`%s`: action `%s` cannot be registered as both a row action and a bulk or header action.", m.slug, name)
+			}
+			if existing, exists := pageHeaderNames[name]; exists && !reflect.DeepEqual(existing, action.schema) {
+				return fmt.Errorf("`%s`: row action `%s` and page header action `%s` must share the same schema.", m.slug, name, name)
+			}
+			rowNames[name] = action.schema
+		case actionSlotPageHeader:
+			if _, exists := pageHeaderNames[name]; exists {
+				return fmt.Errorf("`%s`: two page header actions use the name `%s`.", m.slug, name)
+			}
+			if bulkNames[name] || listHeaderNames[name] {
+				return fmt.Errorf("`%s`: action `%s` cannot be registered as both a page header action and a bulk or list header action.", m.slug, name)
+			}
+			if existing, exists := rowNames[name]; exists && !reflect.DeepEqual(existing, action.schema) {
+				return fmt.Errorf("`%s`: row action `%s` and page header action `%s` must share the same schema.", m.slug, name, name)
+			}
+			pageHeaderNames[name] = action.schema
+		case actionSlotBulk:
+			if bulkNames[name] {
+				return fmt.Errorf("`%s`: two bulk actions use the name `%s`.", m.slug, name)
+			}
+			if _, hasRow := rowNames[name]; hasRow || listHeaderNames[name] {
+				return fmt.Errorf("`%s`: bulk action `%s` collides with another action of the same name.", m.slug, name)
+			}
+			if _, hasPage := pageHeaderNames[name]; hasPage {
+				return fmt.Errorf("`%s`: bulk action `%s` collides with another action of the same name.", m.slug, name)
+			}
+			bulkNames[name] = true
+		case actionSlotListHeader:
+			if listHeaderNames[name] {
+				return fmt.Errorf("`%s`: two list header actions use the name `%s`.", m.slug, name)
+			}
+			if _, hasRow := rowNames[name]; hasRow || bulkNames[name] {
+				return fmt.Errorf("`%s`: list header action `%s` collides with another action of the same name.", m.slug, name)
+			}
+			if _, hasPage := pageHeaderNames[name]; hasPage {
+				return fmt.Errorf("`%s`: list header action `%s` collides with another action of the same name.", m.slug, name)
+			}
+			listHeaderNames[name] = true
+		}
+	}
+	return nil
 }

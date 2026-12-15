@@ -1,12 +1,13 @@
 //! Checks a panel once, when the app boots: a mistake stops the app with a message saying how to fix it,
 //! instead of failing on a request later.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 
+use crate::action::{ActionCheckInfo, ActionSlot};
 use crate::column::Relation;
 use crate::panel::Panel;
-use crate::schema::RowAction;
+use crate::schema::{CustomAction, RowAction};
 
 /// Why a panel cannot boot.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -21,6 +22,17 @@ impl fmt::Display for PanelError {
 impl std::error::Error for PanelError {}
 
 const PER_PAGE: [u32; 4] = [10, 25, 50, 100];
+
+const RESERVED_ACTION_NAMES: [&str; 8] = [
+    "bulk_delete",
+    "edit",
+    "delete",
+    "view",
+    "restore",
+    "force_delete",
+    "bulk_restore",
+    "bulk_force_delete",
+];
 
 impl<U: Send + Sync + 'static> Panel<U> {
     /// Checks what types cannot: `access` is set, the path and slugs are valid and unique, each model has
@@ -142,6 +154,8 @@ impl<U: Send + Sync + 'static> Panel<U> {
             for relation in relations {
                 check_relation(slug, relation, &models).or_else(fail)?;
             }
+            let actions = resource.action_checks();
+            check_actions(slug, resource.user_type(), &actions, &models).or_else(fail)?;
         }
         let mut widgets = HashSet::new();
         for widget in &self.widgets {
@@ -183,6 +197,138 @@ fn check_relation(slug: &str, relation: &Relation, models: &HashSet<std::any::Ty
          `.resource::<..>()`: its `query(user)` and policy decide which records the relationship may show.",
         relation.model_name, relation.foreign_key, relation.model_name
     ))
+}
+
+fn check_actions(
+    slug: &str,
+    resource_user: (std::any::TypeId, &'static str),
+    actions: &[ActionCheckInfo],
+    models: &HashSet<std::any::TypeId>,
+) -> Result<(), String> {
+    let mut row_names: HashMap<&str, &CustomAction> = HashMap::new();
+    let mut page_header_names: HashMap<&str, &CustomAction> = HashMap::new();
+    let mut bulk_names: HashSet<&str> = HashSet::new();
+    let mut list_header_names: HashSet<&str> = HashSet::new();
+
+    for action in actions {
+        let name = action.schema.name.as_str();
+        let where_label = format!("`{slug}` {} `{name}`", action.slot.label());
+        if RESERVED_ACTION_NAMES.contains(&name) {
+            return Err(format!(
+                "{where_label}: `{name}` is a reserved action name and cannot be used for a custom action."
+            ));
+        }
+        if !valid_slug(name) {
+            return Err(format!(
+                "{where_label}: action name `{name}` must use lowercase letters, digits and `-`."
+            ));
+        }
+        if action.schema.label.trim().is_empty() {
+            return Err(format!("{where_label}: action label cannot be empty."));
+        }
+        if action.user_type.0 != resource_user.0 {
+            return Err(format!(
+                "{where_label}: user type `{}` does not match resource user `{}`.",
+                action.user_type.1, resource_user.1
+            ));
+        }
+        if !action.has_can_run {
+            return Err(format!(
+                "{where_label}: missing `can_run(..)`. Every custom action must declare its authorization policy explicitly."
+            ));
+        }
+        if !action.has_handle {
+            return Err(format!(
+                "{where_label}: missing handler. Add `.handle(..)` (or `.handle_batch(..)` for bulk actions)."
+            ));
+        }
+        if let Some(confirm) = &action.schema.confirm {
+            if confirm.title.trim().is_empty() {
+                return Err(format!("{where_label}: confirmation dialog title cannot be empty."));
+            }
+            if let Some(min_reason) = confirm.min_reason
+                && !(1..=500).contains(&min_reason)
+            {
+                return Err(format!(
+                    "{where_label}: min_reason({min_reason}) must be between 1 and 500."
+                ));
+            }
+        }
+        let mut field_names = HashSet::new();
+        for field in &action.fields {
+            let field_name = field.schema.name.as_str();
+            if field_name.trim().is_empty() {
+                return Err(format!("{where_label}: dialog field name cannot be empty."));
+            }
+            if !field_names.insert(field_name) {
+                return Err(format!("{where_label}: duplicate dialog field `{field_name}`."));
+            }
+            if let Some(relation) = &field.relation {
+                check_relation(&format!("{slug} action `{name}`"), relation, models)?;
+            }
+        }
+
+        match action.slot {
+            ActionSlot::Row => {
+                if row_names.insert(name, &action.schema).is_some() {
+                    return Err(format!("`{slug}`: two row actions use the name `{name}`."));
+                }
+                if bulk_names.contains(name) || list_header_names.contains(name) {
+                    return Err(format!(
+                        "`{slug}`: action `{name}` cannot be registered as both a row action and a bulk or header action."
+                    ));
+                }
+                if let Some(existing) = page_header_names.get(name)
+                    && *existing != &action.schema
+                {
+                    return Err(format!(
+                        "`{slug}`: row action `{name}` and page header action `{name}` must share the same schema."
+                    ));
+                }
+            }
+            ActionSlot::PageHeader => {
+                if page_header_names.insert(name, &action.schema).is_some() {
+                    return Err(format!("`{slug}`: two page header actions use the name `{name}`."));
+                }
+                if bulk_names.contains(name) || list_header_names.contains(name) {
+                    return Err(format!(
+                        "`{slug}`: action `{name}` cannot be registered as both a page header action and a bulk or list header action."
+                    ));
+                }
+                if let Some(existing) = row_names.get(name)
+                    && *existing != &action.schema
+                {
+                    return Err(format!(
+                        "`{slug}`: row action `{name}` and page header action `{name}` must share the same schema."
+                    ));
+                }
+            }
+            ActionSlot::Bulk => {
+                if !bulk_names.insert(name) {
+                    return Err(format!("`{slug}`: two bulk actions use the name `{name}`."));
+                }
+                if row_names.contains_key(name)
+                    || page_header_names.contains_key(name)
+                    || list_header_names.contains(name)
+                {
+                    return Err(format!(
+                        "`{slug}`: bulk action `{name}` collides with another action of the same name."
+                    ));
+                }
+            }
+            ActionSlot::ListHeader => {
+                if !list_header_names.insert(name) {
+                    return Err(format!("`{slug}`: two list header actions use the name `{name}`."));
+                }
+                if row_names.contains_key(name) || page_header_names.contains_key(name) || bulk_names.contains(name) {
+                    return Err(format!(
+                        "`{slug}`: list header action `{name}` collides with another action of the same name."
+                    ));
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 fn valid_path(path: &str) -> bool {

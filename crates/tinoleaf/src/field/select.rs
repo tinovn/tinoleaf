@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use laravel::model::{Column, Model};
 use serde_json::Value;
 
-use super::{FieldBase, FormField, field_options};
+use super::{ActionField, FieldBase, FormField, Untyped, field_options};
 use crate::column::Relation;
 use crate::schema::{Choice, FieldKind};
 
@@ -31,7 +31,22 @@ impl<M: Model> Select<M> {
             model: PhantomData,
         }
     }
+}
 
+impl Select<Untyped> {
+    /// An untyped select field for a custom action dialog: `Select::make_untyped("carrier")`.
+    pub fn make_untyped(name: &'static str) -> Self {
+        Self {
+            base: FieldBase::new(name),
+            options: None,
+            relation: None,
+            searchable: false,
+            model: PhantomData,
+        }
+    }
+}
+
+impl<M> Select<M> {
     /// Fixed choices as `(value, label)` pairs; replaces an earlier `relationship(..)`.
     #[must_use]
     pub fn options<I, V, L>(mut self, options: I) -> Self
@@ -81,5 +96,11 @@ impl<M> From<Select<M>> for FormField<M> {
             searchable: field.searchable,
         };
         FormField::new(field.base.spec(kind, field.relation))
+    }
+}
+
+impl<M> From<Select<M>> for ActionField {
+    fn from(field: Select<M>) -> Self {
+        FormField::from(field).into()
     }
 }

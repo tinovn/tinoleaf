@@ -25,6 +25,10 @@ use crate::label::default_label;
 use crate::schema::{self, FieldKind, FieldSpan, TextInputType};
 use crate::value::TextValue;
 
+/// Marker model type for fields that are not bound to a model column, such as fields inside a custom action dialog.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Untyped;
+
 /// A field with what the server needs besides its schema.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct FieldSpec {
@@ -47,6 +51,20 @@ impl<M> FormField<M> {
             spec,
             model: PhantomData,
         }
+    }
+}
+
+/// A field inside a custom action dialog, as [`Action::field`](crate::Action::field) takes it.
+/// Built from untyped field builders (`TextInput::make_untyped("code")`, `Textarea::make_untyped("reason")`)
+/// or typed model fields (`TextInput::make(Order::code)`).
+#[derive(Clone, Debug)]
+pub struct ActionField {
+    pub(crate) spec: FieldSpec,
+}
+
+impl<M> From<FormField<M>> for ActionField {
+    fn from(field: FormField<M>) -> Self {
+        Self { spec: field.spec }
     }
 }
 
@@ -170,7 +188,23 @@ impl<M: Model> TextInput<M> {
             model: PhantomData,
         }
     }
+}
 
+impl TextInput<Untyped> {
+    /// An untyped text field for a custom action dialog: `TextInput::make_untyped("tracking_code")`.
+    pub fn make_untyped(name: &'static str) -> Self {
+        Self {
+            base: FieldBase::new(name),
+            input: None,
+            max_length: None,
+            mono: false,
+            suffix: None,
+            model: PhantomData,
+        }
+    }
+}
+
+impl<M> TextInput<M> {
     /// Email keyboard and autocomplete.
     #[must_use]
     pub fn email(mut self) -> Self {
@@ -229,5 +263,11 @@ impl<M> From<TextInput<M>> for FormField<M> {
             suffix: field.suffix,
         };
         FormField::new(field.base.spec(kind, None))
+    }
+}
+
+impl<M> From<TextInput<M>> for ActionField {
+    fn from(field: TextInput<M>) -> Self {
+        FormField::from(field).into()
     }
 }

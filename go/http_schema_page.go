@@ -49,6 +49,11 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 		}
 		if len(segments) == 1 {
 			table := m.table.schema
+			headerActions, err := res.listHeaderActions(r, user)
+			if err != nil {
+				return web.Fail(err)
+			}
+			table.HeaderActions = headerActions
 			page.Page = schema.PageMeta{Kind: schema.PageKindList, Title: m.pluralLabel, Resource: m.schemaMeta(), Can: schema.Can{
 				Create: canCreate && m.form != nil && m.creates,
 				Update: slices.Contains(table.Actions, schema.RowAction{Type: schema.RowActionEdit}),
@@ -76,19 +81,21 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 		if infolist == nil {
 			return web.Fail(errNotFound)
 		}
-		can, title, err := res.viewable(r, user, segments[1])
+		can, title, actions, err := res.viewable(r, user, segments[1])
 		if err != nil {
 			return web.Fail(err)
 		}
 		page.Page = schema.PageMeta{Kind: schema.PageKindView, Title: title, Resource: m.schemaMeta(),
 			RecordKey: segments[1], Can: schema.Can{Update: can.Update && m.updates, Delete: can.Delete}}
 		page.Infolist = infolist
+		// The page-header custom actions the user may run on this record, as on the edit page.
+		page.Actions = actions
 	case len(segments) == 3 && segments[2] == "edit":
 		res := p.findResource(segments[0])
 		if res == nil {
 			return web.Fail(errNotFound)
 		}
-		can, title, err := res.viewable(r, user, segments[1])
+		can, title, pageActions, err := res.viewable(r, user, segments[1])
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -100,6 +107,7 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 		page.Page = schema.PageMeta{Kind: schema.PageKindEdit, Title: title, Resource: m.schemaMeta(),
 			RecordKey: segments[1], Can: schema.Can{Update: can.Update && m.updates, Delete: can.Delete}}
 		page.Form = &form
+		page.Actions = pageActions
 	default:
 		return web.Fail(errNotFound)
 	}

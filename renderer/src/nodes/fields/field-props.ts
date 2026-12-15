@@ -12,6 +12,8 @@ export interface FieldContext {
   resource: string;
   /** Key of the record being edited (sent as `record=` to `_options`); absent on create. */
   recordKey?: string;
+  /** Custom action name when rendered inside an ActionDialog (sent as `action=` to `_options`). */
+  actionName?: string;
   /** `Record.labels`: label of the current value of select fields without static options. */
   labels: Readonly<Record<string, string>>;
 }
