@@ -2,7 +2,7 @@
 // examples/shop and go/examples/shop at build time through `snippet("<id>")`, `goSnippet("<id>")` and
 // `dualSnippet("<id>")`: a missing `// docs:start <id>` fails the build (scripts/extract-snippets.mjs).
 // `code` in backticks is drawn as a <code> element.
-import { SNIPPETS } from "virtual:shop-snippets";
+import { SNIPPETS } from "./snippets.gen";
 import type { Text } from "../i18n";
 
 export type Block =
@@ -44,7 +44,7 @@ export interface DocPage {
 export const FIRST_DOC: DocSlug = "installation";
 const REPO = "https://github.com/tinovn/tinoleaf";
 export const INSTALL = `cargo add --git ${REPO} --tag v0.1.0 tinoleaf tinoleaf-react`;
-const GO_INSTALL = "GOPRIVATE=github.com/tinovn go get github.com/tinovn/tinoleaf/go@go/v0.1.0";
+export const GO_INSTALL = "GOPRIVATE=github.com/tinovn go get github.com/tinovn/tinoleaf/go@go/v0.1.0";
 
 /** A sample from examples/shop, as a Rust code block. */
 export function snippet(id: string): { kind: "code"; lang: "rust"; file: string; code: string } {

@@ -1,3 +1,4 @@
+"use client";
 // Tinoleaf brand, the same as the panel's (renderer/src/brand, approved 14/12/2026): a two-layer leaf in the
 // theme's ink colour, and the large faint leaf of the sign-in page. No Tino logo or product colour.
 import { cx } from "@tino/ui";

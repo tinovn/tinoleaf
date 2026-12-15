@@ -1,8 +1,9 @@
+"use client";
 // Parts shared by Home and Docs: text with `code`, the ink code block with a copy button, links drawn as buttons,
 // the language switch, the site header and footer.
 import { CopyButton, DuoIcon, IconButton, Note, Segmented, cx, FOCUS_RING, useTinoLink } from "@tino/ui";
-import { ArrowRight, Menu, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { ArrowRight, ChevronDown, ChevronUp, Menu, X } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
 import { TinoleafLogo } from "../brand";
 import { DEMO_EMAIL, DEMO_GO_URL, DEMO_PASSWORD, DEMO_RUST_URL, siteText } from "../content/site-text";
 import { useSiteEnv } from "../env";
@@ -43,19 +44,27 @@ export function Rich({ text }: { text: string }) {
   );
 }
 
-/** Code block: file name (if any), language and a copy button on top; long lines wrap. */
+/** Code block: file name (if any), language and a copy button on top; optional height cap with expand toggle. */
 export function CodeSample({
   code,
   lang,
   file,
+  collapsible = false,
   className,
 }: {
   code: string;
   lang: string;
   file?: string;
+  collapsible?: boolean;
   className?: string;
 }) {
   const s = siteText(useLang());
+  const [expanded, setExpanded] = useState(false);
+  const codeId = useId();
+  const lineCount = code.split("\n").length;
+  const canCollapse = collapsible && lineCount > 18;
+  const collapsed = canCollapse && !expanded;
+
   return (
     <figure className={cx("min-w-0 overflow-hidden rounded-card bg-adm text-code-ink", className)}>
       <figcaption className="flex h-12 items-center gap-3 border-b border-adm-line pr-2.5 pl-4">
@@ -67,15 +76,49 @@ export function CodeSample({
       </figcaption>
       {/* Keep source indentation: long lines scroll inside the block (focusable for the keyboard), the page
           itself never scrolls sideways. */}
-      <pre
-        tabIndex={0}
-        className={cx(
-          "overflow-x-auto px-4 py-3.5 font-mono text-[13px] leading-[1.7] whitespace-pre [tab-size:4]",
-          FOCUS_RING,
+      <div className="relative">
+        <pre
+          id={codeId}
+          tabIndex={0}
+          className={cx(
+            "overflow-x-auto px-4 py-3.5 font-mono text-[13px] leading-[1.7] whitespace-pre [tab-size:4]",
+            collapsed && "max-h-[420px] overflow-y-hidden",
+            FOCUS_RING,
+          )}
+        >
+          <code>{code}</code>
+        </pre>
+        {collapsed && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-adm via-adm/85 to-transparent"
+          />
         )}
-      >
-        <code>{code}</code>
-      </pre>
+      </div>
+      {canCollapse && (
+        <div className="flex items-center justify-between gap-3 border-t border-adm-line px-4 py-2">
+          <span className="font-mono text-[12px] text-adm-muted tabular-nums">
+            {lineCount} {s.codeLines}
+          </span>
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={codeId}
+            onClick={() => setExpanded((prev) => !prev)}
+            className={cx(
+              "inline-flex h-9 items-center gap-1.5 rounded-ctl px-3.5 text-[13px] font-semibold text-code-ink hover:bg-adm-hover",
+              FOCUS_RING,
+            )}
+          >
+            {expanded ? s.codeCollapse : s.codeExpand}
+            {expanded ? (
+              <ChevronUp aria-hidden="true" className="size-4" strokeWidth={2} />
+            ) : (
+              <ChevronDown aria-hidden="true" className="size-4" strokeWidth={2} />
+            )}
+          </button>
+        </div>
+      )}
     </figure>
   );
 }
@@ -233,17 +276,18 @@ export function SiteFooter() {
   const s = siteText(lang);
   return (
     <footer className="border-t border-line">
-      <div className="flex w-full flex-wrap items-center gap-x-6 gap-y-3 px-[clamp(16px,4vw,40px)] py-6 text-[13.5px] text-ink-3">
+      <div className="flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-3 px-[clamp(16px,4vw,40px)] py-6 text-[13.5px] text-ink-3">
         <span>
           Tinoleaf · MIT · {s.by}
         </span>
-        <span className="flex-1" />
-        <Link href={href.docs()} className={cx("text-ink-2 hover:text-ink", FOCUS_RING)}>
-          {s.navDocs}
-        </Link>
-        <Link href={href.docs("quickstart")} className={cx("text-ink-2 hover:text-ink", FOCUS_RING)}>
-          {s.navQuick}
-        </Link>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <Link href={href.docs()} className={cx("text-ink-2 hover:text-ink", FOCUS_RING)}>
+            {s.navDocs}
+          </Link>
+          <Link href={href.docs("quickstart")} className={cx("text-ink-2 hover:text-ink", FOCUS_RING)}>
+            {s.navQuick}
+          </Link>
+        </div>
       </div>
     </footer>
   );

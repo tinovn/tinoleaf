@@ -1,18 +1,19 @@
 // Rust and Go samples of the docs come from the real files of examples/shop and go/examples/shop, between
-// `// docs:start <id>` and `// docs:end` (markers may nest; marker lines never show). The Vite plugin serves
-// them as `virtual:shop-snippets` (Rust under `<id>`, Go under `go:<id>`) and fails the build when a page asks
-// for a sample that has no marker, so samples cannot drift from code that compiles and is tested.
-// `node scripts/extract-snippets.mjs` lists the ids found.
-import { readdirSync, readFileSync } from "node:fs";
+// `// docs:start <id>` and `// docs:end` (markers may nest; marker lines never show).
+// Run `node scripts/extract-snippets.mjs --write` to validate every snippet reference in site/src and write
+// `site/src/content/snippets.gen.ts` before typecheck, dev, or build.
+// Run `node scripts/extract-snippets.mjs` to list the ids found.
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
+const SITE_SRC = fileURLToPath(new URL("../src", import.meta.url));
+const OUT_FILE = fileURLToPath(new URL("../src/content/snippets.gen.ts", import.meta.url));
 const SHOP = fileURLToPath(new URL("../../examples/shop", import.meta.url));
 const GO_SHOP = fileURLToPath(new URL("../../go/examples/shop", import.meta.url));
-const VIRTUAL = "virtual:shop-snippets";
 const START = /^\s*\/\/ docs:start ([a-z0-9-]+)\s*$/;
 const END = /^\s*\/\/ docs:end\s*$/;
-const SKIP_DIRS = new Set(["target", "node_modules", "storage", "public", "dist"]);
+const SKIP_DIRS = new Set(["target", "node_modules", "storage", "public", "dist", ".next", "out"]);
 
 function sourceFiles(dir, ext) {
   return readdirSync(dir, { withFileTypes: true })
@@ -21,6 +22,16 @@ function sourceFiles(dir, ext) {
       const path = join(dir, entry.name);
       if (entry.isDirectory()) return SKIP_DIRS.has(entry.name) ? [] : sourceFiles(path, ext);
       return entry.name.endsWith(ext) ? [path] : [];
+    });
+}
+
+function siteSourceFiles(dir) {
+  return readdirSync(dir, { withFileTypes: true })
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .flatMap((entry) => {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) return SKIP_DIRS.has(entry.name) ? [] : siteSourceFiles(path);
+      return /\.tsx?$/.test(entry.name) && entry.name !== "snippets.gen.ts" ? [path] : [];
     });
 }
 
@@ -77,37 +88,63 @@ export function extractAllSnippets() {
   return all;
 }
 
-export function shopSnippets() {
-  let snippets;
-  return {
-    name: "tinoleaf-shop-snippets",
-    buildStart() {
-      snippets = extractAllSnippets();
-    },
-    resolveId: (id) => (id === VIRTUAL ? `\0${VIRTUAL}` : null),
-    load(id) {
-      if (id !== `\0${VIRTUAL}`) return null;
-      return `export const SNIPPETS = ${JSON.stringify(snippets)};`;
-    },
-    transform(code, id) {
-      if (id.includes("node_modules") || !/\.tsx?$/.test(id)) return null;
-      for (const [, name] of code.matchAll(/\bsnippet\("([^"]+)"\)/g)) {
-        if (!snippets[name]) this.error(`no "// docs:start ${name}" in examples/shop (asked by ${id})`);
-      }
-      for (const [, name] of code.matchAll(/\bgoSnippet\("([^"]+)"\)/g)) {
-        if (!snippets[`go:${name}`]) this.error(`no "// docs:start ${name}" in go/examples/shop (asked by ${id})`);
-      }
-      for (const [, name] of code.matchAll(/\bdualSnippet\("([^"]+)"\)/g)) {
-        if (!snippets[name]) this.error(`no "// docs:start ${name}" in examples/shop (asked by ${id})`);
-        if (!snippets[`go:${name}`]) this.error(`no "// docs:start ${name}" in go/examples/shop (asked by ${id})`);
-      }
-      return null;
-    },
-  };
+/** Verifies every snippet(), goSnippet() and dualSnippet() call in site/src resolves to a marker. */
+export function validateSnippetRefs(snippets, srcDir = SITE_SRC) {
+  const missing = [];
+  for (const file of siteSourceFiles(srcDir)) {
+    const code = readFileSync(file, "utf8")
+      .split("\n")
+      .filter((line) => !/^\s*\/\//.test(line))
+      .join("\n");
+    const rel = relative(srcDir, file);
+    for (const [, name] of code.matchAll(/\bsnippet\("([a-z0-9-]+)"\)/g)) {
+      if (!snippets[name]) missing.push(`no "// docs:start ${name}" in examples/shop (asked by ${rel})`);
+    }
+    for (const [, name] of code.matchAll(/\bgoSnippet\("([a-z0-9-]+)"\)/g)) {
+      if (!snippets[`go:${name}`]) missing.push(`no "// docs:start ${name}" in go/examples/shop (asked by ${rel})`);
+    }
+    for (const [, name] of code.matchAll(/\bdualSnippet\("([a-z0-9-]+)"\)/g)) {
+      if (!snippets[name]) missing.push(`no "// docs:start ${name}" in examples/shop (asked by ${rel})`);
+      if (!snippets[`go:${name}`]) missing.push(`no "// docs:start ${name}" in go/examples/shop (asked by ${rel})`);
+    }
+  }
+  if (missing.length) {
+    throw new Error(missing.join("\n"));
+  }
+}
+
+export function writeSnippetsModule(outFile = OUT_FILE) {
+  const snippets = extractAllSnippets();
+  validateSnippetRefs(snippets);
+  const content = [
+    "// Generated by site/scripts/extract-snippets.mjs from examples/shop and go/examples/shop. Do not edit.",
+    "export interface ShopSnippet {",
+    "  file: string;",
+    "  code: string;",
+    "}",
+    "",
+    `export const SNIPPETS: Record<string, ShopSnippet> = ${JSON.stringify(snippets, null, 2)};`,
+    "",
+  ].join("\n");
+  let previous = null;
+  try {
+    previous = readFileSync(outFile, "utf8");
+  } catch {
+    // Not generated yet.
+  }
+  if (previous !== content) {
+    writeFileSync(outFile, content, "utf8");
+  }
+  return snippets;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  for (const [id, { file, code }] of Object.entries(extractAllSnippets())) {
-    console.log(`${id}\t${file}\t${code.split("\n").length} lines`);
+  if (process.argv.includes("--write")) {
+    const snippets = writeSnippetsModule();
+    console.log(`site/src/content/snippets.gen.ts: ${Object.keys(snippets).length} snippets verified`);
+  } else {
+    for (const [id, { file, code }] of Object.entries(extractAllSnippets())) {
+      console.log(`${id}\t${file}\t${code.split("\n").length} lines`);
+    }
   }
 }

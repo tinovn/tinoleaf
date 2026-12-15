@@ -1,3 +1,4 @@
+"use client";
 // Page not found, inside the site frame, with a way back to Home in the same language.
 import { IconTile } from "@tino/ui";
 import { ArrowLeft } from "lucide-react";

@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - `Panel::asset_prefix` (Rust) and `Panel.AssetPrefix` (Go) to prepend a reverse-proxy subpath prefix (such as `/rust` or `/go`) to `/vendor/tinoleaf/` asset URLs in the HTML shell while keeping content hashes, same-origin CSP `'self'`, and app asset serving at `/vendor/tinoleaf/` (validated at boot; documented in `schema/v1/http-contract.md` §2).
+- `site/`: Playwright end-to-end suite (`site/e2e/site.spec.ts`), nginx-equivalent static preview server (`site/scripts/serve-out.mjs`), per-page CSP `script-src` SHA-256 meta injection (`site/scripts/csp-meta.mjs`), `sitemap.xml`, `robots.txt`, Vietnamese 404 page (`/vi/404.html`), and `site/README.md`.
+
+### Changed
+
+- `site/`: migrated from Vite SPA to Next.js 16 App Router static export (`output: "export"`, `trailingSlash: false`) emitting full static HTML to `site/out/` with static `<html lang="en|vi">`, Metadata API SEO tags (canonical, `hreflang`, Open Graph, Twitter card), synchronous `/theme-init.js` dark-mode init, equal Laravel for Rust and Laravel Go coverage on Home synced with `tinoleaf:stack`, and full-width balanced layouts across 1920, 1440, and 390 viewports.
 
 ## [go/v0.1.0] - 2026-12-14
 

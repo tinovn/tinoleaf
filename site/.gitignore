@@ -1,1 +1,7 @@
+.next/
+out/
 dist/
+src/content/snippets.gen.ts
+test-results/
+playwright-report/
+tsconfig.tsbuildinfo

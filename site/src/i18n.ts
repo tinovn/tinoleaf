@@ -1,4 +1,5 @@
-// Languages of the site: English at `/`, Vietnamese at `/vi/`. Labels of tino-ui components follow the page.
+"use client";
+// Languages of the site: English at `/`, Vietnamese at `/vi`. Labels of tino-ui components follow the page.
 import { labelsEn, labelsVi, type Labels } from "@tino/ui";
 import { useSiteEnv } from "./env";
 

@@ -1,3 +1,4 @@
+"use client";
 // The products list Tinoleaf draws, as a static preview: tino-ui's DataTable over fixed sample rows.
 import { DataTable, IconTile, StatusBadge, type Column } from "@tino/ui";
 import { siteText } from "../content/site-text";
@@ -30,6 +31,13 @@ export function ProductsPreview() {
       ),
     },
     { key: "price", header: en ? "Price" : "Giá", numeric: true, cell: (r) => money(r.price, lang) },
+    {
+      key: "stock",
+      header: en ? "Stock" : "Tồn kho",
+      numeric: true,
+      hideBelow: "wide",
+      cell: (r) => (en ? `${r.stock}` : `${r.stock} cái`),
+    },
     {
       key: "status",
       header: en ? "Status" : "Trạng thái",
