@@ -208,6 +208,8 @@ export const vi = {
   csvImportRowLine: (line: string, field: string) => `Dòng ${line} · ${field}:`,
   csvImportWholeRow: "Cả dòng",
   csvImportMoreErrors: (remaining: string) => `Còn ${remaining} lỗi khác`,
+  // Nhiều panel
+  panelSwitcherLabel: "Chuyển khu quản trị",
 };
 
 export type Text = typeof vi;

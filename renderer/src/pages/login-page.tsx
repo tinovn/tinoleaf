@@ -9,7 +9,7 @@ import { retryAfterText, useText, type Text } from "../i18n";
 import { pageHref, safeNext, type Router } from "../router";
 import type { Boot, Locale } from "../schema";
 import { LeafScene } from "../brand/leaf-scene";
-import { PanelLogo } from "../brand/tinoleaf-logo";
+import { LoginHeroLogo, PanelLogo, sameOriginLogo } from "../brand/tinoleaf-logo";
 import { LangSwitch } from "../shell/lang-switch";
 import type { Theme } from "../shell/use-theme";
 
@@ -43,6 +43,7 @@ export function LoginPage({ boot, router, next, theme, onToggleTheme, onLocale }
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const base = boot.panel.path;
+  const heroLogo = sameOriginLogo(boot.panel.brand);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -64,7 +65,14 @@ export function LoginPage({ boot, router, next, theme, onToggleTheme, onLocale }
   return (
     <AuthLayout
       brand={{ logo: <PanelLogo brand={boot.panel.brand} />, name: boot.panel.brand.name }}
-      hero={<AuthHero canvas={<LeafScene />} label={t.loginHeroLabel} title={t.loginHeroTitle} text={t.loginHeroText} />}
+      hero={
+        <AuthHero
+          canvas={heroLogo ? <LoginHeroLogo src={heroLogo} name={boot.panel.brand.name} /> : <LeafScene />}
+          label={heroLogo ? boot.panel.brand.name : t.loginHeroLabel}
+          title={t.loginHeroTitle}
+          text={t.loginHeroText}
+        />
+      }
       actions={
         <>
           <LangSwitch onChange={onLocale} className="max-sm:hidden" />

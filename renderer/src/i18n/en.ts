@@ -201,4 +201,6 @@ export const en: Text = {
   csvImportRowLine: (line, field) => `Row ${line} · ${field}:`,
   csvImportWholeRow: "Whole row",
   csvImportMoreErrors: (remaining) => `${remaining} more ${remaining === "1" ? "error" : "errors"}`,
+  // Multiple panels
+  panelSwitcherLabel: "Switch panel",
 };
