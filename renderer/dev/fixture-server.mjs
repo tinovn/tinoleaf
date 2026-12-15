@@ -75,12 +75,22 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
   const base = boot.panel.path;
   const sessions = new Set();
   let products = structuredClone(fixtures["rows.shop-products"].data);
+  let orders = structuredClone(fixtures["rows.shop-orders"].data);
   let nextKey = 100;
+
+  const ordersListPage = structuredClone(fixtures["page.shop-orders-actions"]);
+  const statusCol = ordersListPage.table?.columns?.find((c) => c.type === "badge" && c.name === "status");
+  if (statusCol && Array.isArray(statusCol.options)) {
+    const existing = new Set(statusCol.options.map((o) => o.value));
+    if (!existing.has("paid")) statusCol.options.push({ value: "paid", label: "Đã thanh toán", color: "success" });
+    if (!existing.has("done")) statusCol.options.push({ value: "done", label: "Hoàn tất", color: "success" });
+  }
 
   const pages = {
     "": fixtures["page.shop-dashboard"],
     products: fixtures["page.shop-products-list"],
     "products/create": fixtures["page.shop-products-create"],
+    orders: ordersListPage,
   };
   const widgetData = {};
   for (const widget of fixtures["page.shop-dashboard"].widgets ?? []) {
@@ -153,6 +163,76 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
     };
   }
 
+  function listOrderRows(url) {
+    const q = fold(url.searchParams.get("q")?.trim());
+    let rows = q ? orders.filter((r) => fold(r.code).includes(q) || fold(r["customer.name"]).includes(q)) : orders.slice();
+    const sort = url.searchParams.get("sort") ?? "code";
+    const dir = url.searchParams.get("dir") === "asc" ? 1 : -1;
+    rows.sort((a, b) => (a[sort] > b[sort] ? dir : a[sort] < b[sort] ? -dir : 0));
+    const perPage = [10, 25, 50, 100].includes(Number(url.searchParams.get("per_page")))
+      ? Number(url.searchParams.get("per_page"))
+      : 25;
+    const lastPage = Math.max(1, Math.ceil(rows.length / perPage));
+    const page = Math.min(Math.max(1, Number(url.searchParams.get("page")) || 1), lastPage);
+    const data = rows.slice((page - 1) * perPage, page * perPage);
+    const from = data.length ? (page - 1) * perPage + 1 : null;
+    return {
+      current_page: page,
+      data,
+      from,
+      to: from === null ? null : from + data.length - 1,
+      last_page: lastPage,
+      per_page: perPage,
+      total: rows.length,
+    };
+  }
+
+  function orderEditPage(order) {
+    const basePage = fixtures["page.shop-orders-actions"];
+    const customActions = (basePage.table?.actions ?? []).filter(
+      (a) => a.type === "custom" && order._can?.actions?.[a.name] === true,
+    );
+    return {
+      schema: basePage.schema,
+      panel: basePage.panel,
+      navigation: basePage.navigation,
+      page: {
+        kind: "edit",
+        title: `Đơn #${order.code}`,
+        resource: basePage.page.resource,
+        record_key: order._key,
+        can: { create: false, update: true, delete: false },
+      },
+      actions: customActions,
+      form: {
+        columns: 2,
+        sections: [
+          {
+            title: "Thông tin đơn hàng",
+            fields: [
+              { type: "text", name: "code", label: "Mã đơn", mono: true, disabled: true },
+              { type: "text", name: "customer_name", label: "Khách hàng", disabled: true },
+              {
+                type: "select",
+                name: "status",
+                label: "Trạng thái",
+                required: true,
+                options: [
+                  { value: "new", label: "Chờ xử lý" },
+                  { value: "ship", label: "Đang giao" },
+                  { value: "paid", label: "Đã thanh toán" },
+                  { value: "done", label: "Hoàn tất" },
+                  { value: "cancel", label: "Đã huỷ" },
+                ],
+              },
+              { type: "money", name: "total", label: "Tổng tiền", currency: "VND", disabled: true },
+            ],
+          },
+        ],
+      },
+    };
+  }
+
   async function api(req, res, url, rest) {
     const method = req.method ?? "GET";
     const cookies = parseCookies(req.headers.cookie);
@@ -196,10 +276,89 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
         doc.page.record_key = edit[1];
         return send(res, 200, doc);
       }
+      const editOrder = /^orders\/([^/]+)\/edit$/.exec(page);
+      if (editOrder) {
+        const order = orders.find((r) => r._key === editOrder[1]);
+        if (!order) return error(res, 404, "Not Found");
+        return send(res, 200, orderEditPage(order));
+      }
       return pages[page] ? send(res, 200, pages[page]) : error(res, 404, "Not Found");
     }
     if (endpoint === "_widgets" && method === "GET") {
       return widgetData[resource] ? send(res, 200, widgetData[resource]) : error(res, 404, "Not Found");
+    }
+    if (resource === "orders") {
+      if (endpoint === "_rows" && method === "GET" && parts.length === 2) {
+        return send(res, 200, listOrderRows(url));
+      }
+      if (endpoint === "_records" && parts.length === 3 && fourth === undefined) {
+        const order = orders.find((r) => r._key === third);
+        if (!order) return error(res, 404, "Not Found");
+        if (method === "GET") {
+          return send(res, 200, {
+            key: order._key,
+            data: { code: order.code, customer_name: order["customer.name"], status: order.status, total: order.total },
+            can: order._can,
+          });
+        }
+        if (method === "PATCH") {
+          const body = await readBody(req);
+          if (body?.status) order.status = String(body.status);
+          return send(res, 200, { key: order._key });
+        }
+      }
+      if (endpoint === "_action" && method === "POST" && parts.length === 3) {
+        const body = (await readBody(req)) ?? {};
+        if (third === "confirm-order") {
+          const order = orders.find((r) => r._key === String(body.key ?? ""));
+          if (!order) return error(res, 404, "Not Found");
+          order.status = "ship";
+          order._can.actions = { ...order._can.actions, "confirm-order": false };
+          return send(res, 200, {
+            notification: { status: "success", title: "Đã xác nhận đơn hàng", body: "Đơn đã chuyển sang trạng thái Đang giao." },
+          });
+        }
+        if (third === "cancel-order") {
+          const order = orders.find((r) => r._key === String(body.key ?? ""));
+          if (!order) return error(res, 404, "Not Found");
+          const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+          if ([...reason].length < 10) {
+            return send(res, 422, {
+              message: "Validation failed.",
+              errors: { reason: ["Lý do phải có ít nhất 10 ký tự."] },
+            });
+          }
+          order.status = "cancel";
+          order._can.actions = { "confirm-order": false, "cancel-order": false };
+          return send(res, 200, {
+            notification: {
+              status: "warning",
+              title: "Đã huỷ đơn hàng",
+              body: body.data?.restock ? "Đã ghi nhận hoàn tồn kho cho đơn hàng." : undefined,
+            },
+          });
+        }
+        if (third === "mark-paid") {
+          const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
+          let updated = 0;
+          for (const order of orders) {
+            if (ids.includes(order._key) && (order.status === "new" || order.status === "ship")) {
+              order.status = "paid";
+              order._can.actions = { ...order._can.actions, "confirm-order": false };
+              updated++;
+            }
+          }
+          return send(res, 200, {
+            notification: { status: "success", title: `Đã đánh dấu ${updated} đơn đã thanh toán` },
+          });
+        }
+        if (third === "recalculate-stock") {
+          return send(res, 200, {
+            notification: { status: "success", title: "Đã đồng bộ tồn kho toàn cửa hàng" },
+          });
+        }
+      }
+      return error(res, 404, "Not Found");
     }
     if (resource !== "products") return error(res, 404, "Not Found");
 

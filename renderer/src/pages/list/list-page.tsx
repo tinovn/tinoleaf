@@ -1,7 +1,7 @@
 // List page of a resource (docs/quy-cach-bang.md of tino-ui): PageHeader with "Tạo …", filter row, DataTable in
 // server mode on `_rows/{resource}`. Search, filters, sort and page live on the URL (use-list-params.ts).
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   Button,
@@ -19,6 +19,7 @@ import {
   actionButtonKind,
   actionRunKey,
   isCustomAction,
+  isDuoIconName,
   useCustomActionRunner,
 } from "../../actions/run-custom-action";
 import { queryKeys, useApi } from "../../api/queries";
@@ -84,10 +85,23 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
     actions.has("edit") && row._can.update ? pageHref(path, `${resource.slug}/${row._key}/edit`) : undefined;
   const primary = table.columns[0]?.name;
   const nameOf = (row: Row) => String(primary && row[primary] !== undefined ? row[primary] : row._key);
+  const hasCustomRowIcons = useMemo(
+    () => customRowActions.some((a) => isDuoIconName(a.icon)),
+    [customRowActions],
+  );
   const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
   const rowActions = (row: Row): MenuItem[] => {
     const href = editHref(row);
-    const items: MenuItem[] = href ? [{ key: "edit", label: t.edit, onSelect: () => navigate(href) }] : [];
+    const items: MenuItem[] = href
+      ? [
+          {
+            key: "edit",
+            label: t.edit,
+            icon: hasCustomRowIcons ? <Pencil aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} /> : undefined,
+            onSelect: () => navigate(href),
+          },
+        ]
+      : [];
     const allowed = row._can.actions;
     for (const action of customRowActions) {
       if (allowed?.[action.name] !== true) continue;
@@ -105,6 +119,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
       items.push({
         key: "delete",
         label: t.delete,
+        icon: hasCustomRowIcons ? <Trash2 aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} /> : undefined,
         tone: "danger",
         onSelect: () => setDeleting({ kind: "one", key: row._key, name: nameOf(row) }),
       });
