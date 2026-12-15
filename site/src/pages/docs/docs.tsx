@@ -25,8 +25,11 @@ export function SiteDocs({ slug }: { slug: string }) {
   const next = DOCS[index + 1];
   const section = DOC_NAV.find((g) => g.items.includes(page.slug));
   const toc = page.blocks.filter((b): b is Extract<Block, { kind: "h2" }> => b.kind === "h2");
-  // A new page starts at the top.
-  useEffect(() => window.scrollTo(0, 0), [page.slug]);
+  // A new page starts at the top. Braces: newer browsers return a Promise from scrollTo, which React would
+  // keep as the cleanup and call on the next page.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [page.slug]);
 
   return (
     <div className="min-h-dvh bg-panel font-sans text-ink">
