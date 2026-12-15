@@ -64,7 +64,15 @@ async fn an_admin_manages_products(app: Application) {
         (125_000, false, "Tiramisu hộp")
     );
 
+    // Delete moves the product to the trash; force delete then removes it for good.
     app.delete(&path).acting_as(&admin).await.assert_status(204);
+    let trashed = Product::find(tiramisu.id).await.unwrap().unwrap();
+    assert!(trashed.deleted_at.is_some());
+    app.post("/admin/_action/products/force_delete")
+        .acting_as(&admin)
+        .json(json!({ "key": tiramisu.id.to_string() }))
+        .await
+        .assert_ok();
     assert!(Product::find(tiramisu.id).await.unwrap().is_none());
 }
 // docs:end

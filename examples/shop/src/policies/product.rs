@@ -28,5 +28,13 @@ impl ProductPolicy {
     pub fn delete(user: &User, _record: &Product) -> bool {
         user.is_admin
     }
+
+    pub fn restore(user: &User, _record: &Product) -> bool {
+        user.is_admin
+    }
+
+    pub fn force_delete(user: &User, _record: &Product) -> bool {
+        user.is_admin
+    }
 }
 // docs:end

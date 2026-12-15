@@ -27,11 +27,12 @@ func TestDatabaseSeederPopulatesFixedShopData(t *testing.T) {
 		t.Fatalf("seeding took %v, expected under 10s", elapsed)
 	}
 
-	// 1. Counts: 6 categories, 60 products, 150 customers, 300 orders, and the test user.
+	// 1. Counts: 6 categories, 60 products on sale plus 2 in the trash, 150 customers, 300 orders, and
+	// the test user.
 	client.AssertDatabaseCount("users", 1)
 	client.AssertDatabaseHas("users", db.Values{"name": "Test User", "email": "test@example.com"})
 	client.AssertDatabaseCount("categories", 6)
-	client.AssertDatabaseCount("products", 60)
+	client.AssertDatabaseCount("products", 62)
 	client.AssertDatabaseCount("customers", 150)
 	client.AssertDatabaseCount("orders", 300)
 
@@ -65,12 +66,19 @@ func TestDatabaseSeederPopulatesFixedShopData(t *testing.T) {
 
 	ctx := client.Context()
 
-	hiddenCount, err := model.Query[models.Product]().WhereEq("is_visible", false).Count(ctx)
+	hiddenCount, err := model.Query[models.Product]().WhereEq("is_visible", false).WhereNull("deleted_at").Count(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if hiddenCount != 3 {
 		t.Errorf("got %d hidden products, want 3", hiddenCount)
+	}
+	trashedCount, err := model.Query[models.Product]().WhereNotNull("deleted_at").Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if trashedCount != 2 {
+		t.Errorf("got %d products in the trash, want 2", trashedCount)
 	}
 
 	cakes, err := model.Query[models.Category]().With("products").WhereEq("slug", "banh-kem").First(ctx)

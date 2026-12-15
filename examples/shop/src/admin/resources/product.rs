@@ -7,7 +7,8 @@
 //! - `updated_at`: app tự đặt
 
 use laravel::db::{Builder, Json};
-use laravel::model::{create, update};
+use laravel::model::{Column, create, update};
+use laravel::time::Timestamp;
 use laravel::validation::Sometimes;
 use tinoleaf::prelude::*;
 
@@ -79,7 +80,11 @@ impl Resource for ProductResource {
             .default_sort(Product::name, SortDirection::Asc)
             .action(EditAction)
             .action(DeleteAction)
+            .action(RestoreAction)
+            .action(ForceDeleteAction)
             .bulk_action(BulkDeleteAction)
+            .bulk_action(BulkRestoreAction)
+            .bulk_action(BulkForceDeleteAction)
     }
     // docs:end
 
@@ -173,6 +178,18 @@ impl Resource for ProductResource {
 
     fn can_delete(user: &User, record: &Product) -> bool {
         ProductPolicy::delete(user, record)
+    }
+
+    fn soft_delete_column() -> Option<Column<Product, Option<Timestamp>>> {
+        Some(Product::deleted_at)
+    }
+
+    fn can_restore(user: &User, record: &Product) -> bool {
+        ProductPolicy::restore(user, record)
+    }
+
+    fn can_force_delete(user: &User, record: &Product) -> bool {
+        ProductPolicy::force_delete(user, record)
     }
     // docs:end
 

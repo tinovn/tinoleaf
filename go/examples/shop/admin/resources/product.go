@@ -2,6 +2,7 @@ package resources
 
 import (
 	"context"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -70,7 +71,11 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 				DefaultSort(&p.Name, tinoleaf.Asc).
 				EditAction().
 				DeleteAction().
-				BulkDeleteAction()
+				RestoreAction().
+				ForceDeleteAction().
+				BulkDeleteAction().
+				BulkRestoreAction().
+				BulkForceDeleteAction()
 		},
 		// docs:end
 		// docs:start product-form
@@ -151,6 +156,10 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 		CanCreate:  policies.ProductCreate,
 		CanUpdate:  policies.ProductUpdate,
 		CanDelete:  policies.ProductDelete,
+		// Soft deletes: Delete moves a product to the trash; restore and force delete need their own permission.
+		SoftDelete:     func(p *models.Product) **time.Time { return &p.DeletedAt },
+		CanRestore:     policies.ProductRestore,
+		CanForceDelete: policies.ProductForceDelete,
 		// docs:end
 		Create: tinoleaf.CreateWith(func(ctx context.Context, _ *models.User, in ProductCreateInput) (*models.Product, error) {
 			// Product.IsVisible has no db:",default" tag so hidden products can be inserted; default to true when omitted.

@@ -259,10 +259,16 @@ func TestAdminManagesProducts(t *testing.T) {
 	dupSKU := admin.PatchJSON(path, map[string]any{"sku": "BK-0142"}).AssertStatus(422)
 	crudAssertValidationField(t, dupSKU.Body, "sku")
 
-	// Delete removes the record.
+	// Delete moves the record to the trash; force delete then removes it for good.
 	admin.DeleteJSON(path).AssertNoContent()
+	trashed, err := model.Find[models.Product](ctx, tiramisu.ID)
+	if err != nil || trashed.DeletedAt == nil {
+		t.Errorf("deleted product = %+v, err = %v, want it in the trash", trashed, err)
+	}
+	key := map[string]any{"key": strconv.FormatInt(tiramisu.ID, 10)}
+	admin.PostJSON("/admin/_action/products/force_delete", key).AssertOK()
 	if _, err := model.Find[models.Product](ctx, tiramisu.ID); !db.IsNotFound(err) {
-		t.Errorf("deleted product lookup err = %v, want not found", err)
+		t.Errorf("force-deleted product lookup err = %v, want not found", err)
 	}
 }
 

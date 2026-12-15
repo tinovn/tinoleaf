@@ -24,6 +24,8 @@ pub struct Product {
     pub allergens: Json<Vec<String>>,
     #[default]
     pub channels: Json<Vec<String>>,
+    /// Trong thùng rác từ lúc này; trống là đang bán.
+    pub deleted_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

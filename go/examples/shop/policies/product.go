@@ -22,4 +22,10 @@ func ProductUpdate(*models.Product) auth.Ability[models.User] { return isAdmin }
 // ProductDelete: who may delete a product.
 func ProductDelete(*models.Product) auth.Ability[models.User] { return isAdmin }
 
+// ProductRestore: who may bring a product back from the trash.
+func ProductRestore(*models.Product) auth.Ability[models.User] { return isAdmin }
+
+// ProductForceDelete: who may delete a product in the trash for good.
+func ProductForceDelete(*models.Product) auth.Ability[models.User] { return isAdmin }
+
 // docs:end
