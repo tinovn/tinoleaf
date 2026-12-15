@@ -105,19 +105,26 @@ export type Icon =
  */
 export type Breakpoint = "md" | "lg";
 /**
- * A value of a record field. null only when the stored value is null.
+ * A value of a record cell or infolist entry. null only when the stored value is null.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Scalar".
  */
 export type Scalar = string | number | boolean | null;
 /**
+ * Value of a form field: a scalar or a list of strings.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "FieldValue".
+ */
+export type FieldValue = Scalar | string[];
+/**
  * Initial value of a field on a create form.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "DefaultValue".
  */
-export type DefaultValue = string | number | boolean;
+export type DefaultValue = (string | number | boolean) | string[];
 /**
  * ISO 4217 code.
  *
@@ -144,10 +151,44 @@ export type Column = TextColumn | NumberColumn | MoneyColumn | BadgeColumn | Tog
 export type Filter = SelectFilter | TernaryFilter;
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "RowAction".
+ */
+export type RowAction =
+  | {
+      type: "view" | "edit" | "delete";
+    }
+  | CustomAction;
+/**
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Field".
  */
 export type Field =
-  TextField | TextareaField | SelectField | ToggleField | NumberField | MoneyField | DateField | DatetimeField;
+  | TextField
+  | TextareaField
+  | SelectField
+  | ToggleField
+  | NumberField
+  | MoneyField
+  | DateField
+  | DatetimeField
+  | MultiSelectField
+  | CheckboxListField
+  | RadioField
+  | TagsField;
+/**
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "BulkAction".
+ */
+export type BulkAction =
+  | {
+      type: "bulk_delete";
+    }
+  | CustomAction;
+/**
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "Entry".
+ */
+export type Entry = TextEntry | NumberEntry | MoneyEntry | BadgeEntry | BooleanEntry | DateEntry;
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Widget".
@@ -169,6 +210,17 @@ export interface TinoleafSchemaV1 {
 export interface Choice {
   value: string;
   label: string;
+}
+/**
+ * One choice with an optional helper description (checkbox list and radio fields).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "ChoiceWithDescription".
+ */
+export interface ChoiceWithDescription {
+  value: string;
+  label: string;
+  description?: string;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -277,8 +329,15 @@ export interface Can {
  * via the `definition` "RowCan".
  */
 export interface RowCan {
+  view?: boolean;
   update: boolean;
   delete: boolean;
+  /**
+   * Per-row permission for each custom row action; omitted when the table has none.
+   */
+  actions?: {
+    [k: string]: boolean;
+  };
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -300,7 +359,7 @@ export interface ResourceMeta {
  * via the `definition` "PageMeta".
  */
 export interface PageMeta {
-  kind: "dashboard" | "list" | "create" | "edit";
+  kind: "dashboard" | "list" | "create" | "edit" | "view";
   title: string;
   resource?: ResourceMeta;
   record_key?: Key;
@@ -322,6 +381,11 @@ export interface Page {
   page: PageMeta;
   table?: Table;
   form?: Form;
+  infolist?: Infolist;
+  /**
+   * Custom actions on a view or edit page header that the user may run.
+   */
+  actions?: CustomAction[];
   /**
    * Only widgets the user may see.
    */
@@ -339,6 +403,10 @@ export interface Table {
   filters?: Filter[];
   actions?: RowAction[];
   bulk_actions?: BulkAction[];
+  /**
+   * Custom actions in the list page header that the user may run.
+   */
+  header_actions?: CustomAction[];
   default_sort?: Sort;
   /**
    * Default page size. Default 25.
@@ -499,64 +567,36 @@ export interface TernaryFilter {
   false_label?: string;
 }
 /**
+ * Server-declared custom action on a row, page header, or bulk selection.
+ *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
- * via the `definition` "RowAction".
+ * via the `definition` "CustomAction".
  */
-export interface RowAction {
-  type: "edit" | "delete";
+export interface CustomAction {
+  type: "custom";
+  name: Slug;
+  label: string;
+  icon?: Icon;
+  color?: Color;
+  confirm?: ActionConfirm;
+  /**
+   * @minItems 1
+   */
+  fields?: [Field, ...Field[]];
 }
 /**
+ * Confirmation dialog shown before running a custom action.
+ *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
- * via the `definition` "BulkAction".
+ * via the `definition` "ActionConfirm".
  */
-export interface BulkAction {
-  type: "bulk_delete";
-}
-/**
- * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
- * via the `definition` "Sort".
- */
-export interface Sort {
-  column: FieldName;
-  direction: "asc" | "desc";
-}
-/**
- * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
- * via the `definition` "EmptyState".
- */
-export interface EmptyState {
+export interface ActionConfirm {
+  kind: "confirm" | "type_name" | "reason";
   title: string;
   description?: string;
-}
-/**
- * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
- * via the `definition` "Form".
- */
-export interface Form {
-  /**
-   * Default 1.
-   */
-  columns?: 1 | 2;
-  /**
-   * @minItems 1
-   */
-  sections: [Section, ...Section[]];
-}
-/**
- * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
- * via the `definition` "Section".
- */
-export interface Section {
-  title?: string;
-  description?: string;
-  /**
-   * Draw in the narrow side column.
-   */
-  aside?: boolean;
-  /**
-   * @minItems 1
-   */
-  fields: [Field, ...Field[]];
+  confirm_label?: string;
+  cancel_label?: string;
+  min_reason?: number;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -726,6 +766,293 @@ export interface DatetimeField {
   default?: DefaultValue;
 }
 /**
+ * Select multiple values from static choices or remote relationship options.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "MultiSelectField".
+ */
+export interface MultiSelectField {
+  type: "multi_select";
+  name: FieldName;
+  label: string;
+  required?: boolean;
+  disabled?: boolean;
+  hint?: string;
+  placeholder?: string;
+  /**
+   * Take the whole row of a two-column form.
+   */
+  span?: "full";
+  default?: DefaultValue;
+  /**
+   * Static choices. Without options, the renderer loads choices from GET {path}/_options/{resource}/{name}.
+   */
+  options?: Choice[];
+  searchable?: boolean;
+  min_items?: number;
+  max_items?: number;
+}
+/**
+ * Select multiple values from a checklist with optional descriptions.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "CheckboxListField".
+ */
+export interface CheckboxListField {
+  type: "checkbox_list";
+  name: FieldName;
+  label: string;
+  required?: boolean;
+  disabled?: boolean;
+  hint?: string;
+  placeholder?: string;
+  /**
+   * Take the whole row of a two-column form.
+   */
+  span?: "full";
+  default?: DefaultValue;
+  /**
+   * @minItems 1
+   */
+  options: [ChoiceWithDescription, ...ChoiceWithDescription[]];
+  /**
+   * Default 1.
+   */
+  columns?: 1 | 2 | 3;
+  bulk_toggleable?: boolean;
+  min_items?: number;
+  max_items?: number;
+}
+/**
+ * Select one value from a radio list or radio cards.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "RadioField".
+ */
+export interface RadioField {
+  type: "radio";
+  name: FieldName;
+  label: string;
+  required?: boolean;
+  disabled?: boolean;
+  hint?: string;
+  placeholder?: string;
+  /**
+   * Take the whole row of a two-column form.
+   */
+  span?: "full";
+  default?: DefaultValue;
+  /**
+   * @minItems 1
+   */
+  options: [ChoiceWithDescription, ...ChoiceWithDescription[]];
+  /**
+   * When true, draw as RadioCards.
+   */
+  cards?: boolean;
+}
+/**
+ * Free-text tag list with optional suggestions.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "TagsField".
+ */
+export interface TagsField {
+  type: "tags";
+  name: FieldName;
+  label: string;
+  required?: boolean;
+  disabled?: boolean;
+  hint?: string;
+  placeholder?: string;
+  /**
+   * Take the whole row of a two-column form.
+   */
+  span?: "full";
+  default?: DefaultValue;
+  suggestions?: string[];
+  max_items?: number;
+  max_tag_length?: number;
+}
+/**
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "Sort".
+ */
+export interface Sort {
+  column: FieldName;
+  direction: "asc" | "desc";
+}
+/**
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "EmptyState".
+ */
+export interface EmptyState {
+  title: string;
+  description?: string;
+}
+/**
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "Form".
+ */
+export interface Form {
+  /**
+   * Default 1.
+   */
+  columns?: 1 | 2;
+  /**
+   * @minItems 1
+   */
+  sections: [Section, ...Section[]];
+}
+/**
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "Section".
+ */
+export interface Section {
+  title?: string;
+  description?: string;
+  /**
+   * Draw in the narrow side column.
+   */
+  aside?: boolean;
+  /**
+   * @minItems 1
+   */
+  fields: [Field, ...Field[]];
+}
+/**
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "Infolist".
+ */
+export interface Infolist {
+  /**
+   * Default 1.
+   */
+  columns?: 1 | 2 | 3;
+  /**
+   * @minItems 1
+   */
+  sections: [InfolistSection, ...InfolistSection[]];
+}
+/**
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "InfolistSection".
+ */
+export interface InfolistSection {
+  title?: string;
+  description?: string;
+  /**
+   * Draw in the narrow side column.
+   */
+  aside?: boolean;
+  /**
+   * Default 1.
+   */
+  columns?: 1 | 2 | 3;
+  /**
+   * @minItems 1
+   */
+  entries: [Entry, ...Entry[]];
+}
+/**
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "TextEntry".
+ */
+export interface TextEntry {
+  type: "text";
+  name: FieldName;
+  label: string;
+  mono?: boolean;
+  copyable?: boolean;
+  /**
+   * Take the whole row of a multi-column infolist section.
+   */
+  span?: "full";
+  placeholder?: string;
+}
+/**
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "NumberEntry".
+ */
+export interface NumberEntry {
+  type: "number";
+  name: FieldName;
+  label: string;
+  decimals?: Decimals;
+  /**
+   * Unit after the number, such as món.
+   */
+  suffix?: string;
+  /**
+   * Take the whole row of a multi-column infolist section.
+   */
+  span?: "full";
+}
+/**
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "MoneyEntry".
+ */
+export interface MoneyEntry {
+  type: "money";
+  name: FieldName;
+  label: string;
+  currency: Currency;
+  /**
+   * Digits after the decimal point.
+   */
+  decimals?: number;
+  /**
+   * Take the whole row of a multi-column infolist section.
+   */
+  span?: "full";
+}
+/**
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "BadgeEntry".
+ */
+export interface BadgeEntry {
+  type: "badge";
+  name: FieldName;
+  label: string;
+  /**
+   * @minItems 1
+   */
+  options: [BadgeOption, ...BadgeOption[]];
+  /**
+   * Take the whole row of a multi-column infolist section.
+   */
+  span?: "full";
+}
+/**
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "BooleanEntry".
+ */
+export interface BooleanEntry {
+  type: "boolean";
+  name: FieldName;
+  label: string;
+  true_label?: string;
+  false_label?: string;
+  /**
+   * Take the whole row of a multi-column infolist section.
+   */
+  span?: "full";
+}
+/**
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "DateEntry".
+ */
+export interface DateEntry {
+  type: "date";
+  name: FieldName;
+  label: string;
+  format: "date" | "datetime";
+  /**
+   * Take the whole row of a multi-column infolist section.
+   */
+  span?: "full";
+}
+/**
  * Data: GET {path}/_widgets/{id} returns StatsData.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -851,13 +1178,37 @@ export interface Record {
    * Values of the form fields.
    */
   data: {
-    [k: string]: Scalar;
+    [k: string]: FieldValue;
   };
   /**
    * Label of the current value of select fields without static options.
    */
   labels?: {
     [k: string]: string;
+  };
+  /**
+   * Labels of current values of multi_select fields without static options (field -> { value: label }).
+   */
+  multi_labels?: {
+    [k: string]: {
+      [k: string]: string;
+    };
+  };
+  can: RowCan;
+}
+/**
+ * Response of GET {path}/_infolist/{resource}/{key}.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "InfolistRecord".
+ */
+export interface InfolistRecord {
+  key: Key;
+  /**
+   * Values of the declared infolist entries.
+   */
+  data: {
+    [k: string]: Scalar;
   };
   can: RowCan;
 }
@@ -962,11 +1313,30 @@ export interface BulkActionRequest {
   ids: [Key, ...Key[]];
 }
 /**
+ * Body of POST {path}/_action/{resource}/{action} for custom and bulk actions.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "ActionRequest".
+ */
+export interface ActionRequest {
+  /**
+   * Record key, always a string (integer, UUID and ULID keys alike).
+   */
+  key?: string;
+  /**
+   * @minItems 1
+   * @maxItems 100
+   */
+  ids?: [Key, ...Key[]];
+  reason?: string;
+  data?: RecordInput;
+}
+/**
  * Body of POST and PATCH on _records: form field values.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "RecordInput".
  */
 export interface RecordInput {
-  [k: string]: Scalar;
+  [k: string]: FieldValue;
 }
