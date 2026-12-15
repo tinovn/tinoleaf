@@ -9,6 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/tinovn/tinoleaf/go/internal/commands"
 	"github.com/tinovn/tinoleaf/go/schema"
 )
 
@@ -40,6 +41,9 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 	}
 	if p.assetPrefix != "" && !validAssetPrefix(p.assetPrefix) {
 		return nil, fail("asset prefix `%s` must start with `/`, not end with `/`, and contain no `?`, `#`, `\"`, `\\`, `//` or whitespace.", p.assetPrefix)
+	}
+	if p.globalSearchPlaceholderSet && strings.TrimSpace(p.globalSearchPlaceholderText()) == "" {
+		return nil, fail("GlobalSearchPlaceholder cannot be empty. Pass a non-empty string or omit .GlobalSearchPlaceholder(..) to use the default placeholder.")
 	}
 	if len(p.demoLogins) > 5 {
 		return nil, fail("%d demo logins; at most 5.", len(p.demoLogins))
@@ -154,6 +158,9 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 					m.slug, rel.target.Type, rel.target.Type)
 			}
 		}
+		if err := checkGlobalSearchColumns(m.slug, m.globalSearchColumnNames()); err != nil {
+			return nil, fail("%v", err)
+		}
 		if err := checkResourceActions(m, models); err != nil {
 			return nil, fail("%v", err)
 		}
@@ -224,6 +231,23 @@ func plainIdentifier(name string) bool {
 		}
 	}
 	return true
+}
+
+func checkGlobalSearchColumns(slug string, columns []string) error {
+	seen := map[string]bool{}
+	for _, col := range columns {
+		if !plainIdentifier(col) {
+			return fmt.Errorf("`%s` global search: column `%s` must have a plain identifier (letters, digits, `_`). Remove it from GlobalSearchColumns.", slug, col)
+		}
+		if seen[col] {
+			return fmt.Errorf("`%s` global search: duplicate column `%s` in GlobalSearchColumns. List each column once.", slug, col)
+		}
+		seen[col] = true
+		if reason := commands.ForbiddenInGlobalSearch(col); reason != commands.ReasonNone {
+			return fmt.Errorf("`%s` global search: sensitive column `%s` (%s) cannot be indexed in global search. Remove it from GlobalSearchColumns.", slug, col, reason.Text(commands.En))
+		}
+	}
+	return nil
 }
 
 func checkResourceActions(m *resourceMeta, models map[reflect.Type]bool) error {

@@ -29,6 +29,7 @@ pub struct Panel<U> {
     pub(crate) groups: Vec<NavigationGroup<U>>,
     pub(crate) widgets: Vec<DashboardWidget<U>>,
     pub(crate) demo_logins: Vec<DemoLogin>,
+    pub(crate) global_search_placeholder: Option<String>,
 }
 
 /// Resources under one menu heading; the first group may have none.
@@ -60,6 +61,7 @@ impl<U> Clone for Panel<U> {
             groups: self.groups.clone(),
             widgets: self.widgets.clone(),
             demo_logins: self.demo_logins.clone(),
+            global_search_placeholder: self.global_search_placeholder.clone(),
         }
     }
 }
@@ -82,6 +84,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             groups: Vec::new(),
             widgets: Vec::new(),
             demo_logins: Vec::new(),
+            global_search_placeholder: None,
         }
     }
 
@@ -190,6 +193,18 @@ impl<U: Send + Sync + 'static> Panel<U> {
     pub fn widget(mut self, widget: impl Into<DashboardWidget<U>>) -> Self {
         self.widgets.push(widget.into());
         self
+    }
+
+    /// Custom placeholder text shown inside the topbar global search input (`⌘K`).
+    #[must_use]
+    pub fn global_search_placeholder(mut self, placeholder: impl Into<String>) -> Self {
+        self.global_search_placeholder = Some(placeholder.into());
+        self
+    }
+
+    /// Configured placeholder text for the topbar global search input, if set.
+    pub(crate) fn global_search_placeholder_text(&self) -> Option<&str> {
+        self.global_search_placeholder.as_deref()
     }
 
     pub(crate) fn info(&self) -> PanelInfo {
