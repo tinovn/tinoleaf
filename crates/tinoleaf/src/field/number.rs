@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use laravel::model::{Column, Model};
 use serde_json::{Number, Value};
 
-use super::{FieldBase, FormField, field_options};
+use super::{ActionField, FieldBase, FormField, Untyped, field_options};
 use crate::schema::FieldKind;
 use crate::value::{NumberLiteral, NumberValue};
 
@@ -32,7 +32,23 @@ impl<M: Model> NumberInput<M> {
             model: PhantomData,
         }
     }
+}
 
+impl NumberInput<Untyped> {
+    /// An untyped number field for a custom action dialog: `NumberInput::make_untyped("quantity")`.
+    pub fn make_untyped(name: &'static str) -> Self {
+        Self {
+            base: FieldBase::new(name),
+            min: None,
+            max: None,
+            step: None,
+            suffix: None,
+            model: PhantomData,
+        }
+    }
+}
+
+impl<M> NumberInput<M> {
     /// Smallest value the field takes; keep it equal to the input type's rule.
     #[must_use]
     pub fn min(mut self, min: impl NumberLiteral) -> Self {
@@ -78,5 +94,11 @@ impl<M> From<NumberInput<M>> for FormField<M> {
             suffix: field.suffix,
         };
         FormField::new(field.base.spec(kind, None))
+    }
+}
+
+impl<M> From<NumberInput<M>> for ActionField {
+    fn from(field: NumberInput<M>) -> Self {
+        FormField::from(field).into()
     }
 }

@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use laravel::model::{Column, Model};
 use serde_json::Value;
 
-use super::{FieldBase, FormField, field_options};
+use super::{ActionField, FieldBase, FormField, Untyped, field_options};
 use crate::schema::FieldKind;
 use crate::value::BoolValue;
 
@@ -24,7 +24,19 @@ impl<M: Model> Toggle<M> {
             model: PhantomData,
         }
     }
+}
 
+impl Toggle<Untyped> {
+    /// An untyped switch field for a custom action dialog: `Toggle::make_untyped("restock")`.
+    pub fn make_untyped(name: &'static str) -> Self {
+        Self {
+            base: FieldBase::new(name),
+            model: PhantomData,
+        }
+    }
+}
+
+impl<M> Toggle<M> {
     /// Initial value on the create form.
     #[must_use]
     pub fn default(mut self, value: bool) -> Self {
@@ -36,5 +48,11 @@ impl<M: Model> Toggle<M> {
 impl<M> From<Toggle<M>> for FormField<M> {
     fn from(field: Toggle<M>) -> Self {
         FormField::new(field.base.spec(FieldKind::Toggle, None))
+    }
+}
+
+impl<M> From<Toggle<M>> for ActionField {
+    fn from(field: Toggle<M>) -> Self {
+        FormField::from(field).into()
     }
 }

@@ -25,9 +25,15 @@ mod table;
 pub mod value;
 mod widget;
 
-pub use action::{BulkDeleteAction, DeleteAction, EditAction};
+pub use action::{
+    Action, ActionContext, ActionOutcome, BulkCustomAction, BulkDeleteAction, DeleteAction, EditAction, HeaderAction,
+    NoInput, ResourceAction, TableBulkAction, TableHeaderAction, TableRowAction, TypedInput,
+};
 pub use column::{BadgeColumn, DateColumn, MoneyColumn, NumberColumn, TableColumn, TextColumn, ToggleColumn};
-pub use field::{DatePicker, DateTimePicker, FormField, MoneyInput, NumberInput, Select, TextInput, Textarea, Toggle};
+pub use field::{
+    ActionField, DatePicker, DateTimePicker, FormField, MoneyInput, NumberInput, Select, TextInput, Textarea, Toggle,
+    Untyped,
+};
 pub use filter::{SelectFilter, TableFilter, TernaryFilter};
 pub use form::{Form, Section};
 pub use panel::Panel;
@@ -41,11 +47,14 @@ pub use widget::{DashboardWidget, Stat, StatValue, StatsWidget, TableWidget, Wid
 
 /// `use tinoleaf::prelude::*;` in a resource file.
 pub mod prelude {
-    pub use crate::schema::{Breakpoint, Color, Icon, Locale, SortDirection, WidgetSpan};
+    pub use crate::schema::{
+        ActionConfirm, ActionConfirmKind, Breakpoint, Color, Icon, Locale, SortDirection, WidgetSpan,
+    };
     pub use crate::{
-        BadgeColumn, BulkDeleteAction, DateColumn, DatePicker, DateTimePicker, DeleteAction, EditAction, Form,
-        MoneyColumn, MoneyInput, NumberColumn, NumberInput, Panel, Resource, Section, Select, SelectFilter, Stat,
-        StatValue, StatsWidget, Table, TableWidget, TernaryFilter, TextColumn, TextInput, Textarea, Toggle,
-        ToggleColumn, WidgetContext,
+        Action, ActionContext, ActionField, ActionOutcome, BadgeColumn, BulkCustomAction, BulkDeleteAction, DateColumn,
+        DatePicker, DateTimePicker, DeleteAction, EditAction, Form, HeaderAction, MoneyColumn, MoneyInput, NoInput,
+        NumberColumn, NumberInput, Panel, Resource, ResourceAction, Section, Select, SelectFilter, Stat, StatValue,
+        StatsWidget, Table, TableWidget, TernaryFilter, TextColumn, TextInput, Textarea, Toggle, ToggleColumn,
+        TypedInput, WidgetContext,
     };
 }

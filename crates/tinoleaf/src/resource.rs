@@ -13,11 +13,12 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use crate::action::{ActionCheckInfo, ActionSlot, ResourceAction};
 use crate::column::Relation;
 use crate::form::{Form, FormSpec};
 use crate::http::{actions, options, records, rows};
 use crate::panel::Panel;
-use crate::schema::{ActionResult, Choice, Icon, Locale, Record, ResourceMeta, RowCan, Saved};
+use crate::schema::{ActionResult, Choice, CustomAction, Icon, Locale, Record, ResourceMeta, RowCan, Saved};
 use crate::table::{Table, TableSpec};
 
 /// A model the panel lists, creates, edits and deletes.
@@ -69,6 +70,11 @@ pub trait Resource: Send + Sync + 'static {
     ) -> impl Future<Output = laravel::Result<Self::Model>> + Send;
     fn delete(record: Self::Model) -> impl Future<Output = laravel::Result<()>> + Send;
 
+    /// Custom actions shown in the header of the edit and view pages. Default: none.
+    fn header_actions() -> Vec<ResourceAction<Self::Model, Self::User>> {
+        Vec::new()
+    }
+
     /// Count next to the menu item, such as new orders; read on each page load. Default: none.
     fn navigation_badge(user: &Self::User) -> impl Future<Output = laravel::Result<Option<u64>>> + Send {
         let _ = user;
@@ -83,8 +89,14 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     fn meta(&self) -> ResourceMeta;
     /// `TypeId` and name of the model, to find the resource of a relationship's model.
     fn model(&self) -> (TypeId, &'static str);
+    /// `TypeId` and name of the user type, to check custom action closures match the panel's user.
+    fn user_type(&self) -> (TypeId, &'static str);
     fn table(&self) -> TableSpec;
     fn form(&self) -> FormSpec;
+    /// Metadata for every custom action declared on the table or edit/view page header, for `Panel::check`.
+    fn action_checks(&self) -> Vec<ActionCheckInfo>;
+    /// List-page header actions that `user` is allowed to run (`can_run(user)`).
+    fn list_header_actions(&self, user: &U) -> Vec<CustomAction>;
     fn can_view_any(&self, user: &U) -> bool;
     fn can_create(&self, user: &U) -> bool;
     fn navigation_badge<'a>(&'a self, user: &'a U) -> BoxFuture<'a, laravel::Result<Option<u64>>>;
@@ -95,8 +107,12 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
         query: rows::RowsQuery,
     ) -> BoxFuture<'a, laravel::Result<Value>>;
     fn record<'a>(&'a self, panel: &'a Panel<U>, user: &'a U, key: &'a str) -> BoxFuture<'a, laravel::Result<Record>>;
-    /// A record the user may view: what they may do with it, and its title for the edit page.
-    fn viewable<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, laravel::Result<(RowCan, String)>>;
+    /// A record the user may view: what they may do with it, its title for the edit page, and the page header actions allowed for it.
+    fn viewable<'a>(
+        &'a self,
+        user: &'a U,
+        key: &'a str,
+    ) -> BoxFuture<'a, laravel::Result<(RowCan, String, Vec<CustomAction>)>>;
     fn store<'a>(
         &'a self,
         panel: &'a Panel<U>,
@@ -168,12 +184,45 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         (TypeId::of::<R::Model>(), <R::Model as Model>::META.name)
     }
 
+    fn user_type(&self) -> (TypeId, &'static str) {
+        (TypeId::of::<R::User>(), std::any::type_name::<R::User>())
+    }
+
     fn table(&self) -> TableSpec {
         R::table(Table::new()).into_spec()
     }
 
     fn form(&self) -> FormSpec {
         R::form(Form::new()).into_spec()
+    }
+
+    fn action_checks(&self) -> Vec<ActionCheckInfo> {
+        let table = R::table(Table::new()).into_spec();
+        let mut checks = Vec::new();
+        for action in &table.custom_row_actions {
+            checks.push(action.check_info(ActionSlot::Row));
+        }
+        for action in &table.custom_bulk_actions {
+            checks.push(action.check_info(ActionSlot::Bulk));
+        }
+        for action in &table.header_actions {
+            checks.push(action.check_info(ActionSlot::ListHeader));
+        }
+        for action in R::header_actions() {
+            checks.push(action.check_info());
+        }
+        checks
+    }
+
+    fn list_header_actions(&self, user: &R::User) -> Vec<CustomAction> {
+        let table = R::table(Table::new()).into_spec();
+        table
+            .header_actions
+            .iter()
+            .filter_map(|action| action.as_header::<R::User>())
+            .filter(|action| action.can_run(user))
+            .map(|action| action.schema().clone())
+            .collect()
     }
 
     fn can_view_any(&self, user: &R::User) -> bool {
@@ -206,10 +255,20 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         Box::pin(records::record::<R>(panel, user, key))
     }
 
-    fn viewable<'a>(&'a self, user: &'a R::User, key: &'a str) -> BoxFuture<'a, laravel::Result<(RowCan, String)>> {
+    fn viewable<'a>(
+        &'a self,
+        user: &'a R::User,
+        key: &'a str,
+    ) -> BoxFuture<'a, laravel::Result<(RowCan, String, Vec<CustomAction>)>> {
         Box::pin(async move {
             let (model, can) = records::viewable::<R>(user, key).await?;
-            Ok((can, records::title::<R>(&model)?))
+            let title = records::title::<R>(&model)?;
+            let actions = R::header_actions()
+                .into_iter()
+                .filter(|action| action.0.can_run(user, &model))
+                .map(|action| action.schema().clone())
+                .collect();
+            Ok((can, title, actions))
         })
     }
 

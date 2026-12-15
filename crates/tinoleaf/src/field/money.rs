@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use laravel::model::{Column, Model};
 use serde_json::Value;
 
-use super::{FieldBase, FormField, field_options};
+use super::{ActionField, FieldBase, FormField, Untyped, field_options};
 use crate::schema::FieldKind;
 use crate::value::IntegerValue;
 
@@ -33,7 +33,23 @@ impl<M: Model> MoneyInput<M> {
             model: PhantomData,
         }
     }
+}
 
+impl MoneyInput<Untyped> {
+    /// An untyped money field for a custom action dialog: `MoneyInput::make_untyped("refund_amount")`.
+    pub fn make_untyped(name: &'static str) -> Self {
+        Self {
+            base: FieldBase::new(name),
+            currency: "VND".to_owned(),
+            decimals: None,
+            min: Some(0),
+            max: None,
+            model: PhantomData,
+        }
+    }
+}
+
+impl<M> MoneyInput<M> {
     /// ISO 4217 code, such as `USD`. Default `VND`.
     #[must_use]
     pub fn currency(mut self, currency: &str) -> Self {
@@ -80,5 +96,11 @@ impl<M> From<MoneyInput<M>> for FormField<M> {
             max: field.max,
         };
         FormField::new(field.base.spec(kind, None))
+    }
+}
+
+impl<M> From<MoneyInput<M>> for ActionField {
+    fn from(field: MoneyInput<M>) -> Self {
+        FormField::from(field).into()
     }
 }
