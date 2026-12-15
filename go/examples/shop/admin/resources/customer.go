@@ -54,6 +54,7 @@ func Customers() *tinoleaf.Resource[models.Customer, models.User] {
 				Column(tierCol).
 				Filter(tierFilter.Chips()).
 				DefaultSort(&c.Name, tinoleaf.Asc).
+				ViewAction().
 				EditAction().
 				DeleteAction().
 				BulkDeleteAction()
@@ -69,6 +70,27 @@ func Customers() *tinoleaf.Resource[models.Customer, models.User] {
 				Field(tinoleaf.NewTextInput(&c.Email).Label("Email").Email().Required()).
 				Field(tinoleaf.NewTextInput(&c.Phone).Label("Điện thoại").Tel()).
 				Field(tierSelect.Required())
+		},
+		Infolist: func(c *models.Customer) *tinoleaf.Infolist {
+			tierEntry := tinoleaf.NewBadgeEntry(&c.Tier).Label("Hạng")
+			for _, t := range customerTiers {
+				tierEntry.Option(t.value, t.label, t.color)
+			}
+			return tinoleaf.NewInfolist().
+				Columns(2).
+				Section(
+					tinoleaf.NewInfolistSection("Hồ sơ khách hàng").
+						Columns(2).
+						Entry(tinoleaf.NewTextEntry(&c.Name).Label("Tên")).
+						Entry(tinoleaf.NewTextEntry(&c.Email).Label("Email").Copyable()).
+						Entry(tinoleaf.NewTextEntry(&c.Phone).Label("Điện thoại").Mono().Placeholder("Chưa có")).
+						Entry(tierEntry),
+				).
+				Section(
+					tinoleaf.NewInfolistSection("Thời gian").
+						Aside().
+						Entry(tinoleaf.NewDateEntry(&c.CreatedAt).Label("Ngày tạo")),
+				)
 		},
 		Query: func(context.Context, *models.User) *model.Builder[models.Customer] {
 			return model.Query[models.Customer]()

@@ -37,6 +37,13 @@ fn status_choices() -> impl Iterator<Item = (&'static str, &'static str)> {
     STATUSES.iter().map(|(value, label, _)| (*value, *label))
 }
 
+fn status_entry() -> BadgeEntry<Order> {
+    STATUSES.iter().fold(
+        BadgeEntry::make(Order::status).label("Trạng thái"),
+        |entry, (value, label, color)| entry.option(*value, *label, *color),
+    )
+}
+
 impl Resource for OrderResource {
     type Model = Order;
     type User = User;
@@ -84,6 +91,7 @@ impl Resource for OrderResource {
                     .chips(),
             )
             .default_sort(Order::placed_at, SortDirection::Desc)
+            .action(ViewAction)
             .action(EditAction)
             .action(DeleteAction)
             .bulk_action(BulkDeleteAction)
@@ -115,6 +123,32 @@ impl Resource for OrderResource {
                 .field(MoneyInput::make(Order::total).label("Tổng").required()),
         )
     }
+
+    // docs:start order-infolist
+    fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+        infolist
+            .columns(2)
+            .section(
+                InfolistSection::make("Thông tin đơn hàng")
+                    .columns(2)
+                    .entry(TextEntry::make(Order::code).label("Mã đơn").mono().copyable())
+                    .entry(
+                        TextEntry::make(Order::customer_id)
+                            .label("Khách hàng")
+                            .relationship(Customer::name)
+                            .placeholder("Khách vãng lai"),
+                    )
+                    .entry(status_entry())
+                    .entry(DateEntry::make(Order::placed_at).label("Đặt lúc")),
+            )
+            .section(
+                InfolistSection::make("Giá trị đơn")
+                    .aside()
+                    .entry(NumberEntry::make(Order::items_count).label("Số món").suffix("món"))
+                    .entry(MoneyEntry::make(Order::total).label("Tổng cộng")),
+            )
+    }
+    // docs:end
 
     fn query(_user: &User) -> Builder<Order> {
         // Mọi đơn, cho ai qua được OrderPolicy.

@@ -44,6 +44,14 @@ func StatusBadge(o *models.Order) tinoleaf.Column {
 
 // docs:end
 
+func orderStatusEntry(o *models.Order) tinoleaf.Entry {
+	entry := tinoleaf.NewBadgeEntry(&o.Status).Label("Trạng thái")
+	for _, s := range orderStatuses {
+		entry.Option(string(s.value), s.label, s.color)
+	}
+	return entry
+}
+
 func orderQuery(context.Context, *models.User) *model.Builder[models.Order] {
 	return model.Query[models.Order]()
 }
@@ -84,6 +92,7 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 				Column(tinoleaf.NewDateColumn(&o.PlacedAt).Label("Lúc đặt").Sortable()).
 				Filter(statusFilter.Chips()).
 				DefaultSort(&o.PlacedAt, tinoleaf.Desc).
+				ViewAction().
 				EditAction().
 				DeleteAction().
 				BulkDeleteAction()
@@ -114,6 +123,31 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 						Field(tinoleaf.NewMoneyInput(&o.Total).Label("Tổng").Required()),
 				)
 		},
+		// docs:start order-infolist
+		Infolist: func(o *models.Order) *tinoleaf.Infolist {
+			return tinoleaf.NewInfolist().
+				Columns(2).
+				Section(
+					tinoleaf.NewInfolistSection("Thông tin đơn hàng").
+						Columns(2).
+						Entry(tinoleaf.NewTextEntry(&o.Code).Label("Mã đơn").Mono().Copyable()).
+						Entry(
+							tinoleaf.NewTextEntry(&o.CustomerID).
+								Label("Khách hàng").
+								Relationship(func(c *models.Customer) *string { return &c.Name }).
+								Placeholder("Khách vãng lai"),
+						).
+						Entry(orderStatusEntry(o)).
+						Entry(tinoleaf.NewDateEntry(&o.PlacedAt).Label("Đặt lúc")),
+				).
+				Section(
+					tinoleaf.NewInfolistSection("Giá trị đơn").
+						Aside().
+						Entry(tinoleaf.NewNumberEntry(&o.ItemsCount).Label("Số món").Suffix("món")).
+						Entry(tinoleaf.NewMoneyEntry(&o.Total).Label("Tổng cộng")),
+				)
+		},
+		// docs:end
 		Query:      orderQuery,
 		CanViewAny: policies.OrderViewAny,
 		CanView:    policies.OrderView,

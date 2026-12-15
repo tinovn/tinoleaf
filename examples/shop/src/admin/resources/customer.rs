@@ -66,6 +66,7 @@ impl Resource for CustomerResource {
                     .chips(),
             )
             .default_sort(Customer::name, SortDirection::Asc)
+            .action(ViewAction)
             .action(EditAction)
             .action(DeleteAction)
             .bulk_action(BulkDeleteAction)
@@ -81,6 +82,33 @@ impl Resource for CustomerResource {
                     .label("Hạng")
                     .options(tier_choices())
                     .required(),
+            )
+    }
+
+    fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
+        let tier = TIERS.iter().fold(
+            BadgeEntry::make(Customer::tier).label("Hạng"),
+            |entry, (value, label, color)| entry.option(*value, *label, *color),
+        );
+        infolist
+            .columns(2)
+            .section(
+                InfolistSection::make("Hồ sơ khách hàng")
+                    .columns(2)
+                    .entry(TextEntry::make(Customer::name).label("Tên"))
+                    .entry(TextEntry::make(Customer::email).label("Email").copyable())
+                    .entry(
+                        TextEntry::make(Customer::phone)
+                            .label("Điện thoại")
+                            .mono()
+                            .placeholder("Chưa có"),
+                    )
+                    .entry(tier),
+            )
+            .section(
+                InfolistSection::make("Thời gian")
+                    .aside()
+                    .entry(DateEntry::make(Customer::created_at).label("Ngày tạo")),
             )
     }
 
