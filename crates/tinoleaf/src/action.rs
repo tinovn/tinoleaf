@@ -608,8 +608,7 @@ pub(crate) fn resolve_resource_action<R: crate::resource::Resource>(
     None
 }
 
-/// Returns the dialog field specs of a custom action on `R`, for `_options/{resource}/{field}?action=` and `check_relations`.
-#[allow(dead_code)] // Used by the action options endpoint and relationship checks.
+/// Returns the dialog field specs of a custom action on `R`, for `_options/{resource}/{field}?action=` and validation labels.
 pub(crate) fn resource_action_fields<R: crate::resource::Resource>(name: &str) -> Option<Vec<FieldSpec>> {
     match resolve_resource_action::<R>(name)? {
         ResolvedAction::Record(action) => Some(action.fields().to_vec()),

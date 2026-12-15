@@ -24,6 +24,7 @@ mod resource;
 pub mod schema;
 mod search;
 mod table;
+mod validation_text;
 pub mod value;
 mod widget;
 

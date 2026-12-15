@@ -15,12 +15,25 @@ mod support;
 pub(crate) mod trash;
 mod widgets;
 
-use laravel::auth::Authenticatable;
-use laravel::container::Registrar;
+use laravel::auth::{Auth, Authenticatable};
+use laravel::container::{Inject, Registrar};
+use laravel::http::Request;
+use laravel::routing::Params;
 use serde::Serialize;
 
+use crate::panel::Panel;
+use crate::validation_text::translate_error;
 use access::PanelAccess;
 use headers::SecurityHeaders;
+
+fn translate_result<U: Send + Sync + 'static, T>(
+    panel: &Panel<U>,
+    resource: Option<&str>,
+    action: Option<&str>,
+    result: laravel::Result<T>,
+) -> laravel::Result<T> {
+    result.map_err(|error| translate_error(panel, resource, action, error))
+}
 
 pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, path: String) {
     // In the `web` group (outermost there), for the errors of the session, CSRF and auth layers, and in
@@ -36,16 +49,85 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, path
             route.post("/_logout", auth::logout::<U>);
             route.middleware(PanelAccess::<U>::new()).group(|route| {
                 route.get("/_me", auth::me::<U>);
-                route.get("/_schema", schema_page::show::<U>);
-                route.get("/_rows/{resource}", rows::show::<U>);
-                route.post("/_records/{resource}", records::create::<U>);
-                route.get("/_records/{resource}/{key}", records::show::<U>);
-                route.get("/_infolist/{resource}/{key}", infolist::show::<U>);
-                route.patch("/_records/{resource}/{key}", records::edit::<U>);
-                route.delete("/_records/{resource}/{key}", records::delete::<U>);
-                route.post("/_action/{resource}/{action}", actions::run::<U>);
-                route.get("/_options/{resource}/{name}", options::show::<U>);
-                route.get("/_widgets/{id}", widgets::show::<U>);
+                // Every panel data route translates framework `422` messages via `translate_result`.
+                route.get(
+                    "/_schema",
+                    |auth: Auth<U>, panel: Inject<Panel<U>>, request: Request| async move {
+                        let result = schema_page::show(auth, panel.clone(), request).await;
+                        translate_result(&panel, None, None, result)
+                    },
+                );
+                route.get(
+                    "/_rows/{resource}",
+                    |auth: Auth<U>, panel: Inject<Panel<U>>, params: Params<String>, request: Request| async move {
+                        let slug = params.0.clone();
+                        let result = rows::show(auth, panel.clone(), params, request).await;
+                        translate_result(&panel, Some(&slug), None, result)
+                    },
+                );
+                route.post(
+                    "/_records/{resource}",
+                    |auth: Auth<U>, panel: Inject<Panel<U>>, params: Params<String>, request: Request| async move {
+                        let slug = params.0.clone();
+                        let result = records::create(auth, panel.clone(), params, request).await;
+                        translate_result(&panel, Some(&slug), None, result)
+                    },
+                );
+                route.get(
+                    "/_records/{resource}/{key}",
+                    |auth: Auth<U>, panel: Inject<Panel<U>>, params: Params<(String, String)>| async move {
+                        let slug = params.0.0.clone();
+                        let result = records::show(auth, panel.clone(), params).await;
+                        translate_result(&panel, Some(&slug), None, result)
+                    },
+                );
+                route.get(
+                    "/_infolist/{resource}/{key}",
+                    |auth: Auth<U>, panel: Inject<Panel<U>>, params: Params<(String, String)>| async move {
+                        let slug = params.0.0.clone();
+                        let result = infolist::show(auth, panel.clone(), params).await;
+                        translate_result(&panel, Some(&slug), None, result)
+                    },
+                );
+                route.patch(
+                    "/_records/{resource}/{key}",
+                    |auth: Auth<U>, panel: Inject<Panel<U>>, params: Params<(String, String)>, request: Request| async move {
+                        let slug = params.0.0.clone();
+                        let result = records::edit(auth, panel.clone(), params, request).await;
+                        translate_result(&panel, Some(&slug), None, result)
+                    },
+                );
+                route.delete(
+                    "/_records/{resource}/{key}",
+                    |auth: Auth<U>, panel: Inject<Panel<U>>, params: Params<(String, String)>| async move {
+                        let slug = params.0.0.clone();
+                        let result = records::delete(auth, panel.clone(), params).await;
+                        translate_result(&panel, Some(&slug), None, result)
+                    },
+                );
+                route.post(
+                    "/_action/{resource}/{action}",
+                    |auth: Auth<U>, panel: Inject<Panel<U>>, params: Params<(String, String)>, request: Request| async move {
+                        let (slug, action) = params.0.clone();
+                        let result = actions::run(auth, panel.clone(), params, request).await;
+                        translate_result(&panel, Some(&slug), Some(&action), result)
+                    },
+                );
+                route.get(
+                    "/_options/{resource}/{name}",
+                    |auth: Auth<U>, panel: Inject<Panel<U>>, params: Params<(String, String)>, request: Request| async move {
+                        let slug = params.0.0.clone();
+                        let result = options::show(auth, panel.clone(), params, request).await;
+                        translate_result(&panel, Some(&slug), None, result)
+                    },
+                );
+                route.get(
+                    "/_widgets/{id}",
+                    |auth: Auth<U>, panel: Inject<Panel<U>>, params: Params<String>, request: Request| async move {
+                        let result = widgets::show(auth, panel.clone(), params, request).await;
+                        translate_result(&panel, None, None, result)
+                    },
+                );
             });
             route.get("/", shell::show::<U>);
             route.get("/{*rest}", shell::show::<U>);
