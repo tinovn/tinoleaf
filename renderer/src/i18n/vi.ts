@@ -150,6 +150,32 @@ export const vi = {
   // Widget biểu đồ
   chartRangeLabel: "Khoảng thời gian",
   chartEmptyText: "Chưa có số liệu trong khoảng thời gian này.",
+  // Quản lý bản ghi liên quan (Relation Managers)
+  relationsTabsLabel: "Bản ghi liên quan",
+  relationAttach: (singular: string) => `Thêm ${singular}`,
+  relationEditTitle: (singular: string) => `Sửa ${singular}`,
+  relationAttachLabel: (singular: string) => `Chọn ${singular}`,
+  relationAttachPlaceholder: (singular: string) => `Tìm ${singular}…`,
+  relationAttachRequired: (singular: string) => `Vui lòng chọn ${singular} cần thêm.`,
+  relationAttachConfirm: "Thêm",
+  relationAttachEmpty: "Không tìm thấy bản ghi phù hợp hoặc tất cả đã được gắn.",
+  relationAttachFailed: "Chưa thêm được",
+  relationAttachForbidden: "Tài khoản của bạn không được thêm liên kết này.",
+  relationAttachOptionsFailed: "Không tải được danh sách chọn.",
+  relationDetach: "Gỡ",
+  relationDetachSelected: "Gỡ đã chọn",
+  relationDetachTitle: (singular: string) => `Gỡ ${singular}?`,
+  relationDetachOneText: (name: string) => `Gỡ "${name}" khỏi bản ghi hiện tại? Bản ghi gốc không bị xoá.`,
+  relationDetachManyTitle: (count: string, singular: string) => `Gỡ ${count} ${singular}?`,
+  relationDetachManyText: "Các bản ghi đã chọn sẽ được gỡ khỏi liên kết hiện tại. Bản ghi gốc không bị xoá.",
+  relationDetachFailed: "Chưa gỡ được",
+  relationDetachForbidden: "Tài khoản của bạn không được gỡ liên kết này.",
+  relationEmptyTitle: (plural: string) => `Chưa có ${plural}`,
+  relationEmptyHasManyText: (singular: string) => `Tạo ${singular} mới để gắn với bản ghi này.`,
+  relationEmptyBelongsToManyText: (singular: string) => `Thêm ${singular} có sẵn vào bản ghi này.`,
+  relationEmptyReadOnlyText: "Chưa có bản ghi liên quan nào.",
+  relationSearchPlaceholder: (label: string) => `Tìm ${label}…`,
+  relationEditLoadFailed: "Không tải được dữ liệu bản ghi để sửa.",
 };
 
 export type Text = typeof vi;
