@@ -50,8 +50,8 @@ func TestTheTopbarSearchOpensOrdersProductsAndCustomers(t *testing.T) {
 	if hits := search("dh-24017"); len(hits) != 1 || hits[0] != want {
 		t.Errorf("order hits %+v", hits)
 	}
-	// Products have no view page: a hit opens the edit page.
-	if hits := search("bk-0142"); len(hits) != 1 || hits[0].Href != "/admin/products/"+id(strawberry.ID)+"/edit" {
+	// Products declare an infolist view page: a hit opens the view page.
+	if hits := search("bk-0142"); len(hits) != 1 || hits[0].Href != "/admin/products/"+id(strawberry.ID) {
 		t.Errorf("product hits %+v", hits)
 	}
 	if hits := search("kim%20ngan"); len(hits) != 1 || hits[0].Href != "/admin/customers/"+id(ngan.ID) || hits[0].Subtitle != "ngan@example.vn" {

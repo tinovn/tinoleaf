@@ -29,6 +29,7 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 		// docs:start product-table
 		Table: func(p *models.Product) *tinoleaf.Table {
 			return tinoleaf.NewTable().
+				Column(tinoleaf.NewImageColumn(&p.ImagePath).Label("Ảnh")).
 				Column(
 					tinoleaf.NewTextColumn(&p.Name).
 						Label("Sản phẩm").
@@ -69,6 +70,7 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 						FalseLabel("Đang ẩn"),
 				).
 				DefaultSort(&p.Name, tinoleaf.Asc).
+				ViewAction().
 				EditAction().
 				DeleteAction().
 				RestoreAction().
@@ -120,6 +122,14 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 												Hint("Giá gạch ngang, để trống nếu không giảm giá."),
 										).
 										Field(tinoleaf.NewNumberInput(&p.Stock).Label("Tồn kho").Min(0).Suffix("cái")),
+								).
+								Field(
+									tinoleaf.NewFileUpload(&p.ImagePath).
+										Label("Ảnh sản phẩm").
+										Image().
+										Directory("products").
+										MaxKB(1024).
+										ColumnSpanFull(),
 								),
 						),
 					tinoleaf.NewTab("mo-ta", "Mô tả & Tuỳ chọn").
@@ -167,6 +177,41 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 				)
 		},
 		// docs:end
+		Infolist: func(p *models.Product) *tinoleaf.Infolist {
+			return tinoleaf.NewInfolist().
+				Columns(2).
+				Section(
+					tinoleaf.NewInfolistSection("Thông tin sản phẩm").
+						Columns(2).
+						Entry(tinoleaf.NewImageEntry(&p.ImagePath).Label("Ảnh sản phẩm").ColumnSpanFull()).
+						Entry(tinoleaf.NewTextEntry(&p.Name).Label("Tên")).
+						Entry(tinoleaf.NewTextEntry(&p.SKU).Label("SKU").Mono().Copyable()).
+						Entry(
+							tinoleaf.NewTextEntry(&p.CategoryID).
+								Label("Danh mục").
+								Relationship(func(c *models.Category) *string { return &c.Name }),
+						).
+						Entry(
+							tinoleaf.NewTextEntry(&p.Description).
+								Label("Mô tả").
+								Placeholder("Chưa có mô tả").
+								ColumnSpanFull(),
+						),
+				).
+				Section(
+					tinoleaf.NewInfolistSection("Giá & hiển thị").
+						Aside().
+						Entry(tinoleaf.NewMoneyEntry(&p.Price).Label("Giá bán")).
+						Entry(tinoleaf.NewMoneyEntry(&p.ComparePrice).Label("Giá so sánh")).
+						Entry(tinoleaf.NewNumberEntry(&p.Stock).Label("Tồn kho").Suffix("cái")).
+						Entry(
+							tinoleaf.NewBooleanEntry(&p.IsVisible).
+								Label("Trên cửa hàng").
+								TrueLabel("Đang hiện").
+								FalseLabel("Đang ẩn"),
+						),
+				)
+		},
 		GlobalSearchColumns:  func(p *models.Product) []any { return []any{&p.Name, &p.SKU} },
 		GlobalSearchSubtitle: func(p *models.Product) string { return "Mã " + p.SKU },
 		// docs:start product-access
@@ -218,6 +263,7 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 				ComparePrice: in.ComparePrice,
 				Stock:        stock,
 				IsVisible:    isVisible,
+				ImagePath:    in.ImagePath,
 				Description:  in.Description,
 				Options:      db.NewJSON(options),
 				Allergens:    db.NewJSON(allergens),
@@ -235,6 +281,7 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 				"compare_price": in.ComparePrice,
 				"stock":         in.Stock,
 				"is_visible":    in.IsVisible,
+				"image_path":    in.ImagePath,
 				"description":   in.Description,
 			}
 			if v, ok := in.Options.Get(); ok {
@@ -264,6 +311,7 @@ type ProductCreateInput struct {
 	ComparePrice *int64                         `json:"compare_price"`
 	Stock        validation.Sometimes[int32]    `json:"stock"`
 	IsVisible    validation.Sometimes[bool]     `json:"is_visible"`
+	ImagePath    *string                        `json:"image_path"`
 	Description  *string                        `json:"description"`
 	Options      validation.Sometimes[[]string] `json:"options"`
 	Allergens    validation.Sometimes[[]string] `json:"allergens"`
@@ -280,6 +328,7 @@ func (f *ProductCreateInput) Rules() validation.Rules {
 		rule.Field(&f.SKU, rule.Required, rule.Max(255), model.Unique[models.Product]()),
 		rule.Field(&f.Price, rule.Required, rule.Min(0)),
 		rule.Field(&f.ComparePrice, rule.Min(0)),
+		rule.Field(&f.ImagePath, rule.Max(512)),
 		rule.Field(&f.Description, rule.Max(10_000)),
 		rule.Field(&f.Options, rule.Max(6), rule.Each(rule.Required, rule.Max(32))),
 		rule.Field(&f.Allergens, rule.Max(5), rule.Each(rule.In("milk", "egg", "nut", "gluten"))),
@@ -301,6 +350,7 @@ type ProductUpdateInput struct {
 	ComparePrice validation.Sometimes[*int64]   `json:"compare_price"`
 	Stock        validation.Sometimes[int32]    `json:"stock"`
 	IsVisible    validation.Sometimes[bool]     `json:"is_visible"`
+	ImagePath    validation.Sometimes[*string]  `json:"image_path"`
 	Description  validation.Sometimes[*string]  `json:"description"`
 	Options      validation.Sometimes[[]string] `json:"options"`
 	Allergens    validation.Sometimes[[]string] `json:"allergens"`
@@ -317,6 +367,7 @@ func (f *ProductUpdateInput) Rules(r *web.Request) (validation.Rules, error) {
 		rule.Field(&f.SKU, rule.Required, rule.Max(255), model.Unique[models.Product]().Ignore(routeKey(r))),
 		rule.Field(&f.Price, rule.Required, rule.Min(0)),
 		rule.Field(&f.ComparePrice, rule.Min(0)),
+		rule.Field(&f.ImagePath, rule.Max(512)),
 		rule.Field(&f.Description, rule.Max(10_000)),
 		rule.Field(&f.Options, rule.Max(6), rule.Each(rule.Required, rule.Max(32))),
 		rule.Field(&f.Allergens, rule.Max(5), rule.Each(rule.In("milk", "egg", "nut", "gluten"))),

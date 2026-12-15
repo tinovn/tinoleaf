@@ -15,4 +15,6 @@ var All = []db.Migration{
 	{Name: "2026_12_15_000001_add_product_multi_fields", Run: addProductMultiFields},
 	{Name: "2026_12_16_000001_add_deleted_at_to_products", Run: addDeletedAtToProducts},
 	{Name: "2026_12_17_000001_create_tags_table", Run: createTagsTable},
+	{Name: "2026_12_18_000001_add_image_path_to_products", Run: addImagePathToProducts},
+	{Name: "2026_12_18_000002_create_tinoleaf_notifications_table", Run: createTinoleafNotificationsTable},
 }

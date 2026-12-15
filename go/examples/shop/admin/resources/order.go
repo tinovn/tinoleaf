@@ -3,6 +3,8 @@ package resources
 import (
 	"context"
 	"fmt"
+	"log/slog"
+	"strings"
 	"time"
 
 	"go.laravel.com/auth"
@@ -17,6 +19,7 @@ import (
 
 	"github.com/tinovn/tinoleaf/go/examples/shop/models"
 	"github.com/tinovn/tinoleaf/go/examples/shop/policies"
+	"github.com/tinovn/tinoleaf/go/examples/shop/services"
 )
 
 type orderStatusOption struct {
@@ -73,6 +76,24 @@ func (f *CancelOrderInput) Rules() validation.Rules {
 	)
 }
 
+func orderViewHref(ctx context.Context, id int64) string {
+	return fmt.Sprintf("%s/orders/%d", services.AdminPathOf(ctx), id)
+}
+
+// notifyAdmins sends a panel notification to every admin user, logging failures without failing the action.
+func notifyAdmins(ctx context.Context, notification *tinoleaf.PanelNotification) {
+	admins, err := model.Query[models.User]().WhereEq("is_admin", true).Get(ctx)
+	if err != nil {
+		slog.WarnContext(ctx, "shop: không tải được danh sách quản trị viên để gửi thông báo", "error", err)
+		return
+	}
+	for _, admin := range admins {
+		if err := notification.Send(ctx, "admin", admin); err != nil {
+			slog.WarnContext(ctx, "shop: không gửi được thông báo đơn hàng", "user_id", admin.ID, "error", err)
+		}
+	}
+}
+
 func confirmOrderAction() *tinoleaf.Action[models.Order, models.User] {
 	return tinoleaf.NewAction[models.Order, models.User]("confirm-order", "Xác nhận & giao").
 		Icon(schema.IconCheck).
@@ -90,6 +111,13 @@ func confirmOrderAction() *tinoleaf.Action[models.Order, models.User] {
 			if err := model.Update(ctx, o, db.Values{"status": models.OrderStatusShip}); err != nil {
 				return tinoleaf.ActionOutcome{}, err
 			}
+			notifyAdmins(
+				ctx,
+				tinoleaf.NewPanelNotification(
+					schema.NotificationSuccess,
+					fmt.Sprintf("Đơn #%s đã chuyển sang Đang giao", o.Code),
+				).Href(orderViewHref(ctx, o.ID)),
+			)
 			return tinoleaf.ActionSuccess(fmt.Sprintf("Đã xác nhận đơn #%s", o.Code)), nil
 		})
 }
@@ -116,10 +144,16 @@ func cancelOrderAction() *tinoleaf.InputAction[CancelOrderInput, models.Order, m
 			}
 		}).
 		Handle(func(ctx tinoleaf.ActionContext[models.User], o *models.Order, in CancelOrderInput) (tinoleaf.ActionOutcome, error) {
-			_ = in.Reason
 			if err := model.Update(ctx, o, db.Values{"status": models.OrderStatusCancel}); err != nil {
 				return tinoleaf.ActionOutcome{}, err
 			}
+			notifyAdmins(
+				ctx,
+				tinoleaf.NewPanelNotification(
+					schema.NotificationWarning,
+					fmt.Sprintf("Đơn #%s đã huỷ", o.Code),
+				).Body(strings.TrimSpace(in.Reason)).Href(orderViewHref(ctx, o.ID)),
+			)
 			outcome := tinoleaf.ActionWarning(fmt.Sprintf("Đã huỷ đơn #%s", o.Code))
 			if in.Restock {
 				outcome = outcome.WithBody("Đã ghi nhận hoàn tồn kho cho đơn hàng.")
