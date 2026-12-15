@@ -10,6 +10,7 @@ pub(crate) mod options;
 pub(crate) mod records;
 pub(crate) mod rows;
 mod schema_page;
+pub(crate) mod search;
 mod shell;
 pub(crate) mod support;
 pub(crate) mod trash;
@@ -128,6 +129,8 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, path
                         translate_result(&panel, None, None, result)
                     },
                 );
+                // Its only `422` is Tinoleaf's own message for a long `q`: nothing to translate.
+                route.get("/_search", search::show::<U>);
             });
             route.get("/", shell::show::<U>);
             route.get("/{*rest}", shell::show::<U>);

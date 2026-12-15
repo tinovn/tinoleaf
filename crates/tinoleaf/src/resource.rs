@@ -19,11 +19,12 @@ use crate::action::{ActionCheckInfo, ActionSlot, ResourceAction};
 use crate::column::Relation;
 use crate::field::FieldSpec;
 use crate::form::{Form, FormSpec};
-use crate::http::{actions, options, records, rows, trash};
+use crate::http::{actions, options, records, rows, search, trash};
 use crate::infolist::{Infolist, InfolistSpec};
 use crate::panel::Panel;
 use crate::schema::{
-    ActionResult, Choice, CustomAction, Icon, InfolistRecord, Locale, Record, ResourceMeta, RowCan, Saved,
+    ActionResult, Choice, CustomAction, GlobalSearchHit, Icon, InfolistRecord, Locale, Record, ResourceMeta, RowCan,
+    Saved,
 };
 use crate::table::{Table, TableSpec};
 
@@ -220,6 +221,12 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
         title: &'static str,
         q: &'a str,
     ) -> BoxFuture<'a, laravel::Result<Vec<Choice>>>;
+    fn global_search<'a>(
+        &'a self,
+        path: &'a str,
+        user: &'a U,
+        q: &'a str,
+    ) -> BoxFuture<'a, laravel::Result<Vec<GlobalSearchHit>>>;
 }
 
 pub(crate) type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -456,5 +463,14 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         q: &'a str,
     ) -> BoxFuture<'a, laravel::Result<Vec<Choice>>> {
         Box::pin(options::choices::<R>(user, title, q))
+    }
+
+    fn global_search<'a>(
+        &'a self,
+        path: &'a str,
+        user: &'a R::User,
+        q: &'a str,
+    ) -> BoxFuture<'a, laravel::Result<Vec<GlobalSearchHit>>> {
+        Box::pin(search::hits::<R>(path, user, q))
     }
 }

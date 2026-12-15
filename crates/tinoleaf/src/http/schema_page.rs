@@ -8,7 +8,9 @@ use laravel::http::{Json, Request};
 use super::support::{forbidden, not_found};
 use crate::i18n::Text;
 use crate::panel::Panel;
-use crate::schema::{BulkAction, Can, Icon, NavGroup, NavItem, Page, PageKind, PageMeta, RowAction};
+use crate::schema::{
+    BulkAction, Can, GlobalSearchConfig, Icon, NavGroup, NavItem, Page, PageKind, PageMeta, RowAction,
+};
 
 #[laravel::query]
 pub(crate) struct PageQuery {
@@ -126,6 +128,7 @@ pub(crate) async fn show<U: Authenticatable>(
                 actions,
             );
             page.page.trashed = row.trashed;
+            page.global_search = global_search(&panel, &user);
             return Ok(Json(page));
         }
         [slug, key, "edit"] => {
@@ -172,8 +175,18 @@ pub(crate) async fn show<U: Authenticatable>(
             _ => Vec::new(),
         },
         relations: Vec::new(),
-        global_search: None,
+        global_search: global_search(&panel, &user),
     }))
+}
+
+/// The search bar, when at least one resource the user may list is searched panel-wide.
+pub(crate) fn global_search<U: Authenticatable>(panel: &Panel<U>, user: &U) -> Option<GlobalSearchConfig> {
+    panel
+        .resources()
+        .any(|resource| !resource.globally_searchable_columns().is_empty() && resource.can_view_any(user))
+        .then(|| GlobalSearchConfig {
+            placeholder: panel.global_search_placeholder_text().map(str::to_owned),
+        })
 }
 
 /// The dashboard, then each group with the resources the user may list; a group with none is left out.
