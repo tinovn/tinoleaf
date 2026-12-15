@@ -29,7 +29,7 @@ tinoleaf.NewTable().
 
 - **From the list table:** when the table declares `ViewAction` and a row has `_can.view == true`, clicking the row or choosing **View** in the row menu navigates to `{path}/{slug}/{key}`. If `_can.view` is `false`, clicking the row falls back to the edit page when `_can.update == true`.
 - **On the view page:** the header displays breadcrumbs, the record title, any custom header actions, a **Delete** button (only when `can.delete == true`), and a primary **Edit** button linking to `{path}/{slug}/{key}/edit` (only when `can.update == true`).
-- **Strictly read-only:** the view page never renders `<input>`, `<textarea>`, `<select>`, or a save bar.
+- **Strictly read-only:** the view page never renders `<input>`, `<textarea>`, `<select>`, or a save bar. When the resource sets `Resource.Relations`, related-records tables appear below `Infolist` in read-only mode unless a relation opts in with `.AllowOnView()`.
 
 ## Strict projection and authorization {#projection-and-authorization}
 
@@ -45,6 +45,7 @@ The view page reads schema and data through two dedicated JSON endpoints:
 3. **Default-deny responses:** missing `CanViewAny` or `CanView` answers `403`; keys outside `Query(ctx, user)` or resources without an `Infolist` answer `404`.
 
 :::cards
+- resources/relation-managers | Relation managers | Display `NewHasMany` and `NewBelongsToMany` records below the view page.
 - infolists | Infolists | Organize `NewInfolistSection`, `.Aside()` cards, and all six read-only entry types.
 - resources/authorization | Authorization | Coordinate `CanViewAny`, `CanView`, `CanUpdate`, and `CanDelete`.
 :::

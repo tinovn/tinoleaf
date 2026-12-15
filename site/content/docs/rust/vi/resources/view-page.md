@@ -29,7 +29,7 @@ Table::new()
 
 - **Từ bảng danh sách:** khi bảng có `ViewAction` và dòng có `_can.view == true`, bấm vào dòng hoặc chọn **Xem** trong menu dòng sẽ mở `{path}/{slug}/{key}`. Nếu `_can.view` là `false`, bấm dòng tự động rơi về trang sửa khi `_can.update == true`.
 - **Trên trang xem:** thanh đầu trang hiện đường dẫn breadcrumb, tiêu đề bản ghi, các thao tác tuỳ biến (nếu có), nút **Xoá** (chỉ khi `can.delete == true`) và nút **Sửa** dẫn tới `{path}/{slug}/{key}/edit` (chỉ khi `can.update == true`).
-- **Hoàn toàn chỉ đọc:** trang xem không bao giờ vẽ `<input>`, `<textarea>`, `<select>` hay thanh lưu biểu mẫu.
+- **Hoàn toàn chỉ đọc:** trang xem không bao giờ vẽ `<input>`, `<textarea>`, `<select>` hay thanh lưu biểu mẫu. Nếu resource khai báo `Resource::relations()`, danh sách bản ghi liên quan hiện ngay dưới `Infolist` ở chế độ chỉ đọc (chỉ bật nút ghi khi relation gọi `.allow_on_view()`).
 
 ## Chiếu dữ liệu chặt chẽ và kiểm quyền {#chieu-du-lieu-va-quyen}
 
@@ -45,6 +45,7 @@ Trang xem dùng hai endpoint JSON riêng biệt để tách bố cục khỏi d�
 3. **Mặc định từ chối:** thiếu `can_view_any` hoặc `can_view` trả `403`; bản ghi nằm ngoài `query(user)` hoặc resource không có `infolist` trả `404`.
 
 :::cards
+- resources/relation-managers | Quản lý bản ghi liên quan | Hiển thị bản ghi `has_many` và `belongs_to_many` ngay bên dưới trang xem.
 - infolists | Infolist | Tổ chức khối `InfolistSection`, cột phụ `.aside()` và sáu loại mục hiển thị chỉ đọc.
 - resources/authorization | Phân quyền resource | Cách phối hợp `can_view_any`, `can_view`, `can_update` và `can_delete`.
 :::

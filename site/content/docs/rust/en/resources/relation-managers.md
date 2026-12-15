@@ -1,0 +1,109 @@
+---
+title: Relation managers
+navTitle: Relation managers
+description: Declare RelationManager::has_many and belongs_to_many on Rust resources, rendered below edit and view pages outside the parent form so unsaved edits stay intact.
+order: 33.8
+---
+
+Relation managers (`RelationManager`) display related child records directly below a resource's **Edit** page (`{path}/{slug}/{key}/edit`) and **View** page (`{path}/{slug}/{key}`), allowing operators to search, paginate, create, edit, delete, attach, or detach linked records without leaving the parent record.
+
+:::showcase relation-manager
+
+## Declaring `has_many` and `belongs_to_many` on a `Resource` {#declaring}
+
+Override `Resource::relations()` on the parent resource. Each entry converts into `RelationManager<Self::Model, Self::User>` with `.into()` (matching `ResourceAction`):
+
+- **`RelationManager::has_many::<ChildResource>(name, fk_column)`:** manages child records whose foreign key points to the parent record (for example, orders of a customer or products inside a category). Supports `.table(..)` and `.form(..)` for inline modal create and edit.
+- **`RelationManager::belongs_to_many::<ChildResource, _>(name, relation_fn, title_column)`:** manages records linked through a pivot table (for example, tags on a product). Uses the **Attach** modal (`_attach-options` + `_attach`) and single or bulk **Detach** (`_detach`) without deleting the underlying records.
+
+```rust check="RelationManager,has_many,belongs_to_many,title,icon,table,form,allow_on_view,Table,Form,Section,TextColumn,MoneyColumn,BadgeColumn,DateColumn,TextInput,MoneyInput,ViewAction,EditAction,DeleteAction,Icon,Color,SortDirection,make,label,mono,searchable,sortable,option,action,default_sort,columns,section,field,required"
+fn relations() -> Vec<RelationManager<Self::Model, Self::User>> {
+    vec![
+        RelationManager::has_many::<OrderResource>("orders", Order::customer_id)
+            .title("Customer orders")
+            .icon(Icon::Clipboard)
+            .table(|t| {
+                t.column(TextColumn::make(Order::code).label("Order code").mono().searchable().sortable())
+                    .column(MoneyColumn::make(Order::total).label("Total").sortable())
+                    .column(
+                        BadgeColumn::make(Order::status)
+                            .label("Status")
+                            .option("new", "Pending", Color::Warning)
+                            .option("paid", "Paid", Color::Success)
+                            .option("cancel", "Cancelled", Color::Danger),
+                    )
+                    .column(DateColumn::make(Order::placed_at).label("Placed at").sortable())
+                    .action(ViewAction)
+                    .action(EditAction)
+                    .action(DeleteAction)
+                    .default_sort(Order::placed_at, SortDirection::Desc)
+            })
+            .form(|f| {
+                // Do not include Order::customer_id here: the server binds it to the parent record.
+                f.columns(2).section(
+                    Section::make("Order details")
+                        .field(TextInput::make(Order::code).label("Order code").required().mono())
+                        .field(MoneyInput::make(Order::total).label("Total").required()),
+                )
+            })
+            .into(),
+    ]
+}
+```
+
+For many-to-many links (`belongs_to_many`), pass the parent model's relation method and the child column used to search attach options:
+
+```rust check="RelationManager,belongs_to_many,title,allow_on_view"
+fn relations() -> Vec<RelationManager<Self::Model, Self::User>> {
+    vec![
+        RelationManager::belongs_to_many::<TagResource, _>("tags", Product::tags, Tag::name)
+            .title("Product tags")
+            .allow_on_view()
+            .into(),
+    ]
+}
+```
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `.title(..)` | `ChildResource::plural_label()` | Card heading or tab label |
+| `.icon(..)` | `ChildResource::ICON` | Two-layer icon shown beside the heading |
+| `.table(\|t\| ..)` | `ChildResource::table(..)` | Custom columns, filters, actions, and default sort |
+| `.form(\|f\| ..)` | `None` | Modal create/edit form for `has_many` |
+| `.allow_on_view()` | `false` (read-only) | Keeps write buttons (`create`, `attach`, `detach`) enabled on the view page |
+
+## Startup validation (`Panel::check`) {#startup-validation}
+
+`Panel::check` validates every relation manager at application boot:
+
+1. **Child resource must be registered in the same `Panel`:** omitting `.resource::<ChildResource>()` stops startup with fix guidance so the child resource's `query(user)` and policies always guard related rows.
+2. **Relation name must be a unique slug on the parent:** lowercase letters, digits, and `-`; duplicate names on the same parent resource fail boot.
+3. **Parent foreign key forbidden in `has_many` forms:** including `Order::customer_id` in `.form(..)` is rejected at startup because the server binds the foreign key directly from the parent route key, preventing cross-parent reassignment.
+
+## HTTP contract and parent-before-child authorization {#http-contract}
+
+Every route under `{path}/_relations/{resource}/{key}/{relation}/...` authorizes **parent first, child second**: `ParentResource::can_view_any`, loading the parent through `ParentResource::query(user)` (`404` outside scope), `ParentResource::can_view(parent)`, then `ChildResource::can_view_any` intersected with `ChildResource::query(user)`:
+
+| Endpoint | Additional policy | Response |
+| --- | --- | --- |
+| `GET _relations/{res}/{key}/{rel}/_rows` | Parent `can_view` + child `can_view_any` | `200 Rows` (local search, sort, `10/25/50` pagination) |
+| `POST _relations/{res}/{key}/{rel}/_records` | Parent `can_update` + child `can_create` (`has_many`) | `201 Saved` |
+| `PATCH _relations/{res}/{key}/{rel}/_records/{child_key}` | Parent `can_update` + child belongs to parent + child `can_update` | `200 Saved` |
+| `DELETE _relations/{res}/{key}/{rel}/_records/{child_key}` | Parent `can_update` + child belongs to parent + child `can_delete` | `204` |
+| `GET _relations/{res}/{key}/{rel}/_attach-options?q=` | Parent `can_update` + child `can_view_any` (`belongs_to_many`) | `200 Options` (excludes attached rows) |
+| `POST _relations/{res}/{key}/{rel}/_attach` | Parent `can_update` + child inside `Child::query(user)` | `200 ActionResult` |
+| `POST _relations/{res}/{key}/{rel}/_detach` | Parent `can_update` (`belongs_to_many`, 1–100 keys) | `200 ActionResult` |
+
+> [!NOTE]
+> On the **View** page (`view`), the server forces read-only flags (`can.create = can.attach = can.detach = false`) unless `.allow_on_view()` is declared. Relation managers are never rendered on the **Create** page (`create`) because the parent record has no primary key yet.
+
+## UI isolation from the parent form {#ui-isolation}
+
+- **One relation** renders a standalone `Card` with its heading and top-right button (**Create `<child>`** for `has_many`, **Attach `<child>`** for `belongs_to_many`). **Two or more relations** switch via `PageTabs` with a loaded row count pill.
+- The relation section sits **outside** the parent `</form>`, and modal dialogs (`closeOnBackdrop={false}`) stop `submit` event propagation. Editing or creating child rows never submits the parent form or discards unsaved input typed above.
+
+:::cards
+- resources/create-and-edit-pages | Create and edit pages | Parent edit forms, partial `PATCH`, and unsaved draft safeguards.
+- resources/view-page | View page | Read-only infolists paired with related-records tables below.
+- resources/scoping | Row scoping | How parent and child `query(user)` scopes intersect on every query.
+:::

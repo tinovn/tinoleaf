@@ -225,6 +225,79 @@ export function createApiClient(options: ApiClientOptions) {
       return request<Options>("GET", `_options/${segment(resource)}/${segment(field)}`, { query, signal });
     },
 
+    relationRows(
+      resource: string,
+      key: string,
+      relation: string,
+      params: RowsParams = {},
+      signal?: AbortSignal,
+    ): Promise<Rows> {
+      const query = new URLSearchParams();
+      if (params.page && params.page > 1) query.set("page", String(params.page));
+      if (params.per_page) query.set("per_page", String(params.per_page));
+      if (params.sort) {
+        query.set("sort", params.sort);
+        if (params.dir) query.set("dir", params.dir);
+      }
+      const q = params.q?.trim();
+      if (q) query.set("q", q);
+      for (const [name, value] of Object.entries(params.filter ?? {})) {
+        if (value !== "") query.set(`filter[${name}]`, value);
+      }
+      if (params.trashed === "with" || params.trashed === "only") {
+        query.set("trashed", params.trashed);
+      }
+      return request<Rows>("GET", `_relations/${segment(resource)}/${segment(key)}/${segment(relation)}/_rows`, {
+        query,
+        signal,
+      });
+    },
+
+    relationCreate: (resource: string, key: string, relation: string, input: RecordInput) =>
+      request<Saved>("POST", `_relations/${segment(resource)}/${segment(key)}/${segment(relation)}/_records`, {
+        body: input,
+      }),
+
+    relationUpdate: (resource: string, key: string, relation: string, childKey: string, input: RecordInput) =>
+      request<Saved>(
+        "PATCH",
+        `_relations/${segment(resource)}/${segment(key)}/${segment(relation)}/_records/${segment(childKey)}`,
+        { body: input },
+      ),
+
+    relationRemove: (resource: string, key: string, relation: string, childKey: string) =>
+      request<void>(
+        "DELETE",
+        `_relations/${segment(resource)}/${segment(key)}/${segment(relation)}/_records/${segment(childKey)}`,
+      ),
+
+    relationAttachOptions(
+      resource: string,
+      key: string,
+      relation: string,
+      params: { q?: string } = {},
+      signal?: AbortSignal,
+    ): Promise<Options> {
+      const query = new URLSearchParams();
+      const q = params.q?.trim();
+      if (q) query.set("q", q);
+      return request<Options>(
+        "GET",
+        `_relations/${segment(resource)}/${segment(key)}/${segment(relation)}/_attach-options`,
+        { query, signal },
+      );
+    },
+
+    relationAttach: (resource: string, key: string, relation: string, id: string) =>
+      request<ActionResult>("POST", `_relations/${segment(resource)}/${segment(key)}/${segment(relation)}/_attach`, {
+        body: { id },
+      }),
+
+    relationDetach: (resource: string, key: string, relation: string, ids: string[]) =>
+      request<ActionResult>("POST", `_relations/${segment(resource)}/${segment(key)}/${segment(relation)}/_detach`, {
+        body: { ids },
+      }),
+
     widget(id: string, range?: string): Promise<StatsData | TableWidgetData | ChartWidgetData> {
       const query = range ? new URLSearchParams({ range }) : undefined;
       return request<StatsData | TableWidgetData | ChartWidgetData>("GET", `_widgets/${segment(id)}`, { query });

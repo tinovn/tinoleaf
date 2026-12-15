@@ -432,6 +432,25 @@ function MiniPreview({ kind, en }: { kind: DocShowcaseKind; en: boolean }) {
           </div>
         </div>
       );
+    case "relation-manager":
+      return (
+        <div className="space-y-1.5 rounded-lg border border-line bg-panel px-3 py-2">
+          <div className="flex items-center justify-between gap-2 border-b border-line pb-1.5">
+            <span className="text-[11.5px] font-semibold text-ink">
+              {en ? "Customer orders" : "Đơn hàng của khách"}
+            </span>
+            <span className="rounded-md bg-brand-100 px-2 py-0.5 text-[10.5px] font-semibold text-brand-ink">
+              {en ? "Create" : "Tạo đơn"}
+            </span>
+          </div>
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="font-mono text-ink-2">DH-10482</span>
+            <StatusBadge tone="ok" dot={false}>
+              {en ? "Paid" : "Đã thanh toán"}
+            </StatusBadge>
+          </div>
+        </div>
+      );
   }
 }
 

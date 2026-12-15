@@ -45,6 +45,7 @@ import {
 import { ApiErrorView } from "../states/api-error-view";
 import { LoadingState } from "../states/loading-state";
 import { TrashedBanner } from "../pages/trashed-banner";
+import { RelationManagersSection } from "../relations/relation-section";
 import { initialValues, useFormState, type FormBanner } from "./use-form-state";
 
 type GridCols = 1 | 2 | 3 | 4;
@@ -593,6 +594,7 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
           sectionsLayout
         )}
       </form>
+      {record && <RelationManagersSection page={page} />}
       <ConfirmDelete
         resource={resource.slug}
         singular={resource.singular_label}

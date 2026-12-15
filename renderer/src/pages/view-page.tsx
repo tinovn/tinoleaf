@@ -34,6 +34,7 @@ import {
   type UnknownNode,
 } from "../schema";
 import { ApiErrorView } from "../states/api-error-view";
+import { RelationManagersSection } from "../relations/relation-section";
 import { TrashedBanner } from "./trashed-banner";
 
 export interface ViewPageActionContext {
@@ -357,6 +358,7 @@ export function ViewPage({ page, infolist, headerActions, renderActions }: ViewP
           <EmptyState icon={icon ?? "doc"} title={t.viewEmptyTitle} text={t.viewEmptyText} />
         </Card>
       )}
+      <RelationManagersSection page={page} />
       <ConfirmDelete
         resource={resource.slug}
         singular={resource.singular_label}

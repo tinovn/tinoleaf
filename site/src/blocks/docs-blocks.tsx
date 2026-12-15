@@ -28,6 +28,7 @@ import { ActionAndWidgetShowcase } from "./showcase-actions-widgets";
 import { ColumnAndFilterShowcase } from "./showcase-columns";
 import { EntryShowcase } from "./showcase-entries";
 import { FieldAndLayoutShowcase } from "./showcase-fields";
+import { RelationManagerShowcase } from "./showcase-relations";
 import { ChartWidgetShowcase } from "./showcase-widgets";
 import { CodeSample, LiveDemoCard, Rich } from "./site-parts";
 
@@ -128,6 +129,9 @@ function ComponentShowcase({ kind }: { kind: DocShowcaseKind }) {
   }
   if (kind === "widget-chart") {
     return <ChartWidgetShowcase />;
+  }
+  if (kind === "relation-manager") {
+    return <RelationManagerShowcase />;
   }
   return <ActionAndWidgetShowcase kind={kind} />;
 }

@@ -53,6 +53,18 @@ const samples: { [K in FnKey]: Args<K>[] } = {
   softDeleteText: [["Bánh mì"]],
   softDeleted: [["sản phẩm"]],
   tabErrorCount: [[1], [2]],
+  relationAttach: [["nhãn"]],
+  relationEditTitle: [["đơn hàng"]],
+  relationAttachLabel: [["nhãn"]],
+  relationAttachPlaceholder: [["nhãn"]],
+  relationAttachRequired: [["nhãn"]],
+  relationDetachTitle: [["nhãn"]],
+  relationDetachOneText: [["Bán chạy"]],
+  relationDetachManyTitle: [["2", "nhãn"]],
+  relationEmptyTitle: [["đơn hàng"]],
+  relationEmptyHasManyText: [["đơn hàng"]],
+  relationEmptyBelongsToManyText: [["nhãn"]],
+  relationSearchPlaceholder: [["đơn hàng"]],
 };
 
 const call = (fn: unknown, args: readonly unknown[]) => (fn as (...a: readonly unknown[]) => unknown)(...args);

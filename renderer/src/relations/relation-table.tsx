@@ -1,0 +1,443 @@
+// Embedded server-mode DataTable for one RelationManager inside a Card.
+// Matches DS patterns `chi-tiet/index.tsx` + `danh-sach/index.tsx`:
+// - Card header with title, icon, and right action button ("Tạo <con>" for has_many, "Thêm <con>" for belongs_to_many)
+// - Local IME-safe search, pagination 10/25/50, 4 states (loading, empty, error, data)
+// - Create/Edit/Attach modals and confirmed single/bulk delete or detach without touching parent form state.
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Eye, Link2, Pencil, Plus, Trash2, Unlink } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Button,
+  Card,
+  ConfirmDialog,
+  DataTable,
+  EmptyState,
+  SearchBox,
+  setPage,
+  setQuery,
+  useToast,
+  type MenuItem,
+  type TableState,
+} from "../tino-ui";
+import { BULK_MAX } from "../actions/run-bulk-delete";
+import { isDuoIconName } from "../actions/run-custom-action";
+import { isApiError } from "../api/errors";
+import type { RowsParams } from "../api/client";
+import { useApi } from "../api/queries";
+import { formatNumber } from "../format";
+import { lowerFirst, retryAfterText, useLocale, useText } from "../i18n";
+import { tableColumns } from "../nodes/columns";
+import { UnsupportedNode } from "../nodes/unsupported-node";
+import { useNotify } from "../notify/notify";
+import { useImeSafeSearch } from "../pages/list/use-ime-safe-search";
+import { pageHref, useRouter } from "../router";
+import { isKnownColumn, type Page, type RelationManager, type Row } from "../schema";
+import { ApiErrorView } from "../states/api-error-view";
+import { AttachDialog } from "./attach-dialog";
+import { RelationFormDialog, type RelationFormMode } from "./relation-form-dialog";
+import { relationQueryKeys } from "./relation-section";
+
+export const RELATION_PAGE_SIZES = [10, 25, 50] as const;
+const NOTHING: ReadonlySet<string> = new Set();
+
+export interface RelationTableProps {
+  page: Page;
+  parentResource: string;
+  parentKey: string;
+  relation: RelationManager;
+  onTotalLoaded?: (relationName: string, total: number) => void;
+}
+
+type ConfirmTarget =
+  | { kind: "delete-one"; key: string; name: string }
+  | { kind: "detach-one"; key: string; name: string }
+  | { kind: "detach-many"; keys: string[] };
+
+function initialTableState(relation: RelationManager): TableState {
+  const rawPerPage = relation.table.per_page;
+  const pageSize =
+    rawPerPage && (RELATION_PAGE_SIZES as readonly number[]).includes(rawPerPage) ? rawPerPage : 10;
+  const sort = relation.table.default_sort
+    ? { key: relation.table.default_sort.column, dir: relation.table.default_sort.direction }
+    : null;
+  return { q: "", filters: {}, sort, page: 1, pageSize, cursor: null };
+}
+
+function toRowsParams(state: TableState): RowsParams {
+  return {
+    page: state.page,
+    per_page: state.pageSize,
+    sort: state.sort?.key,
+    dir: state.sort?.dir,
+    q: state.q.trim() || undefined,
+  };
+}
+
+function rowDisplayName(row: Row, firstColName?: string): string {
+  const val = firstColName ? row[firstColName] : undefined;
+  if (val !== null && val !== undefined && String(val).trim() !== "") return String(val);
+  return `#${row._key}`;
+}
+
+export function RelationTable({
+  page,
+  parentResource,
+  parentKey,
+  relation,
+  onTotalLoaded,
+}: RelationTableProps) {
+  const t = useText();
+  const locale = useLocale();
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const notify = useNotify();
+  const toast = useToast();
+  const router = useRouter();
+  const { path, timezone } = page.panel;
+  const singular = lowerFirst(relation.resource.singular_label, locale);
+  const pluralLower = lowerFirst(relation.resource.label, locale);
+
+  const [state, setState] = useState<TableState>(() => initialTableState(relation));
+  const [clampedLastPage, setClampedLastPage] = useState<number | undefined>(undefined);
+  const effectiveState =
+    clampedLastPage !== undefined && state.page > clampedLastPage ? setPage(state, clampedLastPage) : state;
+  const params = useMemo(() => toRowsParams(effectiveState), [effectiveState]);
+  const hasSearch = effectiveState.q.trim() !== "";
+
+  const rows = useQuery({
+    queryKey: relationQueryKeys.rows(parentResource, parentKey, relation.name, params),
+    queryFn: ({ signal }) => api.relationRows(parentResource, parentKey, relation.name, params, signal),
+    placeholderData: keepPreviousData,
+  });
+
+  // Report unfiltered total up to PageTabs counter pill once loaded.
+  const loadedTotal = rows.isPlaceholderData ? undefined : rows.data?.total;
+  useEffect(() => {
+    if (loadedTotal !== undefined && !hasSearch) {
+      onTotalLoaded?.(relation.name, loadedTotal);
+    }
+  }, [loadedTotal, hasSearch, onTotalLoaded, relation.name]);
+
+  const lastPage = rows.isPlaceholderData ? undefined : rows.data?.last_page;
+  const displayState =
+    lastPage !== undefined && effectiveState.page > lastPage ? setPage(effectiveState, lastPage) : effectiveState;
+  const handleStateChange = (next: TableState) => {
+    setClampedLastPage(undefined);
+    setState(next);
+  };
+
+  const ctx = useMemo(() => ({ locale, timezone, text: t }), [locale, timezone, t]);
+  const { columns, unknown } = useMemo(
+    () => tableColumns(relation.table.columns, ctx),
+    [relation.table.columns, ctx],
+  );
+  const firstColumnName = useMemo(() => {
+    const first = relation.table.columns.find(isKnownColumn);
+    return first?.name;
+  }, [relation.table.columns]);
+  const searchable = useMemo(
+    () => relation.table.columns.some((c) => isKnownColumn(c) && c.type === "text" && c.searchable),
+    [relation.table.columns],
+  );
+
+  const imeSearch = useImeSafeSearch((q: string) => {
+    setClampedLastPage(undefined);
+    setState((prev) => setQuery(prev, q));
+  });
+
+  const canCreate = relation.kind === "has_many" && relation.can.create && Boolean(relation.form);
+  const canAttach = relation.kind === "belongs_to_many" && relation.can.attach;
+  const canDetach = relation.kind === "belongs_to_many" && relation.can.detach;
+
+  const hasViewAction = (relation.table.actions ?? []).some((a) => a.type === "view");
+  const hasEditAction = (relation.table.actions ?? []).some((a) => a.type === "edit");
+  const hasDeleteAction = (relation.table.actions ?? []).some((a) => a.type === "delete");
+
+  // Selection belongs to the current page/search/sort snapshot.
+  const rowsKey = JSON.stringify(params);
+  const [selection, setSelection] = useState(() => ({ rowsKey, keys: new Set<string>() }));
+  const selected = selection.rowsKey === rowsKey ? selection.keys : NOTHING;
+
+  const [formMode, setFormMode] = useState<RelationFormMode | null>(null);
+  const [attachOpen, setAttachOpen] = useState(false);
+  const [confirmTarget, setConfirmTarget] = useState<ConfirmTarget | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const confirmInFlight = useRef(false);
+
+  const runConfirm = async () => {
+    if (!confirmTarget || confirmInFlight.current) return;
+    confirmInFlight.current = true;
+    setConfirmBusy(true);
+    try {
+      if (confirmTarget.kind === "delete-one") {
+        await api.relationRemove(parentResource, parentKey, relation.name, confirmTarget.key);
+        notify({ status: "success", title: t.deleted(singular) });
+      } else {
+        const keys = confirmTarget.kind === "detach-one" ? [confirmTarget.key] : confirmTarget.keys.slice(0, BULK_MAX);
+        const result = await api.relationDetach(parentResource, parentKey, relation.name, keys);
+        notify(result.notification);
+        if (confirmTarget.kind === "detach-many") {
+          setSelection({ rowsKey, keys: new Set() });
+        }
+        await queryClient.invalidateQueries({
+          queryKey: relationQueryKeys.attachOptionsPrefix(parentResource, parentKey, relation.name),
+        });
+      }
+      await queryClient.invalidateQueries({
+        queryKey: relationQueryKeys.all(parentResource, parentKey, relation.name),
+      });
+      if (rows.data && rows.data.data.length <= (confirmTarget.kind === "detach-many" ? confirmTarget.keys.length : 1) && displayState.page > 1) {
+        setClampedLastPage(displayState.page - 1);
+      }
+    } catch (err) {
+      if (!isApiError(err, "unauthenticated") && !isApiError(err, "user-changed")) {
+        const isDetach = confirmTarget.kind !== "delete-one";
+        const text = isApiError(err, "forbidden")
+          ? isDetach
+            ? t.relationDetachForbidden
+            : t.deleteForbidden
+          : isApiError(err, "session-refreshed")
+            ? t.sessionRefreshed
+            : isApiError(err, "not-found")
+              ? t.notFoundText
+              : isApiError(err, "throttled")
+                ? retryAfterText(t, err.retryAfter)
+                : isApiError(err, "network")
+                  ? t.networkErrorText
+                  : t.serverErrorText;
+        toast({
+          tone: "bad",
+          title: isDetach ? t.relationDetachFailed : t.deleteFailed,
+          text,
+          duration: 0,
+        });
+      }
+    } finally {
+      confirmInFlight.current = false;
+      setConfirmBusy(false);
+      setConfirmTarget(null);
+    }
+  };
+
+  const rowActions = (row: Row): MenuItem[] => {
+    const items: MenuItem[] = [];
+    if (hasViewAction && row._can.view) {
+      items.push({
+        key: "view",
+        label: t.view,
+        icon: <Eye className="size-4" strokeWidth={2} />,
+        onSelect: () => router.navigate(pageHref(path, `${relation.resource.slug}/${row._key}`)),
+      });
+    }
+    if (relation.kind === "has_many" && hasEditAction && row._can.update) {
+      items.push({
+        key: "edit",
+        label: t.edit,
+        icon: <Pencil className="size-4" strokeWidth={2} />,
+        onSelect: () => {
+          if (relation.form) {
+            setFormMode({ kind: "edit", row });
+          } else {
+            router.navigate(pageHref(path, `${relation.resource.slug}/${row._key}/edit`));
+          }
+        },
+      });
+    }
+    if (relation.kind === "has_many" && hasDeleteAction && row._can.delete) {
+      items.push({
+        key: "delete",
+        label: t.delete,
+        icon: <Trash2 className="size-4" strokeWidth={2} />,
+        tone: "danger",
+        onSelect: () =>
+          setConfirmTarget({
+            kind: "delete-one",
+            key: row._key,
+            name: rowDisplayName(row, firstColumnName),
+          }),
+      });
+    }
+    if (canDetach) {
+      items.push({
+        key: "detach",
+        label: t.relationDetach,
+        icon: <Unlink className="size-4" strokeWidth={2} />,
+        tone: "danger",
+        onSelect: () =>
+          setConfirmTarget({
+            kind: "detach-one",
+            key: row._key,
+            name: rowDisplayName(row, firstColumnName),
+          }),
+      });
+    }
+    return items;
+  };
+
+  const hasRowMenu =
+    hasViewAction || (relation.kind === "has_many" && (hasEditAction || hasDeleteAction)) || canDetach;
+
+  const headerButton = canCreate ? (
+    <Button
+      kind="primary"
+      size="sm"
+      icon={<Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />}
+      onClick={() => setFormMode({ kind: "create" })}
+    >
+      {t.formCreate(singular)}
+    </Button>
+  ) : canAttach ? (
+    <Button
+      kind="primary"
+      size="sm"
+      icon={<Link2 aria-hidden="true" className="size-4" strokeWidth={2} />}
+      onClick={() => setAttachOpen(true)}
+    >
+      {t.relationAttach(singular)}
+    </Button>
+  ) : undefined;
+
+  const cardIcon = isDuoIconName(relation.icon) ? relation.icon : undefined;
+  const emptyTitle = relation.table.empty_state?.title ?? t.relationEmptyTitle(pluralLower);
+  const emptyText =
+    relation.table.empty_state?.description ??
+    (canCreate
+      ? t.relationEmptyHasManyText(singular)
+      : canAttach
+        ? t.relationEmptyBelongsToManyText(singular)
+        : t.relationEmptyReadOnlyText);
+
+  const confirmProps = (() => {
+    if (!confirmTarget) return null;
+    if (confirmTarget.kind === "delete-one") {
+      return {
+        title: t.deleteTitle(singular),
+        description: t.deleteText(confirmTarget.name),
+        confirmLabel: t.delete,
+      };
+    }
+    if (confirmTarget.kind === "detach-one") {
+      return {
+        title: t.relationDetachTitle(singular),
+        description: t.relationDetachOneText(confirmTarget.name),
+        confirmLabel: t.relationDetach,
+      };
+    }
+    return {
+      title: t.relationDetachManyTitle(formatNumber(confirmTarget.keys.length, locale), singular),
+      description: t.relationDetachManyText,
+      confirmLabel: t.relationDetach,
+    };
+  })();
+
+  return (
+    <>
+      <Card title={relation.title} icon={cardIcon} actions={headerButton} divider>
+        {unknown.length > 0 && (
+          <div className="mb-3 flex flex-wrap gap-2">
+            {unknown.map((type, i) => (
+              <UnsupportedNode key={`${type}-${i}`} type={type} where="column" />
+            ))}
+          </div>
+        )}
+        {searchable && (
+          <div className="mb-3 flex flex-wrap items-center gap-2.5" {...imeSearch.handlers}>
+            <SearchBox
+              value={displayState.q}
+              onChange={imeSearch.onChange}
+              placeholder={t.relationSearchPlaceholder(pluralLower)}
+              variant="filter"
+              delay={300}
+              className="w-full max-w-[300px] max-sm:max-w-none"
+            />
+          </div>
+        )}
+        <DataTable
+          mode="server"
+          embedded
+          mobile="cards"
+          caption={relation.title}
+          columns={columns}
+          rows={rows.data?.data ?? []}
+          rowKey={(row) => row._key}
+          total={rows.data?.total ?? 0}
+          pageSizes={RELATION_PAGE_SIZES}
+          noun={singular}
+          state={displayState}
+          onStateChange={handleStateChange}
+          loading={rows.isPending || rows.isFetching}
+          filtered={hasSearch}
+          onClearFilters={() => handleStateChange(setQuery(displayState, ""))}
+          error={
+            rows.isError && rows.data === undefined ? (
+              <ApiErrorView error={rows.error} onRetry={() => void rows.refetch()} />
+            ) : undefined
+          }
+          empty={
+            <EmptyState
+              icon={cardIcon ?? "doc"}
+              title={emptyTitle}
+              text={emptyText}
+              action={headerButton}
+            />
+          }
+          selection={
+            canDetach
+              ? {
+                  selected,
+                  onChange: (next) => setSelection({ rowsKey, keys: next }),
+                  bulkActions: (
+                    <Button
+                      kind="danger"
+                      size="sm"
+                      icon={<Unlink aria-hidden="true" className="size-4" strokeWidth={2} />}
+                      onClick={() => setConfirmTarget({ kind: "detach-many", keys: [...selected] })}
+                    >
+                      {t.relationDetachSelected}
+                    </Button>
+                  ),
+                }
+              : undefined
+          }
+          rowActions={hasRowMenu ? rowActions : undefined}
+        />
+      </Card>
+
+      {relation.kind === "has_many" && relation.form && (
+        <RelationFormDialog
+          page={page}
+          parentResource={parentResource}
+          parentKey={parentKey}
+          relation={relation}
+          mode={formMode}
+          onClose={() => setFormMode(null)}
+        />
+      )}
+
+      {relation.kind === "belongs_to_many" && canAttach && (
+        <AttachDialog
+          page={page}
+          parentResource={parentResource}
+          parentKey={parentKey}
+          relation={relation}
+          open={attachOpen}
+          onClose={() => setAttachOpen(false)}
+        />
+      )}
+
+      <ConfirmDialog
+        open={confirmProps !== null}
+        onClose={() => {
+          if (!confirmBusy) setConfirmTarget(null);
+        }}
+        tone="danger"
+        busy={confirmBusy}
+        title={confirmProps?.title ?? ""}
+        description={confirmProps?.description}
+        confirmLabel={confirmProps?.confirmLabel ?? t.delete}
+        cancelLabel={t.formCancel}
+        onConfirm={() => void runConfirm()}
+      />
+    </>
+  );
+}

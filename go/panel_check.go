@@ -63,6 +63,7 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 		return nil, fail("locale `%s` must be tinoleaf.Vi or tinoleaf.En.", p.locale)
 	}
 	slugs := map[string]bool{}
+	slugModels := map[string]reflect.Type{}
 	models := map[reflect.Type]bool{}
 	for _, r := range p.resources() {
 		slug := r.slug()
@@ -73,6 +74,7 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 			return nil, fail("two resources use the slug `%s`.", slug)
 		}
 		slugs[slug] = true
+		slugModels[slug] = r.modelType()
 		// Related titles and choices are found by model, so a model has one resource (0.1.0).
 		if models[r.modelType()] {
 			return nil, fail("two resources use the model `%s`; 0.1.0 has one resource per model.", r.modelType())
@@ -162,6 +164,9 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 			return nil, fail("%v", err)
 		}
 		if err := checkResourceActions(m, models); err != nil {
+			return nil, fail("%v", err)
+		}
+		if err := checkRelationManagers(m, slugModels, models); err != nil {
 			return nil, fail("%v", err)
 		}
 		out = append(out, rt)
@@ -364,6 +369,73 @@ func checkResourceActions(m *resourceMeta, models map[reflect.Type]bool) error {
 				return fmt.Errorf("`%s`: list header action `%s` collides with another action of the same name.", m.slug, name)
 			}
 			listHeaderNames[name] = true
+		}
+	}
+	return nil
+}
+
+func checkRelationManagers(m *resourceMeta, slugModels map[string]reflect.Type, models map[reflect.Type]bool) error {
+	seenNames := map[string]bool{}
+	for _, rel := range m.relations {
+		name := rel.name
+		if !validSlug(name) {
+			return fmt.Errorf("`%s` relation `%s`: name must be a slug (lowercase letters, digits and `-`, 1 to 64 characters). Rename it to a valid slug such as `orders` or `product-tags`.", m.slug, name)
+		}
+		if seenNames[name] {
+			return fmt.Errorf("`%s`: two relation managers use the name `%s`. Give each relation on `%s` a unique slug name.", m.slug, name, m.slug)
+		}
+		seenNames[name] = true
+		if strings.TrimSpace(rel.title) == "" {
+			return fmt.Errorf("`%s` relation `%s`: title cannot be empty. Pass a non-empty heading to .Title(..).", m.slug, name)
+		}
+		if regModel, ok := slugModels[rel.childSlug]; !ok || regModel != rel.childModel {
+			return fmt.Errorf("`%s` relation `%s` targets resource `%s` (model `%s`), which is not registered in this panel. Add .Resource(..) for `%s` on the panel: its Query and policies guard the related records.",
+				m.slug, name, rel.childSlug, rel.childModel, rel.childSlug)
+		}
+		whereRel := fmt.Sprintf("%s relation `%s`", m.slug, name)
+		if len(rel.table.columns) == 0 {
+			return fmt.Errorf("`%s` table has no column. Add at least one column via .Table(func(p *C) *Table { return NewTable().Column(..) }).", whereRel)
+		}
+		if t := rel.table.schema.PerPage; t != 0 && !slices.Contains([]int{10, 25, 50, 100}, t) {
+			return fmt.Errorf("`%s` table: PerPage(%d) must be 10, 25, 50 or 100.", whereRel, t)
+		}
+		for _, c := range rel.table.columns {
+			if c.searchable && !plainIdentifier(c.source.Name) {
+				return fmt.Errorf("`%s` table: the searchable column `%s` must have a plain name (letters, digits, `_`).", whereRel, c.source.Name)
+			}
+			if c.relation != nil && (c.sortable || c.searchable) {
+				return fmt.Errorf("`%s` table: the relationship column `%s` cannot be sortable or searchable in 0.1.0.", whereRel, c.name)
+			}
+			if c.relation != nil && !models[c.relation.target.Type] {
+				return fmt.Errorf("`%s` uses a relationship to `%s`, but the panel has no resource for `%s`. Add one with .Resource(..): its Query and policies decide which records the relationship may show.",
+					whereRel, c.relation.target.Type, c.relation.target.Type)
+			}
+		}
+		for _, f := range rel.table.filters {
+			if f.relation != nil && !models[f.relation.target.Type] {
+				return fmt.Errorf("`%s` uses a relationship to `%s`, but the panel has no resource for `%s`. Add one with .Resource(..): its Query and policies decide which records the relationship may show.",
+					whereRel, f.relation.target.Type, f.relation.target.Type)
+			}
+		}
+		if rel.form != nil {
+			if err := checkForm(whereRel, rel.form); err != nil {
+				return err
+			}
+			for _, f := range rel.form.fields {
+				if f.relation != nil && !models[f.relation.target.Type] {
+					return fmt.Errorf("`%s` uses a relationship to `%s`, but the panel has no resource for `%s`. Add one with .Resource(..): its Query and policies decide which records the relationship may show.",
+						whereRel, f.relation.target.Type, f.relation.target.Type)
+				}
+			}
+			if rel.kind == schema.RelationKindHasMany && rel.foreignKey != nil {
+				fk := rel.foreignKey.Name
+				for _, f := range rel.form.fields {
+					if f.name == fk || f.source.Name == fk {
+						return fmt.Errorf("`%s` relation `%s`: has_many form must not include the parent foreign-key column `%s`. Remove `%s` from .Form(..): the server binds it to the parent record automatically.",
+							m.slug, name, fk, fk)
+					}
+				}
+			}
 		}
 	}
 	return nil

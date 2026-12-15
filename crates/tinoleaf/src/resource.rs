@@ -22,6 +22,7 @@ use crate::form::{Form, FormSpec};
 use crate::http::{actions, options, records, rows, search, trash};
 use crate::infolist::{Infolist, InfolistSpec};
 use crate::panel::Panel;
+use crate::relation_manager::{RelationCheckInfo, RelationManager};
 use crate::schema::{
     ActionResult, Choice, CustomAction, GlobalSearchHit, Icon, InfolistRecord, Locale, Record, ResourceMeta, RowCan,
     Saved,
@@ -120,6 +121,11 @@ pub trait Resource: Send + Sync + 'static {
         let _ = user;
         async { Ok(None) }
     }
+
+    /// Related-records managers (`has_many` / `belongs_to_many`) shown below the edit and view pages. Default: none.
+    fn relations() -> Vec<RelationManager<Self::Model, Self::User>> {
+        Vec::new()
+    }
 }
 
 /// A resource without its type parameters, so that one panel holds many.
@@ -142,6 +148,8 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     fn action_checks(&self) -> Vec<ActionCheckInfo>;
     /// Dialog fields of custom action `name` on this resource, for translating `422` errors with field labels.
     fn action_fields(&self, name: &str) -> Option<Vec<FieldSpec>>;
+    /// Metadata for every relation manager declared on the resource, for `Panel::check`.
+    fn relation_checks(&self) -> Vec<RelationCheckInfo>;
     /// List-page header actions that `user` is allowed to run (`can_run(user)`).
     fn list_header_actions(&self, user: &U) -> Vec<CustomAction>;
     fn can_view_any(&self, user: &U) -> bool;
@@ -309,6 +317,13 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
 
     fn action_fields(&self, name: &str) -> Option<Vec<FieldSpec>> {
         crate::action::resource_action_fields::<R>(name)
+    }
+
+    fn relation_checks(&self) -> Vec<RelationCheckInfo> {
+        R::relations()
+            .into_iter()
+            .map(|relation| relation.check_info())
+            .collect()
     }
 
     fn list_header_actions(&self, user: &R::User) -> Vec<CustomAction> {

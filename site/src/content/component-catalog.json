@@ -6,15 +6,17 @@
     "filters": { "vi": "Bộ lọc bảng (Filters)", "en": "Table filters" },
     "entries": { "vi": "Mục xem chi tiết (Infolist entries)", "en": "Infolist entries" },
     "actions": { "vi": "Thao tác dòng và hàng loạt (Actions)", "en": "Row and bulk actions" },
-    "widgets": { "vi": "Widget bảng điều khiển (Widgets)", "en": "Dashboard widgets" }
+    "widgets": { "vi": "Widget bảng điều khiển (Widgets)", "en": "Dashboard widgets" },
+    "relations": { "vi": "Quản lý bản ghi liên quan (Relation Managers)", "en": "Relation managers" }
   },
   "scopeGroups": {
-    "all": ["fields", "layout", "columns", "filters", "entries", "actions", "widgets"],
+    "all": ["fields", "layout", "columns", "filters", "entries", "actions", "widgets", "relations"],
     "forms": ["fields", "layout"],
     "tables": ["columns", "filters"],
     "infolists": ["entries"],
     "actions": ["actions"],
-    "widgets": ["widgets"]
+    "widgets": ["widgets"],
+    "relations": ["relations"]
   },
   "items": [
     {
@@ -396,6 +398,16 @@
       "goName": "NewChartWidget",
       "title": { "vi": "Widget biểu đồ", "en": "Chart widget" },
       "summary": { "vi": "Biểu đồ cột chồng, cột nhóm, đường và vùng hero vẽ trên tino-ui, hỗ trợ đổi khoảng thời gian độc lập.", "en": "Stacked bar, grouped bar, line, and hero area charts on tino-ui with independent range switching." }
+    },
+    {
+      "id": "relation-manager",
+      "slug": "resources/relation-managers",
+      "group": "relations",
+      "schemaType": "relation_manager",
+      "rustName": "RelationManager",
+      "goName": "NewHasMany / NewBelongsToMany",
+      "title": { "vi": "Quản lý bản ghi liên quan", "en": "Relation manager" },
+      "summary": { "vi": "Bảng bản ghi con has_many và belongs_to_many đặt ngoài form sửa và xem, mở hộp thoại riêng không mất dữ liệu cha.", "en": "Embedded has_many and belongs_to_many tables below edit and view pages with isolated modal create, edit, attach, and detach." }
     }
   ]
 }

@@ -20,6 +20,7 @@ mod label;
 mod panel;
 mod panel_check;
 mod provider;
+mod relation_manager;
 pub mod renderer;
 mod resource;
 pub mod schema;
@@ -46,6 +47,7 @@ pub use infolist::{Infolist, InfolistSection};
 pub use panel::Panel;
 pub use panel_check::PanelError;
 pub use provider::TinoleafServiceProvider;
+pub use relation_manager::{BelongsToManyRelation, ForeignKeyColumn, HasManyRelation, RelationManager, TitleColumn};
 pub use renderer::Renderer;
 pub use resource::Resource;
 pub use schema::SCHEMA_VERSION;
@@ -58,15 +60,16 @@ pub use widget::{
 pub mod prelude {
     pub use crate::schema::{
         ActionConfirm, ActionConfirmKind, Breakpoint, ChartRangeOption, ChartValueFormat, ChartVariant, Color, Icon,
-        Locale, SortDirection, WidgetSpan,
+        Locale, RelationCan, RelationKind, SortDirection, WidgetSpan,
     };
     pub use crate::{
         Action, ActionContext, ActionField, ActionOutcome, BadgeColumn, BadgeEntry, BooleanEntry, BulkCustomAction,
         BulkDeleteAction, BulkForceDeleteAction, BulkRestoreAction, ChartData, ChartSeries, ChartWidget, CheckboxList,
         DateColumn, DateEntry, DatePicker, DateTimePicker, DeleteAction, EditAction, Fieldset, ForceDeleteAction, Form,
         HeaderAction, Infolist, InfolistSection, MoneyColumn, MoneyEntry, MoneyInput, MultiSelect, NoInput,
-        NumberColumn, NumberEntry, NumberInput, Panel, Radio, Resource, ResourceAction, RestoreAction, Section, Select,
-        SelectFilter, Stat, StatValue, StatsWidget, Tab, Table, TableWidget, Tabs, TagsInput, TernaryFilter,
-        TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn, TypedInput, ViewAction, WidgetContext,
+        NumberColumn, NumberEntry, NumberInput, Panel, Radio, RelationManager, Resource, ResourceAction, RestoreAction,
+        Section, Select, SelectFilter, Stat, StatValue, StatsWidget, Tab, Table, TableWidget, Tabs, TagsInput,
+        TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn, TypedInput, ViewAction,
+        WidgetContext,
     };
 }

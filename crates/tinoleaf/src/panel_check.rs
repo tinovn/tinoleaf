@@ -10,7 +10,10 @@ use crate::commands::{Lang, sensitive_fields};
 use crate::field::FieldSpec;
 use crate::form::FormSpec;
 use crate::panel::Panel;
-use crate::schema::{BulkAction, CustomAction, FieldKind, FieldSpan, RowAction, Section as SchemaSection, SectionItem};
+use crate::relation_manager::RelationCheckInfo;
+use crate::schema::{
+    BulkAction, CustomAction, FieldKind, FieldSpan, RelationKind, RowAction, Section as SchemaSection, SectionItem,
+};
 use crate::value::MAX_ARRAY_ITEMS;
 
 /// Why a panel cannot boot.
@@ -86,6 +89,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
         }
         let mut slugs = HashSet::new();
         let mut models = HashSet::new();
+        let mut registered = HashMap::new();
         for resource in self.resources() {
             let slug = resource.slug();
             if !valid_slug(slug) {
@@ -101,6 +105,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
                     "two resources use the model `{model_name}`; 0.1.0 has one resource per model."
                 ));
             }
+            registered.insert(slug, model);
         }
         for resource in self.resources() {
             let slug = resource.slug();
@@ -191,6 +196,8 @@ impl<U: Send + Sync + 'static> Panel<U> {
             check_global_search_columns(slug, &global_search_columns).or_else(fail)?;
             let actions = resource.action_checks();
             check_actions(slug, resource.user_type(), &actions, &models).or_else(fail)?;
+            let relation_managers = resource.relation_checks();
+            check_relation_managers(slug, &relation_managers, &registered, &models).or_else(fail)?;
         }
         let mut widgets = HashSet::new();
         for widget in &self.widgets {
@@ -411,6 +418,94 @@ fn check_relation(slug: &str, relation: &Relation, models: &HashSet<std::any::Ty
          `.resource::<..>()`: its `query(user)` and policy decide which records the relationship may show.",
         relation.model_name, relation.foreign_key, relation.model_name
     ))
+}
+
+fn check_relation_managers(
+    slug: &str,
+    relations: &[RelationCheckInfo],
+    registered: &HashMap<&'static str, std::any::TypeId>,
+    models: &HashSet<std::any::TypeId>,
+) -> Result<(), String> {
+    let mut seen_names = HashSet::new();
+    for rel in relations {
+        let name = rel.name.as_str();
+        if !valid_slug(name) {
+            return Err(format!(
+                "`{slug}` relation `{name}`: name must be a slug (lowercase letters, digits and `-`, 1 to 64 characters). \
+                 Rename it to a valid slug such as `orders` or `product-tags`."
+            ));
+        }
+        if !seen_names.insert(name) {
+            return Err(format!(
+                "`{slug}`: two relation managers use the name `{name}`. Give each relation on `{slug}` a unique slug name."
+            ));
+        }
+        if rel.title.trim().is_empty() {
+            return Err(format!(
+                "`{slug}` relation `{name}`: title cannot be empty. Pass a non-empty heading to `.title(..)`."
+            ));
+        }
+        if registered.get(rel.child_slug) != Some(&rel.child_model.0) {
+            return Err(format!(
+                "`{slug}` relation `{name}` targets resource `{}` (model `{}`), which is not registered in this panel. \
+                 Add `.resource::<..>()` for `{}` to the panel: its `query(user)` and policies guard the related records.",
+                rel.child_slug, rel.child_model.1, rel.child_model.1
+            ));
+        }
+        let where_rel = format!("{slug} relation `{name}`");
+        if rel.table.columns.is_empty() {
+            return Err(format!(
+                "`{where_rel}` table has no column. Add at least one column via `.table(|t| t.column(..))`."
+            ));
+        }
+        if let Some(per_page) = rel.table.schema.per_page
+            && !PER_PAGE.contains(&per_page)
+        {
+            return Err(format!(
+                "`{where_rel}` table: per_page({per_page}) must be 10, 25, 50 or 100."
+            ));
+        }
+        for column in &rel.table.columns {
+            if column.schema.searchable && !crate::search::sql::plain_identifier(column.source) {
+                return Err(format!(
+                    "`{where_rel}` table: the searchable column `{}` must have a plain name (letters, digits, `_`).",
+                    column.source
+                ));
+            }
+            if column.relation.is_some() && (column.schema.sortable || column.schema.searchable) {
+                return Err(format!(
+                    "`{where_rel}` table: the relationship column `{}` cannot be sortable or searchable in 0.1.0.",
+                    column.schema.name
+                ));
+            }
+            if let Some(col_rel) = &column.relation {
+                check_relation(&where_rel, col_rel, models)?;
+            }
+        }
+        for filter in &rel.table.filters {
+            if let Some(filter_rel) = &filter.relation {
+                check_relation(&where_rel, filter_rel, models)?;
+            }
+        }
+        if let Some(form) = &rel.form {
+            check_form(&where_rel, form)?;
+            for field in &form.fields {
+                if let Some(field_rel) = &field.relation {
+                    check_relation(&where_rel, field_rel, models)?;
+                }
+            }
+            if rel.kind == RelationKind::HasMany
+                && let Some(fk) = rel.foreign_key
+                && form.fields.iter().any(|field| field.schema.name == fk)
+            {
+                return Err(format!(
+                    "`{slug}` relation `{name}`: `has_many` form must not include the parent foreign-key column `{fk}`. \
+                     Remove `{fk}` from `.form(..)`: the server binds it to the parent record automatically."
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 fn check_actions(
