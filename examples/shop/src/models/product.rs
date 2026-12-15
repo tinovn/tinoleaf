@@ -1,3 +1,4 @@
+use laravel::db::Json;
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
@@ -17,6 +18,12 @@ pub struct Product {
     #[default]
     pub is_visible: bool,
     pub description: Option<String>,
+    #[default]
+    pub options: Json<Vec<String>>,
+    #[default]
+    pub allergens: Json<Vec<String>>,
+    #[default]
+    pub channels: Json<Vec<String>>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

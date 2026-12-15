@@ -578,3 +578,78 @@ func TestAdminManagesOrders(t *testing.T) {
 		t.Errorf("deleted order lookup err = %v, want not found", err)
 	}
 }
+
+func TestAdminProductMultiFieldsAndCustomerRadioCards(t *testing.T) {
+	client := tests.New(t)
+	admin := client.ActingAs(crudAdmin(t, client))
+	cat := category(t, client, "Bánh kem", "banh-kem")
+
+	// Schemas pass v1.2 JSON Schema and expose all four new field types.
+	prodSchema := admin.Get("/admin/_schema?page=products/create").AssertOK()
+	schematest.Assert(t, "Page", []byte(prodSchema.Body))
+	for _, want := range []string{`"type":"tags"`, `"type":"multi_select"`, `"type":"checkbox_list"`} {
+		if !strings.Contains(prodSchema.Body, want) {
+			t.Errorf("products create schema missing %s", want)
+		}
+	}
+	custSchema := admin.Get("/admin/_schema?page=customers/create").AssertOK()
+	schematest.Assert(t, "Page", []byte(custSchema.Body))
+	if !strings.Contains(custSchema.Body, `"type":"radio"`) || !strings.Contains(custSchema.Body, `"cards":true`) {
+		t.Errorf("customers create schema missing radio cards: %s", custSchema.Body)
+	}
+
+	// Create product with array fields, read back via GET _records.
+	createRes := admin.PostJSON("/admin/_records/products", map[string]any{
+		"name":        "Bánh kem dâu đặc biệt",
+		"sku":         "BK-ARR-GO-1",
+		"price":       390_000,
+		"category_id": cat.ID,
+		"options":     []string{"Ghi chữ", "Hộp quà"},
+		"allergens":   []string{"milk", "egg"},
+		"channels":    []string{"web", "pos"},
+	}).AssertStatus(201)
+	var saved tinoschema.Saved
+	crudDecodeJSON(t, createRes.Body, &saved)
+	path := fmt.Sprintf("/admin/_records/products/%s", saved.Key)
+
+	recRes := admin.Get(path).AssertOK()
+	schematest.Assert(t, "Record", []byte(recRes.Body))
+	var rec tinoschema.Record
+	crudDecodeJSON(t, recRes.Body, &rec)
+	if got, ok := rec.Data["options"].AsStrings(); !ok || strings.Join(got, ",") != "Ghi chữ,Hộp quà" {
+		t.Errorf("options = %v (%v), want [Ghi chữ Hộp quà]", got, ok)
+	}
+	if got, ok := rec.Data["allergens"].AsStrings(); !ok || strings.Join(got, ",") != "milk,egg" {
+		t.Errorf("allergens = %v (%v), want [milk egg]", got, ok)
+	}
+	if got, ok := rec.Data["channels"].AsStrings(); !ok || strings.Join(got, ",") != "web,pos" {
+		t.Errorf("channels = %v (%v), want [web pos]", got, ok)
+	}
+
+	// PATCH omitting array fields preserves them (Sometimes).
+	admin.PatchJSON(path, map[string]any{"price": 410_000}).AssertOK()
+	keptRes := admin.Get(path).AssertOK()
+	var kept tinoschema.Record
+	crudDecodeJSON(t, keptRes.Body, &kept)
+	if got, _ := kept.Data["options"].AsStrings(); strings.Join(got, ",") != "Ghi chữ,Hộp quà" {
+		t.Errorf("options after price-only patch = %v", got)
+	}
+
+	// PATCH updating options persists all 3 tags.
+	admin.PatchJSON(path, map[string]any{"options": []string{"Ghi chữ", "Hộp quà", "Đá khô"}}).AssertOK()
+	updatedRes := admin.Get(path).AssertOK()
+	var updated tinoschema.Record
+	crudDecodeJSON(t, updatedRes.Body, &updated)
+	if got, _ := updated.Data["options"].AsStrings(); strings.Join(got, ",") != "Ghi chữ,Hộp quà,Đá khô" {
+		t.Errorf("options after update = %v", got)
+	}
+
+	// Validation: max_items(6) and max_tag_length(32).
+	tooMany := admin.PatchJSON(path, map[string]any{"options": []string{"1", "2", "3", "4", "5", "6", "7"}}).AssertStatus(422)
+	crudAssertValidationField(t, tooMany.Body, "options")
+	tooLong := admin.PatchJSON(path, map[string]any{"options": []string{strings.Repeat("a", 33)}}).AssertStatus(422)
+	schematest.Assert(t, "ValidationError", []byte(tooLong.Body))
+	if !strings.Contains(tooLong.Body, `"options`) {
+		t.Errorf("expected options validation error, got %s", tooLong.Body)
+	}
+}

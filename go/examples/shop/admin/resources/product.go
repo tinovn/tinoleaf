@@ -86,7 +86,32 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 								Relationship(func(c *models.Category) *string { return &c.Name }).
 								Required(),
 						).
-						Field(tinoleaf.NewTextarea(&p.Description).Label("Mô tả")),
+						Field(tinoleaf.NewTextarea(&p.Description).Label("Mô tả")).
+						Field(
+							tinoleaf.NewTagsInput(&p.Options).
+								Label("Tuỳ chọn kèm theo").
+								Suggestions("Ghi chữ", "Nến", "Hộp quà", "Giao nhanh").
+								MaxItems(6).
+								MaxTagLength(32),
+						).
+						Field(
+							tinoleaf.NewMultiSelect(&p.Allergens).
+								Label("Chất gây dị ứng").
+								Option("milk", "Sữa").
+								Option("egg", "Trứng").
+								Option("nut", "Hạt").
+								Option("gluten", "Lúa mì").
+								Searchable().
+								MaxItems(5),
+						).
+						Field(
+							tinoleaf.NewCheckboxList(&p.Channels).
+								Label("Kênh mở bán").
+								OptionWithDescription("web", "Website cửa hàng", "Đặt giao tận nơi trong ngày").
+								OptionWithDescription("pos", "Quầy tại tiệm", "Bán trực tiếp tại quầy").
+								Columns(2).
+								BulkToggleable(),
+						),
 				).
 				Section(
 					tinoleaf.NewSection("Giá và kho").
@@ -122,6 +147,18 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 			if v, ok := in.Stock.Get(); ok {
 				stock = v
 			}
+			options := []string{}
+			if v, ok := in.Options.Get(); ok {
+				options = v
+			}
+			allergens := []string{}
+			if v, ok := in.Allergens.Get(); ok {
+				allergens = v
+			}
+			channels := []string{}
+			if v, ok := in.Channels.Get(); ok {
+				channels = v
+			}
 			p := models.Product{
 				CategoryID:   in.CategoryID,
 				Name:         in.Name,
@@ -131,12 +168,15 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 				Stock:        stock,
 				IsVisible:    isVisible,
 				Description:  in.Description,
+				Options:      db.NewJSON(options),
+				Allergens:    db.NewJSON(allergens),
+				Channels:     db.NewJSON(channels),
 			}
 			return &p, model.Create(ctx, &p)
 		}),
 		Update: tinoleaf.UpdateWith(func(ctx context.Context, _ *models.User, p *models.Product, in ProductUpdateInput) error {
 			// Only the fields the request sent: a column it left out keeps what is in the database now.
-			return model.Update(ctx, p, db.Values{
+			vals := db.Values{
 				"category_id":   in.CategoryID,
 				"name":          in.Name,
 				"sku":           in.SKU,
@@ -145,7 +185,17 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 				"stock":         in.Stock,
 				"is_visible":    in.IsVisible,
 				"description":   in.Description,
-			})
+			}
+			if v, ok := in.Options.Get(); ok {
+				vals["options"] = db.NewJSON(v)
+			}
+			if v, ok := in.Allergens.Get(); ok {
+				vals["allergens"] = db.NewJSON(v)
+			}
+			if v, ok := in.Channels.Get(); ok {
+				vals["channels"] = db.NewJSON(v)
+			}
+			return model.Update(ctx, p, vals)
 		}),
 	}
 }
@@ -156,14 +206,17 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 
 // ProductCreateInput holds the fields accepted when creating a product.
 type ProductCreateInput struct {
-	CategoryID   int64                       `json:"category_id"`
-	Name         string                      `json:"name"`
-	SKU          string                      `json:"sku"`
-	Price        int64                       `json:"price"`
-	ComparePrice *int64                      `json:"compare_price"`
-	Stock        validation.Sometimes[int32] `json:"stock"`
-	IsVisible    validation.Sometimes[bool]  `json:"is_visible"`
-	Description  *string                     `json:"description"`
+	CategoryID   int64                          `json:"category_id"`
+	Name         string                         `json:"name"`
+	SKU          string                         `json:"sku"`
+	Price        int64                          `json:"price"`
+	ComparePrice *int64                         `json:"compare_price"`
+	Stock        validation.Sometimes[int32]    `json:"stock"`
+	IsVisible    validation.Sometimes[bool]     `json:"is_visible"`
+	Description  *string                        `json:"description"`
+	Options      validation.Sometimes[[]string] `json:"options"`
+	Allergens    validation.Sometimes[[]string] `json:"allergens"`
+	Channels     validation.Sometimes[[]string] `json:"channels"`
 }
 
 // Rules validates fields for creating a product.
@@ -175,6 +228,9 @@ func (f *ProductCreateInput) Rules() validation.Rules {
 		rule.Field(&f.Price, rule.Required, rule.Min(0)),
 		rule.Field(&f.ComparePrice, rule.Min(0)),
 		rule.Field(&f.Description, rule.Max(10_000)),
+		rule.Field(&f.Options, rule.Max(6), rule.Each(rule.Required, rule.Max(32))),
+		rule.Field(&f.Allergens, rule.Max(5), rule.Each(rule.In("milk", "egg", "nut", "gluten"))),
+		rule.Field(&f.Channels, rule.Max(2), rule.Each(rule.In("web", "pos"))),
 	)
 }
 
@@ -184,14 +240,17 @@ func (f *ProductCreateInput) Rules() validation.Rules {
 
 // ProductUpdateInput holds the fields accepted when partially updating a product.
 type ProductUpdateInput struct {
-	CategoryID   validation.Sometimes[int64]   `json:"category_id"`
-	Name         validation.Sometimes[string]  `json:"name"`
-	SKU          validation.Sometimes[string]  `json:"sku"`
-	Price        validation.Sometimes[int64]   `json:"price"`
-	ComparePrice validation.Sometimes[*int64]  `json:"compare_price"`
-	Stock        validation.Sometimes[int32]   `json:"stock"`
-	IsVisible    validation.Sometimes[bool]    `json:"is_visible"`
-	Description  validation.Sometimes[*string] `json:"description"`
+	CategoryID   validation.Sometimes[int64]    `json:"category_id"`
+	Name         validation.Sometimes[string]   `json:"name"`
+	SKU          validation.Sometimes[string]   `json:"sku"`
+	Price        validation.Sometimes[int64]    `json:"price"`
+	ComparePrice validation.Sometimes[*int64]   `json:"compare_price"`
+	Stock        validation.Sometimes[int32]    `json:"stock"`
+	IsVisible    validation.Sometimes[bool]     `json:"is_visible"`
+	Description  validation.Sometimes[*string]  `json:"description"`
+	Options      validation.Sometimes[[]string] `json:"options"`
+	Allergens    validation.Sometimes[[]string] `json:"allergens"`
+	Channels     validation.Sometimes[[]string] `json:"channels"`
 }
 
 // Rules validates fields for updating a product, ignoring the edited record's own SKU.
@@ -203,6 +262,9 @@ func (f *ProductUpdateInput) Rules(r *web.Request) (validation.Rules, error) {
 		rule.Field(&f.Price, rule.Required, rule.Min(0)),
 		rule.Field(&f.ComparePrice, rule.Min(0)),
 		rule.Field(&f.Description, rule.Max(10_000)),
+		rule.Field(&f.Options, rule.Max(6), rule.Each(rule.Required, rule.Max(32))),
+		rule.Field(&f.Allergens, rule.Max(5), rule.Each(rule.In("milk", "egg", "nut", "gluten"))),
+		rule.Field(&f.Channels, rule.Max(2), rule.Each(rule.In("web", "pos"))),
 	), nil
 }
 

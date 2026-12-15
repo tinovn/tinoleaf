@@ -3,6 +3,7 @@ package seeders
 import (
 	"context"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"github.com/tinovn/tinoleaf/go/examples/shop/models"
@@ -120,6 +121,28 @@ func catalog(ctx context.Context) error {
 		if row.sku == "BK-0142" {
 			description = new("Cốt bông lan vani, kem tươi và dâu Đà Lạt. Đặt trước 6 giờ.")
 		}
+		options := []string{}
+		switch row.category {
+		case 0:
+			options = []string{"Ghi chữ", "Nến"}
+		case 1, 2:
+			options = []string{"Hộp quà"}
+		case 5:
+			options = []string{"Hộp quà", "Giao nhanh"}
+		}
+		allergens := []string{}
+		switch {
+		case row.category == 0 && row.sku == "BK-0142":
+			allergens = []string{"milk", "egg", "gluten"}
+		case row.category == 0:
+			allergens = []string{"milk", "egg"}
+		case row.category == 1 || row.category == 2:
+			allergens = []string{"milk", "gluten"}
+		}
+		channels := []string{"web", "pos"}
+		if row.category == 4 {
+			channels = []string{"pos"}
+		}
 		products[i] = models.Product{
 			CategoryID:   categories[row.category].ID,
 			Name:         row.name,
@@ -129,6 +152,9 @@ func catalog(ctx context.Context) error {
 			Stock:        row.stock,
 			IsVisible:    row.isVisible,
 			Description:  description,
+			Options:      db.NewJSON(options),
+			Allergens:    db.NewJSON(allergens),
+			Channels:     db.NewJSON(channels),
 		}
 	}
 
