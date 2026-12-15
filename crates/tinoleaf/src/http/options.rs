@@ -12,7 +12,7 @@ use laravel::routing::Params;
 use laravel::validation::invalid;
 
 use super::records::find;
-use super::support::{current_user, fields_and_key, forbidden, not_found, text};
+use super::support::{current_user, fields_and_key, forbidden, not_found, parse_key, text};
 use crate::action::{ResolvedAction, resolve_resource_action};
 use crate::column::Relation;
 use crate::form::Form;
@@ -86,7 +86,9 @@ async fn action_relation<R: Resource>(
     }
     let fields = match action {
         ResolvedAction::Record(action) => {
-            let model = find::<R>(user, record.ok_or_else(not_found)?).await?;
+            // Custom actions take only records outside the trash, as `_action` does.
+            let key = record.and_then(parse_key::<<R::Model as Model>::Key>).ok_or_else(not_found)?;
+            let model = super::trash::live::<R>(user).find(key).await?.ok_or_else(not_found)?;
             if !action.can_run(user, &model) {
                 return Err(forbidden());
             }
@@ -107,12 +109,12 @@ async fn action_relation<R: Resource>(
         .ok_or_else(not_found)
 }
 
-/// Choices of the related resource `R`, by title, found with `q` like `_rows`.
+/// Choices of the related resource `R` outside the trash, by title, found with `q` like `_rows`.
 pub(crate) async fn choices<R: Resource>(user: &R::User, title: &'static str, q: &str) -> laravel::Result<Vec<Choice>> {
     if !R::can_view_any(user) {
         return Err(forbidden());
     }
-    let mut builder = R::query(user);
+    let mut builder = super::trash::live::<R>(user);
     if let Some(condition) = search::condition::<R::Model>(&[title], q)? {
         builder = builder.filter(condition);
     }

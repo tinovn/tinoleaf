@@ -18,7 +18,7 @@ use serde_json::Value;
 use crate::action::{ActionCheckInfo, ActionSlot, ResourceAction};
 use crate::column::Relation;
 use crate::form::{Form, FormSpec};
-use crate::http::{actions, options, records, rows};
+use crate::http::{actions, options, records, rows, trash};
 use crate::infolist::{Infolist, InfolistSpec};
 use crate::panel::Panel;
 use crate::schema::{
@@ -168,6 +168,14 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
         &'a self,
         user: &'a U,
         locale: Locale,
+        request: &'a Request,
+    ) -> BoxFuture<'a, laravel::Result<ActionResult>>;
+    /// `restore`, `bulk_restore`, `force_delete` or `bulk_force_delete`.
+    fn trash_action<'a>(
+        &'a self,
+        user: &'a U,
+        locale: Locale,
+        name: &'a str,
         request: &'a Request,
     ) -> BoxFuture<'a, laravel::Result<ActionResult>>;
     fn custom_action<'a>(
@@ -373,6 +381,16 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         request: &'a Request,
     ) -> BoxFuture<'a, laravel::Result<ActionResult>> {
         Box::pin(actions::bulk_delete::<R>(user, locale, request))
+    }
+
+    fn trash_action<'a>(
+        &'a self,
+        user: &'a R::User,
+        locale: Locale,
+        name: &'a str,
+        request: &'a Request,
+    ) -> BoxFuture<'a, laravel::Result<ActionResult>> {
+        Box::pin(trash::run::<R>(user, locale, name, request))
     }
 
     fn custom_action<'a>(

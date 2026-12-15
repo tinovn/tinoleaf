@@ -1,6 +1,8 @@
 //! `POST {path}/_action/{resource}/{action}` (`schema/v1/http-contract.md` §4): `bulk_delete` deletes the
-//! selected records the user may delete and reports how many; any other name runs the resource's custom
-//! action of that name, after its checks, in one transaction.
+//! selected records the user may delete and reports how many; `restore`, `bulk_restore`, `force_delete` and
+//! `bulk_force_delete` are the trash actions (`trash::run`); any other name runs the resource's custom
+//! action of that name, after its checks, in one transaction. Deletes and custom actions take only records
+//! outside the trash.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -12,10 +14,11 @@ use laravel::model::Model;
 use laravel::routing::Params;
 use laravel::validation::{InvalidInput, ValidationError, invalid};
 
-use super::records::{check_field_relations, find};
+use super::records::check_field_relations;
 use super::support::{current_user, forbidden, not_found, parse_key, transaction};
+use super::trash;
 use crate::action::{ActionContext, ResolvedAction, resolve_resource_action};
-use crate::i18n::{Text, action_skipped_body, deleted_body, deleted_title, reason_too_short};
+use crate::i18n::{Text, action_skipped_body, deleted_body, deleted_title, reason_too_short, trashed_title};
 use crate::panel::Panel;
 use crate::resource::Resource;
 use crate::schema::{
@@ -23,7 +26,7 @@ use crate::schema::{
 };
 
 /// Most records one bulk action takes.
-const MAX_IDS: usize = 100;
+pub(crate) const MAX_IDS: usize = 100;
 
 /// Longest reason a custom action takes, in characters.
 const MAX_REASON_CHARS: usize = 1000;
@@ -54,8 +57,9 @@ pub(crate) async fn bulk_delete<R: Resource>(
         .map(|id| parse_key::<<R::Model as Model>::Key>(id))
         .collect::<Option<Vec<_>>>()
         .ok_or_else(not_found)?;
-    // Every selected record must be in the user's scope; one that is not is `404`, like a missing one.
-    let models = R::query(user).find_many(keys).await?;
+    // Every selected record must be in the user's scope and outside the trash; one that is not is `404`,
+    // like a missing one.
+    let models = trash::live::<R>(user).find_many(keys).await?;
     if models.len() != ids.len() {
         return Err(not_found());
     }
@@ -65,7 +69,7 @@ pub(crate) async fn bulk_delete<R: Resource>(
         let mut deleted = 0;
         for model in models {
             if R::can_delete(user, &model) {
-                R::delete(model).await?;
+                trash::delete::<R>(model).await?;
                 deleted += 1;
             }
         }
@@ -80,7 +84,11 @@ pub(crate) async fn bulk_delete<R: Resource>(
             } else {
                 NotificationStatus::Warning
             },
-            title: deleted_title(locale, deleted, selected),
+            title: if R::soft_delete_column().is_some() {
+                trashed_title(locale, deleted, selected)
+            } else {
+                deleted_title(locale, deleted, selected)
+            },
             body: (skipped > 0).then(|| deleted_body(locale, skipped)),
         },
         redirect: None,
@@ -110,8 +118,8 @@ pub(crate) async fn custom<R: Resource>(
     match action {
         ResolvedAction::Record(action) => {
             let raw = body.key.as_deref().ok_or_else(not_found)?;
-            let model = find::<R>(&user, raw).await?;
             let key = parse_key::<<R::Model as Model>::Key>(raw).ok_or_else(not_found)?;
+            let model = trash::live::<R>(&user).find(key.clone()).await?.ok_or_else(not_found)?;
             if !action.can_run(&user, &model) {
                 return Err(forbidden());
             }
@@ -138,7 +146,7 @@ pub(crate) async fn custom<R: Resource>(
                 .map(|id| parse_key::<<R::Model as Model>::Key>(id))
                 .collect::<Option<Vec<_>>>()
                 .ok_or_else(not_found)?;
-            let models = R::query(&user).find_many(keys).await?;
+            let models = trash::live::<R>(&user).find_many(keys).await?;
             if models.len() != ids.len() {
                 return Err(not_found());
             }
@@ -230,6 +238,9 @@ pub(crate) async fn run<U: Authenticatable>(
     let resource = panel.find_resource(&slug).ok_or_else(not_found)?;
     if action == "bulk_delete" {
         return Ok(Json(resource.bulk_delete(&user, panel.locale, &request).await?));
+    }
+    if trash::is_trash_action(&action) {
+        return Ok(Json(resource.trash_action(&user, panel.locale, &action, &request).await?));
     }
     Ok(Json(
         resource
