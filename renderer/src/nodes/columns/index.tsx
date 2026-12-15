@@ -5,6 +5,7 @@ import { isKnownColumn, type Column, type Row, type UnknownNode } from "../../sc
 import { BadgeCell } from "./badge-cell";
 import { cellValue, isEmpty, type CellContext } from "./cell-props";
 import { DateCell } from "./date-cell";
+import { ImageColumn } from "./image-column";
 import { MoneyCell } from "./money-cell";
 import { NumberCell } from "./number-cell";
 import { TextCell } from "./text-cell";
@@ -29,6 +30,8 @@ function cellOf(column: Column, row: Row, ctx: CellContext) {
       return <ToggleCell column={column} value={value} row={row} ctx={ctx} />;
     case "date":
       return <DateCell column={column} value={value} row={row} ctx={ctx} />;
+    case "image":
+      return <ImageColumn column={column} value={value} row={row} ctx={ctx} />;
   }
 }
 
@@ -43,7 +46,7 @@ export function toTableColumn(column: Column, ctx: CellContext): TableColumn<Row
     numeric: column.type === "number" || column.type === "money" || undefined,
     mono: (column.type === "text" && column.mono) || undefined,
     align: column.type === "toggle" ? "center" : undefined,
-    cardLabel: column.type === "badge" ? false : undefined,
+    cardLabel: column.type === "badge" || column.type === "image" ? false : undefined,
     sub: description
       ? (row) => {
           const value = cellValue(row, description);

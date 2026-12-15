@@ -4,6 +4,7 @@ import { CheckboxListField } from "./checkbox-list-field";
 import { DateField } from "./date-field";
 import { DatetimeField } from "./datetime-field";
 import type { FieldContext, FieldIds } from "./field-props";
+import { FileUploadField } from "./file-upload-field";
 import { MoneyField } from "./money-field";
 import { MultiSelectField, MultiSelectRelationshipField } from "./multi-select-field";
 import { NumberField } from "./number-field";
@@ -63,5 +64,7 @@ export function FieldNode({ field, value, onChange, onBlur, error, ids, ctx }: F
       return <RadioField field={field} {...scalar} />;
     case "tags":
       return <TagsField field={field} {...list} />;
+    case "file_upload":
+      return <FileUploadField field={field} value={value} onChange={onChange} onBlur={onBlur} error={error} ids={ids} ctx={ctx} />;
   }
 }

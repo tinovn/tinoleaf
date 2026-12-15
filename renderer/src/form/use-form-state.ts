@@ -19,7 +19,10 @@ export type FormBanner =
   | { kind: "error"; error: ApiError | Error };
 
 const isArrayField = (field: Field): boolean =>
-  field.type === "multi_select" || field.type === "checkbox_list" || field.type === "tags";
+  field.type === "multi_select" ||
+  field.type === "checkbox_list" ||
+  field.type === "tags" ||
+  (field.type === "file_upload" && Boolean(field.multiple));
 
 const normalizeValue = (field: Field, value: FieldValue | undefined): FieldValue => {
   if (isArrayField(field)) return Array.isArray(value) ? [...value] : [];

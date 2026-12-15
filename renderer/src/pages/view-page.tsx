@@ -20,7 +20,7 @@ import { ConfirmDelete, type DeleteTarget } from "../actions/confirm-delete";
 import { actionButtonKind, actionRunKey, useCustomActionRunner } from "../actions/run-custom-action";
 import { queryKeys, useApi } from "../api/queries";
 import { useLocale, useText } from "../i18n";
-import { EntryNode, type EntryContext } from "../nodes/entries";
+import { EntryNode, type EntryContext, type EntryValue } from "../nodes/entries";
 import { pageHref, useRouter } from "../router";
 import {
   isKnownEntry,
@@ -30,7 +30,6 @@ import {
   type InfolistRecord,
   type InfolistSection,
   type Page,
-  type Scalar,
   type UnknownNode,
 } from "../schema";
 import { ApiErrorView } from "../states/api-error-view";
@@ -55,7 +54,7 @@ export interface ViewPageProps {
 
 export interface InfolistViewProps {
   infolist: Infolist;
-  data: Readonly<Record<string, Scalar>>;
+  data: Readonly<Record<string, EntryValue>>;
   ctx: EntryContext;
 }
 
@@ -74,7 +73,7 @@ function InfolistSectionCard({
 }: {
   section: InfolistSection;
   infolist: Infolist;
-  data: Readonly<Record<string, Scalar>>;
+  data: Readonly<Record<string, EntryValue>>;
   ctx: EntryContext;
 }) {
   const hasHeader = Boolean(section.title || section.description);
@@ -267,7 +266,17 @@ export function ViewPage({ page, infolist, headerActions, renderActions }: ViewP
 
   const hasSplit = infolist.sections.some((s) => !s.aside) && infolist.sections.some((s) => s.aside);
   const hasEntries = infolist.sections.some((s) => s.entries.length > 0);
-  const ctx = useMemo<EntryContext>(() => ({ locale, timezone, text: t }), [locale, timezone, t]);
+  const ctx = useMemo<EntryContext>(
+    () => ({
+      locale,
+      timezone,
+      text: t,
+      panelPath: path,
+      resource: resource?.slug,
+      recordKey,
+    }),
+    [locale, timezone, t, path, resource?.slug, recordKey],
+  );
 
   const record = useQuery({
     queryKey: queryKeys.infolist(resource?.slug ?? "", recordKey ?? ""),

@@ -72,6 +72,18 @@ const samples: { [K in FnKey]: Args<K>[] } = {
   csvImportRowErrorsTitle: [["1"], ["2"]],
   csvImportRowLine: [["4", "SKU"]],
   csvImportMoreErrors: [["1"], ["5"]],
+  uploadLimitSingle: [["2 MB"]],
+  uploadLimitMultiple: [["5", "2 MB"]],
+  uploadMaxFiles: [["1"], ["5"]],
+  uploadFileTooLarge: [["2 MB"]],
+  uploadProgressLabel: [["banh-kem.webp"]],
+  uploadRemove: [["banh-kem.webp"]],
+  uploadDismissError: [["banh-kem.webp"]],
+  uploadMoveUp: [["banh-kem.webp"]],
+  uploadMoveDown: [["banh-kem.webp"]],
+  imageEntryOpen: [["Ảnh sản phẩm"]],
+  imageEntryOpenIndex: [["Ảnh sản phẩm", 1, 3]],
+  imageEntryCounter: [[1, 3]],
 };
 
 const call = (fn: unknown, args: readonly unknown[]) => (fn as (...a: readonly unknown[]) => unknown)(...args);

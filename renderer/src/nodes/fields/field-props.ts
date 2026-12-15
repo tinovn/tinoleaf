@@ -4,6 +4,9 @@ import type { Text } from "../../i18n";
 import type {
   CheckboxListField,
   Field,
+  FieldValue,
+  FileItem,
+  FileUploadField,
   Locale,
   MultiSelectField,
   Scalar,
@@ -15,7 +18,7 @@ export interface FieldContext {
   /** Boot.panel.timezone, for date-time fields. */
   timezone: string;
   text: Text;
-  /** Resource slug of the form, for `_options/{resource}/{field}`. */
+  /** Resource slug of the form, for `_options/{resource}/{field}` and `_uploads/{resource}/{field}`. */
   resource: string;
   /** Key of the record being edited (sent as `record=` to `_options`); absent on create. */
   recordKey?: string;
@@ -25,6 +28,10 @@ export interface FieldContext {
   labels: Readonly<Record<string, string>>;
   /** `Record.multi_labels`: value → label maps of current multi_select relationship fields. */
   multiLabels?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  /** `Record.files`: same-origin preview metadata for `file_upload` fields (field → FileItem[]). */
+  files?: Readonly<Record<string, readonly FileItem[]>>;
+  /** Called by async fields (such as `file_upload`) while uploads are in flight so the form can hold Save. */
+  onPendingChange?: (fieldName: string, pending: boolean) => void;
 }
 
 export interface FieldIds {
@@ -36,7 +43,9 @@ export interface FieldIds {
 
 export type ValueOfField<F extends Field> = F extends MultiSelectField | CheckboxListField | TagsField
   ? string[]
-  : Scalar;
+  : F extends FileUploadField
+    ? FieldValue
+    : Scalar;
 
 export interface FieldProps<F extends Field> {
   field: F;
