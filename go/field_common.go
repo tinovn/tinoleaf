@@ -1,6 +1,10 @@
 package tinoleaf
 
-import "github.com/tinovn/tinoleaf/go/schema"
+import (
+	"strconv"
+
+	"github.com/tinovn/tinoleaf/go/schema"
+)
 
 // fieldBase holds the options shared by every form field builder.
 type fieldBase struct {
@@ -45,7 +49,15 @@ func (b *fieldBase) setHint(hint string) { b.hint = hint }
 
 func (b *fieldBase) setPlaceholder(placeholder string) { b.placeholder = placeholder }
 
-func (b *fieldBase) setColumnSpanFull() { b.span = schema.FieldSpanFull }
+func (b *fieldBase) setColumnSpanFull() {
+	b.span = schema.FieldSpanFull
+	b.def.span = b.span
+}
+
+func (b *fieldBase) setColumnSpan(n int) {
+	b.span = schema.FieldSpan(strconv.Itoa(n))
+	b.def.span = b.span
+}
 
 func (b *fieldBase) resolvedLabel(fallback string) string {
 	return resolveLabel(b.label, b.hasLabel, fallback)

@@ -52,6 +52,7 @@ const samples: { [K in FnKey]: Args<K>[] } = {
   bulkForceDeleteTitle: [["2", "sản phẩm"]],
   softDeleteText: [["Bánh mì"]],
   softDeleted: [["sản phẩm"]],
+  tabErrorCount: [[1], [2]],
 };
 
 const call = (fn: unknown, args: readonly unknown[]) => (fn as (...a: readonly unknown[]) => unknown)(...args);

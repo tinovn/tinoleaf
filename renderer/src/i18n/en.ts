@@ -137,4 +137,7 @@ export const en: Text = {
   restoreFailed: "Could not restore",
   restoreForbidden: "Your account is not allowed to restore this record.",
   forceDeleteForbidden: "Your account is not allowed to permanently delete this record.",
+  // Form layout (Tabs, 1-4 column grid, Fieldset)
+  formTabsLabel: "Form sections",
+  tabErrorCount: (n) => `${n} ${n === 1 ? "error" : "errors"}`,
 };

@@ -446,7 +446,7 @@ test("raw static HTML without JS contains SEO tags, pre-highlighted code, .md ex
   const searchRes = await request.get("/docs/search/vi-rust.json");
   expect(searchRes.status()).toBe(200);
   const searchEntries = (await searchRes.json()) as unknown[];
-  expect(searchEntries.length).toBe(75);
+  expect(searchEntries.length).toBe(77);
 
   // Component showcase raw HTML includes pre-rendered component state before JS executes.
   const showcaseRes = await request.get("/vi/docs/rust/0.x/forms/text-input");
@@ -527,8 +527,10 @@ test("component library opens live component showcase where typing and independe
 
   await page.goto("/vi/docs/rust/0.x/components");
   await expect(page.locator("h1")).toHaveText("Thư viện component");
-  await expect(page.locator("[data-gallery-card]")).toHaveCount(33);
+  await expect(page.locator("[data-gallery-card]")).toHaveCount(35);
   await expect(page.locator('[data-gallery-card="entry-text"]')).toBeVisible();
+  await expect(page.locator('[data-gallery-card="layout-tabs"]')).toBeVisible();
+  await expect(page.locator('[data-gallery-card="layout-fieldset"]')).toBeVisible();
 
   await page.locator('[data-gallery-card="field-text"]').click();
   await expect(page).toHaveURL(/\/vi\/docs\/rust\/0\.x\/forms\/text-input$/);
@@ -597,6 +599,32 @@ test("four new field showcase pages (MultiSelect, CheckboxList, Radio, TagsInput
   await tagBox.fill("Đá khô");
   await tagBox.press("Enter");
   await expect(page.locator("[data-showcase-json]")).toContainText("Đá khô");
+
+  await errors.assertClean();
+});
+
+test("layout showcase pages (Tabs and Fieldset) render and respond cleanly", async ({ page }) => {
+  const errors = await attachErrorCollectors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await page.goto("/vi/docs/rust/0.x/forms/tabs");
+  await expect(page.locator("h1")).toHaveText("Tabs");
+  const tabsSurface = page.locator("[data-showcase-surface]");
+  await tabsSurface.getByRole("tab", { name: "Mô tả & Tuỳ chọn" }).click();
+  await expect(page.locator("[data-showcase-json]")).toContainText('"active_tab":"hien-thi"');
+  await tabsSurface.getByRole("button", { name: "Thử lỗi ở Tab 1" }).click();
+  const tab1 = tabsSurface.getByRole("tab", { name: /Thông tin & Giá/ });
+  await expect(tab1).toHaveAttribute("aria-selected", "true");
+  await expect(tab1).toContainText("1 lỗi");
+
+  await page.goto("/vi/docs/rust/0.x/forms/fieldset");
+  await expect(page.locator("h1")).toHaveText("Fieldset");
+  const fsSurface = page.locator("[data-showcase-surface]");
+  const group = fsSurface.getByRole("group", { name: "Giá & Tồn kho" });
+  await expect(group).toBeVisible();
+  const stockBox = group.getByRole("textbox", { name: "Tồn kho" });
+  await stockBox.fill("48");
+  await expect(page.locator("[data-showcase-json]")).toContainText('"stock":48');
 
   await errors.assertClean();
 });

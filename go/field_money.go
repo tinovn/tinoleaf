@@ -80,9 +80,15 @@ func (f *MoneyInput) Placeholder(placeholder string) *MoneyInput {
 	return f
 }
 
-// ColumnSpanFull stretches the field across the entire row of a two-column form.
+// ColumnSpanFull stretches the field across the entire row of a multi-column form.
 func (f *MoneyInput) ColumnSpanFull() *MoneyInput {
 	f.setColumnSpanFull()
+	return f
+}
+
+// ColumnSpan stretches the field across n columns (1..4) of a multi-column form, section or fieldset.
+func (f *MoneyInput) ColumnSpan(n int) *MoneyInput {
+	f.setColumnSpan(n)
 	return f
 }
 

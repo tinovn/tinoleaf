@@ -164,9 +164,9 @@ func TestPanelMistakesStopTheApp(t *testing.T) {
 		})), "no resource for `tinoleaf.checkCategory`"},
 		"form columns": {panel().Resource(func() *Resource[checkProduct, checkUser] {
 			r := products(plainTable)
-			r.Form = func(p *checkProduct) *Form { return NewForm().Columns(3).Section(NewSection("").Field(input(&p.Name))) }
+			r.Form = func(p *checkProduct) *Form { return NewForm().Columns(5).Section(NewSection("").Field(input(&p.Name))) }
 			return r
-		}()), "Columns(3) must be 1 or 2"},
+		}()), "Columns(5) must be 1, 2, 3 or 4"},
 		"no column": {panel().Resource(products(func(*checkProduct) *Table { return NewTable() })), "table has no column"},
 		"no field": {panel().Resource(func() *Resource[checkProduct, checkUser] {
 			r := products(plainTable)
@@ -378,5 +378,146 @@ func TestMultiValueFieldBootChecksAndValueHelpers(t *testing.T) {
 	tooMany := make([]string, MaxArrayItems+1)
 	if _, err := ParseStringListJSON(`["` + strings.Join(tooMany, `","`) + `"]`); err == nil {
 		t.Fatal("expected hard cap error above MaxArrayItems")
+	}
+}
+
+func TestFormLayoutBootChecks(t *testing.T) {
+	checkForm := func(build func(*checkProduct) *Form) error {
+		r := products(plainTable)
+		r.Form = build
+		_, err := panel().Resource(r).check()
+		return err
+	}
+
+	// Valid 4-column form, 3-column section, 4-column fieldset, numeric spans and tabs boot cleanly.
+	if err := checkForm(func(p *checkProduct) *Form {
+		return NewForm().Columns(4).Tabs(
+			NewTab("thong-tin", "Thông tin").Icon(schema.IconCube).Section(
+				NewSection("Chi tiết").Columns(3).
+					Field(NewTextInput(&p.Name).ColumnSpan(2)).
+					Fieldset(
+						NewFieldset("Nhóm").Columns(4).
+							Field(NewTextInput(&p.Tier).ColumnSpan(3)),
+					),
+			),
+		)
+	}); err != nil {
+		t.Fatalf("valid tabbed form failed check: %v", err)
+	}
+
+	cases := []struct {
+		name string
+		form func(*checkProduct) *Form
+		want string
+	}{
+		{
+			name: "form columns 0",
+			form: func(p *checkProduct) *Form { return NewForm().Columns(0).Field(NewTextInput(&p.Name)) },
+			want: "Columns(0) must be 1, 2, 3 or 4",
+		},
+		{
+			name: "form columns 5",
+			form: func(p *checkProduct) *Form { return NewForm().Columns(5).Field(NewTextInput(&p.Name)) },
+			want: "Columns(5) must be 1, 2, 3 or 4",
+		},
+		{
+			name: "section columns 5",
+			form: func(p *checkProduct) *Form {
+				return NewForm().Section(NewSection("Main").Columns(5).Field(NewTextInput(&p.Name)))
+			},
+			want: `section 1 ("Main") Columns(5) must be 1, 2, 3 or 4`,
+		},
+		{
+			name: "fieldset columns 0",
+			form: func(p *checkProduct) *Form {
+				return NewForm().Section(
+					NewSection("Main").Fieldset(NewFieldset("Group").Columns(0).Field(NewTextInput(&p.Name))),
+				)
+			},
+			want: "fieldset `Group` Columns(0) must be 1, 2, 3 or 4",
+		},
+		{
+			name: "field span 0",
+			form: func(p *checkProduct) *Form { return NewForm().Field(NewTextInput(&p.Name).ColumnSpan(0)) },
+			want: "field `name` ColumnSpan(0) must be 1, 2, 3 or 4",
+		},
+		{
+			name: "field span 5",
+			form: func(p *checkProduct) *Form { return NewForm().Field(NewTextInput(&p.Name).ColumnSpan(5)) },
+			want: "field `name` ColumnSpan(5) must be 1, 2, 3 or 4",
+		},
+		{
+			name: "mix sections and tabs",
+			form: func(p *checkProduct) *Form {
+				return NewForm().
+					Section(NewSection("Root").Field(NewTextInput(&p.Name))).
+					Tabs(NewTab("info", "Info").Field(NewTextInput(&p.Tier)))
+			},
+			want: "cannot mix top-level sections/fields with Tabs(..)",
+		},
+		{
+			name: "empty tab",
+			form: func(p *checkProduct) *Form { return NewForm().Tabs(NewTab("info", "Info")) },
+			want: "tab `info` has no section",
+		},
+		{
+			name: "empty tab label",
+			form: func(p *checkProduct) *Form {
+				return NewForm().Tabs(NewTab("info", "  ").Field(NewTextInput(&p.Name)))
+			},
+			want: "tab `info` label cannot be empty",
+		},
+		{
+			name: "bad tab slug",
+			form: func(p *checkProduct) *Form {
+				return NewForm().Tabs(NewTab("Tab_1", "Info").Field(NewTextInput(&p.Name)))
+			},
+			want: "tab id `Tab_1` must use lowercase letters, digits and `-`",
+		},
+		{
+			name: "duplicate tab id",
+			form: func(p *checkProduct) *Form {
+				return NewForm().Tabs(
+					NewTab("info", "A").Field(NewTextInput(&p.Name)),
+					NewTab("info", "B").Field(NewTextInput(&p.Tier)),
+				)
+			},
+			want: "two tabs use the id `info`",
+		},
+		{
+			name: "empty fieldset",
+			form: func(p *checkProduct) *Form {
+				return NewForm().Section(NewSection("Main").Fieldset(NewFieldset("Empty")))
+			},
+			want: "fieldset `Empty` has no field",
+		},
+		{
+			name: "empty fieldset title",
+			form: func(p *checkProduct) *Form {
+				return NewForm().Section(NewSection("Main").Fieldset(NewFieldset(" ").Field(NewTextInput(&p.Name))))
+			},
+			want: "fieldset 1 title cannot be empty",
+		},
+		{
+			name: "duplicate field across tabs",
+			form: func(p *checkProduct) *Form {
+				return NewForm().Tabs(
+					NewTab("first", "First").Section(
+						NewSection("A").Fieldset(NewFieldset("Group").Field(NewTextInput(&p.Name))),
+					),
+					NewTab("second", "Second").Section(NewSection("B").Field(NewTextInput(&p.Name))),
+				)
+			},
+			want: "duplicate field `name`",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := checkForm(tc.form)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("got %v, want error containing %q", err, tc.want)
+			}
+		})
 	}
 }

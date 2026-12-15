@@ -69,7 +69,23 @@ type builderItem struct {
 	Channels       []string
 	Tier           string
 	ServingOptions *db.JSON[[]string]
+	Summary        string
+	Priority       int64
+	Reference      string
+	TabNote        string
 	CreatedAt      time.Time
+}
+
+type builderProduct struct {
+	ID             int64
+	Name           string
+	SKU            string
+	Price          int64
+	CompareAtPrice *int64
+	Stock          int64
+	ServingOptions *db.JSON[[]string]
+	Visible        bool
+	PublishedAt    *time.Time
 }
 
 func decodeJSONValue(t *testing.T, raw []byte) any {
@@ -359,6 +375,30 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 				Field(NewCheckboxList(&proto.Channels).OptionWithDescription("web", "Web", "Online store").Option("pos", "POS").Columns(2).BulkToggleable().MinItems(1).MaxItems(2).Default("web")).
 				Field(NewRadio(&proto.Tier).OptionWithDescription("standard", "Standard", "Basic benefits").Option("vip", "VIP").Cards().Default("standard")).
 				Field(NewTagsInput(&proto.ServingOptions).Suggestions("Candle", "Gift box").MaxItems(6).MaxTagLength(32).Default("Candle")),
+		).
+		Section(
+			NewSection("Layout section").
+				Columns(3).
+				Field(NewTextInput(&proto.Summary).ColumnSpan(2)).
+				Fieldset(
+					NewFieldset("Grouped fields").
+						Columns(2).
+						Field(NewNumberInput(&proto.Priority).ColumnSpan(1)).
+						Field(NewTextInput(&proto.Reference).ColumnSpan(3)),
+				),
+		).
+		Tabs(
+			NewTab("general", "General").
+				Icon(schema.IconSliders).
+				Section(
+					NewSection("Tab section").
+						Columns(4).
+						Fieldset(
+							NewFieldset("Tab fieldset").
+								Columns(2).
+								Field(NewTextInput(&proto.TabNote).ColumnSpan(4)),
+						),
+				),
 		)
 
 	cf, err := compileForm(frm, resolver{proto: reflect.ValueOf(proto), where: "items form"})
@@ -366,17 +406,59 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 		t.Fatalf("compileForm: %v", err)
 	}
 	formRaw, gotForm := marshalAndCheck(t, "Form", cf.schema)
-	// page.all-kinds.json also carries v1.3 layout additions (section with items/fieldset and tabs)
-	// whose builders live in a later task; compare the v1.0 + v1.2 sections here.
-	wantSections := fixture["form"].(map[string]any)["sections"].([]any)
-	gotSections := gotForm.(map[string]any)["sections"].([]any)
-	if len(gotSections) != 2 {
-		t.Fatalf("compiled form section count = %d, want 2 (json: %s)", len(gotSections), formRaw)
+	if !reflect.DeepEqual(gotForm, fixture["form"]) {
+		t.Fatalf("compiled form mismatch\nwant: %#v\ngot:  %#v\njson: %s", fixture["form"], gotForm, formRaw)
 	}
-	for i := range gotSections {
-		if !reflect.DeepEqual(gotSections[i], wantSections[i]) {
-			t.Fatalf("compiled form section %d mismatch\nwant: %#v\ngot:  %#v\njson: %s", i, wantSections[i], gotSections[i], formRaw)
-		}
+}
+
+func TestCompiledTabbedProductFormMatchesFixture(t *testing.T) {
+	path := filepath.Join(schematest.SchemaDir(), "fixtures", "page.shop-product-form-tabs.json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+	wantForm := decodeJSONValue(t, raw).(map[string]any)["form"]
+
+	proto := new(builderProduct)
+	frm := NewForm().
+		Columns(2).
+		Tabs(
+			NewTab("thong-tin", "Thông tin & Giá").
+				Icon(schema.IconCube).
+				Section(
+					NewSection("Chi tiết sản phẩm").
+						Columns(3).
+						Field(NewTextInput(&proto.Name).Label("Tên sản phẩm").Required().MaxLength(120).ColumnSpan(2)).
+						Field(NewTextInput(&proto.SKU).Label("Mã sản phẩm").Required().MaxLength(32).Mono().ColumnSpan(1)).
+						Fieldset(
+							NewFieldset("Giá & Tồn kho").
+								Columns(3).
+								Field(NewMoneyInput(&proto.Price).Label("Giá bán").Required().Min(0)).
+								Field(NewMoneyInput(&proto.CompareAtPrice).Label("Giá so sánh").Min(0)).
+								Field(NewNumberInput(&proto.Stock).Label("Tồn kho").Required().Min(0).Step(1).Suffix("cái").Default(0)),
+						),
+				),
+			NewTab("hien-thi", "Hiển thị & Tuỳ chọn").
+				Icon(schema.IconSliders).
+				Section(
+					NewSection("Cửa hàng").
+						Columns(2).
+						Field(NewTagsInput(&proto.ServingOptions).Label("Tuỳ chọn phục vụ").ColumnSpanFull().Suggestions("Nến", "Hộp quà").MaxItems(6)).
+						Field(NewToggle(&proto.Visible).Label("Hiện trên cửa hàng").Default(true)).
+						Field(NewDateTimePicker(&proto.PublishedAt).Label("Mở bán từ")),
+				),
+		)
+
+	cf, err := compileForm(frm, resolver{proto: reflect.ValueOf(proto), where: "products form"})
+	if err != nil {
+		t.Fatalf("compileForm: %v", err)
+	}
+	formRaw, gotForm := marshalAndCheck(t, "Form", cf.schema)
+	if !reflect.DeepEqual(gotForm, wantForm) {
+		t.Fatalf("compiled tabbed form mismatch\nwant: %#v\ngot:  %#v\njson: %s", wantForm, gotForm, formRaw)
+	}
+	if len(cf.fields) != 8 {
+		t.Fatalf("flattened fields count = %d, want 8", len(cf.fields))
 	}
 }
 

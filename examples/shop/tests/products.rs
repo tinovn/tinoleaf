@@ -87,22 +87,42 @@ async fn product_array_fields_and_customer_radio_schema_work(app: Application) {
     let admin = admin().await;
     let cakes = category("Bánh kem", "banh-kem").await;
 
-    // Schemas for products and customers pass v1.2 JSON Schema and expose the 4 new field kinds.
+    // Schemas for products and customers pass v1.3 JSON Schema: products uses 2 tabs + 3-col fieldset,
+    // and exposes the multi-value field kinds across its sections.
     let prod_schema = app.get("/admin/_schema?page=products/create").acting_as(&admin).await;
     prod_schema.assert_ok();
     assert_schema("Page", &prod_schema);
-    let fields = prod_schema.json()["form"]["sections"][0]["fields"]
+    let prod_form = prod_schema.json()["form"].clone();
+    assert_eq!(prod_form["sections"], json!([]));
+    let tabs = prod_form["tabs"].as_array().unwrap();
+    assert_eq!(tabs.len(), 2);
+    assert_eq!(tabs[0]["id"], "thong-tin");
+    assert_eq!(tabs[0]["sections"][0]["columns"], 3);
+    assert_eq!(tabs[0]["sections"][0]["fields"], json!([]));
+    let tab1_items = tabs[0]["sections"][0]["items"].as_array().unwrap();
+    assert!(
+        tab1_items
+            .iter()
+            .any(|item| item["type"] == "fieldset" && item["title"] == "Giá & Tồn kho" && item["columns"] == 3)
+    );
+    let tab2_fields: Vec<_> = tabs[1]["sections"]
         .as_array()
         .unwrap()
-        .clone();
-    assert!(fields.iter().any(|f| f["type"] == "tags" && f["name"] == "options"));
+        .iter()
+        .flat_map(|s| s["fields"].as_array().unwrap().iter())
+        .collect();
     assert!(
-        fields
+        tab2_fields
+            .iter()
+            .any(|f| f["type"] == "tags" && f["name"] == "options")
+    );
+    assert!(
+        tab2_fields
             .iter()
             .any(|f| f["type"] == "multi_select" && f["name"] == "allergens")
     );
     assert!(
-        fields
+        tab2_fields
             .iter()
             .any(|f| f["type"] == "checkbox_list" && f["name"] == "channels")
     );

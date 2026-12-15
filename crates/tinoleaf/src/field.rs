@@ -166,10 +166,17 @@ macro_rules! field_options {
                 self
             }
 
-            /// Takes the whole row of a two-column form.
+            /// Takes the whole row of a multi-column form.
             #[must_use]
             pub fn column_span_full(mut self) -> Self {
                 self.base.span = Some($crate::schema::FieldSpan::Full);
+                self
+            }
+
+            /// Spans `columns` columns (`1..=4`) of a multi-column form, section or fieldset.
+            #[must_use]
+            pub fn column_span(mut self, columns: u8) -> Self {
+                self.base.span = Some($crate::schema::FieldSpan::Columns(columns));
                 self
             }
         }

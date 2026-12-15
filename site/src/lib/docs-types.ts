@@ -19,6 +19,8 @@ export type DocShowcaseKind =
   | "field-radio"
   | "field-tags"
   | "layout-section"
+  | "layout-tabs"
+  | "layout-fieldset"
   | "column-text"
   | "column-number"
   | "column-money"

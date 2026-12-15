@@ -144,6 +144,9 @@ export const vi = {
   restoreFailed: "Chưa khôi phục được",
   restoreForbidden: "Tài khoản của bạn không được khôi phục bản ghi này.",
   forceDeleteForbidden: "Tài khoản của bạn không được xoá vĩnh viễn bản ghi này.",
+  // Bố cục biểu mẫu (Tab, lưới 1–4 cột, Fieldset)
+  formTabsLabel: "Mục biểu mẫu",
+  tabErrorCount: (n: number) => `${n} lỗi`,
 };
 
 export type Text = typeof vi;
