@@ -114,4 +114,7 @@ export const en: Text = {
   tagsPlaceholder: "Type a tag and press Enter",
   removeItem: (label) => `Remove ${label}`,
   noOptionsFound: "No matching options",
+  // Chart widget
+  chartRangeLabel: "Time range",
+  chartEmptyText: "No data recorded for this period.",
 };

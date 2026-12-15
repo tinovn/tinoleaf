@@ -1,0 +1,290 @@
+// Chart widget (design: showcase tong-quan + screens-shop.js): renders bar, grouped_bar, line, or area_hero
+// directly on tino-ui's BarChart, LineChart, and AreaChart (zero external chart libraries, zero hex colors, zero
+// inline styles). Loads its own data from `GET {path}/_widgets/{id}?range=<key>` with loading, empty, error+Retry,
+// and data states isolated from sibling widgets.
+import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import {
+  AreaChart,
+  BarChart,
+  Card,
+  DuoIcon,
+  EmptyState,
+  LineChart,
+  Segmented,
+  Skeleton,
+  StatusBadge,
+  type BarSeries,
+  type LineSeries,
+  type Tone,
+} from "../../tino-ui";
+import { queryKeys, useApi } from "../../api/queries";
+import { formatMoney, formatMoneyCompact, formatNumber, formatPercent } from "../../format";
+import type { ChartWidget as ChartNode, ChartWidgetData, Color, Locale } from "../../schema";
+import { leavingPage, WidgetError } from "./stats-widget";
+import type { WidgetContext } from "./widget-props";
+
+const DEFAULT_SERIES_COLORS: readonly Color[] = ["success", "info", "warning", "danger", "neutral"];
+
+const BAR_COLOR: Record<Color, string> = {
+  success: "bg-brand",
+  info: "bg-hue-blue",
+  warning: "bg-warn-bar",
+  danger: "bg-bad-dot",
+  neutral: "bg-ink-3",
+};
+
+const LINE_STYLE: Record<Color, { color: string; dot: string }> = {
+  success: { color: "stroke-brand", dot: "bg-brand" },
+  info: { color: "stroke-hue-blue", dot: "bg-hue-blue" },
+  warning: { color: "stroke-warn-bar", dot: "bg-warn-bar" },
+  danger: { color: "stroke-bad-dot", dot: "bg-bad-dot" },
+  neutral: { color: "stroke-ink-3", dot: "bg-ink-3" },
+};
+
+const TONE: Record<Color, Tone> = {
+  success: "ok",
+  warning: "warn",
+  danger: "bad",
+  info: "info",
+  neutral: "off",
+};
+
+const seriesColor = (color: Color | undefined, index: number): Color =>
+  color ?? DEFAULT_SERIES_COLORS[index % DEFAULT_SERIES_COLORS.length]!;
+
+function isValidChartData(value: unknown): value is ChartWidgetData {
+  if (!value || typeof value !== "object") return false;
+  const data = value as Partial<ChartWidgetData>;
+  if (!Array.isArray(data.labels) || !Array.isArray(data.series)) return false;
+  const len = data.labels.length;
+  return (
+    data.labels.every((label) => typeof label === "string") &&
+    data.series.every(
+      (item) =>
+        Boolean(item) &&
+        typeof item.name === "string" &&
+        Array.isArray(item.values) &&
+        item.values.length === len &&
+        item.values.every((v) => typeof v === "number" && Number.isFinite(v)),
+    )
+  );
+}
+
+function isEmptyChart(data: ChartWidgetData): boolean {
+  return (
+    data.labels.length === 0 ||
+    data.series.length === 0 ||
+    data.series.every((item) => item.values.every((v) => v === 0))
+  );
+}
+
+function valueFormatter(widget: ChartNode, locale: Locale): (value: number) => string {
+  const currency = widget.currency ?? "VND";
+  switch (widget.format) {
+    case "money":
+      return (v) => formatMoney(v, currency, locale, 0);
+    case "percent":
+      return (v) => formatPercent(v, locale);
+    default:
+      return (v) => formatNumber(v, locale);
+  }
+}
+
+function yAxisSetting(widget: ChartNode, locale: Locale): boolean | ((value: number) => string) {
+  if (!widget.y_axis) return false;
+  const currency = widget.currency ?? "VND";
+  switch (widget.format) {
+    case "money":
+      return (v) => (v === 0 ? "0" : formatMoneyCompact(v, currency, locale, 0));
+    case "percent":
+      return (v) => formatPercent(v, locale);
+    default:
+      return true;
+  }
+}
+
+function ChartLoading({ hero }: { hero: boolean }) {
+  if (hero) {
+    return (
+      <div aria-busy="true">
+        <Skeleton className="h-8 w-44 max-w-full" />
+        <Skeleton className="mt-4 h-[104px] w-full rounded-tile" />
+      </div>
+    );
+  }
+  return (
+    <div aria-busy="true">
+      <Skeleton className="h-[180px] w-full rounded-tile" />
+      <div className="mt-2.5 flex justify-between gap-2">
+        <Skeleton className="h-3 w-10" />
+        <Skeleton className="h-3 w-10" />
+        <Skeleton className="h-3 w-10" />
+        <Skeleton className="h-3 w-10" />
+      </div>
+    </div>
+  );
+}
+
+export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetContext }) {
+  const api = useApi();
+  const ranges = useMemo(() => widget.ranges ?? [], [widget.ranges]);
+  const initialRange = useMemo(() => {
+    if (ranges.length === 0) return undefined;
+    if (widget.default_range && ranges.some((r) => r.key === widget.default_range)) {
+      return widget.default_range;
+    }
+    return ranges[0]!.key;
+  }, [ranges, widget.default_range]);
+
+  const [chosenRange, setChosenRange] = useState<string | undefined>(initialRange);
+  const activeRange = chosenRange && ranges.some((r) => r.key === chosenRange) ? chosenRange : initialRange;
+
+  const query = useQuery({
+    queryKey: queryKeys.widget(widget.id, activeRange),
+    queryFn: () => api.widget(widget.id, activeRange),
+  });
+
+  const rangeOptions = useMemo<Array<[string, string]>>(
+    () => ranges.map((option) => [option.key, option.label]),
+    [ranges],
+  );
+  const formatValue = useMemo(() => valueFormatter(widget, ctx.locale), [widget, ctx.locale]);
+  const yAxis = useMemo(() => yAxisSetting(widget, ctx.locale), [widget, ctx.locale]);
+
+  const rangeControl =
+    rangeOptions.length > 0 && activeRange !== undefined ? (
+      <Segmented
+        label={ctx.text.chartRangeLabel}
+        value={activeRange}
+        options={rangeOptions}
+        onChange={setChosenRange}
+      />
+    ) : null;
+
+  const valid = !query.isPending && !query.isError && isValidChartData(query.data);
+  const data = valid ? (query.data as ChartWidgetData) : null;
+  const failed = !query.isPending && !valid;
+
+  if (failed && leavingPage(query.error)) return null;
+
+  if (widget.variant === "area_hero" && data && !isEmptyChart(data)) {
+    const primary = data.series[0]!;
+    const heroDeltaTone = data.delta_tone;
+    return (
+      <section
+        aria-label={widget.title}
+        className="flex min-w-0 flex-col justify-between overflow-hidden rounded-card bg-hero px-5 pt-[18px] pb-3.5 text-hero-ink shadow-hero-ring"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+          <div className="min-w-0">
+            <h2 className="flex items-center gap-2 text-[13px] font-medium text-hero-ink-2">
+              <DuoIcon name="bars" className="size-[18px] shrink-0 text-hero-accent" />
+              <span className="min-w-0">{widget.title}</span>
+            </h2>
+            {widget.subtitle && <p className="mt-0.5 text-[12.5px] text-hero-ink-2">{widget.subtitle}</p>}
+            {(data.summary || data.delta) && (
+              <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                {data.summary && (
+                  <b className="font-mono text-[32px] leading-[1.05] font-bold tracking-[-0.035em] tabular-nums">
+                    {data.summary}
+                  </b>
+                )}
+                {data.delta &&
+                  (heroDeltaTone && heroDeltaTone !== "success" ? (
+                    <StatusBadge tone={TONE[heroDeltaTone]} dot={false}>
+                      {data.delta}
+                    </StatusBadge>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-hero-chip px-2.5 py-[3px] text-[12.5px] font-semibold text-hero-accent tabular-nums">
+                      {data.delta}
+                    </span>
+                  ))}
+              </p>
+            )}
+          </div>
+          {rangeControl}
+        </div>
+        <div className="mt-3">
+          <AreaChart
+            values={primary.values}
+            labels={data.labels}
+            label={widget.title}
+            tip={(i) => (
+              <>
+                <b>{data.labels[i]}</b>
+                <span>{formatValue(primary.values[i] ?? 0)}</span>
+              </>
+            )}
+          />
+        </div>
+      </section>
+    );
+  }
+
+  const showSummary = data !== null && !isEmptyChart(data) && Boolean(data.summary || data.delta);
+  const headerActions =
+    showSummary || rangeControl ? (
+      <>
+        {showSummary && data ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {data.summary && (
+              <span className="font-mono text-base font-[650] tracking-[-0.02em] text-ink tabular-nums">
+                {data.summary}
+              </span>
+            )}
+            {data.delta && (
+              <StatusBadge tone={TONE[data.delta_tone ?? "neutral"]} dot={false}>
+                {data.delta}
+              </StatusBadge>
+            )}
+          </div>
+        ) : null}
+        {rangeControl}
+      </>
+    ) : undefined;
+
+  let body;
+  if (query.isPending) {
+    body = <ChartLoading hero={widget.variant === "area_hero"} />;
+  } else if (failed || !data) {
+    body = <WidgetError error={query.error} text={ctx.text} onRetry={() => void query.refetch()} />;
+  } else if (isEmptyChart(data)) {
+    body = <EmptyState icon="bars" title={ctx.text.widgetEmpty} text={ctx.text.chartEmptyText} />;
+  } else if (widget.variant === "line") {
+    const lineSeries: LineSeries[] = data.series.map((item, idx) => {
+      const style = LINE_STYLE[seriesColor(item.color, idx)];
+      return {
+        name: item.name,
+        color: style.color,
+        dot: style.dot,
+        values: item.values,
+      };
+    });
+    body = <LineChart label={widget.title} labels={data.labels} series={lineSeries} format={formatValue} />;
+  } else {
+    const barSeries: BarSeries[] = data.series.map((item, idx) => ({
+      name: item.name,
+      color: BAR_COLOR[seriesColor(item.color, idx)],
+      data: item.values,
+    }));
+    body = (
+      <BarChart
+        label={widget.title}
+        labels={data.labels}
+        series={barSeries}
+        mode={widget.variant === "grouped_bar" ? "grouped" : "stacked"}
+        yAxis={yAxis}
+        formatValue={formatValue}
+        highlightLast={widget.highlight_last}
+        every={widget.every}
+      />
+    );
+  }
+
+  return (
+    <Card title={widget.title} sub={widget.subtitle} actions={headerActions}>
+      {body}
+    </Card>
+  );
+}

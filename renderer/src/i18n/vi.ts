@@ -121,6 +121,9 @@ export const vi = {
   tagsPlaceholder: "Nhập thẻ rồi nhấn Enter",
   removeItem: (label: string) => `Gỡ ${label}`,
   noOptionsFound: "Không tìm thấy lựa chọn phù hợp",
+  // Widget biểu đồ
+  chartRangeLabel: "Khoảng thời gian",
+  chartEmptyText: "Chưa có số liệu trong khoảng thời gian này.",
 };
 
 export type Text = typeof vi;
