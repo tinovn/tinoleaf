@@ -11,7 +11,8 @@ use laravel::model::{Column, create, update};
 use laravel::validation::Sometimes;
 use tinoleaf::prelude::*;
 
-use crate::models::{Customer, User};
+use super::{OrderResource, customer_order_form};
+use crate::models::{Customer, Order, User};
 use crate::policies::CustomerPolicy;
 
 pub struct CustomerResource;
@@ -162,6 +163,16 @@ impl Resource for CustomerResource {
     async fn delete(record: Customer) -> laravel::Result<()> {
         record.delete().await?;
         Ok(())
+    }
+
+    /// Đơn của khách ngay dưới trang khách; đơn tạo ở đây thuộc về khách này.
+    fn relations() -> Vec<RelationManager<Customer, User>> {
+        vec![
+            RelationManager::has_many::<OrderResource>("orders", Order::customer_id)
+                .title("Đơn hàng của khách")
+                .form(customer_order_form)
+                .into(),
+        ]
     }
 }
 

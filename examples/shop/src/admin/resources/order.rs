@@ -132,6 +132,20 @@ fn mark_paid_action() -> BulkCustomAction<Order, User> {
 }
 // docs:end
 
+/// Đơn của một khách, sửa ngay dưới trang khách: khách do máy chủ gán, nên form không có ô chọn khách.
+pub fn customer_order_form(form: Form<Order>) -> Form<Order> {
+    form.field(TextInput::make(Order::code).label("Mã đơn").mono().required())
+        .field(
+            Select::make(Order::status)
+                .label("Trạng thái")
+                .options(status_choices())
+                .required(),
+        )
+        .field(DateTimePicker::make(Order::placed_at).label("Đặt lúc").required())
+        .field(NumberInput::make(Order::items_count).label("Số món").min(1).required())
+        .field(MoneyInput::make(Order::total).label("Tổng").required())
+}
+
 impl Resource for OrderResource {
     type Model = Order;
     type User = User;

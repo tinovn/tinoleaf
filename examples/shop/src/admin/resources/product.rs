@@ -12,6 +12,7 @@ use laravel::time::Timestamp;
 use laravel::validation::Sometimes;
 use tinoleaf::prelude::*;
 
+use super::TagResource;
 use crate::models::{Category, Product, Tag, User};
 use crate::policies::ProductPolicy;
 
@@ -243,6 +244,15 @@ impl Resource for ProductResource {
     async fn delete(record: Product) -> laravel::Result<()> {
         record.delete().await?;
         Ok(())
+    }
+
+    /// Nhãn của sản phẩm: gắn thêm hoặc gỡ ngay trên trang sửa.
+    fn relations() -> Vec<RelationManager<Product, User>> {
+        vec![
+            RelationManager::belongs_to_many::<TagResource, _>("tags", Product::tags, Tag::name)
+                .title("Nhãn")
+                .into(),
+        ]
     }
 }
 
