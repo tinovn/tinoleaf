@@ -380,23 +380,26 @@ func serveFile(r *web.Request, disk *storage.Disk, path, mime, name string) *web
 	if err != nil {
 		return web.Fail(err)
 	}
-	ascii := []rune(name)
-	for i, c := range ascii {
-		if c != ' ' && (c <= ' ' || c >= 0x7f || c == '"' || c == '\\') {
-			ascii[i] = '_'
-		}
-	}
-	kind := "attachment"
-	if shownInline(mime) {
-		kind = "inline"
-	}
-	res := web.Stream(func(w io.Writer) error {
+	send := func(w io.Writer) error {
 		defer file.Close()
 		_, err := io.Copy(w, file)
 		return err
-	})
+	}
+	var res *web.Response
+	if shownInline(mime) {
+		ascii := []rune(name)
+		for i, c := range ascii {
+			if c != ' ' && (c <= ' ' || c >= 0x7f || c == '"' || c == '\\') {
+				ascii[i] = '_'
+			}
+		}
+		res = web.Stream(send)
+		res.Header.Set("Content-Disposition", fmt.Sprintf(`inline; filename="%s"`, string(ascii)))
+	} else {
+		// attachment; filename="<ascii>"; filename*=UTF-8''<encoded>
+		res = web.StreamDownload(name, send)
+	}
 	res.Header.Set("Content-Type", mime)
-	res.Header.Set("Content-Disposition", fmt.Sprintf(`%s; filename="%s"`, kind, string(ascii)))
 	res.Header.Set("Content-Security-Policy", fileContentSecurityPolicy)
 	res.Header.Set("X-Content-Type-Options", "nosniff")
 	if info, err := file.Stat(); err == nil {

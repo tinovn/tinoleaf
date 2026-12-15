@@ -34,7 +34,7 @@ use crate::upload_security::{
 };
 
 /// Folder of every disk where files wait for their record.
-const STAGING: &str = "tinoleaf-staging";
+pub(crate) const STAGING: &str = "tinoleaf-staging";
 /// Seconds a staged file may wait.
 const STAGED_FOR: i64 = 2 * 60 * 60;
 /// Length of a staged file's id.

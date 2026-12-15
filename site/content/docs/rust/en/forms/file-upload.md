@@ -93,15 +93,23 @@ FileUpload::make(Product::image_path)
 Tinoleaf enforces four layers of defense on every upload and download so the panel keeps its strict `img-src 'self' data:` Content Security Policy:
 
 1. **Private storage outside webroot:** files are stored on a private disk (default `"local"`) under a random filename with an extension derived from verified magic bytes—never inside a public static folder and never trusting client-supplied filenames for disk paths.
-2. **Same-origin authorized serving:** browsers load previews only through `GET {path}/_uploads/{token}` (staged files bound to `panel_id` and `user.id`) and `GET {path}/_files/{resource}/{key}/{field}` (saved files guarded by `PanelAccess`, `can_view_any`, `query(user)`, and `can_view`), never from external origins.
+2. **Same-origin authorized serving:** browsers load previews only through `GET {path}/_uploads/{id}` (staged files bound to `panel_id` and `user.id`) and `GET {path}/_files/{resource}/{key}/{field}` (saved files guarded by `PanelAccess`, `can_view_any`, `query(user)`, and `can_view`), never from external origins.
 3. **Hard block on SVG, HTML, and scripts:** types such as `image/svg+xml`, `text/html`, `application/javascript`, and `application/xml` are rejected both at `Panel::check` boot time and during upload magic-byte inspection (`415` / `422`).
-4. **Isolated file responses:** `_uploads` and `_files` responses always send `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-cache`, and a sandboxed `Content-Security-Policy`; only the four raster image types (`jpeg/png/webp/gif`) are served `inline`, while all other files (including PDF) use `Content-Disposition: attachment` and are never embedded via `<object>`, `<embed>`, or `<iframe>`.
+4. **Isolated file responses:** `_uploads` and `_files` responses always send `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, and a sandboxed `Content-Security-Policy`; only the four raster image types (`jpeg/png/webp/gif`) are served `inline`, while all other files (including PDF) use `Content-Disposition: attachment` and are never embedded via `<object>`, `<embed>`, or `<iframe>`.
 
 | Endpoint | Authorization | Success | Errors |
 | --- | --- | --- | --- |
 | `POST {path}/_uploads/{resource}/{field}` | Panel + `can_create` (create form) or `?record={key}` checking `can_update` (edit form) + CSRF | `200 FileItem` | `401`, `403`, `404`, `413`, `415`, `422`, `429` |
-| `GET {path}/_uploads/{token}` | Panel + matching `panel_id` and `user.id` | `200` byte stream | `401`, `403`, `404` |
+| `GET {path}/_uploads/{id}` | Panel + matching `panel_id` and `user.id` | `200` byte stream | `401`, `403`, `404` |
 | `GET {path}/_files/{resource}/{key}/{field}` | Panel + `can_view_any` + `query(user)` + `can_view` (`?index=i` for `multiple`) | `200` byte stream | `401`, `403`, `404` |
+
+## Pruning staged files {#prune}
+
+A file uploaded without pressing Save stays in the disk's `tinoleaf-staging/` folder; after 2 hours no form can use it. `tinoleaf:prune-uploads` removes staged files older than `--hours` (default `6`, at least `2`) from one disk (default `local`). Schedule it daily, once for each disk your file fields use:
+
+```sh
+cargo run -- tinoleaf:prune-uploads --hours=6 --disk=local
+```
 
 :::cards
 - tables/image-column | ImageColumn | Render same-origin thumbnails from `Row.media` in list tables.

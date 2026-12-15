@@ -532,3 +532,30 @@ async fn documents_download_and_old_files_go(app: Application) {
     disk.assert_missing(&cover_now).await;
     disk.assert_missing(&scans[1]).await;
 }
+
+#[laravel::test(app = app)]
+async fn staged_files_no_record_took_are_pruned(app: Application) {
+    let disk = laravel::storage::manager().fake("local").unwrap();
+    let owner = user("admin").await;
+    let fresh = staged(&app, &owner, "cover", png(1, 1)).await;
+    let fresh = fresh.strip_prefix("upload:").unwrap().to_owned();
+    let old = "B".repeat(32);
+    let at = Timestamp::now().as_second() - 7 * 3600;
+    disk.put(&format!("tinoleaf-staging/{old}"), png(1, 1)).await.unwrap();
+    disk.put(
+        &format!("tinoleaf-staging/{old}.json"),
+        serde_json::to_vec(&json!({ "at": at })).unwrap(),
+    )
+    .await
+    .unwrap();
+
+    app.command("tinoleaf:prune-uploads --hours=1")
+        .await
+        .assert_exit_code(1)
+        .assert_error_output_contains("--hours");
+    app.command("tinoleaf:prune-uploads").await.assert_successful();
+    disk.assert_missing(&format!("tinoleaf-staging/{old}")).await;
+    disk.assert_missing(&format!("tinoleaf-staging/{old}.json")).await;
+    disk.assert_exists(&format!("tinoleaf-staging/{fresh}")).await;
+    disk.assert_exists(&format!("tinoleaf-staging/{fresh}.json")).await;
+}

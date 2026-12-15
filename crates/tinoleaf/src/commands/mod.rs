@@ -1,10 +1,12 @@
-//! Console commands: `tinoleaf:install` and `make:tinoleaf-resource`. They write new files under the
+//! Console commands: `tinoleaf:install` and `make:tinoleaf-resource`, and `tinoleaf:prune-uploads`
+//! (`prune_uploads.rs`). The first two write new files under the
 //! app's `base_path` and never overwrite one: for a file that exists, or a line to add to a file the
 //! app already has (`src/lib.rs`, `src/app.rs`), they print the code to paste.
 
 mod install;
 mod make_resource;
 mod model_parser;
+mod prune_uploads;
 pub(crate) mod sensitive_fields;
 
 use std::io::{ErrorKind, Write};

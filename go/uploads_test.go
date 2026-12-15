@@ -324,6 +324,10 @@ func TestDocumentsDownloadAndOldFilesGo(t *testing.T) {
 	if err := json.Unmarshal([]byte(pdf.Body), &pdfItem); err != nil {
 		t.Fatal(err)
 	}
+	if got := fetch(s.owner, pdfItem.URL).AssertOK().Header.Get("Content-Disposition"); !strings.HasPrefix(got, "attachment") ||
+		!strings.Contains(got, "filename*=UTF-8''ho%C3%A1%20%C4%91%C6%A1n.pdf") {
+		t.Fatalf("staged disposition %q", got)
+	}
 	image := staged(t, s.owner, "scans", pngOf(3, 3))
 	cover := staged(t, s.owner, "cover", pngOf(1, 1))
 	key := savedKey(t, s.owner.PostJSON("/admin/_records/albums", map[string]any{"title": "A", "cover": cover, "scans": []string{pdfItem.Value, image}}).AssertCreated())
@@ -358,4 +362,23 @@ func TestDocumentsDownloadAndOldFilesGo(t *testing.T) {
 	coverNow := coverOf(t, recordOf(t, s.owner, key))
 	s.owner.DeleteJSON("/admin/_records/albums/" + key).AssertNoContent()
 	disk.AssertMissing(coverNow).AssertMissing(scans[1])
+}
+
+func TestStagedFilesNoRecordTookArePruned(t *testing.T) {
+	s := newAlbumShop(t)
+	disk := s.c.Disk("local")
+	fresh := strings.TrimPrefix(staged(t, s.owner, "cover", pngOf(1, 1)), "upload:")
+	old := "tinoleaf-staging/" + strings.Repeat("B", 32)
+	ctx := s.c.Context()
+	if err := disk.Put(ctx, old, pngOf(1, 1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := disk.Put(ctx, old+".json", []byte(fmt.Sprintf(`{"at":%d}`, time.Now().Add(-7*time.Hour).Unix()))); err != nil {
+		t.Fatal(err)
+	}
+
+	s.c.Command("tinoleaf:prune-uploads --hours=1").AssertFailed().AssertErrorOutputContains("--hours")
+	s.c.Command("tinoleaf:prune-uploads").AssertSuccessful()
+	disk.AssertMissing(old).AssertMissing(old + ".json").
+		AssertExists("tinoleaf-staging/" + fresh).AssertExists("tinoleaf-staging/" + fresh + ".json")
 }
