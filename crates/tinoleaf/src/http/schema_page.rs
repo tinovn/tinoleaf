@@ -124,6 +124,8 @@ pub(crate) async fn show<U: Authenticatable>(
         page: meta,
         table,
         form,
+        infolist: None,
+        actions: Vec::new(),
         widgets: match meta_kind {
             PageKind::Dashboard => panel
                 .widgets

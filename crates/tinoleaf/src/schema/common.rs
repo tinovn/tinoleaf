@@ -142,6 +142,15 @@ pub struct Choice {
     pub label: String,
 }
 
+/// One choice with an optional helper description (checkbox list and radio fields).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChoiceWithDescription {
+    pub value: String,
+    pub label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
+
 pub(crate) fn is_false(flag: &bool) -> bool {
     !*flag
 }

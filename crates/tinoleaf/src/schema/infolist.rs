@@ -1,0 +1,85 @@
+use serde::{Deserialize, Serialize};
+
+use super::common::is_false;
+use super::table::{BadgeOption, DateFormat};
+
+/// Read-only view layout of a record view page.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Infolist {
+    /// 1, 2 or 3. `None` = 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub columns: Option<u8>,
+    pub sections: Vec<InfolistSection>,
+}
+
+/// Group of read-only entries on a record view page.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct InfolistSection {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Drawn in the narrow side column.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub aside: bool,
+    /// 1, 2 or 3. `None` = 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub columns: Option<u8>,
+    pub entries: Vec<Entry>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EntrySpan {
+    /// The whole row of a multi-column infolist section.
+    Full,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Entry {
+    pub name: String,
+    pub label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub span: Option<EntrySpan>,
+    #[serde(flatten)]
+    pub kind: EntryKind,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum EntryKind {
+    Text {
+        #[serde(default, skip_serializing_if = "is_false")]
+        mono: bool,
+        #[serde(default, skip_serializing_if = "is_false")]
+        copyable: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        placeholder: Option<String>,
+    },
+    Number {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        decimals: Option<u8>,
+        /// Unit after the number, such as `món`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        suffix: Option<String>,
+    },
+    Money {
+        /// ISO 4217 code.
+        currency: String,
+        /// Minor-unit digits: the value is an integer count of 10^-decimals units. `None` = 0, as for VND.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        decimals: Option<u8>,
+    },
+    Badge {
+        options: Vec<BadgeOption>,
+    },
+    Boolean {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        true_label: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        false_label: Option<String>,
+    },
+    Date {
+        format: DateFormat,
+    },
+}

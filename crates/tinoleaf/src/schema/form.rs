@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Number, Value};
 
-use super::common::{Choice, is_false};
+use super::common::{Choice, ChoiceWithDescription, is_false};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Form {
@@ -37,7 +37,7 @@ pub struct Field {
     pub placeholder: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub span: Option<FieldSpan>,
-    /// Initial value on a create form: a string, number or boolean, never null.
+    /// Initial value on a create form: a string, number, boolean, or list of strings, never null.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<Value>,
     #[serde(flatten)]
@@ -102,6 +102,42 @@ pub enum FieldKind {
     Date,
     /// Value RFC 3339 with offset; shown in the panel time zone.
     Datetime,
+    MultiSelect {
+        /// Static choices. `None`: the renderer loads them from `GET {path}/_options/{resource}/{name}`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        options: Option<Vec<Choice>>,
+        #[serde(default, skip_serializing_if = "is_false")]
+        searchable: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        min_items: Option<u16>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        max_items: Option<u16>,
+    },
+    CheckboxList {
+        options: Vec<ChoiceWithDescription>,
+        /// 1, 2 or 3. `None` = 1.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        columns: Option<u8>,
+        #[serde(default, skip_serializing_if = "is_false")]
+        bulk_toggleable: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        min_items: Option<u16>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        max_items: Option<u16>,
+    },
+    Radio {
+        options: Vec<ChoiceWithDescription>,
+        #[serde(default, skip_serializing_if = "is_false")]
+        cards: bool,
+    },
+    Tags {
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        suggestions: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        max_items: Option<u16>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        max_tag_length: Option<u32>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

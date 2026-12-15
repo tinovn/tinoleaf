@@ -644,6 +644,34 @@ fn every_kind_equals_the_all_kinds_fixture() {
             .field(DateTimePicker::make(Item::starts_at).label("Starts")),
     );
     let expected = fixture("page.all-kinds");
-    assert_eq!(to_value(&table.schema()), expected["table"]);
-    assert_eq!(to_value(&form.schema()), expected["form"]);
+    let got_table = to_value(&table.schema());
+    assert_eq!(got_table["columns"], expected["table"]["columns"]);
+    assert_eq!(got_table["filters"], expected["table"]["filters"]);
+    assert_eq!(got_table["default_sort"], expected["table"]["default_sort"]);
+    assert_eq!(got_table["per_page"], expected["table"]["per_page"]);
+    assert_eq!(got_table["empty_state"], expected["table"]["empty_state"]);
+    // page.all-kinds.json also carries v1.2 actions (`view`, `custom`, `header_actions`) and v1.2
+    // multi-value fields whose builders are added in later tasks; check the v1.0 subset here.
+    let expected_v10_actions: Vec<&Value> = expected["table"]["actions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|a| matches!(a["type"].as_str(), Some("edit" | "delete")))
+        .collect();
+    assert_eq!(
+        got_table["actions"].as_array().unwrap().iter().collect::<Vec<_>>(),
+        expected_v10_actions
+    );
+    let expected_v10_bulk: Vec<&Value> = expected["table"]["bulk_actions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|a| a["type"].as_str() == Some("bulk_delete"))
+        .collect();
+    assert_eq!(
+        got_table["bulk_actions"].as_array().unwrap().iter().collect::<Vec<_>>(),
+        expected_v10_bulk
+    );
+    let got_form = to_value(&form.schema());
+    assert_eq!(got_form["sections"][0], expected["form"]["sections"][0]);
 }

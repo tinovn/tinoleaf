@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use super::action::{BulkAction, CustomAction, RowAction};
 use super::common::{Breakpoint, Choice, Color, is_false};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -104,19 +105,6 @@ pub enum FilterDisplay {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum RowAction {
-    Edit,
-    Delete,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum BulkAction {
-    BulkDelete,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SortDirection {
     Asc,
@@ -145,6 +133,8 @@ pub struct Table {
     pub actions: Vec<RowAction>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bulk_actions: Vec<BulkAction>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub header_actions: Vec<CustomAction>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_sort: Option<Sort>,
     /// Default page size: 10, 25, 50 or 100. `None` = 25.

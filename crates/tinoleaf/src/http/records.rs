@@ -41,8 +41,10 @@ pub(crate) async fn viewable<R: Resource>(user: &R::User, raw: &str) -> laravel:
         return Err(forbidden());
     }
     let can = RowCan {
+        view: false,
         update: R::can_update(user, &model),
         delete: R::can_delete(user, &model),
+        actions: BTreeMap::new(),
     };
     Ok((model, can))
 }
@@ -85,7 +87,13 @@ pub(crate) async fn record<R: Resource>(panel: &Panel<R::User>, user: &R::User, 
         }
         data.insert(name.to_owned(), value);
     }
-    Ok(Record { key, data, labels, can })
+    Ok(Record {
+        key,
+        data,
+        labels,
+        multi_labels: BTreeMap::new(),
+        can,
+    })
 }
 
 /// Titles of the records of `R` whose keys are `keys`, among those the user may see, by key.

@@ -52,9 +52,11 @@ fn check_rust_type(def: &str, name: &str, value: &Value) {
         "Page" => round_trip::<Page>(name, value),
         "Rows" => round_trip::<Rows>(name, value),
         "Record" => round_trip::<Record>(name, value),
+        "InfolistRecord" => round_trip::<InfolistRecord>(name, value),
         "Saved" => round_trip::<Saved>(name, value),
         "Options" => round_trip::<Options>(name, value),
         "ActionResult" => round_trip::<ActionResult>(name, value),
+        "ActionRequest" => round_trip::<ActionRequest>(name, value),
         "Me" => round_trip::<Me>(name, value),
         "Error" => round_trip::<ErrorBody>(name, value),
         "ValidationError" => round_trip::<ValidationError>(name, value),
@@ -121,6 +123,7 @@ fn node_types_in_schema(root: &Value) -> BTreeSet<String> {
         ("Column", "column"),
         ("Filter", "filter"),
         ("Field", "field"),
+        ("Entry", "entry"),
         ("Widget", "widget"),
     ] {
         for variant in defs[union]["oneOf"].as_array().unwrap() {
@@ -130,8 +133,16 @@ fn node_types_in_schema(root: &Value) -> BTreeSet<String> {
         }
     }
     for (def, prefix) in [("RowAction", "action"), ("BulkAction", "bulk_action")] {
-        for tag in defs[def]["properties"]["type"]["enum"].as_array().unwrap() {
-            found.insert(format!("{prefix}:{}", tag.as_str().unwrap()));
+        for branch in defs[def]["oneOf"].as_array().unwrap() {
+            if let Some(target) = branch.get("$ref").and_then(Value::as_str) {
+                let target = target.trim_start_matches("#/$defs/");
+                let tag = defs[target]["properties"]["type"]["const"].as_str().unwrap();
+                found.insert(format!("{prefix}:{tag}"));
+            } else {
+                for tag in branch["properties"]["type"]["enum"].as_array().unwrap() {
+                    found.insert(format!("{prefix}:{}", tag.as_str().unwrap()));
+                }
+            }
         }
     }
     found
@@ -157,6 +168,9 @@ fn the_all_kinds_fixture_has_every_node_type_and_the_rust_types_know_them() {
     used.extend(types_of(&page["table"]["bulk_actions"], "bulk_action"));
     for section in page["form"]["sections"].as_array().unwrap() {
         used.extend(types_of(&section["fields"], "field"));
+    }
+    for section in page["infolist"]["sections"].as_array().unwrap() {
+        used.extend(types_of(&section["entries"], "entry"));
     }
     used.extend(types_of(&page["widgets"], "widget"));
     assert_eq!(
@@ -234,6 +248,39 @@ fn the_json_schema_rejects_what_v1_does_not_allow() {
             json!({"label": "Doanh thu", "value": "128 triệu", "format": "money"}),
             "formatted value",
         ),
+        (
+            "Entry",
+            json!({"type": "image", "name": "photo", "label": "Ảnh"}),
+            "unknown entry type",
+        ),
+        (
+            "CustomAction",
+            json!({"type": "custom", "name": "Bad Slug", "label": "Run"}),
+            "invalid custom action slug",
+        ),
+        (
+            "ActionConfirm",
+            json!({"kind": "reason", "title": "Huỷ", "min_reason": 0}),
+            "min_reason below 1",
+        ),
+        (
+            "ActionConfirm",
+            json!({"kind": "reason", "title": "Huỷ", "min_reason": 501}),
+            "min_reason above 500",
+        ),
+        ("ActionRequest", json!({"ids": []}), "empty ids in action request"),
+        ("FieldValue", json!({"nested": 1}), "object as field value"),
+        ("FieldValue", json!([1, 2]), "number array as field value"),
+        (
+            "InfolistRecord",
+            json!({"key": "1", "data": {"tags": ["a"]}, "can": {"update": true, "delete": false}}),
+            "array in infolist record data",
+        ),
+        (
+            "CheckboxListField",
+            json!({"type": "checkbox_list", "name": "channels", "label": "Kênh", "options": []}),
+            "empty checkbox_list options",
+        ),
     ];
     for (def, value, why) in cases {
         assert!(
@@ -241,4 +288,16 @@ fn the_json_schema_rejects_what_v1_does_not_allow() {
             "$defs/{def} accepts {why}: {value}"
         );
     }
+}
+
+#[test]
+fn custom_action_requires_custom_type_tag() {
+    let missing_type = json!({"name": "confirm-order", "label": "Xác nhận"});
+    assert!(serde_json::from_value::<CustomAction>(missing_type).is_err());
+
+    let wrong_type = json!({"type": "edit", "name": "confirm-order", "label": "Xác nhận"});
+    assert!(serde_json::from_value::<CustomAction>(wrong_type).is_err());
+
+    let valid = json!({"type": "custom", "name": "confirm-order", "label": "Xác nhận"});
+    round_trip::<CustomAction>("custom_action", &valid);
 }

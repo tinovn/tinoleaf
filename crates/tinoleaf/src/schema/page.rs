@@ -1,7 +1,9 @@
 use serde::{Deserialize, Serialize};
 
+use super::action::CustomAction;
 use super::common::{Icon, Locale};
 use super::form::Form;
+use super::infolist::Infolist;
 use super::table::Table;
 use super::widget::Widget;
 
@@ -86,6 +88,7 @@ pub enum PageKind {
     List,
     Create,
     Edit,
+    View,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -111,6 +114,11 @@ pub struct Page {
     pub table: Option<Table>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub form: Option<Form>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub infolist: Option<Infolist>,
+    /// Custom actions on a view or edit page header that the user may run.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub actions: Vec<CustomAction>,
     /// Only the widgets the user may see.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub widgets: Vec<Widget>,
