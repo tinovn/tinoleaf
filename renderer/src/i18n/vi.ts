@@ -26,6 +26,8 @@ export const vi = {
   loginEmail: "Email",
   loginPassword: "Mật khẩu",
   loginRemember: "Ghi nhớ đăng nhập",
+  loginDemoAccounts: "Tài khoản demo",
+  loginDemoNote: "Đây là bản demo: mọi người dùng chung các tài khoản này nên thấy thay đổi của nhau, dữ liệu mẫu tự đặt lại định kỳ.",
   loginSubmit: "Đăng nhập",
   loginFailed: "Không đăng nhập được. Kiểm tra email và mật khẩu rồi thử lại.",
   // Trang danh sách

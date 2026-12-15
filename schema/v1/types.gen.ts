@@ -207,6 +207,32 @@ export interface PanelInfo {
 export interface Boot {
   schema: SchemaVersion;
   panel: PanelInfo;
+  /**
+   * Public demo only: sign-in accounts shown on the login page; the first one fills the form. Never set on a real panel.
+   *
+   * @minItems 1
+   * @maxItems 5
+   */
+  demo_logins?:
+    | [DemoLogin]
+    | [DemoLogin, DemoLogin]
+    | [DemoLogin, DemoLogin, DemoLogin]
+    | [DemoLogin, DemoLogin, DemoLogin, DemoLogin]
+    | [DemoLogin, DemoLogin, DemoLogin, DemoLogin, DemoLogin];
+}
+/**
+ * One demo account on the login page.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "DemoLogin".
+ */
+export interface DemoLogin {
+  /**
+   * Who the account is, such as Quản trị Shop.
+   */
+  label: string;
+  email: string;
+  password: string;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema

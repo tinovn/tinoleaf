@@ -35,8 +35,10 @@ export function LoginPage({ boot, router, next, theme, onToggleTheme, onLocale }
   const api = useApi();
   const queryClient = useQueryClient();
   const id = useId();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  // A public demo lists its shared accounts in Boot; the first one fills the form.
+  const demos = boot.demo_logins ?? [];
+  const [email, setEmail] = useState(demos[0]?.email ?? "");
+  const [password, setPassword] = useState(demos[0]?.password ?? "");
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -77,6 +79,34 @@ export function LoginPage({ boot, router, next, theme, onToggleTheme, onLocale }
       <p className="mt-1.5 text-sm text-ink-3">{t.loginSub}</p>
       <form className="mt-6 flex flex-col gap-4" onSubmit={submit} noValidate>
         {error && <Banner tone="bad" role="alert" title={error} />}
+        {demos.length > 0 && (
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1 text-sm font-semibold">{t.loginDemoAccounts}</legend>
+            <p className="text-sm text-ink-3">{t.loginDemoNote}</p>
+            {demos.length > 1 &&
+              demos.map((demo) => {
+                const chosen = demo.email === email && demo.password === password;
+                return (
+                  <button
+                    key={demo.email}
+                    type="button"
+                    aria-pressed={chosen}
+                    onClick={() => {
+                      setEmail(demo.email);
+                      setPassword(demo.password);
+                      setError(null);
+                    }}
+                    className={`flex min-h-11 flex-col items-start rounded-tile border px-3 py-2 text-left text-sm ${
+                      chosen ? "border-brand bg-brand/10" : "border-line hover:border-ink-4"
+                    }`}
+                  >
+                    <span className="font-semibold">{demo.label}</span>
+                    <span className="text-ink-3">{demo.email}</span>
+                  </button>
+                );
+              })}
+          </fieldset>
+        )}
         <div className="flex flex-col gap-1.5">
           {/* TextInput draws its own <label> box: the visible label is a sibling, tied by id. */}
           <label className="text-sm font-semibold" htmlFor={`${id}-email`}>

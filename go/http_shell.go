@@ -20,7 +20,7 @@ func (p *Panel[U]) shell(r *web.Request) *web.Response {
 	if strings.HasPrefix(rest, "_") {
 		return web.Abort(404)
 	}
-	boot, err := json.Marshal(schema.Boot{Schema: SchemaVersion, Panel: p.info()})
+	boot, err := json.Marshal(schema.Boot{Schema: SchemaVersion, Panel: p.info(), DemoLogins: p.demoLogins})
 	if err != nil {
 		return web.Fail(err)
 	}

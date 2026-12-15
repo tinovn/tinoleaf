@@ -206,11 +206,46 @@
         },
         "panel": {
           "$ref": "#/$defs/PanelInfo"
+        },
+        "demo_logins": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "description": "Public demo only: sign-in accounts shown on the login page; the first one fills the form. Never set on a real panel.",
+          "items": {
+            "$ref": "#/$defs/DemoLogin"
+          }
         }
       },
       "required": [
         "schema",
         "panel"
+      ],
+      "additionalProperties": false
+    },
+    "DemoLogin": {
+      "type": "object",
+      "description": "One demo account on the login page.",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Who the account is, such as Quản trị Shop."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 1
+        },
+        "password": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "label",
+        "email",
+        "password"
       ],
       "additionalProperties": false
     },

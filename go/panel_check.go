@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 )
 
 // check compiles the panel's resources and checks what types cannot, once, when the app boots: Access is
@@ -26,6 +27,17 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 	}
 	if p.assetPrefix != "" && !validAssetPrefix(p.assetPrefix) {
 		return nil, fail("asset prefix `%s` must start with `/`, not end with `/`, and contain no `?`, `#`, `\"`, `\\`, `//` or whitespace.", p.assetPrefix)
+	}
+	if len(p.demoLogins) > 5 {
+		return nil, fail("%d demo logins; at most 5.", len(p.demoLogins))
+	}
+	for _, login := range p.demoLogins {
+		if strings.TrimSpace(login.Label) == "" || utf8.RuneCountInString(login.Label) > 60 {
+			return nil, fail("each demo login needs a label of 1 to 60 characters.")
+		}
+		if strings.TrimSpace(login.Email) == "" || login.Password == "" {
+			return nil, fail("demo login `%s` needs an email and a password.", login.Label)
+		}
 	}
 	if _, err := time.LoadLocation(p.timezone); err != nil {
 		return nil, fail("time zone `%s` is not an IANA name such as Asia/Ho_Chi_Minh.", p.timezone)

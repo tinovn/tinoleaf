@@ -28,6 +28,8 @@ export const en: Text = {
   loginEmail: "Email",
   loginPassword: "Password",
   loginRemember: "Remember me",
+  loginDemoAccounts: "Demo accounts",
+  loginDemoNote: "This is a demo: everyone shares these accounts and sees each other's changes, and the sample data resets regularly.",
   loginSubmit: "Sign in",
   loginFailed: "Could not sign in. Check your email and password and try again.",
   listCreate: (singular) => `Create ${singular}`,

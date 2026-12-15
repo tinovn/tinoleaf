@@ -25,7 +25,8 @@ impl<U: Send + Sync + 'static> Panel<U> {
     /// Checks what types cannot: `access` is set, the path and slugs are valid and unique, each model has
     /// one resource, every relationship points to a model with a resource in this panel, widget ids are valid
     /// and unique, a table widget's resource is in the panel and it shows 1 to 100 rows, page sizes and form columns are
-    /// allowed, relationship columns are neither sortable nor searchable (0.1.0).
+    /// allowed, relationship columns are neither sortable nor searchable (0.1.0), and at most five demo logins
+    /// each have a label, an email and a password.
     pub fn check(&self) -> Result<(), PanelError> {
         let panel = &self.id;
         let fail = |message: String| Err(PanelError(format!("Tinoleaf panel `{panel}`: {message}")));
@@ -45,6 +46,17 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 "asset_prefix `{}` must start with `/`, not end with `/`, and contain no `?`, `#`, `\"`, `\\`, `//` or whitespace.",
                 self.asset_prefix
             ));
+        }
+        if self.demo_logins.len() > 5 {
+            return fail(format!("{} demo logins; at most 5.", self.demo_logins.len()));
+        }
+        for login in &self.demo_logins {
+            if login.label.trim().is_empty() || login.label.chars().count() > 60 {
+                return fail("each demo login needs a label of 1 to 60 characters.".into());
+            }
+            if login.email.trim().is_empty() || login.password.is_empty() {
+                return fail(format!("demo login `{}` needs an email and a password.", login.label));
+            }
         }
         let mut slugs = HashSet::new();
         let mut models = HashSet::new();

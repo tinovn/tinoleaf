@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `Panel::demo_login` (Rust) and `Panel.DemoLogin` (Go): a public demo lists up to five shared accounts in `Boot.demo_logins` (schema v1.1, optional); the login page fills the first one and lets the visitor pick another. The Shop examples read them from `DEMO_LOGINS` (`Label|email|password;…`). Never set on a real panel: the passwords reach every visitor.
 - `Panel::asset_prefix` (Rust) and `Panel.AssetPrefix` (Go) to prepend a reverse-proxy subpath prefix (such as `/rust` or `/go`) to `/vendor/tinoleaf/` asset URLs in the HTML shell while keeping content hashes, same-origin CSP `'self'`, and app asset serving at `/vendor/tinoleaf/` (validated at boot; documented in `schema/v1/http-contract.md` §2).
 - `site/`: Playwright end-to-end suite (`site/e2e/site.spec.ts`), nginx-equivalent static preview server (`site/scripts/serve-out.mjs`), per-page CSP `script-src` SHA-256 meta injection (`site/scripts/csp-meta.mjs`), `sitemap.xml`, `robots.txt`, Vietnamese 404 page (`/vi/404.html`), and `site/README.md`.
 
