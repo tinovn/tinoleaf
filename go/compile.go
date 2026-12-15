@@ -55,6 +55,18 @@ type compiledForm struct {
 	fields []compiledField
 }
 
+type compiledEntry struct {
+	node     schema.Entry
+	name     string // infolist data key (customer.name through a relationship)
+	source   column // model field shown (the foreign key for a relationship)
+	relation *compiledRelation
+}
+
+type compiledInfolist struct {
+	schema  schema.Infolist
+	entries []compiledEntry
+}
+
 // resolver resolves field pointers of one prototype value, and relationship titles.
 type resolver struct {
 	proto reflect.Value
@@ -167,6 +179,39 @@ func compileForm(f *Form, r resolver) (*compiledForm, error) {
 			cf := compiledField{name: n.Name, source: source, relation: rel, required: def.required, choices: def.choices, node: def.build(n)}
 			out.fields = append(out.fields, cf)
 			section.Fields = append(section.Fields, cf.node)
+		}
+		out.schema.Sections = append(out.schema.Sections, section)
+	}
+	return out, nil
+}
+
+func compileInfolist(il *Infolist, r resolver) (*compiledInfolist, error) {
+	out := &compiledInfolist{schema: schema.Infolist{Columns: il.columns, Sections: []schema.InfolistSection{}}}
+	for _, s := range il.sections {
+		section := schema.InfolistSection{
+			Title:       s.title,
+			Description: s.description,
+			Aside:       s.aside,
+			Columns:     s.columns,
+			Entries:     schema.Entries{},
+		}
+		for _, e := range s.entries {
+			def := e.entryDef()
+			source, err := r.field(def.ref)
+			if err != nil {
+				return nil, err
+			}
+			rel, err := r.relation(def.relation, source)
+			if err != nil {
+				return nil, err
+			}
+			n := nodeName{Name: source.Name, Label: defaultLabel(source.Name)}
+			if rel != nil {
+				n.Name = relationKey(source.Name, rel.title.Name)
+			}
+			ce := compiledEntry{name: n.Name, source: source, relation: rel, node: def.build(n)}
+			out.entries = append(out.entries, ce)
+			section.Entries = append(section.Entries, ce.node)
 		}
 		out.schema.Sections = append(out.schema.Sections, section)
 	}

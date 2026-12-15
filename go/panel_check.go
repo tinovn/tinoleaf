@@ -8,6 +8,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/tinovn/tinoleaf/go/schema"
 )
 
 // check compiles the panel's resources and checks what types cannot, once, when the app boots: Access is
@@ -88,6 +90,23 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 		if m.form != nil && m.form.schema.Columns != 0 && m.form.schema.Columns != 1 && m.form.schema.Columns != 2 {
 			return nil, fail("`%s` form: Columns(%d) must be 1 or 2.", m.slug, m.form.schema.Columns)
 		}
+		if m.infolist != nil {
+			if cols := m.infolist.schema.Columns; cols != 0 && (cols < 1 || cols > 3) {
+				return nil, fail("`%s` infolist: Columns(%d) must be 1, 2 or 3.", m.slug, cols)
+			}
+			for i, s := range m.infolist.schema.Sections {
+				if len(s.Entries) == 0 {
+					return nil, fail("`%s` infolist: section %d (%q) has no entry.", m.slug, i+1, s.Title)
+				}
+				if s.Columns != 0 && (s.Columns < 1 || s.Columns > 3) {
+					return nil, fail("`%s` infolist: section %d (%q) Columns(%d) must be 1, 2 or 3.", m.slug, i+1, s.Title, s.Columns)
+				}
+			}
+		}
+		if slices.Contains(m.table.schema.Actions, schema.RowAction{Type: schema.RowActionView}) &&
+			(m.infolist == nil || len(m.infolist.entries) == 0) {
+			return nil, fail("`%s` table uses ViewAction, but the resource has no Infolist. Set Infolist: func(p *M) *tinoleaf.Infolist with at least one entry.", m.slug)
+		}
 		var relations []*compiledRelation
 		for _, c := range m.table.columns {
 			if c.searchable && !plainIdentifier(c.source.Name) {
@@ -104,6 +123,11 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 		if m.form != nil {
 			for _, f := range m.form.fields {
 				relations = append(relations, f.relation)
+			}
+		}
+		if m.infolist != nil {
+			for _, e := range m.infolist.entries {
+				relations = append(relations, e.relation)
 			}
 		}
 		for _, rel := range relations {

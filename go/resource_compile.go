@@ -41,8 +41,9 @@ type resourceMeta struct {
 	icon                     schema.Icon
 	model                    modelInfo
 	table                    *compiledTable
-	form                     *compiledForm // nil: no create or edit page
-	creates, updates         bool          // the resource has a Create, an Update
+	form                     *compiledForm     // nil: no create or edit page
+	infolist                 *compiledInfolist // nil: no view page
+	creates, updates         bool              // the resource has a Create, an Update
 }
 
 // compiledResource is a resource checked and resolved at Register.
@@ -101,6 +102,15 @@ func (r *Resource[M, U]) compile(p *Panel[U]) (resourceRuntime[U], error) {
 			return nil, err
 		}
 		if err := checkRelationInputs(where, c.m.form.fields, r.Create, r.Update); err != nil {
+			return nil, err
+		}
+	}
+	if r.Infolist != nil {
+		infolist := r.Infolist(proto)
+		if infolist == nil {
+			return nil, fmt.Errorf("%s: Infolist returned nil", where)
+		}
+		if c.m.infolist, err = compileInfolist(infolist, resolver{proto: reflect.ValueOf(proto), where: where + " infolist"}); err != nil {
 			return nil, err
 		}
 	}

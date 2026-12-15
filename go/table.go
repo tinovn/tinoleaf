@@ -24,6 +24,12 @@ func (t *Table) Column(c Column) *Table { t.columns = append(t.columns, c); retu
 // Filter adds a filter above the table.
 func (t *Table) Filter(f Filter) *Table { t.filters = append(t.filters, f); return t }
 
+// ViewAction adds the row action that opens the read-only view page (shown when CanView allows the row).
+func (t *Table) ViewAction() *Table {
+	t.actions = append(t.actions, schema.RowAction{Type: schema.RowActionView})
+	return t
+}
+
 // EditAction adds the row action that opens the edit page (shown when CanUpdate allows the row).
 func (t *Table) EditAction() *Table {
 	t.actions = append(t.actions, schema.RowAction{Type: schema.RowActionEdit})

@@ -23,6 +23,12 @@ type Filter interface {
 	filterDef() *filterDef
 }
 
+// Entry is a read-only infolist entry: NewTextEntry, NewNumberEntry, NewMoneyEntry, NewBadgeEntry,
+// NewBooleanEntry or NewDateEntry.
+type Entry interface {
+	entryDef() *entryDef
+}
+
 // nodeName is what the panel resolved for a column, field or filter when it registered.
 type nodeName struct {
 	// Name is the key of the node: the row key of a column (category.name through a relationship), the
@@ -64,6 +70,13 @@ type filterDef struct {
 	// choices are the values of a select filter with static options, nil otherwise.
 	choices []string
 	build   func(n nodeName) schema.Filter
+}
+
+// entryDef is what an infolist entry builder hands the panel; see columnDef.
+type entryDef struct {
+	ref      fieldRef
+	relation relation
+	build    func(n nodeName) schema.Entry
 }
 
 // isDate reports whether a field type is a calendar date (date.Date or *date.Date) rather than an instant.
