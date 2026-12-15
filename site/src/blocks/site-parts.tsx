@@ -276,17 +276,18 @@ export function SiteFooter() {
   const s = siteText(lang);
   return (
     <footer className="border-t border-line">
-      <div className="flex w-full flex-wrap items-center gap-x-6 gap-y-3 px-[clamp(16px,4vw,40px)] py-6 text-[13.5px] text-ink-3">
+      <div className="flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-3 px-[clamp(16px,4vw,40px)] py-6 text-[13.5px] text-ink-3">
         <span>
           Tinoleaf · MIT · {s.by}
         </span>
-        <span className="flex-1" />
-        <Link href={href.docs()} className={cx("text-ink-2 hover:text-ink", FOCUS_RING)}>
-          {s.navDocs}
-        </Link>
-        <Link href={href.docs("quickstart")} className={cx("text-ink-2 hover:text-ink", FOCUS_RING)}>
-          {s.navQuick}
-        </Link>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <Link href={href.docs()} className={cx("text-ink-2 hover:text-ink", FOCUS_RING)}>
+            {s.navDocs}
+          </Link>
+          <Link href={href.docs("quickstart")} className={cx("text-ink-2 hover:text-ink", FOCUS_RING)}>
+            {s.navQuick}
+          </Link>
+        </div>
       </div>
     </footer>
   );

@@ -139,7 +139,7 @@ export function SiteHome() {
               <div className="mt-5">
                 <StackSwitch />
               </div>
-              <ul className="mt-6 grid gap-3 2xl:grid-cols-2">
+              <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                 {s.codePoints.map(([title, desc], i) => (
                   <li key={title} className="flex items-start gap-3 rounded-card bg-panel-2 p-4">
                     <IconTile
@@ -204,9 +204,9 @@ export function SiteHome() {
               <h2 id="tl-quick" className={H2}>
                 {s.quickTitle}
               </h2>
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <p className="max-w-[72ch] text-base leading-relaxed text-ink-2">{s.quickSub}</p>
-                <StackSwitch />
+              <div className="flex items-end justify-between gap-4 max-sm:flex-col max-sm:items-start">
+                <p className="min-w-0 flex-1 max-w-[72ch] text-base leading-relaxed text-ink-2">{s.quickSub}</p>
+                <StackSwitch className="shrink-0" />
               </div>
             </div>
             <div data-stack-panel="rust" hidden={!isRust} className={isRust ? "mt-8" : "hidden"}>
