@@ -27,6 +27,7 @@ fn admin_panel_configuration_is_valid() {
 | Sắp xếp / tìm trên quan hệ | Cột quan hệ không được gắn `.sortable()` hoặc `.searchable()` ở `0.1.0` |
 | Giới hạn bảng và form | `Table::per_page` chỉ nhận `10`, `25`, `50` hoặc `100`; `Form::columns` chỉ nhận `1` hoặc `2`; cột `searchable` phải có tên định danh SQL thuần |
 | Widget bảng điều khiển | Id của widget phải đúng dạng slug và duy nhất; `TableWidget` giới hạn `1..=100` dòng và resource của nó phải nằm trong panel |
+| Tìm kiếm toàn panel (`⌘K`) | Mọi cột trong `globally_searchable_columns()` phải là định danh SQL thuần, không trùng lặp và không thuộc nhóm trường nhạy cảm (`password`, `remember_token`, `two_factor_secret`, `recovery_codes`, …); `global_search_placeholder` (nếu đặt) không được rỗng |
 
 ## Kiểm tra mức ứng dụng trong `ServiceProvider::boot` {#kiem-tra-provider}
 

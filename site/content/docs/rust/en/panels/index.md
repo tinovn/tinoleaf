@@ -25,9 +25,11 @@ A `Panel<U>` defines one complete admin area mounted at a URL prefix (such as `/
 | `.login_guard(fn)` | None (`true`) | `fn(&U) -> bool` enforcing account status rules (verified email, not locked/banned) on sign-in and every request |
 | `.navigation_group("...")` | Ungrouped | Starts a titled sidebar menu group; subsequent `.resource::<R>()` calls belong to it |
 | `.resource::<R>()` | — | Registers a `Resource<User = U>` in menu order |
-| `.widget(..)` | — | Appends a `StatsWidget<U>` or `TableWidget<R>` to the dashboard |
+| `.widget(..)` | — | Appends a `StatsWidget<U>`, `ChartWidget<U>`, or `TableWidget<R>` to the dashboard |
+| `.global_search_placeholder("...")` | Locale default | Custom placeholder shown inside the Topbar global search bar (`⌘K`) |
 
 :::cards
+- navigation/global-search | Global search (⌘K) | Declare globally searchable columns on resources and customize the Topbar placeholder.
 - panels/boot-checks | Boot checks | See every startup validation `Panel::check` runs before serving requests.
 - production | Production | Run a panel under a subpath with `asset_prefix`, `SESSION_PATH`, and nginx.
 :::

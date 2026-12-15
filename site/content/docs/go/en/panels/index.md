@@ -25,9 +25,11 @@ A `*tinoleaf.Panel[U]` defines one complete admin area mounted at a URL prefix (
 | `.LoginGuard(fn)` | `nil` (`true`) | `func(user *U) bool` enforcing account status checks on sign-in and every request |
 | `.NavigationGroup("...")` | Ungrouped | Starts a titled sidebar menu group; subsequent `.Resource(..)` calls belong to it |
 | `.Resource(r)` | — | Registers a `*Resource[M, U]` in menu order |
-| `.Widget(w)` | — | Appends a `*StatsWidget[U]` or `*TableWidget[M, U]` to the dashboard |
+| `.Widget(w)` | — | Appends a `*StatsWidget[U]`, `*ChartWidget[U]`, or `*TableWidget[M, U]` to the dashboard |
+| `.GlobalSearchPlaceholder("...")` | Locale default | Custom placeholder shown inside the Topbar global search bar (`⌘K`) |
 
 :::cards
+- navigation/global-search | Global search (⌘K) | Declare globally searchable columns on resources and customize the Topbar placeholder.
 - panels/boot-checks | Boot checks | See every startup check `tinoleaf.New` performs during `laravel.New`.
 - production | Production | Run a Go panel under a subpath with `AssetPrefix`, `SESSION_PATH`, and nginx.
 :::

@@ -27,6 +27,7 @@ fn admin_panel_configuration_is_valid() {
 | Relationship sort/search | Relationship columns cannot be marked `.sortable()` or `.searchable()` in `0.1.0` |
 | Table and form bounds | `Table::per_page` must be `10`, `25`, `50`, or `100`; `Form::columns` must be `1` or `2`; `searchable` column names must be plain SQL identifiers |
 | Dashboard widgets | Widget IDs must be unique valid slugs; `TableWidget` limits must be `1..=100` and their target resource must be registered in the panel |
+| Global search (`⌘K`) | Every column in `globally_searchable_columns()` must be a plain SQL identifier, unique per resource, and never a sensitive credential or personal field (`password`, `remember_token`, `two_factor_secret`, `recovery_codes`, …); `global_search_placeholder` (when set) must be non-empty |
 
 ## Provider-level checks in `ServiceProvider::boot` {#provider-checks}
 

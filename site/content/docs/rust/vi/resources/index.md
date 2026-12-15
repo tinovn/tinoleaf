@@ -54,6 +54,7 @@ Không một endpoint nào tin vào nút bấm trên trình duyệt:
 - resources/authorization | Phân quyền resource | Năm hàm policy, thứ tự kiểm quyền trước kiểm dữ liệu và cờ `_can` từng dòng.
 - resources/scoping | Giới hạn phạm vi dòng | Áp `query(user)` xuyên suốt truy vấn đọc, ô chọn quan hệ, xoá hàng loạt và transaction ghi.
 - resources/navigation-and-labels | Nhãn, đường dẫn và số đếm menu | Quy tắc `SLUG`, khoá bản ghi chuẩn tắc, 48 biểu tượng 2 lớp, nhóm menu và `navigation_badge`.
+- navigation/global-search | Tìm kiếm toàn panel (⌘K) | Khai báo `globally_searchable_columns`, `global_search_subtitle` và ô tìm nhanh trên `Topbar`.
 :::
 
 ## Tham chiếu trait `Resource` {#tham-chieu-trait}
@@ -66,6 +67,8 @@ Không một endpoint nào tin vào nút bấm trên trình duyệt:
 | `label()`, `plural_label()` | Hàm | Nhãn số ít và số nhiều (dùng cho tiêu đề trang, nút tạo và mục menu) |
 | `table(..)`, `form(..)` | Hàm | Khai báo `Table<Self::Model>` và `Form<Self::Model>` |
 | `infolist(..)` | Hàm tuỳ chọn | Khai báo `Infolist<Self::Model>` cho trang xem chi tiết chỉ đọc (mặc định rỗng) |
+| `globally_searchable_columns()` | Hàm tuỳ chọn | Các cột chuỗi `&'static [Column<Self::Model, String>]` tham gia tìm kiếm toàn panel `⌘K` (mặc định `&[]`) |
+| `global_search_subtitle(record)` | Hàm tuỳ chọn | Dòng phụ `Option<String>` hiển thị dưới tiêu đề bản ghi trong kết quả `⌘K` (mặc định `None`) |
 | `query(user)` | Hàm | Truy vấn gốc `Builder<Self::Model>` giới hạn bản ghi mà `user` được chạm tới |
 | `can_view_any`, `can_view`, `can_create`, `can_update`, `can_delete` | Hàm | Năm bước kiểm quyền bắt buộc trên máy chủ |
 | `create`, `update`, `delete` | Hàm async | Ghi và xoá qua model ORM để giữ nguyên sự kiện, hook và mốc thời gian |
