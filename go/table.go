@@ -24,6 +24,8 @@ type Table struct {
 	sortDesc      bool
 	perPage       int
 	emptyState    *schema.EmptyState
+	csvExport     CSVExportDef
+	csvImport     CSVImportDef
 }
 
 // NewTable returns an empty table: 25 rows a page, newest record first.
@@ -121,6 +123,18 @@ func (t *Table) PerPage(n int) *Table { t.perPage = n; return t }
 // empty.
 func (t *Table) EmptyState(title, description string) *Table {
 	t.emptyState = &schema.EmptyState{Title: title, Description: description}
+	return t
+}
+
+// ExportCSV configures CSV export for this table. By default it exports the table's declared columns.
+func (t *Table) ExportCSV(e CSVExportDef) *Table {
+	t.csvExport = e
+	return t
+}
+
+// ImportCSV configures CSV import for this table.
+func (t *Table) ImportCSV(i CSVImportDef) *Table {
+	t.csvImport = i
 	return t
 }
 

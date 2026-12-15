@@ -54,6 +54,8 @@ type compiledTable struct {
 	headerActions     []*compiledAction
 	sort              *column // default sort column, nil: newest key first
 	sortDesc          bool
+	csvExport         *compiledCSVExport
+	csvImport         *compiledCSVImport
 }
 
 type compiledSectionMeta struct {
@@ -206,6 +208,20 @@ func compileTable(t *Table, r resolver) (*compiledTable, error) {
 			direction = schema.SortDesc
 		}
 		out.schema.DefaultSort = &schema.Sort{Column: sort.Name, Direction: direction}
+	}
+	if t.csvExport != nil {
+		ce, err := compileCSVExport(t.csvExport, r)
+		if err != nil {
+			return nil, err
+		}
+		out.csvExport = ce
+	}
+	if t.csvImport != nil {
+		ci, err := compileCSVImport(t.csvImport, r)
+		if err != nil {
+			return nil, err
+		}
+		out.csvImport = ci
 	}
 	return out, nil
 }
