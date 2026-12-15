@@ -129,6 +129,7 @@ pub(crate) async fn record<R: Resource>(panel: &Panel<R::User>, user: &R::User, 
         data,
         labels,
         multi_labels,
+        files: BTreeMap::new(),
         can,
     })
 }

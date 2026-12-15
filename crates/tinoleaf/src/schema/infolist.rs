@@ -82,4 +82,8 @@ pub enum EntryKind {
     Date {
         format: DateFormat,
     },
+    Image {
+        #[serde(default, skip_serializing_if = "is_false")]
+        multiple: bool,
+    },
 }

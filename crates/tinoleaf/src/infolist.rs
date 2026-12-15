@@ -222,6 +222,8 @@ pub(crate) fn view_page(
         widgets: Vec::new(),
         relations: Vec::new(),
         global_search: None,
+        panels: Vec::new(),
+        notifications: None,
     }
 }
 

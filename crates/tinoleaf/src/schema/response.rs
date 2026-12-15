@@ -22,13 +22,16 @@ pub struct RowCan {
     pub actions: BTreeMap<String, bool>,
 }
 
-/// One record of a list: `_key`, `_can` and the declared columns only.
+/// One record of a list: `_key`, `_can`, optional `media` URLs, and the declared columns only.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Row {
     #[serde(rename = "_key")]
     pub key: String,
     #[serde(rename = "_can")]
     pub can: RowCan,
+    /// Same-origin thumbnail URLs for `ImageColumn` cells (column name → relative URL).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub media: BTreeMap<String, String>,
     /// Column name → string, number, boolean, or null when the stored value is null.
     #[serde(flatten)]
     pub values: Map<String, Value>,
@@ -50,6 +53,21 @@ pub struct Rows {
     pub paginator: Map<String, Value>,
 }
 
+/// Metadata and same-origin URL of a stored or staged file.
+///
+/// Also returned as the `200` body of `POST {path}/_uploads/{resource}/{field}`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileItem {
+    pub value: String,
+    pub url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mime: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<u64>,
+}
+
 /// Response of `GET {path}/_records/{resource}/{key}`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Record {
@@ -62,6 +80,9 @@ pub struct Record {
     /// Labels of current values of multi_select fields without static choices.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub multi_labels: BTreeMap<String, BTreeMap<String, String>>,
+    /// Same-origin preview metadata for `file_upload` fields (field → file items).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub files: BTreeMap<String, Vec<FileItem>>,
     pub can: RowCan,
 }
 

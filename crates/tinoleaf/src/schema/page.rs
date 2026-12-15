@@ -4,6 +4,7 @@ use super::action::CustomAction;
 use super::common::{Icon, Locale, is_false};
 use super::form::Form;
 use super::infolist::Infolist;
+use super::notification::NotificationsConfig;
 use super::relation::RelationManager;
 use super::search::GlobalSearchConfig;
 use super::table::Table;
@@ -107,6 +108,16 @@ pub struct PageMeta {
     pub trashed: bool,
 }
 
+/// One panel the current user may switch to in a multi-panel application.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PanelLink {
+    pub id: String,
+    pub name: String,
+    pub path: String,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub current: bool,
+}
+
 /// Response of `GET {path}/_schema?page=<page id>`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Page {
@@ -133,4 +144,10 @@ pub struct Page {
     /// Global search bar configuration when the user can search at least one resource.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub global_search: Option<GlobalSearchConfig>,
+    /// Panels the current user may access; emitted only when 2 or more panels are accessible.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub panels: Vec<PanelLink>,
+    /// Notification center configuration when the panel enables database notifications.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notifications: Option<NotificationsConfig>,
 }

@@ -302,6 +302,16 @@ pub enum FieldKind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         max_tag_length: Option<u32>,
     },
+    FileUpload {
+        #[serde(default, skip_serializing_if = "is_false")]
+        image: bool,
+        #[serde(default, skip_serializing_if = "is_false")]
+        multiple: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        max_files: Option<u8>,
+        max_kb: u32,
+        accept: Vec<String>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

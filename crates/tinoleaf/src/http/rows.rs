@@ -249,7 +249,12 @@ pub(crate) async fn project<R: Resource>(
                     );
                 }
             }
-            Row { key, can, values }
+            Row {
+                key,
+                can,
+                media: BTreeMap::new(),
+                values,
+            }
         })
         .collect())
 }

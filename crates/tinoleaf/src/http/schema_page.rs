@@ -189,6 +189,8 @@ pub(crate) async fn show<U: Authenticatable>(
         },
         relations,
         global_search: global_search(&panel, &user),
+        panels: Vec::new(),
+        notifications: None,
     }))
 }
 
