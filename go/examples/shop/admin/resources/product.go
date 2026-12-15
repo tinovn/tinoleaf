@@ -75,7 +75,21 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 				ForceDeleteAction().
 				BulkDeleteAction().
 				BulkRestoreAction().
-				BulkForceDeleteAction()
+				BulkForceDeleteAction().
+				ExportCSV(
+					tinoleaf.NewCSVExport[models.User]().
+						Filename("san-pham.csv").
+						CanExport(policies.ProductViewAny),
+				).
+				ImportCSV(
+					tinoleaf.NewCSVImport[models.Product, models.User]().
+						CanImport(policies.ProductCreate).
+						Column("name", "Tên", true).
+						Column("sku", "SKU", true).
+						Column("category_id", "ID danh mục", true).
+						Column("price", "Giá bán (VND)", true).
+						Column("stock", "Tồn kho", false),
+				)
 		},
 		// docs:end
 		// docs:start product-form

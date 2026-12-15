@@ -57,7 +57,12 @@ func Customers() *tinoleaf.Resource[models.Customer, models.User] {
 				ViewAction().
 				EditAction().
 				DeleteAction().
-				BulkDeleteAction()
+				BulkDeleteAction().
+				ExportCSV(
+					tinoleaf.NewCSVExport[models.User]().
+						Filename("khach-hang.csv").
+						CanExport(policies.CustomerViewAny),
+				)
 		},
 		// docs:end
 		Form: func(c *models.Customer) *tinoleaf.Form {

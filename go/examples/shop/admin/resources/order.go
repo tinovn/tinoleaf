@@ -212,7 +212,12 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 				EditAction().
 				DeleteAction().
 				BulkAction(markPaidAction()).
-				BulkDeleteAction()
+				BulkDeleteAction().
+				ExportCSV(
+					tinoleaf.NewCSVExport[models.User]().
+						Filename("don-hang.csv").
+						CanExport(policies.OrderViewAny),
+				)
 		},
 		Form: func(o *models.Order) *tinoleaf.Form {
 			statusSelect := tinoleaf.NewSelect(&o.Status).Label("Trạng thái")
