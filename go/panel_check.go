@@ -289,6 +289,10 @@ func checkResourceActions(m *resourceMeta, models map[reflect.Type]bool) error {
 				return fmt.Errorf("`%s action %s` uses a relationship to `%s`, but the panel has no resource for `%s`. Add one with .Resource(..): its Query and policies decide which records the relationship may show.",
 					m.slug, name, f.relation.target.Type, f.relation.target.Type)
 			}
+			// A dialog has no record to join to: its values go to the action's handler.
+			if f.manyToMany != "" {
+				return fmt.Errorf("%s: dialog field `%s` uses NewMultiSelectRelation, which only works in the resource form, where the record is saved. A dialog's values go to the action's handler.", where, f.name)
+			}
 		}
 
 		switch action.slot {
@@ -407,11 +411,6 @@ func checkForm(slug string, cf *compiledForm) error {
 		seenFields[f.name] = true
 		if f.span != "" && !validFieldSpan(f.span) {
 			return fmt.Errorf("`%s` form: field `%s` ColumnSpan(%s) must be 1, 2, 3 or 4.", slug, f.name, f.span)
-		}
-		// Reading and saving a join table is not wired yet: an edit form would start empty and a save
-		// could clear the links. Refused until relation managers (0.2 phase 05).
-		if f.manyToMany != "" {
-			return fmt.Errorf("`%s` form: NewMultiSelectRelation(%q, %q, ..) is not supported yet (the join table is read and saved with relation managers in a later 0.2 release). Use NewMultiSelect on a JSON list field, with .Relationship(..) for related keys.", slug, f.name, f.manyToMany)
 		}
 		if f.validate != nil {
 			if err := f.validate(f.name); err != nil {

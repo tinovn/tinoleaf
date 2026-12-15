@@ -3,6 +3,9 @@ package tinoleaf
 import (
 	"fmt"
 	"reflect"
+	"strings"
+
+	"go.laravel.com/db"
 
 	"github.com/tinovn/tinoleaf/go/schema"
 )
@@ -38,6 +41,7 @@ type compiledField struct {
 	name       string
 	source     column
 	manyToMany string
+	joinIndex  []int // field path of the belongs_to_many relationship manyToMany names, on the form's model
 	relation   *compiledRelation
 	required   bool
 	span       schema.FieldSpan
@@ -109,6 +113,31 @@ func (r resolver) relation(rel relation, fk column) (*compiledRelation, error) {
 		return nil, fmt.Errorf("%s: title of the relationship through %s: %w", r.where, fk.Name, err)
 	}
 	return &compiledRelation{target: target, title: title}, nil
+}
+
+// joinField finds the belongs_to_many relationship named relation on the model of r (go.laravel.com/model
+// names it db.ColumnName of the field): its field path, read after model.Load. It must hold the related
+// model of the field.
+func (r resolver) joinField(relation, name string, rel *compiledRelation) ([]int, error) {
+	t := r.proto.Elem().Type()
+	for _, sf := range reflect.VisibleFields(t) {
+		kind, _, _ := strings.Cut(sf.Tag.Get("model"), ",")
+		if kind != "belongs_to_many" || db.ColumnName(sf.Name) != relation {
+			continue
+		}
+		elem := sf.Type
+		if elem.Kind() == reflect.Slice {
+			elem = elem.Elem()
+		}
+		if elem.Kind() == reflect.Pointer {
+			elem = elem.Elem()
+		}
+		if rel == nil || elem != rel.target.Type {
+			return nil, fmt.Errorf("%s: field `%s` reads the belongs_to_many relationship %s.%s, which holds %s, not the model of its title.", r.where, name, t.Name(), sf.Name, elem)
+		}
+		return sf.Index, nil
+	}
+	return nil, fmt.Errorf("%s: field `%s` names the relationship %q, but %s has no belongs_to_many field of that name. Tag one, such as Tags []Tag `model:\"belongs_to_many\"` for \"tags\".", r.where, name, relation, t.Name())
 }
 
 func compileTable(t *Table, r resolver) (*compiledTable, error) {
@@ -269,10 +298,17 @@ func compileFormField(fl Field, r resolver) (compiledField, error) {
 	if err != nil {
 		return compiledField{}, err
 	}
+	var joinIndex []int
+	if def.manyToMany != "" {
+		if joinIndex, err = r.joinField(def.manyToMany, n.Name, rel); err != nil {
+			return compiledField{}, err
+		}
+	}
 	return compiledField{
 		name:       n.Name,
 		source:     source,
 		manyToMany: def.manyToMany,
+		joinIndex:  joinIndex,
 		relation:   rel,
 		required:   def.required,
 		span:       def.span,

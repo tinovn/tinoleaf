@@ -311,11 +311,11 @@ func TestMultiValueFieldBootChecksAndValueHelpers(t *testing.T) {
 			want: "MinItems(4) cannot exceed MaxItems(2)",
 		},
 		{
-			name: "multi_select through a join table is refused until relation managers",
+			name: "multi_select through a relationship the model does not have",
 			form: func(p *checkProduct) *Form {
 				return NewForm().Field(NewMultiSelectRelation("tag_ids", "tags", func(c *checkCategory) *string { return &c.Name }))
 			},
-			want: `NewMultiSelectRelation("tag_ids", "tags", ..) is not supported yet`,
+			want: `names the relationship "tags", but checkProduct has no belongs_to_many field of that name`,
 		},
 		{
 			name: "checkbox_list empty options",
