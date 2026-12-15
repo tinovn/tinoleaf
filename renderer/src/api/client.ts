@@ -16,6 +16,8 @@ import type {
   InfolistRecord,
   LoginRequest,
   Me,
+  NotificationsListResponse,
+  NotificationsUnreadCount,
   Options,
   Page,
   RecordData,
@@ -414,6 +416,17 @@ export function createApiClient(options: ApiClientOptions) {
       const query = new URLSearchParams({ q: q.trim() });
       return request<GlobalSearchResponse>("GET", "_search", { query, signal });
     },
+
+    listNotifications(unreadOnly = false, signal?: AbortSignal): Promise<NotificationsListResponse> {
+      const query = new URLSearchParams({ unread_only: unreadOnly ? "true" : "false" });
+      return request<NotificationsListResponse>("GET", "_notifications", { query, signal });
+    },
+
+    markNotificationRead: (id: string) =>
+      request<NotificationsUnreadCount>("POST", `_notifications/${segment(id)}/read`, { body: {} }),
+
+    markAllNotificationsRead: () =>
+      request<NotificationsUnreadCount>("POST", "_notifications/read-all", { body: {} }),
 
     login: (body: LoginRequest) => request<void>("POST", "_login", { body, guest: true }),
 

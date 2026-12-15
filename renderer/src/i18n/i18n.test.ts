@@ -72,6 +72,7 @@ const samples: { [K in FnKey]: Args<K>[] } = {
   csvImportRowErrorsTitle: [["1"], ["2"]],
   csvImportRowLine: [["4", "SKU"]],
   csvImportMoreErrors: [["1"], ["5"]],
+  notificationsUnreadBadge: [[1], [5]],
 };
 
 const call = (fn: unknown, args: readonly unknown[]) => (fn as (...a: readonly unknown[]) => unknown)(...args);

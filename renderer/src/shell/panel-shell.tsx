@@ -14,6 +14,7 @@ import { loginHref, pageHref, useRouter, type Route } from "../router";
 import type { Boot, Locale, NavGroup } from "../schema";
 import { useTopbarLocale } from "./lang-switch";
 import { NoAccessPage } from "./no-access-page";
+import { NotificationBell } from "./notification-bell";
 import { useGlobalSearch } from "./use-global-search";
 import type { Theme } from "./use-theme";
 
@@ -120,6 +121,9 @@ export function PanelShell({ boot, route, pageId, pathname, theme, onToggleTheme
   }
 
   const name = me.data?.name ?? "";
+  const panelId = schema.data?.panel.id ?? boot.panel.id;
+  const timezone = schema.data?.panel.timezone ?? boot.panel.timezone;
+  const notifications = schema.data?.notifications;
   return (
     <AppFrame
       locationKey={pathname}
@@ -147,6 +151,11 @@ export function PanelShell({ boot, route, pageId, pathname, theme, onToggleTheme
       topbar={
         <Topbar
           search={globalSearch}
+          actions={
+            notifications ? (
+              <NotificationBell panelId={panelId} timezone={timezone} config={notifications} />
+            ) : undefined
+          }
           user={{ name, email: me.data?.email ?? "", initials: initialsOf(name) }}
           signOut={{ onClick: () => void signOut() }}
           theme={{ mode: theme, onToggle: onToggleTheme }}
