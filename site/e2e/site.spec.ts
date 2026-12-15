@@ -82,8 +82,10 @@ test("language switcher keeps the matching route and updates html lang on docs a
 });
 
 test("Rust | Go switcher in hero updates install command, all 6 code pairs, and persists into Docs", async ({
+  context,
   page,
 }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const errors = await attachErrorCollectors(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
@@ -108,6 +110,12 @@ test("Rust | Go switcher in hero updates install command, all 6 code pairs, and 
   );
   await expect(heroStack.locator('[data-stack-panel="go"]')).toBeHidden();
 
+  // Copy button writes the Rust install command to clipboard and shows a toast notice.
+  await heroStack.getByRole("button", { name: "Copy install command" }).click();
+  await expect(page.getByRole("status")).toContainText("Install command copied");
+  const copiedRust = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copiedRust).toBe("cargo add --git https://github.com/tinovn/tinoleaf --tag v0.1.0 tinoleaf tinoleaf-react");
+
   for (const [id, rustFile] of pairFiles) {
     const pair = pairsSection.locator(id);
     await expect(pair.locator('[data-stack-panel="rust"]')).toBeVisible();
@@ -124,6 +132,10 @@ test("Rust | Go switcher in hero updates install command, all 6 code pairs, and 
     "GOPRIVATE=github.com/tinovn go get github.com/tinovn/tinoleaf/go@go/v0.1.0",
   );
   await expect(heroStack.locator('[data-stack-panel="rust"]')).toBeHidden();
+
+  await heroStack.locator('[data-stack-panel="go"] button').click();
+  const copiedGo = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copiedGo).toBe("GOPRIVATE=github.com/tinovn go get github.com/tinovn/tinoleaf/go@go/v0.1.0");
 
   for (const [id, , goFile] of pairFiles) {
     const pair = pairsSection.locator(id);

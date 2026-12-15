@@ -55,7 +55,7 @@ export function SiteHome() {
             <div className="min-w-0">
               <section
                 id="co-san"
-                className="scroll-mt-[69px] border-b border-tl-line px-10 pt-14 pb-10 max-sm:px-5 max-sm:pt-10 max-sm:pb-8"
+                className="scroll-mt-[69px] border-b border-tl-line px-10 pt-14 pb-10 max-sm:px-7 max-sm:pt-10 max-sm:pb-8"
               >
                 <h2 className="max-w-[900px] text-[clamp(26px,2.6vw,34px)] leading-[1.25] font-semibold tracking-[-0.025em] text-tl-ink">
                   {c.builtInLead} <span className="text-tl-dim">{c.builtInMuted}</span>
@@ -67,7 +67,7 @@ export function SiteHome() {
                   <div
                     key={group.group}
                     className={cx(
-                      "grid grid-cols-1 gap-7 px-10 py-8 max-sm:px-5 sm:grid-cols-2 lg:grid-cols-4",
+                      "grid grid-cols-1 gap-7 px-10 py-8 max-sm:px-7 sm:grid-cols-2 lg:grid-cols-4",
                       idx < c.featureGroups.length - 1 && "border-b border-tl-line",
                     )}
                   >
@@ -86,7 +86,7 @@ export function SiteHome() {
               <HomeLiveTyping content={c} />
               <HomeRealPanel content={c} />
 
-              <section id="hai-ban" className="scroll-mt-[69px] px-10 pt-16 pb-0 max-sm:px-5 max-sm:pt-12">
+              <section id="hai-ban" className="scroll-mt-[69px] px-10 pt-16 pb-0 max-sm:px-7 max-sm:pt-12">
                 <h2 className="text-[clamp(26px,2.6vw,34px)] font-semibold tracking-[-0.025em] text-tl-ink">
                   {c.twoFrameworksLead} <span className="text-tl-dim">{c.twoFrameworksMuted}</span>
                 </h2>
@@ -98,7 +98,7 @@ export function SiteHome() {
                   <div
                     key={stat.label}
                     className={cx(
-                      "px-10 py-7 max-sm:px-5",
+                      "px-10 py-7 max-sm:px-7",
                       idx < c.stats.length - 1 && "border-b border-tl-line lg:border-b-0",
                       idx % 2 === 0 && "sm:border-r sm:border-tl-line",
                       idx < c.stats.length - 1 && "lg:border-r lg:border-tl-line",
@@ -116,7 +116,7 @@ export function SiteHome() {
 
               <HomeFaq title={c.faqTitle} items={c.faqs} />
 
-              <section className="relative overflow-hidden px-10 py-[88px] max-sm:px-5 max-sm:py-16">
+              <section className="relative overflow-hidden px-10 py-[88px] max-sm:px-7 max-sm:py-16">
                 <div aria-hidden="true" className="tl-dots pointer-events-none absolute inset-0" />
                 <div className="relative">
                   <h2 className="text-[clamp(28px,3vw,40px)] leading-[1.15] font-semibold tracking-[-0.03em] text-tl-ink">

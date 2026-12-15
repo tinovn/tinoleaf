@@ -10,7 +10,7 @@ export function HomeFaq({ title, items }: { title: string; items: HomeFaqItem[] 
   const [openIndex, setOpenIndex] = useState<number>(0);
 
   return (
-    <section id="hoi-dap" className="scroll-mt-[69px] border-b border-tl-line px-10 py-16 max-sm:px-5 max-sm:py-12">
+    <section id="hoi-dap" className="scroll-mt-[69px] border-b border-tl-line px-10 py-16 max-sm:px-7 max-sm:py-12">
       <h2 className="mb-5 text-[clamp(24px,2.4vw,30px)] font-semibold tracking-[-0.02em] text-tl-ink">{title}</h2>
       {items.map((item, i) => {
         const isOpen = openIndex === i;

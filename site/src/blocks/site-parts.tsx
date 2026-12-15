@@ -272,7 +272,7 @@ export function SiteHeader({ current, framed = false }: { current: "home" | "doc
       <Link href={href.home()} className={cx("rounded-lg", FOCUS_RING)}>
         <TinoleafLogo />
       </Link>
-      <nav aria-label={s.navMain} className="flex flex-1 flex-wrap gap-x-[22px] gap-y-1 text-[14px] text-tl-muted">
+      <nav aria-label={s.navMain} className="flex flex-auto flex-wrap gap-x-[22px] gap-y-1 text-[14px] text-tl-muted">
         <Link href={featuresHref} className={cx("rounded-sm text-tl-muted transition-colors hover:text-tl-ac", FOCUS_RING)}>
           {s.navFeatures}
         </Link>

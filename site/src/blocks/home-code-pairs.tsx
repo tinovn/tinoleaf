@@ -57,7 +57,7 @@ export function HomeCodePairs({ content }: { content: HomeContent }) {
 
   return (
     <div data-stack-section="pairs">
-      <section id="khai-bao" className="scroll-mt-[69px] px-10 pt-16 pb-2 max-sm:px-5 max-sm:pt-12">
+      <section id="khai-bao" className="scroll-mt-[69px] px-10 pt-16 pb-2 max-sm:px-7 max-sm:pt-12">
         <h3 className="text-[24px] font-semibold tracking-[-0.02em] text-tl-ink">{content.familiarTitle}</h3>
         <p className="mt-2.5 max-w-[620px] text-tl-muted">{content.familiarBody}</p>
       </section>
@@ -66,7 +66,7 @@ export function HomeCodePairs({ content }: { content: HomeContent }) {
         <section
           key={pair.id}
           id={pair.id}
-          className="flex scroll-mt-[69px] flex-wrap gap-x-10 gap-y-7 border-b border-tl-line p-10 max-sm:px-5 max-sm:py-8"
+          className="flex scroll-mt-[69px] flex-wrap gap-x-10 gap-y-7 border-b border-tl-line p-10 max-sm:px-7 max-sm:py-8"
         >
           <div className="max-w-[340px] flex-[1_1_260px]">
             <h4 className="text-[16px] font-semibold text-tl-ink">{pair.title}</h4>

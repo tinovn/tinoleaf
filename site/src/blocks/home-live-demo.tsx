@@ -83,7 +83,7 @@ export function HomeLiveTyping({ content }: { content: HomeContent }) {
   const shownCount = colOn.filter(Boolean).length;
 
   return (
-    <section id="ve-ra" className="scroll-mt-[69px] border-b border-tl-line px-10 py-16 max-sm:px-5 max-sm:py-12">
+    <section id="ve-ra" className="scroll-mt-[69px] border-b border-tl-line px-10 py-16 max-sm:px-7 max-sm:py-12">
       <h3 className="text-[24px] font-semibold tracking-[-0.02em] text-tl-ink">{content.liveTitle}</h3>
       <p className="mt-2.5 mb-7 max-w-[620px] text-tl-muted">{content.liveBody}</p>
       <div className="flex flex-wrap gap-5">
@@ -222,7 +222,7 @@ export function HomeRealPanel({ content }: { content: HomeContent }) {
   const currentShot = content.demoShots[activeShot] ?? content.demoShots[0]!;
 
   return (
-    <section id="demo" className="scroll-mt-[69px] border-b border-tl-line px-10 py-16 max-sm:px-5 max-sm:py-12">
+    <section id="demo" className="scroll-mt-[69px] border-b border-tl-line px-10 py-16 max-sm:px-7 max-sm:py-12">
       <h3 className="text-[24px] font-semibold tracking-[-0.02em] text-tl-ink">{content.demoTitle}</h3>
       <p className="mt-2.5 mb-6 max-w-[640px] text-tl-muted">{content.demoBody}</p>
 
