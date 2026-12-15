@@ -32,11 +32,16 @@ func (c *compiledResource[M, U]) badge(ctx context.Context, user *U) (*int64, er
 // find loads a record through Query(user): a malformed key or a record outside Query is 404, as if it
 // did not exist.
 func (c *compiledResource[M, U]) find(ctx context.Context, user *U, raw string) (*M, error) {
+	return c.findIn(ctx, user, raw, scopeAny)
+}
+
+// findIn is find among the records of scope s (outside or in the trash).
+func (c *compiledResource[M, U]) findIn(ctx context.Context, user *U, raw string, s scope) (*M, error) {
 	key, ok := parseKey(c.m.model.Key.Type, raw)
 	if !ok {
 		return nil, errNotFound
 	}
-	record, err := c.def.Query(ctx, user).Find(ctx, key)
+	record, err := c.query(ctx, user, s).Find(ctx, key)
 	if db.IsNotFound(err) {
 		return nil, errNotFound
 	}
@@ -63,13 +68,22 @@ func (c *compiledResource[M, U]) viewableRecord(ctx context.Context, user *U, ra
 	return record, can, err
 }
 
+// rowCan is what the user may do with record; a record in the trash is not deleted again.
 func (c *compiledResource[M, U]) rowCan(ctx context.Context, user *U, record *M) (schema.RowCan, error) {
 	update, err := allowed(ctx, user, c.def.CanUpdate(record))
 	if err != nil {
 		return schema.RowCan{}, err
 	}
 	del, err := allowed(ctx, user, c.def.CanDelete(record))
-	return schema.RowCan{Update: update, Delete: del}, err
+	if err != nil {
+		return schema.RowCan{}, err
+	}
+	can := schema.RowCan{Update: update, Delete: del}
+	if err := c.fillTrash(ctx, user, record, &can); err != nil {
+		return schema.RowCan{}, err
+	}
+	can.Delete = can.Delete && !can.Trashed
+	return can, nil
 }
 
 func (c *compiledResource[M, U]) viewable(ctx context.Context, user *U, raw string) (schema.RowCan, string, []schema.CustomAction, error) {

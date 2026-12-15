@@ -86,7 +86,7 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		page.Page = schema.PageMeta{Kind: schema.PageKindView, Title: title, Resource: m.schemaMeta(),
-			RecordKey: segments[1], Can: schema.Can{Update: can.Update && m.updates, Delete: can.Delete}}
+			RecordKey: segments[1], Can: schema.Can{Update: can.Update && m.updates, Delete: can.Delete}, Trashed: can.Trashed}
 		page.Infolist = infolist
 		// The page-header custom actions the user may run on this record, as on the edit page.
 		page.Actions = actions
@@ -105,7 +105,7 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 		}
 		form := m.form.schema
 		page.Page = schema.PageMeta{Kind: schema.PageKindEdit, Title: title, Resource: m.schemaMeta(),
-			RecordKey: segments[1], Can: schema.Can{Update: can.Update && m.updates, Delete: can.Delete}}
+			RecordKey: segments[1], Can: schema.Can{Update: can.Update && m.updates, Delete: can.Delete}, Trashed: can.Trashed}
 		page.Form = &form
 		page.Actions = pageActions
 	default:
@@ -223,13 +223,18 @@ func (p *Panel[U]) destroyIn(r *web.Request) *web.Response {
 	})
 }
 
-// actionOn answers POST {path}/_action/{resource}/{action}: only bulk_delete in 0.1.0.
+// actionOn answers POST {path}/_action/{resource}/{action}: bulk_delete, the four trash actions, or a
+// custom action.
 func (p *Panel[U]) actionOn(r *web.Request) *web.Response {
 	return p.withResource(r, func(res resourceRuntime[U], user *U) *web.Response {
-		if name := r.PathValue("action"); name != "bulk_delete" {
+		switch name := r.PathValue("action"); {
+		case name == "bulk_delete":
+			return res.bulkDelete(r, p, user)
+		case isTrashAction(name):
+			return res.trashAction(r, p, user, name)
+		default:
 			return res.customAction(r, p, user, name)
 		}
-		return res.bulkDelete(r, p, user)
 	})
 }
 

@@ -113,7 +113,8 @@ func (c *compiledResource[M, U]) actionRelationFor(ctx context.Context, user *U,
 		if record == "" {
 			return nil, errNotFound
 		}
-		found, err := c.find(ctx, user, record)
+		// Custom actions take only records outside the trash, as _action does.
+		found, err := c.findIn(ctx, user, record, scopeLive)
 		if err != nil {
 			return nil, err
 		}
@@ -139,7 +140,7 @@ func (c *compiledResource[M, U]) actionRelationFor(ctx context.Context, user *U,
 
 // choices are the first records of Query(user) whose title contains q, sorted by title.
 func (c *compiledResource[M, U]) choices(r *web.Request, user *U, title column, q string) ([]schema.Choice, error) {
-	builder, err := search(r, c.def.Query(r, user), c.m.model.Table, []string{title.Name}, q)
+	builder, err := search(r, c.query(r, user, scopeLive), c.m.model.Table, []string{title.Name}, q)
 	if err != nil {
 		return nil, err
 	}

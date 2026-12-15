@@ -115,7 +115,7 @@ func (w *TableWidget[M, U]) resourceVisible(ctx context.Context, user *U) (bool,
 
 func (w *TableWidget[M, U]) load(ctx WidgetContext[U], p *Panel[U]) (any, error) {
 	key := w.runtime.m.model
-	records, err := w.runtime.def.Query(ctx, ctx.User).
+	records, err := w.runtime.query(ctx, ctx.User, scopeLive).
 		OrderByDirection(key.Table+"."+key.Key.Name, db.Desc).Limit(w.limit).Get(ctx)
 	if err != nil {
 		return nil, err

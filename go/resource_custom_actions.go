@@ -57,7 +57,8 @@ func (c *compiledResource[M, U]) customAction(r *web.Request, p *Panel[U], user 
 		if body.Key == nil {
 			return web.Fail(errNotFound)
 		}
-		found, err := c.find(r, user, *body.Key)
+		// Custom actions take only records outside the trash.
+		found, err := c.findIn(r, user, *body.Key, scopeLive)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -122,7 +123,7 @@ func (c *compiledResource[M, U]) runCustomBulk(r *web.Request, p *Panel[U], user
 	}
 	allowedRecords := make([]*M, 0, len(ids))
 	for _, id := range ids {
-		found, err := c.find(r, user, id)
+		found, err := c.findIn(r, user, id, scopeLive)
 		if err != nil {
 			return web.Fail(err)
 		}
