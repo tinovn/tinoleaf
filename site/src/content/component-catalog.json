@@ -308,6 +308,26 @@
       "summary": { "vi": "Hộp thoại xác nhận xoá một bản ghi, ẩn tự động khi không có quyền.", "en": "Confirmation dialog deleting one record, hidden when row policy denies." }
     },
     {
+      "id": "action-restore",
+      "slug": "actions/restore-action",
+      "group": "actions",
+      "schemaType": "restore",
+      "rustName": "RestoreAction",
+      "goName": "RestoreAction",
+      "title": { "vi": "Khôi phục từ thùng rác", "en": "Restore action" },
+      "summary": { "vi": "Khôi phục bản ghi đã xoá mềm từng dòng hoặc hàng loạt theo quyền can_restore.", "en": "Restores soft-deleted rows individually or in bulk, gated by can_restore." }
+    },
+    {
+      "id": "action-force-delete",
+      "slug": "actions/force-delete-action",
+      "group": "actions",
+      "schemaType": "force_delete",
+      "rustName": "ForceDeleteAction",
+      "goName": "ForceDeleteAction",
+      "title": { "vi": "Xoá vĩnh viễn", "en": "Force delete action" },
+      "summary": { "vi": "Xoá cứng bản ghi trong thùng rác kèm hộp gõ lại tên và quyền can_force_delete riêng.", "en": "Permanently deletes trashed rows behind type-name confirmation and can_force_delete." }
+    },
+    {
       "id": "action-bulk-delete",
       "slug": "actions/bulk-delete-action",
       "group": "actions",
