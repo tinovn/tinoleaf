@@ -26,6 +26,9 @@ env:
 
 jobs:
   rust:
+    # Public repo: a pull request from a fork never reaches the self-hosted runner. Outside contributors' runs also
+    # need approval (repo setting); this guard is the second lock.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, linuxtest, tinoleaf-ci]
     timeout-minutes: 40
     steps:
@@ -49,6 +52,9 @@ jobs:
         run: bash -n scripts/demo/build-bundles.sh scripts/demo/reset.sh
 
   schema-types:
+    # Public repo: a pull request from a fork never reaches the self-hosted runner. Outside contributors' runs also
+    # need approval (repo setting); this guard is the second lock.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, linuxtest, tinoleaf-ci]
     timeout-minutes: 10
     steps:
