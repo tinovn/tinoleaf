@@ -32,7 +32,8 @@ order: 50
 
 :::cards
 - tables/columns | Columns | Configure all six column types, secondary `.description(..)` lines, badges, and responsive breakpoints.
-- tables/search-and-filters | Search and filters | Enable accent-insensitive Vietnamese search, relationship filters, chips, and sorting.
+- tables/search-and-filters | Search and filters | Enable accent-insensitive Vietnamese search across SQLite, PostgreSQL, and MySQL, plus relationship filters, chips, and sorting.
+- guides/databases-and-search | Databases and search | Inspect dialect-specific folding SQL and add indexes for large tables.
 - actions | Actions | Understand row `_can` flags and transactional `bulk_delete`.
 - actions/exports-and-imports | Exports and imports (CSV) | Configure `CsvExport` and `CsvImport` on `Table` with mandatory policy checks.
 :::

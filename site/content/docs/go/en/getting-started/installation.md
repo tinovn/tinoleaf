@@ -6,7 +6,7 @@ order: 11
 ---
 
 > [!NOTE]
-> Start from an application created with the Laravel Go `v0.3.0` starter kit, with your SQLite database configured and migrations applied.
+> Start from an application created with the Laravel Go `v0.3.0` starter kit, with SQLite, PostgreSQL, or MySQL configured and migrations applied.
 
 ## Live demo {#live-demo}
 
@@ -20,7 +20,7 @@ Try the live Shop demos before installing: both the Go and Rust servers emit ide
 | --- | --- | --- |
 | Laravel Go | `go.laravel.com v0.3.0` | Includes `models.User` and a session guard; Tinoleaf brings its own panel sign-in screen |
 | Go | `1.27` | Required for Go 1.27 generic methods (`Relationship`) and `encoding/json/v2` schema encoding |
-| Database | SQLite | Fast accent-insensitive Vietnamese search via `go/sqlitefold` (or fallback `replace()`) |
+| Database | SQLite, PostgreSQL, MySQL / MariaDB | Accent-insensitive Vietnamese search works on all three (`go/sqlitefold` accelerates SQLite; PostgreSQL uses `translate()`; MySQL uses `replace()`) |
 | Browsers | ES2022 | Current Chrome, Edge, Firefox, and Safari |
 
 ## Install the Go module {#add-tinoleaf}
@@ -46,7 +46,7 @@ import (
 
 {{go-snippet:provider-registration}}
 
-Keep the blank import `_ "github.com/tinovn/tinoleaf/go/sqlitefold"` when your application uses SQLite (`modernc.org/sqlite`). It registers the deterministic `tinoleaf_fold` SQL function for accent-insensitive Vietnamese search; without it, Tinoleaf falls back to nested `replace()` calls with identical results at lower speed.
+Keep the blank import `_ "github.com/tinovn/tinoleaf/go/sqlitefold"` when your application uses SQLite (`modernc.org/sqlite`). It registers the deterministic `tinoleaf_fold` SQL function for accent-insensitive Vietnamese search; without it, SQLite falls back to nested `replace()` calls with identical results at lower speed. On PostgreSQL and MySQL, register `postgres.Driver` or `mysql.Driver` in `laravel.Options.Drivers`—no `sqlitefold` import is needed.
 
 ## Scaffold the panel {#install-the-panel}
 
@@ -90,5 +90,6 @@ go run . serve
 
 :::cards
 - getting-started/quickstart | Quickstart | Generate and customize your first `Products` resource in Go.
+- guides/databases-and-search | Databases and search | Configure PostgreSQL or MySQL and index Vietnamese accent-insensitive search.
 - panels/boot-checks | Boot checks | See every check `tinoleaf.New` performs at application startup.
 :::

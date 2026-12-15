@@ -2,7 +2,7 @@
 title: Tìm kiếm và bộ lọc
 navTitle: Tìm kiếm và bộ lọc
 groupTitle: Hướng dẫn
-description: Cấu hình tìm kiếm tiếng Việt không dấu trên SQLite, bộ lọc SelectFilter dạng chip hoặc quan hệ, TernaryFilter và sắp xếp theo danh sách trắng trong Rust.
+description: Cấu hình tìm kiếm tiếng Việt không dấu trên SQLite, PostgreSQL và MySQL, bộ lọc SelectFilter dạng chip hoặc quan hệ, TernaryFilter và sắp xếp theo danh sách trắng trong Rust.
 order: 52
 ---
 
@@ -12,9 +12,9 @@ Tinoleaf kiểm tra chặt mọi tham số `q`, `filter[name]`, `sort`, `dir` v�
 
 Gắn `.searchable()` lên các `TextColumn` trực tiếp của model để bật ô tìm kiếm trên thanh công cụ (`GET _rows/{slug}?q=...`):
 
-- **Gộp dấu tiếng Việt trên SQLite:** Tinoleaf chuẩn hoá từ khoá trong Rust (bảng 134 chữ cái tiếng Việt có dấu cùng `đ`/`Đ` và gỡ dấu tổ hợp Unicode `U+0300..U+036F` cho dữ liệu NFD), đồng thời gộp dấu cột SQL bằng chuỗi `replace()` lồng quanh `lower()`. Gõ `banh mi` hoặc `bk-0142` đều khớp `Bánh mì bơ tỏi` và `BK-0142`.
-- **An toàn và giới hạn độ dài:** các ký tự đại diện của `LIKE` (`%`, `_`, `\`) được thoát tự động để khớp đúng ký tự thật; từ khoá `q` giới hạn tối đa 100 ký tự Unicode (dài hơn trả `422`).
-- **Driver khác và cột quan hệ:** ở bản `0.1.0`, kết nối ngoài SQLite dùng `contains` không phân biệt hoa thường (giữ nguyên dấu) và ghi cảnh báo lúc khởi động. Cột quan hệ (`.relationship(..)`) chưa hỗ trợ `searchable` hoặc `sortable` ở `0.1.0` (`Panel::check` sẽ báo lỗi ngay khi khởi động).
+- **Gộp dấu tiếng Việt trên SQLite, PostgreSQL và MySQL:** Tinoleaf chuẩn hoá từ khoá trong Rust (bảng 134 chữ cái tiếng Việt có dấu cùng `đ`/`Đ` và gỡ dấu tổ hợp Unicode `U+0300..U+036F` cho dữ liệu NFD), đồng thời gộp dấu cột SQL bằng cùng bảng trên cả ba hệ — `replace()` lồng trên SQLite và MySQL/MariaDB, một lời gọi `translate(lower(cast(... as text)), ...)` trên PostgreSQL. Gõ `banh mi` hay `dak lak` đều khớp cả chuỗi NFC (`Bánh mì Đắk Lắk`) lẫn NFD (`Ba\u0301nh mi\u0300`).
+- **An toàn và giới hạn độ dài:** các ký tự đại diện của `LIKE` (`%`, `_`, `\`) được thoát tự động trên cả ba hệ để khớp đúng ký tự thật; từ khoá `q` giới hạn tối đa 100 ký tự Unicode (dài hơn trả `422`).
+- **Cột quan hệ:** cột quan hệ (`.relationship(..)`) chưa hỗ trợ `searchable` hoặc `sortable` (`Panel::check` sẽ báo lỗi ngay khi khởi động). Xem thêm hướng dẫn Cơ sở dữ liệu và tìm kiếm để đánh chỉ mục cho bảng lớn.
 
 ## Bộ lọc `SelectFilter` và `.chips()` {#select-filter}
 
@@ -38,6 +38,7 @@ TernaryFilter::make(Product::is_visible)
 ```
 
 :::cards
+- guides/databases-and-search | Cơ sở dữ liệu và tìm kiếm | Cấu hình PostgreSQL hoặc MySQL và đánh chỉ mục tìm kiếm tiếng Việt không dấu.
 - tables/columns | Các loại cột | Xem lại sáu loại cột và hai cờ `.searchable()` / `.sortable()`.
 - reference/http-contract | Schema v1 và hợp đồng HTTP | Đối chiếu chi tiết quy tắc kiểm tham số của `_rows` và `_options`.
 :::

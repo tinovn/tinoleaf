@@ -2,7 +2,7 @@
 title: Search and filters
 navTitle: Search and filters
 groupTitle: Guides
-description: Configure accent-insensitive Vietnamese search on SQLite, chip and relationship SelectFilters, TernaryFilters, and whitelist-validated sorting in Rust.
+description: Configure accent-insensitive Vietnamese search across SQLite, PostgreSQL, and MySQL, chip and relationship SelectFilters, TernaryFilters, and whitelist-validated sorting in Rust.
 order: 52
 ---
 
@@ -12,9 +12,9 @@ Tinoleaf validates every `q`, `filter[name]`, `sort`, `dir`, and `per_page` para
 
 Mark any direct `TextColumn` with `.searchable()` to enable the table search input (`GET _rows/{slug}?q=...`):
 
-- **Vietnamese folding on SQLite:** Tinoleaf normalizes the query in Rust (mapping all 134 Vietnamese accented vowels and `đ`/`Đ` plus stripping Unicode combining marks `U+0300..U+036F` for NFD text) and folds database columns with nested `replace()` around `lower()`. Searching `banh mi` or `bk-0142` matches `Bánh mì bơ tỏi` and `BK-0142`.
-- **Safety and limits:** SQL `LIKE` wildcards (`%`, `_`, `\`) are escaped so literal characters match themselves, and `q` is capped at 100 Unicode characters (`422` if longer).
-- **Other drivers and relationships:** on non-SQLite connections in `0.1.0`, search falls back to case-insensitive `contains` without accent folding and logs a warning at boot. Relationship columns (`.relationship(..)`) cannot be marked `searchable` or `sortable` in `0.1.0` (`Panel::check` stops boot if attempted).
+- **Vietnamese folding on SQLite, PostgreSQL, and MySQL:** Tinoleaf normalizes the query in Rust (mapping all 134 Vietnamese accented vowels and `đ`/`Đ` plus stripping Unicode combining marks `U+0300..U+036F` for NFD text) and folds database columns with the same table on every dialect—nested `replace()` on SQLite and MySQL/MariaDB, and a single `translate(lower(cast(... as text)), ...)` on PostgreSQL. Searching `banh mi` or `dak lak` matches both NFC (`Bánh mì Đắk Lắk`) and NFD (`Ba\u0301nh mi\u0300`) rows.
+- **Safety and limits:** SQL `LIKE` wildcards (`%`, `_`, `\`) are escaped on every dialect so literal characters match themselves, and `q` is capped at 100 Unicode characters (`422` if longer).
+- **Relationship columns:** relationship columns (`.relationship(..)`) cannot be marked `searchable` or `sortable` (`Panel::check` stops boot if attempted). See the Databases and search guide for PostgreSQL and MySQL indexing tips.
 
 ## `SelectFilter` and `.chips()` {#select-filter}
 
@@ -38,6 +38,7 @@ TernaryFilter::make(Product::is_visible)
 ```
 
 :::cards
+- guides/databases-and-search | Databases and search | Configure PostgreSQL or MySQL and index Vietnamese accent-insensitive search.
 - tables/columns | Columns | Review all six column types and `.searchable()` / `.sortable()` options.
 - reference/http-contract | Schema v1 and HTTP contract | Check exact `_rows` and `_options` query parameter validation rules.
 :::

@@ -6,7 +6,7 @@ order: 11
 ---
 
 > [!NOTE]
-> Bắt đầu từ một ứng dụng tạo bằng bộ khởi tạo Laravel Go `v0.3.0`, đã cấu hình cơ sở dữ liệu SQLite và chạy xong migration.
+> Bắt đầu từ một ứng dụng tạo bằng bộ khởi tạo Laravel Go `v0.3.0`, đã cấu hình cơ sở dữ liệu SQLite, PostgreSQL hoặc MySQL và chạy xong migration.
 
 ## Xem demo trực tuyến {#xem-demo}
 
@@ -20,7 +20,7 @@ Thử trực tiếp hai bản mẫu Shop trước khi cài: máy chủ Go và Ru
 | --- | --- | --- |
 | Laravel Go | `go.laravel.com v0.3.0` | Có sẵn `models.User` và session guard; Tinoleaf tự cung cấp màn hình đăng nhập cho panel |
 | Go | `1.27` | Cần cho phương thức generic của Go 1.27 (`Relationship`) và mã hoá JSON qua `encoding/json/v2` |
-| Cơ sở dữ liệu | SQLite | Tìm tiếng Việt không dấu tốc độ cao qua `go/sqlitefold` (hoặc tự lùi về `replace()` lồng) |
+| Cơ sở dữ liệu | SQLite, PostgreSQL, MySQL / MariaDB | Tìm tiếng Việt không dấu tự động trên cả ba hệ (`go/sqlitefold` tăng tốc SQLite; PostgreSQL dùng `translate()`; MySQL dùng `replace()`) |
 | Trình duyệt | ES2022 | Chrome, Edge, Firefox và Safari phiên bản hiện tại |
 
 ## Cài đặt module Go {#them-tinoleaf}
@@ -46,7 +46,7 @@ import (
 
 {{go-snippet:provider-registration}}
 
-Khi ứng dụng dùng SQLite (`modernc.org/sqlite`), giữ dòng import trống `_ "github.com/tinovn/tinoleaf/go/sqlitefold"`. Gói con này đăng ký hàm SQLite tất định `tinoleaf_fold` giúp tìm tiếng Việt không dấu nhanh; nếu bỏ import này, Tinoleaf tự lùi về chuỗi `replace()` lồng nhau cho cùng kết quả nhưng chậm hơn.
+Khi ứng dụng dùng SQLite (`modernc.org/sqlite`), giữ dòng import trống `_ "github.com/tinovn/tinoleaf/go/sqlitefold"`. Gói con này đăng ký hàm SQLite tất định `tinoleaf_fold` giúp tìm tiếng Việt không dấu nhanh; nếu bỏ import này, SQLite tự lùi về chuỗi `replace()` lồng nhau cho cùng kết quả nhưng chậm hơn. Khi dùng PostgreSQL hoặc MySQL, chỉ cần đăng ký `postgres.Driver` hoặc `mysql.Driver` trong `laravel.Options.Drivers` và không cần import `sqlitefold`.
 
 ## Khởi tạo khung panel {#cai-panel}
 
@@ -90,5 +90,6 @@ Lệnh `make:tinoleaf-user` hỏi tên, email và mật khẩu tối thiểu 12 
 
 :::cards
 - getting-started/quickstart | Bắt đầu nhanh | Sinh và tuỳ chỉnh resource `Products` đầu tiên bằng Go.
+- guides/databases-and-search | Cơ sở dữ liệu và tìm kiếm | Cấu hình PostgreSQL hoặc MySQL và đánh chỉ mục tìm kiếm tiếng Việt không dấu.
 - panels/boot-checks | Kiểm tra lúc khởi động | Xem đầy đủ các kiểm tra `tinoleaf.New` thực hiện khi khởi tạo ứng dụng.
 :::
