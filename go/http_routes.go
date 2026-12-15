@@ -3,7 +3,6 @@ package tinoleaf
 import (
 	"fmt"
 	"log/slog"
-	"strings"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -25,9 +24,6 @@ func (p *Panel[U]) register(app *laravel.Registrar, all []AnyPanel) error {
 		return fmt.Errorf("Tinoleaf panel `%s`: the cache store is `discard`, which keeps no sign-in counter. Set CACHE_STORE to database or redis.", p.id)
 	case "memory":
 		slog.Warn("tinoleaf: the cache store is memory; sign-in counters are lost on restart and not shared between servers. Use database or redis in production.", "panel", p.id)
-	}
-	if !defaultDatabaseIsSQLite(app.Config().Database) {
-		slog.Warn("tinoleaf: search ignores Vietnamese marks only on SQLite in 0.1.0; on this database `banh` does not find `bánh`.", "panel", p.id)
 	}
 	p.runtime = resources
 
@@ -82,13 +78,4 @@ func (p *Panel[U]) register(app *laravel.Registrar, all []AnyPanel) error {
 		})
 	})
 	return nil
-}
-
-// defaultDatabaseIsSQLite reports whether the default connection's URL scheme is SQLite's.
-func defaultDatabaseIsSQLite(cfg config.Database) bool {
-	url := cfg.URL
-	if c, ok := cfg.Connections[cfg.Default]; cfg.Default != "" && ok {
-		url = c.URL
-	}
-	return url == "" || strings.HasPrefix(url, "sqlite:") || strings.HasPrefix(url, "file:")
 }

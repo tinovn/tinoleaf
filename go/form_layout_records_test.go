@@ -1,6 +1,8 @@
 package tinoleaf_test
 
 import (
+	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -42,19 +44,26 @@ func TestRecordsAndOptionsSeeFieldsInsideTabsAndFieldsets(t *testing.T) {
 	}
 	c := newApp(t, shopPanel(true).Resource(products))
 	ctx := c.Context()
-	for _, name := range []string{"Bánh kem", "Bánh mì", "Kín"} {
-		if err := model.Create(ctx, &Category{Name: name}); err != nil {
+	var cats [3]int64
+	for i, name := range []string{"Bánh kem", "Bánh mì", "Kín"} {
+		cat := Category{Name: name}
+		if err := model.Create(ctx, &cat); err != nil {
 			t.Fatal(err)
 		}
+		cats[i] = cat.ID
 	}
-	for _, p := range []Product{
-		{Name: "Bánh kem dâu 20 cm", SKU: "BK-0142", CategoryID: 1, Price: 390000, Visible: true},
-		{Name: "Bánh mì bơ tỏi", SKU: "BM-0007", CategoryID: 2, Price: 35000, Visible: true},
+	var prods [2]int64
+	for i, p := range []Product{
+		{Name: "Bánh kem dâu 20 cm", SKU: "BK-0142", CategoryID: cats[0], Price: 390000, Visible: true},
+		{Name: "Bánh mì bơ tỏi", SKU: "BM-0007", CategoryID: cats[1], Price: 35000, Visible: true},
 	} {
 		if err := model.Create(ctx, &p); err != nil {
 			t.Fatal(err)
 		}
+		prods[i] = p.ID
 	}
+	catKey := func(i int) string { return strconv.FormatInt(cats[i], 10) }
+	prodKey := func(i int) string { return strconv.FormatInt(prods[i], 10) }
 	admin := makeUser(t, c, "admin@example.vn", true, false)
 	a := c.ActingAs(admin)
 
@@ -73,19 +82,19 @@ func TestRecordsAndOptionsSeeFieldsInsideTabsAndFieldsets(t *testing.T) {
 	}
 
 	// GET _records reads every field from both tabs and resolves relationship label inside Fieldset.
-	recRes := a.Get("/admin/_records/products/1").AssertOK()
+	recRes := a.Get("/admin/_records/products/" + prodKey(0)).AssertOK()
 	assertSchema(t, "Record", recRes.Body)
-	sameJSON(t, []byte(recRes.Body), []byte(`{
-		"key":"1",
-		"data":{"name":"Bánh kem dâu 20 cm","category_id":"1","price":390000,"visible":true},
+	sameJSON(t, []byte(recRes.Body), []byte(fmt.Sprintf(`{
+		"key":%q,
+		"data":{"name":"Bánh kem dâu 20 cm","category_id":%q,"price":390000,"visible":true},
 		"labels":{"category_id":"Bánh kem"},
 		"can":{"update":false,"delete":false}
-	}`))
+	}`, prodKey(0), catKey(0))))
 
 	// POST enforces relationship scope check on Select nested inside Tab -> Section -> Fieldset.
 	denied := a.PostJSON("/admin/_records/products", map[string]any{
 		"name":        "Bánh ngoài quyền",
-		"category_id": "3",
+		"category_id": catKey(2),
 		"price":       100000,
 	}).AssertStatus(422)
 	assertSchema(t, "ValidationError", denied.Body)
@@ -96,15 +105,15 @@ func TestRecordsAndOptionsSeeFieldsInsideTabsAndFieldsets(t *testing.T) {
 	// POST and PATCH succeed for valid records across tabs and fieldsets.
 	created := a.PostJSON("/admin/_records/products", map[string]any{
 		"name":        "Bánh tab",
-		"category_id": "2",
+		"category_id": catKey(1),
 		"price":       45000,
 	}).AssertStatus(201)
 	assertSchema(t, "Saved", created.Body)
 
-	a.PatchJSON("/admin/_records/products/2", map[string]any{
+	a.PatchJSON("/admin/_records/products/"+prodKey(1), map[string]any{
 		"price": 42000,
 	}).AssertOK()
-	updated := a.Get("/admin/_records/products/2").AssertOK()
+	updated := a.Get("/admin/_records/products/" + prodKey(1)).AssertOK()
 	if !strings.Contains(updated.Body, `"price":42000`) || !strings.Contains(updated.Body, `"visible":true`) {
 		t.Fatalf("unexpected updated record: %s", updated.Body)
 	}

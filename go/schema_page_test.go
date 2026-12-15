@@ -3,6 +3,7 @@ package tinoleaf_test
 import (
 	"context"
 	json "encoding/json/v2"
+	"strconv"
 	"testing"
 	"time"
 
@@ -43,13 +44,18 @@ func categoriesResource(create bool) *tinoleaf.Resource[Category, User] {
 		Form: func(c *Category) *tinoleaf.Form {
 			return tinoleaf.NewForm().Field(tinoleaf.NewTextInput(&c.Name).Label("Tên").Required())
 		},
-		// Category 3 is outside every user's scope.
+		// "Ẩn", "Kín" and "Bánh kem ngoài" are outside every user's scope.
 		Query: func(context.Context, *User) *model.Builder[Category] {
-			return model.Query[Category]().Where("id", "<>", 3)
+			return model.Query[Category]().
+				Where("name", "<>", "Ẩn").
+				Where("name", "<>", "Kín").
+				Where("name", "<>", "Bánh kem ngoài")
 		},
 		CanViewAny: isAdmin, CanCreate: isAdmin,
 		CanView: func(c *Category) auth.Ability[User] {
-			return func(context.Context, *User) error { return auth.Allow(c.ID != 2) }
+			return func(context.Context, *User) error {
+				return auth.Allow(c.Name != "Bánh mì" && c.Name != "Bánh kem ẩn")
+			}
 		},
 		CanUpdate: func(*Category) auth.Ability[User] { return isAdmin },
 		CanDelete: func(*Category) auth.Ability[User] {
@@ -99,11 +105,16 @@ func pageOf(t *testing.T, body string) tinoschema.Page {
 func TestSchemaPages(t *testing.T) {
 	c := newApp(t, shopPanel(true))
 	admin := makeUser(t, c, "admin@example.vn", true, false)
-	for _, name := range []string{"Bánh kem", "Bánh mì", "Ẩn"} {
-		if err := model.Create(c.Context(), &Category{Name: name}); err != nil {
+	var cats [3]Category
+	for i, name := range []string{"Bánh kem", "Bánh mì", "Ẩn"} {
+		cats[i] = Category{Name: name}
+		if err := model.Create(c.Context(), &cats[i]); err != nil {
 			t.Fatal(err)
 		}
 	}
+	id1 := strconv.FormatInt(cats[0].ID, 10)
+	id2 := strconv.FormatInt(cats[1].ID, 10)
+	id3 := strconv.FormatInt(cats[2].ID, 10)
 	a := c.ActingAs(admin)
 
 	dashboard := pageOf(t, a.Get("/admin/_schema").AssertOK().Body)
@@ -123,22 +134,22 @@ func TestSchemaPages(t *testing.T) {
 	if create.Page.Kind != tinoschema.PageKindCreate || create.Page.Title != "Thêm danh mục" || create.Form == nil {
 		t.Errorf("create %+v", create.Page)
 	}
-	edit := pageOf(t, a.Get("/admin/_schema?page=categories/1/edit").AssertOK().Body)
-	if edit.Page.Kind != tinoschema.PageKindEdit || edit.Page.RecordKey != "1" || edit.Page.Title != "Bánh kem" ||
+	edit := pageOf(t, a.Get("/admin/_schema?page=categories/"+id1+"/edit").AssertOK().Body)
+	if edit.Page.Kind != tinoschema.PageKindEdit || edit.Page.RecordKey != id1 || edit.Page.Title != "Bánh kem" ||
 		edit.Page.Can != (tinoschema.Can{}) { // no Update writer, CanDelete refuses
 		t.Errorf("edit %+v", edit.Page)
 	}
 
 	for page, status := range map[string]int{
-		"categories/01/edit": 404, // one record, one URL
-		"categories/3/edit":  404, // outside Query: as if it did not exist
-		"categories/9/edit":  404,
-		"categories/2/edit":  403, // CanView refuses
-		"secrets":            403,
-		"secrets/create":     403,
-		"secrets/1/edit":     403, // CanViewAny first: no hint about which keys exist
-		"nothing":            404,
-		"categories/1/show":  404,
+		"categories/0" + id1 + "/edit": 404, // one record, one URL
+		"categories/" + id3 + "/edit":  404, // outside Query: as if it did not exist
+		"categories/999999/edit":       404,
+		"categories/" + id2 + "/edit":  403, // CanView refuses
+		"secrets":                      403,
+		"secrets/create":               403,
+		"secrets/1/edit":               403, // CanViewAny first: no hint about which keys exist
+		"nothing":                      404,
+		"categories/" + id1 + "/show":  404,
 	} {
 		res := a.Get("/admin/_schema?page=" + page).AssertStatus(status)
 		assertSchema(t, "Error", res.Body)
