@@ -19,6 +19,9 @@ pub struct ProfileCapabilities {
     pub two_factor: bool,
     /// Two-step sign-in is on for this user.
     pub two_factor_enabled: bool,
+    /// Unused recovery codes, sent when two-step sign-in is on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recovery_codes_left: Option<u32>,
     /// Signed-in sessions can be listed and ended.
     pub sessions: bool,
 }

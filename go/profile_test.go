@@ -142,7 +142,7 @@ func TestTwoStepSignInTurnsOnWithAFirstCodeAndOffWithThePassword(t *testing.T) {
 	}
 
 	page := decode[tinoschema.Page](t, browser.Get("/admin/_schema?page=profile").AssertOK().Body)
-	if page.Profile == nil || !page.Profile.TwoFactorEnabled {
+	if page.Profile == nil || !page.Profile.TwoFactorEnabled || page.Profile.RecoveryCodesLeft == nil || *page.Profile.RecoveryCodesLeft != 8 {
 		t.Errorf("profile %+v", page.Profile)
 	}
 	browser.PostJSON("/admin/_profile/2fa/setup", currentPassword(password)).AssertUnprocessable().

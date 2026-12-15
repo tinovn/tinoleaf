@@ -96,11 +96,16 @@ pub(crate) async fn capabilities<U: Authenticatable>(
 ) -> laravel::Result<ProfileCapabilities> {
     let profile = panel.profile.as_ref().ok_or_else(not_found)?;
     let two_factor = profile.two_factor_issuer.is_some();
+    let row = match two_factor {
+        true => TwoFactor::enabled(&auth_id_text(user)?).await?,
+        false => None,
+    };
     Ok(ProfileCapabilities {
         change_password: true,
         password_min_length: profile.password_min_length,
         two_factor,
-        two_factor_enabled: two_factor && TwoFactor::enabled(&auth_id_text(user)?).await?.is_some(),
+        two_factor_enabled: row.is_some(),
+        recovery_codes_left: row.as_ref().map(TwoFactor::recovery_codes_left).transpose()?,
         sessions: sessions_listed(profile),
     })
 }

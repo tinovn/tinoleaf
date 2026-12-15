@@ -9,7 +9,7 @@
 ## 1.6 · 17/12/2026 · hồ sơ, xác thực hai bước, phiên đăng nhập, khu nhân viên
 Chỉ thêm, tương thích ngược 100% với `1.0` → `1.5`:
 - **Khu nhân viên:** thêm `$defs` `PanelArea` (`customer` | `staff`); mở rộng `PanelInfo` thêm `area?`, `environment_label?` (1–40 ký tự, nhãn môi trường trên thanh trên), `has_profile?` (bật liên kết Hồ sơ trong menu tài khoản); `Me` thêm `roles?` (chuỗi hiển thị).
-- **Trang hồ sơ:** thêm `PageMeta.kind = "profile"` và `Page.profile?: ProfileCapabilities` (`change_password`, `password_min_length` `8..=128`, `two_factor`, `two_factor_enabled`, `sessions`); `$defs` `PasswordChangeRequest`, `CurrentPasswordRequest`.
+- **Trang hồ sơ:** thêm `PageMeta.kind = "profile"` và `Page.profile?: ProfileCapabilities` (`change_password`, `password_min_length` `8..=128`, `two_factor`, `two_factor_enabled`, `recovery_codes_left` khi đang bật, `sessions`); `$defs` `PasswordChangeRequest`, `CurrentPasswordRequest`.
 - **Xác thực hai bước:** thêm `$defs` `LoginChallengeResponse` (`{ two_factor_required: true }`, thân `200` của `_login` khi cần mã), `TwoFactorLoginRequest` (`code`), `TwoFactorSetupResponse` (`qr_svg_data_url` dạng `data:image/svg+xml;base64,`, `secret` chia nhóm), `TwoFactorConfirmRequest`, `RecoveryCodesResponse` (`recovery_codes` đúng 8 mã).
 - **Phiên đăng nhập:** thêm `$defs` `SessionItem` (`id` là mã băm, không phải id phiên; `device`, `ip`, `last_active_at`, `current`), `SessionsResponse`.
 - Route `_login/2fa`, `_profile/*` và thứ tự kiểm ghi ở `http-contract.md` §4.

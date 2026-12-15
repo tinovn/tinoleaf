@@ -11,7 +11,7 @@ import { TwoFactorCard } from "./two-factor-card";
 
 export function ProfilePage({ page, profile }: { page: Page; profile: ProfileCapabilities }) {
   const t = useText();
-  const twoFactor = profile.two_factor ? <TwoFactorCard enabled={profile.two_factor_enabled} /> : null;
+  const twoFactor = profile.two_factor ? <TwoFactorCard enabled={profile.two_factor_enabled} codesLeft={profile.recovery_codes_left ?? 0} /> : null;
   const password = profile.change_password ? <PasswordCard minLength={profile.password_min_length} /> : null;
   return (
     <>

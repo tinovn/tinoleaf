@@ -12,7 +12,7 @@ import { profileError } from "./profile-errors";
 
 type Asking = "enable" | "disable" | "codes" | null;
 
-export function TwoFactorCard({ enabled }: { enabled: boolean }) {
+export function TwoFactorCard({ enabled, codesLeft }: { enabled: boolean; codesLeft: number }) {
   const t = useText();
   const api = useApi();
   const toast = useToast();
@@ -23,6 +23,12 @@ export function TwoFactorCard({ enabled }: { enabled: boolean }) {
   const [codeError, setCodeError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [codes, setCodes] = useState<string[] | null>(null);
+
+  const closeSetup = () => {
+    setSetup(null);
+    setCode("");
+    setCodeError(null);
+  };
 
   const refreshPage = () => queryClient.invalidateQueries({ queryKey: queryKeys.schema("profile") });
 
@@ -94,7 +100,17 @@ export function TwoFactorCard({ enabled }: { enabled: boolean }) {
     >
       <div className="flex h-full flex-col gap-4">
         <p className="max-w-[72ch] text-sm leading-relaxed text-ink-2">{t.twoFactorText}</p>
-        {enabled && <p className="max-w-[72ch] rounded-tile bg-panel-2 px-4 py-3 text-[13px] text-ink-2">{t.twoFactorLostPhone}</p>}
+        <dl className="grid grid-cols-2 gap-3 rounded-tile bg-panel-2 px-4 py-3 text-[13px] max-sm:grid-cols-1">
+          <div>
+            <dt className="text-ink-3">{t.twoFactorApp}</dt>
+            <dd className="mt-0.5 font-semibold text-ink">{enabled ? t.twoFactorAppLinked : t.twoFactorAppNotLinked}</dd>
+          </div>
+          <div>
+            <dt className="text-ink-3">{t.twoFactorCodesLeft}</dt>
+            <dd className="mt-0.5 font-semibold text-ink tabular-nums">{t.twoFactorCodesCount(enabled ? codesLeft : 0)}</dd>
+          </div>
+        </dl>
+        {enabled && <p className="max-w-[72ch] text-[13px] leading-normal text-ink-3">{t.twoFactorLostPhone}</p>}
         <div className="mt-auto flex flex-wrap items-center gap-2.5 pt-1">
           {enabled ? (
             <>
@@ -123,18 +139,19 @@ export function TwoFactorCard({ enabled }: { enabled: boolean }) {
 
       <Dialog
         open={setup !== null}
-        onClose={() => {
-          setSetup(null);
-          setCode("");
-          setCodeError(null);
-        }}
+        onClose={closeSetup}
         title={t.twoFactorScanTitle}
         description={t.twoFactorScanText}
         closeOnBackdrop={false}
         footer={
-          <Button disabled={busy} onClick={() => void confirm(code)}>
-            {t.twoFactorConfirm}
-          </Button>
+          <>
+            <Button kind="secondary" disabled={busy} onClick={closeSetup}>
+              {t.formCancel}
+            </Button>
+            <Button disabled={busy} onClick={() => void confirm(code)}>
+              {t.twoFactorConfirm}
+            </Button>
+          </>
         }
       >
         {setup && (

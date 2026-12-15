@@ -1457,6 +1457,10 @@ export interface ProfileCapabilities {
    */
   two_factor_enabled: boolean;
   /**
+   * Unused recovery codes, sent when two_factor_enabled is true.
+   */
+  recovery_codes_left?: number;
+  /**
    * Signed-in sessions can be listed and ended.
    */
   sessions: boolean;

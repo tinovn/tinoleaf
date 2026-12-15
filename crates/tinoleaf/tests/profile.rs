@@ -215,6 +215,7 @@ async fn two_step_sign_in_turns_on_with_a_first_code_and_off_with_the_password(a
 
     let page = app.get("/admin/_schema?page=profile").with_cookies_from(&signed).await;
     assert_eq!(page.json()["profile"]["two_factor_enabled"], true);
+    assert_eq!(page.json()["profile"]["recovery_codes_left"], 8);
     post(
         &app,
         &signed,

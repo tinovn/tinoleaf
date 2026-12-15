@@ -168,6 +168,18 @@ func (t *twoFactor) newRecoveryCodes(ctx context.Context) ([]string, error) {
 	return codes, nil
 }
 
+// recoveryCodesLeft is how many recovery codes are still unused.
+func (t *twoFactor) recoveryCodesLeft() (int, error) {
+	if t.RecoveryCodes == nil {
+		return 0, nil
+	}
+	var hashes []string
+	if err := json.Unmarshal([]byte(*t.RecoveryCodes), &hashes); err != nil {
+		return 0, err
+	}
+	return len(hashes), nil
+}
+
 // useRecoveryCode uses one recovery code: true, and the code is gone, when it was one of the unused codes.
 func (t *twoFactor) useRecoveryCode(ctx context.Context, code string) (bool, error) {
 	if t.RecoveryCodes == nil {

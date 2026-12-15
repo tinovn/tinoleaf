@@ -3681,6 +3681,11 @@
           "type": "boolean",
           "description": "Two-step sign-in is on for this user."
         },
+        "recovery_codes_left": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Unused recovery codes, sent when two_factor_enabled is true."
+        },
         "sessions": {
           "type": "boolean",
           "description": "Signed-in sessions can be listed and ended."

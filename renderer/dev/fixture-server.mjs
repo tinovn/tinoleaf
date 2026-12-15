@@ -3,7 +3,9 @@
 // renderer runs without the Rust side. Node standard library only.
 //   node dev/fixture-server.mjs [--port 47601] [--dist dist]
 // Serves the HTML shell (data-boot), the built bundle under /vendor/tinoleaf/, and the JSON endpoints, with
-// the same security headers and CSP as a real server (§7). Sign in with any email and the password "password".
+// the same security headers and CSP as a real server (§7). Sign in with any email and the password "password";
+// the email 2fa@example.com then asks for the code 123456 (or a recovery code of recovery-codes-response.json).
+// The profile page is at /admin/profile. `--staff` draws the staff frame (boot.staff, me.staff).
 // State (session, product rows) lives in memory and resets on restart. Not for production.
 import { randomBytes } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -70,10 +72,19 @@ async function readBody(req) {
 }
 
 /** Creates the request handler. `dist` is the built renderer (vite build) served under /vendor/tinoleaf/. */
-export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
-  const boot = fixtures["boot.shop"];
+export function createFixtureHandler({ dist, fixtures = loadFixtures(), staff = false } = {}) {
+  const shopBoot = fixtures["boot.shop"];
+  // Every panel of the fixture server has a profile; --staff takes the staff frame of boot.staff.
+  const panelExtras = staff
+    ? { area: "staff", environment_label: fixtures["boot.staff"].panel.environment_label, has_profile: true }
+    : { has_profile: true };
+  const boot = { ...shopBoot, panel: { ...shopBoot.panel, ...panelExtras } };
+  const me = staff ? fixtures["me.staff"] : fixtures["me.admin"];
   const base = boot.panel.path;
   const sessions = new Set();
+  // Sign-ins waiting for their code (two-step sign-in), and whether two-step sign-in is on.
+  const pendingTwoFactor = new Set();
+  let twoFactorOn = false;
   let products = [
     ...structuredClone(fixtures["rows.shop-products"].data),
     ...structuredClone(fixtures["rows.shop-products-trashed"].data),
@@ -211,7 +222,9 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
     }
     res.setHeader("Content-Type", "application/json");
     res.setHeader("Cache-Control", "no-store");
-    res.writeHead(status).end(JSON.stringify(body));
+    // A page answers with the same panel info as the boot.
+    const out = body && body.schema === 1 && body.panel ? { ...body, panel: { ...body.panel, ...panelExtras } } : body;
+    res.writeHead(status).end(JSON.stringify(out));
   }
 
   const error = (res, status, message, headers) => send(res, status, { message }, headers);
@@ -373,9 +386,37 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
       return error(res, 403, "CSRF token mismatch.", { "X-CSRF-Error": "token-mismatch" });
     }
 
+    const startSession = () => {
+      const id = randomBytes(16).toString("hex");
+      sessions.add(id);
+      res.setHeader("Set-Cookie", [
+        `XSRF-TOKEN=${encodeURIComponent(randomBytes(16).toString("hex"))}; Path=/; SameSite=Lax`,
+        `tinoleaf_fixture_session=${id}; Path=/; HttpOnly; SameSite=Lax`,
+      ]);
+    };
+    if (rest === "_login/2fa" && method === "POST") {
+      const body = await readBody(req);
+      const waiting = cookies.tinoleaf_fixture_pending;
+      if (!waiting || !pendingTwoFactor.has(waiting)) {
+        return send(res, 422, { message: "Validation failed.", errors: { code: ["Phiên đăng nhập đã hết hạn. Đăng nhập lại bằng email và mật khẩu."] } });
+      }
+      const typed = String(body?.code ?? "").trim().toUpperCase();
+      if (typed !== "123456" && !fixtures["recovery-codes-response"].recovery_codes.includes(typed)) {
+        return send(res, 422, { message: "Validation failed.", errors: { code: ["Mã xác thực không đúng hoặc đã được dùng."] } });
+      }
+      pendingTwoFactor.delete(waiting);
+      startSession();
+      return send(res, 204);
+    }
     if (rest === "_login" && method === "POST") {
       const body = await readBody(req);
       if (!body || body.password !== "password") return send(res, 422, fixtures["validation-error.login"]);
+      if (body.email === "2fa@example.com" || twoFactorOn) {
+        const waiting = randomBytes(16).toString("hex");
+        pendingTwoFactor.add(waiting);
+        res.setHeader("Set-Cookie", [`tinoleaf_fixture_pending=${waiting}; Path=/; HttpOnly; SameSite=Lax`]);
+        return send(res, 200, fixtures["login-challenge-response.2fa"]);
+      }
       const id = randomBytes(16).toString("hex");
       sessions.add(id);
       res.setHeader("Set-Cookie", [
@@ -394,7 +435,39 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
     const parts = rest.split("/").map(decodeURIComponent);
     const [endpoint, resource, third, fourth] = parts;
 
-    if (endpoint === "_me" && method === "GET") return send(res, 200, fixtures["me.admin"]);
+    if (endpoint === "_me" && method === "GET") return send(res, 200, me);
+    if (endpoint === "_profile") {
+      const body = method === "GET" ? null : await readBody(req);
+      const wrongPassword = () =>
+        send(res, 422, { message: "Validation failed.", errors: { current_password: ["Mật khẩu hiện tại không đúng."] } });
+      const path = parts.slice(1).join("/");
+      if (path === "sessions" && method === "GET") return send(res, 200, fixtures["sessions-response"]);
+      if (path === "2fa/confirm" && method === "POST") {
+        if (String(body?.code ?? "") !== "123456") {
+          return send(res, 422, { message: "Validation failed.", errors: { code: ["Mã xác thực không đúng hoặc đã được dùng."] } });
+        }
+        twoFactorOn = true;
+        return send(res, 200, fixtures["recovery-codes-response"]);
+      }
+      if (body?.current_password !== "password") return wrongPassword();
+      if (path === "password" && method === "POST") {
+        if (String(body.password ?? "").length < 12) {
+          return send(res, 422, { message: "Validation failed.", errors: { password: ["Mật khẩu mới cần ít nhất 12 ký tự."] } });
+        }
+        if (body.password !== body.password_confirmation) {
+          return send(res, 422, { message: "Validation failed.", errors: { password_confirmation: ["Mật khẩu nhập lại không khớp."] } });
+        }
+        return send(res, 204);
+      }
+      if (path === "2fa/setup" && method === "POST") return send(res, 200, fixtures["two-factor-setup-response"]);
+      if (path === "2fa/recovery-codes" && method === "POST") return send(res, 200, fixtures["recovery-codes-response"]);
+      if (path === "2fa" && method === "DELETE") {
+        twoFactorOn = false;
+        return send(res, 204);
+      }
+      if (path === "sessions/revoke-others" && method === "POST") return send(res, 204);
+      return error(res, 404, "Not Found");
+    }
     if (endpoint === "_search" && method === "GET") {
       const raw = (url.searchParams.get("q") ?? "").trim();
       if ([...raw].length > 100) {
@@ -451,6 +524,12 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
         const tagsRel = structuredClone(fixtures["page.shop-product-tags"].relations[0]);
         tagsRel.title = "Nhãn phân nhóm";
         doc.relations = [...doc.relations, tagsRel];
+        return send(res, 200, doc);
+      }
+      if (page === "profile") {
+        const doc = structuredClone(fixtures["page.profile"]);
+        doc.profile.two_factor_enabled = twoFactorOn;
+        if (twoFactorOn) doc.profile.recovery_codes_left = fixtures["recovery-codes-response"].recovery_codes.length;
         return send(res, 200, doc);
       }
       return pages[page] ? send(res, 200, pages[page]) : error(res, 404, "Not Found");
@@ -791,7 +870,7 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(arg("port", process.env.FIXTURE_PORT ?? 47601));
   const dist = resolve(here, "..", arg("dist", "dist"));
-  const handler = createFixtureHandler({ dist });
+  const handler = createFixtureHandler({ dist, staff: process.argv.includes("--staff") });
   createServer((req, res) => {
     handler(req, res).catch((err) => {
       console.error(err);

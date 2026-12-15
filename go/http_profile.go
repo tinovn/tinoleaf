@@ -76,18 +76,27 @@ func (p *Panel[U]) checkCurrentPassword(r *web.Request, userID string, password 
 func (p *Panel[U]) profileCapabilities(r *web.Request, user *U) (*schema.ProfileCapabilities, error) {
 	twoFactor := p.profile.twoFactorIssuer != ""
 	enabled := false
+	var codesLeft *int
 	if twoFactor {
 		row, err := twoFactorEnabled(r, (*user).AuthIdentifier())
 		if err != nil {
 			return nil, err
 		}
-		enabled = row != nil
+		if row != nil {
+			enabled = true
+			left, err := row.recoveryCodesLeft()
+			if err != nil {
+				return nil, err
+			}
+			codesLeft = &left
+		}
 	}
 	return &schema.ProfileCapabilities{
 		ChangePassword:    true,
 		PasswordMinLength: p.profile.passwordMinLength,
 		TwoFactor:         twoFactor,
 		TwoFactorEnabled:  enabled,
+		RecoveryCodesLeft: codesLeft,
 		Sessions:          p.sessionsListed(r),
 	}, nil
 }

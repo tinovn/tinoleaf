@@ -128,6 +128,15 @@ impl TwoFactor {
         Ok(codes)
     }
 
+    /// How many recovery codes are still unused.
+    pub(crate) fn recovery_codes_left(&self) -> laravel::Result<u32> {
+        let hashes: Vec<String> = match &self.recovery_codes {
+            Some(json) => serde_json::from_str(json)?,
+            None => return Ok(0),
+        };
+        Ok(u32::try_from(hashes.len()).unwrap_or(u32::MAX))
+    }
+
     /// Uses one recovery code: true, and the code is gone, when it was one of the unused codes.
     pub(crate) async fn use_recovery_code(&self, code: &str) -> laravel::Result<bool> {
         let typed = normalize_recovery_code(code);

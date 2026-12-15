@@ -18,6 +18,8 @@ type ProfileCapabilities struct {
 	TwoFactor bool `json:"two_factor"`
 	// TwoFactorEnabled: two-step sign-in is on for this user.
 	TwoFactorEnabled bool `json:"two_factor_enabled"`
+	// RecoveryCodesLeft: unused recovery codes, sent when two-step sign-in is on.
+	RecoveryCodesLeft *int `json:"recovery_codes_left,omitempty"`
 	// Sessions: signed-in sessions can be listed and the other ones ended.
 	Sessions bool `json:"sessions"`
 }

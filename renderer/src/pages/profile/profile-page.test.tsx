@@ -35,6 +35,17 @@ describe("profile page", () => {
     expect(screen.queryByText("3f9c2a7d1e8b4c6a9f0d2e1b7c4a8e3d")).toBeNull();
   });
 
+  it("says whether the app is linked and how many recovery codes are left", async () => {
+    const on = profilePage((page) => {
+      page.profile = { ...page.profile!, two_factor_enabled: true, recovery_codes_left: 3 };
+    });
+    renderPanel("/admin/profile", [me, sessions, on], staffBoot);
+    expect(await screen.findByText("Đã liên kết")).toBeTruthy();
+    expect(screen.getByText("3 mã")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tắt xác thực hai bước" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tạo lại mã khôi phục" })).toBeTruthy();
+  });
+
   it("leaves out what the panel does not offer", async () => {
     const only = profilePage((page) => {
       page.profile = { ...page.profile!, two_factor: false, sessions: false };
