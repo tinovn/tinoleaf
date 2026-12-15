@@ -6,7 +6,8 @@ use laravel::model::create;
 
 use crate::models::User;
 
-/// Tạo `admin@example.com` và `admin2@example.com` (vào được panel) và `user@example.com` (không vào được),
+/// Tạo `admin@example.com` và `admin2@example.com` (vào được hai panel), `kho@example.com` (chỉ vào panel
+/// Bếp & Kho) và `user@example.com` (không vào được panel nào),
 /// cùng mật khẩu đọc từ `SHOP_ADMIN_PASSWORD`.
 #[command("shop:demo-users")]
 pub async fn demo_users(console: &mut Console) -> laravel::Result<u8> {
@@ -23,10 +24,11 @@ pub async fn demo_users(console: &mut Console) -> laravel::Result<u8> {
         return Ok(1);
     };
 
-    for (email, name, is_admin) in [
-        ("admin@example.com", "Quản trị Shop", true),
-        ("admin2@example.com", "Quản trị thứ hai", true),
-        ("user@example.com", "Người dùng Shop", false),
+    for (email, name, is_admin, is_warehouse) in [
+        ("admin@example.com", "Quản trị Shop", true, false),
+        ("admin2@example.com", "Quản trị thứ hai", true, false),
+        ("kho@example.com", "Nhân viên kho", false, true),
+        ("user@example.com", "Người dùng Shop", false, false),
     ] {
         User::update_or_create(
             User::email.eq(email),
@@ -34,12 +36,13 @@ pub async fn demo_users(console: &mut Console) -> laravel::Result<u8> {
                 name,
                 password: &password,
                 is_admin,
+                is_warehouse,
                 email_verified_at: laravel::now(),
                 ..
             }),
         )
         .await?;
     }
-    console.success("Đã tạo admin@example.com, admin2@example.com và user@example.com.");
+    console.success("Đã tạo admin@example.com, admin2@example.com, kho@example.com và user@example.com.");
     Ok(0)
 }
