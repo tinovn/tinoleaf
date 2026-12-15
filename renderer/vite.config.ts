@@ -1,5 +1,6 @@
-// Renderer build: one ES module tinoleaf.js + one tinoleaf.css (+ fonts/), the files every Tinoleaf server serves
-// under /vendor/tinoleaf/ (schema/v1/http-contract.md §2). No HTML: the server writes the shell.
+// Renderer build: entry ES module tinoleaf.js (+ lazy chunks/ loaded on demand via dynamic import), one
+// tinoleaf.css (+ fonts/), the files every Tinoleaf server serves under /vendor/tinoleaf/
+// (schema/v1/http-contract.md §2). No HTML: the server writes the shell.
 // Dev: index.html gets the Boot JSON of schema/v1/fixtures/boot.shop.json, and {path}/_* goes to the fixture
 // server (pnpm fixtures), which answers like a Tinoleaf server from the same fixtures.
 import { readFileSync } from "node:fs";
@@ -46,7 +47,7 @@ export default defineConfig({
       input: "src/main.tsx",
       output: {
         entryFileNames: "tinoleaf.js",
-        codeSplitting: false,
+        chunkFileNames: "chunks/[name]-[hash].js",
         assetFileNames: (asset) =>
           asset.names.some((n) => n.endsWith(".css")) ? "tinoleaf.css" : "fonts/[name][extname]",
       },
