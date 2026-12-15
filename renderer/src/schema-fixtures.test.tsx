@@ -22,12 +22,14 @@ const fixtures = readdirSync(`${dir}fixtures`)
   .map((name) => [name, JSON.parse(readFileSync(`${dir}fixtures/${name}`, "utf8")) as unknown] as const);
 
 // "page.shop-products-list.json" → $defs/Page; "validation-error.login.json" → $defs/ValidationError.
-const defOf = (name: string) =>
-  name
+const defOf = (name: string) => {
+  if (name.startsWith("widget-data.chart-")) return "ChartWidgetData";
+  return name
     .split(".")[0]!
     .split("-")
     .map((w) => w[0]!.toUpperCase() + w.slice(1))
     .join("");
+};
 
 describe("schema/v1 fixtures", () => {
   const ajv = new Ajv2020({ allErrors: true, strict: false });
@@ -43,6 +45,18 @@ describe("schema/v1 fixtures", () => {
     const ok = validate!(value);
     expect(validate!.errors ?? [], name).toEqual([]);
     expect(ok).toBe(true);
+  });
+
+  it("rejects empty Section and empty Form without tabs", () => {
+    const validateSection = ajv.getSchema("tinoleaf#/$defs/Section")!;
+    expect(validateSection({ fields: [] })).toBe(false);
+    expect(validateSection({ fields: [], items: [] })).toBe(false);
+    expect(validateSection({})).toBe(false);
+
+    const validateForm = ajv.getSchema("tinoleaf#/$defs/Form")!;
+    expect(validateForm({ sections: [] })).toBe(false);
+    expect(validateForm({ sections: [], tabs: [] })).toBe(false);
+    expect(validateForm({})).toBe(false);
   });
 
   it("boot.shop parses as Boot", () => {
