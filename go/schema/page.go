@@ -81,6 +81,7 @@ type PageMeta struct {
 	Resource  *ResourceMeta `json:"resource,omitempty"`
 	RecordKey string        `json:"record_key,omitempty"`
 	Can       Can           `json:"can"`
+	Trashed   bool          `json:"trashed,omitzero"`
 }
 
 // Page is the response of GET {path}/_schema?page=<page id>.

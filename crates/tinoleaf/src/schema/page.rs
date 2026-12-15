@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::action::CustomAction;
-use super::common::{Icon, Locale};
+use super::common::{Icon, Locale, is_false};
 use super::form::Form;
 use super::infolist::Infolist;
 use super::table::Table;
@@ -100,6 +100,9 @@ pub struct PageMeta {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub record_key: Option<String>,
     pub can: Can,
+    /// True when viewing or editing a soft-deleted record.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub trashed: bool,
 }
 
 /// Response of `GET {path}/_schema?page=<page id>`.

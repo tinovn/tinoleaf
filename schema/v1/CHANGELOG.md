@@ -6,6 +6,13 @@
 - Mỗi lần thêm: sửa `tinoleaf.schema.json` + kiểu Rust ở `crates/tinoleaf/src/schema/` + fixture (`page.all-kinds.json` phải dùng mọi loại nút), chạy `pnpm schema:types`, ghi một mục dưới đây (ngày, thêm gì, vì sao), báo renderer (tds-04) và bản Go.
 - Máy chủ của mọi ngôn ngữ phát cùng JSON; xem `http-contract.md`.
 
+## 1.3 · 15/12/2026 · bố cục form (Tabs, Grid 1–4 cột, Fieldset), xoá mềm & thùng rác, ChartWidget
+Chỉ thêm, tương thích ngược 100% với `1.0` / `1.1` / `1.2`:
+- **Bố cục biểu mẫu (`Tabs`, `Grid`, `Fieldset`):** thêm `$defs` `Fieldset`, `SectionItem` (`oneOf [Field, Fieldset]`), `FormTab`; mở rộng `Form` (`columns` lên `[1, 2, 3, 4]`, thêm `tabs?: FormTab[]`, `sections` đặt `minItems: 0` kèm `anyOf` bắt buộc có ít nhất một section hoặc có `tabs`), `Section` (thêm `columns?: 1|2|3|4`, `items?: SectionItem[]`, `fields` đặt `minItems: 0` kèm `anyOf` bắt buộc có ít nhất một field hoặc có `items`), và mở `span` của cả 12 loại trường form từ `["full"]` sang `["full", 1, 2, 3, 4]` (không đụng `Widget` hay `Entry`). Section không dùng `Fieldset` phát JSON y hệt `0.1`; section dùng `Fieldset` phát `fields: []` + `items`; form dùng tab phát `sections: []` + `tabs`.
+- **Xoá mềm & thùng rác:** mở rộng `Table` (thêm `soft_deletes?: boolean`), `RowAction` (thêm `"restore"`, `"force_delete"`), `BulkAction` (thêm `"bulk_restore"`, `"bulk_force_delete"`), `RowCan` (thêm `restore?: boolean`, `force_delete?: boolean`, `trashed?: boolean`), `PageMeta` (thêm `trashed?: boolean`). Hợp đồng tham số `trashed=without|with|only` của `_rows`, các endpoint `restore` / `force_delete` / `bulk_restore` / `bulk_force_delete` và thứ tự kiểm quyền ghi ở `http-contract.md` §4, §5.
+- **Widget biểu đồ (`ChartWidget`):** thêm `$defs` `ChartVariant`, `ChartValueFormat`, `ChartRangeOption`, `ChartWidget` (nhánh mới của `Widget.oneOf`), `ChartSeriesData`, `ChartWidgetData`. Tham số `GET {path}/_widgets/{id}?range=<key>` ghi ở `http-contract.md` §4, §5.
+- **Fixture:** thêm `page.shop-product-form-tabs.json`, `page.shop-products-trashed.json`, `rows.shop-products-trashed.json`, `widget-data.chart-revenue.json`, `page.shop-dashboard-chart.json` và cập nhật `page.all-kinds.json`.
+
 ## 1.2 · 15/12/2026 · action tự định nghĩa, trang Xem (Infolist), trường chọn nhiều & thẻ
 Chỉ thêm, tương thích ngược 100% với `1.0` / `1.1`:
 - **Action tự định nghĩa:** thêm `$defs` `ActionConfirm`, `CustomAction`, `ActionRequest`; mở rộng `RowAction` (`oneOf` giữ `edit`/`delete`, thêm `view` và `CustomAction`), `BulkAction` (`oneOf` giữ `bulk_delete`, thêm `CustomAction`), `Table.header_actions`, `Page.actions`, `RowCan.actions`. Quy tắc `_action` custom ghi thêm ở `http-contract.md` §4.

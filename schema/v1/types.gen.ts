@@ -155,7 +155,7 @@ export type Filter = SelectFilter | TernaryFilter;
  */
 export type RowAction =
   | {
-      type: "view" | "edit" | "delete";
+      type: "view" | "edit" | "delete" | "restore" | "force_delete";
     }
   | CustomAction;
 /**
@@ -181,9 +181,80 @@ export type Field =
  */
 export type BulkAction =
   | {
-      type: "bulk_delete";
+      type: "bulk_delete" | "bulk_restore" | "bulk_force_delete";
     }
   | CustomAction;
+/**
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "Form".
+ */
+export type Form = Form1 & {
+  /**
+   * Default 1.
+   */
+  columns?: 1 | 2 | 3 | 4;
+  /**
+   * @minItems 0
+   */
+  sections: Section[];
+  /**
+   * Form tabs; when present, sections is [].
+   *
+   * @minItems 1
+   */
+  tabs?: [FormTab, ...FormTab[]];
+};
+export type Form1 =
+  | {
+      sections?: {
+        [k: string]: unknown;
+      };
+    }
+  | {
+      [k: string]: unknown;
+    };
+/**
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "Section".
+ */
+export type Section = Section1 & {
+  title?: string;
+  description?: string;
+  /**
+   * Draw in the narrow side column.
+   */
+  aside?: boolean;
+  /**
+   * Default inherits Form.columns.
+   */
+  columns?: 1 | 2 | 3 | 4;
+  /**
+   * @minItems 0
+   */
+  fields: Field[];
+  /**
+   * Mixed fields and fieldsets in declaration order; omitted when no fieldsets are used.
+   *
+   * @minItems 1
+   */
+  items?: [SectionItem, ...SectionItem[]];
+};
+export type Section1 =
+  | {
+      fields?: {
+        [k: string]: unknown;
+      };
+    }
+  | {
+      [k: string]: unknown;
+    };
+/**
+ * One item in Section.items: either a form field or a Fieldset.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "SectionItem".
+ */
+export type SectionItem = Field | Fieldset;
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Entry".
@@ -193,7 +264,21 @@ export type Entry = TextEntry | NumberEntry | MoneyEntry | BadgeEntry | BooleanE
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Widget".
  */
-export type Widget = StatsWidget | TableWidget;
+export type Widget = StatsWidget | TableWidget | ChartWidget;
+/**
+ * Visual presentation of a ChartWidget.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "ChartVariant".
+ */
+export type ChartVariant = "bar" | "grouped_bar" | "line" | "area_hero";
+/**
+ * How chart values are formatted in axis labels and tooltips.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "ChartValueFormat".
+ */
+export type ChartValueFormat = "number" | "money" | "percent";
 
 /**
  * Tinoleaf schema v1: the JSON a Tinoleaf server sends to its renderer, the same for every server language. See http-contract.md.
@@ -332,6 +417,9 @@ export interface RowCan {
   view?: boolean;
   update: boolean;
   delete: boolean;
+  restore?: boolean;
+  force_delete?: boolean;
+  trashed?: boolean;
   /**
    * Per-row permission for each custom row action; omitted when the table has none.
    */
@@ -364,6 +452,10 @@ export interface PageMeta {
   resource?: ResourceMeta;
   record_key?: Key;
   can: Can;
+  /**
+   * True when viewing or editing a soft-deleted record.
+   */
+  trashed?: boolean;
 }
 /**
  * Response of GET {path}/_schema?page=<page id>.
@@ -413,6 +505,10 @@ export interface Table {
    */
   per_page?: 10 | 25 | 50 | 100;
   empty_state?: EmptyState;
+  /**
+   * True when the resource supports soft deletes (deleted_at).
+   */
+  soft_deletes?: boolean;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -611,9 +707,9 @@ export interface TextField {
   hint?: string;
   placeholder?: string;
   /**
-   * Take the whole row of a two-column form.
+   * Columns occupied in a multi-column form (1..4 or full row).
    */
-  span?: "full";
+  span?: "full" | 1 | 2 | 3 | 4;
   default?: DefaultValue;
   input?: "text" | "email" | "tel" | "url";
   max_length?: number;
@@ -633,9 +729,9 @@ export interface TextareaField {
   hint?: string;
   placeholder?: string;
   /**
-   * Take the whole row of a two-column form.
+   * Columns occupied in a multi-column form (1..4 or full row).
    */
-  span?: "full";
+  span?: "full" | 1 | 2 | 3 | 4;
   default?: DefaultValue;
   max_length?: number;
   rows?: number;
@@ -653,9 +749,9 @@ export interface SelectField {
   hint?: string;
   placeholder?: string;
   /**
-   * Take the whole row of a two-column form.
+   * Columns occupied in a multi-column form (1..4 or full row).
    */
-  span?: "full";
+  span?: "full" | 1 | 2 | 3 | 4;
   default?: DefaultValue;
   /**
    * Static choices. Without options, the renderer loads choices from GET {path}/_options/{resource}/{name}.
@@ -676,9 +772,9 @@ export interface ToggleField {
   hint?: string;
   placeholder?: string;
   /**
-   * Take the whole row of a two-column form.
+   * Columns occupied in a multi-column form (1..4 or full row).
    */
-  span?: "full";
+  span?: "full" | 1 | 2 | 3 | 4;
   default?: DefaultValue;
 }
 /**
@@ -694,9 +790,9 @@ export interface NumberField {
   hint?: string;
   placeholder?: string;
   /**
-   * Take the whole row of a two-column form.
+   * Columns occupied in a multi-column form (1..4 or full row).
    */
-  span?: "full";
+  span?: "full" | 1 | 2 | 3 | 4;
   default?: DefaultValue;
   min?: number;
   max?: number;
@@ -716,9 +812,9 @@ export interface MoneyField {
   hint?: string;
   placeholder?: string;
   /**
-   * Take the whole row of a two-column form.
+   * Columns occupied in a multi-column form (1..4 or full row).
    */
-  span?: "full";
+  span?: "full" | 1 | 2 | 3 | 4;
   default?: DefaultValue;
   currency: Currency;
   decimals?: Decimals;
@@ -740,9 +836,9 @@ export interface DateField {
   hint?: string;
   placeholder?: string;
   /**
-   * Take the whole row of a two-column form.
+   * Columns occupied in a multi-column form (1..4 or full row).
    */
-  span?: "full";
+  span?: "full" | 1 | 2 | 3 | 4;
   default?: DefaultValue;
 }
 /**
@@ -760,9 +856,9 @@ export interface DatetimeField {
   hint?: string;
   placeholder?: string;
   /**
-   * Take the whole row of a two-column form.
+   * Columns occupied in a multi-column form (1..4 or full row).
    */
-  span?: "full";
+  span?: "full" | 1 | 2 | 3 | 4;
   default?: DefaultValue;
 }
 /**
@@ -780,9 +876,9 @@ export interface MultiSelectField {
   hint?: string;
   placeholder?: string;
   /**
-   * Take the whole row of a two-column form.
+   * Columns occupied in a multi-column form (1..4 or full row).
    */
-  span?: "full";
+  span?: "full" | 1 | 2 | 3 | 4;
   default?: DefaultValue;
   /**
    * Static choices. Without options, the renderer loads choices from GET {path}/_options/{resource}/{name}.
@@ -807,9 +903,9 @@ export interface CheckboxListField {
   hint?: string;
   placeholder?: string;
   /**
-   * Take the whole row of a two-column form.
+   * Columns occupied in a multi-column form (1..4 or full row).
    */
-  span?: "full";
+  span?: "full" | 1 | 2 | 3 | 4;
   default?: DefaultValue;
   /**
    * @minItems 1
@@ -838,9 +934,9 @@ export interface RadioField {
   hint?: string;
   placeholder?: string;
   /**
-   * Take the whole row of a two-column form.
+   * Columns occupied in a multi-column form (1..4 or full row).
    */
-  span?: "full";
+  span?: "full" | 1 | 2 | 3 | 4;
   default?: DefaultValue;
   /**
    * @minItems 1
@@ -866,9 +962,9 @@ export interface TagsField {
   hint?: string;
   placeholder?: string;
   /**
-   * Take the whole row of a two-column form.
+   * Columns occupied in a multi-column form (1..4 or full row).
    */
-  span?: "full";
+  span?: "full" | 1 | 2 | 3 | 4;
   default?: DefaultValue;
   suggestions?: string[];
   max_items?: number;
@@ -891,34 +987,37 @@ export interface EmptyState {
   description?: string;
 }
 /**
+ * Lightweight titled group of fields inside a form section.
+ *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
- * via the `definition` "Form".
+ * via the `definition` "Fieldset".
  */
-export interface Form {
+export interface Fieldset {
+  type: "fieldset";
+  title: string;
   /**
-   * Default 1.
+   * Default inherits the section or form columns.
    */
-  columns?: 1 | 2;
-  /**
-   * @minItems 1
-   */
-  sections: [Section, ...Section[]];
-}
-/**
- * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
- * via the `definition` "Section".
- */
-export interface Section {
-  title?: string;
-  description?: string;
-  /**
-   * Draw in the narrow side column.
-   */
-  aside?: boolean;
+  columns?: 1 | 2 | 3 | 4;
   /**
    * @minItems 1
    */
   fields: [Field, ...Field[]];
+}
+/**
+ * One tab of a multi-tab form.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "FormTab".
+ */
+export interface FormTab {
+  id: Slug;
+  label: string;
+  icon?: Icon;
+  /**
+   * @minItems 1
+   */
+  sections: [Section, ...Section[]];
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1088,6 +1187,50 @@ export interface TableWidget {
   columns: [Column, ...Column[]];
 }
 /**
+ * Data: GET {path}/_widgets/{id}?range=<key> returns ChartWidgetData.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "ChartWidget".
+ */
+export interface ChartWidget {
+  type: "chart";
+  id: Slug;
+  title: string;
+  subtitle?: string;
+  /**
+   * Default full.
+   */
+  span?: "full" | "main" | "side";
+  variant: ChartVariant;
+  format?: ChartValueFormat;
+  currency?: Currency;
+  y_axis?: boolean;
+  highlight_last?: boolean;
+  every?: number;
+  /**
+   * @maxItems 6
+   */
+  ranges?:
+    | []
+    | [ChartRangeOption]
+    | [ChartRangeOption, ChartRangeOption]
+    | [ChartRangeOption, ChartRangeOption, ChartRangeOption]
+    | [ChartRangeOption, ChartRangeOption, ChartRangeOption, ChartRangeOption]
+    | [ChartRangeOption, ChartRangeOption, ChartRangeOption, ChartRangeOption, ChartRangeOption]
+    | [ChartRangeOption, ChartRangeOption, ChartRangeOption, ChartRangeOption, ChartRangeOption, ChartRangeOption];
+  default_range?: Slug;
+}
+/**
+ * One selectable time range option for a ChartWidget.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "ChartRangeOption".
+ */
+export interface ChartRangeOption {
+  key: Slug;
+  label: string;
+}
+/**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "StatBadge".
  */
@@ -1134,6 +1277,65 @@ export interface Row {
   _key: Key;
   _can: RowCan;
   [k: string]: Scalar | Key | RowCan;
+}
+/**
+ * One named numeric series of a ChartWidget.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "ChartSeriesData".
+ */
+export interface ChartSeriesData {
+  name: string;
+  color?: Color;
+  /**
+   * @maxItems 366
+   */
+  values: number[];
+}
+/**
+ * Response of GET {path}/_widgets/{id}?range=<key> for a ChartWidget.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "ChartWidgetData".
+ */
+export interface ChartWidgetData {
+  /**
+   * @maxItems 366
+   */
+  labels: string[];
+  /**
+   * @maxItems 8
+   */
+  series:
+    | []
+    | [ChartSeriesData]
+    | [ChartSeriesData, ChartSeriesData]
+    | [ChartSeriesData, ChartSeriesData, ChartSeriesData]
+    | [ChartSeriesData, ChartSeriesData, ChartSeriesData, ChartSeriesData]
+    | [ChartSeriesData, ChartSeriesData, ChartSeriesData, ChartSeriesData, ChartSeriesData]
+    | [ChartSeriesData, ChartSeriesData, ChartSeriesData, ChartSeriesData, ChartSeriesData, ChartSeriesData]
+    | [
+        ChartSeriesData,
+        ChartSeriesData,
+        ChartSeriesData,
+        ChartSeriesData,
+        ChartSeriesData,
+        ChartSeriesData,
+        ChartSeriesData
+      ]
+    | [
+        ChartSeriesData,
+        ChartSeriesData,
+        ChartSeriesData,
+        ChartSeriesData,
+        ChartSeriesData,
+        ChartSeriesData,
+        ChartSeriesData,
+        ChartSeriesData
+      ];
+  summary?: string;
+  delta?: string;
+  delta_tone?: Color;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1300,7 +1502,7 @@ export interface LoginRequest {
   remember?: boolean;
 }
 /**
- * Body of POST {path}/_action/{resource}/bulk_delete.
+ * Body of POST {path}/_action/{resource}/bulk_delete, bulk_restore, or bulk_force_delete.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "BulkActionRequest".

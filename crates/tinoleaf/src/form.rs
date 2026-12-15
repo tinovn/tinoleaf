@@ -82,9 +82,12 @@ impl<M: Model> Form<M> {
                     title: s.title.clone(),
                     description: s.description.clone(),
                     aside: s.aside,
+                    columns: None,
                     fields: s.fields.iter().map(|f| f.schema.clone()).collect(),
+                    items: Vec::new(),
                 })
                 .collect(),
+            tabs: Vec::new(),
         };
         let fields = self.sections.into_iter().flat_map(|s| s.fields).collect();
         FormSpec { schema, fields }

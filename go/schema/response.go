@@ -7,10 +7,13 @@ import (
 
 // RowCan describes the per-record actions allowed for the current user.
 type RowCan struct {
-	View    bool            `json:"view,omitzero"`
-	Update  bool            `json:"update"`
-	Delete  bool            `json:"delete"`
-	Actions map[string]bool `json:"actions,omitempty"`
+	View        bool            `json:"view,omitzero"`
+	Update      bool            `json:"update"`
+	Delete      bool            `json:"delete"`
+	Restore     bool            `json:"restore,omitzero"`
+	ForceDelete bool            `json:"force_delete,omitzero"`
+	Trashed     bool            `json:"trashed,omitzero"`
+	Actions     map[string]bool `json:"actions,omitempty"`
 }
 
 // Row is one record in a table list: _key, _can, and the declared column values.

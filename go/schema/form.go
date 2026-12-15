@@ -4,10 +4,45 @@ import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"fmt"
+	"strconv"
 )
+
+// SectionItem is one item inside Section.Items: either a Field or a Fieldset.
+type SectionItem interface {
+	isSectionItem()
+}
+
+// SectionItems is a slice of SectionItem nodes that dispatches on "type" when unmarshaled.
+type SectionItems []SectionItem
+
+// UnmarshalJSONFrom decodes a JSON array of form fields and fieldsets by inspecting each node's "type".
+func (ss *SectionItems) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	items, err := unmarshalTaggedSlice(dec, "section item", unmarshalSectionItem)
+	if err != nil {
+		return err
+	}
+	*ss = items
+	return nil
+}
+
+func unmarshalSectionItem(raw jsontext.Value, opts json.Options) (SectionItem, error) {
+	typ, err := peekNodeType(raw, "section item")
+	if err != nil {
+		return nil, err
+	}
+	if typ == "fieldset" {
+		var v Fieldset
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
+	}
+	return unmarshalField(raw, opts)
+}
 
 // Field is a form field node discriminated by its JSON "type" field.
 type Field interface {
+	SectionItem
 	isField()
 }
 
@@ -107,13 +142,77 @@ func unmarshalField(raw jsontext.Value, opts json.Options) (Field, error) {
 	}
 }
 
-// FieldSpan controls how many columns a field occupies in a two-column form.
+// FieldSpan controls how many columns a field occupies in a multi-column form ("full" or 1..4).
 type FieldSpan string
 
 const (
-	// FieldSpanFull stretches the field across the entire row of a two-column form.
+	// FieldSpanFull stretches the field across the entire row of a multi-column form.
 	FieldSpanFull FieldSpan = "full"
+	// FieldSpan1 spans one column of a multi-column form grid.
+	FieldSpan1 FieldSpan = "1"
+	// FieldSpan2 spans two columns of a multi-column form grid.
+	FieldSpan2 FieldSpan = "2"
+	// FieldSpan3 spans three columns of a multi-column form grid.
+	FieldSpan3 FieldSpan = "3"
+	// FieldSpan4 spans four columns of a multi-column form grid.
+	FieldSpan4 FieldSpan = "4"
 )
+
+// IsZero reports whether the FieldSpan is unset.
+func (s FieldSpan) IsZero() bool {
+	return s == ""
+}
+
+// MarshalJSONTo encodes FieldSpan as "full" or an integer from 1 to 4.
+func (s FieldSpan) MarshalJSONTo(enc *jsontext.Encoder) error {
+	switch s {
+	case FieldSpanFull:
+		return enc.WriteToken(jsontext.String("full"))
+	case FieldSpan1:
+		return enc.WriteToken(jsontext.Int(1))
+	case FieldSpan2:
+		return enc.WriteToken(jsontext.Int(2))
+	case FieldSpan3:
+		return enc.WriteToken(jsontext.Int(3))
+	case FieldSpan4:
+		return enc.WriteToken(jsontext.Int(4))
+	default:
+		return fmt.Errorf("schema: invalid FieldSpan %q", s)
+	}
+}
+
+// UnmarshalJSONFrom decodes FieldSpan from either "full" or an integer from 1 to 4.
+func (s *FieldSpan) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	switch dec.PeekKind() {
+	case '"':
+		tok, err := dec.ReadToken()
+		if err != nil {
+			return err
+		}
+		if tok.String() != "full" {
+			return fmt.Errorf("schema: invalid FieldSpan %q, want \"full\" or 1..4", tok.String())
+		}
+		*s = FieldSpanFull
+		return nil
+	case '0':
+		raw, err := dec.ReadValue()
+		if err != nil {
+			return err
+		}
+		n, err := strconv.Atoi(string(raw))
+		if err != nil || n < 1 || n > 4 {
+			return fmt.Errorf("schema: invalid FieldSpan %s, want \"full\" or 1..4", raw)
+		}
+		*s = FieldSpan(strconv.Itoa(n))
+		return nil
+	default:
+		raw, err := dec.ReadValue()
+		if err != nil {
+			return err
+		}
+		return fmt.Errorf("schema: invalid FieldSpan %s, want \"full\" or 1..4", raw)
+	}
+}
 
 // TextInputType selects the HTML input type of a TextField.
 type TextInputType string
@@ -137,7 +236,7 @@ type TextField struct {
 	Disabled    bool          `json:"disabled,omitzero"`
 	Hint        string        `json:"hint,omitempty"`
 	Placeholder string        `json:"placeholder,omitempty"`
-	Span        FieldSpan     `json:"span,omitempty"`
+	Span        FieldSpan     `json:"span,omitzero"`
 	Default     Scalar        `json:"default,omitzero"`
 	Input       TextInputType `json:"input,omitempty"`
 	MaxLength   int           `json:"max_length,omitzero"`
@@ -145,7 +244,8 @@ type TextField struct {
 	Suffix      string        `json:"suffix,omitempty"`
 }
 
-func (TextField) isField() {}
+func (TextField) isField()       {}
+func (TextField) isSectionItem() {}
 
 // MarshalJSONTo encodes TextField with "type": "text".
 func (f TextField) MarshalJSONTo(enc *jsontext.Encoder) error {
@@ -167,13 +267,14 @@ type TextareaField struct {
 	Disabled    bool      `json:"disabled,omitzero"`
 	Hint        string    `json:"hint,omitempty"`
 	Placeholder string    `json:"placeholder,omitempty"`
-	Span        FieldSpan `json:"span,omitempty"`
+	Span        FieldSpan `json:"span,omitzero"`
 	Default     Scalar    `json:"default,omitzero"`
 	MaxLength   int       `json:"max_length,omitzero"`
 	Rows        int       `json:"rows,omitzero"`
 }
 
-func (TextareaField) isField() {}
+func (TextareaField) isField()       {}
+func (TextareaField) isSectionItem() {}
 
 // MarshalJSONTo encodes TextareaField with "type": "textarea".
 func (f TextareaField) MarshalJSONTo(enc *jsontext.Encoder) error {
@@ -195,13 +296,14 @@ type SelectField struct {
 	Disabled    bool      `json:"disabled,omitzero"`
 	Hint        string    `json:"hint,omitempty"`
 	Placeholder string    `json:"placeholder,omitempty"`
-	Span        FieldSpan `json:"span,omitempty"`
+	Span        FieldSpan `json:"span,omitzero"`
 	Default     Scalar    `json:"default,omitzero"`
 	Options     []Choice  `json:"options,omitempty"`
 	Searchable  bool      `json:"searchable,omitzero"`
 }
 
-func (SelectField) isField() {}
+func (SelectField) isField()       {}
+func (SelectField) isSectionItem() {}
 
 // MarshalJSONTo encodes SelectField with "type": "select".
 func (f SelectField) MarshalJSONTo(enc *jsontext.Encoder) error {
@@ -223,11 +325,12 @@ type ToggleField struct {
 	Disabled    bool      `json:"disabled,omitzero"`
 	Hint        string    `json:"hint,omitempty"`
 	Placeholder string    `json:"placeholder,omitempty"`
-	Span        FieldSpan `json:"span,omitempty"`
+	Span        FieldSpan `json:"span,omitzero"`
 	Default     Scalar    `json:"default,omitzero"`
 }
 
-func (ToggleField) isField() {}
+func (ToggleField) isField()       {}
+func (ToggleField) isSectionItem() {}
 
 // MarshalJSONTo encodes ToggleField with "type": "toggle".
 func (f ToggleField) MarshalJSONTo(enc *jsontext.Encoder) error {
@@ -249,7 +352,7 @@ type NumberField struct {
 	Disabled    bool      `json:"disabled,omitzero"`
 	Hint        string    `json:"hint,omitempty"`
 	Placeholder string    `json:"placeholder,omitempty"`
-	Span        FieldSpan `json:"span,omitempty"`
+	Span        FieldSpan `json:"span,omitzero"`
 	Default     Scalar    `json:"default,omitzero"`
 	Min         *float64  `json:"min,omitempty"`
 	Max         *float64  `json:"max,omitempty"`
@@ -257,7 +360,8 @@ type NumberField struct {
 	Suffix      string    `json:"suffix,omitempty"`
 }
 
-func (NumberField) isField() {}
+func (NumberField) isField()       {}
+func (NumberField) isSectionItem() {}
 
 // MarshalJSONTo encodes NumberField with "type": "number".
 func (f NumberField) MarshalJSONTo(enc *jsontext.Encoder) error {
@@ -279,7 +383,7 @@ type MoneyField struct {
 	Disabled    bool      `json:"disabled,omitzero"`
 	Hint        string    `json:"hint,omitempty"`
 	Placeholder string    `json:"placeholder,omitempty"`
-	Span        FieldSpan `json:"span,omitempty"`
+	Span        FieldSpan `json:"span,omitzero"`
 	Default     Scalar    `json:"default,omitzero"`
 	Currency    string    `json:"currency"`
 	Decimals    *int      `json:"decimals,omitempty"`
@@ -287,7 +391,8 @@ type MoneyField struct {
 	Max         *int64    `json:"max,omitempty"`
 }
 
-func (MoneyField) isField() {}
+func (MoneyField) isField()       {}
+func (MoneyField) isSectionItem() {}
 
 // MarshalJSONTo encodes MoneyField with "type": "money".
 func (f MoneyField) MarshalJSONTo(enc *jsontext.Encoder) error {
@@ -309,11 +414,12 @@ type DateField struct {
 	Disabled    bool      `json:"disabled,omitzero"`
 	Hint        string    `json:"hint,omitempty"`
 	Placeholder string    `json:"placeholder,omitempty"`
-	Span        FieldSpan `json:"span,omitempty"`
+	Span        FieldSpan `json:"span,omitzero"`
 	Default     Scalar    `json:"default,omitzero"`
 }
 
-func (DateField) isField() {}
+func (DateField) isField()       {}
+func (DateField) isSectionItem() {}
 
 // MarshalJSONTo encodes DateField with "type": "date".
 func (f DateField) MarshalJSONTo(enc *jsontext.Encoder) error {
@@ -335,11 +441,12 @@ type DatetimeField struct {
 	Disabled    bool      `json:"disabled,omitzero"`
 	Hint        string    `json:"hint,omitempty"`
 	Placeholder string    `json:"placeholder,omitempty"`
-	Span        FieldSpan `json:"span,omitempty"`
+	Span        FieldSpan `json:"span,omitzero"`
 	Default     Scalar    `json:"default,omitzero"`
 }
 
-func (DatetimeField) isField() {}
+func (DatetimeField) isField()       {}
+func (DatetimeField) isSectionItem() {}
 
 // MarshalJSONTo encodes DatetimeField with "type": "datetime".
 func (f DatetimeField) MarshalJSONTo(enc *jsontext.Encoder) error {
@@ -361,7 +468,7 @@ type MultiSelectField struct {
 	Disabled    bool       `json:"disabled,omitzero"`
 	Hint        string     `json:"hint,omitempty"`
 	Placeholder string     `json:"placeholder,omitempty"`
-	Span        FieldSpan  `json:"span,omitempty"`
+	Span        FieldSpan  `json:"span,omitzero"`
 	Default     FieldValue `json:"default,omitzero"`
 	Options     []Choice   `json:"options,omitempty"`
 	Searchable  bool       `json:"searchable,omitzero"`
@@ -369,7 +476,8 @@ type MultiSelectField struct {
 	MaxItems    int        `json:"max_items,omitzero"`
 }
 
-func (MultiSelectField) isField() {}
+func (MultiSelectField) isField()       {}
+func (MultiSelectField) isSectionItem() {}
 
 // MarshalJSONTo encodes MultiSelectField with "type": "multi_select".
 func (f MultiSelectField) MarshalJSONTo(enc *jsontext.Encoder) error {
@@ -391,7 +499,7 @@ type CheckboxListField struct {
 	Disabled       bool                    `json:"disabled,omitzero"`
 	Hint           string                  `json:"hint,omitempty"`
 	Placeholder    string                  `json:"placeholder,omitempty"`
-	Span           FieldSpan               `json:"span,omitempty"`
+	Span           FieldSpan               `json:"span,omitzero"`
 	Default        FieldValue              `json:"default,omitzero"`
 	Options        []ChoiceWithDescription `json:"options"`
 	Columns        int                     `json:"columns,omitzero"`
@@ -400,7 +508,8 @@ type CheckboxListField struct {
 	MaxItems       int                     `json:"max_items,omitzero"`
 }
 
-func (CheckboxListField) isField() {}
+func (CheckboxListField) isField()       {}
+func (CheckboxListField) isSectionItem() {}
 
 // MarshalJSONTo encodes CheckboxListField with "type": "checkbox_list".
 func (f CheckboxListField) MarshalJSONTo(enc *jsontext.Encoder) error {
@@ -422,13 +531,14 @@ type RadioField struct {
 	Disabled    bool                    `json:"disabled,omitzero"`
 	Hint        string                  `json:"hint,omitempty"`
 	Placeholder string                  `json:"placeholder,omitempty"`
-	Span        FieldSpan               `json:"span,omitempty"`
+	Span        FieldSpan               `json:"span,omitzero"`
 	Default     Scalar                  `json:"default,omitzero"`
 	Options     []ChoiceWithDescription `json:"options"`
 	Cards       bool                    `json:"cards,omitzero"`
 }
 
-func (RadioField) isField() {}
+func (RadioField) isField()       {}
+func (RadioField) isSectionItem() {}
 
 // MarshalJSONTo encodes RadioField with "type": "radio".
 func (f RadioField) MarshalJSONTo(enc *jsontext.Encoder) error {
@@ -450,14 +560,15 @@ type TagsField struct {
 	Disabled     bool       `json:"disabled,omitzero"`
 	Hint         string     `json:"hint,omitempty"`
 	Placeholder  string     `json:"placeholder,omitempty"`
-	Span         FieldSpan  `json:"span,omitempty"`
+	Span         FieldSpan  `json:"span,omitzero"`
 	Default      FieldValue `json:"default,omitzero"`
 	Suggestions  []string   `json:"suggestions,omitempty"`
 	MaxItems     int        `json:"max_items,omitzero"`
 	MaxTagLength int        `json:"max_tag_length,omitzero"`
 }
 
-func (TagsField) isField() {}
+func (TagsField) isField()       {}
+func (TagsField) isSectionItem() {}
 
 // MarshalJSONTo encodes TagsField with "type": "tags".
 func (f TagsField) MarshalJSONTo(enc *jsontext.Encoder) error {
@@ -471,16 +582,48 @@ func (f *TagsField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	return unmarshalTagged(dec, "tags", (*alias)(f))
 }
 
-// Section groups related form fields, optionally placed in the narrow side column.
-type Section struct {
-	Title       string `json:"title,omitempty"`
-	Description string `json:"description,omitempty"`
-	Aside       bool   `json:"aside,omitzero"`
-	Fields      Fields `json:"fields"`
+// Fieldset is a lightweight titled group of fields inside a form section.
+type Fieldset struct {
+	Title   string `json:"title"`
+	Columns int    `json:"columns,omitzero"`
+	Fields  Fields `json:"fields"`
 }
 
-// Form describes the layout and sections of a create or edit page.
+func (Fieldset) isSectionItem() {}
+
+// MarshalJSONTo encodes Fieldset with "type": "fieldset".
+func (f Fieldset) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias Fieldset
+	return marshalTagged(enc, "fieldset", alias(f))
+}
+
+// UnmarshalJSONFrom decodes Fieldset and checks that "type" is "fieldset".
+func (f *Fieldset) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias Fieldset
+	return unmarshalTagged(dec, "fieldset", (*alias)(f))
+}
+
+// Section groups related form fields, optionally placed in the narrow side column.
+type Section struct {
+	Title       string       `json:"title,omitempty"`
+	Description string       `json:"description,omitempty"`
+	Aside       bool         `json:"aside,omitzero"`
+	Columns     int          `json:"columns,omitzero"`
+	Fields      Fields       `json:"fields"`
+	Items       SectionItems `json:"items,omitempty"`
+}
+
+// FormTab groups one or more form sections under a named tab.
+type FormTab struct {
+	ID       string    `json:"id"`
+	Label    string    `json:"label"`
+	Icon     Icon      `json:"icon,omitempty"`
+	Sections []Section `json:"sections"`
+}
+
+// Form describes the layout and sections (or tabs) of a create or edit page.
 type Form struct {
 	Columns  int       `json:"columns,omitzero"`
 	Sections []Section `json:"sections"`
+	Tabs     []FormTab `json:"tabs,omitempty"`
 }

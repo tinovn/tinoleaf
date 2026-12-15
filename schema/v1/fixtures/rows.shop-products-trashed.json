@@ -1,0 +1,66 @@
+{
+  "current_page": 1,
+  "data": [
+    {
+      "_key": "15",
+      "_can": {
+        "update": false,
+        "delete": false,
+        "restore": true,
+        "force_delete": true,
+        "trashed": true
+      },
+      "name": "Bánh trung thu thập cẩm 2025",
+      "sku": "BT-2025-TC",
+      "category.name": "Bánh mùa vụ",
+      "price": 85000,
+      "stock": 0,
+      "visible": false
+    },
+    {
+      "_key": "16",
+      "_can": {
+        "update": false,
+        "delete": false,
+        "restore": true,
+        "trashed": true
+      },
+      "name": "Bánh dẻo hạt sen 2025",
+      "sku": "BT-2025-HS",
+      "category.name": "Bánh mùa vụ",
+      "price": 75000,
+      "stock": 0,
+      "visible": false
+    }
+  ],
+  "first_page_url": "http://localhost/admin/_rows/products?trashed=only&page=1",
+  "from": 1,
+  "last_page": 1,
+  "last_page_url": "http://localhost/admin/_rows/products?trashed=only&page=1",
+  "links": [
+    {
+      "url": null,
+      "label": "&laquo; Previous",
+      "page": null,
+      "active": false
+    },
+    {
+      "url": "http://localhost/admin/_rows/products?trashed=only&page=1",
+      "label": "1",
+      "page": 1,
+      "active": true
+    },
+    {
+      "url": null,
+      "label": "Next &raquo;",
+      "page": null,
+      "active": false
+    }
+  ],
+  "next_page_url": null,
+  "path": "http://localhost/admin/_rows/products",
+  "per_page": 25,
+  "prev_page_url": null,
+  "to": 2,
+  "total": 2
+}

@@ -163,6 +163,9 @@ pub(crate) async fn project<R: Resource>(
             view: has_view && R::can_view(user, model),
             update: R::can_update(user, model),
             delete: R::can_delete(user, model),
+            restore: false,
+            force_delete: false,
+            trashed: false,
             actions: row_actions
                 .iter()
                 .map(|action| (action.name().to_owned(), action.can_run(user, model)))

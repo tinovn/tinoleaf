@@ -62,6 +62,7 @@ fn check_rust_type(def: &str, name: &str, value: &Value) {
         "ValidationError" => round_trip::<ValidationError>(name, value),
         "StatsData" => round_trip::<StatsData>(name, value),
         "TableWidgetData" => round_trip::<TableWidgetData>(name, value),
+        "ChartWidgetData" => round_trip::<ChartWidgetData>(name, value),
         "LoginRequest" => round_trip::<LoginRequest>(name, value),
         "BulkActionRequest" => round_trip::<BulkActionRequest>(name, value),
         "RecordInput" => round_trip::<RecordInput>(name, value),
@@ -71,6 +72,9 @@ fn check_rust_type(def: &str, name: &str, value: &Value) {
 
 /// `page.shop-products-list` → `Page`: the file name starts with the `$defs` name in kebab case.
 fn def_of(file_stem: &str) -> String {
+    if file_stem.starts_with("widget-data.chart-") {
+        return "ChartWidgetData".to_owned();
+    }
     let prefix = file_stem.split('.').next().unwrap();
     prefix
         .split('-')
@@ -145,6 +149,12 @@ fn node_types_in_schema(root: &Value) -> BTreeSet<String> {
             }
         }
     }
+    for branch in defs["SectionItem"]["oneOf"].as_array().unwrap() {
+        let def = branch["$ref"].as_str().unwrap().trim_start_matches("#/$defs/");
+        if let Some(tag) = defs[def]["properties"]["type"]["const"].as_str() {
+            found.insert(format!("section_item:{tag}"));
+        }
+    }
     found
 }
 
@@ -157,6 +167,21 @@ fn types_of(nodes: &Value, prefix: &str) -> Vec<String> {
         .collect()
 }
 
+fn collect_section_types(section: &Value, used: &mut BTreeSet<String>) {
+    used.extend(types_of(&section["fields"], "field"));
+    if let Some(items) = section.get("items").and_then(Value::as_array) {
+        for item in items {
+            let tag = item["type"].as_str().unwrap();
+            if tag == "fieldset" {
+                used.insert(format!("section_item:{tag}"));
+                used.extend(types_of(&item["fields"], "field"));
+            } else {
+                used.insert(format!("field:{tag}"));
+            }
+        }
+    }
+}
+
 #[test]
 fn the_all_kinds_fixture_has_every_node_type_and_the_rust_types_know_them() {
     let root = root_schema();
@@ -167,7 +192,16 @@ fn the_all_kinds_fixture_has_every_node_type_and_the_rust_types_know_them() {
     used.extend(types_of(&page["table"]["actions"], "action"));
     used.extend(types_of(&page["table"]["bulk_actions"], "bulk_action"));
     for section in page["form"]["sections"].as_array().unwrap() {
-        used.extend(types_of(&section["fields"], "field"));
+        collect_section_types(section, &mut used);
+    }
+    let tabs = page["form"]["tabs"]
+        .as_array()
+        .expect("page.all-kinds.json must cover form.tabs");
+    assert!(!tabs.is_empty(), "page.all-kinds.json must have at least one tab");
+    for tab in tabs {
+        for section in tab["sections"].as_array().unwrap() {
+            collect_section_types(section, &mut used);
+        }
     }
     for section in page["infolist"]["sections"].as_array().unwrap() {
         used.extend(types_of(&section["entries"], "entry"));
@@ -281,6 +315,65 @@ fn the_json_schema_rejects_what_v1_does_not_allow() {
             json!({"type": "checkbox_list", "name": "channels", "label": "Kênh", "options": []}),
             "empty checkbox_list options",
         ),
+        ("Section", json!({"fields": []}), "empty section without items"),
+        (
+            "Section",
+            json!({"fields": [], "items": []}),
+            "empty section with empty items",
+        ),
+        ("Section", json!({}), "section without required fields"),
+        (
+            "Section",
+            json!({"columns": 5, "fields": [{"type": "text", "name": "a", "label": "A"}]}),
+            "section columns above 4",
+        ),
+        ("Form", json!({"sections": []}), "empty form without tabs"),
+        (
+            "Form",
+            json!({"sections": [], "tabs": []}),
+            "empty form with empty tabs",
+        ),
+        ("Form", json!({}), "form without required sections"),
+        (
+            "Form",
+            json!({"columns": 5, "sections": [{"fields": [{"type": "text", "name": "a", "label": "A"}]}]}),
+            "form columns above 4",
+        ),
+        (
+            "TextField",
+            json!({"type": "text", "name": "a", "label": "A", "span": 0}),
+            "field span below 1",
+        ),
+        (
+            "TextField",
+            json!({"type": "text", "name": "a", "label": "A", "span": 5}),
+            "field span above 4",
+        ),
+        (
+            "TextField",
+            json!({"type": "text", "name": "a", "label": "A", "span": "half"}),
+            "invalid field span string",
+        ),
+        (
+            "Fieldset",
+            json!({"type": "fieldset", "title": "Giá", "fields": []}),
+            "empty fieldset",
+        ),
+        (
+            "ChartWidget",
+            json!({"type": "chart", "id": "rev", "variant": "bar"}),
+            "chart widget missing title",
+        ),
+        (
+            "ChartWidget",
+            json!({"type": "chart", "id": "rev", "title": "Rev", "variant": "pie"}),
+            "unsupported chart variant",
+        ),
+        (
+            "ChartWidgetData",
+            json!({"labels": ["01/12"], "series": [{"name": "Rev", "values": ["bad"]}]}),
+            "non-numeric chart value",
+        ),
     ];
     for (def, value, why) in cases {
         assert!(
@@ -300,4 +393,144 @@ fn custom_action_requires_custom_type_tag() {
 
     let valid = json!({"type": "custom", "name": "confirm-order", "label": "Xác nhận"});
     round_trip::<CustomAction>("custom_action", &valid);
+}
+
+#[test]
+fn section_and_form_emit_expected_json_shapes() {
+    let root = root_schema();
+    let sample_field = |name: &str, span: Option<FieldSpan>| Field {
+        name: name.to_owned(),
+        label: name.to_owned(),
+        required: false,
+        disabled: false,
+        hint: None,
+        placeholder: None,
+        span,
+        default: None,
+        kind: FieldKind::Text {
+            input: None,
+            max_length: None,
+            mono: false,
+            suffix: None,
+        },
+    };
+
+    // Plain section without Fieldset omits `items` and emits identical 0.1 JSON.
+    let plain_section = Section {
+        title: Some("Thông tin".to_owned()),
+        description: None,
+        aside: false,
+        columns: None,
+        fields: vec![sample_field("name", Some(FieldSpan::Full))],
+        items: Vec::new(),
+    };
+    let plain_json = serde_json::to_value(&plain_section).unwrap();
+    assert!(plain_json.get("items").is_none());
+    assert!(plain_json.get("columns").is_none());
+    assert!(errors(&validator(&root, "Section"), &plain_json).is_empty());
+    round_trip::<Section>("plain_section", &plain_json);
+
+    // Section using Fieldset emits `fields: []` plus `items` in declaration order.
+    let fieldset_section = Section {
+        title: Some("Chi tiết".to_owned()),
+        description: None,
+        aside: false,
+        columns: Some(3),
+        fields: Vec::new(),
+        items: vec![
+            SectionItem::Field(sample_field("name", Some(FieldSpan::Columns(2)))),
+            SectionItem::Fieldset(Fieldset {
+                title: "Giá & Kho".to_owned(),
+                columns: Some(3),
+                fields: vec![sample_field("sku", Some(FieldSpan::Columns(1)))],
+            }),
+        ],
+    };
+    let fieldset_json = serde_json::to_value(&fieldset_section).unwrap();
+    assert_eq!(fieldset_json["fields"], json!([]));
+    assert_eq!(fieldset_json["items"][0]["type"], json!("text"));
+    assert_eq!(fieldset_json["items"][0]["span"], json!(2));
+    assert_eq!(fieldset_json["items"][1]["type"], json!("fieldset"));
+    assert!(errors(&validator(&root, "Section"), &fieldset_json).is_empty());
+    round_trip::<Section>("fieldset_section", &fieldset_json);
+
+    // Plain form without tabs omits `tabs`.
+    let plain_form = Form {
+        columns: Some(2),
+        sections: vec![plain_section],
+        tabs: Vec::new(),
+    };
+    let plain_form_json = serde_json::to_value(&plain_form).unwrap();
+    assert!(plain_form_json.get("tabs").is_none());
+    assert!(errors(&validator(&root, "Form"), &plain_form_json).is_empty());
+    round_trip::<Form>("plain_form", &plain_form_json);
+
+    // Tabbed form emits `sections: []` plus `tabs`.
+    let tabbed_form = Form {
+        columns: Some(3),
+        sections: Vec::new(),
+        tabs: vec![FormTab {
+            id: "thong-tin".to_owned(),
+            label: "Thông tin".to_owned(),
+            icon: Some(Icon::Cube),
+            sections: vec![fieldset_section],
+        }],
+    };
+    let tabbed_form_json = serde_json::to_value(&tabbed_form).unwrap();
+    assert_eq!(tabbed_form_json["sections"], json!([]));
+    assert_eq!(tabbed_form_json["tabs"][0]["id"], json!("thong-tin"));
+    assert!(errors(&validator(&root, "Form"), &tabbed_form_json).is_empty());
+    round_trip::<Form>("tabbed_form", &tabbed_form_json);
+}
+
+#[test]
+fn field_span_and_fieldset_serde_rules() {
+    assert_eq!(serde_json::to_value(FieldSpan::Full).unwrap(), json!("full"));
+    for cols in 1..=4 {
+        let value = serde_json::to_value(FieldSpan::Columns(cols)).unwrap();
+        assert_eq!(value, json!(cols));
+        assert_eq!(
+            serde_json::from_value::<FieldSpan>(value).unwrap(),
+            FieldSpan::Columns(cols)
+        );
+    }
+    for invalid in [json!(0), json!(5), json!("half"), json!(true)] {
+        assert!(serde_json::from_value::<FieldSpan>(invalid).is_err());
+    }
+
+    let missing_type = json!({"title": "Giá", "fields": []});
+    assert!(serde_json::from_value::<Fieldset>(missing_type).is_err());
+    let wrong_type = json!({"type": "text", "title": "Giá", "fields": []});
+    assert!(serde_json::from_value::<Fieldset>(wrong_type).is_err());
+}
+
+#[test]
+fn soft_delete_flags_omit_false_and_round_trip() {
+    let default_can = RowCan {
+        update: true,
+        delete: false,
+        ..RowCan::default()
+    };
+    let default_json = serde_json::to_value(&default_can).unwrap();
+    for key in ["view", "restore", "force_delete", "trashed", "actions"] {
+        assert!(default_json.get(key).is_none(), "RowCan should omit false {key}");
+    }
+
+    let trashed_can = RowCan {
+        view: false,
+        update: false,
+        delete: false,
+        restore: true,
+        force_delete: true,
+        trashed: true,
+        actions: Default::default(),
+    };
+    round_trip::<RowCan>("trashed_can", &serde_json::to_value(&trashed_can).unwrap());
+
+    for action in [RowAction::Restore, RowAction::ForceDelete] {
+        round_trip::<RowAction>("row_action", &serde_json::to_value(&action).unwrap());
+    }
+    for action in [BulkAction::BulkRestore, BulkAction::BulkForceDelete] {
+        round_trip::<BulkAction>("bulk_action", &serde_json::to_value(&action).unwrap());
+    }
 }

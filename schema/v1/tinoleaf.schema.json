@@ -370,6 +370,15 @@
         "delete": {
           "type": "boolean"
         },
+        "restore": {
+          "type": "boolean"
+        },
+        "force_delete": {
+          "type": "boolean"
+        },
+        "trashed": {
+          "type": "boolean"
+        },
         "actions": {
           "type": "object",
           "additionalProperties": {
@@ -429,6 +438,10 @@
         },
         "can": {
           "$ref": "#/$defs/Can"
+        },
+        "trashed": {
+          "type": "boolean",
+          "description": "True when viewing or editing a soft-deleted record."
         }
       },
       "required": [
@@ -909,7 +922,9 @@
               "enum": [
                 "view",
                 "edit",
-                "delete"
+                "delete",
+                "restore",
+                "force_delete"
               ]
             }
           },
@@ -930,7 +945,9 @@
           "properties": {
             "type": {
               "enum": [
-                "bulk_delete"
+                "bulk_delete",
+                "bulk_restore",
+                "bulk_force_delete"
               ]
             }
           },
@@ -1027,6 +1044,10 @@
         },
         "empty_state": {
           "$ref": "#/$defs/EmptyState"
+        },
+        "soft_deletes": {
+          "type": "boolean",
+          "description": "True when the resource supports soft deletes (deleted_at)."
         }
       },
       "required": [
@@ -1100,9 +1121,13 @@
         },
         "span": {
           "enum": [
-            "full"
+            "full",
+            1,
+            2,
+            3,
+            4
           ],
-          "description": "Take the whole row of a two-column form."
+          "description": "Columns occupied in a multi-column form (1..4 or full row)."
         },
         "default": {
           "$ref": "#/$defs/DefaultValue"
@@ -1159,9 +1184,13 @@
         },
         "span": {
           "enum": [
-            "full"
+            "full",
+            1,
+            2,
+            3,
+            4
           ],
-          "description": "Take the whole row of a two-column form."
+          "description": "Columns occupied in a multi-column form (1..4 or full row)."
         },
         "default": {
           "$ref": "#/$defs/DefaultValue"
@@ -1209,9 +1238,13 @@
         },
         "span": {
           "enum": [
-            "full"
+            "full",
+            1,
+            2,
+            3,
+            4
           ],
-          "description": "Take the whole row of a two-column form."
+          "description": "Columns occupied in a multi-column form (1..4 or full row)."
         },
         "default": {
           "$ref": "#/$defs/DefaultValue"
@@ -1260,9 +1293,13 @@
         },
         "span": {
           "enum": [
-            "full"
+            "full",
+            1,
+            2,
+            3,
+            4
           ],
-          "description": "Take the whole row of a two-column form."
+          "description": "Columns occupied in a multi-column form (1..4 or full row)."
         },
         "default": {
           "$ref": "#/$defs/DefaultValue"
@@ -1301,9 +1338,13 @@
         },
         "span": {
           "enum": [
-            "full"
+            "full",
+            1,
+            2,
+            3,
+            4
           ],
-          "description": "Take the whole row of a two-column form."
+          "description": "Columns occupied in a multi-column form (1..4 or full row)."
         },
         "default": {
           "$ref": "#/$defs/DefaultValue"
@@ -1355,9 +1396,13 @@
         },
         "span": {
           "enum": [
-            "full"
+            "full",
+            1,
+            2,
+            3,
+            4
           ],
-          "description": "Take the whole row of a two-column form."
+          "description": "Columns occupied in a multi-column form (1..4 or full row)."
         },
         "default": {
           "$ref": "#/$defs/DefaultValue"
@@ -1410,9 +1455,13 @@
         },
         "span": {
           "enum": [
-            "full"
+            "full",
+            1,
+            2,
+            3,
+            4
           ],
-          "description": "Take the whole row of a two-column form."
+          "description": "Columns occupied in a multi-column form (1..4 or full row)."
         },
         "default": {
           "$ref": "#/$defs/DefaultValue"
@@ -1452,9 +1501,13 @@
         },
         "span": {
           "enum": [
-            "full"
+            "full",
+            1,
+            2,
+            3,
+            4
           ],
-          "description": "Take the whole row of a two-column form."
+          "description": "Columns occupied in a multi-column form (1..4 or full row)."
         },
         "default": {
           "$ref": "#/$defs/DefaultValue"
@@ -1494,9 +1547,13 @@
         },
         "span": {
           "enum": [
-            "full"
+            "full",
+            1,
+            2,
+            3,
+            4
           ],
-          "description": "Take the whole row of a two-column form."
+          "description": "Columns occupied in a multi-column form (1..4 or full row)."
         },
         "default": {
           "$ref": "#/$defs/DefaultValue"
@@ -1556,9 +1613,13 @@
         },
         "span": {
           "enum": [
-            "full"
+            "full",
+            1,
+            2,
+            3,
+            4
           ],
-          "description": "Take the whole row of a two-column form."
+          "description": "Columns occupied in a multi-column form (1..4 or full row)."
         },
         "default": {
           "$ref": "#/$defs/DefaultValue"
@@ -1627,9 +1688,13 @@
         },
         "span": {
           "enum": [
-            "full"
+            "full",
+            1,
+            2,
+            3,
+            4
           ],
-          "description": "Take the whole row of a two-column form."
+          "description": "Columns occupied in a multi-column form (1..4 or full row)."
         },
         "default": {
           "$ref": "#/$defs/DefaultValue"
@@ -1681,9 +1746,13 @@
         },
         "span": {
           "enum": [
-            "full"
+            "full",
+            1,
+            2,
+            3,
+            4
           ],
-          "description": "Take the whole row of a two-column form."
+          "description": "Columns occupied in a multi-column form (1..4 or full row)."
         },
         "default": {
           "$ref": "#/$defs/DefaultValue"
@@ -1711,6 +1780,52 @@
       ],
       "additionalProperties": false
     },
+    "Fieldset": {
+      "type": "object",
+      "description": "Lightweight titled group of fields inside a form section.",
+      "properties": {
+        "type": {
+          "const": "fieldset"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "columns": {
+          "enum": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "description": "Default inherits the section or form columns."
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Field"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "title",
+        "fields"
+      ],
+      "additionalProperties": false
+    },
+    "SectionItem": {
+      "description": "One item in Section.items: either a form field or a Fieldset.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Field"
+        },
+        {
+          "$ref": "#/$defs/Fieldset"
+        }
+      ]
+    },
     "Section": {
       "type": "object",
       "properties": {
@@ -1724,28 +1839,63 @@
           "type": "boolean",
           "description": "Draw in the narrow side column."
         },
+        "columns": {
+          "enum": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "description": "Default inherits Form.columns."
+        },
         "fields": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Field"
           },
-          "minItems": 1
+          "minItems": 0
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SectionItem"
+          },
+          "minItems": 1,
+          "description": "Mixed fields and fieldsets in declaration order; omitted when no fieldsets are used."
         }
       },
       "required": [
         "fields"
       ],
+      "anyOf": [
+        {
+          "properties": {
+            "fields": {
+              "minItems": 1
+            }
+          }
+        },
+        {
+          "required": [
+            "items"
+          ]
+        }
+      ],
       "additionalProperties": false
     },
-    "Form": {
+    "FormTab": {
       "type": "object",
+      "description": "One tab of a multi-tab form.",
       "properties": {
-        "columns": {
-          "enum": [
-            1,
-            2
-          ],
-          "description": "Default 1."
+        "id": {
+          "$ref": "#/$defs/Slug"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "icon": {
+          "$ref": "#/$defs/Icon"
         },
         "sections": {
           "type": "array",
@@ -1756,7 +1906,56 @@
         }
       },
       "required": [
+        "id",
+        "label",
         "sections"
+      ],
+      "additionalProperties": false
+    },
+    "Form": {
+      "type": "object",
+      "properties": {
+        "columns": {
+          "enum": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "description": "Default 1."
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Section"
+          },
+          "minItems": 0
+        },
+        "tabs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FormTab"
+          },
+          "minItems": 1,
+          "description": "Form tabs; when present, sections is []."
+        }
+      },
+      "required": [
+        "sections"
+      ],
+      "anyOf": [
+        {
+          "properties": {
+            "sections": {
+              "minItems": 1
+            }
+          }
+        },
+        {
+          "required": [
+            "tabs"
+          ]
+        }
       ],
       "additionalProperties": false
     },
@@ -2048,8 +2247,48 @@
         },
         {
           "$ref": "#/$defs/TableWidget"
+        },
+        {
+          "$ref": "#/$defs/ChartWidget"
         }
       ]
+    },
+    "ChartVariant": {
+      "type": "string",
+      "enum": [
+        "bar",
+        "grouped_bar",
+        "line",
+        "area_hero"
+      ],
+      "description": "Visual presentation of a ChartWidget."
+    },
+    "ChartValueFormat": {
+      "type": "string",
+      "enum": [
+        "number",
+        "money",
+        "percent"
+      ],
+      "description": "How chart values are formatted in axis labels and tooltips."
+    },
+    "ChartRangeOption": {
+      "type": "object",
+      "description": "One selectable time range option for a ChartWidget.",
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/Slug"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "key",
+        "label"
+      ],
+      "additionalProperties": false
     },
     "StatsWidget": {
       "type": "object",
@@ -2118,6 +2357,70 @@
         "id",
         "resource",
         "columns"
+      ],
+      "additionalProperties": false
+    },
+    "ChartWidget": {
+      "type": "object",
+      "description": "Data: GET {path}/_widgets/{id}?range=<key> returns ChartWidgetData.",
+      "properties": {
+        "type": {
+          "const": "chart"
+        },
+        "id": {
+          "$ref": "#/$defs/Slug"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "subtitle": {
+          "type": "string"
+        },
+        "span": {
+          "enum": [
+            "full",
+            "main",
+            "side"
+          ],
+          "description": "Default full."
+        },
+        "variant": {
+          "$ref": "#/$defs/ChartVariant"
+        },
+        "format": {
+          "$ref": "#/$defs/ChartValueFormat"
+        },
+        "currency": {
+          "$ref": "#/$defs/Currency"
+        },
+        "y_axis": {
+          "type": "boolean"
+        },
+        "highlight_last": {
+          "type": "boolean"
+        },
+        "every": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31
+        },
+        "ranges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChartRangeOption"
+          },
+          "maxItems": 6
+        },
+        "default_range": {
+          "$ref": "#/$defs/Slug"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "title",
+        "variant"
       ],
       "additionalProperties": false
     },
@@ -2206,6 +2509,65 @@
       },
       "required": [
         "data"
+      ],
+      "additionalProperties": false
+    },
+    "ChartSeriesData": {
+      "type": "object",
+      "description": "One named numeric series of a ChartWidget.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "color": {
+          "$ref": "#/$defs/Color"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 366
+        }
+      },
+      "required": [
+        "name",
+        "values"
+      ],
+      "additionalProperties": false
+    },
+    "ChartWidgetData": {
+      "type": "object",
+      "description": "Response of GET {path}/_widgets/{id}?range=<key> for a ChartWidget.",
+      "properties": {
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 366
+        },
+        "series": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChartSeriesData"
+          },
+          "maxItems": 8
+        },
+        "summary": {
+          "type": "string"
+        },
+        "delta": {
+          "type": "string"
+        },
+        "delta_tone": {
+          "$ref": "#/$defs/Color"
+        }
+      },
+      "required": [
+        "labels",
+        "series"
       ],
       "additionalProperties": false
     },
@@ -2560,7 +2922,7 @@
     },
     "BulkActionRequest": {
       "type": "object",
-      "description": "Body of POST {path}/_action/{resource}/bulk_delete.",
+      "description": "Body of POST {path}/_action/{resource}/bulk_delete, bulk_restore, or bulk_force_delete.",
       "properties": {
         "ids": {
           "type": "array",
