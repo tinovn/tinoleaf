@@ -47,6 +47,11 @@ const samples: { [K in FnKey]: Args<K>[] } = {
   ruleMaxItems: [["5"]],
   ruleMaxTagLength: [["32"]],
   removeItem: [["Ghi chữ"]],
+  forceDeleteTitle: [["sản phẩm"]],
+  forceDeleteText: [["Bánh trung thu 2025"]],
+  bulkForceDeleteTitle: [["2", "sản phẩm"]],
+  softDeleteText: [["Bánh mì"]],
+  softDeleted: [["sản phẩm"]],
 };
 
 const call = (fn: unknown, args: readonly unknown[]) => (fn as (...a: readonly unknown[]) => unknown)(...args);

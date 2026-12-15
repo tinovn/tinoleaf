@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Table } from "../../schema";
-import { readListState, toRowsParams, writeListState } from "./use-list-params";
+import { readListState, setTrashed, toRowsParams, writeListState } from "./use-list-params";
 
 const table: Table = {
   columns: [
@@ -76,5 +76,28 @@ describe("writeListState", () => {
       q: "a",
       filter: { visible: "true" },
     });
+  });
+
+  it("reads, writes and forwards trashed=with|only only when table.soft_deletes is enabled", () => {
+    const softTable: Table = { ...table, soft_deletes: true };
+    expect(read("trashed=only", table).trashed).toBeUndefined();
+    expect(read("trashed=without", softTable).trashed).toBeUndefined();
+    expect(read("trashed=bogus", softTable).trashed).toBeUndefined();
+
+    const only = read("trashed=only&page=2", softTable);
+    expect(only.trashed).toBe("only");
+    expect(writeListState(only, softTable).toString()).toBe("trashed=only&page=2");
+    expect(toRowsParams(only).trashed).toBe("only");
+
+    const withTrashed = setTrashed(only, "with");
+    expect(withTrashed.trashed).toBe("with");
+    expect(withTrashed.page).toBe(1);
+    expect(writeListState(withTrashed, softTable).toString()).toBe("trashed=with");
+    expect(toRowsParams(withTrashed).trashed).toBe("with");
+
+    const cleared = setTrashed(withTrashed, "");
+    expect(cleared.trashed).toBeUndefined();
+    expect(writeListState(cleared, softTable).toString()).toBe("");
+    expect(toRowsParams(cleared).trashed).toBeUndefined();
   });
 });

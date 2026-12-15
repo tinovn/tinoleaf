@@ -20,6 +20,7 @@ import { loginHref, pageHref, useRouter } from "../router";
 import { isKnownField, type Field, type Form, type Page, type RecordData, type ResourceMeta, type UnknownNode } from "../schema";
 import { ApiErrorView } from "../states/api-error-view";
 import { LoadingState } from "../states/loading-state";
+import { TrashedBanner } from "../pages/trashed-banner";
 import { initialValues, useFormState, type FormBanner } from "./use-form-state";
 
 export function FormPage({ page, form }: { page: Page; form: Form }) {
@@ -336,6 +337,7 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
   return (
     <>
       <FormHeader page={page} actions={headerActions} />
+      <TrashedBanner page={page} canRestore={record?.can.restore} onRestored={onActionCompleted} />
       <form noValidate aria-label={page.page.title} onSubmit={(e) => void onSubmit(e)} className="space-y-4">
         {banner && (
           <Banner

@@ -107,17 +107,19 @@ export function useNotifyActionError(): (err: unknown) => void {
       if (isApiError(err, "unauthenticated") || isApiError(err, "user-changed")) return;
       const text = isApiError(err, "forbidden")
         ? t.actionForbidden
-        : isApiError(err, "session-refreshed")
-          ? t.sessionRefreshed
-          : isApiError(err, "not-found")
-            ? t.notFoundText
-            : isApiError(err, "throttled")
-              ? retryAfterText(t, err.retryAfter)
-              : isApiError(err, "network")
-                ? t.networkErrorText
-                : isApiError(err, "validation")
-                  ? t.actionInvalid
-                  : t.serverErrorText;
+        : isApiError(err, "conflict")
+          ? (err.detail ?? t.forceDeleteConflict)
+          : isApiError(err, "session-refreshed")
+            ? t.sessionRefreshed
+            : isApiError(err, "not-found")
+              ? t.notFoundText
+              : isApiError(err, "throttled")
+                ? retryAfterText(t, err.retryAfter)
+                : isApiError(err, "network")
+                  ? t.networkErrorText
+                  : isApiError(err, "validation")
+                    ? t.actionInvalid
+                    : t.serverErrorText;
       toast({ tone: "bad", title: t.actionFailed, text, duration: 0 });
     },
     [toast, t],
