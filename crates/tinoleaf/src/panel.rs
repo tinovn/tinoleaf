@@ -31,6 +31,8 @@ pub struct Panel<U> {
     pub(crate) widgets: Vec<DashboardWidget<U>>,
     pub(crate) demo_logins: Vec<DemoLogin>,
     pub(crate) global_search_placeholder: Option<String>,
+    pub(crate) database_notifications: bool,
+    pub(crate) notifications_poll_seconds: Option<u32>,
 }
 
 /// Resources under one menu heading; the first group may have none.
@@ -63,6 +65,8 @@ impl<U> Clone for Panel<U> {
             widgets: self.widgets.clone(),
             demo_logins: self.demo_logins.clone(),
             global_search_placeholder: self.global_search_placeholder.clone(),
+            database_notifications: self.database_notifications,
+            notifications_poll_seconds: self.notifications_poll_seconds,
         }
     }
 }
@@ -87,6 +91,8 @@ impl<U: Send + Sync + 'static> Panel<U> {
             widgets: Vec::new(),
             demo_logins: Vec::new(),
             global_search_placeholder: None,
+            database_notifications: false,
+            notifications_poll_seconds: None,
         }
     }
 
@@ -209,6 +215,23 @@ impl<U: Send + Sync + 'static> Panel<U> {
     #[must_use]
     pub fn global_search_placeholder(mut self, placeholder: impl Into<String>) -> Self {
         self.global_search_placeholder = Some(placeholder.into());
+        self
+    }
+
+    /// A bell in the top bar with each user's inbox of this panel, kept in the table that
+    /// [`notifications::create_table`](crate::notifications::create_table) makes. Send to it with
+    /// [`PanelNotification`](crate::notifications::PanelNotification).
+    #[must_use]
+    pub fn database_notifications(mut self) -> Self {
+        self.database_notifications = true;
+        self
+    }
+
+    /// Seconds between two refreshes of the bell while the page is visible, 30 to 300. Without it the
+    /// bell refreshes when the user opens it or changes page.
+    #[must_use]
+    pub fn notifications_poll_seconds(mut self, seconds: u32) -> Self {
+        self.notifications_poll_seconds = Some(seconds);
         self
     }
 

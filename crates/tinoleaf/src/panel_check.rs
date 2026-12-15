@@ -94,6 +94,17 @@ impl<U: Send + Sync + 'static> Panel<U> {
                     .into(),
             );
         }
+        if let Some(seconds) = self.notifications_poll_seconds {
+            if !self.database_notifications {
+                return fail(
+                    "notifications_poll_seconds without database_notifications(); add `.database_notifications()`."
+                        .into(),
+                );
+            }
+            if !(30..=300).contains(&seconds) {
+                return fail(format!("notifications_poll_seconds({seconds}) must be 30 to 300."));
+            }
+        }
         if self.demo_logins.len() > 5 {
             return fail(format!("{} demo logins; at most 5.", self.demo_logins.len()));
         }

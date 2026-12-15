@@ -18,6 +18,7 @@ mod i18n;
 mod infolist;
 mod join;
 mod label;
+pub mod notifications;
 mod panel;
 mod panel_check;
 mod provider;

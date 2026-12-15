@@ -41,6 +41,9 @@ type Panel[U auth.Authenticatable] struct {
 	globalSearchPlaceholder    string
 	globalSearchPlaceholderSet bool
 
+	databaseNotifications    bool
+	notificationsPollSeconds int
+
 	// all is every panel of the application, as Register received them, for the panel picker.
 	all []AnyPanel
 }
@@ -100,6 +103,20 @@ func (p *Panel[U]) DemoLogin(label, email, password string) *Panel[U] {
 func (p *Panel[U]) GlobalSearchPlaceholder(placeholder string) *Panel[U] {
 	p.globalSearchPlaceholder = placeholder
 	p.globalSearchPlaceholderSet = true
+	return p
+}
+
+// DatabaseNotifications puts a bell in the top bar with each user's inbox of this panel, kept in the
+// table that CreateNotificationsTable makes. Send to it with NewPanelNotification.
+func (p *Panel[U]) DatabaseNotifications() *Panel[U] {
+	p.databaseNotifications = true
+	return p
+}
+
+// NotificationsPollSeconds sets the seconds between two refreshes of the bell while the page is
+// visible, 30 to 300. Without it the bell refreshes when the user opens it or changes page.
+func (p *Panel[U]) NotificationsPollSeconds(seconds int) *Panel[U] {
+	p.notificationsPollSeconds = seconds
 	return p
 }
 

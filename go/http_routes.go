@@ -58,6 +58,9 @@ func (p *Panel[U]) register(app *laravel.Registrar, all []AnyPanel) error {
 						data.Get("/_export/{resource}", p.exportCSV).Name(name + "export")
 						data.Get("/_import/{resource}/template", p.importTemplate).Name(name + "import.template")
 						data.Post("/_import/{resource}", p.importCSV).Name(name + "import")
+						data.Get("/_notifications", p.notificationsList).Name(name + "notifications")
+						data.Post("/_notifications/read-all", p.notificationsReadAll).Name(name + "notifications.read-all")
+						data.Post("/_notifications/{id}/read", p.notificationRead).Name(name + "notifications.read")
 						// On a child's route the child's key is {key}, as on its own _records route, so an Ignore(key)
 						// rule of the child's input leaves the child itself out.
 						relations := "/_relations/{resource}/{parent}/{relation}"

@@ -132,6 +132,13 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 	if page.Panels, err = p.panelLinks(r.Context(), user); err != nil {
 		return web.Fail(err)
 	}
+	if p.databaseNotifications {
+		unread, err := unreadCount(r, p.id, (*user).AuthIdentifier())
+		if err != nil {
+			return web.Fail(err)
+		}
+		page.Notifications = &schema.NotificationsConfig{UnreadCount: unread, PollSeconds: p.notificationsPollSeconds}
+	}
 	return web.JSON(page)
 }
 

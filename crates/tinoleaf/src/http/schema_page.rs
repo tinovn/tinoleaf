@@ -9,7 +9,8 @@ use super::support::{forbidden, not_found};
 use crate::i18n::Text;
 use crate::panel::{Panel, Panels};
 use crate::schema::{
-    BulkAction, Can, GlobalSearchConfig, Icon, NavGroup, NavItem, Page, PageKind, PageMeta, RowAction,
+    BulkAction, Can, GlobalSearchConfig, Icon, NavGroup, NavItem, NotificationsConfig, Page, PageKind, PageMeta,
+    RowAction,
 };
 
 #[laravel::query]
@@ -170,6 +171,14 @@ pub(crate) async fn show<U: Authenticatable>(
         _ => return Err(not_found()),
     };
     let meta_kind = meta.kind;
+    let notifications = if panel.database_notifications {
+        Some(NotificationsConfig {
+            unread_count: crate::notifications::unread_count(&panel.id, &super::auth::auth_id_text(&user)?).await?,
+            poll_seconds: panel.notifications_poll_seconds,
+        })
+    } else {
+        None
+    };
     Ok(Json(Page {
         schema: crate::SCHEMA_VERSION,
         panel: panel.info(),
@@ -191,7 +200,7 @@ pub(crate) async fn show<U: Authenticatable>(
         relations,
         global_search: global_search(&panel, &user),
         panels: panels.links(&panel, &user),
-        notifications: None,
+        notifications,
     }))
 }
 

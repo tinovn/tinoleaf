@@ -3,10 +3,11 @@
 
 mod access;
 pub(crate) mod actions;
-mod auth;
+pub(crate) mod auth;
 pub(crate) mod csv;
 pub(crate) mod headers;
 mod infolist;
+mod notifications;
 pub(crate) mod options;
 pub(crate) mod records;
 pub(crate) mod relations;
@@ -255,6 +256,24 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, pane
                         let result = csv::import(auth, panel.clone(), params, request).await;
                         translate_result(&panel, Some(&slug), None, result)
                     }),
+                );
+                route.get(
+                    "/_notifications",
+                    on_panel!(panel, |auth: Auth<U>, request: Request| notifications::list(
+                        auth, panel, request
+                    )
+                    .await),
+                );
+                route.post(
+                    "/_notifications/read-all",
+                    on_panel!(panel, |auth: Auth<U>| notifications::read_all(auth, panel).await),
+                );
+                route.post(
+                    "/_notifications/{id}/read",
+                    on_panel!(panel, |auth: Auth<U>, params: Params<String>| notifications::read(
+                        auth, panel, params
+                    )
+                    .await),
                 );
             });
             route.get(

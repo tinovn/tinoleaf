@@ -224,6 +224,8 @@ func TestThePanelCheckStopsLaravelNew(t *testing.T) {
 		{[]AnyPanel{NewPanel[checkUser]("assets").Access(allow).Path("/vendor/tinoleaf")}, "is under `/vendor`"},
 		{[]AnyPanel{NewPanel[checkUser]("Admin").Access(allow).Path("/admin")}, "the id must use lowercase letters"},
 		{[]AnyPanel{panel().BrandColor("1a40a0")}, "brand colour `1a40a0` must be `#` and six hex digits"},
+		{[]AnyPanel{panel().NotificationsPollSeconds(60)}, "NotificationsPollSeconds without DatabaseNotifications()"},
+		{[]AnyPanel{panel().DatabaseNotifications().NotificationsPollSeconds(5)}, "NotificationsPollSeconds(5) must be 30 to 300"},
 	} {
 		_, err = laravel.New(laravel.Options{Config: laraveltest.Config(), Env: config.NewEnv(nil), Packages: []laravel.Package{New(tc.panels...)}})
 		if err == nil || !strings.Contains(err.Error(), tc.want) {

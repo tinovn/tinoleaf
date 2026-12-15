@@ -81,6 +81,25 @@ async fn a_brand_colour_that_is_not_hex_does_not_boot() {
     );
 }
 
+fn polling_without_inbox() -> Panel<User> {
+    panel().notifications_poll_seconds(60)
+}
+
+fn polling_too_often() -> Panel<User> {
+    panel().database_notifications().notifications_poll_seconds(5)
+}
+
+#[laravel::test]
+async fn notification_polling_needs_the_inbox_and_30_to_300_seconds() {
+    let error = boot_error(TinoleafServiceProvider::new().panel(polling_without_inbox)).await;
+    assert!(error.contains("without database_notifications()"), "{error}");
+    let error = boot_error(TinoleafServiceProvider::new().panel(polling_too_often)).await;
+    assert!(
+        error.contains("notifications_poll_seconds(5) must be 30 to 300"),
+        "{error}"
+    );
+}
+
 #[laravel::test]
 async fn nested_panels_do_not_boot() {
     let error = boot_error(TinoleafServiceProvider::new().panel(panel).panel(nested_panel)).await;

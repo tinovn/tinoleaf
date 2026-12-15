@@ -54,6 +54,14 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 	if p.globalSearchPlaceholderSet && strings.TrimSpace(p.globalSearchPlaceholderText()) == "" {
 		return nil, fail("GlobalSearchPlaceholder cannot be empty. Pass a non-empty string or omit .GlobalSearchPlaceholder(..) to use the default placeholder.")
 	}
+	if p.notificationsPollSeconds != 0 {
+		if !p.databaseNotifications {
+			return nil, fail("NotificationsPollSeconds without DatabaseNotifications(); add `.DatabaseNotifications()`.")
+		}
+		if p.notificationsPollSeconds < 30 || p.notificationsPollSeconds > 300 {
+			return nil, fail("NotificationsPollSeconds(%d) must be 30 to 300.", p.notificationsPollSeconds)
+		}
+	}
 	if len(p.demoLogins) > 5 {
 		return nil, fail("%d demo logins; at most 5.", len(p.demoLogins))
 	}

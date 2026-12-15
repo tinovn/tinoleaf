@@ -104,6 +104,7 @@ var migrations = []db.Migration{
 	}},
 	// A combo joins categories through category_combo (NewMultiSelectRelation).
 	{Name: "0007_create_combos_table", Run: createCombos},
+	{Name: "0008_create_tinoleaf_notifications_table", Run: tinoleaf.CreateNotificationsTable},
 }
 
 func viewPanel(_ context.Context, u *User) error { return auth.Allow(u.IsAdmin) }
