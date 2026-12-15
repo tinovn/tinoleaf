@@ -29,11 +29,12 @@ Registering `.resource::<ProductResource>()` on a panel mounted at `/admin` crea
 | Screen | Browser URL | Declaration | Backing endpoints |
 | --- | --- | --- | --- |
 | List page | `/admin/products` | `Resource::table` | `GET _schema?page=products`, `GET _rows/products`, `POST _action/products/bulk_delete` |
+| View page | `/admin/orders/{key}` | `Resource::infolist` + `ViewAction` | `GET _schema?page=orders/{key}`, `GET _infolist/orders/{key}` |
 | Create page | `/admin/products/create` | `Resource::form` + `CreateInput` + `create` | `GET _schema?page=products/create`, `GET _options/products/{field}`, `POST _records/products` |
 | Edit page | `/admin/products/{key}/edit` | `Resource::form` + `UpdateInput` + `update` / `delete` | `GET _schema?page=products/{key}/edit`, `GET _records/products/{key}`, `PATCH` / `DELETE _records/products/{key}` |
 
 > [!NOTE]
-> Version `0.1.0` does not include a separate read-only record view page; clicking a writable row or `EditAction` opens the edit form, and a read-only view page is on the roadmap.
+> The read-only record view page is enabled when a resource defines `Resource::infolist` and attaches `ViewAction` to its table. Resources without an `infolist` keep direct navigation to the edit page.
 
 ## Guarded on every read and write {#guarded-everywhere}
 
@@ -49,6 +50,7 @@ No endpoint trusts the browser interface:
 - resources/creating-resources | Creating a resource | Scaffold with `make:tinoleaf-resource --generate`, exclude sensitive fields, and register in `Panel`.
 - resources/list-page | List page | Row projection, relationship titles, sorting, pagination, and empty states.
 - resources/create-and-edit-pages | Create and edit pages | `CreateInput`, partial `PATCH` updates with `Sometimes<T>`, and custom `create`/`update`/`delete` logic.
+- resources/view-page | View page | Read-only `Infolist`, `ViewAction`, `_infolist` projection, and `can_view` enforcement.
 - resources/authorization | Authorization | All five policy methods, authorization-before-validation ordering, and per-row `_can` flags.
 - resources/scoping | Row scoping | Enforcing `query(user)` across reads, relationship options, bulk deletes, and write transactions.
 - resources/navigation-and-labels | Labels, URLs and menu badges | Slugs, canonical record keys, 48 two-layer icons, menu groups, and live `navigation_badge` counts.
@@ -63,6 +65,7 @@ No endpoint trusts the browser interface:
 | `SLUG`, `ICON` | Constants | URL segment (`lowercase`, digits, `-`) and two-layer sidebar `Icon` |
 | `label()`, `plural_label()` | Functions | Singular and plural display names (for buttons, titles, and menu items) |
 | `table(..)`, `form(..)` | Functions | Declarative `Table<Self::Model>` and `Form<Self::Model>` builders |
+| `infolist(..)` | Optional fn | Declarative `Infolist<Self::Model>` for the read-only view page (empty by default) |
 | `query(user)` | Function | `Builder<Self::Model>` scoping every read and write for `user` |
 | `can_view_any`, `can_view`, `can_create`, `can_update`, `can_delete` | Functions | Required server-side authorization checks (no permissive defaults) |
 | `create`, `update`, `delete` | Async functions | Model persistence hooks preserving ORM events and timestamps |

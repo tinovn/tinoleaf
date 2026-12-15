@@ -181,6 +181,50 @@ function MiniPreview({ kind, en }: { kind: DocShowcaseKind; en: boolean }) {
           <ChevronDown className="size-3.5 text-ink-3" />
         </div>
       );
+    case "entry-text":
+      return (
+        <div className="rounded-lg border border-line bg-panel px-3 py-2">
+          <span className="block text-[11px] text-ink-3">{en ? "Order code" : "Mã đơn"}</span>
+          <span className="mt-0.5 inline-flex items-center gap-1.5 font-mono text-[12.5px] font-semibold text-ink">
+            10482 <Copy className="size-3 text-ink-3" />
+          </span>
+        </div>
+      );
+    case "entry-number":
+      return (
+        <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2 text-[12.5px]">
+          <span className="text-ink-3">{en ? "Items" : "Số món"}</span>
+          <span className="font-semibold text-ink tabular-nums">{en ? "3 items" : "3 món"}</span>
+        </div>
+      );
+    case "entry-money":
+      return (
+        <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2 text-[12.5px]">
+          <span className="text-ink-3">{en ? "Total" : "Tổng tiền"}</span>
+          <span className="font-semibold text-ink tabular-nums">{en ? "₫450,000" : "450.000 đ"}</span>
+        </div>
+      );
+    case "entry-badge":
+      return (
+        <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2 text-[12px]">
+          <span className="text-ink-3">{en ? "Status" : "Trạng thái"}</span>
+          <StatusBadge tone="warn">{en ? "Pending" : "Chờ xử lý"}</StatusBadge>
+        </div>
+      );
+    case "entry-boolean":
+      return (
+        <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2 text-[12px]">
+          <span className="text-ink-3">{en ? "Payment" : "Thanh toán"}</span>
+          <StatusBadge tone="ok">{en ? "Paid" : "Đã thanh toán"}</StatusBadge>
+        </div>
+      );
+    case "entry-date":
+      return (
+        <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2 text-[12px]">
+          <span className="text-ink-3">{en ? "Placed at" : "Đặt lúc"}</span>
+          <span className="font-semibold text-ink tabular-nums">14/12/2026 09:30</span>
+        </div>
+      );
     case "action-edit":
       return (
         <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2 text-[12.5px]">

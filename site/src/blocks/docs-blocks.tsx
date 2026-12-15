@@ -26,6 +26,7 @@ import { ComponentGallery } from "./component-gallery";
 import { ProductsPreview } from "./preview-products";
 import { ActionAndWidgetShowcase } from "./showcase-actions-widgets";
 import { ColumnAndFilterShowcase } from "./showcase-columns";
+import { EntryShowcase } from "./showcase-entries";
 import { FieldAndLayoutShowcase } from "./showcase-fields";
 import { CodeSample, LiveDemoCard, Rich } from "./site-parts";
 
@@ -120,6 +121,9 @@ function ComponentShowcase({ kind }: { kind: DocShowcaseKind }) {
   }
   if (kind.startsWith("column-") || kind.startsWith("filter-")) {
     return <ColumnAndFilterShowcase kind={kind} />;
+  }
+  if (kind.startsWith("entry-")) {
+    return <EntryShowcase kind={kind} />;
   }
   return <ActionAndWidgetShowcase kind={kind} />;
 }

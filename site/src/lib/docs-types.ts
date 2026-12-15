@@ -23,13 +23,19 @@ export type DocShowcaseKind =
   | "column-date"
   | "filter-select"
   | "filter-ternary"
+  | "entry-text"
+  | "entry-number"
+  | "entry-money"
+  | "entry-badge"
+  | "entry-boolean"
+  | "entry-date"
   | "action-edit"
   | "action-delete"
   | "action-bulk-delete"
   | "widget-stats"
   | "widget-table";
 
-export type DocGalleryScope = "all" | "forms" | "tables" | "actions" | "widgets";
+export type DocGalleryScope = "all" | "forms" | "tables" | "infolists" | "actions" | "widgets";
 
 export interface DocHeading {
   id: string;

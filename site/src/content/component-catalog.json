@@ -4,13 +4,15 @@
     "layout": { "vi": "Bố cục biểu mẫu (Layout)", "en": "Form layout" },
     "columns": { "vi": "Cột bảng (Columns)", "en": "Table columns" },
     "filters": { "vi": "Bộ lọc bảng (Filters)", "en": "Table filters" },
+    "entries": { "vi": "Mục xem chi tiết (Infolist entries)", "en": "Infolist entries" },
     "actions": { "vi": "Thao tác dòng và hàng loạt (Actions)", "en": "Row and bulk actions" },
     "widgets": { "vi": "Widget bảng điều khiển (Widgets)", "en": "Dashboard widgets" }
   },
   "scopeGroups": {
-    "all": ["fields", "layout", "columns", "filters", "actions", "widgets"],
+    "all": ["fields", "layout", "columns", "filters", "entries", "actions", "widgets"],
     "forms": ["fields", "layout"],
     "tables": ["columns", "filters"],
+    "infolists": ["entries"],
     "actions": ["actions"],
     "widgets": ["widgets"]
   },
@@ -184,6 +186,66 @@
       "goName": "NewTernaryFilter",
       "title": { "vi": "Bộ lọc ba trạng thái", "en": "Ternary filter" },
       "summary": { "vi": "Lọc cột boolean theo Tất cả, nhãn Đúng tuỳ chọn hoặc nhãn Sai.", "en": "Three-state boolean filter switching between All, custom True, and False." }
+    },
+    {
+      "id": "entry-text",
+      "slug": "infolists/text-entry",
+      "group": "entries",
+      "schemaType": "text",
+      "rustName": "TextEntry",
+      "goName": "NewTextEntry",
+      "title": { "vi": "Mục chữ", "en": "Text entry" },
+      "summary": { "vi": "Hiển thị chữ chỉ đọc, chữ đơn cách, nút sao chép, chuỗi giữ chỗ và tiêu đề quan hệ belongs_to.", "en": "Read-only text with monospace, copy button, muted placeholder, and belongs_to title." }
+    },
+    {
+      "id": "entry-number",
+      "slug": "infolists/number-entry",
+      "group": "entries",
+      "schemaType": "number",
+      "rustName": "NumberEntry",
+      "goName": "NewNumberEntry",
+      "title": { "vi": "Mục số", "en": "Number entry" },
+      "summary": { "vi": "Định dạng số nguyên hoặc thập phân theo ngôn ngữ panel, có số lẻ và hậu tố đơn vị.", "en": "Locale-grouped integer or decimal entry with optional precision and unit suffix." }
+    },
+    {
+      "id": "entry-money",
+      "slug": "infolists/money-entry",
+      "group": "entries",
+      "schemaType": "money",
+      "rustName": "MoneyEntry",
+      "goName": "NewMoneyEntry",
+      "title": { "vi": "Mục tiền tệ", "en": "Money entry" },
+      "summary": { "vi": "Định dạng số nguyên tiền tệ sang 450.000 đ, ₫450,000 hoặc mã tiền tệ ISO 4217.", "en": "Formats integer minor-unit amounts as 450.000 đ, ₫450,000, or ISO 4217 currencies." }
+    },
+    {
+      "id": "entry-badge",
+      "slug": "infolists/badge-entry",
+      "group": "entries",
+      "schemaType": "badge",
+      "rustName": "BadgeEntry",
+      "goName": "NewBadgeEntry",
+      "title": { "vi": "Mục nhãn trạng thái", "en": "Badge entry" },
+      "summary": { "vi": "Ánh xạ giá trị trạng thái sang nhãn có chữ rõ nghĩa với 5 màu ngữ nghĩa.", "en": "Maps raw status values to explicit labels across five semantic tones." }
+    },
+    {
+      "id": "entry-boolean",
+      "slug": "infolists/boolean-entry",
+      "group": "entries",
+      "schemaType": "boolean",
+      "rustName": "BooleanEntry",
+      "goName": "NewBooleanEntry",
+      "title": { "vi": "Mục đúng/sai", "en": "Boolean entry" },
+      "summary": { "vi": "Hiển thị nhãn trạng thái chỉ đọc Có/Không hoặc cặp nhãn nghiệp vụ tuỳ chỉnh.", "en": "Read-only status badge showing localized Yes/No or custom true/false labels." }
+    },
+    {
+      "id": "entry-date",
+      "slug": "infolists/date-entry",
+      "group": "entries",
+      "schemaType": "date",
+      "rustName": "DateEntry",
+      "goName": "NewDateEntry",
+      "title": { "vi": "Mục ngày & ngày giờ", "en": "Date entry" },
+      "summary": { "vi": "Thẻ <time> chỉ đọc định dạng ngày lịch hoặc ngày giờ theo múi giờ panel.", "en": "Read-only semantic <time> entry formatting calendar dates or timestamps in the panel timezone." }
     },
     {
       "id": "action-edit",

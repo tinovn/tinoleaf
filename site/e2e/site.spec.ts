@@ -446,7 +446,7 @@ test("raw static HTML without JS contains SEO tags, pre-highlighted code, .md ex
   const searchRes = await request.get("/docs/search/vi-rust.json");
   expect(searchRes.status()).toBe(200);
   const searchEntries = (await searchRes.json()) as unknown[];
-  expect(searchEntries.length).toBe(61);
+  expect(searchEntries.length).toBe(69);
 
   // Component showcase raw HTML includes pre-rendered component state before JS executes.
   const showcaseRes = await request.get("/vi/docs/rust/0.x/forms/text-input");
@@ -527,7 +527,8 @@ test("component library opens live component showcase where typing and independe
 
   await page.goto("/vi/docs/rust/0.x/components");
   await expect(page.locator("h1")).toHaveText("Thư viện component");
-  await expect(page.locator("[data-gallery-card]")).toHaveCount(22);
+  await expect(page.locator("[data-gallery-card]")).toHaveCount(28);
+  await expect(page.locator('[data-gallery-card="entry-text"]')).toBeVisible();
 
   await page.locator('[data-gallery-card="field-text"]').click();
   await expect(page).toHaveURL(/\/vi\/docs\/rust\/0\.x\/forms\/text-input$/);
@@ -552,6 +553,14 @@ test("component library opens live component showcase where typing and independe
   await nameInput.fill("Bánh mì phô mai");
   await expect(nameInput).toHaveValue("Bánh mì phô mai");
   await expect(page.locator("[data-showcase-json]")).toContainText("Bánh mì phô mai");
+
+  // Visit an infolist entry showcase and verify interactive state updates under strict CSP.
+  await page.goto("/vi/docs/rust/0.x/infolists/badge-entry");
+  await expect(page.locator("h1")).toHaveText("BadgeEntry");
+  const badgeSurface = page.locator("[data-showcase-surface]");
+  await expect(badgeSurface).toContainText("Chờ xử lý");
+  await badgeSurface.getByRole("button", { name: "Hoàn tất" }).click();
+  await expect(page.locator("[data-showcase-json]")).toContainText('"done"');
 
   await errors.assertClean();
 });

@@ -29,11 +29,12 @@ Khi đăng ký `.resource::<ProductResource>()` vào panel ở đường dẫn `
 | Màn hình | Đường dẫn trình duyệt | Khai báo nguồn | Endpoint JSON phía sau |
 | --- | --- | --- | --- |
 | Trang danh sách | `/admin/products` | `Resource::table` | `GET _schema?page=products`, `GET _rows/products`, `POST _action/products/bulk_delete` |
+| Trang xem chi tiết | `/admin/orders/{key}` | `Resource::infolist` + `ViewAction` | `GET _schema?page=orders/{key}`, `GET _infolist/orders/{key}` |
 | Trang tạo mới | `/admin/products/create` | `Resource::form` + `CreateInput` + `create` | `GET _schema?page=products/create`, `GET _options/products/{field}`, `POST _records/products` |
 | Trang chỉnh sửa | `/admin/products/{key}/edit` | `Resource::form` + `UpdateInput` + `update` / `delete` | `GET _schema?page=products/{key}/edit`, `GET _records/products/{key}`, `PATCH` / `DELETE _records/products/{key}` |
 
 > [!NOTE]
-> Bản `0.1.0` chưa có trang xem chi tiết chỉ đọc riêng biệt; bấm thao tác sửa trên dòng sẽ mở trang chỉnh sửa, còn trang chỉ xem bản ghi nằm trong lộ trình bản tiếp theo.
+> Trang xem chi tiết chỉ đọc được bật khi resource khai báo `Resource::infolist` và gắn `ViewAction` vào bảng. Khi không khai báo `infolist`, bấm vào dòng vẫn mở thẳng trang chỉnh sửa.
 
 ## Được canh giữ ở mọi lần đọc và ghi {#duoc-canh-giu-moi-lan-doc-ghi}
 
@@ -49,6 +50,7 @@ Không một endpoint nào tin vào nút bấm trên trình duyệt:
 - resources/creating-resources | Tạo resource | Sinh mã bằng `make:tinoleaf-resource --generate`, lọc trường nhạy cảm và đăng ký vào `Panel`.
 - resources/list-page | Trang danh sách | Chiếu cột, tải tiêu đề quan hệ, sắp xếp, phân trang và trạng thái rỗng.
 - resources/create-and-edit-pages | Trang tạo và sửa | `CreateInput`, sửa một phần bằng `Sometimes<T>` và tuỳ biến `create`/`update`/`delete`.
+- resources/view-page | Trang xem chi tiết | Khai báo `Infolist`, `ViewAction`, endpoint `_infolist` và kiểm quyền `can_view`.
 - resources/authorization | Phân quyền resource | Năm hàm policy, thứ tự kiểm quyền trước kiểm dữ liệu và cờ `_can` từng dòng.
 - resources/scoping | Giới hạn phạm vi dòng | Áp `query(user)` xuyên suốt truy vấn đọc, ô chọn quan hệ, xoá hàng loạt và transaction ghi.
 - resources/navigation-and-labels | Nhãn, đường dẫn và số đếm menu | Quy tắc `SLUG`, khoá bản ghi chuẩn tắc, 48 biểu tượng 2 lớp, nhóm menu và `navigation_badge`.
@@ -63,6 +65,7 @@ Không một endpoint nào tin vào nút bấm trên trình duyệt:
 | `SLUG`, `ICON` | Hằng | Đoạn URL (`chữ thường`, số, `-`) và biểu tượng 2 lớp `Icon` trên thanh bên |
 | `label()`, `plural_label()` | Hàm | Nhãn số ít và số nhiều (dùng cho tiêu đề trang, nút tạo và mục menu) |
 | `table(..)`, `form(..)` | Hàm | Khai báo `Table<Self::Model>` và `Form<Self::Model>` |
+| `infolist(..)` | Hàm tuỳ chọn | Khai báo `Infolist<Self::Model>` cho trang xem chi tiết chỉ đọc (mặc định rỗng) |
 | `query(user)` | Hàm | Truy vấn gốc `Builder<Self::Model>` giới hạn bản ghi mà `user` được chạm tới |
 | `can_view_any`, `can_view`, `can_create`, `can_update`, `can_delete` | Hàm | Năm bước kiểm quyền bắt buộc trên máy chủ |
 | `create`, `update`, `delete` | Hàm async | Ghi và xoá qua model ORM để giữ nguyên sự kiện, hook và mốc thời gian |
