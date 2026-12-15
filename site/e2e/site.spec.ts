@@ -446,7 +446,7 @@ test("raw static HTML without JS contains SEO tags, pre-highlighted code, .md ex
   const searchRes = await request.get("/docs/search/vi-rust.json");
   expect(searchRes.status()).toBe(200);
   const searchEntries = (await searchRes.json()) as unknown[];
-  expect(searchEntries.length).toBe(78);
+  expect(searchEntries.length).toBe(81);
 
   // Component showcase raw HTML includes pre-rendered component state before JS executes.
   const showcaseRes = await request.get("/vi/docs/rust/0.x/forms/text-input");
@@ -527,8 +527,10 @@ test("component library opens live component showcase where typing and independe
 
   await page.goto("/vi/docs/rust/0.x/components");
   await expect(page.locator("h1")).toHaveText("Thư viện component");
-  await expect(page.locator("[data-gallery-card]")).toHaveCount(36);
+  await expect(page.locator("[data-gallery-card]")).toHaveCount(38);
   await expect(page.locator('[data-gallery-card="widget-chart"]')).toBeVisible();
+  await expect(page.locator('[data-gallery-card="action-restore"]')).toBeVisible();
+  await expect(page.locator('[data-gallery-card="action-force-delete"]')).toBeVisible();
   await expect(page.locator('[data-gallery-card="entry-text"]')).toBeVisible();
   await expect(page.locator('[data-gallery-card="layout-tabs"]')).toBeVisible();
   await expect(page.locator('[data-gallery-card="layout-fieldset"]')).toBeVisible();
