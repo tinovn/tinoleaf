@@ -288,6 +288,8 @@ test("mobile 390px has no horizontal overflow on home and across 3+ docs pages",
     "/vi",
     "/vi/docs/rust/0.x/resources",
     "/vi/docs/rust/0.x/resources/creating-resources",
+    "/vi/docs/rust/0.x/components",
+    "/vi/docs/rust/0.x/forms/text-input",
     "/vi/docs/go/0.x/reference/http-contract",
     "/docs/rust/0.x/getting-started/quickstart",
   ]) {
@@ -444,7 +446,15 @@ test("raw static HTML without JS contains SEO tags, pre-highlighted code, .md ex
   const searchRes = await request.get("/docs/search/vi-rust.json");
   expect(searchRes.status()).toBe(200);
   const searchEntries = (await searchRes.json()) as unknown[];
-  expect(searchEntries.length).toBe(40);
+  expect(searchEntries.length).toBe(61);
+
+  // Component showcase raw HTML includes pre-rendered component state before JS executes.
+  const showcaseRes = await request.get("/vi/docs/rust/0.x/forms/text-input");
+  expect(showcaseRes.status()).toBe(200);
+  const showcaseHtml = await showcaseRes.text();
+  expect(showcaseHtml).toContain("data-component-showcase");
+  expect(showcaseHtml).toContain("Bánh kem dâu 20 cm");
+  expect(showcaseHtml).toContain("BK-0142");
 
   // Home raw HTML defaults to dark, contains both public Rust and Go install commands, GitHub link, and FAQ answers.
   const homeHtml = await (await request.get("/")).text();
@@ -507,4 +517,41 @@ test("raw static HTML without JS contains SEO tags, pre-highlighted code, .md ex
     expect(redir.status(), `redirect status for ${from}`).toBe(301);
     expect(redir.headers()["location"]).toBe(to);
   }
+});
+
+test("component library opens live component showcase where typing and independent light/dark toggle work under strict CSP", async ({
+  page,
+}) => {
+  const errors = await attachErrorCollectors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await page.goto("/vi/docs/rust/0.x/components");
+  await expect(page.locator("h1")).toHaveText("Thư viện component");
+  await expect(page.locator("[data-gallery-card]")).toHaveCount(22);
+
+  await page.locator('[data-gallery-card="field-text"]').click();
+  await expect(page).toHaveURL(/\/vi\/docs\/rust\/0\.x\/forms\/text-input$/);
+  await expect(page.locator("h1")).toHaveText("TextInput");
+
+  const surface = page.locator("[data-showcase-surface]");
+  const themeBtn = page.locator("[data-showcase-theme-toggle]");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(surface).toHaveAttribute("data-theme", "dark");
+
+  // Toggle preview theme independently without mutating page-level html[data-theme].
+  await themeBtn.click();
+  await expect(surface).toHaveAttribute("data-theme", "light");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+
+  await themeBtn.click();
+  await expect(surface).toHaveAttribute("data-theme", "dark");
+
+  // Type into the rendered field and verify reactive control + JSON value preview update.
+  const nameInput = surface.getByLabel(/Tên sản phẩm/);
+  await expect(nameInput).toHaveValue("Bánh kem dâu 20 cm");
+  await nameInput.fill("Bánh mì phô mai");
+  await expect(nameInput).toHaveValue("Bánh mì phô mai");
+  await expect(page.locator("[data-showcase-json]")).toContainText("Bánh mì phô mai");
+
+  await errors.assertClean();
 });
