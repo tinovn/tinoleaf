@@ -47,19 +47,23 @@ pub use renderer::Renderer;
 pub use resource::Resource;
 pub use schema::SCHEMA_VERSION;
 pub use table::Table;
-pub use widget::{DashboardWidget, Stat, StatValue, StatsWidget, TableWidget, WidgetContext};
+pub use widget::{
+    ChartData, ChartSeries, ChartWidget, DashboardWidget, Stat, StatValue, StatsWidget, TableWidget, WidgetContext,
+};
 
 /// `use tinoleaf::prelude::*;` in a resource file.
 pub mod prelude {
     pub use crate::schema::{
-        ActionConfirm, ActionConfirmKind, Breakpoint, Color, Icon, Locale, SortDirection, WidgetSpan,
+        ActionConfirm, ActionConfirmKind, Breakpoint, ChartRangeOption, ChartValueFormat, ChartVariant, Color, Icon,
+        Locale, SortDirection, WidgetSpan,
     };
     pub use crate::{
         Action, ActionContext, ActionField, ActionOutcome, BadgeColumn, BadgeEntry, BooleanEntry, BulkCustomAction,
-        BulkDeleteAction, CheckboxList, DateColumn, DateEntry, DatePicker, DateTimePicker, DeleteAction, EditAction,
-        Form, HeaderAction, Infolist, InfolistSection, MoneyColumn, MoneyEntry, MoneyInput, MultiSelect, NoInput,
-        NumberColumn, NumberEntry, NumberInput, Panel, Radio, Resource, ResourceAction, Section, Select, SelectFilter,
-        Stat, StatValue, StatsWidget, Table, TableWidget, TagsInput, TernaryFilter, TextColumn, TextEntry, TextInput,
-        Textarea, Toggle, ToggleColumn, TypedInput, ViewAction, WidgetContext,
+        BulkDeleteAction, ChartData, ChartSeries, ChartWidget, CheckboxList, DateColumn, DateEntry, DatePicker,
+        DateTimePicker, DeleteAction, EditAction, Form, HeaderAction, Infolist, InfolistSection, MoneyColumn,
+        MoneyEntry, MoneyInput, MultiSelect, NoInput, NumberColumn, NumberEntry, NumberInput, Panel, Radio, Resource,
+        ResourceAction, Section, Select, SelectFilter, Stat, StatValue, StatsWidget, Table, TableWidget, TagsInput,
+        TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn, TypedInput, ViewAction,
+        WidgetContext,
     };
 }
