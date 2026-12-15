@@ -116,10 +116,15 @@ async fn staff_see_orders_to_prepare_and_cannot_change_them(app: Application) {
         .collect();
     assert_eq!(codes, ["DH-NEW-01"], "{}", rows.json());
 
+    // The view page opens; an order that is no longer waiting is outside the panel's query.
+    app.get(format!("/warehouse/_schema?page=orders/{}", waiting.id))
+        .header("accept", "application/json")
+        .acting_as(&staff)
+        .await
+        .assert_ok();
     let record = format!("/warehouse/_records/orders/{}", waiting.id);
-    app.get(&record).acting_as(&staff).await.assert_ok();
-    // An order that is no longer waiting is outside the panel's query.
-    app.get(format!("/warehouse/_records/orders/{}", paid.id))
+    app.get(format!("/warehouse/_schema?page=orders/{}", paid.id))
+        .header("accept", "application/json")
         .acting_as(&staff)
         .await
         .assert_status(404);
