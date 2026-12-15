@@ -3,7 +3,7 @@
 // renders a responsive card grid where each card draws a real non-image UI miniature of the component
 // (zero nested <button>/<input> elements inside <Link> for strict HTML5/ARIA compliance) and opens its showcase page.
 import { cx, fieldBox, FOCUS_RING, IconTile, StatusBadge, useTinoLink } from "@tino/ui";
-import { Calendar, Check, ChevronDown, Clock, Copy, Pencil, Search, Trash2 } from "lucide-react";
+import { Calendar, Check, ChevronDown, Clock, Copy, Pencil, RotateCcw, Search, Trash2 } from "lucide-react";
 import {
   COMPONENT_GROUP_LABELS,
   componentDisplayName,
@@ -304,6 +304,30 @@ function MiniPreview({ kind, en }: { kind: DocShowcaseKind; en: boolean }) {
           <span className="truncate font-medium text-ink">Croissant bơ</span>
           <span className="inline-flex items-center gap-1 rounded-md bg-bad-bg px-2 py-1 text-[11.5px] font-semibold text-bad">
             <Trash2 className="size-3" /> {en ? "Delete" : "Xoá"}
+          </span>
+        </div>
+      );
+    case "action-restore":
+      return (
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-panel px-3 py-2 text-[12px]">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate font-medium text-ink">Bánh trung thu 2025</span>
+            <StatusBadge tone="warn">{en ? "Trashed" : "Đã xoá"}</StatusBadge>
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-brand-100 px-2 py-1 text-[11px] font-semibold text-brand-ink">
+            <RotateCcw className="size-3" /> {en ? "Restore" : "Khôi phục"}
+          </span>
+        </div>
+      );
+    case "action-force-delete":
+      return (
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-panel px-3 py-2 text-[12px]">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate font-medium text-ink">Bánh trung thu 2025</span>
+            <StatusBadge tone="warn">{en ? "Trashed" : "Đã xoá"}</StatusBadge>
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-bad-bg px-2 py-1 text-[11px] font-semibold text-bad">
+            <Trash2 className="size-3" /> {en ? "Delete" : "Xoá hẳn"}
           </span>
         </div>
       );

@@ -8,7 +8,8 @@ use std::collections::HashMap;
 
 use laravel::db::Builder;
 use laravel::http::Request;
-use laravel::model::Model;
+use laravel::model::{Column, Model};
+use laravel::time::Timestamp;
 use laravel::validation::ValidatesRequest;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -70,6 +71,23 @@ pub trait Resource: Send + Sync + 'static {
     fn can_update(user: &Self::User, record: &Self::Model) -> bool;
     fn can_delete(user: &Self::User, record: &Self::Model) -> bool;
 
+    /// Nullable deletion timestamp column (`deleted_at`) for soft deletes. Default: `None` (hard delete).
+    fn soft_delete_column() -> Option<Column<Self::Model, Option<Timestamp>>> {
+        None
+    }
+
+    /// Allows restoring one soft-deleted record from the trash. Default: `false` (deny by default).
+    fn can_restore(user: &Self::User, record: &Self::Model) -> bool {
+        let _ = (user, record);
+        false
+    }
+
+    /// Allows permanently deleting one record. Default: `false` (deny by default).
+    fn can_force_delete(user: &Self::User, record: &Self::Model) -> bool {
+        let _ = (user, record);
+        false
+    }
+
     /// Saves a new record from validated input. Write through the model (`create!`, `save`) so its hooks,
     /// events and timestamps run.
     fn create(input: Self::CreateInput) -> impl Future<Output = laravel::Result<Self::Model>> + Send;
@@ -103,6 +121,8 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     fn table(&self) -> TableSpec;
     fn form(&self) -> FormSpec;
     fn infolist(&self) -> InfolistSpec;
+    /// Name of the soft-delete timestamp column when soft deletes are enabled on the resource.
+    fn soft_delete_column(&self) -> Option<&'static str>;
     /// Metadata for every custom action declared on the table or edit/view page header, for `Panel::check`.
     fn action_checks(&self) -> Vec<ActionCheckInfo>;
     /// List-page header actions that `user` is allowed to run (`can_run(user)`).
@@ -214,7 +234,9 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
     }
 
     fn table(&self) -> TableSpec {
-        R::table(Table::new()).into_spec()
+        let mut spec = R::table(Table::new()).into_spec();
+        spec.schema.soft_deletes = R::soft_delete_column().is_some();
+        spec
     }
 
     fn form(&self) -> FormSpec {
@@ -223,6 +245,10 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
 
     fn infolist(&self) -> InfolistSpec {
         R::infolist(Infolist::new()).into_spec()
+    }
+
+    fn soft_delete_column(&self) -> Option<&'static str> {
+        R::soft_delete_column().map(|column| column.name())
     }
 
     fn action_checks(&self) -> Vec<ActionCheckInfo> {

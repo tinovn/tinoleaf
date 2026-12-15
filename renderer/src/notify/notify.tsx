@@ -27,15 +27,17 @@ export function useNotifyError(): (err: unknown) => void {
       if (isApiError(err, "unauthenticated") || isApiError(err, "user-changed")) return;
       const text = isApiError(err, "forbidden")
         ? t.deleteForbidden
-        : isApiError(err, "session-refreshed")
-          ? t.sessionRefreshedDelete
-          : isApiError(err, "not-found")
-            ? t.notFoundText
-            : isApiError(err, "throttled")
-              ? retryAfterText(t, err.retryAfter)
-              : isApiError(err, "network")
-                ? t.networkErrorText
-                : t.serverErrorText;
+        : isApiError(err, "conflict")
+          ? (err.detail ?? t.forceDeleteConflict)
+          : isApiError(err, "session-refreshed")
+            ? t.sessionRefreshedDelete
+            : isApiError(err, "not-found")
+              ? t.notFoundText
+              : isApiError(err, "throttled")
+                ? retryAfterText(t, err.retryAfter)
+                : isApiError(err, "network")
+                  ? t.networkErrorText
+                  : t.serverErrorText;
       toast({ tone: "bad", title: t.deleteFailed, text, duration: 0 });
     },
     [toast, t],

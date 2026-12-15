@@ -22,6 +22,15 @@ Every `tinoleaf.Resource[M, U]` requires five non-nil `auth.Ability[U]` policy f
 > [!WARNING]
 > `CanView` only guards opening an individual record by key; it does **not** remove rows from `GET _rows/{slug}`, table widgets, or relationship option lists. To hide records from lists, filter them out in `Resource.Query(ctx, user)`.
 
+## Two additional abilities for soft deletes {#soft-delete-permissions}
+
+When a resource configures `SoftDelete`, authorization expands to **seven abilities**. Both additional fields are optional and **deny by default** when left `nil` so existing resources remain untouched:
+
+| Field | Type | What it guards |
+| --- | --- | --- |
+| `CanRestore` | `func(*M) auth.Ability[U]` | Row `RestoreAction`, the **Restore** button on trashed View/Edit banners, and `POST _action/{slug}/restore` / `bulk_restore` (`nil` = deny) |
+| `CanForceDelete` | `func(*M) auth.Ability[U]` | Row `ForceDeleteAction` and `POST _action/{slug}/force_delete` / `bulk_force_delete` (`nil` = deny) |
+
 ## Authorization always runs before validation {#before-validation}
 
 On every write endpoint (`POST`, `PATCH`, `DELETE`, and `bulk_delete`), Tinoleaf checks panel access, loads the record through `Query(ctx, user)` (`404` if absent), and evaluates the `auth.Ability[U]` function **before** validating input `Rules`.
@@ -31,9 +40,10 @@ Unauthorized users always receive `403`—never `422`—so they cannot use `mode
 ## Page `can` vs per-row `_can` {#page-vs-row-can}
 
 - In `_schema` for a list page, `page.can.create` reflects `CanCreate` (and `Create != nil`), while `page.can.update` and `page.can.delete` indicate whether the table enables `EditAction`, `DeleteAction`, or `BulkDeleteAction`.
-- In `_rows`, each row carries its own `_can: { view, update, delete }` evaluated for that specific record pointer, hiding disallowed buttons in the UI while the server re-checks the ability on every write.
+- In `_rows`, each row carries its own `_can: { view, update, delete }` (plus `restore`, `force_delete`, and `trashed` when `true` on resources with `SoftDelete`) evaluated for that specific record pointer, hiding disallowed buttons in the UI while the server re-checks the ability on every write.
 
 :::cards
+- resources/soft-deletes | Soft deletes & trash | Configure `SoftDelete`, `CanRestore`, and `CanForceDelete`.
 - resources/scoping | Row scoping | Filter which rows a user can see or write with `Query(ctx, user)`.
 - access | Users and access | Combine `Panel.Access`, `LoginGuard`, and `auth.Ability` policies.
 :::

@@ -118,6 +118,21 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 			(m.infolist == nil || len(m.infolist.entries) == 0) {
 			return nil, fail("`%s` table uses ViewAction, but the resource has no Infolist. Set Infolist: func(p *M) *tinoleaf.Infolist with at least one entry.", m.slug)
 		}
+		if m.softDelete == nil {
+			for _, check := range []struct {
+				present bool
+				name    string
+			}{
+				{slices.Contains(m.table.schema.Actions, schema.RowAction{Type: schema.RowActionRestore}), "RestoreAction"},
+				{slices.Contains(m.table.schema.Actions, schema.RowAction{Type: schema.RowActionForceDelete}), "ForceDeleteAction"},
+				{slices.Contains(m.table.schema.BulkActions, schema.BulkAction{Type: schema.BulkActionRestore}), "BulkRestoreAction"},
+				{slices.Contains(m.table.schema.BulkActions, schema.BulkAction{Type: schema.BulkActionForceDelete}), "BulkForceDeleteAction"},
+			} {
+				if check.present {
+					return nil, fail("`%s` table uses %s, but the resource has no SoftDelete field. Set SoftDelete: func(p *M) **time.Time { return &p.DeletedAt }.", m.slug, check.name)
+				}
+			}
+		}
 		var relations []*compiledRelation
 		for _, c := range m.table.columns {
 			if c.searchable && !plainIdentifier(c.source.Name) {

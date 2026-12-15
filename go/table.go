@@ -53,6 +53,20 @@ func (t *Table) DeleteAction() *Table {
 	return t
 }
 
+// RestoreAction adds the row action that restores a soft-deleted record from the trash (shown on trashed
+// rows when CanRestore allows the row). Requires Resource.SoftDelete.
+func (t *Table) RestoreAction() *Table {
+	t.actions = append(t.actions, tableRowActionEntry{builtin: schema.RowActionRestore})
+	return t
+}
+
+// ForceDeleteAction adds the row action that permanently deletes a soft-deleted record (shown on trashed
+// rows when CanForceDelete allows the row). Requires Resource.SoftDelete.
+func (t *Table) ForceDeleteAction() *Table {
+	t.actions = append(t.actions, tableRowActionEntry{builtin: schema.RowActionForceDelete})
+	return t
+}
+
 // Action adds a custom row action (NewAction or NewActionWithInput), shown in declaration order.
 func (t *Table) Action(a RowActionDef) *Table {
 	t.actions = append(t.actions, tableRowActionEntry{custom: a})
@@ -69,6 +83,20 @@ func (t *Table) HeaderAction(a HeaderActionDef) *Table {
 // CanDelete, and one refused record refuses the whole batch.
 func (t *Table) BulkDeleteAction() *Table {
 	t.bulkActions = append(t.bulkActions, tableBulkActionEntry{builtin: schema.BulkActionDelete})
+	return t
+}
+
+// BulkRestoreAction lets the user restore selected soft-deleted rows at once; each record is checked with
+// CanRestore. Requires Resource.SoftDelete.
+func (t *Table) BulkRestoreAction() *Table {
+	t.bulkActions = append(t.bulkActions, tableBulkActionEntry{builtin: schema.BulkActionRestore})
+	return t
+}
+
+// BulkForceDeleteAction lets the user permanently delete selected rows at once; each record is checked with
+// CanForceDelete. Requires Resource.SoftDelete.
+func (t *Table) BulkForceDeleteAction() *Table {
+	t.bulkActions = append(t.bulkActions, tableBulkActionEntry{builtin: schema.BulkActionForceDelete})
 	return t
 }
 

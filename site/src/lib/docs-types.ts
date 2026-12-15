@@ -35,6 +35,8 @@ export type DocShowcaseKind =
   | "entry-date"
   | "action-edit"
   | "action-delete"
+  | "action-restore"
+  | "action-force-delete"
   | "action-bulk-delete"
   | "action-custom"
   | "widget-stats"

@@ -8,7 +8,7 @@ use crate::action::{ActionCheckInfo, ActionSlot};
 use crate::column::Relation;
 use crate::field::FieldSpec;
 use crate::panel::Panel;
-use crate::schema::{CustomAction, FieldKind, RowAction};
+use crate::schema::{BulkAction, CustomAction, FieldKind, RowAction};
 use crate::value::MAX_ARRAY_ITEMS;
 
 /// Why a panel cannot boot.
@@ -131,6 +131,30 @@ impl<U: Send + Sync + 'static> Panel<U> {
                     "`{slug}` table uses `ViewAction`, but the resource has no infolist. Implement `fn infolist` \
                      with at least one entry."
                 ));
+            }
+            if resource.soft_delete_column().is_none() {
+                for (present, name) in [
+                    (table.schema.actions.contains(&RowAction::Restore), "RestoreAction"),
+                    (
+                        table.schema.actions.contains(&RowAction::ForceDelete),
+                        "ForceDeleteAction",
+                    ),
+                    (
+                        table.schema.bulk_actions.contains(&BulkAction::BulkRestore),
+                        "BulkRestoreAction",
+                    ),
+                    (
+                        table.schema.bulk_actions.contains(&BulkAction::BulkForceDelete),
+                        "BulkForceDeleteAction",
+                    ),
+                ] {
+                    if present {
+                        return fail(format!(
+                            "`{slug}` table uses `{name}`, but the resource has no soft-delete column. Implement \
+                             `fn soft_delete_column` returning `Some(Model::deleted_at)`."
+                        ));
+                    }
+                }
             }
             for field in &form.fields {
                 check_field(slug, field).or_else(fail)?;

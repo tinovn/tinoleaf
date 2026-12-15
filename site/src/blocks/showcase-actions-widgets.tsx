@@ -2,6 +2,7 @@
 // Live interactive showcases for Row/Bulk/Custom Actions (`EditAction`, `DeleteAction`, `BulkDeleteAction`, `Action`)
 // and Dashboard Widgets (`StatsWidget`, `TableWidget`) using `schema/v1/fixtures` data and real renderer formatters.
 import {
+  Banner,
   Button,
   CardLink,
   ConfirmDialog,
@@ -11,6 +12,7 @@ import {
   FieldRow,
   Kpi,
   KpiGrid,
+  StatusBadge,
   Switch,
   Textarea,
   useToast,
@@ -18,7 +20,7 @@ import {
   type MenuItem,
   type Tone,
 } from "@tino/ui";
-import { Trash2 } from "lucide-react";
+import { RotateCcw, Trash2 } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { formatMoneyCompact, formatNumber, formatPercent } from "../../../renderer/src/format";
 import { en as rendererEn } from "../../../renderer/src/i18n/en";
@@ -27,6 +29,7 @@ import { tableColumns } from "../../../renderer/src/nodes/columns";
 import type { Color, Column, Row, Stat } from "../../../renderer/src/schema";
 import orderRowsFixture from "../../../schema/v1/fixtures/rows.shop-orders.json";
 import rowsFixture from "../../../schema/v1/fixtures/rows.shop-products.json";
+import trashedRowsFixture from "../../../schema/v1/fixtures/rows.shop-products-trashed.json";
 import statsFixture from "../../../schema/v1/fixtures/stats-data.shop.json";
 import ordersFixture from "../../../schema/v1/fixtures/table-widget-data.shop-orders.json";
 import { useSiteEnv } from "../env";
@@ -383,6 +386,209 @@ function CustomActionShowcase() {
   );
 }
 
+const TRASHED_INITIAL_ROWS: Row[] = trashedRowsFixture.data.map((row) => ({ ...(row as Row) }));
+
+function TrashActionShowcase({ mode }: { mode: "restore" | "force-delete" }) {
+  const { lang } = useSiteEnv();
+  const en = lang === "en";
+  const text = en ? rendererEn : rendererVi;
+  const toast = useToast();
+  const cellCtx = useMemo(() => ({ locale: lang, timezone: "Asia/Ho_Chi_Minh", text }), [lang, text]);
+  const singular = en ? "product" : "sản phẩm";
+
+  const [rows, setRows] = useState<Row[]>(TRASHED_INITIAL_ROWS);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(["15"]));
+  const [forceTarget, setForceTarget] = useState<
+    { kind: "one"; key: string; name: string } | { kind: "many"; keys: string[] } | null
+  >(null);
+
+  const cols = useMemo(() => {
+    const defs: Column[] = [
+      { type: "text", name: "name", label: en ? "Product" : "Sản phẩm", description: "sku" },
+      { type: "text", name: "category.name", label: en ? "Category" : "Danh mục" },
+      { type: "money", name: "price", label: en ? "Price" : "Giá bán", currency: "VND" },
+    ];
+    const built = tableColumns(defs, cellCtx).columns;
+    const [first, ...rest] = built;
+    const baseCell = first!.cell;
+    return [
+      {
+        ...first!,
+        cell: (row: Row) => (
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <span>{baseCell(row)}</span>
+            <StatusBadge tone="warn">{text.trashedBadge}</StatusBadge>
+          </span>
+        ),
+      },
+      ...rest,
+    ];
+  }, [en, cellCtx, text.trashedBadge]);
+
+  const reset = () => {
+    setRows(TRASHED_INITIAL_ROWS);
+    setSelected(new Set(["15"]));
+    setForceTarget(null);
+  };
+
+  const restoreKeys = (keys: string[]) => {
+    const set = new Set(keys);
+    const count = rows.filter((r) => set.has(r._key) && r._can.restore).length;
+    setRows((prev) => prev.filter((r) => !set.has(r._key)));
+    setSelected(new Set());
+    toast({
+      tone: "ok",
+      title:
+        count === 1
+          ? en
+            ? "Product restored from trash"
+            : "Đã khôi phục sản phẩm khỏi thùng rác"
+          : en
+            ? `Restored ${count} products from trash`
+            : `Đã khôi phục ${count} sản phẩm khỏi thùng rác`,
+    });
+  };
+
+  const confirmForceDelete = () => {
+    if (!forceTarget) return;
+    if (forceTarget.kind === "one") {
+      setRows((prev) => prev.filter((r) => r._key !== forceTarget.key));
+      toast({
+        tone: "ok",
+        title: en ? `Permanently deleted "${forceTarget.name}"` : `Đã xoá vĩnh viễn "${forceTarget.name}"`,
+      });
+    } else {
+      const set = new Set(forceTarget.keys);
+      const allowed = rows.filter((r) => set.has(r._key) && r._can.force_delete).map((r) => r._key);
+      const skipped = forceTarget.keys.length - allowed.length;
+      const allowedSet = new Set(allowed);
+      setRows((prev) => prev.filter((r) => !allowedSet.has(r._key)));
+      setSelected(new Set());
+      toast({
+        tone: skipped > 0 ? "warn" : "ok",
+        title:
+          skipped > 0
+            ? en
+              ? `Permanently deleted ${allowed.length} of ${forceTarget.keys.length} products (${skipped} denied)`
+              : `Đã xoá vĩnh viễn ${allowed.length} trong ${forceTarget.keys.length} sản phẩm (${skipped} bị từ chối quyền)`
+            : en
+              ? `Permanently deleted ${allowed.length} products`
+              : `Đã xoá vĩnh viễn ${allowed.length} sản phẩm`,
+      });
+    }
+    setForceTarget(null);
+  };
+
+  const rowActions = (row: Row): MenuItem[] => {
+    const items: MenuItem[] = [];
+    if (mode === "restore" && row._can.restore) {
+      items.push({
+        key: "restore",
+        label: text.restore,
+        icon: <RotateCcw aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} />,
+        onSelect: () => restoreKeys([row._key]),
+      });
+    }
+    if (mode === "force-delete" && row._can.force_delete) {
+      items.push({
+        key: "force_delete",
+        label: text.forceDelete,
+        icon: <Trash2 aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} />,
+        tone: "danger",
+        onSelect: () => setForceTarget({ kind: "one", key: row._key, name: String(row.name ?? row._key) }),
+      });
+    }
+    return items;
+  };
+
+  return (
+    <ShowcaseFrame onReset={reset}>
+      <div className="space-y-3">
+        {mode === "restore" && rows.length > 0 && (
+          <Banner
+            tone="warn"
+            title={text.trashedBannerTitle}
+            action={
+              <Button
+                kind="secondary"
+                size="sm"
+                icon={<RotateCcw aria-hidden="true" className="size-4" strokeWidth={2} />}
+                onClick={() => restoreKeys([rows[0]!._key])}
+              >
+                {text.restore}
+              </Button>
+            }
+          />
+        )}
+        <DataTable
+          caption={en ? "Trashed products" : "Sản phẩm trong thùng rác"}
+          mode="client"
+          mobile="cards"
+          columns={cols}
+          rows={rows}
+          rowKey={(r) => r._key}
+          pageSizes={[10]}
+          defaultState={{ pageSize: 10 }}
+          rowActions={rowActions}
+          rowActionsLabel={(r) => text.rowActions(String(r.name ?? r._key))}
+          selection={{
+            selected,
+            onChange: setSelected,
+            bulkActions:
+              mode === "restore" ? (
+                <Button
+                  kind="secondary"
+                  size="sm"
+                  icon={<RotateCcw aria-hidden="true" className="size-4" strokeWidth={2} />}
+                  onClick={() => restoreKeys([...selected])}
+                >
+                  {text.restoreSelected}
+                </Button>
+              ) : (
+                <Button
+                  kind="danger"
+                  size="sm"
+                  icon={<Trash2 aria-hidden="true" className="size-4" strokeWidth={2} />}
+                  onClick={() => setForceTarget({ kind: "many", keys: [...selected] })}
+                >
+                  {text.forceDeleteSelected}
+                </Button>
+              ),
+          }}
+        />
+      </div>
+      {forceTarget?.kind === "one" ? (
+        <ConfirmDialog
+          open
+          onClose={() => setForceTarget(null)}
+          kind="type-name"
+          name={forceTarget.name}
+          tone="danger"
+          closeOnBackdrop={false}
+          title={text.forceDeleteTitle(singular)}
+          description={text.forceDeleteText(forceTarget.name)}
+          confirmLabel={text.forceDelete}
+          cancelLabel={text.formCancel}
+          onConfirm={confirmForceDelete}
+        />
+      ) : (
+        <ConfirmDialog
+          open={forceTarget !== null}
+          onClose={() => setForceTarget(null)}
+          kind="confirm"
+          tone="danger"
+          closeOnBackdrop={false}
+          title={forceTarget ? text.bulkForceDeleteTitle(formatNumber(forceTarget.keys.length, lang), singular) : ""}
+          description={text.bulkForceDeleteText}
+          confirmLabel={text.forceDelete}
+          cancelLabel={text.formCancel}
+          onConfirm={confirmForceDelete}
+        />
+      )}
+    </ShowcaseFrame>
+  );
+}
+
 export function ActionAndWidgetShowcase({ kind }: { kind: DocShowcaseKind }) {
   const { lang } = useSiteEnv();
   const en = lang === "en";
@@ -421,6 +627,14 @@ export function ActionAndWidgetShowcase({ kind }: { kind: DocShowcaseKind }) {
     ];
     return tableColumns(cols, cellCtx).columns;
   }, [en, cellCtx]);
+
+  if (kind === "action-restore") {
+    return <TrashActionShowcase mode="restore" />;
+  }
+
+  if (kind === "action-force-delete") {
+    return <TrashActionShowcase mode="force-delete" />;
+  }
 
   if (kind === "action-custom") {
     return <CustomActionShowcase />;

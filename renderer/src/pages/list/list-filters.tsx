@@ -3,19 +3,20 @@
 // its first 50 choices from `_options`. Changes apply at once; every change goes back to page 1. The search waits
 // 300 ms after typing and for the input method to finish a word (use-ime-safe-search.ts).
 import { useQueries } from "@tanstack/react-query";
-import { FilterBar, setFilter, setQuery, type FilterBarActiveItem, type FilterBarSelect, type TableState } from "../../tino-ui";
+import { FilterBar, setFilter, setQuery, type FilterBarActiveItem, type FilterBarSelect } from "../../tino-ui";
 import { queryKeys, useApi } from "../../api/queries";
 import { lowerFirst, useText } from "../../i18n";
 import type { Choice, Filter, Table } from "../../schema";
 import { useImeSafeSearch } from "./use-ime-safe-search";
+import { setTrashed, type ListState } from "./use-list-params";
 
 export interface ListFiltersProps {
   resource: string;
   label: string;
   locale: string;
   table: Table;
-  state: TableState;
-  setState: (next: TableState) => void;
+  state: ListState;
+  setState: (next: ListState) => void;
 }
 
 export function ListFilters({ resource, label, locale, table, state, setState }: ListFiltersProps) {
@@ -59,6 +60,20 @@ export function ListFilters({ resource, label, locale, table, state, setState }:
       options: [{ value: "", label: t.filterAllOf(f.label) }, ...choicesOf(f)],
     }));
 
+  if (table.soft_deletes) {
+    selects.push({
+      key: "_trashed",
+      label: t.trashedLabel,
+      value: state.trashed ?? "",
+      onChange: (value) => setState(setTrashed(state, value)),
+      options: [
+        { value: "", label: t.trashedDefault },
+        { value: "with", label: t.trashedWith },
+        { value: "only", label: t.trashedOnly },
+      ],
+    });
+  }
+
   const active: FilterBarActiveItem[] = [];
   if (state.q.trim()) {
     active.push({ key: "q", label: `${t.filterKeyword}: ${state.q.trim()}`, onRemove: () => setState(setQuery(state, "")) });
@@ -69,7 +84,15 @@ export function ListFilters({ resource, label, locale, table, state, setState }:
     const choice = choicesOf(f).find((c) => c.value === value);
     active.push({ key: f.name, label: `${f.label}: ${choice?.label ?? value}`, onRemove: () => set(f.name)("") });
   }
-  const controls = (searchable.length ? 1 : 0) + filters.length;
+  if (table.soft_deletes && state.trashed) {
+    const trashedLabel = state.trashed === "only" ? t.trashedOnly : t.trashedWith;
+    active.push({
+      key: "_trashed",
+      label: `${t.trashedLabel}: ${trashedLabel}`,
+      onRemove: () => setState(setTrashed(state, "")),
+    });
+  }
+  const controls = (searchable.length ? 1 : 0) + filters.length + (table.soft_deletes ? 1 : 0);
 
   if (controls === 0) return null;
   return (
@@ -101,7 +124,7 @@ export function ListFilters({ resource, label, locale, table, state, setState }:
           controls >= 2
             ? {
                 items: active,
-                onClear: () => setState({ ...state, q: "", filters: {}, page: 1, cursor: null }),
+                onClear: () => setState({ ...state, q: "", filters: {}, trashed: undefined, page: 1, cursor: null }),
               }
             : undefined
         }

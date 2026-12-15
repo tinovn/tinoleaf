@@ -1,4 +1,5 @@
-//! Built-in actions (`ViewAction`, `EditAction`, `DeleteAction`, `BulkDeleteAction`) and typed custom actions
+//! Built-in actions (`ViewAction`, `EditAction`, `DeleteAction`, `RestoreAction`, `ForceDeleteAction`,
+//! `BulkDeleteAction`, `BulkRestoreAction`, `BulkForceDeleteAction`) and typed custom actions
 //! (`Action`, `HeaderAction`, `BulkCustomAction`) placed on table rows, page headers, or bulk selections.
 
 mod builders;
@@ -32,9 +33,25 @@ pub struct EditAction;
 #[derive(Clone, Copy, Debug)]
 pub struct DeleteAction;
 
+/// Restores a soft-deleted row from the trash; shown on trashed rows when `can_restore` allows it.
+#[derive(Clone, Copy, Debug)]
+pub struct RestoreAction;
+
+/// Permanently deletes a soft-deleted row after typing its name; shown on trashed rows when `can_force_delete` allows it.
+#[derive(Clone, Copy, Debug)]
+pub struct ForceDeleteAction;
+
 /// Deletes the selected rows after a confirmation; the server checks `delete` for each one.
 #[derive(Clone, Copy, Debug)]
 pub struct BulkDeleteAction;
+
+/// Restores the selected soft-deleted rows; the server checks `can_restore` for each one.
+#[derive(Clone, Copy, Debug)]
+pub struct BulkRestoreAction;
+
+/// Permanently deletes the selected rows after confirmation; the server checks `can_force_delete` for each one.
+#[derive(Clone, Copy, Debug)]
+pub struct BulkForceDeleteAction;
 
 impl From<ViewAction> for RowAction {
     fn from(_: ViewAction) -> Self {
@@ -54,9 +71,33 @@ impl From<DeleteAction> for RowAction {
     }
 }
 
+impl From<RestoreAction> for RowAction {
+    fn from(_: RestoreAction) -> Self {
+        RowAction::Restore
+    }
+}
+
+impl From<ForceDeleteAction> for RowAction {
+    fn from(_: ForceDeleteAction) -> Self {
+        RowAction::ForceDelete
+    }
+}
+
 impl From<BulkDeleteAction> for BulkAction {
     fn from(_: BulkDeleteAction) -> Self {
         BulkAction::BulkDelete
+    }
+}
+
+impl From<BulkRestoreAction> for BulkAction {
+    fn from(_: BulkRestoreAction) -> Self {
+        BulkAction::BulkRestore
+    }
+}
+
+impl From<BulkForceDeleteAction> for BulkAction {
+    fn from(_: BulkForceDeleteAction) -> Self {
+        BulkAction::BulkForceDelete
     }
 }
 
@@ -379,7 +420,8 @@ impl<M: 'static, U: 'static> ResourceAction<M, U> {
     }
 }
 
-/// A row action accepted by [`Table::action`](crate::Table::action): `EditAction`, `DeleteAction`, or a custom [`Action`].
+/// A row action accepted by [`Table::action`](crate::Table::action): `ViewAction`, `EditAction`,
+/// `DeleteAction`, `RestoreAction`, `ForceDeleteAction`, or a custom [`Action`].
 pub struct TableRowAction<M> {
     pub(crate) kind: TableRowActionKind,
     model: std::marker::PhantomData<fn() -> M>,
@@ -424,6 +466,18 @@ impl<M> From<DeleteAction> for TableRowAction<M> {
     }
 }
 
+impl<M> From<RestoreAction> for TableRowAction<M> {
+    fn from(_: RestoreAction) -> Self {
+        Self::builtin(RowAction::Restore)
+    }
+}
+
+impl<M> From<ForceDeleteAction> for TableRowAction<M> {
+    fn from(_: ForceDeleteAction) -> Self {
+        Self::builtin(RowAction::ForceDelete)
+    }
+}
+
 impl<M> From<RowAction> for TableRowAction<M> {
     fn from(action: RowAction) -> Self {
         Self::builtin(action)
@@ -436,7 +490,8 @@ impl<M: 'static, U: 'static> From<ResourceAction<M, U>> for TableRowAction<M> {
     }
 }
 
-/// A bulk action accepted by [`Table::bulk_action`](crate::Table::bulk_action): `BulkDeleteAction` or [`BulkCustomAction`].
+/// A bulk action accepted by [`Table::bulk_action`](crate::Table::bulk_action): `BulkDeleteAction`,
+/// `BulkRestoreAction`, `BulkForceDeleteAction`, or [`BulkCustomAction`].
 pub struct TableBulkAction<M> {
     pub(crate) kind: TableBulkActionKind,
     model: std::marker::PhantomData<fn() -> M>,
@@ -466,6 +521,18 @@ impl<M> TableBulkAction<M> {
 impl<M> From<BulkDeleteAction> for TableBulkAction<M> {
     fn from(_: BulkDeleteAction) -> Self {
         Self::builtin(BulkAction::BulkDelete)
+    }
+}
+
+impl<M> From<BulkRestoreAction> for TableBulkAction<M> {
+    fn from(_: BulkRestoreAction) -> Self {
+        Self::builtin(BulkAction::BulkRestore)
+    }
+}
+
+impl<M> From<BulkForceDeleteAction> for TableBulkAction<M> {
+    fn from(_: BulkForceDeleteAction) -> Self {
+        Self::builtin(BulkAction::BulkForceDelete)
     }
 }
 

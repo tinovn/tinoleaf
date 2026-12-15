@@ -104,6 +104,17 @@ describe("request headers", () => {
     ]);
   });
 
+  it("includes trashed=with|only in _rows query when given", async () => {
+    const { api, calls } = setup([
+      { status: 200, body: { data: [] } },
+      { status: 200, body: { data: [] } },
+    ]);
+    await api.rows("products", { trashed: "only" });
+    await api.rows("products", { trashed: "with" });
+    expect(new URL(calls[0]!.url, "http://x.invalid").searchParams.get("trashed")).toBe("only");
+    expect(new URL(calls[1]!.url, "http://x.invalid").searchParams.get("trashed")).toBe("with");
+  });
+
   it("builds _options query with q, record and action", async () => {
     const { api, calls } = setup([{ status: 200, body: { data: [] } }]);
     await api.options("orders", "assignee_id", { q: " lan ", record: "12", action: "assign-order" });
@@ -164,6 +175,14 @@ describe("status codes", () => {
   it("404 is not-found", async () => {
     const { api } = setup([{ status: 404, body: { message: "Not Found" } }]);
     expect((await errorOf(api.record("products", "999"))).kind).toBe("not-found");
+  });
+
+  it("409 is conflict and preserves server conflict detail", async () => {
+    const { api } = setup([ME_OK, { status: 409, body: { message: "Sản phẩm đang nằm trong 3 đơn hàng." } }]);
+    const err = await errorOf(api.runAction("products", "force_delete", { key: "15" }));
+    expect(err.kind).toBe("conflict");
+    expect(err.status).toBe(409);
+    expect(err.detail).toBe("Sản phẩm đang nằm trong 3 đơn hàng.");
   });
 
   it("422 keeps the field errors (dotted keys) and drops the overall English message", async () => {
