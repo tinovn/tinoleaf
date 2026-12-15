@@ -1,29 +1,76 @@
 "use client";
-// Parts shared by Home and Docs: text with `code`, the ink code block with a copy button, links drawn as buttons,
-// the language switch, the site header and footer.
-import { CopyButton, DuoIcon, IconButton, Note, Segmented, cx, FOCUS_RING, useTinoLink } from "@tino/ui";
-import { ArrowRight, ChevronDown, ChevronUp, Menu, X } from "lucide-react";
+// Shared chrome and building blocks across Home, Docs, and 404:
+// announcement bar, sticky header with globe language switcher and dark/light toggle,
+// four-column footer, rich inline-code text, always-dark code sample, link button, and live demo card.
+import { CopyButton, Note, cx, FOCUS_RING, useTinoLink } from "@tino/ui";
+import { ArrowRight, ChevronDown, ChevronRight, ChevronUp, Globe, Moon, Sun } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useId, useState, type ReactNode } from "react";
 import { TinoleafLogo } from "../brand";
 import { DEMO_EMAIL, DEMO_GO_URL, DEMO_PASSWORD, DEMO_RUST_URL, siteText } from "../content/site-text";
-import { useSiteEnv } from "../env";
+import { toggleSiteLangPath, useSiteEnv } from "../env";
 import { useLang } from "../i18n";
 
-/** Switches the language on the same page. */
-export function LangSwitch({ className }: { className?: string }) {
-  const { lang, setLang } = useSiteEnv();
+/** Top release notice bar spanning the full viewport above the Home rails. */
+export function AnnouncementBar() {
+  const { lang, href } = useSiteEnv();
+  const { Link } = useTinoLink();
   const s = siteText(lang);
   return (
-    <Segmented
-      label={s.langGroup}
-      value={lang}
-      onChange={setLang}
-      options={[
-        ["vi", "Tiếng Việt"],
-        ["en", "English"],
-      ]}
-      className={className}
-    />
+    <div className="border-b border-tl-line bg-tl-bar px-4 py-[9px] text-center text-[13px] text-tl-muted">
+      {s.previewNotice}
+      <Link
+        href={href.docs("installation")}
+        className={cx("ml-2 rounded-sm text-tl-ac transition-colors hover:underline", FOCUS_RING)}
+      >
+        {s.announcementLink}
+      </Link>
+    </div>
+  );
+}
+
+/** Globe-framed segmented language switcher preserving the current route across `/vi` and `/`. */
+export function LangSwitch({ className }: { className?: string }) {
+  const { lang } = useSiteEnv();
+  const { Link } = useTinoLink();
+  const pathname = usePathname() || (lang === "vi" ? "/vi" : "/");
+  const s = siteText(lang);
+  const viHref = toggleSiteLangPath(pathname, "vi");
+  const enHref = toggleSiteLangPath(pathname, "en");
+
+  return (
+    <div
+      role="group"
+      aria-label={s.langGroup}
+      className={cx(
+        "flex h-11 items-center gap-0.5 rounded-[11px] border border-tl-line2 p-[3px] text-[13px]",
+        className,
+      )}
+    >
+      <Globe aria-hidden="true" className="mr-1 ml-[9px] size-4 shrink-0 text-tl-dim" strokeWidth={1.7} />
+      <Link
+        href={viHref}
+        aria-current={lang === "vi" ? "page" : undefined}
+        className={cx(
+          "grid h-9 place-items-center rounded-[8px] px-3 whitespace-nowrap transition-colors",
+          lang === "vi" ? "bg-tl-sel font-semibold text-tl-ink" : "text-tl-dim hover:text-tl-ac",
+          FOCUS_RING,
+        )}
+      >
+        Tiếng Việt
+      </Link>
+      <Link
+        href={enHref}
+        aria-current={lang === "en" ? "page" : undefined}
+        className={cx(
+          "grid h-9 place-items-center rounded-[8px] px-3 whitespace-nowrap transition-colors",
+          lang === "en" ? "bg-tl-sel font-semibold text-tl-ink" : "text-tl-dim hover:text-tl-ac",
+          FOCUS_RING,
+        )}
+      >
+        English
+      </Link>
+    </div>
   );
 }
 
@@ -33,7 +80,10 @@ export function Rich({ text }: { text: string }) {
     <>
       {text.split("`").map((part, i) =>
         i % 2 === 1 ? (
-          <code key={i} className="rounded-md bg-panel-3 px-1.5 py-0.5 font-mono text-[0.88em] text-ink [overflow-wrap:anywhere]">
+          <code
+            key={i}
+            className="rounded-md bg-panel-3 px-1.5 py-0.5 font-mono text-[0.88em] text-ink [overflow-wrap:anywhere]"
+          >
             {part}
           </code>
         ) : (
@@ -44,7 +94,7 @@ export function Rich({ text }: { text: string }) {
   );
 }
 
-/** Code block: file name (if any), language and a copy button on top; optional height cap with expand toggle. */
+/** Code block for Docs: always dark (.tl-k), file name, language, copy button, and optional collapse toggle. */
 export function CodeSample({
   code,
   lang,
@@ -66,16 +116,17 @@ export function CodeSample({
   const collapsed = canCollapse && !expanded;
 
   return (
-    <figure className={cx("min-w-0 overflow-hidden rounded-card bg-adm text-code-ink", className)}>
-      <figcaption className="flex h-12 items-center gap-3 border-b border-adm-line pr-2.5 pl-4">
-        <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-adm-text">{file ?? ""}</span>
-        <span className="font-mono text-[11.5px] font-semibold tracking-[0.06em] text-adm-text uppercase">
-          {lang}
-        </span>
+    <figure
+      className={cx(
+        "tl-k min-w-0 overflow-hidden rounded-[10px] border border-tl-line bg-tl-code text-tl-ink",
+        className,
+      )}
+    >
+      <figcaption className="flex h-12 items-center gap-3 border-b border-tl-line pr-2.5 pl-4">
+        <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-tl-dim">{file ?? ""}</span>
+        <span className="font-mono text-[11.5px] font-semibold tracking-[0.06em] text-tl-ac uppercase">{lang}</span>
         <CopyButton text={code} label={s.copyCode} />
       </figcaption>
-      {/* Keep source indentation: long lines scroll inside the block (focusable for the keyboard), the page
-          itself never scrolls sideways. */}
       <div className="relative">
         <pre
           id={codeId}
@@ -91,13 +142,13 @@ export function CodeSample({
         {collapsed && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-adm via-adm/85 to-transparent"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-tl-code via-tl-code/85 to-transparent"
           />
         )}
       </div>
       {canCollapse && (
-        <div className="flex items-center justify-between gap-3 border-t border-adm-line px-4 py-2">
-          <span className="font-mono text-[12px] text-adm-muted tabular-nums">
+        <div className="flex items-center justify-between gap-3 border-t border-tl-line px-4 py-2">
+          <span className="font-mono text-[12px] text-tl-dim tabular-nums">
             {lineCount} {s.codeLines}
           </span>
           <button
@@ -106,7 +157,7 @@ export function CodeSample({
             aria-controls={codeId}
             onClick={() => setExpanded((prev) => !prev)}
             className={cx(
-              "inline-flex h-9 items-center gap-1.5 rounded-ctl px-3.5 text-[13px] font-semibold text-code-ink hover:bg-adm-hover",
+              "inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-semibold text-tl-ink hover:bg-tl-panel",
               FOCUS_RING,
             )}
           >
@@ -124,11 +175,11 @@ export function CodeSample({
 }
 
 const LINK_KIND = {
-  primary: "bg-brand-fill text-on-brand shadow-btn hover:bg-brand-fill-hover",
-  secondary: "bg-panel text-ink shadow-ctl hover:text-brand-ink",
+  primary: "bg-tl-btn text-tl-btn-ink hover:opacity-90",
+  secondary: "border border-tl-line2 bg-transparent text-tl-ink hover:border-tl-ac hover:text-tl-ac",
 };
 
-/** A link drawn as a button (the design system's Button takes no href). */
+/** A link styled as a button for Docs and 404 CTAs. */
 export function LinkButton({
   href,
   kind = "primary",
@@ -147,8 +198,8 @@ export function LinkButton({
     <Link
       href={href}
       className={cx(
-        "inline-flex items-center justify-center gap-2 rounded-ctl font-semibold whitespace-nowrap transition-colors duration-200",
-        size === "lg" ? "h-12 px-5 text-[15px]" : "h-10 px-4 text-sm",
+        "inline-flex items-center justify-center gap-2 rounded-[9px] font-semibold whitespace-nowrap transition-colors duration-200",
+        size === "lg" ? "min-h-11 px-[18px] text-[15px]" : "h-10 px-4 text-sm",
         LINK_KIND[kind],
         FOCUS_RING,
       )}
@@ -159,7 +210,7 @@ export function LinkButton({
   );
 }
 
-/** Live demo links, shared credentials, and 30-minute reset notice (same-origin full-page links). */
+/** Live demo links, shared credentials, and 30-minute reset notice for Docs. */
 export function LiveDemoCard({ className }: { className?: string }) {
   const s = siteText(useLang());
   return (
@@ -182,7 +233,7 @@ export function LiveDemoCard({ className }: { className?: string }) {
             {s.demoGo}
           </LinkButton>
         </div>
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-ctl bg-panel-2 px-4 py-3 text-sm text-ink-2">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl bg-panel-2 px-4 py-3 text-sm text-ink-2">
           <div className="inline-flex items-center gap-2">
             <span>{s.demoAccountLabel}:</span>
             <code className="font-mono font-semibold text-ink">{DEMO_EMAIL}</code>
@@ -202,93 +253,144 @@ export function LiveDemoCard({ className }: { className?: string }) {
   );
 }
 
-export function SiteHeader({ current }: { current: "home" | "docs" | "none" }) {
+/** Sticky site header shared by Home, Docs, and 404. */
+export function SiteHeader({ current, framed = false }: { current: "home" | "docs" | "none"; framed?: boolean }) {
   const { lang, theme, toggleTheme, href } = useSiteEnv();
   const { Link } = useTinoLink();
   const s = siteText(lang);
   const dark = theme === "dark";
-  const [open, setOpen] = useState(false);
-  const links: Array<[string, string, boolean]> = [
-    [href.docs(), s.navDocs, current === "docs"],
-    [href.docs("quickstart"), s.navQuick, false],
-  ];
-  const link = (block: boolean) =>
-    links.map(([to, label, on]) => (
-      <Link
-        key={to}
-        href={to}
-        onClick={() => setOpen(false)}
-        aria-current={on ? "page" : undefined}
-        className={cx(
-          "inline-flex h-9 items-center rounded-full px-3 text-sm font-medium whitespace-nowrap text-ink-2 hover:bg-panel-3 hover:text-ink",
-          on && "bg-panel-3 font-semibold text-ink",
-          block && "h-10",
-          FOCUS_RING,
-        )}
-      >
-        {label}
-      </Link>
-    ));
+  const themeLabel = dark ? s.themeToLight : s.themeToDark;
+  const featuresHref = current === "home" ? "#tinh-nang" : `${href.home()}#tinh-nang`;
+
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-panel">
-      <div className="flex h-16 w-full items-center gap-3 px-[clamp(16px,4vw,40px)]">
-        <IconButton
-          label={s.menu}
-          aria-expanded={open}
-          aria-controls="tl-site-menu"
-          onClick={() => setOpen(!open)}
-          className="lg:hidden"
-        >
-          {open ? <X className="size-5" strokeWidth={2} /> : <Menu className="size-5" strokeWidth={2} />}
-        </IconButton>
-        <Link href={href.home()} onClick={() => setOpen(false)} className={cx("rounded-lg", FOCUS_RING)}>
-          <TinoleafLogo />
-        </Link>
-        <nav aria-label={s.navDocs} className="ml-3 flex gap-1 max-lg:hidden">
-          {link(false)}
-        </nav>
-        <span className="flex-1" />
-        <LangSwitch className="max-md:hidden" />
-        <IconButton label={s.themeToggle} onClick={toggleTheme}>
-          <DuoIcon name={dark ? "sun" : "moon"} className="size-5" />
-        </IconButton>
-        <span className="max-sm:hidden">
-          <LinkButton href={href.docs("installation")}>{s.start}</LinkButton>
-        </span>
-      </div>
-      {open && (
-        <nav
-          id="tl-site-menu"
-          aria-label={s.menu}
-          className="flex flex-col gap-1 border-t border-line px-4 py-3 lg:hidden"
-        >
-          {link(true)}
-          <LangSwitch className="mt-2 self-start md:hidden" />
-        </nav>
+    <header
+      className={cx(
+        "sticky top-0 z-40 flex flex-wrap items-center gap-x-7 gap-y-3 border-b border-tl-line bg-tl-bg/95 py-3 backdrop-blur-sm",
+        framed ? "px-7" : "w-full px-[clamp(16px,4vw,40px)]",
       )}
+    >
+      <Link href={href.home()} className={cx("rounded-lg", FOCUS_RING)}>
+        <TinoleafLogo />
+      </Link>
+      <nav aria-label={s.navMain} className="flex flex-auto flex-wrap gap-x-[22px] gap-y-1 text-[14px] text-tl-muted">
+        <Link href={featuresHref} className={cx("rounded-sm text-tl-muted transition-colors hover:text-tl-ac", FOCUS_RING)}>
+          {s.navFeatures}
+        </Link>
+        <Link
+          href={href.docs("installation")}
+          aria-current={current === "docs" ? "page" : undefined}
+          className={cx(
+            "rounded-sm transition-colors hover:text-tl-ac",
+            current === "docs" ? "font-semibold text-tl-ink" : "text-tl-muted",
+            FOCUS_RING,
+          )}
+        >
+          {s.navDocs}
+        </Link>
+        <Link href={DEMO_RUST_URL} className={cx("rounded-sm text-tl-muted transition-colors hover:text-tl-ac", FOCUS_RING)}>
+          {s.navDemoRust}
+        </Link>
+        <Link href={DEMO_GO_URL} className={cx("rounded-sm text-tl-muted transition-colors hover:text-tl-ac", FOCUS_RING)}>
+          {s.navDemoGo}
+        </Link>
+      </nav>
+      <div className="flex items-center gap-2.5">
+        <LangSwitch />
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label={themeLabel}
+          title={themeLabel}
+          className={cx(
+            "grid size-11 shrink-0 cursor-pointer place-items-center rounded-[11px] border border-tl-line2 bg-transparent text-tl-ink transition-colors hover:border-tl-ac hover:text-tl-ac",
+            FOCUS_RING,
+          )}
+        >
+          {dark ? (
+            <Sun aria-hidden="true" className="size-[18px]" strokeWidth={1.8} />
+          ) : (
+            <Moon aria-hidden="true" className="size-[18px]" strokeWidth={1.8} />
+          )}
+        </button>
+        <Link
+          href={href.docs("quickstart")}
+          className={cx(
+            "inline-flex h-11 items-center gap-1.5 rounded-[11px] bg-tl-btn px-4 text-[14px] font-semibold whitespace-nowrap text-tl-btn-ink transition-opacity hover:opacity-90 max-sm:hidden",
+            FOCUS_RING,
+          )}
+        >
+          {s.start}
+          <ChevronRight aria-hidden="true" className="size-3.5" strokeWidth={2} />
+        </Link>
+      </div>
     </header>
   );
 }
 
-export function SiteFooter() {
+/** Four-column site footer matching the site v2 design. */
+export function SiteFooter({ framed = false }: { framed?: boolean }) {
   const { lang, href } = useSiteEnv();
   const { Link } = useTinoLink();
   const s = siteText(lang);
   return (
-    <footer className="border-t border-line">
-      <div className="flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-3 px-[clamp(16px,4vw,40px)] py-6 text-[13.5px] text-ink-3">
-        <span>
-          Tinoleaf · MIT · {s.by}
-        </span>
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-          <Link href={href.docs()} className={cx("text-ink-2 hover:text-ink", FOCUS_RING)}>
-            {s.navDocs}
-          </Link>
-          <Link href={href.docs("quickstart")} className={cx("text-ink-2 hover:text-ink", FOCUS_RING)}>
-            {s.navQuick}
-          </Link>
-        </div>
+    <footer
+      className={cx(
+        "flex flex-wrap gap-x-16 gap-y-8 border-t border-tl-line py-12 text-[14px]",
+        framed ? "px-7" : "w-full px-[clamp(16px,4vw,40px)]",
+      )}
+    >
+      <div className="flex-[1_1_240px]">
+        <p className="font-bold text-tl-ink">Tinoleaf</p>
+        <p className="mt-1.5 max-w-[260px] text-tl-dim">{s.footerTagline}</p>
       </div>
+      <div>
+        <p className="mb-2.5 text-tl-dim">{s.footerDocs}</p>
+        <Link
+          href={href.docs("installation")}
+          className={cx("block rounded-sm py-[3px] text-tl-ink transition-colors hover:text-tl-ac", FOCUS_RING)}
+        >
+          {s.footerInstall}
+        </Link>
+        <Link
+          href={href.docs("quickstart")}
+          className={cx("block rounded-sm py-[3px] text-tl-ink transition-colors hover:text-tl-ac", FOCUS_RING)}
+        >
+          {s.footerQuickstart}
+        </Link>
+        <Link
+          href={href.docs("resources")}
+          className={cx("block rounded-sm py-[3px] text-tl-ink transition-colors hover:text-tl-ac", FOCUS_RING)}
+        >
+          {s.footerResources}
+        </Link>
+        <Link
+          href={href.docs("access")}
+          className={cx("block rounded-sm py-[3px] text-tl-ink transition-colors hover:text-tl-ac", FOCUS_RING)}
+        >
+          {s.footerAccess}
+        </Link>
+      </div>
+      <div>
+        <p className="mb-2.5 text-tl-dim">{s.footerDemo}</p>
+        <Link
+          href={DEMO_RUST_URL}
+          className={cx("block rounded-sm py-[3px] text-tl-ink transition-colors hover:text-tl-ac", FOCUS_RING)}
+        >
+          {s.footerShopRust}
+        </Link>
+        <Link
+          href={DEMO_GO_URL}
+          className={cx("block rounded-sm py-[3px] text-tl-ink transition-colors hover:text-tl-ac", FOCUS_RING)}
+        >
+          {s.footerShopGo}
+        </Link>
+      </div>
+      <div>
+        <p className="mb-2.5 text-tl-dim">{s.footerProject}</p>
+        <span className="block py-[3px] text-tl-ink">{s.footerLicense}</span>
+        <span className="block py-[3px] text-tl-ink">{s.by}</span>
+      </div>
+      <p className="mt-3 flex-[1_1_100%] text-[13px] text-tl-dim">{s.copyright}</p>
     </footer>
   );
 }

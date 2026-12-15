@@ -18,7 +18,7 @@ export interface SiteEnv {
 const SiteEnvContext = createContext<SiteEnv>({
   lang: "en",
   setLang: () => {},
-  theme: "light",
+  theme: "dark",
   toggleTheme: () => {},
   href: createSiteHref("en"),
 });
