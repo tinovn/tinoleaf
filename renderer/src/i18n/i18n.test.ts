@@ -47,6 +47,7 @@ const samples: { [K in FnKey]: Args<K>[] } = {
   ruleMaxItems: [["5"]],
   ruleMaxTagLength: [["32"]],
   removeItem: [["Ghi chữ"]],
+  tabErrorCount: [[1], [2]],
 };
 
 const call = (fn: unknown, args: readonly unknown[]) => (fn as (...a: readonly unknown[]) => unknown)(...args);

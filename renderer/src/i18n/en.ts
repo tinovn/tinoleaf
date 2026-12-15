@@ -114,4 +114,7 @@ export const en: Text = {
   tagsPlaceholder: "Type a tag and press Enter",
   removeItem: (label) => `Remove ${label}`,
   noOptionsFound: "No matching options",
+  // Form layout (Tabs, 1-4 column grid, Fieldset)
+  formTabsLabel: "Form sections",
+  tabErrorCount: (n) => `${n} ${n === 1 ? "error" : "errors"}`,
 };

@@ -121,6 +121,9 @@ export const vi = {
   tagsPlaceholder: "Nhập thẻ rồi nhấn Enter",
   removeItem: (label: string) => `Gỡ ${label}`,
   noOptionsFound: "Không tìm thấy lựa chọn phù hợp",
+  // Bố cục biểu mẫu (Tab, lưới 1–4 cột, Fieldset)
+  formTabsLabel: "Mục biểu mẫu",
+  tabErrorCount: (n: number) => `${n} lỗi`,
 };
 
 export type Text = typeof vi;
