@@ -4,6 +4,8 @@ use super::action::CustomAction;
 use super::common::{Icon, Locale, is_false};
 use super::form::Form;
 use super::infolist::Infolist;
+use super::relation::RelationManager;
+use super::search::GlobalSearchConfig;
 use super::table::Table;
 use super::widget::Widget;
 
@@ -125,4 +127,10 @@ pub struct Page {
     /// Only the widgets the user may see.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub widgets: Vec<Widget>,
+    /// Relation managers on an edit or view page that the user may view.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub relations: Vec<RelationManager>,
+    /// Global search bar configuration when the user can search at least one resource.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub global_search: Option<GlobalSearchConfig>,
 }

@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Hàng hoá",
+      "items": [
+        {
+          "label": "Sản phẩm",
+          "page": "products",
+          "icon": "cube"
+        },
+        {
+          "label": "Nhãn",
+          "page": "tags",
+          "icon": "tag"
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "edit",
+    "title": "Bánh kem dâu 20 cm",
+    "resource": {
+      "slug": "products",
+      "label": "Sản phẩm",
+      "singular_label": "sản phẩm"
+    },
+    "record_key": "1",
+    "can": {
+      "create": false,
+      "update": true,
+      "delete": false
+    }
+  },
+  "form": {
+    "columns": 2,
+    "sections": [
+      {
+        "title": "Thông tin",
+        "fields": [
+          {
+            "type": "text",
+            "name": "name",
+            "label": "Tên sản phẩm",
+            "required": true,
+            "max_length": 120,
+            "span": "full"
+          },
+          {
+            "type": "text",
+            "name": "sku",
+            "label": "Mã sản phẩm",
+            "required": true,
+            "max_length": 32,
+            "mono": true
+          },
+          {
+            "type": "money",
+            "name": "price",
+            "label": "Giá bán",
+            "required": true,
+            "currency": "VND",
+            "min": 0
+          }
+        ]
+      }
+    ]
+  },
+  "relations": [
+    {
+      "name": "tags",
+      "kind": "belongs_to_many",
+      "title": "Nhãn sản phẩm",
+      "resource": {
+        "slug": "tags",
+        "label": "Nhãn",
+        "singular_label": "nhãn"
+      },
+      "icon": "tag",
+      "can": {
+        "create": false,
+        "attach": true,
+        "detach": true
+      },
+      "table": {
+        "columns": [
+          {
+            "type": "text",
+            "name": "name",
+            "label": "Tên nhãn",
+            "searchable": true,
+            "sortable": true
+          },
+          {
+            "type": "text",
+            "name": "slug",
+            "label": "Định danh",
+            "mono": true
+          }
+        ],
+        "default_sort": {
+          "column": "name",
+          "direction": "asc"
+        },
+        "empty_state": {
+          "title": "Chưa gắn nhãn nào",
+          "description": "Bấm Thêm nhãn để gắn nhãn cho sản phẩm này."
+        }
+      }
+    }
+  ]
+}

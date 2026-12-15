@@ -66,6 +66,11 @@ fn check_rust_type(def: &str, name: &str, value: &Value) {
         "LoginRequest" => round_trip::<LoginRequest>(name, value),
         "BulkActionRequest" => round_trip::<BulkActionRequest>(name, value),
         "RecordInput" => round_trip::<RecordInput>(name, value),
+        "AttachRequest" => round_trip::<AttachRequest>(name, value),
+        "DetachRequest" => round_trip::<DetachRequest>(name, value),
+        "CsvImportResult" => round_trip::<CsvImportResult>(name, value),
+        "CsvImportFailed" => round_trip::<CsvImportFailed>(name, value),
+        "GlobalSearchResponse" => round_trip::<GlobalSearchResponse>(name, value),
         other => panic!("{name}: no Rust type for $defs/{other}"),
     }
 }
@@ -74,6 +79,9 @@ fn check_rust_type(def: &str, name: &str, value: &Value) {
 fn def_of(file_stem: &str) -> String {
     if file_stem.starts_with("widget-data.chart-") {
         return "ChartWidgetData".to_owned();
+    }
+    if file_stem.starts_with("global-search.") {
+        return "GlobalSearchResponse".to_owned();
     }
     let prefix = file_stem.split('.').next().unwrap();
     prefix
@@ -207,6 +215,29 @@ fn the_all_kinds_fixture_has_every_node_type_and_the_rust_types_know_them() {
         used.extend(types_of(&section["entries"], "entry"));
     }
     used.extend(types_of(&page["widgets"], "widget"));
+    assert!(
+        page["table"].get("csv_export").is_some(),
+        "page.all-kinds.json must cover table.csv_export"
+    );
+    assert!(
+        page["table"].get("csv_import").is_some(),
+        "page.all-kinds.json must cover table.csv_import"
+    );
+    let relation_kinds: BTreeSet<&str> = page["relations"]
+        .as_array()
+        .expect("page.all-kinds.json must cover relations")
+        .iter()
+        .map(|rel| rel["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        relation_kinds,
+        BTreeSet::from(["has_many", "belongs_to_many"]),
+        "page.all-kinds.json must cover both relation kinds"
+    );
+    assert!(
+        page.get("global_search").is_some(),
+        "page.all-kinds.json must cover global_search"
+    );
     assert_eq!(
         used,
         node_types_in_schema(&root),
@@ -374,6 +405,127 @@ fn the_json_schema_rejects_what_v1_does_not_allow() {
             json!({"labels": ["01/12"], "series": [{"name": "Rev", "values": ["bad"]}]}),
             "non-numeric chart value",
         ),
+        ("AttachRequest", json!({}), "attach request missing id"),
+        ("AttachRequest", json!({"id": ""}), "attach request empty id"),
+        ("DetachRequest", json!({"ids": []}), "detach request with 0 keys"),
+        (
+            "DetachRequest",
+            json!({"ids": (1..=101).map(|i| i.to_string()).collect::<Vec<_>>()}),
+            "detach request with 101 keys",
+        ),
+        ("CsvExportSpec", json!({"max_rows": 0}), "csv export max_rows below 1"),
+        (
+            "CsvExportSpec",
+            json!({"max_rows": 50001}),
+            "csv export max_rows above 50000",
+        ),
+        (
+            "CsvImportSpec",
+            json!({"max_rows": 100, "max_kb": 10241, "columns": [{"name": "sku", "label": "SKU"}]}),
+            "csv import max_kb above 10240",
+        ),
+        (
+            "CsvImportSpec",
+            json!({"max_rows": 100, "max_kb": 512, "columns": []}),
+            "csv import with empty columns",
+        ),
+        (
+            "CsvImportResult",
+            json!({
+                "imported": 1,
+                "notification": {"status": "success", "title": "OK"},
+                "row_errors": []
+            }),
+            "csv import result with row_errors",
+        ),
+        (
+            "CsvImportResult",
+            json!({
+                "imported": 0,
+                "notification": {"status": "success", "title": "OK"}
+            }),
+            "csv import result with imported 0",
+        ),
+        (
+            "CsvImportFailed",
+            json!({"message": "Lỗi", "row_errors": [], "total_errors": 1}),
+            "csv import failed with empty row_errors",
+        ),
+        (
+            "CsvImportFailed",
+            json!({
+                "message": "Lỗi",
+                "row_errors": [{"line": 1, "errors": {"sku": ["Sai"]}}],
+                "total_errors": 1
+            }),
+            "csv import failed with header line 1",
+        ),
+        (
+            "CsvImportFailed",
+            json!({
+                "message": "Lỗi",
+                "row_errors": (2..=52).map(|line| json!({"line": line, "errors": {"sku": ["Sai"]}})).collect::<Vec<_>>(),
+                "total_errors": 51
+            }),
+            "csv import failed with 51 row_errors",
+        ),
+        (
+            "GlobalSearchHit",
+            json!({
+                "resource": "products",
+                "resource_label": "Sản phẩm",
+                "icon": "not-an-icon",
+                "key": "1",
+                "title": "Bánh",
+                "href": "/admin/products/1"
+            }),
+            "global search hit with unknown icon",
+        ),
+        (
+            "GlobalSearchHit",
+            json!({
+                "resource": "products",
+                "resource_label": "Sản phẩm",
+                "key": "1",
+                "title": "Bánh",
+                "href": "https://evil.example/x"
+            }),
+            "global search hit with non-relative href",
+        ),
+        (
+            "GlobalSearchResponse",
+            json!({
+                "hits": (1..=21).map(|i| json!({
+                    "resource": "products",
+                    "resource_label": "Sản phẩm",
+                    "key": i.to_string(),
+                    "title": format!("Item {i}"),
+                    "href": format!("/admin/products/{i}")
+                })).collect::<Vec<_>>()
+            }),
+            "global search response with 21 hits",
+        ),
+        (
+            "Page",
+            json!({
+                "schema": 1,
+                "panel": {
+                    "id": "admin",
+                    "path": "/admin",
+                    "brand": {"name": "Shop"},
+                    "locale": "vi",
+                    "timezone": "Asia/Ho_Chi_Minh"
+                },
+                "navigation": [],
+                "page": {
+                    "kind": "edit",
+                    "title": "X",
+                    "can": {"create": false, "update": true, "delete": false}
+                },
+                "relations": []
+            }),
+            "page with empty relations array",
+        ),
     ];
     for (def, value, why) in cases {
         assert!(
@@ -533,4 +685,129 @@ fn soft_delete_flags_omit_false_and_round_trip() {
     for action in [BulkAction::BulkRestore, BulkAction::BulkForceDelete] {
         round_trip::<BulkAction>("bulk_action", &serde_json::to_value(&action).unwrap());
     }
+}
+
+#[test]
+fn v1_4_types_round_trip_and_omit_unset_optionals() {
+    let root = root_schema();
+
+    let attach = AttachRequest { id: "42".to_owned() };
+    let attach_json = serde_json::to_value(&attach).unwrap();
+    assert!(errors(&validator(&root, "AttachRequest"), &attach_json).is_empty());
+    round_trip::<AttachRequest>("attach", &attach_json);
+
+    let detach = DetachRequest {
+        ids: vec!["1".to_owned(), "2".to_owned()],
+    };
+    let detach_json = serde_json::to_value(&detach).unwrap();
+    assert!(errors(&validator(&root, "DetachRequest"), &detach_json).is_empty());
+    round_trip::<DetachRequest>("detach", &detach_json);
+
+    let export = CsvExportSpec {
+        filename: None,
+        max_rows: 10_000,
+    };
+    let export_json = serde_json::to_value(&export).unwrap();
+    assert!(export_json.get("filename").is_none());
+    assert!(errors(&validator(&root, "CsvExportSpec"), &export_json).is_empty());
+    round_trip::<CsvExportSpec>("csv_export", &export_json);
+
+    let import = CsvImportSpec {
+        max_rows: 1_000,
+        max_kb: 2_048,
+        columns: vec![
+            CsvImportColumn {
+                name: "sku".to_owned(),
+                label: "SKU".to_owned(),
+                required: true,
+            },
+            CsvImportColumn {
+                name: "stock".to_owned(),
+                label: "Tồn kho".to_owned(),
+                required: false,
+            },
+        ],
+    };
+    let import_json = serde_json::to_value(&import).unwrap();
+    assert!(import_json["columns"][1].get("required").is_none());
+    assert!(errors(&validator(&root, "CsvImportSpec"), &import_json).is_empty());
+    round_trip::<CsvImportSpec>("csv_import", &import_json);
+
+    let search_cfg = GlobalSearchConfig::default();
+    let search_cfg_json = serde_json::to_value(&search_cfg).unwrap();
+    assert_eq!(search_cfg_json, json!({}));
+    assert!(errors(&validator(&root, "GlobalSearchConfig"), &search_cfg_json).is_empty());
+    round_trip::<GlobalSearchConfig>("global_search_config", &search_cfg_json);
+
+    let empty_search = GlobalSearchResponse::default();
+    let empty_search_json = serde_json::to_value(&empty_search).unwrap();
+    assert_eq!(empty_search_json, json!({"hits": []}));
+    assert!(errors(&validator(&root, "GlobalSearchResponse"), &empty_search_json).is_empty());
+    round_trip::<GlobalSearchResponse>("empty_global_search", &empty_search_json);
+
+    let minimal_hit = GlobalSearchHit {
+        resource: "products".to_owned(),
+        resource_label: "Sản phẩm".to_owned(),
+        icon: None,
+        key: "1".to_owned(),
+        title: "Bánh mì".to_owned(),
+        subtitle: None,
+        href: "/admin/products/1/edit".to_owned(),
+    };
+    let hit_json = serde_json::to_value(&minimal_hit).unwrap();
+    assert!(hit_json.get("icon").is_none());
+    assert!(hit_json.get("subtitle").is_none());
+    assert!(errors(&validator(&root, "GlobalSearchHit"), &hit_json).is_empty());
+    round_trip::<GlobalSearchHit>("minimal_global_search_hit", &hit_json);
+
+    let relation = RelationManager {
+        name: "tags".to_owned(),
+        kind: RelationKind::BelongsToMany,
+        title: "Nhãn".to_owned(),
+        resource: ResourceMeta {
+            slug: "tags".to_owned(),
+            label: "Nhãn".to_owned(),
+            singular_label: "nhãn".to_owned(),
+        },
+        icon: None,
+        can: RelationCan {
+            create: false,
+            attach: true,
+            detach: true,
+        },
+        table: Table {
+            columns: vec![Column {
+                name: "name".to_owned(),
+                label: "Tên".to_owned(),
+                sortable: false,
+                searchable: false,
+                hide_below: None,
+                kind: ColumnKind::Text {
+                    description: None,
+                    mono: false,
+                    copyable: false,
+                },
+            }],
+            filters: Vec::new(),
+            actions: Vec::new(),
+            bulk_actions: Vec::new(),
+            header_actions: Vec::new(),
+            default_sort: None,
+            per_page: None,
+            empty_state: None,
+            soft_deletes: false,
+            csv_export: None,
+            csv_import: None,
+        },
+        form: None,
+    };
+    let rel_json = serde_json::to_value(&relation).unwrap();
+    assert!(rel_json.get("icon").is_none());
+    assert!(rel_json.get("form").is_none());
+    assert_eq!(
+        rel_json["can"],
+        json!({"create": false, "attach": true, "detach": true})
+    );
+    assert!(errors(&validator(&root, "RelationManager"), &rel_json).is_empty());
+    round_trip::<RelationManager>("minimal_relation_manager", &rel_json);
 }

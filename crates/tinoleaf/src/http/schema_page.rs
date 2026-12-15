@@ -171,6 +171,8 @@ pub(crate) async fn show<U: Authenticatable>(
                 .collect(),
             _ => Vec::new(),
         },
+        relations: Vec::new(),
+        global_search: None,
     }))
 }
 

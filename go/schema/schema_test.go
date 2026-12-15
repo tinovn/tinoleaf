@@ -111,6 +111,9 @@ func defOf(file string) string {
 	if strings.HasPrefix(file, "widget-data.chart-") {
 		return "ChartWidgetData"
 	}
+	if strings.HasPrefix(file, "global-search.") {
+		return "GlobalSearchResponse"
+	}
 	kebab, _, _ := strings.Cut(strings.TrimSuffix(file, ".json"), ".")
 	var b strings.Builder
 	for part := range strings.SplitSeq(kebab, "-") {
@@ -205,6 +208,16 @@ func TestEveryFixtureRoundTripsAndPassesSchema(t *testing.T) {
 				roundTripFixture[schema.BulkActionRequest](t, def, raw)
 			case "RecordInput":
 				roundTripFixture[schema.RecordInput](t, def, raw)
+			case "AttachRequest":
+				roundTripFixture[schema.AttachRequest](t, def, raw)
+			case "DetachRequest":
+				roundTripFixture[schema.DetachRequest](t, def, raw)
+			case "CsvImportResult":
+				roundTripFixture[schema.CSVImportResult](t, def, raw)
+			case "CsvImportFailed":
+				roundTripFixture[schema.CSVImportFailed](t, def, raw)
+			case "GlobalSearchResponse":
+				roundTripFixture[schema.GlobalSearchResponse](t, def, raw)
 			default:
 				t.Fatalf("no Go type mapped for $defs/%s", def)
 			}
@@ -483,6 +496,19 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 			t.Fatalf("unexpected Widget type %T", w)
 		}
 	}
+	if page.Table == nil || page.Table.CSVExport == nil || page.Table.CSVImport == nil {
+		t.Fatalf("page.all-kinds.json must cover table.csv_export and table.csv_import")
+	}
+	relKinds := make(map[schema.RelationKind]bool)
+	for _, rel := range page.Relations {
+		relKinds[rel.Kind] = true
+	}
+	if !relKinds[schema.RelationKindHasMany] || !relKinds[schema.RelationKindBelongsToMany] {
+		t.Fatalf("page.all-kinds.json must cover both relation kinds, got %v", relKinds)
+	}
+	if page.GlobalSearch == nil {
+		t.Fatalf("page.all-kinds.json must cover global_search")
+	}
 
 	if !maps.Equal(gotTypes, schemaTypes) {
 		want := slices.Sorted(maps.Keys(schemaTypes))
@@ -637,15 +663,17 @@ func TestZeroValues(t *testing.T) {
 		if !ok || len(nav) != 0 {
 			t.Fatalf("expected navigation=[], got %#v", obj["navigation"])
 		}
-		if _, exists := obj["widgets"]; exists {
-			t.Fatalf("expected widgets omitted when empty, got %#v", obj["widgets"])
+		for _, omitted := range []string{"widgets", "relations", "global_search"} {
+			if _, exists := obj[omitted]; exists {
+				t.Fatalf("expected %s omitted when unset, got %#v", omitted, obj[omitted])
+			}
 		}
 		tbl := obj["table"].(map[string]any)
 		cols, ok := tbl["columns"].([]any)
 		if !ok || len(cols) != 0 {
 			t.Fatalf("expected table.columns=[], got %#v", tbl["columns"])
 		}
-		for _, omitted := range []string{"filters", "actions", "bulk_actions", "default_sort", "per_page", "empty_state", "soft_deletes"} {
+		for _, omitted := range []string{"filters", "actions", "bulk_actions", "default_sort", "per_page", "empty_state", "soft_deletes", "csv_export", "csv_import"} {
 			if _, exists := tbl[omitted]; exists {
 				t.Fatalf("expected table.%s omitted, got %#v", omitted, tbl[omitted])
 			}
@@ -1033,6 +1061,148 @@ func TestZeroValues(t *testing.T) {
 		var badFS schema.Fieldset
 		if err := json.Unmarshal([]byte(`{"type":"text","title":"Giá","fields":[]}`), &badFS); err == nil {
 			t.Fatal("expected Fieldset to reject non-fieldset type tag")
+		}
+	})
+
+	t.Run("v1.4 types round-trip, omit unset optionals, and reject invalid JSON Schema shapes", func(t *testing.T) {
+		attachRaw, err := json.Marshal(schema.AttachRequest{ID: "42"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		roundTripFixture[schema.AttachRequest](t, "AttachRequest", attachRaw)
+
+		detachRaw, err := json.Marshal(schema.DetachRequest{IDs: []string{"1", "2"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		roundTripFixture[schema.DetachRequest](t, "DetachRequest", detachRaw)
+
+		expRaw, err := json.Marshal(schema.CSVExportSpec{MaxRows: 10000})
+		if err != nil {
+			t.Fatal(err)
+		}
+		expObj := decodeExactJSON(t, expRaw).(map[string]any)
+		if _, exists := expObj["filename"]; exists {
+			t.Fatalf("expected CSVExportSpec.filename omitted, got %#v", expObj["filename"])
+		}
+		roundTripFixture[schema.CSVExportSpec](t, "CsvExportSpec", expRaw)
+
+		impRaw, err := json.Marshal(schema.CSVImportSpec{
+			MaxRows: 1000,
+			MaxKB:   2048,
+			Columns: []schema.CSVImportColumn{
+				{Name: "sku", Label: "SKU", Required: true},
+				{Name: "stock", Label: "Tồn kho"},
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		impCols := decodeExactJSON(t, impRaw).(map[string]any)["columns"].([]any)
+		if _, exists := impCols[1].(map[string]any)["required"]; exists {
+			t.Fatalf("expected optional CSVImportColumn.required omitted when false")
+		}
+		roundTripFixture[schema.CSVImportSpec](t, "CsvImportSpec", impRaw)
+
+		cfgRaw, err := json.Marshal(schema.GlobalSearchConfig{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(cfgRaw) != `{}` {
+			t.Fatalf("expected empty GlobalSearchConfig to marshal as {}, got %s", cfgRaw)
+		}
+		roundTripFixture[schema.GlobalSearchConfig](t, "GlobalSearchConfig", cfgRaw)
+
+		emptySearchRaw, err := json.Marshal(schema.GlobalSearchResponse{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(emptySearchRaw) != `{"hits":[]}` {
+			t.Fatalf("expected zero GlobalSearchResponse to marshal as {\"hits\":[]}, got %s", emptySearchRaw)
+		}
+		roundTripFixture[schema.GlobalSearchResponse](t, "GlobalSearchResponse", emptySearchRaw)
+
+		hitRaw, err := json.Marshal(schema.GlobalSearchHit{
+			Resource:      "products",
+			ResourceLabel: "Sản phẩm",
+			Key:           "1",
+			Title:         "Bánh mì",
+			Href:          "/admin/products/1/edit",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		hitObj := decodeExactJSON(t, hitRaw).(map[string]any)
+		for _, omitted := range []string{"icon", "subtitle"} {
+			if _, exists := hitObj[omitted]; exists {
+				t.Fatalf("expected GlobalSearchHit.%s omitted, got %#v", omitted, hitObj[omitted])
+			}
+		}
+		roundTripFixture[schema.GlobalSearchHit](t, "GlobalSearchHit", hitRaw)
+
+		relRaw, err := json.Marshal(schema.RelationManager{
+			Name:     "tags",
+			Kind:     schema.RelationKindBelongsToMany,
+			Title:    "Nhãn",
+			Resource: schema.ResourceMeta{Slug: "tags", Label: "Nhãn", SingularLabel: "nhãn"},
+			Can:      schema.RelationCan{Attach: true, Detach: true},
+			Table: schema.Table{
+				Columns: schema.Columns{schema.TextColumn{Name: "name", Label: "Tên"}},
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		relObj := decodeExactJSON(t, relRaw).(map[string]any)
+		for _, omitted := range []string{"icon", "form"} {
+			if _, exists := relObj[omitted]; exists {
+				t.Fatalf("expected RelationManager.%s omitted, got %#v", omitted, relObj[omitted])
+			}
+		}
+		roundTripFixture[schema.RelationManager](t, "RelationManager", relRaw)
+
+		ids101 := make([]string, 101)
+		for i := range ids101 {
+			ids101[i] = strconv.Itoa(i + 1)
+		}
+		badDetach101, err := json.Marshal(schema.DetachRequest{IDs: ids101})
+		if err != nil {
+			t.Fatal(err)
+		}
+		hits21 := make([]schema.GlobalSearchHit, 21)
+		for i := range hits21 {
+			k := strconv.Itoa(i + 1)
+			hits21[i] = schema.GlobalSearchHit{
+				Resource:      "products",
+				ResourceLabel: "Sản phẩm",
+				Key:           k,
+				Title:         "Item " + k,
+				Href:          "/admin/products/" + k,
+			}
+		}
+		badSearch21, err := json.Marshal(schema.GlobalSearchResponse{Hits: hits21})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		rejectCases := []struct {
+			def  string
+			body []byte
+			why  string
+		}{
+			{"DetachRequest", []byte(`{"ids":[]}`), "0 keys"},
+			{"DetachRequest", badDetach101, "101 keys"},
+			{"CsvImportResult", []byte(`{"imported":1,"notification":{"status":"success","title":"OK"},"row_errors":[]}`), "row_errors present"},
+			{"CsvImportResult", []byte(`{"imported":0,"notification":{"status":"success","title":"OK"}}`), "imported 0"},
+			{"CsvImportFailed", []byte(`{"message":"Lỗi","row_errors":[],"total_errors":1}`), "empty row_errors"},
+			{"CsvImportFailed", []byte(`{"message":"Lỗi","row_errors":[{"line":1,"errors":{"sku":["Sai"]}}],"total_errors":1}`), "header line 1"},
+			{"GlobalSearchResponse", badSearch21, "21 hits"},
+			{"GlobalSearchHit", []byte(`{"resource":"products","resource_label":"SP","icon":"bogus","key":"1","title":"A","href":"/admin/products/1"}`), "unknown icon"},
+		}
+		for _, tc := range rejectCases {
+			if err := schematest.Check(tc.def, tc.body); err == nil {
+				t.Fatalf("expected JSON Schema $defs/%s to reject %s", tc.def, tc.why)
+			}
 		}
 	})
 }

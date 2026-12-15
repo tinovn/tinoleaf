@@ -1,0 +1,192 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Bán hàng",
+      "items": [
+        {
+          "label": "Đơn hàng",
+          "page": "orders",
+          "icon": "clipboard",
+          "badge": 38
+        },
+        {
+          "label": "Khách hàng",
+          "page": "customers",
+          "icon": "users"
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "edit",
+    "title": "Lan Nguyễn",
+    "resource": {
+      "slug": "customers",
+      "label": "Khách hàng",
+      "singular_label": "khách hàng"
+    },
+    "record_key": "1",
+    "can": {
+      "create": false,
+      "update": true,
+      "delete": false
+    }
+  },
+  "form": {
+    "columns": 2,
+    "sections": [
+      {
+        "title": "Thông tin khách hàng",
+        "fields": [
+          {
+            "type": "text",
+            "name": "name",
+            "label": "Họ và tên",
+            "required": true,
+            "max_length": 120,
+            "span": "full"
+          },
+          {
+            "type": "text",
+            "name": "email",
+            "label": "Email",
+            "required": true,
+            "input": "email"
+          },
+          {
+            "type": "text",
+            "name": "phone",
+            "label": "Số điện thoại",
+            "input": "tel",
+            "mono": true
+          }
+        ]
+      }
+    ]
+  },
+  "relations": [
+    {
+      "name": "orders",
+      "kind": "has_many",
+      "title": "Đơn hàng của khách",
+      "resource": {
+        "slug": "orders",
+        "label": "Đơn hàng",
+        "singular_label": "đơn hàng"
+      },
+      "icon": "clipboard",
+      "can": {
+        "create": true,
+        "attach": false,
+        "detach": false
+      },
+      "table": {
+        "columns": [
+          {
+            "type": "text",
+            "name": "code",
+            "label": "Mã đơn",
+            "mono": true,
+            "searchable": true,
+            "sortable": true
+          },
+          {
+            "type": "money",
+            "name": "total",
+            "label": "Tổng",
+            "currency": "VND",
+            "sortable": true
+          },
+          {
+            "type": "badge",
+            "name": "status",
+            "label": "Trạng thái",
+            "options": [
+              {
+                "value": "new",
+                "label": "Chờ xử lý",
+                "color": "warning"
+              },
+              {
+                "value": "paid",
+                "label": "Đã thanh toán",
+                "color": "success"
+              },
+              {
+                "value": "cancel",
+                "label": "Đã huỷ",
+                "color": "danger"
+              }
+            ]
+          },
+          {
+            "type": "date",
+            "name": "placed_at",
+            "label": "Đặt lúc",
+            "format": "datetime",
+            "sortable": true
+          }
+        ],
+        "actions": [
+          {
+            "type": "view"
+          },
+          {
+            "type": "edit"
+          },
+          {
+            "type": "delete"
+          }
+        ],
+        "default_sort": {
+          "column": "placed_at",
+          "direction": "desc"
+        }
+      },
+      "form": {
+        "columns": 2,
+        "sections": [
+          {
+            "title": "Thông tin đơn hàng",
+            "fields": [
+              {
+                "type": "text",
+                "name": "code",
+                "label": "Mã đơn",
+                "required": true,
+                "mono": true
+              },
+              {
+                "type": "money",
+                "name": "total",
+                "label": "Tổng",
+                "required": true,
+                "currency": "VND",
+                "min": 0
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

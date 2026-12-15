@@ -1,0 +1,31 @@
+{
+  "hits": [
+    {
+      "resource": "orders",
+      "resource_label": "Đơn hàng",
+      "icon": "clipboard",
+      "key": "10482",
+      "title": "DH-10482",
+      "subtitle": "Khách: Lan Nguyễn",
+      "href": "/admin/orders/10482"
+    },
+    {
+      "resource": "products",
+      "resource_label": "Sản phẩm",
+      "icon": "cube",
+      "key": "1",
+      "title": "Bánh mì nguyên cám",
+      "subtitle": "SKU: BM-001",
+      "href": "/admin/products/1/edit"
+    },
+    {
+      "resource": "customers",
+      "resource_label": "Khách hàng",
+      "icon": "users",
+      "key": "12",
+      "title": "Lan Nguyễn",
+      "subtitle": "lan.nguyen@example.vn",
+      "href": "/admin/customers/12/edit"
+    }
+  ]
+}

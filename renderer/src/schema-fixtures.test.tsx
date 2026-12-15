@@ -24,6 +24,7 @@ const fixtures = readdirSync(`${dir}fixtures`)
 // "page.shop-products-list.json" → $defs/Page; "validation-error.login.json" → $defs/ValidationError.
 const defOf = (name: string) => {
   if (name.startsWith("widget-data.chart-")) return "ChartWidgetData";
+  if (name.startsWith("global-search.")) return "GlobalSearchResponse";
   return name
     .split(".")[0]!
     .split("-")
@@ -57,6 +58,47 @@ describe("schema/v1 fixtures", () => {
     expect(validateForm({ sections: [] })).toBe(false);
     expect(validateForm({ sections: [], tabs: [] })).toBe(false);
     expect(validateForm({})).toBe(false);
+  });
+
+  it("rejects invalid DetachRequest, CsvImportResult with row_errors, and >20 GlobalSearchResponse hits", () => {
+    const validateDetach = ajv.getSchema("tinoleaf#/$defs/DetachRequest")!;
+    expect(validateDetach({ ids: [] })).toBe(false);
+    expect(validateDetach({ ids: Array.from({ length: 101 }, (_, i) => String(i + 1)) })).toBe(false);
+
+    const validateCsvOk = ajv.getSchema("tinoleaf#/$defs/CsvImportResult")!;
+    expect(
+      validateCsvOk({
+        imported: 1,
+        notification: { status: "success", title: "OK" },
+        row_errors: [],
+      }),
+    ).toBe(false);
+    expect(validateCsvOk({ imported: 0, notification: { status: "success", title: "OK" } })).toBe(false);
+
+    const validateSearch = ajv.getSchema("tinoleaf#/$defs/GlobalSearchResponse")!;
+    expect(
+      validateSearch({
+        hits: Array.from({ length: 21 }, (_, i) => ({
+          resource: "products",
+          resource_label: "Sản phẩm",
+          key: String(i + 1),
+          title: `Item ${i + 1}`,
+          href: `/admin/products/${i + 1}`,
+        })),
+      }),
+    ).toBe(false);
+
+    const validateHit = ajv.getSchema("tinoleaf#/$defs/GlobalSearchHit")!;
+    expect(
+      validateHit({
+        resource: "products",
+        resource_label: "Sản phẩm",
+        icon: "not-an-icon",
+        key: "1",
+        title: "Bánh",
+        href: "/admin/products/1",
+      }),
+    ).toBe(false);
   });
 
   it("boot.shop parses as Boot", () => {

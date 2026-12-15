@@ -220,6 +220,8 @@ pub(crate) fn view_page(
         infolist: Some(infolist),
         actions,
         widgets: Vec::new(),
+        relations: Vec::new(),
+        global_search: None,
     }
 }
 
