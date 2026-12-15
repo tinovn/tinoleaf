@@ -1,8 +1,16 @@
 use laravel::db::{Json, seeder};
 use laravel::model::create;
+use laravel::storage;
 use laravel::time::Timestamp;
 
 use crate::models::{Category, Product, Tag};
+
+/// Khoá lưu trữ cố định (đúng dạng `products/` + 40 ký tự chữ/số + `.webp`) cho 2 sản phẩm đầu.
+const STRAWBERRY_CAKE_PATH: &str = "products/ShopSeedStrawberryCake000000000000000001.webp";
+const CHOCOLATE_CAKE_PATH: &str = "products/ShopSeedChocolateCake0000000000000000002.webp";
+
+const STRAWBERRY_CAKE_BYTES: &[u8] = include_bytes!("images/strawberry-cake.webp");
+const CHOCOLATE_CAKE_BYTES: &[u8] = include_bytes!("images/chocolate-cake.webp");
 
 /// Danh mục: (tên, slug).
 const CATEGORIES: [(&str, &str); 6] = [
@@ -96,6 +104,10 @@ pub async fn catalog() -> laravel::Result<()> {
         tags.push(create!(Tag { name }).await?);
     }
 
+    let disk = storage::disk("local")?;
+    disk.put(STRAWBERRY_CAKE_PATH, STRAWBERRY_CAKE_BYTES).await?;
+    disk.put(CHOCOLATE_CAKE_PATH, CHOCOLATE_CAKE_BYTES).await?;
+
     for (category, name, sku, price, compare_price, stock, is_visible) in PRODUCTS {
         let options: Vec<String> = match category {
             0 => vec!["Ghi chữ".into(), "Nến".into()],
@@ -113,6 +125,11 @@ pub async fn catalog() -> laravel::Result<()> {
             4 => vec!["pos".into()],
             _ => vec!["web".into(), "pos".into()],
         };
+        let image_path = match sku {
+            "BK-0142" => Some(STRAWBERRY_CAKE_PATH),
+            "BK-0023" => Some(CHOCOLATE_CAKE_PATH),
+            _ => None,
+        };
         let product = create!(Product {
             category: &categories[category],
             name,
@@ -121,6 +138,7 @@ pub async fn catalog() -> laravel::Result<()> {
             compare_price: compare_price.map(|price| price * 1_000),
             stock,
             is_visible,
+            image_path,
             description: (sku == "BK-0142").then_some("Cốt bông lan vani, kem tươi và dâu Đà Lạt. Đặt trước 6 giờ."),
             options: Json(options),
             allergens: Json(allergens),

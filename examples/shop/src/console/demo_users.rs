@@ -40,6 +40,7 @@ pub async fn demo_users(console: &mut Console) -> laravel::Result<u8> {
         )
         .await?;
     }
+    super::demo_notifications::seed_for_email("admin@example.com").await?;
     console.success("Đã tạo admin@example.com, admin2@example.com và user@example.com.");
     Ok(0)
 }

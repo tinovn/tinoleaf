@@ -40,10 +40,10 @@ async fn the_topbar_search_opens_orders_products_and_customers(app: Application)
             "title": "DH-24017", "subtitle": "Đã thanh toán", "href": format!("/admin/orders/{}", order.id),
         }])
     );
-    // Products have no view page: a hit opens the edit page.
+    // Products declare an infolist view page: a hit opens the view page.
     assert_eq!(
         search(&app, "bk-0142").await["hits"][0]["href"],
-        format!("/admin/products/{}/edit", strawberry.id)
+        format!("/admin/products/{}", strawberry.id)
     );
     let hits = search(&app, "kim%20ngan").await;
     assert_eq!(hits["hits"][0]["href"], format!("/admin/customers/{}", ngan.id));

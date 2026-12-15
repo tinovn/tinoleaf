@@ -7,8 +7,10 @@ use laravel::db::Builder;
 use laravel::model::{Column, create, update};
 use laravel::time::Timestamp;
 use laravel::validation::Sometimes;
+use tinoleaf::notifications::PanelNotification;
 use tinoleaf::prelude::*;
 
+use crate::config::admin::Admin;
 use crate::models::{Customer, Order, OrderStatus, User};
 use crate::policies::OrderPolicy;
 
@@ -55,6 +57,27 @@ pub struct CancelOrderInput {
     pub restock: bool,
 }
 
+fn order_view_href(id: u64) -> String {
+    let base = laravel::config().section::<Admin>().normalized_path();
+    format!("{base}/orders/{id}")
+}
+
+/// Gửi thông báo panel `admin` tới mọi quản trị viên; lỗi ghi log và không làm hỏng thao tác.
+async fn notify_admins(notification: PanelNotification) {
+    let admins = match User::query().filter(User::is_admin.eq(true)).get().await {
+        Ok(admins) => admins,
+        Err(error) => {
+            tracing::warn!(%error, "shop: không tải được danh sách quản trị viên để gửi thông báo");
+            return;
+        }
+    };
+    for admin in &admins {
+        if let Err(error) = notification.clone().send("admin", admin).await {
+            tracing::warn!(user_id = admin.id, %error, "shop: không gửi được thông báo đơn hàng");
+        }
+    }
+}
+
 fn confirm_order_action() -> Action<Order, User> {
     Action::make("confirm-order", "Xác nhận & giao")
         .icon(Icon::Check)
@@ -66,6 +89,11 @@ fn confirm_order_action() -> Action<Order, User> {
                 status: OrderStatus::Ship
             })
             .await?;
+            notify_admins(
+                PanelNotification::success(format!("Đơn #{} đã chuyển sang Đang giao", order.code))
+                    .href(order_view_href(order.id)),
+            )
+            .await;
             Ok(ActionOutcome::success(format!("Đã xác nhận đơn #{}", order.code)))
         })
 }
@@ -91,11 +119,16 @@ fn cancel_order_action() -> Action<Order, User, TypedInput<CancelOrderInput>> {
             OrderPolicy::update(user, order) && !matches!(order.status, OrderStatus::Cancel | OrderStatus::Refund)
         })
         .handle(|_ctx, mut order: Order, input: CancelOrderInput| async move {
-            let _ = &input.reason;
             update!(order {
                 status: OrderStatus::Cancel
             })
             .await?;
+            notify_admins(
+                PanelNotification::warning(format!("Đơn #{} đã huỷ", order.code))
+                    .body(input.reason.trim())
+                    .href(order_view_href(order.id)),
+            )
+            .await;
             let outcome = ActionOutcome::warning(format!("Đã huỷ đơn #{}", order.code));
             Ok(if input.restock {
                 outcome.body("Đã ghi nhận hoàn tồn kho cho đơn hàng.")
