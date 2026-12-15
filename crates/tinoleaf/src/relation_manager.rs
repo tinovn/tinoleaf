@@ -21,23 +21,29 @@
 //! }
 //! ```
 //!
-//! Only static configuration and schema emission live here; HTTP endpoints and runtime scoping
-//! (`ChildResource::query(user)` intersected with the parent relation) are wired separately on top
-//! of [`RelationManager`] and [`ErasedRelationManager`].
+//! The HTTP side (`_relations`, with `ChildResource::query(user)` narrowed to the parent) is in
+//! `http/relations.rs`.
 
 use std::any::TypeId;
 use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
-use laravel::model::{Column, ManyToMany, Model};
+use laravel::db::{Condition, IntoExpr, col};
+use laravel::model::{Column, IntoKeys, JoinItem, ManyToMany, Model, UpdateBuilder};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use serde_json::Value;
 
 use crate::form::{Form, FormSpec};
-use crate::resource::Resource;
+use crate::http::relations::{self, RelationOp, RelationReply};
+use crate::http::support::not_found;
+use crate::join::{JoinTable, join_table};
+use crate::panel::Panel;
+use crate::resource::{BoxFuture, Resource};
 use crate::schema::{self, Icon, RelationCan, RelationKind, ResourceMeta};
+use crate::search::qualified;
 use crate::table::{Table, TableSpec};
-
-type ManyToManyGetter<M, C, J> = Arc<dyn Fn(&M) -> ManyToMany<M, C, J> + Send + Sync>;
 
 /// Typed foreign-key column on `Child` pointing to the parent model's primary key.
 ///
@@ -47,11 +53,71 @@ type ManyToManyGetter<M, C, J> = Arc<dyn Fn(&M) -> ManyToMany<M, C, J> + Send + 
 pub trait ForeignKeyColumn<Child: Model>: Copy + Send + Sync + 'static {
     /// Database column name without the table prefix (such as `"customer_id"`).
     fn column_name(self) -> &'static str;
+    /// The column as the server uses it: narrowing children to one parent, and setting it on a child.
+    #[doc(hidden)]
+    fn erase(self) -> Arc<dyn ForeignKey<Child>>;
 }
 
-impl<Child: Model, V: 'static> ForeignKeyColumn<Child> for Column<Child, V> {
+impl<Child: Model, V> ForeignKeyColumn<Child> for Column<Child, V>
+where
+    V: IntoExpr + Clone + Serialize + DeserializeOwned + Send + Sync + 'static,
+{
     fn column_name(self) -> &'static str {
         self.name()
+    }
+
+    fn erase(self) -> Arc<dyn ForeignKey<Child>> {
+        Arc::new(TypedForeignKey(self))
+    }
+}
+
+/// A child's foreign key to its parent, without its value type.
+#[doc(hidden)]
+pub trait ForeignKey<Child>: Send + Sync {
+    /// The column name, as a form sends it.
+    fn name(&self) -> &'static str;
+    /// The parent's key as the form value of the column; `None` when the key does not fit the column.
+    fn input(&self, parent_key: &str) -> Option<Value>;
+    /// Children of the parent whose key is `parent_key`; `None` when the key does not fit the column.
+    fn condition(&self, parent_key: &str) -> Option<Condition>;
+    /// Sets the column of `child` to `parent_key` and saves it.
+    fn pin<'a>(&'a self, child: &'a mut Child, parent_key: &'a str) -> BoxFuture<'a, laravel::Result<()>>;
+}
+
+struct TypedForeignKey<Child, V>(Column<Child, V>);
+
+impl<Child, V: DeserializeOwned> TypedForeignKey<Child, V> {
+    /// The parent's key (text, as in schema v1) as a value of the column: `"12"` for an
+    /// `Option<u64>` column is `Some(12)`.
+    fn value(parent_key: &str) -> Option<V> {
+        serde_json::from_value(Value::String(parent_key.to_owned()))
+            .or_else(|_| serde_json::from_str(parent_key))
+            .ok()
+    }
+}
+
+impl<Child: Model, V> ForeignKey<Child> for TypedForeignKey<Child, V>
+where
+    V: IntoExpr + Clone + Serialize + DeserializeOwned + Send + Sync + 'static,
+{
+    fn name(&self) -> &'static str {
+        self.0.name()
+    }
+
+    fn input(&self, parent_key: &str) -> Option<Value> {
+        serde_json::to_value(Self::value(parent_key)?).ok()
+    }
+
+    fn condition(&self, parent_key: &str) -> Option<Condition> {
+        let value = Self::value(parent_key)?;
+        Some(col(qualified(Child::META.table, self.0.name())).eq(value))
+    }
+
+    fn pin<'a>(&'a self, child: &'a mut Child, parent_key: &'a str) -> BoxFuture<'a, laravel::Result<()>> {
+        Box::pin(async move {
+            let value = Self::value(parent_key).ok_or_else(not_found)?;
+            UpdateBuilder::new(child).set(self.0, value).await
+        })
     }
 }
 
@@ -102,6 +168,16 @@ pub(crate) trait ErasedRelationManager<M, U>: Send + Sync {
     fn form_spec(&self) -> Option<FormSpec>;
     fn schema(&self, can: RelationCan) -> schema::RelationManager;
     fn check_info(&self) -> RelationCheckInfo;
+    /// Runs `op` on the children of `parent` (key `parent_key`), once `_relations` has checked the
+    /// parent, the relation's kind and `view_any` of the child.
+    fn run<'a>(
+        &'a self,
+        panel: &'a Panel<U>,
+        user: &'a U,
+        parent: &'a M,
+        parent_key: &'a str,
+        op: RelationOp<'a>,
+    ) -> BoxFuture<'a, laravel::Result<RelationReply>>;
 }
 
 /// A relation manager returned by [`Resource::relations`](crate::Resource::relations) for parent
@@ -143,6 +219,7 @@ impl<M: Model, U: Send + Sync + 'static> RelationManager<M, U> {
         HasManyRelation {
             name: name.into(),
             foreign_key: foreign_key.column_name(),
+            foreign: foreign_key.erase(),
             title: None,
             icon: None,
             table: None,
@@ -157,14 +234,17 @@ impl<M: Model, U: Send + Sync + 'static> RelationManager<M, U> {
     /// `title` (such as `Tag::name`).
     ///
     /// Pass `::<ChildResource, _>` so the join-row type parameter `J` is inferred from `relation`.
-    pub fn belongs_to_many<R: Resource<User = U>, J: 'static>(
+    pub fn belongs_to_many<R: Resource<User = U>, J: JoinItem<R::Model> + 'static>(
         name: impl Into<String>,
         relation: impl Fn(&M) -> ManyToMany<M, R::Model, J> + Copy + Send + Sync + 'static,
         title: impl TitleColumn<R::Model>,
-    ) -> BelongsToManyRelation<M, R, J> {
+    ) -> BelongsToManyRelation<M, R, J>
+    where
+        Vec<<R::Model as Model>::Key>: IntoKeys<R::Model, J::Values>,
+    {
         BelongsToManyRelation {
             name: name.into(),
-            relation: Arc::new(relation),
+            join: join_table(relation),
             title_column: title.column_name(),
             title: None,
             icon: None,
@@ -218,16 +298,28 @@ impl<M, U> RelationManager<M, U> {
 }
 
 /// Typed builder for a `has_many` relation manager returned by [`RelationManager::has_many`].
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct HasManyRelation<M: Model, R: Resource> {
     name: String,
     foreign_key: &'static str,
+    foreign: Arc<dyn ForeignKey<R::Model>>,
     title: Option<String>,
     icon: Option<Icon>,
     table: Option<TableSpec>,
     form: Option<FormSpec>,
     allow_on_view: bool,
     markers: PhantomData<fn() -> (M, R)>,
+}
+
+impl<M: Model, R: Resource> fmt::Debug for HasManyRelation<M, R> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("HasManyRelation")
+            .field("name", &self.name)
+            .field("child", &R::SLUG)
+            .field("foreign_key", &self.foreign_key)
+            .field("allow_on_view", &self.allow_on_view)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<M: Model, R: Resource> HasManyRelation<M, R> {
@@ -381,26 +473,44 @@ impl<M: Model, R: Resource> ErasedRelationManager<M, R::User> for HasManyRelatio
             form: self.form.clone(),
         }
     }
+
+    fn run<'a>(
+        &'a self,
+        panel: &'a Panel<R::User>,
+        user: &'a R::User,
+        _parent: &'a M,
+        parent_key: &'a str,
+        op: RelationOp<'a>,
+    ) -> BoxFuture<'a, laravel::Result<RelationReply>> {
+        Box::pin(relations::has_many::<R>(
+            panel,
+            user,
+            &*self.foreign,
+            self.resolved_table(),
+            self.form.as_ref(),
+            parent_key,
+            op,
+        ))
+    }
 }
 
 /// Typed builder for a `belongs_to_many` relation manager returned by [`RelationManager::belongs_to_many`].
 pub struct BelongsToManyRelation<M: Model, R: Resource, J: 'static = ()> {
     name: String,
-    #[allow(dead_code)] // Invoked by the coordinator's `_relations` attach/detach/rows handlers.
-    relation: ManyToManyGetter<M, R::Model, J>,
+    join: Arc<dyn JoinTable<M>>,
     title_column: &'static str,
     title: Option<String>,
     icon: Option<Icon>,
     table: Option<TableSpec>,
     allow_on_view: bool,
-    markers: PhantomData<fn() -> R>,
+    markers: PhantomData<fn() -> (R, J)>,
 }
 
 impl<M: Model, R: Resource, J: 'static> Clone for BelongsToManyRelation<M, R, J> {
     fn clone(&self) -> Self {
         Self {
             name: self.name.clone(),
-            relation: self.relation.clone(),
+            join: self.join.clone(),
             title_column: self.title_column,
             title: self.title.clone(),
             icon: self.icon,
@@ -564,6 +674,25 @@ impl<M: Model, R: Resource, J: 'static> ErasedRelationManager<M, R::User> for Be
             table: self.resolved_table(),
             form: None,
         }
+    }
+
+    fn run<'a>(
+        &'a self,
+        panel: &'a Panel<R::User>,
+        user: &'a R::User,
+        parent: &'a M,
+        _parent_key: &'a str,
+        op: RelationOp<'a>,
+    ) -> BoxFuture<'a, laravel::Result<RelationReply>> {
+        Box::pin(relations::belongs_to_many::<M, R>(
+            panel,
+            user,
+            &*self.join,
+            self.title_column,
+            self.resolved_table(),
+            parent,
+            op,
+        ))
     }
 }
 

@@ -304,7 +304,7 @@ pub(crate) async fn check_field_relations<U: Send + Sync + 'static>(
 
 /// The key of a record just written, still inside the user's `query(user)`: a write must not move a
 /// record out of the user's scope (an owner column changed, say). `403` rolls the write back.
-async fn in_scope<R: Resource>(user: &R::User, model: &R::Model) -> laravel::Result<String> {
+pub(crate) async fn in_scope<R: Resource>(user: &R::User, model: &R::Model) -> laravel::Result<String> {
     let (_, key) = fields_and_key(model, <R::Model as Model>::META.key.name())?;
     let parsed = parse_key::<<R::Model as Model>::Key>(&key).ok_or_else(forbidden)?;
     if R::query(user).find(parsed).await?.is_none() {

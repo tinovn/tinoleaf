@@ -8,6 +8,7 @@ pub(crate) mod headers;
 mod infolist;
 pub(crate) mod options;
 pub(crate) mod records;
+pub(crate) mod relations;
 pub(crate) mod rows;
 mod schema_page;
 pub(crate) mod search;
@@ -131,6 +132,53 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, path
                 );
                 // Its only `422` is Tinoleaf's own message for a long `q`: nothing to translate.
                 route.get("/_search", search::show::<U>);
+                // On a child's route the child's key is `{key}`, as on its own `_records` route, so that
+                // `unique(.., ignore = route("key"))` in the child's input leaves the child itself out. A
+                // child's form errors carry the child resource's labels only through its own pages; here
+                // the framework's messages are translated without field labels.
+                route.get(
+                    "/_relations/{resource}/{parent}/{relation}/_rows",
+                    |auth: Auth<U>, panel: Inject<Panel<U>>, params: Params<(String, String, String)>, request: Request| async move {
+                        let result = relations::rows(auth, panel.clone(), params, request).await;
+                        translate_result(&panel, None, None, result)
+                    },
+                );
+                route.post(
+                    "/_relations/{resource}/{parent}/{relation}/_records",
+                    |auth: Auth<U>, panel: Inject<Panel<U>>, params: Params<(String, String, String)>, request: Request| async move {
+                        let result = relations::create(auth, panel.clone(), params, request).await;
+                        translate_result(&panel, None, None, result)
+                    },
+                );
+                route.patch(
+                    "/_relations/{resource}/{parent}/{relation}/_records/{key}",
+                    |auth: Auth<U>,
+                     panel: Inject<Panel<U>>,
+                     params: Params<(String, String, String, String)>,
+                     request: Request| async move {
+                        let result = relations::update(auth, panel.clone(), params, request).await;
+                        translate_result(&panel, None, None, result)
+                    },
+                );
+                route.delete(
+                    "/_relations/{resource}/{parent}/{relation}/_records/{key}",
+                    relations::delete::<U>,
+                );
+                route.get(
+                    "/_relations/{resource}/{parent}/{relation}/_attach-options",
+                    relations::attach_options::<U>,
+                );
+                route.post(
+                    "/_relations/{resource}/{parent}/{relation}/_attach",
+                    relations::attach::<U>,
+                );
+                route.post(
+                    "/_relations/{resource}/{parent}/{relation}/_detach",
+                    |auth: Auth<U>, panel: Inject<Panel<U>>, params: Params<(String, String, String)>, request: Request| async move {
+                        let result = relations::detach(auth, panel.clone(), params, request).await;
+                        translate_result(&panel, None, None, result)
+                    },
+                );
             });
             route.get("/", shell::show::<U>);
             route.get("/{*rest}", shell::show::<U>);

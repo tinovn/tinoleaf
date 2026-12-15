@@ -99,6 +99,22 @@ pub(crate) fn deleted_title(locale: Locale, deleted: usize, selected: usize) -> 
     }
 }
 
+/// Title after attaching a record to a relation: `Đã thêm nhãn`.
+pub(crate) fn attached_title(locale: Locale, singular: &str) -> String {
+    match locale {
+        Locale::Vi => format!("Đã thêm {singular}"),
+        Locale::En => format!("Attached {singular}"),
+    }
+}
+
+/// Title after detaching records from a relation: `Đã gỡ 2 nhãn`.
+pub(crate) fn detached_title(locale: Locale, count: usize, singular: &str) -> String {
+    match locale {
+        Locale::Vi => format!("Đã gỡ {count} {singular}"),
+        Locale::En => format!("Detached {count} {singular}"),
+    }
+}
+
 /// Title of a bulk delete into the trash: `Đã chuyển 10 bản ghi vào thùng rác`, or `8 trong 10` when
 /// some were skipped.
 pub(crate) fn trashed_title(locale: Locale, trashed: usize, selected: usize) -> String {

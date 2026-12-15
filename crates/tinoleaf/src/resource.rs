@@ -19,13 +19,14 @@ use crate::action::{ActionCheckInfo, ActionSlot, ResourceAction};
 use crate::column::Relation;
 use crate::field::FieldSpec;
 use crate::form::{Form, FormSpec};
+use crate::http::relations::{self, RelationOp, RelationReply};
 use crate::http::{actions, options, records, rows, search, trash};
 use crate::infolist::{Infolist, InfolistSpec};
 use crate::panel::Panel;
 use crate::relation_manager::{RelationCheckInfo, RelationManager};
 use crate::schema::{
-    ActionResult, Choice, CustomAction, GlobalSearchHit, Icon, InfolistRecord, Locale, Record, ResourceMeta, RowCan,
-    Saved,
+    ActionResult, Choice, CustomAction, GlobalSearchHit, Icon, InfolistRecord, Locale, Record, RelationCan,
+    RelationKind, RelationManager as RelationManagerSchema, ResourceMeta, RowCan, Saved,
 };
 use crate::table::{Table, TableSpec};
 
@@ -235,6 +236,18 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
         user: &'a U,
         q: &'a str,
     ) -> BoxFuture<'a, laravel::Result<Vec<GlobalSearchHit>>>;
+    /// Runs one `_relations` request on the relation `name` of record `key`.
+    fn run_relation<'a>(
+        &'a self,
+        panel: &'a Panel<U>,
+        user: &'a U,
+        key: &'a str,
+        name: &'a str,
+        op: RelationOp<'a>,
+    ) -> BoxFuture<'a, laravel::Result<RelationReply>>;
+    /// The relation managers shown under a record's edit page (or view page, read-only unless the relation
+    /// allows writes there) whose child resource the user may list; `may_update` is `update(record)`.
+    fn relation_schemas(&self, user: &U, may_update: bool, on_view: bool) -> Vec<RelationManagerSchema>;
 }
 
 pub(crate) type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -487,5 +500,39 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         q: &'a str,
     ) -> BoxFuture<'a, laravel::Result<Vec<GlobalSearchHit>>> {
         Box::pin(search::hits::<R>(path, user, q))
+    }
+
+    fn run_relation<'a>(
+        &'a self,
+        panel: &'a Panel<R::User>,
+        user: &'a R::User,
+        key: &'a str,
+        name: &'a str,
+        op: RelationOp<'a>,
+    ) -> BoxFuture<'a, laravel::Result<RelationReply>> {
+        Box::pin(relations::run::<R>(panel, user, key, name, op))
+    }
+
+    fn relation_schemas(&self, user: &R::User, may_update: bool, on_view: bool) -> Vec<RelationManagerSchema> {
+        R::relations()
+            .into_iter()
+            .filter(|relation| relation.0.child_can_view_any(user))
+            .map(|relation| {
+                let writes = may_update && (!on_view || relation.allow_on_view());
+                let can = match relation.kind() {
+                    RelationKind::HasMany => RelationCan {
+                        create: writes && relation.0.form_spec().is_some() && relation.0.child_can_create(user),
+                        attach: false,
+                        detach: false,
+                    },
+                    RelationKind::BelongsToMany => RelationCan {
+                        create: false,
+                        attach: writes,
+                        detach: writes,
+                    },
+                };
+                relation.schema(can)
+            })
+            .collect()
     }
 }

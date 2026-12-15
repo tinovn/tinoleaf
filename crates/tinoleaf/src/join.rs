@@ -85,6 +85,21 @@ pub(crate) struct Join {
     table: Arc<dyn Any + Send + Sync>,
 }
 
+/// The join table behind the relation method `method`.
+pub(crate) fn join_table<M, R, J, F>(method: F) -> Arc<dyn JoinTable<M>>
+where
+    M: Model,
+    R: Model,
+    J: JoinItem<R>,
+    F: Fn(&M) -> ManyToMany<M, R, J> + Copy + Send + Sync + 'static,
+    Vec<R::Key>: IntoKeys<R, J::Values>,
+{
+    Arc::new(Method::<M, R, J, F> {
+        method,
+        types: PhantomData,
+    })
+}
+
 impl Join {
     pub(crate) fn new<M, R, J, F>(method: F) -> Self
     where
@@ -94,10 +109,7 @@ impl Join {
         F: Fn(&M) -> ManyToMany<M, R, J> + Copy + Send + Sync + 'static,
         Vec<R::Key>: IntoKeys<R, J::Values>,
     {
-        let table: Arc<dyn JoinTable<M>> = Arc::new(Method::<M, R, J, F> {
-            method,
-            types: PhantomData,
-        });
+        let table = join_table(method);
         Self {
             method: TypeId::of::<F>(),
             table: Arc::new(table),

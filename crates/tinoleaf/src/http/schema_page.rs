@@ -36,6 +36,8 @@ pub(crate) async fn show<U: Authenticatable>(
     let query: PageQuery = request.query().await?;
     let locale = panel.locale;
     let segments: Vec<&str> = query.page.split('/').collect();
+    // Only an edit page sets them; the view page answers on its own below.
+    let mut relations = Vec::new();
     let (meta, table, form, actions) = match segments.as_slice() {
         [""] => (
             PageMeta {
@@ -129,11 +131,13 @@ pub(crate) async fn show<U: Authenticatable>(
             );
             page.page.trashed = row.trashed;
             page.global_search = global_search(&panel, &user);
+            page.relations = resource.relation_schemas(&user, row.update, true);
             return Ok(Json(page));
         }
         [slug, key, "edit"] => {
             let resource = panel.find_resource(slug).ok_or_else(not_found)?;
             let (row, title, page_actions) = resource.viewable(&user, key).await?;
+            relations = resource.relation_schemas(&user, row.update, false);
             let meta = resource.meta();
             (
                 PageMeta {
@@ -174,7 +178,7 @@ pub(crate) async fn show<U: Authenticatable>(
                 .collect(),
             _ => Vec::new(),
         },
-        relations: Vec::new(),
+        relations,
         global_search: global_search(&panel, &user),
     }))
 }
