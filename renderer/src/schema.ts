@@ -17,7 +17,20 @@ export type { ErrorBody, RecordData };
 export const SCHEMA_VERSION = 1;
 
 const COLUMN_TYPES = new Set<string>(["text", "number", "money", "badge", "toggle", "date"]);
-const FIELD_TYPES = new Set<string>(["text", "textarea", "select", "toggle", "number", "money", "date", "datetime"]);
+const FIELD_TYPES = new Set<string>([
+  "text",
+  "textarea",
+  "select",
+  "toggle",
+  "number",
+  "money",
+  "date",
+  "datetime",
+  "multi_select",
+  "checkbox_list",
+  "radio",
+  "tags",
+]);
 const WIDGET_TYPES = new Set<string>(["stats", "table"]);
 
 /** A node whose `type` this renderer does not know (a newer server): drawn as UnsupportedNode. */

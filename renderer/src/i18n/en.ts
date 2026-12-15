@@ -91,4 +91,15 @@ export const en: Text = {
   langGroup: "Language",
   langVi: "Tiếng Việt",
   langEn: "English",
+  // Multi-select and tag fields
+  ruleMinItems: (min) => `Choose at least ${min} items.`,
+  ruleMaxItems: (max) => `Choose at most ${max} items.`,
+  ruleMaxTagLength: (max) => `Each tag can be at most ${max} characters.`,
+  selectAll: "Select all",
+  deselectAll: "Deselect all",
+  multiSelectPlaceholder: "Choose options",
+  multiSelectSearchPlaceholder: "Search options",
+  tagsPlaceholder: "Type a tag and press Enter",
+  removeItem: (label) => `Remove ${label}`,
+  noOptionsFound: "No matching options",
 };

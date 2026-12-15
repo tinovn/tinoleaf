@@ -1,7 +1,14 @@
 // What every form field receives. One component per field type; `index.tsx` picks it. The form engine
 // (src/form) owns the values, errors and ids; a field only draws its control inside FieldShell.
 import type { Text } from "../../i18n";
-import type { Field, Locale, Scalar } from "../../schema";
+import type {
+  CheckboxListField,
+  Field,
+  Locale,
+  MultiSelectField,
+  Scalar,
+  TagsField,
+} from "../../schema";
 
 export interface FieldContext {
   locale: Locale;
@@ -14,19 +21,25 @@ export interface FieldContext {
   recordKey?: string;
   /** `Record.labels`: label of the current value of select fields without static options. */
   labels: Readonly<Record<string, string>>;
+  /** `Record.multi_labels`: value → label maps of current multi_select relationship fields. */
+  multiLabels?: Readonly<Record<string, Readonly<Record<string, string>>>>;
 }
 
 export interface FieldIds {
-  /** The control itself (input, textarea, select, combobox input). */
+  /** The control itself (input, textarea, select, combobox input, or group container). */
   control: string;
   hint: string;
   error: string;
 }
 
+export type ValueOfField<F extends Field> = F extends MultiSelectField | CheckboxListField | TagsField
+  ? string[]
+  : Scalar;
+
 export interface FieldProps<F extends Field> {
   field: F;
-  value: Scalar;
-  onChange: (value: Scalar) => void;
+  value: ValueOfField<F>;
+  onChange: (value: ValueOfField<F>) => void;
   /** Leaving the field shows its browser-side rule errors. */
   onBlur: () => void;
   error?: string;

@@ -4,7 +4,7 @@ import type { Field } from "../schema";
 import { checkField } from "./client-rules";
 import { fromLocalInput, toLocalInput } from "./datetime-value";
 import { mapErrors } from "./map-errors";
-import { initialValues, payloadOf } from "./use-form-state";
+import { equalFieldValue, initialValues, payloadOf } from "./use-form-state";
 
 const check = (field: Field, value: Parameters<typeof checkField>[1]) => checkField(field, value, text, "vi");
 
@@ -37,6 +37,55 @@ describe("checkField (browser mirror of server rules)", () => {
     const price: Field = { type: "money", name: "price", label: "Giá", currency: "VND", min: 1000 };
     expect(check(price, 999)).toBe(text.ruleMin("1.000 đ"));
     expect(check(price, 1000)).toBeUndefined();
+  });
+
+  it("checks required, min_items, max_items and max_tag_length on array fields", () => {
+    const multi: Field = {
+      type: "multi_select",
+      name: "allergens",
+      label: "Dị ứng",
+      required: true,
+      min_items: 2,
+      max_items: 3,
+      options: [
+        { value: "milk", label: "Sữa" },
+        { value: "egg", label: "Trứng" },
+        { value: "nut", label: "Hạt" },
+        { value: "gluten", label: "Gluten" },
+      ],
+    };
+    expect(check(multi, [])).toBe(text.ruleRequired);
+    expect(check(multi, ["milk"])).toBe(text.ruleMinItems("2"));
+    expect(check(multi, ["milk", "egg"])).toBeUndefined();
+    expect(check(multi, ["milk", "egg", "nut", "gluten"])).toBe(text.ruleMaxItems("3"));
+
+    const checks: Field = {
+      type: "checkbox_list",
+      name: "channels",
+      label: "Kênh",
+      min_items: 1,
+      max_items: 2,
+      options: [
+        { value: "web", label: "Web" },
+        { value: "pos", label: "POS" },
+        { value: "app", label: "App" },
+      ],
+    };
+    expect(check(checks, [])).toBeUndefined();
+    expect(check(checks, ["web", "pos", "app"])).toBe(text.ruleMaxItems("2"));
+
+    const tags: Field = {
+      type: "tags",
+      name: "options",
+      label: "Tuỳ chọn",
+      required: true,
+      max_items: 2,
+      max_tag_length: 4,
+    };
+    expect(check(tags, [])).toBe(text.ruleRequired);
+    expect(check(tags, ["Nến", "Quà", "Thêm"])).toBe(text.ruleMaxItems("2"));
+    expect(check(tags, ["Bánh kem"])).toBe(text.ruleMaxTagLength("4"));
+    expect(check(tags, ["🎂🎂🎂🎂"])).toBeUndefined();
   });
 });
 
@@ -88,6 +137,49 @@ describe("initialValues and payloadOf", () => {
     expect(payloadOf(fields, { ...loaded, name: "Bánh mới" }, loaded)).toEqual({ name: "Bánh mới" });
     expect(payloadOf(fields, { ...loaded, name: " ", stock: null }, loaded)).toEqual({ name: null, stock: null });
     expect(payloadOf(fields, loaded, loaded)).toEqual({});
+  });
+
+  it("handles array fields for defaults, dirty equality, create omission and edit clearing", () => {
+    const multiFields: Field[] = [
+      { type: "tags", name: "options", label: "Tuỳ chọn", default: ["Nến"] },
+      {
+        type: "checkbox_list",
+        name: "channels",
+        label: "Kênh",
+        options: [
+          { value: "web", label: "Web" },
+          { value: "pos", label: "POS" },
+        ],
+      },
+      {
+        type: "multi_select",
+        name: "allergens",
+        label: "Dị ứng",
+        options: [{ value: "milk", label: "Sữa" }],
+      },
+    ];
+    expect(initialValues(multiFields)).toEqual({ options: ["Nến"], channels: [], allergens: [] });
+
+    const record = {
+      key: "1",
+      data: { options: ["Ghi chữ", "Nến"], channels: ["web"] },
+      can: { update: true, delete: true },
+    };
+    const loaded = initialValues(multiFields, record);
+    expect(loaded).toEqual({ options: ["Ghi chữ", "Nến"], channels: ["web"], allergens: [] });
+
+    expect(equalFieldValue(["a", "b"], ["a", "b"])).toBe(true);
+    expect(equalFieldValue(["a", "b"], ["b", "a"])).toBe(false);
+    expect(equalFieldValue(["a"], ["a", "b"])).toBe(false);
+
+    // Create leaves empty arrays out
+    expect(payloadOf(multiFields, { options: ["Nến"], channels: [], allergens: [] })).toEqual({ options: ["Nến"] });
+    // Edit sends only changed arrays, including [] when cleared
+    expect(payloadOf(multiFields, { ...loaded, options: ["Ghi chữ", "Nến"] }, loaded)).toEqual({});
+    expect(payloadOf(multiFields, { ...loaded, channels: [], allergens: ["milk"] }, loaded)).toEqual({
+      channels: [],
+      allergens: ["milk"],
+    });
   });
 });
 

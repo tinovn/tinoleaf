@@ -41,6 +41,10 @@ const samples: { [K in FnKey]: Args<K>[] } = {
     ["Giá bán", "VND"],
     ["Giá bán", "USD"],
   ],
+  ruleMinItems: [["2"]],
+  ruleMaxItems: [["5"]],
+  ruleMaxTagLength: [["32"]],
+  removeItem: [["Ghi chữ"]],
 };
 
 const call = (fn: unknown, args: readonly unknown[]) => (fn as (...a: readonly unknown[]) => unknown)(...args);

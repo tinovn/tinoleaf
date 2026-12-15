@@ -1,13 +1,16 @@
-// Browser-side mirror of the server rules a field declares (`required`, `max_length`, `min`, `max`). They only warn
-// early: the server checks again and its 422 always wins (form shows server errors over these).
+// Browser-side mirror of the server rules a field declares (`required`, `max_length`, `min`, `max`, `min_items`,
+// `max_items`, `max_tag_length`). They only warn early: the server checks again and its 422 always wins.
 import { formatMoney, formatNumber } from "../format";
 import type { Text } from "../i18n";
-import type { Field, Locale, Scalar } from "../schema";
+import type { Field, FieldValue, Locale } from "../schema";
 
-export const isBlank = (value: Scalar | undefined): boolean =>
-  value === null || value === undefined || (typeof value === "string" && value.trim() === "");
+export const isBlank = (value: FieldValue | undefined): boolean =>
+  value === null ||
+  value === undefined ||
+  (typeof value === "string" && value.trim() === "") ||
+  (Array.isArray(value) && value.length === 0);
 
-export function checkField(field: Field, value: Scalar | undefined, t: Text, locale: Locale): string | undefined {
+export function checkField(field: Field, value: FieldValue | undefined, t: Text, locale: Locale): string | undefined {
   if (field.disabled) return undefined;
   // A switch always has a value (on or off), so `required` never blocks it.
   if (isBlank(value)) return field.required && field.type !== "toggle" ? t.ruleRequired : undefined;
@@ -26,5 +29,29 @@ export function checkField(field: Field, value: Scalar | undefined, t: Text, loc
     if (field.min !== undefined && value < field.min) return t.ruleMin(show(field.min));
     if (field.max !== undefined && value > field.max) return t.ruleMax(show(field.max));
   }
+
+  if (field.type === "multi_select" || field.type === "checkbox_list") {
+    const items = Array.isArray(value) ? value : [];
+    if (field.min_items !== undefined && items.length < field.min_items) {
+      return t.ruleMinItems(formatNumber(field.min_items, locale));
+    }
+    if (field.max_items !== undefined && items.length > field.max_items) {
+      return t.ruleMaxItems(formatNumber(field.max_items, locale));
+    }
+  }
+
+  if (field.type === "tags") {
+    const items = Array.isArray(value) ? value : [];
+    if (field.max_items !== undefined && items.length > field.max_items) {
+      return t.ruleMaxItems(formatNumber(field.max_items, locale));
+    }
+    if (field.max_tag_length !== undefined) {
+      const limit = field.max_tag_length;
+      if (items.some((item) => [...item].length > limit)) {
+        return t.ruleMaxTagLength(formatNumber(limit, locale));
+      }
+    }
+  }
+
   return undefined;
 }

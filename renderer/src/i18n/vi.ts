@@ -98,6 +98,17 @@ export const vi = {
   langGroup: "Ngôn ngữ",
   langVi: "Tiếng Việt",
   langEn: "English",
+  // Trường chọn nhiều và thẻ
+  ruleMinItems: (min: string) => `Chọn ít nhất ${min} mục.`,
+  ruleMaxItems: (max: string) => `Chọn tối đa ${max} mục.`,
+  ruleMaxTagLength: (max: string) => `Mỗi thẻ tối đa ${max} ký tự.`,
+  selectAll: "Chọn tất cả",
+  deselectAll: "Bỏ chọn tất cả",
+  multiSelectPlaceholder: "Chọn nhiều mục",
+  multiSelectSearchPlaceholder: "Tìm lựa chọn",
+  tagsPlaceholder: "Nhập thẻ rồi nhấn Enter",
+  removeItem: (label: string) => `Gỡ ${label}`,
+  noOptionsFound: "Không tìm thấy lựa chọn phù hợp",
 };
 
 export type Text = typeof vi;
