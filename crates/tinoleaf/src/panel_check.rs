@@ -147,6 +147,9 @@ impl<U: Send + Sync + 'static> Panel<U> {
             if !slugs.insert(slug) {
                 return fail(format!("two resources use the slug `{slug}`."));
             }
+            if slug == "profile" && self.profile.is_some() {
+                return fail("the slug `profile` is the profile page's; give the resource another slug.".into());
+            }
             // Related titles and choices are found by model, so a model has one resource (0.1.0).
             let (model, model_name) = resource.model();
             if !models.insert(model) {

@@ -77,13 +77,13 @@ async fn turn_on(user: &User) {
 }
 
 async fn password_step(app: &Application, panel: &str, user: &User) -> TestResponse {
-    app.post(&format!("/{panel}/_login"))
+    app.post(format!("/{panel}/_login"))
         .json(json!({ "email": user.email, "password": "password" }))
         .await
 }
 
 async fn code_step(app: &Application, panel: &str, after: &TestResponse, code: &str) -> TestResponse {
-    app.post(&format!("/{panel}/_login/2fa"))
+    app.post(format!("/{panel}/_login/2fa"))
         .with_cookies_from(after)
         .json(json!({ "code": code }))
         .await

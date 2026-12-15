@@ -54,6 +54,19 @@ pub(crate) async fn show<U: Authenticatable>(
             None,
             Vec::new(),
         ),
+        ["profile"] if panel.profile.is_some() => (
+            PageMeta {
+                kind: PageKind::Profile,
+                title: Text::ProfileTitle.get(locale).to_owned(),
+                resource: None,
+                record_key: None,
+                can: NOTHING,
+                trashed: false,
+            },
+            None,
+            None,
+            Vec::new(),
+        ),
         [slug] | [slug, "create"] => {
             let resource = panel.find_resource(slug).ok_or_else(not_found)?;
             if !resource.can_view_any(&user) {
@@ -195,7 +208,10 @@ pub(crate) async fn show<U: Authenticatable>(
         global_search: global_search(&panel, &user),
         panels: panels.links(&panel, &user),
         notifications: notifications(&panel, &user).await?,
-        profile: None,
+        profile: match meta_kind {
+            PageKind::Profile => Some(super::profile::capabilities(&panel, &user).await?),
+            _ => None,
+        },
     }))
 }
 
