@@ -163,7 +163,7 @@ async fn joined_titles<R: Resource>(
 /// Saves the join tables of the `MultiSelect::belongs_to_many` fields that `body` sends, inside the write's
 /// transaction. Every key sent was checked to be a record the user may list (`check_relations`); keys the
 /// user may see but the body leaves out are detached; keys the user may not see stay joined.
-async fn save_joins<R: Resource>(
+pub(crate) async fn save_joins<R: Resource>(
     panel: &Panel<R::User>,
     user: &R::User,
     fields: &[FieldSpec],

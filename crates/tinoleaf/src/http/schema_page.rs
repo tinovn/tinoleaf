@@ -59,8 +59,17 @@ pub(crate) async fn show<U: Authenticatable>(
             }
             let meta = resource.meta();
             if segments.len() == 1 {
-                let mut table = resource.table().schema;
+                let spec = resource.table();
+                let mut table = spec.schema;
                 table.header_actions = resource.list_header_actions(&user);
+                table.csv_export = spec
+                    .csv_export
+                    .filter(|export| export.can_export(&user))
+                    .map(|export| export.spec().clone());
+                table.csv_import = spec
+                    .csv_import
+                    .filter(|import| import.can_import(&user) && resource.can_create(&user))
+                    .map(|import| import.spec().clone());
                 let can = Can {
                     create: resource.can_create(&user),
                     update: table.actions.contains(&RowAction::Edit),

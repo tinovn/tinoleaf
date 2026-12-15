@@ -18,7 +18,7 @@ use crate::column::ColumnSpec;
 use crate::i18n::Text;
 use crate::panel::Panel;
 use crate::resource::Resource;
-use crate::schema::{ColumnKind, Row, RowAction, RowCan, SortDirection};
+use crate::schema::{ColumnKind, Locale, Row, RowAction, RowCan, SortDirection};
 use crate::search::{self, MAX_QUERY_CHARS, qualified};
 use crate::table::{Table, TableSpec};
 
@@ -76,9 +76,26 @@ pub(crate) async fn rows_of<R: Resource>(
     user: &R::User,
     query: RowsQuery,
     table: TableSpec,
-    mut builder: Builder<R::Model>,
+    builder: Builder<R::Model>,
 ) -> laravel::Result<Value> {
-    let locale = panel.locale;
+    let builder = filtered::<R>(panel.locale, &query, &table, builder)?;
+    let page = builder
+        .paginate(page_size(query.per_page, table.schema.per_page))
+        .await?;
+    let rows = project::<R>(panel, user, &table.columns, page.items()).await?;
+    let mut rows = rows.into_iter();
+    let page = page.map(|_| rows.next().expect("one row for each model of the page"));
+    Ok(serde_json::to_value(page)?)
+}
+
+/// `builder` narrowed by the trash state, search and filters `query` names on `table`, in the order it asks
+/// for: what `_rows` pages through and `_export` writes out.
+pub(crate) fn filtered<R: Resource>(
+    locale: Locale,
+    query: &RowsQuery,
+    table: &TableSpec,
+    mut builder: Builder<R::Model>,
+) -> laravel::Result<Builder<R::Model>> {
     let key = <R::Model as Model>::META.key.name();
     let model_table = <R::Model as Model>::META.table;
     let column = |name: &str| col(qualified(model_table, name));
@@ -151,14 +168,7 @@ pub(crate) async fn rows_of<R: Resource>(
         // A tie-breaker, so that equal values keep one order from page to page.
         builder = builder.order_by(order(key));
     }
-
-    let page = builder
-        .paginate(page_size(query.per_page, table.schema.per_page))
-        .await?;
-    let rows = project::<R>(panel, user, &table.columns, page.items()).await?;
-    let mut rows = rows.into_iter();
-    let page = page.map(|_| rows.next().expect("one row for each model of the page"));
-    Ok(serde_json::to_value(page)?)
+    Ok(builder)
 }
 
 /// Models as rows: only the declared columns (and the `description` keys of text columns), `_key`, and

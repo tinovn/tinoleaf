@@ -238,13 +238,11 @@ impl ErasedCsvExport {
     }
 
     /// Static schema specification for `_schema` emission after policy gating.
-    #[allow(dead_code)] // Called by the server schema page and CSV export handler.
     pub(crate) fn spec(&self) -> &schema::CsvExportSpec {
         &self.spec
     }
 
     /// Evaluates the configured `can_export` policy for `user`; denies by default if missing or mismatched.
-    #[allow(dead_code)] // Called by the server schema page and CSV export handler.
     pub(crate) fn can_export<U: 'static>(&self, user: &U) -> bool {
         self.can_export
             .as_ref()
@@ -286,13 +284,11 @@ impl ErasedCsvImport {
     }
 
     /// Static schema specification for `_schema` emission after policy gating.
-    #[allow(dead_code)] // Called by the server schema page and CSV import handler.
     pub(crate) fn spec(&self) -> &schema::CsvImportSpec {
         &self.spec
     }
 
     /// Evaluates the configured `can_import` policy for `user`; denies by default if missing or mismatched.
-    #[allow(dead_code)] // Called by the server schema page and CSV import handler.
     pub(crate) fn can_import<U: 'static>(&self, user: &U) -> bool {
         self.can_import
             .as_ref()

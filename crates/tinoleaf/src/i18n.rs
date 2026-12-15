@@ -169,3 +169,103 @@ pub(crate) fn deleted_body(locale: Locale, skipped: usize) -> String {
         Locale::En => format!("{skipped} records may not be deleted."),
     }
 }
+
+/// Messages of CSV export and import.
+pub(crate) mod csv {
+    use crate::schema::Locale;
+
+    /// A boolean cell of an export.
+    pub(crate) fn yes_no(locale: Locale, value: bool) -> &'static str {
+        match (locale, value) {
+            (Locale::Vi, true) => "Có",
+            (Locale::Vi, false) => "Không",
+            (Locale::En, true) => "Yes",
+            (Locale::En, false) => "No",
+        }
+    }
+
+    pub(crate) fn file_missing(locale: Locale) -> &'static str {
+        match locale {
+            Locale::Vi => "Chọn một tệp CSV để nhập.",
+            Locale::En => "Choose a CSV file to import.",
+        }
+    }
+
+    pub(crate) fn too_large(locale: Locale, max_kb: u32) -> String {
+        match locale {
+            Locale::Vi => format!("Tệp lớn hơn {max_kb} KB. Chia nhỏ tệp rồi nhập từng phần."),
+            Locale::En => format!("The file is larger than {max_kb} KB. Split it and import each part."),
+        }
+    }
+
+    pub(crate) fn not_utf8(locale: Locale) -> &'static str {
+        match locale {
+            Locale::Vi => "Tệp phải là văn bản UTF-8. Trong Excel, chọn lưu dạng CSV UTF-8.",
+            Locale::En => "The file must be UTF-8 text. In Excel, save it as CSV UTF-8.",
+        }
+    }
+
+    pub(crate) fn malformed(locale: Locale) -> &'static str {
+        match locale {
+            Locale::Vi => "Tệp CSV sai định dạng: có ô mở dấu ngoặc kép mà không đóng.",
+            Locale::En => "The CSV file is malformed: a quoted cell is never closed.",
+        }
+    }
+
+    pub(crate) fn no_rows(locale: Locale) -> &'static str {
+        match locale {
+            Locale::Vi => "Tệp không có dòng dữ liệu nào dưới dòng tiêu đề.",
+            Locale::En => "The file has no data rows below the header row.",
+        }
+    }
+
+    pub(crate) fn too_many_rows(locale: Locale, max_rows: u32) -> String {
+        match locale {
+            Locale::Vi => format!("Tệp có hơn {max_rows} dòng dữ liệu. Chia nhỏ tệp rồi nhập từng phần."),
+            Locale::En => format!("The file has more than {max_rows} data rows. Split it and import each part."),
+        }
+    }
+
+    pub(crate) fn unknown_column(locale: Locale, header: &str) -> String {
+        match locale {
+            Locale::Vi => format!("Cột \"{header}\" không có trong tệp mẫu."),
+            Locale::En => format!("Column \"{header}\" is not in the template."),
+        }
+    }
+
+    pub(crate) fn duplicate_column(locale: Locale, header: &str) -> String {
+        match locale {
+            Locale::Vi => format!("Cột \"{header}\" xuất hiện hai lần."),
+            Locale::En => format!("Column \"{header}\" appears twice."),
+        }
+    }
+
+    pub(crate) fn missing_column(locale: Locale, label: &str) -> String {
+        match locale {
+            Locale::Vi => format!("Thiếu cột \"{label}\"."),
+            Locale::En => format!("Column \"{label}\" is missing."),
+        }
+    }
+
+    /// A row whose new record the user could not see afterwards.
+    pub(crate) fn out_of_scope(locale: Locale) -> &'static str {
+        match locale {
+            Locale::Vi => "Dòng này tạo ra bản ghi nằm ngoài phạm vi bạn được xem.",
+            Locale::En => "This row would create a record outside what you may see.",
+        }
+    }
+
+    pub(crate) fn failed(locale: Locale, rows: usize) -> String {
+        match locale {
+            Locale::Vi => format!("Chưa nhập dòng nào: {rows} dòng có lỗi. Sửa tệp rồi tải lên lại."),
+            Locale::En => format!("Nothing was imported: {rows} rows have errors. Fix the file and upload it again."),
+        }
+    }
+
+    pub(crate) fn imported(locale: Locale, count: u64, singular: &str) -> String {
+        match locale {
+            Locale::Vi => format!("Đã nhập {count} {singular}"),
+            Locale::En => format!("Imported {count} {singular}"),
+        }
+    }
+}

@@ -4,6 +4,7 @@
 mod access;
 pub(crate) mod actions;
 mod auth;
+pub(crate) mod csv;
 pub(crate) mod headers;
 mod infolist;
 pub(crate) mod options;
@@ -177,6 +178,23 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, path
                     |auth: Auth<U>, panel: Inject<Panel<U>>, params: Params<(String, String, String)>, request: Request| async move {
                         let result = relations::detach(auth, panel.clone(), params, request).await;
                         translate_result(&panel, None, None, result)
+                    },
+                );
+                route.get(
+                    "/_export/{resource}",
+                    |auth: Auth<U>, panel: Inject<Panel<U>>, params: Params<String>, request: Request| async move {
+                        let slug = params.0.clone();
+                        let result = csv::export(auth, panel.clone(), params, request).await;
+                        translate_result(&panel, Some(&slug), None, result)
+                    },
+                );
+                route.get("/_import/{resource}/template", csv::template::<U>);
+                route.post(
+                    "/_import/{resource}",
+                    |auth: Auth<U>, panel: Inject<Panel<U>>, params: Params<String>, request: Request| async move {
+                        let slug = params.0.clone();
+                        let result = csv::import(auth, panel.clone(), params, request).await;
+                        translate_result(&panel, Some(&slug), None, result)
                     },
                 );
             });

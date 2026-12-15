@@ -540,7 +540,7 @@ fn app_with_csv() -> Application {
 }
 
 #[laravel::test(app = app_with_csv)]
-async fn schema_page_leaves_csv_emission_to_coordinator_policy_gate(app: Application) {
+async fn schema_page_emits_csv_to_a_user_its_policies_allow(app: Application) {
     let admin = user("admin").await;
     let body: Value = app
         .get("/admin/_schema?page=csv-products")
@@ -549,6 +549,6 @@ async fn schema_page_leaves_csv_emission_to_coordinator_policy_gate(app: Applica
         .assert_ok()
         .json();
     assert_schema("Page", &body);
-    assert!(body["table"].get("csv_export").is_none());
-    assert!(body["table"].get("csv_import").is_none());
+    assert!(body["table"].get("csv_export").is_some());
+    assert!(body["table"].get("csv_import").is_some());
 }
