@@ -1,0 +1,37 @@
+{
+  "key": "1",
+  "data": {
+    "name": "Bánh kem dâu 20 cm",
+    "sku": "BK-0142",
+    "category_id": "3",
+    "price": 390000,
+    "tier": "vip",
+    "tag_ids": [
+      "1",
+      "4"
+    ],
+    "channels": [
+      "web",
+      "pos"
+    ],
+    "serving_options": [
+      "Ghi chữ",
+      "Nến"
+    ],
+    "note": null
+  },
+  "labels": {
+    "category_id": "Bánh kem"
+  },
+  "multi_labels": {
+    "tag_ids": {
+      "1": "Sinh nhật",
+      "4": "Bán chạy"
+    }
+  },
+  "can": {
+    "view": true,
+    "update": true,
+    "delete": false
+  }
+}

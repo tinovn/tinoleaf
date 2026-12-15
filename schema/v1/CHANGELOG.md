@@ -6,6 +6,13 @@
 - Mỗi lần thêm: sửa `tinoleaf.schema.json` + kiểu Rust ở `crates/tinoleaf/src/schema/` + fixture (`page.all-kinds.json` phải dùng mọi loại nút), chạy `pnpm schema:types`, ghi một mục dưới đây (ngày, thêm gì, vì sao), báo renderer (tds-04) và bản Go.
 - Máy chủ của mọi ngôn ngữ phát cùng JSON; xem `http-contract.md`.
 
+## 1.2 · 15/12/2026 · action tự định nghĩa, trang Xem (Infolist), trường chọn nhiều & thẻ
+Chỉ thêm, tương thích ngược 100% với `1.0` / `1.1`:
+- **Action tự định nghĩa:** thêm `$defs` `ActionConfirm`, `CustomAction`, `ActionRequest`; mở rộng `RowAction` (`oneOf` giữ `edit`/`delete`, thêm `view` và `CustomAction`), `BulkAction` (`oneOf` giữ `bulk_delete`, thêm `CustomAction`), `Table.header_actions`, `Page.actions`, `RowCan.actions`. Quy tắc `_action` custom ghi thêm ở `http-contract.md` §4.
+- **Trang Xem chi tiết & Infolist:** thêm `$defs` `Infolist`, `InfolistSection`, `Entry` (`TextEntry`, `NumberEntry`, `MoneyEntry`, `BadgeEntry`, `BooleanEntry`, `DateEntry`), `InfolistRecord`; mở rộng `PageMeta.kind` (thêm `"view"`), `Page.infolist`, `RowAction` (thêm `"view"`), `RowCan.view`. Endpoint `GET {path}/_infolist/{resource}/{key}` ghi ở `http-contract.md` §2, §4.
+- **Trường chọn nhiều & thẻ:** thêm `$defs` `FieldValue` (`Scalar | string[]`), `ChoiceWithDescription`, `MultiSelectField` (`multi_select`), `CheckboxListField` (`checkbox_list`), `RadioField` (`radio`), `TagsField` (`tags`); mở rộng `Field.oneOf`, `DefaultValue` (thêm `string[]`), `Record.data` và `RecordInput` sang `FieldValue`, `Record.multi_labels`.
+- **Fixture:** thêm `page.shop-orders-actions.json`, `page.shop-order-view.json`, `infolist-record.shop-order.json`, `action-request.custom-form.json`, `record.shop-product-multi.json`, `record-input.product-multi.json`, `rows.shop-orders.json` và cập nhật `page.all-kinds.json`.
+
 ## 1.1 · 15/12/2026 · thêm `Boot.demo_logins`
 Trường tuỳ chọn `demo_logins` (mảng 1–5 `DemoLogin`: `label`, `email`, `password`) trong `Boot`, fixture `boot.demo.json`. Lý do: Sếp muốn trang đăng nhập của demo công khai có sẵn tài khoản để thử (15/12). Rust `Panel::demo_login`, Go `Panel.DemoLogin`; renderer điền sẵn tài khoản đầu. Không đặt thì không phát, panel cũ không đổi.
 

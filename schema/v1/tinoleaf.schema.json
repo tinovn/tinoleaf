@@ -110,15 +110,39 @@
         "boolean",
         "null"
       ],
-      "description": "A value of a record field. null only when the stored value is null."
+      "description": "A value of a record cell or infolist entry. null only when the stored value is null."
+    },
+    "FieldValue": {
+      "description": "Value of a form field: a scalar or a list of strings.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Scalar"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
     },
     "DefaultValue": {
-      "type": [
-        "string",
-        "number",
-        "boolean"
-      ],
-      "description": "Initial value of a field on a create form."
+      "description": "Initial value of a field on a create form.",
+      "oneOf": [
+        {
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ]
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
     },
     "Currency": {
       "type": "string",
@@ -139,6 +163,26 @@
           "type": "string"
         },
         "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "ChoiceWithDescription": {
+      "type": "object",
+      "description": "One choice with an optional helper description (checkbox list and radio fields).",
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "description": {
           "type": "string"
         }
       },
@@ -317,11 +361,21 @@
     "RowCan": {
       "type": "object",
       "properties": {
+        "view": {
+          "type": "boolean"
+        },
         "update": {
           "type": "boolean"
         },
         "delete": {
           "type": "boolean"
+        },
+        "actions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "boolean"
+          },
+          "description": "Per-row permission for each custom row action; omitted when the table has none."
         }
       },
       "required": [
@@ -360,7 +414,8 @@
             "dashboard",
             "list",
             "create",
-            "edit"
+            "edit",
+            "view"
           ]
         },
         "title": {
@@ -408,6 +463,16 @@
         },
         "form": {
           "$ref": "#/$defs/Form"
+        },
+        "infolist": {
+          "$ref": "#/$defs/Infolist"
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CustomAction"
+          },
+          "description": "Custom actions on a view or edit page header that the user may run."
         },
         "widgets": {
           "type": "array",
@@ -762,34 +827,122 @@
       ],
       "additionalProperties": false
     },
-    "RowAction": {
+    "ActionConfirm": {
       "type": "object",
+      "description": "Confirmation dialog shown before running a custom action.",
       "properties": {
-        "type": {
+        "kind": {
           "enum": [
-            "edit",
-            "delete"
+            "confirm",
+            "type_name",
+            "reason"
           ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "confirm_label": {
+          "type": "string"
+        },
+        "cancel_label": {
+          "type": "string"
+        },
+        "min_reason": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
         }
       },
       "required": [
-        "type"
+        "kind",
+        "title"
       ],
       "additionalProperties": false
     },
-    "BulkAction": {
+    "CustomAction": {
       "type": "object",
+      "description": "Server-declared custom action on a row, page header, or bulk selection.",
       "properties": {
         "type": {
-          "enum": [
-            "bulk_delete"
-          ]
+          "const": "custom"
+        },
+        "name": {
+          "$ref": "#/$defs/Slug"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "icon": {
+          "$ref": "#/$defs/Icon"
+        },
+        "color": {
+          "$ref": "#/$defs/Color"
+        },
+        "confirm": {
+          "$ref": "#/$defs/ActionConfirm"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Field"
+          },
+          "minItems": 1
         }
       },
       "required": [
-        "type"
+        "type",
+        "name",
+        "label"
       ],
       "additionalProperties": false
+    },
+    "RowAction": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": [
+                "view",
+                "edit",
+                "delete"
+              ]
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "$ref": "#/$defs/CustomAction"
+        }
+      ]
+    },
+    "BulkAction": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": [
+                "bulk_delete"
+              ]
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "$ref": "#/$defs/CustomAction"
+        }
+      ]
     },
     "Sort": {
       "type": "object",
@@ -853,6 +1006,13 @@
             "$ref": "#/$defs/BulkAction"
           }
         },
+        "header_actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CustomAction"
+          },
+          "description": "Custom actions in the list page header that the user may run."
+        },
         "default_sort": {
           "$ref": "#/$defs/Sort"
         },
@@ -899,6 +1059,18 @@
         },
         {
           "$ref": "#/$defs/DatetimeField"
+        },
+        {
+          "$ref": "#/$defs/MultiSelectField"
+        },
+        {
+          "$ref": "#/$defs/CheckboxListField"
+        },
+        {
+          "$ref": "#/$defs/RadioField"
+        },
+        {
+          "$ref": "#/$defs/TagsField"
         }
       ]
     },
@@ -1295,6 +1467,250 @@
       ],
       "additionalProperties": false
     },
+    "MultiSelectField": {
+      "type": "object",
+      "description": "Select multiple values from static choices or remote relationship options.",
+      "properties": {
+        "type": {
+          "const": "multi_select"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "span": {
+          "enum": [
+            "full"
+          ],
+          "description": "Take the whole row of a two-column form."
+        },
+        "default": {
+          "$ref": "#/$defs/DefaultValue"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Choice"
+          },
+          "description": "Static choices. Without options, the renderer loads choices from GET {path}/_options/{resource}/{name}."
+        },
+        "searchable": {
+          "type": "boolean"
+        },
+        "min_items": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "max_items": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "CheckboxListField": {
+      "type": "object",
+      "description": "Select multiple values from a checklist with optional descriptions.",
+      "properties": {
+        "type": {
+          "const": "checkbox_list"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "span": {
+          "enum": [
+            "full"
+          ],
+          "description": "Take the whole row of a two-column form."
+        },
+        "default": {
+          "$ref": "#/$defs/DefaultValue"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChoiceWithDescription"
+          },
+          "minItems": 1
+        },
+        "columns": {
+          "enum": [
+            1,
+            2,
+            3
+          ],
+          "description": "Default 1."
+        },
+        "bulk_toggleable": {
+          "type": "boolean"
+        },
+        "min_items": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "max_items": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label",
+        "options"
+      ],
+      "additionalProperties": false
+    },
+    "RadioField": {
+      "type": "object",
+      "description": "Select one value from a radio list or radio cards.",
+      "properties": {
+        "type": {
+          "const": "radio"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "span": {
+          "enum": [
+            "full"
+          ],
+          "description": "Take the whole row of a two-column form."
+        },
+        "default": {
+          "$ref": "#/$defs/DefaultValue"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChoiceWithDescription"
+          },
+          "minItems": 1
+        },
+        "cards": {
+          "type": "boolean",
+          "description": "When true, draw as RadioCards."
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label",
+        "options"
+      ],
+      "additionalProperties": false
+    },
+    "TagsField": {
+      "type": "object",
+      "description": "Free-text tag list with optional suggestions.",
+      "properties": {
+        "type": {
+          "const": "tags"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "span": {
+          "enum": [
+            "full"
+          ],
+          "description": "Take the whole row of a two-column form."
+        },
+        "default": {
+          "$ref": "#/$defs/DefaultValue"
+        },
+        "suggestions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "max_items": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "max_tag_length": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label"
+      ],
+      "additionalProperties": false
+    },
     "Section": {
       "type": "object",
       "properties": {
@@ -1335,6 +1751,287 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/Section"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "sections"
+      ],
+      "additionalProperties": false
+    },
+    "Entry": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/TextEntry"
+        },
+        {
+          "$ref": "#/$defs/NumberEntry"
+        },
+        {
+          "$ref": "#/$defs/MoneyEntry"
+        },
+        {
+          "$ref": "#/$defs/BadgeEntry"
+        },
+        {
+          "$ref": "#/$defs/BooleanEntry"
+        },
+        {
+          "$ref": "#/$defs/DateEntry"
+        }
+      ]
+    },
+    "TextEntry": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "text"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "mono": {
+          "type": "boolean"
+        },
+        "copyable": {
+          "type": "boolean"
+        },
+        "span": {
+          "enum": [
+            "full"
+          ],
+          "description": "Take the whole row of a multi-column infolist section."
+        },
+        "placeholder": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "NumberEntry": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "number"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "decimals": {
+          "$ref": "#/$defs/Decimals"
+        },
+        "suffix": {
+          "type": "string",
+          "description": "Unit after the number, such as món."
+        },
+        "span": {
+          "enum": [
+            "full"
+          ],
+          "description": "Take the whole row of a multi-column infolist section."
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "MoneyEntry": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "money"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "currency": {
+          "$ref": "#/$defs/Currency"
+        },
+        "decimals": {
+          "$ref": "#/$defs/Decimals",
+          "description": "Minor-unit digits: the value is an integer count of 10^-decimals units. 0 for VND."
+        },
+        "span": {
+          "enum": [
+            "full"
+          ],
+          "description": "Take the whole row of a multi-column infolist section."
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label",
+        "currency"
+      ],
+      "additionalProperties": false
+    },
+    "BadgeEntry": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "badge"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BadgeOption"
+          },
+          "minItems": 1
+        },
+        "span": {
+          "enum": [
+            "full"
+          ],
+          "description": "Take the whole row of a multi-column infolist section."
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label",
+        "options"
+      ],
+      "additionalProperties": false
+    },
+    "BooleanEntry": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "boolean"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "true_label": {
+          "type": "string"
+        },
+        "false_label": {
+          "type": "string"
+        },
+        "span": {
+          "enum": [
+            "full"
+          ],
+          "description": "Take the whole row of a multi-column infolist section."
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "DateEntry": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "date"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "format": {
+          "enum": [
+            "date",
+            "datetime"
+          ]
+        },
+        "span": {
+          "enum": [
+            "full"
+          ],
+          "description": "Take the whole row of a multi-column infolist section."
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label",
+        "format"
+      ],
+      "additionalProperties": false
+    },
+    "InfolistSection": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "aside": {
+          "type": "boolean",
+          "description": "Draw in the narrow side column."
+        },
+        "columns": {
+          "enum": [
+            1,
+            2,
+            3
+          ],
+          "description": "Default 1."
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Entry"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "entries"
+      ],
+      "additionalProperties": false
+    },
+    "Infolist": {
+      "type": "object",
+      "properties": {
+        "columns": {
+          "enum": [
+            1,
+            2,
+            3
+          ],
+          "description": "Default 1."
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InfolistSection"
           },
           "minItems": 1
         }
@@ -1656,7 +2353,7 @@
         "data": {
           "type": "object",
           "additionalProperties": {
-            "$ref": "#/$defs/Scalar"
+            "$ref": "#/$defs/FieldValue"
           },
           "description": "Values of the form fields."
         },
@@ -1666,6 +2363,41 @@
             "type": "string"
           },
           "description": "Label of the current value of select fields without static options."
+        },
+        "multi_labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "description": "Labels of current values of multi_select fields without static options (field -> { value: label })."
+        },
+        "can": {
+          "$ref": "#/$defs/RowCan"
+        }
+      },
+      "required": [
+        "key",
+        "data",
+        "can"
+      ],
+      "additionalProperties": false
+    },
+    "InfolistRecord": {
+      "type": "object",
+      "description": "Response of GET {path}/_infolist/{resource}/{key}.",
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/Key"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Scalar"
+          },
+          "description": "Values of the declared infolist entries."
         },
         "can": {
           "$ref": "#/$defs/RowCan"
@@ -1844,10 +2576,36 @@
       ],
       "additionalProperties": false
     },
+    "ActionRequest": {
+      "type": "object",
+      "description": "Body of POST {path}/_action/{resource}/{action} for custom and bulk actions.",
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/Key",
+          "description": "Record key for a single-record action (row or view/edit page)."
+        },
+        "ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Key"
+          },
+          "minItems": 1,
+          "maxItems": 100
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "data": {
+          "$ref": "#/$defs/RecordInput"
+        }
+      },
+      "additionalProperties": false
+    },
     "RecordInput": {
       "type": "object",
       "additionalProperties": {
-        "$ref": "#/$defs/Scalar"
+        "$ref": "#/$defs/FieldValue"
       },
       "description": "Body of POST and PATCH on _records: form field values."
     }

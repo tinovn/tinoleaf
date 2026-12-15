@@ -1,0 +1,12 @@
+{
+  "key": "1",
+  "reason": "Khách yêu cầu đổi lịch giao sang tuần sau",
+  "data": {
+    "tracking_code": "VN-2026-0042",
+    "restock": true,
+    "tags": [
+      "uu-tien",
+      "giao-nhanh"
+    ]
+  }
+}

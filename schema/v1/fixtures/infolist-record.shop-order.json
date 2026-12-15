@@ -1,0 +1,22 @@
+{
+  "key": "1",
+  "data": {
+    "code": "10482",
+    "customer.name": "Lan Nguyễn",
+    "status": "new",
+    "paid": false,
+    "placed_at": "2026-12-14T09:30:00+07:00",
+    "items_count": 3,
+    "total": 450000,
+    "note": null
+  },
+  "can": {
+    "view": true,
+    "update": true,
+    "delete": true,
+    "actions": {
+      "confirm-order": true,
+      "cancel-order": true
+    }
+  }
+}
