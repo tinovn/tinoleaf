@@ -184,7 +184,7 @@ test.describe.serial("product create and edit forms", () => {
       await page.getByRole("menuitem", { name: "Sửa" }).click();
       await expect(page).toHaveURL(/\/admin\/products\/[^/]+\/edit$/);
 
-      const tabs = page.getByRole("tablist");
+      const tabs = page.getByRole("tablist", { name: "Mục biểu mẫu" });
       await expect(tabs).toBeVisible();
       const infoTab = page.getByRole("tab", { name: /Thông tin & Giá/ });
       const optionsTab = page.getByRole("tab", { name: /Mô tả & Tuỳ chọn/ });
