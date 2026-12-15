@@ -45,6 +45,9 @@ pub(crate) async fn viewable<R: Resource>(user: &R::User, raw: &str) -> laravel:
         view: false,
         update: R::can_update(user, &model),
         delete: R::can_delete(user, &model),
+        restore: false,
+        force_delete: false,
+        trashed: false,
         actions: BTreeMap::new(),
     };
     Ok((model, can))

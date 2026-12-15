@@ -16,7 +16,7 @@ mod widget;
 
 pub use action::{ActionConfirm, ActionConfirmKind, BulkAction, CustomAction, RowAction};
 pub use common::{Breakpoint, Choice, ChoiceWithDescription, Color, Icon, Locale};
-pub use form::{Field, FieldKind, FieldSpan, Form, Section, TextInputType};
+pub use form::{Field, FieldKind, FieldSpan, Fieldset, Form, FormTab, Section, SectionItem, TextInputType};
 pub use infolist::{Entry, EntryKind, EntrySpan, Infolist, InfolistSection};
 pub use page::{Boot, Brand, Can, DemoLogin, NavGroup, NavItem, Page, PageKind, PageMeta, PanelInfo, ResourceMeta};
 pub use response::{
@@ -27,7 +27,10 @@ pub use table::{
     BadgeOption, Column, ColumnKind, DateFormat, EmptyState, Filter, FilterDisplay, FilterKind, Sort, SortDirection,
     Table,
 };
-pub use widget::{Stat, StatBadge, StatFormat, StatsData, TableWidgetData, Widget, WidgetKind, WidgetSpan};
+pub use widget::{
+    ChartRangeOption, ChartSeriesData, ChartValueFormat, ChartVariant, ChartWidgetData, Stat, StatBadge, StatFormat,
+    StatsData, TableWidgetData, Widget, WidgetKind, WidgetSpan,
+};
 
 /// Version of the schema this crate sends. A renderer built for another version must not be used.
 pub const SCHEMA_VERSION: u32 = 1;

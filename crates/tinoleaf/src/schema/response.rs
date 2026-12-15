@@ -12,6 +12,12 @@ pub struct RowCan {
     pub view: bool,
     pub update: bool,
     pub delete: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub restore: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub force_delete: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub trashed: bool,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub actions: BTreeMap<String, bool>,
 }

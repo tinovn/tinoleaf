@@ -113,6 +113,8 @@ pub enum RowAction {
     View,
     Edit,
     Delete,
+    Restore,
+    ForceDelete,
     Custom(CustomAction),
 }
 
@@ -124,11 +126,15 @@ impl Serialize for RowAction {
             View,
             Edit,
             Delete,
+            Restore,
+            ForceDelete,
         }
         match self {
             Self::View => Builtin::View.serialize(serializer),
             Self::Edit => Builtin::Edit.serialize(serializer),
             Self::Delete => Builtin::Delete.serialize(serializer),
+            Self::Restore => Builtin::Restore.serialize(serializer),
+            Self::ForceDelete => Builtin::ForceDelete.serialize(serializer),
             Self::Custom(action) => action.serialize(serializer),
         }
     }
@@ -142,12 +148,16 @@ impl<'de> Deserialize<'de> for RowAction {
             View,
             Edit,
             Delete,
+            Restore,
+            ForceDelete,
             Custom(CustomActionWire),
         }
         match Wire::deserialize(deserializer)? {
             Wire::View => Ok(Self::View),
             Wire::Edit => Ok(Self::Edit),
             Wire::Delete => Ok(Self::Delete),
+            Wire::Restore => Ok(Self::Restore),
+            Wire::ForceDelete => Ok(Self::ForceDelete),
             Wire::Custom(wire) => Ok(Self::Custom(wire.into())),
         }
     }
@@ -156,6 +166,8 @@ impl<'de> Deserialize<'de> for RowAction {
 #[derive(Clone, Debug, PartialEq)]
 pub enum BulkAction {
     BulkDelete,
+    BulkRestore,
+    BulkForceDelete,
     Custom(CustomAction),
 }
 
@@ -164,10 +176,17 @@ impl Serialize for BulkAction {
         #[derive(Serialize)]
         #[serde(tag = "type", rename_all = "snake_case")]
         enum Builtin {
-            BulkDelete,
+            #[serde(rename = "bulk_delete")]
+            Delete,
+            #[serde(rename = "bulk_restore")]
+            Restore,
+            #[serde(rename = "bulk_force_delete")]
+            ForceDelete,
         }
         match self {
-            Self::BulkDelete => Builtin::BulkDelete.serialize(serializer),
+            Self::BulkDelete => Builtin::Delete.serialize(serializer),
+            Self::BulkRestore => Builtin::Restore.serialize(serializer),
+            Self::BulkForceDelete => Builtin::ForceDelete.serialize(serializer),
             Self::Custom(action) => action.serialize(serializer),
         }
     }
@@ -179,10 +198,14 @@ impl<'de> Deserialize<'de> for BulkAction {
         #[serde(tag = "type", rename_all = "snake_case")]
         enum Wire {
             BulkDelete,
+            BulkRestore,
+            BulkForceDelete,
             Custom(CustomActionWire),
         }
         match Wire::deserialize(deserializer)? {
             Wire::BulkDelete => Ok(Self::BulkDelete),
+            Wire::BulkRestore => Ok(Self::BulkRestore),
+            Wire::BulkForceDelete => Ok(Self::BulkForceDelete),
             Wire::Custom(wire) => Ok(Self::Custom(wire.into())),
         }
     }

@@ -213,6 +213,7 @@ pub(crate) fn view_page(
             resource: Some(resource),
             record_key: Some(record_key),
             can,
+            trashed: false,
         },
         table: None,
         form: None,

@@ -155,6 +155,7 @@ impl<M: Model> Table<M> {
             default_sort: self.default_sort,
             per_page: self.per_page,
             empty_state: self.empty_state,
+            soft_deletes: false,
         };
         TableSpec {
             schema,

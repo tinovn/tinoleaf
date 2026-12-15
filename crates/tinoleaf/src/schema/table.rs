@@ -142,4 +142,7 @@ pub struct Table {
     pub per_page: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub empty_state: Option<EmptyState>,
+    /// Whether the resource supports soft deletes (`deleted_at`).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub soft_deletes: bool,
 }

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Number;
 
-use super::common::{Color, Icon};
+use super::common::{Color, Icon, is_false};
 use super::response::Row;
 use super::table::Column;
 
@@ -27,6 +27,29 @@ pub enum WidgetSpan {
     Side,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChartVariant {
+    Bar,
+    GroupedBar,
+    Line,
+    AreaHero,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChartValueFormat {
+    Number,
+    Money,
+    Percent,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChartRangeOption {
+    pub key: String,
+    pub label: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum WidgetKind {
@@ -34,6 +57,27 @@ pub enum WidgetKind {
     Stats,
     /// Data: [`TableWidgetData`].
     Table { resource: String, columns: Vec<Column> },
+    /// Data: [`ChartWidgetData`].
+    Chart {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        subtitle: Option<String>,
+        variant: ChartVariant,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        format: Option<ChartValueFormat>,
+        /// ISO 4217 code.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        currency: Option<String>,
+        #[serde(default, skip_serializing_if = "is_false")]
+        y_axis: bool,
+        #[serde(default, skip_serializing_if = "is_false")]
+        highlight_last: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        every: Option<u8>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        ranges: Vec<ChartRangeOption>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        default_range: Option<String>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,4 +123,26 @@ pub struct StatsData {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TableWidgetData {
     pub data: Vec<Row>,
+}
+
+/// One named numeric series returned by a `ChartWidget` endpoint.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ChartSeriesData {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
+    pub values: Vec<Number>,
+}
+
+/// Response of `GET {path}/_widgets/{id}?range=<key>` for a `ChartWidget`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ChartWidgetData {
+    pub labels: Vec<String>,
+    pub series: Vec<ChartSeriesData>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delta: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delta_tone: Option<Color>,
 }
