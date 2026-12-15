@@ -143,6 +143,8 @@ pub(crate) async fn show<U: Authenticatable>(
             page.page.trashed = row.trashed;
             page.global_search = global_search(&panel, &user);
             page.relations = resource.relation_schemas(&user, row.update, true);
+            page.panels = panels.links(&panel, &user);
+            page.notifications = notifications(&panel, &user).await?;
             return Ok(Json(page));
         }
         [slug, key, "edit"] => {
@@ -171,14 +173,6 @@ pub(crate) async fn show<U: Authenticatable>(
         _ => return Err(not_found()),
     };
     let meta_kind = meta.kind;
-    let notifications = if panel.database_notifications {
-        Some(NotificationsConfig {
-            unread_count: crate::notifications::unread_count(&panel.id, &super::auth::auth_id_text(&user)?).await?,
-            poll_seconds: panel.notifications_poll_seconds,
-        })
-    } else {
-        None
-    };
     Ok(Json(Page {
         schema: crate::SCHEMA_VERSION,
         panel: panel.info(),
@@ -200,7 +194,18 @@ pub(crate) async fn show<U: Authenticatable>(
         relations,
         global_search: global_search(&panel, &user),
         panels: panels.links(&panel, &user),
-        notifications,
+        notifications: notifications(&panel, &user).await?,
+    }))
+}
+
+/// The bell's unread count, on every page of a panel with database notifications.
+async fn notifications<U: Authenticatable>(panel: &Panel<U>, user: &U) -> laravel::Result<Option<NotificationsConfig>> {
+    if !panel.database_notifications {
+        return Ok(None);
+    }
+    Ok(Some(NotificationsConfig {
+        unread_count: crate::notifications::unread_count(&panel.id, &super::auth::auth_id_text(user)?).await?,
+        poll_seconds: panel.notifications_poll_seconds,
     }))
 }
 
