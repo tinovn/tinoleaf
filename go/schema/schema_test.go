@@ -174,12 +174,16 @@ func TestEveryFixtureRoundTripsAndPassesSchema(t *testing.T) {
 				roundTripFixture[schema.Rows](t, def, raw)
 			case "Record":
 				roundTripFixture[schema.Record](t, def, raw)
+			case "InfolistRecord":
+				roundTripFixture[schema.InfolistRecord](t, def, raw)
 			case "Saved":
 				roundTripFixture[schema.Saved](t, def, raw)
 			case "Options":
 				roundTripFixture[schema.Options](t, def, raw)
 			case "ActionResult":
 				roundTripFixture[schema.ActionResult](t, def, raw)
+			case "ActionRequest":
+				roundTripFixture[schema.ActionRequest](t, def, raw)
 			case "Me":
 				roundTripFixture[schema.Me](t, def, raw)
 			case "Error":
@@ -214,7 +218,8 @@ type schemaDef struct {
 }
 
 type schemaRef struct {
-	Ref string `json:"$ref"`
+	Ref        string                `json:"$ref"`
+	Properties map[string]schemaProp `json:"properties"`
 }
 
 type schemaProp struct {
@@ -271,6 +276,7 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 		{"Column", "column"},
 		{"Filter", "filter"},
 		{"Field", "field"},
+		{"Entry", "entry"},
 		{"Widget", "widget"},
 	}
 	for _, u := range unions {
@@ -288,11 +294,6 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 			schemaTypes[u.prefix+":"+tag] = true
 		}
 	}
-	for defName := range constDefs {
-		if !seenConstDefs[defName] {
-			t.Fatalf("$defs/%s defines properties.type.const=%q but is not checked by this test", defName, constDefs[defName])
-		}
-	}
 	for _, action := range []struct {
 		def    string
 		prefix string
@@ -300,8 +301,29 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 		{"RowAction", "action"},
 		{"BulkAction", "bulk_action"},
 	} {
-		for _, tag := range stringEnum(t, doc.Defs[action.def].Properties["type"].Enum) {
-			schemaTypes[action.prefix+":"+tag] = true
+		def, ok := doc.Defs[action.def]
+		if !ok {
+			t.Fatalf("schema missing $defs/%s", action.def)
+		}
+		for _, branch := range def.OneOf {
+			if branch.Ref != "" {
+				target := strings.TrimPrefix(branch.Ref, "#/$defs/")
+				tag, ok := constDefs[target]
+				if !ok {
+					t.Fatalf("$defs/%s variant %s has no properties.type.const", action.def, target)
+				}
+				seenConstDefs[target] = true
+				schemaTypes[action.prefix+":"+tag] = true
+			} else {
+				for _, tag := range stringEnum(t, branch.Properties["type"].Enum) {
+					schemaTypes[action.prefix+":"+tag] = true
+				}
+			}
+		}
+	}
+	for defName := range constDefs {
+		if !seenConstDefs[defName] {
+			t.Fatalf("$defs/%s defines properties.type.const=%q but is not checked by this test", defName, constDefs[defName])
 		}
 	}
 
@@ -372,8 +394,38 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 					gotTypes["field:date"] = true
 				case schema.DatetimeField:
 					gotTypes["field:datetime"] = true
+				case schema.MultiSelectField:
+					gotTypes["field:multi_select"] = true
+				case schema.CheckboxListField:
+					gotTypes["field:checkbox_list"] = true
+				case schema.RadioField:
+					gotTypes["field:radio"] = true
+				case schema.TagsField:
+					gotTypes["field:tags"] = true
 				default:
 					t.Fatalf("unexpected Field type %T", fld)
+				}
+			}
+		}
+	}
+	if page.Infolist != nil {
+		for _, sec := range page.Infolist.Sections {
+			for _, ent := range sec.Entries {
+				switch ent.(type) {
+				case schema.TextEntry:
+					gotTypes["entry:text"] = true
+				case schema.NumberEntry:
+					gotTypes["entry:number"] = true
+				case schema.MoneyEntry:
+					gotTypes["entry:money"] = true
+				case schema.BadgeEntry:
+					gotTypes["entry:badge"] = true
+				case schema.BooleanEntry:
+					gotTypes["entry:boolean"] = true
+				case schema.DateEntry:
+					gotTypes["entry:date"] = true
+				default:
+					t.Fatalf("unexpected Entry type %T", ent)
 				}
 			}
 		}
@@ -658,6 +710,78 @@ func TestZeroValues(t *testing.T) {
 		}
 	})
 
+	t.Run("FieldValue handles scalars, string arrays, and rejects invalid values", func(t *testing.T) {
+		const bigInt = int64(9007199254740993)
+		rec := schema.Record{
+			Key: "1",
+			Data: map[string]schema.FieldValue{
+				"big":   schema.Int(bigInt).FieldValue(),
+				"tags":  schema.Strings([]string{"Ghi chữ", "Nến"}),
+				"empty": schema.Strings(nil),
+				"null":  schema.Null().FieldValue(),
+			},
+			Can: schema.RowCan{Update: true, Delete: false},
+		}
+		raw, err := json.Marshal(rec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		schematest.Assert(t, "Record", raw)
+		var decoded schema.Record
+		if err := json.Unmarshal(raw, &decoded); err != nil {
+			t.Fatal(err)
+		}
+		if got := string(decoded.Data["big"].Raw()); got != "9007199254740993" {
+			t.Fatalf("large integer precision lost: got %q", got)
+		}
+		tags, ok := decoded.Data["tags"].AsStrings()
+		if !ok || !slices.Equal(tags, []string{"Ghi chữ", "Nến"}) {
+			t.Fatalf("tags = %v (ok=%v)", tags, ok)
+		}
+		empty, ok := decoded.Data["empty"].AsStrings()
+		if !ok || len(empty) != 0 {
+			t.Fatalf("empty = %v (ok=%v)", empty, ok)
+		}
+		if s, ok := decoded.Data["null"].AsScalar(); !ok || !s.IsNull() {
+			t.Fatalf("expected null scalar, got %v %v", s, ok)
+		}
+		var bad schema.FieldValue
+		if err := json.Unmarshal([]byte(`[1, 2]`), &bad); err == nil {
+			t.Fatalf("expected FieldValue to reject non-string array")
+		}
+		if err := json.Unmarshal([]byte(`{"a": 1}`), &bad); err == nil {
+			t.Fatalf("expected FieldValue to reject JSON object")
+		}
+	})
+
+	t.Run("Infolist and RowCan omit unset optional keys", func(t *testing.T) {
+		inf := schema.Infolist{
+			Sections: []schema.InfolistSection{{}},
+		}
+		raw, err := json.Marshal(inf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		obj := decodeExactJSON(t, raw).(map[string]any)
+		if _, exists := obj["columns"]; exists {
+			t.Fatalf("expected infolist.columns omitted, got %#v", obj["columns"])
+		}
+		sec0 := obj["sections"].([]any)[0].(map[string]any)
+		if entries, ok := sec0["entries"].([]any); !ok || len(entries) != 0 {
+			t.Fatalf("expected entries=[], got %#v", sec0["entries"])
+		}
+		canRaw, err := json.Marshal(schema.RowCan{Update: true, Delete: false})
+		if err != nil {
+			t.Fatal(err)
+		}
+		canObj := decodeExactJSON(t, canRaw).(map[string]any)
+		for _, omitted := range []string{"view", "actions"} {
+			if _, exists := canObj[omitted]; exists {
+				t.Fatalf("expected RowCan.%s omitted, got %#v", omitted, canObj[omitted])
+			}
+		}
+	})
+
 	t.Run("Field defaults keep false and 0 while omitting unset", func(t *testing.T) {
 		toggle := schema.ToggleField{Name: "on", Label: "On", Default: schema.Bool(false)}
 		raw, err := json.Marshal(toggle)
@@ -763,6 +887,22 @@ func TestUnknownNodeTypeFailsNamingTheType(t *testing.T) {
 		var widgets schema.Widgets
 		if err := json.Unmarshal([]byte(`[{"type":"chart","id":"rev"}]`), &widgets); err == nil || !strings.Contains(err.Error(), "chart") {
 			t.Fatalf("expected error naming chart, got %v", err)
+		}
+		var entries schema.Entries
+		if err := json.Unmarshal([]byte(`[{"type":"image","name":"photo","label":"Ảnh"}]`), &entries); err == nil || !strings.Contains(err.Error(), "image") {
+			t.Fatalf("expected error naming image, got %v", err)
+		}
+		var rowAct schema.RowAction
+		if err := json.Unmarshal([]byte(`{"type":"archive"}`), &rowAct); err == nil || !strings.Contains(err.Error(), "archive") {
+			t.Fatalf("expected error naming archive, got %v", err)
+		}
+		var bulkAct schema.BulkAction
+		if err := json.Unmarshal([]byte(`{"type":"bulk_archive"}`), &bulkAct); err == nil || !strings.Contains(err.Error(), "bulk_archive") {
+			t.Fatalf("expected error naming bulk_archive, got %v", err)
+		}
+		var customAct schema.CustomAction
+		if err := json.Unmarshal([]byte(`{"type":"edit","name":"x","label":"X"}`), &customAct); err == nil || !strings.Contains(err.Error(), "edit") {
+			t.Fatalf("expected error naming edit, got %v", err)
 		}
 	})
 }

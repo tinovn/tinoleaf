@@ -335,15 +335,20 @@ func (f *TernaryFilter) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 type RowActionType string
 
 const (
+	// RowActionView opens the read-only record view page.
+	RowActionView RowActionType = "view"
 	// RowActionEdit opens the record edit page.
 	RowActionEdit RowActionType = "edit"
 	// RowActionDelete deletes the record.
 	RowActionDelete RowActionType = "delete"
+	// RowActionCustom runs a server-defined custom action on the row.
+	RowActionCustom RowActionType = "custom"
 )
 
 // RowAction declares a per-row action enabled on a table.
 type RowAction struct {
-	Type RowActionType `json:"type"`
+	Type   RowActionType
+	Custom *CustomAction
 }
 
 // BulkActionType identifies an action available for multiple selected table rows.
@@ -352,11 +357,14 @@ type BulkActionType string
 const (
 	// BulkActionDelete deletes the selected records in bulk.
 	BulkActionDelete BulkActionType = "bulk_delete"
+	// BulkActionCustom runs a server-defined custom action on selected rows.
+	BulkActionCustom BulkActionType = "custom"
 )
 
 // BulkAction declares a bulk action enabled on a table.
 type BulkAction struct {
-	Type BulkActionType `json:"type"`
+	Type   BulkActionType
+	Custom *CustomAction
 }
 
 // SortDirection specifies ascending or descending sort order.
@@ -383,11 +391,12 @@ type EmptyState struct {
 
 // Table describes a resource list table's columns, filters, actions, sorting, and paging.
 type Table struct {
-	Columns     Columns      `json:"columns"`
-	Filters     Filters      `json:"filters,omitempty"`
-	Actions     []RowAction  `json:"actions,omitempty"`
-	BulkActions []BulkAction `json:"bulk_actions,omitempty"`
-	DefaultSort *Sort        `json:"default_sort,omitempty"`
-	PerPage     int          `json:"per_page,omitzero"`
-	EmptyState  *EmptyState  `json:"empty_state,omitempty"`
+	Columns       Columns        `json:"columns"`
+	Filters       Filters        `json:"filters,omitempty"`
+	Actions       []RowAction    `json:"actions,omitempty"`
+	BulkActions   []BulkAction   `json:"bulk_actions,omitempty"`
+	HeaderActions []CustomAction `json:"header_actions,omitempty"`
+	DefaultSort   *Sort          `json:"default_sort,omitempty"`
+	PerPage       int            `json:"per_page,omitzero"`
+	EmptyState    *EmptyState    `json:"empty_state,omitempty"`
 }

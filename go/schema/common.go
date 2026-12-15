@@ -219,6 +219,13 @@ type Choice struct {
 	Label string `json:"label"`
 }
 
+// ChoiceWithDescription is one selectable option with an optional helper description.
+type ChoiceWithDescription struct {
+	Value       string `json:"value"`
+	Label       string `json:"label"`
+	Description string `json:"description,omitempty"`
+}
+
 // Scalar holds a single record cell or field value: a JSON string, number,
 // boolean, or null. Numbers keep their exact JSON digits without float64 rounding.
 // The zero Scalar is unset (omitted by omitzero) and marshals as null when written directly.
@@ -305,6 +312,113 @@ func (s *Scalar) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 		return nil
 	default:
 		return fmt.Errorf("schema: Scalar must be a string, number, boolean, or null; got %v", val.Kind())
+	}
+}
+
+// FieldValue returns s wrapped as a FieldValue.
+func (s Scalar) FieldValue() FieldValue {
+	return FieldValue{raw: s.raw}
+}
+
+// FieldValue holds a form field value: either a Scalar (string, number, boolean, or null)
+// or a JSON array of strings. Numbers keep their exact JSON digits without float64 rounding.
+// The zero FieldValue is unset (omitted by omitzero) and marshals as null when written directly.
+type FieldValue struct {
+	raw string
+}
+
+// ScalarValue wraps a Scalar as a FieldValue.
+func ScalarValue(s Scalar) FieldValue {
+	return FieldValue{raw: s.raw}
+}
+
+// Strings returns a FieldValue holding a JSON array of strings.
+func Strings(items []string) FieldValue {
+	if items == nil {
+		items = []string{}
+	}
+	b, err := json.Marshal(items)
+	if err != nil {
+		return FieldValue{raw: "\x00invalid-utf8"}
+	}
+	return FieldValue{raw: string(b)}
+}
+
+// IsZero reports whether the FieldValue is unset (the zero Go value, distinct from Null()).
+func (v FieldValue) IsZero() bool {
+	return v.raw == ""
+}
+
+// IsNull reports whether the FieldValue is unset or JSON null.
+func (v FieldValue) IsNull() bool {
+	return v.raw == "" || v.raw == "null"
+}
+
+// IsArray reports whether the FieldValue holds a JSON array of strings.
+func (v FieldValue) IsArray() bool {
+	return len(v.raw) > 0 && v.raw[0] == '['
+}
+
+// Raw returns the raw JSON bytes of the FieldValue, or "null" when unset.
+func (v FieldValue) Raw() jsontext.Value {
+	if v.raw == "" {
+		return jsontext.Value("null")
+	}
+	return jsontext.Value(v.raw)
+}
+
+// Kind returns the JSON kind of the FieldValue ('"', '0', 't', 'f', 'n', or '[').
+func (v FieldValue) Kind() jsontext.Kind {
+	return v.Raw().Kind()
+}
+
+// AsScalar returns the underlying Scalar when v is not an array.
+func (v FieldValue) AsScalar() (Scalar, bool) {
+	if v.IsArray() {
+		return Scalar{}, false
+	}
+	return Scalar{raw: v.raw}, true
+}
+
+// AsStrings decodes the string slice when v holds a JSON array of strings.
+func (v FieldValue) AsStrings() ([]string, bool) {
+	if !v.IsArray() {
+		return nil, false
+	}
+	var out []string
+	if err := json.Unmarshal([]byte(v.raw), &out); err != nil {
+		return nil, false
+	}
+	return out, true
+}
+
+// MarshalJSONTo writes the FieldValue to enc.
+func (v FieldValue) MarshalJSONTo(enc *jsontext.Encoder) error {
+	if v.raw == "" {
+		return enc.WriteToken(jsontext.Null)
+	}
+	return enc.WriteValue(jsontext.Value(v.raw))
+}
+
+// UnmarshalJSONFrom reads a JSON scalar or string array from dec, rejecting objects and non-string arrays.
+func (v *FieldValue) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	val, err := dec.ReadValue()
+	if err != nil {
+		return err
+	}
+	switch val.Kind() {
+	case 'n', 'f', 't', '"', '0':
+		v.raw = string(val)
+		return nil
+	case '[':
+		var items []string
+		if err := json.Unmarshal(val, &items); err != nil {
+			return fmt.Errorf("schema: FieldValue array must contain only strings: %w", err)
+		}
+		v.raw = string(val)
+		return nil
+	default:
+		return fmt.Errorf("schema: FieldValue must be a scalar or string array; got %v", val.Kind())
 	}
 }
 

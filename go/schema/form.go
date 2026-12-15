@@ -78,6 +78,30 @@ func unmarshalField(raw jsontext.Value, opts json.Options) (Field, error) {
 			return nil, err
 		}
 		return v, nil
+	case "multi_select":
+		var v MultiSelectField
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
+	case "checkbox_list":
+		var v CheckboxListField
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
+	case "radio":
+		var v RadioField
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
+	case "tags":
+		var v TagsField
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
 	default:
 		return nil, fmt.Errorf("schema: unknown field type %q", typ)
 	}
@@ -327,6 +351,124 @@ func (f DatetimeField) MarshalJSONTo(enc *jsontext.Encoder) error {
 func (f *DatetimeField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	type alias DatetimeField
 	return unmarshalTagged(dec, "datetime", (*alias)(f))
+}
+
+// MultiSelectField selects multiple values from static choices or remote relationship options.
+type MultiSelectField struct {
+	Name        string     `json:"name"`
+	Label       string     `json:"label"`
+	Required    bool       `json:"required,omitzero"`
+	Disabled    bool       `json:"disabled,omitzero"`
+	Hint        string     `json:"hint,omitempty"`
+	Placeholder string     `json:"placeholder,omitempty"`
+	Span        FieldSpan  `json:"span,omitempty"`
+	Default     FieldValue `json:"default,omitzero"`
+	Options     []Choice   `json:"options,omitempty"`
+	Searchable  bool       `json:"searchable,omitzero"`
+	MinItems    int        `json:"min_items,omitzero"`
+	MaxItems    int        `json:"max_items,omitzero"`
+}
+
+func (MultiSelectField) isField() {}
+
+// MarshalJSONTo encodes MultiSelectField with "type": "multi_select".
+func (f MultiSelectField) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias MultiSelectField
+	return marshalTagged(enc, "multi_select", alias(f))
+}
+
+// UnmarshalJSONFrom decodes MultiSelectField and checks that "type" is "multi_select".
+func (f *MultiSelectField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias MultiSelectField
+	return unmarshalTagged(dec, "multi_select", (*alias)(f))
+}
+
+// CheckboxListField selects multiple values from a checklist with optional descriptions.
+type CheckboxListField struct {
+	Name           string                  `json:"name"`
+	Label          string                  `json:"label"`
+	Required       bool                    `json:"required,omitzero"`
+	Disabled       bool                    `json:"disabled,omitzero"`
+	Hint           string                  `json:"hint,omitempty"`
+	Placeholder    string                  `json:"placeholder,omitempty"`
+	Span           FieldSpan               `json:"span,omitempty"`
+	Default        FieldValue              `json:"default,omitzero"`
+	Options        []ChoiceWithDescription `json:"options"`
+	Columns        int                     `json:"columns,omitzero"`
+	BulkToggleable bool                    `json:"bulk_toggleable,omitzero"`
+	MinItems       int                     `json:"min_items,omitzero"`
+	MaxItems       int                     `json:"max_items,omitzero"`
+}
+
+func (CheckboxListField) isField() {}
+
+// MarshalJSONTo encodes CheckboxListField with "type": "checkbox_list".
+func (f CheckboxListField) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias CheckboxListField
+	return marshalTagged(enc, "checkbox_list", alias(f))
+}
+
+// UnmarshalJSONFrom decodes CheckboxListField and checks that "type" is "checkbox_list".
+func (f *CheckboxListField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias CheckboxListField
+	return unmarshalTagged(dec, "checkbox_list", (*alias)(f))
+}
+
+// RadioField selects one value from a radio list or radio cards.
+type RadioField struct {
+	Name        string                  `json:"name"`
+	Label       string                  `json:"label"`
+	Required    bool                    `json:"required,omitzero"`
+	Disabled    bool                    `json:"disabled,omitzero"`
+	Hint        string                  `json:"hint,omitempty"`
+	Placeholder string                  `json:"placeholder,omitempty"`
+	Span        FieldSpan               `json:"span,omitempty"`
+	Default     Scalar                  `json:"default,omitzero"`
+	Options     []ChoiceWithDescription `json:"options"`
+	Cards       bool                    `json:"cards,omitzero"`
+}
+
+func (RadioField) isField() {}
+
+// MarshalJSONTo encodes RadioField with "type": "radio".
+func (f RadioField) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias RadioField
+	return marshalTagged(enc, "radio", alias(f))
+}
+
+// UnmarshalJSONFrom decodes RadioField and checks that "type" is "radio".
+func (f *RadioField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias RadioField
+	return unmarshalTagged(dec, "radio", (*alias)(f))
+}
+
+// TagsField enters free-text tags with optional suggestions.
+type TagsField struct {
+	Name         string     `json:"name"`
+	Label        string     `json:"label"`
+	Required     bool       `json:"required,omitzero"`
+	Disabled     bool       `json:"disabled,omitzero"`
+	Hint         string     `json:"hint,omitempty"`
+	Placeholder  string     `json:"placeholder,omitempty"`
+	Span         FieldSpan  `json:"span,omitempty"`
+	Default      FieldValue `json:"default,omitzero"`
+	Suggestions  []string   `json:"suggestions,omitempty"`
+	MaxItems     int        `json:"max_items,omitzero"`
+	MaxTagLength int        `json:"max_tag_length,omitzero"`
+}
+
+func (TagsField) isField() {}
+
+// MarshalJSONTo encodes TagsField with "type": "tags".
+func (f TagsField) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias TagsField
+	return marshalTagged(enc, "tags", alias(f))
+}
+
+// UnmarshalJSONFrom decodes TagsField and checks that "type" is "tags".
+func (f *TagsField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias TagsField
+	return unmarshalTagged(dec, "tags", (*alias)(f))
 }
 
 // Section groups related form fields, optionally placed in the narrow side column.

@@ -70,6 +70,8 @@ const (
 	PageKindCreate PageKind = "create"
 	// PageKindEdit is a resource edit page.
 	PageKindEdit PageKind = "edit"
+	// PageKindView is a read-only resource view page.
+	PageKindView PageKind = "view"
 )
 
 // PageMeta holds the header metadata and permissions for a page.
@@ -83,11 +85,13 @@ type PageMeta struct {
 
 // Page is the response of GET {path}/_schema?page=<page id>.
 type Page struct {
-	Schema     int        `json:"schema"`
-	Panel      PanelInfo  `json:"panel"`
-	Navigation []NavGroup `json:"navigation"`
-	Page       PageMeta   `json:"page"`
-	Table      *Table     `json:"table,omitempty"`
-	Form       *Form      `json:"form,omitempty"`
-	Widgets    Widgets    `json:"widgets,omitempty"`
+	Schema     int            `json:"schema"`
+	Panel      PanelInfo      `json:"panel"`
+	Navigation []NavGroup     `json:"navigation"`
+	Page       PageMeta       `json:"page"`
+	Table      *Table         `json:"table,omitempty"`
+	Form       *Form          `json:"form,omitempty"`
+	Infolist   *Infolist      `json:"infolist,omitempty"`
+	Actions    []CustomAction `json:"actions,omitempty"`
+	Widgets    Widgets        `json:"widgets,omitempty"`
 }
