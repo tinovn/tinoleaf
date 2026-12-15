@@ -166,7 +166,7 @@ export function TwoFactorCard({ enabled, codesLeft }: { enabled: boolean; codesL
             <div className="flex flex-col gap-1.5">
               <span className="text-[13px] text-ink-3">{t.twoFactorSecretLabel}</span>
               <span className="flex items-center gap-2 rounded-tile bg-panel-2 px-3 py-2">
-                <code className="min-w-0 flex-1 font-mono text-[13px] break-all text-ink">{setup.secret}</code>
+                <code className="min-w-0 flex-1 font-mono text-[13px] text-ink">{setup.secret}</code>
                 <CopyButton text={setup.secret.replace(/\s/g, "")} label={t.twoFactorSecretCopy} />
               </span>
             </div>
