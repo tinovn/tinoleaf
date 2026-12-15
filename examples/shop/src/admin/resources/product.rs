@@ -95,6 +95,13 @@ impl Resource for ProductResource {
                         .relationship(Category::name)
                         .required(),
                 )
+                .field(
+                    MultiSelect::make(Product::allergens)
+                        .label("Chất gây dị ứng")
+                        .options([("milk", "Sữa"), ("egg", "Trứng"), ("nut", "Hạt"), ("gluten", "Lúa mì")])
+                        .searchable()
+                        .max_items(5),
+                )
                 .field(Textarea::make(Product::description).label("Mô tả"))
                 .field(
                     TagsInput::make(Product::options)
@@ -102,13 +109,6 @@ impl Resource for ProductResource {
                         .suggestions(["Ghi chữ", "Nến", "Hộp quà", "Giao nhanh"])
                         .max_items(6)
                         .max_tag_length(32),
-                )
-                .field(
-                    MultiSelect::make(Product::allergens)
-                        .label("Chất gây dị ứng")
-                        .options([("milk", "Sữa"), ("egg", "Trứng"), ("nut", "Hạt"), ("gluten", "Lúa mì")])
-                        .searchable()
-                        .max_items(5),
                 )
                 .field(
                     CheckboxList::make(Product::channels)

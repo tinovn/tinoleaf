@@ -86,14 +86,6 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 								Relationship(func(c *models.Category) *string { return &c.Name }).
 								Required(),
 						).
-						Field(tinoleaf.NewTextarea(&p.Description).Label("Mô tả")).
-						Field(
-							tinoleaf.NewTagsInput(&p.Options).
-								Label("Tuỳ chọn kèm theo").
-								Suggestions("Ghi chữ", "Nến", "Hộp quà", "Giao nhanh").
-								MaxItems(6).
-								MaxTagLength(32),
-						).
 						Field(
 							tinoleaf.NewMultiSelect(&p.Allergens).
 								Label("Chất gây dị ứng").
@@ -103,6 +95,14 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 								Option("gluten", "Lúa mì").
 								Searchable().
 								MaxItems(5),
+						).
+						Field(tinoleaf.NewTextarea(&p.Description).Label("Mô tả")).
+						Field(
+							tinoleaf.NewTagsInput(&p.Options).
+								Label("Tuỳ chọn kèm theo").
+								Suggestions("Ghi chữ", "Nến", "Hộp quà", "Giao nhanh").
+								MaxItems(6).
+								MaxTagLength(32),
 						).
 						Field(
 							tinoleaf.NewCheckboxList(&p.Channels).
