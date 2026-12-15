@@ -47,6 +47,7 @@ fn can_force_delete(user: &Self::User, _record: &Self::Model) -> bool {
 
 - **Xoá vĩnh viễn 1 bản ghi:** hộp thoại bắt gõ chính xác tên bản ghi (`kind="type-name"`, không đóng khi bấm nền ngoài) mới mở nút **Xoá vĩnh viễn**.
 - **Xoá vĩnh viễn hàng loạt (`BulkForceDeleteAction`):** mở hộp thoại xác nhận cảnh báo đỏ trước khi gửi `POST {path}/_action/{resource}/bulk_force_delete` với 1–100 khoá.
+- **Chỉ bản ghi trong thùng rác:** máy chủ chỉ nạp bản ghi có `deleted_at`; bản ghi chưa xoá trả `404` (cả lô khi xoá hàng loạt), nên muốn xoá vĩnh viễn phải chuyển vào thùng rác trước.
 - **Ràng buộc khoá ngoại (`409 Conflict`):** khi bản ghi vẫn đang được bảng khác tham chiếu (`RESTRICT`), giao dịch quay lui và trả `409`; bộ hiển thị hiện rõ thông báo xung đột trong toast lỗi.
 
 :::cards

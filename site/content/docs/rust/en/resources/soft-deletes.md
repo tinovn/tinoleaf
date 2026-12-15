@@ -57,7 +57,10 @@ Table::new()
 | View & Edit pages (`page.trashed`) | Render a warning banner (`"This record is in the trash."`) at the top of the page with a **Restore** button when allowed |
 | `DELETE _records/{slug}/{key}` | Soft-deletes active records behind a standard confirmation dialog; returns `404` if the record is already trashed |
 | `POST _action/{slug}/restore` & `bulk_restore` | Loads trashed records through `query(user)`, checks `can_restore` inside a single transaction, and clears `deleted_at` |
-| `POST _action/{slug}/force_delete` & `bulk_force_delete` | Checks `can_force_delete`, requires typing the exact record name for single-row deletion, and removes rows permanently (`409 Conflict` on foreign-key restrictions) |
+| `POST _action/{slug}/force_delete` & `bulk_force_delete` | Loads only trashed records (a live record returns `404`), checks `can_force_delete`, requires typing the exact record name for single-row deletion, and removes rows permanently (`409 Conflict` on foreign-key restrictions, with nothing deleted) |
+| Custom actions | Run only on live records: a trashed record returns `404`, and a trashed row has every `_can.actions` entry `false` |
+
+With soft deletes on, Tinoleaf sets `deleted_at` itself on **Delete**; your `Resource::delete` is called only by **Delete permanently**. `make:tinoleaf-resource --generate` on a model with `deleted_at: Option<Timestamp>` writes `soft_delete_column()`, the four trash actions and the `restore` and `force_delete` policy abilities (both `false` with a `TODO(tinoleaf)`).
 
 ## Database `UNIQUE` constraint note {#unique-index}
 

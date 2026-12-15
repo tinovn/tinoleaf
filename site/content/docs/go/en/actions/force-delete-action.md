@@ -45,6 +45,7 @@ CanForceDelete: func(*SoftProduct) auth.Ability[User] {
 
 - **Single record:** opens a `type-name` confirmation dialog (`closeOnBackdrop={false}`) that unlocks **Delete permanently** only after the exact record name is typed.
 - **Bulk (`BulkForceDeleteAction()`):** always opens a danger confirmation dialog before calling `POST {path}/_action/{resource}/bulk_force_delete` with 1–100 keys.
+- **Trashed records only:** the server loads only records with `deleted_at` set; a live record returns `404` (the whole batch for bulk), so a record must go to the trash before it can be deleted permanently.
 - **Foreign-key restriction (`409 Conflict`):** if related records block permanent removal (`RESTRICT`), the transaction rolls back and returns `409`; the renderer displays the conflict detail in an error toast.
 
 :::cards

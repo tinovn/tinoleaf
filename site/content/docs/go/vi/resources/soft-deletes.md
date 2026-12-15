@@ -58,7 +58,10 @@ tinoleaf.NewTable().
 | Trang Xem và trang Sửa (`page.trashed`) | Hiện cảnh báo vàng `"Bản ghi này đang nằm trong thùng rác."` đầu trang kèm nút **Khôi phục** khi có quyền |
 | `DELETE _records/{slug}/{key}` | Chuyển bản ghi chưa xoá vào thùng rác; bản ghi đã nằm sẵn trong thùng rác trả `404` |
 | `POST _action/{slug}/restore` và `bulk_restore` | Nạp bản ghi đang ở thùng rác qua `Query(ctx, user)`, kiểm `CanRestore` trong transaction và đặt `DeletedAt = nil` |
-| `POST _action/{slug}/force_delete` và `bulk_force_delete` | Kiểm `CanForceDelete`, bắt gõ đúng tên bản ghi khi xoá đơn lẻ, xoá cứng khỏi CSDL; vướng khoá ngoại trả `409 Conflict` |
+| `POST _action/{slug}/force_delete` và `bulk_force_delete` | Chỉ nạp bản ghi đang ở thùng rác (bản ghi chưa xoá trả `404`), kiểm `CanForceDelete`, bắt gõ đúng tên bản ghi khi xoá đơn lẻ, xoá cứng khỏi CSDL; vướng khoá ngoại trả `409 Conflict` và không xoá gì |
+| Custom action | Chỉ chạy trên bản ghi chưa xoá: bản ghi trong thùng rác trả `404`, và dòng trong thùng rác có mọi `_can.actions` là `false` |
+
+Khi bật xoá mềm, Tinoleaf tự đặt `DeletedAt` lúc **Xoá**; hàm `Delete` của resource chỉ còn được gọi khi **Xoá vĩnh viễn**. Lệnh `make:tinoleaf-resource --generate` thấy model có trường `DeletedAt *time.Time` (cột `deleted_at`) thì tự sinh `SoftDelete`, bốn thao tác thùng rác và hai quyền `<Model>Restore`, `<Model>ForceDelete` trong policy (đều từ chối kèm `TODO(tinoleaf)`).
 
 ## Lưu ý ràng buộc `UNIQUE` trong cơ sở dữ liệu {#unique-index}
 
