@@ -2,11 +2,11 @@
 title: Các loại trường
 navTitle: Các loại trường
 groupTitle: Hướng dẫn
-description: Tra cứu tám hàm tạo trường nhập liệu có kiểm kiểu trong Go, ràng buộc generic, tuỳ chọn dùng chung và ô chọn quan hệ.
+description: Tra cứu mười hai hàm tạo trường nhập liệu có kiểm kiểu trong Go, ràng buộc generic, tuỳ chọn dùng chung và ô chọn quan hệ.
 order: 42
 ---
 
-Tinoleaf bản Go cung cấp tám hàm khởi tạo trường generic. Con trỏ trường có thể rỗng (`*string`, `*int64`, `*bool`, `*date.Date`, `*time.Time`) đều thoả mãn cùng ràng buộc generic như trường giá trị trực tiếp.
+Tinoleaf bản Go cung cấp mười hai hàm khởi tạo trường generic. Con trỏ trường có thể rỗng (`*string`, `*int64`, `*bool`, `*date.Date`, `*time.Time`, `*[]string`, `*db.JSON[[]string]`) đều thoả mãn cùng ràng buộc generic như trường giá trị trực tiếp.
 
 ## Bảng các hàm tạo trường và ràng buộc generic {#bang-builder-truong}
 
@@ -17,6 +17,10 @@ Tinoleaf bản Go cung cấp tám hàm khởi tạo trường generic. Con trỏ
 | `NewMoneyInput(&p.Price)` | `IntegerValue` (số nguyên Go & con trỏ) | `.Currency("VND")`, `.Decimals(uint8)`, `.Min(int64)` (mặc định `0`), `.Max(int64)`, `.Default(int64)` |
 | `NewNumberInput(&p.Stock)` | `NumberValue` (số nguyên, `float32`, `float64`) | `.Min(..)`, `.Max(..)`, `.Step(..)`, `.Suffix(..)`, `.Default(..)` |
 | `NewSelect(&p.CategoryID)` | Mọi con trỏ `*T` | `.Option(val, label)`, `.Relationship(func(*R) *V)`, `.Searchable()`, `.Default(string)` |
+| `NewMultiSelect(&p.Allergens)` / `NewMultiSelectRelation(..)` | `StringListValue` (`[]string`, `db.JSON[[]string]`) hoặc quan hệ nhiều-nhiều | `.Option(..)`, `.Options(..)`, `.Relationship(..)`, `.Searchable()`, `.MinItems(..)`, `.MaxItems(..)`, `.Default(..)` |
+| `NewCheckboxList(&p.Channels)` | `StringListValue` (`[]string`, `db.JSON[[]string]`) | `.Option(..)`, `.OptionWithDescription(..)`, `.Columns(1..=3)`, `.BulkToggleable()`, `.MinItems(..)`, `.MaxItems(..)`, `.Default(..)` |
+| `NewRadio(&c.Tier)` | Mọi con trỏ `*T` | `.Option(..)`, `.OptionWithDescription(..)`, `.Cards()`, `.Default(string)` |
+| `NewTagsInput(&p.Options)` | `StringListValue` (`[]string`, `db.JSON[[]string]`) | `.Suggestions(..)`, `.MaxItems(..)`, `.MaxTagLength(..)`, `.Default(..)` |
 | `NewToggle(&p.IsVisible)` | `BoolValue` (`bool`, `*bool`) | `.Default(bool)` |
 | `NewDatePicker(&o.DueOn)` | `DateValue` (`date.Date`, `*date.Date`) | Trao đổi chuỗi ngày `YYYY-MM-DD` |
 | `NewDateTimePicker(&o.PlacedAt)` | `DateTimeValue` (`time.Time`, `*time.Time`) | Trao đổi chuỗi ngày giờ RFC 3339 theo múi giờ panel |

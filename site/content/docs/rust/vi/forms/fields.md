@@ -2,11 +2,11 @@
 title: Các loại trường
 navTitle: Các loại trường
 groupTitle: Hướng dẫn
-description: Tra cứu tám builder trường nhập liệu có kiểm kiểu trong Rust, ràng buộc kiểu cột model, tuỳ chọn dùng chung và ô chọn quan hệ.
+description: Tra cứu mười hai builder trường nhập liệu có kiểm kiểu trong Rust, ràng buộc kiểu cột model, tuỳ chọn dùng chung và ô chọn quan hệ.
 order: 42
 ---
 
-Tinoleaf cung cấp tám builder trường nhập liệu trong `tinoleaf::prelude::*`. Mọi builder đều chấp nhận cột `Option<T>` ở mọi vị trí chấp nhận `T`.
+Tinoleaf cung cấp mười hai builder trường nhập liệu trong `tinoleaf::prelude::*`. Mọi builder đều chấp nhận cột `Option<T>` ở mọi vị trí chấp nhận `T`.
 
 ## Bảng các builder trường và ràng buộc kiểu {#bang-builder-truong}
 
@@ -17,13 +17,17 @@ Tinoleaf cung cấp tám builder trường nhập liệu trong `tinoleaf::prelud
 | `MoneyInput` | `IntegerValue` (`i64`, `i32`, `u64`…) | `.currency("VND")`, `.decimals(u8)`, `.min(i64)` (mặc định `0`), `.max(i64)`, `.default(i64)` |
 | `NumberInput` | `NumberValue` (số nguyên, `f32`, `f64`) | `.min(..)`, `.max(..)`, `.step(..)`, `.suffix(..)`, `.default(..)` |
 | `Select` | Mọi cột `T` | `.options([(val, label)])`, `.relationship(Related::title)`, `.searchable()`, `.default(..)` |
+| `MultiSelect` | `StringListValue` (`Vec<String>`, `Json<Vec<String>>`) hoặc quan hệ `belongs_to_many` | `.options([(val, label)])`, `MultiSelect::belongs_to_many(..)`, `.searchable()`, `.min_items(..)`, `.max_items(..)`, `.default(..)` |
+| `CheckboxList` | `StringListValue` (`Vec<String>`, `Json<Vec<String>>`) | `.options(..)`, `.options_with_description(..)`, `.columns(1..=3)`, `.bulk_toggleable()`, `.min_items(..)`, `.max_items(..)`, `.default(..)` |
+| `Radio` | Mọi cột `T` | `.options(..)`, `.options_with_description(..)`, `.cards()`, `.default(..)` |
+| `TagsInput` | `StringListValue` (`Vec<String>`, `Json<Vec<String>>`) | `.suggestions(..)`, `.max_items(..)`, `.max_tag_length(..)`, `.default(..)` |
 | `Toggle` | `BoolValue` (`bool`) | `.default(bool)` |
 | `DatePicker` | `DateValue` (`civil::Date`) | Trao đổi chuỗi ngày `YYYY-MM-DD` |
 | `DateTimePicker` | `DateTimeValue` (`Timestamp`) | Trao đổi chuỗi ngày giờ RFC 3339 theo múi giờ của panel |
 
 ## Sáu tuỳ chọn dùng chung cho mọi trường {#tuy-chon-chung}
 
-Tất cả tám builder đều có sẵn sáu phương thức cấu hình chung:
+Tất cả mười hai builder đều có sẵn sáu phương thức cấu hình chung:
 
 - `.label("...")` — ghi đè nhãn tự suy từ tên cột (`category_id` mặc định thành `"Category"`).
 - `.required()` — đánh dấu bắt buộc trên giao diện (giữ đồng bộ với `#[validate(required)]` trên struct input).

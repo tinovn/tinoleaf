@@ -1,17 +1,21 @@
 "use client";
-// Live interactive showcases for all 8 Form Fields and Form Section layout,
+// Live interactive showcases for all 12 Form Fields and Form Section layout,
 // reusing real renderer field components (`renderer/src/nodes/fields/*`) and `schema/v1/fixtures` data without network calls.
 import { Card, Combobox, FormGrid } from "@tino/ui";
 import { useId, useState } from "react";
 import { en as rendererEn } from "../../../renderer/src/i18n/en";
 import { vi as rendererVi } from "../../../renderer/src/i18n/vi";
+import { CheckboxListField } from "../../../renderer/src/nodes/fields/checkbox-list-field";
 import { DateField } from "../../../renderer/src/nodes/fields/date-field";
 import { DatetimeField } from "../../../renderer/src/nodes/fields/datetime-field";
 import type { FieldContext, FieldIds } from "../../../renderer/src/nodes/fields/field-props";
 import { FieldShell } from "../../../renderer/src/nodes/fields/field-shell";
 import { MoneyField } from "../../../renderer/src/nodes/fields/money-field";
+import { MultiSelectField } from "../../../renderer/src/nodes/fields/multi-select-field";
 import { NumberField } from "../../../renderer/src/nodes/fields/number-field";
+import { RadioField } from "../../../renderer/src/nodes/fields/radio-field";
 import { SelectField } from "../../../renderer/src/nodes/fields/select-field";
+import { TagsField } from "../../../renderer/src/nodes/fields/tags-field";
 import { TextField } from "../../../renderer/src/nodes/fields/text-field";
 import { TextareaField } from "../../../renderer/src/nodes/fields/textarea-field";
 import { ToggleField } from "../../../renderer/src/nodes/fields/toggle-field";
@@ -59,6 +63,11 @@ export function FieldAndLayoutShowcase({ kind }: { kind: DocShowcaseKind }) {
   const [usdVal, setUsdVal] = useState<Scalar>(1999);
   const [dateVal, setDateVal] = useState<Scalar>("2026-12-15");
   const [dtVal, setDtVal] = useState<Scalar>("2026-12-15T09:30:00+07:00");
+  const [allergensVal, setAllergensVal] = useState<string[]>(["milk", "egg"]);
+  const [channelsVal, setChannelsVal] = useState<string[]>(["web", "pos"]);
+  const [tierVal, setTierVal] = useState<Scalar>("vip");
+  const [deliveryVal, setDeliveryVal] = useState<Scalar>("pickup");
+  const [tagsVal, setTagsVal] = useState<string[]>(en ? ["Message", "Candles"] : ["Ghi chữ", "Nến"]);
 
   if (kind === "field-text") {
     const emptyErr = typeof nameVal === "string" && nameVal.trim() === "" ? (en ? "Name is required." : "Vui lòng nhập tên sản phẩm.") : undefined;
@@ -247,6 +256,188 @@ export function FieldAndLayoutShowcase({ kind }: { kind: DocShowcaseKind }) {
             onChange={setDtVal}
             onBlur={noop}
             ids={makeIds(prefix, "dt")}
+            ctx={ctx}
+          />
+        </Card>
+      </ShowcaseFrame>
+    );
+  }
+
+  if (kind === "field-multi-select") {
+    return (
+      <ShowcaseFrame
+        valuePreview={{ allergens: allergensVal }}
+        onReset={() => setAllergensVal(["milk", "egg"])}
+      >
+        <Card className="max-w-lg">
+          <MultiSelectField
+            field={{
+              type: "multi_select",
+              name: "allergens",
+              label: en ? "Allergens" : "Chất gây dị ứng",
+              searchable: true,
+              max_items: 4,
+              hint: en ? "Filter without accents or press Backspace to remove the last chip." : "Gõ tìm không cần dấu hoặc nhấn Backspace để gỡ thẻ cuối.",
+              options: [
+                { value: "milk", label: en ? "Milk" : "Sữa" },
+                { value: "egg", label: en ? "Egg" : "Trứng" },
+                { value: "nut", label: en ? "Tree nuts" : "Hạt" },
+                { value: "gluten", label: "Gluten" },
+              ],
+            }}
+            value={allergensVal}
+            onChange={setAllergensVal}
+            onBlur={noop}
+            ids={makeIds(prefix, "multi")}
+            ctx={ctx}
+          />
+        </Card>
+      </ShowcaseFrame>
+    );
+  }
+
+  if (kind === "field-checkbox-list") {
+    return (
+      <ShowcaseFrame
+        valuePreview={{ channels: channelsVal }}
+        onReset={() => setChannelsVal(["web", "pos"])}
+      >
+        <Card>
+          <CheckboxListField
+            field={{
+              type: "checkbox_list",
+              name: "channels",
+              label: en ? "Sales channels" : "Kênh mở bán",
+              columns: 2,
+              bulk_toggleable: true,
+              hint: en ? "Choose where customers can order this cake." : "Chọn các kênh khách hàng có thể đặt mua món bánh này.",
+              options: [
+                {
+                  value: "web",
+                  label: en ? "Storefront website" : "Website cửa hàng",
+                  description: en ? "Same-day online delivery" : "Đặt giao tận nơi trong ngày",
+                },
+                {
+                  value: "pos",
+                  label: en ? "Bakery counter" : "Quầy tại tiệm",
+                  description: en ? "Sold directly at the counter" : "Bán trực tiếp tại quầy",
+                },
+                {
+                  value: "delivery",
+                  label: en ? "Delivery apps" : "Ứng dụng giao hàng",
+                  description: en ? "Synced to courier partner menus" : "Đồng bộ thực đơn đối tác giao nhận",
+                },
+                {
+                  value: "wholesale",
+                  label: en ? "Events & catering" : "Đặt tiệc số lượng lớn",
+                  description: en ? "Pre-orders 48 hours ahead" : "Đặt trước tối thiểu 48 giờ",
+                },
+              ],
+            }}
+            value={channelsVal}
+            onChange={setChannelsVal}
+            onBlur={noop}
+            ids={makeIds(prefix, "checks")}
+            ctx={ctx}
+          />
+        </Card>
+      </ShowcaseFrame>
+    );
+  }
+
+  if (kind === "field-radio") {
+    return (
+      <ShowcaseFrame
+        valuePreview={{ tier: tierVal, fulfillment: deliveryVal }}
+        onReset={() => {
+          setTierVal("vip");
+          setDeliveryVal("pickup");
+        }}
+      >
+        <Card>
+          <div className="space-y-5">
+            <RadioField
+              field={{
+                type: "radio",
+                name: "tier",
+                label: en ? "Customer tier (cards)" : "Hạng khách hàng (dạng thẻ)",
+                cards: true,
+                required: true,
+                options: [
+                  {
+                    value: "regular",
+                    label: en ? "Regular" : "Thường",
+                    description: en ? "Standard 1% loyalty points" : "Tích điểm cơ bản 1%",
+                  },
+                  {
+                    value: "vip",
+                    label: en ? "VIP" : "Thân thiết",
+                    description: en ? "Birthday gift and free nearby delivery" : "Ưu đãi sinh nhật và miễn phí giao gần",
+                  },
+                  {
+                    value: "new",
+                    label: en ? "New" : "Mới",
+                    description: en ? "Registered within the last 30 days" : "Khách vừa đăng ký trong 30 ngày",
+                  },
+                ],
+              }}
+              value={tierVal}
+              onChange={setTierVal}
+              onBlur={noop}
+              ids={makeIds(prefix, "radio-cards")}
+              ctx={ctx}
+            />
+            <RadioField
+              field={{
+                type: "radio",
+                name: "fulfillment",
+                label: en ? "Fulfillment method (list)" : "Hình thức nhận hàng (danh sách)",
+                options: [
+                  {
+                    value: "pickup",
+                    label: en ? "Pick up in store" : "Nhận tại tiệm",
+                    description: en ? "Ready within 2 hours" : "Sẵn sàng sau 2 giờ đặt",
+                  },
+                  {
+                    value: "courier",
+                    label: en ? "Refrigerated courier" : "Giao lạnh tận nơi",
+                    description: en ? "Insulated box with dry ice" : "Hộp cách nhiệt kèm đá khô",
+                  },
+                ],
+              }}
+              value={deliveryVal}
+              onChange={setDeliveryVal}
+              onBlur={noop}
+              ids={makeIds(prefix, "radio-list")}
+              ctx={ctx}
+            />
+          </div>
+        </Card>
+      </ShowcaseFrame>
+    );
+  }
+
+  if (kind === "field-tags") {
+    return (
+      <ShowcaseFrame
+        valuePreview={{ options: tagsVal }}
+        onReset={() => setTagsVal(en ? ["Message", "Candles"] : ["Ghi chữ", "Nến"])}
+      >
+        <Card>
+          <TagsField
+            field={{
+              type: "tags",
+              name: "options",
+              label: en ? "Serving options" : "Tuỳ chọn kèm theo",
+              suggestions: en ? ["Message", "Candles", "Gift box", "Express delivery"] : ["Ghi chữ", "Nến", "Hộp quà", "Giao nhanh"],
+              max_items: 6,
+              max_tag_length: 32,
+              hint: en ? "Pick a suggestion chip or type a custom tag and press Enter." : "Chọn nhanh từ gợi ý hoặc gõ thêm tuỳ chọn rồi nhấn Enter.",
+            }}
+            value={tagsVal}
+            onChange={setTagsVal}
+            onBlur={noop}
+            ids={makeIds(prefix, "tags")}
             ctx={ctx}
           />
         </Card>
