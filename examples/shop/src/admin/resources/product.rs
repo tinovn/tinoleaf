@@ -12,7 +12,7 @@ use laravel::time::Timestamp;
 use laravel::validation::Sometimes;
 use tinoleaf::prelude::*;
 
-use crate::models::{Category, Product, User};
+use crate::models::{Category, Product, Tag, User};
 use crate::policies::ProductPolicy;
 
 // docs:start product-resource
@@ -148,6 +148,12 @@ impl Resource for ProductResource {
                                 .searchable()
                                 .max_items(5),
                         )
+                        .field(
+                            MultiSelect::belongs_to_many("tag_ids", Product::tags, Tag::name)
+                                .label("Nhãn")
+                                .searchable()
+                                .max_items(5),
+                        )
                         .field(Toggle::make(Product::is_visible).label("Hiện trên cửa hàng")),
                 ),
         ])
@@ -260,6 +266,10 @@ pub struct ProductCreateInput {
     #[fill(skip)]
     #[validate(max_items(2), each(one_of("web", "pos")))]
     pub channels: Sometimes<Vec<String>>,
+    /// Khoá các nhãn, Tinoleaf lưu vào bảng nối `product_tag`.
+    #[fill(skip)]
+    #[validate(max_items(5))]
+    pub tag_ids: Sometimes<Vec<String>>,
 }
 // docs:end
 
@@ -291,6 +301,9 @@ pub struct ProductUpdateInput {
     #[fill(skip)]
     #[validate(max_items(2), each(one_of("web", "pos")))]
     pub channels: Sometimes<Vec<String>>,
+    #[fill(skip)]
+    #[validate(max_items(5))]
+    pub tag_ids: Sometimes<Vec<String>>,
 }
 // docs:end
 // docs:end

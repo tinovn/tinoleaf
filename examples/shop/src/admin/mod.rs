@@ -22,6 +22,7 @@ pub fn panel() -> Panel<User> {
         .navigation_group("Hàng hoá")
         .resource::<resources::ProductResource>()
         .resource::<resources::CategoryResource>()
+        .resource::<resources::TagResource>()
         .widget(dashboard::numbers())
         .widget(dashboard::revenue_chart())
         .widget(dashboard::latest_orders())

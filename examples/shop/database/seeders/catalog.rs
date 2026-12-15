@@ -2,7 +2,7 @@ use laravel::db::{Json, seeder};
 use laravel::model::create;
 use laravel::time::Timestamp;
 
-use crate::models::{Category, Product};
+use crate::models::{Category, Product, Tag};
 
 /// Danh mục: (tên, slug).
 const CATEGORIES: [(&str, &str); 6] = [
@@ -13,6 +13,9 @@ const CATEGORIES: [(&str, &str); 6] = [
     ("Đồ uống", "do-uong"),
     ("Quà tặng", "qua-tang"),
 ];
+
+/// Nhãn gắn cho sản phẩm qua bảng nối `product_tag`.
+const TAGS: [&str; 4] = ["Bán chạy", "Mới", "Ít đường", "Đặt trước"];
 
 /// Sản phẩm: (danh mục, tên, SKU, giá nghìn đồng, giá so sánh, tồn kho, đang hiện).
 type ProductRow = (usize, &'static str, &'static str, i64, Option<i64>, i32, bool);
@@ -81,12 +84,16 @@ const PRODUCTS: [ProductRow; 60] = [
     (5, "Bộ dao cắt bánh", "QT-0152", 445, Some(495), 32, true),
 ];
 
-/// 6 danh mục, 60 sản phẩm, lần nào chạy cũng như nhau.
+/// 6 danh mục, 4 nhãn, 60 sản phẩm, lần nào chạy cũng như nhau.
 #[seeder]
 pub async fn catalog() -> laravel::Result<()> {
     let mut categories = Vec::with_capacity(CATEGORIES.len());
     for (name, slug) in CATEGORIES {
         categories.push(create!(Category { name, slug }).await?);
+    }
+    let mut tags = Vec::with_capacity(TAGS.len());
+    for name in TAGS {
+        tags.push(create!(Tag { name }).await?);
     }
 
     for (category, name, sku, price, compare_price, stock, is_visible) in PRODUCTS {
@@ -106,7 +113,7 @@ pub async fn catalog() -> laravel::Result<()> {
             4 => vec!["pos".into()],
             _ => vec!["web".into(), "pos".into()],
         };
-        create!(Product {
+        let product = create!(Product {
             category: &categories[category],
             name,
             sku,
@@ -120,6 +127,22 @@ pub async fn catalog() -> laravel::Result<()> {
             channels: Json(channels),
         })
         .await?;
+        let mut keys = Vec::new();
+        if matches!(sku, "BK-0142" | "BK-0023" | "QT-0139") {
+            keys.push(tags[0].id);
+        }
+        if category == 3 {
+            keys.push(tags[1].id);
+        }
+        if matches!(sku, "BK-0036" | "BK-0114") {
+            keys.push(tags[2].id);
+        }
+        if category == 0 {
+            keys.push(tags[3].id);
+        }
+        if !keys.is_empty() {
+            product.tags().attach(keys).await?;
+        }
     }
     // Hai bánh trung thu mùa trước đã vào thùng rác, để thử khôi phục và xoá vĩnh viễn.
     for (name, sku, price) in [
