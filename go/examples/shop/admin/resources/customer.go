@@ -35,6 +35,7 @@ func Customers() *tinoleaf.Resource[models.Customer, models.User] {
 		Icon:        schema.IconUsers,
 		Label:       "khách hàng",
 		PluralLabel: "Khách hàng",
+		// docs:start customer-table
 		Table: func(c *models.Customer) *tinoleaf.Table {
 			tierCol := tinoleaf.NewBadgeColumn(&c.Tier).Label("Hạng")
 			tierFilter := tinoleaf.NewSelectFilter(&c.Tier).Label("Hạng")
@@ -57,6 +58,7 @@ func Customers() *tinoleaf.Resource[models.Customer, models.User] {
 				DeleteAction().
 				BulkDeleteAction()
 		},
+		// docs:end
 		Form: func(c *models.Customer) *tinoleaf.Form {
 			tierSelect := tinoleaf.NewSelect(&c.Tier).Label("Hạng")
 			for _, t := range customerTiers {

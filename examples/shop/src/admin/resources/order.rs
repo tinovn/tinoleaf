@@ -14,6 +14,7 @@ use crate::policies::OrderPolicy;
 
 pub struct OrderResource;
 
+// docs:start order-badge
 /// Trạng thái đơn: giá trị lưu, nhãn, màu. Dùng cho bảng, bộ lọc, form và widget.
 const STATUSES: [(&str, &str, Color); 5] = [
     ("new", "Chờ xử lý", Color::Warning),
@@ -30,6 +31,7 @@ pub fn status_badge() -> BadgeColumn<Order> {
         |column, (value, label, color)| column.option(*value, *label, *color),
     )
 }
+// docs:end
 
 fn status_choices() -> impl Iterator<Item = (&'static str, &'static str)> {
     STATUSES.iter().map(|(value, label, _)| (*value, *label))
@@ -153,6 +155,7 @@ impl Resource for OrderResource {
         Ok(())
     }
 
+    // docs:start order-navigation-badge
     /// Số đơn chờ xử lý cạnh mục "Đơn hàng" của menu.
     async fn navigation_badge(user: &User) -> laravel::Result<Option<u64>> {
         let waiting = Self::query(user)
@@ -161,6 +164,7 @@ impl Resource for OrderResource {
             .await?;
         Ok(Some(waiting))
     }
+    // docs:end
 }
 
 /// Trường khi tạo: chỉ những trường này được ghi.

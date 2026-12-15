@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
-import { DOCS } from "../content/docs-data";
-import { SITE_URL } from "../lib/routes";
+import { getEditionSlugs } from "../lib/docs-loader";
+import type { DocEdition } from "../lib/docs-types";
+import { docPath, SITE_URL } from "../lib/routes";
 
 export const dynamic = "force-static";
 
@@ -16,12 +17,14 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${SITE_URL}/vi`, alternates: { languages: homeLanguages } },
   ];
 
-  for (const doc of DOCS) {
-    const enUrl = `${SITE_URL}/docs/${doc.slug}`;
-    const viUrl = `${SITE_URL}/vi/docs/${doc.slug}`;
-    const languages = { en: enUrl, vi: viUrl, "x-default": enUrl };
-    entries.push({ url: enUrl, alternates: { languages } });
-    entries.push({ url: viUrl, alternates: { languages } });
+  for (const edition of ["rust", "go"] as DocEdition[]) {
+    for (const slug of getEditionSlugs(edition)) {
+      const enUrl = `${SITE_URL}${docPath(slug, "en", edition)}`;
+      const viUrl = `${SITE_URL}${docPath(slug, "vi", edition)}`;
+      const languages = { en: enUrl, vi: viUrl, "x-default": enUrl };
+      entries.push({ url: enUrl, alternates: { languages } });
+      entries.push({ url: viUrl, alternates: { languages } });
+    }
   }
 
   return entries;

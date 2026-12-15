@@ -176,6 +176,7 @@ pub struct ProductCreateInput {
 }
 // docs:end
 
+// docs:start product-update-input
 /// Trường khi sửa: trường không gửi lên thì giữ nguyên.
 #[laravel::input(fills = Product)]
 #[validate(authenticated)]
@@ -195,4 +196,5 @@ pub struct ProductUpdateInput {
     #[validate(max_length(10_000))]
     pub description: Sometimes<Option<String>>,
 }
+// docs:end
 // docs:end

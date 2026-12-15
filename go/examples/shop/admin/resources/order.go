@@ -23,6 +23,8 @@ type orderStatusOption struct {
 	color schema.Color
 }
 
+// docs:start order-badge
+
 var orderStatuses = []orderStatusOption{
 	{value: models.OrderStatusNew, label: "Chờ xử lý", color: schema.ColorWarning},
 	{value: models.OrderStatusShip, label: "Đang giao", color: schema.ColorInfo},
@@ -39,6 +41,8 @@ func StatusBadge(o *models.Order) tinoleaf.Column {
 	}
 	return col
 }
+
+// docs:end
 
 func orderQuery(context.Context, *models.User) *model.Builder[models.Order] {
 	return model.Query[models.Order]()
@@ -138,10 +142,12 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 				"placed_at":   in.PlacedAt,
 			})
 		}),
+		// docs:start order-navigation-badge
 		NavigationBadge: func(ctx context.Context, user *models.User) (int64, error) {
 			waiting, err := orderQuery(ctx, user).WhereEq("status", models.OrderStatusNew).Count(ctx)
 			return int64(waiting), err
 		},
+		// docs:end
 	}
 }
 

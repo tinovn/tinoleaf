@@ -88,6 +88,7 @@ impl Resource for CategoryResource {
         Ok(record)
     }
 
+    // docs:start category-delete
     async fn delete(record: Category) -> laravel::Result<()> {
         let products = Product::query()
             .filter(Product::category_id.eq(record.id))
@@ -105,6 +106,7 @@ impl Resource for CategoryResource {
         record.delete().await?;
         Ok(())
     }
+    // docs:end
 }
 
 /// Trường khi tạo: chỉ những trường này được ghi.

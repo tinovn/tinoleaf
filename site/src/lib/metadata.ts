@@ -1,9 +1,10 @@
-// Next.js Metadata API builders for every page in both English and Vietnamese.
+// Next.js Metadata API builders for Home, 404, and every Docs page across both editions and languages.
 import type { Metadata } from "next";
-import { DOCS, type DocSlug } from "../content/docs-data";
 import { siteText } from "../content/site-text";
 import type { Lang } from "../i18n";
-import { SITE_URL } from "./routes";
+import { getDocPage } from "./docs-loader";
+import type { DocEdition } from "./docs-types";
+import { docPath, SITE_URL } from "./routes";
 
 const OG_LOCALE: Record<Lang, string> = {
   vi: "vi_VN",
@@ -59,13 +60,15 @@ export function homeMetadata(lang: Lang): Metadata {
   };
 }
 
-export function docMetadata(slug: DocSlug, lang: Lang): Metadata {
+export function docMetadata(edition: DocEdition, slug: string, lang: Lang): Metadata {
   const s = siteText(lang);
-  const page = DOCS.find((d) => d.slug === slug) ?? DOCS[0]!;
-  const title = `${page.title[lang]} — ${s.navDocs} — Tinoleaf`;
-  const description = page.lead[lang].replaceAll("`", "");
-  const enPath = `/docs/${page.slug}`;
-  const viPath = `/vi/docs/${page.slug}`;
+  const page = getDocPage(edition, lang, slug);
+  if (!page) return {};
+  const editionName = edition === "go" ? "Go" : "Rust";
+  const title = `${page.title} — ${s.navDocs} (${editionName}) — Tinoleaf`;
+  const description = page.description.replaceAll("`", "");
+  const enPath = docPath(page.slug, "en", edition);
+  const viPath = docPath(page.slug, "vi", edition);
   const url = lang === "vi" ? viPath : enPath;
   return {
     title,

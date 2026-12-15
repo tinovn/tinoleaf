@@ -1,11 +1,12 @@
-// Checks the built static Next.js site (site/out) before deployment:
-//  - CSP <meta http-equiv="Content-Security-Policy" content="script-src ..."> is the first child of <head>
-//    and every executable inline <script> matches a sha256 hash in that meta tag.
-//  - No inline on*= event handlers, no javascript: URLs, no data: URLs in CSS/fonts, no old design name.
-//  - No route under /rust/ or /go/, no /docs or /vi/docs pages (nginx redirects them).
-//  - Every internal link resolves to a real file in site/out (except /rust/admin, /go/admin, /docs, /vi/docs).
-//  - Static HTML has correct lang="en"/"vi", visible <h1>, and Rust/Go snippets matching examples/shop and go/examples/shop.
-//  - Reports any <style> tags or style= attributes so nginx style-src is verified from real output.
+// Checks the built static Next.js site (site/out) and Markdown source code blocks before deployment:
+//  1. No /rust/, /go/, /docs, or /vi/docs output collisions.
+//  2. Every Markdown doc in site/content/docs/{rust|go}/{en|vi} has symmetric en/vi slugs, exported .html + .md,
+//     entries in /llms.txt, /docs/search/{lang}-{edition}.json, and /sitemap.xml.
+//  3. CSP <meta http-equiv="Content-Security-Policy" content="script-src ..."> is first in <head> with valid SHA-256
+//     hashes, 0 <style> tags, no inline on*=, no javascript:, no data: in CSS, no Canopy, no GOPRIVATE.
+//  4. Every non-extracted Rust/Go code block in Markdown carries `check="..."` and every listed symbol + auto-detected
+//     Tinoleaf API identifier exists in `crates/` or `go/`, and CLI commands match real commands.
+//  5. All extracted Rust and Go snippets from examples/shop and go/examples/shop appear in built output.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,26 +14,22 @@ import { collectInlineScriptHashes } from "./csp-meta.mjs";
 import { extractGoSnippets, extractSnippets } from "./extract-snippets.mjs";
 
 const OUT_DIR = fileURLToPath(new URL("../out", import.meta.url));
-const DOCS_DATA_FILE = fileURLToPath(new URL("../src/content/docs-data.ts", import.meta.url));
+const CONTENT_DIR = fileURLToPath(new URL("../content/docs", import.meta.url));
+const CRATES_DIR = fileURLToPath(new URL("../../crates", import.meta.url));
+const GO_DIR = fileURLToPath(new URL("../../go", import.meta.url));
+const RUST_SHOP_CONSOLE = fileURLToPath(new URL("../../examples/shop/src/console", import.meta.url));
+const GO_SHOP_COMMANDS = fileURLToPath(new URL("../../go/examples/shop/commands", import.meta.url));
 
 const ALLOWED_EXTERNAL_PATHS = new Set(["/rust/admin", "/go/admin", "/docs", "/vi/docs"]);
-const REQUIRED_GO_SNIPPETS = [
-  "provider-registration",
-  "admin-policy",
-  "panel",
-  "product-policy",
-  "product-table",
-  "products-test",
-];
-
-function readDocSlugs() {
-  const src = readFileSync(DOCS_DATA_FILE, "utf8");
-  const slugs = new Set();
-  for (const m of src.matchAll(/\bslug:\s*"([a-z0-9-]+)"/g)) {
-    if (m[1]) slugs.add(m[1]);
-  }
-  return [...slugs];
-}
+const FRAMEWORK_COMMANDS = new Set([
+  "migrate",
+  "migrate:fresh",
+  "migrate:status",
+  "migrate:rollback",
+  "db:seed",
+  "key:generate",
+  "serve",
+]);
 
 function isFile(path) {
   try {
@@ -40,6 +37,34 @@ function isFile(path) {
   } catch {
     return false;
   }
+}
+
+function walkFiles(dir, ext) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true })
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .flatMap((entry) => {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (["target", "node_modules", "dist", ".next", "out", "storage"].includes(entry.name)) return [];
+        return walkFiles(full, ext);
+      }
+      return !ext || entry.name.endsWith(ext) ? [full] : [];
+    });
+}
+
+function relToSlug(rel) {
+  const norm = rel.replace(/\\/g, "/");
+  if (norm === "index.md") return "";
+  const noExt = norm.replace(/\.md$/, "");
+  const parts = noExt.split("/");
+  if (parts.length === 2 && parts[1] === "index") return parts[0];
+  return noExt;
+}
+
+function docUrl(slug, lang, edition) {
+  const prefix = lang === "vi" ? "/vi" : "";
+  return slug ? `${prefix}/docs/${edition}/0.x/${slug}` : `${prefix}/docs/${edition}/0.x`;
 }
 
 function resolvesInOut(rawUrl) {
@@ -62,6 +87,35 @@ function parseTagAttrs(tagText) {
   return attrs;
 }
 
+function collectIdentifiers(dir, ext) {
+  const tokens = new Set();
+  for (const file of walkFiles(dir, ext)) {
+    const text = readFileSync(file, "utf8");
+    for (const m of text.matchAll(/\b[A-Za-z_][A-Za-z0-9_]*\b/g)) {
+      tokens.add(m[0]);
+    }
+  }
+  return tokens;
+}
+
+function collectConsoleCommands() {
+  const rustCmds = new Set(FRAMEWORK_COMMANDS);
+  const goCmds = new Set(FRAMEWORK_COMMANDS);
+  for (const file of [...walkFiles(CRATES_DIR, ".rs"), ...walkFiles(RUST_SHOP_CONSOLE, ".rs")]) {
+    const text = readFileSync(file, "utf8");
+    for (const m of text.matchAll(/#\[command\("([a-z0-9:_-]+)"\)\]/g)) {
+      rustCmds.add(m[1]);
+    }
+  }
+  for (const file of [...walkFiles(GO_DIR, ".go"), ...walkFiles(GO_SHOP_COMMANDS, ".go")]) {
+    const text = readFileSync(file, "utf8");
+    for (const m of text.matchAll(/Name\(\)\s+string\s*\{\s*return\s+"([a-z0-9:_-]+)"/g)) {
+      goCmds.add(m[1]);
+    }
+  }
+  return { rustCmds, goCmds };
+}
+
 if (!existsSync(OUT_DIR)) {
   console.error(`check-build: ${OUT_DIR} does not exist (run pnpm -C site build first)`);
   process.exit(1);
@@ -73,9 +127,10 @@ const files = readdirSync(OUT_DIR, { recursive: true, withFileTypes: true })
   .sort();
 
 const problems = [];
-let builtHtmlAndJs = "";
+let builtHtmlJsMd = "";
 let fontFileCount = 0;
 let htmlCount = 0;
+let mdOutCount = 0;
 let styleTagCount = 0;
 let styleAttrCount = 0;
 const styleExamples = [];
@@ -87,13 +142,25 @@ for (const file of files) {
     problems.push(`site/out/${rel}: conflicts with demo subpath /rust/ or /go/`);
   }
   if (rel === "docs.html" || rel === "docs/index.html" || rel === "vi/docs.html" || rel === "vi/docs/index.html") {
-    problems.push(`site/out/${rel}: must not emit /docs or /vi/docs (nginx redirects to first doc)`);
+    problems.push(`site/out/${rel}: must not emit /docs or /vi/docs (nginx redirects to Rust 0.x intro)`);
   }
   if (rel.endsWith(".woff2")) fontFileCount++;
+  if (rel.endsWith(".md")) mdOutCount++;
 }
 
-// 2. Verify required static files exist.
-const docSlugs = readDocSlugs();
+// 2. Discover Markdown docs and verify en/vi symmetry + output files.
+const slugsByEdition = { rust: [], go: [] };
+for (const edition of ["rust", "go"]) {
+  const enDir = join(CONTENT_DIR, edition, "en");
+  const viDir = join(CONTENT_DIR, edition, "vi");
+  const enSlugs = walkFiles(enDir, ".md").map((f) => relToSlug(relative(enDir, f))).sort();
+  const viSlugs = walkFiles(viDir, ".md").map((f) => relToSlug(relative(viDir, f))).sort();
+  if (enSlugs.join(",") !== viSlugs.join(",")) {
+    problems.push(`content/docs/${edition}: English slugs [${enSlugs.join(", ")}] != Vietnamese slugs [${viSlugs.join(", ")}]`);
+  }
+  slugsByEdition[edition] = enSlugs;
+}
+
 const requiredFiles = [
   "index.html",
   "vi.html",
@@ -101,10 +168,24 @@ const requiredFiles = [
   "vi/404.html",
   "sitemap.xml",
   "robots.txt",
+  "llms.txt",
   "theme-init.js",
   "favicon.svg",
-  ...docSlugs.flatMap((slug) => [`docs/${slug}.html`, `vi/docs/${slug}.html`]),
+  "docs/search/en-rust.json",
+  "docs/search/en-go.json",
+  "docs/search/vi-rust.json",
+  "docs/search/vi-go.json",
 ];
+
+for (const edition of ["rust", "go"]) {
+  for (const slug of slugsByEdition[edition]) {
+    for (const lang of ["en", "vi"]) {
+      const urlRel = docUrl(slug, lang, edition).slice(1);
+      requiredFiles.push(`${urlRel}.html`, `${urlRel}.md`);
+    }
+  }
+}
+
 for (const rel of requiredFiles) {
   if (!isFile(join(OUT_DIR, rel))) {
     problems.push(`site/out/${rel}: missing expected output file`);
@@ -115,17 +196,29 @@ if (fontFileCount === 0) {
   problems.push("site/out: no self-hosted .woff2 font files found");
 }
 
-// 3. Scan HTML, JS, CSS, XML, TXT files.
+// 3. Scan HTML, JS, CSS, XML, TXT, MD, JSON files in site/out.
 for (const file of files) {
-  if (!/\.(html|js|css|xml|txt)$/.test(file)) continue;
+  if (!/\.(html|js|css|xml|txt|md|json)$/.test(file)) continue;
   const rel = relative(OUT_DIR, file);
   const text = readFileSync(file, "utf8");
 
-  if (file.endsWith(".js") || file.endsWith(".html")) {
-    builtHtmlAndJs += `\n${text}`;
+  if (file.endsWith(".js") || file.endsWith(".html") || file.endsWith(".md")) {
+    builtHtmlJsMd += `\n${text}`;
   }
   if (/canopy/i.test(text)) {
     problems.push(`site/out/${rel}: mentions Canopy`);
+  }
+  if (/GOPRIVATE/.test(text)) {
+    problems.push(`site/out/${rel}: still mentions GOPRIVATE (repository is now public)`);
+  }
+
+  if (file.endsWith(".md")) {
+    if (/\{\{(?:go-)?snippet:/.test(text) || /^:::(?:preview|cards|demo)/m.test(text)) {
+      problems.push(`site/out/${rel}: contains unexpanded directive or snippet marker`);
+    }
+    if (!text.startsWith("# ")) {
+      problems.push(`site/out/${rel}: exported Markdown must start with "# Title"`);
+    }
   }
 
   if (file.endsWith(".css")) {
@@ -140,19 +233,16 @@ for (const file of files) {
   if (!file.endsWith(".html")) continue;
   htmlCount++;
 
-  // Language attribute on <html>.
   const expectedLang = rel === "vi.html" || rel.startsWith("vi/") ? "vi" : "en";
   const htmlTag = /<html\b[^>]*>/i.exec(text)?.[0] ?? "";
   if (!new RegExp(`\\blang=["']${expectedLang}["']`, "i").test(htmlTag)) {
     problems.push(`site/out/${rel}: expected <html lang="${expectedLang}">, got ${htmlTag || "(missing)"}`);
   }
 
-  // Visible <h1> present in static HTML (no JS).
   if (!/<h1\b[^>]*>[\s\S]*?<\/h1>/i.test(text)) {
     problems.push(`site/out/${rel}: missing static <h1>`);
   }
 
-  // CSP <meta> must be first child of <head> and precede every <script>.
   const headFirstMeta = /<head\b[^>]*><meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)">/i.exec(text);
   if (!headFirstMeta) {
     problems.push(`site/out/${rel}: missing CSP <meta> as first element inside <head>`);
@@ -175,16 +265,15 @@ for (const file of files) {
     }
   }
 
-  // Inspect real HTML tags (outside <script> bodies) for inline handlers, javascript: URLs, internal links, and styles.
   const withoutScripts = text.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
   for (const m of withoutScripts.matchAll(/<style\b[^>]*>[\s\S]*?<\/style>/gi)) {
     styleTagCount++;
+    problems.push(`site/out/${rel}: contains disallowed inline <style> tag`);
     if (styleExamples.length < 5) {
       styleExamples.push(`${rel}: ${m[0].slice(0, 160)}`);
     }
   }
 
-  // Check <script src="..."> links too.
   for (const m of text.matchAll(/<script\b([^>]*)>/gi)) {
     const attrs = parseTagAttrs(m[1] ?? "");
     for (const attr of attrs) {
@@ -227,7 +316,7 @@ for (const file of files) {
   }
 }
 
-// 4. Verify robots.txt and sitemap.xml.
+// 4. Verify robots.txt, sitemap.xml, llms.txt, and search indexes.
 if (isFile(join(OUT_DIR, "robots.txt"))) {
   const robots = readFileSync(join(OUT_DIR, "robots.txt"), "utf8");
   if (!robots.includes("Sitemap: https://tinoleaf.tino.page/sitemap.xml")) {
@@ -237,15 +326,18 @@ if (isFile(join(OUT_DIR, "robots.txt"))) {
     problems.push("site/out/robots.txt: missing Disallow for /rust/ or /go/");
   }
 }
+
 if (isFile(join(OUT_DIR, "sitemap.xml"))) {
   const sitemap = readFileSync(join(OUT_DIR, "sitemap.xml"), "utf8");
   const expectedUrls = [
     "https://tinoleaf.tino.page/",
     "https://tinoleaf.tino.page/vi",
-    ...docSlugs.flatMap((slug) => [
-      `https://tinoleaf.tino.page/docs/${slug}`,
-      `https://tinoleaf.tino.page/vi/docs/${slug}`,
-    ]),
+    ...["rust", "go"].flatMap((edition) =>
+      slugsByEdition[edition].flatMap((slug) => [
+        `https://tinoleaf.tino.page${docUrl(slug, "en", edition)}`,
+        `https://tinoleaf.tino.page${docUrl(slug, "vi", edition)}`,
+      ]),
+    ),
   ];
   for (const url of expectedUrls) {
     if (!sitemap.includes(`<loc>${url}</loc>`)) {
@@ -257,7 +349,101 @@ if (isFile(join(OUT_DIR, "sitemap.xml"))) {
   }
 }
 
-// 5. Verify Rust and Go snippets match examples/shop and go/examples/shop.
+if (isFile(join(OUT_DIR, "llms.txt"))) {
+  const llms = readFileSync(join(OUT_DIR, "llms.txt"), "utf8");
+  for (const edition of ["rust", "go"]) {
+    for (const slug of slugsByEdition[edition]) {
+      const mdUrl = `https://tinoleaf.tino.page${docUrl(slug, "en", edition)}.md`;
+      if (!llms.includes(mdUrl)) {
+        problems.push(`site/out/llms.txt: missing English ${edition} page ${mdUrl}`);
+      }
+    }
+  }
+}
+
+for (const edition of ["rust", "go"]) {
+  for (const lang of ["en", "vi"]) {
+    const idxFile = join(OUT_DIR, `docs/search/${lang}-${edition}.json`);
+    if (isFile(idxFile)) {
+      const entries = JSON.parse(readFileSync(idxFile, "utf8"));
+      if (!Array.isArray(entries) || entries.length !== slugsByEdition[edition].length) {
+        problems.push(
+          `site/out/docs/search/${lang}-${edition}.json: expected ${slugsByEdition[edition].length} entries, got ${Array.isArray(entries) ? entries.length : "non-array"}`,
+        );
+      }
+    }
+  }
+}
+
+// 5. Verify non-extracted Markdown code blocks and CLI commands against crates/ and go/.
+const rustTokens = collectIdentifiers(CRATES_DIR, ".rs");
+const goTokens = collectIdentifiers(GO_DIR, ".go");
+const { rustCmds, goCmds } = collectConsoleCommands();
+let checkedCodeBlocks = 0;
+let checkedSymbols = 0;
+
+for (const mdFile of walkFiles(CONTENT_DIR, ".md")) {
+  const rel = relative(CONTENT_DIR, mdFile);
+  const lines = readFileSync(mdFile, "utf8").split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const fence = /^```([a-zA-Z0-9_-]*)(.*)$/.exec(lines[i].trim());
+    if (!fence) continue;
+    const codeLang = fence[1].toLowerCase();
+    const meta = fence[2] ?? "";
+    const startLine = i + 1;
+    const blockLines = [];
+    i++;
+    while (i < lines.length && !lines[i].trim().startsWith("```")) {
+      blockLines.push(lines[i]);
+      i++;
+    }
+    const blockText = blockLines.join("\n");
+
+    if (codeLang === "rust" || codeLang === "go") {
+      checkedCodeBlocks++;
+      const checkAttr = /\bcheck="([^"]+)"/.exec(meta)?.[1];
+      if (!checkAttr) {
+        problems.push(`content/docs/${rel}:${startLine}: non-snippet \`\`\`${codeLang} block must specify check="Symbol1,Symbol2,..."`);
+        continue;
+      }
+      const targetTokens = codeLang === "rust" ? rustTokens : goTokens;
+      const symbols = new Set(
+        checkAttr
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+      );
+      // Also auto-collect Tinoleaf API calls (tinoleaf::X, tinoleaf.X, schema::X, schema.X, X::make).
+      for (const m of blockText.matchAll(/\b(?:tinoleaf|schema)(?:::|\.)([A-Za-z_][A-Za-z0-9_]*)/g)) {
+        if (m[1] !== "examples" && m[1] !== "prelude") symbols.add(m[1]);
+      }
+      for (const m of blockText.matchAll(/\b([A-Z][A-Za-z0-9_]*)::make\b/g)) {
+        symbols.add(m[1]);
+      }
+      for (const sym of symbols) {
+        checkedSymbols++;
+        if (!targetTokens.has(sym)) {
+          problems.push(
+            `content/docs/${rel}:${startLine}: identifier "${sym}" in \`\`\`${codeLang} block not found in ${codeLang === "rust" ? "crates/" : "go/"}`,
+          );
+        }
+      }
+    } else if (codeLang === "sh" || codeLang === "bash") {
+      for (const m of blockText.matchAll(/\bcargo\s+run(?:\s+-p\s+\S+)?\s+--\s+([a-z0-9:_-]+)/g)) {
+        if (!rustCmds.has(m[1])) {
+          problems.push(`content/docs/${rel}:${startLine}: unknown Rust console command "cargo run -- ${m[1]}"`);
+        }
+      }
+      for (const m of blockText.matchAll(/\bgo\s+run\s+\.\s+([a-z0-9:_-]+)/g)) {
+        if (!goCmds.has(m[1])) {
+          problems.push(`content/docs/${rel}:${startLine}: unknown Go console command "go run . ${m[1]}"`);
+        }
+      }
+    }
+  }
+}
+
+// 6. Verify extracted Rust and Go snippets match examples/shop and go/examples/shop and appear in built output.
 const rustSnippets = extractSnippets();
 const goSnippets = extractGoSnippets();
 for (const [id, entry] of Object.entries(rustSnippets)) {
@@ -268,24 +454,19 @@ for (const [id, entry] of Object.entries(rustSnippets)) {
     .split("\n")
     .map((line) => line.trim())
     .find((line) => line && !line.startsWith("//") && !/[\\'"`<>&]/.test(line));
-  if (rustProbe && !builtHtmlAndJs.includes(rustProbe)) {
+  if (rustProbe && !builtHtmlJsMd.includes(rustProbe)) {
     problems.push(`site/out: missing Rust snippet "${id}" content ("${rustProbe}")`);
   }
 }
-if (!builtHtmlAndJs.includes("go/examples/shop/")) {
-  problems.push('site/out: missing "go/examples/shop/" snippet prefix');
-}
-for (const id of REQUIRED_GO_SNIPPETS) {
-  const entry = goSnippets[id];
-  if (!entry || !entry.code.trim()) continue;
+for (const [id, entry] of Object.entries(goSnippets)) {
   const probe = entry.code
     .split("\n")
     .map((line) => line.trim())
     .find((line) => line && !line.startsWith("//") && !/[\\'"`<>&]/.test(line));
-  if (!builtHtmlAndJs.includes(entry.file)) {
+  if (!builtHtmlJsMd.includes(entry.file)) {
     problems.push(`site/out: missing Go snippet file "${entry.file}" (for "${id}")`);
   }
-  if (probe && !builtHtmlAndJs.includes(probe)) {
+  if (probe && !builtHtmlJsMd.includes(probe)) {
     problems.push(`site/out: missing Go snippet "${id}" content ("${probe}")`);
   }
 }
@@ -296,7 +477,7 @@ if (problems.length) {
 }
 
 console.log(
-  `site/out: ${files.length} files (${htmlCount} HTML, ${fontFileCount} woff2 fonts), CSP meta + hashes verified, no on*= / javascript: / data: / old name, links OK, ${Object.keys(rustSnippets).length} Rust + ${REQUIRED_GO_SNIPPETS.length} Go snippets verified`,
+  `site/out: ${files.length} files (${htmlCount} HTML, ${mdOutCount} MD, ${fontFileCount} woff2 fonts), CSP meta + hashes verified, llms.txt + 4 search indexes OK, ${Object.keys(rustSnippets).length} Rust + ${Object.keys(goSnippets).length} Go snippets + ${checkedCodeBlocks} inline blocks (${checkedSymbols} API symbols) verified`,
 );
 console.log(
   `style audit: ${styleTagCount} <style> tags, ${styleAttrCount} style= attributes` +

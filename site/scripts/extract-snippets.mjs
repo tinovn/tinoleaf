@@ -1,13 +1,13 @@
 // Rust and Go samples of the docs come from the real files of examples/shop and go/examples/shop, between
 // `// docs:start <id>` and `// docs:end` (markers may nest; marker lines never show).
-// Run `node scripts/extract-snippets.mjs --write` to validate every snippet reference in site/src and write
-// `site/src/content/snippets.gen.ts` before typecheck, dev, or build.
-// Run `node scripts/extract-snippets.mjs` to list the ids found.
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+// Run `node scripts/extract-snippets.mjs --write` to validate every snippet reference in site/src and
+// site/content/docs and write `site/src/content/snippets.gen.ts` before typecheck, dev, or build.
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SITE_SRC = fileURLToPath(new URL("../src", import.meta.url));
+const DOCS_CONTENT = fileURLToPath(new URL("../content/docs", import.meta.url));
 const OUT_FILE = fileURLToPath(new URL("../src/content/snippets.gen.ts", import.meta.url));
 const SHOP = fileURLToPath(new URL("../../examples/shop", import.meta.url));
 const GO_SHOP = fileURLToPath(new URL("../../go/examples/shop", import.meta.url));
@@ -88,8 +88,8 @@ export function extractAllSnippets() {
   return all;
 }
 
-/** Verifies every snippet(), goSnippet() and dualSnippet() call in site/src resolves to a marker. */
-export function validateSnippetRefs(snippets, srcDir = SITE_SRC) {
+/** Verifies every snippet reference in site/src and site/content/docs resolves to a marker. */
+export function validateSnippetRefs(snippets, srcDir = SITE_SRC, docsDir = DOCS_CONTENT) {
   const missing = [];
   for (const file of siteSourceFiles(srcDir)) {
     const code = readFileSync(file, "utf8")
@@ -106,6 +106,20 @@ export function validateSnippetRefs(snippets, srcDir = SITE_SRC) {
     for (const [, name] of code.matchAll(/\bdualSnippet\("([a-z0-9-]+)"\)/g)) {
       if (!snippets[name]) missing.push(`no "// docs:start ${name}" in examples/shop (asked by ${rel})`);
       if (!snippets[`go:${name}`]) missing.push(`no "// docs:start ${name}" in go/examples/shop (asked by ${rel})`);
+    }
+  }
+  if (existsSync(docsDir)) {
+    for (const file of sourceFiles(docsDir, ".md")) {
+      const md = readFileSync(file, "utf8");
+      const rel = relative(docsDir, file);
+      for (const [, name] of md.matchAll(/^\s*\{\{snippet:([a-z0-9-]+)\}\}\s*$/gm)) {
+        if (!snippets[name]) missing.push(`no "// docs:start ${name}" in examples/shop (asked by content/docs/${rel})`);
+      }
+      for (const [, name] of md.matchAll(/^\s*\{\{go-snippet:([a-z0-9-]+)\}\}\s*$/gm)) {
+        if (!snippets[`go:${name}`]) {
+          missing.push(`no "// docs:start ${name}" in go/examples/shop (asked by content/docs/${rel})`);
+        }
+      }
     }
   }
   if (missing.length) {
