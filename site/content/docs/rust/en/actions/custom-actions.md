@@ -1,0 +1,84 @@
+---
+title: Custom actions
+navTitle: Custom actions
+groupTitle: Custom actions
+description: Declare row/page Action, list HeaderAction, and BulkCustomAction builders with mandatory can_run checks and boot-time validation in Rust.
+order: 60.4
+---
+
+Tinoleaf provides three typed custom action builders sharing the `POST {path}/_action/{resource}/{action}` contract:
+
+- **`Action<M, U>`** — attached to each table row via `Table::action(...)` and/or edit page headers via `Resource::header_actions()`.
+- **`HeaderAction<U>`** — attached to a list page header via `Table::header_action(...)` without targeting a single record.
+- **`BulkCustomAction<M, U>`** — attached to the selected-rows toolbar via `Table::bulk_action(...)` (`1` to `100` record keys in `ids`).
+
+:::showcase action-custom
+
+## Real-world `OrderResource` example {#shop-example}
+
+The Shop demo declares three order actions (`confirm-order`, `cancel-order`, `mark-paid`) and shares single-record builders between the table row menu and edit page header:
+
+{{snippet:order-custom-actions}}
+
+## Registering on `Table` and `Resource` {#registration}
+
+```rust check="Table,Resource,ResourceAction,action,header_action,bulk_action,header_actions"
+impl Resource for OrderResource {
+    fn table(table: Table<Order>) -> Table<Order> {
+        table
+            .header_action(recalculate_stock_action())
+            .action(confirm_order_action())
+            .action(cancel_order_action())
+            .bulk_action(mark_paid_action())
+    }
+
+    fn header_actions() -> Vec<ResourceAction<Self::Model, Self::User>> {
+        vec![
+            confirm_order_action().into(),
+            cancel_order_action().into(),
+        ]
+    }
+}
+```
+
+## List header actions (`HeaderAction`) {#header-action}
+
+Use `HeaderAction::make(name, label)` for table-level operations that do not target a specific record. When `can_run(user)` returns `false`, `GET _schema` omits the button from `table.header_actions`:
+
+```rust check="HeaderAction,Icon,Color,ActionOutcome,make,icon,color,confirm_type_name,can_run,handle,success"
+HeaderAction::<User>::make("recalculate-stock", "Sync inventory")
+    .icon(Icon::Bolt)
+    .color(Color::Info)
+    .confirm_type_name(
+        "Sync store inventory",
+        "This recalculates stock across all orders.",
+    )
+    .can_run(|user| user.is_admin)
+    .handle(|_ctx| async move {
+        Ok(ActionOutcome::success("Inventory synced"))
+    })
+```
+
+## Mandatory `can_run` and boot-time checks {#boot-checks}
+
+`Panel::check()` refuses to boot (`PanelError`) whenever a custom action violates any safety rule:
+
+1. **Mandatory `can_run` and handler:** there is no allow-by-default fallback; omitting `.can_run(...)` or `.handle(...)` / `.handle_batch(...)` fails startup.
+2. **Valid, unique, non-reserved slugs:** names must satisfy slug syntax and cannot collide with `bulk_delete`, `edit`, `delete`, `view`, `restore`, `force_delete`, `bulk_restore`, or `bulk_force_delete`.
+3. **Shared row + edit header actions:** reusing a name across `Table::action` and `Resource::header_actions` is allowed only when both definitions emit identical schemas (extract a helper function as in Shop).
+4. **Type and relation integrity:** the action's `User` type must match `Resource::User`, `min_reason` must be in `1..=500`, and every relationship `Select` field in a dialog must target a model registered in the panel.
+
+## Returning `ActionOutcome` {#action-outcome}
+
+Handlers return an `ActionOutcome` with one of four notification tones (`ActionOutcome::success`, `warning`, `danger`, `info`), optional `.body(...)`, and optional in-panel `.redirect("orders")`:
+
+```rust check="ActionOutcome,success,body,redirect"
+Ok(ActionOutcome::success("Order confirmed")
+    .body("The order moved to Shipping.")
+    .redirect("orders"))
+```
+
+:::cards
+- actions/modals-and-forms | Confirmation dialogs and modal forms | Simple confirm, type-name, required reason, and typed dialog input forms.
+- actions/bulk-delete-action | BulkDeleteAction | Built-in transactional bulk delete.
+:::

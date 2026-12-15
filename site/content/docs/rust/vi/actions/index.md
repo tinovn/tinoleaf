@@ -2,17 +2,20 @@
 title: Action
 navTitle: Tổng quan
 sectionTitle: Action
-description: Gắn các thao tác EditAction, DeleteAction và BulkDeleteAction chạy trong transaction, luôn kiểm quyền trên máy chủ cho bảng Rust.
+description: Gắn các thao tác có sẵn (EditAction, DeleteAction, BulkDeleteAction) và thao tác tự định nghĩa (Action, HeaderAction, BulkCustomAction) luôn kiểm quyền trên máy chủ cho Rust.
 order: 60
 ---
 
-Bản `0.1.0` tích hợp sẵn ba thao tác trên bảng—`EditAction`, `DeleteAction` và `BulkDeleteAction`—mỗi thao tác đều kiểm tra theo từng bản ghi qua hàm policy của resource và được máy chủ xác minh lại trước khi thực thi.
+Tinoleaf hỗ trợ cả ba thao tác tích hợp sẵn (`EditAction`, `DeleteAction`, `BulkDeleteAction`) lẫn hệ thống thao tác tự định nghĩa (`Action`, `HeaderAction`, `BulkCustomAction`) cho nút trên từng dòng, đầu trang danh sách/sửa và thanh chọn nhiều dòng. Mọi thao tác đều phải khai báo quyền `can_run` (hoặc hàm policy trên `Resource`) và luôn được máy chủ kiểm lại trước khi ghi dữ liệu.
 
-| Thao tác | Cách gắn trên `Table` | Vị trí hiển thị | Hàm quyền được hỏi |
+| Thao tác | Cách đăng ký | Vị trí hiển thị | Hàm quyền được hỏi |
 | --- | --- | --- | --- |
-| `EditAction` | `.action(EditAction)` | Trên từng dòng | `Resource::can_update(user, record)` |
-| `DeleteAction` | `.action(DeleteAction)` | Trên từng dòng (có hộp thoại xác nhận) | `Resource::can_delete(user, record)` |
-| `BulkDeleteAction` | `.bulk_action(BulkDeleteAction)` | Thanh chọn nhiều dòng (có hộp thoại xác nhận) | `Resource::can_delete(user, record)` từng bản ghi |
+| `EditAction` | `Table::action(EditAction)` | Trên từng dòng | `Resource::can_update(user, record)` |
+| `DeleteAction` | `Table::action(DeleteAction)` | Trên từng dòng (có hộp thoại xác nhận) | `Resource::can_delete(user, record)` |
+| `BulkDeleteAction` | `Table::bulk_action(BulkDeleteAction)` | Thanh chọn nhiều dòng (có hộp thoại xác nhận) | `Resource::can_delete(user, record)` từng bản ghi |
+| `Action` | `Table::action(...)` / `Resource::header_actions()` | Thực đơn dòng và/hoặc đầu trang sửa | `can_run(user, record)` bắt buộc |
+| `HeaderAction` | `Table::header_action(...)` | Đầu trang danh sách | `can_run(user)` bắt buộc |
+| `BulkCustomAction` | `Table::bulk_action(...)` | Thanh chọn nhiều dòng | `can_run(user, record)` từng bản ghi |
 
 :::preview modal
 
@@ -22,7 +25,7 @@ Bản `0.1.0` tích hợp sẵn ba thao tác trên bảng—`EditAction`, `Delet
 
 ## Ẩn hiện theo dòng và kiểm tra lại trên máy chủ {#quyen-tung-dong}
 
-Mỗi dòng trả về từ `GET {path}/_rows/{resource}` đều kèm `_can: { view, update, delete }`. Khi `can_update` hoặc `can_delete` trả `false` cho một bản ghi, renderer ẩn nút tương ứng trên dòng đó, đồng thời các endpoint `PATCH` / `DELETE` vẫn kiểm lại đúng hàm quyền đó trên máy chủ (`403`).
+Mỗi dòng trả về từ `GET {path}/_rows/{resource}` đều kèm `_can: { view, update, delete, actions }`. Khi `can_update`, `can_delete` hoặc `can_run` của một action dòng trả `false`, renderer tự ẩn mục tương ứng trên dòng đó, đồng thời các endpoint `PATCH`, `DELETE` và `POST {path}/_action/{resource}/{action}` luôn xác minh lại đúng hàm quyền đó trên máy chủ (`403`) trước khi kiểm dữ liệu đầu vào (`422`).
 
 ## Xoá hàng loạt trong một transaction {#xoa-hang-loat}
 
@@ -36,10 +39,8 @@ Mỗi dòng trả về từ `GET {path}/_rows/{resource}` đều kèm `_can: { v
 
 :::preview toast
 
-> [!NOTE]
-> Action tuỳ biến do lập trình viên tự định nghĩa (có hoặc không kèm hộp thoại form) nằm trong lộ trình sau bản `0.1.0`.
-
 :::cards
-- resources/authorization | Phân quyền resource | Cấu hình `can_update` và `can_delete` cho từng bản ghi.
-- project/roadmap | Lộ trình | Xem kế hoạch bổ sung action tuỳ chỉnh và xuất CSV.
+- actions/custom-actions | Thao tác tự định nghĩa | Khai báo `Action`, `HeaderAction`, `BulkCustomAction` với `can_run` bắt buộc.
+- actions/modals-and-forms | Hộp thoại xác nhận và biểu mẫu | Hộp xác nhận thường, gõ tên, bắt buộc lý do và biểu mẫu có kiểu `Input`.
+- resources/authorization | Phân quyền resource | Cấu hình `can_update`, `can_delete` và phạm vi `query(user)`.
 :::

@@ -216,6 +216,16 @@
       "summary": { "vi": "Chọn nhiều dòng (1–100), xoá trong giao dịch và báo số dòng bỏ qua.", "en": "Multi-row transactional delete (1–100 keys) reporting exact skipped counts." }
     },
     {
+      "id": "action-custom",
+      "slug": "actions/custom-actions",
+      "group": "actions",
+      "schemaType": "custom",
+      "rustName": "Action",
+      "goName": "NewAction",
+      "title": { "vi": "Thao tác tự định nghĩa", "en": "Custom action" },
+      "summary": { "vi": "Thao tác dòng, đầu trang và hàng loạt có can_run bắt buộc, hộp xác nhận và biểu mẫu riêng.", "en": "Row, header, and bulk actions with mandatory can_run checks, confirmations, and typed forms." }
+    },
+    {
       "id": "widget-stats",
       "slug": "widgets/stats-widget",
       "group": "widgets",

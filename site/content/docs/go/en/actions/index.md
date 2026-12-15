@@ -2,17 +2,20 @@
 title: Actions
 navTitle: Overview
 sectionTitle: Actions
-description: Attach server-verified EditAction, DeleteAction, and transactional BulkDeleteAction buttons to Go resource tables.
+description: Attach built-in actions (EditAction, DeleteAction, BulkDeleteAction) and custom actions (NewAction, NewHeaderAction, NewBulkAction) with mandatory server-side abilities in Go.
 order: 60
 ---
 
-Version `go/v0.1.0` ships three built-in table actions—`.EditAction()`, `.DeleteAction()`, and `.BulkDeleteAction()`—each gated per record by your resource's `auth.Ability` policies and verified again on the server before any write occurs.
+Tinoleaf ships three built-in table actions (`.EditAction()`, `.DeleteAction()`, `.BulkDeleteAction()`) alongside typed custom actions (`NewAction`, `NewHeaderAction`, `NewBulkAction`, and their `WithInput` counterparts) for table rows, list/edit page headers, and bulk selection toolbars. Every custom action must declare a `CanRun` `auth.Ability` and is re-verified on the server before any write runs.
 
-| Method on `*Table` | Placement | Ability checked |
+| Registration | Placement | Ability checked |
 | --- | --- | --- |
-| `.EditAction()` | Each row | `Resource.CanUpdate(record)` |
-| `.DeleteAction()` | Each row (with confirmation dialog) | `Resource.CanDelete(record)` |
-| `.BulkDeleteAction()` | Selected rows toolbar (with confirmation dialog) | `Resource.CanDelete(record)` per record |
+| `Table.EditAction()` | Each row | `Resource.CanUpdate(record)` |
+| `Table.DeleteAction()` | Each row (with confirmation dialog) | `Resource.CanDelete(record)` |
+| `Table.BulkDeleteAction()` | Selected rows toolbar (with confirmation dialog) | `Resource.CanDelete(record)` per record |
+| `Table.Action(...)` / `Resource.HeaderActions` | Row menu and/or edit page header | Mandatory `CanRun(record)` |
+| `Table.HeaderAction(...)` | List page header | Mandatory `CanRun(ability)` |
+| `Table.BulkAction(...)` | Selected rows toolbar | Mandatory `CanRun(record)` per record |
 
 :::preview modal
 
@@ -22,7 +25,7 @@ Version `go/v0.1.0` ships three built-in table actions—`.EditAction()`, `.Dele
 
 ## Per-row visibility and server re-verification {#per-row}
 
-Every row returned by `GET {path}/_rows/{resource}` includes `_can: { view, update, delete }`. When `CanUpdate` or `CanDelete` denies a row, the renderer omits that button on the row, and `PATCH` / `DELETE` endpoints re-run the exact same ability on the server (`403`).
+Every row returned by `GET {path}/_rows/{resource}` includes `_can: { view, update, delete, actions }`. When `CanUpdate`, `CanDelete`, or a custom row action's `CanRun` denies a row, the renderer omits that entry on the row, and `PATCH`, `DELETE`, and `POST {path}/_action/{resource}/{action}` re-run the exact same ability on the server (`403`) before input validation (`422`).
 
 ## Transactional bulk delete {#bulk-delete}
 
@@ -36,10 +39,8 @@ Every row returned by `GET {path}/_rows/{resource}` includes `_can: { view, upda
 
 :::preview toast
 
-> [!NOTE]
-> Custom user-defined actions (with and without modal forms) are planned on the roadmap outside `go/v0.1.0`.
-
 :::cards
-- resources/authorization | Authorization | Configure `CanUpdate` and `CanDelete` abilities per record.
-- project/roadmap | Roadmap | See planned custom actions and export capabilities.
+- actions/custom-actions | Custom actions | Declare `NewAction`, `NewHeaderAction`, and `NewBulkAction` with mandatory `CanRun`.
+- actions/modals-and-forms | Confirmation dialogs and modal forms | Confirm, type-name, required reason, and typed `WithInput` dialog forms.
+- resources/authorization | Authorization | Configure `CanUpdate`, `CanDelete`, and `Query` scoping.
 :::
