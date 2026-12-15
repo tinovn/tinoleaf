@@ -16,10 +16,11 @@ type RowCan struct {
 	Actions     map[string]bool `json:"actions,omitempty"`
 }
 
-// Row is one record in a table list: _key, _can, and the declared column values.
+// Row is one record in a table list: _key, _can, optional media URLs, and the declared column values.
 type Row struct {
 	Key    string            `json:"_key"`
 	Can    RowCan            `json:"_can"`
+	Media  map[string]string `json:"media,omitempty"`
 	Values map[string]Scalar `json:",embed"`
 }
 
@@ -194,12 +195,23 @@ func (r *Rows) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	return nil
 }
 
+// FileItem describes a stored or staged file with its same-origin URL.
+// It is also the 200 JSON response of POST {path}/_uploads/{resource}/{field}.
+type FileItem struct {
+	Value string `json:"value"`
+	URL   string `json:"url"`
+	Name  string `json:"name,omitempty"`
+	MIME  string `json:"mime,omitempty"`
+	Size  *int64 `json:"size,omitempty"`
+}
+
 // Record is the response of GET {path}/_records/{resource}/{key}.
 type Record struct {
 	Key         string                       `json:"key"`
 	Data        map[string]FieldValue        `json:"data"`
 	Labels      map[string]string            `json:"labels,omitempty"`
 	MultiLabels map[string]map[string]string `json:"multi_labels,omitempty"`
+	Files       map[string][]FileItem        `json:"files,omitempty"`
 	Can         RowCan                       `json:"can"`
 }
 

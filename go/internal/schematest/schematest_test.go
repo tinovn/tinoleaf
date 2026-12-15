@@ -18,6 +18,9 @@ func defOf(file string) string {
 	if strings.HasPrefix(file, "global-search.") {
 		return "GlobalSearchResponse"
 	}
+	if strings.HasPrefix(file, "notifications-list.") {
+		return "NotificationsListResponse"
+	}
 	kebab, _, _ := strings.Cut(strings.TrimSuffix(file, ".json"), ".")
 	var b strings.Builder
 	for _, part := range strings.Split(kebab, "-") {
