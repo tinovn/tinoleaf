@@ -8,7 +8,7 @@ import { queryKeys, useApi } from "../api/queries";
 import { retryAfterText, useText, type Text } from "../i18n";
 import { pageHref, safeNext, type Router } from "../router";
 import type { Boot, Locale } from "../schema";
-import { LoginArt } from "../brand/login-art";
+import { LeafScene } from "../brand/leaf-scene";
 import { PanelLogo } from "../brand/tinoleaf-logo";
 import { LangSwitch } from "../shell/lang-switch";
 import type { Theme } from "../shell/use-theme";
@@ -64,7 +64,7 @@ export function LoginPage({ boot, router, next, theme, onToggleTheme, onLocale }
   return (
     <AuthLayout
       brand={{ logo: <PanelLogo brand={boot.panel.brand} />, name: boot.panel.brand.name }}
-      hero={<AuthHero canvas={<LoginArt />} label={t.loginHeroLabel} title={t.loginHeroTitle} text={t.loginHeroText} />}
+      hero={<AuthHero canvas={<LeafScene />} label={t.loginHeroLabel} title={t.loginHeroTitle} text={t.loginHeroText} />}
       actions={
         <>
           <LangSwitch onChange={onLocale} className="max-sm:hidden" />
