@@ -408,4 +408,6 @@ type Table struct {
 	PerPage       int            `json:"per_page,omitzero"`
 	EmptyState    *EmptyState    `json:"empty_state,omitempty"`
 	SoftDeletes   bool           `json:"soft_deletes,omitzero"`
+	CSVExport     *CSVExportSpec `json:"csv_export,omitempty"`
+	CSVImport     *CSVImportSpec `json:"csv_import,omitempty"`
 }
