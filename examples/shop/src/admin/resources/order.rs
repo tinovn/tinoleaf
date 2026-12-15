@@ -49,7 +49,11 @@ fn status_entry() -> BadgeEntry<Order> {
 #[laravel::input]
 #[validate(authenticated)]
 pub struct CancelOrderInput {
-    #[validate(required, min_length(10), max_length(500))]
+    #[validate(
+        required.message("Nhập lý do huỷ."),
+        min_length(10).message("Lý do huỷ cần ít nhất 10 ký tự."),
+        max_length(500).message("Lý do huỷ dài tối đa 500 ký tự.")
+    )]
     pub reason: String,
     #[serde(default)]
     pub restock: bool,

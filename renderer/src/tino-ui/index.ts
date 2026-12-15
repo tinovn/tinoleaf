@@ -1,6 +1,6 @@
-// tino-ui 2.15.0 (5884dcc). Không sửa tay: chạy sync
+// tino-ui 2.15.2 (e889fca). Không sửa tay: chạy sync
 // Điểm vào của tino-ui. App import từ bản chép `<dest>/index.ts`.
-export const TINO_UI_VERSION = "2.15.0";
+export const TINO_UI_VERSION = "2.15.2";
 
 export * from "./context/tino-ui-provider";
 export type { Labels } from "./labels/types";

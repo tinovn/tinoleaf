@@ -1,4 +1,4 @@
-// tino-ui 2.15.0 (5884dcc). Không sửa tay: chạy sync
+// tino-ui 2.15.2 (e889fca). Không sửa tay: chạy sync
 // Trang đăng nhập (DESIGN-SYSTEM §8): một mẫu cho khách và nhân viên. Trái: logo + tên tool (+ nhãn NHÂN VIÊN),
 // form ở giữa (tối đa 400), dòng chân. Phải (từ 1025 px): khối 3D nền xanh đêm bo 28.
 // `hero` là slot: ở 2.0.0 app truyền <AuthHero canvas={canvas đang có của app} …/>; khối 3D chung có từ 2.1.0.

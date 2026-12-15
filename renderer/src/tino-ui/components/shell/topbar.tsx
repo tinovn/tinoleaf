@@ -1,4 +1,4 @@
-// tino-ui 2.15.0 (5884dcc). Không sửa tay: chạy sync
+// tino-ui 2.15.2 (e889fca). Không sửa tay: chạy sync
 // Thanh trên 68, cùng màu thanh bên (token frame-*):
 // trái: nút mở ngăn kéo (≤1024) · nút thu gọn (≥1025) · `left` (bộ chọn ngữ cảnh không phải tài khoản như website WAF, hoặc StaffBadge) · ô tìm ⌘K
 // phải: `alert` (TopbarAlert) · `right` (LiveLink, QuotaChip gộp gói + hạn mức, EnvChip) · sáng/tối (`theme`) · `actions` · menu tài khoản (`AccountMenu`, kèm đổi tài khoản nếu nhiều tài khoản).
@@ -212,6 +212,10 @@ export function Topbar({ left, search, alert, right, actions, user, menu, signOu
           placeholder={search.placeholder}
           onSubmit={dropdownSubmit}
           options={search.options}
+          onQueryChange={search.onQueryChange}
+          delay={search.delay}
+          loading={search.loading}
+          emptyText={search.emptyText}
           mini={mini}
           headerRef={headerRef}
           desktopTriggerRef={desktopSearchRef}

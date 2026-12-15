@@ -1,4 +1,4 @@
-// tino-ui 2.15.0 (5884dcc). Không sửa tay: chạy sync
+// tino-ui 2.15.2 (e889fca). Không sửa tay: chạy sync
 // Hàng lọc chuẩn của trang danh sách (2.10.0; 2.11.0 theo `.kh-tools` của khu khách Tino): đặt ngoài thẻ bảng, phía
 // trên, cách bảng 12 px. Ô tìm luôn đứng đầu hàng; ô chọn và viên lọc dạng viên bo tròn hết (ô 38 px, viên 34 px);
 // nút bên phải. Không nhãn nổi trên ô, không nút "Lọc"/"Tìm": đổi là áp ngay. Có điều kiện lọc thì dòng

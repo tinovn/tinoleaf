@@ -1,7 +1,7 @@
 // List page of a resource (docs/quy-cach-bang.md of tino-ui): PageHeader with "Tạo …", filter row, DataTable in
 // server mode on `_rows/{resource}`. Search, filters, sort and page live on the URL (use-list-params.ts).
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Eye, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   Button,
@@ -96,7 +96,14 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   const rowActions = (row: Row): MenuItem[] => {
     const items: MenuItem[] = [];
     const view = viewHref(row);
-    if (view) items.push({ key: "view", label: t.view, onSelect: () => navigate(view) });
+    if (view) {
+      items.push({
+        key: "view",
+        label: t.view,
+        icon: hasCustomRowIcons ? <Eye aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} /> : undefined,
+        onSelect: () => navigate(view),
+      });
+    }
     const href = editHref(row);
     if (href) {
       items.push({
