@@ -54,6 +54,7 @@ Every panel request enforces three server-side invariants:
 - resources/authorization | Authorization | All five `auth.Ability` policies, authorization-before-validation ordering, and per-row `_can` flags.
 - resources/scoping | Row scoping | Enforcing `Query(ctx, user)` across reads, relationship options, bulk deletes, and write transactions.
 - resources/navigation-and-labels | Labels, URLs and menu badges | Slugs, canonical integer/string keys, 48 two-layer icons, menu groups, and `NavigationBadge`.
+- navigation/global-search | Global search (⌘K) | Declare `GlobalSearchColumns`, `GlobalSearchSubtitle`, and Topbar quick search.
 :::
 
 ## Struct reference {#struct-reference}
@@ -64,6 +65,8 @@ Every panel request enforces three server-side invariants:
 | `Label`, `PluralLabel` | `string` | Singular and plural display names |
 | `Table`, `Form` | `func(p *M) *Table` / `*Form` | Declarative table and form builders receiving a prototype `*M` |
 | `Infolist` | `func(p *M) *Infolist` | Optional declarative layout for the read-only record view page (`nil` disables the view route) |
+| `GlobalSearchColumns` | `func(p *M) []any` | Optional pointers to string model fields (`string`/`*string`) indexed by `⌘K` global search (`nil` disables) |
+| `GlobalSearchSubtitle` | `func(record *M) string` | Optional secondary line below the record title in `⌘K` hits (`nil` or `""` omits) |
 | `Query` | `func(context.Context, *U) *model.Builder[M]` | Required row scope applied to every read and write |
 | `CanViewAny`, `CanCreate` | `auth.Ability[U]` | Required resource-level policies |
 | `CanView`, `CanUpdate`, `CanDelete` | `func(*M) auth.Ability[U]` | Required record-level policies |

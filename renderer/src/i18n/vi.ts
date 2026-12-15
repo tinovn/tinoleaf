@@ -150,6 +150,11 @@ export const vi = {
   // Widget biểu đồ
   chartRangeLabel: "Khoảng thời gian",
   chartEmptyText: "Chưa có số liệu trong khoảng thời gian này.",
+  // Tìm kiếm toàn panel
+  globalSearchPlaceholder: "Tìm bản ghi, trang…",
+  globalSearchPage: "Trang",
+  globalSearchTooLong: "Từ khoá tìm kiếm tối đa 100 ký tự.",
+  globalSearchFailed: "Không thể tìm kiếm lúc này. Thử lại sau.",
 };
 
 export type Text = typeof vi;

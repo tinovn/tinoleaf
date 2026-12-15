@@ -446,7 +446,7 @@ test("raw static HTML without JS contains SEO tags, pre-highlighted code, .md ex
   const searchRes = await request.get("/docs/search/vi-rust.json");
   expect(searchRes.status()).toBe(200);
   const searchEntries = (await searchRes.json()) as unknown[];
-  expect(searchEntries.length).toBe(81);
+  expect(searchEntries.length).toBe(83);
 
   // Component showcase raw HTML includes pre-rendered component state before JS executes.
   const showcaseRes = await request.get("/vi/docs/rust/0.x/forms/text-input");

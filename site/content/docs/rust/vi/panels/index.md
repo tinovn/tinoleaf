@@ -25,7 +25,8 @@ Một `Panel<U>` định nghĩa một khu quản trị hoàn chỉnh gắn tại
 | `.login_guard(fn)` | Không (`true`) | Hàm `fn(&U) -> bool` kiểm trạng thái tài khoản (xác minh email, không bị khoá) lúc đăng nhập và trên mọi request |
 | `.navigation_group("...")` | Không nhóm | Mở một nhóm menu có tiêu đề; các `.resource::<R>()` phía sau nằm trong nhóm này |
 | `.resource::<R>()` | — | Đăng ký một `Resource<User = U>` theo thứ tự xuất hiện trên menu |
-| `.widget(..)` | — | Thêm `StatsWidget<U>` hoặc `TableWidget<R>` lên trang tổng quan |
+| `.widget(..)` | — | Thêm `StatsWidget<U>`, `ChartWidget<U>` hoặc `TableWidget<R>` lên trang tổng quan |
+| `.global_search_placeholder("...")` | Mặc định theo ngôn ngữ | Chữ gợi ý hiển thị trong ô tìm kiếm toàn panel (`⌘K`) trên `Topbar` |
 
 ## Thông báo kiểm dữ liệu {#thong-bao-kiem-du-lieu}
 
@@ -36,6 +37,7 @@ Khi panel đặt `.locale(Locale::Vi)` (mặc định), Tinoleaf tự dịch cá
 - Các đường đăng nhập và đăng xuất (`_login`, `_logout`) dùng bộ thông báo riêng, không đi qua lớp dịch này.
 
 :::cards
+- navigation/global-search | Tìm kiếm toàn panel (⌘K) | Khai báo cột tìm toàn cục trên Resource và tuỳ chỉnh chữ gợi ý trên `Topbar`.
 - panels/boot-checks | Kiểm tra lúc khởi động | Xem toàn bộ quy tắc mà `Panel::check` rà soát trước khi mở cổng nhận request.
 - production | Triển khai production | Chạy panel dưới đường dẫn con với `asset_prefix`, `SESSION_PATH` và nginx.
 :::

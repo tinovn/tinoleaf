@@ -50,4 +50,28 @@ describe("fixture server", () => {
     expect(res.status).toBe(403);
     expect(res.headers.get("x-csrf-error")).toBe("token-mismatch");
   });
+
+  it("answers GET _search with accent-insensitive fixture hits and 422 over 100 chars", async () => {
+    const first = await fetch(`${origin}/admin/_me`);
+    const xsrf = /XSRF-TOKEN=([^;]+)/.exec(first.headers.get("set-cookie") ?? "")[1];
+    const login = await fetch(`${origin}/admin/_login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-XSRF-TOKEN": decodeURIComponent(xsrf), Cookie: `XSRF-TOKEN=${xsrf}` },
+      body: JSON.stringify({ email: "minhanh@example.com", password: "password" }),
+    });
+    const session = /tinoleaf_fixture_session=([^;]+)/.exec(login.headers.get("set-cookie") ?? "")[1];
+    const auth = { headers: { Cookie: `tinoleaf_fixture_session=${session}` } };
+
+    const empty = await fetch(`${origin}/admin/_search?q=`, auth);
+    expect(empty.status).toBe(200);
+    expect(await empty.json()).toEqual({ hits: [] });
+
+    const matched = await fetch(`${origin}/admin/_search?q=banh`, auth);
+    expect(matched.status).toBe(200);
+    const body = await matched.json();
+    expect(body.hits.some((h) => h.title === "Bánh mì nguyên cám")).toBe(true);
+
+    const tooLong = await fetch(`${origin}/admin/_search?q=${"a".repeat(101)}`, auth);
+    expect(tooLong.status).toBe(422);
+  });
 });

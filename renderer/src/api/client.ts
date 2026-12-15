@@ -10,6 +10,7 @@ import type {
   ActionRequest,
   ActionResult,
   ChartWidgetData,
+  GlobalSearchResponse,
   InfolistRecord,
   LoginRequest,
   Me,
@@ -227,6 +228,11 @@ export function createApiClient(options: ApiClientOptions) {
     widget(id: string, range?: string): Promise<StatsData | TableWidgetData | ChartWidgetData> {
       const query = range ? new URLSearchParams({ range }) : undefined;
       return request<StatsData | TableWidgetData | ChartWidgetData>("GET", `_widgets/${segment(id)}`, { query });
+    },
+
+    globalSearch(q: string, signal?: AbortSignal): Promise<GlobalSearchResponse> {
+      const query = new URLSearchParams({ q: q.trim() });
+      return request<GlobalSearchResponse>("GET", "_search", { query, signal });
     },
 
     login: (body: LoginRequest) => request<void>("POST", "_login", { body, guest: true }),

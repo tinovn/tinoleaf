@@ -24,6 +24,7 @@ client := tests.New(t)
 | Resource đích của quan hệ | Mọi `.Relationship(..)` trên cột bảng, bộ lọc, ô `NewSelect` hoặc cột `TableWidget` phải trỏ tới model đã có resource trong cùng panel, và trường JSON trên struct input phải khớp tên cột khoá ngoại |
 | Sắp xếp / tìm trên quan hệ | Cột quan hệ không được gắn `.Sortable()` hoặc `.Searchable()` ở `go/v0.1.0` |
 | Giới hạn bảng, form và widget | `Table.PerPage` chỉ nhận `10`, `25`, `50`, `100`; `Form.Columns` chỉ nhận `1` hoặc `2`; id widget đúng dạng slug và duy nhất; `TableWidget` giới hạn `1..100` dòng và có ít nhất 1 cột |
+| Tìm kiếm toàn panel (`⌘K`) | Mọi cột trong `GlobalSearchColumns` phải là con trỏ trường chuỗi (`string`/`*string`) của model, tên cột SQL thuần, không trùng lặp và không thuộc nhóm trường nhạy cảm (`password`, `remember_token`, `two_factor_secret`, `recovery_codes`, …); `GlobalSearchPlaceholder` (nếu đặt) không được rỗng |
 | Kiểm tra cache và CSDL | `CACHE_STORE=discard` dừng khởi động; `memory` ghi cảnh báo đa tiến trình; CSDL khác SQLite ghi cảnh báo tìm kiếm giữ dấu |
 
 :::cards
