@@ -25,7 +25,8 @@
       }
     ],
     "paths": {
-      "@tino/ui": ["../renderer/src/tino-ui/index.ts"]
+      "@tino/ui": ["../renderer/src/tino-ui/index.ts"],
+      "@schema/*": ["../schema/v1/*"]
     }
   },
   "include": [

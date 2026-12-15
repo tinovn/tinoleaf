@@ -66,6 +66,7 @@ func Categories() *tinoleaf.Resource[models.Category, models.User] {
 				"slug": in.Slug,
 			})
 		}),
+		// docs:start category-delete
 		Delete: func(ctx context.Context, _ *models.User, c *models.Category) error {
 			products, err := model.Query[models.Product]().WhereEq("category_id", c.ID).Count(ctx)
 			if err != nil {
@@ -81,6 +82,7 @@ func Categories() *tinoleaf.Resource[models.Category, models.User] {
 			}
 			return model.Delete(ctx, c)
 		},
+		// docs:end
 	}
 }
 

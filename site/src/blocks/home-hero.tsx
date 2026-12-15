@@ -4,9 +4,9 @@
 import { CopyButton, cx, FOCUS_RING, useTinoLink, useToast } from "@tino/ui";
 import { ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
-import { GO_INSTALL, INSTALL } from "../content/docs-data";
 import type { HomeContent } from "../content/home-data";
 import { useSiteEnv } from "../env";
+import { GO_INSTALL, INSTALL } from "../lib/install-commands";
 import { useServerStack } from "./stack-tabs";
 
 export function HomeHero({ content }: { content: HomeContent }) {
@@ -86,7 +86,7 @@ export function HomeHero({ content }: { content: HomeContent }) {
           <p className="mt-5 max-w-[560px] text-[17px] leading-[1.6] text-tl-muted">{content.heroBody}</p>
           <div className="mt-[30px] flex flex-wrap gap-3">
             <Link
-              href={href.docs("quickstart")}
+              href={href.docs("getting-started/quickstart", undefined, stack)}
               className={cx(
                 "inline-flex min-h-11 items-center gap-2 rounded-[9px] bg-tl-btn px-[18px] font-semibold text-tl-btn-ink transition-opacity hover:opacity-90",
                 FOCUS_RING,

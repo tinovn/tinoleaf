@@ -1,0 +1,76 @@
+---
+title: NumberColumn
+navTitle: NumberColumn
+groupTitle: Cột bảng
+description: Cột số căn phải đều chữ số cho trường NumberValue trong Go, định dạng dấu phân cách theo ngôn ngữ panel, có chữ số lẻ và đơn vị.
+order: 50.2
+---
+
+`tinoleaf.NewNumberColumn` nhận con trỏ trường `NumberValue`, căn phải đều chữ số (`tabular-nums`), định dạng dấu nhóm theo ngôn ngữ panel (`1.204` ở `tinoleaf.Vi`, `1,204` ở `tinoleaf.En`) và nối đơn vị sau khoảng trắng không ngắt (`32 cái`).
+
+:::showcase column-number
+
+## Cách dùng {#cach-dung}
+
+```go check="NewNumberColumn,Label,Suffix,Decimals,Sortable,HideBelow,BreakpointMd"
+stock := tinoleaf.NewNumberColumn(&p.Stock).
+	Label("Tồn kho").
+	Suffix("cái").
+	Sortable()
+
+items := tinoleaf.NewNumberColumn(&o.ItemsCount).
+	Label("Số món").
+	Decimals(0).
+	Suffix("món").
+	HideBelow(schema.BreakpointMd)
+```
+
+## Các tuỳ chọn {#tuy-chon}
+
+### `NewNumberColumn` {#new-number-column}
+
+Khởi tạo cột số từ con trỏ trường `NumberValue`.
+
+```go check="NewNumberColumn"
+tinoleaf.NewNumberColumn(&p.Stock)
+```
+
+### `Decimals` {#decimals}
+
+Cố định số chữ số thập phân hiển thị.
+
+```go check="NewNumberColumn,Decimals"
+tinoleaf.NewNumberColumn(&p.Stock).Decimals(2)
+```
+
+### `Suffix` {#suffix}
+
+Thêm đơn vị đo (`"cái"`, `"món"`, `"kg"`) sau khoảng trắng không ngắt `\u00a0`.
+
+```go check="NewNumberColumn,Suffix"
+tinoleaf.NewNumberColumn(&p.Stock).Suffix("cái")
+```
+
+### `Label`, `Sortable`, `HideBelow` {#common}
+
+Đặt tiêu đề cột, bật sắp xếp số học và ẩn dưới ngưỡng màn hình.
+
+```go check="NewNumberColumn,Label,Sortable,HideBelow,BreakpointLg"
+tinoleaf.NewNumberColumn(&p.Stock).
+	Label("Tồn kho").
+	Sortable().
+	HideBelow(schema.BreakpointLg)
+```
+
+## Kiểm thử {#kiem-thu}
+
+```go check="ActingAs,Get,AssertOK"
+client.ActingAs(adminUser).
+	Get("/admin/_rows/products?sort=stock&dir=desc").
+	AssertOK()
+```
+
+:::cards
+- forms/number-input | NumberInput | Ô nhập số có ngưỡng và đơn vị trên biểu mẫu Go.
+- tables/money-column | MoneyColumn | Cột tiền tệ số nguyên mặc định VND.
+:::

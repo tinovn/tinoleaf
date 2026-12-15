@@ -1,0 +1,52 @@
+---
+title: Crate bộ hiển thị
+navTitle: Crate bộ hiển thị
+description: Cách trait tinoleaf::Renderer tách biệt crate lõi với tinoleaf-react và nhúng trọn bộ tài nguyên giao diện vào tệp thực thi Rust.
+order: 22
+---
+
+Ở bản Rust, Tinoleaf tách phần máy chủ và phần tài sản trình duyệt thành hai crate riêng: `tinoleaf` (builder có kiểu, HTTP handler, tìm kiếm và lệnh CLI) và `tinoleaf-react` (gói giao diện React 19 + Tailwind CSS v4 đã dựng sẵn). Hai crate nối với nhau qua trait `tinoleaf::Renderer`.
+
+## Trait `Renderer` {#trait-renderer}
+
+`crates/tinoleaf/src/renderer.rs` định nghĩa giao ước giữa lõi máy chủ và gói giao diện trình duyệt:
+
+```rust check="Renderer,SCHEMA_VERSION,ID,assets"
+pub trait Renderer: 'static {
+    const ID: &'static str;
+    const SCHEMA_VERSION: u32;
+
+    fn assets() -> laravel::embed::Embedded;
+}
+```
+
+- `ID` định danh bộ hiển thị (`"react"` trên `tinoleaf_react::React`).
+- `SCHEMA_VERSION` ghi nhận phiên bản schema JSON mà gói giao diện hỗ trợ (`1` ở bản `0.1.0`).
+- `assets()` trả kho tệp nhúng `laravel::embed::Embedded` chứa `tinoleaf.js`, `tinoleaf.css`, các tệp phông chữ `.woff2` tự host và `BUILD.txt`.
+
+## Chốt phiên bản schema ngay lúc biên dịch {#chot-phien-ban-bien-dich}
+
+Cả `tinoleaf-react` lẫn `TinoleafServiceProvider::<R>::default()` đều kiểm tra hằng `const` đảm bảo `R::SCHEMA_VERSION == tinoleaf::SCHEMA_VERSION`:
+
+```rust file="src/app.rs" check="TinoleafServiceProvider,React,panel"
+TinoleafServiceProvider::<tinoleaf_react::React>::new()
+    .panel(crate::admin::panel)
+```
+
+Nếu ứng dụng nâng phiên bản `tinoleaf` mà quên nâng `tinoleaf-react` tương ứng khi đổi schema, `cargo build` sẽ dừng ngay lập tức thay vì để máy chủ phát JSON lệch phiên bản khi chạy thật.
+
+## Cơ chế phục vụ tệp tĩnh `/vendor/tinoleaf/` {#phuc-vu-vendor-assets}
+
+Trong `ServiceProvider::register`, `TinoleafServiceProvider` gắn `R::assets()` vào không gian tên `"tinoleaf"` thông qua `app.routing().assets("tinoleaf", R::assets())`:
+
+1. Framework phục vụ trực tiếp các tệp nhúng từ bộ nhớ tại `/vendor/tinoleaf/<tệp>?id=<mã-băm>` kèm tham số băm nội dung.
+2. Trang khung HTML (`GET {path}` và `GET {path}/{*rest}`) chỉ gắn thẻ `<link rel="stylesheet">` và `<script type="module">` trỏ tới các đường dẫn đó—không có script nội tuyến, không có style nội tuyến—thoả mãn CSP chỉ cho phép `'self'`.
+3. Khi panel chạy dưới đường dẫn con sau reverse proxy (ví dụ `/rust/admin`), `.asset_prefix("/rust")` ghép thêm `/rust` vào đường dẫn tài sản trong khung HTML, còn ứng dụng vẫn phục vụ `/vendor/tinoleaf/` như cũ.
+
+> [!NOTE]
+> Ở bản Go, module `github.com/tinovn/tinoleaf/go` nhúng thẳng thư mục `go/dist` bằng `//go:embed dist` và đối chiếu `BUILD.txt` với `tinoleaf.SchemaVersion` lúc khởi động.
+
+:::cards
+- production | Triển khai production | Đóng gói một tệp thực thi, cấu hình `asset_prefix` và reverse proxy.
+- panels/boot-checks | Kiểm tra lúc khởi động | Xem toàn bộ kiểm tra lúc biên dịch và lúc khởi động của provider.
+:::

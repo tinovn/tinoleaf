@@ -1,8 +1,8 @@
 // Lightweight static HTTP server for site/out mimicking sv251 nginx rules:
-//  - serves exact files ($uri) and clean URLs ($uri.html) with trailingSlash: false;
-//  - 301 redirects /vi/ -> /vi, /docs -> /docs/installation, /vi/docs -> /vi/docs/installation;
+//  - serves exact files ($uri) including companion .md files, /llms.txt, search JSON, and clean URLs ($uri.html);
+//  - 301 redirects /vi/ -> /vi, /docs -> /docs/rust/0.x, /vi/docs -> /vi/docs/rust/0.x, and legacy /docs/<slug> paths;
 //  - returns real HTTP 404 with /404.html (or /vi/404.html under /vi/);
-//  - sends the full production security + CSP header (which intersects with each HTML page's script-src meta hashes).
+//  - sends the full production security + CSP header (intersected with each HTML page's script-src meta hashes).
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, resolve } from "node:path";
@@ -26,6 +26,7 @@ export const SITE_CSP_HEADER = [
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
+  ".md": "text/markdown; charset=utf-8",
   ".js": "application/javascript; charset=utf-8",
   ".mjs": "application/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -39,12 +40,29 @@ const MIME = {
   ".txt": "text/plain; charset=utf-8",
 };
 
+const LEGACY_DOC_MAP = [
+  ["installation", "getting-started/installation"],
+  ["quickstart", "getting-started/quickstart"],
+  ["panels", "panels"],
+  ["resources", "resources"],
+  ["forms", "forms"],
+  ["tables", "tables"],
+  ["actions", "actions"],
+  ["widgets", "widgets"],
+  ["access", "access"],
+  ["commands", "reference/commands"],
+];
+
 const REDIRECTS = new Map([
   ["/vi/", "/vi"],
-  ["/docs", "/docs/installation"],
-  ["/docs/", "/docs/installation"],
-  ["/vi/docs", "/vi/docs/installation"],
-  ["/vi/docs/", "/vi/docs/installation"],
+  ["/docs", "/docs/rust/0.x"],
+  ["/docs/", "/docs/rust/0.x"],
+  ["/vi/docs", "/vi/docs/rust/0.x"],
+  ["/vi/docs/", "/vi/docs/rust/0.x"],
+  ...LEGACY_DOC_MAP.flatMap(([oldSlug, newSlug]) => [
+    [`/docs/${oldSlug}`, `/docs/rust/0.x/${newSlug}`],
+    [`/vi/docs/${oldSlug}`, `/vi/docs/rust/0.x/${newSlug}`],
+  ]),
 ]);
 
 function isFile(path) {

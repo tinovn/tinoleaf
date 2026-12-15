@@ -1,26 +1,32 @@
 "use client";
 // Shared chrome and building blocks across Home, Docs, and 404:
-// announcement bar, sticky header with globe language switcher and dark/light toggle,
-// four-column footer, rich inline-code text, always-dark code sample, link button, and live demo card.
+// announcement bar, sticky header with globe language switcher, GitHub repository link, and dark/light toggle,
+// four-column footer with GitHub and llms.txt, rich inline text, pre-highlighted code sample, and live demo card.
 import { CopyButton, Note, cx, FOCUS_RING, useTinoLink } from "@tino/ui";
 import { ArrowRight, ChevronDown, ChevronRight, ChevronUp, Globe, Moon, Sun } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useId, useState, type ReactNode } from "react";
-import { TinoleafLogo } from "../brand";
+import { GitHubIcon, TinoleafLogo } from "../brand";
 import { DEMO_EMAIL, DEMO_GO_URL, DEMO_PASSWORD, DEMO_RUST_URL, siteText } from "../content/site-text";
 import { toggleSiteLangPath, useSiteEnv } from "../env";
 import { useLang } from "../i18n";
+import { TOKEN_CLASS, type HighlightedLine } from "../lib/code-highlight";
+import type { DocEdition } from "../lib/docs-types";
+import { GITHUB_REPO_URL } from "../lib/install-commands";
+import { useServerStack } from "./stack-tabs";
 
 /** Top release notice bar spanning the full viewport above the Home rails. */
-export function AnnouncementBar() {
+export function AnnouncementBar({ edition }: { edition?: DocEdition }) {
   const { lang, href } = useSiteEnv();
   const { Link } = useTinoLink();
+  const [stack] = useServerStack();
+  const activeEdition = edition ?? stack;
   const s = siteText(lang);
   return (
     <div className="border-b border-tl-line bg-tl-bar px-4 py-[9px] text-center text-[13px] text-tl-muted">
       {s.previewNotice}
       <Link
-        href={href.docs("installation")}
+        href={href.docs("getting-started/installation", lang, activeEdition)}
         className={cx("ml-2 rounded-sm text-tl-ac transition-colors hover:underline", FOCUS_RING)}
       >
         {s.announcementLink}
@@ -74,44 +80,77 @@ export function LangSwitch({ className }: { className?: string }) {
   );
 }
 
-/** Text with `code`: split into <code> elements, never inserted as HTML. */
+const INLINE_TOKEN_RE = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\[([^\]]+)\]\(([^)\s]+)\))/g;
+
+/** Inline Markdown text (`code`, **bold**, [label](href)) rendered into React elements, never raw HTML. */
 export function Rich({ text }: { text: string }) {
-  return (
-    <>
-      {text.split("`").map((part, i) =>
-        i % 2 === 1 ? (
-          <code
-            key={i}
-            className="rounded-md bg-panel-3 px-1.5 py-0.5 font-mono text-[0.88em] text-ink [overflow-wrap:anywhere]"
-          >
-            {part}
-          </code>
-        ) : (
-          part
-        ),
-      )}
-    </>
-  );
+  const { Link } = useTinoLink();
+  const nodes: ReactNode[] = [];
+  let lastIndex = 0;
+  INLINE_TOKEN_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let key = 0;
+
+  while ((match = INLINE_TOKEN_RE.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(text.slice(lastIndex, match.index));
+    }
+    if (match[1]) {
+      nodes.push(
+        <code
+          key={key++}
+          className="rounded-md bg-panel-3 px-1.5 py-0.5 font-mono text-[0.88em] text-ink [overflow-wrap:anywhere]"
+        >
+          {match[1].slice(1, -1)}
+        </code>,
+      );
+    } else if (match[2]) {
+      nodes.push(
+        <strong key={key++} className="font-semibold text-ink">
+          {match[2].slice(2, -2)}
+        </strong>,
+      );
+    } else if (match[3] && match[4] && match[5]) {
+      nodes.push(
+        <Link
+          key={key++}
+          href={match[5]}
+          className={cx("rounded-sm text-tl-ac underline underline-offset-4 hover:opacity-85", FOCUS_RING)}
+        >
+          {match[4]}
+        </Link>,
+      );
+    }
+    lastIndex = INLINE_TOKEN_RE.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex));
+  }
+
+  return <>{nodes}</>;
 }
 
-/** Code block for Docs: always dark (.tl-k), file name, language, copy button, and optional collapse toggle. */
+/** Code block for Docs: always dark (.tl-k), pre-highlighted lines, file name, language, copy button, and collapse toggle. */
 export function CodeSample({
   code,
   lang,
   file,
+  lines,
   collapsible = false,
   className,
 }: {
   code: string;
   lang: string;
   file?: string;
+  lines?: HighlightedLine[];
   collapsible?: boolean;
   className?: string;
 }) {
   const s = siteText(useLang());
   const [expanded, setExpanded] = useState(false);
   const codeId = useId();
-  const lineCount = code.split("\n").length;
+  const lineCount = lines ? lines.length : code.split("\n").length;
   const canCollapse = collapsible && lineCount > 18;
   const collapsed = canCollapse && !expanded;
 
@@ -122,7 +161,7 @@ export function CodeSample({
         className,
       )}
     >
-      <figcaption className="flex h-12 items-center gap-3 border-b border-tl-line pr-2.5 pl-4">
+      <figcaption className="flex min-h-12 items-center gap-3 border-b border-tl-line pr-2.5 pl-4">
         <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-tl-dim">{file ?? ""}</span>
         <span className="font-mono text-[11.5px] font-semibold tracking-[0.06em] text-tl-ac uppercase">{lang}</span>
         <CopyButton text={code} label={s.copyCode} />
@@ -137,7 +176,20 @@ export function CodeSample({
             FOCUS_RING,
           )}
         >
-          <code>{code}</code>
+          <code>
+            {lines
+              ? lines.map((line, idx) => (
+                  <span key={line.n}>
+                    {line.segs.map((seg, sIdx) => (
+                      <span key={sIdx} className={TOKEN_CLASS[seg.kind]}>
+                        {seg.t}
+                      </span>
+                    ))}
+                    {idx < lines.length - 1 ? "\n" : ""}
+                  </span>
+                ))
+              : code}
+          </code>
         </pre>
         {collapsed && (
           <div
@@ -147,7 +199,7 @@ export function CodeSample({
         )}
       </div>
       {canCollapse && (
-        <div className="flex items-center justify-between gap-3 border-t border-tl-line px-4 py-2">
+        <div className="flex items-center justify-between gap-3 border-t border-tl-line px-4 py-1.5">
           <span className="font-mono text-[12px] text-tl-dim tabular-nums">
             {lineCount} {s.codeLines}
           </span>
@@ -157,7 +209,7 @@ export function CodeSample({
             aria-controls={codeId}
             onClick={() => setExpanded((prev) => !prev)}
             className={cx(
-              "inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-semibold text-tl-ink hover:bg-tl-panel",
+              "inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-semibold text-tl-ink hover:bg-tl-panel",
               FOCUS_RING,
             )}
           >
@@ -179,7 +231,7 @@ const LINK_KIND = {
   secondary: "border border-tl-line2 bg-transparent text-tl-ink hover:border-tl-ac hover:text-tl-ac",
 };
 
-/** A link styled as a button for Docs and 404 CTAs. */
+/** A link styled as a button for Docs and 404 CTAs (>= 44px height). */
 export function LinkButton({
   href,
   kind = "primary",
@@ -198,8 +250,8 @@ export function LinkButton({
     <Link
       href={href}
       className={cx(
-        "inline-flex items-center justify-center gap-2 rounded-[9px] font-semibold whitespace-nowrap transition-colors duration-200",
-        size === "lg" ? "min-h-11 px-[18px] text-[15px]" : "h-10 px-4 text-sm",
+        "inline-flex min-h-11 items-center justify-center gap-2 rounded-[9px] font-semibold whitespace-nowrap transition-colors duration-200",
+        size === "lg" ? "px-[18px] text-[15px]" : "px-4 text-sm",
         LINK_KIND[kind],
         FOCUS_RING,
       )}
@@ -254,9 +306,19 @@ export function LiveDemoCard({ className }: { className?: string }) {
 }
 
 /** Sticky site header shared by Home, Docs, and 404. */
-export function SiteHeader({ current, framed = false }: { current: "home" | "docs" | "none"; framed?: boolean }) {
+export function SiteHeader({
+  current,
+  framed = false,
+  edition,
+}: {
+  current: "home" | "docs" | "none";
+  framed?: boolean;
+  edition?: DocEdition;
+}) {
   const { lang, theme, toggleTheme, href } = useSiteEnv();
   const { Link } = useTinoLink();
+  const [stack] = useServerStack();
+  const activeEdition = edition ?? stack;
   const s = siteText(lang);
   const dark = theme === "dark";
   const themeLabel = dark ? s.themeToLight : s.themeToDark;
@@ -273,11 +335,14 @@ export function SiteHeader({ current, framed = false }: { current: "home" | "doc
         <TinoleafLogo />
       </Link>
       <nav aria-label={s.navMain} className="flex flex-auto flex-wrap gap-x-[22px] gap-y-1 text-[14px] text-tl-muted">
-        <Link href={featuresHref} className={cx("rounded-sm text-tl-muted transition-colors hover:text-tl-ac", FOCUS_RING)}>
+        <Link
+          href={featuresHref}
+          className={cx("rounded-sm text-tl-muted transition-colors hover:text-tl-ac", FOCUS_RING)}
+        >
           {s.navFeatures}
         </Link>
         <Link
-          href={href.docs("installation")}
+          href={href.docs("", lang, activeEdition)}
           aria-current={current === "docs" ? "page" : undefined}
           className={cx(
             "rounded-sm transition-colors hover:text-tl-ac",
@@ -287,15 +352,32 @@ export function SiteHeader({ current, framed = false }: { current: "home" | "doc
         >
           {s.navDocs}
         </Link>
-        <Link href={DEMO_RUST_URL} className={cx("rounded-sm text-tl-muted transition-colors hover:text-tl-ac", FOCUS_RING)}>
+        <Link
+          href={DEMO_RUST_URL}
+          className={cx("rounded-sm text-tl-muted transition-colors hover:text-tl-ac", FOCUS_RING)}
+        >
           {s.navDemoRust}
         </Link>
-        <Link href={DEMO_GO_URL} className={cx("rounded-sm text-tl-muted transition-colors hover:text-tl-ac", FOCUS_RING)}>
+        <Link
+          href={DEMO_GO_URL}
+          className={cx("rounded-sm text-tl-muted transition-colors hover:text-tl-ac", FOCUS_RING)}
+        >
           {s.navDemoGo}
         </Link>
       </nav>
-      <div className="flex items-center gap-2.5">
+      <div className="flex flex-wrap items-center gap-2">
         <LangSwitch />
+        <a
+          href={GITHUB_REPO_URL}
+          aria-label={s.githubAria}
+          title={s.githubAria}
+          className={cx(
+            "grid size-11 shrink-0 place-items-center rounded-[11px] border border-tl-line2 bg-transparent text-tl-ink transition-colors hover:border-tl-ac hover:text-tl-ac",
+            FOCUS_RING,
+          )}
+        >
+          <GitHubIcon className="size-[18px]" />
+        </a>
         <button
           type="button"
           onClick={toggleTheme}
@@ -313,7 +395,7 @@ export function SiteHeader({ current, framed = false }: { current: "home" | "doc
           )}
         </button>
         <Link
-          href={href.docs("quickstart")}
+          href={href.docs("getting-started/quickstart", lang, activeEdition)}
           className={cx(
             "inline-flex h-11 items-center gap-1.5 rounded-[11px] bg-tl-btn px-4 text-[14px] font-semibold whitespace-nowrap text-tl-btn-ink transition-opacity hover:opacity-90 max-sm:hidden",
             FOCUS_RING,
@@ -327,10 +409,12 @@ export function SiteHeader({ current, framed = false }: { current: "home" | "doc
   );
 }
 
-/** Four-column site footer matching the site v2 design. */
-export function SiteFooter({ framed = false }: { framed?: boolean }) {
+/** Four-column site footer matching the site v2 design, with GitHub repository and llms.txt links. */
+export function SiteFooter({ framed = false, edition }: { framed?: boolean; edition?: DocEdition }) {
   const { lang, href } = useSiteEnv();
   const { Link } = useTinoLink();
+  const [stack] = useServerStack();
+  const activeEdition = edition ?? stack;
   const s = siteText(lang);
   return (
     <footer
@@ -346,25 +430,25 @@ export function SiteFooter({ framed = false }: { framed?: boolean }) {
       <div>
         <p className="mb-2.5 text-tl-dim">{s.footerDocs}</p>
         <Link
-          href={href.docs("installation")}
+          href={href.docs("getting-started/installation", lang, activeEdition)}
           className={cx("block rounded-sm py-[3px] text-tl-ink transition-colors hover:text-tl-ac", FOCUS_RING)}
         >
           {s.footerInstall}
         </Link>
         <Link
-          href={href.docs("quickstart")}
+          href={href.docs("getting-started/quickstart", lang, activeEdition)}
           className={cx("block rounded-sm py-[3px] text-tl-ink transition-colors hover:text-tl-ac", FOCUS_RING)}
         >
           {s.footerQuickstart}
         </Link>
         <Link
-          href={href.docs("resources")}
+          href={href.docs("resources", lang, activeEdition)}
           className={cx("block rounded-sm py-[3px] text-tl-ink transition-colors hover:text-tl-ac", FOCUS_RING)}
         >
           {s.footerResources}
         </Link>
         <Link
-          href={href.docs("access")}
+          href={href.docs("access", lang, activeEdition)}
           className={cx("block rounded-sm py-[3px] text-tl-ink transition-colors hover:text-tl-ac", FOCUS_RING)}
         >
           {s.footerAccess}
@@ -387,6 +471,21 @@ export function SiteFooter({ framed = false }: { framed?: boolean }) {
       </div>
       <div>
         <p className="mb-2.5 text-tl-dim">{s.footerProject}</p>
+        <a
+          href={GITHUB_REPO_URL}
+          className={cx("block rounded-sm py-[3px] text-tl-ink transition-colors hover:text-tl-ac", FOCUS_RING)}
+        >
+          {s.footerGithub}
+        </a>
+        <a
+          href="/llms.txt"
+          className={cx(
+            "block rounded-sm py-[3px] font-mono text-[13px] text-tl-ink transition-colors hover:text-tl-ac",
+            FOCUS_RING,
+          )}
+        >
+          {s.footerLlms}
+        </a>
         <span className="block py-[3px] text-tl-ink">{s.footerLicense}</span>
         <span className="block py-[3px] text-tl-ink">{s.by}</span>
       </div>

@@ -1,0 +1,38 @@
+---
+title: Dự án
+navTitle: Tổng quan
+sectionTitle: Dự án
+description: Cấu trúc kho mã nguồn mở, trạng thái phát hành, giấy phép MIT và nguyên tắc kỹ thuật của Tinoleaf bản Laravel Go (go/v0.1.0).
+order: 130
+---
+
+Tinoleaf được phát triển mã nguồn mở tại `https://github.com/tinovn/tinoleaf` theo giấy phép MIT (`LICENSE`). Cả bản Laravel Go (`go/v0.1.0`, module `github.com/tinovn/tinoleaf/go`) và bản Laravel for Rust (`v0.1.0`) đều nằm chung trong một kho mã, dùng chung hợp đồng `schema/v1` và gói giao diện React nhúng khớp từng byte (`go/dist` và `crates/tinoleaf-react/dist`).
+
+## Trạng thái phát hành và tương thích {#trang-thai}
+
+| Bản | Phiên bản / thẻ | Framework & công cụ | Cơ sở dữ liệu chính |
+| --- | --- | --- | --- |
+| Laravel Go | `go/v0.1.0` (`github.com/tinovn/tinoleaf/go`) | `go.laravel.com v0.3.0`, Go `1.27` (`1.27.1`) | SQLite (`go/sqlitefold` tìm không dấu) |
+| Laravel for Rust | `v0.1.0` (cài qua git; chưa phát hành lên `crates.io`) | `laravel-rust >= 0.3.0, < 0.4`, Rust `>= 1.99` (`1.99.1`) | SQLite (tìm tiếng Việt không dấu) |
+| Schema & bộ hiển thị | `schema/v1` (`SchemaVersion = 1`) | React 19, Tailwind CSS v4, Tino Design System v2 | Hợp đồng HTTP & JSON độc lập ngôn ngữ |
+
+## Cấu trúc thư mục kho mã {#cau-truc-kho-ma}
+
+| Đường dẫn | Vai trò |
+| --- | --- |
+| `go` | Module Laravel Go (`github.com/tinovn/tinoleaf/go`): builder, HTTP handler, `go/schema`, `go/fold`, `go/sqlitefold`, lệnh sinh mã và `go/dist` |
+| `go/examples/shop` | Ứng dụng mẫu tiệm bánh trên Laravel Go (`go.laravel.com v0.3.0`) gồm 4 resource, policy, widget tổng quan, dữ liệu mẫu và kiểm thử |
+| `crates/tinoleaf`, `crates/tinoleaf-react` | Crate Rust cốt lõi và crate nhúng bộ hiển thị |
+| `schema/v1` | `tinoleaf.schema.json`, bộ mẫu đối chiếu JSON, kiểu TypeScript sinh tự động (`types.gen.ts`) và `http-contract.md` |
+| `renderer` | Giao diện React 19 + Tailwind CSS v4 xây trên Tino Design System v2 |
+| `site` | Trang tài liệu tĩnh Next.js (`@tinoleaf/site`) |
+| `docs` | Hồ sơ quyết định kỹ thuật và phạm vi (`docs/quyet-dinh.md`) |
+
+## Báo cáo lỗ hổng bảo mật {#bao-mat}
+
+Vui lòng báo riêng lỗ hổng bảo mật cho nhóm phát triển thay vì mở issue công khai trên GitHub (`README.md` mục Security).
+
+:::cards
+- project/limitations | Giới hạn đã biết ở 0.1 | Các đánh đổi phạm vi và ràng buộc kỹ thuật ghi trong `CHANGELOG.md` và `docs/quyet-dinh.md`.
+- project/roadmap | Lộ trình | Các hạng mục dự kiến ngoài `go/v0.1.0` kèm đúng nguồn trích dẫn trong kho mã.
+:::

@@ -72,7 +72,7 @@ export function HomeCodePairs({ content }: { content: HomeContent }) {
             <h4 className="text-[16px] font-semibold text-tl-ink">{pair.title}</h4>
             <p className="mt-2 text-[14px] text-tl-muted">{pair.body}</p>
             <Link
-              href={href.docs(pair.docSlug)}
+              href={href.docs(pair.docSlug, undefined, stack)}
               className={cx(
                 "mt-3.5 inline-flex items-center gap-1 rounded-sm text-[13.5px] text-tl-dim transition-colors hover:text-tl-ac",
                 FOCUS_RING,

@@ -180,6 +180,8 @@ func (f *ProductCreateInput) Rules() validation.Rules {
 
 // docs:end
 
+// docs:start product-update-input
+
 // ProductUpdateInput holds the fields accepted when partially updating a product.
 type ProductUpdateInput struct {
 	CategoryID   validation.Sometimes[int64]   `json:"category_id"`
@@ -203,3 +205,5 @@ func (f *ProductUpdateInput) Rules(r *web.Request) (validation.Rules, error) {
 		rule.Field(&f.Description, rule.Max(10_000)),
 	), nil
 }
+
+// docs:end

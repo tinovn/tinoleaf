@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/extract-snippets.mjs --write && next dev -p 3620",
-    "build": "node scripts/extract-snippets.mjs --write && next build && node scripts/csp-meta.mjs",
+    "build": "node scripts/extract-snippets.mjs --write && next build && node scripts/emit-docs-md.mjs && node scripts/csp-meta.mjs",
     "preview": "node scripts/serve-out.mjs",
     "typecheck": "node scripts/extract-snippets.mjs --write && next typegen && tsc -p tsconfig.json",
     "e2e": "pnpm run build && playwright test -c e2e/playwright.config.ts"

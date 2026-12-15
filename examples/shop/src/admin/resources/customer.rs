@@ -44,6 +44,7 @@ impl Resource for CustomerResource {
         "Khách hàng"
     }
 
+    // docs:start customer-table
     fn table(table: Table<Customer>) -> Table<Customer> {
         let tier = TIERS.iter().fold(
             BadgeColumn::make(Customer::tier).label("Hạng"),
@@ -69,6 +70,7 @@ impl Resource for CustomerResource {
             .action(DeleteAction)
             .bulk_action(BulkDeleteAction)
     }
+    // docs:end
 
     fn form(form: Form<Customer>) -> Form<Customer> {
         form.field(TextInput::make(Customer::name).label("Tên").required())

@@ -1,133 +1,110 @@
-"use client";
-// A Docs page: page list on the left (from 1024 px; narrower, a page picker), the article blocks,
-// "on this page" on the right from 1280 px, previous and next page.
-import { cx, FOCUS_RING, Note, SelectInput, useTinoLink } from "@tino/ui";
-import { useEffect } from "react";
+// Server-rendered Documentation layout:
+// loads Markdown AST at build time, renders static pre-highlighted blocks, "On this page" TOC, and prev/next cards,
+// hydrating only lightweight interactive controls (Edition/Version pickers, collapsible nav, Copy Markdown, Cmd+K search).
+import { notFound } from "next/navigation";
+import { DocsArticleActions } from "../blocks/docs-article-actions";
 import { DocBlock, PagerLink } from "../blocks/docs-blocks";
+import { DocsSearchModal } from "../blocks/docs-search";
+import { DocsMobileBar, DocsSidebar } from "../blocks/docs-sidebar";
 import { Rich, SiteFooter, SiteHeader } from "../blocks/site-parts";
-import { DOC_NAV, DOCS, type Block, type DocPage, type DocSlug } from "../content/docs-data";
 import { siteText } from "../content/site-text";
-import { useSiteEnv } from "../env";
+import type { Lang } from "../i18n";
+import { getDocNavTree, getDocPage, getEditionSlugs } from "../lib/docs-loader";
+import type { DocEdition } from "../lib/docs-types";
+import { docMarkdownPath, docPath } from "../lib/routes";
 
-/** Scrolls to a heading of the page (without changing the URL). */
-const scrollTo = (id: string) =>
-  document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+export function SiteDocs({ lang, edition, slug }: { lang: Lang; edition: DocEdition; slug: string }) {
+  const page = getDocPage(edition, lang, slug);
+  if (!page) {
+    notFound();
+  }
 
-export function SiteDocs({ slug }: { slug: string }) {
-  const { lang, href } = useSiteEnv();
-  const { Link, navigate } = useTinoLink();
+  const tree = getDocNavTree(edition, lang);
+  const otherEdition: DocEdition = edition === "rust" ? "go" : "rust";
+  const otherEditionSlugs = getEditionSlugs(otherEdition);
   const s = siteText(lang);
-  const index = Math.max(
-    0,
-    DOCS.findIndex((d) => d.slug === slug),
-  );
-  const page = DOCS[index] as DocPage;
-  const prev = DOCS[index - 1];
-  const next = DOCS[index + 1];
-  const section = DOC_NAV.find((g) => g.items.includes(page.slug));
-  const toc = page.blocks.filter((b): b is Extract<Block, { kind: "h2" }> => b.kind === "h2");
-  // A new page starts at the top. Braces: newer browsers return a Promise from scrollTo, which React would
-  // keep as the cleanup and call on the next page.
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [page.slug]);
+
+  const flatIndex = tree.flatOrder.findIndex((item) => item.slug === page.slug);
+  const prev = flatIndex > 0 ? tree.flatOrder[flatIndex - 1] : undefined;
+  const next = flatIndex >= 0 && flatIndex < tree.flatOrder.length - 1 ? tree.flatOrder[flatIndex + 1] : undefined;
+
+  const pageHref = docPath(page.slug, lang, edition);
+  const mdHref = docMarkdownPath(page.slug, lang, edition);
+  const editionBadge = edition === "go" ? `Go · ${s.editionGoSub}` : `Rust · ${s.editionRustSub}`;
 
   return (
     <div className="min-h-dvh bg-tl-bg font-sans text-tl-ink">
-      <SiteHeader current="docs" />
-      <div className="grid w-full gap-10 px-[clamp(16px,4vw,40px)] lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_220px]">
-        <nav
-          aria-label={s.docsNav}
-          className="sticky top-[69px] max-h-[calc(100dvh-69px)] overflow-y-auto border-r border-tl-line py-8 pr-4 max-lg:hidden"
-        >
-          {DOC_NAV.map((g) => (
-            <div key={g.title.en} className="mb-6">
-              <p className="mb-2 px-2.5 text-[11.5px] font-bold tracking-[0.07em] text-ink-3 uppercase">
-                {g.title[lang]}
-              </p>
-              <ul className="flex flex-col gap-0.5">
-                {g.items.map((k) => {
-                  const d = DOCS.find((x) => x.slug === k);
-                  const on = k === page.slug;
-                  return (
-                    <li key={k}>
-                      <Link
-                        href={href.docs(k)}
-                        aria-current={on ? "page" : undefined}
-                        className={cx(
-                          "block rounded-lg px-2.5 py-1.5 text-sm text-ink-2 hover:bg-panel-3 hover:text-ink",
-                          on &&
-                            "bg-tl-sel font-semibold text-tl-ac hover:bg-tl-sel hover:text-tl-ac",
-                          FOCUS_RING,
-                        )}
-                      >
-                        {d?.title[lang]}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </nav>
+      <SiteHeader current="docs" edition={edition} />
+      <DocsSearchModal lang={lang} edition={edition} />
+
+      <div className="grid w-full gap-10 px-[clamp(16px,4vw,40px)] lg:grid-cols-[268px_minmax(0,1fr)] xl:grid-cols-[268px_minmax(0,1fr)_228px]">
+        <DocsSidebar
+          lang={lang}
+          edition={edition}
+          currentSlug={page.slug}
+          tree={tree}
+          otherEditionSlugs={otherEditionSlugs}
+        />
 
         <main className="min-w-0 py-8 lg:py-10">
+          <DocsMobileBar
+            lang={lang}
+            edition={edition}
+            currentSlug={page.slug}
+            tree={tree}
+            otherEditionSlugs={otherEditionSlugs}
+          />
+
           <div className="min-w-0">
-            <Note className="mb-5">{s.previewNotice}</Note>
-            <label className="mb-6 block lg:hidden">
-              <span className="mb-1.5 block text-[13px] font-semibold text-ink-3">{s.docsPick}</span>
-              <SelectInput
-                value={page.slug}
-                onChange={(e) => navigate(href.docs(e.target.value as DocSlug))}
-                options={DOC_NAV.flatMap((g) =>
-                  g.items.map((k) => ({
-                    value: k,
-                    label: `${g.title[lang]} · ${DOCS.find((x) => x.slug === k)?.title[lang] ?? k}`,
-                  })),
-                )}
-              />
-            </label>
-            {section && <p className="text-[13.5px] font-semibold text-brand-ink">{section.title[lang]}</p>}
-            <h1 className="mt-1.5 text-[clamp(30px,4vw,40px)] leading-[1.08] font-extrabold tracking-[-0.035em]">
-              {page.title[lang]}
+            <div className="flex flex-wrap items-center gap-2 text-[13px] font-semibold">
+              {page.sectionTitle && <span className="text-tl-ac">{page.sectionTitle}</span>}
+              {page.sectionTitle && <span className="text-tl-dim">/</span>}
+              <span className="text-tl-dim">{editionBadge}</span>
+            </div>
+
+            <h1 className="mt-1.5 text-[clamp(28px,3.6vw,38px)] leading-[1.12] font-extrabold tracking-[-0.03em] text-tl-ink">
+              {page.title}
             </h1>
-            <p className="mt-3 max-w-[72ch] text-[17px] leading-relaxed text-ink-2">
-              <Rich text={page.lead[lang]} />
+
+            <p className="mt-3 max-w-[74ch] text-[16.5px] leading-relaxed text-ink-2">
+              <Rich text={page.description} />
             </p>
-            <div className="mt-8 flex flex-col gap-5">
-              {page.blocks.map((b, i) => (
-                <DocBlock key={`${page.slug}-${i}`} block={b} />
+
+            <DocsArticleActions mdHref={mdHref} lang={lang} />
+
+            <div className="mt-8 flex min-w-0 flex-col gap-5 border-t border-tl-line pt-8">
+              {page.blocks.map((block, idx) => (
+                <DocBlock key={`${page.slug}-${idx}`} block={block} edition={edition} />
               ))}
             </div>
+
             <nav
               aria-label={`${s.prev} / ${s.next}`}
-              className="mt-12 grid grid-cols-2 gap-4 border-t border-line pt-6 max-sm:grid-cols-1"
+              className="mt-12 grid grid-cols-2 gap-4 border-t border-tl-line pt-6 max-sm:grid-cols-1"
             >
-              {prev && <PagerLink href={href.docs(prev.slug)} label={s.prev} title={prev.title[lang]} />}
-              {next && <PagerLink href={href.docs(next.slug)} label={s.next} title={next.title[lang]} end />}
+              {prev && <PagerLink href={docPath(prev.slug, lang, edition)} label={s.prev} title={prev.title} />}
+              {next && <PagerLink href={docPath(next.slug, lang, edition)} label={s.next} title={next.title} end />}
             </nav>
           </div>
         </main>
 
-        {toc.length > 0 ? (
-          <aside aria-label={s.onThisPage} className="sticky top-[69px] self-start py-10 max-xl:hidden">
+        {page.headings.length > 0 ? (
+          <aside
+            aria-label={s.onThisPage}
+            className="sticky top-[69px] max-h-[calc(100dvh-69px)] self-start overflow-y-auto py-10 max-xl:hidden"
+          >
             <p className="text-[13px] font-semibold text-ink">{s.onThisPage}</p>
             <ul className="mt-3 flex flex-col border-l border-line">
-              {toc.map((h) => (
-                <li key={h.id}>
-                  <Link
-                    href={`${href.docs(page.slug)}#${h.id}`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      scrollTo(h.id);
-                    }}
-                    className={cx(
-                      "-ml-px block border-l border-transparent py-1.5 pl-3 text-[13.5px] text-ink-2 hover:border-ink-3 hover:text-ink",
-                      FOCUS_RING,
-                    )}
+              {page.headings.map((heading) => (
+                <li key={heading.id}>
+                  <a
+                    href={`${pageHref}#${heading.id}`}
+                    className={`-ml-px block border-l border-transparent py-1.5 text-ink-2 transition-colors hover:border-tl-ac hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+                      heading.level === 3 ? "pl-6 text-[13px]" : "pl-3 text-[13.5px]"
+                    }`}
                   >
-                    {h.text[lang]}
-                  </Link>
+                    {heading.text.replaceAll("`", "")}
+                  </a>
                 </li>
               ))}
             </ul>
@@ -136,7 +113,8 @@ export function SiteDocs({ slug }: { slug: string }) {
           <span className="max-xl:hidden" />
         )}
       </div>
-      <SiteFooter />
+
+      <SiteFooter edition={edition} />
     </div>
   );
 }

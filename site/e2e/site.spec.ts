@@ -41,11 +41,11 @@ async function attachErrorCollectors(page: Page) {
 
 test("docs navigation from installation to quickstart renders cleanly without pageerror", async ({ page }) => {
   const errors = await attachErrorCollectors(page);
-  await page.goto("/docs/installation");
+  await page.goto("/docs/rust/0.x/getting-started/installation");
   await expect(page.locator("h1")).toHaveText("Installation");
 
   await page.locator("main").getByRole("link", { name: /Quickstart/ }).first().click();
-  await expect(page).toHaveURL(/\/docs\/quickstart$/);
+  await expect(page).toHaveURL(/\/docs\/rust\/0\.x\/getting-started\/quickstart$/);
   await expect(page.locator("h1")).toHaveText("Quickstart");
 
   await errors.assertClean();
@@ -54,15 +54,15 @@ test("docs navigation from installation to quickstart renders cleanly without pa
 test("language switcher keeps the matching route and updates html lang on docs and home", async ({ page }) => {
   const errors = await attachErrorCollectors(page);
 
-  await page.goto("/docs/quickstart");
+  await page.goto("/docs/rust/0.x/getting-started/quickstart");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await page.getByRole("group", { name: "Language" }).getByRole("link", { name: "Tiếng Việt" }).click();
-  await expect(page).toHaveURL(/\/vi\/docs\/quickstart$/);
+  await expect(page).toHaveURL(/\/vi\/docs\/rust\/0\.x\/getting-started\/quickstart$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "vi");
   await expect(page.locator("h1")).toHaveText("Bắt đầu nhanh");
 
   await page.getByRole("group", { name: "Ngôn ngữ" }).getByRole("link", { name: "English" }).click();
-  await expect(page).toHaveURL(/\/docs\/quickstart$/);
+  await expect(page).toHaveURL(/\/docs\/rust\/0\.x\/getting-started\/quickstart$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.locator("h1")).toHaveText("Quickstart");
 
@@ -81,7 +81,7 @@ test("language switcher keeps the matching route and updates html lang on docs a
   await errors.assertClean();
 });
 
-test("Rust | Go switcher in hero updates install command, all 6 code pairs, and persists into Docs", async ({
+test("Rust | Go switcher in hero updates install command, all 6 code pairs, and routes into Go Docs", async ({
   context,
   page,
 }) => {
@@ -110,7 +110,6 @@ test("Rust | Go switcher in hero updates install command, all 6 code pairs, and 
   );
   await expect(heroStack.locator('[data-stack-panel="go"]')).toBeHidden();
 
-  // Copy button writes the Rust install command to clipboard and shows a toast notice.
   await heroStack.getByRole("button", { name: "Copy install command" }).click();
   await expect(page.getByRole("status")).toContainText("Install command copied");
   const copiedRust = await page.evaluate(() => navigator.clipboard.readText());
@@ -123,19 +122,19 @@ test("Rust | Go switcher in hero updates install command, all 6 code pairs, and 
     await expect(pair.locator('[data-stack-panel="go"]')).toBeHidden();
   }
 
-  // Switch to Go.
+  // Switch to Go (public repo install command without GOPRIVATE).
   await heroStack.getByRole("button", { name: "Go" }).click();
   await expect(heroStack.getByRole("button", { name: "Go" })).toHaveAttribute("aria-pressed", "true");
   await expect(heroStack.getByRole("button", { name: "Rust" })).toHaveAttribute("aria-pressed", "false");
   await expect(heroStack.locator('[data-stack-panel="go"]')).toBeVisible();
   await expect(heroStack.locator('[data-stack-panel="go"]')).toContainText(
-    "GOPRIVATE=github.com/tinovn go get github.com/tinovn/tinoleaf/go@go/v0.1.0",
+    "go get github.com/tinovn/tinoleaf/go@go/v0.1.0",
   );
   await expect(heroStack.locator('[data-stack-panel="rust"]')).toBeHidden();
 
   await heroStack.locator('[data-stack-panel="go"] button').click();
   const copiedGo = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copiedGo).toBe("GOPRIVATE=github.com/tinovn go get github.com/tinovn/tinoleaf/go@go/v0.1.0");
+  expect(copiedGo).toBe("go get github.com/tinovn/tinoleaf/go@go/v0.1.0");
 
   for (const [id, , goFile] of pairFiles) {
     const pair = pairsSection.locator(id);
@@ -144,10 +143,115 @@ test("Rust | Go switcher in hero updates install command, all 6 code pairs, and 
     await expect(pair.locator('[data-stack-panel="rust"]')).toBeHidden();
   }
 
-  // Selection persists across navigation into Docs.
-  await page.goto("/docs/installation");
-  await expect(page.locator("main").getByRole("tab", { name: "Go" }).first()).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator("main")).toContainText("go run . tinoleaf:install");
+  // Clicking Quickstart CTA on Home opens the Go edition docs directly.
+  await page.locator("#top").getByRole("link", { name: "Quickstart" }).click();
+  await expect(page).toHaveURL(/\/docs\/go\/0\.x\/getting-started\/quickstart$/);
+  await expect(page.locator("main")).toContainText("go run . make:tinoleaf-resource Product --generate");
+
+  await errors.assertClean();
+});
+
+test("edition switcher keeps the exact page across Rust/Go and falls back to section overview when edition-only", async ({
+  page,
+}) => {
+  const errors = await attachErrorCollectors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await page.goto("/vi/docs/rust/0.x/resources/creating-resources");
+  await expect(page.locator("h1")).toHaveText("Tạo resource");
+  await expect(page.locator("main")).toContainText("cargo run -- make:tinoleaf-resource Product --generate");
+
+  // Switch Rust -> Go on a shared slug: stays on /resources/creating-resources.
+  await page.locator("aside [data-docs-edition-picker]").click();
+  await page.locator('aside [data-edition-option="go"]').click();
+  await expect(page).toHaveURL(/\/vi\/docs\/go\/0\.x\/resources\/creating-resources$/);
+  await expect(page.locator("h1")).toHaveText("Tạo resource");
+  await expect(page.locator("main")).toContainText("go run . make:tinoleaf-resource Product --generate");
+
+  // Visit Go-only page (tables/sqlitefold), then switch Go -> Rust: falls back to section overview (/tables).
+  await page.goto("/vi/docs/go/0.x/tables/sqlitefold");
+  await expect(page.locator("h1")).toHaveText("Gói sqlitefold và fold");
+  await page.locator("aside [data-docs-edition-picker]").click();
+  await page.locator('aside [data-edition-option="rust"]').click();
+  await expect(page).toHaveURL(/\/vi\/docs\/rust\/0\.x\/tables$/);
+  await expect(page.locator("h1")).toHaveText("Bảng");
+
+  await errors.assertClean();
+});
+
+test("Copy Markdown button copies companion .md content to clipboard with status notice", async ({
+  context,
+  page,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const errors = await attachErrorCollectors(page);
+
+  await page.goto("/vi/docs/rust/0.x/resources");
+  await expect(page.locator("[data-open-markdown]")).toHaveAttribute("href", "/vi/docs/rust/0.x/resources.md");
+
+  await page.locator("[data-copy-markdown]").click();
+  await expect(page.getByRole("status").filter({ hasText: "Đã chép nội dung Markdown" })).toBeVisible();
+
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied.startsWith("# Resource\n")).toBe(true);
+  expect(copied).toContain("impl Resource for ProductResource");
+  expect(copied).not.toContain("{{snippet:");
+
+  await errors.assertClean();
+});
+
+test("Cmd+K / Ctrl+K opens local search, matches accent-insensitive Vietnamese, and Enter opens the page", async ({
+  page,
+}) => {
+  const errors = await attachErrorCollectors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await page.goto("/vi/docs/rust/0.x");
+  await page.keyboard.press("Control+k");
+
+  const dialog = page.getByRole("dialog", { name: "Tìm trong tài liệu" });
+  await expect(dialog).toBeVisible();
+
+  const searchInput = dialog.getByRole("combobox");
+  await expect(searchInput).toBeFocused();
+  await searchInput.fill("tim kiem khong dau");
+
+  const firstOption = dialog.getByRole("option").first();
+  await expect(firstOption).toContainText("Tìm kiếm tiếng Việt không dấu");
+
+  await searchInput.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/vi\/docs\/rust\/0\.x\/tables\/search-and-filters/);
+  await expect(page.locator("h1")).toHaveText("Tìm kiếm và bộ lọc");
+
+  await errors.assertClean();
+});
+
+test("collapsible sidebar sections toggle with keyboard Enter and Space", async ({ page }) => {
+  const errors = await attachErrorCollectors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await page.goto("/vi/docs/rust/0.x/resources");
+  const resourcesToggle = page.locator('aside [data-docs-section-toggle="resources"]');
+  const formsToggle = page.locator('aside [data-docs-section-toggle="forms"]');
+
+  // Current section opens automatically; sibling sections start collapsed.
+  await expect(resourcesToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(formsToggle).toHaveAttribute("aria-expanded", "false");
+
+  const formsPanelId = await formsToggle.getAttribute("aria-controls");
+  expect(formsPanelId).toBeTruthy();
+  const formsList = page.locator(`#${formsPanelId}`);
+  await expect(formsList).toBeHidden();
+
+  await formsToggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(formsToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(formsList).toBeVisible();
+
+  await page.keyboard.press("Space");
+  await expect(formsToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(formsList).toBeHidden();
 
   await errors.assertClean();
 });
@@ -158,7 +262,6 @@ test("theme defaults to dark, toggles data-theme, and persists across reload wit
   expect(response?.headers()["content-security-policy"]).toContain("default-src 'none'");
   await expect(page.locator('head > meta[http-equiv="Content-Security-Policy"]')).toHaveCount(1);
 
-  // Default theme is dark when the user has not chosen yet.
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
   await page.getByRole("button", { name: "Switch to light theme" }).click();
@@ -176,11 +279,20 @@ test("theme defaults to dark, toggles data-theme, and persists across reload wit
   await errors.assertClean();
 });
 
-test("mobile 390px has no horizontal overflow on home and docs", async ({ page }) => {
+test("mobile 390px has no horizontal overflow on home and across 3+ docs pages", async ({ page }) => {
   const errors = await attachErrorCollectors(page);
   await page.setViewportSize({ width: 390, height: 844 });
 
-  for (const path of ["/", "/vi", "/docs/quickstart", "/vi/docs/quickstart"]) {
+  for (const path of [
+    "/",
+    "/vi",
+    "/vi/docs/rust/0.x/resources",
+    "/vi/docs/rust/0.x/resources/creating-resources",
+    "/vi/docs/rust/0.x/components",
+    "/vi/docs/rust/0.x/forms/text-input",
+    "/vi/docs/go/0.x/reference/http-contract",
+    "/docs/rust/0.x/getting-started/quickstart",
+  ]) {
     await page.goto(path);
     await page.evaluate(() => document.fonts.ready);
     const { scrollWidth, innerWidth } = await page.evaluate(() => ({
@@ -189,6 +301,17 @@ test("mobile 390px has no horizontal overflow on home and docs", async ({ page }
     }));
     expect(scrollWidth, `overflow on ${path} (${scrollWidth} > ${innerWidth})`).toBeLessThanOrEqual(innerWidth);
   }
+
+  // Open search modal at 390px and verify zero horizontal overflow.
+  await page.goto("/vi/docs/rust/0.x/resources");
+  await page.locator("main [data-docs-search-trigger]").click();
+  await expect(page.getByRole("dialog", { name: "Tìm trong tài liệu" })).toBeVisible();
+  const modalMetrics = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  expect(modalMetrics.scrollWidth).toBeLessThanOrEqual(modalMetrics.innerWidth);
+  await page.keyboard.press("Escape");
 
   // Home TOC hides below 640px; Go mode install command still fits without overflow.
   await page.goto("/vi");
@@ -275,42 +398,72 @@ test("prefers-reduced-motion: reduce shows full install command and all 6 live c
 
   await page.locator('[data-stack-section="hero"]').getByRole("button", { name: "Go" }).click();
   await expect(page.locator('[data-typed-install="go"]')).toHaveText(
-    "GOPRIVATE=github.com/tinovn go get github.com/tinovn/tinoleaf/go@go/v0.1.0",
+    "go get github.com/tinovn/tinoleaf/go@go/v0.1.0",
   );
   await expect(page.locator("[data-live-columns-shown]")).toHaveAttribute("data-live-columns-shown", "6");
 
   await errors.assertClean();
 });
 
-test("raw static HTML without JS contains SEO tags, highlighted code, both stacks, FAQ answers, sitemap, robots and real 404", async ({
+test("raw static HTML without JS contains SEO tags, pre-highlighted code, .md exports, llms.txt, search JSON, sitemap, robots, 404, and 301 redirects", async ({
   request,
 }) => {
-  const res = await request.get("/vi/docs/quickstart");
+  const res = await request.get("/vi/docs/rust/0.x/getting-started/quickstart");
   expect(res.status()).toBe(200);
   const html = await res.text();
   const head = html.slice(0, html.indexOf("</head>") + 7);
   expect(html).toMatch(/<html\b[^>]*\blang="vi"/);
   expect(html).toMatch(/<h1\b[^>]*>Bắt đầu nhanh<\/h1>/);
-  expect(head).toContain('<link rel="canonical" href="https://tinoleaf.tino.page/vi/docs/quickstart"');
-  expect(head).toMatch(
-    /<link\b[^>]*rel="alternate"[^>]*hreflang="en"[^>]*href="https:\/\/tinoleaf\.tino\.page\/docs\/quickstart"/i,
+  expect(html).toContain("text-tok-kw");
+  expect(head).toContain(
+    '<link rel="canonical" href="https://tinoleaf.tino.page/vi/docs/rust/0.x/getting-started/quickstart"',
   );
   expect(head).toMatch(
-    /<link\b[^>]*rel="alternate"[^>]*hreflang="vi"[^>]*href="https:\/\/tinoleaf\.tino\.page\/vi\/docs\/quickstart"/i,
+    /<link\b[^>]*rel="alternate"[^>]*hreflang="en"[^>]*href="https:\/\/tinoleaf\.tino\.page\/docs\/rust\/0\.x\/getting-started\/quickstart"/i,
   );
   expect(head).toMatch(
-    /<link\b[^>]*rel="alternate"[^>]*hreflang="x-default"[^>]*href="https:\/\/tinoleaf\.tino\.page\/docs\/quickstart"/i,
+    /<link\b[^>]*rel="alternate"[^>]*hreflang="vi"[^>]*href="https:\/\/tinoleaf\.tino\.page\/vi\/docs\/rust\/0\.x\/getting-started\/quickstart"/i,
+  );
+  expect(head).toMatch(
+    /<link\b[^>]*rel="alternate"[^>]*hreflang="x-default"[^>]*href="https:\/\/tinoleaf\.tino\.page\/docs\/rust\/0\.x\/getting-started\/quickstart"/i,
   );
   expect(head).toContain('property="og:locale" content="vi_VN"');
   expect(head).toContain('name="twitter:card" content="summary"');
   expect(head).toMatch(/<script\s+src="\/theme-init\.js"\s*><\/script>/);
 
-  // Home raw HTML defaults to dark, contains both Rust and Go commands/samples, syntax tokens, and all FAQ answers.
+  // Companion .md file and /llms.txt.
+  const mdRes = await request.get("/docs/rust/0.x/resources.md");
+  expect(mdRes.status()).toBe(200);
+  expect(mdRes.headers()["content-type"]).toContain("text/markdown");
+  expect((await mdRes.text()).startsWith("# Resources\n")).toBe(true);
+
+  const llmsRes = await request.get("/llms.txt");
+  expect(llmsRes.status()).toBe(200);
+  const llmsTxt = await llmsRes.text();
+  expect(llmsTxt).toContain("https://tinoleaf.tino.page/docs/rust/0.x/resources.md");
+  expect(llmsTxt).toContain("https://tinoleaf.tino.page/docs/go/0.x/resources.md");
+
+  const searchRes = await request.get("/docs/search/vi-rust.json");
+  expect(searchRes.status()).toBe(200);
+  const searchEntries = (await searchRes.json()) as unknown[];
+  expect(searchEntries.length).toBe(61);
+
+  // Component showcase raw HTML includes pre-rendered component state before JS executes.
+  const showcaseRes = await request.get("/vi/docs/rust/0.x/forms/text-input");
+  expect(showcaseRes.status()).toBe(200);
+  const showcaseHtml = await showcaseRes.text();
+  expect(showcaseHtml).toContain("data-component-showcase");
+  expect(showcaseHtml).toContain("Bánh kem dâu 20 cm");
+  expect(showcaseHtml).toContain("BK-0142");
+
+  // Home raw HTML defaults to dark, contains both public Rust and Go install commands, GitHub link, and FAQ answers.
   const homeHtml = await (await request.get("/")).text();
   expect(homeHtml).toMatch(/<html\b[^>]*\bdata-theme="dark"/);
   expect(homeHtml).toContain("Admin panels for Laravel for Rust and Laravel Go.");
   expect(homeHtml).toContain("cargo add --git https://github.com/tinovn/tinoleaf --tag v0.1.0 tinoleaf tinoleaf-react");
-  expect(homeHtml).toContain("GOPRIVATE=github.com/tinovn go get github.com/tinovn/tinoleaf/go@go/v0.1.0");
+  expect(homeHtml).toContain("go get github.com/tinovn/tinoleaf/go@go/v0.1.0");
+  expect(homeHtml).not.toContain("GOPRIVATE");
+  expect(homeHtml).toContain("https://github.com/tinovn/tinoleaf");
   expect(homeHtml).toContain("src/admin/resources/product.rs");
   expect(homeHtml).toContain("admin/resources/product.go");
   expect(homeHtml).toContain("text-tok-kw");
@@ -321,7 +474,7 @@ test("raw static HTML without JS contains SEO tags, highlighted code, both stack
 
   const viHomeHtml = await (await request.get("/vi")).text();
   expect(viHomeHtml).toContain("Trang quản trị cho Laravel for Rust và Laravel Go.");
-  expect(viHomeHtml).toContain("Hai bản Shop chạy thật ở /rust/admin và /go/admin");
+  expect(viHomeHtml).toContain("github.com/tinovn/tinoleaf");
 
   // Sitemap & robots.
   const sitemapRes = await request.get("/sitemap.xml");
@@ -329,7 +482,8 @@ test("raw static HTML without JS contains SEO tags, highlighted code, both stack
   const sitemap = await sitemapRes.text();
   expect(sitemap).toContain("<loc>https://tinoleaf.tino.page/</loc>");
   expect(sitemap).toContain("<loc>https://tinoleaf.tino.page/vi</loc>");
-  expect(sitemap).toContain("<loc>https://tinoleaf.tino.page/vi/docs/quickstart</loc>");
+  expect(sitemap).toContain("<loc>https://tinoleaf.tino.page/vi/docs/rust/0.x/resources</loc>");
+  expect(sitemap).toContain("<loc>https://tinoleaf.tino.page/vi/docs/go/0.x/resources</loc>");
 
   const robotsRes = await request.get("/robots.txt");
   expect(robotsRes.status()).toBe(200);
@@ -349,14 +503,55 @@ test("raw static HTML without JS contains SEO tags, highlighted code, both stack
   expect(vi404Html).toMatch(/<html\b[^>]*\blang="vi"/);
   expect(vi404Html).toContain("Không tìm thấy trang");
 
-  // Nginx-equivalent redirects.
+  // Nginx-equivalent 301 redirects from legacy URLs.
   for (const [from, to] of [
     ["/vi/", "/vi"],
-    ["/docs", "/docs/installation"],
-    ["/vi/docs", "/vi/docs/installation"],
+    ["/docs", "/docs/rust/0.x"],
+    ["/vi/docs", "/vi/docs/rust/0.x"],
+    ["/docs/installation", "/docs/rust/0.x/getting-started/installation"],
+    ["/vi/docs/quickstart", "/vi/docs/rust/0.x/getting-started/quickstart"],
+    ["/docs/resources", "/docs/rust/0.x/resources"],
+    ["/vi/docs/commands", "/vi/docs/rust/0.x/reference/commands"],
   ] as const) {
     const redir = await request.get(from, { maxRedirects: 0 });
     expect(redir.status(), `redirect status for ${from}`).toBe(301);
     expect(redir.headers()["location"]).toBe(to);
   }
+});
+
+test("component library opens live component showcase where typing and independent light/dark toggle work under strict CSP", async ({
+  page,
+}) => {
+  const errors = await attachErrorCollectors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await page.goto("/vi/docs/rust/0.x/components");
+  await expect(page.locator("h1")).toHaveText("Thư viện component");
+  await expect(page.locator("[data-gallery-card]")).toHaveCount(22);
+
+  await page.locator('[data-gallery-card="field-text"]').click();
+  await expect(page).toHaveURL(/\/vi\/docs\/rust\/0\.x\/forms\/text-input$/);
+  await expect(page.locator("h1")).toHaveText("TextInput");
+
+  const surface = page.locator("[data-showcase-surface]");
+  const themeBtn = page.locator("[data-showcase-theme-toggle]");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(surface).toHaveAttribute("data-theme", "dark");
+
+  // Toggle preview theme independently without mutating page-level html[data-theme].
+  await themeBtn.click();
+  await expect(surface).toHaveAttribute("data-theme", "light");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+
+  await themeBtn.click();
+  await expect(surface).toHaveAttribute("data-theme", "dark");
+
+  // Type into the rendered field and verify reactive control + JSON value preview update.
+  const nameInput = surface.getByLabel(/Tên sản phẩm/);
+  await expect(nameInput).toHaveValue("Bánh kem dâu 20 cm");
+  await nameInput.fill("Bánh mì phô mai");
+  await expect(nameInput).toHaveValue("Bánh mì phô mai");
+  await expect(page.locator("[data-showcase-json]")).toContainText("Bánh mì phô mai");
+
+  await errors.assertClean();
 });

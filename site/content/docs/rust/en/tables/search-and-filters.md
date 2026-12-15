@@ -1,0 +1,43 @@
+---
+title: Search and filters
+navTitle: Search and filters
+groupTitle: Guides
+description: Configure accent-insensitive Vietnamese search on SQLite, chip and relationship SelectFilters, TernaryFilters, and whitelist-validated sorting in Rust.
+order: 52
+---
+
+Tinoleaf validates every `q`, `filter[name]`, `sort`, `dir`, and `per_page` parameter against your table's whitelist, binding all values safely and returning `422` for undeclared or invalid parameters.
+
+## Accent-insensitive Vietnamese search {#search}
+
+Mark any direct `TextColumn` with `.searchable()` to enable the table search input (`GET _rows/{slug}?q=...`):
+
+- **Vietnamese folding on SQLite:** Tinoleaf normalizes the query in Rust (mapping all 134 Vietnamese accented vowels and `đ`/`Đ` plus stripping Unicode combining marks `U+0300..U+036F` for NFD text) and folds database columns with nested `replace()` around `lower()`. Searching `banh mi` or `bk-0142` matches `Bánh mì bơ tỏi` and `BK-0142`.
+- **Safety and limits:** SQL `LIKE` wildcards (`%`, `_`, `\`) are escaped so literal characters match themselves, and `q` is capped at 100 Unicode characters (`422` if longer).
+- **Other drivers and relationships:** on non-SQLite connections in `0.1.0`, search falls back to case-insensitive `contains` without accent folding and logs a warning at boot. Relationship columns (`.relationship(..)`) cannot be marked `searchable` or `sortable` in `0.1.0` (`Panel::check` stops boot if attempted).
+
+## `SelectFilter` and `.chips()` {#select-filter}
+
+`SelectFilter::make(Column)` filters rows where a column equals the chosen value:
+
+- **Fixed options + chips:** `.options([("vip", "Thân thiết"), ...]).chips()` renders selectable filter pills directly in the table toolbar instead of a dropdown:
+
+{{snippet:customer-table}}
+
+- **Relationship filter:** `SelectFilter::make(Product::category_id).label("Danh mục").relationship(Category::name)` loads up to 50 choices remotely from `_options/{resource}/{field}`, scoped by `CategoryResource::query(user)` and `can_view_any`. Add `.searchable()` to include a search input inside the dropdown.
+
+## `TernaryFilter` for boolean columns {#ternary-filter}
+
+`TernaryFilter::make(Product::is_visible)` creates a three-state filter (all, `true`, or `false`) on any `BoolValue` column, with customizable labels:
+
+```rust check="TernaryFilter,label,true_label,false_label"
+TernaryFilter::make(Product::is_visible)
+    .label("Trên cửa hàng")
+    .true_label("Đang hiện")
+    .false_label("Đang ẩn")
+```
+
+:::cards
+- tables/columns | Columns | Review all six column types and `.searchable()` / `.sortable()` options.
+- reference/http-contract | Schema v1 and HTTP contract | Check exact `_rows` and `_options` query parameter validation rules.
+:::

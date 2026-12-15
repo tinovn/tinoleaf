@@ -1,5 +1,5 @@
-// Lightweight Rust/Go syntax tokenizer matching the site v2 design palette.
-// Runs deterministically during static export so pre-rendered HTML already contains highlighted tokens.
+// Lightweight deterministic syntax tokenizer matching the site v2 design palette.
+// Runs at static build time so pre-rendered HTML already contains highlighted tokens with zero client JS parser.
 
 export type TokenKind = "kw" | "str" | "com" | "typ" | "fn" | "num" | "pun" | "id";
 
@@ -25,18 +25,25 @@ export const TOKEN_CLASS: Record<TokenKind, string> = {
   id: "text-tok-id",
 };
 
-const KEYWORDS = new Set([
+const CODE_KEYWORDS = new Set([
   "pub",
   "fn",
   "impl",
   "struct",
+  "enum",
+  "trait",
+  "where",
+  "crate",
+  "super",
   "let",
   "async",
   "await",
+  "move",
   "return",
   "use",
   "mod",
   "const",
+  "static",
   "type",
   "for",
   "in",
@@ -52,19 +59,28 @@ const KEYWORDS = new Set([
   "nil",
   "package",
   "import",
+  "defer",
   "err",
   "true",
   "false",
+  "null",
 ]);
 
-const TOKEN_RE =
-  /(\/\/.*$)|("(?:[^"\\]|\\.)*")|(\b\d[\d_]*\b)|([A-Za-z_][A-Za-z0-9_]*)|(\s+)|([^\sA-Za-z0-9_"]+)/g;
+const CODE_TOKEN_RE =
+  /(\/\/.*$)|("(?:[^"\\]|\\.)*"|`[^`]*`)|(\b\d[\d_]*\b)|([A-Za-z_][A-Za-z0-9_]*)|(\s+)|([^\sA-Za-z0-9_"`]+)/g;
 
-export function tokenizeLine(line: string): TokenSegment[] {
+const SHELL_TOKEN_RE =
+  /(#.*$)|("(?:[^"\\]|\\.)*"|'[^']*')|(--?[A-Za-z0-9_-]+)|(\b\d[\d_.]*\b)|([A-Za-z_][A-Za-z0-9_./:@-]*)|(\s+)|([^\s"']+)/g;
+
+export function tokenizeLine(line: string, lang = "rust"): TokenSegment[] {
+  const normalized = lang.toLowerCase();
+  if (normalized === "sh" || normalized === "bash" || normalized === "toml" || normalized === "nginx" || normalized === "env") {
+    return tokenizeShellOrConfigLine(line);
+  }
   const segs: TokenSegment[] = [];
-  TOKEN_RE.lastIndex = 0;
+  CODE_TOKEN_RE.lastIndex = 0;
   let match: RegExpExecArray | null;
-  while ((match = TOKEN_RE.exec(line)) !== null) {
+  while ((match = CODE_TOKEN_RE.exec(line)) !== null) {
     if (match[1]) {
       segs.push({ t: match[1], kind: "com" });
     } else if (match[2]) {
@@ -73,12 +89,12 @@ export function tokenizeLine(line: string): TokenSegment[] {
       segs.push({ t: match[3], kind: "num" });
     } else if (match[4]) {
       const word = match[4];
-      const next = line[TOKEN_RE.lastIndex];
-      const kind: TokenKind = KEYWORDS.has(word)
+      const next = line[CODE_TOKEN_RE.lastIndex];
+      const kind: TokenKind = CODE_KEYWORDS.has(word)
         ? "kw"
         : /^[A-Z]/.test(word)
           ? "typ"
-          : next === "("
+          : next === "(" || next === "!"
             ? "fn"
             : "id";
       segs.push({ t: word, kind });
@@ -91,13 +107,39 @@ export function tokenizeLine(line: string): TokenSegment[] {
   return segs.length > 0 ? segs : [{ t: " ", kind: "id" }];
 }
 
-export function highlightLines(code: string, maxLines?: number): HighlightedLine[] {
+function tokenizeShellOrConfigLine(line: string): TokenSegment[] {
+  const segs: TokenSegment[] = [];
+  SHELL_TOKEN_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = SHELL_TOKEN_RE.exec(line)) !== null) {
+    if (match[1]) {
+      segs.push({ t: match[1], kind: "com" });
+    } else if (match[2]) {
+      segs.push({ t: match[2], kind: "str" });
+    } else if (match[3]) {
+      segs.push({ t: match[3], kind: "kw" });
+    } else if (match[4]) {
+      segs.push({ t: match[4], kind: "num" });
+    } else if (match[5]) {
+      const word = match[5];
+      const isCmd = /^(cargo|go|pnpm|git|rustfmt|gofmt)$/.test(word);
+      segs.push({ t: word, kind: isCmd ? "kw" : "id" });
+    } else if (match[6]) {
+      segs.push({ t: match[6], kind: "id" });
+    } else if (match[7]) {
+      segs.push({ t: match[7], kind: "pun" });
+    }
+  }
+  return segs.length > 0 ? segs : [{ t: " ", kind: "id" }];
+}
+
+export function highlightLines(code: string, maxLines?: number, lang = "rust"): HighlightedLine[] {
   const raw = code.split("\n");
   const sliced = typeof maxLines === "number" ? raw.slice(0, maxLines) : raw;
   return sliced.map((text, index) => ({
     n: index + 1,
     text,
-    segs: tokenizeLine(text),
+    segs: tokenizeLine(text, lang),
   }));
 }
 

@@ -32,7 +32,7 @@ function readServerStack(): ServerStack {
   return "rust";
 }
 
-function writeStack(next: ServerStack): void {
+export function writeStack(next: ServerStack): void {
   if (currentStack === next) return;
   currentStack = next;
   try {

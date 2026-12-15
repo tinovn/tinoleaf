@@ -9,6 +9,7 @@ import { HomeHero } from "../blocks/home-hero";
 import { HomeLiveTyping, HomeRealPanel } from "../blocks/home-live-demo";
 import { HomeToc } from "../blocks/home-toc";
 import { AnnouncementBar, SiteFooter, SiteHeader } from "../blocks/site-parts";
+import { useServerStack } from "../blocks/stack-tabs";
 import { homeContent, type HomeStat } from "../content/home-data";
 import { useSiteEnv } from "../env";
 
@@ -37,6 +38,7 @@ function StatBar({ kind }: { kind: HomeStat["bar"] }) {
 export function SiteHome() {
   const { lang, href } = useSiteEnv();
   const { Link } = useTinoLink();
+  const [stack] = useServerStack();
   const c = homeContent(lang);
 
   return (
@@ -125,7 +127,7 @@ export function SiteHome() {
                   <p className="mt-3 mb-7 max-w-[560px] text-tl-muted">{c.ctaBody}</p>
                   <div className="flex flex-wrap gap-3">
                     <Link
-                      href={href.docs("quickstart")}
+                      href={href.docs("getting-started/quickstart", lang, stack)}
                       className={cx(
                         "inline-flex min-h-11 items-center rounded-[9px] bg-tl-btn px-[18px] font-semibold text-tl-btn-ink transition-opacity hover:opacity-90",
                         FOCUS_RING,
@@ -134,7 +136,7 @@ export function SiteHome() {
                       {c.ctaPrimary}
                     </Link>
                     <Link
-                      href={href.docs("installation")}
+                      href={href.docs("", lang, stack)}
                       className={cx(
                         "inline-flex min-h-11 items-center rounded-[9px] border border-tl-line2 px-[18px] text-tl-ink transition-colors hover:border-tl-ac hover:text-tl-ac",
                         FOCUS_RING,
