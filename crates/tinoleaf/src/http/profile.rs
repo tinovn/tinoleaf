@@ -1,6 +1,6 @@
 //! `{path}/_profile/*`, for a panel with a [`Profile`](crate::Profile): change password, two-step sign-in,
 //! signed-in sessions. Each request that weakens or resets the account's security asks for the current
-//! password again, counted per user (`schema/v1/http-contract.md` §5.10).
+//! password again, counted per user (`schema/v1/http-contract.md` §4).
 
 use std::sync::Arc;
 
@@ -292,7 +292,10 @@ pub(crate) async fn revoke_other_sessions<U: Authenticatable>(
     panel: Arc<Panel<U>>,
     request: Request,
 ) -> laravel::Result<StatusCode> {
-    let (user, _) = context(&auth, &panel).await?;
+    let (user, profile) = context(&auth, &panel).await?;
+    if !profile.sessions {
+        return Err(not_found());
+    }
     let input: CurrentPasswordInput = request.validate().await?;
     let password = check_current_password(&auth, &panel, &auth_id_text(&user)?, input.current_password).await?;
     auth.update_password(&password).await?;

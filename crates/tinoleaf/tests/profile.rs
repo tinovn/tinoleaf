@@ -325,3 +325,44 @@ async fn the_session_list_shows_devices_and_ends_the_others(app: Application) {
     let after = app.get("/admin/_profile/sessions").with_cookies_from(&ended).await;
     assert_eq!(after.json()["sessions"].as_array().unwrap().len(), 1);
 }
+
+fn plain_profile() -> Panel<User> {
+    panel().profile(Profile::new())
+}
+
+fn create_plain_profile() -> Application {
+    common::configure_with(TinoleafServiceProvider::<TestRenderer>::new().panel(plain_profile)).create()
+}
+
+#[laravel::test(app = create_plain_profile)]
+async fn a_profile_without_two_step_sign_in_has_no_two_factor_endpoints(app: Application) {
+    let admin = user("admin").await;
+    let signed = sign_in(&app, &admin, "password", MAC_CHROME).await;
+    let password = json!({ "current_password": "password" });
+    for path in [
+        "/admin/_profile/2fa/setup",
+        "/admin/_profile/2fa/recovery-codes",
+        "/admin/_profile/sessions/revoke-others",
+    ] {
+        post(&app, &signed, path, password.clone()).await.assert_status(404);
+    }
+    post(
+        &app,
+        &signed,
+        "/admin/_profile/2fa/confirm",
+        json!({ "code": "123456" }),
+    )
+    .await
+    .assert_status(404);
+    app.delete("/admin/_profile/2fa")
+        .with_cookies_from(&signed)
+        .json(password)
+        .await
+        .assert_status(404);
+    app.get("/admin/_profile/sessions")
+        .with_cookies_from(&signed)
+        .await
+        .assert_status(404);
+    // No panel offers it, so the sign-in asks no code.
+    sign_in(&app, &admin, "password", MAC_CHROME).await;
+}

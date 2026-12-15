@@ -6,6 +6,15 @@
 - Mỗi lần thêm: sửa `tinoleaf.schema.json` + kiểu Rust ở `crates/tinoleaf/src/schema/` + fixture (`page.all-kinds.json` phải dùng mọi loại nút), chạy `pnpm schema:types`, ghi một mục dưới đây (ngày, thêm gì, vì sao), báo renderer (tds-04) và bản Go.
 - Máy chủ của mọi ngôn ngữ phát cùng JSON; xem `http-contract.md`.
 
+## 1.6 · 17/12/2026 · hồ sơ, xác thực hai bước, phiên đăng nhập, khu nhân viên
+Chỉ thêm, tương thích ngược 100% với `1.0` → `1.5`:
+- **Khu nhân viên:** thêm `$defs` `PanelArea` (`customer` | `staff`); mở rộng `PanelInfo` thêm `area?`, `environment_label?` (1–40 ký tự, nhãn môi trường trên thanh trên), `has_profile?` (bật liên kết Hồ sơ trong menu tài khoản); `Me` thêm `roles?` (chuỗi hiển thị).
+- **Trang hồ sơ:** thêm `PageMeta.kind = "profile"` và `Page.profile?: ProfileCapabilities` (`change_password`, `password_min_length` `8..=128`, `two_factor`, `two_factor_enabled`, `sessions`); `$defs` `PasswordChangeRequest`, `CurrentPasswordRequest`.
+- **Xác thực hai bước:** thêm `$defs` `LoginChallengeResponse` (`{ two_factor_required: true }`, thân `200` của `_login` khi cần mã), `TwoFactorLoginRequest` (`code`), `TwoFactorSetupResponse` (`qr_svg_data_url` dạng `data:image/svg+xml;base64,`, `secret` chia nhóm), `TwoFactorConfirmRequest`, `RecoveryCodesResponse` (`recovery_codes` đúng 8 mã).
+- **Phiên đăng nhập:** thêm `$defs` `SessionItem` (`id` là mã băm, không phải id phiên; `device`, `ip`, `last_active_at`, `current`), `SessionsResponse`.
+- Route `_login/2fa`, `_profile/*` và thứ tự kiểm ghi ở `http-contract.md` §4.
+- **Fixture:** thêm `page.profile.json`, `boot.staff.json`, `me.staff.json`, `login-challenge-response.2fa.json`, `two-factor-setup-response.json`, `recovery-codes-response.json`, `sessions-response.json`.
+
 ## 1.5 · 16/12/2026 · tải tệp & ảnh, nhiều panel, trung tâm thông báo
 Chỉ thêm, tương thích ngược 100% với `1.0` / `1.1` / `1.2` / `1.3` / `1.4`:
 - **Tải tệp và ảnh:** thêm `$defs` `FileUploadField` (nhánh `type: "file_upload"` trong `Field`; giữ đủ các trường chung của mọi field trong schema gồm `required`, `disabled`, `hint`, `placeholder`, `span`, `default`, kèm `image?`, `multiple?`, `max_files` `1..=20`, `max_kb` `1..=20480`, `accept` `minItems: 1`), `ImageColumn` (nhánh `type: "image"` trong `Column`, giữ `sortable`/`searchable`/`hide_below` và thêm `rounded?: "md" | "full"`), `ImageEntry` (nhánh `type: "image"` trong `Entry`, giữ `span` và thêm `multiple?`), `FileItem` (`value`, `url` khớp `^/`, `name?`, `mime?`, `size? ≥ 0` — đồng thời là thân phản hồi `200` của `POST _uploads`). Mở rộng `Record` thêm `files?: { [field]: FileItem[] }` và `Row` thêm `media?: { [field]: string (pattern ^/) }`. Route `_uploads`, `_files`, header bảo mật và mã lỗi `413`/`415`/`422`/`429` ghi ở `http-contract.md` §3, §4, §5, §6, §7.

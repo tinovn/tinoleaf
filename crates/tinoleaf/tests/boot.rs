@@ -190,6 +190,87 @@ impl Resource for HiddenProducts {
     }
 }
 
+/// A resource at the slug the profile page takes.
+struct ProfileProducts;
+
+impl Resource for ProfileProducts {
+    type Model = Product;
+    type User = User;
+    type CreateInput = NewProduct;
+    type UpdateInput = EditProduct;
+    const SLUG: &'static str = "profile";
+    const ICON: Icon = Icon::Cube;
+
+    fn label() -> &'static str {
+        "sản phẩm ẩn"
+    }
+    fn plural_label() -> &'static str {
+        "Sản phẩm ẩn"
+    }
+    fn table(table: Table<Product>) -> Table<Product> {
+        ProductResource::table(table)
+    }
+    fn form(form: Form<Product>) -> Form<Product> {
+        ProductResource::form(form)
+    }
+    fn query(user: &User) -> Builder<Product> {
+        ProductResource::query(user)
+    }
+    fn can_view_any(_user: &User) -> bool {
+        false
+    }
+    fn can_view(_user: &User, _record: &Product) -> bool {
+        false
+    }
+    fn can_create(_user: &User) -> bool {
+        false
+    }
+    fn can_update(_user: &User, _record: &Product) -> bool {
+        false
+    }
+    fn can_delete(_user: &User, _record: &Product) -> bool {
+        false
+    }
+    async fn create(input: NewProduct) -> laravel::Result<Product> {
+        ProductResource::create(input).await
+    }
+    async fn update(record: Product, input: EditProduct) -> laravel::Result<Product> {
+        ProductResource::update(record, input).await
+    }
+    async fn delete(record: Product) -> laravel::Result<()> {
+        ProductResource::delete(record).await
+    }
+}
+
+#[test]
+fn the_profile_options_are_checked() {
+    let fails = |panel: Panel<User>, want: &str| {
+        let error = panel.check().expect_err(want).to_string();
+        assert!(error.contains(want), "{error}");
+    };
+    fails(
+        panel().profile(Profile::new()).resource::<ProfileProducts>(),
+        "the slug `profile` is the profile page's",
+    );
+    fails(
+        panel().environment_label("a".repeat(41)),
+        "environment_label must be 1 to 40 characters",
+    );
+    fails(
+        panel().profile(Profile::new().password_min_length(6)),
+        "password_min_length(6) must be 8 to 128",
+    );
+    fails(
+        panel().profile(Profile::new().two_factor("Tiệm: Lá")),
+        "two_factor(issuer) needs 1 to 60 characters without `:`",
+    );
+    // Without a profile the slug passes: the check goes on to the second resource for `Product`.
+    fails(
+        panel().resource::<ProfileProducts>(),
+        "two resources use the model `Product`",
+    );
+}
+
 #[test]
 fn two_resources_for_one_model_do_not_boot() {
     let error = panel()
