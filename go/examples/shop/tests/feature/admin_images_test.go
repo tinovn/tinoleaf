@@ -97,6 +97,11 @@ func TestAnAdminUploadsAProductPNGAndReadsItFromRowsAndFiles(t *testing.T) {
 	infolist := as.GetJSON("/admin/_infolist/products/" + saved.Key).AssertOK()
 	assertSchema(t, "InfolistRecord", infolist)
 	infolist.AssertJSONPath("data.image_path", storedPath)
+
+	// The image column comes first; the title is the product name, as on the list.
+	for _, page := range []string{"products/" + saved.Key, "products/" + saved.Key + "/edit"} {
+		as.GetJSON("/admin/_schema?page="+page).AssertOK().AssertJSONPath("page.title", "Bánh kem việt quất mới")
+	}
 }
 
 func TestCatalogSeederSetsReadableImagesOnTheFirstTwoProducts(t *testing.T) {

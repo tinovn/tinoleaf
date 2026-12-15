@@ -210,11 +210,18 @@ func (c *compiledResource[M, U]) runHeaderAction(ctx ActionContext[U], action *c
 	return action.runHeader(ctx.Context, ctx.User, ctx.Locale, ctx.Timezone, ctx.Reason, input)
 }
 
-// title is a record's title: the value of the table's first column when it is a text column of the model,
-// else the resource label and the key ("sản phẩm 12").
+// title is a record's title: the value of the table's first column, past image columns as the list shows it,
+// when it is a text column of the model, else the resource label and the key ("sản phẩm 12").
 func (c *compiledResource[M, U]) title(record *M) string {
 	v := reflect.ValueOf(record).Elem()
-	if cols := c.m.table.columns; len(cols) > 0 && cols[0].relation == nil {
+	cols := c.m.table.columns
+	for len(cols) > 0 {
+		if _, image := cols[0].node.(schema.ImageColumn); !image {
+			break
+		}
+		cols = cols[1:]
+	}
+	if len(cols) > 0 && cols[0].relation == nil {
 		if _, text := cols[0].node.(schema.TextColumn); text {
 			f := v.FieldByIndex(cols[0].source.Index)
 			if f.Kind() == reflect.Pointer && !f.IsNil() {

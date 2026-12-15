@@ -87,6 +87,17 @@ async fn an_admin_uploads_a_product_png_and_reads_it_from_rows_and_files(app: Ap
     infolist.assert_ok();
     assert_schema("InfolistRecord", &infolist);
     assert_eq!(infolist.json()["data"]["image_path"], stored_path);
+
+    // The image column comes first; the title is the product name, as on the list.
+    for page in [format!("products/{key}"), format!("products/{key}/edit")] {
+        let schema = app
+            .get(format!("/admin/_schema?page={page}"))
+            .header("accept", "application/json")
+            .acting_as(&boss)
+            .await;
+        schema.assert_ok();
+        assert_eq!(schema.json()["page"]["title"], "Bánh kem việt quất mới", "{page}");
+    }
 }
 
 #[laravel::test]

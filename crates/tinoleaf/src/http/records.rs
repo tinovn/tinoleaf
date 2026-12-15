@@ -61,14 +61,15 @@ pub(crate) async fn viewable<R: Resource>(user: &R::User, raw: &str) -> laravel:
     Ok((model, can))
 }
 
-/// A record's title: the value of the table's first column when it is a text column of the model,
-/// else the resource label and the key (`Sản phẩm 12`).
+/// A record's title: the value of the table's first column, past image columns as the list shows it, when
+/// it is a text column of the model, else the resource label and the key (`Sản phẩm 12`).
 pub(crate) fn title<R: Resource>(model: &R::Model) -> laravel::Result<String> {
     let (fields, key) = fields_and_key(model, <R::Model as Model>::META.key.name())?;
     let table = R::table(Table::new()).into_spec();
     let first = table
         .columns
-        .first()
+        .iter()
+        .find(|column| !matches!(column.schema.kind, ColumnKind::Image { .. }))
         .filter(|column| column.relation.is_none() && matches!(column.schema.kind, ColumnKind::Text { .. }))
         .and_then(|column| fields.get(column.source))
         .map(text)
