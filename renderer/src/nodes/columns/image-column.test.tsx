@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { vi as viText } from "../../i18n/vi";
-import type { ImageColumn as ImageColumnNode, Page, Row, Rows } from "../../schema";
+import type { ImageColumn as ImageColumnNode, MoneyColumn, Page, Row, Rows } from "../../schema";
 import { tableColumns, type CellContext } from "./index";
 import { ImageColumn } from "./image-column";
 
@@ -74,20 +74,28 @@ describe("ImageColumn", () => {
     expect(container.querySelector("svg")).toBeTruthy();
   });
 
-  it("registers image column in tableColumns and renders fixture rows.shop-products-media", () => {
+  it("puts a first image column beside the name column as its thumbnail (fixture rows.shop-products-media)", () => {
     const page = loadFixture<Page>("page.shop-products-images");
     const rows = loadFixture<Rows>("rows.shop-products-media");
     const { columns, unknown } = tableColumns(page.table!.columns, ctx);
     expect(unknown).toEqual([]);
-    const imageCol = columns[0]!;
-    expect(imageCol.key).toBe("image_path");
+    // The name stays the first cell, also on a phone's cards; the image is its lead.
+    expect(columns.map((c) => c.key)).toEqual(["name", "price", "stock"]);
+    const nameCol = columns[0]!;
 
-    const first = render(<>{imageCol.cell(rows.data[0]!)}</>);
+    const first = render(<>{nameCol.lead!(rows.data[0]!)}</>);
     expect(first.container.querySelector("img")?.getAttribute("src")).toBe("/admin/_files/products/1/image_path");
     first.unmount();
 
-    const second = render(<>{imageCol.cell(rows.data[1]!)}</>);
+    const second = render(<>{nameCol.lead!(rows.data[1]!)}</>);
     expect(second.container.querySelector("img")).toBeNull();
     expect(second.container.querySelector("svg")).toBeTruthy();
+  });
+
+  it("keeps an image column of its own when it is not followed by a text column", () => {
+    const money: MoneyColumn = { type: "money", name: "price", label: "Giá", currency: "VND" };
+    const { columns } = tableColumns([col, money], ctx);
+    expect(columns.map((c) => c.key)).toEqual(["image_path", "price"]);
+    expect(columns[1]!.lead).toBeUndefined();
   });
 });

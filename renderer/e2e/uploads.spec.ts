@@ -93,7 +93,7 @@ test("upload a product PNG on edit with zero CSP errors, save, and see it on the
 
   // Product view page renders the saved image entry.
   await page.goto(`/admin/products/${key}`);
-  await expect(page.getByRole("main")).toContainText(name);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(name);
   await expectImageLoaded(page, `main img[src="${expectedFileSrc}"]`);
 
   const violations = await page.evaluate(
