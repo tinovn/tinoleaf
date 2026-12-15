@@ -64,6 +64,7 @@ Không đưa `.env`, `APP_KEY` hay mật khẩu vào gói build hoặc git. Trê
 | `APP_BASE_PATH` | `<thư mục bản>` | `<thư mục bản>` | Thư mục giải nén gói (chứa `shop`, `public/`, bản Rust thêm `resources/views/`) |
 | `ADMIN_PATH` | `/rust/admin` | `/go/admin` | Đường dẫn panel dưới đường dẫn con (mặc định `/admin` nếu không đặt) |
 | `ASSET_PREFIX` | `/rust` | `/go` | Tiền tố ghép vào URL `/vendor/tinoleaf/` trong khung HTML (mặc định rỗng) |
+| `DEMO_LOGINS` | `Quản trị Shop\|admin@example.com\|…;…` | như bản Rust | Tài khoản demo hiện ở trang đăng nhập (`Nhãn\|email\|mật khẩu`, cách nhau bằng `;`, tối đa 5). Chỉ đặt cho demo công khai |
 | `SERVER_HOST` | `127.0.0.1` | `127.0.0.1` | Chỉ nghe cục bộ sau nginx |
 | `SERVER_PORT` | `8131` | `8132` | Cổng upstream tương ứng |
 | `SESSION_DRIVER` | `database` | `database` | Lưu phiên trong SQLite |

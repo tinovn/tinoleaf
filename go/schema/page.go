@@ -19,6 +19,15 @@ type PanelInfo struct {
 type Boot struct {
 	Schema int       `json:"schema"`
 	Panel  PanelInfo `json:"panel"`
+	// DemoLogins is for a public demo only: accounts shown on the login page, the first filling the form.
+	DemoLogins []DemoLogin `json:"demo_logins,omitempty"`
+}
+
+// DemoLogin is one demo account on the login page of a public demo.
+type DemoLogin struct {
+	Label    string `json:"label"`
+	Email    string `json:"email"`
+	Password string `json:"password"`
 }
 
 // NavItem is a single entry inside a navigation group.

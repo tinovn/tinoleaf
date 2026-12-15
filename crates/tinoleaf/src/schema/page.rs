@@ -29,6 +29,18 @@ pub struct PanelInfo {
 pub struct Boot {
     pub schema: u32,
     pub panel: PanelInfo,
+    /// Public demo only: accounts shown on the login page, the first one filling the form.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub demo_logins: Vec<DemoLogin>,
+}
+
+/// One demo account on the login page of a public demo.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DemoLogin {
+    /// Who the account is, such as "Quản trị Shop".
+    pub label: String,
+    pub email: String,
+    pub password: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

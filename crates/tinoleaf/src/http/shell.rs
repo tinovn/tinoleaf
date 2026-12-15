@@ -17,6 +17,7 @@ pub(crate) async fn show<U: Authenticatable>(panel: Inject<Panel<U>>, request: R
     let boot = serde_json::to_string(&Boot {
         schema: crate::SCHEMA_VERSION,
         panel: panel.info(),
+        demo_logins: panel.demo_logins.clone(),
     })?;
     let lang = match panel.locale {
         Locale::Vi => "vi",

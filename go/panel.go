@@ -2,6 +2,8 @@ package tinoleaf
 
 import (
 	"go.laravel.com/auth"
+
+	"github.com/tinovn/tinoleaf/go/schema"
 )
 
 // Locale is the language of a panel's interface and messages.
@@ -32,6 +34,8 @@ type Panel[U auth.Authenticatable] struct {
 	runtime []resourceRuntime[U]
 
 	widgets []Widget[U]
+
+	demoLogins []schema.DemoLogin
 }
 
 // navEntry is a resource in menu order, or (resource nil) the start of a labelled group.
@@ -73,6 +77,13 @@ func (p *Panel[U]) Access(ability auth.Ability[U]) *Panel[U] { p.access = abilit
 // LoginGuard adds a check of the application's own sign-in rules (locked, banned, two-factor…): false
 // refuses the sign-in and every request of a session that already exists.
 func (p *Panel[U]) LoginGuard(guard func(user *U) bool) *Panel[U] { p.loginGuard = guard; return p }
+
+// DemoLogin lists an account on the login page of a public demo, the first one filling the form. The
+// password is sent to every visitor, so never call it on a real panel. At most five.
+func (p *Panel[U]) DemoLogin(label, email, password string) *Panel[U] {
+	p.demoLogins = append(p.demoLogins, schema.DemoLogin{Label: label, Email: email, Password: password})
+	return p
+}
 
 // NavigationGroup starts a labelled group of the menu; resources added after it belong to it.
 func (p *Panel[U]) NavigationGroup(label string) *Panel[U] {

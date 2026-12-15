@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use crate::resource::{Erased, ErasedResource, Resource};
-use crate::schema::{Brand, Locale, PanelInfo};
+use crate::schema::{Brand, DemoLogin, Locale, PanelInfo};
 use crate::widget::DashboardWidget;
 
 /// One admin area at `path`, for the app's user type `U`:
@@ -28,6 +28,7 @@ pub struct Panel<U> {
     pub(crate) login_guard: Option<fn(&U) -> bool>,
     pub(crate) groups: Vec<NavigationGroup<U>>,
     pub(crate) widgets: Vec<DashboardWidget<U>>,
+    pub(crate) demo_logins: Vec<DemoLogin>,
 }
 
 /// Resources under one menu heading; the first group may have none.
@@ -58,6 +59,7 @@ impl<U> Clone for Panel<U> {
             login_guard: self.login_guard,
             groups: self.groups.clone(),
             widgets: self.widgets.clone(),
+            demo_logins: self.demo_logins.clone(),
         }
     }
 }
@@ -79,6 +81,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             login_guard: None,
             groups: Vec::new(),
             widgets: Vec::new(),
+            demo_logins: Vec::new(),
         }
     }
 
@@ -138,6 +141,23 @@ impl<U: Send + Sync + 'static> Panel<U> {
     #[must_use]
     pub fn login_guard(mut self, guard: fn(&U) -> bool) -> Self {
         self.login_guard = Some(guard);
+        self
+    }
+
+    /// Public demo only: an account listed on the login page, the first one filling the form. The
+    /// password is sent to every visitor, so never call this on a real panel. At most five.
+    #[must_use]
+    pub fn demo_login(
+        mut self,
+        label: impl Into<String>,
+        email: impl Into<String>,
+        password: impl Into<String>,
+    ) -> Self {
+        self.demo_logins.push(DemoLogin {
+            label: label.into(),
+            email: email.into(),
+            password: password.into(),
+        });
         self
     }
 
