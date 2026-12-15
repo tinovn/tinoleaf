@@ -5,6 +5,7 @@ mod access;
 pub(crate) mod actions;
 mod auth;
 pub(crate) mod headers;
+mod infolist;
 pub(crate) mod options;
 pub(crate) mod records;
 pub(crate) mod rows;
@@ -38,6 +39,7 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, path
                 route.get("/_rows/{resource}", rows::show::<U>);
                 route.post("/_records/{resource}", records::create::<U>);
                 route.get("/_records/{resource}/{key}", records::show::<U>);
+                route.get("/_infolist/{resource}/{key}", infolist::show::<U>);
                 route.patch("/_records/{resource}/{key}", records::edit::<U>);
                 route.delete("/_records/{resource}/{key}", records::delete::<U>);
                 route.post("/_action/{resource}/{action}", actions::run::<U>);

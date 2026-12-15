@@ -27,6 +27,9 @@ type resourceRuntime[U auth.Authenticatable] interface {
 	titles(ctx context.Context, user *U, title column, keys []string) (map[string]schema.Scalar, error)
 	rows(r *web.Request, p *Panel[U], user *U) *web.Response
 	record(r *web.Request, p *Panel[U], user *U, key string) *web.Response
+	// infolistRecord answers GET _infolist: the declared entries of a record the user may view; 404 when
+	// the resource has no infolist.
+	infolistRecord(r *web.Request, p *Panel[U], user *U, key string) *web.Response
 	store(r *web.Request, p *Panel[U], user *U) *web.Response
 	update(r *web.Request, p *Panel[U], user *U, key string) *web.Response
 	destroy(r *web.Request, user *U, key string) *web.Response

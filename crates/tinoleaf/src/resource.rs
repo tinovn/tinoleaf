@@ -18,7 +18,7 @@ use crate::form::{Form, FormSpec};
 use crate::http::{actions, options, records, rows};
 use crate::infolist::{Infolist, InfolistSpec};
 use crate::panel::Panel;
-use crate::schema::{ActionResult, Choice, Icon, Locale, Record, ResourceMeta, RowCan, Saved};
+use crate::schema::{ActionResult, Choice, Icon, InfolistRecord, Locale, Record, ResourceMeta, RowCan, Saved};
 use crate::table::{Table, TableSpec};
 
 /// A model the panel lists, creates, edits and deletes.
@@ -104,6 +104,13 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     fn record<'a>(&'a self, panel: &'a Panel<U>, user: &'a U, key: &'a str) -> BoxFuture<'a, laravel::Result<Record>>;
     /// A record the user may view: what they may do with it, and its title for the edit page.
     fn viewable<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, laravel::Result<(RowCan, String)>>;
+    /// A record the user may view, as the declared infolist entries; `404` when the resource has no infolist.
+    fn infolist_record<'a>(
+        &'a self,
+        panel: &'a Panel<U>,
+        user: &'a U,
+        key: &'a str,
+    ) -> BoxFuture<'a, laravel::Result<InfolistRecord>>;
     fn store<'a>(
         &'a self,
         panel: &'a Panel<U>,
@@ -221,6 +228,22 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         Box::pin(async move {
             let (model, can) = records::viewable::<R>(user, key).await?;
             Ok((can, records::title::<R>(&model)?))
+        })
+    }
+
+    fn infolist_record<'a>(
+        &'a self,
+        panel: &'a Panel<R::User>,
+        user: &'a R::User,
+        key: &'a str,
+    ) -> BoxFuture<'a, laravel::Result<InfolistRecord>> {
+        Box::pin(async move {
+            // No infolist, no view page: answer like an unknown route, before touching the record.
+            if self.infolist().is_empty() {
+                return Err(laravel::abort_with(404, "Not Found"));
+            }
+            let (model, can) = records::viewable::<R>(user, key).await?;
+            crate::infolist::project_record::<R>(panel, user, &model, can).await
         })
     }
 

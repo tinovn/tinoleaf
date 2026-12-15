@@ -94,6 +94,30 @@ pub(crate) async fn show<U: Authenticatable>(
                 )
             }
         }
+        [slug, key] => {
+            // `{slug}/{key}`: the view page, only for a resource that declares an infolist.
+            let resource = panel.find_resource(slug).ok_or_else(not_found)?;
+            let infolist = resource.infolist();
+            if infolist.is_empty() {
+                return Err(not_found());
+            }
+            let (row, title) = resource.viewable(&user, key).await?;
+            let can = Can {
+                create: false,
+                update: row.update,
+                delete: row.delete,
+            };
+            return Ok(Json(crate::infolist::view_page(
+                panel.info(),
+                navigation(&panel, &user).await?,
+                resource.meta(),
+                (*key).to_owned(),
+                title,
+                can,
+                infolist.schema,
+                Vec::new(),
+            )));
+        }
         [slug, key, "edit"] => {
             let resource = panel.find_resource(slug).ok_or_else(not_found)?;
             let (row, title) = resource.viewable(&user, key).await?;

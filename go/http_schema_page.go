@@ -65,6 +65,24 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 				Resource: m.schemaMeta(), Can: schema.Can{Create: true}}
 			page.Form = &form
 		}
+	case len(segments) == 2:
+		// {slug}/{key}: the view page, only for a resource that declares an infolist.
+		res := p.findResource(segments[0])
+		if res == nil {
+			return web.Fail(errNotFound)
+		}
+		m := res.meta()
+		infolist := m.infolistSchema()
+		if infolist == nil {
+			return web.Fail(errNotFound)
+		}
+		can, title, err := res.viewable(r, user, segments[1])
+		if err != nil {
+			return web.Fail(err)
+		}
+		page.Page = schema.PageMeta{Kind: schema.PageKindView, Title: title, Resource: m.schemaMeta(),
+			RecordKey: segments[1], Can: schema.Can{Update: can.Update && m.updates, Delete: can.Delete}}
+		page.Infolist = infolist
 	case len(segments) == 3 && segments[2] == "edit":
 		res := p.findResource(segments[0])
 		if res == nil {
@@ -176,6 +194,12 @@ func (p *Panel[U]) storeIn(r *web.Request) *web.Response {
 func (p *Panel[U]) recordOf(r *web.Request) *web.Response {
 	return p.withResource(r, func(res resourceRuntime[U], user *U) *web.Response {
 		return res.record(r, p, user, r.PathValue("key"))
+	})
+}
+
+func (p *Panel[U]) infolistOf(r *web.Request) *web.Response {
+	return p.withResource(r, func(res resourceRuntime[U], user *U) *web.Response {
+		return res.infolistRecord(r, p, user, r.PathValue("key"))
 	})
 }
 

@@ -202,6 +202,17 @@ impl Resource for ProductResource {
             .field(MoneyInput::make(Product::price).label("Giá"))
             .field(Toggle::make(Product::visible).label("Hiện"))
     }
+    fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
+        infolist
+            .entry(TextEntry::make(Product::name).label("Tên sản phẩm"))
+            .entry(
+                TextEntry::make(Product::category_id)
+                    .relationship(Category::name)
+                    .label("Danh mục"),
+            )
+            .entry(MoneyEntry::make(Product::price).label("Giá"))
+            .entry(BooleanEntry::make(Product::visible).label("Hiện"))
+    }
     fn query(user: &User) -> Builder<Product> {
         match is_staff(user) {
             true => Product::query().filter(Product::owner_id.eq(user.id)),
