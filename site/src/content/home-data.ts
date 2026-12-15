@@ -2,7 +2,8 @@
 // Vietnamese strings match the approved site v2 design; English mirrors Tinoleaf's concise technical tone.
 import type { Lang } from "../i18n";
 import { highlightLines, shortSnippetFile, type HighlightedLine } from "../lib/code-highlight";
-import { DOCS, goSnippet, snippet, type DocSlug } from "./docs-data";
+import { DOC_PAGES_PER_EDITION } from "../lib/install-commands";
+import { SNIPPETS } from "./snippets.gen";
 
 export interface HomeTocItem {
   id: string;
@@ -21,7 +22,7 @@ export interface HomeCodeSample {
 
 export interface HomeCodePair {
   id: string;
-  docSlug: DocSlug;
+  docSlug: string;
   title: string;
   body: string;
   link: string;
@@ -58,38 +59,50 @@ export interface HomeFaqItem {
   a: string;
 }
 
-function buildSample(raw: { file: string; code: string }, maxLines: number): HomeCodeSample {
+function snippet(id: string): { file: string; code: string } {
+  const found = SNIPPETS[id];
+  if (!found) throw new Error(`no docs:start ${id} in examples/shop`);
+  return { file: `examples/shop/${found.file}`, code: found.code };
+}
+
+function goSnippet(id: string): { file: string; code: string } {
+  const found = SNIPPETS[`go:${id}`];
+  if (!found) throw new Error(`no docs:start ${id} in go/examples/shop`);
+  return { file: `go/examples/shop/${found.file}`, code: found.code };
+}
+
+function buildSample(raw: { file: string; code: string }, maxLines: number, lang: "rust" | "go" = "rust"): HomeCodeSample {
   return {
     file: shortSnippetFile(raw.file),
-    lines: highlightLines(raw.code, maxLines),
+    lines: highlightLines(raw.code, maxLines, lang),
   };
 }
 
 // All six code pairs extracted via snippet()/goSnippet() so extract-snippets.mjs validates every marker.
 const PAIR_CODE = {
   panel: {
-    rust: buildSample(snippet("panel"), 16),
-    go: buildSample(goSnippet("panel"), 18),
+    rust: buildSample(snippet("panel"), 16, "rust"),
+    go: buildSample(goSnippet("panel"), 18, "go"),
   },
   table: {
-    rust: buildSample(snippet("product-table"), 30),
-    go: buildSample(goSnippet("product-table"), 30),
+    rust: buildSample(snippet("product-table"), 30, "rust"),
+    go: buildSample(goSnippet("product-table"), 30, "go"),
   },
   form: {
-    rust: buildSample(snippet("product-form"), 26),
-    go: buildSample(goSnippet("product-form"), 27),
+    rust: buildSample(snippet("product-form"), 26, "rust"),
+    go: buildSample(goSnippet("product-form"), 27, "go"),
   },
   policy: {
-    rust: buildSample(snippet("product-policy"), 24),
-    go: buildSample(goSnippet("product-policy"), 14),
+    rust: buildSample(snippet("product-policy"), 24, "rust"),
+    go: buildSample(goSnippet("product-policy"), 14, "go"),
   },
   dash: {
-    rust: buildSample(snippet("dashboard-widgets"), 25),
-    go: buildSample(goSnippet("dashboard-widgets"), 17),
+    rust: buildSample(snippet("dashboard-widgets"), 25, "rust"),
+    go: buildSample(goSnippet("dashboard-widgets"), 17, "go"),
   },
   test: {
-    rust: buildSample(snippet("products-test"), 26),
-    go: buildSample(goSnippet("products-test"), 26),
+    rust: buildSample(snippet("products-test"), 26, "rust"),
+    go: buildSample(goSnippet("products-test"), 26, "go"),
   },
 } as const;
 
@@ -107,7 +120,7 @@ const COL_MATCHERS = [
   { key: /Product::is_visible|p\.IsVisible/, align: "center" as const, mono: false },
 ];
 
-const DOC_COUNT = String(DOCS.length);
+const DOC_COUNT = String(DOC_PAGES_PER_EDITION);
 
 export interface HomeContent {
   heroTitle: string;
@@ -304,7 +317,7 @@ const vi: HomeContent = {
     },
     {
       id: "kiem-thu",
-      docSlug: "quickstart",
+      docSlug: "getting-started/quickstart",
       title: "Test cả panel như mọi route.",
       body: "Gọi API của panel trong test của framework: tìm theo SKU, lọc theo danh mục, SKU trùng bị từ chối với lỗi rõ ràng.",
       link: "Bắt đầu nhanh",
@@ -389,7 +402,7 @@ const vi: HomeContent = {
     {
       id: "faq-diff",
       q: "Bản Rust và bản Go khác nhau thế nào?",
-      a: "Cùng giao diện, cùng schema JSON. Chỉ khác cách viết theo từng ngôn ngữ; trang Cài đặt có mục riêng về những chỗ khác của bản Go.",
+      a: "Cùng giao diện, cùng schema JSON. Chỉ khác cách viết theo từng ngôn ngữ; tài liệu có hai bản riêng cho Rust và Go để tra cứu trực tiếp.",
     },
     {
       id: "faq-existing",
@@ -404,7 +417,7 @@ const vi: HomeContent = {
     {
       id: "faq-source",
       q: "Mã nguồn đã công khai chưa?",
-      a: "Chưa. Tinoleaf 0.1.0 là bản đầu tiên, giấy phép MIT. Kho mã nguồn sẽ mở sau.",
+      a: "Rồi. Mã nguồn cả hai bản Rust và Go đã mở công khai theo giấy phép MIT tại github.com/tinovn/tinoleaf.",
     },
     {
       id: "faq-demo",
@@ -567,7 +580,7 @@ const en: HomeContent = {
     },
     {
       id: "kiem-thu",
-      docSlug: "quickstart",
+      docSlug: "getting-started/quickstart",
       title: "Test the panel like any route.",
       body: "Call panel endpoints inside your framework tests: search by SKU, filter by category and verify duplicate SKUs are rejected cleanly.",
       link: "Quickstart",
@@ -652,7 +665,7 @@ const en: HomeContent = {
     {
       id: "faq-diff",
       q: "How do the Rust and Go versions differ?",
-      a: "Same interface, same JSON schema. Only the language syntax differs; the Installation page lists the Go-specific differences.",
+      a: "Same interface, same JSON schema. Only the language syntax differs; the documentation provides dedicated Rust and Go editions.",
     },
     {
       id: "faq-existing",
@@ -667,7 +680,7 @@ const en: HomeContent = {
     {
       id: "faq-source",
       q: "Is the source code public yet?",
-      a: "Not yet. Tinoleaf 0.1.0 is the first release under the MIT license. The repository will open later.",
+      a: "Yes. Both the Rust and Go editions are open source under the MIT license at github.com/tinovn/tinoleaf.",
     },
     {
       id: "faq-demo",

@@ -1,4 +1,4 @@
-// Shared site chrome, Docs frame, 404, and SEO metadata text in Vietnamese and English.
+// Shared site chrome, Docs frame, search dialog, 404, and SEO metadata text in Vietnamese and English.
 import type { Lang } from "../i18n";
 
 export const DEMO_RUST_URL = "/rust/admin";
@@ -8,7 +8,7 @@ export const DEMO_PASSWORD = "tinoleaf-demo-2026";
 
 const vi = {
   // Announcement bar & Header
-  previewNotice: "Tinoleaf 0.1.0 là bản đầu tiên. Kho mã nguồn chưa công khai.",
+  previewNotice: "Tinoleaf 0.1.0 đã mở công khai mã nguồn theo giấy phép MIT trên GitHub.",
   announcementLink: "Đọc hướng dẫn cài",
   navMain: "Chính",
   navFeatures: "Tính năng",
@@ -18,6 +18,7 @@ const vi = {
   navQuick: "Bắt đầu nhanh",
   start: "Bắt đầu",
   langGroup: "Ngôn ngữ",
+  githubAria: "Kho mã nguồn Tinoleaf trên GitHub",
   themeToLight: "Chuyển sang giao diện sáng",
   themeToDark: "Chuyển sang giao diện tối",
   // Footer
@@ -31,6 +32,8 @@ const vi = {
   footerShopRust: "Shop bản Rust",
   footerShopGo: "Shop bản Go",
   footerProject: "Dự án",
+  footerGithub: "GitHub",
+  footerLlms: "llms.txt",
   footerLicense: "Giấy phép MIT",
   by: "Tino Group",
   copyright: "© 2026 Tino Group",
@@ -42,6 +45,26 @@ const vi = {
   notFoundText: "Đường dẫn bạn mở không có trên site Tinoleaf.",
   notFoundMetaTitle: "Không tìm thấy trang — Tinoleaf",
   backHome: "Về trang chủ",
+  // Docs sidebar, pickers, actions & search
+  editionLabel: "Bản",
+  editionRustSub: "Laravel for Rust",
+  editionGoSub: "Laravel Go",
+  versionLabel: "Phiên bản",
+  copyMarkdown: "Chép Markdown",
+  copiedMarkdown: "Đã chép nội dung Markdown",
+  copyMarkdownFailed: "Không chép được nội dung Markdown",
+  openMarkdown: "Mở Markdown",
+  searchTrigger: "Tìm trong tài liệu",
+  searchPlaceholder: "Tìm tiêu đề, mục hoặc nội dung (hỗ trợ gõ không dấu)...",
+  searchEmpty: "Không tìm thấy trang phù hợp.",
+  searchLoading: "Đang tải chỉ mục tìm kiếm...",
+  searchClose: "Đóng hộp tìm kiếm",
+  searchResultsAria: "Kết quả tìm kiếm tài liệu",
+  searchHintNavigate: "Di chuyển",
+  searchHintOpen: "Mở trang",
+  searchHintClose: "Đóng",
+  mobileMenuOpen: "Mục lục tài liệu",
+  mobileMenuClose: "Đóng mục lục",
   // Docs & shared blocks
   codeExpand: "Xem hết mã",
   codeCollapse: "Thu gọn",
@@ -57,8 +80,8 @@ const vi = {
   docsNav: "Mục lục tài liệu",
   docsPick: "Trang tài liệu",
   onThisPage: "Trên trang này",
-  prev: "Trước",
-  next: "Tiếp",
+  prev: "Trang trước",
+  next: "Trang tiếp",
   copyCode: "Sao chép mã",
   stackGroup: "Ngôn ngữ máy chủ",
   previewLabel: "Xem trước",
@@ -69,10 +92,10 @@ const vi = {
   deleteText: "Bánh kem dâu 20 cm sẽ bị xoá khỏi cửa hàng, không hoàn tác được.",
 };
 
-type SiteText = { [K in keyof typeof vi]: (typeof vi)[K] };
+export type SiteText = { [K in keyof typeof vi]: (typeof vi)[K] };
 
 const en: SiteText = {
-  previewNotice: "Tinoleaf 0.1.0 is the first release. The source repository is not public yet.",
+  previewNotice: "Tinoleaf 0.1.0 is now open source under the MIT license on GitHub.",
   announcementLink: "Read the installation guide",
   navMain: "Primary",
   navFeatures: "Features",
@@ -82,6 +105,7 @@ const en: SiteText = {
   navQuick: "Quickstart",
   start: "Get started",
   langGroup: "Language",
+  githubAria: "Tinoleaf source repository on GitHub",
   themeToLight: "Switch to light theme",
   themeToDark: "Switch to dark theme",
   footerTagline: "Admin panels for Laravel for Rust and Laravel Go.",
@@ -94,6 +118,8 @@ const en: SiteText = {
   footerShopRust: "Shop (Rust)",
   footerShopGo: "Shop (Go)",
   footerProject: "Project",
+  footerGithub: "GitHub",
+  footerLlms: "llms.txt",
   footerLicense: "MIT License",
   by: "Tino Group",
   copyright: "© 2026 Tino Group",
@@ -104,6 +130,25 @@ const en: SiteText = {
   notFoundText: "The path you opened does not exist on the Tinoleaf site.",
   notFoundMetaTitle: "Page not found — Tinoleaf",
   backHome: "Back to home",
+  editionLabel: "Edition",
+  editionRustSub: "Laravel for Rust",
+  editionGoSub: "Laravel Go",
+  versionLabel: "Version",
+  copyMarkdown: "Copy Markdown",
+  copiedMarkdown: "Markdown copied to clipboard",
+  copyMarkdownFailed: "Could not copy Markdown",
+  openMarkdown: "Open Markdown",
+  searchTrigger: "Search the docs",
+  searchPlaceholder: "Search titles, headings, or content...",
+  searchEmpty: "No matching documentation pages found.",
+  searchLoading: "Loading search index...",
+  searchClose: "Close search dialog",
+  searchResultsAria: "Documentation search results",
+  searchHintNavigate: "Navigate",
+  searchHintOpen: "Open page",
+  searchHintClose: "Close",
+  mobileMenuOpen: "Documentation menu",
+  mobileMenuClose: "Close menu",
   codeExpand: "Show full code",
   codeCollapse: "Collapse",
   codeLines: "lines",

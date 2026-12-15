@@ -14,7 +14,7 @@ Tinoleaf is an admin panel for [Laravel for Rust](https://laravel.com/rust). You
 
 ## Status
 
-Version `0.1.0`. This repository is private and the crates are not published on crates.io.
+Version `0.1.0`. The source repository is public under the MIT license; the Rust crates are installed via git and are not published on crates.io yet.
 
 The Laravel Go version (`go/`, module `github.com/tinovn/tinoleaf/go`, tag `go/v0.1.0`) has the same scope as `0.1.0`: same schema v1, same HTTP contract, the same embedded renderer, and the renderer's end-to-end suite passes unchanged against its Shop example. See [`go/README.md`](go/README.md).
 
@@ -191,14 +191,14 @@ The following items are outside `0.1.0`:
 
 - **Databases and search:** PostgreSQL support (accent-insensitive search via `unaccent` and CI test matrix) followed by MySQL; sorting and searching across relationship columns; auxiliary search columns and global search; `simple_paginate`.
 - **Tables, forms, and widgets:** chart widgets (`ChartWidget`) and widget query caching; custom actions (with and without modal forms); aggregate columns over relationships and computed columns; multi-select inputs, file uploads, and CSV export; read-only record view page and settings page.
-- **Framework, Go implementation, and release:** upgrading to `laravel-rust` 0.4; the Go version's PostgreSQL/MySQL matrix, chart widgets and custom actions together with Rust 0.2.0; opening this repository publicly and publishing the crates on crates.io after the pre-public gate.
+- **Framework, Go implementation, and release:** upgrading to `laravel-rust` 0.4; the Go version's PostgreSQL/MySQL matrix, chart widgets and custom actions together with Rust 0.2.0; publishing the Rust crates on crates.io.
 
 ## Tiếng Việt
 
 Tinoleaf là khu quản trị cho [Laravel for Rust](https://laravel.com/rust), nơi lập trình viên khai báo tài nguyên, bảng dữ liệu, biểu mẫu và ô thống kê bằng mã Rust có kiểm tra kiểu.
 Máy chủ trả về lược đồ JSON v1 kèm đúng phần dữ liệu mà chính sách phân quyền cho phép; bộ hiển thị React nhúng sẵn trong tệp thực thi vẽ giao diện theo Tino Design System v2.
 Điểm cốt lõi: ưu tiên tiếng Việt (có sẵn tiếng Anh), tiền VND, tìm không dấu trên SQLite, kiểm tra cấu hình ngay khi khởi động (`Panel::check`), lệnh sinh mã mặc định từ chối mọi quyền, và lược đồ v1 trung lập ngôn ngữ: bản Laravel Go (`go/`, tag `go/v0.1.0`) dùng chung bộ hiển thị và hợp đồng HTTP.
-Trạng thái hiện tại: phiên bản `0.1.0`, kho mã nguồn riêng tư, chưa phát hành trên crates.io.
+Trạng thái hiện tại: phiên bản `0.1.0`, mã nguồn mở theo giấy phép MIT trên GitHub, hai crate Rust cài qua git và chưa phát hành trên crates.io.
 
 Năm bước bắt đầu:
 1. Thêm `tinoleaf` và `tinoleaf-react` làm phụ thuộc git (thẻ `v0.1.0`) trong `Cargo.toml`; ứng dụng tự chọn tính năng trình điều khiển cơ sở dữ liệu trên `laravel-rust`.
