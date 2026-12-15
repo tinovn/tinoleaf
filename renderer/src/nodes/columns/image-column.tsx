@@ -3,8 +3,8 @@
 import { Image } from "lucide-react";
 import { useState } from "react";
 import { cx } from "../../tino-ui";
+import { isSafeSameOriginUrl } from "../../router";
 import type { ImageColumn as ImageColumnNode } from "../../schema";
-import { isSafeSameOriginUrl } from "../fields/file-upload-field";
 import type { CellProps } from "./cell-props";
 
 export function ImageColumn({ column, row }: CellProps<ImageColumnNode>) {

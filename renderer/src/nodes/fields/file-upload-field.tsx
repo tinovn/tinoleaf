@@ -9,6 +9,7 @@ import { isApiError } from "../../api/errors";
 import { useApi } from "../../api/queries";
 import { formatNumber } from "../../format";
 import { retryAfterText } from "../../i18n";
+import { isSafeSameOriginUrl } from "../../router";
 import type { FileItem, FileUploadField as FileUploadFieldNode, Locale } from "../../schema";
 import { controlProps, type FieldProps } from "./field-props";
 import { FieldShell } from "./field-shell";
@@ -20,11 +21,6 @@ interface UploadTask {
   name: string;
   size: number;
   status: "uploading" | "error";
-}
-
-/** Ensures a URL is strictly same-origin relative (`/...`, never `//...` or external scheme) to preserve CSP `img-src 'self'`. */
-export function isSafeSameOriginUrl(url: string | undefined): url is string {
-  return typeof url === "string" && url.startsWith("/") && !url.startsWith("//");
 }
 
 function isImagePreview(item: FileItem, fieldImage?: boolean): boolean {

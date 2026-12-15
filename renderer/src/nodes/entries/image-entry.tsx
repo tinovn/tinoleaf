@@ -4,9 +4,8 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button, Dialog, cx, FOCUS_RING } from "../../tino-ui";
-import { normalizeBase, segment } from "../../router";
+import { isSafeSameOriginUrl, normalizeBase, segment } from "../../router";
 import type { ImageEntry } from "../../schema";
-import { isSafeSameOriginUrl } from "../fields/file-upload-field";
 import { EmptyValue, type EntryContext, type EntryProps, type EntryValue } from "./entry-props";
 
 export function buildInfolistFileUrl(
