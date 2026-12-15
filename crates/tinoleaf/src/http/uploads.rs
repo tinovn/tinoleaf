@@ -102,10 +102,13 @@ fn owned(upload: &UploadSpec, slug: &str, field: &str, path: &str) -> bool {
     else {
         return false;
     };
-    let Some((stem, _)) = name.split_once('.') else {
+    let Some((stem, ext)) = name.split_once('.') else {
         return false;
     };
-    stem.len() == 40 && stem.chars().all(|c| c.is_ascii_alphanumeric()) && mime_of(name).is_some()
+    stem.len() == 40
+        && stem.chars().all(|c| c.is_ascii_alphanumeric())
+        && ext.chars().all(|c| c.is_ascii_alphanumeric())
+        && mime_of(name).is_some()
 }
 
 fn disk_of(field: &FieldSpec) -> laravel::Result<Disk> {

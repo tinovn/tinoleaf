@@ -408,23 +408,28 @@ async fn files_follow_the_record_policy(app: Application) {
         .assert_status(401);
 
     // A path the app or an import wrote is never sent, even on the record.
-    create!(Album {
-        title: "Lạ".to_owned(),
-        cover: Some("tinoleaf/albums/cover/../../../.env".to_owned()),
-        scans: Json(Vec::new()),
-        owner_id: owner.id,
-    })
-    .await
-    .unwrap();
-    let odd = Album::query()
-        .filter(Album::title.eq("Lạ"))
-        .first()
-        .await
+    laravel::storage::disk("local")
         .unwrap()
-        .unwrap();
-    get(&app, &owner, &format!("/admin/_files/albums/{}/cover", odd.id))
+        .put("tinoleaf/x.png", png(1, 1))
         .await
-        .assert_status(404);
+        .unwrap();
+    let stem = "A".repeat(40);
+    for odd in [
+        "tinoleaf/albums/cover/../../../.env".to_owned(),
+        format!("tinoleaf/albums/cover/{stem}.png/../../x.png"),
+    ] {
+        let album = create!(Album {
+            title: "Lạ".to_owned(),
+            cover: Some(odd.clone()),
+            scans: Json(Vec::new()),
+            owner_id: owner.id,
+        })
+        .await
+        .unwrap();
+        get(&app, &owner, &format!("/admin/_files/albums/{}/cover", album.id))
+            .await
+            .assert_status(404);
+    }
 
     // Uploading needs create, or update of the named record.
     stage(&app, &viewer, "/admin/_uploads/albums/cover", png(1, 1), "a.png")
