@@ -13,9 +13,7 @@ import (
 // RelationOf is a related-records manager declared on Resource[M, U].Relations and rendered below
 // the resource's edit and view pages. Build one with NewHasMany or NewBelongsToMany.
 //
-// Only static configuration and schema emission live here; HTTP endpoints and runtime scoping
-// (intersecting ChildResource.Query(user) with the parent relation) are wired separately on top
-// of compiledRelationManager.
+// The HTTP side (_relations, ChildResource.Query(user) narrowed to the parent) is in http_relations.go.
 type RelationOf[M any, U auth.Authenticatable] interface {
 	compileRelation(parentWhere string) (*compiledRelationManager, error)
 	relationMarker(M, U)
@@ -33,9 +31,11 @@ type compiledRelationManager struct {
 	childSlug    string
 	childModel   reflect.Type
 	childMeta    schema.ResourceMeta
-	foreignKey   *column // non-nil for has_many
-	relationName string  // non-empty for belongs_to_many
-	titleColumn  *column // non-nil for belongs_to_many
+	foreignKey   *column   // non-nil for has_many
+	relationName string    // non-empty for belongs_to_many
+	joinIndex    []int     // belongs_to_many: the relationship field of the parent model
+	target       modelInfo // belongs_to_many: the child model, whose keys the parent's field holds
+	titleColumn  *column   // non-nil for belongs_to_many
 	table        *compiledTable
 	form         *compiledForm // optional, has_many only
 }
@@ -279,6 +279,14 @@ func (r *BelongsToManyRelation[M, C, U]) compileRelation(parentWhere string) (*c
 	if err != nil {
 		return nil, fmt.Errorf("%s title column: %w", where, err)
 	}
+	target, err := modelInfoOf(reflect.TypeFor[C]())
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", where, err)
+	}
+	joinIndex, err := resolver{proto: reflect.ValueOf(new(M)), where: where}.joinField(r.relation, r.name, &compiledRelation{target: target})
+	if err != nil {
+		return nil, err
+	}
 
 	childResolver := resolver{proto: protoVal, where: where + " table"}
 	table, err := resolveRelationTable(where, r.child, proto, r.tableFn, childResolver)
@@ -305,6 +313,8 @@ func (r *BelongsToManyRelation[M, C, U]) compileRelation(parentWhere string) (*c
 		childModel:   reflect.TypeFor[C](),
 		childMeta:    relationChildMeta(r.child),
 		relationName: r.relation,
+		joinIndex:    joinIndex,
+		target:       target,
 		titleColumn:  &titleCol,
 		table:        table,
 	}, nil

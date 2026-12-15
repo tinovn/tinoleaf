@@ -45,6 +45,11 @@ type resourceRuntime[U auth.Authenticatable] interface {
 	choices(r *web.Request, user *U, title column, q string) ([]schema.Choice, error)
 	// globalSearch answers one resource's part of GET _search: its records matching q, as hits.
 	globalSearch(r *web.Request, path string, user *U, q string) ([]schema.GlobalSearchHit, error)
+	// relation answers one _relations request on the relation name of record key: the parent's checks,
+	// then relationChild of the child resource.
+	relation(r *web.Request, p *Panel[U], user *U, key, name string, op relationOp) *web.Response
+	// relationChild answers the child side of a _relations request once the parent passed its checks.
+	relationChild(r *web.Request, p *Panel[U], user *U, rel *compiledRelationManager, op relationOp) *web.Response
 }
 
 // resourceMeta is what the panel knows of a resource without its model type.

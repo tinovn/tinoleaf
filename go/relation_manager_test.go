@@ -31,9 +31,10 @@ type relOrder struct {
 }
 
 type relProduct struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
-	SKU  string `json:"sku"`
+	ID   int64    `json:"id"`
+	Name string   `json:"name"`
+	SKU  string   `json:"sku"`
+	Tags []relTag `json:"tags,omitzero" model:"belongs_to_many"`
 }
 
 type relTag struct {

@@ -54,6 +54,16 @@ func (p *Panel[U]) register(app *laravel.Registrar) error {
 						data.Get("/_options/{resource}/{name}", p.optionsOf).Name(name + "options")
 						data.Get("/_widgets/{id}", p.widgetData).Name(name + "widgets")
 						data.Get("/_search", p.globalSearch).Name(name + "search")
+						// On a child's route the child's key is {key}, as on its own _records route, so an Ignore(key)
+						// rule of the child's input leaves the child itself out.
+						relations := "/_relations/{resource}/{parent}/{relation}"
+						data.Get(relations+"/_rows", p.relationOn("rows")).Name(name + "relations.rows")
+						data.Post(relations+"/_records", p.relationOn("create")).Name(name + "relations.store")
+						data.Patch(relations+"/_records/{key}", p.relationOn("update")).Name(name + "relations.update")
+						data.Delete(relations+"/_records/{key}", p.relationOn("delete")).Name(name + "relations.destroy")
+						data.Get(relations+"/_attach-options", p.relationOn("attach-options")).Name(name + "relations.attach-options")
+						data.Post(relations+"/_attach", p.relationOn("attach")).Name(name + "relations.attach")
+						data.Post(relations+"/_detach", p.relationOn("detach")).Name(name + "relations.detach")
 					})
 				})
 			})

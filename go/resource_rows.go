@@ -36,8 +36,12 @@ func (c *compiledResource[M, U]) rows(r *web.Request, p *Panel[U], user *U) *web
 	if ok, err := c.canViewAny(r, user); err != nil || !ok {
 		return web.Fail(forbiddenOr(err))
 	}
+	return c.rowsIn(r, p, user, c.m.table, nil)
+}
+
+// rowsIn answers a page of the rows of table, narrowed by narrow when given (a relation's children).
+func (c *compiledResource[M, U]) rowsIn(r *web.Request, p *Panel[U], user *U, table *compiledTable, narrow func(*model.Builder[M]) *model.Builder[M]) *web.Response {
 	params := r.URL.Query()
-	table := c.m.table
 	qualified := func(col column) string { return c.m.model.Table + "." + col.Name }
 	var invalid validation.Errors
 	// Soft deletes: blank or "without" hides the trash, "with" shows it too, "only" shows only it.
@@ -52,6 +56,9 @@ func (c *compiledResource[M, U]) rows(r *web.Request, p *Panel[U], user *U) *web
 	default:
 		invalid.Add("trashed", textUnknownTrashed.in(p.locale))
 		builder = c.query(r, user, scopeLive)
+	}
+	if narrow != nil {
+		builder = narrow(builder)
 	}
 
 	q := params.Get("q")

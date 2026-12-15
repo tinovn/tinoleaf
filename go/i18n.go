@@ -62,6 +62,22 @@ func (t text) in(locale Locale) string {
 	return texts[t][0]
 }
 
+// attachedTitle is the title after attaching a record to a relation: "Đã thêm nhãn".
+func attachedTitle(locale Locale, singular string) string {
+	if locale == En {
+		return "Attached " + singular
+	}
+	return "Đã thêm " + singular
+}
+
+// detachedTitle is the title after detaching records from a relation: "Đã gỡ 2 nhãn".
+func detachedTitle(locale Locale, count int, singular string) string {
+	if locale == En {
+		return fmt.Sprintf("Detached %d %s", count, singular)
+	}
+	return fmt.Sprintf("Đã gỡ %d %s", count, singular)
+}
+
 // deletedTitle is the title of a bulk delete: "Đã xoá 10 bản ghi", or "Đã xoá 8 trong 10 bản ghi" when some
 // were skipped.
 func deletedTitle(locale Locale, deleted, selected int) string {
