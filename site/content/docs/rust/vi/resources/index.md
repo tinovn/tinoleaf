@@ -1,0 +1,69 @@
+---
+title: Resource
+navTitle: Tổng quan
+sectionTitle: Resource
+description: Một resource biến một model thành trang danh sách, form tạo mới và form chỉnh sửa, được canh giữ ở mọi lần đọc và ghi bởi phạm vi dòng cùng năm quyền bắt buộc.
+order: 30
+---
+
+Một resource nối một model của ứng dụng với khu quản trị. Thay vì tự viết controller, route, bộ tuần tự hoá JSON và giao diện React, bạn cài đặt trait `Resource` một lần: Tinoleaf tự phục vụ các endpoint danh sách, tạo, sửa, xoá, xoá hàng loạt, tra cứu lựa chọn quan hệ và vẽ giao diện theo Tino Design System v2.
+
+## Một resource trong một khối {#mot-resource-trong-mot-khoi}
+
+Dưới đây là trọn bộ `ProductResource` trong `examples/shop`, gồm bảng danh sách, form hai khối, truy vấn phạm vi dòng, năm hàm kiểm quyền và ba thao tác ghi CSDL:
+
+{{snippet:product-resource}}
+
+## Model và cột có kiểm tra kiểu {#model-va-cot-co-kieu}
+
+Mọi builder bên trong resource đều gắn chặt với kiểu `Self::Model`:
+
+- `Table<Product>` và `Form<Product>` chỉ nhận cột thuộc `Product`, ví dụ `TextColumn::make(Product::name)` hoặc `MoneyInput::make(Product::price)`.
+- Các ràng buộc kiểu giá trị (`TextValue`, `NumberValue`, `IntegerValue`, `BoolValue`, `TemporalValue`) đảm bảo loại cột và ô nhập khớp kiểu Rust của trường—đặt `MoneyColumn` lên cột `String` hay `Toggle` lên cột `i64` sẽ báo lỗi ngay khi chạy `cargo build`.
+- Liên kết `belongs_to` như `.relationship(Category::name)` lấy tiêu đề và danh sách lựa chọn qua chính resource của model đích (`CategoryResource`), được `Panel::check` kiểm chứng lúc khởi động.
+
+## Trang nào sinh ra từ đâu {#trang-nao-sinh-ra-tu-dau}
+
+Khi đăng ký `.resource::<ProductResource>()` vào panel ở đường dẫn `/admin`, Tinoleaf tạo ba màn hình giao diện cùng nhóm endpoint JSON tương ứng:
+
+| Màn hình | Đường dẫn trình duyệt | Khai báo nguồn | Endpoint JSON phía sau |
+| --- | --- | --- | --- |
+| Trang danh sách | `/admin/products` | `Resource::table` | `GET _schema?page=products`, `GET _rows/products`, `POST _action/products/bulk_delete` |
+| Trang tạo mới | `/admin/products/create` | `Resource::form` + `CreateInput` + `create` | `GET _schema?page=products/create`, `GET _options/products/{field}`, `POST _records/products` |
+| Trang chỉnh sửa | `/admin/products/{key}/edit` | `Resource::form` + `UpdateInput` + `update` / `delete` | `GET _schema?page=products/{key}/edit`, `GET _records/products/{key}`, `PATCH` / `DELETE _records/products/{key}` |
+
+> [!NOTE]
+> Bản `0.1.0` chưa có trang xem chi tiết chỉ đọc riêng biệt; bấm thao tác sửa trên dòng sẽ mở trang chỉnh sửa, còn trang chỉ xem bản ghi nằm trong lộ trình bản tiếp theo.
+
+## Được canh giữ ở mọi lần đọc và ghi {#duoc-canh-giu-moi-lan-doc-ghi}
+
+Không một endpoint nào tin vào nút bấm trên trình duyệt:
+
+1. **Giới hạn phạm vi dòng (`query(user)`):** danh sách, đọc theo khoá, xoá hàng loạt, widget bảng, tiêu đề quan hệ và tìm kiếm `_options` đều chỉ lấy dữ liệu qua `R::query(user)`. Bản ghi nằm ngoài phạm vi trả `404`.
+2. **Năm quyền bắt buộc:** `can_view_any`, `can_view`, `can_create`, `can_update` và `can_delete` không có cài đặt mặc định. Policy do lệnh sinh mã tạo luôn trả `false` cho đến khi bạn mở quyền, và quyền luôn được kiểm tra trước khi kiểm dữ liệu (`403` trước `422`).
+3. **Struct input có kiểu và quay lui giao dịch:** dữ liệu ghi chỉ đi qua `CreateInput` hoặc `UpdateInput` (chống gán hàng loạt), kiểm tra khoá ngoại phải nằm trong danh sách người dùng được xem ở resource đích, và tự quay lui transaction với mã `403` nếu bản ghi sau khi ghi rơi ra ngoài `R::query(user)`.
+
+## Danh sách hướng dẫn {#danh-sach-huong-dan}
+
+:::cards
+- resources/creating-resources | Tạo resource | Sinh mã bằng `make:tinoleaf-resource --generate`, lọc trường nhạy cảm và đăng ký vào `Panel`.
+- resources/list-page | Trang danh sách | Chiếu cột, tải tiêu đề quan hệ, sắp xếp, phân trang và trạng thái rỗng.
+- resources/create-and-edit-pages | Trang tạo và sửa | `CreateInput`, sửa một phần bằng `Sometimes<T>` và tuỳ biến `create`/`update`/`delete`.
+- resources/authorization | Phân quyền resource | Năm hàm policy, thứ tự kiểm quyền trước kiểm dữ liệu và cờ `_can` từng dòng.
+- resources/scoping | Giới hạn phạm vi dòng | Áp `query(user)` xuyên suốt truy vấn đọc, ô chọn quan hệ, xoá hàng loạt và transaction ghi.
+- resources/navigation-and-labels | Nhãn, đường dẫn và số đếm menu | Quy tắc `SLUG`, khoá bản ghi chuẩn tắc, 48 biểu tượng 2 lớp, nhóm menu và `navigation_badge`.
+:::
+
+## Tham chiếu trait `Resource` {#tham-chieu-trait}
+
+| Thành phần trên `Resource` | Loại | Công dụng |
+| --- | --- | --- |
+| `Model`, `User` | Kiểu liên kết | Model ORM (`Model + Serialize`) và kiểu người dùng khớp `Panel<U>` |
+| `CreateInput`, `UpdateInput` | Kiểu liên kết | Struct dữ liệu đầu vào có kiểm tra (`DeserializeOwned + ValidatesRequest`) |
+| `SLUG`, `ICON` | Hằng | Đoạn URL (`chữ thường`, số, `-`) và biểu tượng 2 lớp `Icon` trên thanh bên |
+| `label()`, `plural_label()` | Hàm | Nhãn số ít và số nhiều (dùng cho tiêu đề trang, nút tạo và mục menu) |
+| `table(..)`, `form(..)` | Hàm | Khai báo `Table<Self::Model>` và `Form<Self::Model>` |
+| `query(user)` | Hàm | Truy vấn gốc `Builder<Self::Model>` giới hạn bản ghi mà `user` được chạm tới |
+| `can_view_any`, `can_view`, `can_create`, `can_update`, `can_delete` | Hàm | Năm bước kiểm quyền bắt buộc trên máy chủ |
+| `create`, `update`, `delete` | Hàm async | Ghi và xoá qua model ORM để giữ nguyên sự kiện, hook và mốc thời gian |
+| `navigation_badge(user)` | Hàm async tuỳ chọn | Số đếm hiển thị cạnh mục menu (mặc định `Ok(None)`) |

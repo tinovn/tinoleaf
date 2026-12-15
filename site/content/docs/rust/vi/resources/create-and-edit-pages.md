@@ -1,0 +1,38 @@
+---
+title: Trang tạo và sửa
+navTitle: Trang tạo và sửa
+description: Xử lý struct CreateInput và UpdateInput sửa một phần với Sometimes<T>, tuỳ biến create/update/delete và bảo vệ phiên làm việc trên form.
+order: 33
+---
+
+Trang tạo mới (`{path}/{slug}/create`) và trang chỉnh sửa (`{path}/{slug}/{key}/edit`) cùng vẽ biểu mẫu từ `Resource::form`, còn mọi thao tác ghi dữ liệu đi qua hai struct input có kiểm kiểu và các hàm lưu bất đồng bộ của `Resource`.
+
+## Struct input khi tạo và khi sửa một phần {#struct-input}
+
+Tinoleaf tách dữ liệu tạo mới và chỉnh sửa thành hai kiểu liên kết `CreateInput` và `UpdateInput` gắn `#[laravel::input(fills = Model)]` để chặn hoàn toàn việc gán trường ngoài khai báo:
+
+{{snippet:product-input}}
+
+Khi gửi `PATCH {path}/_records/{slug}/{key}`, renderer **chỉ gửi những trường người dùng vừa sửa**. Bọc trường trong `laravel::validation::Sometimes<T>` giúp giữ nguyên giá trị đang có trong CSDL cho các trường vắng mặt, đồng thời `unique(Product::sku, ignore = route("key"))` bỏ qua chính bản ghi đang sửa khi kiểm tra trùng mã:
+
+{{snippet:product-update-input}}
+
+## Tuỳ biến thao tác lưu và xoá (`create`, `update`, `delete`) {#thao-tac-ghi}
+
+Mọi lệnh ghi đều chạy qua `Resource::create`, `Resource::update` và `Resource::delete` bên trong transaction trên kết nối CSDL của model:
+
+- Dùng `create!(Model { ..input })`, `update!(record { ..input })` và `record.delete()` giúp giữ đầy đủ hook, sự kiện và mốc thời gian `created_at` / `updated_at` của ORM.
+- Bạn có thể kiểm tra ràng buộc nghiệp vụ trước khi ghi hoặc xoá. Ví dụ trong `examples/shop`, `CategoryResource::delete` chặn xoá bằng mã HTTP `409` kèm thông báo số lượng sản phẩm còn nằm trong danh mục:
+
+{{snippet:category-delete}}
+
+## Tiêu đề trang sửa và an toàn phiên trên trình duyệt {#an-toan-phien}
+
+- **Tiêu đề trang sửa:** khi mở `{path}/{slug}/{key}/edit` (cần cả `can_view_any` và `can_view`), Tinoleaf lấy giá trị cột đầu tiên của bảng làm tiêu đề nếu đó là `TextColumn` trực tiếp của model; nếu không sẽ hiển thị nhãn resource kèm khoá.
+- **Kiểm tra đổi tài khoản trước khi ghi:** trước mỗi lệnh `POST`, `PATCH` hoặc `DELETE`, renderer gọi `GET {path}/_me`. Nếu ở một tab khác người dùng đã đăng xuất rồi đăng nhập tài khoản khác, trang sẽ tải lại thay vì ghi nhầm dưới tên người mới.
+- **Giữ dữ liệu nháp khi hết phiên (`401`):** nếu phiên hết hạn khi form đang có nội dung chưa lưu, renderer giữ nguyên chữ trên màn hình, báo hết phiên và mở trang đăng nhập ở tab mới để bạn đăng nhập lại rồi bấm lưu tiếp.
+
+:::cards
+- forms | Form | Tổ chức khối `Section`, cột phụ `.aside()` và tám loại trường nhập liệu.
+- forms/validation | Kiểm tra dữ liệu | Khai báo luật kiểm tra trên struct input và kiểm tra khoá ngoại.
+:::
