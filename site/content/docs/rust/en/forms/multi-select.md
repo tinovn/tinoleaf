@@ -51,7 +51,18 @@ Takes the choices from the records of another resource, shown by its title colum
 MultiSelect::make(Product::tag_ids).relationship(Tag::name)
 ```
 
-A many-to-many relationship through a join table (`MultiSelect::belongs_to_many`) is not available in this release: `Panel::check` refuses it at startup. The join table will be read and saved together with relation managers.
+### `belongs_to_many` {#belongs-to-many}
+
+Chooses multiple records through a `#[belongs_to_many]` relation of the model: the field is not a column, its keys are read from and saved to the join table. The first argument is the name sent (such as `"tag_ids"`), the second the relation method, the third the title column of the related model.
+
+```rust check="MultiSelect,belongs_to_many"
+MultiSelect::belongs_to_many("tag_ids", Product::tags, Tag::name).label("Tags")
+```
+
+- Opening the edit form: the value is the keys of the joined records the user may see in the related resource's `query(user)`.
+- Saving: adds and removes only within that scope, in the record's transaction. Joined records the user may not see stay joined. A new key outside the scope is a `422` on the field and nothing is written.
+- A body without the field leaves the join table alone.
+- The input type takes the field with `#[fill(skip)]` so it is not written to a column. Not available in an action dialog: `Panel::check` refuses it at startup.
 
 ### `options` {#options}
 
