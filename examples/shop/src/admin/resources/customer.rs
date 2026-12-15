@@ -71,6 +71,11 @@ impl Resource for CustomerResource {
             .action(EditAction)
             .action(DeleteAction)
             .bulk_action(BulkDeleteAction)
+            .export_csv(
+                CsvExport::make()
+                    .filename("khach-hang.csv")
+                    .can_export(CustomerPolicy::view_any),
+            )
     }
     // docs:end
 

@@ -200,6 +200,11 @@ impl Resource for OrderResource {
             .action(DeleteAction)
             .bulk_action(mark_paid_action())
             .bulk_action(BulkDeleteAction)
+            .export_csv(
+                CsvExport::make()
+                    .filename("don-hang.csv")
+                    .can_export(OrderPolicy::view_any),
+            )
     }
 
     fn form(form: Form<Order>) -> Form<Order> {

@@ -86,6 +86,20 @@ impl Resource for ProductResource {
             .bulk_action(BulkDeleteAction)
             .bulk_action(BulkRestoreAction)
             .bulk_action(BulkForceDeleteAction)
+            .export_csv(
+                CsvExport::make()
+                    .filename("san-pham.csv")
+                    .can_export(ProductPolicy::view_any),
+            )
+            .import_csv(
+                CsvImport::<Product, User>::make()
+                    .can_import(ProductPolicy::create)
+                    .column("name", "Tên", true)
+                    .column("sku", "SKU", true)
+                    .column("category_id", "ID danh mục", true)
+                    .column("price", "Giá bán (VND)", true)
+                    .column("stock", "Tồn kho", false),
+            )
     }
     // docs:end
 
