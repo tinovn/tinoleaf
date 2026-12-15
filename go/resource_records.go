@@ -133,17 +133,18 @@ func (c *compiledResource[M, U]) update(r *web.Request, p *Panel[U], user *U, ra
 	return web.JSON(schema.Saved{Key: key})
 }
 
-// destroy answers DELETE {path}/_records/{resource}/{key}: the record through Query(user), CanDelete, then
-// the resource's Delete (model.Delete by default, so hooks and events run).
+// destroy answers DELETE {path}/_records/{resource}/{key}: the record through Query(user) outside the
+// trash (404 for one in it), CanDelete, then into the trash with soft deletes, else the resource's Delete
+// (model.Delete by default, so hooks and events run).
 func (c *compiledResource[M, U]) destroy(r *web.Request, user *U, raw string) *web.Response {
-	record, err := c.find(r, user, raw)
+	record, err := c.findIn(r, user, raw, scopeLive)
 	if err != nil {
 		return web.Fail(err)
 	}
 	if ok, err := allowed(r, user, c.def.CanDelete(record)); err != nil || !ok {
 		return web.Fail(forbiddenOr(err))
 	}
-	if err := c.delete(r, user, record); err != nil {
+	if err := c.remove(r, user, record); err != nil {
 		return web.Fail(err)
 	}
 	return web.NoContent()
@@ -265,7 +266,7 @@ func (c *compiledResource[M, U]) bulkDelete(r *web.Request, p *Panel[U], user *U
 	err := db.Transaction(r, func(ctx context.Context) error {
 		records := make([]*M, 0, len(ids))
 		for _, id := range ids {
-			record, err := c.find(ctx, user, id)
+			record, err := c.findIn(ctx, user, id, scopeLive)
 			if err != nil {
 				return err
 			}
@@ -279,7 +280,7 @@ func (c *compiledResource[M, U]) bulkDelete(r *web.Request, p *Panel[U], user *U
 			if !ok {
 				continue
 			}
-			if err := c.delete(ctx, user, record); err != nil {
+			if err := c.remove(ctx, user, record); err != nil {
 				return err
 			}
 			deleted++
@@ -292,6 +293,9 @@ func (c *compiledResource[M, U]) bulkDelete(r *web.Request, p *Panel[U], user *U
 	result := schema.ActionResult{Notification: schema.Notification{
 		Status: schema.NotificationSuccess, Title: deletedTitle(p.locale, deleted, len(ids)),
 	}}
+	if c.m.softDelete != nil {
+		result.Notification.Title = trashedTitle(p.locale, deleted, len(ids))
+	}
 	if deleted < len(ids) {
 		result.Notification.Status = schema.NotificationWarning
 		result.Notification.Body = deletedBody(p.locale, len(ids)-deleted)

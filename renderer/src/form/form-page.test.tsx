@@ -367,4 +367,161 @@ describe("form layout", () => {
     expect(screen.getByRole("radiogroup", { name: "Hạng khách hàng" }).closest(".col-span-full")).toBeTruthy();
     expect(screen.getByRole("textbox", { name: "Tuỳ chọn kèm theo" }).closest(".col-span-full")).toBeTruthy();
   });
+
+  const tabbedCreatePage: Route = (req) => {
+    if (req.url.pathname !== "/admin/_schema" || req.url.searchParams.get("page") !== "products/create") return;
+    return json(fixture("page.shop-product-form-tabs"));
+  };
+
+  it("keeps typed values across tabs and submits fields from every tab and fieldset", async () => {
+    const user = userEvent.setup();
+    const created: Route = (req) =>
+      req.method === "POST" && req.url.pathname === "/admin/_records/products" ? json({ key: "42" }, 201) : undefined;
+    const { sent, router } = renderPanel("/admin/products/create", [tabbedCreatePage, created]);
+
+    const tab1 = await screen.findByRole("tab", { name: "Thông tin & Giá" });
+    const tab2 = screen.getByRole("tab", { name: "Hiển thị & Tuỳ chọn" });
+    expect(tab1.getAttribute("aria-selected")).toBe("true");
+    const panel = screen.getByRole("tabpanel");
+    expect(panel.id).toBe(tab1.getAttribute("aria-controls"));
+    expect(panel.getAttribute("aria-labelledby")).toBe(tab1.id);
+
+    // Fill Tab 1 (including fields inside the Giá & Tồn kho fieldset).
+    await user.type(field("Tên sản phẩm"), "Bánh mousse xoài");
+    await user.type(field("Mã sản phẩm"), "BM-777");
+    await user.type(field("Giá bán, đơn vị đồng"), "320000");
+
+    // Switch to Tab 2, add a tag, then verify Tab 1 kept its values.
+    await user.click(tab2);
+    expect(tab2.getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("textbox", { name: "Tên sản phẩm" })).toBeNull();
+    const tagsInput = field("Tuỳ chọn phục vụ");
+    await user.type(tagsInput, "Ghi chữ{Enter}");
+    expect(screen.getByRole("button", { name: "Gỡ Ghi chữ" })).toBeTruthy();
+
+    // Switch back to Tab 1 and confirm values survived, then return to Tab 2 and save from Tab 2.
+    await user.click(tab1);
+    expect(field("Tên sản phẩm")).toHaveProperty("value", "Bánh mousse xoài");
+    expect(field("Mã sản phẩm")).toHaveProperty("value", "BM-777");
+    expect(field("Giá bán, đơn vị đồng")).toHaveProperty("value", "320.000");
+
+    await user.click(tab2);
+    await user.click(screen.getByRole("button", { name: "Tạo sản phẩm" }));
+    await waitFor(() => expect(router.current()).toBe("/admin/products/42/edit"));
+    expect(sent("POST", "_records/products")[0]?.body).toEqual({
+      name: "Bánh mousse xoài",
+      sku: "BM-777",
+      price: 320000,
+      stock: 0,
+      serving_options: ["Ghi chữ"],
+      visible: true,
+    });
+  });
+
+  it("jumps back to the first tab with a 422 error, shows the red error pill, and focuses the field", async () => {
+    const user = userEvent.setup();
+    const invalid: Route = (req) =>
+      req.method === "POST" && req.url.pathname === "/admin/_records/products"
+        ? json({ message: "Validation failed.", errors: { sku: ["Mã sản phẩm đã có."] } }, 422)
+        : undefined;
+    renderPanel("/admin/products/create", [tabbedCreatePage, invalid]);
+
+    await user.type(await screen.findByRole("textbox", { name: "Tên sản phẩm" }), "Bánh kem");
+    await user.type(field("Mã sản phẩm"), "BK-0142");
+    await user.type(field("Giá bán, đơn vị đồng"), "390000");
+
+    // Move to Tab 2 and submit from there.
+    const tab2 = screen.getByRole("tab", { name: "Hiển thị & Tuỳ chọn" });
+    await user.click(tab2);
+    expect(tab2.getAttribute("aria-selected")).toBe("true");
+    await user.click(screen.getByRole("button", { name: "Tạo sản phẩm" }));
+
+    // Automatically jumped back to Tab 1, showing the red error pill and focusing SKU.
+    const skuError = await screen.findByText("Mã sản phẩm đã có.");
+    const tab1 = screen.getByRole("tab", { name: /Thông tin & Giá/ });
+    expect(tab1.getAttribute("aria-selected")).toBe("true");
+    expect(tab1.textContent).toContain("1 lỗi");
+    const pill = within(tab1).getByText("1 lỗi");
+    expect(pill.className).toContain("bg-bad-bg");
+    expect(pill.className).toContain("text-bad");
+    const sku = field("Mã sản phẩm");
+    expect(sku.getAttribute("aria-invalid")).toBe("true");
+    expect(sku.getAttribute("aria-describedby")).toContain(skuError.id);
+    expect(document.activeElement).toBe(sku);
+
+    // Editing the invalid field clears the error and removes the red pill.
+    await user.type(sku, "-NEW");
+    expect(screen.queryByText("Mã sản phẩm đã có.")).toBeNull();
+    expect(tab1.textContent).not.toContain("lỗi");
+  });
+
+  it("jumps back to Tab 1 on client validation failure while viewing Tab 2", async () => {
+    const user = userEvent.setup();
+    const { sent } = renderPanel("/admin/products/create", [tabbedCreatePage]);
+
+    await screen.findByRole("tab", { name: "Thông tin & Giá" });
+    await user.click(screen.getByRole("tab", { name: "Hiển thị & Tuỳ chọn" }));
+    await user.click(screen.getByRole("button", { name: "Tạo sản phẩm" }));
+
+    const tab1 = await screen.findByRole("tab", { name: /Thông tin & Giá/ });
+    expect(tab1.getAttribute("aria-selected")).toBe("true");
+    // name, sku and price are required on Tab 1.
+    expect(tab1.textContent).toContain("3 lỗi");
+    expect(document.activeElement).toBe(field("Tên sản phẩm"));
+    expect(sent("POST", "_records/products")).toHaveLength(0);
+  });
+
+  it("draws 3- and 4-column static grids, responsive spans, and flat semantic fieldsets without shadow-card", async () => {
+    const multiGridPage: Route = (req) => {
+      if (req.url.pathname !== "/admin/_schema" || req.url.searchParams.get("page") !== "products/create") return;
+      const page = fixture("page.shop-products-create") as Record<string, unknown>;
+      page.form = {
+        columns: 4,
+        sections: [
+          {
+            title: "Thông số kỹ thuật",
+            columns: 4,
+            fields: [],
+            items: [
+              { type: "text", name: "title", label: "Tiêu đề", span: 3 },
+              { type: "text", name: "code", label: "Mã", span: 1 },
+              {
+                type: "fieldset",
+                title: "Giá & Tồn kho",
+                columns: 3,
+                fields: [
+                  { type: "money", name: "price", label: "Giá bán", currency: "VND", span: 2 },
+                  { type: "number", name: "stock", label: "Tồn kho", span: 1 },
+                ],
+              },
+            ],
+          },
+        ],
+      };
+      return json(page);
+    };
+    renderPanel("/admin/products/create", [multiGridPage]);
+    const form = await screen.findByRole("form", { name: "Thêm sản phẩm" });
+
+    // Section uses static 4-column responsive classes (collapses to grid-cols-1 at 390 px).
+    const sectionGrid = form.querySelector(".lg\\:grid-cols-4");
+    expect(sectionGrid).toBeTruthy();
+    expect(sectionGrid?.className).toContain("grid-cols-1");
+
+    // Span 3 uses responsive breakpoints (no bare col-span-3 that would break 390 px).
+    const titleWrap = screen.getByLabelText("Tiêu đề").closest(".lg\\:col-span-3");
+    expect(titleWrap).toBeTruthy();
+    expect(titleWrap?.className.split(/\s+/)).not.toContain("col-span-3");
+
+    // Fieldset is a semantic <fieldset> + <legend>, flat without shadow-card, with 3-col inner grid.
+    const group = screen.getByRole("group", { name: "Giá & Tồn kho" });
+    expect(group.tagName).toBe("FIELDSET");
+    expect(group.className).toContain("rounded-tile");
+    expect(group.className).toContain("border-line");
+    expect(group.className).not.toContain("shadow-card");
+    const fsGrid = group.querySelector(".lg\\:grid-cols-3");
+    expect(fsGrid).toBeTruthy();
+    expect(fsGrid?.className).toContain("grid-cols-1");
+    expect(screen.getByRole("textbox", { name: "Giá bán, đơn vị đồng" }).closest(".lg\\:col-span-2")).toBeTruthy();
+  });
 });

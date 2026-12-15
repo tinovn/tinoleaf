@@ -1,5 +1,6 @@
 use laravel::db::{Json, seeder};
 use laravel::model::create;
+use laravel::time::Timestamp;
 
 use crate::models::{Category, Product};
 
@@ -117,6 +118,22 @@ pub async fn catalog() -> laravel::Result<()> {
             options: Json(options),
             allergens: Json(allergens),
             channels: Json(channels),
+        })
+        .await?;
+    }
+    // Hai bánh trung thu mùa trước đã vào thùng rác, để thử khôi phục và xoá vĩnh viễn.
+    for (name, sku, price) in [
+        ("Bánh trung thu thập cẩm 2025", "BT-2025-TC", 85),
+        ("Bánh dẻo hạt sen 2025", "BT-2025-HS", 75),
+    ] {
+        create!(Product {
+            category: &categories[3],
+            name,
+            sku,
+            price: price * 1_000,
+            stock: 0,
+            is_visible: false,
+            deleted_at: Timestamp::now(),
         })
         .await?;
     }

@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -39,7 +40,19 @@ func (c *compiledResource[M, U]) rows(r *web.Request, p *Panel[U], user *U) *web
 	table := c.m.table
 	qualified := func(col column) string { return c.m.model.Table + "." + col.Name }
 	var invalid validation.Errors
-	builder := c.def.Query(r, user)
+	// Soft deletes: blank or "without" hides the trash, "with" shows it too, "only" shows only it.
+	var builder *model.Builder[M]
+	switch trashed := params.Get("trashed"); {
+	case trashed == "" || trashed == "without":
+		builder = c.query(r, user, scopeLive)
+	case trashed == "with" && c.m.softDelete != nil:
+		builder = c.query(r, user, scopeAny)
+	case trashed == "only" && c.m.softDelete != nil:
+		builder = c.query(r, user, scopeTrash)
+	default:
+		invalid.Add("trashed", textUnknownTrashed.in(p.locale))
+		builder = c.query(r, user, scopeLive)
+	}
 
 	q := params.Get("q")
 	if utf8.RuneCountInString(q) > maxQueryChars {
@@ -155,9 +168,12 @@ func (c *compiledResource[M, U]) project(ctx context.Context, p *Panel[U], user 
 				return nil, err
 			}
 		}
-		// _can.actions: each custom row action, by its CanRun.
+		// _can.actions: each custom row action, by its CanRun; none on a record in the trash.
 		for _, action := range c.m.table.customRowActions {
-			ok, err := c.canRunRecordAction(ctx, user, action, record)
+			ok, err := false, error(nil)
+			if !can.Trashed {
+				ok, err = c.canRunRecordAction(ctx, user, action, record)
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -235,7 +251,8 @@ func (p *Panel[U]) resourceOf(t reflect.Type) resourceRuntime[U] {
 	return nil
 }
 
-// titles reads title of the records with keys, through Query(user); malformed keys are skipped.
+// titles reads title of the records with keys, through Query(user) outside the trash; malformed keys are
+// skipped.
 func (c *compiledResource[M, U]) titles(ctx context.Context, user *U, title column, keys []string) (map[string]schema.Scalar, error) {
 	var parsed []any
 	for _, k := range keys {
@@ -247,7 +264,7 @@ func (c *compiledResource[M, U]) titles(ctx context.Context, user *U, title colu
 	if len(parsed) == 0 {
 		return out, nil
 	}
-	records, err := c.def.Query(ctx, user).WhereIn(c.m.model.Table+"."+c.m.model.Key.Name, parsed).Get(ctx)
+	records, err := c.query(ctx, user, scopeLive).WhereIn(c.m.model.Table+"."+c.m.model.Key.Name, parsed).Get(ctx)
 	if err != nil {
 		return nil, err
 	}

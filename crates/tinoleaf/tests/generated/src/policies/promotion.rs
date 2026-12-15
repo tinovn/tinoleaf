@@ -32,4 +32,14 @@ impl PromotionPolicy {
         // TODO(tinoleaf): cho phép ai? Ví dụ: user.is_admin
         false
     }
+
+    pub fn restore(_user: &User, _record: &Promotion) -> bool {
+        // TODO(tinoleaf): cho phép ai khôi phục từ thùng rác?
+        false
+    }
+
+    pub fn force_delete(_user: &User, _record: &Promotion) -> bool {
+        // TODO(tinoleaf): cho phép ai? Xoá vĩnh viễn không lấy lại được.
+        false
+    }
 }

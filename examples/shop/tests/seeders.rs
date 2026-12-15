@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
-use app::models::{Customer, Order, OrderStatus};
+use app::models::{Customer, Order, OrderStatus, Product};
 use app::seeders;
 use laravel::testing::prelude::*;
 use laravel::time::tz::TimeZone;
@@ -16,9 +16,16 @@ async fn database_seeder_populates_fixed_shop_data(app: Application) -> laravel:
         "seeding took {elapsed:?}, expected under 10s"
     );
 
-    // 1. Counts: 6 categories, 60 products, 150 customers, 300 orders.
+    // 1. Counts: 6 categories, 60 products on sale plus 2 in the trash, 150 customers, 300 orders.
     app.assert_database_count("categories", 6).await;
-    app.assert_database_count("products", 60).await;
+    app.assert_database_count("products", 62).await;
+    assert_eq!(
+        Product::query()
+            .filter(Product::deleted_at.is_not_null())
+            .count()
+            .await?,
+        2
+    );
     app.assert_database_count("customers", 150).await;
     app.assert_database_count("orders", 300).await;
 

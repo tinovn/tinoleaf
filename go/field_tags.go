@@ -83,9 +83,15 @@ func (f *TagsInput) Placeholder(placeholder string) *TagsInput {
 	return f
 }
 
-// ColumnSpanFull stretches the field across the entire row of a two-column form.
+// ColumnSpanFull stretches the field across the entire row of a multi-column form.
 func (f *TagsInput) ColumnSpanFull() *TagsInput {
 	f.setColumnSpanFull()
+	return f
+}
+
+// ColumnSpan stretches the field across n columns (1..4) of a multi-column form, section or fieldset.
+func (f *TagsInput) ColumnSpan(n int) *TagsInput {
+	f.setColumnSpan(n)
 	return f
 }
 

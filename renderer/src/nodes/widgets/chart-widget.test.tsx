@@ -1,0 +1,250 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, it, vi } from "vitest";
+import { createApiClient } from "../../api/client";
+import { ApiError } from "../../api/errors";
+import { createSessionGuard } from "../../api/session-guard";
+import { en } from "../../i18n/en";
+import type { ChartWidget as ChartNode, ChartWidgetData, Page, StatsData, TableWidgetData } from "../../schema";
+import { ChartWidget } from "./chart-widget";
+import { WidgetNode } from "./index";
+import { ctx, fixture, pending, renderWidget, serverAnswer, type WidgetAnswer } from "./test-helpers";
+
+const chartPage = fixture<Page>("page.shop-dashboard-chart");
+const barWidget = (chartPage.widgets ?? []).find((w): w is ChartNode => w.type === "chart")!;
+const revenueData = fixture<ChartWidgetData>("widget-data.chart-revenue");
+const statsData = fixture<StatsData>("stats-data.shop");
+const ordersData = fixture<TableWidgetData>("table-widget-data.shop-orders");
+
+const multiSeriesData: ChartWidgetData = {
+  labels: ["10/12", "11/12", "12/12", "13/12"],
+  series: [
+    { name: "Online", color: "success", values: [6_100_000, 7_400_000, 9_800_000, 8_200_000] },
+    { name: "Tại cửa hàng", color: "info", values: [2_200_000, 2_600_000, 3_100_000, 3_400_000] },
+  ],
+  summary: "42.800.000 đ",
+  delta: "+11,5%",
+  delta_tone: "success",
+};
+
+const sevenDayData: ChartWidgetData = {
+  labels: revenueData.labels.slice(-7),
+  series: [{ ...revenueData.series[0]!, values: revenueData.series[0]!.values.slice(-7) }],
+  summary: "75.600.000 đ",
+  delta: "+8,4%",
+  delta_tone: "success",
+};
+
+it("renders the bar variant with summary, delta, y-axis, and keyboard VND tooltip", async () => {
+  const { container, widget } = renderWidget(<ChartWidget widget={barWidget} ctx={ctx} />, () =>
+    Promise.resolve(revenueData),
+  );
+
+  expect(await screen.findByText("140.570.000 đ")).toBeTruthy();
+  expect(screen.getByText("+14,2%")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Doanh thu theo ngày" })).toBeTruthy();
+  expect(screen.getByText("Đơn đã thanh toán theo múi giờ cửa hàng")).toBeTruthy();
+  expect(widget).toHaveBeenCalledWith("doanh-thu-ngay", "14d");
+
+  // Compact Vietnamese y-axis is rendered when y_axis=true.
+  const yAxis = container.querySelector('[data-bar-yaxis="true"]');
+  expect(yAxis).toBeTruthy();
+  expect(yAxis?.textContent).toContain("tr");
+
+  // Keyboard navigation ArrowRight -> index 0 (02/12: 7.800.000 đ), ArrowRight -> index 1 (03/12: 8.450.000 đ),
+  // ArrowLeft -> back to index 0.
+  const plot = screen.getByRole("group", { name: "Doanh thu theo ngày" });
+  fireEvent.keyDown(plot, { key: "ArrowRight" });
+  let status = screen.getByRole("status");
+  expect(status.textContent).toContain("02/12");
+  expect(status.textContent).toMatch(/7\.800\.000\s*đ/);
+
+  fireEvent.keyDown(plot, { key: "ArrowRight" });
+  status = screen.getByRole("status");
+  expect(status.textContent).toContain("03/12");
+  expect(status.textContent).toMatch(/8\.450\.000\s*đ/);
+
+  fireEvent.keyDown(plot, { key: "ArrowLeft" });
+  status = screen.getByRole("status");
+  expect(status.textContent).toContain("02/12");
+  expect(status.textContent).toMatch(/7\.800\.000\s*đ/);
+});
+
+it("renders grouped_bar variant with multi-series legend and semantic color classes", async () => {
+  const grouped: ChartNode = {
+    type: "chart",
+    id: "kenh-ban",
+    title: "Doanh thu theo kênh",
+    variant: "grouped_bar",
+    format: "money",
+    currency: "VND",
+    y_axis: true,
+  };
+  const { container, widget } = renderWidget(<ChartWidget widget={grouped} ctx={ctx} />, () =>
+    Promise.resolve(multiSeriesData),
+  );
+
+  expect(await screen.findByText("42.800.000 đ")).toBeTruthy();
+  expect(widget).toHaveBeenCalledWith("kenh-ban", undefined);
+  expect(screen.getByText("Online")).toBeTruthy();
+  expect(screen.getByText("Tại cửa hàng")).toBeTruthy();
+  expect(container.querySelector(".bg-brand")).toBeTruthy();
+  expect(container.querySelector(".bg-hue-blue")).toBeTruthy();
+});
+
+it("renders line variant with SVG polylines, semantic stroke tokens, and keyboard navigation", async () => {
+  const lineWidget: ChartNode = {
+    type: "chart",
+    id: "ty-le-chuyen-doi",
+    title: "Tỷ lệ hoàn tất",
+    variant: "line",
+    format: "percent",
+  };
+  const lineData: ChartWidgetData = {
+    labels: ["T2", "T3", "T4"],
+    series: [
+      { name: "Hoàn tất", color: "success", values: [92.5, 94.0, 96.2] },
+      { name: "Cảnh báo", color: "warning", values: [4.1, 3.5, 2.0] },
+    ],
+    summary: "96,2%",
+    delta: "+3,7%",
+    delta_tone: "success",
+  };
+
+  const { container } = renderWidget(<ChartWidget widget={lineWidget} ctx={ctx} />, () => Promise.resolve(lineData));
+  expect(await screen.findByText("+3,7%")).toBeTruthy();
+  expect(screen.getAllByText("Hoàn tất").length).toBeGreaterThanOrEqual(1);
+  expect(container.querySelectorAll("polyline")).toHaveLength(2);
+  expect(container.querySelector(".stroke-brand")).toBeTruthy();
+  expect(container.querySelector(".stroke-warn-bar")).toBeTruthy();
+
+  const plot = screen.getByRole("group", { name: "Tỷ lệ hoàn tất" });
+  expect(screen.getByRole("status").textContent).toContain("96,2%");
+  fireEvent.keyDown(plot, { key: "ArrowLeft" });
+  expect(screen.getByRole("status").textContent).toContain("94%");
+});
+
+it("renders area_hero variant on dark bg-hero surface with AreaChart and English VND formatting", async () => {
+  const heroWidget: ChartNode = {
+    type: "chart",
+    id: "doanh-thu-hero",
+    title: "Daily revenue",
+    subtitle: "Paid orders",
+    variant: "area_hero",
+    format: "money",
+    currency: "VND",
+  };
+  const { container } = renderWidget(
+    <ChartWidget widget={heroWidget} ctx={{ ...ctx, locale: "en", text: en }} />,
+    () => Promise.resolve(revenueData),
+  );
+
+  expect(await screen.findByText("140.570.000 đ")).toBeTruthy();
+  expect(container.querySelector(".bg-hero")).toBeTruthy();
+  expect(container.querySelector("svg path")).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toContain("₫12,100,000");
+
+  const plot = screen.getByRole("group", { name: "Daily revenue" });
+  fireEvent.keyDown(plot, { key: "Home" });
+  expect(screen.getByRole("status").textContent).toContain("₫7,800,000");
+});
+
+it("switches range via Segmented and fetches the exact ?range=7d URL", async () => {
+  const user = userEvent.setup();
+  const requests: string[] = [];
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    requests.push(url);
+    const body = url.includes("range=7d") ? sevenDayData : revenueData;
+    return new Response(JSON.stringify(body), { status: 200 });
+  });
+  const api = createApiClient({
+    base: "/admin",
+    guard: createSessionGuard({ reload: () => {}, toLogin: () => {} }),
+    fetch: fetchMock,
+    cookie: () => "",
+  });
+
+  renderWidget(<ChartWidget widget={barWidget} ctx={ctx} />, (id, range) => api.widget(id, range));
+
+  expect(await screen.findByText("140.570.000 đ")).toBeTruthy();
+  expect(requests).toEqual(["/admin/_widgets/doanh-thu-ngay?range=14d"]);
+
+  const sevenTab = screen.getByRole("tab", { name: "7 ngày" });
+  expect(screen.getByRole("tab", { name: "14 ngày" }).getAttribute("aria-selected")).toBe("true");
+  await user.click(sevenTab);
+
+  expect(await screen.findByText("75.600.000 đ")).toBeTruthy();
+  expect(sevenTab.getAttribute("aria-selected")).toBe("true");
+  expect(requests).toEqual([
+    "/admin/_widgets/doanh-thu-ngay?range=14d",
+    "/admin/_widgets/doanh-thu-ngay?range=7d",
+  ]);
+});
+
+it("renders loading skeleton while pending", () => {
+  const { container } = renderWidget(<ChartWidget widget={barWidget} ctx={ctx} />, pending);
+  expect(container.querySelector('[aria-busy="true"]')).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Doanh thu theo ngày" })).toBeTruthy();
+});
+
+it.each<readonly [string, ChartWidgetData]>([
+  ["empty labels", { labels: [], series: [] }],
+  [
+    "all-zero values",
+    { labels: ["14/12", "15/12"], series: [{ name: "Doanh thu", color: "success", values: [0, 0] }] },
+  ],
+])("renders EmptyState for %s", async (_caseName, payload) => {
+  renderWidget(<ChartWidget widget={barWidget} ctx={ctx} />, () => Promise.resolve(payload));
+  expect(await screen.findByText(ctx.text.widgetEmpty)).toBeTruthy();
+  expect(screen.getByText(ctx.text.chartEmptyText)).toBeTruthy();
+});
+
+it("renders ErrorState without server message and retries on click", async () => {
+  const user = userEvent.setup();
+  const { widget } = renderWidget(
+    <ChartWidget widget={barWidget} ctx={ctx} />,
+    serverAnswer(500, { message: "SQLSTATE internal detail" }),
+  );
+
+  expect(await screen.findByText(ctx.text.widgetFailed)).toBeTruthy();
+  expect(document.body.textContent).not.toContain("SQLSTATE");
+
+  widget.mockImplementation(() => Promise.resolve(revenueData));
+  await user.click(screen.getByRole("button", { name: "Thử lại" }));
+  expect(await screen.findByText("140.570.000 đ")).toBeTruthy();
+  expect(widget).toHaveBeenCalledTimes(2);
+});
+
+it("treats malformed chart responses as an error and returns null when unauthenticated", async () => {
+  renderWidget(<ChartWidget widget={barWidget} ctx={ctx} />, () =>
+    Promise.resolve({ labels: ["01/12", "02/12"], series: [{ name: "S", values: [1] }] } as unknown as ChartWidgetData),
+  );
+  expect(await screen.findByText(ctx.text.widgetFailed)).toBeTruthy();
+
+  const { container } = renderWidget(<ChartWidget widget={barWidget} ctx={ctx} />, () =>
+    Promise.reject(new ApiError("unauthenticated", { status: 401 })),
+  );
+  await waitFor(() => expect(container.firstChild).toBeNull());
+});
+
+it("keeps sibling widgets rendered when ChartWidget fails", async () => {
+  const answers: Record<string, WidgetAnswer> = {
+    "tong-quan": () => Promise.resolve(statsData),
+    "doanh-thu-ngay": serverAnswer(500, { message: "boom" }),
+    "don-moi-nhat": () => Promise.resolve(ordersData),
+  };
+  renderWidget(
+    <>
+      {(chartPage.widgets ?? []).map((w) => (
+        <WidgetNode key={w.id} widget={w} ctx={ctx} />
+      ))}
+    </>,
+    (id, range) => answers[id]!(id, range),
+  );
+
+  expect(await screen.findByText("1.204")).toBeTruthy();
+  expect(await screen.findByText("DH-1042")).toBeTruthy();
+  expect(await screen.findByText(ctx.text.widgetFailed)).toBeTruthy();
+  expect(screen.getAllByText(ctx.text.widgetFailed)).toHaveLength(1);
+});

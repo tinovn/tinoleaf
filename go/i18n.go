@@ -21,6 +21,9 @@ const (
 	textIdsCount
 	textReasonTooLong
 	textActionNoneAllowed
+	textUnknownTrashed
+	textUnknownRange
+	textForceDeleteConflict
 )
 
 var texts = map[text][2]string{ // {vi, en}
@@ -43,6 +46,12 @@ var texts = map[text][2]string{ // {vi, en}
 	textActionNoneAllowed: {
 		"Không bản ghi nào đã chọn được chạy thao tác này.",
 		"None of the selected records may run this action.",
+	},
+	textUnknownTrashed: {"Bộ lọc thùng rác không hợp lệ.", "The trash filter is not valid."},
+	textUnknownRange:   {"Biểu đồ không có khoảng thời gian này.", "The chart has no such time range."},
+	textForceDeleteConflict: {
+		"Không xoá vĩnh viễn được vì dữ liệu khác vẫn đang liên kết tới bản ghi này.",
+		"Could not delete permanently: other data still refers to this record.",
 	},
 }
 
@@ -90,4 +99,48 @@ func deletedBody(locale Locale, skipped int) string {
 		return fmt.Sprintf("%d records may not be deleted.", skipped)
 	}
 	return fmt.Sprintf("%d bản ghi không có quyền xoá.", skipped)
+}
+
+// countTitle is the title of a batch: "{vi} 10 bản ghi{viTail}", or "{vi} 8 trong 10 bản ghi{viTail}" when
+// some were skipped; in English "{en} 10 records{enTail}" or "{en} 8 of 10 records{enTail}".
+func countTitle(locale Locale, done, selected int, vi, viTail, en, enTail string) string {
+	switch {
+	case locale == En && done == selected:
+		return fmt.Sprintf("%s %d records%s", en, done, enTail)
+	case locale == En:
+		return fmt.Sprintf("%s %d of %d records%s", en, done, selected, enTail)
+	case done == selected:
+		return fmt.Sprintf("%s %d bản ghi%s", vi, done, viTail)
+	default:
+		return fmt.Sprintf("%s %d trong %d bản ghi%s", vi, done, selected, viTail)
+	}
+}
+
+// trashedTitle is the title of a bulk delete into the trash.
+func trashedTitle(locale Locale, trashed, selected int) string {
+	return countTitle(locale, trashed, selected, "Đã chuyển", " vào thùng rác", "Moved", " to the trash")
+}
+
+// restoredTitle is the title of a restore; restoredBody says why records were skipped.
+func restoredTitle(locale Locale, restored, selected int) string {
+	return countTitle(locale, restored, selected, "Đã khôi phục", "", "Restored", "")
+}
+
+func restoredBody(locale Locale, skipped int) string {
+	if locale == En {
+		return fmt.Sprintf("%d records may not be restored.", skipped)
+	}
+	return fmt.Sprintf("%d bản ghi không có quyền khôi phục.", skipped)
+}
+
+// forceDeletedTitle is the title of a force delete; forceDeletedBody says why records were skipped.
+func forceDeletedTitle(locale Locale, deleted, selected int) string {
+	return countTitle(locale, deleted, selected, "Đã xoá vĩnh viễn", "", "Permanently deleted", "")
+}
+
+func forceDeletedBody(locale Locale, skipped int) string {
+	if locale == En {
+		return fmt.Sprintf("%d records may not be permanently deleted.", skipped)
+	}
+	return fmt.Sprintf("%d bản ghi không có quyền xoá vĩnh viễn.", skipped)
 }

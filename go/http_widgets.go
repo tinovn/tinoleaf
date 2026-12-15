@@ -7,6 +7,7 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"github.com/tinovn/tinoleaf/go/schema"
@@ -79,8 +80,9 @@ func (p *Panel[U]) visibleWidgets(ctx context.Context, user *U) (schema.Widgets,
 }
 
 // widgetData answers GET {path}/_widgets/{id} (schema/v1/http-contract.md §4): 404 for an unknown id, 403
-// when the user may not see it, the data, or 500 with a plain message when it fails (the cause is reported
-// once, with the widget id; a 4xx error from a closure is answered as it is).
+// when the user may not see it (before ?range= is read), 422 for a range the chart does not declare (any
+// range for a widget other than a chart), the data, or 500 with a plain message when it fails (the cause
+// is reported once, with the widget id; a 4xx error from a closure is answered as it is).
 func (p *Panel[U]) widgetData(r *web.Request) *web.Response {
 	user := auth.User[U](r)
 	id := r.PathValue("id")
@@ -96,11 +98,15 @@ func (p *Panel[U]) widgetData(r *web.Request) *web.Response {
 	if ok, err := p.widgetVisible(r, user, w); err != nil || !ok {
 		return web.Fail(forbiddenOr(err))
 	}
+	rangeKey := r.URL.Query().Get("range")
+	if chart, ok := w.(*ChartWidget[U]); rangeKey != "" && (!ok || !chart.ValidRange(rangeKey)) {
+		return web.Fail(&web.InputError{Fields: validation.Errors{{Field: "range", Messages: []string{textUnknownRange.in(p.locale)}}}})
+	}
 	location, err := time.LoadLocation(p.timezone)
 	if err != nil {
 		return web.Fail(err)
 	}
-	data, err := w.load(WidgetContext[U]{Context: r, User: user, Timezone: location}, p)
+	data, err := w.load(WidgetContext[U]{Context: r, User: user, Timezone: location, Range: rangeKey}, p)
 	if err != nil {
 		if web.StatusOf(err) < 500 {
 			return web.Fail(err)

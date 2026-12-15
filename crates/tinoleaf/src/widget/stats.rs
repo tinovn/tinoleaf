@@ -11,10 +11,48 @@ use crate::resource::BoxFuture;
 use crate::schema::{self, Color, Icon, Locale, StatBadge, StatFormat, WidgetKind, WidgetSpan};
 use crate::value::NumberLiteral;
 
-/// What a stat's closure receives: the signed-in user and the panel's time zone (for "this month").
+/// What a widget's closure receives: the signed-in user, the panel's time zone (for "this month" or
+/// daily bucketing), and the validated range key for chart widgets.
 pub struct WidgetContext<U> {
     pub user: Arc<U>,
     pub timezone: String,
+    pub range: Option<String>,
+}
+
+impl<U> WidgetContext<U> {
+    /// Creates a widget context for `user` in `timezone` with no range selected.
+    pub fn new(user: Arc<U>, timezone: impl Into<String>) -> Self {
+        Self {
+            user,
+            timezone: timezone.into(),
+            range: None,
+        }
+    }
+
+    /// Sets the selected range key (e.g. `"14d"`).
+    #[must_use]
+    pub fn with_range(mut self, range: Option<impl Into<String>>) -> Self {
+        self.range = range.map(Into::into);
+        self
+    }
+
+    /// Signed-in user requesting the widget.
+    #[must_use]
+    pub fn user(&self) -> &U {
+        &self.user
+    }
+
+    /// Panel IANA time zone (e.g. `"Asia/Ho_Chi_Minh"`).
+    #[must_use]
+    pub fn timezone(&self) -> &str {
+        &self.timezone
+    }
+
+    /// Selected chart range key, if any.
+    #[must_use]
+    pub fn range(&self) -> Option<&str> {
+        self.range.as_deref()
+    }
 }
 
 type Fetch<U> = Arc<dyn Fn(WidgetContext<U>) -> BoxFuture<'static, laravel::Result<StatValue>> + Send + Sync>;
@@ -110,10 +148,7 @@ impl<U: Send + Sync + 'static> ErasedWidget<U> for StatsWidget<U> {
         Box::pin(async move {
             let mut stats = Vec::with_capacity(self.stats.len());
             for stat in &self.stats {
-                let context = WidgetContext {
-                    user: user.clone(),
-                    timezone: panel.timezone.clone(),
-                };
+                let context = WidgetContext::new(user.clone(), panel.timezone.clone());
                 let value = (stat.fetch)(context).await?;
                 stats.push(stat.schema(value, panel.locale)?);
             }

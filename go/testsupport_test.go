@@ -84,6 +84,24 @@ var migrations = []db.Migration{
 		})
 	}},
 	{Name: "0003_create_cache_tables", Run: cache.CreateTables},
+	// Soft deletes: cakes go to the trash; a slice keeps its cake from being deleted for good.
+	{Name: "0006_create_cakes_table", Run: func(ctx context.Context) error {
+		if err := schema.Create(ctx, "cakes", func(t *schema.Blueprint) {
+			t.ID()
+			t.String("name")
+			t.BigInteger("owner_id").Nullable()
+			t.SoftDeletes()
+			t.Timestamps()
+		}); err != nil {
+			return err
+		}
+		return schema.Create(ctx, "slices", func(t *schema.Blueprint) {
+			t.ID()
+			t.ForeignID("cake_id").Constrained()
+			t.String("label")
+			t.Timestamps()
+		})
+	}},
 }
 
 func viewPanel(_ context.Context, u *User) error { return auth.Allow(u.IsAdmin) }

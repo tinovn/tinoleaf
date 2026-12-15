@@ -38,6 +38,7 @@ type resourceRuntime[U auth.Authenticatable] interface {
 	bulkDelete(r *web.Request, p *Panel[U], user *U) *web.Response
 	// customAction answers POST _action/{resource}/{action} for a custom action of the resource.
 	customAction(r *web.Request, p *Panel[U], user *U, name string) *web.Response
+	trashAction(r *web.Request, p *Panel[U], user *U, name string) *web.Response
 	options(r *web.Request, p *Panel[U], user *U, name string) *web.Response
 	choices(r *web.Request, user *U, title column, q string) ([]schema.Choice, error)
 }
@@ -51,6 +52,7 @@ type resourceMeta struct {
 	table                    *compiledTable
 	form                     *compiledForm     // nil: no create or edit page
 	infolist                 *compiledInfolist // nil: no view page
+	softDelete               *column           // nil: hard delete
 	pageHeaderActions        []*compiledAction
 	creates, updates         bool // the resource has a Create, an Update
 }
@@ -102,6 +104,18 @@ func (r *Resource[M, U]) compile(p *Panel[U]) (resourceRuntime[U], error) {
 	}
 	if c.m.table, err = compileTable(table, resolver{proto: reflect.ValueOf(proto), where: where + " table"}); err != nil {
 		return nil, err
+	}
+	if r.SoftDelete != nil {
+		ptr := r.SoftDelete(proto)
+		if ptr == nil {
+			return nil, fmt.Errorf("%s: SoftDelete returned nil; return a pointer to the model's *time.Time field such as &p.DeletedAt", where)
+		}
+		col, err := (fieldRef{ptr: reflect.ValueOf(ptr)}).resolve(reflect.ValueOf(proto))
+		if err != nil {
+			return nil, fmt.Errorf("%s soft delete: %w", where, err)
+		}
+		c.m.softDelete = &col
+		c.m.table.schema.SoftDeletes = true
 	}
 	if len(r.HeaderActions) > 0 {
 		actionResolver := resolver{proto: reflect.ValueOf(proto), where: where + " header actions"}

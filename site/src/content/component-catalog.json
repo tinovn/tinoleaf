@@ -145,7 +145,27 @@
       "rustName": "Section",
       "goName": "NewSection",
       "title": { "vi": "Khu biểu mẫu", "en": "Form section" },
-      "summary": { "vi": "Thẻ gom nhóm trường có tiêu đề, mô tả và cột phụ aside hai cột.", "en": "Titled card grouping fields into main and aside two-column layouts." }
+      "summary": { "vi": "Thẻ gom nhóm trường có tiêu đề, mô tả, lưới 1–4 cột và cột phụ aside.", "en": "Titled card grouping fields into 1–4 column grids and main/aside splits." }
+    },
+    {
+      "id": "layout-tabs",
+      "slug": "forms/tabs",
+      "group": "layout",
+      "schemaType": "tabs",
+      "rustName": "Tab",
+      "goName": "NewTab",
+      "title": { "vi": "Tab biểu mẫu", "en": "Form tabs" },
+      "summary": { "vi": "Chia biểu mẫu dài thành nhiều tab ngang, giữ dữ liệu khi chuyển tab và đếm lỗi 422.", "en": "Splits long forms into horizontal tabs, preserves values across tabs, and badges validation errors." }
+    },
+    {
+      "id": "layout-fieldset",
+      "slug": "forms/fieldset",
+      "group": "layout",
+      "schemaType": "fieldset",
+      "rustName": "Fieldset",
+      "goName": "NewFieldset",
+      "title": { "vi": "Khung nhóm trường", "en": "Fieldset" },
+      "summary": { "vi": "Khung gom nhóm phẳng có tiêu đề phụ và lưới 1–4 cột riêng bên trong Section.", "en": "Flat titled field group with its own 1–4 column grid nested inside a Section." }
     },
     {
       "id": "column-text",
@@ -308,6 +328,26 @@
       "summary": { "vi": "Hộp thoại xác nhận xoá một bản ghi, ẩn tự động khi không có quyền.", "en": "Confirmation dialog deleting one record, hidden when row policy denies." }
     },
     {
+      "id": "action-restore",
+      "slug": "actions/restore-action",
+      "group": "actions",
+      "schemaType": "restore",
+      "rustName": "RestoreAction",
+      "goName": "RestoreAction",
+      "title": { "vi": "Khôi phục từ thùng rác", "en": "Restore action" },
+      "summary": { "vi": "Khôi phục bản ghi đã xoá mềm từng dòng hoặc hàng loạt theo quyền can_restore.", "en": "Restores soft-deleted rows individually or in bulk, gated by can_restore." }
+    },
+    {
+      "id": "action-force-delete",
+      "slug": "actions/force-delete-action",
+      "group": "actions",
+      "schemaType": "force_delete",
+      "rustName": "ForceDeleteAction",
+      "goName": "ForceDeleteAction",
+      "title": { "vi": "Xoá vĩnh viễn", "en": "Force delete action" },
+      "summary": { "vi": "Xoá cứng bản ghi trong thùng rác kèm hộp gõ lại tên và quyền can_force_delete riêng.", "en": "Permanently deletes trashed rows behind type-name confirmation and can_force_delete." }
+    },
+    {
       "id": "action-bulk-delete",
       "slug": "actions/bulk-delete-action",
       "group": "actions",
@@ -346,6 +386,16 @@
       "goName": "NewTableWidget",
       "title": { "vi": "Widget bảng mới nhất", "en": "Table widget" },
       "summary": { "vi": "Bảng gọn hiển thị N bản ghi mới nhất theo phạm vi dòng của người dùng.", "en": "Compact dashboard table showing the latest N scoped records of a resource." }
+    },
+    {
+      "id": "widget-chart",
+      "slug": "widgets/chart-widget",
+      "group": "widgets",
+      "schemaType": "chart",
+      "rustName": "ChartWidget",
+      "goName": "NewChartWidget",
+      "title": { "vi": "Widget biểu đồ", "en": "Chart widget" },
+      "summary": { "vi": "Biểu đồ cột chồng, cột nhóm, đường và vùng hero vẽ trên tino-ui, hỗ trợ đổi khoảng thời gian độc lập.", "en": "Stacked bar, grouped bar, line, and hero area charts on tino-ui with independent range switching." }
     }
   ]
 }

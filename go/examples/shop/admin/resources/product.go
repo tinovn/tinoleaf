@@ -2,6 +2,7 @@ package resources
 
 import (
 	"context"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -70,60 +71,79 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 				DefaultSort(&p.Name, tinoleaf.Asc).
 				EditAction().
 				DeleteAction().
-				BulkDeleteAction()
+				RestoreAction().
+				ForceDeleteAction().
+				BulkDeleteAction().
+				BulkRestoreAction().
+				BulkForceDeleteAction()
 		},
 		// docs:end
 		// docs:start product-form
 		Form: func(p *models.Product) *tinoleaf.Form {
 			return tinoleaf.NewForm().
-				Section(
-					tinoleaf.NewSection("Thông tin").
-						Field(tinoleaf.NewTextInput(&p.Name).Label("Tên").Required()).
-						Field(tinoleaf.NewTextInput(&p.SKU).Label("SKU").Mono().Required()).
-						Field(
-							tinoleaf.NewSelect(&p.CategoryID).
-								Label("Danh mục").
-								Relationship(func(c *models.Category) *string { return &c.Name }).
-								Required(),
-						).
-						Field(
-							tinoleaf.NewMultiSelect(&p.Allergens).
-								Label("Chất gây dị ứng").
-								Option("milk", "Sữa").
-								Option("egg", "Trứng").
-								Option("nut", "Hạt").
-								Option("gluten", "Lúa mì").
-								Searchable().
-								MaxItems(5),
-						).
-						Field(tinoleaf.NewTextarea(&p.Description).Label("Mô tả")).
-						Field(
-							tinoleaf.NewTagsInput(&p.Options).
-								Label("Tuỳ chọn kèm theo").
-								Suggestions("Ghi chữ", "Nến", "Hộp quà", "Giao nhanh").
-								MaxItems(6).
-								MaxTagLength(32),
-						).
-						Field(
-							tinoleaf.NewCheckboxList(&p.Channels).
-								Label("Kênh mở bán").
-								OptionWithDescription("web", "Website cửa hàng", "Đặt giao tận nơi trong ngày").
-								OptionWithDescription("pos", "Quầy tại tiệm", "Bán trực tiếp tại quầy").
-								Columns(2).
-								BulkToggleable(),
+				Tabs(
+					tinoleaf.NewTab("thong-tin", "Thông tin & Giá").
+						Icon(schema.IconCube).
+						Section(
+							tinoleaf.NewSection("Thông tin sản phẩm").
+								Columns(3).
+								Field(tinoleaf.NewTextInput(&p.Name).Label("Tên").ColumnSpan(2).Required()).
+								Field(tinoleaf.NewTextInput(&p.SKU).Label("SKU").Mono().Required()).
+								Field(
+									tinoleaf.NewSelect(&p.CategoryID).
+										Label("Danh mục").
+										Relationship(func(c *models.Category) *string { return &c.Name }).
+										ColumnSpanFull().
+										Required(),
+								).
+								Fieldset(
+									tinoleaf.NewFieldset("Giá & Tồn kho").
+										Columns(3).
+										Field(tinoleaf.NewMoneyInput(&p.Price).Label("Giá bán").Required()).
+										Field(
+											tinoleaf.NewMoneyInput(&p.ComparePrice).
+												Label("Giá so sánh").
+												Hint("Giá gạch ngang, để trống nếu không giảm giá."),
+										).
+										Field(tinoleaf.NewNumberInput(&p.Stock).Label("Tồn kho").Min(0).Suffix("cái")),
+								),
 						),
-				).
-				Section(
-					tinoleaf.NewSection("Giá và kho").
-						Aside().
-						Field(tinoleaf.NewMoneyInput(&p.Price).Label("Giá bán").Required()).
-						Field(
-							tinoleaf.NewMoneyInput(&p.ComparePrice).
-								Label("Giá so sánh").
-								Hint("Giá gạch ngang, để trống nếu không giảm giá."),
+					tinoleaf.NewTab("mo-ta", "Mô tả & Tuỳ chọn").
+						Icon(schema.IconSliders).
+						Section(
+							tinoleaf.NewSection("Mô tả & tuỳ chọn").
+								Field(tinoleaf.NewTextarea(&p.Description).Label("Mô tả")).
+								Field(
+									tinoleaf.NewTagsInput(&p.Options).
+										Label("Tuỳ chọn kèm theo").
+										Suggestions("Ghi chữ", "Nến", "Hộp quà", "Giao nhanh").
+										MaxItems(6).
+										MaxTagLength(32),
+								).
+								Field(
+									tinoleaf.NewCheckboxList(&p.Channels).
+										Label("Kênh mở bán").
+										OptionWithDescription("web", "Website cửa hàng", "Đặt giao tận nơi trong ngày").
+										OptionWithDescription("pos", "Quầy tại tiệm", "Bán trực tiếp tại quầy").
+										Columns(2).
+										BulkToggleable(),
+								),
 						).
-						Field(tinoleaf.NewNumberInput(&p.Stock).Label("Tồn kho").Min(0).Suffix("cái")).
-						Field(tinoleaf.NewToggle(&p.IsVisible).Label("Hiện trên cửa hàng")),
+						Section(
+							tinoleaf.NewSection("Phân loại & hiển thị").
+								Aside().
+								Field(
+									tinoleaf.NewMultiSelect(&p.Allergens).
+										Label("Chất gây dị ứng").
+										Option("milk", "Sữa").
+										Option("egg", "Trứng").
+										Option("nut", "Hạt").
+										Option("gluten", "Lúa mì").
+										Searchable().
+										MaxItems(5),
+								).
+								Field(tinoleaf.NewToggle(&p.IsVisible).Label("Hiện trên cửa hàng")),
+						),
 				)
 		},
 		// docs:end
@@ -136,6 +156,10 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 		CanCreate:  policies.ProductCreate,
 		CanUpdate:  policies.ProductUpdate,
 		CanDelete:  policies.ProductDelete,
+		// Soft deletes: Delete moves a product to the trash; restore and force delete need their own permission.
+		SoftDelete:     func(p *models.Product) **time.Time { return &p.DeletedAt },
+		CanRestore:     policies.ProductRestore,
+		CanForceDelete: policies.ProductForceDelete,
 		// docs:end
 		Create: tinoleaf.CreateWith(func(ctx context.Context, _ *models.User, in ProductCreateInput) (*models.Product, error) {
 			// Product.IsVisible has no db:",default" tag so hidden products can be inserted; default to true when omitted.

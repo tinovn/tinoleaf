@@ -90,9 +90,15 @@ func (f *NumberInput) Placeholder(placeholder string) *NumberInput {
 	return f
 }
 
-// ColumnSpanFull stretches the field across the entire row of a two-column form.
+// ColumnSpanFull stretches the field across the entire row of a multi-column form.
 func (f *NumberInput) ColumnSpanFull() *NumberInput {
 	f.setColumnSpanFull()
+	return f
+}
+
+// ColumnSpan stretches the field across n columns (1..4) of a multi-column form, section or fieldset.
+func (f *NumberInput) ColumnSpan(n int) *NumberInput {
+	f.setColumnSpan(n)
 	return f
 }
 

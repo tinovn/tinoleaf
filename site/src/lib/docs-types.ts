@@ -19,6 +19,8 @@ export type DocShowcaseKind =
   | "field-radio"
   | "field-tags"
   | "layout-section"
+  | "layout-tabs"
+  | "layout-fieldset"
   | "column-text"
   | "column-number"
   | "column-money"
@@ -35,10 +37,13 @@ export type DocShowcaseKind =
   | "entry-date"
   | "action-edit"
   | "action-delete"
+  | "action-restore"
+  | "action-force-delete"
   | "action-bulk-delete"
   | "action-custom"
   | "widget-stats"
-  | "widget-table";
+  | "widget-table"
+  | "widget-chart";
 
 export type DocGalleryScope = "all" | "forms" | "tables" | "infolists" | "actions" | "widgets";
 

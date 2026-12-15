@@ -29,6 +29,7 @@ pub struct Product {
     pub stock: i64,
     pub visible: bool,
     pub published_at: Option<Timestamp>,
+    pub serving_options: Option<Json<Vec<String>>>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -51,6 +52,10 @@ pub struct Item {
     pub channels: Json<Vec<String>>,
     pub tier: String,
     pub serving_options: Option<Json<Vec<String>>>,
+    pub summary: String,
+    pub priority: i64,
+    pub reference: String,
+    pub tab_note: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -209,6 +214,63 @@ resource!(TagsBadMaxItems, Item, "tags-bad-max", |t| t, |f: Form<Item>| f
     .field(TagsInput::make(Item::serving_options).max_items(101)));
 resource!(TagsZeroLen, Item, "tags-zero-len", |t| t, |f: Form<Item>| f
     .field(TagsInput::make(Item::serving_options).max_tag_length(0)));
+resource!(FormColsZero, Item, "form-cols-0", |t| t, |f: Form<Item>| f
+    .columns(0)
+    .field(TextInput::make(Item::title)));
+resource!(FormColsFive, Item, "form-cols-5", |t| t, |f: Form<Item>| f
+    .columns(5)
+    .field(TextInput::make(Item::title)));
+resource!(FormColsFourOk, Item, "form-cols-4", |t| t, |f: Form<Item>| f
+    .columns(4)
+    .section(
+        Section::make("Main")
+            .columns(3)
+            .field(TextInput::make(Item::title).column_span(2))
+            .fieldset(
+                Fieldset::make("Group")
+                    .columns(4)
+                    .field(TextInput::make(Item::notes).column_span(3))
+            )
+    ));
+resource!(SectionColsFive, Item, "sec-cols-5", |t| t, |f: Form<Item>| f
+    .section(Section::make("Main").columns(5).field(TextInput::make(Item::title))));
+resource!(FieldsetColsZero, Item, "fs-cols-0", |t| t, |f: Form<Item>| f.section(
+    Section::make("Main").fieldset(Fieldset::make("Group").columns(0).field(TextInput::make(Item::title)))
+));
+resource!(FieldSpanZero, Item, "span-0", |t| t, |f: Form<Item>| f
+    .field(TextInput::make(Item::title).column_span(0)));
+resource!(FieldSpanFive, Item, "span-5", |t| t, |f: Form<Item>| f
+    .field(TextInput::make(Item::title).column_span(5)));
+resource!(MixSectionsAndTabs, Item, "mix-tabs", |t| t, |f: Form<Item>| f
+    .section(Section::make("Root").field(TextInput::make(Item::title)))
+    .tabs([
+        Tab::make("info", "Info").section(Section::make("Sub").field(TextInput::make(Item::notes)))
+    ]));
+resource!(EmptySectionForm, Item, "empty-sec", |t| t, |f: Form<Item>| f
+    .section(Section::make("Empty")));
+resource!(EmptyTabForm, Item, "empty-tab", |t| t, |f: Form<Item>| f
+    .tabs([Tab::make("info", "Info")]));
+resource!(EmptyTabLabel, Item, "empty-tab-lbl", |t| t, |f: Form<Item>| f
+    .tabs([Tab::make("info", "   ").field(TextInput::make(Item::title))]));
+resource!(BadTabSlug, Item, "bad-tab-slug", |t| t, |f: Form<Item>| f
+    .tabs([Tab::make("Tab_1", "Info").field(TextInput::make(Item::title))]));
+resource!(DuplicateTabId, Item, "dup-tab-id", |t| t, |f: Form<Item>| f.tabs([
+    Tab::make("info", "Info 1").field(TextInput::make(Item::title)),
+    Tab::make("info", "Info 2").field(TextInput::make(Item::notes)),
+]));
+resource!(EmptyFieldsetForm, Item, "empty-fs", |t| t, |f: Form<Item>| f
+    .section(Section::make("Main").fieldset(Fieldset::make("Empty"))));
+resource!(EmptyFieldsetTitle, Item, "empty-fs-title", |t| t, |f: Form<Item>| f
+    .section(
+        Section::make("Main").fieldset(Fieldset::make(" ").field(TextInput::make(Item::title)))
+    ));
+resource!(DuplicateFieldAcrossTabs, Item, "dup-field-tabs", |t| t, |f: Form<
+    Item,
+>| f.tabs([
+    Tab::make("first", "First")
+        .section(Section::make("A").fieldset(Fieldset::make("Group").field(TextInput::make(Item::title)))),
+    Tab::make("second", "Second").section(Section::make("B").field(TextInput::make(Item::title))),
+]));
 
 fn admin(user: &Staff) -> bool {
     user.is_admin
@@ -726,7 +788,25 @@ fn every_kind_equals_the_all_kinds_fixture() {
                         .max_tag_length(32)
                         .default(["Candle"]),
                 ),
-        );
+        )
+        .section(
+            Section::make("Layout section")
+                .columns(3)
+                .field(TextInput::make(Item::summary).column_span(2))
+                .fieldset(
+                    Fieldset::make("Grouped fields")
+                        .columns(2)
+                        .field(NumberInput::make(Item::priority).column_span(1))
+                        .field(TextInput::make(Item::reference).column_span(3)),
+                ),
+        )
+        .tabs([Tab::make("general", "General").icon(Icon::Sliders).section(
+            Section::make("Tab section").columns(4).fieldset(
+                Fieldset::make("Tab fieldset")
+                    .columns(2)
+                    .field(TextInput::make(Item::tab_note).column_span(4)),
+            ),
+        )]);
     let expected = fixture("page.all-kinds");
     let got_table = to_value(&table.schema());
     assert_eq!(got_table["columns"], expected["table"]["columns"]);
@@ -756,11 +836,152 @@ fn every_kind_equals_the_all_kinds_fixture() {
         got_table["bulk_actions"].as_array().unwrap().iter().collect::<Vec<_>>(),
         expected_v10_bulk
     );
-    // page.all-kinds.json also carries v1.3 layout additions (section with items/fieldset and tabs)
-    // whose builders live in a later task; compare the v1.0 + v1.2 sections here.
-    let got_form = to_value(&form.schema());
-    assert_eq!(got_form["sections"][0], expected["form"]["sections"][0]);
-    assert_eq!(got_form["sections"][1], expected["form"]["sections"][1]);
+    assert_eq!(to_value(&form.schema()), expected["form"]);
+}
+
+#[test]
+fn the_tabbed_product_form_equals_the_tabs_fixture() {
+    let form = Form::<Product>::new().columns(2).tabs(
+        Tabs::new()
+            .tab(
+                Tab::make("thong-tin", "Thông tin & Giá").icon(Icon::Cube).section(
+                    Section::make("Chi tiết sản phẩm")
+                        .columns(3)
+                        .field(
+                            TextInput::make(Product::name)
+                                .label("Tên sản phẩm")
+                                .required()
+                                .max_length(120)
+                                .column_span(2),
+                        )
+                        .field(
+                            TextInput::make(Product::sku)
+                                .label("Mã sản phẩm")
+                                .required()
+                                .max_length(32)
+                                .mono()
+                                .column_span(1),
+                        )
+                        .fieldset(
+                            Fieldset::make("Giá & Tồn kho")
+                                .columns(3)
+                                .field(MoneyInput::make(Product::price).label("Giá bán").required().min(0))
+                                .field(MoneyInput::make(Product::compare_at_price).label("Giá so sánh").min(0))
+                                .field(
+                                    NumberInput::make(Product::stock)
+                                        .label("Tồn kho")
+                                        .required()
+                                        .min(0)
+                                        .step(1)
+                                        .suffix("cái")
+                                        .default(0),
+                                ),
+                        ),
+                ),
+            )
+            .tab(
+                Tab::make("hien-thi", "Hiển thị & Tuỳ chọn")
+                    .icon(Icon::Sliders)
+                    .section(
+                        Section::make("Cửa hàng")
+                            .columns(2)
+                            .field(
+                                TagsInput::make(Product::serving_options)
+                                    .label("Tuỳ chọn phục vụ")
+                                    .column_span_full()
+                                    .suggestions(["Nến", "Hộp quà"])
+                                    .max_items(6),
+                            )
+                            .field(Toggle::make(Product::visible).label("Hiện trên cửa hàng").default(true))
+                            .field(DateTimePicker::make(Product::published_at).label("Mở bán từ")),
+                    ),
+            ),
+    );
+    let got = to_value(&form.schema());
+    assert_eq!(got, fixture("page.shop-product-form-tabs")["form"]);
+    assert_eq!(got["sections"], json!([]));
+    assert_eq!(got["tabs"][0]["sections"][0]["fields"], json!([]));
+    assert!(got["tabs"][1]["sections"][0].get("items").is_none());
+}
+
+#[test]
+fn form_layout_boot_checks() {
+    assert_eq!(check_alone::<FormColsFourOk>(), Ok(()));
+    assert!(
+        check_alone::<FormColsZero>()
+            .unwrap_err()
+            .contains("columns(0) must be 1, 2, 3 or 4")
+    );
+    assert!(
+        check_alone::<FormColsFive>()
+            .unwrap_err()
+            .contains("columns(5) must be 1, 2, 3 or 4")
+    );
+    assert!(
+        check_alone::<SectionColsFive>()
+            .unwrap_err()
+            .contains("section 1 columns(5) must be 1, 2, 3 or 4")
+    );
+    assert!(
+        check_alone::<FieldsetColsZero>()
+            .unwrap_err()
+            .contains("fieldset `Group` columns(0) must be 1, 2, 3 or 4")
+    );
+    assert!(
+        check_alone::<FieldSpanZero>()
+            .unwrap_err()
+            .contains("field `title` column_span(0) must be 1, 2, 3 or 4")
+    );
+    assert!(
+        check_alone::<FieldSpanFive>()
+            .unwrap_err()
+            .contains("field `title` column_span(5) must be 1, 2, 3 or 4")
+    );
+    assert!(
+        check_alone::<MixSectionsAndTabs>()
+            .unwrap_err()
+            .contains("cannot mix top-level sections/fields with `tabs(..)`")
+    );
+    assert!(
+        check_alone::<EmptySectionForm>()
+            .unwrap_err()
+            .contains("section 1 has no field")
+    );
+    assert!(
+        check_alone::<EmptyTabForm>()
+            .unwrap_err()
+            .contains("tab `info` has no section")
+    );
+    assert!(
+        check_alone::<EmptyTabLabel>()
+            .unwrap_err()
+            .contains("tab `info` label cannot be empty")
+    );
+    assert!(
+        check_alone::<BadTabSlug>()
+            .unwrap_err()
+            .contains("tab id `Tab_1` must use lowercase letters, digits and `-`")
+    );
+    assert!(
+        check_alone::<DuplicateTabId>()
+            .unwrap_err()
+            .contains("two tabs use the id `info`")
+    );
+    assert!(
+        check_alone::<EmptyFieldsetForm>()
+            .unwrap_err()
+            .contains("fieldset `Empty` has no field")
+    );
+    assert!(
+        check_alone::<EmptyFieldsetTitle>()
+            .unwrap_err()
+            .contains("fieldset 1 title cannot be empty")
+    );
+    assert!(
+        check_alone::<DuplicateFieldAcrossTabs>()
+            .unwrap_err()
+            .contains("duplicate field `title`")
+    );
 }
 
 #[test]

@@ -13,6 +13,7 @@ use laravel::validation::invalid;
 use serde_json::{Map, Value};
 
 use super::support::{current_user, fields_and_key, forbidden, not_found, related_titles, text};
+use super::trash;
 use crate::column::ColumnSpec;
 use crate::i18n::Text;
 use crate::panel::Panel;
@@ -32,6 +33,9 @@ pub(crate) struct RowsQuery {
     /// not drop the whole map: a blank one is skipped, a non-text one is `422`.
     #[default]
     pub filter: BTreeMap<String, Value>,
+    /// Soft deletes: blank or `without` hides the records in the trash, `with` shows them too, `only`
+    /// shows only them.
+    pub trashed: Option<String>,
 }
 
 pub(crate) async fn show<U: Authenticatable>(
@@ -68,6 +72,12 @@ pub(crate) async fn rows<R: Resource>(
     let model_table = <R::Model as Model>::META.table;
     let column = |name: &str| col(qualified(model_table, name));
     let mut builder = R::query(user);
+    match (query.trashed.as_deref().unwrap_or_default(), R::soft_delete_column()) {
+        ("" | "without", Some(deleted_at)) => builder = builder.filter(deleted_at.is_null()),
+        ("" | "without", None) | ("with", Some(_)) => {}
+        ("only", Some(deleted_at)) => builder = builder.filter(deleted_at.is_not_null()),
+        _ => invalid!(trashed => Text::UnknownTrashed.get(locale)),
+    }
 
     if query.q.chars().count() > MAX_QUERY_CHARS {
         invalid!(q => Text::SearchTooLong.get(locale));
@@ -159,7 +169,7 @@ pub(crate) async fn project<R: Resource>(
     let mut rows = Vec::with_capacity(models.len());
     for model in models {
         let (fields, key) = fields_and_key(model, key)?;
-        let can = RowCan {
+        let mut can = RowCan {
             view: has_view && R::can_view(user, model),
             update: R::can_update(user, model),
             delete: R::can_delete(user, model),
@@ -171,6 +181,12 @@ pub(crate) async fn project<R: Resource>(
                 .map(|action| (action.name().to_owned(), action.can_run(user, model)))
                 .collect(),
         };
+        trash::fill_can::<R>(&mut can, user, model, &table.schema.actions);
+        if can.trashed {
+            // Custom actions and delete take only records outside the trash.
+            can.delete = false;
+            can.actions.values_mut().for_each(|allowed| *allowed = false);
+        }
         rows.push((fields, key, can));
     }
 

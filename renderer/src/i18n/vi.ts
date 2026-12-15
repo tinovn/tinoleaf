@@ -121,6 +121,35 @@ export const vi = {
   tagsPlaceholder: "Nhập thẻ rồi nhấn Enter",
   removeItem: (label: string) => `Gỡ ${label}`,
   noOptionsFound: "Không tìm thấy lựa chọn phù hợp",
+  // Xoá mềm và thùng rác
+  trashedLabel: "Thùng rác",
+  trashedDefault: "Thùng rác: mặc định",
+  trashedWith: "Cả đã xoá",
+  trashedOnly: "Chỉ thùng rác",
+  trashedBadge: "Đã xoá",
+  trashedBannerTitle: "Bản ghi này đang nằm trong thùng rác.",
+  restore: "Khôi phục",
+  restoreSelected: "Khôi phục đã chọn",
+  forceDelete: "Xoá vĩnh viễn",
+  forceDeleteSelected: "Xoá vĩnh viễn đã chọn",
+  forceDeleteTitle: (singular: string) => `Xoá vĩnh viễn ${singular}?`,
+  forceDeleteText: (name: string) => `"${name}" sẽ bị xoá vĩnh viễn khỏi hệ thống và không thể khôi phục.`,
+  bulkForceDeleteTitle: (count: string, singular: string) => `Xoá vĩnh viễn ${count} ${singular}?`,
+  bulkForceDeleteText: "Các bản ghi đã chọn sẽ bị xoá vĩnh viễn khỏi hệ thống và không thể khôi phục.",
+  forceDeleteConflict: "Không thể xoá vĩnh viễn vì bản ghi vẫn đang được liên kết với dữ liệu khác.",
+  softDeleteConfirm: "Chuyển vào thùng rác",
+  softDeleteText: (name: string) => `"${name}" sẽ được chuyển vào thùng rác và có thể khôi phục sau.`,
+  bulkSoftDeleteText: "Các bản ghi đã chọn sẽ được chuyển vào thùng rác và có thể khôi phục sau.",
+  softDeleted: (singular: string) => `Đã chuyển ${singular} vào thùng rác`,
+  restoreFailed: "Chưa khôi phục được",
+  restoreForbidden: "Tài khoản của bạn không được khôi phục bản ghi này.",
+  forceDeleteForbidden: "Tài khoản của bạn không được xoá vĩnh viễn bản ghi này.",
+  // Bố cục biểu mẫu (Tab, lưới 1–4 cột, Fieldset)
+  formTabsLabel: "Mục biểu mẫu",
+  tabErrorCount: (n: number) => `${n} lỗi`,
+  // Widget biểu đồ
+  chartRangeLabel: "Khoảng thời gian",
+  chartEmptyText: "Chưa có số liệu trong khoảng thời gian này.",
 };
 
 export type Text = typeof vi;

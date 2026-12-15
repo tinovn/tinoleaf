@@ -115,7 +115,7 @@ pub(crate) async fn show<U: Authenticatable>(
                 delete: row.delete,
             };
             // The page-header custom actions the user may run on this record, as on the edit page.
-            return Ok(Json(crate::infolist::view_page(
+            let mut page = crate::infolist::view_page(
                 panel.info(),
                 navigation(&panel, &user).await?,
                 resource.meta(),
@@ -124,7 +124,9 @@ pub(crate) async fn show<U: Authenticatable>(
                 can,
                 infolist.schema,
                 actions,
-            )));
+            );
+            page.page.trashed = row.trashed;
+            return Ok(Json(page));
         }
         [slug, key, "edit"] => {
             let resource = panel.find_resource(slug).ok_or_else(not_found)?;
@@ -141,7 +143,7 @@ pub(crate) async fn show<U: Authenticatable>(
                         update: row.update,
                         delete: row.delete,
                     },
-                    trashed: false,
+                    trashed: row.trashed,
                 },
                 None,
                 Some(resource.form().schema),

@@ -17,5 +17,5 @@ Every card below renders a real vector miniature of a component from `schema/v1/
 - tables | Tables | Combine columns, accent-insensitive search, filters, and pagination.
 - infolists | Infolists | Organize `InfolistSection`, `.aside()` cards, and all six read-only entries on the view page.
 - actions | Actions | Configure per-row policy gates and transactional bulk deletion.
-- widgets | Dashboards and widgets | Mount `StatsWidget` and `TableWidget` cards on the panel dashboard.
+- widgets | Dashboards and widgets | Mount `StatsWidget`, `ChartWidget`, and `TableWidget` cards on the panel dashboard.
 :::

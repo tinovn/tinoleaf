@@ -17,5 +17,5 @@ Mỗi thẻ dưới đây vẽ trực tiếp hình thái thật của một comp
 - tables | Bảng | Xem cách kết hợp các cột, tìm kiếm không dấu, bộ lọc và phân trang.
 - infolists | Infolist | Xem cách tổ chức `InfolistSection`, cột phụ `.aside()` và sáu mục hiển thị chỉ đọc.
 - actions | Action | Xem cách kiểm quyền trên từng dòng và giao dịch xoá hàng loạt.
-- widgets | Bảng điều khiển và widget | Xem cách gắn `StatsWidget` và `TableWidget` lên trang tổng quan.
+- widgets | Bảng điều khiển và widget | Xem cách gắn `StatsWidget`, `ChartWidget` và `TableWidget` lên trang tổng quan.
 :::

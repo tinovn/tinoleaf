@@ -3,7 +3,7 @@
 // renders a responsive card grid where each card draws a real non-image UI miniature of the component
 // (zero nested <button>/<input> elements inside <Link> for strict HTML5/ARIA compliance) and opens its showcase page.
 import { cx, fieldBox, FOCUS_RING, IconTile, StatusBadge, useTinoLink } from "@tino/ui";
-import { Calendar, Check, ChevronDown, Clock, Copy, Pencil, Search, Trash2 } from "lucide-react";
+import { Calendar, Check, ChevronDown, Clock, Copy, Pencil, RotateCcw, Search, Trash2 } from "lucide-react";
 import {
   COMPONENT_GROUP_LABELS,
   componentDisplayName,
@@ -172,6 +172,36 @@ function MiniPreview({ kind, en }: { kind: DocShowcaseKind; en: boolean }) {
           </div>
         </div>
       );
+    case "layout-tabs":
+      return (
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 border-b border-line pb-1.5 text-[11px]">
+            <span className="inline-flex items-center gap-1 border-b-2 border-brand-fill pb-1 font-semibold text-ink">
+              {en ? "Details" : "Thông tin"}
+              <span className="rounded-full bg-bad-bg px-1.5 py-0.5 text-[10px] leading-none font-semibold text-bad tabular-nums">
+                {en ? "1 error" : "1 lỗi"}
+              </span>
+            </span>
+            <span className="pb-1 font-medium text-ink-3">{en ? "Options" : "Tuỳ chọn"}</span>
+          </div>
+          <div className="rounded-lg border border-line bg-panel p-2">
+            <span className="block h-2.5 w-3/4 rounded-xs bg-panel-3" />
+          </div>
+        </div>
+      );
+    case "layout-fieldset":
+      return (
+        <div className="rounded-lg border border-line bg-panel p-2">
+          <div className="rounded-md border border-line bg-panel-2/60 p-2">
+            <span className="block text-[10.5px] font-semibold text-ink-2">{en ? "Pricing & stock" : "Giá & Tồn kho"}</span>
+            <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+              <span className="block h-3 rounded-xs bg-panel-3" />
+              <span className="block h-3 rounded-xs bg-panel-3" />
+              <span className="block h-3 rounded-xs bg-panel-3" />
+            </div>
+          </div>
+        </div>
+      );
     case "column-text":
       return (
         <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2">
@@ -307,6 +337,30 @@ function MiniPreview({ kind, en }: { kind: DocShowcaseKind; en: boolean }) {
           </span>
         </div>
       );
+    case "action-restore":
+      return (
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-panel px-3 py-2 text-[12px]">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate font-medium text-ink">Bánh trung thu 2025</span>
+            <StatusBadge tone="warn">{en ? "Trashed" : "Đã xoá"}</StatusBadge>
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-brand-100 px-2 py-1 text-[11px] font-semibold text-brand-ink">
+            <RotateCcw className="size-3" /> {en ? "Restore" : "Khôi phục"}
+          </span>
+        </div>
+      );
+    case "action-force-delete":
+      return (
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-panel px-3 py-2 text-[12px]">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate font-medium text-ink">Bánh trung thu 2025</span>
+            <StatusBadge tone="warn">{en ? "Trashed" : "Đã xoá"}</StatusBadge>
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-bad-bg px-2 py-1 text-[11px] font-semibold text-bad">
+            <Trash2 className="size-3" /> {en ? "Delete" : "Xoá hẳn"}
+          </span>
+        </div>
+      );
     case "action-bulk-delete":
       return (
         <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2 text-[12px]">
@@ -355,6 +409,27 @@ function MiniPreview({ kind, en }: { kind: DocShowcaseKind; en: boolean }) {
           <span className="font-mono font-semibold text-ink">DH-1042</span>
           <span className="text-ink-2 tabular-nums">{en ? "₫815,000" : "815.000 đ"}</span>
           <StatusBadge tone="warn">{en ? "New" : "Mới"}</StatusBadge>
+        </div>
+      );
+    case "widget-chart":
+      return (
+        <div className="rounded-lg border border-line bg-panel px-3 py-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[12px] font-semibold text-ink tabular-nums">
+              {en ? "₫140.6M" : "140,6 tr"}
+            </span>
+            <StatusBadge tone="ok" dot={false}>
+              +14,2%
+            </StatusBadge>
+          </div>
+          <div className="mt-2 flex h-9 items-end gap-1.5">
+            <span className="h-4 flex-1 rounded-t-[3px] bg-brand-200" />
+            <span className="h-6 flex-1 rounded-t-[3px] bg-brand-200" />
+            <span className="h-5 flex-1 rounded-t-[3px] bg-brand-200" />
+            <span className="h-7 flex-1 rounded-t-[3px] bg-brand-200" />
+            <span className="h-6 flex-1 rounded-t-[3px] bg-brand-200" />
+            <span className="h-9 flex-1 rounded-t-[3px] bg-brand" />
+          </div>
         </div>
       );
   }

@@ -17,5 +17,5 @@ Every card below renders a real vector miniature of a component from `schema/v1/
 - tables | Tables | Combine columns, `go/sqlitefold` search, filters, and pagination.
 - infolists | Infolists | Organize `NewInfolistSection`, `.Aside()` cards, and all six read-only entries on the view page.
 - actions | Actions | Configure per-row `auth.Ability` gates and transactional bulk deletion.
-- widgets | Dashboards and widgets | Mount `NewStatsWidget` and `NewTableWidget` cards on the panel dashboard.
+- widgets | Dashboards and widgets | Mount `NewStatsWidget`, `NewChartWidget`, and `NewTableWidget` cards on the panel dashboard.
 :::

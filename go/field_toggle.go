@@ -65,9 +65,15 @@ func (f *Toggle) Placeholder(placeholder string) *Toggle {
 	return f
 }
 
-// ColumnSpanFull stretches the field across the entire row of a two-column form.
+// ColumnSpanFull stretches the field across the entire row of a multi-column form.
 func (f *Toggle) ColumnSpanFull() *Toggle {
 	f.setColumnSpanFull()
+	return f
+}
+
+// ColumnSpan stretches the field across n columns (1..4) of a multi-column form, section or fieldset.
+func (f *Toggle) ColumnSpan(n int) *Toggle {
+	f.setColumnSpan(n)
 	return f
 }
 

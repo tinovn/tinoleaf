@@ -28,8 +28,9 @@ pub mod value;
 mod widget;
 
 pub use action::{
-    Action, ActionContext, ActionOutcome, BulkCustomAction, BulkDeleteAction, DeleteAction, EditAction, HeaderAction,
-    NoInput, ResourceAction, TableBulkAction, TableHeaderAction, TableRowAction, TypedInput, ViewAction,
+    Action, ActionContext, ActionOutcome, BulkCustomAction, BulkDeleteAction, BulkForceDeleteAction, BulkRestoreAction,
+    DeleteAction, EditAction, ForceDeleteAction, HeaderAction, NoInput, ResourceAction, RestoreAction, TableBulkAction,
+    TableHeaderAction, TableRowAction, TypedInput, ViewAction,
 };
 pub use column::{BadgeColumn, DateColumn, MoneyColumn, NumberColumn, TableColumn, TextColumn, ToggleColumn};
 pub use entry::{BadgeEntry, BooleanEntry, DateEntry, InfolistEntry, MoneyEntry, NumberEntry, TextEntry};
@@ -38,7 +39,7 @@ pub use field::{
     Select, TagsInput, TextInput, Textarea, Toggle, Untyped,
 };
 pub use filter::{SelectFilter, TableFilter, TernaryFilter};
-pub use form::{Form, Section};
+pub use form::{Fieldset, Form, Section, Tab, Tabs};
 pub use infolist::{Infolist, InfolistSection};
 pub use panel::Panel;
 pub use panel_check::PanelError;
@@ -47,19 +48,23 @@ pub use renderer::Renderer;
 pub use resource::Resource;
 pub use schema::SCHEMA_VERSION;
 pub use table::Table;
-pub use widget::{DashboardWidget, Stat, StatValue, StatsWidget, TableWidget, WidgetContext};
+pub use widget::{
+    ChartData, ChartSeries, ChartWidget, DashboardWidget, Stat, StatValue, StatsWidget, TableWidget, WidgetContext,
+};
 
 /// `use tinoleaf::prelude::*;` in a resource file.
 pub mod prelude {
     pub use crate::schema::{
-        ActionConfirm, ActionConfirmKind, Breakpoint, Color, Icon, Locale, SortDirection, WidgetSpan,
+        ActionConfirm, ActionConfirmKind, Breakpoint, ChartRangeOption, ChartValueFormat, ChartVariant, Color, Icon,
+        Locale, SortDirection, WidgetSpan,
     };
     pub use crate::{
         Action, ActionContext, ActionField, ActionOutcome, BadgeColumn, BadgeEntry, BooleanEntry, BulkCustomAction,
-        BulkDeleteAction, CheckboxList, DateColumn, DateEntry, DatePicker, DateTimePicker, DeleteAction, EditAction,
-        Form, HeaderAction, Infolist, InfolistSection, MoneyColumn, MoneyEntry, MoneyInput, MultiSelect, NoInput,
-        NumberColumn, NumberEntry, NumberInput, Panel, Radio, Resource, ResourceAction, Section, Select, SelectFilter,
-        Stat, StatValue, StatsWidget, Table, TableWidget, TagsInput, TernaryFilter, TextColumn, TextEntry, TextInput,
-        Textarea, Toggle, ToggleColumn, TypedInput, ViewAction, WidgetContext,
+        BulkDeleteAction, BulkForceDeleteAction, BulkRestoreAction, ChartData, ChartSeries, ChartWidget, CheckboxList,
+        DateColumn, DateEntry, DatePicker, DateTimePicker, DeleteAction, EditAction, Fieldset, ForceDeleteAction, Form,
+        HeaderAction, Infolist, InfolistSection, MoneyColumn, MoneyEntry, MoneyInput, MultiSelect, NoInput,
+        NumberColumn, NumberEntry, NumberInput, Panel, Radio, Resource, ResourceAction, RestoreAction, Section, Select,
+        SelectFilter, Stat, StatValue, StatsWidget, Tab, Table, TableWidget, Tabs, TagsInput, TernaryFilter,
+        TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn, TypedInput, ViewAction, WidgetContext,
     };
 }

@@ -1,22 +1,32 @@
 //! `GET {path}/_widgets/{id}`: one widget's data (`schema/v1/http-contract.md` §4). A widget the user may
-//! not see is `403`; a widget that fails is `500` with a plain message (the cause goes to the log and
-//! the app's error reporters, not to the browser), and the other widgets still load.
+//! not see is `403`, before `?range=` is read; a range the widget does not declare (any range for a widget
+//! other than a chart) is `422`; a widget that fails is `500` with a plain message (the cause goes to the
+//! log and the app's error reporters, not to the browser), and the other widgets still load.
 
 use std::sync::Arc;
 
 use laravel::auth::{Auth, Authenticatable};
 use laravel::container::Inject;
-use laravel::http::{IntoResponse, Json, Response, StatusCode};
+use laravel::http::{IntoResponse, Json, Request, Response, StatusCode};
 use laravel::routing::Params;
+use laravel::validation::invalid;
 use serde_json::json;
 
 use super::support::{current_user, forbidden, not_found};
+use crate::i18n::Text;
 use crate::panel::Panel;
+
+#[laravel::query]
+pub(crate) struct WidgetQuery {
+    /// A chart's range key; blank or absent means its default range.
+    pub range: Option<String>,
+}
 
 pub(crate) async fn show<U: Authenticatable>(
     auth: Auth<U>,
     panel: Inject<Panel<U>>,
     Params(id): Params<String>,
+    request: Request,
 ) -> laravel::Result<Response> {
     let user = current_user(&auth).await?;
     let widget = panel
@@ -27,7 +37,14 @@ pub(crate) async fn show<U: Authenticatable>(
     if !widget.0.visible(&user) {
         return Err(forbidden());
     }
-    match widget.0.data(&panel, Arc::new(user)).await {
+    let query: WidgetQuery = request.query().await?;
+    let range = query.range.as_deref().filter(|range| !range.is_empty());
+    if let Some(range) = range
+        && !widget.0.accepts_range(range)
+    {
+        invalid!(range => Text::UnknownRange.get(panel.locale));
+    }
+    match widget.0.data_in_range(&panel, Arc::new(user), range).await {
         Ok(data) => Ok(Json(data).into_response()),
         Err(error) if error.status().is_server_error() => {
             // The cause goes to the log and the app's reporters, once; the browser gets a plain answer.

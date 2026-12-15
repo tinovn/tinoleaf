@@ -7,7 +7,8 @@
 //! - `updated_at`: app tự đặt
 
 use laravel::db::{Builder, Json};
-use laravel::model::{create, update};
+use laravel::model::{Column, create, update};
+use laravel::time::Timestamp;
 use laravel::validation::Sometimes;
 use tinoleaf::prelude::*;
 
@@ -79,60 +80,77 @@ impl Resource for ProductResource {
             .default_sort(Product::name, SortDirection::Asc)
             .action(EditAction)
             .action(DeleteAction)
+            .action(RestoreAction)
+            .action(ForceDeleteAction)
             .bulk_action(BulkDeleteAction)
+            .bulk_action(BulkRestoreAction)
+            .bulk_action(BulkForceDeleteAction)
     }
     // docs:end
 
     // docs:start product-form
     fn form(form: Form<Product>) -> Form<Product> {
-        form.section(
-            Section::make("Thông tin")
-                .field(TextInput::make(Product::name).label("Tên").required())
-                .field(TextInput::make(Product::sku).label("SKU").mono().required())
-                .field(
-                    Select::make(Product::category_id)
-                        .label("Danh mục")
-                        .relationship(Category::name)
-                        .required(),
+        form.tabs([
+            Tab::make("thong-tin", "Thông tin & Giá").icon(Icon::Cube).section(
+                Section::make("Thông tin sản phẩm")
+                    .columns(3)
+                    .field(TextInput::make(Product::name).label("Tên").column_span(2).required())
+                    .field(TextInput::make(Product::sku).label("SKU").mono().required())
+                    .field(
+                        Select::make(Product::category_id)
+                            .label("Danh mục")
+                            .relationship(Category::name)
+                            .column_span_full()
+                            .required(),
+                    )
+                    .fieldset(
+                        Fieldset::make("Giá & Tồn kho")
+                            .columns(3)
+                            .field(MoneyInput::make(Product::price).label("Giá bán").required())
+                            .field(
+                                MoneyInput::make(Product::compare_price)
+                                    .label("Giá so sánh")
+                                    .hint("Giá gạch ngang, để trống nếu không giảm giá."),
+                            )
+                            .field(NumberInput::make(Product::stock).label("Tồn kho").min(0).suffix("cái")),
+                    ),
+            ),
+            Tab::make("mo-ta", "Mô tả & Tuỳ chọn")
+                .icon(Icon::Sliders)
+                .section(
+                    Section::make("Mô tả & tuỳ chọn")
+                        .field(Textarea::make(Product::description).label("Mô tả"))
+                        .field(
+                            TagsInput::make(Product::options)
+                                .label("Tuỳ chọn kèm theo")
+                                .suggestions(["Ghi chữ", "Nến", "Hộp quà", "Giao nhanh"])
+                                .max_items(6)
+                                .max_tag_length(32),
+                        )
+                        .field(
+                            CheckboxList::make(Product::channels)
+                                .label("Kênh mở bán")
+                                .options_with_description([
+                                    ("web", "Website cửa hàng", "Đặt giao tận nơi trong ngày"),
+                                    ("pos", "Quầy tại tiệm", "Bán trực tiếp tại quầy"),
+                                ])
+                                .columns(2)
+                                .bulk_toggleable(),
+                        ),
                 )
-                .field(
-                    MultiSelect::make(Product::allergens)
-                        .label("Chất gây dị ứng")
-                        .options([("milk", "Sữa"), ("egg", "Trứng"), ("nut", "Hạt"), ("gluten", "Lúa mì")])
-                        .searchable()
-                        .max_items(5),
-                )
-                .field(Textarea::make(Product::description).label("Mô tả"))
-                .field(
-                    TagsInput::make(Product::options)
-                        .label("Tuỳ chọn kèm theo")
-                        .suggestions(["Ghi chữ", "Nến", "Hộp quà", "Giao nhanh"])
-                        .max_items(6)
-                        .max_tag_length(32),
-                )
-                .field(
-                    CheckboxList::make(Product::channels)
-                        .label("Kênh mở bán")
-                        .options_with_description([
-                            ("web", "Website cửa hàng", "Đặt giao tận nơi trong ngày"),
-                            ("pos", "Quầy tại tiệm", "Bán trực tiếp tại quầy"),
-                        ])
-                        .columns(2)
-                        .bulk_toggleable(),
+                .section(
+                    Section::make("Phân loại & hiển thị")
+                        .aside()
+                        .field(
+                            MultiSelect::make(Product::allergens)
+                                .label("Chất gây dị ứng")
+                                .options([("milk", "Sữa"), ("egg", "Trứng"), ("nut", "Hạt"), ("gluten", "Lúa mì")])
+                                .searchable()
+                                .max_items(5),
+                        )
+                        .field(Toggle::make(Product::is_visible).label("Hiện trên cửa hàng")),
                 ),
-        )
-        .section(
-            Section::make("Giá và kho")
-                .aside()
-                .field(MoneyInput::make(Product::price).label("Giá bán").required())
-                .field(
-                    MoneyInput::make(Product::compare_price)
-                        .label("Giá so sánh")
-                        .hint("Giá gạch ngang, để trống nếu không giảm giá."),
-                )
-                .field(NumberInput::make(Product::stock).label("Tồn kho").min(0).suffix("cái"))
-                .field(Toggle::make(Product::is_visible).label("Hiện trên cửa hàng")),
-        )
+        ])
     }
     // docs:end
 
@@ -160,6 +178,18 @@ impl Resource for ProductResource {
 
     fn can_delete(user: &User, record: &Product) -> bool {
         ProductPolicy::delete(user, record)
+    }
+
+    fn soft_delete_column() -> Option<Column<Product, Option<Timestamp>>> {
+        Some(Product::deleted_at)
+    }
+
+    fn can_restore(user: &User, record: &Product) -> bool {
+        ProductPolicy::restore(user, record)
+    }
+
+    fn can_force_delete(user: &User, record: &Product) -> bool {
+        ProductPolicy::force_delete(user, record)
     }
     // docs:end
 

@@ -2,7 +2,9 @@
 //! always loaded through `R::query(user)`, so one outside the user's scope is `404` like a missing one.
 //! Permissions are checked before the body is validated: a user who may not write never sees a `422`.
 //! A write may only point a relationship at a record the user may list in the related resource, and must
-//! leave the record inside `query(user)`; otherwise nothing is written.
+//! leave the record inside `query(user)`; otherwise nothing is written. On a resource with soft deletes a
+//! record in the trash still opens (flagged `_can.trashed`), but only one outside it is deleted, into the
+//! trash.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -17,6 +19,7 @@ use serde_json::Value;
 use super::support::{
     current_user, fields_and_key, forbidden, not_found, parse_key, related_titles, text, transaction,
 };
+use super::trash;
 use crate::field::FieldSpec;
 use crate::form::Form;
 use crate::i18n::Text;
@@ -41,7 +44,7 @@ pub(crate) async fn viewable<R: Resource>(user: &R::User, raw: &str) -> laravel:
     if !R::can_view(user, &model) {
         return Err(forbidden());
     }
-    let can = RowCan {
+    let mut can = RowCan {
         view: false,
         update: R::can_update(user, &model),
         delete: R::can_delete(user, &model),
@@ -50,6 +53,10 @@ pub(crate) async fn viewable<R: Resource>(user: &R::User, raw: &str) -> laravel:
         trashed: false,
         actions: BTreeMap::new(),
     };
+    let actions = R::table(Table::new()).into_spec().schema.actions;
+    trash::fill_can::<R>(&mut can, user, &model, &actions);
+    // A record in the trash is not deleted again.
+    can.delete &= !can.trashed;
     Ok((model, can))
 }
 
@@ -116,7 +123,8 @@ pub(crate) async fn record<R: Resource>(panel: &Panel<R::User>, user: &R::User, 
     })
 }
 
-/// Titles of the records of `R` whose keys are `keys`, among those the user may see, by key.
+/// Titles of the records of `R` whose keys are `keys`, among those the user may see outside the trash, by
+/// key.
 pub(crate) async fn titles<R: Resource>(
     user: &R::User,
     title: &'static str,
@@ -127,7 +135,7 @@ pub(crate) async fn titles<R: Resource>(
         return Ok(HashMap::new());
     }
     let mut titles = HashMap::new();
-    for model in R::query(user).find_many(keys).await? {
+    for model in trash::live::<R>(user).find_many(keys).await? {
         let (fields, key) = fields_and_key(&model, <R::Model as Model>::META.key.name())?;
         titles.insert(key, fields.get(title).cloned().unwrap_or(Value::Null));
     }
@@ -225,12 +233,15 @@ async fn in_scope<R: Resource>(user: &R::User, model: &R::Model) -> laravel::Res
     Ok(key)
 }
 
+/// Deletes one record outside the trash (`404` for one in it): into the trash on a resource with soft
+/// deletes.
 pub(crate) async fn destroy<R: Resource>(user: &R::User, raw: &str) -> laravel::Result<()> {
-    let model = find::<R>(user, raw).await?;
+    let key = parse_key::<<R::Model as Model>::Key>(raw).ok_or_else(not_found)?;
+    let model = trash::live::<R>(user).find(key).await?.ok_or_else(not_found)?;
     if !R::can_delete(user, &model) {
         return Err(forbidden());
     }
-    R::delete(model).await
+    trash::delete::<R>(model).await
 }
 
 pub(crate) async fn show<U: Authenticatable>(

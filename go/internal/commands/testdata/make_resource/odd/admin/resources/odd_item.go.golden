@@ -6,11 +6,13 @@ package resources
 // - ID: app tự đặt
 // - Status: kiểu ItemStatus chưa có ô nhập
 // - SecretNote: json:"-"
+// - DeletedAt: app tự đặt
 // - CreatedAt: app tự đặt
 // - UpdatedAt: app tự đặt
 
 import (
 	"context"
+	"time"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -48,7 +50,11 @@ func OddItems() *tinoleaf.Resource[models.OddItem, models.User] {
 				Column(tinoleaf.NewNumberColumn(&r.MetricID)).
 				EditAction().
 				DeleteAction().
-				BulkDeleteAction()
+				RestoreAction().
+				ForceDeleteAction().
+				BulkDeleteAction().
+				BulkRestoreAction().
+				BulkForceDeleteAction()
 		},
 		Form: func(r *models.OddItem) *tinoleaf.Form {
 			return tinoleaf.NewForm().
@@ -68,11 +74,14 @@ func OddItems() *tinoleaf.Resource[models.OddItem, models.User] {
 			// return model.Query[models.OddItem]().Where("user_id", "=", user.ID)
 			return model.Query[models.OddItem]()
 		},
-		CanViewAny: policies.OddItemViewAny,
-		CanView:    policies.OddItemView,
-		CanCreate:  policies.OddItemCreate,
-		CanUpdate:  policies.OddItemUpdate,
-		CanDelete:  policies.OddItemDelete,
+		CanViewAny:     policies.OddItemViewAny,
+		CanView:        policies.OddItemView,
+		CanCreate:      policies.OddItemCreate,
+		CanUpdate:      policies.OddItemUpdate,
+		CanDelete:      policies.OddItemDelete,
+		SoftDelete:     func(r *models.OddItem) **time.Time { return &r.DeletedAt },
+		CanRestore:     policies.OddItemRestore,
+		CanForceDelete: policies.OddItemForceDelete,
 		Create: tinoleaf.CreateWith(func(ctx context.Context, _ *models.User, in OddItemCreateInput) (*models.OddItem, error) {
 			// TODO(tinoleaf): Status, SecretNote bắt buộc nhưng không có trong input; đặt giá trị ở đây, ví dụ record.Status = ...
 			record := models.OddItem{

@@ -108,9 +108,15 @@ func (f *MultiSelect) Placeholder(placeholder string) *MultiSelect {
 	return f
 }
 
-// ColumnSpanFull stretches the field across the entire row of a two-column form.
+// ColumnSpanFull stretches the field across the entire row of a multi-column form.
 func (f *MultiSelect) ColumnSpanFull() *MultiSelect {
 	f.setColumnSpanFull()
+	return f
+}
+
+// ColumnSpan stretches the field across n columns (1..4) of a multi-column form, section or fieldset.
+func (f *MultiSelect) ColumnSpan(n int) *MultiSelect {
+	f.setColumnSpan(n)
 	return f
 }
 

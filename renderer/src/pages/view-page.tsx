@@ -34,6 +34,7 @@ import {
   type UnknownNode,
 } from "../schema";
 import { ApiErrorView } from "../states/api-error-view";
+import { TrashedBanner } from "./trashed-banner";
 
 export interface ViewPageActionContext {
   page: Page;
@@ -348,6 +349,7 @@ export function ViewPage({ page, infolist, headerActions, renderActions }: ViewP
   return (
     <>
       <ViewHeader page={page} icon={icon} actions={actions} />
+      <TrashedBanner page={page} canRestore={data.can.restore} />
       {hasEntries ? (
         <InfolistView infolist={infolist} data={data.data} ctx={ctx} />
       ) : (

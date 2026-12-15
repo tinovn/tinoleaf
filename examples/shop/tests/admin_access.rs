@@ -8,10 +8,11 @@ use serde_json::json;
 use support::{admin, assert_schema, assert_security_headers, category, product, shopper};
 
 /// Every GET endpoint of the panel, for the catalog.
-const READS: [&str; 8] = [
+const READS: [&str; 9] = [
     "/admin/_me",
     "/admin/_schema?page=",
     "/admin/_widgets/so-lieu",
+    "/admin/_widgets/revenue-chart",
     "/admin/_widgets/don-moi",
     "/admin/_schema?page=products",
     "/admin/_rows/products",
@@ -107,6 +108,7 @@ async fn an_admin_reads_every_endpoint(app: Application) {
         ("/admin/_rows/customers", "Rows"),
         ("/admin/_options/orders/customer_id", "Options"),
         ("/admin/_widgets/so-lieu", "StatsData"),
+        ("/admin/_widgets/revenue-chart", "ChartWidgetData"),
         ("/admin/_widgets/don-moi", "TableWidgetData"),
     ] {
         let response = app

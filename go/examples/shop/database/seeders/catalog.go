@@ -2,6 +2,7 @@ package seeders
 
 import (
 	"context"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -156,6 +157,27 @@ func catalog(ctx context.Context) error {
 			Allergens:    db.NewJSON(allergens),
 			Channels:     db.NewJSON(channels),
 		}
+	}
+
+	// Two mooncakes from last season already in the trash, to try restore and force delete.
+	trashedAt := time.Now()
+	for _, row := range []struct {
+		name, sku string
+		price     int64
+	}{
+		{"Bánh trung thu thập cẩm 2025", "BT-2025-TC", 85},
+		{"Bánh dẻo hạt sen 2025", "BT-2025-HS", 75},
+	} {
+		products = append(products, models.Product{
+			CategoryID: categories[3].ID,
+			Name:       row.name,
+			SKU:        row.sku,
+			Price:      row.price * 1_000,
+			Options:    db.NewJSON([]string{}),
+			Allergens:  db.NewJSON([]string{}),
+			Channels:   db.NewJSON([]string{"web", "pos"}),
+			DeletedAt:  &trashedAt,
+		})
 	}
 
 	return model.InsertMany(ctx, products)

@@ -65,9 +65,15 @@ func (f *DatePicker) Placeholder(placeholder string) *DatePicker {
 	return f
 }
 
-// ColumnSpanFull stretches the field across the entire row of a two-column form.
+// ColumnSpanFull stretches the field across the entire row of a multi-column form.
 func (f *DatePicker) ColumnSpanFull() *DatePicker {
 	f.setColumnSpanFull()
+	return f
+}
+
+// ColumnSpan stretches the field across n columns (1..4) of a multi-column form, section or fieldset.
+func (f *DatePicker) ColumnSpan(n int) *DatePicker {
+	f.setColumnSpan(n)
 	return f
 }
 
@@ -135,8 +141,14 @@ func (f *DateTimePicker) Placeholder(placeholder string) *DateTimePicker {
 	return f
 }
 
-// ColumnSpanFull stretches the field across the entire row of a two-column form.
+// ColumnSpanFull stretches the field across the entire row of a multi-column form.
 func (f *DateTimePicker) ColumnSpanFull() *DateTimePicker {
 	f.setColumnSpanFull()
+	return f
+}
+
+// ColumnSpan stretches the field across n columns (1..4) of a multi-column form, section or fieldset.
+func (f *DateTimePicker) ColumnSpan(n int) *DateTimePicker {
+	f.setColumnSpan(n)
 	return f
 }

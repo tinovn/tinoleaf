@@ -3,6 +3,9 @@
 
 mod support;
 
+use std::sync::Arc;
+
+use app::admin::dashboard;
 use app::models::{Customer, Order, OrderStatus, Product};
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -10,6 +13,7 @@ use laravel::time::Timestamp;
 use laravel::time::civil;
 use serde_json::Value;
 use support::{admin, assert_schema, category};
+use tinoleaf::WidgetContext;
 
 /// A time on the panel's clock.
 fn vn(month: i8, day: i8, hour: i8, minute: i8) -> Timestamp {
@@ -163,4 +167,95 @@ async fn the_menu_counts_waiting_orders(app: Application) {
     let sales = &menu.iter().find(|(label, _)| label == "Bán hàng").unwrap().1;
     assert_eq!(sales[0], ("orders".to_owned(), Value::from(2)));
     assert_eq!(sales[1], ("customers".to_owned(), Value::Null));
+}
+
+#[laravel::test]
+async fn the_revenue_chart_buckets_paid_orders_in_vietnam_timezone(app: Application) {
+    app.travel_to(vn(12, 15, 10, 0));
+
+    // Boundary orders around local midnight (Asia/Ho_Chi_Minh = UTC+7):
+    // 23:30 on 8 Dec is before the 7d window [09/12 00:00, 16/12 00:00), but inside 14d (and previous 7d window).
+    order("2001", 400_000, OrderStatus::Paid, vn(12, 8, 23, 30)).await;
+    // 00:30 on 9 Dec is 17:30 UTC on 8 Dec, yet belongs to 09/12 in Vietnam time.
+    order("2002", 250_000, OrderStatus::Paid, vn(12, 9, 0, 30)).await;
+    // 23:30 on 14 Dec stays on 14/12.
+    order("2003", 600_000, OrderStatus::Paid, vn(12, 14, 23, 30)).await;
+    // 00:30 on 15 Dec is 17:30 UTC on 14 Dec, yet belongs to 15/12 in Vietnam time.
+    order("2004", 350_000, OrderStatus::Paid, vn(12, 15, 0, 30)).await;
+    // Unpaid / non-paid orders must never be counted in daily revenue.
+    order("2005", 999_000, OrderStatus::New, vn(12, 15, 1, 0)).await;
+    order("2006", 888_000, OrderStatus::Ship, vn(12, 15, 2, 0)).await;
+    order("2007", 777_000, OrderStatus::Cancel, vn(12, 14, 10, 0)).await;
+    order("2008", 666_000, OrderStatus::Refund, vn(12, 14, 11, 0)).await;
+
+    let boss = Arc::new(admin().await);
+    let chart = dashboard::revenue_chart();
+
+    // 7d window: [09/12, 15/12] -> 7 labels, total = 250k + 600k + 350k = 1.200.000 đ, prev 7d = 400k -> +200,0%.
+    let data_7d = chart
+        .data(WidgetContext::new(boss.clone(), "Asia/Ho_Chi_Minh"), Some("7d"))
+        .await
+        .unwrap();
+    assert_eq!(
+        data_7d.labels,
+        ["09/12", "10/12", "11/12", "12/12", "13/12", "14/12", "15/12"]
+    );
+    assert_eq!(data_7d.series.len(), 1);
+    assert_eq!(data_7d.series[0].name, "Doanh thu");
+    let vals_7d: Vec<i64> = data_7d.series[0].values.iter().map(|n| n.as_i64().unwrap()).collect();
+    assert_eq!(vals_7d, [250_000, 0, 0, 0, 0, 600_000, 350_000]);
+    assert_eq!(data_7d.summary.as_deref(), Some("1.200.000 đ"));
+    assert_eq!(data_7d.delta.as_deref(), Some("+200,0%"));
+
+    // Default (14d) includes 08/12 (400k) as well -> total = 1.600.000 đ.
+    let data_14d = chart
+        .data(WidgetContext::new(boss.clone(), "Asia/Ho_Chi_Minh"), None)
+        .await
+        .unwrap();
+    assert_eq!(data_14d.labels.len(), 14);
+    assert_eq!(data_14d.labels.first().map(String::as_str), Some("02/12"));
+    assert_eq!(data_14d.labels.last().map(String::as_str), Some("15/12"));
+    let dec8_idx = data_14d.labels.iter().position(|l| l == "08/12").unwrap();
+    let dec9_idx = data_14d.labels.iter().position(|l| l == "09/12").unwrap();
+    let dec14_idx = data_14d.labels.iter().position(|l| l == "14/12").unwrap();
+    let dec15_idx = data_14d.labels.iter().position(|l| l == "15/12").unwrap();
+    assert_eq!(data_14d.series[0].values[dec8_idx].as_i64(), Some(400_000));
+    assert_eq!(data_14d.series[0].values[dec9_idx].as_i64(), Some(250_000));
+    assert_eq!(data_14d.series[0].values[dec14_idx].as_i64(), Some(600_000));
+    assert_eq!(data_14d.series[0].values[dec15_idx].as_i64(), Some(350_000));
+    assert_eq!(data_14d.summary.as_deref(), Some("1.600.000 đ"));
+
+    // 30d returns 30 daily labels.
+    let data_30d = chart
+        .data(WidgetContext::new(boss.clone(), "Asia/Ho_Chi_Minh"), Some("30d"))
+        .await
+        .unwrap();
+    assert_eq!(data_30d.labels.len(), 30);
+
+    // Dashboard schema layout: stats (full), revenue-chart (main), don-moi (side).
+    let schema_res = app
+        .get("/admin/_schema?page=")
+        .header("accept", "application/json")
+        .acting_as(boss.as_ref())
+        .await;
+    schema_res.assert_status(200);
+    assert_schema("Page", &schema_res);
+    let widgets = schema_res.json()["widgets"].as_array().unwrap().clone();
+    assert_eq!(widgets.len(), 3);
+    assert_eq!(
+        (widgets[0]["id"].as_str(), widgets[0]["span"].as_str()),
+        (Some("so-lieu"), Some("full"))
+    );
+    assert_eq!(
+        (
+            widgets[1]["id"].as_str(),
+            widgets[1]["type"].as_str(),
+            widgets[1]["span"].as_str()
+        ),
+        (Some("revenue-chart"), Some("chart"), Some("main"))
+    );
+    assert_eq!(
+        (widgets[2]["id"].as_str(), widgets[2]["span"].as_str()),
+        (Some("don-moi"), Some("side"))
+    );
 }

@@ -1,18 +1,26 @@
-// Layout rules checked on the real page: full-width content and equal-height form columns at 1920, no empty column
-// beside a lone overview widget or horizontal table scroll at 1440, and single-column forms / readable filters at 390.
+// Layout rules checked on the real page: full-width content and equal-height form columns at 1920, the revenue chart
+// and the latest orders sharing one row without a gap or horizontal table scroll at 1440, and single-column forms /
+// readable filters at 390.
 import { expect, test, type Page } from "@playwright/test";
 import { ADMIN_STATE } from "./fixtures/login";
 
 test.use({ storageState: ADMIN_STATE });
 
-test("at 1440 the latest-orders table, alone in its row, is as wide as the widget grid", async ({ page }) => {
+test("at 1440 the revenue chart (main) and the latest orders (side) share one row as wide as the grid", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/admin");
   const latest = page.getByRole("region", { name: "Đơn mới nhất" });
+  const chart = page.getByRole("region", { name: "Doanh thu theo ngày" });
   await expect(latest.getByRole("table")).toBeVisible();
+  await expect(chart).toBeVisible();
   const grid = await latest.locator("..").boundingBox();
-  const table = await latest.boundingBox();
-  expect(table?.width).toBeCloseTo(grid?.width ?? 0, 0);
+  const side = await latest.boundingBox();
+  const main = await chart.boundingBox();
+  expect(Math.abs((main?.y ?? 0) - (side?.y ?? 0))).toBeLessThanOrEqual(1);
+  expect(main?.width ?? 0).toBeGreaterThan(side?.width ?? 0);
+  expect((side?.x ?? 0) + (side?.width ?? 0) - (main?.x ?? 0)).toBeCloseTo(grid?.width ?? 0, 0);
+  const overflow = await latest.evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
 });
 
 test("at 1920 a single-section form fills the content width in two columns and has no overflow", async ({ page }) => {

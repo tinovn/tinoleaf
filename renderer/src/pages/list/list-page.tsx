@@ -1,20 +1,23 @@
 // List page of a resource (docs/quy-cach-bang.md of tino-ui): PageHeader with "Tạo …", filter row, DataTable in
 // server mode on `_rows/{resource}`. Search, filters, sort and page live on the URL (use-list-params.ts).
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Eye, Pencil, Plus, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Eye, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
   DataTable,
   EmptyState,
   PageHeader,
+  StatusBadge,
   setPage,
   useTinoLink,
+  useToast,
   type MenuItem,
 } from "../../tino-ui";
 import { ActionDialog, actionIcon } from "../../actions/action-dialog";
 import { ConfirmDelete, type DeleteTarget } from "../../actions/confirm-delete";
-import { redirectHref } from "../../actions/run-bulk-delete";
+import { ConfirmForceDelete, type ForceDeleteTarget } from "../../actions/confirm-force-delete";
+import { BULK_MAX, redirectHref } from "../../actions/run-bulk-delete";
 import {
   actionButtonKind,
   actionRunKey,
@@ -22,11 +25,13 @@ import {
   isDuoIconName,
   useCustomActionRunner,
 } from "../../actions/run-custom-action";
+import { isApiError } from "../../api/errors";
 import { queryKeys, useApi } from "../../api/queries";
-import { lowerFirst, useLocale, useText } from "../../i18n";
+import { lowerFirst, retryAfterText, useLocale, useText } from "../../i18n";
 import { formatNumber } from "../../format";
 import { tableColumns } from "../../nodes/columns";
 import { UnsupportedNode } from "../../nodes/unsupported-node";
+import { useNotify } from "../../notify/notify";
 import { pageHref, useRouter } from "../../router";
 import type { Page, Row, Table } from "../../schema";
 import { ApiErrorView } from "../../states/api-error-view";
@@ -38,6 +43,9 @@ const NOTHING: ReadonlySet<string> = new Set();
 export function ListPage({ page, table }: { page: Page; table: Table }) {
   const t = useText();
   const api = useApi();
+  const queryClient = useQueryClient();
+  const notify = useNotify();
+  const toast = useToast();
   const { navigate } = useTinoLink();
   const router = useRouter();
   const locale = useLocale();
@@ -46,7 +54,27 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   const can = page.page.can;
 
   const ctx = useMemo(() => ({ locale, timezone, text: t }), [locale, timezone, t]);
-  const { columns, unknown } = useMemo(() => tableColumns(table.columns, ctx), [table.columns, ctx]);
+  const { columns: rawColumns, unknown } = useMemo(() => tableColumns(table.columns, ctx), [table.columns, ctx]);
+  const columns = useMemo(() => {
+    if (!table.soft_deletes || rawColumns.length === 0) return rawColumns;
+    const [first, ...rest] = rawColumns;
+    const baseCell = first!.cell;
+    return [
+      {
+        ...first!,
+        cell: (row: Row) =>
+          row._can.trashed ? (
+            <span className="inline-flex flex-wrap items-center gap-2">
+              <span>{baseCell(row)}</span>
+              <StatusBadge tone="warn">{t.trashedBadge}</StatusBadge>
+            </span>
+          ) : (
+            baseCell(row)
+          ),
+      },
+      ...rest,
+    ];
+  }, [rawColumns, table.soft_deletes, t.trashedBadge]);
   const [state, setState] = useListParams(table);
   const params = toRowsParams(state);
   const rows = useQuery({
@@ -59,14 +87,18 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   // Not from placeholder data: that belongs to the previous query (another filter, another page count).
   const lastPage = rows.isPlaceholderData ? undefined : rows.data?.last_page;
   useEffect(() => {
-    if (lastPage && state.page > lastPage) setState(setPage(state, lastPage));
+    if (lastPage && state.page > lastPage) {
+      setState(setPage(state, lastPage));
+    }
   }, [lastPage, state, setState]);
 
   const bulkDelete = can.delete && (table.bulk_actions ?? []).some((a) => a.type === "bulk_delete");
+  const bulkRestore = (table.bulk_actions ?? []).some((a) => a.type === "bulk_restore");
+  const bulkForceDelete = (table.bulk_actions ?? []).some((a) => a.type === "bulk_force_delete");
   const customRowActions = useMemo(() => (table.actions ?? []).filter(isCustomAction), [table.actions]);
   const customBulkActions = useMemo(() => (table.bulk_actions ?? []).filter(isCustomAction), [table.bulk_actions]);
   const customHeaderActions = useMemo(() => table.header_actions ?? [], [table.header_actions]);
-  const hasBulk = bulkDelete || customBulkActions.length > 0;
+  const hasBulk = bulkDelete || bulkRestore || bulkForceDelete || customBulkActions.length > 0;
   // Selected keys belong to the rows on screen: another page, sort or filter starts with nothing selected.
   const rowsKey = JSON.stringify(params);
   const [selection, setSelection] = useState(() => ({ rowsKey, keys: new Set<string>() }));
@@ -80,36 +112,109 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
     },
   });
 
-  const actions = new Set((table.actions ?? []).map((a) => a.type));
+  const [restoringKey, setRestoringKey] = useState<string | null>(null);
+  const restoringInFlight = useRef(new Set<string>());
+  const notifyRestoreError = (err: unknown) => {
+    if (isApiError(err, "unauthenticated") || isApiError(err, "user-changed")) return;
+    const text = isApiError(err, "forbidden")
+      ? t.restoreForbidden
+      : isApiError(err, "session-refreshed")
+        ? t.sessionRefreshed
+        : isApiError(err, "not-found")
+          ? t.notFoundText
+          : isApiError(err, "throttled")
+            ? retryAfterText(t, err.retryAfter)
+            : isApiError(err, "network")
+              ? t.networkErrorText
+              : t.serverErrorText;
+    toast({ tone: "bad", title: t.restoreFailed, text, duration: 0 });
+  };
+  const runRestore = async (target: { kind: "one"; key: string } | { kind: "many"; keys: string[] }) => {
+    const runId = target.kind === "one" ? `row:${target.key}` : "bulk";
+    if (restoringInFlight.current.has(runId)) return;
+    restoringInFlight.current.add(runId);
+    setRestoringKey(runId);
+    try {
+      const result =
+        target.kind === "one"
+          ? await api.runAction(resource.slug, "restore", { key: target.key })
+          : target.keys.length >= 1 && target.keys.length <= BULK_MAX
+            ? await api.runAction(resource.slug, "bulk_restore", {
+                ids: [...target.keys] as [string, ...string[]],
+              })
+            : await Promise.reject(new RangeError(`bulk restore takes 1 to ${BULK_MAX} keys, got ${target.keys.length}`));
+      notify(result.notification);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.rowsOf(resource.slug) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.schemas() });
+      if (target.kind === "many") setSelection({ rowsKey, keys: new Set() });
+      const href = redirectHref(path, result.redirect);
+      if (href) router.navigate(href);
+    } catch (err) {
+      notifyRestoreError(err);
+    } finally {
+      restoringInFlight.current.delete(runId);
+      setRestoringKey((current) => (current === runId ? null : current));
+    }
+  };
+
+  const actions = useMemo(() => new Set((table.actions ?? []).map((a) => a.type)), [table.actions]);
   const viewHref = (row: Row) =>
     actions.has("view") && row._can.view ? pageHref(path, `${resource.slug}/${row._key}`) : undefined;
   const editHref = (row: Row) =>
-    actions.has("edit") && row._can.update ? pageHref(path, `${resource.slug}/${row._key}/edit`) : undefined;
+    !row._can.trashed && actions.has("edit") && row._can.update
+      ? pageHref(path, `${resource.slug}/${row._key}/edit`)
+      : undefined;
   const rowHref = (row: Row) => viewHref(row) ?? editHref(row);
   const primary = table.columns[0]?.name;
   const nameOf = (row: Row) => String(primary && row[primary] !== undefined ? row[primary] : row._key);
-  const hasCustomRowIcons = useMemo(
-    () => customRowActions.some((a) => isDuoIconName(a.icon)),
-    [customRowActions],
+  const hasRowMenuIcons = useMemo(
+    () =>
+      customRowActions.some((a) => isDuoIconName(a.icon)) ||
+      actions.has("restore") ||
+      actions.has("force_delete"),
+    [customRowActions, actions],
   );
   const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
+  const [forceDeleting, setForceDeleting] = useState<ForceDeleteTarget | null>(null);
   const rowActions = (row: Row): MenuItem[] => {
     const items: MenuItem[] = [];
+    const trashed = Boolean(row._can.trashed);
     const view = viewHref(row);
     if (view) {
       items.push({
         key: "view",
         label: t.view,
-        icon: hasCustomRowIcons ? <Eye aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} /> : undefined,
+        icon: hasRowMenuIcons ? <Eye aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} /> : undefined,
         onSelect: () => navigate(view),
       });
+    }
+    if (trashed) {
+      if (actions.has("restore") && row._can.restore) {
+        items.push({
+          key: "restore",
+          label: t.restore,
+          icon: <RotateCcw aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} />,
+          disabled: restoringKey === `row:${row._key}`,
+          onSelect: () => void runRestore({ kind: "one", key: row._key }),
+        });
+      }
+      if (actions.has("force_delete") && row._can.force_delete) {
+        items.push({
+          key: "force_delete",
+          label: t.forceDelete,
+          icon: <Trash2 aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} />,
+          tone: "danger",
+          onSelect: () => setForceDeleting({ kind: "one", key: row._key, name: nameOf(row) }),
+        });
+      }
+      return items;
     }
     const href = editHref(row);
     if (href) {
       items.push({
         key: "edit",
         label: t.edit,
-        icon: hasCustomRowIcons ? <Pencil aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} /> : undefined,
+        icon: hasRowMenuIcons ? <Pencil aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} /> : undefined,
         onSelect: () => navigate(href),
       });
     }
@@ -130,36 +235,65 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
       items.push({
         key: "delete",
         label: t.delete,
-        icon: hasCustomRowIcons ? <Trash2 aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} /> : undefined,
+        icon: hasRowMenuIcons ? <Trash2 aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} /> : undefined,
         tone: "danger",
         onSelect: () => setDeleting({ kind: "one", key: row._key, name: nameOf(row) }),
       });
     }
     return items;
   };
+  const visibleRows = rows.data?.data ?? [];
+  const selectedRows = visibleRows.filter((row) => selected.has(row._key));
+  const activeSelectedKeys = selectedRows.filter((row) => !row._can.trashed).map((row) => row._key);
+  const trashedSelectedKeys = selectedRows.filter((row) => row._can.trashed).map((row) => row._key);
+  const anySelectedRestorable = selectedRows.some((row) => row._can.trashed && row._can.restore);
+  const anySelectedForceDeletable = selectedRows.some((row) => row._can.trashed && row._can.force_delete);
+  const showActiveBulk = !table.soft_deletes || activeSelectedKeys.length > 0;
   const bulkActions = (
     <>
-      {customBulkActions.map((action) => {
-        const target = { kind: "bulk" as const, keys: [...selected] };
-        return (
-          <Button
-            key={action.name}
-            kind={actionButtonKind(action.color, "secondary")}
-            size="sm"
-            icon={actionIcon(action.icon, "sm")}
-            disabled={custom.runningKey === actionRunKey(action.name, target)}
-            onClick={() => custom.trigger(action, target)}
-          >
-            {action.label}
-          </Button>
-        );
-      })}
-      {bulkDelete && (
+      {showActiveBulk &&
+        customBulkActions.map((action) => {
+          const target = { kind: "bulk" as const, keys: table.soft_deletes ? activeSelectedKeys : [...selected] };
+          return (
+            <Button
+              key={action.name}
+              kind={actionButtonKind(action.color, "secondary")}
+              size="sm"
+              icon={actionIcon(action.icon, "sm")}
+              disabled={custom.runningKey === actionRunKey(action.name, target)}
+              onClick={() => custom.trigger(action, target)}
+            >
+              {action.label}
+            </Button>
+          );
+        })}
+      {bulkRestore && anySelectedRestorable && (
+        <Button
+          kind="secondary"
+          size="sm"
+          icon={<RotateCcw aria-hidden="true" className="size-4" strokeWidth={2} />}
+          disabled={restoringKey === "bulk"}
+          onClick={() => void runRestore({ kind: "many", keys: trashedSelectedKeys })}
+        >
+          {t.restoreSelected}
+        </Button>
+      )}
+      {bulkForceDelete && anySelectedForceDeletable && (
         <Button
           kind="danger"
           size="sm"
           icon={<Trash2 aria-hidden="true" className="size-4" strokeWidth={2} />}
-          onClick={() => setDeleting({ kind: "many", keys: [...selected] })}
+          onClick={() => setForceDeleting({ kind: "many", keys: trashedSelectedKeys })}
+        >
+          {t.forceDeleteSelected}
+        </Button>
+      )}
+      {bulkDelete && showActiveBulk && (
+        <Button
+          kind="danger"
+          size="sm"
+          icon={<Trash2 aria-hidden="true" className="size-4" strokeWidth={2} />}
+          onClick={() => setDeleting({ kind: "many", keys: table.soft_deletes ? activeSelectedKeys : [...selected] })}
         >
           {t.deleteSelected}
         </Button>
@@ -169,7 +303,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
 
   const label = lowerFirst(resource.label, locale);
   // Sub-title: how many records there are; while searching or filtering the table footer gives the count instead.
-  const filtering = state.q.trim() !== "" || Object.keys(state.filters).length > 0;
+  const filtering = state.q.trim() !== "" || Object.keys(state.filters).length > 0 || Boolean(state.trashed);
   const sub = rows.data && !filtering ? t.listTotal(formatNumber(rows.data.total, locale), label) : undefined;
   const icon = page.navigation.flatMap((g) => g.items).find((i) => i.page === resource.slug)?.icon;
   const createButton = can.create ? (
@@ -226,6 +360,8 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
           rowKey={(row) => row._key}
           state={state}
           onStateChange={setState}
+          filtered={Boolean(state.trashed)}
+          onClearFilters={() => setState({ ...state, q: "", filters: {}, trashed: undefined, page: 1, cursor: null })}
           total={rows.data?.total ?? 0}
           pageSizes={PER_PAGE}
           sortRequired={Boolean(table.default_sort)}
@@ -244,7 +380,12 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
           }
           rowHref={rowHref}
           rowActions={
-            actions.has("view") || actions.has("edit") || actions.has("delete") || customRowActions.length > 0
+            actions.has("view") ||
+            actions.has("edit") ||
+            actions.has("delete") ||
+            actions.has("restore") ||
+            actions.has("force_delete") ||
+            customRowActions.length > 0
               ? rowActions
               : undefined
           }
@@ -255,11 +396,24 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
         resource={resource.slug}
         singular={resource.singular_label}
         locale={locale}
+        softDeletes={Boolean(table.soft_deletes)}
         target={deleting}
         onClose={() => setDeleting(null)}
         onDeleted={(result) => {
           setSelection({ rowsKey, keys: new Set() });
           const href = redirectHref(path, result?.redirect);
+          if (href) router.navigate(href);
+        }}
+      />
+      <ConfirmForceDelete
+        resource={resource.slug}
+        singular={resource.singular_label}
+        locale={locale}
+        target={forceDeleting}
+        onClose={() => setForceDeleting(null)}
+        onDeleted={(result) => {
+          setSelection({ rowsKey, keys: new Set() });
+          const href = redirectHref(path, result.redirect);
           if (href) router.navigate(href);
         }}
       />

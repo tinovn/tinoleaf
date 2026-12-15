@@ -33,7 +33,7 @@ const FIELD_TYPES = new Set<string>([
   "tags",
 ]);
 const ENTRY_TYPES = new Set<string>(["text", "number", "money", "badge", "boolean", "date"]);
-const WIDGET_TYPES = new Set<string>(["stats", "table"]);
+const WIDGET_TYPES = new Set<string>(["stats", "table", "chart"]);
 
 /** A node whose `type` this renderer does not know (a newer server): drawn as UnsupportedNode. */
 export interface UnknownNode {

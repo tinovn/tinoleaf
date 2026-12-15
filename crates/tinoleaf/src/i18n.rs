@@ -19,6 +19,9 @@ pub(crate) enum Text {
     IdsCount,
     ReasonTooLong,
     ActionNoneAllowed,
+    UnknownTrashed,
+    UnknownRange,
+    ForceDeleteConflict,
 }
 
 impl Text {
@@ -52,6 +55,16 @@ impl Text {
             (Self::UnknownFilter, Locale::En) => "The filter or its value is not valid.",
             (Self::IdsCount, Locale::Vi) => "Chọn từ 1 đến 100 bản ghi.",
             (Self::IdsCount, Locale::En) => "Select from 1 to 100 records.",
+            (Self::UnknownTrashed, Locale::Vi) => "Bộ lọc thùng rác không hợp lệ.",
+            (Self::UnknownTrashed, Locale::En) => "The trash filter is not valid.",
+            (Self::UnknownRange, Locale::Vi) => "Biểu đồ không có khoảng thời gian này.",
+            (Self::UnknownRange, Locale::En) => "The chart has no such time range.",
+            (Self::ForceDeleteConflict, Locale::Vi) => {
+                "Không xoá vĩnh viễn được vì dữ liệu khác vẫn đang liên kết tới bản ghi này."
+            }
+            (Self::ForceDeleteConflict, Locale::En) => {
+                "Could not delete permanently: other data still refers to this record."
+            }
             (Self::ReasonTooLong, Locale::Vi) => "Lý do dài tối đa 1.000 ký tự.",
             (Self::ReasonTooLong, Locale::En) => "The reason may have at most 1,000 characters.",
             (Self::ActionNoneAllowed, Locale::Vi) => "Không bản ghi nào đã chọn được chạy thao tác này.",
@@ -83,6 +96,53 @@ pub(crate) fn deleted_title(locale: Locale, deleted: usize, selected: usize) -> 
         (Locale::Vi, false) => format!("Đã xoá {deleted} trong {selected} bản ghi"),
         (Locale::En, true) => format!("Deleted {deleted} records"),
         (Locale::En, false) => format!("Deleted {deleted} of {selected} records"),
+    }
+}
+
+/// Title of a bulk delete into the trash: `Đã chuyển 10 bản ghi vào thùng rác`, or `8 trong 10` when
+/// some were skipped.
+pub(crate) fn trashed_title(locale: Locale, trashed: usize, selected: usize) -> String {
+    match (locale, trashed == selected) {
+        (Locale::Vi, true) => format!("Đã chuyển {trashed} bản ghi vào thùng rác"),
+        (Locale::Vi, false) => format!("Đã chuyển {trashed} trong {selected} bản ghi vào thùng rác"),
+        (Locale::En, true) => format!("Moved {trashed} records to the trash"),
+        (Locale::En, false) => format!("Moved {trashed} of {selected} records to the trash"),
+    }
+}
+
+/// Title of a restore: `Đã khôi phục 10 bản ghi`, or `Đã khôi phục 8 trong 10 bản ghi`.
+pub(crate) fn restored_title(locale: Locale, restored: usize, selected: usize) -> String {
+    match (locale, restored == selected) {
+        (Locale::Vi, true) => format!("Đã khôi phục {restored} bản ghi"),
+        (Locale::Vi, false) => format!("Đã khôi phục {restored} trong {selected} bản ghi"),
+        (Locale::En, true) => format!("Restored {restored} records"),
+        (Locale::En, false) => format!("Restored {restored} of {selected} records"),
+    }
+}
+
+/// Why records of a bulk restore were skipped.
+pub(crate) fn restored_body(locale: Locale, skipped: usize) -> String {
+    match locale {
+        Locale::Vi => format!("{skipped} bản ghi không có quyền khôi phục."),
+        Locale::En => format!("{skipped} records may not be restored."),
+    }
+}
+
+/// Title of a force delete: `Đã xoá vĩnh viễn 10 bản ghi`, or `Đã xoá vĩnh viễn 8 trong 10 bản ghi`.
+pub(crate) fn force_deleted_title(locale: Locale, deleted: usize, selected: usize) -> String {
+    match (locale, deleted == selected) {
+        (Locale::Vi, true) => format!("Đã xoá vĩnh viễn {deleted} bản ghi"),
+        (Locale::Vi, false) => format!("Đã xoá vĩnh viễn {deleted} trong {selected} bản ghi"),
+        (Locale::En, true) => format!("Permanently deleted {deleted} records"),
+        (Locale::En, false) => format!("Permanently deleted {deleted} of {selected} records"),
+    }
+}
+
+/// Why records of a bulk force delete were skipped.
+pub(crate) fn force_deleted_body(locale: Locale, skipped: usize) -> String {
+    match locale {
+        Locale::Vi => format!("{skipped} bản ghi không có quyền xoá vĩnh viễn."),
+        Locale::En => format!("{skipped} records may not be permanently deleted."),
     }
 }
 

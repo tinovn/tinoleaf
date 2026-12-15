@@ -6,6 +6,8 @@ export type ApiErrorKind =
   /** 403 without X-CSRF-Error. */
   | "forbidden"
   | "not-found"
+  /** 409: server conflict (for example a foreign-key restriction on permanent delete). */
+  | "conflict"
   /** 422: `fieldErrors` maps a field name (dotted when nested) to its messages. */
   | "validation"
   /** 429: `retryAfter` in seconds when the server sent Retry-After. */
@@ -29,6 +31,7 @@ export class ApiError extends Error {
   readonly kind: ApiErrorKind;
   readonly status: number | undefined;
   readonly fieldErrors: FieldErrors;
+  readonly detail: string | undefined;
   readonly retryAfter: number | undefined;
   readonly schemaVersion: unknown;
 
@@ -37,6 +40,7 @@ export class ApiError extends Error {
     init: {
       status?: number;
       fieldErrors?: FieldErrors;
+      detail?: string;
       retryAfter?: number;
       schemaVersion?: unknown;
       cause?: unknown;
@@ -47,6 +51,7 @@ export class ApiError extends Error {
     this.kind = kind;
     this.status = init.status;
     this.fieldErrors = init.fieldErrors ?? {};
+    this.detail = init.detail;
     this.retryAfter = init.retryAfter;
     this.schemaVersion = init.schemaVersion;
   }

@@ -13,6 +13,7 @@ Policy của OddItem đang từ chối mọi việc: resource không hiện và 
   ID: app tự đặt
   Status: kiểu ItemStatus chưa có ô nhập
   SecretNote: json:"-"
+  DeletedAt: app tự đặt
   CreatedAt: app tự đặt
   UpdatedAt: app tự đặt
 	Resource(resources.OddItems())

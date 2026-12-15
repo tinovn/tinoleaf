@@ -122,7 +122,7 @@ func TestWriteNewNeverOverwrites(t *testing.T) {
 
 func TestThePolicyRefusesEverything(t *testing.T) {
 	for _, lang := range []Lang{Vi, En} {
-		got, err := policyFile("example.com/shop", "OrderItem", lang)
+		got, err := policyFile("example.com/shop", "OrderItem", false, lang)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -23,7 +23,8 @@ use crate::search::qualified;
 ///     .column(MoneyColumn::make(Order::total))
 /// ```
 ///
-/// Rows come through `R::query(user)`; the widget shows only to users with `R::can_view_any`.
+/// Rows come through `R::query(user)`, outside the trash; the widget shows only to users with
+/// `R::can_view_any`.
 pub struct TableWidget<R: Resource> {
     base: WidgetBase<R::User>,
     limit: u64,
@@ -109,7 +110,11 @@ impl<R: Resource> ErasedWidget<R::User> for TableWidget<R> {
         Box::pin(async move {
             let meta = <R::Model as Model>::META;
             let key = col(qualified(meta.table, meta.key.name()));
-            let models = R::query(&user).order_by(key.desc()).limit(self.limit).get().await?;
+            let models = crate::http::trash::live::<R>(&user)
+                .order_by(key.desc())
+                .limit(self.limit)
+                .get()
+                .await?;
             let data = project::<R>(panel, &user, &self.columns, &models).await?;
             Ok(serde_json::to_value(TableWidgetData { data })?)
         })

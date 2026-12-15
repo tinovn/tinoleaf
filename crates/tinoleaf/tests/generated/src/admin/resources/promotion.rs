@@ -2,11 +2,13 @@
 //!
 //! Không đưa vào bảng, form và input (thêm tay nếu chắc chắn):
 //! - `id`: app tự đặt
+//! - `deleted_at`: app tự đặt
 //! - `created_at`: app tự đặt
 //! - `updated_at`: app tự đặt
 
 use laravel::db::Builder;
-use laravel::model::{create, update};
+use laravel::model::{Column, create, update};
+use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use laravel::validation::Sometimes;
 use tinoleaf::prelude::*;
@@ -42,7 +44,11 @@ impl Resource for PromotionResource {
             .column(DateColumn::make(Promotion::ends_on).sortable())
             .action(EditAction)
             .action(DeleteAction)
+            .action(RestoreAction)
+            .action(ForceDeleteAction)
             .bulk_action(BulkDeleteAction)
+            .bulk_action(BulkRestoreAction)
+            .bulk_action(BulkForceDeleteAction)
     }
 
     fn form(form: Form<Promotion>) -> Form<Promotion> {
@@ -77,6 +83,18 @@ impl Resource for PromotionResource {
 
     fn can_delete(user: &User, record: &Promotion) -> bool {
         PromotionPolicy::delete(user, record)
+    }
+
+    fn soft_delete_column() -> Option<Column<Promotion, Option<Timestamp>>> {
+        Some(Promotion::deleted_at)
+    }
+
+    fn can_restore(user: &User, record: &Promotion) -> bool {
+        PromotionPolicy::restore(user, record)
+    }
+
+    fn can_force_delete(user: &User, record: &Promotion) -> bool {
+        PromotionPolicy::force_delete(user, record)
     }
 
     async fn create(input: PromotionCreateInput) -> laravel::Result<Promotion> {

@@ -19,6 +19,7 @@ var reads = []string{
 	"/admin/_me",
 	"/admin/_schema?page=",
 	"/admin/_widgets/so-lieu",
+	"/admin/_widgets/revenue-chart",
 	"/admin/_widgets/don-moi",
 	"/admin/_schema?page=products",
 	"/admin/_rows/products",
@@ -98,6 +99,7 @@ func TestAnAdminReadsEveryEndpoint(t *testing.T) {
 		{"/admin/_rows/customers", "Rows"},
 		{"/admin/_options/orders/customer_id", "Options"},
 		{"/admin/_widgets/so-lieu", "StatsData"},
+		{"/admin/_widgets/revenue-chart", "ChartWidgetData"},
 		{"/admin/_widgets/don-moi", "TableWidgetData"},
 		{fmt.Sprintf("/admin/_records/products/%d", cake.ID), "Record"},
 	} {

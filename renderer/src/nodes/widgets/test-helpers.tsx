@@ -46,5 +46,5 @@ export function serverAnswer(status: number, body: unknown): WidgetAnswer {
     fetch: () => Promise.resolve(new Response(JSON.stringify(body), { status })),
     cookie: () => "",
   });
-  return (id) => api.widget(id);
+  return (id, range) => api.widget(id, range);
 }

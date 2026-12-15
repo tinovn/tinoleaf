@@ -86,20 +86,12 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 			return nil, fail("`%s` table has no column. Add at least one: NewTable().Column(tinoleaf.NewTextColumn(&p.Name)).", m.slug)
 		}
 		if m.form != nil {
-			if len(m.form.schema.Sections) == 0 {
-				return nil, fail("`%s` form has no field. Add at least one: NewForm().Field(tinoleaf.NewTextInput(&p.Name)).", m.slug)
-			}
-			for i, s := range m.form.schema.Sections {
-				if len(s.Fields) == 0 {
-					return nil, fail("`%s` form: section %d (%q) has no field.", m.slug, i+1, s.Title)
-				}
+			if err := checkForm(m.slug, m.form); err != nil {
+				return nil, fail("%v", err)
 			}
 		}
 		if t := m.table.schema.PerPage; t != 0 && !slices.Contains([]int{10, 25, 50, 100}, t) {
 			return nil, fail("`%s` table: PerPage(%d) must be 10, 25, 50 or 100.", m.slug, t)
-		}
-		if m.form != nil && m.form.schema.Columns != 0 && m.form.schema.Columns != 1 && m.form.schema.Columns != 2 {
-			return nil, fail("`%s` form: Columns(%d) must be 1 or 2.", m.slug, m.form.schema.Columns)
 		}
 		if m.infolist != nil {
 			if cols := m.infolist.schema.Columns; cols != 0 && (cols < 1 || cols > 3) {
@@ -118,6 +110,21 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 			(m.infolist == nil || len(m.infolist.entries) == 0) {
 			return nil, fail("`%s` table uses ViewAction, but the resource has no Infolist. Set Infolist: func(p *M) *tinoleaf.Infolist with at least one entry.", m.slug)
 		}
+		if m.softDelete == nil {
+			for _, check := range []struct {
+				present bool
+				name    string
+			}{
+				{slices.Contains(m.table.schema.Actions, schema.RowAction{Type: schema.RowActionRestore}), "RestoreAction"},
+				{slices.Contains(m.table.schema.Actions, schema.RowAction{Type: schema.RowActionForceDelete}), "ForceDeleteAction"},
+				{slices.Contains(m.table.schema.BulkActions, schema.BulkAction{Type: schema.BulkActionRestore}), "BulkRestoreAction"},
+				{slices.Contains(m.table.schema.BulkActions, schema.BulkAction{Type: schema.BulkActionForceDelete}), "BulkForceDeleteAction"},
+			} {
+				if check.present {
+					return nil, fail("`%s` table uses %s, but the resource has no SoftDelete field. Set SoftDelete: func(p *M) **time.Time { return &p.DeletedAt }.", m.slug, check.name)
+				}
+			}
+		}
 		var relations []*compiledRelation
 		for _, c := range m.table.columns {
 			if c.searchable && !plainIdentifier(c.source.Name) {
@@ -133,16 +140,6 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 		}
 		if m.form != nil {
 			for _, f := range m.form.fields {
-				// Reading and saving a join table is not wired yet: an edit form would start empty and a save
-				// could clear the links. Refused until relation managers (0.2 phase 05).
-				if f.manyToMany != "" {
-					return nil, fail("`%s` form: NewMultiSelectRelation(%q, %q, ..) is not supported yet (the join table is read and saved with relation managers in a later 0.2 release). Use NewMultiSelect on a JSON list field, with .Relationship(..) for related keys.", m.slug, f.name, f.manyToMany)
-				}
-				if f.validate != nil {
-					if err := f.validate(f.name); err != nil {
-						return nil, fail("`%s` form: %v", m.slug, err)
-					}
-				}
 				relations = append(relations, f.relation)
 			}
 		}
@@ -285,6 +282,9 @@ func checkResourceActions(m *resourceMeta, models map[reflect.Type]bool) error {
 				return fmt.Errorf("%s: duplicate dialog field `%s`.", where, f.name)
 			}
 			fieldNames[f.name] = true
+			if f.span != "" && !validFieldSpan(f.span) {
+				return fmt.Errorf("%s: dialog field `%s` ColumnSpan(%s) must be 1, 2, 3 or 4.", where, f.name, f.span)
+			}
 			if f.relation != nil && !models[f.relation.target.Type] {
 				return fmt.Errorf("`%s action %s` uses a relationship to `%s`, but the panel has no resource for `%s`. Add one with .Resource(..): its Query and policies decide which records the relationship may show.",
 					m.slug, name, f.relation.target.Type, f.relation.target.Type)
@@ -336,6 +336,115 @@ func checkResourceActions(m *resourceMeta, models map[reflect.Type]bool) error {
 				return fmt.Errorf("`%s`: list header action `%s` collides with another action of the same name.", m.slug, name)
 			}
 			listHeaderNames[name] = true
+		}
+	}
+	return nil
+}
+
+func validFieldSpan(span schema.FieldSpan) bool {
+	switch span {
+	case schema.FieldSpanFull, schema.FieldSpan1, schema.FieldSpan2, schema.FieldSpan3, schema.FieldSpan4:
+		return true
+	default:
+		return false
+	}
+}
+
+func checkForm(slug string, cf *compiledForm) error {
+	if (cf.hasColumns || cf.schema.Columns != 0) && (cf.schema.Columns < 1 || cf.schema.Columns > 4) {
+		return fmt.Errorf("`%s` form: Columns(%d) must be 1, 2, 3 or 4.", slug, cf.schema.Columns)
+	}
+	if len(cf.schema.Sections) > 0 && len(cf.schema.Tabs) > 0 {
+		return fmt.Errorf("`%s` form: cannot mix top-level sections/fields with Tabs(..). Put every section inside a Tab.", slug)
+	}
+	if len(cf.schema.Sections) == 0 && len(cf.schema.Tabs) == 0 {
+		return fmt.Errorf("`%s` form has no field. Add at least one: NewForm().Field(tinoleaf.NewTextInput(&p.Name)).", slug)
+	}
+	for i, s := range cf.schema.Sections {
+		var meta compiledSectionMeta
+		if i < len(cf.sectionsMeta) {
+			meta = cf.sectionsMeta[i]
+		}
+		if err := checkFormSection(slug, fmt.Sprintf("section %d (%q)", i+1, s.Title), s, meta); err != nil {
+			return err
+		}
+	}
+	tabIDs := map[string]bool{}
+	for ti, tab := range cf.schema.Tabs {
+		if !validSlug(tab.ID) {
+			return fmt.Errorf("`%s` form: tab id `%s` must use lowercase letters, digits and `-`.", slug, tab.ID)
+		}
+		if tabIDs[tab.ID] {
+			return fmt.Errorf("`%s` form: two tabs use the id `%s`.", slug, tab.ID)
+		}
+		tabIDs[tab.ID] = true
+		if strings.TrimSpace(tab.Label) == "" {
+			return fmt.Errorf("`%s` form: tab `%s` label cannot be empty.", slug, tab.ID)
+		}
+		if len(tab.Sections) == 0 {
+			return fmt.Errorf("`%s` form: tab `%s` has no section.", slug, tab.ID)
+		}
+		var secMetas []compiledSectionMeta
+		if ti < len(cf.tabsMeta) {
+			secMetas = cf.tabsMeta[ti]
+		}
+		for si, s := range tab.Sections {
+			var meta compiledSectionMeta
+			if si < len(secMetas) {
+				meta = secMetas[si]
+			}
+			where := fmt.Sprintf("tab `%s` section %d (%q)", tab.ID, si+1, s.Title)
+			if err := checkFormSection(slug, where, s, meta); err != nil {
+				return err
+			}
+		}
+	}
+	seenFields := map[string]bool{}
+	for _, f := range cf.fields {
+		if seenFields[f.name] {
+			return fmt.Errorf("`%s` form: duplicate field `%s`.", slug, f.name)
+		}
+		seenFields[f.name] = true
+		if f.span != "" && !validFieldSpan(f.span) {
+			return fmt.Errorf("`%s` form: field `%s` ColumnSpan(%s) must be 1, 2, 3 or 4.", slug, f.name, f.span)
+		}
+		// Reading and saving a join table is not wired yet: an edit form would start empty and a save
+		// could clear the links. Refused until relation managers (0.2 phase 05).
+		if f.manyToMany != "" {
+			return fmt.Errorf("`%s` form: NewMultiSelectRelation(%q, %q, ..) is not supported yet (the join table is read and saved with relation managers in a later 0.2 release). Use NewMultiSelect on a JSON list field, with .Relationship(..) for related keys.", slug, f.name, f.manyToMany)
+		}
+		if f.validate != nil {
+			if err := f.validate(f.name); err != nil {
+				return fmt.Errorf("`%s` form: %v", slug, err)
+			}
+		}
+	}
+	return nil
+}
+
+func checkFormSection(slug, where string, s schema.Section, meta compiledSectionMeta) error {
+	if (meta.hasColumns || s.Columns != 0) && (s.Columns < 1 || s.Columns > 4) {
+		return fmt.Errorf("`%s` form: %s Columns(%d) must be 1, 2, 3 or 4.", slug, where, s.Columns)
+	}
+	if len(s.Fields) == 0 && len(s.Items) == 0 {
+		return fmt.Errorf("`%s` form: %s has no field.", slug, where)
+	}
+	fsIdx := 0
+	for _, item := range s.Items {
+		fs, ok := item.(schema.Fieldset)
+		if !ok {
+			continue
+		}
+		fsHasCols := fsIdx < len(meta.fieldsetHasColumns) && meta.fieldsetHasColumns[fsIdx]
+		fsIdx++
+		if strings.TrimSpace(fs.Title) == "" {
+			return fmt.Errorf("`%s` form: %s fieldset %d title cannot be empty.", slug, where, fsIdx)
+		}
+		if (fsHasCols || fs.Columns != 0) && (fs.Columns < 1 || fs.Columns > 4) {
+			return fmt.Errorf("`%s` form: %s fieldset `%s` Columns(%d) must be 1, 2, 3 or 4.", slug, where, fs.Title, fs.Columns)
+		}
+		if len(fs.Fields) == 0 {
+			return fmt.Errorf("`%s` form: %s fieldset `%s` has no field.", slug, where, fs.Title)
 		}
 	}
 	return nil

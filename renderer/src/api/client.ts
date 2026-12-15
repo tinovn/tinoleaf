@@ -9,6 +9,7 @@
 import type {
   ActionRequest,
   ActionResult,
+  ChartWidgetData,
   InfolistRecord,
   LoginRequest,
   Me,
@@ -36,6 +37,8 @@ export interface RowsParams {
   q?: string;
   /** filter[<name>]=<value>; empty values are left out. */
   filter?: Record<string, string>;
+  /** Soft-delete filter (`with` or `only`); default (`without`) is omitted. */
+  trashed?: "with" | "only";
 }
 
 export interface OptionsParams {
@@ -116,6 +119,11 @@ export function createApiClient(options: ApiClientOptions) {
         throw new ApiError("forbidden", { status });
       case 404:
         throw new ApiError("not-found", { status });
+      case 409: {
+        const body = await json<{ message?: unknown }>(res).catch(() => undefined);
+        const detail = typeof body?.message === "string" && body.message.trim() ? body.message.trim() : undefined;
+        throw new ApiError("conflict", { status, detail });
+      }
       case 422: {
         const body = await json<ValidationError>(res);
         throw new ApiError("validation", { status, fieldErrors: body?.errors ?? {} });
@@ -180,6 +188,9 @@ export function createApiClient(options: ApiClientOptions) {
       for (const [name, value] of Object.entries(params.filter ?? {})) {
         if (value !== "") query.set(`filter[${name}]`, value);
       }
+      if (params.trashed === "with" || params.trashed === "only") {
+        query.set("trashed", params.trashed);
+      }
       return request<Rows>("GET", `_rows/${segment(resource)}`, { query, signal });
     },
 
@@ -213,7 +224,10 @@ export function createApiClient(options: ApiClientOptions) {
       return request<Options>("GET", `_options/${segment(resource)}/${segment(field)}`, { query, signal });
     },
 
-    widget: (id: string) => request<StatsData | TableWidgetData>("GET", `_widgets/${segment(id)}`),
+    widget(id: string, range?: string): Promise<StatsData | TableWidgetData | ChartWidgetData> {
+      const query = range ? new URLSearchParams({ range }) : undefined;
+      return request<StatsData | TableWidgetData | ChartWidgetData>("GET", `_widgets/${segment(id)}`, { query });
+    },
 
     login: (body: LoginRequest) => request<void>("POST", "_login", { body, guest: true }),
 

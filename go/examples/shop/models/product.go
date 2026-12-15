@@ -21,8 +21,10 @@ type Product struct {
 	Options      db.JSON[[]string] `json:"options" db:",default"`
 	Allergens    db.JSON[[]string] `json:"allergens" db:",default"`
 	Channels     db.JSON[[]string] `json:"channels" db:",default"`
-	CreatedAt    time.Time         `json:"created_at"`
-	UpdatedAt    time.Time         `json:"updated_at"`
+	// DeletedAt is when the product went to the trash; nil while it is on sale.
+	DeletedAt *time.Time `json:"deleted_at"`
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
 
 	Category *Category `json:"category,omitzero" model:"belongs_to"`
 }

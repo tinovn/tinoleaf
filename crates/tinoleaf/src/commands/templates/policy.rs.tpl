@@ -32,4 +32,4 @@ impl {{Model}}Policy {
         // {{todo}}
         false
     }
-}
+{{trash_abilities}}}

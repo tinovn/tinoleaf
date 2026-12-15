@@ -58,6 +58,7 @@ type fieldDef struct {
 	manyToMany string // model relation name for NewMultiSelectRelation
 	relation   relation
 	required   bool
+	span       schema.FieldSpan
 	// choices are the values of a field with static options, nil otherwise.
 	choices  []string
 	validate func(name string) error

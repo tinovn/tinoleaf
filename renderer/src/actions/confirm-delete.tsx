@@ -17,6 +17,8 @@ export interface ConfirmDeleteProps {
   resource: string;
   singular: string;
   locale: Locale;
+  /** When true, the resource soft-deletes into the trash rather than removing permanently. */
+  softDeletes?: boolean;
   /** What to delete; null keeps the dialog closed. */
   target: DeleteTarget | null;
   onClose: () => void;
@@ -24,7 +26,7 @@ export interface ConfirmDeleteProps {
   onDeleted?: (result?: ActionResult) => void;
 }
 
-export function ConfirmDelete({ resource, singular, locale, target, onClose, onDeleted }: ConfirmDeleteProps) {
+export function ConfirmDelete({ resource, singular, locale, softDeletes = false, target, onClose, onDeleted }: ConfirmDeleteProps) {
   const t = useText();
   const api = useApi();
   const queryClient = useQueryClient();
@@ -39,7 +41,7 @@ export function ConfirmDelete({ resource, singular, locale, target, onClose, onD
       let result: ActionResult | undefined;
       if (target.kind === "one") {
         await api.remove(resource, target.key);
-        notify({ status: "success", title: t.deleted(singular) });
+        notify({ status: "success", title: softDeletes ? t.softDeleted(singular) : t.deleted(singular) });
       } else {
         result = await runBulkDelete(api, resource, target.keys);
         notify(result.notification);
@@ -64,8 +66,16 @@ export function ConfirmDelete({ resource, singular, locale, target, onClose, onD
       title={
         many ? t.bulkDeleteTitle(formatNumber(target.keys.length, locale), singular) : t.deleteTitle(singular)
       }
-      description={target?.kind === "one" ? t.deleteText(target.name) : t.bulkDeleteText}
-      confirmLabel={t.delete}
+      description={
+        target?.kind === "one"
+          ? softDeletes
+            ? t.softDeleteText(target.name)
+            : t.deleteText(target.name)
+          : softDeletes
+            ? t.bulkSoftDeleteText
+            : t.bulkDeleteText
+      }
+      confirmLabel={softDeletes ? t.softDeleteConfirm : t.delete}
       cancelLabel={t.formCancel}
       onConfirm={() => void confirm()}
     />

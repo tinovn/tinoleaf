@@ -8,7 +8,8 @@ use std::collections::HashMap;
 
 use laravel::db::Builder;
 use laravel::http::Request;
-use laravel::model::Model;
+use laravel::model::{Column, Model};
+use laravel::time::Timestamp;
 use laravel::validation::ValidatesRequest;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -17,7 +18,7 @@ use serde_json::Value;
 use crate::action::{ActionCheckInfo, ActionSlot, ResourceAction};
 use crate::column::Relation;
 use crate::form::{Form, FormSpec};
-use crate::http::{actions, options, records, rows};
+use crate::http::{actions, options, records, rows, trash};
 use crate::infolist::{Infolist, InfolistSpec};
 use crate::panel::Panel;
 use crate::schema::{
@@ -70,6 +71,23 @@ pub trait Resource: Send + Sync + 'static {
     fn can_update(user: &Self::User, record: &Self::Model) -> bool;
     fn can_delete(user: &Self::User, record: &Self::Model) -> bool;
 
+    /// Nullable deletion timestamp column (`deleted_at`) for soft deletes. Default: `None` (hard delete).
+    fn soft_delete_column() -> Option<Column<Self::Model, Option<Timestamp>>> {
+        None
+    }
+
+    /// Allows restoring one soft-deleted record from the trash. Default: `false` (deny by default).
+    fn can_restore(user: &Self::User, record: &Self::Model) -> bool {
+        let _ = (user, record);
+        false
+    }
+
+    /// Allows permanently deleting one record. Default: `false` (deny by default).
+    fn can_force_delete(user: &Self::User, record: &Self::Model) -> bool {
+        let _ = (user, record);
+        false
+    }
+
     /// Saves a new record from validated input. Write through the model (`create!`, `save`) so its hooks,
     /// events and timestamps run.
     fn create(input: Self::CreateInput) -> impl Future<Output = laravel::Result<Self::Model>> + Send;
@@ -103,6 +121,8 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     fn table(&self) -> TableSpec;
     fn form(&self) -> FormSpec;
     fn infolist(&self) -> InfolistSpec;
+    /// Name of the soft-delete timestamp column when soft deletes are enabled on the resource.
+    fn soft_delete_column(&self) -> Option<&'static str>;
     /// Metadata for every custom action declared on the table or edit/view page header, for `Panel::check`.
     fn action_checks(&self) -> Vec<ActionCheckInfo>;
     /// List-page header actions that `user` is allowed to run (`can_run(user)`).
@@ -148,6 +168,14 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
         &'a self,
         user: &'a U,
         locale: Locale,
+        request: &'a Request,
+    ) -> BoxFuture<'a, laravel::Result<ActionResult>>;
+    /// `restore`, `bulk_restore`, `force_delete` or `bulk_force_delete`.
+    fn trash_action<'a>(
+        &'a self,
+        user: &'a U,
+        locale: Locale,
+        name: &'a str,
         request: &'a Request,
     ) -> BoxFuture<'a, laravel::Result<ActionResult>>;
     fn custom_action<'a>(
@@ -214,7 +242,9 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
     }
 
     fn table(&self) -> TableSpec {
-        R::table(Table::new()).into_spec()
+        let mut spec = R::table(Table::new()).into_spec();
+        spec.schema.soft_deletes = R::soft_delete_column().is_some();
+        spec
     }
 
     fn form(&self) -> FormSpec {
@@ -223,6 +253,10 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
 
     fn infolist(&self) -> InfolistSpec {
         R::infolist(Infolist::new()).into_spec()
+    }
+
+    fn soft_delete_column(&self) -> Option<&'static str> {
+        R::soft_delete_column().map(|column| column.name())
     }
 
     fn action_checks(&self) -> Vec<ActionCheckInfo> {
@@ -347,6 +381,16 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         request: &'a Request,
     ) -> BoxFuture<'a, laravel::Result<ActionResult>> {
         Box::pin(actions::bulk_delete::<R>(user, locale, request))
+    }
+
+    fn trash_action<'a>(
+        &'a self,
+        user: &'a R::User,
+        locale: Locale,
+        name: &'a str,
+        request: &'a Request,
+    ) -> BoxFuture<'a, laravel::Result<ActionResult>> {
+        Box::pin(trash::run::<R>(user, locale, name, request))
     }
 
     fn custom_action<'a>(
