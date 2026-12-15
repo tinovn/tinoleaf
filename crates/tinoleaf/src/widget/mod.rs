@@ -47,6 +47,21 @@ pub(crate) trait ErasedWidget<U>: Send + Sync {
         Ok(())
     }
     fn data<'a>(&'a self, panel: &'a Panel<U>, user: Arc<U>) -> BoxFuture<'a, laravel::Result<Value>>;
+    /// Whether `?range=` may name `range`: only one of a chart's declared ranges. Default: none.
+    fn accepts_range(&self, range: &str) -> bool {
+        let _ = range;
+        false
+    }
+    /// The data for an accepted `range` (a chart's); other widgets have no range.
+    fn data_in_range<'a>(
+        &'a self,
+        panel: &'a Panel<U>,
+        user: Arc<U>,
+        range: Option<&'a str>,
+    ) -> BoxFuture<'a, laravel::Result<Value>> {
+        let _ = range;
+        self.data(panel, user)
+    }
 }
 
 /// What every widget has: id, title, width and who may see it.

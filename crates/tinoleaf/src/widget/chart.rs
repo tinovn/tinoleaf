@@ -422,9 +422,22 @@ impl<U: Send + Sync + 'static> ErasedWidget<U> for ChartWidget<U> {
     }
 
     fn data<'a>(&'a self, panel: &'a Panel<U>, user: Arc<U>) -> BoxFuture<'a, laravel::Result<Value>> {
+        self.data_in_range(panel, user, None)
+    }
+
+    fn accepts_range(&self, range: &str) -> bool {
+        self.is_valid_range(range)
+    }
+
+    fn data_in_range<'a>(
+        &'a self,
+        panel: &'a Panel<U>,
+        user: Arc<U>,
+        range: Option<&'a str>,
+    ) -> BoxFuture<'a, laravel::Result<Value>> {
         Box::pin(async move {
             let ctx = WidgetContext::new(user, panel.timezone.clone());
-            let data = ChartWidget::data(self, ctx, None).await?;
+            let data = ChartWidget::data(self, ctx, range).await?;
             Ok(serde_json::to_value(data)?)
         })
     }

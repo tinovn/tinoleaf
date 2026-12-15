@@ -20,6 +20,7 @@ pub(crate) enum Text {
     ReasonTooLong,
     ActionNoneAllowed,
     UnknownTrashed,
+    UnknownRange,
     ForceDeleteConflict,
 }
 
@@ -56,6 +57,8 @@ impl Text {
             (Self::IdsCount, Locale::En) => "Select from 1 to 100 records.",
             (Self::UnknownTrashed, Locale::Vi) => "Bộ lọc thùng rác không hợp lệ.",
             (Self::UnknownTrashed, Locale::En) => "The trash filter is not valid.",
+            (Self::UnknownRange, Locale::Vi) => "Biểu đồ không có khoảng thời gian này.",
+            (Self::UnknownRange, Locale::En) => "The chart has no such time range.",
             (Self::ForceDeleteConflict, Locale::Vi) => {
                 "Không xoá vĩnh viễn được vì dữ liệu khác vẫn đang liên kết tới bản ghi này."
             }
