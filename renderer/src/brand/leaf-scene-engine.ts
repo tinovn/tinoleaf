@@ -201,6 +201,7 @@ export function mountLeafScene(host: HTMLElement, options: LeafSceneMountOptions
   renderer.toneMappingExposure = 1.18;
 
   const canvas = renderer.domElement;
+  canvas.removeAttribute("style");
   canvas.className = "block size-full";
   canvas.setAttribute("aria-hidden", "true");
   host.appendChild(canvas);
@@ -211,10 +212,10 @@ export function mountLeafScene(host: HTMLElement, options: LeafSceneMountOptions
   const updateCameraFraming = () => {
     const aspect = width / Math.max(1, height);
     camera.aspect = aspect;
-    // Pull back gently on narrow desktop columns so side glass cards never clip horizontally.
-    const zoomFactor = aspect < 0.9 ? 0.9 / Math.max(aspect, 0.54) : 1;
-    camera.position.set(0, 0.18, 7.6 * zoomFactor);
-    camera.lookAt(0, -0.42, 0);
+    // Frame the full cluster inside the upper showcase zone with clean margins on narrow & wide columns.
+    const zoomFactor = aspect < 0.94 ? 0.94 / Math.max(aspect, 0.56) : 1;
+    camera.position.set(0, 0.2, 8.85 * zoomFactor);
+    camera.lookAt(0, -0.45, 0);
     camera.updateProjectionMatrix();
   };
   updateCameraFraming();
@@ -227,47 +228,48 @@ export function mountLeafScene(host: HTMLElement, options: LeafSceneMountOptions
   const ambient = new AmbientLight();
   const hemi = new HemisphereLight();
   const keyLight = new DirectionalLight();
-  keyLight.position.set(-4.2, 5.2, 5.6);
+  keyLight.position.set(-4.6, 5.4, 4.4);
   const rimLight = new DirectionalLight();
-  rimLight.position.set(4.5, 2.2, -3.5);
-  const coreLight = new PointLight(undefined, 4.6, 11, 1.6);
-  coreLight.position.set(0, 0.25, 1.15);
-  const accentLight = new PointLight(undefined, 2.2, 10, 1.8);
-  accentLight.position.set(-2.4, -0.9, 1.6);
+  rimLight.position.set(4.5, 2.4, -4.2);
+  // Placed behind the leaf for a soft emerald backlight without a specular glare dot on the front face.
+  const coreLight = new PointLight(undefined, 5.4, 11, 1.5);
+  coreLight.position.set(-0.1, 0.15, -0.95);
+  const accentLight = new PointLight(undefined, 2.4, 10, 1.7);
+  accentLight.position.set(-2.6, -0.9, 1.4);
   scene.add(ambient, hemi, keyLight, rimLight, coreLight, accentLight);
 
-  // Shared theme-reactive materials
+  // Shared theme-reactive materials (frosted translucent glass look)
   const backLeafMat = new MeshPhysicalMaterial({
     transparent: true,
-    opacity: 0.74,
-    roughness: 0.24,
+    opacity: 0.72,
+    roughness: 0.34,
     metalness: 0.08,
-    clearcoat: 1,
-    clearcoatRoughness: 0.14,
-    emissiveIntensity: 0.45,
-    envMapIntensity: 1.4,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.26,
+    emissiveIntensity: 0.28,
+    envMapIntensity: 1.25,
   });
   const frontLeafMat = new MeshPhysicalMaterial({
     transparent: true,
-    opacity: 0.86,
-    roughness: 0.16,
-    metalness: 0.06,
-    clearcoat: 1,
-    clearcoatRoughness: 0.08,
-    emissiveIntensity: 0.62,
-    envMapIntensity: 1.65,
+    opacity: 0.8,
+    roughness: 0.26,
+    metalness: 0.08,
+    clearcoat: 0.9,
+    clearcoatRoughness: 0.2,
+    emissiveIntensity: 0.36,
+    envMapIntensity: 1.45,
   });
   const rimMat = new MeshStandardMaterial({
-    roughness: 0.2,
+    roughness: 0.22,
     metalness: 0.1,
-    emissiveIntensity: 1.45,
+    emissiveIntensity: 1.6,
   });
   const veinMat = new MeshStandardMaterial({
-    roughness: 0.25,
+    roughness: 0.3,
     metalness: 0.05,
-    emissiveIntensity: 1.2,
+    emissiveIntensity: 0.85,
     transparent: true,
-    opacity: 0.92,
+    opacity: 0.48,
   });
   const glassMat = new MeshPhysicalMaterial({
     transparent: true,
@@ -339,8 +341,8 @@ export function mountLeafScene(host: HTMLElement, options: LeafSceneMountOptions
     opacity: 0.72,
   });
   const halo = new Sprite(haloMat);
-  halo.scale.set(4.5, 4.5, 1);
-  halo.position.set(-0.08, 0.18, -0.55);
+  halo.scale.set(4.8, 4.8, 1);
+  halo.position.set(-0.08, 0.12, -0.75);
   rig.add(halo);
 
   // Two-layer Tinoleaf leaf
@@ -350,49 +352,49 @@ export function mountLeafScene(host: HTMLElement, options: LeafSceneMountOptions
     new Mesh(leafGeos.backLeaf, backLeafMat),
     new Mesh(leafGeos.frontLeaf, frontLeafMat),
     new Mesh(leafGeos.outerRim, rimMat),
-    new Mesh(leafGeos.innerRim, veinMat),
+    new Mesh(leafGeos.innerRim, rimMat),
     new Mesh(leafGeos.stem, rimMat),
   );
   for (const veinGeo of leafGeos.veins) leafGroup.add(new Mesh(veinGeo, veinMat));
-  leafGroup.position.set(-0.14, 0.18, 0.28);
+  leafGroup.position.set(-0.14, 0.16, 0.36);
   rig.add(leafGroup);
 
-  // Floating frosted glass UI panels
+  // Floating frosted glass UI panels (framed cleanly around the central leaf without edge clipping)
   const tablePanel = buildTablePanel(glassMat, backGlassMat, borderMat, headerBarMat, rowBarMat, accentBarMat);
-  tablePanel.position.set(1.56, 0.88, -0.45);
+  tablePanel.position.set(1.42, 0.96, -0.52);
 
   const formPanel = buildFormPanel(glassMat, backGlassMat, borderMat, headerBarMat, rowBarMat, accentBarMat);
-  formPanel.position.set(1.36, -0.66, -0.06);
+  formPanel.position.set(1.32, -0.72, -0.14);
 
   const metricStack = buildMetricStack(glassMat, backGlassMat, borderMat, headerBarMat, rowBarMat, accentBarMat);
-  metricStack.position.set(-1.66, -0.18, -0.26);
+  metricStack.position.set(-1.56, -0.14, -0.34);
 
   rig.add(tablePanel, formPanel, metricStack);
 
   const floaters: FloatingSpec[] = [
-    { group: tablePanel, baseY: 0.88, baseRotX: 0.08, baseRotY: -0.36, baseRotZ: -0.025, ampY: 0.075, speed: 0.65, phase: 0.4 },
-    { group: formPanel, baseY: -0.66, baseRotX: -0.06, baseRotY: -0.32, baseRotZ: 0.03, ampY: 0.065, speed: 0.78, phase: 2.1 },
-    { group: metricStack, baseY: -0.18, baseRotX: 0.05, baseRotY: 0.34, baseRotZ: 0.035, ampY: 0.07, speed: 0.7, phase: 4.0 },
+    { group: tablePanel, baseY: 0.96, baseRotX: 0.1, baseRotY: -0.44, baseRotZ: -0.025, ampY: 0.07, speed: 0.65, phase: 0.4 },
+    { group: formPanel, baseY: -0.72, baseRotX: -0.08, baseRotY: -0.38, baseRotZ: 0.03, ampY: 0.065, speed: 0.78, phase: 2.1 },
+    { group: metricStack, baseY: -0.14, baseRotX: 0.06, baseRotY: 0.42, baseRotZ: 0.03, ampY: 0.07, speed: 0.7, phase: 4.0 },
   ];
 
-  // Curved glowing filaments linking leaf to panels
+  // Curved glowing energy filaments routed softly behind the leaf toward each glass panel
   const filaments = [
     createFilamentGeometry([
-      [-0.58, -0.68, 0.12],
-      [0.25, -0.34, -0.12],
-      [0.82, 0.28, -0.32],
-      [1.22, 0.52, -0.42],
+      [-0.54, -0.58, -0.12],
+      [0.08, -0.26, -0.38],
+      [0.58, 0.24, -0.52],
+      [0.92, 0.56, -0.58],
     ]),
     createFilamentGeometry([
-      [-0.52, -0.72, 0.12],
-      [0.12, -0.82, 0.04],
-      [0.68, -0.72, -0.02],
-      [0.95, -0.66, -0.06],
+      [-0.48, -0.62, -0.12],
+      [0.06, -0.78, -0.22],
+      [0.52, -0.76, -0.24],
+      [0.82, -0.72, -0.22],
     ]),
     createFilamentGeometry([
-      [-0.64, -0.66, 0.1],
-      [-1.08, -0.58, -0.06],
-      [-1.36, -0.42, -0.18],
+      [-0.6, -0.56, -0.12],
+      [-0.96, -0.54, -0.24],
+      [-1.24, -0.44, -0.34],
     ]),
   ];
   for (const geo of filaments) rig.add(new Mesh(geo, filamentMat));
@@ -438,53 +440,53 @@ export function mountLeafScene(host: HTMLElement, options: LeafSceneMountOptions
     accentLight.color.setStyle(teal);
     accentLight.intensity = palette.dark ? 2.5 : 1.85;
 
-    backLeafMat.color.setStyle(palette.dark ? deep : brandInk);
+    backLeafMat.color.setStyle(palette.dark ? forest : deep);
     backLeafMat.emissive.setStyle(brand);
-    backLeafMat.emissiveIntensity = palette.dark ? 0.52 : 0.42;
+    backLeafMat.emissiveIntensity = palette.dark ? 0.32 : 0.26;
 
-    frontLeafMat.color.setStyle(brand);
-    frontLeafMat.emissive.setStyle(palette.dark ? neon : brand);
-    frontLeafMat.emissiveIntensity = palette.dark ? 0.68 : 0.54;
+    frontLeafMat.color.setStyle(palette.dark ? deep : brandInk);
+    frontLeafMat.emissive.setStyle(palette.dark ? brand : brand);
+    frontLeafMat.emissiveIntensity = palette.dark ? 0.48 : 0.38;
 
     rimMat.color.setStyle(neon);
     rimMat.emissive.setStyle(neon);
-    rimMat.emissiveIntensity = palette.dark ? 1.55 : 1.25;
+    rimMat.emissiveIntensity = palette.dark ? 1.75 : 1.45;
 
-    veinMat.color.setStyle(codeInk);
-    veinMat.emissive.setStyle(palette.dark ? brandInk : neon);
-    veinMat.emissiveIntensity = palette.dark ? 1.15 : 0.95;
+    veinMat.color.setStyle(neon);
+    veinMat.emissive.setStyle(palette.dark ? neon : brand);
+    veinMat.emissiveIntensity = palette.dark ? 0.95 : 0.75;
 
     glassMat.color.setStyle(palette.dark ? panel : heroInk);
     glassMat.emissive.setStyle(palette.dark ? deep : forest);
-    glassMat.opacity = palette.dark ? 0.36 : 0.3;
-    glassMat.emissiveIntensity = palette.dark ? 0.24 : 0.14;
+    glassMat.opacity = palette.dark ? 0.38 : 0.28;
+    glassMat.emissiveIntensity = palette.dark ? 0.24 : 0.12;
 
     backGlassMat.color.setStyle(palette.dark ? line : codeInk);
     backGlassMat.emissive.setStyle(forest);
-    backGlassMat.opacity = palette.dark ? 0.18 : 0.15;
+    backGlassMat.opacity = palette.dark ? 0.2 : 0.14;
 
     borderMat.color.setStyle(palette.dark ? neon : codeInk);
     borderMat.emissive.setStyle(palette.dark ? brandInk : brand);
-    borderMat.emissiveIntensity = palette.dark ? 0.95 : 0.65;
+    borderMat.emissiveIntensity = palette.dark ? 1.0 : 0.65;
 
     headerBarMat.color.setStyle(heroInk);
     headerBarMat.emissive.setStyle(codeInk);
-    headerBarMat.emissiveIntensity = palette.dark ? 0.3 : 0.22;
+    headerBarMat.emissiveIntensity = palette.dark ? 0.32 : 0.22;
 
     rowBarMat.color.setStyle(palette.dark ? codeInk : heroInk);
     rowBarMat.emissive.setStyle(deep);
-    rowBarMat.opacity = palette.dark ? 0.44 : 0.48;
+    rowBarMat.opacity = palette.dark ? 0.46 : 0.48;
 
     accentBarMat.color.setStyle(neon);
     accentBarMat.emissive.setStyle(brand);
-    accentBarMat.emissiveIntensity = palette.dark ? 1.05 : 0.85;
+    accentBarMat.emissiveIntensity = palette.dark ? 1.15 : 0.9;
 
     filamentMat.color.setStyle(neon);
     filamentMat.emissive.setStyle(brand);
-    filamentMat.emissiveIntensity = palette.dark ? 1.45 : 1.15;
+    filamentMat.emissiveIntensity = palette.dark ? 1.65 : 1.3;
 
     haloMat.color.setStyle(palette.dark ? neon : brand);
-    haloMat.opacity = palette.dark ? 0.78 : 0.68;
+    haloMat.opacity = palette.dark ? 0.85 : 0.74;
 
     particleMat.color.setStyle(palette.dark ? neon : codeInk);
   };
@@ -515,10 +517,10 @@ export function mountLeafScene(host: HTMLElement, options: LeafSceneMountOptions
     rig.rotation.x = pointerY * 0.11;
 
     // Slow floating & gentle rotation of the central Tinoleaf leaf
-    leafGroup.position.y = 0.18 + Math.sin(elapsed * 0.75) * 0.11;
-    leafGroup.rotation.y = -0.22 + Math.sin(elapsed * 0.45) * 0.24;
-    leafGroup.rotation.x = 0.12 + Math.cos(elapsed * 0.38) * 0.06;
-    leafGroup.rotation.z = -0.04 + Math.sin(elapsed * 0.32) * 0.045;
+    leafGroup.position.y = 0.16 + Math.sin(elapsed * 0.75) * 0.1;
+    leafGroup.rotation.y = -0.3 + Math.sin(elapsed * 0.45) * 0.22;
+    leafGroup.rotation.x = 0.15 + Math.cos(elapsed * 0.38) * 0.06;
+    leafGroup.rotation.z = -0.05 + Math.sin(elapsed * 0.32) * 0.04;
 
     // Floating glass panels drift softly on independent phases
     for (const item of floaters) {
@@ -543,7 +545,7 @@ export function mountLeafScene(host: HTMLElement, options: LeafSceneMountOptions
 
     // Soft breathing halo
     const pulse = 1 + Math.sin(elapsed * 0.9) * 0.05;
-    halo.scale.set(4.5 * pulse, 4.5 * pulse, 1);
+    halo.scale.set(4.8 * pulse, 4.8 * pulse, 1);
 
     renderer.render(scene, camera);
   };

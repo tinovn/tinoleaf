@@ -20,7 +20,7 @@ import {
 } from "three";
 import { toRgbString, type LeafScenePalette } from "./leaf-scene-theme";
 
-const LEAF_SCALE = 0.148;
+const LEAF_SCALE = 0.118;
 const LEAF_CENTER = 12;
 
 /** Converts SVG viewBox 0..24 coordinates into centered 3D XY coordinates (Y pointing up). */
@@ -52,74 +52,74 @@ export function createLeafGeometries() {
   const { back, front } = createLeafShapes();
 
   const backLeaf = new ExtrudeGeometry(back, {
-    depth: 0.14,
+    depth: 0.15,
     bevelEnabled: true,
-    bevelThickness: 0.048,
-    bevelSize: 0.036,
+    bevelThickness: 0.042,
+    bevelSize: 0.032,
     bevelSegments: 5,
-    curveSegments: 44,
+    curveSegments: 48,
   });
-  backLeaf.translate(0, 0, -0.07);
+  backLeaf.translate(0, 0, -0.075);
 
   const frontLeaf = new ExtrudeGeometry(front, {
-    depth: 0.068,
+    depth: 0.072,
     bevelEnabled: true,
-    bevelThickness: 0.03,
-    bevelSize: 0.024,
+    bevelThickness: 0.028,
+    bevelSize: 0.022,
     bevelSegments: 4,
-    curveSegments: 44,
+    curveSegments: 48,
   });
-  frontLeaf.translate(0, 0, 0.09);
+  frontLeaf.translate(0, 0, 0.105);
 
   // Outer luminous rim hugging the main leaf silhouette.
-  const rimPoints = back.getSpacedPoints(96).map((p) => new Vector3(p.x, p.y, 0.04));
+  const rimPoints = back.getSpacedPoints(104).map((p) => new Vector3(p.x, p.y, 0.045));
   const rimCurve = new CatmullRomCurve3(rimPoints, true, "centripetal");
-  const outerRim = new TubeGeometry(rimCurve, 128, 0.018, 8, true);
+  const outerRim = new TubeGeometry(rimCurve, 136, 0.015, 8, true);
 
   // Inner ridge rim along the front half-leaf fold.
-  const ridgePoints = front.getSpacedPoints(72).map((p) => new Vector3(p.x, p.y, 0.17));
+  const ridgePoints = front.getSpacedPoints(80).map((p) => new Vector3(p.x, p.y, 0.19));
   const ridgeCurve = new CatmullRomCurve3(ridgePoints, true, "centripetal");
-  const innerRim = new TubeGeometry(ridgeCurve, 96, 0.013, 8, true);
+  const innerRim = new TubeGeometry(ridgeCurve, 100, 0.011, 8, true);
 
-  // Midrib stem from SVG M2.8 21.2 L13 11 extended gently toward the leaf tip.
-  const [sx, sy] = leafPoint(2.6, 21.4);
-  const [mx, my] = leafPoint(9.2, 14.8);
-  const [nx, ny] = leafPoint(14.5, 9.2);
-  const [tx, ty] = leafPoint(18.8, 4.7);
+  // Midrib stem from SVG M2.8 21.2 L13 11 curving gracefully up to the leaf tip.
+  const [sx, sy] = leafPoint(3.0, 21.0);
+  const [mx, my] = leafPoint(8.8, 15.2);
+  const [nx, ny] = leafPoint(14.0, 9.8);
+  const [tx, ty] = leafPoint(19.0, 4.5);
   const stemCurve = new CatmullRomCurve3([
-    new Vector3(sx, sy, 0.02),
-    new Vector3(mx, my, 0.16),
-    new Vector3(nx, ny, 0.19),
-    new Vector3(tx, ty, 0.16),
+    new Vector3(sx, sy, 0.03),
+    new Vector3(mx, my, 0.175),
+    new Vector3(nx, ny, 0.2),
+    new Vector3(tx, ty, 0.14),
   ]);
-  const stem = new TubeGeometry(stemCurve, 44, 0.022, 8, false);
+  const stem = new TubeGeometry(stemCurve, 48, 0.018, 8, false);
 
-  // Delicate secondary veins branching off the midrib.
+  // Subtle curved lateral veins anchored on the midrib and tapering softly inside the leaf body.
   const veins: TubeGeometry[] = [
     [
-      [8.6, 15.2, 0.16],
-      [7.4, 12.6, 0.18],
-      [6.4, 10.6, 0.14],
+      [9.1, 14.8, 0.175],
+      [8.3, 12.6, 0.18],
+      [7.8, 10.8, 0.155],
     ],
     [
-      [11.4, 12.2, 0.18],
-      [10.8, 9.5, 0.19],
-      [10.5, 7.6, 0.15],
+      [12.0, 11.8, 0.192],
+      [11.4, 9.6, 0.19],
+      [11.3, 8.0, 0.165],
     ],
     [
-      [14.2, 9.4, 0.19],
-      [14.2, 7.1, 0.18],
-      [14.6, 5.6, 0.14],
+      [14.8, 8.9, 0.192],
+      [14.7, 7.1, 0.18],
+      [15.0, 6.0, 0.15],
     ],
     [
-      [9.4, 14.6, 0.15],
-      [12.4, 15.2, 0.12],
-      [14.8, 14.8, 0.08],
+      [10.2, 13.7, 0.165],
+      [12.5, 13.8, 0.135],
+      [14.4, 13.3, 0.1],
     ],
     [
-      [12.4, 11.4, 0.17],
-      [15.2, 11.6, 0.13],
-      [17.2, 10.8, 0.08],
+      [12.9, 10.9, 0.175],
+      [15.0, 10.8, 0.135],
+      [16.6, 10.1, 0.095],
     ],
   ].map((pts) => {
     const curve = new CatmullRomCurve3(
@@ -128,7 +128,7 @@ export function createLeafGeometries() {
         return new Vector3(px, py, z!);
       }),
     );
-    return new TubeGeometry(curve, 18, 0.0095, 6, false);
+    return new TubeGeometry(curve, 20, 0.0068, 6, false);
   });
 
   return { backLeaf, frontLeaf, outerRim, innerRim, stem, veins };
@@ -168,7 +168,7 @@ export function createGlassPlateGeometries(width: number, height: number, radius
 
   const borderPoints = shape.getSpacedPoints(84).map((p) => new Vector3(p.x, p.y, depth / 2 + 0.012));
   const borderCurve = new CatmullRomCurve3(borderPoints, true, "centripetal");
-  const border = new TubeGeometry(borderCurve, 96, 0.0085, 6, true);
+  const border = new TubeGeometry(borderCurve, 96, 0.0068, 6, true);
 
   return { plate, border };
 }
@@ -186,7 +186,7 @@ export function createBarGeometry(width: number, height: number): ExtrudeGeometr
 /** Creates a glowing curved energy filament connecting the central leaf toward a glass panel. */
 export function createFilamentGeometry(points: readonly [number, number, number][]): TubeGeometry {
   const curve = new CatmullRomCurve3(points.map(([x, y, z]) => new Vector3(x, y, z)));
-  return new TubeGeometry(curve, 44, 0.011, 6, false);
+  return new TubeGeometry(curve, 44, 0.009, 6, false);
 }
 
 /** Deterministic pseudo-random particle cloud around the scene (no Math.random jitter across renders). */
