@@ -2,11 +2,11 @@
 title: Fields
 navTitle: Fields
 groupTitle: Guides
-description: Reference all twelve typed Go form field builders, their generic value constraints, shared options, and scoped relationship selects.
+description: Reference all thirteen typed Go form field builders, their generic value constraints, shared options, and scoped relationship selects.
 order: 42
 ---
 
-Tinoleaf for Go provides twelve generic field constructors. Nullable pointer fields (`*string`, `*int64`, `*bool`, `*date.Date`, `*time.Time`, `*[]string`, `*db.JSON[[]string]`) satisfy the same generic constraints as value fields.
+Tinoleaf for Go provides thirteen generic field constructors. Nullable pointer fields (`*string`, `*int64`, `*bool`, `*date.Date`, `*time.Time`, `*[]string`, `*db.JSON[[]string]`) satisfy the same generic constraints as value fields.
 
 ## Field constructors and generic bounds {#field-builders}
 
@@ -24,6 +24,7 @@ Tinoleaf for Go provides twelve generic field constructors. Nullable pointer fie
 | `NewToggle(&p.IsVisible)` | `BoolValue` (`bool`, `*bool`) | `.Default(bool)` |
 | `NewDatePicker(&o.DueOn)` | `DateValue` (`date.Date`, `*date.Date`) | Exchanges `YYYY-MM-DD` strings |
 | `NewDateTimePicker(&o.PlacedAt)` | `DateTimeValue` (`time.Time`, `*time.Time`) | Exchanges RFC 3339 timestamps in the panel's time zone |
+| `NewFileUpload(&p.ImagePath)` | `TextValue` or `StringListValue` | `.Image()`, `.Multiple()`, `.MaxFiles(..)`, `.MaxKB(..)`, `.AcceptedTypes(..)`, `.Disk(..)`, `.Directory(..)` |
 
 ## Shared options on every field {#shared-options}
 

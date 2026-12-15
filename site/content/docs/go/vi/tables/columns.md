@@ -2,13 +2,13 @@
 title: Các loại cột
 navTitle: Các loại cột
 groupTitle: Hướng dẫn
-description: Tra cứu sáu hàm tạo cột có kiểm kiểu trong Go, dòng mô tả phụ, nhãn trạng thái nhiều màu và ẩn cột theo Breakpoint.
+description: Tra cứu bảy hàm tạo cột có kiểm kiểu trong Go, dòng mô tả phụ, nhãn trạng thái nhiều màu, ảnh thu nhỏ và ẩn cột theo Breakpoint.
 order: 51
 ---
 
 Mọi hàm tạo cột đều nhận con trỏ trường từ bản ghi mẫu (`&p.Name`) và có chung ba phương thức `.Label(..)`, `.Sortable()` cùng `.HideBelow(schema.BreakpointMd | schema.BreakpointLg)`.
 
-## Sáu hàm tạo cột dữ liệu {#sau-builder-cot}
+## Bảy hàm tạo cột dữ liệu {#sau-builder-cot}
 
 | Hàm khởi tạo | Ràng buộc generic | Tuỳ chọn riêng |
 | --- | --- | --- |
@@ -18,6 +18,7 @@ Mọi hàm tạo cột đều nhận con trỏ trường từ bản ghi mẫu (`
 | `NewBadgeColumn(&o.Status)` | Mọi `*T` | `.Option(value, label, schema.Color)` (`ColorSuccess`, `ColorWarning`, `ColorDanger`, `ColorInfo`, `ColorNeutral`) |
 | `NewToggleColumn(&p.IsVisible)` | `BoolValue` | Hiển thị trạng thái bật/tắt chỉ đọc |
 | `NewDateColumn(&o.PlacedAt)` | `TemporalValue` | Tự chọn `"date"` (`date.Date`) hoặc `"datetime"` (`time.Time`) |
+| `NewImageColumn(&p.ImagePath)` | `TextValue` (`string`, `*string`) | `.Circular()` (`rounded: "full"`), tải ảnh cùng nguồn từ `Row.Media` |
 
 ## Dòng mô tả phụ và mã có nút sao chép {#dong-phu-va-ma}
 

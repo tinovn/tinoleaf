@@ -140,6 +140,16 @@
       "summary": { "vi": "Nhập thẻ tự do an toàn bộ gõ tiếng Việt kết hợp dải gợi ý chọn nhanh.", "en": "IME-safe free-text tag pills paired with clickable suggestion chips." }
     },
     {
+      "id": "field-file-upload",
+      "slug": "forms/file-upload",
+      "group": "fields",
+      "schemaType": "file_upload",
+      "rustName": "FileUpload",
+      "goName": "NewFileUpload",
+      "title": { "vi": "Ô tải tệp và ảnh", "en": "File upload" },
+      "summary": { "vi": "Kéo-thả hoặc chọn một hay nhiều tệp/ảnh, kiểm dung lượng, xem trước cùng nguồn và chặn SVG/HTML.", "en": "Drag-and-drop or choose one or multiple files/images with size checks, same-origin previews, and SVG/HTML blocking." }
+    },
+    {
       "id": "layout-section",
       "slug": "forms/section",
       "group": "layout",
@@ -230,6 +240,16 @@
       "summary": { "vi": "Thẻ <time> định dạng ngày hoặc ngày giờ theo múi giờ panel.", "en": "Semantic <time> cell formatting dates or timestamps in the panel timezone." }
     },
     {
+      "id": "column-image",
+      "slug": "tables/image-column",
+      "group": "columns",
+      "schemaType": "image",
+      "rustName": "ImageColumn",
+      "goName": "NewImageColumn",
+      "title": { "vi": "Cột ảnh thu nhỏ", "en": "Image column" },
+      "summary": { "vi": "Ảnh thu nhỏ vuông hoặc tròn tải cùng nguồn từ Row.media, có biểu tượng dự phòng khi trống.", "en": "Square or circular same-origin thumbnail from Row.media with a muted fallback icon when empty." }
+    },
+    {
       "id": "filter-select",
       "slug": "tables/select-filter",
       "group": "filters",
@@ -308,6 +328,16 @@
       "goName": "NewDateEntry",
       "title": { "vi": "Mục ngày & ngày giờ", "en": "Date entry" },
       "summary": { "vi": "Thẻ <time> chỉ đọc định dạng ngày lịch hoặc ngày giờ theo múi giờ panel.", "en": "Read-only semantic <time> entry formatting calendar dates or timestamps in the panel timezone." }
+    },
+    {
+      "id": "entry-image",
+      "slug": "infolists/image-entry",
+      "group": "entries",
+      "schemaType": "image",
+      "rustName": "ImageEntry",
+      "goName": "NewImageEntry",
+      "title": { "vi": "Mục xem ảnh", "en": "Image entry" },
+      "summary": { "vi": "Ảnh bo góc hoặc lưới nhiều ảnh chỉ đọc trên trang Xem, bấm mở hộp thoại xem ảnh kích thước lớn.", "en": "Read-only rounded image or multi-image grid on view pages that opens a full-size Dialog viewer." }
     },
     {
       "id": "action-edit",

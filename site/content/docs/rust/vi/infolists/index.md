@@ -2,7 +2,7 @@
 title: Infolist
 navTitle: Tổng quan
 sectionTitle: Infolist
-description: Khai báo bố cục xem chi tiết chỉ đọc bằng Infolist, InfolistSection, cột phụ aside và sáu loại Entry có kiểm kiểu trong Rust.
+description: Khai báo bố cục xem chi tiết chỉ đọc bằng Infolist, InfolistSection, cột phụ aside và bảy loại Entry có kiểm kiểu trong Rust.
 order: 55
 ---
 
@@ -54,7 +54,7 @@ Infolist::new()
 | `.description(text)` | Dòng mô tả phụ nằm dưới tiêu đề thẻ |
 | `.aside()` | Đưa thẻ sang cột phụ hẹp bên phải |
 | `.columns(u8)` | Ghi đè số cột (`1`, `2` hoặc `3`) riêng cho section này |
-| `.entry(..)` | Thêm một trong sáu loại `Entry` theo thứ tự khai báo |
+| `.entry(..)` | Thêm một trong bảy loại `Entry` (`TextEntry`, `NumberEntry`, `MoneyEntry`, `BadgeEntry`, `BooleanEntry`, `DateEntry`, `ImageEntry`) theo thứ tự khai báo |
 
 ## Kiểm tra lúc khởi động (`Panel::check`) {#kiem-tra-khoi-dong}
 
@@ -67,5 +67,6 @@ Khi khởi chạy panel, `Panel::check` kiểm tra tự động hai quy tắc ch
 - resources/view-page | Trang xem chi tiết | Đường dẫn `{path}/{slug}/{key}`, `ViewAction`, endpoint `_infolist` và kiểm quyền `can_view`.
 - infolists/text-entry | TextEntry | Mục văn bản hỗ trợ chữ đơn cách, nút sao chép, giữ chỗ và quan hệ `belongs_to`.
 - infolists/badge-entry | BadgeEntry | Mục nhãn trạng thái ánh xạ giá trị sang năm màu ngữ nghĩa.
+- infolists/image-entry | ImageEntry | Mục xem ảnh hoặc lưới ảnh cùng nguồn kèm hộp thoại phóng to.
 - resources/authorization | Phân quyền resource | Phối hợp `can_view_any`, `can_view`, `can_update` và `can_delete`.
 :::

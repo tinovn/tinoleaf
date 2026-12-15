@@ -137,12 +137,24 @@ function ActionDialogInner({
   const [typeName, setTypeName] = useState("");
   const [banner, setBanner] = useState<FormBanner | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [pendingFields, setPendingFields] = useState<ReadonlySet<string>>(() => new Set());
+  const handlePendingChange = useCallback((name: string, pending: boolean) => {
+    setPendingFields((prev) => {
+      if (pending === prev.has(name)) return prev;
+      const next = new Set(prev);
+      if (pending) next.add(name);
+      else next.delete(name);
+      return next;
+    });
+  }, []);
+  const hasPendingUploads = pendingFields.size > 0;
   const inFlight = useRef(false);
 
   const hasUnsavedInput =
     knownFields.some((f) => (values[f.name] ?? null) !== (initial[f.name] ?? null)) ||
     reason.trim() !== "" ||
-    typeName.trim() !== "";
+    typeName.trim() !== "" ||
+    hasPendingUploads;
 
   useEffect(() => {
     if (!hasUnsavedInput) return;
@@ -248,7 +260,7 @@ function ActionDialogInner({
   };
 
   const handleFormSubmit = async () => {
-    if (inFlight.current) return;
+    if (inFlight.current || hasPendingUploads) return;
     if (hasConfirmTypeName && typeName.trim() !== expectedName) {
       document.getElementById(typeNameId)?.focus();
       return;
@@ -331,10 +343,11 @@ function ActionDialogInner({
     recordKey: target.kind === "row" ? target.key : undefined,
     actionName: action.name,
     labels: {},
+    onPendingChange: handlePendingChange,
   };
 
-  const closeOnBackdrop = !hasFields && !hasConfirmReason && !submitting;
-  const primaryDisabled = submitting || (hasConfirmTypeName && typeName.trim() !== expectedName);
+  const closeOnBackdrop = !hasFields && !hasConfirmReason && !submitting && !hasPendingUploads;
+  const primaryDisabled = submitting || hasPendingUploads || (hasConfirmTypeName && typeName.trim() !== expectedName);
   const reasonDescribedBy = [reasonHintId, reasonError ? reasonErrorId : null].filter(Boolean).join(" ");
 
   return (

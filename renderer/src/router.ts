@@ -72,6 +72,11 @@ export function pageHref(rawBase: string, pageId: string): string {
 
 const ORIGIN = "http://tinoleaf.invalid";
 
+/** Ensures a URL is strictly same-origin relative (`/...`, never `//...` or external scheme) to preserve CSP `img-src 'self'`. */
+export function isSafeSameOriginUrl(url: string | undefined): url is string {
+  return typeof url === "string" && url.startsWith("/") && !url.startsWith("//");
+}
+
 /**
  * `next` after sign-in: only a path inside the panel (not the login page itself), else null.
  * Rejects other origins, "//host", backslashes and paths that leave the panel after normalising "..".

@@ -53,5 +53,12 @@ export function checkField(field: Field, value: FieldValue | undefined, t: Text,
     }
   }
 
+  if (field.type === "file_upload" && field.multiple && field.max_files !== undefined) {
+    const items = Array.isArray(value) ? value : [];
+    if (items.length > field.max_files) {
+      return t.uploadMaxFiles(formatNumber(field.max_files, locale));
+    }
+  }
+
   return undefined;
 }

@@ -278,6 +278,7 @@ describe("CSRF error (403 + X-CSRF-Error: token-mismatch)", () => {
     ["POST _action", (api) => api.bulkDelete("products", ["1", "2"]), "POST /admin/_action/products/bulk_delete"],
     ["POST _action custom", (api) => api.runAction("orders", "confirm-order", { key: "1" }), "POST /admin/_action/orders/confirm-order"],
     ["POST _import", (api) => api.importCsv("products", new File(["name\nBánh"], "p.csv", { type: "text/csv" })), "POST /admin/_import/products"],
+    ["POST _uploads", (api) => api.uploadFile("products", "image_path", new File(["x"], "a.png", { type: "image/png" })), "POST /admin/_uploads/products/image_path"],
   ];
 
   it.each(writes)("%s: refreshes the session, never sends the write again", async (_name, run, first) => {
@@ -553,6 +554,48 @@ describe("CSV export and import", () => {
     expect(rowErr.kind).toBe("validation");
     expect(rowErr.rowErrors).toEqual([{ line: 3, errors: { sku: ["Mã sản phẩm đã tồn tại."] } }]);
     expect(rowErr.totalErrors).toBe(52);
+  });
+
+  it("uploadFile runs checkSession, sends FormData to _uploads/{resource}/{field}, encodes ?record= on edit, and maps 413/415 details", async () => {
+    const file = new File(["png"], "cake.png", { type: "image/png" });
+    const staged = {
+      value: "upload:0123456789abcdef0123456789abcdef",
+      url: "/admin/_uploads/0123456789abcdef0123456789abcdef",
+      name: "cake.png",
+      mime: "image/png",
+      size: 3,
+    };
+    const { api, calls, methods } = setup([
+      ME_OK,
+      { status: 200, body: staged },
+      ME_OK,
+      { status: 200, body: staged },
+      ME_OK,
+      { status: 413, body: { message: "Tệp vượt quá 2 MB." } },
+      ME_OK,
+      { status: 415, body: { message: "Định dạng tệp không được phép." } },
+    ]);
+
+    await expect(api.uploadFile("products", "image_path", file)).resolves.toEqual(staged);
+    expect(methods().slice(0, 2)).toEqual(["GET /admin/_me", "POST /admin/_uploads/products/image_path"]);
+    const post = calls[1]!;
+    expect(post.init.headers).toEqual({
+      Accept: "application/json",
+      "X-XSRF-TOKEN": "abc==",
+    });
+    expect(post.init.body).toBeInstanceOf(FormData);
+    expect((post.init.body as FormData).get("file")).toBe(file);
+
+    await expect(api.uploadFile("products", "image_path", file, { record: "a b" })).resolves.toEqual(staged);
+    expect(calls[3]!.url).toBe("/admin/_uploads/products/image_path?record=a%20b");
+
+    const tooLarge = await errorOf(api.uploadFile("products", "image_path", file));
+    expect(tooLarge.kind).toBe("payload-too-large");
+    expect(tooLarge.detail).toBe("Tệp vượt quá 2 MB.");
+
+    const unsupported = await errorOf(api.uploadFile("products", "image_path", file));
+    expect(unsupported.kind).toBe("unsupported-media-type");
+    expect(unsupported.detail).toBe("Định dạng tệp không được phép.");
   });
 });
 

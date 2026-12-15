@@ -3,7 +3,7 @@
 // renders a responsive card grid where each card draws a real non-image UI miniature of the component
 // (zero nested <button>/<input> elements inside <Link> for strict HTML5/ARIA compliance) and opens its showcase page.
 import { cx, fieldBox, FOCUS_RING, IconTile, StatusBadge, useTinoLink } from "@tino/ui";
-import { Calendar, Check, ChevronDown, Clock, Copy, Download, Pencil, RotateCcw, Search, Trash2, Upload } from "lucide-react";
+import { Calendar, Check, ChevronDown, Clock, Copy, Download, Image, Pencil, RotateCcw, Search, Trash2, Upload } from "lucide-react";
 import {
   COMPONENT_GROUP_LABELS,
   componentDisplayName,
@@ -158,6 +158,20 @@ function MiniPreview({ kind, en }: { kind: DocShowcaseKind; en: boolean }) {
           </div>
         </div>
       );
+    case "field-file-upload":
+      return (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-dashed border-line-2 bg-panel-2 px-3 py-2.5 text-[11.5px]">
+          <span className="inline-flex min-w-0 items-center gap-2">
+            <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-panel text-ink-3 shadow-ctl">
+              <Upload className="size-3.5" strokeWidth={2} />
+            </span>
+            <span className="truncate font-medium text-ink">{en ? "Drop image · 2 MB" : "Kéo thả ảnh · 2 MB"}</span>
+          </span>
+          <span className="shrink-0 rounded-ctl bg-panel px-2.5 py-1 text-[11px] font-semibold text-ink shadow-ctl">
+            {en ? "Choose image" : "Chọn ảnh"}
+          </span>
+        </div>
+      );
     case "layout-section":
       return (
         <div className="grid grid-cols-[1.4fr_1fr] gap-2">
@@ -251,6 +265,20 @@ function MiniPreview({ kind, en }: { kind: DocShowcaseKind; en: boolean }) {
           <span className="text-ink-3">09:12</span>
         </div>
       );
+    case "column-image":
+      return (
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-panel px-3 py-2">
+          <div className="flex items-center gap-2">
+            <span className="inline-grid size-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-panel-2 ring-1 ring-line">
+              <img src="/images/panel-products.webp" alt="" loading="lazy" className="size-full object-cover" />
+            </span>
+            <span className="inline-grid size-8 shrink-0 place-items-center rounded-full bg-panel-2 text-ink-3 ring-1 ring-line">
+              <Image className="size-3.5" strokeWidth={2} />
+            </span>
+          </div>
+          <span className="font-mono text-[11px] text-ink-3">Row.media</span>
+        </div>
+      );
     case "filter-select":
       return (
         <div className="flex flex-wrap items-center gap-1.5">
@@ -317,6 +345,20 @@ function MiniPreview({ kind, en }: { kind: DocShowcaseKind; en: boolean }) {
         <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2 text-[12px]">
           <span className="text-ink-3">{en ? "Placed at" : "Đặt lúc"}</span>
           <span className="font-semibold text-ink tabular-nums">14/12/2026 09:30</span>
+        </div>
+      );
+    case "entry-image":
+      return (
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-panel px-3 py-2">
+          <span className="text-[12px] text-ink-3">{en ? "Product photo" : "Ảnh sản phẩm"}</span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block size-9 overflow-hidden rounded-lg bg-panel-2 ring-1 ring-line">
+              <img src="/images/panel-products.webp" alt="" loading="lazy" className="size-full object-cover" />
+            </span>
+            <span className="inline-block size-9 overflow-hidden rounded-lg bg-panel-2 ring-1 ring-line">
+              <img src="/images/panel-form.webp" alt="" loading="lazy" className="size-full object-cover" />
+            </span>
+          </span>
         </div>
       );
     case "action-edit":
