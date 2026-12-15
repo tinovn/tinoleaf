@@ -33,12 +33,12 @@ export function SiteDocs({ slug }: { slug: string }) {
   }, [page.slug]);
 
   return (
-    <div className="min-h-dvh bg-panel font-sans text-ink">
+    <div className="min-h-dvh bg-tl-bg font-sans text-tl-ink">
       <SiteHeader current="docs" />
       <div className="grid w-full gap-10 px-[clamp(16px,4vw,40px)] lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_220px]">
         <nav
           aria-label={s.docsNav}
-          className="sticky top-16 max-h-[calc(100dvh-64px)] overflow-y-auto border-r border-line py-8 pr-4 max-lg:hidden"
+          className="sticky top-[69px] max-h-[calc(100dvh-69px)] overflow-y-auto border-r border-tl-line py-8 pr-4 max-lg:hidden"
         >
           {DOC_NAV.map((g) => (
             <div key={g.title.en} className="mb-6">
@@ -57,7 +57,7 @@ export function SiteDocs({ slug }: { slug: string }) {
                         className={cx(
                           "block rounded-lg px-2.5 py-1.5 text-sm text-ink-2 hover:bg-panel-3 hover:text-ink",
                           on &&
-                            "bg-brand-50 font-semibold text-brand-ink hover:bg-brand-50 hover:text-brand-ink",
+                            "bg-tl-sel font-semibold text-tl-ac hover:bg-tl-sel hover:text-tl-ac",
                           FOCUS_RING,
                         )}
                       >
@@ -110,7 +110,7 @@ export function SiteDocs({ slug }: { slug: string }) {
         </main>
 
         {toc.length > 0 ? (
-          <aside aria-label={s.onThisPage} className="sticky top-16 self-start py-10 max-xl:hidden">
+          <aside aria-label={s.onThisPage} className="sticky top-[69px] self-start py-10 max-xl:hidden">
             <p className="text-[13px] font-semibold text-ink">{s.onThisPage}</p>
             <ul className="mt-3 flex flex-col border-l border-line">
               {toc.map((h) => (

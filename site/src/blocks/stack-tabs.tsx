@@ -1,7 +1,7 @@
 "use client";
 // Synced Rust / Go stack switcher for Home and Docs, sharing localStorage key `tinoleaf:stack`:
 // keyboard accessible (role="tablist"/"tab"/"tabpanel", arrow keys, Home/End), SSR-safe (defaults to Rust).
-import { PageTabs, Segmented, pageTabPanelProps } from "@tino/ui";
+import { PageTabs, pageTabPanelProps } from "@tino/ui";
 import { useId, useSyncExternalStore, type ReactNode } from "react";
 import { siteText } from "../content/site-text";
 import { useSiteEnv } from "../env";
@@ -60,25 +60,6 @@ function subscribeStack(onChange: () => void): () => void {
 export function useServerStack(): [ServerStack, (next: ServerStack) => void] {
   const stack = useSyncExternalStore(subscribeStack, readStack, readServerStack);
   return [stack, writeStack];
-}
-
-/** Compact Rust | Go segmented toggle synced with Docs StackTabs via `tinoleaf:stack`. */
-export function StackSwitch({ className, label }: { className?: string; label?: string }) {
-  const [stack, setStack] = useServerStack();
-  const { lang } = useSiteEnv();
-  const s = siteText(lang);
-  return (
-    <Segmented
-      label={label ?? s.stackGroup}
-      value={stack}
-      onChange={setStack}
-      options={[
-        ["rust", "Rust"],
-        ["go", "Go"],
-      ]}
-      className={className}
-    />
-  );
 }
 
 export function StackTabs({ rust, go }: { rust: ReactNode; go: ReactNode }) {

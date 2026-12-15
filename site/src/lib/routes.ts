@@ -21,7 +21,7 @@ export function createSiteHref(lang: Lang): SiteHref {
 export function toggleSiteLangPath(pathname: string, next: Lang): string {
   const clean = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname || "/";
   if (clean === "/vi/404") return next === "en" ? "/" : "/vi";
-  if (clean === "/404") return next === "vi" ? "/vi" : "/";
+  if (clean === "/404" || clean === "/_not-found") return next === "vi" ? "/vi" : "/";
   const isVi = clean === "/vi" || clean.startsWith("/vi/");
   const rest = isVi ? clean.slice(3) || "/" : clean;
   if (next === "en") return rest;

@@ -10,7 +10,7 @@ export function SiteNotFound() {
   const { lang, href } = useSiteEnv();
   const s = siteText(lang);
   return (
-    <div className="flex min-h-dvh flex-col bg-panel font-sans text-ink">
+    <div className="flex min-h-dvh flex-col bg-tl-bg font-sans text-tl-ink">
       <SiteHeader current="none" />
       <main className="flex w-full flex-1 flex-col items-center justify-center px-[clamp(16px,4vw,40px)] py-20 text-center">
         <IconTile icon="doc" hue="green" size={52} />
