@@ -25,6 +25,7 @@ import (
 	"github.com/tinovn/tinoleaf/go/examples/shop/resources"
 	"github.com/tinovn/tinoleaf/go/examples/shop/routes"
 	"github.com/tinovn/tinoleaf/go/examples/shop/services"
+	"github.com/tinovn/tinoleaf/go/examples/shop/warehouse"
 )
 
 func Options() laravel.Options {
@@ -63,25 +64,31 @@ func Options() laravel.Options {
 		Packages: []laravel.Package{tinoleaf.New(admin.Panel())},
 		// docs:end
 	}
-	// Apply ADMIN_PATH, ASSET_PREFIX and DEMO_LOGINS from env (including laraveltest.Env) without modifying
-	// the docs:start panel or provider-registration snippets extracted by site/.
-	panel := admin.Panel()
+	// Apply ADMIN_PATH, WAREHOUSE_PATH, ASSET_PREFIX, DEMO_LOGINS and WAREHOUSE_DEMO_LOGINS from env (including
+	// laraveltest.Env) without modifying the docs:start panel or provider-registration snippets extracted by site/.
+	panel, kitchen := admin.Panel(), warehouse.Panel()
 	opts.Configure = func(_ *config.Config, env *config.Env) {
-		if path := env.String("ADMIN_PATH", ""); path != "" {
-			panel.Path(path)
-		}
-		if prefix := env.String("ASSET_PREFIX", ""); prefix != "" {
-			panel.AssetPrefix(prefix)
-		}
-		// Public demo only: "Label|email|password" entries joined by ";", listed on the login page.
-		for _, entry := range strings.Split(env.String("DEMO_LOGINS", ""), ";") {
-			if parts := strings.SplitN(entry, "|", 3); len(parts) == 3 {
-				panel.DemoLogin(strings.TrimSpace(parts[0]), strings.TrimSpace(parts[1]), parts[2])
-			}
+		configure(panel, env, "ADMIN_PATH", "DEMO_LOGINS")
+		configure(kitchen, env, "WAREHOUSE_PATH", "WAREHOUSE_DEMO_LOGINS")
+	}
+	opts.Packages = []laravel.Package{tinoleaf.New(panel, kitchen)}
+	return opts
+}
+
+// configure sets a panel's path and demo accounts from the env keys named, and the shared ASSET_PREFIX.
+func configure(panel *tinoleaf.Panel[models.User], env *config.Env, pathKey, demoKey string) {
+	if path := env.String(pathKey, ""); path != "" {
+		panel.Path(path)
+	}
+	if prefix := env.String("ASSET_PREFIX", ""); prefix != "" {
+		panel.AssetPrefix(prefix)
+	}
+	// Public demo only: "Label|email|password" entries joined by ";", listed on the login page.
+	for _, entry := range strings.Split(env.String(demoKey, ""), ";") {
+		if parts := strings.SplitN(entry, "|", 3); len(parts) == 3 {
+			panel.DemoLogin(strings.TrimSpace(parts[0]), strings.TrimSpace(parts[1]), parts[2])
 		}
 	}
-	opts.Packages = []laravel.Package{tinoleaf.New(panel)}
-	return opts
 }
 
 func share(r *web.Request) (inertia.Props, error) {

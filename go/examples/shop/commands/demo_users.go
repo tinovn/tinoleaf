@@ -17,7 +17,8 @@ import (
 )
 
 // DemoUsers creates the sample users of the panel's end-to-end tests: admin@example.com and
-// admin2@example.com (they may use the panel) and user@example.com (who may not), with the password read
+// admin2@example.com (they may use both panels), kho@example.com (only the Bếp & Kho panel) and
+// user@example.com (no panel), with the password read
 // from SHOP_ADMIN_PASSWORD. Only on a developer machine and in tests.
 type DemoUsers struct{}
 
@@ -39,20 +40,21 @@ func (*DemoUsers) Run(ctx context.Context, c *console.Console) error {
 		return err
 	}
 	for _, u := range []struct {
-		email, name string
-		admin       bool
+		email, name      string
+		admin, warehouse bool
 	}{
-		{"admin@example.com", "Quản trị Shop", true},
-		{"admin2@example.com", "Quản trị thứ hai", true},
-		{"user@example.com", "Người dùng Shop", false},
+		{"admin@example.com", "Quản trị Shop", true, false},
+		{"admin2@example.com", "Quản trị thứ hai", true, false},
+		{"kho@example.com", "Nhân viên kho", false, true},
+		{"user@example.com", "Người dùng Shop", false, false},
 	} {
 		_, _, err := model.UpdateOrCreate[models.User](ctx, db.Values{"email": u.email}, db.Values{
-			"name": u.name, "password": hashed, "is_admin": u.admin, "email_verified_at": date.Now(ctx),
+			"name": u.name, "password": hashed, "is_admin": u.admin, "is_warehouse": u.warehouse, "email_verified_at": date.Now(ctx),
 		})
 		if err != nil {
 			return err
 		}
 	}
-	c.Success("Đã tạo admin@example.com, admin2@example.com và user@example.com.")
+	c.Success("Đã tạo admin@example.com, admin2@example.com, kho@example.com và user@example.com.")
 	return nil
 }
