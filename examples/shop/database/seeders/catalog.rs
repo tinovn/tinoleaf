@@ -1,4 +1,4 @@
-use laravel::db::seeder;
+use laravel::db::{Json, seeder};
 use laravel::model::create;
 
 use crate::models::{Category, Product};
@@ -89,6 +89,22 @@ pub async fn catalog() -> laravel::Result<()> {
     }
 
     for (category, name, sku, price, compare_price, stock, is_visible) in PRODUCTS {
+        let options: Vec<String> = match category {
+            0 => vec!["Ghi chữ".into(), "Nến".into()],
+            1 | 2 => vec!["Hộp quà".into()],
+            5 => vec!["Hộp quà".into(), "Giao nhanh".into()],
+            _ => Vec::new(),
+        };
+        let allergens: Vec<String> = match category {
+            0 if sku == "BK-0142" => vec!["milk".into(), "egg".into(), "gluten".into()],
+            0 => vec!["milk".into(), "egg".into()],
+            1 | 2 => vec!["milk".into(), "gluten".into()],
+            _ => Vec::new(),
+        };
+        let channels: Vec<String> = match category {
+            4 => vec!["pos".into()],
+            _ => vec!["web".into(), "pos".into()],
+        };
         create!(Product {
             category: &categories[category],
             name,
@@ -98,6 +114,9 @@ pub async fn catalog() -> laravel::Result<()> {
             stock,
             is_visible,
             description: (sku == "BK-0142").then_some("Cốt bông lan vani, kem tươi và dâu Đà Lạt. Đặt trước 6 giờ."),
+            options: Json(options),
+            allergens: Json(allergens),
+            channels: Json(channels),
         })
         .await?;
     }

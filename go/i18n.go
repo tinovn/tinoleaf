@@ -19,6 +19,8 @@ const (
 	textUnknownDirection
 	textUnknownFilter
 	textIdsCount
+	textReasonTooLong
+	textActionNoneAllowed
 )
 
 var texts = map[text][2]string{ // {vi, en}
@@ -37,6 +39,11 @@ var texts = map[text][2]string{ // {vi, en}
 	textUnknownDirection: {"Chiều sắp xếp là asc hoặc desc.", "The sort direction is asc or desc."},
 	textUnknownFilter:    {"Bộ lọc hoặc giá trị lọc không hợp lệ.", "The filter or its value is not valid."},
 	textIdsCount:         {"Chọn từ 1 đến 100 bản ghi.", "Select from 1 to 100 records."},
+	textReasonTooLong:    {"Lý do dài tối đa 1.000 ký tự.", "The reason may have at most 1,000 characters."},
+	textActionNoneAllowed: {
+		"Không bản ghi nào đã chọn được chạy thao tác này.",
+		"None of the selected records may run this action.",
+	},
 }
 
 func (t text) in(locale Locale) string {
@@ -62,6 +69,22 @@ func deletedTitle(locale Locale, deleted, selected int) string {
 }
 
 // deletedBody says why records of a bulk delete were skipped.
+// reasonTooShort is the error on reason when it is shorter than the action's MinReason.
+func reasonTooShort(locale Locale, minimum int) string {
+	if locale == En {
+		return fmt.Sprintf("The reason needs at least %d characters.", minimum)
+	}
+	return fmt.Sprintf("Lý do cần ít nhất %d ký tự.", minimum)
+}
+
+// actionSkippedBody is added to a bulk custom action's notification when some records were skipped.
+func actionSkippedBody(locale Locale, skipped int) string {
+	if locale == En {
+		return fmt.Sprintf("%d records may not run this action and were skipped.", skipped)
+	}
+	return fmt.Sprintf("%d bản ghi không được chạy thao tác này nên đã bỏ qua.", skipped)
+}
+
 func deletedBody(locale Locale, skipped int) string {
 	if locale == En {
 		return fmt.Sprintf("%d records may not be deleted.", skipped)

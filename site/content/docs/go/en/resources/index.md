@@ -29,11 +29,12 @@ Registering `.Resource(resources.Products())` on a panel at `/admin` creates thr
 | Screen | Browser URL | Declaration | Backing endpoints |
 | --- | --- | --- | --- |
 | List page | `/admin/products` | `Resource.Table` | `GET _schema?page=products`, `GET _rows/products`, `POST _action/products/bulk_delete` |
+| View page | `/admin/orders/{key}` | `Resource.Infolist` + `ViewAction` | `GET _schema?page=orders/{key}`, `GET _infolist/orders/{key}` |
 | Create page | `/admin/products/create` | `Resource.Form` + `CreateWith` (`Nil` disables create) | `GET _schema?page=products/create`, `GET _options/products/{field}`, `POST _records/products` |
 | Edit page | `/admin/products/{key}/edit` | `Resource.Form` + `UpdateWith` / `Delete` (`Nil` `Update` disables edit) | `GET _schema?page=products/{key}/edit`, `GET _records/products/{key}`, `PATCH` / `DELETE _records/products/{key}` |
 
 > [!NOTE]
-> Version `go/v0.1.0` does not include a separate read-only record view page; clicking `EditAction` opens the edit form, and a read-only view page is on the roadmap.
+> The read-only record view page is enabled when a resource defines `Resource.Infolist` and calls `.ViewAction()` on its table. When `Infolist` is `nil` or empty, rows continue navigating directly to the edit page.
 
 ## Guarded on every read and write {#guarded-everywhere}
 
@@ -49,6 +50,7 @@ Every panel request enforces three server-side invariants:
 - resources/creating-resources | Creating a resource | Scaffold with `make:tinoleaf-resource --generate`, exclude sensitive fields, and register on `Panel`.
 - resources/list-page | List page | Row projection, relationship titles, sorting, pagination, and empty states.
 - resources/create-and-edit-pages | Create and edit pages | `CreateWith`, partial `PATCH` updates with `validation.Sometimes[T]`, and custom `Delete` logic.
+- resources/view-page | View page | Read-only `Infolist`, `ViewAction`, `_infolist` projection, and `CanView` enforcement.
 - resources/authorization | Authorization | All five `auth.Ability` policies, authorization-before-validation ordering, and per-row `_can` flags.
 - resources/scoping | Row scoping | Enforcing `Query(ctx, user)` across reads, relationship options, bulk deletes, and write transactions.
 - resources/navigation-and-labels | Labels, URLs and menu badges | Slugs, canonical integer/string keys, 48 two-layer icons, menu groups, and `NavigationBadge`.
@@ -61,6 +63,7 @@ Every panel request enforces three server-side invariants:
 | `Slug`, `Icon` | `string`, `schema.Icon` | URL segment (`lowercase`, digits, `-`) and two-layer sidebar icon |
 | `Label`, `PluralLabel` | `string` | Singular and plural display names |
 | `Table`, `Form` | `func(p *M) *Table` / `*Form` | Declarative table and form builders receiving a prototype `*M` |
+| `Infolist` | `func(p *M) *Infolist` | Optional declarative layout for the read-only record view page (`nil` disables the view route) |
 | `Query` | `func(context.Context, *U) *model.Builder[M]` | Required row scope applied to every read and write |
 | `CanViewAny`, `CanCreate` | `auth.Ability[U]` | Required resource-level policies |
 | `CanView`, `CanUpdate`, `CanDelete` | `func(*M) auth.Ability[U]` | Required record-level policies |

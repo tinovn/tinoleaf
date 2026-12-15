@@ -28,6 +28,27 @@ export function FieldShell({ field, ids, error, children }: FieldShellProps) {
       </FieldRow>
     );
   }
+  if (field.type === "checkbox_list" || field.type === "radio") {
+    const describedBy = [field.hint ? ids.hint : null, error ? ids.error : null].filter(Boolean).join(" ") || undefined;
+    return (
+      <fieldset aria-describedby={describedBy} className="m-0 min-w-0 border-0 p-0">
+        <legend className="mb-1.5 block text-sm font-semibold text-ink">{field.label}</legend>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          {children}
+          {field.hint && (
+            <p id={ids.hint} className="max-w-[72ch] text-[12.5px] leading-normal text-ink-3">
+              {field.hint}
+            </p>
+          )}
+          {error && (
+            <p id={ids.error} className="text-[13px] leading-normal text-bad">
+              {error}
+            </p>
+          )}
+        </div>
+      </fieldset>
+    );
+  }
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <label htmlFor={ids.control} className="block text-sm font-semibold text-ink">

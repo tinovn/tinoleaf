@@ -1,0 +1,71 @@
+---
+title: Infolists
+navTitle: Overview
+sectionTitle: Infolists
+description: Declare read-only record detail layouts with Infolist, InfolistSection, aside cards, and six typed Rust entry builders.
+order: 55
+---
+
+`Resource::infolist` constructs an `Infolist<Self::Model>` describing the cards and read-only entries drawn on the record view page `{path}/{slug}/{key}`. Just like `Table` and `Form`, every entry binds to a typed column of `Self::Model`, catching typos and mismatched types at `cargo build` time.
+
+{{snippet:order-infolist}}
+
+## Infolist component library {#component-library}
+
+:::gallery infolists
+
+## Methods on `Infolist` {#infolist-methods}
+
+| Method | Purpose |
+| --- | --- |
+| `Infolist::new()` | Start an empty single-column infolist |
+| `.columns(u8)` | Default number of entry columns inside main sections (`1`, `2`, or `3`; default `1`) |
+| `.section(InfolistSection)` | Add a titled or untitled card (`InfolistSection::make("...")` or `InfolistSection::untitled()`) |
+| `.entry(..)` | Append an entry to the last untitled, non-aside section (or create one) |
+| `.is_empty()` | Returns `true` when no entries are declared |
+
+## Organizing cards with `InfolistSection` {#infolist-section}
+
+`InfolistSection` groups entries into cards following the detail page pattern:
+
+- **Main column and `.aside()` sidebar:** when an infolist has both main sections and at least one `.aside()` section, the renderer arranges them in a two-column split grid that stacks cleanly on mobile viewports.
+- **Key-value rows or 2–3 column grids:** a 1-column section (and `.aside()` by default) renders key-value rows separated by hairline dividers; 2- or 3-column sections render a responsive grid and honor `.column_span_full()` per entry.
+
+```rust check="Infolist,InfolistSection,TextEntry,MoneyEntry,make,columns,section,description,aside,entry,label,mono,copyable,column_span_full"
+Infolist::new()
+    .columns(2)
+    .section(
+        InfolistSection::make("Order details")
+            .description("Read-only summary of the order.")
+            .entry(TextEntry::make(Order::code).label("Order code").mono().copyable())
+            .entry(TextEntry::make(Order::code).label("Note").column_span_full()),
+    )
+    .section(
+        InfolistSection::make("Order value")
+            .aside()
+            .entry(MoneyEntry::make(Order::total).label("Total")),
+    )
+```
+
+| Method on `InfolistSection` | Purpose |
+| --- | --- |
+| `InfolistSection::make(title)` | Create a titled section card |
+| `InfolistSection::untitled()` | Create a section without a card heading |
+| `.description(text)` | Optional subtitle under the section title |
+| `.aside()` | Place the section in the narrow right-hand column |
+| `.columns(u8)` | Override entry columns (`1`, `2`, or `3`) for this section |
+| `.entry(..)` | Append any of the six `Entry` builders in declaration order |
+
+## Startup checks (`Panel::check`) {#boot-checks}
+
+When the panel boots, `Panel::check` enforces two infolist invariants automatically:
+
+1. Every `TextEntry::relationship(..)` must target a model registered as a `Resource` in the same panel.
+2. Any resource whose `Table` attaches `ViewAction` must declare a non-empty `Resource::infolist`; otherwise boot fails with a clear hint to add `fn infolist`.
+
+:::cards
+- resources/view-page | View page | Route `{path}/{slug}/{key}`, `ViewAction`, `_infolist` endpoint, and `can_view` enforcement.
+- infolists/text-entry | TextEntry | Read-only text with monospace, copy button, placeholder, and `belongs_to` titles.
+- infolists/badge-entry | BadgeEntry | Status pills mapping raw values to five semantic colors.
+- resources/authorization | Authorization | Coordinate `can_view_any`, `can_view`, `can_update`, and `can_delete`.
+:::

@@ -1,4 +1,4 @@
-// tino-ui 2.15.0 (5884dcc). Không sửa tay: chạy sync
+// tino-ui 2.15.2 (e889fca). Không sửa tay: chạy sync
 // Định vị lớp nổi (Menu, Popover, Tooltip, Combobox) theo phần tử neo, bằng position: fixed trong portal ra
 // <body>: không bị cắt bởi overflow của cha, không lệch khi cha có backdrop-filter hay transform.
 // Đặt dưới neo; thiếu chỗ thì lật lên trên; luôn kẹp trong khung nhìn (lề 8 px).
@@ -46,6 +46,8 @@ export function useFloating<T extends HTMLElement = HTMLDivElement>(
       const f = floating.current;
       if (!a || !f) return;
       const rect = a.getBoundingClientRect();
+      // Ra khỏi luồng trước khi đo: còn trong luồng của <body> thì offsetWidth là bề rộng cả trang.
+      f.style.position = "fixed";
       if (matchWidth) f.style.width = `${rect.width}px`;
       const p = placeFloating(
         rect,
@@ -53,7 +55,6 @@ export function useFloating<T extends HTMLElement = HTMLDivElement>(
         { width: window.innerWidth, height: window.innerHeight },
         placement,
       );
-      f.style.position = "fixed";
       f.style.top = `${p.top}px`;
       f.style.left = `${p.left}px`;
       f.dataset.side = p.side;

@@ -1,10 +1,19 @@
 //! Kinds of model value a builder accepts, so that a column of the wrong type fails `cargo build`
-//! (`MoneyColumn` on a `String`, `Toggle` on an `i64`). `Option<T>` is accepted wherever `T` is.
+//! (`MoneyColumn` on a `String`, `Toggle` on an `i64`, `TagsInput` on an `i64`). `Option<T>` is
+//! accepted wherever `T` is. Also provides pure array-field value helpers (`FieldValue`,
+//! `parse_string_list`, `serialize_string_list`, `validate_string_list`) shared with HTTP handlers.
 
+use std::fmt;
+
+use laravel::db::Json;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
+use serde_json::Value;
 
 use crate::schema::DateFormat;
+
+/// Hard upper bound on elements in any string-array form field (`schema/v1/http-contract.md` §1).
+pub const MAX_ARRAY_ITEMS: usize = 100;
 
 mod sealed {
     pub trait Sealed {}
@@ -21,6 +30,10 @@ pub trait IntegerValue: NumberValue {}
 
 /// `bool`.
 pub trait BoolValue: sealed::Sealed {}
+
+/// A list of strings stored as JSON (`Vec<String>` or `laravel::db::Json<Vec<String>>`).
+/// For `MultiSelect`, `CheckboxList` and `TagsInput`.
+pub trait StringListValue: sealed::Sealed {}
 
 /// A date (`civil::Date`) or a moment in time (`Timestamp`).
 pub trait TemporalValue: sealed::Sealed {
@@ -47,6 +60,199 @@ pub trait NumberLiteral: sealed::Sealed + Copy {
     fn is_finite(self) -> bool {
         true
     }
+}
+
+/// A decoded form field value per schema v1.2 (`FieldValue`: scalar or list of strings).
+#[derive(Clone, Debug, PartialEq)]
+pub enum FieldValue {
+    Null,
+    Bool(bool),
+    Number(serde_json::Number),
+    String(String),
+    Strings(Vec<String>),
+}
+
+/// Failure decoding a JSON value as a `FieldValue` or string list.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum StringListError {
+    /// Expected a JSON array of strings, got another JSON kind.
+    NotAnArray,
+    /// Expected a JSON scalar or string array, got a JSON object.
+    UnsupportedObject,
+    /// An array element at `index` was not a JSON string.
+    NonStringElement { index: usize },
+    /// Array length exceeded `MAX_ARRAY_ITEMS`.
+    TooManyItems { max: usize, actual: usize },
+    /// Malformed JSON text in a serialized column.
+    InvalidJson(String),
+}
+
+impl fmt::Display for StringListError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotAnArray => f.write_str("expected a JSON array of strings"),
+            Self::UnsupportedObject => f.write_str("expected a scalar or string array, got a JSON object"),
+            Self::NonStringElement { index } => write!(f, "element at index {index} is not a string"),
+            Self::TooManyItems { max, actual } => {
+                write!(f, "too many items: got {actual}, maximum is {max}")
+            }
+            Self::InvalidJson(message) => write!(f, "invalid JSON string list: {message}"),
+        }
+    }
+}
+
+impl std::error::Error for StringListError {}
+
+/// Failure checking string-list constraints (`min_items`, `max_items`, `max_tag_length`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum StringListViolation {
+    /// Array length exceeded `MAX_ARRAY_ITEMS`.
+    HardCapExceeded { max: usize, actual: usize },
+    /// Fewer items than `min_items`.
+    TooFewItems { min: u16, actual: usize },
+    /// More items than `max_items`.
+    TooManyItems { max: u16, actual: usize },
+    /// Item at `index` exceeded `max_tag_length` Unicode characters.
+    TagTooLong { index: usize, max: u32, actual: usize },
+}
+
+impl fmt::Display for StringListViolation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::HardCapExceeded { max, actual } => {
+                write!(f, "at most {max} items allowed, got {actual}")
+            }
+            Self::TooFewItems { min, actual } => {
+                write!(f, "at least {min} items required, got {actual}")
+            }
+            Self::TooManyItems { max, actual } => {
+                write!(f, "at most {max} items allowed, got {actual}")
+            }
+            Self::TagTooLong { index, max, actual } => {
+                write!(f, "item {index} is {actual} characters, maximum is {max}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for StringListViolation {}
+
+impl FieldValue {
+    /// Decodes a schema v1.2 `FieldValue` from JSON, enforcing `MAX_ARRAY_ITEMS` on string arrays.
+    pub fn from_json(value: &Value) -> Result<Self, StringListError> {
+        match value {
+            Value::Null => Ok(Self::Null),
+            Value::Bool(flag) => Ok(Self::Bool(*flag)),
+            Value::Number(num) => Ok(Self::Number(num.clone())),
+            Value::String(text) => Ok(Self::String(text.clone())),
+            Value::Array(_) => parse_string_list(value).map(Self::Strings),
+            Value::Object(_) => Err(StringListError::UnsupportedObject),
+        }
+    }
+
+    /// Encodes this field value into JSON.
+    #[must_use]
+    pub fn to_json(&self) -> Value {
+        match self {
+            Self::Null => Value::Null,
+            Self::Bool(flag) => Value::Bool(*flag),
+            Self::Number(num) => Value::Number(num.clone()),
+            Self::String(text) => Value::String(text.clone()),
+            Self::Strings(items) => serialize_string_list(items),
+        }
+    }
+
+    /// Returns the items when this value holds a string list.
+    #[must_use]
+    pub fn as_strings(&self) -> Option<&[String]> {
+        match self {
+            Self::Strings(items) => Some(items),
+            _ => None,
+        }
+    }
+}
+
+/// Parses a JSON array of strings into `Vec<String>`, enforcing `MAX_ARRAY_ITEMS`.
+pub fn parse_string_list(value: &Value) -> Result<Vec<String>, StringListError> {
+    let Some(items) = value.as_array() else {
+        return Err(StringListError::NotAnArray);
+    };
+    if items.len() > MAX_ARRAY_ITEMS {
+        return Err(StringListError::TooManyItems {
+            max: MAX_ARRAY_ITEMS,
+            actual: items.len(),
+        });
+    }
+    let mut out = Vec::with_capacity(items.len());
+    for (index, item) in items.iter().enumerate() {
+        let Some(text) = item.as_str() else {
+            return Err(StringListError::NonStringElement { index });
+        };
+        out.push(text.to_owned());
+    }
+    Ok(out)
+}
+
+/// Parses a JSON-encoded text string (such as a SQLite JSON column) into a list of strings.
+pub fn parse_string_list_json(raw: &str) -> Result<Vec<String>, StringListError> {
+    let value: Value = serde_json::from_str(raw).map_err(|error| StringListError::InvalidJson(error.to_string()))?;
+    parse_string_list(&value)
+}
+
+/// Converts a slice of strings into a JSON array value.
+#[must_use]
+pub fn serialize_string_list(items: &[String]) -> Value {
+    Value::Array(items.iter().cloned().map(Value::String).collect())
+}
+
+/// Serializes a slice of strings into JSON text (`["a","b"]`).
+pub fn serialize_string_list_json(items: &[String]) -> Result<String, serde_json::Error> {
+    serde_json::to_string(items)
+}
+
+/// Validates string-list length bounds and per-item character limits (`min_items`, `max_items`,
+/// `max_tag_length`), always enforcing `MAX_ARRAY_ITEMS`.
+pub fn validate_string_list(
+    items: &[String],
+    min_items: Option<u16>,
+    max_items: Option<u16>,
+    max_tag_length: Option<u32>,
+) -> Result<(), StringListViolation> {
+    if items.len() > MAX_ARRAY_ITEMS {
+        return Err(StringListViolation::HardCapExceeded {
+            max: MAX_ARRAY_ITEMS,
+            actual: items.len(),
+        });
+    }
+    if let Some(min) = min_items
+        && items.len() < usize::from(min)
+    {
+        return Err(StringListViolation::TooFewItems {
+            min,
+            actual: items.len(),
+        });
+    }
+    if let Some(max) = max_items
+        && items.len() > usize::from(max)
+    {
+        return Err(StringListViolation::TooManyItems {
+            max,
+            actual: items.len(),
+        });
+    }
+    if let Some(max_len) = max_tag_length {
+        for (index, item) in items.iter().enumerate() {
+            let actual = item.chars().count();
+            if actual > max_len as usize {
+                return Err(StringListViolation::TagTooLong {
+                    index,
+                    max: max_len,
+                    actual,
+                });
+            }
+        }
+    }
+    Ok(())
 }
 
 macro_rules! sealed {
@@ -81,12 +287,28 @@ macro_rules! temporal {
 }
 
 sealed!(
-    String, bool, i8, i16, i32, i64, u8, u16, u32, u64, f32, f64, Date, Timestamp
+    String,
+    bool,
+    i8,
+    i16,
+    i32,
+    i64,
+    u8,
+    u16,
+    u32,
+    u64,
+    f32,
+    f64,
+    Date,
+    Timestamp,
+    Vec<String>,
+    Json<Vec<String>>
 );
 kind!(TextValue: String);
 kind!(NumberValue: i8, i16, i32, i64, u8, u16, u32, u64, f32, f64);
 kind!(IntegerValue: i8, i16, i32, i64, u8, u16, u32, u64);
 kind!(BoolValue: bool);
+kind!(StringListValue: Vec<String>, Json<Vec<String>>);
 temporal!(Date => DateFormat::Date, Timestamp => DateFormat::Datetime);
 kind!(DateValue: Date);
 kind!(DateTimeValue: Timestamp);
@@ -124,12 +346,81 @@ impl NumberLiteral for f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::NumberLiteral;
+    use serde_json::json;
+
+    use super::{
+        FieldValue, MAX_ARRAY_ITEMS, NumberLiteral, StringListError, StringListViolation, parse_string_list,
+        parse_string_list_json, serialize_string_list, serialize_string_list_json, validate_string_list,
+    };
 
     #[test]
     fn whole_floats_become_integers() {
         assert_eq!(serde_json::json!(0.0_f64.to_json()), serde_json::json!(0));
         assert_eq!(serde_json::json!(99.5_f64.to_json()), serde_json::json!(99.5));
         assert_eq!(serde_json::json!((-3_i64).to_json()), serde_json::json!(-3));
+    }
+
+    #[test]
+    fn field_value_round_trips_scalars_and_string_lists() {
+        for raw in [
+            json!(null),
+            json!(true),
+            json!(390_000),
+            json!("Bánh kem"),
+            json!(["Ghi chữ", "Nến"]),
+        ] {
+            let parsed = FieldValue::from_json(&raw).expect("valid field value");
+            assert_eq!(parsed.to_json(), raw);
+        }
+        assert_eq!(
+            FieldValue::from_json(&json!({})),
+            Err(StringListError::UnsupportedObject)
+        );
+        assert_eq!(
+            FieldValue::from_json(&json!(["ok", 1])),
+            Err(StringListError::NonStringElement { index: 1 })
+        );
+    }
+
+    #[test]
+    fn string_list_parse_serialize_and_cap() {
+        let items = vec!["Ghi chữ".to_owned(), "Nến".to_owned()];
+        let encoded = serialize_string_list_json(&items).unwrap();
+        assert_eq!(parse_string_list_json(&encoded).unwrap(), items);
+        assert_eq!(parse_string_list(&serialize_string_list(&items)).unwrap(), items);
+        assert_eq!(parse_string_list(&json!("not-array")), Err(StringListError::NotAnArray));
+
+        let too_many: Vec<String> = (0..=MAX_ARRAY_ITEMS).map(|i| format!("t{i}")).collect();
+        assert_eq!(
+            parse_string_list(&serialize_string_list(&too_many)),
+            Err(StringListError::TooManyItems {
+                max: MAX_ARRAY_ITEMS,
+                actual: MAX_ARRAY_ITEMS + 1,
+            })
+        );
+    }
+
+    #[test]
+    fn validate_string_list_checks_bounds_and_unicode_tag_length() {
+        let items = vec!["Ghi chữ".to_owned(), "Nến".to_owned()];
+        assert_eq!(validate_string_list(&items, Some(1), Some(3), Some(10)), Ok(()));
+        assert_eq!(
+            validate_string_list(&items, Some(3), None, None),
+            Err(StringListViolation::TooFewItems { min: 3, actual: 2 })
+        );
+        assert_eq!(
+            validate_string_list(&items, None, Some(1), None),
+            Err(StringListViolation::TooManyItems { max: 1, actual: 2 })
+        );
+        // "Ghi chữ" has 7 Unicode scalar values (more UTF-8 bytes).
+        assert_eq!(validate_string_list(&items, None, None, Some(7)), Ok(()));
+        assert_eq!(
+            validate_string_list(&items, None, None, Some(6)),
+            Err(StringListViolation::TagTooLong {
+                index: 0,
+                max: 6,
+                actual: 7,
+            })
+        );
     }
 }

@@ -1,7 +1,8 @@
-//! `GET {path}/_options/{resource}/{name}?q=&record=`: the first 50 choices of a relationship `select`,
-//! a form field or a list filter (`schema/v1/http-contract.md` §4, §5). The caller must be able to use
-//! that form (`create`, or `update` of `record`) or that list (`view_any`), and must be able to list the
-//! related resource; the choices come through its `query(user)`.
+//! `GET {path}/_options/{resource}/{name}?q=&record=&action=`: the first 50 choices of a relationship
+//! `select`, a form field, a list filter or a field of a custom action's dialog (`schema/v1/http-contract.md`
+//! §4, §5). The caller must be able to use that form (`create`, or `update` of `record`), that list
+//! (`view_any`) or that action (`can_run`, on `record` for a single-record action), and must be able to
+//! list the related resource; the choices come through its `query(user)`.
 
 use laravel::auth::{Auth, Authenticatable};
 use laravel::container::Inject;
@@ -12,6 +13,7 @@ use laravel::validation::invalid;
 
 use super::records::find;
 use super::support::{current_user, fields_and_key, forbidden, not_found, text};
+use crate::action::{ResolvedAction, resolve_resource_action};
 use crate::column::Relation;
 use crate::form::Form;
 use crate::i18n::Text;
@@ -29,6 +31,7 @@ pub(crate) struct OptionsQuery {
     #[default]
     pub q: String,
     pub record: Option<String>,
+    pub action: Option<String>,
 }
 
 /// The relation behind `name` once the user may use the form or list that shows it.
@@ -36,7 +39,11 @@ pub(crate) async fn relation<R: Resource>(
     user: &R::User,
     name: &str,
     record: Option<&str>,
+    action: Option<&str>,
 ) -> laravel::Result<Relation> {
+    if let Some(action) = action {
+        return action_relation::<R>(user, name, record, action).await;
+    }
     let form = R::form(Form::new()).into_spec();
     let field = form
         .fields
@@ -64,6 +71,40 @@ pub(crate) async fn relation<R: Resource>(
         (_, Some(relation)) if R::can_view_any(user) => Ok(relation),
         _ => Err(forbidden()),
     }
+}
+
+/// The relation behind field `name` of custom action `action`'s dialog, once the user may run it.
+async fn action_relation<R: Resource>(
+    user: &R::User,
+    name: &str,
+    record: Option<&str>,
+    action: &str,
+) -> laravel::Result<Relation> {
+    let action = resolve_resource_action::<R>(action).ok_or_else(not_found)?;
+    if !R::can_view_any(user) {
+        return Err(forbidden());
+    }
+    let fields = match action {
+        ResolvedAction::Record(action) => {
+            let model = find::<R>(user, record.ok_or_else(not_found)?).await?;
+            if !action.can_run(user, &model) {
+                return Err(forbidden());
+            }
+            action.fields().to_vec()
+        }
+        ResolvedAction::Bulk(action) => action.fields().to_vec(),
+        ResolvedAction::Header(action) => {
+            if !action.can_run(user) {
+                return Err(forbidden());
+            }
+            action.fields().to_vec()
+        }
+    };
+    fields
+        .into_iter()
+        .find(|field| field.schema.name == name)
+        .and_then(|field| field.relation)
+        .ok_or_else(not_found)
 }
 
 /// Choices of the related resource `R`, by title, found with `q` like `_rows`.
@@ -99,7 +140,9 @@ pub(crate) async fn show<U: Authenticatable>(
     let user = current_user(&auth).await?;
     let resource = panel.find_resource(&slug).ok_or_else(not_found)?;
     let query: OptionsQuery = request.query().await?;
-    let relation = resource.relation(&user, &name, query.record.as_deref()).await?;
+    let relation = resource
+        .relation(&user, &name, query.record.as_deref(), query.action.as_deref())
+        .await?;
     let related = panel
         .resources()
         .find(|related| related.model().0 == relation.model)

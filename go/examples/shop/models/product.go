@@ -1,6 +1,10 @@
 package models
 
-import "time"
+import (
+	"time"
+
+	"go.laravel.com/db"
+)
 
 // Product is a bakery item listed in the shop catalog.
 type Product struct {
@@ -9,13 +13,16 @@ type Product struct {
 	Name       string `json:"name"`
 	SKU        string `json:"sku"`
 	// Price is stored in whole dong, with no fractional part.
-	Price        int64     `json:"price"`
-	ComparePrice *int64    `json:"compare_price"`
-	Stock        int32     `json:"stock" db:",default"`
-	IsVisible    bool      `json:"is_visible"`
-	Description  *string   `json:"description"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	Price        int64             `json:"price"`
+	ComparePrice *int64            `json:"compare_price"`
+	Stock        int32             `json:"stock" db:",default"`
+	IsVisible    bool              `json:"is_visible"`
+	Description  *string           `json:"description"`
+	Options      db.JSON[[]string] `json:"options" db:",default"`
+	Allergens    db.JSON[[]string] `json:"allergens" db:",default"`
+	Channels     db.JSON[[]string] `json:"channels" db:",default"`
+	CreatedAt    time.Time         `json:"created_at"`
+	UpdatedAt    time.Time         `json:"updated_at"`
 
 	Category *Category `json:"category,omitzero" model:"belongs_to"`
 }

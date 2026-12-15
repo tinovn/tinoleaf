@@ -34,7 +34,7 @@ pub(crate) async fn show<U: Authenticatable>(
     let query: PageQuery = request.query().await?;
     let locale = panel.locale;
     let segments: Vec<&str> = query.page.split('/').collect();
-    let (meta, table, form) = match segments.as_slice() {
+    let (meta, table, form, actions) = match segments.as_slice() {
         [""] => (
             PageMeta {
                 kind: PageKind::Dashboard,
@@ -45,6 +45,7 @@ pub(crate) async fn show<U: Authenticatable>(
             },
             None,
             None,
+            Vec::new(),
         ),
         [slug] | [slug, "create"] => {
             let resource = panel.find_resource(slug).ok_or_else(not_found)?;
@@ -53,7 +54,8 @@ pub(crate) async fn show<U: Authenticatable>(
             }
             let meta = resource.meta();
             if segments.len() == 1 {
-                let table = resource.table().schema;
+                let mut table = resource.table().schema;
+                table.header_actions = resource.list_header_actions(&user);
                 let can = Can {
                     create: resource.can_create(&user),
                     update: table.actions.contains(&RowAction::Edit),
@@ -70,6 +72,7 @@ pub(crate) async fn show<U: Authenticatable>(
                     },
                     Some(table),
                     None,
+                    Vec::new(),
                 )
             } else {
                 if !resource.can_create(&user) {
@@ -91,12 +94,38 @@ pub(crate) async fn show<U: Authenticatable>(
                     },
                     None,
                     Some(resource.form().schema),
+                    Vec::new(),
                 )
             }
         }
+        [slug, key] => {
+            // `{slug}/{key}`: the view page, only for a resource that declares an infolist.
+            let resource = panel.find_resource(slug).ok_or_else(not_found)?;
+            let infolist = resource.infolist();
+            if infolist.is_empty() {
+                return Err(not_found());
+            }
+            let (row, title, actions) = resource.viewable(&user, key).await?;
+            let can = Can {
+                create: false,
+                update: row.update,
+                delete: row.delete,
+            };
+            // The page-header custom actions the user may run on this record, as on the edit page.
+            return Ok(Json(crate::infolist::view_page(
+                panel.info(),
+                navigation(&panel, &user).await?,
+                resource.meta(),
+                (*key).to_owned(),
+                title,
+                can,
+                infolist.schema,
+                actions,
+            )));
+        }
         [slug, key, "edit"] => {
             let resource = panel.find_resource(slug).ok_or_else(not_found)?;
-            let (row, title) = resource.viewable(&user, key).await?;
+            let (row, title, page_actions) = resource.viewable(&user, key).await?;
             let meta = resource.meta();
             (
                 PageMeta {
@@ -112,6 +141,7 @@ pub(crate) async fn show<U: Authenticatable>(
                 },
                 None,
                 Some(resource.form().schema),
+                page_actions,
             )
         }
         _ => return Err(not_found()),
@@ -125,7 +155,7 @@ pub(crate) async fn show<U: Authenticatable>(
         table,
         form,
         infolist: None,
-        actions: Vec::new(),
+        actions,
         widgets: match meta_kind {
             PageKind::Dashboard => panel
                 .widgets

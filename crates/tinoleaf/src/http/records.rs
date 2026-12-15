@@ -17,6 +17,7 @@ use serde_json::Value;
 use super::support::{
     current_user, fields_and_key, forbidden, not_found, parse_key, related_titles, text, transaction,
 };
+use crate::field::FieldSpec;
 use crate::form::Form;
 use crate::i18n::Text;
 use crate::panel::Panel;
@@ -71,11 +72,27 @@ pub(crate) async fn record<R: Resource>(panel: &Panel<R::User>, user: &R::User, 
     let form = R::form(Form::new()).into_spec();
     let mut data = serde_json::Map::new();
     let mut labels = BTreeMap::new();
+    let mut multi_labels = BTreeMap::new();
     for field in &form.fields {
         let name = field.schema.name.as_str();
         let mut value = fields.get(name).cloned().unwrap_or(Value::Null);
         if matches!(field.schema.kind, FieldKind::Select { .. }) && !value.is_null() {
             value = Value::String(text(&value));
+        }
+        // A relationship `multi_select` on a list column: each chosen key's title, through the related resource.
+        if let (Some(relation), Value::Array(items)) = (&field.relation, &value) {
+            let keys: Vec<String> = items.iter().filter(|item| !item.is_null()).map(text).collect();
+            if !keys.is_empty() {
+                let found = related_titles(panel, user, relation, keys).await?;
+                let titles: BTreeMap<String, String> = found
+                    .into_iter()
+                    .filter(|(_, title)| !title.is_null())
+                    .map(|(key, title)| (key, text(&title)))
+                    .collect();
+                if !titles.is_empty() {
+                    multi_labels.insert(name.to_owned(), titles);
+                }
+            }
         }
         if let (Some(relation), Value::String(related)) = (&field.relation, &value) {
             let title = related_titles(panel, user, relation, vec![related.clone()])
@@ -91,7 +108,7 @@ pub(crate) async fn record<R: Resource>(panel: &Panel<R::User>, user: &R::User, 
         key,
         data,
         labels,
-        multi_labels: BTreeMap::new(),
+        multi_labels,
         can,
     })
 }
@@ -161,18 +178,33 @@ async fn check_relations<R: Resource>(
     request: &Request,
 ) -> laravel::Result<()> {
     let body: serde_json::Map<String, Value> = request.json()?;
-    for field in R::form(Form::new()).into_spec().fields {
+    check_field_relations(panel, user, &R::form(Form::new()).into_spec().fields, &body).await
+}
+
+/// Every key a relationship field sends (one for a `select`, each of a `multi_select`'s list) must name a
+/// record the user may list in the related resource; otherwise `422` on that field and nothing is written.
+pub(crate) async fn check_field_relations<U: Send + Sync + 'static>(
+    panel: &Panel<U>,
+    user: &U,
+    fields: &[FieldSpec],
+    body: &serde_json::Map<String, Value>,
+) -> laravel::Result<()> {
+    for field in fields {
         let (Some(relation), Some(value)) = (&field.relation, body.get(&field.schema.name)) else {
             continue;
         };
-        if value.is_null() {
+        let mut keys: Vec<String> = match value {
+            Value::Null => continue,
+            Value::Array(items) => items.iter().filter(|item| !item.is_null()).map(text).collect(),
+            other => vec![text(other)],
+        };
+        keys.sort();
+        keys.dedup();
+        if keys.is_empty() {
             continue;
         }
-        let key = text(value);
-        if !related_titles(panel, user, relation, vec![key.clone()])
-            .await?
-            .contains_key(&key)
-        {
+        let found = related_titles(panel, user, relation, keys.clone()).await?;
+        if keys.iter().any(|key| !found.contains_key(key)) {
             invalid!(field.schema.name.clone() => Text::ChoiceNotAllowed.get(panel.locale));
         }
     }

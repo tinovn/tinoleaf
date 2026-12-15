@@ -1,10 +1,10 @@
-// Catalog of all 22 real Tinoleaf 0.1 components (from schema/v1/tinoleaf.schema.json, crates/tinoleaf, and go/).
+// Catalog of real Tinoleaf components (from schema/v1/tinoleaf.schema.json, crates/tinoleaf, and go/).
 // Drives the visual Component Library gallery (`:::gallery`) and Markdown `.md` exports.
 import type { Lang } from "../i18n";
 import type { DocEdition, DocGalleryScope, DocShowcaseKind } from "../lib/docs-types";
 import rawCatalog from "./component-catalog.json";
 
-export type ComponentGroupKey = "fields" | "layout" | "columns" | "filters" | "actions" | "widgets";
+export type ComponentGroupKey = "fields" | "layout" | "columns" | "filters" | "entries" | "actions" | "widgets";
 
 export interface ComponentCatalogItem {
   id: DocShowcaseKind;

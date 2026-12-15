@@ -1,4 +1,4 @@
-// tino-ui 2.15.0 (5884dcc). Không sửa tay: chạy sync
+// tino-ui 2.15.2 (e889fca). Không sửa tay: chạy sync
 // DataTable của Tino v2 (hợp đồng chốt ở 2.0.0; trong dòng 2.x chỉ thêm prop tuỳ chọn). Xem docs/data-table.md.
 // - mode "client": bảng tự lọc, tìm (không dấu), sắp xếp, chia trang trên `rows`;
 // - mode "server": bảng chỉ hiện `rows` và phát state mới; app gọi API theo state (useTableState cùng tham số).

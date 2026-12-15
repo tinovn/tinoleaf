@@ -1,4 +1,4 @@
-// tino-ui 2.15.0 (5884dcc). Không sửa tay: chạy sync
+// tino-ui 2.15.2 (e889fca). Không sửa tay: chạy sync
 import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLabels } from "../context/tino-ui-provider";

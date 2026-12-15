@@ -1,8 +1,8 @@
 //! Column, filter and field builders: default labels come from the column name, every option adds only its
 //! own key, and whole tables and forms equal the schema v1 fixtures.
 
-use laravel::db::Builder;
-use laravel::model::{Model, model};
+use laravel::db::{Builder, Json};
+use laravel::model::{BelongsToMany, Model, model};
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use serde_json::{Value, json};
@@ -47,6 +47,21 @@ pub struct Item {
     pub owner_id: u64,
     pub notes: String,
     pub starts_at: Timestamp,
+    pub allergens: Json<Vec<String>>,
+    pub channels: Json<Vec<String>>,
+    pub tier: String,
+    pub serving_options: Option<Json<Vec<String>>>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[belongs_to_many]
+    pub tags: BelongsToMany<Tag>,
+}
+
+#[model]
+pub struct Tag {
+    pub id: u64,
+    pub name: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -166,6 +181,34 @@ resource!(SelectRelationLast, Item, "select-relation-last", |t| t, |f: Form<
         .options([("1", "An")])
         .relationship(Owner::name)
 ));
+
+resource!(MultiSelectNoOptions, Item, "ms-no-opts", |t| t, |f: Form<Item>| f
+    .field(MultiSelect::make(Item::allergens)));
+resource!(MultiSelectBadBounds, Item, "ms-bad-bounds", |t| t, |f: Form<Item>| {
+    f.field(
+        MultiSelect::make(Item::allergens)
+            .options([("milk", "Milk")])
+            .min_items(4)
+            .max_items(2),
+    )
+});
+resource!(MultiSelectRelMissing, Item, "ms-rel-missing", |t| t, |f: Form<Item>| {
+    f.field(MultiSelect::belongs_to_many("tag_ids", Item::tags, Tag::name))
+});
+resource!(MultiSelectOptionsLast, Item, "ms-opts-last", |t| t, |f: Form<Item>| {
+    f.field(MultiSelect::belongs_to_many("tag_ids", Item::tags, Tag::name).options([("1", "A")]))
+});
+resource!(CheckboxEmptyOptions, Item, "cb-empty", |t| t, |f: Form<Item>| f
+    .field(CheckboxList::make(Item::channels)));
+resource!(CheckboxBadColumns, Item, "cb-bad-cols", |t| t, |f: Form<Item>| f.field(
+    CheckboxList::make(Item::channels).options([("web", "Web")]).columns(4)
+));
+resource!(RadioEmptyOptions, Item, "radio-empty", |t| t, |f: Form<Item>| f
+    .field(Radio::make(Item::tier)));
+resource!(TagsBadMaxItems, Item, "tags-bad-max", |t| t, |f: Form<Item>| f
+    .field(TagsInput::make(Item::serving_options).max_items(101)));
+resource!(TagsZeroLen, Item, "tags-zero-len", |t| t, |f: Form<Item>| f
+    .field(TagsInput::make(Item::serving_options).max_tag_length(0)));
 
 fn admin(user: &Staff) -> bool {
     user.is_admin
@@ -612,37 +655,78 @@ fn every_kind_equals_the_all_kinds_fixture() {
         .default_sort(Item::due_on, SortDirection::Desc)
         .per_page(50)
         .empty_state("No items", None);
-    let form = Form::<Item>::new().section(
-        Section::make("All fields")
-            .description("One of each.")
-            .field(
-                TextInput::make(Item::title)
-                    .required()
-                    .disabled()
-                    .hint("Hint")
-                    .placeholder("Placeholder")
-                    .column_span_full()
-                    .default("x")
-                    .email()
-                    .max_length(10)
-                    .mono()
-                    .suffix("@"),
-            )
-            .field(Textarea::make(Item::notes).max_length(500).rows(3))
-            .field(Select::make(Item::state).options([("on", "On")]).default("on"))
-            .field(Select::make(Item::owner_id).relationship(Owner::name).searchable())
-            .field(Toggle::make(Item::enabled).default(false))
-            .field(NumberInput::make(Item::weight).min(0).max(99.5).step(0.5).suffix("kg"))
-            .field(
-                MoneyInput::make(Item::amount)
-                    .currency("USD")
-                    .decimals(2)
-                    .min(0)
-                    .max(100_000),
-            )
-            .field(DatePicker::make(Item::due_on).label("Due"))
-            .field(DateTimePicker::make(Item::starts_at).label("Starts")),
-    );
+    let form = Form::<Item>::new()
+        .section(
+            Section::make("All fields")
+                .description("One of each.")
+                .field(
+                    TextInput::make(Item::title)
+                        .required()
+                        .disabled()
+                        .hint("Hint")
+                        .placeholder("Placeholder")
+                        .column_span_full()
+                        .default("x")
+                        .email()
+                        .max_length(10)
+                        .mono()
+                        .suffix("@"),
+                )
+                .field(Textarea::make(Item::notes).max_length(500).rows(3))
+                .field(Select::make(Item::state).options([("on", "On")]).default("on"))
+                .field(Select::make(Item::owner_id).relationship(Owner::name).searchable())
+                .field(Toggle::make(Item::enabled).default(false))
+                .field(NumberInput::make(Item::weight).min(0).max(99.5).step(0.5).suffix("kg"))
+                .field(
+                    MoneyInput::make(Item::amount)
+                        .currency("USD")
+                        .decimals(2)
+                        .min(0)
+                        .max(100_000),
+                )
+                .field(DatePicker::make(Item::due_on).label("Due"))
+                .field(DateTimePicker::make(Item::starts_at).label("Starts")),
+        )
+        .section(
+            Section::make("Multi-value fields")
+                .field(
+                    MultiSelect::make(Item::allergens)
+                        .options([("milk", "Milk"), ("nut", "Nut")])
+                        .searchable()
+                        .min_items(1)
+                        .max_items(5)
+                        .default(["milk"]),
+                )
+                .field(
+                    MultiSelect::belongs_to_many("tag_ids", Item::tags, Tag::name)
+                        .label("Tags")
+                        .searchable(),
+                )
+                .field(
+                    CheckboxList::make(Item::channels)
+                        .option_with_description("web", "Web", "Online store")
+                        .option("pos", "POS")
+                        .columns(2)
+                        .bulk_toggleable()
+                        .min_items(1)
+                        .max_items(2)
+                        .default(["web"]),
+                )
+                .field(
+                    Radio::make(Item::tier)
+                        .option_with_description("standard", "Standard", "Basic benefits")
+                        .option("vip", "VIP")
+                        .cards()
+                        .default("standard"),
+                )
+                .field(
+                    TagsInput::make(Item::serving_options)
+                        .suggestions(["Candle", "Gift box"])
+                        .max_items(6)
+                        .max_tag_length(32)
+                        .default(["Candle"]),
+                ),
+        );
     let expected = fixture("page.all-kinds");
     let got_table = to_value(&table.schema());
     assert_eq!(got_table["columns"], expected["table"]["columns"]);
@@ -650,8 +734,8 @@ fn every_kind_equals_the_all_kinds_fixture() {
     assert_eq!(got_table["default_sort"], expected["table"]["default_sort"]);
     assert_eq!(got_table["per_page"], expected["table"]["per_page"]);
     assert_eq!(got_table["empty_state"], expected["table"]["empty_state"]);
-    // page.all-kinds.json also carries v1.2 actions (`view`, `custom`, `header_actions`) and v1.2
-    // multi-value fields whose builders are added in later tasks; check the v1.0 subset here.
+    // page.all-kinds.json also carries v1.2 actions (`view`, `custom`, `header_actions`) whose builders
+    // live in other tasks; check the v1.0 action subset here.
     let expected_v10_actions: Vec<&Value> = expected["table"]["actions"]
         .as_array()
         .unwrap()
@@ -673,5 +757,95 @@ fn every_kind_equals_the_all_kinds_fixture() {
         expected_v10_bulk
     );
     let got_form = to_value(&form.schema());
-    assert_eq!(got_form["sections"][0], expected["form"]["sections"][0]);
+    assert_eq!(got_form, expected["form"]);
+}
+
+#[test]
+fn multi_value_field_builders_and_boot_checks() {
+    assert_eq!(
+        field(MultiSelect::make(Item::allergens).options([("milk", "Sữa")])),
+        json!({
+            "type": "multi_select",
+            "name": "allergens",
+            "label": "Allergens",
+            "options": [{"value": "milk", "label": "Sữa"}]
+        })
+    );
+    assert_eq!(
+        field(
+            CheckboxList::make(Item::channels)
+                .options_with_description([("web", "Website", "Giao trong ngày"), ("pos", "Quầy", "")])
+        ),
+        json!({
+            "type": "checkbox_list",
+            "name": "channels",
+            "label": "Channels",
+            "options": [
+                {"value": "web", "label": "Website", "description": "Giao trong ngày"},
+                {"value": "pos", "label": "Quầy"}
+            ]
+        })
+    );
+    assert_eq!(
+        field(Radio::make(Item::tier).options([("regular", "Thường"), ("vip", "Thân thiết")])),
+        json!({
+            "type": "radio",
+            "name": "tier",
+            "label": "Tier",
+            "options": [
+                {"value": "regular", "label": "Thường"},
+                {"value": "vip", "label": "Thân thiết"}
+            ]
+        })
+    );
+    assert_eq!(
+        field(TagsInput::make(Item::serving_options)),
+        json!({
+            "type": "tags",
+            "name": "serving_options",
+            "label": "Serving options"
+        })
+    );
+
+    assert!(
+        check_alone::<MultiSelectNoOptions>()
+            .unwrap_err()
+            .contains("multi_select `allergens`")
+    );
+    assert!(
+        check_alone::<MultiSelectBadBounds>()
+            .unwrap_err()
+            .contains("min_items(4) cannot exceed max_items(2)")
+    );
+    assert!(
+        check_alone::<MultiSelectRelMissing>()
+            .unwrap_err()
+            .contains("`MultiSelect::belongs_to_many(\"tag_ids\", ..)` is not supported yet")
+    );
+    assert_eq!(check_alone::<MultiSelectOptionsLast>(), Ok(()));
+    assert!(
+        check_alone::<CheckboxEmptyOptions>()
+            .unwrap_err()
+            .contains("checkbox_list `channels` needs at least one option")
+    );
+    assert!(
+        check_alone::<CheckboxBadColumns>()
+            .unwrap_err()
+            .contains("columns(4) must be 1, 2 or 3")
+    );
+    assert!(
+        check_alone::<RadioEmptyOptions>()
+            .unwrap_err()
+            .contains("radio `tier` needs at least one option")
+    );
+    assert!(
+        check_alone::<TagsBadMaxItems>()
+            .unwrap_err()
+            .contains("max_items(101) must be between 1 and 100")
+    );
+    assert!(
+        check_alone::<TagsZeroLen>()
+            .unwrap_err()
+            .contains("max_tag_length must be at least 1")
+    );
 }

@@ -3,6 +3,7 @@ package tinoleaf
 import (
 	"context"
 	"encoding/json/jsontext"
+	json "encoding/json/v2"
 	"reflect"
 	"slices"
 	"strconv"
@@ -28,24 +29,45 @@ func (c *compiledResource[M, U]) record(r *web.Request, p *Panel[U], user *U, ra
 	v := reflect.ValueOf(record).Elem()
 	out := schema.Record{Key: keyText(v.FieldByIndex(c.m.model.Key.Index)), Data: map[string]schema.FieldValue{}, Can: can}
 	for _, f := range c.m.form.fields {
-		value := cell(v.FieldByIndex(f.source.Index))
-		if _, isSelect := f.node.(schema.SelectField); isSelect && !value.IsNull() {
-			value = schema.String(scalarText(value))
-		}
-		if f.relation != nil && !value.IsNull() {
-			key := scalarText(value)
-			titles, err := p.relatedTitles(r, user, f.relation, []string{key})
+		fv := fieldValue(v.FieldByIndex(f.source.Index))
+		if value, ok := fv.AsScalar(); ok {
+			if _, isSelect := f.node.(schema.SelectField); isSelect && !value.IsNull() {
+				value = schema.String(scalarText(value))
+			}
+			if f.relation != nil && !value.IsNull() {
+				key := scalarText(value)
+				titles, err := p.relatedTitles(r, user, f.relation, []string{key})
+				if err != nil {
+					return web.Fail(err)
+				}
+				if title, ok := titles[key]; ok && !title.IsNull() {
+					if out.Labels == nil {
+						out.Labels = map[string]string{}
+					}
+					out.Labels[f.name] = scalarText(title)
+				}
+			}
+			fv = value.FieldValue()
+		} else if keys, ok := fv.AsStrings(); ok && f.relation != nil && len(keys) > 0 {
+			// A relationship multi_select on a list column: each chosen key's title, through the related resource.
+			titles, err := p.relatedTitles(r, user, f.relation, keys)
 			if err != nil {
 				return web.Fail(err)
 			}
-			if title, ok := titles[key]; ok && !title.IsNull() {
-				if out.Labels == nil {
-					out.Labels = map[string]string{}
+			for key, title := range titles {
+				if title.IsNull() {
+					continue
 				}
-				out.Labels[f.name] = scalarText(title)
+				if out.MultiLabels == nil {
+					out.MultiLabels = map[string]map[string]string{}
+				}
+				if out.MultiLabels[f.name] == nil {
+					out.MultiLabels[f.name] = map[string]string{}
+				}
+				out.MultiLabels[f.name][key] = scalarText(title)
 			}
 		}
-		out.Data[f.name] = value.FieldValue()
+		out.Data[f.name] = fv
 	}
 	return web.JSON(out)
 }
@@ -150,38 +172,72 @@ func (c *compiledResource[M, U]) inScope(ctx context.Context, user *U, record *M
 	return key, nil
 }
 
-// checkRelations refuses a relationship select whose value is not a record the user may list in the
-// related resource, the choices _options offers ("exists" rules check the whole table). A field the body
-// leaves out or sends as null is not checked.
+// checkRelations refuses a relationship field whose value is not a record the user may list in the
+// related resource, the choices _options offers ("exists" rules check the whole table).
 func (c *compiledResource[M, U]) checkRelations(r *web.Request, p *Panel[U], user *U) error {
 	body, err := r.JSON[map[string]jsontext.Value]()
 	if err != nil {
 		return err
 	}
+	return p.checkFieldRelations(r, user, c.m.form.fields, body)
+}
+
+// checkFieldRelations checks every key a relationship field sends (one for a select, each of a
+// multi_select's list) against the related resource; one the user may not list is 422 on that field. A
+// field the body leaves out or sends as null is not checked.
+func (p *Panel[U]) checkFieldRelations(ctx context.Context, user *U, fields []compiledField, body map[string]jsontext.Value) error {
 	var invalid validation.Errors
-	for _, f := range c.m.form.fields {
+	for _, f := range fields {
 		raw, ok := body[f.name]
 		if f.relation == nil || !ok || raw.Kind() == 'n' {
 			continue
 		}
-		key := string(raw)
-		if raw.Kind() == '"' {
-			if s, err := strconv.Unquote(key); err == nil {
-				key = s
+		var keys []string
+		if raw.Kind() == '[' {
+			var items []jsontext.Value
+			if err := json.Unmarshal(raw, &items); err != nil {
+				invalid.Add(f.name, textChoiceNotAllowed.in(p.locale))
+				continue
 			}
+			for _, item := range items {
+				if item.Kind() != 'n' {
+					keys = append(keys, rawKey(item))
+				}
+			}
+		} else {
+			keys = []string{rawKey(raw)}
 		}
-		titles, err := p.relatedTitles(r, user, f.relation, []string{key})
+		slices.Sort(keys)
+		keys = slices.Compact(keys)
+		if len(keys) == 0 {
+			continue
+		}
+		titles, err := p.relatedTitles(ctx, user, f.relation, keys)
 		if err != nil {
 			return err
 		}
-		if _, found := titles[key]; !found {
-			invalid.Add(f.name, textChoiceNotAllowed.in(p.locale))
+		for _, key := range keys {
+			if _, found := titles[key]; !found {
+				invalid.Add(f.name, textChoiceNotAllowed.in(p.locale))
+				break
+			}
 		}
 	}
 	if len(invalid) > 0 {
 		return &web.InputError{Fields: invalid}
 	}
 	return nil
+}
+
+// rawKey is a JSON key as text: a string unquoted, a number as written.
+func rawKey(raw jsontext.Value) string {
+	key := string(raw)
+	if raw.Kind() == '"' {
+		if s, err := strconv.Unquote(key); err == nil {
+			key = s
+		}
+	}
+	return key
 }
 
 // bulkDelete answers POST {path}/_action/{resource}/bulk_delete (whether or not the table shows the action,

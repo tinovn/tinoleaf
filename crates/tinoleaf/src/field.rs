@@ -1,20 +1,29 @@
 //! Form fields. Each builder takes a typed column of the model, so a typo or a column of another model
 //! fails `cargo build`. `TextInput` is the pattern the other field builders follow.
 
+mod checkbox_list;
 mod date;
 mod money;
+mod multi_select;
 mod number;
+mod radio;
 mod select;
+mod tags;
 mod textarea;
 mod toggle;
 
+pub use checkbox_list::CheckboxList;
 pub use date::{DatePicker, DateTimePicker};
 pub use money::MoneyInput;
+pub use multi_select::MultiSelect;
 pub use number::NumberInput;
+pub use radio::Radio;
 pub use select::Select;
+pub use tags::TagsInput;
 pub use textarea::Textarea;
 pub use toggle::Toggle;
 
+use std::any::TypeId;
 use std::marker::PhantomData;
 
 use laravel::model::{Column, Model};
@@ -25,12 +34,19 @@ use crate::label::default_label;
 use crate::schema::{self, FieldKind, FieldSpan, TextInputType};
 use crate::value::TextValue;
 
+/// Marker model type for fields that are not bound to a model column, such as fields inside a custom action dialog.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Untyped;
+
 /// A field with what the server needs besides its schema.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct FieldSpec {
     pub(crate) schema: schema::Field,
-    /// Choices of a relationship `select` come from this relation, through the related resource.
+    /// Choices of a relationship `select` or `multi_select` come from this relation, through the related resource.
     pub(crate) relation: Option<Relation>,
+    /// `TypeId` of the `#[belongs_to_many]` relation method passed to `MultiSelect::belongs_to_many`;
+    /// `Panel::check` refuses such a field until the join table is read and saved (relation managers).
+    pub(crate) many_to_many_method: Option<TypeId>,
 }
 
 /// A field of a form of model `M`, as [`Section::field`](crate::Section::field) takes it. Every field
@@ -47,6 +63,20 @@ impl<M> FormField<M> {
             spec,
             model: PhantomData,
         }
+    }
+}
+
+/// A field inside a custom action dialog, as [`Action::field`](crate::Action::field) takes it.
+/// Built from untyped field builders (`TextInput::make_untyped("code")`, `Textarea::make_untyped("reason")`)
+/// or typed model fields (`TextInput::make(Order::code)`).
+#[derive(Clone, Debug)]
+pub struct ActionField {
+    pub(crate) spec: FieldSpec,
+}
+
+impl<M> From<FormField<M>> for ActionField {
+    fn from(field: FormField<M>) -> Self {
+        Self { spec: field.spec }
     }
 }
 
@@ -92,6 +122,7 @@ impl FieldBase {
                 kind,
             },
             relation,
+            many_to_many_method: None,
         }
     }
 }
@@ -170,7 +201,23 @@ impl<M: Model> TextInput<M> {
             model: PhantomData,
         }
     }
+}
 
+impl TextInput<Untyped> {
+    /// An untyped text field for a custom action dialog: `TextInput::make_untyped("tracking_code")`.
+    pub fn make_untyped(name: &'static str) -> Self {
+        Self {
+            base: FieldBase::new(name),
+            input: None,
+            max_length: None,
+            mono: false,
+            suffix: None,
+            model: PhantomData,
+        }
+    }
+}
+
+impl<M> TextInput<M> {
     /// Email keyboard and autocomplete.
     #[must_use]
     pub fn email(mut self) -> Self {
@@ -229,5 +276,11 @@ impl<M> From<TextInput<M>> for FormField<M> {
             suffix: field.suffix,
         };
         FormField::new(field.base.spec(kind, None))
+    }
+}
+
+impl<M> From<TextInput<M>> for ActionField {
+    fn from(field: TextInput<M>) -> Self {
+        FormField::from(field).into()
     }
 }

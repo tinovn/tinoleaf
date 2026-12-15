@@ -1,4 +1,4 @@
-// tino-ui 2.15.0 (5884dcc). Không sửa tay: chạy sync
+// tino-ui 2.15.2 (e889fca). Không sửa tay: chạy sync
 import { formatCompactEn } from "../components/bar-chart-scale";
 import type { Labels } from "./types";
 
@@ -15,6 +15,8 @@ export const en: Labels = {
   searchShortcut: "⌘K",
   clearSearch: "Clear search",
   searchSuggestions: "Search suggestions",
+  searchLoading: "Searching…",
+  searchEmpty: "No results",
   noMatch: "Nothing matches the filter",
   breadcrumbs: "Breadcrumb",
   steps: "Steps",

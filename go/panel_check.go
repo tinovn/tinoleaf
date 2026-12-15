@@ -8,7 +8,20 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/tinovn/tinoleaf/go/schema"
 )
+
+var reservedActionNames = []string{
+	"bulk_delete",
+	"edit",
+	"delete",
+	"view",
+	"restore",
+	"force_delete",
+	"bulk_restore",
+	"bulk_force_delete",
+}
 
 // check compiles the panel's resources and checks what types cannot, once, when the app boots: Access is
 // set, the path and slugs are valid and unique, each model has one resource, every relationship points to a
@@ -88,6 +101,23 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 		if m.form != nil && m.form.schema.Columns != 0 && m.form.schema.Columns != 1 && m.form.schema.Columns != 2 {
 			return nil, fail("`%s` form: Columns(%d) must be 1 or 2.", m.slug, m.form.schema.Columns)
 		}
+		if m.infolist != nil {
+			if cols := m.infolist.schema.Columns; cols != 0 && (cols < 1 || cols > 3) {
+				return nil, fail("`%s` infolist: Columns(%d) must be 1, 2 or 3.", m.slug, cols)
+			}
+			for i, s := range m.infolist.schema.Sections {
+				if len(s.Entries) == 0 {
+					return nil, fail("`%s` infolist: section %d (%q) has no entry.", m.slug, i+1, s.Title)
+				}
+				if s.Columns != 0 && (s.Columns < 1 || s.Columns > 3) {
+					return nil, fail("`%s` infolist: section %d (%q) Columns(%d) must be 1, 2 or 3.", m.slug, i+1, s.Title, s.Columns)
+				}
+			}
+		}
+		if slices.Contains(m.table.schema.Actions, schema.RowAction{Type: schema.RowActionView}) &&
+			(m.infolist == nil || len(m.infolist.entries) == 0) {
+			return nil, fail("`%s` table uses ViewAction, but the resource has no Infolist. Set Infolist: func(p *M) *tinoleaf.Infolist with at least one entry.", m.slug)
+		}
 		var relations []*compiledRelation
 		for _, c := range m.table.columns {
 			if c.searchable && !plainIdentifier(c.source.Name) {
@@ -103,7 +133,22 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 		}
 		if m.form != nil {
 			for _, f := range m.form.fields {
+				// Reading and saving a join table is not wired yet: an edit form would start empty and a save
+				// could clear the links. Refused until relation managers (0.2 phase 05).
+				if f.manyToMany != "" {
+					return nil, fail("`%s` form: NewMultiSelectRelation(%q, %q, ..) is not supported yet (the join table is read and saved with relation managers in a later 0.2 release). Use NewMultiSelect on a JSON list field, with .Relationship(..) for related keys.", m.slug, f.name, f.manyToMany)
+				}
+				if f.validate != nil {
+					if err := f.validate(f.name); err != nil {
+						return nil, fail("`%s` form: %v", m.slug, err)
+					}
+				}
 				relations = append(relations, f.relation)
+			}
+		}
+		if m.infolist != nil {
+			for _, e := range m.infolist.entries {
+				relations = append(relations, e.relation)
 			}
 		}
 		for _, rel := range relations {
@@ -111,6 +156,9 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 				return nil, fail("`%s` uses a relationship to `%s`, but the panel has no resource for `%s`. Add one with .Resource(..): its Query and policies decide which records the relationship may show.",
 					m.slug, rel.target.Type, rel.target.Type)
 			}
+		}
+		if err := checkResourceActions(m, models); err != nil {
+			return nil, fail("%v", err)
 		}
 		out = append(out, rt)
 	}
@@ -179,4 +227,116 @@ func plainIdentifier(name string) bool {
 		}
 	}
 	return true
+}
+
+func checkResourceActions(m *resourceMeta, models map[reflect.Type]bool) error {
+	var all []*compiledAction
+	all = append(all, m.table.customRowActions...)
+	all = append(all, m.table.customBulkActions...)
+	all = append(all, m.table.headerActions...)
+	all = append(all, m.pageHeaderActions...)
+
+	rowNames := map[string]schema.CustomAction{}
+	pageHeaderNames := map[string]schema.CustomAction{}
+	bulkNames := map[string]bool{}
+	listHeaderNames := map[string]bool{}
+
+	for _, action := range all {
+		name := action.name
+		where := fmt.Sprintf("`%s` %s `%s`", m.slug, action.slot.label(), name)
+		if slices.Contains(reservedActionNames, name) {
+			return fmt.Errorf("%s: `%s` is a reserved action name and cannot be used for a custom action.", where, name)
+		}
+		if !validSlug(name) {
+			return fmt.Errorf("%s: action name `%s` must use lowercase letters, digits and `-`.", where, name)
+		}
+		if strings.TrimSpace(action.schema.Label) == "" {
+			return fmt.Errorf("%s: action label cannot be empty.", where)
+		}
+		if action.modelType != nil && action.modelType != m.model.Type {
+			return fmt.Errorf("%s: model type `%s` does not match resource model `%s`.", where, action.modelType, m.model.Type)
+		}
+		if action.userType != nil && action.userType != m.userType {
+			return fmt.Errorf("%s: user type `%s` does not match resource user `%s`.", where, action.userType, m.userType)
+		}
+		if !action.hasCanRun {
+			return fmt.Errorf("%s: missing CanRun(..). Every custom action must declare its authorization policy explicitly.", where)
+		}
+		if !action.hasHandle {
+			return fmt.Errorf("%s: missing Handle(..). Add .Handle(..) to execute the action.", where)
+		}
+		if c := action.schema.Confirm; c != nil {
+			if strings.TrimSpace(c.Title) == "" {
+				return fmt.Errorf("%s: confirmation dialog title cannot be empty.", where)
+			}
+			if action.minReasonSet && (action.minReason < 1 || action.minReason > 500) {
+				return fmt.Errorf("%s: min_reason(%d) must be between 1 and 500.", where, action.minReason)
+			}
+			if c.MinReason != 0 && (c.MinReason < 1 || c.MinReason > 500) {
+				return fmt.Errorf("%s: min_reason(%d) must be between 1 and 500.", where, c.MinReason)
+			}
+		}
+		fieldNames := map[string]bool{}
+		for _, f := range action.fields {
+			if strings.TrimSpace(f.name) == "" {
+				return fmt.Errorf("%s: dialog field name cannot be empty.", where)
+			}
+			if fieldNames[f.name] {
+				return fmt.Errorf("%s: duplicate dialog field `%s`.", where, f.name)
+			}
+			fieldNames[f.name] = true
+			if f.relation != nil && !models[f.relation.target.Type] {
+				return fmt.Errorf("`%s action %s` uses a relationship to `%s`, but the panel has no resource for `%s`. Add one with .Resource(..): its Query and policies decide which records the relationship may show.",
+					m.slug, name, f.relation.target.Type, f.relation.target.Type)
+			}
+		}
+
+		switch action.slot {
+		case actionSlotRow:
+			if _, exists := rowNames[name]; exists {
+				return fmt.Errorf("`%s`: two row actions use the name `%s`.", m.slug, name)
+			}
+			if bulkNames[name] || listHeaderNames[name] {
+				return fmt.Errorf("`%s`: action `%s` cannot be registered as both a row action and a bulk or header action.", m.slug, name)
+			}
+			if existing, exists := pageHeaderNames[name]; exists && !reflect.DeepEqual(existing, action.schema) {
+				return fmt.Errorf("`%s`: row action `%s` and page header action `%s` must share the same schema.", m.slug, name, name)
+			}
+			rowNames[name] = action.schema
+		case actionSlotPageHeader:
+			if _, exists := pageHeaderNames[name]; exists {
+				return fmt.Errorf("`%s`: two page header actions use the name `%s`.", m.slug, name)
+			}
+			if bulkNames[name] || listHeaderNames[name] {
+				return fmt.Errorf("`%s`: action `%s` cannot be registered as both a page header action and a bulk or list header action.", m.slug, name)
+			}
+			if existing, exists := rowNames[name]; exists && !reflect.DeepEqual(existing, action.schema) {
+				return fmt.Errorf("`%s`: row action `%s` and page header action `%s` must share the same schema.", m.slug, name, name)
+			}
+			pageHeaderNames[name] = action.schema
+		case actionSlotBulk:
+			if bulkNames[name] {
+				return fmt.Errorf("`%s`: two bulk actions use the name `%s`.", m.slug, name)
+			}
+			if _, hasRow := rowNames[name]; hasRow || listHeaderNames[name] {
+				return fmt.Errorf("`%s`: bulk action `%s` collides with another action of the same name.", m.slug, name)
+			}
+			if _, hasPage := pageHeaderNames[name]; hasPage {
+				return fmt.Errorf("`%s`: bulk action `%s` collides with another action of the same name.", m.slug, name)
+			}
+			bulkNames[name] = true
+		case actionSlotListHeader:
+			if listHeaderNames[name] {
+				return fmt.Errorf("`%s`: two list header actions use the name `%s`.", m.slug, name)
+			}
+			if _, hasRow := rowNames[name]; hasRow || bulkNames[name] {
+				return fmt.Errorf("`%s`: list header action `%s` collides with another action of the same name.", m.slug, name)
+			}
+			if _, hasPage := pageHeaderNames[name]; hasPage {
+				return fmt.Errorf("`%s`: list header action `%s` collides with another action of the same name.", m.slug, name)
+			}
+			listHeaderNames[name] = true
+		}
+	}
+	return nil
 }

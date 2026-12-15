@@ -17,6 +17,8 @@ pub(crate) enum Text {
     UnknownDirection,
     UnknownFilter,
     IdsCount,
+    ReasonTooLong,
+    ActionNoneAllowed,
 }
 
 impl Text {
@@ -50,7 +52,27 @@ impl Text {
             (Self::UnknownFilter, Locale::En) => "The filter or its value is not valid.",
             (Self::IdsCount, Locale::Vi) => "Chọn từ 1 đến 100 bản ghi.",
             (Self::IdsCount, Locale::En) => "Select from 1 to 100 records.",
+            (Self::ReasonTooLong, Locale::Vi) => "Lý do dài tối đa 1.000 ký tự.",
+            (Self::ReasonTooLong, Locale::En) => "The reason may have at most 1,000 characters.",
+            (Self::ActionNoneAllowed, Locale::Vi) => "Không bản ghi nào đã chọn được chạy thao tác này.",
+            (Self::ActionNoneAllowed, Locale::En) => "None of the selected records may run this action.",
         }
+    }
+}
+
+/// Error on `reason` when it is shorter than the action's `min_reason`.
+pub(crate) fn reason_too_short(locale: Locale, min: u16) -> String {
+    match locale {
+        Locale::Vi => format!("Lý do cần ít nhất {min} ký tự."),
+        Locale::En => format!("The reason needs at least {min} characters."),
+    }
+}
+
+/// Body added to a bulk custom action's notification when some selected records were skipped.
+pub(crate) fn action_skipped_body(locale: Locale, skipped: usize) -> String {
+    match locale {
+        Locale::Vi => format!("{skipped} bản ghi không được chạy thao tác này nên đã bỏ qua."),
+        Locale::En => format!("{skipped} records may not run this action and were skipped."),
     }
 }
 

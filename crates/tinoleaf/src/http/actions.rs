@@ -1,23 +1,32 @@
-//! `POST {path}/_action/{resource}/bulk_delete`: deletes the selected records the user may delete and
-//! reports how many (`schema/v1/http-contract.md` §4). Other actions come in 0.2.0: `404`.
+//! `POST {path}/_action/{resource}/{action}` (`schema/v1/http-contract.md` §4): `bulk_delete` deletes the
+//! selected records the user may delete and reports how many; any other name runs the resource's custom
+//! action of that name, after its checks, in one transaction.
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use laravel::auth::{Auth, Authenticatable};
 use laravel::container::Inject;
 use laravel::http::{Json, Request};
 use laravel::model::Model;
 use laravel::routing::Params;
-use laravel::validation::invalid;
+use laravel::validation::{InvalidInput, ValidationError, invalid};
 
+use super::records::{check_field_relations, find};
 use super::support::{current_user, forbidden, not_found, parse_key, transaction};
-use crate::i18n::{Text, deleted_body, deleted_title};
+use crate::action::{ActionContext, ResolvedAction, resolve_resource_action};
+use crate::i18n::{Text, action_skipped_body, deleted_body, deleted_title, reason_too_short};
 use crate::panel::Panel;
 use crate::resource::Resource;
-use crate::schema::{ActionResult, Locale, Notification, NotificationStatus};
+use crate::schema::{
+    ActionConfirmKind, ActionRequest, ActionResult, CustomAction, Locale, Notification, NotificationStatus, RecordInput,
+};
 
 /// Most records one bulk action takes.
 const MAX_IDS: usize = 100;
+
+/// Longest reason a custom action takes, in characters.
+const MAX_REASON_CHARS: usize = 1000;
 
 /// Body of a bulk action (`BulkActionRequest`). `ids` is optional here so that a missing one gets
 /// Tinoleaf's message in the panel's language.
@@ -78,6 +87,139 @@ pub(crate) async fn bulk_delete<R: Resource>(
     })
 }
 
+/// A custom action of `R`, checked in this order: the action exists (`404`); `view_any` (`403`); the
+/// record in `query(user)` (`404`) or the batch (`422` on its size, `404` for the whole batch when one
+/// key is out of scope); `can_run` (`403`, before any input is looked at); the reason and the dialog
+/// fields (`422`). The handler runs in one transaction on the model's connection; a single-record
+/// handler that moves the record out of `query(user)` is rolled back with `403`.
+pub(crate) async fn custom<R: Resource>(
+    panel: &Panel<R::User>,
+    user: Arc<R::User>,
+    name: &str,
+    request: &Request,
+) -> laravel::Result<ActionResult> {
+    let action = resolve_resource_action::<R>(name).ok_or_else(not_found)?;
+    if !R::can_view_any(&user) {
+        return Err(forbidden());
+    }
+    // `ActionRequest` keeps `data` as free JSON, which request input cannot read: decode it by hand.
+    let raw: RecordInput = request.json()?;
+    let body: ActionRequest = serde_json::from_value(serde_json::Value::Object(raw))
+        .map_err(|err| ValidationError::Invalid(InvalidInput::new().with("body", err.to_string())))?;
+    let data = body.data.unwrap_or_default();
+    match action {
+        ResolvedAction::Record(action) => {
+            let raw = body.key.as_deref().ok_or_else(not_found)?;
+            let model = find::<R>(&user, raw).await?;
+            let key = parse_key::<<R::Model as Model>::Key>(raw).ok_or_else(not_found)?;
+            if !action.can_run(&user, &model) {
+                return Err(forbidden());
+            }
+            let reason = checked_reason(panel.locale, action.schema(), body.reason.as_deref())?;
+            let input = action.validate_input(Some(request), Some(&data)).await?;
+            check_field_relations(panel, &*user, action.fields(), &data).await?;
+            let ctx = context(panel, &user, reason);
+            transaction::<R::Model, _>(async move || {
+                let outcome = action.run(ctx, model, input).await?;
+                if R::query(&user).find(key).await?.is_none() {
+                    return Err(forbidden());
+                }
+                Ok(outcome.into_result())
+            })
+            .await
+        }
+        ResolvedAction::Bulk(action) => {
+            let ids: BTreeSet<String> = body.ids.into_iter().collect();
+            if ids.is_empty() || ids.len() > MAX_IDS {
+                invalid!(ids => Text::IdsCount.get(panel.locale));
+            }
+            let keys = ids
+                .iter()
+                .map(|id| parse_key::<<R::Model as Model>::Key>(id))
+                .collect::<Option<Vec<_>>>()
+                .ok_or_else(not_found)?;
+            let models = R::query(&user).find_many(keys).await?;
+            if models.len() != ids.len() {
+                return Err(not_found());
+            }
+            let selected = models.len();
+            let allowed: Vec<R::Model> = models
+                .into_iter()
+                .filter(|model| action.can_run(&user, model))
+                .collect();
+            let skipped = selected - allowed.len();
+            if allowed.is_empty() {
+                return Ok(ActionResult {
+                    notification: Notification {
+                        status: NotificationStatus::Warning,
+                        title: Text::ActionNoneAllowed.get(panel.locale).to_owned(),
+                        body: None,
+                    },
+                    redirect: None,
+                });
+            }
+            let reason = checked_reason(panel.locale, action.schema(), body.reason.as_deref())?;
+            let input = action.validate_input(Some(request), Some(&data)).await?;
+            check_field_relations(panel, &*user, action.fields(), &data).await?;
+            let ctx = context(panel, &user, reason);
+            let mut result = transaction::<R::Model, _>(async move || {
+                Ok(action.run_batch(ctx, allowed, input).await?.into_result())
+            })
+            .await?;
+            if skipped > 0 {
+                let note = action_skipped_body(panel.locale, skipped);
+                let notification = &mut result.notification;
+                notification.body = Some(match notification.body.take() {
+                    Some(body) => format!("{body} {note}"),
+                    None => note,
+                });
+                if notification.status == NotificationStatus::Success {
+                    notification.status = NotificationStatus::Warning;
+                }
+            }
+            Ok(result)
+        }
+        ResolvedAction::Header(action) => {
+            if !action.can_run(&user) {
+                return Err(forbidden());
+            }
+            let reason = checked_reason(panel.locale, action.schema(), body.reason.as_deref())?;
+            let input = action.validate_input(Some(request), Some(&data)).await?;
+            check_field_relations(panel, &*user, action.fields(), &data).await?;
+            let ctx = context(panel, &user, reason);
+            transaction::<R::Model, _>(async move || Ok(action.run(ctx, input).await?.into_result())).await
+        }
+    }
+}
+
+/// The trimmed reason: at most 1,000 characters, and at least `min_reason` (1 when unset) for an action
+/// whose confirmation asks for one. `422` on `reason` otherwise.
+fn checked_reason(locale: Locale, schema: &CustomAction, reason: Option<&str>) -> laravel::Result<Option<String>> {
+    let reason = reason.map(str::trim).filter(|reason| !reason.is_empty());
+    let length = reason.map_or(0, |reason| reason.chars().count());
+    if length > MAX_REASON_CHARS {
+        invalid!(reason => Text::ReasonTooLong.get(locale));
+    }
+    if let Some(confirm) = &schema.confirm
+        && confirm.kind == ActionConfirmKind::Reason
+    {
+        let min = confirm.min_reason.unwrap_or(1);
+        if length < usize::from(min) {
+            invalid!(reason => reason_too_short(locale, min));
+        }
+    }
+    Ok(reason.map(str::to_owned))
+}
+
+fn context<U>(panel: &Panel<U>, user: &Arc<U>, reason: Option<String>) -> ActionContext<U> {
+    ActionContext {
+        user: Arc::clone(user),
+        locale: panel.locale,
+        timezone: panel.timezone.clone(),
+        reason,
+    }
+}
+
 pub(crate) async fn run<U: Authenticatable>(
     auth: Auth<U>,
     panel: Inject<Panel<U>>,
@@ -86,8 +228,12 @@ pub(crate) async fn run<U: Authenticatable>(
 ) -> laravel::Result<Json<ActionResult>> {
     let user = current_user(&auth).await?;
     let resource = panel.find_resource(&slug).ok_or_else(not_found)?;
-    if action != "bulk_delete" {
-        return Err(not_found());
+    if action == "bulk_delete" {
+        return Ok(Json(resource.bulk_delete(&user, panel.locale, &request).await?));
     }
-    Ok(Json(resource.bulk_delete(&user, panel.locale, &request).await?))
+    Ok(Json(
+        resource
+            .custom_action(&panel, Arc::new(user), &action, &request)
+            .await?,
+    ))
 }

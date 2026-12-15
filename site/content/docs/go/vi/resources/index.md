@@ -29,11 +29,12 @@ Khi đăng ký `.Resource(resources.Products())` vào panel ở `/admin`, Tinole
 | Màn hình | Đường dẫn trình duyệt | Khai báo nguồn | Endpoint JSON phía sau |
 | --- | --- | --- | --- |
 | Trang danh sách | `/admin/products` | `Resource.Table` | `GET _schema?page=products`, `GET _rows/products`, `POST _action/products/bulk_delete` |
+| Trang xem chi tiết | `/admin/orders/{key}` | `Resource.Infolist` + `ViewAction` | `GET _schema?page=orders/{key}`, `GET _infolist/orders/{key}` |
 | Trang tạo mới | `/admin/products/create` | `Resource.Form` + `CreateWith` (`nil` thì tắt trang tạo) | `GET _schema?page=products/create`, `GET _options/products/{field}`, `POST _records/products` |
 | Trang chỉnh sửa | `/admin/products/{key}/edit` | `Resource.Form` + `UpdateWith` / `Delete` (`Update` `nil` thì tắt trang sửa) | `GET _schema?page=products/{key}/edit`, `GET _records/products/{key}`, `PATCH` / `DELETE _records/products/{key}` |
 
 > [!NOTE]
-> Bản `go/v0.1.0` chưa có trang xem chi tiết chỉ đọc riêng biệt; bấm `EditAction` sẽ mở trang chỉnh sửa, còn trang chỉ xem bản ghi nằm trong lộ trình bản tiếp theo.
+> Trang xem chi tiết chỉ đọc được bật khi resource khai báo `Resource.Infolist` và gọi `.ViewAction()` trên bảng. Khi để `Infolist` bằng `nil` hoặc rỗng, bấm vào dòng vẫn mở thẳng trang chỉnh sửa.
 
 ## Được canh giữ ở mọi lần đọc và ghi {#duoc-canh-giu-moi-lan-doc-ghi}
 
@@ -49,6 +50,7 @@ Mọi request tới panel đều tuân thủ ba chốt chặn trên máy chủ:
 - resources/creating-resources | Tạo resource | Sinh mã bằng `make:tinoleaf-resource --generate`, lọc trường nhạy cảm và đăng ký vào `Panel`.
 - resources/list-page | Trang danh sách | Chiếu cột, tải tiêu đề quan hệ, sắp xếp, phân trang và trạng thái rỗng.
 - resources/create-and-edit-pages | Trang tạo và sửa | `CreateWith`, sửa một phần bằng `validation.Sometimes[T]` và tuỳ biến hàm `Delete`.
+- resources/view-page | Trang xem chi tiết | Khai báo `Infolist`, `ViewAction`, endpoint `_infolist` và kiểm quyền `CanView`.
 - resources/authorization | Phân quyền resource | Năm hàm `auth.Ability`, thứ tự kiểm quyền trước kiểm dữ liệu và cờ `_can` từng dòng.
 - resources/scoping | Giới hạn phạm vi dòng | Áp `Query(ctx, user)` xuyên suốt truy vấn đọc, ô chọn quan hệ, xoá hàng loạt và transaction ghi.
 - resources/navigation-and-labels | Nhãn, đường dẫn và số đếm menu | Quy tắc `Slug`, khoá số nguyên/chuỗi chuẩn tắc, 48 biểu tượng 2 lớp, nhóm menu và `NavigationBadge`.
@@ -61,6 +63,7 @@ Mọi request tới panel đều tuân thủ ba chốt chặn trên máy chủ:
 | `Slug`, `Icon` | `string`, `schema.Icon` | Đoạn URL (`chữ thường`, số, `-`) và biểu tượng 2 lớp trên thanh bên |
 | `Label`, `PluralLabel` | `string` | Nhãn số ít và số nhiều |
 | `Table`, `Form` | `func(p *M) *Table` / `*Form` | Hàm khai báo bảng và form nhận con trỏ mẫu `*M` |
+| `Infolist` | `func(p *M) *Infolist` | Hàm tuỳ chọn khai báo bố cục trang xem chi tiết chỉ đọc (`nil` nếu không mở trang xem) |
 | `Query` | `func(context.Context, *U) *model.Builder[M]` | Phạm vi dòng bắt buộc cho mọi thao tác đọc và ghi |
 | `CanViewAny`, `CanCreate` | `auth.Ability[U]` | Hai policy mức resource bắt buộc |
 | `CanView`, `CanUpdate`, `CanDelete` | `func(*M) auth.Ability[U]` | Ba policy mức bản ghi bắt buộc |

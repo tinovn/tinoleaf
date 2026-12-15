@@ -56,14 +56,18 @@ describe("schema/v1 fixtures", () => {
 describe("Page fixtures render", () => {
   const pages = fixtures.filter(([name]) => name.startsWith("page."));
   const rows = fixtures.find(([n]) => n === "rows.shop-products.json")![1];
+  const infolistRecord = fixtures.find(([n]) => n === "infolist-record.shop-order.json")![1];
 
   it.each(pages)("%s", async (_name, value) => {
     const page = value as Page;
     const api = createApiClient({
       base: "/admin",
       guard: createSessionGuard({ reload: () => {}, toLogin: () => {} }),
-      fetch: async (input) =>
-        new Response(JSON.stringify(String(input).includes("/_rows/") ? rows : page), { status: 200 }),
+      fetch: async (input) => {
+        const url = String(input);
+        const body = url.includes("/_rows/") ? rows : url.includes("/_infolist/") ? infolistRecord : page;
+        return new Response(JSON.stringify(body), { status: 200 });
+      },
       cookie: () => "",
     });
     render(

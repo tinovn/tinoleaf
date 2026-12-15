@@ -13,7 +13,7 @@ type Column interface {
 }
 
 // Field is a form field: NewTextInput, NewTextarea, NewSelect, NewToggle, NewNumberInput, NewMoneyInput,
-// NewDatePicker or NewDateTimePicker.
+// NewDatePicker, NewDateTimePicker, NewMultiSelect, NewMultiSelectRelation, NewCheckboxList, NewRadio, or NewTagsInput.
 type Field interface {
 	fieldDef() *fieldDef
 }
@@ -21,6 +21,12 @@ type Field interface {
 // Filter is a table filter: NewSelectFilter or NewTernaryFilter.
 type Filter interface {
 	filterDef() *filterDef
+}
+
+// Entry is a read-only infolist entry: NewTextEntry, NewNumberEntry, NewMoneyEntry, NewBadgeEntry,
+// NewBooleanEntry or NewDateEntry.
+type Entry interface {
+	entryDef() *entryDef
 }
 
 // nodeName is what the panel resolved for a column, field or filter when it registered.
@@ -47,12 +53,15 @@ type columnDef struct {
 
 // fieldDef is what a form field builder hands the panel; see columnDef.
 type fieldDef struct {
-	ref      fieldRef
-	relation relation
-	required bool
-	// choices are the values of a select with static options, nil otherwise.
-	choices []string
-	build   func(n nodeName) schema.Field
+	ref        fieldRef
+	name       string // untyped action dialog fields (NewInput*) and virtual fields (NewMultiSelectRelation)
+	manyToMany string // model relation name for NewMultiSelectRelation
+	relation   relation
+	required   bool
+	// choices are the values of a field with static options, nil otherwise.
+	choices  []string
+	validate func(name string) error
+	build    func(n nodeName) schema.Field
 }
 
 // filterDef is what a filter builder hands the panel; see columnDef.
@@ -64,6 +73,13 @@ type filterDef struct {
 	// choices are the values of a select filter with static options, nil otherwise.
 	choices []string
 	build   func(n nodeName) schema.Filter
+}
+
+// entryDef is what an infolist entry builder hands the panel; see columnDef.
+type entryDef struct {
+	ref      fieldRef
+	relation relation
+	build    func(n nodeName) schema.Entry
 }
 
 // isDate reports whether a field type is a calendar date (date.Date or *date.Date) rather than an instant.

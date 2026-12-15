@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"go.laravel.com/date"
+	"go.laravel.com/db"
 
 	"github.com/tinovn/tinoleaf/go/internal/schematest"
 	"github.com/tinovn/tinoleaf/go/schema"
@@ -31,8 +32,16 @@ import (
 //	NewMoneyInput(&p.Weight)     // float64 does not satisfy IntegerValue
 //	NewTextInput(&p.Stock)       // int64 does not satisfy TextValue
 //	NewTernaryFilter(&p.State)   // string does not satisfy BoolValue
+//	NewMultiSelect(&p.Stock)     // int64 does not satisfy StringListValue
+//	NewCheckboxList(&p.Stock)    // int64 does not satisfy StringListValue
+//	NewTagsInput(&p.Stock)       // int64 does not satisfy StringListValue
 
 type builderOwner struct {
+	ID   int64
+	Name string
+}
+
+type builderTag struct {
 	ID   int64
 	Name string
 }
@@ -56,6 +65,10 @@ type builderItem struct {
 	NotesOpt       *string
 	StartsAt       time.Time
 	PublishedAt    *time.Time
+	Allergens      db.JSON[[]string]
+	Channels       []string
+	Tier           string
+	ServingOptions *db.JSON[[]string]
 	CreatedAt      time.Time
 }
 
@@ -324,29 +337,38 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 		t.Fatalf("compiled table.bulk_actions mismatch\nwant: %#v\ngot:  %#v\njson: %s", wantV10Bulk, gotTableMap["bulk_actions"], tableRaw)
 	}
 
-	frm := NewForm().Section(
-		NewSection("All fields").
-			Description("One of each.").
-			Field(NewTextInput(&proto.Title).Required().Disabled().Hint("Hint").Placeholder("Placeholder").ColumnSpanFull().Default("x").Email().MaxLength(10).Mono().Suffix("@")).
-			Field(NewTextarea(&proto.Notes).MaxLength(500).Rows(3)).
-			Field(NewSelect(&proto.State).Option("on", "On").Default("on")).
-			Field(NewSelect(&proto.OwnerID).Relationship(ownerName).Searchable()).
-			Field(NewToggle(&proto.Enabled).Default(false)).
-			Field(NewNumberInput(&proto.Weight).Min(0).Max(99.5).Step(0.5).Suffix("kg")).
-			Field(NewMoneyInput(&proto.Amount).Currency("USD").Decimals(2).Min(0).Max(100_000)).
-			Field(NewDatePicker(&proto.DueOn).Label("Due")).
-			Field(NewDateTimePicker(&proto.StartsAt).Label("Starts")),
-	)
+	tagName := func(tag *builderTag) *string { return &tag.Name }
+	frm := NewForm().
+		Section(
+			NewSection("All fields").
+				Description("One of each.").
+				Field(NewTextInput(&proto.Title).Required().Disabled().Hint("Hint").Placeholder("Placeholder").ColumnSpanFull().Default("x").Email().MaxLength(10).Mono().Suffix("@")).
+				Field(NewTextarea(&proto.Notes).MaxLength(500).Rows(3)).
+				Field(NewSelect(&proto.State).Option("on", "On").Default("on")).
+				Field(NewSelect(&proto.OwnerID).Relationship(ownerName).Searchable()).
+				Field(NewToggle(&proto.Enabled).Default(false)).
+				Field(NewNumberInput(&proto.Weight).Min(0).Max(99.5).Step(0.5).Suffix("kg")).
+				Field(NewMoneyInput(&proto.Amount).Currency("USD").Decimals(2).Min(0).Max(100_000)).
+				Field(NewDatePicker(&proto.DueOn).Label("Due")).
+				Field(NewDateTimePicker(&proto.StartsAt).Label("Starts")),
+		).
+		Section(
+			NewSection("Multi-value fields").
+				Field(NewMultiSelect(&proto.Allergens).Option("milk", "Milk").Option("nut", "Nut").Searchable().MinItems(1).MaxItems(5).Default("milk")).
+				Field(NewMultiSelectRelation("tag_ids", "tags", tagName).Label("Tags").Searchable()).
+				Field(NewCheckboxList(&proto.Channels).OptionWithDescription("web", "Web", "Online store").Option("pos", "POS").Columns(2).BulkToggleable().MinItems(1).MaxItems(2).Default("web")).
+				Field(NewRadio(&proto.Tier).OptionWithDescription("standard", "Standard", "Basic benefits").Option("vip", "VIP").Cards().Default("standard")).
+				Field(NewTagsInput(&proto.ServingOptions).Suggestions("Candle", "Gift box").MaxItems(6).MaxTagLength(32).Default("Candle")),
+		)
 
 	cf, err := compileForm(frm, resolver{proto: reflect.ValueOf(proto), where: "items form"})
 	if err != nil {
 		t.Fatalf("compileForm: %v", err)
 	}
 	formRaw, gotForm := marshalAndCheck(t, "Form", cf.schema)
-	wantFormSec0 := fixture["form"].(map[string]any)["sections"].([]any)[0]
-	gotFormSec0 := gotForm.(map[string]any)["sections"].([]any)[0]
-	if !reflect.DeepEqual(gotFormSec0, wantFormSec0) {
-		t.Fatalf("compiled form section 0 mismatch\nwant: %#v\ngot:  %#v\njson: %s", wantFormSec0, gotFormSec0, formRaw)
+	wantForm := fixture["form"]
+	if !reflect.DeepEqual(gotForm, wantForm) {
+		t.Fatalf("compiled form mismatch\nwant: %#v\ngot:  %#v\njson: %s", wantForm, gotForm, formRaw)
 	}
 }
 
@@ -793,6 +815,10 @@ func TestBuilderPanicsOnNilOrNonFinite(t *testing.T) {
 		"NewMoneyInput":     func() { NewMoneyInput((*int64)(nil)) },
 		"NewDatePicker":     func() { NewDatePicker((*date.Date)(nil)) },
 		"NewDateTimePicker": func() { NewDateTimePicker((*time.Time)(nil)) },
+		"NewMultiSelect":    func() { NewMultiSelect((*[]string)(nil)) },
+		"NewCheckboxList":   func() { NewCheckboxList((*[]string)(nil)) },
+		"NewRadio":          func() { NewRadio((*string)(nil)) },
+		"NewTagsInput":      func() { NewTagsInput((*[]string)(nil)) },
 		"NewSelectFilter":   func() { NewSelectFilter((*string)(nil)) },
 		"NewTernaryFilter":  func() { NewTernaryFilter((*bool)(nil)) },
 		"Description nil":   func() { NewTextColumn(&item.Title).Description(nil) },
@@ -807,6 +833,9 @@ func TestBuilderPanicsOnNilOrNonFinite(t *testing.T) {
 	assertPanicsContaining(t, "Relationship", func() { NewTextColumn(&item.OwnerID).Relationship((func(*builderOwner) *string)(nil)) })
 	assertPanicsContaining(t, "Relationship", func() { NewSelect(&item.OwnerID).Relationship((func(*builderOwner) *string)(nil)) })
 	assertPanicsContaining(t, "Relationship", func() { NewSelectFilter(&item.OwnerID).Relationship((func(*builderOwner) *string)(nil)) })
+	assertPanicsContaining(t, "Relationship", func() { NewMultiSelect(&item.Channels).Relationship((func(*builderOwner) *string)(nil)) })
+	assertPanicsContaining(t, "field name", func() { NewMultiSelectRelation("", "tags", func(x *builderTag) *string { return &x.Name }) })
+	assertPanicsContaining(t, "relation name", func() { NewMultiSelectRelation("tag_ids", "", func(x *builderTag) *string { return &x.Name }) })
 
 	for name, fn := range map[string]func(){
 		"Min NaN":      func() { NewNumberInput(&item.Weight).Min(math.NaN()) },
@@ -837,6 +866,10 @@ func TestEveryBuilderExportedIdentifierIsDocumented(t *testing.T) {
 		"field_number.go",
 		"field_money.go",
 		"field_date.go",
+		"field_multi_select.go",
+		"field_checkbox_list.go",
+		"field_radio.go",
+		"field_tags.go",
 		"filter_select.go",
 		"filter_ternary.go",
 	}

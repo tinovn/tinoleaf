@@ -3,6 +3,7 @@ package tinoleaf
 import (
 	"context"
 	"reflect"
+	"slices"
 	"strconv"
 	"unicode/utf8"
 
@@ -141,11 +142,29 @@ func filterParams(params map[string][]string) map[string][]string {
 // CanViewAny and Query(user), one query per relationship column); without permission the cell is empty.
 func (c *compiledResource[M, U]) project(ctx context.Context, p *Panel[U], user *U, columns []compiledColumn, records []M) ([]schema.Row, error) {
 	rows := make([]schema.Row, len(records))
+	// _can.view only when the table offers the view action: asked of the policy for each row.
+	hasView := slices.Contains(c.m.table.schema.Actions, schema.RowAction{Type: schema.RowActionView})
 	for i := range records {
 		record := &records[i]
 		can, err := c.rowCan(ctx, user, record)
 		if err != nil {
 			return nil, err
+		}
+		if hasView {
+			if can.View, err = allowed(ctx, user, c.def.CanView(record)); err != nil {
+				return nil, err
+			}
+		}
+		// _can.actions: each custom row action, by its CanRun.
+		for _, action := range c.m.table.customRowActions {
+			ok, err := c.canRunRecordAction(ctx, user, action, record)
+			if err != nil {
+				return nil, err
+			}
+			if can.Actions == nil {
+				can.Actions = map[string]bool{}
+			}
+			can.Actions[action.name] = ok
 		}
 		rows[i] = schema.Row{Key: keyText(reflect.ValueOf(record).Elem().FieldByIndex(c.m.model.Key.Index)), Can: can, Values: map[string]schema.Scalar{}}
 	}

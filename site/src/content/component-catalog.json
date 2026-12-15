@@ -4,13 +4,15 @@
     "layout": { "vi": "Bố cục biểu mẫu (Layout)", "en": "Form layout" },
     "columns": { "vi": "Cột bảng (Columns)", "en": "Table columns" },
     "filters": { "vi": "Bộ lọc bảng (Filters)", "en": "Table filters" },
+    "entries": { "vi": "Mục xem chi tiết (Infolist entries)", "en": "Infolist entries" },
     "actions": { "vi": "Thao tác dòng và hàng loạt (Actions)", "en": "Row and bulk actions" },
     "widgets": { "vi": "Widget bảng điều khiển (Widgets)", "en": "Dashboard widgets" }
   },
   "scopeGroups": {
-    "all": ["fields", "layout", "columns", "filters", "actions", "widgets"],
+    "all": ["fields", "layout", "columns", "filters", "entries", "actions", "widgets"],
     "forms": ["fields", "layout"],
     "tables": ["columns", "filters"],
+    "infolists": ["entries"],
     "actions": ["actions"],
     "widgets": ["widgets"]
   },
@@ -94,6 +96,46 @@
       "goName": "NewDateTimePicker",
       "title": { "vi": "Ô chọn ngày giờ", "en": "Date-time picker" },
       "summary": { "vi": "Nhập giờ theo múi giờ panel và gửi chuỗi RFC 3339 có độ lệch.", "en": "Wall-clock input in the panel timezone emitting RFC 3339 timestamps." }
+    },
+    {
+      "id": "field-multi-select",
+      "slug": "forms/multi-select",
+      "group": "fields",
+      "schemaType": "multi_select",
+      "rustName": "MultiSelect",
+      "goName": "NewMultiSelect",
+      "title": { "vi": "Ô chọn nhiều", "en": "Multi-select" },
+      "summary": { "vi": "Chọn nhiều giá trị từ danh sách tĩnh hoặc từ bản ghi của resource khác, có tìm kiếm và thẻ gỡ nhanh.", "en": "Pick multiple values from static options or from the records of another resource, with search and removable chips." }
+    },
+    {
+      "id": "field-checkbox-list",
+      "slug": "forms/checkbox-list",
+      "group": "fields",
+      "schemaType": "checkbox_list",
+      "rustName": "CheckboxList",
+      "goName": "NewCheckboxList",
+      "title": { "vi": "Danh sách chọn nhiều", "en": "Checkbox list" },
+      "summary": { "vi": "Danh sách ô đánh dấu xếp 1–3 cột có mô tả phụ và nút chọn tất cả.", "en": "Multi-choice checkbox grid (1–3 columns) with descriptions and bulk toggle." }
+    },
+    {
+      "id": "field-radio",
+      "slug": "forms/radio",
+      "group": "fields",
+      "schemaType": "radio",
+      "rustName": "Radio",
+      "goName": "NewRadio",
+      "title": { "vi": "Chọn một mục", "en": "Radio" },
+      "summary": { "vi": "Chọn một giá trị dạng danh sách radio hoặc thẻ RadioCards có mô tả.", "en": "Single-choice vertical radio list or Tino UI RadioCards with descriptions." }
+    },
+    {
+      "id": "field-tags",
+      "slug": "forms/tags-input",
+      "group": "fields",
+      "schemaType": "tags",
+      "rustName": "TagsInput",
+      "goName": "NewTagsInput",
+      "title": { "vi": "Ô nhập thẻ", "en": "Tags input" },
+      "summary": { "vi": "Nhập thẻ tự do an toàn bộ gõ tiếng Việt kết hợp dải gợi ý chọn nhanh.", "en": "IME-safe free-text tag pills paired with clickable suggestion chips." }
     },
     {
       "id": "layout-section",
@@ -186,6 +228,66 @@
       "summary": { "vi": "Lọc cột boolean theo Tất cả, nhãn Đúng tuỳ chọn hoặc nhãn Sai.", "en": "Three-state boolean filter switching between All, custom True, and False." }
     },
     {
+      "id": "entry-text",
+      "slug": "infolists/text-entry",
+      "group": "entries",
+      "schemaType": "text",
+      "rustName": "TextEntry",
+      "goName": "NewTextEntry",
+      "title": { "vi": "Mục chữ", "en": "Text entry" },
+      "summary": { "vi": "Hiển thị chữ chỉ đọc, chữ đơn cách, nút sao chép, chuỗi giữ chỗ và tiêu đề quan hệ belongs_to.", "en": "Read-only text with monospace, copy button, muted placeholder, and belongs_to title." }
+    },
+    {
+      "id": "entry-number",
+      "slug": "infolists/number-entry",
+      "group": "entries",
+      "schemaType": "number",
+      "rustName": "NumberEntry",
+      "goName": "NewNumberEntry",
+      "title": { "vi": "Mục số", "en": "Number entry" },
+      "summary": { "vi": "Định dạng số nguyên hoặc thập phân theo ngôn ngữ panel, có số lẻ và hậu tố đơn vị.", "en": "Locale-grouped integer or decimal entry with optional precision and unit suffix." }
+    },
+    {
+      "id": "entry-money",
+      "slug": "infolists/money-entry",
+      "group": "entries",
+      "schemaType": "money",
+      "rustName": "MoneyEntry",
+      "goName": "NewMoneyEntry",
+      "title": { "vi": "Mục tiền tệ", "en": "Money entry" },
+      "summary": { "vi": "Định dạng số nguyên tiền tệ sang 450.000 đ, ₫450,000 hoặc mã tiền tệ ISO 4217.", "en": "Formats integer minor-unit amounts as 450.000 đ, ₫450,000, or ISO 4217 currencies." }
+    },
+    {
+      "id": "entry-badge",
+      "slug": "infolists/badge-entry",
+      "group": "entries",
+      "schemaType": "badge",
+      "rustName": "BadgeEntry",
+      "goName": "NewBadgeEntry",
+      "title": { "vi": "Mục nhãn trạng thái", "en": "Badge entry" },
+      "summary": { "vi": "Ánh xạ giá trị trạng thái sang nhãn có chữ rõ nghĩa với 5 màu ngữ nghĩa.", "en": "Maps raw status values to explicit labels across five semantic tones." }
+    },
+    {
+      "id": "entry-boolean",
+      "slug": "infolists/boolean-entry",
+      "group": "entries",
+      "schemaType": "boolean",
+      "rustName": "BooleanEntry",
+      "goName": "NewBooleanEntry",
+      "title": { "vi": "Mục đúng/sai", "en": "Boolean entry" },
+      "summary": { "vi": "Hiển thị nhãn trạng thái chỉ đọc Có/Không hoặc cặp nhãn nghiệp vụ tuỳ chỉnh.", "en": "Read-only status badge showing localized Yes/No or custom true/false labels." }
+    },
+    {
+      "id": "entry-date",
+      "slug": "infolists/date-entry",
+      "group": "entries",
+      "schemaType": "date",
+      "rustName": "DateEntry",
+      "goName": "NewDateEntry",
+      "title": { "vi": "Mục ngày & ngày giờ", "en": "Date entry" },
+      "summary": { "vi": "Thẻ <time> chỉ đọc định dạng ngày lịch hoặc ngày giờ theo múi giờ panel.", "en": "Read-only semantic <time> entry formatting calendar dates or timestamps in the panel timezone." }
+    },
+    {
       "id": "action-edit",
       "slug": "actions/edit-action",
       "group": "actions",
@@ -214,6 +316,16 @@
       "goName": "BulkDeleteAction",
       "title": { "vi": "Xoá hàng loạt", "en": "Bulk delete action" },
       "summary": { "vi": "Chọn nhiều dòng (1–100), xoá trong giao dịch và báo số dòng bỏ qua.", "en": "Multi-row transactional delete (1–100 keys) reporting exact skipped counts." }
+    },
+    {
+      "id": "action-custom",
+      "slug": "actions/custom-actions",
+      "group": "actions",
+      "schemaType": "custom",
+      "rustName": "Action",
+      "goName": "NewAction",
+      "title": { "vi": "Thao tác tự định nghĩa", "en": "Custom action" },
+      "summary": { "vi": "Thao tác dòng, đầu trang và hàng loạt có can_run bắt buộc, hộp xác nhận và biểu mẫu riêng.", "en": "Row, header, and bulk actions with mandatory can_run checks, confirmations, and typed forms." }
     },
     {
       "id": "widget-stats",

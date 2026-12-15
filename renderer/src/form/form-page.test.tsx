@@ -312,4 +312,59 @@ describe("form layout", () => {
     // Single-field sections stay single-column so the lone field fills the card width.
     expect(form.querySelector(".md\\:grid-cols-2")).toBeNull();
   });
+
+  it("spans checkbox_list, tags and radio cards full width while keeping radio list and multi_select in columns", async () => {
+    const multiSection: Route = (req) => {
+      if (req.url.pathname !== "/admin/_schema" || req.url.searchParams.get("page") !== "products/create") return;
+      const page = fixture("page.shop-products-create") as Record<string, unknown>;
+      page.form = {
+        sections: [
+          {
+            title: "Phân loại",
+            fields: [
+              {
+                type: "multi_select",
+                name: "allergens",
+                label: "Chất gây dị ứng",
+                options: [{ value: "milk", label: "Sữa" }],
+              },
+              {
+                type: "radio",
+                name: "size",
+                label: "Cỡ bánh",
+                options: [{ value: "s", label: "Nhỏ" }],
+              },
+              {
+                type: "checkbox_list",
+                name: "channels",
+                label: "Kênh mở bán",
+                options: [{ value: "web", label: "Website" }],
+              },
+              {
+                type: "radio",
+                name: "tier",
+                label: "Hạng khách hàng",
+                cards: true,
+                options: [{ value: "vip", label: "Thân thiết" }],
+              },
+              {
+                type: "tags",
+                name: "options",
+                label: "Tuỳ chọn kèm theo",
+                suggestions: ["Nến"],
+              },
+            ],
+          },
+        ],
+      };
+      return json(page);
+    };
+    renderPanel("/admin/products/create", [multiSection]);
+    await screen.findByRole("form", { name: "Thêm sản phẩm" });
+    expect(screen.getByRole("combobox", { name: "Chất gây dị ứng" }).closest(".col-span-full")).toBeNull();
+    expect(screen.getByRole("radiogroup", { name: "Cỡ bánh" }).closest(".col-span-full")).toBeNull();
+    expect(screen.getByRole("group", { name: "Kênh mở bán" }).closest(".col-span-full")).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "Hạng khách hàng" }).closest(".col-span-full")).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Tuỳ chọn kèm theo" }).closest(".col-span-full")).toBeTruthy();
+  });
 });

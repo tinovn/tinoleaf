@@ -4,6 +4,7 @@
 import type {
   Boot,
   Column,
+  Entry,
   Error as ErrorBody,
   Field,
   Record as RecordData,
@@ -17,7 +18,21 @@ export type { ErrorBody, RecordData };
 export const SCHEMA_VERSION = 1;
 
 const COLUMN_TYPES = new Set<string>(["text", "number", "money", "badge", "toggle", "date"]);
-const FIELD_TYPES = new Set<string>(["text", "textarea", "select", "toggle", "number", "money", "date", "datetime"]);
+const FIELD_TYPES = new Set<string>([
+  "text",
+  "textarea",
+  "select",
+  "toggle",
+  "number",
+  "money",
+  "date",
+  "datetime",
+  "multi_select",
+  "checkbox_list",
+  "radio",
+  "tags",
+]);
+const ENTRY_TYPES = new Set<string>(["text", "number", "money", "badge", "boolean", "date"]);
 const WIDGET_TYPES = new Set<string>(["stats", "table"]);
 
 /** A node whose `type` this renderer does not know (a newer server): drawn as UnsupportedNode. */
@@ -33,6 +48,7 @@ const typeOf = (node: unknown): string =>
 
 export const isKnownColumn = (node: Column | UnknownNode): node is Column => COLUMN_TYPES.has(typeOf(node));
 export const isKnownField = (node: Field | UnknownNode): node is Field => FIELD_TYPES.has(typeOf(node));
+export const isKnownEntry = (node: Entry | UnknownNode): node is Entry => ENTRY_TYPES.has(typeOf(node));
 export const isKnownWidget = (node: Widget | UnknownNode): node is Widget => WIDGET_TYPES.has(typeOf(node));
 
 /** Reads the Boot JSON of `data-boot`. Throws with a plain message when it is missing or not schema 1. */

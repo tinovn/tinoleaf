@@ -1,0 +1,174 @@
+//! Read-only infolist entries for a record view page. Each builder takes a typed column of the model
+//! (`TextEntry::make(Order::code)`), so a typo or a column of another model fails `cargo build`.
+//! `TextEntry` is the pattern the other entry builders follow.
+
+mod badge;
+mod boolean;
+mod date;
+mod money;
+mod number;
+
+pub use badge::BadgeEntry;
+pub use boolean::BooleanEntry;
+pub use date::DateEntry;
+pub use money::MoneyEntry;
+pub use number::NumberEntry;
+
+use std::marker::PhantomData;
+
+use laravel::model::{Column, Model};
+
+use crate::column::Relation;
+use crate::label::{default_label, relation_key};
+use crate::schema::{self, EntryKind, EntrySpan};
+
+/// An infolist entry with what the server needs besides its schema.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct EntrySpec {
+    pub(crate) schema: schema::Entry,
+    /// Model column the value comes from (the foreign key for a relationship entry).
+    pub(crate) source: &'static str,
+    pub(crate) relation: Option<Relation>,
+}
+
+/// An entry of an infolist of model `M`, as [`InfolistSection::entry`](crate::InfolistSection::entry) and
+/// [`Infolist::entry`](crate::Infolist::entry) take it. Every entry builder converts into it.
+#[derive(Clone, Debug)]
+pub struct InfolistEntry<M> {
+    pub(crate) spec: EntrySpec,
+    model: PhantomData<fn() -> M>,
+}
+
+impl<M> InfolistEntry<M> {
+    pub(crate) fn new(spec: EntrySpec) -> Self {
+        Self {
+            spec,
+            model: PhantomData,
+        }
+    }
+}
+
+/// Options every entry builder has. A builder keeps one in `base` and gets the methods from `entry_options!`.
+#[derive(Clone, Debug)]
+pub(crate) struct EntryBase {
+    pub(crate) column: &'static str,
+    pub(crate) label: Option<String>,
+    pub(crate) span: Option<EntrySpan>,
+}
+
+impl EntryBase {
+    pub(crate) fn new(column: &'static str) -> Self {
+        Self {
+            column,
+            label: None,
+            span: None,
+        }
+    }
+
+    /// The entry's schema under `name` (the infolist data key), with the default label when none was set.
+    pub(crate) fn spec(self, name: String, kind: EntryKind, relation: Option<Relation>) -> EntrySpec {
+        EntrySpec {
+            schema: schema::Entry {
+                name,
+                label: self.label.unwrap_or_else(|| default_label(self.column)),
+                span: self.span,
+                kind,
+            },
+            source: self.column,
+            relation,
+        }
+    }
+}
+
+/// `label` and `column_span_full` for an entry builder with a `base: EntryBase` field.
+macro_rules! entry_options {
+    ($builder:ident) => {
+        impl<M> $builder<M> {
+            /// Label shown beside the value. Default: from the column name (`customer_id` → `Customer`).
+            #[must_use]
+            pub fn label(mut self, label: impl Into<String>) -> Self {
+                self.base.label = Some(label.into());
+                self
+            }
+
+            /// Takes the whole row of a multi-column infolist section.
+            #[must_use]
+            pub fn column_span_full(mut self) -> Self {
+                self.base.span = Some($crate::schema::EntrySpan::Full);
+                self
+            }
+        }
+    };
+}
+pub(crate) use entry_options;
+
+/// A read-only text entry: `TextEntry::make(Order::code).label("Mã đơn").mono().copyable()`.
+#[derive(Clone, Debug)]
+pub struct TextEntry<M> {
+    base: EntryBase,
+    mono: bool,
+    copyable: bool,
+    placeholder: Option<String>,
+    relation: Option<Relation>,
+    model: PhantomData<fn() -> M>,
+}
+
+entry_options!(TextEntry);
+
+impl<M: Model> TextEntry<M> {
+    pub fn make<T>(column: Column<M, T>) -> Self {
+        Self {
+            base: EntryBase::new(column.name()),
+            mono: false,
+            copyable: false,
+            placeholder: None,
+            relation: None,
+            model: PhantomData,
+        }
+    }
+
+    /// Monospaced, for codes and phone numbers.
+    #[must_use]
+    pub fn mono(mut self) -> Self {
+        self.mono = true;
+        self
+    }
+
+    /// Adds a copy button next to the value.
+    #[must_use]
+    pub fn copyable(mut self) -> Self {
+        self.copyable = true;
+        self
+    }
+
+    /// Text shown when the value is null or empty.
+    #[must_use]
+    pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
+        self.placeholder = Some(placeholder.into());
+        self
+    }
+
+    /// Shows `title` of the related record instead of the foreign key:
+    /// `TextEntry::make(Order::customer_id).relationship(Customer::name)`. The related model needs a
+    /// resource in the panel.
+    #[must_use]
+    pub fn relationship<R: Model, V>(mut self, title: Column<R, V>) -> Self {
+        self.relation = Some(Relation::new(self.base.column, title));
+        self
+    }
+}
+
+impl<M> From<TextEntry<M>> for InfolistEntry<M> {
+    fn from(entry: TextEntry<M>) -> Self {
+        let name = match &entry.relation {
+            Some(relation) => relation_key(relation.foreign_key, relation.title),
+            None => entry.base.column.to_owned(),
+        };
+        let kind = EntryKind::Text {
+            mono: entry.mono,
+            copyable: entry.copyable,
+            placeholder: entry.placeholder,
+        };
+        InfolistEntry::new(entry.base.spec(name, kind, entry.relation))
+    }
+}

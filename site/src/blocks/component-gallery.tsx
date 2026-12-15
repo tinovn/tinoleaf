@@ -94,6 +94,70 @@ function MiniPreview({ kind, en }: { kind: DocShowcaseKind; en: boolean }) {
           </div>
         </div>
       );
+    case "field-multi-select":
+      return (
+        <div className="space-y-1">
+          <span className="block text-[11.5px] font-semibold text-ink">{en ? "Allergens" : "Chất gây dị ứng"}</span>
+          <div className={cx(fieldBox(), "flex min-h-9 items-center justify-between gap-1.5 px-2.5 py-1")}>
+            <span className="flex flex-wrap items-center gap-1">
+              <span className="rounded-full bg-panel-3 px-2 py-0.5 text-[11px] font-medium text-ink">{en ? "Milk" : "Sữa"}</span>
+              <span className="rounded-full bg-panel-3 px-2 py-0.5 text-[11px] font-medium text-ink">{en ? "Egg" : "Trứng"}</span>
+            </span>
+            <ChevronDown className="size-3.5 shrink-0 text-ink-3" />
+          </div>
+        </div>
+      );
+    case "field-checkbox-list":
+      return (
+        <div className="grid grid-cols-2 gap-2 rounded-lg border border-line bg-panel px-2.5 py-2 text-[11.5px]">
+          <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+            <span className="grid size-3.5 shrink-0 place-items-center rounded-[3px] bg-brand-fill text-on-brand">
+              <Check className="size-2.5" strokeWidth={3} />
+            </span>
+            <span className="truncate">{en ? "Storefront" : "Website"}</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+            <span className="grid size-3.5 shrink-0 place-items-center rounded-[3px] bg-brand-fill text-on-brand">
+              <Check className="size-2.5" strokeWidth={3} />
+            </span>
+            <span className="truncate">{en ? "Counter" : "Quầy tiệm"}</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-ink-2">
+            <span className="size-3.5 shrink-0 rounded-[3px] bg-panel ring-1 ring-line-2 ring-inset" />
+            <span className="truncate">{en ? "Delivery" : "Giao nhanh"}</span>
+          </span>
+        </div>
+      );
+    case "field-radio":
+      return (
+        <div className="grid grid-cols-2 gap-1.5">
+          <div className="rounded-lg bg-brand-50 px-2.5 py-2 ring-[1.5px] ring-brand-ink ring-inset">
+            <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-ink">
+              <span className="size-3 shrink-0 rounded-full ring-4 ring-brand-ink ring-inset" />
+              {en ? "VIP" : "Thân thiết"}
+            </span>
+          </div>
+          <div className="rounded-lg bg-panel px-2.5 py-2 ring-1 ring-line-strong ring-inset">
+            <span className="flex items-center gap-1.5 text-[11.5px] font-medium text-ink-2">
+              <span className="size-3 shrink-0 rounded-full ring-1 ring-line-strong ring-inset" />
+              {en ? "Regular" : "Thường"}
+            </span>
+          </div>
+        </div>
+      );
+    case "field-tags":
+      return (
+        <div className="space-y-1.5">
+          <div className={cx(fieldBox(), "flex min-h-8 flex-wrap items-center gap-1 px-2 py-1")}>
+            <span className="rounded-full bg-panel-3 px-2 py-0.5 text-[11px] font-medium text-ink">{en ? "Message" : "Ghi chữ"}</span>
+            <span className="rounded-full bg-panel-3 px-2 py-0.5 text-[11px] font-medium text-ink">{en ? "Candles" : "Nến"}</span>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            <span className="rounded-full bg-selected px-2 py-0.5 text-[10.5px] font-semibold text-on-selected">{en ? "Message" : "Ghi chữ"}</span>
+            <span className="rounded-full bg-panel px-2 py-0.5 text-[10.5px] text-ink-2 ring-1 ring-line ring-inset">{en ? "Gift box" : "Hộp quà"}</span>
+          </div>
+        </div>
+      );
     case "layout-section":
       return (
         <div className="grid grid-cols-[1.4fr_1fr] gap-2">
@@ -181,6 +245,50 @@ function MiniPreview({ kind, en }: { kind: DocShowcaseKind; en: boolean }) {
           <ChevronDown className="size-3.5 text-ink-3" />
         </div>
       );
+    case "entry-text":
+      return (
+        <div className="rounded-lg border border-line bg-panel px-3 py-2">
+          <span className="block text-[11px] text-ink-3">{en ? "Order code" : "Mã đơn"}</span>
+          <span className="mt-0.5 inline-flex items-center gap-1.5 font-mono text-[12.5px] font-semibold text-ink">
+            10482 <Copy className="size-3 text-ink-3" />
+          </span>
+        </div>
+      );
+    case "entry-number":
+      return (
+        <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2 text-[12.5px]">
+          <span className="text-ink-3">{en ? "Items" : "Số món"}</span>
+          <span className="font-semibold text-ink tabular-nums">{en ? "3 items" : "3 món"}</span>
+        </div>
+      );
+    case "entry-money":
+      return (
+        <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2 text-[12.5px]">
+          <span className="text-ink-3">{en ? "Total" : "Tổng tiền"}</span>
+          <span className="font-semibold text-ink tabular-nums">{en ? "₫450,000" : "450.000 đ"}</span>
+        </div>
+      );
+    case "entry-badge":
+      return (
+        <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2 text-[12px]">
+          <span className="text-ink-3">{en ? "Status" : "Trạng thái"}</span>
+          <StatusBadge tone="warn">{en ? "Pending" : "Chờ xử lý"}</StatusBadge>
+        </div>
+      );
+    case "entry-boolean":
+      return (
+        <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2 text-[12px]">
+          <span className="text-ink-3">{en ? "Payment" : "Thanh toán"}</span>
+          <StatusBadge tone="ok">{en ? "Paid" : "Đã thanh toán"}</StatusBadge>
+        </div>
+      );
+    case "entry-date":
+      return (
+        <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2 text-[12px]">
+          <span className="text-ink-3">{en ? "Placed at" : "Đặt lúc"}</span>
+          <span className="font-semibold text-ink tabular-nums">14/12/2026 09:30</span>
+        </div>
+      );
     case "action-edit":
       return (
         <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2 text-[12.5px]">
@@ -210,6 +318,21 @@ function MiniPreview({ kind, en }: { kind: DocShowcaseKind; en: boolean }) {
           </span>
           <span className="rounded-md bg-bad-bg px-2 py-1 text-[11px] font-semibold text-bad">
             {en ? "Delete selected" : "Xoá đã chọn"}
+          </span>
+        </div>
+      );
+    case "action-custom":
+      return (
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-panel px-3 py-2 text-[12px]">
+          <span className="font-mono font-semibold text-ink">10482</span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 rounded-md bg-brand-100 px-2 py-1 text-[11px] font-semibold text-brand-ink">
+              <Check className="size-3" strokeWidth={2.4} />
+              {en ? "Confirm" : "Xác nhận"}
+            </span>
+            <span className="rounded-md bg-bad-bg px-2 py-1 text-[11px] font-semibold text-bad">
+              {en ? "Cancel" : "Huỷ đơn"}
+            </span>
           </span>
         </div>
       );

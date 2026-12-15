@@ -2,17 +2,28 @@ package tinoleaf
 
 import "github.com/tinovn/tinoleaf/go/schema"
 
-// Table declares the list page of a resource: columns, filters, row and bulk actions, default sort and
-// page size. Build it with NewTable in the resource's Table function.
+type tableRowActionEntry struct {
+	builtin schema.RowActionType
+	custom  RowActionDef
+}
+
+type tableBulkActionEntry struct {
+	builtin schema.BulkActionType
+	custom  BulkActionDef
+}
+
+// Table declares the list page of a resource: columns, filters, row, header and bulk actions, default sort
+// and page size. Build it with NewTable in the resource's Table function.
 type Table struct {
-	columns     []Column
-	filters     []Filter
-	actions     []schema.RowAction
-	bulkActions []schema.BulkAction
-	sortField   fieldRef
-	sortDesc    bool
-	perPage     int
-	emptyState  *schema.EmptyState
+	columns       []Column
+	filters       []Filter
+	actions       []tableRowActionEntry
+	bulkActions   []tableBulkActionEntry
+	headerActions []HeaderActionDef
+	sortField     fieldRef
+	sortDesc      bool
+	perPage       int
+	emptyState    *schema.EmptyState
 }
 
 // NewTable returns an empty table: 25 rows a page, newest record first.
@@ -24,22 +35,46 @@ func (t *Table) Column(c Column) *Table { t.columns = append(t.columns, c); retu
 // Filter adds a filter above the table.
 func (t *Table) Filter(f Filter) *Table { t.filters = append(t.filters, f); return t }
 
+// ViewAction adds the row action that opens the read-only view page (shown when CanView allows the row).
+func (t *Table) ViewAction() *Table {
+	t.actions = append(t.actions, tableRowActionEntry{builtin: schema.RowActionView})
+	return t
+}
+
 // EditAction adds the row action that opens the edit page (shown when CanUpdate allows the row).
 func (t *Table) EditAction() *Table {
-	t.actions = append(t.actions, schema.RowAction{Type: schema.RowActionEdit})
+	t.actions = append(t.actions, tableRowActionEntry{builtin: schema.RowActionEdit})
 	return t
 }
 
 // DeleteAction adds the row action that deletes one record (shown when CanDelete allows the row).
 func (t *Table) DeleteAction() *Table {
-	t.actions = append(t.actions, schema.RowAction{Type: schema.RowActionDelete})
+	t.actions = append(t.actions, tableRowActionEntry{builtin: schema.RowActionDelete})
+	return t
+}
+
+// Action adds a custom row action (NewAction or NewActionWithInput), shown in declaration order.
+func (t *Table) Action(a RowActionDef) *Table {
+	t.actions = append(t.actions, tableRowActionEntry{custom: a})
+	return t
+}
+
+// HeaderAction adds a custom button to the list page header (NewHeaderAction or NewHeaderActionWithInput).
+func (t *Table) HeaderAction(a HeaderActionDef) *Table {
+	t.headerActions = append(t.headerActions, a)
 	return t
 }
 
 // BulkDeleteAction lets the user select rows and delete them at once; each record is still checked with
 // CanDelete, and one refused record refuses the whole batch.
 func (t *Table) BulkDeleteAction() *Table {
-	t.bulkActions = append(t.bulkActions, schema.BulkAction{Type: schema.BulkActionDelete})
+	t.bulkActions = append(t.bulkActions, tableBulkActionEntry{builtin: schema.BulkActionDelete})
+	return t
+}
+
+// BulkAction adds a custom action for selected rows (NewBulkAction or NewBulkActionWithInput).
+func (t *Table) BulkAction(a BulkActionDef) *Table {
+	t.bulkActions = append(t.bulkActions, tableBulkActionEntry{custom: a})
 	return t
 }
 

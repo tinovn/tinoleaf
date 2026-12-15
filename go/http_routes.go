@@ -46,6 +46,7 @@ func (p *Panel[U]) register(app *laravel.Registrar) error {
 					api.Get("/_rows/{resource}", p.rowsOf).Name(name + "rows")
 					api.Post("/_records/{resource}", p.storeIn).Name(name + "records.store")
 					api.Get("/_records/{resource}/{key}", p.recordOf).Name(name + "records.show")
+					api.Get("/_infolist/{resource}/{key}", p.infolistOf).Name(name + "infolist")
 					api.Patch("/_records/{resource}/{key}", p.updateIn).Name(name + "records.update")
 					api.Delete("/_records/{resource}/{key}", p.destroyIn).Name(name + "records.destroy")
 					api.Post("/_action/{resource}/{action}", p.actionOn).Name(name + "action")

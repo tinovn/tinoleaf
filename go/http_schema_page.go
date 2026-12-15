@@ -49,6 +49,11 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 		}
 		if len(segments) == 1 {
 			table := m.table.schema
+			headerActions, err := res.listHeaderActions(r, user)
+			if err != nil {
+				return web.Fail(err)
+			}
+			table.HeaderActions = headerActions
 			page.Page = schema.PageMeta{Kind: schema.PageKindList, Title: m.pluralLabel, Resource: m.schemaMeta(), Can: schema.Can{
 				Create: canCreate && m.form != nil && m.creates,
 				Update: slices.Contains(table.Actions, schema.RowAction{Type: schema.RowActionEdit}),
@@ -65,12 +70,32 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 				Resource: m.schemaMeta(), Can: schema.Can{Create: true}}
 			page.Form = &form
 		}
+	case len(segments) == 2:
+		// {slug}/{key}: the view page, only for a resource that declares an infolist.
+		res := p.findResource(segments[0])
+		if res == nil {
+			return web.Fail(errNotFound)
+		}
+		m := res.meta()
+		infolist := m.infolistSchema()
+		if infolist == nil {
+			return web.Fail(errNotFound)
+		}
+		can, title, actions, err := res.viewable(r, user, segments[1])
+		if err != nil {
+			return web.Fail(err)
+		}
+		page.Page = schema.PageMeta{Kind: schema.PageKindView, Title: title, Resource: m.schemaMeta(),
+			RecordKey: segments[1], Can: schema.Can{Update: can.Update && m.updates, Delete: can.Delete}}
+		page.Infolist = infolist
+		// The page-header custom actions the user may run on this record, as on the edit page.
+		page.Actions = actions
 	case len(segments) == 3 && segments[2] == "edit":
 		res := p.findResource(segments[0])
 		if res == nil {
 			return web.Fail(errNotFound)
 		}
-		can, title, err := res.viewable(r, user, segments[1])
+		can, title, pageActions, err := res.viewable(r, user, segments[1])
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -82,6 +107,7 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 		page.Page = schema.PageMeta{Kind: schema.PageKindEdit, Title: title, Resource: m.schemaMeta(),
 			RecordKey: segments[1], Can: schema.Can{Update: can.Update && m.updates, Delete: can.Delete}}
 		page.Form = &form
+		page.Actions = pageActions
 	default:
 		return web.Fail(errNotFound)
 	}
@@ -179,6 +205,12 @@ func (p *Panel[U]) recordOf(r *web.Request) *web.Response {
 	})
 }
 
+func (p *Panel[U]) infolistOf(r *web.Request) *web.Response {
+	return p.withResource(r, func(res resourceRuntime[U], user *U) *web.Response {
+		return res.infolistRecord(r, p, user, r.PathValue("key"))
+	})
+}
+
 func (p *Panel[U]) updateIn(r *web.Request) *web.Response {
 	return p.withResource(r, func(res resourceRuntime[U], user *U) *web.Response {
 		return res.update(r, p, user, r.PathValue("key"))
@@ -194,8 +226,8 @@ func (p *Panel[U]) destroyIn(r *web.Request) *web.Response {
 // actionOn answers POST {path}/_action/{resource}/{action}: only bulk_delete in 0.1.0.
 func (p *Panel[U]) actionOn(r *web.Request) *web.Response {
 	return p.withResource(r, func(res resourceRuntime[U], user *U) *web.Response {
-		if r.PathValue("action") != "bulk_delete" {
-			return web.Fail(errNotFound)
+		if name := r.PathValue("action"); name != "bulk_delete" {
+			return res.customAction(r, p, user, name)
 		}
 		return res.bulkDelete(r, p, user)
 	})

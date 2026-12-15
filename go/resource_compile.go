@@ -21,16 +21,23 @@ type resourceRuntime[U auth.Authenticatable] interface {
 	// badge is the menu number, nil for none.
 	badge(ctx context.Context, user *U) (*int64, error)
 	// viewable checks a record the user may view (CanViewAny, then Query, then CanView) and returns
-	// what the user may do with it and its title.
-	viewable(ctx context.Context, user *U, key string) (schema.RowCan, string, error)
+	// what the user may do with it, its title, and the edit/view page header actions allowed for it.
+	viewable(ctx context.Context, user *U, key string) (schema.RowCan, string, []schema.CustomAction, error)
+	// listHeaderActions returns the list-page header actions that user is allowed to run.
+	listHeaderActions(ctx context.Context, user *U) ([]schema.CustomAction, error)
 	// titles reads the title column of the records with keys, through Query(user).
 	titles(ctx context.Context, user *U, title column, keys []string) (map[string]schema.Scalar, error)
 	rows(r *web.Request, p *Panel[U], user *U) *web.Response
 	record(r *web.Request, p *Panel[U], user *U, key string) *web.Response
+	// infolistRecord answers GET _infolist: the declared entries of a record the user may view; 404 when
+	// the resource has no infolist.
+	infolistRecord(r *web.Request, p *Panel[U], user *U, key string) *web.Response
 	store(r *web.Request, p *Panel[U], user *U) *web.Response
 	update(r *web.Request, p *Panel[U], user *U, key string) *web.Response
 	destroy(r *web.Request, user *U, key string) *web.Response
 	bulkDelete(r *web.Request, p *Panel[U], user *U) *web.Response
+	// customAction answers POST _action/{resource}/{action} for a custom action of the resource.
+	customAction(r *web.Request, p *Panel[U], user *U, name string) *web.Response
 	options(r *web.Request, p *Panel[U], user *U, name string) *web.Response
 	choices(r *web.Request, user *U, title column, q string) ([]schema.Choice, error)
 }
@@ -40,9 +47,12 @@ type resourceMeta struct {
 	slug, label, pluralLabel string
 	icon                     schema.Icon
 	model                    modelInfo
+	userType                 reflect.Type
 	table                    *compiledTable
-	form                     *compiledForm // nil: no create or edit page
-	creates, updates         bool          // the resource has a Create, an Update
+	form                     *compiledForm     // nil: no create or edit page
+	infolist                 *compiledInfolist // nil: no view page
+	pageHeaderActions        []*compiledAction
+	creates, updates         bool // the resource has a Create, an Update
 }
 
 // compiledResource is a resource checked and resolved at Register.
@@ -82,7 +92,8 @@ func (r *Resource[M, U]) compile(p *Panel[U]) (resourceRuntime[U], error) {
 	}
 	c := &compiledResource[M, U]{def: r, m: resourceMeta{
 		slug: r.Slug, label: r.Label, pluralLabel: r.PluralLabel, icon: r.Icon, model: info,
-		creates: r.Create != nil, updates: r.Update != nil,
+		userType: reflect.TypeFor[U](),
+		creates:  r.Create != nil, updates: r.Update != nil,
 	}}
 	proto := new(M)
 	table := r.Table(proto)
@@ -91,6 +102,19 @@ func (r *Resource[M, U]) compile(p *Panel[U]) (resourceRuntime[U], error) {
 	}
 	if c.m.table, err = compileTable(table, resolver{proto: reflect.ValueOf(proto), where: where + " table"}); err != nil {
 		return nil, err
+	}
+	if len(r.HeaderActions) > 0 {
+		actionResolver := resolver{proto: reflect.ValueOf(proto), where: where + " header actions"}
+		for _, ha := range r.HeaderActions {
+			if ha == nil {
+				return nil, fmt.Errorf("%s: nil page header action", where)
+			}
+			ca, err := compileAction(ha.rowActionDef(), actionSlotPageHeader, actionResolver)
+			if err != nil {
+				return nil, err
+			}
+			c.m.pageHeaderActions = append(c.m.pageHeaderActions, ca)
+		}
 	}
 	if r.Form != nil {
 		form := r.Form(proto)
@@ -101,6 +125,15 @@ func (r *Resource[M, U]) compile(p *Panel[U]) (resourceRuntime[U], error) {
 			return nil, err
 		}
 		if err := checkRelationInputs(where, c.m.form.fields, r.Create, r.Update); err != nil {
+			return nil, err
+		}
+	}
+	if r.Infolist != nil {
+		infolist := r.Infolist(proto)
+		if infolist == nil {
+			return nil, fmt.Errorf("%s: Infolist returned nil", where)
+		}
+		if c.m.infolist, err = compileInfolist(infolist, resolver{proto: reflect.ValueOf(proto), where: where + " infolist"}); err != nil {
 			return nil, err
 		}
 	}
@@ -119,7 +152,7 @@ func checkRelationInputs[M, U any](where string, fields []compiledField, create 
 		inputs = append(inputs, reflect.TypeOf(update.newInput()).Elem())
 	}
 	for _, f := range fields {
-		if f.relation == nil {
+		if f.relation == nil || f.source.Field == "" {
 			continue
 		}
 		for _, in := range inputs {

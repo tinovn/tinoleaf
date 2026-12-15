@@ -2,11 +2,11 @@
 title: Fields
 navTitle: Fields
 groupTitle: Guides
-description: Reference all eight typed Rust form field builders, their model column value bounds, shared options, and scoped relationship selects.
+description: Reference all twelve typed Rust form field builders, their model column value bounds, shared options, and scoped relationship selects.
 order: 42
 ---
 
-Tinoleaf ships eight typed field builders in `tinoleaf::prelude::*`. Every builder accepts `Option<T>` columns wherever `T` is accepted.
+Tinoleaf ships twelve typed field builders in `tinoleaf::prelude::*`. Every builder accepts `Option<T>` columns wherever `T` is accepted.
 
 ## Field builders and value bounds {#field-builders}
 
@@ -17,6 +17,10 @@ Tinoleaf ships eight typed field builders in `tinoleaf::prelude::*`. Every build
 | `MoneyInput` | `IntegerValue` (`i64`, `i32`, `u64`…) | `.currency("VND")`, `.decimals(u8)`, `.min(i64)` (default `0`), `.max(i64)`, `.default(i64)` |
 | `NumberInput` | `NumberValue` (integers, `f32`, `f64`) | `.min(..)`, `.max(..)`, `.step(..)`, `.suffix(..)`, `.default(..)` |
 | `Select` | Any column `T` | `.options([(val, label)])`, `.relationship(Related::title)`, `.searchable()`, `.default(..)` |
+| `MultiSelect` | `StringListValue` (`Vec<String>`, `Json<Vec<String>>`) | `.options([(val, label)])`, `.relationship(Related::title)`, `.searchable()`, `.min_items(..)`, `.max_items(..)`, `.default(..)` |
+| `CheckboxList` | `StringListValue` (`Vec<String>`, `Json<Vec<String>>`) | `.options(..)`, `.options_with_description(..)`, `.columns(1..=3)`, `.bulk_toggleable()`, `.min_items(..)`, `.max_items(..)`, `.default(..)` |
+| `Radio` | Any column `T` | `.options(..)`, `.options_with_description(..)`, `.cards()`, `.default(..)` |
+| `TagsInput` | `StringListValue` (`Vec<String>`, `Json<Vec<String>>`) | `.suggestions(..)`, `.max_items(..)`, `.max_tag_length(..)`, `.default(..)` |
 | `Toggle` | `BoolValue` (`bool`) | `.default(bool)` |
 | `DatePicker` | `DateValue` (`civil::Date`) | Exchanges `YYYY-MM-DD` strings |
 | `DateTimePicker` | `DateTimeValue` (`Timestamp`) | Exchanges RFC 3339 timestamps in the panel's time zone |

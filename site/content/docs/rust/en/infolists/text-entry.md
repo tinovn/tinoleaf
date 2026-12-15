@@ -1,0 +1,93 @@
+---
+title: TextEntry
+navTitle: TextEntry
+groupTitle: Infolist entries
+description: Read-only text entry in Rust supporting monospace typography, copy button, muted empty placeholder, belongs_to relationship titles, and full-row span.
+order: 55.1
+---
+
+`TextEntry` displays any model column as escaped plain text (never raw HTML), with optional `.mono()` styling, a `.copyable()` button, a muted `.placeholder(..)` for empty or `null` values, and `.relationship(..)` title resolution through the target resource's scope.
+
+:::showcase entry-text
+
+## Usage {#usage}
+
+```rust check="InfolistSection,TextEntry,make,entry,label,mono,copyable,placeholder,relationship,column_span_full"
+InfolistSection::make("Order details")
+    .entry(TextEntry::make(Order::code).label("Order code").mono().copyable())
+    .entry(
+        TextEntry::make(Order::customer_id)
+            .label("Customer")
+            .relationship(Customer::name)
+            .placeholder("Walk-in customer"),
+    )
+    .entry(
+        TextEntry::make(Order::code)
+            .label("Note")
+            .placeholder("No note")
+            .column_span_full(),
+    )
+```
+
+## Options {#options}
+
+### `make` {#make}
+
+Create a text entry bound to a typed column of model `M`.
+
+```rust check="TextEntry,make"
+TextEntry::make(Order::code)
+```
+
+### `label` {#label}
+
+Set the display label shown beside or above the value. Defaults to a humanized form of the column name (`customer_id` → `Customer`).
+
+```rust check="TextEntry,make,label"
+TextEntry::make(Order::code).label("Order code")
+```
+
+### `mono` {#mono}
+
+Render the value in `JetBrains Mono`, suited for order codes, SKUs, and phone numbers.
+
+```rust check="TextEntry,make,mono"
+TextEntry::make(Order::code).mono()
+```
+
+### `copyable` {#copyable}
+
+Render an accessible copy button next to the displayed text.
+
+```rust check="TextEntry,make,copyable"
+TextEntry::make(Order::code).copyable()
+```
+
+### `placeholder` {#placeholder}
+
+Set muted fallback text when the value is `null` or an empty string (defaults to `—`).
+
+```rust check="TextEntry,make,placeholder"
+TextEntry::make(Customer::phone).placeholder("Not provided")
+```
+
+### `relationship` {#relationship}
+
+Resolve a foreign key to the target model's title column through `TargetResource::query(user)` and `can_view_any`. The emitted key uses dot notation (such as `customer.name`); when the user cannot list the target resource or the relation is missing, the value becomes `null` and shows `placeholder` or `—`.
+
+```rust check="TextEntry,make,relationship"
+TextEntry::make(Order::customer_id).relationship(Customer::name)
+```
+
+### `column_span_full` {#column-span-full}
+
+Stretch the entry across all columns inside a 2- or 3-column `InfolistSection`.
+
+```rust check="TextEntry,make,column_span_full"
+TextEntry::make(Customer::email).column_span_full()
+```
+
+:::cards
+- infolists | Infolists | Organize `InfolistSection` cards and `.aside()` layouts.
+- tables/text-column | TextColumn | Matching text column for resource list tables.
+:::

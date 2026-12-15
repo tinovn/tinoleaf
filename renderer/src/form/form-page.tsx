@@ -8,7 +8,10 @@ import { useCallback, useEffect, useId, useMemo, useState, type FormEvent, type 
 import { Banner, Breadcrumbs, Button, Card, FormGrid, PageGrid, PageHeader, SaveBar, cx, useTinoLink } from "../tino-ui";
 import { isApiError } from "../api/errors";
 import { queryKeys, useApi } from "../api/queries";
+import { ActionDialog, actionIcon } from "../actions/action-dialog";
 import { ConfirmDelete, type DeleteTarget } from "../actions/confirm-delete";
+import { redirectHref } from "../actions/run-bulk-delete";
+import { actionButtonKind, actionRunKey, useCustomActionRunner } from "../actions/run-custom-action";
 import { retryAfterText, useLocale, useText, type Text } from "../i18n";
 import { FieldNode, type FieldContext, type FieldIds } from "../nodes/fields";
 import { UnsupportedNode } from "../nodes/unsupported-node";
@@ -34,6 +37,7 @@ function EditForm({ page, form, resource, recordKey }: { page: Page; form: Form;
   // The form starts only from a copy fetched after the page opened: a cached one may predate someone else's change,
   // which saving would then undo. Once drawn, a failed background refetch leaves the form (and the typing) alone.
   const [openedAt] = useState(() => Date.now());
+  const [actionRevision, setActionRevision] = useState(0);
   const record = useQuery({
     queryKey: queryKeys.record(resource.slug, recordKey),
     queryFn: () => api.record(resource.slug, recordKey),
@@ -51,7 +55,20 @@ function EditForm({ page, form, resource, recordKey }: { page: Page; form: Form;
       </>
     );
   }
-  return <FormBody key={recordKey} page={page} form={form} resource={resource} record={record.data} />;
+  return (
+    <FormBody
+      key={`${recordKey}:${actionRevision}`}
+      page={page}
+      form={form}
+      resource={resource}
+      record={record.data}
+      onActionCompleted={() => {
+        void record.refetch().then((next) => {
+          if (next.data) setActionRevision((n) => n + 1);
+        });
+      }}
+    />
+  );
 }
 
 function FormHeader({ page, actions }: { page: Page; actions?: ReactNode }) {
@@ -88,6 +105,9 @@ function isFullField(field: Field | UnknownNode): boolean {
     field.span === "full" ||
     field.type === "textarea" ||
     field.type === "toggle" ||
+    field.type === "checkbox_list" ||
+    field.type === "tags" ||
+    (field.type === "radio" && Boolean(field.cards)) ||
     (field.type === "text" && field.input === "url")
   );
 }
@@ -97,9 +117,10 @@ interface FormBodyProps {
   form: Form;
   resource: ResourceMeta;
   record?: RecordData;
+  onActionCompleted?: () => void;
 }
 
-function FormBody({ page, form, resource, record }: FormBodyProps) {
+function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyProps) {
   const t = useText();
   const api = useApi();
   const queryClient = useQueryClient();
@@ -125,9 +146,25 @@ function FormBody({ page, form, resource, record }: FormBodyProps) {
     (name: string) => {
       const ids = idsOf(name);
       const control = document.getElementById(ids.control);
-      if (control) control.focus();
-      // Controls without an id (switch): bring the error into view once it is drawn.
-      else requestAnimationFrame(() => document.getElementById(ids.error)?.scrollIntoView({ block: "center" }));
+      if (control) {
+        if (
+          control instanceof HTMLInputElement ||
+          control instanceof HTMLSelectElement ||
+          control instanceof HTMLTextAreaElement ||
+          control instanceof HTMLButtonElement
+        ) {
+          control.focus();
+        } else {
+          const focusable = control.querySelector<HTMLElement>(
+            'input:not([disabled]), button:not([disabled]), [tabindex="0"]',
+          );
+          if (focusable) focusable.focus();
+          else control.focus();
+        }
+      } else {
+        // Controls without an id (switch): bring the error into view once it is drawn.
+        requestAnimationFrame(() => document.getElementById(ids.error)?.scrollIntoView({ block: "center" }));
+      }
     },
     [idsOf],
   );
@@ -135,7 +172,10 @@ function FormBody({ page, form, resource, record }: FormBodyProps) {
   const state = useFormState(fields, initial, locale, focusField, Boolean(record));
   // Unsaved input keeps the page on a 401 (the banner then says to sign in again in another tab). It stays unsaved
   // while a save is on its way, until the server took it.
-  useEffect(() => (state.dirty ? api.holdPage() : undefined), [api, state.dirty]);
+  useEffect(() => {
+    if (!state.dirty) return;
+    return api.holdPage();
+  }, [api, state.dirty]);
   const ctx: FieldContext = {
     locale,
     timezone,
@@ -143,6 +183,7 @@ function FormBody({ page, form, resource, record }: FormBodyProps) {
     resource: resource.slug,
     recordKey: record?.key,
     labels: record?.labels ?? {},
+    multiLabels: record?.multi_labels ?? {},
   };
 
   const listHref = pageHref(path, resource.slug);
@@ -166,6 +207,13 @@ function FormBody({ page, form, resource, record }: FormBodyProps) {
   };
 
   const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
+  const custom = useCustomActionRunner({
+    resource: resource.slug,
+    panelPath: path,
+    onCompleted: (_target, result) => {
+      if (!redirectHref(path, result.redirect)) onActionCompleted?.();
+    },
+  });
   const canDelete = Boolean(record && page.page.can.delete && record.can.delete);
   const deleteButton = canDelete ? (
     <Button
@@ -176,6 +224,32 @@ function FormBody({ page, form, resource, record }: FormBodyProps) {
       {t.delete}
     </Button>
   ) : undefined;
+  const customActions = record ? (page.actions ?? []) : [];
+  const primaryAction = customActions.find((a) => a.color === "success");
+  const secondaryCustomActions = customActions.filter((a) => a !== primaryAction);
+  const renderCustomAction = (action: (typeof customActions)[number], allowPrimary: boolean) => {
+    if (!record) return null;
+    const target = { kind: "row" as const, key: record.key, name: page.page.title };
+    return (
+      <Button
+        key={action.name}
+        kind={actionButtonKind(action.color, "secondary", allowPrimary)}
+        icon={actionIcon(action.icon, "md")}
+        disabled={custom.runningKey === actionRunKey(action.name, target)}
+        onClick={() => custom.trigger(action, target)}
+      >
+        {action.label}
+      </Button>
+    );
+  };
+  const headerActions =
+    deleteButton || customActions.length > 0 ? (
+      <>
+        {deleteButton}
+        {secondaryCustomActions.map((a) => renderCustomAction(a, false))}
+        {primaryAction && renderCustomAction(primaryAction, true)}
+      </>
+    ) : undefined;
 
   const main = form.sections.filter((s) => !s.aside);
   const side = form.sections.filter((s) => s.aside);
@@ -261,7 +335,7 @@ function FormBody({ page, form, resource, record }: FormBodyProps) {
 
   return (
     <>
-      <FormHeader page={page} actions={deleteButton} />
+      <FormHeader page={page} actions={headerActions} />
       <form noValidate aria-label={page.page.title} onSubmit={(e) => void onSubmit(e)} className="space-y-4">
         {banner && (
           <Banner
@@ -313,6 +387,14 @@ function FormBody({ page, form, resource, record }: FormBodyProps) {
         target={deleting}
         onClose={() => setDeleting(null)}
         onDeleted={() => router.navigate(listHref, { replace: true })}
+      />
+      <ActionDialog
+        resource={resource.slug}
+        panelPath={path}
+        timezone={timezone}
+        state={custom.dialog}
+        onClose={custom.closeDialog}
+        onCompleted={custom.handleDialogCompleted}
       />
     </>
   );

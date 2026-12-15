@@ -66,6 +66,7 @@ impl Resource for CustomerResource {
                     .chips(),
             )
             .default_sort(Customer::name, SortDirection::Asc)
+            .action(ViewAction)
             .action(EditAction)
             .action(DeleteAction)
             .bulk_action(BulkDeleteAction)
@@ -77,10 +78,42 @@ impl Resource for CustomerResource {
             .field(TextInput::make(Customer::email).label("Email").email().required())
             .field(TextInput::make(Customer::phone).label("Điện thoại").tel())
             .field(
-                Select::make(Customer::tier)
-                    .label("Hạng")
-                    .options(tier_choices())
+                Radio::make(Customer::tier)
+                    .label("Hạng khách hàng")
+                    .options_with_description([
+                        ("regular", "Thường", "Tích điểm cơ bản 1%"),
+                        ("vip", "Thân thiết", "Ưu đãi sinh nhật và miễn phí giao gần"),
+                        ("new", "Mới", "Khách vừa đăng ký trong 30 ngày"),
+                    ])
+                    .cards()
                     .required(),
+            )
+    }
+
+    fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
+        let tier = TIERS.iter().fold(
+            BadgeEntry::make(Customer::tier).label("Hạng"),
+            |entry, (value, label, color)| entry.option(*value, *label, *color),
+        );
+        infolist
+            .columns(2)
+            .section(
+                InfolistSection::make("Hồ sơ khách hàng")
+                    .columns(2)
+                    .entry(TextEntry::make(Customer::name).label("Tên"))
+                    .entry(TextEntry::make(Customer::email).label("Email").copyable())
+                    .entry(
+                        TextEntry::make(Customer::phone)
+                            .label("Điện thoại")
+                            .mono()
+                            .placeholder("Chưa có"),
+                    )
+                    .entry(tier),
+            )
+            .section(
+                InfolistSection::make("Thời gian")
+                    .aside()
+                    .entry(DateEntry::make(Customer::created_at).label("Ngày tạo")),
             )
     }
 

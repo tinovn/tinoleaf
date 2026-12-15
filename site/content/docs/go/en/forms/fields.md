@@ -2,11 +2,11 @@
 title: Fields
 navTitle: Fields
 groupTitle: Guides
-description: Reference all eight typed Go form field builders, their generic value constraints, shared options, and scoped relationship selects.
+description: Reference all twelve typed Go form field builders, their generic value constraints, shared options, and scoped relationship selects.
 order: 42
 ---
 
-Tinoleaf for Go provides eight generic field constructors. Nullable pointer fields (`*string`, `*int64`, `*bool`, `*date.Date`, `*time.Time`) satisfy the same generic constraints as value fields.
+Tinoleaf for Go provides twelve generic field constructors. Nullable pointer fields (`*string`, `*int64`, `*bool`, `*date.Date`, `*time.Time`, `*[]string`, `*db.JSON[[]string]`) satisfy the same generic constraints as value fields.
 
 ## Field constructors and generic bounds {#field-builders}
 
@@ -17,6 +17,10 @@ Tinoleaf for Go provides eight generic field constructors. Nullable pointer fiel
 | `NewMoneyInput(&p.Price)` | `IntegerValue` (Go integers & pointers) | `.Currency("VND")`, `.Decimals(uint8)`, `.Min(int64)` (default `0`), `.Max(int64)`, `.Default(int64)` |
 | `NewNumberInput(&p.Stock)` | `NumberValue` (integers, `float32`, `float64`) | `.Min(..)`, `.Max(..)`, `.Step(..)`, `.Suffix(..)`, `.Default(..)` |
 | `NewSelect(&p.CategoryID)` | Any field `*T` | `.Option(val, label)`, `.Relationship(func(*R) *V)`, `.Searchable()`, `.Default(string)` |
+| `NewMultiSelect(&p.Allergens)` | `StringListValue` (`[]string`, `db.JSON[[]string]`) | `.Option(..)`, `.Options(..)`, `.Relationship(..)`, `.Searchable()`, `.MinItems(..)`, `.MaxItems(..)`, `.Default(..)` |
+| `NewCheckboxList(&p.Channels)` | `StringListValue` (`[]string`, `db.JSON[[]string]`) | `.Option(..)`, `.OptionWithDescription(..)`, `.Columns(1..=3)`, `.BulkToggleable()`, `.MinItems(..)`, `.MaxItems(..)`, `.Default(..)` |
+| `NewRadio(&c.Tier)` | Any field `*T` | `.Option(..)`, `.OptionWithDescription(..)`, `.Cards()`, `.Default(string)` |
+| `NewTagsInput(&p.Options)` | `StringListValue` (`[]string`, `db.JSON[[]string]`) | `.Suggestions(..)`, `.MaxItems(..)`, `.MaxTagLength(..)`, `.Default(..)` |
 | `NewToggle(&p.IsVisible)` | `BoolValue` (`bool`, `*bool`) | `.Default(bool)` |
 | `NewDatePicker(&o.DueOn)` | `DateValue` (`date.Date`, `*date.Date`) | Exchanges `YYYY-MM-DD` strings |
 | `NewDateTimePicker(&o.PlacedAt)` | `DateTimeValue` (`time.Time`, `*time.Time`) | Exchanges RFC 3339 timestamps in the panel's time zone |

@@ -16,9 +16,18 @@ type MoneyInput struct {
 // their smallest unit). It defaults to currency "VND", omits decimals (0 for VND), and sets min to 0.
 // It panics when field is nil.
 func NewMoneyInput[T IntegerValue](field *T) *MoneyInput {
+	return buildMoneyInput(newFieldBase(field))
+}
+
+// NewInputMoney returns an untyped money field for a custom action dialog.
+func NewInputMoney(name, label string) *MoneyInput {
+	return buildMoneyInput(newInputFieldBase(name, label))
+}
+
+func buildMoneyInput(base fieldBase) *MoneyInput {
 	zero := int64(0)
 	f := &MoneyInput{
-		fieldBase: newFieldBase(field),
+		fieldBase: base,
 		currency:  "VND",
 		min:       &zero,
 	}

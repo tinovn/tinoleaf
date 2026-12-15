@@ -30,6 +30,8 @@ type Resource[M any, U auth.Authenticatable] struct {
 	Table func(p *M) *Table
 	// Form declares the create and edit pages; p as in Table.
 	Form func(p *M) *Form
+	// Infolist declares the read-only record view page; p as in Table. Nil: no view page.
+	Infolist func(p *M) *Infolist
 
 	// Query returns the records user may see. Required.
 	Query func(ctx context.Context, user *U) *model.Builder[M]
@@ -52,6 +54,9 @@ type Resource[M any, U auth.Authenticatable] struct {
 	Update Updater[M, U]
 	// Delete removes a record; nil deletes it with model.Delete (hooks and events run).
 	Delete func(ctx context.Context, user *U, record *M) error
+
+	// HeaderActions declares custom single-record actions shown in the header of view and edit pages.
+	HeaderActions []RecordAction[M, U]
 
 	// NavigationBadge returns a number shown beside the menu item, such as orders waiting; nil for none.
 	NavigationBadge func(ctx context.Context, user *U) (int64, error)

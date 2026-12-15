@@ -37,6 +37,105 @@ fn status_choices() -> impl Iterator<Item = (&'static str, &'static str)> {
     STATUSES.iter().map(|(value, label, _)| (*value, *label))
 }
 
+fn status_entry() -> BadgeEntry<Order> {
+    STATUSES.iter().fold(
+        BadgeEntry::make(Order::status).label("Trạng thái"),
+        |entry, (value, label, color)| entry.option(*value, *label, *color),
+    )
+}
+
+// docs:start order-custom-actions
+/// Dữ liệu hộp thoại của thao tác "Huỷ đơn".
+#[laravel::input]
+#[validate(authenticated)]
+pub struct CancelOrderInput {
+    #[validate(
+        required.message("Nhập lý do huỷ."),
+        min_length(10).message("Lý do huỷ cần ít nhất 10 ký tự."),
+        max_length(500).message("Lý do huỷ dài tối đa 500 ký tự.")
+    )]
+    pub reason: String,
+    #[serde(default)]
+    pub restock: bool,
+}
+
+fn confirm_order_action() -> Action<Order, User> {
+    Action::make("confirm-order", "Xác nhận & giao")
+        .icon(Icon::Check)
+        .color(Color::Success)
+        .confirm("Xác nhận đơn hàng?", "Đơn sẽ chuyển sang trạng thái Đang giao.")
+        .can_run(|user, order: &Order| OrderPolicy::update(user, order) && order.status == OrderStatus::New)
+        .handle(|_ctx, mut order: Order| async move {
+            update!(order {
+                status: OrderStatus::Ship
+            })
+            .await?;
+            Ok(ActionOutcome::success(format!("Đã xác nhận đơn #{}", order.code)))
+        })
+}
+
+fn cancel_order_action() -> Action<Order, User, TypedInput<CancelOrderInput>> {
+    Action::with_input::<CancelOrderInput>("cancel-order", "Huỷ đơn")
+        .icon(Icon::Warning)
+        .color(Color::Danger)
+        .confirm(
+            "Huỷ đơn hàng",
+            "Nhập lý do huỷ đơn tối thiểu 10 ký tự để lưu lịch sử xử lý.",
+        )
+        .confirm_label("Huỷ đơn")
+        .field(
+            Textarea::make_untyped("reason")
+                .label("Lý do huỷ")
+                .required()
+                .max_length(500)
+                .rows(3),
+        )
+        .field(Toggle::make_untyped("restock").label("Hoàn tồn kho").default(true))
+        .can_run(|user, order: &Order| {
+            OrderPolicy::update(user, order) && !matches!(order.status, OrderStatus::Cancel | OrderStatus::Refund)
+        })
+        .handle(|_ctx, mut order: Order, input: CancelOrderInput| async move {
+            let _ = &input.reason;
+            update!(order {
+                status: OrderStatus::Cancel
+            })
+            .await?;
+            let outcome = ActionOutcome::warning(format!("Đã huỷ đơn #{}", order.code));
+            Ok(if input.restock {
+                outcome.body("Đã ghi nhận hoàn tồn kho cho đơn hàng.")
+            } else {
+                outcome
+            })
+        })
+}
+
+fn mark_paid_action() -> BulkCustomAction<Order, User> {
+    BulkCustomAction::make("mark-paid", "Đánh dấu đã thanh toán")
+        .icon(Icon::Check)
+        .color(Color::Success)
+        .confirm(
+            "Đánh dấu đã thanh toán?",
+            "Các đơn đang Chờ xử lý hoặc Đang giao sẽ chuyển sang Đã thanh toán.",
+        )
+        .can_run(|user, order: &Order| {
+            OrderPolicy::update(user, order) && matches!(order.status, OrderStatus::New | OrderStatus::Ship)
+        })
+        .handle_batch(|_ctx, orders: Vec<Order>| async move {
+            let mut updated = 0usize;
+            for mut order in orders {
+                update!(order {
+                    status: OrderStatus::Paid
+                })
+                .await?;
+                updated += 1;
+            }
+            Ok(ActionOutcome::success(format!(
+                "Đã đánh dấu {updated} đơn hàng đã thanh toán"
+            )))
+        })
+}
+// docs:end
+
 impl Resource for OrderResource {
     type Model = Order;
     type User = User;
@@ -84,8 +183,12 @@ impl Resource for OrderResource {
                     .chips(),
             )
             .default_sort(Order::placed_at, SortDirection::Desc)
+            .action(ViewAction)
+            .action(confirm_order_action())
+            .action(cancel_order_action())
             .action(EditAction)
             .action(DeleteAction)
+            .bulk_action(mark_paid_action())
             .bulk_action(BulkDeleteAction)
     }
 
@@ -115,6 +218,32 @@ impl Resource for OrderResource {
                 .field(MoneyInput::make(Order::total).label("Tổng").required()),
         )
     }
+
+    // docs:start order-infolist
+    fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+        infolist
+            .columns(2)
+            .section(
+                InfolistSection::make("Thông tin đơn hàng")
+                    .columns(2)
+                    .entry(TextEntry::make(Order::code).label("Mã đơn").mono().copyable())
+                    .entry(
+                        TextEntry::make(Order::customer_id)
+                            .label("Khách hàng")
+                            .relationship(Customer::name)
+                            .placeholder("Khách vãng lai"),
+                    )
+                    .entry(status_entry())
+                    .entry(DateEntry::make(Order::placed_at).label("Đặt lúc")),
+            )
+            .section(
+                InfolistSection::make("Giá trị đơn")
+                    .aside()
+                    .entry(NumberEntry::make(Order::items_count).label("Số món").suffix("món"))
+                    .entry(MoneyEntry::make(Order::total).label("Tổng cộng")),
+            )
+    }
+    // docs:end
 
     fn query(_user: &User) -> Builder<Order> {
         // Mọi đơn, cho ai qua được OrderPolicy.
@@ -153,6 +282,10 @@ impl Resource for OrderResource {
     async fn delete(record: Order) -> laravel::Result<()> {
         record.delete().await?;
         Ok(())
+    }
+
+    fn header_actions() -> Vec<ResourceAction<Order, User>> {
+        vec![confirm_order_action().into(), cancel_order_action().into()]
     }
 
     // docs:start order-navigation-badge

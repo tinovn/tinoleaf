@@ -2,17 +2,20 @@
 title: Action
 navTitle: Tổng quan
 sectionTitle: Action
-description: Gắn các thao tác EditAction, DeleteAction và BulkDeleteAction chạy trong transaction, luôn kiểm quyền trên máy chủ cho bảng Go.
+description: Gắn các thao tác có sẵn (EditAction, DeleteAction, BulkDeleteAction) và thao tác tự định nghĩa (NewAction, NewHeaderAction, NewBulkAction) luôn kiểm quyền trên máy chủ cho Go.
 order: 60
 ---
 
-Bản `go/v0.1.0` tích hợp sẵn ba thao tác trên bảng—`.EditAction()`, `.DeleteAction()` và `.BulkDeleteAction()`—mỗi thao tác đều kiểm tra theo từng bản ghi qua hàm `auth.Ability` của resource và được máy chủ xác minh lại trước khi thực thi.
+Tinoleaf hỗ trợ ba thao tác tích hợp sẵn (`.EditAction()`, `.DeleteAction()`, `.BulkDeleteAction()`) cùng hệ thống thao tác tự định nghĩa (`NewAction`, `NewHeaderAction`, `NewBulkAction` và các biến thể `WithInput`) cho nút trên từng dòng, đầu trang danh sách/sửa và thanh chọn nhiều dòng. Mọi thao tác đều bắt buộc khai báo quyền `CanRun` trả về `auth.Ability` và được kiểm lại trên máy chủ trước khi thực thi.
 
-| Phương thức trên `*Table` | Vị trí hiển thị | Hàm quyền được hỏi |
+| Cách đăng ký | Vị trí hiển thị | Hàm quyền được hỏi |
 | --- | --- | --- |
-| `.EditAction()` | Trên từng dòng | `Resource.CanUpdate(record)` |
-| `.DeleteAction()` | Trên từng dòng (có hộp thoại xác nhận) | `Resource.CanDelete(record)` |
-| `.BulkDeleteAction()` | Thanh chọn nhiều dòng (có hộp thoại xác nhận) | `Resource.CanDelete(record)` từng bản ghi |
+| `Table.EditAction()` | Trên từng dòng | `Resource.CanUpdate(record)` |
+| `Table.DeleteAction()` | Trên từng dòng (có hộp thoại xác nhận) | `Resource.CanDelete(record)` |
+| `Table.BulkDeleteAction()` | Thanh chọn nhiều dòng (có hộp thoại xác nhận) | `Resource.CanDelete(record)` từng bản ghi |
+| `Table.Action(...)` / `Resource.HeaderActions` | Thực đơn dòng và/hoặc đầu trang sửa | `CanRun(record)` bắt buộc |
+| `Table.HeaderAction(...)` | Đầu trang danh sách | `CanRun(ability)` bắt buộc |
+| `Table.BulkAction(...)` | Thanh chọn nhiều dòng | `CanRun(record)` từng bản ghi |
 
 :::preview modal
 
@@ -22,7 +25,7 @@ Bản `go/v0.1.0` tích hợp sẵn ba thao tác trên bảng—`.EditAction()`,
 
 ## Ẩn hiện theo dòng và kiểm tra lại trên máy chủ {#quyen-tung-dong}
 
-Mỗi dòng trả về từ `GET {path}/_rows/{resource}` đều kèm `_can: { view, update, delete }`. Khi `CanUpdate` hoặc `CanDelete` từ chối một bản ghi, renderer ẩn nút tương ứng trên dòng đó, đồng thời `PATCH` / `DELETE` luôn chạy lại đúng hàm quyền đó trên máy chủ (`403`).
+Mỗi dòng trả về từ `GET {path}/_rows/{resource}` đều kèm `_can: { view, update, delete, actions }`. Khi `CanUpdate`, `CanDelete` hoặc `CanRun` của action dòng từ chối một bản ghi, renderer ẩn mục tương ứng trên dòng đó, đồng thời `PATCH`, `DELETE` và `POST {path}/_action/{resource}/{action}` luôn chạy lại đúng hàm quyền trên máy chủ (`403`) trước khi kiểm dữ liệu (`422`).
 
 ## Xoá hàng loạt trong một transaction {#xoa-hang-loat}
 
@@ -36,10 +39,8 @@ Mỗi dòng trả về từ `GET {path}/_rows/{resource}` đều kèm `_can: { v
 
 :::preview toast
 
-> [!NOTE]
-> Action tuỳ biến do lập trình viên tự định nghĩa (có hoặc không kèm hộp thoại form) nằm trong lộ trình sau bản `go/v0.1.0`.
-
 :::cards
-- resources/authorization | Phân quyền resource | Cấu hình `CanUpdate` và `CanDelete` cho từng bản ghi.
-- project/roadmap | Lộ trình | Xem kế hoạch bổ sung action tuỳ chỉnh và xuất CSV.
+- actions/custom-actions | Thao tác tự định nghĩa | Khai báo `NewAction`, `NewHeaderAction`, `NewBulkAction` với `CanRun` bắt buộc.
+- actions/modals-and-forms | Hộp thoại xác nhận và biểu mẫu | Hộp xác nhận thường, gõ tên, bắt buộc lý do và biểu mẫu `WithInput`.
+- resources/authorization | Phân quyền resource | Cấu hình `CanUpdate`, `CanDelete` và phạm vi `Query`.
 :::

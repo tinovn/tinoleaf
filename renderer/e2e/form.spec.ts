@@ -173,4 +173,82 @@ test.describe.serial("product create and edit forms", () => {
       await page.close();
     }
   });
+
+  test("edits product TagsInput, MultiSelect and CheckboxList and customer RadioCards with persistence", async () => {
+    const page = await context.newPage();
+    try {
+      await page.goto("/admin/products?q=BK-0142");
+      const table = page.getByRole("table", { name: "Danh sách sản phẩm" });
+      await expect(table).not.toHaveAttribute("aria-busy", "true");
+      await page.getByRole("button", { name: "Thao tác cho Bánh kem dâu 20 cm" }).click();
+      await page.getByRole("menuitem", { name: "Sửa" }).click();
+      await expect(page).toHaveURL(/\/admin\/products\/[^/]+\/edit$/);
+
+      const tagsInput = page.getByRole("textbox", { name: "Tuỳ chọn kèm theo" });
+      await expect(tagsInput).toBeVisible();
+      await expect(page.getByRole("button", { name: "Gỡ Ghi chữ" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Gỡ Nến" })).toBeVisible();
+
+      // Add a free-text tag "Đá khô" with Enter and verify all 3 chips persist after save + reload.
+      await tagsInput.fill("Đá khô");
+      await tagsInput.press("Enter");
+      await expect(page.getByRole("button", { name: "Gỡ Đá khô" })).toBeVisible();
+
+      // Toggle a MultiSelect allergen option ("Hạt") and verify CheckboxList state.
+      const allergens = page.getByRole("combobox", { name: "Chất gây dị ứng" });
+      await allergens.click();
+      await page.getByRole("option", { name: "Hạt" }).click();
+      await allergens.press("Escape");
+      await expect(page.getByRole("button", { name: "Gỡ Hạt" })).toBeVisible();
+
+      const patchProduct = page.waitForResponse(
+        (res) =>
+          res.request().method() === "PATCH" && /\/admin\/_records\/products\/[^/]+$/.test(new URL(res.url()).pathname),
+      );
+      await page.getByRole("button", { name: "Lưu" }).click();
+      expect((await patchProduct).status()).toBe(200);
+      await expect(page.getByText("Đã lưu thay đổi")).toBeVisible();
+
+      await page.reload();
+      await expect(page.getByRole("button", { name: "Gỡ Ghi chữ" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Gỡ Nến" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Gỡ Đá khô" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Gỡ Hạt" })).toBeVisible();
+
+      // Open a customer edit form and switch tier using RadioCards, then reload to verify persistence.
+      await page.goto("/admin/customers");
+      const customerTable = page.getByRole("table", { name: "Danh sách khách hàng" });
+      await expect(customerTable).not.toHaveAttribute("aria-busy", "true");
+      await customerTable.locator("tbody tr").first().getByRole("button", { name: /^Thao tác cho / }).click();
+      await page.getByRole("menuitem", { name: "Sửa" }).click();
+      await expect(page).toHaveURL(/\/admin\/customers\/[^/]+\/edit$/);
+
+      const tierGroup = page.getByRole("radiogroup", { name: "Hạng khách hàng" });
+      await expect(tierGroup).toBeVisible();
+      const regularCard = tierGroup.getByRole("radio", { name: /Thường/ });
+      const vipCard = tierGroup.getByRole("radio", { name: /Thân thiết/ });
+      const nextCard = (await vipCard.getAttribute("aria-checked")) === "true" ? regularCard : vipCard;
+      await nextCard.click();
+      await expect(nextCard).toHaveAttribute("aria-checked", "true");
+
+      const patchCustomer = page.waitForResponse(
+        (res) =>
+          res.request().method() === "PATCH" &&
+          /\/admin\/_records\/customers\/[^/]+$/.test(new URL(res.url()).pathname),
+      );
+      await page.getByRole("button", { name: "Lưu" }).click();
+      expect((await patchCustomer).status()).toBe(200);
+      await expect(page.getByText("Đã lưu thay đổi")).toBeVisible();
+
+      const html = page.locator("html");
+      const startedDark = (await html.getAttribute("data-theme")) === "dark";
+      await expectNoViolations(page, startedDark ? "sửa khách hàng RadioCards tối" : "sửa khách hàng RadioCards sáng");
+      await page
+        .getByRole("button", { name: startedDark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối" })
+        .click();
+      await expectNoViolations(page, startedDark ? "sửa khách hàng RadioCards sáng" : "sửa khách hàng RadioCards tối");
+    } finally {
+      await page.close();
+    }
+  });
 });

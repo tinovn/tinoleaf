@@ -14,6 +14,10 @@ export type DocShowcaseKind =
   | "field-money"
   | "field-date"
   | "field-datetime"
+  | "field-multi-select"
+  | "field-checkbox-list"
+  | "field-radio"
+  | "field-tags"
   | "layout-section"
   | "column-text"
   | "column-number"
@@ -23,13 +27,20 @@ export type DocShowcaseKind =
   | "column-date"
   | "filter-select"
   | "filter-ternary"
+  | "entry-text"
+  | "entry-number"
+  | "entry-money"
+  | "entry-badge"
+  | "entry-boolean"
+  | "entry-date"
   | "action-edit"
   | "action-delete"
   | "action-bulk-delete"
+  | "action-custom"
   | "widget-stats"
   | "widget-table";
 
-export type DocGalleryScope = "all" | "forms" | "tables" | "actions" | "widgets";
+export type DocGalleryScope = "all" | "forms" | "tables" | "infolists" | "actions" | "widgets";
 
 export interface DocHeading {
   id: string;

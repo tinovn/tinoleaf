@@ -4,8 +4,8 @@ import { render, type RenderResult } from "@testing-library/react";
 import { useState, type ComponentType, type ReactNode } from "react";
 import { vi, type Mock } from "vitest";
 import { vi as viText } from "../../i18n/vi";
-import type { Field, Scalar } from "../../schema";
-import type { FieldContext, FieldIds, FieldProps } from "./field-props";
+import type { Field } from "../../schema";
+import type { FieldContext, FieldIds, FieldProps, ValueOfField } from "./field-props";
 
 export const defaultCtx: FieldContext = {
   locale: "vi",
@@ -13,6 +13,7 @@ export const defaultCtx: FieldContext = {
   text: viText,
   resource: "products",
   labels: {},
+  multiLabels: {},
 };
 
 export const defaultIds: FieldIds = { control: "c", hint: "h", error: "e" };
@@ -20,8 +21,8 @@ export const defaultIds: FieldIds = { control: "c", hint: "h", error: "e" };
 interface HarnessProps<F extends Field> {
   Component: ComponentType<FieldProps<F>>;
   field: F;
-  initialValue: Scalar;
-  onChange: (value: Scalar) => void;
+  initialValue: ValueOfField<F>;
+  onChange: (value: ValueOfField<F>) => void;
   onBlur: () => void;
   error?: string;
   ids: FieldIds;
@@ -38,8 +39,8 @@ function StatefulField<F extends Field>({
   ids,
   ctx,
 }: HarnessProps<F>) {
-  const [value, setValue] = useState<Scalar>(initialValue);
-  const [seen, setSeen] = useState<Scalar>(initialValue);
+  const [value, setValue] = useState<ValueOfField<F>>(initialValue);
+  const [seen, setSeen] = useState<ValueOfField<F>>(initialValue);
   if (initialValue !== seen) {
     setSeen(initialValue);
     setValue(initialValue);
@@ -62,23 +63,29 @@ function StatefulField<F extends Field>({
 
 export interface RenderFieldOptions<F extends Field> {
   field: F;
-  value?: Scalar;
+  value?: ValueOfField<F>;
   error?: string;
   ctx?: Partial<FieldContext>;
   wrapper?: ComponentType<{ children: ReactNode }>;
 }
 
 export interface RenderFieldResult<F extends Field> extends RenderResult {
-  onChange: Mock<(value: Scalar) => void>;
+  onChange: Mock<(value: ValueOfField<F>) => void>;
   onBlur: Mock<() => void>;
   update: (next: Partial<RenderFieldOptions<F>>) => void;
+}
+
+function emptyValue<F extends Field>(field: F): ValueOfField<F> {
+  const empty =
+    field.type === "multi_select" || field.type === "checkbox_list" || field.type === "tags" ? [] : null;
+  return empty as ValueOfField<F>;
 }
 
 export function renderField<F extends Field>(
   Component: ComponentType<FieldProps<F>>,
   options: RenderFieldOptions<F>,
 ): RenderFieldResult<F> {
-  const onChange = vi.fn<(value: Scalar) => void>();
+  const onChange = vi.fn<(value: ValueOfField<F>) => void>();
   const onBlur = vi.fn<() => void>();
   let current = { ...options };
 
@@ -86,7 +93,7 @@ export function renderField<F extends Field>(
     <StatefulField
       Component={Component}
       field={opts.field}
-      initialValue={opts.value ?? null}
+      initialValue={opts.value ?? emptyValue(opts.field)}
       onChange={onChange}
       onBlur={onBlur}
       error={opts.error}

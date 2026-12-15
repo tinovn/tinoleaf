@@ -98,6 +98,29 @@ export const vi = {
   langGroup: "Ngôn ngữ",
   langVi: "Tiếng Việt",
   langEn: "English",
+  // Trang xem chi tiết (Infolist)
+  view: "Xem",
+  viewEmptyTitle: "Không có mục hiển thị",
+  viewEmptyText: "Tài nguyên này chưa khai báo mục nào cho trang xem chi tiết.",
+  // Thao tác tự định nghĩa
+  actionConfirm: "Xác nhận",
+  actionFailed: "Chưa thực hiện được thao tác",
+  actionForbidden: "Tài khoản của bạn không được thực hiện thao tác này.",
+  actionInvalid: "Chưa thực hiện được. Sửa các ô được đánh dấu rồi thử lại.",
+  actionReasonTooShort: (min: string) => `Lý do phải có ít nhất ${min} ký tự.`,
+  actionReasonTooLong: (max: string) => `Lý do tối đa ${max} ký tự.`,
+  actionSessionEndedText: "Những gì bạn nhập vẫn còn ở đây. Đăng nhập lại ở tab mới rồi thử lại.",
+  // Trường chọn nhiều và thẻ
+  ruleMinItems: (min: string) => `Chọn ít nhất ${min} mục.`,
+  ruleMaxItems: (max: string) => `Chọn tối đa ${max} mục.`,
+  ruleMaxTagLength: (max: string) => `Mỗi thẻ tối đa ${max} ký tự.`,
+  selectAll: "Chọn tất cả",
+  deselectAll: "Bỏ chọn tất cả",
+  multiSelectPlaceholder: "Chọn nhiều mục",
+  multiSelectSearchPlaceholder: "Tìm lựa chọn",
+  tagsPlaceholder: "Nhập thẻ rồi nhấn Enter",
+  removeItem: (label: string) => `Gỡ ${label}`,
+  noOptionsFound: "Không tìm thấy lựa chọn phù hợp",
 };
 
 export type Text = typeof vi;

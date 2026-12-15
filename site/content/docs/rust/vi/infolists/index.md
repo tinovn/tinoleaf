@@ -1,0 +1,71 @@
+---
+title: Infolist
+navTitle: Tổng quan
+sectionTitle: Infolist
+description: Khai báo bố cục xem chi tiết chỉ đọc bằng Infolist, InfolistSection, cột phụ aside và sáu loại Entry có kiểm kiểu trong Rust.
+order: 55
+---
+
+`Resource::infolist` dựng một `Infolist<Self::Model>` mô tả các thẻ thông tin và mục hiển thị chỉ đọc trên trang xem bản ghi `{path}/{slug}/{key}`. Tương tự `Table` và `Form`, mọi mục đều gắn trực tiếp với cột có kiểm kiểu của model nên sai tên cột hoặc sai kiểu dữ liệu bị chặn ngay khi chạy `cargo build`.
+
+{{snippet:order-infolist}}
+
+## Thư viện component Infolist {#thu-vien-component}
+
+:::gallery infolists
+
+## Các phương thức trên `Infolist` {#phuong-thuc-infolist}
+
+| Phương thức | Công dụng |
+| --- | --- |
+| `Infolist::new()` | Khởi tạo infolist trống một cột |
+| `.columns(u8)` | Số cột mục mặc định trong mỗi section chính (`1`, `2` hoặc `3`; mặc định `1`) |
+| `.section(InfolistSection)` | Thêm một thẻ nhóm mục (`InfolistSection::make("...")` hoặc `InfolistSection::untitled()`) |
+| `.entry(..)` | Thêm nhanh mục vào cuối section không tiêu đề gần nhất (hoặc tạo section không tiêu đề mới) |
+| `.is_empty()` | Trả về `true` khi infolist chưa khai báo mục nào |
+
+## Tổ chức thẻ với `InfolistSection` {#infolist-section}
+
+`InfolistSection` gom các mục thành từng thẻ sạch theo mẫu trang chi tiết:
+
+- **Cột chính và cột phụ `.aside()`:** khi có cả section chính và ít nhất một section `.aside()`, giao diện tự chia hai cột chính/phụ (trên màn hình hẹp tự xếp dọc gọn gàng).
+- **Danh sách cặp nhãn/giá trị hoặc lưới 2–3 cột:** section `1` cột (và mặc định của `.aside()`) vẽ từng dòng nhãn–giá trị có đường kẻ phân cách; section `2` hoặc `3` cột vẽ lưới nhiều cột và tôn trọng `.column_span_full()` trên từng mục.
+
+```rust check="Infolist,InfolistSection,TextEntry,MoneyEntry,make,columns,section,description,aside,entry,label,mono,copyable,column_span_full"
+Infolist::new()
+    .columns(2)
+    .section(
+        InfolistSection::make("Thông tin đơn hàng")
+            .description("Dữ liệu chỉ đọc của đơn hàng.")
+            .entry(TextEntry::make(Order::code).label("Mã đơn").mono().copyable())
+            .entry(TextEntry::make(Order::code).label("Ghi chú").column_span_full()),
+    )
+    .section(
+        InfolistSection::make("Giá trị đơn")
+            .aside()
+            .entry(MoneyEntry::make(Order::total).label("Tổng tiền")),
+    )
+```
+
+| Phương thức trên `InfolistSection` | Công dụng |
+| --- | --- |
+| `InfolistSection::make(title)` | Tạo section có tiêu đề thẻ |
+| `InfolistSection::untitled()` | Tạo section không có tiêu đề |
+| `.description(text)` | Dòng mô tả phụ nằm dưới tiêu đề thẻ |
+| `.aside()` | Đưa thẻ sang cột phụ hẹp bên phải |
+| `.columns(u8)` | Ghi đè số cột (`1`, `2` hoặc `3`) riêng cho section này |
+| `.entry(..)` | Thêm một trong sáu loại `Entry` theo thứ tự khai báo |
+
+## Kiểm tra lúc khởi động (`Panel::check`) {#kiem-tra-khoi-dong}
+
+Khi khởi chạy panel, `Panel::check` kiểm tra tự động hai quy tắc cho infolist:
+
+1. Mọi `TextEntry::relationship(..)` phải trỏ tới một model đã đăng ký `Resource` trong cùng panel (nếu thiếu sẽ dừng boot với thông báo rõ tên resource và cột).
+2. Resource có `ViewAction` trong `Table` bắt buộc khai báo ít nhất một mục trong `Resource::infolist`; ngược lại ứng dụng dừng boot kèm hướng dẫn bổ sung `fn infolist`.
+
+:::cards
+- resources/view-page | Trang xem chi tiết | Đường dẫn `{path}/{slug}/{key}`, `ViewAction`, endpoint `_infolist` và kiểm quyền `can_view`.
+- infolists/text-entry | TextEntry | Mục văn bản hỗ trợ chữ đơn cách, nút sao chép, giữ chỗ và quan hệ `belongs_to`.
+- infolists/badge-entry | BadgeEntry | Mục nhãn trạng thái ánh xạ giá trị sang năm màu ngữ nghĩa.
+- resources/authorization | Phân quyền resource | Phối hợp `can_view_any`, `can_view`, `can_update` và `can_delete`.
+:::

@@ -1,0 +1,30 @@
+error[E0277]: the trait bound `i64: StringListValue` is not satisfied
+  --> tests/compile_fail/checkbox_list_on_integer.rs:15:61
+   |
+15 |     let _ = Form::<Product>::new().field(CheckboxList::make(Product::stock));
+   |                                          ------------------ ^^^^^^^^^^^^^^ the trait `StringListValue` is not implemented for `i64`
+   |                                          |
+   |                                          required by a bound introduced by this call
+   |
+help: the following other types implement trait `StringListValue`
+  --> src/value.rs
+   |
+   |             impl $kind for $t {}
+   |             ^^^^^^^^^^^^^^^^^
+   |             |
+   |             `Vec<std::string::String>`
+   |             `laravel::db::Json<Vec<std::string::String>>`
+   |             impl $kind for Option<$t> {}
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |             |
+   |             `std::option::Option<Vec<std::string::String>>`
+   |             `std::option::Option<laravel::db::Json<Vec<std::string::String>>>`
+...
+   | kind!(StringListValue: Vec<String>, Json<Vec<String>>);
+   | ------------------------------------------------------ in this macro invocation
+note: required by a bound in `tinoleaf::CheckboxList::<M>::make`
+  --> src/field/checkbox_list.rs
+   |
+   |     pub fn make<T: StringListValue>(column: Column<M, T>) -> Self {
+   |                    ^^^^^^^^^^^^^^^ required by this bound in `CheckboxList::<M>::make`
+   = note: this error originates in the macro `kind` (in Nightly builds, run with -Z macro-backtrace for more info)

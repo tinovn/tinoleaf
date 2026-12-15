@@ -1,11 +1,15 @@
 //! Checks a panel once, when the app boots: a mistake stops the app with a message saying how to fix it,
 //! instead of failing on a request later.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 
+use crate::action::{ActionCheckInfo, ActionSlot};
 use crate::column::Relation;
+use crate::field::FieldSpec;
 use crate::panel::Panel;
+use crate::schema::{CustomAction, FieldKind, RowAction};
+use crate::value::MAX_ARRAY_ITEMS;
 
 /// Why a panel cannot boot.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -20,6 +24,17 @@ impl fmt::Display for PanelError {
 impl std::error::Error for PanelError {}
 
 const PER_PAGE: [u32; 4] = [10, 25, 50, 100];
+
+const RESERVED_ACTION_NAMES: [&str; 8] = [
+    "bulk_delete",
+    "edit",
+    "delete",
+    "view",
+    "restore",
+    "force_delete",
+    "bulk_restore",
+    "bulk_force_delete",
+];
 
 impl<U: Send + Sync + 'static> Panel<U> {
     /// Checks what types cannot: `access` is set, the path and slugs are valid and unique, each model has
@@ -92,6 +107,34 @@ impl<U: Send + Sync + 'static> Panel<U> {
             {
                 return fail(format!("`{slug}` form: columns({columns}) must be 1 or 2."));
             }
+            let infolist = resource.infolist();
+            if let Some(columns) = infolist.schema.columns
+                && !(1..=3).contains(&columns)
+            {
+                return fail(format!("`{slug}` infolist: columns({columns}) must be 1, 2 or 3."));
+            }
+            for (index, section) in infolist.schema.sections.iter().enumerate() {
+                if section.entries.is_empty() {
+                    return fail(format!("`{slug}` infolist: section {} has no entry.", index + 1));
+                }
+                if let Some(columns) = section.columns
+                    && !(1..=3).contains(&columns)
+                {
+                    return fail(format!(
+                        "`{slug}` infolist: section {} columns({columns}) must be 1, 2 or 3.",
+                        index + 1
+                    ));
+                }
+            }
+            if table.schema.actions.contains(&RowAction::View) && infolist.is_empty() {
+                return fail(format!(
+                    "`{slug}` table uses `ViewAction`, but the resource has no infolist. Implement `fn infolist` \
+                     with at least one entry."
+                ));
+            }
+            for field in &form.fields {
+                check_field(slug, field).or_else(fail)?;
+            }
             for column in &table.columns {
                 if column.schema.searchable && !crate::search::sql::plain_identifier(column.source) {
                     return fail(format!(
@@ -111,10 +154,13 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 .iter()
                 .filter_map(|c| c.relation.as_ref())
                 .chain(table.filters.iter().filter_map(|f| f.relation.as_ref()))
-                .chain(form.fields.iter().filter_map(|f| f.relation.as_ref()));
+                .chain(form.fields.iter().filter_map(|f| f.relation.as_ref()))
+                .chain(infolist.entries.iter().filter_map(|e| e.relation.as_ref()));
             for relation in relations {
                 check_relation(slug, relation, &models).or_else(fail)?;
             }
+            let actions = resource.action_checks();
+            check_actions(slug, resource.user_type(), &actions, &models).or_else(fail)?;
         }
         let mut widgets = HashSet::new();
         for widget in &self.widgets {
@@ -147,6 +193,101 @@ impl<U: Send + Sync + 'static> Panel<U> {
     }
 }
 
+fn check_field(slug: &str, field: &FieldSpec) -> Result<(), String> {
+    let name = &field.schema.name;
+    // Reading and saving a join table is not wired yet: an edit form would start empty and a save could
+    // clear the links. Refuse it at boot until relation managers (0.2 phase 05).
+    if field.many_to_many_method.is_some() {
+        return Err(format!(
+            "`{slug}` form: `MultiSelect::belongs_to_many(\"{name}\", ..)` is not supported yet (the join table is \
+             read and saved with relation managers in a later 0.2 release). Use `MultiSelect::make` on a JSON \
+             list column, with `.relationship(..)` for related keys."
+        ));
+    }
+    match &field.schema.kind {
+        FieldKind::MultiSelect {
+            options,
+            min_items,
+            max_items,
+            ..
+        } => {
+            if field.relation.is_none() && options.as_ref().is_none_or(Vec::is_empty) {
+                return Err(format!(
+                    "`{slug}` form: multi_select `{name}` needs static `options(..)` or a relationship."
+                ));
+            }
+            check_item_bounds(slug, name, *min_items, *max_items)?;
+        }
+        FieldKind::CheckboxList {
+            options,
+            columns,
+            min_items,
+            max_items,
+            ..
+        } => {
+            if options.is_empty() {
+                return Err(format!(
+                    "`{slug}` form: checkbox_list `{name}` needs at least one option."
+                ));
+            }
+            if let Some(cols) = columns
+                && !(1..=3).contains(cols)
+            {
+                return Err(format!(
+                    "`{slug}` form: checkbox_list `{name}` columns({cols}) must be 1, 2 or 3."
+                ));
+            }
+            check_item_bounds(slug, name, *min_items, *max_items)?;
+        }
+        FieldKind::Radio { options, .. } => {
+            if options.is_empty() {
+                return Err(format!("`{slug}` form: radio `{name}` needs at least one option."));
+            }
+        }
+        FieldKind::Tags {
+            max_items,
+            max_tag_length,
+            ..
+        } => {
+            check_item_bounds(slug, name, None, *max_items)?;
+            if let Some(max_len) = max_tag_length
+                && *max_len == 0
+            {
+                return Err(format!(
+                    "`{slug}` form: tags `{name}` max_tag_length must be at least 1."
+                ));
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn check_item_bounds(slug: &str, name: &str, min_items: Option<u16>, max_items: Option<u16>) -> Result<(), String> {
+    if let Some(min) = min_items
+        && (min == 0 || usize::from(min) > MAX_ARRAY_ITEMS)
+    {
+        return Err(format!(
+            "`{slug}` form: field `{name}` min_items({min}) must be between 1 and {MAX_ARRAY_ITEMS}."
+        ));
+    }
+    if let Some(max) = max_items
+        && (max == 0 || usize::from(max) > MAX_ARRAY_ITEMS)
+    {
+        return Err(format!(
+            "`{slug}` form: field `{name}` max_items({max}) must be between 1 and {MAX_ARRAY_ITEMS}."
+        ));
+    }
+    if let (Some(min), Some(max)) = (min_items, max_items)
+        && min > max
+    {
+        return Err(format!(
+            "`{slug}` form: field `{name}` min_items({min}) cannot exceed max_items({max})."
+        ));
+    }
+    Ok(())
+}
+
 fn check_relation(slug: &str, relation: &Relation, models: &HashSet<std::any::TypeId>) -> Result<(), String> {
     if models.contains(&relation.model) {
         return Ok(());
@@ -156,6 +297,138 @@ fn check_relation(slug: &str, relation: &Relation, models: &HashSet<std::any::Ty
          `.resource::<..>()`: its `query(user)` and policy decide which records the relationship may show.",
         relation.model_name, relation.foreign_key, relation.model_name
     ))
+}
+
+fn check_actions(
+    slug: &str,
+    resource_user: (std::any::TypeId, &'static str),
+    actions: &[ActionCheckInfo],
+    models: &HashSet<std::any::TypeId>,
+) -> Result<(), String> {
+    let mut row_names: HashMap<&str, &CustomAction> = HashMap::new();
+    let mut page_header_names: HashMap<&str, &CustomAction> = HashMap::new();
+    let mut bulk_names: HashSet<&str> = HashSet::new();
+    let mut list_header_names: HashSet<&str> = HashSet::new();
+
+    for action in actions {
+        let name = action.schema.name.as_str();
+        let where_label = format!("`{slug}` {} `{name}`", action.slot.label());
+        if RESERVED_ACTION_NAMES.contains(&name) {
+            return Err(format!(
+                "{where_label}: `{name}` is a reserved action name and cannot be used for a custom action."
+            ));
+        }
+        if !valid_slug(name) {
+            return Err(format!(
+                "{where_label}: action name `{name}` must use lowercase letters, digits and `-`."
+            ));
+        }
+        if action.schema.label.trim().is_empty() {
+            return Err(format!("{where_label}: action label cannot be empty."));
+        }
+        if action.user_type.0 != resource_user.0 {
+            return Err(format!(
+                "{where_label}: user type `{}` does not match resource user `{}`.",
+                action.user_type.1, resource_user.1
+            ));
+        }
+        if !action.has_can_run {
+            return Err(format!(
+                "{where_label}: missing `can_run(..)`. Every custom action must declare its authorization policy explicitly."
+            ));
+        }
+        if !action.has_handle {
+            return Err(format!(
+                "{where_label}: missing handler. Add `.handle(..)` (or `.handle_batch(..)` for bulk actions)."
+            ));
+        }
+        if let Some(confirm) = &action.schema.confirm {
+            if confirm.title.trim().is_empty() {
+                return Err(format!("{where_label}: confirmation dialog title cannot be empty."));
+            }
+            if let Some(min_reason) = confirm.min_reason
+                && !(1..=500).contains(&min_reason)
+            {
+                return Err(format!(
+                    "{where_label}: min_reason({min_reason}) must be between 1 and 500."
+                ));
+            }
+        }
+        let mut field_names = HashSet::new();
+        for field in &action.fields {
+            let field_name = field.schema.name.as_str();
+            if field_name.trim().is_empty() {
+                return Err(format!("{where_label}: dialog field name cannot be empty."));
+            }
+            if !field_names.insert(field_name) {
+                return Err(format!("{where_label}: duplicate dialog field `{field_name}`."));
+            }
+            if let Some(relation) = &field.relation {
+                check_relation(&format!("{slug} action `{name}`"), relation, models)?;
+            }
+        }
+
+        match action.slot {
+            ActionSlot::Row => {
+                if row_names.insert(name, &action.schema).is_some() {
+                    return Err(format!("`{slug}`: two row actions use the name `{name}`."));
+                }
+                if bulk_names.contains(name) || list_header_names.contains(name) {
+                    return Err(format!(
+                        "`{slug}`: action `{name}` cannot be registered as both a row action and a bulk or header action."
+                    ));
+                }
+                if let Some(existing) = page_header_names.get(name)
+                    && *existing != &action.schema
+                {
+                    return Err(format!(
+                        "`{slug}`: row action `{name}` and page header action `{name}` must share the same schema."
+                    ));
+                }
+            }
+            ActionSlot::PageHeader => {
+                if page_header_names.insert(name, &action.schema).is_some() {
+                    return Err(format!("`{slug}`: two page header actions use the name `{name}`."));
+                }
+                if bulk_names.contains(name) || list_header_names.contains(name) {
+                    return Err(format!(
+                        "`{slug}`: action `{name}` cannot be registered as both a page header action and a bulk or list header action."
+                    ));
+                }
+                if let Some(existing) = row_names.get(name)
+                    && *existing != &action.schema
+                {
+                    return Err(format!(
+                        "`{slug}`: row action `{name}` and page header action `{name}` must share the same schema."
+                    ));
+                }
+            }
+            ActionSlot::Bulk => {
+                if !bulk_names.insert(name) {
+                    return Err(format!("`{slug}`: two bulk actions use the name `{name}`."));
+                }
+                if row_names.contains_key(name)
+                    || page_header_names.contains_key(name)
+                    || list_header_names.contains(name)
+                {
+                    return Err(format!(
+                        "`{slug}`: bulk action `{name}` collides with another action of the same name."
+                    ));
+                }
+            }
+            ActionSlot::ListHeader => {
+                if !list_header_names.insert(name) {
+                    return Err(format!("`{slug}`: two list header actions use the name `{name}`."));
+                }
+                if row_names.contains_key(name) || page_header_names.contains_key(name) || bulk_names.contains(name) {
+                    return Err(format!(
+                        "`{slug}`: list header action `{name}` collides with another action of the same name."
+                    ));
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 fn valid_path(path: &str) -> bool {

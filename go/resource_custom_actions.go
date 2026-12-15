@@ -1,0 +1,208 @@
+package tinoleaf
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"reflect"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"go.laravel.com/db"
+	"go.laravel.com/validation"
+	"go.laravel.com/web"
+
+	"github.com/tinovn/tinoleaf/go/schema"
+)
+
+// maxReasonChars is the longest reason a custom action takes.
+const maxReasonChars = 1000
+
+// actionBody is the body of POST {path}/_action/{resource}/{action} for a custom action (ActionRequest),
+// with data kept raw for the relationship checks.
+type actionBody struct {
+	Key    *string                   `json:"key"`
+	IDs    []string                  `json:"ids"`
+	Reason string                    `json:"reason"`
+	Data   map[string]jsontext.Value `json:"data"`
+}
+
+// customAction answers POST {path}/_action/{resource}/{action} for a custom action, checked in this order:
+// the action exists (404); CanViewAny (403); the record in Query(user) (404) or the batch (422 on its size,
+// 404 for the whole batch when one key is out of scope); CanRun (403, before any input is looked at); the
+// reason and the dialog fields (422). The handler runs in one transaction; a single-record handler that
+// moves the record out of Query(user) is rolled back with 403.
+func (c *compiledResource[M, U]) customAction(r *web.Request, p *Panel[U], user *U, name string) *web.Response {
+	record, bulk, header := c.findRecordAction(name), c.findBulkAction(name), c.findListHeaderAction(name)
+	if record == nil && bulk == nil && header == nil {
+		return web.Fail(errNotFound)
+	}
+	if ok, err := c.canViewAny(r, user); err != nil || !ok {
+		return web.Fail(forbiddenOr(err))
+	}
+	body, err := r.JSON[actionBody]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	tz, err := time.LoadLocation(p.timezone)
+	if err != nil {
+		return web.Fail(err)
+	}
+	actx := func(ctx context.Context, reason string) ActionContext[U] {
+		return ActionContext[U]{Context: ctx, User: user, Locale: p.locale, Timezone: tz, Reason: reason}
+	}
+	switch {
+	case record != nil:
+		if body.Key == nil {
+			return web.Fail(errNotFound)
+		}
+		found, err := c.find(r, user, *body.Key)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if ok, err := c.canRunRecordAction(r, user, record, found); err != nil || !ok {
+			return web.Fail(forbiddenOr(err))
+		}
+		reason, input, err := c.actionInput(r, p, user, record, body)
+		if err != nil {
+			return web.Fail(err)
+		}
+		var outcome ActionOutcome
+		err = db.Transaction(r, func(ctx context.Context) error {
+			var runErr error
+			if outcome, runErr = c.runRecordAction(actx(ctx, reason), record, found, input); runErr != nil {
+				return runErr
+			}
+			if _, err := c.find(ctx, user, *body.Key); err != nil {
+				if err == errNotFound {
+					return errForbidden
+				}
+				return err
+			}
+			return nil
+		})
+		if err != nil {
+			return web.Fail(err)
+		}
+		return web.JSON(outcome.Result())
+	case bulk != nil:
+		return c.runCustomBulk(r, p, user, bulk, body, actx)
+	default:
+		if ok, err := c.canRunHeaderAction(r, user, header); err != nil || !ok {
+			return web.Fail(forbiddenOr(err))
+		}
+		reason, input, err := c.actionInput(r, p, user, header, body)
+		if err != nil {
+			return web.Fail(err)
+		}
+		var outcome ActionOutcome
+		err = db.Transaction(r, func(ctx context.Context) error {
+			outcome, err = c.runHeaderAction(actx(ctx, reason), header, input)
+			return err
+		})
+		if err != nil {
+			return web.Fail(err)
+		}
+		return web.JSON(outcome.Result())
+	}
+}
+
+// runCustomBulk runs a bulk custom action on the records of the batch that CanRun allows; the others are
+// skipped and counted in the notification. When CanRun allows none, nothing runs.
+func (c *compiledResource[M, U]) runCustomBulk(r *web.Request, p *Panel[U], user *U, action *compiledAction, body actionBody, actx func(context.Context, string) ActionContext[U]) *web.Response {
+	var ids []string
+	for _, id := range body.IDs {
+		if !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) < 1 || len(ids) > 100 {
+		return web.Fail(&web.InputError{Fields: validation.Errors{{Field: "ids", Messages: []string{textIdsCount.in(p.locale)}}}})
+	}
+	allowedRecords := make([]*M, 0, len(ids))
+	for _, id := range ids {
+		found, err := c.find(r, user, id)
+		if err != nil {
+			return web.Fail(err)
+		}
+		ok, err := c.canRunRecordAction(r, user, action, found)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if ok {
+			allowedRecords = append(allowedRecords, found)
+		}
+	}
+	if len(allowedRecords) == 0 {
+		return web.JSON(schema.ActionResult{Notification: schema.Notification{
+			Status: schema.NotificationWarning, Title: textActionNoneAllowed.in(p.locale),
+		}})
+	}
+	reason, input, err := c.actionInput(r, p, user, action, body)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var outcome ActionOutcome
+	err = db.Transaction(r, func(ctx context.Context) error {
+		outcome, err = c.runBulkAction(actx(ctx, reason), action, allowedRecords, input)
+		return err
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	result := outcome.Result()
+	if skipped := len(ids) - len(allowedRecords); skipped > 0 {
+		note := actionSkippedBody(p.locale, skipped)
+		if result.Notification.Body != "" {
+			note = result.Notification.Body + " " + note
+		}
+		result.Notification.Body = note
+		if result.Notification.Status == schema.NotificationSuccess {
+			result.Notification.Status = schema.NotificationWarning
+		}
+	}
+	return web.JSON(result)
+}
+
+// actionInput checks what the user sent once CanRun has passed: the reason (trimmed, at most 1,000
+// characters, and at least MinReason, 1 when unset, for an action whose confirmation asks for one), the
+// dialog fields into the action's input type, and every relationship key against the related resource.
+func (c *compiledResource[M, U]) actionInput(r *web.Request, p *Panel[U], user *U, action *compiledAction, body actionBody) (string, any, error) {
+	reason := strings.TrimSpace(body.Reason)
+	length := utf8.RuneCountInString(reason)
+	if length > maxReasonChars {
+		return "", nil, &web.InputError{Fields: validation.Errors{{Field: "reason", Messages: []string{textReasonTooLong.in(p.locale)}}}}
+	}
+	if confirm := action.schema.Confirm; confirm != nil && confirm.Kind == schema.ActionConfirmKindReason {
+		minimum := max(confirm.MinReason, 1)
+		if length < minimum {
+			return "", nil, &web.InputError{Fields: validation.Errors{{Field: "reason", Messages: []string{reasonTooShort(p.locale, minimum)}}}}
+		}
+	}
+	input, err := decodeActionInput(r, action)
+	if err != nil {
+		return "", nil, err
+	}
+	if err := p.checkFieldRelations(r, user, action.fields, body.Data); err != nil {
+		return "", nil, err
+	}
+	return reason, input, nil
+}
+
+// decodeActionInput validates the dialog's data into the action's input type the way a form is read:
+// the rules of the type, numbers and booleans from text. Errors name data.<field>.
+func decodeActionInput(r *web.Request, action *compiledAction) (any, error) {
+	if action.newInput == nil {
+		return nil, nil
+	}
+	in := reflect.ValueOf(action.newInput())
+	wrapper := reflect.New(reflect.StructOf([]reflect.StructField{{
+		Name: "Data", Type: in.Type().Elem(), Tag: `json:"data"`,
+	}}))
+	if err := r.ValidateInto(wrapper.Interface()); err != nil {
+		return nil, err
+	}
+	in.Elem().Set(wrapper.Elem().Field(0))
+	return in.Interface(), nil
+}

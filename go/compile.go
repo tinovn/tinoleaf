@@ -34,25 +34,42 @@ type compiledFilter struct {
 }
 
 type compiledField struct {
-	node     schema.Field
-	name     string
-	source   column
-	relation *compiledRelation
-	required bool
-	choices  []string
+	node       schema.Field
+	name       string
+	source     column
+	manyToMany string
+	relation   *compiledRelation
+	required   bool
+	choices    []string
+	validate   func(name string) error
 }
 
 type compiledTable struct {
-	schema   schema.Table
-	columns  []compiledColumn
-	filters  []compiledFilter
-	sort     *column // default sort column, nil: newest key first
-	sortDesc bool
+	schema            schema.Table
+	columns           []compiledColumn
+	filters           []compiledFilter
+	customRowActions  []*compiledAction
+	customBulkActions []*compiledAction
+	headerActions     []*compiledAction
+	sort              *column // default sort column, nil: newest key first
+	sortDesc          bool
 }
 
 type compiledForm struct {
 	schema schema.Form
 	fields []compiledField
+}
+
+type compiledEntry struct {
+	node     schema.Entry
+	name     string // infolist data key (customer.name through a relationship)
+	source   column // model field shown (the foreign key for a relationship)
+	relation *compiledRelation
+}
+
+type compiledInfolist struct {
+	schema  schema.Infolist
+	entries []compiledEntry
 }
 
 // resolver resolves field pointers of one prototype value, and relationship titles.
@@ -87,12 +104,47 @@ func (r resolver) relation(rel relation, fk column) (*compiledRelation, error) {
 
 func compileTable(t *Table, r resolver) (*compiledTable, error) {
 	out := &compiledTable{schema: schema.Table{
-		Columns:     []schema.Column{},
-		Actions:     t.actions,
-		BulkActions: t.bulkActions,
-		PerPage:     t.perPage,
-		EmptyState:  t.emptyState,
+		Columns:    []schema.Column{},
+		PerPage:    t.perPage,
+		EmptyState: t.emptyState,
 	}}
+	for _, entry := range t.actions {
+		if entry.custom == nil {
+			out.schema.Actions = append(out.schema.Actions, schema.RowAction{Type: entry.builtin})
+			continue
+		}
+		ca, err := compileAction(entry.custom.rowActionDef(), actionSlotRow, r)
+		if err != nil {
+			return nil, err
+		}
+		out.customRowActions = append(out.customRowActions, ca)
+		s := ca.schema
+		out.schema.Actions = append(out.schema.Actions, schema.RowAction{Type: schema.RowActionCustom, Custom: &s})
+	}
+	for _, entry := range t.bulkActions {
+		if entry.custom == nil {
+			out.schema.BulkActions = append(out.schema.BulkActions, schema.BulkAction{Type: entry.builtin})
+			continue
+		}
+		ca, err := compileAction(entry.custom.bulkActionDef(), actionSlotBulk, r)
+		if err != nil {
+			return nil, err
+		}
+		out.customBulkActions = append(out.customBulkActions, ca)
+		s := ca.schema
+		out.schema.BulkActions = append(out.schema.BulkActions, schema.BulkAction{Type: schema.BulkActionCustom, Custom: &s})
+	}
+	for _, ha := range t.headerActions {
+		if ha == nil {
+			return nil, fmt.Errorf("%s: nil header action", r.where)
+		}
+		ca, err := compileAction(ha.headerActionDef(), actionSlotListHeader, resolver{where: r.where})
+		if err != nil {
+			return nil, err
+		}
+		out.headerActions = append(out.headerActions, ca)
+		out.schema.HeaderActions = append(out.schema.HeaderActions, ca.schema)
+	}
 	for _, c := range t.columns {
 		def := c.columnDef()
 		source, err := r.field(def.ref)
@@ -155,6 +207,52 @@ func compileForm(f *Form, r resolver) (*compiledForm, error) {
 		section := schema.Section{Title: s.title, Description: s.description, Aside: s.aside, Fields: []schema.Field{}}
 		for _, fl := range s.fields {
 			def := fl.fieldDef()
+			var source column
+			var n nodeName
+			if def.ref.valid() {
+				var err error
+				source, err = r.field(def.ref)
+				if err != nil {
+					return nil, err
+				}
+				n = nodeName{Name: source.Name, Label: defaultLabel(source.Name)}
+			} else {
+				n = nodeName{Name: def.name, Label: defaultLabel(def.name)}
+			}
+			rel, err := r.relation(def.relation, column{Name: n.Name})
+			if err != nil {
+				return nil, err
+			}
+			cf := compiledField{
+				name:       n.Name,
+				source:     source,
+				manyToMany: def.manyToMany,
+				relation:   rel,
+				required:   def.required,
+				choices:    def.choices,
+				validate:   def.validate,
+				node:       def.build(n),
+			}
+			out.fields = append(out.fields, cf)
+			section.Fields = append(section.Fields, cf.node)
+		}
+		out.schema.Sections = append(out.schema.Sections, section)
+	}
+	return out, nil
+}
+
+func compileInfolist(il *Infolist, r resolver) (*compiledInfolist, error) {
+	out := &compiledInfolist{schema: schema.Infolist{Columns: il.columns, Sections: []schema.InfolistSection{}}}
+	for _, s := range il.sections {
+		section := schema.InfolistSection{
+			Title:       s.title,
+			Description: s.description,
+			Aside:       s.aside,
+			Columns:     s.columns,
+			Entries:     schema.Entries{},
+		}
+		for _, e := range s.entries {
+			def := e.entryDef()
 			source, err := r.field(def.ref)
 			if err != nil {
 				return nil, err
@@ -164,9 +262,12 @@ func compileForm(f *Form, r resolver) (*compiledForm, error) {
 				return nil, err
 			}
 			n := nodeName{Name: source.Name, Label: defaultLabel(source.Name)}
-			cf := compiledField{name: n.Name, source: source, relation: rel, required: def.required, choices: def.choices, node: def.build(n)}
-			out.fields = append(out.fields, cf)
-			section.Fields = append(section.Fields, cf.node)
+			if rel != nil {
+				n.Name = relationKey(source.Name, rel.title.Name)
+			}
+			ce := compiledEntry{name: n.Name, source: source, relation: rel, node: def.build(n)}
+			out.entries = append(out.entries, ce)
+			section.Entries = append(section.Entries, ce.node)
 		}
 		out.schema.Sections = append(out.schema.Sections, section)
 	}
