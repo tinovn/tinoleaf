@@ -32,6 +32,13 @@ export function ProductsPreview() {
     },
     { key: "price", header: en ? "Price" : "Giá", numeric: true, cell: (r) => money(r.price, lang) },
     {
+      key: "stock",
+      header: en ? "Stock" : "Tồn kho",
+      numeric: true,
+      hideBelow: "wide",
+      cell: (r) => (en ? `${r.stock}` : `${r.stock} cái`),
+    },
+    {
       key: "status",
       header: en ? "Status" : "Trạng thái",
       hideBelow: "md",
