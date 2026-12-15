@@ -150,6 +150,32 @@ export const vi = {
   // Widget biểu đồ
   chartRangeLabel: "Khoảng thời gian",
   chartEmptyText: "Chưa có số liệu trong khoảng thời gian này.",
+  // Xuất và nhập CSV
+  csvExport: "Xuất CSV",
+  csvExporting: "Đang xuất CSV…",
+  csvExportSelected: (count: string) => `Xuất ${count} dòng đã chọn`,
+  csvExportFailed: "Chưa xuất được tệp CSV",
+  csvExportForbidden: "Tài khoản của bạn không được xuất tệp CSV cho tài nguyên này.",
+  csvExportInvalid: "Không thể xuất tệp CSV với bộ lọc hiện tại.",
+  csvImport: "Nhập CSV",
+  csvImporting: "Đang nhập CSV…",
+  csvImportTitle: (singular: string) => `Nhập CSV ${singular}`,
+  csvImportDescription: (maxRows: string, maxSize: string) =>
+    `Tải tệp mẫu, điền tối đa ${maxRows} dòng (tối đa ${maxSize}, mã hoá UTF-8) rồi tải lên để nhập.`,
+  csvDownloadTemplate: "Tải tệp mẫu CSV",
+  csvTemplateColumnsLabel: "Cột trong tệp mẫu",
+  csvColumnRequired: "bắt buộc",
+  csvTemplateFailed: "Chưa tải được tệp mẫu CSV",
+  csvChooseFile: "Chọn tệp CSV từ máy hoặc kéo thả vào đây",
+  csvFileHint: "Chỉ nhận tệp định dạng .csv",
+  csvChangeFile: "Đổi tệp",
+  csvFileTooLarge: (maxSize: string) => `Tệp vượt quá dung lượng tối đa ${maxSize}.`,
+  csvImportSubmit: "Nhập CSV",
+  csvImportFailed: "Chưa nhập được tệp CSV",
+  csvImportForbidden: "Tài khoản của bạn không được nhập tệp CSV cho tài nguyên này.",
+  csvImportRowErrorsTitle: (total: string) => `Có ${total} dòng không hợp lệ — chưa lưu bản ghi nào`,
+  csvImportRowLine: (line: string, field: string) => `Dòng ${line} · ${field}:`,
+  csvImportMoreErrors: (remaining: string) => `Còn ${remaining} lỗi khác`,
 };
 
 export type Text = typeof vi;

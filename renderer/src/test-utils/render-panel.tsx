@@ -62,7 +62,7 @@ export function renderPanel(path: string, routes: Route[] = [], panelBoot: Boot 
     const req: SentRequest = {
       method: init?.method ?? "GET",
       url: new URL(String(input), "http://panel.test"),
-      body: typeof init?.body === "string" ? (JSON.parse(init.body) as unknown) : undefined,
+      body: typeof init?.body === "string" ? (JSON.parse(init.body) as unknown) : init?.body,
     };
     requests.push(req);
     for (const route of routes) {

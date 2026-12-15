@@ -78,15 +78,15 @@ export function parseContentDispositionFilename(header: string | null): string |
       .trim();
     return clean && clean !== "." && clean !== ".." ? clean : undefined;
   };
-  const star = /;\s*filename\*\s*=\s*(?:UTF-8|utf-8)''([^;]+)/i.exec(header);
+  const star = /;\s*filename\*\s*=\s*(?:UTF-8|utf-8)\x27\x27([^;]+)/i.exec(header);
   if (star?.[1]) {
     try {
-      return sanitize(decodeURIComponent(star[1].trim().replace(/^"(.*)"$/, "$1")));
+      return sanitize(decodeURIComponent(star[1].trim().replace(/^\x22(.*)\x22$/, "$1")));
     } catch {
       return sanitize(star[1]);
     }
   }
-  const quoted = /;\s*filename\s*=\s*"((?:\\.|[^"\\])*)"/i.exec(header);
+  const quoted = /;\s*filename\s*=\s*\x22((?:\\.|[^\x22\\])*)\x22/i.exec(header);
   if (quoted?.[1] !== undefined) {
     return sanitize(quoted[1].replace(/\\(.)/g, "$1"));
   }

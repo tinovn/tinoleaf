@@ -82,6 +82,16 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
   let nextKey = 100;
 
   const ordersListPage = structuredClone(fixtures["page.shop-orders-actions"]);
+  if (fixtures["page.shop-orders-csv"]?.table?.csv_export && ordersListPage.table) {
+    ordersListPage.table.csv_export = structuredClone(fixtures["page.shop-orders-csv"].table.csv_export);
+  }
+  const productsListPage = structuredClone(fixtures["page.shop-products-trashed"]);
+  if (fixtures["page.shop-products-csv"]?.table?.csv_export && productsListPage.table) {
+    productsListPage.table.csv_export = structuredClone(fixtures["page.shop-products-csv"].table.csv_export);
+  }
+  if (fixtures["page.shop-products-csv"]?.table?.csv_import && productsListPage.table) {
+    productsListPage.table.csv_import = structuredClone(fixtures["page.shop-products-csv"].table.csv_import);
+  }
   const statusCol = ordersListPage.table?.columns?.find((c) => c.type === "badge" && c.name === "status");
   if (statusCol && Array.isArray(statusCol.options)) {
     const existing = new Set(statusCol.options.map((o) => o.value));
@@ -92,7 +102,7 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
   const dashboardPage = fixtures["page.shop-dashboard-chart"] ?? fixtures["page.shop-dashboard"];
   const pages = {
     "": dashboardPage,
-    products: fixtures["page.shop-products-trashed"],
+    products: productsListPage,
     "products/create": fixtures["page.shop-products-create"],
     orders: ordersListPage,
   };
@@ -361,6 +371,14 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
       return widgetData[resource] ? send(res, 200, widgetData[resource]) : error(res, 404, "Not Found");
     }
     if (resource === "orders") {
+      if (endpoint === "_export" && method === "GET" && parts.length === 2) {
+        const csv = "\uFEFFMã đơn,Khách hàng,Trạng thái,Tổng tiền\r\n10482,Lan Nguyễn,Chờ xử lý,515000\r\n";
+        res.setHeader("Content-Type", "text/csv; charset=utf-8");
+        res.setHeader("Content-Disposition", 'attachment; filename="don-hang.csv"');
+        res.setHeader("Cache-Control", "no-store");
+        res.writeHead(200).end(csv);
+        return;
+      }
       if (endpoint === "_rows" && method === "GET" && parts.length === 2) {
         return send(res, 200, listOrderRows(url));
       }
@@ -447,6 +465,32 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
       return error(res, 404, "Not Found");
     }
     if (resource !== "products") return error(res, 404, "Not Found");
+
+    if (endpoint === "_export" && method === "GET" && parts.length === 2) {
+      const csv = "\uFEFFTên sản phẩm,SKU,Danh mục,Giá bán,Tồn kho\r\nCroissant bơ,BN-0007,Bánh ngọt,35000,6\r\n";
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", 'attachment; filename="san-pham.csv"');
+      res.setHeader("Cache-Control", "no-store");
+      res.writeHead(200).end(csv);
+      return;
+    }
+    if (endpoint === "_import" && method === "GET" && third === "template" && parts.length === 3) {
+      const csv = "\uFEFFTên sản phẩm,SKU,ID danh mục,Giá bán (VND),Tồn kho\r\n";
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", 'attachment; filename="san-pham-mau.csv"');
+      res.setHeader("Cache-Control", "no-store");
+      res.writeHead(200).end(csv);
+      return;
+    }
+    if (endpoint === "_import" && method === "POST" && parts.length === 2) {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const raw = Buffer.concat(chunks).toString("utf8");
+      if (raw.includes("loi.csv") || raw.includes("ERROR")) {
+        return send(res, 422, fixtures["csv-import-failed.rows"]);
+      }
+      return send(res, 200, fixtures["csv-import-result.ok"]);
+    }
 
     if (endpoint === "_rows" && method === "GET" && parts.length === 2) {
       if ((url.searchParams.get("q") ?? "").length > 100) return send(res, 422, { message: "q", errors: { q: ["q"] } });
