@@ -91,4 +91,12 @@ export const en: Text = {
   langGroup: "Language",
   langVi: "Tiếng Việt",
   langEn: "English",
+  // Custom actions
+  actionConfirm: "Confirm",
+  actionFailed: "Could not run the action",
+  actionForbidden: "Your account is not allowed to run this action.",
+  actionInvalid: "Could not run the action. Fix the highlighted fields and try again.",
+  actionReasonTooShort: (min) => `Reason must be at least ${min} characters.`,
+  actionReasonTooLong: (max) => `Reason must be at most ${max} characters.`,
+  actionSessionEndedText: "What you typed is still here. Sign in again in a new tab, then try again.",
 };

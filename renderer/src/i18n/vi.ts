@@ -98,6 +98,14 @@ export const vi = {
   langGroup: "Ngôn ngữ",
   langVi: "Tiếng Việt",
   langEn: "English",
+  // Thao tác tự định nghĩa
+  actionConfirm: "Xác nhận",
+  actionFailed: "Chưa thực hiện được thao tác",
+  actionForbidden: "Tài khoản của bạn không được thực hiện thao tác này.",
+  actionInvalid: "Chưa thực hiện được. Sửa các ô được đánh dấu rồi thử lại.",
+  actionReasonTooShort: (min: string) => `Lý do phải có ít nhất ${min} ký tự.`,
+  actionReasonTooLong: (max: string) => `Lý do tối đa ${max} ký tự.`,
+  actionSessionEndedText: "Những gì bạn nhập vẫn còn ở đây. Đăng nhập lại ở tab mới rồi thử lại.",
 };
 
 export type Text = typeof vi;

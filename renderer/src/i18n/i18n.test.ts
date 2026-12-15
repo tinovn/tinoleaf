@@ -41,6 +41,8 @@ const samples: { [K in FnKey]: Args<K>[] } = {
     ["Giá bán", "VND"],
     ["Giá bán", "USD"],
   ],
+  actionReasonTooShort: [["10"]],
+  actionReasonTooLong: [["1.000"]],
 };
 
 const call = (fn: unknown, args: readonly unknown[]) => (fn as (...a: readonly unknown[]) => unknown)(...args);

@@ -6,6 +6,7 @@ import type { ApiClient, OptionsParams, RowsParams } from "./client";
 
 export const queryKeys = {
   me: () => ["me"] as const,
+  schemas: () => ["schema"] as const,
   schema: (page: string) => ["schema", page] as const,
   rows: (resource: string, params: RowsParams) => ["rows", resource, params] as const,
   /** Every `_rows` query of a resource, to refresh lists after a write. */
@@ -13,7 +14,7 @@ export const queryKeys = {
   record: (resource: string, key: string) => ["record", resource, key] as const,
   widget: (id: string) => ["widget", id] as const,
   options: (resource: string, field: string, params: OptionsParams) =>
-    ["options", resource, field, params.q ?? "", params.record ?? null] as const,
+    ["options", resource, field, params.q ?? "", params.record ?? null, params.action ?? null] as const,
 };
 
 export function createQueryClient(): QueryClient {

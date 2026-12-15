@@ -104,6 +104,32 @@ describe("request headers", () => {
     ]);
   });
 
+  it("builds _options query with q, record and action", async () => {
+    const { api, calls } = setup([{ status: 200, body: { data: [] } }]);
+    await api.options("orders", "assignee_id", { q: " lan ", record: "12", action: "assign-order" });
+    const url = new URL(calls[0]!.url, "http://x.invalid");
+    expect(url.pathname).toBe("/admin/_options/orders/assignee_id");
+    expect([...url.searchParams]).toEqual([
+      ["q", "lan"],
+      ["record", "12"],
+      ["action", "assign-order"],
+    ]);
+  });
+
+  it("runAction sends POST _action/{resource}/{action} with JSON body and XSRF token", async () => {
+    const { api, calls } = setup([ME_OK, { status: 200, body: { notification: { status: "success", title: "OK" } } }]);
+    await api.runAction("orders", "cancel-order", { key: "1", reason: "Khách huỷ", data: { restock: true } });
+    const { url, init } = calls[1]!;
+    expect(url).toBe("/admin/_action/orders/cancel-order");
+    expect(init.method).toBe("POST");
+    expect(init.headers).toEqual({
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      "X-XSRF-TOKEN": "abc==",
+    });
+    expect(JSON.parse(String(init.body))).toEqual({ key: "1", reason: "Khách huỷ", data: { restock: true } });
+  });
+
   it("encodes path segments of keys and slugs", async () => {
     const { api, calls } = setup([{ status: 200, body: { key: "a b", data: {}, can: {} } }]);
     await api.record("products", "a b");
@@ -218,6 +244,7 @@ describe("CSRF error (403 + X-CSRF-Error: token-mismatch)", () => {
     ["PATCH _records", (api) => api.update("products", "1", { name: "A" }), "PATCH /admin/_records/products/1"],
     ["DELETE _records", (api) => api.remove("products", "1"), "DELETE /admin/_records/products/1"],
     ["POST _action", (api) => api.bulkDelete("products", ["1", "2"]), "POST /admin/_action/products/bulk_delete"],
+    ["POST _action custom", (api) => api.runAction("orders", "confirm-order", { key: "1" }), "POST /admin/_action/orders/confirm-order"],
   ];
 
   it.each(writes)("%s: refreshes the session, never sends the write again", async (_name, run, first) => {
