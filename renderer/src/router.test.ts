@@ -11,7 +11,11 @@ describe("parseRoute", () => {
     ["/admin/products/create", { name: "create", resource: "products" }],
     ["/admin/products/12/edit", { name: "edit", resource: "products", key: "12" }],
     ["/admin/products/a%20b/edit", { name: "edit", resource: "products", key: "a b" }],
-    ["/admin/products/12", { name: "not-found" }],
+    ["/admin/products/12", { name: "view", resource: "products", key: "12" }],
+    ["/admin/orders/a%20b", { name: "view", resource: "orders", key: "a b" }],
+    ["/admin/products/_infolist", { name: "not-found" }],
+    ["/admin/login/12", { name: "not-found" }],
+    ["/admin/products/12/other", { name: "not-found" }],
     ["/admin/products/12/edit/x", { name: "not-found" }],
     ["/admin/_rows/products", { name: "not-found" }],
     ["/admin/products/_x/edit", { name: "not-found" }],
@@ -36,6 +40,7 @@ describe("page ids and links", () => {
     expect(pageIdOf({ name: "dashboard" })).toBe("");
     expect(pageIdOf({ name: "list", resource: "products" })).toBe("products");
     expect(pageIdOf({ name: "create", resource: "products" })).toBe("products/create");
+    expect(pageIdOf({ name: "view", resource: "orders", key: "1" })).toBe("orders/1");
     expect(pageIdOf({ name: "edit", resource: "products", key: "12" })).toBe("products/12/edit");
     expect(pageIdOf({ name: "login" })).toBeNull();
     expect(pageIdOf({ name: "not-found" })).toBeNull();

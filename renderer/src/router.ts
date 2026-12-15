@@ -7,6 +7,7 @@ export type Route =
   | { name: "dashboard" }
   | { name: "list"; resource: string }
   | { name: "create"; resource: string }
+  | { name: "view"; resource: string; key: string }
   | { name: "edit"; resource: string; key: string }
   | { name: "not-found" };
 
@@ -31,7 +32,11 @@ export function parseRoute(pathname: string, rawBase: string): Route {
   const [first, second, third] = parts as string[];
   if (parts.length === 1) return first === "login" ? { name: "login" } : { name: "list", resource: first! };
   if (first === "login") return { name: "not-found" };
-  if (parts.length === 2 && second === "create") return { name: "create", resource: first! };
+  if (parts.length === 2) {
+    return second === "create"
+      ? { name: "create", resource: first! }
+      : { name: "view", resource: first!, key: second! };
+  }
   if (parts.length === 3 && third === "edit") return { name: "edit", resource: first!, key: second! };
   return { name: "not-found" };
 }
@@ -45,6 +50,8 @@ export function pageIdOf(route: Route): string | null {
       return route.resource;
     case "create":
       return `${route.resource}/create`;
+    case "view":
+      return `${route.resource}/${route.key}`;
     case "edit":
       return `${route.resource}/${route.key}/edit`;
     default:

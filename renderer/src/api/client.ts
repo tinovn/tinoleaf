@@ -8,6 +8,7 @@
 //                          the user presses the button again.
 import type {
   ActionResult,
+  InfolistRecord,
   LoginRequest,
   Me,
   Options,
@@ -181,6 +182,9 @@ export function createApiClient(options: ApiClientOptions) {
 
     record: (resource: string, key: string) =>
       request<RecordData>("GET", `_records/${segment(resource)}/${segment(key)}`),
+
+    infolist: (resource: string, key: string) =>
+      request<InfolistRecord>("GET", `_infolist/${segment(resource)}/${segment(key)}`),
 
     create: (resource: string, input: RecordInput) =>
       request<Saved>("POST", `_records/${segment(resource)}`, { body: input }),

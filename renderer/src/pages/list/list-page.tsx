@@ -61,14 +61,20 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   const selected = selection.rowsKey === rowsKey ? selection.keys : NOTHING;
 
   const actions = new Set((table.actions ?? []).map((a) => a.type));
+  const viewHref = (row: Row) =>
+    actions.has("view") && row._can.view ? pageHref(path, `${resource.slug}/${row._key}`) : undefined;
   const editHref = (row: Row) =>
     actions.has("edit") && row._can.update ? pageHref(path, `${resource.slug}/${row._key}/edit`) : undefined;
+  const rowHref = (row: Row) => viewHref(row) ?? editHref(row);
   const primary = table.columns[0]?.name;
   const nameOf = (row: Row) => String(primary && row[primary] !== undefined ? row[primary] : row._key);
   const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
   const rowActions = (row: Row): MenuItem[] => {
-    const href = editHref(row);
-    const items: MenuItem[] = href ? [{ key: "edit", label: t.edit, onSelect: () => navigate(href) }] : [];
+    const items: MenuItem[] = [];
+    const view = viewHref(row);
+    if (view) items.push({ key: "view", label: t.view, onSelect: () => navigate(view) });
+    const edit = editHref(row);
+    if (edit) items.push({ key: "edit", label: t.edit, onSelect: () => navigate(edit) });
     if (actions.has("delete") && can.delete && row._can.delete) {
       items.push({
         key: "delete",
@@ -145,8 +151,8 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
           selection={
             bulkDelete ? { selected, onChange: (keys) => setSelection({ rowsKey, keys }), bulkActions } : undefined
           }
-          rowHref={editHref}
-          rowActions={actions.has("edit") || actions.has("delete") ? rowActions : undefined}
+          rowHref={rowHref}
+          rowActions={actions.has("view") || actions.has("edit") || actions.has("delete") ? rowActions : undefined}
           rowActionsLabel={(row) => t.rowActions(nameOf(row))}
         />
       </div>

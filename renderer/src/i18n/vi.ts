@@ -98,6 +98,10 @@ export const vi = {
   langGroup: "Ngôn ngữ",
   langVi: "Tiếng Việt",
   langEn: "English",
+  // Trang xem chi tiết (Infolist)
+  view: "Xem",
+  viewEmptyTitle: "Không có mục hiển thị",
+  viewEmptyText: "Tài nguyên này chưa khai báo mục nào cho trang xem chi tiết.",
 };
 
 export type Text = typeof vi;

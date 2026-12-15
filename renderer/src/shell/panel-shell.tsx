@@ -34,6 +34,7 @@ export function navKeyOf(route: Route): string | null {
       return "";
     case "list":
     case "create":
+    case "view":
     case "edit":
       return route.resource;
     default:

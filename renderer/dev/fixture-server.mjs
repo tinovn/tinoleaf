@@ -81,6 +81,7 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
     "": fixtures["page.shop-dashboard"],
     products: fixtures["page.shop-products-list"],
     "products/create": fixtures["page.shop-products-create"],
+    orders: fixtures["page.shop-orders-actions"],
   };
   const widgetData = {};
   for (const widget of fixtures["page.shop-dashboard"].widgets ?? []) {
@@ -196,10 +197,38 @@ export function createFixtureHandler({ dist, fixtures = loadFixtures() } = {}) {
         doc.page.record_key = edit[1];
         return send(res, 200, doc);
       }
+      const orderView = /^orders\/([^/]+)$/.exec(page);
+      if (orderView && orderView[1] !== "create") {
+        const orderRow = fixtures["rows.shop-orders"].data.find((r) => r._key === orderView[1]);
+        if (!orderRow) return error(res, 404, "Not Found");
+        const doc = structuredClone(fixtures["page.shop-order-view"]);
+        doc.page.record_key = orderView[1];
+        doc.page.title = String(orderRow.code ?? orderView[1]);
+        return send(res, 200, doc);
+      }
       return pages[page] ? send(res, 200, pages[page]) : error(res, 404, "Not Found");
     }
     if (endpoint === "_widgets" && method === "GET") {
       return widgetData[resource] ? send(res, 200, widgetData[resource]) : error(res, 404, "Not Found");
+    }
+    if (resource === "orders") {
+      if (endpoint === "_rows" && method === "GET" && parts.length === 2) {
+        return send(res, 200, fixtures["rows.shop-orders"]);
+      }
+      if (endpoint === "_infolist" && method === "GET" && parts.length === 3) {
+        const orderRow = fixtures["rows.shop-orders"].data.find((r) => r._key === third);
+        if (!orderRow) return error(res, 404, "Not Found");
+        const rec = structuredClone(fixtures["infolist-record.shop-order"]);
+        rec.key = orderRow._key;
+        rec.data.code = orderRow.code ?? rec.data.code;
+        rec.data["customer.name"] = orderRow["customer.name"] ?? null;
+        rec.data.status = orderRow.status ?? rec.data.status;
+        rec.data.total = orderRow.total ?? rec.data.total;
+        rec.data.placed_at = orderRow.placed_at ?? rec.data.placed_at;
+        rec.can = { ...rec.can, ...orderRow._can };
+        return send(res, 200, rec);
+      }
+      return error(res, 404, "Not Found");
     }
     if (resource !== "products") return error(res, 404, "Not Found");
 

@@ -91,4 +91,8 @@ export const en: Text = {
   langGroup: "Language",
   langVi: "Tiếng Việt",
   langEn: "English",
+  // Record view page (Infolist)
+  view: "View",
+  viewEmptyTitle: "Nothing to display",
+  viewEmptyText: "This resource has not declared any entries for the detail view.",
 };

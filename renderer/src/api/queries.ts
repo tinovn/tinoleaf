@@ -11,6 +11,7 @@ export const queryKeys = {
   /** Every `_rows` query of a resource, to refresh lists after a write. */
   rowsOf: (resource: string) => ["rows", resource] as const,
   record: (resource: string, key: string) => ["record", resource, key] as const,
+  infolist: (resource: string, key: string) => ["infolist", resource, key] as const,
   widget: (id: string) => ["widget", id] as const,
   options: (resource: string, field: string, params: OptionsParams) =>
     ["options", resource, field, params.q ?? "", params.record ?? null] as const,
