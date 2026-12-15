@@ -60,7 +60,7 @@ func LatestOrders(orders orderResource) *tinoleaf.TableWidget[models.Order, mode
 			resources.StatusBadge(o),
 			tinoleaf.NewDateColumn(&o.PlacedAt).Label("Lúc đặt"),
 		}
-	}).Title("Đơn mới nhất").Span(schema.WidgetSpanSide)
+	}).Title("Đơn mới nhất").Span(schema.WidgetSpanFull)
 }
 
 func revenue(orders orderResource) func(widgetContext) (tinoleaf.StatValue, error) {
@@ -136,7 +136,7 @@ func RevenueChart(orders orderResource) *tinoleaf.ChartWidget[models.User] {
 	return tinoleaf.NewChartWidget[models.User]("revenue-chart", "Doanh thu theo ngày").
 		Subtitle("Đơn đã thanh toán theo múi giờ cửa hàng").
 		Bar().
-		Span(schema.WidgetSpanMain).
+		Span(schema.WidgetSpanFull).
 		Money("VND").
 		YAxis(true).
 		HighlightLast(true).

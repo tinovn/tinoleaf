@@ -1,12 +1,12 @@
 // Layout rules checked on the real page: full-width content and equal-height form columns at 1920, the revenue chart
-// and the latest orders sharing one row without a gap or horizontal table scroll at 1440, and single-column forms /
-// readable filters at 390.
+// and the latest orders each a whole row without horizontal table scroll at 1440 (as the design system's Shop
+// overview), and single-column forms / readable filters at 390.
 import { expect, test, type Page } from "@playwright/test";
 import { ADMIN_STATE } from "./fixtures/login";
 
 test.use({ storageState: ADMIN_STATE });
 
-test("at 1440 the revenue chart (main) and the latest orders (side) share one row as wide as the grid", async ({ page }) => {
+test("at 1440 the revenue chart and the latest orders each fill the grid width without horizontal scroll", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/admin");
   const latest = page.getByRole("region", { name: "Đơn mới nhất" });
@@ -14,12 +14,15 @@ test("at 1440 the revenue chart (main) and the latest orders (side) share one ro
   await expect(latest.getByRole("table")).toBeVisible();
   await expect(chart).toBeVisible();
   const grid = await latest.locator("..").boundingBox();
-  const side = await latest.boundingBox();
+  const table = await latest.boundingBox();
   const main = await chart.boundingBox();
-  expect(Math.abs((main?.y ?? 0) - (side?.y ?? 0))).toBeLessThanOrEqual(1);
-  expect(main?.width ?? 0).toBeGreaterThan(side?.width ?? 0);
-  expect((side?.x ?? 0) + (side?.width ?? 0) - (main?.x ?? 0)).toBeCloseTo(grid?.width ?? 0, 0);
-  const overflow = await latest.evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(table?.width).toBeCloseTo(grid?.width ?? 0, 0);
+  expect(main?.width).toBeCloseTo(grid?.width ?? 0, 0);
+  expect(table?.y ?? 0).toBeGreaterThan((main?.y ?? 0) + (main?.height ?? 0) - 1);
+  // Any scroll box inside the widget counts, not only the widget itself.
+  const overflow = await latest.evaluate((el) =>
+    Math.max(...[el, ...el.querySelectorAll("*")].map((node) => node.scrollWidth - node.clientWidth)),
+  );
   expect(overflow).toBeLessThanOrEqual(0);
 });
 

@@ -57,10 +57,17 @@ test("the revenue chart loads 14 days, switches to 7 days from the server, and s
 
   await page.setViewportSize({ width: 390, height: 844 });
   const latest = page.getByRole("region", { name: "Đơn mới nhất" });
-  const chartBox = await chart.boundingBox();
-  const latestBox = await latest.boundingBox();
-  expect(latestBox?.y ?? 0).toBeGreaterThan((chartBox?.y ?? 0) + (chartBox?.height ?? 0) - 1);
-  expect(latestBox?.width).toBeCloseTo(chartBox?.width ?? 0, 0);
+  // The chart redraws for the new width: wait until the latest orders sit below it at the same width.
+  await expect
+    .poll(async () => {
+      const chartBox = await chart.boundingBox();
+      const latestBox = await latest.boundingBox();
+      if (!chartBox || !latestBox) return "not laid out";
+      const below = latestBox.y >= chartBox.y + chartBox.height - 1;
+      const sameWidth = Math.abs(latestBox.width - chartBox.width) < 1;
+      return below && sameWidth ? "stacked" : `chart ${JSON.stringify(chartBox)} latest ${JSON.stringify(latestBox)}`;
+    })
+    .toBe("stacked");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });

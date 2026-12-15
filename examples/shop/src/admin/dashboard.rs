@@ -42,7 +42,7 @@ pub fn numbers() -> StatsWidget<User> {
 pub fn latest_orders() -> TableWidget<OrderResource> {
     TableWidget::<OrderResource>::latest("don-moi", 5)
         .title("Đơn mới nhất")
-        .span(WidgetSpan::Side)
+        .span(WidgetSpan::Full)
         .column(TextColumn::make(Order::code).label("Đơn").mono())
         .column(
             TextColumn::make(Order::customer_id)
@@ -131,7 +131,7 @@ pub fn revenue_chart() -> ChartWidget<User> {
     ChartWidget::<User>::make("revenue-chart", "Doanh thu theo ngày")
         .subtitle("Đơn đã thanh toán theo múi giờ cửa hàng")
         .bar()
-        .span(WidgetSpan::Main)
+        .span(WidgetSpan::Full)
         .money("VND")
         .y_axis(true)
         .highlight_last(true)

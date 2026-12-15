@@ -256,8 +256,8 @@ func TestTheRevenueChartBucketsPaidOrdersInVietnamTimezone(t *testing.T) {
 	}
 	if len(page.Widgets) != 3 ||
 		page.Widgets[0].ID != "so-lieu" || page.Widgets[0].Span != "full" ||
-		page.Widgets[1].ID != "revenue-chart" || page.Widgets[1].Type != "chart" || page.Widgets[1].Span != "main" ||
-		page.Widgets[2].ID != "don-moi" || page.Widgets[2].Span != "side" {
+		page.Widgets[1].ID != "revenue-chart" || page.Widgets[1].Type != "chart" || page.Widgets[1].Span != "full" ||
+		page.Widgets[2].ID != "don-moi" || page.Widgets[2].Span != "full" {
 		t.Fatalf("dashboard widgets = %+v", page.Widgets)
 	}
 }
