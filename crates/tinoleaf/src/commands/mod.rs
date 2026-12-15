@@ -5,7 +5,7 @@
 mod install;
 mod make_resource;
 mod model_parser;
-mod sensitive_fields;
+pub(crate) mod sensitive_fields;
 
 use std::io::{ErrorKind, Write};
 use std::path::Path;
