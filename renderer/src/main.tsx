@@ -6,6 +6,7 @@ import { createApiClient } from "./api/client";
 import { createQueryClient } from "./api/queries";
 import { createSessionGuard } from "./api/session-guard";
 import { App } from "./app";
+import { applyBrandColor } from "./brand/brand-tokens";
 import { createRouter, goToLogin } from "./router";
 import { applyTheme, initialTheme } from "./shell/use-theme";
 import { parseBoot, type Boot } from "./schema";
@@ -22,13 +23,16 @@ function mount(root: HTMLElement, boot: Boot) {
   );
 }
 
-// Before the first paint, so a dark page never flashes light.
-applyTheme(initialTheme());
+// Before the first paint, so dark mode or a custom brand colour never flashes the default.
+const initial = initialTheme();
+applyTheme(initial);
 
 const root = document.getElementById("tinoleaf");
 if (root) {
   try {
-    mount(root, parseBoot(root.dataset.boot));
+    const boot = parseBoot(root.dataset.boot);
+    applyBrandColor(boot.panel.brand.color, initial);
+    mount(root, boot);
   } catch (error) {
     // No React tree to draw an error with: one plain line, never HTML.
     root.textContent = error instanceof Error ? error.message : String(error);

@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { labelsEn, TinoUIProvider, ToastProvider, type SearchParamsAdapter } from "./tino-ui";
 import type { ApiClient } from "./api/client";
 import { ApiContext } from "./api/queries";
+import { useBrandColor } from "./brand/brand-tokens";
 import { TextProvider } from "./i18n";
 import { useLocaleChoice } from "./i18n/use-locale";
 import { LoginPage } from "./pages/login-page";
@@ -39,6 +40,7 @@ export function App({ boot, router, api, queryClient }: AppProps) {
   );
   const pageId = pageIdOf(route);
   const { theme, toggle } = useTheme();
+  useBrandColor(boot.panel.brand.color, theme);
   const [locale, setLocale] = useLocaleChoice(boot.panel.locale);
 
   return (

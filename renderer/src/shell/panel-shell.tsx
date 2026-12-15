@@ -15,6 +15,7 @@ import type { Boot, Locale, NavGroup } from "../schema";
 import { useTopbarLocale } from "./lang-switch";
 import { NoAccessPage } from "./no-access-page";
 import { NotificationBell } from "./notification-bell";
+import { PanelSwitcher } from "./panel-switcher";
 import { useGlobalSearch } from "./use-global-search";
 import type { Theme } from "./use-theme";
 
@@ -124,6 +125,11 @@ export function PanelShell({ boot, route, pageId, pathname, theme, onToggleTheme
   const panelId = schema.data?.panel.id ?? boot.panel.id;
   const timezone = schema.data?.panel.timezone ?? boot.panel.timezone;
   const notifications = schema.data?.notifications;
+  const panels = schema.data?.panels;
+  const panelSwitcher =
+    panels && panels.length >= 2 ? (
+      <PanelSwitcher panels={panels} currentId={panelId} />
+    ) : undefined;
   return (
     <AppFrame
       locationKey={pathname}
@@ -150,6 +156,7 @@ export function PanelShell({ boot, route, pageId, pathname, theme, onToggleTheme
       }
       topbar={
         <Topbar
+          left={panelSwitcher}
           search={globalSearch}
           actions={
             notifications ? (

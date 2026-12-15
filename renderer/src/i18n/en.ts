@@ -214,4 +214,6 @@ export const en: Text = {
   notificationsActionFailed: "Could not update notifications",
   notificationsListLabel: "Notification list",
   notificationsUnreadDot: "Unread",
+  // Multiple panels
+  panelSwitcherLabel: "Switch panel",
 };

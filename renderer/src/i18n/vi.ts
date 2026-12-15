@@ -221,6 +221,8 @@ export const vi = {
   notificationsActionFailed: "Chưa cập nhật được thông báo",
   notificationsListLabel: "Danh sách thông báo",
   notificationsUnreadDot: "Chưa đọc",
+  // Nhiều panel
+  panelSwitcherLabel: "Chuyển khu quản trị",
 };
 
 export type Text = typeof vi;
