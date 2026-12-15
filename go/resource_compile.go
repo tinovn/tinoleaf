@@ -53,6 +53,7 @@ type resourceMeta struct {
 	form                     *compiledForm     // nil: no create or edit page
 	infolist                 *compiledInfolist // nil: no view page
 	softDelete               *column           // nil: hard delete
+	globalSearchColumns      []column
 	pageHeaderActions        []*compiledAction
 	creates, updates         bool // the resource has a Create, an Update
 }
@@ -64,6 +65,17 @@ type compiledResource[M any, U auth.Authenticatable] struct {
 }
 
 func (c *compiledResource[M, U]) meta() *resourceMeta { return &c.m }
+
+func (m *resourceMeta) globalSearchColumnNames() []string {
+	if len(m.globalSearchColumns) == 0 {
+		return nil
+	}
+	names := make([]string, len(m.globalSearchColumns))
+	for i, c := range m.globalSearchColumns {
+		names[i] = c.Name
+	}
+	return names
+}
 
 func (r *Resource[M, U]) compile(p *Panel[U]) (resourceRuntime[U], error) {
 	where := fmt.Sprintf("resource `%s`", r.Slug)
@@ -151,7 +163,47 @@ func (r *Resource[M, U]) compile(p *Panel[U]) (resourceRuntime[U], error) {
 			return nil, err
 		}
 	}
+	if r.GlobalSearchColumns != nil {
+		cols, err := compileGlobalSearchColumns(where, reflect.ValueOf(proto), r.GlobalSearchColumns(proto))
+		if err != nil {
+			return nil, err
+		}
+		c.m.globalSearchColumns = cols
+	}
 	return c, nil
+}
+
+func compileGlobalSearchColumns(where string, proto reflect.Value, ptrs []any) ([]column, error) {
+	if len(ptrs) == 0 {
+		return nil, nil
+	}
+	modelType := proto.Elem().Type()
+	cols := make([]column, 0, len(ptrs))
+	for i, ptr := range ptrs {
+		if ptr == nil {
+			return nil, fmt.Errorf("%s global search column %d: nil pointer. Pass a pointer to a string field of %s such as &p.Name, or remove it from GlobalSearchColumns.", where, i+1, modelType)
+		}
+		rv := reflect.ValueOf(ptr)
+		if rv.Kind() != reflect.Pointer || rv.IsNil() {
+			return nil, fmt.Errorf("%s global search column %d: expected a pointer to a string field of %s such as &p.Name, got %T. Fix GlobalSearchColumns.", where, i+1, modelType, ptr)
+		}
+		col, err := (fieldRef{ptr: rv}).resolve(proto)
+		if err != nil {
+			return nil, fmt.Errorf("%s global search: %w", where, err)
+		}
+		if !isStringColumnType(col.Type) {
+			return nil, fmt.Errorf("%s global search: column `%s` (%s) must be a string column (string or *string). Remove it from GlobalSearchColumns.", where, col.Name, col.Type)
+		}
+		cols = append(cols, col)
+	}
+	return cols, nil
+}
+
+func isStringColumnType(t reflect.Type) bool {
+	if t.Kind() == reflect.String {
+		return true
+	}
+	return t.Kind() == reflect.Pointer && t.Elem().Kind() == reflect.String
 }
 
 // checkRelationInputs: a relationship's value is checked against the related resource under the form

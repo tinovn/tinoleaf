@@ -36,6 +36,9 @@ type Panel[U auth.Authenticatable] struct {
 	widgets []Widget[U]
 
 	demoLogins []schema.DemoLogin
+
+	globalSearchPlaceholder    string
+	globalSearchPlaceholderSet bool
 }
 
 // navEntry is a resource in menu order, or (resource nil) the start of a labelled group.
@@ -85,6 +88,13 @@ func (p *Panel[U]) DemoLogin(label, email, password string) *Panel[U] {
 	return p
 }
 
+// GlobalSearchPlaceholder sets custom placeholder text shown inside the topbar global search input (⌘K).
+func (p *Panel[U]) GlobalSearchPlaceholder(placeholder string) *Panel[U] {
+	p.globalSearchPlaceholder = placeholder
+	p.globalSearchPlaceholderSet = true
+	return p
+}
+
 // NavigationGroup starts a labelled group of the menu; resources added after it belong to it.
 func (p *Panel[U]) NavigationGroup(label string) *Panel[U] {
 	p.nav = append(p.nav, navEntry[U]{group: label})
@@ -108,3 +118,5 @@ func (p *Panel[U]) resources() []ResourceOf[U] {
 }
 
 func (p *Panel[U]) panelPath() string { return p.path }
+
+func (p *Panel[U]) globalSearchPlaceholderText() string { return p.globalSearchPlaceholder }
