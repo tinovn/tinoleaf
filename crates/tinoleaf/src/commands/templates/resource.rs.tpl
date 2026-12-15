@@ -28,8 +28,8 @@ impl Resource for {{Model}}Resource {
     fn table(table: Table<{{Model}}>) -> Table<{{Model}}> {
         table{{columns}}
             .action(EditAction)
-            .action(DeleteAction)
-            .bulk_action(BulkDeleteAction)
+            .action(DeleteAction){{trash_actions}}
+            .bulk_action(BulkDeleteAction){{trash_bulk_actions}}
     }
 
     fn form(form: Form<{{Model}}>) -> Form<{{Model}}> {
@@ -61,7 +61,7 @@ impl Resource for {{Model}}Resource {
     fn can_delete(user: &User, record: &{{Model}}) -> bool {
         {{Model}}Policy::delete(user, record)
     }
-{{writes}}
+{{soft_deletes}}{{writes}}
     async fn delete(record: {{Model}}) -> laravel::Result<()> {
         record.delete().await?;
         Ok(())

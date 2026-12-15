@@ -370,9 +370,22 @@ pub(crate) fn generate_resource(
     };
 
     let generated = info.is_some();
+    // `deleted_at: Option<Timestamp>`: Delete moves a record to the trash, restore and force delete come with it.
+    let soft = info.is_some_and(|info| {
+        info.fields
+            .iter()
+            .any(|field| field.name == "deleted_at" && field.optional && field.ty == "Timestamp")
+    });
+    if soft {
+        time_types.insert("Timestamp");
+    }
     let mut uses = String::from("use laravel::db::Builder;\n");
     if generated {
-        uses.push_str("use laravel::model::{create, update};\n");
+        uses.push_str(if soft {
+            "use laravel::model::{Column, create, update};\n"
+        } else {
+            "use laravel::model::{create, update};\n"
+        });
         if time_types.contains("Date") {
             uses.push_str("use laravel::time::civil::Date;\n");
         }
@@ -468,6 +481,33 @@ pub(crate) fn generate_resource(
                     "Every record, for whoever passes the policy. Filter by user when needed, for example:",
                 ),
             ),
+            (
+                "trash_actions",
+                if soft { "\n            .action(RestoreAction)\n            .action(ForceDeleteAction)" } else { "" },
+            ),
+            (
+                "trash_bulk_actions",
+                if soft {
+                    "\n            .bulk_action(BulkRestoreAction)\n            .bulk_action(BulkForceDeleteAction)"
+                } else {
+                    ""
+                },
+            ),
+            (
+                "soft_deletes",
+                &if soft {
+                    format!(
+                        "\n    fn soft_delete_column() -> Option<Column<{model}, Option<Timestamp>>> {{\n        \
+                         Some({model}::deleted_at)\n    }}\n\n    \
+                         fn can_restore(user: &User, record: &{model}) -> bool {{\n        \
+                         {model}Policy::restore(user, record)\n    }}\n\n    \
+                         fn can_force_delete(user: &User, record: &{model}) -> bool {{\n        \
+                         {model}Policy::force_delete(user, record)\n    }}\n"
+                    )
+                } else {
+                    String::new()
+                },
+            ),
             ("writes", &writes),
             (
                 "create_doc",
@@ -507,6 +547,36 @@ pub(crate) fn generate_resource(
             ),
             ("models", &policy_models),
             ("Model", model),
+            (
+                "trash_abilities",
+                &if soft {
+                    [
+                        (
+                            "restore",
+                            lang.pick(
+                                "TODO(tinoleaf): cho phép ai khôi phục từ thùng rác?",
+                                "TODO(tinoleaf): who may restore from the trash?",
+                            ),
+                        ),
+                        (
+                            "force_delete",
+                            lang.pick(
+                                "TODO(tinoleaf): cho phép ai? Xoá vĩnh viễn không lấy lại được.",
+                                "TODO(tinoleaf): who may? A force delete cannot be undone.",
+                            ),
+                        ),
+                    ]
+                    .map(|(ability, todo)| {
+                        format!(
+                            "\n    pub fn {ability}(_user: &User, _record: &{model}) -> bool {{\n        \
+                             // {todo}\n        false\n    }}\n"
+                        )
+                    })
+                    .concat()
+                } else {
+                    String::new()
+                },
+            ),
             (
                 "todo",
                 lang.pick(

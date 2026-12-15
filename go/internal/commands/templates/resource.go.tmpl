@@ -47,7 +47,13 @@ func {{.PluralModel}}() *tinoleaf.Resource[models.{{.Model}}, models.User] {
 {{- end}}
 				EditAction().
 				DeleteAction().
-				BulkDeleteAction()
+{{- if .SoftDelete}}
+				RestoreAction().
+				ForceDeleteAction().
+{{- end}}
+				BulkDeleteAction(){{if .SoftDelete}}.
+				BulkRestoreAction().
+				BulkForceDeleteAction(){{end}}
 		},
 		Form: func({{if .HasFields}}r{{else}}_{{end}} *models.{{.Model}}) *tinoleaf.Form {
 			return tinoleaf.NewForm(){{range .FormFields}}.
@@ -63,6 +69,11 @@ func {{.PluralModel}}() *tinoleaf.Resource[models.{{.Model}}, models.User] {
 		CanCreate:  policies.{{.Model}}Create,
 		CanUpdate:  policies.{{.Model}}Update,
 		CanDelete:  policies.{{.Model}}Delete,
+{{- if .SoftDelete}}
+		SoftDelete:     func(r *models.{{.Model}}) **time.Time { return &r.{{.SoftDelete}} },
+		CanRestore:     policies.{{.Model}}Restore,
+		CanForceDelete: policies.{{.Model}}ForceDelete,
+{{- end}}
 {{- if .Generated}}
 		Create: tinoleaf.CreateWith(func(ctx context.Context, _ *models.User, {{if .HasFields}}in{{else}}_{{end}} {{.Model}}CreateInput) (*models.{{.Model}}, error) {
 {{- if .MissingTodo}}

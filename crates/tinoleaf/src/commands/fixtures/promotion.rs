@@ -10,6 +10,7 @@ pub struct Promotion {
     pub starts_on: Date,
     pub ends_on: Option<Date>,
     pub notes: Option<String>,
+    pub deleted_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

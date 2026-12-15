@@ -230,3 +230,41 @@ fn a_title_is_the_first_naming_column() {
     let order = parse(include_str!("../fixtures/order.rs"), None).unwrap();
     assert_eq!(title_column(&order).as_deref(), Some("code"));
 }
+
+#[test]
+fn a_model_with_deleted_at_gets_the_trash_with_both_abilities_refused() {
+    let model = parse(
+        "use laravel::model::model;\nuse laravel::time::Timestamp;\n\n#[model]\npub struct Coupon {\n    \
+         pub id: u64,\n    pub code: String,\n    pub deleted_at: Option<Timestamp>,\n    \
+         pub created_at: Timestamp,\n    pub updated_at: Timestamp,\n}\n",
+        None,
+    )
+    .unwrap();
+    let generated = generate_resource("Coupon", Some(&model), &BTreeMap::new(), Lang::En);
+    let resource = code(&generated.resource);
+    for line in [
+        ".action(RestoreAction)",
+        ".action(ForceDeleteAction)",
+        ".bulk_action(BulkRestoreAction)",
+        ".bulk_action(BulkForceDeleteAction)",
+        "fn soft_delete_column() -> Option<Column<Coupon, Option<Timestamp>>> {",
+        "Some(Coupon::deleted_at)",
+        "CouponPolicy::restore(user, record)",
+        "CouponPolicy::force_delete(user, record)",
+        "use laravel::model::{Column, create, update};",
+        "use laravel::time::Timestamp;",
+    ] {
+        assert!(resource.contains(line), "{line}\n{resource}");
+    }
+    let policy = code(&generated.policy);
+    assert_eq!(policy.matches("        false").count(), 7, "{policy}");
+    assert!(policy.contains("pub fn restore(_user: &User, _record: &Coupon) -> bool {"));
+    assert!(policy.contains("pub fn force_delete(_user: &User, _record: &Coupon) -> bool {"));
+    assert!(generated.policy.contains("// TODO(tinoleaf): who may restore from the trash?"));
+    assert!(generated.policy.contains("// TODO(tinoleaf): who may? A force delete cannot be undone."));
+
+    // Without deleted_at nothing about the trash is written.
+    let plain = product();
+    assert!(!plain.resource.contains("Restore") && !plain.resource.contains("soft_delete_column"));
+    assert!(!plain.policy.contains("restore"));
+}

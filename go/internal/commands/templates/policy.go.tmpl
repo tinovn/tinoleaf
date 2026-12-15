@@ -45,4 +45,22 @@ func {{.Model}}Delete(_ *models.{{.Model}}) auth.Ability[models.User] {
 		return auth.Allow(false)
 	}
 }
+{{- if .SoftDelete}}
+
+// {{.Model}}Restore: {{.Restore}}
+func {{.Model}}Restore(_ *models.{{.Model}}) auth.Ability[models.User] {
+	return func(_ context.Context, _ *models.User) error {
+		// {{.RestoreTodo}}
+		return auth.Allow(false)
+	}
+}
+
+// {{.Model}}ForceDelete: {{.ForceDelete}}
+func {{.Model}}ForceDelete(_ *models.{{.Model}}) auth.Ability[models.User] {
+	return func(_ context.Context, _ *models.User) error {
+		// {{.ForceDeleteTodo}}
+		return auth.Allow(false)
+	}
+}
+{{- end}}
 {{end}}

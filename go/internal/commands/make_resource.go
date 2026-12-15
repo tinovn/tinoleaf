@@ -201,25 +201,27 @@ type ruleFieldData struct {
 }
 
 type resourceTemplateData struct {
-	Header          string
-	LeftOutTitle    string
-	LeftOut         []skippedField
-	Module          string
-	Model           string
-	PluralModel     string
-	ResourceDoc     string
-	Slug            string
-	LabelNote       string
-	Label           string
-	PluralLabel     string
-	QueryNote       string
-	WriteTodo       string
-	MissingTodo     string
-	CreateDoc       string
-	UpdateDoc       string
-	Generated       bool
-	HasTime         bool
-	HasDate         bool
+	Header       string
+	LeftOutTitle string
+	LeftOut      []skippedField
+	Module       string
+	Model        string
+	PluralModel  string
+	ResourceDoc  string
+	Slug         string
+	LabelNote    string
+	Label        string
+	PluralLabel  string
+	QueryNote    string
+	WriteTodo    string
+	MissingTodo  string
+	CreateDoc    string
+	UpdateDoc    string
+	Generated    bool
+	HasTime      bool
+	HasDate      bool
+	// SoftDelete is the field of a deleted_at *time.Time column: Delete moves a record to the trash.
+	SoftDelete      string
 	HasRule         bool
 	HasUnique       bool
 	NeedsStrconv    bool
@@ -371,6 +373,12 @@ func generateResource(module, modelName string, info *modelparse.Model, related 
 		}
 
 		for _, f := range info.Fields {
+			if f.Column == "deleted_at" && f.Type == "*time.Time" {
+				data.SoftDelete = f.Name
+				data.HasTime = true
+			}
+		}
+		for _, f := range info.Fields {
 			if f.Column == "" || f.Relation != "" {
 				continue
 			}
@@ -513,7 +521,7 @@ func generateResource(module, modelName string, info *modelparse.Model, related 
 	if err != nil {
 		return generatedResource{}, err
 	}
-	policySrc, err := policyFile(module, modelName, lang)
+	policySrc, err := policyFile(module, modelName, data.SoftDelete != "", lang)
 	if err != nil {
 		return generatedResource{}, err
 	}

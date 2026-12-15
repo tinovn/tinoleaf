@@ -45,3 +45,19 @@ func OddItemDelete(_ *models.OddItem) auth.Ability[models.User] {
 		return auth.Allow(false)
 	}
 }
+
+// OddItemRestore: ai khôi phục bản ghi này từ thùng rác.
+func OddItemRestore(_ *models.OddItem) auth.Ability[models.User] {
+	return func(_ context.Context, _ *models.User) error {
+		// TODO(tinoleaf): cho phép ai khôi phục từ thùng rác?
+		return auth.Allow(false)
+	}
+}
+
+// OddItemForceDelete: ai xoá vĩnh viễn bản ghi này trong thùng rác.
+func OddItemForceDelete(_ *models.OddItem) auth.Ability[models.User] {
+	return func(_ context.Context, _ *models.User) error {
+		// TODO(tinoleaf): cho phép ai? Xoá vĩnh viễn không lấy lại được.
+		return auth.Allow(false)
+	}
+}

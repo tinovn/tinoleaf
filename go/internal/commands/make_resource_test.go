@@ -132,6 +132,7 @@ type OddItem struct {
 	Reviewer      *Author     ` + "`json:\"reviewer,omitzero\" model:\"belongs_to,foreign_key=reviewer_email,owner_key=email\"`" + `
 	MetricID      int64       ` + "`json:\"metric_id\"`" + `
 	Metric        *Metric     ` + "`json:\"metric,omitzero\" model:\"belongs_to\"`" + `
+	DeletedAt     *time.Time  ` + "`json:\"deleted_at\"`" + `
 	CreatedAt     time.Time   ` + "`json:\"created_at\"`" + `
 	UpdatedAt     time.Time   ` + "`json:\"updated_at\"`" + `
 }
@@ -836,4 +837,48 @@ func TestPlainResourceCreateAndUpdateAnswer501(t *testing.T) {
 	runGo("build", "./...")
 	runGo("vet", "./...")
 	runGo("test", "-count=1", "./...")
+}
+
+func TestADeletedAtColumnGetsTheTrashWithBothAbilitiesRefused(t *testing.T) {
+	base := setupShopApp(t)
+	writeFile(t, filepath.Join(base, "models", "odd_item.go"), oddModelsSource)
+	client := newCommandApp(t, base)
+	client.Command("make:tinoleaf-resource OddItem --generate --lang=en").AssertSuccessful()
+	resource := codeOnly(readText(t, filepath.Join(base, "admin", "resources", "odd_item.go")))
+	for _, want := range []string{
+		"RestoreAction().",
+		"ForceDeleteAction().",
+		"BulkRestoreAction().",
+		"BulkForceDeleteAction()",
+		"SoftDelete:     func(r *models.OddItem) **time.Time { return &r.DeletedAt },",
+		"CanRestore:     policies.OddItemRestore,",
+		"CanForceDelete: policies.OddItemForceDelete,",
+	} {
+		if !strings.Contains(resource, want) {
+			t.Errorf("missing %q in:\n%s", want, resource)
+		}
+	}
+	raw := readText(t, filepath.Join(base, "policies", "odd_item.go"))
+	if n := strings.Count(codeOnly(raw), "return auth.Allow(false)"); n != 7 {
+		t.Errorf("got %d refusals, want 7:\n%s", n, raw)
+	}
+	for _, want := range []string{
+		"func OddItemRestore(", "func OddItemForceDelete(",
+		"// TODO(tinoleaf): who may restore from the trash?",
+		"// TODO(tinoleaf): who may? A force delete cannot be undone.",
+	} {
+		if !strings.Contains(raw, want) {
+			t.Errorf("missing %q in:\n%s", want, raw)
+		}
+	}
+
+	// Without deleted_at nothing about the trash is written.
+	client.Command("make:tinoleaf-resource Product --generate").AssertSuccessful()
+	product := readText(t, filepath.Join(base, "admin", "resources", "product.go"))
+	if strings.Contains(product, "Restore") || strings.Contains(product, "SoftDelete") {
+		t.Errorf("a product without deleted_at got the trash:\n%s", product)
+	}
+	if strings.Contains(readText(t, filepath.Join(base, "policies", "product.go")), "Restore") {
+		t.Errorf("a product without deleted_at got a restore policy")
+	}
 }
