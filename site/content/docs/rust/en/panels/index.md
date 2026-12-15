@@ -27,6 +27,14 @@ A `Panel<U>` defines one complete admin area mounted at a URL prefix (such as `/
 | `.resource::<R>()` | — | Registers a `Resource<User = U>` in menu order |
 | `.widget(..)` | — | Appends a `StatsWidget<U>` or `TableWidget<R>` to the dashboard |
 
+## Validation messages {#validation-messages}
+
+When a panel uses `.locale(Locale::Vi)` (the default), Tinoleaf translates default English `laravel-rust` validation messages into Vietnamese on every `422` response from panel data routes (`_records`, `_action`, and other panel data endpoints), substituting the field's declared form or action-dialog label (nested keys such as `items.0.name` use the root `items` field's label).
+
+- With `.locale(Locale::En)`, default English framework messages stay unchanged.
+- Custom rule messages set via `.message("...")` and Tinoleaf's own messages are always preserved as written.
+- Sign-in and sign-out routes (`_login`, `_logout`) keep their own messages and are not rewritten.
+
 :::cards
 - panels/boot-checks | Boot checks | See every startup validation `Panel::check` runs before serving requests.
 - production | Production | Run a panel under a subpath with `asset_prefix`, `SESSION_PATH`, and nginx.

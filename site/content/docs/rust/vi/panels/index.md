@@ -27,6 +27,14 @@ Một `Panel<U>` định nghĩa một khu quản trị hoàn chỉnh gắn tại
 | `.resource::<R>()` | — | Đăng ký một `Resource<User = U>` theo thứ tự xuất hiện trên menu |
 | `.widget(..)` | — | Thêm `StatsWidget<U>` hoặc `TableWidget<R>` lên trang tổng quan |
 
+## Thông báo kiểm dữ liệu {#thong-bao-kiem-du-lieu}
+
+Khi panel đặt `.locale(Locale::Vi)` (mặc định), Tinoleaf tự dịch các câu lỗi kiểm dữ liệu mặc định tiếng Anh của `laravel-rust` sang tiếng Việt trên mọi phản hồi `422` của các đường dữ liệu panel (`_records`, `_action` và các endpoint dữ liệu khác), đồng thời thay tên trường bằng nhãn đã khai báo trên form hoặc hộp thoại thao tác (khoá lồng nhau như `items.0.name` dùng nhãn của trường gốc `items`).
+
+- Đặt `.locale(Locale::En)` thì câu mặc định tiếng Anh của framework được giữ nguyên.
+- Câu thông báo riêng gắn bằng `.message("...")` trên quy tắc và các thông báo do Tinoleaf tự viết luôn giữ nguyên.
+- Các đường đăng nhập và đăng xuất (`_login`, `_logout`) dùng bộ thông báo riêng, không đi qua lớp dịch này.
+
 :::cards
 - panels/boot-checks | Kiểm tra lúc khởi động | Xem toàn bộ quy tắc mà `Panel::check` rà soát trước khi mở cổng nhận request.
 - production | Triển khai production | Chạy panel dưới đường dẫn con với `asset_prefix`, `SESSION_PATH` và nginx.

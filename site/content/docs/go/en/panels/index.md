@@ -27,6 +27,14 @@ A `*tinoleaf.Panel[U]` defines one complete admin area mounted at a URL prefix (
 | `.Resource(r)` | — | Registers a `*Resource[M, U]` in menu order |
 | `.Widget(w)` | — | Appends a `*StatsWidget[U]` or `*TableWidget[M, U]` to the dashboard |
 
+## Validation messages {#validation-messages}
+
+When a panel uses `.Locale(tinoleaf.Vi)` (the default), Tinoleaf translates default English `go.laravel.com/validation` messages into Vietnamese on every `422` response from panel data routes (`_records`, `_action`, and other panel data endpoints), substituting the field's declared form or action-dialog label (nested keys such as `items.0.name` use the root `items` field's label).
+
+- With `.Locale(tinoleaf.En)`, default English framework messages stay unchanged.
+- Custom rule messages set via `.Message("...")` and Tinoleaf's own messages are always preserved as written.
+- Sign-in and sign-out routes (`_login`, `_logout`) keep their own messages and are not rewritten.
+
 :::cards
 - panels/boot-checks | Boot checks | See every startup check `tinoleaf.New` performs during `laravel.New`.
 - production | Production | Run a Go panel under a subpath with `AssetPrefix`, `SESSION_PATH`, and nginx.
