@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{assert_schema, user};
+use common::{assert_schema, category, product, user};
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -61,6 +61,23 @@ async fn a_viewer_sees_only_what_it_may_do(app: Application) {
     page(&app, &viewer, "categories").await.assert_status(403);
     page(&app, &viewer, "categories/create").await.assert_status(403);
     page(&app, &viewer, "products/create").await.assert_status(403);
+}
+
+#[laravel::test(app = common::create)]
+async fn the_edit_page_is_refused_to_a_user_who_may_not_change_the_record(app: Application) {
+    let cakes = category("Bánh ngọt").await;
+    let shown = product("Bánh bông lan", "BBL-01", &cakes, None, true).await;
+    let key = shown.id;
+    // A viewer may see the record but not change it: no edit page, so no form with a save button.
+    let viewer = user("viewer").await;
+    page(&app, &viewer, &format!("products/{key}/edit"))
+        .await
+        .assert_status(403);
+    let admin = user("admin").await;
+    let edit = page(&app, &admin, &format!("products/{key}/edit")).await;
+    edit.assert_ok();
+    assert_eq!(edit.json()["page"]["kind"], "edit");
+    assert_eq!(edit.json()["page"]["can"]["update"], true);
 }
 
 #[laravel::test(app = common::create)]

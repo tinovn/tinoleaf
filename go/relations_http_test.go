@@ -372,9 +372,7 @@ func TestEditAndViewPagesListTheRelationsTheUserMayUse(t *testing.T) {
 		if len(staffPage.Relations) != 1 || staffPage.Relations[0].Can != (tinoschema.RelationCan{Attach: true, Detach: true}) {
 			t.Fatalf("combo relations = %+v", staffPage.Relations)
 		}
-		// Categories are not listed for viewers: the relation is left out.
-		if hidden := page(t, viewer, "combos/"+combo+"/edit"); len(hidden.Relations) != 0 {
-			t.Fatalf("viewer combo relations = %+v", hidden.Relations)
-		}
+		// Viewers may not change the combo: no edit page at all.
+		viewer.WithHeader("Accept", "application/json").Get("/admin/_schema?page=combos/" + combo + "/edit").AssertForbidden()
 	})
 }

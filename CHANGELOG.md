@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Sign-in counters by account now share one key for every spelling of an email: Unicode compatibility form (NFKD), combining marks dropped, `đ` → `d`, lower case. On a users table whose collation ignores accents and width (MySQL `utf8mb4_0900_ai_ci`), `ádmin@x`, `a\u0301dmin@x` and full-width `ａｄｍｉｎ@x` no longer get separate guesses.
 - Removed the `0.1.0` non-SQLite startup warning (`search ignores Vietnamese marks only on SQLite`) in `crates/tinoleaf/src/provider.rs` and `go/http_routes.go`, and updated `schema/v1/http-contract.md` §5 to specify uniform Vietnamese accent-insensitive search across SQLite, PostgreSQL, and MySQL / MariaDB.
+- `_schema?page={resource}/{key}/edit` now answers `403` to a user who may view the record but not update it (`can_update` / `CanUpdate`), in Rust and Go. Before, it sent the edit form with `can.update: false`, the renderer drew a save button and its option lists failed with `403`; writes were already refused. Such users open the view page.
 - `site/`: migrated from Vite SPA to Next.js 16 App Router static export (`output: "export"`, `trailingSlash: false`) emitting full static HTML to `site/out/` with static `<html lang="en|vi">`, Metadata API SEO tags (canonical, `hreflang`, Open Graph, Twitter card), synchronous `/theme-init.js` dark-mode init, equal Laravel for Rust and Laravel Go coverage on Home synced with `tinoleaf:stack`, and full-width balanced layouts across 1920, 1440, and 390 viewports.
 
 ## [go/v0.1.0] - 2026-12-14

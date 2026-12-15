@@ -116,9 +116,6 @@ func TestSchemaPageEmitsFilteredCustomActions(t *testing.T) {
 		t.Fatalf("edit published actions = %+v", editPublished.Actions)
 	}
 
-	// Staff gets no page actions on edit page.
-	staffEdit := pageOf(t, c.ActingAs(staff).Get("/admin/_schema?page=categories/"+draftID+"/edit").AssertOK().Body)
-	if len(staffEdit.Actions) != 0 {
-		t.Fatalf("staff edit actions = %+v, want empty", staffEdit.Actions)
-	}
+	// Staff may not change categories: no edit page, so no page actions either.
+	c.ActingAs(staff).Get("/admin/_schema?page=categories/" + draftID + "/edit").AssertForbidden()
 }

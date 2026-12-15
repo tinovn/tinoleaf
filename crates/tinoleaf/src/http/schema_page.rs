@@ -163,6 +163,10 @@ pub(crate) async fn show<U: Authenticatable>(
         [slug, key, "edit"] => {
             let resource = panel.find_resource(slug).ok_or_else(not_found)?;
             let (row, title, page_actions) = resource.viewable(&user, key).await?;
+            // The edit page is for users who may change this record; the others open the view page.
+            if !row.update {
+                return Err(forbidden());
+            }
             relations = resource.relation_schemas(&user, row.update, false);
             let meta = resource.meta();
             (
