@@ -5,7 +5,10 @@ use std::collections::HashSet;
 use std::fmt;
 
 use crate::column::Relation;
+use crate::field::FieldSpec;
 use crate::panel::Panel;
+use crate::schema::FieldKind;
+use crate::value::MAX_ARRAY_ITEMS;
 
 /// Why a panel cannot boot.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -92,6 +95,9 @@ impl<U: Send + Sync + 'static> Panel<U> {
             {
                 return fail(format!("`{slug}` form: columns({columns}) must be 1 or 2."));
             }
+            for field in &form.fields {
+                check_field(slug, field).or_else(fail)?;
+            }
             for column in &table.columns {
                 if column.schema.searchable && !crate::search::sql::plain_identifier(column.source) {
                     return fail(format!(
@@ -145,6 +151,92 @@ impl<U: Send + Sync + 'static> Panel<U> {
         }
         Ok(())
     }
+}
+
+fn check_field(slug: &str, field: &FieldSpec) -> Result<(), String> {
+    let name = &field.schema.name;
+    match &field.schema.kind {
+        FieldKind::MultiSelect {
+            options,
+            min_items,
+            max_items,
+            ..
+        } => {
+            if field.relation.is_none() && options.as_ref().is_none_or(Vec::is_empty) {
+                return Err(format!(
+                    "`{slug}` form: multi_select `{name}` needs static `options(..)` or a relationship."
+                ));
+            }
+            check_item_bounds(slug, name, *min_items, *max_items)?;
+        }
+        FieldKind::CheckboxList {
+            options,
+            columns,
+            min_items,
+            max_items,
+            ..
+        } => {
+            if options.is_empty() {
+                return Err(format!(
+                    "`{slug}` form: checkbox_list `{name}` needs at least one option."
+                ));
+            }
+            if let Some(cols) = columns
+                && !(1..=3).contains(cols)
+            {
+                return Err(format!(
+                    "`{slug}` form: checkbox_list `{name}` columns({cols}) must be 1, 2 or 3."
+                ));
+            }
+            check_item_bounds(slug, name, *min_items, *max_items)?;
+        }
+        FieldKind::Radio { options, .. } => {
+            if options.is_empty() {
+                return Err(format!("`{slug}` form: radio `{name}` needs at least one option."));
+            }
+        }
+        FieldKind::Tags {
+            max_items,
+            max_tag_length,
+            ..
+        } => {
+            check_item_bounds(slug, name, None, *max_items)?;
+            if let Some(max_len) = max_tag_length
+                && *max_len == 0
+            {
+                return Err(format!(
+                    "`{slug}` form: tags `{name}` max_tag_length must be at least 1."
+                ));
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn check_item_bounds(slug: &str, name: &str, min_items: Option<u16>, max_items: Option<u16>) -> Result<(), String> {
+    if let Some(min) = min_items
+        && (min == 0 || usize::from(min) > MAX_ARRAY_ITEMS)
+    {
+        return Err(format!(
+            "`{slug}` form: field `{name}` min_items({min}) must be between 1 and {MAX_ARRAY_ITEMS}."
+        ));
+    }
+    if let Some(max) = max_items
+        && (max == 0 || usize::from(max) > MAX_ARRAY_ITEMS)
+    {
+        return Err(format!(
+            "`{slug}` form: field `{name}` max_items({max}) must be between 1 and {MAX_ARRAY_ITEMS}."
+        ));
+    }
+    if let (Some(min), Some(max)) = (min_items, max_items)
+        && min > max
+    {
+        return Err(format!(
+            "`{slug}` form: field `{name}` min_items({min}) cannot exceed max_items({max})."
+        ));
+    }
+    Ok(())
 }
 
 fn check_relation(slug: &str, relation: &Relation, models: &HashSet<std::any::TypeId>) -> Result<(), String> {

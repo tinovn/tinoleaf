@@ -27,7 +27,10 @@ mod widget;
 
 pub use action::{BulkDeleteAction, DeleteAction, EditAction};
 pub use column::{BadgeColumn, DateColumn, MoneyColumn, NumberColumn, TableColumn, TextColumn, ToggleColumn};
-pub use field::{DatePicker, DateTimePicker, FormField, MoneyInput, NumberInput, Select, TextInput, Textarea, Toggle};
+pub use field::{
+    CheckboxList, DatePicker, DateTimePicker, FormField, MoneyInput, MultiSelect, NumberInput, Radio, Select,
+    TagsInput, TextInput, Textarea, Toggle,
+};
 pub use filter::{SelectFilter, TableFilter, TernaryFilter};
 pub use form::{Form, Section};
 pub use panel::Panel;
@@ -43,9 +46,9 @@ pub use widget::{DashboardWidget, Stat, StatValue, StatsWidget, TableWidget, Wid
 pub mod prelude {
     pub use crate::schema::{Breakpoint, Color, Icon, Locale, SortDirection, WidgetSpan};
     pub use crate::{
-        BadgeColumn, BulkDeleteAction, DateColumn, DatePicker, DateTimePicker, DeleteAction, EditAction, Form,
-        MoneyColumn, MoneyInput, NumberColumn, NumberInput, Panel, Resource, Section, Select, SelectFilter, Stat,
-        StatValue, StatsWidget, Table, TableWidget, TernaryFilter, TextColumn, TextInput, Textarea, Toggle,
-        ToggleColumn, WidgetContext,
+        BadgeColumn, BulkDeleteAction, CheckboxList, DateColumn, DatePicker, DateTimePicker, DeleteAction, EditAction,
+        Form, MoneyColumn, MoneyInput, MultiSelect, NumberColumn, NumberInput, Panel, Radio, Resource, Section, Select,
+        SelectFilter, Stat, StatValue, StatsWidget, Table, TableWidget, TagsInput, TernaryFilter, TextColumn,
+        TextInput, Textarea, Toggle, ToggleColumn, WidgetContext,
     };
 }
