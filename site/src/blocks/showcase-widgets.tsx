@@ -12,7 +12,7 @@ import {
   type BarSeries,
   type LineSeries,
 } from "@tino/ui";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { formatMoney, formatMoneyCompact } from "../../../renderer/src/format";
 import type { ChartVariant } from "../../../renderer/src/schema";
 import revenueFixture from "../../../schema/v1/fixtures/widget-data.chart-revenue.json";
@@ -64,6 +64,31 @@ export function ChartWidgetShowcase() {
   const en = lang === "en";
   const [variant, setVariant] = useState<ChartVariant>("bar");
   const [range, setRange] = useState<RangeKey>("14d");
+  const barBoxRef = useRef<HTMLDivElement>(null);
+  const [barWidth, setBarWidth] = useState(0);
+  const isBar = variant === "bar" || variant === "grouped_bar";
+
+  useEffect(() => {
+    if (!isBar) {
+      return;
+    }
+    const el = barBoxRef.current;
+    if (!el) {
+      return;
+    }
+    const update = () => {
+      setBarWidth(el.clientWidth);
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+    };
+  }, [isBar]);
 
   const dataset = useMemo(() => buildDataset(range), [range]);
   const totalSum = useMemo(() => dataset.total.reduce((acc, v) => acc + v, 0), [dataset.total]);
@@ -104,7 +129,17 @@ export function ChartWidgetShowcase() {
   const subtitle = en ? "Paid orders in store timezone" : "Đơn đã thanh toán theo múi giờ cửa hàng";
   const onlineLabel = en ? "Online" : "Trực tuyến";
   const storeLabel = en ? "In-store" : "Tại cửa hàng";
-  const every = range === "30d" ? 5 : range === "14d" ? 2 : 1;
+  const baseEvery = range === "30d" ? 5 : range === "14d" ? 2 : 1;
+  const every = useMemo(() => {
+    const count = dataset.labels.length;
+    if (count <= 1 || barWidth <= 0) return baseEvery;
+    const maxLabels = Math.max(2, Math.floor(barWidth / 64));
+    let step = Math.max(baseEvery, Math.ceil(count / maxLabels));
+    while (step > baseEvery && count > 2 && step < count - 1 && (count - 1) % step === 1) {
+      step += 1;
+    }
+    return step;
+  }, [baseEvery, dataset.labels.length, barWidth]);
 
   const barSeries: BarSeries[] = [
     { name: onlineLabel, color: "bg-brand", data: dataset.online },
@@ -167,7 +202,9 @@ export function ChartWidgetShowcase() {
                   </span>
                 </p>
               </div>
-              {rangeControl}
+              <div data-theme="dark" className="shrink-0">
+                {rangeControl}
+              </div>
             </div>
             <div className="mt-3">
               <AreaChart
@@ -204,16 +241,18 @@ export function ChartWidgetShowcase() {
             {variant === "line" ? (
               <LineChart label={title} labels={dataset.labels} series={lineSeries} format={formatVal} />
             ) : (
-              <BarChart
-                label={title}
-                labels={dataset.labels}
-                series={barSeries}
-                mode={variant === "grouped_bar" ? "grouped" : "stacked"}
-                yAxis={formatAxis}
-                formatValue={formatVal}
-                highlightLast={variant === "bar"}
-                every={every}
-              />
+              <div ref={barBoxRef}>
+                <BarChart
+                  label={title}
+                  labels={dataset.labels}
+                  series={barSeries}
+                  mode={variant === "grouped_bar" ? "grouped" : "stacked"}
+                  yAxis={formatAxis}
+                  formatValue={formatVal}
+                  highlightLast={variant === "bar"}
+                  every={every}
+                />
+              </div>
             )}
           </Card>
         )}

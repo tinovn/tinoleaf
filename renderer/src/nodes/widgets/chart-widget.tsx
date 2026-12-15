@@ -3,7 +3,7 @@
 // inline styles). Loads its own data from `GET {path}/_widgets/{id}?range=<key>` with loading, empty, error+Retry,
 // and data states isolated from sibling widgets.
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AreaChart,
   BarChart,
@@ -104,6 +104,19 @@ function yAxisSetting(widget: ChartNode, locale: Locale): boolean | ((value: num
   }
 }
 
+/** Computes an x-axis tick cadence that prevents adjacent label overlap on narrow viewports or dense ranges. */
+function responsiveEvery(requested: number | undefined, count: number, width: number): number {
+  const base = requested && requested >= 1 ? requested : 1;
+  if (count <= 1 || width <= 0) return base;
+  const maxLabels = Math.max(2, Math.floor(width / 64));
+  let step = Math.max(base, Math.ceil(count / maxLabels));
+  // BarChart always renders the final label (`i === n - 1`); skip steps that also land on `n - 2` when cramped.
+  while (step > base && count > 2 && step < count - 1 && (count - 1) % step === 1) {
+    step += 1;
+  }
+  return step;
+}
+
 function ChartLoading({ hero }: { hero: boolean }) {
   if (hero) {
     return (
@@ -139,6 +152,8 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
 
   const [chosenRange, setChosenRange] = useState<string | undefined>(initialRange);
   const activeRange = chosenRange && ranges.some((r) => r.key === chosenRange) ? chosenRange : initialRange;
+  const chartBoxRef = useRef<HTMLDivElement>(null);
+  const [chartWidth, setChartWidth] = useState(0);
 
   const query = useQuery({
     queryKey: queryKeys.widget(widget.id, activeRange),
@@ -165,6 +180,29 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
   const valid = !query.isPending && !query.isError && isValidChartData(query.data);
   const data = valid ? (query.data as ChartWidgetData) : null;
   const failed = !query.isPending && !valid;
+  const hasBarChart = data !== null && !isEmptyChart(data) && widget.variant !== "area_hero" && widget.variant !== "line";
+
+  useEffect(() => {
+    if (!hasBarChart) {
+      return;
+    }
+    const el = chartBoxRef.current;
+    if (!el) {
+      return;
+    }
+    const update = () => {
+      setChartWidth(el.clientWidth);
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+    };
+  }, [hasBarChart, widget.variant]);
 
   if (failed && leavingPage(query.error)) return null;
 
@@ -203,7 +241,11 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
               </p>
             )}
           </div>
-          {rangeControl}
+          {rangeControl && (
+            <div data-theme="dark" className="shrink-0">
+              {rangeControl}
+            </div>
+          )}
         </div>
         <div className="mt-3">
           <AreaChart
@@ -268,17 +310,20 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
       color: BAR_COLOR[seriesColor(item.color, idx)],
       data: item.values,
     }));
+    const every = responsiveEvery(widget.every, data.labels.length, chartWidth);
     body = (
-      <BarChart
-        label={widget.title}
-        labels={data.labels}
-        series={barSeries}
-        mode={widget.variant === "grouped_bar" ? "grouped" : "stacked"}
-        yAxis={yAxis}
-        formatValue={formatValue}
-        highlightLast={widget.highlight_last}
-        every={widget.every}
-      />
+      <div ref={chartBoxRef}>
+        <BarChart
+          label={widget.title}
+          labels={data.labels}
+          series={barSeries}
+          mode={widget.variant === "grouped_bar" ? "grouped" : "stacked"}
+          yAxis={yAxis}
+          formatValue={formatValue}
+          highlightLast={widget.highlight_last}
+          every={every}
+        />
+      </div>
     );
   }
 
