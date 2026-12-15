@@ -1,0 +1,597 @@
+//! Related-records managers (`has_many` and `belongs_to_many`) declared on a [`Resource`](crate::Resource)
+//! and rendered below its edit and view pages.
+//!
+//! ```ignore
+//! fn relations() -> Vec<RelationManager<Customer, User>> {
+//!     vec![
+//!         RelationManager::has_many::<OrderResource>("orders", Order::customer_id)
+//!             .title("Đơn hàng của khách")
+//!             .table(|t| {
+//!                 t.column(TextColumn::make(Order::code).label("Mã đơn").mono().searchable())
+//!                     .column(MoneyColumn::make(Order::total).label("Tổng").sortable())
+//!                     .action(ViewAction)
+//!                     .action(EditAction)
+//!             })
+//!             .form(|f| {
+//!                 f.field(TextInput::make(Order::code).label("Mã đơn").mono().required())
+//!                     .field(MoneyInput::make(Order::total).label("Tổng").required())
+//!             })
+//!             .into(),
+//!     ]
+//! }
+//! ```
+//!
+//! Only static configuration and schema emission live here; HTTP endpoints and runtime scoping
+//! (`ChildResource::query(user)` intersected with the parent relation) are wired separately on top
+//! of [`RelationManager`] and [`ErasedRelationManager`].
+
+use std::any::TypeId;
+use std::fmt;
+use std::marker::PhantomData;
+use std::sync::Arc;
+
+use laravel::model::{Column, ManyToMany, Model};
+
+use crate::form::{Form, FormSpec};
+use crate::resource::Resource;
+use crate::schema::{self, Icon, RelationCan, RelationKind, ResourceMeta};
+use crate::table::{Table, TableSpec};
+
+type ManyToManyGetter<M, C, J> = Arc<dyn Fn(&M) -> ManyToMany<M, C, J> + Send + Sync>;
+
+/// Typed foreign-key column on `Child` pointing to the parent model's primary key.
+///
+/// Implemented for every `Column<Child, V>` so passing a column from another model fails
+/// `cargo build`, while accepting both non-null and nullable (`Option<..>`) foreign keys
+/// regardless of the parent's `Model::Key` type.
+pub trait ForeignKeyColumn<Child: Model>: Copy + Send + Sync + 'static {
+    /// Database column name without the table prefix (such as `"customer_id"`).
+    fn column_name(self) -> &'static str;
+}
+
+impl<Child: Model, V: 'static> ForeignKeyColumn<Child> for Column<Child, V> {
+    fn column_name(self) -> &'static str {
+        self.name()
+    }
+}
+
+/// Typed display-title column on a related model `Child`, used by `belongs_to_many` attach-option search.
+pub trait TitleColumn<Child: Model>: Copy + Send + Sync + 'static {
+    /// Database column name without the table prefix (such as `"name"`).
+    fn column_name(self) -> &'static str;
+}
+
+impl<Child: Model, V: 'static> TitleColumn<Child> for Column<Child, V> {
+    fn column_name(self) -> &'static str {
+        self.name()
+    }
+}
+
+/// Boot-time metadata inspected by [`Panel::check`](crate::Panel::check).
+#[derive(Clone, Debug)]
+pub(crate) struct RelationCheckInfo {
+    pub(crate) name: String,
+    pub(crate) kind: RelationKind,
+    pub(crate) title: String,
+    pub(crate) child_slug: &'static str,
+    pub(crate) child_model: (TypeId, &'static str),
+    pub(crate) foreign_key: Option<&'static str>,
+    pub(crate) table: TableSpec,
+    pub(crate) form: Option<FormSpec>,
+}
+
+/// Type-erased relation manager stored inside [`RelationManager<M, U>`].
+///
+/// The coordinator hooks `_schema` filtering and `/_relations/{resource}/{key}/{relation}/...`
+/// handlers onto this trait.
+#[allow(dead_code)] // Runtime permission and spec hooks are wired by the HTTP relation handlers.
+pub(crate) trait ErasedRelationManager<M, U>: Send + Sync {
+    fn name(&self) -> &str;
+    fn kind(&self) -> RelationKind;
+    fn title(&self) -> &str;
+    fn icon(&self) -> Option<Icon>;
+    fn allow_on_view(&self) -> bool;
+    fn child_slug(&self) -> &'static str;
+    fn child_model(&self) -> (TypeId, &'static str);
+    fn child_meta(&self) -> ResourceMeta;
+    fn child_can_view_any(&self, user: &U) -> bool;
+    fn child_can_create(&self, user: &U) -> bool;
+    fn foreign_key(&self) -> Option<&'static str>;
+    fn title_column(&self) -> Option<&'static str>;
+    fn table_spec(&self) -> TableSpec;
+    fn form_spec(&self) -> Option<FormSpec>;
+    fn schema(&self, can: RelationCan) -> schema::RelationManager;
+    fn check_info(&self) -> RelationCheckInfo;
+}
+
+/// A relation manager returned by [`Resource::relations`](crate::Resource::relations) for parent
+/// model `M` and panel user `U`.
+///
+/// Build a `has_many` manager with [`RelationManager::has_many`] or a `belongs_to_many` manager
+/// with [`RelationManager::belongs_to_many`], configure `.title(..)`, `.icon(..)`, `.table(..)`,
+/// `.form(..)` or `.allow_on_view()`, then convert with `.into()` (same pattern as
+/// [`ResourceAction`](crate::ResourceAction)).
+pub struct RelationManager<M, U>(pub(crate) Arc<dyn ErasedRelationManager<M, U>>);
+
+impl<M, U> Clone for RelationManager<M, U> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+}
+
+impl<M, U> fmt::Debug for RelationManager<M, U> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RelationManager")
+            .field("name", &self.0.name())
+            .field("kind", &self.0.kind())
+            .field("child", &self.0.child_slug())
+            .finish()
+    }
+}
+
+impl<M: Model, U: Send + Sync + 'static> RelationManager<M, U> {
+    /// Declares a `has_many` relation manager targeting `ChildResource`, linked by `foreign_key` on
+    /// `ChildResource::Model`.
+    ///
+    /// By default the title is `ChildResource::plural_label()`, the icon is `ChildResource::ICON`,
+    /// the table falls back to `ChildResource::table(..)`, and the modal form is omitted until
+    /// `.form(..)` is configured.
+    pub fn has_many<R: Resource<User = U>>(
+        name: impl Into<String>,
+        foreign_key: impl ForeignKeyColumn<R::Model>,
+    ) -> HasManyRelation<M, R> {
+        HasManyRelation {
+            name: name.into(),
+            foreign_key: foreign_key.column_name(),
+            title: None,
+            icon: None,
+            table: None,
+            form: None,
+            allow_on_view: false,
+            markers: PhantomData,
+        }
+    }
+
+    /// Declares a `belongs_to_many` relation manager targeting `ChildResource`, backed by a
+    /// `#[belongs_to_many]` method `relation` on `M` (such as `Product::tags`) and searched by
+    /// `title` (such as `Tag::name`).
+    ///
+    /// Pass `::<ChildResource, _>` so the join-row type parameter `J` is inferred from `relation`.
+    pub fn belongs_to_many<R: Resource<User = U>, J: 'static>(
+        name: impl Into<String>,
+        relation: impl Fn(&M) -> ManyToMany<M, R::Model, J> + Copy + Send + Sync + 'static,
+        title: impl TitleColumn<R::Model>,
+    ) -> BelongsToManyRelation<M, R, J> {
+        BelongsToManyRelation {
+            name: name.into(),
+            relation: Arc::new(relation),
+            title_column: title.column_name(),
+            title: None,
+            icon: None,
+            table: None,
+            allow_on_view: false,
+            markers: PhantomData,
+        }
+    }
+}
+
+impl<M, U> RelationManager<M, U> {
+    /// Slug identifying this relation manager under `/_relations/{resource}/{key}/{name}/...`.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        self.0.name()
+    }
+
+    /// Relationship cardinality (`has_many` or `belongs_to_many`).
+    #[must_use]
+    pub fn kind(&self) -> RelationKind {
+        self.0.kind()
+    }
+
+    /// Display heading of the relation card or tab.
+    #[must_use]
+    pub fn title(&self) -> &str {
+        self.0.title()
+    }
+
+    /// Optional two-tone icon shown next to the relation title.
+    #[must_use]
+    pub fn icon(&self) -> Option<Icon> {
+        self.0.icon()
+    }
+
+    /// Whether write buttons (`create`, `attach`, `detach`) stay enabled on the read-only view page.
+    #[must_use]
+    pub fn allow_on_view(&self) -> bool {
+        self.0.allow_on_view()
+    }
+
+    /// Builds the schema v1 `RelationManager` object with caller-computed permissions `can`.
+    #[must_use]
+    pub fn schema(&self, can: RelationCan) -> schema::RelationManager {
+        self.0.schema(can)
+    }
+
+    pub(crate) fn check_info(&self) -> RelationCheckInfo {
+        self.0.check_info()
+    }
+}
+
+/// Typed builder for a `has_many` relation manager returned by [`RelationManager::has_many`].
+#[derive(Clone, Debug)]
+pub struct HasManyRelation<M: Model, R: Resource> {
+    name: String,
+    foreign_key: &'static str,
+    title: Option<String>,
+    icon: Option<Icon>,
+    table: Option<TableSpec>,
+    form: Option<FormSpec>,
+    allow_on_view: bool,
+    markers: PhantomData<fn() -> (M, R)>,
+}
+
+impl<M: Model, R: Resource> HasManyRelation<M, R> {
+    /// Heading shown on the relation card or tab. Defaults to `R::plural_label()`.
+    #[must_use]
+    pub fn title(mut self, title: impl Into<String>) -> Self {
+        self.title = Some(title.into());
+        self
+    }
+
+    /// Two-tone icon shown beside the heading. Defaults to `R::ICON`.
+    #[must_use]
+    pub fn icon(mut self, icon: Icon) -> Self {
+        self.icon = Some(icon);
+        self
+    }
+
+    /// Customizes the child table columns, actions, filters, sorting, and empty state.
+    /// Defaults to `R::table(Table::new())`.
+    #[must_use]
+    pub fn table(mut self, build: impl FnOnce(Table<R::Model>) -> Table<R::Model>) -> Self {
+        self.table = Some(build(Table::new()).into_spec());
+        self
+    }
+
+    /// Declares the modal form used to create or edit child records inside this relation manager.
+    /// Must not include the parent's foreign-key column (enforced by `Panel::check`).
+    #[must_use]
+    pub fn form(mut self, build: impl FnOnce(Form<R::Model>) -> Form<R::Model>) -> Self {
+        self.form = Some(build(Form::new()).into_spec());
+        self
+    }
+
+    /// Allows create/edit/delete mutations when rendered on the parent's read-only view page.
+    /// By default view pages force relation managers to read-only.
+    #[must_use]
+    pub fn allow_on_view(mut self) -> Self {
+        self.allow_on_view = true;
+        self
+    }
+
+    /// Builds the schema v1 `RelationManager` object with caller-computed permissions `can`.
+    #[must_use]
+    pub fn schema(&self, can: RelationCan) -> schema::RelationManager {
+        build_schema::<R>(
+            &self.name,
+            RelationKind::HasMany,
+            self.resolved_title(),
+            self.resolved_icon(),
+            can,
+            self.resolved_table().schema,
+            self.form.as_ref().map(|form| form.schema.clone()),
+        )
+    }
+
+    /// Converts this typed builder into a type-erased [`RelationManager`] for `Resource::relations`.
+    #[must_use]
+    pub fn into_manager(self) -> RelationManager<M, R::User> {
+        RelationManager(Arc::new(self))
+    }
+
+    fn resolved_title(&self) -> &str {
+        self.title.as_deref().unwrap_or_else(|| R::plural_label())
+    }
+
+    fn resolved_icon(&self) -> Option<Icon> {
+        Some(self.icon.unwrap_or(R::ICON))
+    }
+
+    fn resolved_table(&self) -> TableSpec {
+        self.table.clone().unwrap_or_else(|| R::table(Table::new()).into_spec())
+    }
+}
+
+impl<M: Model, R: Resource> From<HasManyRelation<M, R>> for RelationManager<M, R::User> {
+    fn from(builder: HasManyRelation<M, R>) -> Self {
+        builder.into_manager()
+    }
+}
+
+impl<M: Model, R: Resource> ErasedRelationManager<M, R::User> for HasManyRelation<M, R> {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn kind(&self) -> RelationKind {
+        RelationKind::HasMany
+    }
+
+    fn title(&self) -> &str {
+        self.resolved_title()
+    }
+
+    fn icon(&self) -> Option<Icon> {
+        self.resolved_icon()
+    }
+
+    fn allow_on_view(&self) -> bool {
+        self.allow_on_view
+    }
+
+    fn child_slug(&self) -> &'static str {
+        R::SLUG
+    }
+
+    fn child_model(&self) -> (TypeId, &'static str) {
+        (TypeId::of::<R::Model>(), <R::Model as Model>::META.name)
+    }
+
+    fn child_meta(&self) -> ResourceMeta {
+        child_meta::<R>()
+    }
+
+    fn child_can_view_any(&self, user: &R::User) -> bool {
+        R::can_view_any(user)
+    }
+
+    fn child_can_create(&self, user: &R::User) -> bool {
+        R::can_create(user)
+    }
+
+    fn foreign_key(&self) -> Option<&'static str> {
+        Some(self.foreign_key)
+    }
+
+    fn title_column(&self) -> Option<&'static str> {
+        None
+    }
+
+    fn table_spec(&self) -> TableSpec {
+        self.resolved_table()
+    }
+
+    fn form_spec(&self) -> Option<FormSpec> {
+        self.form.clone()
+    }
+
+    fn schema(&self, can: RelationCan) -> schema::RelationManager {
+        HasManyRelation::schema(self, can)
+    }
+
+    fn check_info(&self) -> RelationCheckInfo {
+        RelationCheckInfo {
+            name: self.name.clone(),
+            kind: RelationKind::HasMany,
+            title: self.resolved_title().to_owned(),
+            child_slug: R::SLUG,
+            child_model: self.child_model(),
+            foreign_key: Some(self.foreign_key),
+            table: self.resolved_table(),
+            form: self.form.clone(),
+        }
+    }
+}
+
+/// Typed builder for a `belongs_to_many` relation manager returned by [`RelationManager::belongs_to_many`].
+pub struct BelongsToManyRelation<M: Model, R: Resource, J: 'static = ()> {
+    name: String,
+    #[allow(dead_code)] // Invoked by the coordinator's `_relations` attach/detach/rows handlers.
+    relation: ManyToManyGetter<M, R::Model, J>,
+    title_column: &'static str,
+    title: Option<String>,
+    icon: Option<Icon>,
+    table: Option<TableSpec>,
+    allow_on_view: bool,
+    markers: PhantomData<fn() -> R>,
+}
+
+impl<M: Model, R: Resource, J: 'static> Clone for BelongsToManyRelation<M, R, J> {
+    fn clone(&self) -> Self {
+        Self {
+            name: self.name.clone(),
+            relation: self.relation.clone(),
+            title_column: self.title_column,
+            title: self.title.clone(),
+            icon: self.icon,
+            table: self.table.clone(),
+            allow_on_view: self.allow_on_view,
+            markers: PhantomData,
+        }
+    }
+}
+
+impl<M: Model, R: Resource, J: 'static> fmt::Debug for BelongsToManyRelation<M, R, J> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("BelongsToManyRelation")
+            .field("name", &self.name)
+            .field("child", &R::SLUG)
+            .field("title_column", &self.title_column)
+            .field("allow_on_view", &self.allow_on_view)
+            .finish()
+    }
+}
+
+impl<M: Model, R: Resource, J: 'static> BelongsToManyRelation<M, R, J> {
+    /// Heading shown on the relation card or tab. Defaults to `R::plural_label()`.
+    #[must_use]
+    pub fn title(mut self, title: impl Into<String>) -> Self {
+        self.title = Some(title.into());
+        self
+    }
+
+    /// Two-tone icon shown beside the heading. Defaults to `R::ICON`.
+    #[must_use]
+    pub fn icon(mut self, icon: Icon) -> Self {
+        self.icon = Some(icon);
+        self
+    }
+
+    /// Customizes the child table columns, actions, filters, sorting, and empty state.
+    /// Defaults to `R::table(Table::new())`.
+    #[must_use]
+    pub fn table(mut self, build: impl FnOnce(Table<R::Model>) -> Table<R::Model>) -> Self {
+        self.table = Some(build(Table::new()).into_spec());
+        self
+    }
+
+    /// Allows attach/detach mutations when rendered on the parent's read-only view page.
+    /// By default view pages force relation managers to read-only.
+    #[must_use]
+    pub fn allow_on_view(mut self) -> Self {
+        self.allow_on_view = true;
+        self
+    }
+
+    /// Builds the schema v1 `RelationManager` object with caller-computed permissions `can`.
+    #[must_use]
+    pub fn schema(&self, can: RelationCan) -> schema::RelationManager {
+        build_schema::<R>(
+            &self.name,
+            RelationKind::BelongsToMany,
+            self.resolved_title(),
+            self.resolved_icon(),
+            can,
+            self.resolved_table().schema,
+            None,
+        )
+    }
+
+    /// Converts this typed builder into a type-erased [`RelationManager`] for `Resource::relations`.
+    #[must_use]
+    pub fn into_manager(self) -> RelationManager<M, R::User> {
+        RelationManager(Arc::new(self))
+    }
+
+    fn resolved_title(&self) -> &str {
+        self.title.as_deref().unwrap_or_else(|| R::plural_label())
+    }
+
+    fn resolved_icon(&self) -> Option<Icon> {
+        Some(self.icon.unwrap_or(R::ICON))
+    }
+
+    fn resolved_table(&self) -> TableSpec {
+        self.table.clone().unwrap_or_else(|| R::table(Table::new()).into_spec())
+    }
+}
+
+impl<M: Model, R: Resource, J: 'static> From<BelongsToManyRelation<M, R, J>> for RelationManager<M, R::User> {
+    fn from(builder: BelongsToManyRelation<M, R, J>) -> Self {
+        builder.into_manager()
+    }
+}
+
+impl<M: Model, R: Resource, J: 'static> ErasedRelationManager<M, R::User> for BelongsToManyRelation<M, R, J> {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn kind(&self) -> RelationKind {
+        RelationKind::BelongsToMany
+    }
+
+    fn title(&self) -> &str {
+        self.resolved_title()
+    }
+
+    fn icon(&self) -> Option<Icon> {
+        self.resolved_icon()
+    }
+
+    fn allow_on_view(&self) -> bool {
+        self.allow_on_view
+    }
+
+    fn child_slug(&self) -> &'static str {
+        R::SLUG
+    }
+
+    fn child_model(&self) -> (TypeId, &'static str) {
+        (TypeId::of::<R::Model>(), <R::Model as Model>::META.name)
+    }
+
+    fn child_meta(&self) -> ResourceMeta {
+        child_meta::<R>()
+    }
+
+    fn child_can_view_any(&self, user: &R::User) -> bool {
+        R::can_view_any(user)
+    }
+
+    fn child_can_create(&self, user: &R::User) -> bool {
+        R::can_create(user)
+    }
+
+    fn foreign_key(&self) -> Option<&'static str> {
+        None
+    }
+
+    fn title_column(&self) -> Option<&'static str> {
+        Some(self.title_column)
+    }
+
+    fn table_spec(&self) -> TableSpec {
+        self.resolved_table()
+    }
+
+    fn form_spec(&self) -> Option<FormSpec> {
+        None
+    }
+
+    fn schema(&self, can: RelationCan) -> schema::RelationManager {
+        BelongsToManyRelation::schema(self, can)
+    }
+
+    fn check_info(&self) -> RelationCheckInfo {
+        RelationCheckInfo {
+            name: self.name.clone(),
+            kind: RelationKind::BelongsToMany,
+            title: self.resolved_title().to_owned(),
+            child_slug: R::SLUG,
+            child_model: self.child_model(),
+            foreign_key: None,
+            table: self.resolved_table(),
+            form: None,
+        }
+    }
+}
+
+fn child_meta<R: Resource>() -> ResourceMeta {
+    ResourceMeta {
+        slug: R::SLUG.to_owned(),
+        label: R::plural_label().to_owned(),
+        singular_label: R::label().to_owned(),
+    }
+}
+
+fn build_schema<R: Resource>(
+    name: &str,
+    kind: RelationKind,
+    title: &str,
+    icon: Option<Icon>,
+    can: RelationCan,
+    table: schema::Table,
+    form: Option<schema::Form>,
+) -> schema::RelationManager {
+    schema::RelationManager {
+        name: name.to_owned(),
+        kind,
+        title: title.to_owned(),
+        resource: child_meta::<R>(),
+        icon,
+        can,
+        table,
+        form,
+    }
+}
