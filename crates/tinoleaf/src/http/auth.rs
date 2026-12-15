@@ -1,4 +1,4 @@
-//! `_login`, `_logout` and `_me`. The order of `_login` is part of the contract
+//! `_login`, `_login/2fa`, `_logout` and `_me`. The order of `_login` is part of the contract
 //! (`schema/v1/http-contract.md` §4): take an attempt by IP, by account and IP, and by account, check the password without
 //! keeping a session, check `access` and `login_guard`, and only then keep the session. Every refusal
 //! gives the same `422`, so the answer does not tell whether an account exists or may use the panel.
@@ -7,17 +7,18 @@ use std::net::IpAddr;
 
 use laravel::auth::{Auth, Authenticatable};
 use laravel::hash::Password;
-use laravel::http::{Json, Request, StatusCode};
+use laravel::http::{IntoResponse, Json, Request, Response, StatusCode};
 use laravel::rate_limit::{self, Limit};
-use laravel::time::ToSpan;
+use laravel::time::{Timestamp, ToSpan};
 use laravel::validation::invalid;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::Arc;
 
 use crate::i18n::Text;
-use crate::panel::Panel;
-use crate::schema::Me;
+use crate::panel::{FindUser, Panel};
+use crate::schema::{LoginChallengeResponse, Me};
+use crate::two_factor::{self, TwoFactor};
 
 /// Body of `POST {path}/_login`. Every field is optional here so that a missing one gets Tinoleaf's
 /// message in the panel's language instead of the framework's English one.
@@ -46,11 +47,37 @@ fn account_limit() -> Limit {
     Limit::per(50, 60.minutes())
 }
 
+/// Body of `POST {path}/_login/2fa`: a 6-digit code from the app, or one recovery code.
+#[laravel::input]
+#[validate(anyone)]
+pub(crate) struct TwoFactorLoginInput {
+    pub code: Option<String>,
+}
+
+/// A sign-in whose password was right, waiting for its code, kept in the session for five minutes.
+#[derive(Serialize, Deserialize)]
+struct PendingTwoFactor {
+    user_id: Value,
+    remember: bool,
+    expires_at: i64,
+}
+
+/// Codes tried for one account, or from one IP address, while signing in.
+fn two_factor_limit() -> Limit {
+    Limit::per(5, 5.minutes())
+}
+
+fn pending_key(panel_id: &str) -> String {
+    format!("tinoleaf.{panel_id}.pending_2fa")
+}
+
+/// `two_factor`: a panel of the app offers two-step sign-in (one session serves every panel).
 pub(crate) async fn login<U: Authenticatable>(
     auth: Auth<U>,
     panel: Arc<Panel<U>>,
+    two_factor: bool,
     request: Request,
-) -> laravel::Result<StatusCode> {
+) -> laravel::Result<Response> {
     let locale = panel.locale;
     let input: LoginInput = request.validate().await?;
     let email = input.email.as_deref().map(str::trim).unwrap_or_default();
@@ -82,8 +109,89 @@ pub(crate) async fn login<U: Authenticatable>(
     };
     rate_limit::clear(&by_account_ip).await?;
     rate_limit::clear(&by_account).await?;
+    let remember = input.remember.unwrap_or(false);
+    if two_factor && TwoFactor::enabled(&auth_id_text(&user)?).await?.is_some() {
+        // Not signed in yet: a new session id, and the sign-in waits in it for the code.
+        let session = request.session()?;
+        session.regenerate()?;
+        session.put(
+            &pending_key(&panel.id),
+            PendingTwoFactor {
+                user_id: serde_json::to_value(user.auth_id())?,
+                remember,
+                expires_at: Timestamp::now().as_second() + 300,
+            },
+        );
+        return Ok(Json(LoginChallengeResponse {
+            two_factor_required: true,
+        })
+        .into_response());
+    }
     // A new session id (no fixation); the remember cookie only when asked for.
-    auth.login(&user).remember(input.remember.unwrap_or(false)).await?;
+    auth.login(&user).remember(remember).await?;
+    Ok(StatusCode::NO_CONTENT.into_response())
+}
+
+/// The second step of a sign-in: a code from the app (each time step once) or a recovery code (each once).
+/// Five tries per account and per IP address in five minutes; past them the waiting sign-in is dropped and
+/// the password is asked again. `access` and `login_guard` are checked again, since the user may have been
+/// locked in between.
+pub(crate) async fn login_two_factor<U: Authenticatable>(
+    auth: Auth<U>,
+    panel: Arc<Panel<U>>,
+    find_user: FindUser<U>,
+    request: Request,
+) -> laravel::Result<StatusCode> {
+    let locale = panel.locale;
+    let input: TwoFactorLoginInput = request.validate().await?;
+    let session = request.session()?.clone();
+    let key = pending_key(&panel.id);
+    let Some(pending) = session
+        .get::<PendingTwoFactor>(&key)
+        .filter(|pending| pending.expires_at > Timestamp::now().as_second())
+    else {
+        session.forget(&key);
+        invalid!(code => Text::TwoFactorExpired.get(locale));
+    };
+    let code = input.code.as_deref().map(str::trim).unwrap_or_default();
+    if code.is_empty() {
+        invalid!(code => Text::TwoFactorCodeRequired.get(locale));
+    }
+    let user_id = match &pending.user_id {
+        Value::String(id) => id.clone(),
+        other => other.to_string(),
+    };
+    let by_account = format!("tinoleaf:{}:2fa:account:{user_id}", panel.id);
+    let by_ip = format!("tinoleaf:{}:2fa:ip:{}", panel.id, ip_key(request.ip()));
+    for counter in [&by_ip, &by_account] {
+        if let Err(refused) = rate_limit::attempt(counter, two_factor_limit()).await? {
+            session.forget(&key);
+            return Err(refused.into());
+        }
+    }
+
+    let user = find_user(pending.user_id)
+        .await?
+        .filter(|user| panel.allows(user) && panel.passes_login_guard(user));
+    // Gone, locked, or two-step sign-in turned off since the password: sign in again.
+    let (Some(user), Some(row)) = (user, TwoFactor::enabled(&user_id).await?) else {
+        session.forget(&key);
+        invalid!(code => Text::TwoFactorExpired.get(locale));
+    };
+    let accepted = if two_factor::is_recovery_code(code) {
+        row.use_recovery_code(code).await?
+    } else {
+        match row.matching_step(code)? {
+            Some(step) => row.use_step(step).await?,
+            None => false,
+        }
+    };
+    if !accepted {
+        invalid!(code => Text::TwoFactorCodeWrong.get(locale));
+    }
+    session.forget(&key);
+    rate_limit::clear(&by_account).await?;
+    auth.login(&user).remember(pending.remember).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -144,7 +252,12 @@ pub(crate) fn describe<U: Authenticatable + Serialize>(user: &U) -> laravel::Res
     let text = |name: &str| fields.get(name).and_then(Value::as_str).map(str::to_owned);
     let email = text(U::LOGIN_FIELD).unwrap_or_default();
     let name = text("name").unwrap_or_else(|| email.clone());
-    Ok(Me { id, name, email })
+    Ok(Me {
+        id,
+        name,
+        email,
+        roles: None,
+    })
 }
 
 /// The user's auth id as text (`12`, `"ab"` → `ab`), for `_me` and per-user counters.

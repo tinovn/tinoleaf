@@ -74,6 +74,10 @@ fn check_rust_type(def: &str, name: &str, value: &Value) {
         "FileItem" => round_trip::<FileItem>(name, value),
         "NotificationsListResponse" => round_trip::<NotificationsListResponse>(name, value),
         "NotificationsUnreadCount" => round_trip::<NotificationsUnreadCount>(name, value),
+        "LoginChallengeResponse" => round_trip::<LoginChallengeResponse>(name, value),
+        "TwoFactorSetupResponse" => round_trip::<TwoFactorSetupResponse>(name, value),
+        "RecoveryCodesResponse" => round_trip::<RecoveryCodesResponse>(name, value),
+        "SessionsResponse" => round_trip::<SessionsResponse>(name, value),
         other => panic!("{name}: no Rust type for $defs/{other}"),
     }
 }

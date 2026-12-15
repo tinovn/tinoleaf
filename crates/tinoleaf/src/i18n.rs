@@ -22,6 +22,9 @@ pub(crate) enum Text {
     UnknownTrashed,
     UnknownRange,
     ForceDeleteConflict,
+    TwoFactorCodeRequired,
+    TwoFactorCodeWrong,
+    TwoFactorExpired,
 }
 
 impl Text {
@@ -32,6 +35,14 @@ impl Text {
             }
             (Self::LoginFailed, Locale::En) => {
                 "Could not sign in: the email or password is wrong, or the account may not use the admin area."
+            }
+            (Self::TwoFactorCodeRequired, Locale::Vi) => "Nhập mã xác thực.",
+            (Self::TwoFactorCodeRequired, Locale::En) => "Enter the verification code.",
+            (Self::TwoFactorCodeWrong, Locale::Vi) => "Mã xác thực không đúng hoặc đã được dùng.",
+            (Self::TwoFactorCodeWrong, Locale::En) => "The verification code is wrong or was already used.",
+            (Self::TwoFactorExpired, Locale::Vi) => "Phiên đăng nhập đã hết hạn. Đăng nhập lại bằng email và mật khẩu.",
+            (Self::TwoFactorExpired, Locale::En) => {
+                "The sign-in has expired. Sign in again with your email and password."
             }
             (Self::EmailRequired, Locale::Vi) => "Nhập email.",
             (Self::EmailRequired, Locale::En) => "Enter your email.",

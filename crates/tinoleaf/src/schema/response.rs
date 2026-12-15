@@ -138,6 +138,9 @@ pub struct Me {
     pub id: String,
     pub name: String,
     pub email: String,
+    /// Role label shown in the account menu, such as "Chủ cửa hàng".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roles: Option<String>,
 }
 
 /// Body of 401, 403, 404, 429 and 500 (`Error` in the JSON Schema).

@@ -195,6 +195,7 @@ pub(crate) async fn show<U: Authenticatable>(
         global_search: global_search(&panel, &user),
         panels: panels.links(&panel, &user),
         notifications: notifications(&panel, &user).await?,
+        profile: None,
     }))
 }
 

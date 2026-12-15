@@ -224,6 +224,7 @@ pub(crate) fn view_page(
         global_search: None,
         panels: Vec::new(),
         notifications: None,
+        profile: None,
     }
 }
 
@@ -415,6 +416,9 @@ mod tests {
                 },
                 locale: Locale::Vi,
                 timezone: "Asia/Ho_Chi_Minh".into(),
+                area: None,
+                environment_label: None,
+                has_profile: false,
             },
             vec![NavGroup {
                 label: None,

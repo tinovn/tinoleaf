@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "area": "staff",
+    "environment_label": "Sản xuất",
+    "has_profile": true
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "profile",
+    "title": "Hồ sơ và bảo mật",
+    "can": {
+      "create": false,
+      "update": false,
+      "delete": false
+    }
+  },
+  "profile": {
+    "change_password": true,
+    "password_min_length": 12,
+    "two_factor": true,
+    "two_factor_enabled": false,
+    "sessions": true
+  }
+}

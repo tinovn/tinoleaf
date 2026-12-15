@@ -62,15 +62,26 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, pane
     app.middleware().web(move |web| {
         web.prepend(SecurityHeaders { path: headers_path });
     });
+    let find_user = panels.two_factor::<U>();
+    let two_factor = find_user.is_some();
     app.routing().web(move |route| {
         route.prefix(&path).group(|route| {
             route.post(
                 "/_login",
                 on_panel!(panel, |auth: Auth<U>, request: Request| auth::login(
-                    auth, panel, request
+                    auth, panel, two_factor, request
                 )
                 .await),
             );
+            if let Some(find_user) = find_user {
+                route.post(
+                    "/_login/2fa",
+                    on_panel!(panel, |auth: Auth<U>, request: Request| auth::login_two_factor(
+                        auth, panel, find_user, request
+                    )
+                    .await),
+                );
+            }
             route.post("/_logout", auth::logout::<U>);
             route.middleware(PanelAccess::new(panel.clone())).group(|route| {
                 route.get("/_me", auth::me::<U>);

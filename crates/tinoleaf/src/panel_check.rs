@@ -107,6 +107,24 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 return fail(format!("notifications_poll_seconds({seconds}) must be 30 to 300."));
             }
         }
+        if let Some(label) = &self.environment_label
+            && (label.trim().is_empty() || label.chars().count() > 40)
+        {
+            return fail("environment_label must be 1 to 40 characters.".into());
+        }
+        if let Some(profile) = &self.profile {
+            if !(8..=128).contains(&profile.password_min_length) {
+                return fail(format!(
+                    "password_min_length({}) must be 8 to 128.",
+                    profile.password_min_length
+                ));
+            }
+            if let Some(issuer) = &profile.two_factor_issuer
+                && (issuer.trim().is_empty() || issuer.chars().count() > 60 || issuer.contains(':'))
+            {
+                return fail("two_factor(issuer) needs 1 to 60 characters without `:`.".into());
+            }
+        }
         if self.demo_logins.len() > 5 {
             return fail(format!("{} demo logins; at most 5.", self.demo_logins.len()));
         }

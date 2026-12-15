@@ -235,6 +235,19 @@
         "timezone": {
           "type": "string",
           "description": "IANA time zone used to show dates, such as Asia/Ho_Chi_Minh."
+        },
+        "area": {
+          "$ref": "#/$defs/PanelArea"
+        },
+        "environment_label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Environment chip on the top bar of a staff area, such as \"Sản xuất\"."
+        },
+        "has_profile": {
+          "type": "boolean",
+          "description": "True when the panel has a profile page ({path}/profile); the account menu links to it."
         }
       },
       "required": [
@@ -429,7 +442,8 @@
             "list",
             "create",
             "edit",
-            "view"
+            "view",
+            "profile"
           ]
         },
         "title": {
@@ -520,6 +534,9 @@
         },
         "notifications": {
           "$ref": "#/$defs/NotificationsConfig"
+        },
+        "profile": {
+          "$ref": "#/$defs/ProfileCapabilities"
         }
       },
       "required": [
@@ -3279,6 +3296,11 @@
         },
         "email": {
           "type": "string"
+        },
+        "roles": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Role label shown in the account menu, such as \"Chủ cửa hàng\"."
         }
       },
       "required": [
@@ -3629,6 +3651,213 @@
       },
       "required": [
         "unread_count"
+      ],
+      "additionalProperties": false
+    },
+    "PanelArea": {
+      "enum": [
+        "customer",
+        "staff"
+      ],
+      "description": "Frame of the panel: staff draws the staff area (badge, environment chip)."
+    },
+    "ProfileCapabilities": {
+      "type": "object",
+      "description": "What the profile page offers this user (Page.profile when page.kind is profile).",
+      "properties": {
+        "change_password": {
+          "type": "boolean"
+        },
+        "password_min_length": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 128
+        },
+        "two_factor": {
+          "type": "boolean",
+          "description": "Two-step sign-in (TOTP) can be turned on."
+        },
+        "two_factor_enabled": {
+          "type": "boolean",
+          "description": "Two-step sign-in is on for this user."
+        },
+        "sessions": {
+          "type": "boolean",
+          "description": "Signed-in sessions can be listed and ended."
+        }
+      },
+      "required": [
+        "change_password",
+        "password_min_length",
+        "two_factor",
+        "two_factor_enabled",
+        "sessions"
+      ],
+      "additionalProperties": false
+    },
+    "SessionItem": {
+      "type": "object",
+      "description": "One signed-in session of the user. id is a digest of the session id, never the session id itself.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "device": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Browser and system, such as \"Chrome trên macOS\"."
+        },
+        "ip": {
+          "type": "string"
+        },
+        "last_active_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "current": {
+          "type": "boolean",
+          "description": "The session of this request."
+        }
+      },
+      "required": [
+        "id",
+        "device",
+        "last_active_at",
+        "current"
+      ],
+      "additionalProperties": false
+    },
+    "SessionsResponse": {
+      "type": "object",
+      "description": "Response of GET {path}/_profile/sessions, most recent first.",
+      "properties": {
+        "sessions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SessionItem"
+          },
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "sessions"
+      ],
+      "additionalProperties": false
+    },
+    "LoginChallengeResponse": {
+      "type": "object",
+      "description": "200 of POST {path}/_login when the password is right and the account has two-step sign-in: the code goes to POST {path}/_login/2fa.",
+      "properties": {
+        "two_factor_required": {
+          "const": true
+        }
+      },
+      "required": [
+        "two_factor_required"
+      ],
+      "additionalProperties": false
+    },
+    "TwoFactorLoginRequest": {
+      "type": "object",
+      "description": "Body of POST {path}/_login/2fa: the 6-digit code of the authenticator app, or one recovery code.",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "additionalProperties": false
+    },
+    "PasswordChangeRequest": {
+      "type": "object",
+      "description": "Body of POST {path}/_profile/password.",
+      "properties": {
+        "current_password": {
+          "type": "string"
+        },
+        "password": {
+          "type": "string"
+        },
+        "password_confirmation": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "current_password",
+        "password",
+        "password_confirmation"
+      ],
+      "additionalProperties": false
+    },
+    "CurrentPasswordRequest": {
+      "type": "object",
+      "description": "Body of the profile requests that ask for the current password again.",
+      "properties": {
+        "current_password": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "current_password"
+      ],
+      "additionalProperties": false
+    },
+    "TwoFactorSetupResponse": {
+      "type": "object",
+      "description": "200 of POST {path}/_profile/2fa/setup: a new secret, not yet on until confirmed.",
+      "properties": {
+        "qr_svg_data_url": {
+          "type": "string",
+          "pattern": "^data:image/svg\\+xml;base64,"
+        },
+        "secret": {
+          "type": "string",
+          "minLength": 16,
+          "description": "Base32 secret for typing into the app by hand, in groups of four."
+        }
+      },
+      "required": [
+        "qr_svg_data_url",
+        "secret"
+      ],
+      "additionalProperties": false
+    },
+    "TwoFactorConfirmRequest": {
+      "type": "object",
+      "description": "Body of POST {path}/_profile/2fa/confirm.",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "additionalProperties": false
+    },
+    "RecoveryCodesResponse": {
+      "type": "object",
+      "description": "Recovery codes, shown once: each one signs in once in place of a 6-digit code.",
+      "properties": {
+        "recovery_codes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9A-Z]{5}-[0-9A-Z]{5}$"
+          },
+          "minItems": 8,
+          "maxItems": 8
+        }
+      },
+      "required": [
+        "recovery_codes"
       ],
       "additionalProperties": false
     }
