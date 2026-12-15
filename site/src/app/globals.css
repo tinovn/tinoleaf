@@ -4,6 +4,7 @@
 
 /* Tailwind v4 classes used by tino-ui and by the site. */
 @source "../../../renderer/src/tino-ui";
+@source "../../../renderer/src/nodes";
 @source "..";
 
 /* Site v2 palette tokens (.tl-dark default, .tl-light override, .tl-k always dark) and keyframes. */
@@ -158,6 +159,35 @@
     --color-brand-50: rgba(21, 128, 61, 0.1);
     --color-brand-100: rgba(21, 128, 61, 0.16);
     --color-brand-200: rgba(21, 128, 61, 0.28);
+    --color-on-brand: #ffffff;
+    --color-focus-halo: rgb(10 128 59 / 0.18);
+    --duo-o: 0.32;
+    --color-ok: #0a803b;
+    --color-ok-bg: #e3f8ec;
+    --color-warn: #a34a00;
+    --color-warn-bg: #fff4e5;
+    --color-warn-bar: #f08c00;
+    --color-bad: #b42318;
+    --color-bad-bg: #fef1f0;
+    --color-bad-dot: #e5484d;
+    --color-info: #1d4ed8;
+    --color-info-bg: #e8effd;
+    --color-off: #5f6b7a;
+    --color-off-bg: #eceff3;
+    --color-hue-green: #0a9e4a;
+    --color-hue-green-bg: #e3f8ec;
+    --color-hue-blue: #1d6ff2;
+    --color-hue-blue-bg: #e8f1ff;
+    --color-hue-violet: #6d4ae8;
+    --color-hue-violet-bg: #f0ebff;
+    --color-hue-amber: #b97a00;
+    --color-hue-amber-bg: #fef3d6;
+    --color-hue-red: #d93a3f;
+    --color-hue-red-bg: #ffecec;
+    --color-hue-teal: #0d8f84;
+    --color-hue-teal-bg: #dff6f2;
+    --color-hue-slate: #465160;
+    --color-hue-slate-bg: #eceff3;
     --color-adm: #0c0f0d;
     --color-adm-line: #1e2421;
     --color-adm-text: #a3aca6;

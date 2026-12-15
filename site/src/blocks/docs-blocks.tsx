@@ -21,8 +21,12 @@ import { useState } from "react";
 import { money } from "../content/sample-data";
 import { siteText } from "../content/site-text";
 import { useSiteEnv } from "../env";
-import type { DocBlockData, DocEdition, DocPreviewKind } from "../lib/docs-types";
+import type { DocBlockData, DocEdition, DocPreviewKind, DocShowcaseKind } from "../lib/docs-types";
+import { ComponentGallery } from "./component-gallery";
 import { ProductsPreview } from "./preview-products";
+import { ActionAndWidgetShowcase } from "./showcase-actions-widgets";
+import { ColumnAndFilterShowcase } from "./showcase-columns";
+import { FieldAndLayoutShowcase } from "./showcase-fields";
 import { CodeSample, LiveDemoCard, Rich } from "./site-parts";
 
 function Preview({ kind }: { kind: DocPreviewKind }) {
@@ -108,6 +112,16 @@ function Preview({ kind }: { kind: DocPreviewKind }) {
       </Button>
     </Card>
   );
+}
+
+function ComponentShowcase({ kind }: { kind: DocShowcaseKind }) {
+  if (kind.startsWith("field-") || kind === "layout-section") {
+    return <FieldAndLayoutShowcase kind={kind} />;
+  }
+  if (kind.startsWith("column-") || kind.startsWith("filter-")) {
+    return <ColumnAndFilterShowcase kind={kind} />;
+  }
+  return <ActionAndWidgetShowcase kind={kind} />;
 }
 
 /** Previous and next page card at the bottom of each documentation article. */
@@ -257,6 +271,10 @@ export function DocBlock({ block, edition }: { block: DocBlockData; edition: Doc
           <Preview kind={block.preview} />
         </figure>
       );
+    case "showcase":
+      return <ComponentShowcase kind={block.showcase} />;
+    case "gallery":
+      return <ComponentGallery scope={block.scope} edition={edition} />;
     case "demo":
       return <LiveDemoCard />;
   }

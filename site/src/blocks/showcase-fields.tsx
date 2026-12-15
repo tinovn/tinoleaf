@@ -1,0 +1,312 @@
+"use client";
+// Live interactive showcases for all 8 Form Fields and Form Section layout,
+// reusing real renderer field components (`renderer/src/nodes/fields/*`) and `schema/v1/fixtures` data without network calls.
+import { Card, Combobox, FormGrid } from "@tino/ui";
+import { useId, useState } from "react";
+import { en as rendererEn } from "../../../renderer/src/i18n/en";
+import { vi as rendererVi } from "../../../renderer/src/i18n/vi";
+import { DateField } from "../../../renderer/src/nodes/fields/date-field";
+import { DatetimeField } from "../../../renderer/src/nodes/fields/datetime-field";
+import type { FieldContext, FieldIds } from "../../../renderer/src/nodes/fields/field-props";
+import { FieldShell } from "../../../renderer/src/nodes/fields/field-shell";
+import { MoneyField } from "../../../renderer/src/nodes/fields/money-field";
+import { NumberField } from "../../../renderer/src/nodes/fields/number-field";
+import { SelectField } from "../../../renderer/src/nodes/fields/select-field";
+import { TextField } from "../../../renderer/src/nodes/fields/text-field";
+import { TextareaField } from "../../../renderer/src/nodes/fields/textarea-field";
+import { ToggleField } from "../../../renderer/src/nodes/fields/toggle-field";
+import type { Scalar } from "../../../renderer/src/schema";
+import categoriesFixture from "../../../schema/v1/fixtures/options.shop-categories.json";
+import { useSiteEnv } from "../env";
+import type { DocShowcaseKind } from "../lib/docs-types";
+import { ShowcaseFrame } from "./showcase-frame";
+
+const CATEGORY_OPTIONS = [
+  ...categoriesFixture.data,
+  { value: "5", label: "Bánh mì" },
+  { value: "6", label: "Theo mùa" },
+];
+
+function makeIds(prefix: string, suffix: string): FieldIds {
+  return { control: `${prefix}-${suffix}-c`, hint: `${prefix}-${suffix}-h`, error: `${prefix}-${suffix}-e` };
+}
+
+export function FieldAndLayoutShowcase({ kind }: { kind: DocShowcaseKind }) {
+  const { lang } = useSiteEnv();
+  const en = lang === "en";
+  const prefix = useId();
+  const ctx: FieldContext = {
+    locale: lang,
+    timezone: "Asia/Ho_Chi_Minh",
+    text: en ? rendererEn : rendererVi,
+    resource: "products",
+    labels: { category_id: "Bánh kem" },
+  };
+  const noop = () => {};
+
+  const [nameVal, setNameVal] = useState<Scalar>("Bánh kem dâu 20 cm");
+  const [skuVal, setSkuVal] = useState<Scalar>("BK-0142");
+  const [notesVal, setNotesVal] = useState<Scalar>(
+    en ? "Fresh strawberry sponge cake with light cream, baked daily." : "Bánh bông lan kem tươi dâu Đà Lạt, làm mới mỗi sáng.",
+  );
+  const [statusVal, setStatusVal] = useState<Scalar>("paid");
+  const [catVal, setCatVal] = useState<string | null>("3");
+  const [catQuery, setCatQuery] = useState("");
+  const [toggleVal, setToggleVal] = useState<Scalar>(true);
+  const [stockVal, setStockVal] = useState<Scalar>(32);
+  const [weightVal, setWeightVal] = useState<Scalar>(1.5);
+  const [vndVal, setVndVal] = useState<Scalar>(390000);
+  const [usdVal, setUsdVal] = useState<Scalar>(1999);
+  const [dateVal, setDateVal] = useState<Scalar>("2026-12-15");
+  const [dtVal, setDtVal] = useState<Scalar>("2026-12-15T09:30:00+07:00");
+
+  if (kind === "field-text") {
+    const emptyErr = typeof nameVal === "string" && nameVal.trim() === "" ? (en ? "Name is required." : "Vui lòng nhập tên sản phẩm.") : undefined;
+    return (
+      <ShowcaseFrame valuePreview={{ name: nameVal || null, sku: skuVal || null }}>
+        <Card>
+          <FormGrid>
+            <TextField
+              field={{ type: "text", name: "name", label: en ? "Product name" : "Tên sản phẩm", required: true, max_length: 160, placeholder: en ? "Enter product name" : "Nhập tên bánh" }}
+              value={nameVal}
+              onChange={setNameVal}
+              onBlur={noop}
+              error={emptyErr}
+              ids={makeIds(prefix, "name")}
+              ctx={ctx}
+            />
+            <TextField
+              field={{ type: "text", name: "sku", label: "SKU", mono: true, max_length: 40, suffix: "VN", hint: en ? "Uppercase ASCII code, max 40 characters." : "Mã đơn cách tối đa 40 ký tự." }}
+              value={skuVal}
+              onChange={setSkuVal}
+              onBlur={noop}
+              ids={makeIds(prefix, "sku")}
+              ctx={ctx}
+            />
+          </FormGrid>
+        </Card>
+      </ShowcaseFrame>
+    );
+  }
+
+  if (kind === "field-textarea") {
+    return (
+      <ShowcaseFrame valuePreview={{ description: notesVal }}>
+        <Card>
+          <TextareaField
+            field={{ type: "textarea", name: "description", label: en ? "Description" : "Mô tả sản phẩm", rows: 4, max_length: 500, hint: en ? "Shown on the storefront product detail page." : "Hiển thị ở trang chi tiết sản phẩm." }}
+            value={notesVal}
+            onChange={setNotesVal}
+            onBlur={noop}
+            ids={makeIds(prefix, "desc")}
+            ctx={ctx}
+          />
+        </Card>
+      </ShowcaseFrame>
+    );
+  }
+
+  if (kind === "field-select") {
+    const filteredCats = CATEGORY_OPTIONS.filter((o) => !catQuery.trim() || o.label.toLowerCase().includes(catQuery.trim().toLowerCase()));
+    const relField = { type: "select" as const, name: "category_id", label: en ? "Category (belongs_to)" : "Danh mục (quan hệ belongs_to)", searchable: true, hint: en ? "Loaded from _options/products/category_id" : "Tải từ _options/products/category_id" };
+    const relIds = makeIds(prefix, "cat");
+    return (
+      <ShowcaseFrame valuePreview={{ status: statusVal, category_id: catVal }}>
+        <Card>
+          <FormGrid>
+            <SelectField
+              field={{
+                type: "select",
+                name: "status",
+                label: en ? "Order status (static)" : "Trạng thái đơn (tĩnh)",
+                options: [
+                  { value: "new", label: en ? "Pending" : "Chờ xử lý" },
+                  { value: "ship", label: en ? "Shipping" : "Đang giao" },
+                  { value: "paid", label: en ? "Paid" : "Đã thanh toán" },
+                  { value: "cancel", label: en ? "Cancelled" : "Đã huỷ" },
+                ],
+              }}
+              value={statusVal}
+              onChange={setStatusVal}
+              onBlur={noop}
+              ids={makeIds(prefix, "status")}
+              ctx={ctx}
+            />
+            <FieldShell field={relField} ids={relIds}>
+              <Combobox
+                id={relIds.control}
+                label={relField.label}
+                value={catVal}
+                onChange={setCatVal}
+                options={filteredCats}
+                onQueryChange={setCatQuery}
+                placeholder={ctx.text.selectPlaceholder}
+              />
+            </FieldShell>
+          </FormGrid>
+        </Card>
+      </ShowcaseFrame>
+    );
+  }
+
+  if (kind === "field-toggle") {
+    return (
+      <ShowcaseFrame valuePreview={{ is_visible: toggleVal }}>
+        <Card>
+          <ToggleField
+            field={{ type: "toggle", name: "is_visible", label: en ? "Visible in the shop" : "Hiện trên cửa hàng", hint: en ? "Turn off to hide this item without deleting it." : "Tắt để tạm ẩn món bánh khỏi trang bán hàng." }}
+            value={toggleVal}
+            onChange={setToggleVal}
+            onBlur={noop}
+            ids={makeIds(prefix, "vis")}
+            ctx={ctx}
+          />
+        </Card>
+      </ShowcaseFrame>
+    );
+  }
+
+  if (kind === "field-number") {
+    return (
+      <ShowcaseFrame valuePreview={{ stock: stockVal, weight: weightVal }}>
+        <Card>
+          <FormGrid>
+            <NumberField
+              field={{ type: "number", name: "stock", label: en ? "Stock quantity" : "Tồn kho", min: 0, step: 1, suffix: en ? "pcs" : "cái" }}
+              value={stockVal}
+              onChange={setStockVal}
+              onBlur={noop}
+              ids={makeIds(prefix, "stock")}
+              ctx={ctx}
+            />
+            <NumberField
+              field={{ type: "number", name: "weight", label: en ? "Net weight" : "Khối lượng", min: 0, max: 99.5, step: 0.5, suffix: "kg" }}
+              value={weightVal}
+              onChange={setWeightVal}
+              onBlur={noop}
+              ids={makeIds(prefix, "weight")}
+              ctx={ctx}
+            />
+          </FormGrid>
+        </Card>
+      </ShowcaseFrame>
+    );
+  }
+
+  if (kind === "field-money") {
+    return (
+      <ShowcaseFrame valuePreview={{ price_vnd: vndVal, price_usd_cents: usdVal }}>
+        <Card>
+          <FormGrid>
+            <MoneyField
+              field={{ type: "money", name: "price", label: en ? "Price (VND)" : "Giá bán (VND)", currency: "VND", min: 0, hint: en ? "Stored as integer dong." : "Lưu số nguyên theo đồng." }}
+              value={vndVal}
+              onChange={setVndVal}
+              onBlur={noop}
+              ids={makeIds(prefix, "vnd")}
+              ctx={ctx}
+            />
+            <MoneyField
+              field={{ type: "money", name: "usd_amount", label: en ? "Export price (USD)" : "Giá xuất khẩu (USD)", currency: "USD", decimals: 2, min: 0, hint: en ? "Stored as integer cents (decimals: 2)." : "Lưu số nguyên theo xu (decimals: 2)." }}
+              value={usdVal}
+              onChange={setUsdVal}
+              onBlur={noop}
+              ids={makeIds(prefix, "usd")}
+              ctx={ctx}
+            />
+          </FormGrid>
+        </Card>
+      </ShowcaseFrame>
+    );
+  }
+
+  if (kind === "field-date") {
+    return (
+      <ShowcaseFrame valuePreview={{ available_on: dateVal }}>
+        <Card className="max-w-md">
+          <DateField
+            field={{ type: "date", name: "available_on", label: en ? "Available date" : "Ngày mở bán", hint: en ? "ISO calendar date YYYY-MM-DD." : "Ngày lịch chuẩn YYYY-MM-DD." }}
+            value={dateVal}
+            onChange={setDateVal}
+            onBlur={noop}
+            ids={makeIds(prefix, "date")}
+            ctx={ctx}
+          />
+        </Card>
+      </ShowcaseFrame>
+    );
+  }
+
+  if (kind === "field-datetime") {
+    return (
+      <ShowcaseFrame valuePreview={{ placed_at: dtVal }}>
+        <Card className="max-w-md">
+          <DatetimeField
+            field={{ type: "datetime", name: "placed_at", label: en ? "Scheduled time (Asia/Ho_Chi_Minh)" : "Thời điểm mở bán (Asia/Ho_Chi_Minh)", hint: en ? "Converted to RFC 3339 with +07:00 offset." : "Tự chuyển sang chuỗi RFC 3339 có độ lệch +07:00." }}
+            value={dtVal}
+            onChange={setDtVal}
+            onBlur={noop}
+            ids={makeIds(prefix, "dt")}
+            ctx={ctx}
+          />
+        </Card>
+      </ShowcaseFrame>
+    );
+  }
+
+  // layout-section: two-column Form::columns(2) with main section and .aside() side section.
+  return (
+    <ShowcaseFrame valuePreview={{ name: nameVal, price: vndVal, stock: stockVal, is_visible: toggleVal }}>
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+        <Card title={en ? "Product details" : "Thông tin sản phẩm"} sub={en ? "Main section (left column)" : "Khu chính bên trái"}>
+          <div className="space-y-4">
+            <TextField
+              field={{ type: "text", name: "name", label: en ? "Name" : "Tên bánh", required: true }}
+              value={nameVal}
+              onChange={setNameVal}
+              onBlur={noop}
+              ids={makeIds(prefix, "sec-name")}
+              ctx={ctx}
+            />
+            <TextareaField
+              field={{ type: "textarea", name: "description", label: en ? "Description" : "Mô tả", rows: 3 }}
+              value={notesVal}
+              onChange={setNotesVal}
+              onBlur={noop}
+              ids={makeIds(prefix, "sec-desc")}
+              ctx={ctx}
+            />
+          </div>
+        </Card>
+        <Card title={en ? "Pricing & inventory" : "Giá & tồn kho"} sub={en ? "Aside section (.aside())" : "Cột phụ bên phải (.aside())"}>
+          <div className="space-y-4">
+            <MoneyField
+              field={{ type: "money", name: "price", label: en ? "Price" : "Giá bán", currency: "VND", min: 0 }}
+              value={vndVal}
+              onChange={setVndVal}
+              onBlur={noop}
+              ids={makeIds(prefix, "sec-price")}
+              ctx={ctx}
+            />
+            <NumberField
+              field={{ type: "number", name: "stock", label: en ? "Stock" : "Tồn kho", min: 0, suffix: en ? "pcs" : "cái" }}
+              value={stockVal}
+              onChange={setStockVal}
+              onBlur={noop}
+              ids={makeIds(prefix, "sec-stock")}
+              ctx={ctx}
+            />
+            <ToggleField
+              field={{ type: "toggle", name: "is_visible", label: en ? "Visible" : "Đang bán" }}
+              value={toggleVal}
+              onChange={setToggleVal}
+              onBlur={noop}
+              ids={makeIds(prefix, "sec-vis")}
+              ctx={ctx}
+            />
+          </div>
+        </Card>
+      </div>
+    </ShowcaseFrame>
+  );
+}

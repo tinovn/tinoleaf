@@ -84,6 +84,7 @@ function loadEditionBundle(edition: DocEdition, lang: Lang): EditionBundle {
       slug,
       section,
       sectionTitle: parsed.frontmatter.sectionTitle,
+      groupTitle: parsed.frontmatter.groupTitle,
       title: parsed.frontmatter.title,
       navTitle: parsed.frontmatter.navTitle,
       description: parsed.frontmatter.description,
@@ -121,6 +122,7 @@ function loadEditionBundle(edition: DocEdition, lang: Lang): EditionBundle {
     slug: p.slug,
     title: p.title,
     navTitle: p.navTitle,
+    groupTitle: p.groupTitle,
     description: p.description,
     section: p.section,
   });

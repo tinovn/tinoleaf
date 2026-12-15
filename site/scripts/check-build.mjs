@@ -213,7 +213,7 @@ for (const file of files) {
   }
 
   if (file.endsWith(".md")) {
-    if (/\{\{(?:go-)?snippet:/.test(text) || /^:::(?:preview|cards|demo)/m.test(text)) {
+    if (/\{\{(?:go-)?snippet:/.test(text) || /^:::(?:preview|cards|demo|showcase|gallery)/m.test(text)) {
       problems.push(`site/out/${rel}: contains unexpanded directive or snippet marker`);
     }
     if (!text.startsWith("# ")) {

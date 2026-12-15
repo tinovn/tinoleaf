@@ -5,6 +5,32 @@ export type DocEdition = "rust" | "go";
 export type DocVersion = "0.x";
 export type DocPreviewKind = "table" | "form" | "stats" | "modal" | "toast";
 
+export type DocShowcaseKind =
+  | "field-text"
+  | "field-textarea"
+  | "field-select"
+  | "field-toggle"
+  | "field-number"
+  | "field-money"
+  | "field-date"
+  | "field-datetime"
+  | "layout-section"
+  | "column-text"
+  | "column-number"
+  | "column-money"
+  | "column-badge"
+  | "column-toggle"
+  | "column-date"
+  | "filter-select"
+  | "filter-ternary"
+  | "action-edit"
+  | "action-delete"
+  | "action-bulk-delete"
+  | "widget-stats"
+  | "widget-table";
+
+export type DocGalleryScope = "all" | "forms" | "tables" | "actions" | "widgets";
+
 export interface DocHeading {
   id: string;
   level: 2 | 3;
@@ -35,6 +61,8 @@ export type DocBlockData =
   | { kind: "table"; head: string[]; rows: string[][] }
   | { kind: "cards"; items: DocCardLink[] }
   | { kind: "preview"; preview: DocPreviewKind }
+  | { kind: "showcase"; showcase: DocShowcaseKind }
+  | { kind: "gallery"; scope: DocGalleryScope }
   | { kind: "demo" };
 
 export interface DocNavPage {
@@ -42,6 +70,7 @@ export interface DocNavPage {
   slug: string;
   title: string;
   navTitle: string;
+  groupTitle: string | null;
   description: string;
   section: string | null;
 }
@@ -68,6 +97,7 @@ export interface LoadedDocPage {
   slug: string;
   section: string | null;
   sectionTitle: string | null;
+  groupTitle: string | null;
   title: string;
   navTitle: string;
   description: string;

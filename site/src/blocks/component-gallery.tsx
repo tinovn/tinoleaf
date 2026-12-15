@@ -1,0 +1,291 @@
+"use client";
+// Visual Component Library gallery (`:::gallery`):
+// renders a responsive card grid where each card draws a real non-image UI miniature of the component
+// (zero nested <button>/<input> elements inside <Link> for strict HTML5/ARIA compliance) and opens its showcase page.
+import { cx, fieldBox, FOCUS_RING, IconTile, StatusBadge, useTinoLink } from "@tino/ui";
+import { Calendar, Check, ChevronDown, Clock, Copy, Pencil, Search, Trash2 } from "lucide-react";
+import {
+  COMPONENT_GROUP_LABELS,
+  componentDisplayName,
+  getGalleryGroups,
+} from "../content/component-catalog";
+import { useSiteEnv } from "../env";
+import type { DocEdition, DocGalleryScope, DocShowcaseKind } from "../lib/docs-types";
+
+function MiniPreview({ kind, en }: { kind: DocShowcaseKind; en: boolean }) {
+  const box = cx(fieldBox(), "flex h-9 items-center justify-between px-3 text-[12.5px]");
+  switch (kind) {
+    case "field-text":
+      return (
+        <div className="space-y-1">
+          <span className="block text-[11.5px] font-semibold text-ink">{en ? "Product name" : "Tên sản phẩm"}</span>
+          <div className={box}>
+            <span className="truncate text-ink">Bánh kem dâu 20 cm</span>
+            <span className="font-mono text-[11px] text-ink-3">160</span>
+          </div>
+        </div>
+      );
+    case "field-textarea":
+      return (
+        <div className="space-y-1">
+          <span className="block text-[11.5px] font-semibold text-ink">{en ? "Description" : "Mô tả"}</span>
+          <div className={cx(fieldBox(), "p-2.5 text-[12px] leading-snug text-ink-2")}>
+            <span className="line-clamp-2 block">{en ? "Fresh strawberry sponge cake..." : "Bánh bông lan kem tươi dâu Đà Lạt..."}</span>
+            <span className="mt-1 block text-right font-mono text-[10.5px] text-ink-3">34 / 500</span>
+          </div>
+        </div>
+      );
+    case "field-select":
+      return (
+        <div className="space-y-1">
+          <span className="block text-[11.5px] font-semibold text-ink">{en ? "Category" : "Danh mục"}</span>
+          <div className={box}>
+            <span className="text-ink">Bánh kem</span>
+            <ChevronDown className="size-3.5 text-ink-3" />
+          </div>
+        </div>
+      );
+    case "field-toggle":
+      return (
+        <div className="flex items-center justify-between rounded-xl border border-line bg-panel px-3 py-2.5">
+          <span className="text-[12.5px] font-semibold text-ink">{en ? "Visible in shop" : "Hiện trên cửa hàng"}</span>
+          <span className="inline-flex h-5 w-9 items-center rounded-full bg-brand-fill p-0.5">
+            <span className="ml-auto size-4 rounded-full bg-on-brand" />
+          </span>
+        </div>
+      );
+    case "field-number":
+      return (
+        <div className="space-y-1">
+          <span className="block text-[11.5px] font-semibold text-ink">{en ? "Stock" : "Tồn kho"}</span>
+          <div className={box}>
+            <span className="font-medium text-ink tabular-nums">32</span>
+            <span className="text-[11.5px] text-ink-3">{en ? "pcs" : "cái"}</span>
+          </div>
+        </div>
+      );
+    case "field-money":
+      return (
+        <div className="space-y-1">
+          <span className="block text-[11.5px] font-semibold text-ink">{en ? "Price" : "Giá bán"}</span>
+          <div className={box}>
+            <span className="font-medium text-ink tabular-nums">{en ? "390,000" : "390.000"}</span>
+            <span className="font-semibold text-brand-ink">{en ? "₫" : "đ"}</span>
+          </div>
+        </div>
+      );
+    case "field-date":
+      return (
+        <div className="space-y-1">
+          <span className="block text-[11.5px] font-semibold text-ink">{en ? "Available on" : "Ngày mở bán"}</span>
+          <div className={box}>
+            <span className="text-ink tabular-nums">2026-12-15</span>
+            <Calendar className="size-3.5 text-ink-3" />
+          </div>
+        </div>
+      );
+    case "field-datetime":
+      return (
+        <div className="space-y-1">
+          <span className="block text-[11.5px] font-semibold text-ink">{en ? "Placed at (+07:00)" : "Thời điểm (+07:00)"}</span>
+          <div className={box}>
+            <span className="truncate text-ink tabular-nums">15/12/2026 09:30</span>
+            <Clock className="size-3.5 shrink-0 text-ink-3" />
+          </div>
+        </div>
+      );
+    case "layout-section":
+      return (
+        <div className="grid grid-cols-[1.4fr_1fr] gap-2">
+          <div className="rounded-lg border border-line bg-panel p-2">
+            <span className="block text-[11px] font-semibold text-ink">{en ? "Details" : "Thông tin"}</span>
+            <span className="mt-1.5 block h-2.5 w-4/5 rounded-xs bg-panel-3" />
+            <span className="mt-1 block h-2.5 w-3/5 rounded-xs bg-panel-3" />
+          </div>
+          <div className="rounded-lg border border-line bg-panel p-2">
+            <span className="block text-[11px] font-semibold text-brand-ink">aside</span>
+            <span className="mt-1.5 block h-2.5 w-full rounded-xs bg-panel-3" />
+          </div>
+        </div>
+      );
+    case "column-text":
+      return (
+        <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2">
+          <div className="min-w-0">
+            <span className="block truncate text-[12.5px] font-medium text-ink">Bánh kem dâu</span>
+            <span className="block text-[11px] text-ink-3">Bánh kem</span>
+          </div>
+          <span className="inline-flex items-center gap-1 font-mono text-[11.5px] text-ink-2">
+            BK-0142 <Copy className="size-3 text-ink-3" />
+          </span>
+        </div>
+      );
+    case "column-number":
+      return (
+        <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2 text-[12.5px]">
+          <span className="text-ink-3">{en ? "Stock" : "Tồn kho"}</span>
+          <span className="font-semibold text-ink tabular-nums">{en ? "1,204 pcs" : "1.204 cái"}</span>
+        </div>
+      );
+    case "column-money":
+      return (
+        <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2 text-[12.5px]">
+          <span className="text-ink-3">VND</span>
+          <span className="font-semibold text-ink tabular-nums">{en ? "₫390,000" : "390.000 đ"}</span>
+        </div>
+      );
+    case "column-badge":
+      return (
+        <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-line bg-panel px-3 py-2">
+          <StatusBadge tone="ok">{en ? "Paid" : "Đã thanh toán"}</StatusBadge>
+          <StatusBadge tone="warn">{en ? "Pending" : "Chờ xử lý"}</StatusBadge>
+        </div>
+      );
+    case "column-toggle":
+      return (
+        <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2">
+          <span className="text-[12px] text-ink-3">{en ? "Visible" : "Hiện"}</span>
+          <span className="inline-flex h-5 w-9 items-center rounded-full bg-brand-fill/75 p-0.5">
+            <span className="ml-auto size-4 rounded-full bg-on-brand" />
+          </span>
+        </div>
+      );
+    case "column-date":
+      return (
+        <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2 text-[12px] tabular-nums">
+          <span className="text-ink">14/12/2026</span>
+          <span className="text-ink-3">09:12</span>
+        </div>
+      );
+    case "filter-select":
+      return (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="rounded-full bg-brand-fill px-2.5 py-1 text-[11.5px] font-semibold text-on-brand">
+            {en ? "All" : "Tất cả"}
+          </span>
+          <span className="rounded-full border border-line-2 bg-panel px-2.5 py-1 text-[11.5px] text-ink-2">
+            Bánh kem
+          </span>
+          <span className="rounded-full border border-line-2 bg-panel px-2.5 py-1 text-[11.5px] text-ink-2">
+            Bánh ngọt
+          </span>
+        </div>
+      );
+    case "filter-ternary":
+      return (
+        <div className="flex items-center justify-between rounded-full border border-line-2 bg-panel px-3 py-1.5 text-[12px]">
+          <span className="inline-flex items-center gap-1.5 text-ink">
+            <Search className="size-3.5 text-ink-3" />
+            {en ? "Storefront: Visible" : "Trên cửa hàng: Đang hiện"}
+          </span>
+          <ChevronDown className="size-3.5 text-ink-3" />
+        </div>
+      );
+    case "action-edit":
+      return (
+        <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2 text-[12.5px]">
+          <span className="truncate font-medium text-ink">Bánh kem dâu</span>
+          <span className="inline-flex items-center gap-1 rounded-md bg-panel-2 px-2 py-1 text-[11.5px] font-semibold text-brand-ink">
+            <Pencil className="size-3" /> {en ? "Edit" : "Sửa"}
+          </span>
+        </div>
+      );
+    case "action-delete":
+      return (
+        <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2 text-[12.5px]">
+          <span className="truncate font-medium text-ink">Croissant bơ</span>
+          <span className="inline-flex items-center gap-1 rounded-md bg-bad-bg px-2 py-1 text-[11.5px] font-semibold text-bad">
+            <Trash2 className="size-3" /> {en ? "Delete" : "Xoá"}
+          </span>
+        </div>
+      );
+    case "action-bulk-delete":
+      return (
+        <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2 text-[12px]">
+          <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+            <span className="grid size-4 place-items-center rounded-xs bg-brand-fill text-on-brand">
+              <Check className="size-3" strokeWidth={2.5} />
+            </span>
+            {en ? "2 selected" : "Đã chọn 2"}
+          </span>
+          <span className="rounded-md bg-bad-bg px-2 py-1 text-[11px] font-semibold text-bad">
+            {en ? "Delete selected" : "Xoá đã chọn"}
+          </span>
+        </div>
+      );
+    case "widget-stats":
+      return (
+        <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2">
+          <div className="flex items-center gap-2.5">
+            <IconTile icon="coins" hue="green" size={32} />
+            <div>
+              <span className="block text-[11px] text-ink-3">{en ? "Revenue" : "Doanh thu"}</span>
+              <b className="text-[14px] font-bold text-ink tabular-nums">{en ? "₫128.4M" : "128,4 tr"}</b>
+            </div>
+          </div>
+          <StatusBadge tone="ok">+12,1%</StatusBadge>
+        </div>
+      );
+    case "widget-table":
+      return (
+        <div className="flex items-center justify-between rounded-lg border border-line bg-panel px-3 py-2 text-[12px]">
+          <span className="font-mono font-semibold text-ink">DH-1042</span>
+          <span className="text-ink-2 tabular-nums">{en ? "₫815,000" : "815.000 đ"}</span>
+          <StatusBadge tone="warn">{en ? "New" : "Mới"}</StatusBadge>
+        </div>
+      );
+  }
+}
+
+export function ComponentGallery({ scope, edition }: { scope: DocGalleryScope; edition: DocEdition }) {
+  const { lang, href } = useSiteEnv();
+  const { Link } = useTinoLink();
+  const en = lang === "en";
+  const groups = getGalleryGroups(scope);
+
+  return (
+    <div data-component-gallery={scope} className="space-y-8">
+      {groups.map((group) => (
+        <section key={group.key} className="space-y-3.5">
+          {groups.length > 1 && (
+            <h3 className="text-[17px] font-bold tracking-[-0.015em] text-ink">
+              {COMPONENT_GROUP_LABELS[group.key][lang]}
+            </h3>
+          )}
+          <div className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {group.items.map((item) => {
+              const builderName = componentDisplayName(item, edition);
+              return (
+                <Link
+                  key={item.id}
+                  href={href.docs(item.slug, lang, edition)}
+                  data-gallery-card={item.id}
+                  className={cx(
+                    "group flex min-w-0 flex-col overflow-hidden rounded-[12px] border border-tl-line2 bg-tl-panel transition-colors hover:border-tl-ac",
+                    FOCUS_RING,
+                  )}
+                >
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none flex min-h-[104px] flex-col justify-center border-b border-tl-line bg-panel-2/70 p-3.5 select-none"
+                  >
+                    <MiniPreview kind={item.id} en={en} />
+                  </div>
+                  <div className="flex flex-1 flex-col justify-between gap-1 p-3.5">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <code className="font-mono text-[13.5px] font-semibold text-tl-ink group-hover:text-tl-ac">
+                        {builderName}
+                      </code>
+                      <span className="text-[12px] font-medium text-tl-dim">{item.title[lang]}</span>
+                    </div>
+                    <p className="text-[12.5px] leading-relaxed text-ink-2">{item.summary[lang]}</p>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}

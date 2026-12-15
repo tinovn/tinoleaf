@@ -107,10 +107,17 @@ function CollapsibleNavSections({
                   : "hidden"
               }
             >
-              {section.items.map((item) => {
+              {section.items.map((item, idx) => {
                 const active = item.slug === currentSlug;
+                const prevGroup = idx > 0 ? section.items[idx - 1]?.groupTitle : null;
+                const showGroupHeader = Boolean(item.groupTitle && item.groupTitle !== prevGroup);
                 return (
                   <li key={item.slug}>
+                    {showGroupHeader && (
+                      <p className="mt-2.5 mb-1 px-2.5 text-[11px] font-semibold tracking-[0.05em] text-tl-dim uppercase select-none">
+                        {item.groupTitle}
+                      </p>
+                    )}
                     <Link
                       href={docPath(item.slug, lang, edition)}
                       aria-current={active ? "page" : undefined}

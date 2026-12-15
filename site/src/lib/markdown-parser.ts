@@ -1,9 +1,23 @@
 // Deterministic build-time Markdown parser and clean `.md` exporter for Tinoleaf documentation.
 // Runs only in Server Components and Node build scripts so zero Markdown parser ships to browser JS.
+import {
+  COMPONENT_CATALOG,
+  COMPONENT_GROUP_LABELS,
+  componentDisplayName,
+  getGalleryGroups,
+} from "../content/component-catalog";
 import { SNIPPETS } from "../content/snippets.gen";
 import type { Lang } from "../i18n";
 import { highlightLines } from "./code-highlight";
-import type { DocBlockData, DocCardLink, DocEdition, DocHeading, DocPreviewKind } from "./docs-types";
+import type {
+  DocBlockData,
+  DocCardLink,
+  DocEdition,
+  DocGalleryScope,
+  DocHeading,
+  DocPreviewKind,
+  DocShowcaseKind,
+} from "./docs-types";
 import { docPath } from "./routes";
 import { foldVietnamese } from "./vietnamese-fold";
 
@@ -11,6 +25,7 @@ export interface DocFrontmatter {
   title: string;
   navTitle: string;
   sectionTitle: string | null;
+  groupTitle: string | null;
   description: string;
   order: number;
 }
@@ -24,6 +39,8 @@ export interface ParsedMarkdownDoc {
 }
 
 const PREVIEW_KINDS = new Set<DocPreviewKind>(["table", "form", "stats", "modal", "toast"]);
+const SHOWCASE_KINDS = new Set<DocShowcaseKind>(COMPONENT_CATALOG.map((item) => item.id));
+const GALLERY_SCOPES = new Set<DocGalleryScope>(["all", "forms", "tables", "actions", "widgets"]);
 
 function stripQuotes(raw: string): string {
   const trimmed = raw.trim();
@@ -65,6 +82,7 @@ export function parseFrontmatter(source: string, fileLabel: string): { frontmatt
       title,
       navTitle: map.get("navTitle") || title,
       sectionTitle: map.get("sectionTitle") || null,
+      groupTitle: map.get("groupTitle") || null,
       description,
       order,
     },
@@ -180,6 +198,18 @@ export function parseMarkdownDoc(
       const previewMatch = /^:::preview\s+([a-z]+)$/.exec(trimmed);
       if (previewMatch && PREVIEW_KINDS.has(previewMatch[1] as DocPreviewKind)) {
         blocks.push({ kind: "preview", preview: previewMatch[1] as DocPreviewKind });
+        i++;
+        continue;
+      }
+      const showcaseMatch = /^:::showcase\s+([a-z0-9-]+)$/.exec(trimmed);
+      if (showcaseMatch && SHOWCASE_KINDS.has(showcaseMatch[1] as DocShowcaseKind)) {
+        blocks.push({ kind: "showcase", showcase: showcaseMatch[1] as DocShowcaseKind });
+        i++;
+        continue;
+      }
+      const galleryMatch = /^:::gallery\s+([a-z]+)$/.exec(trimmed);
+      if (galleryMatch && GALLERY_SCOPES.has(galleryMatch[1] as DocGalleryScope)) {
+        blocks.push({ kind: "gallery", scope: galleryMatch[1] as DocGalleryScope });
         i++;
         continue;
       }
@@ -383,7 +413,21 @@ function buildExportedMarkdown(
         );
         break;
       case "preview":
+      case "showcase":
         break;
+      case "gallery": {
+        for (const grp of getGalleryGroups(block.scope)) {
+          out.push("", `### ${COMPONENT_GROUP_LABELS[grp.key][lang]}`);
+          out.push(
+            "",
+            ...grp.items.map(
+              (item) =>
+                `- [\`${componentDisplayName(item, edition)}\` — ${item.title[lang]}](${docPath(item.slug, lang, edition)}): ${item.summary[lang]}`,
+            ),
+          );
+        }
+        break;
+      }
     }
   }
   out.push("");
