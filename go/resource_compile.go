@@ -56,6 +56,9 @@ type resourceRuntime[U auth.Authenticatable] interface {
 	importCSV(r *web.Request, p *Panel[U], user *U) *web.Response
 	// csvOffers is the CSV export and import of the list page, each only when user may use it.
 	csvOffers(ctx context.Context, user *U) (*schema.CSVExportSpec, *schema.CSVImportSpec, error)
+	// mayUpload and storedFiles guard _uploads and _files (http_uploads.go).
+	mayUpload(ctx context.Context, user *U, key *string) (bool, error)
+	storedFiles(ctx context.Context, user *U, key string, f *compiledField) ([]string, error)
 }
 
 // resourceMeta is what the panel knows of a resource without its model type.

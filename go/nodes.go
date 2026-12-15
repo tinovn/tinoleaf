@@ -65,6 +65,8 @@ type fieldDef struct {
 	choices  []string
 	validate func(name string) error
 	build    func(n nodeName) schema.Field
+	// upload is the disk and folder of a NewFileUpload field, nil for any other field.
+	upload *uploadSpec
 }
 
 // filterDef is what a filter builder hands the panel; see columnDef.

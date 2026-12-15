@@ -105,6 +105,7 @@ var migrations = []db.Migration{
 	// A combo joins categories through category_combo (NewMultiSelectRelation).
 	{Name: "0007_create_combos_table", Run: createCombos},
 	{Name: "0008_create_tinoleaf_notifications_table", Run: tinoleaf.CreateNotificationsTable},
+	{Name: "0009_create_albums_table", Run: createAlbums},
 }
 
 func viewPanel(_ context.Context, u *User) error { return auth.Allow(u.IsAdmin) }
@@ -150,7 +151,7 @@ func newApp(t *testing.T, panels ...tinoleaf.AnyPanel) *laraveltest.Client {
 				return web.NoContent()
 			})
 		}},
-	}, laraveltest.Env(map[string]string{"DATABASE_URL": "sqlite::memory:", "BCRYPT_ROUNDS": "4", "CACHE_STORE": "database"}), laraveltest.RefreshDatabase)
+	}, laraveltest.Env(map[string]string{"DATABASE_URL": "sqlite::memory:", "BCRYPT_ROUNDS": "4", "CACHE_STORE": "database"}), laraveltest.RefreshDatabase, laraveltest.FakeDisk("local"))
 }
 
 func makeUser(t *testing.T, c *laraveltest.Client, email string, admin, locked bool) *User {

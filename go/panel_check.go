@@ -189,6 +189,9 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 		if err := checkResourceCSV(m); err != nil {
 			return nil, fail("%v", err)
 		}
+		if err := checkFileFields(m); err != nil {
+			return nil, fail("%v", err)
+		}
 		out = append(out, rt)
 	}
 	if err := p.checkWidgets(out); err != nil {
@@ -686,6 +689,59 @@ func checkFormSection(slug, where string, s schema.Section, meta compiledSection
 		}
 		if len(fs.Fields) == 0 {
 			return fmt.Errorf("`%s` form: %s fieldset `%s` has no field.", slug, where, fs.Title)
+		}
+	}
+	return nil
+}
+
+// checkFileFields keeps files on the resource's own form: an image column or entry shows a NewFileUpload
+// field of that form, and neither a relation manager form nor an action dialog takes files.
+func checkFileFields(m *resourceMeta) error {
+	hasUpload := func(name string) bool {
+		return m.form != nil && slices.ContainsFunc(m.form.fields, func(f compiledField) bool { return f.name == name && f.upload != nil })
+	}
+	source := func(what, name string) error {
+		if hasUpload(name) {
+			return nil
+		}
+		return fmt.Errorf("`%s` %s `%s` shows the files of a `NewFileUpload` field, but the form has no `NewFileUpload` field `%s`; add `tinoleaf.NewFileUpload(..)` for that column to the form.", m.slug, what, name, name)
+	}
+	for _, c := range m.table.columns {
+		if _, ok := c.node.(schema.ImageColumn); ok {
+			if err := source("table column", c.name); err != nil {
+				return err
+			}
+		}
+	}
+	if m.infolist != nil {
+		for _, e := range m.infolist.entries {
+			if _, ok := e.node.(schema.ImageEntry); ok {
+				if err := source("infolist entry", e.name); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	for _, rel := range m.relations {
+		if rel.form == nil {
+			continue
+		}
+		for _, f := range rel.form.fields {
+			if f.upload != nil {
+				return fmt.Errorf("`%s` relation `%s`: field `%s` is a `NewFileUpload`, which a relation manager form does not take; edit the files on the record's own form.", m.slug, rel.name, f.name)
+			}
+		}
+	}
+	var actions []*compiledAction
+	actions = append(actions, m.table.customRowActions...)
+	actions = append(actions, m.table.customBulkActions...)
+	actions = append(actions, m.table.headerActions...)
+	actions = append(actions, m.pageHeaderActions...)
+	for _, action := range actions {
+		for _, f := range action.fields {
+			if f.upload != nil {
+				return fmt.Errorf("`%s` action `%s`: dialog field `%s` is a `NewFileUpload`, which an action dialog does not take.", m.slug, action.name, f.name)
+			}
 		}
 	}
 	return nil
