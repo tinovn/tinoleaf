@@ -17,6 +17,7 @@ pub struct Product {
     pub stock: i32,
     #[default]
     pub is_visible: bool,
+    pub image_path: Option<String>,
     pub description: Option<String>,
     #[default]
     pub options: Json<Vec<String>>,

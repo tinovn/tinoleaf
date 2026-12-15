@@ -19,6 +19,7 @@ func Panel() *tinoleaf.Panel[models.User] {
 		Path("/admin").
 		Brand("Shop").
 		Locale(tinoleaf.Vi).
+		DatabaseNotifications().
 		GlobalSearchPlaceholder("Tìm đơn hàng, sản phẩm, khách hàng").
 		Access(policies.ViewPanel).
 		LoginGuard(policies.LoginGuard).

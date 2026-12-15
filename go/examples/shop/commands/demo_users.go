@@ -55,6 +55,9 @@ func (*DemoUsers) Run(ctx context.Context, c *console.Console) error {
 			return err
 		}
 	}
+	if err := seedDemoNotificationsForEmail(ctx, "admin@example.com"); err != nil {
+		return err
+	}
 	c.Success("Đã tạo admin@example.com, admin2@example.com, kho@example.com và user@example.com.")
 	return nil
 }

@@ -16,3 +16,20 @@ pub struct Admin {
     #[env("WAREHOUSE_DEMO_LOGINS")]
     pub warehouse_demo_logins: Option<String>,
 }
+
+impl Admin {
+    /// Đường dẫn panel đã bỏ dấu `/` cuối (mặc định `/admin`; nếu đặt `/` thì trả chuỗi rỗng).
+    pub fn normalized_path(&self) -> String {
+        let Some(raw) = self.path.as_deref().map(str::trim).filter(|s| !s.is_empty()) else {
+            return "/admin".to_owned();
+        };
+        let trimmed = raw.trim_end_matches('/');
+        if trimmed.is_empty() {
+            String::new()
+        } else if trimmed.starts_with('/') {
+            trimmed.to_owned()
+        } else {
+            format!("/{trimmed}")
+        }
+    }
+}

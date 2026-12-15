@@ -1,3 +1,4 @@
+pub mod demo_notifications;
 mod demo_users;
 mod inspire;
 mod make_tinoleaf_user;
