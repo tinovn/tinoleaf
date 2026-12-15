@@ -195,6 +195,15 @@ impl<U: Send + Sync + 'static> Panel<U> {
 
 fn check_field(slug: &str, field: &FieldSpec) -> Result<(), String> {
     let name = &field.schema.name;
+    // Reading and saving a join table is not wired yet: an edit form would start empty and a save could
+    // clear the links. Refuse it at boot until relation managers (0.2 phase 05).
+    if field.many_to_many_method.is_some() {
+        return Err(format!(
+            "`{slug}` form: `MultiSelect::belongs_to_many(\"{name}\", ..)` is not supported yet (the join table is \
+             read and saved with relation managers in a later 0.2 release). Use `MultiSelect::make` on a JSON \
+             list column, with `.relationship(..)` for related keys."
+        ));
+    }
     match &field.schema.kind {
         FieldKind::MultiSelect {
             options,

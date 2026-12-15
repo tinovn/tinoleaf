@@ -2,6 +2,7 @@ use std::any::TypeId;
 use std::future::Future;
 use std::marker::PhantomData;
 use std::pin::Pin;
+use std::sync::Arc;
 
 use std::collections::HashMap;
 
@@ -149,11 +150,19 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
         locale: Locale,
         request: &'a Request,
     ) -> BoxFuture<'a, laravel::Result<ActionResult>>;
+    fn custom_action<'a>(
+        &'a self,
+        panel: &'a Panel<U>,
+        user: Arc<U>,
+        name: &'a str,
+        request: &'a Request,
+    ) -> BoxFuture<'a, laravel::Result<ActionResult>>;
     fn relation<'a>(
         &'a self,
         user: &'a U,
         name: &'a str,
         record: Option<&'a str>,
+        action: Option<&'a str>,
     ) -> BoxFuture<'a, laravel::Result<Relation>>;
     fn titles<'a>(
         &'a self,
@@ -340,13 +349,24 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         Box::pin(actions::bulk_delete::<R>(user, locale, request))
     }
 
+    fn custom_action<'a>(
+        &'a self,
+        panel: &'a Panel<R::User>,
+        user: Arc<R::User>,
+        name: &'a str,
+        request: &'a Request,
+    ) -> BoxFuture<'a, laravel::Result<ActionResult>> {
+        Box::pin(actions::custom::<R>(panel, user, name, request))
+    }
+
     fn relation<'a>(
         &'a self,
         user: &'a R::User,
         name: &'a str,
         record: Option<&'a str>,
+        action: Option<&'a str>,
     ) -> BoxFuture<'a, laravel::Result<Relation>> {
-        Box::pin(options::relation::<R>(user, name, record))
+        Box::pin(options::relation::<R>(user, name, record, action))
     }
 
     fn titles<'a>(

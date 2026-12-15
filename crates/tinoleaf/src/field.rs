@@ -44,12 +44,8 @@ pub(crate) struct FieldSpec {
     pub(crate) schema: schema::Field,
     /// Choices of a relationship `select` or `multi_select` come from this relation, through the related resource.
     pub(crate) relation: Option<Relation>,
-    /// `TypeId` of the `#[belongs_to_many]` relation method passed to `MultiSelect::belongs_to_many`,
-    /// exposed for record reading and relation checking on the server.
-    #[allow(
-        dead_code,
-        reason = "wired in http/records.rs for belongs_to_many reading and syncing"
-    )]
+    /// `TypeId` of the `#[belongs_to_many]` relation method passed to `MultiSelect::belongs_to_many`;
+    /// `Panel::check` refuses such a field until the join table is read and saved (relation managers).
     pub(crate) many_to_many_method: Option<TypeId>,
 }
 

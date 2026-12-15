@@ -155,6 +155,17 @@ func (c *compiledResource[M, U]) project(ctx context.Context, p *Panel[U], user 
 				return nil, err
 			}
 		}
+		// _can.actions: each custom row action, by its CanRun.
+		for _, action := range c.m.table.customRowActions {
+			ok, err := c.canRunRecordAction(ctx, user, action, record)
+			if err != nil {
+				return nil, err
+			}
+			if can.Actions == nil {
+				can.Actions = map[string]bool{}
+			}
+			can.Actions[action.name] = ok
+		}
 		rows[i] = schema.Row{Key: keyText(reflect.ValueOf(record).Elem().FieldByIndex(c.m.model.Key.Index)), Can: can, Values: map[string]schema.Scalar{}}
 	}
 	for _, col := range columns {

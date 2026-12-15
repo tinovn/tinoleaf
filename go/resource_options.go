@@ -14,11 +14,19 @@ import (
 // maxChoices is the most choices _options returns.
 const maxChoices = 50
 
-// options answers GET {path}/_options/{resource}/{name}?q=&record=: the choices of a relationship select
-// of the form (CanCreate; with record, CanUpdate of that record) or of a relationship select filter of
-// the table (CanViewAny), read through the target resource's CanViewAny and Query(user), sorted by title.
+// options answers GET {path}/_options/{resource}/{name}?q=&record=&action=: the choices of a relationship
+// select of the form (CanCreate; with record, CanUpdate of that record), of a relationship select filter
+// of the table (CanViewAny) or of a custom action's dialog (CanRun, on record for a single-record action),
+// read through the target resource's CanViewAny and Query(user), sorted by title.
 func (c *compiledResource[M, U]) options(r *web.Request, p *Panel[U], user *U, name string) *web.Response {
-	rel, err := c.relationFor(r, user, name, r.URL.Query().Get("record"), r.URL.Query().Has("record"))
+	query := r.URL.Query()
+	var rel *compiledRelation
+	var err error
+	if query.Has("action") {
+		rel, err = c.actionRelationFor(r, user, name, query.Get("action"), query.Get("record"))
+	} else {
+		rel, err = c.relationFor(r, user, name, query.Get("record"), query.Has("record"))
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -87,6 +95,46 @@ func (c *compiledResource[M, U]) relationFor(ctx context.Context, user *U, name,
 		}
 	}
 	return nil, errForbidden
+}
+
+// actionRelationFor is the relationship behind field name of custom action action's dialog, once the user
+// may run it: CanViewAny, then CanRun (on the record, through Query(user), for a single-record action).
+func (c *compiledResource[M, U]) actionRelationFor(ctx context.Context, user *U, name, action, record string) (*compiledRelation, error) {
+	recordAction, bulk, header := c.findRecordAction(action), c.findBulkAction(action), c.findListHeaderAction(action)
+	if recordAction == nil && bulk == nil && header == nil {
+		return nil, errNotFound
+	}
+	if ok, err := c.canViewAny(ctx, user); err != nil || !ok {
+		return nil, forbiddenOr(err)
+	}
+	var fields []compiledField
+	switch {
+	case recordAction != nil:
+		if record == "" {
+			return nil, errNotFound
+		}
+		found, err := c.find(ctx, user, record)
+		if err != nil {
+			return nil, err
+		}
+		if ok, err := c.canRunRecordAction(ctx, user, recordAction, found); err != nil || !ok {
+			return nil, forbiddenOr(err)
+		}
+		fields = recordAction.fields
+	case bulk != nil:
+		fields = bulk.fields
+	default:
+		if ok, err := c.canRunHeaderAction(ctx, user, header); err != nil || !ok {
+			return nil, forbiddenOr(err)
+		}
+		fields = header.fields
+	}
+	for _, f := range fields {
+		if f.name == name && f.relation != nil {
+			return f.relation, nil
+		}
+	}
+	return nil, errNotFound
 }
 
 // choices are the first records of Query(user) whose title contains q, sorted by title.

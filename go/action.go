@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/web"
 
 	"github.com/tinovn/tinoleaf/go/schema"
 )
@@ -246,6 +247,11 @@ func compileAction(def *actionDef, slot actionSlot, r resolver) (*compiledAction
 	fields, schemaFields, err := compileActionFields(def.base.fields, r)
 	if err != nil {
 		return nil, err
+	}
+	// The dialog input is validated nested under "data", where an Authorize method cannot run: who may
+	// run the action is its CanRun.
+	if def.newInput != nil && reflect.TypeOf(def.newInput()).Implements(reflect.TypeFor[interface{ Authorize(*web.Request) error }]()) {
+		return nil, fmt.Errorf("%s: %s %q: its input type has an Authorize method; decide who may run the action with CanRun", r.where, slot.label(), def.base.name)
 	}
 	ca := &compiledAction{
 		slot:         slot,

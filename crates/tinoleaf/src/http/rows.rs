@@ -151,12 +151,11 @@ pub(crate) async fn project<R: Resource>(
     models: &[R::Model],
 ) -> laravel::Result<Vec<Row>> {
     let key = <R::Model as Model>::META.key.name();
-    // `_can.view` only when the table offers the view action: asked of the policy for each row.
-    let has_view = R::table(Table::new())
-        .into_spec()
-        .schema
-        .actions
-        .contains(&RowAction::View);
+    // `_can.view` only when the table offers the view action: asked of the policy for each row; and
+    // `_can.actions` for each custom row action, by its `can_run`.
+    let table = R::table(Table::new()).into_spec();
+    let has_view = table.schema.actions.contains(&RowAction::View);
+    let row_actions = table.row_actions::<R::Model, R::User>();
     let mut rows = Vec::with_capacity(models.len());
     for model in models {
         let (fields, key) = fields_and_key(model, key)?;
@@ -164,7 +163,10 @@ pub(crate) async fn project<R: Resource>(
             view: has_view && R::can_view(user, model),
             update: R::can_update(user, model),
             delete: R::can_delete(user, model),
-            actions: BTreeMap::new(),
+            actions: row_actions
+                .iter()
+                .map(|action| (action.name().to_owned(), action.can_run(user, model)))
+                .collect(),
         };
         rows.push((fields, key, can));
     }

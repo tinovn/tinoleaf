@@ -2,6 +2,7 @@
 //! (`Action`, `HeaderAction`, `BulkCustomAction`) placed on table rows, page headers, or bulk selections.
 
 mod builders;
+mod lenient_input;
 
 use std::any::{Any, TypeId};
 use std::fmt;
@@ -501,7 +502,8 @@ where
     let map = data.cloned().unwrap_or_default();
     let declared = In::declared_rules();
     declared.validate(&map).await?;
-    let decoded: In = serde_json::from_value(serde_json::Value::Object(map.clone()))
+    // A choice field sends its key as text: read numbers and booleans from text, as a form does.
+    let decoded = In::deserialize(lenient_input::LenientValue(serde_json::Value::Object(map.clone())))
         .map_err(|err| ValidationError::Invalid(InvalidInput::new().with("data", err.to_string())))?;
     if let Some(request) = request {
         let rules = decoded.rules(request, declared).await?;

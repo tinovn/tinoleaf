@@ -133,6 +133,11 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 		}
 		if m.form != nil {
 			for _, f := range m.form.fields {
+				// Reading and saving a join table is not wired yet: an edit form would start empty and a save
+				// could clear the links. Refused until relation managers (0.2 phase 05).
+				if f.manyToMany != "" {
+					return nil, fail("`%s` form: NewMultiSelectRelation(%q, %q, ..) is not supported yet (the join table is read and saved with relation managers in a later 0.2 release). Use NewMultiSelect on a JSON list field, with .Relationship(..) for related keys.", m.slug, f.name, f.manyToMany)
+				}
 				if f.validate != nil {
 					if err := f.validate(f.name); err != nil {
 						return nil, fail("`%s` form: %v", m.slug, err)

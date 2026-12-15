@@ -226,8 +226,8 @@ func (p *Panel[U]) destroyIn(r *web.Request) *web.Response {
 // actionOn answers POST {path}/_action/{resource}/{action}: only bulk_delete in 0.1.0.
 func (p *Panel[U]) actionOn(r *web.Request) *web.Response {
 	return p.withResource(r, func(res resourceRuntime[U], user *U) *web.Response {
-		if r.PathValue("action") != "bulk_delete" {
-			return web.Fail(errNotFound)
+		if name := r.PathValue("action"); name != "bulk_delete" {
+			return res.customAction(r, p, user, name)
 		}
 		return res.bulkDelete(r, p, user)
 	})
