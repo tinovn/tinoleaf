@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createApiClient } from "./client";
+import { createApiClient, parseContentDispositionFilename } from "./client";
 import { ApiError, parseRetryAfter } from "./errors";
 import { createSessionGuard } from "./session-guard";
 import { readXsrfToken } from "./xsrf";
@@ -7,6 +7,7 @@ import { readXsrfToken } from "./xsrf";
 interface Reply {
   status: number;
   body?: unknown;
+  raw?: string;
   headers?: Record<string, string>;
 }
 
@@ -24,7 +25,8 @@ function setup(replies: Reply[], cookie = "theme=dark; XSRF-TOKEN=abc%3D%3D") {
     calls.push({ url: String(url), init: init ?? {} });
     const reply = replies.shift();
     if (!reply) throw new Error(`unexpected request ${String(url)}`);
-    return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), {
+    const payload = reply.raw !== undefined ? reply.raw : reply.body === undefined ? null : JSON.stringify(reply.body);
+    return new Response(payload, {
       status: reply.status,
       headers: reply.headers,
     });
@@ -264,6 +266,7 @@ describe("CSRF error (403 + X-CSRF-Error: token-mismatch)", () => {
     ["DELETE _records", (api) => api.remove("products", "1"), "DELETE /admin/_records/products/1"],
     ["POST _action", (api) => api.bulkDelete("products", ["1", "2"]), "POST /admin/_action/products/bulk_delete"],
     ["POST _action custom", (api) => api.runAction("orders", "confirm-order", { key: "1" }), "POST /admin/_action/orders/confirm-order"],
+    ["POST _import", (api) => api.importCsv("products", new File(["name\nBánh"], "p.csv", { type: "text/csv" })), "POST /admin/_import/products"],
   ];
 
   it.each(writes)("%s: refreshes the session, never sends the write again", async (_name, run, first) => {
@@ -394,5 +397,150 @@ describe("helpers", () => {
     expect(parseRetryAfter("Mon, 14 Dec 2026 08:15:00 GMT", now)).toBe(900);
     expect(parseRetryAfter("soon", now)).toBeUndefined();
     expect(parseRetryAfter(null, now)).toBeUndefined();
+  });
+
+  it("parseContentDispositionFilename extracts quoted, bare, RFC 5987, and sanitized filenames", () => {
+    expect(parseContentDispositionFilename('attachment; filename="don-hang.csv"')).toBe("don-hang.csv");
+    expect(parseContentDispositionFilename("attachment; filename=san-pham.csv")).toBe("san-pham.csv");
+    expect(
+      parseContentDispositionFilename("attachment; filename=\"fallback.csv\"; filename*=UTF-8''%C4%91%C6%A1n-h%C3%A0ng.csv"),
+    ).toBe("đơn-hàng.csv");
+    expect(parseContentDispositionFilename('attachment; filename="../../evil/don.csv"')).toBe("don.csv");
+    expect(parseContentDispositionFilename(null)).toBeUndefined();
+  });
+});
+
+describe("CSV export and import", () => {
+  it("exportCsv sends active filter/search/sort/trashed or ids[] and returns blob + filename", async () => {
+    const csvBody = "\uFEFFMã đơn,Khách hàng\r\n10482,Lan Nguyễn\r\n";
+    const { api, calls } = setup([
+      {
+        status: 200,
+        raw: csvBody,
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": 'attachment; filename="don-hang.csv"',
+        },
+      },
+      {
+        status: 200,
+        raw: csvBody,
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": "attachment; filename=don-chon.csv",
+        },
+      },
+    ]);
+
+    const all = await api.exportCsv("orders", {
+      q: "  lan ",
+      filter: { status: "paid", empty: "" },
+      sort: "placed_at",
+      dir: "desc",
+      trashed: "with",
+    });
+    expect(all.filename).toBe("don-hang.csv");
+    expect([...new Uint8Array(await all.blob.arrayBuffer()).slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    expect(await all.blob.text()).toBe(csvBody.slice(1));
+    const url1 = new URL(calls[0]!.url, "http://x.invalid");
+    expect(url1.pathname).toBe("/admin/_export/orders");
+    expect([...url1.searchParams]).toEqual([
+      ["sort", "placed_at"],
+      ["dir", "desc"],
+      ["q", "lan"],
+      ["filter[status]", "paid"],
+      ["trashed", "with"],
+    ]);
+
+    const selected = await api.exportCsv("orders", { ids: ["101", "102"] });
+    expect(selected.filename).toBe("don-chon.csv");
+    const url2 = new URL(calls[1]!.url, "http://x.invalid");
+    expect([...url2.searchParams]).toEqual([
+      ["ids[]", "101"],
+      ["ids[]", "102"],
+    ]);
+  });
+
+  it("exportCsv maps 403 and 429 errors and retries once on CSRF mismatch", async () => {
+    const { api, methods } = setup([
+      CSRF,
+      ME_OK,
+      { status: 200, raw: "a,b\n1,2\n", headers: { "Content-Disposition": 'attachment; filename="ok.csv"' } },
+      { status: 403, body: { message: "Forbidden" } },
+      { status: 429, body: { message: "Too Many Requests" }, headers: { "Retry-After": "45" } },
+    ]);
+
+    const ok = await api.exportCsv("orders");
+    expect(ok.filename).toBe("ok.csv");
+    expect(methods()).toEqual(["GET /admin/_export/orders", "GET /admin/_me", "GET /admin/_export/orders"]);
+
+    expect((await errorOf(api.exportCsv("orders"))).kind).toBe("forbidden");
+    const throttled = await errorOf(api.exportCsv("orders"));
+    expect(throttled.kind).toBe("throttled");
+    expect(throttled.retryAfter).toBe(45);
+  });
+
+  it("importTemplateUrl and importTemplate target _import/{resource}/template", async () => {
+    const { api, calls } = setup([
+      {
+        status: 200,
+        raw: "\uFEFFTên sản phẩm,SKU\r\n",
+        headers: { "Content-Disposition": 'attachment; filename="san-pham-mau.csv"' },
+      },
+    ]);
+    expect(api.importTemplateUrl("products")).toBe("/admin/_import/products/template");
+    const res = await api.importTemplate("products");
+    expect(res.filename).toBe("san-pham-mau.csv");
+    expect(calls[0]!.url).toBe("/admin/_import/products/template");
+  });
+
+  it("importCsv runs checkSession, sends FormData without Content-Type, keeps X-XSRF-TOKEN", async () => {
+    const { api, calls, methods } = setup([
+      ME_OK,
+      { status: 200, body: { imported: 3, notification: { status: "success", title: "Đã nhập 3 sản phẩm" } } },
+    ]);
+    const file = new File(["name,sku\nBánh mì,BM-1\n"], "san-pham.csv", { type: "text/csv" });
+    const result = await api.importCsv("products", file);
+
+    expect(result.imported).toBe(3);
+    expect(methods()).toEqual(["GET /admin/_me", "POST /admin/_import/products"]);
+    const post = calls[1]!;
+    expect(post.init.headers).toEqual({
+      Accept: "application/json",
+      "X-XSRF-TOKEN": "abc==",
+    });
+    expect(post.init.body).toBeInstanceOf(FormData);
+    expect((post.init.body as FormData).get("file")).toBe(file);
+  });
+
+  it("importCsv preserves 413 payload-too-large, 422 ValidationError, and 422 CsvImportFailed", async () => {
+    const file = new File(["name\nA\n"], "p.csv", { type: "text/csv" });
+    const { api } = setup([
+      ME_OK,
+      { status: 413, body: { message: "Payload Too Large" } },
+      ME_OK,
+      { status: 422, body: { message: "Invalid", errors: { file: ["Tệp CSV trống."] } } },
+      ME_OK,
+      {
+        status: 422,
+        body: {
+          message: "Có 2 dòng không hợp lệ.",
+          row_errors: [{ line: 3, errors: { sku: ["Mã sản phẩm đã tồn tại."] } }],
+          total_errors: 52,
+        },
+      },
+    ]);
+
+    expect((await errorOf(api.importCsv("products", file))).kind).toBe("payload-too-large");
+
+    const fileErr = await errorOf(api.importCsv("products", file));
+    expect(fileErr.kind).toBe("validation");
+    expect(fileErr.fieldErrors).toEqual({ file: ["Tệp CSV trống."] });
+    expect(fileErr.rowErrors).toEqual([]);
+
+    const rowErr = await errorOf(api.importCsv("products", file));
+    expect(rowErr.kind).toBe("validation");
+    expect(rowErr.rowErrors).toEqual([{ line: 3, errors: { sku: ["Mã sản phẩm đã tồn tại."] } }]);
+    expect(rowErr.totalErrors).toBe(52);
   });
 });
