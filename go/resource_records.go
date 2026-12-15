@@ -26,7 +26,7 @@ func (c *compiledResource[M, U]) record(r *web.Request, p *Panel[U], user *U, ra
 		return web.Fail(err)
 	}
 	v := reflect.ValueOf(record).Elem()
-	out := schema.Record{Key: keyText(v.FieldByIndex(c.m.model.Key.Index)), Data: map[string]schema.Scalar{}, Can: can}
+	out := schema.Record{Key: keyText(v.FieldByIndex(c.m.model.Key.Index)), Data: map[string]schema.FieldValue{}, Can: can}
 	for _, f := range c.m.form.fields {
 		value := cell(v.FieldByIndex(f.source.Index))
 		if _, isSelect := f.node.(schema.SelectField); isSelect && !value.IsNull() {
@@ -45,7 +45,7 @@ func (c *compiledResource[M, U]) record(r *web.Request, p *Panel[U], user *U, ra
 				out.Labels[f.name] = scalarText(title)
 			}
 		}
-		out.Data[f.name] = value
+		out.Data[f.name] = value.FieldValue()
 	}
 	return web.JSON(out)
 }

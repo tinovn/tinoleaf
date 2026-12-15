@@ -119,6 +119,7 @@ impl<M: Model> Table<M> {
             filters: self.filters.iter().map(|f| f.schema.clone()).collect(),
             actions: self.actions,
             bulk_actions: self.bulk_actions,
+            header_actions: Vec::new(),
             default_sort: self.default_sort,
             per_page: self.per_page,
             empty_state: self.empty_state,

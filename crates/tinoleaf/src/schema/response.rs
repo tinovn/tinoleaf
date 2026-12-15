@@ -6,10 +6,14 @@ use serde_json::{Map, Value};
 use super::common::{Choice, is_false};
 
 /// What the current user may do with one record.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RowCan {
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub view: bool,
     pub update: bool,
     pub delete: bool,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub actions: BTreeMap<String, bool>,
 }
 
 /// One record of a list: `_key`, `_can` and the declared columns only.
@@ -44,11 +48,23 @@ pub struct Rows {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Record {
     pub key: String,
-    /// Values of the form fields.
+    /// Values of the form fields (scalar or list of strings).
     pub data: Map<String, Value>,
     /// Label of the current value of select fields without static choices.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub labels: BTreeMap<String, String>,
+    /// Labels of current values of multi_select fields without static choices.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub multi_labels: BTreeMap<String, BTreeMap<String, String>>,
+    pub can: RowCan,
+}
+
+/// Response of `GET {path}/_infolist/{resource}/{key}`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct InfolistRecord {
+    pub key: String,
+    /// Values of the declared infolist entries.
+    pub data: Map<String, Value>,
     pub can: RowCan,
 }
 
@@ -123,6 +139,19 @@ pub struct LoginRequest {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BulkActionRequest {
     pub ids: Vec<String>,
+}
+
+/// Body of `POST {path}/_action/{resource}/{action}` for custom and bulk actions.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ActionRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ids: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data: Option<RecordInput>,
 }
 
 /// Body of `POST` and `PATCH` on `_records`: form field values.

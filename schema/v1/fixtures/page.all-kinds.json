@@ -118,15 +118,65 @@
     ],
     "actions": [
       {
+        "type": "view"
+      },
+      {
         "type": "edit"
       },
       {
         "type": "delete"
+      },
+      {
+        "type": "custom",
+        "name": "archive-item",
+        "label": "Archive",
+        "icon": "warning",
+        "color": "warning",
+        "confirm": {
+          "kind": "reason",
+          "title": "Archive item",
+          "description": "State why this item is archived.",
+          "confirm_label": "Archive",
+          "cancel_label": "Cancel",
+          "min_reason": 10
+        }
       }
     ],
     "bulk_actions": [
       {
         "type": "bulk_delete"
+      },
+      {
+        "type": "custom",
+        "name": "tag-items",
+        "label": "Add note",
+        "icon": "tag",
+        "color": "info",
+        "confirm": {
+          "kind": "confirm",
+          "title": "Apply to selected items?"
+        },
+        "fields": [
+          {
+            "type": "text",
+            "name": "note",
+            "label": "Note",
+            "required": true
+          }
+        ]
+      }
+    ],
+    "header_actions": [
+      {
+        "type": "custom",
+        "name": "sync-items",
+        "label": "Sync",
+        "icon": "bolt",
+        "color": "info",
+        "confirm": {
+          "kind": "type_name",
+          "title": "Sync all items"
+        }
       }
     ],
     "default_sort": {
@@ -219,9 +269,186 @@
             "label": "Starts"
           }
         ]
+      },
+      {
+        "title": "Multi-value fields",
+        "fields": [
+          {
+            "type": "multi_select",
+            "name": "allergens",
+            "label": "Allergens",
+            "options": [
+              {
+                "value": "milk",
+                "label": "Milk"
+              },
+              {
+                "value": "nut",
+                "label": "Nut"
+              }
+            ],
+            "searchable": true,
+            "min_items": 1,
+            "max_items": 5,
+            "default": [
+              "milk"
+            ]
+          },
+          {
+            "type": "multi_select",
+            "name": "tag_ids",
+            "label": "Tags",
+            "searchable": true
+          },
+          {
+            "type": "checkbox_list",
+            "name": "channels",
+            "label": "Channels",
+            "options": [
+              {
+                "value": "web",
+                "label": "Web",
+                "description": "Online store"
+              },
+              {
+                "value": "pos",
+                "label": "POS"
+              }
+            ],
+            "columns": 2,
+            "bulk_toggleable": true,
+            "min_items": 1,
+            "max_items": 2,
+            "default": [
+              "web"
+            ]
+          },
+          {
+            "type": "radio",
+            "name": "tier",
+            "label": "Tier",
+            "options": [
+              {
+                "value": "standard",
+                "label": "Standard",
+                "description": "Basic benefits"
+              },
+              {
+                "value": "vip",
+                "label": "VIP"
+              }
+            ],
+            "cards": true,
+            "default": "standard"
+          },
+          {
+            "type": "tags",
+            "name": "serving_options",
+            "label": "Serving options",
+            "suggestions": [
+              "Candle",
+              "Gift box"
+            ],
+            "max_items": 6,
+            "max_tag_length": 32,
+            "default": [
+              "Candle"
+            ]
+          }
+        ]
       }
     ]
   },
+  "infolist": {
+    "columns": 2,
+    "sections": [
+      {
+        "title": "All entries",
+        "description": "One of each.",
+        "columns": 2,
+        "entries": [
+          {
+            "type": "text",
+            "name": "title",
+            "label": "Title",
+            "mono": true,
+            "copyable": true,
+            "placeholder": "Untitled"
+          },
+          {
+            "type": "number",
+            "name": "weight",
+            "label": "Weight",
+            "decimals": 2,
+            "suffix": "kg"
+          },
+          {
+            "type": "money",
+            "name": "amount",
+            "label": "Amount",
+            "currency": "USD",
+            "decimals": 2
+          },
+          {
+            "type": "badge",
+            "name": "state",
+            "label": "State",
+            "options": [
+              {
+                "value": "on",
+                "label": "On",
+                "color": "success"
+              }
+            ]
+          },
+          {
+            "type": "boolean",
+            "name": "enabled",
+            "label": "Enabled",
+            "true_label": "Yes",
+            "false_label": "No"
+          },
+          {
+            "type": "date",
+            "name": "due_on",
+            "label": "Due",
+            "format": "date",
+            "span": "full"
+          }
+        ]
+      },
+      {
+        "title": "Meta",
+        "aside": true,
+        "entries": [
+          {
+            "type": "date",
+            "name": "starts_at",
+            "label": "Starts",
+            "format": "datetime"
+          }
+        ]
+      }
+    ]
+  },
+  "actions": [
+    {
+      "type": "custom",
+      "name": "ship-item",
+      "label": "Ship",
+      "icon": "send",
+      "color": "info",
+      "fields": [
+        {
+          "type": "text",
+          "name": "tracking_code",
+          "label": "Tracking code",
+          "required": true,
+          "mono": true
+        }
+      ]
+    }
+  ],
   "widgets": [
     {
       "type": "stats",

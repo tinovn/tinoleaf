@@ -8,7 +8,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { isApiError, type ApiError } from "../api/errors";
 import { useText } from "../i18n";
-import type { Field, Locale, RecordData, RecordInput, Scalar } from "../schema";
+import type { Field, FieldValue, Locale, RecordData, RecordInput, Scalar } from "../schema";
 import { checkField, isBlank } from "./client-rules";
 import { mapErrors } from "./map-errors";
 
@@ -18,11 +18,13 @@ export type FormBanner =
   | { kind: "invalid"; other: string[] }
   | { kind: "error"; error: ApiError | Error };
 
+const scalarOf = (value: FieldValue | undefined): Scalar => (Array.isArray(value) ? null : (value ?? null));
+
 export function initialValues(fields: readonly Field[], record?: RecordData): Values {
   return Object.fromEntries(
     fields.map((f) => [
       f.name,
-      record ? (record.data[f.name] ?? null) : (f.default ?? (f.type === "toggle" ? false : null)),
+      scalarOf(record ? record.data[f.name] : (f.default ?? (f.type === "toggle" ? false : null))),
     ]),
   );
 }

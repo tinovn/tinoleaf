@@ -5,23 +5,27 @@
 //! the same for every server language: the node kind is in `type`; an optional field is left out rather
 //! than sent as `null`; a `false` flag and an empty optional list are left out; record keys are strings.
 
+mod action;
 mod common;
 mod form;
+mod infolist;
 mod page;
 mod response;
 mod table;
 mod widget;
 
-pub use common::{Breakpoint, Choice, Color, Icon, Locale};
+pub use action::{ActionConfirm, ActionConfirmKind, BulkAction, CustomAction, RowAction};
+pub use common::{Breakpoint, Choice, ChoiceWithDescription, Color, Icon, Locale};
 pub use form::{Field, FieldKind, FieldSpan, Form, Section, TextInputType};
+pub use infolist::{Entry, EntryKind, EntrySpan, Infolist, InfolistSection};
 pub use page::{Boot, Brand, Can, DemoLogin, NavGroup, NavItem, Page, PageKind, PageMeta, PanelInfo, ResourceMeta};
 pub use response::{
-    ActionResult, BulkActionRequest, ErrorBody, LoginRequest, Me, Notification, NotificationStatus, Options, Record,
-    RecordInput, Row, RowCan, Rows, Saved, ValidationError,
+    ActionRequest, ActionResult, BulkActionRequest, ErrorBody, InfolistRecord, LoginRequest, Me, Notification,
+    NotificationStatus, Options, Record, RecordInput, Row, RowCan, Rows, Saved, ValidationError,
 };
 pub use table::{
-    BadgeOption, BulkAction, Column, ColumnKind, DateFormat, EmptyState, Filter, FilterDisplay, FilterKind, RowAction,
-    Sort, SortDirection, Table,
+    BadgeOption, Column, ColumnKind, DateFormat, EmptyState, Filter, FilterDisplay, FilterKind, Sort, SortDirection,
+    Table,
 };
 pub use widget::{Stat, StatBadge, StatFormat, StatsData, TableWidgetData, Widget, WidgetKind, WidgetSpan};
 

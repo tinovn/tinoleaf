@@ -19,7 +19,8 @@ Hợp đồng giữa máy chủ Tinoleaf (bản Laravel for Rust bây giờ, b�
 | Số khác | JSON number; renderer định dạng theo ngôn ngữ |
 | Ngày | `YYYY-MM-DD` |
 | Ngày giờ | RFC 3339 có múi giờ (`2026-12-14T05:33:43.984424Z` hay `+07:00`); renderer hiện theo `panel.timezone`, gửi lại RFC 3339 có múi giờ |
-| Giá trị ô, trường | Chuỗi, số, boolean hoặc `null`; không mảng, không đối tượng (`Scalar`) |
+| Giá trị ô, mục xem | Chuỗi, số, boolean hoặc `null`; không mảng, không đối tượng (`Scalar`) |
+| Giá trị trường form | `FieldValue`: `Scalar` hoặc mảng chuỗi (`string[]`, tối đa 100 phần tử) cho các trường chọn nhiều / thẻ |
 | Cột qua quan hệ | Khoá phẳng có dấu chấm (`"category.name": "Bánh kem"`), máy chủ điền giá trị |
 
 ## 2. Trang khung HTML và đường dẫn
@@ -53,6 +54,7 @@ Hợp đồng giữa máy chủ Tinoleaf (bản Laravel for Rust bây giờ, b�
 | Tổng quan | `{path}` | `""` |
 | Danh sách | `{path}/{resource}` | `products` |
 | Tạo | `{path}/{resource}/create` | `products/create` |
+| Xem | `{path}/{resource}/{key}` | `orders/1` |
 | Sửa | `{path}/{resource}/{key}/edit` | `products/12/edit` |
 
 ## 3. Header renderer gửi và CSRF
@@ -73,24 +75,28 @@ Quyền: **khách** = không cần đăng nhập; **panel** = đã đăng nhập
 | `GET {path}/_me` | panel | — | `200 Me` | `401`, `403` |
 | `GET {path}/_schema?page=` | panel; trang theo policy | — | `200 Page` | `401`, `403`, `404` |
 | `GET {path}/_rows/{resource}` | panel + `view_any` | query §5 | `200 Rows` | `401`, `403`, `404`, `422` |
+| `GET {path}/_infolist/{resource}/{key}` | panel + `view_any` + `view(record)` | — | `200 InfolistRecord` | `401`, `403`, `404` |
 | `GET {path}/_records/{resource}/{key}` | panel + `view_any` + `view(record)` | — | `200 Record` | `401`, `403`, `404` |
 | `POST {path}/_records/{resource}` | panel + `create` | `RecordInput` | `201 Saved` | `401`, `403`, `404`, `422` |
 | `PATCH {path}/_records/{resource}/{key}` | panel + `update(record)` | `RecordInput` (trường vắng = giữ nguyên) | `200 Saved` | `401`, `403`, `404`, `422` |
 | `DELETE {path}/_records/{resource}/{key}` | panel + `delete(record)` | — | `204` | `401`, `403`, `404` |
 | `POST {path}/_action/{resource}/bulk_delete` | panel + `view_any`; `delete` từng bản ghi | `BulkActionRequest` (1–100 khoá) | `200 ActionResult` | `401`, `403`, `404`, `422` |
-| `GET {path}/_options/{resource}/{field}?q=&record=` | panel + (trường form quan hệ: `create`, có `record` thì `update` bản ghi đó; bộ lọc quan hệ của bảng: `view_any`) + `view_any` của resource đích | — | `200 Options` (≤ 50) | `401`, `403`, `404`, `422` |
+| `POST {path}/_action/{resource}/{action}` | panel + `view_any` (khi gắn bảng/bản ghi) + `can_run` của action | `ActionRequest` | `200 ActionResult` | `401`, `403`, `404`, `422` |
+| `GET {path}/_options/{resource}/{field}?q=&record=&action=` | panel + (trường form quan hệ: `create`, có `record` thì `update` bản ghi đó; trường trong hộp thoại action khi có `action`: `can_run` của action; bộ lọc quan hệ của bảng: `view_any`) + `view_any` của resource đích | — | `200 Options` (≤ 50) | `401`, `403`, `404`, `422` |
 | `GET {path}/_widgets/{id}` | panel + quyền của widget (bảng: thêm `view_any` của resource) | — | `200 StatsData` hoặc `200 TableWidgetData` | `401`, `403`, `404`, `500` |
 
 Chi tiết:
 
 - **`_login`**, đúng thứ tự: (1) cắt khoảng trắng hai đầu email; tra người dùng bằng email đó như gõ (bảng người dùng của app quyết định so hoa thường), còn khoá bộ đếm theo tài khoản dùng email chữ thường; (2) giới hạn thử theo IP 20 lần / 15 phút (IP theo cấu hình proxy tin cậy của app; IPv6 tính theo dải `/64`), theo tài khoản **và** IP cùng lúc 5 lần / 15 phút (như starter kit của Laravel: người ở nơi khác chỉ biết email không khoá được chủ tài khoản), **và** theo tài khoản trên mọi IP 50 lần / 60 phút: **lấy lượt trước** khi kiểm mật khẩu, bằng phép nguyên tử của bộ đếm (Rust `rate_limit::attempt`), để các request song song không cùng lọt qua; hết lượt → `429` + `Retry-After`, không kiểm mật khẩu; (3) kiểm mật khẩu **không** giữ phiên (Rust `Auth::validate`, Go `auth.Validate`); (4) `view_panel` **và** `login_guard`; (5) sai ở (3) hay (4): lượt đã lấy được giữ (tính một lần sai), không giữ phiên, không đặt cookie ghi nhớ, trả **cùng một** `422` (`fixtures/validation-error.login.json`, chữ theo `panel.locale`) cho mọi nguyên nhân; (6) đạt: đổi id phiên, cookie ghi nhớ chỉ khi `remember: true`, xoá hai bộ đếm có tài khoản, `204` (lượt theo IP vẫn tính). Bộ đếm nằm ở cache store mặc định: store không giữ gì (`discard`) → app không khởi động; store chỉ trong tiến trình (`memory`) → cảnh báo lúc khởi động. Renderer sau đó gọi `_me`.
 - **`_logout`**: đăng xuất, huỷ phiên, đổi token CSRF; luôn `204`.
-- **`_schema`**: `page.kind = list` có `table`; `create`, `edit` có `form`; `dashboard` có `widgets` (bỏ khoá khi không còn widget nào người dùng được xem). Trang `edit` nạp bản ghi qua `query(user)` (không có → `404`) và kiểm `view`. `navigation` chỉ có mục người dùng mở được; `badge` tính mỗi lần gọi. `page.can` ẩn nút, máy chủ vẫn từ chối ở endpoint ghi. Trang danh sách: `can.create` là quyền tạo; `can.update`, `can.delete` chỉ cho biết bảng có action sửa, xoá (hoặc xoá hàng loạt); quyền của từng dòng ở `_can`.
+- **`_schema`**: `page.kind = list` có `table` (`header_actions` chỉ gồm các header action mà `can_run(user)` cho phép); `create`, `edit` có `form`; `view` (`page={resource}/{key}` khi `key != "create"` và không bắt đầu bằng `_`) có `infolist` (resource không khai báo `infolist` → `404`); `dashboard` có `widgets` (bỏ khoá khi không còn widget nào người dùng được xem). Trang `edit` và `view` nạp bản ghi qua `query(user)` (không có → `404`), kiểm `view_any` + `view`, và chỉ phát `actions` gồm các custom action đầu trang mà `can_run(user, record)` cho phép. `navigation` chỉ có mục người dùng mở được; `badge` tính mỗi lần gọi. `page.can` ẩn nút, máy chủ vẫn từ chối ở endpoint ghi. Trang danh sách: `can.create` là quyền tạo; `can.update`, `can.delete` chỉ cho biết bảng có action sửa, xoá (hoặc xoá hàng loạt); quyền của từng dòng ở `_can` (`_can.view` chỉ phát khi bảng có `ViewAction`; `_can.actions` chỉ phát khi bảng có custom row action).
 - **`_rows`**: mỗi dòng chỉ có `_key`, `_can` và các khoá cột đã khai (kể cả khoá `description` của cột `text`); không lộ cột khác.
-- **`_records` GET**: `data` chỉ có trường của form; `labels` cho trường `select` không có `options` tĩnh.
-- **`_options`**: `{field}` là tên một trường `select` có quan hệ của form, hoặc một bộ lọc `select` có quan hệ của bảng (renderer gọi cho bộ lọc không có `options` tĩnh); tên khác → `404`. Có `record` thì chỉ xét trường của form. Lựa chọn lấy qua `query(user)` của resource đích, sắp theo cột tiêu đề.
-- **`_records` GET** và trang `edit`: khoá trong URL phải đúng dạng chuỗi của khoá (`12`, không `012` hay `12.0`), sai dạng → `404`. Trường `select` trả giá trị dạng chuỗi (như `Choice.value`). Tiêu đề trang `edit`: giá trị cột đầu của bảng khi đó là cột `text` của model, không thì nhãn resource kèm khoá.
-- **`bulk_delete`**: `ids` trùng nhau tính một lần; có khoá nằm ngoài `query(user)` (hoặc sai dạng) → `404` cả lô, không xoá gì. Xoá trong một transaction: lỗi giữa chừng thì không xoá gì. Kiểm `delete` từng bản ghi, xoá được bao nhiêu báo bấy nhiêu trong `notification` (`warning` khi có bản ghi bị bỏ qua). Tên action khác → `404`.
+- **`_infolist` GET**: tách riêng khỏi `_records` để chỉ chiếu đúng các mục đã khai báo trong `Infolist` (không lộ trường chỉ có ở form); nếu resource không khai báo `infolist` → `404`. Tiêu đề quan hệ `belongs_to` điền sẵn dưới khoá phẳng có dấu chấm (`"customer.name": "Lan Nguyễn"`) qua `related_titles`, tôn trọng `can_view_any` và `query(user)` của resource đích như `_rows`. Khoá trong URL phải đúng dạng chuỗi của khoá, sai dạng hoặc ngoài `query(user)` → `404`.
+- **`_records` GET**: `data` chỉ có trường của form (`FieldValue`: `Scalar` hoặc mảng chuỗi ≤ 100 phần tử); `labels` cho trường `select` không có `options` tĩnh; `multi_labels` ánh xạ `field -> { value: label }` cho trường `multi_select` không có `options` tĩnh.
+- **`_options`**: `{field}` là tên một trường `select`/`multi_select` có quan hệ của form, một trường quan hệ trong hộp thoại của custom action (khi truyền `?action=<name>`), hoặc một bộ lọc `select` có quan hệ của bảng (renderer gọi cho bộ lọc không có `options` tĩnh); tên khác → `404`. Có `record` thì chỉ xét trường của form hoặc hộp thoại action 1 bản ghi. Lựa chọn lấy qua `query(user)` của resource đích, sắp theo cột tiêu đề.
+- **`_records` GET** và trang `edit` / `view`: khoá trong URL phải đúng dạng chuỗi của khoá (`12`, không `012` hay `12.0`), sai dạng → `404`. Trường `select` trả giá trị dạng chuỗi (như `Choice.value`). Tiêu đề trang `edit` / `view`: giá trị cột đầu của bảng khi đó là cột `text` của model, không thì nhãn resource kèm khoá.
+- **`bulk_delete`**: `ids` trùng nhau tính một lần; có khoá nằm ngoài `query(user)` (hoặc sai dạng) → `404` cả lô, không xoá gì. Xoá trong một transaction: lỗi giữa chừng thì không xoá gì. Kiểm `delete` từng bản ghi, xoá được bao nhiêu báo bấy nhiêu trong `notification` (`warning` khi có bản ghi bị bỏ qua).
+- **`_action` custom** (`POST {path}/_action/{resource}/{action}` khi `{action} != "bulk_delete"`), bắt buộc theo đúng thứ tự kiểm bảo mật: (1) đã đăng nhập (`401`) và qua `view_panel` + `login_guard` (`403`); (2) resource tồn tại và `{action}` có khai báo trên resource (không thì `404`); (3) kiểm `can_view_any` cho action dòng, hàng loạt và đầu bảng (`403` nếu từ chối); (4) nạp bản ghi qua `query(user)`: với action 1 bản ghi đọc `key` đúng dạng (ngoài `query(user)` → `404`) và kiểm `action.can_run(user, record)` **trước** khi kiểm `reason`/`data` (`403` thắng `422`); với action hàng loạt đọc `ids` `1..=100` (trùng gộp một), có một khoá ngoài `query(user)` hoặc sai dạng → `404` cả lô, lọc từng bản ghi qua `action.can_run(user, record)` bên trong một transaction (nếu toàn bộ lô bị từ chối bởi `can_run` → thông báo `warning` đã bỏ qua hoặc `403` khi không có quyền cấp bảng); với action đầu trang không gắn bản ghi kiểm `action.can_run(user)` trước khi kiểm `reason`/`data`; (5) kiểm `reason` khi `confirm.kind = "reason"` (độ dài sau `trim()` trong `min_reason..=1000`, sai → `422` trên `reason`), kiểm `data` vào kiểu `Input` (`422` theo trường của hộp thoại) và kiểm `check_relations` cho mọi trường quan hệ trong hộp thoại; (6) sau khi handler ghi xong trên action 1 bản ghi, kiểm lại bản ghi còn trong `query(user)` (nhảy ra ngoài → quay lui transaction và trả `403`). Mọi yêu cầu đi qua middleware CSRF của framework và bước kiểm `GET _me` của renderer như mọi lệnh ghi khác.
 - **Ghi**: luôn qua thao tác ghi từng bản ghi của ORM (giữ hook, sự kiện, timestamp), không ghi mức truy vấn.
 
 ## 5. Tham số của `_rows` và `_options`
@@ -104,7 +110,8 @@ Chi tiết:
 | không có `sort` | `table.default_sort`, không có thì khoá giảm dần | — |
 | `q` | cắt khoảng trắng; rỗng = không tìm; ≤ 100 ký tự Unicode | `422` khi dài hơn |
 | `filter[<name>]` | `<name>` là một bộ lọc đã khai; `select`: một giá trị; `ternary`: `true` hoặc `false`; rỗng = bỏ qua | `422` |
-| `record` (`_options`) | khoá bản ghi đang sửa | `404` ngoài phạm vi |
+| `record` (`_options`) | khoá bản ghi đang sửa hoặc đang chạy action | `404` ngoài phạm vi |
+| `action` (`_options`) | tên custom action chứa trường quan hệ | `404` khi không tồn tại |
 
 Tìm kiếm: so khớp "chứa" trên mọi cột `searchable` (nối OR), **không phân biệt dấu và hoa thường**: chuẩn hoá cả hai phía (Unicode NFD, bỏ dấu, `đ`/`Đ` → `d`, chữ thường) và thoát `%`, `_`, `\` của LIKE. 0.1.0: đủ trên SQLite; driver khác so khớp không bỏ dấu và ghi cảnh báo lúc khởi động. `_options` tìm trên cột tiêu đề của resource đích, trả 50 lựa chọn đầu.
 

@@ -7,8 +7,10 @@ import (
 
 // RowCan describes the per-record actions allowed for the current user.
 type RowCan struct {
-	Update bool `json:"update"`
-	Delete bool `json:"delete"`
+	View    bool            `json:"view,omitzero"`
+	Update  bool            `json:"update"`
+	Delete  bool            `json:"delete"`
+	Actions map[string]bool `json:"actions,omitempty"`
 }
 
 // Row is one record in a table list: _key, _can, and the declared column values.
@@ -191,10 +193,18 @@ func (r *Rows) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // Record is the response of GET {path}/_records/{resource}/{key}.
 type Record struct {
-	Key    string            `json:"key"`
-	Data   map[string]Scalar `json:"data"`
-	Labels map[string]string `json:"labels,omitempty"`
-	Can    RowCan            `json:"can"`
+	Key         string                       `json:"key"`
+	Data        map[string]FieldValue        `json:"data"`
+	Labels      map[string]string            `json:"labels,omitempty"`
+	MultiLabels map[string]map[string]string `json:"multi_labels,omitempty"`
+	Can         RowCan                       `json:"can"`
+}
+
+// InfolistRecord is the response of GET {path}/_infolist/{resource}/{key}.
+type InfolistRecord struct {
+	Key  string            `json:"key"`
+	Data map[string]Scalar `json:"data"`
+	Can  RowCan            `json:"can"`
 }
 
 // Saved is the response of POST (201) and PATCH (200) on _records.
@@ -264,5 +274,13 @@ type BulkActionRequest struct {
 	IDs []string `json:"ids"`
 }
 
+// ActionRequest is the JSON request body of POST {path}/_action/{resource}/{action}.
+type ActionRequest struct {
+	Key    string      `json:"key,omitempty"`
+	IDs    []string    `json:"ids,omitempty"`
+	Reason string      `json:"reason,omitempty"`
+	Data   RecordInput `json:"data,omitempty"`
+}
+
 // RecordInput is the JSON request body of POST and PATCH on _records.
-type RecordInput map[string]Scalar
+type RecordInput map[string]FieldValue

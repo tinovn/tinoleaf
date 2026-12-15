@@ -1,0 +1,179 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Bán hàng",
+      "items": [
+        {
+          "label": "Đơn hàng",
+          "page": "orders",
+          "icon": "clipboard",
+          "badge": 38
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "list",
+    "title": "Đơn hàng",
+    "resource": {
+      "slug": "orders",
+      "label": "Đơn hàng",
+      "singular_label": "đơn hàng"
+    },
+    "can": {
+      "create": false,
+      "update": true,
+      "delete": true
+    }
+  },
+  "table": {
+    "columns": [
+      {
+        "type": "text",
+        "name": "code",
+        "label": "Mã đơn",
+        "mono": true,
+        "searchable": true,
+        "sortable": true
+      },
+      {
+        "type": "text",
+        "name": "customer.name",
+        "label": "Khách hàng"
+      },
+      {
+        "type": "badge",
+        "name": "status",
+        "label": "Trạng thái",
+        "options": [
+          {
+            "value": "new",
+            "label": "Chờ xử lý",
+            "color": "warning"
+          },
+          {
+            "value": "ship",
+            "label": "Đang giao",
+            "color": "info"
+          },
+          {
+            "value": "cancel",
+            "label": "Đã huỷ",
+            "color": "danger"
+          }
+        ]
+      },
+      {
+        "type": "money",
+        "name": "total",
+        "label": "Tổng tiền",
+        "currency": "VND",
+        "sortable": true
+      }
+    ],
+    "actions": [
+      {
+        "type": "view"
+      },
+      {
+        "type": "edit"
+      },
+      {
+        "type": "delete"
+      },
+      {
+        "type": "custom",
+        "name": "confirm-order",
+        "label": "Xác nhận & giao",
+        "icon": "check",
+        "color": "success",
+        "confirm": {
+          "kind": "confirm",
+          "title": "Xác nhận đơn hàng?",
+          "description": "Đơn sẽ chuyển sang trạng thái Đang giao."
+        }
+      },
+      {
+        "type": "custom",
+        "name": "cancel-order",
+        "label": "Huỷ đơn",
+        "icon": "warning",
+        "color": "danger",
+        "confirm": {
+          "kind": "reason",
+          "title": "Huỷ đơn hàng",
+          "description": "Nhập lý do để lưu lịch sử xử lý.",
+          "confirm_label": "Huỷ đơn",
+          "cancel_label": "Đóng",
+          "min_reason": 10
+        },
+        "fields": [
+          {
+            "type": "text",
+            "name": "tracking_code",
+            "label": "Mã vận đơn",
+            "mono": true
+          },
+          {
+            "type": "toggle",
+            "name": "restock",
+            "label": "Hoàn tồn kho",
+            "default": true
+          }
+        ]
+      }
+    ],
+    "bulk_actions": [
+      {
+        "type": "bulk_delete"
+      },
+      {
+        "type": "custom",
+        "name": "mark-paid",
+        "label": "Đánh dấu đã thanh toán",
+        "icon": "check",
+        "color": "success",
+        "confirm": {
+          "kind": "confirm",
+          "title": "Đánh dấu các đơn đã chọn là đã thanh toán?"
+        }
+      }
+    ],
+    "header_actions": [
+      {
+        "type": "custom",
+        "name": "recalculate-stock",
+        "label": "Đồng bộ tồn kho",
+        "icon": "bolt",
+        "color": "info",
+        "confirm": {
+          "kind": "type_name",
+          "title": "Đồng bộ tồn kho toàn cửa hàng"
+        }
+      }
+    ],
+    "default_sort": {
+      "column": "code",
+      "direction": "desc"
+    }
+  }
+}

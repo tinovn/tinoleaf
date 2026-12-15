@@ -155,8 +155,10 @@ pub(crate) async fn project<R: Resource>(
     for model in models {
         let (fields, key) = fields_and_key(model, key)?;
         let can = RowCan {
+            view: false,
             update: R::can_update(user, model),
             delete: R::can_delete(user, model),
+            actions: BTreeMap::new(),
         };
         rows.push((fields, key, can));
     }
