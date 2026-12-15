@@ -26,6 +26,7 @@ import { ComponentGallery } from "./component-gallery";
 import { ProductsPreview } from "./preview-products";
 import { ActionAndWidgetShowcase } from "./showcase-actions-widgets";
 import { ColumnAndFilterShowcase } from "./showcase-columns";
+import { CsvActionShowcase } from "./showcase-csv";
 import { EntryShowcase } from "./showcase-entries";
 import { FieldAndLayoutShowcase } from "./showcase-fields";
 import { ChartWidgetShowcase } from "./showcase-widgets";
@@ -128,6 +129,9 @@ function ComponentShowcase({ kind }: { kind: DocShowcaseKind }) {
   }
   if (kind === "widget-chart") {
     return <ChartWidgetShowcase />;
+  }
+  if (kind === "action-export-csv" || kind === "action-import-csv") {
+    return <CsvActionShowcase kind={kind} />;
   }
   return <ActionAndWidgetShowcase kind={kind} />;
 }

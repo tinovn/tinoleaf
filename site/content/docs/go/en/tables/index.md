@@ -27,10 +27,13 @@ order: 50
 | `.EmptyState(title, desc)` | Custom heading and subtitle when no rows match |
 | `.EditAction()`, `.DeleteAction()` | Enables row edit (`CanUpdate`) and single-row delete (`CanDelete`) buttons |
 | `.BulkDeleteAction()` | Enables multi-row transactional deletion (`CanDelete` per row) |
+| `.ExportCSV(..)` | Enables CSV export in the page header and bulk toolbar via `NewCSVExport` (mandatory `CanExport`) |
+| `.ImportCSV(..)` | Enables the CSV import dialog with template download and row validation via `NewCSVImport` (mandatory `CanImport`) |
 
 :::cards
 - tables/columns | Columns | Configure all six Go column types, secondary `.Description(..)` lines, badges, and breakpoints.
 - tables/search-and-filters | Search and filters | Enable accent-insensitive Vietnamese search, relationship filters, chips, and sorting.
 - tables/sqlitefold | SQLite accent folding | Learn how `go/sqlitefold` and `go/fold` accelerate Vietnamese search on SQLite.
 - actions | Actions | Understand row `_can` flags and transactional `bulk_delete`.
+- actions/exports-and-imports | Exports and imports (CSV) | Configure `NewCSVExport` and `NewCSVImport` on `*tinoleaf.Table` with mandatory abilities.
 :::

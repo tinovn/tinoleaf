@@ -27,10 +27,13 @@ order: 50
 | `.EmptyState(title, desc)` | Tiêu đề và câu mô tả khi bảng chưa có dòng nào khớp |
 | `.EditAction()`, `.DeleteAction()` | Bật nút sửa (`CanUpdate`) và xoá đơn lẻ (`CanDelete`) trên từng dòng |
 | `.BulkDeleteAction()` | Bật xoá nhiều dòng trong một transaction (`CanDelete` từng bản ghi) |
+| `.ExportCSV(..)` | Bật nút xuất CSV trên đầu trang và thanh chọn nhiều dòng qua `NewCSVExport` (`CanExport` bắt buộc) |
+| `.ImportCSV(..)` | Bật nút nhập CSV mở hộp thoại tải tệp mẫu và kiểm lỗi theo dòng qua `NewCSVImport` (`CanImport` bắt buộc) |
 
 :::cards
 - tables/columns | Các loại cột | Cấu hình sáu loại cột Go, dòng phụ `.Description(..)`, nhãn màu và ẩn cột trên màn hẹp.
 - tables/search-and-filters | Tìm kiếm và bộ lọc | Tìm tiếng Việt không dấu, lọc theo quan hệ, chip lọc và sắp xếp.
 - tables/sqlitefold | Gói sqlitefold và fold | Cơ chế tăng tốc tìm tiếng Việt không dấu trên SQLite với `go/sqlitefold` và `go/fold`.
 - actions | Action | Cơ chế cờ `_can` từng dòng và xoá hàng loạt trong một transaction.
+- actions/exports-and-imports | Xuất và nhập CSV | Cấu hình `NewCSVExport` và `NewCSVImport` trên `*tinoleaf.Table` với kiểm quyền bắt buộc.
 :::
