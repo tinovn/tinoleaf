@@ -1,0 +1,172 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Bán hàng",
+      "items": [
+        {
+          "label": "Đơn hàng",
+          "page": "orders",
+          "icon": "clipboard",
+          "badge": 38
+        },
+        {
+          "label": "Khách hàng",
+          "page": "customers",
+          "icon": "users"
+        }
+      ]
+    },
+    {
+      "label": "Hàng hoá",
+      "items": [
+        {
+          "label": "Sản phẩm",
+          "page": "products",
+          "icon": "cube"
+        },
+        {
+          "label": "Danh mục",
+          "page": "categories",
+          "icon": "tag"
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "create",
+    "title": "Thêm sản phẩm",
+    "resource": {
+      "slug": "products",
+      "label": "Sản phẩm",
+      "singular_label": "sản phẩm"
+    },
+    "can": {
+      "create": true,
+      "update": true,
+      "delete": true
+    }
+  },
+  "form": {
+    "columns": 2,
+    "sections": [],
+    "tabs": [
+      {
+        "id": "thong-tin",
+        "label": "Thông tin & Giá",
+        "icon": "cube",
+        "sections": [
+          {
+            "title": "Chi tiết sản phẩm",
+            "columns": 3,
+            "fields": [],
+            "items": [
+              {
+                "type": "text",
+                "name": "name",
+                "label": "Tên sản phẩm",
+                "required": true,
+                "max_length": 120,
+                "span": 2
+              },
+              {
+                "type": "text",
+                "name": "sku",
+                "label": "Mã sản phẩm",
+                "required": true,
+                "max_length": 32,
+                "mono": true,
+                "span": 1
+              },
+              {
+                "type": "fieldset",
+                "title": "Giá & Tồn kho",
+                "columns": 3,
+                "fields": [
+                  {
+                    "type": "money",
+                    "name": "price",
+                    "label": "Giá bán",
+                    "required": true,
+                    "currency": "VND",
+                    "min": 0
+                  },
+                  {
+                    "type": "money",
+                    "name": "compare_at_price",
+                    "label": "Giá so sánh",
+                    "currency": "VND",
+                    "min": 0
+                  },
+                  {
+                    "type": "number",
+                    "name": "stock",
+                    "label": "Tồn kho",
+                    "required": true,
+                    "min": 0,
+                    "step": 1,
+                    "suffix": "cái",
+                    "default": 0
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "hien-thi",
+        "label": "Hiển thị & Tuỳ chọn",
+        "icon": "sliders",
+        "sections": [
+          {
+            "title": "Cửa hàng",
+            "columns": 2,
+            "fields": [
+              {
+                "type": "tags",
+                "name": "serving_options",
+                "label": "Tuỳ chọn phục vụ",
+                "span": "full",
+                "suggestions": [
+                  "Nến",
+                  "Hộp quà"
+                ],
+                "max_items": 6
+              },
+              {
+                "type": "toggle",
+                "name": "visible",
+                "label": "Hiện trên cửa hàng",
+                "default": true
+              },
+              {
+                "type": "datetime",
+                "name": "published_at",
+                "label": "Mở bán từ"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

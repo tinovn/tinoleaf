@@ -35,7 +35,8 @@
       "create": false,
       "update": true,
       "delete": true
-    }
+    },
+    "trashed": true
   },
   "table": {
     "columns": [
@@ -127,6 +128,12 @@
         "type": "delete"
       },
       {
+        "type": "restore"
+      },
+      {
+        "type": "force_delete"
+      },
+      {
         "type": "custom",
         "name": "archive-item",
         "label": "Archive",
@@ -145,6 +152,12 @@
     "bulk_actions": [
       {
         "type": "bulk_delete"
+      },
+      {
+        "type": "bulk_restore"
+      },
+      {
+        "type": "bulk_force_delete"
       },
       {
         "type": "custom",
@@ -186,7 +199,9 @@
     "per_page": 50,
     "empty_state": {
       "title": "No items"
-    }
+    },
+    "soft_deletes": true,
+    "trashed_filter": true
   },
   "form": {
     "sections": [
@@ -356,6 +371,67 @@
             ]
           }
         ]
+      },
+      {
+        "title": "Layout section",
+        "columns": 3,
+        "fields": [],
+        "items": [
+          {
+            "type": "text",
+            "name": "summary",
+            "label": "Summary",
+            "span": 2
+          },
+          {
+            "type": "fieldset",
+            "title": "Grouped fields",
+            "columns": 2,
+            "fields": [
+              {
+                "type": "number",
+                "name": "priority",
+                "label": "Priority",
+                "span": 1
+              },
+              {
+                "type": "text",
+                "name": "reference",
+                "label": "Reference",
+                "span": 3
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "tabs": [
+      {
+        "id": "general",
+        "label": "General",
+        "icon": "sliders",
+        "sections": [
+          {
+            "title": "Tab section",
+            "columns": 4,
+            "fields": [],
+            "items": [
+              {
+                "type": "fieldset",
+                "title": "Tab fieldset",
+                "columns": 2,
+                "fields": [
+                  {
+                    "type": "text",
+                    "name": "tab_note",
+                    "label": "Tab note",
+                    "span": 4
+                  }
+                ]
+              }
+            ]
+          }
+        ]
       }
     ]
   },
@@ -469,6 +545,30 @@
           "label": "Title"
         }
       ]
+    },
+    {
+      "type": "chart",
+      "id": "revenue",
+      "title": "Revenue",
+      "subtitle": "Daily total",
+      "span": "full",
+      "variant": "bar",
+      "format": "money",
+      "currency": "VND",
+      "y_axis": true,
+      "highlight_last": true,
+      "every": 2,
+      "ranges": [
+        {
+          "key": "7d",
+          "label": "7 days"
+        },
+        {
+          "key": "14d",
+          "label": "14 days"
+        }
+      ],
+      "default_range": "14d"
     }
   ]
 }
