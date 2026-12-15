@@ -27,6 +27,14 @@ Một `*tinoleaf.Panel[U]` định nghĩa một khu quản trị hoàn chỉnh g
 | `.Resource(r)` | — | Đăng ký một `*Resource[M, U]` theo thứ tự xuất hiện trên menu |
 | `.Widget(w)` | — | Thêm `*StatsWidget[U]` hoặc `*TableWidget[M, U]` lên trang tổng quan |
 
+## Thông báo kiểm dữ liệu {#thong-bao-kiem-du-lieu}
+
+Khi panel đặt `.Locale(tinoleaf.Vi)` (mặc định), Tinoleaf tự dịch các câu lỗi kiểm dữ liệu mặc định tiếng Anh của `go.laravel.com/validation` sang tiếng Việt trên mọi phản hồi `422` của các đường dữ liệu panel (`_records`, `_action` và các endpoint dữ liệu khác), đồng thời thay tên trường bằng nhãn đã khai báo trên form hoặc hộp thoại thao tác (khoá lồng nhau như `items.0.name` dùng nhãn của trường gốc `items`).
+
+- Đặt `.Locale(tinoleaf.En)` thì câu mặc định tiếng Anh của framework được giữ nguyên.
+- Câu thông báo riêng gắn bằng `.Message("...")` trên quy tắc và các thông báo do Tinoleaf tự viết luôn giữ nguyên.
+- Các đường đăng nhập và đăng xuất (`_login`, `_logout`) dùng bộ thông báo riêng, không đi qua lớp dịch này.
+
 :::cards
 - panels/boot-checks | Kiểm tra lúc khởi động | Xem toàn bộ quy tắc mà `tinoleaf.New` rà soát khi khởi tạo `laravel.New`.
 - production | Triển khai production | Chạy panel Go dưới đường dẫn con với `AssetPrefix`, `SESSION_PATH` và nginx.

@@ -17,6 +17,7 @@ use serde_json::Value;
 
 use crate::action::{ActionCheckInfo, ActionSlot, ResourceAction};
 use crate::column::Relation;
+use crate::field::FieldSpec;
 use crate::form::{Form, FormSpec};
 use crate::http::{actions, options, records, rows, trash};
 use crate::infolist::{Infolist, InfolistSpec};
@@ -125,6 +126,8 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     fn soft_delete_column(&self) -> Option<&'static str>;
     /// Metadata for every custom action declared on the table or edit/view page header, for `Panel::check`.
     fn action_checks(&self) -> Vec<ActionCheckInfo>;
+    /// Dialog fields of custom action `name` on this resource, for translating `422` errors with field labels.
+    fn action_fields(&self, name: &str) -> Option<Vec<FieldSpec>>;
     /// List-page header actions that `user` is allowed to run (`can_run(user)`).
     fn list_header_actions(&self, user: &U) -> Vec<CustomAction>;
     fn can_view_any(&self, user: &U) -> bool;
@@ -275,6 +278,10 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
             checks.push(action.check_info());
         }
         checks
+    }
+
+    fn action_fields(&self, name: &str) -> Option<Vec<FieldSpec>> {
+        crate::action::resource_action_fields::<R>(name)
     }
 
     fn list_header_actions(&self, user: &R::User) -> Vec<CustomAction> {

@@ -35,6 +35,7 @@ async fn an_admin_manages_products(app: Application) {
         .await;
     taken.assert_status(422);
     assert_schema("ValidationError", &taken);
+    assert_eq!(taken.json()["errors"]["sku"][0], "SKU đã có, hãy dùng giá trị khác.");
 
     // Stock and visibility left out take the database defaults.
     let created = app

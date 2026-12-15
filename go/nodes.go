@@ -55,6 +55,8 @@ type columnDef struct {
 type fieldDef struct {
 	ref        fieldRef
 	name       string // untyped action dialog fields (NewInput*) and virtual fields (NewMultiSelectRelation)
+	label      string
+	hasLabel   bool
 	manyToMany string // model relation name for NewMultiSelectRelation
 	relation   relation
 	required   bool

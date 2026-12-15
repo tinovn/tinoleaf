@@ -39,6 +39,7 @@ type compiledFilter struct {
 type compiledField struct {
 	node       schema.Field
 	name       string
+	label      string
 	source     column
 	manyToMany string
 	joinIndex  []int // field path of the belongs_to_many relationship manyToMany names, on the form's model
@@ -306,6 +307,7 @@ func compileFormField(fl Field, r resolver) (compiledField, error) {
 	}
 	return compiledField{
 		name:       n.Name,
+		label:      resolveLabel(def.label, def.hasLabel, n.Label),
 		source:     source,
 		manyToMany: def.manyToMany,
 		joinIndex:  joinIndex,

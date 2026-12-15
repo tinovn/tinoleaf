@@ -308,6 +308,7 @@ func compileActionFields(fields []Field, r resolver) ([]compiledField, schema.Fi
 		n := nodeName{Name: name, Label: defaultLabel(name)}
 		cf := compiledField{
 			name:       n.Name,
+			label:      resolveLabel(def.label, def.hasLabel, n.Label),
 			source:     source,
 			manyToMany: def.manyToMany,
 			relation:   rel,
