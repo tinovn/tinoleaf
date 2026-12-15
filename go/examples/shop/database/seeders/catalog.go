@@ -35,6 +35,9 @@ type productSeed struct {
 	isVisible    bool
 }
 
+// tagNames label products through the product_tag join table.
+var tagNames = [4]string{"Bán chạy", "Mới", "Ít đường", "Đặt trước"}
+
 // Products: (category index, name, SKU, price in thousands of dong, compare price, stock, visible).
 var productSeeds = [60]productSeed{
 	{0, "Bánh kem dâu 20 cm", "BK-0142", 390, 450, 32, true},
@@ -99,7 +102,7 @@ var productSeeds = [60]productSeed{
 	{5, "Bộ dao cắt bánh", "QT-0152", 445, 495, 32, true},
 }
 
-// catalog seeds the fixed 6 categories and 60 products deterministically.
+// catalog seeds the fixed 6 categories, 60 products and 4 tags deterministically.
 func catalog(ctx context.Context) error {
 	categories := make([]models.Category, len(categorySeeds))
 	for i, row := range categorySeeds {
@@ -180,5 +183,47 @@ func catalog(ctx context.Context) error {
 		})
 	}
 
-	return model.InsertMany(ctx, products)
+	if err := model.InsertMany(ctx, products); err != nil {
+		return err
+	}
+	return tagProducts(ctx)
+}
+
+// tagProducts seeds the 4 tags and joins them to fixed products.
+func tagProducts(ctx context.Context) error {
+	tags := make([]models.Tag, len(tagNames))
+	for i, name := range tagNames {
+		tags[i] = models.Tag{Name: name}
+	}
+	if err := model.CreateMany(ctx, tags); err != nil {
+		return err
+	}
+	for _, row := range productSeeds {
+		var keys []any
+		switch row.sku {
+		case "BK-0142", "BK-0023", "QT-0139":
+			keys = append(keys, tags[0].ID)
+		}
+		if row.category == 3 {
+			keys = append(keys, tags[1].ID)
+		}
+		switch row.sku {
+		case "BK-0036", "BK-0114":
+			keys = append(keys, tags[2].ID)
+		}
+		if row.category == 0 {
+			keys = append(keys, tags[3].ID)
+		}
+		if len(keys) == 0 {
+			continue
+		}
+		product, err := model.Query[models.Product]().WhereEq("sku", row.sku).First(ctx)
+		if err != nil {
+			return err
+		}
+		if err := model.Attach(ctx, &product, "tags", keys...); err != nil {
+			return err
+		}
+	}
+	return nil
 }

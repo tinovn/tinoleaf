@@ -27,6 +27,7 @@ func Panel() *tinoleaf.Panel[models.User] {
 		NavigationGroup("Hàng hoá").
 		Resource(products).
 		Resource(resources.Categories()).
+		Resource(resources.Tags()).
 		Widget(Numbers(orders, customers, products)).
 		Widget(RevenueChart(orders)).
 		Widget(LatestOrders(orders))
