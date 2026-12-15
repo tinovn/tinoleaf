@@ -13,7 +13,7 @@ use serde_json::{Map, Value};
 use std::sync::Arc;
 
 use super::support::{current_user, fields_and_key, forbidden, not_found, related_titles, text};
-use super::trash;
+use super::{trash, uploads};
 use crate::column::ColumnSpec;
 use crate::i18n::Text;
 use crate::panel::Panel;
@@ -228,8 +228,9 @@ pub(crate) async fn project<R: Resource>(
         .into_iter()
         .map(|(fields, key, can)| {
             let mut values = Map::new();
+            let mut media = BTreeMap::new();
             for column in columns {
-                let value = match &column.relation {
+                let mut value = match &column.relation {
                     Some(relation) => fields
                         .get(relation.foreign_key)
                         .and_then(|fk| related.get(&(relation.foreign_key, relation.title))?.get(&text(fk)))
@@ -237,6 +238,13 @@ pub(crate) async fn project<R: Resource>(
                         .unwrap_or(Value::Null),
                     None => fields.get(column.source).cloned().unwrap_or(Value::Null),
                 };
+                if matches!(column.schema.kind, ColumnKind::Image { .. }) {
+                    value = uploads::first_path(&value);
+                    if !value.is_null() {
+                        let url = uploads::file_url(&panel.path, R::SLUG, &key, &column.schema.name, 0);
+                        media.insert(column.schema.name.clone(), url);
+                    }
+                }
                 values.insert(column.schema.name.clone(), value);
                 if let ColumnKind::Text {
                     description: Some(description),
@@ -252,7 +260,7 @@ pub(crate) async fn project<R: Resource>(
             Row {
                 key,
                 can,
-                media: BTreeMap::new(),
+                media,
                 values,
             }
         })

@@ -28,6 +28,7 @@ mod resource;
 pub mod schema;
 mod search;
 mod table;
+mod upload_security;
 mod validation_text;
 pub mod value;
 mod widget;
@@ -37,12 +38,14 @@ pub use action::{
     DeleteAction, EditAction, ForceDeleteAction, HeaderAction, NoInput, ResourceAction, RestoreAction, TableBulkAction,
     TableHeaderAction, TableRowAction, TypedInput, ViewAction,
 };
-pub use column::{BadgeColumn, DateColumn, MoneyColumn, NumberColumn, TableColumn, TextColumn, ToggleColumn};
+pub use column::{
+    BadgeColumn, DateColumn, ImageColumn, MoneyColumn, NumberColumn, TableColumn, TextColumn, ToggleColumn,
+};
 pub use csv::{CsvExport, CsvImport};
-pub use entry::{BadgeEntry, BooleanEntry, DateEntry, InfolistEntry, MoneyEntry, NumberEntry, TextEntry};
+pub use entry::{BadgeEntry, BooleanEntry, DateEntry, ImageEntry, InfolistEntry, MoneyEntry, NumberEntry, TextEntry};
 pub use field::{
-    ActionField, CheckboxList, DatePicker, DateTimePicker, FormField, MoneyInput, MultiSelect, NumberInput, Radio,
-    Select, TagsInput, TextInput, Textarea, Toggle, Untyped,
+    ActionField, CheckboxList, DatePicker, DateTimePicker, FileUpload, FormField, MoneyInput, MultiSelect, NumberInput,
+    Radio, Select, TagsInput, TextInput, Textarea, Toggle, Untyped,
 };
 pub use filter::{SelectFilter, TableFilter, TernaryFilter};
 pub use form::{Fieldset, Form, Section, Tab, Tabs};
@@ -69,10 +72,10 @@ pub mod prelude {
         Action, ActionContext, ActionField, ActionOutcome, BadgeColumn, BadgeEntry, BooleanEntry, BulkCustomAction,
         BulkDeleteAction, BulkForceDeleteAction, BulkRestoreAction, ChartData, ChartSeries, ChartWidget, CheckboxList,
         CsvExport, CsvImport, DateColumn, DateEntry, DatePicker, DateTimePicker, DeleteAction, EditAction, Fieldset,
-        ForceDeleteAction, Form, HeaderAction, Infolist, InfolistSection, MoneyColumn, MoneyEntry, MoneyInput,
-        MultiSelect, NoInput, NumberColumn, NumberEntry, NumberInput, Panel, Radio, RelationManager, Resource,
-        ResourceAction, RestoreAction, Section, Select, SelectFilter, Stat, StatValue, StatsWidget, Tab, Table,
-        TableWidget, Tabs, TagsInput, TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn,
-        TypedInput, ViewAction, WidgetContext,
+        FileUpload, ForceDeleteAction, Form, HeaderAction, ImageColumn, ImageEntry, Infolist, InfolistSection,
+        MoneyColumn, MoneyEntry, MoneyInput, MultiSelect, NoInput, NumberColumn, NumberEntry, NumberInput, Panel,
+        Radio, RelationManager, Resource, ResourceAction, RestoreAction, Section, Select, SelectFilter, Stat,
+        StatValue, StatsWidget, Tab, Table, TableWidget, Tabs, TagsInput, TernaryFilter, TextColumn, TextEntry,
+        TextInput, Textarea, Toggle, ToggleColumn, TypedInput, ViewAction, WidgetContext,
     };
 }

@@ -17,6 +17,7 @@ pub(crate) mod search;
 mod shell;
 pub(crate) mod support;
 pub(crate) mod trash;
+pub(crate) mod uploads;
 mod widgets;
 
 use laravel::auth::{Auth, Authenticatable};
@@ -255,6 +256,29 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, pane
                         let slug = params.0.clone();
                         let result = csv::import(auth, panel.clone(), params, request).await;
                         translate_result(&panel, Some(&slug), None, result)
+                    }),
+                );
+                route.post(
+                    "/_uploads/{resource}/{field}",
+                    on_panel!(panel, |auth: Auth<U>,
+                                      params: Params<(String, String)>,
+                                      request: Request| {
+                        uploads::stage(auth, panel, params, request).await
+                    }),
+                );
+                route.get(
+                    "/_uploads/{id}",
+                    on_panel!(panel, |auth: Auth<U>, params: Params<String>| uploads::show_staged(
+                        auth, panel, params
+                    )
+                    .await),
+                );
+                route.get(
+                    "/_files/{resource}/{key}/{field}",
+                    on_panel!(panel, |auth: Auth<U>,
+                                      params: Params<(String, String, String)>,
+                                      request: Request| {
+                        uploads::show_file(auth, panel, params, request).await
                     }),
                 );
                 route.get(

@@ -307,3 +307,105 @@ async fn an_invalid_asset_prefix_does_not_boot() {
     let error = boot_error(TinoleafServiceProvider::new().panel(bad_asset_prefix)).await;
     assert!(error.contains("asset_prefix `rust/`"), "{error}");
 }
+
+/// Products with a file field or image column that cannot work, one way for each `CASE`.
+struct OddFiles<const CASE: u8>;
+
+impl<const CASE: u8> Resource for OddFiles<CASE> {
+    type Model = Product;
+    type User = User;
+    type CreateInput = NewProduct;
+    type UpdateInput = EditProduct;
+    const SLUG: &'static str = "products";
+    const ICON: Icon = Icon::Cube;
+
+    fn label() -> &'static str {
+        "sản phẩm"
+    }
+    fn plural_label() -> &'static str {
+        "Sản phẩm"
+    }
+    fn table(table: Table<Product>) -> Table<Product> {
+        let table = table.column(TextColumn::make(Product::name));
+        if CASE == 1 {
+            table.column(ImageColumn::make(Product::sku))
+        } else {
+            table
+        }
+    }
+    fn form(form: Form<Product>) -> Form<Product> {
+        let form = form.field(TextInput::make(Product::name));
+        match CASE {
+            0 => form.field(FileUpload::make(Product::sku).accepted_types(["image/svg+xml"])),
+            2 => form.field(FileUpload::make(Product::sku).image().directory("../secrets")),
+            3 => form.field(FileUpload::make(Product::sku)),
+            4 => form.field(
+                FileUpload::make(Product::sku)
+                    .image()
+                    .accepted_types(["application/pdf"]),
+            ),
+            _ => form,
+        }
+    }
+    fn query(user: &User) -> Builder<Product> {
+        ProductResource::query(user)
+    }
+    fn can_view_any(_user: &User) -> bool {
+        true
+    }
+    fn can_view(_user: &User, _record: &Product) -> bool {
+        true
+    }
+    fn can_create(_user: &User) -> bool {
+        true
+    }
+    fn can_update(_user: &User, _record: &Product) -> bool {
+        true
+    }
+    fn can_delete(_user: &User, _record: &Product) -> bool {
+        true
+    }
+    async fn create(input: NewProduct) -> laravel::Result<Product> {
+        ProductResource::create(input).await
+    }
+    async fn update(record: Product, input: EditProduct) -> laravel::Result<Product> {
+        ProductResource::update(record, input).await
+    }
+    async fn delete(record: Product) -> laravel::Result<()> {
+        ProductResource::delete(record).await
+    }
+}
+
+fn odd_files<const CASE: u8>() -> String {
+    Panel::<User>::make("admin")
+        .access(common::can_use_panel)
+        .resource::<OddFiles<CASE>>()
+        .check()
+        .expect_err("the files cannot work")
+        .to_string()
+}
+
+#[test]
+fn file_fields_that_could_run_script_or_leave_their_folder_do_not_boot() {
+    assert!(
+        odd_files::<0>().contains("`image/svg+xml` can run script"),
+        "{}",
+        odd_files::<0>()
+    );
+    assert!(
+        odd_files::<1>().contains("has no `FileUpload` field `sku`"),
+        "{}",
+        odd_files::<1>()
+    );
+    assert!(
+        odd_files::<2>().contains("directory(\"../secrets\")"),
+        "{}",
+        odd_files::<2>()
+    );
+    assert!(odd_files::<3>().contains("accepts no type"), "{}", odd_files::<3>());
+    assert!(
+        odd_files::<4>().contains("is image() but accepts `application/pdf`"),
+        "{}",
+        odd_files::<4>()
+    );
+}

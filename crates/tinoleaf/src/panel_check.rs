@@ -13,9 +13,11 @@ use crate::form::FormSpec;
 use crate::panel::Panel;
 use crate::relation_manager::RelationCheckInfo;
 use crate::schema::{
-    BulkAction, CustomAction, FieldKind, FieldSpan, RelationKind, RowAction, Section as SchemaSection, SectionItem,
+    BulkAction, ColumnKind, CustomAction, EntryKind, FieldKind, FieldSpan, RelationKind, RowAction,
+    Section as SchemaSection, SectionItem,
 };
 use crate::table::TableSpec;
+use crate::upload_security::{MAX_KB, RASTER_IMAGES, refused_type, valid_directory};
 use crate::value::MAX_ARRAY_ITEMS;
 
 /// Why a panel cannot boot.
@@ -149,6 +151,16 @@ impl<U: Send + Sync + 'static> Panel<U> {
             let form = resource.form();
             check_form(slug, &form).or_else(fail)?;
             let infolist = resource.infolist();
+            for column in &table.columns {
+                if matches!(column.schema.kind, ColumnKind::Image { .. }) {
+                    check_image_source(slug, "table column", &column.schema.name, &form).or_else(fail)?;
+                }
+            }
+            for entry in &infolist.entries {
+                if matches!(entry.schema.kind, EntryKind::Image { .. }) {
+                    check_image_source(slug, "infolist entry", &entry.schema.name, &form).or_else(fail)?;
+                }
+            }
             if let Some(columns) = infolist.schema.columns
                 && !(1..=3).contains(&columns)
             {
@@ -346,6 +358,66 @@ fn check_form_section(slug: &str, where_sec: &str, section: &SchemaSection) -> R
     Ok(())
 }
 
+fn check_file_upload(
+    slug: &str,
+    name: &str,
+    image: bool,
+    multiple: bool,
+    max_files: Option<u8>,
+    max_kb: u32,
+    accept: &[String],
+) -> Result<(), String> {
+    if !(1..=MAX_KB).contains(&max_kb) {
+        return Err(format!(
+            "`{slug}` form: field `{name}` max_kb({max_kb}) must be 1 to {MAX_KB}."
+        ));
+    }
+    if let Some(max_files) = max_files {
+        if !multiple {
+            return Err(format!(
+                "`{slug}` form: field `{name}` has max_files without multiple(); add `.multiple()`."
+            ));
+        }
+        if !(1..=20).contains(&max_files) {
+            return Err(format!(
+                "`{slug}` form: field `{name}` max_files({max_files}) must be 1 to 20."
+            ));
+        }
+    }
+    if accept.is_empty() {
+        return Err(format!(
+            "`{slug}` form: field `{name}` accepts no type; add `.image()` or `.accepted_types([..])`."
+        ));
+    }
+    for mime in accept {
+        if let Some(why) = refused_type(mime) {
+            return Err(format!("`{slug}` form: field `{name}` accepted_types: {why}."));
+        }
+        if image && !RASTER_IMAGES.contains(&mime.as_str()) {
+            return Err(format!(
+                "`{slug}` form: field `{name}` is image() but accepts `{mime}`; an image field takes only {}.",
+                RASTER_IMAGES.join(", ")
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// An image column or entry shows the files of the form's `FileUpload` field of the same name.
+fn check_image_source(slug: &str, what: &str, name: &str, form: &FormSpec) -> Result<(), String> {
+    if form
+        .fields
+        .iter()
+        .any(|field| field.schema.name == name && field.upload.is_some())
+    {
+        return Ok(());
+    }
+    Err(format!(
+        "`{slug}` {what} `{name}` shows the files of a `FileUpload` field, but the form has no `FileUpload` field \
+         `{name}`; add `FileUpload::make(..)` for that column to the form."
+    ))
+}
+
 fn check_field(slug: &str, field: &FieldSpec) -> Result<(), String> {
     let name = &field.schema.name;
     if let Some(FieldSpan::Columns(cols)) = field.schema.span
@@ -354,6 +426,24 @@ fn check_field(slug: &str, field: &FieldSpec) -> Result<(), String> {
         return Err(format!(
             "`{slug}` form: field `{name}` column_span({cols}) must be 1, 2, 3 or 4."
         ));
+    }
+    if let FieldKind::FileUpload {
+        image,
+        multiple,
+        max_files,
+        max_kb,
+        accept,
+    } = &field.schema.kind
+    {
+        check_file_upload(slug, name, *image, *multiple, *max_files, *max_kb, accept)?;
+        if let Some(directory) = field.upload.as_ref().and_then(|upload| upload.directory.as_deref())
+            && !valid_directory(directory)
+        {
+            return Err(format!(
+                "`{slug}` form: field `{name}` directory(\"{directory}\") must be lowercase letters, digits, `-`, `_` \
+                 and single `/`, such as `products/covers`."
+            ));
+        }
     }
     match &field.schema.kind {
         FieldKind::MultiSelect {
@@ -519,6 +609,13 @@ fn check_relation_managers(
         }
         if let Some(form) = &rel.form {
             check_form(&where_rel, form)?;
+            if let Some(field) = form.fields.iter().find(|field| field.upload.is_some()) {
+                return Err(format!(
+                    "{where_rel}: field `{}` is a `FileUpload`, which a relation manager form does not take; edit \
+                     the files on the record's own form.",
+                    field.schema.name
+                ));
+            }
             for field in &form.fields {
                 if let Some(field_rel) = &field.relation {
                     check_relation(&where_rel, field_rel, models)?;
@@ -598,6 +695,11 @@ fn check_actions(
             let field_name = field.schema.name.as_str();
             if field_name.trim().is_empty() {
                 return Err(format!("{where_label}: dialog field name cannot be empty."));
+            }
+            if field.upload.is_some() {
+                return Err(format!(
+                    "{where_label}: dialog field `{field_name}` is a `FileUpload`, which an action dialog does not take."
+                ));
             }
             if !field_names.insert(field_name) {
                 return Err(format!("{where_label}: duplicate dialog field `{field_name}`."));

@@ -163,7 +163,8 @@ pub(crate) async fn has_many<R: Resource>(
             if !R::can_delete(user, &child) {
                 return Err(forbidden());
             }
-            trash::delete::<R>(child).await?;
+            let gone = trash::delete::<R>(child).await?;
+            trash::forget::<R>(&Vec::from_iter(gone)).await;
             Ok(RelationReply::Deleted)
         }
         RelationOp::AttachOptions(_) | RelationOp::Attach(_) | RelationOp::Detach(_) => Err(not_found()),

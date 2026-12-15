@@ -12,9 +12,12 @@ use laravel::http::Request;
 use laravel::model::{Model, UpdateBuilder};
 use laravel::time::Timestamp;
 use laravel::validation::invalid;
+use serde_json::{Map, Value};
 
 use super::actions::{BulkInput, MAX_IDS};
-use super::support::{forbidden, not_found, parse_key, transaction};
+use super::support::{fields_and_key, forbidden, not_found, parse_key, transaction};
+use super::uploads;
+use crate::form::Form;
 use crate::i18n::{Text, force_deleted_body, force_deleted_title, restored_body, restored_title};
 use crate::resource::Resource;
 use crate::schema::{ActionResult, BulkAction, Locale, Notification, NotificationStatus, RowAction, RowCan};
@@ -49,11 +52,27 @@ pub(crate) fn fill_can<R: Resource>(can: &mut RowCan, user: &R::User, model: &R:
     can.force_delete = can.trashed && actions.contains(&RowAction::ForceDelete) && R::can_force_delete(user, model);
 }
 
-/// Deletes one record: into the trash on a resource with soft deletes, else through `R::delete`.
-pub(crate) async fn delete<R: Resource>(mut model: R::Model) -> laravel::Result<()> {
+/// Deletes one record: into the trash on a resource with soft deletes, else through `R::delete`. A
+/// record deleted for good gives back its fields, so its files go once the write is kept
+/// ([`uploads::forget`]).
+pub(crate) async fn delete<R: Resource>(mut model: R::Model) -> laravel::Result<Option<Map<String, Value>>> {
     match R::soft_delete_column() {
-        Some(column) => UpdateBuilder::new(&mut model).set(column, Timestamp::now()).await,
-        None => R::delete(model).await,
+        Some(column) => UpdateBuilder::new(&mut model)
+            .set(column, Timestamp::now())
+            .await
+            .map(|()| None),
+        None => {
+            let (fields, _) = fields_and_key(&model, <R::Model as Model>::META.key.name())?;
+            R::delete(model).await?;
+            Ok(Some(fields))
+        }
+    }
+}
+
+/// Removes the files of records of `R` deleted for good.
+pub(crate) async fn forget<R: Resource>(records: &[Map<String, Value>]) {
+    if !records.is_empty() {
+        uploads::forget(R::SLUG, &R::form(Form::new()).into_spec().fields, records).await;
     }
 }
 
@@ -143,8 +162,9 @@ pub(crate) async fn run<R: Resource>(
         return Err(forbidden());
     }
     let selected = models.len();
-    let done = transaction::<R::Model, _>(async || {
+    let (done, gone) = transaction::<R::Model, _>(async || {
         let mut done = 0;
+        let mut gone = Vec::new();
         for mut model in models {
             if !allowed(&model) {
                 continue;
@@ -153,11 +173,14 @@ pub(crate) async fn run<R: Resource>(
                 Operation::Restore => {
                     UpdateBuilder::new(&mut model).set(column, None::<Timestamp>).await?;
                 }
-                Operation::ForceDelete => R::delete(model).await?,
+                Operation::ForceDelete => {
+                    gone.push(fields_and_key(&model, <R::Model as Model>::META.key.name())?.0);
+                    R::delete(model).await?;
+                }
             }
             done += 1;
         }
-        Ok(done)
+        Ok((done, gone))
     })
     .await
     .map_err(|error| {
@@ -167,6 +190,7 @@ pub(crate) async fn run<R: Resource>(
             error
         }
     })?;
+    forget::<R>(&gone).await;
     let skipped = selected - done;
     let (title, body) = match operation {
         Operation::Restore => (

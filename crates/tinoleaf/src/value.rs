@@ -35,6 +35,10 @@ pub trait BoolValue: sealed::Sealed {}
 /// For `MultiSelect`, `CheckboxList` and `TagsInput`.
 pub trait StringListValue: sealed::Sealed {}
 
+/// Paths of kept files: `String` or `Option<String>` for one file, a list of strings for several. For
+/// `FileUpload`, `ImageColumn` and `ImageEntry`.
+pub trait FileValue: sealed::Sealed {}
+
 /// A date (`civil::Date`) or a moment in time (`Timestamp`).
 pub trait TemporalValue: sealed::Sealed {
     /// How the renderer shows the value.
@@ -309,6 +313,7 @@ kind!(NumberValue: i8, i16, i32, i64, u8, u16, u32, u64, f32, f64);
 kind!(IntegerValue: i8, i16, i32, i64, u8, u16, u32, u64);
 kind!(BoolValue: bool);
 kind!(StringListValue: Vec<String>, Json<Vec<String>>);
+kind!(FileValue: String, Vec<String>, Json<Vec<String>>);
 temporal!(Date => DateFormat::Date, Timestamp => DateFormat::Datetime);
 kind!(DateValue: Date);
 kind!(DateTimeValue: Timestamp);

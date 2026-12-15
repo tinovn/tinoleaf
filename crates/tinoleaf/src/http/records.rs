@@ -20,7 +20,7 @@ use std::sync::Arc;
 use super::support::{
     current_user, fields_and_key, forbidden, not_found, parse_key, related_titles, text, transaction,
 };
-use super::trash;
+use super::{trash, uploads};
 use crate::field::FieldSpec;
 use crate::form::Form;
 use crate::i18n::Text;
@@ -124,12 +124,13 @@ pub(crate) async fn record<R: Resource>(panel: &Panel<R::User>, user: &R::User, 
         }
         data.insert(name.to_owned(), value);
     }
+    let files = uploads::record_files(&panel.path, R::SLUG, &key, &form.fields, &data);
     Ok(Record {
         key,
         data,
         labels,
         multi_labels,
-        files: BTreeMap::new(),
+        files,
         can,
     })
 }
@@ -220,45 +221,54 @@ pub(crate) async fn titles<R: Resource>(
 pub(crate) async fn store<R: Resource>(
     panel: &Panel<R::User>,
     user: &R::User,
-    request: &Request,
+    user_id: &str,
+    request: &mut Request,
 ) -> laravel::Result<Saved> {
     if !R::can_create(user) {
         return Err(forbidden());
     }
+    let fields = R::form(Form::new()).into_spec().fields;
+    let files = uploads::prepare(panel, user_id, R::SLUG, &fields, request, None).await?;
     let input: R::CreateInput = request.validate().await?;
     check_relations::<R>(panel, user, request).await?;
     let body: serde_json::Map<String, Value> = request.json()?;
-    let fields = R::form(Form::new()).into_spec().fields;
-    let key = transaction::<R::Model, _>(async move || {
+    files.copy().await?;
+    let saved = transaction::<R::Model, _>(async move || {
         let model = R::create(input).await?;
         save_joins::<R>(panel, user, &fields, &model, &body).await?;
         in_scope::<R>(user, &model).await
     })
-    .await?;
-    Ok(Saved { key })
+    .await;
+    files.finish(saved.is_ok()).await;
+    Ok(Saved { key: saved? })
 }
 
 pub(crate) async fn update<R: Resource>(
     panel: &Panel<R::User>,
     user: &R::User,
+    user_id: &str,
     raw: &str,
-    request: &Request,
+    request: &mut Request,
 ) -> laravel::Result<Saved> {
     let model = find::<R>(user, raw).await?;
     if !R::can_update(user, &model) {
         return Err(forbidden());
     }
+    let fields = R::form(Form::new()).into_spec().fields;
+    let (held, _) = fields_and_key(&model, <R::Model as Model>::META.key.name())?;
+    let files = uploads::prepare(panel, user_id, R::SLUG, &fields, request, Some(&held)).await?;
     let input: R::UpdateInput = request.validate().await?;
     check_relations::<R>(panel, user, request).await?;
     let body: serde_json::Map<String, Value> = request.json()?;
-    let fields = R::form(Form::new()).into_spec().fields;
-    let key = transaction::<R::Model, _>(async move || {
+    files.copy().await?;
+    let saved = transaction::<R::Model, _>(async move || {
         let model = R::update(model, input).await?;
         save_joins::<R>(panel, user, &fields, &model, &body).await?;
         in_scope::<R>(user, &model).await
     })
-    .await?;
-    Ok(Saved { key })
+    .await;
+    files.finish(saved.is_ok()).await;
+    Ok(Saved { key: saved? })
 }
 
 /// A relationship `select` may only hold a record the user may list in the related resource: the
@@ -322,7 +332,9 @@ pub(crate) async fn destroy<R: Resource>(user: &R::User, raw: &str) -> laravel::
     if !R::can_delete(user, &model) {
         return Err(forbidden());
     }
-    trash::delete::<R>(model).await
+    let gone = trash::delete::<R>(model).await?;
+    trash::forget::<R>(&Vec::from_iter(gone)).await;
+    Ok(())
 }
 
 pub(crate) async fn show<U: Authenticatable>(
@@ -339,22 +351,26 @@ pub(crate) async fn create<U: Authenticatable>(
     auth: Auth<U>,
     panel: Arc<Panel<U>>,
     Params(slug): Params<String>,
-    request: Request,
+    mut request: Request,
 ) -> laravel::Result<Created<Saved>> {
     let user = current_user(&auth).await?;
     let resource = panel.find_resource(&slug).ok_or_else(not_found)?;
-    Ok(Created(resource.store(&panel, &user, &request).await?))
+    let user_id = super::auth::auth_id_text(&user)?;
+    Ok(Created(resource.store(&panel, &user, &user_id, &mut request).await?))
 }
 
 pub(crate) async fn edit<U: Authenticatable>(
     auth: Auth<U>,
     panel: Arc<Panel<U>>,
     Params((slug, key)): Params<(String, String)>,
-    request: Request,
+    mut request: Request,
 ) -> laravel::Result<Json<Saved>> {
     let user = current_user(&auth).await?;
     let resource = panel.find_resource(&slug).ok_or_else(not_found)?;
-    Ok(Json(resource.update(&panel, &user, &key, &request).await?))
+    let user_id = super::auth::auth_id_text(&user)?;
+    Ok(Json(
+        resource.update(&panel, &user, &user_id, &key, &mut request).await?,
+    ))
 }
 
 pub(crate) async fn delete<U: Authenticatable>(
