@@ -14,12 +14,12 @@ const THEME_EVENT = "tinoleaf:theme";
 const SEARCH_EVENT = "tinoleaf:search";
 
 function readClientTheme(): Theme {
-  if (typeof document === "undefined") return "light";
-  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  if (typeof document === "undefined") return "dark";
+  return document.documentElement.dataset.theme === "light" ? "light" : "dark";
 }
 
 function readServerTheme(): Theme {
-  return "light";
+  return "dark";
 }
 
 function subscribeTheme(onChange: () => void): () => void {
