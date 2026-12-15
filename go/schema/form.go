@@ -137,6 +137,12 @@ func unmarshalField(raw jsontext.Value, opts json.Options) (Field, error) {
 			return nil, err
 		}
 		return v, nil
+	case "file_upload":
+		var v FileUploadField
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
 	default:
 		return nil, fmt.Errorf("schema: unknown field type %q", typ)
 	}
@@ -580,6 +586,38 @@ func (f TagsField) MarshalJSONTo(enc *jsontext.Encoder) error {
 func (f *TagsField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	type alias TagsField
 	return unmarshalTagged(dec, "tags", (*alias)(f))
+}
+
+// FileUploadField uploads one or more files or images via private staging endpoints.
+type FileUploadField struct {
+	Name        string     `json:"name"`
+	Label       string     `json:"label"`
+	Required    bool       `json:"required,omitzero"`
+	Disabled    bool       `json:"disabled,omitzero"`
+	Hint        string     `json:"hint,omitempty"`
+	Placeholder string     `json:"placeholder,omitempty"`
+	Span        FieldSpan  `json:"span,omitzero"`
+	Default     FieldValue `json:"default,omitzero"`
+	Image       bool       `json:"image,omitzero"`
+	Multiple    bool       `json:"multiple,omitzero"`
+	MaxFiles    int        `json:"max_files,omitzero"`
+	MaxKB       int        `json:"max_kb"`
+	Accept      []string   `json:"accept"`
+}
+
+func (FileUploadField) isField()       {}
+func (FileUploadField) isSectionItem() {}
+
+// MarshalJSONTo encodes FileUploadField with "type": "file_upload".
+func (f FileUploadField) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias FileUploadField
+	return marshalTagged(enc, "file_upload", alias(f))
+}
+
+// UnmarshalJSONFrom decodes FileUploadField and checks that "type" is "file_upload".
+func (f *FileUploadField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias FileUploadField
+	return unmarshalTagged(dec, "file_upload", (*alias)(f))
 }
 
 // Fieldset is a lightweight titled group of fields inside a form section.

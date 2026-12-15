@@ -8,7 +8,6 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use laravel::auth::{Auth, Authenticatable};
-use laravel::container::Inject;
 use laravel::http::{Json, Request};
 use laravel::model::Model;
 use laravel::routing::Params;
@@ -65,17 +64,19 @@ pub(crate) async fn bulk_delete<R: Resource>(
     }
     let selected = models.len();
     // All or nothing: a failure part way (a foreign key, say) rolls back the records already deleted.
-    let deleted = transaction::<R::Model, _>(async || {
+    let (deleted, gone) = transaction::<R::Model, _>(async || {
         let mut deleted = 0;
+        let mut gone = Vec::new();
         for model in models {
             if R::can_delete(user, &model) {
-                trash::delete::<R>(model).await?;
+                gone.extend(trash::delete::<R>(model).await?);
                 deleted += 1;
             }
         }
-        Ok(deleted)
+        Ok((deleted, gone))
     })
     .await?;
+    trash::forget::<R>(&gone).await;
     let skipped = selected - deleted;
     Ok(ActionResult {
         notification: Notification {
@@ -230,7 +231,7 @@ fn context<U>(panel: &Panel<U>, user: &Arc<U>, reason: Option<String>) -> Action
 
 pub(crate) async fn run<U: Authenticatable>(
     auth: Auth<U>,
-    panel: Inject<Panel<U>>,
+    panel: Arc<Panel<U>>,
     Params((slug, action)): Params<(String, String)>,
     request: Request,
 ) -> laravel::Result<Json<ActionResult>> {

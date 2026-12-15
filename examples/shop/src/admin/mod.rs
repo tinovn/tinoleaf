@@ -14,6 +14,7 @@ pub fn panel() -> Panel<User> {
         .path("/admin")
         .brand("Shop")
         .locale(Locale::Vi)
+        .database_notifications()
         .global_search_placeholder("Tìm đơn hàng, sản phẩm, khách hàng")
         .access(AdminPolicy::view_panel)
         .login_guard(AdminPolicy::login_guard)

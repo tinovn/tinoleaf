@@ -10,8 +10,10 @@ export type ApiErrorKind =
   | "not-found"
   /** 409: server conflict (for example a foreign-key restriction on permanent delete). */
   | "conflict"
-  /** 413: uploaded file exceeds the server's max_kb limit (for example CSV import). */
+  /** 413: uploaded file exceeds the server's max_kb limit (for example CSV import or file upload). */
   | "payload-too-large"
+  /** 415: uploaded file media type (checked by magic bytes) is not allowed. */
+  | "unsupported-media-type"
   /** 422: `fieldErrors` maps a field name (dotted when nested) to its messages, or `rowErrors` for CSV import. */
   | "validation"
   /** 429: `retryAfter` in seconds when the server sent Retry-After. */

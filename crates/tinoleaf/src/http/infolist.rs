@@ -4,9 +4,9 @@
 //! `404` and one they may not view is `403`.
 
 use laravel::auth::{Auth, Authenticatable};
-use laravel::container::Inject;
 use laravel::http::Json;
 use laravel::routing::Params;
+use std::sync::Arc;
 
 use super::support::{current_user, not_found};
 use crate::panel::Panel;
@@ -14,7 +14,7 @@ use crate::schema::InfolistRecord;
 
 pub(crate) async fn show<U: Authenticatable>(
     auth: Auth<U>,
-    panel: Inject<Panel<U>>,
+    panel: Arc<Panel<U>>,
     Params((slug, key)): Params<(String, String)>,
 ) -> laravel::Result<Json<InfolistRecord>> {
     let user = current_user(&auth).await?;

@@ -5,7 +5,7 @@ import { Button, Card, cx } from "@tino/ui";
 import { useMemo, useState } from "react";
 import { en as rendererEn } from "../../../renderer/src/i18n/en";
 import { vi as rendererVi } from "../../../renderer/src/i18n/vi";
-import { EntryNode, type EntryContext } from "../../../renderer/src/nodes/entries";
+import { EntryNode, type EntryContext, type EntryValue } from "../../../renderer/src/nodes/entries";
 import type { BadgeOption, Entry, Scalar } from "../../../renderer/src/schema";
 import orderRecordFixture from "../../../schema/v1/fixtures/infolist-record.shop-order.json";
 import { useSiteEnv } from "../env";
@@ -23,7 +23,7 @@ function EntryKeyValueCard({
 }: {
   title: string;
   entries: readonly Entry[];
-  data: Readonly<Record<string, Scalar>>;
+  data: Readonly<Record<string, EntryValue>>;
   ctx: EntryContext;
   columns?: 1 | 2;
 }) {
@@ -243,6 +243,46 @@ export function EntryShowcase({ kind }: { kind: DocShowcaseKind }) {
             </Button>
           </div>
           <EntryKeyValueCard title={en ? "Verification" : "Trạng thái xác nhận"} entries={entries} data={data} ctx={ctx} />
+        </div>
+      </ShowcaseFrame>
+    );
+  }
+
+  if (kind === "entry-image") {
+    const sampleGallery = ["/images/panel-products.webp", "/images/panel-form.webp", "/images/panel-dashboard.webp"];
+    const imageCtx: EntryContext = {
+      ...ctx,
+      resolveFileUrl: (field, index) =>
+        field === "gallery" ? (sampleGallery[index ?? 0] ?? sampleGallery[0]) : "/images/panel-products.webp",
+    };
+    const entries: Entry[] = [
+      { type: "image", name: "image_path", label: en ? "Cover image" : "Ảnh đại diện" },
+      { type: "image", name: "gallery", label: en ? "Gallery" : "Thư viện ảnh", multiple: true, span: "full" },
+    ];
+    const data: Record<string, EntryValue> = showEmpty
+      ? { image_path: null, gallery: [] }
+      : {
+          image_path: "products/covers/0193c8f29a.webp",
+          gallery: ["products/gallery/1.webp", "products/gallery/2.webp", "products/gallery/3.webp"],
+        };
+    return (
+      <ShowcaseFrame valuePreview={data} onReset={resetAll}>
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" kind={!showEmpty ? "primary" : "secondary"} onClick={() => setShowEmpty(false)}>
+              {en ? "With images" : "Có ảnh"}
+            </Button>
+            <Button size="sm" kind={showEmpty ? "primary" : "secondary"} onClick={() => setShowEmpty(true)}>
+              {en ? "Empty value" : "Trống"}
+            </Button>
+          </div>
+          <EntryKeyValueCard
+            title={en ? "Product media (click to enlarge)" : "Hình ảnh sản phẩm (bấm để xem lớn)"}
+            entries={entries}
+            data={data}
+            ctx={imageCtx}
+            columns={2}
+          />
         </div>
       </ShowcaseFrame>
     );

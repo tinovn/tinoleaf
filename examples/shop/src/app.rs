@@ -3,7 +3,7 @@ use std::sync::OnceLock;
 use laravel::container::{Container, Registrar};
 use laravel::foundation::{ApplicationBuilder, ServiceProvider};
 use laravel::{Application, inertia, model};
-use tinoleaf::TinoleafServiceProvider;
+use tinoleaf::{Panel, TinoleafServiceProvider};
 use tinoleaf_react::React;
 
 use crate::config::admin::Admin;
@@ -13,8 +13,9 @@ use crate::routes;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
-/// Registers Tinoleaf with optional `ADMIN_PATH`, `ASSET_PREFIX` and `DEMO_LOGINS` overrides from config/env,
-/// keeping `crate::admin::panel` (extracted verbatim by `site/`) unchanged.
+/// Registers Tinoleaf's two panels with optional `ADMIN_PATH`, `WAREHOUSE_PATH`, `ASSET_PREFIX`, `DEMO_LOGINS` and
+/// `WAREHOUSE_DEMO_LOGINS` overrides from config/env, keeping `crate::admin::panel` (extracted verbatim by `site/`)
+/// unchanged.
 struct ShopAdminProvider(OnceLock<TinoleafServiceProvider<React>>);
 
 impl ShopAdminProvider {
@@ -26,21 +27,24 @@ impl ShopAdminProvider {
 impl ServiceProvider for ShopAdminProvider {
     fn register(&self, app: &mut Registrar) {
         let admin = app.config().section::<Admin>().clone();
-        let provider = TinoleafServiceProvider::<React>::new().panel(move || {
-            let mut panel = crate::admin::panel();
-            if let Some(path) = admin.path.as_deref().filter(|s| !s.is_empty()) {
-                panel = panel.path(path);
-            }
-            if let Some(prefix) = admin.asset_prefix.as_deref().filter(|s| !s.is_empty()) {
-                panel = panel.asset_prefix(prefix);
-            }
-            for entry in admin.demo_logins.as_deref().unwrap_or_default().split(';') {
-                if let [label, email, password] = entry.splitn(3, '|').collect::<Vec<_>>()[..] {
-                    panel = panel.demo_login(label.trim(), email.trim(), password);
-                }
-            }
-            panel
-        });
+        let warehouse = admin.clone();
+        let provider = TinoleafServiceProvider::<React>::new()
+            .panel(move || {
+                configured(
+                    crate::admin::panel(),
+                    admin.path.as_deref(),
+                    admin.asset_prefix.as_deref(),
+                    admin.demo_logins.as_deref(),
+                )
+            })
+            .panel(move || {
+                configured(
+                    crate::warehouse::panel(),
+                    warehouse.warehouse_path.as_deref(),
+                    warehouse.asset_prefix.as_deref(),
+                    warehouse.warehouse_demo_logins.as_deref(),
+                )
+            });
         provider.register(app);
         let _ = self.0.set(provider);
     }
@@ -51,6 +55,27 @@ impl ServiceProvider for ShopAdminProvider {
         }
         Ok(())
     }
+}
+
+/// A panel with the path, asset prefix and demo accounts set in config, when they are set.
+fn configured(
+    mut panel: Panel<User>,
+    path: Option<&str>,
+    prefix: Option<&str>,
+    demo_logins: Option<&str>,
+) -> Panel<User> {
+    if let Some(path) = path.filter(|s| !s.is_empty()) {
+        panel = panel.path(path);
+    }
+    if let Some(prefix) = prefix.filter(|s| !s.is_empty()) {
+        panel = panel.asset_prefix(prefix);
+    }
+    for entry in demo_logins.unwrap_or_default().split(';') {
+        if let [label, email, password] = entry.splitn(3, '|').collect::<Vec<_>>()[..] {
+            panel = panel.demo_login(label.trim(), email.trim(), password);
+        }
+    }
+    panel
 }
 
 fn configure_base() -> ApplicationBuilder {

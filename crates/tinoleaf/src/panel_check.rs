@@ -13,9 +13,11 @@ use crate::form::FormSpec;
 use crate::panel::Panel;
 use crate::relation_manager::RelationCheckInfo;
 use crate::schema::{
-    BulkAction, CustomAction, FieldKind, FieldSpan, RelationKind, RowAction, Section as SchemaSection, SectionItem,
+    BulkAction, ColumnKind, CustomAction, EntryKind, FieldKind, FieldSpan, RelationKind, RowAction,
+    Section as SchemaSection, SectionItem,
 };
 use crate::table::TableSpec;
+use crate::upload_security::{MAX_KB, RASTER_IMAGES, refused_type, valid_directory};
 use crate::value::MAX_ARRAY_ITEMS;
 
 /// Why a panel cannot boot.
@@ -44,7 +46,7 @@ const RESERVED_ACTION_NAMES: [&str; 8] = [
 ];
 
 impl<U: Send + Sync + 'static> Panel<U> {
-    /// Checks what types cannot: `access` is set, the path and slugs are valid and unique, each model has
+    /// Checks what types cannot: `access` is set, the id, path and slugs are valid and unique, each model has
     /// one resource, every relationship points to a model with a resource in this panel, widget ids are valid
     /// and unique, a table widget's resource is in the panel and it shows 1 to 100 rows, page sizes and form columns are
     /// allowed, relationship columns are neither sortable nor searchable (0.1.0), and at most five demo logins
@@ -57,10 +59,26 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 "no `access(..)`. Add `.access(AdminPolicy::view_panel)`: it decides who may use the panel.".into(),
             );
         }
+        if !valid_slug(&self.id) {
+            return fail("the id must use lowercase letters, digits and `-`, such as `admin`.".into());
+        }
         if !valid_path(&self.path) {
             return fail(format!(
                 "path `{}` must look like `/admin` (lowercase letters, digits, `-`, `_`).",
                 self.path
+            ));
+        }
+        if self.path == "/vendor" || self.path.starts_with("/vendor/") {
+            return fail(format!(
+                "path `{}` is under `/vendor`, where the app serves Tinoleaf's assets; pick another path.",
+                self.path
+            ));
+        }
+        if let Some(color) = &self.brand.color
+            && !valid_color(color)
+        {
+            return fail(format!(
+                "brand_color `{color}` must be `#` and six hex digits, such as `#1a40a0`."
             ));
         }
         if !self.asset_prefix.is_empty() && !valid_asset_prefix(&self.asset_prefix) {
@@ -77,6 +95,17 @@ impl<U: Send + Sync + 'static> Panel<U> {
                  `.global_search_placeholder(..)` to use the default placeholder."
                     .into(),
             );
+        }
+        if let Some(seconds) = self.notifications_poll_seconds {
+            if !self.database_notifications {
+                return fail(
+                    "notifications_poll_seconds without database_notifications(); add `.database_notifications()`."
+                        .into(),
+                );
+            }
+            if !(30..=300).contains(&seconds) {
+                return fail(format!("notifications_poll_seconds({seconds}) must be 30 to 300."));
+            }
         }
         if self.demo_logins.len() > 5 {
             return fail(format!("{} demo logins; at most 5.", self.demo_logins.len()));
@@ -122,6 +151,16 @@ impl<U: Send + Sync + 'static> Panel<U> {
             let form = resource.form();
             check_form(slug, &form).or_else(fail)?;
             let infolist = resource.infolist();
+            for column in &table.columns {
+                if matches!(column.schema.kind, ColumnKind::Image { .. }) {
+                    check_image_source(slug, "table column", &column.schema.name, &form).or_else(fail)?;
+                }
+            }
+            for entry in &infolist.entries {
+                if matches!(entry.schema.kind, EntryKind::Image { .. }) {
+                    check_image_source(slug, "infolist entry", &entry.schema.name, &form).or_else(fail)?;
+                }
+            }
             if let Some(columns) = infolist.schema.columns
                 && !(1..=3).contains(&columns)
             {
@@ -319,6 +358,66 @@ fn check_form_section(slug: &str, where_sec: &str, section: &SchemaSection) -> R
     Ok(())
 }
 
+fn check_file_upload(
+    slug: &str,
+    name: &str,
+    image: bool,
+    multiple: bool,
+    max_files: Option<u8>,
+    max_kb: u32,
+    accept: &[String],
+) -> Result<(), String> {
+    if !(1..=MAX_KB).contains(&max_kb) {
+        return Err(format!(
+            "`{slug}` form: field `{name}` max_kb({max_kb}) must be 1 to {MAX_KB}."
+        ));
+    }
+    if let Some(max_files) = max_files {
+        if !multiple {
+            return Err(format!(
+                "`{slug}` form: field `{name}` has max_files without multiple(); add `.multiple()`."
+            ));
+        }
+        if !(1..=20).contains(&max_files) {
+            return Err(format!(
+                "`{slug}` form: field `{name}` max_files({max_files}) must be 1 to 20."
+            ));
+        }
+    }
+    if accept.is_empty() {
+        return Err(format!(
+            "`{slug}` form: field `{name}` accepts no type; add `.image()` or `.accepted_types([..])`."
+        ));
+    }
+    for mime in accept {
+        if let Some(why) = refused_type(mime) {
+            return Err(format!("`{slug}` form: field `{name}` accepted_types: {why}."));
+        }
+        if image && !RASTER_IMAGES.contains(&mime.as_str()) {
+            return Err(format!(
+                "`{slug}` form: field `{name}` is image() but accepts `{mime}`; an image field takes only {}.",
+                RASTER_IMAGES.join(", ")
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// An image column or entry shows the files of the form's `FileUpload` field of the same name.
+fn check_image_source(slug: &str, what: &str, name: &str, form: &FormSpec) -> Result<(), String> {
+    if form
+        .fields
+        .iter()
+        .any(|field| field.schema.name == name && field.upload.is_some())
+    {
+        return Ok(());
+    }
+    Err(format!(
+        "`{slug}` {what} `{name}` shows the files of a `FileUpload` field, but the form has no `FileUpload` field \
+         `{name}`; add `FileUpload::make(..)` for that column to the form."
+    ))
+}
+
 fn check_field(slug: &str, field: &FieldSpec) -> Result<(), String> {
     let name = &field.schema.name;
     if let Some(FieldSpan::Columns(cols)) = field.schema.span
@@ -327,6 +426,24 @@ fn check_field(slug: &str, field: &FieldSpec) -> Result<(), String> {
         return Err(format!(
             "`{slug}` form: field `{name}` column_span({cols}) must be 1, 2, 3 or 4."
         ));
+    }
+    if let FieldKind::FileUpload {
+        image,
+        multiple,
+        max_files,
+        max_kb,
+        accept,
+    } = &field.schema.kind
+    {
+        check_file_upload(slug, name, *image, *multiple, *max_files, *max_kb, accept)?;
+        if let Some(directory) = field.upload.as_ref().and_then(|upload| upload.directory.as_deref())
+            && !valid_directory(directory)
+        {
+            return Err(format!(
+                "`{slug}` form: field `{name}` directory(\"{directory}\") must be lowercase letters, digits, `-`, `_` \
+                 and single `/`, such as `products/covers`."
+            ));
+        }
     }
     match &field.schema.kind {
         FieldKind::MultiSelect {
@@ -492,6 +609,13 @@ fn check_relation_managers(
         }
         if let Some(form) = &rel.form {
             check_form(&where_rel, form)?;
+            if let Some(field) = form.fields.iter().find(|field| field.upload.is_some()) {
+                return Err(format!(
+                    "{where_rel}: field `{}` is a `FileUpload`, which a relation manager form does not take; edit \
+                     the files on the record's own form.",
+                    field.schema.name
+                ));
+            }
             for field in &form.fields {
                 if let Some(field_rel) = &field.relation {
                     check_relation(&where_rel, field_rel, models)?;
@@ -571,6 +695,11 @@ fn check_actions(
             let field_name = field.schema.name.as_str();
             if field_name.trim().is_empty() {
                 return Err(format!("{where_label}: dialog field name cannot be empty."));
+            }
+            if field.upload.is_some() {
+                return Err(format!(
+                    "{where_label}: dialog field `{field_name}` is a `FileUpload`, which an action dialog does not take."
+                ));
             }
             if !field_names.insert(field_name) {
                 return Err(format!("{where_label}: duplicate dialog field `{field_name}`."));
@@ -810,6 +939,10 @@ fn valid_path(path: &str) -> bool {
                     .bytes()
                     .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
         })
+}
+
+fn valid_color(color: &str) -> bool {
+    color.len() == 7 && color.starts_with('#') && color[1..].bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 fn valid_asset_prefix(prefix: &str) -> bool {

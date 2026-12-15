@@ -2,13 +2,26 @@ package seeders
 
 import (
 	"context"
+	_ "embed"
 	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/storage"
 
 	"github.com/tinovn/tinoleaf/go/examples/shop/models"
 )
+
+const (
+	strawberryCakePath = "products/ShopSeedStrawberryCake000000000000000001.webp"
+	chocolateCakePath  = "products/ShopSeedChocolateCake0000000000000000002.webp"
+)
+
+//go:embed images/strawberry-cake.webp
+var strawberryCakeBytes []byte
+
+//go:embed images/chocolate-cake.webp
+var chocolateCakeBytes []byte
 
 type categorySeed struct {
 	name string
@@ -115,6 +128,14 @@ func catalog(ctx context.Context) error {
 		return err
 	}
 
+	disk := storage.From(ctx).Disk("local")
+	if err := disk.Put(ctx, strawberryCakePath, strawberryCakeBytes); err != nil {
+		return err
+	}
+	if err := disk.Put(ctx, chocolateCakePath, chocolateCakeBytes); err != nil {
+		return err
+	}
+
 	products := make([]models.Product, len(productSeeds))
 	for i, row := range productSeeds {
 		var comparePrice *int64
@@ -147,6 +168,13 @@ func catalog(ctx context.Context) error {
 		if row.category == 4 {
 			channels = []string{"pos"}
 		}
+		var imagePath *string
+		switch row.sku {
+		case "BK-0142":
+			imagePath = new(strawberryCakePath)
+		case "BK-0023":
+			imagePath = new(chocolateCakePath)
+		}
 		products[i] = models.Product{
 			CategoryID:   categories[row.category].ID,
 			Name:         row.name,
@@ -155,6 +183,7 @@ func catalog(ctx context.Context) error {
 			ComparePrice: comparePrice,
 			Stock:        row.stock,
 			IsVisible:    row.isVisible,
+			ImagePath:    imagePath,
 			Description:  description,
 			Options:      db.NewJSON(options),
 			Allergens:    db.NewJSON(allergens),

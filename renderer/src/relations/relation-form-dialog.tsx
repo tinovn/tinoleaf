@@ -168,7 +168,7 @@ function RelationFormDialogLoader({
   const title = mode.kind === "create" ? t.formCreate(singular) : t.relationEditTitle(singular);
 
   const editRow = mode.kind === "edit" ? mode.row : undefined;
-  const needsRemoteRecord = Boolean(editRow && fields.some((f) => !(f.name in editRow)));
+  const needsRemoteRecord = Boolean(editRow && fields.some((f) => f.type === "file_upload" || !(f.name in editRow)));
 
   const remoteRecord = useQuery({
     queryKey: ["relation-edit-record", relation.resource.slug, editRow?._key],
@@ -306,13 +306,24 @@ function RelationFormDialogBody({
 
   const [initial] = useState(() => initialValues(fields, record));
   const state = useFormState(fields, initial, locale, focusField, mode.kind === "edit");
+  const [pendingFields, setPendingFields] = useState<ReadonlySet<string>>(() => new Set());
+  const handlePendingChange = useCallback((name: string, pending: boolean) => {
+    setPendingFields((prev) => {
+      if (pending === prev.has(name)) return prev;
+      const next = new Set(prev);
+      if (pending) next.add(name);
+      else next.delete(name);
+      return next;
+    });
+  }, []);
+  const hasPendingUploads = pendingFields.size > 0;
 
   useEffect(() => {
-    if (!state.dirty) {
+    if (!state.dirty && !hasPendingUploads) {
       return;
     }
     return api.holdPage();
-  }, [api, state.dirty]);
+  }, [api, state.dirty, hasPendingUploads]);
 
   const ctx: FieldContext = {
     locale,
@@ -322,12 +333,14 @@ function RelationFormDialogBody({
     recordKey: record?.key,
     labels: record?.labels ?? {},
     multiLabels: record?.multi_labels ?? {},
+    files: record?.files,
+    onPendingChange: handlePendingChange,
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     e.stopPropagation();
-    if (submittingRef.current) return;
+    if (submittingRef.current || hasPendingUploads) return;
     submittingRef.current = true;
     try {
       const saved = await state.submit((input) =>
@@ -386,10 +399,16 @@ function RelationFormDialogBody({
       className="max-w-[560px]!"
       footer={
         <>
-          <Button kind="secondary" disabled={state.submitting} onClick={onClose}>
+          <Button kind="secondary" disabled={state.submitting || hasPendingUploads} onClick={onClose}>
             {t.formCancel}
           </Button>
-          <Button kind="primary" type="submit" form={formElementId} disabled={state.submitting}>
+          <Button
+            kind="primary"
+            type="submit"
+            form={formElementId}
+            disabled={state.submitting || hasPendingUploads}
+            title={hasPendingUploads ? t.uploadWaitingSave : undefined}
+          >
             {submitLabel}
           </Button>
         </>

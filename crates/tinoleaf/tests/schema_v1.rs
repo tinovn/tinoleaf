@@ -1,7 +1,7 @@
 //! Schema v1 conformance. The JSON Schema in `schema/v1/` is the contract shared by every server language:
 //! each fixture must pass it, and the Rust types must read each fixture and write it back unchanged.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::PathBuf;
 
@@ -71,6 +71,9 @@ fn check_rust_type(def: &str, name: &str, value: &Value) {
         "CsvImportResult" => round_trip::<CsvImportResult>(name, value),
         "CsvImportFailed" => round_trip::<CsvImportFailed>(name, value),
         "GlobalSearchResponse" => round_trip::<GlobalSearchResponse>(name, value),
+        "FileItem" => round_trip::<FileItem>(name, value),
+        "NotificationsListResponse" => round_trip::<NotificationsListResponse>(name, value),
+        "NotificationsUnreadCount" => round_trip::<NotificationsUnreadCount>(name, value),
         other => panic!("{name}: no Rust type for $defs/{other}"),
     }
 }
@@ -82,6 +85,9 @@ fn def_of(file_stem: &str) -> String {
     }
     if file_stem.starts_with("global-search.") {
         return "GlobalSearchResponse".to_owned();
+    }
+    if file_stem.starts_with("notifications-list.") {
+        return "NotificationsListResponse".to_owned();
     }
     let prefix = file_stem.split('.').next().unwrap();
     prefix
@@ -238,6 +244,14 @@ fn the_all_kinds_fixture_has_every_node_type_and_the_rust_types_know_them() {
         page.get("global_search").is_some(),
         "page.all-kinds.json must cover global_search"
     );
+    assert!(
+        page["panels"].as_array().is_some_and(|panels| panels.len() >= 2),
+        "page.all-kinds.json must cover panels with at least 2 entries"
+    );
+    assert!(
+        page.get("notifications").is_some(),
+        "page.all-kinds.json must cover notifications"
+    );
     assert_eq!(
         used,
         node_types_in_schema(&root),
@@ -267,7 +281,7 @@ fn the_json_schema_rejects_what_v1_does_not_allow() {
     let cases = [
         (
             "Column",
-            json!({"type": "image", "name": "photo", "label": "Ảnh"}),
+            json!({"type": "sparkline", "name": "trend", "label": "Xu hướng"}),
             "unknown column type",
         ),
         (
@@ -315,7 +329,7 @@ fn the_json_schema_rejects_what_v1_does_not_allow() {
         ),
         (
             "Entry",
-            json!({"type": "image", "name": "photo", "label": "Ảnh"}),
+            json!({"type": "sparkline", "name": "trend", "label": "Xu hướng"}),
             "unknown entry type",
         ),
         (
@@ -525,6 +539,195 @@ fn the_json_schema_rejects_what_v1_does_not_allow() {
                 "relations": []
             }),
             "page with empty relations array",
+        ),
+        (
+            "FileUploadField",
+            json!({
+                "type": "file_upload",
+                "name": "photo",
+                "label": "Ảnh",
+                "max_kb": 20481,
+                "accept": ["image/png"]
+            }),
+            "file_upload max_kb above 20480",
+        ),
+        (
+            "FileUploadField",
+            json!({
+                "type": "file_upload",
+                "name": "photo",
+                "label": "Ảnh",
+                "max_kb": 0,
+                "accept": ["image/png"]
+            }),
+            "file_upload max_kb below 1",
+        ),
+        (
+            "FileUploadField",
+            json!({
+                "type": "file_upload",
+                "name": "photo",
+                "label": "Ảnh",
+                "max_kb": 1024,
+                "max_files": 21,
+                "accept": ["image/png"]
+            }),
+            "file_upload max_files above 20",
+        ),
+        (
+            "FileUploadField",
+            json!({
+                "type": "file_upload",
+                "name": "photo",
+                "label": "Ảnh",
+                "max_kb": 1024,
+                "accept": []
+            }),
+            "file_upload empty accept",
+        ),
+        (
+            "FileUploadField",
+            json!({
+                "type": "file_upload",
+                "name": "photo",
+                "label": "Ảnh",
+                "max_kb": 1024,
+                "accept": ["image/png"],
+                "help": "Dùng hint thay vì help"
+            }),
+            "file_upload with unknown property help",
+        ),
+        (
+            "FileUploadField",
+            json!({
+                "type": "file_upload",
+                "name": "photo",
+                "label": "Ảnh",
+                "max_kb": 1024,
+                "accept": ["image/png"],
+                "column_span": 2
+            }),
+            "file_upload with unknown property column_span",
+        ),
+        (
+            "ImageColumn",
+            json!({"type": "image", "name": "photo", "label": "Ảnh", "rounded": "lg"}),
+            "image column invalid rounded value",
+        ),
+        (
+            "FileItem",
+            json!({"value": "products/a.png", "url": "https://cdn.example/a.png"}),
+            "file item url not starting with /",
+        ),
+        (
+            "FileItem",
+            json!({"value": "", "url": "/admin/_files/products/1/photo"}),
+            "file item empty value",
+        ),
+        (
+            "FileItem",
+            json!({"value": "products/a.png", "url": "/admin/_files/products/1/photo", "size": -1}),
+            "file item negative size",
+        ),
+        (
+            "Row",
+            json!({
+                "_key": "1",
+                "_can": {"update": true, "delete": false},
+                "media": {"image_path": "https://cdn.example/a.png"}
+            }),
+            "row media url not starting with /",
+        ),
+        (
+            "Page",
+            json!({
+                "schema": 1,
+                "panel": {
+                    "id": "admin",
+                    "path": "/admin",
+                    "brand": {"name": "Shop"},
+                    "locale": "vi",
+                    "timezone": "Asia/Ho_Chi_Minh"
+                },
+                "navigation": [],
+                "page": {
+                    "kind": "dashboard",
+                    "title": "Tổng quan",
+                    "can": {"create": false, "update": false, "delete": false}
+                },
+                "panels": [
+                    {"id": "admin", "name": "Shop", "path": "/admin", "current": true}
+                ]
+            }),
+            "page with only 1 panel link",
+        ),
+        (
+            "PanelLink",
+            json!({"id": "admin", "name": "Shop", "path": "https://evil.example/admin"}),
+            "panel link with non-relative path",
+        ),
+        (
+            "NotificationsConfig",
+            json!({"unread_count": 0, "poll_seconds": 29}),
+            "notifications poll_seconds below 30",
+        ),
+        (
+            "NotificationsConfig",
+            json!({"unread_count": 0, "poll_seconds": 301}),
+            "notifications poll_seconds above 300",
+        ),
+        (
+            "NotificationsListResponse",
+            json!({
+                "unread_count": 1,
+                "items": (1..=51).map(|i| json!({
+                    "id": format!("n-{i}"),
+                    "status": "info",
+                    "title": format!("Thông báo {i}"),
+                    "read": true,
+                    "created_at": "2026-12-16T08:00:00+07:00"
+                })).collect::<Vec<_>>()
+            }),
+            "notifications list with 51 items",
+        ),
+        (
+            "PanelNotificationItem",
+            json!({
+                "id": "n-1",
+                "status": "info",
+                "title": "Kiểm tra",
+                "href": "https://evil.example/phish",
+                "read": false,
+                "created_at": "2026-12-16T08:00:00+07:00"
+            }),
+            "notification item href starting with https://",
+        ),
+        (
+            "PanelNotificationItem",
+            json!({
+                "id": "n-1",
+                "tone": "info",
+                "title": "Kiểm tra",
+                "read": false,
+                "created_at": "2026-12-16T08:00:00+07:00"
+            }),
+            "notification item using tone instead of status",
+        ),
+        (
+            "PanelNotificationItem",
+            json!({
+                "id": "n-1",
+                "status": "neutral",
+                "title": "Kiểm tra",
+                "read": false,
+                "created_at": "2026-12-16T08:00:00+07:00"
+            }),
+            "notification item invalid status neutral",
+        ),
+        (
+            "NotificationsUnreadCount",
+            json!({"unread_count": -1}),
+            "negative unread_count",
         ),
     ];
     for (def, value, why) in cases {
@@ -810,4 +1013,212 @@ fn v1_4_types_round_trip_and_omit_unset_optionals() {
     );
     assert!(errors(&validator(&root, "RelationManager"), &rel_json).is_empty());
     round_trip::<RelationManager>("minimal_relation_manager", &rel_json);
+}
+
+#[test]
+fn v1_5_types_round_trip_and_omit_unset_optionals() {
+    let root = root_schema();
+
+    let minimal_upload = Field {
+        name: "document".to_owned(),
+        label: "Tài liệu".to_owned(),
+        required: false,
+        disabled: false,
+        hint: None,
+        placeholder: None,
+        span: None,
+        default: None,
+        kind: FieldKind::FileUpload {
+            image: false,
+            multiple: false,
+            max_files: None,
+            max_kb: 2048,
+            accept: vec!["application/pdf".to_owned()],
+        },
+    };
+    let upload_json = serde_json::to_value(&minimal_upload).unwrap();
+    for omitted in [
+        "required",
+        "disabled",
+        "hint",
+        "placeholder",
+        "span",
+        "default",
+        "image",
+        "multiple",
+        "max_files",
+    ] {
+        assert!(
+            upload_json.get(omitted).is_none(),
+            "minimal FileUploadField should omit {omitted}"
+        );
+    }
+    assert!(errors(&validator(&root, "FileUploadField"), &upload_json).is_empty());
+    round_trip::<Field>("minimal_file_upload_field", &upload_json);
+
+    let minimal_img_col = Column {
+        name: "image_path".to_owned(),
+        label: "Ảnh".to_owned(),
+        sortable: false,
+        searchable: false,
+        hide_below: None,
+        kind: ColumnKind::Image { rounded: None },
+    };
+    let img_col_json = serde_json::to_value(&minimal_img_col).unwrap();
+    for omitted in ["sortable", "searchable", "hide_below", "rounded"] {
+        assert!(img_col_json.get(omitted).is_none());
+    }
+    assert!(errors(&validator(&root, "ImageColumn"), &img_col_json).is_empty());
+    round_trip::<Column>("minimal_image_column", &img_col_json);
+
+    let full_img_col = Column {
+        name: "avatar".to_owned(),
+        label: "Avatar".to_owned(),
+        sortable: false,
+        searchable: false,
+        hide_below: Some(Breakpoint::Md),
+        kind: ColumnKind::Image {
+            rounded: Some(ImageRounded::Full),
+        },
+    };
+    let full_img_col_json = serde_json::to_value(&full_img_col).unwrap();
+    assert!(errors(&validator(&root, "ImageColumn"), &full_img_col_json).is_empty());
+    round_trip::<Column>("full_image_column", &full_img_col_json);
+
+    let minimal_img_entry = Entry {
+        name: "image_path".to_owned(),
+        label: "Ảnh đại diện".to_owned(),
+        span: None,
+        kind: EntryKind::Image { multiple: false },
+    };
+    let img_entry_json = serde_json::to_value(&minimal_img_entry).unwrap();
+    for omitted in ["multiple", "span"] {
+        assert!(img_entry_json.get(omitted).is_none());
+    }
+    assert!(errors(&validator(&root, "ImageEntry"), &img_entry_json).is_empty());
+    round_trip::<Entry>("minimal_image_entry", &img_entry_json);
+
+    let minimal_file = FileItem {
+        value: "upload:tok123".to_owned(),
+        url: "/admin/_uploads/tok123".to_owned(),
+        name: None,
+        mime: None,
+        size: None,
+    };
+    let file_json = serde_json::to_value(&minimal_file).unwrap();
+    for omitted in ["name", "mime", "size"] {
+        assert!(file_json.get(omitted).is_none());
+    }
+    assert!(errors(&validator(&root, "FileItem"), &file_json).is_empty());
+    round_trip::<FileItem>("minimal_file_item", &file_json);
+
+    let zero_byte_file = FileItem {
+        value: "docs/empty.txt".to_owned(),
+        url: "/admin/_files/docs/1/file".to_owned(),
+        name: Some("empty.txt".to_owned()),
+        mime: Some("text/plain".to_owned()),
+        size: Some(0),
+    };
+    let zero_file_json = serde_json::to_value(&zero_byte_file).unwrap();
+    assert_eq!(zero_file_json["size"], json!(0));
+    assert!(errors(&validator(&root, "FileItem"), &zero_file_json).is_empty());
+    round_trip::<FileItem>("zero_byte_file_item", &zero_file_json);
+
+    let row_without_media = Row {
+        key: "1".to_owned(),
+        can: RowCan {
+            update: true,
+            delete: false,
+            ..RowCan::default()
+        },
+        media: BTreeMap::new(),
+        values: serde_json::Map::new(),
+    };
+    let row_no_media_json = serde_json::to_value(&row_without_media).unwrap();
+    assert!(row_no_media_json.get("media").is_none());
+    assert!(errors(&validator(&root, "Row"), &row_no_media_json).is_empty());
+    round_trip::<Row>("row_without_media", &row_no_media_json);
+
+    let row_with_media = Row {
+        key: "1".to_owned(),
+        can: RowCan {
+            update: true,
+            delete: false,
+            ..RowCan::default()
+        },
+        media: BTreeMap::from([(
+            "image_path".to_owned(),
+            "/admin/_files/products/1/image_path".to_owned(),
+        )]),
+        values: serde_json::Map::from_iter([("name".to_owned(), json!("Bánh kem"))]),
+    };
+    let row_media_json = serde_json::to_value(&row_with_media).unwrap();
+    assert_eq!(
+        row_media_json["media"]["image_path"],
+        json!("/admin/_files/products/1/image_path")
+    );
+    assert!(errors(&validator(&root, "Row"), &row_media_json).is_empty());
+    round_trip::<Row>("row_with_media", &row_media_json);
+
+    let record_without_files = Record {
+        key: "1".to_owned(),
+        data: serde_json::Map::new(),
+        labels: BTreeMap::new(),
+        multi_labels: BTreeMap::new(),
+        files: BTreeMap::new(),
+        can: RowCan {
+            update: true,
+            delete: false,
+            ..RowCan::default()
+        },
+    };
+    let rec_no_files_json = serde_json::to_value(&record_without_files).unwrap();
+    assert!(rec_no_files_json.get("files").is_none());
+    assert!(errors(&validator(&root, "Record"), &rec_no_files_json).is_empty());
+    round_trip::<Record>("record_without_files", &rec_no_files_json);
+
+    let link_inactive = PanelLink {
+        id: "warehouse".to_owned(),
+        name: "Bếp & Kho".to_owned(),
+        path: "/warehouse".to_owned(),
+        current: false,
+    };
+    let link_json = serde_json::to_value(&link_inactive).unwrap();
+    assert!(link_json.get("current").is_none());
+    assert!(errors(&validator(&root, "PanelLink"), &link_json).is_empty());
+    round_trip::<PanelLink>("panel_link_inactive", &link_json);
+
+    let notif_cfg = NotificationsConfig::default();
+    let notif_cfg_json = serde_json::to_value(notif_cfg).unwrap();
+    assert_eq!(notif_cfg_json, json!({"unread_count": 0}));
+    assert!(errors(&validator(&root, "NotificationsConfig"), &notif_cfg_json).is_empty());
+    round_trip::<NotificationsConfig>("notifications_config_default", &notif_cfg_json);
+
+    let notif_item = PanelNotificationItem {
+        id: "n-1".to_owned(),
+        status: NotificationStatus::Info,
+        title: "Thông báo".to_owned(),
+        body: None,
+        href: None,
+        read: false,
+        created_at: "2026-12-16T08:00:00+07:00".to_owned(),
+    };
+    let notif_item_json = serde_json::to_value(&notif_item).unwrap();
+    assert!(notif_item_json.get("body").is_none());
+    assert!(notif_item_json.get("href").is_none());
+    assert_eq!(notif_item_json["read"], json!(false));
+    assert!(errors(&validator(&root, "PanelNotificationItem"), &notif_item_json).is_empty());
+    round_trip::<PanelNotificationItem>("panel_notification_item", &notif_item_json);
+
+    let empty_notifs = NotificationsListResponse::default();
+    let empty_notifs_json = serde_json::to_value(&empty_notifs).unwrap();
+    assert_eq!(empty_notifs_json, json!({"unread_count": 0, "items": []}));
+    assert!(errors(&validator(&root, "NotificationsListResponse"), &empty_notifs_json).is_empty());
+    round_trip::<NotificationsListResponse>("empty_notifications_list", &empty_notifs_json);
+
+    let unread = NotificationsUnreadCount { unread_count: 0 };
+    let unread_json = serde_json::to_value(unread).unwrap();
+    assert_eq!(unread_json, json!({"unread_count": 0}));
+    assert!(errors(&validator(&root, "NotificationsUnreadCount"), &unread_json).is_empty());
+    round_trip::<NotificationsUnreadCount>("notifications_unread_count", &unread_json);
 }

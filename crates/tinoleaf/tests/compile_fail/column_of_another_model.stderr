@@ -9,6 +9,7 @@ error[E0277]: the trait bound `TableColumn<Product>: From<tinoleaf::TextColumn<C
    = help: `TableColumn<M>` implements trait `From<T>`:
              From<BadgeColumn<M>>
              From<DateColumn<M>>
+             From<ImageColumn<M>>
              From<MoneyColumn<M>>
              From<NumberColumn<M>>
              From<ToggleColumn<M>>

@@ -21,6 +21,9 @@ type StringListValue interface {
 	~[]string | *[]string | db.JSON[[]string] | *db.JSON[[]string]
 }
 
+// FileValue is a field a file upload stores its paths in: one path, or a list of paths.
+type FileValue interface{ TextValue | StringListValue }
+
 // IntegerValue is a field of whole numbers; money is always one, in the currency's smallest unit (đồng).
 type IntegerValue interface {
 	~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 |

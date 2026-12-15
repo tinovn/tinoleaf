@@ -169,7 +169,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
       ? pageHref(path, `${resource.slug}/${row._key}/edit`)
       : undefined;
   const rowHref = (row: Row) => viewHref(row) ?? editHref(row);
-  const primary = table.columns[0]?.name;
+  const primary = table.columns.find((c) => c.type !== "image")?.name ?? table.columns[0]?.name;
   const nameOf = (row: Row) => String(primary && row[primary] !== undefined ? row[primary] : row._key);
   const hasRowMenuIcons = useMemo(
     () =>

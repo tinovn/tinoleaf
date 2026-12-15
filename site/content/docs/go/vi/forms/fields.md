@@ -2,11 +2,11 @@
 title: Các loại trường
 navTitle: Các loại trường
 groupTitle: Hướng dẫn
-description: Tra cứu mười hai hàm tạo trường nhập liệu có kiểm kiểu trong Go, ràng buộc generic, tuỳ chọn dùng chung và ô chọn quan hệ.
+description: Tra cứu mười ba hàm tạo trường nhập liệu có kiểm kiểu trong Go, ràng buộc generic, tuỳ chọn dùng chung và ô chọn quan hệ.
 order: 42
 ---
 
-Tinoleaf bản Go cung cấp mười hai hàm khởi tạo trường generic. Con trỏ trường có thể rỗng (`*string`, `*int64`, `*bool`, `*date.Date`, `*time.Time`, `*[]string`, `*db.JSON[[]string]`) đều thoả mãn cùng ràng buộc generic như trường giá trị trực tiếp.
+Tinoleaf bản Go cung cấp mười ba hàm khởi tạo trường generic. Con trỏ trường có thể rỗng (`*string`, `*int64`, `*bool`, `*date.Date`, `*time.Time`, `*[]string`, `*db.JSON[[]string]`) đều thoả mãn cùng ràng buộc generic như trường giá trị trực tiếp.
 
 ## Bảng các hàm tạo trường và ràng buộc generic {#bang-builder-truong}
 
@@ -24,6 +24,7 @@ Tinoleaf bản Go cung cấp mười hai hàm khởi tạo trường generic. Co
 | `NewToggle(&p.IsVisible)` | `BoolValue` (`bool`, `*bool`) | `.Default(bool)` |
 | `NewDatePicker(&o.DueOn)` | `DateValue` (`date.Date`, `*date.Date`) | Trao đổi chuỗi ngày `YYYY-MM-DD` |
 | `NewDateTimePicker(&o.PlacedAt)` | `DateTimeValue` (`time.Time`, `*time.Time`) | Trao đổi chuỗi ngày giờ RFC 3339 theo múi giờ panel |
+| `NewFileUpload(&p.ImagePath)` | `TextValue` hoặc `StringListValue` | `.Image()`, `.Multiple()`, `.MaxFiles(..)`, `.MaxKB(..)`, `.AcceptedTypes(..)`, `.Disk(..)`, `.Directory(..)` |
 
 ## Sáu tuỳ chọn dùng chung cho mọi trường {#tuy-chon-chung}
 

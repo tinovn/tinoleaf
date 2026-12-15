@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Hàng hoá",
+      "items": [
+        {
+          "label": "Sản phẩm",
+          "page": "products",
+          "icon": "cube"
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "list",
+    "title": "Sản phẩm",
+    "resource": {
+      "slug": "products",
+      "label": "Sản phẩm",
+      "singular_label": "sản phẩm"
+    },
+    "can": {
+      "create": true,
+      "update": true,
+      "delete": true
+    }
+  },
+  "table": {
+    "columns": [
+      {
+        "type": "image",
+        "name": "image_path",
+        "label": "Ảnh",
+        "rounded": "md"
+      },
+      {
+        "type": "text",
+        "name": "name",
+        "label": "Sản phẩm",
+        "description": "sku",
+        "sortable": true,
+        "searchable": true
+      },
+      {
+        "type": "money",
+        "name": "price",
+        "label": "Giá bán",
+        "currency": "VND",
+        "sortable": true
+      },
+      {
+        "type": "number",
+        "name": "stock",
+        "label": "Tồn kho",
+        "suffix": "cái",
+        "sortable": true
+      }
+    ],
+    "actions": [
+      {
+        "type": "edit"
+      },
+      {
+        "type": "delete"
+      }
+    ],
+    "default_sort": {
+      "column": "name",
+      "direction": "asc"
+    }
+  }
+}

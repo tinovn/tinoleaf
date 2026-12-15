@@ -71,3 +71,14 @@ export function PanelLogo({ brand, tone = "ink", mark }: { brand: Brand; tone?: 
   }
   return mark ? <TinoleafMark /> : <TinoleafLogo tone={tone} />;
 }
+
+/** Centered app logo for AuthHero.canvas when the panel sets a same-origin `logo_url`. */
+export function LoginHeroLogo({ src, name }: { src: string; name: string }) {
+  return (
+    <div className="grid size-full place-items-center px-12 pt-12 pb-40">
+      <div className="grid max-w-60 place-items-center rounded-frame border border-white/10 bg-white/10 p-6 backdrop-blur-md">
+        <img src={src} alt={name} className="max-h-32 max-w-44 object-contain" />
+      </div>
+    </div>
+  );
+}

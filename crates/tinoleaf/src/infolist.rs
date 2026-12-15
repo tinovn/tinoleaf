@@ -222,6 +222,8 @@ pub(crate) fn view_page(
         widgets: Vec::new(),
         relations: Vec::new(),
         global_search: None,
+        panels: Vec::new(),
+        notifications: None,
     }
 }
 
@@ -409,6 +411,7 @@ mod tests {
                 brand: Brand {
                     name: "Shop".into(),
                     logo_url: None,
+                    color: None,
                 },
                 locale: Locale::Vi,
                 timezone: "Asia/Ho_Chi_Minh".into(),

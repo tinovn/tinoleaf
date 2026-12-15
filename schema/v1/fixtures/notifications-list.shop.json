@@ -1,0 +1,30 @@
+{
+  "unread_count": 1,
+  "items": [
+    {
+      "id": "019b2a10-0001-7000-8000-000000000001",
+      "status": "success",
+      "title": "Đơn #DH-10482 đã thanh toán",
+      "body": "Khách Lan Nguyễn vừa thanh toán 385.000 ₫.",
+      "href": "/admin/orders/10482",
+      "read": false,
+      "created_at": "2026-12-16T08:15:00+07:00"
+    },
+    {
+      "id": "019b2a10-0002-7000-8000-000000000002",
+      "status": "warning",
+      "title": "Croissant bơ sắp hết tồn kho",
+      "body": "Còn 6 cái trong kho chính.",
+      "href": "/admin/products/2/edit",
+      "read": true,
+      "created_at": "2026-12-16T07:40:00+07:00"
+    },
+    {
+      "id": "019b2a10-0003-7000-8000-000000000003",
+      "status": "info",
+      "title": "Báo cáo doanh thu ngày đã sẵn sàng",
+      "read": true,
+      "created_at": "2026-12-15T18:05:00+07:00"
+    }
+  ]
+}

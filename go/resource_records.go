@@ -83,6 +83,7 @@ func (c *compiledResource[M, U]) record(r *web.Request, p *Panel[U], user *U, ra
 		}
 		out.Data[f.name] = fv
 	}
+	out.Files = c.recordFiles(p.path, out.Key, record)
 	return web.JSON(out)
 }
 
@@ -93,6 +94,10 @@ func (c *compiledResource[M, U]) store(r *web.Request, p *Panel[U], user *U) *we
 	if ok, err := c.canCreate(r, user); err != nil || !ok || c.def.Create == nil {
 		return web.Fail(forbiddenOr(err))
 	}
+	files, err := c.prepareFiles(r, p, user, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
 	input := c.def.Create.newInput()
 	if err := r.ValidateInto(input); err != nil {
 		return web.Fail(err)
@@ -102,6 +107,10 @@ func (c *compiledResource[M, U]) store(r *web.Request, p *Panel[U], user *U) *we
 	}
 	body, err := r.JSON[map[string]jsontext.Value]()
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := files.copy(r); err != nil {
+		files.finish(r, false)
 		return web.Fail(err)
 	}
 	var key string
@@ -116,6 +125,7 @@ func (c *compiledResource[M, U]) store(r *web.Request, p *Panel[U], user *U) *we
 		key, err = c.inScope(ctx, user, record)
 		return err
 	})
+	files.finish(r, err == nil)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -133,6 +143,10 @@ func (c *compiledResource[M, U]) update(r *web.Request, p *Panel[U], user *U, ra
 	if ok, err := allowed(r, user, c.def.CanUpdate(record)); err != nil || !ok || c.def.Update == nil {
 		return web.Fail(forbiddenOr(err))
 	}
+	files, err := c.prepareFiles(r, p, user, record)
+	if err != nil {
+		return web.Fail(err)
+	}
 	input := c.def.Update.newInput()
 	if err := r.ValidateInto(input); err != nil {
 		return web.Fail(err)
@@ -142,6 +156,10 @@ func (c *compiledResource[M, U]) update(r *web.Request, p *Panel[U], user *U, ra
 	}
 	body, err := r.JSON[map[string]jsontext.Value]()
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := files.copy(r); err != nil {
+		files.finish(r, false)
 		return web.Fail(err)
 	}
 	var key string
@@ -155,6 +173,7 @@ func (c *compiledResource[M, U]) update(r *web.Request, p *Panel[U], user *U, ra
 		key, err = c.inScope(ctx, user, record)
 		return err
 	})
+	files.finish(r, err == nil)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -283,11 +302,22 @@ func (c *compiledResource[M, U]) destroy(r *web.Request, user *U, raw string) *w
 	return web.NoContent()
 }
 
+// delete deletes record for good; its files go once the transaction it runs in commits.
 func (c *compiledResource[M, U]) delete(ctx context.Context, user *U, record *M) error {
+	files := c.ownedFiles(ctx, record)
+	var err error
 	if c.def.Delete != nil {
-		return c.def.Delete(ctx, user, record)
+		err = c.def.Delete(ctx, user, record)
+	} else {
+		err = model.Delete(ctx, record)
 	}
-	return model.Delete(ctx, record)
+	if err != nil || len(files) == 0 {
+		return err
+	}
+	return db.AfterCommit(ctx, func(ctx context.Context) error {
+		removeFiles(ctx, files)
+		return nil
+	})
 }
 
 // inScope is the key of a record just written, still inside Query(user): a write must not move a record

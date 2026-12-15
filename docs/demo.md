@@ -12,7 +12,8 @@ Cả hai bản chạy dưới `systemd`, tài khoản Linux không quyền, khô
 
 ## 1. Tài khoản demo công khai
 
-- Email quản trị: `admin@example.com` (và `admin2@example.com`)
+- Email quản trị: `admin@example.com` (và `admin2@example.com`), vào được cả `/admin` và panel Bếp & Kho `/warehouse`, chuyển qua lại ở thanh trên cùng
+- Nhân viên kho: `kho@example.com`, chỉ vào được `/warehouse` (đơn cần chuẩn bị, sửa tồn kho)
 - Mật khẩu công khai của demo: `tinoleaf-demo-2026`
 - Tài khoản không vào được panel (để thử từ chối): `user@example.com`
 
@@ -39,7 +40,7 @@ Hai bản demo dùng chung tên miền `tinoleaf.tino.page` với các quy tắc
 1. **Chuyển hướng đường gốc ngắn:** `GET /rust` (và `/rust/`) trả `302` sang `/rust/admin`; `GET /go` (và `/go/`) trả `302` sang `/go/admin`.
 2. **Giữ nguyên đường dẫn cho ứng dụng:** `/rust/` chuyển nguyên đường dẫn về `http://127.0.0.1:8131` (ứng dụng nhận `/rust/admin/...`), và `/go/` chuyển nguyên đường dẫn về `http://127.0.0.1:8132` (ứng dụng nhận `/go/admin/...`).
 3. **Bỏ tiền tố cho tệp giao diện:** `/rust/vendor/` chuyển về `http://127.0.0.1:8131/vendor/` và `/go/vendor/` chuyển về `http://127.0.0.1:8132/vendor/`. Mỗi bản có mã băm bundle khác nhau nên không dùng chung `/vendor/tinoleaf/`; nhờ `ASSET_PREFIX=/rust` (`/go`), khung HTML phát đường dẫn tương đối gốc `/rust/vendor/tinoleaf/tinoleaf.{css,js}?id=<hash>` (cùng origin với CSP `'self'`), còn ứng dụng vẫn phục vụ bundle tại `/vendor/tinoleaf/`.
-4. **Giới hạn tốc độ đăng nhập:** đặt `limit_req` riêng cho `/rust/admin/_login` và `/go/admin/_login`.
+4. **Giới hạn tốc độ đăng nhập:** đặt `limit_req` riêng cho `_login` của từng panel (`/rust/admin/_login`, `/rust/warehouse/_login`, và tương tự với `/go`).
 5. **Header chuyển tiếp** trên mọi `location` proxy về `127.0.0.1:8131` / `127.0.0.1:8132`:
 
 ```nginx
@@ -63,8 +64,10 @@ Không đưa `.env`, `APP_KEY` hay mật khẩu vào gói build hoặc git. Trê
 | `APP_URL` | `https://tinoleaf.tino.page` | `https://tinoleaf.tino.page` | Tên miền chung; quyết định host tin cậy (`TrustHosts`) và cờ `Secure` mặc định ở Rust |
 | `APP_BASE_PATH` | `<thư mục bản>` | `<thư mục bản>` | Thư mục giải nén gói (chứa `shop`, `public/`, bản Rust thêm `resources/views/`) |
 | `ADMIN_PATH` | `/rust/admin` | `/go/admin` | Đường dẫn panel dưới đường dẫn con (mặc định `/admin` nếu không đặt) |
+| `WAREHOUSE_PATH` | `/rust/warehouse` | `/go/warehouse` | Đường dẫn panel Bếp & Kho (mặc định `/warehouse`) |
 | `ASSET_PREFIX` | `/rust` | `/go` | Tiền tố ghép vào URL `/vendor/tinoleaf/` trong khung HTML (mặc định rỗng) |
 | `DEMO_LOGINS` | `Quản trị Shop\|admin@example.com\|…;…` | như bản Rust | Tài khoản demo hiện ở trang đăng nhập (`Nhãn\|email\|mật khẩu`, cách nhau bằng `;`, tối đa 5). Chỉ đặt cho demo công khai |
+| `WAREHOUSE_DEMO_LOGINS` | `Nhân viên kho\|kho@example.com\|…;…` | như bản Rust | Như `DEMO_LOGINS`, cho trang đăng nhập của panel Bếp & Kho |
 | `SERVER_HOST` | `127.0.0.1` | `127.0.0.1` | Chỉ nghe cục bộ sau nginx |
 | `SERVER_PORT` | `8131` | `8132` | Cổng upstream tương ứng |
 | `SESSION_DRIVER` | `database` | `database` | Lưu phiên trong SQLite |

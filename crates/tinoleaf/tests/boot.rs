@@ -51,9 +51,74 @@ fn two_panels_on_one_path_do_not_start() {
 }
 
 #[laravel::test]
-async fn two_panels_for_one_user_type_do_not_boot() {
+async fn two_panels_with_one_id_do_not_boot() {
     let error = boot_error(TinoleafServiceProvider::new().panel(panel).panel(second_panel)).await;
-    assert!(error.contains("one panel per user type"), "{error}");
+    assert!(error.contains("two panels use the id `admin`"), "{error}");
+}
+
+fn nested_panel() -> Panel<User> {
+    Panel::make("stock").path("/admin/stock").access(common::can_use_panel)
+}
+
+fn vendor_panel() -> Panel<User> {
+    Panel::make("assets").path("/vendor").access(common::can_use_panel)
+}
+
+fn side_panel() -> Panel<User> {
+    Panel::make("administration").access(common::can_use_panel)
+}
+
+fn grey_panel() -> Panel<User> {
+    panel().brand_color("grey")
+}
+
+#[laravel::test]
+async fn a_brand_colour_that_is_not_hex_does_not_boot() {
+    let error = boot_error(TinoleafServiceProvider::new().panel(grey_panel)).await;
+    assert!(
+        error.contains("brand_color `grey` must be `#` and six hex digits"),
+        "{error}"
+    );
+}
+
+fn polling_without_inbox() -> Panel<User> {
+    panel().notifications_poll_seconds(60)
+}
+
+fn polling_too_often() -> Panel<User> {
+    panel().database_notifications().notifications_poll_seconds(5)
+}
+
+#[laravel::test]
+async fn notification_polling_needs_the_inbox_and_30_to_300_seconds() {
+    let error = boot_error(TinoleafServiceProvider::new().panel(polling_without_inbox)).await;
+    assert!(error.contains("without database_notifications()"), "{error}");
+    let error = boot_error(TinoleafServiceProvider::new().panel(polling_too_often)).await;
+    assert!(
+        error.contains("notifications_poll_seconds(5) must be 30 to 300"),
+        "{error}"
+    );
+}
+
+#[laravel::test]
+async fn nested_panels_do_not_boot() {
+    let error = boot_error(TinoleafServiceProvider::new().panel(panel).panel(nested_panel)).await;
+    assert!(error.contains("`/admin` and `/admin/stock` are nested"), "{error}");
+}
+
+#[laravel::test]
+async fn a_panel_under_vendor_does_not_boot() {
+    let error = boot_error(TinoleafServiceProvider::new().panel(vendor_panel)).await;
+    assert!(error.contains("is under `/vendor`"), "{error}");
+}
+
+#[laravel::test]
+async fn panels_of_one_user_type_side_by_side_boot() {
+    common::configure_with(TinoleafServiceProvider::new().panel(panel).panel(side_panel))
+        .create()
+        .boot()
+        .await
+        .expect("`/administration` is not inside `/admin`");
 }
 
 #[laravel::test]
@@ -241,4 +306,106 @@ fn asset_prefix_is_checked() {
 async fn an_invalid_asset_prefix_does_not_boot() {
     let error = boot_error(TinoleafServiceProvider::new().panel(bad_asset_prefix)).await;
     assert!(error.contains("asset_prefix `rust/`"), "{error}");
+}
+
+/// Products with a file field or image column that cannot work, one way for each `CASE`.
+struct OddFiles<const CASE: u8>;
+
+impl<const CASE: u8> Resource for OddFiles<CASE> {
+    type Model = Product;
+    type User = User;
+    type CreateInput = NewProduct;
+    type UpdateInput = EditProduct;
+    const SLUG: &'static str = "products";
+    const ICON: Icon = Icon::Cube;
+
+    fn label() -> &'static str {
+        "sản phẩm"
+    }
+    fn plural_label() -> &'static str {
+        "Sản phẩm"
+    }
+    fn table(table: Table<Product>) -> Table<Product> {
+        let table = table.column(TextColumn::make(Product::name));
+        if CASE == 1 {
+            table.column(ImageColumn::make(Product::sku))
+        } else {
+            table
+        }
+    }
+    fn form(form: Form<Product>) -> Form<Product> {
+        let form = form.field(TextInput::make(Product::name));
+        match CASE {
+            0 => form.field(FileUpload::make(Product::sku).accepted_types(["image/svg+xml"])),
+            2 => form.field(FileUpload::make(Product::sku).image().directory("../secrets")),
+            3 => form.field(FileUpload::make(Product::sku)),
+            4 => form.field(
+                FileUpload::make(Product::sku)
+                    .image()
+                    .accepted_types(["application/pdf"]),
+            ),
+            _ => form,
+        }
+    }
+    fn query(user: &User) -> Builder<Product> {
+        ProductResource::query(user)
+    }
+    fn can_view_any(_user: &User) -> bool {
+        true
+    }
+    fn can_view(_user: &User, _record: &Product) -> bool {
+        true
+    }
+    fn can_create(_user: &User) -> bool {
+        true
+    }
+    fn can_update(_user: &User, _record: &Product) -> bool {
+        true
+    }
+    fn can_delete(_user: &User, _record: &Product) -> bool {
+        true
+    }
+    async fn create(input: NewProduct) -> laravel::Result<Product> {
+        ProductResource::create(input).await
+    }
+    async fn update(record: Product, input: EditProduct) -> laravel::Result<Product> {
+        ProductResource::update(record, input).await
+    }
+    async fn delete(record: Product) -> laravel::Result<()> {
+        ProductResource::delete(record).await
+    }
+}
+
+fn odd_files<const CASE: u8>() -> String {
+    Panel::<User>::make("admin")
+        .access(common::can_use_panel)
+        .resource::<OddFiles<CASE>>()
+        .check()
+        .expect_err("the files cannot work")
+        .to_string()
+}
+
+#[test]
+fn file_fields_that_could_run_script_or_leave_their_folder_do_not_boot() {
+    assert!(
+        odd_files::<0>().contains("`image/svg+xml` can run script"),
+        "{}",
+        odd_files::<0>()
+    );
+    assert!(
+        odd_files::<1>().contains("has no `FileUpload` field `sku`"),
+        "{}",
+        odd_files::<1>()
+    );
+    assert!(
+        odd_files::<2>().contains("directory(\"../secrets\")"),
+        "{}",
+        odd_files::<2>()
+    );
+    assert!(odd_files::<3>().contains("accepts no type"), "{}", odd_files::<3>());
+    assert!(
+        odd_files::<4>().contains("is image() but accepts `application/pdf`"),
+        "{}",
+        odd_files::<4>()
+    );
 }

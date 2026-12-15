@@ -214,6 +214,30 @@ func TestThePanelCheckStopsLaravelNew(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "two panels use the path `/admin`") {
 		t.Fatalf("laravel.New with two panels: %v", err)
 	}
+	for _, tc := range []struct {
+		panels []AnyPanel
+		want   string
+	}{
+		{[]AnyPanel{panel(), panel().Path("/staff")}, "two panels use the id `admin`"},
+		{[]AnyPanel{panel(), NewPanel[checkUser]("stock").Access(allow).Path("/admin/stock")}, "the panels at `/admin` and `/admin/stock` are nested"},
+		{[]AnyPanel{NewPanel[checkUser]("stock").Access(allow).Path("/admin/stock"), panel()}, "the panels at `/admin/stock` and `/admin` are nested"},
+		{[]AnyPanel{NewPanel[checkUser]("assets").Access(allow).Path("/vendor/tinoleaf")}, "is under `/vendor`"},
+		{[]AnyPanel{NewPanel[checkUser]("Admin").Access(allow).Path("/admin")}, "the id must use lowercase letters"},
+		{[]AnyPanel{panel().BrandColor("1a40a0")}, "brand colour `1a40a0` must be `#` and six hex digits"},
+		{[]AnyPanel{panel().NotificationsPollSeconds(60)}, "NotificationsPollSeconds without DatabaseNotifications()"},
+		{[]AnyPanel{panel().DatabaseNotifications().NotificationsPollSeconds(5)}, "NotificationsPollSeconds(5) must be 30 to 300"},
+	} {
+		_, err = laravel.New(laravel.Options{Config: laraveltest.Config(), Env: config.NewEnv(nil), Packages: []laravel.Package{New(tc.panels...)}})
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("laravel.New: %v, want %q", err, tc.want)
+		}
+	}
+	// Side by side, two panels of one user type start: /administration is not inside /admin.
+	if _, err = laravel.New(laravel.Options{Config: laraveltest.Config(), Env: config.NewEnv(nil), Packages: []laravel.Package{
+		New(panel(), NewPanel[checkUser]("administration").Access(allow)),
+	}}); err != nil {
+		t.Fatalf("laravel.New with two panels side by side: %v", err)
+	}
 	_, err = laravel.New(laravel.Options{
 		Config:   laraveltest.Config(),
 		Env:      config.NewEnv(nil),
@@ -519,5 +543,37 @@ func TestFormLayoutBootChecks(t *testing.T) {
 				t.Fatalf("got %v, want error containing %q", err, tc.want)
 			}
 		})
+	}
+}
+
+func TestFileFieldsThatCouldRunScriptOrLeaveTheirFolderDoNotBoot(t *testing.T) {
+	withForm := func(table func(p *checkProduct) *Table, field func(p *checkProduct) Field) *Panel[checkUser] {
+		r := products(table)
+		r.Form = func(p *checkProduct) *Form { return NewForm().Field(input(&p.Name)).Field(field(p)) }
+		return panel().Resource(r)
+	}
+	for _, tc := range []struct {
+		panel *Panel[checkUser]
+		want  string
+	}{
+		{withForm(plainTable, func(p *checkProduct) Field { return NewFileUpload(&p.Tier).AcceptedTypes("image/svg+xml") }), "`image/svg+xml` can run script"},
+		{withForm(plainTable, func(p *checkProduct) Field { return NewFileUpload(&p.Tier).AcceptedTypes("text/csv") }), "`text/csv` cannot be recognised"},
+		{withForm(plainTable, func(p *checkProduct) Field { return NewFileUpload(&p.Tier) }), "accepts no type"},
+		{withForm(plainTable, func(p *checkProduct) Field { return NewFileUpload(&p.Tier).Image().AcceptedTypes("application/pdf") }), "is Image() but accepts `application/pdf`"},
+		{withForm(plainTable, func(p *checkProduct) Field { return NewFileUpload(&p.Tier).Image().Directory("../secrets") }), `Directory("../secrets")`},
+		{withForm(plainTable, func(p *checkProduct) Field { return NewFileUpload(&p.Tier).Image().MaxKB(30_000) }), "MaxKB(30000) must be 1 to 20480"},
+		{withForm(plainTable, func(p *checkProduct) Field { return NewFileUpload(&p.Options).Image().MaxFiles(3) }), "MaxFiles without Multiple()"},
+		{withForm(plainTable, func(p *checkProduct) Field { return NewFileUpload(&p.Options).Image().Multiple().MaxFiles(30) }), "MaxFiles(30) must be 1 to 20"},
+		{withForm(func(p *checkProduct) *Table { return plainTable(p).Column(NewImageColumn(&p.Odd)) },
+			func(p *checkProduct) Field { return NewFileUpload(&p.Tier).Image() }), "has no `NewFileUpload` field `odd-name`"},
+	} {
+		if _, err := tc.panel.check(); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("want %q, got %v", tc.want, err)
+		}
+	}
+	ok := withForm(func(p *checkProduct) *Table { return plainTable(p).Column(NewImageColumn(&p.Tier).Circular()) },
+		func(p *checkProduct) Field { return NewFileUpload(&p.Tier).Image().Directory("products/covers") })
+	if _, err := ok.check(); err != nil {
+		t.Fatal(err)
 	}
 }

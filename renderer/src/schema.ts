@@ -17,7 +17,7 @@ export type { ErrorBody, RecordData };
 /** The schema version this renderer is built for. */
 export const SCHEMA_VERSION = 1;
 
-const COLUMN_TYPES = new Set<string>(["text", "number", "money", "badge", "toggle", "date"]);
+const COLUMN_TYPES = new Set<string>(["text", "number", "money", "badge", "toggle", "date", "image"]);
 const FIELD_TYPES = new Set<string>([
   "text",
   "textarea",
@@ -31,8 +31,9 @@ const FIELD_TYPES = new Set<string>([
   "checkbox_list",
   "radio",
   "tags",
+  "file_upload",
 ]);
-const ENTRY_TYPES = new Set<string>(["text", "number", "money", "badge", "boolean", "date"]);
+const ENTRY_TYPES = new Set<string>(["text", "number", "money", "badge", "boolean", "date", "image"]);
 const WIDGET_TYPES = new Set<string>(["stats", "table", "chart"]);
 
 /** A node whose `type` this renderer does not know (a newer server): drawn as UnsupportedNode. */

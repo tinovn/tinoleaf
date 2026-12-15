@@ -1,10 +1,10 @@
 // Sign-in page through the whole app: the server's 422 text as sent, minutes from Retry-After on 429, the safe
 // `next` target, and nothing of the frame before signing in.
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { Boot } from "../schema";
-import { fixture, json, renderPanel, type Route } from "../test-utils/render-panel";
+import { boot, fixture, json, renderPanel, type Route } from "../test-utils/render-panel";
 
 const login =
   (res: () => Response): Route =>
@@ -77,5 +77,42 @@ describe("login page", () => {
     renderPanel("/admin/login");
     expect(screen.queryByText("Tài khoản demo")).toBeNull();
     expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("");
+  });
+
+  it("uses a same-origin brand logo in AuthHero instead of the leaf illustration, keeping title and text", () => {
+    const withLogo: Boot = {
+      ...boot,
+      panel: {
+        ...boot.panel,
+        brand: { ...boot.panel.brand, logo_url: "/images/logo.svg" },
+      },
+    };
+    renderPanel("/admin/login", [], withLogo);
+    const hero = screen.getByRole("complementary", { name: "Tiệm bánh Lá" });
+    const logo = within(hero).getByRole("img", { name: "Tiệm bánh Lá" });
+    expect(logo.getAttribute("src")).toBe(`${window.location.origin}/images/logo.svg`);
+    expect(hero.querySelector("svg")).toBeNull();
+    expect(within(hero).getByRole("heading", { level: 2 }).textContent).toBe("Dữ liệu quản trị của bạn ở cùng một nơi.");
+    expect(hero.textContent).toContain("Tiếng Việt trước, tiền tính bằng đồng, tìm không cần dấu.");
+  });
+
+  it("keeps the leaf illustration when logo_url is absent or off-origin", () => {
+    const plain = renderPanel("/admin/login");
+    const defaultHero = screen.getByRole("complementary", { name: "Hình lá trang trí" });
+    expect(defaultHero.querySelector("img")).toBeNull();
+    expect(defaultHero.querySelector("svg")).not.toBeNull();
+    plain.unmount();
+
+    const offOrigin: Boot = {
+      ...boot,
+      panel: {
+        ...boot.panel,
+        brand: { ...boot.panel.brand, logo_url: "https://cdn.evil.test/logo.svg" },
+      },
+    };
+    renderPanel("/admin/login", [], offOrigin);
+    const hero = screen.getByRole("complementary", { name: "Hình lá trang trí" });
+    expect(hero.querySelector("img")).toBeNull();
+    expect(hero.querySelector("svg")).not.toBeNull();
   });
 });

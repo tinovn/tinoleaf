@@ -268,6 +268,53 @@ func TestMakeResourceErrorsWriteNothing(t *testing.T) {
 			AssertErrorOutputContains("Không đọc được go.mod của app")
 		assertNoGeneratedFiles(t, base)
 	})
+
+	t.Run("invalid panel slug", func(t *testing.T) {
+		for _, bad := range []string{"Warehouse", "../evil", "/warehouse", "my_panel", "-warehouse", ""} {
+			base := setupShopApp(t)
+			newCommandApp(t, base).Command("make:tinoleaf-resource Product --panel=" + bad).
+				AssertExitCode(1).
+				AssertErrorOutputContains("--panel phải là slug")
+			assertNoGeneratedFiles(t, base)
+		}
+		base := setupShopApp(t)
+		newCommandApp(t, base).Command("make:tinoleaf-resource Product --panel=BadSlug --lang=en").
+			AssertExitCode(1).
+			AssertErrorOutputContains("--panel must be a slug")
+		assertNoGeneratedFiles(t, base)
+	})
+}
+
+func TestMakeResourcePanelFlag(t *testing.T) {
+	base := setupShopApp(t)
+	client := newCommandApp(t, base)
+
+	client.Command("make:tinoleaf-resource Product --generate --panel=warehouse").
+		AssertSuccessful().
+		AssertErrorOutputContains("Đã tạo warehouse/resources/product.go").
+		AssertErrorOutputContains("Đăng ký trong panel (warehouse/panel.go):").
+		AssertOutputContains(`"example.com/shop/warehouse/resources"`)
+
+	if _, err := os.Stat(filepath.Join(base, "warehouse", "resources", "product.go")); err != nil {
+		t.Fatalf("expected warehouse/resources/product.go: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(base, "policies", "product.go")); err != nil {
+		t.Fatalf("expected policies/product.go: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(base, "admin")); !os.IsNotExist(err) {
+		t.Errorf("unexpected admin directory created when --panel=warehouse was passed")
+	}
+
+	// Hyphenated panel slug works in English too and does not overwrite the shared policy.
+	client.Command("make:tinoleaf-resource Product --panel=back-office --lang=en").
+		AssertSuccessful().
+		AssertErrorOutputContains("Created back-office/resources/product.go").
+		AssertErrorOutputContains("policies/product.go exists and was not overwritten.").
+		AssertErrorOutputContains("Register it in the panel (back-office/panel.go):").
+		AssertOutputContains(`"example.com/shop/back-office/resources"`)
+	if _, err := os.Stat(filepath.Join(base, "back-office", "resources", "product.go")); err != nil {
+		t.Fatalf("expected back-office/resources/product.go: %v", err)
+	}
 }
 
 func TestMakeResourcePolicyRefusesAllFiveAbilities(t *testing.T) {

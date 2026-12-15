@@ -1,5 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createRouter, goToLogin, loginHref, pageHref, pageIdOf, parseRoute, safeNext } from "./router";
+import {
+  createRouter,
+  goToLogin,
+  isSafeSameOriginUrl,
+  loginHref,
+  pageHref,
+  pageIdOf,
+  parseRoute,
+  safeNext,
+} from "./router";
 
 describe("parseRoute", () => {
   it.each([
@@ -91,6 +100,15 @@ describe("safeNext", () => {
   it("loginHref carries only a safe next", () => {
     expect(loginHref("/admin", "/admin/products?page=2")).toBe("/admin/login?next=%2Fadmin%2Fproducts%3Fpage%3D2");
     expect(loginHref("/admin", "https://evil.example")).toBe("/admin/login");
+  });
+});
+
+describe("isSafeSameOriginUrl", () => {
+  it("takes only paths on this origin", () => {
+    expect(isSafeSameOriginUrl("/admin/_files/products/1/image_path")).toBe(true);
+    for (const url of ["//evil.test/a.png", "/\\evil.test/a.png", "https://evil.test/a.png", "javascript:alert(1)", "", undefined]) {
+      expect(isSafeSameOriginUrl(url)).toBe(false);
+    }
   });
 });
 

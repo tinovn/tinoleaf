@@ -24,7 +24,10 @@ func (h securityHeaders) Handle(r *web.Request, next web.Next) *web.Response {
 	if !inside || res == nil {
 		return res
 	}
-	res.Header.Set("Content-Security-Policy", contentSecurityPolicy)
+	// A file the panel sends keeps its own sandbox policy.
+	if !strings.Contains(res.Header.Get("Content-Security-Policy"), "sandbox") {
+		res.Header.Set("Content-Security-Policy", contentSecurityPolicy)
+	}
 	res.Header.Set("X-Frame-Options", "DENY")
 	res.Header.Set("X-Content-Type-Options", "nosniff")
 	res.Header.Set("Referrer-Policy", "same-origin")

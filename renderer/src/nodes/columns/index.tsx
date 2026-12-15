@@ -5,6 +5,7 @@ import { isKnownColumn, type Column, type Row, type UnknownNode } from "../../sc
 import { BadgeCell } from "./badge-cell";
 import { cellValue, isEmpty, type CellContext } from "./cell-props";
 import { DateCell } from "./date-cell";
+import { ImageColumn } from "./image-column";
 import { MoneyCell } from "./money-cell";
 import { NumberCell } from "./number-cell";
 import { TextCell } from "./text-cell";
@@ -29,6 +30,8 @@ function cellOf(column: Column, row: Row, ctx: CellContext) {
       return <ToggleCell column={column} value={value} row={row} ctx={ctx} />;
     case "date":
       return <DateCell column={column} value={value} row={row} ctx={ctx} />;
+    case "image":
+      return <ImageColumn column={column} value={value} row={row} ctx={ctx} />;
   }
 }
 
@@ -43,7 +46,7 @@ export function toTableColumn(column: Column, ctx: CellContext): TableColumn<Row
     numeric: column.type === "number" || column.type === "money" || undefined,
     mono: (column.type === "text" && column.mono) || undefined,
     align: column.type === "toggle" ? "center" : undefined,
-    cardLabel: column.type === "badge" ? false : undefined,
+    cardLabel: column.type === "badge" || column.type === "image" ? false : undefined,
     sub: description
       ? (row) => {
           const value = cellValue(row, description);
@@ -53,16 +56,26 @@ export function toTableColumn(column: Column, ctx: CellContext): TableColumn<Row
   };
 }
 
-/** Known columns as DataTable columns, and the types this renderer does not know. */
+/** Known columns as DataTable columns, and the types this renderer does not know. An image column placed
+ * first, before a text column, becomes that column's thumbnail (`lead`), as the design system's list puts the
+ * tile beside the name: the name stays the first cell, also on a phone's cards. */
 export function tableColumns(
   columns: ReadonlyArray<Column | UnknownNode>,
   ctx: CellContext,
 ): { columns: TableColumn<Row>[]; unknown: string[] } {
   const known: TableColumn<Row>[] = [];
   const unknown: string[] = [];
-  for (const column of columns) {
-    if (isKnownColumn(column)) known.push(toTableColumn(column, ctx));
-    else unknown.push(String(column.type));
+  const nodes = columns.filter((column): column is Column => {
+    if (isKnownColumn(column)) return true;
+    unknown.push(String(column.type));
+    return false;
+  });
+  const [first, second] = nodes;
+  const thumbnail = first?.type === "image" && second?.type === "text" ? first : undefined;
+  for (const column of thumbnail ? nodes.slice(1) : nodes) {
+    const tableColumn = toTableColumn(column, ctx);
+    if (thumbnail && column === second) tableColumn.lead = (row) => cellOf(thumbnail, row, ctx);
+    known.push(tableColumn);
   }
   return { columns: known, unknown };
 }

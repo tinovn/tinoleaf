@@ -3,12 +3,14 @@
 
 mod badge;
 mod date;
+mod image;
 mod money;
 mod number;
 mod toggle;
 
 pub use badge::BadgeColumn;
 pub use date::DateColumn;
+pub use image::ImageColumn;
 pub use money::MoneyColumn;
 pub use number::NumberColumn;
 pub use toggle::ToggleColumn;

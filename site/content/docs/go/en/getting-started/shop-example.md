@@ -23,7 +23,7 @@ order: 13
 `database/seeders/` populates the exact same Vietnamese bakery dataset as the Rust Shop:
 
 - `6` categories, `60` products, `150` customers (`@example.vn` emails and masked phone numbers), and `300` orders.
-- `shop:demo-users` (`go/examples/shop/commands/demo_users.go`) creates `admin@example.com`, `admin2@example.com` (panel admins), and `user@example.com` (refused by `policies.ViewPanel`), reading their password from `SHOP_ADMIN_PASSWORD` (minimum 12 characters). It runs only when `APP_ENV` is `local` or `testing`.
+- `shop:demo-users` (`go/examples/shop/commands/demo_users.go`) creates `admin@example.com`, `admin2@example.com` (admins of both panels), `kho@example.com` (kitchen staff who open only the Bếp & Kho panel at `/warehouse`, `warehouse/panel.go`), and `user@example.com` (refused by `policies.ViewPanel`), reading their password from `SHOP_ADMIN_PASSWORD` (minimum 12 characters). It runs only when `APP_ENV` is `local` or `testing`.
 
 ```sh
 go run . migrate:fresh --seed

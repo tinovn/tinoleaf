@@ -23,7 +23,7 @@ order: 13
 `database/seeders/` tạo cùng bộ dữ liệu tiếng Việt cố định như bản Shop Rust:
 
 - `6` danh mục, `60` sản phẩm, `150` khách hàng (email `@example.vn`, số điện thoại che giữa) và `300` đơn hàng.
-- Lệnh `shop:demo-users` (`go/examples/shop/commands/demo_users.go`) tạo `admin@example.com`, `admin2@example.com` (vào được panel) và `user@example.com` (bị `policies.ViewPanel` từ chối), đọc mật khẩu từ `SHOP_ADMIN_PASSWORD` (tối thiểu 12 ký tự). Lệnh chỉ chạy khi `APP_ENV` là `local` hoặc `testing`.
+- Lệnh `shop:demo-users` (`go/examples/shop/commands/demo_users.go`) tạo `admin@example.com`, `admin2@example.com` (vào được cả hai panel), `kho@example.com` (chỉ vào panel Bếp & Kho `/warehouse` của `warehouse/panel.go`) và `user@example.com` (bị `policies.ViewPanel` từ chối), đọc mật khẩu từ `SHOP_ADMIN_PASSWORD` (tối thiểu 12 ký tự). Lệnh chỉ chạy khi `APP_ENV` là `local` hoặc `testing`.
 
 ```sh
 go run . migrate:fresh --seed

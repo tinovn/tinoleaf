@@ -39,6 +39,7 @@ impl Resource for ProductResource {
     // docs:start product-table
     fn table(table: Table<Product>) -> Table<Product> {
         table
+            .column(ImageColumn::make(Product::image_path).label("Ảnh"))
             .column(
                 TextColumn::make(Product::name)
                     .label("Sản phẩm")
@@ -79,6 +80,7 @@ impl Resource for ProductResource {
                     .false_label("Đang ẩn"),
             )
             .default_sort(Product::name, SortDirection::Asc)
+            .action(ViewAction)
             .action(EditAction)
             .action(DeleteAction)
             .action(RestoreAction)
@@ -128,6 +130,14 @@ impl Resource for ProductResource {
                                     .hint("Giá gạch ngang, để trống nếu không giảm giá."),
                             )
                             .field(NumberInput::make(Product::stock).label("Tồn kho").min(0).suffix("cái")),
+                    )
+                    .field(
+                        FileUpload::make(Product::image_path)
+                            .label("Ảnh sản phẩm")
+                            .image()
+                            .directory("products")
+                            .max_kb(1024)
+                            .column_span_full(),
                     ),
             ),
             Tab::make("mo-ta", "Mô tả & Tuỳ chọn")
@@ -174,6 +184,46 @@ impl Resource for ProductResource {
         ])
     }
     // docs:end
+
+    fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
+        infolist
+            .columns(2)
+            .section(
+                InfolistSection::make("Thông tin sản phẩm")
+                    .columns(2)
+                    .entry(
+                        ImageEntry::make(Product::image_path)
+                            .label("Ảnh sản phẩm")
+                            .column_span_full(),
+                    )
+                    .entry(TextEntry::make(Product::name).label("Tên"))
+                    .entry(TextEntry::make(Product::sku).label("SKU").mono().copyable())
+                    .entry(
+                        TextEntry::make(Product::category_id)
+                            .label("Danh mục")
+                            .relationship(Category::name),
+                    )
+                    .entry(
+                        TextEntry::make(Product::description)
+                            .label("Mô tả")
+                            .placeholder("Chưa có mô tả")
+                            .column_span_full(),
+                    ),
+            )
+            .section(
+                InfolistSection::make("Giá & hiển thị")
+                    .aside()
+                    .entry(MoneyEntry::make(Product::price).label("Giá bán"))
+                    .entry(MoneyEntry::make(Product::compare_price).label("Giá so sánh"))
+                    .entry(NumberEntry::make(Product::stock).label("Tồn kho").suffix("cái"))
+                    .entry(
+                        BooleanEntry::make(Product::is_visible)
+                            .label("Trên cửa hàng")
+                            .true_label("Đang hiện")
+                            .false_label("Đang ẩn"),
+                    ),
+            )
+    }
 
     fn globally_searchable_columns() -> &'static [Column<Product, String>] {
         &[Product::name, Product::sku]
@@ -287,6 +337,8 @@ pub struct ProductCreateInput {
     pub compare_price: Option<i64>,
     pub stock: Sometimes<i32>,
     pub is_visible: Sometimes<bool>,
+    #[validate(max_length(512))]
+    pub image_path: Option<String>,
     #[validate(max_length(10_000))]
     pub description: Option<String>,
     #[fill(skip)]
@@ -322,6 +374,8 @@ pub struct ProductUpdateInput {
     pub compare_price: Sometimes<Option<i64>>,
     pub stock: Sometimes<i32>,
     pub is_visible: Sometimes<bool>,
+    #[validate(max_length(512))]
+    pub image_path: Sometimes<Option<String>>,
     #[validate(max_length(10_000))]
     pub description: Sometimes<Option<String>>,
     #[fill(skip)]

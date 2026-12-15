@@ -42,38 +42,59 @@ type Package struct {
 
 // AnyPanel is a panel for any user type, as New takes it. Only *Panel implements it.
 type AnyPanel interface {
+	panelID() string
 	panelPath() string
-	register(app *laravel.Registrar) error
+	register(app *laravel.Registrar, all []AnyPanel) error
 }
 
 // New returns the Tinoleaf package serving panels. With no panel it serves only the renderer bundle, so an
-// application can install Tinoleaf before declaring its first panel.
+// application can install Tinoleaf before declaring its first panel. Several panels may share one user
+// type, each with its own path and Access:
+//
+//	tinoleaf.New(admin.Panel(), warehouse.Panel())
 func New(panels ...AnyPanel) *Package {
 	return &Package{panels: panels}
 }
 
 // Register installs the package: it checks every panel (a mistake stops the application with a message
 // saying how to fix it), serves the renderer bundle under /vendor/tinoleaf/ and each panel under its
-// path. The framework may call it more than once; each call starts from the declarations again.
+// path. Two panels may not share an id or a path, and one panel's path may not be inside another's (such
+// as /admin and /admin/stock). The framework may call it more than once; each call starts from the
+// declarations again.
 func (p *Package) Register(app *laravel.Registrar) error {
 	files := Assets()
 	if err := checkRendererSchema(files); err != nil {
 		return err
 	}
-	paths := map[string]bool{}
-	for _, panel := range p.panels {
-		if paths[panel.panelPath()] {
-			return fmt.Errorf("Tinoleaf: two panels use the path `%s`.", panel.panelPath())
+	for i, panel := range p.panels {
+		for _, other := range p.panels[:i] {
+			if panel.panelPath() == other.panelPath() {
+				return fmt.Errorf("Tinoleaf: two panels use the path `%s`.", panel.panelPath())
+			}
+			if panel.panelID() == other.panelID() {
+				return fmt.Errorf("Tinoleaf: two panels use the id `%s`; give each panel its own id.", panel.panelID())
+			}
+			if inside(panel.panelPath(), other.panelPath()) || inside(other.panelPath(), panel.panelPath()) {
+				return fmt.Errorf("Tinoleaf: the panels at `%s` and `%s` are nested; put panels side by side, such as `/admin` and `/warehouse`.", other.panelPath(), panel.panelPath())
+			}
 		}
-		paths[panel.panelPath()] = true
-		if err := panel.register(app); err != nil {
+	}
+	for _, panel := range p.panels {
+		if err := panel.register(app, p.panels); err != nil {
 			return err
 		}
 	}
 	app.Assets(AssetNamespace, files)
 	// The commands are there before any panel exists: tinoleaf:install writes the first one.
-	app.Commands(&commands.Install{}, &commands.MakeResource{})
+	app.Commands(&commands.Install{}, &commands.MakeResource{}, &pruneUploads{})
 	return nil
+}
+
+// inside reports whether path is below parent, segment by segment: /admin/stock is inside /admin,
+// /administration is not.
+func inside(path, parent string) bool {
+	rest, ok := strings.CutPrefix(path, parent)
+	return ok && strings.HasPrefix(rest, "/")
 }
 
 // checkRendererSchema stops the application when the embedded renderer reads another schema version.

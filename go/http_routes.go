@@ -13,11 +13,12 @@ import (
 
 // register checks the panel and installs its middleware and routes. Every call starts from the
 // declarations again, so the framework may call it more than once.
-func (p *Panel[U]) register(app *laravel.Registrar) error {
+func (p *Panel[U]) register(app *laravel.Registrar, all []AnyPanel) error {
 	resources, err := p.check()
 	if err != nil {
 		return err
 	}
+	p.all = all
 	// Sign-in counters live in the cache: a store that keeps nothing would let every attempt through.
 	switch store := app.Config().Cache.Store; store {
 	case "discard":
@@ -57,6 +58,12 @@ func (p *Panel[U]) register(app *laravel.Registrar) error {
 						data.Get("/_export/{resource}", p.exportCSV).Name(name + "export")
 						data.Get("/_import/{resource}/template", p.importTemplate).Name(name + "import.template")
 						data.Post("/_import/{resource}", p.importCSV).Name(name + "import")
+						data.Post("/_uploads/{resource}/{field}", p.stageUpload).Name(name + "uploads.store")
+						data.Get("/_uploads/{id}", p.showStaged).Name(name + "uploads.show")
+						data.Get("/_files/{resource}/{key}/{field}", p.showFile).Name(name + "files.show")
+						data.Get("/_notifications", p.notificationsList).Name(name + "notifications")
+						data.Post("/_notifications/read-all", p.notificationsReadAll).Name(name + "notifications.read-all")
+						data.Post("/_notifications/{id}/read", p.notificationRead).Name(name + "notifications.read")
 						// On a child's route the child's key is {key}, as on its own _records route, so an Ignore(key)
 						// rule of the child's input leaves the child itself out.
 						relations := "/_relations/{resource}/{parent}/{relation}"

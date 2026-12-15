@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá",
+      "logo_url": "/images/logo.svg",
+      "color": "#1a40a0"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Bán hàng",
+      "items": [
+        {
+          "label": "Đơn hàng",
+          "page": "orders",
+          "icon": "clipboard",
+          "badge": 38
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "dashboard",
+    "title": "Tổng quan",
+    "can": {
+      "create": false,
+      "update": false,
+      "delete": false
+    }
+  },
+  "widgets": [
+    {
+      "type": "stats",
+      "id": "tong-quan"
+    }
+  ],
+  "panels": [
+    {
+      "id": "admin",
+      "name": "Tiệm bánh Lá",
+      "path": "/admin",
+      "current": true
+    },
+    {
+      "id": "warehouse",
+      "name": "Bếp & Kho",
+      "path": "/warehouse"
+    }
+  ]
+}

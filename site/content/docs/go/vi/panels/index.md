@@ -2,7 +2,7 @@
 title: Panel
 navTitle: Tổng quan
 sectionTitle: Panel
-description: Cấu hình đường dẫn URL, tên thương hiệu, logo cùng nguồn, ngôn ngữ, múi giờ, nhóm menu, resource và widget cho Panel Go.
+description: Cấu hình đường dẫn URL, tên thương hiệu, màu thương hiệu, logo cùng nguồn, ngôn ngữ, múi giờ, nhóm menu, resource và widget cho Panel Go.
 order: 80
 ---
 
@@ -14,11 +14,12 @@ Một `*tinoleaf.Panel[U]` định nghĩa một khu quản trị hoàn chỉnh g
 
 | Phương thức | Mặc định | Công dụng |
 | --- | --- | --- |
-| `NewPanel[U](id)` | — | Khởi tạo panel với mã `id` tại `/{id}` |
+| `NewPanel[U](id)` | — | Khởi tạo panel với mã `id` tại `/{id}` (một ứng dụng có thể đăng ký nhiều panel cùng hoặc khác struct người dùng `U`) |
 | `.Path("/admin")` | `"/" + id` | Tiền tố URL phục vụ trang khung HTML và toàn bộ endpoint JSON |
 | `.AssetPrefix("/go")` | `""` | Tiền tố tuỳ chọn ghép vào URL `/vendor/tinoleaf/` trong khung HTML khi đứng sau reverse proxy |
 | `.Brand("Shop")` | `id` | Tên thương hiệu ở đầu thanh bên, trang đăng nhập và thẻ `<title>` trình duyệt |
-| `.Logo("/logo.svg")` | `""` (lá Tinoleaf) | Đường dẫn ảnh logo riêng; **bắt buộc cùng nguồn** (`img-src 'self' data:`) |
+| `.Logo("/logo.svg")` | `""` (lá Tinoleaf) | Đường dẫn ảnh logo riêng (cùng nguồn); thay lá Tinoleaf ở thanh bên, đầu thẻ đăng nhập và khối minh hoạ trang đăng nhập |
+| `.BrandColor("#1a40a0")` | `""` (xanh Tino) | Màu thương hiệu dạng `#rrggbb` cho nút chính, mục menu đang chọn và chữ thương hiệu, tự tính đạt tương phản WCAG AA trên nền sáng và tối |
 | `.Locale(tinoleaf.Vi)` | `tinoleaf.Vi` | Ngôn ngữ mặc định cho giao diện và thông báo máy chủ (`tinoleaf.Vi` hoặc `tinoleaf.En`) |
 | `.Timezone("...")` | `"Asia/Ho_Chi_Minh"` | Múi giờ IANA hiển thị ngày giờ và truyền vào `WidgetContext.Timezone` |
 | `.Access(ability)` | Bắt buộc | Hàm `auth.Ability[U]` quyết định ai được phép vào panel |
@@ -27,6 +28,24 @@ Một `*tinoleaf.Panel[U]` định nghĩa một khu quản trị hoàn chỉnh g
 | `.Resource(r)` | — | Đăng ký một `*Resource[M, U]` theo thứ tự xuất hiện trên menu |
 | `.Widget(w)` | — | Thêm `*StatsWidget[U]`, `*ChartWidget[U]` hoặc `*TableWidget[M, U]` lên trang tổng quan |
 | `.GlobalSearchPlaceholder("...")` | Mặc định theo ngôn ngữ | Chữ gợi ý hiển thị trong ô tìm kiếm toàn panel (`⌘K`) trên `Topbar` |
+
+## Màu thương hiệu và logo {#mau-thuong-hieu-va-logo}
+
+Mỗi panel có thể mang màu thương hiệu và ảnh logo riêng mà không cần chỉnh CSS hay dựng lại gói giao diện:
+
+```go check="NewPanel,Brand,BrandColor,Logo,Access"
+panel := tinoleaf.NewPanel[models.User]("warehouse").
+	Brand("Bếp & Kho").
+	BrandColor("#1a40a0").
+	Logo("/images/warehouse-logo.svg").
+	Access(policies.ViewWarehousePanel)
+```
+
+- **Màu thương hiệu (`.BrandColor("#rrggbb")`):** `tinoleaf.New` kiểm tra định dạng `#` kèm 6 chữ số thập lục phân ngay khi `laravel.New` khởi động. Khi bỏ trống, panel giữ nguyên bảng màu xanh Tino mặc định. Khi đặt màu, bộ hiển thị áp biến CSS trực tiếp qua CSSOM trên phần tử gốc (tương thích CSP, không chèn thẻ `<style>`) và bảo đảm chuẩn tương phản **WCAG 2.1 AA (≥ 4,5:1)** ở cả giao diện sáng lẫn tối:
+  - Nền nút chính và mục menu đang chọn (`--color-brand-fill`, `--color-nav-cur-bg`) luôn đi với chữ trắng (`--color-on-brand`); nếu màu gốc chưa đạt 4,5:1 với chữ trắng, bộ hiển thị tự làm tối tới khi đạt, còn màu đã đạt thì giữ nguyên; `--color-brand-fill-hover` luôn tối hơn nền nghỉ.
+  - Chữ và biểu tượng màu thương hiệu (`--color-brand-ink`) tự chỉnh để đạt ≥ 4,5:1 trên nền sáng (`#ffffff`) và tự làm sáng để đạt ≥ 4,5:1 trên nền tối (`#111815`), tự tính lại khi người dùng chuyển sáng/tối.
+  - `--color-brand` giữ đúng màu gốc cho các chi tiết không chứa chữ (chấm trạng thái, thanh tiến độ); `--color-brand-50/100/200` pha loãng từ màu gốc theo nền sáng/tối.
+- **Logo cùng nguồn (`.Logo(..)`):** ảnh phải nằm cùng nguồn với ứng dụng (chính sách CSP `img-src 'self' data:`; đường dẫn ngoài nguồn hoặc khác giao thức HTTP/HTTPS sẽ bị bỏ qua). Khi hợp lệ, logo xuất hiện ở thanh bên, đầu trang đăng nhập và **thay cho hình lá 3D** ở khối minh hoạ (`AuthHero`) bên cạnh biểu mẫu đăng nhập (logo đặt giữa vùng minh hoạ với cỡ vừa phải, giữ nguyên tiêu đề và mô tả). Không đặt `Logo` thì trang đăng nhập giữ nguyên hình lá mặc định.
 
 ## Thông báo kiểm dữ liệu {#thong-bao-kiem-du-lieu}
 
@@ -37,6 +56,7 @@ Khi panel đặt `.Locale(tinoleaf.Vi)` (mặc định), Tinoleaf tự dịch c�
 - Các đường đăng nhập và đăng xuất (`_login`, `_logout`) dùng bộ thông báo riêng, không đi qua lớp dịch này.
 
 :::cards
+- panels/multiple-panels | Nhiều panel trong một ứng dụng | Đăng ký nhiều panel, phân quyền `Access` theo vai trò, bộ chuyển panel và cờ `--panel`.
 - navigation/global-search | Tìm kiếm toàn panel (⌘K) | Khai báo cột tìm toàn cục trên Resource và tuỳ chỉnh chữ gợi ý trên `Topbar`.
 - panels/boot-checks | Kiểm tra lúc khởi động | Xem toàn bộ quy tắc mà `tinoleaf.New` rà soát khi khởi tạo `laravel.New`.
 - production | Triển khai production | Chạy panel Go dưới đường dẫn con với `AssetPrefix`, `SESSION_PATH` và nginx.

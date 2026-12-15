@@ -53,6 +53,18 @@ pub enum ColumnKind {
     Date {
         format: DateFormat,
     },
+    Image {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rounded: Option<ImageRounded>,
+    },
+}
+
+/// Corner radius of an [`ColumnKind::Image`] thumbnail.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ImageRounded {
+    Md,
+    Full,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

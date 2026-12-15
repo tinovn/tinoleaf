@@ -12,10 +12,13 @@ import type {
   ChartWidgetData,
   CsvImportFailed,
   CsvImportResult,
+  FileItem,
   GlobalSearchResponse,
   InfolistRecord,
   LoginRequest,
   Me,
+  NotificationsListResponse,
+  NotificationsUnreadCount,
   Options,
   Page,
   RecordData,
@@ -50,6 +53,11 @@ export interface OptionsParams {
   record?: string;
   /** Custom action name when loading options for an action dialog field. */
   action?: string;
+}
+
+export interface UploadFileParams {
+  /** Key of the record being edited (sent as `?record=` so the server checks `can_update`); omitted on create. */
+  record?: string;
 }
 
 export interface ExportCsvParams {
@@ -173,8 +181,16 @@ export function createApiClient(options: ApiClientOptions) {
         const detail = typeof body?.message === "string" && body.message.trim() ? body.message.trim() : undefined;
         throw new ApiError("conflict", { status, detail });
       }
-      case 413:
-        throw new ApiError("payload-too-large", { status });
+      case 413: {
+        const body = await json<{ message?: unknown }>(res).catch(() => undefined);
+        const detail = typeof body?.message === "string" && body.message.trim() ? body.message.trim() : undefined;
+        throw new ApiError("payload-too-large", { status, detail });
+      }
+      case 415: {
+        const body = await json<{ message?: unknown }>(res).catch(() => undefined);
+        const detail = typeof body?.message === "string" && body.message.trim() ? body.message.trim() : undefined;
+        throw new ApiError("unsupported-media-type", { status, detail });
+      }
       case 422: {
         const body = await json<Partial<ValidationError> & Partial<CsvImportFailed>>(res);
         if (Array.isArray(body?.row_errors) && body.row_errors.length > 0) {
@@ -323,6 +339,22 @@ export function createApiClient(options: ApiClientOptions) {
       return request<CsvImportResult>("POST", `_import/${segment(resource)}`, { body: form });
     },
 
+    uploadFile(
+      resource: string,
+      field: string,
+      file: File,
+      params: UploadFileParams = {},
+      signal?: AbortSignal,
+    ): Promise<FileItem> {
+      const form = new FormData();
+      form.append("file", file);
+      const suffix = params.record ? `?record=${encodeURIComponent(params.record)}` : "";
+      return request<FileItem>("POST", `_uploads/${segment(resource)}/${segment(field)}${suffix}`, {
+        body: form,
+        signal,
+      });
+    },
+
     options(resource: string, field: string, params: OptionsParams = {}, signal?: AbortSignal): Promise<Options> {
       const query = new URLSearchParams();
       const q = params.q?.trim();
@@ -414,6 +446,17 @@ export function createApiClient(options: ApiClientOptions) {
       const query = new URLSearchParams({ q: q.trim() });
       return request<GlobalSearchResponse>("GET", "_search", { query, signal });
     },
+
+    listNotifications(unreadOnly = false, signal?: AbortSignal): Promise<NotificationsListResponse> {
+      const query = new URLSearchParams({ unread_only: unreadOnly ? "true" : "false" });
+      return request<NotificationsListResponse>("GET", "_notifications", { query, signal });
+    },
+
+    markNotificationRead: (id: string) =>
+      request<NotificationsUnreadCount>("POST", `_notifications/${segment(id)}/read`, { body: {} }),
+
+    markAllNotificationsRead: () =>
+      request<NotificationsUnreadCount>("POST", "_notifications/read-all", { body: {} }),
 
     login: (body: LoginRequest) => request<void>("POST", "_login", { body, guest: true }),
 

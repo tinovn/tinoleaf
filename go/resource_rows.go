@@ -214,8 +214,22 @@ func (c *compiledResource[M, U]) project(ctx context.Context, p *Panel[U], user 
 				return nil, err
 			}
 		}
+		_, image := col.node.(schema.ImageColumn)
 		for i := range records {
 			v := reflect.ValueOf(&records[i]).Elem()
+			if image {
+				// An image cell holds the first stored path; the thumbnail comes through _files.
+				paths := storedPaths(fieldValue(v.FieldByIndex(col.source.Index)))
+				rows[i].Values[col.name] = schema.Null()
+				if len(paths) > 0 {
+					rows[i].Values[col.name] = schema.String(paths[0])
+					if rows[i].Media == nil {
+						rows[i].Media = map[string]string{}
+					}
+					rows[i].Media[col.name] = fileURL(p.path, c.m.slug, rows[i].Key, col.name, 0)
+				}
+				continue
+			}
 			value := cell(v.FieldByIndex(col.source.Index))
 			if col.relation != nil {
 				title, ok := titles[scalarText(value)]

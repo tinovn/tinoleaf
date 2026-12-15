@@ -17,6 +17,7 @@ type Product struct {
 	ComparePrice *int64            `json:"compare_price"`
 	Stock        int32             `json:"stock" db:",default"`
 	IsVisible    bool              `json:"is_visible"`
+	ImagePath    *string           `json:"image_path"`
 	Description  *string           `json:"description"`
 	Options      db.JSON[[]string] `json:"options" db:",default"`
 	Allergens    db.JSON[[]string] `json:"allergens" db:",default"`

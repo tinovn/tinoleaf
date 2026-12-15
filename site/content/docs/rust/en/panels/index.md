@@ -2,7 +2,7 @@
 title: Panels
 navTitle: Overview
 sectionTitle: Panels
-description: Configure an admin panel's URL path, branding, same-origin logo, locale, time zone, navigation groups, resources, and widgets in Rust.
+description: Configure an admin panel's URL path, branding, brand colour, same-origin logo, locale, time zone, navigation groups, resources, and widgets in Rust.
 order: 80
 ---
 
@@ -14,11 +14,12 @@ A `Panel<U>` defines one complete admin area mounted at a URL prefix (such as `/
 
 | Method | Default | Purpose |
 | --- | --- | --- |
-| `Panel::make(id)` | — | Creates a panel with slug `id` at `/{id}` (`0.1.0` supports one panel per user type `U`) |
+| `Panel::make(id)` | — | Creates a panel with slug `id` at `/{id}` (an application can register multiple panels sharing or differing in user type `U`) |
 | `.path("/admin")` | `"/{id}"` | URL prefix where the HTML shell and JSON endpoints are mounted |
 | `.asset_prefix("/rust")` | `""` | Optional subpath prepended to `/vendor/tinoleaf/` URLs in the HTML shell behind a stripping reverse proxy |
 | `.brand("Shop")` | `id` | Brand name shown in the sidebar header, sign-in card, and browser `<title>` |
-| `.logo_url("/logo.svg")` | None (Tinoleaf leaf) | Custom logo image URL; **must** come from the same origin because the panel's CSP allows `img-src 'self' data:` only |
+| `.logo_url("/logo.svg")` | None (Tinoleaf leaf) | Custom same-origin logo image URL; replaces the Tinoleaf leaf in the sidebar, sign-in header, and sign-in hero illustration |
+| `.brand_color("#1a40a0")` | None (Tino green) | Brand colour as `#rrggbb` for primary actions, active navigation item, and brand text, automatically adjusted for WCAG AA contrast in light and dark themes |
 | `.locale(Locale::Vi)` | `Locale::Vi` | Default UI and server validation language (`Locale::Vi` or `Locale::En`) |
 | `.timezone("...")` | `"Asia/Ho_Chi_Minh"` | IANA time zone used for displayed dates and passed to `WidgetContext.timezone` |
 | `.access(fn)` | Required | `fn(&U) -> bool` deciding who may enter the panel (`view_panel`) |
@@ -27,6 +28,24 @@ A `Panel<U>` defines one complete admin area mounted at a URL prefix (such as `/
 | `.resource::<R>()` | — | Registers a `Resource<User = U>` in menu order |
 | `.widget(..)` | — | Appends a `StatsWidget<U>`, `ChartWidget<U>`, or `TableWidget<R>` to the dashboard |
 | `.global_search_placeholder("...")` | Locale default | Custom placeholder shown inside the Topbar global search bar (`⌘K`) |
+
+## Brand colour and logo {#brand-colour-and-logo}
+
+Each panel can carry its own brand colour and logo image without editing CSS or rebuilding the embedded bundle:
+
+```rust check="Panel,make,brand,brand_color,logo_url,access"
+Panel::make("warehouse")
+    .brand("Kitchen & Warehouse")
+    .brand_color("#1a40a0")
+    .logo_url("/images/warehouse-logo.svg")
+    .access(WarehousePolicy::view_panel)
+```
+
+- **Brand colour (`.brand_color("#rrggbb")`):** `Panel::check` validates the `#` plus six hex digits format at boot. Leaving it unset keeps the default Tino green tokens untouched. When set, the renderer writes the derived CSS variables via CSSOM on the root element (CSP-safe, no `<style>` tags) and enforces **WCAG 2.1 AA contrast (≥ 4.5:1)** in both light and dark modes:
+  - Primary button fills and the active sidebar item (`--color-brand-fill`, `--color-nav-cur-bg`) always pair with white text (`--color-on-brand`); colours below 4.5:1 against white are darkened until they pass, while colours that already pass stay exact; `--color-brand-fill-hover` is always darker than `--color-brand-fill`.
+  - Brand-coloured text and icons (`--color-brand-ink`) meet ≥ 4.5:1 on the light panel surface (`#ffffff`) and are lightened to meet ≥ 4.5:1 on the dark panel surface (`#111815`), recomputing automatically when switching themes.
+  - `--color-brand` keeps the exact base colour for non-text accents (dots, progress bars); `--color-brand-50/100/200` derive light tints in light mode and translucent tints in dark mode.
+- **Same-origin logo (`.logo_url(..)`):** the image must be served from the same origin (`img-src 'self' data:` in CSP; off-origin or non-HTTP(S) URLs are ignored). When valid, the logo appears in the sidebar, the sign-in header, and **replaces the 3D leaf illustration** in the sign-in hero panel (`AuthHero`) — centered at a moderate size while preserving the hero title and description. Without `logo_url`, the default leaf illustration remains.
 
 ## Validation messages {#validation-messages}
 
@@ -37,6 +56,7 @@ When a panel uses `.locale(Locale::Vi)` (the default), Tinoleaf translates defau
 - Sign-in and sign-out routes (`_login`, `_logout`) keep their own messages and are not rewritten.
 
 :::cards
+- panels/multiple-panels | Multiple panels in one application | Register several panels, scope per-panel `access`, use the panel switcher, and scaffold with `--panel`.
 - navigation/global-search | Global search (⌘K) | Declare globally searchable columns on resources and customize the Topbar placeholder.
 - panels/boot-checks | Boot checks | See every startup validation `Panel::check` runs before serving requests.
 - production | Production | Run a panel under a subpath with `asset_prefix`, `SESSION_PATH`, and nginx.

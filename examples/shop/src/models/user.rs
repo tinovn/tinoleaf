@@ -14,6 +14,9 @@ pub struct User {
     pub password: PasswordHash,
     #[default]
     pub is_admin: bool,
+    /// Nhân viên bếp và kho: chỉ vào panel `/warehouse`.
+    #[default]
+    pub is_warehouse: bool,
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
     pub created_at: Timestamp,

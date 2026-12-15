@@ -23,7 +23,7 @@ Panel của Shop chia bốn resource vào hai nhóm menu tiếng Việt và gắ
 Seeder của Shop tạo bộ dữ liệu tiếng Việt cố định (không ngẫu nhiên) dưới 1 giây trên SQLite:
 
 - `6` danh mục, `60` sản phẩm bánh, `150` khách hàng (email `@example.vn`, số điện thoại che giữa) và `300` đơn hàng (đơn mới nhất `10482` đặt trước thời điểm chạy seeder 34 phút).
-- Lệnh `shop:demo-users` (`examples/shop/src/console/demo_users.rs`) tạo `admin@example.com`, `admin2@example.com` (vào được panel) và `user@example.com` (bị `AdminPolicy` từ chối), đọc mật khẩu từ biến môi trường `SHOP_ADMIN_PASSWORD` (ít nhất 12 ký tự). Lệnh chỉ chạy khi `APP_ENV` là `local` hoặc `testing`.
+- Lệnh `shop:demo-users` (`examples/shop/src/console/demo_users.rs`) tạo `admin@example.com`, `admin2@example.com` (vào được cả hai panel), `kho@example.com` (chỉ vào panel Bếp & Kho `/warehouse` của `src/warehouse/mod.rs`) và `user@example.com` (bị `AdminPolicy` từ chối), đọc mật khẩu từ biến môi trường `SHOP_ADMIN_PASSWORD` (ít nhất 12 ký tự). Lệnh chỉ chạy khi `APP_ENV` là `local` hoặc `testing`.
 
 ```sh
 cargo run -p shop -- migrate:fresh --seed

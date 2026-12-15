@@ -20,7 +20,8 @@ use crate::column::Relation;
 use crate::field::FieldSpec;
 use crate::form::{Form, FormSpec};
 use crate::http::relations::{self, RelationOp, RelationReply};
-use crate::http::{actions, csv, options, records, rows, search, trash};
+use crate::http::support::fields_and_key;
+use crate::http::{actions, csv, options, records, rows, search, trash, uploads};
 use crate::infolist::{Infolist, InfolistSpec};
 use crate::panel::Panel;
 use crate::relation_manager::{RelationCheckInfo, RelationManager};
@@ -176,19 +177,31 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
         user: &'a U,
         key: &'a str,
     ) -> BoxFuture<'a, laravel::Result<InfolistRecord>>;
+    /// `user_id` is the user's id as text, which staged uploads are checked against.
     fn store<'a>(
         &'a self,
         panel: &'a Panel<U>,
         user: &'a U,
-        request: &'a Request,
+        user_id: &'a str,
+        request: &'a mut Request,
     ) -> BoxFuture<'a, laravel::Result<Saved>>;
     fn update<'a>(
         &'a self,
         panel: &'a Panel<U>,
         user: &'a U,
+        user_id: &'a str,
         key: &'a str,
-        request: &'a Request,
+        request: &'a mut Request,
     ) -> BoxFuture<'a, laravel::Result<Saved>>;
+    /// Whether the user may update the record `key` (`404` when it is outside `query(user)`).
+    fn can_update_key<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, laravel::Result<bool>>;
+    /// The paths that the `FileUpload` field `field` holds on a record the user may view.
+    fn stored_files<'a>(
+        &'a self,
+        user: &'a U,
+        key: &'a str,
+        field: &'a str,
+    ) -> BoxFuture<'a, laravel::Result<Vec<String>>>;
     fn destroy<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, laravel::Result<()>>;
     fn bulk_delete<'a>(
         &'a self,
@@ -434,19 +447,41 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         &'a self,
         panel: &'a Panel<R::User>,
         user: &'a R::User,
-        request: &'a Request,
+        user_id: &'a str,
+        request: &'a mut Request,
     ) -> BoxFuture<'a, laravel::Result<Saved>> {
-        Box::pin(records::store::<R>(panel, user, request))
+        Box::pin(records::store::<R>(panel, user, user_id, request))
     }
 
     fn update<'a>(
         &'a self,
         panel: &'a Panel<R::User>,
         user: &'a R::User,
+        user_id: &'a str,
         key: &'a str,
-        request: &'a Request,
+        request: &'a mut Request,
     ) -> BoxFuture<'a, laravel::Result<Saved>> {
-        Box::pin(records::update::<R>(panel, user, key, request))
+        Box::pin(records::update::<R>(panel, user, user_id, key, request))
+    }
+
+    fn can_update_key<'a>(&'a self, user: &'a R::User, key: &'a str) -> BoxFuture<'a, laravel::Result<bool>> {
+        Box::pin(async move {
+            let model = records::find::<R>(user, key).await?;
+            Ok(R::can_update(user, &model))
+        })
+    }
+
+    fn stored_files<'a>(
+        &'a self,
+        user: &'a R::User,
+        key: &'a str,
+        field: &'a str,
+    ) -> BoxFuture<'a, laravel::Result<Vec<String>>> {
+        Box::pin(async move {
+            let (model, _) = records::viewable::<R>(user, key).await?;
+            let (fields, _) = fields_and_key(&model, <R::Model as Model>::META.key.name())?;
+            Ok(uploads::stored_paths(fields.get(field)))
+        })
     }
 
     fn destroy<'a>(&'a self, user: &'a R::User, key: &'a str) -> BoxFuture<'a, laravel::Result<()>> {

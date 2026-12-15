@@ -66,6 +66,12 @@ func unmarshalEntry(raw jsontext.Value, opts json.Options) (Entry, error) {
 			return nil, err
 		}
 		return v, nil
+	case "image":
+		var v ImageEntry
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
 	default:
 		return nil, fmt.Errorf("schema: unknown entry type %q", typ)
 	}
@@ -214,6 +220,28 @@ func (e DateEntry) MarshalJSONTo(enc *jsontext.Encoder) error {
 func (e *DateEntry) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	type alias DateEntry
 	return unmarshalTagged(dec, "date", (*alias)(e))
+}
+
+// ImageEntry displays a read-only image or image grid on a record view page.
+type ImageEntry struct {
+	Name     string    `json:"name"`
+	Label    string    `json:"label"`
+	Multiple bool      `json:"multiple,omitzero"`
+	Span     EntrySpan `json:"span,omitempty"`
+}
+
+func (ImageEntry) isEntry() {}
+
+// MarshalJSONTo encodes ImageEntry with "type": "image".
+func (e ImageEntry) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias ImageEntry
+	return marshalTagged(enc, "image", alias(e))
+}
+
+// UnmarshalJSONFrom decodes ImageEntry and checks that "type" is "image".
+func (e *ImageEntry) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias ImageEntry
+	return unmarshalTagged(dec, "image", (*alias)(e))
 }
 
 // InfolistSection groups related read-only entries on a view page, optionally in the narrow side column.

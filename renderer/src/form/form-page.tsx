@@ -175,6 +175,7 @@ function isFullField(field: Field | UnknownNode): boolean {
     field.type === "toggle" ||
     field.type === "checkbox_list" ||
     field.type === "tags" ||
+    field.type === "file_upload" ||
     (field.type === "radio" && Boolean(field.cards)) ||
     (field.type === "text" && field.input === "url")
   );
@@ -312,14 +313,25 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
 
   const [initial] = useState(() => initialValues(fields, record));
   const state = useFormState(fields, initial, locale, focusField, Boolean(record));
+  const [pendingFields, setPendingFields] = useState<ReadonlySet<string>>(() => new Set());
+  const handlePendingChange = useCallback((name: string, pending: boolean) => {
+    setPendingFields((prev) => {
+      if (pending === prev.has(name)) return prev;
+      const next = new Set(prev);
+      if (pending) next.add(name);
+      else next.delete(name);
+      return next;
+    });
+  }, []);
+  const hasPendingUploads = pendingFields.size > 0;
   // Unsaved input keeps the page on a 401 (the banner then says to sign in again in another tab). It stays unsaved
   // while a save is on its way, until the server took it.
   useEffect(() => {
-    if (!state.dirty) {
+    if (!state.dirty && !hasPendingUploads) {
       return;
     }
     return api.holdPage();
-  }, [api, state.dirty]);
+  }, [api, state.dirty, hasPendingUploads]);
 
   const ctx: FieldContext = {
     locale,
@@ -329,11 +341,14 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
     recordKey: record?.key,
     labels: record?.labels ?? {},
     multiLabels: record?.multi_labels ?? {},
+    files: record?.files,
+    onPendingChange: handlePendingChange,
   };
 
   const listHref = pageHref(path, resource.slug);
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (hasPendingUploads) return;
     if (record) {
       const saved = await state.submit((input) => api.update(resource.slug, record.key, input));
       if (!saved) return;
@@ -423,9 +438,9 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
   const banner = state.banner ? bannerText(state.banner, t) : null;
 
   const saveBar = (
-    <SaveBar note={state.dirty ? t.formUnsaved : undefined}>
+    <SaveBar note={hasPendingUploads ? t.uploadWaitingSave : state.dirty ? t.formUnsaved : undefined}>
       {record ? (
-        <Button kind="secondary" disabled={!state.dirty || state.submitting} onClick={state.reset}>
+        <Button kind="secondary" disabled={!state.dirty || state.submitting || hasPendingUploads} onClick={state.reset}>
           {t.formCancel}
         </Button>
       ) : (
@@ -435,7 +450,8 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
       )}
       <Button
         type="submit"
-        disabled={state.submitting}
+        disabled={state.submitting || hasPendingUploads}
+        title={hasPendingUploads ? t.uploadWaitingSave : undefined}
         icon={<Check aria-hidden="true" className="size-[18px]" strokeWidth={2.2} />}
       >
         {record ? t.formSave : t.formCreate(resource.singular_label)}

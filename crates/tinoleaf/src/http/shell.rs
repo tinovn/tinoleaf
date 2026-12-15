@@ -1,7 +1,7 @@
 use laravel::auth::Authenticatable;
-use laravel::container::Inject;
 use laravel::http::Request;
 use laravel::view::Html;
+use std::sync::Arc;
 
 use crate::panel::Panel;
 use crate::schema::{Boot, Locale};
@@ -9,7 +9,7 @@ use crate::schema::{Boot, Locale};
 /// `GET {path}` and `GET {path}/…`: the HTML page the renderer starts from. No inline script or style,
 /// so it runs under the panel's CSP; `data-boot` carries what the login page needs. Paths whose first
 /// segment starts with `_` belong to the JSON API and answer 404 here.
-pub(crate) async fn show<U: Authenticatable>(panel: Inject<Panel<U>>, request: Request) -> laravel::Result<Html> {
+pub(crate) async fn show<U: Authenticatable>(panel: Arc<Panel<U>>, request: Request) -> laravel::Result<Html> {
     let rest = request.path().strip_prefix(panel.path.as_str()).unwrap_or_default();
     if rest.trim_start_matches('/').starts_with('_') {
         return Err(laravel::abort_with(404, "Not Found"));

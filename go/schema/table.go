@@ -66,6 +66,12 @@ func unmarshalColumn(raw jsontext.Value, opts json.Options) (Column, error) {
 			return nil, err
 		}
 		return v, nil
+	case "image":
+		var v ImageColumn
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
 	default:
 		return nil, fmt.Errorf("schema: unknown column type %q", typ)
 	}
@@ -233,6 +239,40 @@ func (c DateColumn) MarshalJSONTo(enc *jsontext.Encoder) error {
 func (c *DateColumn) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	type alias DateColumn
 	return unmarshalTagged(dec, "date", (*alias)(c))
+}
+
+// ImageRounded selects the corner radius of an ImageColumn thumbnail.
+type ImageRounded string
+
+const (
+	// ImageRoundedMd renders a rounded-square thumbnail.
+	ImageRoundedMd ImageRounded = "md"
+	// ImageRoundedFull renders a circular thumbnail.
+	ImageRoundedFull ImageRounded = "full"
+)
+
+// ImageColumn displays a thumbnail image loaded from Row.Media.
+type ImageColumn struct {
+	Name       string       `json:"name"`
+	Label      string       `json:"label"`
+	Sortable   bool         `json:"sortable,omitzero"`
+	Searchable bool         `json:"searchable,omitzero"`
+	HideBelow  Breakpoint   `json:"hide_below,omitempty"`
+	Rounded    ImageRounded `json:"rounded,omitempty"`
+}
+
+func (ImageColumn) isColumn() {}
+
+// MarshalJSONTo encodes ImageColumn with "type": "image".
+func (c ImageColumn) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias ImageColumn
+	return marshalTagged(enc, "image", alias(c))
+}
+
+// UnmarshalJSONFrom decodes ImageColumn and checks that "type" is "image".
+func (c *ImageColumn) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias ImageColumn
+	return unmarshalTagged(dec, "image", (*alias)(c))
 }
 
 // Filter is a table filter node discriminated by its JSON "type" field.

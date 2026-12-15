@@ -2,13 +2,13 @@
 title: Columns
 navTitle: Columns
 groupTitle: Guides
-description: Reference all six typed Rust column builders, two-line descriptions, colored status badges, and responsive Breakpoint hiding.
+description: Reference all seven typed Rust column builders, two-line descriptions, colored status badges, same-origin thumbnails, and responsive Breakpoint hiding.
 order: 51
 ---
 
 Every column builder takes a typed `laravel::model::Column<M, T>` and shares `.label(..)`, `.sortable()`, and `.hide_below(Breakpoint::Md | Breakpoint::Lg)`.
 
-## All six column builders {#column-builders}
+## All seven column builders {#column-builders}
 
 | Builder | Column bound | Specific options |
 | --- | --- | --- |
@@ -18,6 +18,7 @@ Every column builder takes a typed `laravel::model::Column<M, T>` and shares `.l
 | `BadgeColumn` | Any column `T` | `.option(value, label, Color)` (`Success`, `Warning`, `Danger`, `Info`, `Neutral`) |
 | `ToggleColumn` | `BoolValue` | Read-only boolean indicator |
 | `DateColumn` | `TemporalValue` | Automatic `"date"` (`civil::Date`) or `"datetime"` (`Timestamp`) formatting |
+| `ImageColumn` | `TextValue` (`String`, `Option<String>`) | `.circular()` (`rounded: "full"`), loads same-origin thumbnails from `Row.media` |
 
 ## Secondary lines and copyable codes {#descriptions-and-codes}
 

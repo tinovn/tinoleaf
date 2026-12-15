@@ -1,7 +1,8 @@
+use std::any::Any;
 use std::sync::Arc;
 
 use crate::resource::{Erased, ErasedResource, Resource};
-use crate::schema::{Brand, DemoLogin, Locale, PanelInfo};
+use crate::schema::{Brand, DemoLogin, Locale, PanelInfo, PanelLink};
 use crate::widget::DashboardWidget;
 
 /// One admin area at `path`, for the app's user type `U`:
@@ -30,6 +31,8 @@ pub struct Panel<U> {
     pub(crate) widgets: Vec<DashboardWidget<U>>,
     pub(crate) demo_logins: Vec<DemoLogin>,
     pub(crate) global_search_placeholder: Option<String>,
+    pub(crate) database_notifications: bool,
+    pub(crate) notifications_poll_seconds: Option<u32>,
 }
 
 /// Resources under one menu heading; the first group may have none.
@@ -62,6 +65,8 @@ impl<U> Clone for Panel<U> {
             widgets: self.widgets.clone(),
             demo_logins: self.demo_logins.clone(),
             global_search_placeholder: self.global_search_placeholder.clone(),
+            database_notifications: self.database_notifications,
+            notifications_poll_seconds: self.notifications_poll_seconds,
         }
     }
 }
@@ -76,6 +81,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             brand: Brand {
                 name: id.to_owned(),
                 logo_url: None,
+                color: None,
             },
             locale: Locale::Vi,
             timezone: "Asia/Ho_Chi_Minh".to_owned(),
@@ -85,6 +91,8 @@ impl<U: Send + Sync + 'static> Panel<U> {
             widgets: Vec::new(),
             demo_logins: Vec::new(),
             global_search_placeholder: None,
+            database_notifications: false,
+            notifications_poll_seconds: None,
         }
     }
 
@@ -115,6 +123,14 @@ impl<U: Send + Sync + 'static> Panel<U> {
     #[must_use]
     pub fn logo_url(mut self, url: impl Into<String>) -> Self {
         self.brand.logo_url = Some(url.into());
+        self
+    }
+
+    /// Brand colour as `#rrggbb`, such as `#1a40a0`: buttons, the selected menu item and brand text take it,
+    /// at AA contrast on light and dark surfaces. Default Tino green.
+    #[must_use]
+    pub fn brand_color(mut self, color: impl Into<String>) -> Self {
+        self.brand.color = Some(color.into());
         self
     }
 
@@ -202,6 +218,23 @@ impl<U: Send + Sync + 'static> Panel<U> {
         self
     }
 
+    /// A bell in the top bar with each user's inbox of this panel, kept in the table that
+    /// [`notifications::create_table`](crate::notifications::create_table) makes. Send to it with
+    /// [`PanelNotification`](crate::notifications::PanelNotification).
+    #[must_use]
+    pub fn database_notifications(mut self) -> Self {
+        self.database_notifications = true;
+        self
+    }
+
+    /// Seconds between two refreshes of the bell while the page is visible, 30 to 300. Without it the
+    /// bell refreshes when the user opens it or changes page.
+    #[must_use]
+    pub fn notifications_poll_seconds(mut self, seconds: u32) -> Self {
+        self.notifications_poll_seconds = Some(seconds);
+        self
+    }
+
     /// Configured placeholder text for the topbar global search input, if set.
     pub(crate) fn global_search_placeholder_text(&self) -> Option<&str> {
         self.global_search_placeholder.as_deref()
@@ -232,5 +265,33 @@ impl<U: Send + Sync + 'static> Panel<U> {
 
     pub(crate) fn resources(&self) -> impl Iterator<Item = &Arc<dyn ErasedResource<U>>> {
         self.groups.iter().flat_map(|group| group.resources.iter())
+    }
+}
+
+/// Every panel of the app, so that a page links to the other panels its user may open.
+pub(crate) struct Panels(Vec<Arc<dyn Any + Send + Sync>>);
+
+impl Panels {
+    pub(crate) fn new(panels: Vec<Arc<dyn Any + Send + Sync>>) -> Self {
+        Self(panels)
+    }
+
+    /// The panels of user type `U` that `user` may open, `current` marked, when there are at least two;
+    /// none otherwise. A panel the user may not open is left out, so its existence is not shown. Panels of
+    /// another user type sign in through their own guard and are not listed.
+    pub(crate) fn links<U: Send + Sync + 'static>(&self, current: &Panel<U>, user: &U) -> Vec<PanelLink> {
+        let links: Vec<PanelLink> = self
+            .0
+            .iter()
+            .filter_map(|panel| panel.downcast_ref::<Panel<U>>())
+            .filter(|panel| panel.allows(user) && panel.passes_login_guard(user))
+            .map(|panel| PanelLink {
+                id: panel.id.clone(),
+                name: panel.brand.name.clone(),
+                path: panel.path.clone(),
+                current: panel.id == current.id,
+            })
+            .collect();
+        if links.len() < 2 { Vec::new() } else { links }
     }
 }

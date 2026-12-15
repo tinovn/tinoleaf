@@ -1,5 +1,5 @@
-//! `make:tinoleaf-resource Product [--generate]`: a resource, a policy that refuses everything until
-//! the developer says who may do what, and the create and update inputs of a model.
+//! `make:tinoleaf-resource Product [--generate] [--panel=admin]`: a resource, a policy that refuses
+//! everything until the developer says who may do what, and the create and update inputs of a model.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -92,11 +92,21 @@ pub async fn make_resource(
     /// Fill the table, the form and the inputs from the model's fields.
     #[arg(long)]
     generate: bool,
+    /// Panel slug whose folder under `src/` receives the resource (default `admin`).
+    #[arg(long, default_value = "admin")]
+    panel: String,
     /// Language of the messages and of the comments in the generated code.
     #[arg(long, value_enum, default_value_t = Lang::Vi)]
     lang: Lang,
     console: &mut Console,
 ) -> laravel::Result<u8> {
+    if !crate::panel_check::valid_slug(&panel) {
+        console.error(lang.pick(
+            "--panel phải là slug gồm chữ thường, số và dấu gạch ngang (ví dụ: admin, warehouse).",
+            "--panel must be a slug of lowercase letters, digits and `-` (for example: admin, warehouse).",
+        ));
+        return Ok(1);
+    }
     let valid = model.chars().next().is_some_and(|c| c.is_ascii_uppercase())
         && model.chars().all(|c| c.is_ascii_alphanumeric());
     if !valid {
@@ -156,12 +166,13 @@ pub async fn make_resource(
         }
     }
 
+    let panel_dir = panel.replace('-', "_");
     let generated = generate_resource(&model, info.as_ref(), &related, lang);
     write_new(
         console,
         lang,
         &base,
-        &format!("src/admin/resources/{file}.rs"),
+        &format!("src/{panel_dir}/resources/{file}.rs"),
         &generated.resource,
     )?;
     write_new(
@@ -184,17 +195,17 @@ pub async fn make_resource(
     for check in &generated.checks {
         console.warn(check);
     }
-    console.info(lang.pick(
-        "Thêm vào src/admin/resources/mod.rs:",
-        "Add to src/admin/resources/mod.rs:",
-    ));
+    console.info(match lang {
+        Lang::Vi => format!("Thêm vào src/{panel_dir}/resources/mod.rs:"),
+        Lang::En => format!("Add to src/{panel_dir}/resources/mod.rs:"),
+    });
     console.line(format!("mod {file};\npub use {file}::{model}Resource;"));
     console.info(lang.pick("Thêm vào src/policies/mod.rs:", "Add to src/policies/mod.rs:"));
     console.line(format!("mod {file};\npub use {file}::{model}Policy;"));
-    console.info(lang.pick(
-        "Đăng ký trong panel (src/admin/mod.rs):",
-        "Register it in the panel (src/admin/mod.rs):",
-    ));
+    console.info(match lang {
+        Lang::Vi => format!("Đăng ký trong panel (src/{panel_dir}/mod.rs):"),
+        Lang::En => format!("Register it in the panel (src/{panel_dir}/mod.rs):"),
+    });
     console.line(format!(".resource::<resources::{model}Resource>()"));
     console.warn(match lang {
         Lang::Vi => format!(

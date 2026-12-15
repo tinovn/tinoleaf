@@ -4,6 +4,8 @@ package schema
 type Brand struct {
 	Name    string `json:"name"`
 	LogoURL string `json:"logo_url,omitempty"`
+	// Color is the brand colour as #rrggbb; the renderer derives the panel's brand tokens from it.
+	Color string `json:"color,omitempty"`
 }
 
 // PanelInfo describes a panel's routing prefix, branding, language, and time zone.
@@ -84,17 +86,27 @@ type PageMeta struct {
 	Trashed   bool          `json:"trashed,omitzero"`
 }
 
+// PanelLink describes one panel the current user may switch to in a multi-panel application.
+type PanelLink struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Path    string `json:"path"`
+	Current bool   `json:"current,omitzero"`
+}
+
 // Page is the response of GET {path}/_schema?page=<page id>.
 type Page struct {
-	Schema       int                 `json:"schema"`
-	Panel        PanelInfo           `json:"panel"`
-	Navigation   []NavGroup          `json:"navigation"`
-	Page         PageMeta            `json:"page"`
-	Table        *Table              `json:"table,omitempty"`
-	Form         *Form               `json:"form,omitempty"`
-	Infolist     *Infolist           `json:"infolist,omitempty"`
-	Actions      []CustomAction      `json:"actions,omitempty"`
-	Widgets      Widgets             `json:"widgets,omitempty"`
-	Relations    []RelationManager   `json:"relations,omitempty"`
-	GlobalSearch *GlobalSearchConfig `json:"global_search,omitzero"` // omitzero: a bar without a placeholder is {}
+	Schema        int                  `json:"schema"`
+	Panel         PanelInfo            `json:"panel"`
+	Navigation    []NavGroup           `json:"navigation"`
+	Page          PageMeta             `json:"page"`
+	Table         *Table               `json:"table,omitempty"`
+	Form          *Form                `json:"form,omitempty"`
+	Infolist      *Infolist            `json:"infolist,omitempty"`
+	Actions       []CustomAction       `json:"actions,omitempty"`
+	Widgets       Widgets              `json:"widgets,omitempty"`
+	Relations     []RelationManager    `json:"relations,omitempty"`
+	GlobalSearch  *GlobalSearchConfig  `json:"global_search,omitzero"` // omitzero: a bar without a placeholder is {}
+	Panels        []PanelLink          `json:"panels,omitempty"`
+	Notifications *NotificationsConfig `json:"notifications,omitzero"` // omitzero: a config without options is {}
 }

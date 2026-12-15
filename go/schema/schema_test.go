@@ -114,6 +114,9 @@ func defOf(file string) string {
 	if strings.HasPrefix(file, "global-search.") {
 		return "GlobalSearchResponse"
 	}
+	if strings.HasPrefix(file, "notifications-list.") {
+		return "NotificationsListResponse"
+	}
 	kebab, _, _ := strings.Cut(strings.TrimSuffix(file, ".json"), ".")
 	var b strings.Builder
 	for part := range strings.SplitSeq(kebab, "-") {
@@ -218,6 +221,12 @@ func TestEveryFixtureRoundTripsAndPassesSchema(t *testing.T) {
 				roundTripFixture[schema.CSVImportFailed](t, def, raw)
 			case "GlobalSearchResponse":
 				roundTripFixture[schema.GlobalSearchResponse](t, def, raw)
+			case "FileItem":
+				roundTripFixture[schema.FileItem](t, def, raw)
+			case "NotificationsListResponse":
+				roundTripFixture[schema.NotificationsListResponse](t, def, raw)
+			case "NotificationsUnreadCount":
+				roundTripFixture[schema.NotificationsUnreadCount](t, def, raw)
 			default:
 				t.Fatalf("no Go type mapped for $defs/%s", def)
 			}
@@ -380,6 +389,8 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 				gotTypes["column:toggle"] = true
 			case schema.DateColumn:
 				gotTypes["column:date"] = true
+			case schema.ImageColumn:
+				gotTypes["column:image"] = true
 			default:
 				t.Fatalf("unexpected Column type %T", col)
 			}
@@ -427,6 +438,8 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 			gotTypes["field:radio"] = true
 		case schema.TagsField:
 			gotTypes["field:tags"] = true
+		case schema.FileUploadField:
+			gotTypes["field:file_upload"] = true
 		default:
 			t.Fatalf("unexpected Field type %T", fld)
 		}
@@ -478,6 +491,8 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 					gotTypes["entry:boolean"] = true
 				case schema.DateEntry:
 					gotTypes["entry:date"] = true
+				case schema.ImageEntry:
+					gotTypes["entry:image"] = true
 				default:
 					t.Fatalf("unexpected Entry type %T", ent)
 				}
@@ -508,6 +523,12 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 	}
 	if page.GlobalSearch == nil {
 		t.Fatalf("page.all-kinds.json must cover global_search")
+	}
+	if len(page.Panels) < 2 {
+		t.Fatalf("page.all-kinds.json must cover panels with at least 2 entries, got %d", len(page.Panels))
+	}
+	if page.Notifications == nil {
+		t.Fatalf("page.all-kinds.json must cover notifications")
 	}
 
 	if !maps.Equal(gotTypes, schemaTypes) {
@@ -663,7 +684,7 @@ func TestZeroValues(t *testing.T) {
 		if !ok || len(nav) != 0 {
 			t.Fatalf("expected navigation=[], got %#v", obj["navigation"])
 		}
-		for _, omitted := range []string{"widgets", "relations", "global_search"} {
+		for _, omitted := range []string{"widgets", "relations", "global_search", "panels", "notifications"} {
 			if _, exists := obj[omitted]; exists {
 				t.Fatalf("expected %s omitted when unset, got %#v", omitted, obj[omitted])
 			}
@@ -1205,6 +1226,217 @@ func TestZeroValues(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("v1.5 types round-trip, omit unset optionals, and reject invalid JSON Schema shapes", func(t *testing.T) {
+		uploadRaw, err := json.Marshal(schema.FileUploadField{
+			Name:   "document",
+			Label:  "Tài liệu",
+			MaxKB:  2048,
+			Accept: []string{"application/pdf"},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		uploadObj := decodeExactJSON(t, uploadRaw).(map[string]any)
+		for _, omitted := range []string{"required", "disabled", "hint", "placeholder", "span", "default", "image", "multiple", "max_files"} {
+			if _, exists := uploadObj[omitted]; exists {
+				t.Fatalf("expected FileUploadField.%s omitted, got %#v", omitted, uploadObj[omitted])
+			}
+		}
+		roundTripFixture[schema.FileUploadField](t, "FileUploadField", uploadRaw)
+
+		imgColRaw, err := json.Marshal(schema.ImageColumn{Name: "image_path", Label: "Ảnh"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		imgColObj := decodeExactJSON(t, imgColRaw).(map[string]any)
+		for _, omitted := range []string{"sortable", "searchable", "hide_below", "rounded"} {
+			if _, exists := imgColObj[omitted]; exists {
+				t.Fatalf("expected ImageColumn.%s omitted, got %#v", omitted, imgColObj[omitted])
+			}
+		}
+		roundTripFixture[schema.ImageColumn](t, "ImageColumn", imgColRaw)
+
+		imgEntryRaw, err := json.Marshal(schema.ImageEntry{Name: "image_path", Label: "Ảnh đại diện"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		imgEntryObj := decodeExactJSON(t, imgEntryRaw).(map[string]any)
+		for _, omitted := range []string{"multiple", "span"} {
+			if _, exists := imgEntryObj[omitted]; exists {
+				t.Fatalf("expected ImageEntry.%s omitted, got %#v", omitted, imgEntryObj[omitted])
+			}
+		}
+		roundTripFixture[schema.ImageEntry](t, "ImageEntry", imgEntryRaw)
+
+		fileRaw, err := json.Marshal(schema.FileItem{Value: "upload:tok123", URL: "/admin/_uploads/tok123"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		fileObj := decodeExactJSON(t, fileRaw).(map[string]any)
+		for _, omitted := range []string{"name", "mime", "size"} {
+			if _, exists := fileObj[omitted]; exists {
+				t.Fatalf("expected FileItem.%s omitted, got %#v", omitted, fileObj[omitted])
+			}
+		}
+		roundTripFixture[schema.FileItem](t, "FileItem", fileRaw)
+
+		zeroSize := int64(0)
+		zeroFileRaw, err := json.Marshal(schema.FileItem{
+			Value: "docs/empty.txt",
+			URL:   "/admin/_files/docs/1/file",
+			Size:  &zeroSize,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		zeroFileObj := decodeExactJSON(t, zeroFileRaw).(map[string]any)
+		if zeroFileObj["size"] != exactNumber("0") {
+			t.Fatalf("expected FileItem.size=0 preserved, got %#v", zeroFileObj["size"])
+		}
+		roundTripFixture[schema.FileItem](t, "FileItem", zeroFileRaw)
+
+		rowNoMediaRaw, err := json.Marshal(schema.Row{
+			Key: "1",
+			Can: schema.RowCan{Update: true, Delete: false},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rowNoMediaObj := decodeExactJSON(t, rowNoMediaRaw).(map[string]any)
+		if _, exists := rowNoMediaObj["media"]; exists {
+			t.Fatalf("expected Row.media omitted when empty, got %#v", rowNoMediaObj["media"])
+		}
+		roundTripFixture[schema.Row](t, "Row", rowNoMediaRaw)
+
+		rowWithMediaRaw, err := json.Marshal(schema.Row{
+			Key:    "1",
+			Can:    schema.RowCan{Update: true, Delete: false},
+			Media:  map[string]string{"image_path": "/admin/_files/products/1/image_path"},
+			Values: map[string]schema.Scalar{"name": schema.String("Bánh kem")},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		roundTripFixture[schema.Row](t, "Row", rowWithMediaRaw)
+
+		recNoFilesRaw, err := json.Marshal(schema.Record{
+			Key:  "1",
+			Data: map[string]schema.FieldValue{},
+			Can:  schema.RowCan{Update: true, Delete: false},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		recNoFilesObj := decodeExactJSON(t, recNoFilesRaw).(map[string]any)
+		if _, exists := recNoFilesObj["files"]; exists {
+			t.Fatalf("expected Record.files omitted when empty, got %#v", recNoFilesObj["files"])
+		}
+		roundTripFixture[schema.Record](t, "Record", recNoFilesRaw)
+
+		linkRaw, err := json.Marshal(schema.PanelLink{ID: "warehouse", Name: "Bếp & Kho", Path: "/warehouse"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		linkObj := decodeExactJSON(t, linkRaw).(map[string]any)
+		if _, exists := linkObj["current"]; exists {
+			t.Fatalf("expected PanelLink.current omitted when false, got %#v", linkObj["current"])
+		}
+		roundTripFixture[schema.PanelLink](t, "PanelLink", linkRaw)
+
+		notifCfgRaw, err := json.Marshal(schema.NotificationsConfig{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(notifCfgRaw) != `{"unread_count":0}` {
+			t.Fatalf("expected zero NotificationsConfig to marshal as {\"unread_count\":0}, got %s", notifCfgRaw)
+		}
+		roundTripFixture[schema.NotificationsConfig](t, "NotificationsConfig", notifCfgRaw)
+
+		notifItemRaw, err := json.Marshal(schema.PanelNotificationItem{
+			ID:        "n-1",
+			Status:    schema.NotificationInfo,
+			Title:     "Thông báo",
+			Read:      false,
+			CreatedAt: "2026-12-16T08:00:00+07:00",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		notifItemObj := decodeExactJSON(t, notifItemRaw).(map[string]any)
+		for _, omitted := range []string{"body", "href"} {
+			if _, exists := notifItemObj[omitted]; exists {
+				t.Fatalf("expected PanelNotificationItem.%s omitted, got %#v", omitted, notifItemObj[omitted])
+			}
+		}
+		if readVal, ok := notifItemObj["read"].(bool); !ok || readVal {
+			t.Fatalf("expected PanelNotificationItem.read=false emitted, got %#v", notifItemObj["read"])
+		}
+		roundTripFixture[schema.PanelNotificationItem](t, "PanelNotificationItem", notifItemRaw)
+
+		emptyNotifsRaw, err := json.Marshal(schema.NotificationsListResponse{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(emptyNotifsRaw) != `{"unread_count":0,"items":[]}` {
+			t.Fatalf("expected zero NotificationsListResponse to marshal with empty items, got %s", emptyNotifsRaw)
+		}
+		roundTripFixture[schema.NotificationsListResponse](t, "NotificationsListResponse", emptyNotifsRaw)
+
+		unreadRaw, err := json.Marshal(schema.NotificationsUnreadCount{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(unreadRaw) != `{"unread_count":0}` {
+			t.Fatalf("expected zero NotificationsUnreadCount to marshal as {\"unread_count\":0}, got %s", unreadRaw)
+		}
+		roundTripFixture[schema.NotificationsUnreadCount](t, "NotificationsUnreadCount", unreadRaw)
+
+		items51 := make([]schema.PanelNotificationItem, 51)
+		for i := range items51 {
+			k := strconv.Itoa(i + 1)
+			items51[i] = schema.PanelNotificationItem{
+				ID:        "n-" + k,
+				Status:    schema.NotificationInfo,
+				Title:     "Thông báo " + k,
+				Read:      true,
+				CreatedAt: "2026-12-16T08:00:00+07:00",
+			}
+		}
+		badNotifs51, err := json.Marshal(schema.NotificationsListResponse{UnreadCount: 0, Items: items51})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		rejectCases := []struct {
+			def  string
+			body []byte
+			why  string
+		}{
+			{"FileUploadField", []byte(`{"type":"file_upload","name":"photo","label":"Ảnh","max_kb":20481,"accept":["image/png"]}`), "max_kb above 20480"},
+			{"FileUploadField", []byte(`{"type":"file_upload","name":"photo","label":"Ảnh","max_kb":0,"accept":["image/png"]}`), "max_kb below 1"},
+			{"FileUploadField", []byte(`{"type":"file_upload","name":"photo","label":"Ảnh","max_kb":1024,"max_files":21,"accept":["image/png"]}`), "max_files above 20"},
+			{"FileUploadField", []byte(`{"type":"file_upload","name":"photo","label":"Ảnh","max_kb":1024,"accept":[]}`), "empty accept"},
+			{"FileUploadField", []byte(`{"type":"file_upload","name":"photo","label":"Ảnh","max_kb":1024,"accept":["image/png"],"help":"old"}`), "unknown help field"},
+			{"FileUploadField", []byte(`{"type":"file_upload","name":"photo","label":"Ảnh","max_kb":1024,"accept":["image/png"],"column_span":2}`), "unknown column_span field"},
+			{"ImageColumn", []byte(`{"type":"image","name":"photo","label":"Ảnh","rounded":"lg"}`), "invalid rounded"},
+			{"FileItem", []byte(`{"value":"products/a.png","url":"https://cdn.example/a.png"}`), "url not starting with /"},
+			{"Row", []byte(`{"_key":"1","_can":{"update":true,"delete":false},"media":{"image_path":"https://cdn.example/a.png"}}`), "row media url not starting with /"},
+			{"Page", []byte(`{"schema":1,"panel":{"id":"admin","path":"/admin","brand":{"name":"Shop"},"locale":"vi","timezone":"Asia/Ho_Chi_Minh"},"navigation":[],"page":{"kind":"dashboard","title":"Tổng quan","can":{"create":false,"update":false,"delete":false}},"panels":[{"id":"admin","name":"Shop","path":"/admin","current":true}]}`), "panels with 1 item"},
+			{"PanelLink", []byte(`{"id":"admin","name":"Shop","path":"https://evil.example/admin"}`), "panel path not relative"},
+			{"NotificationsConfig", []byte(`{"unread_count":0,"poll_seconds":29}`), "poll_seconds below 30"},
+			{"NotificationsConfig", []byte(`{"unread_count":0,"poll_seconds":301}`), "poll_seconds above 300"},
+			{"NotificationsListResponse", badNotifs51, "51 items"},
+			{"PanelNotificationItem", []byte(`{"id":"n-1","status":"info","title":"A","href":"https://evil.example/x","read":false,"created_at":"2026-12-16T08:00:00+07:00"}`), "href starting with https://"},
+			{"PanelNotificationItem", []byte(`{"id":"n-1","tone":"info","title":"A","read":false,"created_at":"2026-12-16T08:00:00+07:00"}`), "tone instead of status"},
+			{"NotificationsUnreadCount", []byte(`{"unread_count":-1}`), "negative unread_count"},
+		}
+		for _, tc := range rejectCases {
+			if err := schematest.Check(tc.def, tc.body); err == nil {
+				t.Fatalf("expected JSON Schema $defs/%s to reject %s", tc.def, tc.why)
+			}
+		}
+	})
 }
 
 func TestUnknownNodeTypeFailsNamingTheType(t *testing.T) {
@@ -1256,8 +1488,8 @@ func TestUnknownNodeTypeFailsNamingTheType(t *testing.T) {
 			t.Fatalf("expected error naming file, got %v", err)
 		}
 		var entries schema.Entries
-		if err := json.Unmarshal([]byte(`[{"type":"image","name":"photo","label":"Ảnh"}]`), &entries); err == nil || !strings.Contains(err.Error(), "image") {
-			t.Fatalf("expected error naming image, got %v", err)
+		if err := json.Unmarshal([]byte(`[{"type":"sparkline","name":"trend","label":"Xu hướng"}]`), &entries); err == nil || !strings.Contains(err.Error(), "sparkline") {
+			t.Fatalf("expected error naming sparkline, got %v", err)
 		}
 		var rowAct schema.RowAction
 		if err := json.Unmarshal([]byte(`{"type":"archive"}`), &rowAct); err == nil || !strings.Contains(err.Error(), "archive") {

@@ -48,6 +48,7 @@ type compiledField struct {
 	span       schema.FieldSpan
 	choices    []string
 	validate   func(name string) error
+	upload     *uploadSpec
 }
 
 type compiledTable struct {
@@ -332,6 +333,7 @@ func compileFormField(fl Field, r resolver) (compiledField, error) {
 		span:       def.span,
 		choices:    def.choices,
 		validate:   def.validate,
+		upload:     def.upload,
 		node:       def.build(n),
 	}, nil
 }

@@ -2,7 +2,7 @@
 title: Infolists
 navTitle: Overview
 sectionTitle: Infolists
-description: Declare read-only record detail layouts in Go with NewInfolist, NewInfolistSection, Aside cards, and six typed Go 1.27 entry builders.
+description: Declare read-only record detail layouts in Go with NewInfolist, NewInfolistSection, Aside cards, and seven typed Go 1.27 entry builders.
 order: 55
 ---
 
@@ -53,7 +53,7 @@ tinoleaf.NewInfolist().
 | `.Description(text)` | Optional subtitle under the section title |
 | `.Aside()` | Place the section in the narrow right-hand column |
 | `.Columns(n)` | Override entry columns (`1`, `2`, or `3`) for this section |
-| `.Entry(e)` | Append any of the six `Entry` builders in declaration order |
+| `.Entry(e)` | Append any of the seven `Entry` builders (`NewTextEntry`, `NewNumberEntry`, `NewMoneyEntry`, `NewBadgeEntry`, `NewBooleanEntry`, `NewDateEntry`, `NewImageEntry`) in declaration order |
 
 ## Startup checks (`tinoleaf.New`) {#boot-checks}
 
@@ -66,5 +66,6 @@ When the panel boots, `tinoleaf.New` enforces two infolist invariants automatica
 - resources/view-page | View page | Route `{path}/{slug}/{key}`, `ViewAction`, `_infolist` endpoint, and `CanView` enforcement.
 - infolists/text-entry | TextEntry | Read-only text with monospace, copy button, placeholder, and `belongs_to` titles.
 - infolists/badge-entry | BadgeEntry | Status pills mapping raw values to five semantic colors.
+- infolists/image-entry | ImageEntry | Read-only same-origin image or image grid with a lightbox Dialog.
 - resources/authorization | Authorization | Coordinate `CanViewAny`, `CanView`, `CanUpdate`, and `CanDelete`.
 :::

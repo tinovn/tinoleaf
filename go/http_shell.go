@@ -52,7 +52,7 @@ func (p *Panel[U]) info() schema.PanelInfo {
 	return schema.PanelInfo{
 		ID:       p.id,
 		Path:     p.path,
-		Brand:    schema.Brand{Name: p.brand, LogoURL: p.logoURL},
+		Brand:    schema.Brand{Name: p.brand, LogoURL: p.logoURL, Color: p.brandColor},
 		Locale:   schema.Locale(p.locale),
 		Timezone: p.timezone,
 	}

@@ -5,12 +5,14 @@
 mod badge;
 mod boolean;
 mod date;
+mod image;
 mod money;
 mod number;
 
 pub use badge::BadgeEntry;
 pub use boolean::BooleanEntry;
 pub use date::DateEntry;
+pub use image::ImageEntry;
 pub use money::MoneyEntry;
 pub use number::NumberEntry;
 

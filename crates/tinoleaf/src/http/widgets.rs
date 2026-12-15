@@ -6,7 +6,6 @@
 use std::sync::Arc;
 
 use laravel::auth::{Auth, Authenticatable};
-use laravel::container::Inject;
 use laravel::http::{IntoResponse, Json, Request, Response, StatusCode};
 use laravel::routing::Params;
 use laravel::validation::invalid;
@@ -24,7 +23,7 @@ pub(crate) struct WidgetQuery {
 
 pub(crate) async fn show<U: Authenticatable>(
     auth: Auth<U>,
-    panel: Inject<Panel<U>>,
+    panel: Arc<Panel<U>>,
     Params(id): Params<String>,
     request: Request,
 ) -> laravel::Result<Response> {

@@ -21,8 +21,16 @@ impl Middleware for SecurityHeaders {
         if !inside {
             return Ok(response);
         }
+        // A file (`_uploads`, `_files`) keeps the stricter sandbox policy it was sent with.
+        let policy = response
+            .headers()
+            .get("content-security-policy")
+            .and_then(|value| value.to_str().ok())
+            .filter(|value| value.contains("sandbox"))
+            .unwrap_or(CONTENT_SECURITY_POLICY)
+            .to_owned();
         Ok(response.with_headers([
-            ("content-security-policy", CONTENT_SECURITY_POLICY),
+            ("content-security-policy", policy.as_str()),
             ("x-frame-options", "DENY"),
             ("x-content-type-options", "nosniff"),
             ("referrer-policy", "same-origin"),

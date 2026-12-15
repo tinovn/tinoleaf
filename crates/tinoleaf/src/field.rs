@@ -11,6 +11,7 @@ mod select;
 mod tags;
 mod textarea;
 mod toggle;
+mod upload;
 
 pub use checkbox_list::CheckboxList;
 pub use date::{DatePicker, DateTimePicker};
@@ -22,6 +23,8 @@ pub use select::Select;
 pub use tags::TagsInput;
 pub use textarea::Textarea;
 pub use toggle::Toggle;
+pub use upload::FileUpload;
+pub(crate) use upload::UploadSpec;
 
 use std::marker::PhantomData;
 
@@ -47,6 +50,8 @@ pub(crate) struct FieldSpec {
     /// The join table of a `MultiSelect::belongs_to_many` field: the field is not a column, its keys are
     /// read from and saved to the join table, within the related resource's `query(user)`.
     pub(crate) join: Option<Join>,
+    /// Where a `FileUpload` field keeps its files.
+    pub(crate) upload: Option<UploadSpec>,
 }
 
 /// A field of a form of model `M`, as [`Section::field`](crate::Section::field) takes it. Every field
@@ -123,6 +128,7 @@ impl FieldBase {
             },
             relation,
             join: None,
+            upload: None,
         }
     }
 }

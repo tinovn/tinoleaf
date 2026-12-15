@@ -77,7 +77,12 @@ export interface RenderFieldResult<F extends Field> extends RenderResult {
 
 function emptyValue<F extends Field>(field: F): ValueOfField<F> {
   const empty =
-    field.type === "multi_select" || field.type === "checkbox_list" || field.type === "tags" ? [] : null;
+    field.type === "multi_select" ||
+    field.type === "checkbox_list" ||
+    field.type === "tags" ||
+    (field.type === "file_upload" && Boolean(field.multiple))
+      ? []
+      : null;
   return empty as ValueOfField<F>;
 }
 
