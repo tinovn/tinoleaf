@@ -208,6 +208,19 @@ export const vi = {
   csvImportRowLine: (line: string, field: string) => `Dòng ${line} · ${field}:`,
   csvImportWholeRow: "Cả dòng",
   csvImportMoreErrors: (remaining: string) => `Còn ${remaining} lỗi khác`,
+  // Trung tâm thông báo
+  notificationsTitle: "Thông báo",
+  notificationsUnreadBadge: (count: number) => `${count} chưa đọc`,
+  notificationsFilterLabel: "Lọc thông báo",
+  notificationsFilterUnread: "Chưa đọc",
+  notificationsMarkAllRead: "Đánh dấu đã đọc hết",
+  notificationsEmptyAll: "Chưa có thông báo nào",
+  notificationsEmptyUnread: "Không còn thông báo chưa đọc",
+  notificationsLoading: "Đang tải thông báo",
+  notificationsLoadFailed: "Không tải được thông báo",
+  notificationsActionFailed: "Chưa cập nhật được thông báo",
+  notificationsListLabel: "Danh sách thông báo",
+  notificationsUnreadDot: "Chưa đọc",
 };
 
 export type Text = typeof vi;

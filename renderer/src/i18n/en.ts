@@ -201,4 +201,17 @@ export const en: Text = {
   csvImportRowLine: (line, field) => `Row ${line} · ${field}:`,
   csvImportWholeRow: "Whole row",
   csvImportMoreErrors: (remaining) => `${remaining} more ${remaining === "1" ? "error" : "errors"}`,
+  // Notification center
+  notificationsTitle: "Notifications",
+  notificationsUnreadBadge: (count) => `${count} unread`,
+  notificationsFilterLabel: "Filter notifications",
+  notificationsFilterUnread: "Unread",
+  notificationsMarkAllRead: "Mark all as read",
+  notificationsEmptyAll: "No notifications yet",
+  notificationsEmptyUnread: "No unread notifications",
+  notificationsLoading: "Loading notifications",
+  notificationsLoadFailed: "Could not load notifications",
+  notificationsActionFailed: "Could not update notifications",
+  notificationsListLabel: "Notification list",
+  notificationsUnreadDot: "Unread",
 };

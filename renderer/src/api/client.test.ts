@@ -555,3 +555,58 @@ describe("CSV export and import", () => {
     expect(rowErr.totalErrors).toBe(52);
   });
 });
+
+describe("notifications", () => {
+  it("listNotifications sends unread_only=false or unread_only=true", async () => {
+    const { api, calls } = setup([
+      { status: 200, body: { unread_count: 2, items: [] } },
+      { status: 200, body: { unread_count: 1, items: [] } },
+    ]);
+
+    await expect(api.listNotifications(false)).resolves.toEqual({ unread_count: 2, items: [] });
+    await expect(api.listNotifications(true)).resolves.toEqual({ unread_count: 1, items: [] });
+
+    expect(calls[0]!.url).toBe("/admin/_notifications?unread_only=false");
+    expect(calls[0]!.init.method).toBe("GET");
+    expect(calls[1]!.url).toBe("/admin/_notifications?unread_only=true");
+    expect(calls[1]!.init.method).toBe("GET");
+  });
+
+  it("markNotificationRead and markAllNotificationsRead check _me, attach XSRF and send empty JSON object", async () => {
+    const { api, calls, methods } = setup([
+      ME_OK,
+      { status: 200, body: { unread_count: 1 } },
+      ME_OK,
+      { status: 200, body: { unread_count: 0 } },
+    ]);
+
+    await expect(api.markNotificationRead("notif/1")).resolves.toEqual({ unread_count: 1 });
+    await expect(api.markAllNotificationsRead()).resolves.toEqual({ unread_count: 0 });
+
+    expect(methods()).toEqual([
+      "GET /admin/_me",
+      "POST /admin/_notifications/notif%2F1/read",
+      "GET /admin/_me",
+      "POST /admin/_notifications/read-all",
+    ]);
+    for (const idx of [1, 3]) {
+      expect(calls[idx]!.init.headers).toEqual({
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        "X-XSRF-TOKEN": "abc==",
+      });
+      expect(calls[idx]!.init.body).toBe("{}");
+    }
+  });
+
+  it("markAllNotificationsRead refreshes _me on CSRF mismatch and does not resend", async () => {
+    const { api, methods } = setup([ME_OK, CSRF, ME_OK]);
+    const err = await errorOf(api.markAllNotificationsRead());
+    expect(err.kind).toBe("session-refreshed");
+    expect(methods()).toEqual([
+      "GET /admin/_me",
+      "POST /admin/_notifications/read-all",
+      "GET /admin/_me",
+    ]);
+  });
+});
