@@ -69,11 +69,7 @@ type CancelOrderInput struct {
 // Rules validates the cancel-order dialog input.
 func (f *CancelOrderInput) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Reason,
-			rule.Required.Message("Nhập lý do huỷ."),
-			rule.Min(10).Message("Lý do huỷ cần ít nhất 10 ký tự."),
-			rule.Max(500).Message("Lý do huỷ dài tối đa 500 ký tự."),
-		),
+		rule.Field(&f.Reason, rule.Required, rule.Min(10), rule.Max(500)),
 	)
 }
 

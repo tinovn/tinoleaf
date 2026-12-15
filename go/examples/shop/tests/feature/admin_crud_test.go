@@ -48,6 +48,18 @@ func crudAssertValidationField(t testing.TB, body, field string) {
 	}
 }
 
+func crudAssertValidationMessage(t testing.TB, body, field, want string) {
+	t.Helper()
+	schematest.Assert(t, "ValidationError", []byte(body))
+	var payload struct {
+		Errors map[string][]string `json:"errors"`
+	}
+	crudDecodeJSON(t, body, &payload)
+	if got := payload.Errors[field]; len(got) == 0 || got[0] != want {
+		t.Errorf("errors[%q] = %v, want [%q]", field, got, want)
+	}
+}
+
 func TestAdminReadsSeededRowsSchemasAndOptions(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("database")
@@ -199,7 +211,7 @@ func TestAdminManagesProducts(t *testing.T) {
 		"price":       100_000,
 		"category_id": cakes.ID,
 	}).AssertStatus(422)
-	crudAssertValidationField(t, taken.Body, "sku")
+	crudAssertValidationMessage(t, taken.Body, "sku", "SKU đã có, hãy dùng giá trị khác.")
 
 	negative := admin.PostJSON("/admin/_records/products", map[string]any{
 		"name":        "Bánh lỗi",
