@@ -3,6 +3,7 @@ package tinoleaf
 import (
 	"context"
 	"reflect"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/model"
@@ -46,6 +47,14 @@ type Resource[M any, U auth.Authenticatable] struct {
 	CanUpdate func(record *M) auth.Ability[U]
 	// CanDelete allows deleting one record.
 	CanDelete func(record *M) auth.Ability[U]
+
+	// SoftDelete returns the pointer to the model's nullable deletion timestamp field (such as &p.DeletedAt)
+	// to enable soft deletes and the trash filter. Nil: records are hard-deleted.
+	SoftDelete func(p *M) **time.Time
+	// CanRestore allows restoring one soft-deleted record from the trash. Nil: always denied.
+	CanRestore func(record *M) auth.Ability[U]
+	// CanForceDelete allows permanently deleting one record. Nil: always denied.
+	CanForceDelete func(record *M) auth.Ability[U]
 
 	// Create stores a new record from validated input; build it with CreateWith. Nil: the resource has no
 	// create page.
