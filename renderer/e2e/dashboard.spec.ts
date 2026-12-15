@@ -37,3 +37,30 @@ test("dashboard shows the four figures, five latest orders, and passes axe in li
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expectNoViolations(page, "tổng quan tối");
 });
+
+test("the revenue chart loads 14 days, switches to 7 days from the server, and stacks at 390", async ({ page }) => {
+  const days = (url: string) =>
+    page.waitForResponse((res) => res.url().endsWith(url) && res.ok()).then(async (res) => {
+      const data = (await res.json()) as { labels: string[] };
+      return data.labels.length;
+    });
+  const first = days("/_widgets/revenue-chart?range=14d");
+  await page.goto("/admin");
+  expect(await first).toBe(14);
+
+  const chart = page.getByRole("region", { name: "Doanh thu theo ngày" });
+  await expect(chart.getByRole("tab", { name: "14 ngày" })).toHaveAttribute("aria-selected", "true");
+  const seven = days("/_widgets/revenue-chart?range=7d");
+  await chart.getByRole("tab", { name: "7 ngày" }).click();
+  expect(await seven).toBe(7);
+  await expect(chart.getByRole("tab", { name: "7 ngày" })).toHaveAttribute("aria-selected", "true");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const latest = page.getByRole("region", { name: "Đơn mới nhất" });
+  const chartBox = await chart.boundingBox();
+  const latestBox = await latest.boundingBox();
+  expect(latestBox?.y ?? 0).toBeGreaterThan((chartBox?.y ?? 0) + (chartBox?.height ?? 0) - 1);
+  expect(latestBox?.width).toBeCloseTo(chartBox?.width ?? 0, 0);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});

@@ -1,5 +1,6 @@
-// Product single delete and bulk delete against the real Shop server: create three products through the UI,
-// cancel then confirm row-menu delete for the first, and bulk-delete the other two with confirmation and toast.
+// Product delete, trash and restore against the real Shop server (products use soft deletes): create three products
+// through the UI, cancel then confirm row-menu delete for the first, bulk-delete the other two into the trash, then
+// in "Chỉ thùng rác" restore the first, delete the second permanently (type its name) and bulk-delete the third.
 import { expect, test, type Page } from "@playwright/test";
 import { ADMIN_STATE } from "./fixtures/login";
 
@@ -41,7 +42,7 @@ async function createProduct(page: Page, product: DraftProduct) {
 
 test.use({ storageState: ADMIN_STATE });
 
-test("delete one product from row menu (cancel then confirm) and bulk-delete two selected products", async ({ page }) => {
+test("delete products into the trash, restore one and delete the others permanently", async ({ page }) => {
   await page.goto("/admin");
 
   for (const product of PRODUCTS) {
@@ -84,10 +85,10 @@ test("delete one product from row menu (cancel then confirm) and bulk-delete two
     (res) =>
       res.request().method() === "DELETE" && new URL(res.url()).pathname.startsWith("/admin/_records/products/"),
   );
-  await singleDialog.getByRole("button", { name: "Xoá" }).click();
+  await singleDialog.getByRole("button", { name: "Chuyển vào thùng rác" }).click();
   expect((await deletedOne).status()).toBe(204);
   await expect(singleDialog).toBeHidden();
-  await expect(page.getByRole("status").filter({ hasText: "Đã xoá sản phẩm" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Đã chuyển sản phẩm vào thùng rác" })).toBeVisible();
   await expect(table.getByRole("cell", { name: first.name, exact: true })).toHaveCount(0);
   await expect(table.locator("tbody tr")).toHaveCount(2);
 
@@ -106,11 +107,63 @@ test("delete one product from row menu (cancel then confirm) and bulk-delete two
     (res) =>
       res.request().method() === "POST" && new URL(res.url()).pathname === "/admin/_action/products/bulk_delete",
   );
-  await bulkDialog.getByRole("button", { name: "Xoá" }).click();
+  await bulkDialog.getByRole("button", { name: "Chuyển vào thùng rác" }).click();
   expect((await bulkDeleted).status()).toBe(200);
   await expect(bulkDialog).toBeHidden();
-  await expect(page.getByRole("status").filter({ hasText: "Đã xoá 2 bản ghi" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Đã chuyển 2 bản ghi vào thùng rác" })).toBeVisible();
   await expect(table.getByRole("cell", { name: second.name, exact: true })).toHaveCount(0);
   await expect(table.getByRole("cell", { name: third.name, exact: true })).toHaveCount(0);
   await expect(table.getByText("Không có kết quả")).toBeVisible();
+
+  // The trash holds all three, each marked "Đã xoá"; restore the first from its row menu.
+  await page.goto("/admin/products?q=E2E-DEL&trashed=only");
+  await expect(table).not.toHaveAttribute("aria-busy", "true");
+  await expect(table.locator("tbody tr")).toHaveCount(3);
+  await expect(table.getByText("Đã xoá", { exact: true })).toHaveCount(3);
+  await page.getByRole("button", { name: `Thao tác cho ${first.name}` }).click();
+  await expect(page.getByRole("menuitem", { name: "Sửa" })).toHaveCount(0);
+  const restored = page.waitForResponse(
+    (res) => res.request().method() === "POST" && new URL(res.url()).pathname === "/admin/_action/products/restore",
+  );
+  await page.getByRole("menuitem", { name: "Khôi phục" }).click();
+  expect((await restored).status()).toBe(200);
+  await expect(page.getByRole("status").filter({ hasText: "Đã khôi phục 1 bản ghi" })).toBeVisible();
+  await expect(table.locator("tbody tr")).toHaveCount(2);
+
+  // Delete the second permanently: the button stays off until its name is typed.
+  await page.getByRole("button", { name: `Thao tác cho ${second.name}` }).click();
+  await page.getByRole("menuitem", { name: "Xoá vĩnh viễn" }).click();
+  const forceDialog = page.getByRole("dialog", { name: "Xoá vĩnh viễn sản phẩm?" });
+  await expect(forceDialog).toBeVisible();
+  const forceButton = forceDialog.getByRole("button", { name: "Xoá vĩnh viễn" });
+  await expect(forceButton).toBeDisabled();
+  await forceDialog.getByRole("textbox", { name: `Gõ "${second.name}" để xác nhận` }).fill(second.name);
+  const forced = page.waitForResponse(
+    (res) =>
+      res.request().method() === "POST" && new URL(res.url()).pathname === "/admin/_action/products/force_delete",
+  );
+  await forceButton.click();
+  expect((await forced).status()).toBe(200);
+  await expect(page.getByRole("status").filter({ hasText: "Đã xoá vĩnh viễn 1 bản ghi" })).toBeVisible();
+  await expect(table.locator("tbody tr")).toHaveCount(1);
+
+  // Bulk-delete the last one permanently.
+  await table.getByRole("row", { name: new RegExp(third.name) }).getByRole("checkbox", { name: "Chọn hàng" }).check();
+  await page.getByRole("button", { name: "Xoá vĩnh viễn đã chọn" }).click();
+  const bulkForceDialog = page.getByRole("dialog", { name: "Xoá vĩnh viễn 1 sản phẩm?" });
+  await expect(bulkForceDialog).toBeVisible();
+  const bulkForced = page.waitForResponse(
+    (res) =>
+      res.request().method() === "POST" &&
+      new URL(res.url()).pathname === "/admin/_action/products/bulk_force_delete",
+  );
+  await bulkForceDialog.getByRole("button", { name: "Xoá vĩnh viễn" }).click();
+  expect((await bulkForced).status()).toBe(200);
+  await expect(table.getByText("Không có kết quả")).toBeVisible();
+
+  // The restored product is back on the list.
+  await page.goto("/admin/products?q=E2E-DEL");
+  await expect(table).not.toHaveAttribute("aria-busy", "true");
+  await expect(table.locator("tbody tr")).toHaveCount(1);
+  await expect(table.getByRole("cell", { name: first.name, exact: true })).toBeVisible();
 });
