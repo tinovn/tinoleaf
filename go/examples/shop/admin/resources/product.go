@@ -153,6 +153,8 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 				)
 		},
 		// docs:end
+		GlobalSearchColumns:  func(p *models.Product) []any { return []any{&p.Name, &p.SKU} },
+		GlobalSearchSubtitle: func(p *models.Product) string { return "Mã " + p.SKU },
 		// docs:start product-access
 		Query: func(context.Context, *models.User) *model.Builder[models.Product] {
 			return model.Query[models.Product]()

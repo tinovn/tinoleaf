@@ -250,6 +250,16 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 				)
 		},
 		// docs:end
+		GlobalSearchColumns: func(o *models.Order) []any { return []any{&o.Code} },
+		// The status label, as in the Trạng thái column.
+		GlobalSearchSubtitle: func(o *models.Order) string {
+			for _, s := range orderStatuses {
+				if s.value == o.Status {
+					return s.label
+				}
+			}
+			return ""
+		},
 		Query:      orderQuery,
 		CanViewAny: policies.OrderViewAny,
 		CanView:    policies.OrderView,

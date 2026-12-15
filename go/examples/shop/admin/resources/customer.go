@@ -95,6 +95,8 @@ func Customers() *tinoleaf.Resource[models.Customer, models.User] {
 						Entry(tinoleaf.NewDateEntry(&c.CreatedAt).Label("Ngày tạo")),
 				)
 		},
+		GlobalSearchColumns:  func(c *models.Customer) []any { return []any{&c.Name, &c.Email} },
+		GlobalSearchSubtitle: func(c *models.Customer) string { return c.Email },
 		Query: func(context.Context, *models.User) *model.Builder[models.Customer] {
 			return model.Query[models.Customer]()
 		},
