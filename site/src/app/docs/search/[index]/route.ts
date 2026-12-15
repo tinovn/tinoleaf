@@ -1,6 +1,6 @@
-import type { Lang } from "../../../i18n";
-import { getSearchIndex } from "../../../lib/docs-loader";
-import type { DocEdition } from "../../../lib/docs-types";
+import type { Lang } from "../../../../i18n";
+import { getSearchIndex } from "../../../../lib/docs-loader";
+import type { DocEdition } from "../../../../lib/docs-types";
 
 export const dynamic = "force-static";
 export const dynamicParams = false;

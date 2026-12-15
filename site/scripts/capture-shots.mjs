@@ -1,26 +1,95 @@
-// Captures full-page screenshots of site/out served with production CSP headers:
-//  - /vi at 1920, 1440, 390 in both dark and light themes;
-//  - / at 1440 (dark and light);
-//  - /vi/docs/quickstart at 1440 (dark and light).
+// Captures screenshots of site/out served with production CSP headers:
+//  - /vi/docs/rust/0.x/resources (1440 dark, 1440 light, 390 dark);
+//  - /vi/docs/rust/0.x/resources/creating-resources (1440 dark, 1440 light, 390 dark);
+//  - /vi/docs/go/0.x/resources/creating-resources (1440 dark, 1440 light, 390 dark);
+//  - open search dialog on /vi/docs/rust/0.x/resources (1440 dark, 1440 light, 390 dark).
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { chromium } from "@playwright/test";
 import { createSiteServer } from "./serve-out.mjs";
 
-const PORT = Number(process.env.E2E_PORT ?? 3631);
+const PORT = Number(process.env.E2E_PORT ?? 3650);
 const SHOTS_DIR = resolve(process.env.SHOTS_DIR ?? "shots");
 
 const SHOTS = [
-  { name: "vi-dark-1920.png", path: "/vi", width: 1920, height: 1080, dark: true },
-  { name: "vi-light-1920.png", path: "/vi", width: 1920, height: 1080, dark: false },
-  { name: "vi-dark-1440.png", path: "/vi", width: 1440, height: 900, dark: true },
-  { name: "vi-light-1440.png", path: "/vi", width: 1440, height: 900, dark: false },
-  { name: "vi-dark-390.png", path: "/vi", width: 390, height: 844, dark: true },
-  { name: "vi-light-390.png", path: "/vi", width: 390, height: 844, dark: false },
-  { name: "en-dark-1440.png", path: "/", width: 1440, height: 900, dark: true },
-  { name: "en-light-1440.png", path: "/", width: 1440, height: 900, dark: false },
-  { name: "docs-vi-quickstart-dark-1440.png", path: "/vi/docs/quickstart", width: 1440, height: 900, dark: true },
-  { name: "docs-vi-quickstart-light-1440.png", path: "/vi/docs/quickstart", width: 1440, height: 900, dark: false },
+  { name: "resources-rust-dark-1440.png", path: "/vi/docs/rust/0.x/resources", width: 1440, height: 900, dark: true, fullPage: true },
+  { name: "resources-rust-light-1440.png", path: "/vi/docs/rust/0.x/resources", width: 1440, height: 900, dark: false, fullPage: true },
+  { name: "resources-rust-dark-390.png", path: "/vi/docs/rust/0.x/resources", width: 390, height: 844, dark: true, fullPage: true },
+  {
+    name: "creating-resources-rust-dark-1440.png",
+    path: "/vi/docs/rust/0.x/resources/creating-resources",
+    width: 1440,
+    height: 900,
+    dark: true,
+    fullPage: true,
+  },
+  {
+    name: "creating-resources-rust-light-1440.png",
+    path: "/vi/docs/rust/0.x/resources/creating-resources",
+    width: 1440,
+    height: 900,
+    dark: false,
+    fullPage: true,
+  },
+  {
+    name: "creating-resources-rust-dark-390.png",
+    path: "/vi/docs/rust/0.x/resources/creating-resources",
+    width: 390,
+    height: 844,
+    dark: true,
+    fullPage: true,
+  },
+  {
+    name: "creating-resources-go-dark-1440.png",
+    path: "/vi/docs/go/0.x/resources/creating-resources",
+    width: 1440,
+    height: 900,
+    dark: true,
+    fullPage: true,
+  },
+  {
+    name: "creating-resources-go-light-1440.png",
+    path: "/vi/docs/go/0.x/resources/creating-resources",
+    width: 1440,
+    height: 900,
+    dark: false,
+    fullPage: true,
+  },
+  {
+    name: "creating-resources-go-dark-390.png",
+    path: "/vi/docs/go/0.x/resources/creating-resources",
+    width: 390,
+    height: 844,
+    dark: true,
+    fullPage: true,
+  },
+  {
+    name: "search-open-dark-1440.png",
+    path: "/vi/docs/rust/0.x/resources",
+    width: 1440,
+    height: 900,
+    dark: true,
+    fullPage: false,
+    searchQuery: "khong dau",
+  },
+  {
+    name: "search-open-light-1440.png",
+    path: "/vi/docs/rust/0.x/resources",
+    width: 1440,
+    height: 900,
+    dark: false,
+    fullPage: false,
+    searchQuery: "khong dau",
+  },
+  {
+    name: "search-open-dark-390.png",
+    path: "/vi/docs/rust/0.x/resources",
+    width: 390,
+    height: 844,
+    dark: true,
+    fullPage: false,
+    searchQuery: "khong dau",
+  },
 ];
 
 mkdirSync(SHOTS_DIR, { recursive: true });
@@ -49,27 +118,13 @@ try {
     await page.goto(`http://127.0.0.1:${PORT}${shot.path}`, { waitUntil: "networkidle" });
     await page.evaluate(() => document.fonts.ready);
 
-    // Scroll to #demo if present so lazy-loaded WebP demo images decode before full-page capture.
-    await page.evaluate(async () => {
-      const demo = document.getElementById("demo");
-      if (demo) {
-        demo.scrollIntoView({ behavior: "instant", block: "center" });
-        await new Promise((r) => setTimeout(r, 200));
-        const imgs = Array.from(document.querySelectorAll("img"));
-        await Promise.all(
-          imgs.map((img) =>
-            img.complete
-              ? img.decode().catch(() => undefined)
-              : new Promise((resolveImg) => {
-                  img.addEventListener("load", resolveImg, { once: true });
-                  img.addEventListener("error", resolveImg, { once: true });
-                }),
-          ),
-        );
-        window.scrollTo(0, 0);
-        await new Promise((r) => setTimeout(r, 100));
-      }
-    });
+    if (shot.searchQuery) {
+      await page.keyboard.press("Control+k");
+      const dialog = page.locator("[data-docs-search-dialog]");
+      await dialog.waitFor({ state: "visible" });
+      await dialog.locator('input[role="combobox"]').fill(shot.searchQuery);
+      await dialog.locator('[role="option"]').first().waitFor({ state: "visible" });
+    }
 
     const check = await page.evaluate(() => ({
       cspCount: window.__cspCount ?? 0,
@@ -89,7 +144,7 @@ try {
     if (check.scrollWidth > check.innerWidth) {
       throw new Error(`${shot.name}: horizontal overflow (${check.scrollWidth} > ${check.innerWidth})`);
     }
-    await page.screenshot({ path: join(SHOTS_DIR, shot.name), fullPage: true });
+    await page.screenshot({ path: join(SHOTS_DIR, shot.name), fullPage: shot.fullPage });
     console.log(`captured ${shot.name} (theme=${check.theme}, ${check.scrollWidth}/${check.innerWidth})`);
     await context.close();
   }
