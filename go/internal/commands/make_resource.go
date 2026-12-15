@@ -39,10 +39,11 @@ var reservedModels = []string{
 // titleColumns is the priority order of string columns that name a related record in a table or select.
 var titleColumns = []string{"name", "title", "label", "code", "sku", "email", "slug"}
 
-// MakeResource is make:tinoleaf-resource Model [--generate] [--lang=vi|en]: a resource, its inputs and a
-// policy that refuses everything until the developer says who may do what.
+// MakeResource is make:tinoleaf-resource Model [--generate] [--panel=admin] [--lang=vi|en]: a resource,
+// its inputs and a policy that refuses everything until the developer says who may do what.
 type MakeResource struct {
 	generate bool
+	panel    string
 	lang     string
 }
 
@@ -62,6 +63,7 @@ func (*MakeResource) Arguments() []laravel.Argument {
 
 func (m *MakeResource) Flags(flags *flag.FlagSet) {
 	flags.BoolVar(&m.generate, "generate", false, "fill the table, the form and the inputs from the model's fields")
+	flags.StringVar(&m.panel, "panel", "admin", "panel slug whose folder receives the resource")
 	flags.StringVar(&m.lang, "lang", "vi", "language of messages and comments: vi or en")
 }
 
@@ -73,6 +75,13 @@ func (m *MakeResource) runIn(c *console.Console, base string) error {
 	lang, err := parseLang(m.lang)
 	if err != nil {
 		return err
+	}
+	panel := m.panel
+	if !validPanelSlug(panel) {
+		return errors.New(lang.pick(
+			"--panel phải là slug gồm chữ thường, số và dấu gạch ngang (ví dụ: admin, warehouse).",
+			"--panel must be a slug of lowercase letters, digits and `-` (for example: admin, warehouse).",
+		))
 	}
 	modelName := ""
 	if len(c.Args) > 0 {
@@ -115,7 +124,7 @@ func (m *MakeResource) runIn(c *console.Console, base string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := writeNew(c, lang, base, "admin/resources/"+file+".go", gen.resource); err != nil {
+	if _, err := writeNew(c, lang, base, panel+"/resources/"+file+".go", gen.resource); err != nil {
 		return err
 	}
 	if _, err := writeNew(c, lang, base, "policies/"+file+".go", gen.policy); err != nil {
@@ -134,21 +143,35 @@ func (m *MakeResource) runIn(c *console.Console, base string) error {
 	for _, check := range gen.checks {
 		c.Warn(check)
 	}
-	c.Info(lang.pick(
-		"Đăng ký trong panel (admin/panel.go):",
-		"Register it in the panel (admin/panel.go):",
-	))
+	c.Info(fmt.Sprintf(lang.pick(
+		"Đăng ký trong panel (%s/panel.go):",
+		"Register it in the panel (%s/panel.go):",
+	), panel))
 	c.Line("\tResource(resources." + pluralModel + "())")
 	c.Info(lang.pick(
 		"và thêm vào import (nếu chưa có):",
 		"and add to the imports (if not there yet):",
 	))
-	c.Line("\t\"" + module + "/admin/resources\"")
+	c.Line("\t\"" + module + "/" + panel + "/resources\"")
 	c.Warn(fmt.Sprintf(lang.pick(
 		"Policy của %s đang từ chối mọi việc: resource không hiện và mọi endpoint trả 403 cho tới khi bạn sửa policies/%s.go (ví dụ: return auth.Allow(user.IsAdmin)).",
 		"%s policies refuse everything: the resource stays hidden and every endpoint answers 403 until you edit policies/%s.go (for example: return auth.Allow(user.IsAdmin)).",
 	), modelName, file))
 	return nil
+}
+
+// validPanelSlug accepts ^[a-z0-9][a-z0-9-]*$ up to 64 bytes, matching panel.id.
+func validPanelSlug(slug string) bool {
+	if slug == "" || len(slug) > 64 || slug[0] == '-' {
+		return false
+	}
+	for i := range len(slug) {
+		b := slug[i]
+		if !(b >= 'a' && b <= 'z' || b >= '0' && b <= '9' || b == '-') {
+			return false
+		}
+	}
+	return true
 }
 
 // validModelName accepts ^[A-Z][A-Za-z0-9]*$.

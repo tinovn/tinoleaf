@@ -173,3 +173,50 @@ async fn bad_names_and_missing_models_stop_the_command(app: Application) {
     assert!(plain.contains("pub struct CustomerCreateInput {}"), "{plain}");
     std::fs::remove_dir_all(&base).unwrap();
 }
+
+fn panel_flag_app() -> Application {
+    app_in("commands-panel-flag")
+}
+
+#[laravel::test(app = panel_flag_app)]
+async fn panel_flag_writes_into_target_panel_and_rejects_invalid_slugs(app: Application) {
+    let base = folder("commands-panel-flag");
+    for bad in ["Warehouse", "../evil", "/warehouse", "my_panel", "-warehouse", ""] {
+        let arg = if bad.is_empty() {
+            "make:tinoleaf-resource Product --panel=".to_owned()
+        } else {
+            format!("make:tinoleaf-resource Product --panel={bad}")
+        };
+        app.command(&arg)
+            .await
+            .assert_exit_code(1)
+            .assert_error_output_contains("--panel phải là slug");
+    }
+    app.command("make:tinoleaf-resource Product --panel=BadSlug --lang=en")
+        .await
+        .assert_exit_code(1)
+        .assert_error_output_contains("--panel must be a slug");
+    assert!(!base.join("src/admin").exists());
+    assert!(!base.join("src/policies").exists());
+
+    app.command("make:tinoleaf-resource Product --generate --panel=warehouse")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Đã tạo src/warehouse/resources/product.rs")
+        .assert_error_output_contains("Thêm vào src/warehouse/resources/mod.rs:")
+        .assert_error_output_contains("Đăng ký trong panel (src/warehouse/mod.rs):");
+    assert!(base.join("src/warehouse/resources/product.rs").is_file());
+    assert!(base.join("src/policies/product.rs").is_file());
+    assert!(!base.join("src/admin/resources/product.rs").exists());
+
+    // Hyphenated panel slugs map to valid Rust module folders (`back-office` -> `src/back_office/`).
+    app.command("make:tinoleaf-resource Order --panel=back-office --lang=en")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Created src/back_office/resources/order.rs")
+        .assert_error_output_contains("Add to src/back_office/resources/mod.rs:")
+        .assert_error_output_contains("Register it in the panel (src/back_office/mod.rs):");
+    assert!(base.join("src/back_office/resources/order.rs").is_file());
+
+    std::fs::remove_dir_all(&base).unwrap();
+}
