@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"go.laravel.com/date"
+	"go.laravel.com/db"
 )
 
 // Type sets of the model fields each column and field accepts. A pointer type is a nullable column.
@@ -14,6 +15,11 @@ type TextValue interface{ ~string | *string }
 
 // BoolValue is a field a toggle shows or edits.
 type BoolValue interface{ ~bool | *bool }
+
+// StringListValue is a field storing a JSON list of strings, edited by MultiSelect, CheckboxList, or TagsInput.
+type StringListValue interface {
+	~[]string | *[]string | db.JSON[[]string] | *db.JSON[[]string]
+}
 
 // IntegerValue is a field of whole numbers; money is always one, in the currency's smallest unit (đồng).
 type IntegerValue interface {

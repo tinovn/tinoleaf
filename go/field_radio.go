@@ -1,0 +1,127 @@
+package tinoleaf
+
+import (
+	"fmt"
+
+	"github.com/tinovn/tinoleaf/go/schema"
+)
+
+// Radio is a single-choice form field rendered as a vertical radio group or as RadioCards (.Cards()).
+type Radio struct {
+	fieldBase
+	options []schema.ChoiceWithDescription
+	cards   bool
+}
+
+// NewRadio returns a radio field for the model field pointer storing the chosen value (like NewSelect).
+// It panics when field is nil.
+func NewRadio[T any](field *T) *Radio {
+	f := &Radio{fieldBase: newFieldBase(field)}
+	f.def.validate = func(name string) error {
+		if len(f.options) == 0 {
+			return fmt.Errorf("radio `%s` needs at least one option", name)
+		}
+		return nil
+	}
+	f.def.build = func(n nodeName) schema.Field {
+		options := make([]schema.ChoiceWithDescription, len(f.options))
+		copy(options, f.options)
+		return schema.RadioField{
+			Name:        n.Name,
+			Label:       f.resolvedLabel(n.Label),
+			Required:    f.def.required,
+			Disabled:    f.disabled,
+			Hint:        f.hint,
+			Placeholder: f.placeholder,
+			Span:        f.span,
+			Default:     f.defaultVal,
+			Options:     options,
+			Cards:       f.cards,
+		}
+	}
+	return f
+}
+
+// Label sets the label shown above the field. Default: derived from the column name.
+func (f *Radio) Label(label string) *Radio {
+	f.setLabel(label)
+	return f
+}
+
+// Required marks the field as required in the form. The input type's validation rules still decide on the server.
+func (f *Radio) Required() *Radio {
+	f.setRequired()
+	return f
+}
+
+// Disabled shows the field as read-only and non-editable.
+func (f *Radio) Disabled() *Radio {
+	f.setDisabled()
+	return f
+}
+
+// Hint sets the help text displayed under the field.
+func (f *Radio) Hint(hint string) *Radio {
+	f.setHint(hint)
+	return f
+}
+
+// Placeholder sets the placeholder text.
+func (f *Radio) Placeholder(placeholder string) *Radio {
+	f.setPlaceholder(placeholder)
+	return f
+}
+
+// ColumnSpanFull stretches the field across the entire row of a two-column form.
+func (f *Radio) ColumnSpanFull() *Radio {
+	f.setColumnSpanFull()
+	return f
+}
+
+// Option adds a choice without a description in declaration order.
+func (f *Radio) Option(value, label string) *Radio {
+	f.options = append(f.options, schema.ChoiceWithDescription{Value: value, Label: label})
+	f.def.choices = append(f.def.choices, value)
+	return f
+}
+
+// OptionWithDescription adds a choice with a helper description in declaration order.
+func (f *Radio) OptionWithDescription(value, label, description string) *Radio {
+	f.options = append(f.options, schema.ChoiceWithDescription{Value: value, Label: label, Description: description})
+	f.def.choices = append(f.def.choices, value)
+	return f
+}
+
+// Options replaces the choices without descriptions.
+func (f *Radio) Options(choices ...schema.Choice) *Radio {
+	f.options = make([]schema.ChoiceWithDescription, len(choices))
+	f.def.choices = make([]string, len(choices))
+	for i, c := range choices {
+		f.options[i] = schema.ChoiceWithDescription{Value: c.Value, Label: c.Label}
+		f.def.choices[i] = c.Value
+	}
+	return f
+}
+
+// OptionsWithDescription replaces the choices with optional helper descriptions.
+func (f *Radio) OptionsWithDescription(choices ...schema.ChoiceWithDescription) *Radio {
+	f.options = make([]schema.ChoiceWithDescription, len(choices))
+	copy(f.options, choices)
+	f.def.choices = make([]string, len(choices))
+	for i, c := range choices {
+		f.def.choices[i] = c.Value
+	}
+	return f
+}
+
+// Cards draws the choices as Tino DS RadioCards.
+func (f *Radio) Cards() *Radio {
+	f.cards = true
+	return f
+}
+
+// Default sets the initially chosen value on the create form.
+func (f *Radio) Default(value string) *Radio {
+	f.defaultVal = schema.String(value)
+	return f
+}
