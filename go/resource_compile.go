@@ -54,6 +54,7 @@ type resourceMeta struct {
 	infolist                 *compiledInfolist // nil: no view page
 	softDelete               *column           // nil: hard delete
 	pageHeaderActions        []*compiledAction
+	relations                []*compiledRelationManager
 	creates, updates         bool // the resource has a Create, an Update
 }
 
@@ -149,6 +150,18 @@ func (r *Resource[M, U]) compile(p *Panel[U]) (resourceRuntime[U], error) {
 		}
 		if c.m.infolist, err = compileInfolist(infolist, resolver{proto: reflect.ValueOf(proto), where: where + " infolist"}); err != nil {
 			return nil, err
+		}
+	}
+	if len(r.Relations) > 0 {
+		for _, rel := range r.Relations {
+			if rel == nil {
+				return nil, fmt.Errorf("%s: nil relation manager in Relations. Remove the nil entry or pass NewHasMany/NewBelongsToMany.", where)
+			}
+			compiled, err := rel.compileRelation(where)
+			if err != nil {
+				return nil, err
+			}
+			c.m.relations = append(c.m.relations, compiled)
 		}
 	}
 	return c, nil

@@ -69,6 +69,10 @@ type Resource[M any, U auth.Authenticatable] struct {
 
 	// NavigationBadge returns a number shown beside the menu item, such as orders waiting; nil for none.
 	NavigationBadge func(ctx context.Context, user *U) (int64, error)
+
+	// Relations declares related-records managers (has_many and belongs_to_many) shown below the edit
+	// and view pages of this resource.
+	Relations []RelationOf[M, U]
 }
 
 // Creator stores a record from the input of a create request. Build it with CreateWith.
