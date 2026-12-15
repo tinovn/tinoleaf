@@ -227,6 +227,14 @@ func TestEveryFixtureRoundTripsAndPassesSchema(t *testing.T) {
 				roundTripFixture[schema.NotificationsListResponse](t, def, raw)
 			case "NotificationsUnreadCount":
 				roundTripFixture[schema.NotificationsUnreadCount](t, def, raw)
+			case "LoginChallengeResponse":
+				roundTripFixture[schema.LoginChallengeResponse](t, def, raw)
+			case "TwoFactorSetupResponse":
+				roundTripFixture[schema.TwoFactorSetupResponse](t, def, raw)
+			case "RecoveryCodesResponse":
+				roundTripFixture[schema.RecoveryCodesResponse](t, def, raw)
+			case "SessionsResponse":
+				roundTripFixture[schema.SessionsResponse](t, def, raw)
 			default:
 				t.Fatalf("no Go type mapped for $defs/%s", def)
 			}

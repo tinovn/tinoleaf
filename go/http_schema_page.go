@@ -35,6 +35,13 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		page.Widgets = widgets
+	case q.Page == "profile" && p.profile != nil:
+		page.Page = schema.PageMeta{Kind: schema.PageKindProfile, Title: textProfileTitle.in(p.locale)}
+		profile, err := p.profileCapabilities(r, user)
+		if err != nil {
+			return web.Fail(err)
+		}
+		page.Profile = profile
 	case len(segments) == 1 || len(segments) == 2 && segments[1] == "create":
 		res := p.findResource(segments[0])
 		if res == nil {

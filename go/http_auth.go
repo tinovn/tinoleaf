@@ -10,6 +10,7 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/model"
 	"go.laravel.com/rate"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
@@ -107,8 +108,129 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
+	remember := in.Remember != nil && *in.Remember
+	if p.twoFactorOn() {
+		row, err := twoFactorEnabled(r, (*user).AuthIdentifier())
+		if err != nil {
+			return web.Fail(err)
+		}
+		if row != nil {
+			// Not signed in yet: a new session id, and the sign-in waits in it for the code.
+			r.Session().Regenerate()
+			r.Session().Put(pendingTwoFactorKey(p.id), pendingTwoFactor{
+				UserID:    (*user).AuthIdentifier(),
+				Remember:  remember,
+				ExpiresAt: time.Now().Add(5 * time.Minute).Unix(),
+			})
+			return web.JSON(schema.LoginChallengeResponse{TwoFactorRequired: true})
+		}
+	}
 	// A new session id (no fixation); the remember cookie only when asked for.
-	if err := auth.Login(r, user, in.Remember != nil && *in.Remember); err != nil {
+	if err := auth.Login(r, user, remember); err != nil {
+		return web.Fail(err)
+	}
+	return web.NoContent()
+}
+
+// pendingTwoFactor is a sign-in whose password was right, waiting for its code, kept in the session for
+// five minutes.
+type pendingTwoFactor struct {
+	UserID    string `json:"user_id"`
+	Remember  bool   `json:"remember"`
+	ExpiresAt int64  `json:"expires_at"`
+}
+
+func pendingTwoFactorKey(panelID string) string { return "tinoleaf." + panelID + ".pending_2fa" }
+
+// twoFactorLimit counts the codes tried for one account, or from one IP address, while signing in.
+var twoFactorLimit = rate.Per(5, 5*time.Minute)
+
+// twoFactorLoginInput is the body of POST {path}/_login/2fa: a 6-digit code from the app, or one recovery code.
+type twoFactorLoginInput struct {
+	Code *string `json:"code"`
+}
+
+// loginTwoFactor is the second step of a sign-in: a code from the app (each time step once) or a recovery
+// code (each once). Five tries per account and per IP address in five minutes; past them the waiting
+// sign-in is dropped and the password is asked again. Access and LoginGuard are checked again, since the
+// user may have been locked in between.
+func (p *Panel[U]) loginTwoFactor(r *web.Request) *web.Response {
+	var in twoFactorLoginInput
+	if err := r.ValidateInto(&in); err != nil {
+		return web.Fail(err)
+	}
+	refuse := func(message text) *web.Response {
+		failed := validation.Errors{{Field: "code", Messages: []string{message.in(p.locale)}}}
+		return web.Fail(&web.InputError{Fields: failed})
+	}
+	sess := r.Session()
+	key := pendingTwoFactorKey(p.id)
+	pending, ok := sess.Value[pendingTwoFactor](key)
+	if !ok || pending.ExpiresAt <= time.Now().Unix() {
+		sess.Forget(key)
+		return refuse(textTwoFactorExpired)
+	}
+	code := ""
+	if in.Code != nil {
+		code = strings.TrimSpace(*in.Code)
+	}
+	if code == "" {
+		return refuse(textTwoFactorCodeRequired)
+	}
+	byAccount := fmt.Sprintf("tinoleaf:%s:2fa:account:%s", p.id, pending.UserID)
+	byIP := fmt.Sprintf("tinoleaf:%s:2fa:ip:%s", p.id, ipKey(r.IP()))
+	for _, counter := range []string{byIP, byAccount} {
+		if _, err := rate.Attempt(r, counter, twoFactorLimit); err != nil {
+			sess.Forget(key)
+			return web.Fail(err)
+		}
+	}
+
+	// The query auth.ModelUsers.Find runs; later requests load the user through the app's own Users.
+	found, err := model.Find[U](r, pending.UserID)
+	user, err := auth.Found(&found, err)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if user != nil {
+		allowed, err := p.allows(r, user)
+		if err != nil {
+			laravel.Report(r, err)
+			allowed = false
+		}
+		if !allowed {
+			user = nil
+		}
+	}
+	row, err := twoFactorEnabled(r, pending.UserID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	// Gone, locked, or two-step sign-in turned off since the password: sign in again.
+	if user == nil || row == nil {
+		sess.Forget(key)
+		return refuse(textTwoFactorExpired)
+	}
+	accepted := false
+	if isRecoveryCode(code) {
+		accepted, err = row.useRecoveryCode(r, code)
+	} else {
+		var step int64
+		if step, err = row.matchingStep(r, code); err == nil && step != 0 {
+			accepted, err = row.useStep(r, step)
+		}
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !accepted {
+		return refuse(textTwoFactorCodeWrong)
+	}
+	sess.Forget(key)
+	if err := rate.Clear(r, byAccount); err != nil {
+		return web.Fail(err)
+	}
+	if err := auth.Login(r, user, pending.Remember); err != nil {
 		return web.Fail(err)
 	}
 	return web.NoContent()

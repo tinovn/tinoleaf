@@ -44,6 +44,10 @@ type Panel[U auth.Authenticatable] struct {
 	databaseNotifications    bool
 	notificationsPollSeconds int
 
+	area             schema.PanelArea
+	environmentLabel string
+	profile          *Profile
+
 	// all is every panel of the application, as Register received them, for the panel picker.
 	all []AnyPanel
 }
@@ -118,6 +122,28 @@ func (p *Panel[U]) DatabaseNotifications() *Panel[U] {
 func (p *Panel[U]) NotificationsPollSeconds(seconds int) *Panel[U] {
 	p.notificationsPollSeconds = seconds
 	return p
+}
+
+// StaffArea draws the staff area: a staff badge on the top bar and the sign-in page, for panels the shop's
+// own staff use rather than its customers.
+func (p *Panel[U]) StaffArea() *Panel[U] { p.area = schema.PanelAreaStaff; return p }
+
+// EnvironmentLabel puts a chip on the top bar naming the environment, such as "Sản xuất" or "Thử nghiệm",
+// 1 to 40 characters.
+func (p *Panel[U]) EnvironmentLabel(label string) *Panel[U] { p.environmentLabel = label; return p }
+
+// Profile adds a profile page at {path}/profile, linked from the account menu: see Profile.
+func (p *Panel[U]) Profile(profile *Profile) *Panel[U] { p.profile = profile; return p }
+
+// twoFactorOn says whether a panel of the application with user type U offers two-step sign-in. One
+// session serves every panel, so then each of them asks a user who turned it on for a code at sign-in.
+func (p *Panel[U]) twoFactorOn() bool {
+	for _, any := range p.all {
+		if other, ok := any.(*Panel[U]); ok && other.profile != nil && other.profile.twoFactorIssuer != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // NavigationGroup starts a labelled group of the menu; resources added after it belong to it.

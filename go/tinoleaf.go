@@ -86,7 +86,7 @@ func (p *Package) Register(app *laravel.Registrar) error {
 	}
 	app.Assets(AssetNamespace, files)
 	// The commands are there before any panel exists: tinoleaf:install writes the first one.
-	app.Commands(&commands.Install{}, &commands.MakeResource{}, &pruneUploads{})
+	app.Commands(&commands.Install{}, &commands.MakeResource{}, &pruneUploads{}, &resetTwoFactor{})
 	return nil
 }
 
