@@ -89,10 +89,11 @@ pub(crate) async fn hits<R: Resource>(path: &str, user: &R::User, q: &str) -> la
         .map(|model| {
             let (_, key) = fields_and_key(model, <R::Model as Model>::META.key.name())?;
             let viewable = R::can_view(user, model);
+            let segment = encode_query(&key);
             let href = if viewable && has_view_page {
-                format!("{path}/{}/{key}", R::SLUG)
+                format!("{path}/{}/{segment}", R::SLUG)
             } else if viewable && R::can_update(user, model) {
-                format!("{path}/{}/{key}/edit", R::SLUG)
+                format!("{path}/{}/{segment}/edit", R::SLUG)
             } else {
                 format!("{path}/{}?q={}", R::SLUG, encode_query(q))
             };
@@ -109,7 +110,8 @@ pub(crate) async fn hits<R: Resource>(path: &str, user: &R::User, q: &str) -> la
         .collect()
 }
 
-/// `text` as a query string value: unreserved characters kept, every other byte percent-encoded.
+/// `text` as a query string value or a path segment: unreserved characters kept, every other byte
+/// percent-encoded.
 fn encode_query(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for byte in text.bytes() {

@@ -116,6 +116,9 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	page.Navigation = nav
+	if page.GlobalSearch, err = p.searchBar(r, user); err != nil {
+		return web.Fail(err)
+	}
 	return web.JSON(page)
 }
 

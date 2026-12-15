@@ -53,6 +53,7 @@ func (p *Panel[U]) register(app *laravel.Registrar) error {
 						data.Post("/_action/{resource}/{action}", p.actionOn).Name(name + "action")
 						data.Get("/_options/{resource}/{name}", p.optionsOf).Name(name + "options")
 						data.Get("/_widgets/{id}", p.widgetData).Name(name + "widgets")
+						data.Get("/_search", p.globalSearch).Name(name + "search")
 					})
 				})
 			})

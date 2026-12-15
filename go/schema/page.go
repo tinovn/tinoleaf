@@ -96,5 +96,5 @@ type Page struct {
 	Actions      []CustomAction      `json:"actions,omitempty"`
 	Widgets      Widgets             `json:"widgets,omitempty"`
 	Relations    []RelationManager   `json:"relations,omitempty"`
-	GlobalSearch *GlobalSearchConfig `json:"global_search,omitempty"`
+	GlobalSearch *GlobalSearchConfig `json:"global_search,omitzero"` // omitzero: a bar without a placeholder is {}
 }
