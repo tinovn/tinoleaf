@@ -47,11 +47,18 @@ tinoleaf.NewTernaryFilter(&p.IsVisible).
 	FalseLabel("Hidden")
 ```
 
+### `Default` {#default}
+
+Sets the initial boolean filter (`true` or `false`) applied by the renderer via URL when `filter[<name>]` is absent. The server **never** auto-applies defaults; an empty `?filter[<name>]=` parameter is ignored as unfiltered (`200` on both `_rows` and `_export`).
+
+{{go-snippet:stock-filter-default}}
+
 ## Testing {#testing}
 
 ```go check="ActingAs,Get,AssertOK,AssertStatus"
 admin := client.ActingAs(adminUser)
 admin.Get("/admin/_rows/products?filter[is_visible]=false").AssertOK()
+admin.Get("/admin/_rows/products?filter[is_visible]=").AssertOK()
 admin.Get("/admin/_rows/products?filter[is_visible]=invalid").AssertStatus(422)
 ```
 

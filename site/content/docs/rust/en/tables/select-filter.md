@@ -78,10 +78,27 @@ SelectFilter::make(Product::category_id)
     .searchable()
 ```
 
+### `default` {#default}
+
+Sets the initial value applied by the renderer when the list URL omits `filter[<name>]`. When static `.options(..)` are declared, `Panel::check` stops boot if `default` is not among them.
+
+```rust check="SelectFilter,make,options,default"
+SelectFilter::make(Order::status)
+    .options([("new", "Pending"), ("paid", "Paid")])
+    .default("new")
+```
+
+The server **never** auto-applies `default` on `_rows` or `_export`; the renderer reflects defaults in the URL. Clearing a filter sends an empty `?filter[<name>]=`, which the server treats as unfiltered (`200` on both `_rows` and `_export`).
+
 ## Testing {#testing}
 
 ```rust check="get,acting_as,assert_ok,assert_status"
 app.get("/admin/_rows/products?filter[category_id]=1")
+    .acting_as(&admin)
+    .await
+    .assert_ok();
+
+app.get("/admin/_rows/products?filter[category_id]=")
     .acting_as(&admin)
     .await
     .assert_ok();

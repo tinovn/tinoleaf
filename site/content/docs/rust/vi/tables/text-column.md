@@ -106,6 +106,12 @@ TextColumn::make(Product::category_id).relationship(Category::name)
 TextColumn::make(Product::sku).hide_below(Breakpoint::Md)
 ```
 
+### `limit` {#limit}
+
+Cắt ngắn hiển thị ô ở tối đa `n` ký tự (`1..=500`, `Panel::check` dừng khởi động nếu ngoài khoảng này) kèm tooltip xem đủ nội dung khi rê chuột hoặc focus. Máy chủ luôn giữ nguyên toàn bộ văn bản trong `_rows`, `TableWidget` và xuất CSV.
+
+{{snippet:order-note-limit}}
+
 ## Kiểm thử {#kiem-thu}
 
 ```rust check="get,acting_as,assert_ok"

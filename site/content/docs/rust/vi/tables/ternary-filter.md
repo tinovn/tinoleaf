@@ -47,10 +47,21 @@ TernaryFilter::make(Product::is_visible)
     .false_label("Đang ẩn")
 ```
 
+### `default` {#default}
+
+Đặt trạng thái mặc định (`true` hoặc `false`) mà renderer áp qua URL khi người dùng mở bảng lần đầu chưa có `filter[<tên>]`. Máy chủ **không** tự áp mặc định; tham số rỗng `?filter[<tên>]=` được bỏ qua (không lọc, trả `200` trên cả `_rows` lẫn `_export`).
+
+{{snippet:stock-filter-default}}
+
 ## Kiểm thử {#kiem-thu}
 
 ```rust check="get,acting_as,assert_ok,assert_status"
 app.get("/admin/_rows/products?filter[is_visible]=false")
+    .acting_as(&admin)
+    .await
+    .assert_ok();
+
+app.get("/admin/_rows/products?filter[is_visible]=")
     .acting_as(&admin)
     .await
     .assert_ok();

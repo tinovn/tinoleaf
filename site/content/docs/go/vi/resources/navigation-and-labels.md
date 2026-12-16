@@ -28,6 +28,15 @@ Gán hàm `NavigationBadge: func(ctx context.Context, user *U) (int64, error)` t
 - Để `NavigationBadge` bằng `nil` sẽ ẩn nhãn số; trả về số nguyên sẽ hiển thị viên số đếm (`tabular-nums`).
 - Nếu hàm trả về `error`, Tinoleaf báo lỗi vào hệ thống ghi lỗi của framework và bỏ qua viên số để không làm hỏng phản hồi của trang.
 
+## Ẩn resource khỏi menu với `HiddenInNavigation` {#hidden-in-navigation}
+
+Đặt `HiddenInNavigation: true` trên `Resource` cho các resource phụ (ví dụ nhãn, danh mục tra cứu) vẫn cần đường dẫn trực tiếp, tìm kiếm toàn panel hoặc làm đích cho quan hệ mà không làm chật thanh bên:
+
+{{go-snippet:tag-hidden-in-navigation}}
+
+- Resource ẩn không xuất hiện trong `navigation` của `_schema` (nhóm menu rỗng tự bị lược bỏ) và không gọi `NavigationBadge`.
+- Mọi đường dẫn (`{path}/{slug}`, `_schema?page={slug}`, `_rows`, `_records`), kiểm quyền (`200` khi được phép, `403` khi không có quyền), tìm toàn panel và tra cứu quan hệ (`NewSelect`, `NewMultiSelect`, `NewBelongsToMany`) vẫn hoạt động bình thường.
+
 :::cards
 - panels | Panel | Sắp xếp các nhóm điều hướng, thương hiệu và widget trên `NewPanel`.
 - reference/icons-and-colors | Biểu tượng, màu và khung | Tra cứu đủ 48 hằng số `schema.Icon`.

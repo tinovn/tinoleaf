@@ -106,6 +106,12 @@ Hides the column below `Breakpoint::Md` (`768 px`) or `Breakpoint::Lg` (`1024 px
 TextColumn::make(Product::sku).hide_below(Breakpoint::Md)
 ```
 
+### `limit` {#limit}
+
+Truncates the rendered cell text to `n` characters (`1..=500`, enforced at boot by `Panel::check`) with the full text available on hover or focus. The server always sends the full untruncated text in `_rows`, `TableWidget`, and CSV exports.
+
+{{snippet:order-note-limit}}
+
 ## Testing {#testing}
 
 ```rust check="get,acting_as,assert_ok"

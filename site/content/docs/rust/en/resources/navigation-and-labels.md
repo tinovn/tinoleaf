@@ -28,6 +28,15 @@ Implement the optional `navigation_badge(user)` method on `Resource` to display 
 - Returning `Ok(None)` hides the badge; returning `Ok(Some(count))` renders the count pill (`tabular-nums`).
 - If `navigation_badge` returns an `Err(..)`, Tinoleaf reports the error once through `laravel::report` and omits the badge rather than failing the entire page load.
 
+## Hiding a resource from navigation (`HIDDEN_IN_NAVIGATION`) {#hidden-in-navigation}
+
+Set `const HIDDEN_IN_NAVIGATION: bool = true;` on `Resource` for auxiliary resources (such as tags or lookup tables) that should remain reachable by direct URL, global search, and relationship fields without cluttering the sidebar:
+
+{{snippet:tag-hidden-in-navigation}}
+
+- Hidden resources are omitted from `_schema` `navigation` (empty navigation groups are dropped automatically) and skip `navigation_badge`.
+- All routes (`{path}/{slug}`, `_schema?page={slug}`, `_rows`, `_records`), permission checks (`200` when authorized, `403` when denied), global search hits, and relationship lookups (`Select`, `MultiSelect`, `RelationManager`) remain unchanged.
+
 :::cards
 - panels | Panels | Organize navigation groups, branding, and dashboard widgets on `Panel`.
 - reference/icons-and-colors | Icons, colors and layout tokens | Browse all 48 `Icon` variants available for resources and widgets.

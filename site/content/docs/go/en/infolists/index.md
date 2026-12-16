@@ -2,7 +2,7 @@
 title: Infolists
 navTitle: Overview
 sectionTitle: Infolists
-description: Declare read-only record detail layouts in Go with NewInfolist, NewInfolistSection, Aside cards, and seven typed Go 1.27 entry builders.
+description: Declare read-only record detail layouts in Go with NewInfolist, NewInfolistSection, Aside cards, and eight typed Go 1.27 entry builders.
 order: 55
 ---
 
@@ -53,7 +53,7 @@ tinoleaf.NewInfolist().
 | `.Description(text)` | Optional subtitle under the section title |
 | `.Aside()` | Place the section in the narrow right-hand column |
 | `.Columns(n)` | Override entry columns (`1`, `2`, or `3`) for this section |
-| `.Entry(e)` | Append any of the seven `Entry` builders (`NewTextEntry`, `NewNumberEntry`, `NewMoneyEntry`, `NewBadgeEntry`, `NewBooleanEntry`, `NewDateEntry`, `NewImageEntry`) in declaration order |
+| `.Entry(e)` | Append any of the eight `Entry` builders (`NewTextEntry`, `NewNumberEntry`, `NewMoneyEntry`, `NewBadgeEntry`, `NewBooleanEntry`, `NewDateEntry`, `NewImageEntry`, `NewJSONEntry`) in declaration order |
 
 ## Startup checks (`tinoleaf.New`) {#boot-checks}
 
@@ -67,5 +67,6 @@ When the panel boots, `tinoleaf.New` enforces two infolist invariants automatica
 - infolists/text-entry | TextEntry | Read-only text with monospace, copy button, placeholder, and `belongs_to` titles.
 - infolists/badge-entry | BadgeEntry | Status pills mapping raw values to five semantic colors.
 - infolists/image-entry | ImageEntry | Read-only same-origin image or image grid with a lightbox Dialog.
+- forms/json-input | JsonInput & JsonEntry | Edit and display 2-space formatted JSON values on forms and infolists.
 - resources/authorization | Authorization | Coordinate `CanViewAny`, `CanView`, `CanUpdate`, and `CanDelete`.
 :::

@@ -60,6 +60,12 @@ TableWidget::<OrderResource>::latest("don-moi", 5)
 TableWidget::<OrderResource>::latest("don-moi", 5).can_view(AdminPolicy::view_panel)
 ```
 
+### `query` {#query}
+
+Thu hẹp thêm tập dòng hiển thị trong widget (ví dụ chỉ lấy đơn chờ xử lý). Hàm này luôn chạy **sau** `R::query(user)` và sau bộ lọc bỏ bản ghi trong thùng rác nên không bao giờ thay thế hay mở rộng phạm vi của resource; nếu hàm trả lỗi, widget vẫn cô lập lỗi thành `500` riêng mà không làm hỏng phần còn lại của trang tổng quan.
+
+{{snippet:pending-orders-widget}}
+
 ## Kiểm thử {#kiem-thu}
 
 ```rust check="get,acting_as,assert_ok,assert_status"

@@ -106,6 +106,12 @@ tinoleaf.NewTextColumn(&p.CategoryID).Relationship(func(c *models.Category) *str
 tinoleaf.NewTextColumn(&p.SKU).HideBelow(schema.BreakpointMd)
 ```
 
+### `Limit` {#limit}
+
+Cắt ngắn hiển thị ô ở tối đa `n` ký tự (`1..=500`, `tinoleaf.New` dừng khởi động nếu ngoài khoảng này) kèm tooltip xem đủ nội dung khi rê chuột hoặc focus. Máy chủ luôn giữ nguyên toàn bộ văn bản trong `_rows`, `TableWidget` và xuất CSV.
+
+{{go-snippet:order-note-limit}}
+
 ## Kiểm thử {#kiem-thu}
 
 ```go check="ActingAs,Get,AssertOK"

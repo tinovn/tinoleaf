@@ -77,11 +77,25 @@ tinoleaf.NewSelectFilter(&p.CategoryID).
 	Searchable()
 ```
 
+### `Default` {#default}
+
+Sets the initial value applied by the renderer when the list URL omits `filter[<name>]`. When static `.Option(..)` choices are declared, `tinoleaf.New` stops boot if `Default` is not among them.
+
+```go check="NewSelectFilter,Option,Default"
+tinoleaf.NewSelectFilter(&o.Status).
+	Option("new", "Pending").
+	Option("paid", "Paid").
+	Default("new")
+```
+
+The server **never** auto-applies `Default` on `_rows` or `_export`; the renderer reflects defaults in the URL. Clearing a filter sends an empty `?filter[<name>]=`, which the server treats as unfiltered (`200` on both `_rows` and `_export`).
+
 ## Testing {#testing}
 
 ```go check="ActingAs,Get,AssertOK,AssertStatus"
 admin := client.ActingAs(adminUser)
 admin.Get("/admin/_rows/products?filter[category_id]=1").AssertOK()
+admin.Get("/admin/_rows/products?filter[category_id]=").AssertOK()
 admin.Get("/admin/_rows/products?filter[undeclared]=1").AssertStatus(422)
 ```
 

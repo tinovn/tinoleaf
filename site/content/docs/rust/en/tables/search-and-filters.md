@@ -37,6 +37,12 @@ TernaryFilter::make(Product::is_visible)
     .false_label("Đang ẩn")
 ```
 
+## Default filters and empty parameters {#default-filters}
+
+- Call `.default(val)` on `SelectFilter` (or `.default(bool)` on `TernaryFilter`) to emit a default value in `_schema`. When `SelectFilter` declares static `.options(..)`, `Panel::check` enforces that the default belongs to those options.
+- The renderer applies defaults via the URL when first opening the table; the server **never** auto-applies defaults on `_rows` or `_export`.
+- When an operator clears a filter with a default, the URL sends an empty `?filter[<name>]=` — the server treats empty values as unfiltered (no `422`) for both `SelectFilter` and `TernaryFilter` on `_rows` and `_export`.
+
 :::cards
 - guides/databases-and-search | Databases and search | Configure PostgreSQL or MySQL and index Vietnamese accent-insensitive search.
 - tables/columns | Columns | Review all six column types and `.searchable()` / `.sortable()` options.

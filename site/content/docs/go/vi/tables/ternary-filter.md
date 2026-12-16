@@ -47,11 +47,18 @@ tinoleaf.NewTernaryFilter(&p.IsVisible).
 	FalseLabel("Đang ẩn")
 ```
 
+### `Default` {#default}
+
+Đặt trạng thái mặc định (`true` hoặc `false`) mà renderer áp qua URL khi người dùng mở bảng lần đầu chưa có `filter[<tên>]`. Máy chủ **không** tự áp mặc định; tham số rỗng `?filter[<tên>]=` được bỏ qua (không lọc, trả `200` trên cả `_rows` lẫn `_export`).
+
+{{go-snippet:stock-filter-default}}
+
 ## Kiểm thử {#kiem-thu}
 
 ```go check="ActingAs,Get,AssertOK,AssertStatus"
 admin := client.ActingAs(adminUser)
 admin.Get("/admin/_rows/products?filter[is_visible]=false").AssertOK()
+admin.Get("/admin/_rows/products?filter[is_visible]=").AssertOK()
 admin.Get("/admin/_rows/products?filter[is_visible]=invalid").AssertStatus(422)
 ```
 
