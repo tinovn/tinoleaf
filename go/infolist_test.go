@@ -70,15 +70,17 @@ func TestCompiledInfolistMatchesAllKindsFixture(t *testing.T) {
 		t.Fatalf("compileInfolist: %v", err)
 	}
 	raw, got := marshalAndCheck(t, "Infolist", compiled.schema)
-	// page.all-kinds.json also carries v1.5 image entry whose builder is tested separately.
+	// page.all-kinds.json also carries v1.5 image entry and v1.9 TextEntry.link whose builders
+	// are tested separately or added in later tasks.
 	want := fixture["infolist"].(map[string]any)
 	for _, secAny := range want["sections"].([]any) {
 		sec := secAny.(map[string]any)
 		kept := make([]any, 0)
 		for _, entAny := range sec["entries"].([]any) {
-			typ := entAny.(map[string]any)["type"]
-			if typ != "image" {
-				kept = append(kept, entAny)
+			m := entAny.(map[string]any)
+			if m["type"] != "image" {
+				delete(m, "link")
+				kept = append(kept, m)
 			}
 		}
 		sec["entries"] = kept

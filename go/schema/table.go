@@ -77,7 +77,17 @@ func unmarshalColumn(raw jsontext.Value, opts json.Options) (Column, error) {
 	}
 }
 
-// TextColumn displays a text value, with optional secondary description, mono font, and copy button.
+// TextLink selects how a TextColumn or TextEntry links to its _urls target.
+type TextLink string
+
+const (
+	// TextLinkPage renders a plain <a href> link bypassing the SPA router.
+	TextLinkPage TextLink = "page"
+	// TextLinkDownload renders a plain <a href download> link bypassing the SPA router.
+	TextLinkDownload TextLink = "download"
+)
+
+// TextColumn displays a text value, with optional secondary description, mono font, copy button, and link.
 type TextColumn struct {
 	Name        string     `json:"name"`
 	Label       string     `json:"label"`
@@ -88,6 +98,7 @@ type TextColumn struct {
 	Mono        bool       `json:"mono,omitzero"`
 	Copyable    bool       `json:"copyable,omitzero"`
 	Limit       int        `json:"limit,omitzero"`
+	Link        TextLink   `json:"link,omitempty"`
 }
 
 func (TextColumn) isColumn() {}
