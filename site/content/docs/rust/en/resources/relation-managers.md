@@ -68,9 +68,17 @@ fn relations() -> Vec<RelationManager<Self::Model, Self::User>> {
 | --- | --- | --- |
 | `.title(..)` | `ChildResource::plural_label()` | Card heading or tab label |
 | `.icon(..)` | `ChildResource::ICON` | Two-layer icon shown beside the heading |
-| `.table(\|t\| ..)` | `ChildResource::table(..)` | Custom columns, filters, actions, and default sort |
-| `.form(\|f\| ..)` | `None` | Modal create/edit form for `has_many` |
+| `.table(\|t\| ..)` | `ChildResource::table(..)` | Custom columns, filters, actions, `.reorderable(..)` / `.before_reorder(..)`, and default sort |
+| `.form(\|f\| ..)` | `None` | Modal create/edit form for `has_many` (supports `Repeater`, `visible_when`, and `disabled_when`) |
 | `.allow_on_view()` | `false` (read-only) | Keeps write buttons (`create`, `attach`, `detach`) enabled on the view page |
+
+## Reordering `has_many` records {#reordering}
+
+Enable drag-and-drop ordering inside a `has_many` relation by calling `.reorderable(Child::position)` (and optional `.before_reorder(..)`) inside `.table(|t| ...)`. The Shop demo orders products inside each category and rejects moving hidden products ahead of visible ones:
+
+{{snippet:category-products-reorder}}
+
+Reordering is available on `has_many` relations only (`belongs_to_many` relations omit `reorderable` from `_schema` and answer `404` on `_reorder`). `POST _relations/{res}/{key}/{rel}/_reorder` requires parent `can_update` and child `can_update` on every live child of the parent (`1..=200` keys) before running `before_reorder` and writing positions `1..=n` in one transaction.
 
 ## Startup validation (`Panel::check`) {#startup-validation}
 
@@ -90,6 +98,7 @@ Every route under `{path}/_relations/{resource}/{key}/{relation}/...` authorizes
 | `POST _relations/{res}/{key}/{rel}/_records` | Parent `can_update` + child `can_create` (`has_many`) | `201 Saved` |
 | `PATCH _relations/{res}/{key}/{rel}/_records/{child_key}` | Parent `can_update` + child belongs to parent + child `can_update` | `200 Saved` |
 | `DELETE _relations/{res}/{key}/{rel}/_records/{child_key}` | Parent `can_update` + child belongs to parent + child `can_delete` | `204` |
+| `POST _relations/{res}/{key}/{rel}/_reorder` | Parent `can_update` + child `can_update` on every live child (`has_many`, 1–200 keys) | `204` |
 | `GET _relations/{res}/{key}/{rel}/_attach-options?q=` | Parent `can_update` + child `can_view_any` (`belongs_to_many`) | `200 Options` (excludes attached rows) |
 | `POST _relations/{res}/{key}/{rel}/_attach` | Parent `can_update` + child inside `Child::query(user)` | `200 ActionResult` |
 | `POST _relations/{res}/{key}/{rel}/_detach` | Parent `can_update` (`belongs_to_many`, 1–100 keys) | `200 ActionResult` |

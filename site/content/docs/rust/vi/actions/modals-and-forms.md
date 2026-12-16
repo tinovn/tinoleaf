@@ -57,7 +57,9 @@ Action::<Order, User>::make("cancel-order", "Huỷ đơn")
     })
 ```
 
-Mọi builder trường cơ bản đều có hàm `make_untyped`: `TextInput`, `Textarea`, `Select`, `Toggle`, `NumberInput`, `MoneyInput`, `DatePicker`, `DateTimePicker`. Với `Select::make_untyped("...").relationship(...)`, renderer tự động gửi kèm `?action=<ten>&record=<key>` tới `GET {path}/_options/{resource}/{field}`.
+Mọi builder trường dùng được trong hộp thoại đều có `make_untyped`: `TextInput`, `Textarea`, `Select`, `MultiSelect`, `CheckboxList`, `Radio`, `TagsInput`, `Toggle`, `NumberInput`, `MoneyInput`, `DatePicker`, `DateTimePicker` và `JsonInput` (`FileUpload` và `Repeater` không dùng trong hộp thoại action). Với `Select::make_untyped("...").relationship(...)`, renderer tự động gửi kèm `?action=<ten>&record=<key>` tới `GET {path}/_options/{resource}/{field}`.
+
+Các trường trong hộp thoại hỗ trợ đầy đủ `.visible_when(..)` và `.disabled_when(..)` qua nhóm hàm `When` không gắn cột (`When::eq_untyped`, `When::neq_untyped`, `When::is_in_untyped`, `When::not_in_untyped`, `When::filled_untyped`, `When::blank_untyped`). Vì hộp thoại không có bản ghi đang lưu, giá trị gửi lên của trường ẩn hoặc bị khoá sẽ bị bỏ qua và thay bằng `.default(..)` (hoặc để trống).
 
 ## Xử lý `422` và làm mới phiên CSRF {#xu-ly-loi}
 

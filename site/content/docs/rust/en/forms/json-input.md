@@ -77,6 +77,7 @@ app.post_json(
 ```
 
 :::cards
-- forms/fields | Fields | Review all fourteen field builders and `disabled_when` conditional locking.
+- forms/fields | Fields | Review all fifteen field builders, `visible_when`, and `disabled_when` conditional rules.
+- forms/repeater | Repeater | Build 2-level repeatable sub-forms stored in JSON columns and displayed with `JsonEntry`.
 - infolists | Infolists | Organize read-only detail pages with all eight entry builders.
 :::
