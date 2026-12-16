@@ -14,11 +14,15 @@ pub struct Product {
     pub price: i64,
     pub compare_price: Option<i64>,
     #[default]
+    pub on_sale: bool,
+    pub sale_price: Option<i64>,
+    #[default]
     pub stock: i32,
     #[default]
     pub is_visible: bool,
     pub image_path: Option<String>,
     pub description: Option<String>,
+    pub specs: Option<serde_json::Value>,
     #[default]
     pub options: Json<Vec<String>>,
     #[default]

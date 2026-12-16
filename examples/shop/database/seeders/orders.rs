@@ -7,6 +7,13 @@ use crate::models::{Customer, Order, OrderStatus};
 const ORDER_COUNT: usize = 300;
 const FIRST_CODE: usize = 10_183;
 
+const ORDER_NOTES: [&str; 4] = [
+    "Giao giờ hành chính, gửi tại lễ tân toà nhà nếu khách đang họp và giữ lạnh bánh.",
+    "Viết chữ Chúc mừng sinh nhật lên mặt bánh, kèm bộ 5 nến nhỏ và dao cắt bánh.",
+    "Khách nhận tại tiệm lúc 18 giờ, đóng hộp quà kèm ruy băng đỏ.",
+    "Ít ngọt, không rắc hạt.",
+];
+
 /// 300 đơn hàng cố định trải khoảng 50 ngày; đơn mới nhất là `10482`.
 #[seeder]
 pub async fn orders() -> laravel::Result<()> {
@@ -53,12 +60,21 @@ pub async fn orders() -> laravel::Result<()> {
             _ => OrderStatus::Paid,
         };
 
+        let note = if i == 299 {
+            Some("Giao trước 17 giờ, gọi điện trước khi tới cổng chung cư toà B và viết chữ Chúc mừng sinh nhật.")
+        } else if status == OrderStatus::New || i % 5 == 0 {
+            Some(ORDER_NOTES[i % ORDER_NOTES.len()])
+        } else {
+            None
+        };
+
         create!(Order {
             code,
             customer_id,
             items_count,
             total,
             status,
+            note,
             placed_at,
             created_at: placed_at,
             updated_at: placed_at,

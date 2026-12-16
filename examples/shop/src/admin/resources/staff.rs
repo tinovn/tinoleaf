@@ -122,7 +122,7 @@ impl Resource for StaffResource {
             .column(TextColumn::make(User::email).label("Email").searchable())
             .column(role)
             .column(DateColumn::make(User::locked_at).label("Khoá lúc").sortable())
-            .column(TextColumn::make(User::lock_reason).label("Lý do khoá"))
+            .column(TextColumn::make(User::lock_reason).label("Lý do khoá").limit(40))
             .default_sort(User::name, SortDirection::Asc)
             .action(lock_action())
             .action(unlock_action())

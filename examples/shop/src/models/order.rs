@@ -29,6 +29,7 @@ pub struct Order {
     /// Đồng, không có phần lẻ.
     pub total: i64,
     pub status: OrderStatus,
+    pub note: Option<String>,
     pub placed_at: Timestamp,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,

@@ -21,8 +21,11 @@ impl Resource for TagResource {
     type CreateInput = TagCreateInput;
     type UpdateInput = TagUpdateInput;
 
+    // docs:start tag-hidden-in-navigation
     const SLUG: &'static str = "tags";
     const ICON: Icon = Icon::Tag;
+    const HIDDEN_IN_NAVIGATION: bool = true;
+    // docs:end
 
     fn label() -> &'static str {
         "nhãn"
