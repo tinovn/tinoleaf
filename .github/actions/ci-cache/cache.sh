@@ -15,9 +15,11 @@ avail_gb=$((avail_kb / 1024 / 1024))
 cache_gb=$(($(du -sk "$root" | cut -f1) / 1024 / 1024))
 if ((avail_gb < min_free_gb || used_pct > max_used_pct || cache_gb > max_cache_gb)); then
   echo "::warning::disk ${used_pct}% used, ${avail_gb} GB free, caches ${cache_gb} GB: wiping ${root}"
+  # The Go module cache is read-only (0444 files in 0555 folders): make it writable before removing it.
+  chmod -R u+w "$root"
   find "$root" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 fi
-find "$root" -mindepth 1 -maxdepth 1 -type d -mtime +7 -print -exec rm -rf {} +
+find "$root" -mindepth 1 -maxdepth 1 -type d -mtime +7 -print -exec chmod -R u+w {} + -exec rm -rf {} +
 
 dir="$root/target-$family"
 mkdir -p "$dir"
