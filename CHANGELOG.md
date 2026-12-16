@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [go/v0.2.4] - 2026-12-17
+
+The Laravel Go version, same scope as `0.2.4` (`schema/v1` `1.10`, same HTTP contract, byte-identical `go/dist`).
+
+### Added
+
+- `Panel.ChromeColor`, `Action.URL` / `.NewTab()` link actions, `HiddenOnEdit` on relation managers, and `Table.EmptyAction` / relation `EmptyAction` empty-state buttons.
+
+## [0.2.4] - 2026-12-17
+
 ### Added
 
 - Panel frame colour (schema v1.10): `Panel::chrome_color("#0f2a6e")` in Rust and `Panel.ChromeColor("#0f2a6e")` in Go (validated at boot as `#` plus six hex digits like `brand_color`), emitted as `Brand.chrome_color` in both `Boot` (HTML shell) and `Page.panel.brand`, independent of `brand_color`. The renderer derives all sidebar, top bar, and sign-in hero frame tokens via a CSP-safe CSSOM stylesheet at ≥ 4.5:1 contrast in light and dark modes, leaving default frame tokens untouched when unset.

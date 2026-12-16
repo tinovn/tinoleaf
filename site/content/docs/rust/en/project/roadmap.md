@@ -5,7 +5,11 @@ description: Shipped Tinoleaf 0.2.0 milestones and planned capabilities after 0.
 order: 132
 ---
 
-This page tracks what shipped in `0.2.0` to `0.2.3` (`v0.2.3` and `go/v0.2.3`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `0.2.0` to `0.2.4` (`v0.2.4` and `go/v0.2.4`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in 0.2.4 {#shipped-in-0-2-4}
+
+- **Frame colour, link actions and empty states:** a panel frame colour for the sidebar and top bar with derived AA tokens in light and dark mode and a matching login art (`chrome_color`); record actions that are plain same-origin links on rows and on view and edit page headers, optionally in a new tab (`url`, `new_tab`); relation managers shown only on the view page (`hidden_on_edit`); a link button in a table's empty state, static or computed from the parent record (`empty_action`). Schema `v1.10` (`CHANGELOG.md`).
 
 ## Shipped in 0.2.3 {#shipped-in-0-2-3}
 
@@ -36,6 +40,6 @@ This page tracks what shipped in `0.2.0` to `0.2.3` (`v0.2.3` and `go/v0.2.3`) a
 - **Under consideration, no date:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant. These are ideas, not commitments (`README.md` §Roadmap).
 
 :::cards
-- project | Project overview | Check current `v0.2.3` and `go/v0.2.3` compatibility.
-- project/limitations | Known limitations in 0.2 | Review current `0.2.3` boundaries and workarounds.
+- project | Project overview | Check current `v0.2.4` and `go/v0.2.4` compatibility.
+- project/limitations | Known limitations in 0.2 | Review current `0.2.4` boundaries and workarounds.
 :::
