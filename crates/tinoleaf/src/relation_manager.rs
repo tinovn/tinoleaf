@@ -390,12 +390,7 @@ impl<M: Model, R: Resource> HasManyRelation<M, R> {
     }
 
     fn resolved_table(&self) -> TableSpec {
-        let mut table = self.table.clone().unwrap_or_else(|| R::table(Table::new()).into_spec());
-        // Reordering is only defined on tables and `has_many` relations, never on `belongs_to_many`.
-        table.reorder = None;
-        table.before_reorder = None;
-        table.schema.reorderable = false;
-        table
+        self.table.clone().unwrap_or_else(|| R::table(Table::new()).into_spec())
     }
 }
 
