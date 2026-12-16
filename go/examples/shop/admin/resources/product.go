@@ -3,6 +3,7 @@ package resources
 import (
 	"context"
 	stdjson "encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"strconv"
 	"strings"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/tinovn/tinoleaf/go/examples/shop/models"
 	"github.com/tinovn/tinoleaf/go/examples/shop/policies"
+	"github.com/tinovn/tinoleaf/go/examples/shop/services"
 )
 
 // docs:start product-resource
@@ -188,6 +190,26 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 												VisibleWhen(tinoleaf.WhenUntypedEq("display", "swatch")).
 												ColumnSpanFull(),
 										).
+										// docs:start product-dependent-options
+										Field(
+											tinoleaf.NewInputSelect("show_if_group", "Hiện khi chọn nhóm").
+												Hint("Chỉ liệt kê các nhóm đứng trước nhóm này trong cùng biểu mẫu.").
+												Placeholder("Luôn hiện").
+												OptionsUsing(func(_ context.Context, oc *tinoleaf.OptionsContext[models.User]) ([]schema.Choice, error) {
+													return precedingOptionGroups(oc), nil
+												}),
+										).
+										Field(
+											tinoleaf.NewInputSelect("show_if_value", "Hiện khi chọn giá trị").
+												VisibleWhen(tinoleaf.WhenUntypedFilled("show_if_group")).
+												Placeholder("Chọn giá trị của nhóm trên").
+												Searchable().
+												OptionsUsing(func(_ context.Context, oc *tinoleaf.OptionsContext[models.User]) ([]schema.Choice, error) {
+													return selectedGroupValues(oc), nil
+												}).
+												DependsOn("show_if_group"),
+										).
+										// docs:end
 										Field(
 											tinoleaf.NewUntypedRepeater("values").
 												Label("Giá trị lựa chọn").
@@ -306,7 +328,21 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 								Label("Trên cửa hàng").
 								TrueLabel("Đang hiện").
 								FalseLabel("Đang ẩn"),
+						).
+						// docs:start product-download-entry
+						Entry(
+							tinoleaf.NewTextEntry(&p.ImagePath).
+								Label("Tải ảnh gốc").
+								Placeholder("Chưa có ảnh").
+								URL(func(p *models.Product) string {
+									if p.ImagePath == nil || *p.ImagePath == "" {
+										return ""
+									}
+									return fmt.Sprintf("%s/_files/products/%d/image_path", services.AdminPathFromEnv(), p.ID)
+								}).
+								Download(),
 						),
+					// docs:end
 				)
 		},
 		GlobalSearchColumns:  func(p *models.Product) []any { return []any{&p.Name, &p.SKU} },
@@ -430,6 +466,77 @@ func toSpecsJSON(raw *string) *db.JSON[stdjson.RawMessage] {
 	}
 	v := db.NewJSON(stdjson.RawMessage(*raw))
 	return &v
+}
+
+// precedingOptionGroups returns choices for option_groups placed before the current repeater item.
+func precedingOptionGroups(oc *tinoleaf.OptionsContext[models.User]) []schema.Choice {
+	groups := parseOptionGroupsForm(oc.Form)
+	limit := len(groups)
+	if len(oc.ItemIndex) > 0 && oc.ItemIndex[0] < limit {
+		limit = oc.ItemIndex[0]
+	}
+	out := make([]schema.Choice, 0, limit)
+	for _, g := range groups[:limit] {
+		code, _ := g["code"].(string)
+		name, _ := g["name"].(string)
+		if code != "" && name != "" {
+			out = append(out, schema.Choice{Value: code, Label: name})
+		}
+	}
+	return out
+}
+
+// selectedGroupValues returns the values of the preceding option group selected in item.show_if_group.
+func selectedGroupValues(oc *tinoleaf.OptionsContext[models.User]) []schema.Choice {
+	wanted := rawJSONString(oc.Item["show_if_group"])
+	if wanted == "" {
+		return nil
+	}
+	groups := parseOptionGroupsForm(oc.Form)
+	limit := len(groups)
+	if len(oc.ItemIndex) > 0 && oc.ItemIndex[0] < limit {
+		limit = oc.ItemIndex[0]
+	}
+	for _, g := range groups[:limit] {
+		if code, _ := g["code"].(string); code != wanted {
+			continue
+		}
+		vals := optionGroupValues(g)
+		out := make([]schema.Choice, 0, len(vals))
+		for _, v := range vals {
+			vc, _ := v["code"].(string)
+			vl, _ := v["label"].(string)
+			if vc != "" && vl != "" {
+				out = append(out, schema.Choice{Value: vc, Label: vl})
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+func parseOptionGroupsForm(form map[string]jsontext.Value) []map[string]any {
+	if form == nil {
+		return nil
+	}
+	raw, ok := form["option_groups"]
+	if !ok || len(raw) == 0 {
+		return nil
+	}
+	var groups []map[string]any
+	if err := stdjson.Unmarshal(raw, &groups); err != nil {
+		return nil
+	}
+	return groups
+}
+
+func rawJSONString(raw jsontext.Value) string {
+	if raw.Kind() != '"' {
+		return ""
+	}
+	var s string
+	_ = stdjson.Unmarshal(raw, &s)
+	return s
 }
 
 // docs:start product-option-group-codes

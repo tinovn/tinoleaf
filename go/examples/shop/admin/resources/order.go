@@ -217,13 +217,18 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 				statusFilter.Option(string(s.value), s.label)
 			}
 			return tinoleaf.NewTable().
+				// docs:start order-code-link
 				Column(
 					tinoleaf.NewTextColumn(&o.Code).
 						Label("Đơn").
 						Mono().
 						Searchable().
-						Sortable(),
+						Sortable().
+						URL(func(o *models.Order) string {
+							return fmt.Sprintf("%s/orders/%d", services.AdminPathFromEnv(), o.ID)
+						}),
 				).
+				// docs:end
 				Column(
 					tinoleaf.NewTextColumn(&o.CustomerID).
 						Label("Khách").
