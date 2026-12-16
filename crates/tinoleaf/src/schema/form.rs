@@ -1,7 +1,11 @@
 use serde::{Deserialize, Serialize};
-use serde_json::{Number, Value};
+use serde_json::{Map, Number, Value};
 
 use super::common::{Choice, ChoiceWithDescription, Icon, is_false};
+
+/// One item of a repeater field value: sub-field names (plus optional server-owned `item_key` and
+/// `lock_field`) mapped to scalar, string-list, or nested repeater-item-list JSON values.
+pub type RepeaterItem = Map<String, Value>;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Form {
@@ -105,6 +109,8 @@ impl<'de> Deserialize<'de> for Fieldset {
 }
 
 /// One item in `Section.items`: either a form field or a [`Fieldset`].
+// Keeping `Field` unboxed preserves the public v0.2 `SectionItem::Field(Field)` variant signature.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq)]
 pub enum SectionItem {
     Field(Field),
@@ -159,7 +165,8 @@ pub enum ConditionValue {
     Bool(bool),
 }
 
-/// Condition that locks a form field when the target field's JSON value satisfies `op`.
+/// Condition that locks (`disabled_when`) or shows (`visible_when`) a form field when the target
+/// field's JSON value satisfies `op`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FieldCondition {
     pub field: String,
@@ -181,12 +188,15 @@ pub struct Field {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub disabled_when: Option<Box<FieldCondition>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visible_when: Option<Box<FieldCondition>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hint: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placeholder: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub span: Option<FieldSpan>,
-    /// Initial value on a create form: a string, number, boolean, or list of strings, never null.
+    /// Initial value on a create form: a string, number, boolean, list of strings, or list of
+    /// repeater items, never null.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<Value>,
     #[serde(flatten)]
@@ -247,6 +257,33 @@ impl<'de> Deserialize<'de> for FieldSpan {
 
         deserializer.deserialize_any(FieldSpanVisitor)
     }
+}
+
+/// Repeater-specific schema configuration carried by [`FieldKind::Repeater`].
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RepeaterField {
+    pub fields: Vec<Field>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub add_label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item_key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item_label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lock_field: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub reorderable: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub collapsible: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub cloneable: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_items: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_items: Option<u16>,
+    /// Grid columns for sub-fields inside each item (`1..=4`). `None` = 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub columns: Option<u8>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -352,6 +389,8 @@ pub enum FieldKind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         rows: Option<u8>,
     },
+    /// Repeatable list of structured sub-field items (up to 2 nesting levels; max 200 items by default).
+    Repeater(Box<RepeaterField>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -179,6 +179,7 @@ impl<M: Model> Table<M> {
             soft_deletes: false,
             csv_export: None,
             csv_import: None,
+            reorderable: false,
         };
         TableSpec {
             schema,

@@ -871,13 +871,17 @@ fn every_kind_equals_the_all_kinds_fixture() {
         got_table["bulk_actions"].as_array().unwrap().iter().collect::<Vec<_>>(),
         expected_v10_bulk
     );
-    // page.all-kinds.json also carries v1.5 file_upload field; compare the form after removing it here.
+    // page.all-kinds.json also carries v1.5 file_upload and v1.8 repeater / visible_when whose builders
+    // live in other tasks; compare the form after removing them here.
     let mut expected_form = expected["form"].clone();
     for section in expected_form["sections"].as_array_mut().unwrap() {
-        section["fields"]
-            .as_array_mut()
-            .unwrap()
-            .retain(|f| f["type"].as_str() != Some("file_upload"));
+        let fields = section["fields"].as_array_mut().unwrap();
+        fields.retain(|f| !matches!(f["type"].as_str(), Some("file_upload" | "repeater")));
+        for field in fields.iter_mut() {
+            if let Some(obj) = field.as_object_mut() {
+                obj.remove("visible_when");
+            }
+        }
     }
     assert_eq!(to_value(&form.schema()), expected_form);
 }
