@@ -12,7 +12,7 @@ order: 40.87
 
 The Go Shop demo uses `NewRepeater(&p.OptionGroups)` for product option groups (2 levels: option groups → option values) with a server-owned `locked` flag, conditional `VisibleWhen`, and conditional `DisabledWhen`:
 
-{{go-snippet:product-repeater}}
+{{go-snippet:product-option-groups}}
 
 ## Supported column types {#supported-column-types}
 
@@ -90,7 +90,7 @@ Before running `ValidateInto` and the app's `Create`/`Update` handler, the serve
 
 Tinoleaf never generates `ItemKey` values automatically; assign incremental codes (such as `g_<n>` / `v_<n>`) inside your save handlers so key formats stay under application control:
 
-{{go-snippet:product-repeater-codes}}
+{{go-snippet:product-option-group-codes}}
 
 ## Displaying on view pages {#view-page}
 

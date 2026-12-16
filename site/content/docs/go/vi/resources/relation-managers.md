@@ -82,7 +82,7 @@ Relations: []tinoleaf.RelationOf[models.Product, models.User]{
 
 Trong `NewHasMany`, gọi `.Reorderable(&child.Position)` và tuỳ chọn `.BeforeReorder(..)` ngay bên trong `.Table(..)`:
 
-{{go-snippet:category-products-reorderable}}
+{{go-snippet:category-products-reorder}}
 
 - Endpoint: `POST {path}/_relations/{resource}/{key}/{relation}/_reorder` với thân `{"keys": [...]}`.
 - Quan hệ `belongs_to_many` không hỗ trợ sắp xếp (`POST .../_reorder` trả `404`, kể cả khi resource con tự bật `Reorderable`).

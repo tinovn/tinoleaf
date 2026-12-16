@@ -12,7 +12,7 @@ order: 40.87
 
 Ứng dụng mẫu Shop Go dùng `NewRepeater(&p.OptionGroups)` cho nhóm lựa chọn sản phẩm (2 tầng: nhóm lựa chọn → danh sách giá trị), có cờ khoá `locked`, điều kiện ẩn hiện `VisibleWhen` và khoá trường con `DisabledWhen`:
 
-{{go-snippet:product-repeater}}
+{{go-snippet:product-option-groups}}
 
 ## Kiểu cột hỗ trợ {#kieu-cot-ho-tro}
 
@@ -90,7 +90,7 @@ Trước khi gọi `ValidateInto` và handler `Create`/`Update`, máy chủ áp 
 
 Tinoleaf không tự sinh `ItemKey`; ứng dụng tự đặt mã (ví dụ `g_<n>` / `v_<n>` tăng dần) khi lưu để kiểm soát định dạng mã ổn định theo nghiệp vụ:
 
-{{go-snippet:product-repeater-codes}}
+{{go-snippet:product-option-group-codes}}
 
 ## Hiển thị trên trang xem chi tiết {#trang-xem}
 

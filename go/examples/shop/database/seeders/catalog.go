@@ -138,11 +138,25 @@ func catalog(ctx context.Context) error {
 		return err
 	}
 
-	var posByCategory [len(categorySeeds)]int32
+	// Assign positions 1..n per category with visible products first, hidden products after.
+	var visibleCounts [len(categorySeeds)]int32
+	for _, row := range productSeeds {
+		if row.isVisible {
+			visibleCounts[row.category]++
+		}
+	}
+	var visiblePos [len(categorySeeds)]int32
+	var hiddenPos [len(categorySeeds)]int32
 	products := make([]models.Product, len(productSeeds))
 	for i, row := range productSeeds {
-		posByCategory[row.category]++
-		position := posByCategory[row.category]
+		var position int32
+		if row.isVisible {
+			visiblePos[row.category]++
+			position = visiblePos[row.category]
+		} else {
+			hiddenPos[row.category]++
+			position = visibleCounts[row.category] + hiddenPos[row.category]
+		}
 		var comparePrice *int64
 		if row.comparePrice > 0 {
 			comparePrice = new(row.comparePrice * 1_000)

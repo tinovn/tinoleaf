@@ -196,53 +196,58 @@ func TestShopV18CategoriesAndRelationReorder(t *testing.T) {
 		t.Fatalf("reordered categories = %v, want %v", gotKeys, reordered)
 	}
 
-	// 2. Category "banh-kem" -> has_many "products" is reorderable with BeforeReorder rejecting stock == 0 at #1.
-	cakesCat, err := model.Query[models.Category]().WhereEq("slug", "banh-kem").First(c.Context())
+	// 2. Category "theo-mua" -> has_many "products" is reorderable with visible products seeded first
+	//    and BeforeReorder rejecting placing a hidden product (is_visible == false) before a visible one.
+	seasonalCat, err := model.Query[models.Category]().WhereEq("slug", "theo-mua").First(c.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	cakesKey := strconv.FormatInt(cakesCat.ID, 10)
-	relRowsRes := as.GetJSON("/admin/_relations/categories/" + cakesKey + "/products/_rows").AssertOK()
+	seasonalKey := strconv.FormatInt(seasonalCat.ID, 10)
+	relRowsRes := as.GetJSON("/admin/_relations/categories/" + seasonalKey + "/products/_rows").AssertOK()
 	var relRows tinoschema.Rows
 	_ = json.Unmarshal([]byte(relRowsRes.Body), &relRows)
 	if len(relRows.Data) != 10 {
-		t.Fatalf("expected 10 products in banh-kem, got %d", len(relRows.Data))
+		t.Fatalf("expected 10 live products in theo-mua, got %d", len(relRows.Data))
 	}
 	prodKeys := make([]string, len(relRows.Data))
-	var zeroStockIdx int = -1
+	firstHiddenIdx := -1
 	for i, r := range relRows.Data {
 		prodKeys[i] = r.Key
-		if string(r.Values["sku"].Raw()) == `"BK-0188"` {
-			zeroStockIdx = i
+		vis := string(r.Values["is_visible"].Raw()) == "true"
+		if !vis && firstHiddenIdx < 0 {
+			firstHiddenIdx = i
+		}
+		if vis && firstHiddenIdx >= 0 {
+			t.Fatalf("seeded visible product %s appeared after hidden product at index %d", r.Key, i)
 		}
 	}
-	if zeroStockIdx < 0 {
-		t.Fatalf("could not find zero-stock BK-0188 in banh-kem relation rows")
+	if firstHiddenIdx != 7 {
+		t.Fatalf("expected 7 visible products before 3 hidden products in theo-mua, firstHiddenIdx=%d", firstHiddenIdx)
 	}
 
-	// Attempting to move zero-stock BK-0188 to index 0 is blocked with 422 by BeforeReorder!
+	// Attempting to move hidden product before visible ones is blocked with 422 by BeforeReorder!
 	badOrder := make([]string, 0, len(prodKeys))
-	badOrder = append(badOrder, prodKeys[zeroStockIdx])
+	badOrder = append(badOrder, prodKeys[firstHiddenIdx])
 	for i, k := range prodKeys {
-		if i != zeroStockIdx {
+		if i != firstHiddenIdx {
 			badOrder = append(badOrder, k)
 		}
 	}
-	badRes := as.PostJSON("/admin/_relations/categories/"+cakesKey+"/products/_reorder", map[string]any{
+	badRes := as.PostJSON("/admin/_relations/categories/"+seasonalKey+"/products/_reorder", map[string]any{
 		"keys": badOrder,
 	}).AssertStatus(422)
-	if !strings.Contains(badRes.Body, "hết hàng") {
-		t.Fatalf("expected Vietnamese out-of-stock message, got %s", badRes.Body)
+	if !strings.Contains(badRes.Body, "Sản phẩm đang ẩn phải đứng sau sản phẩm đang hiện.") {
+		t.Fatalf("expected Vietnamese hidden-after-visible message, got %s", badRes.Body)
 	}
 
-	// Swapping the first two in-stock cakes succeeds (204) and persists in _rows.
+	// Swapping the first two visible products succeeds (204) and persists in _rows.
 	goodOrder := slices.Clone(prodKeys)
 	goodOrder[0], goodOrder[1] = goodOrder[1], goodOrder[0]
-	as.PostJSON("/admin/_relations/categories/"+cakesKey+"/products/_reorder", map[string]any{
+	as.PostJSON("/admin/_relations/categories/"+seasonalKey+"/products/_reorder", map[string]any{
 		"keys": goodOrder,
 	}).AssertStatus(204)
 
-	relRowsAfterRes := as.GetJSON("/admin/_relations/categories/" + cakesKey + "/products/_rows").AssertOK()
+	relRowsAfterRes := as.GetJSON("/admin/_relations/categories/" + seasonalKey + "/products/_rows").AssertOK()
 	var relRowsAfter tinoschema.Rows
 	_ = json.Unmarshal([]byte(relRowsAfterRes.Body), &relRowsAfter)
 	gotProdKeys := make([]string, len(relRowsAfter.Data))

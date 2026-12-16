@@ -97,7 +97,7 @@ return tinoleaf.ActionSuccess("Đã xác nhận đơn hàng").
 
 Dùng `.FillForm(map[string]any{...})` trên action một bản ghi (đầu trang sửa) để gợi ý giá trị cho các trường trong form mà **không tự lưu vào CSDL**. Ví dụ action **"Viết mô tả mẫu"** trong Shop Go:
 
-{{go-snippet:product-fill-form}}
+{{go-snippet:product-fill-description}}
 
 Quy tắc bảo mật và hành vi của `FillForm`:
 

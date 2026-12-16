@@ -45,7 +45,7 @@ Every field builder supports these common configuration methods (`NewRepeater` o
 
 Attach `.VisibleWhen(tinoleaf.When...)` to hide a field completely when the condition is `false` (the renderer skips drawing and `required` validation, and the server ignores submitted values just like locked fields):
 
-{{go-snippet:product-visible-when}}
+{{go-snippet:product-hidden-reason}}
 
 Attach `.DisabledWhen(tinoleaf.When...)` to disable an input in the browser while keeping it visible and **ignore submitted values on the server** whenever the condition evaluates to `true`:
 

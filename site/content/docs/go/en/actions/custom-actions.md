@@ -97,7 +97,7 @@ return tinoleaf.ActionSuccess("Order confirmed").
 
 Call `.FillForm(map[string]any{...})` from a single-record action (edit page header) to pre-fill form fields **without writing to the database**. The Go Shop demo uses this for **"Viết mô tả mẫu"** (`draft-description`):
 
-{{go-snippet:product-fill-form}}
+{{go-snippet:product-fill-description}}
 
 Server filtering and UI rules for `FillForm`:
 

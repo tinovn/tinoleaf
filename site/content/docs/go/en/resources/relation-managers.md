@@ -82,7 +82,7 @@ Relations: []tinoleaf.RelationOf[models.Product, models.User]{
 
 Inside `NewHasMany`, enable `.Reorderable(&child.Position)` and an optional `.BeforeReorder(..)` hook directly on `.Table(..)`:
 
-{{go-snippet:category-products-reorderable}}
+{{go-snippet:category-products-reorder}}
 
 - Endpoint: `POST {path}/_relations/{resource}/{key}/{relation}/_reorder` with body `{"keys": [...]}`.
 - `belongs_to_many` relations do not support reordering (`POST .../_reorder` returns `404`, and `reorderable` is stripped even if the child resource enables it on its own table).

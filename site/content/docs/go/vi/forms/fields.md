@@ -45,7 +45,7 @@ Mọi builder trường đều có sẵn các phương thức cấu hình chung 
 
 Gắn `.VisibleWhen(tinoleaf.When...)` để ẩn hoàn toàn trường khi điều kiện sai (renderer không vẽ, không kiểm `required`, và máy chủ bỏ qua giá trị gửi lên giống trường bị khoá):
 
-{{go-snippet:product-visible-when}}
+{{go-snippet:product-hidden-reason}}
 
 Gắn `.DisabledWhen(tinoleaf.When...)` để giữ trường hiển thị ở trạng thái khoá trên trình duyệt và **bỏ qua giá trị gửi lên trên máy chủ** khi điều kiện đúng:
 

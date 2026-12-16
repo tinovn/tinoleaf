@@ -55,7 +55,7 @@ func Categories() *tinoleaf.Resource[models.Category, models.User] {
 		CanUpdate:  policies.CategoryUpdate,
 		CanDelete:  policies.CategoryDelete,
 		// The category's products, shown on the category page with drag-and-drop ordering.
-		// docs:start category-products-reorderable
+		// docs:start category-products-reorder
 		Relations: []tinoleaf.RelationOf[models.Category, models.User]{
 			tinoleaf.NewHasMany[models.Category, models.Product, models.User]("products", Products(), func(p *models.Product) any { return &p.CategoryID }).
 				Title("Sản phẩm trong danh mục").
@@ -68,11 +68,16 @@ func Categories() *tinoleaf.Resource[models.Category, models.User] {
 						Column(tinoleaf.NewToggleColumn(&p.IsVisible).Label("Hiện")).
 						Reorderable(&p.Position).
 						BeforeReorder(func(_ context.Context, _ *models.User, records []*models.Product) error {
-							if len(records) > 0 && records[0].Stock == 0 {
-								return &web.InputError{Fields: validation.Errors{{
-									Field:    "keys",
-									Messages: []string{"Không đưa sản phẩm hết hàng lên vị trí đầu danh mục."},
-								}}}
+							seenHidden := false
+							for _, p := range records {
+								if !p.IsVisible {
+									seenHidden = true
+								} else if seenHidden {
+									return &web.InputError{Fields: validation.Errors{{
+										Field:    "keys",
+										Messages: []string{"Sản phẩm đang ẩn phải đứng sau sản phẩm đang hiện."},
+									}}}
+								}
 							}
 							return nil
 						}).

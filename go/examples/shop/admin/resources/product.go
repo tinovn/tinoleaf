@@ -159,7 +159,7 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 										ColumnSpanFull(),
 								).
 								// docs:end
-								// docs:start product-repeater
+								// docs:start product-option-groups
 								Field(
 									tinoleaf.NewRepeater(&p.OptionGroups).
 										Label("Nhóm lựa chọn").
@@ -238,7 +238,7 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 										Searchable().
 										MaxItems(5),
 								).
-								// docs:start product-visible-when
+								// docs:start product-hidden-reason
 								Field(tinoleaf.NewToggle(&p.IsVisible).Label("Hiện trên cửa hàng").Default(true)).
 								Field(
 									tinoleaf.NewTextarea(&p.HiddenReason).
@@ -432,7 +432,7 @@ func toSpecsJSON(raw *string) *db.JSON[stdjson.RawMessage] {
 	return &v
 }
 
-// docs:start product-repeater-codes
+// docs:start product-option-group-codes
 
 // assignOptionGroupCodes stamps incremental g_<n> and v_<n> keys onto new Repeater items that arrived
 // without a code; existing keys stay unchanged.
@@ -496,7 +496,7 @@ func nextOptionCode(items []map[string]any, prefix string) int {
 
 // docs:end
 
-// docs:start product-fill-form
+// docs:start product-fill-description
 
 // draftDescriptionAction fills the product's description input on the edit page from a fixed template
 // without saving, letting the editor review or undo before clicking Save.
