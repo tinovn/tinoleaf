@@ -140,7 +140,15 @@ impl Resource for LinkItemResource {
                 Action::make("open-link", "Mở liên kết")
                     .icon(Icon::Globe)
                     .can_run(|user: &User, item: &V10Item| user.role == "admin" && !item.code.starts_with("DENY"))
-                    .url(|item: &V10Item| item.link_url.clone())
+                    .url(|item: &V10Item| {
+                        item.link_url.as_deref().map(|u| {
+                            if u == "SENTINEL_NUL" {
+                                "/a\u{0000}b".to_owned()
+                            } else {
+                                u.to_owned()
+                            }
+                        })
+                    })
                     .new_tab(),
             )
             .action(
@@ -215,7 +223,15 @@ impl Resource for LinkItemResource {
             Action::make("open-parent", "Mở cha")
                 .icon(Icon::Tag)
                 .can_run(|user: &User, item: &V10Item| user.role == "admin" && !item.code.starts_with("DENY"))
-                .url(|item: &V10Item| item.link_url.clone())
+                .url(|item: &V10Item| {
+                    item.link_url.as_deref().map(|u| {
+                        if u == "SENTINEL_NUL" {
+                            "/a\u{0000}b".to_owned()
+                        } else {
+                            u.to_owned()
+                        }
+                    })
+                })
                 .new_tab()
                 .into(),
             Action::make("header-regular", "Ghi chú")
@@ -783,7 +799,7 @@ async fn row_and_header_link_actions_enforce_can_run_trash_and_url_safety(app: A
         "/a b",
         "http://x",
         too_long.as_str(),
-        "/a\u{0000}b",
+        "SENTINEL_NUL",
         "/a\nb",
         "/a\u{007f}b",
     ];
