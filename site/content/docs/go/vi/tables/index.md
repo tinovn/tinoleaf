@@ -27,10 +27,34 @@ order: 50
 | `.BeforeReorder(fn)` | Hook chạy trong transaction `_reorder` với danh sách bản ghi theo thứ tự mới; trả `*web.InputError` để chặn `422` |
 | `.PerPage(int)` | Số dòng mặc định mỗi trang trong `{10, 25, 50, 100}` (mặc định `25`, kiểm lúc khởi động) |
 | `.EmptyState(title, desc)` | Tiêu đề và câu mô tả khi bảng chưa có dòng nào khớp |
+| `.EmptyAction(label, url)` | Nút liên kết chính đặt dưới mô tả của trạng thái trống (URL tương đối cố định, nhãn `1..60` ký tự; đòi có `EmptyState`) |
 | `.EditAction()`, `.DeleteAction()` | Bật nút sửa (`CanUpdate`) và xoá đơn lẻ (`CanDelete`) trên từng dòng |
 | `.BulkDeleteAction()` | Bật xoá nhiều dòng trong một transaction (`CanDelete` từng bản ghi) |
 | `.ExportCSV(..)` | Bật nút xuất CSV trên đầu trang và thanh chọn nhiều dòng qua `NewCSVExport` (`CanExport` bắt buộc) |
 | `.ImportCSV(..)` | Bật nút nhập CSV mở hộp thoại tải tệp mẫu và kiểm lỗi theo dòng qua `NewCSVImport` (`CanImport` bắt buộc) |
+
+## Nút ở trạng thái trống (`EmptyAction`) {#nut-trang-thai-trong}
+
+Gắn một nút liên kết chính (`<a href>` tải cả trang) ngay dưới mô tả của trạng thái trống khi bảng hoàn toàn chưa có dữ liệu. Bộ hiển thị chỉ hiện nút này khi bảng **thật sự trống** (không có chữ tìm kiếm, không có bộ lọc đang bật và không ở chế độ thùng rác).
+
+### URL cố định trên bảng resource (`Table.EmptyAction`) {#empty-action-table}
+
+```go check="NewTable,Column,NewTextColumn,EmptyState,EmptyAction"
+tinoleaf.NewTable().
+	Column(tinoleaf.NewTextColumn(&c.Name).Label("Tên")).
+	EmptyState("Chưa có danh mục", "Tạo danh mục đầu tiên để phân loại sản phẩm.").
+	EmptyAction("Tạo danh mục", "/admin/categories/create")
+```
+
+### URL tính theo bản ghi cha trên bảng quan hệ (`Relation.EmptyAction`) {#empty-action-relation}
+
+Trên `NewHasMany` hoặc `NewBelongsToMany`, dùng `.EmptyAction(label, func(*M) string)` để tính URL theo bản ghi cha đã nạp ở cả trang sửa lẫn trang xem. Ví dụ quan hệ **Nhãn** của sản phẩm trong Shop Go:
+
+{{go-snippet:product-tags-empty-action}}
+
+- **Ưu tiên nút động:** nếu bảng của quan hệ cũng khai `Table.EmptyAction`, nút động trên quan hệ sẽ đè lên nút cố định; closure trả `""` sẽ ẩn hẳn nút (bỏ cả nút cố định).
+- **Luật URL và cảnh báo:** URL theo cùng quy tắc URL tương đối an toàn (bắt đầu `/`, không `//`, không `\`, không khoảng trắng/ký tự điều khiển, tối đa `2048` ký tự). URL sai từ closure bị bỏ nút và ghi `warn` một lần.
+- **Kiểm tra lúc khởi động:** dừng nếu bảng (của resource hay quan hệ) khai `EmptyAction` mà không có `EmptyState`, nhãn rỗng hoặc dài quá `60` ký tự, hoặc URL cố định vi phạm luật URL.
 
 ## Kéo thả sắp xếp dòng (`Reorderable` & `BeforeReorder`) {#reorderable}
 
