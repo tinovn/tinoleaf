@@ -2,11 +2,11 @@
 title: MultiSelect
 navTitle: MultiSelect
 groupTitle: Trường nhập
-description: Ô chọn nhiều giá trị từ danh sách tĩnh hoặc từ bản ghi của resource khác trong Rust, hiển thị thẻ đã chọn kèm nút gỡ và tìm kiếm không cần dấu.
+description: Ô chọn nhiều giá trị từ danh sách tĩnh, lựa chọn phụ thuộc tính trên máy chủ (options_using) hoặc từ bản ghi của resource khác trong Rust, hiển thị thẻ đã chọn kèm nút gỡ và tìm kiếm không cần dấu.
 order: 40.81
 ---
 
-`MultiSelect` cho phép chọn nhiều giá trị dạng mảng chuỗi `Vec<String>` (lưu trên cột JSON `Json<Vec<String>>`), lựa chọn là danh sách tĩnh hoặc bản ghi của một resource khác. Bộ hiển thị vẽ khung chọn mở danh sách nổi nhiều lựa chọn với các thẻ đã chọn có nút gỡ nhanh và phím `Backspace`.
+`MultiSelect` cho phép chọn nhiều giá trị dạng mảng chuỗi `Vec<String>` (lưu trên cột JSON `Json<Vec<String>>`), lựa chọn lấy từ danh sách tĩnh `.options(..)`, tính động trên máy chủ qua `.options_using(..)`, hoặc lấy từ bản ghi của resource khác (`.relationship(..)` / `belongs_to_many`). Bộ hiển thị vẽ khung chọn mở danh sách nổi nhiều lựa chọn với các thẻ đã chọn có nút gỡ nhanh và phím `Backspace`.
 
 :::showcase field-multi-select
 
@@ -66,11 +66,34 @@ MultiSelect::belongs_to_many("tag_ids", Product::tags, Tag::name).label("Nhãn")
 
 ### `options` {#options}
 
-Cung cấp danh sách cặp `(giá_trị, nhãn)` cố định ngay trong `_schema`. `Panel::check` yêu cầu mỗi `MultiSelect` phải có `.options(..)` tĩnh hoặc quan hệ.
+Cung cấp danh sách cặp `(giá_trị, nhãn)` cố định ngay trong `_schema`. `Panel::check` yêu cầu mỗi `MultiSelect` phải có `.options(..)` tĩnh, `.options_using(..)`, hoặc một quan hệ.
 
 ```rust check="MultiSelect,make,options"
 MultiSelect::make(Product::allergens).options([("milk", "Sữa"), ("egg", "Trứng")])
 ```
+
+### `options_using` và `depends_on` {#options-using}
+
+Tính danh sách lựa chọn động trên máy chủ cho `MultiSelect::make(..)` hoặc `MultiSelect::make_untyped(..)` qua `POST {path}/_options/{resource}/{field_path}` (tối đa 200 lựa chọn, tự lọc `q` không dấu theo nhãn). Khi khai `.depends_on(["..."])`, bộ hiển thị hỏi lại danh sách mỗi khi trường anh em cùng phạm vi thay đổi.
+
+```rust check="MultiSelect,make,label,searchable,options_using,depends_on,OptionsContext,Choice,new"
+MultiSelect::make(Product::allergens)
+    .label("Chất gây dị ứng")
+    .searchable()
+    .depends_on(["category_id"])
+    .options_using(|ctx: OptionsContext<User>| async move {
+        let is_cake = ctx.form.get("category_id").and_then(|v| v.as_str()) == Some("1");
+        Ok(if is_cake {
+            vec![Choice::new("milk", "Sữa"), Choice::new("egg", "Trứng")]
+        } else {
+            vec![Choice::new("gluten", "Lúa mì")]
+        })
+    })
+```
+
+- **Ngữ cảnh `OptionsContext<U>`:** mang `user`, `locale`, `record` (chỉ có sau khi qua `can_update` ở form sửa hoặc `can_run` ở action bản ghi), `form`, `item`, `item_index` và `q`.
+- **Nơi dùng được:** form chính, phần tử `Repeater` (cả hai tầng) và hộp thoại action; `Panel::check` chặn dùng trong `RelationManager`, chặn kết hợp với `.options(..)`, `.relationship(..)` hay `belongs_to_many`, và yêu cầu `.depends_on(..)` trỏ trường có thật cùng phạm vi (không trỏ chính nó).
+- **Kiểm lại khi lưu:** khi tạo/sửa hoặc chạy action, mọi giá trị trong mảng gửi lên của trường đang hiện và không bị khoá đều phải thuộc danh sách callback trả về (`q` rỗng); chỉ cần một giá trị sai sẽ trả `422` tại đường dẫn của ô (mảng rỗng để luật `required` quyết định; callback lỗi trả `500` có ghi log và không lộ chi tiết).
 
 ### `searchable` {#searchable}
 

@@ -2,7 +2,7 @@
 title: TextEntry
 navTitle: TextEntry
 groupTitle: Mục xem chi tiết
-description: Mục văn bản chỉ đọc trong Rust hỗ trợ chữ đơn cách mono, nút sao chép copyable, chữ giữ chỗ placeholder, quan hệ belongs_to và trải rộng cả hàng.
+description: Mục văn bản chỉ đọc trong Rust hỗ trợ chữ đơn cách mono, nút sao chép copyable, chữ giữ chỗ placeholder, liên kết url/download, quan hệ belongs_to và trải rộng cả hàng.
 order: 55.1
 ---
 
@@ -86,6 +86,20 @@ Cho mục chiếm trọn một hàng ngang bên trong `InfolistSection` nhiều 
 ```rust check="TextEntry,make,column_span_full"
 TextEntry::make(Customer::email).column_span_full()
 ```
+
+### `url` và `download` {#url}
+
+Gắn liên kết tương đối cho mục chữ trên trang xem (`_infolist` gửi trong `_urls`, schema phát `link: "page"` hoặc `"download"`). Thêm `.download()` để vẽ `<a href download>` đi thẳng tới trình duyệt không qua router SPA (`Panel::check` chặn gọi `.download()` mà không có `.url(..)`).
+
+{{snippet:product-download-entry}}
+
+**Luật URL an toàn** (áp dụng giống `TextColumn`):
+
+- phải bắt đầu bằng `/` và ký tự thứ hai không phải `/` (chặn `//host`, `http://`, `javascript:`);
+- không chứa `\`, khoảng trắng hay ký tự điều khiển;
+- dài tối đa `2048` ký tự.
+
+URL sai luật hoặc closure trả `None` bị bỏ khỏi `_urls` (mục vẽ văn bản bình thường) và máy chủ ghi `warn` tối đa một lần cho mỗi mục trong một request.
 
 :::cards
 - infolists | Infolist | Tổ chức thẻ `InfolistSection` và cột phụ `.aside()`.

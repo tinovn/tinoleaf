@@ -43,9 +43,19 @@ Shared options `.label(..)`, `.required()`, `.disabled()`, `.disabled_when(..)`,
 
 Inside a `Repeater`, sub-field conditions use untyped helpers (`When::eq_untyped`, `When::neq_untyped`, `When::is_in_untyped`, `When::not_in_untyped`, `When::filled_untyped`, `When::blank_untyped`) and may target sibling sub-fields as well as the repeater's own `item_key` (string) and `lock_field` (boolean).
 
+## Dependent choices inside repeater items {#dependent-options}
+
+Untyped `Select::make_untyped(..)` and `MultiSelect::make_untyped(..)` sub-fields inside a `Repeater` (both nesting levels, on a resource form) support `.options_using(..)` and `.depends_on(..)`. The renderer posts to `POST {path}/_options/{resource}/{field_path}` using the dotted path **without item indexes** (for example `option_groups.show_if_value`), sending `form`, the current `item`, and `item_index` (such as `[1]` or `[1, 0]`).
+
+In the Shop demo, each option group can be made conditional on a choice from any preceding group:
+
+{{snippet:product-dependent-options}}
+
+On save, the server re-runs each visible, unlocked `options_using` sub-field callback against the normalized `form`, `item`, and `item_index` (with empty `q`), returning `422` at the full dotted path such as `option_groups.1.show_if_value` if a submitted choice is no longer allowed. `Repeater` fields inside `RelationManager` forms cannot use `options_using`.
+
 ## Boot checks and server validation {#server-rules}
 
-`Panel::check` refuses to boot when a repeater is placed in an action dialog, nested deeper than 2 levels, declares 0 or more than 30 sub-fields, mixes forbidden sub-fields (`FileUpload`, `JsonInput`, relationship `Select`, relationship `MultiSelect`), collides a sub-field name with `item_key` or `lock_field`, points `item_label` at a missing or nested repeater field, sets `min_items > max_items`, or gives a sub-field a `column_span` wider than the repeater's `columns`.
+`Panel::check` refuses to boot when a repeater is placed in an action dialog, nested deeper than 2 levels, declares 0 or more than 30 sub-fields, mixes forbidden sub-fields (`FileUpload`, `JsonInput`, relationship `Select`, relationship `MultiSelect`, or `options_using` inside a `RelationManager` form), collides a sub-field name with `item_key` or `lock_field`, points `item_label` at a missing or nested repeater field, sets `min_items > max_items`, points `depends_on` outside the item scope or at itself, or gives a sub-field a `column_span` wider than the repeater's `columns`.
 
 On `POST` and `PATCH`, the server validates recursively before `CreateInput` / `UpdateInput` runs and returns `422` errors keyed by dotted paths (such as `option_groups.1.values.0.label`):
 
@@ -54,6 +64,7 @@ On `POST` and `PATCH`, the server validates recursively before `CreateInput` / `
 3. **Keys and server-owned locks:** duplicate `item_key` returns `422` at `<field>.<i>`; client-sent `lock_field` values are always ignored (existing items keep their stored flag, new items become `false`).
 4. **Locked-item protection:** removing a locked item, removing a parent that contains a locked child, hiding a nested repeater with a locked child, or moving a locked child to another parent returns `422` at the repeater key.
 5. **Conditional sub-fields:** `visible_when` evaluates in dependency order (hidden sub-fields evaluate as `null` and are dropped from the saved item), then `disabled_when` preserves the stored value on existing items or uses `default` on new items.
+6. **Dependent choices (`options_using`):** re-validates every visible, unlocked, non-empty `options_using` sub-field against the normalized form and item (`422` at the sub-field's dotted path on mismatch).
 
 ## Displaying a `Repeater` on view pages {#view-pages}
 

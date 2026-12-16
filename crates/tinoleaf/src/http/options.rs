@@ -1,30 +1,42 @@
-//! `GET {path}/_options/{resource}/{name}?q=&record=&action=`: the first 50 choices of a relationship
-//! `select`, a form field, a list filter or a field of a custom action's dialog (`schema/v1/http-contract.md`
-//! §4, §5). The caller must be able to use that form (`create`, or `update` of `record`), that list
-//! (`view_any`) or that action (`can_run`, on `record` for a single-record action), and must be able to
-//! list the related resource; the choices come through its `query(user)`.
+//! `_options` endpoints (`schema/v1/http-contract.md` §4, §5):
+//! - `GET {path}/_options/{resource}/{name}?q=&record=&action=`: up to 50 choices of a relationship
+//!   `select` / `multi_select`, list filter, or custom action dialog field.
+//! - `POST {path}/_options/{resource}/{field_path}`: up to 200 choices computed by a field's
+//!   `.options_using(..)` callback, after checking permissions via [`super::options_access::options_field`].
+//! - [`check_field_options`]: re-validates visible, unlocked `options_using` fields on save.
 
-use laravel::auth::{Auth, Authenticatable};
-use laravel::http::{Json, Request};
-use laravel::model::Model;
-use laravel::routing::Params;
-use laravel::validation::invalid;
+use std::collections::HashSet;
 use std::sync::Arc;
 
+use laravel::auth::{Auth, Authenticatable};
+use laravel::http::{IntoResponse, Json, Request, Response, StatusCode};
+use laravel::model::Model;
+use laravel::routing::Params;
+use laravel::validation::{InvalidInput, ValidationError, invalid};
+use serde_json::{Map, Value, json};
+
+use super::options_access::{self, OptionsField};
 use super::records::find;
 use super::support::{current_user, fields_and_key, forbidden, not_found, parse_key, text};
 use crate::action::{ResolvedAction, resolve_resource_action};
 use crate::column::Relation;
+use crate::field::{ErasedOptionsProvider, FieldSpec, OptionsContext};
 use crate::form::Form;
 use crate::i18n::Text;
 use crate::panel::Panel;
 use crate::resource::Resource;
-use crate::schema::{Choice, Options};
+use crate::schema::{Choice, FieldKind, Locale, Options};
 use crate::search::{self, MAX_QUERY_CHARS, qualified};
 use crate::table::Table;
 
-/// Most choices one call returns.
+/// Most choices `GET _options` returns.
 const MAX_CHOICES: u64 = 50;
+
+/// Most choices `POST _options` returns.
+const MAX_SERVER_CHOICES: usize = 200;
+
+/// Maximum depth of `item_index` in `OptionsRequest` (at most two repeater levels).
+const MAX_ITEM_INDEX_DEPTH: usize = 2;
 
 #[laravel::query]
 pub(crate) struct OptionsQuery {
@@ -160,4 +172,217 @@ pub(crate) async fn show<U: Authenticatable>(
     }
     let data = related.choices(&user, relation.title, &query.q).await?;
     Ok(Json(Options { data }))
+}
+
+struct ParsedOptionsRequest {
+    form: Map<String, Value>,
+    item: Option<Map<String, Value>>,
+    item_index: Vec<usize>,
+    q: String,
+}
+
+fn invalid_field(locale: Locale, key: &str) -> laravel::Error {
+    ValidationError::Invalid(InvalidInput::new().with(key, Text::OptionsRequestInvalid.get(locale))).into()
+}
+
+fn parse_options_request(locale: Locale, raw: &Map<String, Value>) -> laravel::Result<ParsedOptionsRequest> {
+    for key in raw.keys() {
+        if !matches!(key.as_str(), "record" | "action" | "form" | "item" | "item_index" | "q") {
+            return Err(invalid_field(locale, "body"));
+        }
+    }
+    if let Some(Value::String(rec)) = raw.get("record")
+        && (rec.is_empty() || rec.contains('/'))
+    {
+        return Err(invalid_field(locale, "record"));
+    }
+    let form = match raw.get("form") {
+        Some(Value::Object(map)) => map.clone(),
+        _ => return Err(invalid_field(locale, "form")),
+    };
+    let item = match raw.get("item") {
+        None | Some(Value::Null) => None,
+        Some(Value::Object(map)) => Some(map.clone()),
+        Some(_) => return Err(invalid_field(locale, "item")),
+    };
+    let item_index = match raw.get("item_index") {
+        None | Some(Value::Null) => Vec::new(),
+        Some(Value::Array(items)) => {
+            if items.is_empty() || items.len() > MAX_ITEM_INDEX_DEPTH {
+                return Err(invalid_field(locale, "item_index"));
+            }
+            let mut parsed = Vec::with_capacity(items.len());
+            for element in items {
+                let Some(idx) = element.as_u64().and_then(|n| usize::try_from(n).ok()) else {
+                    return Err(invalid_field(locale, "item_index"));
+                };
+                parsed.push(idx);
+            }
+            parsed
+        }
+        Some(_) => return Err(invalid_field(locale, "item_index")),
+    };
+    let q = match raw.get("q") {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::String(s)) => {
+            if s.chars().count() > MAX_QUERY_CHARS {
+                invalid!(q => Text::SearchTooLong.get(locale));
+            }
+            s.clone()
+        }
+        Some(_) => return Err(invalid_field(locale, "q")),
+    };
+    Ok(ParsedOptionsRequest {
+        form,
+        item,
+        item_index,
+        q,
+    })
+}
+
+/// `POST {path}/_options/{resource}/{field_path}`: checks access via [`options_access::options_field`]
+/// before validating the rest of `OptionsRequest` or invoking the field's `.options_using(..)` callback.
+pub(crate) async fn server_options_for<R: Resource>(
+    panel: &Panel<R::User>,
+    user: Arc<R::User>,
+    field_path: &str,
+    request: &Request,
+) -> laravel::Result<Response> {
+    let locale = panel.locale;
+    let raw: Map<String, Value> = request.json().map_err(|_| invalid_field(locale, "body"))?;
+    let record_raw = match raw.get("record") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(s)) => Some(s.as_str()),
+        Some(_) => return Err(invalid_field(locale, "record")),
+    };
+    let action_raw = match raw.get("action") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(s)) => Some(s.as_str()),
+        Some(_) => return Err(invalid_field(locale, "action")),
+    };
+    // Access check runs before any body shape validation or callback invocation.
+    let OptionsField { field, record } =
+        options_access::options_field::<R>(&user, field_path, record_raw, action_raw).await?;
+    let provider = field.options_provider.as_ref().ok_or_else(not_found)?;
+    let provider = provider
+        .as_provider::<R::User>()
+        .ok_or_else(|| laravel::abort_with(500, "Mismatched options_using user type."))?;
+    let parsed = parse_options_request(locale, &raw)?;
+    let ctx = OptionsContext {
+        user,
+        locale,
+        record,
+        form: parsed.form,
+        item: parsed.item,
+        item_index: parsed.item_index,
+        q: parsed.q.clone(),
+    };
+    let choices = match provider.load(ctx).await {
+        Ok(choices) => choices,
+        Err(error) => {
+            laravel::report(error.context(format!("Tinoleaf options_using `{}` field `{field_path}`", R::SLUG)));
+            let body = json!({ "message": "Could not load field options." });
+            return Ok((StatusCode::INTERNAL_SERVER_ERROR, Json(body)).into_response());
+        }
+    };
+    let needle = search::fold(parsed.q.trim());
+    let data: Vec<Choice> = choices
+        .into_iter()
+        .filter(|choice| needle.is_empty() || search::fold(&choice.label).contains(&needle))
+        .take(MAX_SERVER_CHOICES)
+        .collect();
+    Ok(Json(Options { data }).into_response())
+}
+
+pub(crate) async fn server_options<U: Authenticatable>(
+    auth: Auth<U>,
+    panel: Arc<Panel<U>>,
+    Params((slug, field_path)): Params<(String, String)>,
+    request: Request,
+) -> laravel::Result<Response> {
+    let user = Arc::new(current_user(&auth).await?);
+    let resource = panel.find_resource(&slug).ok_or_else(not_found)?;
+    resource.server_options(&panel, user, &field_path, &request).await
+}
+
+/// One visible, unlocked `options_using` field with a non-empty submitted value to re-validate on save.
+pub(crate) struct PendingOptionCheck {
+    pub(crate) path: String,
+    pub(crate) provider: ErasedOptionsProvider,
+    pub(crate) values: Vec<String>,
+    pub(crate) item: Option<Map<String, Value>>,
+    pub(crate) item_index: Vec<usize>,
+}
+
+/// Extracts non-empty submitted string values of a `Select` or `MultiSelect` field for `options_using`
+/// re-validation. Returns an empty vector when the field is null, empty string, or empty array so that
+/// `required` rules handle empty submissions.
+pub(crate) fn extract_option_values(field: &FieldSpec, value: &Value) -> Vec<String> {
+    match &field.schema.kind {
+        FieldKind::Select { .. } => match value {
+            Value::Null => Vec::new(),
+            Value::String(s) if s.is_empty() => Vec::new(),
+            Value::String(s) => vec![s.clone()],
+            other => vec![text(other)],
+        },
+        FieldKind::MultiSelect { .. } => match value {
+            Value::Null => Vec::new(),
+            Value::Array(items) if items.is_empty() => Vec::new(),
+            Value::Array(items) => items
+                .iter()
+                .map(|item| match item {
+                    Value::String(s) => s.clone(),
+                    Value::Null => String::new(),
+                    other => text(other),
+                })
+                .collect(),
+            other => vec![text(other)],
+        },
+        _ => Vec::new(),
+    }
+}
+
+/// Re-validates every visible, unlocked `options_using` field with a non-empty submitted value on save
+/// (`_records` create/update including both repeater levels, and `_action` custom dialogs).
+pub(crate) async fn check_field_options<U: Send + Sync + 'static>(
+    locale: Locale,
+    user: Arc<U>,
+    record: Option<&str>,
+    form: &Map<String, Value>,
+    checks: &[PendingOptionCheck],
+) -> laravel::Result<()> {
+    if checks.is_empty() {
+        return Ok(());
+    }
+    let mut errors = InvalidInput::new();
+    for check in checks {
+        let provider = check
+            .provider
+            .as_provider::<U>()
+            .ok_or_else(|| laravel::abort_with(500, "Mismatched options_using user type."))?;
+        let ctx = OptionsContext {
+            user: Arc::clone(&user),
+            locale,
+            record: record.map(str::to_owned),
+            form: form.clone(),
+            item: check.item.clone(),
+            item_index: check.item_index.clone(),
+            q: String::new(),
+        };
+        let choices = match provider.load(ctx).await {
+            Ok(choices) => choices,
+            Err(error) => {
+                laravel::report(error.context(format!("Tinoleaf options_using `{}` on save", check.path)));
+                return Err(laravel::abort_with(500, "Could not load field options."));
+            }
+        };
+        let allowed: HashSet<&str> = choices.iter().map(|c| c.value.as_str()).collect();
+        if check.values.iter().any(|val| !allowed.contains(val.as_str())) {
+            errors.add(check.path.clone(), Text::ChoiceNotAllowed.get(locale));
+        }
+    }
+    if !errors.errors().is_empty() {
+        return Err(errors.into());
+    }
+    Ok(())
 }

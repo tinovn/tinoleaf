@@ -24,11 +24,12 @@ use laravel::model::{Column, Model};
 
 use crate::column::Relation;
 use crate::label::{default_label, relation_key};
-use crate::schema::{self, EntryKind, EntrySpan};
+use crate::link_url::ErasedUrlResolver;
+use crate::schema::{self, EntryKind, EntrySpan, TextLink};
 use crate::value::JsonStorage;
 
 /// An infolist entry with what the server needs besides its schema.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub(crate) struct EntrySpec {
     pub(crate) schema: schema::Entry,
     /// Model column the value comes from (the foreign key for a relationship entry).
@@ -36,6 +37,8 @@ pub(crate) struct EntrySpec {
     pub(crate) relation: Option<Relation>,
     /// Storage representation of a `JsonEntry` column (`Value` vs serialized `Text`).
     pub(crate) json_storage: Option<JsonStorage>,
+    /// Optional per-record safe relative link URL resolver (`TextEntry::url`).
+    pub(crate) url: Option<ErasedUrlResolver>,
 }
 
 /// An entry of an infolist of model `M`, as [`InfolistSection::entry`](crate::InfolistSection::entry) and
@@ -84,6 +87,7 @@ impl EntryBase {
             source: self.column,
             relation,
             json_storage: None,
+            url: None,
         }
     }
 }
@@ -118,6 +122,8 @@ pub struct TextEntry<M> {
     copyable: bool,
     placeholder: Option<String>,
     relation: Option<Relation>,
+    url: Option<ErasedUrlResolver>,
+    download: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -131,6 +137,8 @@ impl<M: Model> TextEntry<M> {
             copyable: false,
             placeholder: None,
             relation: None,
+            url: None,
+            download: false,
             model: PhantomData,
         }
     }
@@ -164,6 +172,25 @@ impl<M: Model> TextEntry<M> {
         self.relation = Some(Relation::new(self.base.column, title));
         self
     }
+
+    /// Turns this entry into a plain `<a href>` link (bypassing the SPA router) when the closure returns
+    /// a safe relative URL. URLs must start with `/` (not `//`), contain no `\`, whitespace, or control
+    /// characters, and be at most 2048 characters; invalid URLs are dropped and logged once per entry.
+    #[must_use]
+    pub fn url<F>(mut self, url: F) -> Self
+    where
+        F: Fn(&M) -> Option<String> + Send + Sync + 'static,
+    {
+        self.url = Some(ErasedUrlResolver::new(url));
+        self
+    }
+
+    /// Marks the link set by `.url(..)` as a file download (`<a href download>`).
+    #[must_use]
+    pub fn download(mut self) -> Self {
+        self.download = true;
+        self
+    }
 }
 
 impl<M> From<TextEntry<M>> for InfolistEntry<M> {
@@ -172,12 +199,19 @@ impl<M> From<TextEntry<M>> for InfolistEntry<M> {
             Some(relation) => relation_key(relation.foreign_key, relation.title),
             None => entry.base.column.to_owned(),
         };
+        let link = match (entry.url.is_some(), entry.download) {
+            (_, true) => Some(TextLink::Download),
+            (true, false) => Some(TextLink::Page),
+            (false, false) => None,
+        };
         let kind = EntryKind::Text {
             mono: entry.mono,
             copyable: entry.copyable,
             placeholder: entry.placeholder,
-            link: None,
+            link,
         };
-        InfolistEntry::new(entry.base.spec(name, kind, entry.relation))
+        let mut spec = entry.base.spec(name, kind, entry.relation);
+        spec.url = entry.url;
+        InfolistEntry::new(spec)
     }
 }

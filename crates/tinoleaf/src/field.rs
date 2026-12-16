@@ -8,6 +8,7 @@ mod json;
 mod money;
 mod multi_select;
 mod number;
+mod options;
 mod radio;
 mod repeater;
 mod select;
@@ -25,6 +26,8 @@ pub(crate) use json::{format_json_for_read, parse_json_input};
 pub use money::MoneyInput;
 pub use multi_select::MultiSelect;
 pub use number::NumberInput;
+pub(crate) use options::ErasedOptionsProvider;
+pub use options::OptionsContext;
 pub use radio::Radio;
 pub use repeater::Repeater;
 pub use select::Select;
@@ -50,7 +53,7 @@ use crate::value::{JsonStorage, TextValue};
 pub struct Untyped;
 
 /// A field with what the server needs besides its schema.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub(crate) struct FieldSpec {
     pub(crate) schema: schema::Field,
     /// Choices of a relationship `select` or `multi_select` come from this relation, through the related resource.
@@ -58,6 +61,8 @@ pub(crate) struct FieldSpec {
     /// The join table of a `MultiSelect::belongs_to_many` field: the field is not a column, its keys are
     /// read from and saved to the join table, within the related resource's `query(user)`.
     pub(crate) join: Option<Join>,
+    /// Server-side dynamic choice callback (`options_using`) for `Select` and `MultiSelect`.
+    pub(crate) options_provider: Option<ErasedOptionsProvider>,
     /// Where a `FileUpload` field keeps its files.
     pub(crate) upload: Option<UploadSpec>,
     /// True when `disabled_when` was given a non-finite floating-point value (rejected at boot).
@@ -154,6 +159,7 @@ impl FieldBase {
             },
             relation,
             join: None,
+            options_provider: None,
             upload: None,
             condition_non_finite: self.condition_non_finite,
             visible_condition_non_finite: self.visible_condition_non_finite,

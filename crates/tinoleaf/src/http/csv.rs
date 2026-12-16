@@ -20,6 +20,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 use std::sync::Arc;
 
+use super::options::{self, PendingOptionCheck, extract_option_values};
 use super::records::{check_field_relations, in_scope, save_joins};
 use super::rows::{self, RowsQuery};
 use super::support::{current_user, forbidden, not_found, parse_key, text, transaction};
@@ -125,14 +126,14 @@ pub(crate) async fn import<U: Authenticatable>(
     Params(slug): Params<String>,
     mut request: Request,
 ) -> laravel::Result<Response> {
-    let user = current_user(&auth).await?;
+    let user = Arc::new(current_user(&auth).await?);
     let resource = panel.find_resource(&slug).ok_or_else(not_found)?;
     let table = resource.table();
     let import = table.csv_import.as_ref().ok_or_else(not_found)?;
-    if !resource.can_create(&user) || !import.can_import(&user) {
+    if !resource.can_create(&*user) || !import.can_import(&*user) {
         return Err(forbidden());
     }
-    take_attempt(&panel, &user).await?;
+    take_attempt(&panel, &*user).await?;
     let locale = panel.locale;
     let spec = import.spec();
     let upload: ImportUpload = request.validate().await?;
@@ -146,7 +147,7 @@ pub(crate) async fn import<U: Authenticatable>(
         ));
     }
     let rows = read_rows(locale, spec, &file.bytes().await?)?;
-    let reply = match resource.import_csv(&panel, &user, &mut request, rows).await? {
+    let reply = match resource.import_csv(&panel, user, &mut request, rows).await? {
         Ok(imported) => Json(CsvImportResult {
             imported,
             notification: Notification {
@@ -232,7 +233,7 @@ impl std::error::Error for RowsFailed {}
 /// number created, or the rows that failed (and nothing kept).
 pub(crate) async fn import_rows<R: Resource>(
     panel: &Panel<R::User>,
-    user: &R::User,
+    user: Arc<R::User>,
     request: &mut Request,
     rows: Vec<(u64, Map<String, Value>)>,
 ) -> laravel::Result<Result<u64, CsvImportFailed>> {
@@ -249,7 +250,7 @@ pub(crate) async fn import_rows<R: Resource>(
         for (line, row) in rows {
             // Valid rows are still created after a bad one, so that a later row clashing with them (the
             // same unique value twice in one file) is reported too; the transaction drops them all.
-            match import_row::<R>(panel, user, &fields, request, row).await? {
+            match import_row::<R>(panel, Arc::clone(&user), &fields, request, row).await? {
                 None => imported += 1,
                 Some(invalid) => {
                     failed += 1;
@@ -292,7 +293,7 @@ pub(crate) async fn import_rows<R: Resource>(
 /// input so that `CreateInput` reads it exactly as it reads a submitted form.
 async fn import_row<R: Resource>(
     panel: &Panel<R::User>,
-    user: &R::User,
+    user: Arc<R::User>,
     fields: &[crate::field::FieldSpec],
     request: &mut Request,
     row: Map<String, Value>,
@@ -307,15 +308,40 @@ async fn import_row<R: Resource>(
         Err(ValidationError::Invalid(invalid)) => return Ok(Some(invalid)),
         Err(ValidationError::Failed(error)) => return Err(error),
     };
-    if let Err(error) = check_field_relations(panel, user, fields, &row).await {
+    if let Err(error) = check_field_relations(panel, &user, fields, &row).await {
+        return match error.downcast_ref::<InvalidInput>() {
+            Some(invalid) => Ok(Some(invalid.clone())),
+            None => Err(error),
+        };
+    }
+    let option_checks: Vec<PendingOptionCheck> = fields
+        .iter()
+        .filter_map(|field| {
+            if field.schema.disabled {
+                return None;
+            }
+            let provider = field.options_provider.as_ref()?;
+            let value = row.get(&field.schema.name)?;
+            let values = extract_option_values(field, value);
+            (!values.is_empty()).then(|| PendingOptionCheck {
+                path: field.schema.name.clone(),
+                provider: provider.clone(),
+                values,
+                item: None,
+                item_index: Vec::new(),
+            })
+        })
+        .collect();
+    if let Err(error) = options::check_field_options(panel.locale, Arc::clone(&user), None, &row, &option_checks).await
+    {
         return match error.downcast_ref::<InvalidInput>() {
             Some(invalid) => Ok(Some(invalid.clone())),
             None => Err(error),
         };
     }
     let model = R::create(input).await?;
-    save_joins::<R>(panel, user, fields, &model, &row).await?;
-    match in_scope::<R>(user, &model).await {
+    save_joins::<R>(panel, &user, fields, &model, &row).await?;
+    match in_scope::<R>(&user, &model).await {
         Ok(_) => Ok(None),
         Err(error) if error.status() == StatusCode::FORBIDDEN => Ok(Some(
             InvalidInput::new().with(ROW_KEY, message::out_of_scope(panel.locale)),

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::collections::HashMap;
 
 use laravel::db::Builder;
-use laravel::http::Request;
+use laravel::http::{Request, Response};
 use laravel::model::{Column, Model};
 use laravel::time::Timestamp;
 use laravel::validation::ValidatesRequest;
@@ -185,14 +185,14 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     fn store<'a>(
         &'a self,
         panel: &'a Panel<U>,
-        user: &'a U,
+        user: Arc<U>,
         user_id: &'a str,
         request: &'a mut Request,
     ) -> BoxFuture<'a, laravel::Result<Saved>>;
     fn update<'a>(
         &'a self,
         panel: &'a Panel<U>,
-        user: &'a U,
+        user: Arc<U>,
         user_id: &'a str,
         key: &'a str,
         request: &'a mut Request,
@@ -241,6 +241,13 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
         record: Option<&'a str>,
         action: Option<&'a str>,
     ) -> BoxFuture<'a, laravel::Result<Relation>>;
+    fn server_options<'a>(
+        &'a self,
+        panel: &'a Panel<U>,
+        user: Arc<U>,
+        field_path: &'a str,
+        request: &'a Request,
+    ) -> BoxFuture<'a, laravel::Result<Response>>;
     fn titles<'a>(
         &'a self,
         user: &'a U,
@@ -284,7 +291,7 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     fn import_csv<'a>(
         &'a self,
         panel: &'a Panel<U>,
-        user: &'a U,
+        user: Arc<U>,
         request: &'a mut Request,
         rows: Vec<(u64, Map<String, Value>)>,
     ) -> BoxFuture<'a, laravel::Result<Result<u64, CsvImportFailed>>>;
@@ -460,7 +467,7 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
     fn store<'a>(
         &'a self,
         panel: &'a Panel<R::User>,
-        user: &'a R::User,
+        user: Arc<R::User>,
         user_id: &'a str,
         request: &'a mut Request,
     ) -> BoxFuture<'a, laravel::Result<Saved>> {
@@ -470,7 +477,7 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
     fn update<'a>(
         &'a self,
         panel: &'a Panel<R::User>,
-        user: &'a R::User,
+        user: Arc<R::User>,
         user_id: &'a str,
         key: &'a str,
         request: &'a mut Request,
@@ -550,6 +557,16 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         Box::pin(options::relation::<R>(user, name, record, action))
     }
 
+    fn server_options<'a>(
+        &'a self,
+        panel: &'a Panel<R::User>,
+        user: Arc<R::User>,
+        field_path: &'a str,
+        request: &'a Request,
+    ) -> BoxFuture<'a, laravel::Result<Response>> {
+        Box::pin(options::server_options_for::<R>(panel, user, field_path, request))
+    }
+
     fn titles<'a>(
         &'a self,
         user: &'a R::User,
@@ -602,7 +619,7 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
     fn import_csv<'a>(
         &'a self,
         panel: &'a Panel<R::User>,
-        user: &'a R::User,
+        user: Arc<R::User>,
         request: &'a mut Request,
         rows: Vec<(u64, Map<String, Value>)>,
     ) -> BoxFuture<'a, laravel::Result<Result<u64, CsvImportFailed>>> {

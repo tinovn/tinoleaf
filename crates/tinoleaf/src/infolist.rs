@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::marker::PhantomData;
 
 use laravel::model::Model;
@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 use crate::column::Relation;
 use crate::entry::{EntrySpec, InfolistEntry};
 use crate::field::format_json_for_read;
+use crate::link_url::checked_link_url;
 use crate::panel::Panel;
 use crate::resource::Resource;
 use crate::schema::{
@@ -169,7 +170,7 @@ impl<M: Model> InfolistSection<M> {
 }
 
 /// An infolist without its model type, as a panel keeps it: the schema plus every entry in order.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub(crate) struct InfolistSpec {
     pub(crate) schema: schema::Infolist,
     pub(crate) entries: Vec<EntrySpec>,
@@ -318,12 +319,16 @@ pub(crate) async fn project_record<R: Resource>(
         related.insert(cache_key, resolve_relation_titles(panel, user, relation, keys).await?);
     }
     let data = project_entries(&fields, &spec.entries, &related);
-    Ok(InfolistRecord {
-        key,
-        data,
-        urls: BTreeMap::new(),
-        can,
-    })
+    let mut urls = BTreeMap::new();
+    let mut warned_url_entries: HashSet<&str> = HashSet::new();
+    for entry in &spec.entries {
+        if let Some(resolver) = &entry.url
+            && let Some(url) = checked_link_url(resolver, model, &entry.schema.name, &mut warned_url_entries)
+        {
+            urls.insert(entry.schema.name.clone(), url);
+        }
+    }
+    Ok(InfolistRecord { key, data, urls, can })
 }
 
 #[cfg(test)]

@@ -17,6 +17,7 @@ use laravel::validation::{InvalidInput, ValidationError, invalid};
 use serde_json::{Map, Value};
 use std::sync::Arc;
 
+use super::options::{self, PendingOptionCheck, extract_option_values};
 use super::support::{
     current_user, fields_and_key, forbidden, not_found, parse_key, related_titles, text, transaction,
 };
@@ -223,6 +224,13 @@ pub(crate) async fn titles<R: Resource>(
     Ok(titles)
 }
 
+/// Normalized write payload together with the visible, unlocked `options_using` checks to run after
+/// `request.validate()`.
+pub(crate) struct PreparedWrite {
+    pub(crate) body: Map<String, Value>,
+    pub(crate) option_checks: Vec<PendingOptionCheck>,
+}
+
 /// Applies `disabled`, `visible_when`, `disabled_when`, `JsonInput`, and `Repeater` rules before
 /// `request.validate()`.
 ///
@@ -232,18 +240,20 @@ pub(crate) async fn titles<R: Resource>(
 /// locked field has its submitted value ignored (removed on update; replaced with `default` or removed on
 /// create). Remaining `JsonInput` and `Repeater` fields are validated and normalized.
 ///
-/// Returns the effective body map so downstream relation checks and join-table saves see the exact same
-/// values as `request.validate()`.
+/// Returns the effective body map and pending `options_using` checks so downstream relation checks,
+/// server-option checks, and join-table saves see the exact same values as `request.validate()`.
 pub(crate) fn prepare_write(
     locale: Locale,
     fields: &[FieldSpec],
     request: &mut Request,
     held: Option<&Map<String, Value>>,
-) -> laravel::Result<Map<String, Value>> {
+) -> laravel::Result<PreparedWrite> {
     let mut body: Map<String, Value> = request.json()?;
-    let (removed, replaced) = prepare_field_map(locale, fields, &mut body, held, false)?;
+    let edits = prepare_field_map(locale, fields, &mut body, held, false)?;
 
-    if !removed.is_empty() || !replaced.is_empty() {
+    if !edits.removed.is_empty() || !edits.replaced.is_empty() {
+        let removed = edits.removed;
+        let replaced = edits.replaced;
         request.transform_input(move |input| {
             for name in &removed {
                 input.remove(name);
@@ -254,22 +264,37 @@ pub(crate) fn prepare_write(
         });
     }
 
-    Ok(body)
+    Ok(PreparedWrite {
+        body,
+        option_checks: edits.option_checks,
+    })
 }
 
 /// Applies `disabled`, `visible_when`, `disabled_when`, and `JsonInput` rules to a custom action dialog's
-/// `data` map before typed input validation and relationship checks. Action dialogs have no stored record,
-/// so hidden or locked fields use their `default` (or are removed when unset).
+/// `data` map before typed input validation, relationship checks, and `options_using` checks. Action
+/// dialogs have no stored record, so hidden or locked fields use their `default` (or are removed when unset).
 pub(crate) fn prepare_action_data(
     locale: Locale,
     fields: &[FieldSpec],
     mut data: Map<String, Value>,
-) -> laravel::Result<Map<String, Value>> {
+) -> laravel::Result<PreparedWrite> {
     if fields.is_empty() {
-        return Ok(data);
+        return Ok(PreparedWrite {
+            body: data,
+            option_checks: Vec::new(),
+        });
     }
-    prepare_field_map(locale, fields, &mut data, None, true)?;
-    Ok(data)
+    let edits = prepare_field_map(locale, fields, &mut data, None, true)?;
+    Ok(PreparedWrite {
+        body: data,
+        option_checks: edits.option_checks,
+    })
+}
+
+struct FieldMapEdits {
+    removed: Vec<String>,
+    replaced: Map<String, Value>,
+    option_checks: Vec<PendingOptionCheck>,
 }
 
 fn prepare_field_map(
@@ -278,9 +303,10 @@ fn prepare_field_map(
     body: &mut Map<String, Value>,
     held: Option<&Map<String, Value>>,
     apply_default_on_static_disabled: bool,
-) -> laravel::Result<(Vec<String>, Map<String, Value>)> {
+) -> laravel::Result<FieldMapEdits> {
     let mut removed: Vec<String> = Vec::new();
     let mut replaced: Map<String, Value> = Map::new();
+    let mut option_checks: Vec<PendingOptionCheck> = Vec::new();
 
     // A statically disabled field is never written from the request: the renderer does not send it, and a value a
     // client sends anyway is ignored, as for a field that `disabled_when` locks.
@@ -360,12 +386,45 @@ fn prepare_field_map(
             }
             if let Some(submitted) = body.get(name) {
                 let stored = held.and_then(|h| h.get(name));
-                let normalized =
-                    repeater_write::normalize_repeater(locale, name, field, submitted, stored, &mut errors);
+                let normalized = repeater_write::normalize_repeater(
+                    locale,
+                    name,
+                    field,
+                    submitted,
+                    stored,
+                    &[],
+                    &mut errors,
+                    &mut option_checks,
+                );
                 body.insert(name.clone(), normalized.clone());
                 replaced.insert(name.clone(), normalized);
             } else if held.is_none() && (field.schema.required || rep.min_items.is_some_and(|min| min > 0)) {
-                let _ = repeater_write::normalize_repeater(locale, name, field, &Value::Null, None, &mut errors);
+                let _ = repeater_write::normalize_repeater(
+                    locale,
+                    name,
+                    field,
+                    &Value::Null,
+                    None,
+                    &[],
+                    &mut errors,
+                    &mut option_checks,
+                );
+            }
+            continue;
+        }
+        if !hidden_or_locked[idx]
+            && let Some(provider) = &field.options_provider
+            && let Some(submitted) = body.get(name)
+        {
+            let values = extract_option_values(field, submitted);
+            if !values.is_empty() {
+                option_checks.push(PendingOptionCheck {
+                    path: name.clone(),
+                    provider: provider.clone(),
+                    values,
+                    item: None,
+                    item_index: Vec::new(),
+                });
             }
         }
     }
@@ -373,7 +432,31 @@ fn prepare_field_map(
         return Err(errors.into());
     }
 
-    Ok((removed, replaced))
+    Ok(FieldMapEdits {
+        removed,
+        replaced,
+        option_checks,
+    })
+}
+
+/// Builds `OptionsContext.form` for save-time re-validation on `PATCH`: starts from the stored record's
+/// declared form fields (so sibling fields omitted from a partial `PATCH` remain visible to `options_using`
+/// callbacks) and overlays the normalized submitted body.
+fn merged_context_form(
+    fields: &[FieldSpec],
+    body: &Map<String, Value>,
+    held: &Map<String, Value>,
+) -> Map<String, Value> {
+    let mut form = Map::with_capacity(fields.len());
+    for field in fields {
+        let name = &field.schema.name;
+        if let Some(submitted) = body.get(name) {
+            form.insert(name.clone(), submitted.clone());
+        } else if let Some(stored) = held.get(name) {
+            form.insert(name.clone(), normalize_state_value(field, stored.clone()));
+        }
+    }
+    form
 }
 
 /// Merged state used to evaluate `visible_when` and `disabled_when` on save: stored record values
@@ -417,23 +500,31 @@ pub(crate) fn normalize_state_value(field: &FieldSpec, value: Value) -> Value {
 
 pub(crate) async fn store<R: Resource>(
     panel: &Panel<R::User>,
-    user: &R::User,
+    user: Arc<R::User>,
     user_id: &str,
     request: &mut Request,
 ) -> laravel::Result<Saved> {
-    if !R::can_create(user) {
+    if !R::can_create(&user) {
         return Err(forbidden());
     }
     let fields = R::form(Form::new()).into_spec().fields;
-    let body = prepare_write(panel.locale, &fields, request, None)?;
+    let prepared = prepare_write(panel.locale, &fields, request, None)?;
     let files = uploads::prepare(panel, user_id, R::SLUG, &fields, request, None).await?;
     let input: R::CreateInput = request.validate().await?;
-    check_field_relations(panel, user, &fields, &body).await?;
+    check_field_relations(panel, &user, &fields, &prepared.body).await?;
+    options::check_field_options(
+        panel.locale,
+        Arc::clone(&user),
+        None,
+        &prepared.body,
+        &prepared.option_checks,
+    )
+    .await?;
     files.copy().await?;
     let saved = transaction::<R::Model, _>(async move || {
         let model = R::create(input).await?;
-        save_joins::<R>(panel, user, &fields, &model, &body).await?;
-        in_scope::<R>(user, &model).await
+        save_joins::<R>(panel, &user, &fields, &model, &prepared.body).await?;
+        in_scope::<R>(&user, &model).await
     })
     .await;
     files.finish(saved.is_ok()).await;
@@ -442,26 +533,35 @@ pub(crate) async fn store<R: Resource>(
 
 pub(crate) async fn update<R: Resource>(
     panel: &Panel<R::User>,
-    user: &R::User,
+    user: Arc<R::User>,
     user_id: &str,
     raw: &str,
     request: &mut Request,
 ) -> laravel::Result<Saved> {
-    let model = find::<R>(user, raw).await?;
-    if !R::can_update(user, &model) {
+    let model = find::<R>(&user, raw).await?;
+    if !R::can_update(&user, &model) {
         return Err(forbidden());
     }
     let fields = R::form(Form::new()).into_spec().fields;
     let (held, _) = fields_and_key(&model, <R::Model as Model>::META.key.name())?;
-    let body = prepare_write(panel.locale, &fields, request, Some(&held))?;
+    let prepared = prepare_write(panel.locale, &fields, request, Some(&held))?;
     let files = uploads::prepare(panel, user_id, R::SLUG, &fields, request, Some(&held)).await?;
     let input: R::UpdateInput = request.validate().await?;
-    check_field_relations(panel, user, &fields, &body).await?;
+    check_field_relations(panel, &user, &fields, &prepared.body).await?;
+    let form_for_options = merged_context_form(&fields, &prepared.body, &held);
+    options::check_field_options(
+        panel.locale,
+        Arc::clone(&user),
+        Some(raw),
+        &form_for_options,
+        &prepared.option_checks,
+    )
+    .await?;
     files.copy().await?;
     let saved = transaction::<R::Model, _>(async move || {
         let model = R::update(model, input).await?;
-        save_joins::<R>(panel, user, &fields, &model, &body).await?;
-        in_scope::<R>(user, &model).await
+        save_joins::<R>(panel, &user, &fields, &model, &prepared.body).await?;
+        in_scope::<R>(&user, &model).await
     })
     .await;
     files.finish(saved.is_ok()).await;
@@ -603,10 +703,10 @@ pub(crate) async fn create<U: Authenticatable>(
     Params(slug): Params<String>,
     mut request: Request,
 ) -> laravel::Result<Created<Saved>> {
-    let user = current_user(&auth).await?;
+    let user = Arc::new(current_user(&auth).await?);
     let resource = panel.find_resource(&slug).ok_or_else(not_found)?;
-    let user_id = super::auth::auth_id_text(&user)?;
-    Ok(Created(resource.store(&panel, &user, &user_id, &mut request).await?))
+    let user_id = super::auth::auth_id_text(&*user)?;
+    Ok(Created(resource.store(&panel, user, &user_id, &mut request).await?))
 }
 
 pub(crate) async fn edit<U: Authenticatable>(
@@ -615,12 +715,10 @@ pub(crate) async fn edit<U: Authenticatable>(
     Params((slug, key)): Params<(String, String)>,
     mut request: Request,
 ) -> laravel::Result<Json<Saved>> {
-    let user = current_user(&auth).await?;
+    let user = Arc::new(current_user(&auth).await?);
     let resource = panel.find_resource(&slug).ok_or_else(not_found)?;
-    let user_id = super::auth::auth_id_text(&user)?;
-    Ok(Json(
-        resource.update(&panel, &user, &user_id, &key, &mut request).await?,
-    ))
+    let user_id = super::auth::auth_id_text(&*user)?;
+    Ok(Json(resource.update(&panel, user, &user_id, &key, &mut request).await?))
 }
 
 pub(crate) async fn delete<U: Authenticatable>(

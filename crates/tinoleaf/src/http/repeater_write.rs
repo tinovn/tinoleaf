@@ -16,6 +16,7 @@ use std::collections::{HashMap, HashSet};
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
+use super::options::{PendingOptionCheck, extract_option_values};
 use super::records::normalize_state_value;
 use super::support::text;
 use crate::field::{FieldSpec, evaluate_field_states};
@@ -26,14 +27,18 @@ use fields::validate_sub_field;
 /// Hard ceiling for items in one repeater level when `max_items` is omitted.
 pub(crate) const MAX_REPEATER_ITEMS: usize = 200;
 
-/// Normalizes and validates one repeater field value, recording dotted-path errors into `errors`.
+/// Normalizes and validates one repeater field value, recording dotted-path errors into `errors`
+/// and collecting visible, unlocked `options_using` sub-fields into `option_checks`.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn normalize_repeater(
     locale: Locale,
     path: &str,
     field: &FieldSpec,
     submitted: &Value,
     stored: Option<&Value>,
+    parent_indices: &[usize],
     errors: &mut InvalidInput,
+    option_checks: &mut Vec<PendingOptionCheck>,
 ) -> Value {
     let FieldKind::Repeater(rep) = &field.schema.kind else {
         return Value::Array(Vec::new());
@@ -125,6 +130,10 @@ pub(crate) fn normalize_repeater(
             out_item.insert(lock_name.to_owned(), Value::Bool(locked));
         }
 
+        let mut item_index = Vec::with_capacity(parent_indices.len() + 1);
+        item_index.extend_from_slice(parent_indices);
+        item_index.push(index);
+
         for (sub_idx, sub) in field.repeater_fields.iter().enumerate() {
             let sub_name = &sub.schema.name;
             let sub_path = format!("{item_path}.{sub_name}");
@@ -152,7 +161,16 @@ pub(crate) fn normalize_repeater(
             if matches!(sub.schema.kind, FieldKind::Repeater(_)) {
                 let raw_child = submitted_obj.get(sub_name).unwrap_or(&Value::Null);
                 let stored_child = matched_stored.and_then(|s| s.get(sub_name));
-                let norm_child = normalize_repeater(locale, &sub_path, sub, raw_child, stored_child, errors);
+                let norm_child = normalize_repeater(
+                    locale,
+                    &sub_path,
+                    sub,
+                    raw_child,
+                    stored_child,
+                    &item_index,
+                    errors,
+                    option_checks,
+                );
                 out_item.insert(sub_name.clone(), norm_child);
             } else {
                 validate_sub_field(
@@ -163,6 +181,28 @@ pub(crate) fn normalize_repeater(
                     &mut out_item,
                     errors,
                 );
+            }
+        }
+
+        for (sub_idx, sub) in field.repeater_fields.iter().enumerate() {
+            if eval.hidden[sub_idx] || eval.locked[sub_idx] {
+                continue;
+            }
+            let Some(provider) = &sub.options_provider else {
+                continue;
+            };
+            let Some(value) = out_item.get(&sub.schema.name) else {
+                continue;
+            };
+            let values = extract_option_values(sub, value);
+            if !values.is_empty() {
+                option_checks.push(PendingOptionCheck {
+                    path: format!("{item_path}.{}", sub.schema.name),
+                    provider: provider.clone(),
+                    values,
+                    item: Some(out_item.clone()),
+                    item_index: item_index.clone(),
+                });
             }
         }
 

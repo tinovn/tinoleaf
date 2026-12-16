@@ -171,7 +171,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 ));
             }
             let form = resource.form();
-            check_form(slug, &form).or_else(fail)?;
+            check_form(slug, resource.user_type(), true, &form).or_else(fail)?;
             let infolist = resource.infolist();
             for column in &table.columns {
                 if matches!(column.schema.kind, ColumnKind::Image { .. }) {
@@ -181,6 +181,13 @@ impl<U: Send + Sync + 'static> Panel<U> {
             for entry in &infolist.entries {
                 if matches!(entry.schema.kind, EntryKind::Image { .. }) {
                     check_image_source(slug, "infolist entry", &entry.schema.name, &form).or_else(fail)?;
+                }
+                if matches!(entry.schema.kind, EntryKind::Text { link: Some(_), .. }) && entry.url.is_none() {
+                    return fail(format!(
+                        "`{slug}` infolist: text entry `{}` uses `.download()` without `.url(..)`; add \
+                         `.url(|record| ...)` or remove `.download()`.",
+                        entry.schema.name
+                    ));
                 }
             }
             if let Some(columns) = infolist.schema.columns
@@ -300,7 +307,12 @@ impl<U: Send + Sync + 'static> Panel<U> {
     }
 }
 
-fn check_form(slug: &str, form: &FormSpec) -> Result<(), String> {
+fn check_form(
+    slug: &str,
+    resource_user: (std::any::TypeId, &'static str),
+    allow_options_using: bool,
+    form: &FormSpec,
+) -> Result<(), String> {
     if let Some(columns) = form.schema.columns
         && !(1..=4).contains(&columns)
     {
@@ -342,9 +354,10 @@ fn check_form(slug: &str, form: &FormSpec) -> Result<(), String> {
         if !seen_fields.insert(name) {
             return Err(format!("{where_form}: duplicate field `{name}`."));
         }
-        check_field(&where_form, field, 0)?;
+        check_field(&where_form, resource_user, allow_options_using, field, 0)?;
     }
     check_field_conditions(&where_form, &form.fields, &[])?;
+    check_depends_on(&where_form, &form.fields)?;
     Ok(())
 }
 
@@ -447,7 +460,13 @@ fn check_image_source(slug: &str, what: &str, name: &str, form: &FormSpec) -> Re
     ))
 }
 
-fn check_field(where_form: &str, field: &FieldSpec, repeater_depth: u8) -> Result<(), String> {
+fn check_field(
+    where_form: &str,
+    resource_user: (std::any::TypeId, &'static str),
+    allow_options_using: bool,
+    field: &FieldSpec,
+    repeater_depth: u8,
+) -> Result<(), String> {
     let name = &field.schema.name;
     if let Some(FieldSpan::Columns(cols)) = field.schema.span
         && !(1..=4).contains(&cols)
@@ -475,15 +494,46 @@ fn check_field(where_form: &str, field: &FieldSpec, repeater_depth: u8) -> Resul
         }
     }
     match &field.schema.kind {
+        FieldKind::Select {
+            options,
+            options_from_server,
+            depends_on,
+            ..
+        } => {
+            check_server_options(
+                where_form,
+                "select",
+                name,
+                resource_user,
+                allow_options_using,
+                field,
+                options.is_some(),
+                *options_from_server,
+                depends_on,
+            )?;
+        }
         FieldKind::MultiSelect {
             options,
             min_items,
             max_items,
+            options_from_server,
+            depends_on,
             ..
         } => {
-            if field.relation.is_none() && options.as_ref().is_none_or(Vec::is_empty) {
+            check_server_options(
+                where_form,
+                "multi_select",
+                name,
+                resource_user,
+                allow_options_using,
+                field,
+                options.is_some(),
+                *options_from_server,
+                depends_on,
+            )?;
+            if field.relation.is_none() && !options_from_server && options.as_ref().is_none_or(Vec::is_empty) {
                 return Err(format!(
-                    "{where_form}: multi_select `{name}` needs static `options(..)` or a relationship."
+                    "{where_form}: multi_select `{name}` needs static `options(..)`, `options_using(..)`, or a relationship."
                 ));
             }
             check_item_bounds(where_form, name, *min_items, *max_items)?;
@@ -532,14 +582,77 @@ fn check_field(where_form: &str, field: &FieldSpec, repeater_depth: u8) -> Resul
             check_json_field(where_form, field, *rows)?;
         }
         FieldKind::Repeater(rep) => {
-            check_repeater(where_form, field, rep, repeater_depth + 1)?;
+            check_repeater(
+                where_form,
+                resource_user,
+                allow_options_using,
+                field,
+                rep,
+                repeater_depth + 1,
+            )?;
         }
         _ => {}
     }
     Ok(())
 }
 
-fn check_repeater(where_form: &str, field: &FieldSpec, rep: &RepeaterField, depth: u8) -> Result<(), String> {
+#[allow(clippy::too_many_arguments)]
+fn check_server_options(
+    where_form: &str,
+    kind: &str,
+    name: &str,
+    resource_user: (std::any::TypeId, &'static str),
+    allow_options_using: bool,
+    field: &FieldSpec,
+    has_static_options: bool,
+    options_from_server: bool,
+    depends_on: &[String],
+) -> Result<(), String> {
+    if options_from_server {
+        if !allow_options_using {
+            return Err(format!(
+                "{where_form}: {kind} `{name}` uses `options_using(..)`, which is not allowed in a `RelationManager` \
+                 form; use static `.options(..)` or edit on the resource's own form."
+            ));
+        }
+        if field.relation.is_some() || field.join.is_some() {
+            return Err(format!(
+                "{where_form}: {kind} `{name}` cannot combine `options_using(..)` with a relationship; remove \
+                 `.relationship(..)` / `belongs_to_many` or `.options_using(..)`."
+            ));
+        }
+        if has_static_options {
+            return Err(format!(
+                "{where_form}: {kind} `{name}` cannot combine `options_using(..)` with static `.options(..)`; \
+                 remove one of them."
+            ));
+        }
+        if let Some(provider) = &field.options_provider
+            && provider.user_type.0 != resource_user.0
+        {
+            return Err(format!(
+                "{where_form}: {kind} `{name}` `options_using(..)` user type `{}` does not match resource user `{}`; \
+                 accept `OptionsContext<{}>`.",
+                provider.user_type.1, resource_user.1, resource_user.1
+            ));
+        }
+    } else if !depends_on.is_empty() {
+        return Err(format!(
+            "{where_form}: {kind} `{name}` uses `depends_on(..)` without `options_using(..)`; add \
+             `.options_using(..)` or remove `.depends_on(..)`."
+        ));
+    }
+    Ok(())
+}
+
+fn check_repeater(
+    where_form: &str,
+    resource_user: (std::any::TypeId, &'static str),
+    allow_options_using: bool,
+    field: &FieldSpec,
+    rep: &RepeaterField,
+    depth: u8,
+) -> Result<(), String> {
     let name = &field.schema.name;
     let scope = format!("{where_form} repeater `{name}`");
     if depth > 2 {
@@ -633,18 +746,24 @@ fn check_repeater(where_form: &str, field: &FieldSpec, rep: &RepeaterField, dept
                     "{scope}: sub-field `{sub_name}` is a `JsonInput`, which is not allowed inside a `Repeater`."
                 ));
             }
-            FieldKind::Select { options, .. } if sub.relation.is_some() || options.is_none() => {
+            FieldKind::Select {
+                options,
+                options_from_server,
+                ..
+            } if !options_from_server && (sub.relation.is_some() || options.is_none()) => {
                 return Err(format!(
                     "{scope}: sub-field `{sub_name}` is a relationship `Select`, which is not allowed inside a \
-                     `Repeater`; use static `.options(..)`."
+                     `Repeater`; use static `.options(..)` or `.options_using(..)`."
                 ));
             }
-            FieldKind::MultiSelect { options, .. }
-                if sub.relation.is_some() || sub.join.is_some() || options.is_none() =>
-            {
+            FieldKind::MultiSelect {
+                options,
+                options_from_server,
+                ..
+            } if !options_from_server && (sub.relation.is_some() || sub.join.is_some() || options.is_none()) => {
                 return Err(format!(
                     "{scope}: sub-field `{sub_name}` is a relationship `MultiSelect`, which is not allowed inside a \
-                     `Repeater`; use static `.options(..)`."
+                     `Repeater`; use static `.options(..)` or `.options_using(..)`."
                 ));
             }
             _ => {}
@@ -656,7 +775,7 @@ fn check_repeater(where_form: &str, field: &FieldSpec, rep: &RepeaterField, dept
                 "{scope}: sub-field `{sub_name}` column_span({span_cols}) exceeds repeater columns({grid_cols})."
             ));
         }
-        check_field(&scope, sub, depth)?;
+        check_field(&scope, resource_user, allow_options_using, sub, depth)?;
     }
 
     if let Some(item_label) = &rep.item_label {
@@ -680,18 +799,68 @@ fn check_repeater(where_form: &str, field: &FieldSpec, rep: &RepeaterField, dept
         extra_targets.push((lock, ExpectedConditionType::Bool));
     }
     check_field_conditions(&scope, &field.repeater_fields, &extra_targets)?;
+    check_depends_on(&scope, &field.repeater_fields)?;
+    Ok(())
+}
+
+fn check_depends_on(where_scope: &str, fields: &[FieldSpec]) -> Result<(), String> {
+    let by_name: HashSet<&str> = fields.iter().map(|field| field.schema.name.as_str()).collect();
+    for field in fields {
+        let depends_on = match &field.schema.kind {
+            FieldKind::Select { depends_on, .. } | FieldKind::MultiSelect { depends_on, .. } => depends_on,
+            _ => continue,
+        };
+        if depends_on.is_empty() {
+            continue;
+        }
+        let name = field.schema.name.as_str();
+        if depends_on.len() > 10 {
+            return Err(format!(
+                "{where_scope}: field `{name}` `depends_on(..)` may list at most 10 fields (got {}).",
+                depends_on.len()
+            ));
+        }
+        let mut seen = HashSet::new();
+        for dep in depends_on {
+            if dep == name {
+                return Err(format!(
+                    "{where_scope}: field `{name}` `depends_on(..)` cannot target itself; list another field in the same scope."
+                ));
+            }
+            if !seen.insert(dep.as_str()) {
+                return Err(format!(
+                    "{where_scope}: field `{name}` `depends_on(..)` lists `{dep}` more than once; remove duplicate names."
+                ));
+            }
+            if !by_name.contains(dep.as_str()) {
+                return Err(format!(
+                    "{where_scope}: field `{name}` `depends_on(..)` targets `{dep}`, which is not a field in this scope. \
+                     Add `{dep}` to the same scope or fix `depends_on(..)`."
+                ));
+            }
+        }
+    }
     Ok(())
 }
 
 fn check_column_limits(where_table: &str, columns: &[ColumnSpec]) -> Result<(), String> {
     for column in columns {
-        if let ColumnKind::Text { limit: Some(limit), .. } = column.schema.kind
-            && !(1..=500).contains(&limit)
-        {
-            return Err(format!(
-                "{where_table}: text column `{}` limit({limit}) must be between 1 and 500.",
-                column.schema.name
-            ));
+        if let ColumnKind::Text { limit, link, .. } = column.schema.kind {
+            if let Some(limit) = limit
+                && !(1..=500).contains(&limit)
+            {
+                return Err(format!(
+                    "{where_table}: text column `{}` limit({limit}) must be between 1 and 500.",
+                    column.schema.name
+                ));
+            }
+            if link.is_some() && column.url.is_none() {
+                return Err(format!(
+                    "{where_table}: text column `{}` uses `.download()` without `.url(..)`; add `.url(|record| ...)` \
+                     or remove `.download()`.",
+                    column.schema.name
+                ));
+            }
         }
     }
     Ok(())
@@ -1165,7 +1334,7 @@ fn check_relation_managers(
         check_filter_defaults(&format!("`{where_rel}` table"), &rel.table.filters)?;
         check_reorder(&format!("`{where_rel}` table"), resource_user, &rel.table)?;
         if let Some(form) = &rel.form {
-            check_form(&where_rel, form)?;
+            check_form(&where_rel, resource_user, false, form)?;
             if let Some(field) = form.fields.iter().find(|field| field.upload.is_some()) {
                 return Err(format!(
                     "{where_rel}: field `{}` is a `FileUpload`, which a relation manager form does not take; edit \
@@ -1267,7 +1436,7 @@ fn check_actions(
             if !field_names.insert(field_name) {
                 return Err(format!("{where_label}: duplicate dialog field `{field_name}`."));
             }
-            check_field(&where_label, field, 0)?;
+            check_field(&where_label, resource_user, true, field, 0)?;
             if let Some(relation) = &field.relation {
                 check_relation(&format!("{slug} action `{name}`"), relation, models)?;
             }
@@ -1280,6 +1449,7 @@ fn check_actions(
             }
         }
         check_field_conditions(&where_label, &action.fields, &[])?;
+        check_depends_on(&where_label, &action.fields)?;
 
         match action.slot {
             ActionSlot::Row => {

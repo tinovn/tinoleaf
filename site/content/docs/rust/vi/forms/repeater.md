@@ -43,9 +43,19 @@ Các tuỳ chọn chung `.label(..)`, `.required()`, `.disabled()`, `.disabled_w
 
 Bên trong `Repeater`, điều kiện cho trường con dùng nhóm hàm không gắn cột (`When::eq_untyped`, `When::neq_untyped`, `When::is_in_untyped`, `When::not_in_untyped`, `When::filled_untyped`, `When::blank_untyped`), có thể trỏ tới trường con anh em cũng như `item_key` (kiểu chuỗi) và `lock_field` (kiểu boolean) của chính `Repeater` đó.
 
+## Lựa chọn phụ thuộc trong phần tử Repeater {#lua-chon-phu-thuoc}
+
+Các trường `Select::make_untyped(..)` và `MultiSelect::make_untyped(..)` bên trong `Repeater` (cả hai tầng, trên form của resource) có thể dùng `.options_using(..)` và `.depends_on(..)` để tính lựa chọn theo toàn bộ form và chính phần tử đang sửa. Bộ hiển thị gọi `POST {path}/_options/{resource}/{field_path}` với đường dẫn dấu chấm **không có chỉ số** (ví dụ `option_groups.show_if_value`), kèm `form`, `item` và `item_index` (ví dụ `[1]` hoặc `[1, 0]`).
+
+Trong Shop, mỗi nhóm lựa chọn có thể chọn chỉ hiện khi khách đã chọn một giá trị ở nhóm đứng trước:
+
+{{snippet:product-dependent-options}}
+
+Khi lưu, máy chủ chạy lại từng callback của các trường con `options_using` đang hiện và không bị khoá với `form` đã chuẩn hoá, `item` và `item_index` tương ứng (`q` rỗng); giá trị ngoài danh sách trả `422` theo đường dẫn đầy đủ như `option_groups.1.show_if_value`. `Repeater` nằm trong form của `RelationManager` không dùng được `options_using`.
+
 ## Kiểm tra lúc boot và quy tắc lưu trên máy chủ {#quy-tac-may-chu}
 
-`Panel::check` dừng khởi động nếu `Repeater` đặt trong hộp thoại action, lồng quá 2 tầng, khai 0 hoặc hơn 30 trường con, chứa trường con bị cấm (`FileUpload`, `JsonInput`, `Select`/`MultiSelect` quan hệ), trùng tên trường con với `item_key`/`lock_field`, `item_label` trỏ tới trường không có hoặc tới `Repeater` con, `min_items > max_items`, hoặc `column_span` của trường con lớn hơn `columns` của `Repeater`.
+`Panel::check` dừng khởi động nếu `Repeater` đặt trong hộp thoại action, lồng quá 2 tầng, khai 0 hoặc hơn 30 trường con, chứa trường con bị cấm (`FileUpload`, `JsonInput`, `Select`/`MultiSelect` quan hệ, hoặc `options_using` trong form `RelationManager`), trùng tên trường con với `item_key`/`lock_field`, `item_label` trỏ tới trường không có hoặc tới `Repeater` con, `min_items > max_items`, `depends_on` trỏ ra ngoài phạm vi phần tử hoặc tự trỏ chính nó, hoặc `column_span` của trường con lớn hơn `columns` của `Repeater`.
 
 Khi `POST` hoặc `PATCH`, máy chủ chuẩn hoá và kiểm tra đệ quy trước khi chạy `CreateInput` / `UpdateInput`, trả lỗi `422` theo đường dẫn dấu chấm (ví dụ `option_groups.1.values.0.label`):
 
@@ -54,6 +64,7 @@ Khi `POST` hoặc `PATCH`, máy chủ chuẩn hoá và kiểm tra đệ quy trư
 3. **Khoá và cờ khoá do máy chủ giữ:** trùng `item_key` trả `422` ở `<truong>.<i>`; giá trị `lock_field` do client gửi luôn bị bỏ qua (phần tử cũ lấy lại cờ đang lưu, phần tử mới là `false`).
 4. **Chống xoá phần tử đã khoá:** xoá phần tử khoá, xoá phần tử cha có con đang khoá, ẩn `Repeater` con có phần tử khoá, hoặc chuyển phần tử con khoá sang cha khác đều trả `422` ở khoá của `Repeater`.
 5. **Trường con theo điều kiện:** tính `visible_when` theo thứ tự phụ thuộc (trường ẩn coi là `null` và bỏ khỏi phần tử khi lưu), rồi tính `disabled_when` (phần tử cũ giữ giá trị đang lưu, phần tử mới dùng `default` hoặc bỏ).
+6. **Lựa chọn phụ thuộc (`options_using`):** kiểm lại mọi trường con `options_using` đang hiện, không bị khoá và có giá trị theo trạng thái đã chuẩn hoá (`422` tại đường dẫn của ô nếu sai).
 
 ## Hiện giá trị `Repeater` trên trang xem {#trang-xem}
 
