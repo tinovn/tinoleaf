@@ -6,26 +6,26 @@ It emits exactly the same schema v1 and HTTP contract as the Rust version (`crat
 
 ## Status
 
-Version `go/v0.1.0`, same scope as Rust `0.1.0`. The repository is private: the module is not on the public Go proxy.
+Version `go/v0.2.0`, same scope as Rust `0.2.0`. The repository is public under the MIT license.
 
-| | Supported in go/v0.1.0 | Tested |
+| | Supported in go/v0.2.0 | Tested |
 |---|---|---|
 | Laravel Go | `go.laravel.com v0.3.0` | v0.3.0 |
 | Go | 1.27 | 1.27.1 |
-| SQLite | yes; accent-insensitive search with `go/sqlitefold` | every CI run (`go/` and `go/examples/shop`) |
-| PostgreSQL, MySQL | not tested; search is a plain `LIKE` and the app logs a warning at boot | planned for 0.2.0 |
+| SQLite | yes; accent-insensitive Vietnamese search with `go/sqlitefold` | every CI run (`go/` and `go/examples/shop`) |
+| PostgreSQL | yes; accent-insensitive Vietnamese search (`translate`) | PostgreSQL 18 via `TINOLEAF_TEST_DATABASE_URL` (`go/` and `go/examples/shop`) |
+| MySQL | yes (MySQL / MariaDB); accent-insensitive Vietnamese search | MySQL 8.4 via `TINOLEAF_TEST_DATABASE_URL` (`go/` and `go/examples/shop`) |
 | Panel languages | Vietnamese (default), English | both |
 
 ## Install
 
-While the repository is private, tell Go not to use the public proxy for it:
+Install the module from the public GitHub repository:
 
 ```sh
-go env -w GOPRIVATE=github.com/tinovn
-go get github.com/tinovn/tinoleaf/go@go/v0.1.0
+go get github.com/tinovn/tinoleaf/go@go/v0.2.0
 ```
 
-Register the package in `bootstrap/app.go`, and import `sqlitefold` when the app uses SQLite (it registers the `tinoleaf_fold` SQL function; without it, search falls back to nested `replace()` calls):
+Register the package in `bootstrap/app.go`. Import `sqlitefold` only when the app uses SQLite (it registers the `tinoleaf_fold` SQL function; without it, SQLite search falls back to nested `replace()` calls; PostgreSQL and MySQL do not need it):
 
 ```go
 import (
@@ -77,20 +77,29 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 }
 ```
 
-`Query` and all five policies are required: a missing one stops the app at boot with a message saying how to fix it, as does any other panel mistake (a relationship without its resource, two resources with the same slug or model, duplicate widget ids). A field of the wrong type for its column or input (money on a text field) does not compile. The full example is `go/examples/shop` (bakery shop, Vietnamese data, four resources, dashboard, tests).
+`Query` and all five policies are required: a missing one stops the app at boot with a message saying how to fix it, as does any other panel mistake (a relationship without its resource, two resources with the same slug or model in a panel, duplicate widget ids, or invalid upload/relation config). A field of the wrong type for its column, entry, or input (money on a text field) does not compile. The full example is `go/examples/shop` (two-panel bakery shop `/admin` and `/warehouse`, Vietnamese data, resources, custom actions, infolists, relation managers, soft deletes, CSV export/import, uploads, notifications, profile/2FA, dashboard widgets, tests).
 
 ## Security
 
-The same rules as the Rust version (see the root README and `schema/v1/http-contract.md`): sign-in through `auth.Validate` then the panel's `Access` and `LoginGuard`, one uniform `422` for every refusal, throttling before the password is checked (account and IP 5 per 15 minutes, account 50 per hour, IP 20 per 15 minutes with IPv6 `/64`), permission before validation (`403` before `422`), `Query(user)` on every load, selected relationships checked against the target resource's `Query`, writes that leave the scope rolled back, and the security headers on every panel response.
+The same rules as the Rust version (see the root README and `schema/v1/http-contract.md`): sign-in through `auth.Validate` then the panel's `Access` and `LoginGuard`, one uniform `422` for every refusal, throttling before the password is checked (NFKD-normalized account and IP 5 per 15 minutes, account 50 per hour, IP 20 per 15 minutes with IPv6 `/64`), optional TOTP two-step sign-in (`_login/2fa`, `tinoleaf:reset-2fa`), permission before validation (`403` before `422`), `Query(user)` on every load, selected relationships checked against the target resource's `Query`, writes that leave the scope rolled back, magic-byte file upload checks (`tinoleaf:prune-uploads`, `_files` with `nosniff` and `sandbox`), and the security headers on every panel response.
 
-Differences from Rust that users can notice: Laravel Go encrypts the `XSRF-TOKEN` cookie (the renderer copies it unchanged into `X-XSRF-TOKEN` and the framework checks it, as `schema/v1/http-contract.md` §3 says); policies are `auth.Ability[U]` functions (`auth.Allow(user.IsAdmin)`).
+Differences from Rust that users can notice: Laravel Go encrypts the `XSRF-TOKEN` cookie (the renderer copies it unchanged into `X-XSRF-TOKEN` and the framework checks it, as `schema/v1/http-contract.md` §3 says); policies are `auth.Ability[U]` functions (`auth.Allow(user.IsAdmin)`); custom action input types may not define an `Authorize` method because `CanRun` decides access.
 
 ## Development
 
-From `go/` (heavy runs on the Linux test machine):
+From `go/` (heavy runs on the Linux test machine; SQLite is the default in CI):
 
 ```sh
 gofmt -l . && go vet ./... && go test -count=1 ./...
 cd examples/shop && go vet ./... && go test -count=1 ./...
 E2E_SHOP=go bash scripts/e2e.sh   # from the repository root: the renderer's e2e suite against the Go Shop
+```
+
+Running the Go suites against PostgreSQL 18 or MySQL 8.4 (in `go/` or `go/examples/shop`):
+
+```sh
+TINOLEAF_TEST_DATABASE_URL="postgres://postgres@127.0.0.1:5432/tinoleaf_test" \
+  go test -count=1 ./...
+TINOLEAF_TEST_DATABASE_URL="mysql://root@127.0.0.1:3306/tinoleaf_test" \
+  go test -count=1 ./...
 ```
