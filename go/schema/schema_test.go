@@ -448,6 +448,8 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 			gotTypes["field:tags"] = true
 		case schema.FileUploadField:
 			gotTypes["field:file_upload"] = true
+		case schema.JSONField:
+			gotTypes["field:json"] = true
 		default:
 			t.Fatalf("unexpected Field type %T", fld)
 		}
@@ -501,6 +503,8 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 					gotTypes["entry:date"] = true
 				case schema.ImageEntry:
 					gotTypes["entry:image"] = true
+				case schema.JSONEntry:
+					gotTypes["entry:json"] = true
 				default:
 					t.Fatalf("unexpected Entry type %T", ent)
 				}
@@ -537,6 +541,46 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 	}
 	if page.Notifications == nil {
 		t.Fatalf("page.all-kinds.json must cover notifications")
+	}
+	var hasLimit, hasSelectDefault, hasTernaryDefault, hasDisabledWhen bool
+	if page.Table != nil {
+		for _, col := range page.Table.Columns {
+			if tc, ok := col.(schema.TextColumn); ok && tc.Limit > 0 {
+				hasLimit = true
+			}
+		}
+		for _, flt := range page.Table.Filters {
+			switch f := flt.(type) {
+			case schema.SelectFilter:
+				if f.Default != "" {
+					hasSelectDefault = true
+				}
+			case schema.TernaryFilter:
+				if f.Default != nil {
+					hasTernaryDefault = true
+				}
+			}
+		}
+	}
+	if page.Form != nil {
+		for _, sec := range page.Form.Sections {
+			for _, fld := range sec.Fields {
+				switch f := fld.(type) {
+				case schema.TextareaField:
+					if f.DisabledWhen != nil {
+						hasDisabledWhen = true
+					}
+				case schema.JSONField:
+					if f.DisabledWhen != nil {
+						hasDisabledWhen = true
+					}
+				}
+			}
+		}
+	}
+	if !hasLimit || !hasSelectDefault || !hasTernaryDefault || !hasDisabledWhen {
+		t.Fatalf("page.all-kinds.json must cover v1.7 fields: limit=%v selectDefault=%v ternaryDefault=%v disabledWhen=%v",
+			hasLimit, hasSelectDefault, hasTernaryDefault, hasDisabledWhen)
 	}
 
 	if !maps.Equal(gotTypes, schemaTypes) {
@@ -743,7 +787,7 @@ func TestZeroValues(t *testing.T) {
 		if obj["type"] != "text" {
 			t.Fatalf("expected type=text, got %#v", obj["type"])
 		}
-		for _, omitted := range []string{"sortable", "searchable", "hide_below", "description", "mono", "copyable"} {
+		for _, omitted := range []string{"sortable", "searchable", "hide_below", "description", "mono", "copyable", "limit"} {
 			if _, exists := obj[omitted]; exists {
 				t.Fatalf("expected %s omitted, got %#v", omitted, obj[omitted])
 			}
@@ -1440,6 +1484,185 @@ func TestZeroValues(t *testing.T) {
 			{"NotificationsUnreadCount", []byte(`{"unread_count":-1}`), "negative unread_count"},
 		}
 		for _, tc := range rejectCases {
+			if err := schematest.Check(tc.def, tc.body); err == nil {
+				t.Fatalf("expected JSON Schema $defs/%s to reject %s", tc.def, tc.why)
+			}
+		}
+	})
+
+	t.Run("v1.7 types round-trip, omit unset optionals, and reject invalid JSON Schema shapes", func(t *testing.T) {
+		colLimitRaw, err := json.Marshal(schema.TextColumn{Name: "note", Label: "Ghi chú", Limit: 40})
+		if err != nil {
+			t.Fatal(err)
+		}
+		colLimitObj := decodeExactJSON(t, colLimitRaw).(map[string]any)
+		if colLimitObj["limit"] != exactNumber("40") {
+			t.Fatalf("expected TextColumn.limit=40, got %#v", colLimitObj["limit"])
+		}
+		roundTripFixture[schema.TextColumn](t, "TextColumn", colLimitRaw)
+
+		selNoDefRaw, err := json.Marshal(schema.SelectFilter{Name: "status", Label: "Trạng thái"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, exists := decodeExactJSON(t, selNoDefRaw).(map[string]any)["default"]; exists {
+			t.Fatalf("expected unset SelectFilter.default omitted")
+		}
+		roundTripFixture[schema.SelectFilter](t, "SelectFilter", selNoDefRaw)
+
+		selDefRaw, err := json.Marshal(schema.SelectFilter{Name: "status", Label: "Trạng thái", Default: "pending"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		roundTripFixture[schema.SelectFilter](t, "SelectFilter", selDefRaw)
+
+		ternNoDefRaw, err := json.Marshal(schema.TernaryFilter{Name: "paid", Label: "Thanh toán"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, exists := decodeExactJSON(t, ternNoDefRaw).(map[string]any)["default"]; exists {
+			t.Fatalf("expected nil TernaryFilter.default omitted")
+		}
+		roundTripFixture[schema.TernaryFilter](t, "TernaryFilter", ternNoDefRaw)
+
+		falseVal := false
+		ternFalseRaw, err := json.Marshal(schema.TernaryFilter{Name: "paid", Label: "Thanh toán", Default: &falseVal})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ternFalseObj := decodeExactJSON(t, ternFalseRaw).(map[string]any)
+		if v, ok := ternFalseObj["default"].(bool); !ok || v {
+			t.Fatalf("expected TernaryFilter.default=false, got %#v", ternFalseObj["default"])
+		}
+		roundTripFixture[schema.TernaryFilter](t, "TernaryFilter", ternFalseRaw)
+
+		// FieldCondition & ConditionValue exact-byte round-trip (integers stay exact integers).
+		condCases := []struct {
+			cond schema.FieldCondition
+			want string
+		}{
+			{
+				schema.FieldCondition{Field: "on_sale", Op: schema.ConditionOpEq, Value: schema.ConditionBool(false)},
+				`{"field":"on_sale","op":"eq","value":false}`,
+			},
+			{
+				schema.FieldCondition{Field: "price", Op: schema.ConditionOpNeq, Value: schema.ConditionInt(0)},
+				`{"field":"price","op":"neq","value":0}`,
+			},
+			{
+				schema.FieldCondition{Field: "big_id", Op: schema.ConditionOpEq, Value: schema.ConditionInt(9007199254740993)},
+				`{"field":"big_id","op":"eq","value":9007199254740993}`,
+			},
+			{
+				schema.FieldCondition{Field: "ratio", Op: schema.ConditionOpEq, Value: schema.ConditionFloat(2.5)},
+				`{"field":"ratio","op":"eq","value":2.5}`,
+			},
+			{
+				schema.FieldCondition{
+					Field:  "status",
+					Op:     schema.ConditionOpIn,
+					Values: []schema.ConditionValue{schema.ConditionString("archived"), schema.ConditionInt(1), schema.ConditionBool(true)},
+				},
+				`{"field":"status","op":"in","values":["archived",1,true]}`,
+			},
+			{
+				schema.FieldCondition{
+					Field:  "status",
+					Op:     schema.ConditionOpNotIn,
+					Values: []schema.ConditionValue{schema.ConditionString("archived"), schema.ConditionString("hidden")},
+				},
+				`{"field":"status","op":"not_in","values":["archived","hidden"]}`,
+			},
+			{
+				schema.FieldCondition{Field: "note", Op: schema.ConditionOpFilled},
+				`{"field":"note","op":"filled"}`,
+			},
+			{
+				schema.FieldCondition{Field: "note", Op: schema.ConditionOpBlank},
+				`{"field":"note","op":"blank"}`,
+			},
+		}
+		for _, tc := range condCases {
+			raw, err := json.Marshal(tc.cond)
+			if err != nil {
+				t.Fatalf("marshal %+v: %v", tc.cond, err)
+			}
+			if string(raw) != tc.want {
+				t.Fatalf("FieldCondition marshal = %s, want %s", raw, tc.want)
+			}
+			roundTripFixture[schema.FieldCondition](t, "FieldCondition", raw)
+		}
+		for _, badVal := range []string{`null`, `[1]`, `{"a":1}`} {
+			var cv schema.ConditionValue
+			if err := json.Unmarshal([]byte(badVal), &cv); err == nil {
+				t.Fatalf("expected ConditionValue to reject %s", badVal)
+			}
+		}
+		if _, err := json.Marshal(schema.ConditionValue{}); err == nil {
+			t.Fatalf("expected zero ConditionValue to fail direct marshal")
+		}
+		if _, err := json.Marshal(schema.ConditionFloat(math.NaN())); err == nil {
+			t.Fatalf("expected non-finite ConditionFloat to fail marshal")
+		}
+
+		jsonFieldRaw, err := json.Marshal(schema.JSONField{Name: "specs", Label: "Thuộc tính kỹ thuật"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		jsonFieldObj := decodeExactJSON(t, jsonFieldRaw).(map[string]any)
+		for _, omitted := range []string{"required", "disabled", "disabled_when", "hint", "placeholder", "span", "default", "rows"} {
+			if _, exists := jsonFieldObj[omitted]; exists {
+				t.Fatalf("expected JSONField.%s omitted, got %#v", omitted, jsonFieldObj[omitted])
+			}
+		}
+		roundTripFixture[schema.JSONField](t, "JsonField", jsonFieldRaw)
+
+		jsonEntryRaw, err := json.Marshal(schema.JSONEntry{Name: "specs", Label: "Thuộc tính kỹ thuật"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		jsonEntryObj := decodeExactJSON(t, jsonEntryRaw).(map[string]any)
+		for _, omitted := range []string{"span", "placeholder"} {
+			if _, exists := jsonEntryObj[omitted]; exists {
+				t.Fatalf("expected JSONEntry.%s omitted, got %#v", omitted, jsonEntryObj[omitted])
+			}
+		}
+		roundTripFixture[schema.JSONEntry](t, "JsonEntry", jsonEntryRaw)
+
+		vals51 := make([]schema.ConditionValue, 51)
+		for i := range vals51 {
+			vals51[i] = schema.ConditionString(strconv.Itoa(i + 1))
+		}
+		badIn51, err := json.Marshal(schema.FieldCondition{Field: "status", Op: schema.ConditionOpIn, Values: vals51})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		v17Rejects := []struct {
+			def  string
+			body []byte
+			why  string
+		}{
+			{"TextColumn", []byte(`{"type":"text","name":"note","label":"Ghi chú","limit":0}`), "limit below 1"},
+			{"TextColumn", []byte(`{"type":"text","name":"note","label":"Ghi chú","limit":501}`), "limit above 500"},
+			{"FieldCondition", []byte(`{"field":"on_sale","op":"eq"}`), "eq missing value"},
+			{"FieldCondition", []byte(`{"field":"on_sale","op":"neq","value":false,"values":[false]}`), "neq with values"},
+			{"FieldCondition", []byte(`{"field":"status","op":"in","value":"archived"}`), "in with value instead of values"},
+			{"FieldCondition", []byte(`{"field":"status","op":"in","values":[]}`), "in with empty values"},
+			{"FieldCondition", []byte(`{"field":"status","op":"not_in","value":"a","values":["a"]}`), "not_in with value"},
+			{"FieldCondition", badIn51, "in with 51 values"},
+			{"FieldCondition", []byte(`{"field":"note","op":"filled","value":true}`), "filled with value"},
+			{"FieldCondition", []byte(`{"field":"note","op":"blank","values":[""]}`), "blank with values"},
+			{"FieldCondition", []byte(`{"field":"status","op":"contains","value":"x"}`), "unknown op"},
+			{"FieldCondition", []byte(`{"field":"status","op":"eq","value":null}`), "null value"},
+			{"JsonField", []byte(`{"type":"json","name":"specs","label":"Thuộc tính","rows":3}`), "rows below 4"},
+			{"JsonField", []byte(`{"type":"json","name":"specs","label":"Thuộc tính","rows":31}`), "rows above 30"},
+			{"JsonEntry", []byte(`{"type":"json","name":"specs","label":"Thuộc tính","mono":true}`), "JsonEntry with mono"},
+			{"JsonEntry", []byte(`{"type":"json","name":"specs","label":"Thuộc tính","copyable":true}`), "JsonEntry with copyable"},
+			{"TernaryFilter", []byte(`{"type":"ternary","name":"paid","label":"Thanh toán","default":"false"}`), "TernaryFilter default string"},
+			{"SelectFilter", []byte(`{"type":"select","name":"status","label":"Trạng thái","default":true}`), "SelectFilter default bool"},
+		}
+		for _, tc := range v17Rejects {
 			if err := schematest.Check(tc.def, tc.body); err == nil {
 				t.Fatalf("expected JSON Schema $defs/%s to reject %s", tc.def, tc.why)
 			}
