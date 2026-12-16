@@ -74,9 +74,20 @@ Relations: []tinoleaf.RelationOf[models.Product, models.User]{
 | --- | --- | --- |
 | `.Title(s)` | `child.PluralLabel` | Card heading or tab label |
 | `.Icon(icon)` | `child.Icon` | Two-layer icon shown beside the heading |
-| `.Table(fn)` | `child.Table` | Custom columns, filters, row actions, and default sort |
-| `.Form(fn)` | `nil` | Modal create/edit form for `has_many` |
-| `.AllowOnView()` | `false` (read-only) | Keeps write buttons (`create`, `attach`, `detach`) enabled on the view page |
+| `.Table(fn)` | `child.Table` | Custom columns, filters, row actions, `.Reorderable(..)`, and `.BeforeReorder(..)` (`has_many`) |
+| `.Form(fn)` | `nil` | Modal create/edit form for `has_many` (supports `VisibleWhen`, `DisabledWhen`, and `NewRepeater`) |
+| `.AllowOnView()` | `false` (read-only) | Keeps write controls (`create`, `attach`, `detach`, `reorder`) enabled on the view page |
+
+## Reordering `has_many` relation rows (`Reorderable` & `BeforeReorder`) {#relation-reorder}
+
+Inside `NewHasMany`, enable `.Reorderable(&child.Position)` and an optional `.BeforeReorder(..)` hook directly on `.Table(..)`:
+
+{{go-snippet:category-products-reorderable}}
+
+- Endpoint: `POST {path}/_relations/{resource}/{key}/{relation}/_reorder` with body `{"keys": [...]}`.
+- `belongs_to_many` relations do not support reordering (`POST .../_reorder` returns `404`, and `reorderable` is stripped even if the child resource enables it on its own table).
+- On the **View** page (`view`), drag handles stay off unless `.AllowOnView()` is set.
+- Scope covers every live child of the parent inside `Child.Query(ctx, user)` (up to `200` rows) and requires `Parent.CanUpdate` plus `Child.CanUpdate` for each child.
 
 ## Startup validation (`Panel.check`) {#startup-validation}
 
@@ -96,6 +107,7 @@ Every route under `{path}/_relations/{resource}/{key}/{relation}/...` authorizes
 | `POST _relations/{res}/{key}/{rel}/_records` | Parent `CanUpdate` + child `CanCreate` (`has_many`) | `201 Saved` |
 | `PATCH _relations/{res}/{key}/{rel}/_records/{child_key}` | Parent `CanUpdate` + child belongs to parent + child `CanUpdate` | `200 Saved` |
 | `DELETE _relations/{res}/{key}/{rel}/_records/{child_key}` | Parent `CanUpdate` + child belongs to parent + child `CanDelete` | `204` |
+| `POST _relations/{res}/{key}/{rel}/_reorder` | Parent `CanUpdate` + child `CanViewAny` + child `CanUpdate` per row (`has_many`) | `204` |
 | `GET _relations/{res}/{key}/{rel}/_attach-options?q=` | Parent `CanUpdate` + child `CanViewAny` (`belongs_to_many`) | `200 Options` (excludes attached rows) |
 | `POST _relations/{res}/{key}/{rel}/_attach` | Parent `CanUpdate` + child inside `Child.Query(ctx, user)` | `200 ActionResult` |
 | `POST _relations/{res}/{key}/{rel}/_detach` | Parent `CanUpdate` (`belongs_to_many`, 1–100 keys) | `200 ActionResult` |

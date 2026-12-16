@@ -74,9 +74,20 @@ Relations: []tinoleaf.RelationOf[models.Product, models.User]{
 | --- | --- | --- |
 | `.Title(s)` | `child.PluralLabel` | Tiêu đề thẻ `Card` hoặc nhãn tab |
 | `.Icon(icon)` | `child.Icon` | Biểu tượng hai lớp đặt cạnh tiêu đề |
-| `.Table(fn)` | `child.Table` | Tuỳ biến cột, bộ lọc, thao tác dòng và sắp xếp mặc định |
-| `.Form(fn)` | `nil` | Biểu mẫu hộp thoại tạo/sửa nhanh cho `has_many` |
-| `.AllowOnView()` | `false` (chỉ đọc) | Cho phép giữ các nút ghi (`create`, `attach`, `detach`) trên trang Xem chi tiết |
+| `.Table(fn)` | `child.Table` | Tuỳ biến cột, bộ lọc, thao tác dòng, `.Reorderable(..)` và `.BeforeReorder(..)` (cho `has_many`) |
+| `.Form(fn)` | `nil` | Biểu mẫu hộp thoại tạo/sửa nhanh cho `has_many` (hỗ trợ đầy đủ `VisibleWhen`, `DisabledWhen` và `NewRepeater`) |
+| `.AllowOnView()` | `false` (chỉ đọc) | Cho phép giữ các nút ghi (`create`, `attach`, `detach`, `reorder`) trên trang Xem chi tiết |
+
+## Sắp xếp dòng trong quan hệ `has_many` (`Reorderable` & `BeforeReorder`) {#sap-xep-quan-he}
+
+Trong `NewHasMany`, gọi `.Reorderable(&child.Position)` và tuỳ chọn `.BeforeReorder(..)` ngay bên trong `.Table(..)`:
+
+{{go-snippet:category-products-reorderable}}
+
+- Endpoint: `POST {path}/_relations/{resource}/{key}/{relation}/_reorder` với thân `{"keys": [...]}`.
+- Quan hệ `belongs_to_many` không hỗ trợ sắp xếp (`POST .../_reorder` trả `404`, kể cả khi resource con tự bật `Reorderable`).
+- Trên trang **Xem chi tiết** (`view`), tay nắm sắp xếp bị tắt trừ khi khai `.AllowOnView()`.
+- Phạm vi kiểm tra là toàn bộ bản ghi con còn sống của bản ghi cha trong `Child.Query(ctx, user)` (tối đa `200` dòng), yêu cầu `Parent.CanUpdate` và `Child.CanUpdate` cho từng dòng.
 
 ## Kiểm tra lúc khởi động (`Panel.check`) {#kiem-tra-khoi-dong}
 
@@ -96,6 +107,7 @@ Mọi endpoint dưới `{path}/_relations/{resource}/{key}/{relation}/...` đề
 | `POST _relations/{res}/{key}/{rel}/_records` | Cha `CanUpdate` + con `CanCreate` (`has_many`) | `201 Saved` |
 | `PATCH _relations/{res}/{key}/{rel}/_records/{child_key}` | Cha `CanUpdate` + con thuộc cha + con `CanUpdate` | `200 Saved` |
 | `DELETE _relations/{res}/{key}/{rel}/_records/{child_key}` | Cha `CanUpdate` + con thuộc cha + con `CanDelete` | `204` |
+| `POST _relations/{res}/{key}/{rel}/_reorder` | Cha `CanUpdate` + con `CanViewAny` + con `CanUpdate` từng dòng (`has_many`) | `204` |
 | `GET _relations/{res}/{key}/{rel}/_attach-options?q=` | Cha `CanUpdate` + con `CanViewAny` (`belongs_to_many`) | `200 Options` (loại sẵn dòng đã gắn) |
 | `POST _relations/{res}/{key}/{rel}/_attach` | Cha `CanUpdate` + con nằm trong `Child.Query(ctx, user)` | `200 ActionResult` |
 | `POST _relations/{res}/{key}/{rel}/_detach` | Cha `CanUpdate` (`belongs_to_many`, 1–100 khoá) | `200 ActionResult` |

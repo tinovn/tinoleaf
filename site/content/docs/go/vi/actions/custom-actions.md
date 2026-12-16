@@ -83,15 +83,27 @@ tinoleaf.NewHeaderAction[models.User]("recalculate-stock", "Đồng bộ tồn k
 
 Kiểu `In` của hộp thoại không được có phương thức `Authorize`: ai được chạy action là việc của `CanRun`. Mỗi dòng của bảng có `_can.actions` cho biết người dùng chạy được action dòng nào, nên nút không được phép không hiện.
 
-## Kết quả `ActionOutcome` {#action-outcome}
+## Kết quả `ActionOutcome`: `WithRedirect` và `FillForm` {#action-outcome}
 
-Mọi handler trả về `ActionOutcome` với 4 mức thông báo (`ActionSuccess`, `ActionWarning`, `ActionDanger`, `ActionInfo`), tuỳ chọn nội dung phụ `.WithBody(...)` và điều hướng nội bộ `.WithRedirect("orders")`:
+Mọi handler trả về `ActionOutcome` với 4 mức thông báo (`ActionSuccess`, `ActionWarning`, `ActionDanger`, `ActionInfo`), nội dung phụ `.WithBody(...)`, điều hướng nội bộ `.WithRedirect(pageID)` (chỉ nhận id trang trong panel, ví dụ `"orders"` hoặc `"products/42/edit"`) và điền sẵn trường trên trang sửa `.FillForm(values)`:
 
 ```go check="ActionSuccess,WithBody,WithRedirect"
 return tinoleaf.ActionSuccess("Đã xác nhận đơn hàng").
 	WithBody("Đơn đã chuyển sang trạng thái Đang giao.").
 	WithRedirect("orders"), nil
 ```
+
+### Điền sẵn biểu mẫu không tự lưu (`FillForm`) {#fill-form}
+
+Dùng `.FillForm(map[string]any{...})` trên action một bản ghi (đầu trang sửa) để gợi ý giá trị cho các trường trong form mà **không tự lưu vào CSDL**. Ví dụ action **"Viết mô tả mẫu"** trong Shop Go:
+
+{{go-snippet:product-fill-form}}
+
+Quy tắc bảo mật và hành vi của `FillForm`:
+
+- **Lọc phía máy chủ:** máy chủ chỉ giữ `fill_form` cho **action một bản ghi của resource** (`Table.Action` và `Resource.HeaderActions`), và tự động loại mọi khoá không phải tên trường đã khai trong `Resource.Form`. Với action hàng loạt (`NewBulkAction`) và action đầu bảng (`NewHeaderAction`), máy chủ bỏ hẳn `fill_form`.
+- **Áp trên trang sửa:** renderer chỉ áp `fill_form` khi action chạy từ đầu trang sửa của chính bản ghi đó, đánh dấu form đã sửa (`SaveBar`) và hiện nút **Hoàn tác** một bước (mất khi người dùng sửa tiếp hoặc lưu).
+- **Soạn nháp từ đầu:** trang tạo mới không dùng `FillForm`; hãy dùng `NewHeaderAction` ở đầu bảng để tạo bản ghi nháp rồi gọi `.WithRedirect("products/<id>/edit")`.
 
 :::cards
 - actions/modals-and-forms | Hộp thoại xác nhận và biểu mẫu | Hộp xác nhận, gõ tên, bắt buộc lý do và biểu mẫu `WithInput`.
