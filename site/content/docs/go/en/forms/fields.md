@@ -45,6 +45,8 @@ Attach `.DisabledWhen(tinoleaf.When...)` to disable an input in the browser and 
 
 {{go-snippet:product-disabled-when}}
 
+A field marked `.Disabled()` is always locked the same way: the server never writes a value sent for it.
+
 ### Condition operators {#when-operators}
 
 | Schema op | Go helper | Supported target field types | Comparison value type |

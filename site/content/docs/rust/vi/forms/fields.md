@@ -45,6 +45,8 @@ Gắn `.disabled_when(When::...)` lên trường để tự động khoá ô nh�
 
 {{snippet:product-disabled-when}}
 
+Trường gắn `.disabled()` luôn bị khoá theo cùng cách: máy chủ không bao giờ ghi giá trị gửi lên cho trường đó.
+
 ### Bảng toán tử `When` {#bang-toan-tu-when}
 
 | Toán tử schema | Hàm Rust | Kiểu trường đích | Kiểu giá trị so sánh |

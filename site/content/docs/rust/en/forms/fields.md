@@ -45,6 +45,8 @@ Attach `.disabled_when(When::...)` to disable an input in the browser and **igno
 
 {{snippet:product-disabled-when}}
 
+A field marked `.disabled()` is always locked the same way: the server never writes a value sent for it.
+
 ### `When` operators {#when-operators}
 
 | Schema op | Rust helper | Supported target field types | Comparison value type |

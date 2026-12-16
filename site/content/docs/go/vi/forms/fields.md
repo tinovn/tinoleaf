@@ -45,6 +45,8 @@ Gắn `.DisabledWhen(tinoleaf.When...)` lên trường để tự động khoá 
 
 {{go-snippet:product-disabled-when}}
 
+Trường gắn `.Disabled()` luôn bị khoá theo cùng cách: máy chủ không bao giờ ghi giá trị gửi lên cho trường đó.
+
 ### Bảng toán tử điều kiện {#bang-toan-tu-when}
 
 | Toán tử schema | Hàm Go | Kiểu trường đích | Kiểu giá trị so sánh |
