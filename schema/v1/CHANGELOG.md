@@ -6,7 +6,7 @@
 - Mỗi lần thêm: sửa `tinoleaf.schema.json` + kiểu Rust ở `crates/tinoleaf/src/schema/` + fixture (`page.all-kinds.json` phải dùng mọi loại nút), chạy `pnpm schema:types`, ghi một mục dưới đây (ngày, thêm gì, vì sao), báo renderer (tds-04) và bản Go.
 - Máy chủ của mọi ngôn ngữ phát cùng JSON; xem `http-contract.md`.
 
-## 1.6 · 17/12/2026 · hồ sơ, xác thực hai bước, phiên đăng nhập, khu nhân viên
+## 1.6 · 16/12/2026 · hồ sơ, xác thực hai bước, phiên đăng nhập, khu nhân viên
 Chỉ thêm, tương thích ngược 100% với `1.0` → `1.5`:
 - **Khu nhân viên:** thêm `$defs` `PanelArea` (`customer` | `staff`); mở rộng `PanelInfo` thêm `area?`, `environment_label?` (1–40 ký tự, nhãn môi trường trên thanh trên), `has_profile?` (bật liên kết Hồ sơ trong menu tài khoản); `Me` thêm `roles?` (chuỗi hiển thị).
 - **Trang hồ sơ:** thêm `PageMeta.kind = "profile"` và `Page.profile?: ProfileCapabilities` (`change_password`, `password_min_length` `8..=128`, `two_factor`, `two_factor_enabled`, `recovery_codes_left` khi đang bật, `sessions`); `$defs` `PasswordChangeRequest`, `CurrentPasswordRequest`.
