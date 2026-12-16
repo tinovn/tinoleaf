@@ -49,7 +49,8 @@ pub use entry::{
 };
 pub use field::{
     ActionField, CheckboxList, DatePicker, DateTimePicker, FileUpload, FormField, IntoConditionValue, JsonInput,
-    MoneyInput, MultiSelect, NumberInput, Radio, Select, TagsInput, TextInput, Textarea, Toggle, Untyped, When,
+    MoneyInput, MultiSelect, NumberInput, Radio, Repeater, Select, TagsInput, TextInput, Textarea, Toggle, Untyped,
+    When,
 };
 pub use filter::{SelectFilter, TableFilter, TernaryFilter};
 pub use form::{Fieldset, Form, Section, Tab, Tabs};
@@ -61,7 +62,7 @@ pub use provider::TinoleafServiceProvider;
 pub use relation_manager::{BelongsToManyRelation, ForeignKeyColumn, HasManyRelation, RelationManager, TitleColumn};
 pub use renderer::Renderer;
 pub use resource::Resource;
-pub use schema::SCHEMA_VERSION;
+pub use schema::{RepeaterItem, SCHEMA_VERSION};
 pub use table::Table;
 pub use widget::{
     ChartData, ChartSeries, ChartWidget, DashboardWidget, Stat, StatValue, StatsWidget, TableWidget, WidgetContext,
@@ -71,7 +72,7 @@ pub use widget::{
 pub mod prelude {
     pub use crate::schema::{
         ActionConfirm, ActionConfirmKind, Breakpoint, ChartRangeOption, ChartValueFormat, ChartVariant, Color, Icon,
-        Locale, RelationCan, RelationKind, SortDirection, WidgetSpan,
+        Locale, RelationCan, RelationKind, RepeaterItem, SortDirection, WidgetSpan,
     };
     pub use crate::{
         Action, ActionContext, ActionField, ActionOutcome, BadgeColumn, BadgeEntry, BooleanEntry, BulkCustomAction,
@@ -79,8 +80,9 @@ pub mod prelude {
         CsvExport, CsvImport, DateColumn, DateEntry, DatePicker, DateTimePicker, DeleteAction, EditAction, Fieldset,
         FileUpload, ForceDeleteAction, Form, HeaderAction, ImageColumn, ImageEntry, Infolist, InfolistSection,
         JsonEntry, JsonInput, MoneyColumn, MoneyEntry, MoneyInput, MultiSelect, NoInput, NumberColumn, NumberEntry,
-        NumberInput, Panel, Profile, Radio, RelationManager, Resource, ResourceAction, RestoreAction, Section, Select,
-        SelectFilter, Stat, StatValue, StatsWidget, Tab, Table, TableWidget, Tabs, TagsInput, TernaryFilter,
-        TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn, TypedInput, ViewAction, When, WidgetContext,
+        NumberInput, Panel, Profile, Radio, RelationManager, Repeater, Resource, ResourceAction, RestoreAction,
+        Section, Select, SelectFilter, Stat, StatValue, StatsWidget, Tab, Table, TableWidget, Tabs, TagsInput,
+        TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn, TypedInput, ViewAction, When,
+        WidgetContext,
     };
 }

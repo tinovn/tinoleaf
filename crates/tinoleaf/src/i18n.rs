@@ -338,3 +338,134 @@ pub(crate) mod csv {
         }
     }
 }
+
+/// Messages for Repeater validation and locked-item protection.
+pub(crate) mod repeater {
+    use crate::schema::Locale;
+
+    pub(crate) fn not_array(locale: Locale) -> &'static str {
+        match locale {
+            Locale::Vi => "Giá trị phải là danh sách phần tử.",
+            Locale::En => "The value must be a list of items.",
+        }
+    }
+
+    pub(crate) fn item_not_object(locale: Locale) -> &'static str {
+        match locale {
+            Locale::Vi => "Mỗi phần tử phải là một đối tượng.",
+            Locale::En => "Each item must be an object.",
+        }
+    }
+
+    pub(crate) fn required(locale: Locale) -> &'static str {
+        match locale {
+            Locale::Vi => "Trường này là bắt buộc.",
+            Locale::En => "This field is required.",
+        }
+    }
+
+    pub(crate) fn too_few(locale: Locale, min: u16) -> String {
+        match locale {
+            Locale::Vi => format!("Cần ít nhất {min} phần tử."),
+            Locale::En => format!("At least {min} items are required."),
+        }
+    }
+
+    pub(crate) fn too_many(locale: Locale, max: usize) -> String {
+        match locale {
+            Locale::Vi => format!("Tối đa {max} phần tử."),
+            Locale::En => format!("At most {max} items are allowed."),
+        }
+    }
+
+    pub(crate) fn duplicate_key(locale: Locale) -> &'static str {
+        match locale {
+            Locale::Vi => "Khoá phần tử bị trùng.",
+            Locale::En => "Duplicate item key.",
+        }
+    }
+
+    pub(crate) fn locked_remove(locale: Locale, label: &str) -> String {
+        match locale {
+            Locale::Vi => format!("Không xoá được «{label}» vì đã khoá."),
+            Locale::En => format!("«{label}» is locked and cannot be removed."),
+        }
+    }
+
+    pub(crate) fn expect_string(locale: Locale) -> &'static str {
+        match locale {
+            Locale::Vi => "Giá trị phải là chuỗi ký tự.",
+            Locale::En => "The value must be a string.",
+        }
+    }
+
+    pub(crate) fn expect_number(locale: Locale) -> &'static str {
+        match locale {
+            Locale::Vi => "Giá trị phải là số.",
+            Locale::En => "The value must be a number.",
+        }
+    }
+
+    pub(crate) fn expect_integer(locale: Locale) -> &'static str {
+        match locale {
+            Locale::Vi => "Giá trị phải là số nguyên.",
+            Locale::En => "The value must be an integer.",
+        }
+    }
+
+    pub(crate) fn expect_bool(locale: Locale) -> &'static str {
+        match locale {
+            Locale::Vi => "Giá trị phải là đúng hoặc sai.",
+            Locale::En => "The value must be true or false.",
+        }
+    }
+
+    pub(crate) fn expect_string_list(locale: Locale) -> &'static str {
+        match locale {
+            Locale::Vi => "Giá trị phải là danh sách chuỗi ký tự.",
+            Locale::En => "The value must be a list of strings.",
+        }
+    }
+
+    pub(crate) fn expect_date(locale: Locale) -> &'static str {
+        match locale {
+            Locale::Vi => "Ngày phải theo dạng YYYY-MM-DD.",
+            Locale::En => "The date must use YYYY-MM-DD format.",
+        }
+    }
+
+    pub(crate) fn expect_datetime(locale: Locale) -> &'static str {
+        match locale {
+            Locale::Vi => "Ngày giờ phải đúng định dạng RFC 3339 có múi giờ.",
+            Locale::En => "The date and time must be a valid RFC 3339 timestamp with offset.",
+        }
+    }
+
+    pub(crate) fn max_length(locale: Locale, max: u32) -> String {
+        match locale {
+            Locale::Vi => format!("Tối đa {max} ký tự."),
+            Locale::En => format!("May not exceed {max} characters."),
+        }
+    }
+
+    pub(crate) fn min_value(locale: Locale, min: &str) -> String {
+        match locale {
+            Locale::Vi => format!("Giá trị phải từ {min} trở lên."),
+            Locale::En => format!("The value must be at least {min}."),
+        }
+    }
+
+    pub(crate) fn max_value(locale: Locale, max: &str) -> String {
+        match locale {
+            Locale::Vi => format!("Giá trị không vượt quá {max}."),
+            Locale::En => format!("The value may not exceed {max}."),
+        }
+    }
+
+    pub(crate) fn tag_too_long(locale: Locale, max: u32) -> String {
+        match locale {
+            Locale::Vi => format!("Mỗi mục dài tối đa {max} ký tự."),
+            Locale::En => format!("Each item may have at most {max} characters."),
+        }
+    }
+}

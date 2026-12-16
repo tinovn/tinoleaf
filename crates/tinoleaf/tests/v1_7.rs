@@ -1479,7 +1479,7 @@ fn boot_rejects_every_invalid_disabled_when_configuration() {
     );
     assert_boot_err(check_panel::<OnBelongsToMany>(), "belongs_to_many");
 
-    // 11. disabled_when in action dialog.
+    // 11. disabled_when in action dialog is allowed since schema v1.8 / Tinoleaf 0.2.2.
     boot_resource!(
         InActionDialog,
         CheckParent,
@@ -1494,9 +1494,9 @@ fn boot_rejects_every_invalid_disabled_when_configuration() {
         |f: Form<CheckParent>| f.field(TextInput::make(CheckParent::title)),
         Vec::new
     );
-    assert_boot_err(check_panel::<InActionDialog>(), "action dialogs");
+    check_panel::<InActionDialog>().expect("disabled_when in action dialogs is allowed");
 
-    // 12. disabled_when in relation manager form.
+    // 12. disabled_when in relation manager form is allowed since schema v1.8 / Tinoleaf 0.2.2.
     boot_resource!(
         InRelationForm,
         CheckParent,
@@ -1514,7 +1514,7 @@ fn boot_rejects_every_invalid_disabled_when_configuration() {
                 .into()
         ]
     );
-    assert_boot_err(check_panel::<InRelationForm>(), "relation manager forms");
+    check_panel::<InRelationForm>().expect("disabled_when in relation manager forms is allowed");
 
     // 13. Valid cross-tab / blank on multi-value passes boot!
     boot_resource!(

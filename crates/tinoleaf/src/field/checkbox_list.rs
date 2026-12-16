@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use laravel::model::{Column, Model};
 
-use super::{FieldBase, FormField, field_options};
+use super::{ActionField, FieldBase, FormField, Untyped, field_options};
 use crate::schema::{ChoiceWithDescription, FieldKind};
 use crate::value::{StringListValue, serialize_string_list};
 
@@ -33,7 +33,25 @@ impl<M: Model> CheckboxList<M> {
             model: PhantomData,
         }
     }
+}
 
+impl CheckboxList<Untyped> {
+    /// An untyped checklist for a repeater item or custom action dialog:
+    /// `CheckboxList::make_untyped("channels").options([("web", "Web")])`.
+    pub fn make_untyped(name: &'static str) -> Self {
+        Self {
+            base: FieldBase::new(name),
+            options: Vec::new(),
+            columns: None,
+            bulk_toggleable: false,
+            min_items: None,
+            max_items: None,
+            model: PhantomData,
+        }
+    }
+}
+
+impl<M> CheckboxList<M> {
     /// Replaces the choices with `(value, label)` pairs.
     #[must_use]
     pub fn options<I, V, L>(mut self, options: I) -> Self
@@ -155,5 +173,11 @@ impl<M> From<CheckboxList<M>> for FormField<M> {
             max_items: field.max_items,
         };
         FormField::new(field.base.spec(kind, None))
+    }
+}
+
+impl<M> From<CheckboxList<M>> for ActionField {
+    fn from(field: CheckboxList<M>) -> Self {
+        FormField::from(field).into()
     }
 }

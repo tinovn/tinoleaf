@@ -17,6 +17,7 @@ pub(crate) mod relations;
     reason = "the `_reorder` handlers (Tinoleaf 0.2.2) call it; remove this once they do"
 )]
 pub(crate) mod reorder_access;
+pub(crate) mod repeater_write;
 pub(crate) mod rows;
 mod schema_page;
 pub(crate) mod search;

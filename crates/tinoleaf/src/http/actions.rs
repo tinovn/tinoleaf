@@ -13,7 +13,7 @@ use laravel::model::Model;
 use laravel::routing::Params;
 use laravel::validation::{InvalidInput, ValidationError, invalid};
 
-use super::records::check_field_relations;
+use super::records::{check_field_relations, prepare_action_data};
 use super::support::{current_user, forbidden, not_found, parse_key, transaction};
 use super::trash;
 use crate::action::{ActionContext, ResolvedAction, resolve_resource_action};
@@ -126,6 +126,7 @@ pub(crate) async fn custom<R: Resource>(
                 return Err(forbidden());
             }
             let reason = checked_reason(panel.locale, action.schema(), body.reason.as_deref())?;
+            let data = prepare_action_data(panel.locale, action.fields(), data)?;
             let input = action.validate_input(Some(request), Some(&data)).await?;
             check_field_relations(panel, &*user, action.fields(), &data).await?;
             let ctx = context(panel, &user, reason);
@@ -170,6 +171,7 @@ pub(crate) async fn custom<R: Resource>(
                 });
             }
             let reason = checked_reason(panel.locale, action.schema(), body.reason.as_deref())?;
+            let data = prepare_action_data(panel.locale, action.fields(), data)?;
             let input = action.validate_input(Some(request), Some(&data)).await?;
             check_field_relations(panel, &*user, action.fields(), &data).await?;
             let ctx = context(panel, &user, reason);
@@ -195,6 +197,7 @@ pub(crate) async fn custom<R: Resource>(
                 return Err(forbidden());
             }
             let reason = checked_reason(panel.locale, action.schema(), body.reason.as_deref())?;
+            let data = prepare_action_data(panel.locale, action.fields(), data)?;
             let input = action.validate_input(Some(request), Some(&data)).await?;
             check_field_relations(panel, &*user, action.fields(), &data).await?;
             let ctx = context(panel, &user, reason);

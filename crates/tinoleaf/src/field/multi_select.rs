@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use laravel::model::{Column, IntoKeys, JoinItem, ManyToMany, Model};
 
-use super::{FieldBase, FieldSpec, FormField, field_options};
+use super::{ActionField, FieldBase, FieldSpec, FormField, Untyped, field_options};
 use crate::column::Relation;
 use crate::join::Join;
 use crate::schema::{Choice, FieldKind};
@@ -61,7 +61,26 @@ impl<M: Model> MultiSelect<M> {
             model: PhantomData,
         }
     }
+}
 
+impl MultiSelect<Untyped> {
+    /// An untyped multi-select field for a repeater item or custom action dialog:
+    /// `MultiSelect::make_untyped("allergens").options([("milk", "Milk")])`.
+    pub fn make_untyped(name: &'static str) -> Self {
+        Self {
+            base: FieldBase::new(name),
+            options: None,
+            relation: None,
+            join: None,
+            searchable: false,
+            min_items: None,
+            max_items: None,
+            model: PhantomData,
+        }
+    }
+}
+
+impl<M> MultiSelect<M> {
     /// Fixed choices as `(value, label)` pairs; replaces an earlier relationship.
     #[must_use]
     pub fn options<I, V, L>(mut self, options: I) -> Self
@@ -134,5 +153,11 @@ impl<M> From<MultiSelect<M>> for FormField<M> {
         let mut spec: FieldSpec = field.base.spec(kind, field.relation);
         spec.join = field.join;
         FormField::new(spec)
+    }
+}
+
+impl<M> From<MultiSelect<M>> for ActionField {
+    fn from(field: MultiSelect<M>) -> Self {
+        FormField::from(field).into()
     }
 }
