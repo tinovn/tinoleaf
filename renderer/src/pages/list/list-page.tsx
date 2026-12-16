@@ -38,7 +38,7 @@ import { pageHref, useRouter } from "../../router";
 import type { Page, Row, Table } from "../../schema";
 import { ApiErrorView } from "../../states/api-error-view";
 import { ListFilters } from "./list-filters";
-import { PER_PAGE, toRowsParams, useListParams } from "./use-list-params";
+import { PER_PAGE, resetListFilters, toRowsParams, useListParams } from "./use-list-params";
 
 const NOTHING: ReadonlySet<string> = new Set();
 
@@ -395,7 +395,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
           state={state}
           onStateChange={setState}
           filtered={Boolean(state.trashed)}
-          onClearFilters={() => setState({ ...state, q: "", filters: {}, trashed: undefined, page: 1, cursor: null })}
+          onClearFilters={() => setState(resetListFilters(state, table), { replace: true })}
           total={rows.data?.total ?? 0}
           pageSizes={PER_PAGE}
           sortRequired={Boolean(table.default_sort)}
