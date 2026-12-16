@@ -16,7 +16,16 @@ type Radio struct {
 // NewRadio returns a radio field for the model field pointer storing the chosen value (like NewSelect).
 // It panics when field is nil.
 func NewRadio[T any](field *T) *Radio {
-	f := &Radio{fieldBase: newFieldBase(field)}
+	return buildRadio(newFieldBase(field))
+}
+
+// NewInputRadio returns an untyped radio field for a custom action dialog or repeater sub-field.
+func NewInputRadio(name, label string) *Radio {
+	return buildRadio(newInputFieldBase(name, label))
+}
+
+func buildRadio(base fieldBase) *Radio {
+	f := &Radio{fieldBase: base}
 	f.def.validate = func(name string) error {
 		if len(f.options) == 0 {
 			return fmt.Errorf("radio `%s` needs at least one option", name)
@@ -32,6 +41,7 @@ func NewRadio[T any](field *T) *Radio {
 			Required:     f.def.required,
 			Disabled:     f.disabled,
 			DisabledWhen: n.DisabledWhen,
+			VisibleWhen:  n.VisibleWhen,
 			Hint:         f.hint,
 			Placeholder:  f.placeholder,
 			Span:         f.span,
@@ -65,6 +75,13 @@ func (f *Radio) Disabled() *Radio {
 // On save, values submitted for a locked field are ignored by the server.
 func (f *Radio) DisabledWhen(cond Condition) *Radio {
 	f.setDisabledWhen(cond)
+	return f
+}
+
+// VisibleWhen shows this field only when cond holds on another field in the same scope.
+// On save, values submitted for a hidden field are ignored by the server.
+func (f *Radio) VisibleWhen(cond Condition) *Radio {
+	f.setVisibleWhen(cond)
 	return f
 }
 

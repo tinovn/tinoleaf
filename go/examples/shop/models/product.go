@@ -19,10 +19,13 @@ type Product struct {
 	OnSale       bool                         `json:"on_sale"`
 	SalePrice    *int64                       `json:"sale_price"`
 	Stock        int32                        `json:"stock" db:",default"`
+	Position     int32                        `json:"position" db:",default"`
 	IsVisible    bool                         `json:"is_visible"`
+	HiddenReason *string                      `json:"hidden_reason"`
 	ImagePath    *string                      `json:"image_path"`
 	Description  *string                      `json:"description"`
 	Specs        *db.JSON[stdjson.RawMessage] `json:"specs"`
+	OptionGroups *db.JSON[stdjson.RawMessage] `json:"option_groups"`
 	Options      db.JSON[[]string]            `json:"options" db:",default"`
 	Allergens    db.JSON[[]string]            `json:"allergens" db:",default"`
 	Channels     db.JSON[[]string]            `json:"channels" db:",default"`

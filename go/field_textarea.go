@@ -29,6 +29,7 @@ func buildTextarea(base fieldBase) *Textarea {
 			Required:     f.def.required,
 			Disabled:     f.disabled,
 			DisabledWhen: n.DisabledWhen,
+			VisibleWhen:  n.VisibleWhen,
 			Hint:         f.hint,
 			Placeholder:  f.placeholder,
 			Span:         f.span,
@@ -62,6 +63,13 @@ func (f *Textarea) Disabled() *Textarea {
 // On save, values submitted for a locked field are ignored by the server.
 func (f *Textarea) DisabledWhen(cond Condition) *Textarea {
 	f.setDisabledWhen(cond)
+	return f
+}
+
+// VisibleWhen shows this field only when cond holds on another field in the same scope.
+// On save, values submitted for a hidden field are ignored by the server.
+func (f *Textarea) VisibleWhen(cond Condition) *Textarea {
+	f.setVisibleWhen(cond)
 	return f
 }
 

@@ -48,6 +48,7 @@ func buildNumberInput(base fieldBase) *NumberInput {
 			Required:     f.def.required,
 			Disabled:     f.disabled,
 			DisabledWhen: n.DisabledWhen,
+			VisibleWhen:  n.VisibleWhen,
 			Hint:         f.hint,
 			Placeholder:  f.placeholder,
 			Span:         f.span,
@@ -83,6 +84,13 @@ func (f *NumberInput) Disabled() *NumberInput {
 // On save, values submitted for a locked field are ignored by the server.
 func (f *NumberInput) DisabledWhen(cond Condition) *NumberInput {
 	f.setDisabledWhen(cond)
+	return f
+}
+
+// VisibleWhen shows this field only when cond holds on another field in the same scope.
+// On save, values submitted for a hidden field are ignored by the server.
+func (f *NumberInput) VisibleWhen(cond Condition) *NumberInput {
+	f.setVisibleWhen(cond)
 	return f
 }
 

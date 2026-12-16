@@ -38,7 +38,7 @@ type relationOp struct {
 // needs is the kind of relation the operation needs; rows are read from either.
 func (op relationOp) needs() schema.RelationKind {
 	switch op.name {
-	case "create", "update", "delete":
+	case "create", "update", "delete", "reorder":
 		return schema.RelationKindHasMany
 	case "attach-options", "attach", "detach":
 		return schema.RelationKindBelongsToMany
@@ -157,6 +157,8 @@ func (c *compiledResource[M, U]) relationChild(r *web.Request, p *Panel[U], user
 			return web.Fail(err)
 		}
 		return web.NoContent()
+	case "reorder":
+		return c.reorderChild(r, p, user, rel, ofParent)
 	}
 	return web.Fail(errNotFound)
 }
@@ -258,7 +260,9 @@ func (c *compiledResource[M, U]) storeChild(r *web.Request, p *Panel[U], user *U
 		return web.Fail(err)
 	}
 	input := c.def.Create.newInput()
-	if err := validateChild(nr, input, rel.foreignKey, fk); err != nil {
+	if err := validateInputWithRepeaters(nr, input, rel.form.fields, body, func(req *web.Request, dst any) error {
+		return validateChild(req, dst, rel.foreignKey, fk)
+	}); err != nil {
 		return web.Fail(err)
 	}
 	if body == nil {
@@ -307,7 +311,9 @@ func (c *compiledResource[M, U]) updateChild(r *web.Request, p *Panel[U], user *
 		return web.Fail(err)
 	}
 	input := c.def.Update.newInput()
-	if err := validateChild(nr, input, rel.foreignKey, fk); err != nil {
+	if err := validateInputWithRepeaters(nr, input, rel.form.fields, body, func(req *web.Request, dst any) error {
+		return validateChild(req, dst, rel.foreignKey, fk)
+	}); err != nil {
 		return web.Fail(err)
 	}
 	if body == nil {
@@ -455,7 +461,11 @@ func (p *Panel[U]) relationSchemas(ctx context.Context, user *U, m *resourceMeta
 			}
 			can.Create = creates
 		}
-		out = append(out, rel.schema(can))
+		rm := rel.schema(can)
+		if !writes {
+			rm.Table.Reorderable = false
+		}
+		out = append(out, rm)
 	}
 	return out, nil
 }

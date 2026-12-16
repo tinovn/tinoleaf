@@ -27,6 +27,7 @@ func buildToggle(base fieldBase) *Toggle {
 			Required:     f.def.required,
 			Disabled:     f.disabled,
 			DisabledWhen: n.DisabledWhen,
+			VisibleWhen:  n.VisibleWhen,
 			Hint:         f.hint,
 			Placeholder:  f.placeholder,
 			Span:         f.span,
@@ -58,6 +59,13 @@ func (f *Toggle) Disabled() *Toggle {
 // On save, values submitted for a locked field are ignored by the server.
 func (f *Toggle) DisabledWhen(cond Condition) *Toggle {
 	f.setDisabledWhen(cond)
+	return f
+}
+
+// VisibleWhen shows this field only when cond holds on another field in the same scope.
+// On save, values submitted for a hidden field are ignored by the server.
+func (f *Toggle) VisibleWhen(cond Condition) *Toggle {
+	f.setVisibleWhen(cond)
 	return f
 }
 

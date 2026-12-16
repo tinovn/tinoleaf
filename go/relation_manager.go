@@ -293,6 +293,10 @@ func (r *BelongsToManyRelation[M, C, U]) compileRelation(parentWhere string) (*c
 	if err != nil {
 		return nil, err
 	}
+	// belongs_to_many does not support _reorder; strip inherited reorder settings.
+	table.reorder = nil
+	table.beforeReorder = nil
+	table.schema.Reorderable = false
 
 	title := defaultRelationTitle(r.child)
 	if r.hasTitle {

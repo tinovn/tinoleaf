@@ -2,7 +2,10 @@ package tinoleaf
 
 import (
 	"context"
+	json "encoding/json/v2"
 	"fmt"
+	"maps"
+	"math"
 	"reflect"
 	"time"
 
@@ -22,13 +25,14 @@ type ActionContext[U any] struct {
 	Reason   string
 }
 
-// ActionOutcome is returned by a custom action handler: a toast notification and an optional in-panel
-// redirect page id (such as "orders").
+// ActionOutcome is returned by a custom action handler: a toast notification, an optional in-panel
+// redirect page id (such as "orders"), and optional form field values to fill on the edit page.
 type ActionOutcome struct {
 	Status   schema.NotificationStatus
 	Title    string
 	Body     string
 	Redirect string
+	fillForm map[string]schema.FieldValue
 }
 
 // ActionSuccess creates a success outcome with title.
@@ -63,11 +67,113 @@ func (o ActionOutcome) WithRedirect(pageID string) ActionOutcome {
 	return o
 }
 
+// FillForm attaches form field values for the edit page to apply without saving.
+// The server keeps fill_form only for single-record resource actions and drops any key that is not a
+// declared field of the resource's form; bulk and list-header actions drop fill_form completely.
+func (o ActionOutcome) FillForm(values map[string]any) ActionOutcome {
+	if len(values) == 0 {
+		o.fillForm = nil
+		return o
+	}
+	out := make(map[string]schema.FieldValue, len(values))
+	for k, v := range values {
+		if fv, ok := toFieldValue(v); ok {
+			out[k] = fv
+		}
+	}
+	if len(out) == 0 {
+		o.fillForm = nil
+		return o
+	}
+	o.fillForm = out
+	return o
+}
+
+func toFieldValue(v any) (schema.FieldValue, bool) {
+	if v == nil {
+		return schema.Null().FieldValue(), true
+	}
+	switch x := v.(type) {
+	case schema.FieldValue:
+		if x.IsZero() {
+			return schema.Null().FieldValue(), true
+		}
+		return x, true
+	case schema.Scalar:
+		if x.IsZero() {
+			return schema.Null().FieldValue(), true
+		}
+		return x.FieldValue(), true
+	case string:
+		return schema.String(x).FieldValue(), true
+	case *string:
+		if x == nil {
+			return schema.Null().FieldValue(), true
+		}
+		return schema.String(*x).FieldValue(), true
+	case bool:
+		return schema.Bool(x).FieldValue(), true
+	case *bool:
+		if x == nil {
+			return schema.Null().FieldValue(), true
+		}
+		return schema.Bool(*x).FieldValue(), true
+	case int:
+		return schema.Int(int64(x)).FieldValue(), true
+	case int8:
+		return schema.Int(int64(x)).FieldValue(), true
+	case int16:
+		return schema.Int(int64(x)).FieldValue(), true
+	case int32:
+		return schema.Int(int64(x)).FieldValue(), true
+	case int64:
+		return schema.Int(x).FieldValue(), true
+	case uint:
+		return schema.Int(int64(x)).FieldValue(), true
+	case uint8:
+		return schema.Int(int64(x)).FieldValue(), true
+	case uint16:
+		return schema.Int(int64(x)).FieldValue(), true
+	case uint32:
+		return schema.Int(int64(x)).FieldValue(), true
+	case uint64:
+		return schema.Int(int64(x)).FieldValue(), true
+	case float32:
+		f := float64(x)
+		if math.IsNaN(f) || math.IsInf(f, 0) {
+			return schema.Null().FieldValue(), false
+		}
+		return schema.Float(f).FieldValue(), true
+	case float64:
+		if math.IsNaN(x) || math.IsInf(x, 0) {
+			return schema.Null().FieldValue(), false
+		}
+		return schema.Float(x).FieldValue(), true
+	case []string:
+		return schema.Strings(x), true
+	case []schema.RepeaterItem:
+		return schema.RepeaterItems(x), true
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return schema.FieldValue{}, false
+	}
+	var fv schema.FieldValue
+	if err := json.Unmarshal(b, &fv); err != nil {
+		return schema.FieldValue{}, false
+	}
+	return fv, true
+}
+
 // Result converts the outcome into the wire schema.ActionResult.
 func (o ActionOutcome) Result() schema.ActionResult {
 	status := o.Status
 	if status == "" {
 		status = schema.NotificationSuccess
+	}
+	var fill map[string]schema.FieldValue
+	if len(o.fillForm) > 0 {
+		fill = maps.Clone(o.fillForm)
 	}
 	return schema.ActionResult{
 		Notification: schema.Notification{
@@ -76,6 +182,7 @@ func (o ActionOutcome) Result() schema.ActionResult {
 			Body:   o.Body,
 		},
 		Redirect: o.Redirect,
+		FillForm: fill,
 	}
 }
 
@@ -305,26 +412,43 @@ func compileActionFields(fields []Field, r resolver) ([]compiledField, schema.Fi
 		if err != nil {
 			return nil, nil, err
 		}
-		var disabledWhen *schema.FieldCondition
-		if def.disabledWhen != nil {
-			disabledWhen = &schema.FieldCondition{Field: "__unresolved__", Op: def.disabledWhen.op}
+		disabledWhen, conditionNonFinite, err := resolveCondition(def.disabledWhen, r, r.proto.IsValid())
+		if err != nil {
+			return nil, nil, err
 		}
-		n := nodeName{Name: name, Label: defaultLabel(name)}
+		visibleWhen, visibleCondNonFinite, err := resolveCondition(def.visibleWhen, r, r.proto.IsValid())
+		if err != nil {
+			return nil, nil, err
+		}
+		n := nodeName{
+			Name:         name,
+			Label:        defaultLabel(name),
+			DisabledWhen: disabledWhen,
+			VisibleWhen:  visibleWhen,
+		}
+		var compiledRep *compiledRepeater
+		if def.repeater != nil {
+			compiledRep = &compiledRepeater{}
+		}
 		cf := compiledField{
-			name:         n.Name,
-			label:        resolveLabel(def.label, def.hasLabel, n.Label),
-			source:       source,
-			manyToMany:   def.manyToMany,
-			relation:     rel,
-			required:     def.required,
-			disabled:     def.disabled,
-			disabledWhen: disabledWhen,
-			jsonField:    def.jsonField,
-			span:         def.span,
-			choices:      def.choices,
-			validate:     def.validate,
-			upload:       def.upload,
-			node:         def.build(n),
+			name:                 n.Name,
+			label:                resolveLabel(def.label, def.hasLabel, n.Label),
+			source:               source,
+			manyToMany:           def.manyToMany,
+			relation:             rel,
+			required:             def.required,
+			disabled:             def.disabled,
+			disabledWhen:         disabledWhen,
+			conditionNonFinite:   conditionNonFinite,
+			visibleWhen:          visibleWhen,
+			visibleCondNonFinite: visibleCondNonFinite,
+			jsonField:            def.jsonField,
+			span:                 def.span,
+			choices:              def.choices,
+			validate:             def.validate,
+			upload:               def.upload,
+			repeater:             compiledRep,
+			node:                 def.build(n),
 		}
 		out = append(out, cf)
 		nodes = append(nodes, cf.node)

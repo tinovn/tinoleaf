@@ -83,15 +83,27 @@ tinoleaf.NewHeaderAction[models.User]("recalculate-stock", "Sync inventory").
 
 The dialog's `In` type may not have an `Authorize` method: who may run the action is `CanRun`'s job. Each table row carries `_can.actions`, so the buttons a user may not run are hidden.
 
-## Returning `ActionOutcome` {#action-outcome}
+## Returning `ActionOutcome`: `WithRedirect` and `FillForm` {#action-outcome}
 
-Handlers return an `ActionOutcome` with one of four notification tones (`ActionSuccess`, `ActionWarning`, `ActionDanger`, `ActionInfo`), optional `.WithBody(...)`, and optional in-panel `.WithRedirect("orders")`:
+Handlers return an `ActionOutcome` with one of four notification tones (`ActionSuccess`, `ActionWarning`, `ActionDanger`, `ActionInfo`), optional `.WithBody(...)`, optional in-panel `.WithRedirect(pageID)` (in-panel page IDs only, such as `"orders"` or `"products/42/edit"`), and optional `.FillForm(values)` to populate edit form fields:
 
 ```go check="ActionSuccess,WithBody,WithRedirect"
 return tinoleaf.ActionSuccess("Order confirmed").
 	WithBody("The order moved to Shipping.").
 	WithRedirect("orders"), nil
 ```
+
+### Populating edit forms without saving (`FillForm`) {#fill-form}
+
+Call `.FillForm(map[string]any{...})` from a single-record action (edit page header) to pre-fill form fields **without writing to the database**. The Go Shop demo uses this for **"Viết mô tả mẫu"** (`draft-description`):
+
+{{go-snippet:product-fill-description}}
+
+Server filtering and UI rules for `FillForm`:
+
+- **Server-side filtering:** the server keeps `fill_form` only for **single-record resource actions** (`Table.Action` and `Resource.HeaderActions`), dropping any key that is not a declared field of `Resource.Form`. For bulk actions (`NewBulkAction`) and list-header actions (`NewHeaderAction`), the server strips `fill_form` completely.
+- **Edit-page behavior:** the renderer applies `fill_form` only when triggered from that record's edit page header, marks the form dirty (`SaveBar`), and offers a single-step **Undo** button (cleared when the user edits further or saves).
+- **Drafting from scratch:** create pages do not apply `FillForm`; use a list `NewHeaderAction` to create a draft record and return `.WithRedirect("products/<id>/edit")`.
 
 :::cards
 - actions/modals-and-forms | Confirmation dialogs and modal forms | Simple confirm, type-name, required reason, and typed `WithInput` dialog forms.
