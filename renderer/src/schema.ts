@@ -33,6 +33,7 @@ const FIELD_TYPES = new Set<string>([
   "tags",
   "file_upload",
   "json",
+  "repeater",
 ]);
 const ENTRY_TYPES = new Set<string>(["text", "number", "money", "badge", "boolean", "date", "image", "json"]);
 const WIDGET_TYPES = new Set<string>(["stats", "table", "chart"]);

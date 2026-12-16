@@ -53,7 +53,7 @@ export function checkField(
     }
     if (field.max_tag_length !== undefined) {
       const limit = field.max_tag_length;
-      if (items.some((item) => [...item].length > limit)) {
+      if (items.some((item) => typeof item === "string" && [...item].length > limit)) {
         return t.ruleMaxTagLength(formatNumber(limit, locale));
       }
     }

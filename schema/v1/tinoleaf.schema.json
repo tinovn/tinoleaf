@@ -1391,7 +1391,7 @@
     },
     "FieldCondition": {
       "type": "object",
-      "description": "Evaluates against a target field's JSON value in the same scope (true/false for toggle, string choice value for select/radio, number for number/money); filled means non-null, non-empty string, and non-empty array; blank is the opposite. Used by disabled_when (locks the field and ignores submitted values on save) and visible_when (shows the field only while true).",
+      "description": "Evaluates against a target field's JSON value in the same scope (true/false for toggle, string choice value for select/radio, number for number/money); filled means non-null, non-empty string, and non-empty array; blank is the opposite. For disabled_when: locks the field (as disabled: true) and ignores submitted values on save. For visible_when: the field is shown only while the condition holds; the renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null; on save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped.",
       "properties": {
         "field": {
           "$ref": "#/$defs/FieldName"
@@ -1586,8 +1586,7 @@
           "$ref": "#/$defs/FieldCondition"
         },
         "visible_when": {
-          "$ref": "#/$defs/FieldCondition",
-          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
+          "$ref": "#/$defs/FieldCondition"
         },
         "hint": {
           "type": "string"
@@ -1656,8 +1655,7 @@
           "$ref": "#/$defs/FieldCondition"
         },
         "visible_when": {
-          "$ref": "#/$defs/FieldCondition",
-          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
+          "$ref": "#/$defs/FieldCondition"
         },
         "hint": {
           "type": "string"
@@ -1717,8 +1715,7 @@
           "$ref": "#/$defs/FieldCondition"
         },
         "visible_when": {
-          "$ref": "#/$defs/FieldCondition",
-          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
+          "$ref": "#/$defs/FieldCondition"
         },
         "hint": {
           "type": "string"
@@ -1779,8 +1776,7 @@
           "$ref": "#/$defs/FieldCondition"
         },
         "visible_when": {
-          "$ref": "#/$defs/FieldCondition",
-          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
+          "$ref": "#/$defs/FieldCondition"
         },
         "hint": {
           "type": "string"
@@ -1831,8 +1827,7 @@
           "$ref": "#/$defs/FieldCondition"
         },
         "visible_when": {
-          "$ref": "#/$defs/FieldCondition",
-          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
+          "$ref": "#/$defs/FieldCondition"
         },
         "hint": {
           "type": "string"
@@ -1896,8 +1891,7 @@
           "$ref": "#/$defs/FieldCondition"
         },
         "visible_when": {
-          "$ref": "#/$defs/FieldCondition",
-          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
+          "$ref": "#/$defs/FieldCondition"
         },
         "hint": {
           "type": "string"
@@ -1962,8 +1956,7 @@
           "$ref": "#/$defs/FieldCondition"
         },
         "visible_when": {
-          "$ref": "#/$defs/FieldCondition",
-          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
+          "$ref": "#/$defs/FieldCondition"
         },
         "hint": {
           "type": "string"
@@ -2015,8 +2008,7 @@
           "$ref": "#/$defs/FieldCondition"
         },
         "visible_when": {
-          "$ref": "#/$defs/FieldCondition",
-          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
+          "$ref": "#/$defs/FieldCondition"
         },
         "hint": {
           "type": "string"
@@ -2068,8 +2060,7 @@
           "$ref": "#/$defs/FieldCondition"
         },
         "visible_when": {
-          "$ref": "#/$defs/FieldCondition",
-          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
+          "$ref": "#/$defs/FieldCondition"
         },
         "hint": {
           "type": "string"
@@ -2141,8 +2132,7 @@
           "$ref": "#/$defs/FieldCondition"
         },
         "visible_when": {
-          "$ref": "#/$defs/FieldCondition",
-          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
+          "$ref": "#/$defs/FieldCondition"
         },
         "hint": {
           "type": "string"
@@ -2223,8 +2213,7 @@
           "$ref": "#/$defs/FieldCondition"
         },
         "visible_when": {
-          "$ref": "#/$defs/FieldCondition",
-          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
+          "$ref": "#/$defs/FieldCondition"
         },
         "hint": {
           "type": "string"
@@ -2288,8 +2277,7 @@
           "$ref": "#/$defs/FieldCondition"
         },
         "visible_when": {
-          "$ref": "#/$defs/FieldCondition",
-          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
+          "$ref": "#/$defs/FieldCondition"
         },
         "hint": {
           "type": "string"
@@ -2357,8 +2345,7 @@
           "$ref": "#/$defs/FieldCondition"
         },
         "visible_when": {
-          "$ref": "#/$defs/FieldCondition",
-          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
+          "$ref": "#/$defs/FieldCondition"
         },
         "hint": {
           "type": "string"
@@ -2435,8 +2422,7 @@
           "$ref": "#/$defs/FieldCondition"
         },
         "visible_when": {
-          "$ref": "#/$defs/FieldCondition",
-          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
+          "$ref": "#/$defs/FieldCondition"
         },
         "hint": {
           "type": "string"
@@ -2473,7 +2459,7 @@
     },
     "RepeaterField": {
       "type": "object",
-      "description": "Repeatable list of structured sub-field items. Maximum nesting depth is 2 levels (a child repeater cannot contain another repeater); when max_items is omitted the server caps items at 200. item_key and lock_field are server-owned.",
+      "description": "Repeatable list of structured sub-field items. Maximum nesting depth is 2 levels (a child repeater cannot contain another repeater); when max_items is omitted the server caps items at 200. item_key is server-owned to match existing items on update (new items have no key until set by the application). item_label names a non-repeater sub-field shown as the item heading. lock_field is server-owned (client values are ignored) and locked items cannot be removed.",
       "properties": {
         "type": {
           "const": "repeater"
@@ -2494,8 +2480,7 @@
           "$ref": "#/$defs/FieldCondition"
         },
         "visible_when": {
-          "$ref": "#/$defs/FieldCondition",
-          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
+          "$ref": "#/$defs/FieldCondition"
         },
         "hint": {
           "type": "string"
@@ -2531,16 +2516,13 @@
           "description": "Label of the button that appends a new item."
         },
         "item_key": {
-          "$ref": "#/$defs/FieldName",
-          "description": "Server-owned item identifier key used on update to match existing items; new items carry no key until set by the application."
+          "$ref": "#/$defs/FieldName"
         },
         "item_label": {
-          "$ref": "#/$defs/FieldName",
-          "description": "Sub-field name whose value is shown as the item heading (must name a non-repeater sub-field)."
+          "$ref": "#/$defs/FieldName"
         },
         "lock_field": {
-          "$ref": "#/$defs/FieldName",
-          "description": "Server-owned boolean key marking a locked item; locked items cannot be removed and client-submitted values are ignored."
+          "$ref": "#/$defs/FieldName"
         },
         "reorderable": {
           "const": true,

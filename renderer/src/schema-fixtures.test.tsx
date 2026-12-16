@@ -251,6 +251,103 @@ describe("schema/v1 fixtures", () => {
     expect(validateSelect({ type: "select", name: "status", label: "Trạng thái", default: true })).toBe(false);
   });
 
+  it("rejects invalid v1.8 RepeaterField, Table.reorderable, visible_when, ReorderRequest, and ActionResult.fill_form shapes", () => {
+    const oneSub = [{ type: "text", name: "label", label: "Nhãn" }];
+
+    const validateRepeater = ajv.getSchema("tinoleaf#/$defs/RepeaterField")!;
+    expect(validateRepeater({ type: "repeater", name: "items", label: "Mục" })).toBe(false);
+    expect(validateRepeater({ type: "repeater", name: "items", label: "Mục", fields: [] })).toBe(false);
+    expect(
+      validateRepeater({
+        type: "repeater",
+        name: "items",
+        label: "Mục",
+        fields: Array.from({ length: 31 }, (_, i) => ({ type: "text", name: `f_${i + 1}`, label: `F ${i + 1}` })),
+      }),
+    ).toBe(false);
+    expect(validateRepeater({ type: "repeater", name: "items", label: "Mục", fields: oneSub, max_items: 0 })).toBe(
+      false,
+    );
+    expect(validateRepeater({ type: "repeater", name: "items", label: "Mục", fields: oneSub, max_items: 201 })).toBe(
+      false,
+    );
+    expect(validateRepeater({ type: "repeater", name: "items", label: "Mục", fields: oneSub, min_items: -1 })).toBe(
+      false,
+    );
+    expect(validateRepeater({ type: "repeater", name: "items", label: "Mục", fields: oneSub, min_items: 201 })).toBe(
+      false,
+    );
+    expect(validateRepeater({ type: "repeater", name: "items", label: "Mục", fields: oneSub, columns: 0 })).toBe(false);
+    expect(validateRepeater({ type: "repeater", name: "items", label: "Mục", fields: oneSub, columns: 5 })).toBe(false);
+    expect(
+      validateRepeater({ type: "repeater", name: "items", label: "Mục", fields: oneSub, reorderable: false }),
+    ).toBe(false);
+    expect(
+      validateRepeater({ type: "repeater", name: "items", label: "Mục", fields: oneSub, collapsible: false }),
+    ).toBe(false);
+    expect(validateRepeater({ type: "repeater", name: "items", label: "Mục", fields: oneSub, cloneable: false })).toBe(
+      false,
+    );
+    expect(
+      validateRepeater({ type: "repeater", name: "items", label: "Mục", fields: oneSub, placeholder: "Không hợp lệ" }),
+    ).toBe(false);
+    expect(
+      validateRepeater({
+        type: "repeater",
+        name: "items",
+        label: "Mục",
+        fields: oneSub,
+        visible_when: { field: "status" },
+      }),
+    ).toBe(false);
+
+    const validateTextField = ajv.getSchema("tinoleaf#/$defs/TextField")!;
+    expect(
+      validateTextField({
+        type: "text",
+        name: "note",
+        label: "Ghi chú",
+        visible_when: { field: "status", value: "archived" },
+      }),
+    ).toBe(false);
+
+    const validateTable = ajv.getSchema("tinoleaf#/$defs/Table")!;
+    expect(
+      validateTable({
+        columns: [{ type: "text", name: "name", label: "Tên" }],
+        reorderable: false,
+      }),
+    ).toBe(false);
+
+    const validateReorder = ajv.getSchema("tinoleaf#/$defs/ReorderRequest")!;
+    expect(validateReorder({ keys: [] })).toBe(false);
+    expect(validateReorder({ keys: ["1", "2", "1"] })).toBe(false);
+    expect(validateReorder({ keys: Array.from({ length: 201 }, (_, i) => String(i + 1)) })).toBe(false);
+
+    const validateActionResult = ajv.getSchema("tinoleaf#/$defs/ActionResult")!;
+    expect(validateActionResult({ notification: { status: "success", title: "OK" }, fill_form: [] })).toBe(false);
+    expect(validateActionResult({ notification: { status: "success", title: "OK" }, fill_form: "abc" })).toBe(false);
+    expect(validateActionResult({ notification: { status: "success", title: "OK" }, fill_form: null })).toBe(false);
+    expect(validateActionResult({ notification: { status: "success", title: "OK" }, fill_form: { "1bad": "x" } })).toBe(
+      false,
+    );
+    expect(
+      validateActionResult({
+        notification: { status: "success", title: "OK" },
+        fill_form: { specs: { nested: 1 } },
+      }),
+    ).toBe(false);
+
+    const validateFieldValue = ajv.getSchema("tinoleaf#/$defs/FieldValue")!;
+    expect(validateFieldValue([])).toBe(true);
+    expect(validateFieldValue(["a", "b"])).toBe(true);
+    expect(validateFieldValue([{ code: "s", locked: true, values: [] }])).toBe(true);
+    expect(validateFieldValue({ a: 1 })).toBe(false);
+    expect(validateFieldValue([1, 2])).toBe(false);
+    expect(validateFieldValue([null])).toBe(false);
+    expect(validateFieldValue(["a", { label: "S" }])).toBe(false);
+  });
+
   it("boot.shop parses as Boot", () => {
     const boot = fixtures.find(([n]) => n === "boot.shop.json")![1];
     expect(parseBoot(JSON.stringify(boot)).panel.path).toBe("/admin");
@@ -265,6 +362,7 @@ describe("Page fixtures render", () => {
   const orderRows = fixtures.find(([n]) => n === "rows.shop-orders.json")![1];
   const productRecord = fixtures.find(([n]) => n === "record.shop-product.json")![1];
   const productJsonRecord = fixtures.find(([n]) => n === "record.shop-product-json.json")![1];
+  const productOptionGroupsRecord = fixtures.find(([n]) => n === "record.shop-product-option-groups.json")![1];
   const infolistRecord = fixtures.find(([n]) => n === "infolist-record.shop-order.json")![1];
   const infolistJsonRecord = fixtures.find(([n]) => n === "infolist-record.shop-product-json.json")![1];
 
@@ -285,7 +383,12 @@ describe("Page fixtures render", () => {
         } else if (url.includes("/_infolist/")) {
           body = name === "page.shop-product-view-json.json" ? infolistJsonRecord : infolistRecord;
         } else if (url.includes("/_records/")) {
-          body = name === "page.shop-products-edit-conditions.json" ? productJsonRecord : productRecord;
+          body =
+            name === "page.shop-products-edit-conditions.json"
+              ? productJsonRecord
+              : name === "page.shop-products-edit-option-groups.json"
+                ? productOptionGroupsRecord
+                : productRecord;
         }
         return new Response(JSON.stringify(body), { status: 200 });
       },
