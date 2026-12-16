@@ -8,6 +8,8 @@ pub struct Category {
     pub id: u64,
     pub name: String,
     pub slug: String,
+    #[default]
+    pub position: i32,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

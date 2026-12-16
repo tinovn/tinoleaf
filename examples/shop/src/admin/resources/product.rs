@@ -181,6 +181,65 @@ impl Resource for ProductResource {
                                 .bulk_toggleable(),
                         ),
                 )
+                // docs:start product-option-groups
+                .section(
+                    Section::make("Tuỳ chọn sản phẩm")
+                        .description("Các nhóm lựa chọn khách có thể chọn khi đặt bánh.")
+                        .field(
+                            Repeater::make(Product::option_groups)
+                                .label("Nhóm lựa chọn")
+                                .hint("Nhóm đã có đơn hàng dùng được khoá bởi máy chủ và không thể xoá.")
+                                .column_span_full()
+                                .add_label("Thêm nhóm lựa chọn")
+                                .item_key("code")
+                                .item_label("name")
+                                .lock_field("locked")
+                                .collapsible(true)
+                                .cloneable(true)
+                                .max_items(10)
+                                .columns(2)
+                                .field(
+                                    TextInput::make_untyped("name")
+                                        .label("Tên nhóm")
+                                        .required()
+                                        .max_length(80),
+                                )
+                                .field(
+                                    Select::make_untyped("display")
+                                        .label("Kiểu hiển thị")
+                                        .required()
+                                        .disabled_when(When::eq_untyped("locked", true))
+                                        .default("buttons")
+                                        .options([
+                                            ("buttons", "Nút chọn"),
+                                            ("dropdown", "Danh sách thả"),
+                                            ("swatch", "Ô màu"),
+                                        ]),
+                                )
+                                .field(
+                                    TextInput::make_untyped("swatch_note")
+                                        .label("Ghi chú ô màu")
+                                        .visible_when(When::eq_untyped("display", "swatch"))
+                                        .column_span_full(),
+                                )
+                                .field(
+                                    Repeater::make_untyped("values")
+                                        .label("Giá trị lựa chọn")
+                                        .visible_when(When::is_in_untyped("display", ["buttons", "dropdown"]))
+                                        .column_span_full()
+                                        .add_label("Thêm giá trị")
+                                        .item_key("code")
+                                        .item_label("label")
+                                        .lock_field("locked")
+                                        .min_items(1)
+                                        .max_items(30)
+                                        .field(
+                                            TextInput::make_untyped("label").label("Nhãn").required().max_length(40),
+                                        ),
+                                ),
+                        ),
+                )
+                // docs:end
                 .section(
                     Section::make("Phân loại & hiển thị")
                         .aside()
@@ -197,7 +256,21 @@ impl Resource for ProductResource {
                                 .searchable()
                                 .max_items(5),
                         )
-                        .field(Toggle::make(Product::is_visible).label("Hiện trên cửa hàng")),
+                        // docs:start product-hidden-reason
+                        .field(
+                            Toggle::make(Product::is_visible)
+                                .label("Hiện trên cửa hàng")
+                                .default(true),
+                        )
+                        .field(
+                            Textarea::make(Product::hidden_reason)
+                                .label("Lý do tạm ẩn")
+                                .hint("Chỉ hiện khi tắt Hiện trên cửa hàng.")
+                                .rows(3)
+                                .max_length(500)
+                                .visible_when(When::eq(Product::is_visible, false)),
+                        ),
+                    // docs:end
                 ),
         ])
     }
@@ -233,8 +306,14 @@ impl Resource for ProductResource {
                             .label("Thuộc tính kỹ thuật")
                             .placeholder("Chưa có thuộc tính")
                             .column_span_full(),
+                    )
+                    // docs:end
+                    .entry(
+                        JsonEntry::make(Product::option_groups)
+                            .label("Nhóm lựa chọn")
+                            .placeholder("Chưa có nhóm lựa chọn")
+                            .column_span_full(),
                     ),
-                // docs:end
             )
             .section(
                 InfolistSection::make("Giá & hiển thị")
@@ -254,6 +333,11 @@ impl Resource for ProductResource {
                             .label("Trên cửa hàng")
                             .true_label("Đang hiện")
                             .false_label("Đang ẩn"),
+                    )
+                    .entry(
+                        TextEntry::make(Product::hidden_reason)
+                            .label("Lý do tạm ẩn")
+                            .placeholder("Đang bán bình thường"),
                     ),
             )
     }
@@ -309,7 +393,12 @@ impl Resource for ProductResource {
         let options = input.options.present().cloned().unwrap_or_default();
         let allergens = input.allergens.present().cloned().unwrap_or_default();
         let channels = input.channels.present().cloned().unwrap_or_default();
+        let mut option_groups = input.option_groups.clone();
+        if let Some(ref mut groups) = option_groups {
+            assign_option_group_codes(groups);
+        }
         create!(Product {
+            option_groups,
             options: Json(options),
             allergens: Json(allergens),
             channels: Json(channels),
@@ -322,7 +411,16 @@ impl Resource for ProductResource {
         let options = input.options.present().cloned();
         let allergens = input.allergens.present().cloned();
         let channels = input.channels.present().cloned();
+        let option_groups = input.option_groups.present().cloned().map(|opt| {
+            opt.map(|mut groups| {
+                assign_option_group_codes(&mut groups);
+                groups
+            })
+        });
         update!(record { ..input }).await?;
+        if let Some(groups) = option_groups {
+            update!(record { option_groups: groups }).await?;
+        }
         if let Some(values) = options {
             update!(record { options: Json(values) }).await?;
         }
@@ -343,6 +441,10 @@ impl Resource for ProductResource {
         Ok(())
     }
 
+    fn header_actions() -> Vec<ResourceAction<Product, User>> {
+        vec![draft_description_action().into()]
+    }
+
     /// Nhãn của sản phẩm: gắn thêm hoặc gỡ ngay trên trang sửa.
     fn relations() -> Vec<RelationManager<Product, User>> {
         vec![
@@ -352,6 +454,78 @@ impl Resource for ProductResource {
         ]
     }
 }
+
+// docs:start product-fill-description
+fn draft_description_action() -> Action<Product, User> {
+    Action::make("draft-description", "Viết mô tả mẫu")
+        .icon(Icon::Doc)
+        .color(Color::Info)
+        .can_run(ProductPolicy::update)
+        .handle(|_ctx, product: Product| async move {
+            let category_name = Category::find(product.category_id)
+                .await?
+                .map_or_else(|| "Tiệm bánh Lá".to_owned(), |c| c.name);
+            let draft = format!(
+                "{} thuộc danh mục {}. Làm mới mỗi ngày từ nguyên liệu chọn lọc, giao tận nơi trong ngày.",
+                product.name, category_name
+            );
+            let mut fill = serde_json::Map::new();
+            fill.insert("description".into(), serde_json::Value::String(draft));
+            Ok(ActionOutcome::success("Đã điền mô tả mẫu")
+                .body("Kiểm tra lại nội dung và bấm Lưu để cập nhật sản phẩm.")
+                .fill_form(fill))
+        })
+}
+// docs:end
+
+// docs:start product-option-group-codes
+fn assign_option_group_codes(value: &mut serde_json::Value) {
+    let Some(groups) = value.as_array_mut() else {
+        return;
+    };
+    let mut next_group = next_code_number(groups, "g_");
+    let mut next_value = groups
+        .iter()
+        .filter_map(|g| g.get("values").and_then(serde_json::Value::as_array))
+        .map(|vals| next_code_number(vals, "v_"))
+        .max()
+        .unwrap_or(1);
+
+    for group in groups.iter_mut() {
+        let Some(obj) = group.as_object_mut() else {
+            continue;
+        };
+        if !has_code(obj) {
+            obj.insert("code".into(), serde_json::Value::String(format!("g_{next_group}")));
+            next_group += 1;
+        }
+        if let Some(values) = obj.get_mut("values").and_then(serde_json::Value::as_array_mut) {
+            for item in values.iter_mut() {
+                if let Some(val_obj) = item.as_object_mut()
+                    && !has_code(val_obj)
+                {
+                    val_obj.insert("code".into(), serde_json::Value::String(format!("v_{next_value}")));
+                    next_value += 1;
+                }
+            }
+        }
+    }
+}
+
+fn has_code(obj: &serde_json::Map<String, serde_json::Value>) -> bool {
+    obj.get("code")
+        .and_then(serde_json::Value::as_str)
+        .is_some_and(|code| !code.is_empty())
+}
+
+fn next_code_number(items: &[serde_json::Value], prefix: &str) -> u64 {
+    items
+        .iter()
+        .filter_map(|item| item.get("code")?.as_str()?.strip_prefix(prefix)?.parse::<u64>().ok())
+        .max()
+        .map_or(1, |max| max + 1)
+}
+// docs:end
 
 // docs:start product-input
 /// Trường khi tạo: chỉ những trường này được ghi.
@@ -373,11 +547,15 @@ pub struct ProductCreateInput {
     pub sale_price: Option<i64>,
     pub stock: Sometimes<i32>,
     pub is_visible: Sometimes<bool>,
+    #[validate(max_length(500))]
+    pub hidden_reason: Option<String>,
     #[validate(max_length(512))]
     pub image_path: Option<String>,
     #[validate(max_length(10_000))]
     pub description: Option<String>,
     pub specs: Option<serde_json::Value>,
+    #[fill(skip)]
+    pub option_groups: Option<serde_json::Value>,
     #[fill(skip)]
     #[validate(max_items(6), each(required, max_length(32)))]
     pub options: Sometimes<Vec<String>>,
@@ -414,11 +592,15 @@ pub struct ProductUpdateInput {
     pub sale_price: Sometimes<Option<i64>>,
     pub stock: Sometimes<i32>,
     pub is_visible: Sometimes<bool>,
+    #[validate(max_length(500))]
+    pub hidden_reason: Sometimes<Option<String>>,
     #[validate(max_length(512))]
     pub image_path: Sometimes<Option<String>>,
     #[validate(max_length(10_000))]
     pub description: Sometimes<Option<String>>,
     pub specs: Sometimes<Option<serde_json::Value>>,
+    #[fill(skip)]
+    pub option_groups: Sometimes<Option<serde_json::Value>>,
     #[fill(skip)]
     #[validate(max_items(6), each(required, max_length(32)))]
     pub options: Sometimes<Vec<String>>,
