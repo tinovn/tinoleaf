@@ -2,7 +2,7 @@
 title: TextEntry
 navTitle: TextEntry
 groupTitle: Infolist entries
-description: Read-only text entry in Rust supporting monospace typography, copy button, muted empty placeholder, belongs_to relationship titles, and full-row span.
+description: Read-only text entry in Rust supporting monospace typography, copy button, muted empty placeholder, url/download links, belongs_to relationship titles, and full-row span.
 order: 55.1
 ---
 
@@ -86,6 +86,20 @@ Stretch the entry across all columns inside a 2- or 3-column `InfolistSection`.
 ```rust check="TextEntry,make,column_span_full"
 TextEntry::make(Customer::email).column_span_full()
 ```
+
+### `url` and `download` {#url}
+
+Attaches a safe relative link to a text entry on the view page (sent in `InfolistRecord._urls`, with `link: "page"` or `"download"` in `_schema`). Chain `.download()` to render `<a href download>` directly without going through the SPA router (`Panel::check` rejects `.download()` without `.url(..)`).
+
+{{snippet:product-download-entry}}
+
+**Safe URL rules** (same as `TextColumn`):
+
+- must start with `/` and the second character must not be `/` (rejects `//host`, `http://`, `javascript:`);
+- must contain no `\`, whitespace, or control characters;
+- at most `2048` characters long.
+
+Unsafe URLs or `None` are omitted from `_urls` (the entry renders as plain text) and the server logs a `warn` at most once per entry per request.
 
 :::cards
 - infolists | Infolists | Organize `InfolistSection` cards and `.aside()` layouts.

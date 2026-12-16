@@ -2,7 +2,7 @@
 title: TextColumn
 navTitle: TextColumn
 groupTitle: Cột bảng
-description: Cột văn bản đa năng trong Rust hỗ trợ tìm kiếm không dấu, sắp xếp, dòng phụ description, chữ đơn cách, nút sao chép và tiêu đề quan hệ belongs_to.
+description: Cột văn bản đa năng trong Rust hỗ trợ tìm kiếm không dấu, sắp xếp, dòng phụ description, chữ đơn cách, nút sao chép, liên kết url/download và tiêu đề quan hệ belongs_to.
 order: 50.1
 ---
 
@@ -111,6 +111,20 @@ TextColumn::make(Product::sku).hide_below(Breakpoint::Md)
 Cắt ngắn hiển thị ô ở tối đa `n` ký tự (`1..=500`, `Panel::check` dừng khởi động nếu ngoài khoảng này) kèm tooltip xem đủ nội dung khi rê chuột hoặc focus. Máy chủ luôn giữ nguyên toàn bộ văn bản trong `_rows`, `TableWidget` và xuất CSV.
 
 {{snippet:order-note-limit}}
+
+### `url` và `download` {#url}
+
+Biến giá trị ô thành thẻ `<a href>` thường đi thẳng qua trình duyệt (không qua router SPA, kể cả đường dẫn có `_` như `/admin/_files/...`). Thêm `.download()` để đặt thuộc tính `download` và biểu tượng tải xuống (`Panel::check` chặn gọi `.download()` mà không có `.url(..)`). Hoạt động thống nhất trên `_rows`, bảng quan hệ và `TableWidget` thông qua `Row._urls`; xuất CSV vẫn chỉ xuất văn bản thuần, không xuất URL.
+
+{{snippet:order-code-link}}
+
+**Luật URL an toàn** (máy chủ kiểm trước khi gửi và bộ hiển thị kiểm lại):
+
+- phải bắt đầu bằng `/` và ký tự thứ hai không phải `/` (chặn `//host`, `http://`, `javascript:`);
+- không chứa `\`, khoảng trắng hay ký tự điều khiển;
+- dài tối đa `2048` ký tự.
+
+URL sai luật hoặc closure trả `None` sẽ bị bỏ khỏi `_urls` (ô vẽ chữ thường như cũ) và máy chủ ghi `warn` tối đa một lần cho mỗi cột trong một request.
 
 ## Kiểm thử {#kiem-thu}
 

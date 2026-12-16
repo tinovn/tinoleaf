@@ -2,11 +2,11 @@
 title: MultiSelect
 navTitle: MultiSelect
 groupTitle: Fields
-description: Multi-value picker backed by static options or the records of another resource in Rust, with removable chips and accent-insensitive filtering.
+description: Multi-value picker backed by static options, server-computed dependent choices (options_using), or the records of another resource in Rust, with removable chips and accent-insensitive filtering.
 order: 40.81
 ---
 
-`MultiSelect` lets users pick multiple string values stored in a JSON column (`Json<Vec<String>>` or `Vec<String>`), chosen from static options or from the records of another resource. The renderer draws a floating multi-select listbox with removable chips and `Backspace` deletion.
+`MultiSelect` lets users pick multiple string values stored in a JSON column (`Json<Vec<String>>` or `Vec<String>`), chosen from static `.options(..)`, server-computed `.options_using(..)`, or the records of another resource (`.relationship(..)` / `belongs_to_many`). The renderer draws a floating multi-select listbox with removable chips and `Backspace` deletion.
 
 :::showcase field-multi-select
 
@@ -66,11 +66,34 @@ MultiSelect::belongs_to_many("tag_ids", Product::tags, Tag::name).label("Tags")
 
 ### `options` {#options}
 
-Embeds static `(value, label)` pairs directly in `_schema`. `Panel::check` requires every `MultiSelect` to provide either static `.options(..)` or a relationship.
+Embeds static `(value, label)` pairs directly in `_schema`. `Panel::check` requires every `MultiSelect` to provide static `.options(..)`, `.options_using(..)`, or a relationship.
 
 ```rust check="MultiSelect,make,options"
 MultiSelect::make(Product::allergens).options([("milk", "Milk"), ("egg", "Egg")])
 ```
+
+### `options_using` and `depends_on` {#options-using}
+
+Computes dynamic choices on the server for `MultiSelect::make(..)` or `MultiSelect::make_untyped(..)` via `POST {path}/_options/{resource}/{field_path}` (up to 200 choices, with case- and Vietnamese-accent-insensitive `q` filtering on `label`). Listing sibling fields in `.depends_on(["..."])` causes the renderer to re-fetch choices whenever those fields change.
+
+```rust check="MultiSelect,make,label,searchable,options_using,depends_on,OptionsContext,Choice,new"
+MultiSelect::make(Product::allergens)
+    .label("Allergens")
+    .searchable()
+    .depends_on(["category_id"])
+    .options_using(|ctx: OptionsContext<User>| async move {
+        let is_cake = ctx.form.get("category_id").and_then(|v| v.as_str()) == Some("1");
+        Ok(if is_cake {
+            vec![Choice::new("milk", "Milk"), Choice::new("egg", "Egg")]
+        } else {
+            vec![Choice::new("gluten", "Gluten")]
+        })
+    })
+```
+
+- **`OptionsContext<U>`:** provides `user`, `locale`, `record` (populated only after `can_update` on edit forms or `can_run` on single-record actions), `form`, `item`, `item_index`, and `q`.
+- **Where allowed:** resource forms, both `Repeater` levels, and custom action dialogs; `Panel::check` refuses `options_using` in `RelationManager` forms, forbids combining it with `.options(..)`, `.relationship(..)`, or `belongs_to_many`, and verifies that `.depends_on(..)` targets real sibling fields in the same scope (not itself).
+- **Re-validation on save:** on create, update, and action submission, every value in a non-empty array for a visible, unlocked `options_using` field must appear in the callback's choices (`q` empty), or the server returns `422` at the field path (empty arrays are left to `required`; callback errors are logged and return `500` without leaking details).
 
 ### `searchable` {#searchable}
 
