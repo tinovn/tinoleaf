@@ -595,6 +595,11 @@ fn check_repeater(where_form: &str, field: &FieldSpec, rep: &RepeaterField, dept
             "{scope}: item_key and lock_field cannot share the same name `{key}`."
         ));
     }
+    if let (None, Some(lock)) = (&rep.item_key, &rep.lock_field) {
+        return Err(format!(
+            "{scope}: lock_field `{lock}` needs item_key: without a key the server cannot tell a stored item from a new one, so a locked item could never be kept."
+        ));
+    }
 
     let mut seen_sub = HashSet::new();
     for sub in &field.repeater_fields {

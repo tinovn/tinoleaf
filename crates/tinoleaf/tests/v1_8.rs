@@ -1986,6 +1986,17 @@ fn boot_checks_reject_every_invalid_visible_when_repeater_and_reorder_config() {
     ));
     assert!(check::<RepSubKeyCollision>().unwrap_err().contains("collides with"));
 
+    boot_resource!(RepLockWithoutKey, |t| t, |f: Form<V18Entry>| f.field(
+        Repeater::make(V18Entry::items)
+            .lock_field("locked")
+            .field(TextInput::make_untyped("a"))
+    ));
+    assert!(
+        check::<RepLockWithoutKey>()
+            .unwrap_err()
+            .contains("lock_field `locked` needs item_key")
+    );
+
     // 13. Repeater invalid item_label (missing, or pointing to repeater)
     boot_resource!(RepBadLabel, |t| t, |f: Form<V18Entry>| f.field(
         Repeater::make(V18Entry::items)
@@ -2030,6 +2041,7 @@ fn boot_checks_reject_every_invalid_visible_when_repeater_and_reorder_config() {
     // 16. Sub-field condition targeting lock_field with wrong type (string instead of bool)
     boot_resource!(RepLockWrongType, |t| t, |f: Form<V18Entry>| f.field(
         Repeater::make(V18Entry::items)
+            .item_key("code")
             .lock_field("locked")
             .field(TextInput::make_untyped("a").disabled_when(When::eq_untyped("locked", "yes")))
     ));
