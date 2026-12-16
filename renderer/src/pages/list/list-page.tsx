@@ -2,7 +2,7 @@
 // server mode on `_rows/{resource}`. Search, filters, sort and page live on the URL (use-list-params.ts).
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Eye, Pencil, Plus, RotateCcw, Trash2, Upload } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
   DataTable,
@@ -34,6 +34,13 @@ import { formatNumber } from "../../format";
 import { tableColumns } from "../../nodes/columns";
 import { UnsupportedNode } from "../../nodes/unsupported-node";
 import { useNotify } from "../../notify/notify";
+import { ReorderLiveRegion } from "../../reorder/drag-handle";
+import {
+  getTableReorderStatus,
+  REORDER_TABLE_WRAPPER_CLASS,
+  ReorderBlockedHint,
+  useTableReorder,
+} from "../../reorder/use-table-reorder";
 import { pageHref, useRouter } from "../../router";
 import type { Page, Row, Table } from "../../schema";
 import { ApiErrorView } from "../../states/api-error-view";
@@ -170,13 +177,51 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
       : undefined;
   const rowHref = (row: Row) => viewHref(row) ?? editHref(row);
   const primary = table.columns.find((c) => c.type !== "image")?.name ?? table.columns[0]?.name;
-  const nameOf = (row: Row) => String(primary && row[primary] !== undefined ? row[primary] : row._key);
+  const nameOf = useCallback(
+    (row: Row) => String(primary && row[primary] !== undefined ? row[primary] : row._key),
+    [primary],
+  );
+  const reorderStatus = useMemo(
+    () =>
+      getTableReorderStatus({
+        reorderable: Boolean(table.reorderable),
+        q: state.q,
+        filters: state.filters,
+        trashed: state.trashed,
+        sort: state.sort,
+        total: rows.isPlaceholderData ? undefined : rows.data?.total,
+        visibleCount: rows.isPlaceholderData ? 0 : (rows.data?.data.length ?? 0),
+        page: state.page,
+      }),
+    [table.reorderable, state.q, state.filters, state.trashed, state.sort, state.page, rows.isPlaceholderData, rows.data],
+  );
+  const persistReorder = useCallback(
+    (keys: string[]) => api.reorder(resource.slug, keys),
+    [api, resource.slug],
+  );
+  const refreshReorder = useCallback(
+    () => queryClient.invalidateQueries({ queryKey: queryKeys.rowsOf(resource.slug) }),
+    [queryClient, resource.slug],
+  );
+  const tableReorder = useTableReorder({
+    status: reorderStatus,
+    rows: rows.data?.data ?? [],
+    rowLabel: nameOf,
+    text: t,
+    onPersist: persistReorder,
+    onRefresh: refreshReorder,
+  });
+  const displayColumns = useMemo(
+    () => tableReorder.decorateColumns(columns),
+    [tableReorder, columns],
+  );
   const hasRowMenuIcons = useMemo(
     () =>
+      tableReorder.enabled ||
       customRowActions.some((a) => isDuoIconName(a.icon)) ||
       actions.has("restore") ||
       actions.has("force_delete"),
-    [customRowActions, actions],
+    [tableReorder.enabled, customRowActions, actions],
   );
   const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
   const [forceDeleting, setForceDeleting] = useState<ForceDeleteTarget | null>(null);
@@ -222,6 +267,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
         onSelect: () => navigate(href),
       });
     }
+    items.push(...tableReorder.rowMoveMenuItems(row));
     const allowed = row._can.actions;
     for (const action of customRowActions) {
       if (allowed?.[action.name] !== true) continue;
@@ -384,47 +430,52 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
           state={state}
           setState={setState}
         />
-        <DataTable
-          caption={t.listCaption(label)}
-          noun={resource.singular_label}
-          mode="server"
-          mobile="cards"
-          columns={columns}
-          rows={rows.data?.data ?? []}
-          rowKey={(row) => row._key}
-          state={state}
-          onStateChange={setState}
-          filtered={Boolean(state.trashed)}
-          onClearFilters={() => setState(resetListFilters(state, table), { replace: true })}
-          total={rows.data?.total ?? 0}
-          pageSizes={PER_PAGE}
-          sortRequired={Boolean(table.default_sort)}
-          loading={rows.isPending}
-          error={rows.isError ? <ApiErrorView error={rows.error} onRetry={() => void rows.refetch()} /> : undefined}
-          empty={
-            <EmptyState
-              icon={icon ?? "inbox"}
-              title={table.empty_state?.title ?? t.listEmptyTitle(label)}
-              text={table.empty_state?.description}
-              action={createButton}
-            />
-          }
-          selection={
-            hasBulk ? { selected, onChange: (keys) => setSelection({ rowsKey, keys }), bulkActions } : undefined
-          }
-          rowHref={rowHref}
-          rowActions={
-            actions.has("view") ||
-            actions.has("edit") ||
-            actions.has("delete") ||
-            actions.has("restore") ||
-            actions.has("force_delete") ||
-            customRowActions.length > 0
-              ? rowActions
-              : undefined
-          }
-          rowActionsLabel={(row) => t.rowActions(nameOf(row))}
-        />
+        {tableReorder.hintText && <ReorderBlockedHint text={tableReorder.hintText} />}
+        <div className={tableReorder.enabled ? REORDER_TABLE_WRAPPER_CLASS : undefined}>
+          <DataTable
+            caption={t.listCaption(label)}
+            noun={resource.singular_label}
+            mode="server"
+            mobile="cards"
+            columns={displayColumns}
+            rows={tableReorder.displayRows}
+            rowKey={(row) => row._key}
+            state={state}
+            onStateChange={setState}
+            filtered={Boolean(state.trashed)}
+            onClearFilters={() => setState(resetListFilters(state, table), { replace: true })}
+            total={rows.data?.total ?? 0}
+            pageSizes={PER_PAGE}
+            sortRequired={Boolean(table.default_sort) && !table.reorderable}
+            loading={rows.isPending}
+            error={rows.isError ? <ApiErrorView error={rows.error} onRetry={() => void rows.refetch()} /> : undefined}
+            empty={
+              <EmptyState
+                icon={icon ?? "inbox"}
+                title={table.empty_state?.title ?? t.listEmptyTitle(label)}
+                text={table.empty_state?.description}
+                action={createButton}
+              />
+            }
+            selection={
+              hasBulk ? { selected, onChange: (keys) => setSelection({ rowsKey, keys }), bulkActions } : undefined
+            }
+            rowHref={rowHref}
+            rowActions={
+              tableReorder.enabled ||
+              actions.has("view") ||
+              actions.has("edit") ||
+              actions.has("delete") ||
+              actions.has("restore") ||
+              actions.has("force_delete") ||
+              customRowActions.length > 0
+                ? rowActions
+                : undefined
+            }
+            rowActionsLabel={(row) => t.rowActions(nameOf(row))}
+          />
+        </div>
+        {table.reorderable && <ReorderLiveRegion message={tableReorder.announcement} />}
       </div>
       <ConfirmDelete
         resource={resource.slug}

@@ -306,6 +306,9 @@ export function createApiClient(options: ApiClientOptions) {
     remove: (resource: string, key: string) =>
       request<void>("DELETE", `_records/${segment(resource)}/${segment(key)}`),
 
+    reorder: (resource: string, keys: string[]) =>
+      request<void>("POST", `_records/${segment(resource)}/_reorder`, { body: { keys } }),
+
     bulkDelete: (resource: string, ids: string[]) =>
       request<ActionResult>("POST", `_action/${segment(resource)}/bulk_delete`, { body: { ids } }),
 
@@ -414,6 +417,11 @@ export function createApiClient(options: ApiClientOptions) {
         "DELETE",
         `_relations/${segment(resource)}/${segment(key)}/${segment(relation)}/_records/${segment(childKey)}`,
       ),
+
+    relationReorder: (resource: string, key: string, relation: string, keys: string[]) =>
+      request<void>("POST", `_relations/${segment(resource)}/${segment(key)}/${segment(relation)}/_reorder`, {
+        body: { keys },
+      }),
 
     relationAttachOptions(
       resource: string,
