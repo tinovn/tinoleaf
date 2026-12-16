@@ -21,11 +21,12 @@ export function LeafIcon({ className }: { className?: string }) {
 }
 
 /** Square mark: 34 px (collapsed sidebar) or 28 px (inside the horizontal logo). */
-export function TinoleafMark({ size = "md" }: { size?: "sm" | "md" }) {
+export function TinoleafMark({ size = "md", tone = "ink" }: { size?: "sm" | "md"; tone?: "ink" | "frame" }) {
   return (
     <span
       className={cx(
-        "grid shrink-0 place-items-center bg-ink text-panel",
+        "grid shrink-0 place-items-center",
+        tone === "frame" ? "bg-frame-ink text-frame-bg" : "bg-ink text-panel",
         size === "sm" ? "size-7 rounded-lg" : "size-[34px] rounded-[10px]",
       )}
     >
@@ -38,7 +39,7 @@ export function TinoleafMark({ size = "md" }: { size?: "sm" | "md" }) {
 export function TinoleafLogo({ tone = "ink" }: { tone?: "ink" | "frame" }) {
   return (
     <span className="flex shrink-0 items-center gap-2">
-      <TinoleafMark size="sm" />
+      <TinoleafMark size="sm" tone={tone} />
       <b className={cx("text-[17px] font-[750] tracking-[-0.03em]", tone === "frame" ? "text-frame-ink" : "text-ink")}>
         {NAME}
       </b>
@@ -69,7 +70,7 @@ export function PanelLogo({ brand, tone = "ink", mark }: { brand: Brand; tone?: 
       />
     );
   }
-  return mark ? <TinoleafMark /> : <TinoleafLogo tone={tone} />;
+  return mark ? <TinoleafMark tone={tone} /> : <TinoleafLogo tone={tone} />;
 }
 
 /** Centered app logo for AuthHero.canvas when the panel sets a same-origin `logo_url`. */
