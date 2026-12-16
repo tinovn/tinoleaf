@@ -435,7 +435,7 @@ func toSpecsJSON(raw *string) *db.JSON[stdjson.RawMessage] {
 // docs:start product-option-group-codes
 
 // assignOptionGroupCodes stamps incremental g_<n> and v_<n> keys onto new Repeater items that arrived
-// without a code; existing keys stay unchanged.
+// without a code; existing keys stay unchanged, and v_<n> increments across all groups.
 func assignOptionGroupCodes(raw *stdjson.RawMessage) *db.JSON[stdjson.RawMessage] {
 	if raw == nil || len(*raw) == 0 || string(*raw) == "null" {
 		return nil
@@ -449,23 +449,21 @@ func assignOptionGroupCodes(raw *stdjson.RawMessage) *db.JSON[stdjson.RawMessage
 		groups = []map[string]any{}
 	}
 	nextGroup := nextOptionCode(groups, "g_")
+	nextVal := uint64(1)
 	for _, g := range groups {
+		if n := nextOptionCode(optionGroupValues(g), "v_"); n > nextVal {
+			nextVal = n
+		}
+	}
+	for _, g := range groups {
+		if g == nil {
+			continue
+		}
 		if code, _ := g["code"].(string); code == "" {
 			g["code"] = fmt.Sprintf("g_%d", nextGroup)
 			nextGroup++
 		}
-		rawVals, ok := g["values"].([]any)
-		if !ok {
-			continue
-		}
-		vals := make([]map[string]any, 0, len(rawVals))
-		for _, item := range rawVals {
-			if m, ok := item.(map[string]any); ok {
-				vals = append(vals, m)
-			}
-		}
-		nextVal := nextOptionCode(vals, "v_")
-		for _, v := range vals {
+		for _, v := range optionGroupValues(g) {
 			if code, _ := v["code"].(string); code == "" {
 				v["code"] = fmt.Sprintf("v_%d", nextVal)
 				nextVal++
@@ -481,12 +479,29 @@ func assignOptionGroupCodes(raw *stdjson.RawMessage) *db.JSON[stdjson.RawMessage
 	return &v
 }
 
-func nextOptionCode(items []map[string]any, prefix string) int {
-	maxN := 0
+func optionGroupValues(group map[string]any) []map[string]any {
+	if group == nil {
+		return nil
+	}
+	rawVals, ok := group["values"].([]any)
+	if !ok {
+		return nil
+	}
+	vals := make([]map[string]any, 0, len(rawVals))
+	for _, item := range rawVals {
+		if m, ok := item.(map[string]any); ok {
+			vals = append(vals, m)
+		}
+	}
+	return vals
+}
+
+func nextOptionCode(items []map[string]any, prefix string) uint64 {
+	var maxN uint64
 	for _, item := range items {
 		code, _ := item["code"].(string)
 		if rest, ok := strings.CutPrefix(code, prefix); ok {
-			if n, err := strconv.Atoi(rest); err == nil && n > maxN {
+			if n, err := strconv.ParseUint(rest, 10, 64); err == nil && n > maxN {
 				maxN = n
 			}
 		}

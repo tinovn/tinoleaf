@@ -49,7 +49,8 @@ func TestShopV18ProductRepeaterVisibleWhenAndFillForm(t *testing.T) {
 		}
 	}
 
-	// 2. Seeded BK-0142 record returns 2 option_groups with locked group & value.
+	// 2. Seeded 0.2.2 option_groups match Rust Shop: BK-0142 (3 groups), BK-0023 (2 groups),
+	//    QT-0035 (1 group), BK-0036 (none).
 	recRes := as.GetJSON("/admin/_records/products/" + cakeKey).AssertOK()
 	assertSchema(t, "Record", recRes)
 	var rec tinoschema.Record
@@ -57,37 +58,93 @@ func TestShopV18ProductRepeaterVisibleWhenAndFillForm(t *testing.T) {
 		t.Fatal(err)
 	}
 	groups, ok := rec.Data["option_groups"].AsRepeaterItems()
-	if !ok || len(groups) != 2 {
-		t.Fatalf("seeded BK-0142 option_groups = %s, want 2 items", rec.Data["option_groups"].Raw())
+	if !ok || len(groups) != 3 {
+		t.Fatalf("seeded BK-0142 option_groups = %s, want 3 items", rec.Data["option_groups"].Raw())
 	}
-	if string(groups[0]["locked"].Raw()) != "true" {
-		t.Fatalf("seeded first group must be locked, got %s", groups[0]["locked"].Raw())
+	if string(groups[0]["code"].Raw()) != `"g_1"` || string(groups[0]["locked"].Raw()) != "true" || string(groups[0]["name"].Raw()) != `"Kích cỡ"` {
+		t.Fatalf("seeded BK-0142 group[0] = %v, want locked g_1 Kích cỡ", groups[0])
+	}
+	g1Vals, ok := groups[0]["values"].AsRepeaterItems()
+	if !ok || len(g1Vals) != 3 || string(g1Vals[0]["code"].Raw()) != `"v_1"` || string(g1Vals[0]["locked"].Raw()) != "true" || string(g1Vals[0]["label"].Raw()) != `"S (16 cm)"` {
+		t.Fatalf("seeded BK-0142 g_1 values = %s, want 3 values starting with locked v_1 S (16 cm)", groups[0]["values"].Raw())
+	}
+	if string(groups[1]["code"].Raw()) != `"g_2"` || string(groups[1]["name"].Raw()) != `"Màu kem phủ"` || string(groups[1]["display"].Raw()) != `"swatch"` {
+		t.Fatalf("seeded BK-0142 group[1] = %v, want g_2 Màu kem phủ swatch", groups[1])
+	}
+	if string(groups[2]["code"].Raw()) != `"g_3"` || string(groups[2]["name"].Raw()) != `"Màu sắc hộp"` || string(groups[2]["display"].Raw()) != `"dropdown"` {
+		t.Fatalf("seeded BK-0142 group[2] = %v, want g_3 Màu sắc hộp dropdown", groups[2])
+	}
+	g3Vals, ok := groups[2]["values"].AsRepeaterItems()
+	if !ok || len(g3Vals) != 3 || string(g3Vals[0]["code"].Raw()) != `"v_4"` || string(g3Vals[2]["code"].Raw()) != `"v_6"` {
+		t.Fatalf("seeded BK-0142 g_3 values = %s, want v_4..v_6", groups[2]["values"].Raw())
 	}
 
-	// 3. Removing locked group fails with 422; adding a new group & value stamps incremental g_1 / v_1 codes.
-	as.PatchJSON("/admin/_records/products/"+cakeKey, map[string]any{
+	loadSeededOptionGroups := func(sku string) []map[string]any {
+		t.Helper()
+		p, err := model.Query[models.Product]().WhereEq("sku", sku).First(c.Context())
+		if err != nil {
+			t.Fatalf("load seeded %s: %v", sku, err)
+		}
+		if p.OptionGroups == nil {
+			return nil
+		}
+		var items []map[string]any
+		if err := json.Unmarshal(p.OptionGroups.V, &items); err != nil {
+			t.Fatalf("unmarshal %s option_groups: %v", sku, err)
+		}
+		return items
+	}
+	chocoGroups := loadSeededOptionGroups("BK-0023")
+	if len(chocoGroups) != 2 || chocoGroups[0]["code"] != "g_1" || chocoGroups[0]["locked"] != true || chocoGroups[1]["code"] != "g_2" || chocoGroups[1]["display"] != "swatch" {
+		t.Fatalf("seeded BK-0023 option_groups = %#v, want g_1 (locked) + g_2 (swatch)", chocoGroups)
+	}
+	giftGroups := loadSeededOptionGroups("QT-0035")
+	if len(giftGroups) != 1 || giftGroups[0]["code"] != "g_1" || giftGroups[0]["locked"] != false || giftGroups[0]["name"] != "Màu sắc" || giftGroups[0]["display"] != "buttons" {
+		t.Fatalf("seeded QT-0035 option_groups = %#v, want unlocked g_1 Màu sắc buttons", giftGroups)
+	}
+	if matchaGroups := loadSeededOptionGroups("BK-0036"); matchaGroups != nil {
+		t.Fatalf("seeded BK-0036 option_groups = %#v, want nil", matchaGroups)
+	}
+
+	// 3. Removing locked group g_1 fails with 422; adding a new value to g_1 and a new group
+	//    stamps incremental g_4 and global v_7 / v_8 across all groups (matching Rust).
+	delLocked := as.PatchJSON("/admin/_records/products/"+cakeKey, map[string]any{
 		"option_groups": []map[string]any{
-			{"code": "color", "name": "Màu sắc", "display": "swatch", "swatch_note": "Đỏ"},
+			{"code": "g_2", "name": "Màu kem phủ", "display": "swatch", "swatch_note": "Màu thực phẩm tự nhiên"},
 		},
 	}).AssertStatus(422)
+	if !strings.Contains(delLocked.Body, "Không xoá được «Kích cỡ» vì đã khoá.") {
+		t.Fatalf("expected locked-group error message, got %s", delLocked.Body)
+	}
 
 	as.PatchJSON("/admin/_records/products/"+cakeKey, map[string]any{
 		"option_groups": []map[string]any{
 			{
-				"code":    "size",
+				"code":    "g_1",
 				"name":    "Kích cỡ",
 				"display": "buttons",
 				"values": []map[string]any{
-					{"code": "20cm", "label": "20 cm (đã có đơn hàng dùng)"},
-					{"code": "24cm", "label": "24 cm (gia đình)"},
-					{"label": "28 cm (tiệc lớn)"},
+					{"code": "v_1", "label": "S (16 cm)"},
+					{"code": "v_2", "label": "M (20 cm)"},
+					{"code": "v_3", "label": "L (24 cm)"},
+					{"label": "XL (28 cm)"},
 				},
 			},
 			{
-				"code":        "color",
-				"name":        "Màu sắc",
+				"code":        "g_2",
+				"name":        "Màu kem phủ",
 				"display":     "swatch",
-				"swatch_note": "Đỏ dâu tây, Xanh rêu lá dứa",
+				"swatch_note": "Màu thực phẩm tự nhiên — nhóm Kích cỡ đã có đơn hàng dùng nên được khoá.",
+			},
+			{
+				"code":    "g_3",
+				"name":    "Màu sắc hộp",
+				"display": "dropdown",
+				"values": []map[string]any{
+					{"code": "v_4", "label": "Đỏ"},
+					{"code": "v_5", "label": "Xanh rêu"},
+					{"code": "v_6", "label": "Kem sữa"},
+				},
 			},
 			{
 				"name":    "Lời chúc",
@@ -103,15 +160,65 @@ func TestShopV18ProductRepeaterVisibleWhenAndFillForm(t *testing.T) {
 	var recAfter tinoschema.Record
 	_ = json.Unmarshal([]byte(updatedRec.Body), &recAfter)
 	groupsAfter, _ := recAfter.Data["option_groups"].AsRepeaterItems()
-	if len(groupsAfter) != 3 {
-		t.Fatalf("expected 3 groups after update, got %d", len(groupsAfter))
+	if len(groupsAfter) != 4 {
+		t.Fatalf("expected 4 groups after update, got %d", len(groupsAfter))
 	}
-	if string(groupsAfter[2]["code"].Raw()) != `"g_1"` {
-		t.Fatalf("new group code = %s, want \"g_1\"", groupsAfter[2]["code"].Raw())
+	if string(groupsAfter[3]["code"].Raw()) != `"g_4"` {
+		t.Fatalf("new group code = %s, want \"g_4\"", groupsAfter[3]["code"].Raw())
 	}
 	sizeVals, _ := groupsAfter[0]["values"].AsRepeaterItems()
-	if len(sizeVals) != 3 || string(sizeVals[2]["code"].Raw()) != `"v_1"` {
-		t.Fatalf("new size value code = %s, want \"v_1\"", groupsAfter[0]["values"].Raw())
+	if len(sizeVals) != 4 || string(sizeVals[3]["code"].Raw()) != `"v_7"` {
+		t.Fatalf("new size value code = %s, want \"v_7\"", groupsAfter[0]["values"].Raw())
+	}
+	wishVals, _ := groupsAfter[3]["values"].AsRepeaterItems()
+	if len(wishVals) != 1 || string(wishVals[0]["code"].Raw()) != `"v_8"` {
+		t.Fatalf("new group value code = %s, want \"v_8\"", groupsAfter[3]["values"].Raw())
+	}
+
+	// Creating a product with multiple new groups stamps g_1 / g_2 and global v_1 / v_2 / v_3.
+	created := as.PostJSON("/admin/_records/products", map[string]any{
+		"name":        "Bánh kem thử mã v18",
+		"sku":         "BK-V18-01",
+		"price":       380_000,
+		"category_id": cake.CategoryID,
+		"is_visible":  true,
+		"option_groups": []map[string]any{
+			{
+				"code":    "client_fake",
+				"locked":  true,
+				"name":    "Kích cỡ",
+				"display": "buttons",
+				"values": []map[string]any{
+					{"label": "S"},
+					{"label": "M"},
+				},
+			},
+			{
+				"name":    "Hộp bánh",
+				"display": "dropdown",
+				"values": []map[string]any{
+					{"label": "Đỏ"},
+				},
+			},
+		},
+	}).AssertStatus(201)
+	var createdSaved tinoschema.Saved
+	if err := json.Unmarshal([]byte(created.Body), &createdSaved); err != nil {
+		t.Fatal(err)
+	}
+	createdRec := as.GetJSON("/admin/_records/products/" + createdSaved.Key).AssertOK()
+	var createdData tinoschema.Record
+	if err := json.Unmarshal([]byte(createdRec.Body), &createdData); err != nil {
+		t.Fatal(err)
+	}
+	createdGroups, _ := createdData.Data["option_groups"].AsRepeaterItems()
+	if len(createdGroups) != 2 || string(createdGroups[0]["code"].Raw()) != `"g_1"` || string(createdGroups[0]["locked"].Raw()) != "false" || string(createdGroups[1]["code"].Raw()) != `"g_2"` {
+		t.Fatalf("created option_groups = %s, want g_1 (unlocked) and g_2", createdData.Data["option_groups"].Raw())
+	}
+	cVals0, _ := createdGroups[0]["values"].AsRepeaterItems()
+	cVals1, _ := createdGroups[1]["values"].AsRepeaterItems()
+	if len(cVals0) != 2 || string(cVals0[0]["code"].Raw()) != `"v_1"` || string(cVals0[1]["code"].Raw()) != `"v_2"` || len(cVals1) != 1 || string(cVals1[0]["code"].Raw()) != `"v_3"` {
+		t.Fatalf("created option_groups values = %s, want global v_1, v_2, v_3", createdData.Data["option_groups"].Raw())
 	}
 
 	// 4. Form-level visible_when on hidden_reason:
@@ -223,6 +330,20 @@ func TestShopV18CategoriesAndRelationReorder(t *testing.T) {
 	}
 	if firstHiddenIdx != 7 {
 		t.Fatalf("expected 7 visible products before 3 hidden products in theo-mua, firstHiddenIdx=%d", firstHiddenIdx)
+	}
+	hiddenProds, err := model.Query[models.Product]().
+		WhereEq("category_id", seasonalCat.ID).
+		WhereEq("is_visible", false).
+		WhereNull("deleted_at").
+		Get(c.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	const wantHiddenReason = "Hết mùa bán hàng, tạm ẩn khỏi cửa hàng."
+	for _, hp := range hiddenProds {
+		if hp.HiddenReason == nil || *hp.HiddenReason != wantHiddenReason {
+			t.Fatalf("seeded hidden product %s hidden_reason = %v, want %q", hp.SKU, hp.HiddenReason, wantHiddenReason)
+		}
 	}
 
 	// Attempting to move hidden product before visible ones is blocked with 422 by BeforeReorder!

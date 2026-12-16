@@ -167,7 +167,7 @@ func catalog(ctx context.Context) error {
 		}
 		var hiddenReason *string
 		if !row.isVisible {
-			hiddenReason = new("Hết mùa, mở bán lại vào dịp lễ tiếp theo.")
+			hiddenReason = new("Hết mùa bán hàng, tạm ẩn khỏi cửa hàng.")
 		}
 		options := []string{}
 		switch row.category {
@@ -218,13 +218,13 @@ func catalog(ctx context.Context) error {
 		var optionGroups *db.JSON[stdjson.RawMessage]
 		switch row.sku {
 		case "BK-0142":
-			v := db.NewJSON(stdjson.RawMessage(`[{"code":"size","locked":true,"name":"Kích cỡ","display":"buttons","values":[{"code":"20cm","locked":true,"label":"20 cm (đã có đơn hàng dùng)"},{"code":"24cm","locked":false,"label":"24 cm (gia đình)"}]},{"code":"color","locked":false,"name":"Màu sắc","display":"swatch","swatch_note":"Đỏ dâu tây, Xanh rêu lá dứa — màu thực phẩm tự nhiên."}]`))
+			v := db.NewJSON(stdjson.RawMessage(`[{"code":"g_1","locked":true,"name":"Kích cỡ","display":"buttons","values":[{"code":"v_1","locked":true,"label":"S (16 cm)"},{"code":"v_2","locked":false,"label":"M (20 cm)"},{"code":"v_3","locked":false,"label":"L (24 cm)"}]},{"code":"g_2","locked":false,"name":"Màu kem phủ","display":"swatch","swatch_note":"Màu thực phẩm tự nhiên — nhóm Kích cỡ đã có đơn hàng dùng nên được khoá."},{"code":"g_3","locked":false,"name":"Màu sắc hộp","display":"dropdown","values":[{"code":"v_4","locked":false,"label":"Đỏ"},{"code":"v_5","locked":false,"label":"Xanh rêu"},{"code":"v_6","locked":false,"label":"Kem sữa"}]}]`))
 			optionGroups = &v
 		case "BK-0023":
-			v := db.NewJSON(stdjson.RawMessage(`[{"code":"size","locked":true,"name":"Kích cỡ","display":"buttons","values":[{"code":"s","locked":true,"label":"S — 16 cm (đã có đơn hàng dùng)"},{"code":"m","locked":false,"label":"M — 20 cm"},{"code":"l","locked":false,"label":"L — 24 cm"}]},{"code":"color","locked":false,"name":"Màu sắc","display":"dropdown","values":[{"code":"brown","locked":false,"label":"Nâu socola"},{"code":"red","locked":false,"label":"Đỏ rượu vang"}]}]`))
+			v := db.NewJSON(stdjson.RawMessage(`[{"code":"g_1","locked":true,"name":"Kích cỡ","display":"buttons","values":[{"code":"v_1","locked":true,"label":"S"},{"code":"v_2","locked":false,"label":"M"},{"code":"v_3","locked":false,"label":"L"}]},{"code":"g_2","locked":false,"name":"Màu sắc","display":"swatch","swatch_note":"Socola đen và socola trắng (giá trị S đã có đơn hàng dùng)."}]`))
 			optionGroups = &v
-		case "BK-0036":
-			v := db.NewJSON(stdjson.RawMessage(`[{"code":"size","locked":false,"name":"Kích cỡ","display":"buttons","values":[{"code":"s","locked":false,"label":"S"},{"code":"m","locked":false,"label":"M"},{"code":"l","locked":false,"label":"L"}]},{"code":"color","locked":false,"name":"Màu sắc","display":"dropdown","values":[{"code":"moss","locked":false,"label":"Xanh rêu"},{"code":"cream","locked":false,"label":"Kem trắng"}]}]`))
+		case "QT-0035":
+			v := db.NewJSON(stdjson.RawMessage(`[{"code":"g_1","locked":false,"name":"Màu sắc","display":"buttons","values":[{"code":"v_1","locked":false,"label":"Đỏ"},{"code":"v_2","locked":false,"label":"Xanh rêu"},{"code":"v_3","locked":false,"label":"Vàng đồng"}]}]`))
 			optionGroups = &v
 		}
 		products[i] = models.Product{
