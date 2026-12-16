@@ -12,6 +12,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { createPortal } from "react-dom";
+import type { OptionsParams } from "../../api/client";
 import { queryKeys, useApi } from "../../api/queries";
 import { cx, fieldBox, FOCUS_RING, fold, useFloating } from "../../tino-ui";
 import type { Choice, MultiSelectField as MultiSelectFieldNode } from "../../schema";
@@ -346,13 +347,15 @@ export function MultiSelectField(props: FieldProps<MultiSelectFieldNode>) {
   return <MultiSelectControl {...props} options={props.field.options ?? []} />;
 }
 
-/** Relationship `multi_select` field backed by server-side `_options/{resource}/{field}?q=&record=`. */
+/** Relationship `multi_select` field backed by server-side `_options/{resource}/{field}?q=&record=&action=`. */
 export function MultiSelectRelationshipField(props: FieldProps<MultiSelectFieldNode>) {
   const { field, ctx } = props;
   const api = useApi();
   const [search, setSearch] = useState("");
   const trimmed = search.trim();
-  const params = trimmed ? { q: trimmed, record: ctx.recordKey } : { record: ctx.recordKey };
+  const params: OptionsParams = { record: ctx.recordKey };
+  if (trimmed) params.q = trimmed;
+  if (ctx.actionName) params.action = ctx.actionName;
   const choices = useQuery({
     queryKey: queryKeys.options(ctx.resource, field.name, params),
     queryFn: ({ signal }) => api.options(ctx.resource, field.name, params, signal),
