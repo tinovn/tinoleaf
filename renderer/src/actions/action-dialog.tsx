@@ -11,6 +11,7 @@ import { useApi } from "../api/queries";
 import { checkField } from "../form/client-rules";
 import { resolveFieldStates } from "../form/field-condition";
 import { mapErrors } from "../form/map-errors";
+import { clearDependentFields, snapshotVisibleForm } from "../form/repeater-utils";
 import { initialValues, payloadOf, type FormBanner, type Values } from "../form/use-form-state";
 import { formatNumber } from "../format";
 import { retryAfterText, useLocale, useText, type Text } from "../i18n";
@@ -130,6 +131,7 @@ function ActionDialogInner({
 
   const [initial] = useState<Values>(() => initialValues(knownFields));
   const [values, setValues] = useState<Values>(initial);
+  const valuesRef = useRef<Values>(initial);
   const [shown, setShown] = useState<ReadonlySet<string>>(() => new Set());
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [reason, setReason] = useState("");
@@ -151,10 +153,12 @@ function ActionDialogInner({
   const hasPendingUploads = pendingFields.size > 0;
   const inFlight = useRef(false);
 
-  const { visible: visibleFields, disabled: disabledFields } = useMemo(
-    () => resolveFieldStates(knownFields, values),
-    [knownFields, values],
-  );
+  const {
+    visible: visibleFields,
+    disabled: disabledFields,
+    effectiveValues,
+  } = useMemo(() => resolveFieldStates(knownFields, values), [knownFields, values]);
+  const formValues = useMemo(() => snapshotVisibleForm(knownFields, values), [knownFields, values]);
 
   const hasUnsavedInput =
     knownFields.some(
@@ -230,15 +234,22 @@ function ActionDialogInner({
 
   const reasonError = reasonServerError ?? (reasonTouched ? reasonClientError : undefined);
 
-  const setFieldValue = useCallback((name: string, value: FieldValue) => {
-    setValues((prev) => ({ ...prev, [name]: value }));
-    setServerErrors((prev) => {
-      if (!(name in prev)) return prev;
-      const next = { ...prev };
-      delete next[name];
-      return next;
-    });
-  }, []);
+  const setFieldValue = useCallback(
+    (name: string, value: FieldValue) => {
+      const prev = valuesRef.current;
+      const { values: nextValues, cleared } = clearDependentFields(knownFields, prev, { ...prev, [name]: value });
+      valuesRef.current = nextValues;
+      setValues(nextValues);
+      setServerErrors((prevErr) => {
+        const toDrop = [name, ...cleared].filter((k) => k in prevErr);
+        if (toDrop.length === 0) return prevErr;
+        const next = { ...prevErr };
+        for (const k of toDrop) delete next[k];
+        return next;
+      });
+    },
+    [knownFields],
+  );
 
   const blurField = useCallback((name: string) => {
     setShown((prev) => (prev.has(name) ? prev : new Set(prev).add(name)));
@@ -372,6 +383,8 @@ function ActionDialogInner({
     recordKey: target.kind === "row" ? target.key : undefined,
     actionName: action.name,
     labels: {},
+    formValues,
+    scopeValues: effectiveValues,
     onPendingChange: handlePendingChange,
   };
 

@@ -2,7 +2,7 @@
 // deep equality/cloning, shape validation for `fill_form`, serialization (dropping hidden/disabled sub-fields
 // and preserving `item_key` only on existing items), and recursive client validation / first-error lookup.
 import type { Text } from "../i18n";
-import type { Field, FieldValue, Locale, RepeaterField, RepeaterItem } from "../schema";
+import type { Field, FieldValue, Locale, MultiSelectField, RepeaterField, RepeaterItem, SelectField } from "../schema";
 import { checkField, isBlank } from "./client-rules";
 import { resolveFieldStates } from "./field-condition";
 
@@ -231,6 +231,114 @@ export function serializeRepeaterItems(field: RepeaterField, items: readonly Rep
     }
     return out;
   });
+}
+
+/**
+ * Serializes one Repeater item for `POST _options` (`OptionsRequest.item` and items inside `OptionsRequest.form`):
+ * omits hidden sub-fields (`visible_when` false) and server-owned `lock_field`, preserves `item_key` on existing
+ * items, keeps visible disabled sub-fields so callbacks can inspect locked items, and recurses into level-2 Repeaters.
+ */
+export function serializeVisibleRepeaterItem(field: RepeaterField, item: RepeaterItem): Record<string, unknown> {
+  const scope = itemScopeValues(field, item);
+  const { visible } = resolveFieldStates(field.fields, scope);
+  const out: Record<string, unknown> = {};
+  if (field.item_key && typeof item[field.item_key] === "string" && item[field.item_key] !== "") {
+    out[field.item_key] = item[field.item_key]!;
+  }
+  for (const sf of field.fields) {
+    if (!visible.has(sf.name)) continue;
+    if (sf.type === "repeater") {
+      out[sf.name] = asRepeaterItems(item[sf.name]).map((child) => serializeVisibleRepeaterItem(sf, child));
+    } else if (isArrayField(sf)) {
+      const raw = item[sf.name];
+      out[sf.name] = Array.isArray(raw) ? raw.filter((v): v is string => typeof v === "string") : [];
+    } else {
+      const raw = item[sf.name] ?? null;
+      if (Array.isArray(raw)) {
+        out[sf.name] = null;
+      } else {
+        out[sf.name] = typeof raw === "string" && isBlank(raw) ? null : raw;
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Builds the `OptionsRequest.form` snapshot for a form or action dialog: includes all currently visible fields
+ * (even unchanged or disabled ones) and omits hidden fields (`visible_when` false), matching save visibility rules.
+ */
+export function snapshotVisibleForm(
+  fields: readonly Field[],
+  values: Readonly<Record<string, FieldValue | undefined>>,
+): Record<string, unknown> {
+  const { visible } = resolveFieldStates(fields, values);
+  const out: Record<string, unknown> = {};
+  for (const f of fields) {
+    if (!visible.has(f.name)) continue;
+    if (f.type === "repeater") {
+      out[f.name] = asRepeaterItems(values[f.name]).map((item) => serializeVisibleRepeaterItem(f, item));
+    } else if (isArrayField(f)) {
+      const raw = values[f.name];
+      out[f.name] = Array.isArray(raw) ? raw.filter((v): v is string => typeof v === "string") : [];
+    } else {
+      const raw = values[f.name] ?? null;
+      if (Array.isArray(raw)) {
+        out[f.name] = null;
+      } else {
+        out[f.name] = typeof raw === "string" && isBlank(raw) ? null : raw;
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Clears the value of any `options_from_server` field in `fields` whose `depends_on` includes a field whose
+ * effective value changed between `prevValues` and `nextValues` (iterating to fixpoint for chained dependencies).
+ */
+export function clearDependentFields<T extends Record<string, FieldValue>>(
+  fields: readonly Field[],
+  prevValues: Readonly<Record<string, FieldValue | undefined>>,
+  nextValues: T,
+  scopeOf?: (values: Readonly<Record<string, FieldValue | undefined>>) => Readonly<Record<string, FieldValue | undefined>>,
+): { values: T; cleared: string[] } {
+  const dependents = fields.filter(
+    (f): f is SelectField | MultiSelectField =>
+      (f.type === "select" || f.type === "multi_select") &&
+      Boolean(f.options_from_server) &&
+      Array.isArray(f.depends_on) &&
+      f.depends_on.length > 0,
+  );
+  if (dependents.length === 0) return { values: nextValues, cleared: [] };
+
+  const prevEffective = resolveFieldStates(fields, scopeOf ? scopeOf(prevValues) : prevValues).effectiveValues;
+  let current: Record<string, FieldValue> = nextValues;
+  const cleared: string[] = [];
+  const clearedSet = new Set<string>();
+
+  for (let pass = 0; pass < dependents.length; pass++) {
+    const currentEffective = resolveFieldStates(fields, scopeOf ? scopeOf(current) : current).effectiveValues;
+    let changedInPass = false;
+    for (const dep of dependents) {
+      if (clearedSet.has(dep.name)) continue;
+      const depChanged = dep.depends_on!.some(
+        (src) => !equalFieldValue(prevEffective[src], currentEffective[src]),
+      );
+      if (!depChanged) continue;
+      const empty: FieldValue = dep.type === "multi_select" ? [] : null;
+      clearedSet.add(dep.name);
+      if (!equalFieldValue(current[dep.name], empty)) {
+        if (current === nextValues) current = { ...nextValues };
+        current[dep.name] = empty;
+        cleared.push(dep.name);
+        changedInPass = true;
+      }
+    }
+    if (!changedInPass) break;
+  }
+
+  return { values: current as T, cleared };
 }
 
 /** Checks whether a `fill_form` JSON value matches the declared shape of `field`. */

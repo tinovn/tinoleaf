@@ -349,4 +349,8 @@ export const en: Text = {
   reorderHintTooMany: "The list has more than 200 rows and cannot be reordered.",
   reorderFailed: "Could not reorder",
   reorderForbidden: "Your account is not allowed to reorder this list.",
+  // Dependent options (1.9)
+  dependentOptionsEmpty: "No choices yet.",
+  dependentOptionsLoadFailed: "Could not load the choices.",
+  clearSelection: "Clear selection",
 };

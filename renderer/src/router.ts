@@ -77,6 +77,26 @@ export function isSafeSameOriginUrl(url: string | undefined): url is string {
   return typeof url === "string" && url.startsWith("/") && !url.startsWith("//") && !url.startsWith("/\\");
 }
 
+export const MAX_SAFE_LINK_URL_LENGTH = 2048;
+
+/**
+ * Validates a server-provided link URL for `TextColumn` and `TextEntry` (`_urls`):
+ * - starts with `/` and the second character is not `/`;
+ * - contains no backslash, whitespace, or control characters (0x00..0x1f, 0x7f..0x9f);
+ * - at most 2048 characters.
+ */
+export function isSafeLinkUrl(url: unknown): url is string {
+  if (typeof url !== "string") return false;
+  if (url.length === 0 || url.length > MAX_SAFE_LINK_URL_LENGTH) return false;
+  if (!url.startsWith("/") || url[1] === "/") return false;
+  if (/[\s\\]/.test(url)) return false;
+  for (let i = 0; i < url.length; i++) {
+    const code = url.charCodeAt(i);
+    if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) return false;
+  }
+  return true;
+}
+
 /**
  * `next` after sign-in: only a path inside the panel (not the login page itself), else null.
  * Rejects other origins, "//host", backslashes and paths that leave the panel after normalising "..".

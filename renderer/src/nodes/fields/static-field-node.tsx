@@ -5,9 +5,10 @@ import type { Field, FieldValue, Scalar } from "../../schema";
 import { CheckboxListField } from "./checkbox-list-field";
 import { DateField } from "./date-field";
 import { DatetimeField } from "./datetime-field";
+import { DependentSelectField } from "./dependent-select-field";
 import type { FieldContext, FieldIds } from "./field-props";
 import { MoneyField } from "./money-field";
-import { MultiSelectField } from "./multi-select-field";
+import { MultiSelectDependentField, MultiSelectField } from "./multi-select-field";
 import { NumberField } from "./number-field";
 import { RadioField } from "./radio-field";
 import { SelectField } from "./select-field";
@@ -43,6 +44,7 @@ export function StaticFieldNode({ field, value, onChange, onBlur, error, disable
     case "textarea":
       return <TextareaField field={resolved} {...scalar} />;
     case "select":
+      if (resolved.options_from_server) return <DependentSelectField field={resolved} {...scalar} />;
       return resolved.options ? <SelectField field={resolved} {...scalar} /> : null;
     case "toggle":
       return <ToggleField field={resolved} {...scalar} />;
@@ -55,6 +57,7 @@ export function StaticFieldNode({ field, value, onChange, onBlur, error, disable
     case "datetime":
       return <DatetimeField field={resolved} {...scalar} />;
     case "multi_select":
+      if (resolved.options_from_server) return <MultiSelectDependentField field={resolved} {...list} />;
       return resolved.options ? <MultiSelectField field={resolved} {...list} /> : null;
     case "checkbox_list":
       return <CheckboxListField field={resolved} {...list} />;

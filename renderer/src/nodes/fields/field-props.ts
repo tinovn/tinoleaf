@@ -3,12 +3,14 @@
 import type { Text } from "../../i18n";
 import type {
   CheckboxListField,
+  Choice,
   Field,
   FieldValue,
   FileItem,
   FileUploadField,
   Locale,
   MultiSelectField,
+  OptionsRequest,
   RepeaterField,
   RepeaterItem,
   Scalar,
@@ -45,6 +47,18 @@ export interface FieldContext {
   multiLabels?: Readonly<Record<string, Readonly<Record<string, string>>>>;
   /** `Record.files`: same-origin preview metadata for `file_upload` fields (field → FileItem[]). */
   files?: Readonly<Record<string, readonly FileItem[]>>;
+  /** Visible snapshot of the enclosing form or action dialog, sent as `OptionsRequest.form`. */
+  formValues?: Readonly<Record<string, unknown>>;
+  /** Effective values of sibling fields in the current scope (for tracking `depends_on` changes). */
+  scopeValues?: Readonly<Record<string, FieldValue | undefined>>;
+  /** Dotted Repeater-only path prefix (without indices) when inside a Repeater (e.g. `option_groups`). */
+  optionsPathPrefix?: string;
+  /** Visible snapshot of the enclosing Repeater item, sent as `OptionsRequest.item`. */
+  repeaterItem?: Readonly<Record<string, unknown>>;
+  /** Current 0-based Repeater index path (1 or 2 levels), sent as `OptionsRequest.item_index`. */
+  repeaterItemIndex?: readonly [number] | readonly [number, number];
+  /** Optional offline resolver for `options_from_server` (used by static docs showcases without a server). */
+  resolveServerOptions?: (fieldPath: string, request: OptionsRequest) => readonly Choice[];
   /** Called by async fields (such as `file_upload`) while uploads are in flight so the form can hold Save. */
   onPendingChange?: (fieldName: string, pending: boolean) => void;
   /** Dotted-path helpers supplied by FormPage / RelationFormDialog for Repeater fields. */

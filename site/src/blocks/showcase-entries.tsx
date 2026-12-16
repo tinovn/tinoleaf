@@ -8,11 +8,16 @@ import { vi as rendererVi } from "../../../renderer/src/i18n/vi";
 import { EntryNode, type EntryContext, type EntryValue } from "../../../renderer/src/nodes/entries";
 import type { BadgeOption, Entry, Scalar } from "../../../renderer/src/schema";
 import orderRecordFixture from "../../../schema/v1/fixtures/infolist-record.shop-order.json";
+import productDownloadRecordFixture from "../../../schema/v1/fixtures/infolist-record.shop-product-download.json";
+import productDownloadPageFixture from "../../../schema/v1/fixtures/page.shop-product-view-download.json";
 import { useSiteEnv } from "../env";
 import type { DocShowcaseKind } from "../lib/docs-types";
 import { ShowcaseFrame } from "./showcase-frame";
 
 const ORDER_DATA = orderRecordFixture.data as Record<string, Scalar>;
+const DOWNLOAD_ENTRY_FIXTURE = productDownloadPageFixture.infolist.sections[0]!.entries.find(
+  (entry) => entry.name === "original_image",
+) as unknown as Entry;
 
 function EntryKeyValueCard({
   title,
@@ -80,9 +85,18 @@ export function EntryShowcase({ kind }: { kind: DocShowcaseKind }) {
   };
 
   if (kind === "entry-text") {
+    const downloadEntry: Entry =
+      DOWNLOAD_ENTRY_FIXTURE.type === "text"
+        ? {
+            ...DOWNLOAD_ENTRY_FIXTURE,
+            label: en ? "Original image (download)" : DOWNLOAD_ENTRY_FIXTURE.label,
+            placeholder: en ? "No file yet" : DOWNLOAD_ENTRY_FIXTURE.placeholder,
+          }
+        : DOWNLOAD_ENTRY_FIXTURE;
     const entries: Entry[] = [
       { type: "text", name: "code", label: en ? "Order code" : "Mã đơn", mono: true, copyable: true },
       { type: "text", name: "customer.name", label: en ? "Customer" : "Khách hàng", placeholder: en ? "Walk-in customer" : "Khách lẻ" },
+      downloadEntry,
       {
         type: "text",
         name: "note",
@@ -94,7 +108,12 @@ export function EntryShowcase({ kind }: { kind: DocShowcaseKind }) {
     const data: Record<string, Scalar> = {
       code: ORDER_DATA.code ?? "10482",
       "customer.name": showEmpty ? null : (ORDER_DATA["customer.name"] ?? "Lan Nguyễn"),
+      original_image: showEmpty ? null : productDownloadRecordFixture.data.original_image,
       note: showEmpty ? null : en ? "Deliver before 11:00 at main lobby" : "Giao trước 11:00 tại sảnh chính",
+    };
+    const entryCtx: EntryContext = {
+      ...ctx,
+      urls: showEmpty ? undefined : { original_image: "/images/panel-products.webp" },
     };
     return (
       <ShowcaseFrame valuePreview={data} onReset={resetAll}>
@@ -107,7 +126,7 @@ export function EntryShowcase({ kind }: { kind: DocShowcaseKind }) {
               {en ? "Empty / placeholder" : "Giá trị trống"}
             </Button>
           </div>
-          <EntryKeyValueCard title={en ? "Order details" : "Thông tin đơn hàng"} entries={entries} data={data} ctx={ctx} columns={2} />
+          <EntryKeyValueCard title={en ? "Order details" : "Thông tin đơn hàng"} entries={entries} data={data} ctx={entryCtx} columns={2} />
         </div>
       </ShowcaseFrame>
     );

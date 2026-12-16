@@ -1,8 +1,11 @@
 // `text` column: the value as text (server text is never HTML). `mono` for codes; `copyable` adds a copy button;
-// `limit` trims to N visible grapheme clusters with an ellipsis and wraps the truncated value in a tino-ui Tooltip.
-// `description` is drawn by DataTable as the second line (Column.sub, see index.tsx).
+// `limit` trims to N visible grapheme clusters with an ellipsis and wraps the truncated value in a tino-ui Tooltip;
+// `link` ("page" | "download") wraps the text in a plain `<a href>` (bypassing the SPA router) when `row._urls[name]`
+// passes `isSafeLinkUrl`. `description` is drawn by DataTable as the second line (Column.sub, see index.tsx).
+import { Download, Link } from "lucide-react";
 import { CopyButton, cx, FOCUS_RING, Tooltip } from "../../tino-ui";
 import { lowerFirst } from "../../i18n";
+import { isSafeLinkUrl } from "../../router";
 import type { TextColumn } from "../../schema";
 import { isEmpty, type CellProps } from "./cell-props";
 
@@ -28,10 +31,49 @@ export function truncateGraphemes(text: string, limit: number | undefined): { di
   return { display: text, truncated: false };
 }
 
-export function TextCell({ column, value, ctx }: CellProps<TextColumn>) {
+export function TextCell({ column, value, row, ctx }: CellProps<TextColumn>) {
   if (isEmpty(value)) return null;
   const text = String(value);
   const { display, truncated } = truncateGraphemes(text, column.limit);
+  const rawUrl = column.link ? row._urls?.[column.name] : undefined;
+  const href = isSafeLinkUrl(rawUrl) ? rawUrl : undefined;
+  const LinkIcon = column.link === "download" ? Download : Link;
+
+  if (href) {
+    const anchor = (
+      <a
+        href={href}
+        download={column.link === "download" || undefined}
+        aria-label={truncated ? text : undefined}
+        onClick={(e) => e.stopPropagation()}
+        className={cx(
+          "inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-sm text-brand-ink underline-offset-2 hover:underline",
+          FOCUS_RING,
+        )}
+      >
+        <span className="truncate">{display}</span>
+        <LinkIcon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2} />
+      </a>
+    );
+    const linked = truncated ? (
+      <Tooltip
+        label={
+          <span className="block max-w-[min(360px,calc(100vw-32px))] break-words whitespace-normal">{text}</span>
+        }
+      >
+        {anchor}
+      </Tooltip>
+    ) : (
+      anchor
+    );
+    if (!column.copyable) return linked;
+    return (
+      <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
+        {linked}
+        <CopyButton text={text} label={ctx.text.copyValue(lowerFirst(column.label, ctx.locale))} />
+      </span>
+    );
+  }
 
   if (!truncated) {
     if (!column.copyable) return <>{text}</>;

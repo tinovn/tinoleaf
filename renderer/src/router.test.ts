@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createRouter,
   goToLogin,
+  isSafeLinkUrl,
   isSafeSameOriginUrl,
   loginHref,
+  MAX_SAFE_LINK_URL_LENGTH,
   pageHref,
   pageIdOf,
   parseRoute,
@@ -109,6 +111,43 @@ describe("isSafeSameOriginUrl", () => {
     for (const url of ["//evil.test/a.png", "/\\evil.test/a.png", "https://evil.test/a.png", "javascript:alert(1)", "", undefined]) {
       expect(isSafeSameOriginUrl(url)).toBe(false);
     }
+  });
+});
+
+describe("isSafeLinkUrl", () => {
+  it("accepts safe relative URLs up to 2048 characters including paths with underscore", () => {
+    expect(isSafeLinkUrl("/")).toBe(true);
+    expect(isSafeLinkUrl("/admin/orders/1")).toBe(true);
+    expect(isSafeLinkUrl("/admin/_files/products/1/image_path")).toBe(true);
+    expect(isSafeLinkUrl("/exports/report.pdf?id=12#top")).toBe(true);
+    expect(isSafeLinkUrl(`/${"a".repeat(MAX_SAFE_LINK_URL_LENGTH - 1)}`)).toBe(true);
+  });
+
+  it.each([
+    ["javascript scheme", "javascript:alert(1)"],
+    ["protocol-relative", "//evil.example/x"],
+    ["double slash only", "//"],
+    ["http external", "http://evil.example/x"],
+    ["https external", "https://evil.example/x"],
+    ["missing leading slash", "admin/orders/1"],
+    ["empty string", ""],
+    ["backslash after slash", "/\\evil.example"],
+    ["backslash inside path", "/admin\\orders"],
+    ["space in path", "/a b"],
+    ["tab in path", "/a\tb"],
+    ["newline in path", "/a\nb"],
+    ["carriage return", "/a\rb"],
+    ["NUL control char", "/a\x00b"],
+    ["unit separator control char", "/a\x1fb"],
+    ["DEL control char", "/a\x7fb"],
+    ["C1 control char", "/a\u0085b"],
+    ["non-breaking space", "/a\u00a0b"],
+    ["longer than 2048 chars", `/${"a".repeat(MAX_SAFE_LINK_URL_LENGTH)}`],
+    ["undefined", undefined],
+    ["null", null],
+    ["number", 123],
+  ])("rejects %s", (_label, value) => {
+    expect(isSafeLinkUrl(value)).toBe(false);
   });
 });
 
