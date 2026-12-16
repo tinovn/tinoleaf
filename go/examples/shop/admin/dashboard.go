@@ -77,7 +77,7 @@ func PendingOrders(orders orderResource) *tinoleaf.TableWidget[models.Order, mod
 			tinoleaf.NewDateColumn(&o.PlacedAt).Label("Lúc đặt"),
 		}
 	}).
-		Title("Đơn chờ xác nhận").
+		Title("Đơn chờ xử lý").
 		Span(schema.WidgetSpanFull).
 		Query(func(q *model.Builder[models.Order], _ *models.User) *model.Builder[models.Order] {
 			return q.WhereEq("status", models.OrderStatusNew)

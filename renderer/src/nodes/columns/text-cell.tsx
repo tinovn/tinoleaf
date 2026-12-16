@@ -19,7 +19,8 @@ export function truncateGraphemes(text: string, limit: number | undefined): { di
   let out = "";
   for (const { segment } of segments) {
     if (count === limit) {
-      return { display: `${out}\u2026`, truncated: true };
+      // No space before the ellipsis when the cut falls right after one.
+      return { display: `${out.trimEnd()}\u2026`, truncated: true };
     }
     out += segment;
     count += 1;

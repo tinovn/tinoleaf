@@ -55,10 +55,10 @@ pub fn latest_orders() -> TableWidget<OrderResource> {
 }
 
 // docs:start pending-orders-widget
-/// Năm đơn đang chờ xác nhận mới nhất: thu hẹp thêm sau `OrderResource::query(user)`.
+/// Năm đơn đang chờ xử lý mới nhất: thu hẹp thêm sau `OrderResource::query(user)`.
 pub fn pending_orders() -> TableWidget<OrderResource> {
     TableWidget::<OrderResource>::latest("don-cho-xac-nhan", 5)
-        .title("Đơn chờ xác nhận")
+        .title("Đơn chờ xử lý")
         .span(WidgetSpan::Full)
         .query(|query, _user| query.filter(Order::status.eq(OrderStatus::New)))
         .column(TextColumn::make(Order::code).label("Đơn").mono())
