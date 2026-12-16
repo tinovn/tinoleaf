@@ -255,7 +255,11 @@ pub(crate) async fn navigation<U: Authenticatable>(panel: &Panel<U>, user: &U) -
     }];
     for group in &panel.groups {
         let mut items = Vec::new();
-        for resource in group.resources.iter().filter(|resource| resource.can_view_any(user)) {
+        for resource in group
+            .resources
+            .iter()
+            .filter(|resource| !resource.hidden_in_navigation() && resource.can_view_any(user))
+        {
             let meta = resource.meta();
             // A failing count must not break every page: report it and leave the badge out.
             let badge = resource.navigation_badge(user).await.unwrap_or_else(|error| {

@@ -17,7 +17,7 @@ use serde_json::Value;
 use std::sync::Arc;
 
 use super::actions::{BulkInput, MAX_IDS};
-use super::records::{check_field_relations, find, in_scope};
+use super::records::{check_field_relations, find, in_scope, prepare_write};
 use super::rows::{self, RowsQuery};
 use super::support::{current_user, fields_and_key, forbidden, not_found, parse_key, transaction};
 use super::trash;
@@ -130,9 +130,10 @@ pub(crate) async fn has_many<R: Resource>(
             if !R::can_create(user) {
                 return Err(forbidden());
             }
+            let body = prepare_write(panel.locale, &form.fields, request, None)?;
             pin_input(request)?;
             let input: R::CreateInput = request.validate().await?;
-            check_field_relations(panel, user, &form.fields, &request.json()?).await?;
+            check_field_relations(panel, user, &form.fields, &body).await?;
             let key = transaction::<R::Model, _>(async move || {
                 let mut child = R::create(input).await?;
                 foreign.pin(&mut child, parent_key).await?;
@@ -147,9 +148,11 @@ pub(crate) async fn has_many<R: Resource>(
             if !R::can_update(user, &child) {
                 return Err(forbidden());
             }
+            let (held, _) = fields_and_key(&child, <R::Model as Model>::META.key.name())?;
+            let body = prepare_write(panel.locale, &form.fields, request, Some(&held))?;
             pin_input(request)?;
             let input: R::UpdateInput = request.validate().await?;
-            check_field_relations(panel, user, &form.fields, &request.json()?).await?;
+            check_field_relations(panel, user, &form.fields, &body).await?;
             let key = transaction::<R::Model, _>(async move || {
                 let mut child = R::update(child, input).await?;
                 foreign.pin(&mut child, parent_key).await?;

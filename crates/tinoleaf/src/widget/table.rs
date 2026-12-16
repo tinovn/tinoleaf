@@ -2,7 +2,7 @@ use std::any::TypeId;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
-use laravel::db::col;
+use laravel::db::{Builder, col};
 use laravel::model::Model;
 use serde_json::Value;
 
@@ -13,6 +13,10 @@ use crate::panel::Panel;
 use crate::resource::{BoxFuture, Resource};
 use crate::schema::{self, TableWidgetData, WidgetKind, WidgetSpan};
 use crate::search::qualified;
+
+type TableWidgetQuery<R> = Arc<
+    dyn Fn(Builder<<R as Resource>::Model>, &<R as Resource>::User) -> Builder<<R as Resource>::Model> + Send + Sync,
+>;
 
 /// The latest records of resource `R`, newest first, with a link to the full list:
 ///
@@ -29,6 +33,7 @@ pub struct TableWidget<R: Resource> {
     base: WidgetBase<R::User>,
     limit: u64,
     columns: Vec<ColumnSpec>,
+    query: Option<TableWidgetQuery<R>>,
     resource: PhantomData<fn() -> R>,
 }
 
@@ -39,8 +44,20 @@ impl<R: Resource> TableWidget<R> {
             base: WidgetBase::new(id),
             limit,
             columns: Vec::new(),
+            query: None,
             resource: PhantomData,
         }
+    }
+
+    /// Narrows the widget's rows after `R::query(user)` and the soft-delete live filter; never
+    /// replaces them.
+    #[must_use]
+    pub fn query<F>(mut self, narrow: F) -> Self
+    where
+        F: Fn(Builder<R::Model>, &R::User) -> Builder<R::Model> + Send + Sync + 'static,
+    {
+        self.query = Some(Arc::new(narrow));
+        self
     }
 
     /// A column, as in the resource's table.
@@ -110,11 +127,11 @@ impl<R: Resource> ErasedWidget<R::User> for TableWidget<R> {
         Box::pin(async move {
             let meta = <R::Model as Model>::META;
             let key = col(qualified(meta.table, meta.key.name()));
-            let models = crate::http::trash::live::<R>(&user)
-                .order_by(key.desc())
-                .limit(self.limit)
-                .get()
-                .await?;
+            let mut query = crate::http::trash::live::<R>(&user);
+            if let Some(narrow) = &self.query {
+                query = (narrow)(query, &user);
+            }
+            let models = query.order_by(key.desc()).limit(self.limit).get().await?;
             let data = project::<R>(panel, &user, &self.columns, &models).await?;
             Ok(serde_json::to_value(TableWidgetData { data })?)
         })

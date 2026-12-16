@@ -42,6 +42,7 @@ pub struct Item {
     pub due_on: Date,
     pub owner_id: u64,
     pub starts_at: Timestamp,
+    pub metadata: Option<Value>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -224,21 +225,21 @@ fn infolist_equals_the_all_kinds_fixture() {
                 .entry(MoneyEntry::make(Item::amount).currency("USD").decimals(2))
                 .entry(BadgeEntry::make(Item::state).option("on", "On", Color::Success))
                 .entry(BooleanEntry::make(Item::enabled).true_label("Yes").false_label("No"))
-                .entry(DateEntry::make(Item::due_on).label("Due").column_span_full()),
+                .entry(DateEntry::make(Item::due_on).label("Due").column_span_full())
+                .entry(JsonEntry::make(Item::metadata).column_span_full().placeholder("Empty")),
         )
         .section(
             InfolistSection::make("Meta")
                 .aside()
                 .entry(DateEntry::make(Item::starts_at).label("Starts")),
         );
-    // page.all-kinds.json also carries v1.5 image and v1.7 json entries whose builders live in later
-    // tasks; compare the built infolist entry subset here.
+    // page.all-kinds.json also carries v1.5 image entry; compare the built infolist entry subset here.
     let mut expected_infolist = fixture("page.all-kinds")["infolist"].clone();
     for section in expected_infolist["sections"].as_array_mut().unwrap() {
         section["entries"]
             .as_array_mut()
             .unwrap()
-            .retain(|e| !matches!(e["type"].as_str(), Some("image" | "json")));
+            .retain(|e| e["type"].as_str() != Some("image"));
     }
     assert_eq!(to_value(&infolist.schema()), expected_infolist);
 }

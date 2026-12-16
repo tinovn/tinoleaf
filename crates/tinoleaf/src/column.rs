@@ -146,6 +146,7 @@ pub struct TextColumn<M> {
     description: Option<&'static str>,
     mono: bool,
     copyable: bool,
+    limit: Option<u16>,
     relation: Option<Relation>,
     model: PhantomData<fn() -> M>,
 }
@@ -159,6 +160,7 @@ impl<M: Model> TextColumn<M> {
             description: None,
             mono: false,
             copyable: false,
+            limit: None,
             relation: None,
             model: PhantomData,
         }
@@ -192,6 +194,14 @@ impl<M: Model> TextColumn<M> {
         self
     }
 
+    /// Shows at most `chars` characters (`1..=500`), then an ellipsis; hovering or focusing shows the full text.
+    /// Row data (`_rows`, table widgets and CSV exports) still sends the full value.
+    #[must_use]
+    pub fn limit(mut self, chars: u16) -> Self {
+        self.limit = Some(chars);
+        self
+    }
+
     /// Shows `title` of the related record instead of the foreign key:
     /// `TextColumn::make(Product::category_id).relationship(Category::name)`. The related model needs a
     /// resource in the panel.
@@ -212,7 +222,7 @@ impl<M> From<TextColumn<M>> for TableColumn<M> {
             description: column.description.map(str::to_owned),
             mono: column.mono,
             copyable: column.copyable,
-            limit: None,
+            limit: column.limit,
         };
         TableColumn::new(column.base.spec(name, kind, column.relation))
     }

@@ -6,6 +6,7 @@ mod badge;
 mod boolean;
 mod date;
 mod image;
+mod json;
 mod money;
 mod number;
 
@@ -13,6 +14,7 @@ pub use badge::BadgeEntry;
 pub use boolean::BooleanEntry;
 pub use date::DateEntry;
 pub use image::ImageEntry;
+pub use json::JsonEntry;
 pub use money::MoneyEntry;
 pub use number::NumberEntry;
 
@@ -23,6 +25,7 @@ use laravel::model::{Column, Model};
 use crate::column::Relation;
 use crate::label::{default_label, relation_key};
 use crate::schema::{self, EntryKind, EntrySpan};
+use crate::value::JsonStorage;
 
 /// An infolist entry with what the server needs besides its schema.
 #[derive(Clone, Debug, PartialEq)]
@@ -31,6 +34,8 @@ pub(crate) struct EntrySpec {
     /// Model column the value comes from (the foreign key for a relationship entry).
     pub(crate) source: &'static str,
     pub(crate) relation: Option<Relation>,
+    /// Storage representation of a `JsonEntry` column (`Value` vs serialized `Text`).
+    pub(crate) json_storage: Option<JsonStorage>,
 }
 
 /// An entry of an infolist of model `M`, as [`InfolistSection::entry`](crate::InfolistSection::entry) and
@@ -78,6 +83,7 @@ impl EntryBase {
             },
             source: self.column,
             relation,
+            json_storage: None,
         }
     }
 }

@@ -48,6 +48,9 @@ pub trait Resource: Send + Sync + 'static {
     /// URL segment, such as `products`.
     const SLUG: &'static str;
     const ICON: Icon;
+    /// Hides the resource from the sidebar navigation (and skips `navigation_badge`). Routes, pages,
+    /// permissions, global search and relation targets stay active.
+    const HIDDEN_IN_NAVIGATION: bool = false;
 
     /// Singular, such as `sản phẩm`.
     fn label() -> &'static str;
@@ -134,6 +137,7 @@ pub trait Resource: Send + Sync + 'static {
 pub(crate) trait ErasedResource<U>: Send + Sync {
     fn slug(&self) -> &'static str;
     fn icon(&self) -> Icon;
+    fn hidden_in_navigation(&self) -> bool;
     fn meta(&self) -> ResourceMeta;
     /// `TypeId` and name of the model, to find the resource of a relationship's model.
     fn model(&self) -> (TypeId, &'static str);
@@ -297,6 +301,10 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
 
     fn icon(&self) -> Icon {
         R::ICON
+    }
+
+    fn hidden_in_navigation(&self) -> bool {
+        R::HIDDEN_IN_NAVIGATION
     }
 
     fn meta(&self) -> ResourceMeta {

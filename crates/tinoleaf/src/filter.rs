@@ -72,6 +72,7 @@ pub struct SelectFilter<M> {
     relation: Option<Relation>,
     searchable: bool,
     display: Option<FilterDisplay>,
+    default: Option<String>,
     condition: fn(Expr, &str) -> Option<Condition>,
     model: PhantomData<fn() -> M>,
 }
@@ -87,6 +88,7 @@ impl<M: Model> SelectFilter<M> {
             relation: None,
             searchable: false,
             display: None,
+            default: None,
             model: PhantomData,
         }
     }
@@ -138,6 +140,14 @@ impl<M: Model> SelectFilter<M> {
         self.display = Some(FilterDisplay::Chips);
         self
     }
+
+    /// Initial choice applied by the renderer when the page URL has no `filter[name]`.
+    /// When the filter has static `options(..)`, `value` must be one of them (checked at boot).
+    #[must_use]
+    pub fn default(mut self, value: impl Into<String>) -> Self {
+        self.default = Some(value.into());
+        self
+    }
 }
 
 impl<M> From<SelectFilter<M>> for TableFilter<M> {
@@ -146,7 +156,7 @@ impl<M> From<SelectFilter<M>> for TableFilter<M> {
             options: filter.options,
             searchable: filter.searchable,
             display: filter.display,
-            default: None,
+            default: filter.default,
         };
         TableFilter::new(FilterSpec::new(
             filter.column,
@@ -165,6 +175,7 @@ pub struct TernaryFilter<M> {
     label: Option<String>,
     true_label: Option<String>,
     false_label: Option<String>,
+    default: Option<bool>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -176,6 +187,7 @@ impl<M: Model> TernaryFilter<M> {
             label: None,
             true_label: None,
             false_label: None,
+            default: None,
             model: PhantomData,
         }
     }
@@ -200,6 +212,13 @@ impl<M: Model> TernaryFilter<M> {
         self.false_label = Some(label.into());
         self
     }
+
+    /// Initial state applied by the renderer when the page URL has no `filter[name]`.
+    #[must_use]
+    pub fn default(mut self, value: bool) -> Self {
+        self.default = Some(value);
+        self
+    }
 }
 
 impl<M> From<TernaryFilter<M>> for TableFilter<M> {
@@ -207,7 +226,7 @@ impl<M> From<TernaryFilter<M>> for TableFilter<M> {
         let kind = FilterKind::Ternary {
             true_label: filter.true_label,
             false_label: filter.false_label,
-            default: None,
+            default: filter.default,
         };
         TableFilter::new(FilterSpec::new(filter.column, filter.label, kind, None, equals::<bool>))
     }

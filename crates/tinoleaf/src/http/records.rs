@@ -13,20 +13,20 @@ use laravel::auth::{Auth, Authenticatable};
 use laravel::http::{Created, Json, Request, StatusCode};
 use laravel::model::Model;
 use laravel::routing::Params;
-use laravel::validation::invalid;
-use serde_json::Value;
+use laravel::validation::{InvalidInput, invalid};
+use serde_json::{Map, Value};
 use std::sync::Arc;
 
 use super::support::{
     current_user, fields_and_key, forbidden, not_found, parse_key, related_titles, text, transaction,
 };
 use super::{trash, uploads};
-use crate::field::FieldSpec;
+use crate::field::{FieldSpec, evaluate_condition, format_json_for_read, parse_json_input};
 use crate::form::Form;
 use crate::i18n::Text;
 use crate::panel::Panel;
 use crate::resource::Resource;
-use crate::schema::{ColumnKind, FieldKind, Record, RowCan, Saved};
+use crate::schema::{ColumnKind, FieldKind, Locale, Record, RowCan, Saved};
 use crate::table::Table;
 
 /// The record of `R` that `raw` names, among the records the user may see.
@@ -99,6 +99,9 @@ pub(crate) async fn record<R: Resource>(panel: &Panel<R::User>, user: &R::User, 
         let mut value = fields.get(name).cloned().unwrap_or(Value::Null);
         if matches!(field.schema.kind, FieldKind::Select { .. }) && !value.is_null() {
             value = Value::String(text(&value));
+        }
+        if let Some(storage) = field.json_storage {
+            value = format_json_for_read(storage, value);
         }
         // A relationship `multi_select` on a list column: each chosen key's title, through the related resource.
         if let (Some(relation), Value::Array(items)) = (&field.relation, &value) {
@@ -219,6 +222,123 @@ pub(crate) async fn titles<R: Resource>(
     Ok(titles)
 }
 
+/// Applies `disabled_when` locking and `JsonInput` validation/normalization before `request.validate()`.
+///
+/// Builds the merged state from `held` (on update) or each field's `default` (on create), overlaid with
+/// submitted values of fields that are not statically `disabled`. Any field whose `disabled_when` is true
+/// on that state has its submitted value ignored (removed on update; set to its `default` or removed on
+/// create). Remaining `JsonInput` fields are checked for size (≤ 65536 UTF-8 bytes) and JSON syntax, with
+/// blank strings turned into `null` and valid JSON rewritten to parsed/compact form.
+///
+/// Returns the effective body map so downstream relation checks and join-table saves see the exact same
+/// values as `request.validate()`.
+pub(crate) fn prepare_write(
+    locale: Locale,
+    fields: &[FieldSpec],
+    request: &mut Request,
+    held: Option<&Map<String, Value>>,
+) -> laravel::Result<Map<String, Value>> {
+    let mut body: Map<String, Value> = request.json()?;
+    let mut removed: Vec<String> = Vec::new();
+    let mut replaced: Map<String, Value> = Map::new();
+
+    if fields.iter().any(|field| field.schema.disabled_when.is_some()) {
+        let state = merged_form_state(fields, &body, held);
+        for field in fields {
+            let Some(condition) = &field.schema.disabled_when else {
+                continue;
+            };
+            if !evaluate_condition(condition, &state) {
+                continue;
+            }
+            let name = &field.schema.name;
+            if held.is_some() {
+                body.remove(name);
+                removed.push(name.clone());
+            } else if let Some(default_value) = &field.schema.default {
+                body.insert(name.clone(), default_value.clone());
+                replaced.insert(name.clone(), default_value.clone());
+            } else {
+                body.remove(name);
+                removed.push(name.clone());
+            }
+        }
+    }
+
+    let mut errors = InvalidInput::new();
+    for field in fields {
+        let Some(storage) = field.json_storage else {
+            continue;
+        };
+        let Some(submitted) = body.get(&field.schema.name) else {
+            continue;
+        };
+        match parse_json_input(locale, storage, submitted) {
+            Ok(normalized) => {
+                body.insert(field.schema.name.clone(), normalized.clone());
+                replaced.insert(field.schema.name.clone(), normalized);
+            }
+            Err(message) => {
+                errors.add(field.schema.name.clone(), message);
+            }
+        }
+    }
+    if !errors.errors().is_empty() {
+        return Err(errors.into());
+    }
+
+    if !removed.is_empty() || !replaced.is_empty() {
+        request.transform_input(move |input| {
+            for name in &removed {
+                input.remove(name);
+            }
+            for (name, value) in &replaced {
+                input.insert(name.clone(), value.clone());
+            }
+        });
+    }
+
+    Ok(body)
+}
+
+/// Merged state used to evaluate `disabled_when` on save: stored record values (update) or field defaults
+/// (create), overlaid with submitted values of fields that are not statically `disabled`.
+fn merged_form_state(
+    fields: &[FieldSpec],
+    submitted: &Map<String, Value>,
+    held: Option<&Map<String, Value>>,
+) -> Map<String, Value> {
+    let mut state = Map::with_capacity(fields.len());
+    for field in fields {
+        let name = &field.schema.name;
+        let base = match held {
+            Some(stored) => normalize_state_value(field, stored.get(name).cloned().unwrap_or(Value::Null)),
+            None => field.schema.default.clone().unwrap_or(Value::Null),
+        };
+        state.insert(name.clone(), base);
+    }
+    for field in fields {
+        if field.schema.disabled {
+            continue;
+        }
+        let name = &field.schema.name;
+        if let Some(value) = submitted.get(name) {
+            state.insert(name.clone(), normalize_state_value(field, value.clone()));
+        }
+    }
+    state
+}
+
+fn normalize_state_value(field: &FieldSpec, value: Value) -> Value {
+    if matches!(field.schema.kind, FieldKind::Select { .. } | FieldKind::Radio { .. })
+        && !value.is_null()
+        && !value.is_string()
+    {
+        return Value::String(text(&value));
+    }
+    value
+}
+
 pub(crate) async fn store<R: Resource>(
     panel: &Panel<R::User>,
     user: &R::User,
@@ -229,10 +349,10 @@ pub(crate) async fn store<R: Resource>(
         return Err(forbidden());
     }
     let fields = R::form(Form::new()).into_spec().fields;
+    let body = prepare_write(panel.locale, &fields, request, None)?;
     let files = uploads::prepare(panel, user_id, R::SLUG, &fields, request, None).await?;
     let input: R::CreateInput = request.validate().await?;
-    check_relations::<R>(panel, user, request).await?;
-    let body: serde_json::Map<String, Value> = request.json()?;
+    check_field_relations(panel, user, &fields, &body).await?;
     files.copy().await?;
     let saved = transaction::<R::Model, _>(async move || {
         let model = R::create(input).await?;
@@ -257,10 +377,10 @@ pub(crate) async fn update<R: Resource>(
     }
     let fields = R::form(Form::new()).into_spec().fields;
     let (held, _) = fields_and_key(&model, <R::Model as Model>::META.key.name())?;
+    let body = prepare_write(panel.locale, &fields, request, Some(&held))?;
     let files = uploads::prepare(panel, user_id, R::SLUG, &fields, request, Some(&held)).await?;
     let input: R::UpdateInput = request.validate().await?;
-    check_relations::<R>(panel, user, request).await?;
-    let body: serde_json::Map<String, Value> = request.json()?;
+    check_field_relations(panel, user, &fields, &body).await?;
     files.copy().await?;
     let saved = transaction::<R::Model, _>(async move || {
         let model = R::update(model, input).await?;
@@ -270,18 +390,6 @@ pub(crate) async fn update<R: Resource>(
     .await;
     files.finish(saved.is_ok()).await;
     Ok(Saved { key: saved? })
-}
-
-/// A relationship `select` may only hold a record the user may list in the related resource: the
-/// choices `_options` offers. `exists(..)` rules check the whole table, so this is checked here: `422` on
-/// the field otherwise. A field the body leaves out or sends as `null` is not checked.
-async fn check_relations<R: Resource>(
-    panel: &Panel<R::User>,
-    user: &R::User,
-    request: &Request,
-) -> laravel::Result<()> {
-    let body: serde_json::Map<String, Value> = request.json()?;
-    check_field_relations(panel, user, &R::form(Form::new()).into_spec().fields, &body).await
 }
 
 /// Every key a relationship field sends (one for a `select`, each of a `multi_select`'s list) must name a
