@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::common::is_false;
-use super::table::{BadgeOption, DateFormat};
+use super::table::{BadgeOption, DateFormat, TextLink};
 
 /// Read-only view layout of a record view page.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -55,6 +55,9 @@ pub enum EntryKind {
         copyable: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         placeholder: Option<String>,
+        /// Render the entry as a plain `<a href>` link bypassing the SPA router using `InfolistRecord._urls[name]`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        link: Option<TextLink>,
     },
     Number {
         #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -55,6 +55,7 @@ fn check_rust_type(def: &str, name: &str, value: &Value) {
         "InfolistRecord" => round_trip::<InfolistRecord>(name, value),
         "Saved" => round_trip::<Saved>(name, value),
         "Options" => round_trip::<Options>(name, value),
+        "OptionsRequest" => round_trip::<OptionsRequest>(name, value),
         "ActionResult" => round_trip::<ActionResult>(name, value),
         "ActionRequest" => round_trip::<ActionRequest>(name, value),
         "Me" => round_trip::<Me>(name, value),
@@ -321,6 +322,44 @@ fn the_all_kinds_fixture_has_every_node_type_and_the_rust_types_know_them() {
         }),
         "page.all-kinds.json must cover a 2-level nested RepeaterField"
     );
+    assert!(
+        page["table"]["columns"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|col| col["type"] == "text" && col.get("link").is_some()),
+        "page.all-kinds.json must cover TextColumn.link"
+    );
+    assert!(
+        page["infolist"]["sections"].as_array().unwrap().iter().any(|sec| {
+            sec["entries"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|e| e["type"] == "text" && e.get("link").is_some())
+        }),
+        "page.all-kinds.json must cover TextEntry.link"
+    );
+    assert!(
+        page["form"]["sections"].as_array().unwrap().iter().any(|sec| {
+            sec["fields"].as_array().unwrap().iter().any(|f| {
+                f["type"] == "select"
+                    && f.get("options_from_server") == Some(&json!(true))
+                    && f.get("depends_on").is_some()
+            })
+        }),
+        "page.all-kinds.json must cover SelectField options_from_server + depends_on"
+    );
+    assert!(
+        page["form"]["sections"].as_array().unwrap().iter().any(|sec| {
+            sec["fields"].as_array().unwrap().iter().any(|f| {
+                f["type"] == "multi_select"
+                    && f.get("options_from_server") == Some(&json!(true))
+                    && f.get("depends_on").is_some()
+            })
+        }),
+        "page.all-kinds.json must cover MultiSelectField options_from_server + depends_on"
+    );
     assert_eq!(
         used,
         node_types_in_schema(&root),
@@ -381,8 +420,8 @@ fn the_json_schema_rejects_what_v1_does_not_allow() {
         ),
         (
             "Options",
-            json!({"data": vec![json!({"value": "1", "label": "a"}); 51]}),
-            "more than 50 choices",
+            json!({"data": vec![json!({"value": "1", "label": "a"}); 201]}),
+            "more than 200 choices",
         ),
         ("BulkActionRequest", json!({"ids": []}), "no ids"),
         (
@@ -1151,6 +1190,7 @@ fn v1_4_types_round_trip_and_omit_unset_optionals() {
                     mono: false,
                     copyable: false,
                     limit: None,
+                    link: None,
                 },
             }],
             filters: Vec::new(),
@@ -1297,10 +1337,12 @@ fn v1_5_types_round_trip_and_omit_unset_optionals() {
             ..RowCan::default()
         },
         media: BTreeMap::new(),
+        urls: BTreeMap::new(),
         values: serde_json::Map::new(),
     };
     let row_no_media_json = serde_json::to_value(&row_without_media).unwrap();
     assert!(row_no_media_json.get("media").is_none());
+    assert!(row_no_media_json.get("_urls").is_none());
     assert!(errors(&validator(&root, "Row"), &row_no_media_json).is_empty());
     round_trip::<Row>("row_without_media", &row_no_media_json);
 
@@ -1315,6 +1357,7 @@ fn v1_5_types_round_trip_and_omit_unset_optionals() {
             "image_path".to_owned(),
             "/admin/_files/products/1/image_path".to_owned(),
         )]),
+        urls: BTreeMap::new(),
         values: serde_json::Map::from_iter([("name".to_owned(), json!("Bánh kem"))]),
     };
     let row_media_json = serde_json::to_value(&row_with_media).unwrap();
@@ -1403,10 +1446,12 @@ fn v1_7_types_round_trip_and_omit_unset_optionals() {
             mono: false,
             copyable: false,
             limit: None,
+            link: None,
         },
     };
     let col_no_limit_json = serde_json::to_value(&text_col_no_limit).unwrap();
     assert!(col_no_limit_json.get("limit").is_none());
+    assert!(col_no_limit_json.get("link").is_none());
     assert!(errors(&validator(&root, "TextColumn"), &col_no_limit_json).is_empty());
     round_trip::<Column>("text_col_no_limit", &col_no_limit_json);
 
@@ -1421,6 +1466,7 @@ fn v1_7_types_round_trip_and_omit_unset_optionals() {
             mono: false,
             copyable: false,
             limit: Some(40),
+            link: None,
         },
     };
     let col_limit_json = serde_json::to_value(&text_col_limit).unwrap();
@@ -1707,6 +1753,7 @@ fn v1_8_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
             mono: false,
             copyable: false,
             limit: None,
+            link: None,
         },
     };
     let plain_table = Table {
@@ -1928,6 +1975,400 @@ fn v1_8_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
     for (def, body, why) in reject_cases {
         assert!(
             !errors(&validator(&root, def), body).is_empty(),
+            "expected $defs/{def} to reject {why}: {body}"
+        );
+    }
+}
+
+#[test]
+fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
+    let root = root_schema();
+
+    // SelectField and MultiSelectField omit options_from_server / depends_on when false / empty,
+    // and round-trip when set.
+    let plain_select = Field {
+        name: "category_id".to_owned(),
+        label: "Danh mục".to_owned(),
+        required: false,
+        disabled: false,
+        disabled_when: None,
+        visible_when: None,
+        hint: None,
+        placeholder: None,
+        span: None,
+        default: None,
+        kind: FieldKind::Select {
+            options: None,
+            searchable: false,
+            options_from_server: false,
+            depends_on: Vec::new(),
+        },
+    };
+    let plain_sel_val = serde_json::to_value(&plain_select).unwrap();
+    assert!(plain_sel_val.get("options_from_server").is_none());
+    assert!(plain_sel_val.get("depends_on").is_none());
+    assert!(errors(&validator(&root, "SelectField"), &plain_sel_val).is_empty());
+    round_trip::<Field>("plain_select_v19", &plain_sel_val);
+
+    let dep_select = Field {
+        name: "show_if_value".to_owned(),
+        label: "Hiện khi chọn giá trị".to_owned(),
+        required: false,
+        disabled: false,
+        disabled_when: None,
+        visible_when: None,
+        hint: None,
+        placeholder: None,
+        span: None,
+        default: None,
+        kind: FieldKind::Select {
+            options: None,
+            searchable: true,
+            options_from_server: true,
+            depends_on: vec!["show_if_group".to_owned()],
+        },
+    };
+    let dep_sel_val = serde_json::to_value(&dep_select).unwrap();
+    assert_eq!(dep_sel_val["options_from_server"], json!(true));
+    assert_eq!(dep_sel_val["depends_on"], json!(["show_if_group"]));
+    assert!(errors(&validator(&root, "SelectField"), &dep_sel_val).is_empty());
+    round_trip::<Field>("dependent_select_v19", &dep_sel_val);
+
+    let plain_multi = Field {
+        name: "tag_ids".to_owned(),
+        label: "Thẻ".to_owned(),
+        required: false,
+        disabled: false,
+        disabled_when: None,
+        visible_when: None,
+        hint: None,
+        placeholder: None,
+        span: None,
+        default: None,
+        kind: FieldKind::MultiSelect {
+            options: None,
+            searchable: false,
+            min_items: None,
+            max_items: None,
+            options_from_server: false,
+            depends_on: Vec::new(),
+        },
+    };
+    let plain_multi_val = serde_json::to_value(&plain_multi).unwrap();
+    assert!(plain_multi_val.get("options_from_server").is_none());
+    assert!(plain_multi_val.get("depends_on").is_none());
+    assert!(errors(&validator(&root, "MultiSelectField"), &plain_multi_val).is_empty());
+    round_trip::<Field>("plain_multi_select_v19", &plain_multi_val);
+
+    let dep_multi = Field {
+        name: "allowed_values".to_owned(),
+        label: "Giá trị cho phép".to_owned(),
+        required: false,
+        disabled: false,
+        disabled_when: None,
+        visible_when: None,
+        hint: None,
+        placeholder: None,
+        span: None,
+        default: None,
+        kind: FieldKind::MultiSelect {
+            options: None,
+            searchable: true,
+            min_items: Some(1),
+            max_items: Some(5),
+            options_from_server: true,
+            depends_on: vec!["show_if_group".to_owned(), "display".to_owned()],
+        },
+    };
+    let dep_multi_val = serde_json::to_value(&dep_multi).unwrap();
+    assert_eq!(dep_multi_val["options_from_server"], json!(true));
+    assert_eq!(dep_multi_val["depends_on"], json!(["show_if_group", "display"]));
+    assert!(errors(&validator(&root, "MultiSelectField"), &dep_multi_val).is_empty());
+    round_trip::<Field>("dependent_multi_select_v19", &dep_multi_val);
+
+    // OptionsRequest minimal and populated round-trips.
+    let minimal_opt_req = OptionsRequest::default();
+    let min_opt_val = serde_json::to_value(&minimal_opt_req).unwrap();
+    assert_eq!(min_opt_val, json!({"form": {}}));
+    assert!(errors(&validator(&root, "OptionsRequest"), &min_opt_val).is_empty());
+    round_trip::<OptionsRequest>("minimal_options_request", &min_opt_val);
+
+    let full_opt_req = OptionsRequest {
+        record: Some("1".to_owned()),
+        action: Some("assign-variant".to_owned()),
+        form: serde_json::Map::from_iter([
+            ("name".to_owned(), json!("Bánh kem dâu")),
+            ("big_id".to_owned(), json!(9007199254740993_u64)),
+        ]),
+        item: Some(serde_json::Map::new()),
+        item_index: vec![2, 0],
+        q: Some("dâu".to_owned()),
+    };
+    let full_opt_val = serde_json::to_value(&full_opt_req).unwrap();
+    assert_eq!(full_opt_val["item"], json!({}));
+    assert_eq!(full_opt_val["item_index"], json!([2, 0]));
+    assert!(errors(&validator(&root, "OptionsRequest"), &full_opt_val).is_empty());
+    round_trip::<OptionsRequest>("full_options_request", &full_opt_val);
+
+    // Options now accepts 51..=200 choices (POST _options cap).
+    let opts_51 = Options {
+        data: (1..=51)
+            .map(|i| Choice {
+                value: i.to_string(),
+                label: format!("Lựa chọn {i}"),
+            })
+            .collect(),
+    };
+    let opts_51_val = serde_json::to_value(&opts_51).unwrap();
+    assert!(
+        errors(&validator(&root, "Options"), &opts_51_val).is_empty(),
+        "Options must accept 51 choices under v1.9"
+    );
+    round_trip::<Options>("options_51_choices", &opts_51_val);
+
+    let opts_200 = json!({"data": vec![json!({"value": "1", "label": "a"}); 200]});
+    assert!(
+        errors(&validator(&root, "Options"), &opts_200).is_empty(),
+        "Options must accept 200 choices under v1.9"
+    );
+
+    // TextColumn.link and TextEntry.link omit when None and round-trip for page and download.
+    for (link, wire) in [(TextLink::Page, "page"), (TextLink::Download, "download")] {
+        let col = Column {
+            name: "code".to_owned(),
+            label: "Mã đơn".to_owned(),
+            sortable: false,
+            searchable: false,
+            hide_below: None,
+            kind: ColumnKind::Text {
+                description: None,
+                mono: true,
+                copyable: false,
+                limit: None,
+                link: Some(link),
+            },
+        };
+        let col_val = serde_json::to_value(&col).unwrap();
+        assert_eq!(col_val["link"], json!(wire));
+        assert!(errors(&validator(&root, "TextColumn"), &col_val).is_empty());
+        round_trip::<Column>("text_column_link", &col_val);
+
+        let entry = Entry {
+            name: "original_image".to_owned(),
+            label: "Ảnh gốc".to_owned(),
+            span: None,
+            kind: EntryKind::Text {
+                mono: false,
+                copyable: false,
+                placeholder: None,
+                link: Some(link),
+            },
+        };
+        let entry_val = serde_json::to_value(&entry).unwrap();
+        assert_eq!(entry_val["link"], json!(wire));
+        assert!(errors(&validator(&root, "TextEntry"), &entry_val).is_empty());
+        round_trip::<Entry>("text_entry_link", &entry_val);
+    }
+
+    let plain_entry = Entry {
+        name: "name".to_owned(),
+        label: "Tên".to_owned(),
+        span: None,
+        kind: EntryKind::Text {
+            mono: false,
+            copyable: false,
+            placeholder: None,
+            link: None,
+        },
+    };
+    let plain_entry_val = serde_json::to_value(&plain_entry).unwrap();
+    assert!(plain_entry_val.get("link").is_none());
+    assert!(errors(&validator(&root, "TextEntry"), &plain_entry_val).is_empty());
+    round_trip::<Entry>("plain_text_entry_v19", &plain_entry_val);
+
+    // Row._urls and InfolistRecord._urls omit when empty and accept valid safe relative URLs (including "/" and 2048 chars).
+    let max_url = format!("/{}", "a".repeat(2047));
+    assert_eq!(max_url.len(), 2048);
+    let row_with_urls = Row {
+        key: "1".to_owned(),
+        can: RowCan {
+            view: true,
+            update: true,
+            delete: false,
+            ..RowCan::default()
+        },
+        media: BTreeMap::new(),
+        urls: BTreeMap::from([
+            ("code".to_owned(), "/admin/orders/1".to_owned()),
+            ("root".to_owned(), "/".to_owned()),
+            ("long_url".to_owned(), max_url.clone()),
+        ]),
+        values: serde_json::Map::from_iter([("code".to_owned(), json!("10482"))]),
+    };
+    let row_urls_val = serde_json::to_value(&row_with_urls).unwrap();
+    assert_eq!(row_urls_val["_urls"]["code"], json!("/admin/orders/1"));
+    assert!(errors(&validator(&root, "Row"), &row_urls_val).is_empty());
+    round_trip::<Row>("row_with_urls", &row_urls_val);
+
+    let info_no_urls = InfolistRecord {
+        key: "1".to_owned(),
+        data: serde_json::Map::from_iter([("name".to_owned(), json!("Bánh"))]),
+        urls: BTreeMap::new(),
+        can: RowCan {
+            view: true,
+            update: false,
+            delete: false,
+            ..RowCan::default()
+        },
+    };
+    let info_no_urls_val = serde_json::to_value(&info_no_urls).unwrap();
+    assert!(info_no_urls_val.get("_urls").is_none());
+    assert!(errors(&validator(&root, "InfolistRecord"), &info_no_urls_val).is_empty());
+    round_trip::<InfolistRecord>("infolist_record_without_urls", &info_no_urls_val);
+
+    let info_with_urls = InfolistRecord {
+        key: "1".to_owned(),
+        data: serde_json::Map::from_iter([("original_image".to_owned(), json!("banh.jpg"))]),
+        urls: BTreeMap::from([
+            (
+                "original_image".to_owned(),
+                "/admin/_files/products/1/image_path".to_owned(),
+            ),
+            ("customer.name".to_owned(), max_url),
+        ]),
+        can: RowCan {
+            view: true,
+            update: true,
+            delete: false,
+            ..RowCan::default()
+        },
+    };
+    let info_urls_val = serde_json::to_value(&info_with_urls).unwrap();
+    assert!(errors(&validator(&root, "InfolistRecord"), &info_urls_val).is_empty());
+    round_trip::<InfolistRecord>("infolist_record_with_urls", &info_urls_val);
+
+    // Required JSON Schema rejection cases for v1.9.
+    let deps_11: Vec<String> = (1..=11).map(|i| format!("f_{i}")).collect();
+    let q_101 = "a".repeat(101);
+    let url_2049 = format!("/{}", "a".repeat(2048));
+    let mut reject_cases: Vec<(&str, Value, &str)> = vec![
+        (
+            "SelectField",
+            json!({"type": "select", "name": "v", "label": "V", "options_from_server": false}),
+            "SelectField options_from_server false",
+        ),
+        (
+            "SelectField",
+            json!({"type": "select", "name": "v", "label": "V", "options_from_server": true, "depends_on": []}),
+            "SelectField empty depends_on",
+        ),
+        (
+            "SelectField",
+            json!({"type": "select", "name": "v", "label": "V", "options_from_server": true, "depends_on": deps_11}),
+            "SelectField 11 depends_on items",
+        ),
+        (
+            "SelectField",
+            json!({"type": "select", "name": "v", "label": "V", "options_from_server": true, "depends_on": ["a", "a"]}),
+            "SelectField duplicate depends_on",
+        ),
+        (
+            "MultiSelectField",
+            json!({"type": "multi_select", "name": "v", "label": "V", "options_from_server": false}),
+            "MultiSelectField options_from_server false",
+        ),
+        (
+            "MultiSelectField",
+            json!({"type": "multi_select", "name": "v", "label": "V", "options_from_server": true, "depends_on": []}),
+            "MultiSelectField empty depends_on",
+        ),
+        (
+            "MultiSelectField",
+            json!({"type": "multi_select", "name": "v", "label": "V", "options_from_server": true, "depends_on": deps_11}),
+            "MultiSelectField 11 depends_on items",
+        ),
+        ("OptionsRequest", json!({"q": "dâu"}), "OptionsRequest missing form"),
+        ("OptionsRequest", json!({"form": []}), "OptionsRequest non-object form"),
+        (
+            "OptionsRequest",
+            json!({"form": {}, "item_index": []}),
+            "OptionsRequest empty item_index",
+        ),
+        (
+            "OptionsRequest",
+            json!({"form": {}, "item_index": [0, 1, 2]}),
+            "OptionsRequest 3 item_index elements",
+        ),
+        (
+            "OptionsRequest",
+            json!({"form": {}, "item_index": [-1]}),
+            "OptionsRequest negative item_index",
+        ),
+        (
+            "OptionsRequest",
+            json!({"form": {}, "q": q_101}),
+            "OptionsRequest q > 100 chars",
+        ),
+        (
+            "OptionsRequest",
+            json!({"form": {}, "extra": true}),
+            "OptionsRequest unknown property",
+        ),
+        (
+            "Options",
+            json!({"data": vec![json!({"value": "1", "label": "a"}); 201]}),
+            "Options > 200 choices",
+        ),
+        (
+            "TextColumn",
+            json!({"type": "text", "name": "code", "label": "Mã", "link": "other"}),
+            "TextColumn link other",
+        ),
+        (
+            "TextEntry",
+            json!({"type": "text", "name": "code", "label": "Mã", "link": "other"}),
+            "TextEntry link other",
+        ),
+        (
+            "Row",
+            json!({"_key": "1", "_can": {"update": true, "delete": false}, "_urls": {"1bad": "/ok"}}),
+            "Row _urls invalid FieldName key",
+        ),
+        (
+            "InfolistRecord",
+            json!({"key": "1", "data": {}, "_urls": {"1bad": "/ok"}, "can": {"update": true, "delete": false}}),
+            "InfolistRecord _urls invalid FieldName key",
+        ),
+    ];
+
+    for (bad_url, why) in [
+        ("javascript:alert(1)", "javascript scheme"),
+        ("//evil.example", "protocol-relative URL"),
+        ("/a\\b", "backslash in URL"),
+        ("/a b", "space in URL"),
+        ("http://x", "absolute http URL"),
+        ("", "empty URL"),
+        ("/a\tb", "tab in URL"),
+        ("/a\nb", "newline in URL"),
+        ("/a\u{0000}b", "null control char in URL"),
+        ("/a\u{007f}b", "DEL control char in URL"),
+        (url_2049.as_str(), "URL > 2048 chars"),
+    ] {
+        reject_cases.push((
+            "Row",
+            json!({"_key": "1", "_can": {"update": true, "delete": false}, "_urls": {"code": bad_url}}),
+            why,
+        ));
+        reject_cases.push((
+            "InfolistRecord",
+            json!({"key": "1", "data": {}, "_urls": {"code": bad_url}, "can": {"update": true, "delete": false}}),
+            why,
+        ));
+    }
+
+    for (def, body, why) in reject_cases {
+        assert!(
+            !errors(&validator(&root, def), &body).is_empty(),
             "expected $defs/{def} to reject {why}: {body}"
         );
     }

@@ -233,13 +233,17 @@ fn infolist_equals_the_all_kinds_fixture() {
                 .aside()
                 .entry(DateEntry::make(Item::starts_at).label("Starts")),
         );
-    // page.all-kinds.json also carries v1.5 image entry; compare the built infolist entry subset here.
+    // page.all-kinds.json also carries v1.5 image entry and v1.9 TextEntry.link whose builders
+    // live in other tasks; compare the built infolist entry subset here.
     let mut expected_infolist = fixture("page.all-kinds")["infolist"].clone();
     for section in expected_infolist["sections"].as_array_mut().unwrap() {
-        section["entries"]
-            .as_array_mut()
-            .unwrap()
-            .retain(|e| e["type"].as_str() != Some("image"));
+        let entries = section["entries"].as_array_mut().unwrap();
+        entries.retain(|e| e["type"].as_str() != Some("image"));
+        for entry in entries.iter_mut() {
+            if let Some(obj) = entry.as_object_mut() {
+                obj.remove("link");
+            }
+        }
     }
     assert_eq!(to_value(&infolist.schema()), expected_infolist);
 }

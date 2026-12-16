@@ -889,17 +889,22 @@ fn every_kind_equals_the_all_kinds_fixture() {
         )]);
     let expected = fixture("page.all-kinds");
     let got_table = to_value(&table.schema());
-    // page.all-kinds.json also carries v1.5 image column; compare the built column subset here.
-    let expected_built_columns: Vec<&Value> = expected["table"]["columns"]
+    // page.all-kinds.json also carries v1.5 image column and v1.9 TextColumn.link whose builders
+    // live in other tasks; compare the built column subset here.
+    let expected_built_columns: Vec<Value> = expected["table"]["columns"]
         .as_array()
         .unwrap()
         .iter()
         .filter(|c| c["type"].as_str() != Some("image"))
+        .map(|c| {
+            let mut col = c.clone();
+            if let Some(obj) = col.as_object_mut() {
+                obj.remove("link");
+            }
+            col
+        })
         .collect();
-    assert_eq!(
-        got_table["columns"].as_array().unwrap().iter().collect::<Vec<_>>(),
-        expected_built_columns
-    );
+    assert_eq!(got_table["columns"].as_array().unwrap(), &expected_built_columns);
     assert_eq!(got_table["filters"], expected["table"]["filters"]);
     assert_eq!(got_table["default_sort"], expected["table"]["default_sort"]);
     assert_eq!(got_table["per_page"], expected["table"]["per_page"]);
@@ -927,12 +932,14 @@ fn every_kind_equals_the_all_kinds_fixture() {
         got_table["bulk_actions"].as_array().unwrap().iter().collect::<Vec<_>>(),
         expected_v10_bulk
     );
-    // page.all-kinds.json also carries v1.5 file_upload whose builder is tested in tests/uploads.rs;
-    // compare the form after removing file_upload here.
+    // page.all-kinds.json also carries v1.5 file_upload (tested in tests/uploads.rs) and v1.9
+    // options_from_server fields whose builders live in other tasks; compare the form after removing them here.
     let mut expected_form = expected["form"].clone();
     for section in expected_form["sections"].as_array_mut().unwrap() {
         let fields = section["fields"].as_array_mut().unwrap();
-        fields.retain(|f| f["type"].as_str() != Some("file_upload"));
+        fields.retain(|f| {
+            f["type"].as_str() != Some("file_upload") && f.get("options_from_server") != Some(&json!(true))
+        });
     }
     assert_eq!(to_value(&form.schema()), expected_form);
 }

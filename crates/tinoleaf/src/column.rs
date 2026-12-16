@@ -223,6 +223,7 @@ impl<M> From<TextColumn<M>> for TableColumn<M> {
             mono: column.mono,
             copyable: column.copyable,
             limit: column.limit,
+            link: None,
         };
         TableColumn::new(column.base.spec(name, kind, column.relation))
     }

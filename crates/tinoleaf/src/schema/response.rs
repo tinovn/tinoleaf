@@ -22,7 +22,7 @@ pub struct RowCan {
     pub actions: BTreeMap<String, bool>,
 }
 
-/// One record of a list: `_key`, `_can`, optional `media` URLs, and the declared columns only.
+/// One record of a list: `_key`, `_can`, optional `media` URLs, optional `_urls` links, and the declared columns only.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Row {
     #[serde(rename = "_key")]
@@ -32,6 +32,9 @@ pub struct Row {
     /// Same-origin thumbnail URLs for `ImageColumn` cells (column name → relative URL).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub media: BTreeMap<String, String>,
+    /// Same-origin relative URLs for `TextColumn` cells with `link` (column name → safe relative URL).
+    #[serde(rename = "_urls", default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub urls: BTreeMap<String, String>,
     /// Column name → string, number, boolean, or null when the stored value is null.
     #[serde(flatten)]
     pub values: Map<String, Value>,
@@ -92,6 +95,9 @@ pub struct InfolistRecord {
     pub key: String,
     /// Values of the declared infolist entries.
     pub data: Map<String, Value>,
+    /// Same-origin relative URLs for `TextEntry` entries with `link` (entry name → safe relative URL).
+    #[serde(rename = "_urls", default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub urls: BTreeMap<String, String>,
     pub can: RowCan,
 }
 
@@ -101,7 +107,8 @@ pub struct Saved {
     pub key: String,
 }
 
-/// Response of `GET {path}/_options/{resource}/{field}`: at most 50 choices.
+/// Response of `GET {path}/_options/{resource}/{field}` (at most 50 choices) and
+/// `POST {path}/_options/{resource}/{field_path}` (at most 200 choices).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Options {
     pub data: Vec<Choice>,
@@ -192,6 +199,22 @@ pub struct ActionRequest {
     pub reason: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub data: Option<RecordInput>,
+}
+
+/// Body of `POST {path}/_options/{resource}/{field_path}` for server-computed select options.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct OptionsRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<String>,
+    pub form: Map<String, Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item: Option<Map<String, Value>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub item_index: Vec<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub q: Option<String>,
 }
 
 /// Body of `POST` and `PATCH` on `_records`: form field values.

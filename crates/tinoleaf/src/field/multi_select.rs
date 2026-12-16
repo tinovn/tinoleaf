@@ -149,6 +149,8 @@ impl<M> From<MultiSelect<M>> for FormField<M> {
             searchable: field.searchable,
             min_items: field.min_items,
             max_items: field.max_items,
+            options_from_server: false,
+            depends_on: Vec::new(),
         };
         let mut spec: FieldSpec = field.base.spec(kind, field.relation);
         spec.join = field.join;
