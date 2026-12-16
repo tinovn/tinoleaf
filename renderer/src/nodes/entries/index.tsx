@@ -1,4 +1,4 @@
-// Registry of read-only infolist entry nodes (7 types of schema v1.5). Unknown entry types from a newer server
+// Registry of read-only infolist entry nodes (8 types of schema v1.7). Unknown entry types from a newer server
 // degrade to UnsupportedNode while the rest of the view page renders normally.
 import { isKnownEntry, type Entry, type Scalar, type UnknownNode } from "../../schema";
 import { UnsupportedNode } from "../unsupported-node";
@@ -7,6 +7,7 @@ import { BooleanEntryView } from "./boolean-entry";
 import { DateEntryView } from "./date-entry";
 import type { EntryContext, EntryValue } from "./entry-props";
 import { ImageEntryView } from "./image-entry";
+import { JsonEntryView } from "./json-entry";
 import { MoneyEntryView } from "./money-entry";
 import { NumberEntryView } from "./number-entry";
 import { TextEntryView } from "./text-entry";
@@ -17,6 +18,7 @@ export {
   BooleanEntryView,
   DateEntryView,
   ImageEntryView,
+  JsonEntryView,
   MoneyEntryView,
   NumberEntryView,
   TextEntryView,
@@ -48,5 +50,7 @@ export function EntryNode({ entry, value, ctx }: EntryNodeProps) {
       return <DateEntryView entry={entry} value={asScalar(value)} ctx={ctx} />;
     case "image":
       return <ImageEntryView entry={entry} value={value} ctx={ctx} />;
+    case "json":
+      return <JsonEntryView entry={entry} value={asScalar(value)} ctx={ctx} />;
   }
 }

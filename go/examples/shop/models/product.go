@@ -1,6 +1,7 @@
 package models
 
 import (
+	stdjson "encoding/json"
 	"time"
 
 	"go.laravel.com/db"
@@ -13,15 +14,18 @@ type Product struct {
 	Name       string `json:"name"`
 	SKU        string `json:"sku"`
 	// Price is stored in whole dong, with no fractional part.
-	Price        int64             `json:"price"`
-	ComparePrice *int64            `json:"compare_price"`
-	Stock        int32             `json:"stock" db:",default"`
-	IsVisible    bool              `json:"is_visible"`
-	ImagePath    *string           `json:"image_path"`
-	Description  *string           `json:"description"`
-	Options      db.JSON[[]string] `json:"options" db:",default"`
-	Allergens    db.JSON[[]string] `json:"allergens" db:",default"`
-	Channels     db.JSON[[]string] `json:"channels" db:",default"`
+	Price        int64                        `json:"price"`
+	ComparePrice *int64                       `json:"compare_price"`
+	OnSale       bool                         `json:"on_sale"`
+	SalePrice    *int64                       `json:"sale_price"`
+	Stock        int32                        `json:"stock" db:",default"`
+	IsVisible    bool                         `json:"is_visible"`
+	ImagePath    *string                      `json:"image_path"`
+	Description  *string                      `json:"description"`
+	Specs        *db.JSON[stdjson.RawMessage] `json:"specs"`
+	Options      db.JSON[[]string]            `json:"options" db:",default"`
+	Allergens    db.JSON[[]string]            `json:"allergens" db:",default"`
+	Channels     db.JSON[[]string]            `json:"channels" db:",default"`
 	// DeletedAt is when the product went to the trash; nil while it is on sale.
 	DeletedAt *time.Time `json:"deleted_at"`
 	CreatedAt time.Time  `json:"created_at"`

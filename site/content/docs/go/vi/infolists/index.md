@@ -2,7 +2,7 @@
 title: Infolist
 navTitle: Tổng quan
 sectionTitle: Infolist
-description: Khai báo bố cục xem chi tiết chỉ đọc trong Go bằng NewInfolist, NewInfolistSection, cột phụ Aside và bảy builder Entry có kiểm kiểu Go 1.27.
+description: Khai báo bố cục xem chi tiết chỉ đọc trong Go bằng NewInfolist, NewInfolistSection, cột phụ Aside và tám builder Entry có kiểm kiểu Go 1.27.
 order: 55
 ---
 
@@ -53,7 +53,7 @@ tinoleaf.NewInfolist().
 | `.Description(text)` | Dòng mô tả phụ nằm dưới tiêu đề thẻ |
 | `.Aside()` | Đưa thẻ sang cột phụ hẹp bên phải |
 | `.Columns(n)` | Ghi đè số cột (`1`, `2` hoặc `3`) riêng cho section này |
-| `.Entry(e)` | Thêm một trong bảy loại `Entry` (`NewTextEntry`, `NewNumberEntry`, `NewMoneyEntry`, `NewBadgeEntry`, `NewBooleanEntry`, `NewDateEntry`, `NewImageEntry`) theo thứ tự khai báo |
+| `.Entry(e)` | Thêm một trong tám loại `Entry` (`NewTextEntry`, `NewNumberEntry`, `NewMoneyEntry`, `NewBadgeEntry`, `NewBooleanEntry`, `NewDateEntry`, `NewImageEntry`, `NewJSONEntry`) theo thứ tự khai báo |
 
 ## Kiểm tra lúc khởi động (`tinoleaf.New`) {#kiem-tra-khoi-dong}
 
@@ -67,5 +67,6 @@ Khi khởi tạo panel, `tinoleaf.New` tự động kiểm chứng hai quy tắc
 - infolists/text-entry | TextEntry | Mục văn bản hỗ trợ chữ đơn cách, nút sao chép, giữ chỗ và quan hệ `belongs_to`.
 - infolists/badge-entry | BadgeEntry | Mục nhãn trạng thái ánh xạ giá trị sang năm màu ngữ nghĩa.
 - infolists/image-entry | ImageEntry | Mục xem ảnh hoặc lưới ảnh cùng nguồn kèm hộp thoại phóng to.
+- forms/json-input | JsonInput & JsonEntry | Nhập và xem dữ liệu JSON định dạng 2 dấu cách trên form và infolist.
 - resources/authorization | Phân quyền resource | Phối hợp `CanViewAny`, `CanView`, `CanUpdate` và `CanDelete`.
 :::

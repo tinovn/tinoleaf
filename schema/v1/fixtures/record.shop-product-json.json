@@ -1,0 +1,17 @@
+{
+  "key": "1",
+  "data": {
+    "name": "Bánh kem dâu 20 cm",
+    "sku": "BK-0142",
+    "status": "active",
+    "discontinued_reason": null,
+    "price": 390000,
+    "on_sale": false,
+    "sale_price": null,
+    "specs": "{\n  \"bao_quan\": \"Ngăn mát 2–6°C\",\n  \"han_su_dung_ngay\": 3,\n  \"thanh_phan\": [\n    \"Kem tươi\",\n    \"Dâu tây Đà Lạt\"\n  ],\n  \"trong_luong_g\": 650\n}"
+  },
+  "can": {
+    "update": true,
+    "delete": false
+  }
+}

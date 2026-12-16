@@ -10,6 +10,7 @@ type TernaryFilter struct {
 	hasLabel   bool
 	trueLabel  string
 	falseLabel string
+	defaultVal *bool
 }
 
 // NewTernaryFilter returns a ternary filter for a bool or *bool model field pointer.
@@ -22,11 +23,17 @@ func NewTernaryFilter[T BoolValue](field *T) *TernaryFilter {
 		},
 	}
 	f.def.build = func(n nodeName) schema.Filter {
+		var def *bool
+		if f.defaultVal != nil {
+			v := *f.defaultVal
+			def = &v
+		}
 		return schema.TernaryFilter{
 			Name:       n.Name,
 			Label:      resolveLabel(f.label, f.hasLabel, n.Label),
 			TrueLabel:  f.trueLabel,
 			FalseLabel: f.falseLabel,
+			Default:    def,
 		}
 	}
 	return f
@@ -50,5 +57,12 @@ func (f *TernaryFilter) TrueLabel(label string) *TernaryFilter {
 // FalseLabel sets the label of the choice keeping rows where the column is false, such as "Đang ẩn".
 func (f *TernaryFilter) FalseLabel(label string) *TernaryFilter {
 	f.falseLabel = label
+	return f
+}
+
+// Default sets the initial state applied by the renderer when the page URL has no filter[name].
+func (f *TernaryFilter) Default(value bool) *TernaryFilter {
+	v := value
+	f.defaultVal = &v
 	return f
 }

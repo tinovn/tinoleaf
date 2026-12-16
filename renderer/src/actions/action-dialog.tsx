@@ -9,6 +9,7 @@ import { Banner, Button, ConfirmDialog, Dialog, DuoIcon, TextInput, useLabels } 
 import { isApiError } from "../api/errors";
 import { useApi } from "../api/queries";
 import { checkField } from "../form/client-rules";
+import { isFieldDisabled } from "../form/field-condition";
 import { mapErrors } from "../form/map-errors";
 import { initialValues, payloadOf, type FormBanner, type Values } from "../form/use-form-state";
 import { formatNumber } from "../format";
@@ -178,20 +179,41 @@ function ActionDialogInner({
     (name: string) => {
       const ids = idsOf(name);
       const control = document.getElementById(ids.control);
-      if (control) control.focus();
-      else requestAnimationFrame(() => document.getElementById(ids.error)?.scrollIntoView({ block: "center" }));
+      if (control) {
+        if (
+          control instanceof HTMLInputElement ||
+          control instanceof HTMLSelectElement ||
+          control instanceof HTMLTextAreaElement ||
+          control instanceof HTMLButtonElement
+        ) {
+          if (!control.disabled) control.focus();
+        } else {
+          const focusable = control.querySelector<HTMLElement>(
+            'input:not([disabled]), button:not([disabled]), [tabindex="0"]',
+          );
+          if (focusable) focusable.focus();
+          else control.focus();
+        }
+      } else {
+        requestAnimationFrame(() => document.getElementById(ids.error)?.scrollIntoView({ block: "center" }));
+      }
     },
     [idsOf],
+  );
+
+  const disabledFields = useMemo(
+    () => new Set(knownFields.filter((f) => isFieldDisabled(f, values)).map((f) => f.name)),
+    [knownFields, values],
   );
 
   const clientErrors = useMemo(() => {
     const errors: Record<string, string> = {};
     for (const f of knownFields) {
-      const error = checkField(f, values[f.name], t, locale);
+      const error = checkField(f, values[f.name], t, locale, disabledFields.has(f.name));
       if (error) errors[f.name] = error;
     }
     return errors;
-  }, [knownFields, locale, t, values]);
+  }, [knownFields, locale, t, values, disabledFields]);
 
   const trimmedReason = reason.trim();
   const reasonClientError = useMemo(() => {
@@ -245,7 +267,7 @@ function ActionDialogInner({
         setServerErrors(mapped.byField);
         setReasonServerError(mapped.reasonError);
         setBanner({ kind: "invalid", other: mapped.other });
-        const firstField = knownFields.find((f) => mapped.byField[f.name]);
+        const firstField = knownFields.find((f) => mapped.byField[f.name] && !disabledFields.has(f.name));
         if (firstField) focusField(firstField.name);
         else if (mapped.reasonError) document.getElementById(reasonId)?.focus();
       } else if (isApiError(err, "user-changed")) {
@@ -390,6 +412,7 @@ function ActionDialogInner({
               onChange={(value) => setFieldValue(field.name, value)}
               onBlur={() => blurField(field.name)}
               error={errorOf(field.name)}
+              disabled={disabledFields.has(field.name)}
               ids={idsOf(field.name)}
               ctx={fieldCtx}
             />

@@ -4,14 +4,14 @@ import { resolve } from "node:path";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { Ajv2020 } from "ajv/dist/2020.js";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApiClient } from "./api/client";
 import { ApiContext, createQueryClient } from "./api/queries";
 import { createSessionGuard } from "./api/session-guard";
 import { TextProvider } from "./i18n";
 import { SchemaPage } from "./pages/schema-page";
 import { createRouter, RouterContext } from "./router";
-import { ToastProvider } from "./tino-ui";
+import { TinoUIProvider, ToastProvider } from "./tino-ui";
 import { parseBoot, type Page } from "./schema";
 
 // Vitest runs from renderer/ (pnpm -C renderer test); import.meta.url is not a file URL under jsdom.
@@ -213,6 +213,44 @@ describe("schema/v1 fixtures", () => {
     ).toBe(false);
   });
 
+  it("rejects invalid v1.7 TextColumn.limit, FieldCondition, JsonField, JsonEntry, and Filter.default shapes", () => {
+    const validateTextCol = ajv.getSchema("tinoleaf#/$defs/TextColumn")!;
+    expect(validateTextCol({ type: "text", name: "note", label: "Ghi chú", limit: 0 })).toBe(false);
+    expect(validateTextCol({ type: "text", name: "note", label: "Ghi chú", limit: 501 })).toBe(false);
+
+    const validateCond = ajv.getSchema("tinoleaf#/$defs/FieldCondition")!;
+    expect(validateCond({ field: "on_sale", op: "eq" })).toBe(false);
+    expect(validateCond({ field: "on_sale", op: "neq", value: false, values: [false] })).toBe(false);
+    expect(validateCond({ field: "status", op: "in", value: "archived" })).toBe(false);
+    expect(validateCond({ field: "status", op: "in", values: [] })).toBe(false);
+    expect(validateCond({ field: "status", op: "not_in", value: "a", values: ["a"] })).toBe(false);
+    expect(
+      validateCond({
+        field: "status",
+        op: "in",
+        values: Array.from({ length: 51 }, (_, i) => String(i + 1)),
+      }),
+    ).toBe(false);
+    expect(validateCond({ field: "note", op: "filled", value: true })).toBe(false);
+    expect(validateCond({ field: "note", op: "blank", values: [""] })).toBe(false);
+    expect(validateCond({ field: "status", op: "contains", value: "x" })).toBe(false);
+    expect(validateCond({ field: "status", op: "eq", value: null })).toBe(false);
+
+    const validateJsonField = ajv.getSchema("tinoleaf#/$defs/JsonField")!;
+    expect(validateJsonField({ type: "json", name: "specs", label: "Thuộc tính", rows: 3 })).toBe(false);
+    expect(validateJsonField({ type: "json", name: "specs", label: "Thuộc tính", rows: 31 })).toBe(false);
+
+    const validateJsonEntry = ajv.getSchema("tinoleaf#/$defs/JsonEntry")!;
+    expect(validateJsonEntry({ type: "json", name: "specs", label: "Thuộc tính", mono: true })).toBe(false);
+    expect(validateJsonEntry({ type: "json", name: "specs", label: "Thuộc tính", copyable: true })).toBe(false);
+
+    const validateTernary = ajv.getSchema("tinoleaf#/$defs/TernaryFilter")!;
+    expect(validateTernary({ type: "ternary", name: "paid", label: "Thanh toán", default: "false" })).toBe(false);
+
+    const validateSelect = ajv.getSchema("tinoleaf#/$defs/SelectFilter")!;
+    expect(validateSelect({ type: "select", name: "status", label: "Trạng thái", default: true })).toBe(false);
+  });
+
   it("boot.shop parses as Boot", () => {
     const boot = fixtures.find(([n]) => n === "boot.shop.json")![1];
     expect(parseBoot(JSON.stringify(boot)).panel.path).toBe("/admin");
@@ -224,16 +262,31 @@ describe("schema/v1 fixtures", () => {
 describe("Page fixtures render", () => {
   const pages = fixtures.filter(([name]) => name.startsWith("page."));
   const rows = fixtures.find(([n]) => n === "rows.shop-products.json")![1];
+  const orderRows = fixtures.find(([n]) => n === "rows.shop-orders.json")![1];
+  const productRecord = fixtures.find(([n]) => n === "record.shop-product.json")![1];
+  const productJsonRecord = fixtures.find(([n]) => n === "record.shop-product-json.json")![1];
   const infolistRecord = fixtures.find(([n]) => n === "infolist-record.shop-order.json")![1];
+  const infolistJsonRecord = fixtures.find(([n]) => n === "infolist-record.shop-product-json.json")![1];
 
-  it.each(pages)("%s", async (_name, value) => {
+  afterEach(() => {
+    window.history.replaceState(null, "", "/");
+  });
+
+  it.each(pages)("%s", async (name, value) => {
     const page = value as Page;
     const api = createApiClient({
       base: "/admin",
       guard: createSessionGuard({ reload: () => {}, toLogin: () => {} }),
       fetch: async (input) => {
         const url = String(input);
-        const body = url.includes("/_rows/") ? rows : url.includes("/_infolist/") ? infolistRecord : page;
+        let body: unknown = page;
+        if (url.includes("/_rows/")) {
+          body = name === "page.shop-orders-filter-defaults.json" ? orderRows : rows;
+        } else if (url.includes("/_infolist/")) {
+          body = name === "page.shop-product-view-json.json" ? infolistJsonRecord : infolistRecord;
+        } else if (url.includes("/_records/")) {
+          body = name === "page.shop-products-edit-conditions.json" ? productJsonRecord : productRecord;
+        }
         return new Response(JSON.stringify(body), { status: 200 });
       },
       cookie: () => "",
@@ -243,14 +296,79 @@ describe("Page fixtures render", () => {
         <ApiContext.Provider value={api}>
           <RouterContext.Provider value={createRouter()}>
             <TextProvider locale="vi">
-              <ToastProvider>
-                <SchemaPage pageId="x" />
-              </ToastProvider>
+              <TinoUIProvider>
+                <ToastProvider>
+                  <SchemaPage pageId="x" />
+                </ToastProvider>
+              </TinoUIProvider>
             </TextProvider>
           </RouterContext.Provider>
         </ApiContext.Provider>
       </QueryClientProvider>,
     );
     expect(await screen.findByRole("heading", { name: page.page.title })).toBeTruthy();
+  });
+
+  it("renders v1.7 fixtures completely with zero unsupported node warnings", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const renderFixture = (name: string) => {
+        const page = fixtures.find(([n]) => n === name)![1] as Page;
+        const api = createApiClient({
+          base: "/admin",
+          guard: createSessionGuard({ reload: () => {}, toLogin: () => {} }),
+          fetch: async (input) => {
+            const url = String(input);
+            let body: unknown = page;
+            if (url.includes("/_rows/")) body = orderRows;
+            else if (url.includes("/_records/")) body = productJsonRecord;
+            else if (url.includes("/_infolist/")) body = infolistJsonRecord;
+            return new Response(JSON.stringify(body), { status: 200 });
+          },
+          cookie: () => "",
+        });
+        return render(
+          <QueryClientProvider client={createQueryClient()}>
+            <ApiContext.Provider value={api}>
+              <RouterContext.Provider value={createRouter()}>
+                <TextProvider locale="vi">
+                  <TinoUIProvider>
+                    <ToastProvider>
+                      <SchemaPage pageId="x" />
+                    </ToastProvider>
+                  </TinoUIProvider>
+                </TextProvider>
+              </RouterContext.Provider>
+            </ApiContext.Provider>
+          </QueryClientProvider>,
+        );
+      };
+
+      // 1. Filter defaults + TextColumn.limit
+      const r1 = renderFixture("page.shop-orders-filter-defaults.json");
+      expect(await screen.findByText("Trạng thái: Chờ xác nhận")).toBeTruthy();
+      expect(screen.getByText("Thanh toán: Chưa thanh toán")).toBeTruthy();
+      r1.unmount();
+      window.history.replaceState(null, "", "/");
+
+      // 2. Edit form with disabled_when + JsonField
+      const r2 = renderFixture("page.shop-products-edit-conditions.json");
+      expect(await screen.findByLabelText("Thuộc tính kỹ thuật")).toBeTruthy();
+      expect((screen.getByLabelText("Lý do ngừng bán") as HTMLTextAreaElement).disabled).toBe(true);
+      expect(
+        (screen.getByRole("textbox", { name: "Giá khuyến mãi, đơn vị đồng" }) as HTMLInputElement).disabled,
+      ).toBe(true);
+      r2.unmount();
+
+      // 3. View page with JsonEntry + placeholder
+      const r3 = renderFixture("page.shop-product-view-json.json");
+      expect(await screen.findByText(/Ngăn mát 2–6°C/)).toBeTruthy();
+      expect(screen.getByText("Trống")).toBeTruthy();
+      r3.unmount();
+
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

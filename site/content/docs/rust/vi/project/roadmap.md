@@ -5,7 +5,11 @@ description: Các hạng mục đã phát hành ở Tinoleaf 0.2.0 và kế ho�
 order: 132
 ---
 
-Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` (`v0.2.0` và `go/v0.2.0`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` và `0.2.1` (`v0.2.1` và `go/v0.2.1`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+
+## Đã phát hành ở 0.2.1 {#da-phat-hanh-0-2-1}
+
+- **Các chỗ thiếu gặp khi dựng một panel thật:** cột chữ cắt theo độ dài đặt trước, rê chuột hoặc focus bàn phím thấy đủ chữ (`limit`), trường bị khoá theo giá trị trường khác (`disabled_when`, máy chủ bỏ qua giá trị khi đang khoá), trường và mục hiển thị JSON, giá trị mặc định cho bộ lọc, truy vấn thu hẹp cho widget bảng, ẩn resource khỏi menu; máy chủ cũng không bao giờ ghi trường bị khoá. Schema `v1.7` (`CHANGELOG.md`).
 
 ## Đã phát hành ở 0.2.0 {#da-phat-hanh-0-2-0}
 
@@ -15,7 +19,7 @@ Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` (
 - **Tải tệp, nhiều panel, thông báo, hồ sơ và 2FA:** tải tệp/ảnh theo bước trung gian có kiểm tra magic bytes, đặt nhiều panel cạnh nhau cùng kiểu người dùng kèm màu thương hiệu, hộp thư thông báo lưu trong cơ sở dữ liệu, trang hồ sơ đổi mật khẩu, xác thực hai bước TOTP (`tinoleaf:reset-2fa`), danh sách phiên đăng nhập và khu nhân viên (`schema/v1` `1.5`–`1.6`, `CHANGELOG.md`).
 - **Phát hành đồng bộ Rust và Go:** `v0.2.0` và `go/v0.2.0` ra mắt cùng bộ tính năng, cùng hợp đồng `schema/v1` `1.6` và gói giao diện nhúng trùng từng byte (`README.md`, `go/README.md`, `CHANGELOG.md`).
 
-## Kế hoạch sau 0.2.0 {#ke-hoach-sau-0-2-0}
+## Kế hoạch sau 0.2 {#ke-hoach-sau-0-2-0}
 
 - **Cơ sở dữ liệu và tìm kiếm:** sắp xếp và tìm kiếm trên cột quan hệ `belongs_to`, phân trang `simple_paginate` và gộp dấu mở rộng ngoài chữ cái tiếng Việt (`README.md` mục Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md` §7, §13).
 - **Bảng dữ liệu, widget và trang:** cột tổng hợp qua quan hệ (đếm, tính tổng, giá trị mới nhất), cột tính toán, bộ nhớ đệm truy vấn widget phía máy chủ và trang cấu hình riêng (`settings page`) (`README.md` mục Roadmap, `docs/quyet-dinh.md` §10, §12).
@@ -24,6 +28,6 @@ Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` (
 - **Đang cân nhắc, chưa hẹn ngày:** đa tổ chức (`{path}/{tenant}/...`), cộng tác thời gian thực (WebSocket / SSE), hệ plugin đóng gói ngoài, sinh API công khai REST / GraphQL, trợ lý AI tích hợp. Đây là ý tưởng, chưa phải cam kết (`README.md` mục Roadmap).
 
 :::cards
-- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `v0.2.0` và `go/v0.2.0`.
-- project/limitations | Giới hạn đã biết ở 0.2 | Xem các giới hạn phạm vi hiện hành ở `0.2.0`.
+- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `v0.2.1` và `go/v0.2.1`.
+- project/limitations | Giới hạn đã biết ở 0.2 | Xem các giới hạn phạm vi hiện hành ở `0.2.1`.
 :::

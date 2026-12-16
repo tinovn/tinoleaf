@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Bán hàng",
+      "items": [
+        {
+          "label": "Đơn hàng",
+          "page": "orders",
+          "icon": "clipboard",
+          "badge": 12
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "list",
+    "title": "Đơn hàng",
+    "resource": {
+      "slug": "orders",
+      "label": "Đơn hàng",
+      "singular_label": "đơn hàng"
+    },
+    "can": {
+      "create": false,
+      "update": true,
+      "delete": true
+    }
+  },
+  "table": {
+    "columns": [
+      {
+        "type": "text",
+        "name": "code",
+        "label": "Mã đơn",
+        "sortable": true,
+        "searchable": true,
+        "mono": true
+      },
+      {
+        "type": "text",
+        "name": "customer.name",
+        "label": "Khách hàng"
+      },
+      {
+        "type": "badge",
+        "name": "status",
+        "label": "Trạng thái",
+        "options": [
+          {
+            "value": "pending",
+            "label": "Chờ xác nhận",
+            "color": "warning"
+          },
+          {
+            "value": "shipping",
+            "label": "Đang giao",
+            "color": "info"
+          },
+          {
+            "value": "done",
+            "label": "Hoàn tất",
+            "color": "success"
+          },
+          {
+            "value": "cancelled",
+            "label": "Đã huỷ",
+            "color": "danger"
+          }
+        ]
+      },
+      {
+        "type": "toggle",
+        "name": "paid",
+        "label": "Thanh toán"
+      },
+      {
+        "type": "text",
+        "name": "note",
+        "label": "Ghi chú",
+        "hide_below": "md",
+        "limit": 40
+      },
+      {
+        "type": "money",
+        "name": "total",
+        "label": "Tổng tiền",
+        "sortable": true,
+        "currency": "VND"
+      }
+    ],
+    "filters": [
+      {
+        "type": "select",
+        "name": "status",
+        "label": "Trạng thái",
+        "options": [
+          {
+            "value": "pending",
+            "label": "Chờ xác nhận"
+          },
+          {
+            "value": "shipping",
+            "label": "Đang giao"
+          },
+          {
+            "value": "done",
+            "label": "Hoàn tất"
+          },
+          {
+            "value": "cancelled",
+            "label": "Đã huỷ"
+          }
+        ],
+        "display": "chips",
+        "default": "pending"
+      },
+      {
+        "type": "ternary",
+        "name": "paid",
+        "label": "Thanh toán",
+        "true_label": "Đã thanh toán",
+        "false_label": "Chưa thanh toán",
+        "default": false
+      }
+    ],
+    "actions": [
+      {
+        "type": "view"
+      },
+      {
+        "type": "edit"
+      }
+    ],
+    "default_sort": {
+      "column": "code",
+      "direction": "desc"
+    }
+  }
+}

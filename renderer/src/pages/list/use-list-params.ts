@@ -1,9 +1,10 @@
 // List state ↔ URL. The URL uses the same names as `_rows` (http-contract.md §5): ?q&sort&dir&page&per_page,
-// trashed=with|only and filter[<name>], so a list link opens the same rows. Defaults are left out of the URL.
-import { useCallback, useMemo } from "react";
+// trashed=with|only and filter[<name>], so a list link opens the same rows. Filters with `default` are written
+// into the URL when absent, kept as empty `filter[name]=` when explicitly cleared, and restored on clear-all.
+import { useCallback, useEffect, useMemo } from "react";
 import { useSearchParamsAdapter, type TableState } from "../../tino-ui";
 import type { RowsParams } from "../../api/client";
-import type { Table } from "../../schema";
+import type { Filter, Table } from "../../schema";
 
 export type TrashedFilter = "with" | "only";
 
@@ -19,6 +20,39 @@ const defaultPerPage = (table: Table) => table.per_page ?? 25;
 
 const defaultSort = (table: Table): TableState["sort"] =>
   table.default_sort ? { key: table.default_sort.column, dir: table.default_sort.direction } : null;
+
+export function defaultFilterValue(filter: Filter): string | undefined {
+  if (filter.type === "ternary") {
+    return typeof filter.default === "boolean" ? String(filter.default) : undefined;
+  }
+  return typeof filter.default === "string" && filter.default !== "" ? filter.default : undefined;
+}
+
+export function defaultFilters(table: Table): Record<string, string> {
+  const filters: Record<string, string> = {};
+  for (const filter of table.filters ?? []) {
+    const value = defaultFilterValue(filter);
+    if (value !== undefined) filters[filter.name] = value;
+  }
+  return filters;
+}
+
+export function resetListFilters(state: ListState, table: Table): ListState {
+  return {
+    ...state,
+    q: "",
+    filters: defaultFilters(table),
+    trashed: undefined,
+    page: 1,
+    cursor: null,
+  };
+}
+
+export function hasMissingDefaultFilters(params: URLSearchParams, table: Table): boolean {
+  return (table.filters ?? []).some(
+    (filter) => defaultFilterValue(filter) !== undefined && !params.has(`filter[${filter.name}]`),
+  );
+}
 
 export function setTrashed(state: ListState, value: string): ListState {
   const next: ListState = { ...state, page: 1, cursor: null };
@@ -38,8 +72,14 @@ export function readListState(params: URLSearchParams, table: Table): ListState 
   const perPage = Number(params.get("per_page"));
   const filters: Record<string, string> = {};
   for (const filter of table.filters ?? []) {
-    const value = params.get(`filter[${filter.name}]`);
-    if (value) filters[filter.name] = value;
+    const key = `filter[${filter.name}]`;
+    if (params.has(key)) {
+      const value = params.get(key);
+      if (value) filters[filter.name] = value;
+    } else {
+      const fallback = defaultFilterValue(filter);
+      if (fallback !== undefined) filters[filter.name] = fallback;
+    }
   }
   const state: ListState = {
     sort,
@@ -68,7 +108,19 @@ export function writeListState(state: ListState, table: Table, keep?: URLSearchP
     next.set("sort", state.sort.key);
     next.set("dir", state.sort.dir);
   }
-  for (const [name, value] of Object.entries(state.filters)) if (value) next.set(`filter[${name}]`, value);
+  const seenFilters = new Set<string>();
+  for (const filter of table.filters ?? []) {
+    seenFilters.add(filter.name);
+    const value = state.filters[filter.name];
+    if (value) {
+      next.set(`filter[${filter.name}]`, value);
+    } else if (defaultFilterValue(filter) !== undefined) {
+      next.set(`filter[${filter.name}]`, "");
+    }
+  }
+  for (const [name, value] of Object.entries(state.filters)) {
+    if (!seenFilters.has(name) && value) next.set(`filter[${name}]`, value);
+  }
   if (table.soft_deletes && (state.trashed === "with" || state.trashed === "only")) {
     next.set("trashed", state.trashed);
   }
@@ -93,15 +145,21 @@ export function toRowsParams(state: ListState): RowsParams {
   return params;
 }
 
+export type SetListState = (next: ListState, options?: { replace?: boolean }) => void;
+
 /** The list state on the URL, through the provider's search params adapter (router history, back button). */
-export function useListParams(table: Table): [ListState, (next: ListState) => void] {
+export function useListParams(table: Table): [ListState, SetListState] {
   const { params, setParams } = useSearchParamsAdapter();
   const state = useMemo(() => readListState(params, table), [params, table]);
-  const setState = useCallback(
-    (next: ListState) => {
+  useEffect(() => {
+    if (!hasMissingDefaultFilters(params, table)) return;
+    setParams(writeListState(state, table, params), { replace: true });
+  }, [params, setParams, state, table]);
+  const setState = useCallback<SetListState>(
+    (next, options) => {
       // Typing in search replaces the entry (no history step per word); sort, filter and page add one, so the back
       // button returns to the previous view.
-      setParams(writeListState(next, table, params), { replace: next.q !== state.q });
+      setParams(writeListState(next, table, params), { replace: options?.replace ?? next.q !== state.q });
     },
     [params, setParams, state.q, table],
   );

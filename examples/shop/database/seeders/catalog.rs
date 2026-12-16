@@ -2,6 +2,7 @@ use laravel::db::{Json, seeder};
 use laravel::model::create;
 use laravel::storage;
 use laravel::time::Timestamp;
+use serde_json::json;
 
 use crate::models::{Category, Product, Tag};
 
@@ -130,16 +131,39 @@ pub async fn catalog() -> laravel::Result<()> {
             "BK-0023" => Some(CHOCOLATE_CAKE_PATH),
             _ => None,
         };
+        let on_sale = compare_price.is_some();
+        let sale_price = on_sale.then_some((price - 20) * 1_000);
+        let specs = match (category, sku) {
+            (0, "BK-0142") => Some(json!({
+                "khoi_luong_g": 850,
+                "duong_kinh_cm": 20,
+                "bao_quan": "Ngăn mát 2–6°C",
+                "han_dung_ngay": 3,
+            })),
+            (0, _) => Some(json!({
+                "khoi_luong_g": 750,
+                "bao_quan": "Ngăn mát 2–6°C",
+                "han_dung_ngay": 3,
+            })),
+            (1, _) => Some(json!({
+                "bao_quan": "Nhiệt độ phòng",
+                "han_dung_ngay": 2,
+            })),
+            _ => None,
+        };
         let product = create!(Product {
             category: &categories[category],
             name,
             sku,
             price: price * 1_000,
             compare_price: compare_price.map(|price| price * 1_000),
+            on_sale,
+            sale_price,
             stock,
             is_visible,
             image_path,
             description: (sku == "BK-0142").then_some("Cốt bông lan vani, kem tươi và dâu Đà Lạt. Đặt trước 6 giờ."),
+            specs,
             options: Json(options),
             allergens: Json(allergens),
             channels: Json(channels),

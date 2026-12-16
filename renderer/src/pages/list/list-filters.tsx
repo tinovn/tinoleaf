@@ -8,7 +8,7 @@ import { queryKeys, useApi } from "../../api/queries";
 import { lowerFirst, useText } from "../../i18n";
 import type { Choice, Filter, Table } from "../../schema";
 import { useImeSafeSearch } from "./use-ime-safe-search";
-import { setTrashed, type ListState } from "./use-list-params";
+import { defaultFilterValue, resetListFilters, setTrashed, type ListState } from "./use-list-params";
 
 export interface ListFiltersProps {
   resource: string;
@@ -93,6 +93,7 @@ export function ListFilters({ resource, label, locale, table, state, setState }:
     });
   }
   const controls = (searchable.length ? 1 : 0) + filters.length + (table.soft_deletes ? 1 : 0);
+  const hasDefaultFilter = filters.some((f) => defaultFilterValue(f) !== undefined);
 
   if (controls === 0) return null;
   return (
@@ -121,10 +122,10 @@ export function ListFilters({ resource, label, locale, table, state, setState }:
             : undefined
         }
         active={
-          controls >= 2
+          controls >= 2 || hasDefaultFilter
             ? {
                 items: active,
-                onClear: () => setState({ ...state, q: "", filters: {}, trashed: undefined, page: 1, cursor: null }),
+                onClear: () => setState(resetListFilters(state, table)),
               }
             : undefined
         }

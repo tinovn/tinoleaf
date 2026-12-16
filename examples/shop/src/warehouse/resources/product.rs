@@ -28,6 +28,7 @@ impl Resource for StockResource {
         "Tồn kho"
     }
 
+    // docs:start stock-filter-default
     fn table(table: Table<Product>) -> Table<Product> {
         table
             .column(
@@ -48,9 +49,17 @@ impl Resource for StockResource {
                     .suffix("cái")
                     .sortable(),
             )
+            .filter(
+                TernaryFilter::make(Product::is_visible)
+                    .label("Trên cửa hàng")
+                    .true_label("Đang hiện")
+                    .false_label("Đang ẩn")
+                    .default(true),
+            )
             .default_sort(Product::stock, SortDirection::Asc)
             .action(EditAction)
     }
+    // docs:end
 
     fn form(form: Form<Product>) -> Form<Product> {
         form.field(

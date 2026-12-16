@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Hàng hoá",
+      "items": [
+        {
+          "label": "Sản phẩm",
+          "page": "products",
+          "icon": "cube"
+        },
+        {
+          "label": "Danh mục",
+          "page": "categories",
+          "icon": "tag"
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "edit",
+    "title": "Bánh kem dâu 20 cm",
+    "resource": {
+      "slug": "products",
+      "label": "Sản phẩm",
+      "singular_label": "sản phẩm"
+    },
+    "record_key": "1",
+    "can": {
+      "create": true,
+      "update": true,
+      "delete": false
+    }
+  },
+  "form": {
+    "columns": 2,
+    "sections": [
+      {
+        "title": "Thông tin",
+        "fields": [
+          {
+            "type": "text",
+            "name": "name",
+            "label": "Tên sản phẩm",
+            "required": true,
+            "max_length": 120,
+            "span": "full"
+          },
+          {
+            "type": "text",
+            "name": "sku",
+            "label": "Mã sản phẩm",
+            "required": true,
+            "max_length": 32,
+            "mono": true
+          },
+          {
+            "type": "select",
+            "name": "status",
+            "label": "Trạng thái",
+            "required": true,
+            "default": "active",
+            "options": [
+              {
+                "value": "active",
+                "label": "Đang bán"
+              },
+              {
+                "value": "hidden",
+                "label": "Tạm ẩn"
+              },
+              {
+                "value": "archived",
+                "label": "Ngừng bán"
+              }
+            ]
+          },
+          {
+            "type": "textarea",
+            "name": "discontinued_reason",
+            "label": "Lý do ngừng bán",
+            "disabled_when": {
+              "field": "status",
+              "op": "not_in",
+              "values": [
+                "archived",
+                "hidden"
+              ]
+            },
+            "hint": "Chỉ nhập khi sản phẩm đang tạm ẩn hoặc ngừng bán.",
+            "span": "full",
+            "max_length": 500,
+            "rows": 3
+          },
+          {
+            "type": "json",
+            "name": "specs",
+            "label": "Thuộc tính kỹ thuật",
+            "hint": "Chuỗi JSON hợp lệ, tối đa 64 KB.",
+            "placeholder": "{\n  \"trong_luong_g\": 650\n}",
+            "span": "full",
+            "rows": 10
+          }
+        ]
+      },
+      {
+        "title": "Giá bán",
+        "fields": [
+          {
+            "type": "money",
+            "name": "price",
+            "label": "Giá bán",
+            "required": true,
+            "currency": "VND",
+            "min": 0
+          },
+          {
+            "type": "toggle",
+            "name": "on_sale",
+            "label": "Đang khuyến mãi",
+            "default": false
+          },
+          {
+            "type": "money",
+            "name": "sale_price",
+            "label": "Giá khuyến mãi",
+            "disabled_when": {
+              "field": "on_sale",
+              "op": "eq",
+              "value": false
+            },
+            "hint": "Bật khuyến mãi để nhập giá ưu đãi.",
+            "currency": "VND",
+            "min": 0
+          }
+        ]
+      }
+    ]
+  }
+}

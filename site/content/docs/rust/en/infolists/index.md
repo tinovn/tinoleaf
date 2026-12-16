@@ -2,7 +2,7 @@
 title: Infolists
 navTitle: Overview
 sectionTitle: Infolists
-description: Declare read-only record detail layouts with Infolist, InfolistSection, aside cards, and seven typed Rust entry builders.
+description: Declare read-only record detail layouts with Infolist, InfolistSection, aside cards, and eight typed Rust entry builders.
 order: 55
 ---
 
@@ -54,7 +54,7 @@ Infolist::new()
 | `.description(text)` | Optional subtitle under the section title |
 | `.aside()` | Place the section in the narrow right-hand column |
 | `.columns(u8)` | Override entry columns (`1`, `2`, or `3`) for this section |
-| `.entry(..)` | Append any of the seven `Entry` builders (`TextEntry`, `NumberEntry`, `MoneyEntry`, `BadgeEntry`, `BooleanEntry`, `DateEntry`, `ImageEntry`) in declaration order |
+| `.entry(..)` | Append any of the eight `Entry` builders (`TextEntry`, `NumberEntry`, `MoneyEntry`, `BadgeEntry`, `BooleanEntry`, `DateEntry`, `ImageEntry`, `JsonEntry`) in declaration order |
 
 ## Startup checks (`Panel::check`) {#boot-checks}
 
@@ -68,5 +68,6 @@ When the panel boots, `Panel::check` enforces two infolist invariants automatica
 - infolists/text-entry | TextEntry | Read-only text with monospace, copy button, placeholder, and `belongs_to` titles.
 - infolists/badge-entry | BadgeEntry | Status pills mapping raw values to five semantic colors.
 - infolists/image-entry | ImageEntry | Read-only same-origin image or image grid with a lightbox Dialog.
+- forms/json-input | JsonInput & JsonEntry | Edit and display 2-space formatted JSON values on forms and infolists.
 - resources/authorization | Authorization | Coordinate `can_view_any`, `can_view`, `can_update`, and `can_delete`.
 :::

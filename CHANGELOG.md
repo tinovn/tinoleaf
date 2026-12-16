@@ -6,8 +6,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [go/v0.2.1] - 2026-12-16
+
+The Laravel Go version, same scope as `0.2.1` (`schema/v1` `1.7`, same HTTP contract, byte-identical `go/dist`).
+
+### Added
+
+- `TextColumn.Limit`, `DisabledWhen` with `WhenEq` / `WhenNeq` / `WhenIn` / `WhenNotIn` / `WhenFilled` / `WhenBlank`, `NewJSONInput` / `NewInputJSON` and `NewJSONEntry`, `SelectFilter.Default` / `TernaryFilter.Default`, `TableWidget.Query` (inside a where group, so an `OrWhere` in it never widens `Query(user)`), and `Resource.HiddenInNavigation`.
+
 ### Changed
 
+- Same as `0.2.1`: a value sent for a disabled field is never written; `filter[name]=` (empty) means no filter.
+
+## [0.2.1] - 2026-12-16
+
+### Added
+
+- Table cell text truncation (schema v1.7): `TextColumn::limit(n)` in Rust and `TextColumn.Limit(n)` in Go (`1..=500`, enforced at boot), emitting `limit` in `_schema` while keeping full untruncated text in `_rows`, `TableWidget`, and CSV exports.
+- Conditional field locking (schema v1.7): `.disabled_when(When<M>)` with `When::eq`, `When::neq`, `When::is_in`, `When::not_in`, `When::filled`, and `When::blank` in Rust, and `.DisabledWhen(Condition)` with `WhenEq`, `WhenNeq`, `WhenIn`, `WhenNotIn`, `WhenFilled`, and `WhenBlank` in Go. Boot checks enforce same-form targets (across sections/tabs), forbid self-targets and chaining, restrict value operators to single-value fields with matching types and static option membership, and reject unsupported placements in `0.2.1` (`FileUpload`, join-table `MultiSelect`, custom action dialogs, and relation manager forms). On create and update, the server evaluates conditions against the merged state and drops submitted values for locked fields (preserving stored values on update and falling back to defaults or empty on create) after checking permissions (`403` before `422`).
+- JSON form field and infolist entry (schema v1.7): `JsonInput::make` / `JsonInput::make_untyped` (`.rows(4..=30)`, `.default(..)`) and `JsonEntry::make` (`.placeholder(..)`) in Rust, and `NewJSONInput` / `NewInputJSON` (`.Rows(4..=30)`, `.Default(..)`) and `NewJSONEntry` (`.Placeholder(..)`) in Go, supporting `serde_json::Value`, `String`, `laravel::db::Json<T>` in Rust and `json.RawMessage`, `string`, `db.JSON[T]` in Go (and nullable variants) across SQLite, PostgreSQL, and MySQL / MariaDB. Reads emit 2-space pretty-printed JSON (`null` stays `null`); writes treat empty strings as empty (applying `required` when declared), return locale-aware `422` syntax errors with line and column, cap payloads at `65536` bytes (`422`), and store compact parsed JSON.
+- Table filter defaults and empty filter clearing (schema v1.7): `SelectFilter::default` and `TernaryFilter::default` in Rust (`SelectFilter.Default` and `TernaryFilter.Default` in Go), with boot validation against static select options; `_rows` and `_export` treat an empty `filter[name]=` query parameter as unfiltered for both select and ternary filters without auto-applying defaults on the server.
+- Scoped `TableWidget` query narrowing (schema v1.7): `TableWidget::query(|q, user| ...)` in Rust and `TableWidget.Query(func(ctx, q, user) ...)` in Go, applied strictly after `Resource::query(user)` and soft-delete live filtering (wrapped in `WhereGroup` on Go so `OrWhere` cannot escape resource scope), keeping widget query errors isolated as widget `500` responses.
+- Navigation-hidden resources (schema v1.7): `Resource::HIDDEN_IN_NAVIGATION` in Rust and `Resource.HiddenInNavigation` in Go to omit auxiliary resources from `_schema` navigation (dropping empty groups and skipping `navigation_badge`) while keeping direct URLs, permissions, global search, and relationship lookups unchanged.
+- Shop examples (`examples/shop` and `go/examples/shop`) and 4-edition docs (`site/content/docs/{rust,go}/{vi,en}/**`) updated across all schema v1.7 features.
+
+### Changed
+
+- `_records` create and update ignore a value sent for a field marked `disabled`, in Rust and Go, as they do for a field that `disabled_when` locks. The renderer never sends disabled fields; before, a client that sent one anyway had it written.
 - CI runs the Rust and Go suites (library and Shop example) on PostgreSQL 18 and MySQL 8.4 on every pull request (`.github/workflows/ci-db.yml`), beside the SQLite runs; each job starts its own throwaway servers on loopback (`scripts/ci-services.sh`) and deletes them at the end.
 - The roadmap lists the 0.3 platform ideas (multi-tenancy, real-time collaboration, plugins, public API generation, AI assistant) as under consideration with no date.
 

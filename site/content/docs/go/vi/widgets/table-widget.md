@@ -58,6 +58,12 @@ tinoleaf.NewTableWidget("don-moi", orders, 5, func(o *models.Order) []tinoleaf.C
 }).CanView(policies.ViewAdminPanel)
 ```
 
+### `Query` {#query}
+
+Thu hẹp thêm tập dòng hiển thị trong widget (ví dụ chỉ lấy đơn chờ xử lý). Hàm luôn chạy **sau** `resource.Query(ctx, user)` và bộ lọc bỏ thùng rác, đồng thời được bọc trong nhóm điều kiện `WhereGroup` nên kể cả `OrWhere` cũng không thể vượt khỏi phạm vi của resource; lỗi trả về vẫn là `500` cô lập của riêng widget.
+
+{{go-snippet:pending-orders-widget}}
+
 ## Kiểm thử {#kiem-thu}
 
 ```go check="ActingAs,Get,AssertOK,AssertForbidden"

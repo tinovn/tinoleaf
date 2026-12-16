@@ -122,7 +122,7 @@ func Staff() *tinoleaf.Resource[models.User, models.User] {
 				Column(tinoleaf.NewTextColumn(&u.Email).Label("Email").Searchable()).
 				Column(role).
 				Column(tinoleaf.NewDateColumn(&u.LockedAt).Label("Khoá lúc").Sortable()).
-				Column(tinoleaf.NewTextColumn(&u.LockReason).Label("Lý do khoá")).
+				Column(tinoleaf.NewTextColumn(&u.LockReason).Label("Lý do khoá").Limit(40)).
 				DefaultSort(&u.Name, tinoleaf.Asc).
 				Action(lock).
 				Action(unlock)

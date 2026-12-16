@@ -47,10 +47,21 @@ TernaryFilter::make(Product::is_visible)
     .false_label("Hidden")
 ```
 
+### `default` {#default}
+
+Sets the initial boolean filter (`true` or `false`) applied by the renderer via URL when `filter[<name>]` is absent. The server **never** auto-applies defaults; an empty `?filter[<name>]=` parameter is ignored as unfiltered (`200` on both `_rows` and `_export`).
+
+{{snippet:stock-filter-default}}
+
 ## Testing {#testing}
 
 ```rust check="get,acting_as,assert_ok,assert_status"
 app.get("/admin/_rows/products?filter[is_visible]=false")
+    .acting_as(&admin)
+    .await
+    .assert_ok();
+
+app.get("/admin/_rows/products?filter[is_visible]=")
     .acting_as(&admin)
     .await
     .assert_ok();

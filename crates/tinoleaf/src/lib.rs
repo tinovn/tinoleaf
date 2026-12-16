@@ -44,10 +44,12 @@ pub use column::{
     BadgeColumn, DateColumn, ImageColumn, MoneyColumn, NumberColumn, TableColumn, TextColumn, ToggleColumn,
 };
 pub use csv::{CsvExport, CsvImport};
-pub use entry::{BadgeEntry, BooleanEntry, DateEntry, ImageEntry, InfolistEntry, MoneyEntry, NumberEntry, TextEntry};
+pub use entry::{
+    BadgeEntry, BooleanEntry, DateEntry, ImageEntry, InfolistEntry, JsonEntry, MoneyEntry, NumberEntry, TextEntry,
+};
 pub use field::{
-    ActionField, CheckboxList, DatePicker, DateTimePicker, FileUpload, FormField, MoneyInput, MultiSelect, NumberInput,
-    Radio, Select, TagsInput, TextInput, Textarea, Toggle, Untyped,
+    ActionField, CheckboxList, DatePicker, DateTimePicker, FileUpload, FormField, IntoConditionValue, JsonInput,
+    MoneyInput, MultiSelect, NumberInput, Radio, Select, TagsInput, TextInput, Textarea, Toggle, Untyped, When,
 };
 pub use filter::{SelectFilter, TableFilter, TernaryFilter};
 pub use form::{Fieldset, Form, Section, Tab, Tabs};
@@ -76,9 +78,9 @@ pub mod prelude {
         BulkDeleteAction, BulkForceDeleteAction, BulkRestoreAction, ChartData, ChartSeries, ChartWidget, CheckboxList,
         CsvExport, CsvImport, DateColumn, DateEntry, DatePicker, DateTimePicker, DeleteAction, EditAction, Fieldset,
         FileUpload, ForceDeleteAction, Form, HeaderAction, ImageColumn, ImageEntry, Infolist, InfolistSection,
-        MoneyColumn, MoneyEntry, MoneyInput, MultiSelect, NoInput, NumberColumn, NumberEntry, NumberInput, Panel,
-        Profile, Radio, RelationManager, Resource, ResourceAction, RestoreAction, Section, Select, SelectFilter, Stat,
-        StatValue, StatsWidget, Tab, Table, TableWidget, Tabs, TagsInput, TernaryFilter, TextColumn, TextEntry,
-        TextInput, Textarea, Toggle, ToggleColumn, TypedInput, ViewAction, WidgetContext,
+        JsonEntry, JsonInput, MoneyColumn, MoneyEntry, MoneyInput, MultiSelect, NoInput, NumberColumn, NumberEntry,
+        NumberInput, Panel, Profile, Radio, RelationManager, Resource, ResourceAction, RestoreAction, Section, Select,
+        SelectFilter, Stat, StatValue, StatsWidget, Tab, Table, TableWidget, Tabs, TagsInput, TernaryFilter,
+        TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn, TypedInput, ViewAction, When, WidgetContext,
     };
 }

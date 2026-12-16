@@ -182,7 +182,24 @@ export type Field =
   | CheckboxListField
   | RadioField
   | TagsField
-  | FileUploadField;
+  | FileUploadField
+  | JsonField;
+/**
+ * Locks a form field (as disabled: true) when the target field's JSON value matches op (true/false for toggle, string choice value for select/radio, number for number/money); filled means non-null, non-empty string, and non-empty array; blank is the opposite. When true, the server ignores values submitted for the locked field.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "FieldCondition".
+ */
+export type FieldCondition = {
+  field: FieldName;
+  op: "eq" | "neq" | "in" | "not_in" | "filled" | "blank";
+  value?: string | number | boolean;
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  values?: [string | number | boolean, ...(string | number | boolean)[]];
+};
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "BulkAction".
@@ -267,7 +284,8 @@ export type SectionItem = Field | Fieldset;
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Entry".
  */
-export type Entry = TextEntry | NumberEntry | MoneyEntry | BadgeEntry | BooleanEntry | DateEntry | ImageEntry;
+export type Entry =
+  TextEntry | NumberEntry | MoneyEntry | BadgeEntry | BooleanEntry | DateEntry | ImageEntry | JsonEntry;
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Widget".
@@ -575,6 +593,10 @@ export interface TextColumn {
   description?: string;
   mono?: boolean;
   copyable?: boolean;
+  /**
+   * Show at most this many characters, then an ellipsis; the full text appears on hover and keyboard focus. Row data still carries the whole text.
+   */
+  limit?: number;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -711,6 +733,10 @@ export interface SelectFilter {
   options?: Choice[];
   searchable?: boolean;
   display?: "dropdown" | "chips";
+  /**
+   * Applied by the renderer when the page URL has no filter[name]; the visitor can clear it, which the renderer keeps as filter[name]= (empty) in the URL.
+   */
+  default?: string;
 }
 /**
  * Sent as filter[name]=true or false.
@@ -724,6 +750,10 @@ export interface TernaryFilter {
   label: string;
   true_label?: string;
   false_label?: string;
+  /**
+   * Applied by the renderer when the page URL has no filter[name]; the visitor can clear it, which the renderer keeps as filter[name]= (empty) in the URL.
+   */
+  default?: boolean;
 }
 /**
  * Server-declared custom action on a row, page header, or bulk selection.
@@ -767,6 +797,7 @@ export interface TextField {
   label: string;
   required?: boolean;
   disabled?: boolean;
+  disabled_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -789,6 +820,7 @@ export interface TextareaField {
   label: string;
   required?: boolean;
   disabled?: boolean;
+  disabled_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -809,6 +841,7 @@ export interface SelectField {
   label: string;
   required?: boolean;
   disabled?: boolean;
+  disabled_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -832,6 +865,7 @@ export interface ToggleField {
   label: string;
   required?: boolean;
   disabled?: boolean;
+  disabled_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -850,6 +884,7 @@ export interface NumberField {
   label: string;
   required?: boolean;
   disabled?: boolean;
+  disabled_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -872,6 +907,7 @@ export interface MoneyField {
   label: string;
   required?: boolean;
   disabled?: boolean;
+  disabled_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -896,6 +932,7 @@ export interface DateField {
   label: string;
   required?: boolean;
   disabled?: boolean;
+  disabled_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -916,6 +953,7 @@ export interface DatetimeField {
   label: string;
   required?: boolean;
   disabled?: boolean;
+  disabled_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -936,6 +974,7 @@ export interface MultiSelectField {
   label: string;
   required?: boolean;
   disabled?: boolean;
+  disabled_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -963,6 +1002,7 @@ export interface CheckboxListField {
   label: string;
   required?: boolean;
   disabled?: boolean;
+  disabled_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -994,6 +1034,7 @@ export interface RadioField {
   label: string;
   required?: boolean;
   disabled?: boolean;
+  disabled_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -1022,6 +1063,7 @@ export interface TagsField {
   label: string;
   required?: boolean;
   disabled?: boolean;
+  disabled_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -1045,6 +1087,7 @@ export interface FileUploadField {
   label: string;
   required?: boolean;
   disabled?: boolean;
+  disabled_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -1060,6 +1103,31 @@ export interface FileUploadField {
    * @minItems 1
    */
   accept: [string, ...string[]];
+}
+/**
+ * Monospace JSON text field. Its value in Record and RecordInput is a JSON text string (FieldValue string): the server validates syntax, caps size at 65536 bytes, and returns 2-space indented JSON.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "JsonField".
+ */
+export interface JsonField {
+  type: "json";
+  name: FieldName;
+  label: string;
+  required?: boolean;
+  disabled?: boolean;
+  disabled_when?: FieldCondition;
+  hint?: string;
+  placeholder?: string;
+  /**
+   * Columns occupied in a multi-column form (1..4 or full row).
+   */
+  span?: "full" | 1 | 2 | 3 | 4;
+  default?: DefaultValue;
+  /**
+   * Visible text rows. Default 8.
+   */
+  rows?: number;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1292,6 +1360,22 @@ export interface ImageEntry {
    * Take the whole row of a multi-column infolist section.
    */
   span?: "full";
+}
+/**
+ * Displays a read-only formatted JSON string in a monospace block; value in InfolistRecord is a formatted JSON string or null.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "JsonEntry".
+ */
+export interface JsonEntry {
+  type: "json";
+  name: FieldName;
+  label: string;
+  /**
+   * Take the whole row of a multi-column infolist section.
+   */
+  span?: "full";
+  placeholder?: string;
 }
 /**
  * Data: GET {path}/_widgets/{id} returns StatsData.

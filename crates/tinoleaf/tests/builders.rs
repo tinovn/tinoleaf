@@ -56,6 +56,7 @@ pub struct Item {
     pub priority: i64,
     pub reference: String,
     pub tab_note: String,
+    pub metadata: Option<Value>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -697,7 +698,8 @@ fn every_kind_equals_the_all_kinds_fixture() {
                 .hide_below(Breakpoint::Md)
                 .description(Item::subtitle)
                 .mono()
-                .copyable(),
+                .copyable()
+                .limit(60),
         )
         .column(NumberColumn::make(Item::weight).decimals(2).suffix("kg"))
         .column(MoneyColumn::make(Item::amount).currency("USD").decimals(2))
@@ -707,10 +709,11 @@ fn every_kind_equals_the_all_kinds_fixture() {
         .filter(
             SelectFilter::make(Item::state)
                 .options([("on", "On"), ("off", "Off")])
-                .chips(),
+                .chips()
+                .default("on"),
         )
         .filter(SelectFilter::make(Item::owner_id).relationship(Owner::name))
-        .filter(TernaryFilter::make(Item::enabled))
+        .filter(TernaryFilter::make(Item::enabled).default(false))
         .action(EditAction)
         .action(DeleteAction)
         .bulk_action(BulkDeleteAction)
@@ -734,7 +737,12 @@ fn every_kind_equals_the_all_kinds_fixture() {
                         .mono()
                         .suffix("@"),
                 )
-                .field(Textarea::make(Item::notes).max_length(500).rows(3))
+                .field(
+                    Textarea::make(Item::notes)
+                        .disabled_when(When::eq(Item::enabled, false))
+                        .max_length(500)
+                        .rows(3),
+                )
                 .field(Select::make(Item::state).options([("on", "On")]).default("on"))
                 .field(Select::make(Item::owner_id).relationship(Owner::name).searchable())
                 .field(Toggle::make(Item::enabled).default(false))
@@ -746,8 +754,25 @@ fn every_kind_equals_the_all_kinds_fixture() {
                         .min(0)
                         .max(100_000),
                 )
-                .field(DatePicker::make(Item::due_on).label("Due"))
-                .field(DateTimePicker::make(Item::starts_at).label("Starts")),
+                .field(
+                    DatePicker::make(Item::due_on)
+                        .label("Due")
+                        .disabled_when(When::not_in(Item::state, ["on"])),
+                )
+                .field(
+                    DateTimePicker::make(Item::starts_at)
+                        .label("Starts")
+                        .disabled_when(When::blank(Item::notes)),
+                )
+                .field(
+                    JsonInput::make(Item::metadata)
+                        .disabled_when(When::eq(Item::weight, 0))
+                        .hint("Valid JSON text.")
+                        .placeholder("{\n  \"key\": \"value\"\n}")
+                        .column_span_full()
+                        .default("{}")
+                        .rows(10),
+                ),
         )
         .section(
             Section::make("Multi-value fields")
@@ -809,8 +834,7 @@ fn every_kind_equals_the_all_kinds_fixture() {
         )]);
     let expected = fixture("page.all-kinds");
     let got_table = to_value(&table.schema());
-    // page.all-kinds.json also carries v1.5 image column whose builder lives in a later task;
-    // compare the built column subset here.
+    // page.all-kinds.json also carries v1.5 image column; compare the built column subset here.
     let expected_built_columns: Vec<&Value> = expected["table"]["columns"]
         .as_array()
         .unwrap()
@@ -847,8 +871,7 @@ fn every_kind_equals_the_all_kinds_fixture() {
         got_table["bulk_actions"].as_array().unwrap().iter().collect::<Vec<_>>(),
         expected_v10_bulk
     );
-    // page.all-kinds.json also carries v1.5 file_upload field whose builder lives in a later task;
-    // compare the form after removing unbuilt v1.5 field types from the fixture expectation.
+    // page.all-kinds.json also carries v1.5 file_upload field; compare the form after removing it here.
     let mut expected_form = expected["form"].clone();
     for section in expected_form["sections"].as_array_mut().unwrap() {
         section["fields"]

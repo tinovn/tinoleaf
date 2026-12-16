@@ -21,6 +21,7 @@ var reads = []string{
 	"/admin/_widgets/so-lieu",
 	"/admin/_widgets/revenue-chart",
 	"/admin/_widgets/don-moi",
+	"/admin/_widgets/don-cho-xac-nhan",
 	"/admin/_schema?page=products",
 	"/admin/_rows/products",
 	"/admin/_rows/categories",
@@ -101,6 +102,7 @@ func TestAnAdminReadsEveryEndpoint(t *testing.T) {
 		{"/admin/_widgets/so-lieu", "StatsData"},
 		{"/admin/_widgets/revenue-chart", "ChartWidgetData"},
 		{"/admin/_widgets/don-moi", "TableWidgetData"},
+		{"/admin/_widgets/don-cho-xac-nhan", "TableWidgetData"},
 		{fmt.Sprintf("/admin/_records/products/%d", cake.ID), "Record"},
 	} {
 		res := as.GetJSON(tc.path)

@@ -2,11 +2,11 @@
 title: Các loại trường
 navTitle: Các loại trường
 groupTitle: Hướng dẫn
-description: Tra cứu mười ba hàm tạo trường nhập liệu có kiểm kiểu trong Go, ràng buộc generic, tuỳ chọn dùng chung và ô chọn quan hệ.
+description: Tra cứu mười bốn hàm tạo trường nhập liệu có kiểm kiểu trong Go, ràng buộc generic, tuỳ chọn dùng chung, khoá trường theo điều kiện DisabledWhen và ô chọn quan hệ.
 order: 42
 ---
 
-Tinoleaf bản Go cung cấp mười ba hàm khởi tạo trường generic. Con trỏ trường có thể rỗng (`*string`, `*int64`, `*bool`, `*date.Date`, `*time.Time`, `*[]string`, `*db.JSON[[]string]`) đều thoả mãn cùng ràng buộc generic như trường giá trị trực tiếp.
+Tinoleaf bản Go cung cấp mười bốn hàm khởi tạo trường generic. Con trỏ trường có thể rỗng (`*string`, `*int64`, `*bool`, `*date.Date`, `*time.Time`, `*[]string`, `*db.JSON[[]string]`, `*json.RawMessage`, `*db.JSON[json.RawMessage]`) đều thoả mãn cùng ràng buộc generic như trường giá trị trực tiếp.
 
 ## Bảng các hàm tạo trường và ràng buộc generic {#bang-builder-truong}
 
@@ -25,17 +25,54 @@ Tinoleaf bản Go cung cấp mười ba hàm khởi tạo trường generic. Con
 | `NewDatePicker(&o.DueOn)` | `DateValue` (`date.Date`, `*date.Date`) | Trao đổi chuỗi ngày `YYYY-MM-DD` |
 | `NewDateTimePicker(&o.PlacedAt)` | `DateTimeValue` (`time.Time`, `*time.Time`) | Trao đổi chuỗi ngày giờ RFC 3339 theo múi giờ panel |
 | `NewFileUpload(&p.ImagePath)` | `TextValue` hoặc `StringListValue` | `.Image()`, `.Multiple()`, `.MaxFiles(..)`, `.MaxKB(..)`, `.AcceptedTypes(..)`, `.Disk(..)`, `.Directory(..)` |
+| `NewJSONInput(&p.Specs)` | `string`, `*string`, `json.RawMessage`, `*json.RawMessage`, `db.JSON[T]`, `*db.JSON[T]` | `.Rows(4..=30)`, `.Default(string)` |
 
-## Sáu tuỳ chọn dùng chung cho mọi trường {#tuy-chon-chung}
+## Bảy tuỳ chọn dùng chung cho mọi trường {#tuy-chon-chung}
 
-Mọi builder trường đều có sẵn sáu phương thức cấu hình chung:
+Mọi builder trường đều có sẵn bảy phương thức cấu hình chung:
 
 - `.Label("...")` — ghi đè nhãn tự suy từ tên cột (`category_id` mặc định thành `"Category"`).
 - `.Required()` — đánh dấu bắt buộc trên giao diện (giữ đồng bộ với `rule.Required` trong `Rules()`).
 - `.Disabled()` — hiển thị trường ở chế độ chỉ đọc.
+- `.DisabledWhen(Condition)` — khoá trường theo giá trị của một trường khác trong cùng form (xem chi tiết bên dưới).
 - `.Hint("...")` — dòng hướng dẫn phụ dưới ô nhập.
 - `.Placeholder("...")` — chữ gợi ý khi ô đang trống.
-- `.ColumnSpanFull()` — trải rộng hết hàng trong form hai cột.
+- `.ColumnSpanFull()` — trải rộng hết hàng trong form nhiều cột.
+
+## Khoá trường theo điều kiện (`DisabledWhen`) {#disabled-when}
+
+Gắn `.DisabledWhen(tinoleaf.When...)` lên trường để tự động khoá ô nhập trên trình duyệt và **bỏ qua giá trị gửi lên trên máy chủ** khi điều kiện đúng:
+
+{{go-snippet:product-disabled-when}}
+
+Trường gắn `.Disabled()` luôn bị khoá theo cùng cách: máy chủ không bao giờ ghi giá trị gửi lên cho trường đó.
+
+### Bảng toán tử điều kiện {#bang-toan-tu-when}
+
+| Toán tử schema | Hàm Go | Kiểu trường đích | Kiểu giá trị so sánh |
+| --- | --- | --- | --- |
+| `eq` | `tinoleaf.WhenEq(&m.Col, val)` | Trường đơn trị (`text`, `textarea`, `select`, `radio`, `toggle`, `number`, `money`, `date`, `datetime`) | `toggle` → `bool`, `number`/`money` → số, còn lại → chuỗi |
+| `neq` | `tinoleaf.WhenNeq(&m.Col, val)` | Trường đơn trị | Như `WhenEq` |
+| `in` | `tinoleaf.WhenIn(&m.Col, v1, v2...)` | Trường đơn trị | Danh sách không rỗng cùng kiểu với trường đích |
+| `not_in` | `tinoleaf.WhenNotIn(&m.Col, v1, v2...)` | Trường đơn trị | Danh sách không rỗng cùng kiểu với trường đích |
+| `filled` | `tinoleaf.WhenFilled(&m.Col)` | Mọi loại trường | Không nhận giá trị (khác `null`, khác `""`, danh sách khác rỗng) |
+| `blank` | `tinoleaf.WhenBlank(&m.Col)` | Mọi loại trường | Không nhận giá trị (`null`, `""` hoặc danh sách rỗng) |
+
+### Quy tắc khởi động và giới hạn trong 0.2.1 {#gioi-han-disabled-when}
+
+`tinoleaf.New` kiểm tra lúc khởi động và dừng với hướng dẫn sửa nếu vi phạm:
+
+- Trường đích phải nằm trong **cùng form** (ở bất kỳ section hay tab nào), không được trỏ tới chính trường đang khai báo, và không được tự có `DisabledWhen` (không hỗ trợ xâu chuỗi).
+- Với `WhenEq`, `WhenNeq`, `WhenIn`, `WhenNotIn`: trường đích phải là trường đơn trị, giá trị phải khớp kiểu cột, và nếu đích là `Select` hoặc `Radio` có `.Option(..)` tĩnh thì mọi giá trị so sánh phải nằm trong danh sách lựa chọn.
+- Phiên bản `0.2.1` **chưa hỗ trợ** `.DisabledWhen(..)` trên `NewFileUpload`, trên `NewMultiSelectRelation`, trong hộp thoại custom action và trong form của relation manager.
+
+### Bắt buộc trên `CreateInput`, `UpdateInput` và hàm `Update` {#input-disabled-when}
+
+Khi lưu (`POST` tạo mới hoặc `PATCH` cập nhật), máy chủ dựng trạng thái sau khi gộp từ bản ghi đang lưu (khi sửa) hoặc `.Default(..)` của trường (khi tạo), đè bằng các trường gửi lên không bị khoá tĩnh, rồi đánh giá `DisabledWhen` trên trạng thái đó. Nếu điều kiện đúng, máy chủ **bỏ qua giá trị gửi lên** của trường bị khoá: khi sửa trường đó bị xoá khỏi body gửi lên để giữ nguyên giá trị đang lưu; khi tạo trường đó dùng `.Default(..)` hoặc bị xoá để trống.
+
+Vì lý do đó, struct input của mọi trường có `DisabledWhen` **phải chấp nhận trạng thái vắng mặt** (`*T` hoặc `validation.Sometimes[T]` khi tạo, `validation.Sometimes[*T]` hoặc `validation.Sometimes[T]` khi sửa), và hàm `Update` chỉ ghi các trường có mặt (ví dụ truyền `validation.Sometimes` vào `db.Values` hoặc kiểm tra `.Get()`) để trường bị khoá không bị ghi đè:
+
+{{go-snippet:product-update-input}}
 
 ## Ô chọn `NewSelect` tĩnh và theo quan hệ {#select-quan-he}
 
@@ -58,6 +95,7 @@ tinoleaf.NewSelect(&o.CustomerID).
 Khi dùng `.Relationship(..)`, renderer tải tối đa 50 lựa chọn từ `GET {path}/_options/{resource}/{field}?q=...`, lọc đồng thời qua quyền trên form (`CanCreate` hoặc `CanUpdate`) và `CanViewAny` + `Query(ctx, user)` của resource đích.
 
 :::cards
+- forms/json-input | JsonInput & JsonEntry | Nhập và xem dữ liệu JSON có kiểm tra cú pháp, giới hạn 65536 byte và định dạng 2 dấu cách.
 - forms/validation | Kiểm tra dữ liệu | Kiểm tra giá trị gửi lên và khoá ngoại bằng `validation.For`.
 - core-concepts/localization-and-money | Ngôn ngữ, tiền tệ và múi giờ | Hiểu cách lưu số nguyên của `NewMoneyInput` và mốc thời gian RFC 3339.
 :::

@@ -39,6 +39,7 @@ const (
 	textProfileTitle
 	textUnknownBrowser
 	textOn
+	textJSONTooLarge
 )
 
 var texts = map[text][2]string{ // {vi, en}
@@ -92,6 +93,10 @@ var texts = map[text][2]string{ // {vi, en}
 		"Không xoá vĩnh viễn được vì dữ liệu khác vẫn đang liên kết tới bản ghi này.",
 		"Could not delete permanently: other data still refers to this record.",
 	},
+	textJSONTooLarge: {
+		"Nội dung JSON tối đa 65536 byte.",
+		"JSON content may be at most 65536 bytes.",
+	},
 }
 
 func (t text) in(locale Locale) string {
@@ -139,6 +144,14 @@ func reasonTooShort(locale Locale, minimum int) string {
 		return fmt.Sprintf("The reason needs at least %d characters.", minimum)
 	}
 	return fmt.Sprintf("Lý do cần ít nhất %d ký tự.", minimum)
+}
+
+// jsonInvalid is the error on a JSONInput field whose submitted text is not valid JSON.
+func jsonInvalid(locale Locale, line, col int) string {
+	if locale == En {
+		return fmt.Sprintf("Invalid JSON at line %d, column %d.", line, col)
+	}
+	return fmt.Sprintf("Nội dung JSON không hợp lệ ở dòng %d, cột %d.", line, col)
 }
 
 // actionSkippedBody is added to a bulk custom action's notification when some records were skipped.

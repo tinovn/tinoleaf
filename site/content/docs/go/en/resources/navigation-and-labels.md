@@ -28,6 +28,15 @@ Set `NavigationBadge: func(ctx context.Context, user *U) (int64, error)` on `Res
 - Leaving `NavigationBadge` `nil` omits the badge; returning a count renders the pill (`tabular-nums`) next to the label.
 - If `NavigationBadge` returns an error, Tinoleaf reports it through the framework reporter and omits the badge without breaking the page response.
 
+## Hiding a resource from navigation (`HiddenInNavigation`) {#hidden-in-navigation}
+
+Set `HiddenInNavigation: true` on `Resource` for auxiliary resources (such as tags or lookup tables) that should stay reachable by direct URL, global search, and relationship fields without cluttering the sidebar:
+
+{{go-snippet:tag-hidden-in-navigation}}
+
+- Hidden resources are omitted from `_schema` `navigation` (empty navigation groups are dropped automatically) and skip `NavigationBadge`.
+- All routes (`{path}/{slug}`, `_schema?page={slug}`, `_rows`, `_records`), permission checks (`200` when authorized, `403` when denied), global search hits, and relationship lookups (`NewSelect`, `NewMultiSelect`, `NewBelongsToMany`) remain unchanged.
+
 :::cards
 - panels | Panels | Organize navigation groups, branding, and dashboard widgets on `NewPanel`.
 - reference/icons-and-colors | Icons, colors and layout tokens | Browse all 48 `schema.Icon` constants.

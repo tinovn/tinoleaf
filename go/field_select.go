@@ -30,16 +30,17 @@ func buildSelect(base fieldBase) *Select {
 			copy(options, f.options)
 		}
 		return schema.SelectField{
-			Name:        n.Name,
-			Label:       f.resolvedLabel(n.Label),
-			Required:    f.def.required,
-			Disabled:    f.disabled,
-			Hint:        f.hint,
-			Placeholder: f.placeholder,
-			Span:        f.span,
-			Default:     f.defaultVal,
-			Options:     options,
-			Searchable:  f.searchable,
+			Name:         n.Name,
+			Label:        f.resolvedLabel(n.Label),
+			Required:     f.def.required,
+			Disabled:     f.disabled,
+			DisabledWhen: n.DisabledWhen,
+			Hint:         f.hint,
+			Placeholder:  f.placeholder,
+			Span:         f.span,
+			Default:      f.defaultVal,
+			Options:      options,
+			Searchable:   f.searchable,
 		}
 	}
 	return f
@@ -60,6 +61,13 @@ func (f *Select) Required() *Select {
 // Disabled shows the field as read-only and non-editable.
 func (f *Select) Disabled() *Select {
 	f.setDisabled()
+	return f
+}
+
+// DisabledWhen locks this field when cond holds on another field of the same form.
+// On save, values submitted for a locked field are ignored by the server.
+func (f *Select) DisabledWhen(cond Condition) *Select {
+	f.setDisabledWhen(cond)
 	return f
 }
 

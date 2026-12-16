@@ -162,6 +162,12 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 				}
 			}
 		}
+		if err := checkColumnLimits(m.slug, m.table.columns); err != nil {
+			return nil, fail("%v", err)
+		}
+		if err := checkFilterDefaults(m.slug, m.table.filters); err != nil {
+			return nil, fail("%v", err)
+		}
 		var relations []*compiledRelation
 		for _, c := range m.table.columns {
 			if c.searchable && !plainIdentifier(c.source.Name) {
@@ -371,6 +377,14 @@ func checkResourceActions(m *resourceMeta, models map[reflect.Type]bool) error {
 			if f.manyToMany != "" {
 				return fmt.Errorf("%s: dialog field `%s` uses NewMultiSelectRelation, which only works in the resource form, where the record is saved. A dialog's values go to the action's handler.", where, f.name)
 			}
+			if f.disabledWhen != nil {
+				return fmt.Errorf("%s: dialog field `%s` uses `DisabledWhen`, which action dialogs do not support yet; remove `.DisabledWhen(..)`.", where, f.name)
+			}
+			if f.validate != nil {
+				if err := f.validate(f.name); err != nil {
+					return fmt.Errorf("%s: %v", where, err)
+				}
+			}
 		}
 
 		switch action.slot {
@@ -448,6 +462,12 @@ func checkRelationManagers(m *resourceMeta, slugModels map[string]reflect.Type, 
 		if t := rel.table.schema.PerPage; t != 0 && !slices.Contains([]int{10, 25, 50, 100}, t) {
 			return fmt.Errorf("`%s` table: PerPage(%d) must be 10, 25, 50 or 100.", whereRel, t)
 		}
+		if err := checkColumnLimits(whereRel, rel.table.columns); err != nil {
+			return err
+		}
+		if err := checkFilterDefaults(whereRel, rel.table.filters); err != nil {
+			return err
+		}
 		for _, c := range rel.table.columns {
 			if c.searchable && !plainIdentifier(c.source.Name) {
 				return fmt.Errorf("`%s` table: the searchable column `%s` must have a plain name (letters, digits, `_`).", whereRel, c.source.Name)
@@ -467,6 +487,11 @@ func checkRelationManagers(m *resourceMeta, slugModels map[string]reflect.Type, 
 			}
 		}
 		if rel.form != nil {
+			for _, f := range rel.form.fields {
+				if f.disabledWhen != nil {
+					return fmt.Errorf("`%s` relation `%s`: field `%s` uses `DisabledWhen`, which relation manager forms do not support yet; remove `.DisabledWhen(..)`.", m.slug, name, f.name)
+				}
+			}
 			if err := checkForm(whereRel, rel.form); err != nil {
 				return err
 			}
@@ -675,6 +700,24 @@ func checkForm(slug string, cf *compiledForm) error {
 			if err := f.validate(f.name); err != nil {
 				return fmt.Errorf("`%s` form: %v", slug, err)
 			}
+		}
+	}
+	return checkDisabledWhen(slug, cf.fields)
+}
+
+func checkColumnLimits(where string, cols []compiledColumn) error {
+	for _, c := range cols {
+		if c.hasLimit && (c.limit < 1 || c.limit > 500) {
+			return fmt.Errorf("`%s` table: column `%s` Limit(%d) must be between 1 and 500.", where, c.name, c.limit)
+		}
+	}
+	return nil
+}
+
+func checkFilterDefaults(where string, filters []compiledFilter) error {
+	for _, f := range filters {
+		if f.hasDefault && len(f.choices) > 0 && !slices.Contains(f.choices, f.defaultVal) {
+			return fmt.Errorf("`%s` table: filter `%s` Default(%q) is not among its static options; pick one of the declared options.", where, f.name, f.defaultVal)
 		}
 	}
 	return nil

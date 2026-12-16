@@ -28,6 +28,15 @@ Cài đặt hàm tuỳ chọn `navigation_badge(user)` trên `Resource` để hi
 - Trả `Ok(None)` sẽ ẩn nhãn số; trả `Ok(Some(count))` sẽ hiện viên số đếm (`tabular-nums`).
 - Nếu truy vấn trong `navigation_badge` gặp lỗi `Err(..)`, Tinoleaf ghi lỗi qua `laravel::report` và bỏ qua viên số chứ không làm hỏng trang quản trị của người dùng.
 
+## Ẩn resource khỏi menu với `HIDDEN_IN_NAVIGATION` {#hidden-in-navigation}
+
+Đặt `const HIDDEN_IN_NAVIGATION: bool = true;` trên `Resource` cho các resource phụ (ví dụ nhãn, từ điển danh mục nhỏ) chỉ cần mở qua đường dẫn trực tiếp, tìm kiếm toàn panel hoặc làm đích cho quan hệ mà không làm chật thanh menu:
+
+{{snippet:tag-hidden-in-navigation}}
+
+- Resource ẩn không xuất hiện trong `navigation` của `_schema` (nếu một nhóm menu chỉ còn resource ẩn thì cả nhóm bị lược bỏ) và không gọi `navigation_badge`.
+- Mọi đường dẫn (`{path}/{slug}`, `_schema?page={slug}`, `_rows`, `_records`), kiểm quyền (`200` khi được phép, `403` khi không có quyền), tìm toàn panel và tra cứu quan hệ (`Select`, `MultiSelect`, `RelationManager`) vẫn hoạt động bình thường.
+
 :::cards
 - panels | Panel | Sắp xếp các nhóm điều hướng, thương hiệu và widget trên `Panel`.
 - reference/icons-and-colors | Biểu tượng, màu và khung | Tra cứu đủ 48 giá trị `Icon` cho resource và thẻ số liệu.

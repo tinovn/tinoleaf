@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Table } from "../../schema";
-import { readListState, setTrashed, toRowsParams, writeListState } from "./use-list-params";
+import {
+  defaultFilters,
+  hasMissingDefaultFilters,
+  readListState,
+  resetListFilters,
+  setTrashed,
+  toRowsParams,
+  writeListState,
+} from "./use-list-params";
 
 const table: Table = {
   columns: [
@@ -99,5 +107,67 @@ describe("writeListState", () => {
     expect(cleared.trashed).toBeUndefined();
     expect(writeListState(cleared, softTable).toString()).toBe("");
     expect(toRowsParams(cleared).trashed).toBeUndefined();
+  });
+});
+
+describe("filter defaults (SelectFilter.default and TernaryFilter.default)", () => {
+  const defaultedTable: Table = {
+    columns: [{ type: "text", name: "code", label: "Mã đơn", sortable: true, searchable: true }],
+    filters: [
+      {
+        type: "select",
+        name: "status",
+        label: "Trạng thái",
+        options: [
+          { value: "pending", label: "Chờ xác nhận" },
+          { value: "done", label: "Hoàn tất" },
+        ],
+        default: "pending",
+      },
+      {
+        type: "ternary",
+        name: "paid",
+        label: "Thanh toán",
+        default: false,
+      },
+      {
+        type: "select",
+        name: "channel",
+        label: "Kênh",
+        options: [{ value: "web", label: "Web" }],
+      },
+    ],
+  };
+
+  it("applies select and boolean-false ternary defaults when URL lacks filter[name]", () => {
+    const params = new URLSearchParams("");
+    expect(hasMissingDefaultFilters(params, defaultedTable)).toBe(true);
+    const state = readListState(params, defaultedTable);
+    expect(state.filters).toEqual({ status: "pending", paid: "false" });
+    expect(defaultFilters(defaultedTable)).toEqual({ status: "pending", paid: "false" });
+    expect(writeListState(state, defaultedTable).toString()).toBe("filter%5Bstatus%5D=pending&filter%5Bpaid%5D=false");
+  });
+
+  it("treats explicit empty filter[name]= as all and preserves it across reloads", () => {
+    const cleared = read("filter%5Bstatus%5D=&filter%5Bpaid%5D=false", defaultedTable);
+    expect(cleared.filters).toEqual({ paid: "false" });
+    expect(hasMissingDefaultFilters(new URLSearchParams("filter%5Bstatus%5D=&filter%5Bpaid%5D=false"), defaultedTable)).toBe(
+      false,
+    );
+    expect(writeListState(cleared, defaultedTable).toString()).toBe("filter%5Bstatus%5D=&filter%5Bpaid%5D=false");
+
+    const bothCleared = read("filter%5Bstatus%5D=&filter%5Bpaid%5D=", defaultedTable);
+    expect(bothCleared.filters).toEqual({});
+    expect(writeListState(bothCleared, defaultedTable).toString()).toBe("filter%5Bstatus%5D=&filter%5Bpaid%5D=");
+    expect(toRowsParams(bothCleared).filter).toEqual({});
+  });
+
+  it("keeps filters without default omitted from URL when empty and resets clear-all back to defaults", () => {
+    const edited = read("q=1048&page=3&filter%5Bstatus%5D=done&filter%5Bpaid%5D=&filter%5Bchannel%5D=web", defaultedTable);
+    const reset = resetListFilters(edited, defaultedTable);
+    expect(reset.q).toBe("");
+    expect(reset.page).toBe(1);
+    expect(reset.filters).toEqual({ status: "pending", paid: "false" });
+    expect(writeListState(reset, defaultedTable).toString()).toBe("filter%5Bstatus%5D=pending&filter%5Bpaid%5D=false");
   });
 });

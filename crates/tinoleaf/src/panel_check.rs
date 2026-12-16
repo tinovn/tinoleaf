@@ -5,20 +5,21 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use crate::action::{ActionCheckInfo, ActionSlot};
-use crate::column::Relation;
+use crate::column::{ColumnSpec, Relation};
 use crate::commands::{Lang, sensitive_fields};
 use crate::csv::{MAX_CSV_IMPORT_KB, MAX_CSV_ROWS};
 use crate::field::FieldSpec;
+use crate::filter::FilterSpec;
 use crate::form::FormSpec;
 use crate::panel::Panel;
 use crate::relation_manager::RelationCheckInfo;
 use crate::schema::{
-    BulkAction, ColumnKind, CustomAction, EntryKind, FieldKind, FieldSpan, RelationKind, RowAction,
-    Section as SchemaSection, SectionItem,
+    BulkAction, ColumnKind, ConditionOp, ConditionValue, CustomAction, EntryKind, FieldKind, FieldSpan, FilterKind,
+    RelationKind, RowAction, Section as SchemaSection, SectionItem,
 };
 use crate::table::TableSpec;
 use crate::upload_security::{MAX_KB, RASTER_IMAGES, refused_type, valid_directory};
-use crate::value::MAX_ARRAY_ITEMS;
+use crate::value::{MAX_ARRAY_ITEMS, MAX_JSON_BYTES};
 
 /// Why a panel cannot boot.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -244,6 +245,8 @@ impl<U: Send + Sync + 'static> Panel<U> {
                     ));
                 }
             }
+            check_column_limits(&format!("`{slug}` table"), &table.columns).or_else(fail)?;
+            check_filter_defaults(&format!("`{slug}` table"), &table.filters).or_else(fail)?;
             let relations = table
                 .columns
                 .iter()
@@ -288,6 +291,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             for relation in widget.0.columns().iter().filter_map(|column| column.relation.as_ref()) {
                 check_relation(&format!("widget {id}"), relation, &models).or_else(fail)?;
             }
+            check_column_limits(&format!("widget `{id}`"), widget.0.columns()).or_else(fail)?;
             widget.0.check().or_else(fail)?;
         }
         Ok(())
@@ -337,6 +341,7 @@ fn check_form(slug: &str, form: &FormSpec) -> Result<(), String> {
         }
         check_field(slug, field)?;
     }
+    check_disabled_when(slug, &form.fields)?;
     Ok(())
 }
 
@@ -520,7 +525,260 @@ fn check_field(slug: &str, field: &FieldSpec) -> Result<(), String> {
                 ));
             }
         }
+        FieldKind::Json { rows } => {
+            check_json_field(&format!("`{slug}` form"), field, *rows)?;
+        }
         _ => {}
+    }
+    Ok(())
+}
+
+fn check_column_limits(where_table: &str, columns: &[ColumnSpec]) -> Result<(), String> {
+    for column in columns {
+        if let ColumnKind::Text { limit: Some(limit), .. } = column.schema.kind
+            && !(1..=500).contains(&limit)
+        {
+            return Err(format!(
+                "{where_table}: text column `{}` limit({limit}) must be between 1 and 500.",
+                column.schema.name
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn check_filter_defaults(where_table: &str, filters: &[FilterSpec]) -> Result<(), String> {
+    for filter in filters {
+        if let FilterKind::Select {
+            options: Some(options),
+            default: Some(default),
+            ..
+        } = &filter.schema.kind
+            && !options.iter().any(|option| option.value == *default)
+        {
+            return Err(format!(
+                "{where_table}: select filter `{}` default `{default}` is not among its static options; pick one of \
+                 its declared options or remove `.default(..)`.",
+                filter.schema.name
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn check_json_field(where_form: &str, field: &FieldSpec, rows: Option<u8>) -> Result<(), String> {
+    let name = &field.schema.name;
+    if let Some(rows) = rows
+        && !(4..=30).contains(&rows)
+    {
+        return Err(format!(
+            "{where_form}: json field `{name}` rows({rows}) must be between 4 and 30."
+        ));
+    }
+    if let Some(serde_json::Value::String(raw)) = &field.schema.default {
+        if raw.len() > MAX_JSON_BYTES {
+            return Err(format!(
+                "{where_form}: json field `{name}` default exceeds {MAX_JSON_BYTES} bytes."
+            ));
+        }
+        if !raw.trim().is_empty() && serde_json::from_str::<serde_json::Value>(raw).is_err() {
+            return Err(format!(
+                "{where_form}: json field `{name}` default is not valid JSON; fix `.default(..)`."
+            ));
+        }
+    }
+    Ok(())
+}
+
+#[derive(Clone, Copy)]
+enum ExpectedConditionType {
+    Bool,
+    Number,
+    String,
+}
+
+impl ExpectedConditionType {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Bool => "boolean",
+            Self::Number => "number",
+            Self::String => "string",
+        }
+    }
+
+    fn matches(self, value: &ConditionValue) -> bool {
+        matches!(
+            (self, value),
+            (Self::Bool, ConditionValue::Bool(_))
+                | (Self::Number, ConditionValue::Number(_))
+                | (Self::String, ConditionValue::String(_))
+        )
+    }
+}
+
+fn condition_value_type(value: &ConditionValue) -> &'static str {
+    match value {
+        ConditionValue::Bool(_) => "boolean",
+        ConditionValue::Number(_) => "number",
+        ConditionValue::String(_) => "string",
+    }
+}
+
+fn field_kind_name(kind: &FieldKind) -> &'static str {
+    match kind {
+        FieldKind::Text { .. } => "text",
+        FieldKind::Textarea { .. } => "textarea",
+        FieldKind::Select { .. } => "select",
+        FieldKind::Toggle => "toggle",
+        FieldKind::Number { .. } => "number",
+        FieldKind::Money { .. } => "money",
+        FieldKind::Date => "date",
+        FieldKind::Datetime => "datetime",
+        FieldKind::MultiSelect { .. } => "multi_select",
+        FieldKind::CheckboxList { .. } => "checkbox_list",
+        FieldKind::Radio { .. } => "radio",
+        FieldKind::Tags { .. } => "tags",
+        FieldKind::FileUpload { .. } => "file_upload",
+        FieldKind::Json { .. } => "json",
+    }
+}
+
+fn condition_op_name(op: ConditionOp) -> &'static str {
+    match op {
+        ConditionOp::Eq => "eq",
+        ConditionOp::Neq => "neq",
+        ConditionOp::In => "in",
+        ConditionOp::NotIn => "not_in",
+        ConditionOp::Filled => "filled",
+        ConditionOp::Blank => "blank",
+    }
+}
+
+fn single_value_target_type(kind: &FieldKind) -> Option<ExpectedConditionType> {
+    match kind {
+        FieldKind::Toggle => Some(ExpectedConditionType::Bool),
+        FieldKind::Number { .. } | FieldKind::Money { .. } => Some(ExpectedConditionType::Number),
+        FieldKind::Text { .. }
+        | FieldKind::Textarea { .. }
+        | FieldKind::Select { .. }
+        | FieldKind::Radio { .. }
+        | FieldKind::Date
+        | FieldKind::Datetime => Some(ExpectedConditionType::String),
+        FieldKind::MultiSelect { .. }
+        | FieldKind::CheckboxList { .. }
+        | FieldKind::Tags { .. }
+        | FieldKind::FileUpload { .. }
+        | FieldKind::Json { .. } => None,
+    }
+}
+
+fn check_disabled_when(slug: &str, fields: &[FieldSpec]) -> Result<(), String> {
+    let by_name: HashMap<&str, &FieldSpec> = fields.iter().map(|field| (field.schema.name.as_str(), field)).collect();
+    for field in fields {
+        let Some(cond) = &field.schema.disabled_when else {
+            continue;
+        };
+        let name = field.schema.name.as_str();
+        if matches!(field.schema.kind, FieldKind::FileUpload { .. }) {
+            return Err(format!(
+                "`{slug}` form: field `{name}` is a `FileUpload`, which does not support `disabled_when` yet; remove \
+                 `.disabled_when(..)`."
+            ));
+        }
+        if field.join.is_some() {
+            return Err(format!(
+                "`{slug}` form: field `{name}` is a `belongs_to_many` `MultiSelect`, which does not support \
+                 `disabled_when` yet; remove `.disabled_when(..)`."
+            ));
+        }
+        if field.condition_non_finite {
+            return Err(format!(
+                "`{slug}` form: field `{name}` `disabled_when` contains a non-finite number; pass a finite integer or \
+                 float."
+            ));
+        }
+        if cond.field == name {
+            return Err(format!(
+                "`{slug}` form: field `{name}` `disabled_when` cannot target itself; point it at another field in the \
+                 form."
+            ));
+        }
+        let Some(target) = by_name.get(cond.field.as_str()).copied() else {
+            return Err(format!(
+                "`{slug}` form: field `{name}` `disabled_when` targets `{}`, which is not a field in this form. Add \
+                 `{}` to the form or fix the target column.",
+                cond.field, cond.field
+            ));
+        };
+        if target.schema.disabled_when.is_some() {
+            return Err(format!(
+                "`{slug}` form: field `{name}` `disabled_when` targets `{}`, which also has `disabled_when`; chaining \
+                 is not supported. Point both fields at an independent field.",
+                cond.field
+            ));
+        }
+        match cond.op {
+            ConditionOp::Filled | ConditionOp::Blank => {}
+            ConditionOp::Eq | ConditionOp::Neq | ConditionOp::In | ConditionOp::NotIn => {
+                let op = condition_op_name(cond.op);
+                let Some(expected) = single_value_target_type(&target.schema.kind) else {
+                    return Err(format!(
+                        "`{slug}` form: field `{name}` `disabled_when` cannot use `{op}` on `{}` (`{}`), which is not \
+                         a single-value field; use `When::filled` / `When::blank` or target a single-value field.",
+                        cond.field,
+                        field_kind_name(&target.schema.kind),
+                    ));
+                };
+                let values: Vec<&ConditionValue> = match cond.op {
+                    ConditionOp::Eq | ConditionOp::Neq => match &cond.value {
+                        Some(v) => vec![v],
+                        None => {
+                            return Err(format!(
+                                "`{slug}` form: field `{name}` `disabled_when` `{op}` needs a comparison value."
+                            ));
+                        }
+                    },
+                    ConditionOp::In | ConditionOp::NotIn => {
+                        if cond.values.is_empty() || cond.values.len() > 50 {
+                            return Err(format!(
+                                "`{slug}` form: field `{name}` `disabled_when` `{op}` needs 1 to 50 values (got {}).",
+                                cond.values.len()
+                            ));
+                        }
+                        cond.values.iter().collect()
+                    }
+                    ConditionOp::Filled | ConditionOp::Blank => unreachable!(),
+                };
+                for value in values {
+                    if !expected.matches(value) {
+                        return Err(format!(
+                            "`{slug}` form: field `{name}` `disabled_when` compares `{}` (`{}`) against a {}; pass a \
+                             {}.",
+                            cond.field,
+                            field_kind_name(&target.schema.kind),
+                            condition_value_type(value),
+                            expected.label(),
+                        ));
+                    }
+                    if let ConditionValue::String(s) = value {
+                        let static_option_found = match &target.schema.kind {
+                            FieldKind::Select {
+                                options: Some(options), ..
+                            } => Some(options.iter().any(|o| o.value == *s)),
+                            FieldKind::Radio { options, .. } => Some(options.iter().any(|o| o.value == *s)),
+                            _ => None,
+                        };
+                        if static_option_found == Some(false) {
+                            return Err(format!(
+                                "`{slug}` form: field `{name}` `disabled_when` compares `{}` against `{s}`, which is \
+                                 not among its static options; pick a declared option value.",
+                                cond.field
+                            ));
+                        }
+                    }
+                }
+            }
+        }
     }
     Ok(())
 }
@@ -623,12 +881,21 @@ fn check_relation_managers(
                 check_relation(&where_rel, col_rel, models)?;
             }
         }
+        check_column_limits(&format!("`{where_rel}` table"), &rel.table.columns)?;
         for filter in &rel.table.filters {
             if let Some(filter_rel) = &filter.relation {
                 check_relation(&where_rel, filter_rel, models)?;
             }
         }
+        check_filter_defaults(&format!("`{where_rel}` table"), &rel.table.filters)?;
         if let Some(form) = &rel.form {
+            if let Some(field) = form.fields.iter().find(|field| field.schema.disabled_when.is_some()) {
+                return Err(format!(
+                    "{where_rel}: field `{}` uses `disabled_when`, which is not supported in relation manager forms \
+                     yet; remove `.disabled_when(..)`.",
+                    field.schema.name
+                ));
+            }
             check_form(&where_rel, form)?;
             if let Some(field) = form.fields.iter().find(|field| field.upload.is_some()) {
                 return Err(format!(
@@ -721,6 +988,15 @@ fn check_actions(
                 return Err(format!(
                     "{where_label}: dialog field `{field_name}` is a `FileUpload`, which an action dialog does not take."
                 ));
+            }
+            if field.schema.disabled_when.is_some() {
+                return Err(format!(
+                    "{where_label}: dialog field `{field_name}` uses `disabled_when`, which is not supported in action \
+                     dialogs yet; remove `.disabled_when(..)`."
+                ));
+            }
+            if let FieldKind::Json { rows } = field.schema.kind {
+                check_json_field(&where_label, field, rows)?;
             }
             if !field_names.insert(field_name) {
                 return Err(format!("{where_label}: duplicate dialog field `{field_name}`."));

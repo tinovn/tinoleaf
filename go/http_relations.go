@@ -253,15 +253,25 @@ func (c *compiledResource[M, U]) storeChild(r *web.Request, p *Panel[U], user *U
 	if ok, err := c.canCreate(r, user); err != nil || !ok || c.def.Create == nil {
 		return web.Fail(forbiddenOr(err))
 	}
-	input := c.def.Create.newInput()
-	if err := validateChild(r, input, rel.foreignKey, fk); err != nil {
+	nr, body, err := prepareWrite[M](r, p.locale, rel.form.fields, nil)
+	if err != nil {
 		return web.Fail(err)
 	}
-	if err := c.checkChildRelations(r, p, user, rel); err != nil {
+	input := c.def.Create.newInput()
+	if err := validateChild(nr, input, rel.foreignKey, fk); err != nil {
+		return web.Fail(err)
+	}
+	if body == nil {
+		body, err = nr.JSON[map[string]jsontext.Value]()
+		if err != nil {
+			return web.Fail(err)
+		}
+	}
+	if err := p.checkFieldRelations(nr, user, rel.form.fields, body); err != nil {
 		return web.Fail(err)
 	}
 	var key string
-	err := db.Transaction(r, func(ctx context.Context) error {
+	err = db.Transaction(r, func(ctx context.Context) error {
 		record, err := c.def.Create.create(ctx, user, input)
 		if err != nil {
 			return err
@@ -292,11 +302,21 @@ func (c *compiledResource[M, U]) updateChild(r *web.Request, p *Panel[U], user *
 	if ok, err := allowed(r, user, c.def.CanUpdate(record)); err != nil || !ok || c.def.Update == nil {
 		return web.Fail(forbiddenOr(err))
 	}
-	input := c.def.Update.newInput()
-	if err := validateChild(r, input, rel.foreignKey, fk); err != nil {
+	nr, body, err := prepareWrite(r, p.locale, rel.form.fields, record)
+	if err != nil {
 		return web.Fail(err)
 	}
-	if err := c.checkChildRelations(r, p, user, rel); err != nil {
+	input := c.def.Update.newInput()
+	if err := validateChild(nr, input, rel.foreignKey, fk); err != nil {
+		return web.Fail(err)
+	}
+	if body == nil {
+		body, err = nr.JSON[map[string]jsontext.Value]()
+		if err != nil {
+			return web.Fail(err)
+		}
+	}
+	if err := p.checkFieldRelations(nr, user, rel.form.fields, body); err != nil {
 		return web.Fail(err)
 	}
 	var key string
@@ -314,16 +334,6 @@ func (c *compiledResource[M, U]) updateChild(r *web.Request, p *Panel[U], user *
 		return web.Fail(err)
 	}
 	return web.JSON(schema.Saved{Key: key})
-}
-
-// checkChildRelations checks the relationship fields of the relation's form, as checkRelations does for
-// the resource's own form.
-func (c *compiledResource[M, U]) checkChildRelations(r *web.Request, p *Panel[U], user *U, rel *compiledRelationManager) error {
-	body, err := r.JSON[map[string]jsontext.Value]()
-	if err != nil {
-		return err
-	}
-	return p.checkFieldRelations(r, user, rel.form.fields, body)
 }
 
 // attachOptions answers GET _attach-options: up to 50 records the user may list, outside the trash and

@@ -51,6 +51,7 @@ type TextColumn struct {
 	columnBase
 	mono     bool
 	copyable bool
+	limit    int
 }
 
 // NewTextColumn returns a text column for field, a pointer into the model prototype such as &p.Name.
@@ -71,6 +72,7 @@ func NewTextColumn[T any](field *T) *TextColumn {
 			Description: desc,
 			Mono:        c.mono,
 			Copyable:    c.copyable,
+			Limit:       c.limit,
 		}
 	}
 	return c
@@ -116,6 +118,15 @@ func (c *TextColumn) Mono() *TextColumn {
 // Copyable adds a copy button beside the cell value.
 func (c *TextColumn) Copyable() *TextColumn {
 	c.copyable = true
+	return c
+}
+
+// Limit shows at most chars characters (1..=500) in the table cell followed by an ellipsis; hovering or
+// focusing shows the full text. Row data (_rows, table widgets and CSV exports) still sends the full text.
+func (c *TextColumn) Limit(chars int) *TextColumn {
+	c.limit = chars
+	c.def.limit = chars
+	c.def.hasLimit = true
 	return c
 }
 

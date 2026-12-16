@@ -54,6 +54,25 @@ pub fn latest_orders() -> TableWidget<OrderResource> {
         .column(DateColumn::make(Order::placed_at).label("Lúc đặt"))
 }
 
+// docs:start pending-orders-widget
+/// Năm đơn đang chờ xử lý mới nhất: thu hẹp thêm sau `OrderResource::query(user)`.
+pub fn pending_orders() -> TableWidget<OrderResource> {
+    TableWidget::<OrderResource>::latest("don-cho-xac-nhan", 5)
+        .title("Đơn chờ xử lý")
+        .span(WidgetSpan::Full)
+        .query(|query, _user| query.filter(Order::status.eq(OrderStatus::New)))
+        .column(TextColumn::make(Order::code).label("Đơn").mono())
+        .column(
+            TextColumn::make(Order::customer_id)
+                .label("Khách")
+                .relationship(Customer::name),
+        )
+        .column(TextColumn::make(Order::note).label("Ghi chú").limit(40))
+        .column(MoneyColumn::make(Order::total).label("Tổng"))
+        .column(DateColumn::make(Order::placed_at).label("Lúc đặt"))
+}
+// docs:end
+
 /// The numbers count orders, customers and products: only for someone who may list all three.
 fn sees_every_number(user: &User) -> bool {
     OrderResource::can_view_any(user) && CustomerResource::can_view_any(user) && ProductResource::can_view_any(user)

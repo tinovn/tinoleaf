@@ -322,6 +322,9 @@ export const vi = {
   imageEntryPrevious: "Ảnh trước",
   imageEntryNext: "Ảnh sau",
   imageEntryCounter: (index: number, total: number) => `Ảnh ${index} / ${total}`,
+  // Trường JSON
+  jsonInvalid: (line: number, column: number) => `Nội dung JSON không hợp lệ ở dòng ${line}, cột ${column}.`,
+  jsonFormat: "Định dạng lại",
 };
 
 export type Text = typeof vi;

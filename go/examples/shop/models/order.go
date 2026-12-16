@@ -27,6 +27,7 @@ type Order struct {
 	// Total is stored in whole dong, with no fractional part.
 	Total     int64       `json:"total"`
 	Status    OrderStatus `json:"status" db:",default"`
+	Note      *string     `json:"note"`
 	PlacedAt  time.Time   `json:"placed_at"`
 	CreatedAt time.Time   `json:"created_at"`
 	UpdatedAt time.Time   `json:"updated_at"`

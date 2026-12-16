@@ -10,6 +10,7 @@ import { isApiError, type ApiError } from "../api/errors";
 import { useText } from "../i18n";
 import type { Field, FieldValue, Locale, RecordData, RecordInput } from "../schema";
 import { checkField, isBlank } from "./client-rules";
+import { isFieldDisabled } from "./field-condition";
 import { mapErrors } from "./map-errors";
 
 export type Values = Record<string, FieldValue>;
@@ -56,7 +57,7 @@ export function initialValues(fields: readonly Field[], record?: RecordData): Va
 export function payloadOf(fields: readonly Field[], values: Values, loaded?: Values): RecordInput {
   const input: RecordInput = {};
   for (const f of fields) {
-    if (f.disabled) continue;
+    if (isFieldDisabled(f, values)) continue;
     const empty: FieldValue = isArrayField(f) ? [] : null;
     const value = values[f.name] ?? empty;
     if (loaded && equalFieldValue(value, loaded[f.name] ?? empty)) continue;
@@ -79,6 +80,7 @@ export interface FormState {
   setValue: (name: string, value: FieldValue) => void;
   blur: (name: string) => void;
   errorOf: (name: string) => string | undefined;
+  isDisabled: (name: string) => boolean;
   banner: FormBanner | null;
   submitting: boolean;
   dirty: boolean;
@@ -104,14 +106,21 @@ export function useFormState(
   // A second click before React re-renders must not send twice.
   const inFlight = useRef(false);
 
+  const disabledFields = useMemo(
+    () => new Set(fields.filter((f) => isFieldDisabled(f, values)).map((f) => f.name)),
+    [fields, values],
+  );
+
+  const isDisabled = useCallback((name: string) => disabledFields.has(name), [disabledFields]);
+
   const clientErrors = useMemo(() => {
     const errors: Record<string, string> = {};
     for (const f of fields) {
-      const error = checkField(f, values[f.name], t, locale);
+      const error = checkField(f, values[f.name], t, locale, disabledFields.has(f.name));
       if (error) errors[f.name] = error;
     }
     return errors;
-  }, [fields, values, t, locale]);
+  }, [fields, values, t, locale, disabledFields]);
 
   const setValue = useCallback((name: string, value: FieldValue) => {
     setValues((v) => ({ ...v, [name]: value }));
@@ -141,7 +150,15 @@ export function useFormState(
     setBanner(null);
     try {
       const result = await send(payloadOf(fields, values, editing ? baseline : undefined));
-      setBaseline(values);
+      setBaseline((prev) => {
+        const next = { ...prev };
+        for (const f of fields) {
+          if (!disabledFields.has(f.name)) {
+            next[f.name] = values[f.name] ?? (isArrayField(f) ? [] : null);
+          }
+        }
+        return next;
+      });
       setServerErrors({});
       setShown(new Set());
       return result;
@@ -150,7 +167,7 @@ export function useFormState(
         const { byField, other } = mapErrors(err.fieldErrors, fields.map((f) => f.name));
         setServerErrors(byField);
         setBanner({ kind: "invalid", other });
-        const first = fields.find((f) => byField[f.name]);
+        const first = fields.find((f) => byField[f.name] && !disabledFields.has(f.name));
         if (first) focusField(first.name);
       } else if (isApiError(err, "user-changed")) {
         // The session guard is reloading the page.
@@ -166,6 +183,7 @@ export function useFormState(
   };
 
   const dirty = fields.some((f) => {
+    if (disabledFields.has(f.name)) return false;
     const empty: FieldValue = isArrayField(f) ? [] : null;
     return !equalFieldValue(values[f.name] ?? empty, baseline[f.name] ?? empty);
   });
@@ -176,5 +194,5 @@ export function useFormState(
     setBanner(null);
   };
 
-  return { values, setValue, blur, errorOf, banner, submitting, dirty, reset, submit };
+  return { values, setValue, blur, errorOf, isDisabled, banner, submitting, dirty, reset, submit };
 }

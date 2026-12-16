@@ -5,6 +5,7 @@ import { DateField } from "./date-field";
 import { DatetimeField } from "./datetime-field";
 import type { FieldContext, FieldIds } from "./field-props";
 import { FileUploadField } from "./file-upload-field";
+import { JsonField } from "./json-field";
 import { MoneyField } from "./money-field";
 import { MultiSelectField, MultiSelectRelationshipField } from "./multi-select-field";
 import { NumberField } from "./number-field";
@@ -24,6 +25,7 @@ export interface FieldNodeProps {
   onChange: (value: FieldValue) => void;
   onBlur: () => void;
   error?: string;
+  disabled?: boolean;
   ids: FieldIds;
   ctx: FieldContext;
 }
@@ -31,40 +33,44 @@ export interface FieldNodeProps {
 const asScalar = (value: FieldValue): Scalar => (Array.isArray(value) ? null : value);
 const asStringList = (value: FieldValue): string[] => (Array.isArray(value) ? value : []);
 
-export function FieldNode({ field, value, onChange, onBlur, error, ids, ctx }: FieldNodeProps) {
+export function FieldNode({ field, value, onChange, onBlur, error, disabled, ids, ctx }: FieldNodeProps) {
+  const resolved: Field =
+    disabled === undefined || disabled === Boolean(field.disabled) ? field : ({ ...field, disabled } as Field);
   const scalar = { value: asScalar(value), onChange: (next: Scalar) => onChange(next), onBlur, error, ids, ctx };
   const list = { value: asStringList(value), onChange: (next: string[]) => onChange(next), onBlur, error, ids, ctx };
 
-  switch (field.type) {
+  switch (resolved.type) {
     case "text":
-      return <TextField field={field} {...scalar} />;
+      return <TextField field={resolved} {...scalar} />;
     case "textarea":
-      return <TextareaField field={field} {...scalar} />;
+      return <TextareaField field={resolved} {...scalar} />;
     case "select":
-      return field.options ? <SelectField field={field} {...scalar} /> : <RelationshipField field={field} {...scalar} />;
+      return resolved.options ? <SelectField field={resolved} {...scalar} /> : <RelationshipField field={resolved} {...scalar} />;
     case "toggle":
-      return <ToggleField field={field} {...scalar} />;
+      return <ToggleField field={resolved} {...scalar} />;
     case "number":
-      return <NumberField field={field} {...scalar} />;
+      return <NumberField field={resolved} {...scalar} />;
     case "money":
-      return <MoneyField field={field} {...scalar} />;
+      return <MoneyField field={resolved} {...scalar} />;
     case "date":
-      return <DateField field={field} {...scalar} />;
+      return <DateField field={resolved} {...scalar} />;
     case "datetime":
-      return <DatetimeField field={field} {...scalar} />;
+      return <DatetimeField field={resolved} {...scalar} />;
     case "multi_select":
-      return field.options ? (
-        <MultiSelectField field={field} {...list} />
+      return resolved.options ? (
+        <MultiSelectField field={resolved} {...list} />
       ) : (
-        <MultiSelectRelationshipField field={field} {...list} />
+        <MultiSelectRelationshipField field={resolved} {...list} />
       );
     case "checkbox_list":
-      return <CheckboxListField field={field} {...list} />;
+      return <CheckboxListField field={resolved} {...list} />;
     case "radio":
-      return <RadioField field={field} {...scalar} />;
+      return <RadioField field={resolved} {...scalar} />;
     case "tags":
-      return <TagsField field={field} {...list} />;
+      return <TagsField field={resolved} {...list} />;
     case "file_upload":
-      return <FileUploadField field={field} value={value} onChange={onChange} onBlur={onBlur} error={error} ids={ids} ctx={ctx} />;
+      return <FileUploadField field={resolved} value={value} onChange={onChange} onBlur={onBlur} error={error} ids={ids} ctx={ctx} />;
+    case "json":
+      return <JsonField field={resolved} {...scalar} />;
   }
 }

@@ -2,7 +2,9 @@
 //! fails `cargo build`. `TextInput` is the pattern the other field builders follow.
 
 mod checkbox_list;
+mod condition;
 mod date;
+mod json;
 mod money;
 mod multi_select;
 mod number;
@@ -14,7 +16,11 @@ mod toggle;
 mod upload;
 
 pub use checkbox_list::CheckboxList;
+pub(crate) use condition::evaluate_condition;
+pub use condition::{IntoConditionValue, When};
 pub use date::{DatePicker, DateTimePicker};
+pub use json::JsonInput;
+pub(crate) use json::{format_json_for_read, parse_json_input};
 pub use money::MoneyInput;
 pub use multi_select::MultiSelect;
 pub use number::NumberInput;
@@ -34,8 +40,8 @@ use serde_json::Value;
 use crate::column::Relation;
 use crate::join::Join;
 use crate::label::default_label;
-use crate::schema::{self, FieldKind, FieldSpan, TextInputType};
-use crate::value::TextValue;
+use crate::schema::{self, FieldCondition, FieldKind, FieldSpan, TextInputType};
+use crate::value::{JsonStorage, TextValue};
 
 /// Marker model type for fields that are not bound to a model column, such as fields inside a custom action dialog.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,6 +58,10 @@ pub(crate) struct FieldSpec {
     pub(crate) join: Option<Join>,
     /// Where a `FileUpload` field keeps its files.
     pub(crate) upload: Option<UploadSpec>,
+    /// True when `disabled_when` was given a non-finite floating-point value (rejected at boot).
+    pub(crate) condition_non_finite: bool,
+    /// Storage representation of a `JsonInput` column (`Value` vs serialized `Text`).
+    pub(crate) json_storage: Option<JsonStorage>,
 }
 
 /// A field of a form of model `M`, as [`Section::field`](crate::Section::field) takes it. Every field
@@ -93,6 +103,8 @@ pub(crate) struct FieldBase {
     pub(crate) label: Option<String>,
     pub(crate) required: bool,
     pub(crate) disabled: bool,
+    pub(crate) disabled_when: Option<Box<FieldCondition>>,
+    pub(crate) condition_non_finite: bool,
     pub(crate) hint: Option<String>,
     pub(crate) placeholder: Option<String>,
     pub(crate) span: Option<FieldSpan>,
@@ -106,6 +118,8 @@ impl FieldBase {
             label: None,
             required: false,
             disabled: false,
+            disabled_when: None,
+            condition_non_finite: false,
             hint: None,
             placeholder: None,
             span: None,
@@ -120,6 +134,7 @@ impl FieldBase {
                 label: self.label.unwrap_or_else(|| default_label(self.column)),
                 required: self.required,
                 disabled: self.disabled,
+                disabled_when: self.disabled_when,
                 hint: self.hint,
                 placeholder: self.placeholder,
                 span: self.span,
@@ -129,6 +144,8 @@ impl FieldBase {
             relation,
             join: None,
             upload: None,
+            condition_non_finite: self.condition_non_finite,
+            json_storage: None,
         }
     }
 }
@@ -156,6 +173,15 @@ macro_rules! field_options {
             #[must_use]
             pub fn disabled(mut self) -> Self {
                 self.base.disabled = true;
+                self
+            }
+
+            /// Locks this field when `condition` holds on another field of the same form.
+            /// On save, values submitted for a locked field are ignored by the server.
+            #[must_use]
+            pub fn disabled_when(mut self, condition: $crate::field::When<M>) -> Self {
+                self.base.disabled_when = Some(Box::new(condition.condition));
+                self.base.condition_non_finite = condition.non_finite;
                 self
             }
 
