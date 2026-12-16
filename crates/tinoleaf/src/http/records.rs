@@ -222,7 +222,7 @@ pub(crate) async fn titles<R: Resource>(
     Ok(titles)
 }
 
-/// Applies `disabled_when` locking and `JsonInput` validation/normalization before `request.validate()`.
+/// Applies `disabled` / `disabled_when` locking and `JsonInput` validation/normalization before `request.validate()`.
 ///
 /// Builds the merged state from `held` (on update) or each field's `default` (on create), overlaid with
 /// submitted values of fields that are not statically `disabled`. Any field whose `disabled_when` is true
@@ -241,6 +241,14 @@ pub(crate) fn prepare_write(
     let mut body: Map<String, Value> = request.json()?;
     let mut removed: Vec<String> = Vec::new();
     let mut replaced: Map<String, Value> = Map::new();
+
+    // A statically disabled field is never written from the request: the renderer does not send it, and a value a
+    // client sends anyway is ignored, as for a field that `disabled_when` locks.
+    for field in fields {
+        if field.schema.disabled && body.remove(&field.schema.name).is_some() {
+            removed.push(field.schema.name.clone());
+        }
+    }
 
     if fields.iter().any(|field| field.schema.disabled_when.is_some()) {
         let state = merged_form_state(fields, &body, held);

@@ -714,6 +714,25 @@ async fn disabled_when_ignores_locked_fields_on_create_and_update_and_checks_per
     .assert_ok();
     let with_specs = V17Item::query().find(sale_id).await.unwrap().unwrap();
     assert_eq!(with_specs.specs, Some(json!({"kept": true})));
+    // The statically disabled field itself is not written either.
+    assert!(!with_specs.locked_flag);
+
+    // Nor on create: the value a client sends for a disabled field is dropped.
+    let created = post_json(
+        &app,
+        &admin,
+        "/v17/_records/v17-items",
+        &json!({
+            "name": "Bánh khoá cứng",
+            "locked_flag": true,
+            "required_json": "{}"
+        }),
+    )
+    .await;
+    created.assert_status(201);
+    let created_id: i64 = created.json()["key"].as_str().unwrap().parse().unwrap();
+    let created = V17Item::query().find(created_id).await.unwrap().unwrap();
+    assert!(!created.locked_flag);
 }
 
 // ---------------------------------------------------------------------------

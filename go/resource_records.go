@@ -371,7 +371,8 @@ func (c *compiledResource[M, U]) inScope(ctx context.Context, user *U, record *M
 func prepareWrite[M any](r *web.Request, locale Locale, fields []compiledField, held *M) (*web.Request, map[string]jsontext.Value, error) {
 	hasDisabledWhen := slices.ContainsFunc(fields, func(f compiledField) bool { return f.disabledWhen != nil })
 	hasJSON := slices.ContainsFunc(fields, func(f compiledField) bool { return f.jsonField })
-	if !hasDisabledWhen && !hasJSON {
+	hasDisabled := slices.ContainsFunc(fields, func(f compiledField) bool { return f.disabled })
+	if !hasDisabledWhen && !hasJSON && !hasDisabled {
 		return r, nil, nil
 	}
 	body, err := r.JSON[map[string]jsontext.Value]()
@@ -382,6 +383,15 @@ func prepareWrite[M any](r *web.Request, locale Locale, fields []compiledField, 
 		body = map[string]jsontext.Value{}
 	}
 	modified := false
+
+	// A disabled field is never written from the request: the renderer does not send it, and a value a client
+	// sends anyway is ignored, as for a field that DisabledWhen locks.
+	for _, f := range fields {
+		if _, exists := body[f.name]; f.disabled && exists {
+			delete(body, f.name)
+			modified = true
+		}
+	}
 
 	if hasDisabledWhen {
 		state := make(map[string]jsontext.Value, len(fields))

@@ -418,6 +418,24 @@ func TestV17DisabledWhenIgnoresStaticallyDisabledTargetAnd403Before422(t *testin
 	if got.SalePrice == nil || *got.SalePrice != 77000 {
 		t.Fatalf("statically disabled target was allowed to unlock sale_price: %v", got.SalePrice)
 	}
+	// The statically disabled field itself is not written either, on update or on create.
+	if got.OnSale {
+		t.Fatal("a value sent for the statically disabled on_sale was written on update")
+	}
+	created := a.PostJSON("/admin/_records/v17-items", map[string]any{"title": "Khoá tĩnh mới", "on_sale": true}).
+		AssertStatus(201)
+	var saved tinoschema.Saved
+	if err := jsonUnmarshal(created.Body, &saved); err != nil {
+		t.Fatal(err)
+	}
+	newID, _ := strconv.ParseInt(saved.Key, 10, 64)
+	fresh, err := model.Query[V17Item]().Find(c.Context(), newID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fresh.OnSale {
+		t.Fatal("a value sent for the statically disabled on_sale was written on create")
+	}
 
 	// 403 before 422: user without write permission gets 403 even with invalid JSON & missing required title.
 	viewer := makeUser(t, c, "viewer@example.vn", true, false)

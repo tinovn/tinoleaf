@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `_records` create and update ignore a value sent for a field marked `disabled`, in Rust and Go, as they do for a field that `disabled_when` locks. The renderer never sends disabled fields; before, a client that sent one anyway had it written.
 - CI runs the Rust and Go suites (library and Shop example) on PostgreSQL 18 and MySQL 8.4 on every pull request (`.github/workflows/ci-db.yml`), beside the SQLite runs; each job starts its own throwaway servers on loopback (`scripts/ci-services.sh`) and deletes them at the end.
 - The roadmap lists the 0.3 platform ideas (multi-tenancy, real-time collaboration, plugins, public API generation, AI assistant) as under consideration with no date.
 
