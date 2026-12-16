@@ -1,5 +1,6 @@
 // Schema field → its component. A `select` or `multi_select` without static options is a relationship (`_options`).
 import type { Field, FieldValue, Scalar } from "../../schema";
+import { asRepeaterItems } from "../../form/repeater-utils";
 import { CheckboxListField } from "./checkbox-list-field";
 import { DateField } from "./date-field";
 import { DatetimeField } from "./datetime-field";
@@ -11,6 +12,7 @@ import { MultiSelectField, MultiSelectRelationshipField } from "./multi-select-f
 import { NumberField } from "./number-field";
 import { RadioField } from "./radio-field";
 import { RelationshipField } from "./relationship-field";
+import { RepeaterField } from "./repeater-field";
 import { SelectField } from "./select-field";
 import { TagsField } from "./tags-field";
 import { TextField } from "./text-field";
@@ -74,6 +76,16 @@ export function FieldNode({ field, value, onChange, onBlur, error, disabled, ids
     case "json":
       return <JsonField field={resolved} {...scalar} />;
     case "repeater":
-      return null;
+      return (
+        <RepeaterField
+          field={resolved}
+          value={asRepeaterItems(value)}
+          onChange={(next) => onChange(next)}
+          onBlur={onBlur}
+          error={error}
+          ids={ids}
+          ctx={ctx}
+        />
+      );
   }
 }
