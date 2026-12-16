@@ -30,6 +30,9 @@ pub enum ColumnKind {
         mono: bool,
         #[serde(default, skip_serializing_if = "is_false")]
         copyable: bool,
+        /// Show at most this many characters, then an ellipsis; full text on hover and keyboard focus.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        limit: Option<u16>,
     },
     Number {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -101,12 +104,18 @@ pub enum FilterKind {
         searchable: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         display: Option<FilterDisplay>,
+        /// Applied when the page URL has no `filter[name]`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        default: Option<String>,
     },
     Ternary {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         true_label: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         false_label: Option<String>,
+        /// Applied when the page URL has no `filter[name]`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        default: Option<bool>,
     },
 }
 

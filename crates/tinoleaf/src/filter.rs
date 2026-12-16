@@ -146,6 +146,7 @@ impl<M> From<SelectFilter<M>> for TableFilter<M> {
             options: filter.options,
             searchable: filter.searchable,
             display: filter.display,
+            default: None,
         };
         TableFilter::new(FilterSpec::new(
             filter.column,
@@ -206,6 +207,7 @@ impl<M> From<TernaryFilter<M>> for TableFilter<M> {
         let kind = FilterKind::Ternary {
             true_label: filter.true_label,
             false_label: filter.false_label,
+            default: None,
         };
         TableFilter::new(FilterSpec::new(filter.column, filter.label, kind, None, equals::<bool>))
     }

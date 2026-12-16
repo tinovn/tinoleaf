@@ -212,6 +212,7 @@ impl<M> From<TextColumn<M>> for TableColumn<M> {
             description: column.description.map(str::to_owned),
             mono: column.mono,
             copyable: column.copyable,
+            limit: None,
         };
         TableColumn::new(column.base.spec(name, kind, column.relation))
     }

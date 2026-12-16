@@ -120,6 +120,7 @@ impl FieldBase {
                 label: self.label.unwrap_or_else(|| default_label(self.column)),
                 required: self.required,
                 disabled: self.disabled,
+                disabled_when: None,
                 hint: self.hint,
                 placeholder: self.placeholder,
                 span: self.span,

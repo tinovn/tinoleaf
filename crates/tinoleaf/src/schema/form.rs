@@ -138,6 +138,38 @@ impl<'de> Deserialize<'de> for SectionItem {
     }
 }
 
+/// Operator of a [`FieldCondition`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConditionOp {
+    Eq,
+    Neq,
+    In,
+    NotIn,
+    Filled,
+    Blank,
+}
+
+/// Non-null scalar value compared by a [`FieldCondition`]: a JSON string, number, or boolean.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ConditionValue {
+    String(String),
+    Number(Number),
+    Bool(bool),
+}
+
+/// Condition that locks a form field when the target field's JSON value satisfies `op`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FieldCondition {
+    pub field: String,
+    pub op: ConditionOp,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<ConditionValue>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub values: Vec<ConditionValue>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Field {
     pub name: String,
@@ -146,6 +178,8 @@ pub struct Field {
     pub required: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     pub disabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub disabled_when: Option<Box<FieldCondition>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hint: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -311,6 +345,12 @@ pub enum FieldKind {
         max_files: Option<u8>,
         max_kb: u32,
         accept: Vec<String>,
+    },
+    /// Monospace JSON text input exchanging JSON text strings.
+    Json {
+        /// Visible text rows (`4..=30`). `None` = 8.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rows: Option<u8>,
     },
 }
 
