@@ -27,7 +27,7 @@ var reservedActionNames = []string{
 // check compiles the panel's resources and checks what types cannot, once, when the app boots: Access is
 // set, the path and slugs are valid and unique, each model has one resource, every relationship points to a
 // model with a resource in this panel, page sizes and form columns are allowed, relationship columns are
-// neither sortable nor searchable and searchable columns have plain names (0.1.0). A mistake stops the app
+// neither sortable nor searchable and searchable columns have plain names. A mistake stops the app
 // with a message saying how to fix it, instead of failing on a request later.
 func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 	fail := func(format string, args ...any) error {
@@ -106,9 +106,9 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 			return nil, fail("the slug `profile` is the profile page's; give the resource another slug.")
 		}
 		slugModels[slug] = r.modelType()
-		// Related titles and choices are found by model, so a model has one resource (0.1.0).
+		// Related titles and choices are found by model, so a model has one resource in a panel.
 		if models[r.modelType()] {
-			return nil, fail("two resources use the model `%s`; 0.1.0 has one resource per model.", r.modelType())
+			return nil, fail("two resources use the model `%s`; a model has one resource in a panel.", r.modelType())
 		}
 		models[r.modelType()] = true
 	}
@@ -168,7 +168,7 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 				return nil, fail("`%s` table: the searchable column `%s` must have a plain name (letters, digits, `_`).", m.slug, c.source.Name)
 			}
 			if c.relation != nil && (c.sortable || c.searchable) {
-				return nil, fail("`%s` table: the relationship column `%s` cannot be sortable or searchable in 0.1.0.", m.slug, c.name)
+				return nil, fail("`%s` table: the relationship column `%s` cannot be sortable or searchable.", m.slug, c.name)
 			}
 			relations = append(relations, c.relation)
 		}
@@ -453,7 +453,7 @@ func checkRelationManagers(m *resourceMeta, slugModels map[string]reflect.Type, 
 				return fmt.Errorf("`%s` table: the searchable column `%s` must have a plain name (letters, digits, `_`).", whereRel, c.source.Name)
 			}
 			if c.relation != nil && (c.sortable || c.searchable) {
-				return fmt.Errorf("`%s` table: the relationship column `%s` cannot be sortable or searchable in 0.1.0.", whereRel, c.name)
+				return fmt.Errorf("`%s` table: the relationship column `%s` cannot be sortable or searchable.", whereRel, c.name)
 			}
 			if c.relation != nil && !models[c.relation.target.Type] {
 				return fmt.Errorf("`%s` uses a relationship to `%s`, but the panel has no resource for `%s`. Add one with .Resource(..): its Query and policies decide which records the relationship may show.",

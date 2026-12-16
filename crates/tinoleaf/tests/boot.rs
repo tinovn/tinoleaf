@@ -298,9 +298,10 @@ fn two_resources_for_one_model_do_not_boot() {
     let error = panel()
         .resource::<HiddenProducts>()
         .check()
-        .expect_err("one resource per model");
+        .expect_err("a model has one resource in a panel");
+    let message = error.to_string();
     assert!(
-        error.to_string().contains("two resources use the model `Product`"),
+        message.contains("two resources use the model `Product`; a model has one resource in a panel."),
         "{error}"
     );
 }
