@@ -296,14 +296,18 @@ export function useFormState(
       }
       if (matched === 0) return false;
       const snapshot = cloneValues(valuesRef.current, true);
-      const nextValues = { ...valuesRef.current, ...updates };
+      const merged = { ...valuesRef.current, ...updates };
+      const { values: withCleared, cleared } = clearDependentFields(fields, valuesRef.current, merged);
+      // Preserve any dependent value explicitly provided by `fill_form`, while clearing stale ones omitted from it.
+      const nextValues = { ...withCleared, ...updates };
+      const droppedByDep = cleared.filter((name) => !(name in updates));
       undoRef.current = snapshot;
       valuesRef.current = nextValues;
       setUndoSnapshot(snapshot);
       setValues(nextValues);
       setServerErrors((prev) => {
         const next = { ...prev };
-        for (const name of Object.keys(updates)) {
+        for (const name of [...Object.keys(updates), ...droppedByDep]) {
           delete next[name];
           const prefix = `${name}.`;
           for (const k of Object.keys(next)) {

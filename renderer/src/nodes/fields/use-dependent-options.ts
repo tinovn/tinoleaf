@@ -2,7 +2,7 @@
 // (`options_from_server`). Calls `POST {path}/_options/{resource}/{field_path}` on first open, on debounced
 // search (250 ms), whenever a `depends_on` sibling changes, or on mount when a saved edit value needs its label.
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { queryKeys, useApi } from "../../api/queries";
 import type { Choice, FieldValue, OptionsRequest } from "../../schema";
 import type { FieldContext } from "./field-props";
@@ -47,8 +47,6 @@ export interface UseDependentOptionsArgs {
   ctx: FieldContext;
   /** True when the current saved value has no known label yet and should fetch once to resolve it. */
   hasUnresolvedValue: boolean;
-  /** Fallback called after a `depends_on` change when a standalone harness has not cleared the value yet. */
-  onDependenciesChanged: () => void;
 }
 
 export interface DependentOptionsState {
@@ -65,7 +63,6 @@ export function useDependentOptions({
   dependsOn,
   ctx,
   hasUnresolvedValue,
-  onDependenciesChanged,
 }: UseDependentOptionsArgs): DependentOptionsState {
   const api = useApi();
   const [open, setOpenState] = useState(false);
@@ -87,16 +84,6 @@ export function useDependentOptions({
     setDepFetchKey(depsSignature);
     setResetRevision((n) => n + 1);
   }
-
-  const onDepsChangedRef = useRef(onDependenciesChanged);
-  useEffect(() => {
-    onDepsChangedRef.current = onDependenciesChanged;
-  }, [onDependenciesChanged]);
-
-  useEffect(() => {
-    if (resetRevision === 0) return;
-    onDepsChangedRef.current();
-  }, [resetRevision]);
 
   const setOpen = useCallback((next: boolean) => {
     setOpenState(next);

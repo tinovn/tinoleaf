@@ -592,4 +592,79 @@ describe("dependent options (options_from_server)", () => {
     await user.click(shipperInput);
     expect(await screen.findByRole("option", { name: "Chú Hải (ngoại thành)" })).toBeTruthy();
   });
+
+  it("restores saved dependent values cleanly on Cancel and keeps resolved MultiSelect pill labels while searching", async () => {
+    const user = userEvent.setup();
+    const page = mainFormPage("vi");
+    const record: RecordData = {
+      key: "42",
+      data: {
+        region: "north",
+        city: "hn",
+        wards: ["ba_dinh"],
+      },
+      can: { update: true, delete: false },
+    };
+
+    renderPanel("/admin/products/42/edit", [
+      (req) => {
+        if (req.url.pathname === "/admin/_schema") return json(page);
+        if (req.method === "GET" && req.url.pathname === "/admin/_records/products/42") return json(record);
+        if (req.method === "POST" && req.url.pathname === "/admin/_options/products/city") {
+          const body = req.body as OptionsRequest;
+          return json({
+            data:
+              body.form.region === "south"
+                ? [{ value: "hcm", label: "Thành phố Hồ Chí Minh" }]
+                : [{ value: "hn", label: "Hà Nội" }],
+          } satisfies Options);
+        }
+        if (req.method === "POST" && req.url.pathname === "/admin/_options/products/wards") {
+          const body = req.body as OptionsRequest;
+          if (body.q) {
+            return json({ data: [{ value: "hoan_kiem", label: "Hoàn Kiếm" }] } satisfies Options);
+          }
+          return json({
+            data:
+              body.form.region === "south"
+                ? [{ value: "q1", label: "Quận 1" }]
+                : [
+                    { value: "ba_dinh", label: "Ba Đình" },
+                    { value: "hoan_kiem", label: "Hoàn Kiếm" },
+                  ],
+          } satisfies Options);
+        }
+        return undefined;
+      },
+    ]);
+
+    const cityInput = (await screen.findByRole("combobox", { name: "Thành phố" })) as HTMLInputElement;
+    const wardsInput = screen.getByRole("combobox", { name: "Phường xã" }) as HTMLInputElement;
+    await waitFor(() => expect(cityInput.value).toBe("Hà Nội"));
+    expect(await screen.findByText("Ba Đình")).toBeTruthy();
+
+    // Searching a query that excludes `ba_dinh` keeps the selected pill's resolved label.
+    await user.click(wardsInput);
+    fireEvent.change(wardsInput, { target: { value: "hoàn" } });
+    await waitFor(() => {
+      const listbox = screen.getByRole("listbox", { name: "Phường xã" });
+      expect(within(listbox).getAllByRole("option").map((o) => o.textContent)).toEqual(["Hoàn Kiếm"]);
+    });
+    expect(screen.getByText("Ba Đình")).toBeTruthy();
+    expect(screen.queryByText("ba_dinh")).toBeNull();
+    await user.keyboard("{Escape}");
+
+    // Changing region clears dependents, then clicking Cancel restores them without wiping values or dirtying the form.
+    await user.selectOptions(screen.getByLabelText("Khu vực"), "south");
+    await waitFor(() => expect(cityInput.value).toBe(""));
+    expect(screen.queryByText("Ba Đình")).toBeNull();
+
+    const cancelButton = screen.getByRole("button", { name: "Huỷ" });
+    expect(cancelButton.hasAttribute("disabled")).toBe(false);
+    await user.click(cancelButton);
+
+    await waitFor(() => expect(cityInput.value).toBe("Hà Nội"));
+    expect(await screen.findByText("Ba Đình")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Huỷ" }) as HTMLButtonElement).disabled).toBe(true);
+  });
 });

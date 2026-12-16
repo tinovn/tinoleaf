@@ -69,12 +69,26 @@ function MultiSelectControl({
   const [active, setActive] = useState(0);
   const [pickedLabels, setPickedLabels] = useState<Readonly<Record<string, string>>>({});
   const [seenReset, setSeenReset] = useState(resetRevision);
+  const optionLabels = new Map(options.map((o) => [o.value, o.label]));
 
   if (seenReset !== resetRevision) {
     setSeenReset(resetRevision);
     setPickedLabels({});
     setQuery("");
     setActive(0);
+  } else if (remote) {
+    const hasNewOptionLabel = value.some((val) => {
+      const found = optionLabels.get(val);
+      return found !== undefined && pickedLabels[val] !== found;
+    });
+    if (hasNewOptionLabel) {
+      const merged: Record<string, string> = { ...pickedLabels };
+      for (const val of value) {
+        const found = optionLabels.get(val);
+        if (found !== undefined) merged[val] = found;
+      }
+      setPickedLabels(merged);
+    }
   }
 
   const boxRef = useRef<HTMLDivElement>(null);
@@ -117,7 +131,6 @@ function MultiSelectControl({
   const searchable = remote || Boolean(field.searchable);
   const listId = `${ids.control}-list`;
   const selectedSet = new Set(value);
-  const optionLabels = new Map(options.map((o) => [o.value, o.label]));
   const resolvedSavedLabels = savedLabels !== undefined ? savedLabels : ctx.multiLabels?.[field.name];
 
   const labelOf = (val: string) => optionLabels.get(val) ?? pickedLabels[val] ?? resolvedSavedLabels?.[val] ?? val;
@@ -418,7 +431,7 @@ export function MultiSelectRelationshipField(props: FieldProps<MultiSelectFieldN
 }
 
 function ServerMultiSelectDependentField(props: FieldProps<MultiSelectFieldNode>) {
-  const { field, value, onChange, ctx } = props;
+  const { field, value, ctx } = props;
   const depValues = useMemo(
     () => readDependencyValues(field.depends_on, ctx.scopeValues),
     [field.depends_on, ctx.scopeValues],
@@ -437,9 +450,6 @@ function ServerMultiSelectDependentField(props: FieldProps<MultiSelectFieldNode>
     dependsOn: field.depends_on,
     ctx,
     hasUnresolvedValue,
-    onDependenciesChanged: () => {
-      if (value.length > 0) onChange([]);
-    },
   });
 
   return (
@@ -467,7 +477,7 @@ function ServerMultiSelectDependentField(props: FieldProps<MultiSelectFieldNode>
 }
 
 function OfflineMultiSelectDependentField(props: FieldProps<MultiSelectFieldNode>) {
-  const { field, value, onChange, ctx } = props;
+  const { field, ctx } = props;
   const [search, setSearch] = useState("");
   const [resetRevision, setResetRevision] = useState(0);
   const depValues = useMemo(
@@ -481,18 +491,6 @@ function OfflineMultiSelectDependentField(props: FieldProps<MultiSelectFieldNode
     setSearch("");
     setResetRevision((n) => n + 1);
   }
-  const onChangeRef = useRef(onChange);
-  const valueRef = useRef(value);
-  useEffect(() => {
-    onChangeRef.current = onChange;
-    valueRef.current = value;
-  }, [onChange, value]);
-  useEffect(() => {
-    if (resetRevision === 0) return;
-    if (valueRef.current.length > 0) {
-      onChangeRef.current([]);
-    }
-  }, [resetRevision]);
 
   const fieldPath = resolveDependentFieldPath(field.name, ctx);
   const request = buildOptionsRequest(ctx, search);

@@ -49,8 +49,8 @@ function renderApp(
     },
     cookie: () => "XSRF-TOKEN=tok",
   });
-  render(<App boot={boot} router={router} api={api} queryClient={createQueryClient()} />);
-  return { router, calls };
+  const view = render(<App boot={boot} router={router} api={api} queryClient={createQueryClient()} />);
+  return { router, calls, container: view.container };
 }
 
 function customerRecord(): RecordData {
@@ -554,5 +554,41 @@ describe("RelationManagersSection on edit, create, and view pages", () => {
       expect(calls.some((c) => c.path === "/admin/_relations/customers/1/orders/_rows" && c.search.includes("q=10482"))).toBe(true);
     });
     expect(window.location.search).toBe("");
+  });
+
+  it("renders linked TextColumn cells from row._urls inside RelationTable without SPA router navigation", async () => {
+    const user = userEvent.setup();
+    const page = fixture<Page>("page.shop-customer-relations");
+    page.relations![0]!.table.columns = page.relations![0]!.table.columns.map((c) =>
+      c.type === "text" && c.name === "code" ? { ...c, link: "page" as const } : c,
+    ) as NonNullable<Page["relations"]>[number]["table"]["columns"];
+    const rows = sampleOrderRows();
+    rows.data[0]!._urls = { code: "/admin/orders/101" };
+
+    const { router, container } = renderApp("/admin/customers/1/edit", (url) => {
+      if (url.pathname === "/admin/_me") return json(meDoc);
+      if (url.pathname === "/admin/_schema") return json(page);
+      if (url.pathname === "/admin/_records/customers/1") return json(customerRecord());
+      if (url.pathname === "/admin/_relations/customers/1/orders/_rows") return json(rows);
+      return json({ message: "not found" }, 404);
+    });
+
+    const navigateSpy = vi.spyOn(router, "navigate");
+    let seenDefaultPrevented: boolean | null = null;
+    const stopJsdomNav = (e: MouseEvent) => {
+      seenDefaultPrevented = e.defaultPrevented;
+      e.preventDefault();
+    };
+    container.addEventListener("click", stopJsdomNav);
+    try {
+      const codeLink = await screen.findByRole("link", { name: "DH-10482" });
+      expect(codeLink.getAttribute("href")).toBe("/admin/orders/101");
+      expect(codeLink.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+      await user.click(codeLink);
+      expect(seenDefaultPrevented).toBe(false);
+      expect(navigateSpy).not.toHaveBeenCalled();
+    } finally {
+      container.removeEventListener("click", stopJsdomNav);
+    }
   });
 });

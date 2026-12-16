@@ -51,11 +51,21 @@ function DependentSelectControl({
   const [picked, setPicked] = useState<Choice | null>(null);
   const [seenReset, setSeenReset] = useState(resetRevision);
 
+  const current = value === null || value === "" ? null : String(value);
+  const optionLabels = new Map(options.map((o) => [o.value, o.label]));
+  const matchedOptionLabel = current !== null ? optionLabels.get(current) : undefined;
+
   if (seenReset !== resetRevision) {
     setSeenReset(resetRevision);
     setPicked(null);
     setQuery(null);
     setActive(0);
+  } else if (
+    current !== null &&
+    matchedOptionLabel !== undefined &&
+    (picked?.value !== current || picked.label !== matchedOptionLabel)
+  ) {
+    setPicked({ value: current, label: matchedOptionLabel });
   }
 
   const boxRef = useRef<HTMLDivElement>(null);
@@ -94,14 +104,12 @@ function DependentSelectControl({
     }, DEPENDENT_DEBOUNCE_MS);
   };
 
-  const current = value === null || value === "" ? null : String(value);
   const listId = `${ids.control}-list`;
   const at = Math.min(active, Math.max(0, options.length - 1));
-  const optionLabels = new Map(options.map((o) => [o.value, o.label]));
   const displayLabel =
     current === null
       ? ""
-      : (optionLabels.get(current) ?? (picked?.value === current ? picked.label : undefined) ?? savedLabel ?? current);
+      : (matchedOptionLabel ?? (picked?.value === current ? picked.label : undefined) ?? savedLabel ?? current);
 
   const pick = (opt: Choice | undefined) => {
     if (!opt || field.disabled) return;
@@ -304,7 +312,7 @@ function DependentSelectControl({
 }
 
 function ServerDependentSelectField(props: FieldProps<SelectFieldNode>) {
-  const { field, value, onChange, ctx } = props;
+  const { field, value, ctx } = props;
   const [picked, setPicked] = useState<{ choice: Choice; deps: string } | null>(null);
   const depValues = useMemo(
     () => readDependencyValues(field.depends_on, ctx.scopeValues),
@@ -322,9 +330,6 @@ function ServerDependentSelectField(props: FieldProps<SelectFieldNode>) {
     dependsOn: field.depends_on,
     ctx,
     hasUnresolvedValue,
-    onDependenciesChanged: () => {
-      if (value !== null && value !== "") onChange(null);
-    },
   });
 
   return (
@@ -343,7 +348,7 @@ function ServerDependentSelectField(props: FieldProps<SelectFieldNode>) {
 }
 
 function OfflineDependentSelectField(props: FieldProps<SelectFieldNode>) {
-  const { field, value, onChange, ctx } = props;
+  const { field, ctx } = props;
   const [search, setSearch] = useState("");
   const [resetRevision, setResetRevision] = useState(0);
   const depValues = useMemo(
@@ -357,18 +362,6 @@ function OfflineDependentSelectField(props: FieldProps<SelectFieldNode>) {
     setSearch("");
     setResetRevision((n) => n + 1);
   }
-  const onChangeRef = useRef(onChange);
-  const valueRef = useRef(value);
-  useEffect(() => {
-    onChangeRef.current = onChange;
-    valueRef.current = value;
-  }, [onChange, value]);
-  useEffect(() => {
-    if (resetRevision === 0) return;
-    if (valueRef.current !== null && valueRef.current !== "") {
-      onChangeRef.current(null);
-    }
-  }, [resetRevision]);
 
   const fieldPath = resolveDependentFieldPath(field.name, ctx);
   const request = buildOptionsRequest(ctx, search);
