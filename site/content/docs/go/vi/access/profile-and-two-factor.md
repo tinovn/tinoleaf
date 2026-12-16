@@ -9,7 +9,7 @@ Trang hồ sơ ở `{path}/profile`, mở từ menu tài khoản. Người dùng
 
 ## Bật trang hồ sơ {#bat-trang-ho-so}
 
-{{snippet:shop-profile}}
+{{go-snippet:shop-profile}}
 
 - **`Panel.Profile(tinoleaf.NewProfile())`:** bật trang hồ sơ với phần đổi mật khẩu. Kiểu người dùng phải là model có khoá chính là auth id.
 - **`.PasswordMinLength(n)`:** độ dài tối thiểu của mật khẩu mới, từ 8 đến 128 ký tự, mặc định 12. Mật khẩu dài quá 72 byte bị từ chối (chữ có dấu tính 2 đến 3 byte).
@@ -62,7 +62,7 @@ tinoleaf.NewPanel[models.User]("admin").
 
 Bảng Nhân viên của Shop chỉ chủ cửa hàng xem được. Thao tác "Khoá tài khoản" bắt buộc ghi lý do:
 
-{{snippet:staff-lock-action}}
+{{go-snippet:staff-lock-action}}
 
 - `LoginGuard` của Shop từ chối tài khoản có `LockedAt`, và Tinoleaf hỏi `LoginGuard` ở mọi request, nên phiên đang mở bị chặn ngay.
 - Khoá xong, Shop xoá các phiên của tài khoản đó, nên mở khoá cũng không làm sống lại phiên cũ.

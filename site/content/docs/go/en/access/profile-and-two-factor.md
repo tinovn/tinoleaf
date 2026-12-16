@@ -9,7 +9,7 @@ The profile page lives at `{path}/profile`, opened from the account menu. Users 
 
 ## Turn on the profile page {#turn-on-the-profile-page}
 
-{{snippet:shop-profile}}
+{{go-snippet:shop-profile}}
 
 - **`Panel.Profile(tinoleaf.NewProfile())`:** adds the profile page with the password change. The user type must be a model whose key is its auth id.
 - **`.PasswordMinLength(n)`:** minimum length of a new password, 8 to 128 characters, 12 by default. Passwords over 72 bytes are refused (accented letters take 2 to 3 bytes).
@@ -62,7 +62,7 @@ tinoleaf.NewPanel[models.User]("admin").
 
 Only the shop owner sees the Shop's staff table. "Lock account" requires a reason:
 
-{{snippet:staff-lock-action}}
+{{go-snippet:staff-lock-action}}
 
 - The Shop's `LoginGuard` refuses accounts with `LockedAt`, and Tinoleaf asks `LoginGuard` on every request, so open sessions are stopped at once.
 - After locking, the Shop deletes that account's sessions, so unlocking does not bring old sessions back.
