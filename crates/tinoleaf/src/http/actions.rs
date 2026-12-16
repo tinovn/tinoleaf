@@ -17,6 +17,7 @@ use super::records::{check_field_relations, prepare_action_data};
 use super::support::{current_user, forbidden, not_found, parse_key, transaction};
 use super::trash;
 use crate::action::{ActionContext, ResolvedAction, resolve_resource_action};
+use crate::form::Form;
 use crate::i18n::{Text, action_skipped_body, deleted_body, deleted_title, reason_too_short, trashed_title};
 use crate::panel::Panel;
 use crate::resource::Resource;
@@ -135,7 +136,17 @@ pub(crate) async fn custom<R: Resource>(
                 if R::query(&user).find(key).await?.is_none() {
                     return Err(forbidden());
                 }
-                Ok(outcome.into_result())
+                let mut result = outcome.into_result();
+                if !result.fill_form.is_empty() {
+                    let allowed: BTreeSet<String> = R::form(Form::new())
+                        .into_spec()
+                        .fields
+                        .into_iter()
+                        .map(|field| field.schema.name)
+                        .collect();
+                    result.fill_form.retain(|field, _| allowed.contains(field));
+                }
+                Ok(result)
             })
             .await
         }
@@ -176,7 +187,9 @@ pub(crate) async fn custom<R: Resource>(
             check_field_relations(panel, &*user, action.fields(), &data).await?;
             let ctx = context(panel, &user, reason);
             let mut result = transaction::<R::Model, _>(async move || {
-                Ok(action.run_batch(ctx, allowed, input).await?.into_result())
+                let mut result = action.run_batch(ctx, allowed, input).await?.into_result();
+                result.fill_form.clear();
+                Ok(result)
             })
             .await?;
             if skipped > 0 {
@@ -201,7 +214,12 @@ pub(crate) async fn custom<R: Resource>(
             let input = action.validate_input(Some(request), Some(&data)).await?;
             check_field_relations(panel, &*user, action.fields(), &data).await?;
             let ctx = context(panel, &user, reason);
-            transaction::<R::Model, _>(async move || Ok(action.run(ctx, input).await?.into_result())).await
+            transaction::<R::Model, _>(async move || {
+                let mut result = action.run(ctx, input).await?.into_result();
+                result.fill_form.clear();
+                Ok(result)
+            })
+            .await
         }
     }
 }

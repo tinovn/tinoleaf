@@ -173,7 +173,7 @@ pub(crate) trait ErasedRelationManager<M, U>: Send + Sync {
     fn run<'a>(
         &'a self,
         panel: &'a Panel<U>,
-        user: &'a U,
+        user: Arc<U>,
         parent: &'a M,
         parent_key: &'a str,
         op: RelationOp<'a>,
@@ -390,7 +390,12 @@ impl<M: Model, R: Resource> HasManyRelation<M, R> {
     }
 
     fn resolved_table(&self) -> TableSpec {
-        self.table.clone().unwrap_or_else(|| R::table(Table::new()).into_spec())
+        let mut table = self.table.clone().unwrap_or_else(|| R::table(Table::new()).into_spec());
+        // Reordering is only defined on tables and `has_many` relations, never on `belongs_to_many`.
+        table.reorder = None;
+        table.before_reorder = None;
+        table.schema.reorderable = false;
+        table
     }
 }
 
@@ -477,7 +482,7 @@ impl<M: Model, R: Resource> ErasedRelationManager<M, R::User> for HasManyRelatio
     fn run<'a>(
         &'a self,
         panel: &'a Panel<R::User>,
-        user: &'a R::User,
+        user: Arc<R::User>,
         _parent: &'a M,
         parent_key: &'a str,
         op: RelationOp<'a>,
@@ -592,7 +597,12 @@ impl<M: Model, R: Resource, J: 'static> BelongsToManyRelation<M, R, J> {
     }
 
     fn resolved_table(&self) -> TableSpec {
-        self.table.clone().unwrap_or_else(|| R::table(Table::new()).into_spec())
+        let mut table = self.table.clone().unwrap_or_else(|| R::table(Table::new()).into_spec());
+        // Reordering is only defined on tables and `has_many` relations, never on `belongs_to_many`.
+        table.reorder = None;
+        table.before_reorder = None;
+        table.schema.reorderable = false;
+        table
     }
 }
 
@@ -679,7 +689,7 @@ impl<M: Model, R: Resource, J: 'static> ErasedRelationManager<M, R::User> for Be
     fn run<'a>(
         &'a self,
         panel: &'a Panel<R::User>,
-        user: &'a R::User,
+        user: Arc<R::User>,
         parent: &'a M,
         _parent_key: &'a str,
         op: RelationOp<'a>,

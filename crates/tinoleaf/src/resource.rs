@@ -207,6 +207,12 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
         field: &'a str,
     ) -> BoxFuture<'a, laravel::Result<Vec<String>>>;
     fn destroy<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, laravel::Result<()>>;
+    fn reorder<'a>(
+        &'a self,
+        panel: &'a Panel<U>,
+        user: Arc<U>,
+        request: &'a Request,
+    ) -> BoxFuture<'a, laravel::Result<()>>;
     fn bulk_delete<'a>(
         &'a self,
         user: &'a U,
@@ -257,7 +263,7 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     fn run_relation<'a>(
         &'a self,
         panel: &'a Panel<U>,
-        user: &'a U,
+        user: Arc<U>,
         key: &'a str,
         name: &'a str,
         op: RelationOp<'a>,
@@ -496,6 +502,15 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         Box::pin(records::destroy::<R>(user, key))
     }
 
+    fn reorder<'a>(
+        &'a self,
+        panel: &'a Panel<R::User>,
+        user: Arc<R::User>,
+        request: &'a Request,
+    ) -> BoxFuture<'a, laravel::Result<()>> {
+        Box::pin(records::reorder_table::<R>(panel, user, request))
+    }
+
     fn bulk_delete<'a>(
         &'a self,
         user: &'a R::User,
@@ -565,7 +580,7 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
     fn run_relation<'a>(
         &'a self,
         panel: &'a Panel<R::User>,
-        user: &'a R::User,
+        user: Arc<R::User>,
         key: &'a str,
         name: &'a str,
         op: RelationOp<'a>,

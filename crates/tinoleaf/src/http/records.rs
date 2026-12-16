@@ -13,21 +13,22 @@ use laravel::auth::{Auth, Authenticatable};
 use laravel::http::{Created, Json, Request, StatusCode};
 use laravel::model::Model;
 use laravel::routing::Params;
-use laravel::validation::{InvalidInput, invalid};
+use laravel::validation::{InvalidInput, ValidationError, invalid};
 use serde_json::{Map, Value};
 use std::sync::Arc;
 
 use super::support::{
     current_user, fields_and_key, forbidden, not_found, parse_key, related_titles, text, transaction,
 };
-use super::{repeater_write, trash, uploads};
+use super::{reorder_access, repeater_write, trash, uploads};
+use crate::action::ActionContext;
 use crate::field::{FieldSpec, evaluate_field_states, format_json_for_read, parse_json_input};
 use crate::form::Form;
 use crate::i18n::Text;
 use crate::panel::Panel;
 use crate::resource::Resource;
-use crate::schema::{ColumnKind, FieldKind, Locale, Record, RowCan, Saved};
-use crate::table::Table;
+use crate::schema::{ColumnKind, FieldKind, Locale, Record, ReorderRequest, RowCan, Saved};
+use crate::table::{ErasedBeforeReorder, ReorderSpec, Table};
 
 /// The record of `R` that `raw` names, among the records the user may see.
 pub(crate) async fn find<R: Resource>(user: &R::User, raw: &str) -> laravel::Result<R::Model> {
@@ -508,6 +509,71 @@ pub(crate) async fn in_scope<R: Resource>(user: &R::User, model: &R::Model) -> l
     Ok(key)
 }
 
+/// Decodes `ReorderRequest` (`{"keys": [...]}`), answering `422` on `keys` when the JSON shape is wrong.
+pub(crate) fn parse_reorder_keys(locale: Locale, request: &Request) -> laravel::Result<Vec<String>> {
+    let invalid_keys = || ValidationError::Invalid(InvalidInput::new().with("keys", Text::ReorderKeys.get(locale)));
+    let raw: Map<String, Value> = request.json().map_err(|_| invalid_keys())?;
+    let body: ReorderRequest = serde_json::from_value(Value::Object(raw)).map_err(|_| invalid_keys())?;
+    Ok(body.keys)
+}
+
+/// Runs `before_reorder` (when configured) and writes 1-based positions `1..=n` in one transaction.
+pub(crate) async fn apply_reorder<R: Resource>(
+    panel: &Panel<R::User>,
+    user: &Arc<R::User>,
+    reorder: &ReorderSpec,
+    before_reorder: Option<&ErasedBeforeReorder>,
+    mut records: Vec<R::Model>,
+) -> laravel::Result<()> {
+    let setter = Arc::clone(
+        reorder
+            .setter::<R::Model>()
+            .ok_or_else(|| laravel::abort_with(500, "Mismatched reorder column model type."))?,
+    );
+    let hook = match before_reorder {
+        Some(erased) => {
+            Some(Arc::clone(erased.as_hook::<R::Model, R::User>().ok_or_else(|| {
+                laravel::abort_with(500, "Mismatched before_reorder hook type.")
+            })?))
+        }
+        None => None,
+    };
+    let ctx = ActionContext {
+        user: Arc::clone(user),
+        locale: panel.locale,
+        timezone: panel.timezone.clone(),
+        reason: None,
+    };
+    transaction::<R::Model, _>(async move || {
+        if let Some(hook) = hook {
+            hook.run(ctx, &records).await?;
+        }
+        for (index, record) in records.iter_mut().enumerate() {
+            let position =
+                u16::try_from(index + 1).map_err(|_| laravel::abort_with(500, "Reorder position overflow."))?;
+            setter.set_position(record, position).await?;
+        }
+        Ok(())
+    })
+    .await
+}
+
+/// Reorders a resource's table records (`POST {path}/_records/{resource}/_reorder`).
+pub(crate) async fn reorder_table<R: Resource>(
+    panel: &Panel<R::User>,
+    user: Arc<R::User>,
+    request: &Request,
+) -> laravel::Result<()> {
+    let table = R::table(Table::new()).into_spec();
+    let reorder = table.reorder.as_ref().ok_or_else(not_found)?;
+    if !R::can_view_any(&user) {
+        return Err(forbidden());
+    }
+    let keys = parse_reorder_keys(panel.locale, request)?;
+    let records = reorder_access::table_order::<R>(panel.locale, &user, &keys).await?;
+    apply_reorder::<R>(panel, &user, reorder, table.before_reorder.as_ref(), records).await
+}
+
 /// Deletes one record outside the trash (`404` for one in it): into the trash on a resource with soft
 /// deletes.
 pub(crate) async fn destroy<R: Resource>(user: &R::User, raw: &str) -> laravel::Result<()> {
@@ -565,5 +631,17 @@ pub(crate) async fn delete<U: Authenticatable>(
     let user = current_user(&auth).await?;
     let resource = panel.find_resource(&slug).ok_or_else(not_found)?;
     resource.destroy(&user, &key).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub(crate) async fn reorder<U: Authenticatable>(
+    auth: Auth<U>,
+    panel: Arc<Panel<U>>,
+    Params(slug): Params<String>,
+    request: Request,
+) -> laravel::Result<StatusCode> {
+    let user = Arc::new(current_user(&auth).await?);
+    let resource = panel.find_resource(&slug).ok_or_else(not_found)?;
+    resource.reorder(&panel, user, &request).await?;
     Ok(StatusCode::NO_CONTENT)
 }

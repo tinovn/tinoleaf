@@ -12,10 +12,6 @@ pub(crate) mod options;
 mod profile;
 pub(crate) mod records;
 pub(crate) mod relations;
-#[expect(
-    dead_code,
-    reason = "the `_reorder` handlers (Tinoleaf 0.2.2) call it; remove this once they do"
-)]
 pub(crate) mod reorder_access;
 pub(crate) mod repeater_write;
 pub(crate) mod rows;
@@ -170,6 +166,14 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, pane
                         translate_result(&panel, Some(&slug), None, result)
                     }),
                 );
+                route.post(
+                    "/_records/{resource}/_reorder",
+                    on_panel!(panel, |auth: Auth<U>, params: Params<String>, request: Request| {
+                        let slug = params.0.clone();
+                        let result = records::reorder(auth, panel.clone(), params, request).await;
+                        translate_result(&panel, Some(&slug), None, result)
+                    }),
+                );
                 route.get(
                     "/_records/{resource}/{key}",
                     on_panel!(panel, |auth: Auth<U>, params: Params<(String, String)>| {
@@ -258,6 +262,15 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, pane
                                       params: Params<(String, String, String)>,
                                       request: Request| {
                         let result = relations::create(auth, panel.clone(), params, request).await;
+                        translate_result(&panel, None, None, result)
+                    }),
+                );
+                route.post(
+                    "/_relations/{resource}/{parent}/{relation}/_reorder",
+                    on_panel!(panel, |auth: Auth<U>,
+                                      params: Params<(String, String, String)>,
+                                      request: Request| {
+                        let result = relations::reorder(auth, panel.clone(), params, request).await;
                         translate_result(&panel, None, None, result)
                     }),
                 );

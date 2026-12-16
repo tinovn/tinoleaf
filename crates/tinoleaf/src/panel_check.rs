@@ -262,7 +262,9 @@ impl<U: Send + Sync + 'static> Panel<U> {
             let actions = resource.action_checks();
             check_actions(slug, resource.user_type(), &actions, &models).or_else(fail)?;
             let relation_managers = resource.relation_checks();
-            check_relation_managers(slug, &relation_managers, &registered, &models).or_else(fail)?;
+            check_relation_managers(slug, resource.user_type(), &relation_managers, &registered, &models)
+                .or_else(fail)?;
+            check_reorder(&format!("`{slug}` table"), resource.user_type(), &table).or_else(fail)?;
             check_csv(slug, resource.model(), resource.user_type(), &table, &form).or_else(fail)?;
         }
         let mut widgets = HashSet::new();
@@ -1065,8 +1067,30 @@ fn check_relation(slug: &str, relation: &Relation, models: &HashSet<std::any::Ty
     ))
 }
 
+fn check_reorder(
+    where_table: &str,
+    resource_user: (std::any::TypeId, &'static str),
+    table: &TableSpec,
+) -> Result<(), String> {
+    if let Some(before) = &table.before_reorder {
+        if table.reorder.is_none() {
+            return Err(format!(
+                "{where_table}: `before_reorder(..)` requires `.reorderable(..)` on the same table."
+            ));
+        }
+        if before.user_type.0 != resource_user.0 {
+            return Err(format!(
+                "{where_table}: `before_reorder(..)` user type `{}` does not match resource user `{}`.",
+                before.user_type.1, resource_user.1
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn check_relation_managers(
     slug: &str,
+    resource_user: (std::any::TypeId, &'static str),
     relations: &[RelationCheckInfo],
     registered: &HashMap<&'static str, std::any::TypeId>,
     models: &HashSet<std::any::TypeId>,
@@ -1134,6 +1158,7 @@ fn check_relation_managers(
             }
         }
         check_filter_defaults(&format!("`{where_rel}` table"), &rel.table.filters)?;
+        check_reorder(&format!("`{where_rel}` table"), resource_user, &rel.table)?;
         if let Some(form) = &rel.form {
             check_form(&where_rel, form)?;
             if let Some(field) = form.fields.iter().find(|field| field.upload.is_some()) {

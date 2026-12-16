@@ -17,10 +17,10 @@ use serde_json::Value;
 use std::sync::Arc;
 
 use super::actions::{BulkInput, MAX_IDS};
-use super::records::{check_field_relations, find, in_scope, prepare_write};
+use super::records::{apply_reorder, check_field_relations, find, in_scope, parse_reorder_keys, prepare_write};
 use super::rows::{self, RowsQuery};
 use super::support::{current_user, fields_and_key, forbidden, not_found, parse_key, transaction};
-use super::trash;
+use super::{reorder_access, trash};
 use crate::form::FormSpec;
 use crate::i18n::{self, Text};
 use crate::join::JoinTable;
@@ -40,6 +40,7 @@ pub(crate) enum RelationOp<'a> {
     Create(&'a mut Request),
     Update(&'a str, &'a mut Request),
     Delete(&'a str),
+    Reorder(&'a Request),
     AttachOptions(String),
     Attach(&'a Request),
     Detach(&'a Request),
@@ -50,7 +51,7 @@ impl RelationOp<'_> {
     fn kind(&self) -> Option<RelationKind> {
         match self {
             Self::Rows(_) => None,
-            Self::Create(_) | Self::Update(..) | Self::Delete(_) => Some(RelationKind::HasMany),
+            Self::Create(_) | Self::Update(..) | Self::Delete(_) | Self::Reorder(_) => Some(RelationKind::HasMany),
             Self::AttachOptions(_) | Self::Attach(_) | Self::Detach(_) => Some(RelationKind::BelongsToMany),
         }
     }
@@ -61,6 +62,7 @@ pub(crate) enum RelationReply {
     Rows(Value),
     Saved(Saved),
     Deleted,
+    Reordered,
     Options(Options),
     Done(ActionResult),
 }
@@ -68,16 +70,16 @@ pub(crate) enum RelationReply {
 /// Checks the parent and the relation, then runs `op` on its children.
 pub(crate) async fn run<R: Resource>(
     panel: &Panel<R::User>,
-    user: &R::User,
+    user: Arc<R::User>,
     key: &str,
     name: &str,
     op: RelationOp<'_>,
 ) -> laravel::Result<RelationReply> {
-    if !R::can_view_any(user) {
+    if !R::can_view_any(&user) {
         return Err(forbidden());
     }
-    let parent = find::<R>(user, key).await?;
-    if !R::can_view(user, &parent) {
+    let parent = find::<R>(&user, key).await?;
+    if !R::can_view(&user, &parent) {
         return Err(forbidden());
     }
     let relation = R::relations()
@@ -87,10 +89,10 @@ pub(crate) async fn run<R: Resource>(
     if op.kind().is_some_and(|kind| kind != relation.kind()) {
         return Err(not_found());
     }
-    if !relation.0.child_can_view_any(user) {
+    if !relation.0.child_can_view_any(&user) {
         return Err(forbidden());
     }
-    if !matches!(op, RelationOp::Rows(_)) && !R::can_update(user, &parent) {
+    if !matches!(op, RelationOp::Rows(_)) && !R::can_update(&user, &parent) {
         return Err(forbidden());
     }
     let (_, parent_key) = fields_and_key(&parent, <R::Model as Model>::META.key.name())?;
@@ -101,7 +103,7 @@ pub(crate) async fn run<R: Resource>(
 /// every child it writes, whatever the body sends.
 pub(crate) async fn has_many<R: Resource>(
     panel: &Panel<R::User>,
-    user: &R::User,
+    user: Arc<R::User>,
     foreign: &dyn ForeignKey<R::Model>,
     table: TableSpec,
     form: Option<&FormSpec>,
@@ -120,55 +122,68 @@ pub(crate) async fn has_many<R: Resource>(
     };
     match op {
         RelationOp::Rows(query) => {
-            let builder = R::query(user).filter(of_parent);
+            let builder = R::query(&user).filter(of_parent);
             Ok(RelationReply::Rows(
-                rows::rows_of::<R>(panel, user, query, table, builder).await?,
+                rows::rows_of::<R>(panel, &user, query, table, builder).await?,
             ))
         }
         RelationOp::Create(request) => {
             let form = form.ok_or_else(not_found)?;
-            if !R::can_create(user) {
+            if !R::can_create(&user) {
                 return Err(forbidden());
             }
             let body = prepare_write(panel.locale, &form.fields, request, None)?;
             pin_input(request)?;
             let input: R::CreateInput = request.validate().await?;
-            check_field_relations(panel, user, &form.fields, &body).await?;
+            check_field_relations(panel, &user, &form.fields, &body).await?;
             let key = transaction::<R::Model, _>(async move || {
                 let mut child = R::create(input).await?;
                 foreign.pin(&mut child, parent_key).await?;
-                in_scope::<R>(user, &child).await
+                in_scope::<R>(&user, &child).await
             })
             .await?;
             Ok(RelationReply::Saved(Saved { key }))
         }
         RelationOp::Update(child_key, request) => {
             let form = form.ok_or_else(not_found)?;
-            let child = child_of::<R>(R::query(user).filter(of_parent), child_key).await?;
-            if !R::can_update(user, &child) {
+            let child = child_of::<R>(R::query(&user).filter(of_parent), child_key).await?;
+            if !R::can_update(&user, &child) {
                 return Err(forbidden());
             }
             let (held, _) = fields_and_key(&child, <R::Model as Model>::META.key.name())?;
             let body = prepare_write(panel.locale, &form.fields, request, Some(&held))?;
             pin_input(request)?;
             let input: R::UpdateInput = request.validate().await?;
-            check_field_relations(panel, user, &form.fields, &body).await?;
+            check_field_relations(panel, &user, &form.fields, &body).await?;
             let key = transaction::<R::Model, _>(async move || {
                 let mut child = R::update(child, input).await?;
                 foreign.pin(&mut child, parent_key).await?;
-                in_scope::<R>(user, &child).await
+                in_scope::<R>(&user, &child).await
             })
             .await?;
             Ok(RelationReply::Saved(Saved { key }))
         }
         RelationOp::Delete(child_key) => {
-            let child = child_of::<R>(trash::live::<R>(user).filter(of_parent), child_key).await?;
-            if !R::can_delete(user, &child) {
+            let child = child_of::<R>(trash::live::<R>(&user).filter(of_parent), child_key).await?;
+            if !R::can_delete(&user, &child) {
                 return Err(forbidden());
             }
             let gone = trash::delete::<R>(child).await?;
             trash::forget::<R>(&Vec::from_iter(gone)).await;
             Ok(RelationReply::Deleted)
+        }
+        RelationOp::Reorder(request) => {
+            let reorder = table.reorder.as_ref().ok_or_else(not_found)?;
+            let keys = parse_reorder_keys(panel.locale, request)?;
+            let records = reorder_access::ordered_records::<R>(
+                panel.locale,
+                &user,
+                trash::live::<R>(&user).filter(of_parent),
+                &keys,
+            )
+            .await?;
+            apply_reorder::<R>(panel, &user, reorder, table.before_reorder.as_ref(), records).await?;
+            Ok(RelationReply::Reordered)
         }
         RelationOp::AttachOptions(_) | RelationOp::Attach(_) | RelationOp::Detach(_) => Err(not_found()),
     }
@@ -184,7 +199,7 @@ async fn child_of<R: Resource>(children: Builder<R::Model>, raw: &str) -> larave
 /// detaching change only the join table, never the records.
 pub(crate) async fn belongs_to_many<M: Send + Sync, R: Resource>(
     panel: &Panel<R::User>,
-    user: &R::User,
+    user: Arc<R::User>,
     join: &dyn JoinTable<M>,
     title: &'static str,
     table: TableSpec,
@@ -196,9 +211,9 @@ pub(crate) async fn belongs_to_many<M: Send + Sync, R: Resource>(
     let singular = R::label();
     match op {
         RelationOp::Rows(query) => {
-            let builder = R::query(user).filter(among::<R>(&joined)?);
+            let builder = R::query(&user).filter(among::<R>(&joined)?);
             Ok(RelationReply::Rows(
-                rows::rows_of::<R>(panel, user, query, table, builder).await?,
+                rows::rows_of::<R>(panel, &user, query, table, builder).await?,
             ))
         }
         RelationOp::AttachOptions(q) => {
@@ -206,7 +221,7 @@ pub(crate) async fn belongs_to_many<M: Send + Sync, R: Resource>(
             if q.chars().count() > MAX_QUERY_CHARS {
                 invalid!(q => Text::SearchTooLong.get(locale));
             }
-            let mut builder = trash::live::<R>(user);
+            let mut builder = trash::live::<R>(&user);
             if let Some(condition) = search::condition::<R::Model>(&[title], q)? {
                 builder = builder.filter(condition);
             }
@@ -243,7 +258,7 @@ pub(crate) async fn belongs_to_many<M: Send + Sync, R: Resource>(
             };
             // Only a record the user may list, outside the trash; another is as if it did not exist.
             let key = parse_key::<<R::Model as Model>::Key>(id).ok_or_else(not_found)?;
-            trash::live::<R>(user).find(key).await?.ok_or_else(not_found)?;
+            trash::live::<R>(&user).find(key).await?.ok_or_else(not_found)?;
             if !joined.contains(id) {
                 let keys = vec![id.clone()];
                 transaction::<R::Model, _>(async move || join.attach(parent, keys).await).await?;
@@ -257,7 +272,7 @@ pub(crate) async fn belongs_to_many<M: Send + Sync, R: Resource>(
                 invalid!(ids => Text::IdsCount.get(locale));
             }
             // Each must be joined and in the user's sight: one that is not is `404` for the whole batch.
-            let visible = R::query(user)
+            let visible = R::query(&user)
                 .filter(among::<R>(&joined)?)
                 .find_many(
                     ids.iter()
@@ -274,7 +289,9 @@ pub(crate) async fn belongs_to_many<M: Send + Sync, R: Resource>(
             transaction::<R::Model, _>(async move || join.detach(parent, keys).await).await?;
             Ok(RelationReply::Done(done(i18n::detached_title(locale, count, singular))))
         }
-        RelationOp::Create(_) | RelationOp::Update(..) | RelationOp::Delete(_) => Err(not_found()),
+        RelationOp::Create(_) | RelationOp::Update(..) | RelationOp::Delete(_) | RelationOp::Reorder(_) => {
+            Err(not_found())
+        }
     }
 }
 
@@ -309,9 +326,9 @@ async fn answer<U: Authenticatable>(
     (slug, key, name): (String, String, String),
     op: RelationOp<'_>,
 ) -> laravel::Result<RelationReply> {
-    let user = current_user(&auth).await?;
+    let user = Arc::new(current_user(&auth).await?);
     let resource = panel.find_resource(&slug).ok_or_else(not_found)?;
-    resource.run_relation(panel, &user, &key, &name, op).await
+    resource.run_relation(panel, user, &key, &name, op).await
 }
 
 fn unexpected() -> laravel::Error {
@@ -369,6 +386,18 @@ pub(crate) async fn delete<U: Authenticatable>(
 ) -> laravel::Result<StatusCode> {
     match answer(auth, &panel, (slug, key, name), RelationOp::Delete(&child)).await? {
         RelationReply::Deleted => Ok(StatusCode::NO_CONTENT),
+        _ => Err(unexpected()),
+    }
+}
+
+pub(crate) async fn reorder<U: Authenticatable>(
+    auth: Auth<U>,
+    panel: Arc<Panel<U>>,
+    Params(path): Params<(String, String, String)>,
+    request: Request,
+) -> laravel::Result<StatusCode> {
+    match answer(auth, &panel, path, RelationOp::Reorder(&request)).await? {
+        RelationReply::Reordered => Ok(StatusCode::NO_CONTENT),
         _ => Err(unexpected()),
     }
 }
