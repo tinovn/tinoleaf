@@ -24,6 +24,10 @@ describe("truncateGraphemes", () => {
     expect(truncateGraphemes("Bánh kem", undefined)).toEqual({ display: "Bánh kem", truncated: false });
   });
 
+  it("leaves no space before the ellipsis when the cut falls after one", () => {
+    expect(truncateGraphemes("Giao tại lễ tân toà B", 16)).toEqual({ display: "Giao tại lễ tân\u2026", truncated: true });
+  });
+
   it("truncates NFC Vietnamese text cleanly with an ellipsis", () => {
     const nfc = "Tiếng Việt có dấu".normalize("NFC");
     expect(truncateGraphemes(nfc, 5)).toEqual({ display: "Tiếng\u2026", truncated: true });
