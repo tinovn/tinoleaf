@@ -1,0 +1,36 @@
+{
+  "notification": {
+    "status": "success",
+    "title": "Đã điền gợi ý sản phẩm",
+    "body": "Kiểm tra lại nội dung và bấm Lưu để cập nhật bản ghi."
+  },
+  "fill_form": {
+    "description": "Bánh kem bông lan vani kết hợp kem tươi và dâu tây Đà Lạt tươi mỗi ngày.",
+    "option_groups": [
+      {
+        "name": "Kích cỡ",
+        "display": "buttons",
+        "values": [
+          {
+            "label": "16 cm (nhỏ)"
+          },
+          {
+            "label": "20 cm (tiêu chuẩn)"
+          }
+        ]
+      },
+      {
+        "name": "Hương vị cốt bánh",
+        "display": "dropdown",
+        "values": [
+          {
+            "label": "Vani truyền thống"
+          },
+          {
+            "label": "Sô-cô-la đậm vị"
+          }
+        ]
+      }
+    ]
+  }
+}

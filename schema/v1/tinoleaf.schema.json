@@ -112,9 +112,32 @@
       ],
       "description": "A value of a record cell or infolist entry. null only when the stored value is null."
     },
+    "RepeaterItem": {
+      "type": "object",
+      "description": "One item of a repeater field value: sub-field names (plus optional server-owned item_key string and lock_field boolean) mapped to scalars, string lists, or nested repeater item lists.",
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Scalar"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RepeaterItem"
+            }
+          }
+        ]
+      }
+    },
     "FieldValue": {
-      "description": "Value of a form field: a scalar or a list of strings.",
-      "oneOf": [
+      "description": "Value of a form field: a scalar, a list of strings, or a list of repeater items.",
+      "anyOf": [
         {
           "$ref": "#/$defs/Scalar"
         },
@@ -122,6 +145,12 @@
           "type": "array",
           "items": {
             "type": "string"
+          }
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RepeaterItem"
           }
         }
       ]
@@ -1152,6 +1181,10 @@
         },
         "csv_import": {
           "$ref": "#/$defs/CsvImportSpec"
+        },
+        "reorderable": {
+          "const": true,
+          "description": "Rows can be dragged into a new order, saved with POST _reorder. The renderer offers it only with no search, no filter value, no sort and every row on one page. Without sort, rows come ordered by the order column. Omitted when false."
         }
       },
       "required": [
@@ -1358,7 +1391,7 @@
     },
     "FieldCondition": {
       "type": "object",
-      "description": "Locks a form field (as disabled: true) when the target field's JSON value matches op (true/false for toggle, string choice value for select/radio, number for number/money); filled means non-null, non-empty string, and non-empty array; blank is the opposite. When true, the server ignores values submitted for the locked field.",
+      "description": "Evaluates against a target field's JSON value in the same scope (true/false for toggle, string choice value for select/radio, number for number/money); filled means non-null, non-empty string, and non-empty array; blank is the opposite. Used by disabled_when (locks the field and ignores submitted values on save) and visible_when (shows the field only while true).",
       "properties": {
         "field": {
           "$ref": "#/$defs/FieldName"
@@ -1525,6 +1558,9 @@
         },
         {
           "$ref": "#/$defs/JsonField"
+        },
+        {
+          "$ref": "#/$defs/RepeaterField"
         }
       ]
     },
@@ -1548,6 +1584,10 @@
         },
         "disabled_when": {
           "$ref": "#/$defs/FieldCondition"
+        },
+        "visible_when": {
+          "$ref": "#/$defs/FieldCondition",
+          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
         },
         "hint": {
           "type": "string"
@@ -1615,6 +1655,10 @@
         "disabled_when": {
           "$ref": "#/$defs/FieldCondition"
         },
+        "visible_when": {
+          "$ref": "#/$defs/FieldCondition",
+          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
+        },
         "hint": {
           "type": "string"
         },
@@ -1671,6 +1715,10 @@
         },
         "disabled_when": {
           "$ref": "#/$defs/FieldCondition"
+        },
+        "visible_when": {
+          "$ref": "#/$defs/FieldCondition",
+          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
         },
         "hint": {
           "type": "string"
@@ -1730,6 +1778,10 @@
         "disabled_when": {
           "$ref": "#/$defs/FieldCondition"
         },
+        "visible_when": {
+          "$ref": "#/$defs/FieldCondition",
+          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
+        },
         "hint": {
           "type": "string"
         },
@@ -1777,6 +1829,10 @@
         },
         "disabled_when": {
           "$ref": "#/$defs/FieldCondition"
+        },
+        "visible_when": {
+          "$ref": "#/$defs/FieldCondition",
+          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
         },
         "hint": {
           "type": "string"
@@ -1838,6 +1894,10 @@
         },
         "disabled_when": {
           "$ref": "#/$defs/FieldCondition"
+        },
+        "visible_when": {
+          "$ref": "#/$defs/FieldCondition",
+          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
         },
         "hint": {
           "type": "string"
@@ -1901,6 +1961,10 @@
         "disabled_when": {
           "$ref": "#/$defs/FieldCondition"
         },
+        "visible_when": {
+          "$ref": "#/$defs/FieldCondition",
+          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
+        },
         "hint": {
           "type": "string"
         },
@@ -1950,6 +2014,10 @@
         "disabled_when": {
           "$ref": "#/$defs/FieldCondition"
         },
+        "visible_when": {
+          "$ref": "#/$defs/FieldCondition",
+          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
+        },
         "hint": {
           "type": "string"
         },
@@ -1998,6 +2066,10 @@
         },
         "disabled_when": {
           "$ref": "#/$defs/FieldCondition"
+        },
+        "visible_when": {
+          "$ref": "#/$defs/FieldCondition",
+          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
         },
         "hint": {
           "type": "string"
@@ -2067,6 +2139,10 @@
         },
         "disabled_when": {
           "$ref": "#/$defs/FieldCondition"
+        },
+        "visible_when": {
+          "$ref": "#/$defs/FieldCondition",
+          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
         },
         "hint": {
           "type": "string"
@@ -2146,6 +2222,10 @@
         "disabled_when": {
           "$ref": "#/$defs/FieldCondition"
         },
+        "visible_when": {
+          "$ref": "#/$defs/FieldCondition",
+          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
+        },
         "hint": {
           "type": "string"
         },
@@ -2206,6 +2286,10 @@
         },
         "disabled_when": {
           "$ref": "#/$defs/FieldCondition"
+        },
+        "visible_when": {
+          "$ref": "#/$defs/FieldCondition",
+          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
         },
         "hint": {
           "type": "string"
@@ -2271,6 +2355,10 @@
         },
         "disabled_when": {
           "$ref": "#/$defs/FieldCondition"
+        },
+        "visible_when": {
+          "$ref": "#/$defs/FieldCondition",
+          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
         },
         "hint": {
           "type": "string"
@@ -2346,6 +2434,10 @@
         "disabled_when": {
           "$ref": "#/$defs/FieldCondition"
         },
+        "visible_when": {
+          "$ref": "#/$defs/FieldCondition",
+          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
+        },
         "hint": {
           "type": "string"
         },
@@ -2376,6 +2468,119 @@
         "type",
         "name",
         "label"
+      ],
+      "additionalProperties": false
+    },
+    "RepeaterField": {
+      "type": "object",
+      "description": "Repeatable list of structured sub-field items. Maximum nesting depth is 2 levels (a child repeater cannot contain another repeater); when max_items is omitted the server caps items at 200. item_key and lock_field are server-owned.",
+      "properties": {
+        "type": {
+          "const": "repeater"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "disabled_when": {
+          "$ref": "#/$defs/FieldCondition"
+        },
+        "visible_when": {
+          "$ref": "#/$defs/FieldCondition",
+          "description": "The field is shown only while the condition holds. The renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null. On save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped."
+        },
+        "hint": {
+          "type": "string"
+        },
+        "span": {
+          "enum": [
+            "full",
+            1,
+            2,
+            3,
+            4
+          ],
+          "description": "Columns occupied in a multi-column form (1..4 or full row)."
+        },
+        "default": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RepeaterItem"
+          },
+          "description": "Initial list of repeater items on a create form."
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Field"
+          },
+          "minItems": 1,
+          "maxItems": 30,
+          "description": "Sub-fields declared for each item. Maximum nesting depth is 2 levels."
+        },
+        "add_label": {
+          "type": "string",
+          "description": "Label of the button that appends a new item."
+        },
+        "item_key": {
+          "$ref": "#/$defs/FieldName",
+          "description": "Server-owned item identifier key used on update to match existing items; new items carry no key until set by the application."
+        },
+        "item_label": {
+          "$ref": "#/$defs/FieldName",
+          "description": "Sub-field name whose value is shown as the item heading (must name a non-repeater sub-field)."
+        },
+        "lock_field": {
+          "$ref": "#/$defs/FieldName",
+          "description": "Server-owned boolean key marking a locked item; locked items cannot be removed and client-submitted values are ignored."
+        },
+        "reorderable": {
+          "const": true,
+          "description": "Items can be reordered by dragging or move buttons; omitted when false."
+        },
+        "collapsible": {
+          "const": true,
+          "description": "Items can be collapsed and expanded; omitted when false."
+        },
+        "cloneable": {
+          "const": true,
+          "description": "Items can be cloned; omitted when false."
+        },
+        "min_items": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 200,
+          "description": "Minimum number of items required on save (0..200)."
+        },
+        "max_items": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "description": "Maximum number of items allowed on save (1..200). When omitted, the server enforces a cap of 200 items."
+        },
+        "columns": {
+          "enum": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "description": "Grid columns for sub-fields inside each item (1..4). Default 1."
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label",
+        "fields"
       ],
       "additionalProperties": false
     },
@@ -3546,7 +3751,17 @@
         },
         "redirect": {
           "type": "string",
-          "description": "Page id to open next."
+          "description": "Page id inside the panel to open next."
+        },
+        "fill_form": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/FieldName"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/FieldValue"
+          },
+          "description": "Unsaved field values for the record edit form. Emitted only by single-record resource actions (server drops unknown form keys and strips fill_form on non-record actions). The renderer applies it only when triggered from that record's edit page header, marks the form dirty without auto-saving, and offers a one-step undo."
         }
       },
       "required": [
@@ -3652,6 +3867,25 @@
       },
       "required": [
         "ids"
+      ],
+      "additionalProperties": false
+    },
+    "ReorderRequest": {
+      "type": "object",
+      "description": "Body of POST {path}/_records/{resource}/_reorder and POST {path}/_relations/{resource}/{key}/{relation}/_reorder: record keys in the new order.",
+      "properties": {
+        "keys": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Key"
+          },
+          "minItems": 1,
+          "maxItems": 200,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "keys"
       ],
       "additionalProperties": false
     },

@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Hàng hoá",
+      "items": [
+        {
+          "label": "Sản phẩm",
+          "page": "products",
+          "icon": "cube"
+        },
+        {
+          "label": "Danh mục",
+          "page": "categories",
+          "icon": "tag"
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "list",
+    "title": "Danh mục",
+    "resource": {
+      "slug": "categories",
+      "label": "Danh mục",
+      "singular_label": "danh mục"
+    },
+    "can": {
+      "create": true,
+      "update": true,
+      "delete": true
+    }
+  },
+  "table": {
+    "columns": [
+      {
+        "type": "text",
+        "name": "name",
+        "label": "Tên",
+        "sortable": true,
+        "searchable": true
+      },
+      {
+        "type": "text",
+        "name": "slug",
+        "label": "Đường dẫn",
+        "searchable": true,
+        "mono": true
+      }
+    ],
+    "actions": [
+      {
+        "type": "edit"
+      },
+      {
+        "type": "delete"
+      }
+    ],
+    "bulk_actions": [
+      {
+        "type": "bulk_delete"
+      }
+    ],
+    "empty_state": {
+      "title": "Chưa có danh mục",
+      "description": "Bấm Thêm danh mục để tạo danh mục đầu tiên."
+    },
+    "reorderable": true
+  }
+}

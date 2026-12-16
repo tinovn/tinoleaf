@@ -6,6 +6,14 @@
 - Mỗi lần thêm: sửa `tinoleaf.schema.json` + kiểu Rust ở `crates/tinoleaf/src/schema/` + fixture (`page.all-kinds.json` phải dùng mọi loại nút), chạy `pnpm schema:types`, ghi một mục dưới đây (ngày, thêm gì, vì sao), báo renderer (tds-04) và bản Go.
 - Máy chủ của mọi ngôn ngữ phát cùng JSON; xem `http-contract.md`.
 
+## 1.8 · 16/12/2026 · Repeater, visible_when, kéo thả sắp xếp, fill_form
+Chỉ thêm, tương thích ngược 100% với `1.0` → `1.7`:
+- **Ẩn/hiện trường theo điều kiện (`visible_when`):** mở rộng toàn bộ 15 nhánh của `Field` thêm `visible_when?: FieldCondition` ngay sau `disabled_when`. Trường chỉ hiện khi điều kiện đúng; khi bị ẩn, renderer bỏ qua `required`, giá trị trường ẩn tính là `null` khi đánh giá điều kiện khác, và máy chủ bỏ qua giá trị gửi lên khi lưu (form giữ giá trị đang lưu khi sửa hoặc dùng `default`/trống khi tạo; trong phần tử Repeater bỏ khoá con; quy tắc ghi ở `http-contract.md` §4).
+- **Trường danh sách lặp (`RepeaterField`, `RepeaterItem`, `FieldValue`):** thêm `$defs` `RepeaterField` (nhánh `type: "repeater"` trong `Field`; không có `placeholder`; có `fields` 1..=30 trường con đệ quy tối đa 2 tầng, `default?: RepeaterItem[]`, `add_label?`, `item_key?`, `item_label?`, `lock_field?`, cờ `{ "const": true }` vắng khi false `reorderable?`, `collapsible?`, `cloneable?`, `min_items?` `0..=200`, `max_items?` `1..=200` trần mặc định 200, `columns?` `1..=4`), thêm `$defs` `RepeaterItem` (`object` ánh xạ sang `Scalar | string[] | RepeaterItem[]`), và mở rộng `FieldValue` sang `anyOf` thêm nhánh `RepeaterItem[]` (giữ nguyên nhánh cũ và cho phép `[]`).
+- **Kéo thả sắp xếp dòng (`Table.reorderable`, `ReorderRequest`):** mở rộng `Table` thêm `reorderable?: true` (`const: true`, vắng khi false) và thêm `$defs` `ReorderRequest` (`{ "keys": Key[] }`, 1..=200 khoá không trùng). Hợp đồng endpoint `POST _reorder` (bảng và quan hệ `has_many`) và thứ tự mặc định của `_rows` ghi ở `http-contract.md` §4, §5.
+- **Điền sẵn biểu mẫu từ action (`ActionResult.fill_form`):** mở rộng `ActionResult` thêm `fill_form?: { [FieldName]: FieldValue }`. Chỉ giữ cho action bản ghi của resource (máy chủ bỏ khoá lạ và bỏ hẳn ở action khác); renderer chỉ áp khi chạy từ đầu trang sửa của chính bản ghi, không tự lưu và có một bước hoàn tác (ghi ở `http-contract.md` §4).
+- **Fixture:** thêm `page.shop-products-edit-option-groups.json`, `record.shop-product-option-groups.json`, `page.shop-categories-reorderable.json`, `action-result.shop-fill-form.json` và cập nhật `page.all-kinds.json`.
+
 ## 1.7 · 16/12/2026 · ô cắt chữ, trường khoá theo điều kiện, trường JSON, mặc định bộ lọc
 Chỉ thêm, tương thích ngược 100% với `1.0` → `1.6`:
 - **Ô cắt chữ (`TextColumn.limit`):** mở rộng `TextColumn` thêm `limit?` (số nguyên `1..=500`, cắt chữ tối đa N ký tự rồi hiện dấu ba chấm; rê chuột hoặc focus bàn phím hiện đủ chữ; dữ liệu dòng vẫn mang nguyên văn).
