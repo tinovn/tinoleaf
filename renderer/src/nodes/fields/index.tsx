@@ -4,11 +4,16 @@ import { asRepeaterItems } from "../../form/repeater-utils";
 import { CheckboxListField } from "./checkbox-list-field";
 import { DateField } from "./date-field";
 import { DatetimeField } from "./datetime-field";
+import { DependentSelectField } from "./dependent-select-field";
 import type { FieldContext, FieldIds } from "./field-props";
 import { FileUploadField } from "./file-upload-field";
 import { JsonField } from "./json-field";
 import { MoneyField } from "./money-field";
-import { MultiSelectField, MultiSelectRelationshipField } from "./multi-select-field";
+import {
+  MultiSelectDependentField,
+  MultiSelectField,
+  MultiSelectRelationshipField,
+} from "./multi-select-field";
 import { NumberField } from "./number-field";
 import { RadioField } from "./radio-field";
 import { RelationshipField } from "./relationship-field";
@@ -48,6 +53,7 @@ export function FieldNode({ field, value, onChange, onBlur, error, disabled, ids
     case "textarea":
       return <TextareaField field={resolved} {...scalar} />;
     case "select":
+      if (resolved.options_from_server) return <DependentSelectField field={resolved} {...scalar} />;
       return resolved.options ? <SelectField field={resolved} {...scalar} /> : <RelationshipField field={resolved} {...scalar} />;
     case "toggle":
       return <ToggleField field={resolved} {...scalar} />;
@@ -60,6 +66,7 @@ export function FieldNode({ field, value, onChange, onBlur, error, disabled, ids
     case "datetime":
       return <DatetimeField field={resolved} {...scalar} />;
     case "multi_select":
+      if (resolved.options_from_server) return <MultiSelectDependentField field={resolved} {...list} />;
       return resolved.options ? (
         <MultiSelectField field={resolved} {...list} />
       ) : (

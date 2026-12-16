@@ -9,6 +9,7 @@ import { Button, ConfirmDialog, StatusBadge, cx, FOCUS_RING } from "../../tino-u
 import { resolveFieldStates } from "../../form/field-condition";
 import {
   asRepeaterItems,
+  clearDependentFields,
   cloneRepeaterItem,
   createEmptyRepeaterItem,
   getItemUid,
@@ -17,6 +18,7 @@ import {
   itemHasData,
   itemScopeValues,
   REPEATER_DEFAULT_MAX_ITEMS,
+  serializeVisibleRepeaterItem,
   transferItemUid,
 } from "../../form/repeater-utils";
 import { formatNumber } from "../../format";
@@ -112,6 +114,7 @@ export function RepeaterField({
 }: RepeaterFieldProps) {
   const localId = useId();
   const pathPrefix = fieldPath ?? field.name;
+  const optionsPrefix = ctx.optionsPathPrefix ? `${ctx.optionsPathPrefix}.${field.name}` : field.name;
   const nested = depth > 0;
   const isDisabled = Boolean(field.disabled);
   const items = useMemo(() => (Array.isArray(value) ? value : []), [value]);
@@ -192,7 +195,11 @@ export function RepeaterField({
     if (isDisabled) return;
     const current = items[committedIndex];
     if (!current) return;
-    const updated = transferItemUid(current, { ...current, [subName]: nextValue });
+    const rawNext: RepeaterItem = { ...current, [subName]: nextValue };
+    const { values: cleaned } = clearDependentFields(field.fields, current, rawNext, (values) =>
+      itemScopeValues(field, values as RepeaterItem),
+    );
+    const updated = transferItemUid(current, cleaned);
     onChange(items.map((entry, idx) => (idx === committedIndex ? updated : entry)));
   };
 
@@ -258,7 +265,21 @@ export function RepeaterField({
             const dragging = reorder.isDraggingKey(uid);
             const dropPos = reorder.dropPositionAt(displayIndex);
             const scope = itemScopeValues(field, item);
-            const { visible: subVisible, disabled: subDisabled } = resolveFieldStates(field.fields, scope);
+            const {
+              visible: subVisible,
+              disabled: subDisabled,
+              effectiveValues: subEffectiveValues,
+            } = resolveFieldStates(field.fields, scope);
+            const itemIndex: readonly [number] | readonly [number, number] = ctx.repeaterItemIndex
+              ? [ctx.repeaterItemIndex[0], committedIndex]
+              : [committedIndex];
+            const itemCtx: FieldContext = {
+              ...ctx,
+              scopeValues: subEffectiveValues,
+              optionsPathPrefix: optionsPrefix,
+              repeaterItem: serializeVisibleRepeaterItem(field, item),
+              repeaterItemIndex: itemIndex,
+            };
             const itemError = ctx.repeater?.errorOf(itemPath);
 
             const subFieldNodes = (field.fields as ReadonlyArray<Field | UnknownNode>)
@@ -286,7 +307,7 @@ export function RepeaterField({
                       onBlur={() => (ctx.repeater ? ctx.repeater.onBlurPath(subPath) : onBlur())}
                       error={subErr}
                       ids={subIds}
-                      ctx={ctx}
+                      ctx={itemCtx}
                       fieldPath={subPath}
                       depth={depth + 1}
                     />
@@ -299,7 +320,7 @@ export function RepeaterField({
                       error={subErr}
                       disabled={resolvedDisabled}
                       ids={subIds}
-                      ctx={ctx}
+                      ctx={itemCtx}
                     />
                   );
 

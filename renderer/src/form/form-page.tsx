@@ -45,6 +45,7 @@ import { ApiErrorView } from "../states/api-error-view";
 import { LoadingState } from "../states/loading-state";
 import { TrashedBanner } from "../pages/trashed-banner";
 import { RelationManagersSection } from "../relations/relation-section";
+import { snapshotVisibleForm } from "./repeater-utils";
 import { initialValues, useFormState, type FormBanner } from "./use-form-state";
 
 type GridCols = 1 | 2 | 3 | 4;
@@ -335,6 +336,8 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
     return api.holdPage();
   }, [api, state.dirty, hasPendingUploads]);
 
+  const formValues = useMemo(() => snapshotVisibleForm(fields, state.values), [fields, state.values]);
+
   const ctx: FieldContext = {
     locale,
     timezone,
@@ -344,6 +347,8 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
     labels: record?.labels ?? {},
     multiLabels: record?.multi_labels ?? {},
     files: record?.files,
+    formValues,
+    scopeValues: state.effectiveValues,
     onPendingChange: handlePendingChange,
     repeater: {
       errorOf: state.errorOf,

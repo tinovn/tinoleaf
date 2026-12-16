@@ -1,11 +1,13 @@
-// `multi_select` field: static choices (`MultiSelectField`) and remote relationship choices loaded from
-// `_options/{resource}/{field}?q=&record=` (`MultiSelectRelationshipField`). Built on the same floating portal listbox
-// pattern as Tino UI `Combobox`, with removable selected pills, accent-insensitive local filtering or IME-safe 300 ms
-// debounced server search, and Backspace removal.
+// `multi_select` field: static choices (`MultiSelectField`), relationship choices from
+// `GET _options/{resource}/{field}` (`MultiSelectRelationshipField`), and server-computed dependent choices
+// from `POST _options/{resource}/{field_path}` (`MultiSelectDependentField`). Built on the same floating portal
+// listbox pattern as Tino UI `Combobox`, with removable selected pills, accent-insensitive local filtering or
+// IME-safe debounced server search, and Backspace removal.
 import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronDown, Loader2, X } from "lucide-react";
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type FocusEvent,
@@ -18,12 +20,26 @@ import { cx, fieldBox, FOCUS_RING, fold, useFloating } from "../../tino-ui";
 import type { Choice, MultiSelectField as MultiSelectFieldNode } from "../../schema";
 import { controlProps, type FieldProps } from "./field-props";
 import { FieldShell } from "./field-shell";
+import {
+  buildOptionsRequest,
+  DEPENDENT_DEBOUNCE_MS,
+  readDependencyValues,
+  resolveDependentFieldPath,
+  useDependentOptions,
+} from "./use-dependent-options";
 
 interface MultiSelectControlProps extends FieldProps<MultiSelectFieldNode> {
   options: readonly Choice[];
   remote?: boolean;
   loading?: boolean;
+  loadError?: boolean;
+  emptyMessage?: string;
+  debounceMs?: number;
+  resetRevision?: number;
+  savedLabels?: Readonly<Record<string, string>>;
+  onOpenChange?: (open: boolean) => void;
   onQueryChange?: (query: string) => void;
+  onPickedLabel?: (value: string, label: string) => void;
 }
 
 const REMOTE_DEBOUNCE_MS = 300;
@@ -39,12 +55,28 @@ function MultiSelectControl({
   options,
   remote = false,
   loading = false,
+  loadError = false,
+  emptyMessage,
+  debounceMs = REMOTE_DEBOUNCE_MS,
+  resetRevision = 0,
+  savedLabels,
+  onOpenChange,
   onQueryChange,
+  onPickedLabel,
 }: MultiSelectControlProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const [pickedLabels, setPickedLabels] = useState<Readonly<Record<string, string>>>({});
+  const [seenReset, setSeenReset] = useState(resetRevision);
+
+  if (seenReset !== resetRevision) {
+    setSeenReset(resetRevision);
+    setPickedLabels({});
+    setQuery("");
+    setActive(0);
+  }
+
   const boxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useFloating(open, boxRef, "bottom-start", true);
@@ -67,22 +99,28 @@ function MultiSelectControl({
     timerRef.current = undefined;
   };
 
+  const setOpen = (next: boolean) => {
+    if (next && field.disabled) return;
+    setOpenState(next);
+    onOpenChange?.(next);
+  };
+
   const scheduleRemoteQuery = (next: string) => {
     if (!remote) return;
     clearTimer();
     timerRef.current = window.setTimeout(() => {
       timerRef.current = undefined;
       pushQueryRef.current?.(next);
-    }, REMOTE_DEBOUNCE_MS);
+    }, debounceMs);
   };
 
   const searchable = remote || Boolean(field.searchable);
   const listId = `${ids.control}-list`;
   const selectedSet = new Set(value);
   const optionLabels = new Map(options.map((o) => [o.value, o.label]));
-  const savedLabels = ctx.multiLabels?.[field.name];
+  const resolvedSavedLabels = savedLabels !== undefined ? savedLabels : ctx.multiLabels?.[field.name];
 
-  const labelOf = (val: string) => optionLabels.get(val) ?? pickedLabels[val] ?? savedLabels?.[val] ?? val;
+  const labelOf = (val: string) => optionLabels.get(val) ?? pickedLabels[val] ?? resolvedSavedLabels?.[val] ?? val;
 
   const foldedQuery = fold(query.trim());
   const shown = remote
@@ -95,6 +133,7 @@ function MultiSelectControl({
   const toggleOption = (opt: Choice | undefined) => {
     if (!opt || field.disabled) return;
     setPickedLabels((prev) => (prev[opt.value] === opt.label ? prev : { ...prev, [opt.value]: opt.label }));
+    onPickedLabel?.(opt.value, opt.label);
     if (selectedSet.has(opt.value)) {
       onChange(value.filter((item) => item !== opt.value));
     } else {
@@ -331,8 +370,13 @@ function MultiSelectControl({
                   {ctx.text.loading}
                 </p>
               )}
-              {!loading && shown.length === 0 && (
-                <p className="px-2.5 py-2 text-[13px] text-ink-3">{ctx.text.noOptionsFound}</p>
+              {!loading && loadError && (
+                <p role="alert" className="px-2.5 py-2 text-[13px] text-bad">
+                  {ctx.text.dependentOptionsLoadFailed}
+                </p>
+              )}
+              {!loading && !loadError && shown.length === 0 && (
+                <p className="px-2.5 py-2 text-[13px] text-ink-3">{emptyMessage ?? ctx.text.noOptionsFound}</p>
               )}
             </div>,
             document.body,
@@ -371,4 +415,108 @@ export function MultiSelectRelationshipField(props: FieldProps<MultiSelectFieldN
       onQueryChange={setSearch}
     />
   );
+}
+
+function ServerMultiSelectDependentField(props: FieldProps<MultiSelectFieldNode>) {
+  const { field, value, onChange, ctx } = props;
+  const depValues = useMemo(
+    () => readDependencyValues(field.depends_on, ctx.scopeValues),
+    [field.depends_on, ctx.scopeValues],
+  );
+  const depsSignature = useMemo(() => JSON.stringify(depValues), [depValues]);
+  const [pickedState, setPickedState] = useState<{ deps: string; labels: Readonly<Record<string, string>> }>({
+    deps: depsSignature,
+    labels: {},
+  });
+  const pickedLabels = pickedState.deps === depsSignature ? pickedState.labels : {};
+  const savedLabels = ctx.repeaterItemIndex ? {} : (ctx.multiLabels?.[field.name] ?? {});
+  const hasUnresolvedValue = value.some((val) => savedLabels[val] === undefined && pickedLabels[val] === undefined);
+
+  const state = useDependentOptions({
+    fieldName: field.name,
+    dependsOn: field.depends_on,
+    ctx,
+    hasUnresolvedValue,
+    onDependenciesChanged: () => {
+      if (value.length > 0) onChange([]);
+    },
+  });
+
+  return (
+    <MultiSelectControl
+      {...props}
+      remote
+      debounceMs={DEPENDENT_DEBOUNCE_MS}
+      options={state.options}
+      loading={state.loading}
+      loadError={state.error}
+      emptyMessage={ctx.text.dependentOptionsEmpty}
+      resetRevision={state.resetRevision}
+      savedLabels={savedLabels}
+      onOpenChange={state.setOpen}
+      onQueryChange={state.setSearch}
+      onPickedLabel={(val, label) =>
+        setPickedState((prev) => {
+          const base = prev.deps === depsSignature ? prev.labels : {};
+          if (base[val] === label) return prev;
+          return { deps: depsSignature, labels: { ...base, [val]: label } };
+        })
+      }
+    />
+  );
+}
+
+function OfflineMultiSelectDependentField(props: FieldProps<MultiSelectFieldNode>) {
+  const { field, value, onChange, ctx } = props;
+  const [search, setSearch] = useState("");
+  const [resetRevision, setResetRevision] = useState(0);
+  const depValues = useMemo(
+    () => readDependencyValues(field.depends_on, ctx.scopeValues),
+    [field.depends_on, ctx.scopeValues],
+  );
+  const depsSignature = useMemo(() => JSON.stringify(depValues), [depValues]);
+  const [prevDeps, setPrevDeps] = useState(depsSignature);
+  if (prevDeps !== depsSignature) {
+    setPrevDeps(depsSignature);
+    setSearch("");
+    setResetRevision((n) => n + 1);
+  }
+  const onChangeRef = useRef(onChange);
+  const valueRef = useRef(value);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+    valueRef.current = value;
+  }, [onChange, value]);
+  useEffect(() => {
+    if (resetRevision === 0) return;
+    if (valueRef.current.length > 0) {
+      onChangeRef.current([]);
+    }
+  }, [resetRevision]);
+
+  const fieldPath = resolveDependentFieldPath(field.name, ctx);
+  const request = buildOptionsRequest(ctx, search);
+  const options = ctx.resolveServerOptions!(fieldPath, request);
+  const savedLabels = ctx.repeaterItemIndex ? {} : (ctx.multiLabels?.[field.name] ?? {});
+
+  return (
+    <MultiSelectControl
+      {...props}
+      remote
+      debounceMs={DEPENDENT_DEBOUNCE_MS}
+      options={options}
+      emptyMessage={ctx.text.dependentOptionsEmpty}
+      resetRevision={resetRevision}
+      savedLabels={savedLabels}
+      onQueryChange={setSearch}
+    />
+  );
+}
+
+/** Server-computed `multi_select` field (`options_from_server: true`), with offline showcase support. */
+export function MultiSelectDependentField(props: FieldProps<MultiSelectFieldNode>) {
+  if (props.ctx.resolveServerOptions) {
+    return <OfflineMultiSelectDependentField {...props} />;
+  }
+  return <ServerMultiSelectDependentField {...props} />;
 }

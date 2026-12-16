@@ -21,6 +21,27 @@ export const queryKeys = {
   notifications: (panel: string, unreadOnly: boolean) => [panel, "notifications", unreadOnly] as const,
   options: (resource: string, field: string, params: OptionsParams) =>
     ["options", resource, field, params.q ?? "", params.record ?? null, params.action ?? null] as const,
+  dependentOptions: (
+    resource: string,
+    fieldPath: string,
+    params: {
+      record?: string;
+      action?: string;
+      itemIndex?: readonly number[];
+      depValues: readonly unknown[];
+      q: string;
+    },
+  ) =>
+    [
+      "dependent-options",
+      resource,
+      fieldPath,
+      params.record ?? null,
+      params.action ?? null,
+      params.itemIndex ?? null,
+      params.depValues,
+      params.q,
+    ] as const,
 };
 
 export function createQueryClient(): QueryClient {
