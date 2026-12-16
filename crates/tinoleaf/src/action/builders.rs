@@ -25,6 +25,8 @@ struct ActionBase {
     color: Option<Color>,
     confirm: Option<ActionConfirm>,
     fields: Vec<FieldSpec>,
+    link: bool,
+    new_tab: bool,
 }
 
 impl ActionBase {
@@ -36,6 +38,8 @@ impl ActionBase {
             color: None,
             confirm: None,
             fields: Vec::new(),
+            link: false,
+            new_tab: false,
         }
     }
 
@@ -84,9 +88,9 @@ impl ActionBase {
             color: self.color,
             confirm: self.confirm.clone(),
             fields: self.fields.iter().map(|f| f.schema.clone()).collect(),
-            link: false,
+            link: self.link,
             url: None,
-            new_tab: false,
+            new_tab: self.new_tab,
         }
     }
 }
@@ -178,6 +182,7 @@ macro_rules! action_common_methods {
 }
 
 type RecordCanRun<M, U> = Arc<dyn Fn(&U, &M) -> bool + Send + Sync>;
+type RecordUrlFn<M> = Arc<dyn Fn(&M) -> Option<String> + Send + Sync>;
 type HeaderCanRun<U> = Arc<dyn Fn(&U) -> bool + Send + Sync>;
 
 type RecordHandlerFn<M, U> = Arc<
@@ -200,6 +205,7 @@ pub struct Action<M, U, In = NoInput> {
     base: ActionBase,
     can_run: Option<RecordCanRun<M, U>>,
     handler: Option<RecordHandlerFn<M, U>>,
+    url: Option<RecordUrlFn<M>>,
     input: PhantomData<fn() -> In>,
 }
 
@@ -224,6 +230,7 @@ impl<M, U> Action<M, U, NoInput> {
             base: ActionBase::new(name, label),
             can_run: None,
             handler: None,
+            url: None,
             input: PhantomData,
         }
     }
@@ -237,6 +244,7 @@ impl<M, U> Action<M, U, NoInput> {
             base: ActionBase::new(name, label),
             can_run: None,
             handler: None,
+            url: None,
             input: PhantomData,
         }
     }
@@ -249,6 +257,27 @@ impl<M, U> Action<M, U, NoInput> {
         Fut: Future<Output = laravel::Result<ActionOutcome>> + Send + 'static,
     {
         self.handler = Some(Arc::new(move |ctx, record, _input| Box::pin(f(ctx, record))));
+        self
+    }
+
+    /// Turns this action into a plain `<a href>` link whose URL is computed per record after
+    /// `can_run(user, record)` returns `true`. Returning `None` (or an unsafe URL) hides the action
+    /// for that record. Cannot be combined with `.handle(..)`, `.field(..)`, or `.confirm*(..)`.
+    #[must_use]
+    pub fn url<F>(mut self, f: F) -> Self
+    where
+        F: Fn(&M) -> Option<String> + Send + Sync + 'static,
+    {
+        self.base.link = true;
+        self.url = Some(Arc::new(f));
+        self
+    }
+
+    /// Opens a link action in a new browser tab (`target="_blank" rel="noopener noreferrer"`).
+    /// Requires `.url(..)`; enforced at boot by `Panel::check()`.
+    #[must_use]
+    pub fn new_tab(mut self) -> Self {
+        self.base.new_tab = true;
         self
     }
 }
@@ -283,6 +312,7 @@ struct CompiledRecordAction<M, U, In> {
     fields: Vec<FieldSpec>,
     can_run: Option<RecordCanRun<M, U>>,
     handler: Option<RecordHandlerFn<M, U>>,
+    url: Option<RecordUrlFn<M>>,
     input: PhantomData<fn() -> In>,
 }
 
@@ -307,6 +337,14 @@ impl<M: Send + Sync + 'static, U: Send + Sync + 'static> ErasedRecordAction<M, U
 
     fn has_handle(&self) -> bool {
         self.handler.is_some()
+    }
+
+    fn is_link(&self) -> bool {
+        self.url.is_some()
+    }
+
+    fn resolve_url(&self, record: &M) -> Option<String> {
+        self.url.as_ref().and_then(|f| f(record))
     }
 
     fn can_run(&self, user: &U, record: &M) -> bool {
@@ -360,6 +398,14 @@ where
         self.handler.is_some()
     }
 
+    fn is_link(&self) -> bool {
+        false
+    }
+
+    fn resolve_url(&self, _record: &M) -> Option<String> {
+        None
+    }
+
     fn can_run(&self, user: &U, record: &M) -> bool {
         self.can_run.as_ref().is_some_and(|f| f(user, record))
     }
@@ -392,6 +438,7 @@ impl<M: Send + Sync + 'static, U: Send + Sync + 'static> From<Action<M, U, NoInp
             fields: action.base.fields,
             can_run: action.can_run,
             handler: action.handler,
+            url: action.url,
             input: PhantomData,
         };
         Self(Arc::new(compiled))
@@ -410,6 +457,7 @@ where
             fields: action.base.fields,
             can_run: action.can_run,
             handler: action.handler,
+            url: None,
             input: PhantomData,
         };
         Self(Arc::new(compiled))

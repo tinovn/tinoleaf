@@ -14,7 +14,7 @@ use crate::column::{ColumnSpec, TableColumn};
 use crate::csv::{CsvExport, CsvImport, ErasedCsvExport, ErasedCsvImport};
 use crate::filter::{FilterSpec, TableFilter};
 use crate::resource::BoxFuture;
-use crate::schema::{self, BulkAction, EmptyState, RowAction, Sort, SortDirection};
+use crate::schema::{self, BulkAction, EmptyState, EmptyStateAction, RowAction, Sort, SortDirection};
 use crate::value::OrderValue;
 
 /// The list page of a resource of model `M`:
@@ -44,6 +44,7 @@ pub struct Table<M> {
     default_sort_column: Option<&'static str>,
     per_page: Option<u32>,
     empty_state: Option<EmptyState>,
+    empty_action: Option<EmptyStateAction>,
     csv_export: Option<ErasedCsvExport>,
     csv_import: Option<ErasedCsvImport>,
     reorder: Option<ReorderSpec>,
@@ -65,6 +66,7 @@ impl<M> Default for Table<M> {
             default_sort_column: None,
             per_page: None,
             empty_state: None,
+            empty_action: None,
             csv_export: None,
             csv_import: None,
             reorder: None,
@@ -157,6 +159,20 @@ impl<M: Model> Table<M> {
         self
     }
 
+    /// Primary link button shown below the empty-state description when the table is genuinely
+    /// empty (no search, no filter value, not in trash mode).
+    ///
+    /// Requires `.empty_state(..)` on the same table, a 1–60 character label, and a safe relative
+    /// URL (enforced by `Panel::check`).
+    #[must_use]
+    pub fn empty_action(mut self, label: impl Into<String>, url: impl Into<String>) -> Self {
+        self.empty_action = Some(EmptyStateAction {
+            label: label.into(),
+            url: url.into(),
+        });
+        self
+    }
+
     /// Enables CSV export on this table. By default, exports the columns declared on the table.
     #[must_use]
     pub fn export_csv<U: Send + Sync + 'static>(mut self, export: CsvExport<U>) -> Self {
@@ -204,6 +220,10 @@ impl<M: Model> Table<M> {
     pub(crate) fn into_spec(self) -> TableSpec {
         let header_schemas = self.header_actions.iter().map(|a| a.schema.clone()).collect();
         let reorderable = self.reorder.is_some();
+        let mut empty_state = self.empty_state;
+        if let (Some(state), Some(action)) = (&mut empty_state, &self.empty_action) {
+            state.action = Some(action.clone());
+        }
         let schema = schema::Table {
             columns: self.columns.iter().map(|c| c.schema.clone()).collect(),
             filters: self.filters.iter().map(|f| f.schema.clone()).collect(),
@@ -212,7 +232,7 @@ impl<M: Model> Table<M> {
             header_actions: header_schemas,
             default_sort: self.default_sort,
             per_page: self.per_page,
-            empty_state: self.empty_state,
+            empty_state,
             soft_deletes: false,
             csv_export: None,
             csv_import: None,
@@ -226,6 +246,7 @@ impl<M: Model> Table<M> {
             custom_bulk_actions: self.custom_bulk_actions,
             header_actions: self.header_actions,
             default_sort_column: self.default_sort_column,
+            empty_action: self.empty_action,
             csv_export: self.csv_export,
             csv_import: self.csv_import,
             reorder: self.reorder,
@@ -339,6 +360,7 @@ pub(crate) struct TableSpec {
     pub(crate) custom_bulk_actions: Vec<ErasedTableAction>,
     pub(crate) header_actions: Vec<ErasedTableAction>,
     pub(crate) default_sort_column: Option<&'static str>,
+    pub(crate) empty_action: Option<EmptyStateAction>,
     pub(crate) csv_export: Option<ErasedCsvExport>,
     pub(crate) csv_import: Option<ErasedCsvImport>,
     pub(crate) reorder: Option<ReorderSpec>,

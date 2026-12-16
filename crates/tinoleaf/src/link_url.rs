@@ -82,13 +82,25 @@ pub(crate) fn checked_link_url<'a, M: 'static>(
     column: &'a str,
     warned: &mut HashSet<&'a str>,
 ) -> Option<String> {
-    let url = resolver.resolve(record)?;
+    checked_optional_url(resolver.resolve(record), "column", column, warned)
+}
+
+/// Returns `url` only if it passes [`is_safe_relative_url`].
+/// Unsafe URLs are dropped and logged with `tracing::warn!` at most once per `name` in `warned`.
+pub(crate) fn checked_optional_url<'a>(
+    url: Option<String>,
+    kind: &'static str,
+    name: &'a str,
+    warned: &mut HashSet<&'a str>,
+) -> Option<String> {
+    let url = url?;
     if is_safe_relative_url(&url) {
         Some(url)
     } else {
-        if warned.insert(column) {
+        if warned.insert(name) {
             tracing::warn!(
-                column,
+                kind,
+                name,
                 "Tinoleaf dropped an unsafe link URL: URLs must start with `/` (not `//`), contain no `\\`, \
                  whitespace or control characters, and be at most 2048 characters."
             );
