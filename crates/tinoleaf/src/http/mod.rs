@@ -85,7 +85,7 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, pane
             }
             route.post("/_logout", auth::logout::<U>);
             route.middleware(PanelAccess::new(panel.clone())).group(|route| {
-                route.get("/_me", auth::me::<U>);
+                route.get("/_me", on_panel!(panel, |auth: Auth<U>| auth::me(auth, panel).await));
                 if panel.profile.is_some() {
                     route.post(
                         "/_profile/password",

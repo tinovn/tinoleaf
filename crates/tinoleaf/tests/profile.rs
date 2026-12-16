@@ -22,6 +22,7 @@ fn shop() -> Panel<User> {
     panel()
         .staff_area()
         .environment_label("Thử nghiệm")
+        .user_roles(|user: &User| (user.role == "admin").then(|| "Chủ cửa hàng".to_owned()))
         .profile(Profile::new().two_factor("Tiệm bánh Lá").sessions())
 }
 
@@ -327,6 +328,20 @@ async fn the_session_list_shows_devices_and_ends_the_others(app: Application) {
     assert_eq!(after.json()["sessions"].as_array().unwrap().len(), 1);
 }
 
+#[laravel::test(app = create)]
+async fn the_account_menu_shows_the_roles_the_panel_gives(app: Application) {
+    let admin = user("admin").await;
+    let signed = sign_in(&app, &admin, "password", MAC_CHROME).await;
+    let me = app
+        .get("/admin/_me")
+        .header("accept", "application/json")
+        .with_cookies_from(&signed)
+        .await;
+    me.assert_status(200);
+    assert_schema("Me", &me.json());
+    assert_eq!(me.json()["roles"], "Chủ cửa hàng");
+}
+
 fn plain_profile() -> Panel<User> {
     panel().profile(Profile::new())
 }
@@ -339,6 +354,13 @@ fn create_plain_profile() -> Application {
 async fn a_profile_without_two_step_sign_in_has_no_two_factor_endpoints(app: Application) {
     let admin = user("admin").await;
     let signed = sign_in(&app, &admin, "password", MAC_CHROME).await;
+    // No `user_roles`: `_me` has no roles.
+    let me = app
+        .get("/admin/_me")
+        .header("accept", "application/json")
+        .with_cookies_from(&signed)
+        .await;
+    assert!(me.json().get("roles").is_none(), "{}", me.json());
     let password = json!({ "current_password": "password" });
     for path in [
         "/admin/_profile/2fa/setup",

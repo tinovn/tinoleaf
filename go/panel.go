@@ -46,6 +46,7 @@ type Panel[U auth.Authenticatable] struct {
 
 	area             schema.PanelArea
 	environmentLabel string
+	userRoles        func(*U) string
 	profile          *Profile
 
 	// all is every panel of the application, as Register received them, for the panel picker.
@@ -131,6 +132,10 @@ func (p *Panel[U]) StaffArea() *Panel[U] { p.area = schema.PanelAreaStaff; retur
 // EnvironmentLabel puts a chip on the top bar naming the environment, such as "Sản xuất" or "Thử nghiệm",
 // 1 to 40 characters.
 func (p *Panel[U]) EnvironmentLabel(label string) *Panel[U] { p.environmentLabel = label; return p }
+
+// UserRoles gives the user's roles as one line for the account menu, such as "Chủ cửa hàng" (Me.roles);
+// an empty string shows none.
+func (p *Panel[U]) UserRoles(roles func(*U) string) *Panel[U] { p.userRoles = roles; return p }
 
 // Profile adds a profile page at {path}/profile, linked from the account menu: see Profile.
 func (p *Panel[U]) Profile(profile *Profile) *Panel[U] { p.profile = profile; return p }

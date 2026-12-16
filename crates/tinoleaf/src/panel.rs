@@ -41,6 +41,7 @@ pub struct Panel<U> {
     pub(crate) notifications_poll_seconds: Option<u32>,
     pub(crate) area: Option<PanelArea>,
     pub(crate) environment_label: Option<String>,
+    pub(crate) user_roles: Option<fn(&U) -> Option<String>>,
     pub(crate) profile: Option<Profile>,
     pub(crate) find_user: Option<FindUser<U>>,
 }
@@ -82,6 +83,7 @@ impl<U> Clone for Panel<U> {
             notifications_poll_seconds: self.notifications_poll_seconds,
             area: self.area,
             environment_label: self.environment_label.clone(),
+            user_roles: self.user_roles,
             profile: self.profile.clone(),
             find_user: self.find_user,
         }
@@ -112,6 +114,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             notifications_poll_seconds: None,
             area: None,
             environment_label: None,
+            user_roles: None,
             profile: None,
             find_user: None,
         }
@@ -268,6 +271,13 @@ impl<U: Send + Sync + 'static> Panel<U> {
     #[must_use]
     pub fn environment_label(mut self, label: impl Into<String>) -> Self {
         self.environment_label = Some(label.into());
+        self
+    }
+
+    /// The user's roles as one line for the account menu, such as "Chủ cửa hàng" (`Me.roles`); `None` shows none.
+    #[must_use]
+    pub fn user_roles(mut self, roles: fn(&U) -> Option<String>) -> Self {
+        self.user_roles = Some(roles);
         self
     }
 

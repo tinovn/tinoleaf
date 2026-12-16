@@ -278,9 +278,13 @@ func (p *Panel[U]) logout(r *web.Request) *web.Response {
 
 // me describes the signed-in user (the access middleware has let only one through).
 func (p *Panel[U]) me(r *web.Request) *web.Response {
-	me, err := describe(auth.User[U](r))
+	user := auth.User[U](r)
+	me, err := describe(user)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if p.userRoles != nil {
+		me.Roles = strings.TrimSpace(p.userRoles(user))
 	}
 	return web.JSON(me)
 }

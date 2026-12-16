@@ -237,12 +237,21 @@ pub(crate) async fn logout<U: Authenticatable>(auth: Auth<U>) -> laravel::Result
     Ok(StatusCode::NO_CONTENT)
 }
 
-pub(crate) async fn me<U: Authenticatable + Serialize>(auth: Auth<U>) -> laravel::Result<Json<Me>> {
+pub(crate) async fn me<U: Authenticatable + Serialize>(
+    auth: Auth<U>,
+    panel: Arc<Panel<U>>,
+) -> laravel::Result<Json<Me>> {
     let user = auth
         .user()
         .await?
         .ok_or_else(|| laravel::abort_with(401, "Unauthenticated."))?;
-    Ok(Json(describe(&user)?))
+    let mut me = describe(&user)?;
+    // One line, as the account menu shows it; an empty one is left out.
+    me.roles = panel
+        .user_roles
+        .and_then(|roles| roles(&user))
+        .filter(|roles| !roles.trim().is_empty());
+    Ok(Json(me))
 }
 
 /// `id` is the auth id as text; `email` the login field; `name` the `name` field, else the email.
