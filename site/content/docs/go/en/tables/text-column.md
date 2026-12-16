@@ -2,11 +2,11 @@
 title: TextColumn
 navTitle: TextColumn
 groupTitle: Columns
-description: Versatile text column in Go supporting accent-insensitive search, sorting, secondary Description lines, monospace formatting, copy buttons, and relationship titles.
+description: Versatile text column in Go supporting accent-insensitive search, sorting, secondary Description lines, monospace formatting, copy buttons, URL/Download links, and relationship titles.
 order: 50.1
 ---
 
-`tinoleaf.NewTextColumn` projects any model field as plain escaped text while supporting secondary `.Description(&p.Other)` subtitles, `.Mono()` typography, `.Copyable()` clipboard buttons, and scoped `.Relationship(..)` title resolution.
+`tinoleaf.NewTextColumn` projects any model field as plain escaped text while supporting secondary `.Description(&p.Other)` subtitles, `.Mono()` typography, `.Copyable()` clipboard buttons, `.URL(..)` / `.Download()` links, and scoped `.Relationship(..)` title resolution.
 
 :::showcase column-text
 
@@ -111,6 +111,16 @@ tinoleaf.NewTextColumn(&p.SKU).HideBelow(schema.BreakpointMd)
 Truncates the rendered cell text to `n` characters (`1..=500`, enforced at boot by `tinoleaf.New`) with the full text available on hover or focus. The server always sends the full untruncated text in `_rows`, `TableWidget`, and CSV exports.
 
 {{go-snippet:order-note-limit}}
+
+### `URL` and `Download` {#url-download}
+
+Links each cell to a per-record relative path via `.URL(func(*M) string)` (return `""` to omit the link for that row), applied across `_rows`, `RelationManager` tables, and `TableWidget`. Chain `.Download()` to emit `link: "download"` (rendered as `<a href download>` with a download icon). The renderer draws a native `<a href>` that bypasses the SPA router so `_files/...` and download endpoints work directly.
+
+{{go-snippet:order-code-link}}
+
+- **URL rule:** must start with `/`, second character must not be `/` (blocks `//evil`), no `\`, no whitespace or control characters, and at most `2048` characters. Unsafe URLs are stripped from `_urls` by the server (logging at most one `warn` per column per request) and re-checked by the renderer.
+- **Boot checks:** calling `.Download()` without `.URL(..)` or passing a callback with the wrong model type `*M` stops startup.
+- **CSV export:** continues to export plain cell text only, never URLs.
 
 ## Testing {#testing}
 

@@ -45,7 +45,7 @@ Cột chuỗi thuần (`string`, `*string`) bị từ chối lúc khởi động
 
 ## Trường con và điều kiện không gắn cột {#truong-con}
 
-Bên trong `NewRepeater`, mọi trường con phải dùng hàm tạo không gắn cột: `NewInputText`, `NewInputTextarea`, `NewInputSelect` (chỉ `.Option(..)` tĩnh), `NewInputRadio`, `NewInputToggle`, `NewInputNumber`, `NewInputMoney`, `NewInputDatePicker`, `NewInputDateTimePicker`, `NewInputMultiSelect` (tĩnh), `NewInputCheckboxList`, `NewInputTags`, hoặc `NewUntypedRepeater` (tầng 2).
+Bên trong `NewRepeater`, mọi trường con phải dùng hàm tạo không gắn cột: `NewInputText`, `NewInputTextarea`, `NewInputSelect` (lựa chọn `.Option(..)` tĩnh hoặc `.OptionsUsing(..)` động), `NewInputRadio`, `NewInputToggle`, `NewInputNumber`, `NewInputMoney`, `NewInputDatePicker`, `NewInputDateTimePicker`, `NewInputMultiSelect` (tĩnh hoặc `.OptionsUsing(..)` động), `NewInputCheckboxList`, `NewInputTags`, hoặc `NewUntypedRepeater` (tầng 2).
 
 Điều kiện `.VisibleWhen(..)` và `.DisabledWhen(..)` trên trường con dùng bộ hàm `WhenUntyped*` trỏ tới trường anh em trong cùng phần tử, hoặc tới tên `ItemKey` (kiểu chuỗi) và `LockField` (kiểu bool):
 
@@ -62,6 +62,12 @@ tinoleaf.NewUntypedRepeater("values").
 			DisabledWhen(tinoleaf.WhenUntypedEq("locked", true)),
 	)
 ```
+
+## Lựa chọn phụ thuộc trong phần tử {#lua-chon-phu-thuoc}
+
+Trường con `NewInputSelect` và `NewInputMultiSelect` bên trong Repeater (cả hai tầng, trên biểu mẫu chính của resource — không hỗ trợ trong `RelationManager`) có thể dùng `.OptionsUsing(..)` và `.DependsOn(..)`. Khi người dùng đổi trường phụ thuộc cùng phần tử, bộ hiển thị gọi `POST {path}/_options/{resource}/{field_path}` với đường dẫn chấm không chứa chỉ số (ví dụ `option_groups.show_if_value`), gửi kèm `Form`, `Item` và `ItemIndex` (`[1]` hoặc `[1, 0]`). Khi lưu, máy chủ gọi lại callback cho từng phần tử đang hiện và không bị khoá rồi trả `422` đúng đường dẫn ô (như `option_groups.1.show_if_value`) nếu giá trị ngoài danh sách.
+
+{{go-snippet:product-dependent-options}}
 
 ## Kiểm tra lúc khởi động {#kiem-tra-khoi-dong}
 

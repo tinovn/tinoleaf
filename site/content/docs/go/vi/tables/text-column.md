@@ -2,11 +2,11 @@
 title: TextColumn
 navTitle: TextColumn
 groupTitle: Cột bảng
-description: Cột văn bản đa năng trong Go hỗ trợ tìm kiếm không dấu, sắp xếp, dòng phụ Description, chữ đơn cách, nút sao chép và tiêu đề quan hệ belongs_to.
+description: Cột văn bản đa năng trong Go hỗ trợ tìm kiếm không dấu, sắp xếp, dòng phụ Description, chữ đơn cách, nút sao chép, liên kết URL/Download và tiêu đề quan hệ belongs_to.
 order: 50.1
 ---
 
-`tinoleaf.NewTextColumn` chiếu bất kỳ trường struct nào thành văn bản thuần, hỗ trợ dòng phụ `.Description(&p.Other)`, chữ đơn cách `.Mono()`, nút sao chép `.Copyable()` và nạp tiêu đề quan hệ `.Relationship(..)` qua phạm vi của resource đích.
+`tinoleaf.NewTextColumn` chiếu bất kỳ trường struct nào thành văn bản thuần, hỗ trợ dòng phụ `.Description(&p.Other)`, chữ đơn cách `.Mono()`, nút sao chép `.Copyable()`, liên kết `.URL(..)` / `.Download()`, và nạp tiêu đề quan hệ `.Relationship(..)` qua phạm vi của resource đích.
 
 :::showcase column-text
 
@@ -111,6 +111,16 @@ tinoleaf.NewTextColumn(&p.SKU).HideBelow(schema.BreakpointMd)
 Cắt ngắn hiển thị ô ở tối đa `n` ký tự (`1..=500`, `tinoleaf.New` dừng khởi động nếu ngoài khoảng này) kèm tooltip xem đủ nội dung khi rê chuột hoặc focus. Máy chủ luôn giữ nguyên toàn bộ văn bản trong `_rows`, `TableWidget` và xuất CSV.
 
 {{go-snippet:order-note-limit}}
+
+### `URL` và `Download` {#url-download}
+
+Gắn liên kết cho từng ô bằng `.URL(func(*M) string)` (trả chuỗi rỗng `""` để bỏ liên kết ở dòng đó), áp dụng đồng nhất cho `_rows`, bảng của `RelationManager` và `TableWidget`. Gọi thêm `.Download()` để đánh dấu `link: "download"` (bộ hiển thị vẽ thẻ `<a href download>` và biểu tượng tải xuống). Bộ hiển thị luôn vẽ thẻ `<a href>` thường đi thẳng không qua router SPA để đường tải tệp hay đường có tiền tố `_` hoạt động tự nhiên.
+
+{{go-snippet:order-code-link}}
+
+- **Luật URL:** chuỗi phải bắt đầu bằng `/`, ký tự thứ hai không phải `/` (chặn `//evil`), không chứa `\`, không chứa khoảng trắng hay ký tự điều khiển, và dài tối đa `2048` ký tự. URL sai luật bị máy chủ bỏ khỏi `_urls` (ghi `warn` tối đa một lần cho mỗi cột trong một request) và bộ hiển thị kiểm lại trước khi vẽ.
+- **Kiểm lúc khởi động:** gọi `.Download()` mà không có `.URL(..)` hoặc truyền sai kiểu model `*M` sẽ dừng khởi động.
+- **Xuất CSV:** luôn chỉ xuất giá trị văn bản của ô như cũ, không xuất URL.
 
 ## Kiểm thử {#kiem-thu}
 
