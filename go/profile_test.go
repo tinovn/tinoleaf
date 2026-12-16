@@ -232,11 +232,14 @@ func TestTheAccountMenuShowsTheRolesThePanelGives(t *testing.T) {
 	if got := decode[tinoschema.Me](t, me.Body).Roles; got != "Chủ cửa hàng" {
 		t.Fatalf("roles %q", got)
 	}
+}
 
-	// No UserRoles: no roles.
-	plain := newApp(t, adminPanel())
-	makeUser(t, plain, "admin@example.vn", true, false)
-	if body := signedIn(t, plain, macChrome, password).Get("/admin/_me").AssertOK().Body; strings.Contains(body, "roles") {
+// One app per test: on PostgreSQL and MySQL each app holds its own transaction, and a second app writing the
+// same user would wait for the first one's lock.
+func TestWithoutUserRolesTheAccountMenuShowsNone(t *testing.T) {
+	c := newApp(t, adminPanel())
+	makeUser(t, c, "admin@example.vn", true, false)
+	if body := signedIn(t, c, macChrome, password).Get("/admin/_me").AssertOK().Body; strings.Contains(body, "roles") {
 		t.Fatalf("me %s", body)
 	}
 }
