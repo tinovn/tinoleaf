@@ -38,6 +38,7 @@ export interface LeafSceneHandle {
 }
 
 export interface LeafSceneMountOptions {
+  chromeColor?: string;
   onContextLost?: () => void;
 }
 
@@ -220,7 +221,7 @@ export function mountLeafScene(host: HTMLElement, options: LeafSceneMountOptions
   };
   updateCameraFraming();
 
-  const initialPalette = resolveLeafScenePalette(document.documentElement);
+  const initialPalette = resolveLeafScenePalette(document.documentElement, options.chromeColor);
   const envTarget = createStudioEnvironment(renderer, initialPalette);
   scene.environment = envTarget.texture;
 
@@ -624,7 +625,7 @@ export function mountLeafScene(host: HTMLElement, options: LeafSceneMountOptions
     typeof MutationObserver !== "undefined"
       ? new MutationObserver(() => {
           if (disposed) return;
-          applyPalette(resolveLeafScenePalette(document.documentElement));
+          applyPalette(resolveLeafScenePalette(document.documentElement, options.chromeColor));
           if (hasSize) renderer.render(scene, camera);
         })
       : null;

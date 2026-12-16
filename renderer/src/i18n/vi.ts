@@ -364,6 +364,8 @@ export const vi = {
   dependentOptionsEmpty: "Chưa có lựa chọn nào.",
   dependentOptionsLoadFailed: "Không tải được danh sách.",
   clearSelection: "Bỏ chọn",
+  // Action liên kết (1.10)
+  opensNewTab: "(mở trong thẻ mới)",
 };
 
 export type Text = typeof vi;

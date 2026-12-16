@@ -20,13 +20,16 @@ import {
   type MenuItem,
   type Tone,
 } from "@tino/ui";
-import { RotateCcw, Trash2 } from "lucide-react";
+import { ExternalLink, RotateCcw, Trash2 } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { formatMoneyCompact, formatNumber, formatPercent } from "../../../renderer/src/format";
 import { en as rendererEn } from "../../../renderer/src/i18n/en";
 import { vi as rendererVi } from "../../../renderer/src/i18n/vi";
 import { tableColumns } from "../../../renderer/src/nodes/columns";
 import type { Color, Column, Row, Stat } from "../../../renderer/src/schema";
+import editLinkActionFixture from "../../../schema/v1/fixtures/page.shop-products-edit-link-action.json";
+import orderRowLinkActionFixture from "../../../schema/v1/fixtures/page.shop-orders-row-link-action.json";
+import orderActionUrlsFixture from "../../../schema/v1/fixtures/rows.shop-orders-action-urls.json";
 import orderRowsFixture from "../../../schema/v1/fixtures/rows.shop-orders.json";
 import rowsFixture from "../../../schema/v1/fixtures/rows.shop-products.json";
 import trashedRowsFixture from "../../../schema/v1/fixtures/rows.shop-products-trashed.json";
@@ -45,16 +48,38 @@ const ACTION_INITIAL_ROWS: Row[] = [
   { ...rowsFixture.data[2]!, _can: { update: false, delete: true } },
 ];
 
+const HEADER_LINK_ACTION = editLinkActionFixture.actions[0]!;
+const ROW_LINK_ACTION = orderRowLinkActionFixture.table.actions.find(
+  (a): a is { type: "custom"; name: string; label: string; icon: string; link: boolean; new_tab: boolean } =>
+    a.type === "custom" && "link" in a && Boolean(a.link),
+)!;
+const ORDER_ACTION_URLS_BY_KEY = new Map(
+  (orderActionUrlsFixture.data as unknown as Row[]).map((r) => [r._key, r]),
+);
+
 const CUSTOM_ACTION_INITIAL_ROWS: Row[] = [
-  { ...(orderRowsFixture.data[0] as Row) },
+  {
+    ...(orderRowsFixture.data[0] as Row),
+    _can: {
+      ...(orderRowsFixture.data[0] as Row)._can,
+      actions: {
+        ...(orderRowsFixture.data[0] as Row)._can.actions,
+        ...ORDER_ACTION_URLS_BY_KEY.get("1")?._can.actions,
+      },
+    },
+    _action_urls: ORDER_ACTION_URLS_BY_KEY.get("1")?._action_urls
+      ? { [ROW_LINK_ACTION.name]: "/rust/admin?customer=1" }
+      : undefined,
+  },
   {
     _key: "3",
     _can: {
       view: true,
       update: true,
       delete: false,
-      actions: { "confirm-order": false, "cancel-order": true },
+      actions: { "confirm-order": false, "cancel-order": true, [ROW_LINK_ACTION.name]: true },
     },
+    _action_urls: { [ROW_LINK_ACTION.name]: "/rust/admin?customer=3" },
     code: "10483",
     "customer.name": "Hoàng Minh",
     status: "ship",
@@ -140,7 +165,7 @@ function CustomActionShowcase() {
           ? {
               ...row,
               status: "ship",
-              _can: { ...row._can, actions: { "confirm-order": false, "cancel-order": true } },
+              _can: { ...row._can, actions: { ...row._can.actions, "confirm-order": false, "cancel-order": true } },
             }
           : row,
       ),
@@ -167,7 +192,7 @@ function CustomActionShowcase() {
           ? {
               ...row,
               status: "cancel",
-              _can: { ...row._can, actions: { "confirm-order": false, "cancel-order": false } },
+              _can: { ...row._can, actions: { ...row._can.actions, "confirm-order": false, "cancel-order": false } },
             }
           : row,
       ),
@@ -197,7 +222,7 @@ function CustomActionShowcase() {
           return {
             ...row,
             status: "paid",
-            _can: { ...row._can, actions: { "confirm-order": false, "cancel-order": true } },
+            _can: { ...row._can, actions: { ...row._can.actions, "confirm-order": false, "cancel-order": true } },
           };
         }
         skipped++;
@@ -229,6 +254,21 @@ function CustomActionShowcase() {
         onSelect: () => setConfirmOrder(row),
       });
     }
+    if (row._can.actions?.[ROW_LINK_ACTION.name] === true && row._action_urls?.[ROW_LINK_ACTION.name]) {
+      items.push({
+        key: ROW_LINK_ACTION.name,
+        label: (
+          <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
+            <span className="truncate">{en ? "View customer" : ROW_LINK_ACTION.label}</span>
+            {" "}
+            <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2} />
+            <span className="sr-only">{text.opensNewTab}</span>
+          </span>
+        ),
+        icon: <DuoIcon name="user" aria-hidden="true" className="size-[18px]" />,
+        href: row._action_urls[ROW_LINK_ACTION.name],
+      });
+    }
     if (row._can.actions?.["cancel-order"] === true) {
       items.push({
         key: "cancel-order",
@@ -248,6 +288,14 @@ function CustomActionShowcase() {
     <ShowcaseFrame onReset={reset}>
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button
+            kind="secondary"
+            size="sm"
+            href="/rust/admin?category=1"
+            icon={<DuoIcon name="tag" aria-hidden="true" className="size-4" />}
+          >
+            {en ? "View category" : HEADER_LINK_ACTION.label}
+          </Button>
           <Button
             kind="secondary"
             size="sm"

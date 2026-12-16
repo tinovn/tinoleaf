@@ -1,5 +1,8 @@
 // Theme colour resolution for LeafScene: reads live tino-ui CSS custom properties from the document root
-// and falls back to a single RGB table when tokens are absent (e.g. headless unit tests). No hex literals.
+// and falls back to a single RGB table when tokens are absent (e.g. headless unit tests). When `chrome_color`
+// is active, the foliage palette (`neon`, `deep`, `forest`, and lighting tones) derives from the chrome hue.
+// No hex literals.
+import { chromeLeafColors, getActiveChromeColor } from "./chrome-tokens";
 
 export type RgbTriplet = readonly [number, number, number];
 
@@ -85,7 +88,10 @@ export function toRgbString(rgb: RgbTriplet): string {
 }
 
 /** Reads the active tino-ui colour tokens from `root` (defaults to document.documentElement). */
-export function resolveLeafScenePalette(root: Element = document.documentElement): LeafScenePalette {
+export function resolveLeafScenePalette(
+  root: Element = document.documentElement,
+  chromeColor?: string,
+): LeafScenePalette {
   const dark = root.getAttribute("data-theme") === "dark";
   const fallback = dark ? FALLBACK_DARK : FALLBACK_LIGHT;
   const styles = typeof window !== "undefined" && window.getComputedStyle ? window.getComputedStyle(root) : null;
@@ -94,6 +100,24 @@ export function resolveLeafScenePalette(root: Element = document.documentElement
     if (!styles) return backup;
     return parseCssRgb(styles.getPropertyValue(token)) ?? backup;
   };
+
+  const activeChrome = chromeColor ?? getActiveChromeColor(root.ownerDocument);
+  const chromePalette = activeChrome ? chromeLeafColors(activeChrome, dark) : null;
+  if (chromePalette) {
+    return {
+      dark,
+      brand: chromePalette.brand,
+      brandInk: chromePalette.brandInk,
+      neon: chromePalette.neon,
+      deep: chromePalette.deep,
+      forest: chromePalette.forest,
+      heroInk: read("--color-auth-hero-ink", chromePalette.heroInk),
+      codeInk: chromePalette.codeInk,
+      teal: chromePalette.teal,
+      panel: read("--color-panel", fallback.panel),
+      line: read("--color-line-2", fallback.line),
+    };
+  }
 
   return {
     dark,

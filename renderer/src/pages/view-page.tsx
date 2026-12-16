@@ -17,11 +17,12 @@ import {
 } from "../tino-ui";
 import { ActionDialog, actionIcon } from "../actions/action-dialog";
 import { ConfirmDelete, type DeleteTarget } from "../actions/confirm-delete";
+import { LinkActionButton } from "../actions/link-action";
 import { actionButtonKind, actionRunKey, useCustomActionRunner } from "../actions/run-custom-action";
 import { queryKeys, useApi } from "../api/queries";
 import { useLocale, useText } from "../i18n";
 import { EntryNode, type EntryContext, type EntryValue } from "../nodes/entries";
-import { pageHref, useRouter } from "../router";
+import { isSafeLinkUrl, pageHref, useRouter } from "../router";
 import {
   isKnownEntry,
   type CustomAction,
@@ -317,22 +318,31 @@ export function ViewPage({ page, infolist, headerActions, renderActions }: ViewP
   const editHref = pageHref(path, `${resource.slug}/${data.key}/edit`);
   const canUpdate = Boolean(page.page.can.update && data.can.update);
   const canDelete = Boolean(page.page.can.delete && data.can.delete);
-  const pageActions = page.actions ?? [];
+  const pageActions = (page.actions ?? []).filter((a) => !a.link || isSafeLinkUrl(a.url));
   const target = { kind: "row" as const, key: data.key, name: page.page.title };
   const customActions = renderActions
     ? renderActions({ page, record: data, actions: pageActions })
     : pageActions.length > 0
-      ? pageActions.map((action) => (
-          <Button
-            key={action.name}
-            kind={actionButtonKind(action.color)}
-            icon={actionIcon(action.icon, "md")}
-            disabled={custom.runningKey === actionRunKey(action.name, target)}
-            onClick={() => custom.trigger(action, target)}
-          >
-            {action.label}
-          </Button>
-        ))
+      ? pageActions.map((action) =>
+          action.link ? (
+            <LinkActionButton
+              key={action.name}
+              action={action}
+              url={action.url}
+              kind={actionButtonKind(action.color)}
+            />
+          ) : (
+            <Button
+              key={action.name}
+              kind={actionButtonKind(action.color)}
+              icon={actionIcon(action.icon, "md")}
+              disabled={custom.runningKey === actionRunKey(action.name, target)}
+              onClick={() => custom.trigger(action, target)}
+            >
+              {action.label}
+            </Button>
+          ),
+        )
       : null;
   const hasAnyAction = Boolean(headerActions || customActions || canUpdate || canDelete);
 

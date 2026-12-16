@@ -417,7 +417,7 @@
       "rustName": "Action",
       "goName": "NewAction",
       "title": { "vi": "Thao tác tự định nghĩa", "en": "Custom action" },
-      "summary": { "vi": "Thao tác dòng, đầu trang và hàng loạt có can_run bắt buộc, hộp xác nhận và biểu mẫu riêng.", "en": "Row, header, and bulk actions with mandatory can_run checks, confirmations, and typed forms." }
+      "summary": { "vi": "Thao tác dòng, đầu trang và hàng loạt có can_run bắt buộc, hộp xác nhận, biểu mẫu riêng và hành động dạng liên kết.", "en": "Row, header, and bulk actions with mandatory can_run checks, confirmations, typed forms, and link actions." }
     },
     {
       "id": "action-export-csv",
@@ -477,7 +477,7 @@
       "rustName": "RelationManager",
       "goName": "NewHasMany / NewBelongsToMany",
       "title": { "vi": "Quản lý bản ghi liên quan", "en": "Relation manager" },
-      "summary": { "vi": "Bảng bản ghi con has_many và belongs_to_many đặt ngoài form sửa và xem, mở hộp thoại riêng không mất dữ liệu cha.", "en": "Embedded has_many and belongs_to_many tables below edit and view pages with isolated modal create, edit, attach, and detach." }
+      "summary": { "vi": "Bảng bản ghi con has_many và belongs_to_many đặt ngoài form sửa và xem, hỗ trợ chỉ hiện ở trang xem, nút ở trạng thái trống và hộp thoại riêng.", "en": "Embedded has_many and belongs_to_many tables below edit and view pages, with view-only mode, empty-state action buttons, and isolated modals." }
     }
   ]
 }

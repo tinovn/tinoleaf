@@ -2,6 +2,7 @@
 // context loss, unmount cleanup) and live tino-ui CSS token resolution.
 import { act, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { applyChromeColor, clearChromeColor } from "./chrome-tokens";
 import { parseCssRgb, resolveLeafScenePalette } from "./leaf-scene-theme";
 
 const mockDispose = vi.fn();
@@ -109,6 +110,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   delete document.documentElement.dataset.theme;
   document.documentElement.style.cssText = "";
+  clearChromeColor();
 });
 
 describe("leaf-scene-theme", () => {
@@ -139,6 +141,34 @@ describe("leaf-scene-theme", () => {
     const dark = resolveLeafScenePalette(document.documentElement);
     expect(dark.dark).toBe(true);
     expect(dark.brandInk).toEqual([61, 220, 132]);
+  });
+
+  it("derives neon, deep and forest from chrome_color when set and keeps default greens when absent", () => {
+    const hash = String.fromCharCode(35);
+    const defaultPalette = resolveLeafScenePalette(document.documentElement);
+    // Default fallback palette stays green (G > B).
+    expect(defaultPalette.neon[1]).toBeGreaterThan(defaultPalette.neon[2]);
+    expect(defaultPalette.deep[1]).toBeGreaterThan(defaultPalette.deep[2]);
+    expect(defaultPalette.forest[1]).toBeGreaterThan(defaultPalette.forest[2]);
+
+    // Applying a blue chrome_color switches neon, deep and forest to blue shades (B > G).
+    const blue = `${hash}0f2a6e`;
+    applyChromeColor(blue, "light");
+    const bluePalette = resolveLeafScenePalette(document.documentElement);
+    expect(bluePalette.neon[2]).toBeGreaterThan(bluePalette.neon[1]);
+    expect(bluePalette.deep[2]).toBeGreaterThan(bluePalette.deep[1]);
+    expect(bluePalette.forest[2]).toBeGreaterThan(bluePalette.forest[1]);
+    expect(bluePalette.neon).not.toEqual(defaultPalette.neon);
+    expect(bluePalette.deep).not.toEqual(defaultPalette.deep);
+    expect(bluePalette.forest).not.toEqual(defaultPalette.forest);
+
+    // Explicit chromeColor parameter overrides even after clearing the document sheet.
+    clearChromeColor();
+    expect(resolveLeafScenePalette(document.documentElement)).toEqual(defaultPalette);
+    const explicitRed = resolveLeafScenePalette(document.documentElement, `${hash}b42318`);
+    expect(explicitRed.neon[0]).toBeGreaterThan(explicitRed.neon[1]);
+    expect(explicitRed.deep[0]).toBeGreaterThan(explicitRed.deep[1]);
+    expect(explicitRed.forest[0]).toBeGreaterThan(explicitRed.forest[1]);
   });
 });
 
