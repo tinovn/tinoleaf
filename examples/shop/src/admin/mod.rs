@@ -14,6 +14,8 @@ pub fn panel() -> Panel<User> {
         .path("/admin")
         .brand("Shop")
         .locale(Locale::Vi)
+        .staff_area()
+        .user_roles(|user: &User| resources::role_label(&user.role).map(str::to_owned))
         .database_notifications()
         .global_search_placeholder("Tìm đơn hàng, sản phẩm, khách hàng")
         .access(AdminPolicy::view_panel)
@@ -25,8 +27,18 @@ pub fn panel() -> Panel<User> {
         .resource::<resources::ProductResource>()
         .resource::<resources::CategoryResource>()
         .resource::<resources::TagResource>()
+        .navigation_group("Cửa hàng")
+        .resource::<resources::StaffResource>()
         .widget(dashboard::numbers())
         .widget(dashboard::revenue_chart())
         .widget(dashboard::latest_orders())
+}
+// docs:end
+
+/// Trang hồ sơ: đổi mật khẩu, xác thực hai bước bằng ứng dụng, các phiên đăng nhập. Không bật ở demo công
+/// khai, vì khách dùng chung tài khoản: một người đổi mật khẩu hay bật mã thì người sau không vào được.
+// docs:start shop-profile
+pub fn profile() -> Profile {
+    Profile::new().two_factor("Shop").sessions()
 }
 // docs:end

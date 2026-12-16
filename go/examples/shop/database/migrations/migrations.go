@@ -18,4 +18,6 @@ var All = []db.Migration{
 	{Name: "2026_12_18_000001_add_image_path_to_products", Run: addImagePathToProducts},
 	{Name: "2026_12_18_000002_create_tinoleaf_notifications_table", Run: createTinoleafNotificationsTable},
 	{Name: "2026_12_18_000010_add_is_warehouse_to_users", Run: addIsWarehouseToUsers},
+	{Name: "2026_12_19_000001_create_tinoleaf_two_factor_table", Run: createTinoleafTwoFactorTable},
+	{Name: "2026_12_19_000002_add_staff_fields_to_users", Run: addStaffFieldsToUsers},
 }

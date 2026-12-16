@@ -17,6 +17,15 @@ pub struct User {
     /// Nhân viên bếp và kho: chỉ vào panel `/warehouse`.
     #[default]
     pub is_warehouse: bool,
+    /// Vai trò hiện ở menu tài khoản và bảng Nhân viên: `owner`, `manager` hoặc `kitchen`.
+    #[default]
+    pub role: String,
+    /// Lúc chủ cửa hàng khoá tài khoản: không đăng nhập được, mọi phiên đã bị đăng xuất.
+    #[default]
+    pub locked_at: Option<Timestamp>,
+    /// Lý do chủ cửa hàng ghi khi khoá.
+    #[default]
+    pub lock_reason: Option<String>,
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
     pub created_at: Timestamp,

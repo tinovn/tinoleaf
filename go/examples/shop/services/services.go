@@ -10,12 +10,21 @@ import (
 
 type Services struct {
 	AdminPath string
+	// PublicDemo: DEMO_LOGINS lists shared accounts, so nobody may lock them or change their sign-in.
+	PublicDemo bool
 }
 
 func New(env *config.Env, app *laravel.App) Services {
 	return Services{
-		AdminPath: normalizeAdminPath(env.String("ADMIN_PATH", "")),
+		AdminPath:  normalizeAdminPath(env.String("ADMIN_PATH", "")),
+		PublicDemo: strings.TrimSpace(env.String("DEMO_LOGINS", "")) != "",
 	}
+}
+
+// PublicDemoOf says whether the app is a public demo with shared accounts.
+func PublicDemoOf(ctx context.Context) bool {
+	svc := From(ctx)
+	return svc != nil && svc.PublicDemo
 }
 
 func From(ctx context.Context) *Services {

@@ -49,7 +49,7 @@ func (*MakeTinoleafUser) Run(ctx context.Context, c *console.Console) error {
 		return err
 	}
 	now := date.Now(ctx)
-	user := models.User{Name: name, Email: strings.TrimSpace(email), Password: hashed, IsAdmin: true, EmailVerifiedAt: &now}
+	user := models.User{Name: name, Email: strings.TrimSpace(email), Password: hashed, IsAdmin: true, Role: "owner", EmailVerifiedAt: &now}
 	if err := model.Create(ctx, &user); err != nil {
 		return err
 	}

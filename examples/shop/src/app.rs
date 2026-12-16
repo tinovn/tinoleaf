@@ -30,12 +30,20 @@ impl ServiceProvider for ShopAdminProvider {
         let warehouse = admin.clone();
         let provider = TinoleafServiceProvider::<React>::new()
             .panel(move || {
-                configured(
+                let panel = configured(
                     crate::admin::panel(),
                     admin.path.as_deref(),
                     admin.asset_prefix.as_deref(),
                     admin.demo_logins.as_deref(),
-                )
+                );
+                match admin
+                    .demo_logins
+                    .as_deref()
+                    .is_some_and(|logins| !logins.trim().is_empty())
+                {
+                    true => panel,
+                    false => panel.profile(crate::admin::profile()),
+                }
             })
             .panel(move || {
                 configured(

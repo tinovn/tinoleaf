@@ -16,8 +16,8 @@ import (
 	"github.com/tinovn/tinoleaf/go/examples/shop/models"
 )
 
-// DemoUsers creates the sample users of the panel's end-to-end tests: admin@example.com and
-// admin2@example.com (they may use both panels), kho@example.com (only the Bếp & Kho panel) and
+// DemoUsers creates the sample users of the panel's end-to-end tests: admin@example.com (the owner) and
+// admin2@example.com (a manager), who may use both panels, kho@example.com (only the Bếp & Kho panel) and
 // user@example.com (no panel), with the password read
 // from SHOP_ADMIN_PASSWORD. Only on a developer machine and in tests.
 type DemoUsers struct{}
@@ -42,14 +42,16 @@ func (*DemoUsers) Run(ctx context.Context, c *console.Console) error {
 	for _, u := range []struct {
 		email, name      string
 		admin, warehouse bool
+		role             string
 	}{
-		{"admin@example.com", "Quản trị Shop", true, false},
-		{"admin2@example.com", "Quản trị thứ hai", true, false},
-		{"kho@example.com", "Nhân viên kho", false, true},
-		{"user@example.com", "Người dùng Shop", false, false},
+		{"admin@example.com", "Quản trị Shop", true, false, "owner"},
+		{"admin2@example.com", "Quản trị thứ hai", true, false, "manager"},
+		{"kho@example.com", "Nhân viên kho", false, true, "kitchen"},
+		{"user@example.com", "Người dùng Shop", false, false, ""},
 	} {
 		_, _, err := model.UpdateOrCreate[models.User](ctx, db.Values{"email": u.email}, db.Values{
-			"name": u.name, "password": hashed, "is_admin": u.admin, "is_warehouse": u.warehouse, "email_verified_at": date.Now(ctx),
+			"name": u.name, "password": hashed, "is_admin": u.admin, "is_warehouse": u.warehouse, "role": u.role,
+			"email_verified_at": date.Now(ctx),
 		})
 		if err != nil {
 			return err
