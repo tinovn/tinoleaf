@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- CI runs the Rust and Go suites (library and Shop example) on PostgreSQL 18 and MySQL 8.4 on every pull request (`.github/workflows/ci-db.yml`), beside the SQLite runs; each job starts its own throwaway servers on loopback (`scripts/ci-services.sh`) and deletes them at the end.
+- The roadmap lists the 0.3 platform ideas (multi-tenancy, real-time collaboration, plugins, public API generation, AI assistant) as under consideration with no date.
+
 ## [go/v0.2.0] - 2026-12-16
 
 The Laravel Go version (`go/`, module `github.com/tinovn/tinoleaf/go`), same scope as `0.2.0` (`schema/v1` `1.1`–`1.6`, same HTTP contract, and the byte-identical embedded renderer bundle in `go/dist`).

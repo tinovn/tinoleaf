@@ -17,10 +17,11 @@ This page tracks what shipped in `go/v0.2.0` (synchronized with Rust `v0.2.0`) a
 
 ## Planned after go/v0.2.0 {#planned-after-0-2-0}
 
-- **Databases and search:** sorting and searching across `belongs_to` relationship columns, simple pagination, accent folding beyond Vietnamese letters, and automated PostgreSQL/MySQL CI runs alongside SQLite (`README.md` §Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md` §7, §13).
+- **Databases and search:** sorting and searching across `belongs_to` relationship columns, simple pagination, and accent folding beyond Vietnamese letters (`README.md` §Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md` §7, §13).
 - **Tables, widgets, and pages:** aggregate columns over relationships (counts, sums, latest values), computed columns, server-side widget query caching, and custom/settings pages (`README.md` §Roadmap, `docs/quyet-dinh.md` §10, §12).
 - **Concurrency and sign-in hardening:** reloading records with a row-level lock (`SELECT ... FOR UPDATE`) inside update transactions, capping integer inputs at `2^53 - 1`, and adding a known-device cookie or console unlock command for the `50 / hour` account ceiling (`CHANGELOG.md`, `docs/quyet-dinh.md` §13, §15).
-- **Platform and 0.3+:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant, and keeping Go parity with future `go.laravel.com` and Rust releases (`README.md` §Roadmap, `go/README.md`).
+- **Go parity:** keeping Go parity with future `go.laravel.com` and Rust releases (`README.md` §Roadmap, `go/README.md`).
+- **Under consideration, no date:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant. These are ideas, not commitments (`README.md` §Roadmap).
 
 :::cards
 - project | Project overview | Check current `go/v0.2.0` and `v0.2.0` compatibility.

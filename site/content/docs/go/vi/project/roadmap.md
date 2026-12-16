@@ -17,10 +17,11 @@ Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.
 
 ## Kế hoạch sau go/v0.2.0 {#ke-hoach-sau-0-2-0}
 
-- **Cơ sở dữ liệu và tìm kiếm:** sắp xếp và tìm kiếm trên cột quan hệ `belongs_to`, phân trang rút gọn, gộp dấu mở rộng ngoài chữ cái tiếng Việt và chạy tự động PostgreSQL/MySQL trong CI song song với SQLite (`README.md` mục Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md` §7, §13).
+- **Cơ sở dữ liệu và tìm kiếm:** sắp xếp và tìm kiếm trên cột quan hệ `belongs_to`, phân trang rút gọn và gộp dấu mở rộng ngoài chữ cái tiếng Việt (`README.md` mục Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md` §7, §13).
 - **Bảng dữ liệu, widget và trang:** cột tổng hợp qua quan hệ (đếm, tính tổng, giá trị mới nhất), cột tính toán, bộ nhớ đệm truy vấn widget phía máy chủ và trang cấu hình riêng (`settings page`) (`README.md` mục Roadmap, `docs/quyet-dinh.md` §10, §12).
 - **Gia cố đồng thời và đăng nhập:** nạp lại bản ghi kèm khoá dòng (`SELECT ... FOR UPDATE`) trong giao dịch cập nhật, chặn trần `2^53 - 1` trên ô nhập số nguyên và bổ sung cookie thiết bị đã biết hoặc lệnh mở khoá cho trần `50 lần / giờ` theo email (`CHANGELOG.md`, `docs/quyet-dinh.md` §13, §15).
-- **Nền tảng và 0.3+:** đa tổ chức (`{path}/{tenant}/...`), cộng tác thời gian thực (WebSocket / SSE), hệ plugin đóng gói ngoài, sinh API công khai REST / GraphQL, trợ lý AI tích hợp và giữ đồng bộ bản Go với các phiên bản `go.laravel.com` và Rust kế tiếp (`README.md` mục Roadmap, `go/README.md`).
+- **Đồng bộ bản Go:** giữ đồng bộ bản Go với các phiên bản `go.laravel.com` và Rust kế tiếp (`README.md` mục Roadmap, `go/README.md`).
+- **Đang cân nhắc, chưa hẹn ngày:** đa tổ chức (`{path}/{tenant}/...`), cộng tác thời gian thực (WebSocket / SSE), hệ plugin đóng gói ngoài, sinh API công khai REST / GraphQL, trợ lý AI tích hợp. Đây là ý tưởng, chưa phải cam kết (`README.md` mục Roadmap).
 
 :::cards
 - project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `go/v0.2.0` và `v0.2.0`.

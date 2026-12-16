@@ -1,0 +1,115 @@
+# PR gate: the Rust and Go test suites (library and Shop example) on PostgreSQL 18 and MySQL 8.4, beside the
+# SQLite runs of ci-rust and ci-go. Each job starts its own throwaway servers as the runner user
+# (scripts/ci-services.sh: 127.0.0.1, free ports >= 32768, data under $RUNNER_TEMP) and deletes them at the end:
+# no shared database. Runs only on this repository's self-hosted runner (labels linuxtest, tinoleaf-ci): no
+# GitHub-hosted runner, no secrets, no `environment:`. Actions are pinned by commit SHA.
+name: ci-db
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-db-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  RUST_BACKTRACE: "1"
+
+jobs:
+  rust-db:
+    # Public repo: a pull request from a fork never reaches the self-hosted runner. Outside contributors' runs also
+    # need approval (repo setting); this guard is the second lock.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linuxtest, tinoleaf-ci]
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the toolchain of rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: ./.github/actions/ci-cache
+        with:
+          family: rust
+      - name: Start PostgreSQL 18 and MySQL 8.4 of this job
+        id: services
+        run: bash scripts/ci-services.sh start
+      - name: tinoleaf on PostgreSQL
+        if: ${{ !cancelled() && steps.services.outcome == 'success' }}
+        run: cargo test -p tinoleaf --locked
+        env:
+          TINOLEAF_TEST_DATABASE_URL: ${{ env.PG_LIB_URL }}
+      - name: Shop on PostgreSQL
+        if: ${{ !cancelled() && steps.services.outcome == 'success' }}
+        run: cargo test -p shop --locked
+        env:
+          TINOLEAF_TEST_DATABASE_URL: ${{ env.PG_SHOP_URL }}
+      - name: tinoleaf on MySQL
+        if: ${{ !cancelled() && steps.services.outcome == 'success' }}
+        run: cargo test -p tinoleaf --locked
+        env:
+          TINOLEAF_TEST_DATABASE_URL: ${{ env.MYSQL_LIB_URL }}
+      - name: Shop on MySQL
+        if: ${{ !cancelled() && steps.services.outcome == 'success' }}
+        run: cargo test -p shop --locked
+        env:
+          TINOLEAF_TEST_DATABASE_URL: ${{ env.MYSQL_SHOP_URL }}
+      - name: Stop the servers, delete their data
+        if: always() && env.CI_SERVICES_DIR != ''
+        run: bash scripts/ci-services.sh stop
+
+  go-db:
+    # Public repo: a pull request from a fork never reaches the self-hosted runner. Outside contributors' runs also
+    # need approval (repo setting); this guard is the second lock.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linuxtest, tinoleaf-ci]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with: { go-version-file: go/go.mod, cache: false }
+      - uses: ./.github/actions/ci-cache
+        with:
+          family: go
+      - name: Go caches in the cache directory
+        run: |
+          echo "GOCACHE=$CARGO_TARGET_DIR/build" >>"$GITHUB_ENV"
+          echo "GOMODCACHE=$CARGO_TARGET_DIR/mod" >>"$GITHUB_ENV"
+      - name: Start PostgreSQL 18 and MySQL 8.4 of this job
+        id: services
+        run: bash scripts/ci-services.sh start
+      - name: go on PostgreSQL
+        if: ${{ !cancelled() && steps.services.outcome == 'success' }}
+        working-directory: go
+        run: go test -count=1 ./...
+        env:
+          TINOLEAF_TEST_DATABASE_URL: ${{ env.PG_LIB_URL }}
+      - name: Shop on PostgreSQL
+        if: ${{ !cancelled() && steps.services.outcome == 'success' }}
+        working-directory: go/examples/shop
+        run: go test -count=1 ./...
+        env:
+          TINOLEAF_TEST_DATABASE_URL: ${{ env.PG_SHOP_URL }}
+      - name: go on MySQL
+        if: ${{ !cancelled() && steps.services.outcome == 'success' }}
+        working-directory: go
+        run: go test -count=1 ./...
+        env:
+          TINOLEAF_TEST_DATABASE_URL: ${{ env.MYSQL_LIB_URL }}
+      - name: Shop on MySQL
+        if: ${{ !cancelled() && steps.services.outcome == 'success' }}
+        working-directory: go/examples/shop
+        run: go test -count=1 ./...
+        env:
+          TINOLEAF_TEST_DATABASE_URL: ${{ env.MYSQL_SHOP_URL }}
+      - name: Stop the servers, delete their data
+        if: always() && env.CI_SERVICES_DIR != ''
+        run: bash scripts/ci-services.sh stop

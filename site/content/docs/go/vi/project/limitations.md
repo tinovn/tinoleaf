@@ -10,7 +10,7 @@ Tinoleaf `go/v0.2.0` có cùng phạm vi tính năng với bản Rust `0.2.0`. M
 ## Framework và trình điều khiển cơ sở dữ liệu {#csdl-va-framework}
 
 - **Go 1.27 & `go.laravel.com v0.3.0`:** module sử dụng tính năng của Go 1.27 (`encoding/json/v2` và phương thức generic trên `.Relationship(..)`) và tương thích với `go.laravel.com v0.3.0` (`go/README.md`, `docs/quyet-dinh.md` §14).
-- **CI cơ sở dữ liệu và đánh chỉ mục tìm kiếm:** tìm kiếm tiếng Việt không dấu đã chạy đồng nhất trên SQLite (`go/sqlitefold` hoặc tự lùi về `replace()` lồng), PostgreSQL (`translate`) và MySQL / MariaDB (không còn cảnh báo khởi động), chỉ gộp chữ cái và dấu tổ hợp tiếng Việt (chưa gộp các hệ chữ có dấu khác). GitHub Actions CI mặc định chạy SQLite, còn bộ test PostgreSQL 18 và MySQL 8.4 chạy qua `TINOLEAF_TEST_DATABASE_URL`. Bảng lớn cần chỉ mục biểu thức (`pg_trgm` GIN trên PostgreSQL) hoặc cột sinh (MySQL) (`go/README.md`, `guides/databases-and-search`).
+- **CI cơ sở dữ liệu và đánh chỉ mục tìm kiếm:** tìm kiếm tiếng Việt không dấu đã chạy đồng nhất trên SQLite (`go/sqlitefold` hoặc tự lùi về `replace()` lồng), PostgreSQL (`translate`) và MySQL / MariaDB (không còn cảnh báo khởi động), chỉ gộp chữ cái và dấu tổ hợp tiếng Việt (chưa gộp các hệ chữ có dấu khác). GitHub Actions CI chạy bộ test trên SQLite (`ci-rust`, `ci-go`) và chạy lại trên PostgreSQL 18 và MySQL 8.4 (`ci-db`). Bảng lớn cần chỉ mục biểu thức (`pg_trgm` GIN trên PostgreSQL) hoặc cột sinh (MySQL) (`go/README.md`, `guides/databases-and-search`).
 
 ## Panel, resource, bảng và biểu mẫu {#panel-va-resource}
 

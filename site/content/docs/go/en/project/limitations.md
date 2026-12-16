@@ -10,7 +10,7 @@ Tinoleaf `go/v0.2.0` matches the exact scope of Rust `0.2.0`. Every constraint b
 ## Framework and database drivers {#database-and-framework}
 
 - **Go 1.27 & `go.laravel.com v0.3.0`:** the module relies on Go 1.27 (`encoding/json/v2` and generic methods on `.Relationship(..)`) and targets `go.laravel.com v0.3.0` (`go/README.md`, `docs/quyet-dinh.md` §14).
-- **Database CI and search indexing:** accent-insensitive Vietnamese search works across SQLite (`go/sqlitefold` or nested `replace()` fallback), PostgreSQL (`translate`), and MySQL / MariaDB without any boot warning, folding Vietnamese letters and combining marks only (not other diacritic scripts). GitHub Actions CI runs SQLite by default while PostgreSQL 18 and MySQL 8.4 suites run via `TINOLEAF_TEST_DATABASE_URL`. Large tables need an expression index (`pg_trgm` GIN on PostgreSQL) or generated column (MySQL) (`go/README.md`, `guides/databases-and-search`).
+- **Database CI and search indexing:** accent-insensitive Vietnamese search works across SQLite (`go/sqlitefold` or nested `replace()` fallback), PostgreSQL (`translate`), and MySQL / MariaDB without any boot warning, folding Vietnamese letters and combining marks only (not other diacritic scripts). GitHub Actions CI runs the suites on SQLite (`ci-rust`, `ci-go`) and again on PostgreSQL 18 and MySQL 8.4 (`ci-db`). Large tables need an expression index (`pg_trgm` GIN on PostgreSQL) or generated column (MySQL) (`go/README.md`, `guides/databases-and-search`).
 
 ## Panels, resources, tables, and forms {#panels-and-resources}
 

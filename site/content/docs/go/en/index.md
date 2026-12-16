@@ -25,8 +25,8 @@ Tinoleaf for [Laravel Go](https://go.laravel.com) (`github.com/tinovn/tinoleaf/g
 | Laravel Go | `go.laravel.com v0.3.0` | Tested on `v0.3.0` |
 | Go | `1.27` | Tested on `1.27.1` (uses Go 1.27 generic methods) |
 | SQLite | Supported with accent-insensitive Vietnamese search (`go/sqlitefold` or `replace()`) | Tested on every CI run (`go/` and `go/examples/shop`) |
-| PostgreSQL | Supported with accent-insensitive Vietnamese search (`translate`) | Tested on PostgreSQL 18 via `TINOLEAF_TEST_DATABASE_URL` (`go/` and `go/examples/shop`) |
-| MySQL | Supported (MySQL / MariaDB) with accent-insensitive Vietnamese search | Tested on MySQL 8.4 via `TINOLEAF_TEST_DATABASE_URL` (`go/` and `go/examples/shop`) |
+| PostgreSQL | Supported with accent-insensitive Vietnamese search (`translate`) | Tested on every CI run on PostgreSQL 18 (`go/` and `go/examples/shop`) |
+| MySQL | Supported (MySQL / MariaDB) with accent-insensitive Vietnamese search | Tested on every CI run on MySQL 8.4 (`go/` and `go/examples/shop`) |
 | Panel languages | Vietnamese (`tinoleaf.Vi`), English (`tinoleaf.En`) | Both tested end-to-end |
 | Browsers | Evergreen browsers with ES2022 modules | Passes the shared renderer Playwright suite (`E2E_SHOP=go`) |
 
