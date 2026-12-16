@@ -6,12 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [go/v0.2.2] - 2026-12-16
+
+The Laravel Go version, same scope as `0.2.2` (`schema/v1` `1.8`, same HTTP contract, byte-identical `go/dist`).
+
+### Added
+
+- `NewRepeater` / `NewUntypedRepeater`, `VisibleWhen` with `WhenUntypedEq` / `WhenUntypedNeq` / `WhenUntypedIn` / `WhenUntypedNotIn` / `WhenUntypedFilled` / `WhenUntypedBlank`, `Table.Reorderable` and `Table.BeforeReorder` with the `_reorder` routes, and `ActionOutcome.FillForm`.
+
+### Changed
+
+- Same as `0.2.2`: `DisabledWhen` and `VisibleWhen` are allowed in relation manager forms and custom action dialogs.
+
+## [0.2.2] - 2026-12-16
+
 ### Added
 
 - Conditional field visibility (schema v1.8): `.visible_when(When<M>)` in Rust and `.VisibleWhen(Condition)` in Go across all field types, together with untyped condition helpers (`When::eq_untyped`, `When::neq_untyped`, `When::is_in_untyped`, `When::not_in_untyped`, `When::filled_untyped`, `When::blank_untyped` in Rust; `WhenUntypedEq`, `WhenUntypedNeq`, `WhenUntypedIn`, `WhenUntypedNotIn`, `WhenUntypedFilled`, `WhenUntypedBlank` in Go) for `Repeater` sub-fields and custom action dialogs. Boot checks enforce same-scope targets (including `item_key` as string and `lock_field` as bool inside a `Repeater`) and forbid self-targets and `visible_when` cycles. On save, the server merges state, evaluates `visible_when` in topological order (treating hidden fields as `null`), then evaluates `disabled_when`; submitted values for hidden or locked fields are ignored (updates preserve stored values, creates and action dialogs fall back to defaults or empty, and hidden repeater sub-fields are omitted).
 - Structured `Repeater` form field (schema v1.8): `Repeater::make` / `Repeater::make_untyped` (`.field`, `.add_label`, `.item_key`, `.item_label`, `.lock_field`, `.reorderable(bool)`, `.collapsible(bool)`, `.cloneable(bool)`, `.min_items`, `.max_items`, `.columns`, `.default`) in Rust and `NewRepeater` / `NewUntypedRepeater` (`.Field`, `.AddLabel`, `.ItemKey`, `.ItemLabel`, `.LockField`, `.Reorderable(bool)`, `.Collapsible(bool)`, `.Cloneable(bool)`, `.MinItems`, `.MaxItems`, `.Columns`, `.Default`) in Go, accepting JSON value columns only (no plain `String` columns) on resource and `RelationManager` forms up to two nesting levels. Server normalization enforces strict per-field shapes, item count bounds (`max_items` defaulting to 200), server-owned `item_key` matching (stripping keys on create and unmatched keys on update; rejecting duplicate keys with `422`), server-owned `lock_field` flags (a `lock_field` requires an `item_key` at boot; ignoring client values and refusing deletion or reparenting of locked items or parents containing locked children with locale-aware `422` errors), conditional sub-fields, and dotted-path validation errors (such as `items.1.values.0.label`).
 - Drag-and-drop row reordering (schema v1.8): `Table::reorderable` and `Table::before_reorder` in Rust (`Table.Reorderable` and `Table.BeforeReorder` in Go) backed by integer order columns (`i16`/`i32`/`i64`/`u16`/`u32`/`u64` in Rust; `int*`/`uint*` in Go), serving `POST {path}/_records/{resource}/_reorder` and `POST {path}/_relations/{resource}/{key}/{relation}/_reorder` (`404` on non-reorderable tables or `belongs_to_many` relations). When no `sort` parameter is present, `_rows` sorts by the order column ascending then primary key. Access and scope checks require `can_view_any` (and parent `can_update` on relations), 1–200 unique keys matching the exact live `query(user)` scope, and `can_update` on every record (`403` before `422`), then run `before_reorder` and write positions `1..=n` in a single transaction returning `204`.
 - Unsaved edit form filling from single-record actions (schema v1.8): `ActionOutcome::fill_form` in Rust and `ActionOutcome.FillForm` in Go emitting `ActionResult.fill_form`. The server retains `fill_form` only on single-record resource actions (edit/view page header actions and row actions), strips any key not declared on the resource form, and removes `fill_form` completely on bulk and list header actions.
+- Renderer: repeater item cards (two levels, collapse, clone, locked badge, add and remove within `min_items` / `max_items`), one drag handle for repeaters and tables that works with mouse, touch and keyboard (Space or Enter to pick up and drop, arrow keys, Home and End, Escape to cancel) with Vietnamese and English `aria-live` announcements and "Move up" / "Move down" buttons, `visible_when` evaluated in dependency order in forms, relation forms, action dialogs and repeater items, dotted `422` paths shown under the right sub-field (collapsed items with errors open), and `fill_form` applied on the edit page with a one-step Undo in the save bar.
 - Shop examples and Rust/Go documentation updated across `Repeater`, `visible_when`, `reorderable` / `before_reorder`, `fill_form`, and `redirect`.
 
 ### Changed

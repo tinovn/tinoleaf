@@ -1,8 +1,8 @@
 // Canonical public repository URL and install commands shared across Home and Docs.
 
 export const GITHUB_REPO_URL = "https://github.com/tinovn/tinoleaf";
-export const INSTALL = `cargo add --git ${GITHUB_REPO_URL} --tag v0.2.1 tinoleaf tinoleaf-react`;
-export const GO_INSTALL = "go get github.com/tinovn/tinoleaf/go@go/v0.2.1";
+export const INSTALL = `cargo add --git ${GITHUB_REPO_URL} --tag v0.2.2 tinoleaf tinoleaf-react`;
+export const GO_INSTALL = "go get github.com/tinovn/tinoleaf/go@go/v0.2.2";
 
 /** Number of documentation pages per edition (Rust 61, Go 61, in both Vietnamese and English). */
 export const DOC_PAGES_PER_EDITION = 61;

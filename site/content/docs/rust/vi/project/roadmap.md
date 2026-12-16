@@ -5,7 +5,11 @@ description: Các hạng mục đã phát hành ở Tinoleaf 0.2.0 và kế ho�
 order: 132
 ---
 
-Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` và `0.2.1` (`v0.2.1` và `go/v0.2.1`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0`, `0.2.1` và `0.2.2` (`v0.2.2` và `go/v0.2.2`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+
+## Đã phát hành ở 0.2.2 {#da-phat-hanh-0-2-2}
+
+- **Các phần cho trình dựng biểu mẫu:** trường `Repeater` soạn danh sách phần tử ngay trên một màn hình (hai tầng, khoá phần tử do máy chủ giữ), kéo thả hoặc dùng bàn phím đổi thứ tự dòng trên bảng và bảng quan hệ (`reorderable`, `before_reorder`, `_reorder`), ẩn hiện trường theo giá trị trường khác (`visible_when`, dùng được cả trong form quan hệ và hộp thoại action), và action điền sẵn form sửa có hoàn tác một bước (`fill_form`). Schema `v1.8` (`CHANGELOG.md`).
 
 ## Đã phát hành ở 0.2.1 {#da-phat-hanh-0-2-1}
 
@@ -28,6 +32,6 @@ Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` v
 - **Đang cân nhắc, chưa hẹn ngày:** đa tổ chức (`{path}/{tenant}/...`), cộng tác thời gian thực (WebSocket / SSE), hệ plugin đóng gói ngoài, sinh API công khai REST / GraphQL, trợ lý AI tích hợp. Đây là ý tưởng, chưa phải cam kết (`README.md` mục Roadmap).
 
 :::cards
-- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `v0.2.1` và `go/v0.2.1`.
-- project/limitations | Giới hạn đã biết ở 0.2 | Xem các giới hạn phạm vi hiện hành ở `0.2.1`.
+- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `v0.2.2` và `go/v0.2.2`.
+- project/limitations | Giới hạn đã biết ở 0.2 | Xem các giới hạn phạm vi hiện hành ở `0.2.2`.
 :::

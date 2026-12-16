@@ -5,7 +5,11 @@ description: Shipped Tinoleaf go/v0.2.0 milestones and planned capabilities afte
 order: 132
 ---
 
-This page tracks what shipped in `go/v0.2.0` and `go/v0.2.1` (synchronized with Rust `v0.2.0` and `v0.2.1`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `go/v0.2.0`, `go/v0.2.1` and `go/v0.2.2` (synchronized with Rust `v0.2.0`, `v0.2.1` and `v0.2.2`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in go/v0.2.2 {#shipped-in-0-2-2}
+
+- **Form builder pieces:** a `NewRepeater` field for lists of items edited on one screen (two levels, server-owned item keys and locks), rows reordered by drag and drop or the keyboard on tables and relation managers (`Reorderable`, `BeforeReorder`, `_reorder`), fields shown by another field's value (`VisibleWhen`, also in relation forms and action dialogs), and actions that fill the edit form with one-step undo (`FillForm`). Schema `v1.8` (`CHANGELOG.md`).
 
 ## Shipped in go/v0.2.1 {#shipped-in-0-2-1}
 
@@ -28,6 +32,6 @@ This page tracks what shipped in `go/v0.2.0` and `go/v0.2.1` (synchronized with 
 - **Under consideration, no date:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant. These are ideas, not commitments (`README.md` §Roadmap).
 
 :::cards
-- project | Project overview | Check current `go/v0.2.1` and `v0.2.1` compatibility.
-- project/limitations | Known limitations in 0.2 | Review current `go/v0.2.1` boundaries and workarounds.
+- project | Project overview | Check current `go/v0.2.2` and `v0.2.2` compatibility.
+- project/limitations | Known limitations in 0.2 | Review current `go/v0.2.2` boundaries and workarounds.
 :::

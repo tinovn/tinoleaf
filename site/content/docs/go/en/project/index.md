@@ -2,19 +2,19 @@
 title: Project
 navTitle: Overview
 sectionTitle: Project
-description: Repository layout, release status, MIT license, and engineering principles of Tinoleaf for Laravel Go (go/v0.2.1).
+description: Repository layout, release status, MIT license, and engineering principles of Tinoleaf for Laravel Go (go/v0.2.2).
 order: 130
 ---
 
-Tinoleaf is developed in the open at `https://github.com/tinovn/tinoleaf` under the MIT License (`LICENSE`). Both the Laravel Go edition (`go/v0.2.1`, module `github.com/tinovn/tinoleaf/go`) and the Laravel for Rust edition (`v0.2.1`) live in the same repository, sharing `schema/v1` (additive `1.6`) and an identical embedded React renderer bundle (`go/dist`, verified byte-for-byte against `crates/tinoleaf-react/dist`).
+Tinoleaf is developed in the open at `https://github.com/tinovn/tinoleaf` under the MIT License (`LICENSE`). Both the Laravel Go edition (`go/v0.2.2`, module `github.com/tinovn/tinoleaf/go`) and the Laravel for Rust edition (`v0.2.2`) live in the same repository, sharing `schema/v1` (additive `1.6`) and an identical embedded React renderer bundle (`go/dist`, verified byte-for-byte against `crates/tinoleaf-react/dist`).
 
 ## Release status and compatibility {#status}
 
 | Target | Version / tag | Framework & toolchain | Supported databases |
 | --- | --- | --- | --- |
-| Laravel Go | `go/v0.2.1` (`github.com/tinovn/tinoleaf/go`) | `go.laravel.com v0.3.0`, Go `1.27` (`1.27.1`) | SQLite (`go/sqlitefold`, CI), PostgreSQL 18, MySQL 8.4 |
-| Laravel for Rust | `v0.2.1` (git dependency; not yet on `crates.io`) | `laravel-rust >= 0.3.0, < 0.4`, Rust `>= 1.99` (`1.99.1`) | SQLite (CI), PostgreSQL 18, MySQL 8.4 (Vietnamese search on all three) |
-| Schema & renderer | `schema/v1` (`SchemaVersion = 1`, `1.7`) | React 19, Tailwind CSS v4, Tino Design System v2 | Language-neutral HTTP & JSON |
+| Laravel Go | `go/v0.2.2` (`github.com/tinovn/tinoleaf/go`) | `go.laravel.com v0.3.0`, Go `1.27` (`1.27.1`) | SQLite (`go/sqlitefold`, CI), PostgreSQL 18, MySQL 8.4 |
+| Laravel for Rust | `v0.2.2` (git dependency; not yet on `crates.io`) | `laravel-rust >= 0.3.0, < 0.4`, Rust `>= 1.99` (`1.99.1`) | SQLite (CI), PostgreSQL 18, MySQL 8.4 (Vietnamese search on all three) |
+| Schema & renderer | `schema/v1` (`SchemaVersion = 1`, `1.8`) | React 19, Tailwind CSS v4, Tino Design System v2 | Language-neutral HTTP & JSON |
 
 ## Repository layout {#repository-layout}
 
@@ -34,5 +34,5 @@ Report security vulnerabilities privately to the maintainers rather than opening
 
 :::cards
 - project/limitations | Known limitations in 0.2 | Accepted trade-offs and constraints documented in `CHANGELOG.md` and `docs/quyet-dinh.md`.
-- project/roadmap | Roadmap | Shipped `go/v0.2.1` milestones and planned items for `0.3+` with exact repository sources.
+- project/roadmap | Roadmap | Shipped `go/v0.2.2` milestones and planned items for `0.3+` with exact repository sources.
 :::
