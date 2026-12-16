@@ -57,6 +57,8 @@ type compiledField struct {
 	jsonField            bool
 	span                 schema.FieldSpan
 	choices              []string
+	optionsUsing         *optionsUsingDef
+	dependsOn            []string
 	validate             func(name string) error
 	upload               *uploadSpec
 	repeater             *compiledRepeater
@@ -425,6 +427,8 @@ func compileFormField(fl Field, r resolver) (compiledField, error) {
 		jsonField:            def.jsonField,
 		span:                 def.span,
 		choices:              def.choices,
+		optionsUsing:         def.optionsUsing,
+		dependsOn:            def.dependsOn,
 		validate:             def.validate,
 		upload:               def.upload,
 		repeater:             compiledRep,

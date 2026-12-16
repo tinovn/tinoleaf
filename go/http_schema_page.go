@@ -310,3 +310,9 @@ func (p *Panel[U]) optionsOf(r *web.Request) *web.Response {
 		return res.options(r, p, user, r.PathValue("name"))
 	})
 }
+
+func (p *Panel[U]) optionsPostOf(r *web.Request) *web.Response {
+	return p.withResource(r, func(res resourceRuntime[U], user *U) *web.Response {
+		return res.optionsPost(r, p, user, r.PathValue("field_path"))
+	})
+}

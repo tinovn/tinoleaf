@@ -74,7 +74,11 @@ type fieldDef struct {
 	jsonField    bool
 	span         schema.FieldSpan
 	// choices are the values of a field with static options, nil otherwise.
-	choices     []string
+	choices []string
+	// optionsUsing holds the server-side dynamic choice callback (Select / MultiSelect), nil otherwise.
+	optionsUsing *optionsUsingDef
+	// dependsOn lists sibling field names whose changes trigger re-fetching optionsUsing choices.
+	dependsOn   []string
 	validate    func(name string) error
 	validateCol func(name string, col column) error
 	build       func(n nodeName) schema.Field
