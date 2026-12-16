@@ -348,6 +348,115 @@ describe("schema/v1 fixtures", () => {
     expect(validateFieldValue(["a", { label: "S" }])).toBe(false);
   });
 
+  it("rejects invalid v1.9 dependent options, OptionsRequest, Options >200, Text link, and _urls shapes", () => {
+    const deps11 = Array.from({ length: 11 }, (_, i) => `f_${i + 1}`);
+    const validateSelect = ajv.getSchema("tinoleaf#/$defs/SelectField")!;
+    expect(validateSelect({ type: "select", name: "v", label: "V", options_from_server: false })).toBe(false);
+    expect(
+      validateSelect({ type: "select", name: "v", label: "V", options_from_server: true, depends_on: [] }),
+    ).toBe(false);
+    expect(
+      validateSelect({ type: "select", name: "v", label: "V", options_from_server: true, depends_on: deps11 }),
+    ).toBe(false);
+    expect(
+      validateSelect({ type: "select", name: "v", label: "V", options_from_server: true, depends_on: ["a", "a"] }),
+    ).toBe(false);
+
+    const validateMulti = ajv.getSchema("tinoleaf#/$defs/MultiSelectField")!;
+    expect(validateMulti({ type: "multi_select", name: "v", label: "V", options_from_server: false })).toBe(false);
+    expect(
+      validateMulti({ type: "multi_select", name: "v", label: "V", options_from_server: true, depends_on: [] }),
+    ).toBe(false);
+    expect(
+      validateMulti({ type: "multi_select", name: "v", label: "V", options_from_server: true, depends_on: deps11 }),
+    ).toBe(false);
+
+    const validateOptionsReq = ajv.getSchema("tinoleaf#/$defs/OptionsRequest")!;
+    expect(validateOptionsReq({ form: {} })).toBe(true);
+    expect(validateOptionsReq({ q: "dâu" })).toBe(false);
+    expect(validateOptionsReq({ form: [] })).toBe(false);
+    expect(validateOptionsReq({ form: {}, item_index: [] })).toBe(false);
+    expect(validateOptionsReq({ form: {}, item_index: [0, 1, 2] })).toBe(false);
+    expect(validateOptionsReq({ form: {}, item_index: [-1] })).toBe(false);
+    expect(validateOptionsReq({ form: {}, q: "a".repeat(101) })).toBe(false);
+    expect(validateOptionsReq({ form: {}, extra: true })).toBe(false);
+
+    const validateOptions = ajv.getSchema("tinoleaf#/$defs/Options")!;
+    expect(validateOptions({ data: Array.from({ length: 51 }, (_, i) => ({ value: String(i), label: "a" })) })).toBe(
+      true,
+    );
+    expect(validateOptions({ data: Array.from({ length: 200 }, (_, i) => ({ value: String(i), label: "a" })) })).toBe(
+      true,
+    );
+    expect(validateOptions({ data: Array.from({ length: 201 }, (_, i) => ({ value: String(i), label: "a" })) })).toBe(
+      false,
+    );
+
+    const validateTextCol = ajv.getSchema("tinoleaf#/$defs/TextColumn")!;
+    expect(validateTextCol({ type: "text", name: "code", label: "Mã", link: "page" })).toBe(true);
+    expect(validateTextCol({ type: "text", name: "code", label: "Mã", link: "download" })).toBe(true);
+    expect(validateTextCol({ type: "text", name: "code", label: "Mã", link: "other" })).toBe(false);
+
+    const validateTextEntry = ajv.getSchema("tinoleaf#/$defs/TextEntry")!;
+    expect(validateTextEntry({ type: "text", name: "code", label: "Mã", link: "page" })).toBe(true);
+    expect(validateTextEntry({ type: "text", name: "code", label: "Mã", link: "download" })).toBe(true);
+    expect(validateTextEntry({ type: "text", name: "code", label: "Mã", link: "other" })).toBe(false);
+
+    const validateRow = ajv.getSchema("tinoleaf#/$defs/Row")!;
+    const validateInfolist = ajv.getSchema("tinoleaf#/$defs/InfolistRecord")!;
+    const maxUrl = `/${"a".repeat(2047)}`;
+    expect(
+      validateRow({
+        _key: "1",
+        _can: { update: true, delete: false },
+        _urls: { code: "/admin/orders/1", root: "/", long_url: maxUrl },
+      }),
+    ).toBe(true);
+    expect(
+      validateInfolist({
+        key: "1",
+        data: {},
+        _urls: { original_image: "/admin/_files/products/1/image_path", root: "/", long_url: maxUrl },
+        can: { update: true, delete: false },
+      }),
+    ).toBe(true);
+
+    expect(
+      validateRow({ _key: "1", _can: { update: true, delete: false }, _urls: { "1bad": "/ok" } }),
+    ).toBe(false);
+    expect(
+      validateInfolist({ key: "1", data: {}, _urls: { "1bad": "/ok" }, can: { update: true, delete: false } }),
+    ).toBe(false);
+
+    for (const badUrl of [
+      "javascript:alert(1)",
+      "//evil.example",
+      "/a\\b",
+      "/a b",
+      "http://x",
+      "",
+      "/a\tb",
+      "/a\nb",
+      "/a\u0000b",
+      "/a\u007fb",
+      `/${"a".repeat(2048)}`,
+    ]) {
+      expect(
+        validateRow({ _key: "1", _can: { update: true, delete: false }, _urls: { code: badUrl } }),
+        `Row _urls should reject ${JSON.stringify(badUrl)}`,
+      ).toBe(false);
+      expect(
+        validateInfolist({
+          key: "1",
+          data: {},
+          _urls: { code: badUrl },
+          can: { update: true, delete: false },
+        }),
+        `InfolistRecord _urls should reject ${JSON.stringify(badUrl)}`,
+      ).toBe(false);
+    }
+  });
+
   it("boot.shop parses as Boot", () => {
     const boot = fixtures.find(([n]) => n === "boot.shop.json")![1];
     expect(parseBoot(JSON.stringify(boot)).panel.path).toBe("/admin");
@@ -360,11 +469,13 @@ describe("Page fixtures render", () => {
   const pages = fixtures.filter(([name]) => name.startsWith("page."));
   const rows = fixtures.find(([n]) => n === "rows.shop-products.json")![1];
   const orderRows = fixtures.find(([n]) => n === "rows.shop-orders.json")![1];
+  const orderLinkRows = fixtures.find(([n]) => n === "rows.shop-orders-links.json")![1];
   const productRecord = fixtures.find(([n]) => n === "record.shop-product.json")![1];
   const productJsonRecord = fixtures.find(([n]) => n === "record.shop-product-json.json")![1];
   const productOptionGroupsRecord = fixtures.find(([n]) => n === "record.shop-product-option-groups.json")![1];
   const infolistRecord = fixtures.find(([n]) => n === "infolist-record.shop-order.json")![1];
   const infolistJsonRecord = fixtures.find(([n]) => n === "infolist-record.shop-product-json.json")![1];
+  const infolistDownloadRecord = fixtures.find(([n]) => n === "infolist-record.shop-product-download.json")![1];
 
   afterEach(() => {
     window.history.replaceState(null, "", "/");
@@ -379,14 +490,25 @@ describe("Page fixtures render", () => {
         const url = String(input);
         let body: unknown = page;
         if (url.includes("/_rows/")) {
-          body = name === "page.shop-orders-filter-defaults.json" ? orderRows : rows;
+          body =
+            name === "page.shop-orders-link-column.json"
+              ? orderLinkRows
+              : name === "page.shop-orders-filter-defaults.json"
+                ? orderRows
+                : rows;
         } else if (url.includes("/_infolist/")) {
-          body = name === "page.shop-product-view-json.json" ? infolistJsonRecord : infolistRecord;
+          body =
+            name === "page.shop-product-view-download.json"
+              ? infolistDownloadRecord
+              : name === "page.shop-product-view-json.json"
+                ? infolistJsonRecord
+                : infolistRecord;
         } else if (url.includes("/_records/")) {
           body =
             name === "page.shop-products-edit-conditions.json"
               ? productJsonRecord
-              : name === "page.shop-products-edit-option-groups.json"
+              : name === "page.shop-products-edit-option-groups.json" ||
+                  name === "page.shop-products-edit-dependent-options.json"
                 ? productOptionGroupsRecord
                 : productRecord;
         }
