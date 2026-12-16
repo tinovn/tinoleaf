@@ -32,6 +32,7 @@ const FIELD_TYPES = new Set<string>([
   "radio",
   "tags",
   "file_upload",
+  "json",
 ]);
 const ENTRY_TYPES = new Set<string>(["text", "number", "money", "badge", "boolean", "date", "image"]);
 const WIDGET_TYPES = new Set<string>(["stats", "table", "chart"]);

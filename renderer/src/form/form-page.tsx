@@ -172,6 +172,7 @@ function isFullField(field: Field | UnknownNode): boolean {
   if (typeof field.span === "number") return false;
   return (
     field.type === "textarea" ||
+    field.type === "json" ||
     field.type === "toggle" ||
     field.type === "checkbox_list" ||
     field.type === "tags" ||

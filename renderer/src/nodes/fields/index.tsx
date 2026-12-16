@@ -5,6 +5,7 @@ import { DateField } from "./date-field";
 import { DatetimeField } from "./datetime-field";
 import type { FieldContext, FieldIds } from "./field-props";
 import { FileUploadField } from "./file-upload-field";
+import { JsonField } from "./json-field";
 import { MoneyField } from "./money-field";
 import { MultiSelectField, MultiSelectRelationshipField } from "./multi-select-field";
 import { NumberField } from "./number-field";
@@ -69,5 +70,7 @@ export function FieldNode({ field, value, onChange, onBlur, error, disabled, ids
       return <TagsField field={resolved} {...list} />;
     case "file_upload":
       return <FileUploadField field={resolved} value={value} onChange={onChange} onBlur={onBlur} error={error} ids={ids} ctx={ctx} />;
+    case "json":
+      return <JsonField field={resolved} {...scalar} />;
   }
 }

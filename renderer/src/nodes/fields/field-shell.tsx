@@ -9,10 +9,11 @@ export interface FieldShellProps {
   field: Field;
   ids: FieldIds;
   error?: string;
+  action?: ReactNode;
   children: ReactNode;
 }
 
-export function FieldShell({ field, ids, error, children }: FieldShellProps) {
+export function FieldShell({ field, ids, error, action, children }: FieldShellProps) {
   if (field.type === "toggle") {
     return (
       <FieldRow
@@ -51,9 +52,18 @@ export function FieldShell({ field, ids, error, children }: FieldShellProps) {
   }
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={ids.control} className="block text-sm font-semibold text-ink">
-        {field.label}
-      </label>
+      {action ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label htmlFor={ids.control} className="block text-sm font-semibold text-ink">
+            {field.label}
+          </label>
+          {action}
+        </div>
+      ) : (
+        <label htmlFor={ids.control} className="block text-sm font-semibold text-ink">
+          {field.label}
+        </label>
+      )}
       {children}
       {field.hint && (
         <p id={ids.hint} className="max-w-[72ch] text-[12.5px] leading-normal text-ink-3">
