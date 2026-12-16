@@ -268,7 +268,7 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
           control instanceof HTMLTextAreaElement ||
           control instanceof HTMLButtonElement
         ) {
-          control.focus();
+          if (!control.disabled) control.focus();
         } else {
           const focusable = control.querySelector<HTMLElement>(
             'input:not([disabled]), button:not([disabled]), [tabindex="0"]',
@@ -468,6 +468,7 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
         onChange={(value) => state.setValue(field.name, value)}
         onBlur={() => state.blur(field.name)}
         error={state.errorOf(field.name)}
+        disabled={state.isDisabled(field.name)}
         ids={idsOf(field.name)}
         ctx={ctx}
       />
