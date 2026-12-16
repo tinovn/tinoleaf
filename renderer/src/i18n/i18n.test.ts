@@ -91,6 +91,22 @@ const samples: { [K in FnKey]: Args<K>[] } = {
     [1, 7],
     [3, 12],
   ],
+  repeaterItemDefault: [[1], [3]],
+  repeaterMoveUp: [["Kích cỡ"]],
+  repeaterMoveDown: [["Kích cỡ"]],
+  repeaterClone: [["Kích cỡ"]],
+  repeaterDelete: [["Kích cỡ"]],
+  repeaterDeleteTitle: [["Kích cỡ"]],
+  repeaterCollapse: [["Kích cỡ"]],
+  repeaterExpand: [["Kích cỡ"]],
+  repeaterMinItems: [["1"], ["3"]],
+  repeaterMaxItems: [["10"], ["200"]],
+  reorderHandleLabel: [[1, "Họ và tên"]],
+  reorderPickedUp: [["Họ và tên", 2, 5]],
+  reorderMovedUp: [["Họ và tên", 1, 5]],
+  reorderMovedDown: [["Họ và tên", 3, 5]],
+  reorderDropped: [["Họ và tên", 1, 5]],
+  reorderCancelled: [["Họ và tên", 2, 5]],
 };
 
 const call = (fn: unknown, args: readonly unknown[]) => (fn as (...a: readonly unknown[]) => unknown)(...args);

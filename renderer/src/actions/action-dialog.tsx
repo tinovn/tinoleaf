@@ -9,7 +9,7 @@ import { Banner, Button, ConfirmDialog, Dialog, DuoIcon, TextInput, useLabels } 
 import { isApiError } from "../api/errors";
 import { useApi } from "../api/queries";
 import { checkField } from "../form/client-rules";
-import { isFieldDisabled } from "../form/field-condition";
+import { resolveFieldStates } from "../form/field-condition";
 import { mapErrors } from "../form/map-errors";
 import { initialValues, payloadOf, type FormBanner, type Values } from "../form/use-form-state";
 import { formatNumber } from "../format";
@@ -151,8 +151,15 @@ function ActionDialogInner({
   const hasPendingUploads = pendingFields.size > 0;
   const inFlight = useRef(false);
 
+  const { visible: visibleFields, disabled: disabledFields } = useMemo(
+    () => resolveFieldStates(knownFields, values),
+    [knownFields, values],
+  );
+
   const hasUnsavedInput =
-    knownFields.some((f) => (values[f.name] ?? null) !== (initial[f.name] ?? null)) ||
+    knownFields.some(
+      (f) => visibleFields.has(f.name) && !disabledFields.has(f.name) && (values[f.name] ?? null) !== (initial[f.name] ?? null),
+    ) ||
     reason.trim() !== "" ||
     typeName.trim() !== "" ||
     hasPendingUploads;
@@ -201,19 +208,15 @@ function ActionDialogInner({
     [idsOf],
   );
 
-  const disabledFields = useMemo(
-    () => new Set(knownFields.filter((f) => isFieldDisabled(f, values)).map((f) => f.name)),
-    [knownFields, values],
-  );
-
   const clientErrors = useMemo(() => {
     const errors: Record<string, string> = {};
     for (const f of knownFields) {
-      const error = checkField(f, values[f.name], t, locale, disabledFields.has(f.name));
+      if (!visibleFields.has(f.name) || disabledFields.has(f.name)) continue;
+      const error = checkField(f, values[f.name], t, locale, false);
       if (error) errors[f.name] = error;
     }
     return errors;
-  }, [knownFields, locale, t, values, disabledFields]);
+  }, [knownFields, locale, t, values, visibleFields, disabledFields]);
 
   const trimmedReason = reason.trim();
   const reasonClientError = useMemo(() => {
@@ -267,7 +270,9 @@ function ActionDialogInner({
         setServerErrors(mapped.byField);
         setReasonServerError(mapped.reasonError);
         setBanner({ kind: "invalid", other: mapped.other });
-        const firstField = knownFields.find((f) => mapped.byField[f.name] && !disabledFields.has(f.name));
+        const firstField = knownFields.find(
+          (f) => visibleFields.has(f.name) && !disabledFields.has(f.name) && mapped.byField[f.name],
+        );
         if (firstField) focusField(firstField.name);
         else if (mapped.reasonError) document.getElementById(reasonId)?.focus();
       } else if (isApiError(err, "user-changed")) {
@@ -290,7 +295,9 @@ function ActionDialogInner({
     setShown(new Set(knownFields.map((f) => f.name)));
     if (hasConfirmReason) setReasonTouched(true);
 
-    const firstInvalidField = knownFields.find((f) => clientErrors[f.name] && !serverErrors[f.name]);
+    const firstInvalidField = knownFields.find(
+      (f) => visibleFields.has(f.name) && !disabledFields.has(f.name) && clientErrors[f.name] && !serverErrors[f.name],
+    );
     if (firstInvalidField) {
       setBanner({ kind: "invalid", other: [] });
       focusField(firstInvalidField.name);
@@ -403,8 +410,12 @@ function ActionDialogInner({
         }}
       >
         {bannerView}
-        {rawFields.map((field, index) =>
-          isKnownField(field) ? (
+        {rawFields.map((field, index) => {
+          if (!isKnownField(field)) {
+            return <UnsupportedNode key={`unknown-${index}`} type={String(field.type)} where="field" />;
+          }
+          if (!visibleFields.has(field.name)) return null;
+          return (
             <FieldNode
               key={field.name}
               field={field}
@@ -416,10 +427,8 @@ function ActionDialogInner({
               ids={idsOf(field.name)}
               ctx={fieldCtx}
             />
-          ) : (
-            <UnsupportedNode key={`unknown-${index}`} type={String(field.type)} where="field" />
-          ),
-        )}
+          );
+        })}
         {hasConfirmReason && (
           <div className="flex flex-col gap-2">
             <label htmlFor={reasonId} className="flex flex-col gap-0.5">
