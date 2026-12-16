@@ -5,7 +5,11 @@ description: Shipped Tinoleaf go/v0.2.0 milestones and planned capabilities afte
 order: 132
 ---
 
-This page tracks what shipped in `go/v0.2.0` (synchronized with Rust `v0.2.0`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `go/v0.2.0` and `go/v0.2.1` (synchronized with Rust `v0.2.0` and `v0.2.1`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in go/v0.2.1 {#shipped-in-0-2-1}
+
+- **Gaps found while building a real panel:** text columns cut to a set length with the full text on hover and keyboard focus (`Limit`), fields locked by another field's value (`DisabledWhen`, ignored by the server while locked), a JSON field and entry, filter defaults, a narrowing query on table widgets, and resources hidden from the menu; the server also never writes a disabled field. Schema `v1.7` (`CHANGELOG.md`).
 
 ## Shipped in go/v0.2.0 {#shipped-in-0-2-0}
 
@@ -15,7 +19,7 @@ This page tracks what shipped in `go/v0.2.0` (synchronized with Rust `v0.2.0`) a
 - **Uploads, multiple panels, notifications, profile, and 2FA:** staged file and image uploads with magic-byte verification, multiple panels per user type in `tinoleaf.New(panels...)` with custom brand colours, database notification inbox, profile page with password changes, TOTP two-step sign-in (`tinoleaf:reset-2fa`), signed-in sessions, and staff area (`schema/v1` `1.5`–`1.6`, `CHANGELOG.md`).
 - **Synchronized Rust and Go releases:** `go/v0.2.0` and `v0.2.0` ship the same feature set, `schema/v1` `1.6` contract, and byte-identical embedded renderer (`go/README.md`, `README.md`, `CHANGELOG.md`).
 
-## Planned after go/v0.2.0 {#planned-after-0-2-0}
+## Planned after go/v0.2 {#planned-after-0-2-0}
 
 - **Databases and search:** sorting and searching across `belongs_to` relationship columns, simple pagination, and accent folding beyond Vietnamese letters (`README.md` §Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md` §7, §13).
 - **Tables, widgets, and pages:** aggregate columns over relationships (counts, sums, latest values), computed columns, server-side widget query caching, and custom/settings pages (`README.md` §Roadmap, `docs/quyet-dinh.md` §10, §12).
@@ -24,6 +28,6 @@ This page tracks what shipped in `go/v0.2.0` (synchronized with Rust `v0.2.0`) a
 - **Under consideration, no date:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant. These are ideas, not commitments (`README.md` §Roadmap).
 
 :::cards
-- project | Project overview | Check current `go/v0.2.0` and `v0.2.0` compatibility.
-- project/limitations | Known limitations in 0.2 | Review current `go/v0.2.0` boundaries and workarounds.
+- project | Project overview | Check current `go/v0.2.1` and `v0.2.1` compatibility.
+- project/limitations | Known limitations in 0.2 | Review current `go/v0.2.1` boundaries and workarounds.
 :::

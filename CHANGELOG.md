@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [go/v0.2.1] - 2026-12-16
+
+The Laravel Go version, same scope as `0.2.1` (`schema/v1` `1.7`, same HTTP contract, byte-identical `go/dist`).
+
+### Added
+
+- `TextColumn.Limit`, `DisabledWhen` with `WhenEq` / `WhenNeq` / `WhenIn` / `WhenNotIn` / `WhenFilled` / `WhenBlank`, `NewJSONInput` / `NewInputJSON` and `NewJSONEntry`, `SelectFilter.Default` / `TernaryFilter.Default`, `TableWidget.Query` (inside a where group, so an `OrWhere` in it never widens `Query(user)`), and `Resource.HiddenInNavigation`.
+
+### Changed
+
+- Same as `0.2.1`: a value sent for a disabled field is never written; `filter[name]=` (empty) means no filter.
+
+## [0.2.1] - 2026-12-16
+
 ### Added
 
 - Table cell text truncation (schema v1.7): `TextColumn::limit(n)` in Rust and `TextColumn.Limit(n)` in Go (`1..=500`, enforced at boot), emitting `limit` in `_schema` while keeping full untruncated text in `_rows`, `TableWidget`, and CSV exports.

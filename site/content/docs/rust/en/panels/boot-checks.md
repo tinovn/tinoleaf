@@ -18,7 +18,7 @@ fn admin_panel_configuration_is_valid() {
 }
 ```
 
-| Check | Requirement in `0.2.0` |
+| Check | Requirement in `0.2.1` |
 | --- | --- |
 | Panel `access` | `.access(..)` must be set (`None` fails boot so a panel never opens by accident) |
 | Panel `id`, `path`, `brand_color`, and `asset_prefix` | `id` is a valid slug; `path` looks like `/admin` (lowercase ASCII, digits, `-`, `_`) and is not `/vendor` or under `/vendor/`; `brand_color` (when set) is `#rrggbb`; `asset_prefix` (if non-empty) starts with `/`, does not end with `/`, and contains no `//`, `\`, `?`, `#`, `"`, or whitespace |
