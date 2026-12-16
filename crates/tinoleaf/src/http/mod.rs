@@ -9,6 +9,11 @@ pub(crate) mod headers;
 mod infolist;
 mod notifications;
 pub(crate) mod options;
+#[expect(
+    dead_code,
+    reason = "the `POST _options` handler (Tinoleaf 0.2.3) calls it; remove this once it does"
+)]
+pub(crate) mod options_access;
 mod profile;
 pub(crate) mod records;
 pub(crate) mod relations;
