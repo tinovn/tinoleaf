@@ -63,6 +63,14 @@ func NewTextColumn[T any](field *T) *TextColumn {
 		if c.def.description.valid() {
 			desc = n.Description
 		}
+		var link schema.TextLink
+		if c.def.url != nil {
+			if c.def.download {
+				link = schema.TextLinkDownload
+			} else {
+				link = schema.TextLinkPage
+			}
+		}
 		return schema.TextColumn{
 			Name:        n.Name,
 			Label:       c.resolvedLabel(n.Label),
@@ -73,6 +81,7 @@ func NewTextColumn[T any](field *T) *TextColumn {
 			Mono:        c.mono,
 			Copyable:    c.copyable,
 			Limit:       c.limit,
+			Link:        link,
 		}
 	}
 	return c
@@ -135,5 +144,20 @@ func (c *TextColumn) Limit(chars int) *TextColumn {
 // The related model must have a resource in the panel.
 func (c *TextColumn) Relationship[R any, V any](title func(target *R) *V) *TextColumn {
 	c.def.relation = belongsTo(title)
+	return c
+}
+
+// URL links each cell to a safe relative URL built from the row's record (emitted in Row._urls).
+// Returning "" omits the link for that row. Unsafe URLs are dropped with a warning.
+// CSV exports continue to output plain cell text only.
+func (c *TextColumn) URL[M any](fn func(*M) string) *TextColumn {
+	c.def.url = makeRecordURL(fn)
+	return c
+}
+
+// Download marks the cell link as a file download (link: "download", rendering <a href download>).
+// Requires URL(..) to be set on the same column.
+func (c *TextColumn) Download() *TextColumn {
+	c.def.download = true
 	return c
 }

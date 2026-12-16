@@ -56,6 +56,8 @@ type columnDef struct {
 	searchable  bool
 	limit       int
 	hasLimit    bool
+	url         *recordURLFunc
+	download    bool
 	build       func(n nodeName) schema.Column
 }
 
@@ -118,6 +120,8 @@ type entryDef struct {
 	ref         fieldRef
 	relation    relation
 	jsonEntry   bool
+	url         *recordURLFunc
+	download    bool
 	validateCol func(name string, col column) error
 	build       func(n nodeName) schema.Entry
 }

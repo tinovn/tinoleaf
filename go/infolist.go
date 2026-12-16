@@ -2,6 +2,7 @@ package tinoleaf
 
 import (
 	"context"
+	"log/slog"
 	"reflect"
 
 	"github.com/tinovn/tinoleaf/go/schema"
@@ -173,5 +174,28 @@ func (c *compiledResource[M, U]) projectInfolistRecord(
 		related[entry.name] = titles
 	}
 	data := projectInfolistData(v, c.m.infolist.entries, related)
-	return schema.InfolistRecord{Key: key, Data: data, Can: can}, nil
+	var urls map[string]string
+	var warned map[string]bool
+	for _, entry := range c.m.infolist.entries {
+		if entry.url == nil {
+			continue
+		}
+		rawURL := entry.url.eval(record)
+		if rawURL == "" {
+			continue
+		}
+		if isSafeRelativeURL(rawURL) {
+			if urls == nil {
+				urls = map[string]string{}
+			}
+			urls[entry.name] = rawURL
+		} else if !warned[entry.name] {
+			if warned == nil {
+				warned = map[string]bool{}
+			}
+			warned[entry.name] = true
+			slog.WarnContext(ctx, "tinoleaf: ignored unsafe entry URL", "resource", c.m.slug, "entry", entry.name, "url", rawURL)
+		}
+	}
+	return schema.InfolistRecord{Key: key, Data: data, URLs: urls, Can: can}, nil
 }

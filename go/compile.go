@@ -27,6 +27,8 @@ type compiledColumn struct {
 	searchable bool
 	limit      int
 	hasLimit   bool
+	url        *recordURLFunc
+	download   bool
 }
 
 type compiledFilter struct {
@@ -110,6 +112,8 @@ type compiledEntry struct {
 	source    column // model field shown (the foreign key for a relationship)
 	relation  *compiledRelation
 	jsonEntry bool
+	url       *recordURLFunc
+	download  bool
 }
 
 type compiledInfolist struct {
@@ -229,7 +233,7 @@ func compileTable(t *Table, r resolver) (*compiledTable, error) {
 		if rel != nil {
 			n.Name = relationKey(source.Name, rel.title.Name)
 		}
-		cc := compiledColumn{name: n.Name, source: source, relation: rel, sortable: def.sortable, searchable: def.searchable, limit: def.limit, hasLimit: def.hasLimit}
+		cc := compiledColumn{name: n.Name, source: source, relation: rel, sortable: def.sortable, searchable: def.searchable, limit: def.limit, hasLimit: def.hasLimit, url: def.url, download: def.download}
 		if def.description.valid() {
 			desc, err := r.field(def.description)
 			if err != nil {
@@ -517,7 +521,7 @@ func compileInfolist(il *Infolist, r resolver) (*compiledInfolist, error) {
 			if rel != nil {
 				n.Name = relationKey(source.Name, rel.title.Name)
 			}
-			ce := compiledEntry{name: n.Name, source: source, relation: rel, jsonEntry: def.jsonEntry, node: def.build(n)}
+			ce := compiledEntry{name: n.Name, source: source, relation: rel, jsonEntry: def.jsonEntry, url: def.url, download: def.download, node: def.build(n)}
 			out.entries = append(out.entries, ce)
 			section.Entries = append(section.Entries, ce.node)
 		}

@@ -143,6 +143,9 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 					return nil, fail("`%s` infolist: section %d (%q) Columns(%d) must be 1, 2 or 3.", m.slug, i+1, s.Title, s.Columns)
 				}
 			}
+			if err := checkEntryURLs(m.slug, m.infolist.entries, m.model.Type); err != nil {
+				return nil, fail("%v", err)
+			}
 		}
 		if slices.Contains(m.table.schema.Actions, schema.RowAction{Type: schema.RowActionView}) &&
 			(m.infolist == nil || len(m.infolist.entries) == 0) {
@@ -164,6 +167,9 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 			}
 		}
 		if err := checkColumnLimits(m.slug, m.table.columns); err != nil {
+			return nil, fail("%v", err)
+		}
+		if err := checkColumnURLs(m.slug, m.table.columns, m.model.Type); err != nil {
 			return nil, fail("%v", err)
 		}
 		if err := checkFilterDefaults(m.slug, m.table.filters); err != nil {
@@ -473,6 +479,9 @@ func checkRelationManagers(m *resourceMeta, slugModels map[string]reflect.Type, 
 			return fmt.Errorf("`%s` table: PerPage(%d) must be 10, 25, 50 or 100.", whereRel, t)
 		}
 		if err := checkColumnLimits(whereRel, rel.table.columns); err != nil {
+			return err
+		}
+		if err := checkColumnURLs(whereRel, rel.table.columns, rel.childModel); err != nil {
 			return err
 		}
 		if err := checkFilterDefaults(whereRel, rel.table.filters); err != nil {
@@ -884,6 +893,30 @@ func checkColumnLimits(where string, cols []compiledColumn) error {
 	for _, c := range cols {
 		if c.hasLimit && (c.limit < 1 || c.limit > 500) {
 			return fmt.Errorf("`%s` table: column `%s` Limit(%d) must be between 1 and 500.", where, c.name, c.limit)
+		}
+	}
+	return nil
+}
+
+func checkColumnURLs(where string, cols []compiledColumn, modelType reflect.Type) error {
+	for _, c := range cols {
+		if c.download && c.url == nil {
+			return fmt.Errorf("`%s` table: column `%s` sets Download() without URL(..); add .URL(..) or remove .Download().", where, c.name)
+		}
+		if c.url != nil && modelType != nil && c.url.modelType != modelType {
+			return fmt.Errorf("`%s` table: column `%s` URL(..) model type `%s` does not match table model `%s`.", where, c.name, c.url.modelType, modelType)
+		}
+	}
+	return nil
+}
+
+func checkEntryURLs(where string, entries []compiledEntry, modelType reflect.Type) error {
+	for _, e := range entries {
+		if e.download && e.url == nil {
+			return fmt.Errorf("`%s` infolist: entry `%s` sets Download() without URL(..); add .URL(..) or remove .Download().", where, e.name)
+		}
+		if e.url != nil && modelType != nil && e.url.modelType != modelType {
+			return fmt.Errorf("`%s` infolist: entry `%s` URL(..) model type `%s` does not match resource model `%s`.", where, e.name, e.url.modelType, modelType)
 		}
 	}
 	return nil
