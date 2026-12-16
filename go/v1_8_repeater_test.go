@@ -872,6 +872,7 @@ func TestV18RepeaterBootChecks(t *testing.T) {
 				r.Form = func(m *repBootModel) *tinoleaf.Form {
 					return tinoleaf.NewForm().Field(
 						tinoleaf.NewRepeater(&m.JSONCol).
+							ItemKey("code").
 							LockField("locked").
 							Field(tinoleaf.NewInputToggle("locked", "Locked")),
 					)
@@ -894,6 +895,20 @@ func TestV18RepeaterBootChecks(t *testing.T) {
 				return adminPanel().Resource(r)
 			},
 			want: "ItemKey and LockField cannot share",
+		},
+		"lock_field without item_key": {
+			build: func() *tinoleaf.Panel[User] {
+				r := baseRes()
+				r.Form = func(m *repBootModel) *tinoleaf.Form {
+					return tinoleaf.NewForm().Field(
+						tinoleaf.NewRepeater(&m.JSONCol).
+							LockField("locked").
+							Field(tinoleaf.NewInputText("a", "A")),
+					)
+				}
+				return adminPanel().Resource(r)
+			},
+			want: "LockField(\"locked\") needs ItemKey",
 		},
 		"item_label missing": {
 			build: func() *tinoleaf.Panel[User] {

@@ -736,6 +736,9 @@ func checkRepeater(where string, f compiledField, depth int) error {
 	if rep.itemKey != "" && rep.lockField != "" && rep.itemKey == rep.lockField {
 		return fmt.Errorf("%s: ItemKey and LockField cannot share the same name `%s`.", rWhere, rep.itemKey)
 	}
+	if rep.lockField != "" && rep.itemKey == "" {
+		return fmt.Errorf("%s: LockField(%q) needs ItemKey: without a key the server cannot tell a stored item from a new one, so a locked item could never be kept.", rWhere, rep.lockField)
+	}
 	if rep.minItems != nil && (*rep.minItems < 0 || *rep.minItems > 200) {
 		return fmt.Errorf("%s: MinItems(%d) must be between 0 and 200.", rWhere, *rep.minItems)
 	}
