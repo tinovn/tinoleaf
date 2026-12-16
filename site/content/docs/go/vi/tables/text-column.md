@@ -52,7 +52,7 @@ tinoleaf.NewTextColumn(&p.Name).Label("Sản phẩm")
 
 ### `Searchable` {#searchable}
 
-Đưa cột vào phạm vi tìm kiếm `?q=` (hàm `tinoleaf_fold` trên SQLite khi import `go/sqlitefold`). Không dùng trên cột gắn `.Relationship(..)` ở bản `0.1.0`.
+Đưa cột vào phạm vi tìm kiếm `?q=` (bỏ dấu tiếng Việt trên SQLite qua `go/sqlitefold`, PostgreSQL và MySQL / MariaDB). Không dùng trên cột gắn `.Relationship(..)`.
 
 ```go check="NewTextColumn,Searchable"
 tinoleaf.NewTextColumn(&p.Name).Searchable()
@@ -60,7 +60,7 @@ tinoleaf.NewTextColumn(&p.Name).Searchable()
 
 ### `Sortable` {#sortable}
 
-Cho phép sắp xếp qua `?sort=<cột>&dir=asc|desc` kèm khoá chính làm thứ tự phụ. Không dùng trên cột gắn `.Relationship(..)` ở bản `0.1.0`.
+Cho phép sắp xếp qua `?sort=<cột>&dir=asc|desc` kèm khoá chính làm thứ tự phụ. Không dùng trên cột gắn `.Relationship(..)`.
 
 ```go check="NewTextColumn,Sortable"
 tinoleaf.NewTextColumn(&p.Name).Sortable()

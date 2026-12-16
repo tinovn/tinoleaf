@@ -14,20 +14,25 @@ When `laravel.New` registers `tinoleaf.New(panels...)`, Tinoleaf compiles every 
 client := tests.New(t)
 ```
 
-| Check | Requirement in `go/v0.1.0` |
+| Check | Requirement in `go/v0.2.0` |
 | --- | --- |
 | Renderer schema version | Embedded `go/dist/BUILD.txt` must match `tinoleaf.SchemaVersion` (`1`) |
-| Panel `Access` and `Timezone` | `.Access(..)` must be non-nil; `.Timezone(..)` must be a valid IANA time zone loadable by `time.LoadLocation` |
-| Panel `Path` and `AssetPrefix` | `Path` must look like `/admin` (lowercase ASCII, digits, `-`, `_`) and not collide across panels; `AssetPrefix` (if non-empty) must start with `/`, not end with `/`, and contain no `//`, `\`, `?`, `#`, `"`, or whitespace |
+| Multiple panels | Several panels may share one user type `U` side by side (such as `/admin` and `/warehouse`); duplicate panel IDs, duplicate paths, or nested paths (such as `/admin` and `/admin/stock`) stop boot |
+| Panel `Access`, `Locale`, and `Timezone` | `.Access(..)` must be non-nil; `.Locale(..)` must be `tinoleaf.Vi` or `tinoleaf.En`; `.Timezone(..)` must be a valid IANA time zone loadable by `time.LoadLocation` |
+| Panel `Path`, `BrandColor`, and `AssetPrefix` | `Path` looks like `/admin` (lowercase ASCII, digits, `-`, `_`) and is not `/vendor` or under `/vendor/`; `BrandColor` (when set) is `#rrggbb`; `AssetPrefix` (if non-empty) starts with `/`, does not end with `/`, and contains no `//`, `\`, `?`, `#`, `"`, or whitespace |
+| Profile, notifications, staff, and demo logins | `PasswordMinLength` is `8..128`; `TwoFactor(issuer)` is 1–60 chars without `:`; `NotificationsPollSeconds` is `30..300` and requires `DatabaseNotifications()`; `EnvironmentLabel` is 1–40 chars; at most 5 demo logins with non-empty label, email, and password |
 | Resource `Query` and policies | `Query`, `CanViewAny`, `CanView`, `CanCreate`, `CanUpdate`, and `CanDelete` must all be non-nil |
-| Unique slugs and models | Every `Resource.Slug` must be 1–64 lowercase ASCII/digit/`-` characters and unique; each model struct `M` may have at most one resource per panel |
-| Relationship targets | Every `.Relationship(..)` on a table column, table filter, form select, or `TableWidget` column must point to a model with a registered resource in the same panel, and input structs must map foreign keys under the database column name |
-| Relationship sort/search | Relationship columns cannot be marked `.Sortable()` or `.Searchable()` in `go/v0.1.0` |
-| Table, form, and widget bounds | `Table.PerPage` must be `10`, `25`, `50`, or `100`; `Form.Columns` must be `1` or `2`; widget IDs must be unique valid slugs; `TableWidget` limits must be `1..100` with at least one column |
+| Unique slugs and models | Every `Resource.Slug` must be 1–64 lowercase ASCII/digit/`-` characters and unique (`profile` is reserved when `Panel.Profile` is set); each model struct `M` may have at most one resource per panel |
+| Relationship targets | Every `.Relationship(..)` on a table column, table filter, form field, infolist entry, action dialog field, relation manager, or `TableWidget` column must point to a model with a registered resource in the same panel, and input structs must map foreign keys under the database column name |
+| Relationship sort/search | Relationship columns cannot be marked `.Sortable()` or `.Searchable()` |
+| Table, form, infolist, and widget bounds | `Table.PerPage` must be `10`, `25`, `50`, or `100`; `Form`, `Section`, and `Fieldset` `Columns` must be `1..4` (top-level sections/fields cannot mix with `Tabs`); `Infolist` `Columns` must be `1..3` and `ViewAction()` requires a non-empty `Infolist`; widget IDs must be unique valid slugs; `TableWidget` limits must be `1..100` with at least one column |
+| Actions, soft deletes, relations, CSV, and uploads | Custom actions require explicit `CanRun`, `Handle`, non-reserved slug names, and no `Authorize` method on action inputs; trash actions require `SoftDelete`; `NewFileUpload` refuses scriptable types and invalid directories, `NewImageColumn`/`NewImageEntry` require a matching `NewFileUpload` on the form, and `NewFileUpload` is disallowed in relation managers and action dialogs; `NewMultiSelectRelation` is disallowed in action dialogs; `has_many` relation forms cannot include the parent foreign-key column; CSV import columns must be non-sensitive create-form fields |
 | Global search (`⌘K`) | Every entry in `GlobalSearchColumns` must point to a `string` or `*string` model column, use a plain unique SQL identifier, and never match a sensitive credential or personal field (`password`, `remember_token`, `two_factor_secret`, `recovery_codes`, …); `GlobalSearchPlaceholder` (when set) must be non-empty |
-| Cache and database checks | `CACHE_STORE=discard` stops startup; `memory` logs a multi-process warning; non-SQLite connections log an accent-folding warning |
+| Cache store check | `CACHE_STORE=discard` stops startup; `memory` logs a multi-process warning (use `database` or `redis` in production) |
 
 :::cards
 - panels | Panels | Review all `NewPanel` configuration methods.
+- panels/multiple-panels | Multiple panels | Run several panels side by side on the same user type.
+- guides/databases-and-search | Databases and search | Accent-insensitive Vietnamese search works across SQLite, PostgreSQL, and MySQL with no startup warning.
 - production | Production | Configure shared cache stores and reverse proxies for Go production binaries.
 :::

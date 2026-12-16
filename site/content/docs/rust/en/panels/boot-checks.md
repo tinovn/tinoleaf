@@ -18,24 +18,27 @@ fn admin_panel_configuration_is_valid() {
 }
 ```
 
-| Check | Requirement in `0.1.0` |
+| Check | Requirement in `0.2.0` |
 | --- | --- |
 | Panel `access` | `.access(..)` must be set (`None` fails boot so a panel never opens by accident) |
-| Panel `path` and `asset_prefix` | `path` must look like `/admin` (lowercase ASCII, digits, `-`, `_`); `asset_prefix` (if non-empty) must start with `/`, not end with `/`, and contain no `//`, `\`, `?`, `#`, `"`, or whitespace |
-| Unique slugs and models | Every `Resource::SLUG` must be 1–64 lowercase ASCII/digit/`-` characters and unique; each `Model` type may appear in at most one resource per panel |
-| Relationship targets | Every `.relationship(..)` on a table column, table filter, form select, or `TableWidget` column must point to a model that has its own registered `Resource` in the panel |
-| Relationship sort/search | Relationship columns cannot be marked `.sortable()` or `.searchable()` in `0.1.0` |
-| Table and form bounds | `Table::per_page` must be `10`, `25`, `50`, or `100`; `Form::columns` must be `1` or `2`; `searchable` column names must be plain SQL identifiers |
-| Dashboard widgets | Widget IDs must be unique valid slugs; `TableWidget` limits must be `1..=100` and their target resource must be registered in the panel |
+| Panel `id`, `path`, `brand_color`, and `asset_prefix` | `id` is a valid slug; `path` looks like `/admin` (lowercase ASCII, digits, `-`, `_`) and is not `/vendor` or under `/vendor/`; `brand_color` (when set) is `#rrggbb`; `asset_prefix` (if non-empty) starts with `/`, does not end with `/`, and contains no `//`, `\`, `?`, `#`, `"`, or whitespace |
+| Profile, notifications, staff, and demo logins | `password_min_length` is `8..=128`; `two_factor(issuer)` is 1–60 chars without `:`; `notifications_poll_seconds` is `30..=300` and requires `database_notifications()`; `environment_label` is 1–40 chars; at most 5 demo logins with non-empty label, email, and password |
+| Unique slugs and models | Every `Resource::SLUG` must be 1–64 lowercase ASCII/digit/`-` characters and unique (`profile` is reserved when `Panel::profile` is enabled); each `Model` type may appear in at most one resource per panel |
+| Relationship targets | Every `.relationship(..)` on a table column, table filter, form field, infolist entry, action dialog field, relation manager, or `TableWidget` column must point to a model with a registered `Resource` in the panel |
+| Relationship sort/search | Relationship columns cannot be marked `.sortable()` or `.searchable()` |
+| Table, form, and infolist bounds | `Table::per_page` must be `10`, `25`, `50`, or `100`; `Form`, `Section`, and `Fieldset` `columns` must be `1..=4` (top-level sections/fields cannot mix with `tabs`); `Infolist` `columns` must be `1..=3` and `ViewAction` requires a non-empty infolist; `searchable` column names must be plain SQL identifiers |
+| Actions, soft deletes, relations, CSV, and uploads | Custom actions require explicit `can_run` and handler and non-reserved slug names; trash actions require `soft_delete_column()`; `FileUpload` refuses scriptable types and invalid directories, `ImageColumn`/`ImageEntry` require a matching `FileUpload` on the form, and `FileUpload` is disallowed in relation managers and action dialogs; `MultiSelect::belongs_to_many` is disallowed in action dialogs; `has_many` relation forms cannot include the parent foreign-key column; CSV import columns must be non-sensitive fields of the create form |
+| Dashboard widgets | Widget IDs must be unique valid slugs; `TableWidget` limits must be `1..=100` and their target resource must be registered in the panel; `ChartWidget` ranges and options must be valid |
 | Global search (`⌘K`) | Every column in `globally_searchable_columns()` must be a plain SQL identifier, unique per resource, and never a sensitive credential or personal field (`password`, `remember_token`, `two_factor_secret`, `recovery_codes`, …); `global_search_placeholder` (when set) must be non-empty |
 
 ## Provider-level checks in `ServiceProvider::boot` {#provider-checks}
 
-- **One panel per user type:** registering two panels with the same `U` stops boot (`0.1.0` stores panels in the container by user `TypeId`).
+- **Multiple panels side by side:** several panels may share one user type `U` (such as `/admin` and `/warehouse`), each with its own `id`, `path`, and `access(..)`. Boot aborts if two panels share an `id` or `path`, or if one panel's path is nested inside another's (such as `/admin` and `/admin/stock`).
 - **Cache store check:** if the default cache store is `StoreConfig::Discard`, boot aborts so login rate limits can never be silently disabled; `StoreConfig::Memory` logs a warning reminding multi-process deployments to use `database` or `redis`.
-- **Database driver notice:** on non-SQLite connections, boot logs a warning that accent-insensitive Vietnamese search folding is SQLite-only in `0.1.0`.
 
 :::cards
 - panels | Panels | Review all `Panel` configuration methods.
+- panels/multiple-panels | Multiple panels | Run several panels side by side on the same user type.
+- guides/databases-and-search | Databases and search | Accent-insensitive Vietnamese search works across SQLite, PostgreSQL, and MySQL with no startup warning.
 - production | Production | Configure shared cache stores and reverse proxies for production.
 :::

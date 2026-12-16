@@ -16,7 +16,7 @@ Tinoleaf plugs directly into a standard Laravel for Rust `0.3` starter applicati
 | --- | --- | --- |
 | `laravel-rust` | `>= 0.3.0, < 0.4` | Provides ORM models, session authentication, CSRF protection, validation, and rate limiting |
 | Rust toolchain | `>= 1.99` | Edition 2024 compiler plus `rustfmt` to format generated code |
-| Database driver | `database-sqlite` | Chosen on `laravel-rust` in your application's `Cargo.toml` |
+| Database driver | `database-sqlite`, `database-postgres`, or `database-mysql` | Chosen on `laravel-rust` in your application's `Cargo.toml` (all three support Vietnamese accent-insensitive search) |
 | Cache store | `database` or `redis` | Required in multi-process deployments for login rate-limit counters (`discard` is rejected at boot) |
 
 ## Setup path {#setup-path}
@@ -29,5 +29,5 @@ Tinoleaf plugs directly into a standard Laravel for Rust `0.3` starter applicati
 :::cards
 - getting-started/installation | Installation | Step-by-step crate installation, service provider registration, and panel scaffolding.
 - getting-started/quickstart | Quickstart | Generate, customize, authorize, and test a `ProductResource`.
-- getting-started/shop-example | Shop sample app | Explore the complete four-resource bakery application in `examples/shop`.
+- getting-started/shop-example | Shop sample app | Explore the two-panel bakery application in `examples/shop`.
 :::

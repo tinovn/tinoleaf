@@ -155,7 +155,7 @@ func TestPanelMistakesStopTheApp(t *testing.T) {
 		"environment label": {panel().EnvironmentLabel(strings.Repeat("a", 41)), "EnvironmentLabel must be 1 to 40 characters"},
 		"short password":    {panel().Profile(NewProfile().PasswordMinLength(6)), "PasswordMinLength(6) must be 8 to 128"},
 		"issuer colon":      {panel().Profile(NewProfile().TwoFactor("Tiệm: Lá")), "TwoFactor(issuer) needs 1 to 60 characters without `:`"},
-		"same model":        {panel().Resource(products(plainTable)).Resource(func() *Resource[checkProduct, checkUser] { r := products(plainTable); r.Slug = "items"; return r }()), "one resource per model"},
+		"same model":        {panel().Resource(products(plainTable)).Resource(func() *Resource[checkProduct, checkUser] { r := products(plainTable); r.Slug = "items"; return r }()), "a model has one resource in a panel"},
 		"no query":          {panel().Resource(noQuery), "no Query"},
 		"per page":          {panel().Resource(products(func(p *checkProduct) *Table { return plainTable(p).PerPage(30) })), "PerPage(30)"},
 		"foreign field":     {panel().Resource(products(func(p *checkProduct) *Table { return NewTable().Column(col(&other.Name)) })), "is not a column field of tinoleaf.checkProduct"},

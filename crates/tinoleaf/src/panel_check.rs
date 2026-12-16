@@ -49,7 +49,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
     /// Checks what types cannot: `access` is set, the id, path and slugs are valid and unique, each model has
     /// one resource, every relationship points to a model with a resource in this panel, widget ids are valid
     /// and unique, a table widget's resource is in the panel and it shows 1 to 100 rows, page sizes and form columns are
-    /// allowed, relationship columns are neither sortable nor searchable (0.1.0), and at most five demo logins
+    /// allowed, relationship columns are neither sortable nor searchable, and at most five demo logins
     /// each have a label, an email and a password.
     pub fn check(&self) -> Result<(), PanelError> {
         let panel = &self.id;
@@ -150,11 +150,11 @@ impl<U: Send + Sync + 'static> Panel<U> {
             if slug == "profile" && self.profile.is_some() {
                 return fail("the slug `profile` is the profile page's; give the resource another slug.".into());
             }
-            // Related titles and choices are found by model, so a model has one resource (0.1.0).
+            // Related titles and choices are found by model, so a model has one resource in a panel.
             let (model, model_name) = resource.model();
             if !models.insert(model) {
                 return fail(format!(
-                    "two resources use the model `{model_name}`; 0.1.0 has one resource per model."
+                    "two resources use the model `{model_name}`; a model has one resource in a panel."
                 ));
             }
             registered.insert(slug, model);
@@ -239,7 +239,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 }
                 if column.relation.is_some() && (column.schema.sortable || column.schema.searchable) {
                     return fail(format!(
-                        "`{slug}` table: the relationship column `{}` cannot be sortable or searchable in 0.1.0.",
+                        "`{slug}` table: the relationship column `{}` cannot be sortable or searchable.",
                         column.schema.name
                     ));
                 }
@@ -615,7 +615,7 @@ fn check_relation_managers(
             }
             if column.relation.is_some() && (column.schema.sortable || column.schema.searchable) {
                 return Err(format!(
-                    "`{where_rel}` table: the relationship column `{}` cannot be sortable or searchable in 0.1.0.",
+                    "`{where_rel}` table: the relationship column `{}` cannot be sortable or searchable.",
                     column.schema.name
                 ));
             }

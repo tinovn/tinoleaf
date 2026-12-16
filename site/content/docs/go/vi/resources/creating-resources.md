@@ -45,7 +45,7 @@ tinoleaf.NewPanel[models.User]("admin").
 ```
 
 > [!WARNING]
-> Ở bản `go/v0.1.0`, mỗi struct model chỉ được gắn **tối đa một resource trong cùng panel** vì tiêu đề quan hệ và `_options` tìm resource đích theo `reflect.Type`. Mọi model đích của `.Relationship(..)` đều phải đăng ký resource trong cùng panel, nếu thiếu `tinoleaf.New` sẽ trả lỗi ngay lúc khởi động.
+> Trong phạm vi một panel, mỗi struct model chỉ được gắn **tối đa một resource** vì tiêu đề quan hệ và `_options` tìm resource đích theo `reflect.Type` (các panel khác nhau trong cùng ứng dụng vẫn có thể đăng ký resource riêng cho cùng model). Mọi model đích của `.Relationship(..)` đều phải đăng ký resource trong cùng panel, nếu thiếu `tinoleaf.New` sẽ trả lỗi ngay lúc khởi động.
 
 :::cards
 - resources/authorization | Phân quyền resource | Mở các hàm `auth.Allow(false)` trong thư mục `policies/`.

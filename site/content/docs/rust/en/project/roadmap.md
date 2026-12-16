@@ -1,29 +1,28 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Planned capabilities outside Tinoleaf 0.1.0, compiled directly from README.md, CHANGELOG.md, and docs/quyet-dinh.md.
+description: Shipped Tinoleaf 0.2.0 milestones and planned capabilities after 0.2.0, compiled directly from README.md, CHANGELOG.md, and docs/quyet-dinh.md.
 order: 132
 ---
 
-The items below are explicitly recorded in the repository as future work outside `0.1.0`. None of them are active in `0.1.0` today; each bullet cites the source document where it is tracked.
+This page tracks what shipped in `0.2.0` (`v0.2.0` and `go/v0.2.0`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
 
-## Databases and search {#databases-and-search}
+## Shipped in 0.2.0 {#shipped-in-0-2-0}
 
-- **PostgreSQL and MySQL support:** accent-insensitive Vietnamese search on PostgreSQL via `unaccent` with a full CI test matrix, followed by MySQL support with NFKC/accent-folded rate-limit keys (`README.md` §Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md` §2, §13).
-- **Relationship & auxiliary search:** sorting and searching across `belongs_to` relationship columns, auxiliary pre-folded search columns for large tables, global search across resources, and `simple_paginate` (`README.md` §Roadmap, `docs/quyet-dinh.md` §2).
+- **PostgreSQL and MySQL with Vietnamese search:** uniform accent-insensitive Vietnamese search on SQLite, PostgreSQL (`translate`, no `unaccent` extension required), and MySQL / MariaDB (`replace()`), NFKD-normalized login rate-limit keys, and multi-database suites via `TINOLEAF_TEST_DATABASE_URL` (`CHANGELOG.md`, `README.md`, `docs/quyet-dinh.md` §2, §13).
+- **Actions, view pages, array fields, and form layouts:** custom row, header, and bulk actions with confirmation and typed dialog forms, read-only view pages with infolists, `MultiSelect` (JSON lists and `belongs_to_many` join tables), `CheckboxList`, `Radio`, `TagsInput`, and 1–4 column grids with `Tabs` and `Fieldset` (`schema/v1` `1.2`–`1.4`, `CHANGELOG.md`).
+- **Soft deletes, relation managers, CSV, global search, and charts:** soft deletes with trash/restore/force-delete, `ChartWidget`, `has_many` and `belongs_to_many` relation managers, CSV export and import, panel-wide global search (`⌘K`), and Vietnamese translation of all 138 default validation templates (`schema/v1` `1.3`–`1.4`, `CHANGELOG.md`).
+- **Uploads, multiple panels, notifications, profile, and 2FA:** staged file and image uploads with magic-byte verification, multiple panels per user type with custom brand colours, database notification inbox, profile page with password changes, TOTP two-step sign-in (`tinoleaf:reset-2fa`), signed-in sessions, and staff area (`schema/v1` `1.5`–`1.6`, `CHANGELOG.md`).
+- **Synchronized Rust and Go releases:** `v0.2.0` and `go/v0.2.0` ship the same feature set, `schema/v1` `1.6` contract, and byte-identical embedded renderer (`README.md`, `go/README.md`, `CHANGELOG.md`).
 
-## Tables, forms, actions, and pages {#tables-forms-pages}
+## Planned after 0.2.0 {#planned-after-0-2-0}
 
-- **Columns and actions:** aggregate columns over relationships (counts, sums, latest values), computed columns, custom row/toolbar actions (with and without modal forms), and CSV export (`README.md` §Roadmap, `docs/quyet-dinh.md` §12).
-- **Form inputs and pages:** multi-select inputs, file uploads, a read-only record view page, and custom/settings pages (`README.md` §Roadmap).
-- **Dashboard widgets:** `ChartWidget` visualizations and server-side widget query caching (`README.md` §Roadmap, `docs/quyet-dinh.md` §10).
-
-## Hardening, framework upgrades, and publishing {#hardening-and-release}
-
-- **Concurrency & sign-in hardening:** reloading records with a row-level lock inside the update transaction, capping integer inputs at `2^53 - 1`, and adding a known-device cookie or console unlock command for the `50 / hour` account rate-limit ceiling (`CHANGELOG.md`, `docs/quyet-dinh.md` §13, §15).
-- **Ecosystem & `crates.io` release:** upgrading to `laravel-rust` `0.4` when published, shipping the `0.2.0` feature set across both Rust and Go editions together, and publishing `tinoleaf` and `tinoleaf-react` to `crates.io` (the GitHub repository `tinovn/tinoleaf` is already open publicly under MIT) (`README.md` §Roadmap, `docs/quyet-dinh.md` §1).
+- **Databases and search:** sorting and searching across `belongs_to` relationship columns, `simple_paginate`, accent folding beyond Vietnamese letters, and automated PostgreSQL/MySQL CI runs alongside SQLite (`README.md` §Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md` §7, §13).
+- **Tables, widgets, and pages:** aggregate columns over relationships (counts, sums, latest values), computed columns, server-side widget query caching, and custom/settings pages (`README.md` §Roadmap, `docs/quyet-dinh.md` §10, §12).
+- **Concurrency and sign-in hardening:** reloading records with a row-level lock (`SELECT ... FOR UPDATE`) inside update transactions, capping integer inputs at `2^53 - 1`, and adding a known-device cookie or console unlock command for the `50 / hour` account ceiling (`CHANGELOG.md`, `docs/quyet-dinh.md` §13, §15).
+- **Platform, framework upgrades, and `crates.io`:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant, upgrading to `laravel-rust` `0.4` when published, and publishing `tinoleaf` and `tinoleaf-react` on `crates.io` (`README.md` §Roadmap, `docs/quyet-dinh.md` §1).
 
 :::cards
-- project | Project overview | Check current `v0.1.0` and `go/v0.1.0` compatibility.
-- project/limitations | Known limitations in 0.1 | Review current `0.1.0` boundaries and workarounds.
+- project | Project overview | Check current `v0.2.0` and `go/v0.2.0` compatibility.
+- project/limitations | Known limitations in 0.2 | Review current `0.2.0` boundaries and workarounds.
 :::

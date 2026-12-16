@@ -1,29 +1,28 @@
 ---
 title: Lộ trình
 navTitle: Lộ trình
-description: Các hạng mục dự kiến phát triển sau Tinoleaf go/v0.1.0, tổng hợp trực tiếp và dẫn nguồn từ README.md, go/README.md, CHANGELOG.md và docs/quyet-dinh.md.
+description: Các hạng mục đã phát hành ở Tinoleaf go/v0.2.0 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, go/README.md, CHANGELOG.md và docs/quyet-dinh.md.
 order: 132
 ---
 
-Các hạng mục dưới đây được ghi nhận trong kho mã là kế hoạch ngoài phạm vi `go/v0.1.0`. Chưa hạng mục nào có mặt trong bản `0.1.0` hiện tại; mỗi dòng đều ghi rõ tệp nguồn để đối chiếu.
+Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.0` (đồng bộ với Rust `v0.2.0`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
 
-## Cơ sở dữ liệu và tìm kiếm {#csdl-va-tim-kiem}
+## Đã phát hành ở go/v0.2.0 {#da-phat-hanh-0-2-0}
 
-- **Ma trận kiểm thử PostgreSQL và MySQL:** hỗ trợ đầy đủ PostgreSQL (tìm tiếng Việt không dấu qua `unaccent`) và MySQL (chuẩn hoá NFKC/bỏ dấu cho khoá bộ đếm đăng nhập) trên cả hai bản Go và Rust (`README.md` mục Roadmap, `go/README.md`, `CHANGELOG.md`, `docs/quyet-dinh.md` §13).
-- **Tìm kiếm qua quan hệ & cột phụ:** sắp xếp và tìm kiếm trên cột quan hệ `belongs_to`, cột tìm kiếm phụ đã bỏ dấu sẵn, tìm kiếm toàn cục trên nhiều resource và phân trang rút gọn (`README.md` mục Roadmap).
+- **PostgreSQL và MySQL kèm tìm kiếm tiếng Việt không dấu:** chạy đồng nhất trên SQLite (`go/sqlitefold`), PostgreSQL (`translate`, không cần extension `unaccent`) và MySQL / MariaDB (`replace()`), chuẩn hoá NFKD cho khoá giới hạn đăng nhập, kèm bộ test trên nhiều hệ cơ sở dữ liệu qua `TINOLEAF_TEST_DATABASE_URL` (`CHANGELOG.md`, `go/README.md`, `docs/quyet-dinh.md` §2, §13).
+- **Thao tác tuỳ chỉnh, trang Xem, trường mảng và bố cục form:** action trên dòng/đầu trang/hàng loạt có hộp thoại xác nhận và biểu mẫu nhập, trang Xem chi tiết với Infolist, `NewMultiSelect` / `NewMultiSelectRelation`, `NewCheckboxList`, `NewRadio`, `NewTagsInput`, cùng lưới 1–4 cột, `NewTab` và `NewFieldset` (`schema/v1` `1.2`–`1.4`, `CHANGELOG.md`).
+- **Xoá mềm, quản lý quan hệ, CSV, tìm toàn panel và biểu đồ:** thùng rác kèm khôi phục và xoá vĩnh viễn, `NewChartWidget`, quản lý bản ghi liên quan `NewHasMany` và `NewBelongsToMany`, xuất/nhập CSV, tìm toàn panel (`⌘K`) và dịch tiếng Việt toàn bộ 138 mẫu thông báo kiểm dữ liệu mặc định (`schema/v1` `1.3`–`1.4`, `CHANGELOG.md`).
+- **Tải tệp, nhiều panel, thông báo, hồ sơ và 2FA:** tải tệp/ảnh theo bước trung gian có kiểm tra magic bytes, đặt nhiều panel cạnh nhau cùng kiểu người dùng trong `tinoleaf.New(panels...)` kèm màu thương hiệu, hộp thư thông báo lưu trong cơ sở dữ liệu, trang hồ sơ đổi mật khẩu, xác thực hai bước TOTP (`tinoleaf:reset-2fa`), danh sách phiên đăng nhập và khu nhân viên (`schema/v1` `1.5`–`1.6`, `CHANGELOG.md`).
+- **Phát hành đồng bộ Rust và Go:** `go/v0.2.0` và `v0.2.0` ra mắt cùng bộ tính năng, cùng hợp đồng `schema/v1` `1.6` và gói giao diện nhúng trùng từng byte (`go/README.md`, `README.md`, `CHANGELOG.md`).
 
-## Bảng dữ liệu, biểu mẫu, thao tác và trang {#bang-bieu-mau-trang}
+## Kế hoạch sau go/v0.2.0 {#ke-hoach-sau-0-2-0}
 
-- **Cột tổng hợp và thao tác tuỳ chỉnh:** cột tổng hợp qua quan hệ (đếm, tính tổng, lấy giá trị mới nhất), cột tính toán, thao tác tuỳ chỉnh trên dòng hoặc thanh công cụ (có hoặc không kèm hộp thoại biểu mẫu) và xuất CSV (`README.md` mục Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md` §12).
-- **Ô nhập và loại trang mới:** ô chọn nhiều giá trị (`multi-select`), tải tệp lên (`file upload`), trang xem chi tiết bản ghi chỉ đọc (`view page`) và trang cấu hình riêng (`settings page`) (`README.md` mục Roadmap).
-- **Widget tổng quan:** widget biểu đồ (`ChartWidget`) và bộ nhớ đệm kết quả truy vấn widget phía máy chủ (`README.md` mục Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md` §10).
-
-## Gia cố an toàn và phát hành đồng bộ `0.2.0` {#gia-co-va-phat-hanh}
-
-- **Gia cố đồng thời & đăng nhập:** nạp lại bản ghi kèm khoá dòng bên trong giao dịch cập nhật, chặn trần `2^53 - 1` trên ô nhập số nguyên, và bổ sung cookie thiết bị đã biết hoặc lệnh mở khoá cho trần `50 lần / giờ` theo email (`CHANGELOG.md`, `docs/quyet-dinh.md` §13, §15).
-- **Phát hành đồng bộ `0.2.0`:** ra mắt cùng lúc ma trận PostgreSQL/MySQL, widget biểu đồ và thao tác tuỳ chỉnh trên cả `go/v0.2.0` lẫn Rust `v0.2.0` thông qua các mở rộng tương thích ngược của `schema/v1` (`README.md` mục Roadmap, `CHANGELOG.md`).
+- **Cơ sở dữ liệu và tìm kiếm:** sắp xếp và tìm kiếm trên cột quan hệ `belongs_to`, phân trang rút gọn, gộp dấu mở rộng ngoài chữ cái tiếng Việt và chạy tự động PostgreSQL/MySQL trong CI song song với SQLite (`README.md` mục Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md` §7, §13).
+- **Bảng dữ liệu, widget và trang:** cột tổng hợp qua quan hệ (đếm, tính tổng, giá trị mới nhất), cột tính toán, bộ nhớ đệm truy vấn widget phía máy chủ và trang cấu hình riêng (`settings page`) (`README.md` mục Roadmap, `docs/quyet-dinh.md` §10, §12).
+- **Gia cố đồng thời và đăng nhập:** nạp lại bản ghi kèm khoá dòng (`SELECT ... FOR UPDATE`) trong giao dịch cập nhật, chặn trần `2^53 - 1` trên ô nhập số nguyên và bổ sung cookie thiết bị đã biết hoặc lệnh mở khoá cho trần `50 lần / giờ` theo email (`CHANGELOG.md`, `docs/quyet-dinh.md` §13, §15).
+- **Nền tảng và 0.3+:** đa tổ chức (`{path}/{tenant}/...`), cộng tác thời gian thực (WebSocket / SSE), hệ plugin đóng gói ngoài, sinh API công khai REST / GraphQL, trợ lý AI tích hợp và giữ đồng bộ bản Go với các phiên bản `go.laravel.com` và Rust kế tiếp (`README.md` mục Roadmap, `go/README.md`).
 
 :::cards
-- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `go/v0.1.0` và `v0.1.0`.
-- project/limitations | Giới hạn đã biết ở 0.1 | Xem các giới hạn phạm vi hiện hành ở `go/v0.1.0`.
+- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `go/v0.2.0` và `v0.2.0`.
+- project/limitations | Giới hạn đã biết ở 0.2 | Xem các giới hạn phạm vi hiện hành ở `go/v0.2.0`.
 :::
