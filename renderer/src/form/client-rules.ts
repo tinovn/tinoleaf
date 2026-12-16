@@ -18,6 +18,18 @@ export function checkField(
   disabled = Boolean(field.disabled),
 ): string | undefined {
   if (disabled) return undefined;
+  if (field.type === "repeater") {
+    const items = Array.isArray(value) ? value : [];
+    if (items.length === 0 && field.required) return t.ruleRequired;
+    if (field.min_items !== undefined && items.length < field.min_items) {
+      return t.repeaterMinItems(formatNumber(field.min_items, locale));
+    }
+    const maxItems = field.max_items ?? 200;
+    if (items.length > maxItems) {
+      return t.repeaterMaxItems(formatNumber(maxItems, locale));
+    }
+    return undefined;
+  }
   // A switch always has a value (on or off), so `required` never blocks it.
   if (isBlank(value)) return field.required && field.type !== "toggle" ? t.ruleRequired : undefined;
 

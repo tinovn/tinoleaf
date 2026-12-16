@@ -5,7 +5,7 @@
 // - Create/Edit/Attach modals and confirmed single/bulk delete or detach without touching parent form state.
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, Link2, Pencil, Plus, Trash2, Unlink } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
   Card,
@@ -29,6 +29,13 @@ import { lowerFirst, retryAfterText, useLocale, useText } from "../i18n";
 import { tableColumns } from "../nodes/columns";
 import { UnsupportedNode } from "../nodes/unsupported-node";
 import { useNotify } from "../notify/notify";
+import { ReorderLiveRegion } from "../reorder/drag-handle";
+import {
+  getTableReorderStatus,
+  REORDER_TABLE_WRAPPER_CLASS,
+  ReorderBlockedHint,
+  useTableReorder,
+} from "../reorder/use-table-reorder";
 import { useImeSafeSearch } from "../pages/list/use-ime-safe-search";
 import { pageHref, useRouter } from "../router";
 import { isKnownColumn, type Page, type RelationManager, type Row } from "../schema";
@@ -135,6 +142,47 @@ export function RelationTable({
     const first = relation.table.columns.find(isKnownColumn);
     return first?.name;
   }, [relation.table.columns]);
+  const relationRowLabel = useCallback(
+    (row: Row) => rowDisplayName(row, firstColumnName),
+    [firstColumnName],
+  );
+  const relationReorderable = relation.kind === "has_many" && Boolean(relation.table.reorderable);
+  const reorderStatus = useMemo(
+    () =>
+      getTableReorderStatus({
+        reorderable: relationReorderable,
+        q: displayState.q,
+        filters: displayState.filters,
+        sort: displayState.sort,
+        total: rows.isPlaceholderData ? undefined : rows.data?.total,
+        visibleCount: rows.isPlaceholderData ? 0 : (rows.data?.data.length ?? 0),
+        page: displayState.page,
+      }),
+    [relationReorderable, displayState.q, displayState.filters, displayState.sort, displayState.page, rows.isPlaceholderData, rows.data],
+  );
+  const persistReorder = useCallback(
+    (keys: string[]) => api.relationReorder(parentResource, parentKey, relation.name, keys),
+    [api, parentResource, parentKey, relation.name],
+  );
+  const refreshReorder = useCallback(
+    () =>
+      queryClient.invalidateQueries({
+        queryKey: relationQueryKeys.all(parentResource, parentKey, relation.name),
+      }),
+    [queryClient, parentResource, parentKey, relation.name],
+  );
+  const tableReorder = useTableReorder({
+    status: reorderStatus,
+    rows: rows.data?.data ?? [],
+    rowLabel: relationRowLabel,
+    text: t,
+    onPersist: persistReorder,
+    onRefresh: refreshReorder,
+  });
+  const displayColumns = useMemo(
+    () => tableReorder.decorateColumns(columns),
+    [tableReorder, columns],
+  );
   const searchable = useMemo(
     () => relation.table.columns.some((c) => isKnownColumn(c) && c.type === "text" && c.searchable),
     [relation.table.columns],
@@ -243,6 +291,7 @@ export function RelationTable({
         },
       });
     }
+    items.push(...tableReorder.rowMoveMenuItems(row));
     if (relation.kind === "has_many" && hasDeleteAction && row._can.delete) {
       items.push({
         key: "delete",
@@ -275,7 +324,10 @@ export function RelationTable({
   };
 
   const hasRowMenu =
-    hasViewAction || (relation.kind === "has_many" && (hasEditAction || hasDeleteAction)) || canDetach;
+    tableReorder.enabled ||
+    hasViewAction ||
+    (relation.kind === "has_many" && (hasEditAction || hasDeleteAction)) ||
+    canDetach;
 
   const headerButton = canCreate ? (
     <Button
@@ -352,55 +404,63 @@ export function RelationTable({
             />
           </div>
         )}
-        <DataTable
-          mode="server"
-          embedded
-          mobile="cards"
-          caption={relation.title}
-          columns={columns}
-          rows={rows.data?.data ?? []}
-          rowKey={(row) => row._key}
-          total={rows.data?.total ?? 0}
-          pageSizes={RELATION_PAGE_SIZES}
-          noun={singular}
-          state={displayState}
-          onStateChange={handleStateChange}
-          loading={rows.isPending || rows.isFetching}
-          filtered={hasSearch}
-          onClearFilters={() => handleStateChange(setQuery(displayState, ""))}
-          error={
-            rows.isError && rows.data === undefined ? (
-              <ApiErrorView error={rows.error} onRetry={() => void rows.refetch()} />
-            ) : undefined
-          }
-          empty={
-            <EmptyState
-              icon={cardIcon ?? "doc"}
-              title={emptyTitle}
-              text={emptyText}
-              action={headerButton}
-            />
-          }
-          selection={
-            canDetach
-              ? {
-                  selected,
-                  onChange: (next) => setSelection({ rowsKey, keys: next }),
-                  bulkActions: (
-                    <Button
-                      kind="danger"
-                      size="sm"
-                      icon={<Unlink aria-hidden="true" className="size-4" strokeWidth={2} />}
-                      onClick={() => setConfirmTarget({ kind: "detach-many", keys: [...selected] })}
-                    >
-                      {t.relationDetachSelected}
-                    </Button>
-                  ),
-                }
-              : undefined
-          }
-          rowActions={hasRowMenu ? rowActions : undefined}
-        />
+        {tableReorder.hintText && (
+          <div className="mb-3">
+            <ReorderBlockedHint text={tableReorder.hintText} />
+          </div>
+        )}
+        <div className={tableReorder.enabled ? REORDER_TABLE_WRAPPER_CLASS : undefined}>
+          <DataTable
+            mode="server"
+            embedded
+            mobile="cards"
+            caption={relation.title}
+            columns={displayColumns}
+            rows={tableReorder.displayRows}
+            rowKey={(row) => row._key}
+            total={rows.data?.total ?? 0}
+            pageSizes={RELATION_PAGE_SIZES}
+            noun={singular}
+            state={displayState}
+            onStateChange={handleStateChange}
+            loading={rows.isPending || rows.isFetching}
+            filtered={hasSearch}
+            onClearFilters={() => handleStateChange(setQuery(displayState, ""))}
+            error={
+              rows.isError && rows.data === undefined ? (
+                <ApiErrorView error={rows.error} onRetry={() => void rows.refetch()} />
+              ) : undefined
+            }
+            empty={
+              <EmptyState
+                icon={cardIcon ?? "doc"}
+                title={emptyTitle}
+                text={emptyText}
+                action={headerButton}
+              />
+            }
+            selection={
+              canDetach
+                ? {
+                    selected,
+                    onChange: (next) => setSelection({ rowsKey, keys: next }),
+                    bulkActions: (
+                      <Button
+                        kind="danger"
+                        size="sm"
+                        icon={<Unlink aria-hidden="true" className="size-4" strokeWidth={2} />}
+                        onClick={() => setConfirmTarget({ kind: "detach-many", keys: [...selected] })}
+                      >
+                        {t.relationDetachSelected}
+                      </Button>
+                    ),
+                  }
+                : undefined
+            }
+            rowActions={hasRowMenu ? rowActions : undefined}
+          />
+        </div>
+        {relationReorderable && <ReorderLiveRegion message={tableReorder.announcement} />}
       </Card>
 
       {relation.kind === "has_many" && relation.form && (

@@ -3,7 +3,7 @@
 // renders a responsive card grid where each card draws a real non-image UI miniature of the component
 // (zero nested <button>/<input> elements inside <Link> for strict HTML5/ARIA compliance) and opens its showcase page.
 import { cx, fieldBox, FOCUS_RING, IconTile, StatusBadge, useTinoLink } from "@tino/ui";
-import { Calendar, Check, ChevronDown, Clock, Copy, Download, Image, Pencil, RotateCcw, Search, Trash2, Upload } from "lucide-react";
+import { Calendar, Check, ChevronDown, Clock, Copy, Download, GripVertical, Image, Lock, Pencil, RotateCcw, Search, Trash2, Upload } from "lucide-react";
 import {
   COMPONENT_GROUP_LABELS,
   componentDisplayName,
@@ -172,6 +172,28 @@ function MiniPreview({ kind, en }: { kind: DocShowcaseKind; en: boolean }) {
           </span>
         </div>
       );
+    case "field-repeater":
+      return (
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[11.5px]">
+            <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-ink">
+              <GripVertical className="size-3.5 shrink-0 text-ink-3" strokeWidth={2} />
+              <span className="truncate">{en ? "Size" : "Kích cỡ"}</span>
+            </span>
+            <StatusBadge tone="off" dot={false}>
+              <Lock className="size-2.5" strokeWidth={2} />
+              {en ? "Locked" : "Đã khoá"}
+            </StatusBadge>
+          </div>
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[11.5px]">
+            <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-ink-2">
+              <GripVertical className="size-3.5 shrink-0 text-ink-3" strokeWidth={2} />
+              <span className="truncate">{en ? "Frosting color" : "Màu kem phủ"}</span>
+            </span>
+            <span className="text-[10.5px] text-ink-3">2 {en ? "levels" : "tầng"}</span>
+          </div>
+        </div>
+      );
     case "layout-section":
       return (
         <div className="grid grid-cols-[1.4fr_1fr] gap-2">
@@ -277,6 +299,21 @@ function MiniPreview({ kind, en }: { kind: DocShowcaseKind; en: boolean }) {
             </span>
           </div>
           <span className="font-mono text-[11px] text-ink-3">Row.media</span>
+        </div>
+      );
+    case "table-reorderable":
+      return (
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[11.5px]">
+            <GripVertical className="size-3.5 shrink-0 text-ink-3" strokeWidth={2} />
+            <span className="truncate font-semibold text-ink">{en ? "Cakes" : "Bánh kem"}</span>
+            <span className="ml-auto font-mono text-[10.5px] text-ink-3">banh-kem</span>
+          </div>
+          <div className="flex items-center gap-2 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[11.5px]">
+            <GripVertical className="size-3.5 shrink-0 text-ink-3" strokeWidth={2} />
+            <span className="truncate font-medium text-ink-2">{en ? "Breads" : "Bánh mì"}</span>
+            <span className="ml-auto font-mono text-[10.5px] text-ink-3">banh-mi</span>
+          </div>
         </div>
       );
     case "filter-select":

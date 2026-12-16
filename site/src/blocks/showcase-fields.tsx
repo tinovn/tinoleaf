@@ -15,13 +15,17 @@ import { MoneyField } from "../../../renderer/src/nodes/fields/money-field";
 import { MultiSelectField } from "../../../renderer/src/nodes/fields/multi-select-field";
 import { NumberField } from "../../../renderer/src/nodes/fields/number-field";
 import { RadioField } from "../../../renderer/src/nodes/fields/radio-field";
+import { RepeaterField } from "../../../renderer/src/nodes/fields/repeater-field";
 import { SelectField } from "../../../renderer/src/nodes/fields/select-field";
 import { TagsField } from "../../../renderer/src/nodes/fields/tags-field";
 import { TextField } from "../../../renderer/src/nodes/fields/text-field";
 import { TextareaField } from "../../../renderer/src/nodes/fields/textarea-field";
 import { ToggleField } from "../../../renderer/src/nodes/fields/toggle-field";
-import type { Scalar } from "../../../renderer/src/schema";
+import { deepCloneFieldValue } from "../../../renderer/src/form/repeater-utils";
+import type { RepeaterField as RepeaterFieldSchema, RepeaterItem, Scalar } from "../../../renderer/src/schema";
 import categoriesFixture from "../../../schema/v1/fixtures/options.shop-categories.json";
+import optionGroupsPageFixture from "../../../schema/v1/fixtures/page.shop-products-edit-option-groups.json";
+import optionGroupsRecordFixture from "../../../schema/v1/fixtures/record.shop-product-option-groups.json";
 import { useSiteEnv } from "../env";
 import type { DocShowcaseKind } from "../lib/docs-types";
 import { ShowcaseFrame } from "./showcase-frame";
@@ -31,6 +35,9 @@ const CATEGORY_OPTIONS = [
   { value: "5", label: "Bánh mì" },
   { value: "6", label: "Theo mùa" },
 ];
+
+const OPTION_GROUPS_FIELD = optionGroupsPageFixture.form.sections[1]!.fields[0] as unknown as RepeaterFieldSchema;
+const INITIAL_OPTION_GROUPS = optionGroupsRecordFixture.data.option_groups as unknown as RepeaterItem[];
 
 function makeIds(prefix: string, suffix: string): FieldIds {
   return { control: `${prefix}-${suffix}-c`, hint: `${prefix}-${suffix}-h`, error: `${prefix}-${suffix}-e` };
@@ -81,6 +88,9 @@ export function FieldAndLayoutShowcase({ kind }: { kind: DocShowcaseKind }) {
   ]);
   const [uploadError, setUploadError] = useState<string | undefined>(undefined);
   const uploadInputRef = useRef<HTMLInputElement>(null);
+  const [optionGroupsVal, setOptionGroupsVal] = useState<RepeaterItem[]>(() =>
+    deepCloneFieldValue(INITIAL_OPTION_GROUPS) as RepeaterItem[],
+  );
   const [activeTab, setActiveTab] = useState<"thong-tin" | "hien-thi">("thong-tin");
   const [tabValidated, setTabValidated] = useState(false);
 
@@ -592,6 +602,26 @@ export function FieldAndLayoutShowcase({ kind }: { kind: DocShowcaseKind }) {
               )}
             </div>
           </FieldShell>
+        </Card>
+      </ShowcaseFrame>
+    );
+  }
+
+  if (kind === "field-repeater") {
+    return (
+      <ShowcaseFrame
+        valuePreview={{ option_groups: optionGroupsVal }}
+        onReset={() => setOptionGroupsVal(deepCloneFieldValue(INITIAL_OPTION_GROUPS) as RepeaterItem[])}
+      >
+        <Card>
+          <RepeaterField
+            field={OPTION_GROUPS_FIELD}
+            value={optionGroupsVal}
+            onChange={setOptionGroupsVal}
+            onBlur={noop}
+            ids={makeIds(prefix, "repeater")}
+            ctx={ctx}
+          />
         </Card>
       </ShowcaseFrame>
     );
