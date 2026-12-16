@@ -41,22 +41,37 @@ type compiledFilter struct {
 }
 
 type compiledField struct {
-	node               schema.Field
-	name               string
-	label              string
-	source             column
-	manyToMany         string
-	joinIndex          []int // field path of the belongs_to_many relationship manyToMany names, on the form's model
-	relation           *compiledRelation
-	required           bool
-	disabled           bool
-	disabledWhen       *schema.FieldCondition
-	conditionNonFinite bool
-	jsonField          bool
-	span               schema.FieldSpan
-	choices            []string
-	validate           func(name string) error
-	upload             *uploadSpec
+	node                 schema.Field
+	name                 string
+	label                string
+	source               column
+	manyToMany           string
+	joinIndex            []int // field path of the belongs_to_many relationship manyToMany names, on the form's model
+	relation             *compiledRelation
+	required             bool
+	disabled             bool
+	disabledWhen         *schema.FieldCondition
+	conditionNonFinite   bool
+	visibleWhen          *schema.FieldCondition
+	visibleCondNonFinite bool
+	jsonField            bool
+	span                 schema.FieldSpan
+	choices              []string
+	validate             func(name string) error
+	upload               *uploadSpec
+	repeater             *compiledRepeater
+}
+
+type compiledRepeater struct {
+	fields      []compiledField
+	itemKey     string
+	itemLabel   string
+	lockField   string
+	minItems    *int
+	maxItems    int
+	hasMaxItems bool
+	columns     int
+	hasColumns  bool
 }
 
 type compiledTable struct {
@@ -68,6 +83,8 @@ type compiledTable struct {
 	headerActions     []*compiledAction
 	sort              *column // default sort column, nil: newest key first
 	sortDesc          bool
+	reorder           *column           // integer position column when Reorderable is set
+	beforeReorder     *beforeReorderDef // optional hook before saving new order
 	csvExport         *compiledCSVExport
 	csvImport         *compiledCSVImport
 }
@@ -249,6 +266,15 @@ func compileTable(t *Table, r resolver) (*compiledTable, error) {
 		}
 		out.schema.DefaultSort = &schema.Sort{Column: sort.Name, Direction: direction}
 	}
+	if t.reorderField.valid() {
+		col, err := r.field(t.reorderField)
+		if err != nil {
+			return nil, err
+		}
+		out.reorder = &col
+		out.schema.Reorderable = true
+	}
+	out.beforeReorder = t.beforeReorder
 	if t.csvExport != nil {
 		ce, err := compileCSVExport(t.csvExport, r)
 		if err != nil {
@@ -312,6 +338,9 @@ func compileFormField(fl Field, r resolver) (compiledField, error) {
 	var source column
 	var n nodeName
 	if def.ref.valid() {
+		if !r.proto.IsValid() {
+			return compiledField{}, fmt.Errorf("%s: repeater sub-fields must use untyped constructors (e.g. NewInputText, NewUntypedRepeater), not model field pointers", r.where)
+		}
 		var err error
 		source, err = r.field(def.ref)
 		if err != nil {
@@ -319,6 +348,9 @@ func compileFormField(fl Field, r resolver) (compiledField, error) {
 		}
 		n = nodeName{Name: source.Name, Label: defaultLabel(source.Name)}
 	} else {
+		if r.proto.IsValid() && def.repeater != nil {
+			return compiledField{}, fmt.Errorf("%s: top-level repeater `%s` must bind to a JSON model column via NewRepeater(&m.Field); use NewUntypedRepeater only inside a parent Repeater", r.where, def.name)
+		}
 		n = nodeName{Name: def.name, Label: defaultLabel(def.name)}
 	}
 	rel, err := r.relation(def.relation, column{Name: n.Name})
@@ -326,7 +358,7 @@ func compileFormField(fl Field, r resolver) (compiledField, error) {
 		return compiledField{}, err
 	}
 	var joinIndex []int
-	if def.manyToMany != "" {
+	if def.manyToMany != "" && r.proto.IsValid() {
 		if joinIndex, err = r.joinField(def.manyToMany, n.Name, rel); err != nil {
 			return compiledField{}, err
 		}
@@ -336,48 +368,67 @@ func compileFormField(fl Field, r resolver) (compiledField, error) {
 			return compiledField{}, fmt.Errorf("%s: %w", r.where, err)
 		}
 	}
-	var disabledWhen *schema.FieldCondition
-	var conditionNonFinite bool
-	if def.disabledWhen != nil {
-		conditionNonFinite = def.disabledWhen.nonFinite
-		targetName := "__unresolved__"
-		if r.proto.IsValid() {
-			targetCol, err := r.field(def.disabledWhen.ref)
+	disabledWhen, conditionNonFinite, err := resolveCondition(def.disabledWhen, r, r.proto.IsValid())
+	if err != nil {
+		return compiledField{}, err
+	}
+	n.DisabledWhen = disabledWhen
+	visibleWhen, visibleCondNonFinite, err := resolveCondition(def.visibleWhen, r, r.proto.IsValid())
+	if err != nil {
+		return compiledField{}, err
+	}
+	n.VisibleWhen = visibleWhen
+	var compiledRep *compiledRepeater
+	if def.repeater != nil {
+		subRes := resolver{where: fmt.Sprintf("%s repeater `%s`", r.where, n.Name)}
+		subFields := make([]compiledField, 0, len(def.repeater.fields))
+		subNodes := make(schema.Fields, 0, len(def.repeater.fields))
+		for _, sub := range def.repeater.fields {
+			sf, err := compileFormField(sub, subRes)
 			if err != nil {
 				return compiledField{}, err
 			}
-			targetName = targetCol.Name
+			subFields = append(subFields, sf)
+			subNodes = append(subNodes, sf.node)
 		}
-		var values []schema.ConditionValue
-		if len(def.disabledWhen.values) > 0 {
-			values = make([]schema.ConditionValue, len(def.disabledWhen.values))
-			copy(values, def.disabledWhen.values)
+		n.SubFields = subNodes
+		var minPtr *int
+		if def.repeater.minItems != nil {
+			v := *def.repeater.minItems
+			minPtr = &v
 		}
-		disabledWhen = &schema.FieldCondition{
-			Field:  targetName,
-			Op:     def.disabledWhen.op,
-			Value:  def.disabledWhen.value,
-			Values: values,
+		compiledRep = &compiledRepeater{
+			fields:      subFields,
+			itemKey:     def.repeater.itemKey,
+			itemLabel:   def.repeater.itemLabel,
+			lockField:   def.repeater.lockField,
+			minItems:    minPtr,
+			maxItems:    def.repeater.maxItems,
+			hasMaxItems: def.repeater.hasMaxItems,
+			columns:     def.repeater.columns,
+			hasColumns:  def.repeater.hasColumns,
 		}
-		n.DisabledWhen = disabledWhen
 	}
 	return compiledField{
-		name:               n.Name,
-		label:              resolveLabel(def.label, def.hasLabel, n.Label),
-		source:             source,
-		manyToMany:         def.manyToMany,
-		joinIndex:          joinIndex,
-		relation:           rel,
-		required:           def.required,
-		disabled:           def.disabled,
-		disabledWhen:       disabledWhen,
-		conditionNonFinite: conditionNonFinite,
-		jsonField:          def.jsonField,
-		span:               def.span,
-		choices:            def.choices,
-		validate:           def.validate,
-		upload:             def.upload,
-		node:               def.build(n),
+		name:                 n.Name,
+		label:                resolveLabel(def.label, def.hasLabel, n.Label),
+		source:               source,
+		manyToMany:           def.manyToMany,
+		joinIndex:            joinIndex,
+		relation:             rel,
+		required:             def.required,
+		disabled:             def.disabled,
+		disabledWhen:         disabledWhen,
+		conditionNonFinite:   conditionNonFinite,
+		visibleWhen:          visibleWhen,
+		visibleCondNonFinite: visibleCondNonFinite,
+		jsonField:            def.jsonField,
+		span:                 def.span,
+		choices:              def.choices,
+		validate:             def.validate,
+		upload:               def.upload,
+		repeater:             compiledRep,
+		node:                 def.build(n),
 	}, nil
 }
 

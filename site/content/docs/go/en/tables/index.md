@@ -23,12 +23,44 @@ order: 50
 | `.Column(..)` | Appends `NewTextColumn`, `NewMoneyColumn`, `NewNumberColumn`, `NewBadgeColumn`, `NewToggleColumn`, or `NewDateColumn` |
 | `.Filter(..)` | Adds `NewSelectFilter` (dropdown or `.Chips()`) or `NewTernaryFilter` above the table |
 | `.DefaultSort(&p.Col, dir)` | Initial sort column and `tinoleaf.Asc` / `tinoleaf.Desc` (defaults to primary key descending) |
+| `.Reorderable(&c.Position)` | Enables drag-and-drop and keyboard row reordering, writing `1..n` to an integer column and sorting by it by default |
+| `.BeforeReorder(fn)` | Hook called inside the `_reorder` transaction with records in the requested order; return `*web.InputError` for `422` |
 | `.PerPage(int)` | Default page size from `{10, 25, 50, 100}` (default `25`, checked at boot) |
 | `.EmptyState(title, desc)` | Custom heading and subtitle when no rows match |
 | `.EditAction()`, `.DeleteAction()` | Enables row edit (`CanUpdate`) and single-row delete (`CanDelete`) buttons |
 | `.BulkDeleteAction()` | Enables multi-row transactional deletion (`CanDelete` per row) |
 | `.ExportCSV(..)` | Enables CSV export in the page header and bulk toolbar via `NewCSVExport` (mandatory `CanExport`) |
 | `.ImportCSV(..)` | Enables the CSV import dialog with template download and row validation via `NewCSVImport` (mandatory `CanImport`) |
+
+## Drag-and-drop row reordering (`Reorderable` & `BeforeReorder`) {#reorderable}
+
+Call `.Reorderable(&c.Position)` on an integer column (`IntegerValue`: `int*` / `uint*`) to enable drag handles, move-up/move-down buttons, and keyboard reordering. When the URL has no `sort` query parameter, `GET {path}/_rows/{resource}` defaults to sorting by the order column ascending, then primary key ascending:
+
+{{go-snippet:category-reorderable}}
+
+Attach `.BeforeReorder(func(ctx context.Context, user *U, records []*M) error)` to enforce business rules on the requested order before positions are saved. Returning `*web.InputError` rolls back the transaction and returns `422`:
+
+```go check="NewTable,Column,NewTextColumn,Reorderable,BeforeReorder"
+tinoleaf.NewTable().
+	Column(tinoleaf.NewTextColumn(&c.Name)).
+	Reorderable(&c.Position).
+	BeforeReorder(func(ctx context.Context, user *models.User, records []*models.Category) error {
+		if len(records) > 0 && records[0].Slug == "archive" {
+			return &web.InputError{Fields: validation.Errors{{
+				Field:    "keys",
+				Messages: []string{"The archive category cannot be placed first."},
+			}}}
+		}
+		return nil
+	})
+```
+
+### Server rules for `POST {path}/_records/{resource}/_reorder` {#reorder-contract}
+
+- Tables without `.Reorderable(..)` return `404`.
+- `CanViewAny` runs before body validation (`403` before `422`), and `CanUpdate` is checked for every record in scope (`403` if even one row is denied).
+- The `{"keys": [...]}` body must list `1..=200` distinct keys matching **every** live record in `Query(ctx, user)` (excluding trashed rows); a mismatch returns `422` (`"The list has changed; reload the page."`).
+- Positions `1..n` are written in a single transaction, returning `204`.
 
 :::cards
 - tables/columns | Columns | Configure all six Go column types, secondary `.Description(..)` lines, badges, and breakpoints.

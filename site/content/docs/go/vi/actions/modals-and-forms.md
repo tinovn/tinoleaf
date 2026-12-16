@@ -65,7 +65,27 @@ tinoleaf.NewActionWithInput[CancelOrderInput, models.Order, models.User]("cancel
 	})
 ```
 
-Đủ tám hàm tạo trường cho hộp thoại action: `NewInputText`, `NewInputTextarea`, `NewInputSelect`, `NewInputToggle`, `NewInputNumber`, `NewInputMoney`, `NewInputDatePicker`, `NewInputDateTimePicker`. Khi `NewInputSelect` gắn `.Relationship(...)`, renderer tự động gửi kèm `?action=<ten>&record=<key>` tới `GET {path}/_options/{resource}/{field}`.
+Các hàm tạo trường không gắn cột cho hộp thoại action gồm: `NewInputText`, `NewInputTextarea`, `NewInputSelect`, `NewInputToggle`, `NewInputNumber`, `NewInputMoney`, `NewInputDatePicker`, `NewInputDateTimePicker`, `NewInputMultiSelect`, `NewInputCheckboxList`, `NewInputRadio`, `NewInputTags`, và `NewInputJSON`. Khi `NewInputSelect` gắn `.Relationship(...)`, renderer tự động gửi kèm `?action=<ten>&record=<key>` tới `GET {path}/_options/{resource}/{field}`.
+
+## Điều kiện `VisibleWhen` và `DisabledWhen` trong hộp thoại {#dieu-kien-hop-thoai}
+
+Trường trong hộp thoại action hỗ trợ `.VisibleWhen(..)` và `.DisabledWhen(..)` với các hàm không gắn cột `WhenUntypedEq`, `WhenUntypedNeq`, `WhenUntypedIn`, `WhenUntypedNotIn`, `WhenUntypedFilled`, `WhenUntypedBlank`:
+
+```go check="NewInputSelect,Option,Default,NewInputTextarea,VisibleWhen,WhenUntypedEq,NewInputText,DisabledWhen"
+tinoleaf.NewInputSelect("mode", "Chế độ").
+	Option("auto", "Tự động").
+	Option("manual", "Thủ công").
+	Default("auto")
+
+tinoleaf.NewInputTextarea("note", "Ghi chú").
+	VisibleWhen(tinoleaf.WhenUntypedEq("mode", "manual"))
+
+tinoleaf.NewInputText("tag", "Nhãn mặc định").
+	Default("auto-tag").
+	DisabledWhen(tinoleaf.WhenUntypedEq("mode", "auto"))
+```
+
+Vì hộp thoại action không có bản ghi đang lưu, trước khi giải mã vào `In` máy chủ đánh giá `VisibleWhen` rồi `DisabledWhen` trên giá trị gửi lên gộp với `.Default(..)`: trường bị ẩn hoặc bị khoá sẽ dùng `.Default(..)` nếu có, không thì bị bỏ trống. `NewRepeater` không dùng trong hộp thoại action.
 
 ## Xử lý `422` và làm mới phiên CSRF {#xu-ly-loi}
 

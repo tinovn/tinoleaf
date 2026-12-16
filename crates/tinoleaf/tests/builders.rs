@@ -57,6 +57,8 @@ pub struct Item {
     pub reference: String,
     pub tab_note: String,
     pub metadata: Option<Value>,
+    pub option_groups: Option<Value>,
+    pub position: i32,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -719,7 +721,8 @@ fn every_kind_equals_the_all_kinds_fixture() {
         .bulk_action(BulkDeleteAction)
         .default_sort(Item::due_on, SortDirection::Desc)
         .per_page(50)
-        .empty_state("No items", None);
+        .empty_state("No items", None)
+        .reorderable(Item::position);
     let form = Form::<Item>::new()
         .section(
             Section::make("All fields")
@@ -740,6 +743,7 @@ fn every_kind_equals_the_all_kinds_fixture() {
                 .field(
                     Textarea::make(Item::notes)
                         .disabled_when(When::eq(Item::enabled, false))
+                        .visible_when(When::eq(Item::state, "on"))
                         .max_length(500)
                         .rows(3),
                 )
@@ -812,6 +816,57 @@ fn every_kind_equals_the_all_kinds_fixture() {
                         .max_items(6)
                         .max_tag_length(32)
                         .default(["Candle"]),
+                )
+                .field(
+                    Repeater::make(Item::option_groups)
+                        .hint("Up to 2 nested levels.")
+                        .column_span_full()
+                        .default([serde_json::from_value::<RepeaterItem>(json!({
+                            "name": "Size",
+                            "display": "buttons",
+                            "values": [{ "label": "Medium" }],
+                        }))
+                        .unwrap()])
+                        .add_label("Add group")
+                        .item_key("code")
+                        .item_label("name")
+                        .lock_field("locked")
+                        .collapsible(true)
+                        .cloneable(true)
+                        .min_items(0)
+                        .max_items(10)
+                        .columns(2)
+                        .field(
+                            TextInput::make_untyped("name")
+                                .label("Group name")
+                                .required()
+                                .max_length(80),
+                        )
+                        .field(
+                            Select::make_untyped("display")
+                                .label("Display")
+                                .required()
+                                .disabled_when(When::eq_untyped("locked", true))
+                                .default("buttons")
+                                .options([("buttons", "Buttons"), ("swatch", "Swatch")]),
+                        )
+                        .field(
+                            Repeater::make_untyped("values")
+                                .label("Values")
+                                .visible_when(When::eq_untyped("display", "buttons"))
+                                .column_span_full()
+                                .item_key("code")
+                                .item_label("label")
+                                .lock_field("locked")
+                                .min_items(1)
+                                .max_items(30)
+                                .field(
+                                    TextInput::make_untyped("label")
+                                        .label("Label")
+                                        .required()
+                                        .max_length(40),
+                                ),
+                        ),
                 ),
         )
         .section(
@@ -849,6 +904,7 @@ fn every_kind_equals_the_all_kinds_fixture() {
     assert_eq!(got_table["default_sort"], expected["table"]["default_sort"]);
     assert_eq!(got_table["per_page"], expected["table"]["per_page"]);
     assert_eq!(got_table["empty_state"], expected["table"]["empty_state"]);
+    assert_eq!(got_table["reorderable"], expected["table"]["reorderable"]);
     // page.all-kinds.json also carries v1.2 actions (`view`, `custom`, `header_actions`) whose builders
     // live in other tasks; check the v1.0 action subset here.
     let expected_v10_actions: Vec<&Value> = expected["table"]["actions"]
@@ -871,13 +927,12 @@ fn every_kind_equals_the_all_kinds_fixture() {
         got_table["bulk_actions"].as_array().unwrap().iter().collect::<Vec<_>>(),
         expected_v10_bulk
     );
-    // page.all-kinds.json also carries v1.5 file_upload field; compare the form after removing it here.
+    // page.all-kinds.json also carries v1.5 file_upload whose builder is tested in tests/uploads.rs;
+    // compare the form after removing file_upload here.
     let mut expected_form = expected["form"].clone();
     for section in expected_form["sections"].as_array_mut().unwrap() {
-        section["fields"]
-            .as_array_mut()
-            .unwrap()
-            .retain(|f| f["type"].as_str() != Some("file_upload"));
+        let fields = section["fields"].as_array_mut().unwrap();
+        fields.retain(|f| f["type"].as_str() != Some("file_upload"));
     }
     assert_eq!(to_value(&form.schema()), expected_form);
 }

@@ -209,6 +209,8 @@ func TestEveryFixtureRoundTripsAndPassesSchema(t *testing.T) {
 				roundTripFixture[schema.LoginRequest](t, def, raw)
 			case "BulkActionRequest":
 				roundTripFixture[schema.BulkActionRequest](t, def, raw)
+			case "ReorderRequest":
+				roundTripFixture[schema.ReorderRequest](t, def, raw)
 			case "RecordInput":
 				roundTripFixture[schema.RecordInput](t, def, raw)
 			case "AttachRequest":
@@ -450,6 +452,8 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 			gotTypes["field:file_upload"] = true
 		case schema.JSONField:
 			gotTypes["field:json"] = true
+		case schema.RepeaterField:
+			gotTypes["field:repeater"] = true
 		default:
 			t.Fatalf("unexpected Field type %T", fld)
 		}
@@ -543,7 +547,11 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 		t.Fatalf("page.all-kinds.json must cover notifications")
 	}
 	var hasLimit, hasSelectDefault, hasTernaryDefault, hasDisabledWhen bool
+	var hasTableReorderable, hasVisibleWhen, hasNestedRepeater bool
 	if page.Table != nil {
+		if page.Table.Reorderable {
+			hasTableReorderable = true
+		}
 		for _, col := range page.Table.Columns {
 			if tc, ok := col.(schema.TextColumn); ok && tc.Limit > 0 {
 				hasLimit = true
@@ -570,9 +578,27 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 					if f.DisabledWhen != nil {
 						hasDisabledWhen = true
 					}
+					if f.VisibleWhen != nil {
+						hasVisibleWhen = true
+					}
 				case schema.JSONField:
 					if f.DisabledWhen != nil {
 						hasDisabledWhen = true
+					}
+					if f.VisibleWhen != nil {
+						hasVisibleWhen = true
+					}
+				case schema.RepeaterField:
+					if f.VisibleWhen != nil {
+						hasVisibleWhen = true
+					}
+					for _, sub := range f.Fields {
+						if nested, ok := sub.(schema.RepeaterField); ok {
+							hasNestedRepeater = true
+							if nested.VisibleWhen != nil {
+								hasVisibleWhen = true
+							}
+						}
 					}
 				}
 			}
@@ -581,6 +607,10 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 	if !hasLimit || !hasSelectDefault || !hasTernaryDefault || !hasDisabledWhen {
 		t.Fatalf("page.all-kinds.json must cover v1.7 fields: limit=%v selectDefault=%v ternaryDefault=%v disabledWhen=%v",
 			hasLimit, hasSelectDefault, hasTernaryDefault, hasDisabledWhen)
+	}
+	if !hasTableReorderable || !hasVisibleWhen || !hasNestedRepeater {
+		t.Fatalf("page.all-kinds.json must cover v1.8 fields: tableReorderable=%v visibleWhen=%v nestedRepeater=%v",
+			hasTableReorderable, hasVisibleWhen, hasNestedRepeater)
 	}
 
 	if !maps.Equal(gotTypes, schemaTypes) {
@@ -746,7 +776,7 @@ func TestZeroValues(t *testing.T) {
 		if !ok || len(cols) != 0 {
 			t.Fatalf("expected table.columns=[], got %#v", tbl["columns"])
 		}
-		for _, omitted := range []string{"filters", "actions", "bulk_actions", "default_sort", "per_page", "empty_state", "soft_deletes", "csv_export", "csv_import"} {
+		for _, omitted := range []string{"filters", "actions", "bulk_actions", "default_sort", "per_page", "empty_state", "soft_deletes", "csv_export", "csv_import", "reorderable"} {
 			if _, exists := tbl[omitted]; exists {
 				t.Fatalf("expected table.%s omitted, got %#v", omitted, tbl[omitted])
 			}
@@ -1663,6 +1693,218 @@ func TestZeroValues(t *testing.T) {
 			{"SelectFilter", []byte(`{"type":"select","name":"status","label":"Trạng thái","default":true}`), "SelectFilter default bool"},
 		}
 		for _, tc := range v17Rejects {
+			if err := schematest.Check(tc.def, tc.body); err == nil {
+				t.Fatalf("expected JSON Schema $defs/%s to reject %s", tc.def, tc.why)
+			}
+		}
+	})
+
+	t.Run("v1.8 types round-trip, omit unset optionals, and reject invalid JSON Schema shapes", func(t *testing.T) {
+		leafLabel := schema.TextField{Name: "label", Label: "Nhãn", Required: true, MaxLength: 40}
+
+		minRepRaw, err := json.Marshal(schema.RepeaterField{
+			Name:   "items",
+			Label:  "Danh sách",
+			Fields: schema.Fields{leafLabel},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		minRepObj := decodeExactJSON(t, minRepRaw).(map[string]any)
+		for _, omitted := range []string{
+			"required", "disabled", "disabled_when", "visible_when", "hint", "placeholder", "span",
+			"default", "add_label", "item_key", "item_label", "lock_field", "reorderable",
+			"collapsible", "cloneable", "min_items", "max_items", "columns",
+		} {
+			if _, exists := minRepObj[omitted]; exists {
+				t.Fatalf("expected RepeaterField.%s omitted, got %#v", omitted, minRepObj[omitted])
+			}
+		}
+		roundTripFixture[schema.RepeaterField](t, "RepeaterField", minRepRaw)
+
+		zero := 0
+		nestedRep := schema.RepeaterField{
+			Name:  "values",
+			Label: "Giá trị",
+			VisibleWhen: &schema.FieldCondition{
+				Field:  "display",
+				Op:     schema.ConditionOpIn,
+				Values: []schema.ConditionValue{schema.ConditionString("buttons"), schema.ConditionString("dropdown")},
+			},
+			Span:        schema.FieldSpanFull,
+			Fields:      schema.Fields{leafLabel},
+			AddLabel:    "Thêm giá trị",
+			ItemKey:     "code",
+			ItemLabel:   "label",
+			LockField:   "locked",
+			Reorderable: true,
+			MinItems:    &zero,
+			MaxItems:    30,
+			Columns:     2,
+			Default: []schema.RepeaterItem{
+				{"label": schema.String("20 cm").FieldValue()},
+			},
+		}
+		nestedRepRaw, err := json.Marshal(nestedRep)
+		if err != nil {
+			t.Fatal(err)
+		}
+		nestedRepObj := decodeExactJSON(t, nestedRepRaw).(map[string]any)
+		if nestedRepObj["min_items"] != exactNumber("0") {
+			t.Fatalf("expected RepeaterField.min_items=0 preserved, got %#v", nestedRepObj["min_items"])
+		}
+		roundTripFixture[schema.RepeaterField](t, "RepeaterField", nestedRepRaw)
+
+		// Table.reorderable omitted when false, present when true.
+		plainTblRaw, err := json.Marshal(schema.Table{
+			Columns: schema.Columns{schema.TextColumn{Name: "name", Label: "Tên"}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, exists := decodeExactJSON(t, plainTblRaw).(map[string]any)["reorderable"]; exists {
+			t.Fatalf("expected unset Table.reorderable omitted")
+		}
+		roundTripFixture[schema.Table](t, "Table", plainTblRaw)
+
+		reorderTblRaw, err := json.Marshal(schema.Table{
+			Columns:     schema.Columns{schema.TextColumn{Name: "name", Label: "Tên"}},
+			Reorderable: true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v, ok := decodeExactJSON(t, reorderTblRaw).(map[string]any)["reorderable"].(bool); !ok || !v {
+			t.Fatalf("expected Table.reorderable=true, got %s", reorderTblRaw)
+		}
+		roundTripFixture[schema.Table](t, "Table", reorderTblRaw)
+
+		// ReorderRequest round-trip.
+		reorderReqRaw, err := json.Marshal(schema.ReorderRequest{Keys: []string{"12", "7", "19"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		roundTripFixture[schema.ReorderRequest](t, "ReorderRequest", reorderReqRaw)
+
+		// ActionResult omits empty FillForm and round-trips populated FillForm with 2-level repeater + exact big int.
+		emptyResRaw, err := json.Marshal(schema.ActionResult{
+			Notification: schema.Notification{Status: schema.NotificationSuccess, Title: "Đã lưu"},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, exists := decodeExactJSON(t, emptyResRaw).(map[string]any)["fill_form"]; exists {
+			t.Fatalf("expected empty ActionResult.fill_form omitted")
+		}
+		roundTripFixture[schema.ActionResult](t, "ActionResult", emptyResRaw)
+
+		rawFillAction := []byte(`{"notification":{"status":"success","title":"Đã điền"},"fill_form":{"big_id":9007199254740993,"option_groups":[{"code":"size","locked":true,"name":"Kích cỡ","values":[{"code":"20cm","label":"20 cm","locked":true}]},{"name":"Mới","values":[]}]}}`)
+		roundTripFixture[schema.ActionResult](t, "ActionResult", rawFillAction)
+
+		// FieldValue handles 2-level RepeaterItem arrays byte-for-byte, preserves big integers, and rejects invalid shapes.
+		rawRecord := []byte(`{"key":"1","data":{"big":9007199254740993,"empty_list":[],"option_groups":[{"code":"size","locked":true,"name":"Kích cỡ","tags":["moi"],"values":[{"code":"s","label":"Nhỏ","locked":true,"price":15000}]},{"name":"Trống","values":[]}],"ratio":2.5,"note":null},"can":{"update":true,"delete":false}}`)
+		roundTripFixture[schema.Record](t, "Record", rawRecord)
+		var decodedRec schema.Record
+		if err := json.Unmarshal(rawRecord, &decodedRec); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := decodedRec.Data["option_groups"].AsStrings(); ok {
+			t.Fatalf("expected AsStrings to return false for repeater item array")
+		}
+		groups, ok := decodedRec.Data["option_groups"].AsRepeaterItems()
+		if !ok || len(groups) != 2 {
+			t.Fatalf("AsRepeaterItems = %d (ok=%v), want 2", len(groups), ok)
+		}
+		subVals, ok := groups[0]["values"].AsRepeaterItems()
+		if !ok || len(subVals) != 1 || string(subVals[0]["price"].Raw()) != "15000" {
+			t.Fatalf("nested repeater values mismatch: %#v (ok=%v)", subVals, ok)
+		}
+		if emptyItems, ok := decodedRec.Data["empty_list"].AsRepeaterItems(); !ok || len(emptyItems) != 0 {
+			t.Fatalf("expected empty_list AsRepeaterItems to return empty slice, got %v (ok=%v)", emptyItems, ok)
+		}
+		if _, ok := schema.Strings([]string{"a"}).AsRepeaterItems(); ok {
+			t.Fatalf("expected AsRepeaterItems to return false for string array")
+		}
+		builtFV := schema.RepeaterItems([]schema.RepeaterItem{
+			{
+				"code":   schema.String("size").FieldValue(),
+				"locked": schema.Bool(true).FieldValue(),
+				"values": schema.RepeaterItems([]schema.RepeaterItem{
+					{"label": schema.String("Nhỏ").FieldValue()},
+				}),
+			},
+		})
+		schematest.Assert(t, "FieldValue", builtFV.Raw())
+
+		rawRecordInput := []byte(`{"option_groups":[{"name":"Kích cỡ","values":[{"label":"Nhỏ"}]}],"tags":["a","b"],"empty":[]}`)
+		roundTripFixture[schema.RecordInput](t, "RecordInput", rawRecordInput)
+
+		for _, badFV := range []string{
+			`{"a":1}`,
+			`[1,2]`,
+			`[null]`,
+			`["a",null]`,
+			`["a",{"label":"S"}]`,
+			`[{"label":"S"},null]`,
+			`[{"nested":{"bad":true}}]`,
+			`[{"bad":[1,2]}]`,
+		} {
+			var fv schema.FieldValue
+			if err := json.Unmarshal([]byte(badFV), &fv); err == nil {
+				t.Fatalf("expected FieldValue to reject %s", badFV)
+			}
+		}
+
+		// Required JSON Schema rejection cases for v1.8.
+		keys201 := make([]string, 201)
+		for i := range keys201 {
+			keys201[i] = strconv.Itoa(i + 1)
+		}
+		badReorder201, err := json.Marshal(schema.ReorderRequest{Keys: keys201})
+		if err != nil {
+			t.Fatal(err)
+		}
+		thirtyOneFields := make(schema.Fields, 31)
+		for i := range thirtyOneFields {
+			thirtyOneFields[i] = schema.TextField{Name: "f_" + strconv.Itoa(i+1), Label: "F"}
+		}
+		badRep31, err := json.Marshal(schema.RepeaterField{Name: "items", Label: "Mục", Fields: thirtyOneFields})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		const oneSub = `[{"type":"text","name":"label","label":"Nhãn"}]`
+		v18Rejects := []struct {
+			def  string
+			body []byte
+			why  string
+		}{
+			{"RepeaterField", []byte(`{"type":"repeater","name":"items","label":"Mục"}`), "repeater missing fields"},
+			{"RepeaterField", []byte(`{"type":"repeater","name":"items","label":"Mục","fields":[]}`), "repeater empty fields"},
+			{"RepeaterField", badRep31, "repeater >30 fields"},
+			{"RepeaterField", []byte(`{"type":"repeater","name":"items","label":"Mục","fields":` + oneSub + `,"max_items":0}`), "max_items 0"},
+			{"RepeaterField", []byte(`{"type":"repeater","name":"items","label":"Mục","fields":` + oneSub + `,"max_items":201}`), "max_items 201"},
+			{"RepeaterField", []byte(`{"type":"repeater","name":"items","label":"Mục","fields":` + oneSub + `,"min_items":-1}`), "min_items -1"},
+			{"RepeaterField", []byte(`{"type":"repeater","name":"items","label":"Mục","fields":` + oneSub + `,"min_items":201}`), "min_items 201"},
+			{"RepeaterField", []byte(`{"type":"repeater","name":"items","label":"Mục","fields":` + oneSub + `,"columns":0}`), "columns 0"},
+			{"RepeaterField", []byte(`{"type":"repeater","name":"items","label":"Mục","fields":` + oneSub + `,"columns":5}`), "columns 5"},
+			{"RepeaterField", []byte(`{"type":"repeater","name":"items","label":"Mục","fields":` + oneSub + `,"reorderable":false}`), "repeater reorderable false"},
+			{"RepeaterField", []byte(`{"type":"repeater","name":"items","label":"Mục","fields":` + oneSub + `,"collapsible":false}`), "repeater collapsible false"},
+			{"RepeaterField", []byte(`{"type":"repeater","name":"items","label":"Mục","fields":` + oneSub + `,"cloneable":false}`), "repeater cloneable false"},
+			{"RepeaterField", []byte(`{"type":"repeater","name":"items","label":"Mục","fields":` + oneSub + `,"placeholder":"Không được có"}`), "repeater placeholder"},
+			{"Table", []byte(`{"columns":[{"type":"text","name":"name","label":"Tên"}],"reorderable":false}`), "table reorderable false"},
+			{"TextField", []byte(`{"type":"text","name":"note","label":"Ghi chú","visible_when":{"field":"status","value":"archived"}}`), "visible_when missing op on TextField"},
+			{"RepeaterField", []byte(`{"type":"repeater","name":"items","label":"Mục","fields":` + oneSub + `,"visible_when":{"field":"status"}}`), "visible_when missing op on RepeaterField"},
+			{"ReorderRequest", []byte(`{"keys":[]}`), "empty ReorderRequest"},
+			{"ReorderRequest", []byte(`{"keys":["1","2","1"]}`), "duplicate keys in ReorderRequest"},
+			{"ReorderRequest", badReorder201, "201 keys in ReorderRequest"},
+			{"ActionResult", []byte(`{"notification":{"status":"success","title":"OK"},"fill_form":[]}`), "fill_form array"},
+			{"ActionResult", []byte(`{"notification":{"status":"success","title":"OK"},"fill_form":"text"}`), "fill_form string"},
+			{"ActionResult", []byte(`{"notification":{"status":"success","title":"OK"},"fill_form":null}`), "fill_form null"},
+			{"ActionResult", []byte(`{"notification":{"status":"success","title":"OK"},"fill_form":{"1bad":"x"}}`), "fill_form invalid FieldName key"},
+			{"ActionResult", []byte(`{"notification":{"status":"success","title":"OK"},"fill_form":{"specs":{"nested":1}}}`), "fill_form invalid FieldValue"},
+		}
+		for _, tc := range v18Rejects {
 			if err := schematest.Check(tc.def, tc.body); err == nil {
 				t.Fatalf("expected JSON Schema $defs/%s to reject %s", tc.def, tc.why)
 			}

@@ -97,8 +97,9 @@ const PRODUCTS: [ProductRow; 60] = [
 #[seeder]
 pub async fn catalog() -> laravel::Result<()> {
     let mut categories = Vec::with_capacity(CATEGORIES.len());
-    for (name, slug) in CATEGORIES {
-        categories.push(create!(Category { name, slug }).await?);
+    for (index, (name, slug)) in CATEGORIES.into_iter().enumerate() {
+        let position = i32::try_from(index + 1).expect("category position fits in i32");
+        categories.push(create!(Category { name, slug, position }).await?);
     }
     let mut tags = Vec::with_capacity(TAGS.len());
     for name in TAGS {
@@ -109,7 +110,92 @@ pub async fn catalog() -> laravel::Result<()> {
     disk.put(STRAWBERRY_CAKE_PATH, STRAWBERRY_CAKE_BYTES).await?;
     disk.put(CHOCOLATE_CAKE_PATH, CHOCOLATE_CAKE_BYTES).await?;
 
+    // Đặt position 1..=n trong từng danh mục: sản phẩm đang hiện trước, đang ẩn sau.
+    let mut visible_counts = [0_i32; CATEGORIES.len()];
+    for &(category, _, _, _, _, _, is_visible) in &PRODUCTS {
+        if is_visible {
+            visible_counts[category] += 1;
+        }
+    }
+    let mut next_visible = [0_i32; CATEGORIES.len()];
+    let mut next_hidden = visible_counts;
+
     for (category, name, sku, price, compare_price, stock, is_visible) in PRODUCTS {
+        let position = if is_visible {
+            next_visible[category] += 1;
+            next_visible[category]
+        } else {
+            next_hidden[category] += 1;
+            next_hidden[category]
+        };
+        let hidden_reason = (!is_visible).then_some("Hết mùa bán hàng, tạm ẩn khỏi cửa hàng.");
+        let option_groups = match sku {
+            "BK-0142" => Some(json!([
+                {
+                    "code": "g_1",
+                    "locked": true,
+                    "name": "Kích cỡ",
+                    "display": "buttons",
+                    "values": [
+                        { "code": "v_1", "locked": true, "label": "S (16 cm)" },
+                        { "code": "v_2", "locked": false, "label": "M (20 cm)" },
+                        { "code": "v_3", "locked": false, "label": "L (24 cm)" },
+                    ],
+                },
+                {
+                    "code": "g_2",
+                    "locked": false,
+                    "name": "Màu kem phủ",
+                    "display": "swatch",
+                    "swatch_note": "Màu thực phẩm tự nhiên — nhóm Kích cỡ đã có đơn hàng dùng nên được khoá.",
+                },
+                {
+                    "code": "g_3",
+                    "locked": false,
+                    "name": "Màu sắc hộp",
+                    "display": "dropdown",
+                    "values": [
+                        { "code": "v_4", "locked": false, "label": "Đỏ" },
+                        { "code": "v_5", "locked": false, "label": "Xanh rêu" },
+                        { "code": "v_6", "locked": false, "label": "Kem sữa" },
+                    ],
+                },
+            ])),
+            "BK-0023" => Some(json!([
+                {
+                    "code": "g_1",
+                    "locked": true,
+                    "name": "Kích cỡ",
+                    "display": "buttons",
+                    "values": [
+                        { "code": "v_1", "locked": true, "label": "S" },
+                        { "code": "v_2", "locked": false, "label": "M" },
+                        { "code": "v_3", "locked": false, "label": "L" },
+                    ],
+                },
+                {
+                    "code": "g_2",
+                    "locked": false,
+                    "name": "Màu sắc",
+                    "display": "swatch",
+                    "swatch_note": "Socola đen và socola trắng (giá trị S đã có đơn hàng dùng).",
+                },
+            ])),
+            "QT-0035" => Some(json!([
+                {
+                    "code": "g_1",
+                    "locked": false,
+                    "name": "Màu sắc",
+                    "display": "buttons",
+                    "values": [
+                        { "code": "v_1", "locked": false, "label": "Đỏ" },
+                        { "code": "v_2", "locked": false, "label": "Xanh rêu" },
+                        { "code": "v_3", "locked": false, "label": "Vàng đồng" },
+                    ],
+                },
+            ])),
+            _ => None,
+        };
         let options: Vec<String> = match category {
             0 => vec!["Ghi chữ".into(), "Nến".into()],
             1 | 2 => vec!["Hộp quà".into()],
@@ -161,9 +247,12 @@ pub async fn catalog() -> laravel::Result<()> {
             sale_price,
             stock,
             is_visible,
+            hidden_reason,
             image_path,
             description: (sku == "BK-0142").then_some("Cốt bông lan vani, kem tươi và dâu Đà Lạt. Đặt trước 6 giờ."),
             specs,
+            option_groups,
+            position,
             options: Json(options),
             allergens: Json(allergens),
             channels: Json(channels),

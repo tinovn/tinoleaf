@@ -25,6 +25,7 @@ In Tinoleaf, `Resource::form` describes how the create and edit screens arrange 
 
 :::cards
 - forms/sections-and-layout | Sections and layout | Configure one- or two-column grids, titled sections, `.aside()` panels, and full-width spans.
-- forms/fields | Fields | Reference all eight typed field builders, options, and relationship selects.
+- forms/fields | Fields | Reference all fifteen typed field builders, `visible_when`/`disabled_when`, and relationship selects.
+- forms/repeater | Repeater | Build 2-level repeatable sub-forms with server-owned keys and locked-item protection.
 - forms/validation | Validation | Write `#[laravel::input]` validation rules, partial `PATCH` updates, and unique checks.
 :::

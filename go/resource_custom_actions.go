@@ -3,6 +3,8 @@ package tinoleaf
 import (
 	"context"
 	"encoding/json/jsontext"
+	json "encoding/json/v2"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -86,7 +88,9 @@ func (c *compiledResource[M, U]) customAction(r *web.Request, p *Panel[U], user 
 		if err != nil {
 			return web.Fail(err)
 		}
-		return web.JSON(outcome.Result())
+		result := outcome.Result()
+		result.FillForm = c.filterFillForm(result.FillForm)
+		return web.JSON(result)
 	case bulk != nil:
 		return c.runCustomBulk(r, p, user, bulk, body, actx)
 	default:
@@ -105,8 +109,31 @@ func (c *compiledResource[M, U]) customAction(r *web.Request, p *Panel[U], user 
 		if err != nil {
 			return web.Fail(err)
 		}
-		return web.JSON(outcome.Result())
+		result := outcome.Result()
+		result.FillForm = nil
+		return web.JSON(result)
 	}
+}
+
+// filterFillForm keeps only keys that name a declared field of this resource's form.
+func (c *compiledResource[M, U]) filterFillForm(in map[string]schema.FieldValue) map[string]schema.FieldValue {
+	if len(in) == 0 || c.m.form == nil {
+		return nil
+	}
+	allowed := make(map[string]bool, len(c.m.form.fields))
+	for _, f := range c.m.form.fields {
+		allowed[f.name] = true
+	}
+	out := make(map[string]schema.FieldValue, len(in))
+	for k, v := range in {
+		if allowed[k] {
+			out[k] = v
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 // runCustomBulk runs a bulk custom action on the records of the batch that CanRun allows; the others are
@@ -153,6 +180,7 @@ func (c *compiledResource[M, U]) runCustomBulk(r *web.Request, p *Panel[U], user
 		return web.Fail(err)
 	}
 	result := outcome.Result()
+	result.FillForm = nil
 	if skipped := len(ids) - len(allowedRecords); skipped > 0 {
 		note := actionSkippedBody(p.locale, skipped)
 		if result.Notification.Body != "" {
@@ -181,11 +209,42 @@ func (c *compiledResource[M, U]) actionInput(r *web.Request, p *Panel[U], user *
 			return "", nil, &web.InputError{Fields: validation.Errors{{Field: "reason", Messages: []string{reasonTooShort(p.locale, minimum)}}}}
 		}
 	}
-	input, err := decodeActionInput(r, action)
+	nr := r
+	data := body.Data
+	if fieldsNeedPrepare(action.fields) {
+		if data == nil {
+			data = map[string]jsontext.Value{}
+		} else {
+			data = maps.Clone(data)
+		}
+		modified, err := prepareFieldMap(p.locale, action.fields, data, nil, false, "data.")
+		if err != nil {
+			return "", nil, err
+		}
+		if modified {
+			rawBody, err := r.JSON[map[string]jsontext.Value]()
+			if err != nil {
+				return "", nil, err
+			}
+			if rawBody == nil {
+				rawBody = map[string]jsontext.Value{}
+			}
+			encodedData, err := json.Marshal(data)
+			if err != nil {
+				return "", nil, err
+			}
+			rawBody["data"] = jsontext.Value(encodedData)
+			nr, err = rewriteJSONRequest(r, rawBody)
+			if err != nil {
+				return "", nil, err
+			}
+		}
+	}
+	input, err := decodeActionInput(nr, action)
 	if err != nil {
 		return "", nil, err
 	}
-	if err := p.checkFieldRelations(r, user, action.fields, body.Data); err != nil {
+	if err := p.checkFieldRelations(nr, user, action.fields, data); err != nil {
 		return "", nil, err
 	}
 	return reason, input, nil

@@ -14,6 +14,8 @@ order: 40.86
 
 ## Infolist usage (`NewJSONEntry`) {#json-entry}
 
+`NewJSONEntry` is also the standard way to render a `NewRepeater` column on a read-only view page (there is no separate repeater entry):
+
 {{go-snippet:product-json-entry}}
 
 ## Supported field types {#supported-column-types}
@@ -76,6 +78,7 @@ client.ActingAs(adminUser).
 ```
 
 :::cards
-- forms/fields | Fields | Review all fourteen field constructors and `DisabledWhen` conditional locking.
+- forms/repeater | Repeater | Structured lists up to 2 levels deep, displayed read-only with `NewJSONEntry`.
+- forms/fields | Fields | Review all fifteen field constructors, `VisibleWhen`, and `DisabledWhen`.
 - infolists | Infolists | Organize read-only detail pages with all eight entry builders.
 :::

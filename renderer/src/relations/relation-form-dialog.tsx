@@ -102,9 +102,11 @@ function resolveColumns(formCols: number | undefined, sectionCols: number | unde
   return 1;
 }
 
-function spanClass(span: Field["span"], cols: 1 | 2 | 3 | 4): string | undefined {
-  if (cols === 1 || !span) return undefined;
-  if (span === "full") return "col-span-full";
+function spanClass(field: Field, cols: 1 | 2 | 3 | 4): string | undefined {
+  if (cols === 1) return undefined;
+  const span = field.span;
+  if (span === "full" || (!span && field.type === "repeater")) return "col-span-full";
+  if (!span) return undefined;
   if (span === 2 && cols >= 2) return "md:col-span-2";
   if (span === 3 && cols >= 3) return cols === 4 ? "md:col-span-2 lg:col-span-3" : "md:col-span-3";
   if (span === 4 && cols >= 4) return "md:col-span-2 lg:col-span-4";
@@ -168,7 +170,9 @@ function RelationFormDialogLoader({
   const title = mode.kind === "create" ? t.formCreate(singular) : t.relationEditTitle(singular);
 
   const editRow = mode.kind === "edit" ? mode.row : undefined;
-  const needsRemoteRecord = Boolean(editRow && fields.some((f) => f.type === "file_upload" || !(f.name in editRow)));
+  const needsRemoteRecord = Boolean(
+    editRow && fields.some((f) => f.type === "file_upload" || f.type === "repeater" || !(f.name in editRow)),
+  );
 
   const remoteRecord = useQuery({
     queryKey: ["relation-edit-record", relation.resource.slug, editRow?._key],
@@ -271,14 +275,15 @@ function RelationFormDialogBody({
   const submittingRef = useRef(false);
 
   const idsOf = useCallback(
-    (name: string): FieldIds => {
-      const i = fields.findIndex((f) => f.name === name);
-      return { control: `${formId}-c${i}`, hint: `${formId}-h${i}`, error: `${formId}-e${i}` };
-    },
-    [fields, formId],
+    (name: string): FieldIds => ({
+      control: `${formId}-c-${name}`,
+      hint: `${formId}-h-${name}`,
+      error: `${formId}-e-${name}`,
+    }),
+    [formId],
   );
 
-  const focusField = useCallback(
+  const focusControl = useCallback(
     (name: string) => {
       const ids = idsOf(name);
       const control = document.getElementById(ids.control);
@@ -292,7 +297,7 @@ function RelationFormDialogBody({
           if (!control.disabled) control.focus();
         } else {
           const focusable = control.querySelector<HTMLElement>(
-            'input:not([disabled]), button:not([disabled]), [tabindex="0"]',
+            'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [tabindex="0"]',
           );
           if (focusable) focusable.focus();
           else control.focus();
@@ -303,6 +308,18 @@ function RelationFormDialogBody({
     },
     [idsOf],
   );
+
+  const [pendingFocus, setPendingFocus] = useState<{ path: string; seq: number } | null>(null);
+  const lastFocusedSeqRef = useRef(0);
+  const focusField = useCallback((fieldPath: string) => {
+    setPendingFocus((prev) => ({ path: fieldPath, seq: (prev?.seq ?? 0) + 1 }));
+  }, []);
+
+  useEffect(() => {
+    if (!pendingFocus || pendingFocus.seq === lastFocusedSeqRef.current) return;
+    lastFocusedSeqRef.current = pendingFocus.seq;
+    focusControl(pendingFocus.path);
+  }, [pendingFocus, focusControl]);
 
   const [initial] = useState(() => initialValues(fields, record));
   const state = useFormState(fields, initial, locale, focusField, mode.kind === "edit");
@@ -335,6 +352,13 @@ function RelationFormDialogBody({
     multiLabels: record?.multi_labels ?? {},
     files: record?.files,
     onPendingChange: handlePendingChange,
+    repeater: {
+      errorOf: state.errorOf,
+      hasErrorUnder: state.hasErrorUnder,
+      onBlurPath: state.blur,
+      idsOfPath: idsOf,
+      errorRevision: state.errorRevision,
+    },
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -370,8 +394,9 @@ function RelationFormDialogBody({
         </div>
       );
     }
+    if (!state.isVisible(item.name)) return null;
     return (
-      <div key={key} className={cx("min-w-0", spanClass(item.span, cols))}>
+      <div key={key} className={cx("min-w-0", spanClass(item, cols))}>
         <FieldNode
           field={item}
           value={state.values[item.name] ?? null}
@@ -438,30 +463,34 @@ function RelationFormDialogBody({
         )}
         {sections.map((section, sIdx) => {
           const cols = resolveColumns(form.columns, section.columns);
-          const items = sectionItems(section).map((item, i) => {
-            if (isFieldset(item)) {
-              const fsCols = resolveColumns(cols, item.columns);
-              const fsNodes = item.fields.map((f, fi) =>
-                renderField(f, `${sIdx}-fs-${i}-${fi}`, fsCols),
-              );
-              return (
-                <fieldset
-                  key={`${sIdx}-fs-${i}`}
-                  className="col-span-full min-w-0 rounded-xl border border-line bg-panel-2/40 p-4"
-                >
-                  <legend className="px-1 text-xs font-semibold tracking-[0.04em] text-ink-2 uppercase">
-                    {item.title}
-                  </legend>
-                  {fsCols === 2 ? (
-                    <FormGrid>{fsNodes}</FormGrid>
-                  ) : (
-                    <div className={GRID_COLS_CLASS[fsCols]}>{fsNodes}</div>
-                  )}
-                </fieldset>
-              );
-            }
-            return renderField(item, `${sIdx}-f-${i}`, cols);
-          });
+          const items = sectionItems(section)
+            .map((item, i) => {
+              if (isFieldset(item)) {
+                const fsCols = resolveColumns(cols, item.columns);
+                const fsNodes = item.fields
+                  .map((f, fi) => renderField(f, `${sIdx}-fs-${i}-${fi}`, fsCols))
+                  .filter((node) => node !== null);
+                if (fsNodes.length === 0) return null;
+                return (
+                  <fieldset
+                    key={`${sIdx}-fs-${i}`}
+                    className="col-span-full min-w-0 rounded-xl border border-line bg-panel-2/40 p-4"
+                  >
+                    <legend className="px-1 text-xs font-semibold tracking-[0.04em] text-ink-2 uppercase">
+                      {item.title}
+                    </legend>
+                    {fsCols === 2 ? (
+                      <FormGrid>{fsNodes}</FormGrid>
+                    ) : (
+                      <div className={GRID_COLS_CLASS[fsCols]}>{fsNodes}</div>
+                    )}
+                  </fieldset>
+                );
+              }
+              return renderField(item, `${sIdx}-f-${i}`, cols);
+            })
+            .filter((node) => node !== null);
+          if (items.length === 0) return null;
           return (
             <div key={sIdx} className="space-y-3">
               {section.title && sections.length > 1 && (

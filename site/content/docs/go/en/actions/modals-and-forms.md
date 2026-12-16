@@ -65,7 +65,27 @@ tinoleaf.NewActionWithInput[CancelOrderInput, models.Order, models.User]("cancel
 	})
 ```
 
-All eight scalar field constructors are available for action dialogs: `NewInputText`, `NewInputTextarea`, `NewInputSelect`, `NewInputToggle`, `NewInputNumber`, `NewInputMoney`, `NewInputDatePicker`, and `NewInputDateTimePicker`. Relationship `NewInputSelect` fields inside an action dialog automatically pass `?action=<name>&record=<key>` to `GET {path}/_options/{resource}/{field}`.
+Untyped field constructors for action dialogs include: `NewInputText`, `NewInputTextarea`, `NewInputSelect`, `NewInputToggle`, `NewInputNumber`, `NewInputMoney`, `NewInputDatePicker`, `NewInputDateTimePicker`, `NewInputMultiSelect`, `NewInputCheckboxList`, `NewInputRadio`, `NewInputTags`, and `NewInputJSON`. Relationship `NewInputSelect` fields inside an action dialog automatically pass `?action=<name>&record=<key>` to `GET {path}/_options/{resource}/{field}`.
+
+## Conditional `VisibleWhen` and `DisabledWhen` in dialogs {#dialog-conditions}
+
+Dialog fields support `.VisibleWhen(..)` and `.DisabledWhen(..)` using the untyped condition helpers (`WhenUntypedEq`, `WhenUntypedNeq`, `WhenUntypedIn`, `WhenUntypedNotIn`, `WhenUntypedFilled`, `WhenUntypedBlank`):
+
+```go check="NewInputSelect,Option,Default,NewInputTextarea,VisibleWhen,WhenUntypedEq,NewInputText,DisabledWhen"
+tinoleaf.NewInputSelect("mode", "Mode").
+	Option("auto", "Automatic").
+	Option("manual", "Manual").
+	Default("auto")
+
+tinoleaf.NewInputTextarea("note", "Note").
+	VisibleWhen(tinoleaf.WhenUntypedEq("mode", "manual"))
+
+tinoleaf.NewInputText("tag", "Default tag").
+	Default("auto-tag").
+	DisabledWhen(tinoleaf.WhenUntypedEq("mode", "auto"))
+```
+
+Because an action dialog has no stored record, the server evaluates `VisibleWhen` then `DisabledWhen` against submitted values merged with `.Default(..)` before validating `In`: hidden or locked fields substitute `.Default(..)` when declared or are omitted. `NewRepeater` is not allowed inside action dialogs.
 
 ## Validation (`422`) and CSRF session refresh {#error-handling}
 

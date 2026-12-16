@@ -42,6 +42,7 @@ func NewFileUpload[T FileValue](field *T) *FileUpload {
 			Required:     f.def.required,
 			Disabled:     f.disabled,
 			DisabledWhen: n.DisabledWhen,
+			VisibleWhen:  n.VisibleWhen,
 			Hint:         f.hint,
 			Placeholder:  f.placeholder,
 			Span:         f.span,
@@ -126,6 +127,13 @@ func (f *FileUpload) Disabled() *FileUpload {
 // Not supported on FileUpload yet; rejected at boot.
 func (f *FileUpload) DisabledWhen(cond Condition) *FileUpload {
 	f.setDisabledWhen(cond)
+	return f
+}
+
+// VisibleWhen shows this field only when cond holds on another field in the same scope.
+// On save, values submitted for a hidden field are ignored by the server.
+func (f *FileUpload) VisibleWhen(cond Condition) *FileUpload {
+	f.setVisibleWhen(cond)
 	return f
 }
 

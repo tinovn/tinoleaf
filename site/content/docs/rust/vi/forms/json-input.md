@@ -77,6 +77,7 @@ app.post_json(
 ```
 
 :::cards
-- forms/fields | Các loại trường | Xem bảng đủ mười bốn builder trường và khoá trường `disabled_when`.
+- forms/fields | Các loại trường | Xem bảng đủ mười lăm builder trường, ẩn hiện `visible_when` và khoá trường `disabled_when`.
+- forms/repeater | Repeater | Dựng danh sách lặp 2 tầng lưu trong cột JSON và xem lại bằng `JsonEntry`.
 - infolists | Infolist | Tổ chức trang xem chi tiết chỉ đọc với tám loại mục hiển thị.
 :::

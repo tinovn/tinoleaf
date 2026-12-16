@@ -80,15 +80,23 @@ HeaderAction::<User>::make("recalculate-stock", "Đồng bộ tồn kho")
 
 Mỗi dòng của bảng có `_can.actions` cho biết người dùng chạy được action dòng nào, nên nút không được phép không hiện.
 
-## Kết quả `ActionOutcome` {#action-outcome}
+## Kết quả `ActionOutcome` (`redirect` và `fill_form`) {#action-outcome}
 
-Mọi handler trả về `ActionOutcome` với 4 mức thông báo (`ActionOutcome::success`, `warning`, `danger`, `info`), tuỳ chọn nội dung phụ `.body(...)` và điều hướng nội bộ `.redirect("orders")`:
+Mọi handler trả về `ActionOutcome` với 4 mức thông báo (`ActionOutcome::success`, `warning`, `danger`, `info`), tuỳ chọn nội dung phụ `.body(...)`, điều hướng nội bộ `.redirect("orders")` (chuyển tới id trang bên trong panel), và `.fill_form(map)` để điền sẵn các ô chưa lưu trên trang sửa:
 
 ```rust check="ActionOutcome,success,body,redirect"
 Ok(ActionOutcome::success("Đã xác nhận đơn hàng")
     .body("Đơn đã chuyển sang trạng thái Đang giao.")
     .redirect("orders"))
 ```
+
+### Điền sẵn trường trên trang sửa (`fill_form`) {#fill-form}
+
+Các action một bản ghi của resource (action đầu trang sửa/xem và action dòng) có thể trả `.fill_form(map)` chứa giá trị chưa lưu cho các trường trong form. Máy chủ tự bỏ mọi khoá không phải tên trường đã khai báo trên form resource, và bỏ hẳn `fill_form` đối với action hàng loạt hoặc action đầu bảng. Khi người dùng bấm action trên đầu trang sửa của đúng bản ghi đó, renderer điền giá trị vào trạng thái chưa lưu (bật thanh lưu kèm nút Hoàn tác một bước, không tự lưu):
+
+{{snippet:product-fill-description}}
+
+Trang tạo mới không có `fill_form`; nếu cần soạn nháp từ đầu, tạo bản nháp bằng `HeaderAction` ở đầu bảng rồi gọi `.redirect(format!("products/{}/edit", record.id))`.
 
 :::cards
 - actions/modals-and-forms | Hộp thoại xác nhận và biểu mẫu | Hộp xác nhận, gõ tên, bắt buộc lý do và biểu mẫu có kiểu `Input`.

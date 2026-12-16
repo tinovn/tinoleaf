@@ -121,8 +121,9 @@ func catalog(ctx context.Context) error {
 	categories := make([]models.Category, len(categorySeeds))
 	for i, row := range categorySeeds {
 		categories[i] = models.Category{
-			Name: row.name,
-			Slug: row.slug,
+			Name:     row.name,
+			Slug:     row.slug,
+			Position: int32(i + 1),
 		}
 	}
 	if err := model.CreateMany(ctx, categories); err != nil {
@@ -137,8 +138,25 @@ func catalog(ctx context.Context) error {
 		return err
 	}
 
+	// Assign positions 1..n per category with visible products first, hidden products after.
+	var visibleCounts [len(categorySeeds)]int32
+	for _, row := range productSeeds {
+		if row.isVisible {
+			visibleCounts[row.category]++
+		}
+	}
+	var visiblePos [len(categorySeeds)]int32
+	var hiddenPos [len(categorySeeds)]int32
 	products := make([]models.Product, len(productSeeds))
 	for i, row := range productSeeds {
+		var position int32
+		if row.isVisible {
+			visiblePos[row.category]++
+			position = visiblePos[row.category]
+		} else {
+			hiddenPos[row.category]++
+			position = visibleCounts[row.category] + hiddenPos[row.category]
+		}
 		var comparePrice *int64
 		if row.comparePrice > 0 {
 			comparePrice = new(row.comparePrice * 1_000)
@@ -146,6 +164,10 @@ func catalog(ctx context.Context) error {
 		var description *string
 		if row.sku == "BK-0142" {
 			description = new("Cốt bông lan vani, kem tươi và dâu Đà Lạt. Đặt trước 6 giờ.")
+		}
+		var hiddenReason *string
+		if !row.isVisible {
+			hiddenReason = new("Hết mùa, mở bán lại vào dịp lễ tiếp theo.")
 		}
 		options := []string{}
 		switch row.category {
@@ -193,6 +215,18 @@ func catalog(ctx context.Context) error {
 			v := db.NewJSON(stdjson.RawMessage(`{"bao_quan":"Nhiệt độ phòng","han_dung_ngay":2}`))
 			specs = &v
 		}
+		var optionGroups *db.JSON[stdjson.RawMessage]
+		switch row.sku {
+		case "BK-0142":
+			v := db.NewJSON(stdjson.RawMessage(`[{"code":"size","locked":true,"name":"Kích cỡ","display":"buttons","values":[{"code":"20cm","locked":true,"label":"20 cm (đã có đơn hàng dùng)"},{"code":"24cm","locked":false,"label":"24 cm (gia đình)"}]},{"code":"color","locked":false,"name":"Màu sắc","display":"swatch","swatch_note":"Đỏ dâu tây, Xanh rêu lá dứa — màu thực phẩm tự nhiên."}]`))
+			optionGroups = &v
+		case "BK-0023":
+			v := db.NewJSON(stdjson.RawMessage(`[{"code":"size","locked":true,"name":"Kích cỡ","display":"buttons","values":[{"code":"s","locked":true,"label":"S — 16 cm (đã có đơn hàng dùng)"},{"code":"m","locked":false,"label":"M — 20 cm"},{"code":"l","locked":false,"label":"L — 24 cm"}]},{"code":"color","locked":false,"name":"Màu sắc","display":"dropdown","values":[{"code":"brown","locked":false,"label":"Nâu socola"},{"code":"red","locked":false,"label":"Đỏ rượu vang"}]}]`))
+			optionGroups = &v
+		case "BK-0036":
+			v := db.NewJSON(stdjson.RawMessage(`[{"code":"size","locked":false,"name":"Kích cỡ","display":"buttons","values":[{"code":"s","locked":false,"label":"S"},{"code":"m","locked":false,"label":"M"},{"code":"l","locked":false,"label":"L"}]},{"code":"color","locked":false,"name":"Màu sắc","display":"dropdown","values":[{"code":"moss","locked":false,"label":"Xanh rêu"},{"code":"cream","locked":false,"label":"Kem trắng"}]}]`))
+			optionGroups = &v
+		}
 		products[i] = models.Product{
 			CategoryID:   categories[row.category].ID,
 			Name:         row.name,
@@ -202,10 +236,13 @@ func catalog(ctx context.Context) error {
 			OnSale:       onSale,
 			SalePrice:    salePrice,
 			Stock:        row.stock,
+			Position:     position,
 			IsVisible:    row.isVisible,
+			HiddenReason: hiddenReason,
 			ImagePath:    imagePath,
 			Description:  description,
 			Specs:        specs,
+			OptionGroups: optionGroups,
 			Options:      db.NewJSON(options),
 			Allergens:    db.NewJSON(allergens),
 			Channels:     db.NewJSON(channels),

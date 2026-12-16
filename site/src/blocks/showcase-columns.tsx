@@ -1,13 +1,17 @@
 "use client";
 // Live interactive showcases for all 6 Table Columns (`renderer/src/nodes/columns`) and 2 Table Filters (`FilterBar`),
 // driven by `schema/v1/fixtures/rows.shop-products.json` and `options.shop-categories.json`.
-import { DataTable, FilterBar, type FilterBarActiveItem } from "@tino/ui";
-import { useMemo, useState } from "react";
+import { DataTable, FilterBar, type Column as TableColumn, type FilterBarActiveItem, type MenuItem } from "@tino/ui";
+import { ArrowDown, ArrowUp } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
 import { en as rendererEn } from "../../../renderer/src/i18n/en";
 import { vi as rendererVi } from "../../../renderer/src/i18n/vi";
 import { tableColumns } from "../../../renderer/src/nodes/columns";
+import { DragHandle, ReorderLiveRegion } from "../../../renderer/src/reorder/drag-handle";
+import { arrayMove, useReorderList } from "../../../renderer/src/reorder/use-reorder-list";
 import type { Column, Row } from "../../../renderer/src/schema";
 import categoriesFixture from "../../../schema/v1/fixtures/options.shop-categories.json";
+import reorderablePageFixture from "../../../schema/v1/fixtures/page.shop-categories-reorderable.json";
 import rowsFixture from "../../../schema/v1/fixtures/rows.shop-products.json";
 import { useSiteEnv } from "../env";
 import type { DocShowcaseKind } from "../lib/docs-types";
@@ -30,6 +34,110 @@ const ENRICHED_ROWS: Row[] = rowsFixture.data.map((row, idx) => ({
   available_on: idx === 0 ? "2026-12-14" : idx === 1 ? "2026-12-15" : "2026-12-20",
   placed_at: idx === 0 ? "2026-12-14T09:12:00+07:00" : idx === 1 ? "2026-12-14T14:05:00+07:00" : "2026-12-15T08:30:00+07:00",
 }));
+
+const REORDERABLE_TABLE_COLUMNS = reorderablePageFixture.table.columns as unknown as Column[];
+const INITIAL_CATEGORY_ROWS: Row[] = [
+  { _key: "1", _can: { update: true, delete: true }, name: "Bánh kem", slug: "banh-kem" },
+  { _key: "2", _can: { update: true, delete: true }, name: "Bánh mì", slug: "banh-mi" },
+  { _key: "3", _can: { update: true, delete: true }, name: "Bánh ngọt", slug: "banh-ngot" },
+  { _key: "4", _can: { update: true, delete: true }, name: "Đồ uống", slug: "do-uong" },
+];
+const REORDER_WRAPPER_CLASS =
+  "[&_tr:has([data-reorder-dragging='true'])]:bg-brand-50 [&_tr:has([data-reorder-dragging='true'])]:ring-2 [&_tr:has([data-reorder-dragging='true'])]:ring-inset [&_tr:has([data-reorder-dragging='true'])]:ring-brand-ink [&_tr:has([data-reorder-drop='before'])]:shadow-[inset_0_2px_0_0_var(--color-brand)] [&_tr:has([data-reorder-drop='after'])]:shadow-[inset_0_-2px_0_0_var(--color-brand)]";
+
+function ReorderableCategoriesShowcase({ en, text }: { en: boolean; text: typeof rendererVi }) {
+  const cellCtx = useMemo(() => ({ locale: (en ? "en" : "vi") as "en" | "vi", timezone: "Asia/Ho_Chi_Minh", text }), [en, text]);
+  const [rows, setRows] = useState<Row[]>(() => [...INITIAL_CATEGORY_ROWS]);
+  const handleCommit = useCallback((from: number, to: number) => {
+    setRows((prev) => arrayMove(prev, from, to));
+  }, []);
+  const keys = useMemo(() => rows.map((r) => r._key), [rows]);
+  const labels = useMemo(() => rows.map((r) => String(r.name ?? r._key)), [rows]);
+  const reorder = useReorderList({ keys, labels, text, onCommit: handleCommit });
+  const displayRows = useMemo(() => reorder.displayOrder.map((idx) => rows[idx]!).filter(Boolean), [reorder.displayOrder, rows]);
+  const committedIndexByKey = useMemo(() => new Map(rows.map((r, i) => [r._key, i])), [rows]);
+  const displayIndexByKey = useMemo(() => new Map(displayRows.map((r, i) => [r._key, i])), [displayRows]);
+
+  const baseCols = useMemo(
+    () => tableColumns(REORDERABLE_TABLE_COLUMNS, cellCtx).columns.map((c) => ({ ...c, sortable: undefined })),
+    [cellCtx],
+  );
+  const columns = useMemo<TableColumn<Row>[]>(() => {
+    const handleCol: TableColumn<Row> = {
+      key: "__reorder",
+      header: <span className="sr-only">{text.reorderColumnLabel}</span>,
+      width: "52px",
+      align: "center",
+      cardLabel: false,
+      cell: (row) => {
+        const displayIdx = displayIndexByKey.get(row._key) ?? 0;
+        const committedIdx = committedIndexByKey.get(row._key) ?? 0;
+        const dragging = reorder.isDraggingKey(row._key);
+        const dropPos = reorder.dropPositionAt(displayIdx);
+        return (
+          <div
+            ref={(el) => reorder.registerItemEl(row._key, el?.closest("tr") ?? el)}
+            data-reorder-dragging={dragging ? "true" : undefined}
+            data-reorder-drop={dropPos ?? undefined}
+            className="inline-flex items-center justify-center"
+          >
+            <DragHandle {...reorder.getHandleProps(row._key, displayIdx, committedIdx)} />
+          </div>
+        );
+      },
+    };
+    const [first, ...rest] = baseCols;
+    if (!first) return [handleCol];
+    const baseCell = first.cell;
+    return [
+      handleCol,
+      { ...first, wrap: true, cell: (row) => <span className="text-[15px] font-semibold text-ink">{baseCell(row)}</span> },
+      ...rest,
+    ];
+  }, [baseCols, committedIndexByKey, displayIndexByKey, reorder, text.reorderColumnLabel]);
+
+  const rowActions = (row: Row): MenuItem[] => {
+    const idx = committedIndexByKey.get(row._key) ?? 0;
+    return [
+      {
+        key: "up",
+        label: text.repeaterMoveUpShort,
+        icon: <ArrowUp aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} />,
+        disabled: idx <= 0,
+        onSelect: () => reorder.moveByButton(idx, -1),
+      },
+      {
+        key: "down",
+        label: text.repeaterMoveDownShort,
+        icon: <ArrowDown aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} />,
+        disabled: idx >= rows.length - 1,
+        onSelect: () => reorder.moveByButton(idx, 1),
+      },
+    ];
+  };
+
+  return (
+    <ShowcaseFrame
+      valuePreview={{ keys: rows.map((r) => r._key) }}
+      onReset={() => setRows([...INITIAL_CATEGORY_ROWS])}
+    >
+      <div className={REORDER_WRAPPER_CLASS}>
+        <DataTable
+          caption={en ? "Categories" : reorderablePageFixture.page.title}
+          mode="client"
+          mobile="cards"
+          columns={columns}
+          rows={displayRows}
+          rowKey={(r) => r._key}
+          pageSizes={[10]}
+          defaultState={{ pageSize: 10 }}
+          rowActions={rowActions}
+        />
+      </div>
+      <ReorderLiveRegion message={reorder.announcement} />
+    </ShowcaseFrame>
+  );
+}
 
 export function ColumnAndFilterShowcase({ kind }: { kind: DocShowcaseKind }) {
   const { lang } = useSiteEnv();
@@ -118,6 +226,10 @@ export function ColumnAndFilterShowcase({ kind }: { kind: DocShowcaseKind }) {
   }, [kind, en]);
 
   const { columns } = useMemo(() => tableColumns(schemaCols, cellCtx), [schemaCols, cellCtx]);
+
+  if (kind === "table-reorderable") {
+    return <ReorderableCategoriesShowcase en={en} text={text} />;
+  }
 
   if (kind === "filter-select") {
     const statusLabels: Record<string, string> = {

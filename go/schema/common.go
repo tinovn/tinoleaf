@@ -8,6 +8,7 @@ import (
 	"io"
 	"math"
 	"strconv"
+	"strings"
 )
 
 // Locale is the language of the panel.
@@ -320,8 +321,14 @@ func (s Scalar) FieldValue() FieldValue {
 	return FieldValue{raw: s.raw}
 }
 
-// FieldValue holds a form field value: either a Scalar (string, number, boolean, or null)
-// or a JSON array of strings. Numbers keep their exact JSON digits without float64 rounding.
+// RepeaterItem is one item of a repeater field value: sub-field names (plus optional
+// server-owned item_key and lock_field) mapped to FieldValue (scalars, string arrays,
+// or nested repeater item arrays).
+type RepeaterItem map[string]FieldValue
+
+// FieldValue holds a form field value: a Scalar (string, number, boolean, or null),
+// a JSON array of strings, or a JSON array of RepeaterItem objects. Numbers keep their
+// exact JSON digits without float64 rounding.
 // The zero FieldValue is unset (omitted by omitzero) and marshals as null when written directly.
 type FieldValue struct {
 	raw string
@@ -344,6 +351,18 @@ func Strings(items []string) FieldValue {
 	return FieldValue{raw: string(b)}
 }
 
+// RepeaterItems returns a FieldValue holding a JSON array of RepeaterItem objects.
+func RepeaterItems(items []RepeaterItem) FieldValue {
+	if items == nil {
+		items = []RepeaterItem{}
+	}
+	b, err := json.Marshal(items)
+	if err != nil {
+		return FieldValue{raw: "\x00invalid-utf8"}
+	}
+	return FieldValue{raw: string(b)}
+}
+
 // IsZero reports whether the FieldValue is unset (the zero Go value, distinct from Null()).
 func (v FieldValue) IsZero() bool {
 	return v.raw == ""
@@ -354,7 +373,7 @@ func (v FieldValue) IsNull() bool {
 	return v.raw == "" || v.raw == "null"
 }
 
-// IsArray reports whether the FieldValue holds a JSON array of strings.
+// IsArray reports whether the FieldValue holds a JSON array (of strings or RepeaterItem objects).
 func (v FieldValue) IsArray() bool {
 	return len(v.raw) > 0 && v.raw[0] == '['
 }
@@ -380,12 +399,35 @@ func (v FieldValue) AsScalar() (Scalar, bool) {
 	return Scalar{raw: v.raw}, true
 }
 
-// AsStrings decodes the string slice when v holds a JSON array of strings.
+// AsStrings decodes the string slice when v holds a JSON array of strings (or an empty array).
 func (v FieldValue) AsStrings() ([]string, bool) {
 	if !v.IsArray() {
 		return nil, false
 	}
 	var out []string
+	if err := json.Unmarshal([]byte(v.raw), &out); err != nil {
+		return nil, false
+	}
+	return out, true
+}
+
+// AsRepeaterItems decodes the repeater item slice when v holds a JSON array of objects (or an empty array).
+func (v FieldValue) AsRepeaterItems() ([]RepeaterItem, bool) {
+	if !v.IsArray() {
+		return nil, false
+	}
+	dec := jsontext.NewDecoder(strings.NewReader(v.raw))
+	tok, err := dec.ReadToken()
+	if err != nil || tok.Kind() != '[' {
+		return nil, false
+	}
+	if dec.PeekKind() == ']' {
+		return []RepeaterItem{}, true
+	}
+	if dec.PeekKind() != '{' {
+		return nil, false
+	}
+	var out []RepeaterItem
 	if err := json.Unmarshal([]byte(v.raw), &out); err != nil {
 		return nil, false
 	}
@@ -400,7 +442,8 @@ func (v FieldValue) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return enc.WriteValue(jsontext.Value(v.raw))
 }
 
-// UnmarshalJSONFrom reads a JSON scalar or string array from dec, rejecting objects and non-string arrays.
+// UnmarshalJSONFrom reads a JSON scalar, string array, or RepeaterItem array from dec,
+// rejecting bare objects and arrays with invalid or mixed element kinds.
 func (v *FieldValue) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	val, err := dec.ReadValue()
 	if err != nil {
@@ -411,14 +454,52 @@ func (v *FieldValue) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 		v.raw = string(val)
 		return nil
 	case '[':
-		var items []string
-		if err := json.Unmarshal(val, &items); err != nil {
-			return fmt.Errorf("schema: FieldValue array must contain only strings: %w", err)
+		if err := validateFieldValueArray(val); err != nil {
+			return err
 		}
 		v.raw = string(val)
 		return nil
 	default:
-		return fmt.Errorf("schema: FieldValue must be a scalar or string array; got %v", val.Kind())
+		return fmt.Errorf("schema: FieldValue must be a scalar, string array, or repeater array; got %v", val.Kind())
+	}
+}
+
+func validateFieldValueArray(raw jsontext.Value) error {
+	dec := jsontext.NewDecoder(bytes.NewReader(raw))
+	tok, err := dec.ReadToken()
+	if err != nil {
+		return err
+	}
+	if tok.Kind() != '[' {
+		return fmt.Errorf("schema: expected JSON array, got %v", tok.Kind())
+	}
+	if dec.PeekKind() == ']' {
+		return nil
+	}
+	switch dec.PeekKind() {
+	case '"':
+		for dec.PeekKind() != ']' {
+			if dec.PeekKind() != '"' {
+				return fmt.Errorf("schema: FieldValue string array cannot contain %v", dec.PeekKind())
+			}
+			if _, err := dec.ReadToken(); err != nil {
+				return err
+			}
+		}
+		return nil
+	case '{':
+		for dec.PeekKind() != ']' {
+			if dec.PeekKind() != '{' {
+				return fmt.Errorf("schema: FieldValue repeater array must contain only objects, got %v", dec.PeekKind())
+			}
+			var item RepeaterItem
+			if err := json.UnmarshalDecode(dec, &item); err != nil {
+				return fmt.Errorf("schema: invalid RepeaterItem: %w", err)
+			}
+		}
+		return nil
+	default:
+		return fmt.Errorf("schema: FieldValue array must contain only strings or RepeaterItem objects, got %v", dec.PeekKind())
 	}
 }
 

@@ -55,6 +55,11 @@ func (b *fieldBase) setDisabledWhen(cond Condition) {
 	b.def.disabledWhen = &c
 }
 
+func (b *fieldBase) setVisibleWhen(cond Condition) {
+	c := cond
+	b.def.visibleWhen = &c
+}
+
 func (b *fieldBase) setHint(hint string) { b.hint = hint }
 
 func (b *fieldBase) setPlaceholder(placeholder string) { b.placeholder = placeholder }

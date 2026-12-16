@@ -5,7 +5,7 @@
 
 use std::fmt;
 
-use laravel::db::Json;
+use laravel::db::{IntoExpr, Json};
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use serde_json::Value;
@@ -56,6 +56,17 @@ pub trait FileValue: sealed::Sealed {}
 pub trait JsonValue: sealed::Sealed {
     #[doc(hidden)]
     const IS_TEXT: bool;
+}
+
+/// A structured JSON column for [`Repeater`](crate::Repeater): `serde_json::Value`, `laravel::db::Json<T>`,
+/// and their `Option`s. Plain `String` columns are rejected at compile time.
+pub trait RepeaterValue: sealed::Sealed {}
+
+/// An integer column holding a 1-based row order (`1..=200`) for [`Table::reorderable`](crate::Table::reorderable):
+/// `i16`, `i32`, `i64`, `u16`, `u32`, `u64` (and their `Option`s). `i8` and `u8` are excluded so 1..=200 never overflows.
+pub trait OrderValue: sealed::Sealed + IntoExpr + Clone + Send + Sync + 'static {
+    #[doc(hidden)]
+    fn from_position(position: u16) -> Self;
 }
 
 /// A date (`civil::Date`) or a moment in time (`Timestamp`).
@@ -353,6 +364,36 @@ impl JsonValue for String {
 impl JsonValue for Option<String> {
     const IS_TEXT: bool = true;
 }
+impl RepeaterValue for Value {}
+impl RepeaterValue for Option<Value> {}
+impl<T> RepeaterValue for Json<T> {}
+impl<T> RepeaterValue for Option<Json<T>> {}
+
+macro_rules! order_int {
+    ($($t:ty => $conv:expr),*) => {
+        $(
+            impl OrderValue for $t {
+                fn from_position(position: u16) -> Self {
+                    ($conv)(position)
+                }
+            }
+            impl OrderValue for Option<$t> {
+                fn from_position(position: u16) -> Self {
+                    Some(($conv)(position))
+                }
+            }
+        )*
+    };
+}
+
+order_int!(
+    i16 => |p: u16| i16::try_from(p).expect("reorder position is within 1..=200"),
+    i32 => i32::from,
+    i64 => i64::from,
+    u16 => |p: u16| p,
+    u32 => u32::from,
+    u64 => u64::from
+);
 temporal!(Date => DateFormat::Date, Timestamp => DateFormat::Datetime);
 kind!(DateValue: Date);
 kind!(DateTimeValue: Timestamp);

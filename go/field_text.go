@@ -31,6 +31,7 @@ func buildTextInput(base fieldBase) *TextInput {
 			Required:     f.def.required,
 			Disabled:     f.disabled,
 			DisabledWhen: n.DisabledWhen,
+			VisibleWhen:  n.VisibleWhen,
 			Hint:         f.hint,
 			Placeholder:  f.placeholder,
 			Span:         f.span,
@@ -66,6 +67,13 @@ func (f *TextInput) Disabled() *TextInput {
 // On save, values submitted for a locked field are ignored by the server.
 func (f *TextInput) DisabledWhen(cond Condition) *TextInput {
 	f.setDisabledWhen(cond)
+	return f
+}
+
+// VisibleWhen shows this field only when cond holds on another field in the same scope.
+// On save, values submitted for a hidden field are ignored by the server.
+func (f *TextInput) VisibleWhen(cond Condition) *TextInput {
+	f.setVisibleWhen(cond)
 	return f
 }
 

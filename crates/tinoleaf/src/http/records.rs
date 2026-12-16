@@ -13,21 +13,22 @@ use laravel::auth::{Auth, Authenticatable};
 use laravel::http::{Created, Json, Request, StatusCode};
 use laravel::model::Model;
 use laravel::routing::Params;
-use laravel::validation::{InvalidInput, invalid};
+use laravel::validation::{InvalidInput, ValidationError, invalid};
 use serde_json::{Map, Value};
 use std::sync::Arc;
 
 use super::support::{
     current_user, fields_and_key, forbidden, not_found, parse_key, related_titles, text, transaction,
 };
-use super::{trash, uploads};
-use crate::field::{FieldSpec, evaluate_condition, format_json_for_read, parse_json_input};
+use super::{reorder_access, repeater_write, trash, uploads};
+use crate::action::ActionContext;
+use crate::field::{FieldSpec, evaluate_field_states, format_json_for_read, parse_json_input};
 use crate::form::Form;
 use crate::i18n::Text;
 use crate::panel::Panel;
 use crate::resource::Resource;
-use crate::schema::{ColumnKind, FieldKind, Locale, Record, RowCan, Saved};
-use crate::table::Table;
+use crate::schema::{ColumnKind, FieldKind, Locale, Record, ReorderRequest, RowCan, Saved};
+use crate::table::{ErasedBeforeReorder, ReorderSpec, Table};
 
 /// The record of `R` that `raw` names, among the records the user may see.
 pub(crate) async fn find<R: Resource>(user: &R::User, raw: &str) -> laravel::Result<R::Model> {
@@ -222,13 +223,14 @@ pub(crate) async fn titles<R: Resource>(
     Ok(titles)
 }
 
-/// Applies `disabled` / `disabled_when` locking and `JsonInput` validation/normalization before `request.validate()`.
+/// Applies `disabled`, `visible_when`, `disabled_when`, `JsonInput`, and `Repeater` rules before
+/// `request.validate()`.
 ///
 /// Builds the merged state from `held` (on update) or each field's `default` (on create), overlaid with
-/// submitted values of fields that are not statically `disabled`. Any field whose `disabled_when` is true
-/// on that state has its submitted value ignored (removed on update; set to its `default` or removed on
-/// create). Remaining `JsonInput` fields are checked for size (≤ 65536 UTF-8 bytes) and JSON syntax, with
-/// blank strings turned into `null` and valid JSON rewritten to parsed/compact form.
+/// submitted values of fields that are not statically `disabled`. Evaluates `visible_when` in topological
+/// order (setting hidden fields to `null` in state), then `disabled_when` on that state. Any hidden or
+/// locked field has its submitted value ignored (removed on update; replaced with `default` or removed on
+/// create). Remaining `JsonInput` and `Repeater` fields are validated and normalized.
 ///
 /// Returns the effective body map so downstream relation checks and join-table saves see the exact same
 /// values as `request.validate()`.
@@ -239,61 +241,7 @@ pub(crate) fn prepare_write(
     held: Option<&Map<String, Value>>,
 ) -> laravel::Result<Map<String, Value>> {
     let mut body: Map<String, Value> = request.json()?;
-    let mut removed: Vec<String> = Vec::new();
-    let mut replaced: Map<String, Value> = Map::new();
-
-    // A statically disabled field is never written from the request: the renderer does not send it, and a value a
-    // client sends anyway is ignored, as for a field that `disabled_when` locks.
-    for field in fields {
-        if field.schema.disabled && body.remove(&field.schema.name).is_some() {
-            removed.push(field.schema.name.clone());
-        }
-    }
-
-    if fields.iter().any(|field| field.schema.disabled_when.is_some()) {
-        let state = merged_form_state(fields, &body, held);
-        for field in fields {
-            let Some(condition) = &field.schema.disabled_when else {
-                continue;
-            };
-            if !evaluate_condition(condition, &state) {
-                continue;
-            }
-            let name = &field.schema.name;
-            if held.is_some() {
-                body.remove(name);
-                removed.push(name.clone());
-            } else if let Some(default_value) = &field.schema.default {
-                body.insert(name.clone(), default_value.clone());
-                replaced.insert(name.clone(), default_value.clone());
-            } else {
-                body.remove(name);
-                removed.push(name.clone());
-            }
-        }
-    }
-
-    let mut errors = InvalidInput::new();
-    for field in fields {
-        let Some(storage) = field.json_storage else {
-            continue;
-        };
-        let Some(submitted) = body.get(&field.schema.name) else {
-            continue;
-        };
-        match parse_json_input(locale, storage, submitted) {
-            Ok(normalized) => {
-                body.insert(field.schema.name.clone(), normalized.clone());
-                replaced.insert(field.schema.name.clone(), normalized);
-            }
-            Err(message) => {
-                errors.add(field.schema.name.clone(), message);
-            }
-        }
-    }
-    if !errors.errors().is_empty() {
-        return Err(errors.into());
-    }
+    let (removed, replaced) = prepare_field_map(locale, fields, &mut body, held, false)?;
 
     if !removed.is_empty() || !replaced.is_empty() {
         request.transform_input(move |input| {
@@ -309,8 +257,128 @@ pub(crate) fn prepare_write(
     Ok(body)
 }
 
-/// Merged state used to evaluate `disabled_when` on save: stored record values (update) or field defaults
-/// (create), overlaid with submitted values of fields that are not statically `disabled`.
+/// Applies `disabled`, `visible_when`, `disabled_when`, and `JsonInput` rules to a custom action dialog's
+/// `data` map before typed input validation and relationship checks. Action dialogs have no stored record,
+/// so hidden or locked fields use their `default` (or are removed when unset).
+pub(crate) fn prepare_action_data(
+    locale: Locale,
+    fields: &[FieldSpec],
+    mut data: Map<String, Value>,
+) -> laravel::Result<Map<String, Value>> {
+    if fields.is_empty() {
+        return Ok(data);
+    }
+    prepare_field_map(locale, fields, &mut data, None, true)?;
+    Ok(data)
+}
+
+fn prepare_field_map(
+    locale: Locale,
+    fields: &[FieldSpec],
+    body: &mut Map<String, Value>,
+    held: Option<&Map<String, Value>>,
+    apply_default_on_static_disabled: bool,
+) -> laravel::Result<(Vec<String>, Map<String, Value>)> {
+    let mut removed: Vec<String> = Vec::new();
+    let mut replaced: Map<String, Value> = Map::new();
+
+    // A statically disabled field is never written from the request: the renderer does not send it, and a value a
+    // client sends anyway is ignored, as for a field that `disabled_when` locks.
+    for field in fields {
+        if !field.schema.disabled {
+            continue;
+        }
+        let name = &field.schema.name;
+        if apply_default_on_static_disabled && held.is_none() {
+            if let Some(default_value) = &field.schema.default {
+                body.insert(name.clone(), default_value.clone());
+                replaced.insert(name.clone(), default_value.clone());
+            } else if body.remove(name).is_some() {
+                removed.push(name.clone());
+            }
+        } else if body.remove(name).is_some() {
+            removed.push(name.clone());
+        }
+    }
+
+    let mut hidden_or_locked = vec![false; fields.len()];
+    if fields
+        .iter()
+        .any(|field| field.schema.visible_when.is_some() || field.schema.disabled_when.is_some())
+    {
+        let mut state = merged_form_state(fields, body, held);
+        let eval = evaluate_field_states(fields, &mut state);
+        for (idx, field) in fields.iter().enumerate() {
+            if eval.hidden[idx] || eval.locked[idx] {
+                hidden_or_locked[idx] = true;
+            }
+            if field.schema.disabled {
+                continue;
+            }
+            if !eval.hidden[idx] && !eval.locked[idx] {
+                continue;
+            }
+            let name = &field.schema.name;
+            if held.is_some() {
+                body.remove(name);
+                removed.push(name.clone());
+            } else if let Some(default_value) = &field.schema.default {
+                body.insert(name.clone(), default_value.clone());
+                replaced.insert(name.clone(), default_value.clone());
+            } else {
+                body.remove(name);
+                removed.push(name.clone());
+            }
+        }
+    } else {
+        for (idx, field) in fields.iter().enumerate() {
+            hidden_or_locked[idx] = field.schema.disabled;
+        }
+    }
+
+    let mut errors = InvalidInput::new();
+    for (idx, field) in fields.iter().enumerate() {
+        let name = &field.schema.name;
+        if let Some(storage) = field.json_storage {
+            let Some(submitted) = body.get(name) else {
+                continue;
+            };
+            match parse_json_input(locale, storage, submitted) {
+                Ok(normalized) => {
+                    body.insert(name.clone(), normalized.clone());
+                    replaced.insert(name.clone(), normalized);
+                }
+                Err(message) => {
+                    errors.add(name.clone(), message);
+                }
+            }
+            continue;
+        }
+        if let FieldKind::Repeater(rep) = &field.schema.kind {
+            if hidden_or_locked[idx] {
+                continue;
+            }
+            if let Some(submitted) = body.get(name) {
+                let stored = held.and_then(|h| h.get(name));
+                let normalized =
+                    repeater_write::normalize_repeater(locale, name, field, submitted, stored, &mut errors);
+                body.insert(name.clone(), normalized.clone());
+                replaced.insert(name.clone(), normalized);
+            } else if held.is_none() && (field.schema.required || rep.min_items.is_some_and(|min| min > 0)) {
+                let _ = repeater_write::normalize_repeater(locale, name, field, &Value::Null, None, &mut errors);
+            }
+        }
+    }
+    if !errors.errors().is_empty() {
+        return Err(errors.into());
+    }
+
+    Ok((removed, replaced))
+}
+
+/// Merged state used to evaluate `visible_when` and `disabled_when` on save: stored record values
+/// (update) or field defaults (create / action dialog), overlaid with submitted values of fields that
+/// are not statically `disabled`.
 fn merged_form_state(
     fields: &[FieldSpec],
     submitted: &Map<String, Value>,
@@ -337,7 +405,7 @@ fn merged_form_state(
     state
 }
 
-fn normalize_state_value(field: &FieldSpec, value: Value) -> Value {
+pub(crate) fn normalize_state_value(field: &FieldSpec, value: Value) -> Value {
     if matches!(field.schema.kind, FieldKind::Select { .. } | FieldKind::Radio { .. })
         && !value.is_null()
         && !value.is_string()
@@ -441,6 +509,71 @@ pub(crate) async fn in_scope<R: Resource>(user: &R::User, model: &R::Model) -> l
     Ok(key)
 }
 
+/// Decodes `ReorderRequest` (`{"keys": [...]}`), answering `422` on `keys` when the JSON shape is wrong.
+pub(crate) fn parse_reorder_keys(locale: Locale, request: &Request) -> laravel::Result<Vec<String>> {
+    let invalid_keys = || ValidationError::Invalid(InvalidInput::new().with("keys", Text::ReorderKeys.get(locale)));
+    let raw: Map<String, Value> = request.json().map_err(|_| invalid_keys())?;
+    let body: ReorderRequest = serde_json::from_value(Value::Object(raw)).map_err(|_| invalid_keys())?;
+    Ok(body.keys)
+}
+
+/// Runs `before_reorder` (when configured) and writes 1-based positions `1..=n` in one transaction.
+pub(crate) async fn apply_reorder<R: Resource>(
+    panel: &Panel<R::User>,
+    user: &Arc<R::User>,
+    reorder: &ReorderSpec,
+    before_reorder: Option<&ErasedBeforeReorder>,
+    mut records: Vec<R::Model>,
+) -> laravel::Result<()> {
+    let setter = Arc::clone(
+        reorder
+            .setter::<R::Model>()
+            .ok_or_else(|| laravel::abort_with(500, "Mismatched reorder column model type."))?,
+    );
+    let hook = match before_reorder {
+        Some(erased) => {
+            Some(Arc::clone(erased.as_hook::<R::Model, R::User>().ok_or_else(|| {
+                laravel::abort_with(500, "Mismatched before_reorder hook type.")
+            })?))
+        }
+        None => None,
+    };
+    let ctx = ActionContext {
+        user: Arc::clone(user),
+        locale: panel.locale,
+        timezone: panel.timezone.clone(),
+        reason: None,
+    };
+    transaction::<R::Model, _>(async move || {
+        if let Some(hook) = hook {
+            hook.run(ctx, &records).await?;
+        }
+        for (index, record) in records.iter_mut().enumerate() {
+            let position =
+                u16::try_from(index + 1).map_err(|_| laravel::abort_with(500, "Reorder position overflow."))?;
+            setter.set_position(record, position).await?;
+        }
+        Ok(())
+    })
+    .await
+}
+
+/// Reorders a resource's table records (`POST {path}/_records/{resource}/_reorder`).
+pub(crate) async fn reorder_table<R: Resource>(
+    panel: &Panel<R::User>,
+    user: Arc<R::User>,
+    request: &Request,
+) -> laravel::Result<()> {
+    let table = R::table(Table::new()).into_spec();
+    let reorder = table.reorder.as_ref().ok_or_else(not_found)?;
+    if !R::can_view_any(&user) {
+        return Err(forbidden());
+    }
+    let keys = parse_reorder_keys(panel.locale, request)?;
+    let records = reorder_access::table_order::<R>(panel.locale, &user, &keys).await?;
+    apply_reorder::<R>(panel, &user, reorder, table.before_reorder.as_ref(), records).await
+}
+
 /// Deletes one record outside the trash (`404` for one in it): into the trash on a resource with soft
 /// deletes.
 pub(crate) async fn destroy<R: Resource>(user: &R::User, raw: &str) -> laravel::Result<()> {
@@ -498,5 +631,17 @@ pub(crate) async fn delete<U: Authenticatable>(
     let user = current_user(&auth).await?;
     let resource = panel.find_resource(&slug).ok_or_else(not_found)?;
     resource.destroy(&user, &key).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub(crate) async fn reorder<U: Authenticatable>(
+    auth: Auth<U>,
+    panel: Arc<Panel<U>>,
+    Params(slug): Params<String>,
+    request: Request,
+) -> laravel::Result<StatusCode> {
+    let user = Arc::new(current_user(&auth).await?);
+    let resource = panel.find_resource(&slug).ok_or_else(not_found)?;
+    resource.reorder(&panel, user, &request).await?;
     Ok(StatusCode::NO_CONTENT)
 }

@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use laravel::model::{Column, Model};
 
-use super::{FieldBase, FormField, field_options};
+use super::{ActionField, FieldBase, FormField, Untyped, field_options};
 use crate::schema::FieldKind;
 use crate::value::{StringListValue, serialize_string_list};
 
@@ -29,7 +29,23 @@ impl<M: Model> TagsInput<M> {
             model: PhantomData,
         }
     }
+}
 
+impl TagsInput<Untyped> {
+    /// An untyped tag list for a repeater item or custom action dialog:
+    /// `TagsInput::make_untyped("keywords")`.
+    pub fn make_untyped(name: &'static str) -> Self {
+        Self {
+            base: FieldBase::new(name),
+            suggestions: Vec::new(),
+            max_items: None,
+            max_tag_length: None,
+            model: PhantomData,
+        }
+    }
+}
+
+impl<M> TagsInput<M> {
     /// Suggested tags shown as clickable chips above or beside the input.
     #[must_use]
     pub fn suggestions<I, S>(mut self, suggestions: I) -> Self
@@ -76,5 +92,11 @@ impl<M> From<TagsInput<M>> for FormField<M> {
             max_tag_length: field.max_tag_length,
         };
         FormField::new(field.base.spec(kind, None))
+    }
+}
+
+impl<M> From<TagsInput<M>> for ActionField {
+    fn from(field: TagsInput<M>) -> Self {
+        FormField::from(field).into()
     }
 }

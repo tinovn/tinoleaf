@@ -9,9 +9,24 @@ import type {
   FileUploadField,
   Locale,
   MultiSelectField,
+  RepeaterField,
+  RepeaterItem,
   Scalar,
   TagsField,
 } from "../../schema";
+
+export interface RepeaterFormHelpers {
+  /** Exact dotted path error lookup (server 422 or shown client validation error). */
+  errorOf: (path: string) => string | undefined;
+  /** True when any active error equals `prefix` or starts with `${prefix}.`. */
+  hasErrorUnder: (prefix: string) => boolean;
+  /** Marks a dotted sub-field path as touched/blurred. */
+  onBlurPath: (path: string) => void;
+  /** Deterministic DOM ids for any dotted path so focus lands on the first error. */
+  idsOfPath: (path: string) => FieldIds;
+  /** Incremented on each failed submit so collapsed cards containing an error auto-expand. */
+  errorRevision: number;
+}
 
 export interface FieldContext {
   locale: Locale;
@@ -32,6 +47,8 @@ export interface FieldContext {
   files?: Readonly<Record<string, readonly FileItem[]>>;
   /** Called by async fields (such as `file_upload`) while uploads are in flight so the form can hold Save. */
   onPendingChange?: (fieldName: string, pending: boolean) => void;
+  /** Dotted-path helpers supplied by FormPage / RelationFormDialog for Repeater fields. */
+  repeater?: RepeaterFormHelpers;
 }
 
 export interface FieldIds {
@@ -41,11 +58,13 @@ export interface FieldIds {
   error: string;
 }
 
-export type ValueOfField<F extends Field> = F extends MultiSelectField | CheckboxListField | TagsField
-  ? string[]
-  : F extends FileUploadField
-    ? FieldValue
-    : Scalar;
+export type ValueOfField<F extends Field> = F extends RepeaterField
+  ? RepeaterItem[]
+  : F extends MultiSelectField | CheckboxListField | TagsField
+    ? string[]
+    : F extends FileUploadField
+      ? FieldValue
+      : Scalar;
 
 export interface FieldProps<F extends Field> {
   field: F;

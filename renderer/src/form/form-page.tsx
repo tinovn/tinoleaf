@@ -3,7 +3,7 @@
 // All tabs share one `useFormState` so switching tabs keeps typed values; validation errors jump to the first
 // tab with an error, mark each invalid tab with a red count pill, and focus the first invalid field.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Trash2 } from "lucide-react";
+import { Check, Trash2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   Banner,
@@ -11,7 +11,6 @@ import {
   Button,
   Card,
   FormGrid,
-  PageGrid,
   PageHeader,
   PageTabs,
   SaveBar,
@@ -177,6 +176,7 @@ function isFullField(field: Field | UnknownNode): boolean {
     field.type === "checkbox_list" ||
     field.type === "tags" ||
     field.type === "file_upload" ||
+    field.type === "repeater" ||
     (field.type === "radio" && Boolean(field.cards)) ||
     (field.type === "text" && field.input === "url")
   );
@@ -251,11 +251,12 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
   }, [tabs]);
 
   const idsOf = useCallback(
-    (name: string): FieldIds => {
-      const i = fields.findIndex((f) => f.name === name);
-      return { control: `${formId}c${i}`, hint: `${formId}h${i}`, error: `${formId}e${i}` };
-    },
-    [fields, formId],
+    (name: string): FieldIds => ({
+      control: `${formId}-c-${name}`,
+      hint: `${formId}-h-${name}`,
+      error: `${formId}-e-${name}`,
+    }),
+    [formId],
   );
 
   const focusControl = useCallback(
@@ -272,7 +273,7 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
           if (!control.disabled) control.focus();
         } else {
           const focusable = control.querySelector<HTMLElement>(
-            'input:not([disabled]), button:not([disabled]), [tabindex="0"]',
+            'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [tabindex="0"]',
           );
           if (focusable) focusable.focus();
           else control.focus();
@@ -285,32 +286,32 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
     [idsOf],
   );
 
-  const pendingFocusRef = useRef<string | null>(null);
+  const [pendingFocus, setPendingFocus] = useState<{ path: string; seq: number } | null>(null);
+  const lastFocusedSeqRef = useRef(0);
   const focusField = useCallback(
-    (name: string) => {
-      const targetTab = tabOfField.get(name);
+    (fieldPath: string) => {
+      const topField = fieldPath.split(".")[0] ?? fieldPath;
+      const targetTab = tabOfField.get(topField);
       if (targetTab && targetTab !== resolvedTab) {
-        pendingFocusRef.current = name;
         setActiveTab(targetTab);
-        return;
       }
-      focusControl(name);
+      setPendingFocus((prev) => ({ path: fieldPath, seq: (prev?.seq ?? 0) + 1 }));
     },
-    [focusControl, resolvedTab, tabOfField],
+    [resolvedTab, tabOfField],
   );
 
   useEffect(() => {
-    const name = pendingFocusRef.current;
-    if (!name) {
+    if (!pendingFocus || pendingFocus.seq === lastFocusedSeqRef.current) {
       return;
     }
-    const targetTab = tabOfField.get(name);
+    const topField = pendingFocus.path.split(".")[0] ?? pendingFocus.path;
+    const targetTab = tabOfField.get(topField);
     if (targetTab && targetTab !== resolvedTab) {
       return;
     }
-    pendingFocusRef.current = null;
-    focusControl(name);
-  }, [resolvedTab, tabOfField, focusControl]);
+    lastFocusedSeqRef.current = pendingFocus.seq;
+    focusControl(pendingFocus.path);
+  }, [pendingFocus, resolvedTab, tabOfField, focusControl]);
 
   const [initial] = useState(() => initialValues(fields, record));
   const state = useFormState(fields, initial, locale, focusField, Boolean(record));
@@ -344,6 +345,13 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
     multiLabels: record?.multi_labels ?? {},
     files: record?.files,
     onPendingChange: handlePendingChange,
+    repeater: {
+      errorOf: state.errorOf,
+      hasErrorUnder: state.hasErrorUnder,
+      onBlurPath: state.blur,
+      idsOfPath: idsOf,
+      errorRevision: state.errorRevision,
+    },
   };
 
   const listHref = pageHref(path, resource.slug);
@@ -371,8 +379,13 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
   const custom = useCustomActionRunner({
     resource: resource.slug,
     panelPath: path,
-    onCompleted: (_target, result) => {
-      if (!redirectHref(path, result.redirect)) onActionCompleted?.();
+    onCompleted: (target, result) => {
+      if (redirectHref(path, result.redirect)) return;
+      if (record && target.kind === "row" && target.key === record.key && result.fill_form !== undefined) {
+        state.applyFillForm(result.fill_form);
+        return;
+      }
+      onActionCompleted?.();
     },
   });
   const canDelete = Boolean(record && page.page.can.delete && record.can.delete);
@@ -420,7 +433,10 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
 
   const tabItems = tabs.map((tab) => {
     const tabFields = tab.sections.flatMap(fieldsInSection);
-    const errorCount = tabFields.reduce((count, f) => count + (state.errorOf(f.name) ? 1 : 0), 0);
+    const errorCount = tabFields.reduce(
+      (count, f) => count + (state.isVisible(f.name) && state.hasErrorUnder(f.name) ? 1 : 0),
+      0,
+    );
     return {
       value: tab.id,
       label: tab.label,
@@ -429,17 +445,40 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
     };
   });
 
-  const main = activeSections.filter((s) => !s.aside);
-  const side = activeSections.filter((s) => s.aside);
+  const isItemVisible = (item: SectionItem | UnknownNode): boolean => {
+    if (isFieldset(item)) {
+      return (item.fields as ReadonlyArray<Field | UnknownNode>).some(
+        (field) => !isKnownField(field) || state.isVisible(field.name),
+      );
+    }
+    return !isKnownField(item) || state.isVisible(item.name);
+  };
+  const indexedVisible = activeSections
+    .map((section, idx) => ({ section, idx }))
+    .filter(({ section }) => sectionItemsOf(section).some(isItemVisible));
+
+  const main = indexedVisible.filter(({ section }) => !section.aside);
+  const side = indexedVisible.filter(({ section }) => section.aside);
+  const formHasAside = activeSections.some((s) => s.aside);
   const hasSplit = main.length > 0 && side.length > 0;
   const flat = hasSplit ? [] : main.length > 0 ? main : side;
   // SaveBar closes the last card in reading order: the right column on wide screens (as in the design), the end
   // of the page once the columns stack (≤ 1100 px), so no field sits below the save button.
-  const last = (hasSplit ? side : flat).at(-1);
+  const last = (hasSplit ? side : flat).at(-1)?.section;
   const banner = state.banner ? bannerText(state.banner, t) : null;
 
   const saveBar = (
     <SaveBar note={hasPendingUploads ? t.uploadWaitingSave : state.dirty ? t.formUnsaved : undefined}>
+      {state.canUndo && (
+        <Button
+          kind="secondary"
+          disabled={state.submitting || hasPendingUploads}
+          icon={<Undo2 aria-hidden="true" className="size-[18px]" strokeWidth={2} />}
+          onClick={state.undo}
+        >
+          {t.formUndo}
+        </Button>
+      )}
       {record ? (
         <Button kind="secondary" disabled={!state.dirty || state.submitting || hasPendingUploads} onClick={state.reset}>
           {t.formCancel}
@@ -461,6 +500,7 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
   );
 
   const renderField = (field: Field | UnknownNode, key: string, gridCols: GridCols) => {
+    if (isKnownField(field) && !state.isVisible(field.name)) return null;
     const node = isKnownField(field) ? (
       <FieldNode
         key={key}
@@ -490,8 +530,10 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
 
   const renderFieldset = (fieldset: Fieldset, key: string, parentCols: GridCols) => {
     const fsFields = fieldset.fields as ReadonlyArray<Field | UnknownNode>;
+    const visibleFields = fsFields.filter((field) => !isKnownField(field) || state.isVisible(field.name));
+    if (visibleFields.length === 0) return null;
     const fsCols = resolveGridCols(fieldset.columns, parentCols, fsFields);
-    const children = fsFields.map((field, k) =>
+    const children = visibleFields.map((field, k) =>
       renderField(field, isKnownField(field) ? field.name : `${key}-unknown-${k}`, fsCols),
     );
     return (
@@ -509,13 +551,15 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
     const hasHeader = Boolean(section.title || section.description);
     const rawItems = sectionItemsOf(section);
     const sectionCols = resolveGridCols(section.columns, form.columns, rawItems);
-    const items = rawItems.map((item, j) => {
-      if (isFieldset(item)) {
-        return renderFieldset(item, `fieldset-${i}-${j}`, sectionCols);
-      }
-      const key = isKnownField(item) ? item.name : `unknown-${j}`;
-      return renderField(item, key, sectionCols);
-    });
+    const items = rawItems
+      .map((item, j) => {
+        if (isFieldset(item)) {
+          return renderFieldset(item, `fieldset-${i}-${j}`, sectionCols);
+        }
+        const key = isKnownField(item) ? item.name : `unknown-${j}`;
+        return renderField(item, key, sectionCols);
+      })
+      .filter((node) => node !== null);
     const bodyPad = cx(
       "flex-1 px-5 pb-5 max-sm:px-4 max-sm:pb-4",
       section.aside && hasSplit && "@container",
@@ -547,28 +591,41 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
     );
   };
 
-  const sectionsLayout = hasSplit ? (
-    <div className="grid grid-cols-(--cols-split) items-stretch gap-5">
-      <div className="flex min-w-0 flex-col gap-5">
-        {main.map((section, i) => card(section, i, i === main.length - 1))}
+  const sectionsLayout =
+    indexedVisible.length === 0 ? (
+      <Card flush>{saveBar}</Card>
+    ) : formHasAside ? (
+      <div className={hasSplit ? "grid grid-cols-(--cols-split) items-stretch gap-5" : "min-w-0"}>
+        {main.length > 0 && (
+          <div key="main" className="flex min-w-0 flex-col gap-5">
+            {main.map(({ section, idx }, i) => card(section, idx, i === main.length - 1))}
+          </div>
+        )}
+        {side.length > 0 && (
+          <div key="side" className="flex min-w-0 flex-col gap-5">
+            {side.map(({ section, idx }, i) => card(section, idx, i === side.length - 1))}
+          </div>
+        )}
       </div>
-      <div className="flex min-w-0 flex-col gap-5">
-        {side.map((section, i) => card(section, i, i === side.length - 1))}
+    ) : (
+      <div
+        className={
+          flat.length > 1 ? "grid grid-cols-1 items-stretch gap-5 wide:grid-cols-2 [&>*]:min-w-0" : "min-w-0"
+        }
+      >
+        {flat.map(({ section, idx }, i) => {
+          const isOddTrailing = flat.length > 1 && flat.length % 2 === 1 && i === flat.length - 1;
+          return (
+            <div
+              key={idx}
+              className={cx("min-w-0", flat.length > 1 && "flex flex-col", isOddTrailing && "col-span-full")}
+            >
+              {card(section, idx, flat.length > 1)}
+            </div>
+          );
+        })}
       </div>
-    </div>
-  ) : flat.length > 1 ? (
-    <PageGrid cols={2}>
-      {flat.map((section, i) =>
-        flat.length % 2 === 1 && i === flat.length - 1 ? (
-          <PageGrid.Full key={i}>{card(section, i)}</PageGrid.Full>
-        ) : (
-          card(section, i)
-        ),
-      )}
-    </PageGrid>
-  ) : (
-    <div className="min-w-0">{flat.map((section, i) => card(section, i))}</div>
-  );
+    );
 
   const tabsPrefix = `${formId}-tabs`;
 

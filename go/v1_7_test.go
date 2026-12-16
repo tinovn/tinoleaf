@@ -1057,7 +1057,7 @@ func TestV17BootChecks(t *testing.T) {
 			},
 			want: "belongs_to_many",
 		},
-		"disabled_when in action dialog": {
+		"disabled_when in action dialog targeting missing field": {
 			build: func() *tinoleaf.Panel[User] {
 				r := baseRes()
 				r.Table = func(p *bootItem) *tinoleaf.Table {
@@ -1074,9 +1074,9 @@ func TestV17BootChecks(t *testing.T) {
 				}
 				return adminPanel().Resource(r)
 			},
-			want: "action dialogs do not support",
+			want: "not a field in this form",
 		},
-		"disabled_when in header action dialog": {
+		"disabled_when in header action dialog using typed pointer": {
 			build: func() *tinoleaf.Panel[User] {
 				r := baseRes()
 				r.Table = func(p *bootItem) *tinoleaf.Table {
@@ -1093,27 +1093,7 @@ func TestV17BootChecks(t *testing.T) {
 				}
 				return adminPanel().Resource(r)
 			},
-			want: "action dialogs do not support",
-		},
-		"disabled_when in relation manager form": {
-			build: func() *tinoleaf.Panel[User] {
-				cats := categoriesResource(true)
-				prods := productsResource()
-				cats.Relations = []tinoleaf.RelationOf[Category, User]{
-					tinoleaf.NewHasMany[Category, Product, User]("products", prods, func(p *Product) any { return &p.CategoryID }).
-						Title("Products").
-						Table(func(p *Product) *tinoleaf.Table {
-							return tinoleaf.NewTable().Column(tinoleaf.NewTextColumn(&p.Name))
-						}).
-						Form(func(p *Product) *tinoleaf.Form {
-							return tinoleaf.NewForm().
-								Field(tinoleaf.NewToggle(&p.Visible)).
-								Field(tinoleaf.NewTextInput(&p.Name).DisabledWhen(tinoleaf.WhenEq(&p.Visible, false)))
-						}),
-				}
-				return adminPanel().Resource(cats).Resource(prods)
-			},
-			want: "relation manager forms do not support",
+			want: "only untyped conditions",
 		},
 	}
 
@@ -1124,6 +1104,25 @@ func TestV17BootChecks(t *testing.T) {
 				t.Fatalf("got %v, want error containing %q", err, tc.want)
 			}
 		})
+	}
+
+	// Valid DisabledWhen in relation manager form and action dialog passes boot check (opened in 0.2.2).
+	cats := categoriesResource(true)
+	prods := productsResource()
+	cats.Relations = []tinoleaf.RelationOf[Category, User]{
+		tinoleaf.NewHasMany[Category, Product, User]("products", prods, func(p *Product) any { return &p.CategoryID }).
+			Title("Products").
+			Table(func(p *Product) *tinoleaf.Table {
+				return tinoleaf.NewTable().Column(tinoleaf.NewTextColumn(&p.Name))
+			}).
+			Form(func(p *Product) *tinoleaf.Form {
+				return tinoleaf.NewForm().
+					Field(tinoleaf.NewToggle(&p.Visible)).
+					Field(tinoleaf.NewTextInput(&p.Name).DisabledWhen(tinoleaf.WhenEq(&p.Visible, false)))
+			}),
+	}
+	if err := panelError(t, adminPanel().Resource(cats).Resource(prods)); err != nil {
+		t.Fatalf("valid disabled_when in relation manager form failed boot check: %v", err)
 	}
 
 	// Valid cross-tab DisabledWhen and WhenFilled on multi-value/json field passes boot check.

@@ -57,7 +57,9 @@ Action::<Order, User>::make("cancel-order", "Cancel order")
     })
 ```
 
-All eight scalar field builders provide `make_untyped`: `TextInput`, `Textarea`, `Select`, `Toggle`, `NumberInput`, `MoneyInput`, `DatePicker`, and `DateTimePicker`. Relationship `Select` fields inside an action dialog automatically pass `?action=<name>&record=<key>` to `GET {path}/_options/{resource}/{field}`.
+Every dialog-eligible field builder provides `make_untyped`: `TextInput`, `Textarea`, `Select`, `MultiSelect`, `CheckboxList`, `Radio`, `TagsInput`, `Toggle`, `NumberInput`, `MoneyInput`, `DatePicker`, `DateTimePicker`, and `JsonInput` (`FileUpload` and `Repeater` are disallowed in action dialogs). Relationship `Select` fields inside an action dialog automatically pass `?action=<name>&record=<key>` to `GET {path}/_options/{resource}/{field}`.
+
+Dialog fields also support `.visible_when(..)` and `.disabled_when(..)` using the untyped `When` helpers (`When::eq_untyped`, `When::neq_untyped`, `When::is_in_untyped`, `When::not_in_untyped`, `When::filled_untyped`, `When::blank_untyped`). Because action dialogs have no stored record, hidden or locked fields ignore submitted values and fall back to their `.default(..)` (or empty when unset).
 
 ## Validation (`422`) and CSRF session refresh {#error-handling}
 

@@ -26,6 +26,13 @@ func NewMultiSelect[T StringListValue](field *T) *MultiSelect {
 	return f
 }
 
+// NewInputMultiSelect returns an untyped multi-select field for a custom action dialog or repeater sub-field.
+func NewInputMultiSelect(name, label string) *MultiSelect {
+	f := &MultiSelect{fieldBase: newInputFieldBase(name, label)}
+	f.initDef()
+	return f
+}
+
 // NewMultiSelectRelation returns a multi-select field backed by a belongs-to-many relationship
 // named relationName on the model, sent under JSON key name (such as "tag_ids"), and shown by title.
 func NewMultiSelectRelation[R any, V any](name, relationName string, title func(target *R) *V) *MultiSelect {
@@ -67,6 +74,7 @@ func (f *MultiSelect) initDef() {
 			Required:     f.def.required,
 			Disabled:     f.disabled,
 			DisabledWhen: n.DisabledWhen,
+			VisibleWhen:  n.VisibleWhen,
 			Hint:         f.hint,
 			Placeholder:  f.placeholder,
 			Span:         f.span,
@@ -101,6 +109,13 @@ func (f *MultiSelect) Disabled() *MultiSelect {
 // On save, values submitted for a locked field are ignored by the server.
 func (f *MultiSelect) DisabledWhen(cond Condition) *MultiSelect {
 	f.setDisabledWhen(cond)
+	return f
+}
+
+// VisibleWhen shows this field only when cond holds on another field in the same scope.
+// On save, values submitted for a hidden field are ignored by the server.
+func (f *MultiSelect) VisibleWhen(cond Condition) *MultiSelect {
+	f.setVisibleWhen(cond)
 	return f
 }
 

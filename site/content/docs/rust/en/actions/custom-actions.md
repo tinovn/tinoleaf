@@ -80,15 +80,23 @@ HeaderAction::<User>::make("recalculate-stock", "Sync inventory")
 
 Each table row carries `_can.actions`, so the buttons a user may not run are hidden.
 
-## Returning `ActionOutcome` {#action-outcome}
+## Returning `ActionOutcome` (`redirect` and `fill_form`) {#action-outcome}
 
-Handlers return an `ActionOutcome` with one of four notification tones (`ActionOutcome::success`, `warning`, `danger`, `info`), optional `.body(...)`, and optional in-panel `.redirect("orders")`:
+Handlers return an `ActionOutcome` with one of four notification tones (`ActionOutcome::success`, `warning`, `danger`, `info`), optional `.body(...)`, optional in-panel `.redirect("orders")` (navigates inside the panel via page id), and optional `.fill_form(map)` to populate unsaved fields on the edit form:
 
 ```rust check="ActionOutcome,success,body,redirect"
 Ok(ActionOutcome::success("Order confirmed")
     .body("The order moved to Shipping.")
     .redirect("orders"))
 ```
+
+### Populating edit form fields (`fill_form`) {#fill-form}
+
+Single-record actions on a resource (edit/view page header actions and row actions) may return `.fill_form(map)` with unsaved field values. The server strips any key that is not a declared field of the resource's form, and drops `fill_form` completely on bulk actions and list header actions. When triggered from the record's edit page header, the renderer applies the values into unsaved form state (marking the form dirty with a one-step Undo button, without saving automatically):
+
+{{snippet:product-fill-description}}
+
+Create pages do not support `fill_form`; to draft a new record, create it from a list `HeaderAction` and call `.redirect(format!("products/{}/edit", record.id))`.
 
 :::cards
 - actions/modals-and-forms | Confirmation dialogs and modal forms | Simple confirm, type-name, required reason, and typed dialog input forms.

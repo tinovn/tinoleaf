@@ -76,6 +76,8 @@ type builderItem struct {
 	TabNote        string
 	CreatedAt      time.Time
 	Metadata       *stdjson.RawMessage
+	OptionGroups   *stdjson.RawMessage
+	Position       int32
 	Tags           []builderTag `model:"belongs_to_many"`
 }
 
@@ -256,11 +258,16 @@ func TestAllKindsFixtureNodes(t *testing.T) {
 		},
 		{
 			schemaDef: "TextareaField",
-			builder:   NewTextarea(&item.Notes).DisabledWhen(WhenEq(&item.Enabled, false)).MaxLength(500).Rows(3),
+			builder: NewTextarea(&item.Notes).
+				DisabledWhen(WhenEq(&item.Enabled, false)).
+				VisibleWhen(WhenEq(&item.State, "on")).
+				MaxLength(500).
+				Rows(3),
 			name: nodeName{
 				Name:         "notes",
 				Label:        "Notes",
 				DisabledWhen: &schema.FieldCondition{Field: "enabled", Op: schema.ConditionOpEq, Value: schema.ConditionBool(false)},
+				VisibleWhen:  &schema.FieldCondition{Field: "state", Op: schema.ConditionOpEq, Value: schema.ConditionString("on")},
 			},
 		},
 		{
@@ -356,6 +363,7 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 		DeleteAction().
 		BulkDeleteAction().
 		DefaultSort(&proto.DueOn, Desc).
+		Reorderable(&proto.Position).
 		PerPage(50).
 		EmptyState("No items", "")
 
@@ -377,7 +385,7 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 	if !reflect.DeepEqual(gotTableMap["columns"], wantBuiltColumns) {
 		t.Fatalf("compiled table.columns mismatch\nwant: %#v\ngot:  %#v\njson: %s", wantBuiltColumns, gotTableMap["columns"], tableRaw)
 	}
-	for _, key := range []string{"filters", "default_sort", "per_page", "empty_state"} {
+	for _, key := range []string{"filters", "default_sort", "per_page", "empty_state", "reorderable"} {
 		if !reflect.DeepEqual(gotTableMap[key], wantTable[key]) {
 			t.Fatalf("compiled table.%s mismatch\nwant: %#v\ngot:  %#v\njson: %s", key, wantTable[key], gotTableMap[key], tableRaw)
 		}
@@ -410,7 +418,7 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 			NewSection("All fields").
 				Description("One of each.").
 				Field(NewTextInput(&proto.Title).Required().Disabled().Hint("Hint").Placeholder("Placeholder").ColumnSpanFull().Default("x").Email().MaxLength(10).Mono().Suffix("@")).
-				Field(NewTextarea(&proto.Notes).DisabledWhen(WhenEq(&proto.Enabled, false)).MaxLength(500).Rows(3)).
+				Field(NewTextarea(&proto.Notes).DisabledWhen(WhenEq(&proto.Enabled, false)).VisibleWhen(WhenEq(&proto.State, "on")).MaxLength(500).Rows(3)).
 				Field(NewSelect(&proto.State).Option("on", "On").Default("on")).
 				Field(NewSelect(&proto.OwnerID).Relationship(ownerName).Searchable()).
 				Field(NewToggle(&proto.Enabled).Default(false)).
@@ -426,7 +434,51 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 				Field(NewMultiSelectRelation("tag_ids", "tags", tagName).Label("Tags").Searchable()).
 				Field(NewCheckboxList(&proto.Channels).OptionWithDescription("web", "Web", "Online store").Option("pos", "POS").Columns(2).BulkToggleable().MinItems(1).MaxItems(2).Default("web")).
 				Field(NewRadio(&proto.Tier).OptionWithDescription("standard", "Standard", "Basic benefits").Option("vip", "VIP").Cards().Default("standard")).
-				Field(NewTagsInput(&proto.ServingOptions).Suggestions("Candle", "Gift box").MaxItems(6).MaxTagLength(32).Default("Candle")),
+				Field(NewTagsInput(&proto.ServingOptions).Suggestions("Candle", "Gift box").MaxItems(6).MaxTagLength(32).Default("Candle")).
+				Field(
+					NewRepeater(&proto.OptionGroups).
+						Hint("Up to 2 nested levels.").
+						ColumnSpanFull().
+						Default(schema.RepeaterItem{
+							"name":    schema.String("Size").FieldValue(),
+							"display": schema.String("buttons").FieldValue(),
+							"values": schema.RepeaterItems([]schema.RepeaterItem{
+								{"label": schema.String("Medium").FieldValue()},
+							}),
+						}).
+						AddLabel("Add group").
+						ItemKey("code").
+						ItemLabel("name").
+						LockField("locked").
+						Reorderable(true).
+						Collapsible(true).
+						Cloneable(true).
+						MinItems(0).
+						MaxItems(10).
+						Columns(2).
+						Field(NewInputText("name", "Group name").Required().MaxLength(80)).
+						Field(
+							NewInputSelect("display", "Display").
+								Required().
+								DisabledWhen(WhenUntypedEq("locked", true)).
+								Default("buttons").
+								Option("buttons", "Buttons").
+								Option("swatch", "Swatch"),
+						).
+						Field(
+							NewUntypedRepeater("values").
+								Label("Values").
+								VisibleWhen(WhenUntypedEq("display", "buttons")).
+								ColumnSpanFull().
+								ItemKey("code").
+								ItemLabel("label").
+								LockField("locked").
+								Reorderable(true).
+								MinItems(1).
+								MaxItems(30).
+								Field(NewInputText("label", "Label").Required().MaxLength(40)),
+						),
+				),
 		).
 		Section(
 			NewSection("Layout section").

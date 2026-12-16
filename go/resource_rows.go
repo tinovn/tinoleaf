@@ -137,6 +137,8 @@ func (c *compiledResource[M, U]) listQuery(r *web.Request, p *Panel[U], user *U,
 		if !found {
 			invalid.Add("sort", textUnknownSort.in(p.locale))
 		}
+	} else if table.reorder != nil {
+		sort, direction = *table.reorder, db.Asc
 	} else if table.sort != nil {
 		sort, direction = *table.sort, db.Asc
 		if table.sortDesc {

@@ -1,15 +1,21 @@
+use std::any::{Any, TypeId};
+use std::fmt;
+use std::future::Future;
 use std::marker::PhantomData;
+use std::sync::Arc;
 
-use laravel::model::{Column, Model};
+use laravel::model::{Column, Model, UpdateBuilder};
 
 use crate::action::{
-    ErasedBulkAction, ErasedHeaderAction, ErasedRecordAction, ErasedTableAction, TableBulkAction, TableBulkActionKind,
-    TableHeaderAction, TableRowAction, TableRowActionKind,
+    ActionContext, ErasedBulkAction, ErasedHeaderAction, ErasedRecordAction, ErasedTableAction, TableBulkAction,
+    TableBulkActionKind, TableHeaderAction, TableRowAction, TableRowActionKind,
 };
 use crate::column::{ColumnSpec, TableColumn};
 use crate::csv::{CsvExport, CsvImport, ErasedCsvExport, ErasedCsvImport};
 use crate::filter::{FilterSpec, TableFilter};
+use crate::resource::BoxFuture;
 use crate::schema::{self, BulkAction, EmptyState, RowAction, Sort, SortDirection};
+use crate::value::OrderValue;
 
 /// The list page of a resource of model `M`:
 ///
@@ -40,6 +46,8 @@ pub struct Table<M> {
     empty_state: Option<EmptyState>,
     csv_export: Option<ErasedCsvExport>,
     csv_import: Option<ErasedCsvImport>,
+    reorder: Option<ReorderSpec>,
+    before_reorder: Option<ErasedBeforeReorder>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -59,6 +67,8 @@ impl<M> Default for Table<M> {
             empty_state: None,
             csv_export: None,
             csv_import: None,
+            reorder: None,
+            before_reorder: None,
             model: PhantomData,
         }
     }
@@ -160,6 +170,31 @@ impl<M: Model> Table<M> {
         self
     }
 
+    /// Enables drag-and-drop row reordering backed by integer column `column` (`i16`, `i32`, `i64`,
+    /// `u16`, `u32`, `u64`, or `Option<...>`). When no `sort` query parameter is sent, `_rows` sorts
+    /// by `column` ascending and then by the primary key.
+    #[must_use]
+    pub fn reorderable<T: OrderValue>(mut self, column: Column<M, T>) -> Self {
+        self.reorder = Some(ReorderSpec::new(column));
+        self
+    }
+
+    /// Runs `hook` inside the reorder transaction right before updating the order column.
+    ///
+    /// Receives the [`ActionContext`] and the records in their requested new order. Return a validation
+    /// error (`422`) to reject the entire reorder without modifying any row.
+    #[must_use]
+    pub fn before_reorder<U, F, Fut>(mut self, hook: F) -> Self
+    where
+        M: Clone,
+        U: Send + Sync + 'static,
+        F: Fn(ActionContext<U>, Vec<M>) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<()>> + Send + 'static,
+    {
+        self.before_reorder = Some(ErasedBeforeReorder::new::<M, U, F, Fut>(hook));
+        self
+    }
+
     /// The table as schema v1.
     pub fn schema(&self) -> schema::Table {
         self.clone().into_spec().schema
@@ -167,6 +202,7 @@ impl<M: Model> Table<M> {
 
     pub(crate) fn into_spec(self) -> TableSpec {
         let header_schemas = self.header_actions.iter().map(|a| a.schema.clone()).collect();
+        let reorderable = self.reorder.is_some();
         let schema = schema::Table {
             columns: self.columns.iter().map(|c| c.schema.clone()).collect(),
             filters: self.filters.iter().map(|f| f.schema.clone()).collect(),
@@ -179,6 +215,7 @@ impl<M: Model> Table<M> {
             soft_deletes: false,
             csv_export: None,
             csv_import: None,
+            reorderable,
         };
         TableSpec {
             schema,
@@ -190,12 +227,108 @@ impl<M: Model> Table<M> {
             default_sort_column: self.default_sort_column,
             csv_export: self.csv_export,
             csv_import: self.csv_import,
+            reorder: self.reorder,
+            before_reorder: self.before_reorder,
         }
     }
 }
 
+/// Sets the integer order column on a record to a 1-based position and saves it via the ORM.
+pub(crate) trait OrderSetter<M>: Send + Sync {
+    fn set_position<'a>(&'a self, record: &'a mut M, position: u16) -> BoxFuture<'a, laravel::Result<()>>;
+}
+
+struct TypedOrderColumn<M, T>(Column<M, T>);
+
+impl<M: Model, T: OrderValue> OrderSetter<M> for TypedOrderColumn<M, T> {
+    fn set_position<'a>(&'a self, record: &'a mut M, position: u16) -> BoxFuture<'a, laravel::Result<()>> {
+        Box::pin(async move { UpdateBuilder::new(record).set(self.0, T::from_position(position)).await })
+    }
+}
+
+/// Type-erased reorder column specification kept inside [`TableSpec`].
+#[derive(Clone)]
+pub(crate) struct ReorderSpec {
+    pub(crate) column: &'static str,
+    setter: Arc<dyn Any + Send + Sync>,
+}
+
+impl fmt::Debug for ReorderSpec {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ReorderSpec").field("column", &self.column).finish()
+    }
+}
+
+impl ReorderSpec {
+    fn new<M: Model, T: OrderValue>(column: Column<M, T>) -> Self {
+        let setter: Arc<dyn OrderSetter<M>> = Arc::new(TypedOrderColumn(column));
+        Self {
+            column: column.name(),
+            setter: Arc::new(setter),
+        }
+    }
+
+    pub(crate) fn setter<M: 'static>(&self) -> Option<&Arc<dyn OrderSetter<M>>> {
+        self.setter.downcast_ref::<Arc<dyn OrderSetter<M>>>()
+    }
+}
+
+/// Hook run before writing new row positions inside a reorder transaction.
+pub(crate) trait BeforeReorderHook<M, U>: Send + Sync {
+    fn run<'a>(&'a self, ctx: ActionContext<U>, records: &'a [M]) -> BoxFuture<'a, laravel::Result<()>>;
+}
+
+struct TypedBeforeReorder<M, U, F>(F, PhantomData<fn(ActionContext<U>, Vec<M>)>);
+
+impl<M, U, F, Fut> BeforeReorderHook<M, U> for TypedBeforeReorder<M, U, F>
+where
+    M: Clone + Send + Sync + 'static,
+    U: Send + Sync + 'static,
+    F: Fn(ActionContext<U>, Vec<M>) -> Fut + Send + Sync + 'static,
+    Fut: Future<Output = laravel::Result<()>> + Send + 'static,
+{
+    fn run<'a>(&'a self, ctx: ActionContext<U>, records: &'a [M]) -> BoxFuture<'a, laravel::Result<()>> {
+        Box::pin((self.0)(ctx, records.to_vec()))
+    }
+}
+
+/// Type-erased `before_reorder` hook kept inside [`TableSpec`] so `Table<M>` remains generic only over `M`.
+#[derive(Clone)]
+pub(crate) struct ErasedBeforeReorder {
+    pub(crate) user_type: (TypeId, &'static str),
+    inner: Arc<dyn Any + Send + Sync>,
+}
+
+impl fmt::Debug for ErasedBeforeReorder {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ErasedBeforeReorder")
+            .field("user_type", &self.user_type.1)
+            .finish()
+    }
+}
+
+impl ErasedBeforeReorder {
+    fn new<M, U, F, Fut>(hook: F) -> Self
+    where
+        M: Clone + Send + Sync + 'static,
+        U: Send + Sync + 'static,
+        F: Fn(ActionContext<U>, Vec<M>) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<()>> + Send + 'static,
+    {
+        let erased: Arc<dyn BeforeReorderHook<M, U>> = Arc::new(TypedBeforeReorder(hook, PhantomData));
+        Self {
+            user_type: (TypeId::of::<U>(), std::any::type_name::<U>()),
+            inner: Arc::new(erased),
+        }
+    }
+
+    pub(crate) fn as_hook<M: 'static, U: 'static>(&self) -> Option<&Arc<dyn BeforeReorderHook<M, U>>> {
+        self.inner.downcast_ref::<Arc<dyn BeforeReorderHook<M, U>>>()
+    }
+}
+
 /// A table without its model type, as a panel keeps it: the schema plus what the server needs (row keys,
-/// relationships, filters, custom action handlers, CSV export/import policies).
+/// relationships, filters, custom action handlers, CSV export/import policies, reorder configuration).
 #[derive(Clone, Debug)]
 pub(crate) struct TableSpec {
     pub(crate) schema: schema::Table,
@@ -207,6 +340,8 @@ pub(crate) struct TableSpec {
     pub(crate) default_sort_column: Option<&'static str>,
     pub(crate) csv_export: Option<ErasedCsvExport>,
     pub(crate) csv_import: Option<ErasedCsvImport>,
+    pub(crate) reorder: Option<ReorderSpec>,
+    pub(crate) before_reorder: Option<ErasedBeforeReorder>,
 }
 
 #[allow(dead_code)] // Typed lookups used by the HTTP action dispatcher, row capability projection, and options endpoint.

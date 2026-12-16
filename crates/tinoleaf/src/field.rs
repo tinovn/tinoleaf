@@ -9,6 +9,7 @@ mod money;
 mod multi_select;
 mod number;
 mod radio;
+mod repeater;
 mod select;
 mod tags;
 mod textarea;
@@ -16,8 +17,8 @@ mod toggle;
 mod upload;
 
 pub use checkbox_list::CheckboxList;
-pub(crate) use condition::evaluate_condition;
 pub use condition::{IntoConditionValue, When};
+pub(crate) use condition::{evaluate_field_states, is_blank};
 pub use date::{DatePicker, DateTimePicker};
 pub use json::JsonInput;
 pub(crate) use json::{format_json_for_read, parse_json_input};
@@ -25,6 +26,7 @@ pub use money::MoneyInput;
 pub use multi_select::MultiSelect;
 pub use number::NumberInput;
 pub use radio::Radio;
+pub use repeater::Repeater;
 pub use select::Select;
 pub use tags::TagsInput;
 pub use textarea::Textarea;
@@ -60,8 +62,12 @@ pub(crate) struct FieldSpec {
     pub(crate) upload: Option<UploadSpec>,
     /// True when `disabled_when` was given a non-finite floating-point value (rejected at boot).
     pub(crate) condition_non_finite: bool,
+    /// True when `visible_when` was given a non-finite floating-point value (rejected at boot).
+    pub(crate) visible_condition_non_finite: bool,
     /// Storage representation of a `JsonInput` column (`Value` vs serialized `Text`).
     pub(crate) json_storage: Option<JsonStorage>,
+    /// Sub-field specs of a `Repeater` field (mirrors `schema::RepeaterField.fields` with server metadata).
+    pub(crate) repeater_fields: Vec<FieldSpec>,
 }
 
 /// A field of a form of model `M`, as [`Section::field`](crate::Section::field) takes it. Every field
@@ -104,7 +110,9 @@ pub(crate) struct FieldBase {
     pub(crate) required: bool,
     pub(crate) disabled: bool,
     pub(crate) disabled_when: Option<Box<FieldCondition>>,
+    pub(crate) visible_when: Option<Box<FieldCondition>>,
     pub(crate) condition_non_finite: bool,
+    pub(crate) visible_condition_non_finite: bool,
     pub(crate) hint: Option<String>,
     pub(crate) placeholder: Option<String>,
     pub(crate) span: Option<FieldSpan>,
@@ -119,7 +127,9 @@ impl FieldBase {
             required: false,
             disabled: false,
             disabled_when: None,
+            visible_when: None,
             condition_non_finite: false,
+            visible_condition_non_finite: false,
             hint: None,
             placeholder: None,
             span: None,
@@ -135,6 +145,7 @@ impl FieldBase {
                 required: self.required,
                 disabled: self.disabled,
                 disabled_when: self.disabled_when,
+                visible_when: self.visible_when,
                 hint: self.hint,
                 placeholder: self.placeholder,
                 span: self.span,
@@ -145,7 +156,9 @@ impl FieldBase {
             join: None,
             upload: None,
             condition_non_finite: self.condition_non_finite,
+            visible_condition_non_finite: self.visible_condition_non_finite,
             json_storage: None,
+            repeater_fields: Vec::new(),
         }
     }
 }
@@ -176,12 +189,21 @@ macro_rules! field_options {
                 self
             }
 
-            /// Locks this field when `condition` holds on another field of the same form.
+            /// Locks this field when `condition` holds on another field of the same scope.
             /// On save, values submitted for a locked field are ignored by the server.
             #[must_use]
             pub fn disabled_when(mut self, condition: $crate::field::When<M>) -> Self {
                 self.base.disabled_when = Some(Box::new(condition.condition));
                 self.base.condition_non_finite = condition.non_finite;
+                self
+            }
+
+            /// Shows this field only when `condition` holds on another field of the same scope.
+            /// When hidden, submitted values are ignored on save and the field counts as `null` for other conditions.
+            #[must_use]
+            pub fn visible_when(mut self, condition: $crate::field::When<M>) -> Self {
+                self.base.visible_when = Some(Box::new(condition.condition));
+                self.base.visible_condition_non_finite = condition.non_finite;
                 self
             }
 

@@ -325,6 +325,41 @@ export const vi = {
   // Trường JSON
   jsonInvalid: (line: number, column: number) => `Nội dung JSON không hợp lệ ở dòng ${line}, cột ${column}.`,
   jsonFormat: "Định dạng lại",
+  // Repeater, kéo thả sắp xếp và điền sẵn biểu mẫu (1.8)
+  formUndo: "Hoàn tác",
+  repeaterAdd: "Thêm mục",
+  repeaterItemDefault: (index: number) => `Mục ${index}`,
+  repeaterLocked: "Đã khoá",
+  repeaterMoveUpShort: "Chuyển lên",
+  repeaterMoveDownShort: "Chuyển xuống",
+  repeaterMoveUp: (label: string) => `Chuyển lên: ${label}`,
+  repeaterMoveDown: (label: string) => `Chuyển xuống: ${label}`,
+  repeaterCloneShort: "Nhân bản",
+  repeaterClone: (label: string) => `Nhân bản: ${label}`,
+  repeaterDelete: (label: string) => `Xoá: ${label}`,
+  repeaterDeleteTitle: (label: string) => `Xoá "${label}"?`,
+  repeaterDeleteText: "Mục này đang có dữ liệu. Bạn có chắc muốn xoá không?",
+  repeaterCollapse: (label: string) => `Thu gọn: ${label}`,
+  repeaterExpand: (label: string) => `Mở rộng: ${label}`,
+  repeaterMinItems: (min: string) => `Cần ít nhất ${min} mục.`,
+  repeaterMaxItems: (max: string) => `Tối đa ${max} mục.`,
+  reorderColumnLabel: "Sắp xếp",
+  reorderHandleLabel: (index: number, label: string) => `Sắp xếp mục ${index}: ${label}`,
+  reorderPickedUp: (label: string, position: number, total: number) =>
+    `Đã nhấc mục ${label} ở vị trí ${position} trên ${total}.`,
+  reorderMovedUp: (label: string, position: number, total: number) =>
+    `Đã chuyển mục ${label} lên vị trí ${position} trên ${total}.`,
+  reorderMovedDown: (label: string, position: number, total: number) =>
+    `Đã chuyển mục ${label} xuống vị trí ${position} trên ${total}.`,
+  reorderDropped: (label: string, position: number, total: number) =>
+    `Đã thả mục ${label} ở vị trí ${position} trên ${total}.`,
+  reorderCancelled: (label: string, position: number, total: number) =>
+    `Đã huỷ sắp xếp mục ${label}, trả về vị trí ${position} trên ${total}.`,
+  reorderHintClearFilters: "Bỏ tìm kiếm, bộ lọc và sắp xếp để đổi thứ tự.",
+  reorderHintPaginated: "Chỉ đổi thứ tự được khi mọi dòng nằm trên cùng một trang.",
+  reorderHintTooMany: "Danh sách có hơn 200 dòng nên không thể đổi thứ tự.",
+  reorderFailed: "Chưa đổi được thứ tự",
+  reorderForbidden: "Tài khoản của bạn không được đổi thứ tự danh sách này.",
 };
 
 export type Text = typeof vi;

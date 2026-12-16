@@ -25,10 +25,10 @@ Try the live Shop demos before installing: both the Go and Rust servers emit ide
 
 ## Install the Go module {#add-tinoleaf}
 
-The repository `https://github.com/tinovn/tinoleaf` is public under the MIT license. Fetch the Go module at tag `go/v0.2.1`:
+The repository `https://github.com/tinovn/tinoleaf` is public under the MIT license. Fetch the Go module at tag `go/v0.2.2`:
 
 ```sh
-go get github.com/tinovn/tinoleaf/go@go/v0.2.1
+go get github.com/tinovn/tinoleaf/go@go/v0.2.2
 ```
 
 The single module `github.com/tinovn/tinoleaf/go` includes the typed builders, HTTP handlers, `fold` and `sqlitefold` packages, console generators, and the prebuilt embedded React renderer (`go/dist`).

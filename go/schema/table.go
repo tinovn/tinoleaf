@@ -453,4 +453,5 @@ type Table struct {
 	SoftDeletes   bool           `json:"soft_deletes,omitzero"`
 	CSVExport     *CSVExportSpec `json:"csv_export,omitempty"`
 	CSVImport     *CSVImportSpec `json:"csv_import,omitempty"`
+	Reorderable   bool           `json:"reorderable,omitzero"`
 }

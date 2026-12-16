@@ -14,6 +14,8 @@ order: 40.86
 
 ## Dùng trên infolist (`NewJSONEntry`) {#json-entry}
 
+`NewJSONEntry` cũng là cách chuẩn để hiển thị dữ liệu của cột `NewRepeater` trên trang xem chi tiết (không có entry riêng cho Repeater):
+
 {{go-snippet:product-json-entry}}
 
 ## Kiểu trường hỗ trợ {#kieu-cot-ho-tro}
@@ -76,6 +78,7 @@ client.ActingAs(adminUser).
 ```
 
 :::cards
-- forms/fields | Các loại trường | Xem bảng đủ mười bốn hàm tạo trường và khoá trường `DisabledWhen`.
+- forms/repeater | Repeater | Soạn danh sách cấu trúc tối đa 2 tầng, hiển thị lại trên trang xem bằng `NewJSONEntry`.
+- forms/fields | Các loại trường | Xem bảng đủ mười lăm hàm tạo trường, `VisibleWhen` và `DisabledWhen`.
 - infolists | Infolist | Tổ chức trang xem chi tiết chỉ đọc với tám loại mục hiển thị.
 :::

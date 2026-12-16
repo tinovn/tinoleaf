@@ -22,4 +22,5 @@ var All = []db.Migration{
 	{Name: "2026_12_19_000002_add_staff_fields_to_users", Run: addStaffFieldsToUsers},
 	{Name: "2026_12_20_000001_add_promo_and_specs_to_products", Run: addPromoAndSpecsToProducts},
 	{Name: "2026_12_20_000002_add_note_to_orders", Run: addNoteToOrders},
+	{Name: "2026_12_21_000001_add_v18_fields_to_catalog", Run: addV18FieldsToCatalog},
 }

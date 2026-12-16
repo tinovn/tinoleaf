@@ -23,8 +23,8 @@ pub use action::{ActionConfirm, ActionConfirmKind, BulkAction, CustomAction, Row
 pub use common::{Breakpoint, Choice, ChoiceWithDescription, Color, Icon, Locale};
 pub use csv::{CsvExportSpec, CsvImportColumn, CsvImportFailed, CsvImportResult, CsvImportRowError, CsvImportSpec};
 pub use form::{
-    ConditionOp, ConditionValue, Field, FieldCondition, FieldKind, FieldSpan, Fieldset, Form, FormTab, Section,
-    SectionItem, TextInputType,
+    ConditionOp, ConditionValue, Field, FieldCondition, FieldKind, FieldSpan, Fieldset, Form, FormTab, RepeaterField,
+    RepeaterItem, Section, SectionItem, TextInputType,
 };
 pub use infolist::{Entry, EntryKind, EntrySpan, Infolist, InfolistSection};
 pub use notification::{
@@ -41,7 +41,8 @@ pub use profile::{
 pub use relation::{AttachRequest, DetachRequest, RelationCan, RelationKind, RelationManager};
 pub use response::{
     ActionRequest, ActionResult, BulkActionRequest, ErrorBody, FileItem, InfolistRecord, LoginRequest, Me,
-    Notification, NotificationStatus, Options, Record, RecordInput, Row, RowCan, Rows, Saved, ValidationError,
+    Notification, NotificationStatus, Options, Record, RecordInput, ReorderRequest, Row, RowCan, Rows, Saved,
+    ValidationError,
 };
 pub use search::{GlobalSearchConfig, GlobalSearchHit, GlobalSearchResponse};
 pub use table::{

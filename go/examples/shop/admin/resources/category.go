@@ -24,15 +24,17 @@ func Categories() *tinoleaf.Resource[models.Category, models.User] {
 		Icon:        schema.IconTag,
 		Label:       "danh mục",
 		PluralLabel: "Danh mục",
+		// docs:start category-reorderable
 		Table: func(c *models.Category) *tinoleaf.Table {
 			return tinoleaf.NewTable().
 				Column(tinoleaf.NewTextColumn(&c.Name).Label("Tên").Searchable().Sortable()).
 				Column(tinoleaf.NewTextColumn(&c.Slug).Label("Đường dẫn").Mono().Searchable()).
-				DefaultSort(&c.Name, tinoleaf.Asc).
+				Reorderable(&c.Position).
 				EditAction().
 				DeleteAction().
 				BulkDeleteAction()
 		},
+		// docs:end
 		Form: func(c *models.Category) *tinoleaf.Form {
 			return tinoleaf.NewForm().
 				Field(tinoleaf.NewTextInput(&c.Name).Label("Tên").Required()).
@@ -52,11 +54,37 @@ func Categories() *tinoleaf.Resource[models.Category, models.User] {
 		CanCreate:  policies.CategoryCreate,
 		CanUpdate:  policies.CategoryUpdate,
 		CanDelete:  policies.CategoryDelete,
-		// The category's products, shown on the category page.
+		// The category's products, shown on the category page with drag-and-drop ordering.
+		// docs:start category-products-reorder
 		Relations: []tinoleaf.RelationOf[models.Category, models.User]{
 			tinoleaf.NewHasMany[models.Category, models.Product, models.User]("products", Products(), func(p *models.Product) any { return &p.CategoryID }).
-				Title("Sản phẩm trong danh mục"),
+				Title("Sản phẩm trong danh mục").
+				Table(func(p *models.Product) *tinoleaf.Table {
+					return tinoleaf.NewTable().
+						Column(tinoleaf.NewTextColumn(&p.Name).Label("Sản phẩm").Searchable().Sortable()).
+						Column(tinoleaf.NewTextColumn(&p.SKU).Label("SKU").Mono().Searchable()).
+						Column(tinoleaf.NewMoneyColumn(&p.Price).Label("Giá").Sortable()).
+						Column(tinoleaf.NewNumberColumn(&p.Stock).Label("Tồn kho").Suffix("cái").Sortable()).
+						Column(tinoleaf.NewToggleColumn(&p.IsVisible).Label("Hiện")).
+						Reorderable(&p.Position).
+						BeforeReorder(func(_ context.Context, _ *models.User, records []*models.Product) error {
+							seenHidden := false
+							for _, p := range records {
+								if !p.IsVisible {
+									seenHidden = true
+								} else if seenHidden {
+									return &web.InputError{Fields: validation.Errors{{
+										Field:    "keys",
+										Messages: []string{"Sản phẩm đang ẩn phải đứng sau sản phẩm đang hiện."},
+									}}}
+								}
+							}
+							return nil
+						}).
+						EditAction()
+				}),
 		},
+		// docs:end
 		Create: tinoleaf.CreateWith(func(ctx context.Context, _ *models.User, in CategoryCreateInput) (*models.Category, error) {
 			c := models.Category{
 				Name: in.Name,

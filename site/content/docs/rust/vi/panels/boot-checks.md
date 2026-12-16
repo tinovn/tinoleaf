@@ -18,7 +18,7 @@ fn admin_panel_configuration_is_valid() {
 }
 ```
 
-| Hạng mục kiểm tra | Điều kiện bắt buộc ở `0.2.1` |
+| Hạng mục kiểm tra | Điều kiện bắt buộc ở `0.2.2` |
 | --- | --- |
 | Quyền `access` của panel | Bắt buộc gọi `.access(..)` (để trống sẽ dừng khởi động, không bao giờ mở mặc định) |
 | `id`, `path`, `brand_color` và `asset_prefix` | `id` đúng dạng slug; `path` có dạng `/admin` (chữ thường ASCII, số, `-`, `_`) và không nằm ở `/vendor` hoặc `/vendor/...`; `brand_color` (nếu đặt) là `#rrggbb`; `asset_prefix` (nếu đặt) bắt đầu bằng `/`, không kết thúc bằng `/` và không chứa `//`, `\`, `?`, `#`, `"` hoặc khoảng trắng |

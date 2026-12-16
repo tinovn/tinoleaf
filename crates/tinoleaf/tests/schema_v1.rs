@@ -65,6 +65,7 @@ fn check_rust_type(def: &str, name: &str, value: &Value) {
         "ChartWidgetData" => round_trip::<ChartWidgetData>(name, value),
         "LoginRequest" => round_trip::<LoginRequest>(name, value),
         "BulkActionRequest" => round_trip::<BulkActionRequest>(name, value),
+        "ReorderRequest" => round_trip::<ReorderRequest>(name, value),
         "RecordInput" => round_trip::<RecordInput>(name, value),
         "AttachRequest" => round_trip::<AttachRequest>(name, value),
         "DetachRequest" => round_trip::<DetachRequest>(name, value),
@@ -291,6 +292,34 @@ fn the_all_kinds_fixture_has_every_node_type_and_the_rust_types_know_them() {
                 .iter()
                 .any(|f| f.get("disabled_when").is_some())),
         "page.all-kinds.json must cover Field.disabled_when"
+    );
+    assert_eq!(
+        page["table"].get("reorderable"),
+        Some(&json!(true)),
+        "page.all-kinds.json must cover Table.reorderable"
+    );
+    assert!(
+        page["form"]["sections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|sec| sec["fields"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|f| f.get("visible_when").is_some())),
+        "page.all-kinds.json must cover Field.visible_when"
+    );
+    assert!(
+        page["form"]["sections"].as_array().unwrap().iter().any(|sec| {
+            sec["fields"].as_array().unwrap().iter().any(|f| {
+                f["type"] == "repeater"
+                    && f["fields"]
+                        .as_array()
+                        .is_some_and(|sub| sub.iter().any(|child| child["type"] == "repeater"))
+            })
+        }),
+        "page.all-kinds.json must cover a 2-level nested RepeaterField"
     );
     assert_eq!(
         used,
@@ -889,6 +918,7 @@ fn section_and_form_emit_expected_json_shapes() {
         required: false,
         disabled: false,
         disabled_when: None,
+        visible_when: None,
         hint: None,
         placeholder: None,
         span,
@@ -1133,6 +1163,7 @@ fn v1_4_types_round_trip_and_omit_unset_optionals() {
             soft_deletes: false,
             csv_export: None,
             csv_import: None,
+            reorderable: false,
         },
         form: None,
     };
@@ -1157,6 +1188,7 @@ fn v1_5_types_round_trip_and_omit_unset_optionals() {
         required: false,
         disabled: false,
         disabled_when: None,
+        visible_when: None,
         hint: None,
         placeholder: None,
         span: None,
@@ -1506,6 +1538,7 @@ fn v1_7_types_round_trip_and_omit_unset_optionals() {
         required: false,
         disabled: false,
         disabled_when: None,
+        visible_when: None,
         hint: None,
         placeholder: None,
         span: None,
@@ -1543,4 +1576,359 @@ fn v1_7_types_round_trip_and_omit_unset_optionals() {
     }
     assert!(errors(&validator(&root, "JsonEntry"), &json_entry_val).is_empty());
     round_trip::<Entry>("minimal_json_entry", &json_entry_val);
+}
+
+#[test]
+fn v1_8_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
+    let root = root_schema();
+
+    let leaf_label = Field {
+        name: "label".to_owned(),
+        label: "Nhãn".to_owned(),
+        required: true,
+        disabled: false,
+        disabled_when: None,
+        visible_when: None,
+        hint: None,
+        placeholder: None,
+        span: None,
+        default: None,
+        kind: FieldKind::Text {
+            input: None,
+            max_length: Some(40),
+            mono: false,
+            suffix: None,
+        },
+    };
+
+    // Minimal RepeaterField omits every optional flag/key and passes JSON Schema.
+    let minimal_repeater = Field {
+        name: "items".to_owned(),
+        label: "Danh sách".to_owned(),
+        required: false,
+        disabled: false,
+        disabled_when: None,
+        visible_when: None,
+        hint: None,
+        placeholder: None,
+        span: None,
+        default: None,
+        kind: FieldKind::Repeater(Box::new(RepeaterField {
+            fields: vec![leaf_label.clone()],
+            add_label: None,
+            item_key: None,
+            item_label: None,
+            lock_field: None,
+            reorderable: false,
+            collapsible: false,
+            cloneable: false,
+            min_items: None,
+            max_items: None,
+            columns: None,
+        })),
+    };
+    let min_rep_val = serde_json::to_value(&minimal_repeater).unwrap();
+    for omitted in [
+        "required",
+        "disabled",
+        "disabled_when",
+        "visible_when",
+        "hint",
+        "placeholder",
+        "span",
+        "default",
+        "add_label",
+        "item_key",
+        "item_label",
+        "lock_field",
+        "reorderable",
+        "collapsible",
+        "cloneable",
+        "min_items",
+        "max_items",
+        "columns",
+    ] {
+        assert!(
+            min_rep_val.get(omitted).is_none(),
+            "minimal RepeaterField should omit {omitted}"
+        );
+    }
+    assert!(errors(&validator(&root, "RepeaterField"), &min_rep_val).is_empty());
+    round_trip::<Field>("minimal_repeater", &min_rep_val);
+
+    // RepeaterField with min_items = 0, visible_when, default, and 2-level nested repeater.
+    let nested_repeater = Field {
+        name: "values".to_owned(),
+        label: "Giá trị".to_owned(),
+        required: false,
+        disabled: false,
+        disabled_when: None,
+        visible_when: Some(Box::new(FieldCondition {
+            field: "display".to_owned(),
+            op: ConditionOp::In,
+            value: None,
+            values: vec![
+                ConditionValue::String("buttons".to_owned()),
+                ConditionValue::String("dropdown".to_owned()),
+            ],
+        })),
+        hint: None,
+        placeholder: None,
+        span: Some(FieldSpan::Full),
+        default: None,
+        kind: FieldKind::Repeater(Box::new(RepeaterField {
+            fields: vec![leaf_label],
+            add_label: Some("Thêm giá trị".to_owned()),
+            item_key: Some("code".to_owned()),
+            item_label: Some("label".to_owned()),
+            lock_field: Some("locked".to_owned()),
+            reorderable: true,
+            collapsible: false,
+            cloneable: false,
+            min_items: Some(0),
+            max_items: Some(30),
+            columns: Some(2),
+        })),
+    };
+    let nested_val = serde_json::to_value(&nested_repeater).unwrap();
+    assert_eq!(nested_val["min_items"], json!(0));
+    assert!(errors(&validator(&root, "RepeaterField"), &nested_val).is_empty());
+    round_trip::<Field>("nested_repeater", &nested_val);
+
+    // Table.reorderable omitted when false, present when true.
+    let base_col = Column {
+        name: "name".to_owned(),
+        label: "Tên".to_owned(),
+        sortable: false,
+        searchable: false,
+        hide_below: None,
+        kind: ColumnKind::Text {
+            description: None,
+            mono: false,
+            copyable: false,
+            limit: None,
+        },
+    };
+    let plain_table = Table {
+        columns: vec![base_col.clone()],
+        filters: Vec::new(),
+        actions: Vec::new(),
+        bulk_actions: Vec::new(),
+        header_actions: Vec::new(),
+        default_sort: None,
+        per_page: None,
+        empty_state: None,
+        soft_deletes: false,
+        csv_export: None,
+        csv_import: None,
+        reorderable: false,
+    };
+    let plain_table_val = serde_json::to_value(&plain_table).unwrap();
+    assert!(plain_table_val.get("reorderable").is_none());
+    assert!(errors(&validator(&root, "Table"), &plain_table_val).is_empty());
+    round_trip::<Table>("plain_table", &plain_table_val);
+
+    let mut reorder_table = plain_table;
+    reorder_table.reorderable = true;
+    let reorder_table_val = serde_json::to_value(&reorder_table).unwrap();
+    assert_eq!(reorder_table_val["reorderable"], json!(true));
+    assert!(errors(&validator(&root, "Table"), &reorder_table_val).is_empty());
+    round_trip::<Table>("reorderable_table", &reorder_table_val);
+
+    // ReorderRequest round-trip.
+    let reorder_req = ReorderRequest {
+        keys: vec!["12".to_owned(), "7".to_owned(), "19".to_owned()],
+    };
+    let reorder_req_val = serde_json::to_value(&reorder_req).unwrap();
+    assert!(errors(&validator(&root, "ReorderRequest"), &reorder_req_val).is_empty());
+    round_trip::<ReorderRequest>("reorder_request", &reorder_req_val);
+
+    // ActionResult omits empty fill_form and round-trips populated fill_form byte-for-byte.
+    let empty_action_res = ActionResult {
+        notification: Notification {
+            status: NotificationStatus::Success,
+            title: "Đã lưu".to_owned(),
+            body: None,
+        },
+        redirect: None,
+        fill_form: serde_json::Map::new(),
+    };
+    let empty_action_val = serde_json::to_value(&empty_action_res).unwrap();
+    assert!(empty_action_val.get("fill_form").is_none());
+    assert!(errors(&validator(&root, "ActionResult"), &empty_action_val).is_empty());
+    round_trip::<ActionResult>("empty_fill_form_action_result", &empty_action_val);
+
+    let raw_fill_action = r#"{"notification":{"status":"success","title":"Đã điền"},"fill_form":{"big_id":9007199254740993,"option_groups":[{"code":"size","locked":true,"name":"Kích cỡ","values":[{"code":"20cm","label":"20 cm","locked":true}]},{"name":"Mới","values":[]}]}}"#;
+    let fill_action_val: Value = serde_json::from_str(raw_fill_action).unwrap();
+    assert!(errors(&validator(&root, "ActionResult"), &fill_action_val).is_empty());
+    let parsed_fill: ActionResult = serde_json::from_str(raw_fill_action).unwrap();
+    assert_eq!(serde_json::to_value(&parsed_fill).unwrap(), fill_action_val);
+
+    // Record and RecordInput with 2-level repeater values, empty arrays, and exact large integers round-trip.
+    let raw_record = r#"{"key":"1","data":{"big":9007199254740993,"empty_list":[],"option_groups":[{"code":"size","locked":true,"name":"Kích cỡ","tags":["moi"],"values":[{"code":"s","label":"Nhỏ","locked":true,"price":15000}]},{"name":"Trống","values":[]}],"ratio":2.5,"note":null},"can":{"update":true,"delete":false}}"#;
+    let record_val: Value = serde_json::from_str(raw_record).unwrap();
+    assert!(errors(&validator(&root, "Record"), &record_val).is_empty());
+    round_trip::<Record>("record_with_2_level_repeater", &record_val);
+    let record_input_val = record_val["data"].clone();
+    assert!(errors(&validator(&root, "RecordInput"), &record_input_val).is_empty());
+    round_trip::<RecordInput>("record_input_with_2_level_repeater", &record_input_val);
+
+    // FieldValue accepts empty array, string array, and repeater item array, and rejects bare objects/mixed arrays.
+    let fv_validator = validator(&root, "FieldValue");
+    for valid in [
+        json!(null),
+        json!("x"),
+        json!(42),
+        json!(true),
+        json!([]),
+        json!(["a", "b"]),
+        json!([{"label": "S", "tags": ["a"], "values": []}]),
+    ] {
+        assert!(errors(&fv_validator, &valid).is_empty(), "FieldValue rejected {valid}");
+    }
+    for invalid in [
+        json!({"a": 1}),
+        json!([1, 2]),
+        json!([null]),
+        json!(["a", {"label": "S"}]),
+        json!([{"nested": {"bad": true}}]),
+        json!([{"bad": [1, 2]}]),
+    ] {
+        assert!(
+            !errors(&fv_validator, &invalid).is_empty(),
+            "FieldValue accepted {invalid}"
+        );
+    }
+
+    // Required JSON Schema rejection cases for v1.8.
+    let one_sub = json!([{"type": "text", "name": "label", "label": "Nhãn"}]);
+    let thirty_one_subs: Vec<Value> = (1..=31)
+        .map(|i| json!({"type": "text", "name": format!("f_{i}"), "label": format!("F {i}")}))
+        .collect();
+    let keys_201: Vec<String> = (1..=201).map(|i| i.to_string()).collect();
+
+    let reject_cases: &[(&str, Value, &str)] = &[
+        (
+            "RepeaterField",
+            json!({"type": "repeater", "name": "items", "label": "Mục"}),
+            "repeater missing fields",
+        ),
+        (
+            "RepeaterField",
+            json!({"type": "repeater", "name": "items", "label": "Mục", "fields": []}),
+            "repeater empty fields",
+        ),
+        (
+            "RepeaterField",
+            json!({"type": "repeater", "name": "items", "label": "Mục", "fields": thirty_one_subs}),
+            "repeater >30 fields",
+        ),
+        (
+            "RepeaterField",
+            json!({"type": "repeater", "name": "items", "label": "Mục", "fields": one_sub, "max_items": 0}),
+            "repeater max_items 0",
+        ),
+        (
+            "RepeaterField",
+            json!({"type": "repeater", "name": "items", "label": "Mục", "fields": one_sub, "max_items": 201}),
+            "repeater max_items 201",
+        ),
+        (
+            "RepeaterField",
+            json!({"type": "repeater", "name": "items", "label": "Mục", "fields": one_sub, "min_items": -1}),
+            "repeater min_items -1",
+        ),
+        (
+            "RepeaterField",
+            json!({"type": "repeater", "name": "items", "label": "Mục", "fields": one_sub, "min_items": 201}),
+            "repeater min_items 201",
+        ),
+        (
+            "RepeaterField",
+            json!({"type": "repeater", "name": "items", "label": "Mục", "fields": one_sub, "columns": 0}),
+            "repeater columns 0",
+        ),
+        (
+            "RepeaterField",
+            json!({"type": "repeater", "name": "items", "label": "Mục", "fields": one_sub, "columns": 5}),
+            "repeater columns 5",
+        ),
+        (
+            "RepeaterField",
+            json!({"type": "repeater", "name": "items", "label": "Mục", "fields": one_sub, "reorderable": false}),
+            "repeater reorderable false",
+        ),
+        (
+            "RepeaterField",
+            json!({"type": "repeater", "name": "items", "label": "Mục", "fields": one_sub, "collapsible": false}),
+            "repeater collapsible false",
+        ),
+        (
+            "RepeaterField",
+            json!({"type": "repeater", "name": "items", "label": "Mục", "fields": one_sub, "cloneable": false}),
+            "repeater cloneable false",
+        ),
+        (
+            "RepeaterField",
+            json!({"type": "repeater", "name": "items", "label": "Mục", "fields": one_sub, "placeholder": "Không được có"}),
+            "repeater with placeholder",
+        ),
+        (
+            "Table",
+            json!({"columns": [{"type": "text", "name": "name", "label": "Tên"}], "reorderable": false}),
+            "table reorderable false",
+        ),
+        (
+            "TextField",
+            json!({"type": "text", "name": "note", "label": "Ghi chú", "visible_when": {"field": "status", "value": "archived"}}),
+            "visible_when missing op on TextField",
+        ),
+        (
+            "RepeaterField",
+            json!({"type": "repeater", "name": "items", "label": "Mục", "fields": one_sub, "visible_when": {"field": "status"}}),
+            "visible_when missing op on RepeaterField",
+        ),
+        ("ReorderRequest", json!({"keys": []}), "empty ReorderRequest"),
+        (
+            "ReorderRequest",
+            json!({"keys": ["1", "2", "1"]}),
+            "duplicate keys in ReorderRequest",
+        ),
+        (
+            "ReorderRequest",
+            json!({"keys": keys_201}),
+            "201 keys in ReorderRequest",
+        ),
+        (
+            "ActionResult",
+            json!({"notification": {"status": "success", "title": "OK"}, "fill_form": []}),
+            "fill_form array",
+        ),
+        (
+            "ActionResult",
+            json!({"notification": {"status": "success", "title": "OK"}, "fill_form": "text"}),
+            "fill_form string",
+        ),
+        (
+            "ActionResult",
+            json!({"notification": {"status": "success", "title": "OK"}, "fill_form": null}),
+            "fill_form null",
+        ),
+        (
+            "ActionResult",
+            json!({"notification": {"status": "success", "title": "OK"}, "fill_form": {"1bad": "x"}}),
+            "fill_form invalid FieldName key",
+        ),
+        (
+            "ActionResult",
+            json!({"notification": {"status": "success", "title": "OK"}, "fill_form": {"specs": {"nested": 1}}}),
+            "fill_form invalid FieldValue",
+        ),
+    ];
+    for (def, body, why) in reject_cases {
+        assert!(
+            !errors(&validator(&root, def), body).is_empty(),
+            "expected $defs/{def} to reject {why}: {body}"
+        );
+    }
 }
