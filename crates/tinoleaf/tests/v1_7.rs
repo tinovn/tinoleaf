@@ -440,6 +440,12 @@ fn panel_vi() -> Panel<User> {
                 .query(|q, _user| q.filter(V17Item::status.eq("paused"))),
         )
         .widget(
+            TableWidget::<V17ItemResource>::latest("or-items", 10)
+                .title("Tạm dừng hoặc ngừng bán")
+                .column(TextColumn::make(V17Item::name).label("Tên"))
+                .query(|q, _user| q.filter(V17Item::status.eq("paused") | V17Item::status.eq("archived"))),
+        )
+        .widget(
             TableWidget::<V17ItemResource>::latest("broken-query", 5)
                 .title("Widget lỗi")
                 .column(TextColumn::make(V17Item::name).label("Tên"))
@@ -943,9 +949,17 @@ async fn table_widget_query_narrows_after_resource_query_and_isolates_errors(app
 
     seed_item("Active Staff", "active", None, false, None, Some(&staff)).await;
     seed_item("Paused Staff", "paused", None, false, None, Some(&staff)).await;
+    seed_item("Archived Staff", "archived", None, false, None, Some(&staff)).await;
     seed_item("Paused Other", "paused", None, false, None, Some(&other_staff)).await;
+    seed_item("Archived Other", "archived", None, false, None, Some(&other_staff)).await;
     let mut trashed = seed_item("Paused Trashed", "paused", None, false, None, Some(&staff)).await;
     update!(trashed {
+        deleted_at: Some(Timestamp::now()),
+    })
+    .await
+    .unwrap();
+    let mut archived_trashed = seed_item("Archived Trashed", "archived", None, false, None, Some(&staff)).await;
+    update!(archived_trashed {
         deleted_at: Some(Timestamp::now()),
     })
     .await
@@ -962,6 +976,32 @@ async fn table_widget_query_narrows_after_resource_query_and_isolates_errors(app
         .map(|row| row["name"].as_str().unwrap())
         .collect();
     assert_eq!(names, vec!["Paused Staff"]);
+
+    // OR condition (`|`) inside TableWidget::query stays scoped under R::query(user) and soft-delete live filter.
+    let or_res = get(&app, &staff, "/v17/_widgets/or-items").await;
+    or_res.assert_ok();
+    let or_data: Value = or_res.json();
+    let or_names: Vec<&str> = or_data["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(or_names.len(), 2);
+    assert!(or_names.contains(&"Paused Staff"));
+    assert!(or_names.contains(&"Archived Staff"));
+    for forbidden in [
+        "Active Staff",
+        "Paused Other",
+        "Archived Other",
+        "Paused Trashed",
+        "Archived Trashed",
+    ] {
+        assert!(
+            !or_names.contains(&forbidden),
+            "or-items leaked {forbidden}: {or_names:?}"
+        );
+    }
 
     // Admin sees both non-trashed paused rows (still excludes active & trashed).
     let admin_res = get(&app, &admin, "/v17/_widgets/paused-items").await;

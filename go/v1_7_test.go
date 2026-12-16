@@ -643,6 +643,11 @@ func TestV17TableWidgetQueryNarrowingAndIsolatedError(t *testing.T) {
 		Query(func(q *model.Builder[V17Item], _ *User) *model.Builder[V17Item] {
 			return q.Where("status", "=", "new")
 		})
+	orWidget := tinoleaf.NewTableWidget("or-scope", res, 10, cols).
+		Title("Hoặc trạng thái").
+		Query(func(q *model.Builder[V17Item], _ *User) *model.Builder[V17Item] {
+			return q.Where("status", "=", "new").OrWhere("status", "=", "done")
+		})
 	brokenSQLWidget := tinoleaf.NewTableWidget("loi-sql", res, 5, cols).
 		Title("Lỗi SQL").
 		Query(func(q *model.Builder[V17Item], _ *User) *model.Builder[V17Item] {
@@ -654,7 +659,7 @@ func TestV17TableWidgetQueryNarrowingAndIsolatedError(t *testing.T) {
 			return nil
 		})
 
-	panel := adminPanel().Resource(res).Widget(pendingWidget).Widget(brokenSQLWidget).Widget(nilQueryWidget)
+	panel := adminPanel().Resource(res).Widget(pendingWidget).Widget(orWidget).Widget(brokenSQLWidget).Widget(nilQueryWidget)
 	c, a, _ := v17Client(t, panel)
 
 	now := time.Now().UTC()
@@ -662,7 +667,9 @@ func TestV17TableWidgetQueryNarrowingAndIsolatedError(t *testing.T) {
 		{Title: "Khớp mới", Status: "new"},
 		{Title: "Đã xong", Status: "done"},
 		{Title: "Ngoài phạm vi", Status: "new"},                    // excluded by Resource.Query(user)
+		{Title: "Ngoài phạm vi", Status: "done"},                   // must not leak through OrWhere
 		{Title: "Trong thùng rác", Status: "new", DeletedAt: &now}, // excluded by soft delete
+		{Title: "Thùng rác xong", Status: "done", DeletedAt: &now}, // must not leak through OrWhere
 	} {
 		it := item
 		if err := model.Create(c.Context(), &it); err != nil {
@@ -675,9 +682,23 @@ func TestV17TableWidgetQueryNarrowingAndIsolatedError(t *testing.T) {
 	if !strings.Contains(resOK.Body, "Khớp mới") {
 		t.Fatalf("missing matching row: %s", resOK.Body)
 	}
-	for _, forbidden := range []string{"Đã xong", "Ngoài phạm vi", "Trong thùng rác"} {
+	for _, forbidden := range []string{"Đã xong", "Ngoài phạm vi", "Trong thùng rác", "Thùng rác xong"} {
 		if strings.Contains(resOK.Body, forbidden) {
 			t.Fatalf("widget leaked %q: %s", forbidden, resOK.Body)
+		}
+	}
+
+	// OrWhere inside Query stays parenthesized under Resource.Query(user) and soft-delete live filter.
+	resOr := a.Get("/admin/_widgets/or-scope").AssertOK()
+	assertSchema(t, "TableWidgetData", resOr.Body)
+	for _, expected := range []string{"Khớp mới", "Đã xong"} {
+		if !strings.Contains(resOr.Body, expected) {
+			t.Fatalf("or-scope missing %q: %s", expected, resOr.Body)
+		}
+	}
+	for _, forbidden := range []string{"Ngoài phạm vi", "Trong thùng rác", "Thùng rác xong"} {
+		if strings.Contains(resOr.Body, forbidden) {
+			t.Fatalf("or-scope leaked %q via OrWhere: %s", forbidden, resOr.Body)
 		}
 	}
 

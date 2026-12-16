@@ -129,8 +129,16 @@ func (w *TableWidget[M, U]) load(ctx WidgetContext[U], p *Panel[U]) (any, error)
 	key := w.runtime.m.model
 	q := w.runtime.query(ctx, ctx.User, scopeLive)
 	if w.narrow != nil {
-		q = w.narrow(q, ctx.User)
-		if q == nil {
+		var nilNarrow bool
+		q = q.WhereGroup(func(g *model.Builder[M]) *model.Builder[M] {
+			next := w.narrow(g, ctx.User)
+			if next == nil {
+				nilNarrow = true
+				return g
+			}
+			return next
+		})
+		if nilNarrow {
 			return nil, fmt.Errorf("widget `%s`: Query returned nil builder", w.b.id)
 		}
 	}
