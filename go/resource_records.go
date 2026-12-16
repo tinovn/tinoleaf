@@ -524,11 +524,14 @@ func rewriteJSONRequest(r *web.Request, body map[string]jsontext.Value) (*web.Re
 	if err != nil {
 		return nil, err
 	}
+	// Clone with r.Context() and re-attach r.Context() after web.NewRequest so the rewritten
+	// request keeps go.laravel.com's application scope (DB/storage/auth) instead of the empty
+	// kernelScope that web.NewRequest attaches by default.
 	hr := r.Request.Clone(r.Context())
 	hr.Body = io.NopCloser(bytes.NewReader(raw))
 	hr.ContentLength = int64(len(raw))
 	hr.Header.Set("Content-Type", "application/json")
-	nr := web.NewRequest(hr)
+	nr := web.NewRequest(hr).WithContext(r.Context())
 	nr.SetRoute(r.Route())
 	if r.HasSession() {
 		nr.SetSession(r.Session())

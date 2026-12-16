@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/schema"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
 
 	tinoleaf "github.com/tinovn/tinoleaf/go"
 	tinoschema "github.com/tinovn/tinoleaf/go/schema"
@@ -1127,5 +1128,116 @@ func TestV17BootChecks(t *testing.T) {
 	}
 	if err := panelError(t, adminPanel().Resource(validRes)); err != nil {
 		t.Fatalf("valid cross-tab disabled_when failed boot check: %v", err)
+	}
+}
+
+type v17UniqueCreateInput struct {
+	Title     string  `json:"title"`
+	OnSale    bool    `json:"on_sale"`
+	SalePrice *int64  `json:"sale_price"`
+	Specs     *string `json:"specs"`
+}
+
+func (f *v17UniqueCreateInput) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Title, rule.Required, model.Unique[V17Item]()),
+		rule.Field(&f.SalePrice, rule.Min(0)),
+	)
+}
+
+type v17UniqueUpdateInput struct {
+	Title     validation.Sometimes[string]  `json:"title"`
+	OnSale    validation.Sometimes[bool]    `json:"on_sale"`
+	SalePrice validation.Sometimes[*int64]  `json:"sale_price"`
+	Specs     validation.Sometimes[*string] `json:"specs"`
+}
+
+func (f *v17UniqueUpdateInput) Rules(r *web.Request) (validation.Rules, error) {
+	return validation.For(f,
+		rule.Field(&f.Title, rule.Required, model.Unique[V17Item]().Ignore(r.PathValue("key"))),
+		rule.Field(&f.SalePrice, rule.Min(0)),
+	), nil
+}
+
+func TestV17RewriteJSONRequestPreservesAppScope(t *testing.T) {
+	res := v17Resource(false, true)
+	res.Create = tinoleaf.CreateWith(func(ctx context.Context, _ *User, in v17UniqueCreateInput) (*V17Item, error) {
+		item := V17Item{
+			Title:     in.Title,
+			OnSale:    in.OnSale,
+			SalePrice: in.SalePrice,
+			Status:    "new",
+			Specs:     toJSONPtr(in.Specs),
+		}
+		if err := model.Create(ctx, &item); err != nil {
+			return nil, err
+		}
+		return &item, nil
+	})
+	res.Update = tinoleaf.UpdateWith(func(ctx context.Context, _ *User, item *V17Item, in v17UniqueUpdateInput) error {
+		if in.Title.Present {
+			item.Title = in.Title.Value
+		}
+		if in.OnSale.Present {
+			item.OnSale = in.OnSale.Value
+		}
+		if in.SalePrice.Present {
+			item.SalePrice = in.SalePrice.Value
+		}
+		if in.Specs.Present {
+			item.Specs = toJSONPtr(in.Specs.Value)
+		}
+		return model.Save(ctx, item)
+	})
+	_, as, _ := v17Client(t, adminPanel().Resource(res))
+
+	// Create triggers rewriteJSONRequest (locked sale_price stripped + JSON specs compacted)
+	// while running DB-backed model.Unique validation.
+	created := as.PostJSON("/admin/_records/v17-items", map[string]any{
+		"title":      "Bánh độc bản",
+		"on_sale":    false,
+		"sale_price": 12000,
+		"specs":      "{\n  \"size\": \"M\"\n}",
+	}).AssertStatus(201)
+	var saved tinoschema.Saved
+	if err := jsonUnmarshal(created.Body, &saved); err != nil {
+		t.Fatal(err)
+	}
+	id := saved.Key
+
+	// Duplicate title triggers model.Unique 422 even after rewriteJSONRequest.
+	dup := as.PostJSON("/admin/_records/v17-items", map[string]any{
+		"title":      "Bánh độc bản",
+		"on_sale":    false,
+		"sale_price": 9000,
+		"specs":      `{"size":"L"}`,
+	}).AssertStatus(422)
+	var dupBody map[string]any
+	if err := jsonUnmarshal(dup.Body, &dupBody); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := dupBody["errors"].(map[string]any)["title"]; !ok {
+		t.Fatalf("expected unique 422 on title, got %#v", dupBody)
+	}
+
+	// Update keeps its own title via r.PathValue("key") Ignore while rewriting JSON + ignoring locked sale_price.
+	as.PatchJSON("/admin/_records/v17-items/"+id, map[string]any{
+		"title":      "Bánh độc bản",
+		"on_sale":    false,
+		"sale_price": 5000,
+		"specs":      `{ "size": "XL" }`,
+	}).AssertOK()
+
+	got := as.Get("/admin/_records/v17-items/" + id).AssertOK()
+	var rec map[string]any
+	if err := jsonUnmarshal(got.Body, &rec); err != nil {
+		t.Fatal(err)
+	}
+	data := rec["data"].(map[string]any)
+	if data["sale_price"] != nil {
+		t.Fatalf("locked sale_price should stay nil, got %#v", data["sale_price"])
+	}
+	if data["specs"] != "{\n  \"size\": \"XL\"\n}" {
+		t.Fatalf("unexpected specs: %#v", data["specs"])
 	}
 }
