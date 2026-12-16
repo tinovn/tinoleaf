@@ -21,68 +21,104 @@ type ConditionScalar interface {
 		~float32 | ~float64
 }
 
-// Condition describes when a form field is locked by another field of the same form:
+// Condition describes when a form field is locked (DisabledWhen) or shown (VisibleWhen) based on
+// another field in the same scope:
 //
 //	tinoleaf.NewMoneyInput(&p.SalePrice).
 //		DisabledWhen(tinoleaf.WhenEq(&p.OnSale, false))
 //
-// Presence in the same form, absence of chaining, value type compatibility, and static option membership
-// are checked when the panel boots.
+//	tinoleaf.NewTextarea(&p.HiddenReason).
+//		VisibleWhen(tinoleaf.WhenEq(&p.IsVisible, false))
+//
+// Presence in the same scope, absence of disabled_when chaining or visible_when cycles, value type
+// compatibility, and static option membership are checked when the panel boots.
 type Condition struct {
 	ref       fieldRef
+	name      string // non-empty for WhenUntyped*
 	op        schema.ConditionOp
 	value     schema.ConditionValue
 	values    []schema.ConditionValue
 	nonFinite bool
 }
 
-// WhenEq locks a field when the target model field's JSON value equals value.
+// WhenEq matches when the target model field's JSON value equals value.
 // It panics when field is nil.
 func WhenEq[T any, V ConditionScalar](field *T, value V) Condition {
-	return singleCondition(refOf(field), schema.ConditionOpEq, value)
+	return singleCondition(refOf(field), "", schema.ConditionOpEq, value)
 }
 
-// WhenNeq locks a field when the target model field's JSON value does not equal value (including blank/null).
+// WhenNeq matches when the target model field's JSON value does not equal value (including blank/null).
 // It panics when field is nil.
 func WhenNeq[T any, V ConditionScalar](field *T, value V) Condition {
-	return singleCondition(refOf(field), schema.ConditionOpNeq, value)
+	return singleCondition(refOf(field), "", schema.ConditionOpNeq, value)
 }
 
-// WhenIn locks a field when the target model field's JSON value equals any item in values (1 to 50 items).
+// WhenIn matches when the target model field's JSON value equals any item in values (1 to 50 items).
 // It panics when field is nil.
 func WhenIn[T any, V ConditionScalar](field *T, values ...V) Condition {
-	return manyCondition(refOf(field), schema.ConditionOpIn, values)
+	return manyCondition(refOf(field), "", schema.ConditionOpIn, values)
 }
 
-// WhenNotIn locks a field when the target model field's JSON value equals none of values (1 to 50 items; true when blank/null).
+// WhenNotIn matches when the target model field's JSON value equals none of values (1 to 50 items; true when blank/null).
 // It panics when field is nil.
 func WhenNotIn[T any, V ConditionScalar](field *T, values ...V) Condition {
-	return manyCondition(refOf(field), schema.ConditionOpNotIn, values)
+	return manyCondition(refOf(field), "", schema.ConditionOpNotIn, values)
 }
 
-// WhenFilled locks a field when the target model field is non-null, a non-empty string, or a non-empty array.
+// WhenFilled matches when the target model field is non-null, a non-empty string, or a non-empty array.
 // It panics when field is nil.
 func WhenFilled[T any](field *T) Condition {
 	return Condition{ref: refOf(field), op: schema.ConditionOpFilled}
 }
 
-// WhenBlank locks a field when the target model field is null, an empty/whitespace string, or an empty array.
+// WhenBlank matches when the target model field is null, an empty/whitespace string, or an empty array.
 // It panics when field is nil.
 func WhenBlank[T any](field *T) Condition {
 	return Condition{ref: refOf(field), op: schema.ConditionOpBlank}
 }
 
-func singleCondition[V ConditionScalar](ref fieldRef, op schema.ConditionOp, value V) Condition {
+// WhenUntypedEq matches when the named field's JSON value equals value (for repeater sub-fields and action dialogs).
+func WhenUntypedEq[V ConditionScalar](name string, value V) Condition {
+	return singleCondition(fieldRef{}, name, schema.ConditionOpEq, value)
+}
+
+// WhenUntypedNeq matches when the named field's JSON value does not equal value (including blank/null).
+func WhenUntypedNeq[V ConditionScalar](name string, value V) Condition {
+	return singleCondition(fieldRef{}, name, schema.ConditionOpNeq, value)
+}
+
+// WhenUntypedIn matches when the named field's JSON value equals any item in values (1 to 50 items).
+func WhenUntypedIn[V ConditionScalar](name string, values ...V) Condition {
+	return manyCondition(fieldRef{}, name, schema.ConditionOpIn, values)
+}
+
+// WhenUntypedNotIn matches when the named field's JSON value equals none of values (1 to 50 items; true when blank/null).
+func WhenUntypedNotIn[V ConditionScalar](name string, values ...V) Condition {
+	return manyCondition(fieldRef{}, name, schema.ConditionOpNotIn, values)
+}
+
+// WhenUntypedFilled matches when the named field is non-null, a non-empty string, or a non-empty array.
+func WhenUntypedFilled(name string) Condition {
+	return Condition{name: name, op: schema.ConditionOpFilled}
+}
+
+// WhenUntypedBlank matches when the named field is null, an empty/whitespace string, or an empty array.
+func WhenUntypedBlank(name string) Condition {
+	return Condition{name: name, op: schema.ConditionOpBlank}
+}
+
+func singleCondition[V ConditionScalar](ref fieldRef, name string, op schema.ConditionOp, value V) Condition {
 	cv, ok := toConditionValue(value)
 	return Condition{
 		ref:       ref,
+		name:      name,
 		op:        op,
 		value:     cv,
 		nonFinite: !ok,
 	}
 }
 
-func manyCondition[V ConditionScalar](ref fieldRef, op schema.ConditionOp, values []V) Condition {
+func manyCondition[V ConditionScalar](ref fieldRef, name string, op schema.ConditionOp, values []V) Condition {
 	out := make([]schema.ConditionValue, 0, len(values))
 	nonFinite := false
 	for _, item := range values {
@@ -95,10 +131,41 @@ func manyCondition[V ConditionScalar](ref fieldRef, op schema.ConditionOp, value
 	}
 	return Condition{
 		ref:       ref,
+		name:      name,
 		op:        op,
 		values:    out,
 		nonFinite: nonFinite,
 	}
+}
+
+func resolveCondition(cond *Condition, r resolver, allowTyped bool) (*schema.FieldCondition, bool, error) {
+	if cond == nil {
+		return nil, false, nil
+	}
+	var targetName string
+	if cond.ref.valid() {
+		if !allowTyped || !r.proto.IsValid() {
+			return nil, false, fmt.Errorf("%s: condition uses a typed model field pointer where only untyped conditions (`WhenUntypedEq`, `WhenUntypedIn`, `WhenUntypedFilled`, …) are supported.", r.where)
+		}
+		targetCol, err := r.field(cond.ref)
+		if err != nil {
+			return nil, false, err
+		}
+		targetName = targetCol.Name
+	} else {
+		targetName = cond.name
+	}
+	var values []schema.ConditionValue
+	if len(cond.values) > 0 {
+		values = make([]schema.ConditionValue, len(cond.values))
+		copy(values, cond.values)
+	}
+	return &schema.FieldCondition{
+		Field:  targetName,
+		Op:     cond.op,
+		Value:  cond.value,
+		Values: values,
+	}, cond.nonFinite, nil
 }
 
 func toConditionValue[V ConditionScalar](v V) (schema.ConditionValue, bool) {
@@ -142,6 +209,40 @@ func toConditionValue[V ConditionScalar](v V) (schema.ConditionValue, bool) {
 		}
 		return schema.ConditionFloat(f), true
 	}
+}
+
+// evalVisibility evaluates every field's visible_when in dependency order (boot checks guarantee
+// there are no cycles). Hidden fields are marked true in the returned map and their value in state
+// becomes JSON null before dependent conditions read them.
+func evalVisibility(fields []compiledField, state map[string]jsontext.Value) map[string]bool {
+	byName := make(map[string]*compiledField, len(fields))
+	for i := range fields {
+		byName[fields[i].name] = &fields[i]
+	}
+	hidden := make(map[string]bool, len(fields))
+	done := make(map[string]bool, len(fields))
+	var visit func(name string)
+	visit = func(name string) {
+		if done[name] {
+			return
+		}
+		done[name] = true
+		f, ok := byName[name]
+		if !ok || f.visibleWhen == nil {
+			return
+		}
+		if _, depInScope := byName[f.visibleWhen.Field]; depInScope {
+			visit(f.visibleWhen.Field)
+		}
+		if !evaluateCondition(f.visibleWhen, state) {
+			hidden[name] = true
+			state[name] = jsontext.Value("null")
+		}
+	}
+	for i := range fields {
+		visit(fields[i].name)
+	}
+	return hidden
 }
 
 // evaluateCondition evaluates cond against the merged form state (schema/v1/http-contract.md §4).
@@ -275,6 +376,15 @@ func fieldDefaultJSON(node schema.Field) (jsontext.Value, bool) {
 		return fieldValueDefaultJSON(f.Default)
 	case schema.FileUploadField:
 		return fieldValueDefaultJSON(f.Default)
+	case schema.RepeaterField:
+		if len(f.Default) == 0 {
+			return nil, false
+		}
+		b, err := json.Marshal(f.Default)
+		if err != nil {
+			return nil, false
+		}
+		return jsontext.Value(b), true
 	default:
 		return nil, false
 	}
@@ -384,6 +494,8 @@ func fieldKindName(node schema.Field) string {
 		return "file_upload"
 	case schema.JSONField:
 		return "json"
+	case schema.RepeaterField:
+		return "repeater"
 	default:
 		return "unknown"
 	}
@@ -402,71 +514,126 @@ func singleValueTargetType(node schema.Field) expectedCondType {
 	}
 }
 
-func checkDisabledWhen(slug string, fields []compiledField) error {
+func checkScopeConditions(where string, fields []compiledField, extraTargets map[string]expectedCondType) error {
 	byName := make(map[string]*compiledField, len(fields))
 	for i := range fields {
 		byName[fields[i].name] = &fields[i]
 	}
-	for i := range fields {
-		f := &fields[i]
-		cond := f.disabledWhen
-		if cond == nil {
-			continue
-		}
+	checkOne := func(f *compiledField, cond *schema.FieldCondition, nonFinite bool, kindLabel string, isDisabled bool) error {
 		name := f.name
-		if f.upload != nil {
-			return fmt.Errorf("`%s` form: field `%s` is a `FileUpload`, which does not support `DisabledWhen` yet; remove `.DisabledWhen(..)`.", slug, name)
+		if isDisabled {
+			if f.upload != nil {
+				return fmt.Errorf("%s: field `%s` is a `FileUpload`, which does not support `DisabledWhen` yet; remove `.DisabledWhen(..)`.", where, name)
+			}
+			if f.manyToMany != "" {
+				return fmt.Errorf("%s: field `%s` is a `belongs_to_many` `MultiSelect`, which does not support `DisabledWhen` yet; remove `.DisabledWhen(..)`.", where, name)
+			}
 		}
-		if f.manyToMany != "" {
-			return fmt.Errorf("`%s` form: field `%s` is a `belongs_to_many` `MultiSelect`, which does not support `DisabledWhen` yet; remove `.DisabledWhen(..)`.", slug, name)
-		}
-		if f.conditionNonFinite {
-			return fmt.Errorf("`%s` form: field `%s` `DisabledWhen` contains a non-finite number; pass a finite integer or float.", slug, name)
+		if nonFinite {
+			return fmt.Errorf("%s: field `%s` `%s` contains a non-finite number; pass a finite integer or float.", where, name, kindLabel)
 		}
 		if cond.Field == name {
-			return fmt.Errorf("`%s` form: field `%s` `DisabledWhen` cannot target itself; point it at another field in the form.", slug, name)
+			return fmt.Errorf("%s: field `%s` `%s` cannot target itself; point it at another field in the same scope.", where, name, kindLabel)
 		}
-		target, ok := byName[cond.Field]
-		if !ok {
-			return fmt.Errorf("`%s` form: field `%s` `DisabledWhen` targets `%s`, which is not a field in this form. Add `%s` to the form or fix the target column.", slug, name, cond.Field, cond.Field)
+		target, inFields := byName[cond.Field]
+		extraType, inExtra := extraTargets[cond.Field]
+		if !inFields && !inExtra {
+			return fmt.Errorf("%s: field `%s` `%s` targets `%s`, which is not a field in this form. Add `%s` to the form or fix the target column.", where, name, kindLabel, cond.Field, cond.Field)
 		}
-		if target.disabledWhen != nil {
-			return fmt.Errorf("`%s` form: field `%s` `DisabledWhen` targets `%s`, which also has `DisabledWhen`; chaining is not supported. Point both fields at an independent field.", slug, name, cond.Field)
+		if isDisabled && inFields && target.disabledWhen != nil {
+			return fmt.Errorf("%s: field `%s` `DisabledWhen` targets `%s`, which also has `DisabledWhen`; chaining is not supported. Point both fields at an independent field.", where, name, cond.Field)
 		}
 		switch cond.Op {
 		case schema.ConditionOpFilled, schema.ConditionOpBlank:
-			// Allowed on any field kind.
+			// Allowed on any target field kind.
 		case schema.ConditionOpEq, schema.ConditionOpNeq, schema.ConditionOpIn, schema.ConditionOpNotIn:
-			expected := singleValueTargetType(target.node)
+			var expected expectedCondType
+			var targetKind string
+			var targetChoices []string
+			if inFields {
+				expected = singleValueTargetType(target.node)
+				targetKind = fieldKindName(target.node)
+				targetChoices = target.choices
+			} else {
+				expected = extraType
+				targetKind = extraType.label()
+			}
 			if expected == condTypeNone {
-				return fmt.Errorf("`%s` form: field `%s` `DisabledWhen` cannot use `%s` on `%s` (`%s`), which is not a single-value field; use `WhenFilled` / `WhenBlank` or target a single-value field.",
-					slug, name, cond.Op, cond.Field, fieldKindName(target.node))
+				return fmt.Errorf("%s: field `%s` `%s` cannot use `%s` on `%s` (`%s`), which is not a single-value field; use `WhenFilled` / `WhenBlank` or target a single-value field.",
+					where, name, kindLabel, cond.Op, cond.Field, targetKind)
 			}
 			var values []schema.ConditionValue
 			if cond.Op == schema.ConditionOpEq || cond.Op == schema.ConditionOpNeq {
 				if cond.Value.IsZero() {
-					return fmt.Errorf("`%s` form: field `%s` `DisabledWhen` `%s` needs a comparison value.", slug, name, cond.Op)
+					return fmt.Errorf("%s: field `%s` `%s` `%s` needs a comparison value.", where, name, kindLabel, cond.Op)
 				}
 				values = []schema.ConditionValue{cond.Value}
 			} else {
 				if len(cond.Values) < 1 || len(cond.Values) > 50 {
-					return fmt.Errorf("`%s` form: field `%s` `DisabledWhen` `%s` needs 1 to 50 values (got %d).", slug, name, cond.Op, len(cond.Values))
+					return fmt.Errorf("%s: field `%s` `%s` `%s` needs 1 to 50 values (got %d).", where, name, kindLabel, cond.Op, len(cond.Values))
 				}
 				values = cond.Values
 			}
 			for _, v := range values {
 				if !expected.matches(v) {
-					return fmt.Errorf("`%s` form: field `%s` `DisabledWhen` compares `%s` (`%s`) against a %s; pass a %s.",
-						slug, name, cond.Field, fieldKindName(target.node), condValueKindLabel(v), expected.label())
+					return fmt.Errorf("%s: field `%s` `%s` compares `%s` (`%s`) against a %s; pass a %s.",
+						where, name, kindLabel, cond.Field, targetKind, condValueKindLabel(v), expected.label())
 				}
-				if v.Kind() == '"' && len(target.choices) > 0 {
+				if v.Kind() == '"' && len(targetChoices) > 0 {
 					var s string
-					if err := json.Unmarshal(v.Raw(), &s); err == nil && !slices.Contains(target.choices, s) {
-						return fmt.Errorf("`%s` form: field `%s` `DisabledWhen` compares `%s` against `%s`, which is not among its static options; pick a declared option value.",
-							slug, name, cond.Field, s)
+					if err := json.Unmarshal(v.Raw(), &s); err == nil && !slices.Contains(targetChoices, s) {
+						return fmt.Errorf("%s: field `%s` `%s` compares `%s` against `%s`, which is not among its static options; pick a declared option value.",
+							where, name, kindLabel, cond.Field, s)
 					}
 				}
 			}
+		}
+		return nil
+	}
+
+	for i := range fields {
+		f := &fields[i]
+		if f.disabledWhen != nil {
+			if err := checkOne(f, f.disabledWhen, f.conditionNonFinite, "DisabledWhen", true); err != nil {
+				return err
+			}
+		}
+		if f.visibleWhen != nil {
+			if err := checkOne(f, f.visibleWhen, f.visibleCondNonFinite, "VisibleWhen", false); err != nil {
+				return err
+			}
+		}
+	}
+
+	// Reject cycles in visible_when within this scope (3-color DFS; out-degree <= 1).
+	color := make(map[string]uint8, len(fields))
+	for i := range fields {
+		start := fields[i].name
+		if color[start] != 0 {
+			continue
+		}
+		curr := start
+		var stack []string
+		for curr != "" {
+			if color[curr] == 2 {
+				break
+			}
+			if color[curr] == 1 {
+				return fmt.Errorf("%s: `VisibleWhen` conditions form a cycle involving `%s`; break the dependency loop.", where, curr)
+			}
+			color[curr] = 1
+			stack = append(stack, curr)
+			f := byName[curr]
+			if f == nil || f.visibleWhen == nil {
+				break
+			}
+			if _, ok := byName[f.visibleWhen.Field]; !ok {
+				break
+			}
+			curr = f.visibleWhen.Field
+		}
+		for _, node := range stack {
+			color[node] = 2
 		}
 	}
 	return nil

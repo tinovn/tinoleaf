@@ -41,22 +41,24 @@ type compiledFilter struct {
 }
 
 type compiledField struct {
-	node               schema.Field
-	name               string
-	label              string
-	source             column
-	manyToMany         string
-	joinIndex          []int // field path of the belongs_to_many relationship manyToMany names, on the form's model
-	relation           *compiledRelation
-	required           bool
-	disabled           bool
-	disabledWhen       *schema.FieldCondition
-	conditionNonFinite bool
-	jsonField          bool
-	span               schema.FieldSpan
-	choices            []string
-	validate           func(name string) error
-	upload             *uploadSpec
+	node                 schema.Field
+	name                 string
+	label                string
+	source               column
+	manyToMany           string
+	joinIndex            []int // field path of the belongs_to_many relationship manyToMany names, on the form's model
+	relation             *compiledRelation
+	required             bool
+	disabled             bool
+	disabledWhen         *schema.FieldCondition
+	conditionNonFinite   bool
+	visibleWhen          *schema.FieldCondition
+	visibleCondNonFinite bool
+	jsonField            bool
+	span                 schema.FieldSpan
+	choices              []string
+	validate             func(name string) error
+	upload               *uploadSpec
 }
 
 type compiledTable struct {
@@ -336,48 +338,35 @@ func compileFormField(fl Field, r resolver) (compiledField, error) {
 			return compiledField{}, fmt.Errorf("%s: %w", r.where, err)
 		}
 	}
-	var disabledWhen *schema.FieldCondition
-	var conditionNonFinite bool
-	if def.disabledWhen != nil {
-		conditionNonFinite = def.disabledWhen.nonFinite
-		targetName := "__unresolved__"
-		if r.proto.IsValid() {
-			targetCol, err := r.field(def.disabledWhen.ref)
-			if err != nil {
-				return compiledField{}, err
-			}
-			targetName = targetCol.Name
-		}
-		var values []schema.ConditionValue
-		if len(def.disabledWhen.values) > 0 {
-			values = make([]schema.ConditionValue, len(def.disabledWhen.values))
-			copy(values, def.disabledWhen.values)
-		}
-		disabledWhen = &schema.FieldCondition{
-			Field:  targetName,
-			Op:     def.disabledWhen.op,
-			Value:  def.disabledWhen.value,
-			Values: values,
-		}
-		n.DisabledWhen = disabledWhen
+	disabledWhen, conditionNonFinite, err := resolveCondition(def.disabledWhen, r, true)
+	if err != nil {
+		return compiledField{}, err
 	}
+	n.DisabledWhen = disabledWhen
+	visibleWhen, visibleCondNonFinite, err := resolveCondition(def.visibleWhen, r, true)
+	if err != nil {
+		return compiledField{}, err
+	}
+	n.VisibleWhen = visibleWhen
 	return compiledField{
-		name:               n.Name,
-		label:              resolveLabel(def.label, def.hasLabel, n.Label),
-		source:             source,
-		manyToMany:         def.manyToMany,
-		joinIndex:          joinIndex,
-		relation:           rel,
-		required:           def.required,
-		disabled:           def.disabled,
-		disabledWhen:       disabledWhen,
-		conditionNonFinite: conditionNonFinite,
-		jsonField:          def.jsonField,
-		span:               def.span,
-		choices:            def.choices,
-		validate:           def.validate,
-		upload:             def.upload,
-		node:               def.build(n),
+		name:                 n.Name,
+		label:                resolveLabel(def.label, def.hasLabel, n.Label),
+		source:               source,
+		manyToMany:           def.manyToMany,
+		joinIndex:            joinIndex,
+		relation:             rel,
+		required:             def.required,
+		disabled:             def.disabled,
+		disabledWhen:         disabledWhen,
+		conditionNonFinite:   conditionNonFinite,
+		visibleWhen:          visibleWhen,
+		visibleCondNonFinite: visibleCondNonFinite,
+		jsonField:            def.jsonField,
+		span:                 def.span,
+		choices:              def.choices,
+		validate:             def.validate,
+		upload:               def.upload,
+		node:                 def.build(n),
 	}, nil
 }
 

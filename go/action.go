@@ -305,26 +305,38 @@ func compileActionFields(fields []Field, r resolver) ([]compiledField, schema.Fi
 		if err != nil {
 			return nil, nil, err
 		}
-		var disabledWhen *schema.FieldCondition
-		if def.disabledWhen != nil {
-			disabledWhen = &schema.FieldCondition{Field: "__unresolved__", Op: def.disabledWhen.op}
+		disabledWhen, conditionNonFinite, err := resolveCondition(def.disabledWhen, r, r.proto.IsValid())
+		if err != nil {
+			return nil, nil, err
 		}
-		n := nodeName{Name: name, Label: defaultLabel(name)}
+		visibleWhen, visibleCondNonFinite, err := resolveCondition(def.visibleWhen, r, r.proto.IsValid())
+		if err != nil {
+			return nil, nil, err
+		}
+		n := nodeName{
+			Name:         name,
+			Label:        defaultLabel(name),
+			DisabledWhen: disabledWhen,
+			VisibleWhen:  visibleWhen,
+		}
 		cf := compiledField{
-			name:         n.Name,
-			label:        resolveLabel(def.label, def.hasLabel, n.Label),
-			source:       source,
-			manyToMany:   def.manyToMany,
-			relation:     rel,
-			required:     def.required,
-			disabled:     def.disabled,
-			disabledWhen: disabledWhen,
-			jsonField:    def.jsonField,
-			span:         def.span,
-			choices:      def.choices,
-			validate:     def.validate,
-			upload:       def.upload,
-			node:         def.build(n),
+			name:                 n.Name,
+			label:                resolveLabel(def.label, def.hasLabel, n.Label),
+			source:               source,
+			manyToMany:           def.manyToMany,
+			relation:             rel,
+			required:             def.required,
+			disabled:             def.disabled,
+			disabledWhen:         disabledWhen,
+			conditionNonFinite:   conditionNonFinite,
+			visibleWhen:          visibleWhen,
+			visibleCondNonFinite: visibleCondNonFinite,
+			jsonField:            def.jsonField,
+			span:                 def.span,
+			choices:              def.choices,
+			validate:             def.validate,
+			upload:               def.upload,
+			node:                 def.build(n),
 		}
 		out = append(out, cf)
 		nodes = append(nodes, cf.node)

@@ -40,6 +40,10 @@ type nodeName struct {
 	Description string
 	// DisabledWhen is the resolved FieldCondition for a form field, nil for none.
 	DisabledWhen *schema.FieldCondition
+	// VisibleWhen is the resolved FieldCondition controlling field visibility, nil for none.
+	VisibleWhen *schema.FieldCondition
+	// SubFields are the compiled schema nodes of a Repeater's sub-fields.
+	SubFields schema.Fields
 }
 
 // columnDef is what a column builder hands the panel. The builder sets ref (the field pointer it was made
@@ -66,6 +70,7 @@ type fieldDef struct {
 	required     bool
 	disabled     bool
 	disabledWhen *Condition
+	visibleWhen  *Condition
 	jsonField    bool
 	span         schema.FieldSpan
 	// choices are the values of a field with static options, nil otherwise.

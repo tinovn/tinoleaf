@@ -103,6 +103,7 @@ func buildJSONInput(base fieldBase, checkCol bool) *JSONInput {
 			Required:     f.def.required,
 			Disabled:     f.disabled,
 			DisabledWhen: n.DisabledWhen,
+			VisibleWhen:  n.VisibleWhen,
 			Hint:         f.hint,
 			Placeholder:  f.placeholder,
 			Span:         f.span,
@@ -135,6 +136,13 @@ func (f *JSONInput) Disabled() *JSONInput {
 // On save, values submitted for a locked field are ignored by the server.
 func (f *JSONInput) DisabledWhen(cond Condition) *JSONInput {
 	f.setDisabledWhen(cond)
+	return f
+}
+
+// VisibleWhen shows this field only when cond holds on another field in the same scope.
+// On save, values submitted for a hidden field are ignored by the server.
+func (f *JSONInput) VisibleWhen(cond Condition) *JSONInput {
+	f.setVisibleWhen(cond)
 	return f
 }
 

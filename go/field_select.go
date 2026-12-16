@@ -35,6 +35,7 @@ func buildSelect(base fieldBase) *Select {
 			Required:     f.def.required,
 			Disabled:     f.disabled,
 			DisabledWhen: n.DisabledWhen,
+			VisibleWhen:  n.VisibleWhen,
 			Hint:         f.hint,
 			Placeholder:  f.placeholder,
 			Span:         f.span,
@@ -68,6 +69,13 @@ func (f *Select) Disabled() *Select {
 // On save, values submitted for a locked field are ignored by the server.
 func (f *Select) DisabledWhen(cond Condition) *Select {
 	f.setDisabledWhen(cond)
+	return f
+}
+
+// VisibleWhen shows this field only when cond holds on another field in the same scope.
+// On save, values submitted for a hidden field are ignored by the server.
+func (f *Select) VisibleWhen(cond Condition) *Select {
+	f.setVisibleWhen(cond)
 	return f
 }
 

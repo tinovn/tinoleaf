@@ -20,7 +20,16 @@ type TagsInput struct {
 // NewTagsInput returns a tags field bound to a JSON string-list model field pointer.
 // It panics when field is nil.
 func NewTagsInput[T StringListValue](field *T) *TagsInput {
-	f := &TagsInput{fieldBase: newFieldBase(field)}
+	return buildTagsInput(newFieldBase(field))
+}
+
+// NewInputTags returns an untyped tags field for a custom action dialog or repeater sub-field.
+func NewInputTags(name, label string) *TagsInput {
+	return buildTagsInput(newInputFieldBase(name, label))
+}
+
+func buildTagsInput(base fieldBase) *TagsInput {
+	f := &TagsInput{fieldBase: base}
 	f.def.validate = func(name string) error {
 		if err := checkItemBounds(name, 0, false, f.maxItems, f.hasMaxItems); err != nil {
 			return err
@@ -42,6 +51,7 @@ func NewTagsInput[T StringListValue](field *T) *TagsInput {
 			Required:     f.def.required,
 			Disabled:     f.disabled,
 			DisabledWhen: n.DisabledWhen,
+			VisibleWhen:  n.VisibleWhen,
 			Hint:         f.hint,
 			Placeholder:  f.placeholder,
 			Span:         f.span,
@@ -76,6 +86,13 @@ func (f *TagsInput) Disabled() *TagsInput {
 // On save, values submitted for a locked field are ignored by the server.
 func (f *TagsInput) DisabledWhen(cond Condition) *TagsInput {
 	f.setDisabledWhen(cond)
+	return f
+}
+
+// VisibleWhen shows this field only when cond holds on another field in the same scope.
+// On save, values submitted for a hidden field are ignored by the server.
+func (f *TagsInput) VisibleWhen(cond Condition) *TagsInput {
+	f.setVisibleWhen(cond)
 	return f
 }
 

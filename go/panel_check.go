@@ -377,14 +377,14 @@ func checkResourceActions(m *resourceMeta, models map[reflect.Type]bool) error {
 			if f.manyToMany != "" {
 				return fmt.Errorf("%s: dialog field `%s` uses NewMultiSelectRelation, which only works in the resource form, where the record is saved. A dialog's values go to the action's handler.", where, f.name)
 			}
-			if f.disabledWhen != nil {
-				return fmt.Errorf("%s: dialog field `%s` uses `DisabledWhen`, which action dialogs do not support yet; remove `.DisabledWhen(..)`.", where, f.name)
-			}
 			if f.validate != nil {
 				if err := f.validate(f.name); err != nil {
 					return fmt.Errorf("%s: %v", where, err)
 				}
 			}
+		}
+		if err := checkScopeConditions(where, action.fields, nil); err != nil {
+			return err
 		}
 
 		switch action.slot {
@@ -487,11 +487,6 @@ func checkRelationManagers(m *resourceMeta, slugModels map[string]reflect.Type, 
 			}
 		}
 		if rel.form != nil {
-			for _, f := range rel.form.fields {
-				if f.disabledWhen != nil {
-					return fmt.Errorf("`%s` relation `%s`: field `%s` uses `DisabledWhen`, which relation manager forms do not support yet; remove `.DisabledWhen(..)`.", m.slug, name, f.name)
-				}
-			}
 			if err := checkForm(whereRel, rel.form); err != nil {
 				return err
 			}
@@ -702,7 +697,7 @@ func checkForm(slug string, cf *compiledForm) error {
 			}
 		}
 	}
-	return checkDisabledWhen(slug, cf.fields)
+	return checkScopeConditions(fmt.Sprintf("`%s` form", slug), cf.fields, nil)
 }
 
 func checkColumnLimits(where string, cols []compiledColumn) error {

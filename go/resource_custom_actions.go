@@ -3,6 +3,8 @@ package tinoleaf
 import (
 	"context"
 	"encoding/json/jsontext"
+	json "encoding/json/v2"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -181,11 +183,42 @@ func (c *compiledResource[M, U]) actionInput(r *web.Request, p *Panel[U], user *
 			return "", nil, &web.InputError{Fields: validation.Errors{{Field: "reason", Messages: []string{reasonTooShort(p.locale, minimum)}}}}
 		}
 	}
-	input, err := decodeActionInput(r, action)
+	nr := r
+	data := body.Data
+	if fieldsNeedPrepare(action.fields) {
+		if data == nil {
+			data = map[string]jsontext.Value{}
+		} else {
+			data = maps.Clone(data)
+		}
+		modified, err := prepareFieldMap(p.locale, action.fields, data, nil, false, "data.")
+		if err != nil {
+			return "", nil, err
+		}
+		if modified {
+			rawBody, err := r.JSON[map[string]jsontext.Value]()
+			if err != nil {
+				return "", nil, err
+			}
+			if rawBody == nil {
+				rawBody = map[string]jsontext.Value{}
+			}
+			encodedData, err := json.Marshal(data)
+			if err != nil {
+				return "", nil, err
+			}
+			rawBody["data"] = jsontext.Value(encodedData)
+			nr, err = rewriteJSONRequest(r, rawBody)
+			if err != nil {
+				return "", nil, err
+			}
+		}
+	}
+	input, err := decodeActionInput(nr, action)
 	if err != nil {
 		return "", nil, err
 	}
-	if err := p.checkFieldRelations(r, user, action.fields, body.Data); err != nil {
+	if err := p.checkFieldRelations(nr, user, action.fields, data); err != nil {
 		return "", nil, err
 	}
 	return reason, input, nil

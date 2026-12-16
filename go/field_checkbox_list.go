@@ -23,7 +23,16 @@ type CheckboxList struct {
 // NewCheckboxList returns a checkbox-list field bound to a JSON string-list model field pointer.
 // It panics when field is nil.
 func NewCheckboxList[T StringListValue](field *T) *CheckboxList {
-	f := &CheckboxList{fieldBase: newFieldBase(field)}
+	return buildCheckboxList(newFieldBase(field))
+}
+
+// NewInputCheckboxList returns an untyped checkbox-list field for a custom action dialog or repeater sub-field.
+func NewInputCheckboxList(name, label string) *CheckboxList {
+	return buildCheckboxList(newInputFieldBase(name, label))
+}
+
+func buildCheckboxList(base fieldBase) *CheckboxList {
+	f := &CheckboxList{fieldBase: base}
 	f.def.validate = func(name string) error {
 		if len(f.options) == 0 {
 			return fmt.Errorf("checkbox_list `%s` needs at least one option", name)
@@ -42,6 +51,7 @@ func NewCheckboxList[T StringListValue](field *T) *CheckboxList {
 			Required:       f.def.required,
 			Disabled:       f.disabled,
 			DisabledWhen:   n.DisabledWhen,
+			VisibleWhen:    n.VisibleWhen,
 			Hint:           f.hint,
 			Placeholder:    f.placeholder,
 			Span:           f.span,
@@ -78,6 +88,13 @@ func (f *CheckboxList) Disabled() *CheckboxList {
 // On save, values submitted for a locked field are ignored by the server.
 func (f *CheckboxList) DisabledWhen(cond Condition) *CheckboxList {
 	f.setDisabledWhen(cond)
+	return f
+}
+
+// VisibleWhen shows this field only when cond holds on another field in the same scope.
+// On save, values submitted for a hidden field are ignored by the server.
+func (f *CheckboxList) VisibleWhen(cond Condition) *CheckboxList {
+	f.setVisibleWhen(cond)
 	return f
 }
 

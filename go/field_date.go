@@ -27,6 +27,7 @@ func buildDatePicker(base fieldBase) *DatePicker {
 			Required:     f.def.required,
 			Disabled:     f.disabled,
 			DisabledWhen: n.DisabledWhen,
+			VisibleWhen:  n.VisibleWhen,
 			Hint:         f.hint,
 			Placeholder:  f.placeholder,
 			Span:         f.span,
@@ -58,6 +59,13 @@ func (f *DatePicker) Disabled() *DatePicker {
 // On save, values submitted for a locked field are ignored by the server.
 func (f *DatePicker) DisabledWhen(cond Condition) *DatePicker {
 	f.setDisabledWhen(cond)
+	return f
+}
+
+// VisibleWhen shows this field only when cond holds on another field in the same scope.
+// On save, values submitted for a hidden field are ignored by the server.
+func (f *DatePicker) VisibleWhen(cond Condition) *DatePicker {
+	f.setVisibleWhen(cond)
 	return f
 }
 
@@ -111,6 +119,7 @@ func buildDateTimePicker(base fieldBase) *DateTimePicker {
 			Required:     f.def.required,
 			Disabled:     f.disabled,
 			DisabledWhen: n.DisabledWhen,
+			VisibleWhen:  n.VisibleWhen,
 			Hint:         f.hint,
 			Placeholder:  f.placeholder,
 			Span:         f.span,
@@ -142,6 +151,13 @@ func (f *DateTimePicker) Disabled() *DateTimePicker {
 // On save, values submitted for a locked field are ignored by the server.
 func (f *DateTimePicker) DisabledWhen(cond Condition) *DateTimePicker {
 	f.setDisabledWhen(cond)
+	return f
+}
+
+// VisibleWhen shows this field only when cond holds on another field in the same scope.
+// On save, values submitted for a hidden field are ignored by the server.
+func (f *DateTimePicker) VisibleWhen(cond Condition) *DateTimePicker {
+	f.setVisibleWhen(cond)
 	return f
 }
 

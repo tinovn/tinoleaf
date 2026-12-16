@@ -364,15 +364,12 @@ func (c *compiledResource[M, U]) inScope(ctx context.Context, user *U, record *M
 	return key, nil
 }
 
-// prepareWrite applies disabled_when stripping/defaulting and JSONInput validation/compaction before
-// ValidateInto runs (schema/v1/http-contract.md §4).
+// prepareWrite applies static disabled, visible_when, disabled_when, and JSONInput validation/compaction
+// before ValidateInto runs (schema/v1/http-contract.md §4).
 //
-// When no field uses disabled_when or JSONInput, it returns (r, nil, nil) untouched.
+// When no field needs pre-processing, it returns (r, nil, nil) untouched.
 func prepareWrite[M any](r *web.Request, locale Locale, fields []compiledField, held *M) (*web.Request, map[string]jsontext.Value, error) {
-	hasDisabledWhen := slices.ContainsFunc(fields, func(f compiledField) bool { return f.disabledWhen != nil })
-	hasJSON := slices.ContainsFunc(fields, func(f compiledField) bool { return f.jsonField })
-	hasDisabled := slices.ContainsFunc(fields, func(f compiledField) bool { return f.disabled })
-	if !hasDisabledWhen && !hasJSON && !hasDisabled {
+	if !fieldsNeedPrepare(fields) {
 		return r, nil, nil
 	}
 	body, err := r.JSON[map[string]jsontext.Value]()
@@ -382,26 +379,83 @@ func prepareWrite[M any](r *web.Request, locale Locale, fields []compiledField, 
 	if body == nil {
 		body = map[string]jsontext.Value{}
 	}
+	var heldState map[string]jsontext.Value
+	if held != nil {
+		heldState = make(map[string]jsontext.Value, len(fields))
+		v := reflect.ValueOf(held).Elem()
+		for _, f := range fields {
+			if f.joinIndex != nil {
+				continue
+			}
+			heldState[f.name] = heldFieldStateValue(v, f)
+		}
+	}
+	modified, err := prepareFieldMap(locale, fields, body, heldState, held != nil, "")
+	if err != nil {
+		return nil, nil, err
+	}
+	if !modified {
+		return r, body, nil
+	}
+	nr, err := rewriteJSONRequest(r, body)
+	if err != nil {
+		return nil, nil, err
+	}
+	return nr, body, nil
+}
+
+func fieldsNeedPrepare(fields []compiledField) bool {
+	return slices.ContainsFunc(fields, func(f compiledField) bool {
+		return f.disabled || f.disabledWhen != nil || f.visibleWhen != nil || f.jsonField
+	})
+}
+
+// prepareFieldMap enforces static disabled, visible_when (dependency order, hidden -> null),
+// disabled_when, and JSONInput validation/compaction on body.
+func prepareFieldMap(
+	locale Locale,
+	fields []compiledField,
+	body map[string]jsontext.Value,
+	heldState map[string]jsontext.Value,
+	isUpdate bool,
+	errorPrefix string,
+) (bool, error) {
 	modified := false
 
-	// A disabled field is never written from the request: the renderer does not send it, and a value a client
-	// sends anyway is ignored, as for a field that DisabledWhen locks.
+	// A statically disabled field is never written from the request: on update it keeps the stored
+	// value; on create or action dialog it uses its declared default (or is left absent).
 	for _, f := range fields {
-		if _, exists := body[f.name]; f.disabled && exists {
-			delete(body, f.name)
-			modified = true
+		if !f.disabled {
+			continue
+		}
+		if isUpdate {
+			if _, exists := body[f.name]; exists {
+				delete(body, f.name)
+				modified = true
+			}
+		} else {
+			if def, ok := fieldDefaultJSON(f.node); ok {
+				body[f.name] = def
+				modified = true
+			} else if _, exists := body[f.name]; exists {
+				delete(body, f.name)
+				modified = true
+			}
 		}
 	}
 
-	if hasDisabledWhen {
+	hasCond := slices.ContainsFunc(fields, func(f compiledField) bool {
+		return f.disabledWhen != nil || f.visibleWhen != nil
+	})
+	if hasCond {
 		state := make(map[string]jsontext.Value, len(fields))
-		if held != nil {
-			v := reflect.ValueOf(held).Elem()
+		if isUpdate && heldState != nil {
 			for _, f := range fields {
-				if f.joinIndex != nil {
-					continue
+				if v, ok := heldState[f.name]; ok {
+					state[f.name] = v
+				} else {
+					state[f.name] = jsontext.Value("null")
 				}
-				state[f.name] = heldFieldStateValue(v, f)
 			}
 		} else {
 			for _, f := range fields {
@@ -420,11 +474,15 @@ func prepareWrite[M any](r *web.Request, locale Locale, fields []compiledField, 
 				state[f.name] = submittedStateValue(f, raw)
 			}
 		}
+		// Evaluate visible_when first in dependency order; hidden fields become null in state.
+		hidden := evalVisibility(fields, state)
 		for _, f := range fields {
-			if f.disabledWhen == nil || !evaluateCondition(f.disabledWhen, state) {
+			isHidden := hidden[f.name]
+			isLocked := !isHidden && f.disabledWhen != nil && evaluateCondition(f.disabledWhen, state)
+			if !isHidden && !isLocked {
 				continue
 			}
-			if held != nil {
+			if isUpdate {
 				if _, exists := body[f.name]; exists {
 					delete(body, f.name)
 					modified = true
@@ -441,7 +499,7 @@ func prepareWrite[M any](r *web.Request, locale Locale, fields []compiledField, 
 		}
 	}
 
-	if hasJSON {
+	if slices.ContainsFunc(fields, func(f compiledField) bool { return f.jsonField }) {
 		var invalid validation.Errors
 		for _, f := range fields {
 			if !f.jsonField {
@@ -453,25 +511,18 @@ func prepareWrite[M any](r *web.Request, locale Locale, fields []compiledField, 
 			}
 			normalized, msg := parseJSONInput(locale, raw)
 			if msg != "" {
-				invalid.Add(f.name, msg)
+				invalid.Add(errorPrefix+f.name, msg)
 				continue
 			}
 			body[f.name] = normalized
 			modified = true
 		}
 		if len(invalid) > 0 {
-			return nil, nil, &web.InputError{Fields: invalid}
+			return false, &web.InputError{Fields: invalid}
 		}
 	}
 
-	if !modified {
-		return r, body, nil
-	}
-	nr, err := rewriteJSONRequest(r, body)
-	if err != nil {
-		return nil, nil, err
-	}
-	return nr, body, nil
+	return modified, nil
 }
 
 func heldFieldStateValue(v reflect.Value, f compiledField) jsontext.Value {
