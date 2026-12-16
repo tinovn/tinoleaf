@@ -123,17 +123,29 @@ func loadAllKindsFixture(t *testing.T) map[string]any {
 func TestAllKindsFixtureNodes(t *testing.T) {
 	fixture := loadAllKindsFixture(t)
 	tableFixture := fixture["table"].(map[string]any)
-	// page.all-kinds.json also carries v1.5 image column whose builder lives in a later task;
-	// compare the built column subset here.
+	// page.all-kinds.json also carries v1.5 image column and v1.7 TextColumn.limit / Filter.default /
+	// Field.disabled_when / json field whose builders live in later tasks; compare the built subset here.
 	var wantColumns []any
 	for _, item := range tableFixture["columns"].([]any) {
-		if item.(map[string]any)["type"] != "image" {
-			wantColumns = append(wantColumns, item)
+		m := item.(map[string]any)
+		if m["type"] != "image" {
+			delete(m, "limit")
+			wantColumns = append(wantColumns, m)
 		}
 	}
 	wantFilters := tableFixture["filters"].([]any)
+	for _, item := range wantFilters {
+		delete(item.(map[string]any), "default")
+	}
 	formFixture := fixture["form"].(map[string]any)
-	wantFields := formFixture["sections"].([]any)[0].(map[string]any)["fields"].([]any)
+	var wantFields []any
+	for _, item := range formFixture["sections"].([]any)[0].(map[string]any)["fields"].([]any) {
+		m := item.(map[string]any)
+		if m["type"] != "json" {
+			delete(m, "disabled_when")
+			wantFields = append(wantFields, m)
+		}
+	}
 
 	var item builderItem
 	ownerName := func(o *builderOwner) *string { return &o.Name }
@@ -334,16 +346,21 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 	tableRaw, gotTable := marshalAndCheck(t, "Table", ct.schema)
 	wantTable := fixture["table"].(map[string]any)
 	gotTableMap := gotTable.(map[string]any)
-	// page.all-kinds.json also carries v1.5 image column whose builder lives in a later task;
-	// compare the built column subset here.
+	// page.all-kinds.json also carries v1.5 image column and v1.7 TextColumn.limit / Filter.default
+	// whose builders live in later tasks; compare the built column and filter subset here.
 	var wantBuiltColumns []any
 	for _, item := range wantTable["columns"].([]any) {
-		if item.(map[string]any)["type"] != "image" {
-			wantBuiltColumns = append(wantBuiltColumns, item)
+		m := item.(map[string]any)
+		if m["type"] != "image" {
+			delete(m, "limit")
+			wantBuiltColumns = append(wantBuiltColumns, m)
 		}
 	}
 	if !reflect.DeepEqual(gotTableMap["columns"], wantBuiltColumns) {
 		t.Fatalf("compiled table.columns mismatch\nwant: %#v\ngot:  %#v\njson: %s", wantBuiltColumns, gotTableMap["columns"], tableRaw)
+	}
+	for _, item := range wantTable["filters"].([]any) {
+		delete(item.(map[string]any), "default")
 	}
 	for _, key := range []string{"filters", "default_sort", "per_page", "empty_state"} {
 		if !reflect.DeepEqual(gotTableMap[key], wantTable[key]) {
@@ -425,15 +442,17 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 		t.Fatalf("compileForm: %v", err)
 	}
 	formRaw, gotForm := marshalAndCheck(t, "Form", cf.schema)
-	// page.all-kinds.json also carries v1.5 file_upload field whose builder lives in a later task;
-	// compare the form after removing unbuilt v1.5 field types from the fixture expectation.
+	// page.all-kinds.json also carries v1.5 file_upload and v1.7 json / disabled_when whose builders
+	// live in later tasks; compare the form after stripping unbuilt schema additions from the expectation.
 	wantForm := fixture["form"].(map[string]any)
 	for _, secAny := range wantForm["sections"].([]any) {
 		sec := secAny.(map[string]any)
 		kept := make([]any, 0)
 		for _, fldAny := range sec["fields"].([]any) {
-			if fldAny.(map[string]any)["type"] != "file_upload" {
-				kept = append(kept, fldAny)
+			m := fldAny.(map[string]any)
+			if m["type"] != "file_upload" && m["type"] != "json" {
+				delete(m, "disabled_when")
+				kept = append(kept, m)
 			}
 		}
 		sec["fields"] = kept
