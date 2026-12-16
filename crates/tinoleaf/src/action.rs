@@ -118,13 +118,15 @@ pub struct ActionContext<U> {
     pub reason: Option<String>,
 }
 
-/// Outcome returned by a custom action handler: a toast notification plus an optional in-panel redirect page id.
+/// Outcome returned by a custom action handler: a toast notification, an optional in-panel redirect page id,
+/// and optional unsaved form values for single-record resource actions.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ActionOutcome {
     pub status: NotificationStatus,
     pub title: String,
     pub body: Option<String>,
     pub redirect: Option<String>,
+    pub fill_form: serde_json::Map<String, serde_json::Value>,
 }
 
 impl ActionOutcome {
@@ -150,6 +152,7 @@ impl ActionOutcome {
             title: title.into(),
             body: None,
             redirect: None,
+            fill_form: serde_json::Map::new(),
         }
     }
 
@@ -166,6 +169,16 @@ impl ActionOutcome {
         self
     }
 
+    /// Unsaved field values applied to the edit form when a single-record resource action succeeds.
+    ///
+    /// Keys not present in the resource's form are dropped by the server; bulk and list header actions
+    /// ignore `fill_form` completely.
+    #[must_use]
+    pub fn fill_form(mut self, values: serde_json::Map<String, serde_json::Value>) -> Self {
+        self.fill_form = values;
+        self
+    }
+
     pub fn into_result(self) -> ActionResult {
         ActionResult {
             notification: Notification {
@@ -174,7 +187,7 @@ impl ActionOutcome {
                 body: self.body,
             },
             redirect: self.redirect,
-            fill_form: serde_json::Map::new(),
+            fill_form: self.fill_form,
         }
     }
 }

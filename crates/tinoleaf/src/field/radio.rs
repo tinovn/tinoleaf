@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use laravel::model::{Column, Model};
 use serde_json::Value;
 
-use super::{FieldBase, FormField, field_options};
+use super::{ActionField, FieldBase, FormField, Untyped, field_options};
 use crate::schema::{ChoiceWithDescription, FieldKind};
 
 /// A single-choice radio group, rendered as a vertical radio list or as `RadioCards` (`.cards()`).
@@ -27,7 +27,22 @@ impl<M: Model> Radio<M> {
             model: PhantomData,
         }
     }
+}
 
+impl Radio<Untyped> {
+    /// An untyped radio group for a repeater item or custom action dialog:
+    /// `Radio::make_untyped("tier").options([("standard", "Standard")])`.
+    pub fn make_untyped(name: &'static str) -> Self {
+        Self {
+            base: FieldBase::new(name),
+            options: Vec::new(),
+            cards: false,
+            model: PhantomData,
+        }
+    }
+}
+
+impl<M> Radio<M> {
     /// Replaces the choices with `(value, label)` pairs.
     #[must_use]
     pub fn options<I, V, L>(mut self, options: I) -> Self
@@ -120,5 +135,11 @@ impl<M> From<Radio<M>> for FormField<M> {
             cards: field.cards,
         };
         FormField::new(field.base.spec(kind, None))
+    }
+}
+
+impl<M> From<Radio<M>> for ActionField {
+    fn from(field: Radio<M>) -> Self {
+        FormField::from(field).into()
     }
 }

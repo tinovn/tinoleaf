@@ -8,7 +8,7 @@
 
 use laravel::db::Builder;
 use laravel::model::{create, update};
-use laravel::validation::Sometimes;
+use laravel::validation::{Sometimes, invalid};
 use tinoleaf::prelude::*;
 
 use super::ProductResource;
@@ -34,15 +34,17 @@ impl Resource for CategoryResource {
         "Danh mục"
     }
 
+    // docs:start category-reorderable
     fn table(table: Table<Category>) -> Table<Category> {
         table
             .column(TextColumn::make(Category::name).label("Tên").searchable().sortable())
             .column(TextColumn::make(Category::slug).label("Đường dẫn").mono().searchable())
-            .default_sort(Category::name, SortDirection::Asc)
+            .reorderable(Category::position)
             .action(EditAction)
             .action(DeleteAction)
             .bulk_action(BulkDeleteAction)
     }
+    // docs:end
 
     fn form(form: Form<Category>) -> Form<Category> {
         form.field(TextInput::make(Category::name).label("Tên").required())
@@ -109,14 +111,46 @@ impl Resource for CategoryResource {
     }
     // docs:end
 
-    /// Sản phẩm của danh mục, xem ngay trên trang danh mục.
+    // docs:start category-products-reorder
+    /// Sản phẩm của danh mục, kéo thả đổi thứ tự ngay trên trang danh mục.
     fn relations() -> Vec<RelationManager<Category, User>> {
         vec![
             RelationManager::has_many::<ProductResource>("products", Product::category_id)
                 .title("Sản phẩm trong danh mục")
+                .table(|t| {
+                    t.column(ImageColumn::make(Product::image_path).label("Ảnh"))
+                        .column(
+                            TextColumn::make(Product::name)
+                                .label("Sản phẩm")
+                                .searchable()
+                                .sortable(),
+                        )
+                        .column(TextColumn::make(Product::sku).label("SKU").mono().searchable())
+                        .column(MoneyColumn::make(Product::price).label("Giá").sortable())
+                        .column(ToggleColumn::make(Product::is_visible).label("Hiện"))
+                        .reorderable(Product::position)
+                        .before_reorder(|ctx: ActionContext<User>, products: Vec<Product>| async move {
+                            let mut seen_hidden = false;
+                            for product in &products {
+                                if !product.is_visible {
+                                    seen_hidden = true;
+                                } else if seen_hidden {
+                                    let msg = match ctx.locale {
+                                        Locale::Vi => "Sản phẩm đang ẩn phải đứng sau sản phẩm đang hiện.",
+                                        Locale::En => "Hidden products must come after visible ones.",
+                                    };
+                                    invalid!(keys => msg);
+                                }
+                            }
+                            Ok(())
+                        })
+                        .action(ViewAction)
+                        .action(EditAction)
+                })
                 .into(),
         ]
     }
+    // docs:end
 }
 
 /// Trường khi tạo: chỉ những trường này được ghi.

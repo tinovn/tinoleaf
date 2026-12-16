@@ -14,8 +14,8 @@ use crate::form::FormSpec;
 use crate::panel::Panel;
 use crate::relation_manager::RelationCheckInfo;
 use crate::schema::{
-    BulkAction, ColumnKind, ConditionOp, ConditionValue, CustomAction, EntryKind, FieldKind, FieldSpan, FilterKind,
-    RelationKind, RowAction, Section as SchemaSection, SectionItem,
+    BulkAction, ColumnKind, ConditionOp, ConditionValue, CustomAction, EntryKind, FieldCondition, FieldKind, FieldSpan,
+    FilterKind, RelationKind, RepeaterField, RowAction, Section as SchemaSection, SectionItem,
 };
 use crate::table::TableSpec;
 use crate::upload_security::{MAX_KB, RASTER_IMAGES, refused_type, valid_directory};
@@ -262,7 +262,9 @@ impl<U: Send + Sync + 'static> Panel<U> {
             let actions = resource.action_checks();
             check_actions(slug, resource.user_type(), &actions, &models).or_else(fail)?;
             let relation_managers = resource.relation_checks();
-            check_relation_managers(slug, &relation_managers, &registered, &models).or_else(fail)?;
+            check_relation_managers(slug, resource.user_type(), &relation_managers, &registered, &models)
+                .or_else(fail)?;
+            check_reorder(&format!("`{slug}` table"), resource.user_type(), &table).or_else(fail)?;
             check_csv(slug, resource.model(), resource.user_type(), &table, &form).or_else(fail)?;
         }
         let mut widgets = HashSet::new();
@@ -333,15 +335,16 @@ fn check_form(slug: &str, form: &FormSpec) -> Result<(), String> {
             check_form_section(slug, &format!("tab `{}` section {}", tab.id, index + 1), section)?;
         }
     }
+    let where_form = format!("`{slug}` form");
     let mut seen_fields = HashSet::new();
     for field in &form.fields {
         let name = field.schema.name.as_str();
         if !seen_fields.insert(name) {
-            return Err(format!("`{slug}` form: duplicate field `{name}`."));
+            return Err(format!("{where_form}: duplicate field `{name}`."));
         }
-        check_field(slug, field)?;
+        check_field(&where_form, field, 0)?;
     }
-    check_disabled_when(slug, &form.fields)?;
+    check_field_conditions(&where_form, &form.fields, &[])?;
     Ok(())
 }
 
@@ -385,7 +388,7 @@ fn check_form_section(slug: &str, where_sec: &str, section: &SchemaSection) -> R
 }
 
 fn check_file_upload(
-    slug: &str,
+    where_form: &str,
     name: &str,
     image: bool,
     multiple: bool,
@@ -395,33 +398,33 @@ fn check_file_upload(
 ) -> Result<(), String> {
     if !(1..=MAX_KB).contains(&max_kb) {
         return Err(format!(
-            "`{slug}` form: field `{name}` max_kb({max_kb}) must be 1 to {MAX_KB}."
+            "{where_form}: field `{name}` max_kb({max_kb}) must be 1 to {MAX_KB}."
         ));
     }
     if let Some(max_files) = max_files {
         if !multiple {
             return Err(format!(
-                "`{slug}` form: field `{name}` has max_files without multiple(); add `.multiple()`."
+                "{where_form}: field `{name}` has max_files without multiple(); add `.multiple()`."
             ));
         }
         if !(1..=20).contains(&max_files) {
             return Err(format!(
-                "`{slug}` form: field `{name}` max_files({max_files}) must be 1 to 20."
+                "{where_form}: field `{name}` max_files({max_files}) must be 1 to 20."
             ));
         }
     }
     if accept.is_empty() {
         return Err(format!(
-            "`{slug}` form: field `{name}` accepts no type; add `.image()` or `.accepted_types([..])`."
+            "{where_form}: field `{name}` accepts no type; add `.image()` or `.accepted_types([..])`."
         ));
     }
     for mime in accept {
         if let Some(why) = refused_type(mime) {
-            return Err(format!("`{slug}` form: field `{name}` accepted_types: {why}."));
+            return Err(format!("{where_form}: field `{name}` accepted_types: {why}."));
         }
         if image && !RASTER_IMAGES.contains(&mime.as_str()) {
             return Err(format!(
-                "`{slug}` form: field `{name}` is image() but accepts `{mime}`; an image field takes only {}.",
+                "{where_form}: field `{name}` is image() but accepts `{mime}`; an image field takes only {}.",
                 RASTER_IMAGES.join(", ")
             ));
         }
@@ -444,13 +447,13 @@ fn check_image_source(slug: &str, what: &str, name: &str, form: &FormSpec) -> Re
     ))
 }
 
-fn check_field(slug: &str, field: &FieldSpec) -> Result<(), String> {
+fn check_field(where_form: &str, field: &FieldSpec, repeater_depth: u8) -> Result<(), String> {
     let name = &field.schema.name;
     if let Some(FieldSpan::Columns(cols)) = field.schema.span
         && !(1..=4).contains(&cols)
     {
         return Err(format!(
-            "`{slug}` form: field `{name}` column_span({cols}) must be 1, 2, 3 or 4."
+            "{where_form}: field `{name}` column_span({cols}) must be 1, 2, 3 or 4."
         ));
     }
     if let FieldKind::FileUpload {
@@ -461,12 +464,12 @@ fn check_field(slug: &str, field: &FieldSpec) -> Result<(), String> {
         accept,
     } = &field.schema.kind
     {
-        check_file_upload(slug, name, *image, *multiple, *max_files, *max_kb, accept)?;
+        check_file_upload(where_form, name, *image, *multiple, *max_files, *max_kb, accept)?;
         if let Some(directory) = field.upload.as_ref().and_then(|upload| upload.directory.as_deref())
             && !valid_directory(directory)
         {
             return Err(format!(
-                "`{slug}` form: field `{name}` directory(\"{directory}\") must be lowercase letters, digits, `-`, `_` \
+                "{where_form}: field `{name}` directory(\"{directory}\") must be lowercase letters, digits, `-`, `_` \
                  and single `/`, such as `products/covers`."
             ));
         }
@@ -480,10 +483,10 @@ fn check_field(slug: &str, field: &FieldSpec) -> Result<(), String> {
         } => {
             if field.relation.is_none() && options.as_ref().is_none_or(Vec::is_empty) {
                 return Err(format!(
-                    "`{slug}` form: multi_select `{name}` needs static `options(..)` or a relationship."
+                    "{where_form}: multi_select `{name}` needs static `options(..)` or a relationship."
                 ));
             }
-            check_item_bounds(slug, name, *min_items, *max_items)?;
+            check_item_bounds(where_form, name, *min_items, *max_items)?;
         }
         FieldKind::CheckboxList {
             options,
@@ -494,21 +497,21 @@ fn check_field(slug: &str, field: &FieldSpec) -> Result<(), String> {
         } => {
             if options.is_empty() {
                 return Err(format!(
-                    "`{slug}` form: checkbox_list `{name}` needs at least one option."
+                    "{where_form}: checkbox_list `{name}` needs at least one option."
                 ));
             }
             if let Some(cols) = columns
                 && !(1..=3).contains(cols)
             {
                 return Err(format!(
-                    "`{slug}` form: checkbox_list `{name}` columns({cols}) must be 1, 2 or 3."
+                    "{where_form}: checkbox_list `{name}` columns({cols}) must be 1, 2 or 3."
                 ));
             }
-            check_item_bounds(slug, name, *min_items, *max_items)?;
+            check_item_bounds(where_form, name, *min_items, *max_items)?;
         }
         FieldKind::Radio { options, .. } => {
             if options.is_empty() {
-                return Err(format!("`{slug}` form: radio `{name}` needs at least one option."));
+                return Err(format!("{where_form}: radio `{name}` needs at least one option."));
             }
         }
         FieldKind::Tags {
@@ -516,20 +519,162 @@ fn check_field(slug: &str, field: &FieldSpec) -> Result<(), String> {
             max_tag_length,
             ..
         } => {
-            check_item_bounds(slug, name, None, *max_items)?;
+            check_item_bounds(where_form, name, None, *max_items)?;
             if let Some(max_len) = max_tag_length
                 && *max_len == 0
             {
                 return Err(format!(
-                    "`{slug}` form: tags `{name}` max_tag_length must be at least 1."
+                    "{where_form}: tags `{name}` max_tag_length must be at least 1."
                 ));
             }
         }
         FieldKind::Json { rows } => {
-            check_json_field(&format!("`{slug}` form"), field, *rows)?;
+            check_json_field(where_form, field, *rows)?;
+        }
+        FieldKind::Repeater(rep) => {
+            check_repeater(where_form, field, rep, repeater_depth + 1)?;
         }
         _ => {}
     }
+    Ok(())
+}
+
+fn check_repeater(where_form: &str, field: &FieldSpec, rep: &RepeaterField, depth: u8) -> Result<(), String> {
+    let name = &field.schema.name;
+    let scope = format!("{where_form} repeater `{name}`");
+    if depth > 2 {
+        return Err(format!(
+            "{scope}: repeaters can be nested at most 2 levels deep; remove the inner `Repeater`."
+        ));
+    }
+    if field.repeater_fields.is_empty() || field.repeater_fields.len() > 30 {
+        return Err(format!(
+            "{scope}: must declare between 1 and 30 sub-fields (got {}).",
+            field.repeater_fields.len()
+        ));
+    }
+    if let Some(cols) = rep.columns
+        && !(1..=4).contains(&cols)
+    {
+        return Err(format!("{scope}: columns({cols}) must be 1, 2, 3 or 4."));
+    }
+    let grid_cols = rep.columns.unwrap_or(1);
+    if let Some(min) = rep.min_items
+        && min > 200
+    {
+        return Err(format!("{scope}: min_items({min}) must be between 0 and 200."));
+    }
+    if let Some(max) = rep.max_items
+        && !(1..=200).contains(&max)
+    {
+        return Err(format!("{scope}: max_items({max}) must be between 1 and 200."));
+    }
+    if let (Some(min), Some(max)) = (rep.min_items, rep.max_items)
+        && min > max
+    {
+        return Err(format!("{scope}: min_items({min}) cannot exceed max_items({max})."));
+    }
+    if let Some(key) = &rep.item_key
+        && !valid_field_name(key)
+    {
+        return Err(format!(
+            "{scope}: item_key `{key}` must be a valid field name (letters, digits, `_`, `.`)."
+        ));
+    }
+    if let Some(lock) = &rep.lock_field
+        && !valid_field_name(lock)
+    {
+        return Err(format!(
+            "{scope}: lock_field `{lock}` must be a valid field name (letters, digits, `_`, `.`)."
+        ));
+    }
+    if let (Some(key), Some(lock)) = (&rep.item_key, &rep.lock_field)
+        && key == lock
+    {
+        return Err(format!(
+            "{scope}: item_key and lock_field cannot share the same name `{key}`."
+        ));
+    }
+
+    let mut seen_sub = HashSet::new();
+    for sub in &field.repeater_fields {
+        let sub_name = sub.schema.name.as_str();
+        if !valid_field_name(sub_name) {
+            return Err(format!(
+                "{scope}: sub-field `{sub_name}` must be a valid field name (letters, digits, `_`, `.`)."
+            ));
+        }
+        if !seen_sub.insert(sub_name) {
+            return Err(format!("{scope}: duplicate sub-field `{sub_name}`."));
+        }
+        if rep.item_key.as_deref() == Some(sub_name) {
+            return Err(format!(
+                "{scope}: sub-field `{sub_name}` collides with `item_key(\"{sub_name}\")`; rename one of them."
+            ));
+        }
+        if rep.lock_field.as_deref() == Some(sub_name) {
+            return Err(format!(
+                "{scope}: sub-field `{sub_name}` collides with `lock_field(\"{sub_name}\")`; rename one of them."
+            ));
+        }
+        match &sub.schema.kind {
+            FieldKind::FileUpload { .. } => {
+                return Err(format!(
+                    "{scope}: sub-field `{sub_name}` is a `FileUpload`, which is not allowed inside a `Repeater`."
+                ));
+            }
+            FieldKind::Json { .. } => {
+                return Err(format!(
+                    "{scope}: sub-field `{sub_name}` is a `JsonInput`, which is not allowed inside a `Repeater`."
+                ));
+            }
+            FieldKind::Select { options, .. } if sub.relation.is_some() || options.is_none() => {
+                return Err(format!(
+                    "{scope}: sub-field `{sub_name}` is a relationship `Select`, which is not allowed inside a \
+                     `Repeater`; use static `.options(..)`."
+                ));
+            }
+            FieldKind::MultiSelect { options, .. }
+                if sub.relation.is_some() || sub.join.is_some() || options.is_none() =>
+            {
+                return Err(format!(
+                    "{scope}: sub-field `{sub_name}` is a relationship `MultiSelect`, which is not allowed inside a \
+                     `Repeater`; use static `.options(..)`."
+                ));
+            }
+            _ => {}
+        }
+        if let Some(FieldSpan::Columns(span_cols)) = sub.schema.span
+            && (span_cols == 0 || span_cols > grid_cols)
+        {
+            return Err(format!(
+                "{scope}: sub-field `{sub_name}` column_span({span_cols}) exceeds repeater columns({grid_cols})."
+            ));
+        }
+        check_field(&scope, sub, depth)?;
+    }
+
+    if let Some(item_label) = &rep.item_label {
+        let Some(label_field) = field.repeater_fields.iter().find(|sub| sub.schema.name == *item_label) else {
+            return Err(format!(
+                "{scope}: item_label `{item_label}` is not a declared sub-field of this repeater."
+            ));
+        };
+        if matches!(label_field.schema.kind, FieldKind::Repeater(_)) {
+            return Err(format!(
+                "{scope}: item_label `{item_label}` cannot point to a nested `Repeater`; pick a scalar sub-field."
+            ));
+        }
+    }
+
+    let mut extra_targets = Vec::new();
+    if let Some(key) = rep.item_key.as_deref() {
+        extra_targets.push((key, ExpectedConditionType::String));
+    }
+    if let Some(lock) = rep.lock_field.as_deref() {
+        extra_targets.push((lock, ExpectedConditionType::Bool));
+    }
+    check_field_conditions(&scope, &field.repeater_fields, &extra_targets)?;
     Ok(())
 }
 
@@ -674,109 +819,161 @@ fn single_value_target_type(kind: &FieldKind) -> Option<ExpectedConditionType> {
     }
 }
 
-fn check_disabled_when(slug: &str, fields: &[FieldSpec]) -> Result<(), String> {
+fn check_field_conditions(
+    where_scope: &str,
+    fields: &[FieldSpec],
+    extra_targets: &[(&str, ExpectedConditionType)],
+) -> Result<(), String> {
     let by_name: HashMap<&str, &FieldSpec> = fields.iter().map(|field| (field.schema.name.as_str(), field)).collect();
+    let extra_by_name: HashMap<&str, ExpectedConditionType> = extra_targets.iter().copied().collect();
+
     for field in fields {
-        let Some(cond) = &field.schema.disabled_when else {
-            continue;
-        };
         let name = field.schema.name.as_str();
-        if matches!(field.schema.kind, FieldKind::FileUpload { .. }) {
-            return Err(format!(
-                "`{slug}` form: field `{name}` is a `FileUpload`, which does not support `disabled_when` yet; remove \
-                 `.disabled_when(..)`."
-            ));
+        if let Some(cond) = &field.schema.disabled_when {
+            if matches!(field.schema.kind, FieldKind::FileUpload { .. }) {
+                return Err(format!(
+                    "{where_scope}: field `{name}` is a `FileUpload`, which does not support `disabled_when` yet; \
+                     remove `.disabled_when(..)`."
+                ));
+            }
+            if field.join.is_some() {
+                return Err(format!(
+                    "{where_scope}: field `{name}` is a `belongs_to_many` `MultiSelect`, which does not support \
+                     `disabled_when` yet; remove `.disabled_when(..)`."
+                ));
+            }
+            check_one_condition(
+                where_scope,
+                name,
+                "disabled_when",
+                cond,
+                field.condition_non_finite,
+                &by_name,
+                &extra_by_name,
+                false,
+            )?;
         }
-        if field.join.is_some() {
-            return Err(format!(
-                "`{slug}` form: field `{name}` is a `belongs_to_many` `MultiSelect`, which does not support \
-                 `disabled_when` yet; remove `.disabled_when(..)`."
-            ));
+        if let Some(cond) = &field.schema.visible_when {
+            check_one_condition(
+                where_scope,
+                name,
+                "visible_when",
+                cond,
+                field.visible_condition_non_finite,
+                &by_name,
+                &extra_by_name,
+                true,
+            )?;
         }
-        if field.condition_non_finite {
-            return Err(format!(
-                "`{slug}` form: field `{name}` `disabled_when` contains a non-finite number; pass a finite integer or \
-                 float."
-            ));
-        }
-        if cond.field == name {
-            return Err(format!(
-                "`{slug}` form: field `{name}` `disabled_when` cannot target itself; point it at another field in the \
-                 form."
-            ));
-        }
-        let Some(target) = by_name.get(cond.field.as_str()).copied() else {
-            return Err(format!(
-                "`{slug}` form: field `{name}` `disabled_when` targets `{}`, which is not a field in this form. Add \
-                 `{}` to the form or fix the target column.",
-                cond.field, cond.field
-            ));
-        };
-        if target.schema.disabled_when.is_some() {
-            return Err(format!(
-                "`{slug}` form: field `{name}` `disabled_when` targets `{}`, which also has `disabled_when`; chaining \
-                 is not supported. Point both fields at an independent field.",
-                cond.field
-            ));
-        }
-        match cond.op {
-            ConditionOp::Filled | ConditionOp::Blank => {}
-            ConditionOp::Eq | ConditionOp::Neq | ConditionOp::In | ConditionOp::NotIn => {
-                let op = condition_op_name(cond.op);
-                let Some(expected) = single_value_target_type(&target.schema.kind) else {
-                    return Err(format!(
-                        "`{slug}` form: field `{name}` `disabled_when` cannot use `{op}` on `{}` (`{}`), which is not \
-                         a single-value field; use `When::filled` / `When::blank` or target a single-value field.",
-                        cond.field,
-                        field_kind_name(&target.schema.kind),
-                    ));
-                };
-                let values: Vec<&ConditionValue> = match cond.op {
-                    ConditionOp::Eq | ConditionOp::Neq => match &cond.value {
-                        Some(v) => vec![v],
-                        None => {
-                            return Err(format!(
-                                "`{slug}` form: field `{name}` `disabled_when` `{op}` needs a comparison value."
-                            ));
-                        }
-                    },
-                    ConditionOp::In | ConditionOp::NotIn => {
-                        if cond.values.is_empty() || cond.values.len() > 50 {
-                            return Err(format!(
-                                "`{slug}` form: field `{name}` `disabled_when` `{op}` needs 1 to 50 values (got {}).",
-                                cond.values.len()
-                            ));
-                        }
-                        cond.values.iter().collect()
-                    }
-                    ConditionOp::Filled | ConditionOp::Blank => unreachable!(),
-                };
-                for value in values {
-                    if !expected.matches(value) {
+    }
+
+    check_visible_when_cycles(where_scope, fields)?;
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn check_one_condition(
+    where_scope: &str,
+    name: &str,
+    attr: &str,
+    cond: &FieldCondition,
+    non_finite: bool,
+    by_name: &HashMap<&str, &FieldSpec>,
+    extra_by_name: &HashMap<&str, ExpectedConditionType>,
+    allow_chaining: bool,
+) -> Result<(), String> {
+    if non_finite {
+        return Err(format!(
+            "{where_scope}: field `{name}` `{attr}` contains a non-finite number; pass a finite integer or float."
+        ));
+    }
+    if cond.field == name {
+        return Err(format!(
+            "{where_scope}: field `{name}` `{attr}` cannot target itself; point it at another field in the same scope."
+        ));
+    }
+    let real_target = by_name.get(cond.field.as_str()).copied();
+    let virtual_type = extra_by_name.get(cond.field.as_str()).copied();
+    if real_target.is_none() && virtual_type.is_none() {
+        return Err(format!(
+            "{where_scope}: field `{name}` `{attr}` targets `{}`, which is not a field in this form. Add `{}` to the \
+             same scope or fix the target.",
+            cond.field, cond.field
+        ));
+    }
+    if !allow_chaining
+        && let Some(target) = real_target
+        && target.schema.disabled_when.is_some()
+    {
+        return Err(format!(
+            "{where_scope}: field `{name}` `{attr}` targets `{}`, which also has `disabled_when`; chaining is not \
+             supported. Point both fields at an independent field.",
+            cond.field
+        ));
+    }
+    match cond.op {
+        ConditionOp::Filled | ConditionOp::Blank => {}
+        ConditionOp::Eq | ConditionOp::Neq | ConditionOp::In | ConditionOp::NotIn => {
+            let op = condition_op_name(cond.op);
+            let (expected, target_kind_label) = match (real_target, virtual_type) {
+                (Some(target), _) => {
+                    let Some(expected) = single_value_target_type(&target.schema.kind) else {
                         return Err(format!(
-                            "`{slug}` form: field `{name}` `disabled_when` compares `{}` (`{}`) against a {}; pass a \
-                             {}.",
+                            "{where_scope}: field `{name}` `{attr}` cannot use `{op}` on `{}` (`{}`), which is not a \
+                             single-value field; use `When::filled` / `When::blank` or target a single-value field.",
                             cond.field,
                             field_kind_name(&target.schema.kind),
-                            condition_value_type(value),
-                            expected.label(),
+                        ));
+                    };
+                    (expected, field_kind_name(&target.schema.kind))
+                }
+                (None, Some(vtype)) => (vtype, vtype.label()),
+                (None, None) => unreachable!(),
+            };
+            let values: Vec<&ConditionValue> = match cond.op {
+                ConditionOp::Eq | ConditionOp::Neq => match &cond.value {
+                    Some(v) => vec![v],
+                    None => {
+                        return Err(format!(
+                            "{where_scope}: field `{name}` `{attr}` `{op}` needs a comparison value."
                         ));
                     }
-                    if let ConditionValue::String(s) = value {
-                        let static_option_found = match &target.schema.kind {
-                            FieldKind::Select {
-                                options: Some(options), ..
-                            } => Some(options.iter().any(|o| o.value == *s)),
-                            FieldKind::Radio { options, .. } => Some(options.iter().any(|o| o.value == *s)),
-                            _ => None,
-                        };
-                        if static_option_found == Some(false) {
-                            return Err(format!(
-                                "`{slug}` form: field `{name}` `disabled_when` compares `{}` against `{s}`, which is \
-                                 not among its static options; pick a declared option value.",
-                                cond.field
-                            ));
-                        }
+                },
+                ConditionOp::In | ConditionOp::NotIn => {
+                    if cond.values.is_empty() || cond.values.len() > 50 {
+                        return Err(format!(
+                            "{where_scope}: field `{name}` `{attr}` `{op}` needs 1 to 50 values (got {}).",
+                            cond.values.len()
+                        ));
+                    }
+                    cond.values.iter().collect()
+                }
+                ConditionOp::Filled | ConditionOp::Blank => unreachable!(),
+            };
+            for value in values {
+                if !expected.matches(value) {
+                    return Err(format!(
+                        "{where_scope}: field `{name}` `{attr}` compares `{}` (`{target_kind_label}`) against a {}; \
+                         pass a {}.",
+                        cond.field,
+                        condition_value_type(value),
+                        expected.label(),
+                    ));
+                }
+                if let (Some(target), ConditionValue::String(s)) = (real_target, value) {
+                    let static_option_found = match &target.schema.kind {
+                        FieldKind::Select {
+                            options: Some(options), ..
+                        } => Some(options.iter().any(|o| o.value == *s)),
+                        FieldKind::Radio { options, .. } => Some(options.iter().any(|o| o.value == *s)),
+                        _ => None,
+                    };
+                    if static_option_found == Some(false) {
+                        return Err(format!(
+                            "{where_scope}: field `{name}` `{attr}` compares `{}` against `{s}`, which is not among \
+                             its static options; pick a declared option value.",
+                            cond.field
+                        ));
                     }
                 }
             }
@@ -785,26 +982,75 @@ fn check_disabled_when(slug: &str, fields: &[FieldSpec]) -> Result<(), String> {
     Ok(())
 }
 
-fn check_item_bounds(slug: &str, name: &str, min_items: Option<u16>, max_items: Option<u16>) -> Result<(), String> {
+fn check_visible_when_cycles(where_scope: &str, fields: &[FieldSpec]) -> Result<(), String> {
+    let index_by_name: HashMap<&str, usize> = fields
+        .iter()
+        .enumerate()
+        .map(|(i, field)| (field.schema.name.as_str(), i))
+        .collect();
+    let mut state = vec![0_u8; fields.len()]; // 0 = unvisited, 1 = visiting, 2 = done
+    for start in 0..fields.len() {
+        if state[start] != 0 {
+            continue;
+        }
+        let mut curr = start;
+        let mut path = Vec::new();
+        loop {
+            state[curr] = 1;
+            path.push(curr);
+            let next = fields[curr]
+                .schema
+                .visible_when
+                .as_ref()
+                .and_then(|cond| index_by_name.get(cond.field.as_str()).copied());
+            match next {
+                Some(target) if state[target] == 1 => {
+                    return Err(format!(
+                        "{where_scope}: `visible_when` conditions form a cycle involving `{}` and `{}`; break the \
+                         dependency loop.",
+                        fields[curr].schema.name, fields[target].schema.name
+                    ));
+                }
+                Some(target) if state[target] == 0 => {
+                    curr = target;
+                }
+                _ => {
+                    for idx in path {
+                        state[idx] = 2;
+                    }
+                    break;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn check_item_bounds(
+    where_form: &str,
+    name: &str,
+    min_items: Option<u16>,
+    max_items: Option<u16>,
+) -> Result<(), String> {
     if let Some(min) = min_items
         && (min == 0 || usize::from(min) > MAX_ARRAY_ITEMS)
     {
         return Err(format!(
-            "`{slug}` form: field `{name}` min_items({min}) must be between 1 and {MAX_ARRAY_ITEMS}."
+            "{where_form}: field `{name}` min_items({min}) must be between 1 and {MAX_ARRAY_ITEMS}."
         ));
     }
     if let Some(max) = max_items
         && (max == 0 || usize::from(max) > MAX_ARRAY_ITEMS)
     {
         return Err(format!(
-            "`{slug}` form: field `{name}` max_items({max}) must be between 1 and {MAX_ARRAY_ITEMS}."
+            "{where_form}: field `{name}` max_items({max}) must be between 1 and {MAX_ARRAY_ITEMS}."
         ));
     }
     if let (Some(min), Some(max)) = (min_items, max_items)
         && min > max
     {
         return Err(format!(
-            "`{slug}` form: field `{name}` min_items({min}) cannot exceed max_items({max})."
+            "{where_form}: field `{name}` min_items({min}) cannot exceed max_items({max})."
         ));
     }
     Ok(())
@@ -821,8 +1067,30 @@ fn check_relation(slug: &str, relation: &Relation, models: &HashSet<std::any::Ty
     ))
 }
 
+fn check_reorder(
+    where_table: &str,
+    resource_user: (std::any::TypeId, &'static str),
+    table: &TableSpec,
+) -> Result<(), String> {
+    if let Some(before) = &table.before_reorder {
+        if table.reorder.is_none() {
+            return Err(format!(
+                "{where_table}: `before_reorder(..)` requires `.reorderable(..)` on the same table."
+            ));
+        }
+        if before.user_type.0 != resource_user.0 {
+            return Err(format!(
+                "{where_table}: `before_reorder(..)` user type `{}` does not match resource user `{}`.",
+                before.user_type.1, resource_user.1
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn check_relation_managers(
     slug: &str,
+    resource_user: (std::any::TypeId, &'static str),
     relations: &[RelationCheckInfo],
     registered: &HashMap<&'static str, std::any::TypeId>,
     models: &HashSet<std::any::TypeId>,
@@ -890,14 +1158,8 @@ fn check_relation_managers(
             }
         }
         check_filter_defaults(&format!("`{where_rel}` table"), &rel.table.filters)?;
+        check_reorder(&format!("`{where_rel}` table"), resource_user, &rel.table)?;
         if let Some(form) = &rel.form {
-            if let Some(field) = form.fields.iter().find(|field| field.schema.disabled_when.is_some()) {
-                return Err(format!(
-                    "{where_rel}: field `{}` uses `disabled_when`, which is not supported in relation manager forms \
-                     yet; remove `.disabled_when(..)`.",
-                    field.schema.name
-                ));
-            }
             check_form(&where_rel, form)?;
             if let Some(field) = form.fields.iter().find(|field| field.upload.is_some()) {
                 return Err(format!(
@@ -991,25 +1253,16 @@ fn check_actions(
                     "{where_label}: dialog field `{field_name}` is a `FileUpload`, which an action dialog does not take."
                 ));
             }
-            if field.schema.disabled_when.is_some() {
+            if matches!(field.schema.kind, FieldKind::Repeater(_)) {
                 return Err(format!(
-                    "{where_label}: dialog field `{field_name}` uses `disabled_when`, which is not supported in action \
-                     dialogs yet; remove `.disabled_when(..)`."
+                    "{where_label}: dialog field `{field_name}` is a `Repeater`, which an action dialog does not take; \
+                     use `Repeater` in a resource or relation manager form."
                 ));
-            }
-            if let FieldKind::Json { rows } = field.schema.kind {
-                check_json_field(&where_label, field, rows)?;
             }
             if !field_names.insert(field_name) {
                 return Err(format!("{where_label}: duplicate dialog field `{field_name}`."));
             }
-            if let Some(FieldSpan::Columns(cols)) = field.schema.span
-                && !(1..=4).contains(&cols)
-            {
-                return Err(format!(
-                    "{where_label}: dialog field `{field_name}` column_span({cols}) must be 1, 2, 3 or 4."
-                ));
-            }
+            check_field(&where_label, field, 0)?;
             if let Some(relation) = &field.relation {
                 check_relation(&format!("{slug} action `{name}`"), relation, models)?;
             }
@@ -1021,6 +1274,7 @@ fn check_actions(
                 ));
             }
         }
+        check_field_conditions(&where_label, &action.fields, &[])?;
 
         match action.slot {
             ActionSlot::Row => {

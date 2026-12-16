@@ -20,9 +20,13 @@ pub struct Product {
     pub stock: i32,
     #[default]
     pub is_visible: bool,
+    pub hidden_reason: Option<String>,
     pub image_path: Option<String>,
     pub description: Option<String>,
     pub specs: Option<serde_json::Value>,
+    pub option_groups: Option<serde_json::Value>,
+    #[default]
+    pub position: i32,
     #[default]
     pub options: Json<Vec<String>>,
     #[default]

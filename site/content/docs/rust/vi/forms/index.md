@@ -25,6 +25,7 @@ Trong Tinoleaf, `Resource::form` mô tả cách trang tạo mới và trang ch�
 
 :::cards
 - forms/sections-and-layout | Khối và bố cục form | Cấu hình lưới 1 hoặc 2 cột, khối `Section`, cột bên `.aside()` và trường trải rộng.
-- forms/fields | Các loại trường | Tra cứu đủ tám builder trường nhập liệu, tuỳ chọn chung và ô chọn quan hệ.
+- forms/fields | Các loại trường | Tra cứu đủ mười lăm builder trường nhập liệu, `visible_when`/`disabled_when` và ô chọn quan hệ.
+- forms/repeater | Repeater | Dựng danh sách lặp 2 tầng với khoá phần tử và bảo vệ phần tử đã khoá.
 - forms/validation | Kiểm tra dữ liệu | Viết quy tắc `#[laravel::input]`, cập nhật một phần `PATCH` và kiểm tra trùng khoá.
 :::

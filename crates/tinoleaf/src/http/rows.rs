@@ -154,10 +154,16 @@ pub(crate) fn filtered<R: Resource>(
             };
             (column.source, direction)
         }
-        None => match (table.default_sort_column, &table.schema.default_sort) {
-            (Some(column), Some(sort)) => (column, sort.direction),
-            _ => (key, SortDirection::Desc),
-        },
+        None => {
+            if let Some(reorder) = &table.reorder {
+                (reorder.column, SortDirection::Asc)
+            } else {
+                match (table.default_sort_column, &table.schema.default_sort) {
+                    (Some(column), Some(sort)) => (column, sort.direction),
+                    _ => (key, SortDirection::Desc),
+                }
+            }
+        }
     };
     let order = |name: &str| match direction {
         SortDirection::Asc => column(name).asc(),

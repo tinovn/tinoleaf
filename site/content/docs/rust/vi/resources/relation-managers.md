@@ -68,9 +68,17 @@ fn relations() -> Vec<RelationManager<Self::Model, Self::User>> {
 | --- | --- | --- |
 | `.title(..)` | `ChildResource::plural_label()` | Tiêu đề hiển thị trên thẻ `Card` hoặc nhãn tab |
 | `.icon(..)` | `ChildResource::ICON` | Biểu tượng hai lớp đặt cạnh tiêu đề |
-| `.table(\|t\| ..)` | `ChildResource::table(..)` | Tuỳ biến cột, bộ lọc, thao tác dòng và sắp xếp mặc định |
-| `.form(\|f\| ..)` | Không có (`None`) | Biểu mẫu hộp thoại tạo/sửa nhanh cho `has_many` |
+| `.table(\|t\| ..)` | `ChildResource::table(..)` | Tuỳ biến cột, bộ lọc, thao tác dòng, `.reorderable(..)` / `.before_reorder(..)` và sắp xếp mặc định |
+| `.form(\|f\| ..)` | Không có (`None`) | Biểu mẫu hộp thoại tạo/sửa nhanh cho `has_many` (hỗ trợ `Repeater`, `visible_when` và `disabled_when`) |
 | `.allow_on_view()` | `false` (chỉ đọc) | Cho phép giữ các nút ghi (`create`, `attach`, `detach`) trên trang Xem chi tiết |
+
+## Kéo thả sắp xếp bản ghi con `has_many` {#sap-xep}
+
+Bật kéo thả sắp xếp ngay trong bảng quan hệ `has_many` bằng `.reorderable(Child::position)` (và tuỳ chọn `.before_reorder(..)`) bên trong `.table(|t| ...)`. Ứng dụng mẫu Shop cho phép đổi thứ tự sản phẩm theo từng danh mục và chặn kéo sản phẩm đang ẩn lên trước sản phẩm đang hiện:
+
+{{snippet:category-products-reorder}}
+
+Kéo thả chỉ áp dụng cho quan hệ `has_many` (quan hệ `belongs_to_many` không phát `reorderable` trong `_schema` và trả `404` ở `_reorder`). `POST _relations/{res}/{key}/{rel}/_reorder` kiểm `can_update` của cha và `can_update` trên toàn bộ bản ghi con đang sống thuộc cha (`1..=200` khoá) trước khi chạy `before_reorder` và ghi vị trí `1..=n` trong một transaction.
 
 ## Kiểm tra lúc khởi động (`Panel::check`) {#kiem-tra-khoi-dong}
 
@@ -90,6 +98,7 @@ Mọi endpoint dưới `{path}/_relations/{resource}/{key}/{relation}/...` đề
 | `POST _relations/{res}/{key}/{rel}/_records` | Cha `can_update` + con `can_create` (`has_many`) | `201 Saved` |
 | `PATCH _relations/{res}/{key}/{rel}/_records/{child_key}` | Cha `can_update` + con thuộc cha + con `can_update` | `200 Saved` |
 | `DELETE _relations/{res}/{key}/{rel}/_records/{child_key}` | Cha `can_update` + con thuộc cha + con `can_delete` | `204` |
+| `POST _relations/{res}/{key}/{rel}/_reorder` | Cha `can_update` + con `can_update` trên mọi con đang sống (`has_many`, 1–200 khoá) | `204` |
 | `GET _relations/{res}/{key}/{rel}/_attach-options?q=` | Cha `can_update` + con `can_view_any` (`belongs_to_many`) | `200 Options` (loại sẵn dòng đã gắn) |
 | `POST _relations/{res}/{key}/{rel}/_attach` | Cha `can_update` + con nằm trong `Child::query(user)` | `200 ActionResult` |
 | `POST _relations/{res}/{key}/{rel}/_detach` | Cha `can_update` (`belongs_to_many`, 1–100 khoá) | `200 ActionResult` |
