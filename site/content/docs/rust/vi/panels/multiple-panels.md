@@ -19,7 +19,7 @@ providers.add(
 );
 ```
 
-Mỗi panel giữ riêng mã `id`, tiền tố `path`, thương hiệu (`brand`, `brand_color`, `logo_url`), điều hướng, danh sách resource, widget và bộ đếm `rate_limit` tách biệt theo `panel.id`.
+Mỗi panel giữ riêng mã `id`, tiền tố `path`, thương hiệu (`brand`, `brand_color`, `chrome_color`, `logo_url`), điều hướng, danh sách resource, widget và bộ đếm `rate_limit` tách biệt theo `panel.id`.
 
 ## Phân quyền `access` theo vai trò {#phan-quyen-access}
 
@@ -66,7 +66,7 @@ Khi khởi động, `Panel::check` và `TinoleafServiceProvider::boot` chặn s�
 | Trùng `panel.path` | Bị router từ chối trùng đường dẫn khi dựng ứng dụng. |
 | Đường dẫn lồng nhau | Dừng khởi động khi một đường dẫn là tiền tố phân đoạn của đường dẫn khác (ví dụ `/admin` và `/admin/warehouse`). Đặt ngang hàng như `/admin` và `/warehouse` (`/admin` và `/administration` vẫn hợp lệ vì khác phân đoạn). |
 | Đường dẫn dưới `/vendor` | Dừng khởi động nếu `path` là `/vendor` hoặc bắt đầu bằng `/vendor/`, tránh đụng vùng phục vụ tài nguyên tĩnh `/vendor/tinoleaf/`. |
-| Sai mã màu `brand_color` | Dừng khởi động nếu không đúng dạng `#rrggbb` (6 chữ số thập lục phân). |
+| Sai mã màu `brand_color` / `chrome_color` | Dừng khởi động nếu không đúng dạng `#rrggbb` (6 chữ số thập lục phân). |
 
 ## Nhiều kiểu `Authenticatable` {#nhieu-kieu-authenticatable}
 

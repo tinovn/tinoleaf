@@ -71,6 +71,18 @@ fn relations() -> Vec<RelationManager<Self::Model, Self::User>> {
 | `.table(\|t\| ..)` | `ChildResource::table(..)` | Custom columns, filters, actions, `.reorderable(..)` / `.before_reorder(..)`, and default sort |
 | `.form(\|f\| ..)` | `None` | Modal create/edit form for `has_many` (supports `Repeater`, `visible_when`, and `disabled_when`) |
 | `.allow_on_view()` | `false` (read-only) | Keeps write buttons (`create`, `attach`, `detach`) enabled on the view page |
+| `.hidden_on_edit()` | `false` | Omits this relation from `Page.relations` on the edit page so it appears only on the view page (requires `Resource::infolist`) |
+| `.empty_action(label, fn)` | `None` | Adds a parent-aware empty-state `<a href>` link button on the relation's table (overrides any static `Table::empty_action`; requires `.empty_state(..)`) |
+
+## View-only relations (`hidden_on_edit`) {#hidden-on-edit}
+
+Call `.hidden_on_edit()` on a `has_many` or `belongs_to_many` builder when a relation belongs on the read-only **View** page rather than crowding the **Edit** form. Combine it with `.allow_on_view()` if operators should still create, attach, or detach related records from the view page, as in the Shop demo's customer orders relation:
+
+{{snippet:customer-orders-view-only}}
+
+- On the edit page (`GET {path}/_schema?page={resource}/{key}/edit`), `hidden_on_edit` relations are omitted from `Page.relations` (and the `relations` key is dropped when none remain).
+- On the view page (`GET {path}/_schema?page={resource}/{key}`), the relation renders normally, and all `_relations/**` endpoints remain unchanged.
+- `Panel::check` rejects `.hidden_on_edit()` when the parent resource has no `infolist` (otherwise the relation would never appear anywhere).
 
 ## Reordering `has_many` records {#reordering}
 
@@ -87,6 +99,8 @@ Reordering is available on `has_many` relations only (`belongs_to_many` relation
 1. **Child resource must be registered in the same `Panel`:** omitting `.resource::<ChildResource>()` stops startup with fix guidance so the child resource's `query(user)` and policies always guard related rows.
 2. **Relation name must be a unique slug on the parent:** lowercase letters, digits, and `-`; duplicate names on the same parent resource fail boot.
 3. **Parent foreign key forbidden in `has_many` forms:** including `Order::customer_id` in `.form(..)` is rejected at startup because the server binds the foreign key directly from the parent route key, preventing cross-parent reassignment.
+4. **`hidden_on_edit()` requires a view page:** declaring `.hidden_on_edit()` on a parent resource with no `infolist` fails boot with guidance to add `fn infolist` or remove `.hidden_on_edit()`.
+5. **Empty-state action requirements:** `.empty_action(label, ..)` (on the relation builder or via `.table(|t| t.empty_action(..))`) requires `.empty_state(..)` on the relation's table and a 1–60 character label (plus a safe relative URL when static).
 
 ## HTTP contract and parent-before-child authorization {#http-contract}
 

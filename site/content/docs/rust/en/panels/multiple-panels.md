@@ -19,7 +19,7 @@ providers.add(
 );
 ```
 
-Each panel owns its own `id`, URL `path`, branding (`brand`, `brand_color`, `logo_url`), navigation, resources, dashboard widgets, and per-panel `rate_limit` keys scoped by `panel.id`.
+Each panel owns its own `id`, URL `path`, branding (`brand`, `brand_color`, `chrome_color`, `logo_url`), navigation, resources, dashboard widgets, and per-panel `rate_limit` keys scoped by `panel.id`.
 
 ## Role-based `access` checks {#role-based-access}
 
@@ -66,7 +66,7 @@ At boot, `Panel::check` and `TinoleafServiceProvider::boot` reject conflicting p
 | Duplicate `panel.path` | Rejected by the router when building the application routes. |
 | Nested paths | Fails at boot when one path is a segment prefix of another (for example `/admin` and `/admin/warehouse`). Place panels side by side like `/admin` and `/warehouse` (`/admin` and `/administration` are distinct segments and allowed). |
 | Path under `/vendor` | Fails at boot if `path` is `/vendor` or starts with `/vendor/`, protecting static bundle routes under `/vendor/tinoleaf/`. |
-| Invalid `brand_color` | Fails at boot unless formatted as `#rrggbb` (six hexadecimal digits). |
+| Invalid `brand_color` / `chrome_color` | Fails at boot unless formatted as `#rrggbb` (six hexadecimal digits). |
 
 ## Multiple `Authenticatable` types {#multiple-authenticatable-types}
 

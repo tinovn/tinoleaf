@@ -71,6 +71,18 @@ fn relations() -> Vec<RelationManager<Self::Model, Self::User>> {
 | `.table(\|t\| ..)` | `ChildResource::table(..)` | Tuỳ biến cột, bộ lọc, thao tác dòng, `.reorderable(..)` / `.before_reorder(..)` và sắp xếp mặc định |
 | `.form(\|f\| ..)` | Không có (`None`) | Biểu mẫu hộp thoại tạo/sửa nhanh cho `has_many` (hỗ trợ `Repeater`, `visible_when` và `disabled_when`) |
 | `.allow_on_view()` | `false` (chỉ đọc) | Cho phép giữ các nút ghi (`create`, `attach`, `detach`) trên trang Xem chi tiết |
+| `.hidden_on_edit()` | `false` | Ẩn quan hệ này khỏi `Page.relations` trên trang Chỉnh sửa để chỉ hiện ở trang Xem chi tiết (đòi hỏi có `Resource::infolist`) |
+| `.empty_action(label, fn)` | Không có (`None`) | Gắn nút liên kết `<a href>` theo bản ghi cha ở trạng thái trống của bảng quan hệ (đè lên `Table::empty_action` tĩnh; đòi `.empty_state(..)`) |
+
+## Quan hệ chỉ hiện ở trang xem (`hidden_on_edit`) {#hidden-on-edit}
+
+Gọi `.hidden_on_edit()` trên builder `has_many` hoặc `belongs_to_many` khi danh sách bản ghi liên quan chỉ nên xuất hiện ở trang **Xem chi tiết** thay vì làm dài biểu mẫu **Chỉnh sửa**. Kết hợp cùng `.allow_on_view()` nếu vẫn muốn cho tạo, gắn hoặc gỡ bản ghi con ngay trên trang xem, như quan hệ đơn hàng của khách trong ứng dụng mẫu Shop:
+
+{{snippet:customer-orders-view-only}}
+
+- Trên trang sửa (`GET {path}/_schema?page={resource}/{key}/edit`), các quan hệ có `.hidden_on_edit()` bị loại khỏi `Page.relations` (và bỏ luôn khoá `relations` khi không còn quan hệ nào).
+- Trên trang xem (`GET {path}/_schema?page={resource}/{key}`), quan hệ hiển thị bình thường; mọi endpoint `_relations/**` giữ nguyên.
+- `Panel::check` dừng ứng dụng lúc khởi động nếu resource cha không khai báo `infolist` (vì khi đó quan hệ sẽ không xuất hiện ở đâu).
 
 ## Kéo thả sắp xếp bản ghi con `has_many` {#sap-xep}
 
@@ -87,6 +99,8 @@ Kéo thả chỉ áp dụng cho quan hệ `has_many` (quan hệ `belongs_to_many
 1. **Tài nguyên con phải đăng ký trong cùng `Panel`:** thiếu `.resource::<ChildResource>()` sẽ dừng ứng dụng kèm hướng dẫn đăng ký để `query(user)` và policy của con luôn canh giữ dữ liệu.
 2. **Tên quan hệ là slug duy nhất trên tài nguyên cha:** chỉ gồm chữ thường, chữ số và `-`; trùng tên trên cùng tài nguyên cha bị từ chối lúc boot.
 3. **Form `has_many` không được chứa cột khoá ngoại của cha:** đưa `Order::customer_id` vào `.form(..)` sẽ bị `Panel::check` chặn ngay vì máy chủ tự ràng buộc khoá ngoại theo bản ghi cha, tránh bị ghi đè sang bản ghi cha khác.
+4. **`.hidden_on_edit()` bắt buộc có trang Xem:** khai `.hidden_on_edit()` trên tài nguyên cha không có `infolist` sẽ dừng lúc boot kèm hướng dẫn khai `fn infolist` hoặc bỏ `.hidden_on_edit()`.
+5. **Điều kiện của nút trạng thái trống:** `.empty_action(label, ..)` (trên builder quan hệ hoặc trong `.table(|t| t.empty_action(..))`) đòi hỏi bảng quan hệ có `.empty_state(..)` và nhãn dài 1–60 ký tự (kèm luật URL tương đối an toàn nếu dùng bản cố định).
 
 ## Hợp đồng HTTP và phân quyền cha trước, con sau {#hop-dong-http}
 

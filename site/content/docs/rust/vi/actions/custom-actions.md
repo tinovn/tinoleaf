@@ -59,14 +59,34 @@ HeaderAction::<User>::make("recalculate-stock", "Đồng bộ tồn kho")
     })
 ```
 
+## Action dạng liên kết (`url` và `new_tab`) {#link-actions}
+
+Trên `Action<M, U>` một bản ghi không có biểu mẫu hộp thoại (`NoInput`), gọi `.url(|record: &M| -> Option<String>)` (và tuỳ chọn `.new_tab()`) thay cho `.handle(..)` để vẽ một liên kết `<a href>` thường (tải cả trang, không qua router SPA) ở đầu trang xem/sửa (`Resource::header_actions`) hoặc trong menu từng dòng (`Table::action`).
+
+Action liên kết ở đầu trang sản phẩm trong Shop (`ProductResource::header_actions`):
+
+{{snippet:product-link-action}}
+
+Action liên kết ở từng dòng đơn hàng mở trong thẻ mới (`OrderResource::table`):
+
+{{snippet:order-row-link-action}}
+
+- **Kiểm `can_run` trước khi tính URL:** máy chủ luôn chạy `.can_run(user, record)` **trước** và chỉ gọi closure `.url(..)` khi `can_run` trả `true` (trên dòng bảng, bản ghi đang trong thùng rác luôn trả `false` và không tính URL).
+- **Ẩn theo từng bản ghi:** trả về `None` sẽ ẩn action cho bản ghi đó (`_can.actions[tên] = false` và không có trong `_action_urls` của dòng; bỏ khỏi `Page.actions` trên trang xem/sửa).
+- **Luật URL tương đối an toàn:** URL phải bắt đầu bằng `/` (ký tự thứ hai không phải `/`), không chứa `\`, khoảng trắng hay ký tự điều khiển và dài tối đa `2048` ký tự (cùng một luật với `TextColumn::url` và `TextEntry::url`). URL sai bị bỏ và ghi cảnh báo `warn` tối đa một lần cho mỗi action trong một request.
+- **`new_tab()`:** thêm `target="_blank" rel="noopener noreferrer"` cùng văn bản ẩn cho trình đọc màn hình báo mở thẻ mới.
+- **Không chạy qua `POST _action`:** `POST {path}/_action/{resource}/{tên}` tới một action liên kết trả `404` ngay lập tức, trước khi đọc thân request hay kiểm quyền resource.
+- **Phạm vi:** chỉ hỗ trợ trên `Action<M, U>` (`NoInput`); không dùng cho `Action::with_input`, `HeaderAction` hay `BulkCustomAction`.
+
 ## Quy tắc `can_run` bắt buộc và kiểm tra lúc boot {#kiem-tra-boot}
 
 `Panel::check()` từ chối khởi động ứng dụng (`PanelError`) nếu một action vi phạm bất kỳ quy tắc an toàn nào sau đây:
 
-1. **Bắt buộc khai báo `can_run` và `handle` / `handle_batch`:** không có mặc định cho phép chạy; quên `.can_run(...)` làm app dừng ngay lúc boot.
-2. **Tên slug hợp lệ, không trùng, không lấy tên dành riêng:** tên phải khớp quy tắc slug (chữ thường, số, `-`) và không được trùng `bulk_delete`, `edit`, `delete`, `view`, `restore`, `force_delete`, `bulk_restore`, `bulk_force_delete`.
-3. **Dùng lại trên dòng và đầu trang sửa:** chỉ cho phép cùng tên giữa `Table::action` và `Resource::header_actions` khi khai báo schema hoàn toàn khớp nhau (nên tách thành hàm helper dùng chung như ví dụ Shop).
-4. **Kiểu người dùng và trường quan hệ khớp panel:** `User` của action phải khớp `Resource::User`, `min_reason` nằm trong `1..=500`, và mọi `Select` quan hệ trong hộp thoại phải trỏ tới model đã đăng ký resource trong panel.
+1. **Bắt buộc khai báo `can_run` và `handle` / `handle_batch` (hoặc `.url(..)`):** không có mặc định cho phép chạy; quên `.can_run(...)` làm app dừng ngay lúc boot, còn action không phải liên kết bắt buộc có `.handle(...)` / `.handle_batch(...)`.
+2. **Ràng buộc action liên kết:** `.url(..)` không được đi cùng `.handle(..)`, `.field(..)` hay bất kỳ `.confirm*(..)` nào; `.new_tab()` bắt buộc phải đi cùng `.url(..)`.
+3. **Tên slug hợp lệ, không trùng, không lấy tên dành riêng:** tên phải khớp quy tắc slug (chữ thường, số, `-`) và không được trùng `bulk_delete`, `edit`, `delete`, `view`, `restore`, `force_delete`, `bulk_restore`, `bulk_force_delete`.
+4. **Dùng lại trên dòng và đầu trang sửa:** chỉ cho phép cùng tên giữa `Table::action` và `Resource::header_actions` khi khai báo schema hoàn toàn khớp nhau (nên tách thành hàm helper dùng chung như ví dụ Shop).
+5. **Kiểu người dùng và trường quan hệ khớp panel:** `User` của action phải khớp `Resource::User`, `min_reason` nằm trong `1..=500`, và mọi `Select` quan hệ trong hộp thoại phải trỏ tới model đã đăng ký resource trong panel.
 
 ## Máy chủ kiểm gì khi chạy action {#tren-may-chu}
 

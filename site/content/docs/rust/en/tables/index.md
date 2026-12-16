@@ -27,10 +27,31 @@ order: 50
 | `.before_reorder(hook)` | Runs `|ctx: ActionContext<U>, records: Vec<M>| async move { ... }` inside the reorder transaction before updating positions; return `422` (`invalid!`) to reject the entire batch |
 | `.per_page(u32)` | Default page size from `{10, 25, 50, 100}` (default `25`, checked by `Panel::check`) |
 | `.empty_state(title, desc)` | Custom heading and optional subtitle when no rows match |
+| `.empty_action(label, url)` | Primary `<a href>` link button shown under the empty-state description when the table is genuinely empty (requires `.empty_state(..)`, 1–60 char label, safe relative URL) |
 | `.action(..)` | Adds `EditAction` (`can_update`) or `DeleteAction` (`can_delete`) to each permitted row |
 | `.bulk_action(..)` | Adds `BulkDeleteAction` (`can_delete` per row) for multi-row selection |
 | `.export_csv(..)` | Enables CSV export in the page header and bulk toolbar via `CsvExport` (mandatory `can_export`) |
 | `.import_csv(..)` | Enables the CSV import dialog with template download and row validation via `CsvImport` (mandatory `can_import`) |
+
+## Empty-state link button (`empty_action`) {#empty-action}
+
+Attach a primary link button below the empty-state description with `.empty_action(label, url)` on `Table<M>` (for a fixed URL) or `.empty_action(label, |parent: &M| -> Option<String>)` on a `RelationManager` (for a URL computed from the parent record). The renderer displays the button as a plain `<a href>` (full-page navigation) **only when the table is genuinely empty** — no search query, no active filter value, and not in trash mode.
+
+Static button on a resource table:
+
+```rust check="Table,TextColumn,empty_state,empty_action"
+Table::<Product>::new()
+    .column(TextColumn::make(Product::name).label("Product"))
+    .empty_state("No products yet", Some("Browse categories before adding products."))
+    .empty_action("View categories", "/admin/categories")
+```
+
+Parent-aware button on a relation manager in Shop (`ProductResource::relations`):
+
+{{snippet:product-tags-empty-action}}
+
+- **Overriding and hiding on relations:** when a relation declares `.empty_action(label, |parent| ...)`, the server evaluates it for the loaded parent record on both edit and view pages, overriding any static `Table::empty_action` on that relation's table. Returning `None` or an unsafe relative URL omits the button (and clears any static button), logging a warning once when a URL fails the safe relative URL rule.
+- **Boot checks (`Panel::check`):** startup fails if `.empty_action(..)` is declared without `.empty_state(..)`, if the label is empty or exceeds `60` characters, or if a static URL fails the safe relative URL rule (starts with `/`, not `//`, no `\`, whitespace, or control characters, at most `2048` characters).
 
 ## Drag-and-drop row reordering (`reorderable`, `before_reorder`) {#reorderable}
 
