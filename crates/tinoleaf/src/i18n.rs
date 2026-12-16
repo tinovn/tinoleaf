@@ -38,6 +38,7 @@ pub(crate) enum Text {
     UnknownBrowser,
     On,
     ReorderKeys,
+    OptionsRequestInvalid,
 }
 
 impl Text {
@@ -111,6 +112,8 @@ impl Text {
             (Self::IdsCount, Locale::En) => "Select from 1 to 100 records.",
             (Self::ReorderKeys, Locale::Vi) => "Danh sách thứ tự phải có từ 1 đến 200 dòng, không dòng nào lặp lại.",
             (Self::ReorderKeys, Locale::En) => "The order must list 1 to 200 rows, none twice.",
+            (Self::OptionsRequestInvalid, Locale::Vi) => "Dữ liệu yêu cầu danh sách lựa chọn không hợp lệ.",
+            (Self::OptionsRequestInvalid, Locale::En) => "The options request payload is not valid.",
             (Self::UnknownTrashed, Locale::Vi) => "Bộ lọc thùng rác không hợp lệ.",
             (Self::UnknownTrashed, Locale::En) => "The trash filter is not valid.",
             (Self::UnknownRange, Locale::Vi) => "Biểu đồ không có khoảng thời gian này.",

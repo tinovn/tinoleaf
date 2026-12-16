@@ -142,6 +142,16 @@ pub struct Choice {
     pub label: String,
 }
 
+impl Choice {
+    /// Creates a choice with wire `value` and display `label`.
+    pub fn new(value: impl Into<String>, label: impl Into<String>) -> Self {
+        Self {
+            value: value.into(),
+            label: label.into(),
+        }
+    }
+}
+
 /// One choice with an optional helper description (checkbox list and radio fields).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChoiceWithDescription {

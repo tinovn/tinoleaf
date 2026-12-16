@@ -43,12 +43,14 @@ pub struct Item {
     pub weight: f64,
     pub amount: i64,
     pub state: String,
+    pub sub_state: Option<String>,
     pub enabled: bool,
     pub due_on: Date,
     pub owner_id: u64,
     pub notes: String,
     pub starts_at: Timestamp,
     pub allergens: Json<Vec<String>>,
+    pub related_codes: Option<Json<Vec<String>>>,
     pub channels: Json<Vec<String>>,
     pub tier: String,
     pub serving_options: Option<Json<Vec<String>>>,
@@ -701,7 +703,8 @@ fn every_kind_equals_the_all_kinds_fixture() {
                 .description(Item::subtitle)
                 .mono()
                 .copyable()
-                .limit(60),
+                .limit(60)
+                .url(|item: &Item| Some(format!("/admin/items/{}", item.id))),
         )
         .column(NumberColumn::make(Item::weight).decimals(2).suffix("kg"))
         .column(MoneyColumn::make(Item::amount).currency("USD").decimals(2))
@@ -749,6 +752,13 @@ fn every_kind_equals_the_all_kinds_fixture() {
                 )
                 .field(Select::make(Item::state).options([("on", "On")]).default("on"))
                 .field(Select::make(Item::owner_id).relationship(Owner::name).searchable())
+                .field(
+                    Select::make(Item::sub_state)
+                        .label("Sub-state")
+                        .searchable()
+                        .options_using(|_ctx: OptionsContext<Staff>| async move { Ok(Vec::new()) })
+                        .depends_on(["state"]),
+                )
                 .field(Toggle::make(Item::enabled).default(false))
                 .field(NumberInput::make(Item::weight).min(0).max(99.5).step(0.5).suffix("kg"))
                 .field(
@@ -792,6 +802,13 @@ fn every_kind_equals_the_all_kinds_fixture() {
                     MultiSelect::belongs_to_many("tag_ids", Item::tags, Tag::name)
                         .label("Tags")
                         .searchable(),
+                )
+                .field(
+                    MultiSelect::make(Item::related_codes)
+                        .label("Related codes")
+                        .searchable()
+                        .options_using(|_ctx: OptionsContext<Staff>| async move { Ok(Vec::new()) })
+                        .depends_on(["state"]),
                 )
                 .field(
                     CheckboxList::make(Item::channels)
@@ -889,20 +906,14 @@ fn every_kind_equals_the_all_kinds_fixture() {
         )]);
     let expected = fixture("page.all-kinds");
     let got_table = to_value(&table.schema());
-    // page.all-kinds.json also carries v1.5 image column and v1.9 TextColumn.link whose builders
-    // live in other tasks; compare the built column subset here.
+    // page.all-kinds.json also carries v1.5 image column (tested in tests/uploads.rs);
+    // compare the built column subset here.
     let expected_built_columns: Vec<Value> = expected["table"]["columns"]
         .as_array()
         .unwrap()
         .iter()
         .filter(|c| c["type"].as_str() != Some("image"))
-        .map(|c| {
-            let mut col = c.clone();
-            if let Some(obj) = col.as_object_mut() {
-                obj.remove("link");
-            }
-            col
-        })
+        .cloned()
         .collect();
     assert_eq!(got_table["columns"].as_array().unwrap(), &expected_built_columns);
     assert_eq!(got_table["filters"], expected["table"]["filters"]);
@@ -932,14 +943,12 @@ fn every_kind_equals_the_all_kinds_fixture() {
         got_table["bulk_actions"].as_array().unwrap().iter().collect::<Vec<_>>(),
         expected_v10_bulk
     );
-    // page.all-kinds.json also carries v1.5 file_upload (tested in tests/uploads.rs) and v1.9
-    // options_from_server fields whose builders live in other tasks; compare the form after removing them here.
+    // page.all-kinds.json also carries v1.5 file_upload (tested in tests/uploads.rs);
+    // compare the form after removing file_upload here.
     let mut expected_form = expected["form"].clone();
     for section in expected_form["sections"].as_array_mut().unwrap() {
         let fields = section["fields"].as_array_mut().unwrap();
-        fields.retain(|f| {
-            f["type"].as_str() != Some("file_upload") && f.get("options_from_server") != Some(&json!(true))
-        });
+        fields.retain(|f| f["type"].as_str() != Some("file_upload"));
     }
     assert_eq!(to_value(&form.schema()), expected_form);
 }

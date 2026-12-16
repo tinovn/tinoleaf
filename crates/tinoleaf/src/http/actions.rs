@@ -13,6 +13,7 @@ use laravel::model::Model;
 use laravel::routing::Params;
 use laravel::validation::{InvalidInput, ValidationError, invalid};
 
+use super::options;
 use super::records::{check_field_relations, prepare_action_data};
 use super::support::{current_user, forbidden, not_found, parse_key, transaction};
 use super::trash;
@@ -127,9 +128,17 @@ pub(crate) async fn custom<R: Resource>(
                 return Err(forbidden());
             }
             let reason = checked_reason(panel.locale, action.schema(), body.reason.as_deref())?;
-            let data = prepare_action_data(panel.locale, action.fields(), data)?;
-            let input = action.validate_input(Some(request), Some(&data)).await?;
-            check_field_relations(panel, &*user, action.fields(), &data).await?;
+            let prepared = prepare_action_data(panel.locale, action.fields(), data)?;
+            let input = action.validate_input(Some(request), Some(&prepared.body)).await?;
+            check_field_relations(panel, &*user, action.fields(), &prepared.body).await?;
+            options::check_field_options(
+                panel.locale,
+                Arc::clone(&user),
+                Some(raw),
+                &prepared.body,
+                &prepared.option_checks,
+            )
+            .await?;
             let ctx = context(panel, &user, reason);
             transaction::<R::Model, _>(async move || {
                 let outcome = action.run(ctx, model, input).await?;
@@ -182,9 +191,17 @@ pub(crate) async fn custom<R: Resource>(
                 });
             }
             let reason = checked_reason(panel.locale, action.schema(), body.reason.as_deref())?;
-            let data = prepare_action_data(panel.locale, action.fields(), data)?;
-            let input = action.validate_input(Some(request), Some(&data)).await?;
-            check_field_relations(panel, &*user, action.fields(), &data).await?;
+            let prepared = prepare_action_data(panel.locale, action.fields(), data)?;
+            let input = action.validate_input(Some(request), Some(&prepared.body)).await?;
+            check_field_relations(panel, &*user, action.fields(), &prepared.body).await?;
+            options::check_field_options(
+                panel.locale,
+                Arc::clone(&user),
+                None,
+                &prepared.body,
+                &prepared.option_checks,
+            )
+            .await?;
             let ctx = context(panel, &user, reason);
             let mut result = transaction::<R::Model, _>(async move || {
                 let mut result = action.run_batch(ctx, allowed, input).await?.into_result();
@@ -210,9 +227,17 @@ pub(crate) async fn custom<R: Resource>(
                 return Err(forbidden());
             }
             let reason = checked_reason(panel.locale, action.schema(), body.reason.as_deref())?;
-            let data = prepare_action_data(panel.locale, action.fields(), data)?;
-            let input = action.validate_input(Some(request), Some(&data)).await?;
-            check_field_relations(panel, &*user, action.fields(), &data).await?;
+            let prepared = prepare_action_data(panel.locale, action.fields(), data)?;
+            let input = action.validate_input(Some(request), Some(&prepared.body)).await?;
+            check_field_relations(panel, &*user, action.fields(), &prepared.body).await?;
+            options::check_field_options(
+                panel.locale,
+                Arc::clone(&user),
+                None,
+                &prepared.body,
+                &prepared.option_checks,
+            )
+            .await?;
             let ctx = context(panel, &user, reason);
             transaction::<R::Model, _>(async move || {
                 let mut result = action.run(ctx, input).await?.into_result();

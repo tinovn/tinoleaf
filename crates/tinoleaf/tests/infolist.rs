@@ -220,7 +220,14 @@ fn infolist_equals_the_all_kinds_fixture() {
             InfolistSection::make("All entries")
                 .description("One of each.")
                 .columns(2)
-                .entry(TextEntry::make(Item::title).mono().copyable().placeholder("Untitled"))
+                .entry(
+                    TextEntry::make(Item::title)
+                        .mono()
+                        .copyable()
+                        .placeholder("Untitled")
+                        .url(|item: &Item| Some(format!("/admin/_files/items/{}/file", item.id)))
+                        .download(),
+                )
                 .entry(NumberEntry::make(Item::weight).decimals(2).suffix("kg"))
                 .entry(MoneyEntry::make(Item::amount).currency("USD").decimals(2))
                 .entry(BadgeEntry::make(Item::state).option("on", "On", Color::Success))
@@ -233,17 +240,12 @@ fn infolist_equals_the_all_kinds_fixture() {
                 .aside()
                 .entry(DateEntry::make(Item::starts_at).label("Starts")),
         );
-    // page.all-kinds.json also carries v1.5 image entry and v1.9 TextEntry.link whose builders
-    // live in other tasks; compare the built infolist entry subset here.
+    // page.all-kinds.json also carries v1.5 image entry (tested in tests/uploads.rs);
+    // compare the built infolist entry subset here.
     let mut expected_infolist = fixture("page.all-kinds")["infolist"].clone();
     for section in expected_infolist["sections"].as_array_mut().unwrap() {
         let entries = section["entries"].as_array_mut().unwrap();
         entries.retain(|e| e["type"].as_str() != Some("image"));
-        for entry in entries.iter_mut() {
-            if let Some(obj) = entry.as_object_mut() {
-                obj.remove("link");
-            }
-        }
     }
     assert_eq!(to_value(&infolist.schema()), expected_infolist);
 }
