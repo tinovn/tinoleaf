@@ -20,7 +20,7 @@ Tinoleaf được phát triển mã nguồn mở tại `https://github.com/tinov
 
 | Đường dẫn | Vai trò |
 | --- | --- |
-| `go` | Module Laravel Go (`github.com/tinovn/tinoleaf/go`): builder, HTTP handler, tìm kiếm tiếng Việt đa CSDL, `go/schema`, `go/fold`, `go/sqlitefold`, tải tệp, thông báo, hồ sơ/2FA, lệnh sinh mã và `go/dist` |
+| `go` | Module Laravel Go (`github.com/tinovn/tinoleaf/go`): builder, HTTP handler, tìm kiếm tiếng Việt trên nhiều hệ cơ sở dữ liệu, `go/schema`, `go/fold`, `go/sqlitefold`, tải tệp, thông báo, hồ sơ/2FA, lệnh sinh mã và `go/dist` |
 | `go/examples/shop` | Ứng dụng mẫu tiệm bánh hai panel (`/admin` và `/warehouse`) trên Laravel Go (`go.laravel.com v0.3.0`) gồm các resource, policy, thao tác tuỳ chỉnh, infolist, quản lý quan hệ, CSV, tải ảnh, thông báo, hồ sơ/2FA, widget tổng quan, dữ liệu mẫu và kiểm thử |
 | `crates/tinoleaf`, `crates/tinoleaf-react` | Crate Rust cốt lõi và crate nhúng bộ hiển thị |
 | `schema/v1` | `tinoleaf.schema.json`, bộ mẫu đối chiếu JSON, kiểu TypeScript sinh tự động (`types.gen.ts`) và `http-contract.md` |

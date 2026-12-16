@@ -20,7 +20,7 @@ Tinoleaf được phát triển mã nguồn mở tại `https://github.com/tinov
 
 | Đường dẫn | Vai trò |
 | --- | --- |
-| `crates/tinoleaf` | Crate Rust cốt lõi: kiểu `schema/v1`, builder có kiểu, trait `Resource`, provider, HTTP handler, tìm kiếm tiếng Việt đa CSDL, tải tệp, thông báo, hồ sơ/2FA và lệnh sinh mã |
+| `crates/tinoleaf` | Crate Rust cốt lõi: kiểu `schema/v1`, builder có kiểu, trait `Resource`, provider, HTTP handler, tìm kiếm tiếng Việt trên nhiều hệ cơ sở dữ liệu, tải tệp, thông báo, hồ sơ/2FA và lệnh sinh mã |
 | `crates/tinoleaf-react` | Crate Rust nhúng gói tài nguyên React (`dist/`) qua `laravel::embed!("dist")` |
 | `go` | Module Laravel Go (`github.com/tinovn/tinoleaf/go`), `go/schema`, `go/fold`, `go/sqlitefold`, lệnh sinh mã và `go/dist` |
 | `schema/v1` | `tinoleaf.schema.json`, bộ mẫu đối chiếu JSON, kiểu TypeScript sinh tự động (`types.gen.ts`) và `http-contract.md` |
