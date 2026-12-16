@@ -30,7 +30,7 @@ Tinoleaf không tự sinh khoá cho phần tử mới: khi tạo mọi khoá g�
 | `.add_label("...")` | Mặc định theo ngôn ngữ | Nhãn nút thêm phần tử mới |
 | `.item_key("code")` | Không có | Khoá chuỗi do máy chủ giữ để khớp phần tử cũ khi cập nhật |
 | `.item_label("name")` | Không có | Tên trường con hiện làm tiêu đề thẻ (không được trỏ tới `Repeater` con) |
-| `.lock_field("locked")` | Không có | Cờ boolean do máy chủ giữ, đánh dấu phần tử không được xoá |
+| `.lock_field("locked")` | Không có | Cờ boolean do máy chủ giữ, đánh dấu phần tử không được xoá; cần khai kèm `item_key` |
 | `.reorderable(bool)` | `true` | Bật kéo thả và nút chuyển lên/xuống (ẩn khỏi schema khi `false`) |
 | `.collapsible(bool)` | `false` | Cho phép thu gọn và mở rộng từng phần tử |
 | `.cloneable(bool)` | `false` | Thêm nút nhân bản (bản sao luôn mới, không khoá và không mang `item_key`) |

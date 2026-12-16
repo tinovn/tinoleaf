@@ -32,7 +32,7 @@ Plain string columns (`string`, `*string`) are rejected at startup — use a rea
 | `.AddLabel("...")` | UI default | Label of the button that appends a new item |
 | `.ItemKey("code")` | Unset | App-assigned string key used to match existing items on update |
 | `.ItemLabel("name")` | Unset | Non-repeater sub-field name displayed as the item heading |
-| `.LockField("locked")` | Unset | Server-owned boolean flag; items with `true` cannot be removed |
+| `.LockField("locked")` | Unset | Server-owned boolean flag; items with `true` cannot be removed; needs `ItemKey` |
 | `.Reorderable(bool)` | `true` | Enables or disables drag-and-drop and move buttons between items |
 | `.Collapsible(bool)` | `false` | Allows collapsing and expanding individual items |
 | `.Cloneable(bool)` | `false` | Allows cloning an item (cloned items drop `item_key`) |

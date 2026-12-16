@@ -32,7 +32,7 @@ Cột chuỗi thuần (`string`, `*string`) bị từ chối lúc khởi động
 | `.AddLabel("...")` | Mặc định giao diện | Nhãn nút thêm mục mới |
 | `.ItemKey("code")` | Không đặt | Khoá chuỗi do ứng dụng đặt để khớp mục cũ khi sửa |
 | `.ItemLabel("name")` | Không đặt | Tên trường con (không phải Repeater) hiển thị làm tiêu đề mục |
-| `.LockField("locked")` | Không đặt | Cờ bool do máy chủ giữ; mục `true` không thể bị xoá |
+| `.LockField("locked")` | Không đặt | Cờ bool do máy chủ giữ; mục `true` không thể bị xoá; cần khai kèm `ItemKey` |
 | `.Reorderable(bool)` | `true` | Bật/tắt kéo thả và nút chuyển lên/xuống giữa các mục |
 | `.Collapsible(bool)` | `false` | Cho phép thu gọn / mở rộng từng mục |
 | `.Cloneable(bool)` | `false` | Cho phép nhân bản một mục (bỏ `item_key` ở bản sao) |

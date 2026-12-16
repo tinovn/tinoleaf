@@ -150,6 +150,16 @@
       "summary": { "vi": "Kéo-thả hoặc chọn một hay nhiều tệp/ảnh, kiểm dung lượng, xem trước cùng nguồn và chặn SVG/HTML.", "en": "Drag-and-drop or choose one or multiple files/images with size checks, same-origin previews, and SVG/HTML blocking." }
     },
     {
+      "id": "field-repeater",
+      "slug": "forms/repeater",
+      "group": "fields",
+      "schemaType": "repeater",
+      "rustName": "Repeater",
+      "goName": "NewRepeater",
+      "title": { "vi": "Danh sách lặp (Repeater)", "en": "Repeater" },
+      "summary": { "vi": "Danh sách thẻ soạn ngay trên form, lồng 2 tầng, kéo thả đổi thứ tự, khoá phần tử do máy chủ giữ.", "en": "Inline list of item cards, two levels deep, drag-and-drop ordering, server-owned item locks." }
+    },
+    {
       "id": "layout-section",
       "slug": "forms/section",
       "group": "layout",
@@ -248,6 +258,16 @@
       "goName": "NewImageColumn",
       "title": { "vi": "Cột ảnh thu nhỏ", "en": "Image column" },
       "summary": { "vi": "Ảnh thu nhỏ vuông hoặc tròn tải cùng nguồn từ Row.media, có biểu tượng dự phòng khi trống.", "en": "Square or circular same-origin thumbnail from Row.media with a muted fallback icon when empty." }
+    },
+    {
+      "id": "table-reorderable",
+      "slug": "tables",
+      "group": "columns",
+      "schemaType": "reorderable",
+      "rustName": "Table::reorderable",
+      "goName": "(*Table).Reorderable",
+      "title": { "vi": "Bảng kéo thả sắp xếp", "en": "Reorderable table" },
+      "summary": { "vi": "Tay nắm kéo thả và phím mũi tên đổi thứ tự dòng, lưu một lần cho cả danh sách.", "en": "Drag handles and arrow keys reorder rows, saved once for the whole list." }
     },
     {
       "id": "filter-select",

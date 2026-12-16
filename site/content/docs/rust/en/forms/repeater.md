@@ -30,7 +30,7 @@ Tinoleaf does not generate keys for new items: on create all submitted keys are 
 | `.add_label("...")` | Locale default | Label of the button that adds a new item |
 | `.item_key("code")` | None | Server-owned string key matching existing items on update |
 | `.item_label("name")` | None | Sub-field shown as the card heading (must be a non-repeater sub-field) |
-| `.lock_field("locked")` | None | Server-owned boolean flag marking items that cannot be deleted |
+| `.lock_field("locked")` | None | Server-owned boolean flag marking items that cannot be deleted; needs `item_key` |
 | `.reorderable(bool)` | `true` | Enables drag-and-drop and move-up/move-down buttons (omitted from schema when `false`) |
 | `.collapsible(bool)` | `false` | Allows items to collapse and expand |
 | `.cloneable(bool)` | `false` | Adds a duplicate button (clones are created unlocked and without `item_key`) |
