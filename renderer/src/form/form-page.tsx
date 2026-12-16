@@ -11,7 +11,6 @@ import {
   Button,
   Card,
   FormGrid,
-  PageGrid,
   PageHeader,
   PageTabs,
   SaveBar,
@@ -454,15 +453,18 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
     }
     return !isKnownField(item) || state.isVisible(item.name);
   };
-  const visibleSections = activeSections.filter((section) => sectionItemsOf(section).some(isItemVisible));
+  const indexedVisible = activeSections
+    .map((section, idx) => ({ section, idx }))
+    .filter(({ section }) => sectionItemsOf(section).some(isItemVisible));
 
-  const main = visibleSections.filter((s) => !s.aside);
-  const side = visibleSections.filter((s) => s.aside);
+  const main = indexedVisible.filter(({ section }) => !section.aside);
+  const side = indexedVisible.filter(({ section }) => section.aside);
+  const formHasAside = activeSections.some((s) => s.aside);
   const hasSplit = main.length > 0 && side.length > 0;
   const flat = hasSplit ? [] : main.length > 0 ? main : side;
   // SaveBar closes the last card in reading order: the right column on wide screens (as in the design), the end
   // of the page once the columns stack (≤ 1100 px), so no field sits below the save button.
-  const last = (hasSplit ? side : flat).at(-1);
+  const last = (hasSplit ? side : flat).at(-1)?.section;
   const banner = state.banner ? bannerText(state.banner, t) : null;
 
   const saveBar = (
@@ -590,29 +592,39 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
   };
 
   const sectionsLayout =
-    visibleSections.length === 0 ? (
+    indexedVisible.length === 0 ? (
       <Card flush>{saveBar}</Card>
-    ) : hasSplit ? (
-      <div className="grid grid-cols-(--cols-split) items-stretch gap-5">
-        <div className="flex min-w-0 flex-col gap-5">
-          {main.map((section, i) => card(section, i, i === main.length - 1))}
-        </div>
-        <div className="flex min-w-0 flex-col gap-5">
-          {side.map((section, i) => card(section, i, i === side.length - 1))}
-        </div>
-      </div>
-    ) : flat.length > 1 ? (
-      <PageGrid cols={2}>
-        {flat.map((section, i) =>
-          flat.length % 2 === 1 && i === flat.length - 1 ? (
-            <PageGrid.Full key={i}>{card(section, i)}</PageGrid.Full>
-          ) : (
-            card(section, i)
-          ),
+    ) : formHasAside ? (
+      <div className={hasSplit ? "grid grid-cols-(--cols-split) items-stretch gap-5" : "min-w-0"}>
+        {main.length > 0 && (
+          <div key="main" className="flex min-w-0 flex-col gap-5">
+            {main.map(({ section, idx }, i) => card(section, idx, i === main.length - 1))}
+          </div>
         )}
-      </PageGrid>
+        {side.length > 0 && (
+          <div key="side" className="flex min-w-0 flex-col gap-5">
+            {side.map(({ section, idx }, i) => card(section, idx, i === side.length - 1))}
+          </div>
+        )}
+      </div>
     ) : (
-      <div className="min-w-0">{flat.map((section, i) => card(section, i))}</div>
+      <div
+        className={
+          flat.length > 1 ? "grid grid-cols-1 items-stretch gap-5 wide:grid-cols-2 [&>*]:min-w-0" : "min-w-0"
+        }
+      >
+        {flat.map(({ section, idx }, i) => {
+          const isOddTrailing = flat.length > 1 && flat.length % 2 === 1 && i === flat.length - 1;
+          return (
+            <div
+              key={idx}
+              className={cx("min-w-0", flat.length > 1 && "flex flex-col", isOddTrailing && "col-span-full")}
+            >
+              {card(section, idx, flat.length > 1)}
+            </div>
+          );
+        })}
+      </div>
     );
 
   const tabsPrefix = `${formId}-tabs`;
