@@ -2,15 +2,40 @@
 
 mod common;
 
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use common::{EditProduct, NewProduct, Product, ProductResource, TestRenderer, User, panel};
 use laravel::db::Builder;
+use laravel::foundation::ApplicationBuilder;
 use tinoleaf::TinoleafServiceProvider;
 use tinoleaf::prelude::*;
 
+/// An app this test boots gets a SQLite database in a folder of its own: on the shared test database its boot
+/// would wait for the write lock of the other tests' open transactions, and time out. Returns the folder to
+/// remove afterwards (the framework names the file itself, per test process).
+fn own_database(builder: ApplicationBuilder) -> (ApplicationBuilder, PathBuf) {
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!(
+        "boot-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::create_dir_all(&dir).expect("a folder for the test database");
+    let url = format!("sqlite://{}/boot.sqlite?mode=rwc", dir.display());
+    let builder = builder.with_envs([("DB_CONNECTION", "sqlite".to_owned()), ("DATABASE_URL", url)]);
+    (builder, dir)
+}
+
+async fn boot(builder: ApplicationBuilder) -> laravel::Result<()> {
+    let (builder, dir) = own_database(builder);
+    let booted = builder.create().boot().await.map(drop);
+    let _ = std::fs::remove_dir_all(&dir);
+    booted
+}
+
 async fn boot_error(provider: TinoleafServiceProvider<TestRenderer>) -> String {
-    common::configure_with(provider)
-        .create()
-        .boot()
+    boot(common::configure_with(provider))
         .await
         .expect_err("booting must fail")
         .to_string()
@@ -114,24 +139,21 @@ async fn a_panel_under_vendor_does_not_boot() {
 
 #[laravel::test]
 async fn panels_of_one_user_type_side_by_side_boot() {
-    common::configure_with(TinoleafServiceProvider::new().panel(panel).panel(side_panel))
-        .create()
-        .boot()
-        .await
-        .expect("`/administration` is not inside `/admin`");
+    boot(common::configure_with(
+        TinoleafServiceProvider::new().panel(panel).panel(side_panel),
+    ))
+    .await
+    .expect("`/administration` is not inside `/admin`");
 }
 
 #[laravel::test]
 async fn the_test_app_boots() {
-    common::create().boot().await.expect("the test app boots");
+    boot(common::configure()).await.expect("the test app boots");
 }
 
 #[laravel::test]
 async fn a_cache_store_that_keeps_nothing_does_not_boot() {
-    let error = common::configure()
-        .with_envs([("CACHE_STORE", "discard")])
-        .create()
-        .boot()
+    let error = boot(common::configure().with_envs([("CACHE_STORE", "discard")]))
         .await
         .expect_err("booting must fail")
         .to_string();
