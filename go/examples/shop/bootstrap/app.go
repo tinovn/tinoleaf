@@ -71,10 +71,11 @@ func Options() laravel.Options {
 	panel, kitchen := admin.Panel(), warehouse.Panel()
 	opts.Configure = func(_ *config.Config, env *config.Env) {
 		configure(panel, env, "ADMIN_PATH", "DEMO_LOGINS")
-		if strings.TrimSpace(env.String("DEMO_LOGINS", "")) == "" {
-			panel.Profile(admin.Profile())
-		}
 		configure(kitchen, env, "WAREHOUSE_PATH", "WAREHOUSE_DEMO_LOGINS")
+		if !services.IsPublicDemo(env) {
+			panel.Profile(admin.Profile())
+			kitchen.Profile(admin.Profile())
+		}
 	}
 	opts.Packages = []laravel.Package{tinoleaf.New(panel, kitchen)}
 	return opts

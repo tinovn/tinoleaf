@@ -26,7 +26,7 @@ At boot, Tinoleaf refuses a wrong configuration (a length out of range, an empty
 
 Create its table with a migration:
 
-```go
+```go check="CreateTwoFactorTable"
 func createTinoleafTwoFactorTable(ctx context.Context) error {
 	return tinoleaf.CreateTwoFactorTable(ctx)
 }
@@ -47,7 +47,7 @@ The sessions table shows each session's device (browser and system), IP and last
 
 ## Staff area {#staff-area}
 
-```go
+```go check="NewPanel,StaffArea,EnvironmentLabel,UserRoles"
 tinoleaf.NewPanel[models.User]("admin").
 	StaffArea().
 	EnvironmentLabel("Production").
@@ -69,4 +69,4 @@ Only the shop owner sees the Shop's staff table. "Lock account" requires a reaso
 - `CanRun` keeps anyone from locking their own account.
 - The table's `Query` keeps its `OR` inside `WhereGroup`: Tinoleaf adds conditions (the record's key, search) with `AND`, so a bare `OR` would find the wrong record.
 
-A public demo shares its accounts with every visitor. So when `DEMO_LOGINS` is set, the Shop leaves the profile page off and turns off locking: one visitor changing the password or turning on a code would lock out the next.
+A public demo shares its accounts with every visitor. The Shop gives both panels (`/admin` and `/warehouse`) the profile page, except when `DEMO_LOGINS` or `WAREHOUSE_DEMO_LOGINS` is set: then the profile page stays off and locking is turned off: one visitor changing the password or turning on a code would lock out the next.

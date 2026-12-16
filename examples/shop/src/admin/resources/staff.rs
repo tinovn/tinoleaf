@@ -30,11 +30,7 @@ pub fn role_label(role: &str) -> Option<&'static str> {
 
 /// Demo công khai dùng chung tài khoản: không cho khoá, để khách sau vẫn đăng nhập được.
 fn public_demo() -> bool {
-    laravel::config()
-        .section::<Admin>()
-        .demo_logins
-        .as_deref()
-        .is_some_and(|logins| !logins.trim().is_empty())
+    laravel::config().section::<Admin>().public_demo()
 }
 
 /// Dữ liệu hộp thoại "Khoá tài khoản".

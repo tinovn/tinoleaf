@@ -36,22 +36,16 @@ impl ServiceProvider for ShopAdminProvider {
                     admin.asset_prefix.as_deref(),
                     admin.demo_logins.as_deref(),
                 );
-                match admin
-                    .demo_logins
-                    .as_deref()
-                    .is_some_and(|logins| !logins.trim().is_empty())
-                {
-                    true => panel,
-                    false => panel.profile(crate::admin::profile()),
-                }
+                with_profile(panel, &admin)
             })
             .panel(move || {
-                configured(
+                let panel = configured(
                     crate::warehouse::panel(),
                     warehouse.warehouse_path.as_deref(),
                     warehouse.asset_prefix.as_deref(),
                     warehouse.warehouse_demo_logins.as_deref(),
-                )
+                );
+                with_profile(panel, &warehouse)
             });
         provider.register(app);
         let _ = self.0.set(provider);
@@ -62,6 +56,14 @@ impl ServiceProvider for ShopAdminProvider {
             provider.boot(app).await?;
         }
         Ok(())
+    }
+}
+
+/// The profile page, except on a public demo (see [`crate::admin::profile`]).
+fn with_profile(panel: Panel<User>, admin: &Admin) -> Panel<User> {
+    match admin.public_demo() {
+        true => panel,
+        false => panel.profile(crate::admin::profile()),
     }
 }
 

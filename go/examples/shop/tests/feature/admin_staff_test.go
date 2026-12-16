@@ -85,3 +85,24 @@ func TestTheProfilePageIsOn(t *testing.T) {
 		}
 	}
 }
+
+func TestTheWarehousePanelHasTheProfilePageToo(t *testing.T) {
+	c := tests.New(t)
+	cook := c.Create(factories.User, func(u *models.User) { u.IsWarehouse = true; u.Role = "kitchen" })
+	page := c.ActingAs(&cook).GetJSON("/warehouse/_schema?page=profile").AssertOK()
+	if !strings.Contains(page.Body, `"kind":"profile"`) {
+		t.Errorf("warehouse profile page %s", page.Body)
+	}
+}
+
+// A public demo shares its accounts: no profile page on either panel, and nobody locks an account.
+func TestAPublicDemoHasNoProfilePageAndLocksNothing(t *testing.T) {
+	c := tests.New(t, laraveltest.Env(map[string]string{"WAREHOUSE_DEMO_LOGINS": "Bếp|kho@example.com|mat-khau-demo-0001"}))
+	owner, manager := staffMember(c, "owner"), staffMember(c, "manager")
+	boss := c.ActingAs(&owner)
+	if home := boss.GetJSON("/admin/_schema?page=").AssertOK(); strings.Contains(home.Body, `"has_profile":true`) {
+		t.Errorf("a public demo offers the profile page: %s", home.Body)
+	}
+	boss.GetJSON("/admin/_schema?page=profile").AssertNotFound()
+	boss.PostJSON("/admin/_action/staff/lock", lockBody(manager, "Nghỉ việc từ hôm nay")).AssertForbidden()
+}

@@ -26,7 +26,7 @@ At boot, Tinoleaf refuses a wrong configuration (a length out of range, an empty
 
 Create its table with a migration:
 
-```rust
+```rust check="create_table"
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tinoleaf::two_factor::create_table(tx).await
 }
@@ -47,7 +47,7 @@ The sessions table shows each session's device (browser and system), IP and last
 
 ## Staff area {#staff-area}
 
-```rust
+```rust check="staff_area,environment_label,user_roles"
 Panel::make("admin")
     .staff_area()
     .environment_label("Production")
@@ -68,4 +68,4 @@ Only the shop owner sees the Shop's staff table. "Lock account" requires a reaso
 - After locking, the Shop deletes that account's sessions, so unlocking does not bring old sessions back.
 - `can_run` keeps anyone from locking their own account.
 
-A public demo shares its accounts with every visitor. So when `DEMO_LOGINS` is set, the Shop leaves the profile page off and turns off locking: one visitor changing the password or turning on a code would lock out the next.
+A public demo shares its accounts with every visitor. The Shop gives both panels (`/admin` and `/warehouse`) the profile page, except when `DEMO_LOGINS` or `WAREHOUSE_DEMO_LOGINS` is set: then the profile page stays off and locking is turned off: one visitor changing the password or turning on a code would lock out the next.

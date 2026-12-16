@@ -10,15 +10,21 @@ import (
 
 type Services struct {
 	AdminPath string
-	// PublicDemo: DEMO_LOGINS lists shared accounts, so nobody may lock them or change their sign-in.
+	// PublicDemo: a panel lists shared accounts, so nobody may lock them or change their sign-in.
 	PublicDemo bool
 }
 
 func New(env *config.Env, app *laravel.App) Services {
 	return Services{
 		AdminPath:  normalizeAdminPath(env.String("ADMIN_PATH", "")),
-		PublicDemo: strings.TrimSpace(env.String("DEMO_LOGINS", "")) != "",
+		PublicDemo: IsPublicDemo(env),
 	}
+}
+
+// IsPublicDemo says whether DEMO_LOGINS or WAREHOUSE_DEMO_LOGINS lists shared accounts.
+func IsPublicDemo(env *config.Env) bool {
+	return strings.TrimSpace(env.String("DEMO_LOGINS", "")) != "" ||
+		strings.TrimSpace(env.String("WAREHOUSE_DEMO_LOGINS", "")) != ""
 }
 
 // PublicDemoOf says whether the app is a public demo with shared accounts.

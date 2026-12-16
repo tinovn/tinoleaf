@@ -11,6 +11,12 @@ use laravel::testing::prelude::*;
 use serde_json::json;
 use support::{admin, assert_schema};
 
+fn public_demo_app() -> Application {
+    app::testing::configure()
+        .with_envs([("WAREHOUSE_DEMO_LOGINS", "Bếp|kho@example.com|mat-khau-demo-0001")])
+        .create()
+}
+
 async fn staff(role: &str) -> User {
     create!(User::factory() { is_admin: true, role }).await.unwrap()
 }
@@ -131,4 +137,40 @@ async fn the_profile_page_is_on(app: Application) {
     assert_eq!(page.json()["page"]["kind"], "profile");
     assert_eq!(page.json()["profile"]["two_factor"], true);
     assert_eq!(page.json()["panel"]["area"], "staff");
+}
+
+#[laravel::test]
+async fn the_warehouse_panel_has_the_profile_page_too(app: Application) {
+    let cook = create!(User::factory() { is_warehouse: true, role: "kitchen" })
+        .await
+        .unwrap();
+    let page = app
+        .get("/warehouse/_schema?page=profile")
+        .header("accept", "application/json")
+        .acting_as(&cook)
+        .await;
+    page.assert_ok();
+    assert_eq!(page.json()["page"]["kind"], "profile");
+}
+
+/// A public demo shares its accounts: no profile page on either panel, and nobody locks an account.
+#[laravel::test(app = public_demo_app)]
+async fn a_public_demo_has_no_profile_page_and_locks_nothing(app: Application) {
+    let owner = staff("owner").await;
+    let manager = staff("manager").await;
+    let me = app
+        .get("/admin/_schema?page=")
+        .header("accept", "application/json")
+        .acting_as(&owner)
+        .await;
+    me.assert_ok();
+    assert!(me.json()["panel"].get("has_profile").is_none());
+    app.get("/admin/_schema?page=profile")
+        .header("accept", "application/json")
+        .acting_as(&owner)
+        .await
+        .assert_status(404);
+    lock(&app, &owner, &manager, "Nghỉ việc từ hôm nay")
+        .await
+        .assert_status(403);
 }

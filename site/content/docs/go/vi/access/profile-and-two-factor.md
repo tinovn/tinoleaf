@@ -26,7 +26,7 @@ Lúc khởi động, Tinoleaf từ chối cấu hình sai (độ dài ngoài kho
 
 Tạo bảng lưu bằng một migration:
 
-```go
+```go check="CreateTwoFactorTable"
 func createTinoleafTwoFactorTable(ctx context.Context) error {
 	return tinoleaf.CreateTwoFactorTable(ctx)
 }
@@ -47,7 +47,7 @@ Bảng phiên hiện thiết bị (trình duyệt và hệ điều hành), IP v�
 
 ## Khu nhân viên {#khu-nhan-vien}
 
-```go
+```go check="NewPanel,StaffArea,EnvironmentLabel,UserRoles"
 tinoleaf.NewPanel[models.User]("admin").
 	StaffArea().
 	EnvironmentLabel("Sản xuất").
@@ -69,4 +69,4 @@ Bảng Nhân viên của Shop chỉ chủ cửa hàng xem được. Thao tác "K
 - `CanRun` không cho ai tự khoá chính mình.
 - `Query` của bảng gom điều kiện `OR` trong `WhereGroup`: Tinoleaf nối thêm điều kiện (khoá bản ghi, tìm kiếm) bằng `AND`, nên `OR` để trần sẽ tìm nhầm bản ghi.
 
-Demo công khai dùng chung tài khoản cho mọi khách. Vì vậy khi đặt `DEMO_LOGINS`, Shop không bật trang hồ sơ và tắt nút khoá: một khách đổi mật khẩu hay bật mã thì khách sau không vào được.
+Demo công khai dùng chung tài khoản cho mọi khách. Shop bật trang hồ sơ cho cả hai panel (`/admin` và `/warehouse`), trừ khi đặt `DEMO_LOGINS` hoặc `WAREHOUSE_DEMO_LOGINS`: khi đó không có trang hồ sơ và nút khoá bị tắt: một khách đổi mật khẩu hay bật mã thì khách sau không vào được.

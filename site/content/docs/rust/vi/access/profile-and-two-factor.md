@@ -26,7 +26,7 @@ Lúc khởi động, Tinoleaf từ chối cấu hình sai (độ dài ngoài kho
 
 Tạo bảng lưu bằng một migration:
 
-```rust
+```rust check="create_table"
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tinoleaf::two_factor::create_table(tx).await
 }
@@ -47,7 +47,7 @@ Bảng phiên hiện thiết bị (trình duyệt và hệ điều hành), IP v�
 
 ## Khu nhân viên {#khu-nhan-vien}
 
-```rust
+```rust check="staff_area,environment_label,user_roles"
 Panel::make("admin")
     .staff_area()
     .environment_label("Sản xuất")
@@ -68,4 +68,4 @@ Bảng Nhân viên của Shop chỉ chủ cửa hàng xem được. Thao tác "K
 - Khoá xong, Shop xoá các phiên của tài khoản đó, nên mở khoá cũng không làm sống lại phiên cũ.
 - `can_run` không cho ai tự khoá chính mình.
 
-Demo công khai dùng chung tài khoản cho mọi khách. Vì vậy khi đặt `DEMO_LOGINS`, Shop không bật trang hồ sơ và tắt nút khoá: một khách đổi mật khẩu hay bật mã thì khách sau không vào được.
+Demo công khai dùng chung tài khoản cho mọi khách. Shop bật trang hồ sơ cho cả hai panel (`/admin` và `/warehouse`), trừ khi đặt `DEMO_LOGINS` hoặc `WAREHOUSE_DEMO_LOGINS`: khi đó không có trang hồ sơ và nút khoá bị tắt: một khách đổi mật khẩu hay bật mã thì khách sau không vào được.
