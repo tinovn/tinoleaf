@@ -122,7 +122,7 @@ function ComponentShowcase({ kind }: { kind: DocShowcaseKind }) {
   if (kind.startsWith("field-") || kind.startsWith("layout-")) {
     return <FieldAndLayoutShowcase kind={kind} />;
   }
-  if (kind.startsWith("column-") || kind.startsWith("filter-")) {
+  if (kind.startsWith("column-") || kind.startsWith("filter-") || kind.startsWith("table-")) {
     return <ColumnAndFilterShowcase kind={kind} />;
   }
   if (kind.startsWith("entry-")) {
