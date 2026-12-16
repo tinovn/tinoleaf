@@ -5,7 +5,7 @@
 # (the runner's egress guard refuses loopback connections below 32768, and its sandbox hides /run/postgresql and
 # /run/mysqld), with data, sockets and logs in fresh directories: PostgreSQL under $RUNNER_TEMP, MySQL under /tmp
 # (the runner's private /tmp), because the machine's AppArmor profile of /usr/sbin/mysqld lets it write only in
-# /var/lib/mysql and the user's /tmp. A port another process took between the check and the bind fails the
+# /var/lib/mysql and the user's /tmp (its temporary files too, so TMPDIR points there). A port another process took between the check and the bind fails the
 # start, which is retried on another port. No shared database is touched.
 #   start   start both servers, create tinoleaf_lib and tinoleaf_shop on each, append CI_SERVICES_DIR,
 #           CI_MYSQL_DIR, PG_LIB_URL, PG_SHOP_URL, MYSQL_LIB_URL and MYSQL_SHOP_URL to $GITHUB_ENV
@@ -69,7 +69,7 @@ start_postgres() {
 start_mysql() {
   local port=$1
   # Throwaway data: no binary log, no doublewrite, no flush on commit.
-  "$MYSQLD" --no-defaults --daemonize --datadir="$my_dir/data" --socket="$my_dir/my.sock" \
+  TMPDIR="$my_dir/tmp" "$MYSQLD" --no-defaults --daemonize --datadir="$my_dir/data" --socket="$my_dir/my.sock" \
     --pid-file="$my_dir/my.pid" --port="$port" --bind-address=127.0.0.1 --mysqlx=OFF --skip-name-resolve \
     --skip-log-bin --log-error="$my_dir/my.log" --tmpdir="$my_dir/tmp" --secure-file-priv="$my_dir/files" \
     --max-connections=500 --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=OFF >/dev/null 2>&1 || {
@@ -118,7 +118,8 @@ start() {
   echo "$dir $my_dir $pg_pid" >>"$ACTIVE"
 
   mkdir -m 0700 "$my_dir/tmp" "$my_dir/files"
-  "$MYSQLD" --no-defaults --initialize-insecure --datadir="$my_dir/data" --log-error="$my_dir/my-init.log" ||
+  TMPDIR="$my_dir/tmp" "$MYSQLD" --no-defaults --initialize-insecure --datadir="$my_dir/data" \
+    --tmpdir="$my_dir/tmp" --log-error="$my_dir/my-init.log" ||
     { cat "$my_dir/my-init.log"; return 1; }
   my_port=$(on_free_port MySQL start_mysql)
   my_pid=$(cat "$my_dir/my.pid")
