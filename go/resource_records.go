@@ -51,6 +51,10 @@ func (c *compiledResource[M, U]) record(r *web.Request, p *Panel[U], user *U, ra
 			out.Data[f.name] = formatJSONFieldForRead(v.FieldByIndex(f.source.Index)).FieldValue()
 			continue
 		}
+		if f.repeater != nil {
+			out.Data[f.name] = readRepeaterFieldValue(v.FieldByIndex(f.source.Index))
+			continue
+		}
 		fv := fieldValue(v.FieldByIndex(f.source.Index))
 		if value, ok := fv.AsScalar(); ok {
 			if _, isSelect := f.node.(schema.SelectField); isSelect && !value.IsNull() {
@@ -406,12 +410,12 @@ func prepareWrite[M any](r *web.Request, locale Locale, fields []compiledField, 
 
 func fieldsNeedPrepare(fields []compiledField) bool {
 	return slices.ContainsFunc(fields, func(f compiledField) bool {
-		return f.disabled || f.disabledWhen != nil || f.visibleWhen != nil || f.jsonField
+		return f.disabled || f.disabledWhen != nil || f.visibleWhen != nil || f.jsonField || f.repeater != nil
 	})
 }
 
 // prepareFieldMap enforces static disabled, visible_when (dependency order, hidden -> null),
-// disabled_when, and JSONInput validation/compaction on body.
+// disabled_when, JSONInput validation/compaction, and Repeater normalization on body.
 func prepareFieldMap(
 	locale Locale,
 	fields []compiledField,
@@ -421,6 +425,7 @@ func prepareFieldMap(
 	errorPrefix string,
 ) (bool, error) {
 	modified := false
+	skipped := make(map[string]bool)
 
 	// A statically disabled field is never written from the request: on update it keeps the stored
 	// value; on create or action dialog it uses its declared default (or is left absent).
@@ -428,6 +433,7 @@ func prepareFieldMap(
 		if !f.disabled {
 			continue
 		}
+		skipped[f.name] = true
 		if isUpdate {
 			if _, exists := body[f.name]; exists {
 				delete(body, f.name)
@@ -482,6 +488,7 @@ func prepareFieldMap(
 			if !isHidden && !isLocked {
 				continue
 			}
+			skipped[f.name] = true
 			if isUpdate {
 				if _, exists := body[f.name]; exists {
 					delete(body, f.name)
@@ -499,10 +506,10 @@ func prepareFieldMap(
 		}
 	}
 
+	var invalid validation.Errors
 	if slices.ContainsFunc(fields, func(f compiledField) bool { return f.jsonField }) {
-		var invalid validation.Errors
 		for _, f := range fields {
-			if !f.jsonField {
+			if !f.jsonField || skipped[f.name] {
 				continue
 			}
 			raw, ok := body[f.name]
@@ -517,9 +524,42 @@ func prepareFieldMap(
 			body[f.name] = normalized
 			modified = true
 		}
-		if len(invalid) > 0 {
-			return false, &web.InputError{Fields: invalid}
+	}
+
+	if slices.ContainsFunc(fields, func(f compiledField) bool { return f.repeater != nil }) {
+		for _, f := range fields {
+			if f.repeater == nil || skipped[f.name] {
+				continue
+			}
+			raw, ok := body[f.name]
+			if !ok {
+				if isUpdate {
+					continue
+				}
+				minReq := f.required || (f.repeater.minItems != nil && *f.repeater.minItems > 0)
+				if !minReq {
+					continue
+				}
+				raw = jsontext.Value("null")
+			}
+			var heldRaw jsontext.Value
+			if isUpdate && heldState != nil {
+				heldRaw = heldState[f.name]
+			}
+			normalized, repErrs := normalizeRepeaterLevel(
+				locale, f.repeater, f.required, raw, heldRaw, isUpdate, errorPrefix+f.name,
+			)
+			if len(repErrs) > 0 {
+				invalid = append(invalid, repErrs...)
+				continue
+			}
+			body[f.name] = normalized
+			modified = true
 		}
+	}
+
+	if len(invalid) > 0 {
+		return false, &web.InputError{Fields: invalid}
 	}
 
 	return modified, nil
@@ -532,6 +572,9 @@ func heldFieldStateValue(v reflect.Value, f compiledField) jsontext.Value {
 			return jsontext.Value(b)
 		}
 		return jsontext.Value("null")
+	}
+	if f.repeater != nil {
+		return readRepeaterFieldValue(v.FieldByIndex(f.source.Index)).Raw()
 	}
 	fv := fieldValue(v.FieldByIndex(f.source.Index))
 	if sc, ok := fv.AsScalar(); ok && !sc.IsNull() {

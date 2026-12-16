@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -377,6 +378,9 @@ func checkResourceActions(m *resourceMeta, models map[reflect.Type]bool) error {
 			if f.manyToMany != "" {
 				return fmt.Errorf("%s: dialog field `%s` uses NewMultiSelectRelation, which only works in the resource form, where the record is saved. A dialog's values go to the action's handler.", where, f.name)
 			}
+			if f.repeater != nil {
+				return fmt.Errorf("%s: dialog field `%s` is a `Repeater`, which is only supported in resource and relation manager forms, not in action dialogs.", where, f.name)
+			}
 			if f.validate != nil {
 				if err := f.validate(f.name); err != nil {
 					return fmt.Errorf("%s: %v", where, err)
@@ -696,8 +700,122 @@ func checkForm(slug string, cf *compiledForm) error {
 				return fmt.Errorf("`%s` form: %v", slug, err)
 			}
 		}
+		if f.repeater != nil {
+			if err := checkRepeater(fmt.Sprintf("`%s` form", slug), f, 1); err != nil {
+				return err
+			}
+		}
 	}
 	return checkScopeConditions(fmt.Sprintf("`%s` form", slug), cf.fields, nil)
+}
+
+func checkRepeater(where string, f compiledField, depth int) error {
+	rep := f.repeater
+	rWhere := fmt.Sprintf("%s repeater `%s`", where, f.name)
+	if depth > 2 {
+		return fmt.Errorf("%s: exceeds maximum nesting depth of 2 levels; nested repeaters cannot contain another repeater.", rWhere)
+	}
+	if len(rep.fields) < 1 || len(rep.fields) > 30 {
+		return fmt.Errorf("%s: must declare between 1 and 30 sub-fields (got %d).", rWhere, len(rep.fields))
+	}
+	if rep.itemKey != "" && !validFieldName(rep.itemKey) {
+		return fmt.Errorf("%s: ItemKey(%q) is not a valid field name.", rWhere, rep.itemKey)
+	}
+	if rep.lockField != "" && !validFieldName(rep.lockField) {
+		return fmt.Errorf("%s: LockField(%q) is not a valid field name.", rWhere, rep.lockField)
+	}
+	if rep.itemLabel != "" && !validFieldName(rep.itemLabel) {
+		return fmt.Errorf("%s: ItemLabel(%q) is not a valid field name.", rWhere, rep.itemLabel)
+	}
+	if rep.itemKey != "" && rep.lockField != "" && rep.itemKey == rep.lockField {
+		return fmt.Errorf("%s: ItemKey and LockField cannot share the same name `%s`.", rWhere, rep.itemKey)
+	}
+	if rep.minItems != nil && (*rep.minItems < 0 || *rep.minItems > 200) {
+		return fmt.Errorf("%s: MinItems(%d) must be between 0 and 200.", rWhere, *rep.minItems)
+	}
+	if (rep.hasMaxItems || rep.maxItems != 0) && (rep.maxItems < 1 || rep.maxItems > 200) {
+		return fmt.Errorf("%s: MaxItems(%d) must be between 1 and 200.", rWhere, rep.maxItems)
+	}
+	if rep.minItems != nil && rep.hasMaxItems && *rep.minItems > rep.maxItems {
+		return fmt.Errorf("%s: MinItems(%d) cannot exceed MaxItems(%d).", rWhere, *rep.minItems, rep.maxItems)
+	}
+	if (rep.hasColumns || rep.columns != 0) && (rep.columns < 1 || rep.columns > 4) {
+		return fmt.Errorf("%s: Columns(%d) must be 1, 2, 3 or 4.", rWhere, rep.columns)
+	}
+	cols := rep.columns
+	if cols == 0 {
+		cols = 1
+	}
+
+	subByName := make(map[string]*compiledField, len(rep.fields))
+	for i := range rep.fields {
+		sf := &rep.fields[i]
+		if !validFieldName(sf.name) {
+			return fmt.Errorf("%s: sub-field `%s` is not a valid field name.", rWhere, sf.name)
+		}
+		if _, dup := subByName[sf.name]; dup {
+			return fmt.Errorf("%s: duplicate sub-field `%s`.", rWhere, sf.name)
+		}
+		if rep.itemKey != "" && sf.name == rep.itemKey {
+			return fmt.Errorf("%s: sub-field `%s` collides with ItemKey `%s`.", rWhere, sf.name, rep.itemKey)
+		}
+		if rep.lockField != "" && sf.name == rep.lockField {
+			return fmt.Errorf("%s: sub-field `%s` collides with LockField `%s`.", rWhere, sf.name, rep.lockField)
+		}
+		if sf.upload != nil {
+			return fmt.Errorf("%s: sub-field `%s` is a `FileUpload`, which cannot be used inside a Repeater.", rWhere, sf.name)
+		}
+		if sf.jsonField {
+			return fmt.Errorf("%s: sub-field `%s` is a `JSONInput`, which cannot be used inside a Repeater.", rWhere, sf.name)
+		}
+		if sf.relation != nil || sf.manyToMany != "" {
+			return fmt.Errorf("%s: sub-field `%s` uses a relationship, which cannot be used inside a Repeater; use static options instead.", rWhere, sf.name)
+		}
+		if sf.span != "" {
+			if !validFieldSpan(sf.span) {
+				return fmt.Errorf("%s: sub-field `%s` ColumnSpan(%s) must be 1, 2, 3 or 4.", rWhere, sf.name, sf.span)
+			}
+			if sf.span != schema.FieldSpanFull {
+				n, err := strconv.Atoi(string(sf.span))
+				if err != nil || n > cols {
+					return fmt.Errorf("%s: sub-field `%s` ColumnSpan(%s) exceeds repeater Columns(%d).", rWhere, sf.name, sf.span, cols)
+				}
+			}
+		}
+		if sf.validate != nil {
+			if err := sf.validate(sf.name); err != nil {
+				return fmt.Errorf("%s: %v", rWhere, err)
+			}
+		}
+		subByName[sf.name] = sf
+		if sf.repeater != nil {
+			if err := checkRepeater(rWhere, *sf, depth+1); err != nil {
+				return err
+			}
+		}
+	}
+
+	if rep.itemLabel != "" {
+		target, ok := subByName[rep.itemLabel]
+		if !ok {
+			return fmt.Errorf("%s: ItemLabel(%q) must name a declared sub-field of this Repeater.", rWhere, rep.itemLabel)
+		}
+		if target.repeater != nil {
+			return fmt.Errorf("%s: ItemLabel(%q) cannot name a nested Repeater sub-field.", rWhere, rep.itemLabel)
+		}
+	}
+
+	var extraTargets map[string]expectedCondType
+	if rep.itemKey != "" || rep.lockField != "" {
+		extraTargets = make(map[string]expectedCondType, 2)
+		if rep.itemKey != "" {
+			extraTargets[rep.itemKey] = condTypeString
+		}
+		if rep.lockField != "" {
+			extraTargets[rep.lockField] = condTypeBool
+		}
+	}
+	return checkScopeConditions(rWhere, rep.fields, extraTargets)
 }
 
 func checkColumnLimits(where string, cols []compiledColumn) error {

@@ -59,6 +59,19 @@ type compiledField struct {
 	choices              []string
 	validate             func(name string) error
 	upload               *uploadSpec
+	repeater             *compiledRepeater
+}
+
+type compiledRepeater struct {
+	fields      []compiledField
+	itemKey     string
+	itemLabel   string
+	lockField   string
+	minItems    *int
+	maxItems    int
+	hasMaxItems bool
+	columns     int
+	hasColumns  bool
 }
 
 type compiledTable struct {
@@ -314,6 +327,9 @@ func compileFormField(fl Field, r resolver) (compiledField, error) {
 	var source column
 	var n nodeName
 	if def.ref.valid() {
+		if !r.proto.IsValid() {
+			return compiledField{}, fmt.Errorf("%s: repeater sub-fields must use untyped constructors (e.g. NewInputText, NewUntypedRepeater), not model field pointers", r.where)
+		}
 		var err error
 		source, err = r.field(def.ref)
 		if err != nil {
@@ -321,6 +337,9 @@ func compileFormField(fl Field, r resolver) (compiledField, error) {
 		}
 		n = nodeName{Name: source.Name, Label: defaultLabel(source.Name)}
 	} else {
+		if r.proto.IsValid() && def.repeater != nil {
+			return compiledField{}, fmt.Errorf("%s: top-level repeater `%s` must bind to a JSON model column via NewRepeater(&m.Field); use NewUntypedRepeater only inside a parent Repeater", r.where, def.name)
+		}
 		n = nodeName{Name: def.name, Label: defaultLabel(def.name)}
 	}
 	rel, err := r.relation(def.relation, column{Name: n.Name})
@@ -328,7 +347,7 @@ func compileFormField(fl Field, r resolver) (compiledField, error) {
 		return compiledField{}, err
 	}
 	var joinIndex []int
-	if def.manyToMany != "" {
+	if def.manyToMany != "" && r.proto.IsValid() {
 		if joinIndex, err = r.joinField(def.manyToMany, n.Name, rel); err != nil {
 			return compiledField{}, err
 		}
@@ -338,16 +357,47 @@ func compileFormField(fl Field, r resolver) (compiledField, error) {
 			return compiledField{}, fmt.Errorf("%s: %w", r.where, err)
 		}
 	}
-	disabledWhen, conditionNonFinite, err := resolveCondition(def.disabledWhen, r, true)
+	disabledWhen, conditionNonFinite, err := resolveCondition(def.disabledWhen, r, r.proto.IsValid())
 	if err != nil {
 		return compiledField{}, err
 	}
 	n.DisabledWhen = disabledWhen
-	visibleWhen, visibleCondNonFinite, err := resolveCondition(def.visibleWhen, r, true)
+	visibleWhen, visibleCondNonFinite, err := resolveCondition(def.visibleWhen, r, r.proto.IsValid())
 	if err != nil {
 		return compiledField{}, err
 	}
 	n.VisibleWhen = visibleWhen
+	var compiledRep *compiledRepeater
+	if def.repeater != nil {
+		subRes := resolver{where: fmt.Sprintf("%s repeater `%s`", r.where, n.Name)}
+		subFields := make([]compiledField, 0, len(def.repeater.fields))
+		subNodes := make(schema.Fields, 0, len(def.repeater.fields))
+		for _, sub := range def.repeater.fields {
+			sf, err := compileFormField(sub, subRes)
+			if err != nil {
+				return compiledField{}, err
+			}
+			subFields = append(subFields, sf)
+			subNodes = append(subNodes, sf.node)
+		}
+		n.SubFields = subNodes
+		var minPtr *int
+		if def.repeater.minItems != nil {
+			v := *def.repeater.minItems
+			minPtr = &v
+		}
+		compiledRep = &compiledRepeater{
+			fields:      subFields,
+			itemKey:     def.repeater.itemKey,
+			itemLabel:   def.repeater.itemLabel,
+			lockField:   def.repeater.lockField,
+			minItems:    minPtr,
+			maxItems:    def.repeater.maxItems,
+			hasMaxItems: def.repeater.hasMaxItems,
+			columns:     def.repeater.columns,
+			hasColumns:  def.repeater.hasColumns,
+		}
+	}
 	return compiledField{
 		name:                 n.Name,
 		label:                resolveLabel(def.label, def.hasLabel, n.Label),
@@ -366,6 +416,7 @@ func compileFormField(fl Field, r resolver) (compiledField, error) {
 		choices:              def.choices,
 		validate:             def.validate,
 		upload:               def.upload,
+		repeater:             compiledRep,
 		node:                 def.build(n),
 	}, nil
 }

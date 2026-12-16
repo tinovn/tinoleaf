@@ -40,6 +40,17 @@ const (
 	textUnknownBrowser
 	textOn
 	textJSONTooLarge
+	textRepeaterMustBeArray
+	textRepeaterItemMustBeObject
+	textRepeaterDuplicateKey
+	textRepeaterRequiredField
+	textRepeaterExpectedString
+	textRepeaterExpectedNumber
+	textRepeaterExpectedInteger
+	textRepeaterExpectedBool
+	textRepeaterExpectedStringArray
+	textRepeaterInvalidDate
+	textRepeaterInvalidDatetime
 )
 
 var texts = map[text][2]string{ // {vi, en}
@@ -96,6 +107,50 @@ var texts = map[text][2]string{ // {vi, en}
 	textJSONTooLarge: {
 		"Nội dung JSON tối đa 65536 byte.",
 		"JSON content may be at most 65536 bytes.",
+	},
+	textRepeaterMustBeArray: {
+		"Giá trị phải là danh sách các mục.",
+		"The value must be a list of items.",
+	},
+	textRepeaterItemMustBeObject: {
+		"Mỗi mục phải là một đối tượng hợp lệ.",
+		"Each item must be a valid object.",
+	},
+	textRepeaterDuplicateKey: {
+		"Khoá phần tử bị trùng trong danh sách.",
+		"Duplicate item key in list.",
+	},
+	textRepeaterRequiredField: {
+		"Trường này là bắt buộc.",
+		"This field is required.",
+	},
+	textRepeaterExpectedString: {
+		"Giá trị phải là chuỗi văn bản.",
+		"The value must be a string.",
+	},
+	textRepeaterExpectedNumber: {
+		"Giá trị phải là số.",
+		"The value must be a number.",
+	},
+	textRepeaterExpectedInteger: {
+		"Giá trị phải là số nguyên.",
+		"The value must be an integer.",
+	},
+	textRepeaterExpectedBool: {
+		"Giá trị phải là đúng hoặc sai.",
+		"The value must be true or false.",
+	},
+	textRepeaterExpectedStringArray: {
+		"Giá trị phải là danh sách chuỗi.",
+		"The value must be a list of strings.",
+	},
+	textRepeaterInvalidDate: {
+		"Ngày phải đúng định dạng YYYY-MM-DD.",
+		"Date must use YYYY-MM-DD format.",
+	},
+	textRepeaterInvalidDatetime: {
+		"Ngày giờ phải đúng định dạng RFC 3339.",
+		"Datetime must use RFC 3339 format.",
 	},
 }
 
@@ -243,3 +298,76 @@ var (
 	csvFailed       = csvText{"Chưa nhập dòng nào: %d dòng có lỗi. Sửa tệp rồi tải lên lại.", "Nothing was imported: %d rows have errors. Fix the file and upload it again."}
 	csvImportedText = csvText{"Đã nhập %d %s", "Imported %d %s"}
 )
+
+func repeaterMinItems(locale Locale, min int) string {
+	if locale == En {
+		if min == 1 {
+			return "At least 1 item is required."
+		}
+		return fmt.Sprintf("At least %d items are required.", min)
+	}
+	return fmt.Sprintf("Cần ít nhất %d mục.", min)
+}
+
+func repeaterMaxItems(locale Locale, max int) string {
+	if locale == En {
+		return fmt.Sprintf("At most %d items are allowed.", max)
+	}
+	return fmt.Sprintf("Chỉ được tối đa %d mục.", max)
+}
+
+func repeaterLockedCannotRemove(locale Locale, label string) string {
+	if locale == En {
+		return fmt.Sprintf("«%s» is locked and cannot be removed.", label)
+	}
+	return fmt.Sprintf("Không xoá được «%s» vì đã khoá.", label)
+}
+
+func repeaterMaxLength(locale Locale, max int) string {
+	if locale == En {
+		return fmt.Sprintf("Must be at most %d characters.", max)
+	}
+	return fmt.Sprintf("Dài tối đa %d ký tự.", max)
+}
+
+func repeaterNumberMin(locale Locale, min float64) string {
+	if locale == En {
+		return fmt.Sprintf("Must be at least %g.", min)
+	}
+	return fmt.Sprintf("Giá trị tối thiểu là %g.", min)
+}
+
+func repeaterNumberMax(locale Locale, max float64) string {
+	if locale == En {
+		return fmt.Sprintf("Must be at most %g.", max)
+	}
+	return fmt.Sprintf("Giá trị tối đa là %g.", max)
+}
+
+func repeaterIntMin(locale Locale, min int64) string {
+	if locale == En {
+		return fmt.Sprintf("Must be at least %d.", min)
+	}
+	return fmt.Sprintf("Giá trị tối thiểu là %d.", min)
+}
+
+func repeaterIntMax(locale Locale, max int64) string {
+	if locale == En {
+		return fmt.Sprintf("Must be at most %d.", max)
+	}
+	return fmt.Sprintf("Giá trị tối đa là %d.", max)
+}
+
+func repeaterMaxTags(locale Locale, max int) string {
+	if locale == En {
+		return fmt.Sprintf("At most %d items are allowed.", max)
+	}
+	return fmt.Sprintf("Chỉ được chọn tối đa %d mục.", max)
+}
+
+func repeaterMaxTagLength(locale Locale, max int) string {
+	if locale == En {
+		return fmt.Sprintf("Each tag must be at most %d characters.", max)
+	}
+	return fmt.Sprintf("Mỗi thẻ dài tối đa %d ký tự.", max)
+}

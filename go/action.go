@@ -319,6 +319,10 @@ func compileActionFields(fields []Field, r resolver) ([]compiledField, schema.Fi
 			DisabledWhen: disabledWhen,
 			VisibleWhen:  visibleWhen,
 		}
+		var compiledRep *compiledRepeater
+		if def.repeater != nil {
+			compiledRep = &compiledRepeater{}
+		}
 		cf := compiledField{
 			name:                 n.Name,
 			label:                resolveLabel(def.label, def.hasLabel, n.Label),
@@ -336,6 +340,7 @@ func compileActionFields(fields []Field, r resolver) ([]compiledField, schema.Fi
 			choices:              def.choices,
 			validate:             def.validate,
 			upload:               def.upload,
+			repeater:             compiledRep,
 			node:                 def.build(n),
 		}
 		out = append(out, cf)

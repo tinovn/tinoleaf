@@ -80,6 +80,20 @@ type fieldDef struct {
 	build       func(n nodeName) schema.Field
 	// upload is the disk and folder of a NewFileUpload field, nil for any other field.
 	upload *uploadSpec
+	// repeater holds the sub-field configuration of a Repeater field, nil for any other field.
+	repeater *repeaterDef
+}
+
+type repeaterDef struct {
+	fields      []Field
+	itemKey     string
+	itemLabel   string
+	lockField   string
+	minItems    *int
+	maxItems    int
+	hasMaxItems bool
+	columns     int
+	hasColumns  bool
 }
 
 // filterDef is what a filter builder hands the panel; see columnDef.
