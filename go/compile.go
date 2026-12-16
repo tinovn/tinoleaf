@@ -89,6 +89,7 @@ type compiledTable struct {
 	sortDesc          bool
 	reorder           *column           // integer position column when Reorderable is set
 	beforeReorder     *beforeReorderDef // optional hook before saving new order
+	emptyAction       *schema.EmptyStateAction
 	csvExport         *compiledCSVExport
 	csvImport         *compiledCSVImport
 }
@@ -177,11 +178,28 @@ func (r resolver) joinField(relation, name string, rel *compiledRelation) ([]int
 }
 
 func compileTable(t *Table, r resolver) (*compiledTable, error) {
-	out := &compiledTable{schema: schema.Table{
-		Columns:    []schema.Column{},
-		PerPage:    t.perPage,
-		EmptyState: t.emptyState,
-	}}
+	var emptyState *schema.EmptyState
+	if t.emptyState != nil {
+		es := *t.emptyState
+		if t.emptyAction != nil {
+			ea := *t.emptyAction
+			es.Action = &ea
+		}
+		emptyState = &es
+	}
+	var emptyAction *schema.EmptyStateAction
+	if t.emptyAction != nil {
+		ea := *t.emptyAction
+		emptyAction = &ea
+	}
+	out := &compiledTable{
+		schema: schema.Table{
+			Columns:    []schema.Column{},
+			PerPage:    t.perPage,
+			EmptyState: emptyState,
+		},
+		emptyAction: emptyAction,
+	}
 	for _, entry := range t.actions {
 		if entry.custom == nil {
 			out.schema.Actions = append(out.schema.Actions, schema.RowAction{Type: entry.builtin})

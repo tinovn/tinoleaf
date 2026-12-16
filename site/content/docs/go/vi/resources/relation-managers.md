@@ -77,6 +77,18 @@ Relations: []tinoleaf.RelationOf[models.Product, models.User]{
 | `.Table(fn)` | `child.Table` | Tuỳ biến cột, bộ lọc, thao tác dòng, `.Reorderable(..)` và `.BeforeReorder(..)` (cho `has_many`) |
 | `.Form(fn)` | `nil` | Biểu mẫu hộp thoại tạo/sửa nhanh cho `has_many` (hỗ trợ đầy đủ `VisibleWhen`, `DisabledWhen` và `NewRepeater`) |
 | `.AllowOnView()` | `false` (chỉ đọc) | Cho phép giữ các nút ghi (`create`, `attach`, `detach`, `reorder`) trên trang Xem chi tiết |
+| `.HiddenOnEdit()` | `false` | Ẩn quan hệ khỏi trang Sửa (`edit`), chỉ hiển thị ở trang Xem (`view`); đòi resource cha có `Infolist` |
+| `.EmptyAction(label, fn)` | `nil` | Gắn nút liên kết ở trạng thái trống với URL tính theo bản ghi cha (`func(*M) string`, trả `""` để ẩn nút); đòi bảng có `EmptyState` |
+
+## Quan hệ chỉ ở trang xem (`HiddenOnEdit`) {#chi-o-trang-xem}
+
+Khi trang sửa cần gọn gàng cho biểu mẫu chính còn danh sách bản ghi con chỉ nên hiện ở trang xem, gọi `.HiddenOnEdit()` trên `NewHasMany` hoặc `NewBelongsToMany`. Kết hợp thêm `.AllowOnView()` nếu vẫn muốn tạo, sửa, xoá hoặc gắn/gỡ bản ghi con ngay từ trang xem — như quan hệ **Đơn hàng của khách** trong Shop Go:
+
+{{go-snippet:customer-orders-view-only}}
+
+- Trang sửa (`edit`) bỏ quan hệ này khỏi `Page.relations` (và bỏ luôn khoá `relations` nếu không còn quan hệ nào).
+- Trang xem (`view`) và toàn bộ endpoint `_relations/**` không đổi; quyền ghi trên trang xem vẫn theo `.AllowOnView()`.
+- **Kiểm tra lúc khởi động:** gọi `.HiddenOnEdit()` trên resource cha không khai `Infolist` sẽ dừng khởi động kèm hướng dẫn sửa, vì quan hệ sẽ không xuất hiện ở trang nào.
 
 ## Sắp xếp dòng trong quan hệ `has_many` (`Reorderable` & `BeforeReorder`) {#sap-xep-quan-he}
 
@@ -96,6 +108,8 @@ Trong `NewHasMany`, gọi `.Reorderable(&child.Position)` và tuỳ chọn `.Bef
 1. **Tài nguyên con phải đăng ký trong cùng `Panel`:** nếu `childResource` chưa được gắn bằng `.Resource(..)`, ứng dụng dừng khởi động kèm hướng dẫn bổ sung để `Query(ctx, user)` và policy của con luôn canh giữ dữ liệu.
 2. **Tên quan hệ là slug duy nhất trên tài nguyên cha:** chỉ gồm chữ thường, chữ số và `-`; trùng tên trên cùng tài nguyên cha bị từ chối lúc boot.
 3. **Form `has_many` không được chứa cột khoá ngoại của cha:** đưa `&o.CustomerID` vào `.Form(..)` sẽ bị chặn ngay lúc khởi động vì máy chủ tự ràng buộc khoá ngoại theo bản ghi cha.
+4. **Quan hệ `HiddenOnEdit()` đòi resource cha có `Infolist`:** nếu resource cha chưa có trang xem, ứng dụng dừng khởi động để tránh quan hệ bị ẩn hoàn toàn.
+5. **Quan hệ `.EmptyAction(..)` đòi bảng có `EmptyState` và nhãn `1..60` ký tự:** tương tự `Table.EmptyAction`, bỏ sót `EmptyState` hoặc đặt nhãn rỗng/quá 60 ký tự sẽ dừng khởi động.
 
 ## Hợp đồng HTTP và phân quyền cha trước, con sau {#hop-dong-http}
 

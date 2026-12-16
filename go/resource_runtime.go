@@ -3,6 +3,7 @@ package tinoleaf
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"reflect"
 
 	"go.laravel.com/db"
@@ -86,16 +87,16 @@ func (c *compiledResource[M, U]) rowCan(ctx context.Context, user *U, record *M)
 	return can, nil
 }
 
-func (c *compiledResource[M, U]) viewable(ctx context.Context, user *U, raw string) (schema.RowCan, string, []schema.CustomAction, error) {
+func (c *compiledResource[M, U]) viewable(ctx context.Context, user *U, raw string) (schema.RowCan, string, []schema.CustomAction, any, error) {
 	record, can, err := c.viewableRecord(ctx, user, raw)
 	if err != nil {
-		return can, "", nil, err
+		return can, "", nil, nil, err
 	}
 	actions, err := c.pageActionsFor(ctx, user, record)
 	if err != nil {
-		return can, "", nil, err
+		return can, "", nil, nil, err
 	}
-	return can, c.title(record), actions, nil
+	return can, c.title(record), actions, record, nil
 }
 
 func (c *compiledResource[M, U]) listHeaderActions(ctx context.Context, user *U) ([]schema.CustomAction, error) {
@@ -125,9 +126,22 @@ func (c *compiledResource[M, U]) pageActionsFor(ctx context.Context, user *U, re
 		if err != nil {
 			return nil, err
 		}
-		if ok {
-			out = append(out, action.schema)
+		if !ok {
+			continue
 		}
+		item := action.schema
+		if action.isLink() {
+			rawURL := action.url.eval(record)
+			if rawURL == "" {
+				continue
+			}
+			if !isSafeRelativeURL(rawURL) {
+				slog.WarnContext(ctx, "tinoleaf: ignored unsafe action URL", "resource", c.m.slug, "action", action.name, "url", rawURL)
+				continue
+			}
+			item.URL = rawURL
+		}
+		out = append(out, item)
 	}
 	return out, nil
 }

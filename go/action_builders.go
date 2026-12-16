@@ -17,6 +17,7 @@ type Action[M any, U auth.Authenticatable] struct {
 	base   actionBase
 	canRun func(*M) auth.Ability[U]
 	handle func(ctx ActionContext[U], record *M) (ActionOutcome, error)
+	url    *recordURLFunc
 }
 
 // NewAction returns a single-record custom action without a typed dialog input struct.
@@ -78,6 +79,20 @@ func (a *Action[M, U]) Handle(fn func(ctx ActionContext[U], record *M) (ActionOu
 	return a
 }
 
+// URL turns this action into a plain <a href> link built from the record (returning "" hides the
+// action on that record). Cannot be combined with Handle, Field, or Confirm*.
+func (a *Action[M, U]) URL(fn func(*M) string) *Action[M, U] {
+	a.url = makeRecordURL(fn)
+	a.base.isLink = true
+	return a
+}
+
+// NewTab opens a link action in a new browser tab. Requires URL(..) on the same action.
+func (a *Action[M, U]) NewTab() *Action[M, U] {
+	a.base.newTab = true
+	return a
+}
+
 func (a *Action[M, U]) recordActionMarker(M, U) {}
 
 func (a *Action[M, U]) rowActionDef() *actionDef {
@@ -87,6 +102,8 @@ func (a *Action[M, U]) rowActionDef() *actionDef {
 		userType:  reflect.TypeFor[U](),
 		hasCanRun: a.canRun != nil,
 		hasHandle: a.handle != nil,
+		url:       a.url,
+		newTab:    a.base.newTab,
 		canRunRecord: func(ctx context.Context, user any, record any) (bool, error) {
 			if a.canRun == nil {
 				return false, nil

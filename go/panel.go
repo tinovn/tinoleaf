@@ -25,6 +25,7 @@ type Panel[U auth.Authenticatable] struct {
 	brand       string
 	logoURL     string
 	brandColor  string
+	chromeColor string
 	locale      Locale
 	timezone    string
 	access      auth.Ability[U]
@@ -82,6 +83,10 @@ func (p *Panel[U]) Logo(url string) *Panel[U] { p.logoURL = url; return p }
 // BrandColor sets the brand colour as #rrggbb, such as "#1a40a0": buttons, the selected menu item and
 // brand text take it, at AA contrast on light and dark surfaces. Default Tino green.
 func (p *Panel[U]) BrandColor(color string) *Panel[U] { p.brandColor = color; return p }
+
+// ChromeColor sets the frame background colour (sidebar, top bar, and sign-in hero) as #rrggbb,
+// such as "#0f2a6e". Independent from BrandColor; empty keeps the area's default frame.
+func (p *Panel[U]) ChromeColor(color string) *Panel[U] { p.chromeColor = color; return p }
 
 // Locale sets the language: Vi (default) or En.
 func (p *Panel[U]) Locale(locale Locale) *Panel[U] { p.locale = locale; return p }

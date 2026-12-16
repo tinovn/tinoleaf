@@ -21,8 +21,9 @@ type resourceRuntime[U auth.Authenticatable] interface {
 	// badge is the menu number, nil for none.
 	badge(ctx context.Context, user *U) (*int64, error)
 	// viewable checks a record the user may view (CanViewAny, then Query, then CanView) and returns
-	// what the user may do with it, its title, and the edit/view page header actions allowed for it.
-	viewable(ctx context.Context, user *U, key string) (schema.RowCan, string, []schema.CustomAction, error)
+	// what the user may do with it, its title, the edit/view page header actions allowed for it, and
+	// the loaded record pointer (*M) for per-parent relation schema computation.
+	viewable(ctx context.Context, user *U, key string) (schema.RowCan, string, []schema.CustomAction, any, error)
 	// listHeaderActions returns the list-page header actions that user is allowed to run.
 	listHeaderActions(ctx context.Context, user *U) ([]schema.CustomAction, error)
 	// titles reads the title column of the records with keys, through Query(user).

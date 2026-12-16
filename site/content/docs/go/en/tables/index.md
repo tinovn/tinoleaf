@@ -27,10 +27,34 @@ order: 50
 | `.BeforeReorder(fn)` | Hook called inside the `_reorder` transaction with records in the requested order; return `*web.InputError` for `422` |
 | `.PerPage(int)` | Default page size from `{10, 25, 50, 100}` (default `25`, checked at boot) |
 | `.EmptyState(title, desc)` | Custom heading and subtitle when no rows match |
+| `.EmptyAction(label, url)` | Primary link button below the empty-state description (static relative URL, `1..60` character label; requires `EmptyState`) |
 | `.EditAction()`, `.DeleteAction()` | Enables row edit (`CanUpdate`) and single-row delete (`CanDelete`) buttons |
 | `.BulkDeleteAction()` | Enables multi-row transactional deletion (`CanDelete` per row) |
 | `.ExportCSV(..)` | Enables CSV export in the page header and bulk toolbar via `NewCSVExport` (mandatory `CanExport`) |
 | `.ImportCSV(..)` | Enables the CSV import dialog with template download and row validation via `NewCSVImport` (mandatory `CanImport`) |
+
+## Empty-state action button (`EmptyAction`) {#empty-state-action}
+
+Attach a primary link button (native `<a href>` loading the full page) below the empty-state description when a table has no data. The renderer displays the button only when the table is **genuinely empty** (no search text, no active filter value, and not in trash mode).
+
+### Static URL on a resource table (`Table.EmptyAction`) {#empty-action-table}
+
+```go check="NewTable,Column,NewTextColumn,EmptyState,EmptyAction"
+tinoleaf.NewTable().
+	Column(tinoleaf.NewTextColumn(&c.Name).Label("Name")).
+	EmptyState("No categories yet", "Create your first category to group products.").
+	EmptyAction("Create category", "/admin/categories/create")
+```
+
+### Per-parent URL on a relation table (`Relation.EmptyAction`) {#empty-action-relation}
+
+On `NewHasMany` or `NewBelongsToMany`, use `.EmptyAction(label, func(*M) string)` to compute the URL from the loaded parent record on both edit and view pages. In the Go Shop example, the product **Tags** relation links to the tags list:
+
+{{go-snippet:product-tags-empty-action}}
+
+- **Overrides static table buttons:** if the relation's table also sets `Table.EmptyAction`, the relation's dynamic `.EmptyAction` overrides it; returning `""` omits the button completely (including any static button).
+- **URL safety and warnings:** URLs follow the shared safe relative URL rule (starts with `/`, not `//`, no `\`, no whitespace or control characters, at most `2048` characters). An unsafe URL returned by the closure drops the button and logs one `warn`.
+- **Boot checks:** fails startup if any table (resource or relation) sets `EmptyAction` without `EmptyState`, uses an empty label or one over `60` characters, or gives a static URL violating the URL rule.
 
 ## Drag-and-drop row reordering (`Reorderable` & `BeforeReorder`) {#reorderable}
 

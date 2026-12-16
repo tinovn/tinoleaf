@@ -66,7 +66,7 @@ tinoleaf.NewHeaderAction[models.User]("recalculate-stock", "Đồng bộ tồn k
 
 `(*Panel[U]).check()` từ chối khởi động ứng dụng nếu một action vi phạm bất kỳ quy tắc an toàn nào:
 
-1. **Bắt buộc khai báo `CanRun` và `Handle`:** không có mặc định cho phép chạy; bỏ sót `CanRun` hoặc `Handle` làm panel báo lỗi ngay lúc khởi động.
+1. **Bắt buộc khai báo `CanRun` và `Handle` (hoặc `URL`):** không có mặc định cho phép chạy; bỏ sót `CanRun` luôn dừng khởi động. Action thực thi cần `Handle`; action liên kết dùng `.URL(..)` không cần `Handle` nhưng không được đi cùng `Handle`, `Field` hay `Confirm*`, còn `.NewTab()` bắt buộc đi cùng `.URL(..)`.
 2. **Tên slug hợp lệ, không trùng, không lấy tên dành riêng:** tên phải khớp quy tắc slug (chữ thường, số, `-`) và không được trùng `bulk_delete`, `edit`, `delete`, `view`, `restore`, `force_delete`, `bulk_restore`, `bulk_force_delete`.
 3. **Dùng lại trên dòng và đầu trang sửa:** chỉ cho phép cùng tên giữa `Table.Action` và `Resource.HeaderActions` khi lược đồ sinh ra hoàn toàn trùng khớp.
 4. **Kiểu model/user và trường quan hệ khớp panel:** kiểu `M`, `U` phải khớp `Resource[M, U]`, `MinReason` nằm trong `1..=500`, và mọi `NewInputSelect` quan hệ trong hộp thoại phải trỏ tới model đã đăng ký resource trong panel.
@@ -82,6 +82,27 @@ tinoleaf.NewHeaderAction[models.User]("recalculate-stock", "Đồng bộ tồn k
 5. Handler chạy trong một giao dịch. Handler trả lỗi thì mọi thay đổi bị huỷ. Với action một bản ghi, nếu sau khi chạy bản ghi không còn trong `Query(ctx, user)` (đổi chủ, bị xoá) thì giao dịch bị huỷ và trả `403`.
 
 Kiểu `In` của hộp thoại không được có phương thức `Authorize`: ai được chạy action là việc của `CanRun`. Mỗi dòng của bảng có `_can.actions` cho biết người dùng chạy được action dòng nào, nên nút không được phép không hiện.
+
+## Action dạng liên kết (`URL` và `NewTab`) {#action-lien-ket}
+
+Khi nút hành động chỉ cần mở một đường dẫn tính từ bản ghi thay vì gọi `POST _action`, dùng `.URL(func(*M) string)` (trả `""` để ẩn nút trên bản ghi đó) và tuỳ chọn `.NewTab()` trên `NewAction[M, U]` (không nhập liệu). Action liên kết dùng được ở cả đầu trang xem/sửa (`Resource.HeaderActions`) lẫn thực đơn dòng (`Table.Action`), không áp dụng cho `NewHeaderAction`, `NewBulkAction` hay `NewActionWithInput`.
+
+Ví dụ nút đầu trang **"Xem danh mục"** trên sản phẩm trong Shop Go:
+
+{{go-snippet:product-link-action}}
+
+Ví dụ nút trên từng dòng **"Xem khách hàng"** mở trong thẻ mới trên bảng đơn hàng (ẩn khi là đơn khách vãng lai không có `CustomerID`):
+
+{{go-snippet:order-row-link-action}}
+
+Quy tắc máy chủ, bảo mật và khởi động:
+
+- **Quan hệ với `CanRun`:** `CanRun` vẫn là bắt buộc và chạy **trước**; hàm `URL` chỉ được gọi **sau khi** `CanRun` đã trả `true` (và không chạy với dòng đang trong thùng rác).
+- **Lược đồ và dữ liệu dòng:** `Table.actions` phát `link: true` (cùng `new_tab: true` nếu khai), không phát `url`. Trên mỗi dòng, `_can.actions[tên]` chỉ `true` khi `CanRun` cho phép, dòng không nằm trong thùng rác và URL hợp lệ; `_action_urls[tên]` chỉ có mặt khi `_can.actions[tên]` là `true`. Trên đầu trang xem/sửa (`Page.actions`), action liên kết chỉ có mặt (kèm `url`) khi `CanRun` cho phép và URL hợp lệ.
+- **Luật URL:** dùng chung quy tắc URL tương đối an toàn (bắt đầu bằng `/`, ký tự thứ hai không phải `/`, không `\`, không khoảng trắng hay ký tự điều khiển, tối đa `2048` ký tự). URL sai luật coi như không có và ghi `warn` tối đa một lần cho mỗi action trong một request.
+- **Chặn `POST _action`:** gửi `POST {path}/_action/{resource}/{tên}` tới action liên kết luôn trả `404` như action không tồn tại, trước khi đọc thân request hay kiểm quyền resource.
+- **Khởi động dừng khi:** `.URL(..)` đi cùng `.Handle(..)`, `.Field(..)` hoặc bất kỳ `.Confirm*(..)` nào; hoặc gọi `.NewTab()` mà không có `.URL(..)`.
+- **Hiển thị:** bộ hiển thị vẽ thẻ `<a href>` tải cả trang (không qua router SPA), giữ nguyên màu và biểu tượng như nút; `.NewTab()` thêm `target="_blank" rel="noopener noreferrer"` và chữ ẩn cho trình đọc màn hình.
 
 ## Kết quả `ActionOutcome`: `WithRedirect` và `FillForm` {#action-outcome}
 
