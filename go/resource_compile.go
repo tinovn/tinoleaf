@@ -43,6 +43,7 @@ type resourceRuntime[U auth.Authenticatable] interface {
 	actionFields(name string) []compiledField
 	trashAction(r *web.Request, p *Panel[U], user *U, name string) *web.Response
 	options(r *web.Request, p *Panel[U], user *U, name string) *web.Response
+	optionsPost(r *web.Request, p *Panel[U], user *U, fieldPath string) *web.Response
 	choices(r *web.Request, user *U, title column, q string) ([]schema.Choice, error)
 	// globalSearch answers one resource's part of GET _search: its records matching q, as hits.
 	globalSearch(r *web.Request, path string, user *U, q string) ([]schema.GlobalSearchHit, error)

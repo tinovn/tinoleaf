@@ -1,7 +1,9 @@
 package tinoleaf
 
 import (
+	"context"
 	"fmt"
+	"slices"
 
 	"github.com/tinovn/tinoleaf/go/schema"
 )
@@ -57,32 +59,50 @@ func NewMultiSelectRelation[R any, V any](name, relationName string, title func(
 
 func (f *MultiSelect) initDef() {
 	f.def.validate = func(name string) error {
-		if !f.def.relation.valid() && len(f.options) == 0 {
-			return fmt.Errorf("multi_select `%s` needs static Options(..) or a relationship", name)
+		if f.def.optionsUsing != nil {
+			if f.def.relation.valid() || f.def.manyToMany != "" {
+				return fmt.Errorf("multi_select `%s` cannot combine OptionsUsing(..) with Relationship(..) or NewMultiSelectRelation; remove one of them", name)
+			}
+			if len(f.options) > 0 {
+				return fmt.Errorf("multi_select `%s` cannot combine OptionsUsing(..) with static Option(..)/Options(..); remove one of them", name)
+			}
+		} else {
+			if len(f.def.dependsOn) > 0 {
+				return fmt.Errorf("multi_select `%s` sets DependsOn(..) without OptionsUsing(..); add .OptionsUsing(..) or remove .DependsOn(..)", name)
+			}
+			if !f.def.relation.valid() && len(f.options) == 0 {
+				return fmt.Errorf("multi_select `%s` needs static Options(..), Relationship(..), or OptionsUsing(..)", name)
+			}
 		}
 		return checkItemBounds(name, f.minItems, f.hasMinItems, f.maxItems, f.hasMaxItems)
 	}
 	f.def.build = func(n nodeName) schema.Field {
 		var options []schema.Choice
-		if len(f.options) > 0 {
+		if f.def.optionsUsing == nil && len(f.options) > 0 {
 			options = make([]schema.Choice, len(f.options))
 			copy(options, f.options)
 		}
+		var dependsOn []string
+		if len(f.def.dependsOn) > 0 {
+			dependsOn = slices.Clone(f.def.dependsOn)
+		}
 		return schema.MultiSelectField{
-			Name:         n.Name,
-			Label:        f.resolvedLabel(n.Label),
-			Required:     f.def.required,
-			Disabled:     f.disabled,
-			DisabledWhen: n.DisabledWhen,
-			VisibleWhen:  n.VisibleWhen,
-			Hint:         f.hint,
-			Placeholder:  f.placeholder,
-			Span:         f.span,
-			Default:      f.defaultVal,
-			Options:      options,
-			Searchable:   f.searchable,
-			MinItems:     f.minItems,
-			MaxItems:     f.maxItems,
+			Name:              n.Name,
+			Label:             f.resolvedLabel(n.Label),
+			Required:          f.def.required,
+			Disabled:          f.disabled,
+			DisabledWhen:      n.DisabledWhen,
+			VisibleWhen:       n.VisibleWhen,
+			Hint:              f.hint,
+			Placeholder:       f.placeholder,
+			Span:              f.span,
+			Default:           f.defaultVal,
+			Options:           options,
+			Searchable:        f.searchable,
+			MinItems:          f.minItems,
+			MaxItems:          f.maxItems,
+			OptionsFromServer: f.def.optionsUsing != nil,
+			DependsOn:         dependsOn,
 		}
 	}
 }
@@ -198,6 +218,21 @@ func (f *MultiSelect) MaxItems(n int) *MultiSelect {
 // Default sets the initially selected values on the create form.
 func (f *MultiSelect) Default(values ...string) *MultiSelect {
 	f.defaultVal = schema.Strings(values)
+	return f
+}
+
+// OptionsUsing computes choices on the server via POST {path}/_options/{resource}/{field_path}
+// and re-validates submitted values on save. Cannot be combined with Relationship, NewMultiSelectRelation,
+// or static Option/Options, and cannot be used inside a RelationManager form.
+func (f *MultiSelect) OptionsUsing[U any](fn func(ctx context.Context, oc *OptionsContext[U]) ([]schema.Choice, error)) *MultiSelect {
+	f.def.optionsUsing = makeOptionsUsing(fn)
+	return f
+}
+
+// DependsOn names sibling fields in the same scope whose value changes cause the renderer to
+// re-fetch server-computed choices via POST _options. Requires OptionsUsing.
+func (f *MultiSelect) DependsOn(fields ...string) *MultiSelect {
+	f.def.dependsOn = append(f.def.dependsOn, fields...)
 	return f
 }
 

@@ -2,11 +2,11 @@
 title: Select
 navTitle: Select
 groupTitle: Trường nhập
-description: Ô chọn danh sách tĩnh hoặc Combobox quan hệ belongs_to trong Go, dùng phương thức generic Relationship và kiểm tra phạm vi dòng của resource đích.
+description: Ô chọn danh sách tĩnh, Combobox quan hệ belongs_to, hoặc lựa chọn động tính trên máy chủ (OptionsUsing / DependsOn) trong Go.
 order: 40.3
 ---
 
-`tinoleaf.NewSelect` hoạt động ở hai chế độ: khi nối chuỗi `.Option(value, label)`, bộ hiển thị vẽ hộp chọn `SelectInput`; khi gắn `.Relationship(func(c *models.Category) *string { return &c.Name })`, bộ hiển thị vẽ `Combobox` tìm kiếm từ xa qua `GET {path}/_options/{resource}/{field}` (tối đa 50 lựa chọn thuộc `Query(ctx, user)` và `CanViewAny` của resource đích).
+`tinoleaf.NewSelect` hoạt động ở ba chế độ: khi nối chuỗi `.Option(value, label)`, bộ hiển thị vẽ hộp chọn tĩnh; khi gắn `.Relationship(func(c *models.Category) *string { return &c.Name })`, bộ hiển thị vẽ `Combobox` tìm kiếm từ xa qua `GET {path}/_options/{resource}/{field}` (tối đa 50 lựa chọn thuộc `Query(ctx, user)` và `CanViewAny` của resource đích); khi gắn `.OptionsUsing(..)`, máy chủ tự tính danh sách lựa chọn qua `POST {path}/_options/{resource}/{field_path}` theo trạng thái biểu mẫu hiện tại (tối đa 200 lựa chọn) và kiểm lại khi lưu.
 
 :::showcase field-select
 
@@ -55,9 +55,37 @@ Liên kết khoá ngoại tới trường tiêu đề của model đích thông 
 tinoleaf.NewSelect(&p.CategoryID).Relationship(func(c *models.Category) *string { return &c.Name })
 ```
 
+### `OptionsUsing` và `DependsOn` {#options-using}
+
+Tính danh sách lựa chọn động trên máy chủ theo trạng thái hiện tại của biểu mẫu hoặc hộp thoại action. Dùng cho trường `Select` không gắn quan hệ (`NewSelect` hoặc `NewInputSelect`).
+
+```go check="NewSelect,OptionsUsing,OptionsContext,Choice,DependsOn,Searchable"
+tinoleaf.NewSelect(&p.SubState).
+	Label("Trạng thái phụ").
+	Searchable().
+	OptionsUsing(func(ctx context.Context, oc *tinoleaf.OptionsContext[models.User]) ([]schema.Choice, error) {
+		return []schema.Choice{{Value: "ready", Label: "Sẵn sàng"}}, nil
+	}).
+	DependsOn("state")
+```
+
+- **Ngữ cảnh `tinoleaf.OptionsContext[U]`:**
+  - `User` (`*U`) và `Locale` (`tinoleaf.Locale`): người dùng và ngôn ngữ của panel.
+  - `Record` (`string`): khoá bản ghi đang sửa hoặc bản ghi của action — chỉ có giá trị sau khi máy chủ đã xác minh quyền `CanUpdate` (biểu mẫu sửa) hoặc `CanRun` (action bản ghi); rỗng trên biểu mẫu tạo và action không gắn bản ghi.
+  - `Form` (`map[string]jsontext.Value`): giá trị hiện tại của cả biểu mẫu hoặc hộp thoại (do trình duyệt gửi ở `POST _options` nên chỉ dùng để lọc; khi lưu là thân đã chuẩn hoá).
+  - `Item` (`map[string]jsontext.Value`) và `ItemIndex` (`[]int`): phần tử Repeater đang chứa trường và vị trí 0-based tối đa 2 tầng (ví dụ `[1]` hoặc `[1, 0]`); rỗng ngoài Repeater.
+  - `Q` (`string`): chuỗi tìm kiếm (≤ 100 ký tự). Máy chủ tiếp tục lọc theo `Q` không phân biệt hoa thường và dấu tiếng Việt trên `Label`, rồi giới hạn tối đa `200` lựa chọn. Nếu callback trả lỗi, máy chủ ghi log và trả `500` chung (không lộ chi tiết).
+- **`DependsOn(fields...)`:** liệt kê `1..=10` tên trường cùng phạm vi. Khi giá trị của chúng đổi, bộ hiển thị tự gọi lại `POST {path}/_options/{resource}/{field_path}`.
+- **Nơi dùng được & kiểm khởi động:** dùng được trên biểu mẫu chính, bên trong phần tử Repeater (cả 2 tầng) và trong hộp thoại custom action; **không** dùng được trong biểu mẫu `RelationManager`. `tinoleaf.New` dừng khởi động nếu kết hợp `OptionsUsing` với `Relationship` hoặc `Option` tĩnh, đặt `DependsOn` mà thiếu `OptionsUsing`, trỏ chính mình, trùng tên, vượt quá 10 trường, trỏ trường ngoài cùng phạm vi hoặc sai kiểu người dùng `U`.
+- **Kiểm lại khi lưu:** khi gọi `POST`/`PATCH _records` (cả biểu mẫu chính lẫn mọi phần tử Repeater) hoặc `POST _action` có hộp thoại, với mỗi trường `OptionsUsing` đang hiện, không bị khoá và có giá trị, máy chủ gọi lại callback với thân đã chuẩn hoá (`Q` rỗng). Giá trị nằm ngoài danh sách trả về bị chặn `422` đúng đường dẫn của ô (ví dụ `option_groups.1.show_if_value`); giá trị rỗng để luật `Required` quyết định.
+
+Ví dụ thực tế trong Shop Go (`option_groups` của `Products`):
+
+{{go-snippet:product-dependent-options}}
+
 ### `Searchable` {#searchable}
 
-Bật gõ tìm kiếm từ xa (`?q=`) trên `Combobox` quan hệ.
+Bật gõ tìm kiếm từ xa (`?q=` cho `Relationship`, hoặc `q` trong thân `POST _options` cho `OptionsUsing`).
 
 ```go check="NewSelect,Relationship,Searchable"
 tinoleaf.NewSelect(&p.CategoryID).

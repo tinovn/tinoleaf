@@ -42,6 +42,14 @@ type TextEntry struct {
 func NewTextEntry[T any](field *T) *TextEntry {
 	e := &TextEntry{entryBase: newEntryBase(field)}
 	e.def.build = func(n nodeName) schema.Entry {
+		var link schema.TextLink
+		if e.def.url != nil {
+			if e.def.download {
+				link = schema.TextLinkDownload
+			} else {
+				link = schema.TextLinkPage
+			}
+		}
 		return schema.TextEntry{
 			Name:        n.Name,
 			Label:       e.resolvedLabel(n.Label),
@@ -49,6 +57,7 @@ func NewTextEntry[T any](field *T) *TextEntry {
 			Copyable:    e.copyable,
 			Span:        e.span,
 			Placeholder: e.placeholder,
+			Link:        link,
 		}
 	}
 	return e
@@ -89,5 +98,19 @@ func (e *TextEntry) Placeholder(text string) *TextEntry {
 // The related model must have a resource in the panel.
 func (e *TextEntry) Relationship[R any, V any](title func(target *R) *V) *TextEntry {
 	e.def.relation = belongsTo(title)
+	return e
+}
+
+// URL links this entry to a safe relative URL built from the record (emitted in InfolistRecord._urls).
+// Returning "" omits the link for that record. Unsafe URLs are dropped with a warning.
+func (e *TextEntry) URL[M any](fn func(*M) string) *TextEntry {
+	e.def.url = makeRecordURL(fn)
+	return e
+}
+
+// Download marks the entry link as a file download (link: "download", rendering <a href download>).
+// Requires URL(..) to be set on the same entry.
+func (e *TextEntry) Download() *TextEntry {
+	e.def.download = true
 	return e
 }

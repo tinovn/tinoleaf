@@ -1,6 +1,12 @@
 package tinoleaf
 
-import "github.com/tinovn/tinoleaf/go/schema"
+import (
+	"context"
+	"fmt"
+	"slices"
+
+	"github.com/tinovn/tinoleaf/go/schema"
+)
 
 // Select is a form field choosing one value from static options or a related resource:
 // NewSelect(&p.CategoryID).Relationship(func(c *Category) *string { return &c.Name }).
@@ -23,25 +29,44 @@ func NewInputSelect(name, label string) *Select {
 
 func buildSelect(base fieldBase) *Select {
 	f := &Select{fieldBase: base}
+	f.def.validate = func(name string) error {
+		if f.def.optionsUsing != nil {
+			if f.def.relation.valid() {
+				return fmt.Errorf("select `%s` cannot combine OptionsUsing(..) with Relationship(..); remove one of them", name)
+			}
+			if len(f.options) > 0 {
+				return fmt.Errorf("select `%s` cannot combine OptionsUsing(..) with static Option(..); remove one of them", name)
+			}
+		} else if len(f.def.dependsOn) > 0 {
+			return fmt.Errorf("select `%s` sets DependsOn(..) without OptionsUsing(..); add .OptionsUsing(..) or remove .DependsOn(..)", name)
+		}
+		return nil
+	}
 	f.def.build = func(n nodeName) schema.Field {
 		var options []schema.Choice
-		if len(f.options) > 0 {
+		if f.def.optionsUsing == nil && len(f.options) > 0 {
 			options = make([]schema.Choice, len(f.options))
 			copy(options, f.options)
 		}
+		var dependsOn []string
+		if len(f.def.dependsOn) > 0 {
+			dependsOn = slices.Clone(f.def.dependsOn)
+		}
 		return schema.SelectField{
-			Name:         n.Name,
-			Label:        f.resolvedLabel(n.Label),
-			Required:     f.def.required,
-			Disabled:     f.disabled,
-			DisabledWhen: n.DisabledWhen,
-			VisibleWhen:  n.VisibleWhen,
-			Hint:         f.hint,
-			Placeholder:  f.placeholder,
-			Span:         f.span,
-			Default:      f.defaultVal,
-			Options:      options,
-			Searchable:   f.searchable,
+			Name:              n.Name,
+			Label:             f.resolvedLabel(n.Label),
+			Required:          f.def.required,
+			Disabled:          f.disabled,
+			DisabledWhen:      n.DisabledWhen,
+			VisibleWhen:       n.VisibleWhen,
+			Hint:              f.hint,
+			Placeholder:       f.placeholder,
+			Span:              f.span,
+			Default:           f.defaultVal,
+			Options:           options,
+			Searchable:        f.searchable,
+			OptionsFromServer: f.def.optionsUsing != nil,
+			DependsOn:         dependsOn,
 		}
 	}
 	return f
@@ -129,5 +154,20 @@ func (f *Select) Searchable() *Select {
 // Default sets the initially selected value on the create form.
 func (f *Select) Default(value string) *Select {
 	f.defaultVal = schema.String(value)
+	return f
+}
+
+// OptionsUsing computes choices on the server via POST {path}/_options/{resource}/{field_path}
+// and re-validates submitted values on save. Cannot be combined with Relationship or static Option,
+// and cannot be used inside a RelationManager form.
+func (f *Select) OptionsUsing[U any](fn func(ctx context.Context, oc *OptionsContext[U]) ([]schema.Choice, error)) *Select {
+	f.def.optionsUsing = makeOptionsUsing(fn)
+	return f
+}
+
+// DependsOn names sibling fields in the same scope whose value changes cause the renderer to
+// re-fetch server-computed choices via POST _options. Requires OptionsUsing.
+func (f *Select) DependsOn(fields ...string) *Select {
+	f.def.dependsOn = append(f.def.dependsOn, fields...)
 	return f
 }

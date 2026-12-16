@@ -2,11 +2,11 @@
 title: TextEntry
 navTitle: TextEntry
 groupTitle: Mục xem chi tiết
-description: Mục văn bản chỉ đọc trong Go hỗ trợ chữ đơn cách Mono, nút sao chép Copyable, chữ giữ chỗ Placeholder, quan hệ belongs_to và trải rộng cả hàng.
+description: Mục văn bản chỉ đọc trong Go hỗ trợ chữ đơn cách Mono, nút sao chép Copyable, chữ giữ chỗ Placeholder, liên kết URL/Download, quan hệ belongs_to và trải rộng cả hàng.
 order: 55.1
 ---
 
-`tinoleaf.NewTextEntry` hiển thị bất kỳ trường struct nào dưới dạng văn bản thuần chỉ đọc, hỗ trợ phông đơn cách `.Mono()`, nút sao chép `.Copyable()`, chuỗi giữ chỗ `.Placeholder(..)` khi giá trị rỗng hoặc `null`, và nạp tiêu đề quan hệ `.Relationship(..)` qua phương thức generic Go 1.27.
+`tinoleaf.NewTextEntry` hiển thị bất kỳ trường struct nào dưới dạng văn bản thuần chỉ đọc, hỗ trợ phông đơn cách `.Mono()`, nút sao chép `.Copyable()`, chuỗi giữ chỗ `.Placeholder(..)` khi giá trị rỗng hoặc `null`, liên kết `.URL(..)` / `.Download()`, và nạp tiêu đề quan hệ `.Relationship(..)` qua phương thức generic Go 1.27.
 
 :::showcase entry-text
 
@@ -78,6 +78,15 @@ tinoleaf.NewTextEntry(&c.Phone).Placeholder("Chưa cập nhật")
 ```go check="NewTextEntry,Relationship"
 tinoleaf.NewTextEntry(&o.CustomerID).Relationship(func(c *models.Customer) *string { return &c.Name })
 ```
+
+### `URL` và `Download` {#url-download}
+
+Gắn liên kết cho mục xem bằng `.URL(func(*M) string)` (trả `""` khi bản ghi không có liên kết); thêm `.Download()` để đánh dấu `link: "download"` (bộ hiển thị vẽ `<a href download>` đi thẳng không qua router SPA, phù hợp để trỏ thẳng tới route `_files` sẵn có của panel). Máy chủ gửi URL trong `InfolistRecord._urls`.
+
+{{go-snippet:product-download-entry}}
+
+- **Luật URL:** bắt đầu bằng `/`, ký tự thứ hai không phải `/`, không chứa `\`, không chứa khoảng trắng hay ký tự điều khiển, dài tối đa `2048` ký tự. URL sai luật bị máy chủ bỏ khỏi `_urls` kèm một dòng `warn` và bộ hiển thị kiểm lại trước khi vẽ.
+- **Kiểm lúc khởi động:** gọi `.Download()` khi chưa đặt `.URL(..)` hoặc dùng hàm sai kiểu model `*M` sẽ dừng khởi động.
 
 ### `ColumnSpanFull` {#column-span-full}
 

@@ -51,6 +51,11 @@ const (
 	textRepeaterExpectedStringArray
 	textRepeaterInvalidDate
 	textRepeaterInvalidDatetime
+	textOptionsFormRequired
+	textOptionsItemInvalid
+	textOptionsItemIndexInvalid
+	textOptionsKeyInvalid
+	textOptionsUnknownField
 )
 
 var texts = map[text][2]string{ // {vi, en}
@@ -151,6 +156,26 @@ var texts = map[text][2]string{ // {vi, en}
 	textRepeaterInvalidDatetime: {
 		"Ngày giờ phải đúng định dạng RFC 3339.",
 		"Datetime must use RFC 3339 format.",
+	},
+	textOptionsFormRequired: {
+		"Trường form phải là một đối tượng JSON.",
+		"The form field must be a JSON object.",
+	},
+	textOptionsItemInvalid: {
+		"Trường item phải là một đối tượng JSON.",
+		"The item field must be a JSON object.",
+	},
+	textOptionsItemIndexInvalid: {
+		"Trường item_index phải là mảng 1 hoặc 2 số nguyên không âm.",
+		"The item_index field must be an array of 1 or 2 non-negative integers.",
+	},
+	textOptionsKeyInvalid: {
+		"Giá trị không hợp lệ.",
+		"The value is not valid.",
+	},
+	textOptionsUnknownField: {
+		"Trường này không được hỗ trợ trong yêu cầu.",
+		"This field is not allowed in the request.",
 	},
 }
 
