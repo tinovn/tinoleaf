@@ -49,6 +49,9 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 	if p.brandColor != "" && !validColor(p.brandColor) {
 		return nil, fail("brand colour `%s` must be `#` and six hex digits, such as `#1a40a0`.", p.brandColor)
 	}
+	if p.chromeColor != "" && !validColor(p.chromeColor) {
+		return nil, fail("chrome colour `%s` must be `#` and six hex digits, such as `#0f2a6e`.", p.chromeColor)
+	}
 	if p.assetPrefix != "" && !validAssetPrefix(p.assetPrefix) {
 		return nil, fail("asset prefix `%s` must start with `/`, not end with `/`, and contain no `?`, `#`, `\"`, `\\`, `//` or whitespace.", p.assetPrefix)
 	}
@@ -176,6 +179,9 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 			return nil, fail("%v", err)
 		}
 		if err := checkTableReorder(m.slug, m.table, m.model.Type, m.userType); err != nil {
+			return nil, fail("%v", err)
+		}
+		if err := checkTableEmptyAction(m.slug, m.table); err != nil {
 			return nil, fail("%v", err)
 		}
 		var relations []*compiledRelation
@@ -353,8 +359,23 @@ func checkResourceActions(m *resourceMeta, models map[reflect.Type]bool) error {
 		if !action.hasCanRun {
 			return fmt.Errorf("%s: missing CanRun(..). Every custom action must declare its authorization policy explicitly.", where)
 		}
-		if !action.hasHandle {
-			return fmt.Errorf("%s: missing Handle(..). Add .Handle(..) to execute the action.", where)
+		if action.isLink() {
+			if action.hasHandle {
+				return fmt.Errorf("%s: link action with URL(..) cannot also set Handle(..). Remove .Handle(..) for a link action or remove .URL(..) for an executable action.", where)
+			}
+			if len(action.fields) > 0 {
+				return fmt.Errorf("%s: link action with URL(..) cannot declare dialog Field(..). Remove .Field(..) for a link action or remove .URL(..) for an executable action.", where)
+			}
+			if action.schema.Confirm != nil {
+				return fmt.Errorf("%s: link action with URL(..) cannot configure Confirm*(..). Remove confirmation options for a link action or remove .URL(..) for an executable action.", where)
+			}
+		} else {
+			if action.newTab {
+				return fmt.Errorf("%s: sets NewTab() without URL(..). Add .URL(..) or remove .NewTab().", where)
+			}
+			if !action.hasHandle {
+				return fmt.Errorf("%s: missing Handle(..). Add .Handle(..) to execute the action.", where)
+			}
 		}
 		if c := action.schema.Confirm; c != nil {
 			if strings.TrimSpace(c.Title) == "" {
@@ -467,6 +488,9 @@ func checkRelationManagers(m *resourceMeta, slugModels map[string]reflect.Type, 
 		if strings.TrimSpace(rel.title) == "" {
 			return fmt.Errorf("`%s` relation `%s`: title cannot be empty. Pass a non-empty heading to .Title(..).", m.slug, name)
 		}
+		if rel.hiddenOnEdit && (m.infolist == nil || len(m.infolist.entries) == 0) {
+			return fmt.Errorf("`%s` relation `%s`: HiddenOnEdit() requires a view page, but `%s` has no Infolist. Add Infolist: func(p *M) *tinoleaf.Infolist with at least one entry, or remove .HiddenOnEdit().", m.slug, name, m.slug)
+		}
 		if regModel, ok := slugModels[rel.childSlug]; !ok || regModel != rel.childModel {
 			return fmt.Errorf("`%s` relation `%s` targets resource `%s` (model `%s`), which is not registered in this panel. Add .Resource(..) for `%s` on the panel: its Query and policies guard the related records.",
 				m.slug, name, rel.childSlug, rel.childModel, rel.childSlug)
@@ -489,6 +513,17 @@ func checkRelationManagers(m *resourceMeta, slugModels map[string]reflect.Type, 
 		}
 		if err := checkTableReorder(whereRel, rel.table, rel.childModel, m.userType); err != nil {
 			return err
+		}
+		if err := checkTableEmptyAction(whereRel, rel.table); err != nil {
+			return err
+		}
+		if rel.hasEmptyAction {
+			if rel.table.schema.EmptyState == nil {
+				return fmt.Errorf("`%s` relation `%s`: EmptyAction(..) requires EmptyState(title, description) on the relation's table.", m.slug, name)
+			}
+			if strings.TrimSpace(rel.emptyActionLabel) == "" || utf8.RuneCountInString(rel.emptyActionLabel) > 60 {
+				return fmt.Errorf("`%s` relation `%s`: EmptyAction label must be 1 to 60 characters.", m.slug, name)
+			}
 		}
 		for _, c := range rel.table.columns {
 			if c.searchable && !plainIdentifier(c.source.Name) {
@@ -943,6 +978,22 @@ func checkTableReorder(where string, tbl *compiledTable, modelType, userType ref
 	}
 	if tbl.beforeReorder.userType != userType {
 		return fmt.Errorf("`%s` table: BeforeReorder user type `%s` does not match panel user `%s`.", where, tbl.beforeReorder.userType, userType)
+	}
+	return nil
+}
+
+func checkTableEmptyAction(where string, tbl *compiledTable) error {
+	if tbl.emptyAction == nil {
+		return nil
+	}
+	if tbl.schema.EmptyState == nil {
+		return fmt.Errorf("`%s` table: EmptyAction(..) requires EmptyState(title, description) on the same table.", where)
+	}
+	if strings.TrimSpace(tbl.emptyAction.Label) == "" || utf8.RuneCountInString(tbl.emptyAction.Label) > 60 {
+		return fmt.Errorf("`%s` table: EmptyAction label must be 1 to 60 characters.", where)
+	}
+	if !isSafeRelativeURL(tbl.emptyAction.URL) {
+		return fmt.Errorf("`%s` table: EmptyAction URL %q must be a safe relative URL starting with `/` (not `//`, no `\\`, whitespace or control characters, at most %d characters).", where, tbl.emptyAction.URL, maxLinkURLLen)
 	}
 	return nil
 }

@@ -176,6 +176,7 @@ func (c *compiledResource[M, U]) project(ctx context.Context, p *Panel[U], user 
 	rows := make([]schema.Row, len(records))
 	// _can.view only when the table offers the view action: asked of the policy for each row.
 	hasView := slices.Contains(c.m.table.schema.Actions, schema.RowAction{Type: schema.RowActionView})
+	warnedActionURL := map[string]bool{}
 	for i := range records {
 		record := &records[i]
 		can, err := c.rowCan(ctx, user, record)
@@ -187,7 +188,9 @@ func (c *compiledResource[M, U]) project(ctx context.Context, p *Panel[U], user 
 				return nil, err
 			}
 		}
+		var actionURLs map[string]string
 		// _can.actions: each custom row action, by its CanRun; none on a record in the trash.
+		// For link actions, evaluate the URL only after CanRun returns true, and drop empty/unsafe URLs.
 		for _, action := range c.m.table.customRowActions {
 			ok, err := false, error(nil)
 			if !can.Trashed {
@@ -196,12 +199,34 @@ func (c *compiledResource[M, U]) project(ctx context.Context, p *Panel[U], user 
 			if err != nil {
 				return nil, err
 			}
+			if ok && action.isLink() {
+				rawURL := action.url.eval(record)
+				if rawURL == "" {
+					ok = false
+				} else if isSafeRelativeURL(rawURL) {
+					if actionURLs == nil {
+						actionURLs = map[string]string{}
+					}
+					actionURLs[action.name] = rawURL
+				} else {
+					ok = false
+					if !warnedActionURL[action.name] {
+						warnedActionURL[action.name] = true
+						slog.WarnContext(ctx, "tinoleaf: ignored unsafe action URL", "resource", c.m.slug, "action", action.name, "url", rawURL)
+					}
+				}
+			}
 			if can.Actions == nil {
 				can.Actions = map[string]bool{}
 			}
 			can.Actions[action.name] = ok
 		}
-		rows[i] = schema.Row{Key: keyText(reflect.ValueOf(record).Elem().FieldByIndex(c.m.model.Key.Index)), Can: can, Values: map[string]schema.Scalar{}}
+		rows[i] = schema.Row{
+			Key:        keyText(reflect.ValueOf(record).Elem().FieldByIndex(c.m.model.Key.Index)),
+			Can:        can,
+			ActionURLs: actionURLs,
+			Values:     map[string]schema.Scalar{},
+		}
 	}
 	for _, col := range columns {
 		var titles map[string]schema.Scalar

@@ -23,21 +23,25 @@ type RelationOf[M any, U auth.Authenticatable] interface {
 // The coordinator reads these fields when serving _schema (filtering by child CanViewAny and
 // computing RelationCan) and /_relations/{resource}/{key}/{relation}/... endpoints.
 type compiledRelationManager struct {
-	name         string
-	kind         schema.RelationKind
-	title        string
-	icon         schema.Icon
-	allowOnView  bool
-	childSlug    string
-	childModel   reflect.Type
-	childMeta    schema.ResourceMeta
-	foreignKey   *column   // non-nil for has_many
-	relationName string    // non-empty for belongs_to_many
-	joinIndex    []int     // belongs_to_many: the relationship field of the parent model
-	target       modelInfo // belongs_to_many: the child model, whose keys the parent's field holds
-	titleColumn  *column   // non-nil for belongs_to_many
-	table        *compiledTable
-	form         *compiledForm // optional, has_many only
+	name             string
+	kind             schema.RelationKind
+	title            string
+	icon             schema.Icon
+	allowOnView      bool
+	hiddenOnEdit     bool
+	hasEmptyAction   bool
+	emptyActionLabel string
+	emptyActionURL   *recordURLFunc
+	childSlug        string
+	childModel       reflect.Type
+	childMeta        schema.ResourceMeta
+	foreignKey       *column   // non-nil for has_many
+	relationName     string    // non-empty for belongs_to_many
+	joinIndex        []int     // belongs_to_many: the relationship field of the parent model
+	target           modelInfo // belongs_to_many: the child model, whose keys the parent's field holds
+	titleColumn      *column   // non-nil for belongs_to_many
+	table            *compiledTable
+	form             *compiledForm // optional, has_many only
 }
 
 // schema builds the wire schema.RelationManager object with caller-computed permissions can.
@@ -61,16 +65,20 @@ func (r *compiledRelationManager) schema(can schema.RelationCan) schema.Relation
 // HasManyRelation declares a has_many relation manager linking parent model M to child records of C
 // through a foreign-key column on C.
 type HasManyRelation[M any, C any, U auth.Authenticatable] struct {
-	name        string
-	child       *Resource[C, U]
-	foreignKey  func(c *C) any
-	title       string
-	hasTitle    bool
-	icon        schema.Icon
-	hasIcon     bool
-	tableFn     func(c *C) *Table
-	formFn      func(c *C) *Form
-	allowOnView bool
+	name             string
+	child            *Resource[C, U]
+	foreignKey       func(c *C) any
+	title            string
+	hasTitle         bool
+	icon             schema.Icon
+	hasIcon          bool
+	tableFn          func(c *C) *Table
+	formFn           func(c *C) *Form
+	allowOnView      bool
+	hiddenOnEdit     bool
+	hasEmptyAction   bool
+	emptyActionLabel string
+	emptyActionURL   *recordURLFunc
 }
 
 // NewHasMany declares a has_many relation manager named name (URL slug) targeting child, linked by
@@ -126,6 +134,24 @@ func (r *HasManyRelation[M, C, U]) AllowOnView() *HasManyRelation[M, C, U] {
 	return r
 }
 
+// HiddenOnEdit omits this relation from the parent resource's edit page while keeping it on the
+// view page and keeping all _relations endpoints unchanged. Requires the parent resource to declare
+// an Infolist.
+func (r *HasManyRelation[M, C, U]) HiddenOnEdit() *HasManyRelation[M, C, U] {
+	r.hiddenOnEdit = true
+	return r
+}
+
+// EmptyAction attaches a primary link button to this relation table's empty state with a URL computed
+// from the loaded parent record (returning "" omits the button, overriding any static Table.EmptyAction).
+// Requires EmptyState(..) on the relation's table.
+func (r *HasManyRelation[M, C, U]) EmptyAction(label string, fn func(*M) string) *HasManyRelation[M, C, U] {
+	r.hasEmptyAction = true
+	r.emptyActionLabel = label
+	r.emptyActionURL = makeRecordURL(fn)
+	return r
+}
+
 func (r *HasManyRelation[M, C, U]) relationMarker(M, U) {}
 
 func (r *HasManyRelation[M, C, U]) compileRelation(parentWhere string) (*compiledRelationManager, error) {
@@ -176,33 +202,41 @@ func (r *HasManyRelation[M, C, U]) compileRelation(parentWhere string) (*compile
 	}
 
 	return &compiledRelationManager{
-		name:        r.name,
-		kind:        schema.RelationKindHasMany,
-		title:       title,
-		icon:        icon,
-		allowOnView: r.allowOnView,
-		childSlug:   r.child.Slug,
-		childModel:  reflect.TypeFor[C](),
-		childMeta:   relationChildMeta(r.child),
-		foreignKey:  &fkCol,
-		table:       table,
-		form:        form,
+		name:             r.name,
+		kind:             schema.RelationKindHasMany,
+		title:            title,
+		icon:             icon,
+		allowOnView:      r.allowOnView,
+		hiddenOnEdit:     r.hiddenOnEdit,
+		hasEmptyAction:   r.hasEmptyAction,
+		emptyActionLabel: r.emptyActionLabel,
+		emptyActionURL:   r.emptyActionURL,
+		childSlug:        r.child.Slug,
+		childModel:       reflect.TypeFor[C](),
+		childMeta:        relationChildMeta(r.child),
+		foreignKey:       &fkCol,
+		table:            table,
+		form:             form,
 	}, nil
 }
 
 // BelongsToManyRelation declares a belongs_to_many relation manager linking parent model M to
 // related records of C through a pivot relation, supporting attach and detach.
 type BelongsToManyRelation[M any, C any, U auth.Authenticatable] struct {
-	name        string
-	relation    string
-	child       *Resource[C, U]
-	titleField  func(proto reflect.Value) fieldRef
-	title       string
-	hasTitle    bool
-	icon        schema.Icon
-	hasIcon     bool
-	tableFn     func(c *C) *Table
-	allowOnView bool
+	name             string
+	relation         string
+	child            *Resource[C, U]
+	titleField       func(proto reflect.Value) fieldRef
+	title            string
+	hasTitle         bool
+	icon             schema.Icon
+	hasIcon          bool
+	tableFn          func(c *C) *Table
+	allowOnView      bool
+	hiddenOnEdit     bool
+	hasEmptyAction   bool
+	emptyActionLabel string
+	emptyActionURL   *recordURLFunc
 }
 
 // NewBelongsToMany declares a belongs_to_many relation manager named name (URL slug), backed by
@@ -260,6 +294,24 @@ func (r *BelongsToManyRelation[M, C, U]) AllowOnView() *BelongsToManyRelation[M,
 	return r
 }
 
+// HiddenOnEdit omits this relation from the parent resource's edit page while keeping it on the
+// view page and keeping all _relations endpoints unchanged. Requires the parent resource to declare
+// an Infolist.
+func (r *BelongsToManyRelation[M, C, U]) HiddenOnEdit() *BelongsToManyRelation[M, C, U] {
+	r.hiddenOnEdit = true
+	return r
+}
+
+// EmptyAction attaches a primary link button to this relation table's empty state with a URL computed
+// from the loaded parent record (returning "" omits the button, overriding any static Table.EmptyAction).
+// Requires EmptyState(..) on the relation's table.
+func (r *BelongsToManyRelation[M, C, U]) EmptyAction(label string, fn func(*M) string) *BelongsToManyRelation[M, C, U] {
+	r.hasEmptyAction = true
+	r.emptyActionLabel = label
+	r.emptyActionURL = makeRecordURL(fn)
+	return r
+}
+
 func (r *BelongsToManyRelation[M, C, U]) relationMarker(M, U) {}
 
 func (r *BelongsToManyRelation[M, C, U]) compileRelation(parentWhere string) (*compiledRelationManager, error) {
@@ -308,19 +360,23 @@ func (r *BelongsToManyRelation[M, C, U]) compileRelation(parentWhere string) (*c
 	}
 
 	return &compiledRelationManager{
-		name:         r.name,
-		kind:         schema.RelationKindBelongsToMany,
-		title:        title,
-		icon:         icon,
-		allowOnView:  r.allowOnView,
-		childSlug:    r.child.Slug,
-		childModel:   reflect.TypeFor[C](),
-		childMeta:    relationChildMeta(r.child),
-		relationName: r.relation,
-		joinIndex:    joinIndex,
-		target:       target,
-		titleColumn:  &titleCol,
-		table:        table,
+		name:             r.name,
+		kind:             schema.RelationKindBelongsToMany,
+		title:            title,
+		icon:             icon,
+		allowOnView:      r.allowOnView,
+		hiddenOnEdit:     r.hiddenOnEdit,
+		hasEmptyAction:   r.hasEmptyAction,
+		emptyActionLabel: r.emptyActionLabel,
+		emptyActionURL:   r.emptyActionURL,
+		childSlug:        r.child.Slug,
+		childModel:       reflect.TypeFor[C](),
+		childMeta:        relationChildMeta(r.child),
+		relationName:     r.relation,
+		joinIndex:        joinIndex,
+		target:           target,
+		titleColumn:      &titleCol,
+		table:            table,
 	}, nil
 }
 

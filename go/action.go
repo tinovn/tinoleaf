@@ -243,6 +243,8 @@ type actionBase struct {
 	minReasonSet bool
 	minReason    int
 	fields       []Field
+	isLink       bool
+	newTab       bool
 }
 
 func newActionBase(name, label string) actionBase {
@@ -309,6 +311,8 @@ func (b *actionBase) buildSchema(fields schema.Fields) schema.CustomAction {
 		Color:   b.color,
 		Confirm: confirm,
 		Fields:  fields,
+		Link:    b.isLink,
+		NewTab:  b.newTab,
 	}
 }
 
@@ -319,6 +323,8 @@ type actionDef struct {
 	userType     reflect.Type
 	hasCanRun    bool
 	hasHandle    bool
+	url          *recordURLFunc
+	newTab       bool
 	newInput     func() any
 	canRunRecord func(ctx context.Context, user any, record any) (bool, error)
 	canRunHeader func(ctx context.Context, user any) (bool, error)
@@ -337,6 +343,8 @@ type compiledAction struct {
 	userType     reflect.Type
 	hasCanRun    bool
 	hasHandle    bool
+	url          *recordURLFunc
+	newTab       bool
 	minReasonSet bool
 	minReason    int
 	newInput     func() any
@@ -346,6 +354,8 @@ type compiledAction struct {
 	runBulk      func(ctx context.Context, user any, locale Locale, tz *time.Location, reason string, records any, input any) (ActionOutcome, error)
 	runHeader    func(ctx context.Context, user any, locale Locale, tz *time.Location, reason string, input any) (ActionOutcome, error)
 }
+
+func (a *compiledAction) isLink() bool { return a != nil && a.url != nil }
 
 func compileAction(def *actionDef, slot actionSlot, r resolver) (*compiledAction, error) {
 	if def == nil || def.base == nil {
@@ -369,6 +379,8 @@ func compileAction(def *actionDef, slot actionSlot, r resolver) (*compiledAction
 		userType:     def.userType,
 		hasCanRun:    def.hasCanRun,
 		hasHandle:    def.hasHandle,
+		url:          def.url,
+		newTab:       def.newTab,
 		minReasonSet: def.base.minReasonSet,
 		minReason:    def.base.minReason,
 		newInput:     def.newInput,
