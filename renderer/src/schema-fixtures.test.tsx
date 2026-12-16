@@ -213,6 +213,44 @@ describe("schema/v1 fixtures", () => {
     ).toBe(false);
   });
 
+  it("rejects invalid v1.7 TextColumn.limit, FieldCondition, JsonField, JsonEntry, and Filter.default shapes", () => {
+    const validateTextCol = ajv.getSchema("tinoleaf#/$defs/TextColumn")!;
+    expect(validateTextCol({ type: "text", name: "note", label: "Ghi chú", limit: 0 })).toBe(false);
+    expect(validateTextCol({ type: "text", name: "note", label: "Ghi chú", limit: 501 })).toBe(false);
+
+    const validateCond = ajv.getSchema("tinoleaf#/$defs/FieldCondition")!;
+    expect(validateCond({ field: "on_sale", op: "eq" })).toBe(false);
+    expect(validateCond({ field: "on_sale", op: "neq", value: false, values: [false] })).toBe(false);
+    expect(validateCond({ field: "status", op: "in", value: "archived" })).toBe(false);
+    expect(validateCond({ field: "status", op: "in", values: [] })).toBe(false);
+    expect(validateCond({ field: "status", op: "not_in", value: "a", values: ["a"] })).toBe(false);
+    expect(
+      validateCond({
+        field: "status",
+        op: "in",
+        values: Array.from({ length: 51 }, (_, i) => String(i + 1)),
+      }),
+    ).toBe(false);
+    expect(validateCond({ field: "note", op: "filled", value: true })).toBe(false);
+    expect(validateCond({ field: "note", op: "blank", values: [""] })).toBe(false);
+    expect(validateCond({ field: "status", op: "contains", value: "x" })).toBe(false);
+    expect(validateCond({ field: "status", op: "eq", value: null })).toBe(false);
+
+    const validateJsonField = ajv.getSchema("tinoleaf#/$defs/JsonField")!;
+    expect(validateJsonField({ type: "json", name: "specs", label: "Thuộc tính", rows: 3 })).toBe(false);
+    expect(validateJsonField({ type: "json", name: "specs", label: "Thuộc tính", rows: 31 })).toBe(false);
+
+    const validateJsonEntry = ajv.getSchema("tinoleaf#/$defs/JsonEntry")!;
+    expect(validateJsonEntry({ type: "json", name: "specs", label: "Thuộc tính", mono: true })).toBe(false);
+    expect(validateJsonEntry({ type: "json", name: "specs", label: "Thuộc tính", copyable: true })).toBe(false);
+
+    const validateTernary = ajv.getSchema("tinoleaf#/$defs/TernaryFilter")!;
+    expect(validateTernary({ type: "ternary", name: "paid", label: "Thanh toán", default: "false" })).toBe(false);
+
+    const validateSelect = ajv.getSchema("tinoleaf#/$defs/SelectFilter")!;
+    expect(validateSelect({ type: "select", name: "status", label: "Trạng thái", default: true })).toBe(false);
+  });
+
   it("boot.shop parses as Boot", () => {
     const boot = fixtures.find(([n]) => n === "boot.shop.json")![1];
     expect(parseBoot(JSON.stringify(boot)).panel.path).toBe("/admin");
