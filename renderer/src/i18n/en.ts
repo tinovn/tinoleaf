@@ -353,4 +353,6 @@ export const en: Text = {
   dependentOptionsEmpty: "No choices yet.",
   dependentOptionsLoadFailed: "Could not load the choices.",
   clearSelection: "Clear selection",
+  // Link actions (1.10)
+  opensNewTab: "(opens in a new tab)",
 };
