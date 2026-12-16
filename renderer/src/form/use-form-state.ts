@@ -8,7 +8,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { isApiError, type ApiError } from "../api/errors";
 import { useText } from "../i18n";
-import type { Field, FieldValue, Locale, RecordData, RecordInput } from "../schema";
+import type { Field, FieldValue, Locale, RecordData, RecordInput, RepeaterItem } from "../schema";
 import { checkField, isBlank } from "./client-rules";
 import { isFieldDisabled } from "./field-condition";
 import { mapErrors } from "./map-errors";
@@ -25,8 +25,13 @@ const isArrayField = (field: Field): boolean =>
   field.type === "tags" ||
   (field.type === "file_upload" && Boolean(field.multiple));
 
+const cloneArrayValue = (value: string[] | RepeaterItem[]): FieldValue =>
+  value.every((item): item is string => typeof item === "string")
+    ? [...value]
+    : value.filter((item): item is RepeaterItem => typeof item === "object" && item !== null);
+
 const normalizeValue = (field: Field, value: FieldValue | undefined): FieldValue => {
-  if (isArrayField(field)) return Array.isArray(value) ? [...value] : [];
+  if (isArrayField(field)) return Array.isArray(value) ? cloneArrayValue(value) : [];
   return Array.isArray(value) ? null : (value ?? null);
 };
 
@@ -63,7 +68,7 @@ export function payloadOf(fields: readonly Field[], values: Values, loaded?: Val
     if (loaded && equalFieldValue(value, loaded[f.name] ?? empty)) continue;
     if (Array.isArray(value)) {
       if (!loaded && value.length === 0) continue;
-      input[f.name] = [...value];
+      input[f.name] = cloneArrayValue(value);
       continue;
     }
     const sent = typeof value === "string" && isBlank(value) ? null : value;

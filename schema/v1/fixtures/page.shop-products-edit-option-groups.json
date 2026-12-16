@@ -1,0 +1,215 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Hàng hoá",
+      "items": [
+        {
+          "label": "Sản phẩm",
+          "page": "products",
+          "icon": "cube"
+        },
+        {
+          "label": "Danh mục",
+          "page": "categories",
+          "icon": "tag"
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "edit",
+    "title": "Bánh kem dâu 20 cm",
+    "resource": {
+      "slug": "products",
+      "label": "Sản phẩm",
+      "singular_label": "sản phẩm"
+    },
+    "record_key": "1",
+    "can": {
+      "create": true,
+      "update": true,
+      "delete": false
+    }
+  },
+  "form": {
+    "columns": 2,
+    "sections": [
+      {
+        "title": "Thông tin",
+        "fields": [
+          {
+            "type": "text",
+            "name": "name",
+            "label": "Tên sản phẩm",
+            "required": true,
+            "max_length": 120,
+            "span": "full"
+          },
+          {
+            "type": "text",
+            "name": "sku",
+            "label": "Mã sản phẩm",
+            "required": true,
+            "max_length": 32,
+            "mono": true
+          },
+          {
+            "type": "select",
+            "name": "status",
+            "label": "Trạng thái",
+            "required": true,
+            "default": "active",
+            "options": [
+              {
+                "value": "active",
+                "label": "Đang bán"
+              },
+              {
+                "value": "hidden",
+                "label": "Tạm ẩn"
+              },
+              {
+                "value": "archived",
+                "label": "Ngừng bán"
+              }
+            ]
+          },
+          {
+            "type": "textarea",
+            "name": "discontinued_reason",
+            "label": "Lý do ngừng bán",
+            "visible_when": {
+              "field": "status",
+              "op": "in",
+              "values": [
+                "archived",
+                "hidden"
+              ]
+            },
+            "hint": "Chỉ hiện khi sản phẩm đang tạm ẩn hoặc ngừng bán.",
+            "span": "full",
+            "max_length": 500,
+            "rows": 3
+          }
+        ]
+      },
+      {
+        "title": "Tuỳ chọn sản phẩm",
+        "description": "Các nhóm lựa chọn khách có thể chọn khi đặt bánh.",
+        "fields": [
+          {
+            "type": "repeater",
+            "name": "option_groups",
+            "label": "Nhóm lựa chọn",
+            "hint": "Nhóm đã có đơn hàng được khoá bởi máy chủ và không thể xoá.",
+            "span": "full",
+            "add_label": "Thêm nhóm lựa chọn",
+            "item_key": "code",
+            "item_label": "name",
+            "lock_field": "locked",
+            "reorderable": true,
+            "collapsible": true,
+            "cloneable": true,
+            "max_items": 10,
+            "columns": 2,
+            "fields": [
+              {
+                "type": "text",
+                "name": "name",
+                "label": "Tên nhóm",
+                "required": true,
+                "max_length": 80
+              },
+              {
+                "type": "select",
+                "name": "display",
+                "label": "Kiểu hiển thị",
+                "required": true,
+                "disabled_when": {
+                  "field": "locked",
+                  "op": "eq",
+                  "value": true
+                },
+                "default": "buttons",
+                "options": [
+                  {
+                    "value": "buttons",
+                    "label": "Nút chọn"
+                  },
+                  {
+                    "value": "dropdown",
+                    "label": "Danh sách thả"
+                  },
+                  {
+                    "value": "swatch",
+                    "label": "Ô màu"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "name": "swatch_note",
+                "label": "Ghi chú ô màu",
+                "visible_when": {
+                  "field": "display",
+                  "op": "eq",
+                  "value": "swatch"
+                },
+                "span": "full"
+              },
+              {
+                "type": "repeater",
+                "name": "values",
+                "label": "Giá trị lựa chọn",
+                "visible_when": {
+                  "field": "display",
+                  "op": "in",
+                  "values": [
+                    "buttons",
+                    "dropdown"
+                  ]
+                },
+                "span": "full",
+                "add_label": "Thêm giá trị",
+                "item_key": "code",
+                "item_label": "label",
+                "lock_field": "locked",
+                "reorderable": true,
+                "min_items": 1,
+                "max_items": 30,
+                "fields": [
+                  {
+                    "type": "text",
+                    "name": "label",
+                    "label": "Nhãn",
+                    "required": true,
+                    "max_length": 40
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

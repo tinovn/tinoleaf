@@ -112,12 +112,12 @@ export type Breakpoint = "md" | "lg";
  */
 export type Scalar = string | number | boolean | null;
 /**
- * Value of a form field: a scalar or a list of strings.
+ * Value of a form field: a scalar, a list of strings, or a list of repeater items.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "FieldValue".
  */
-export type FieldValue = Scalar | string[];
+export type FieldValue = Scalar | string[] | RepeaterItem[];
 /**
  * Initial value of a field on a create form.
  *
@@ -183,9 +183,10 @@ export type Field =
   | RadioField
   | TagsField
   | FileUploadField
-  | JsonField;
+  | JsonField
+  | RepeaterField;
 /**
- * Locks a form field (as disabled: true) when the target field's JSON value matches op (true/false for toggle, string choice value for select/radio, number for number/money); filled means non-null, non-empty string, and non-empty array; blank is the opposite. When true, the server ignores values submitted for the locked field.
+ * Evaluates against a target field's JSON value in the same scope (true/false for toggle, string choice value for select/radio, number for number/money); filled means non-null, non-empty string, and non-empty array; blank is the opposite. For disabled_when: locks the field (as disabled: true) and ignores submitted values on save. For visible_when: the field is shown only while the condition holds; the renderer skips required on a hidden field, and while evaluating other conditions a hidden field's value counts as null; on save the server ignores a value sent for a hidden field: a form keeps the stored value (update) or uses default (create); inside a repeater item the key is dropped.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "FieldCondition".
@@ -318,6 +319,15 @@ export type RelationKind = "has_many" | "belongs_to_many";
  */
 export interface TinoleafSchemaV1 {
   [k: string]: unknown;
+}
+/**
+ * One item of a repeater field value: sub-field names (plus optional server-owned item_key string and lock_field boolean) mapped to scalars, string lists, or nested repeater item lists.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "RepeaterItem".
+ */
+export interface RepeaterItem {
+  [k: string]: Scalar | string[] | RepeaterItem[];
 }
 /**
  * One choice of a select field or filter.
@@ -572,6 +582,10 @@ export interface Table {
   soft_deletes?: boolean;
   csv_export?: CsvExportSpec;
   csv_import?: CsvImportSpec;
+  /**
+   * Rows can be dragged into a new order, saved with POST _reorder. The renderer offers it only with no search, no filter value, no sort and every row on one page. Without sort, rows come ordered by the order column. Omitted when false.
+   */
+  reorderable?: true;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -798,6 +812,7 @@ export interface TextField {
   required?: boolean;
   disabled?: boolean;
   disabled_when?: FieldCondition;
+  visible_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -821,6 +836,7 @@ export interface TextareaField {
   required?: boolean;
   disabled?: boolean;
   disabled_when?: FieldCondition;
+  visible_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -842,6 +858,7 @@ export interface SelectField {
   required?: boolean;
   disabled?: boolean;
   disabled_when?: FieldCondition;
+  visible_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -866,6 +883,7 @@ export interface ToggleField {
   required?: boolean;
   disabled?: boolean;
   disabled_when?: FieldCondition;
+  visible_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -885,6 +903,7 @@ export interface NumberField {
   required?: boolean;
   disabled?: boolean;
   disabled_when?: FieldCondition;
+  visible_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -908,6 +927,7 @@ export interface MoneyField {
   required?: boolean;
   disabled?: boolean;
   disabled_when?: FieldCondition;
+  visible_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -933,6 +953,7 @@ export interface DateField {
   required?: boolean;
   disabled?: boolean;
   disabled_when?: FieldCondition;
+  visible_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -954,6 +975,7 @@ export interface DatetimeField {
   required?: boolean;
   disabled?: boolean;
   disabled_when?: FieldCondition;
+  visible_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -975,6 +997,7 @@ export interface MultiSelectField {
   required?: boolean;
   disabled?: boolean;
   disabled_when?: FieldCondition;
+  visible_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -1003,6 +1026,7 @@ export interface CheckboxListField {
   required?: boolean;
   disabled?: boolean;
   disabled_when?: FieldCondition;
+  visible_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -1035,6 +1059,7 @@ export interface RadioField {
   required?: boolean;
   disabled?: boolean;
   disabled_when?: FieldCondition;
+  visible_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -1064,6 +1089,7 @@ export interface TagsField {
   required?: boolean;
   disabled?: boolean;
   disabled_when?: FieldCondition;
+  visible_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -1088,6 +1114,7 @@ export interface FileUploadField {
   required?: boolean;
   disabled?: boolean;
   disabled_when?: FieldCondition;
+  visible_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -1117,6 +1144,7 @@ export interface JsonField {
   required?: boolean;
   disabled?: boolean;
   disabled_when?: FieldCondition;
+  visible_when?: FieldCondition;
   hint?: string;
   placeholder?: string;
   /**
@@ -1128,6 +1156,68 @@ export interface JsonField {
    * Visible text rows. Default 8.
    */
   rows?: number;
+}
+/**
+ * Repeatable list of structured sub-field items. Maximum nesting depth is 2 levels (a child repeater cannot contain another repeater); when max_items is omitted the server caps items at 200. item_key is server-owned to match existing items on update (new items have no key until set by the application). item_label names a non-repeater sub-field shown as the item heading. lock_field is server-owned (client values are ignored) and locked items cannot be removed.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "RepeaterField".
+ */
+export interface RepeaterField {
+  type: "repeater";
+  name: FieldName;
+  label: string;
+  required?: boolean;
+  disabled?: boolean;
+  disabled_when?: FieldCondition;
+  visible_when?: FieldCondition;
+  hint?: string;
+  /**
+   * Columns occupied in a multi-column form (1..4 or full row).
+   */
+  span?: "full" | 1 | 2 | 3 | 4;
+  /**
+   * Initial list of repeater items on a create form.
+   */
+  default?: RepeaterItem[];
+  /**
+   * Sub-fields declared for each item. Maximum nesting depth is 2 levels.
+   *
+   * @minItems 1
+   * @maxItems 30
+   */
+  fields: [Field, ...Field[]];
+  /**
+   * Label of the button that appends a new item.
+   */
+  add_label?: string;
+  item_key?: FieldName;
+  item_label?: FieldName;
+  lock_field?: FieldName;
+  /**
+   * Items can be reordered by dragging or move buttons; omitted when false.
+   */
+  reorderable?: true;
+  /**
+   * Items can be collapsed and expanded; omitted when false.
+   */
+  collapsible?: true;
+  /**
+   * Items can be cloned; omitted when false.
+   */
+  cloneable?: true;
+  /**
+   * Minimum number of items required on save (0..200).
+   */
+  min_items?: number;
+  /**
+   * Maximum number of items allowed on save (1..200). When omitted, the server enforces a cap of 200 items.
+   */
+  max_items?: number;
+  /**
+   * Grid columns for sub-fields inside each item (1..4). Default 1.
+   */
+  columns?: 1 | 2 | 3 | 4;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1802,9 +1892,15 @@ export interface Notification {
 export interface ActionResult {
   notification: Notification;
   /**
-   * Page id to open next.
+   * Page id inside the panel to open next.
    */
   redirect?: string;
+  /**
+   * Unsaved field values for the record edit form. Emitted only by single-record resource actions (server drops unknown form keys and strips fill_form on non-record actions). The renderer applies it only when triggered from that record's edit page header, marks the form dirty without auto-saving, and offers a one-step undo.
+   */
+  fill_form?: {
+    [k: string]: FieldValue;
+  };
 }
 /**
  * Response of GET {path}/_me.
@@ -1868,6 +1964,19 @@ export interface BulkActionRequest {
    * @maxItems 100
    */
   ids: [Key, ...Key[]];
+}
+/**
+ * Body of POST {path}/_records/{resource}/_reorder and POST {path}/_relations/{resource}/{key}/{relation}/_reorder: record keys in the new order.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "ReorderRequest".
+ */
+export interface ReorderRequest {
+  /**
+   * @minItems 1
+   * @maxItems 200
+   */
+  keys: [Key, ...Key[]];
 }
 /**
  * Body of POST {path}/_action/{resource}/{action} for custom and bulk actions.

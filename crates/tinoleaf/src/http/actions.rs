@@ -93,6 +93,7 @@ pub(crate) async fn bulk_delete<R: Resource>(
             body: (skipped > 0).then(|| deleted_body(locale, skipped)),
         },
         redirect: None,
+        fill_form: serde_json::Map::new(),
     })
 }
 
@@ -165,6 +166,7 @@ pub(crate) async fn custom<R: Resource>(
                         body: None,
                     },
                     redirect: None,
+                    fill_form: serde_json::Map::new(),
                 });
             }
             let reason = checked_reason(panel.locale, action.schema(), body.reason.as_deref())?;

@@ -298,6 +298,7 @@ fn done(title: String) -> ActionResult {
             body: None,
         },
         redirect: None,
+        fill_form: serde_json::Map::new(),
     }
 }
 

@@ -72,7 +72,7 @@ pub struct FileItem {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Record {
     pub key: String,
-    /// Values of the form fields (scalar or list of strings).
+    /// Values of the form fields (scalar, list of strings, or list of repeater items).
     pub data: Map<String, Value>,
     /// Label of the current value of select fields without static choices.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -124,12 +124,15 @@ pub struct Notification {
     pub body: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ActionResult {
     pub notification: Notification,
-    /// Page id to open next.
+    /// Page id inside the panel to open next.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub redirect: Option<String>,
+    /// Unsaved field values for the record edit form (single-record resource actions only).
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    pub fill_form: Map<String, Value>,
 }
 
 /// Response of `GET {path}/_me`.
@@ -169,6 +172,13 @@ pub struct LoginRequest {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BulkActionRequest {
     pub ids: Vec<String>,
+}
+
+/// Body of `POST {path}/_records/{resource}/_reorder` and
+/// `POST {path}/_relations/{resource}/{key}/{relation}/_reorder`: 1 to 200 unique record keys.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReorderRequest {
+    pub keys: Vec<String>,
 }
 
 /// Body of `POST {path}/_action/{resource}/{action}` for custom and bulk actions.

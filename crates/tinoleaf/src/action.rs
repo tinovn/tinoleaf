@@ -174,6 +174,7 @@ impl ActionOutcome {
                 body: self.body,
             },
             redirect: self.redirect,
+            fill_form: serde_json::Map::new(),
         }
     }
 }

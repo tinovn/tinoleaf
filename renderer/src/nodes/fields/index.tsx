@@ -31,7 +31,8 @@ export interface FieldNodeProps {
 }
 
 const asScalar = (value: FieldValue): Scalar => (Array.isArray(value) ? null : value);
-const asStringList = (value: FieldValue): string[] => (Array.isArray(value) ? value : []);
+const asStringList = (value: FieldValue): string[] =>
+  Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 
 export function FieldNode({ field, value, onChange, onBlur, error, disabled, ids, ctx }: FieldNodeProps) {
   const resolved: Field =
@@ -72,5 +73,7 @@ export function FieldNode({ field, value, onChange, onBlur, error, disabled, ids
       return <FileUploadField field={resolved} value={value} onChange={onChange} onBlur={onBlur} error={error} ids={ids} ctx={ctx} />;
     case "json":
       return <JsonField field={resolved} {...scalar} />;
+    case "repeater":
+      return null;
   }
 }

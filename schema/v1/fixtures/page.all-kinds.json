@@ -228,7 +228,8 @@
           "label": "Weight"
         }
       ]
-    }
+    },
+    "reorderable": true
   },
   "form": {
     "sections": [
@@ -259,6 +260,11 @@
               "field": "enabled",
               "op": "eq",
               "value": false
+            },
+            "visible_when": {
+              "field": "state",
+              "op": "eq",
+              "value": "on"
             },
             "max_length": 500,
             "rows": 3
@@ -442,6 +448,91 @@
               "image/jpeg",
               "image/png",
               "image/webp"
+            ]
+          },
+          {
+            "type": "repeater",
+            "name": "option_groups",
+            "label": "Option groups",
+            "hint": "Up to 2 nested levels.",
+            "span": "full",
+            "default": [
+              {
+                "name": "Size",
+                "display": "buttons",
+                "values": [
+                  {
+                    "label": "Medium"
+                  }
+                ]
+              }
+            ],
+            "add_label": "Add group",
+            "item_key": "code",
+            "item_label": "name",
+            "lock_field": "locked",
+            "reorderable": true,
+            "collapsible": true,
+            "cloneable": true,
+            "min_items": 0,
+            "max_items": 10,
+            "columns": 2,
+            "fields": [
+              {
+                "type": "text",
+                "name": "name",
+                "label": "Group name",
+                "required": true,
+                "max_length": 80
+              },
+              {
+                "type": "select",
+                "name": "display",
+                "label": "Display",
+                "required": true,
+                "disabled_when": {
+                  "field": "locked",
+                  "op": "eq",
+                  "value": true
+                },
+                "default": "buttons",
+                "options": [
+                  {
+                    "value": "buttons",
+                    "label": "Buttons"
+                  },
+                  {
+                    "value": "swatch",
+                    "label": "Swatch"
+                  }
+                ]
+              },
+              {
+                "type": "repeater",
+                "name": "values",
+                "label": "Values",
+                "visible_when": {
+                  "field": "display",
+                  "op": "eq",
+                  "value": "buttons"
+                },
+                "span": "full",
+                "item_key": "code",
+                "item_label": "label",
+                "lock_field": "locked",
+                "reorderable": true,
+                "min_items": 1,
+                "max_items": 30,
+                "fields": [
+                  {
+                    "type": "text",
+                    "name": "label",
+                    "label": "Label",
+                    "required": true,
+                    "max_length": 40
+                  }
+                ]
+              }
             ]
           }
         ]

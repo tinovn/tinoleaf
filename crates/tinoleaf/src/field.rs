@@ -135,6 +135,7 @@ impl FieldBase {
                 required: self.required,
                 disabled: self.disabled,
                 disabled_when: self.disabled_when,
+                visible_when: None,
                 hint: self.hint,
                 placeholder: self.placeholder,
                 span: self.span,

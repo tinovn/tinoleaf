@@ -640,6 +640,7 @@ fn field_kind_name(kind: &FieldKind) -> &'static str {
         FieldKind::Tags { .. } => "tags",
         FieldKind::FileUpload { .. } => "file_upload",
         FieldKind::Json { .. } => "json",
+        FieldKind::Repeater(_) => "repeater",
     }
 }
 
@@ -668,7 +669,8 @@ fn single_value_target_type(kind: &FieldKind) -> Option<ExpectedConditionType> {
         | FieldKind::CheckboxList { .. }
         | FieldKind::Tags { .. }
         | FieldKind::FileUpload { .. }
-        | FieldKind::Json { .. } => None,
+        | FieldKind::Json { .. }
+        | FieldKind::Repeater(_) => None,
     }
 }
 

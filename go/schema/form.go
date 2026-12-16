@@ -150,6 +150,12 @@ func unmarshalField(raw jsontext.Value, opts json.Options) (Field, error) {
 			return nil, err
 		}
 		return v, nil
+	case "repeater":
+		var v RepeaterField
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
 	default:
 		return nil, fmt.Errorf("schema: unknown field type %q", typ)
 	}
@@ -327,7 +333,7 @@ func (v *ConditionValue) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	}
 }
 
-// FieldCondition locks a form field (as disabled: true) when the target field's JSON value satisfies Op.
+// FieldCondition locks (disabled_when) or shows (visible_when) a form field when the target field's JSON value satisfies Op.
 type FieldCondition struct {
 	Field  string           `json:"field"`
 	Op     ConditionOp      `json:"op"`
@@ -356,6 +362,7 @@ type TextField struct {
 	Required     bool            `json:"required,omitzero"`
 	Disabled     bool            `json:"disabled,omitzero"`
 	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
 	Hint         string          `json:"hint,omitempty"`
 	Placeholder  string          `json:"placeholder,omitempty"`
 	Span         FieldSpan       `json:"span,omitzero"`
@@ -388,6 +395,7 @@ type TextareaField struct {
 	Required     bool            `json:"required,omitzero"`
 	Disabled     bool            `json:"disabled,omitzero"`
 	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
 	Hint         string          `json:"hint,omitempty"`
 	Placeholder  string          `json:"placeholder,omitempty"`
 	Span         FieldSpan       `json:"span,omitzero"`
@@ -418,6 +426,7 @@ type SelectField struct {
 	Required     bool            `json:"required,omitzero"`
 	Disabled     bool            `json:"disabled,omitzero"`
 	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
 	Hint         string          `json:"hint,omitempty"`
 	Placeholder  string          `json:"placeholder,omitempty"`
 	Span         FieldSpan       `json:"span,omitzero"`
@@ -448,6 +457,7 @@ type ToggleField struct {
 	Required     bool            `json:"required,omitzero"`
 	Disabled     bool            `json:"disabled,omitzero"`
 	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
 	Hint         string          `json:"hint,omitempty"`
 	Placeholder  string          `json:"placeholder,omitempty"`
 	Span         FieldSpan       `json:"span,omitzero"`
@@ -476,6 +486,7 @@ type NumberField struct {
 	Required     bool            `json:"required,omitzero"`
 	Disabled     bool            `json:"disabled,omitzero"`
 	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
 	Hint         string          `json:"hint,omitempty"`
 	Placeholder  string          `json:"placeholder,omitempty"`
 	Span         FieldSpan       `json:"span,omitzero"`
@@ -508,6 +519,7 @@ type MoneyField struct {
 	Required     bool            `json:"required,omitzero"`
 	Disabled     bool            `json:"disabled,omitzero"`
 	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
 	Hint         string          `json:"hint,omitempty"`
 	Placeholder  string          `json:"placeholder,omitempty"`
 	Span         FieldSpan       `json:"span,omitzero"`
@@ -540,6 +552,7 @@ type DateField struct {
 	Required     bool            `json:"required,omitzero"`
 	Disabled     bool            `json:"disabled,omitzero"`
 	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
 	Hint         string          `json:"hint,omitempty"`
 	Placeholder  string          `json:"placeholder,omitempty"`
 	Span         FieldSpan       `json:"span,omitzero"`
@@ -568,6 +581,7 @@ type DatetimeField struct {
 	Required     bool            `json:"required,omitzero"`
 	Disabled     bool            `json:"disabled,omitzero"`
 	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
 	Hint         string          `json:"hint,omitempty"`
 	Placeholder  string          `json:"placeholder,omitempty"`
 	Span         FieldSpan       `json:"span,omitzero"`
@@ -596,6 +610,7 @@ type MultiSelectField struct {
 	Required     bool            `json:"required,omitzero"`
 	Disabled     bool            `json:"disabled,omitzero"`
 	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
 	Hint         string          `json:"hint,omitempty"`
 	Placeholder  string          `json:"placeholder,omitempty"`
 	Span         FieldSpan       `json:"span,omitzero"`
@@ -628,6 +643,7 @@ type CheckboxListField struct {
 	Required       bool                    `json:"required,omitzero"`
 	Disabled       bool                    `json:"disabled,omitzero"`
 	DisabledWhen   *FieldCondition         `json:"disabled_when,omitempty"`
+	VisibleWhen    *FieldCondition         `json:"visible_when,omitempty"`
 	Hint           string                  `json:"hint,omitempty"`
 	Placeholder    string                  `json:"placeholder,omitempty"`
 	Span           FieldSpan               `json:"span,omitzero"`
@@ -661,6 +677,7 @@ type RadioField struct {
 	Required     bool                    `json:"required,omitzero"`
 	Disabled     bool                    `json:"disabled,omitzero"`
 	DisabledWhen *FieldCondition         `json:"disabled_when,omitempty"`
+	VisibleWhen  *FieldCondition         `json:"visible_when,omitempty"`
 	Hint         string                  `json:"hint,omitempty"`
 	Placeholder  string                  `json:"placeholder,omitempty"`
 	Span         FieldSpan               `json:"span,omitzero"`
@@ -691,6 +708,7 @@ type TagsField struct {
 	Required     bool            `json:"required,omitzero"`
 	Disabled     bool            `json:"disabled,omitzero"`
 	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
 	Hint         string          `json:"hint,omitempty"`
 	Placeholder  string          `json:"placeholder,omitempty"`
 	Span         FieldSpan       `json:"span,omitzero"`
@@ -722,6 +740,7 @@ type FileUploadField struct {
 	Required     bool            `json:"required,omitzero"`
 	Disabled     bool            `json:"disabled,omitzero"`
 	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
 	Hint         string          `json:"hint,omitempty"`
 	Placeholder  string          `json:"placeholder,omitempty"`
 	Span         FieldSpan       `json:"span,omitzero"`
@@ -755,6 +774,7 @@ type JSONField struct {
 	Required     bool            `json:"required,omitzero"`
 	Disabled     bool            `json:"disabled,omitzero"`
 	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
 	Hint         string          `json:"hint,omitempty"`
 	Placeholder  string          `json:"placeholder,omitempty"`
 	Span         FieldSpan       `json:"span,omitzero"`
@@ -775,6 +795,45 @@ func (f JSONField) MarshalJSONTo(enc *jsontext.Encoder) error {
 func (f *JSONField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	type alias JSONField
 	return unmarshalTagged(dec, "json", (*alias)(f))
+}
+
+// RepeaterField is a repeatable list of structured sub-field items (up to 2 levels deep).
+type RepeaterField struct {
+	Name         string          `json:"name"`
+	Label        string          `json:"label"`
+	Required     bool            `json:"required,omitzero"`
+	Disabled     bool            `json:"disabled,omitzero"`
+	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
+	Hint         string          `json:"hint,omitempty"`
+	Span         FieldSpan       `json:"span,omitzero"`
+	Default      []RepeaterItem  `json:"default,omitempty"`
+	Fields       Fields          `json:"fields"`
+	AddLabel     string          `json:"add_label,omitempty"`
+	ItemKey      string          `json:"item_key,omitempty"`
+	ItemLabel    string          `json:"item_label,omitempty"`
+	LockField    string          `json:"lock_field,omitempty"`
+	Reorderable  bool            `json:"reorderable,omitzero"`
+	Collapsible  bool            `json:"collapsible,omitzero"`
+	Cloneable    bool            `json:"cloneable,omitzero"`
+	MinItems     *int            `json:"min_items,omitempty"`
+	MaxItems     int             `json:"max_items,omitzero"`
+	Columns      int             `json:"columns,omitzero"`
+}
+
+func (RepeaterField) isField()       {}
+func (RepeaterField) isSectionItem() {}
+
+// MarshalJSONTo encodes RepeaterField with "type": "repeater".
+func (f RepeaterField) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias RepeaterField
+	return marshalTagged(enc, "repeater", alias(f))
+}
+
+// UnmarshalJSONFrom decodes RepeaterField and checks that "type" is "repeater".
+func (f *RepeaterField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias RepeaterField
+	return unmarshalTagged(dec, "repeater", (*alias)(f))
 }
 
 // Fieldset is a lightweight titled group of fields inside a form section.

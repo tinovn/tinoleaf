@@ -173,4 +173,7 @@ pub struct Table {
     /// CSV import configuration when the user may import and create.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub csv_import: Option<CsvImportSpec>,
+    /// Rows can be dragged into a new order and saved with `POST _reorder`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub reorderable: bool,
 }
