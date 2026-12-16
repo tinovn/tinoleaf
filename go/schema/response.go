@@ -255,8 +255,9 @@ type Notification struct {
 
 // ActionResult is the response of POST {path}/_action/{resource}/{action}.
 type ActionResult struct {
-	Notification Notification `json:"notification"`
-	Redirect     string       `json:"redirect,omitempty"`
+	Notification Notification          `json:"notification"`
+	Redirect     string                `json:"redirect,omitempty"`
+	FillForm     map[string]FieldValue `json:"fill_form,omitempty"`
 }
 
 // Me is the response of GET {path}/_me describing the signed-in user.
@@ -289,6 +290,12 @@ type LoginRequest struct {
 // BulkActionRequest is the JSON request body of POST {path}/_action/{resource}/bulk_delete.
 type BulkActionRequest struct {
 	IDs []string `json:"ids"`
+}
+
+// ReorderRequest is the JSON request body of POST {path}/_records/{resource}/_reorder
+// and POST {path}/_relations/{resource}/{key}/{relation}/_reorder.
+type ReorderRequest struct {
+	Keys []string `json:"keys"`
 }
 
 // ActionRequest is the JSON request body of POST {path}/_action/{resource}/{action}.

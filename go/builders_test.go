@@ -137,7 +137,12 @@ func TestAllKindsFixtureNodes(t *testing.T) {
 	}
 	wantFilters := tableFixture["filters"].([]any)
 	formFixture := fixture["form"].(map[string]any)
+	// page.all-kinds.json also carries v1.8 visible_when whose builder lives in a later task;
+	// strip it here until the builder exists.
 	wantFields := formFixture["sections"].([]any)[0].(map[string]any)["fields"].([]any)
+	for _, fldAny := range wantFields {
+		delete(fldAny.(map[string]any), "visible_when")
+	}
 
 	var item builderItem
 	ownerName := func(o *builderOwner) *string { return &o.Name }
@@ -458,14 +463,16 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 		t.Fatalf("compileForm: %v", err)
 	}
 	formRaw, gotForm := marshalAndCheck(t, "Form", cf.schema)
-	// page.all-kinds.json also carries v1.5 file_upload whose builder is tested separately.
+	// page.all-kinds.json also carries v1.5 file_upload and v1.8 repeater / visible_when whose builders
+	// are tested separately or added in later tasks.
 	wantForm := fixture["form"].(map[string]any)
 	for _, secAny := range wantForm["sections"].([]any) {
 		sec := secAny.(map[string]any)
 		kept := make([]any, 0)
 		for _, fldAny := range sec["fields"].([]any) {
 			m := fldAny.(map[string]any)
-			if m["type"] != "file_upload" {
+			if m["type"] != "file_upload" && m["type"] != "repeater" {
+				delete(m, "visible_when")
 				kept = append(kept, m)
 			}
 		}
