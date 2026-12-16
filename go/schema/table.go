@@ -87,6 +87,7 @@ type TextColumn struct {
 	Description string     `json:"description,omitempty"`
 	Mono        bool       `json:"mono,omitzero"`
 	Copyable    bool       `json:"copyable,omitzero"`
+	Limit       int        `json:"limit,omitzero"`
 }
 
 func (TextColumn) isColumn() {}
@@ -333,6 +334,7 @@ type SelectFilter struct {
 	Options    []Choice      `json:"options,omitempty"`
 	Searchable bool          `json:"searchable,omitzero"`
 	Display    FilterDisplay `json:"display,omitempty"`
+	Default    string        `json:"default,omitempty"`
 }
 
 func (SelectFilter) isFilter() {}
@@ -355,6 +357,7 @@ type TernaryFilter struct {
 	Label      string `json:"label"`
 	TrueLabel  string `json:"true_label,omitempty"`
 	FalseLabel string `json:"false_label,omitempty"`
+	Default    *bool  `json:"default,omitempty"`
 }
 
 func (TernaryFilter) isFilter() {}

@@ -62,18 +62,19 @@ func (f *MultiSelect) initDef() {
 			copy(options, f.options)
 		}
 		return schema.MultiSelectField{
-			Name:        n.Name,
-			Label:       f.resolvedLabel(n.Label),
-			Required:    f.def.required,
-			Disabled:    f.disabled,
-			Hint:        f.hint,
-			Placeholder: f.placeholder,
-			Span:        f.span,
-			Default:     f.defaultVal,
-			Options:     options,
-			Searchable:  f.searchable,
-			MinItems:    f.minItems,
-			MaxItems:    f.maxItems,
+			Name:         n.Name,
+			Label:        f.resolvedLabel(n.Label),
+			Required:     f.def.required,
+			Disabled:     f.disabled,
+			DisabledWhen: n.DisabledWhen,
+			Hint:         f.hint,
+			Placeholder:  f.placeholder,
+			Span:         f.span,
+			Default:      f.defaultVal,
+			Options:      options,
+			Searchable:   f.searchable,
+			MinItems:     f.minItems,
+			MaxItems:     f.maxItems,
 		}
 	}
 }
@@ -93,6 +94,13 @@ func (f *MultiSelect) Required() *MultiSelect {
 // Disabled shows the field as read-only and non-editable.
 func (f *MultiSelect) Disabled() *MultiSelect {
 	f.setDisabled()
+	return f
+}
+
+// DisabledWhen locks this field when cond holds on another field of the same form.
+// On save, values submitted for a locked field are ignored by the server.
+func (f *MultiSelect) DisabledWhen(cond Condition) *MultiSelect {
+	f.setDisabledWhen(cond)
 	return f
 }
 

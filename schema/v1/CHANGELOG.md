@@ -6,6 +6,14 @@
 - Mỗi lần thêm: sửa `tinoleaf.schema.json` + kiểu Rust ở `crates/tinoleaf/src/schema/` + fixture (`page.all-kinds.json` phải dùng mọi loại nút), chạy `pnpm schema:types`, ghi một mục dưới đây (ngày, thêm gì, vì sao), báo renderer (tds-04) và bản Go.
 - Máy chủ của mọi ngôn ngữ phát cùng JSON; xem `http-contract.md`.
 
+## 1.7 · 16/12/2026 · ô cắt chữ, trường khoá theo điều kiện, trường JSON, mặc định bộ lọc
+Chỉ thêm, tương thích ngược 100% với `1.0` → `1.6`:
+- **Ô cắt chữ (`TextColumn.limit`):** mở rộng `TextColumn` thêm `limit?` (số nguyên `1..=500`, cắt chữ tối đa N ký tự rồi hiện dấu ba chấm; rê chuột hoặc focus bàn phím hiện đủ chữ; dữ liệu dòng vẫn mang nguyên văn).
+- **Trường khoá theo điều kiện (`FieldCondition`, `disabled_when`):** thêm `$defs` `FieldCondition` (`field`, `op`: `eq` | `neq` | `in` | `not_in` | `filled` | `blank`, `value?` cho `eq`/`neq`, `values?` `1..=50` phần tử cho `in`/`not_in`, cấm cả hai với `filled`/`blank`, so theo giá trị JSON kiểu chuỗi/số/boolean); mở rộng toàn bộ 14 nhánh của `Field` thêm `disabled_when?: FieldCondition` ngay sau `disabled`. Khi điều kiện đúng trên trạng thái sau khi gộp, máy chủ bỏ qua giá trị gửi lên của trường bị khoá (quy tắc ghi ở `http-contract.md` §4).
+- **Trường và mục xem JSON (`JsonField`, `JsonEntry`):** thêm `$defs` `JsonField` (nhánh `type: "json"` trong `Field`, giữ đủ trường chung và thêm `rows?` `4..=30`, mặc định `8`; giá trị trong `Record`/`RecordInput` là chuỗi văn bản JSON tối đa `65536` byte, máy chủ kiểm cú pháp, trả `422` khi sai/quá cỡ và trả về dạng đã định dạng thụt lề 2 dấu cách) và `$defs` `JsonEntry` (nhánh `type: "json"` trong `Entry`: `name`, `label`, `span?: "full"`, `placeholder?`; luôn hiển thị khối chữ đơn cách).
+- **Mặc định bộ lọc (`SelectFilter.default`, `TernaryFilter.default`):** mở rộng `SelectFilter` thêm `default?: string` và `TernaryFilter` thêm `default?: boolean`. Renderer áp dụng khi URL chưa có `filter[name]`; người dùng xoá bộ lọc thì renderer giữ `filter[name]=` rỗng trong URL và `_rows` hiểu là không lọc (không phải `422`, ghi ở `http-contract.md` §4, §5).
+- **Fixture:** thêm `page.shop-orders-filter-defaults.json`, `page.shop-products-edit-conditions.json`, `record.shop-product-json.json`, `page.shop-product-view-json.json`, `infolist-record.shop-product-json.json` và cập nhật `page.all-kinds.json`.
+
 ## 1.6 · 16/12/2026 · hồ sơ, xác thực hai bước, phiên đăng nhập, khu nhân viên
 Chỉ thêm, tương thích ngược 100% với `1.0` → `1.5`:
 - **Khu nhân viên:** thêm `$defs` `PanelArea` (`customer` | `staff`); mở rộng `PanelInfo` thêm `area?`, `environment_label?` (1–40 ký tự, nhãn môi trường trên thanh trên), `has_profile?` (bật liên kết Hồ sơ trong menu tài khoản); `Me` thêm `roles?` (chuỗi hiển thị).

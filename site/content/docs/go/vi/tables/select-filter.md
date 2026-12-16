@@ -77,11 +77,25 @@ tinoleaf.NewSelectFilter(&p.CategoryID).
 	Searchable()
 ```
 
+### `Default` {#default}
+
+Đặt giá trị mặc định cho bộ lọc khi người dùng mở trang danh sách lần đầu chưa có tham số `filter[<tên>]` trên URL. Nếu bộ lọc có `.Option(..)` tĩnh, `tinoleaf.New` dừng khởi động khi giá trị `Default` không nằm trong danh sách lựa chọn.
+
+```go check="NewSelectFilter,Option,Default"
+tinoleaf.NewSelectFilter(&o.Status).
+	Option("new", "Chờ xử lý").
+	Option("paid", "Đã thanh toán").
+	Default("new")
+```
+
+Máy chủ **không** tự áp giá trị mặc định khi yêu cầu `_rows` hoặc `_export` không gửi tham số; renderer tự áp `default` vào URL. Khi người dùng xoá bộ lọc, tham số rỗng `?filter[<tên>]=` được máy chủ bỏ qua (không lọc theo cột đó, trả `200` trên cả `_rows` lẫn `_export`).
+
 ## Kiểm thử {#kiem-thu}
 
 ```go check="ActingAs,Get,AssertOK,AssertStatus"
 admin := client.ActingAs(adminUser)
 admin.Get("/admin/_rows/products?filter[category_id]=1").AssertOK()
+admin.Get("/admin/_rows/products?filter[category_id]=").AssertOK()
 admin.Get("/admin/_rows/products?filter[undeclared]=1").AssertStatus(422)
 ```
 

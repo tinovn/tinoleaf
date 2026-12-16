@@ -3,6 +3,7 @@ package seeders
 import (
 	"context"
 	_ "embed"
+	stdjson "encoding/json"
 	"time"
 
 	"go.laravel.com/db"
@@ -175,16 +176,36 @@ func catalog(ctx context.Context) error {
 		case "BK-0023":
 			imagePath = new(chocolateCakePath)
 		}
+		onSale := row.comparePrice > 0
+		var salePrice *int64
+		if onSale {
+			salePrice = new((row.price - 20) * 1_000)
+		}
+		var specs *db.JSON[stdjson.RawMessage]
+		switch {
+		case row.category == 0 && row.sku == "BK-0142":
+			v := db.NewJSON(stdjson.RawMessage(`{"bao_quan":"Ngăn mát 2–6°C","duong_kinh_cm":20,"han_dung_ngay":3,"khoi_luong_g":850}`))
+			specs = &v
+		case row.category == 0:
+			v := db.NewJSON(stdjson.RawMessage(`{"bao_quan":"Ngăn mát 2–6°C","han_dung_ngay":3,"khoi_luong_g":750}`))
+			specs = &v
+		case row.category == 1:
+			v := db.NewJSON(stdjson.RawMessage(`{"bao_quan":"Nhiệt độ phòng","han_dung_ngay":2}`))
+			specs = &v
+		}
 		products[i] = models.Product{
 			CategoryID:   categories[row.category].ID,
 			Name:         row.name,
 			SKU:          row.sku,
 			Price:        row.price * 1_000,
 			ComparePrice: comparePrice,
+			OnSale:       onSale,
+			SalePrice:    salePrice,
 			Stock:        row.stock,
 			IsVisible:    row.isVisible,
 			ImagePath:    imagePath,
 			Description:  description,
+			Specs:        specs,
 			Options:      db.NewJSON(options),
 			Allergens:    db.NewJSON(allergens),
 			Channels:     db.NewJSON(channels),

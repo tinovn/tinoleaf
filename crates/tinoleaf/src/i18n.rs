@@ -134,6 +134,22 @@ pub(crate) fn reason_too_short(locale: Locale, min: u16) -> String {
     }
 }
 
+/// Error on a `json` field whose submitted text is not valid JSON.
+pub(crate) fn json_invalid(locale: Locale, line: usize, column: usize) -> String {
+    match locale {
+        Locale::Vi => format!("Nội dung JSON không hợp lệ ở dòng {line}, cột {column}."),
+        Locale::En => format!("Invalid JSON at line {line}, column {column}."),
+    }
+}
+
+/// Error on a `json` field whose submitted text exceeds `65536` UTF-8 bytes.
+pub(crate) fn json_too_large(locale: Locale) -> &'static str {
+    match locale {
+        Locale::Vi => "Nội dung JSON tối đa 65536 byte.",
+        Locale::En => "JSON content may be at most 65536 bytes.",
+    }
+}
+
 /// Body added to a bulk custom action's notification when some selected records were skipped.
 pub(crate) fn action_skipped_body(locale: Locale, skipped: usize) -> String {
     match locale {

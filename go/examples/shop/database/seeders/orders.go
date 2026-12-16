@@ -17,6 +17,13 @@ const (
 	firstOrderCode = 10_183
 )
 
+var orderNotes = [4]string{
+	"Giao giờ hành chính, gửi tại lễ tân toà nhà nếu khách đang họp và giữ lạnh bánh.",
+	"Viết chữ Chúc mừng sinh nhật lên mặt bánh, kèm bộ 5 nến nhỏ và dao cắt bánh.",
+	"Khách nhận tại tiệm lúc 18 giờ, đóng hộp quà kèm ruy băng đỏ.",
+	"Ít ngọt, không rắc hạt.",
+}
+
 // orders seeds the fixed 300 orders spanning roughly 50 days, ending with code 10482.
 func orders(ctx context.Context) error {
 	if err := laravel.CallSeeder(ctx, "customers"); err != nil {
@@ -86,12 +93,21 @@ func orders(ctx context.Context) error {
 			status = models.OrderStatusPaid
 		}
 
+		var note *string
+		switch {
+		case i == 299:
+			note = new("Giao trước 17 giờ, gọi điện trước khi tới cổng chung cư toà B và viết chữ Chúc mừng sinh nhật.")
+		case status == models.OrderStatusNew || i%5 == 0:
+			note = new(orderNotes[i%len(orderNotes)])
+		}
+
 		rows[i] = models.Order{
 			Code:       code,
 			CustomerID: customerID,
 			ItemsCount: itemsCount,
 			Total:      total,
 			Status:     status,
+			Note:       note,
 			PlacedAt:   placedAt,
 			CreatedAt:  placedAt,
 			UpdatedAt:  placedAt,

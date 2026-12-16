@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Hàng hoá",
+      "items": [
+        {
+          "label": "Sản phẩm",
+          "page": "products",
+          "icon": "cube"
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "view",
+    "title": "Bánh kem dâu 20 cm",
+    "resource": {
+      "slug": "products",
+      "label": "Sản phẩm",
+      "singular_label": "sản phẩm"
+    },
+    "record_key": "1",
+    "can": {
+      "create": true,
+      "update": true,
+      "delete": false
+    }
+  },
+  "infolist": {
+    "columns": 2,
+    "sections": [
+      {
+        "title": "Thông tin sản phẩm",
+        "columns": 2,
+        "entries": [
+          {
+            "type": "text",
+            "name": "name",
+            "label": "Tên sản phẩm"
+          },
+          {
+            "type": "text",
+            "name": "sku",
+            "label": "Mã sản phẩm",
+            "mono": true,
+            "copyable": true
+          },
+          {
+            "type": "money",
+            "name": "price",
+            "label": "Giá bán",
+            "currency": "VND"
+          },
+          {
+            "type": "json",
+            "name": "specs",
+            "label": "Thuộc tính kỹ thuật",
+            "span": "full",
+            "placeholder": "Chưa khai báo thuộc tính"
+          },
+          {
+            "type": "json",
+            "name": "extra_metadata",
+            "label": "Dữ liệu mở rộng",
+            "span": "full",
+            "placeholder": "Trống"
+          }
+        ]
+      }
+    ]
+  }
+}

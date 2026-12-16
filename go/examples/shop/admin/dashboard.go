@@ -10,6 +10,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
+	"go.laravel.com/model"
 
 	tinoleaf "github.com/tinovn/tinoleaf/go"
 	"github.com/tinovn/tinoleaf/go/schema"
@@ -62,6 +63,28 @@ func LatestOrders(orders orderResource) *tinoleaf.TableWidget[models.Order, mode
 		}
 	}).Title("Đơn mới nhất").Span(schema.WidgetSpanFull)
 }
+
+// docs:start pending-orders-widget
+
+// PendingOrders is the five newest orders waiting for confirmation, narrowed after Orders.Query(user).
+func PendingOrders(orders orderResource) *tinoleaf.TableWidget[models.Order, models.User] {
+	return tinoleaf.NewTableWidget("don-cho-xac-nhan", orders, 5, func(o *models.Order) []tinoleaf.Column {
+		return []tinoleaf.Column{
+			tinoleaf.NewTextColumn(&o.Code).Label("Đơn").Mono(),
+			tinoleaf.NewTextColumn(&o.CustomerID).Label("Khách").Relationship(func(c *models.Customer) *string { return &c.Name }),
+			tinoleaf.NewTextColumn(&o.Note).Label("Ghi chú").Limit(40),
+			tinoleaf.NewMoneyColumn(&o.Total).Label("Tổng"),
+			tinoleaf.NewDateColumn(&o.PlacedAt).Label("Lúc đặt"),
+		}
+	}).
+		Title("Đơn chờ xác nhận").
+		Span(schema.WidgetSpanFull).
+		Query(func(q *model.Builder[models.Order], _ *models.User) *model.Builder[models.Order] {
+			return q.WhereEq("status", models.OrderStatusNew)
+		})
+}
+
+// docs:end
 
 func revenue(orders orderResource) func(widgetContext) (tinoleaf.StatValue, error) {
 	return func(ctx widgetContext) (tinoleaf.StatValue, error) {

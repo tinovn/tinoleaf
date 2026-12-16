@@ -58,6 +58,12 @@ tinoleaf.NewTableWidget("don-moi", orders, 5, func(o *models.Order) []tinoleaf.C
 }).CanView(policies.ViewAdminPanel)
 ```
 
+### `Query` {#query}
+
+Narrows the rows shown in the widget (for example, pending orders only). The callback always runs **after** `resource.Query(ctx, user)` and soft-delete live filtering, and is wrapped inside a parenthesized `WhereGroup` so even `OrWhere` clauses cannot escape resource scoping; errors stay isolated to this widget's `500` response.
+
+{{go-snippet:pending-orders-widget}}
+
 ## Testing {#testing}
 
 ```go check="ActingAs,Get,AssertOK,AssertForbidden"

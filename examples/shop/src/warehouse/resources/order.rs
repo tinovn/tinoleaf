@@ -26,15 +26,18 @@ impl Resource for PreparingOrderResource {
         "Đơn cần chuẩn bị"
     }
 
+    // docs:start order-note-limit
     fn table(table: Table<Order>) -> Table<Order> {
         table
             .column(TextColumn::make(Order::code).label("Đơn").mono().searchable())
             .column(NumberColumn::make(Order::items_count).label("Số món").suffix("món"))
+            .column(TextColumn::make(Order::note).label("Ghi chú").limit(40))
             .column(status_badge())
             .column(DateColumn::make(Order::placed_at).label("Lúc đặt").sortable())
             .default_sort(Order::placed_at, SortDirection::Asc)
             .action(ViewAction)
     }
+    // docs:end
 
     fn form(form: Form<Order>) -> Form<Order> {
         form
@@ -46,7 +49,13 @@ impl Resource for PreparingOrderResource {
                 .columns(2)
                 .entry(TextEntry::make(Order::code).label("Mã đơn").mono().copyable())
                 .entry(NumberEntry::make(Order::items_count).label("Số món").suffix("món"))
-                .entry(DateEntry::make(Order::placed_at).label("Đặt lúc")),
+                .entry(DateEntry::make(Order::placed_at).label("Đặt lúc"))
+                .entry(
+                    TextEntry::make(Order::note)
+                        .label("Ghi chú")
+                        .placeholder("Không có")
+                        .column_span_full(),
+                ),
         )
     }
 

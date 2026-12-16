@@ -45,7 +45,15 @@ func (b *fieldBase) setLabel(label string) {
 
 func (b *fieldBase) setRequired() { b.def.required = true }
 
-func (b *fieldBase) setDisabled() { b.disabled = true }
+func (b *fieldBase) setDisabled() {
+	b.disabled = true
+	b.def.disabled = true
+}
+
+func (b *fieldBase) setDisabledWhen(cond Condition) {
+	c := cond
+	b.def.disabledWhen = &c
+}
 
 func (b *fieldBase) setHint(hint string) { b.hint = hint }
 

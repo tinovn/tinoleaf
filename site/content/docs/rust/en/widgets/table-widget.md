@@ -60,6 +60,12 @@ Adds an optional visibility predicate on top of `R::can_view_any(user)`. Both pr
 TableWidget::<OrderResource>::latest("don-moi", 5).can_view(AdminPolicy::view_panel)
 ```
 
+### `query` {#query}
+
+Narrows the rows shown in the widget (for example, pending orders only). This callback always runs **after** `R::query(user)` and soft-delete live filtering, so it can only restrict the query and never bypass resource scoping; errors stay isolated to this widget's `500` response.
+
+{{snippet:pending-orders-widget}}
+
 ## Testing {#testing}
 
 ```rust check="get,acting_as,assert_ok,assert_status"

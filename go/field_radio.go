@@ -27,16 +27,17 @@ func NewRadio[T any](field *T) *Radio {
 		options := make([]schema.ChoiceWithDescription, len(f.options))
 		copy(options, f.options)
 		return schema.RadioField{
-			Name:        n.Name,
-			Label:       f.resolvedLabel(n.Label),
-			Required:    f.def.required,
-			Disabled:    f.disabled,
-			Hint:        f.hint,
-			Placeholder: f.placeholder,
-			Span:        f.span,
-			Default:     f.defaultVal,
-			Options:     options,
-			Cards:       f.cards,
+			Name:         n.Name,
+			Label:        f.resolvedLabel(n.Label),
+			Required:     f.def.required,
+			Disabled:     f.disabled,
+			DisabledWhen: n.DisabledWhen,
+			Hint:         f.hint,
+			Placeholder:  f.placeholder,
+			Span:         f.span,
+			Default:      f.defaultVal,
+			Options:      options,
+			Cards:        f.cards,
 		}
 	}
 	return f
@@ -57,6 +58,13 @@ func (f *Radio) Required() *Radio {
 // Disabled shows the field as read-only and non-editable.
 func (f *Radio) Disabled() *Radio {
 	f.setDisabled()
+	return f
+}
+
+// DisabledWhen locks this field when cond holds on another field of the same form.
+// On save, values submitted for a locked field are ignored by the server.
+func (f *Radio) DisabledWhen(cond Condition) *Radio {
+	f.setDisabledWhen(cond)
 	return f
 }
 

@@ -76,6 +76,10 @@ type Resource[M any, U auth.Authenticatable] struct {
 	// NavigationBadge returns a number shown beside the menu item, such as orders waiting; nil for none.
 	NavigationBadge func(ctx context.Context, user *U) (int64, error)
 
+	// HiddenInNavigation omits the resource from the sidebar menu (and skips NavigationBadge).
+	// Routes, pages, permissions, global search, and relation targets stay active.
+	HiddenInNavigation bool
+
 	// Relations declares related-records managers (has_many and belongs_to_many) shown below the edit
 	// and view pages of this resource.
 	Relations []RelationOf[M, U]

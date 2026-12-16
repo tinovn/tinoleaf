@@ -22,7 +22,10 @@ mod widget;
 pub use action::{ActionConfirm, ActionConfirmKind, BulkAction, CustomAction, RowAction};
 pub use common::{Breakpoint, Choice, ChoiceWithDescription, Color, Icon, Locale};
 pub use csv::{CsvExportSpec, CsvImportColumn, CsvImportFailed, CsvImportResult, CsvImportRowError, CsvImportSpec};
-pub use form::{Field, FieldKind, FieldSpan, Fieldset, Form, FormTab, Section, SectionItem, TextInputType};
+pub use form::{
+    ConditionOp, ConditionValue, Field, FieldCondition, FieldKind, FieldSpan, Fieldset, Form, FormTab, Section,
+    SectionItem, TextInputType,
+};
 pub use infolist::{Entry, EntryKind, EntrySpan, Infolist, InfolistSection};
 pub use notification::{
     NotificationsConfig, NotificationsListResponse, NotificationsUnreadCount, PanelNotificationItem,

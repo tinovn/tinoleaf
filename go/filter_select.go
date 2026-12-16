@@ -11,6 +11,7 @@ type SelectFilter struct {
 	options    []schema.Choice
 	searchable bool
 	display    schema.FilterDisplay
+	defaultVal string
 }
 
 // NewSelectFilter returns a select filter for the model field pointer the rows are filtered on.
@@ -31,6 +32,7 @@ func NewSelectFilter[T any](field *T) *SelectFilter {
 			Options:    options,
 			Searchable: f.searchable,
 			Display:    f.display,
+			Default:    f.defaultVal,
 		}
 	}
 	return f
@@ -71,5 +73,14 @@ func (f *SelectFilter) Searchable() *SelectFilter {
 // Chips renders the filter choices as selectable chips instead of a dropdown.
 func (f *SelectFilter) Chips() *SelectFilter {
 	f.display = schema.FilterDisplayChips
+	return f
+}
+
+// Default sets the initial choice applied by the renderer when the page URL has no filter[name].
+// When the filter has static options, value must match one of them (checked at boot).
+func (f *SelectFilter) Default(value string) *SelectFilter {
+	f.defaultVal = value
+	f.def.defaultVal = value
+	f.def.hasDefault = true
 	return f
 }

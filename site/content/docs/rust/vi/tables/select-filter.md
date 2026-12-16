@@ -78,10 +78,27 @@ SelectFilter::make(Product::category_id)
     .searchable()
 ```
 
+### `default` {#default}
+
+Đặt giá trị mặc định cho bộ lọc khi người dùng mở trang danh sách lần đầu chưa có tham số `filter[<tên>]` trên URL. Nếu bộ lọc có `.options(..)` tĩnh, `Panel::check` dừng khởi động khi giá trị `default` không nằm trong danh sách lựa chọn.
+
+```rust check="SelectFilter,make,options,default"
+SelectFilter::make(Order::status)
+    .options([("new", "Chờ xử lý"), ("paid", "Đã thanh toán")])
+    .default("new")
+```
+
+Máy chủ **không** tự áp giá trị mặc định khi yêu cầu `_rows` hoặc `_export` không gửi tham số; renderer tự áp `default` vào URL. Khi người dùng xoá bộ lọc, tham số rỗng `?filter[<tên>]=` được máy chủ bỏ qua (không lọc theo cột đó, trả `200` trên cả `_rows` lẫn `_export`).
+
 ## Kiểm thử {#kiem-thu}
 
 ```rust check="get,acting_as,assert_ok,assert_status"
 app.get("/admin/_rows/products?filter[category_id]=1")
+    .acting_as(&admin)
+    .await
+    .assert_ok();
+
+app.get("/admin/_rows/products?filter[category_id]=")
     .acting_as(&admin)
     .await
     .assert_ok();

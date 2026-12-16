@@ -41,6 +41,7 @@ func NewTagsInput[T StringListValue](field *T) *TagsInput {
 			Label:        f.resolvedLabel(n.Label),
 			Required:     f.def.required,
 			Disabled:     f.disabled,
+			DisabledWhen: n.DisabledWhen,
 			Hint:         f.hint,
 			Placeholder:  f.placeholder,
 			Span:         f.span,
@@ -68,6 +69,13 @@ func (f *TagsInput) Required() *TagsInput {
 // Disabled shows the field as read-only and non-editable.
 func (f *TagsInput) Disabled() *TagsInput {
 	f.setDisabled()
+	return f
+}
+
+// DisabledWhen locks this field when cond holds on another field of the same form.
+// On save, values submitted for a locked field are ignored by the server.
+func (f *TagsInput) DisabledWhen(cond Condition) *TagsInput {
+	f.setDisabledWhen(cond)
 	return f
 }
 

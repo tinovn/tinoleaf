@@ -19,8 +19,11 @@ import (
 // Tags is the admin resource for product tags, joined to products through product_tag.
 func Tags() *tinoleaf.Resource[models.Tag, models.User] {
 	return &tinoleaf.Resource[models.Tag, models.User]{
-		Slug:        "tags",
-		Icon:        schema.IconTag,
+		// docs:start tag-hidden-in-navigation
+		Slug:               "tags",
+		Icon:               schema.IconTag,
+		HiddenInNavigation: true,
+		// docs:end
 		Label:       "nhãn",
 		PluralLabel: "Nhãn",
 		Table: func(t *models.Tag) *tinoleaf.Table {

@@ -257,7 +257,8 @@ impl Resource for OrderResource {
                         .options(status_choices())
                         .required(),
                 )
-                .field(DateTimePicker::make(Order::placed_at).label("Đặt lúc").required()),
+                .field(DateTimePicker::make(Order::placed_at).label("Đặt lúc").required())
+                .field(Textarea::make(Order::note).label("Ghi chú").rows(3)),
         )
         .section(
             Section::make("Tiền")
@@ -282,7 +283,13 @@ impl Resource for OrderResource {
                             .placeholder("Khách vãng lai"),
                     )
                     .entry(status_entry())
-                    .entry(DateEntry::make(Order::placed_at).label("Đặt lúc")),
+                    .entry(DateEntry::make(Order::placed_at).label("Đặt lúc"))
+                    .entry(
+                        TextEntry::make(Order::note)
+                            .label("Ghi chú")
+                            .placeholder("Không có")
+                            .column_span_full(),
+                    ),
             )
             .section(
                 InfolistSection::make("Giá trị đơn")
@@ -375,6 +382,8 @@ pub struct OrderCreateInput {
     pub total: i64,
     #[validate(required)]
     pub status: OrderStatus,
+    #[validate(max_length(1_000))]
+    pub note: Option<String>,
     #[validate(required)]
     pub placed_at: Timestamp,
 }
@@ -393,6 +402,8 @@ pub struct OrderUpdateInput {
     pub total: Sometimes<i64>,
     #[validate(required)]
     pub status: Sometimes<OrderStatus>,
+    #[validate(max_length(1_000))]
+    pub note: Sometimes<Option<String>>,
     #[validate(required)]
     pub placed_at: Sometimes<Timestamp>,
 }

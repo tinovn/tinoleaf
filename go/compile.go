@@ -25,30 +25,38 @@ type compiledColumn struct {
 	relation   *compiledRelation
 	sortable   bool
 	searchable bool
+	limit      int
+	hasLimit   bool
 }
 
 type compiledFilter struct {
-	node     schema.Filter
-	name     string
-	source   column
-	relation *compiledRelation
-	ternary  bool
-	choices  []string
+	node       schema.Filter
+	name       string
+	source     column
+	relation   *compiledRelation
+	ternary    bool
+	choices    []string
+	defaultVal string
+	hasDefault bool
 }
 
 type compiledField struct {
-	node       schema.Field
-	name       string
-	label      string
-	source     column
-	manyToMany string
-	joinIndex  []int // field path of the belongs_to_many relationship manyToMany names, on the form's model
-	relation   *compiledRelation
-	required   bool
-	span       schema.FieldSpan
-	choices    []string
-	validate   func(name string) error
-	upload     *uploadSpec
+	node               schema.Field
+	name               string
+	label              string
+	source             column
+	manyToMany         string
+	joinIndex          []int // field path of the belongs_to_many relationship manyToMany names, on the form's model
+	relation           *compiledRelation
+	required           bool
+	disabled           bool
+	disabledWhen       *schema.FieldCondition
+	conditionNonFinite bool
+	jsonField          bool
+	span               schema.FieldSpan
+	choices            []string
+	validate           func(name string) error
+	upload             *uploadSpec
 }
 
 type compiledTable struct {
@@ -78,10 +86,11 @@ type compiledForm struct {
 }
 
 type compiledEntry struct {
-	node     schema.Entry
-	name     string // infolist data key (customer.name through a relationship)
-	source   column // model field shown (the foreign key for a relationship)
-	relation *compiledRelation
+	node      schema.Entry
+	name      string // infolist data key (customer.name through a relationship)
+	source    column // model field shown (the foreign key for a relationship)
+	relation  *compiledRelation
+	jsonEntry bool
 }
 
 type compiledInfolist struct {
@@ -201,7 +210,7 @@ func compileTable(t *Table, r resolver) (*compiledTable, error) {
 		if rel != nil {
 			n.Name = relationKey(source.Name, rel.title.Name)
 		}
-		cc := compiledColumn{name: n.Name, source: source, relation: rel, sortable: def.sortable, searchable: def.searchable}
+		cc := compiledColumn{name: n.Name, source: source, relation: rel, sortable: def.sortable, searchable: def.searchable, limit: def.limit, hasLimit: def.hasLimit}
 		if def.description.valid() {
 			desc, err := r.field(def.description)
 			if err != nil {
@@ -224,7 +233,7 @@ func compileTable(t *Table, r resolver) (*compiledTable, error) {
 			return nil, err
 		}
 		n := nodeName{Name: source.Name, Label: defaultLabel(source.Name)}
-		cf := compiledFilter{name: n.Name, source: source, relation: rel, ternary: def.ternary, choices: def.choices, node: def.build(n)}
+		cf := compiledFilter{name: n.Name, source: source, relation: rel, ternary: def.ternary, choices: def.choices, defaultVal: def.defaultVal, hasDefault: def.hasDefault, node: def.build(n)}
 		out.filters = append(out.filters, cf)
 		out.schema.Filters = append(out.schema.Filters, cf.node)
 	}
@@ -322,19 +331,53 @@ func compileFormField(fl Field, r resolver) (compiledField, error) {
 			return compiledField{}, err
 		}
 	}
+	if def.validateCol != nil && def.ref.valid() {
+		if err := def.validateCol(n.Name, source); err != nil {
+			return compiledField{}, fmt.Errorf("%s: %w", r.where, err)
+		}
+	}
+	var disabledWhen *schema.FieldCondition
+	var conditionNonFinite bool
+	if def.disabledWhen != nil {
+		conditionNonFinite = def.disabledWhen.nonFinite
+		targetName := "__unresolved__"
+		if r.proto.IsValid() {
+			targetCol, err := r.field(def.disabledWhen.ref)
+			if err != nil {
+				return compiledField{}, err
+			}
+			targetName = targetCol.Name
+		}
+		var values []schema.ConditionValue
+		if len(def.disabledWhen.values) > 0 {
+			values = make([]schema.ConditionValue, len(def.disabledWhen.values))
+			copy(values, def.disabledWhen.values)
+		}
+		disabledWhen = &schema.FieldCondition{
+			Field:  targetName,
+			Op:     def.disabledWhen.op,
+			Value:  def.disabledWhen.value,
+			Values: values,
+		}
+		n.DisabledWhen = disabledWhen
+	}
 	return compiledField{
-		name:       n.Name,
-		label:      resolveLabel(def.label, def.hasLabel, n.Label),
-		source:     source,
-		manyToMany: def.manyToMany,
-		joinIndex:  joinIndex,
-		relation:   rel,
-		required:   def.required,
-		span:       def.span,
-		choices:    def.choices,
-		validate:   def.validate,
-		upload:     def.upload,
-		node:       def.build(n),
+		name:               n.Name,
+		label:              resolveLabel(def.label, def.hasLabel, n.Label),
+		source:             source,
+		manyToMany:         def.manyToMany,
+		joinIndex:          joinIndex,
+		relation:           rel,
+		required:           def.required,
+		disabled:           def.disabled,
+		disabledWhen:       disabledWhen,
+		conditionNonFinite: conditionNonFinite,
+		jsonField:          def.jsonField,
+		span:               def.span,
+		choices:            def.choices,
+		validate:           def.validate,
+		upload:             def.upload,
+		node:               def.build(n),
 	}, nil
 }
 
@@ -406,6 +449,11 @@ func compileInfolist(il *Infolist, r resolver) (*compiledInfolist, error) {
 			if err != nil {
 				return nil, err
 			}
+			if def.validateCol != nil {
+				if err := def.validateCol(source.Name, source); err != nil {
+					return nil, fmt.Errorf("%s: %w", r.where, err)
+				}
+			}
 			rel, err := r.relation(def.relation, source)
 			if err != nil {
 				return nil, err
@@ -414,7 +462,7 @@ func compileInfolist(il *Infolist, r resolver) (*compiledInfolist, error) {
 			if rel != nil {
 				n.Name = relationKey(source.Name, rel.title.Name)
 			}
-			ce := compiledEntry{name: n.Name, source: source, relation: rel, node: def.build(n)}
+			ce := compiledEntry{name: n.Name, source: source, relation: rel, jsonEntry: def.jsonEntry, node: def.build(n)}
 			out.entries = append(out.entries, ce)
 			section.Entries = append(section.Entries, ce.node)
 		}

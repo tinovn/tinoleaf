@@ -49,7 +49,8 @@
         "hide_below": "md",
         "description": "subtitle",
         "mono": true,
-        "copyable": true
+        "copyable": true,
+        "limit": 60
       },
       {
         "type": "number",
@@ -110,7 +111,8 @@
             "label": "Off"
           }
         ],
-        "display": "chips"
+        "display": "chips",
+        "default": "on"
       },
       {
         "type": "select",
@@ -120,7 +122,8 @@
       {
         "type": "ternary",
         "name": "enabled",
-        "label": "Enabled"
+        "label": "Enabled",
+        "default": false
       }
     ],
     "actions": [
@@ -252,6 +255,11 @@
             "type": "textarea",
             "name": "notes",
             "label": "Notes",
+            "disabled_when": {
+              "field": "enabled",
+              "op": "eq",
+              "value": false
+            },
             "max_length": 500,
             "rows": 3
           },
@@ -300,12 +308,38 @@
           {
             "type": "date",
             "name": "due_on",
-            "label": "Due"
+            "label": "Due",
+            "disabled_when": {
+              "field": "state",
+              "op": "not_in",
+              "values": [
+                "on"
+              ]
+            }
           },
           {
             "type": "datetime",
             "name": "starts_at",
-            "label": "Starts"
+            "label": "Starts",
+            "disabled_when": {
+              "field": "notes",
+              "op": "blank"
+            }
+          },
+          {
+            "type": "json",
+            "name": "metadata",
+            "label": "Metadata",
+            "disabled_when": {
+              "field": "weight",
+              "op": "eq",
+              "value": 0
+            },
+            "hint": "Valid JSON text.",
+            "placeholder": "{\n  \"key\": \"value\"\n}",
+            "span": "full",
+            "default": "{}",
+            "rows": 10
           }
         ]
       },
@@ -537,6 +571,13 @@
             "label": "Photo",
             "multiple": true,
             "span": "full"
+          },
+          {
+            "type": "json",
+            "name": "metadata",
+            "label": "Metadata",
+            "span": "full",
+            "placeholder": "Empty"
           }
         ]
       },

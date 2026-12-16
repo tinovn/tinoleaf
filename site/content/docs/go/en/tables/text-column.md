@@ -106,6 +106,12 @@ Hides the column below `schema.BreakpointMd` (`768 px`) or `schema.BreakpointLg`
 tinoleaf.NewTextColumn(&p.SKU).HideBelow(schema.BreakpointMd)
 ```
 
+### `Limit` {#limit}
+
+Truncates the rendered cell text to `n` characters (`1..=500`, enforced at boot by `tinoleaf.New`) with the full text available on hover or focus. The server always sends the full untruncated text in `_rows`, `TableWidget`, and CSV exports.
+
+{{go-snippet:order-note-limit}}
+
 ## Testing {#testing}
 
 ```go check="ActingAs,Get,AssertOK"

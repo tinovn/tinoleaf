@@ -256,6 +256,42 @@ fn the_all_kinds_fixture_has_every_node_type_and_the_rust_types_know_them() {
         page.get("notifications").is_some(),
         "page.all-kinds.json must cover notifications"
     );
+    assert!(
+        page["table"]["columns"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|col| col["type"] == "text" && col.get("limit").is_some()),
+        "page.all-kinds.json must cover TextColumn.limit"
+    );
+    assert!(
+        page["table"]["filters"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["type"] == "select" && f.get("default").is_some()),
+        "page.all-kinds.json must cover SelectFilter.default"
+    );
+    assert!(
+        page["table"]["filters"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["type"] == "ternary" && f.get("default").is_some()),
+        "page.all-kinds.json must cover TernaryFilter.default"
+    );
+    assert!(
+        page["form"]["sections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|sec| sec["fields"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|f| f.get("disabled_when").is_some())),
+        "page.all-kinds.json must cover Field.disabled_when"
+    );
     assert_eq!(
         used,
         node_types_in_schema(&root),
@@ -733,6 +769,96 @@ fn the_json_schema_rejects_what_v1_does_not_allow() {
             json!({"unread_count": -1}),
             "negative unread_count",
         ),
+        (
+            "TextColumn",
+            json!({"type": "text", "name": "note", "label": "Ghi chú", "limit": 0}),
+            "TextColumn limit below 1",
+        ),
+        (
+            "TextColumn",
+            json!({"type": "text", "name": "note", "label": "Ghi chú", "limit": 501}),
+            "TextColumn limit above 500",
+        ),
+        (
+            "FieldCondition",
+            json!({"field": "on_sale", "op": "eq"}),
+            "FieldCondition eq missing value",
+        ),
+        (
+            "FieldCondition",
+            json!({"field": "on_sale", "op": "neq", "value": false, "values": [false]}),
+            "FieldCondition neq with forbidden values",
+        ),
+        (
+            "FieldCondition",
+            json!({"field": "status", "op": "in", "value": "archived"}),
+            "FieldCondition in with value instead of values",
+        ),
+        (
+            "FieldCondition",
+            json!({"field": "status", "op": "in", "values": []}),
+            "FieldCondition in with empty values",
+        ),
+        (
+            "FieldCondition",
+            json!({"field": "status", "op": "not_in", "value": "archived", "values": ["archived"]}),
+            "FieldCondition not_in with forbidden value",
+        ),
+        (
+            "FieldCondition",
+            json!({"field": "status", "op": "in", "values": (1..=51).map(|i| i.to_string()).collect::<Vec<_>>()}),
+            "FieldCondition in with 51 values",
+        ),
+        (
+            "FieldCondition",
+            json!({"field": "note", "op": "filled", "value": true}),
+            "FieldCondition filled with forbidden value",
+        ),
+        (
+            "FieldCondition",
+            json!({"field": "note", "op": "blank", "values": [""]}),
+            "FieldCondition blank with forbidden values",
+        ),
+        (
+            "FieldCondition",
+            json!({"field": "status", "op": "contains", "value": "a"}),
+            "FieldCondition unknown op",
+        ),
+        (
+            "FieldCondition",
+            json!({"field": "status", "op": "eq", "value": null}),
+            "FieldCondition null value",
+        ),
+        (
+            "JsonField",
+            json!({"type": "json", "name": "specs", "label": "Thuộc tính", "rows": 3}),
+            "JsonField rows below 4",
+        ),
+        (
+            "JsonField",
+            json!({"type": "json", "name": "specs", "label": "Thuộc tính", "rows": 31}),
+            "JsonField rows above 30",
+        ),
+        (
+            "JsonEntry",
+            json!({"type": "json", "name": "specs", "label": "Thuộc tính", "mono": true}),
+            "JsonEntry with forbidden mono property",
+        ),
+        (
+            "JsonEntry",
+            json!({"type": "json", "name": "specs", "label": "Thuộc tính", "copyable": true}),
+            "JsonEntry with forbidden copyable property",
+        ),
+        (
+            "TernaryFilter",
+            json!({"type": "ternary", "name": "paid", "label": "Thanh toán", "default": "false"}),
+            "TernaryFilter default as string",
+        ),
+        (
+            "SelectFilter",
+            json!({"type": "select", "name": "status", "label": "Trạng thái", "default": true}),
+            "SelectFilter default as boolean",
+        ),
     ];
     for (def, value, why) in cases {
         assert!(
@@ -762,6 +888,7 @@ fn section_and_form_emit_expected_json_shapes() {
         label: name.to_owned(),
         required: false,
         disabled: false,
+        disabled_when: None,
         hint: None,
         placeholder: None,
         span,
@@ -993,6 +1120,7 @@ fn v1_4_types_round_trip_and_omit_unset_optionals() {
                     description: None,
                     mono: false,
                     copyable: false,
+                    limit: None,
                 },
             }],
             filters: Vec::new(),
@@ -1028,6 +1156,7 @@ fn v1_5_types_round_trip_and_omit_unset_optionals() {
         label: "Tài liệu".to_owned(),
         required: false,
         disabled: false,
+        disabled_when: None,
         hint: None,
         placeholder: None,
         span: None,
@@ -1225,4 +1354,193 @@ fn v1_5_types_round_trip_and_omit_unset_optionals() {
     assert_eq!(unread_json, json!({"unread_count": 0}));
     assert!(errors(&validator(&root, "NotificationsUnreadCount"), &unread_json).is_empty());
     round_trip::<NotificationsUnreadCount>("notifications_unread_count", &unread_json);
+}
+
+#[test]
+fn v1_7_types_round_trip_and_omit_unset_optionals() {
+    let root = root_schema();
+
+    let text_col_no_limit = Column {
+        name: "note".to_owned(),
+        label: "Ghi chú".to_owned(),
+        sortable: false,
+        searchable: false,
+        hide_below: None,
+        kind: ColumnKind::Text {
+            description: None,
+            mono: false,
+            copyable: false,
+            limit: None,
+        },
+    };
+    let col_no_limit_json = serde_json::to_value(&text_col_no_limit).unwrap();
+    assert!(col_no_limit_json.get("limit").is_none());
+    assert!(errors(&validator(&root, "TextColumn"), &col_no_limit_json).is_empty());
+    round_trip::<Column>("text_col_no_limit", &col_no_limit_json);
+
+    let text_col_limit = Column {
+        name: "note".to_owned(),
+        label: "Ghi chú".to_owned(),
+        sortable: false,
+        searchable: false,
+        hide_below: None,
+        kind: ColumnKind::Text {
+            description: None,
+            mono: false,
+            copyable: false,
+            limit: Some(40),
+        },
+    };
+    let col_limit_json = serde_json::to_value(&text_col_limit).unwrap();
+    assert_eq!(col_limit_json["limit"], json!(40));
+    assert!(errors(&validator(&root, "TextColumn"), &col_limit_json).is_empty());
+    round_trip::<Column>("text_col_limit", &col_limit_json);
+
+    let select_no_default = Filter {
+        name: "status".to_owned(),
+        label: "Trạng thái".to_owned(),
+        kind: FilterKind::Select {
+            options: None,
+            searchable: false,
+            display: None,
+            default: None,
+        },
+    };
+    let select_no_default_json = serde_json::to_value(&select_no_default).unwrap();
+    assert!(select_no_default_json.get("default").is_none());
+    assert!(errors(&validator(&root, "SelectFilter"), &select_no_default_json).is_empty());
+    round_trip::<Filter>("select_filter_no_default", &select_no_default_json);
+
+    let select_with_default = Filter {
+        name: "status".to_owned(),
+        label: "Trạng thái".to_owned(),
+        kind: FilterKind::Select {
+            options: None,
+            searchable: false,
+            display: None,
+            default: Some("pending".to_owned()),
+        },
+    };
+    let select_with_default_json = serde_json::to_value(&select_with_default).unwrap();
+    assert_eq!(select_with_default_json["default"], json!("pending"));
+    assert!(errors(&validator(&root, "SelectFilter"), &select_with_default_json).is_empty());
+    round_trip::<Filter>("select_filter_with_default", &select_with_default_json);
+
+    let ternary_no_default = Filter {
+        name: "paid".to_owned(),
+        label: "Thanh toán".to_owned(),
+        kind: FilterKind::Ternary {
+            true_label: None,
+            false_label: None,
+            default: None,
+        },
+    };
+    let ternary_no_default_json = serde_json::to_value(&ternary_no_default).unwrap();
+    assert!(ternary_no_default_json.get("default").is_none());
+    assert!(errors(&validator(&root, "TernaryFilter"), &ternary_no_default_json).is_empty());
+    round_trip::<Filter>("ternary_filter_no_default", &ternary_no_default_json);
+
+    let ternary_false = Filter {
+        name: "paid".to_owned(),
+        label: "Thanh toán".to_owned(),
+        kind: FilterKind::Ternary {
+            true_label: None,
+            false_label: None,
+            default: Some(false),
+        },
+    };
+    let ternary_false_json = serde_json::to_value(&ternary_false).unwrap();
+    assert_eq!(ternary_false_json["default"], json!(false));
+    assert!(errors(&validator(&root, "TernaryFilter"), &ternary_false_json).is_empty());
+    round_trip::<Filter>("ternary_filter_false_default", &ternary_false_json);
+
+    // FieldCondition round-trip across all operators and exact scalar types (integer stays integer).
+    let raw_conditions = [
+        r#"{"field":"on_sale","op":"eq","value":false}"#,
+        r#"{"field":"price","op":"neq","value":0}"#,
+        r#"{"field":"big_id","op":"eq","value":9007199254740993}"#,
+        r#"{"field":"ratio","op":"eq","value":2.5}"#,
+        r#"{"field":"status","op":"in","values":["archived","hidden",1,true]}"#,
+        r#"{"field":"status","op":"not_in","values":["archived","hidden"]}"#,
+        r#"{"field":"note","op":"filled"}"#,
+        r#"{"field":"note","op":"blank"}"#,
+    ];
+    let cond_validator = validator(&root, "FieldCondition");
+    for raw in raw_conditions {
+        let parsed_val: Value = serde_json::from_str(raw).unwrap();
+        assert!(
+            errors(&cond_validator, &parsed_val).is_empty(),
+            "valid condition failed: {raw}"
+        );
+        let typed: FieldCondition = serde_json::from_str(raw).unwrap();
+        let back_str = serde_json::to_string(&typed).unwrap();
+        assert_eq!(back_str, raw, "FieldCondition round-trip altered bytes");
+    }
+    let built_cond = FieldCondition {
+        field: "on_sale".to_owned(),
+        op: ConditionOp::Eq,
+        value: Some(ConditionValue::Bool(false)),
+        values: Vec::new(),
+    };
+    assert_eq!(
+        serde_json::to_string(&built_cond).unwrap(),
+        r#"{"field":"on_sale","op":"eq","value":false}"#
+    );
+    let built_filled = FieldCondition {
+        field: "note".to_owned(),
+        op: ConditionOp::Filled,
+        value: None,
+        values: Vec::new(),
+    };
+    assert_eq!(
+        serde_json::to_string(&built_filled).unwrap(),
+        r#"{"field":"note","op":"filled"}"#
+    );
+    for invalid in [json!(null), json!([1]), json!({"a": 1})] {
+        assert!(serde_json::from_value::<ConditionValue>(invalid).is_err());
+    }
+
+    let minimal_json_field = Field {
+        name: "specs".to_owned(),
+        label: "Thuộc tính kỹ thuật".to_owned(),
+        required: false,
+        disabled: false,
+        disabled_when: None,
+        hint: None,
+        placeholder: None,
+        span: None,
+        default: None,
+        kind: FieldKind::Json { rows: None },
+    };
+    let json_field_val = serde_json::to_value(&minimal_json_field).unwrap();
+    for omitted in [
+        "required",
+        "disabled",
+        "disabled_when",
+        "hint",
+        "placeholder",
+        "span",
+        "default",
+        "rows",
+    ] {
+        assert!(
+            json_field_val.get(omitted).is_none(),
+            "minimal JsonField should omit {omitted}"
+        );
+    }
+    assert!(errors(&validator(&root, "JsonField"), &json_field_val).is_empty());
+    round_trip::<Field>("minimal_json_field", &json_field_val);
+
+    let minimal_json_entry = Entry {
+        name: "specs".to_owned(),
+        label: "Thuộc tính kỹ thuật".to_owned(),
+        span: None,
+        kind: EntryKind::Json { placeholder: None },
+    };
+    let json_entry_val = serde_json::to_value(&minimal_json_entry).unwrap();
+    for omitted in ["span", "placeholder"] {
+        assert!(json_entry_val.get(omitted).is_none());
+    }
+    assert!(errors(&validator(&root, "JsonEntry"), &json_entry_val).is_empty());
+    round_trip::<Entry>("minimal_json_entry", &json_entry_val);
 }

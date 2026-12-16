@@ -43,18 +43,19 @@ func buildNumberInput(base fieldBase) *NumberInput {
 	f := &NumberInput{fieldBase: base}
 	f.def.build = func(n nodeName) schema.Field {
 		return schema.NumberField{
-			Name:        n.Name,
-			Label:       f.resolvedLabel(n.Label),
-			Required:    f.def.required,
-			Disabled:    f.disabled,
-			Hint:        f.hint,
-			Placeholder: f.placeholder,
-			Span:        f.span,
-			Default:     f.defaultVal,
-			Min:         cloneFloat64Ptr(f.min),
-			Max:         cloneFloat64Ptr(f.max),
-			Step:        cloneFloat64Ptr(f.step),
-			Suffix:      f.suffix,
+			Name:         n.Name,
+			Label:        f.resolvedLabel(n.Label),
+			Required:     f.def.required,
+			Disabled:     f.disabled,
+			DisabledWhen: n.DisabledWhen,
+			Hint:         f.hint,
+			Placeholder:  f.placeholder,
+			Span:         f.span,
+			Default:      f.defaultVal,
+			Min:          cloneFloat64Ptr(f.min),
+			Max:          cloneFloat64Ptr(f.max),
+			Step:         cloneFloat64Ptr(f.step),
+			Suffix:       f.suffix,
 		}
 	}
 	return f
@@ -75,6 +76,13 @@ func (f *NumberInput) Required() *NumberInput {
 // Disabled shows the field as read-only and non-editable.
 func (f *NumberInput) Disabled() *NumberInput {
 	f.setDisabled()
+	return f
+}
+
+// DisabledWhen locks this field when cond holds on another field of the same form.
+// On save, values submitted for a locked field are ignored by the server.
+func (f *NumberInput) DisabledWhen(cond Condition) *NumberInput {
+	f.setDisabledWhen(cond)
 	return f
 }
 

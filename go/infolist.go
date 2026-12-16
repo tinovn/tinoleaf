@@ -121,6 +121,10 @@ func projectInfolistData(
 ) map[string]schema.Scalar {
 	data := make(map[string]schema.Scalar, len(entries))
 	for _, entry := range entries {
+		if entry.jsonEntry {
+			data[entry.name] = formatJSONFieldForRead(v.FieldByIndex(entry.source.Index))
+			continue
+		}
 		value := cell(v.FieldByIndex(entry.source.Index))
 		if entry.relation != nil {
 			if value.IsNull() {

@@ -15,6 +15,18 @@ use crate::schema::DateFormat;
 /// Hard upper bound on elements in any string-array form field (`schema/v1/http-contract.md` §1).
 pub const MAX_ARRAY_ITEMS: usize = 100;
 
+/// Maximum UTF-8 byte length accepted for a `JsonInput` field value (`schema/v1/http-contract.md` §4).
+pub const MAX_JSON_BYTES: usize = 65_536;
+
+/// How a model column stores a JSON field value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum JsonStorage {
+    /// Stored as structured JSON (`serde_json::Value`, `laravel::db::Json<T>`, or `Option` thereof).
+    Value,
+    /// Stored as serialized JSON text (`String` or `Option<String>`).
+    Text,
+}
+
 mod sealed {
     pub trait Sealed {}
 }
@@ -38,6 +50,13 @@ pub trait StringListValue: sealed::Sealed {}
 /// Paths of kept files: `String` or `Option<String>` for one file, a list of strings for several. For
 /// `FileUpload`, `ImageColumn` and `ImageEntry`.
 pub trait FileValue: sealed::Sealed {}
+
+/// A JSON column: `serde_json::Value`, `laravel::db::Json<T>`, or `String` (and their `Option`s).
+/// For `JsonInput` and `JsonEntry`.
+pub trait JsonValue: sealed::Sealed {
+    #[doc(hidden)]
+    const IS_TEXT: bool;
+}
 
 /// A date (`civil::Date`) or a moment in time (`Timestamp`).
 pub trait TemporalValue: sealed::Sealed {
@@ -306,14 +325,34 @@ sealed!(
     Date,
     Timestamp,
     Vec<String>,
-    Json<Vec<String>>
+    Value
 );
+impl<T> sealed::Sealed for Json<T> {}
+impl<T> sealed::Sealed for Option<Json<T>> {}
 kind!(TextValue: String);
 kind!(NumberValue: i8, i16, i32, i64, u8, u16, u32, u64, f32, f64);
 kind!(IntegerValue: i8, i16, i32, i64, u8, u16, u32, u64);
 kind!(BoolValue: bool);
 kind!(StringListValue: Vec<String>, Json<Vec<String>>);
 kind!(FileValue: String, Vec<String>, Json<Vec<String>>);
+impl JsonValue for Value {
+    const IS_TEXT: bool = false;
+}
+impl JsonValue for Option<Value> {
+    const IS_TEXT: bool = false;
+}
+impl<T> JsonValue for Json<T> {
+    const IS_TEXT: bool = false;
+}
+impl<T> JsonValue for Option<Json<T>> {
+    const IS_TEXT: bool = false;
+}
+impl JsonValue for String {
+    const IS_TEXT: bool = true;
+}
+impl JsonValue for Option<String> {
+    const IS_TEXT: bool = true;
+}
 temporal!(Date => DateFormat::Date, Timestamp => DateFormat::Datetime);
 kind!(DateValue: Date);
 kind!(DateTimeValue: Timestamp);

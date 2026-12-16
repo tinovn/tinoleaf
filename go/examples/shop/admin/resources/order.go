@@ -270,7 +270,8 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 								Hint("Để trống nếu là khách vãng lai."),
 						).
 						Field(statusSelect.Required()).
-						Field(tinoleaf.NewDateTimePicker(&o.PlacedAt).Label("Đặt lúc").Required()),
+						Field(tinoleaf.NewDateTimePicker(&o.PlacedAt).Label("Đặt lúc").Required()).
+						Field(tinoleaf.NewTextarea(&o.Note).Label("Ghi chú").Rows(3)),
 				).
 				Section(
 					tinoleaf.NewSection("Tiền").
@@ -294,7 +295,13 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 								Placeholder("Khách vãng lai"),
 						).
 						Entry(orderStatusEntry(o)).
-						Entry(tinoleaf.NewDateEntry(&o.PlacedAt).Label("Đặt lúc")),
+						Entry(tinoleaf.NewDateEntry(&o.PlacedAt).Label("Đặt lúc")).
+						Entry(
+							tinoleaf.NewTextEntry(&o.Note).
+								Label("Ghi chú").
+								Placeholder("Không có").
+								ColumnSpanFull(),
+						),
 				).
 				Section(
 					tinoleaf.NewInfolistSection("Giá trị đơn").
@@ -327,6 +334,7 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 				ItemsCount: in.ItemsCount,
 				Total:      in.Total,
 				Status:     in.Status,
+				Note:       in.Note,
 				PlacedAt:   in.PlacedAt,
 			}
 			return &o, model.Create(ctx, &o)
@@ -339,6 +347,7 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 				"items_count": in.ItemsCount,
 				"total":       in.Total,
 				"status":      in.Status,
+				"note":        in.Note,
 				"placed_at":   in.PlacedAt,
 			})
 		}),
@@ -359,6 +368,7 @@ type OrderCreateInput struct {
 	ItemsCount int32              `json:"items_count"`
 	Total      int64              `json:"total"`
 	Status     models.OrderStatus `json:"status"`
+	Note       *string            `json:"note"`
 	PlacedAt   time.Time          `json:"placed_at"`
 }
 
@@ -376,6 +386,7 @@ func (f *OrderCreateInput) Rules() validation.Rules {
 			models.OrderStatusCancel,
 			models.OrderStatusRefund,
 		)),
+		rule.Field(&f.Note, rule.Max(1_000)),
 		rule.Field(&f.PlacedAt, rule.Required),
 	)
 }
@@ -387,6 +398,7 @@ type OrderUpdateInput struct {
 	ItemsCount validation.Sometimes[int32]              `json:"items_count"`
 	Total      validation.Sometimes[int64]              `json:"total"`
 	Status     validation.Sometimes[models.OrderStatus] `json:"status"`
+	Note       validation.Sometimes[*string]            `json:"note"`
 	PlacedAt   validation.Sometimes[time.Time]          `json:"placed_at"`
 }
 
@@ -404,6 +416,7 @@ func (f *OrderUpdateInput) Rules(r *web.Request) (validation.Rules, error) {
 			models.OrderStatusCancel,
 			models.OrderStatusRefund,
 		)),
+		rule.Field(&f.Note, rule.Max(1_000)),
 		rule.Field(&f.PlacedAt, rule.Required),
 	), nil
 }

@@ -72,6 +72,12 @@ func unmarshalEntry(raw jsontext.Value, opts json.Options) (Entry, error) {
 			return nil, err
 		}
 		return v, nil
+	case "json":
+		var v JSONEntry
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
 	default:
 		return nil, fmt.Errorf("schema: unknown entry type %q", typ)
 	}
@@ -242,6 +248,28 @@ func (e ImageEntry) MarshalJSONTo(enc *jsontext.Encoder) error {
 func (e *ImageEntry) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	type alias ImageEntry
 	return unmarshalTagged(dec, "image", (*alias)(e))
+}
+
+// JSONEntry displays a read-only formatted JSON string in a monospace block, with an optional placeholder.
+type JSONEntry struct {
+	Name        string    `json:"name"`
+	Label       string    `json:"label"`
+	Span        EntrySpan `json:"span,omitempty"`
+	Placeholder string    `json:"placeholder,omitempty"`
+}
+
+func (JSONEntry) isEntry() {}
+
+// MarshalJSONTo encodes JSONEntry with "type": "json".
+func (e JSONEntry) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias JSONEntry
+	return marshalTagged(enc, "json", alias(e))
+}
+
+// UnmarshalJSONFrom decodes JSONEntry and checks that "type" is "json".
+func (e *JSONEntry) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias JSONEntry
+	return unmarshalTagged(dec, "json", (*alias)(e))
 }
 
 // InfolistSection groups related read-only entries on a view page, optionally in the narrow side column.

@@ -37,6 +37,12 @@ TernaryFilter::make(Product::is_visible)
     .false_label("Đang ẩn")
 ```
 
+## Mặc định bộ lọc và tham số rỗng {#mac-dinh-bo-loc}
+
+- Gắn `.default(val)` lên `SelectFilter` (hoặc `.default(bool)` lên `TernaryFilter`) để phát giá trị mặc định trong `_schema`. Nếu `SelectFilter` có `.options(..)` tĩnh, `Panel::check` bắt buộc giá trị mặc định phải nằm trong danh sách lựa chọn.
+- Renderer áp mặc định vào URL khi mở trang lần đầu; máy chủ **không** tự áp mặc định cho `_rows` hay `_export`.
+- Khi xoá một bộ lọc có mặc định, URL mang tham số rỗng `?filter[<tên>]=` — máy chủ bỏ qua tham số rỗng này (không lọc theo cột đó, không trả `422`) cho cả `SelectFilter` lẫn `TernaryFilter` trên `_rows` và `_export`.
+
 :::cards
 - guides/databases-and-search | Cơ sở dữ liệu và tìm kiếm | Cấu hình PostgreSQL hoặc MySQL và đánh chỉ mục tìm kiếm tiếng Việt không dấu.
 - tables/columns | Các loại cột | Xem lại sáu loại cột và hai cờ `.searchable()` / `.sortable()`.

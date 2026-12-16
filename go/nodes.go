@@ -38,6 +38,8 @@ type nodeName struct {
 	Label string
 	// Description is the row key of a text column's description field, "" for none.
 	Description string
+	// DisabledWhen is the resolved FieldCondition for a form field, nil for none.
+	DisabledWhen *schema.FieldCondition
 }
 
 // columnDef is what a column builder hands the panel. The builder sets ref (the field pointer it was made
@@ -48,23 +50,29 @@ type columnDef struct {
 	relation    relation
 	sortable    bool
 	searchable  bool
+	limit       int
+	hasLimit    bool
 	build       func(n nodeName) schema.Column
 }
 
 // fieldDef is what a form field builder hands the panel; see columnDef.
 type fieldDef struct {
-	ref        fieldRef
-	name       string // untyped action dialog fields (NewInput*) and virtual fields (NewMultiSelectRelation)
-	label      string
-	hasLabel   bool
-	manyToMany string // model relation name for NewMultiSelectRelation
-	relation   relation
-	required   bool
-	span       schema.FieldSpan
+	ref          fieldRef
+	name         string // untyped action dialog fields (NewInput*) and virtual fields (NewMultiSelectRelation)
+	label        string
+	hasLabel     bool
+	manyToMany   string // model relation name for NewMultiSelectRelation
+	relation     relation
+	required     bool
+	disabled     bool
+	disabledWhen *Condition
+	jsonField    bool
+	span         schema.FieldSpan
 	// choices are the values of a field with static options, nil otherwise.
-	choices  []string
-	validate func(name string) error
-	build    func(n nodeName) schema.Field
+	choices     []string
+	validate    func(name string) error
+	validateCol func(name string, col column) error
+	build       func(n nodeName) schema.Field
 	// upload is the disk and folder of a NewFileUpload field, nil for any other field.
 	upload *uploadSpec
 }
@@ -76,15 +84,19 @@ type filterDef struct {
 	// ternary is true for a yes/no filter on a bool column.
 	ternary bool
 	// choices are the values of a select filter with static options, nil otherwise.
-	choices []string
-	build   func(n nodeName) schema.Filter
+	choices    []string
+	defaultVal string
+	hasDefault bool
+	build      func(n nodeName) schema.Filter
 }
 
 // entryDef is what an infolist entry builder hands the panel; see columnDef.
 type entryDef struct {
-	ref      fieldRef
-	relation relation
-	build    func(n nodeName) schema.Entry
+	ref         fieldRef
+	relation    relation
+	jsonEntry   bool
+	validateCol func(name string, col column) error
+	build       func(n nodeName) schema.Entry
 }
 
 // isDate reports whether a field type is a calendar date (date.Date or *date.Date) rather than an instant.

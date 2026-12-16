@@ -6,6 +6,7 @@ use serde_json::{Map, Value};
 
 use crate::column::Relation;
 use crate::entry::{EntrySpec, InfolistEntry};
+use crate::field::format_json_for_read;
 use crate::panel::Panel;
 use crate::resource::Resource;
 use crate::schema::{
@@ -258,7 +259,13 @@ pub(crate) fn project_entries(
                 })
                 .cloned()
                 .unwrap_or(Value::Null),
-            None => fields.get(entry.source).cloned().unwrap_or(Value::Null),
+            None => {
+                let raw = fields.get(entry.source).cloned().unwrap_or(Value::Null);
+                match entry.json_storage {
+                    Some(storage) => format_json_for_read(storage, raw),
+                    None => raw,
+                }
+            }
         };
         data.insert(entry.schema.name.clone(), value);
     }

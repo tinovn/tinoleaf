@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 
 	"github.com/tinovn/tinoleaf/go/schema"
 )
@@ -24,6 +25,7 @@ type TableWidget[M any, U auth.Authenticatable] struct {
 	resource *Resource[M, U]
 	limit    int
 	columns  func(p *M) []Column
+	narrow   func(q *model.Builder[M], user *U) *model.Builder[M]
 
 	// Set by the panel check.
 	runtime  *compiledResource[M, U]
@@ -49,6 +51,13 @@ func (w *TableWidget[M, U]) Span(span schema.WidgetSpan) *TableWidget[M, U] {
 // CanView limits who sees the widget, besides the panel's Access and the resource's CanViewAny.
 func (w *TableWidget[M, U]) CanView(ability auth.Ability[U]) *TableWidget[M, U] {
 	w.b.canView = ability
+	return w
+}
+
+// Query narrows the widget's rows after the resource's Query(user) and the soft-delete live filter;
+// it never replaces them.
+func (w *TableWidget[M, U]) Query(narrow func(q *model.Builder[M], user *U) *model.Builder[M]) *TableWidget[M, U] {
+	w.narrow = narrow
 	return w
 }
 
@@ -92,6 +101,9 @@ func (w *TableWidget[M, U]) check(resources []resourceRuntime[U]) error {
 	if len(compiled.columns) == 0 {
 		return fmt.Errorf("%s has no column", where)
 	}
+	if err := checkColumnLimits(where, compiled.columns); err != nil {
+		return err
+	}
 	for _, c := range compiled.columns {
 		if c.relation == nil {
 			continue
@@ -115,8 +127,22 @@ func (w *TableWidget[M, U]) resourceVisible(ctx context.Context, user *U) (bool,
 
 func (w *TableWidget[M, U]) load(ctx WidgetContext[U], p *Panel[U]) (any, error) {
 	key := w.runtime.m.model
-	records, err := w.runtime.query(ctx, ctx.User, scopeLive).
-		OrderByDirection(key.Table+"."+key.Key.Name, db.Desc).Limit(w.limit).Get(ctx)
+	q := w.runtime.query(ctx, ctx.User, scopeLive)
+	if w.narrow != nil {
+		var nilNarrow bool
+		q = q.WhereGroup(func(g *model.Builder[M]) *model.Builder[M] {
+			next := w.narrow(g, ctx.User)
+			if next == nil {
+				nilNarrow = true
+				return g
+			}
+			return next
+		})
+		if nilNarrow {
+			return nil, fmt.Errorf("widget `%s`: Query returned nil builder", w.b.id)
+		}
+	}
+	records, err := q.OrderByDirection(key.Table+"."+key.Key.Name, db.Desc).Limit(w.limit).Get(ctx)
 	if err != nil {
 		return nil, err
 	}

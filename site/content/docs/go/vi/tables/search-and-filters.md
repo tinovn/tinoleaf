@@ -37,6 +37,12 @@ tinoleaf.NewTernaryFilter(&p.IsVisible).
 	FalseLabel("Đang ẩn")
 ```
 
+## Mặc định bộ lọc và tham số rỗng {#mac-dinh-bo-loc}
+
+- Gắn `.Default(val)` lên `NewSelectFilter` (hoặc `.Default(bool)` lên `NewTernaryFilter`) để phát giá trị mặc định trong `_schema`. Nếu `NewSelectFilter` có `.Option(..)` tĩnh, `tinoleaf.New` bắt buộc giá trị mặc định phải nằm trong danh sách lựa chọn.
+- Renderer áp mặc định vào URL khi mở trang lần đầu; máy chủ **không** tự áp mặc định cho `_rows` hay `_export`.
+- Khi xoá một bộ lọc có mặc định, URL mang tham số rỗng `?filter[<tên>]=` — máy chủ bỏ qua tham số rỗng này (không lọc theo cột đó, không trả `422`) cho cả `SelectFilter` lẫn `TernaryFilter` trên `_rows` và `_export`.
+
 :::cards
 - guides/databases-and-search | Cơ sở dữ liệu và tìm kiếm | Cấu hình PostgreSQL hoặc MySQL và đánh chỉ mục tìm kiếm tiếng Việt không dấu.
 - tables/sqlitefold | Gói sqlitefold và fold | Kiến trúc chi tiết của hai gói con `go/sqlitefold` và `go/fold`.

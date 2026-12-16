@@ -129,7 +129,16 @@ impl Resource for ProductResource {
                                     .label("Giá so sánh")
                                     .hint("Giá gạch ngang, để trống nếu không giảm giá."),
                             )
-                            .field(NumberInput::make(Product::stock).label("Tồn kho").min(0).suffix("cái")),
+                            .field(NumberInput::make(Product::stock).label("Tồn kho").min(0).suffix("cái"))
+                            // docs:start product-disabled-when
+                            .field(Toggle::make(Product::on_sale).label("Đang khuyến mãi").default(false))
+                            .field(
+                                MoneyInput::make(Product::sale_price)
+                                    .label("Giá khuyến mãi")
+                                    .hint("Chỉ nhập khi bật Đang khuyến mãi.")
+                                    .disabled_when(When::eq(Product::on_sale, false)),
+                            ),
+                        // docs:end
                     )
                     .field(
                         FileUpload::make(Product::image_path)
@@ -145,6 +154,15 @@ impl Resource for ProductResource {
                 .section(
                     Section::make("Mô tả & tuỳ chọn")
                         .field(Textarea::make(Product::description).label("Mô tả"))
+                        // docs:start product-json-input
+                        .field(
+                            JsonInput::make(Product::specs)
+                                .label("Thuộc tính kỹ thuật")
+                                .hint("Định dạng JSON: khối lượng, đường kính, hướng dẫn bảo quản.")
+                                .rows(8)
+                                .column_span_full(),
+                        )
+                        // docs:end
                         .field(
                             TagsInput::make(Product::options)
                                 .label("Tuỳ chọn kèm theo")
@@ -208,13 +226,28 @@ impl Resource for ProductResource {
                             .label("Mô tả")
                             .placeholder("Chưa có mô tả")
                             .column_span_full(),
+                    )
+                    // docs:start product-json-entry
+                    .entry(
+                        JsonEntry::make(Product::specs)
+                            .label("Thuộc tính kỹ thuật")
+                            .placeholder("Chưa có thuộc tính")
+                            .column_span_full(),
                     ),
+                // docs:end
             )
             .section(
                 InfolistSection::make("Giá & hiển thị")
                     .aside()
                     .entry(MoneyEntry::make(Product::price).label("Giá bán"))
                     .entry(MoneyEntry::make(Product::compare_price).label("Giá so sánh"))
+                    .entry(
+                        BooleanEntry::make(Product::on_sale)
+                            .label("Đang khuyến mãi")
+                            .true_label("Có")
+                            .false_label("Không"),
+                    )
+                    .entry(MoneyEntry::make(Product::sale_price).label("Giá khuyến mãi"))
                     .entry(NumberEntry::make(Product::stock).label("Tồn kho").suffix("cái"))
                     .entry(
                         BooleanEntry::make(Product::is_visible)
@@ -335,12 +368,16 @@ pub struct ProductCreateInput {
     pub price: i64,
     #[validate(min_value(0))]
     pub compare_price: Option<i64>,
+    pub on_sale: Sometimes<bool>,
+    #[validate(min_value(0))]
+    pub sale_price: Option<i64>,
     pub stock: Sometimes<i32>,
     pub is_visible: Sometimes<bool>,
     #[validate(max_length(512))]
     pub image_path: Option<String>,
     #[validate(max_length(10_000))]
     pub description: Option<String>,
+    pub specs: Option<serde_json::Value>,
     #[fill(skip)]
     #[validate(max_items(6), each(required, max_length(32)))]
     pub options: Sometimes<Vec<String>>,
@@ -372,12 +409,16 @@ pub struct ProductUpdateInput {
     pub price: Sometimes<i64>,
     #[validate(min_value(0))]
     pub compare_price: Sometimes<Option<i64>>,
+    pub on_sale: Sometimes<bool>,
+    #[validate(min_value(0))]
+    pub sale_price: Sometimes<Option<i64>>,
     pub stock: Sometimes<i32>,
     pub is_visible: Sometimes<bool>,
     #[validate(max_length(512))]
     pub image_path: Sometimes<Option<String>>,
     #[validate(max_length(10_000))]
     pub description: Sometimes<Option<String>>,
+    pub specs: Sometimes<Option<serde_json::Value>>,
     #[fill(skip)]
     #[validate(max_items(6), each(required, max_length(32)))]
     pub options: Sometimes<Vec<String>>,

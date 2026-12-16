@@ -86,4 +86,9 @@ pub enum EntryKind {
         #[serde(default, skip_serializing_if = "is_false")]
         multiple: bool,
     },
+    /// Displays a read-only formatted JSON string in a monospace block.
+    Json {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        placeholder: Option<String>,
+    },
 }
