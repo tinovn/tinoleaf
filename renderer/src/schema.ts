@@ -34,7 +34,7 @@ const FIELD_TYPES = new Set<string>([
   "file_upload",
   "json",
 ]);
-const ENTRY_TYPES = new Set<string>(["text", "number", "money", "badge", "boolean", "date", "image"]);
+const ENTRY_TYPES = new Set<string>(["text", "number", "money", "badge", "boolean", "date", "image", "json"]);
 const WIDGET_TYPES = new Set<string>(["stats", "table", "chart"]);
 
 /** A node whose `type` this renderer does not know (a newer server): drawn as UnsupportedNode. */
