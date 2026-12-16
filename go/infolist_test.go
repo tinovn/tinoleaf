@@ -51,7 +51,7 @@ func TestCompiledInfolistMatchesAllKindsFixture(t *testing.T) {
 			NewInfolistSection("All entries").
 				Description("One of each.").
 				Columns(2).
-				Entry(NewTextEntry(&proto.Title).Mono().Copyable().Placeholder("Untitled")).
+				Entry(NewTextEntry(&proto.Title).Mono().Copyable().Placeholder("Untitled").URL(func(*builderItem) string { return "/admin/items/1/download" }).Download()).
 				Entry(NewNumberEntry(&proto.Weight).Decimals(2).Suffix("kg")).
 				Entry(NewMoneyEntry(&proto.Amount).Currency("USD").Decimals(2)).
 				Entry(NewBadgeEntry(&proto.State).Option("on", "On", schema.ColorSuccess)).
@@ -70,8 +70,7 @@ func TestCompiledInfolistMatchesAllKindsFixture(t *testing.T) {
 		t.Fatalf("compileInfolist: %v", err)
 	}
 	raw, got := marshalAndCheck(t, "Infolist", compiled.schema)
-	// page.all-kinds.json also carries v1.5 image entry and v1.9 TextEntry.link whose builders
-	// are tested separately or added in later tasks.
+	// page.all-kinds.json also carries v1.5 image entry whose builder is tested separately.
 	want := fixture["infolist"].(map[string]any)
 	for _, secAny := range want["sections"].([]any) {
 		sec := secAny.(map[string]any)
@@ -79,7 +78,6 @@ func TestCompiledInfolistMatchesAllKindsFixture(t *testing.T) {
 		for _, entAny := range sec["entries"].([]any) {
 			m := entAny.(map[string]any)
 			if m["type"] != "image" {
-				delete(m, "link")
 				kept = append(kept, m)
 			}
 		}

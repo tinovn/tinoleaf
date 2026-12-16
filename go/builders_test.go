@@ -2,6 +2,7 @@ package tinoleaf
 
 import (
 	"bytes"
+	"context"
 	stdjson "encoding/json"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
@@ -57,6 +58,7 @@ type builderItem struct {
 	CompareAtPrice *int64
 	Stock          int64
 	State          string
+	SubState       string
 	Enabled        bool
 	EnabledOpt     *bool
 	DueOn          date.Date
@@ -67,6 +69,7 @@ type builderItem struct {
 	StartsAt       time.Time
 	PublishedAt    *time.Time
 	Allergens      db.JSON[[]string]
+	RelatedCodes   db.JSON[[]string]
 	Channels       []string
 	Tier           string
 	ServingOptions *db.JSON[[]string]
@@ -127,28 +130,21 @@ func loadAllKindsFixture(t *testing.T) map[string]any {
 func TestAllKindsFixtureNodes(t *testing.T) {
 	fixture := loadAllKindsFixture(t)
 	tableFixture := fixture["table"].(map[string]any)
-	// page.all-kinds.json also carries v1.5 image column and v1.9 TextColumn.link / options_from_server
-	// whose builders are tested separately or live in later tasks; strip them here.
+	// page.all-kinds.json also carries v1.5 image column whose builder is tested separately; skip only it here.
 	var wantColumns []any
 	for _, item := range tableFixture["columns"].([]any) {
 		m := item.(map[string]any)
 		if m["type"] != "image" {
-			delete(m, "link")
 			wantColumns = append(wantColumns, m)
 		}
 	}
 	wantFilters := tableFixture["filters"].([]any)
 	formFixture := fixture["form"].(map[string]any)
-	var wantFields []any
-	for _, fldAny := range formFixture["sections"].([]any)[0].(map[string]any)["fields"].([]any) {
-		m := fldAny.(map[string]any)
-		if m["options_from_server"] != true {
-			wantFields = append(wantFields, m)
-		}
-	}
+	wantFields := formFixture["sections"].([]any)[0].(map[string]any)["fields"].([]any)
 
 	var item builderItem
 	ownerName := func(o *builderOwner) *string { return &o.Name }
+	noopOptions := func(context.Context, *OptionsContext[checkUser]) ([]schema.Choice, error) { return nil, nil }
 
 	columnCases := []struct {
 		schemaDef string
@@ -164,7 +160,8 @@ func TestAllKindsFixtureNodes(t *testing.T) {
 				Description(&item.Subtitle).
 				Mono().
 				Copyable().
-				Limit(60),
+				Limit(60).
+				URL(func(*builderItem) string { return "/admin/items/1" }),
 			name: nodeName{Name: "title", Label: "Title", Description: "subtitle"},
 		},
 		{
@@ -287,6 +284,11 @@ func TestAllKindsFixtureNodes(t *testing.T) {
 			name:      nodeName{Name: "owner_id", Label: "Owner"},
 		},
 		{
+			schemaDef: "SelectField",
+			builder:   NewSelect(&item.SubState).Label("Sub-state").Searchable().OptionsUsing(noopOptions).DependsOn("state"),
+			name:      nodeName{Name: "sub_state", Label: "Sub state"},
+		},
+		{
 			schemaDef: "ToggleField",
 			builder:   NewToggle(&item.Enabled).Default(false),
 			name:      nodeName{Name: "enabled", Label: "Enabled"},
@@ -354,9 +356,10 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 	fixture := loadAllKindsFixture(t)
 	proto := new(builderItem)
 	ownerName := func(o *builderOwner) *string { return &o.Name }
+	noopOptions := func(context.Context, *OptionsContext[checkUser]) ([]schema.Choice, error) { return nil, nil }
 
 	tbl := NewTable().
-		Column(NewTextColumn(&proto.Title).Sortable().Searchable().HideBelow(schema.BreakpointMd).Description(&proto.Subtitle).Mono().Copyable().Limit(60)).
+		Column(NewTextColumn(&proto.Title).Sortable().Searchable().HideBelow(schema.BreakpointMd).Description(&proto.Subtitle).Mono().Copyable().Limit(60).URL(func(*builderItem) string { return "/admin/items/1" })).
 		Column(NewNumberColumn(&proto.Weight).Decimals(2).Suffix("kg")).
 		Column(NewMoneyColumn(&proto.Amount).Currency("USD").Decimals(2)).
 		Column(NewBadgeColumn(&proto.State).Option("on", "On", schema.ColorSuccess)).
@@ -380,13 +383,11 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 	tableRaw, gotTable := marshalAndCheck(t, "Table", ct.schema)
 	wantTable := fixture["table"].(map[string]any)
 	gotTableMap := gotTable.(map[string]any)
-	// page.all-kinds.json also carries v1.5 image column and v1.9 TextColumn.link whose builders
-	// are tested separately or added in later tasks.
+	// page.all-kinds.json also carries v1.5 image column whose builder is tested separately.
 	var wantBuiltColumns []any
 	for _, item := range wantTable["columns"].([]any) {
 		m := item.(map[string]any)
 		if m["type"] != "image" {
-			delete(m, "link")
 			wantBuiltColumns = append(wantBuiltColumns, m)
 		}
 	}
@@ -429,6 +430,7 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 				Field(NewTextarea(&proto.Notes).DisabledWhen(WhenEq(&proto.Enabled, false)).VisibleWhen(WhenEq(&proto.State, "on")).MaxLength(500).Rows(3)).
 				Field(NewSelect(&proto.State).Option("on", "On").Default("on")).
 				Field(NewSelect(&proto.OwnerID).Relationship(ownerName).Searchable()).
+				Field(NewSelect(&proto.SubState).Label("Sub-state").Searchable().OptionsUsing(noopOptions).DependsOn("state")).
 				Field(NewToggle(&proto.Enabled).Default(false)).
 				Field(NewNumberInput(&proto.Weight).Min(0).Max(99.5).Step(0.5).Suffix("kg")).
 				Field(NewMoneyInput(&proto.Amount).Currency("USD").Decimals(2).Min(0).Max(100_000)).
@@ -440,6 +442,7 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 			NewSection("Multi-value fields").
 				Field(NewMultiSelect(&proto.Allergens).Option("milk", "Milk").Option("nut", "Nut").Searchable().MinItems(1).MaxItems(5).Default("milk")).
 				Field(NewMultiSelectRelation("tag_ids", "tags", tagName).Label("Tags").Searchable()).
+				Field(NewMultiSelect(&proto.RelatedCodes).Searchable().OptionsUsing(noopOptions).DependsOn("state")).
 				Field(NewCheckboxList(&proto.Channels).OptionWithDescription("web", "Web", "Online store").Option("pos", "POS").Columns(2).BulkToggleable().MinItems(1).MaxItems(2).Default("web")).
 				Field(NewRadio(&proto.Tier).OptionWithDescription("standard", "Standard", "Basic benefits").Option("vip", "VIP").Cards().Default("standard")).
 				Field(NewTagsInput(&proto.ServingOptions).Suggestions("Candle", "Gift box").MaxItems(6).MaxTagLength(32).Default("Candle")).
@@ -518,15 +521,14 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 		t.Fatalf("compileForm: %v", err)
 	}
 	formRaw, gotForm := marshalAndCheck(t, "Form", cf.schema)
-	// page.all-kinds.json also carries v1.5 file_upload and v1.9 options_from_server fields
-	// whose builders are tested separately or added in later tasks.
+	// page.all-kinds.json also carries v1.5 file_upload whose builder is tested separately.
 	wantForm := fixture["form"].(map[string]any)
 	for _, secAny := range wantForm["sections"].([]any) {
 		sec := secAny.(map[string]any)
 		kept := make([]any, 0)
 		for _, fldAny := range sec["fields"].([]any) {
 			m := fldAny.(map[string]any)
-			if m["type"] != "file_upload" && m["options_from_server"] != true {
+			if m["type"] != "file_upload" {
 				kept = append(kept, m)
 			}
 		}

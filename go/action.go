@@ -445,6 +445,8 @@ func compileActionFields(fields []Field, r resolver) ([]compiledField, schema.Fi
 			jsonField:            def.jsonField,
 			span:                 def.span,
 			choices:              def.choices,
+			optionsUsing:         def.optionsUsing,
+			dependsOn:            def.dependsOn,
 			validate:             def.validate,
 			upload:               def.upload,
 			repeater:             compiledRep,
