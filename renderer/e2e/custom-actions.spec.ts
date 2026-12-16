@@ -41,7 +41,7 @@ test("confirm a waiting order from the row menu, then cancel one from its view p
   // The second order, from its view page.
   const secondRow = page.getByRole("main").locator("table tbody tr", { hasText: second });
   await secondRow.getByRole("button", { name: MENU }).click();
-  await page.getByRole("menuitem", { name: "Xem" }).click();
+  await page.getByRole("menuitem", { name: "Xem", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/orders\/[^/]+$/);
   await page.getByRole("button", { name: "Huỷ đơn" }).click();
   const cancelDialog = page.getByRole("dialog");

@@ -135,6 +135,8 @@ describe("chromeTokens", () => {
   it("normalizes uppercase hex digits and rejects invalid inputs", () => {
     const upper = chromeTokens(hex("0F2A6E"), "light");
     expect(upper?.["--color-frame-bg"]).toBe(hex("0f2a6e"));
+    expect(chromeTokens(hex("0f2a6e"), "dark")?.["--color-frame-bg"]).toBe(hex("0c225a"));
+    expect(chromeTokens(hex("134e4a"), "dark")?.["--color-frame-bg"]).toBe(hex("0b2b29"));
     expect(chromeTokens("", "light")).toBeNull();
     expect(chromeTokens("0f2a6e", "light")).toBeNull();
     expect(chromeTokens(hex("123"), "light")).toBeNull();
