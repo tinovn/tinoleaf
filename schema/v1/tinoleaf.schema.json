@@ -603,6 +603,12 @@
         },
         "copyable": {
           "type": "boolean"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500,
+          "description": "Show at most this many characters, then an ellipsis; the full text appears on hover and keyboard focus. Row data still carries the whole text."
         }
       },
       "required": [
@@ -888,6 +894,10 @@
             "dropdown",
             "chips"
           ]
+        },
+        "default": {
+          "type": "string",
+          "description": "Applied by the renderer when the page URL has no filter[name]; the visitor can clear it, which the renderer keeps as filter[name]= (empty) in the URL."
         }
       },
       "required": [
@@ -915,6 +925,10 @@
         },
         "false_label": {
           "type": "string"
+        },
+        "default": {
+          "type": "boolean",
+          "description": "Applied by the renderer when the page URL has no filter[name]; the visitor can clear it, which the renderer keeps as filter[name]= (empty) in the URL."
         }
       },
       "required": [
@@ -1342,6 +1356,132 @@
       ],
       "additionalProperties": false
     },
+    "FieldCondition": {
+      "type": "object",
+      "description": "Locks a form field (as disabled: true) when the target field's JSON value matches op (true/false for toggle, string choice value for select/radio, number for number/money); filled means non-null, non-empty string, and non-empty array; blank is the opposite. When true, the server ignores values submitted for the locked field.",
+      "properties": {
+        "field": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "op": {
+          "enum": [
+            "eq",
+            "neq",
+            "in",
+            "not_in",
+            "filled",
+            "blank"
+          ]
+        },
+        "value": {
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ]
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 50
+        }
+      },
+      "required": [
+        "field",
+        "op"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "enum": [
+                  "eq",
+                  "neq"
+                ]
+              }
+            },
+            "required": [
+              "op"
+            ]
+          },
+          "then": {
+            "required": [
+              "value"
+            ],
+            "not": {
+              "required": [
+                "values"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "enum": [
+                  "in",
+                  "not_in"
+                ]
+              }
+            },
+            "required": [
+              "op"
+            ]
+          },
+          "then": {
+            "required": [
+              "values"
+            ],
+            "not": {
+              "required": [
+                "value"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "enum": [
+                  "filled",
+                  "blank"
+                ]
+              }
+            },
+            "required": [
+              "op"
+            ]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "value"
+                  ]
+                },
+                {
+                  "required": [
+                    "values"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
     "Field": {
       "oneOf": [
         {
@@ -1382,6 +1522,9 @@
         },
         {
           "$ref": "#/$defs/FileUploadField"
+        },
+        {
+          "$ref": "#/$defs/JsonField"
         }
       ]
     },
@@ -1402,6 +1545,9 @@
         },
         "disabled": {
           "type": "boolean"
+        },
+        "disabled_when": {
+          "$ref": "#/$defs/FieldCondition"
         },
         "hint": {
           "type": "string"
@@ -1466,6 +1612,9 @@
         "disabled": {
           "type": "boolean"
         },
+        "disabled_when": {
+          "$ref": "#/$defs/FieldCondition"
+        },
         "hint": {
           "type": "string"
         },
@@ -1519,6 +1668,9 @@
         },
         "disabled": {
           "type": "boolean"
+        },
+        "disabled_when": {
+          "$ref": "#/$defs/FieldCondition"
         },
         "hint": {
           "type": "string"
@@ -1575,6 +1727,9 @@
         "disabled": {
           "type": "boolean"
         },
+        "disabled_when": {
+          "$ref": "#/$defs/FieldCondition"
+        },
         "hint": {
           "type": "string"
         },
@@ -1619,6 +1774,9 @@
         },
         "disabled": {
           "type": "boolean"
+        },
+        "disabled_when": {
+          "$ref": "#/$defs/FieldCondition"
         },
         "hint": {
           "type": "string"
@@ -1677,6 +1835,9 @@
         },
         "disabled": {
           "type": "boolean"
+        },
+        "disabled_when": {
+          "$ref": "#/$defs/FieldCondition"
         },
         "hint": {
           "type": "string"
@@ -1737,6 +1898,9 @@
         "disabled": {
           "type": "boolean"
         },
+        "disabled_when": {
+          "$ref": "#/$defs/FieldCondition"
+        },
         "hint": {
           "type": "string"
         },
@@ -1783,6 +1947,9 @@
         "disabled": {
           "type": "boolean"
         },
+        "disabled_when": {
+          "$ref": "#/$defs/FieldCondition"
+        },
         "hint": {
           "type": "string"
         },
@@ -1828,6 +1995,9 @@
         },
         "disabled": {
           "type": "boolean"
+        },
+        "disabled_when": {
+          "$ref": "#/$defs/FieldCondition"
         },
         "hint": {
           "type": "string"
@@ -1894,6 +2064,9 @@
         },
         "disabled": {
           "type": "boolean"
+        },
+        "disabled_when": {
+          "$ref": "#/$defs/FieldCondition"
         },
         "hint": {
           "type": "string"
@@ -1970,6 +2143,9 @@
         "disabled": {
           "type": "boolean"
         },
+        "disabled_when": {
+          "$ref": "#/$defs/FieldCondition"
+        },
         "hint": {
           "type": "string"
         },
@@ -2027,6 +2203,9 @@
         },
         "disabled": {
           "type": "boolean"
+        },
+        "disabled_when": {
+          "$ref": "#/$defs/FieldCondition"
         },
         "hint": {
           "type": "string"
@@ -2090,6 +2269,9 @@
         "disabled": {
           "type": "boolean"
         },
+        "disabled_when": {
+          "$ref": "#/$defs/FieldCondition"
+        },
         "hint": {
           "type": "string"
         },
@@ -2139,6 +2321,61 @@
         "label",
         "max_kb",
         "accept"
+      ],
+      "additionalProperties": false
+    },
+    "JsonField": {
+      "type": "object",
+      "description": "Monospace JSON text field. Its value in Record and RecordInput is a JSON text string (FieldValue string): the server validates syntax, caps size at 65536 bytes, and returns 2-space indented JSON.",
+      "properties": {
+        "type": {
+          "const": "json"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "disabled_when": {
+          "$ref": "#/$defs/FieldCondition"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "span": {
+          "enum": [
+            "full",
+            1,
+            2,
+            3,
+            4
+          ],
+          "description": "Columns occupied in a multi-column form (1..4 or full row)."
+        },
+        "default": {
+          "$ref": "#/$defs/DefaultValue"
+        },
+        "rows": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 30,
+          "description": "Visible text rows. Default 8."
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label"
       ],
       "additionalProperties": false
     },
@@ -2343,6 +2580,9 @@
         },
         {
           "$ref": "#/$defs/ImageEntry"
+        },
+        {
+          "$ref": "#/$defs/JsonEntry"
         }
       ]
     },
@@ -2568,6 +2808,36 @@
             "full"
           ],
           "description": "Take the whole row of a multi-column infolist section."
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "JsonEntry": {
+      "type": "object",
+      "description": "Displays a read-only formatted JSON string in a monospace block; value in InfolistRecord is a formatted JSON string or null.",
+      "properties": {
+        "type": {
+          "const": "json"
+        },
+        "name": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "label": {
+          "type": "string"
+        },
+        "span": {
+          "enum": [
+            "full"
+          ],
+          "description": "Take the whole row of a multi-column infolist section."
+        },
+        "placeholder": {
+          "type": "string"
         }
       },
       "required": [
