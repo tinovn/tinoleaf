@@ -15,7 +15,7 @@ use tinoleaf::prelude::*;
 use super::TagResource;
 use crate::config::admin::Admin;
 use crate::models::{Category, Product, Tag, User};
-use crate::policies::ProductPolicy;
+use crate::policies::{CategoryPolicy, ProductPolicy};
 
 // docs:start product-resource
 pub struct ProductResource;
@@ -523,18 +523,43 @@ impl Resource for ProductResource {
     }
 
     fn header_actions() -> Vec<ResourceAction<Product, User>> {
-        vec![draft_description_action().into()]
+        vec![draft_description_action().into(), view_category_action().into()]
     }
 
+    // docs:start product-tags-empty-action
     /// Nhãn của sản phẩm: gắn thêm hoặc gỡ ngay trên trang sửa.
     fn relations() -> Vec<RelationManager<Product, User>> {
         vec![
             RelationManager::belongs_to_many::<TagResource, _>("tags", Product::tags, Tag::name)
                 .title("Nhãn")
+                .table(|t| {
+                    TagResource::table(t)
+                        .empty_state("Sản phẩm chưa có nhãn", Some("Gắn nhãn để lọc sản phẩm nhanh hơn."))
+                })
+                .empty_action("Xem danh sách nhãn", |_product: &Product| {
+                    let base = laravel::config().section::<Admin>().normalized_path();
+                    Some(format!("{base}/tags"))
+                })
                 .into(),
         ]
     }
+    // docs:end
 }
+
+// docs:start product-link-action
+fn view_category_action() -> Action<Product, User> {
+    Action::make("view-category", "Xem danh mục")
+        .icon(Icon::Tag)
+        .can_run(|user, _product: &Product| CategoryPolicy::view_any(user))
+        .url(|product: &Product| {
+            if product.category_id == 0 {
+                return None;
+            }
+            let base = laravel::config().section::<Admin>().normalized_path();
+            Some(format!("{base}/categories/{}/edit", product.category_id))
+        })
+}
+// docs:end
 
 // docs:start product-fill-description
 fn draft_description_action() -> Action<Product, User> {

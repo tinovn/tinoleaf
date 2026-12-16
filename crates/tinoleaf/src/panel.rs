@@ -159,6 +159,15 @@ impl<U: Send + Sync + 'static> Panel<U> {
         self
     }
 
+    /// Frame background colour (sidebar, top bar, and sign-in hero) as `#rrggbb`, such as `#0f2a6e`:
+    /// the renderer derives the frame tokens at AA contrast in light and dark modes, independently of
+    /// [`Panel::brand_color`]. Absent keeps the area's default frame.
+    #[must_use]
+    pub fn chrome_color(mut self, color: impl Into<String>) -> Self {
+        self.brand.chrome_color = Some(color.into());
+        self
+    }
+
     /// Language of the interface and of Tinoleaf's own messages. Default Vietnamese.
     #[must_use]
     pub fn locale(mut self, locale: Locale) -> Self {

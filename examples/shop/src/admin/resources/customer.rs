@@ -170,15 +170,19 @@ impl Resource for CustomerResource {
         Ok(())
     }
 
-    /// Đơn của khách ngay dưới trang khách; đơn tạo ở đây thuộc về khách này.
+    // docs:start customer-orders-view-only
+    /// Đơn của khách chỉ hiện ở trang xem; vẫn tạo đơn cho khách được ngay trên trang xem.
     fn relations() -> Vec<RelationManager<Customer, User>> {
         vec![
             RelationManager::has_many::<OrderResource>("orders", Order::customer_id)
                 .title("Đơn hàng của khách")
+                .hidden_on_edit()
+                .allow_on_view()
                 .form(customer_order_form)
                 .into(),
         ]
     }
+    // docs:end
 }
 
 /// Trường khi tạo: chỉ những trường này được ghi.

@@ -12,7 +12,7 @@ use tinoleaf::prelude::*;
 
 use crate::config::admin::Admin;
 use crate::models::{Customer, Order, OrderStatus, User};
-use crate::policies::OrderPolicy;
+use crate::policies::{CustomerPolicy, OrderPolicy};
 
 pub struct OrderResource;
 
@@ -165,6 +165,20 @@ fn mark_paid_action() -> BulkCustomAction<Order, User> {
 }
 // docs:end
 
+// docs:start order-row-link-action
+fn view_customer_action() -> Action<Order, User> {
+    Action::make("view-customer", "Xem khách hàng")
+        .icon(Icon::User)
+        .can_run(|user, _order: &Order| CustomerPolicy::view_any(user))
+        .url(|order: &Order| {
+            let customer_id = order.customer_id?;
+            let base = laravel::config().section::<Admin>().normalized_path();
+            Some(format!("{base}/customers/{customer_id}"))
+        })
+        .new_tab()
+}
+// docs:end
+
 /// Đơn của một khách, sửa ngay dưới trang khách: khách do máy chủ gán, nên form không có ô chọn khách.
 pub fn customer_order_form(form: Form<Order>) -> Form<Order> {
     form.field(TextInput::make(Order::code).label("Mã đơn").mono().required())
@@ -230,6 +244,7 @@ impl Resource for OrderResource {
             )
             .default_sort(Order::placed_at, SortDirection::Desc)
             .action(ViewAction)
+            .action(view_customer_action())
             .action(confirm_order_action())
             .action(cancel_order_action())
             .action(EditAction)

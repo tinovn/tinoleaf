@@ -246,6 +246,7 @@ pub(crate) struct ActionCheckInfo {
     pub(crate) fields: Vec<FieldSpec>,
     pub(crate) has_can_run: bool,
     pub(crate) has_handle: bool,
+    pub(crate) has_url: bool,
     pub(crate) user_type: (TypeId, &'static str),
 }
 
@@ -257,6 +258,8 @@ pub(crate) trait ErasedRecordAction<M, U>: Send + Sync {
     fn fields(&self) -> &[FieldSpec];
     fn has_can_run(&self) -> bool;
     fn has_handle(&self) -> bool;
+    fn is_link(&self) -> bool;
+    fn resolve_url(&self, record: &M) -> Option<String>;
     fn can_run(&self, user: &U, record: &M) -> bool;
     fn validate_input<'a>(
         &'a self,
@@ -322,6 +325,7 @@ pub(crate) struct ErasedTableAction {
     pub(crate) fields: Vec<FieldSpec>,
     pub(crate) has_can_run: bool,
     pub(crate) has_handle: bool,
+    pub(crate) has_url: bool,
     pub(crate) user_type: (TypeId, &'static str),
     inner: Arc<dyn Any + Send + Sync>,
 }
@@ -332,6 +336,7 @@ impl fmt::Debug for ErasedTableAction {
             .field("name", &self.schema.name)
             .field("has_can_run", &self.has_can_run)
             .field("has_handle", &self.has_handle)
+            .field("has_url", &self.has_url)
             .field("user_type", &self.user_type.1)
             .finish()
     }
@@ -344,6 +349,7 @@ impl ErasedTableAction {
             fields: action.fields().to_vec(),
             has_can_run: action.has_can_run(),
             has_handle: action.has_handle(),
+            has_url: action.is_link(),
             user_type: (TypeId::of::<U>(), std::any::type_name::<U>()),
             inner: Arc::new(action),
         }
@@ -355,6 +361,7 @@ impl ErasedTableAction {
             fields: action.fields().to_vec(),
             has_can_run: action.has_can_run(),
             has_handle: action.has_handle(),
+            has_url: false,
             user_type: (TypeId::of::<U>(), std::any::type_name::<U>()),
             inner: Arc::new(action),
         }
@@ -366,6 +373,7 @@ impl ErasedTableAction {
             fields: action.fields().to_vec(),
             has_can_run: action.has_can_run(),
             has_handle: action.has_handle(),
+            has_url: false,
             user_type: (TypeId::of::<U>(), std::any::type_name::<U>()),
             inner: Arc::new(action),
         }
@@ -378,6 +386,7 @@ impl ErasedTableAction {
             fields: self.fields.clone(),
             has_can_run: self.has_can_run,
             has_handle: self.has_handle,
+            has_url: self.has_url,
             user_type: self.user_type,
         }
     }
@@ -429,6 +438,7 @@ impl<M: 'static, U: 'static> ResourceAction<M, U> {
             fields: self.0.fields().to_vec(),
             has_can_run: self.0.has_can_run(),
             has_handle: self.0.has_handle(),
+            has_url: self.0.is_link(),
             user_type: (TypeId::of::<U>(), std::any::type_name::<U>()),
         }
     }

@@ -27,10 +27,31 @@ order: 50
 | `.before_reorder(hook)` | Chạy `|ctx: ActionContext<U>, records: Vec<M>| async move { ... }` trong cùng transaction trước khi ghi cột thứ tự; trả lỗi `422` (`invalid!`) để từ chối cả đợt |
 | `.per_page(u32)` | Số dòng mặc định mỗi trang trong `{10, 25, 50, 100}` (mặc định `25`, kiểm bởi `Panel::check`) |
 | `.empty_state(title, desc)` | Tiêu đề và câu mô tả tuỳ chọn khi bảng không có bản ghi nào khớp |
+| `.empty_action(label, url)` | Nút chính dạng `<a href>` nằm dưới mô tả trạng thái trống khi bảng thật sự trống (đòi `.empty_state(..)`, nhãn 1–60 ký tự, URL tương đối an toàn) |
 | `.action(..)` | Gắn `EditAction` (`can_update`) hoặc `DeleteAction` (`can_delete`) lên từng dòng được phép |
 | `.bulk_action(..)` | Gắn `BulkDeleteAction` (`can_delete` từng dòng) cho các dòng đang chọn |
 | `.export_csv(..)` | Bật nút xuất CSV trên đầu trang và thanh chọn nhiều dòng qua `CsvExport` (`can_export` bắt buộc) |
 | `.import_csv(..)` | Bật nút nhập CSV mở hộp thoại tải tệp mẫu và kiểm lỗi theo dòng qua `CsvImport` (`can_import` bắt buộc) |
+
+## Nút liên kết ở trạng thái trống (`empty_action`) {#empty-action}
+
+Thêm một nút chính dạng liên kết `<a href>` (tải cả trang) dưới mô tả của trạng thái trống bằng `.empty_action(label, url)` trên `Table<M>` (URL cố định) hoặc `.empty_action(label, |parent: &M| -> Option<String>)` trên `RelationManager` (URL tính theo bản ghi cha). Renderer **chỉ hiển thị nút khi bảng thật sự trống** — không có chữ tìm kiếm, không có giá trị lọc và không ở chế độ thùng rác.
+
+Bản cố định trên bảng của resource:
+
+```rust check="Table,TextColumn,empty_state,empty_action"
+Table::<Product>::new()
+    .column(TextColumn::make(Product::name).label("Sản phẩm"))
+    .empty_state("Chưa có sản phẩm", Some("Xem danh mục trước khi tạo sản phẩm mới."))
+    .empty_action("Xem danh mục", "/admin/categories")
+```
+
+Bản tính URL theo bản ghi cha trên quan hệ `Nhãn` của sản phẩm trong Shop (`ProductResource::relations`):
+
+{{snippet:product-tags-empty-action}}
+
+- **Ghi đè và ẩn trên bảng quan hệ:** khi quan hệ khai `.empty_action(label, |parent| ...)`, máy chủ tính URL với bản ghi cha đã nạp khi dựng `Page.relations` ở cả trang sửa và trang xem, đè lên nút cố định nếu bảng của quan hệ cũng khai `Table::empty_action`. Trả `None` hoặc URL sai luật sẽ bỏ nút (kể cả nút cố định của bảng đó) và ghi cảnh báo `warn` một lần khi URL không hợp lệ.
+- **Kiểm tra lúc khởi động (`Panel::check`):** dừng ứng dụng nếu gọi `.empty_action(..)` mà không có `.empty_state(..)`, nhãn rỗng hoặc dài quá `60` ký tự, hoặc URL cố định vi phạm luật URL tương đối an toàn (bắt đầu `/`, ký tự thứ hai không phải `/`, không `\`, khoảng trắng hay ký tự điều khiển, tối đa `2048` ký tự).
 
 ## Kéo thả sắp xếp dòng (`reorderable`, `before_reorder`) {#reorderable}
 

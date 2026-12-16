@@ -59,14 +59,34 @@ HeaderAction::<User>::make("recalculate-stock", "Sync inventory")
     })
 ```
 
+## Link actions (`url` and `new_tab`) {#link-actions}
+
+On a single-record `Action<M, U>` without dialog input (`NoInput`), call `.url(|record: &M| -> Option<String>)` (and optionally `.new_tab()`) instead of `.handle(..)` to render a plain `<a href>` link button (full-page navigation bypassing the SPA router) on edit/view page headers (`Resource::header_actions`) or table rows (`Table::action`).
+
+Page header link action in Shop (`ProductResource::header_actions`):
+
+{{snippet:product-link-action}}
+
+Row link action opening in a new tab in Shop (`OrderResource::table`):
+
+{{snippet:order-row-link-action}}
+
+- **Authorization before URL evaluation:** the server always evaluates `.can_run(user, record)` **first** and calls the `.url(..)` closure only when `can_run` returns `true` (and on rows, only when the record is not in the trash).
+- **Hiding per record:** returning `None` hides the action for that record (`_can.actions[name] = false` with no `_action_urls` entry on rows; omitted from `Page.actions` on edit/view pages).
+- **Safe relative URL rule:** URLs must start with `/` (not `//`), contain no `\`, whitespace, or control characters, and be at most `2048` characters (the same rule as `TextColumn::url` and `TextEntry::url`). Invalid URLs are dropped and logged at most once per action per request.
+- **`new_tab()`:** adds `target="_blank" rel="noopener noreferrer"` and screen-reader text announcing a new tab.
+- **Not runnable via `POST _action`:** `POST {path}/_action/{resource}/{name}` for a link action answers `404` immediately, before reading the request body or checking resource permissions.
+- **Scope:** link actions are available only on `Action<M, U>` (`NoInput`), not on `Action::with_input`, `HeaderAction`, or `BulkCustomAction`.
+
 ## Mandatory `can_run` and boot-time checks {#boot-checks}
 
 `Panel::check()` refuses to boot (`PanelError`) whenever a custom action violates any safety rule:
 
-1. **Mandatory `can_run` and handler:** there is no allow-by-default fallback; omitting `.can_run(...)` or `.handle(...)` / `.handle_batch(...)` fails startup.
-2. **Valid, unique, non-reserved slugs:** names must satisfy slug syntax and cannot collide with `bulk_delete`, `edit`, `delete`, `view`, `restore`, `force_delete`, `bulk_restore`, or `bulk_force_delete`.
-3. **Shared row + edit header actions:** reusing a name across `Table::action` and `Resource::header_actions` is allowed only when both definitions emit identical schemas (extract a helper function as in Shop).
-4. **Type and relation integrity:** the action's `User` type must match `Resource::User`, `min_reason` must be in `1..=500`, and every relationship `Select` field in a dialog must target a model registered in the panel.
+1. **Mandatory `can_run` and handler (or `.url(..)`):** there is no allow-by-default fallback; omitting `.can_run(...)` fails startup, and non-link actions require `.handle(...)` / `.handle_batch(...)`.
+2. **Link action constraints:** `.url(..)` cannot be combined with `.handle(..)`, `.field(..)`, or any `.confirm*(..)` option; `.new_tab()` requires `.url(..)`.
+3. **Valid, unique, non-reserved slugs:** names must satisfy slug syntax and cannot collide with `bulk_delete`, `edit`, `delete`, `view`, `restore`, `force_delete`, `bulk_restore`, or `bulk_force_delete`.
+4. **Shared row + edit header actions:** reusing a name across `Table::action` and `Resource::header_actions` is allowed only when both definitions emit identical schemas (extract a helper function as in Shop).
+5. **Type and relation integrity:** the action's `User` type must match `Resource::User`, `min_reason` must be in `1..=500`, and every relationship `Select` field in a dialog must target a model registered in the panel.
 
 ## What the server checks {#server-checks}
 

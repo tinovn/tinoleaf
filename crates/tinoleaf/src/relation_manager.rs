@@ -25,6 +25,7 @@
 //! `http/relations.rs`.
 
 use std::any::TypeId;
+use std::collections::HashSet;
 use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;
@@ -39,9 +40,10 @@ use crate::form::{Form, FormSpec};
 use crate::http::relations::{self, RelationOp, RelationReply};
 use crate::http::support::not_found;
 use crate::join::{JoinTable, join_table};
+use crate::link_url::checked_optional_url;
 use crate::panel::Panel;
 use crate::resource::{BoxFuture, Resource};
-use crate::schema::{self, Icon, RelationCan, RelationKind, ResourceMeta};
+use crate::schema::{self, EmptyStateAction, Icon, RelationCan, RelationKind, ResourceMeta};
 use crate::search::qualified;
 use crate::table::{Table, TableSpec};
 
@@ -144,6 +146,25 @@ pub(crate) struct RelationCheckInfo {
     pub(crate) foreign_key: Option<&'static str>,
     pub(crate) table: TableSpec,
     pub(crate) form: Option<FormSpec>,
+    pub(crate) hidden_on_edit: bool,
+    pub(crate) empty_action_label: Option<String>,
+}
+
+type ParentUrlFn<M> = Arc<dyn Fn(&M) -> Option<String> + Send + Sync>;
+
+/// Parent-aware empty-state action configured on a relation manager builder.
+struct RelationEmptyAction<M> {
+    label: String,
+    url: ParentUrlFn<M>,
+}
+
+impl<M> Clone for RelationEmptyAction<M> {
+    fn clone(&self) -> Self {
+        Self {
+            label: self.label.clone(),
+            url: Arc::clone(&self.url),
+        }
+    }
 }
 
 /// Type-erased relation manager stored inside [`RelationManager<M, U>`].
@@ -157,6 +178,7 @@ pub(crate) trait ErasedRelationManager<M, U>: Send + Sync {
     fn title(&self) -> &str;
     fn icon(&self) -> Option<Icon>;
     fn allow_on_view(&self) -> bool;
+    fn hidden_on_edit(&self) -> bool;
     fn child_slug(&self) -> &'static str;
     fn child_model(&self) -> (TypeId, &'static str);
     fn child_meta(&self) -> ResourceMeta;
@@ -167,6 +189,7 @@ pub(crate) trait ErasedRelationManager<M, U>: Send + Sync {
     fn table_spec(&self) -> TableSpec;
     fn form_spec(&self) -> Option<FormSpec>;
     fn schema(&self, can: RelationCan) -> schema::RelationManager;
+    fn schema_for_parent(&self, parent: &M, can: RelationCan) -> schema::RelationManager;
     fn check_info(&self) -> RelationCheckInfo;
     /// Runs `op` on the children of `parent` (key `parent_key`), once `_relations` has checked the
     /// parent, the relation's kind and `view_any` of the child.
@@ -225,6 +248,8 @@ impl<M: Model, U: Send + Sync + 'static> RelationManager<M, U> {
             table: None,
             form: None,
             allow_on_view: false,
+            hidden_on_edit: false,
+            empty_action: None,
             markers: PhantomData,
         }
     }
@@ -250,6 +275,8 @@ impl<M: Model, U: Send + Sync + 'static> RelationManager<M, U> {
             icon: None,
             table: None,
             allow_on_view: false,
+            hidden_on_edit: false,
+            empty_action: None,
             markers: PhantomData,
         }
     }
@@ -286,10 +313,20 @@ impl<M, U> RelationManager<M, U> {
         self.0.allow_on_view()
     }
 
+    /// Whether this relation manager is omitted from the parent resource's edit page.
+    #[must_use]
+    pub fn hidden_on_edit(&self) -> bool {
+        self.0.hidden_on_edit()
+    }
+
     /// Builds the schema v1 `RelationManager` object with caller-computed permissions `can`.
     #[must_use]
     pub fn schema(&self, can: RelationCan) -> schema::RelationManager {
         self.0.schema(can)
+    }
+
+    pub(crate) fn schema_for_parent(&self, parent: &M, can: RelationCan) -> schema::RelationManager {
+        self.0.schema_for_parent(parent, can)
     }
 
     pub(crate) fn check_info(&self) -> RelationCheckInfo {
@@ -308,6 +345,8 @@ pub struct HasManyRelation<M: Model, R: Resource> {
     table: Option<TableSpec>,
     form: Option<FormSpec>,
     allow_on_view: bool,
+    hidden_on_edit: bool,
+    empty_action: Option<RelationEmptyAction<M>>,
     markers: PhantomData<fn() -> (M, R)>,
 }
 
@@ -318,6 +357,7 @@ impl<M: Model, R: Resource> fmt::Debug for HasManyRelation<M, R> {
             .field("child", &R::SLUG)
             .field("foreign_key", &self.foreign_key)
             .field("allow_on_view", &self.allow_on_view)
+            .field("hidden_on_edit", &self.hidden_on_edit)
             .finish_non_exhaustive()
     }
 }
@@ -361,16 +401,48 @@ impl<M: Model, R: Resource> HasManyRelation<M, R> {
         self
     }
 
+    /// Hides this relation manager on the parent resource's edit page so it appears only on the
+    /// view page. Requires the parent resource to declare an `infolist` (enforced by `Panel::check`).
+    #[must_use]
+    pub fn hidden_on_edit(mut self) -> Self {
+        self.hidden_on_edit = true;
+        self
+    }
+
+    /// Primary link button shown below the empty-state description of this relation's table,
+    /// with its URL computed from the parent record when building `Page.relations`.
+    ///
+    /// Overrides any static `Table::empty_action(..)` on the relation's table; returning `None`
+    /// or an unsafe URL omits the button. Requires `.empty_state(..)` on the relation's table
+    /// and a 1–60 character label (enforced by `Panel::check`).
+    #[must_use]
+    pub fn empty_action<F>(mut self, label: impl Into<String>, url: F) -> Self
+    where
+        F: Fn(&M) -> Option<String> + Send + Sync + 'static,
+    {
+        self.empty_action = Some(RelationEmptyAction {
+            label: label.into(),
+            url: Arc::new(url),
+        });
+        self
+    }
+
     /// Builds the schema v1 `RelationManager` object with caller-computed permissions `can`.
     #[must_use]
     pub fn schema(&self, can: RelationCan) -> schema::RelationManager {
+        self.schema_with_parent(None, can)
+    }
+
+    fn schema_with_parent(&self, parent: Option<&M>, can: RelationCan) -> schema::RelationManager {
+        let mut table = self.resolved_table().schema;
+        apply_relation_empty_action(&self.name, &mut table, self.empty_action.as_ref(), parent);
         build_schema::<R>(
             &self.name,
             RelationKind::HasMany,
             self.resolved_title(),
             self.resolved_icon(),
             can,
-            self.resolved_table().schema,
+            table,
             self.form.as_ref().map(|form| form.schema.clone()),
         )
     }
@@ -421,6 +493,10 @@ impl<M: Model, R: Resource> ErasedRelationManager<M, R::User> for HasManyRelatio
         self.allow_on_view
     }
 
+    fn hidden_on_edit(&self) -> bool {
+        self.hidden_on_edit
+    }
+
     fn child_slug(&self) -> &'static str {
         R::SLUG
     }
@@ -461,6 +537,10 @@ impl<M: Model, R: Resource> ErasedRelationManager<M, R::User> for HasManyRelatio
         HasManyRelation::schema(self, can)
     }
 
+    fn schema_for_parent(&self, parent: &M, can: RelationCan) -> schema::RelationManager {
+        self.schema_with_parent(Some(parent), can)
+    }
+
     fn check_info(&self) -> RelationCheckInfo {
         RelationCheckInfo {
             name: self.name.clone(),
@@ -471,6 +551,8 @@ impl<M: Model, R: Resource> ErasedRelationManager<M, R::User> for HasManyRelatio
             foreign_key: Some(self.foreign_key),
             table: self.resolved_table(),
             form: self.form.clone(),
+            hidden_on_edit: self.hidden_on_edit,
+            empty_action_label: self.empty_action.as_ref().map(|action| action.label.clone()),
         }
     }
 
@@ -503,6 +585,8 @@ pub struct BelongsToManyRelation<M: Model, R: Resource, J: 'static = ()> {
     icon: Option<Icon>,
     table: Option<TableSpec>,
     allow_on_view: bool,
+    hidden_on_edit: bool,
+    empty_action: Option<RelationEmptyAction<M>>,
     markers: PhantomData<fn() -> (R, J)>,
 }
 
@@ -516,6 +600,8 @@ impl<M: Model, R: Resource, J: 'static> Clone for BelongsToManyRelation<M, R, J>
             icon: self.icon,
             table: self.table.clone(),
             allow_on_view: self.allow_on_view,
+            hidden_on_edit: self.hidden_on_edit,
+            empty_action: self.empty_action.clone(),
             markers: PhantomData,
         }
     }
@@ -528,7 +614,8 @@ impl<M: Model, R: Resource, J: 'static> fmt::Debug for BelongsToManyRelation<M, 
             .field("child", &R::SLUG)
             .field("title_column", &self.title_column)
             .field("allow_on_view", &self.allow_on_view)
-            .finish()
+            .field("hidden_on_edit", &self.hidden_on_edit)
+            .finish_non_exhaustive()
     }
 }
 
@@ -563,16 +650,48 @@ impl<M: Model, R: Resource, J: 'static> BelongsToManyRelation<M, R, J> {
         self
     }
 
+    /// Hides this relation manager on the parent resource's edit page so it appears only on the
+    /// view page. Requires the parent resource to declare an `infolist` (enforced by `Panel::check`).
+    #[must_use]
+    pub fn hidden_on_edit(mut self) -> Self {
+        self.hidden_on_edit = true;
+        self
+    }
+
+    /// Primary link button shown below the empty-state description of this relation's table,
+    /// with its URL computed from the parent record when building `Page.relations`.
+    ///
+    /// Overrides any static `Table::empty_action(..)` on the relation's table; returning `None`
+    /// or an unsafe URL omits the button. Requires `.empty_state(..)` on the relation's table
+    /// and a 1–60 character label (enforced by `Panel::check`).
+    #[must_use]
+    pub fn empty_action<F>(mut self, label: impl Into<String>, url: F) -> Self
+    where
+        F: Fn(&M) -> Option<String> + Send + Sync + 'static,
+    {
+        self.empty_action = Some(RelationEmptyAction {
+            label: label.into(),
+            url: Arc::new(url),
+        });
+        self
+    }
+
     /// Builds the schema v1 `RelationManager` object with caller-computed permissions `can`.
     #[must_use]
     pub fn schema(&self, can: RelationCan) -> schema::RelationManager {
+        self.schema_with_parent(None, can)
+    }
+
+    fn schema_with_parent(&self, parent: Option<&M>, can: RelationCan) -> schema::RelationManager {
+        let mut table = self.resolved_table().schema;
+        apply_relation_empty_action(&self.name, &mut table, self.empty_action.as_ref(), parent);
         build_schema::<R>(
             &self.name,
             RelationKind::BelongsToMany,
             self.resolved_title(),
             self.resolved_icon(),
             can,
-            self.resolved_table().schema,
+            table,
             None,
         )
     }
@@ -628,6 +747,10 @@ impl<M: Model, R: Resource, J: 'static> ErasedRelationManager<M, R::User> for Be
         self.allow_on_view
     }
 
+    fn hidden_on_edit(&self) -> bool {
+        self.hidden_on_edit
+    }
+
     fn child_slug(&self) -> &'static str {
         R::SLUG
     }
@@ -668,6 +791,10 @@ impl<M: Model, R: Resource, J: 'static> ErasedRelationManager<M, R::User> for Be
         BelongsToManyRelation::schema(self, can)
     }
 
+    fn schema_for_parent(&self, parent: &M, can: RelationCan) -> schema::RelationManager {
+        self.schema_with_parent(Some(parent), can)
+    }
+
     fn check_info(&self) -> RelationCheckInfo {
         RelationCheckInfo {
             name: self.name.clone(),
@@ -678,6 +805,8 @@ impl<M: Model, R: Resource, J: 'static> ErasedRelationManager<M, R::User> for Be
             foreign_key: None,
             table: self.resolved_table(),
             form: None,
+            hidden_on_edit: self.hidden_on_edit,
+            empty_action_label: self.empty_action.as_ref().map(|action| action.label.clone()),
         }
     }
 
@@ -698,6 +827,27 @@ impl<M: Model, R: Resource, J: 'static> ErasedRelationManager<M, R::User> for Be
             parent,
             op,
         ))
+    }
+}
+
+fn apply_relation_empty_action<M>(
+    name: &str,
+    table: &mut schema::Table,
+    empty_action: Option<&RelationEmptyAction<M>>,
+    parent: Option<&M>,
+) {
+    let Some(empty_action) = empty_action else {
+        return;
+    };
+    let url = parent.and_then(|parent| {
+        let mut warned = HashSet::new();
+        checked_optional_url((empty_action.url)(parent), "relation_empty_action", name, &mut warned)
+    });
+    if let Some(empty_state) = &mut table.empty_state {
+        empty_state.action = url.map(|url| EmptyStateAction {
+            label: empty_action.label.clone(),
+            url,
+        });
     }
 }
 

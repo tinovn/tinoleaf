@@ -20,6 +20,7 @@ Một `Panel<U>` định nghĩa một khu quản trị hoàn chỉnh gắn tại
 | `.brand("Shop")` | `id` | Tên thương hiệu ở đầu thanh bên, trang đăng nhập và thẻ `<title>` trình duyệt |
 | `.logo_url("/logo.svg")` | Không (lá Tinoleaf) | Đường dẫn ảnh logo riêng (cùng nguồn); thay lá Tinoleaf ở thanh bên, đầu thẻ đăng nhập và khối minh hoạ trang đăng nhập |
 | `.brand_color("#1a40a0")` | Không (xanh Tino) | Màu thương hiệu dạng `#rrggbb` cho nút chính, mục menu đang chọn và chữ thương hiệu, tự tính đạt tương phản WCAG AA trên nền sáng và tối |
+| `.chrome_color("#0f2a6e")` | Không (mặc định của khu) | Màu nền khung dạng `#rrggbb` cho thanh bên, thanh trên và khối minh hoạ trang đăng nhập; độc lập với `brand_color`, toàn bộ token khung tự suy ra đạt tương phản ≥ 4,5:1 ở sáng và tối |
 | `.locale(Locale::Vi)` | `Locale::Vi` | Ngôn ngữ mặc định cho giao diện và thông báo máy chủ (`Locale::Vi` hoặc `Locale::En`) |
 | `.timezone("...")` | `"Asia/Ho_Chi_Minh"` | Múi giờ IANA hiển thị ngày giờ và truyền vào `WidgetContext.timezone` |
 | `.access(fn)` | Bắt buộc | Hàm `fn(&U) -> bool` quyết định ai được phép vào panel (`view_panel`) |
@@ -29,14 +30,17 @@ Một `Panel<U>` định nghĩa một khu quản trị hoàn chỉnh gắn tại
 | `.widget(..)` | — | Thêm `StatsWidget<U>`, `ChartWidget<U>` hoặc `TableWidget<R>` lên trang tổng quan |
 | `.global_search_placeholder("...")` | Mặc định theo ngôn ngữ | Chữ gợi ý hiển thị trong ô tìm kiếm toàn panel (`⌘K`) trên `Topbar` |
 
-## Màu thương hiệu và logo {#mau-thuong-hieu-va-logo}
+## Màu thương hiệu, màu khung và logo {#mau-thuong-hieu-va-logo}
 
-Mỗi panel có thể mang màu thương hiệu và ảnh logo riêng mà không cần chỉnh CSS hay dựng lại gói giao diện:
+Mỗi panel có thể mang màu thương hiệu, màu khung và ảnh logo riêng mà không cần chỉnh CSS hay dựng lại gói giao diện. Panel Bếp & Kho của ứng dụng mẫu Shop kết hợp cả `.brand_color(..)` lẫn `.chrome_color(..)`:
 
-```rust check="Panel,make,brand,brand_color,logo_url,access"
+{{snippet:warehouse-chrome-color}}
+
+```rust check="Panel,make,brand,brand_color,chrome_color,logo_url,access"
 Panel::make("warehouse")
     .brand("Bếp & Kho")
-    .brand_color("#1a40a0")
+    .brand_color("#0f766e")
+    .chrome_color("#134e4a")
     .logo_url("/images/warehouse-logo.svg")
     .access(WarehousePolicy::view_panel)
 ```
@@ -45,6 +49,7 @@ Panel::make("warehouse")
   - Nền nút chính và mục menu đang chọn (`--color-brand-fill`, `--color-nav-cur-bg`) luôn đi với chữ trắng (`--color-on-brand`); nếu màu gốc chưa đạt 4,5:1 với chữ trắng, bộ hiển thị tự làm tối tới khi đạt, còn màu đã đạt thì giữ nguyên; `--color-brand-fill-hover` luôn tối hơn nền nghỉ.
   - Chữ và biểu tượng màu thương hiệu (`--color-brand-ink`) tự chỉnh để đạt ≥ 4,5:1 trên nền sáng (`#ffffff`) và tự làm sáng để đạt ≥ 4,5:1 trên nền tối (`#111815`), tự tính lại khi người dùng chuyển sáng/tối.
   - `--color-brand` giữ đúng màu gốc cho các chi tiết không chứa chữ (chấm trạng thái, thanh tiến độ); `--color-brand-50/100/200` pha loãng từ màu gốc theo nền sáng/tối.
+- **Màu khung (`.chrome_color("#rrggbb")`):** độc lập hoàn toàn với `brand_color` — `brand_color` vẫn tô nút chính và chữ thương hiệu bên trong nội dung, còn `chrome_color` tô nền **thanh bên, thanh trên và khối minh hoạ trang đăng nhập** (gồm cả sắc hình lá khi chưa đặt `logo_url`) cho cả khu khách lẫn khu nhân viên. Không đặt thì khung giữ nguyên token mặc định của khu. Khi đặt, `Panel::check` kiểm tra định dạng `#` kèm 6 chữ số hex, máy chủ phát `panel.brand.chrome_color` trong cả `Boot` (khung HTML) lẫn `Page`, và renderer suy ra toàn bộ token khung (chữ chính/phụ/mờ, nền rê chuột, nền và viền mục đang chọn, ô đếm, đường kẻ, ô tìm kiếm, ảnh đại diện, viên tên panel, nhãn môi trường) qua CSSOM an toàn CSP đạt **≥ 4,5:1** ở cả sáng và tối (làm tối thêm ở chế độ tối).
 - **Logo cùng nguồn (`.logo_url(..)`):** ảnh phải nằm cùng nguồn với ứng dụng (chính sách CSP `img-src 'self' data:`; đường dẫn ngoài nguồn hoặc khác giao thức HTTP/HTTPS sẽ bị bỏ qua). Khi hợp lệ, logo xuất hiện ở thanh bên, đầu trang đăng nhập và **thay cho hình lá 3D** ở khối minh hoạ (`AuthHero`) bên cạnh biểu mẫu đăng nhập (logo đặt giữa vùng minh hoạ với cỡ vừa phải, giữ nguyên tiêu đề và mô tả). Không đặt `logo_url` thì trang đăng nhập giữ nguyên hình lá mặc định.
 
 ## Thông báo kiểm dữ liệu {#thong-bao-kiem-du-lieu}
