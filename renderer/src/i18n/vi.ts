@@ -94,6 +94,7 @@ export const vi = {
   sessionsStatus: "Trạng thái",
   sessionsNoun: "phiên",
   sessionCurrent: "Phiên hiện tại",
+  sessionCurrentTag: "Hiện tại",
   sessionActive: "Đang hoạt động",
   sessionsRevokeOthers: "Đăng xuất các phiên khác",
   sessionsRevokeText: "Mọi thiết bị khác đang đăng nhập, kể cả máy đã chọn Ghi nhớ đăng nhập, sẽ phải đăng nhập lại. Nhập mật khẩu hiện tại để xác nhận.",

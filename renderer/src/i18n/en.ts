@@ -96,6 +96,7 @@ export const en: Text = {
   sessionsStatus: "Status",
   sessionsNoun: "sessions",
   sessionCurrent: "This session",
+  sessionCurrentTag: "Current",
   sessionActive: "Active",
   sessionsRevokeOthers: "Sign out other sessions",
   sessionsRevokeText: "Every other signed-in device, including those that chose Remember me, will have to sign in again. Enter your current password to confirm.",

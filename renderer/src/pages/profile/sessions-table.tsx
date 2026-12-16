@@ -26,7 +26,7 @@ export function SessionsTable({ timezone }: { timezone: string }) {
       cell: (r) => (
         <span className="inline-flex flex-wrap items-center gap-2">
           <span>{r.device}</span>
-          {r.current && <Tag>{t.sessionCurrent}</Tag>}
+          {r.current && <Tag>{t.sessionCurrentTag}</Tag>}
         </span>
       ),
     },
