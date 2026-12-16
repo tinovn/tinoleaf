@@ -6,8 +6,6 @@
 
 mod common;
 
-use std::sync::atomic::{AtomicUsize, Ordering};
-
 use laravel::db::{Builder, Json};
 use laravel::model::{BelongsToMany, create, model, update};
 use laravel::testing::prelude::*;
@@ -136,9 +134,13 @@ fn is_staff(u: &User) -> bool {
     u.role == "staff"
 }
 
-static CITY_CALLBACK_CALLS: AtomicUsize = AtomicUsize::new(0);
-static RECORD_ACTION_CALLBACK_CALLS: AtomicUsize = AtomicUsize::new(0);
-static HEADER_ACTION_CALLBACK_CALLS: AtomicUsize = AtomicUsize::new(0);
+fn assert_callback_allowed(ctx: &OptionsContext<User>) {
+    assert_ne!(
+        ctx.form.get("panic_if_called"),
+        Some(&json!(true)),
+        "options_using callback must never run when access is denied"
+    );
+}
 
 fn city_choices_for_country(country: Option<&str>) -> Vec<Choice> {
     match country {
@@ -280,7 +282,7 @@ impl Resource for V19ItemResource {
                         .label("Thành phố")
                         .searchable()
                         .options_using(|ctx: OptionsContext<User>| async move {
-                            CITY_CALLBACK_CALLS.fetch_add(1, Ordering::SeqCst);
+                            assert_callback_allowed(&ctx);
                             let country = ctx.form.get("country").and_then(Value::as_str);
                             if country == Some("boom") {
                                 return Err(laravel::abort_with(500, "SECRET_SQL_ERROR_12345"));
@@ -530,7 +532,7 @@ fn assign_branch_action() -> Action<V19Item, User, TypedInput<RecordDialogInput>
                 .label("Chi nhánh")
                 .depends_on(["region"])
                 .options_using(|ctx: OptionsContext<User>| async move {
-                    RECORD_ACTION_CALLBACK_CALLS.fetch_add(1, Ordering::SeqCst);
+                    assert_callback_allowed(&ctx);
                     let rec = ctx.record.as_deref().unwrap_or("none");
                     let region = ctx.form.get("region").and_then(Value::as_str);
                     let choices = match region {
@@ -574,7 +576,7 @@ fn header_dept_action() -> HeaderAction<User, TypedInput<HeaderDialogInput>> {
                 .label("Phòng ban")
                 .depends_on(["division"])
                 .options_using(|ctx: OptionsContext<User>| async move {
-                    HEADER_ACTION_CALLBACK_CALLS.fetch_add(1, Ordering::SeqCst);
+                    assert_callback_allowed(&ctx);
                     let rec = ctx.record.as_deref().unwrap_or("none");
                     let div = ctx.form.get("division").and_then(Value::as_str);
                     let choices = match div {
@@ -1465,11 +1467,10 @@ async fn post_options_access_paths_filtering_cap_and_errors(app: Application) {
     // 2k. 401/403/404 access branches — callback MUST NOT run on any denied request!
     app.post("/admin/_options/v19-items/city")
         .header("accept", "application/json")
-        .json(json!({ "form": { "country": "vn" } }))
+        .json(json!({ "form": { "country": "vn", "panic_if_called": true } }))
         .await
         .assert_status(401);
 
-    let city_before = CITY_CALLBACK_CALLS.load(Ordering::SeqCst);
     // Viewer lacks can_create -> 403 (even with missing `form`: 403 beats 422).
     app.post("/admin/_options/v19-items/city")
         .acting_as(&viewer)
@@ -1479,32 +1480,38 @@ async fn post_options_access_paths_filtering_cap_and_errors(app: Application) {
     // Viewer lacks can_update on edit form -> 403.
     app.post("/admin/_options/v19-items/city")
         .acting_as(&viewer)
-        .json(json!({ "record": admin_item.id.to_string(), "form": { "country": "vn" } }))
+        .json(json!({
+            "record": admin_item.id.to_string(),
+            "form": { "country": "vn", "panic_if_called": true }
+        }))
         .await
         .assert_status(403);
     // Staff lacks can_update on their own locked record -> 403.
     app.post("/admin/_options/v19-items/city")
         .acting_as(&staff)
-        .json(json!({ "record": staff_locked.id.to_string(), "form": { "country": "vn" } }))
+        .json(json!({
+            "record": staff_locked.id.to_string(),
+            "form": { "country": "vn", "panic_if_called": true }
+        }))
         .await
         .assert_status(403);
     // Staff requesting admin's record (outside staff's query(user)) -> 404 (cannot read foreign record).
     app.post("/admin/_options/v19-items/city")
         .acting_as(&staff)
-        .json(json!({ "record": admin_item.id.to_string(), "form": { "country": "vn" } }))
+        .json(json!({
+            "record": admin_item.id.to_string(),
+            "form": { "country": "vn", "panic_if_called": true }
+        }))
         .await
         .assert_status(404);
-    assert_eq!(
-        CITY_CALLBACK_CALLS.load(Ordering::SeqCst),
-        city_before,
-        "city callback must never run on 403/404"
-    );
 
-    let rec_act_before = RECORD_ACTION_CALLBACK_CALLS.load(Ordering::SeqCst);
     // Single-record action without `record` -> 404.
     app.post("/admin/_options/v19-items/branch")
         .acting_as(&admin)
-        .json(json!({ "action": "assign-branch", "form": { "region": "south" } }))
+        .json(json!({
+            "action": "assign-branch",
+            "form": { "region": "south", "panic_if_called": true }
+        }))
         .await
         .assert_status(404);
     // Single-record action on trashed record -> 404.
@@ -1513,7 +1520,7 @@ async fn post_options_access_paths_filtering_cap_and_errors(app: Application) {
         .json(json!({
             "action": "assign-branch",
             "record": trashed_item.id.to_string(),
-            "form": { "region": "south" }
+            "form": { "region": "south", "panic_if_called": true }
         }))
         .await
         .assert_status(404);
@@ -1523,7 +1530,7 @@ async fn post_options_access_paths_filtering_cap_and_errors(app: Application) {
         .json(json!({
             "action": "assign-branch",
             "record": admin_item.id.to_string(),
-            "form": { "region": "south" }
+            "form": { "region": "south", "panic_if_called": true }
         }))
         .await
         .assert_status(403);
@@ -1532,7 +1539,7 @@ async fn post_options_access_paths_filtering_cap_and_errors(app: Application) {
         .json(json!({
             "action": "assign-branch",
             "record": staff_locked.id.to_string(),
-            "form": { "region": "south" }
+            "form": { "region": "south", "panic_if_called": true }
         }))
         .await
         .assert_status(403);
@@ -1542,15 +1549,10 @@ async fn post_options_access_paths_filtering_cap_and_errors(app: Application) {
         .json(json!({
             "action": "assign-branch",
             "record": admin_item.id.to_string(),
-            "form": { "region": "south" }
+            "form": { "region": "south", "panic_if_called": true }
         }))
         .await
         .assert_status(404);
-    assert_eq!(
-        RECORD_ACTION_CALLBACK_CALLS.load(Ordering::SeqCst),
-        rec_act_before,
-        "record action callback must never run on 403/404"
-    );
 
     // Staff on their own unlocked record DOES succeed!
     app.post("/admin/_options/v19-items/branch")
@@ -1563,18 +1565,15 @@ async fn post_options_access_paths_filtering_cap_and_errors(app: Application) {
         .await
         .assert_ok();
 
-    let hdr_before = HEADER_ACTION_CALLBACK_CALLS.load(Ordering::SeqCst);
     // Staff lacks can_run on header action -> 403.
     app.post("/admin/_options/v19-items/target_dept")
         .acting_as(&staff)
-        .json(json!({ "action": "header-dept", "form": { "division": "ops" } }))
+        .json(json!({
+            "action": "header-dept",
+            "form": { "division": "ops", "panic_if_called": true }
+        }))
         .await
         .assert_status(403);
-    assert_eq!(
-        HEADER_ACTION_CALLBACK_CALLS.load(Ordering::SeqCst),
-        hdr_before,
-        "header action callback must never run on 403"
-    );
 
     // 2l. 422 invalid OptionsRequest shapes.
     let long_q = "a".repeat(101);
