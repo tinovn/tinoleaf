@@ -260,7 +260,9 @@ func (c *compiledResource[M, U]) storeChild(r *web.Request, p *Panel[U], user *U
 		return web.Fail(err)
 	}
 	input := c.def.Create.newInput()
-	if err := validateChild(nr, input, rel.foreignKey, fk); err != nil {
+	if err := validateInputWithRepeaters(nr, input, rel.form.fields, body, func(req *web.Request, dst any) error {
+		return validateChild(req, dst, rel.foreignKey, fk)
+	}); err != nil {
 		return web.Fail(err)
 	}
 	if body == nil {
@@ -309,7 +311,9 @@ func (c *compiledResource[M, U]) updateChild(r *web.Request, p *Panel[U], user *
 		return web.Fail(err)
 	}
 	input := c.def.Update.newInput()
-	if err := validateChild(nr, input, rel.foreignKey, fk); err != nil {
+	if err := validateInputWithRepeaters(nr, input, rel.form.fields, body, func(req *web.Request, dst any) error {
+		return validateChild(req, dst, rel.foreignKey, fk)
+	}); err != nil {
 		return web.Fail(err)
 	}
 	if body == nil {

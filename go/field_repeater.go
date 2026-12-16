@@ -6,9 +6,13 @@ import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
+
+	"go.laravel.com/db"
+	"go.laravel.com/web"
 
 	"github.com/tinovn/tinoleaf/go/schema"
 )
@@ -295,5 +299,154 @@ func extractRepeaterRawJSON(v reflect.Value) ([]byte, bool) {
 		return b, true
 	default:
 		return nil, false
+	}
+}
+
+type rawRepeaterBinding struct {
+	name      string
+	index     []int
+	rawType   reflect.Type // rawMessageType or jsontextValType
+	sometimes bool
+}
+
+// validateInputWithRepeaters runs validate(r, input) while transparently supporting json.RawMessage
+// and jsontext.Value fields on input structs for Repeater fields (go.laravel.com/web's binder treats
+// []byte slices as []uint8 integer lists otherwise). Struct slices and []map[string]any bind natively.
+func validateInputWithRepeaters(
+	r *web.Request,
+	input any,
+	fields []compiledField,
+	body map[string]jsontext.Value,
+	validate func(*web.Request, any) error,
+) error {
+	if !slices.ContainsFunc(fields, func(f compiledField) bool { return f.repeater != nil }) {
+		return validate(r, input)
+	}
+	iv := reflect.ValueOf(input)
+	if !iv.IsValid() || iv.Kind() != reflect.Pointer || iv.IsNil() || iv.Elem().Kind() != reflect.Struct {
+		return validate(r, input)
+	}
+	elem := iv.Elem()
+	repNames := make(map[string]bool)
+	for _, f := range fields {
+		if f.repeater != nil {
+			repNames[f.name] = true
+		}
+	}
+	var bindings []rawRepeaterBinding
+	for _, sf := range reflect.VisibleFields(elem.Type()) {
+		if !sf.IsExported() {
+			continue
+		}
+		key, _, _ := strings.Cut(sf.Tag.Get("json"), ",")
+		if key == "-" {
+			continue
+		}
+		if key == "" {
+			key = db.ColumnName(sf.Name)
+		}
+		if !repNames[key] {
+			continue
+		}
+		ft := sf.Type
+		isSometimes := false
+		if ft.Kind() == reflect.Struct {
+			if p, okP := ft.FieldByName("Present"); okP && p.Type.Kind() == reflect.Bool {
+				if v, okV := ft.FieldByName("Value"); okV {
+					isSometimes = true
+					ft = v.Type
+				}
+			}
+		}
+		for ft.Kind() == reflect.Pointer {
+			ft = ft.Elem()
+		}
+		if ft == rawMessageType || ft == jsontextValType {
+			bindings = append(bindings, rawRepeaterBinding{
+				name:      key,
+				index:     sf.Index,
+				rawType:   ft,
+				sometimes: isSometimes,
+			})
+		}
+	}
+	if len(bindings) == 0 {
+		return validate(r, input)
+	}
+	if body == nil {
+		var err error
+		body, err = r.JSON[map[string]jsontext.Value]()
+		if err != nil {
+			return err
+		}
+	}
+	saved := make(map[string]jsontext.Value, len(bindings))
+	var cloned map[string]jsontext.Value
+	for _, b := range bindings {
+		raw, ok := body[b.name]
+		if !ok {
+			continue
+		}
+		saved[b.name] = raw.Clone()
+		if cloned == nil {
+			cloned = maps.Clone(body)
+		}
+		trimmed := bytes.TrimSpace(raw)
+		switch {
+		case len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")):
+			cloned[b.name] = jsontext.Value("null")
+		case bytes.Equal(trimmed, []byte("[]")):
+			cloned[b.name] = jsontext.Value("[]")
+		default:
+			cloned[b.name] = jsontext.Value("[0]")
+		}
+	}
+	vr := r
+	if cloned != nil {
+		var err error
+		vr, err = rewriteJSONRequest(r, cloned)
+		if err != nil {
+			return err
+		}
+	}
+	if err := validate(vr, input); err != nil {
+		return err
+	}
+	for _, b := range bindings {
+		raw, ok := saved[b.name]
+		if !ok {
+			continue
+		}
+		fv := elem.FieldByIndex(b.index)
+		if b.sometimes {
+			fv.FieldByName("Present").SetBool(true)
+			fv = fv.FieldByName("Value")
+		}
+		setRawJSONField(fv, b.rawType, raw)
+	}
+	return nil
+}
+
+func setRawJSONField(dst reflect.Value, rawType reflect.Type, raw jsontext.Value) {
+	trimmed := bytes.TrimSpace(raw)
+	isNull := len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null"))
+	if dst.Kind() == reflect.Pointer {
+		if isNull {
+			dst.SetZero()
+			return
+		}
+		ptr := reflect.New(dst.Type().Elem())
+		setRawJSONField(ptr.Elem(), rawType, raw)
+		dst.Set(ptr)
+		return
+	}
+	if isNull {
+		dst.SetZero()
+		return
+	}
+	if rawType == rawMessageType {
+		dst.Set(reflect.ValueOf(stdjson.RawMessage(bytes.Clone(trimmed))))
+	} else {
+		dst.Set(reflect.ValueOf(jsontext.Value(bytes.Clone(trimmed))))
 	}
 }

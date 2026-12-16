@@ -111,6 +111,7 @@ var migrations = []db.Migration{
 	{Name: "0009_create_albums_table", Run: createAlbums},
 	{Name: "0010_create_tinoleaf_two_factor_table", Run: tinoleaf.CreateTwoFactorTable},
 	{Name: "0011_create_v17_items_table", Run: createV17Items},
+	{Name: "0012_create_v18_tables", Run: createV18Tables},
 }
 
 func viewPanel(_ context.Context, u *User) error { return auth.Allow(u.IsAdmin) }

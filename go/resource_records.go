@@ -119,7 +119,9 @@ func (c *compiledResource[M, U]) store(r *web.Request, p *Panel[U], user *U) *we
 		return web.Fail(err)
 	}
 	input := c.def.Create.newInput()
-	if err := nr.ValidateInto(input); err != nil {
+	if err := validateInputWithRepeaters(nr, input, fields, body, func(req *web.Request, dst any) error {
+		return req.ValidateInto(dst)
+	}); err != nil {
 		return web.Fail(err)
 	}
 	if body == nil {
@@ -178,7 +180,9 @@ func (c *compiledResource[M, U]) update(r *web.Request, p *Panel[U], user *U, ra
 		return web.Fail(err)
 	}
 	input := c.def.Update.newInput()
-	if err := nr.ValidateInto(input); err != nil {
+	if err := validateInputWithRepeaters(nr, input, fields, body, func(req *web.Request, dst any) error {
+		return req.ValidateInto(dst)
+	}); err != nil {
 		return web.Fail(err)
 	}
 	if body == nil {
