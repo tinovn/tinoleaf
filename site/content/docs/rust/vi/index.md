@@ -25,8 +25,8 @@ Tinoleaf bổ sung khu quản trị cho ứng dụng [Laravel for Rust](https://
 | `laravel-rust` | `>= 0.3.0, < 0.4` | Kiểm thử trên `0.3.0` |
 | Rust | `>= 1.99` (edition 2024) | Ghim và kiểm thử trên `1.99.1` |
 | SQLite | Hỗ trợ đầy đủ kèm tìm kiếm tiếng Việt không dấu | Chạy trên mọi lượt CI (`crates/tinoleaf` và `examples/shop`) |
-| PostgreSQL | Hỗ trợ đầy đủ kèm tìm kiếm tiếng Việt không dấu (`translate`) | Kiểm thử trên PostgreSQL 18 qua `TINOLEAF_TEST_DATABASE_URL` (`crates/tinoleaf` và `examples/shop`) |
-| MySQL | Hỗ trợ (MySQL / MariaDB) kèm tìm kiếm tiếng Việt không dấu | Kiểm thử trên MySQL 8.4 qua `TINOLEAF_TEST_DATABASE_URL` (`crates/tinoleaf` và `examples/shop`) |
+| PostgreSQL | Hỗ trợ đầy đủ kèm tìm kiếm tiếng Việt không dấu (`translate`) | Chạy trên mọi lượt CI với PostgreSQL 18 (`crates/tinoleaf` và `examples/shop`) |
+| MySQL | Hỗ trợ (MySQL / MariaDB) kèm tìm kiếm tiếng Việt không dấu | Chạy trên mọi lượt CI với MySQL 8.4 (`crates/tinoleaf` và `examples/shop`) |
 | Ngôn ngữ giao diện | Tiếng Việt (`Locale::Vi`), Tiếng Anh (`Locale::En`) | Kiểm thử đầu-cuối cả hai ngôn ngữ |
 | Trình duyệt | Trình duyệt hiện đại hỗ trợ ES2022 modules | Kiểm thử trên Chromium qua Playwright |
 

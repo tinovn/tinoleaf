@@ -11,7 +11,7 @@ Tinoleaf `0.2.0` keeps its contracts explicit and predictable. Every constraint 
 
 - **`laravel-rust` version pin:** `tinoleaf` pins `laravel-rust = ">=0.3.0, <0.4"` because pre-1.0 minor releases can introduce breaking changes (`docs/quyet-dinh.md` §1).
 - **Application selects the DB driver feature:** `tinoleaf` enables only `laravel-rust/database`, so `cargo build -p tinoleaf` does not compile standalone without an application or workspace test enabling a concrete driver such as `database-sqlite`, `database-postgres`, or `database-mysql` (`docs/quyet-dinh.md` §2).
-- **Database CI and search indexing:** accent-insensitive Vietnamese search works across SQLite, PostgreSQL, and MySQL / MariaDB without any boot warning, folding Vietnamese letters and combining marks only (not other diacritic scripts). GitHub Actions CI runs SQLite by default while PostgreSQL 18 and MySQL 8.4 suites run via `TINOLEAF_TEST_DATABASE_URL`. Large tables need an expression index (`pg_trgm` GIN on PostgreSQL) or generated column (MySQL) to avoid full scans (`CHANGELOG.md`, `guides/databases-and-search`).
+- **Database CI and search indexing:** accent-insensitive Vietnamese search works across SQLite, PostgreSQL, and MySQL / MariaDB without any boot warning, folding Vietnamese letters and combining marks only (not other diacritic scripts). GitHub Actions CI runs the suites on SQLite (`ci-rust`, `ci-go`) and again on PostgreSQL 18 and MySQL 8.4 (`ci-db`). Large tables need an expression index (`pg_trgm` GIN on PostgreSQL) or generated column (MySQL) to avoid full scans (`CHANGELOG.md`, `guides/databases-and-search`).
 
 ## Panels, resources, tables, and forms {#panels-and-resources}
 

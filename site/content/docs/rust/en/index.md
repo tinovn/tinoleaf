@@ -25,8 +25,8 @@ Tinoleaf adds an admin panel to a [Laravel for Rust](https://laravel.com/rust) a
 | `laravel-rust` | `>= 0.3.0, < 0.4` | Tested on `0.3.0` |
 | Rust | `>= 1.99` (edition 2024) | Pinned and tested on `1.99.1` |
 | SQLite | Supported with accent-insensitive Vietnamese search | Tested on every CI run (`crates/tinoleaf` and `examples/shop`) |
-| PostgreSQL | Supported with accent-insensitive Vietnamese search (`translate`) | Tested on PostgreSQL 18 via `TINOLEAF_TEST_DATABASE_URL` (`crates/tinoleaf` and `examples/shop`) |
-| MySQL | Supported (MySQL / MariaDB) with accent-insensitive Vietnamese search | Tested on MySQL 8.4 via `TINOLEAF_TEST_DATABASE_URL` (`crates/tinoleaf` and `examples/shop`) |
+| PostgreSQL | Supported with accent-insensitive Vietnamese search (`translate`) | Tested on every CI run on PostgreSQL 18 (`crates/tinoleaf` and `examples/shop`) |
+| MySQL | Supported (MySQL / MariaDB) with accent-insensitive Vietnamese search | Tested on every CI run on MySQL 8.4 (`crates/tinoleaf` and `examples/shop`) |
 | Panel languages | Vietnamese (`Locale::Vi`), English (`Locale::En`) | Both tested end-to-end |
 | Browsers | Evergreen browsers with ES2022 modules | Tested in Chromium Playwright suite |
 

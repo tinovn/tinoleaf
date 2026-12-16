@@ -13,8 +13,8 @@ Version `go/v0.2.0`, same scope as Rust `0.2.0`. The repository is public under 
 | Laravel Go | `go.laravel.com v0.3.0` | v0.3.0 |
 | Go | 1.27 | 1.27.1 |
 | SQLite | yes; accent-insensitive Vietnamese search with `go/sqlitefold` | every CI run (`go/` and `go/examples/shop`) |
-| PostgreSQL | yes; accent-insensitive Vietnamese search (`translate`) | PostgreSQL 18 via `TINOLEAF_TEST_DATABASE_URL` (`go/` and `go/examples/shop`) |
-| MySQL | yes (MySQL / MariaDB); accent-insensitive Vietnamese search | MySQL 8.4 via `TINOLEAF_TEST_DATABASE_URL` (`go/` and `go/examples/shop`) |
+| PostgreSQL | yes; accent-insensitive Vietnamese search (`translate`) | every CI run on PostgreSQL 18 (`ci-db`: `go/` and `go/examples/shop`) |
+| MySQL | yes (MySQL / MariaDB); accent-insensitive Vietnamese search | every CI run on MySQL 8.4 (`ci-db`: `go/` and `go/examples/shop`) |
 | Panel languages | Vietnamese (default), English | both |
 
 ## Install
@@ -87,7 +87,7 @@ Differences from Rust that users can notice: Laravel Go encrypts the `XSRF-TOKEN
 
 ## Development
 
-From `go/` (heavy runs on the Linux test machine; SQLite is the default in CI):
+From `go/` (heavy runs on the Linux test machine; `ci-go` runs SQLite, `ci-db` PostgreSQL 18 and MySQL 8.4):
 
 ```sh
 gofmt -l . && go vet ./... && go test -count=1 ./...

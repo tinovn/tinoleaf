@@ -25,8 +25,8 @@ Tinoleaf cho [Laravel Go](https://go.laravel.com) (`github.com/tinovn/tinoleaf/g
 | Laravel Go | `go.laravel.com v0.3.0` | Kiểm thử trên `v0.3.0` |
 | Go | `1.27` | Kiểm thử trên `1.27.1` (dùng phương thức generic của Go 1.27) |
 | SQLite | Hỗ trợ đầy đủ kèm tìm kiếm tiếng Việt không dấu (`go/sqlitefold` hoặc `replace()`) | Chạy trên mọi lượt CI (`go/` và `go/examples/shop`) |
-| PostgreSQL | Hỗ trợ đầy đủ kèm tìm kiếm tiếng Việt không dấu (`translate`) | Kiểm thử trên PostgreSQL 18 qua `TINOLEAF_TEST_DATABASE_URL` (`go/` và `go/examples/shop`) |
-| MySQL | Hỗ trợ (MySQL / MariaDB) kèm tìm kiếm tiếng Việt không dấu | Kiểm thử trên MySQL 8.4 qua `TINOLEAF_TEST_DATABASE_URL` (`go/` và `go/examples/shop`) |
+| PostgreSQL | Hỗ trợ đầy đủ kèm tìm kiếm tiếng Việt không dấu (`translate`) | Chạy trên mọi lượt CI với PostgreSQL 18 (`go/` và `go/examples/shop`) |
+| MySQL | Hỗ trợ (MySQL / MariaDB) kèm tìm kiếm tiếng Việt không dấu | Chạy trên mọi lượt CI với MySQL 8.4 (`go/` và `go/examples/shop`) |
 | Ngôn ngữ giao diện | Tiếng Việt (`tinoleaf.Vi`), Tiếng Anh (`tinoleaf.En`) | Kiểm thử đầu-cuối cả hai ngôn ngữ |
 | Trình duyệt | Trình duyệt hiện đại hỗ trợ ES2022 modules | Vượt qua nguyên bộ Playwright chung của renderer (`E2E_SHOP=go`) |
 

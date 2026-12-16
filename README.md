@@ -25,8 +25,8 @@ The Laravel Go version (`go/`, module `github.com/tinovn/tinoleaf/go`, tag `go/v
 | `laravel-rust` | `>= 0.3.0, < 0.4` | 0.3.0 |
 | Rust | `>= 1.99`, edition 2024 | 1.99.1 |
 | SQLite | yes, with accent-insensitive Vietnamese search | every CI run (`examples/shop` and crate tests) |
-| PostgreSQL | yes, with accent-insensitive Vietnamese search (`translate`) | PostgreSQL 18 via `TINOLEAF_TEST_DATABASE_URL` (`tinoleaf` and `examples/shop`) |
-| MySQL | yes (MySQL / MariaDB), with accent-insensitive Vietnamese search | MySQL 8.4 via `TINOLEAF_TEST_DATABASE_URL` (`tinoleaf` and `examples/shop`) |
+| PostgreSQL | yes, with accent-insensitive Vietnamese search (`translate`) | every CI run on PostgreSQL 18 (`ci-db`: crate tests and `examples/shop`) |
+| MySQL | yes (MySQL / MariaDB), with accent-insensitive Vietnamese search | every CI run on MySQL 8.4 (`ci-db`: crate tests and `examples/shop`) |
 | Browsers | evergreen browsers with ES2022 modules | Chromium in the renderer end-to-end tests |
 | Panel languages | Vietnamese (default), English | both |
 | Money | VND by default; any ISO 4217 currency stored as an integer in its smallest unit | VND |
@@ -160,7 +160,7 @@ The full request rules are in [`schema/v1/http-contract.md`](schema/v1/http-cont
 
 Requirements: Rust `>= 1.99` (`rust-toolchain.toml` pins `1.99.1`), `laravel-rust` `>= 0.3.0, < 0.4`, Node 26, and `pnpm` 11. Note that `cargo build -p tinoleaf` does not compile by itself because `tinoleaf` leaves the database driver feature to the application; run Cargo checks across `--workspace`.
 
-Rust CI checks (`.github/workflows/ci-rust.yml`, SQLite by default):
+Rust CI checks (`.github/workflows/ci-rust.yml` on SQLite; `.github/workflows/ci-db.yml` runs the crate and Shop tests again on PostgreSQL 18 and MySQL 8.4, each job on its own throwaway servers from `scripts/ci-services.sh`):
 
 ```sh
 cargo fmt --all --check
@@ -200,9 +200,9 @@ pnpm build:embed
 
 The following items are outside `0.2.0`:
 
-- **Databases and search:** sorting and searching across relationship columns; `simple_paginate`; accent folding beyond Vietnamese letters; running PostgreSQL and MySQL automatically in CI alongside SQLite.
+- **Databases and search:** sorting and searching across relationship columns; `simple_paginate`; accent folding beyond Vietnamese letters.
 - **Tables, forms, and widgets:** widget query caching; aggregate columns over relationships and computed columns; settings page.
-- **Platform and 0.3+:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant.
+- **Under consideration, no date:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant. These are ideas, not commitments.
 - **Framework and release:** upgrading to `laravel-rust` 0.4; known-device login cookie or account-unlock command; publishing the Rust crates on crates.io.
 
 ## Tiếng Việt

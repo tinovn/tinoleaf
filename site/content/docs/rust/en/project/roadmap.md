@@ -17,10 +17,11 @@ This page tracks what shipped in `0.2.0` (`v0.2.0` and `go/v0.2.0`) and what rem
 
 ## Planned after 0.2.0 {#planned-after-0-2-0}
 
-- **Databases and search:** sorting and searching across `belongs_to` relationship columns, `simple_paginate`, accent folding beyond Vietnamese letters, and automated PostgreSQL/MySQL CI runs alongside SQLite (`README.md` §Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md` §7, §13).
+- **Databases and search:** sorting and searching across `belongs_to` relationship columns, `simple_paginate`, and accent folding beyond Vietnamese letters (`README.md` §Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md` §7, §13).
 - **Tables, widgets, and pages:** aggregate columns over relationships (counts, sums, latest values), computed columns, server-side widget query caching, and custom/settings pages (`README.md` §Roadmap, `docs/quyet-dinh.md` §10, §12).
 - **Concurrency and sign-in hardening:** reloading records with a row-level lock (`SELECT ... FOR UPDATE`) inside update transactions, capping integer inputs at `2^53 - 1`, and adding a known-device cookie or console unlock command for the `50 / hour` account ceiling (`CHANGELOG.md`, `docs/quyet-dinh.md` §13, §15).
-- **Platform, framework upgrades, and `crates.io`:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant, upgrading to `laravel-rust` `0.4` when published, and publishing `tinoleaf` and `tinoleaf-react` on `crates.io` (`README.md` §Roadmap, `docs/quyet-dinh.md` §1).
+- **Framework upgrades and `crates.io`:** upgrading to `laravel-rust` `0.4` when published, and publishing `tinoleaf` and `tinoleaf-react` on `crates.io` (`README.md` §Roadmap, `docs/quyet-dinh.md` §1).
+- **Under consideration, no date:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant. These are ideas, not commitments (`README.md` §Roadmap).
 
 :::cards
 - project | Project overview | Check current `v0.2.0` and `go/v0.2.0` compatibility.
