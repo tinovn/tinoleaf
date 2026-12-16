@@ -14,6 +14,8 @@ export interface EntryContext {
   resource?: string;
   /** Current record key (e.g. "12"). */
   recordKey?: string;
+  /** `InfolistRecord._urls`: safe relative URLs for `TextEntry` entries with `link`. */
+  urls?: Readonly<Record<string, string>>;
   /** Optional offline URL resolver used by static documentation showcases. */
   resolveFileUrl?: (field: string, index?: number) => string | undefined;
 }

@@ -33,8 +33,8 @@ function renderApp(
     fetch: async (input, init) => handler(new URL(String(input), "http://panel.test"), init),
     cookie: () => "",
   });
-  render(<App boot={boot} router={router} api={api} queryClient={createQueryClient()} />);
-  return { router };
+  const { container } = render(<App boot={boot} router={router} api={api} queryClient={createQueryClient()} />);
+  return { router, container };
 }
 
 describe("view page", () => {
@@ -323,6 +323,93 @@ describe("view page", () => {
       expect(warn).toHaveBeenCalled();
     } finally {
       warn.mockRestore();
+    }
+  });
+
+  it("renders TextEntry download link from _urls bypassing the SPA router and degrades unsafe URLs to text", async () => {
+    const user = userEvent.setup();
+    const pageDoc = fixture<Page>("page.shop-product-view-download");
+    const recDoc = fixture<InfolistRecord>("infolist-record.shop-product-download");
+    const meDoc = fixture("me.admin");
+
+    const { router } = renderApp("/admin/products/1", (url) => {
+      if (url.pathname === "/admin/_me") return new Response(JSON.stringify(meDoc), { status: 200 });
+      if (url.pathname === "/admin/_schema") return new Response(JSON.stringify(pageDoc), { status: 200 });
+      if (url.pathname === "/admin/_infolist/products/1") return new Response(JSON.stringify(recDoc), { status: 200 });
+      return new Response(JSON.stringify({ message: "Not Found" }), { status: 404 });
+    });
+
+    const navigateSpy = vi.spyOn(router, "navigate");
+    let seenDefaultPrevented: boolean | null = null;
+    const stopJsdomNav = (e: MouseEvent) => {
+      seenDefaultPrevented = e.defaultPrevented;
+      e.preventDefault();
+    };
+    window.addEventListener("click", stopJsdomNav);
+
+    try {
+      const downloadLink = await screen.findByRole("link", { name: "banh-kem-dau-20cm.jpg" });
+      expect(downloadLink.getAttribute("href")).toBe("/admin/_files/products/1/image_path");
+      expect(downloadLink.hasAttribute("download")).toBe(true);
+      expect(downloadLink.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+
+      await user.click(downloadLink);
+      expect(seenDefaultPrevented).toBe(false);
+      expect(navigateSpy).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener("click", stopJsdomNav);
+    }
+  });
+
+  it("degrades invalid TextEntry _urls values to plain text", async () => {
+    const pageDoc = fixture<Page>("page.shop-product-view-download");
+    const recDoc = fixture<InfolistRecord>("infolist-record.shop-product-download");
+    recDoc._urls = { original_image: "javascript:alert(1)" };
+    const meDoc = fixture("me.admin");
+
+    renderApp("/admin/products/1", (url) => {
+      if (url.pathname === "/admin/_me") return new Response(JSON.stringify(meDoc), { status: 200 });
+      if (url.pathname === "/admin/_schema") return new Response(JSON.stringify(pageDoc), { status: 200 });
+      if (url.pathname === "/admin/_infolist/products/1") return new Response(JSON.stringify(recDoc), { status: 200 });
+      return new Response(JSON.stringify({ message: "Not Found" }), { status: 404 });
+    });
+
+    expect(await screen.findByText("banh-kem-dau-20cm.jpg")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "banh-kem-dau-20cm.jpg" })).toBeNull();
+  });
+
+  it("renders linked TextColumn in ListPage without going through router.navigate or triggering row navigation", async () => {
+    const user = userEvent.setup();
+    const listDoc = fixture<Page>("page.shop-orders-link-column");
+    const rowsDoc = fixture<Rows>("rows.shop-orders-links");
+    const meDoc = fixture("me.admin");
+
+    const { router, container } = renderApp("/admin/orders", (url) => {
+      if (url.pathname === "/admin/_me") return new Response(JSON.stringify(meDoc), { status: 200 });
+      if (url.pathname === "/admin/_schema") return new Response(JSON.stringify(listDoc), { status: 200 });
+      if (url.pathname === "/admin/_rows/orders") return new Response(JSON.stringify(rowsDoc), { status: 200 });
+      return new Response(JSON.stringify({ message: "Not Found" }), { status: 404 });
+    });
+
+    const navigateSpy = vi.spyOn(router, "navigate");
+    let seenDefaultPrevented: boolean | null = null;
+    const stopJsdomNav = (e: MouseEvent) => {
+      seenDefaultPrevented = e.defaultPrevented;
+      e.preventDefault();
+    };
+    container.addEventListener("click", stopJsdomNav);
+
+    try {
+      const codeLink = await screen.findByRole("link", { name: "10482" });
+      expect(codeLink.getAttribute("href")).toBe("/admin/orders/1");
+      expect(codeLink.hasAttribute("download")).toBe(false);
+      expect(codeLink.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+
+      await user.click(codeLink);
+      expect(seenDefaultPrevented).toBe(false);
+      expect(navigateSpy).not.toHaveBeenCalled();
+    } finally {
+      container.removeEventListener("click", stopJsdomNav);
     }
   });
 });

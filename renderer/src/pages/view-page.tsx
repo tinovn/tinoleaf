@@ -269,6 +269,14 @@ export function ViewPage({ page, infolist, headerActions, renderActions }: ViewP
 
   const hasSplit = infolist.sections.some((s) => !s.aside) && infolist.sections.some((s) => s.aside);
   const hasEntries = infolist.sections.some((s) => s.entries.length > 0);
+
+  const record = useQuery({
+    queryKey: queryKeys.infolist(resource?.slug ?? "", recordKey ?? ""),
+    queryFn: () => api.infolist(resource!.slug, recordKey!),
+    enabled: Boolean(resource && recordKey !== undefined),
+    refetchOnMount: "always",
+  });
+
   const ctx = useMemo<EntryContext>(
     () => ({
       locale,
@@ -277,16 +285,10 @@ export function ViewPage({ page, infolist, headerActions, renderActions }: ViewP
       panelPath: path,
       resource: resource?.slug,
       recordKey,
+      urls: record.data?._urls,
     }),
-    [locale, timezone, t, path, resource?.slug, recordKey],
+    [locale, timezone, t, path, resource?.slug, recordKey, record.data?._urls],
   );
-
-  const record = useQuery({
-    queryKey: queryKeys.infolist(resource?.slug ?? "", recordKey ?? ""),
-    queryFn: () => api.infolist(resource!.slug, recordKey!),
-    enabled: Boolean(resource && recordKey !== undefined),
-    refetchOnMount: "always",
-  });
 
   if (!resource || recordKey === undefined) {
     return <ViewHeader page={page} icon={icon} />;
