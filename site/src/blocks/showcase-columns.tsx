@@ -12,6 +12,8 @@ import { arrayMove, useReorderList } from "../../../renderer/src/reorder/use-reo
 import type { Column, Row } from "../../../renderer/src/schema";
 import categoriesFixture from "../../../schema/v1/fixtures/options.shop-categories.json";
 import reorderablePageFixture from "../../../schema/v1/fixtures/page.shop-categories-reorderable.json";
+import orderLinkPageFixture from "../../../schema/v1/fixtures/page.shop-orders-link-column.json";
+import orderLinkRowsFixture from "../../../schema/v1/fixtures/rows.shop-orders-links.json";
 import rowsFixture from "../../../schema/v1/fixtures/rows.shop-products.json";
 import { useSiteEnv } from "../env";
 import type { DocShowcaseKind } from "../lib/docs-types";
@@ -36,6 +38,11 @@ const ENRICHED_ROWS: Row[] = rowsFixture.data.map((row, idx) => ({
 }));
 
 const REORDERABLE_TABLE_COLUMNS = reorderablePageFixture.table.columns as unknown as Column[];
+const ORDER_LINK_COLUMNS = orderLinkPageFixture.table.columns as unknown as Column[];
+const ORDER_LINK_ROWS: Row[] = (orderLinkRowsFixture.data as unknown as Row[]).map((row) => ({
+  ...row,
+  _urls: row._urls?.code ? { code: `/rust/admin?order=${row._key}` } : undefined,
+}));
 const INITIAL_CATEGORY_ROWS: Row[] = [
   { _key: "1", _can: { update: true, delete: true }, name: "Bánh kem", slug: "banh-kem" },
   { _key: "2", _can: { update: true, delete: true }, name: "Bánh mì", slug: "banh-mi" },
@@ -226,9 +233,59 @@ export function ColumnAndFilterShowcase({ kind }: { kind: DocShowcaseKind }) {
   }, [kind, en]);
 
   const { columns } = useMemo(() => tableColumns(schemaCols, cellCtx), [schemaCols, cellCtx]);
+  const linkedOrderColumns = useMemo(() => {
+    const localized: Column[] = ORDER_LINK_COLUMNS.map((col) => {
+      if (!en) return col;
+      if (col.name === "code") return { ...col, label: "Order code" };
+      if (col.name === "customer.name") return { ...col, label: "Customer" };
+      if (col.name === "status" && col.type === "badge") {
+        return {
+          ...col,
+          label: "Status",
+          options: col.options.map((opt) => ({
+            ...opt,
+            label: opt.value === "new" ? "Pending" : opt.value === "done" ? "Completed" : opt.label,
+          })) as typeof col.options,
+        };
+      }
+      if (col.name === "total") return { ...col, label: "Total" };
+      return col;
+    });
+    return tableColumns(localized, cellCtx).columns;
+  }, [en, cellCtx]);
 
   if (kind === "table-reorderable") {
     return <ReorderableCategoriesShowcase en={en} text={text} />;
+  }
+
+  if (kind === "column-text") {
+    return (
+      <ShowcaseFrame>
+        <div className="space-y-4">
+          <DataTable
+            caption={en ? "Sample products" : "Dữ liệu sản phẩm mẫu"}
+            mode="client"
+            mobile="cards"
+            columns={columns}
+            rows={ENRICHED_ROWS}
+            rowKey={(r) => r._key}
+            pageSizes={[10]}
+            defaultState={{ pageSize: 10 }}
+          />
+          <DataTable
+            title={en ? "TextColumn with link" : "Cột chữ có liên kết"}
+            caption={en ? "Orders with link column" : "Đơn hàng có cột liên kết"}
+            mode="client"
+            mobile="cards"
+            columns={linkedOrderColumns}
+            rows={ORDER_LINK_ROWS}
+            rowKey={(r) => r._key}
+            pageSizes={[10]}
+            defaultState={{ pageSize: 10 }}
+          />
+        </div>
+      </ShowcaseFrame>
+    );
   }
 
   if (kind === "filter-select") {

@@ -9,6 +9,7 @@ import { vi as rendererVi } from "../../../renderer/src/i18n/vi";
 import { CheckboxListField } from "../../../renderer/src/nodes/fields/checkbox-list-field";
 import { DateField } from "../../../renderer/src/nodes/fields/date-field";
 import { DatetimeField } from "../../../renderer/src/nodes/fields/datetime-field";
+import { DependentSelectField } from "../../../renderer/src/nodes/fields/dependent-select-field";
 import type { FieldContext, FieldIds } from "../../../renderer/src/nodes/fields/field-props";
 import { FieldShell } from "../../../renderer/src/nodes/fields/field-shell";
 import { MoneyField } from "../../../renderer/src/nodes/fields/money-field";
@@ -22,12 +23,20 @@ import { TextField } from "../../../renderer/src/nodes/fields/text-field";
 import { TextareaField } from "../../../renderer/src/nodes/fields/textarea-field";
 import { ToggleField } from "../../../renderer/src/nodes/fields/toggle-field";
 import { deepCloneFieldValue } from "../../../renderer/src/form/repeater-utils";
-import type { RepeaterField as RepeaterFieldSchema, RepeaterItem, Scalar } from "../../../renderer/src/schema";
+import type {
+  RepeaterField as RepeaterFieldSchema,
+  RepeaterItem,
+  Scalar,
+  SelectField as SelectFieldSchema,
+} from "../../../renderer/src/schema";
 import categoriesFixture from "../../../schema/v1/fixtures/options.shop-categories.json";
+import dependentOptionsRequestFixture from "../../../schema/v1/fixtures/options-request.shop-show-if-value.json";
+import dependentOptionsPageFixture from "../../../schema/v1/fixtures/page.shop-products-edit-dependent-options.json";
 import optionGroupsPageFixture from "../../../schema/v1/fixtures/page.shop-products-edit-option-groups.json";
 import optionGroupsRecordFixture from "../../../schema/v1/fixtures/record.shop-product-option-groups.json";
 import { useSiteEnv } from "../env";
 import type { DocShowcaseKind } from "../lib/docs-types";
+import { foldVietnamese } from "../lib/vietnamese-fold";
 import { ShowcaseFrame } from "./showcase-frame";
 
 const CATEGORY_OPTIONS = [
@@ -38,6 +47,14 @@ const CATEGORY_OPTIONS = [
 
 const OPTION_GROUPS_FIELD = optionGroupsPageFixture.form.sections[1]!.fields[0] as unknown as RepeaterFieldSchema;
 const INITIAL_OPTION_GROUPS = optionGroupsRecordFixture.data.option_groups as unknown as RepeaterItem[];
+const DEPENDENT_REPEATER = dependentOptionsPageFixture.form.sections[1]!.fields[0] as unknown as RepeaterFieldSchema;
+const SHOW_IF_GROUP_FIELD = DEPENDENT_REPEATER.fields.find(
+  (f): f is SelectFieldSchema => f.type === "select" && f.name === "show_if_group",
+)!;
+const SHOW_IF_VALUE_FIELD = DEPENDENT_REPEATER.fields.find(
+  (f): f is SelectFieldSchema => f.type === "select" && f.name === "show_if_value",
+)!;
+const DEPENDENT_GROUPS_DATA = dependentOptionsRequestFixture.form.option_groups;
 
 function makeIds(prefix: string, suffix: string): FieldIds {
   return { control: `${prefix}-${suffix}-c`, hint: `${prefix}-${suffix}-h`, error: `${prefix}-${suffix}-e` };
@@ -64,6 +81,8 @@ export function FieldAndLayoutShowcase({ kind }: { kind: DocShowcaseKind }) {
   const [statusVal, setStatusVal] = useState<Scalar>("paid");
   const [catVal, setCatVal] = useState<string | null>("3");
   const [catQuery, setCatQuery] = useState("");
+  const [depGroupVal, setDepGroupVal] = useState<Scalar>(dependentOptionsRequestFixture.item.show_if_group);
+  const [depValueVal, setDepValueVal] = useState<Scalar>("20cm");
   const [toggleVal, setToggleVal] = useState<Scalar>(true);
   const [stockVal, setStockVal] = useState<Scalar>(32);
   const [weightVal, setWeightVal] = useState<Scalar>(1.5);
@@ -144,8 +163,63 @@ export function FieldAndLayoutShowcase({ kind }: { kind: DocShowcaseKind }) {
     const filteredCats = CATEGORY_OPTIONS.filter((o) => !catQuery.trim() || o.label.toLowerCase().includes(catQuery.trim().toLowerCase()));
     const relField = { type: "select" as const, name: "category_id", label: en ? "Category (belongs_to)" : "Danh mục (quan hệ belongs_to)", searchable: true, hint: en ? "Loaded from _options/products/category_id" : "Tải từ _options/products/category_id" };
     const relIds = makeIds(prefix, "cat");
+    const depCtx: FieldContext = {
+      ...ctx,
+      scopeValues: { show_if_group: depGroupVal, show_if_value: depValueVal },
+      formValues: {
+        ...dependentOptionsRequestFixture.form,
+        show_if_group: depGroupVal,
+        show_if_value: depValueVal,
+      },
+      resolveServerOptions: (fieldPath, req) => {
+        const q = foldVietnamese((req.q ?? "").trim());
+        if (fieldPath === "show_if_group") {
+          const choices = DEPENDENT_GROUPS_DATA.slice(0, 2).map((group) => ({
+            value: group.code ?? group.name,
+            label: group.name,
+          }));
+          return q ? choices.filter((c) => foldVietnamese(c.label).includes(q)) : choices;
+        }
+        const selectedGroup = req.form.show_if_group;
+        const found = DEPENDENT_GROUPS_DATA.find((group) => (group.code ?? group.name) === selectedGroup);
+        const choices = (found?.values ?? []).map((entry) => ({
+          value: ("code" in entry && typeof entry.code === "string" ? entry.code : entry.label),
+          label: entry.label,
+        }));
+        return q ? choices.filter((c) => foldVietnamese(c.label).includes(q)) : choices;
+      },
+    };
+    const depGroupField: SelectFieldSchema = en
+      ? {
+          ...SHOW_IF_GROUP_FIELD,
+          label: "Show when group (options_from_server)",
+          hint: "Lists preceding option groups computed on the server.",
+          placeholder: "Always visible",
+        }
+      : SHOW_IF_GROUP_FIELD;
+    const depValueField: SelectFieldSchema = en
+      ? {
+          ...SHOW_IF_VALUE_FIELD,
+          label: "Show when value (depends_on)",
+          placeholder: "Choose a value from the group above",
+        }
+      : SHOW_IF_VALUE_FIELD;
     return (
-      <ShowcaseFrame valuePreview={{ status: statusVal, category_id: catVal }}>
+      <ShowcaseFrame
+        valuePreview={{
+          status: statusVal,
+          category_id: catVal,
+          show_if_group: depGroupVal,
+          show_if_value: depValueVal,
+        }}
+        onReset={() => {
+          setStatusVal("paid");
+          setCatVal("3");
+          setCatQuery("");
+          setDepGroupVal(dependentOptionsRequestFixture.item.show_if_group);
+          setDepValueVal("20cm");
+        }}
+      >
         <Card>
           <FormGrid>
             <SelectField
@@ -178,6 +252,29 @@ export function FieldAndLayoutShowcase({ kind }: { kind: DocShowcaseKind }) {
               />
             </FieldShell>
           </FormGrid>
+          <div className="mt-5 border-t border-line pt-5">
+            <FormGrid>
+              <DependentSelectField
+                field={depGroupField}
+                value={depGroupVal}
+                onChange={(next) => {
+                  setDepGroupVal(next);
+                  if (next !== depGroupVal) setDepValueVal(null);
+                }}
+                onBlur={noop}
+                ids={makeIds(prefix, "dep-group")}
+                ctx={depCtx}
+              />
+              <DependentSelectField
+                field={depValueField}
+                value={depValueVal}
+                onChange={setDepValueVal}
+                onBlur={noop}
+                ids={makeIds(prefix, "dep-value")}
+                ctx={depCtx}
+              />
+            </FormGrid>
+          </div>
         </Card>
       </ShowcaseFrame>
     );
