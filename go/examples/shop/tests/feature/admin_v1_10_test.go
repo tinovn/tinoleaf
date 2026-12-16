@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -192,7 +193,7 @@ func TestShopV110SubpathAdminPathPrefix(t *testing.T) {
 	if err := model.Create(c.Context(), &cust); err != nil {
 		t.Fatal(err)
 	}
-	ord := models.Order{Code: "99001", CustomerID: &cust.ID, ItemsCount: 1, Total: 350_000, Status: models.OrderStatusNew}
+	ord := models.Order{Code: "99001", CustomerID: &cust.ID, ItemsCount: 1, Total: 350_000, Status: models.OrderStatusNew, PlacedAt: time.Now()}
 	if err := model.Create(c.Context(), &ord); err != nil {
 		t.Fatal(err)
 	}
