@@ -48,22 +48,31 @@ func PreparingOrders() *tinoleaf.Resource[models.Order, models.User] {
 		Icon:        schema.IconClipboard,
 		Label:       "đơn cần chuẩn bị",
 		PluralLabel: "Đơn cần chuẩn bị",
+		// docs:start order-note-limit
 		Table: func(o *models.Order) *tinoleaf.Table {
 			return tinoleaf.NewTable().
 				Column(tinoleaf.NewTextColumn(&o.Code).Label("Đơn").Mono().Searchable()).
 				Column(tinoleaf.NewNumberColumn(&o.ItemsCount).Label("Số món").Suffix("món")).
+				Column(tinoleaf.NewTextColumn(&o.Note).Label("Ghi chú").Limit(40)).
 				Column(resources.StatusBadge(o)).
 				Column(tinoleaf.NewDateColumn(&o.PlacedAt).Label("Lúc đặt").Sortable()).
 				DefaultSort(&o.PlacedAt, tinoleaf.Asc).
 				ViewAction()
 		},
+		// docs:end
 		Infolist: func(o *models.Order) *tinoleaf.Infolist {
 			return tinoleaf.NewInfolist().Section(
 				tinoleaf.NewInfolistSection("Đơn cần chuẩn bị").
 					Columns(2).
 					Entry(tinoleaf.NewTextEntry(&o.Code).Label("Mã đơn").Mono().Copyable()).
 					Entry(tinoleaf.NewNumberEntry(&o.ItemsCount).Label("Số món").Suffix("món")).
-					Entry(tinoleaf.NewDateEntry(&o.PlacedAt).Label("Đặt lúc")),
+					Entry(tinoleaf.NewDateEntry(&o.PlacedAt).Label("Đặt lúc")).
+					Entry(
+						tinoleaf.NewTextEntry(&o.Note).
+							Label("Ghi chú").
+							Placeholder("Không có").
+							ColumnSpanFull(),
+					),
 			)
 		},
 		Query: func(context.Context, *models.User) *model.Builder[models.Order] {
@@ -89,14 +98,23 @@ func Stock() *tinoleaf.Resource[models.Product, models.User] {
 		Icon:        schema.IconCube,
 		Label:       "tồn kho",
 		PluralLabel: "Tồn kho",
+		// docs:start stock-filter-default
 		Table: func(p *models.Product) *tinoleaf.Table {
 			return tinoleaf.NewTable().
 				Column(tinoleaf.NewTextColumn(&p.Name).Label("Sản phẩm").Searchable().Sortable()).
 				Column(tinoleaf.NewTextColumn(&p.SKU).Label("SKU").Mono().HideBelow(schema.BreakpointMd)).
 				Column(tinoleaf.NewNumberColumn(&p.Stock).Label("Tồn kho").Suffix("cái").Sortable()).
+				Filter(
+					tinoleaf.NewTernaryFilter(&p.IsVisible).
+						Label("Trên cửa hàng").
+						TrueLabel("Đang hiện").
+						FalseLabel("Đang ẩn").
+						Default(true),
+				).
 				DefaultSort(&p.Stock, tinoleaf.Asc).
 				EditAction()
 		},
+		// docs:end
 		Form: func(p *models.Product) *tinoleaf.Form {
 			return tinoleaf.NewForm().
 				Field(tinoleaf.NewNumberInput(&p.Stock).Label("Tồn kho").Min(0).Suffix("cái").Required())
