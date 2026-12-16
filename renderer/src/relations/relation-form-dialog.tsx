@@ -289,7 +289,7 @@ function RelationFormDialogBody({
           control instanceof HTMLTextAreaElement ||
           control instanceof HTMLButtonElement
         ) {
-          control.focus();
+          if (!control.disabled) control.focus();
         } else {
           const focusable = control.querySelector<HTMLElement>(
             'input:not([disabled]), button:not([disabled]), [tabindex="0"]',
@@ -378,6 +378,7 @@ function RelationFormDialogBody({
           onChange={(next) => state.setValue(item.name, next)}
           onBlur={() => state.blur(item.name)}
           error={state.errorOf(item.name)}
+          disabled={state.isDisabled(item.name)}
           ids={idsOf(item.name)}
           ctx={ctx}
         />

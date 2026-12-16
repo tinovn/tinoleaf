@@ -87,6 +87,10 @@ const samples: { [K in FnKey]: Args<K>[] } = {
   imageEntryOpen: [["Ảnh sản phẩm"]],
   imageEntryOpenIndex: [["Ảnh sản phẩm", 1, 3]],
   imageEntryCounter: [[1, 3]],
+  jsonInvalid: [
+    [1, 7],
+    [3, 12],
+  ],
 };
 
 const call = (fn: unknown, args: readonly unknown[]) => (fn as (...a: readonly unknown[]) => unknown)(...args);

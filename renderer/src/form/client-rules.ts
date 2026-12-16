@@ -10,8 +10,14 @@ export const isBlank = (value: FieldValue | undefined): boolean =>
   (typeof value === "string" && value.trim() === "") ||
   (Array.isArray(value) && value.length === 0);
 
-export function checkField(field: Field, value: FieldValue | undefined, t: Text, locale: Locale): string | undefined {
-  if (field.disabled) return undefined;
+export function checkField(
+  field: Field,
+  value: FieldValue | undefined,
+  t: Text,
+  locale: Locale,
+  disabled = Boolean(field.disabled),
+): string | undefined {
+  if (disabled) return undefined;
   // A switch always has a value (on or off), so `required` never blocks it.
   if (isBlank(value)) return field.required && field.type !== "toggle" ? t.ruleRequired : undefined;
 

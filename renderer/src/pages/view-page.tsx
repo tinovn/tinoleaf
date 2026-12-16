@@ -87,18 +87,21 @@ function InfolistSectionCard({
           {entries.map((entry, j) => {
             const known = isKnownEntry(entry);
             const key = known ? entry.name : `unknown-${j}`;
+            const stacked = known && entry.type === "json";
             return (
               <div
                 key={key}
                 className={cx(
-                  "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 py-3 text-sm max-sm:px-4",
+                  stacked
+                    ? "flex flex-col gap-1.5 px-5 py-3 text-sm max-sm:px-4"
+                    : "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 py-3 text-sm max-sm:px-4",
                   (hasHeader || j > 0) && "border-t border-line",
                 )}
               >
                 {known ? (
                   <>
                     <dt className="text-ink-3">{entry.label}</dt>
-                    <dd className="min-w-0 text-right font-semibold text-ink">
+                    <dd className={cx("min-w-0 font-semibold text-ink", stacked ? "w-full" : "text-right")}>
                       <EntryNode entry={entry} value={data[entry.name]} ctx={ctx} />
                     </dd>
                   </>

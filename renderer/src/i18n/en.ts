@@ -315,4 +315,7 @@ export const en: Text = {
   imageEntryPrevious: "Previous image",
   imageEntryNext: "Next image",
   imageEntryCounter: (index, total) => `Image ${index} of ${total}`,
+  // JSON field
+  jsonInvalid: (line, column) => `Invalid JSON at line ${line}, column ${column}.`,
+  jsonFormat: "Format JSON",
 };
