@@ -2,11 +2,11 @@
 title: TextEntry
 navTitle: TextEntry
 groupTitle: Infolist entries
-description: Read-only text entry in Go supporting monospace typography, copy button, muted empty placeholder, belongs_to relationship titles, and full-row span.
+description: Read-only text entry in Go supporting monospace typography, copy button, muted empty placeholder, URL/Download links, belongs_to relationship titles, and full-row span.
 order: 55.1
 ---
 
-`tinoleaf.NewTextEntry` displays any model struct field as escaped plain text, with optional `.Mono()` styling, a `.Copyable()` button, a muted `.Placeholder(..)` for empty or `null` values, and Go 1.27 generic `.Relationship(..)` title resolution through the target resource's scope.
+`tinoleaf.NewTextEntry` displays any model struct field as escaped plain text, with optional `.Mono()` styling, a `.Copyable()` button, a muted `.Placeholder(..)` for empty or `null` values, `.URL(..)` / `.Download()` links, and Go 1.27 generic `.Relationship(..)` title resolution through the target resource's scope.
 
 :::showcase entry-text
 
@@ -78,6 +78,15 @@ Resolve a foreign key to the target model's title field using a Go 1.27 generic 
 ```go check="NewTextEntry,Relationship"
 tinoleaf.NewTextEntry(&o.CustomerID).Relationship(func(c *models.Customer) *string { return &c.Name })
 ```
+
+### `URL` and `Download` {#url-download}
+
+Links the entry to a safe relative URL via `.URL(func(*M) string)` (return `""` when the record has no link); chain `.Download()` to emit `link: "download"` (rendered as a plain `<a href download>` bypassing the SPA router, ideal for the panel's existing `_files` endpoint). The server emits resolved URLs in `InfolistRecord._urls`.
+
+{{go-snippet:product-download-entry}}
+
+- **URL rule:** starts with `/`, second character not `/`, no `\`, no whitespace or control characters, at most `2048` characters. Unsafe URLs are dropped from `_urls` with a single `warn` log and re-checked by the renderer.
+- **Boot checks:** calling `.Download()` without `.URL(..)` or using a mismatched model type `*M` stops startup.
 
 ### `ColumnSpanFull` {#column-span-full}
 

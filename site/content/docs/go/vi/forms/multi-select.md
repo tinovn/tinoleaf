@@ -2,11 +2,11 @@
 title: MultiSelect
 navTitle: MultiSelect
 groupTitle: Trường nhập
-description: Ô chọn nhiều giá trị từ danh sách tĩnh hoặc từ bản ghi của resource khác trong Go, hiển thị thẻ đã chọn kèm nút gỡ và tìm kiếm không cần dấu.
+description: Ô chọn nhiều giá trị từ danh sách tĩnh, bản ghi của resource khác, hoặc lựa chọn động tính trên máy chủ (OptionsUsing / DependsOn) trong Go.
 order: 40.81
 ---
 
-`tinoleaf.NewMultiSelect` cho phép chọn nhiều giá trị dạng mảng chuỗi `[]string` (lưu trên cột JSON `db.JSON[[]string]`), lựa chọn là danh sách tĩnh hoặc bản ghi của một resource khác. Bộ hiển thị vẽ danh sách nổi nhiều lựa chọn với các thẻ đã chọn có nút gỡ nhanh và phím `Backspace`.
+`tinoleaf.NewMultiSelect` cho phép chọn nhiều giá trị dạng mảng chuỗi `[]string` (lưu trên cột JSON `db.JSON[[]string]`), lựa chọn là danh sách tĩnh, bản ghi của một resource khác, hoặc danh sách tính động trên máy chủ bằng `.OptionsUsing(..)` và `.DependsOn(..)`. Bộ hiển thị vẽ danh sách nổi nhiều lựa chọn với các thẻ đã chọn có nút gỡ nhanh và phím `Backspace`.
 
 :::showcase field-multi-select
 
@@ -64,7 +64,7 @@ tinoleaf.NewMultiSelectRelation("tag_ids", "tags", func(t *models.Tag) *string {
 
 ### `Option` và `Options` {#options}
 
-Thêm từng lựa chọn tĩnh `(value, label)` hoặc truyền cả lát `schema.Choice`. Bước khởi động bắt buộc mỗi `MultiSelect` phải có lựa chọn tĩnh hoặc quan hệ.
+Thêm từng lựa chọn tĩnh `(value, label)` hoặc truyền cả lát `schema.Choice`. Bước khởi động bắt buộc mỗi `MultiSelect` phải có lựa chọn tĩnh, quan hệ, hoặc `OptionsUsing`.
 
 ```go check="NewMultiSelect,Option,Options"
 tinoleaf.NewMultiSelect(&p.Allergens).
@@ -74,6 +74,27 @@ tinoleaf.NewMultiSelect(&p.Allergens).
 tinoleaf.NewMultiSelect(&p.Allergens).
 	Options(schema.Choice{Value: "milk", Label: "Sữa"}, schema.Choice{Value: "egg", Label: "Trứng"})
 ```
+
+### `OptionsUsing` và `DependsOn` {#options-using}
+
+Tính danh sách lựa chọn động trên máy chủ cho `MultiSelect` (cả `NewMultiSelect` lẫn `NewInputMultiSelect`) qua `POST {path}/_options/{resource}/{field_path}`:
+
+```go check="NewMultiSelect,OptionsUsing,OptionsContext,Choice,DependsOn,Searchable"
+tinoleaf.NewMultiSelect(&p.RelatedCodes).
+	Label("Mã liên quan").
+	Searchable().
+	OptionsUsing(func(ctx context.Context, oc *tinoleaf.OptionsContext[models.User]) ([]schema.Choice, error) {
+		return []schema.Choice{
+			{Value: "c_1", Label: "Nhóm cơ bản"},
+			{Value: "c_2", Label: "Nhóm mở rộng"},
+		}, nil
+	}).
+	DependsOn("state")
+```
+
+- **Ngữ cảnh `tinoleaf.OptionsContext[U]`:** chứa `User`, `Locale`, `Record` (chỉ có sau khi qua `CanUpdate` hoặc `CanRun` trên action bản ghi), `Form`, `Item`, `ItemIndex` và `Q`. Máy chủ lọc tiếp theo `Q` không phân biệt hoa thường/dấu tiếng Việt trên `Label`, giới hạn tối đa `200` lựa chọn, và ẩn chi tiết lỗi callback sau mã `500` có ghi log.
+- **Nơi dùng được & kiểm khởi động:** hỗ trợ trên biểu mẫu chính, trong phần tử Repeater (2 tầng) và hộp thoại action; không hỗ trợ trong biểu mẫu `RelationManager`. Không được kết hợp với `Relationship`, `NewMultiSelectRelation` hoặc `Option`/`Options` tĩnh; `DependsOn` chỉ trỏ trường anh em cùng phạm vi (tối đa 10, không trùng, không tự trỏ).
+- **Kiểm lại khi lưu:** khi lưu bản ghi hoặc chạy action, mọi phần tử gửi lên của trường `MultiSelect` đang hiện và không bị khoá đều phải nằm trong danh sách trả về từ callback (`Q` rỗng); chỉ cần một phần tử ngoài danh sách sẽ trả `422` tại đường dẫn của ô. Mảng rỗng để luật `Required` / `MinItems` quyết định.
 
 ### `Searchable` {#searchable}
 

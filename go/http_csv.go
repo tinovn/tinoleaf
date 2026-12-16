@@ -298,7 +298,7 @@ func (c *compiledResource[M, U]) importCSV(r *web.Request, p *Panel[U], user *U)
 		return web.JSON(failedRows.body).WithStatus(http.StatusUnprocessableEntity)
 	}
 	if err != nil {
-		return web.Fail(err)
+		return failOrOptionsError(err)
 	}
 	return web.JSON(schema.CSVImportResult{
 		Imported:     imported,
@@ -335,6 +335,12 @@ func (c *compiledResource[M, U]) importRow(ctx context.Context, r *web.Request, 
 		return nil, err
 	}
 	if err := p.checkFieldRelations(ctx, user, c.m.form.fields, body); err != nil {
+		if invalid, ok := errors.AsType[*web.InputError](err); ok {
+			return invalid, nil
+		}
+		return nil, err
+	}
+	if err := p.checkFieldOptions(ctx, user, c.m.slug, c.m.form.fields, "", body, nil, false, preparedFields{}, ""); err != nil {
 		if invalid, ok := errors.AsType[*web.InputError](err); ok {
 			return invalid, nil
 		}

@@ -6,9 +6,9 @@ It emits exactly the same schema v1 and HTTP contract as the Rust version (`crat
 
 ## Status
 
-Version `go/v0.2.2`, same scope as Rust `0.2.2`. The repository is public under the MIT license.
+Version `go/v0.2.3`, same scope as Rust `0.2.3`. The repository is public under the MIT license.
 
-| | Supported in go/v0.2.2 | Tested |
+| | Supported in go/v0.2.3 | Tested |
 |---|---|---|
 | Laravel Go | `go.laravel.com v0.3.0` | v0.3.0 |
 | Go | 1.27 | 1.27.1 |
@@ -22,7 +22,7 @@ Version `go/v0.2.2`, same scope as Rust `0.2.2`. The repository is public under 
 Install the module from the public GitHub repository:
 
 ```sh
-go get github.com/tinovn/tinoleaf/go@go/v0.2.2
+go get github.com/tinovn/tinoleaf/go@go/v0.2.3
 ```
 
 Register the package in `bootstrap/app.go`. Import `sqlitefold` only when the app uses SQLite (it registers the `tinoleaf_fold` SQL function; without it, SQLite search falls back to nested `replace()` calls; PostgreSQL and MySQL do not need it):

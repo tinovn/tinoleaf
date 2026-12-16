@@ -110,10 +110,11 @@ func (c *compiledResource[M, U]) store(r *web.Request, p *Panel[U], user *U) *we
 	if c.m.form != nil {
 		fields = c.m.form.fields
 	}
-	nr, body, err := prepareWrite[M](r, p.locale, fields, nil)
+	prep, err := prepareWrite[M](r, p.locale, fields, nil)
 	if err != nil {
 		return web.Fail(err)
 	}
+	nr, body := prep.req, prep.body
 	files, err := c.prepareFiles(nr, p, user, nil)
 	if err != nil {
 		return web.Fail(err)
@@ -132,6 +133,9 @@ func (c *compiledResource[M, U]) store(r *web.Request, p *Panel[U], user *U) *we
 	}
 	if err := p.checkFieldRelations(nr, user, fields, body); err != nil {
 		return web.Fail(err)
+	}
+	if err := p.checkFieldOptions(nr, user, c.m.slug, fields, "", body, nil, false, prep.fields, ""); err != nil {
+		return failOrOptionsError(err)
 	}
 	if err := files.copy(r); err != nil {
 		files.finish(r, false)
@@ -171,10 +175,11 @@ func (c *compiledResource[M, U]) update(r *web.Request, p *Panel[U], user *U, ra
 	if c.m.form != nil {
 		fields = c.m.form.fields
 	}
-	nr, body, err := prepareWrite(r, p.locale, fields, record)
+	prep, err := prepareWrite(r, p.locale, fields, record)
 	if err != nil {
 		return web.Fail(err)
 	}
+	nr, body := prep.req, prep.body
 	files, err := c.prepareFiles(nr, p, user, record)
 	if err != nil {
 		return web.Fail(err)
@@ -193,6 +198,16 @@ func (c *compiledResource[M, U]) update(r *web.Request, p *Panel[U], user *U, ra
 	}
 	if err := p.checkFieldRelations(nr, user, fields, body); err != nil {
 		return web.Fail(err)
+	}
+	if fieldsHaveOptionsUsing(fields) {
+		heldState, err := c.heldFormStateWithJoins(nr, record, fields, prep.heldState, body)
+		if err != nil {
+			return web.Fail(err)
+		}
+		recordKey := keyText(reflect.ValueOf(record).Elem().FieldByIndex(c.m.model.Key.Index))
+		if err := p.checkFieldOptions(nr, user, c.m.slug, fields, recordKey, body, heldState, true, prep.fields, ""); err != nil {
+			return failOrOptionsError(err)
+		}
 	}
 	if err := files.copy(r); err != nil {
 		files.finish(r, false)
@@ -372,44 +387,93 @@ func (c *compiledResource[M, U]) inScope(ctx context.Context, user *U, record *M
 	return key, nil
 }
 
+// preparedFields tracks exact unprefixed field paths skipped as hidden or locked during write preparation,
+// plus top-level fields hidden by visible_when (which appear as null in merged form state).
+type preparedFields struct {
+	skipped map[string]bool
+	hidden  map[string]bool
+}
+
+// writePrep is the result of prepareWrite.
+type writePrep struct {
+	req       *web.Request
+	body      map[string]jsontext.Value
+	heldState map[string]jsontext.Value
+	fields    preparedFields
+}
+
+func heldFormState[M any](held *M, fields []compiledField) map[string]jsontext.Value {
+	heldState := make(map[string]jsontext.Value, len(fields))
+	v := reflect.ValueOf(held).Elem()
+	for _, f := range fields {
+		if f.joinIndex != nil {
+			continue
+		}
+		heldState[f.name] = heldFieldStateValue(v, f)
+	}
+	return heldState
+}
+
+func (c *compiledResource[M, U]) heldFormStateWithJoins(
+	ctx context.Context,
+	held *M,
+	fields []compiledField,
+	existing map[string]jsontext.Value,
+	body map[string]jsontext.Value,
+) (map[string]jsontext.Value, error) {
+	state := existing
+	if state == nil {
+		state = heldFormState(held, fields)
+	}
+	for _, f := range fields {
+		if f.joinIndex == nil {
+			continue
+		}
+		if _, inBody := body[f.name]; inBody {
+			continue
+		}
+		keys, err := c.joinedKeys(ctx, held, f)
+		if err != nil {
+			return nil, err
+		}
+		if b, err := json.Marshal(keys); err == nil {
+			state[f.name] = jsontext.Value(b)
+		}
+	}
+	return state, nil
+}
+
 // prepareWrite applies static disabled, visible_when, disabled_when, and JSONInput validation/compaction
 // before ValidateInto runs (schema/v1/http-contract.md §4).
 //
-// When no field needs pre-processing, it returns (r, nil, nil) untouched.
-func prepareWrite[M any](r *web.Request, locale Locale, fields []compiledField, held *M) (*web.Request, map[string]jsontext.Value, error) {
+// When no field needs pre-processing, it returns writePrep{req: r} untouched.
+func prepareWrite[M any](r *web.Request, locale Locale, fields []compiledField, held *M) (writePrep, error) {
 	if !fieldsNeedPrepare(fields) {
-		return r, nil, nil
+		return writePrep{req: r}, nil
 	}
 	body, err := r.JSON[map[string]jsontext.Value]()
 	if err != nil {
-		return nil, nil, err
+		return writePrep{}, err
 	}
 	if body == nil {
 		body = map[string]jsontext.Value{}
 	}
 	var heldState map[string]jsontext.Value
 	if held != nil {
-		heldState = make(map[string]jsontext.Value, len(fields))
-		v := reflect.ValueOf(held).Elem()
-		for _, f := range fields {
-			if f.joinIndex != nil {
-				continue
-			}
-			heldState[f.name] = heldFieldStateValue(v, f)
-		}
+		heldState = heldFormState(held, fields)
 	}
-	modified, err := prepareFieldMap(locale, fields, body, heldState, held != nil, "")
+	modified, prepFields, err := prepareFieldMap(locale, fields, body, heldState, held != nil, "")
 	if err != nil {
-		return nil, nil, err
+		return writePrep{}, err
 	}
 	if !modified {
-		return r, body, nil
+		return writePrep{req: r, body: body, heldState: heldState, fields: prepFields}, nil
 	}
 	nr, err := rewriteJSONRequest(r, body)
 	if err != nil {
-		return nil, nil, err
+		return writePrep{}, err
 	}
-	return nr, body, nil
+	return writePrep{req: nr, body: body, heldState: heldState, fields: prepFields}, nil
 }
 
 func fieldsNeedPrepare(fields []compiledField) bool {
@@ -427,9 +491,10 @@ func prepareFieldMap(
 	heldState map[string]jsontext.Value,
 	isUpdate bool,
 	errorPrefix string,
-) (bool, error) {
+) (bool, preparedFields, error) {
 	modified := false
 	skipped := make(map[string]bool)
+	var hiddenTop map[string]bool
 
 	// A statically disabled field is never written from the request: on update it keeps the stored
 	// value; on create or action dialog it uses its declared default (or is left absent).
@@ -486,6 +551,7 @@ func prepareFieldMap(
 		}
 		// Evaluate visible_when first in dependency order; hidden fields become null in state.
 		hidden := evalVisibility(fields, state)
+		hiddenTop = hidden
 		for _, f := range fields {
 			isHidden := hidden[f.name]
 			isLocked := !isHidden && f.disabledWhen != nil && evaluateCondition(f.disabledWhen, state)
@@ -551,7 +617,7 @@ func prepareFieldMap(
 				heldRaw = heldState[f.name]
 			}
 			normalized, repErrs := normalizeRepeaterLevel(
-				locale, f.repeater, f.required, raw, heldRaw, isUpdate, errorPrefix+f.name,
+				locale, f.repeater, f.required, raw, heldRaw, isUpdate, errorPrefix, f.name, skipped,
 			)
 			if len(repErrs) > 0 {
 				invalid = append(invalid, repErrs...)
@@ -563,10 +629,10 @@ func prepareFieldMap(
 	}
 
 	if len(invalid) > 0 {
-		return false, &web.InputError{Fields: invalid}
+		return false, preparedFields{}, &web.InputError{Fields: invalid}
 	}
 
-	return modified, nil
+	return modified, preparedFields{skipped: skipped, hidden: hiddenTop}, nil
 }
 
 func heldFieldStateValue(v reflect.Value, f compiledField) jsontext.Value {

@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"os"
 	"strings"
 
 	laravel "go.laravel.com"
@@ -43,6 +44,12 @@ func AdminPathOf(ctx context.Context) string {
 		return svc.AdminPath
 	}
 	return "/admin"
+}
+
+// AdminPathFromEnv returns the normalized ADMIN_PATH from process env (default "/admin"),
+// used by synchronous URL builders that have no request context.
+func AdminPathFromEnv() string {
+	return normalizeAdminPath(os.Getenv("ADMIN_PATH"))
 }
 
 func normalizeAdminPath(raw string) string {

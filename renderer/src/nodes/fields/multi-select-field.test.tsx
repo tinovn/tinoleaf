@@ -189,4 +189,16 @@ describe("MultiSelectRelationshipField (remote _options)", () => {
       );
     });
   });
+
+  it("sends action in _options params when rendered inside an action dialog", async () => {
+    const { options } = setupRemote({ ctx: { recordKey: "5", actionName: "assign-tags" } });
+    await waitFor(() => {
+      expect(options).toHaveBeenCalledWith(
+        "products",
+        "tag_ids",
+        { record: "5", action: "assign-tags" },
+        expect.any(AbortSignal),
+      );
+    });
+  });
 });

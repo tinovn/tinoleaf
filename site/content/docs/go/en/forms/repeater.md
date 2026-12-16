@@ -45,7 +45,7 @@ Plain string columns (`string`, `*string`) are rejected at startup — use a rea
 
 ## Sub-fields and untyped conditions {#sub-fields}
 
-Inside `NewRepeater`, every sub-field must use an untyped constructor: `NewInputText`, `NewInputTextarea`, `NewInputSelect` (static `.Option(..)` only), `NewInputRadio`, `NewInputToggle`, `NewInputNumber`, `NewInputMoney`, `NewInputDatePicker`, `NewInputDateTimePicker`, `NewInputMultiSelect` (static), `NewInputCheckboxList`, `NewInputTags`, or `NewUntypedRepeater` (level 2).
+Inside `NewRepeater`, every sub-field must use an untyped constructor: `NewInputText`, `NewInputTextarea`, `NewInputSelect` (static `.Option(..)` or server-computed `.OptionsUsing(..)`), `NewInputRadio`, `NewInputToggle`, `NewInputNumber`, `NewInputMoney`, `NewInputDatePicker`, `NewInputDateTimePicker`, `NewInputMultiSelect` (static or `.OptionsUsing(..)`), `NewInputCheckboxList`, `NewInputTags`, or `NewUntypedRepeater` (level 2).
 
 Use the `WhenUntyped*` helpers for `.VisibleWhen(..)` and `.DisabledWhen(..)` targeting sibling sub-fields in the same item, or targeting `ItemKey` (string) and `LockField` (bool):
 
@@ -62,6 +62,12 @@ tinoleaf.NewUntypedRepeater("values").
 			DisabledWhen(tinoleaf.WhenUntypedEq("locked", true)),
 	)
 ```
+
+## Dependent choices inside items {#dependent-choices}
+
+`NewInputSelect` and `NewInputMultiSelect` sub-fields inside a Repeater (both levels, on main resource forms — not in `RelationManager` forms) support `.OptionsUsing(..)` and `.DependsOn(..)`. When a sibling dependency changes, the renderer posts to `POST {path}/_options/{resource}/{field_path}` using a dotted path without indexes (such as `option_groups.show_if_value`), sending `Form`, `Item`, and `ItemIndex` (`[1]` or `[1, 0]`). On save, the server re-runs the callback for every visible, unlocked item and rejects disallowed values with `422` at the exact item path (such as `option_groups.1.show_if_value`).
+
+{{go-snippet:product-dependent-options}}
 
 ## Boot checks {#boot-checks}
 

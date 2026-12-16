@@ -9,6 +9,7 @@ pub(crate) mod headers;
 mod infolist;
 mod notifications;
 pub(crate) mod options;
+pub(crate) mod options_access;
 mod profile;
 pub(crate) mod records;
 pub(crate) mod relations;
@@ -225,6 +226,16 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, pane
                                       request: Request| {
                         let slug = params.0.0.clone();
                         let result = options::show(auth, panel.clone(), params, request).await;
+                        translate_result(&panel, Some(&slug), None, result)
+                    }),
+                );
+                route.post(
+                    "/_options/{resource}/{name}",
+                    on_panel!(panel, |auth: Auth<U>,
+                                      params: Params<(String, String)>,
+                                      request: Request| {
+                        let slug = params.0.0.clone();
+                        let result = options::server_options(auth, panel.clone(), params, request).await;
                         translate_result(&panel, Some(&slug), None, result)
                     }),
                 );

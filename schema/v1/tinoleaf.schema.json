@@ -638,6 +638,13 @@
           "minimum": 1,
           "maximum": 500,
           "description": "Show at most this many characters, then an ellipsis; the full text appears on hover and keyboard focus. Row data still carries the whole text."
+        },
+        "link": {
+          "enum": [
+            "page",
+            "download"
+          ],
+          "description": "When present and Row._urls[name] holds a safe relative URL (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), the renderer draws a plain <a href> bypassing the SPA router (adding the download attribute for \"download\")."
         }
       },
       "required": [
@@ -1741,10 +1748,24 @@
           "items": {
             "$ref": "#/$defs/Choice"
           },
-          "description": "Static choices. Without options, the renderer loads choices from GET {path}/_options/{resource}/{name}."
+          "description": "Static choices. Without options, the renderer loads choices from GET {path}/_options/{resource}/{name}, or from POST {path}/_options/{resource}/{field_path} when options_from_server is true."
         },
         "searchable": {
           "type": "boolean"
+        },
+        "options_from_server": {
+          "const": true,
+          "description": "Choices are computed on the server: the renderer fetches them via POST {path}/_options/{resource}/{field_path} (up to 200 choices) and re-fetches whenever a field in depends_on changes; the server re-validates submitted values on save."
+        },
+        "depends_on": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldName"
+          },
+          "minItems": 1,
+          "maxItems": 10,
+          "uniqueItems": true,
+          "description": "Sibling field names in the same scope whose changes trigger the renderer to re-fetch choices via POST _options."
         }
       },
       "required": [
@@ -2039,7 +2060,7 @@
     },
     "MultiSelectField": {
       "type": "object",
-      "description": "Select multiple values from static choices or remote relationship options.",
+      "description": "Select multiple values from static choices, remote relationship options, or server-computed options.",
       "properties": {
         "type": {
           "const": "multi_select"
@@ -2086,7 +2107,7 @@
           "items": {
             "$ref": "#/$defs/Choice"
           },
-          "description": "Static choices. Without options, the renderer loads choices from GET {path}/_options/{resource}/{name}."
+          "description": "Static choices. Without options, the renderer loads choices from GET {path}/_options/{resource}/{name}, or from POST {path}/_options/{resource}/{field_path} when options_from_server is true."
         },
         "searchable": {
           "type": "boolean"
@@ -2100,6 +2121,20 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 100
+        },
+        "options_from_server": {
+          "const": true,
+          "description": "Choices are computed on the server: the renderer fetches them via POST {path}/_options/{resource}/{field_path} (up to 200 choices) and re-fetches whenever a field in depends_on changes; the server re-validates submitted values on save."
+        },
+        "depends_on": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldName"
+          },
+          "minItems": 1,
+          "maxItems": 10,
+          "uniqueItems": true,
+          "description": "Sibling field names in the same scope whose changes trigger the renderer to re-fetch choices via POST _options."
         }
       },
       "required": [
@@ -2799,6 +2834,13 @@
         },
         "placeholder": {
           "type": "string"
+        },
+        "link": {
+          "enum": [
+            "page",
+            "download"
+          ],
+          "description": "When present and InfolistRecord._urls[name] holds a safe relative URL (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), the renderer draws a plain <a href> bypassing the SPA router (adding the download attribute for \"download\")."
         }
       },
       "required": [
@@ -3425,7 +3467,7 @@
     },
     "Row": {
       "type": "object",
-      "description": "One record of a list: _key, _can, optional media URLs for image columns, and the declared columns only.",
+      "description": "One record of a list: _key, _can, optional media URLs for image columns, optional _urls links for text columns, and the declared columns only.",
       "properties": {
         "_key": {
           "$ref": "#/$defs/Key"
@@ -3440,6 +3482,18 @@
             "pattern": "^/"
           },
           "description": "Same-origin thumbnail URLs for ImageColumn cells (column name -> relative URL)."
+        },
+        "_urls": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/FieldName"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?$"
+          },
+          "description": "Same-origin relative URLs for TextColumn cells with link (column name -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars)."
         }
       },
       "required": [
@@ -3660,6 +3714,18 @@
           },
           "description": "Values of the declared infolist entries."
         },
+        "_urls": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/FieldName"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?$"
+          },
+          "description": "Same-origin relative URLs for TextEntry entries with link (entry name -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars)."
+        },
         "can": {
           "$ref": "#/$defs/RowCan"
         }
@@ -3686,14 +3752,14 @@
     },
     "Options": {
       "type": "object",
-      "description": "Response of GET {path}/_options/{resource}/{field}.",
+      "description": "Response of GET {path}/_options/{resource}/{field} (at most 50 choices) and POST {path}/_options/{resource}/{field_path} (at most 200 choices).",
       "properties": {
         "data": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Choice"
           },
-          "maxItems": 50
+          "maxItems": 200
         }
       },
       "required": [
@@ -3895,6 +3961,43 @@
           "$ref": "#/$defs/RecordInput"
         }
       },
+      "additionalProperties": false
+    },
+    "OptionsRequest": {
+      "type": "object",
+      "description": "Body of POST {path}/_options/{resource}/{field_path} for server-computed select options. record is the key of the record being edited or acted on; action is the custom action name when inside an action dialog; form holds the current form or dialog values; item and item_index hold the enclosing repeater item and its 0-based path (at most 2 levels); q is the optional search text.",
+      "properties": {
+        "record": {
+          "$ref": "#/$defs/Key"
+        },
+        "action": {
+          "type": "string"
+        },
+        "form": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "item": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "item_index": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 1,
+          "maxItems": 2
+        },
+        "q": {
+          "type": "string",
+          "maxLength": 100
+        }
+      },
+      "required": [
+        "form"
+      ],
       "additionalProperties": false
     },
     "RecordInput": {

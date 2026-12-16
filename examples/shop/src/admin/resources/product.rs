@@ -13,6 +13,7 @@ use laravel::validation::Sometimes;
 use tinoleaf::prelude::*;
 
 use super::TagResource;
+use crate::config::admin::Admin;
 use crate::models::{Category, Product, Tag, User};
 use crate::policies::ProductPolicy;
 
@@ -222,6 +223,72 @@ impl Resource for ProductResource {
                                         .visible_when(When::eq_untyped("display", "swatch"))
                                         .column_span_full(),
                                 )
+                                // docs:start product-dependent-options
+                                .field(
+                                    Select::make_untyped("show_if_group")
+                                        .label("Hiện khi chọn nhóm")
+                                        .hint("Chỉ liệt kê các nhóm đứng trước nhóm này trong cùng biểu mẫu.")
+                                        .placeholder("Luôn hiện")
+                                        .options_using(|ctx: OptionsContext<User>| async move {
+                                            let idx = ctx.item_index.first().copied().unwrap_or(0);
+                                            let groups = ctx
+                                                .form
+                                                .get("option_groups")
+                                                .and_then(serde_json::Value::as_array)
+                                                .map(Vec::as_slice)
+                                                .unwrap_or(&[]);
+                                            let choices = groups[..idx.min(groups.len())]
+                                                .iter()
+                                                .filter_map(|group| {
+                                                    let code = group.get("code")?.as_str().filter(|s| !s.is_empty())?;
+                                                    let name = group.get("name")?.as_str().filter(|s| !s.is_empty())?;
+                                                    Some(Choice::new(code, name))
+                                                })
+                                                .collect();
+                                            Ok(choices)
+                                        }),
+                                )
+                                .field(
+                                    Select::make_untyped("show_if_value")
+                                        .label("Hiện khi chọn giá trị")
+                                        .visible_when(When::filled_untyped("show_if_group"))
+                                        .placeholder("Chọn giá trị của nhóm trên")
+                                        .searchable()
+                                        .depends_on(["show_if_group"])
+                                        .options_using(|ctx: OptionsContext<User>| async move {
+                                            let target = ctx
+                                                .item
+                                                .as_ref()
+                                                .and_then(|item| item.get("show_if_group"))
+                                                .and_then(serde_json::Value::as_str);
+                                            let Some(target) = target else {
+                                                return Ok(Vec::new());
+                                            };
+                                            let idx = ctx.item_index.first().copied().unwrap_or(0);
+                                            let groups = ctx
+                                                .form
+                                                .get("option_groups")
+                                                .and_then(serde_json::Value::as_array)
+                                                .map(Vec::as_slice)
+                                                .unwrap_or(&[]);
+                                            let choices = groups[..idx.min(groups.len())]
+                                                .iter()
+                                                .find(|g| {
+                                                    g.get("code").and_then(serde_json::Value::as_str) == Some(target)
+                                                })
+                                                .and_then(|g| g.get("values")?.as_array())
+                                                .into_iter()
+                                                .flatten()
+                                                .filter_map(|val| {
+                                                    let code = val.get("code")?.as_str().filter(|s| !s.is_empty())?;
+                                                    let label = val.get("label")?.as_str().filter(|s| !s.is_empty())?;
+                                                    Some(Choice::new(code, label))
+                                                })
+                                                .collect();
+                                            Ok(choices)
+                                        }),
+                                )
+                                // docs:end
                                 .field(
                                     Repeater::make_untyped("values")
                                         .label("Giá trị lựa chọn")
@@ -338,7 +405,21 @@ impl Resource for ProductResource {
                         TextEntry::make(Product::hidden_reason)
                             .label("Lý do tạm ẩn")
                             .placeholder("Đang bán bình thường"),
+                    )
+                    // docs:start product-download-entry
+                    .entry(
+                        TextEntry::make(Product::image_path)
+                            .label("Tải ảnh gốc")
+                            .placeholder("Chưa có ảnh")
+                            .url(|product: &Product| {
+                                product.image_path.as_deref().filter(|path| !path.is_empty()).map(|_| {
+                                    let base = laravel::config().section::<Admin>().normalized_path();
+                                    format!("{base}/_files/products/{}/image_path", product.id)
+                                })
+                            })
+                            .download(),
                     ),
+                // docs:end
             )
     }
 

@@ -1,0 +1,40 @@
+{
+  "current_page": 1,
+  "data": [
+    {
+      "_key": "1",
+      "_can": {
+        "view": true,
+        "update": true,
+        "delete": false
+      },
+      "_urls": {
+        "code": "/admin/orders/1"
+      },
+      "code": "10482",
+      "customer.name": "Lan Nguyễn",
+      "status": "new",
+      "total": 450000
+    },
+    {
+      "_key": "2",
+      "_can": {
+        "view": true,
+        "update": false,
+        "delete": false
+      },
+      "_urls": {
+        "code": "/admin/orders/2"
+      },
+      "code": "10481",
+      "customer.name": "Minh Trần",
+      "status": "done",
+      "total": 180000
+    }
+  ],
+  "from": 1,
+  "last_page": 1,
+  "per_page": 25,
+  "to": 2,
+  "total": 2
+}

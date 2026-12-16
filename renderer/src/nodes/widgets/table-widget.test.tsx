@@ -103,3 +103,29 @@ it("a column of an unknown type is reported above the table, the rest still show
   expect(screen.getByText('Loại "sparkline" chưa được hỗ trợ')).toBeTruthy();
   warn.mockRestore();
 });
+
+it("renders linked TextColumn cells from row._urls without triggering row navigation", async () => {
+  const user = userEvent.setup();
+  const stopJsdomNav = (e: MouseEvent) => e.preventDefault();
+  const linkedWidget: TableNode = {
+    ...widget,
+    columns: widget.columns.map((c) =>
+      c.type === "text" && c.name === "code" ? { ...c, link: "page" as const } : c,
+    ) as TableNode["columns"],
+  };
+  const linkedData: TableWidgetData = {
+    data: data.data.map((r) => ({ ...r, _urls: { code: `/admin/orders/${r._key}` } })),
+  };
+  const { navigate, container } = renderWidget(<TableWidget widget={linkedWidget} ctx={ctx} />, () =>
+    Promise.resolve(linkedData),
+  );
+  container.addEventListener("click", stopJsdomNav);
+  try {
+    const link = await screen.findByRole("link", { name: "DH-1042" });
+    expect(link.getAttribute("href")).toBe("/admin/orders/1042");
+    await user.click(link);
+    expect(navigate).not.toHaveBeenCalled();
+  } finally {
+    container.removeEventListener("click", stopJsdomNav);
+  }
+});

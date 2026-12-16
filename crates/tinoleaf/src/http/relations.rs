@@ -132,10 +132,10 @@ pub(crate) async fn has_many<R: Resource>(
             if !R::can_create(&user) {
                 return Err(forbidden());
             }
-            let body = prepare_write(panel.locale, &form.fields, request, None)?;
+            let prepared = prepare_write(panel.locale, &form.fields, request, None)?;
             pin_input(request)?;
             let input: R::CreateInput = request.validate().await?;
-            check_field_relations(panel, &user, &form.fields, &body).await?;
+            check_field_relations(panel, &user, &form.fields, &prepared.body).await?;
             let key = transaction::<R::Model, _>(async move || {
                 let mut child = R::create(input).await?;
                 foreign.pin(&mut child, parent_key).await?;
@@ -151,10 +151,10 @@ pub(crate) async fn has_many<R: Resource>(
                 return Err(forbidden());
             }
             let (held, _) = fields_and_key(&child, <R::Model as Model>::META.key.name())?;
-            let body = prepare_write(panel.locale, &form.fields, request, Some(&held))?;
+            let prepared = prepare_write(panel.locale, &form.fields, request, Some(&held))?;
             pin_input(request)?;
             let input: R::UpdateInput = request.validate().await?;
-            check_field_relations(panel, &user, &form.fields, &body).await?;
+            check_field_relations(panel, &user, &form.fields, &prepared.body).await?;
             let key = transaction::<R::Model, _>(async move || {
                 let mut child = R::update(child, input).await?;
                 foreign.pin(&mut child, parent_key).await?;

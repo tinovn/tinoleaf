@@ -375,7 +375,7 @@ fn collect_section_fields(section: SectionSpec, out: &mut Vec<FieldSpec>) {
 }
 
 /// A form without its model type, as a panel keeps it: the schema plus every field in order.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub(crate) struct FormSpec {
     pub(crate) schema: schema::Form,
     pub(crate) fields: Vec<FieldSpec>,

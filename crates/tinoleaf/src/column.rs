@@ -21,7 +21,8 @@ use std::marker::PhantomData;
 use laravel::model::{Column, Model};
 
 use crate::label::{default_label, relation_key};
-use crate::schema::{self, Breakpoint, ColumnKind};
+use crate::link_url::ErasedUrlResolver;
+use crate::schema::{self, Breakpoint, ColumnKind, TextLink};
 
 /// A `belongs_to` link used to show or choose a related record: the server reads `title` of the record
 /// of model `model` whose key is in `foreign_key`, through that model's resource (its `query(user)` and
@@ -46,12 +47,14 @@ impl Relation {
 }
 
 /// A column with what the server needs besides its schema.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub(crate) struct ColumnSpec {
     pub(crate) schema: schema::Column,
     /// Model column the value comes from (the foreign key for a relationship column).
     pub(crate) source: &'static str,
     pub(crate) relation: Option<Relation>,
+    /// Optional per-record safe relative link URL resolver (`TextColumn::url`).
+    pub(crate) url: Option<ErasedUrlResolver>,
 }
 
 /// A column of a table of model `M`, as [`Table::column`](crate::Table::column) takes it. Every column
@@ -106,6 +109,7 @@ impl ColumnBase {
             },
             source: self.column,
             relation,
+            url: None,
         }
     }
 }
@@ -148,6 +152,8 @@ pub struct TextColumn<M> {
     copyable: bool,
     limit: Option<u16>,
     relation: Option<Relation>,
+    url: Option<ErasedUrlResolver>,
+    download: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -162,6 +168,8 @@ impl<M: Model> TextColumn<M> {
             copyable: false,
             limit: None,
             relation: None,
+            url: None,
+            download: false,
             model: PhantomData,
         }
     }
@@ -210,6 +218,25 @@ impl<M: Model> TextColumn<M> {
         self.relation = Some(Relation::new(self.base.column, title));
         self
     }
+
+    /// Turns each cell with a valid relative URL into a plain `<a href>` link (bypassing the SPA router).
+    /// URLs must start with `/` (not `//`), contain no `\`, whitespace, or control characters, and be at
+    /// most 2048 characters; invalid URLs are dropped and logged once per column. CSV exports keep plain text.
+    #[must_use]
+    pub fn url<F>(mut self, url: F) -> Self
+    where
+        F: Fn(&M) -> Option<String> + Send + Sync + 'static,
+    {
+        self.url = Some(ErasedUrlResolver::new(url));
+        self
+    }
+
+    /// Marks the link set by `.url(..)` as a file download (`<a href download>`).
+    #[must_use]
+    pub fn download(mut self) -> Self {
+        self.download = true;
+        self
+    }
 }
 
 impl<M> From<TextColumn<M>> for TableColumn<M> {
@@ -218,12 +245,20 @@ impl<M> From<TextColumn<M>> for TableColumn<M> {
             Some(relation) => relation_key(relation.foreign_key, relation.title),
             None => column.base.column.to_owned(),
         };
+        let link = match (column.url.is_some(), column.download) {
+            (_, true) => Some(TextLink::Download),
+            (true, false) => Some(TextLink::Page),
+            (false, false) => None,
+        };
         let kind = ColumnKind::Text {
             description: column.description.map(str::to_owned),
             mono: column.mono,
             copyable: column.copyable,
             limit: column.limit,
+            link,
         };
-        TableColumn::new(column.base.spec(name, kind, column.relation))
+        let mut spec = column.base.spec(name, kind, column.relation);
+        spec.url = column.url;
+        TableColumn::new(spec)
     }
 }

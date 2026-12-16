@@ -2,7 +2,7 @@
 title: TextColumn
 navTitle: TextColumn
 groupTitle: Columns
-description: Versatile text column in Rust supporting accent-insensitive search, sorting, secondary description lines, monospace formatting, copy buttons, and relationship titles.
+description: Versatile text column in Rust supporting accent-insensitive search, sorting, secondary description lines, monospace formatting, copy buttons, url/download links, and relationship titles.
 order: 50.1
 ---
 
@@ -111,6 +111,20 @@ TextColumn::make(Product::sku).hide_below(Breakpoint::Md)
 Truncates the rendered cell text to `n` characters (`1..=500`, enforced at boot by `Panel::check`) with the full text available on hover or focus. The server always sends the full untruncated text in `_rows`, `TableWidget`, and CSV exports.
 
 {{snippet:order-note-limit}}
+
+### `url` and `download` {#url}
+
+Turns each cell into a plain browser `<a href>` link that bypasses the SPA router (including paths with `_` segments such as `/admin/_files/...`). Chain `.download()` to add the `download` attribute and download icon (`Panel::check` refuses `.download()` without `.url(..)`). Works uniformly across `_rows`, relation managers, and `TableWidget` via `Row._urls`; CSV exports continue to output plain cell text without URLs.
+
+{{snippet:order-code-link}}
+
+**Safe URL rules** (checked on the server before sending and re-checked by the renderer):
+
+- must start with `/` and the second character must not be `/` (rejects `//host`, `http://`, `javascript:`);
+- must contain no `\`, whitespace, or control characters;
+- at most `2048` characters long.
+
+Unsafe URLs or `None` are omitted from `_urls` (the cell renders as plain text) and the server logs a `warn` at most once per column per request.
 
 ## Testing {#testing}
 

@@ -6,6 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [go/v0.2.3] - 2026-12-16
+
+The Laravel Go version, same scope as `0.2.3` (`schema/v1` `1.9`, same HTTP contract, byte-identical `go/dist`).
+
+### Added
+
+- `OptionsUsing`, `DependsOn` and `OptionsContext[U]` on `Select` and `MultiSelect` with `POST _options` and the check on save, and `URL` / `Download` on `TextColumn` and `TextEntry`.
+
+### Fixed
+
+- Same as `0.2.3`: a relationship `MultiSelect` in a custom action dialog no longer gets `404`.
+
+## [0.2.3] - 2026-12-16
+
+### Added
+
+- Dependent server-side options (schema v1.9): `Select::options_using`, `MultiSelect::options_using`, `.depends_on(..)`, `OptionsContext<U>`, and `Choice::new` in Rust (`OptionsUsing`, `DependsOn`, and `OptionsContext[U]` in Go) for resource forms, both `Repeater` nesting levels, and custom action dialogs. Boot checks forbid `options_using` inside `RelationManager` forms, disallow combining it with static options or relationships, and require `depends_on` to name 1–10 distinct real fields in the same scope without self-references. `POST {path}/_options/{resource}/{field_path}` (accepting dotted paths through repeaters without indexes and an `OptionsRequest` body) enforces the same permission checks as `GET _options` before validating the payload or running callbacks, filters returned choices by `q` (case- and Vietnamese-accent-insensitive on labels) up to 200 items, and logs callback errors as plain `500` responses. On `_records` create/update (including both repeater levels) and custom `_action` dialogs, the server re-validates every visible, unlocked, non-empty `options_using` field against the normalized state (`422` at the field or dotted path on mismatch).
+- Links on text columns and infolist entries (schema v1.9): `TextColumn::url` / `.download()` and `TextEntry::url` / `.download()` in Rust (`TextColumn.URL` / `.Download()` and `TextEntry.URL` / `.Download()` in Go), emitting `link: "page" | "download"` in `_schema` and validated relative URLs in `Row._urls` (`_rows`, relation managers, `TableWidget`) and `InfolistRecord._urls` (`_infolist`). Unsafe URLs (not starting with `/` or starting with `//`, containing `\`, whitespace, control characters, or exceeding 2048 characters) are dropped and logged at most once per column per request; CSV exports remain plain text; the renderer draws plain `<a href>` (with `download` when `link: "download"`) bypassing the SPA router on table cells, mobile cards, and infolist entries.
+- Renderer: `Select` and `MultiSelect` with server options post `OptionsRequest` (whole form or dialog, the repeater item and its index), ask again when a `depends_on` field changes and clear the dependent value, and show loading, empty and error states; text cells and entries with `link` render a plain `<a href>` (with `download` when set) that bypasses the SPA router, after checking the same URL rule as the server.
+- Shop examples and Rust/Go documentation updated with dependent option groups (`show_if_group` / `show_if_value`), order code links, and product original-image download entries.
+
+### Fixed
+
+- Relationship `MultiSelect` fields inside custom action dialogs (`MultiSelectRelationshipField` in `renderer`) now send the `action` parameter on `GET {path}/_options/{resource}/{field}` requests instead of returning `404`.
+
 ## [go/v0.2.2] - 2026-12-16
 
 The Laravel Go version, same scope as `0.2.2` (`schema/v1` `1.8`, same HTTP contract, byte-identical `go/dist`).

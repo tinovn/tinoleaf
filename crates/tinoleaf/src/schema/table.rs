@@ -33,6 +33,9 @@ pub enum ColumnKind {
         /// Show at most this many characters, then an ellipsis; full text on hover and keyboard focus.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         limit: Option<u16>,
+        /// Render the cell as a plain `<a href>` link bypassing the SPA router using `Row._urls[name]`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        link: Option<TextLink>,
     },
     Number {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -68,6 +71,14 @@ pub enum ColumnKind {
 pub enum ImageRounded {
     Md,
     Full,
+}
+
+/// How a [`ColumnKind::Text`] cell or [`super::infolist::EntryKind::Text`] entry links to its `_urls` target.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TextLink {
+    Page,
+    Download,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

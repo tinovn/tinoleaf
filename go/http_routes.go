@@ -62,6 +62,7 @@ func (p *Panel[U]) register(app *laravel.Registrar, all []AnyPanel) error {
 						data.Delete("/_records/{resource}/{key}", p.destroyIn).Name(name + "records.destroy")
 						data.Post("/_action/{resource}/{action}", p.actionOn).Name(name + "action")
 						data.Get("/_options/{resource}/{name}", p.optionsOf).Name(name + "options")
+						data.Post("/_options/{resource}/{field_path}", p.optionsPostOf).Name(name + "options.post")
 						data.Get("/_widgets/{id}", p.widgetData).Name(name + "widgets")
 						data.Get("/_search", p.globalSearch).Name(name + "search")
 						data.Get("/_export/{resource}", p.exportCSV).Name(name + "export")

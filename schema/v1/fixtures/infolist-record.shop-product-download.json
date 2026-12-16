@@ -1,0 +1,17 @@
+{
+  "key": "1",
+  "data": {
+    "name": "Bánh kem dâu 20 cm",
+    "sku": "BK-0142",
+    "price": 390000,
+    "original_image": "banh-kem-dau-20cm.jpg"
+  },
+  "_urls": {
+    "original_image": "/admin/_files/products/1/image_path"
+  },
+  "can": {
+    "view": true,
+    "update": true,
+    "delete": false
+  }
+}

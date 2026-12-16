@@ -1,21 +1,27 @@
+use std::future::Future;
 use std::marker::PhantomData;
 
 use laravel::model::{Column, IntoKeys, JoinItem, ManyToMany, Model};
 
-use super::{ActionField, FieldBase, FieldSpec, FormField, Untyped, field_options};
+use super::{
+    ActionField, ErasedOptionsProvider, FieldBase, FieldSpec, FormField, OptionsContext, Untyped, field_options,
+};
 use crate::column::Relation;
 use crate::join::Join;
 use crate::schema::{Choice, FieldKind};
 use crate::value::{StringListValue, serialize_string_list};
 
-/// A field choosing multiple values: fixed `options(..)` on a JSON string-list column, or a
-/// `#[belongs_to_many]` relationship (`MultiSelect::belongs_to_many("tag_ids", Product::tags, Tag::name)`).
+/// A field choosing multiple values: fixed `options(..)`, server-computed `options_using(..)` on a JSON
+/// string-list column, or a `#[belongs_to_many]` relationship
+/// (`MultiSelect::belongs_to_many("tag_ids", Product::tags, Tag::name)`).
 #[derive(Clone, Debug)]
 pub struct MultiSelect<M> {
     base: FieldBase,
     options: Option<Vec<Choice>>,
     relation: Option<Relation>,
     join: Option<Join>,
+    options_provider: Option<ErasedOptionsProvider>,
+    depends_on: Vec<String>,
     searchable: bool,
     min_items: Option<u16>,
     max_items: Option<u16>,
@@ -32,6 +38,8 @@ impl<M: Model> MultiSelect<M> {
             options: None,
             relation: None,
             join: None,
+            options_provider: None,
+            depends_on: Vec::new(),
             searchable: false,
             min_items: None,
             max_items: None,
@@ -55,6 +63,8 @@ impl<M: Model> MultiSelect<M> {
             options: None,
             relation: Some(Relation::new(name, title)),
             join: Some(Join::new(relation)),
+            options_provider: None,
+            depends_on: Vec::new(),
             searchable: false,
             min_items: None,
             max_items: None,
@@ -72,6 +82,8 @@ impl MultiSelect<Untyped> {
             options: None,
             relation: None,
             join: None,
+            options_provider: None,
+            depends_on: Vec::new(),
             searchable: false,
             min_items: None,
             max_items: None,
@@ -105,6 +117,32 @@ impl<M> MultiSelect<M> {
         self.relation = Some(Relation::new(self.base.column, title));
         self.join = None;
         self.options = None;
+        self
+    }
+
+    /// Computes choices dynamically on the server via `POST {path}/_options/{resource}/{field_path}`
+    /// and re-validates every submitted value on save. Cannot be combined with `.options(..)`,
+    /// `.relationship(..)`, or `belongs_to_many`.
+    #[must_use]
+    pub fn options_using<U, F, Fut>(mut self, loader: F) -> Self
+    where
+        U: Send + Sync + 'static,
+        F: Fn(OptionsContext<U>) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<Vec<Choice>>> + Send + 'static,
+    {
+        self.options_provider = Some(ErasedOptionsProvider::new(loader));
+        self
+    }
+
+    /// Sibling field names in the same scope whose changes cause the renderer to re-fetch choices from
+    /// `.options_using(..)`.
+    #[must_use]
+    pub fn depends_on<I, S>(mut self, fields: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.depends_on = fields.into_iter().map(Into::into).collect();
         self
     }
 
@@ -144,14 +182,18 @@ impl<M> MultiSelect<M> {
 
 impl<M> From<MultiSelect<M>> for FormField<M> {
     fn from(field: MultiSelect<M>) -> Self {
+        let options_from_server = field.options_provider.is_some();
         let kind = FieldKind::MultiSelect {
             options: field.options,
             searchable: field.searchable,
             min_items: field.min_items,
             max_items: field.max_items,
+            options_from_server,
+            depends_on: field.depends_on,
         };
         let mut spec: FieldSpec = field.base.spec(kind, field.relation);
         spec.join = field.join;
+        spec.options_provider = field.options_provider;
         FormField::new(spec)
     }
 }

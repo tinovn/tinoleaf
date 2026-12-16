@@ -306,11 +306,18 @@ pub enum FieldKind {
         rows: Option<u8>,
     },
     Select {
-        /// Static choices. `None`: the renderer loads them from `GET {path}/_options/{resource}/{name}`.
+        /// Static choices. `None`: the renderer loads them from `GET {path}/_options/{resource}/{name}`
+        /// (or `POST {path}/_options/{resource}/{field_path}` when `options_from_server` is `true`).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         options: Option<Vec<Choice>>,
         #[serde(default, skip_serializing_if = "is_false")]
         searchable: bool,
+        /// Choices are computed dynamically on the server via `POST _options` and re-validated on save.
+        #[serde(default, skip_serializing_if = "is_false")]
+        options_from_server: bool,
+        /// Sibling fields in the same scope whose changes trigger a re-fetch of server options.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        depends_on: Vec<String>,
     },
     Toggle,
     Number {
@@ -338,7 +345,8 @@ pub enum FieldKind {
     /// Value RFC 3339 with offset; shown in the panel time zone.
     Datetime,
     MultiSelect {
-        /// Static choices. `None`: the renderer loads them from `GET {path}/_options/{resource}/{name}`.
+        /// Static choices. `None`: the renderer loads them from `GET {path}/_options/{resource}/{name}`
+        /// (or `POST {path}/_options/{resource}/{field_path}` when `options_from_server` is `true`).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         options: Option<Vec<Choice>>,
         #[serde(default, skip_serializing_if = "is_false")]
@@ -347,6 +355,12 @@ pub enum FieldKind {
         min_items: Option<u16>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         max_items: Option<u16>,
+        /// Choices are computed dynamically on the server via `POST _options` and re-validated on save.
+        #[serde(default, skip_serializing_if = "is_false")]
+        options_from_server: bool,
+        /// Sibling fields in the same scope whose changes trigger a re-fetch of server options.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        depends_on: Vec<String>,
     },
     CheckboxList {
         options: Vec<ChoiceWithDescription>,

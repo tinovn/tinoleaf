@@ -198,13 +198,16 @@ impl Resource for OrderResource {
 
     fn table(table: Table<Order>) -> Table<Order> {
         table
+            // docs:start order-code-link
             .column(
                 TextColumn::make(Order::code)
                     .label("Đơn")
                     .mono()
                     .searchable()
-                    .sortable(),
+                    .sortable()
+                    .url(|order: &Order| Some(order_view_href(order.id))),
             )
+            // docs:end
             .column(
                 TextColumn::make(Order::customer_id)
                     .label("Khách")

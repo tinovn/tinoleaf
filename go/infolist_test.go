@@ -51,7 +51,7 @@ func TestCompiledInfolistMatchesAllKindsFixture(t *testing.T) {
 			NewInfolistSection("All entries").
 				Description("One of each.").
 				Columns(2).
-				Entry(NewTextEntry(&proto.Title).Mono().Copyable().Placeholder("Untitled")).
+				Entry(NewTextEntry(&proto.Title).Mono().Copyable().Placeholder("Untitled").URL(func(*builderItem) string { return "/admin/items/1/download" }).Download()).
 				Entry(NewNumberEntry(&proto.Weight).Decimals(2).Suffix("kg")).
 				Entry(NewMoneyEntry(&proto.Amount).Currency("USD").Decimals(2)).
 				Entry(NewBadgeEntry(&proto.State).Option("on", "On", schema.ColorSuccess)).
@@ -76,9 +76,9 @@ func TestCompiledInfolistMatchesAllKindsFixture(t *testing.T) {
 		sec := secAny.(map[string]any)
 		kept := make([]any, 0)
 		for _, entAny := range sec["entries"].([]any) {
-			typ := entAny.(map[string]any)["type"]
-			if typ != "image" {
-				kept = append(kept, entAny)
+			m := entAny.(map[string]any)
+			if m["type"] != "image" {
+				kept = append(kept, m)
 			}
 		}
 		sec["entries"] = kept

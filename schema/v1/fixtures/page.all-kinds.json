@@ -50,7 +50,8 @@
         "description": "subtitle",
         "mono": true,
         "copyable": true,
-        "limit": 60
+        "limit": 60,
+        "link": "page"
       },
       {
         "type": "number",
@@ -288,6 +289,16 @@
             "searchable": true
           },
           {
+            "type": "select",
+            "name": "sub_state",
+            "label": "Sub-state",
+            "searchable": true,
+            "options_from_server": true,
+            "depends_on": [
+              "state"
+            ]
+          },
+          {
             "type": "toggle",
             "name": "enabled",
             "label": "Enabled",
@@ -378,6 +389,16 @@
             "name": "tag_ids",
             "label": "Tags",
             "searchable": true
+          },
+          {
+            "type": "multi_select",
+            "name": "related_codes",
+            "label": "Related codes",
+            "searchable": true,
+            "options_from_server": true,
+            "depends_on": [
+              "state"
+            ]
           },
           {
             "type": "checkbox_list",
@@ -614,7 +635,8 @@
             "label": "Title",
             "mono": true,
             "copyable": true,
-            "placeholder": "Untitled"
+            "placeholder": "Untitled",
+            "link": "download"
           },
           {
             "type": "number",

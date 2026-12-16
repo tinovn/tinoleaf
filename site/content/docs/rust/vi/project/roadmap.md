@@ -5,7 +5,11 @@ description: Các hạng mục đã phát hành ở Tinoleaf 0.2.0 và kế ho�
 order: 132
 ---
 
-Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0`, `0.2.1` và `0.2.2` (`v0.2.2` và `go/v0.2.2`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` đến `0.2.3` (`v0.2.3` và `go/v0.2.3`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+
+## Đã phát hành ở 0.2.3 {#da-phat-hanh-0-2-3}
+
+- **Lựa chọn phụ thuộc và liên kết:** danh sách lựa chọn do máy chủ tính theo các ô khác của form (`options_using`, `depends_on`), kiểm lại khi lưu, dùng được trong form, phần tử Repeater và hộp thoại action; liên kết cùng trang web và tải tệp trên cột chữ và mục xem (`url`, `download`); ô chọn nhiều theo quan hệ trong hộp thoại action không còn trả `404`. Schema `v1.9` (`CHANGELOG.md`).
 
 ## Đã phát hành ở 0.2.2 {#da-phat-hanh-0-2-2}
 
@@ -32,6 +36,6 @@ Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0`, 
 - **Đang cân nhắc, chưa hẹn ngày:** đa tổ chức (`{path}/{tenant}/...`), cộng tác thời gian thực (WebSocket / SSE), hệ plugin đóng gói ngoài, sinh API công khai REST / GraphQL, trợ lý AI tích hợp. Đây là ý tưởng, chưa phải cam kết (`README.md` mục Roadmap).
 
 :::cards
-- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `v0.2.2` và `go/v0.2.2`.
-- project/limitations | Giới hạn đã biết ở 0.2 | Xem các giới hạn phạm vi hiện hành ở `0.2.2`.
+- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `v0.2.3` và `go/v0.2.3`.
+- project/limitations | Giới hạn đã biết ở 0.2 | Xem các giới hạn phạm vi hiện hành ở `0.2.3`.
 :::

@@ -14,6 +14,7 @@ import { resolveFieldStates } from "./field-condition";
 import { mapErrors } from "./map-errors";
 import {
   asRepeaterItems,
+  clearDependentFields,
   collectActiveFieldPaths,
   collectRepeaterClientErrors,
   deepCloneFieldValue,
@@ -168,6 +169,7 @@ export interface FormState {
   errorRevision: number;
   isVisible: (name: string) => boolean;
   isDisabled: (name: string) => boolean;
+  effectiveValues: Readonly<Record<string, FieldValue>>;
   banner: FormBanner | null;
   submitting: boolean;
   dirty: boolean;
@@ -202,10 +204,11 @@ export function useFormState(
 
   const fieldByName = useMemo(() => new Map(fields.map((f) => [f.name, f])), [fields]);
 
-  const { visible: visibleFields, disabled: disabledFields } = useMemo(
-    () => resolveFieldStates(fields, values),
-    [fields, values],
-  );
+  const {
+    visible: visibleFields,
+    disabled: disabledFields,
+    effectiveValues,
+  } = useMemo(() => resolveFieldStates(fields, values), [fields, values]);
 
   const isVisible = useCallback((name: string) => visibleFields.has(name), [visibleFields]);
   const isDisabled = useCallback((name: string) => disabledFields.has(name), [disabledFields]);
@@ -228,18 +231,25 @@ export function useFormState(
     (name: string, value: FieldValue) => {
       const field = fieldByName.get(name);
       const prev = valuesRef.current;
-      const nextValues = { ...prev, [name]: value };
+      const { values: nextValues, cleared } = clearDependentFields(fields, prev, { ...prev, [name]: value });
       valuesRef.current = nextValues;
       setValues(nextValues);
       if (field?.type === "repeater") {
         const oldItems = asRepeaterItems(prev[name]);
         const newItems = asRepeaterItems(value);
-        setServerErrors((e) => pruneRepeaterServerErrors(e, name, oldItems, newItems));
+        setServerErrors((e) => {
+          const pruned = pruneRepeaterServerErrors(e, name, oldItems, newItems);
+          if (cleared.length === 0) return pruned;
+          const rest = { ...pruned };
+          for (const dep of cleared) delete rest[dep];
+          return rest;
+        });
       } else {
         setServerErrors((e) => {
-          if (!(name in e)) return e;
+          const toDrop = [name, ...cleared].filter((k) => k in e);
+          if (toDrop.length === 0) return e;
           const rest = { ...e };
-          delete rest[name];
+          for (const k of toDrop) delete rest[k];
           return rest;
         });
       }
@@ -248,7 +258,7 @@ export function useFormState(
         setUndoSnapshot(null);
       }
     },
-    [fieldByName],
+    [fieldByName, fields],
   );
 
   const blur = useCallback((path: string) => setShown((s) => (s.has(path) ? s : new Set(s).add(path))), []);
@@ -286,14 +296,18 @@ export function useFormState(
       }
       if (matched === 0) return false;
       const snapshot = cloneValues(valuesRef.current, true);
-      const nextValues = { ...valuesRef.current, ...updates };
+      const merged = { ...valuesRef.current, ...updates };
+      const { values: withCleared, cleared } = clearDependentFields(fields, valuesRef.current, merged);
+      // Preserve any dependent value explicitly provided by `fill_form`, while clearing stale ones omitted from it.
+      const nextValues = { ...withCleared, ...updates };
+      const droppedByDep = cleared.filter((name) => !(name in updates));
       undoRef.current = snapshot;
       valuesRef.current = nextValues;
       setUndoSnapshot(snapshot);
       setValues(nextValues);
       setServerErrors((prev) => {
         const next = { ...prev };
-        for (const name of Object.keys(updates)) {
+        for (const name of [...Object.keys(updates), ...droppedByDep]) {
           delete next[name];
           const prefix = `${name}.`;
           for (const k of Object.keys(next)) {
@@ -413,6 +427,7 @@ export function useFormState(
     errorRevision,
     isVisible,
     isDisabled,
+    effectiveValues,
     banner,
     submitting,
     dirty,

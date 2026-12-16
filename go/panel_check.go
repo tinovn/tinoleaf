@@ -124,7 +124,7 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 			return nil, fail("`%s` table has no column. Add at least one: NewTable().Column(tinoleaf.NewTextColumn(&p.Name)).", m.slug)
 		}
 		if m.form != nil {
-			if err := checkForm(m.slug, m.form); err != nil {
+			if err := checkForm(m.slug, m.form, m.userType, true); err != nil {
 				return nil, fail("%v", err)
 			}
 		}
@@ -142,6 +142,9 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 				if s.Columns != 0 && (s.Columns < 1 || s.Columns > 3) {
 					return nil, fail("`%s` infolist: section %d (%q) Columns(%d) must be 1, 2 or 3.", m.slug, i+1, s.Title, s.Columns)
 				}
+			}
+			if err := checkEntryURLs(m.slug, m.infolist.entries, m.model.Type); err != nil {
+				return nil, fail("%v", err)
 			}
 		}
 		if slices.Contains(m.table.schema.Actions, schema.RowAction{Type: schema.RowActionView}) &&
@@ -164,6 +167,9 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 			}
 		}
 		if err := checkColumnLimits(m.slug, m.table.columns); err != nil {
+			return nil, fail("%v", err)
+		}
+		if err := checkColumnURLs(m.slug, m.table.columns, m.model.Type); err != nil {
 			return nil, fail("%v", err)
 		}
 		if err := checkFilterDefaults(m.slug, m.table.filters); err != nil {
@@ -393,6 +399,9 @@ func checkResourceActions(m *resourceMeta, models map[reflect.Type]bool) error {
 		if err := checkScopeConditions(where, action.fields, nil); err != nil {
 			return err
 		}
+		if err := checkScopeOptionsUsing(where, action.fields, m.userType, true); err != nil {
+			return err
+		}
 
 		switch action.slot {
 		case actionSlotRow:
@@ -472,6 +481,9 @@ func checkRelationManagers(m *resourceMeta, slugModels map[string]reflect.Type, 
 		if err := checkColumnLimits(whereRel, rel.table.columns); err != nil {
 			return err
 		}
+		if err := checkColumnURLs(whereRel, rel.table.columns, rel.childModel); err != nil {
+			return err
+		}
 		if err := checkFilterDefaults(whereRel, rel.table.filters); err != nil {
 			return err
 		}
@@ -497,7 +509,7 @@ func checkRelationManagers(m *resourceMeta, slugModels map[string]reflect.Type, 
 			}
 		}
 		if rel.form != nil {
-			if err := checkForm(whereRel, rel.form); err != nil {
+			if err := checkForm(whereRel, rel.form, m.userType, false); err != nil {
 				return err
 			}
 			for _, f := range rel.form.fields {
@@ -643,7 +655,7 @@ func validFieldSpan(span schema.FieldSpan) bool {
 	}
 }
 
-func checkForm(slug string, cf *compiledForm) error {
+func checkForm(slug string, cf *compiledForm, userType reflect.Type, allowOptionsUsing bool) error {
 	if (cf.hasColumns || cf.schema.Columns != 0) && (cf.schema.Columns < 1 || cf.schema.Columns > 4) {
 		return fmt.Errorf("`%s` form: Columns(%d) must be 1, 2, 3 or 4.", slug, cf.schema.Columns)
 	}
@@ -707,15 +719,19 @@ func checkForm(slug string, cf *compiledForm) error {
 			}
 		}
 		if f.repeater != nil {
-			if err := checkRepeater(fmt.Sprintf("`%s` form", slug), f, 1); err != nil {
+			if err := checkRepeater(fmt.Sprintf("`%s` form", slug), f, 1, userType, allowOptionsUsing); err != nil {
 				return err
 			}
 		}
 	}
-	return checkScopeConditions(fmt.Sprintf("`%s` form", slug), cf.fields, nil)
+	where := fmt.Sprintf("`%s` form", slug)
+	if err := checkScopeConditions(where, cf.fields, nil); err != nil {
+		return err
+	}
+	return checkScopeOptionsUsing(where, cf.fields, userType, allowOptionsUsing)
 }
 
-func checkRepeater(where string, f compiledField, depth int) error {
+func checkRepeater(where string, f compiledField, depth int, userType reflect.Type, allowOptionsUsing bool) error {
 	rep := f.repeater
 	rWhere := fmt.Sprintf("%s repeater `%s`", where, f.name)
 	if depth > 2 {
@@ -798,7 +814,7 @@ func checkRepeater(where string, f compiledField, depth int) error {
 		}
 		subByName[sf.name] = sf
 		if sf.repeater != nil {
-			if err := checkRepeater(rWhere, *sf, depth+1); err != nil {
+			if err := checkRepeater(rWhere, *sf, depth+1, userType, allowOptionsUsing); err != nil {
 				return err
 			}
 		}
@@ -824,13 +840,83 @@ func checkRepeater(where string, f compiledField, depth int) error {
 			extraTargets[rep.lockField] = condTypeBool
 		}
 	}
-	return checkScopeConditions(rWhere, rep.fields, extraTargets)
+	if err := checkScopeConditions(rWhere, rep.fields, extraTargets); err != nil {
+		return err
+	}
+	return checkScopeOptionsUsing(rWhere, rep.fields, userType, allowOptionsUsing)
+}
+
+func checkScopeOptionsUsing(where string, fields []compiledField, userType reflect.Type, allowOptionsUsing bool) error {
+	byName := make(map[string]bool, len(fields))
+	for _, f := range fields {
+		byName[f.name] = true
+	}
+	for _, f := range fields {
+		if f.optionsUsing != nil {
+			if !allowOptionsUsing {
+				return fmt.Errorf("%s: field `%s` uses OptionsUsing(..), which is not supported in a RelationManager form; move it to the resource's own form or use static options.", where, f.name)
+			}
+			if userType != nil && f.optionsUsing.userType != userType {
+				return fmt.Errorf("%s: field `%s` OptionsUsing user type `%s` does not match panel user `%s`.", where, f.name, f.optionsUsing.userType, userType)
+			}
+		}
+		if len(f.dependsOn) == 0 {
+			continue
+		}
+		if f.optionsUsing == nil {
+			return fmt.Errorf("%s: field `%s` sets DependsOn(..) without OptionsUsing(..); add .OptionsUsing(..) or remove .DependsOn(..).", where, f.name)
+		}
+		if len(f.dependsOn) > 10 {
+			return fmt.Errorf("%s: field `%s` DependsOn(..) may list at most 10 fields (got %d).", where, f.name, len(f.dependsOn))
+		}
+		seen := make(map[string]bool, len(f.dependsOn))
+		for _, dep := range f.dependsOn {
+			if !validFieldName(dep) {
+				return fmt.Errorf("%s: field `%s` DependsOn(%q) is not a valid field name.", where, f.name, dep)
+			}
+			if dep == f.name {
+				return fmt.Errorf("%s: field `%s` DependsOn(..) cannot reference itself; name another field in the same scope.", where, f.name)
+			}
+			if seen[dep] {
+				return fmt.Errorf("%s: field `%s` DependsOn(..) lists `%s` more than once; list each dependency once.", where, f.name, dep)
+			}
+			seen[dep] = true
+			if !byName[dep] {
+				return fmt.Errorf("%s: field `%s` DependsOn(%q) must name a declared field in the same scope.", where, f.name, dep)
+			}
+		}
+	}
+	return nil
 }
 
 func checkColumnLimits(where string, cols []compiledColumn) error {
 	for _, c := range cols {
 		if c.hasLimit && (c.limit < 1 || c.limit > 500) {
 			return fmt.Errorf("`%s` table: column `%s` Limit(%d) must be between 1 and 500.", where, c.name, c.limit)
+		}
+	}
+	return nil
+}
+
+func checkColumnURLs(where string, cols []compiledColumn, modelType reflect.Type) error {
+	for _, c := range cols {
+		if c.download && c.url == nil {
+			return fmt.Errorf("`%s` table: column `%s` sets Download() without URL(..); add .URL(..) or remove .Download().", where, c.name)
+		}
+		if c.url != nil && modelType != nil && c.url.modelType != modelType {
+			return fmt.Errorf("`%s` table: column `%s` URL(..) model type `%s` does not match table model `%s`.", where, c.name, c.url.modelType, modelType)
+		}
+	}
+	return nil
+}
+
+func checkEntryURLs(where string, entries []compiledEntry, modelType reflect.Type) error {
+	for _, e := range entries {
+		if e.download && e.url == nil {
+			return fmt.Errorf("`%s` infolist: entry `%s` sets Download() without URL(..); add .URL(..) or remove .Download().", where, e.name)
+		}
+		if e.url != nil && modelType != nil && e.url.modelType != modelType {
+			return fmt.Errorf("`%s` infolist: entry `%s` URL(..) model type `%s` does not match resource model `%s`.", where, e.name, e.url.modelType, modelType)
 		}
 	}
 	return nil

@@ -38,9 +38,12 @@ func normalizeRepeaterLevel(
 	submitted jsontext.Value,
 	heldRaw jsontext.Value,
 	isUpdate bool,
-	path string,
+	errorPrefix string,
+	fieldPath string,
+	skipped map[string]bool,
 ) (jsontext.Value, validation.Errors) {
 	var errs validation.Errors
+	errPath := errorPrefix + fieldPath
 
 	// Parse stored items when updating so existing items can be matched by item_key and locks enforced.
 	var heldItems []heldRepeaterItem
@@ -54,10 +57,10 @@ func normalizeRepeaterLevel(
 	if len(submitted) == 0 || submitted.Kind() == 'n' {
 		rawItems = nil
 	} else if submitted.Kind() != '[' {
-		errs.Add(path, textRepeaterMustBeArray.in(locale))
+		errs.Add(errPath, textRepeaterMustBeArray.in(locale))
 		return nil, errs
 	} else if err := json.Unmarshal(submitted, &rawItems); err != nil {
-		errs.Add(path, textRepeaterMustBeArray.in(locale))
+		errs.Add(errPath, textRepeaterMustBeArray.in(locale))
 		return nil, errs
 	}
 
@@ -67,7 +70,7 @@ func normalizeRepeaterLevel(
 		maxItems = defaultMaxRepeaterItems
 	}
 	if len(rawItems) > maxItems {
-		errs.Add(path, repeaterMaxItems(locale, maxItems))
+		errs.Add(errPath, repeaterMaxItems(locale, maxItems))
 		return nil, errs
 	}
 	minItems := 0
@@ -78,7 +81,7 @@ func normalizeRepeaterLevel(
 		minItems = 1
 	}
 	if len(rawItems) < minItems {
-		errs.Add(path, repeaterMinItems(locale, minItems))
+		errs.Add(errPath, repeaterMinItems(locale, minItems))
 	}
 
 	// Rule 3 (item_key) & Rule 4 (server-owned lock_field).
@@ -87,14 +90,14 @@ func normalizeRepeaterLevel(
 	elems := make([]parsedRepeaterElem, 0, len(rawItems))
 
 	for i, elemRaw := range rawItems {
-		elemPath := fmt.Sprintf("%s.%d", path, i)
+		elemErrPath := fmt.Sprintf("%s.%d", errPath, i)
 		if elemRaw.Kind() != '{' {
-			errs.Add(elemPath, textRepeaterItemMustBeObject.in(locale))
+			errs.Add(elemErrPath, textRepeaterItemMustBeObject.in(locale))
 			continue
 		}
 		var obj map[string]jsontext.Value
 		if err := json.Unmarshal(elemRaw, &obj); err != nil {
-			errs.Add(elemPath, textRepeaterItemMustBeObject.in(locale))
+			errs.Add(elemErrPath, textRepeaterItemMustBeObject.in(locale))
 			continue
 		}
 		if obj == nil {
@@ -106,17 +109,17 @@ func normalizeRepeaterLevel(
 		if rep.itemKey != "" {
 			if rawKey, hasKey := obj[rep.itemKey]; hasKey && len(rawKey) > 0 && rawKey.Kind() != 'n' {
 				if rawKey.Kind() != '"' {
-					errs.Add(elemPath+"."+rep.itemKey, textRepeaterExpectedString.in(locale))
+					errs.Add(elemErrPath+"."+rep.itemKey, textRepeaterExpectedString.in(locale))
 					continue
 				}
 				var k string
 				if err := json.Unmarshal(rawKey, &k); err != nil {
-					errs.Add(elemPath+"."+rep.itemKey, textRepeaterExpectedString.in(locale))
+					errs.Add(elemErrPath+"."+rep.itemKey, textRepeaterExpectedString.in(locale))
 					continue
 				}
 				if k != "" {
 					if seenKeys[k] {
-						errs.Add(elemPath, textRepeaterDuplicateKey.in(locale))
+						errs.Add(elemErrPath, textRepeaterDuplicateKey.in(locale))
 						continue
 					}
 					seenKeys[k] = true
@@ -154,7 +157,7 @@ func normalizeRepeaterLevel(
 			}
 			if h.key == "" || !matchedKeys[h.key] {
 				lbl := itemDisplayLabel(rep, h.raw, h.index)
-				errs.Add(path, repeaterLockedCannotRemove(locale, lbl))
+				errs.Add(errPath, repeaterLockedCannotRemove(locale, lbl))
 			}
 		}
 	}
@@ -162,8 +165,8 @@ func normalizeRepeaterLevel(
 	// Rules 1 (sub-field types & unknown-key stripping), 6 (visible_when/disabled_when), 7 (validation).
 	outItems := make([]map[string]jsontext.Value, 0, len(elems))
 	for _, elem := range elems {
-		elemPath := fmt.Sprintf("%s.%d", path, elem.idx)
-		outObj, itemErrs := normalizeRepeaterItem(locale, rep, elem, elemPath)
+		elemFieldPath := fmt.Sprintf("%s.%d", fieldPath, elem.idx)
+		outObj, itemErrs := normalizeRepeaterItem(locale, rep, elem, errorPrefix, elemFieldPath, skipped)
 		errs = append(errs, itemErrs...)
 		outItems = append(outItems, outObj)
 	}
@@ -173,7 +176,7 @@ func normalizeRepeaterLevel(
 	}
 	encoded, err := json.Marshal(outItems, json.Deterministic(true))
 	if err != nil {
-		errs.Add(path, textRepeaterMustBeArray.in(locale))
+		errs.Add(errPath, textRepeaterMustBeArray.in(locale))
 		return nil, errs
 	}
 	return jsontext.Value(encoded), nil
@@ -183,7 +186,9 @@ func normalizeRepeaterItem(
 	locale Locale,
 	rep *compiledRepeater,
 	elem parsedRepeaterElem,
-	elemPath string,
+	errorPrefix string,
+	elemFieldPath string,
+	skipped map[string]bool,
 ) (map[string]jsontext.Value, validation.Errors) {
 	var errs validation.Errors
 
@@ -240,13 +245,17 @@ func normalizeRepeaterItem(
 	}
 
 	for _, sf := range rep.fields {
-		subPath := elemPath + "." + sf.name
+		subFieldPath := elemFieldPath + "." + sf.name
+		subErrPath := errorPrefix + subFieldPath
 		if hidden[sf.name] {
+			if skipped != nil {
+				skipped[subFieldPath] = true
+			}
 			// Hidden sub-fields are omitted from the saved item.
 			// Prevent hiding a nested repeater from discarding any locked child item.
 			if sf.repeater != nil && elem.matched != nil {
 				if lbl, found := firstLockedItemLabel(sf.repeater, elem.matched.raw[sf.name]); found {
-					errs.Add(subPath, repeaterLockedCannotRemove(locale, lbl))
+					errs.Add(subErrPath, repeaterLockedCannotRemove(locale, lbl))
 				}
 			}
 			continue
@@ -254,6 +263,9 @@ func normalizeRepeaterItem(
 
 		isLocked := sf.disabled || (sf.disabledWhen != nil && evaluateCondition(sf.disabledWhen, state))
 		if isLocked {
+			if skipped != nil {
+				skipped[subFieldPath] = true
+			}
 			if elem.matched != nil {
 				if oldVal, ok := elem.matched.raw[sf.name]; ok && len(oldVal) > 0 {
 					outObj[sf.name] = oldVal
@@ -274,7 +286,7 @@ func normalizeRepeaterItem(
 				rawVal = jsontext.Value("null")
 			}
 			childNorm, childErrs := normalizeRepeaterLevel(
-				locale, sf.repeater, sf.required, rawVal, heldChildRaw, elem.matched != nil, subPath,
+				locale, sf.repeater, sf.required, rawVal, heldChildRaw, elem.matched != nil, errorPrefix, subFieldPath, skipped,
 			)
 			errs = append(errs, childErrs...)
 			if len(childErrs) == 0 {
@@ -285,7 +297,7 @@ func normalizeRepeaterItem(
 
 		normVal, keep, fieldErr := validateRepeaterSubField(locale, sf, rawVal, present)
 		if fieldErr != "" {
-			errs.Add(subPath, fieldErr)
+			errs.Add(subErrPath, fieldErr)
 			continue
 		}
 		if keep {

@@ -611,6 +611,10 @@ export interface TextColumn {
    * Show at most this many characters, then an ellipsis; the full text appears on hover and keyboard focus. Row data still carries the whole text.
    */
   limit?: number;
+  /**
+   * When present and Row._urls[name] holds a safe relative URL (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), the renderer draws a plain <a href> bypassing the SPA router (adding the download attribute for "download").
+   */
+  link?: "page" | "download";
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -867,10 +871,31 @@ export interface SelectField {
   span?: "full" | 1 | 2 | 3 | 4;
   default?: DefaultValue;
   /**
-   * Static choices. Without options, the renderer loads choices from GET {path}/_options/{resource}/{name}.
+   * Static choices. Without options, the renderer loads choices from GET {path}/_options/{resource}/{name}, or from POST {path}/_options/{resource}/{field_path} when options_from_server is true.
    */
   options?: Choice[];
   searchable?: boolean;
+  /**
+   * Choices are computed on the server: the renderer fetches them via POST {path}/_options/{resource}/{field_path} (up to 200 choices) and re-fetches whenever a field in depends_on changes; the server re-validates submitted values on save.
+   */
+  options_from_server?: true;
+  /**
+   * Sibling field names in the same scope whose changes trigger the renderer to re-fetch choices via POST _options.
+   *
+   * @minItems 1
+   * @maxItems 10
+   */
+  depends_on?:
+    | [FieldName]
+    | [FieldName, FieldName]
+    | [FieldName, FieldName, FieldName]
+    | [FieldName, FieldName, FieldName, FieldName]
+    | [FieldName, FieldName, FieldName, FieldName, FieldName]
+    | [FieldName, FieldName, FieldName, FieldName, FieldName, FieldName]
+    | [FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName]
+    | [FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName]
+    | [FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName]
+    | [FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName];
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -985,7 +1010,7 @@ export interface DatetimeField {
   default?: DefaultValue;
 }
 /**
- * Select multiple values from static choices or remote relationship options.
+ * Select multiple values from static choices, remote relationship options, or server-computed options.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "MultiSelectField".
@@ -1006,12 +1031,33 @@ export interface MultiSelectField {
   span?: "full" | 1 | 2 | 3 | 4;
   default?: DefaultValue;
   /**
-   * Static choices. Without options, the renderer loads choices from GET {path}/_options/{resource}/{name}.
+   * Static choices. Without options, the renderer loads choices from GET {path}/_options/{resource}/{name}, or from POST {path}/_options/{resource}/{field_path} when options_from_server is true.
    */
   options?: Choice[];
   searchable?: boolean;
   min_items?: number;
   max_items?: number;
+  /**
+   * Choices are computed on the server: the renderer fetches them via POST {path}/_options/{resource}/{field_path} (up to 200 choices) and re-fetches whenever a field in depends_on changes; the server re-validates submitted values on save.
+   */
+  options_from_server?: true;
+  /**
+   * Sibling field names in the same scope whose changes trigger the renderer to re-fetch choices via POST _options.
+   *
+   * @minItems 1
+   * @maxItems 10
+   */
+  depends_on?:
+    | [FieldName]
+    | [FieldName, FieldName]
+    | [FieldName, FieldName, FieldName]
+    | [FieldName, FieldName, FieldName, FieldName]
+    | [FieldName, FieldName, FieldName, FieldName, FieldName]
+    | [FieldName, FieldName, FieldName, FieldName, FieldName, FieldName]
+    | [FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName]
+    | [FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName]
+    | [FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName]
+    | [FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName, FieldName];
 }
 /**
  * Select multiple values from a checklist with optional descriptions.
@@ -1352,6 +1398,10 @@ export interface TextEntry {
    */
   span?: "full";
   placeholder?: string;
+  /**
+   * When present and InfolistRecord._urls[name] holds a safe relative URL (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), the renderer draws a plain <a href> bypassing the SPA router (adding the download attribute for "download").
+   */
+  link?: "page" | "download";
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1677,7 +1727,7 @@ export interface TableWidgetData {
   data: Row[];
 }
 /**
- * One record of a list: _key, _can, optional media URLs for image columns, and the declared columns only.
+ * One record of a list: _key, _can, optional media URLs for image columns, optional _urls links for text columns, and the declared columns only.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Row".
@@ -1689,6 +1739,12 @@ export interface Row {
    * Same-origin thumbnail URLs for ImageColumn cells (column name -> relative URL).
    */
   media?: {
+    [k: string]: string;
+  };
+  /**
+   * Same-origin relative URLs for TextColumn cells with link (column name -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars).
+   */
+  _urls?: {
     [k: string]: string;
   };
   [k: string]:
@@ -1853,6 +1909,12 @@ export interface InfolistRecord {
   data: {
     [k: string]: Scalar;
   };
+  /**
+   * Same-origin relative URLs for TextEntry entries with link (entry name -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars).
+   */
+  _urls?: {
+    [k: string]: string;
+  };
   can: RowCan;
 }
 /**
@@ -1865,14 +1927,14 @@ export interface Saved {
   key: Key;
 }
 /**
- * Response of GET {path}/_options/{resource}/{field}.
+ * Response of GET {path}/_options/{resource}/{field} (at most 50 choices) and POST {path}/_options/{resource}/{field_path} (at most 200 choices).
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Options".
  */
 export interface Options {
   /**
-   * @maxItems 50
+   * @maxItems 200
    */
   data: Choice[];
 }
@@ -2005,6 +2067,28 @@ export interface ActionRequest {
  */
 export interface RecordInput {
   [k: string]: FieldValue;
+}
+/**
+ * Body of POST {path}/_options/{resource}/{field_path} for server-computed select options. record is the key of the record being edited or acted on; action is the custom action name when inside an action dialog; form holds the current form or dialog values; item and item_index hold the enclosing repeater item and its 0-based path (at most 2 levels); q is the optional search text.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "OptionsRequest".
+ */
+export interface OptionsRequest {
+  record?: Key;
+  action?: string;
+  form: {
+    [k: string]: unknown;
+  };
+  item?: {
+    [k: string]: unknown;
+  };
+  /**
+   * @minItems 1
+   * @maxItems 2
+   */
+  item_index?: [number] | [number, number];
+  q?: string;
 }
 /**
  * Body of POST {path}/_relations/{resource}/{key}/{relation}/_attach.

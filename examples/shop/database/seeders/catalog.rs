@@ -147,6 +147,8 @@ pub async fn catalog() -> laravel::Result<()> {
                     "locked": false,
                     "name": "Màu kem phủ",
                     "display": "swatch",
+                    "show_if_group": "g_1",
+                    "show_if_value": "v_2",
                     "swatch_note": "Màu thực phẩm tự nhiên — nhóm Kích cỡ đã có đơn hàng dùng nên được khoá.",
                 },
                 {

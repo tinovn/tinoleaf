@@ -1,7 +1,7 @@
 //! `GET {path}/_rows/{resource}`: one page of rows (`schema/v1/http-contract.md` §4, §5). Every value the
 //! request names (sort column, filter, search) must be declared on the table; values are always bound.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use laravel::auth::{Auth, Authenticatable};
 use laravel::db::{Builder, col};
@@ -16,6 +16,7 @@ use super::support::{current_user, fields_and_key, forbidden, not_found, related
 use super::{trash, uploads};
 use crate::column::ColumnSpec;
 use crate::i18n::Text;
+use crate::link_url::checked_link_url;
 use crate::panel::Panel;
 use crate::resource::Resource;
 use crate::schema::{ColumnKind, Locale, Row, RowAction, RowCan, SortDirection};
@@ -230,11 +231,14 @@ pub(crate) async fn project<R: Resource>(
         );
     }
 
-    Ok(rows
-        .into_iter()
-        .map(|(fields, key, can)| {
+    let mut warned_url_columns: HashSet<&str> = HashSet::new();
+    Ok(models
+        .iter()
+        .zip(rows)
+        .map(|(model, (fields, key, can))| {
             let mut values = Map::new();
             let mut media = BTreeMap::new();
+            let mut urls = BTreeMap::new();
             for column in columns {
                 let mut value = match &column.relation {
                     Some(relation) => fields
@@ -250,6 +254,11 @@ pub(crate) async fn project<R: Resource>(
                         let url = uploads::file_url(&panel.path, R::SLUG, &key, &column.schema.name, 0);
                         media.insert(column.schema.name.clone(), url);
                     }
+                }
+                if let Some(resolver) = &column.url
+                    && let Some(url) = checked_link_url(resolver, model, &column.schema.name, &mut warned_url_columns)
+                {
+                    urls.insert(column.schema.name.clone(), url);
                 }
                 values.insert(column.schema.name.clone(), value);
                 if let ColumnKind::Text {
@@ -267,6 +276,7 @@ pub(crate) async fn project<R: Resource>(
                 key,
                 can,
                 media,
+                urls,
                 values,
             }
         })

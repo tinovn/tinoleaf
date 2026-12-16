@@ -2,11 +2,11 @@
 title: MultiSelect
 navTitle: MultiSelect
 groupTitle: Fields
-description: Multi-value picker backed by static options or the records of another resource in Go, with removable chips and accent-insensitive filtering.
+description: Multi-value picker backed by static options, records of another resource, or server-computed dynamic choices (OptionsUsing / DependsOn) in Go.
 order: 40.81
 ---
 
-`tinoleaf.NewMultiSelect` lets users select multiple string values stored in a JSON column (`db.JSON[[]string]` or `[]string`), chosen from static options or from the records of another resource. The renderer draws a floating multi-select listbox with removable chips and `Backspace` deletion.
+`tinoleaf.NewMultiSelect` lets users select multiple string values stored in a JSON column (`db.JSON[[]string]` or `[]string`), chosen from static options, from the records of another resource, or computed dynamically on the server with `.OptionsUsing(..)` and `.DependsOn(..)`. The renderer draws a floating multi-select listbox with removable chips and `Backspace` deletion.
 
 :::showcase field-multi-select
 
@@ -64,7 +64,7 @@ tinoleaf.NewMultiSelectRelation("tag_ids", "tags", func(t *models.Tag) *string {
 
 ### `Option` and `Options` {#options}
 
-Adds static `(value, label)` pairs or passes a slice of `schema.Choice`. Boot validation requires every `MultiSelect` to declare either static choices or a relationship.
+Adds static `(value, label)` pairs or passes a slice of `schema.Choice`. Boot validation requires every `MultiSelect` to declare static choices, a relationship, or `OptionsUsing`.
 
 ```go check="NewMultiSelect,Option,Options"
 tinoleaf.NewMultiSelect(&p.Allergens).
@@ -74,6 +74,27 @@ tinoleaf.NewMultiSelect(&p.Allergens).
 tinoleaf.NewMultiSelect(&p.Allergens).
 	Options(schema.Choice{Value: "milk", Label: "Milk"}, schema.Choice{Value: "egg", Label: "Egg"})
 ```
+
+### `OptionsUsing` and `DependsOn` {#options-using}
+
+Computes dynamic choices on the server for `MultiSelect` (both `NewMultiSelect` and `NewInputMultiSelect`) via `POST {path}/_options/{resource}/{field_path}`:
+
+```go check="NewMultiSelect,OptionsUsing,OptionsContext,Choice,DependsOn,Searchable"
+tinoleaf.NewMultiSelect(&p.RelatedCodes).
+	Label("Related codes").
+	Searchable().
+	OptionsUsing(func(ctx context.Context, oc *tinoleaf.OptionsContext[models.User]) ([]schema.Choice, error) {
+		return []schema.Choice{
+			{Value: "c_1", Label: "Core group"},
+			{Value: "c_2", Label: "Extended group"},
+		}, nil
+	}).
+	DependsOn("state")
+```
+
+- **`tinoleaf.OptionsContext[U]`:** carries `User`, `Locale`, `Record` (populated only after `CanUpdate` or `CanRun` on a single-record action), `Form`, `Item`, `ItemIndex`, and `Q`. The server filters by case- and Vietnamese-diacritic-insensitive substring match on `Label`, caps responses at `200` choices, and logs callback errors behind a generic `500`.
+- **Where supported & boot checks:** supported in resource forms, Repeater items (both levels), and action dialogs; not supported in `RelationManager` forms. Cannot be combined with `Relationship`, `NewMultiSelectRelation`, or static `Option`/`Options`; `DependsOn` must name sibling fields in the same scope (up to 10, unique, never itself).
+- **Re-validation on save:** on record saves and action submits, every element submitted for a visible, unlocked `MultiSelect` must appear in the callback's choices (`Q` empty); any disallowed value returns `422` at that field's path. Empty slices are left to `Required` / `MinItems`.
 
 ### `Searchable` {#searchable}
 

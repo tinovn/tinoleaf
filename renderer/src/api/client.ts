@@ -21,6 +21,7 @@ import type {
   NotificationsListResponse,
   NotificationsUnreadCount,
   Options,
+  OptionsRequest,
   Page,
   PasswordChangeRequest,
   RecordData,
@@ -118,7 +119,9 @@ interface RequestOptions {
   body?: unknown;
   /** Guest endpoints (_login, _logout): a 401 is not a reason to go to the login page. */
   guest?: boolean;
-  /** react-query cancels a superseded GET (fast typing in search). */
+  /** Read-only POST (such as `POST _options`): skips the write `_me` preflight and retries once after CSRF refresh. */
+  readOnly?: boolean;
+  /** react-query cancels a superseded query (fast typing in search). */
   signal?: AbortSignal;
 }
 
@@ -248,12 +251,13 @@ export function createApiClient(options: ApiClientOptions) {
     // A write goes out only while the session still belongs to the user this page was drawn for: the framework
     // lets a same-origin request through without the CSRF token, so after a sign-in as someone else in another
     // window the write would otherwise be stored as theirs.
-    if (method !== "GET" && !opts.guest) await checkSession(opts);
+    const isWrite = method !== "GET" && !opts.readOnly;
+    if (isWrite && !opts.guest) await checkSession(opts);
     let res = await send(method, path, opts);
     if (isCsrfError(res)) {
       await checkSession(opts);
       // A write is never sent a second time on its own (it may already have had an effect the user did not see).
-      if (method !== "GET") throw new ApiError("session-refreshed", { status: 403 });
+      if (isWrite) throw new ApiError("session-refreshed", { status: 403 });
       res = await send(method, path, opts);
     }
     return read<T>(res, opts);
@@ -370,6 +374,19 @@ export function createApiClient(options: ApiClientOptions) {
       if (params.record) query.set("record", params.record);
       if (params.action) query.set("action", params.action);
       return request<Options>("GET", `_options/${segment(resource)}/${segment(field)}`, { query, signal });
+    },
+
+    dependentOptions(
+      resource: string,
+      fieldPath: string,
+      body: OptionsRequest,
+      signal?: AbortSignal,
+    ): Promise<Options> {
+      return request<Options>("POST", `_options/${segment(resource)}/${segment(fieldPath)}`, {
+        body,
+        readOnly: true,
+        signal,
+      });
     },
 
     relationRows(

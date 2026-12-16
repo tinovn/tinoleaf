@@ -360,6 +360,10 @@ export const vi = {
   reorderHintTooMany: "Danh sách có hơn 200 dòng nên không thể đổi thứ tự.",
   reorderFailed: "Chưa đổi được thứ tự",
   reorderForbidden: "Tài khoản của bạn không được đổi thứ tự danh sách này.",
+  // Lựa chọn phụ thuộc (1.9)
+  dependentOptionsEmpty: "Chưa có lựa chọn nào.",
+  dependentOptionsLoadFailed: "Không tải được danh sách.",
+  clearSelection: "Bỏ chọn",
 };
 
 export type Text = typeof vi;

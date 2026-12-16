@@ -255,10 +255,11 @@ func (c *compiledResource[M, U]) storeChild(r *web.Request, p *Panel[U], user *U
 	if ok, err := c.canCreate(r, user); err != nil || !ok || c.def.Create == nil {
 		return web.Fail(forbiddenOr(err))
 	}
-	nr, body, err := prepareWrite[M](r, p.locale, rel.form.fields, nil)
+	prep, err := prepareWrite[M](r, p.locale, rel.form.fields, nil)
 	if err != nil {
 		return web.Fail(err)
 	}
+	nr, body := prep.req, prep.body
 	input := c.def.Create.newInput()
 	if err := validateInputWithRepeaters(nr, input, rel.form.fields, body, func(req *web.Request, dst any) error {
 		return validateChild(req, dst, rel.foreignKey, fk)
@@ -306,10 +307,11 @@ func (c *compiledResource[M, U]) updateChild(r *web.Request, p *Panel[U], user *
 	if ok, err := allowed(r, user, c.def.CanUpdate(record)); err != nil || !ok || c.def.Update == nil {
 		return web.Fail(forbiddenOr(err))
 	}
-	nr, body, err := prepareWrite(r, p.locale, rel.form.fields, record)
+	prep, err := prepareWrite(r, p.locale, rel.form.fields, record)
 	if err != nil {
 		return web.Fail(err)
 	}
+	nr, body := prep.req, prep.body
 	input := c.def.Update.newInput()
 	if err := validateInputWithRepeaters(nr, input, rel.form.fields, body, func(req *web.Request, dst any) error {
 		return validateChild(req, dst, rel.foreignKey, fk)

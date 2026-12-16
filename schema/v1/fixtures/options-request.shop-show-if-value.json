@@ -1,0 +1,56 @@
+{
+  "record": "1",
+  "form": {
+    "name": "Bánh kem dâu 20 cm",
+    "sku": "BK-0142",
+    "option_groups": [
+      {
+        "code": "size",
+        "name": "Kích cỡ",
+        "display": "buttons",
+        "values": [
+          {
+            "code": "20cm",
+            "label": "20 cm (tiêu chuẩn)"
+          },
+          {
+            "code": "24cm",
+            "label": "24 cm (gia đình)"
+          }
+        ]
+      },
+      {
+        "code": "frosting",
+        "name": "Màu kem phủ",
+        "display": "buttons",
+        "values": [
+          {
+            "code": "pink",
+            "label": "Hồng dâu"
+          }
+        ]
+      },
+      {
+        "name": "Lời chúc trên bánh",
+        "display": "dropdown",
+        "show_if_group": "size",
+        "show_if_value": null,
+        "values": [
+          {
+            "label": "Chúc mừng sinh nhật"
+          }
+        ]
+      }
+    ]
+  },
+  "item": {
+    "name": "Lời chúc trên bánh",
+    "display": "dropdown",
+    "show_if_group": "size",
+    "show_if_value": null
+  },
+  "item_index": [
+    2
+  ],
+  "q": "20"
+}

@@ -129,6 +129,37 @@ describe("request headers", () => {
     ]);
   });
 
+  it("dependentOptions sends POST _options/{resource}/{field_path} with XSRF token and retries once on CSRF refresh", async () => {
+    const controller = new AbortController();
+    const { api, calls, methods } = setup([
+      CSRF,
+      { status: 200, body: ME },
+      { status: 200, body: { data: [{ value: "20cm", label: "20 cm (tiêu chuẩn)" }] } },
+    ]);
+    const body = {
+      record: "1",
+      form: { name: "Bánh kem" },
+      item: { show_if_group: "size" },
+      item_index: [2] as [number],
+      q: "20",
+    };
+    await expect(
+      api.dependentOptions("products", "option_groups.show_if_value", body, controller.signal),
+    ).resolves.toEqual({ data: [{ value: "20cm", label: "20 cm (tiêu chuẩn)" }] });
+    expect(methods()).toEqual([
+      "POST /admin/_options/products/option_groups.show_if_value",
+      "GET /admin/_me",
+      "POST /admin/_options/products/option_groups.show_if_value",
+    ]);
+    expect(calls[0]!.init.headers).toEqual({
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      "X-XSRF-TOKEN": "abc==",
+    });
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual(body);
+    expect(calls[0]!.init.signal).toBe(controller.signal);
+  });
+
   it("globalSearch calls GET _search?q= with trimmed text and AbortSignal", async () => {
     const controller = new AbortController();
     const { api, calls } = setup([{ status: 200, body: { hits: [] } }]);

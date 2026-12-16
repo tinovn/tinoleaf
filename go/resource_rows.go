@@ -2,6 +2,7 @@ package tinoleaf
 
 import (
 	"context"
+	"log/slog"
 	"reflect"
 	"slices"
 	"strconv"
@@ -217,6 +218,7 @@ func (c *compiledResource[M, U]) project(ctx context.Context, p *Panel[U], user 
 			}
 		}
 		_, image := col.node.(schema.ImageColumn)
+		warnedURL := false
 		for i := range records {
 			v := reflect.ValueOf(&records[i]).Elem()
 			if image {
@@ -243,6 +245,19 @@ func (c *compiledResource[M, U]) project(ctx context.Context, p *Panel[U], user 
 			rows[i].Values[col.name] = value
 			if col.desc != nil {
 				rows[i].Values[col.desc.Name] = cell(v.FieldByIndex(col.desc.Index))
+			}
+			if col.url != nil {
+				if rawURL := col.url.eval(&records[i]); rawURL != "" {
+					if isSafeRelativeURL(rawURL) {
+						if rows[i].URLs == nil {
+							rows[i].URLs = map[string]string{}
+						}
+						rows[i].URLs[col.name] = rawURL
+					} else if !warnedURL {
+						warnedURL = true
+						slog.WarnContext(ctx, "tinoleaf: ignored unsafe column URL", "resource", c.m.slug, "column", col.name, "url", rawURL)
+					}
+				}
 			}
 		}
 	}

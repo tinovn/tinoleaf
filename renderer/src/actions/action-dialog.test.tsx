@@ -379,6 +379,43 @@ describe("custom actions on list page and ActionDialog", () => {
     });
   });
 
+  it("passes ?action=<name>&record=<key> when an action dialog contains a relationship multi_select", async () => {
+    const user = userEvent.setup();
+    const page = ordersPage();
+    page.table!.actions = [
+      {
+        type: "custom",
+        name: "assign-tags",
+        label: "Gắn nhãn đơn",
+        fields: [{ type: "multi_select", name: "tag_ids", label: "Nhãn phân loại" }],
+      },
+    ];
+    const rows = ordersRows();
+    rows.data[0]!._can.actions = { "assign-tags": true };
+
+    const { sent } = renderPanel(
+      "/admin/orders",
+      ordersRoutes([
+        (req) =>
+          req.method === "GET" && req.url.pathname === "/admin/_schema" && req.url.searchParams.get("page") === "orders"
+            ? json(page)
+            : undefined,
+        (req) => (req.method === "GET" && req.url.pathname === "/admin/_rows/orders" ? json(rows) : undefined),
+      ]),
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Thao tác cho 10482" }));
+    await user.click(screen.getByRole("menuitem", { name: "Gắn nhãn đơn" }));
+    await screen.findByRole("dialog", { name: "Gắn nhãn đơn" });
+
+    await waitFor(() => {
+      const optCalls = sent("GET", "_options/orders/tag_ids");
+      expect(optCalls.length).toBeGreaterThan(0);
+      expect(optCalls[0]?.url.searchParams.get("action")).toBe("assign-tags");
+      expect(optCalls[0]?.url.searchParams.get("record")).toBe("1");
+    });
+  });
+
   it("renders and runs custom page header actions on the edit form page", async () => {
     const user = userEvent.setup();
     const editPage = fixture("page.shop-products-edit") as Page;

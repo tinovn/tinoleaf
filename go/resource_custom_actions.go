@@ -67,9 +67,10 @@ func (c *compiledResource[M, U]) customAction(r *web.Request, p *Panel[U], user 
 		if ok, err := c.canRunRecordAction(r, user, record, found); err != nil || !ok {
 			return web.Fail(forbiddenOr(err))
 		}
-		reason, input, err := c.actionInput(r, p, user, record, body)
+		recordKey := keyText(reflect.ValueOf(found).Elem().FieldByIndex(c.m.model.Key.Index))
+		reason, input, err := c.actionInput(r, p, user, record, body, recordKey)
 		if err != nil {
-			return web.Fail(err)
+			return failOrOptionsError(err)
 		}
 		var outcome ActionOutcome
 		err = db.Transaction(r, func(ctx context.Context) error {
@@ -97,9 +98,9 @@ func (c *compiledResource[M, U]) customAction(r *web.Request, p *Panel[U], user 
 		if ok, err := c.canRunHeaderAction(r, user, header); err != nil || !ok {
 			return web.Fail(forbiddenOr(err))
 		}
-		reason, input, err := c.actionInput(r, p, user, header, body)
+		reason, input, err := c.actionInput(r, p, user, header, body, "")
 		if err != nil {
-			return web.Fail(err)
+			return failOrOptionsError(err)
 		}
 		var outcome ActionOutcome
 		err = db.Transaction(r, func(ctx context.Context) error {
@@ -167,9 +168,9 @@ func (c *compiledResource[M, U]) runCustomBulk(r *web.Request, p *Panel[U], user
 			Status: schema.NotificationWarning, Title: textActionNoneAllowed.in(p.locale),
 		}})
 	}
-	reason, input, err := c.actionInput(r, p, user, action, body)
+	reason, input, err := c.actionInput(r, p, user, action, body, "")
 	if err != nil {
-		return web.Fail(err)
+		return failOrOptionsError(err)
 	}
 	var outcome ActionOutcome
 	err = db.Transaction(r, func(ctx context.Context) error {
@@ -197,7 +198,7 @@ func (c *compiledResource[M, U]) runCustomBulk(r *web.Request, p *Panel[U], user
 // actionInput checks what the user sent once CanRun has passed: the reason (trimmed, at most 1,000
 // characters, and at least MinReason, 1 when unset, for an action whose confirmation asks for one), the
 // dialog fields into the action's input type, and every relationship key against the related resource.
-func (c *compiledResource[M, U]) actionInput(r *web.Request, p *Panel[U], user *U, action *compiledAction, body actionBody) (string, any, error) {
+func (c *compiledResource[M, U]) actionInput(r *web.Request, p *Panel[U], user *U, action *compiledAction, body actionBody, recordKey string) (string, any, error) {
 	reason := strings.TrimSpace(body.Reason)
 	length := utf8.RuneCountInString(reason)
 	if length > maxReasonChars {
@@ -211,13 +212,16 @@ func (c *compiledResource[M, U]) actionInput(r *web.Request, p *Panel[U], user *
 	}
 	nr := r
 	data := body.Data
+	var prepFields preparedFields
 	if fieldsNeedPrepare(action.fields) {
 		if data == nil {
 			data = map[string]jsontext.Value{}
 		} else {
 			data = maps.Clone(data)
 		}
-		modified, err := prepareFieldMap(p.locale, action.fields, data, nil, false, "data.")
+		var modified bool
+		var err error
+		modified, prepFields, err = prepareFieldMap(p.locale, action.fields, data, nil, false, "data.")
 		if err != nil {
 			return "", nil, err
 		}
@@ -245,6 +249,9 @@ func (c *compiledResource[M, U]) actionInput(r *web.Request, p *Panel[U], user *
 		return "", nil, err
 	}
 	if err := p.checkFieldRelations(nr, user, action.fields, data); err != nil {
+		return "", nil, err
+	}
+	if err := p.checkFieldOptions(nr, user, c.m.slug, action.fields, recordKey, data, nil, false, prepFields, "data."); err != nil {
 		return "", nil, err
 	}
 	return reason, input, nil
