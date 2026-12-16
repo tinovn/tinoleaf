@@ -172,6 +172,26 @@ async fn the_sixth_failure_of_an_account_is_429_without_checking_the_password(ap
 }
 
 #[laravel::test(app = common::create)]
+async fn spellings_of_one_email_share_one_account_counter(app: Application) {
+    let admin = create!(User::factory() { role: "admin", email: "admin@example.com" })
+        .await
+        .expect("user");
+    for email in [
+        "ADMIN@EXAMPLE.COM",
+        "\u{e1}dmin@example.com",
+        "a\u{301}dmin@example.com",
+        "\u{ff41}\u{ff44}\u{ff4d}\u{ff49}\u{ff4e}@example.com",
+        "\u{1ea0}dmin@example.com",
+    ] {
+        login(&app, email, "wrong password").await.assert_status(422);
+    }
+    login(&app, &admin.email, "password")
+        .await
+        .assert_status(429)
+        .assert_guest();
+}
+
+#[laravel::test(app = common::create)]
 async fn one_ip_trying_21_accounts_gets_429(app: Application) {
     for i in 0..20 {
         app.post("/admin/_login")

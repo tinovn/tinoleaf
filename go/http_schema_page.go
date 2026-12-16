@@ -35,6 +35,13 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		page.Widgets = widgets
+	case q.Page == "profile" && p.profile != nil:
+		page.Page = schema.PageMeta{Kind: schema.PageKindProfile, Title: textProfileTitle.in(p.locale)}
+		profile, err := p.profileCapabilities(r, user)
+		if err != nil {
+			return web.Fail(err)
+		}
+		page.Profile = profile
 	case len(segments) == 1 || len(segments) == 2 && segments[1] == "create":
 		res := p.findResource(segments[0])
 		if res == nil {
@@ -110,9 +117,13 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 		if m.form == nil {
 			return web.Fail(errNotFound)
 		}
+		// The edit page is for users who may change this record; the others open the view page.
+		if !can.Update {
+			return web.Fail(errForbidden)
+		}
 		form := m.form.schema
 		page.Page = schema.PageMeta{Kind: schema.PageKindEdit, Title: title, Resource: m.schemaMeta(),
-			RecordKey: segments[1], Can: schema.Can{Update: can.Update && m.updates, Delete: can.Delete}, Trashed: can.Trashed}
+			RecordKey: segments[1], Can: schema.Can{Update: m.updates, Delete: can.Delete}, Trashed: can.Trashed}
 		page.Form = &form
 		page.Actions = pageActions
 		if page.Relations, err = p.relationSchemas(r, user, m, can.Update, false); err != nil {

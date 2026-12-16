@@ -9,7 +9,6 @@ use common::{
 };
 use laravel::db::Builder;
 use laravel::testing::prelude::*;
-use serde_json::json;
 use tinoleaf::PanelError;
 use tinoleaf::prelude::*;
 use tinoleaf::schema;
@@ -480,15 +479,10 @@ async fn schema_page_emits_filtered_header_actions_and_edit_page_actions(app: Ap
     assert_eq!(live_body["actions"].as_array().unwrap().len(), 1);
     assert_eq!(live_body["actions"][0]["name"], "archive");
 
-    // Viewer can open a visible product's edit page, but gets no custom page actions.
-    let viewer_edit = app
-        .get(format!("/admin/_schema?page=products/{}/edit", live.id))
+    // A viewer may see a visible product but not change it: no edit page, so no page actions either.
+    app.get(format!("/admin/_schema?page=products/{}/edit", live.id))
         .header("accept", "application/json")
         .acting_as(&viewer)
-        .await;
-    viewer_edit.assert_ok();
-    let viewer_edit_body = viewer_edit.json();
-    assert_schema("Page", &viewer_edit_body);
-    assert!(viewer_edit_body.get("actions").is_none());
-    assert_eq!(json!(viewer_edit_body["page"]["kind"]), json!("edit"));
+        .await
+        .assert_status(403);
 }

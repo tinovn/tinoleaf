@@ -9,6 +9,7 @@ pub(crate) mod headers;
 mod infolist;
 mod notifications;
 pub(crate) mod options;
+mod profile;
 pub(crate) mod records;
 pub(crate) mod relations;
 pub(crate) mod rows;
@@ -62,18 +63,80 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, pane
     app.middleware().web(move |web| {
         web.prepend(SecurityHeaders { path: headers_path });
     });
+    let find_user = panels.two_factor::<U>();
+    let two_factor = find_user.is_some();
     app.routing().web(move |route| {
         route.prefix(&path).group(|route| {
             route.post(
                 "/_login",
                 on_panel!(panel, |auth: Auth<U>, request: Request| auth::login(
-                    auth, panel, request
+                    auth, panel, two_factor, request
                 )
                 .await),
             );
+            if let Some(find_user) = find_user {
+                route.post(
+                    "/_login/2fa",
+                    on_panel!(panel, |auth: Auth<U>, request: Request| auth::login_two_factor(
+                        auth, panel, find_user, request
+                    )
+                    .await),
+                );
+            }
             route.post("/_logout", auth::logout::<U>);
             route.middleware(PanelAccess::new(panel.clone())).group(|route| {
-                route.get("/_me", auth::me::<U>);
+                route.get("/_me", on_panel!(panel, |auth: Auth<U>| auth::me(auth, panel).await));
+                if panel.profile.is_some() {
+                    route.post(
+                        "/_profile/password",
+                        on_panel!(panel, |auth: Auth<U>, request: Request| profile::change_password(
+                            auth, panel, request
+                        )
+                        .await),
+                    );
+                    route.post(
+                        "/_profile/2fa/setup",
+                        on_panel!(panel, |auth: Auth<U>, request: Request| profile::two_factor_setup(
+                            auth, panel, request
+                        )
+                        .await),
+                    );
+                    route.post(
+                        "/_profile/2fa/confirm",
+                        on_panel!(panel, |auth: Auth<U>, request: Request| profile::two_factor_confirm(
+                            auth, panel, request
+                        )
+                        .await),
+                    );
+                    route.post(
+                        "/_profile/2fa/recovery-codes",
+                        on_panel!(panel, |auth: Auth<U>, request: Request| profile::recovery_codes(
+                            auth, panel, request
+                        )
+                        .await),
+                    );
+                    route.delete(
+                        "/_profile/2fa",
+                        on_panel!(panel, |auth: Auth<U>, request: Request| profile::two_factor_disable(
+                            auth, panel, request
+                        )
+                        .await),
+                    );
+                    route.get(
+                        "/_profile/sessions",
+                        on_panel!(panel, |auth: Auth<U>, request: Request| profile::sessions(
+                            auth, panel, request
+                        )
+                        .await),
+                    );
+                    route.post(
+                        "/_profile/sessions/revoke-others",
+                        on_panel!(panel, |auth: Auth<U>, request: Request| profile::revoke_other_sessions(
+                            auth, panel, request
+                        )
+                        .await),
+                    );
+                }
                 // Every panel data route translates framework `422` messages via `translate_result`.
                 route.get("/_schema", {
                     let (panel, panels) = (panel.clone(), panels.clone());

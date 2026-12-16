@@ -54,6 +54,19 @@ pub(crate) async fn show<U: Authenticatable>(
             None,
             Vec::new(),
         ),
+        ["profile"] if panel.profile.is_some() => (
+            PageMeta {
+                kind: PageKind::Profile,
+                title: Text::ProfileTitle.get(locale).to_owned(),
+                resource: None,
+                record_key: None,
+                can: NOTHING,
+                trashed: false,
+            },
+            None,
+            None,
+            Vec::new(),
+        ),
         [slug] | [slug, "create"] => {
             let resource = panel.find_resource(slug).ok_or_else(not_found)?;
             if !resource.can_view_any(&user) {
@@ -150,6 +163,10 @@ pub(crate) async fn show<U: Authenticatable>(
         [slug, key, "edit"] => {
             let resource = panel.find_resource(slug).ok_or_else(not_found)?;
             let (row, title, page_actions) = resource.viewable(&user, key).await?;
+            // The edit page is for users who may change this record; the others open the view page.
+            if !row.update {
+                return Err(forbidden());
+            }
             relations = resource.relation_schemas(&user, row.update, false);
             let meta = resource.meta();
             (
@@ -195,6 +212,10 @@ pub(crate) async fn show<U: Authenticatable>(
         global_search: global_search(&panel, &user),
         panels: panels.links(&panel, &user),
         notifications: notifications(&panel, &user).await?,
+        profile: match meta_kind {
+            PageKind::Profile => Some(super::profile::capabilities(&panel, &user).await?),
+            _ => None,
+        },
     }))
 }
 

@@ -21,6 +21,7 @@ mod label;
 pub mod notifications;
 mod panel;
 mod panel_check;
+mod profile;
 mod provider;
 mod relation_manager;
 pub mod renderer;
@@ -28,6 +29,7 @@ mod resource;
 pub mod schema;
 mod search;
 mod table;
+pub mod two_factor;
 mod upload_security;
 mod validation_text;
 pub mod value;
@@ -52,6 +54,7 @@ pub use form::{Fieldset, Form, Section, Tab, Tabs};
 pub use infolist::{Infolist, InfolistSection};
 pub use panel::Panel;
 pub use panel_check::PanelError;
+pub use profile::Profile;
 pub use provider::TinoleafServiceProvider;
 pub use relation_manager::{BelongsToManyRelation, ForeignKeyColumn, HasManyRelation, RelationManager, TitleColumn};
 pub use renderer::Renderer;
@@ -74,7 +77,7 @@ pub mod prelude {
         CsvExport, CsvImport, DateColumn, DateEntry, DatePicker, DateTimePicker, DeleteAction, EditAction, Fieldset,
         FileUpload, ForceDeleteAction, Form, HeaderAction, ImageColumn, ImageEntry, Infolist, InfolistSection,
         MoneyColumn, MoneyEntry, MoneyInput, MultiSelect, NoInput, NumberColumn, NumberEntry, NumberInput, Panel,
-        Radio, RelationManager, Resource, ResourceAction, RestoreAction, Section, Select, SelectFilter, Stat,
+        Profile, Radio, RelationManager, Resource, ResourceAction, RestoreAction, Section, Select, SelectFilter, Stat,
         StatValue, StatsWidget, Tab, Table, TableWidget, Tabs, TagsInput, TernaryFilter, TextColumn, TextEntry,
         TextInput, Textarea, Toggle, ToggleColumn, TypedInput, ViewAction, WidgetContext,
     };

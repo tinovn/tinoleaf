@@ -3,7 +3,6 @@ package tinoleaf
 import (
 	"fmt"
 	"log/slog"
-	"strings"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -26,9 +25,6 @@ func (p *Panel[U]) register(app *laravel.Registrar, all []AnyPanel) error {
 	case "memory":
 		slog.Warn("tinoleaf: the cache store is memory; sign-in counters are lost on restart and not shared between servers. Use database or redis in production.", "panel", p.id)
 	}
-	if !defaultDatabaseIsSQLite(app.Config().Database) {
-		slog.Warn("tinoleaf: search ignores Vietnamese marks only on SQLite in 0.1.0; on this database `banh` does not find `bánh`.", "panel", p.id)
-	}
 	p.runtime = resources
 
 	app.Middleware(func(m *laravel.Middleware) {
@@ -40,9 +36,21 @@ func (p *Panel[U]) register(app *laravel.Registrar, all []AnyPanel) error {
 		route.Prefix(p.path).Without(inertia.Middleware{}).Group(func(panel *routing.Router) {
 			panel.JSON().Group(func(api *routing.Router) {
 				api.Post("/_login", p.login).Name(name + "sign-in")
+				if p.twoFactorOn() {
+					api.Post("/_login/2fa", p.loginTwoFactor).Name(name + "sign-in.two-factor")
+				}
 				api.Post("/_logout", p.logout).Name(name + "sign-out")
 				api.Middleware(panelAccess[U]{panel: p}).Group(func(api *routing.Router) {
 					api.Get("/_me", p.me).Name(name + "me")
+					if p.profile != nil {
+						api.Post("/_profile/password", p.changePassword).Name(name + "profile.password")
+						api.Post("/_profile/2fa/setup", p.twoFactorSetup).Name(name + "profile.two-factor.setup")
+						api.Post("/_profile/2fa/confirm", p.twoFactorConfirm).Name(name + "profile.two-factor.confirm")
+						api.Post("/_profile/2fa/recovery-codes", p.recoveryCodes).Name(name + "profile.two-factor.recovery-codes")
+						api.Delete("/_profile/2fa", p.twoFactorDisable).Name(name + "profile.two-factor.disable")
+						api.Get("/_profile/sessions", p.sessions).Name(name + "profile.sessions")
+						api.Post("/_profile/sessions/revoke-others", p.revokeOtherSessions).Name(name + "profile.sessions.revoke-others")
+					}
 					api.Middleware(validationLocale[U]{panel: p}).Group(func(data *routing.Router) {
 						data.Get("/_schema", p.schemaPage).Name(name + "schema")
 						data.Get("/_rows/{resource}", p.rowsOf).Name(name + "rows")
@@ -82,13 +90,4 @@ func (p *Panel[U]) register(app *laravel.Registrar, all []AnyPanel) error {
 		})
 	})
 	return nil
-}
-
-// defaultDatabaseIsSQLite reports whether the default connection's URL scheme is SQLite's.
-func defaultDatabaseIsSQLite(cfg config.Database) bool {
-	url := cfg.URL
-	if c, ok := cfg.Connections[cfg.Default]; cfg.Default != "" && ok {
-		url = c.URL
-	}
-	return url == "" || strings.HasPrefix(url, "sqlite:") || strings.HasPrefix(url, "file:")
 }

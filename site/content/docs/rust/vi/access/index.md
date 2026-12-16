@@ -13,7 +13,7 @@ Tinoleaf bảo vệ khu quản trị qua ba lớp kế tiếp nhau: cổng kiể
 {{snippet:admin-policy}}
 
 - **`access(fn(&U) -> bool)`:** bắt buộc trên mọi panel; quyết định ai là người quản trị được phép dùng panel (`view_panel`).
-- **`login_guard(fn(&U) -> bool)`:** thực thi các điều kiện an toàn tài khoản của riêng ứng dụng (đã xác minh email, không bị khoá, cấm hoặc tạm ngưng). Lệnh `tinoleaf:install` tự đọc `src/models/user.rs` bằng `syn` để sinh điều kiện `login_guard` an toàn—bao gồm cả việc từ chối tài khoản đang bật xác thực hai bước (`two_factor_secret` hoặc `two_factor_confirmed_at`) vì `0.1.0` chưa có màn hình nhập mã 2FA.
+- **`login_guard(fn(&U) -> bool)`:** thực thi các điều kiện an toàn tài khoản của riêng ứng dụng (đã xác minh email, không bị khoá, cấm hoặc tạm ngưng). Lệnh `tinoleaf:install` tự đọc `src/models/user.rs` bằng `syn` để sinh điều kiện `login_guard` an toàn—bao gồm cả việc từ chối tài khoản đang bật xác thực hai bước (`two_factor_secret` hoặc `two_factor_confirmed_at`) vì Tinoleaf không đọc các cột xác thực hai bước riêng của ứng dụng; xác thực hai bước của Tinoleaf lưu ở bảng riêng và bật trên trang hồ sơ.
 - **Kiểm tra trên mọi request:** middleware `PanelAccess` gọi cả `access` lẫn `login_guard` ở mọi request đã đăng nhập chứ không chỉ lúc đăng nhập. Khoá tài khoản hoặc gỡ cờ quản trị sẽ chặn ngay lập tức mọi phiên và cookie ghi nhớ đang mở bằng mã `403`.
 
 ## Policy trên từng resource {#policy-resource}
@@ -25,5 +25,6 @@ Sau khi qua cổng panel, mọi thao tác đọc và ghi trên từng resource t
 :::cards
 - access/sign-in-and-sessions | Đăng nhập và giới hạn thử | Luồng `_login` dựng sẵn, ba tầng bộ đếm nguyên tử, lỗi `422` đồng nhất và lệnh `make:tinoleaf-user`.
 - access/security-headers-and-csrf | Header bảo mật và CSRF | CSP chỉ `'self'`, chống nhúng khung, cơ chế cookie CSRF và kiểm tra đổi người dùng.
+- access/profile-and-two-factor | Hồ sơ và xác thực hai bước | Đổi mật khẩu, mã từ ứng dụng xác thực, mã khôi phục, danh sách phiên và khung khu nhân viên.
 - resources/authorization | Phân quyền resource | Chi tiết năm hàm phân quyền của resource và cờ `_can` trên từng dòng.
 :::

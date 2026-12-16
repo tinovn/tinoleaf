@@ -24,6 +24,21 @@ const (
 	textUnknownTrashed
 	textUnknownRange
 	textForceDeleteConflict
+	textTwoFactorCodeRequired
+	textTwoFactorCodeWrong
+	textTwoFactorExpired
+	textTwoFactorAlreadyOn
+	textTwoFactorSetupMissing
+	textTwoFactorOff
+	textCurrentPasswordRequired
+	textCurrentPasswordWrong
+	textNewPasswordRequired
+	textNewPasswordTooShort
+	textNewPasswordTooLong
+	textPasswordConfirmationMismatch
+	textProfileTitle
+	textUnknownBrowser
+	textOn
 )
 
 var texts = map[text][2]string{ // {vi, en}
@@ -31,18 +46,42 @@ var texts = map[text][2]string{ // {vi, en}
 		"Không đăng nhập được: email hoặc mật khẩu sai, hoặc tài khoản không được vào khu quản trị.",
 		"Could not sign in: the email or password is wrong, or the account may not use the admin area.",
 	},
-	textEmailRequired:    {"Nhập email.", "Enter your email."},
-	textPasswordRequired: {"Nhập mật khẩu.", "Enter your password."},
-	textNoPanelAccess:    {"Tài khoản này không được vào khu quản trị.", "This account may not use the admin area."},
-	textChoiceNotAllowed: {"Lựa chọn này không có trong danh sách.", "This choice is not in the list."},
-	textDashboard:        {"Tổng quan", "Dashboard"},
-	textCreate:           {"Thêm", "New"},
-	textSearchTooLong:    {"Từ khoá tìm kiếm dài tối đa 100 ký tự.", "The search text may have at most 100 characters."},
-	textUnknownSort:      {"Bảng không sắp xếp được theo cột này.", "The table cannot be sorted by this column."},
-	textUnknownDirection: {"Chiều sắp xếp là asc hoặc desc.", "The sort direction is asc or desc."},
-	textUnknownFilter:    {"Bộ lọc hoặc giá trị lọc không hợp lệ.", "The filter or its value is not valid."},
-	textIdsCount:         {"Chọn từ 1 đến 100 bản ghi.", "Select from 1 to 100 records."},
-	textReasonTooLong:    {"Lý do dài tối đa 1.000 ký tự.", "The reason may have at most 1,000 characters."},
+	textEmailRequired:         {"Nhập email.", "Enter your email."},
+	textTwoFactorCodeRequired: {"Nhập mã xác thực.", "Enter the verification code."},
+	textTwoFactorCodeWrong:    {"Mã xác thực không đúng hoặc đã được dùng.", "The verification code is wrong or was already used."},
+	textTwoFactorExpired: {
+		"Phiên đăng nhập đã hết hạn. Đăng nhập lại bằng email và mật khẩu.",
+		"The sign-in has expired. Sign in again with your email and password.",
+	},
+	textTwoFactorAlreadyOn: {
+		"Xác thực hai bước đang bật. Tắt đi trước khi cài lại.",
+		"Two-step sign-in is on. Turn it off before setting it up again.",
+	},
+	textTwoFactorSetupMissing: {
+		"Chưa có mã cài đặt. Bấm Bật xác thực hai bước để bắt đầu lại.",
+		"There is no setup to confirm. Start turning two-step sign-in on again.",
+	},
+	textTwoFactorOff:                 {"Xác thực hai bước đang tắt.", "Two-step sign-in is off."},
+	textCurrentPasswordRequired:      {"Nhập mật khẩu hiện tại.", "Enter your current password."},
+	textCurrentPasswordWrong:         {"Mật khẩu hiện tại không đúng.", "The current password is wrong."},
+	textNewPasswordRequired:          {"Nhập mật khẩu mới.", "Enter a new password."},
+	textNewPasswordTooShort:          {"Mật khẩu mới cần ít nhất %d ký tự.", "The new password needs at least %d characters."},
+	textNewPasswordTooLong:           {"Mật khẩu mới quá dài: tối đa 72 byte (chữ có dấu tính 2 đến 3 byte).", "The new password is too long: at most 72 bytes."},
+	textPasswordConfirmationMismatch: {"Mật khẩu nhập lại không khớp.", "The passwords do not match."},
+	textProfileTitle:                 {"Hồ sơ và bảo mật", "Profile and security"},
+	textUnknownBrowser:               {"Trình duyệt không rõ", "Unknown browser"},
+	textOn:                           {"trên", "on"},
+	textPasswordRequired:             {"Nhập mật khẩu.", "Enter your password."},
+	textNoPanelAccess:                {"Tài khoản này không được vào khu quản trị.", "This account may not use the admin area."},
+	textChoiceNotAllowed:             {"Lựa chọn này không có trong danh sách.", "This choice is not in the list."},
+	textDashboard:                    {"Tổng quan", "Dashboard"},
+	textCreate:                       {"Thêm", "New"},
+	textSearchTooLong:                {"Từ khoá tìm kiếm dài tối đa 100 ký tự.", "The search text may have at most 100 characters."},
+	textUnknownSort:                  {"Bảng không sắp xếp được theo cột này.", "The table cannot be sorted by this column."},
+	textUnknownDirection:             {"Chiều sắp xếp là asc hoặc desc.", "The sort direction is asc or desc."},
+	textUnknownFilter:                {"Bộ lọc hoặc giá trị lọc không hợp lệ.", "The filter or its value is not valid."},
+	textIdsCount:                     {"Chọn từ 1 đến 100 bản ghi.", "Select from 1 to 100 records."},
+	textReasonTooLong:                {"Lý do dài tối đa 1.000 ký tự.", "The reason may have at most 1,000 characters."},
 	textActionNoneAllowed: {
 		"Không bản ghi nào đã chọn được chạy thao tác này.",
 		"None of the selected records may run this action.",

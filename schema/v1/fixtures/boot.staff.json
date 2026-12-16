@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "area": "staff",
+    "environment_label": "Sản xuất",
+    "has_profile": true
+  }
+}

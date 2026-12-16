@@ -264,6 +264,8 @@ type Me struct {
 	ID    string `json:"id"`
 	Name  string `json:"name"`
 	Email string `json:"email"`
+	// Roles is the user's role names as one line, such as "Chủ cửa hàng", when the panel shows them.
+	Roles string `json:"roles,omitempty"`
 }
 
 // Error is the JSON error body returned for 401, 403, 404, 429, and 500 responses.

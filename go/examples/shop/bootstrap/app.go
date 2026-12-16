@@ -7,6 +7,8 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
+	"go.laravel.com/db/mysql"
+	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
@@ -48,7 +50,7 @@ func Options() laravel.Options {
 		},
 		Views: resources.Views,
 
-		Drivers:    []db.Driver{sqlite.Driver},
+		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
 		Migrations: migrations.All,
 		Schema:     schema.Dumps,
 		Seeders:    seeders.All,
@@ -70,6 +72,10 @@ func Options() laravel.Options {
 	opts.Configure = func(_ *config.Config, env *config.Env) {
 		configure(panel, env, "ADMIN_PATH", "DEMO_LOGINS")
 		configure(kitchen, env, "WAREHOUSE_PATH", "WAREHOUSE_DEMO_LOGINS")
+		if !services.IsPublicDemo(env) {
+			panel.Profile(admin.Profile())
+			kitchen.Profile(admin.Profile())
+		}
 	}
 	opts.Packages = []laravel.Package{tinoleaf.New(panel, kitchen)}
 	return opts

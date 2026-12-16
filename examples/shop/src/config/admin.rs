@@ -18,6 +18,14 @@ pub struct Admin {
 }
 
 impl Admin {
+    /// Demo công khai: một trong hai panel liệt kê tài khoản dùng chung, nên không ai được khoá hay đổi cách
+    /// đăng nhập của chúng.
+    pub fn public_demo(&self) -> bool {
+        [&self.demo_logins, &self.warehouse_demo_logins]
+            .into_iter()
+            .any(|logins| logins.as_deref().is_some_and(|l| !l.trim().is_empty()))
+    }
+
     /// Đường dẫn panel đã bỏ dấu `/` cuối (mặc định `/admin`; nếu đặt `/` thì trả chuỗi rỗng).
     pub fn normalized_path(&self) -> String {
         let Some(raw) = self.path.as_deref().map(str::trim).filter(|s| !s.is_empty()) else {

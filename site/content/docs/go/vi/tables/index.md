@@ -2,7 +2,7 @@
 title: Bảng
 navTitle: Tổng quan
 sectionTitle: Bảng
-description: Khai báo bảng danh sách trong Go với con trỏ trường có kiểm kiểu, tìm kiếm sqlitefold không dấu, bộ lọc chip và ba trạng thái, sắp xếp và phân trang.
+description: Khai báo bảng danh sách trong Go với con trỏ trường có kiểm kiểu, tìm kiếm tiếng Việt không dấu trên SQLite, PostgreSQL và MySQL, bộ lọc chip và ba trạng thái, sắp xếp và phân trang.
 order: 50
 ---
 
@@ -32,7 +32,8 @@ order: 50
 
 :::cards
 - tables/columns | Các loại cột | Cấu hình sáu loại cột Go, dòng phụ `.Description(..)`, nhãn màu và ẩn cột trên màn hẹp.
-- tables/search-and-filters | Tìm kiếm và bộ lọc | Tìm tiếng Việt không dấu, lọc theo quan hệ, chip lọc và sắp xếp.
+- tables/search-and-filters | Tìm kiếm và bộ lọc | Tìm tiếng Việt không dấu trên SQLite, PostgreSQL và MySQL, lọc theo quan hệ, chip lọc và sắp xếp.
+- guides/databases-and-search | Cơ sở dữ liệu và tìm kiếm | Xem biểu thức gấp dấu theo dialect và cách đánh chỉ mục cho bảng lớn.
 - tables/sqlitefold | Gói sqlitefold và fold | Cơ chế tăng tốc tìm tiếng Việt không dấu trên SQLite với `go/sqlitefold` và `go/fold`.
 - actions | Action | Cơ chế cờ `_can` từng dòng và xoá hàng loạt trong một transaction.
 - actions/exports-and-imports | Xuất và nhập CSV | Cấu hình `NewCSVExport` và `NewCSVImport` trên `*tinoleaf.Table` với kiểm quyền bắt buộc.

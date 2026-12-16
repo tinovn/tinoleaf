@@ -17,8 +17,13 @@ type User struct {
 	RememberToken   *string    `json:"-"`
 	IsAdmin         bool       `json:"is_admin"`
 	IsWarehouse     bool       `json:"is_warehouse"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
+	// Role shows in the account menu and the staff table: owner, manager or kitchen.
+	Role string `json:"role"`
+	// LockedAt is when the owner locked the account: it cannot sign in, and every session was ended.
+	LockedAt   *time.Time `json:"locked_at"`
+	LockReason *string    `json:"lock_reason"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
 }
 
 var _ auth.Authenticatable = User{}

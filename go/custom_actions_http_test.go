@@ -2,6 +2,7 @@ package tinoleaf_test
 
 import (
 	"context"
+	"strconv"
 	"testing"
 
 	"go.laravel.com/auth"
@@ -100,21 +101,21 @@ func TestSchemaPageEmitsFilteredCustomActions(t *testing.T) {
 		t.Fatalf("staff list header_actions = %+v, want empty", staffList.Table.HeaderActions)
 	}
 
+	draftID := strconv.FormatInt(draft.ID, 10)
+	publishedID := strconv.FormatInt(published.ID, 10)
+
 	// Edit page on draft: admin sees both publish and archive.
-	editDraft := pageOf(t, c.ActingAs(admin).Get("/admin/_schema?page=categories/1/edit").AssertOK().Body)
+	editDraft := pageOf(t, c.ActingAs(admin).Get("/admin/_schema?page=categories/"+draftID+"/edit").AssertOK().Body)
 	if len(editDraft.Actions) != 2 || editDraft.Actions[0].Name != "publish" || editDraft.Actions[1].Name != "archive" {
 		t.Fatalf("edit draft actions = %+v", editDraft.Actions)
 	}
 
 	// Edit page on already-published category: publish is filtered out by CanRun.
-	editPublished := pageOf(t, c.ActingAs(admin).Get("/admin/_schema?page=categories/2/edit").AssertOK().Body)
+	editPublished := pageOf(t, c.ActingAs(admin).Get("/admin/_schema?page=categories/"+publishedID+"/edit").AssertOK().Body)
 	if len(editPublished.Actions) != 1 || editPublished.Actions[0].Name != "archive" {
 		t.Fatalf("edit published actions = %+v", editPublished.Actions)
 	}
 
-	// Staff gets no page actions on edit page.
-	staffEdit := pageOf(t, c.ActingAs(staff).Get("/admin/_schema?page=categories/1/edit").AssertOK().Body)
-	if len(staffEdit.Actions) != 0 {
-		t.Fatalf("staff edit actions = %+v, want empty", staffEdit.Actions)
-	}
+	// Staff may not change categories: no edit page, so no page actions either.
+	c.ActingAs(staff).Get("/admin/_schema?page=categories/" + draftID + "/edit").AssertForbidden()
 }

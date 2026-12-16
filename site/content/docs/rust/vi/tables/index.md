@@ -32,7 +32,8 @@ order: 50
 
 :::cards
 - tables/columns | Các loại cột | Cấu hình sáu loại cột, dòng phụ `.description(..)`, nhãn màu và ẩn cột trên màn hẹp.
-- tables/search-and-filters | Tìm kiếm và bộ lọc | Tìm tiếng Việt không dấu, lọc theo quan hệ, chip lọc và sắp xếp.
+- tables/search-and-filters | Tìm kiếm và bộ lọc | Tìm tiếng Việt không dấu trên SQLite, PostgreSQL và MySQL, lọc theo quan hệ, chip lọc và sắp xếp.
+- guides/databases-and-search | Cơ sở dữ liệu và tìm kiếm | Xem biểu thức gấp dấu theo dialect và cách đánh chỉ mục cho bảng lớn.
 - actions | Action | Cơ chế cờ `_can` từng dòng và xoá hàng loạt trong một transaction.
 - actions/exports-and-imports | Xuất và nhập CSV | Cấu hình `CsvExport` và `CsvImport` ở cấp `Table` với kiểm quyền bắt buộc.
 :::

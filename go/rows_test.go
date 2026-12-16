@@ -3,7 +3,9 @@ package tinoleaf_test
 import (
 	"context"
 	json "encoding/json/v2"
+	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -101,14 +103,23 @@ func productsResource() *tinoleaf.Resource[Product, User] {
 	}
 }
 
+type shopFixture struct {
+	c, a *laraveltest.Client
+	cat  [3]int64 // Bánh kem, Bánh mì, Kín
+	prod [5]int64 // Bánh kem dâu 20 cm, Bánh mì bơ tỏi, BÁNH KEM ĐẶC BIỆT, Giảm 50%_off, Ẩn đi
+}
+
+func (s shopFixture) catKey(i int) string  { return strconv.FormatInt(s.cat[i], 10) }
+func (s shopFixture) prodKey(i int) string { return strconv.FormatInt(s.prod[i], 10) }
+
 // shop seeds three categories (the third outside the category resource's Query) and products.
-func shop(t *testing.T) (*laraveltest.Client, *laraveltest.Client) {
+func shop(t *testing.T) shopFixture {
 	t.Helper()
 	return shopWith(t, nil)
 }
 
 // shopWith is shop with dashboard widgets built on the products resource of the panel.
-func shopWith(t *testing.T, widgets func(products *tinoleaf.Resource[Product, User]) []tinoleaf.Widget[User]) (*laraveltest.Client, *laraveltest.Client) {
+func shopWith(t *testing.T, widgets func(products *tinoleaf.Resource[Product, User]) []tinoleaf.Widget[User]) shopFixture {
 	t.Helper()
 	products := productsResource()
 	panel := shopPanel(true).Resource(products)
@@ -119,24 +130,29 @@ func shopWith(t *testing.T, widgets func(products *tinoleaf.Resource[Product, Us
 	}
 	c := newApp(t, panel)
 	ctx := c.Context()
-	for _, name := range []string{"Bánh kem", "Bánh mì", "Kín"} {
-		if err := model.Create(ctx, &Category{Name: name}); err != nil {
+	var cats [3]int64
+	for i, name := range []string{"Bánh kem", "Bánh mì", "Kín"} {
+		cat := Category{Name: name}
+		if err := model.Create(ctx, &cat); err != nil {
 			t.Fatal(err)
 		}
+		cats[i] = cat.ID
 	}
-	for _, p := range []Product{
-		{Name: "Bánh kem dâu 20 cm", SKU: "BK-0142", CategoryID: 1, Price: 390000, Visible: true},
-		{Name: "Bánh mì bơ tỏi", SKU: "BM-0007", CategoryID: 2, Price: 35000, Visible: true},
-		{Name: "BÁNH KEM ĐẶC BIỆT", SKU: "BK-0200", CategoryID: 1, Price: 520000},
-		{Name: "Giảm 50%_off", SKU: "KM-0001", CategoryID: 3, Price: 10000, Visible: true},
-		{Name: "Ẩn đi", SKU: "AN-0001", CategoryID: 1, Price: 1},
+	var prods [5]int64
+	for i, p := range []Product{
+		{Name: "Bánh kem dâu 20 cm", SKU: "BK-0142", CategoryID: cats[0], Price: 390000, Visible: true},
+		{Name: "Bánh mì bơ tỏi", SKU: "BM-0007", CategoryID: cats[1], Price: 35000, Visible: true},
+		{Name: "BÁNH KEM ĐẶC BIỆT", SKU: "BK-0200", CategoryID: cats[0], Price: 520000},
+		{Name: "Giảm 50%_off", SKU: "KM-0001", CategoryID: cats[2], Price: 10000, Visible: true},
+		{Name: "Ẩn đi", SKU: "AN-0001", CategoryID: cats[0], Price: 1},
 	} {
 		if err := model.Create(ctx, &p); err != nil {
 			t.Fatal(err)
 		}
+		prods[i] = p.ID
 	}
 	admin := makeUser(t, c, "admin@example.vn", true, false)
-	return c, c.ActingAs(admin)
+	return shopFixture{c: c, a: c.ActingAs(admin), cat: cats, prod: prods}
 }
 
 type rowsPage struct {
@@ -165,8 +181,8 @@ func names(page rowsPage) string {
 }
 
 func TestRowsProjectTheDeclaredColumns(t *testing.T) {
-	_, a := shop(t)
-	res := a.Get("/admin/_rows/products").AssertOK()
+	s := shop(t)
+	res := s.a.Get("/admin/_rows/products").AssertOK()
 	var keys map[string]any
 	if err := json.Unmarshal([]byte(res.Body), &keys); err != nil {
 		t.Fatal(err)
@@ -174,67 +190,67 @@ func TestRowsProjectTheDeclaredColumns(t *testing.T) {
 	if len(keys) != 13 {
 		t.Errorf("paginator keys %v", keys)
 	}
-	page := rowsOf(t, a, "")
+	page := rowsOf(t, s.a, "")
 	if page.Total != 4 || page.PerPage != 25 {
 		t.Errorf("total %d per page %d", page.Total, page.PerPage)
 	}
 	// Newest key first; product 4 is in category 3, which the category resource does not show.
 	row, _ := json.Marshal(page.Data[0])
-	sameJSON(t, row, []byte(`{"_key":"4","_can":{"update":true,"delete":false},"name":"Giảm 50%_off","sku":"KM-0001","category.name":null,"price":10000,"visible":true}`))
+	sameJSON(t, row, []byte(fmt.Sprintf(`{"_key":%q,"_can":{"update":true,"delete":false},"name":"Giảm 50%%_off","sku":"KM-0001","category.name":null,"price":10000,"visible":true}`, s.prodKey(3))))
 	row, _ = json.Marshal(page.Data[3])
-	sameJSON(t, row, []byte(`{"_key":"1","_can":{"update":false,"delete":false},"name":"Bánh kem dâu 20 cm","sku":"BK-0142","category.name":"Bánh kem","price":390000,"visible":true}`))
+	sameJSON(t, row, []byte(fmt.Sprintf(`{"_key":%q,"_can":{"update":false,"delete":false},"name":"Bánh kem dâu 20 cm","sku":"BK-0142","category.name":"Bánh kem","price":390000,"visible":true}`, s.prodKey(0))))
 }
 
 func TestSearchIgnoresMarksAndCase(t *testing.T) {
-	c, a := shop(t)
+	s := shop(t)
 	nfd := "Ba\u0301nh mi\u0300 que" // stored decomposed
-	if err := model.Create(c.Context(), &Product{Name: nfd, SKU: "BM-0300", CategoryID: 2, Price: 5000}); err != nil {
+	if err := model.Create(s.c.Context(), &Product{Name: nfd, SKU: "BM-0300", CategoryID: s.cat[1], Price: 5000}); err != nil {
 		t.Fatal(err)
 	}
 	for _, registered := range []bool{true, false} { // tinoleaf_fold, then nested replace()
 		foldsql.Registered.Store(registered)
-		if got := names(rowsOf(t, a, "q="+url.QueryEscape("banh kem"))); got != `"BÁNH KEM ĐẶC BIỆT","Bánh kem dâu 20 cm"` {
+		if got := names(rowsOf(t, s.a, "q="+url.QueryEscape("banh kem"))); got != `"BÁNH KEM ĐẶC BIỆT","Bánh kem dâu 20 cm"` {
 			t.Errorf("registered=%v: %s", registered, got)
 		}
-		if got := names(rowsOf(t, a, "q="+url.QueryEscape("bánh MÌ"))); got != `"`+nfd+`","Bánh mì bơ tỏi"` {
+		if got := names(rowsOf(t, s.a, "q="+url.QueryEscape("bánh MÌ"))); got != `"`+nfd+`","Bánh mì bơ tỏi"` {
 			t.Errorf("registered=%v: NFD: %s", registered, got)
 		}
-		if got := names(rowsOf(t, a, "q="+url.QueryEscape("DAC biet"))); got != `"BÁNH KEM ĐẶC BIỆT"` {
+		if got := names(rowsOf(t, s.a, "q="+url.QueryEscape("DAC biet"))); got != `"BÁNH KEM ĐẶC BIỆT"` {
 			t.Errorf("registered=%v: %s", registered, got)
 		}
-		if got := names(rowsOf(t, a, "q="+url.QueryEscape("50%_"))); got != `"Giảm 50%_off"` {
+		if got := names(rowsOf(t, s.a, "q="+url.QueryEscape("50%_"))); got != `"Giảm 50%_off"` {
 			t.Errorf("registered=%v: %%: %s", registered, got)
 		}
-		if got := names(rowsOf(t, a, "q="+url.QueryEscape("0%"))); got != `"Giảm 50%_off"` {
+		if got := names(rowsOf(t, s.a, "q="+url.QueryEscape("0%"))); got != `"Giảm 50%_off"` {
 			t.Errorf("registered=%v: %%: %s", registered, got)
 		}
-		if got := rowsOf(t, a, "q="+url.QueryEscape("ẩn đi")).Total; got != 0 {
+		if got := rowsOf(t, s.a, "q="+url.QueryEscape("ẩn đi")).Total; got != 0 {
 			t.Errorf("a record outside Query was found")
 		}
 	}
 	foldsql.Registered.Store(true)
-	res := a.Get("/admin/_rows/products?q=" + strings.Repeat("a", 101)).AssertStatus(422)
+	res := s.a.Get("/admin/_rows/products?q=" + strings.Repeat("a", 101)).AssertStatus(422)
 	assertSchema(t, "ValidationError", res.Body)
 }
 
 func TestRowsSortFilterAndPage(t *testing.T) {
-	_, a := shop(t)
-	if got := names(rowsOf(t, a, "sort=price&dir=desc")); got != `"BÁNH KEM ĐẶC BIỆT","Bánh kem dâu 20 cm","Bánh mì bơ tỏi","Giảm 50%_off"` {
+	s := shop(t)
+	if got := names(rowsOf(t, s.a, "sort=price&dir=desc")); got != `"BÁNH KEM ĐẶC BIỆT","Bánh kem dâu 20 cm","Bánh mì bơ tỏi","Giảm 50%_off"` {
 		t.Errorf("sort: %s", got)
 	}
-	if got := names(rowsOf(t, a, "filter[category_id]=1&sort=name")); got != `"BÁNH KEM ĐẶC BIỆT","Bánh kem dâu 20 cm"` {
+	if got := names(rowsOf(t, s.a, "filter[category_id]="+s.catKey(0)+"&sort=name")); got != `"BÁNH KEM ĐẶC BIỆT","Bánh kem dâu 20 cm"` {
 		t.Errorf("filter: %s", got)
 	}
-	if got := rowsOf(t, a, "filter[visible]=false").Total; got != 1 {
+	if got := rowsOf(t, s.a, "filter[visible]=false").Total; got != 1 {
 		t.Errorf("ternary filter: %d", got)
 	}
-	if got := rowsOf(t, a, "filter[visible]=").Total; got != 4 {
+	if got := rowsOf(t, s.a, "filter[visible]=").Total; got != 4 {
 		t.Errorf("empty filter: %d", got)
 	}
-	if got := rowsOf(t, a, "per_page=10").PerPage; got != 10 {
+	if got := rowsOf(t, s.a, "per_page=10").PerPage; got != 10 {
 		t.Errorf("per_page %d", got)
 	}
-	if got := rowsOf(t, a, "per_page=7").PerPage; got != 25 {
+	if got := rowsOf(t, s.a, "per_page=7").PerPage; got != 25 {
 		t.Errorf("per_page 7 → %d", got)
 	}
 	for query, field := range map[string]string{
@@ -246,7 +262,7 @@ func TestRowsSortFilterAndPage(t *testing.T) {
 		"filter[category_id]=a1": "filter.category_id",
 		"filter[visible]=1":      "filter.visible",
 	} {
-		res := a.Get("/admin/_rows/products?" + query).AssertStatus(422)
+		res := s.a.Get("/admin/_rows/products?" + query).AssertStatus(422)
 		assertSchema(t, "ValidationError", res.Body)
 		if !strings.Contains(res.Body, `"`+field+`"`) {
 			t.Errorf("%s: %s", query, res.Body)
@@ -255,11 +271,11 @@ func TestRowsSortFilterAndPage(t *testing.T) {
 }
 
 func TestRowsNeedViewAny(t *testing.T) {
-	c, a := shop(t)
-	staff(t, c).Get("/admin/_rows/products").AssertForbidden()
-	a.Get("/admin/_rows/secrets").AssertForbidden()
-	a.Get("/admin/_rows/nothing").AssertNotFound()
-	c.Get("/admin/_rows/products").AssertUnauthorized()
+	s := shop(t)
+	staff(t, s.c).Get("/admin/_rows/products").AssertForbidden()
+	s.a.Get("/admin/_rows/secrets").AssertForbidden()
+	s.a.Get("/admin/_rows/nothing").AssertNotFound()
+	s.c.Get("/admin/_rows/products").AssertUnauthorized()
 }
 
 // staff signs in an admin who passes the panel gate but has no permission on the test resources.

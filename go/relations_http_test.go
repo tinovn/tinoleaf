@@ -337,40 +337,42 @@ func TestAttachAndDetachChangeOnlyRecordsInSight(t *testing.T) {
 }
 
 func TestEditAndViewPagesListTheRelationsTheUserMayUse(t *testing.T) {
-	s := newRelationShop(t)
-	page := func(c *laraveltest.Client, path string) tinoschema.Page {
+	page := func(t *testing.T, c *laraveltest.Client, path string) tinoschema.Page {
 		t.Helper()
 		return pageOf(t, c.Get("/admin/_schema?page="+path).AssertOK().Body)
 	}
 
-	edit := page(s.admin, "categories/"+s.cakes+"/edit")
-	if len(edit.Relations) != 2 || edit.Relations[0].Name != "products" || edit.Relations[0].Kind != tinoschema.RelationKindHasMany {
-		t.Fatalf("edit relations = %+v", edit.Relations)
-	}
-	if got := edit.Relations[0].Can; got != (tinoschema.RelationCan{Create: true}) || edit.Relations[0].Form == nil {
-		t.Fatalf("products relation can = %+v, form = %v", got, edit.Relations[0].Form)
-	}
-	// Without a form, nothing is created.
-	if edit.Relations[1].Can.Create {
-		t.Fatal("a relation without a form may not create")
-	}
-	// The view page is read-only for a relation that does not allow writes there.
-	if view := page(s.admin, "categories/"+s.cakes); view.Relations[0].Can.Create {
-		t.Fatal("view page relation may not create")
-	}
-	// Viewers may not change the category.
-	if viewers := page(s.viewer, "categories/"+s.cakes); viewers.Relations[0].Can.Create {
-		t.Fatal("viewer may not create")
-	}
+	t.Run("has_many", func(t *testing.T) {
+		s := newRelationShop(t)
+		edit := page(t, s.admin, "categories/"+s.cakes+"/edit")
+		if len(edit.Relations) != 2 || edit.Relations[0].Name != "products" || edit.Relations[0].Kind != tinoschema.RelationKindHasMany {
+			t.Fatalf("edit relations = %+v", edit.Relations)
+		}
+		if got := edit.Relations[0].Can; got != (tinoschema.RelationCan{Create: true}) || edit.Relations[0].Form == nil {
+			t.Fatalf("products relation can = %+v, form = %v", got, edit.Relations[0].Form)
+		}
+		// Without a form, nothing is created.
+		if edit.Relations[1].Can.Create {
+			t.Fatal("a relation without a form may not create")
+		}
+		// The view page is read-only for a relation that does not allow writes there.
+		if view := page(t, s.admin, "categories/"+s.cakes); view.Relations[0].Can.Create {
+			t.Fatal("view page relation may not create")
+		}
+		// Viewers may not change the category.
+		if viewers := page(t, s.viewer, "categories/"+s.cakes); viewers.Relations[0].Can.Create {
+			t.Fatal("viewer may not create")
+		}
+	})
 
-	combos, viewer, _ := newComboRelations(t)
-	combo := combos.combo(t)
-	staffPage := page(combos.staff, "combos/"+combo+"/edit")
-	if len(staffPage.Relations) != 1 || staffPage.Relations[0].Can != (tinoschema.RelationCan{Attach: true, Detach: true}) {
-		t.Fatalf("combo relations = %+v", staffPage.Relations)
-	}
-	// Categories are not listed for viewers: the relation is left out.
-	if hidden := page(viewer, "combos/"+combo+"/edit"); len(hidden.Relations) != 0 {
-		t.Fatalf("viewer combo relations = %+v", hidden.Relations)
-	}
+	t.Run("belongs_to_many", func(t *testing.T) {
+		combos, viewer, _ := newComboRelations(t)
+		combo := combos.combo(t)
+		staffPage := page(t, combos.staff, "combos/"+combo+"/edit")
+		if len(staffPage.Relations) != 1 || staffPage.Relations[0].Can != (tinoschema.RelationCan{Attach: true, Detach: true}) {
+			t.Fatalf("combo relations = %+v", staffPage.Relations)
+		}
+		// Viewers may not change the combo: no edit page at all.
+		viewer.WithHeader("Accept", "application/json").Get("/admin/_schema?page=combos/" + combo + "/edit").AssertForbidden()
+	})
 }

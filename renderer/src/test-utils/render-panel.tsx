@@ -30,6 +30,7 @@ const PAGES: Record<string, string> = {
   "": "page.shop-dashboard",
   products: "page.shop-products-list",
   "products/create": "page.shop-products-create",
+  profile: "page.profile",
 };
 
 function defaults(req: SentRequest): Response {

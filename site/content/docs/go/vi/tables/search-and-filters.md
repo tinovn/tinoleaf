@@ -2,7 +2,7 @@
 title: Tìm kiếm và bộ lọc
 navTitle: Tìm kiếm và bộ lọc
 groupTitle: Hướng dẫn
-description: Cấu hình tìm kiếm tiếng Việt không dấu trên SQLite, bộ lọc NewSelectFilter dạng chip hoặc quan hệ, NewTernaryFilter và sắp xếp theo danh sách trắng trong Go.
+description: Cấu hình tìm kiếm tiếng Việt không dấu trên SQLite, PostgreSQL và MySQL, bộ lọc NewSelectFilter dạng chip hoặc quan hệ, NewTernaryFilter và sắp xếp theo danh sách trắng trong Go.
 order: 52
 ---
 
@@ -12,9 +12,9 @@ Tinoleaf kiểm tra chặt mọi tham số `q`, `filter[name]`, `sort`, `dir` v�
 
 Gắn `.Searchable()` lên các `TextColumn` trực tiếp của model để mở ô tìm kiếm trên đầu bảng (`GET _rows/{slug}?q=...`):
 
-- **Gộp dấu tiếng Việt trên SQLite:** khi import `_ "github.com/tinovn/tinoleaf/go/sqlitefold"`, SQLite chạy `tinoleaf_fold(col) LIKE ? ESCAPE '\'` đối chiếu với `fold.Contains(fold.Fold(q))` (nếu không import `sqlitefold`, Tinoleaf tự sinh biểu thức `replace()` lồng nhau cho kết quả giống hệt). Gõ `banh mi` hoặc `bk-0142` đều khớp `Bánh mì bơ tỏi` và `BK-0142`.
-- **An toàn và giới hạn độ dài:** `fold.Contains` thoát đầy đủ `\`, `%` và `_` trên mọi hệ CSDL; từ khoá `q` tối đa 100 ký tự Unicode (vượt quá trả `422`).
-- **Driver khác và cột quan hệ:** trên PostgreSQL hoặc MySQL ở bản `go/v0.1.0`, tìm kiếm dùng `LIKE` giữ nguyên dấu và ghi cảnh báo lúc khởi động. Cột quan hệ (`.Relationship(..)`) chưa hỗ trợ `Searchable` hoặc `Sortable` ở `go/v0.1.0`.
+- **Gộp dấu tiếng Việt trên SQLite, PostgreSQL và MySQL:** Tinoleaf luôn gấp từ khoá bằng `fold.Contains(fold.Fold(q))` và gấp cột SQL bằng cùng bảng trên cả ba hệ — `tinoleaf_fold(col)` (hoặc `replace()` lồng) trên SQLite, một lời gọi `translate(lower(cast(... as text)), ...)` trên PostgreSQL, và `replace()` lồng quanh `lower(cast(... as char))` trích dẫn bằng dấu huyền trên MySQL/MariaDB. Gõ `banh mi` hay `dak lak` đều khớp cả chuỗi NFC (`Bánh mì Đắk Lắk`) lẫn NFD (`Ba\u0301nh mi\u0300`).
+- **An toàn và giới hạn độ dài:** `fold.Contains` thoát đầy đủ `\`, `%` và `_` trên mọi hệ CSDL (`escape '\'` trên SQLite và PostgreSQL, `escape '\\'` trên MySQL/MariaDB); từ khoá `q` tối đa 100 ký tự Unicode (vượt quá trả `422`).
+- **Cột quan hệ:** cột quan hệ (`.Relationship(..)`) chưa hỗ trợ `Searchable` hoặc `Sortable`. Xem thêm hướng dẫn Cơ sở dữ liệu và tìm kiếm để đánh chỉ mục cho bảng lớn.
 
 ## Bộ lọc `NewSelectFilter` và `.Chips()` {#select-filter}
 
@@ -38,6 +38,7 @@ tinoleaf.NewTernaryFilter(&p.IsVisible).
 ```
 
 :::cards
+- guides/databases-and-search | Cơ sở dữ liệu và tìm kiếm | Cấu hình PostgreSQL hoặc MySQL và đánh chỉ mục tìm kiếm tiếng Việt không dấu.
 - tables/sqlitefold | Gói sqlitefold và fold | Kiến trúc chi tiết của hai gói con `go/sqlitefold` và `go/fold`.
 - reference/http-contract | Schema v1 và hợp đồng HTTP | Đối chiếu quy tắc kiểm tham số của `_rows` và `_options`.
 :::

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -28,7 +29,7 @@ func loginFixture(t *testing.T) []byte {
 
 func TestSignInKeepsTheSessionOnlyForAPanelUser(t *testing.T) {
 	c := newApp(t)
-	makeUser(t, c, "admin@example.vn", true, false)
+	admin := makeUser(t, c, "admin@example.vn", true, false)
 	before := c.Get("/session-id").AssertOK().Body
 
 	res := c.PostJSON("/admin/_login", loginBody("  admin@example.vn ", password, false))
@@ -38,7 +39,7 @@ func TestSignInKeepsTheSessionOnlyForAPanelUser(t *testing.T) {
 	}
 	me := c.Get("/admin/_me").AssertOK()
 	assertSchema(t, "Me", me.Body)
-	sameJSON(t, []byte(me.Body), []byte(`{"id":"1","name":"Minh Anh","email":"admin@example.vn"}`))
+	sameJSON(t, []byte(me.Body), []byte(fmt.Sprintf(`{"id":%q,"name":"Minh Anh","email":"admin@example.vn"}`, strconv.FormatInt(admin.ID, 10))))
 
 	c.PostJSON("/admin/_logout", nil).AssertNoContent()
 	c.Get("/admin/_me").AssertUnauthorized()
@@ -120,6 +121,14 @@ func TestSignInCounters(t *testing.T) {
 		c.Get("/admin/_me").AssertUnauthorized()
 		// Someone at another address who only knows the email cannot lock its owner out.
 		c.WithIP("198.51.100.9").PostJSON("/admin/_login", loginBody("admin@example.vn", password, false)).AssertNoContent()
+	})
+	t.Run("account and IP: marks, decomposed marks and full-width letters are one account", func(t *testing.T) {
+		c := newApp(t)
+		makeUser(t, c, "admin@example.vn", true, false)
+		for _, email := range []string{"ADMIN@EXAMPLE.VN", "\u00e1dmin@example.vn", "a\u0301dmin@example.vn", "\uff41\uff44\uff4d\uff49\uff4e@example.vn", "\u1ea0dmin@example.vn"} {
+			c.PostJSON("/admin/_login", loginBody(email, "wrong password!", false)).AssertStatus(422)
+		}
+		c.PostJSON("/admin/_login", loginBody("admin@example.vn", password, false)).AssertTooManyRequests()
 	})
 	t.Run("IP: 20 in 15 minutes over every account, an IPv6 /64 counts as one", func(t *testing.T) {
 		c := newApp(t)

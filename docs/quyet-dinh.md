@@ -126,7 +126,7 @@ Báo cáo đầy đủ nằm trong hồ sơ của plan (`review-p8-rust.md`): 0 
   - **L12.** Doc của `can_view`: chỉ chặn mở một bản ghi; muốn ẩn khỏi danh sách thì lọc trong `query(user)`.
 - **Lead quyết theo uỷ quyền, giữ ở 0.1.0:**
   - **M2, khoá tài khoản từ xa (coordinator quyết theo uỷ quyền của Sếp, 14/12/2026; đã đổi).** Bộ đếm 5 lần / 15 phút giờ theo email **và** IP, như starter kit của Laravel (Breeze, Fortify) và Filament: người trong cộng đồng Laravel quen hành vi này, và người lạ chỉ biết email không giữ được tài khoản quản trị ở `429`. Thêm trần rộng 50 lần / 60 phút theo email trên mọi IP, để dò mật khẩu rải qua nhiều địa chỉ vẫn bị chặn; một người gõ sai không chạm tới mức đó. Bộ đếm theo IP (20 lần / 15 phút) giữ nguyên. Test: `someone_elsewhere_cannot_lock_an_account_out`, `fifty_failures_of_an_account_from_anywhere_in_an_hour_get_429`.
-  - **M1.** MySQL chưa hỗ trợ ở 0.1.0. Trước khi hỗ trợ: khoá bộ đếm phải gộp chữ như collation của CSDL (NFKC, bỏ dấu, chữ thường), không thì `ádmin@` và `admin@` có hai bộ đếm.
+  - **M1.** MySQL chưa hỗ trợ ở 0.1.0. Trước khi hỗ trợ: khoá bộ đếm phải gộp chữ như collation của CSDL (NFKC, bỏ dấu, chữ thường), không thì `ádmin@` và `admin@` có hai bộ đếm. **Đã làm (0.2, Đợt 5):** khoá = NFKD, bỏ mọi dấu tổ hợp, `đ` → `d`, chữ thường (Rust `login_rate_key`, Go `loginRateKey`).
   - **L4.** Tìm không dấu chỉ gộp chữ tiếng Việt; chữ có dấu của ngôn ngữ khác (`Ö`, `İ`) có thể không khớp. Để sau.
   - **L5.** Số tiền và số nguyên trên 2^53 − 1 không bị chặn ở input; trình duyệt làm tròn. Tiền VND thực tế nhỏ hơn rất nhiều; thêm trần ở 0.2.0.
   - **L7.** Kiểm cache lúc khởi động chỉ xét store cấp trên, không xét store con của `Failover` hay store `Custom`.

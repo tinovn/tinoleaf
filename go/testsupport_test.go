@@ -3,6 +3,7 @@ package tinoleaf_test
 import (
 	"context"
 	json "encoding/json/v2"
+	"os"
 	"reflect"
 	"strconv"
 	"testing"
@@ -13,6 +14,8 @@ import (
 	"go.laravel.com/cache"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
+	"go.laravel.com/db/mysql"
+	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
@@ -106,6 +109,7 @@ var migrations = []db.Migration{
 	{Name: "0007_create_combos_table", Run: createCombos},
 	{Name: "0008_create_tinoleaf_notifications_table", Run: tinoleaf.CreateNotificationsTable},
 	{Name: "0009_create_albums_table", Run: createAlbums},
+	{Name: "0010_create_tinoleaf_two_factor_table", Run: tinoleaf.CreateTwoFactorTable},
 }
 
 func viewPanel(_ context.Context, u *User) error { return auth.Allow(u.IsAdmin) }
@@ -116,6 +120,14 @@ func adminPanel() *tinoleaf.Panel[User] {
 		LoginGuard(func(u *User) bool { return !u.IsLocked })
 }
 
+// testDatabaseURL returns TINOLEAF_TEST_DATABASE_URL when set, else SQLite in-memory.
+func testDatabaseURL() string {
+	if u := os.Getenv("TINOLEAF_TEST_DATABASE_URL"); u != "" {
+		return u
+	}
+	return "sqlite::memory:"
+}
+
 // newApp starts the test app: the panel, the app's own session guard and Inertia (added after the package,
 // as the starter does), and two routes of the app outside the panel.
 func newApp(t *testing.T, panels ...tinoleaf.AnyPanel) *laraveltest.Client {
@@ -124,7 +136,7 @@ func newApp(t *testing.T, panels ...tinoleaf.AnyPanel) *laraveltest.Client {
 		panels = []tinoleaf.AnyPanel{adminPanel()}
 	}
 	return laraveltest.New(t, laravel.Options{
-		Drivers:    []db.Driver{sqlite.Driver},
+		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
 		Migrations: migrations,
 		Packages:   []laravel.Package{tinoleaf.New(panels...)},
 		Middleware: func(m *laravel.Middleware, _ *config.Config) {
@@ -151,7 +163,7 @@ func newApp(t *testing.T, panels ...tinoleaf.AnyPanel) *laraveltest.Client {
 				return web.NoContent()
 			})
 		}},
-	}, laraveltest.Env(map[string]string{"DATABASE_URL": "sqlite::memory:", "BCRYPT_ROUNDS": "4", "CACHE_STORE": "database"}), laraveltest.RefreshDatabase, laraveltest.FakeDisk("local"))
+	}, laraveltest.Env(map[string]string{"DATABASE_URL": testDatabaseURL(), "BCRYPT_ROUNDS": "4", "CACHE_STORE": "database"}), laraveltest.RefreshDatabase, laraveltest.FakeDisk("local"))
 }
 
 func makeUser(t *testing.T, c *laraveltest.Client, email string, admin, locked bool) *User {

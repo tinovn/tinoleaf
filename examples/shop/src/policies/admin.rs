@@ -11,9 +11,9 @@ impl AdminPolicy {
         user.is_admin
     }
 
-    /// Từ chối tài khoản chưa xác minh email. Tinoleaf hỏi khi đăng nhập và ở mọi request.
+    /// Từ chối tài khoản chưa xác minh email hoặc đang bị khoá. Tinoleaf hỏi khi đăng nhập và ở mọi request.
     pub fn login_guard(user: &User) -> bool {
-        user.email_verified_at.is_some()
+        user.email_verified_at.is_some() && user.locked_at.is_none()
     }
 }
 // docs:end

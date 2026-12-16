@@ -5,6 +5,7 @@ use super::common::{Icon, Locale, is_false};
 use super::form::Form;
 use super::infolist::Infolist;
 use super::notification::NotificationsConfig;
+use super::profile::{PanelArea, ProfileCapabilities};
 use super::relation::RelationManager;
 use super::search::GlobalSearchConfig;
 use super::table::Table;
@@ -30,6 +31,15 @@ pub struct PanelInfo {
     pub locale: Locale,
     /// IANA time zone used to show dates.
     pub timezone: String,
+    /// `Staff` draws the staff area frame.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub area: Option<PanelArea>,
+    /// Environment chip on the top bar of a staff area, such as "Sản xuất".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment_label: Option<String>,
+    /// The panel has a profile page (`{path}/profile`).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub has_profile: bool,
 }
 
 /// JSON in the `data-boot` attribute of the HTML shell: enough to draw the login page without a request.
@@ -95,6 +105,7 @@ pub enum PageKind {
     Create,
     Edit,
     View,
+    Profile,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -153,4 +164,7 @@ pub struct Page {
     /// Notification center configuration when the panel enables database notifications.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notifications: Option<NotificationsConfig>,
+    /// What the profile page offers, on the profile page only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<ProfileCapabilities>,
 }

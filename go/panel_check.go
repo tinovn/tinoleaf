@@ -62,6 +62,17 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 			return nil, fail("NotificationsPollSeconds(%d) must be 30 to 300.", p.notificationsPollSeconds)
 		}
 	}
+	if p.environmentLabel != "" && (strings.TrimSpace(p.environmentLabel) == "" || utf8.RuneCountInString(p.environmentLabel) > 40) {
+		return nil, fail("EnvironmentLabel must be 1 to 40 characters.")
+	}
+	if p.profile != nil {
+		if p.profile.passwordMinLength < 8 || p.profile.passwordMinLength > 128 {
+			return nil, fail("PasswordMinLength(%d) must be 8 to 128.", p.profile.passwordMinLength)
+		}
+		if issuer := p.profile.twoFactorIssuer; issuer != "" && (strings.TrimSpace(issuer) == "" || utf8.RuneCountInString(issuer) > 60 || strings.Contains(issuer, ":")) {
+			return nil, fail("TwoFactor(issuer) needs 1 to 60 characters without `:`.")
+		}
+	}
 	if len(p.demoLogins) > 5 {
 		return nil, fail("%d demo logins; at most 5.", len(p.demoLogins))
 	}
@@ -91,6 +102,9 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 			return nil, fail("two resources use the slug `%s`.", slug)
 		}
 		slugs[slug] = true
+		if slug == "profile" && p.profile != nil {
+			return nil, fail("the slug `profile` is the profile page's; give the resource another slug.")
+		}
 		slugModels[slug] = r.modelType()
 		// Related titles and choices are found by model, so a model has one resource (0.1.0).
 		if models[r.modelType()] {

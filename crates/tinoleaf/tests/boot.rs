@@ -2,15 +2,40 @@
 
 mod common;
 
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use common::{EditProduct, NewProduct, Product, ProductResource, TestRenderer, User, panel};
 use laravel::db::Builder;
+use laravel::foundation::ApplicationBuilder;
 use tinoleaf::TinoleafServiceProvider;
 use tinoleaf::prelude::*;
 
+/// An app this test boots gets a SQLite database in a folder of its own: on the shared test database its boot
+/// would wait for the write lock of the other tests' open transactions, and time out. Returns the folder to
+/// remove afterwards (the framework names the file itself, per test process).
+fn own_database(builder: ApplicationBuilder) -> (ApplicationBuilder, PathBuf) {
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!(
+        "boot-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::create_dir_all(&dir).expect("a folder for the test database");
+    let url = format!("sqlite://{}/boot.sqlite?mode=rwc", dir.display());
+    let builder = builder.with_envs([("DB_CONNECTION", "sqlite".to_owned()), ("DATABASE_URL", url)]);
+    (builder, dir)
+}
+
+async fn boot(builder: ApplicationBuilder) -> laravel::Result<()> {
+    let (builder, dir) = own_database(builder);
+    let booted = builder.create().boot().await.map(drop);
+    let _ = std::fs::remove_dir_all(&dir);
+    booted
+}
+
 async fn boot_error(provider: TinoleafServiceProvider<TestRenderer>) -> String {
-    common::configure_with(provider)
-        .create()
-        .boot()
+    boot(common::configure_with(provider))
         .await
         .expect_err("booting must fail")
         .to_string()
@@ -114,24 +139,21 @@ async fn a_panel_under_vendor_does_not_boot() {
 
 #[laravel::test]
 async fn panels_of_one_user_type_side_by_side_boot() {
-    common::configure_with(TinoleafServiceProvider::new().panel(panel).panel(side_panel))
-        .create()
-        .boot()
-        .await
-        .expect("`/administration` is not inside `/admin`");
+    boot(common::configure_with(
+        TinoleafServiceProvider::new().panel(panel).panel(side_panel),
+    ))
+    .await
+    .expect("`/administration` is not inside `/admin`");
 }
 
 #[laravel::test]
 async fn the_test_app_boots() {
-    common::create().boot().await.expect("the test app boots");
+    boot(common::configure()).await.expect("the test app boots");
 }
 
 #[laravel::test]
 async fn a_cache_store_that_keeps_nothing_does_not_boot() {
-    let error = common::configure()
-        .with_envs([("CACHE_STORE", "discard")])
-        .create()
-        .boot()
+    let error = boot(common::configure().with_envs([("CACHE_STORE", "discard")]))
         .await
         .expect_err("booting must fail")
         .to_string();
@@ -188,6 +210,87 @@ impl Resource for HiddenProducts {
     async fn delete(record: Product) -> laravel::Result<()> {
         ProductResource::delete(record).await
     }
+}
+
+/// A resource at the slug the profile page takes.
+struct ProfileProducts;
+
+impl Resource for ProfileProducts {
+    type Model = Product;
+    type User = User;
+    type CreateInput = NewProduct;
+    type UpdateInput = EditProduct;
+    const SLUG: &'static str = "profile";
+    const ICON: Icon = Icon::Cube;
+
+    fn label() -> &'static str {
+        "sản phẩm ẩn"
+    }
+    fn plural_label() -> &'static str {
+        "Sản phẩm ẩn"
+    }
+    fn table(table: Table<Product>) -> Table<Product> {
+        ProductResource::table(table)
+    }
+    fn form(form: Form<Product>) -> Form<Product> {
+        ProductResource::form(form)
+    }
+    fn query(user: &User) -> Builder<Product> {
+        ProductResource::query(user)
+    }
+    fn can_view_any(_user: &User) -> bool {
+        false
+    }
+    fn can_view(_user: &User, _record: &Product) -> bool {
+        false
+    }
+    fn can_create(_user: &User) -> bool {
+        false
+    }
+    fn can_update(_user: &User, _record: &Product) -> bool {
+        false
+    }
+    fn can_delete(_user: &User, _record: &Product) -> bool {
+        false
+    }
+    async fn create(input: NewProduct) -> laravel::Result<Product> {
+        ProductResource::create(input).await
+    }
+    async fn update(record: Product, input: EditProduct) -> laravel::Result<Product> {
+        ProductResource::update(record, input).await
+    }
+    async fn delete(record: Product) -> laravel::Result<()> {
+        ProductResource::delete(record).await
+    }
+}
+
+#[test]
+fn the_profile_options_are_checked() {
+    let fails = |panel: Panel<User>, want: &str| {
+        let error = panel.check().expect_err(want).to_string();
+        assert!(error.contains(want), "{error}");
+    };
+    fails(
+        panel().profile(Profile::new()).resource::<ProfileProducts>(),
+        "the slug `profile` is the profile page's",
+    );
+    fails(
+        panel().environment_label("a".repeat(41)),
+        "environment_label must be 1 to 40 characters",
+    );
+    fails(
+        panel().profile(Profile::new().password_min_length(6)),
+        "password_min_length(6) must be 8 to 128",
+    );
+    fails(
+        panel().profile(Profile::new().two_factor("Tiệm: Lá")),
+        "two_factor(issuer) needs 1 to 60 characters without `:`",
+    );
+    // Without a profile the slug passes: the check goes on to the second resource for `Product`.
+    fails(
+        panel().resource::<ProfileProducts>(),
+        "two resources use the model `Product`",
+    );
 }
 
 #[test]

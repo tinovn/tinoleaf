@@ -391,7 +391,37 @@ pub fn configure() -> ApplicationBuilder {
     configure_with(TinoleafServiceProvider::<TestRenderer>::new().panel(panel))
 }
 
+/// Returns `(DB_CONNECTION, DATABASE_URL)` for the test suite: SQLite by default, or overridden by
+/// `TINOLEAF_TEST_DATABASE_URL` (and optionally `TINOLEAF_TEST_DB_CONNECTION`, e.g. `pgsql` / `mysql`).
+fn test_database_envs() -> (String, String) {
+    match std::env::var("TINOLEAF_TEST_DATABASE_URL")
+        .ok()
+        .filter(|v| !v.is_empty())
+    {
+        Some(url) => {
+            let connection = std::env::var("TINOLEAF_TEST_DB_CONNECTION")
+                .ok()
+                .filter(|v| !v.is_empty())
+                .unwrap_or_else(|| {
+                    if url.starts_with("mysql:") || url.starts_with("mariadb:") {
+                        "mysql".to_owned()
+                    } else if url.starts_with("postgres:") || url.starts_with("postgresql:") {
+                        "pgsql".to_owned()
+                    } else {
+                        "sqlite".to_owned()
+                    }
+                });
+            (connection, url)
+        }
+        None => (
+            "sqlite".to_owned(),
+            "sqlite://tests/storage/testing.sqlite?mode=rwc".to_owned(),
+        ),
+    }
+}
+
 pub fn configure_with(provider: TinoleafServiceProvider<TestRenderer>) -> ApplicationBuilder {
+    let (db_connection, database_url) = test_database_envs();
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_migrations(migrations())
@@ -407,15 +437,15 @@ pub fn configure_with(provider: TinoleafServiceProvider<TestRenderer>) -> Applic
             });
         })
         .with_envs([
-            ("APP_ENV", "testing"),
-            ("DB_CONNECTION", "sqlite"),
-            ("DATABASE_URL", "sqlite://tests/storage/testing.sqlite?mode=rwc"),
-            ("BCRYPT_ROUNDS", "4"),
-            ("CACHE_STORE", "memory"),
-            ("SESSION_DRIVER", "memory"),
-            ("QUEUE_CONNECTION", "sync"),
-            ("MAIL_MAILER", "log"),
-            ("OTEL_SDK_DISABLED", "true"),
+            ("APP_ENV", "testing".to_owned()),
+            ("DB_CONNECTION", db_connection),
+            ("DATABASE_URL", database_url),
+            ("BCRYPT_ROUNDS", "4".to_owned()),
+            ("CACHE_STORE", "memory".to_owned()),
+            ("SESSION_DRIVER", "memory".to_owned()),
+            ("QUEUE_CONNECTION", "sync".to_owned()),
+            ("MAIL_MAILER", "log".to_owned()),
+            ("OTEL_SDK_DISABLED", "true".to_owned()),
         ])
         .refresh_database()
 }

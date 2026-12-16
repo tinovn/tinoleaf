@@ -12,6 +12,7 @@ mod form;
 mod infolist;
 mod notification;
 mod page;
+mod profile;
 mod relation;
 mod response;
 mod search;
@@ -28,6 +29,11 @@ pub use notification::{
 };
 pub use page::{
     Boot, Brand, Can, DemoLogin, NavGroup, NavItem, Page, PageKind, PageMeta, PanelInfo, PanelLink, ResourceMeta,
+};
+pub use profile::{
+    CurrentPasswordRequest, LoginChallengeResponse, PanelArea, PasswordChangeRequest, ProfileCapabilities,
+    RecoveryCodesResponse, SessionItem, SessionsResponse, TwoFactorConfirmRequest, TwoFactorLoginRequest,
+    TwoFactorSetupResponse,
 };
 pub use relation::{AttachRequest, DetachRequest, RelationCan, RelationKind, RelationManager};
 pub use response::{

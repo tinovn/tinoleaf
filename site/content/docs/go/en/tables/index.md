@@ -2,7 +2,7 @@
 title: Tables
 navTitle: Overview
 sectionTitle: Tables
-description: Declare list tables in Go with typed field-pointer columns, sqlitefold Vietnamese search, chip and ternary filters, sorting, pagination, and actions.
+description: Declare list tables in Go with typed field-pointer columns, accent-insensitive Vietnamese search on SQLite, PostgreSQL, and MySQL, chip and ternary filters, sorting, pagination, and actions.
 order: 50
 ---
 
@@ -32,7 +32,8 @@ order: 50
 
 :::cards
 - tables/columns | Columns | Configure all six Go column types, secondary `.Description(..)` lines, badges, and breakpoints.
-- tables/search-and-filters | Search and filters | Enable accent-insensitive Vietnamese search, relationship filters, chips, and sorting.
+- tables/search-and-filters | Search and filters | Enable accent-insensitive Vietnamese search across SQLite, PostgreSQL, and MySQL, plus relationship filters, chips, and sorting.
+- guides/databases-and-search | Databases and search | Inspect dialect-specific folding SQL and add indexes for large tables.
 - tables/sqlitefold | SQLite accent folding | Learn how `go/sqlitefold` and `go/fold` accelerate Vietnamese search on SQLite.
 - actions | Actions | Understand row `_can` flags and transactional `bulk_delete`.
 - actions/exports-and-imports | Exports and imports (CSV) | Configure `NewCSVExport` and `NewCSVImport` on `*tinoleaf.Table` with mandatory abilities.

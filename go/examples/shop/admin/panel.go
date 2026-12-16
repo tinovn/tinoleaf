@@ -19,6 +19,8 @@ func Panel() *tinoleaf.Panel[models.User] {
 		Path("/admin").
 		Brand("Shop").
 		Locale(tinoleaf.Vi).
+		StaffArea().
+		UserRoles(func(u *models.User) string { return resources.RoleLabel(u.Role) }).
 		DatabaseNotifications().
 		GlobalSearchPlaceholder("Tìm đơn hàng, sản phẩm, khách hàng").
 		Access(policies.ViewPanel).
@@ -30,9 +32,21 @@ func Panel() *tinoleaf.Panel[models.User] {
 		Resource(products).
 		Resource(resources.Categories()).
 		Resource(resources.Tags()).
+		NavigationGroup("Cửa hàng").
+		Resource(resources.Staff()).
 		Widget(Numbers(orders, customers, products)).
 		Widget(RevenueChart(orders)).
 		Widget(LatestOrders(orders))
+}
+
+// docs:end
+
+// Profile is the profile page: change the password, two-step sign-in with an app, signed-in sessions. Not on
+// a public demo, whose visitors share accounts: one changing the password or turning on a code would lock
+// out the next.
+// docs:start shop-profile
+func Profile() *tinoleaf.Profile {
+	return tinoleaf.NewProfile().TwoFactor("Shop").Sessions()
 }
 
 // docs:end

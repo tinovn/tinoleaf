@@ -1,8 +1,14 @@
 use std::any::Any;
 use std::sync::Arc;
 
+use laravel::auth::Authenticatable;
+use laravel::model::Model;
+use serde_json::Value;
+
+use crate::profile::Profile;
+use crate::resource::BoxFuture;
 use crate::resource::{Erased, ErasedResource, Resource};
-use crate::schema::{Brand, DemoLogin, Locale, PanelInfo, PanelLink};
+use crate::schema::{Brand, DemoLogin, Locale, PanelArea, PanelInfo, PanelLink};
 use crate::widget::DashboardWidget;
 
 /// One admin area at `path`, for the app's user type `U`:
@@ -33,7 +39,15 @@ pub struct Panel<U> {
     pub(crate) global_search_placeholder: Option<String>,
     pub(crate) database_notifications: bool,
     pub(crate) notifications_poll_seconds: Option<u32>,
+    pub(crate) area: Option<PanelArea>,
+    pub(crate) environment_label: Option<String>,
+    pub(crate) user_roles: Option<fn(&U) -> Option<String>>,
+    pub(crate) profile: Option<Profile>,
+    pub(crate) find_user: Option<FindUser<U>>,
 }
+
+/// Loads a user by its auth id, as JSON, for the second step of a sign-in.
+pub(crate) type FindUser<U> = fn(Value) -> BoxFuture<'static, laravel::Result<Option<U>>>;
 
 /// Resources under one menu heading; the first group may have none.
 pub(crate) struct NavigationGroup<U> {
@@ -67,6 +81,11 @@ impl<U> Clone for Panel<U> {
             global_search_placeholder: self.global_search_placeholder.clone(),
             database_notifications: self.database_notifications,
             notifications_poll_seconds: self.notifications_poll_seconds,
+            area: self.area,
+            environment_label: self.environment_label.clone(),
+            user_roles: self.user_roles,
+            profile: self.profile.clone(),
+            find_user: self.find_user,
         }
     }
 }
@@ -93,6 +112,11 @@ impl<U: Send + Sync + 'static> Panel<U> {
             global_search_placeholder: None,
             database_notifications: false,
             notifications_poll_seconds: None,
+            area: None,
+            environment_label: None,
+            user_roles: None,
+            profile: None,
+            find_user: None,
         }
     }
 
@@ -235,6 +259,28 @@ impl<U: Send + Sync + 'static> Panel<U> {
         self
     }
 
+    /// Draws the staff area: a staff badge on the top bar and the sign-in page, for panels the shop's own
+    /// staff use rather than its customers.
+    #[must_use]
+    pub fn staff_area(mut self) -> Self {
+        self.area = Some(PanelArea::Staff);
+        self
+    }
+
+    /// A chip on the top bar naming the environment, such as "Sản xuất" or "Thử nghiệm", 1 to 40 characters.
+    #[must_use]
+    pub fn environment_label(mut self, label: impl Into<String>) -> Self {
+        self.environment_label = Some(label.into());
+        self
+    }
+
+    /// The user's roles as one line for the account menu, such as "Chủ cửa hàng" (`Me.roles`); `None` shows none.
+    #[must_use]
+    pub fn user_roles(mut self, roles: fn(&U) -> Option<String>) -> Self {
+        self.user_roles = Some(roles);
+        self
+    }
+
     /// Configured placeholder text for the topbar global search input, if set.
     pub(crate) fn global_search_placeholder_text(&self) -> Option<&str> {
         self.global_search_placeholder.as_deref()
@@ -247,6 +293,9 @@ impl<U: Send + Sync + 'static> Panel<U> {
             brand: self.brand.clone(),
             locale: self.locale,
             timezone: self.timezone.clone(),
+            area: self.area,
+            environment_label: self.environment_label.clone(),
+            has_profile: self.profile.is_some(),
         }
     }
 
@@ -268,12 +317,52 @@ impl<U: Send + Sync + 'static> Panel<U> {
     }
 }
 
+impl<U> Panel<U>
+where
+    U: Model + Authenticatable<Id = <U as Model>::Key>,
+{
+    /// A profile page at `{path}/profile`, linked from the account menu: see [`Profile`]. The user type is a
+    /// model whose key is its auth id, as for the framework's `model::Users`.
+    #[must_use]
+    pub fn profile(mut self, profile: Profile) -> Self {
+        self.profile = Some(profile);
+        self.find_user = Some(find_user::<U>);
+        self
+    }
+}
+
+/// The query `model::Users::find` runs. Who may sign in is then checked again (`access`, `login_guard`), and
+/// later requests load the user through the app's own provider.
+fn find_user<U: Model + Authenticatable<Id = <U as Model>::Key>>(
+    id: Value,
+) -> BoxFuture<'static, laravel::Result<Option<U>>> {
+    Box::pin(async move {
+        let key: <U as Model>::Key = serde_json::from_value(id)?;
+        laravel::model::__query::<U>().find(key).await
+    })
+}
+
 /// Every panel of the app, so that a page links to the other panels its user may open.
 pub(crate) struct Panels(Vec<Arc<dyn Any + Send + Sync>>);
 
 impl Panels {
     pub(crate) fn new(panels: Vec<Arc<dyn Any + Send + Sync>>) -> Self {
         Self(panels)
+    }
+
+    /// The user lookup of a panel of user type `U` that offers two-step sign-in, if one does. One session
+    /// serves every panel of the app, so then each of them asks a user who turned it on for a code at sign-in.
+    pub(crate) fn two_factor<U: Send + Sync + 'static>(&self) -> Option<FindUser<U>> {
+        self.0
+            .iter()
+            .filter_map(|panel| panel.downcast_ref::<Panel<U>>())
+            .filter(|panel| {
+                panel
+                    .profile
+                    .as_ref()
+                    .is_some_and(|profile| profile.two_factor_issuer.is_some())
+            })
+            .find_map(|panel| panel.find_user)
     }
 
     /// The panels of user type `U` that `user` may open, `current` marked, when there are at least two;

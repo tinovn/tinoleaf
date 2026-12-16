@@ -55,5 +55,9 @@ func (p *Panel[U]) info() schema.PanelInfo {
 		Brand:    schema.Brand{Name: p.brand, LogoURL: p.logoURL, Color: p.brandColor},
 		Locale:   schema.Locale(p.locale),
 		Timezone: p.timezone,
+
+		Area:             p.area,
+		EnvironmentLabel: p.environmentLabel,
+		HasProfile:       p.profile != nil,
 	}
 }

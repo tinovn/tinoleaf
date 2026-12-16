@@ -11,9 +11,9 @@ impl WarehousePolicy {
         user.is_admin || user.is_warehouse
     }
 
-    /// Từ chối tài khoản chưa xác minh email, như panel quản trị.
+    /// Từ chối tài khoản chưa xác minh email hoặc đang bị khoá, như panel quản trị.
     pub fn login_guard(user: &User) -> bool {
-        user.email_verified_at.is_some()
+        user.email_verified_at.is_some() && user.locked_at.is_none()
     }
 }
 // docs:end

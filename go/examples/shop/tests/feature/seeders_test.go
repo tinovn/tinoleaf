@@ -255,8 +255,13 @@ func seedAndCollectOrders(t *testing.T, seederNames ...string) []orderSnapshot {
 
 // 6. Determinism: seeding two fresh databases produces the same (code, total, status) list.
 func TestDatabaseSeederIsDeterministicAcrossFreshDatabases(t *testing.T) {
-	first := seedAndCollectOrders(t, "database")
-	second := seedAndCollectOrders(t)
+	var first, second []orderSnapshot
+	t.Run("first", func(t *testing.T) {
+		first = seedAndCollectOrders(t, "database")
+	})
+	t.Run("second", func(t *testing.T) {
+		second = seedAndCollectOrders(t)
+	})
 
 	if len(first) != 300 {
 		t.Fatalf("got %d orders, want 300", len(first))

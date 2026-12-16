@@ -3,6 +3,7 @@ package tinoleaf_test
 import (
 	"context"
 	json "encoding/json/v2"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -32,31 +33,31 @@ func latestProducts(products *tinoleaf.Resource[Product, User]) []tinoleaf.Widge
 }
 
 func TestTableWidget(t *testing.T) {
-	c, a := shopWith(t, latestProducts)
-	dashboard := pageOf(t, a.Get("/admin/_schema").AssertOK().Body)
+	s := shopWith(t, latestProducts)
+	dashboard := pageOf(t, s.a.Get("/admin/_schema").AssertOK().Body)
 	nodes, _ := json.Marshal(dashboard.Widgets)
 	sameJSON(t, nodes, []byte(`[
 		{"type":"table","id":"san-pham-moi","title":"Sản phẩm mới","span":"main","resource":"products","columns":[
 			{"type":"text","name":"name","label":"Tên"},{"type":"text","name":"category.name","label":"Danh mục"}]},
 		{"type":"table","id":"chi-admin","resource":"products","columns":[{"type":"text","name":"name","label":"Name"}]}]`))
 
-	res := a.Get("/admin/_widgets/san-pham-moi").AssertOK()
+	res := s.a.Get("/admin/_widgets/san-pham-moi").AssertOK()
 	assertSchema(t, "TableWidgetData", res.Body)
-	// The two newest in Query ("Ẩn đi", key 5, is outside it); category 3 is hidden by its resource.
-	sameJSON(t, []byte(res.Body), []byte(`{"data":[
-		{"_key":"4","_can":{"update":true,"delete":false},"name":"Giảm 50%_off","category.name":null},
-		{"_key":"3","_can":{"update":false,"delete":true},"name":"BÁNH KEM ĐẶC BIỆT","category.name":"Bánh kem"}]}`))
-	a.Get("/admin/_widgets/khong-co").AssertNotFound()
+	// The two newest in Query ("Ẩn đi" is outside it); category 3 is hidden by its resource.
+	sameJSON(t, []byte(res.Body), []byte(fmt.Sprintf(`{"data":[
+		{"_key":%q,"_can":{"update":true,"delete":false},"name":"Giảm 50%%_off","category.name":null},
+		{"_key":%q,"_can":{"update":false,"delete":true},"name":"BÁNH KEM ĐẶC BIỆT","category.name":"Bánh kem"}]}`, s.prodKey(3), s.prodKey(2))))
+	s.a.Get("/admin/_widgets/khong-co").AssertNotFound()
 
 	// Without the resource's CanViewAny, or the widget's CanView: 403 and not on the dashboard.
-	s := staff(t, c)
-	s.Get("/admin/_widgets/san-pham-moi").AssertForbidden()
-	s.Get("/admin/_widgets/chi-admin").AssertForbidden()
-	body := s.Get("/admin/_schema").AssertOK().Body
+	st := staff(t, s.c)
+	st.Get("/admin/_widgets/san-pham-moi").AssertForbidden()
+	st.Get("/admin/_widgets/chi-admin").AssertForbidden()
+	body := st.Get("/admin/_schema").AssertOK().Body
 	if strings.Contains(body, `"widgets"`) {
 		t.Errorf("staff sees widgets: %s", body)
 	}
-	c.Get("/admin/_widgets/san-pham-moi").AssertUnauthorized()
+	s.c.Get("/admin/_widgets/san-pham-moi").AssertUnauthorized()
 }
 
 func TestWidgetMistakesStopTheApp(t *testing.T) {
@@ -138,8 +139,8 @@ func numbers(products *tinoleaf.Resource[Product, User]) []tinoleaf.Widget[User]
 }
 
 func TestStatsWidget(t *testing.T) {
-	c, a := shopWith(t, numbers)
-	res := a.Get("/admin/_widgets/so-lieu").AssertOK()
+	s := shopWith(t, numbers)
+	res := s.a.Get("/admin/_widgets/so-lieu").AssertOK()
 	assertSchema(t, "StatsData", res.Body)
 	sameJSON(t, []byte(res.Body), []byte(`{"stats":[
 		{"label":"Sản phẩm","value":4,"format":"number","description":"admin@example.vn Asia/Ho_Chi_Minh","badge":{"label":"+12,1%","color":"success"}},
@@ -147,16 +148,16 @@ func TestStatsWidget(t *testing.T) {
 
 	// A failure is a plain 500: no SQL, no stat label; a 4xx from a closure is answered as it is.
 	for _, id := range []string{"chia-cho-khong", "loi-sql"} {
-		res := a.Get("/admin/_widgets/" + id).AssertStatus(500)
+		res := s.a.Get("/admin/_widgets/" + id).AssertStatus(500)
 		sameJSON(t, []byte(res.Body), []byte(`{"message":"The widget could not be loaded."}`))
 	}
-	a.Get("/admin/_widgets/tu-choi").AssertStatus(409)
+	s.a.Get("/admin/_widgets/tu-choi").AssertStatus(409)
 
 	// The staff user may use the panel: stats without CanView show; the one with CanView does not.
-	s := staff(t, c)
-	s.Get("/admin/_widgets/so-lieu").AssertOK()
-	s.Get("/admin/_widgets/chi-admin-so").AssertForbidden()
-	page := pageOf(t, s.Get("/admin/_schema").AssertOK().Body)
+	st := staff(t, s.c)
+	st.Get("/admin/_widgets/so-lieu").AssertOK()
+	st.Get("/admin/_widgets/chi-admin-so").AssertForbidden()
+	page := pageOf(t, st.Get("/admin/_schema").AssertOK().Body)
 	var ids []string
 	for _, w := range page.Widgets {
 		node, _ := json.Marshal(w)

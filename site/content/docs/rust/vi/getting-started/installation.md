@@ -6,7 +6,7 @@ order: 11
 ---
 
 > [!NOTE]
-> Bắt đầu từ một ứng dụng tạo bằng bộ khởi tạo Laravel for Rust `0.3`, đã cấu hình cơ sở dữ liệu SQLite và chạy xong migration.
+> Bắt đầu từ một ứng dụng tạo bằng bộ khởi tạo Laravel for Rust `0.3`, đã cấu hình cơ sở dữ liệu SQLite, PostgreSQL hoặc MySQL và chạy xong migration.
 
 ## Xem demo trực tuyến {#xem-demo}
 
@@ -20,7 +20,7 @@ Thử trực tiếp hai bản mẫu Shop trước khi cài: máy chủ Rust và 
 | --- | --- | --- |
 | `laravel-rust` | `>= 0.3.0, < 0.4` | Bộ khởi tạo có sẵn model `User` và session guard; Tinoleaf tự cung cấp trang đăng nhập cho panel |
 | Rust | `1.99+` | Edition 2024; cần `rustfmt` để định dạng mã sinh từ lệnh CLI |
-| Cơ sở dữ liệu | SQLite | Tìm kiếm tiếng Việt không dấu chạy sẵn trên SQLite ở bản `0.1.0` |
+| Cơ sở dữ liệu | SQLite, PostgreSQL, MySQL / MariaDB | Tìm kiếm tiếng Việt không dấu chạy sẵn trên cả ba hệ cơ sở dữ liệu |
 | Trình duyệt | ES2022 | Chrome, Edge, Firefox và Safari phiên bản hiện tại |
 
 ## Thêm hai crate Tinoleaf {#them-tinoleaf}
@@ -33,7 +33,7 @@ cargo add --git https://github.com/tinovn/tinoleaf --tag v0.1.0 tinoleaf tinolea
 
 `tinoleaf` chứa các builder có kiểu, endpoint HTTP, bộ tìm kiếm tiếng Việt không dấu và lệnh sinh mã. `tinoleaf-react` nhúng gói giao diện React dựng sẵn vào tệp thực thi qua `laravel::embed!("dist")`. Luôn giữ hai crate ở cùng một thẻ phiên bản vì `TinoleafServiceProvider` kiểm tra khớp `SCHEMA_VERSION` ngay lúc biên dịch.
 
-`tinoleaf` chỉ bật tính năng `database` của `laravel-rust`; ứng dụng của bạn tự chọn tính năng driver cơ sở dữ liệu (ví dụ `database-sqlite`) trong `Cargo.toml`.
+`tinoleaf` chỉ bật tính năng `database` của `laravel-rust`; ứng dụng của bạn tự chọn tính năng driver cơ sở dữ liệu (`database-sqlite`, `database-postgres` hoặc `database-mysql`) trong `Cargo.toml`.
 
 ## Đăng ký service provider {#dang-ky-provider}
 
@@ -88,5 +88,6 @@ Lệnh `make:tinoleaf-user` hỏi tên, địa chỉ email và mật khẩu tố
 
 :::cards
 - getting-started/quickstart | Bắt đầu nhanh | Sinh và tuỳ chỉnh `ProductResource` đầu tiên.
+- guides/databases-and-search | Cơ sở dữ liệu và tìm kiếm | Cấu hình PostgreSQL hoặc MySQL và đánh chỉ mục tìm kiếm tiếng Việt không dấu.
 - panels/boot-checks | Kiểm tra lúc khởi động | Danh sách đầy đủ các quy tắc `Panel::check` rà soát khi mở ứng dụng.
 :::

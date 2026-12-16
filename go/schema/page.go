@@ -10,11 +10,16 @@ type Brand struct {
 
 // PanelInfo describes a panel's routing prefix, branding, language, and time zone.
 type PanelInfo struct {
-	ID       string `json:"id"`
-	Path     string `json:"path"`
-	Brand    Brand  `json:"brand"`
-	Locale   Locale `json:"locale"`
-	Timezone string `json:"timezone"`
+	ID       string    `json:"id"`
+	Path     string    `json:"path"`
+	Brand    Brand     `json:"brand"`
+	Locale   Locale    `json:"locale"`
+	Timezone string    `json:"timezone"`
+	Area     PanelArea `json:"area,omitempty"`
+	// EnvironmentLabel is a chip on the top bar naming the environment, such as "Sản xuất".
+	EnvironmentLabel string `json:"environment_label,omitempty"`
+	// HasProfile: the account menu links to the profile page.
+	HasProfile bool `json:"has_profile,omitzero"`
 }
 
 // Boot is the JSON placed in the HTML shell's data-boot attribute.
@@ -74,6 +79,8 @@ const (
 	PageKindEdit PageKind = "edit"
 	// PageKindView is a read-only resource view page.
 	PageKindView PageKind = "view"
+	// PageKindProfile is the profile page: password, two-step sign-in, sessions.
+	PageKindProfile PageKind = "profile"
 )
 
 // PageMeta holds the header metadata and permissions for a page.
@@ -109,4 +116,5 @@ type Page struct {
 	GlobalSearch  *GlobalSearchConfig  `json:"global_search,omitzero"` // omitzero: a bar without a placeholder is {}
 	Panels        []PanelLink          `json:"panels,omitempty"`
 	Notifications *NotificationsConfig `json:"notifications,omitzero"` // omitzero: a config without options is {}
+	Profile       *ProfileCapabilities `json:"profile,omitempty"`
 }

@@ -140,6 +140,13 @@ export type Currency = string;
  */
 export type Decimals = number;
 /**
+ * Frame of the panel: staff draws the staff area (badge, environment chip).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "PanelArea".
+ */
+export type PanelArea = "customer" | "staff";
+/**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Column".
  */
@@ -346,6 +353,15 @@ export interface PanelInfo {
    * IANA time zone used to show dates, such as Asia/Ho_Chi_Minh.
    */
   timezone: string;
+  area?: PanelArea;
+  /**
+   * Environment chip on the top bar of a staff area, such as "Sản xuất".
+   */
+  environment_label?: string;
+  /**
+   * True when the panel has a profile page ({path}/profile); the account menu links to it.
+   */
+  has_profile?: boolean;
 }
 /**
  * JSON in the data-boot attribute of the HTML shell. Enough to draw the login page without a request.
@@ -459,7 +475,7 @@ export interface ResourceMeta {
  * via the `definition` "PageMeta".
  */
 export interface PageMeta {
-  kind: "dashboard" | "list" | "create" | "edit" | "view";
+  kind: "dashboard" | "list" | "create" | "edit" | "view" | "profile";
   title: string;
   resource?: ResourceMeta;
   record_key?: Key;
@@ -508,6 +524,7 @@ export interface Page {
    */
   panels?: [PanelLink, PanelLink, ...PanelLink[]];
   notifications?: NotificationsConfig;
+  profile?: ProfileCapabilities;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1423,6 +1440,32 @@ export interface NotificationsConfig {
   poll_seconds?: number;
 }
 /**
+ * What the profile page offers this user (Page.profile when page.kind is profile).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "ProfileCapabilities".
+ */
+export interface ProfileCapabilities {
+  change_password: boolean;
+  password_min_length: number;
+  /**
+   * Two-step sign-in (TOTP) can be turned on.
+   */
+  two_factor: boolean;
+  /**
+   * Two-step sign-in is on for this user.
+   */
+  two_factor_enabled: boolean;
+  /**
+   * Unused recovery codes, sent when two_factor_enabled is true.
+   */
+  recovery_codes_left?: number;
+  /**
+   * Signed-in sessions can be listed and ended.
+   */
+  sessions: boolean;
+}
+/**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "StatBadge".
  */
@@ -1689,6 +1732,10 @@ export interface Me {
   id: Key;
   name: string;
   email: string;
+  /**
+   * Role label shown in the account menu, such as "Chủ cửa hàng".
+   */
+  roles?: string;
 }
 /**
  * Body of 401, 403, 404, 429 and 500. Do not show message as is: the renderer has its own text per status.
@@ -2115,4 +2162,108 @@ export interface NotificationsListResponse {
  */
 export interface NotificationsUnreadCount {
   unread_count: number;
+}
+/**
+ * One signed-in session of the user. id is a digest of the session id, never the session id itself.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "SessionItem".
+ */
+export interface SessionItem {
+  id: string;
+  /**
+   * Browser and system, such as "Chrome trên macOS".
+   */
+  device: string;
+  ip?: string;
+  last_active_at: string;
+  /**
+   * The session of this request.
+   */
+  current: boolean;
+}
+/**
+ * Response of GET {path}/_profile/sessions, most recent first.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "SessionsResponse".
+ */
+export interface SessionsResponse {
+  /**
+   * @maxItems 100
+   */
+  sessions: SessionItem[];
+}
+/**
+ * 200 of POST {path}/_login when the password is right and the account has two-step sign-in: the code goes to POST {path}/_login/2fa.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "LoginChallengeResponse".
+ */
+export interface LoginChallengeResponse {
+  two_factor_required: true;
+}
+/**
+ * Body of POST {path}/_login/2fa: the 6-digit code of the authenticator app, or one recovery code.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "TwoFactorLoginRequest".
+ */
+export interface TwoFactorLoginRequest {
+  code: string;
+}
+/**
+ * Body of POST {path}/_profile/password.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "PasswordChangeRequest".
+ */
+export interface PasswordChangeRequest {
+  current_password: string;
+  password: string;
+  password_confirmation: string;
+}
+/**
+ * Body of the profile requests that ask for the current password again.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "CurrentPasswordRequest".
+ */
+export interface CurrentPasswordRequest {
+  current_password: string;
+}
+/**
+ * 200 of POST {path}/_profile/2fa/setup: a new secret, not yet on until confirmed.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "TwoFactorSetupResponse".
+ */
+export interface TwoFactorSetupResponse {
+  qr_svg_data_url: string;
+  /**
+   * Base32 secret for typing into the app by hand, in groups of four.
+   */
+  secret: string;
+}
+/**
+ * Body of POST {path}/_profile/2fa/confirm.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "TwoFactorConfirmRequest".
+ */
+export interface TwoFactorConfirmRequest {
+  code: string;
+}
+/**
+ * Recovery codes, shown once: each one signs in once in place of a 6-digit code.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "RecoveryCodesResponse".
+ */
+export interface RecoveryCodesResponse {
+  /**
+   * @minItems 8
+   * @maxItems 8
+   */
+  recovery_codes: [string, string, string, string, string, string, string, string];
 }

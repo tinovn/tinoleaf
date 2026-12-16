@@ -645,9 +645,16 @@ async fn edit_and_view_pages_list_the_relations_the_user_may_use(app: Applicatio
         json!({ "create": false, "attach": true, "detach": true })
     );
 
-    // Categories are not listed for viewers: the relation is left out.
-    let hidden = page(&app, &viewer, format!("combos/{}/edit", combo.id)).await;
-    assert!(hidden.get("relations").is_none());
+    // Viewers may not change the combo: no edit page at all.
+    send(
+        &app,
+        Some(&viewer),
+        "GET",
+        &format!("/admin/_schema?page=combos/{}/edit", combo.id),
+        Value::Null,
+    )
+    .await
+    .assert_status(403);
 }
 
 async fn page(app: &Application, user: &User, page: String) -> Value {

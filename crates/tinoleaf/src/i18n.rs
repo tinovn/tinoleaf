@@ -22,6 +22,21 @@ pub(crate) enum Text {
     UnknownTrashed,
     UnknownRange,
     ForceDeleteConflict,
+    TwoFactorCodeRequired,
+    TwoFactorCodeWrong,
+    TwoFactorExpired,
+    TwoFactorAlreadyOn,
+    TwoFactorSetupMissing,
+    TwoFactorOff,
+    CurrentPasswordRequired,
+    CurrentPasswordWrong,
+    NewPasswordRequired,
+    NewPasswordTooShort,
+    NewPasswordTooLong,
+    PasswordConfirmationMismatch,
+    ProfileTitle,
+    UnknownBrowser,
+    On,
 }
 
 impl Text {
@@ -33,6 +48,44 @@ impl Text {
             (Self::LoginFailed, Locale::En) => {
                 "Could not sign in: the email or password is wrong, or the account may not use the admin area."
             }
+            (Self::TwoFactorCodeRequired, Locale::Vi) => "Nhập mã xác thực.",
+            (Self::TwoFactorCodeRequired, Locale::En) => "Enter the verification code.",
+            (Self::TwoFactorCodeWrong, Locale::Vi) => "Mã xác thực không đúng hoặc đã được dùng.",
+            (Self::TwoFactorCodeWrong, Locale::En) => "The verification code is wrong or was already used.",
+            (Self::TwoFactorExpired, Locale::Vi) => "Phiên đăng nhập đã hết hạn. Đăng nhập lại bằng email và mật khẩu.",
+            (Self::TwoFactorExpired, Locale::En) => {
+                "The sign-in has expired. Sign in again with your email and password."
+            }
+            (Self::TwoFactorAlreadyOn, Locale::Vi) => "Xác thực hai bước đang bật. Tắt đi trước khi cài lại.",
+            (Self::TwoFactorAlreadyOn, Locale::En) => "Two-step sign-in is on. Turn it off before setting it up again.",
+            (Self::TwoFactorSetupMissing, Locale::Vi) => {
+                "Chưa có mã cài đặt. Bấm Bật xác thực hai bước để bắt đầu lại."
+            }
+            (Self::TwoFactorSetupMissing, Locale::En) => {
+                "There is no setup to confirm. Start turning two-step sign-in on again."
+            }
+            (Self::TwoFactorOff, Locale::Vi) => "Xác thực hai bước đang tắt.",
+            (Self::TwoFactorOff, Locale::En) => "Two-step sign-in is off.",
+            (Self::CurrentPasswordRequired, Locale::Vi) => "Nhập mật khẩu hiện tại.",
+            (Self::CurrentPasswordRequired, Locale::En) => "Enter your current password.",
+            (Self::CurrentPasswordWrong, Locale::Vi) => "Mật khẩu hiện tại không đúng.",
+            (Self::CurrentPasswordWrong, Locale::En) => "The current password is wrong.",
+            (Self::NewPasswordRequired, Locale::Vi) => "Nhập mật khẩu mới.",
+            (Self::NewPasswordRequired, Locale::En) => "Enter a new password.",
+            (Self::NewPasswordTooShort, Locale::Vi) => "Mật khẩu mới cần ít nhất :min ký tự.",
+            (Self::NewPasswordTooShort, Locale::En) => "The new password needs at least :min characters.",
+            (Self::NewPasswordTooLong, Locale::Vi) => {
+                "Mật khẩu mới quá dài: tối đa 72 byte (chữ có dấu tính 2 đến 3 byte)."
+            }
+            (Self::NewPasswordTooLong, Locale::En) => "The new password is too long: at most 72 bytes.",
+            (Self::PasswordConfirmationMismatch, Locale::Vi) => "Mật khẩu nhập lại không khớp.",
+            (Self::PasswordConfirmationMismatch, Locale::En) => "The passwords do not match.",
+            (Self::ProfileTitle, Locale::Vi) => "Hồ sơ và bảo mật",
+            (Self::ProfileTitle, Locale::En) => "Profile and security",
+            (Self::UnknownBrowser, Locale::Vi) => "Trình duyệt không rõ",
+            (Self::UnknownBrowser, Locale::En) => "Unknown browser",
+            (Self::On, Locale::Vi) => "trên",
+            (Self::On, Locale::En) => "on",
             (Self::EmailRequired, Locale::Vi) => "Nhập email.",
             (Self::EmailRequired, Locale::En) => "Enter your email.",
             (Self::PasswordRequired, Locale::Vi) => "Nhập mật khẩu.",

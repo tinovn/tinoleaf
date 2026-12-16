@@ -5,7 +5,7 @@ use laravel::model::create;
 
 use crate::models::User;
 
-/// Tạo người dùng quản trị.
+/// Tạo người dùng quản trị, vai trò chủ cửa hàng (xem bảng Nhân viên, khoá và mở khoá tài khoản).
 #[command("make:tinoleaf-user")]
 pub async fn make_tinoleaf_user(console: &mut Console) -> laravel::Result<()> {
     let name = console.ask("Tên").required(true).await?;
@@ -38,6 +38,7 @@ pub async fn make_tinoleaf_user(console: &mut Console) -> laravel::Result<()> {
         email: &email,
         password: &password,
         is_admin: true,
+        role: "owner",
         email_verified_at: laravel::now(),
     })
     .await?;

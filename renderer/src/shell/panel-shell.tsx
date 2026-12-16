@@ -2,10 +2,25 @@
 // comes from `navigation` of the current page's schema (the last one stays while the next page loads); the open
 // item follows the route. The top bar shows global search (`⌘K`) only when `page.global_search` is present, along with
 // language and theme switches, and the account menu with the language group and sign-out. The sidebar collapses (kept
-// in localStorage) and is a drawer at ≤ 1024 px (tino-ui).
+// in localStorage) and is a drawer at ≤ 1024 px (tino-ui). A staff panel (`panel.area = "staff"`) uses the staff frame
+// (design system docs/dung-trong-app.md §5): staff badge, environment chip, roles in the account menu. A panel with a
+// profile links "Profile and security" from the account menu.
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { AppFrame, Sidebar, Topbar, useToast, type DuoIconName, type NavGroup as UINavGroup } from "../tino-ui";
+import {
+  AppFrame,
+  DuoIcon,
+  EnvChip,
+  FOCUS_RING,
+  Sidebar,
+  StaffBadge,
+  Topbar,
+  cx,
+  useTinoLink,
+  useToast,
+  type DuoIconName,
+  type NavGroup as UINavGroup,
+} from "../tino-ui";
 import { isApiError } from "../api/errors";
 import { queryKeys, useApi, useMe } from "../api/queries";
 import { PanelLogo } from "../brand/tinoleaf-logo";
@@ -84,6 +99,7 @@ export function PanelShell({ boot, route, pageId, pathname, theme, onToggleTheme
   const router = useRouter();
   const queryClient = useQueryClient();
   const toast = useToast();
+  const { Link } = useTinoLink();
   const me = useMe();
   const base = boot.panel.path;
   const schema = useQuery({
@@ -126,12 +142,29 @@ export function PanelShell({ boot, route, pageId, pathname, theme, onToggleTheme
   const timezone = schema.data?.panel.timezone ?? boot.panel.timezone;
   const notifications = schema.data?.notifications;
   const panels = schema.data?.panels;
+  const panel = schema.data?.panel ?? boot.panel;
+  const staff = panel.area === "staff";
+  const environment = panel.environment_label;
+  const profileMenu = panel.has_profile ? (
+    <Link
+      href={pageHref(base, "profile")}
+      role="menuitem"
+      className={cx(
+        "flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm font-medium text-ink-2 hover:bg-panel-2 hover:text-ink",
+        FOCUS_RING,
+      )}
+    >
+      <DuoIcon name="lock" className="size-[18px]" />
+      {t.profileMenu}
+    </Link>
+  ) : undefined;
   const panelSwitcher =
     panels && panels.length >= 2 ? (
       <PanelSwitcher panels={panels} currentId={panelId} />
     ) : undefined;
   return (
     <AppFrame
+      area={staff ? "nhan-vien" : "khach"}
       locationKey={pathname}
       mini={mini}
       onMiniChange={(next) => {
@@ -152,18 +185,28 @@ export function PanelShell({ boot, route, pageId, pathname, theme, onToggleTheme
           }}
           groups={toGroups(schema.data?.navigation ?? [], base)}
           current={navKeyOf(route) ?? ""}
+          env={environment}
         />
       }
       topbar={
         <Topbar
-          left={panelSwitcher}
+          left={
+            staff || panelSwitcher ? (
+              <>
+                {staff && <StaffBadge variant="topbar" />}
+                {panelSwitcher}
+              </>
+            ) : undefined
+          }
+          right={environment ? <EnvChip>{environment}</EnvChip> : undefined}
           search={globalSearch}
           actions={
             notifications ? (
               <NotificationBell panelId={panelId} timezone={timezone} config={notifications} />
             ) : undefined
           }
-          user={{ name, email: me.data?.email ?? "", initials: initialsOf(name) }}
+          user={{ name, email: me.data?.email ?? "", initials: initialsOf(name), roles: me.data?.roles }}
+          menu={profileMenu}
           signOut={{ onClick: () => void signOut() }}
           theme={{ mode: theme, onToggle: onToggleTheme }}
           locale={topbarLocale}
