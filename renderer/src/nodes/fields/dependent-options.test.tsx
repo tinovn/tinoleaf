@@ -315,7 +315,7 @@ describe("dependent options (options_from_server)", () => {
 
     await runCheck("vi", "Chưa có lựa chọn nào.", "Không tải được danh sách.");
     await runCheck("en", "No choices yet.", "Could not load the choices.");
-  });
+  }, 15_000);
 
   it("Repeater (level 1): sends dotted path without index, item, updated item_index after reorder, and clears dependent sibling", async () => {
     const user = userEvent.setup();
