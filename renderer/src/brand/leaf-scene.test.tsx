@@ -2,6 +2,7 @@
 // context loss, unmount cleanup) and live tino-ui CSS token resolution.
 import { act, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { applyChromeColor, chromeLeafPalettes, clearChromeColor } from "./chrome-tokens";
 import { parseCssRgb, resolveLeafScenePalette } from "./leaf-scene-theme";
 
 const mockDispose = vi.fn();
@@ -109,6 +110,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   delete document.documentElement.dataset.theme;
   document.documentElement.style.cssText = "";
+  clearChromeColor();
 });
 
 describe("leaf-scene-theme", () => {
@@ -139,6 +141,34 @@ describe("leaf-scene-theme", () => {
     const dark = resolveLeafScenePalette(document.documentElement);
     expect(dark.dark).toBe(true);
     expect(dark.brandInk).toEqual([61, 220, 132]);
+  });
+
+  it("derives neon, deep and forest from chrome_color when set and keeps default greens when absent", () => {
+    const hash = String.fromCharCode(35);
+    const defaultPalette = resolveLeafScenePalette(document.documentElement);
+    // Default fallback palette stays green (G > B).
+    expect(defaultPalette.neon[1]).toBeGreaterThan(defaultPalette.neon[2]);
+    expect(defaultPalette.deep[1]).toBeGreaterThan(defaultPalette.deep[2]);
+    expect(defaultPalette.forest[1]).toBeGreaterThan(defaultPalette.forest[2]);
+
+    // A blue chrome_color switches neon, deep and forest to blue shades (B > G).
+    const blue = `${hash}0f2a6e`;
+    const bluePalette = resolveLeafScenePalette(document.documentElement, chromeLeafPalettes(blue));
+    expect(bluePalette.neon[2]).toBeGreaterThan(bluePalette.neon[1]);
+    expect(bluePalette.deep[2]).toBeGreaterThan(bluePalette.deep[1]);
+    expect(bluePalette.forest[2]).toBeGreaterThan(bluePalette.forest[1]);
+    expect(bluePalette.neon).not.toEqual(defaultPalette.neon);
+    expect(bluePalette.deep).not.toEqual(defaultPalette.deep);
+    expect(bluePalette.forest).not.toEqual(defaultPalette.forest);
+
+    // The palette comes only from the argument: an applied chrome sheet alone changes nothing.
+    applyChromeColor(blue, "light");
+    expect(resolveLeafScenePalette(document.documentElement)).toEqual(defaultPalette);
+    clearChromeColor();
+    const explicitRed = resolveLeafScenePalette(document.documentElement, chromeLeafPalettes(`${hash}b42318`));
+    expect(explicitRed.neon[0]).toBeGreaterThan(explicitRed.neon[1]);
+    expect(explicitRed.deep[0]).toBeGreaterThan(explicitRed.deep[1]);
+    expect(explicitRed.forest[0]).toBeGreaterThan(explicitRed.forest[1]);
   });
 });
 

@@ -28,8 +28,17 @@ async fn an_order_created_under_a_customer_belongs_to_that_customer(app: Applica
         .await
         .unwrap();
 
-    let page = app
+    // Customer orders relation is `hidden_on_edit` + `allow_on_view`: absent on edit, writable on view.
+    let edit_page = app
         .get(format!("/admin/_schema?page=customers/{}/edit", ngan.id))
+        .acting_as(&admin)
+        .await;
+    edit_page.assert_ok();
+    assert_schema("Page", &edit_page);
+    assert!(edit_page.json().get("relations").is_none());
+
+    let page = app
+        .get(format!("/admin/_schema?page=customers/{}", ngan.id))
         .acting_as(&admin)
         .await;
     page.assert_ok();

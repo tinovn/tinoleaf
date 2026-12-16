@@ -1,9 +1,9 @@
-renderer 0.2.3
+renderer 0.2.4
 schema 1
 tino-ui 2.15.2
-source 9f420ae
-chunks/leaf-scene-engine-DwOzW_G_.js 589947 bytes, gzip 146838
+source fa50ddf
+chunks/leaf-scene-engine-DvZdjrbo.js 590230 bytes, gzip 146919
 fonts/inter-latin-latin-ext-vietnamese.woff2 115848 bytes, gzip 115826
 fonts/jetbrains-mono-latin-latin-ext-vietnamese.woff2 35812 bytes, gzip 35845
-tinoleaf.css 92384 bytes, gzip 16818
-tinoleaf.js 695500 bytes, gzip 198154
+tinoleaf.css 92481 bytes, gzip 16836
+tinoleaf.js 701940 bytes, gzip 200330

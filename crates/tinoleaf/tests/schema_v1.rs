@@ -360,6 +360,32 @@ fn the_all_kinds_fixture_has_every_node_type_and_the_rust_types_know_them() {
         }),
         "page.all-kinds.json must cover MultiSelectField options_from_server + depends_on"
     );
+    assert!(
+        page["panel"]["brand"].get("chrome_color").is_some(),
+        "page.all-kinds.json must cover Brand.chrome_color"
+    );
+    assert!(
+        page["table"]["actions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|a| a["type"] == "custom"
+                && a.get("link") == Some(&json!(true))
+                && a.get("new_tab") == Some(&json!(true))),
+        "page.all-kinds.json must cover link RowAction with new_tab"
+    );
+    assert!(
+        page["actions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|a| a["type"] == "custom" && a.get("link") == Some(&json!(true)) && a.get("url").is_some()),
+        "page.all-kinds.json must cover link CustomAction with url in Page.actions"
+    );
+    assert!(
+        page["table"]["empty_state"].get("action").is_some(),
+        "page.all-kinds.json must cover EmptyState.action"
+    );
     assert_eq!(
         used,
         node_types_in_schema(&root),
@@ -1338,11 +1364,13 @@ fn v1_5_types_round_trip_and_omit_unset_optionals() {
         },
         media: BTreeMap::new(),
         urls: BTreeMap::new(),
+        action_urls: BTreeMap::new(),
         values: serde_json::Map::new(),
     };
     let row_no_media_json = serde_json::to_value(&row_without_media).unwrap();
     assert!(row_no_media_json.get("media").is_none());
     assert!(row_no_media_json.get("_urls").is_none());
+    assert!(row_no_media_json.get("_action_urls").is_none());
     assert!(errors(&validator(&root, "Row"), &row_no_media_json).is_empty());
     round_trip::<Row>("row_without_media", &row_no_media_json);
 
@@ -1358,6 +1386,7 @@ fn v1_5_types_round_trip_and_omit_unset_optionals() {
             "/admin/_files/products/1/image_path".to_owned(),
         )]),
         urls: BTreeMap::new(),
+        action_urls: BTreeMap::new(),
         values: serde_json::Map::from_iter([("name".to_owned(), json!("Bánh kem"))]),
     };
     let row_media_json = serde_json::to_value(&row_with_media).unwrap();
@@ -2203,6 +2232,7 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
             ("root".to_owned(), "/".to_owned()),
             ("long_url".to_owned(), max_url.clone()),
         ]),
+        action_urls: BTreeMap::new(),
         values: serde_json::Map::from_iter([("code".to_owned(), json!("10482"))]),
     };
     let row_urls_val = serde_json::to_value(&row_with_urls).unwrap();
@@ -2364,6 +2394,282 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
             json!({"key": "1", "data": {}, "_urls": {"code": bad_url}, "can": {"update": true, "delete": false}}),
             why,
         ));
+    }
+
+    for (def, body, why) in reject_cases {
+        assert!(
+            !errors(&validator(&root, def), &body).is_empty(),
+            "expected $defs/{def} to reject {why}: {body}"
+        );
+    }
+}
+
+#[test]
+fn v1_10_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
+    let root = root_schema();
+
+    // Brand omits chrome_color when None and round-trips when set.
+    let plain_brand = Brand {
+        name: "Tiệm bánh Lá".to_owned(),
+        logo_url: None,
+        color: Some("#0f766e".to_owned()),
+        chrome_color: None,
+    };
+    let plain_brand_val = serde_json::to_value(&plain_brand).unwrap();
+    assert!(plain_brand_val.get("chrome_color").is_none());
+    assert!(errors(&validator(&root, "Brand"), &plain_brand_val).is_empty());
+    round_trip::<Brand>("brand_without_chrome_color", &plain_brand_val);
+
+    let chrome_brand = Brand {
+        name: "Bếp & Kho".to_owned(),
+        logo_url: None,
+        color: Some("#0f766e".to_owned()),
+        chrome_color: Some("#134e4a".to_owned()),
+    };
+    let chrome_brand_val = serde_json::to_value(&chrome_brand).unwrap();
+    assert_eq!(chrome_brand_val["chrome_color"], json!("#134e4a"));
+    assert!(errors(&validator(&root, "Brand"), &chrome_brand_val).is_empty());
+    round_trip::<Brand>("brand_with_chrome_color", &chrome_brand_val);
+
+    // CustomAction omits link/url/new_tab when unset and round-trips link actions via CustomAction and RowAction.
+    let plain_action = CustomAction {
+        name: "confirm-order".to_owned(),
+        label: "Xác nhận".to_owned(),
+        icon: Some(Icon::Check),
+        color: Some(Color::Success),
+        confirm: None,
+        fields: Vec::new(),
+        link: false,
+        url: None,
+        new_tab: false,
+    };
+    let plain_action_val = serde_json::to_value(&plain_action).unwrap();
+    assert!(plain_action_val.get("link").is_none());
+    assert!(plain_action_val.get("url").is_none());
+    assert!(plain_action_val.get("new_tab").is_none());
+    assert!(errors(&validator(&root, "CustomAction"), &plain_action_val).is_empty());
+    round_trip::<CustomAction>("plain_custom_action_v110", &plain_action_val);
+
+    let header_link_action = CustomAction {
+        name: "view-category".to_owned(),
+        label: "Xem danh mục".to_owned(),
+        icon: Some(Icon::Tag),
+        color: None,
+        confirm: None,
+        fields: Vec::new(),
+        link: true,
+        url: Some("/admin/categories/1/edit".to_owned()),
+        new_tab: false,
+    };
+    let header_link_val = serde_json::to_value(&header_link_action).unwrap();
+    assert_eq!(header_link_val["link"], json!(true));
+    assert_eq!(header_link_val["url"], json!("/admin/categories/1/edit"));
+    assert!(header_link_val.get("new_tab").is_none());
+    assert!(errors(&validator(&root, "CustomAction"), &header_link_val).is_empty());
+    round_trip::<CustomAction>("header_link_custom_action", &header_link_val);
+
+    let row_link_action = RowAction::Custom(CustomAction {
+        name: "view-customer".to_owned(),
+        label: "Xem khách hàng".to_owned(),
+        icon: Some(Icon::User),
+        color: None,
+        confirm: None,
+        fields: Vec::new(),
+        link: true,
+        url: None,
+        new_tab: true,
+    });
+    let row_link_val = serde_json::to_value(&row_link_action).unwrap();
+    assert_eq!(row_link_val["link"], json!(true));
+    assert_eq!(row_link_val["new_tab"], json!(true));
+    assert!(row_link_val.get("url").is_none());
+    assert!(errors(&validator(&root, "RowAction"), &row_link_val).is_empty());
+    round_trip::<RowAction>("row_link_action", &row_link_val);
+
+    // Row._action_urls omits when empty and accepts valid slug -> safe relative URLs (including "/" and 2048 chars).
+    let max_url = format!("/{}", "a".repeat(2047));
+    assert_eq!(max_url.len(), 2048);
+    let row_with_action_urls = Row {
+        key: "1".to_owned(),
+        can: RowCan {
+            view: true,
+            update: true,
+            delete: false,
+            actions: BTreeMap::from([("view-customer".to_owned(), true)]),
+            ..RowCan::default()
+        },
+        media: BTreeMap::new(),
+        urls: BTreeMap::new(),
+        action_urls: BTreeMap::from([
+            ("view-customer".to_owned(), "/admin/customers/1".to_owned()),
+            ("root".to_owned(), "/".to_owned()),
+            ("long-link".to_owned(), max_url.clone()),
+        ]),
+        values: serde_json::Map::from_iter([("code".to_owned(), json!("10482"))]),
+    };
+    let row_action_urls_val = serde_json::to_value(&row_with_action_urls).unwrap();
+    assert_eq!(
+        row_action_urls_val["_action_urls"]["view-customer"],
+        json!("/admin/customers/1")
+    );
+    assert!(errors(&validator(&root, "Row"), &row_action_urls_val).is_empty());
+    round_trip::<Row>("row_with_action_urls", &row_action_urls_val);
+
+    // EmptyState omits action when None and round-trips EmptyStateAction (including 60-char label and 2048-char URL).
+    let plain_empty = EmptyState {
+        title: "Chưa có dữ liệu".to_owned(),
+        description: None,
+        action: None,
+    };
+    let plain_empty_val = serde_json::to_value(&plain_empty).unwrap();
+    assert!(plain_empty_val.get("action").is_none());
+    assert!(errors(&validator(&root, "EmptyState"), &plain_empty_val).is_empty());
+    round_trip::<EmptyState>("plain_empty_state", &plain_empty_val);
+
+    let empty_with_action = EmptyState {
+        title: "Sản phẩm chưa có nhãn".to_owned(),
+        description: Some("Gắn nhãn để lọc sản phẩm nhanh hơn.".to_owned()),
+        action: Some(EmptyStateAction {
+            label: "a".repeat(60),
+            url: max_url,
+        }),
+    };
+    let empty_action_val = serde_json::to_value(&empty_with_action).unwrap();
+    assert!(errors(&validator(&root, "EmptyState"), &empty_action_val).is_empty());
+    round_trip::<EmptyState>("empty_state_with_action", &empty_action_val);
+
+    // Required JSON Schema rejection cases for v1.10.
+    let label_61 = "a".repeat(61);
+    let url_2049 = format!("/{}", "a".repeat(2048));
+    let mut reject_cases: Vec<(&str, Value, &str)> = vec![
+        (
+            "Brand",
+            json!({"name": "Shop", "chrome_color": "#12345"}),
+            "chrome_color 5 hex digits",
+        ),
+        (
+            "Brand",
+            json!({"name": "Shop", "chrome_color": "blue"}),
+            "chrome_color named color",
+        ),
+        (
+            "Brand",
+            json!({"name": "Shop", "chrome_color": "#12345g"}),
+            "chrome_color invalid hex char",
+        ),
+        (
+            "Brand",
+            json!({"name": "Shop", "chrome_color": "#1234567"}),
+            "chrome_color 7 hex digits",
+        ),
+        (
+            "CustomAction",
+            json!({"type": "custom", "name": "go", "label": "Đi", "link": false}),
+            "CustomAction link false",
+        ),
+        (
+            "CustomAction",
+            json!({"type": "custom", "name": "go", "label": "Đi", "new_tab": false}),
+            "CustomAction new_tab false",
+        ),
+        (
+            "CustomAction",
+            json!({"type": "custom", "name": "go", "label": "Đi", "link": true, "new_tab": false}),
+            "CustomAction link true with new_tab false",
+        ),
+        (
+            "CustomAction",
+            json!({
+                "type": "custom",
+                "name": "go",
+                "label": "Đi",
+                "link": true,
+                "fields": [{"type": "text", "name": "note", "label": "Ghi chú"}]
+            }),
+            "CustomAction link with fields",
+        ),
+        (
+            "CustomAction",
+            json!({
+                "type": "custom",
+                "name": "go",
+                "label": "Đi",
+                "link": true,
+                "confirm": {"kind": "confirm", "title": "Xác nhận?"}
+            }),
+            "CustomAction link with confirm",
+        ),
+        (
+            "CustomAction",
+            json!({"type": "custom", "name": "go", "label": "Đi", "url": "/admin/tags"}),
+            "CustomAction url without link",
+        ),
+        (
+            "CustomAction",
+            json!({"type": "custom", "name": "go", "label": "Đi", "new_tab": true}),
+            "CustomAction new_tab without link",
+        ),
+        (
+            "Row",
+            json!({"_key": "1", "_can": {"update": true, "delete": false}, "_action_urls": {"Bad_Slug": "/admin/x"}}),
+            "Row _action_urls invalid Slug key",
+        ),
+        (
+            "Row",
+            json!({"_key": "1", "_can": {"update": true, "delete": false}, "_action_urls": {"-bad": "/admin/x"}}),
+            "Row _action_urls leading hyphen key",
+        ),
+        (
+            "EmptyStateAction",
+            json!({"url": "/admin/tags"}),
+            "EmptyStateAction missing label",
+        ),
+        (
+            "EmptyStateAction",
+            json!({"label": "", "url": "/admin/tags"}),
+            "EmptyStateAction empty label",
+        ),
+        (
+            "EmptyStateAction",
+            json!({"label": label_61, "url": "/admin/tags"}),
+            "EmptyStateAction label 61 chars",
+        ),
+        (
+            "EmptyStateAction",
+            json!({"label": "Xem danh sách nhãn"}),
+            "EmptyStateAction missing url",
+        ),
+        (
+            "EmptyStateAction",
+            json!({"label": "Xem danh sách nhãn", "url": "/admin/tags", "new_tab": true}),
+            "EmptyStateAction unknown property",
+        ),
+    ];
+
+    for (bad_url, why) in [
+        ("javascript:alert(1)", "javascript scheme"),
+        ("//evil.example", "protocol-relative URL"),
+        ("/a\\b", "backslash in URL"),
+        ("/a b", "space in URL"),
+        ("http://x", "absolute http URL"),
+        ("", "empty URL"),
+        ("/a\tb", "tab in URL"),
+        ("/a\nb", "newline in URL"),
+        ("/a\u{0000}b", "null control char in URL"),
+        ("/a\u{007f}b", "DEL control char in URL"),
+        (url_2049.as_str(), "URL > 2048 chars"),
+    ] {
+        reject_cases.push((
+            "CustomAction",
+            json!({"type": "custom", "name": "go", "label": "Đi", "link": true, "url": bad_url}),
+            why,
+        ));
+        reject_cases.push((
+            "Row",
+            json!({"_key": "1", "_can": {"update": true, "delete": false}, "_action_urls": {"view-customer": bad_url}}),
+            why,
+        ));
+        reject_cases.push(("EmptyStateAction", json!({"label": "Xem", "url": bad_url}), why));
     }
 
     for (def, body, why) in reject_cases {

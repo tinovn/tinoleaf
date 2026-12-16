@@ -66,7 +66,7 @@ tinoleaf.NewHeaderAction[models.User]("recalculate-stock", "Sync inventory").
 
 `(*Panel[U]).check()` refuses to boot whenever a custom action violates any safety rule:
 
-1. **Mandatory `CanRun` and `Handle`:** there is no allow-by-default fallback; omitting `CanRun` or `Handle` fails panel startup.
+1. **Mandatory `CanRun` and `Handle` (or `URL`):** there is no allow-by-default fallback; omitting `CanRun` always fails startup. Executable actions require `Handle`; link actions configured with `.URL(..)` omit `Handle` and cannot combine with `Handle`, `Field`, or `Confirm*`, while `.NewTab()` requires `.URL(..)`.
 2. **Valid, unique, non-reserved slugs:** names must satisfy slug syntax and cannot collide with `bulk_delete`, `edit`, `delete`, `view`, `restore`, `force_delete`, `bulk_restore`, or `bulk_force_delete`.
 3. **Shared row + edit header actions:** reusing a name across `Table.Action` and `Resource.HeaderActions` is allowed only when both definitions emit identical schemas.
 4. **Type and relation integrity:** model/user types must match `Resource[M, U]`, `MinReason` must be in `1..=500`, and every relationship `NewInputSelect` field in a dialog must target a model registered in the panel.
@@ -82,6 +82,27 @@ tinoleaf.NewHeaderAction[models.User]("recalculate-stock", "Sync inventory").
 5. The handler runs in one transaction. A handler that returns an error rolls everything back. For a single-record action, when the record is no longer in `Query(ctx, user)` afterwards (owner changed, record deleted), the transaction is rolled back and the answer is `403`.
 
 The dialog's `In` type may not have an `Authorize` method: who may run the action is `CanRun`'s job. Each table row carries `_can.actions`, so the buttons a user may not run are hidden.
+
+## Link actions (`URL` and `NewTab`) {#link-actions}
+
+When an action only needs to navigate to a record-derived URL rather than calling `POST _action`, use `.URL(func(*M) string)` (return `""` to hide the button for that record) and optional `.NewTab()` on `NewAction[M, U]` (no input struct). Link actions work on edit/view page headers (`Resource.HeaderActions`) and table rows (`Table.Action`), and are intentionally outside `NewHeaderAction`, `NewBulkAction`, and `NewActionWithInput`.
+
+Page-header link action (**"Xem danh mục"**) on products in the Go Shop example:
+
+{{go-snippet:product-link-action}}
+
+Row link action (**"Xem khách hàng"**) opening in a new tab on the orders table (hidden for walk-in orders without `CustomerID`):
+
+{{go-snippet:order-row-link-action}}
+
+Server, security, and boot-check rules:
+
+- **Interaction with `CanRun`:** `CanRun` remains mandatory and always runs **first**; the `URL` callback is invoked **only after** `CanRun` returns `true` (and never on trashed rows).
+- **Schema and row data:** `Table.actions` emits `link: true` (and `new_tab: true` when set) with no `url`. Per row, `_can.actions[name]` is `true` only when `CanRun` passes, the row is not trashed, and the URL is valid; `_action_urls[name]` is present if and only if `_can.actions[name]` is `true`. On edit/view `Page.actions`, link actions are emitted (with `url`) only when `CanRun` passes and the URL is valid.
+- **URL rule:** enforces the shared safe relative URL rule (starts with `/`, second character is not `/`, no `\`, no whitespace or control characters, at most `2048` characters). Unsafe URLs are treated as absent and log `warn` at most once per action per request.
+- **`POST _action` rejected:** calling `POST {path}/_action/{resource}/{name}` for a link action always returns `404` as if the action did not exist, before reading the request body or checking resource permissions.
+- **Boot checks:** fails startup if `.URL(..)` is combined with `.Handle(..)`, `.Field(..)`, or any `.Confirm*(..)`, or if `.NewTab()` is called without `.URL(..)`.
+- **Rendering:** renders a native `<a href>` (full page load bypassing the SPA router) with the action's colour and icon; `.NewTab()` adds `target="_blank" rel="noopener noreferrer"` and a screen-reader hint.
 
 ## Returning `ActionOutcome`: `WithRedirect` and `FillForm` {#action-outcome}
 

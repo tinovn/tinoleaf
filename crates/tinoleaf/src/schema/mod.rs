@@ -46,8 +46,8 @@ pub use response::{
 };
 pub use search::{GlobalSearchConfig, GlobalSearchHit, GlobalSearchResponse};
 pub use table::{
-    BadgeOption, Column, ColumnKind, DateFormat, EmptyState, Filter, FilterDisplay, FilterKind, ImageRounded, Sort,
-    SortDirection, Table, TextLink,
+    BadgeOption, Column, ColumnKind, DateFormat, EmptyState, EmptyStateAction, Filter, FilterDisplay, FilterKind,
+    ImageRounded, Sort, SortDirection, Table, TextLink,
 };
 pub use widget::{
     ChartRangeOption, ChartSeriesData, ChartValueFormat, ChartVariant, ChartWidgetData, Stat, StatBadge, StatFormat,

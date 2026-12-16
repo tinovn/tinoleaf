@@ -26,9 +26,9 @@ export type BrandTokenMap = Record<BrandTokenName, string>;
 
 const HASH_CODE = 35;
 const HASH = String.fromCharCode(HASH_CODE);
-const AA_CONTRAST = 4.5;
-const WHITE: RgbTriplet = [255, 255, 255];
-const BLACK: RgbTriplet = [0, 0, 0];
+export const AA_CONTRAST = 4.5;
+export const WHITE: RgbTriplet = [255, 255, 255];
+export const BLACK: RgbTriplet = [0, 0, 0];
 // Matches `--color-panel` in `tino.css`: light rgb(255 255 255), dark rgb(17 24 21).
 const LIGHT_PANEL: RgbTriplet = WHITE;
 const DARK_PANEL: RgbTriplet = [17, 24, 21];
@@ -45,12 +45,12 @@ export function parseHexColor(raw: string): RgbTriplet | null {
   return [parseInt(body.slice(0, 2), 16), parseInt(body.slice(2, 4), 16), parseInt(body.slice(4, 6), 16)];
 }
 
-function toHex([r, g, b]: RgbTriplet): string {
+export function toHex([r, g, b]: RgbTriplet): string {
   const byte = (n: number) => clampByte(n).toString(16).padStart(2, "0");
   return `${HASH}${byte(r)}${byte(g)}${byte(b)}`;
 }
 
-function toAlphaRgb([r, g, b]: RgbTriplet, alpha: number): string {
+export function toAlphaRgb([r, g, b]: RgbTriplet, alpha: number): string {
   return `rgb(${clampByte(r)} ${clampByte(g)} ${clampByte(b)} / ${alpha})`;
 }
 
@@ -73,7 +73,7 @@ export function contrastRatio(a: RgbTriplet, b: RgbTriplet): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-function rgbToHsl([r0, g0, b0]: RgbTriplet): [number, number, number] {
+export function rgbToHsl([r0, g0, b0]: RgbTriplet): [number, number, number] {
   const r = clampByte(r0) / 255;
   const g = clampByte(g0) / 255;
   const b = clampByte(b0) / 255;
@@ -100,7 +100,7 @@ function hueToChannel(p: number, q: number, rawT: number): number {
   return p;
 }
 
-function hslToRgb(h: number, s: number, l: number): RgbTriplet {
+export function hslToRgb(h: number, s: number, l: number): RgbTriplet {
   if (s === 0) {
     const gray = clampByte(l * 255);
     return [gray, gray, gray];
@@ -114,7 +114,7 @@ function hslToRgb(h: number, s: number, l: number): RgbTriplet {
   ];
 }
 
-function mixRgb(a: RgbTriplet, b: RgbTriplet, weightB: number): RgbTriplet {
+export function mixRgb(a: RgbTriplet, b: RgbTriplet, weightB: number): RgbTriplet {
   const w = Math.max(0, Math.min(1, weightB));
   return [
     clampByte(a[0] + (b[0] - a[0]) * w),
@@ -124,7 +124,7 @@ function mixRgb(a: RgbTriplet, b: RgbTriplet, weightB: number): RgbTriplet {
 }
 
 /** Darkens along HSL lightness just enough to reach `target` contrast against `bg`; keeps `rgb` if already valid. */
-function darkenToContrast(rgb: RgbTriplet, bg: RgbTriplet, target: number): RgbTriplet {
+export function darkenToContrast(rgb: RgbTriplet, bg: RgbTriplet, target: number): RgbTriplet {
   if (contrastRatio(rgb, bg) >= target) return rgb;
   const [h, s, l0] = rgbToHsl(rgb);
   let lo = 0;
@@ -144,7 +144,7 @@ function darkenToContrast(rgb: RgbTriplet, bg: RgbTriplet, target: number): RgbT
 }
 
 /** Lightens along HSL lightness just enough to reach `target` contrast against `bg`; keeps `rgb` if already valid. */
-function lightenToContrast(rgb: RgbTriplet, bg: RgbTriplet, target: number): RgbTriplet {
+export function lightenToContrast(rgb: RgbTriplet, bg: RgbTriplet, target: number): RgbTriplet {
   if (contrastRatio(rgb, bg) >= target) return rgb;
   const [h, s, l0] = rgbToHsl(rgb);
   let lo = l0;

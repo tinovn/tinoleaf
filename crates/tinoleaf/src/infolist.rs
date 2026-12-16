@@ -430,6 +430,7 @@ mod tests {
                     name: "Shop".into(),
                     logo_url: None,
                     color: None,
+                    chrome_color: None,
                 },
                 locale: Locale::Vi,
                 timezone: "Asia/Ho_Chi_Minh".into(),

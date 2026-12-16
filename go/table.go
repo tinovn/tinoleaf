@@ -37,6 +37,7 @@ type Table struct {
 	beforeReorder *beforeReorderDef
 	perPage       int
 	emptyState    *schema.EmptyState
+	emptyAction   *schema.EmptyStateAction
 	csvExport     CSVExportDef
 	csvImport     CSVImportDef
 }
@@ -158,6 +159,13 @@ func (t *Table) PerPage(n int) *Table { t.perPage = n; return t }
 // empty.
 func (t *Table) EmptyState(title, description string) *Table {
 	t.emptyState = &schema.EmptyState{Title: title, Description: description}
+	return t
+}
+
+// EmptyAction adds a primary link button below the table's empty-state description. Requires EmptyState(..)
+// on the same table; label must be 1 to 60 characters and url must satisfy the relative URL rule.
+func (t *Table) EmptyAction(label, url string) *Table {
+	t.emptyAction = &schema.EmptyStateAction{Label: label, URL: url}
 	return t
 }
 

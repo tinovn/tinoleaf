@@ -137,7 +137,13 @@ export function LoginPage({ boot, router, next, theme, onToggleTheme, onLocale }
       brand={{ logo: <PanelLogo brand={boot.panel.brand} />, name: boot.panel.brand.name }}
       hero={
         <AuthHero
-          canvas={heroLogo ? <LoginHeroLogo src={heroLogo} name={boot.panel.brand.name} /> : <LeafScene />}
+          canvas={
+            heroLogo ? (
+              <LoginHeroLogo src={heroLogo} name={boot.panel.brand.name} />
+            ) : (
+              <LeafScene chromeColor={boot.panel.brand.chrome_color} />
+            )
+          }
           label={heroLogo ? boot.panel.brand.name : t.loginHeroLabel}
           title={t.loginHeroTitle}
           text={t.loginHeroText}

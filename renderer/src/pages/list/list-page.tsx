@@ -19,6 +19,7 @@ import { ConfirmDelete, type DeleteTarget } from "../../actions/confirm-delete";
 import { ConfirmForceDelete, type ForceDeleteTarget } from "../../actions/confirm-force-delete";
 import { useCsvExport } from "../../actions/export-csv";
 import { ImportCsvDialog } from "../../actions/import-csv-dialog";
+import { buildRowLinkMenuItem, EmptyStateActionButton } from "../../actions/link-action";
 import { BULK_MAX, redirectHref } from "../../actions/run-bulk-delete";
 import {
   actionButtonKind,
@@ -41,7 +42,7 @@ import {
   ReorderBlockedHint,
   useTableReorder,
 } from "../../reorder/use-table-reorder";
-import { pageHref, useRouter } from "../../router";
+import { isSafeLinkUrl, pageHref, useRouter } from "../../router";
 import type { Page, Row, Table } from "../../schema";
 import { ApiErrorView } from "../../states/api-error-view";
 import { ListFilters } from "./list-filters";
@@ -271,6 +272,11 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
     const allowed = row._can.actions;
     for (const action of customRowActions) {
       if (allowed?.[action.name] !== true) continue;
+      if (action.link) {
+        const linkItem = buildRowLinkMenuItem(action, row, t.opensNewTab);
+        if (linkItem) items.push(linkItem);
+        continue;
+      }
       const target = { kind: "row" as const, key: row._key, name: nameOf(row) };
       items.push({
         key: `custom:${action.name}`,
@@ -454,7 +460,13 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
                 icon={icon ?? "inbox"}
                 title={table.empty_state?.title ?? t.listEmptyTitle(label)}
                 text={table.empty_state?.description}
-                action={createButton}
+                action={
+                  table.empty_state?.action
+                    ? !filtering && isSafeLinkUrl(table.empty_state.action.url)
+                      ? <EmptyStateActionButton action={table.empty_state.action} />
+                      : undefined
+                    : createButton
+                }
               />
             }
             selection={

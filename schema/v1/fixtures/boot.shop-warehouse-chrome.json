@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "warehouse",
+    "path": "/warehouse",
+    "brand": {
+      "name": "Bếp & Kho",
+      "color": "#0f766e",
+      "chrome_color": "#134e4a"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  }
+}

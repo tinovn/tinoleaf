@@ -181,7 +181,7 @@ export function PanelShell({ boot, route, pageId, pathname, theme, onToggleTheme
             href: pageHref(base, ""),
             name: boot.panel.brand.name,
             logo: <PanelLogo brand={boot.panel.brand} tone="frame" />,
-            mark: <PanelLogo brand={boot.panel.brand} mark />,
+            mark: <PanelLogo brand={boot.panel.brand} tone="frame" mark />,
           }}
           groups={toGroups(schema.data?.navigation ?? [], base)}
           current={navKeyOf(route) ?? ""}

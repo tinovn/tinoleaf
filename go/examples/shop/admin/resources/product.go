@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -358,12 +359,24 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 		CanDelete:  policies.ProductDelete,
 		HeaderActions: []tinoleaf.RecordAction[models.Product, models.User]{
 			draftDescriptionAction(),
+			viewCategoryAction(),
 		},
 		// The product's tags: attach or detach them on the edit page.
+		// docs:start product-tags-empty-action
 		Relations: []tinoleaf.RelationOf[models.Product, models.User]{
 			tinoleaf.NewBelongsToMany[models.Product, models.Tag, models.User]("tags", "tags", Tags(), func(t *models.Tag) *string { return &t.Name }).
-				Title("Nhãn"),
+				Title("Nhãn").
+				Table(func(t *models.Tag) *tinoleaf.Table {
+					return tinoleaf.NewTable().
+						Column(tinoleaf.NewTextColumn(&t.Name).Label("Tên").Searchable().Sortable()).
+						DefaultSort(&t.Name, tinoleaf.Asc).
+						EmptyState("Sản phẩm chưa có nhãn", "Gắn nhãn để lọc sản phẩm nhanh hơn.")
+				}).
+				EmptyAction("Xem danh sách nhãn", func(*models.Product) string {
+					return services.AdminPathFromEnv() + "/tags"
+				}),
 		},
+		// docs:end
 		// Soft deletes: Delete moves a product to the trash; restore and force delete need their own permission.
 		SoftDelete:     func(p *models.Product) **time.Time { return &p.DeletedAt },
 		CanRestore:     policies.ProductRestore,
@@ -641,6 +654,23 @@ func draftDescriptionAction() *tinoleaf.Action[models.Product, models.User] {
 				FillForm(map[string]any{
 					"description": draft,
 				}), nil
+		})
+}
+
+// docs:end
+
+// docs:start product-link-action
+
+// viewCategoryAction links the product's edit and view page headers to its category edit page.
+func viewCategoryAction() *tinoleaf.Action[models.Product, models.User] {
+	return tinoleaf.NewAction[models.Product, models.User]("view-category", "Xem danh mục").
+		Icon(schema.IconTag).
+		CanRun(func(*models.Product) auth.Ability[models.User] { return policies.CategoryViewAny }).
+		URL(func(p *models.Product) string {
+			if p.CategoryID <= 0 {
+				return ""
+			}
+			return fmt.Sprintf("%s/categories/%d/edit", services.AdminPathFromEnv(), p.CategoryID)
 		})
 }
 

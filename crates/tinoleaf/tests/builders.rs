@@ -725,6 +725,7 @@ fn every_kind_equals_the_all_kinds_fixture() {
         .default_sort(Item::due_on, SortDirection::Desc)
         .per_page(50)
         .empty_state("No items", None)
+        .empty_action("View categories", "/admin/categories")
         .reorderable(Item::position);
     let form = Form::<Item>::new()
         .section(

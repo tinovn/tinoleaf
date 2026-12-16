@@ -4,7 +4,7 @@ use std::marker::PhantomData;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use laravel::db::Builder;
 use laravel::http::{Request, Response};
@@ -20,9 +20,10 @@ use crate::column::Relation;
 use crate::field::FieldSpec;
 use crate::form::{Form, FormSpec};
 use crate::http::relations::{self, RelationOp, RelationReply};
-use crate::http::support::fields_and_key;
+use crate::http::support::{fields_and_key, forbidden};
 use crate::http::{actions, csv, options, records, rows, search, trash, uploads};
 use crate::infolist::{Infolist, InfolistSpec};
+use crate::link_url::checked_optional_url;
 use crate::panel::Panel;
 use crate::relation_manager::{RelationCheckInfo, RelationManager};
 use crate::schema::{
@@ -133,6 +134,14 @@ pub trait Resource: Send + Sync + 'static {
     }
 }
 
+/// Everything `_schema` needs for a record's view or edit page, computed from the loaded parent record.
+pub(crate) struct ViewableRecord {
+    pub(crate) can: RowCan,
+    pub(crate) title: String,
+    pub(crate) actions: Vec<CustomAction>,
+    pub(crate) relations: Vec<RelationManagerSchema>,
+}
+
 /// A resource without its type parameters, so that one panel holds many.
 pub(crate) trait ErasedResource<U>: Send + Sync {
     fn slug(&self) -> &'static str;
@@ -168,12 +177,15 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
         query: rows::RowsQuery,
     ) -> BoxFuture<'a, laravel::Result<Value>>;
     fn record<'a>(&'a self, panel: &'a Panel<U>, user: &'a U, key: &'a str) -> BoxFuture<'a, laravel::Result<Record>>;
-    /// A record the user may view: what they may do with it, its title for the edit page, and the page header actions allowed for it.
+    /// A record the user may view (or edit when `!on_view`, answering `403` if `!can_update`): its
+    /// capabilities, title, allowed page header actions (with resolved link URLs), and visible
+    /// relation manager schemas (with parent-computed empty-state actions).
     fn viewable<'a>(
         &'a self,
         user: &'a U,
         key: &'a str,
-    ) -> BoxFuture<'a, laravel::Result<(RowCan, String, Vec<CustomAction>)>>;
+        on_view: bool,
+    ) -> BoxFuture<'a, laravel::Result<ViewableRecord>>;
     /// A record the user may view, as the declared infolist entries; `404` when the resource has no infolist.
     fn infolist_record<'a>(
         &'a self,
@@ -275,9 +287,6 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
         name: &'a str,
         op: RelationOp<'a>,
     ) -> BoxFuture<'a, laravel::Result<RelationReply>>;
-    /// The relation managers shown under a record's edit page (or view page, read-only unless the relation
-    /// allows writes there) whose child resource the user may list; `may_update` is `update(record)`.
-    fn relation_schemas(&self, user: &U, may_update: bool, on_view: bool) -> Vec<RelationManagerSchema>;
     /// `_export`: the rows `query` matches, or the `ids` it selects, as a CSV file of at most `max_rows`.
     fn export_csv<'a>(
         &'a self,
@@ -435,16 +444,62 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         &'a self,
         user: &'a R::User,
         key: &'a str,
-    ) -> BoxFuture<'a, laravel::Result<(RowCan, String, Vec<CustomAction>)>> {
+        on_view: bool,
+    ) -> BoxFuture<'a, laravel::Result<ViewableRecord>> {
         Box::pin(async move {
             let (model, can) = records::viewable::<R>(user, key).await?;
+            // The edit page is for users who may change this record; the others open the view page.
+            if !on_view && !can.update {
+                return Err(forbidden());
+            }
             let title = records::title::<R>(&model)?;
-            let actions = R::header_actions()
+            let header_actions = R::header_actions();
+            let mut warned_action_urls: HashSet<&str> = HashSet::new();
+            let mut actions = Vec::new();
+            for action in &header_actions {
+                if !action.0.can_run(user, &model) {
+                    continue;
+                }
+                let mut schema = action.schema().clone();
+                if action.0.is_link() {
+                    let Some(url) = checked_optional_url(
+                        action.0.resolve_url(&model),
+                        "action",
+                        action.name(),
+                        &mut warned_action_urls,
+                    ) else {
+                        continue;
+                    };
+                    schema.url = Some(url);
+                }
+                actions.push(schema);
+            }
+            let relations = R::relations()
                 .into_iter()
-                .filter(|action| action.0.can_run(user, &model))
-                .map(|action| action.schema().clone())
+                .filter(|relation| (on_view || !relation.hidden_on_edit()) && relation.0.child_can_view_any(user))
+                .map(|relation| {
+                    let writes = can.update && (!on_view || relation.allow_on_view());
+                    let rel_can = match relation.kind() {
+                        RelationKind::HasMany => RelationCan {
+                            create: writes && relation.0.form_spec().is_some() && relation.0.child_can_create(user),
+                            attach: false,
+                            detach: false,
+                        },
+                        RelationKind::BelongsToMany => RelationCan {
+                            create: false,
+                            attach: writes,
+                            detach: writes,
+                        },
+                    };
+                    relation.schema_for_parent(&model, rel_can)
+                })
                 .collect();
-            Ok((can, title, actions))
+            Ok(ViewableRecord {
+                can,
+                title,
+                actions,
+                relations,
+            })
         })
     }
 
@@ -624,28 +679,5 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         rows: Vec<(u64, Map<String, Value>)>,
     ) -> BoxFuture<'a, laravel::Result<Result<u64, CsvImportFailed>>> {
         Box::pin(csv::import_rows::<R>(panel, user, request, rows))
-    }
-
-    fn relation_schemas(&self, user: &R::User, may_update: bool, on_view: bool) -> Vec<RelationManagerSchema> {
-        R::relations()
-            .into_iter()
-            .filter(|relation| relation.0.child_can_view_any(user))
-            .map(|relation| {
-                let writes = may_update && (!on_view || relation.allow_on_view());
-                let can = match relation.kind() {
-                    RelationKind::HasMany => RelationCan {
-                        create: writes && relation.0.form_spec().is_some() && relation.0.child_can_create(user),
-                        attach: false,
-                        detach: false,
-                    },
-                    RelationKind::BelongsToMany => RelationCan {
-                        create: false,
-                        attach: writes,
-                        detach: writes,
-                    },
-                };
-                relation.schema(can)
-            })
-            .collect()
     }
 }

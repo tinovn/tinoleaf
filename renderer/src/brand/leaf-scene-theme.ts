@@ -1,7 +1,29 @@
 // Theme colour resolution for LeafScene: reads live tino-ui CSS custom properties from the document root
-// and falls back to a single RGB table when tokens are absent (e.g. headless unit tests). No hex literals.
+// and falls back to a single RGB table when tokens are absent (e.g. headless unit tests). When `chrome_color`
+// is active, the caller passes the foliage palette (`neon`, `deep`, `forest`, and lighting tones) derived from the
+// chrome hue for both themes. This file has no runtime import: it is part of the lazy leaf-scene chunk, and a
+// chunk that imports the entry bundle makes the browser run the entry a second time (the page loads it with a
+// cache-busting query the chunk's import lacks), mounting the app twice. No hex literals.
 
 export type RgbTriplet = readonly [number, number, number];
+
+/** Foliage and lighting colours derived from `chrome_color` for one theme (see `chromeLeafPalettes`). */
+export interface ChromeLeafColors {
+  brand: RgbTriplet;
+  brandInk: RgbTriplet;
+  neon: RgbTriplet;
+  deep: RgbTriplet;
+  forest: RgbTriplet;
+  heroInk: RgbTriplet;
+  codeInk: RgbTriplet;
+  teal: RgbTriplet;
+}
+
+/** `ChromeLeafColors` for the light and the dark theme, so a theme toggle needs no recomputation. */
+export interface ChromeLeafPalettes {
+  light: ChromeLeafColors;
+  dark: ChromeLeafColors;
+}
 
 export interface LeafScenePalette {
   dark: boolean;
@@ -85,7 +107,10 @@ export function toRgbString(rgb: RgbTriplet): string {
 }
 
 /** Reads the active tino-ui colour tokens from `root` (defaults to document.documentElement). */
-export function resolveLeafScenePalette(root: Element = document.documentElement): LeafScenePalette {
+export function resolveLeafScenePalette(
+  root: Element = document.documentElement,
+  chromeLeaf?: ChromeLeafPalettes,
+): LeafScenePalette {
   const dark = root.getAttribute("data-theme") === "dark";
   const fallback = dark ? FALLBACK_DARK : FALLBACK_LIGHT;
   const styles = typeof window !== "undefined" && window.getComputedStyle ? window.getComputedStyle(root) : null;
@@ -94,6 +119,23 @@ export function resolveLeafScenePalette(root: Element = document.documentElement
     if (!styles) return backup;
     return parseCssRgb(styles.getPropertyValue(token)) ?? backup;
   };
+
+  const chromePalette = chromeLeaf ? chromeLeaf[dark ? "dark" : "light"] : null;
+  if (chromePalette) {
+    return {
+      dark,
+      brand: chromePalette.brand,
+      brandInk: chromePalette.brandInk,
+      neon: chromePalette.neon,
+      deep: chromePalette.deep,
+      forest: chromePalette.forest,
+      heroInk: read("--color-auth-hero-ink", chromePalette.heroInk),
+      codeInk: chromePalette.codeInk,
+      teal: chromePalette.teal,
+      panel: read("--color-panel", fallback.panel),
+      line: read("--color-line-2", fallback.line),
+    };
+  }
 
   return {
     dark,

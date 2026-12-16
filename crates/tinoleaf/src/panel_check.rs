@@ -82,6 +82,13 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 "brand_color `{color}` must be `#` and six hex digits, such as `#1a40a0`."
             ));
         }
+        if let Some(color) = &self.brand.chrome_color
+            && !valid_color(color)
+        {
+            return fail(format!(
+                "chrome_color `{color}` must be `#` and six hex digits, such as `#0f2a6e`."
+            ));
+        }
         if !self.asset_prefix.is_empty() && !valid_asset_prefix(&self.asset_prefix) {
             return fail(format!(
                 "asset_prefix `{}` must start with `/`, not end with `/`, and contain no `?`, `#`, `\"`, `\\`, `//` or whitespace.",
@@ -254,6 +261,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             }
             check_column_limits(&format!("`{slug}` table"), &table.columns).or_else(fail)?;
             check_filter_defaults(&format!("`{slug}` table"), &table.filters).or_else(fail)?;
+            check_empty_action(&format!("`{slug}` table"), &table).or_else(fail)?;
             let relations = table
                 .columns
                 .iter()
@@ -269,8 +277,15 @@ impl<U: Send + Sync + 'static> Panel<U> {
             let actions = resource.action_checks();
             check_actions(slug, resource.user_type(), &actions, &models).or_else(fail)?;
             let relation_managers = resource.relation_checks();
-            check_relation_managers(slug, resource.user_type(), &relation_managers, &registered, &models)
-                .or_else(fail)?;
+            check_relation_managers(
+                slug,
+                resource.user_type(),
+                !infolist.is_empty(),
+                &relation_managers,
+                &registered,
+                &models,
+            )
+            .or_else(fail)?;
             check_reorder(&format!("`{slug}` table"), resource.user_type(), &table).or_else(fail)?;
             check_csv(slug, resource.model(), resource.user_type(), &table, &form).or_else(fail)?;
         }
@@ -1262,9 +1277,35 @@ fn check_reorder(
     Ok(())
 }
 
+fn check_empty_action(where_table: &str, table: &TableSpec) -> Result<(), String> {
+    let Some(action) = &table.empty_action else {
+        return Ok(());
+    };
+    if table.schema.empty_state.is_none() {
+        return Err(format!(
+            "{where_table}: `empty_action(..)` requires `.empty_state(..)` on the same table; add \
+             `.empty_state(title, description)` or remove `.empty_action(..)`."
+        ));
+    }
+    if action.label.trim().is_empty() || action.label.chars().count() > 60 {
+        return Err(format!(
+            "{where_table}: `empty_action` label must be 1 to 60 characters."
+        ));
+    }
+    if !crate::link_url::is_safe_relative_url(&action.url) {
+        return Err(format!(
+            "{where_table}: `empty_action` URL `{}` must start with `/` (not `//`), contain no `\\`, whitespace or \
+             control characters, and be at most 2048 characters.",
+            action.url
+        ));
+    }
+    Ok(())
+}
+
 fn check_relation_managers(
     slug: &str,
     resource_user: (std::any::TypeId, &'static str),
+    has_infolist: bool,
     relations: &[RelationCheckInfo],
     registered: &HashMap<&'static str, std::any::TypeId>,
     models: &HashSet<std::any::TypeId>,
@@ -1286,6 +1327,12 @@ fn check_relation_managers(
         if rel.title.trim().is_empty() {
             return Err(format!(
                 "`{slug}` relation `{name}`: title cannot be empty. Pass a non-empty heading to `.title(..)`."
+            ));
+        }
+        if rel.hidden_on_edit && !has_infolist {
+            return Err(format!(
+                "`{slug}` relation `{name}` uses `.hidden_on_edit()`, but `{slug}` has no view page (`infolist`). \
+                 Implement `fn infolist` with at least one entry or remove `.hidden_on_edit()`."
             ));
         }
         if registered.get(rel.child_slug) != Some(&rel.child_model.0) {
@@ -1332,6 +1379,20 @@ fn check_relation_managers(
             }
         }
         check_filter_defaults(&format!("`{where_rel}` table"), &rel.table.filters)?;
+        check_empty_action(&format!("`{where_rel}` table"), &rel.table)?;
+        if let Some(label) = &rel.empty_action_label {
+            if rel.table.schema.empty_state.is_none() {
+                return Err(format!(
+                    "`{where_rel}`: `empty_action(..)` requires `.empty_state(..)` on the relation's table; add \
+                     `.table(|t| ...empty_state(..))` or remove `.empty_action(..)`."
+                ));
+            }
+            if label.trim().is_empty() || label.chars().count() > 60 {
+                return Err(format!(
+                    "`{where_rel}`: `empty_action` label must be 1 to 60 characters."
+                ));
+            }
+        }
         check_reorder(&format!("`{where_rel}` table"), resource_user, &rel.table)?;
         if let Some(form) = &rel.form {
             check_form(&where_rel, resource_user, false, form)?;
@@ -1399,10 +1460,36 @@ fn check_actions(
                 "{where_label}: missing `can_run(..)`. Every custom action must declare its authorization policy explicitly."
             ));
         }
-        if !action.has_handle {
-            return Err(format!(
-                "{where_label}: missing handler. Add `.handle(..)` (or `.handle_batch(..)` for bulk actions)."
-            ));
+        if action.has_url {
+            if action.has_handle {
+                return Err(format!(
+                    "{where_label}: cannot combine `.url(..)` with `.handle(..)`; remove one of them."
+                ));
+            }
+            if !action.fields.is_empty() {
+                return Err(format!(
+                    "{where_label}: link action with `.url(..)` cannot declare dialog `.field(..)` inputs; remove \
+                     the fields or use `.handle(..)`."
+                ));
+            }
+            if action.schema.confirm.is_some() {
+                return Err(format!(
+                    "{where_label}: link action with `.url(..)` cannot use a confirmation dialog (`.confirm*`); \
+                     remove the confirmation or use `.handle(..)`."
+                ));
+            }
+        } else {
+            if action.schema.new_tab {
+                return Err(format!(
+                    "{where_label}: `.new_tab()` requires `.url(..)`; add `.url(|record| ...)` or remove `.new_tab()`."
+                ));
+            }
+            if !action.has_handle {
+                return Err(format!(
+                    "{where_label}: missing handler. Add `.handle(..)` (or `.handle_batch(..)` for bulk actions), or \
+                     `.url(..)` for a link action."
+                ));
+            }
         }
         if let Some(confirm) = &action.schema.confirm {
             if confirm.title.trim().is_empty() {

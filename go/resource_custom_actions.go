@@ -40,6 +40,10 @@ func (c *compiledResource[M, U]) customAction(r *web.Request, p *Panel[U], user 
 	if record == nil && bulk == nil && header == nil {
 		return web.Fail(errNotFound)
 	}
+	// Link actions have no server handler and always return 404 before any auth or body parsing.
+	if record != nil && record.isLink() {
+		return web.Fail(errNotFound)
+	}
 	if ok, err := c.canViewAny(r, user); err != nil || !ok {
 		return web.Fail(forbiddenOr(err))
 	}

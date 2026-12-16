@@ -2,11 +2,13 @@
 // WebGL is available, and prefers-reduced-motion is not enabled; otherwise renders the static LoginArt SVG.
 import { useEffect, useRef, useState } from "react";
 import { cx } from "../tino-ui";
+import { chromeLeafPalettes } from "./chrome-tokens";
 import { LoginArt } from "./login-art";
 import type { LeafSceneHandle } from "./leaf-scene-engine";
 
 export interface LeafSceneProps {
   className?: string;
+  chromeColor?: string;
 }
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
@@ -36,7 +38,7 @@ function hasVisibleBox(el: HTMLElement): boolean {
   return rect.width > 0 && rect.height > 0;
 }
 
-export function LeafScene({ className }: LeafSceneProps) {
+export function LeafScene({ className, chromeColor }: LeafSceneProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [reducedMotion, setReducedMotion] = useState(readReducedMotion);
   const [mode, setMode] = useState<"idle" | "ready" | "fallback">(() => (readReducedMotion() ? "fallback" : "idle"));
@@ -79,6 +81,7 @@ export function LeafScene({ className }: LeafSceneProps) {
         .then(({ mountLeafScene }) => {
           if (cancelled) return;
           handle = mountLeafScene(host, {
+            chromeLeaf: chromeLeafPalettes(chromeColor),
             onContextLost: () => {
               if (cancelled) return;
               handle?.dispose();
@@ -110,7 +113,7 @@ export function LeafScene({ className }: LeafSceneProps) {
       handle?.dispose();
       handle = null;
     };
-  }, [reducedMotion]);
+  }, [reducedMotion, chromeColor]);
 
   return (
     <div ref={hostRef} aria-hidden="true" className={cx("relative size-full overflow-hidden", className)}>

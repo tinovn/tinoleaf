@@ -16,13 +16,14 @@ type RowCan struct {
 	Actions     map[string]bool `json:"actions,omitempty"`
 }
 
-// Row is one record in a table list: _key, _can, optional media URLs, optional _urls links, and the declared column values.
+// Row is one record in a table list: _key, _can, optional media URLs, optional _urls links, optional _action_urls for row link actions, and the declared column values.
 type Row struct {
-	Key    string            `json:"_key"`
-	Can    RowCan            `json:"_can"`
-	Media  map[string]string `json:"media,omitempty"`
-	URLs   map[string]string `json:"_urls,omitempty"`
-	Values map[string]Scalar `json:",embed"`
+	Key        string            `json:"_key"`
+	Can        RowCan            `json:"_can"`
+	Media      map[string]string `json:"media,omitempty"`
+	URLs       map[string]string `json:"_urls,omitempty"`
+	ActionURLs map[string]string `json:"_action_urls,omitempty"`
+	Values     map[string]Scalar `json:",embed"`
 }
 
 // PaginatorLink is a single navigation link emitted by the framework paginator.

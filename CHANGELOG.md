@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [go/v0.2.4] - 2026-12-17
+
+The Laravel Go version, same scope as `0.2.4` (`schema/v1` `1.10`, same HTTP contract, byte-identical `go/dist`).
+
+### Added
+
+- `Panel.ChromeColor`, `Action.URL` / `.NewTab()` link actions, `HiddenOnEdit` on relation managers, and `Table.EmptyAction` / relation `EmptyAction` empty-state buttons.
+
+## [0.2.4] - 2026-12-17
+
+### Added
+
+- Panel frame colour (schema v1.10): `Panel::chrome_color("#0f2a6e")` in Rust and `Panel.ChromeColor("#0f2a6e")` in Go (validated at boot as `#` plus six hex digits like `brand_color`), emitted as `Brand.chrome_color` in both `Boot` (HTML shell) and `Page.panel.brand`, independent of `brand_color`. The renderer derives all sidebar, top bar, and sign-in hero frame tokens via a CSP-safe CSSOM stylesheet at ≥ 4.5:1 contrast in light and dark modes, leaving default frame tokens untouched when unset.
+- Link actions (schema v1.10): `Action::url(|record: &M| -> Option<String>)` and `.new_tab()` on `Action<M, U>` (`NoInput`) in Rust, and `NewAction[M, U](..).URL(func(*M) string)` and `.NewTab()` in Go, usable on table row actions and edit/view page header actions. Boot checks forbid combining `.url(..)` / `.URL(..)` with handlers, dialog fields, or confirmations, require `.url(..)` / `.URL(..)` when `.new_tab()` / `.NewTab()` is set, and accept link actions without a handler. On rows (`_rows`, relation managers, `TableWidget`), the server evaluates `can_run` first (skipping URL evaluation when `can_run` is false or the row is in the trash) and populates `Row._action_urls[name]` only when `_can.actions[name]` is `true` with a safe relative URL; on edit/view `Page.actions`, link actions are included with `url` only when permitted and valid. Unsafe URLs are dropped with at most one `warn` per action per request using the shared safe relative URL check, `POST {path}/_action/{resource}/{name}` returns `404` for link actions before body reading or resource permission checks, and the renderer draws plain `<a href>` links bypassing the SPA router (adding `target="_blank" rel="noopener noreferrer"` and screen-reader text when `new_tab` is set).
+- View-only relation managers: `.hidden_on_edit()` on `RelationManager::has_many` / `belongs_to_many` in Rust and `.HiddenOnEdit()` in Go (combinable with `.allow_on_view()` / `.AllowOnView()`). Edit pages omit `hidden_on_edit` relations from `Page.relations` (dropping the key when empty) while view pages and `_relations/**` endpoints remain unchanged; boot checks reject `.hidden_on_edit()` / `.HiddenOnEdit()` when the parent resource declares no `infolist`.
+- Empty-state link button (schema v1.10): `Table::empty_action(label, url)` and parent-aware relation `.empty_action(label, |parent: &M| -> Option<String>)` in Rust (`Table.EmptyAction(label, url)` and relation `.EmptyAction(label, func(*M) string)` in Go), emitting `EmptyState.action` (`EmptyStateAction { label, url }`). On relations, the server evaluates the closure with the loaded parent record on both edit and view pages, overriding any static `Table::empty_action` and omitting the button (with one `warn` on unsafe URLs) when empty or invalid. Boot checks require `.empty_state(..)` on the table, a 1–60 character label, and a safe relative static URL; the renderer draws a primary `<a href>` button only when the table is genuinely empty (no search query, no active filter value, not in trash mode).
+- Shop examples and Rust/Go documentation updated with warehouse `chrome_color("#134e4a")`, product `"Xem danh mục"` header link action, order `"Xem khách hàng"` new-tab row link action, customer `"Đơn hàng của khách"` view-only writable relation, and product `"Nhãn"` empty-state link button.
+
 ## [go/v0.2.3] - 2026-12-16
 
 The Laravel Go version, same scope as `0.2.3` (`schema/v1` `1.9`, same HTTP contract, byte-identical `go/dist`).

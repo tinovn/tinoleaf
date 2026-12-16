@@ -136,11 +136,11 @@ pub(crate) async fn show<U: Authenticatable>(
             if infolist.is_empty() {
                 return Err(not_found());
             }
-            let (row, title, actions) = resource.viewable(&user, key).await?;
+            let viewable = resource.viewable(&user, key, true).await?;
             let can = Can {
                 create: false,
-                update: row.update,
-                delete: row.delete,
+                update: viewable.can.update,
+                delete: viewable.can.delete,
             };
             // The page-header custom actions the user may run on this record, as on the edit page.
             let mut page = crate::infolist::view_page(
@@ -148,43 +148,39 @@ pub(crate) async fn show<U: Authenticatable>(
                 navigation(&panel, &user).await?,
                 resource.meta(),
                 (*key).to_owned(),
-                title,
+                viewable.title,
                 can,
                 infolist.schema,
-                actions,
+                viewable.actions,
             );
-            page.page.trashed = row.trashed;
+            page.page.trashed = viewable.can.trashed;
             page.global_search = global_search(&panel, &user);
-            page.relations = resource.relation_schemas(&user, row.update, true);
+            page.relations = viewable.relations;
             page.panels = panels.links(&panel, &user);
             page.notifications = notifications(&panel, &user).await?;
             return Ok(Json(page));
         }
         [slug, key, "edit"] => {
             let resource = panel.find_resource(slug).ok_or_else(not_found)?;
-            let (row, title, page_actions) = resource.viewable(&user, key).await?;
-            // The edit page is for users who may change this record; the others open the view page.
-            if !row.update {
-                return Err(forbidden());
-            }
-            relations = resource.relation_schemas(&user, row.update, false);
+            let viewable = resource.viewable(&user, key, false).await?;
+            relations = viewable.relations;
             let meta = resource.meta();
             (
                 PageMeta {
                     kind: PageKind::Edit,
-                    title,
+                    title: viewable.title,
                     resource: Some(meta),
                     record_key: Some((*key).to_owned()),
                     can: Can {
                         create: false,
-                        update: row.update,
-                        delete: row.delete,
+                        update: viewable.can.update,
+                        delete: viewable.can.delete,
                     },
-                    trashed: row.trashed,
+                    trashed: viewable.can.trashed,
                 },
                 None,
                 Some(resource.form().schema),
-                page_actions,
+                viewable.actions,
             )
         }
         _ => return Err(not_found()),

@@ -77,6 +77,18 @@ Relations: []tinoleaf.RelationOf[models.Product, models.User]{
 | `.Table(fn)` | `child.Table` | Custom columns, filters, row actions, `.Reorderable(..)`, and `.BeforeReorder(..)` (`has_many`) |
 | `.Form(fn)` | `nil` | Modal create/edit form for `has_many` (supports `VisibleWhen`, `DisabledWhen`, and `NewRepeater`) |
 | `.AllowOnView()` | `false` (read-only) | Keeps write controls (`create`, `attach`, `detach`, `reorder`) enabled on the view page |
+| `.HiddenOnEdit()` | `false` | Omits the relation from the edit page (`edit`) while keeping it on the view page (`view`); requires a parent `Infolist` |
+| `.EmptyAction(label, fn)` | `nil` | Attaches a primary empty-state link button whose URL is computed from the parent record (`func(*M) string`, `""` hides the button); requires `EmptyState` on the table |
+
+## View-only relations (`HiddenOnEdit`) {#view-only-relations}
+
+To keep an edit form focused while still showing related records on the view page, call `.HiddenOnEdit()` on `NewHasMany` or `NewBelongsToMany`. Combine it with `.AllowOnView()` when operators should still create, edit, delete, or attach/detach related records from the view page — as the Go Shop does for **Customer orders**:
+
+{{go-snippet:customer-orders-view-only}}
+
+- The edit page (`edit`) omits the relation from `Page.relations` (and omits the `relations` key altogether when none remain).
+- The view page (`view`) and all `_relations/**` endpoints remain unchanged; write permissions on the view page still follow `.AllowOnView()`.
+- **Startup check:** calling `.HiddenOnEdit()` on a parent resource without an `Infolist` fails boot with fix guidance because the relation would never appear anywhere.
 
 ## Reordering `has_many` relation rows (`Reorderable` & `BeforeReorder`) {#relation-reorder}
 
@@ -96,6 +108,8 @@ Inside `NewHasMany`, enable `.Reorderable(&child.Position)` and an optional `.Be
 1. **Child resource must be registered in the same `Panel`:** omitting `.Resource(..)` for `childResource` stops startup with fix guidance so the child resource's `Query(ctx, user)` and policies guard related rows.
 2. **Relation name must be a unique slug on the parent:** lowercase letters, digits, and `-`; duplicate names on the same parent resource fail boot.
 3. **Parent foreign key forbidden in `has_many` forms:** including `&o.CustomerID` in `.Form(..)` fails boot because the server binds the foreign key directly from the parent route key.
+4. **`HiddenOnEdit()` requires a parent `Infolist`:** hiding a relation on edit when the parent resource has no view page stops boot.
+5. **Relation `.EmptyAction(..)` requires `EmptyState` and a `1..60` character label:** matching `Table.EmptyAction`, omitting `EmptyState` or supplying an empty/overlong label fails boot.
 
 ## HTTP contract and parent-before-child authorization {#http-contract}
 

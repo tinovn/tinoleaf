@@ -31,13 +31,15 @@ import {
   createRadialGlowTexture,
   createStudioEnvironment,
 } from "./leaf-scene-geometry";
-import { resolveLeafScenePalette, toRgbString, type LeafScenePalette } from "./leaf-scene-theme";
+import { resolveLeafScenePalette, toRgbString, type ChromeLeafPalettes, type LeafScenePalette } from "./leaf-scene-theme";
 
 export interface LeafSceneHandle {
   dispose: () => void;
 }
 
 export interface LeafSceneMountOptions {
+  /** Foliage colours derived from `chrome_color` (`chromeLeafPalettes`); absent keeps the theme greens. */
+  chromeLeaf?: ChromeLeafPalettes;
   onContextLost?: () => void;
 }
 
@@ -220,7 +222,7 @@ export function mountLeafScene(host: HTMLElement, options: LeafSceneMountOptions
   };
   updateCameraFraming();
 
-  const initialPalette = resolveLeafScenePalette(document.documentElement);
+  const initialPalette = resolveLeafScenePalette(document.documentElement, options.chromeLeaf);
   const envTarget = createStudioEnvironment(renderer, initialPalette);
   scene.environment = envTarget.texture;
 
@@ -624,7 +626,7 @@ export function mountLeafScene(host: HTMLElement, options: LeafSceneMountOptions
     typeof MutationObserver !== "undefined"
       ? new MutationObserver(() => {
           if (disposed) return;
-          applyPalette(resolveLeafScenePalette(document.documentElement));
+          applyPalette(resolveLeafScenePalette(document.documentElement, options.chromeLeaf));
           if (hasSize) renderer.render(scene, camera);
         })
       : null;

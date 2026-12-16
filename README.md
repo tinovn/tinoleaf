@@ -14,13 +14,13 @@ Tinoleaf is an admin panel for [Laravel for Rust](https://laravel.com/rust). You
 
 ## Status
 
-Version `0.2.3`. The source repository is public under the MIT license; the Rust crates are installed via git and are not published on crates.io yet.
+Version `0.2.4`. The source repository is public under the MIT license; the Rust crates are installed via git and are not published on crates.io yet.
 
-The Laravel Go version (`go/`, module `github.com/tinovn/tinoleaf/go`, tag `go/v0.2.3`) has the same scope as `0.2.3`: same schema v1 (`1.9`), same HTTP contract, the same embedded renderer, and the renderer's end-to-end suite passes unchanged against its Shop example. See [`go/README.md`](go/README.md).
+The Laravel Go version (`go/`, module `github.com/tinovn/tinoleaf/go`, tag `go/v0.2.4`) has the same scope as `0.2.4`: same schema v1 (`1.10`), same HTTP contract, the same embedded renderer, and the renderer's end-to-end suite passes unchanged against its Shop example. See [`go/README.md`](go/README.md).
 
 ## Support matrix
 
-| | Supported in 0.2.3 | Tested |
+| | Supported in 0.2.4 | Tested |
 |---|---|---|
 | `laravel-rust` | `>= 0.3.0, < 0.4` | 0.3.0 |
 | Rust | `>= 1.99`, edition 2024 | 1.99.1 |
@@ -37,8 +37,8 @@ The Laravel Go version (`go/`, module `github.com/tinovn/tinoleaf/go`, tag `go/v
 
    ```toml
    [dependencies]
-   tinoleaf = { git = "https://github.com/tinovn/tinoleaf", tag = "v0.2.3" }
-   tinoleaf-react = { git = "https://github.com/tinovn/tinoleaf", tag = "v0.2.3" }
+   tinoleaf = { git = "https://github.com/tinovn/tinoleaf", tag = "v0.2.4" }
+   tinoleaf-react = { git = "https://github.com/tinovn/tinoleaf", tag = "v0.2.4" }
    ```
 
 2. Register `TinoleafServiceProvider` in `src/app.rs` (omit `.panel(crate::admin::panel)` on the first run before step 3 creates `src/admin/mod.rs`, then add it as printed by `tinoleaf:install`):
@@ -198,7 +198,7 @@ pnpm build:embed
 
 ## Roadmap
 
-The following items are outside `0.2.3`:
+The following items are outside `0.2.4`:
 
 - **Databases and search:** sorting and searching across relationship columns; `simple_paginate`; accent folding beyond Vietnamese letters.
 - **Tables, forms, and widgets:** widget query caching; aggregate columns over relationships and computed columns; settings page.
@@ -208,12 +208,12 @@ The following items are outside `0.2.3`:
 ## Tiếng Việt
 
 Tinoleaf là khu quản trị cho [Laravel for Rust](https://laravel.com/rust), nơi lập trình viên khai báo tài nguyên, bảng dữ liệu, biểu mẫu, trang Xem (Infolist), thao tác tuỳ chỉnh, quan hệ và ô thống kê bằng mã Rust có kiểm tra kiểu.
-Máy chủ trả về lược đồ JSON v1 (`1.9`) kèm đúng phần dữ liệu mà chính sách phân quyền cho phép; bộ hiển thị React nhúng sẵn trong tệp thực thi vẽ giao diện theo Tino Design System v2.
-Điểm cốt lõi: ưu tiên tiếng Việt (có sẵn tiếng Anh), tiền VND, tìm tiếng Việt không dấu trên SQLite, PostgreSQL và MySQL / MariaDB, kiểm tra cấu hình ngay khi khởi động (`Panel::check`), lệnh sinh mã mặc định từ chối mọi quyền, và lược đồ v1 trung lập ngôn ngữ: bản Laravel Go (`go/`, tag `go/v0.2.3`) dùng chung bộ hiển thị và hợp đồng HTTP.
-Trạng thái hiện tại: phiên bản `0.2.3`, mã nguồn mở theo giấy phép MIT trên GitHub, hai crate Rust cài qua git và chưa phát hành trên crates.io.
+Máy chủ trả về lược đồ JSON v1 (`1.10`) kèm đúng phần dữ liệu mà chính sách phân quyền cho phép; bộ hiển thị React nhúng sẵn trong tệp thực thi vẽ giao diện theo Tino Design System v2.
+Điểm cốt lõi: ưu tiên tiếng Việt (có sẵn tiếng Anh), tiền VND, tìm tiếng Việt không dấu trên SQLite, PostgreSQL và MySQL / MariaDB, kiểm tra cấu hình ngay khi khởi động (`Panel::check`), lệnh sinh mã mặc định từ chối mọi quyền, và lược đồ v1 trung lập ngôn ngữ: bản Laravel Go (`go/`, tag `go/v0.2.4`) dùng chung bộ hiển thị và hợp đồng HTTP.
+Trạng thái hiện tại: phiên bản `0.2.4`, mã nguồn mở theo giấy phép MIT trên GitHub, hai crate Rust cài qua git và chưa phát hành trên crates.io.
 
 Năm bước bắt đầu:
-1. Thêm `tinoleaf` và `tinoleaf-react` làm phụ thuộc git (thẻ `v0.2.3`) trong `Cargo.toml`; ứng dụng tự chọn tính năng trình điều khiển cơ sở dữ liệu (`database-sqlite`, `database-postgres` hoặc `database-mysql`) trên `laravel-rust`.
+1. Thêm `tinoleaf` và `tinoleaf-react` làm phụ thuộc git (thẻ `v0.2.4`) trong `Cargo.toml`; ứng dụng tự chọn tính năng trình điều khiển cơ sở dữ liệu (`database-sqlite`, `database-postgres` hoặc `database-mysql`) trên `laravel-rust`.
 2. Đăng ký `TinoleafServiceProvider::<React>` trong `src/app.rs`.
 3. Chạy `cargo run -- tinoleaf:install` để tạo khung khu quản trị và dán các dòng khai báo mô-đun mà lệnh in ra.
 4. Chạy `cargo run -- make:tinoleaf-resource Product --generate`, đăng ký tài nguyên vào khu quản trị và mở quyền trong `src/policies/product.rs` (mặc định từ chối tất cả).

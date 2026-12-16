@@ -374,7 +374,8 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 		DefaultSort(&proto.DueOn, Desc).
 		Reorderable(&proto.Position).
 		PerPage(50).
-		EmptyState("No items", "")
+		EmptyState("No items", "").
+		EmptyAction("View categories", "/admin/categories")
 
 	ct, err := compileTable(tbl, resolver{proto: reflect.ValueOf(proto), where: "items table"})
 	if err != nil {

@@ -6,6 +6,7 @@ import (
 	json "encoding/json/v2"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -50,7 +51,12 @@ func TestAnOrderCreatedUnderACustomerBelongsToThatCustomer(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	res := as.Get("/admin/_schema?page=customers/" + id(ngan.ID) + "/edit").AssertOK()
+	editRes := as.Get("/admin/_schema?page=customers/" + id(ngan.ID) + "/edit").AssertOK()
+	assertSchema(t, "Page", editRes)
+	if strings.Contains(editRes.Body, `"relations"`) {
+		t.Fatalf("customer edit page should hide orders relation: %s", editRes.Body)
+	}
+	res := as.Get("/admin/_schema?page=customers/" + id(ngan.ID)).AssertOK()
 	assertSchema(t, "Page", res)
 	res.AssertJSONPath("relations.0.name", "orders").AssertJSONPath("relations.0.can.create", true)
 

@@ -19,6 +19,7 @@ import (
 )
 
 // docs:start warehouse-panel
+// docs:start warehouse-chrome-color
 
 // Panel is the Bếp & Kho panel at /warehouse.
 func Panel() *tinoleaf.Panel[models.User] {
@@ -26,6 +27,7 @@ func Panel() *tinoleaf.Panel[models.User] {
 		Path("/warehouse").
 		Brand("Bếp & Kho").
 		BrandColor("#0f766e").
+		ChromeColor("#134e4a").
 		Locale(tinoleaf.Vi).
 		Access(policies.ViewWarehouse).
 		LoginGuard(policies.LoginGuard).
@@ -33,6 +35,7 @@ func Panel() *tinoleaf.Panel[models.User] {
 		Resource(Stock())
 }
 
+// docs:end
 // docs:end
 
 // preparing is the orders waiting to be prepared: delivered, paid or cancelled orders leave the kitchen.

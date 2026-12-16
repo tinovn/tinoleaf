@@ -19,8 +19,9 @@ import {
   type MenuItem,
   type TableState,
 } from "../tino-ui";
+import { buildRowLinkMenuItem, EmptyStateActionButton } from "../actions/link-action";
 import { BULK_MAX } from "../actions/run-bulk-delete";
-import { isDuoIconName } from "../actions/run-custom-action";
+import { isCustomAction, isDuoIconName } from "../actions/run-custom-action";
 import { isApiError } from "../api/errors";
 import type { RowsParams } from "../api/client";
 import { useApi } from "../api/queries";
@@ -37,7 +38,7 @@ import {
   useTableReorder,
 } from "../reorder/use-table-reorder";
 import { useImeSafeSearch } from "../pages/list/use-ime-safe-search";
-import { pageHref, useRouter } from "../router";
+import { isSafeLinkUrl, pageHref, useRouter } from "../router";
 import { isKnownColumn, type Page, type RelationManager, type Row } from "../schema";
 import { ApiErrorView } from "../states/api-error-view";
 import { AttachDialog } from "./attach-dialog";
@@ -200,6 +201,10 @@ export function RelationTable({
   const hasViewAction = (relation.table.actions ?? []).some((a) => a.type === "view");
   const hasEditAction = (relation.table.actions ?? []).some((a) => a.type === "edit");
   const hasDeleteAction = (relation.table.actions ?? []).some((a) => a.type === "delete");
+  const customLinkRowActions = useMemo(
+    () => (relation.table.actions ?? []).filter(isCustomAction).filter((a) => Boolean(a.link)),
+    [relation.table.actions],
+  );
 
   // Selection belongs to the current page/search/sort snapshot.
   const rowsKey = JSON.stringify(params);
@@ -292,6 +297,10 @@ export function RelationTable({
       });
     }
     items.push(...tableReorder.rowMoveMenuItems(row));
+    for (const action of customLinkRowActions) {
+      const linkItem = buildRowLinkMenuItem(action, row, t.opensNewTab);
+      if (linkItem) items.push(linkItem);
+    }
     if (relation.kind === "has_many" && hasDeleteAction && row._can.delete) {
       items.push({
         key: "delete",
@@ -326,6 +335,7 @@ export function RelationTable({
   const hasRowMenu =
     tableReorder.enabled ||
     hasViewAction ||
+    customLinkRowActions.length > 0 ||
     (relation.kind === "has_many" && (hasEditAction || hasDeleteAction)) ||
     canDetach;
 
@@ -382,6 +392,13 @@ export function RelationTable({
     };
   })();
 
+  const hasFilterValues = Object.keys(displayState.filters).length > 0;
+  const emptyAction = relation.table.empty_state?.action
+    ? !hasSearch && !hasFilterValues && isSafeLinkUrl(relation.table.empty_state.action.url)
+      ? <EmptyStateActionButton action={relation.table.empty_state.action} />
+      : undefined
+    : headerButton;
+
   return (
     <>
       <Card title={relation.title} icon={cardIcon} actions={headerButton} divider>
@@ -436,7 +453,7 @@ export function RelationTable({
                 icon={cardIcon ?? "doc"}
                 title={emptyTitle}
                 text={emptyText}
-                action={headerButton}
+                action={emptyAction}
               />
             }
             selection={

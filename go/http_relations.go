@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"errors"
+	"log/slog"
 	"reflect"
 	"slices"
 	"strings"
@@ -439,10 +440,13 @@ func relationDone(title string) schema.ActionResult {
 
 // relationSchemas are the relation managers of m shown on a record's edit page (or view page, read-only
 // unless the relation allows writes there) whose child resource the user may list; mayUpdate is the
-// parent's CanUpdate.
-func (p *Panel[U]) relationSchemas(ctx context.Context, user *U, m *resourceMeta, mayUpdate, onView bool) ([]schema.RelationManager, error) {
+// parent's CanUpdate, and parent is the loaded parent record (*M) used for dynamic empty-state actions.
+func (p *Panel[U]) relationSchemas(ctx context.Context, user *U, m *resourceMeta, parent any, mayUpdate, onView bool) ([]schema.RelationManager, error) {
 	var out []schema.RelationManager
 	for _, rel := range m.relations {
+		if !onView && rel.hiddenOnEdit {
+			continue
+		}
 		child := p.findResource(rel.childSlug)
 		if child == nil {
 			continue
@@ -466,6 +470,21 @@ func (p *Panel[U]) relationSchemas(ctx context.Context, user *U, m *resourceMeta
 		rm := rel.schema(can)
 		if !writes {
 			rm.Table.Reorderable = false
+		}
+		if rel.hasEmptyAction && rm.Table.EmptyState != nil {
+			es := *rm.Table.EmptyState
+			es.Action = nil
+			if rawURL := rel.emptyActionURL.eval(parent); rawURL != "" {
+				if isSafeRelativeURL(rawURL) {
+					es.Action = &schema.EmptyStateAction{
+						Label: rel.emptyActionLabel,
+						URL:   rawURL,
+					}
+				} else {
+					slog.WarnContext(ctx, "tinoleaf: ignored unsafe relation empty-state action URL", "resource", m.slug, "relation", rel.name, "url", rawURL)
+				}
+			}
+			rm.Table.EmptyState = &es
 		}
 		out = append(out, rm)
 	}

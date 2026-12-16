@@ -187,6 +187,23 @@ func markPaidAction() *tinoleaf.BulkAction[models.Order, models.User] {
 
 // docs:end
 
+// docs:start order-row-link-action
+
+func viewCustomerAction() *tinoleaf.Action[models.Order, models.User] {
+	return tinoleaf.NewAction[models.Order, models.User]("view-customer", "Xem khách hàng").
+		Icon(schema.IconUser).
+		NewTab().
+		CanRun(func(*models.Order) auth.Ability[models.User] { return policies.CustomerViewAny }).
+		URL(func(o *models.Order) string {
+			if o.CustomerID == nil {
+				return ""
+			}
+			return fmt.Sprintf("%s/customers/%d", services.AdminPathFromEnv(), *o.CustomerID)
+		})
+}
+
+// docs:end
+
 // Orders is the admin resource for shop orders.
 // customerOrderForm is an order of one customer, edited under the customer page: the server sets the
 // customer, so the form has no customer select.
@@ -248,6 +265,7 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 				ViewAction().
 				Action(confirmOrder).
 				Action(cancelOrder).
+				Action(viewCustomerAction()).
 				EditAction().
 				DeleteAction().
 				BulkAction(markPaidAction()).

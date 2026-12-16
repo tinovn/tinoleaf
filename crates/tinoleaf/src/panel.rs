@@ -101,6 +101,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 name: id.to_owned(),
                 logo_url: None,
                 color: None,
+                chrome_color: None,
             },
             locale: Locale::Vi,
             timezone: "Asia/Ho_Chi_Minh".to_owned(),
@@ -155,6 +156,15 @@ impl<U: Send + Sync + 'static> Panel<U> {
     #[must_use]
     pub fn brand_color(mut self, color: impl Into<String>) -> Self {
         self.brand.color = Some(color.into());
+        self
+    }
+
+    /// Frame background colour (sidebar, top bar, and sign-in hero) as `#rrggbb`, such as `#0f2a6e`:
+    /// the renderer derives the frame tokens at AA contrast in light and dark modes, independently of
+    /// [`Panel::brand_color`]. Absent keeps the area's default frame.
+    #[must_use]
+    pub fn chrome_color(mut self, color: impl Into<String>) -> Self {
+        self.brand.chrome_color = Some(color.into());
         self
     }
 

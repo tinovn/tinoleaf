@@ -36,6 +36,12 @@ type CustomAction struct {
 	Color   Color          `json:"color,omitempty"`
 	Confirm *ActionConfirm `json:"confirm,omitempty"`
 	Fields  Fields         `json:"fields,omitempty"`
+	// Link is true when the action is a plain <a href> link rather than a POST _action call.
+	Link bool `json:"link,omitzero"`
+	// URL is the computed safe relative URL for the current record; present only in Page.actions.
+	URL string `json:"url,omitempty"`
+	// NewTab is true when a link action opens in a new browser tab.
+	NewTab bool `json:"new_tab,omitzero"`
 }
 
 // MarshalJSONTo encodes CustomAction with "type": "custom".

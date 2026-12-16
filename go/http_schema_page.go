@@ -92,7 +92,7 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 		if infolist == nil {
 			return web.Fail(errNotFound)
 		}
-		can, title, actions, err := res.viewable(r, user, segments[1])
+		can, title, actions, parent, err := res.viewable(r, user, segments[1])
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -101,7 +101,7 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 		page.Infolist = infolist
 		// The page-header custom actions the user may run on this record, as on the edit page.
 		page.Actions = actions
-		if page.Relations, err = p.relationSchemas(r, user, m, can.Update, true); err != nil {
+		if page.Relations, err = p.relationSchemas(r, user, m, parent, can.Update, true); err != nil {
 			return web.Fail(err)
 		}
 	case len(segments) == 3 && segments[2] == "edit":
@@ -109,7 +109,7 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 		if res == nil {
 			return web.Fail(errNotFound)
 		}
-		can, title, pageActions, err := res.viewable(r, user, segments[1])
+		can, title, pageActions, parent, err := res.viewable(r, user, segments[1])
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -126,7 +126,7 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 			RecordKey: segments[1], Can: schema.Can{Update: m.updates, Delete: can.Delete}, Trashed: can.Trashed}
 		page.Form = &form
 		page.Actions = pageActions
-		if page.Relations, err = p.relationSchemas(r, user, m, can.Update, false); err != nil {
+		if page.Relations, err = p.relationSchemas(r, user, m, parent, can.Update, false); err != nil {
 			return web.Fail(err)
 		}
 	default:

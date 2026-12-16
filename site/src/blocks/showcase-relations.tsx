@@ -8,6 +8,7 @@ import {
   Combobox,
   DataTable,
   Dialog,
+  EmptyState,
   PageTabs,
   TextInput,
   pageTabPanelProps,
@@ -20,10 +21,13 @@ import { en as rendererEn } from "../../../renderer/src/i18n/en";
 import { vi as rendererVi } from "../../../renderer/src/i18n/vi";
 import { tableColumns } from "../../../renderer/src/nodes/columns";
 import type { Column, Row } from "../../../renderer/src/schema";
+import tagsEmptyFixture from "../../../schema/v1/fixtures/page.shop-products-view-tags-empty-action.json";
 import { useSiteEnv } from "../env";
 import { ShowcaseFrame } from "./showcase-frame";
 
-type Mode = "has_many" | "belongs_to_many";
+type Mode = "has_many" | "belongs_to_many" | "empty_action";
+
+const TAGS_EMPTY_STATE = tagsEmptyFixture.relations[0]!.table.empty_state!;
 
 const INITIAL_ORDERS: Row[] = [
   {
@@ -165,7 +169,27 @@ export function RelationManagerShowcase() {
   const previewState =
     mode === "has_many"
       ? { relation: "orders", kind: "has_many", total: orders.length, rows: orders.map((r) => r.code) }
-      : { relation: "tags", kind: "belongs_to_many", total: tags.length, rows: tags.map((r) => r.name) };
+      : mode === "belongs_to_many"
+        ? { relation: "tags", kind: "belongs_to_many", total: tags.length, rows: tags.map((r) => r.name) }
+        : {
+            relation: "tags",
+            kind: "belongs_to_many",
+            total: 0,
+            empty_state: TAGS_EMPTY_STATE,
+          };
+
+  const tagsEmptyView = (
+    <EmptyState
+      icon="tag"
+      title={en ? "Product has no tags yet" : TAGS_EMPTY_STATE.title}
+      text={en ? "Attach tags to filter products faster." : TAGS_EMPTY_STATE.description}
+      action={
+        <Button kind="primary" href="/rust/admin?tags=1">
+          {en ? "View tags list" : TAGS_EMPTY_STATE.action.label}
+        </Button>
+      }
+    />
+  );
 
   const handleReset = () => {
     setMode("has_many");
@@ -187,6 +211,7 @@ export function RelationManagerShowcase() {
           tabs={[
             { value: "has_many", label: en ? "Customer orders" : "Đơn hàng của khách", count: orders.length },
             { value: "belongs_to_many", label: en ? "Product tags" : "Nhãn sản phẩm", count: tags.length },
+            { value: "empty_action", label: en ? "Empty table with action" : "Bảng trống có nút", count: 0 },
           ]}
         />
         <div {...pageTabPanelProps(tabsId, mode)}>
@@ -218,7 +243,7 @@ export function RelationManagerShowcase() {
                 noun={en ? "order" : "đơn hàng"}
               />
             </Card>
-          ) : (
+          ) : mode === "belongs_to_many" ? (
             <Card
               title={en ? "Product tags" : "Nhãn sản phẩm"}
               icon="tag"
@@ -244,7 +269,23 @@ export function RelationManagerShowcase() {
                 rowKey={(r) => r._key}
                 pageSizes={[10, 25, 50]}
                 noun={en ? "tag" : "nhãn"}
+                empty={tagsEmptyView}
                 rowActions={tagActions}
+              />
+            </Card>
+          ) : (
+            <Card title={en ? "Tags" : "Nhãn"} icon="tag" divider>
+              <DataTable
+                mode="client"
+                embedded
+                mobile="cards"
+                caption={en ? "Product tags" : "Nhãn sản phẩm"}
+                columns={tagCols}
+                rows={[]}
+                rowKey={(r) => r._key}
+                pageSizes={[10, 25, 50]}
+                noun={en ? "tag" : "nhãn"}
+                empty={tagsEmptyView}
               />
             </Card>
           )}

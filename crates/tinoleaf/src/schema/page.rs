@@ -20,6 +20,9 @@ pub struct Brand {
     /// Brand colour as `#rrggbb`; the renderer derives the panel's brand tokens from it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
+    /// Frame background colour (sidebar and top bar) as `#rrggbb`; absent keeps the area's default frame.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chrome_color: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

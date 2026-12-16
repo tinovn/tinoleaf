@@ -16,7 +16,7 @@ use super::support::{current_user, fields_and_key, forbidden, not_found, related
 use super::{trash, uploads};
 use crate::column::ColumnSpec;
 use crate::i18n::Text;
-use crate::link_url::checked_link_url;
+use crate::link_url::{checked_link_url, checked_optional_url};
 use crate::panel::Panel;
 use crate::resource::Resource;
 use crate::schema::{ColumnKind, Locale, Row, RowAction, RowCan, SortDirection};
@@ -193,6 +193,7 @@ pub(crate) async fn project<R: Resource>(
     let table = R::table(Table::new()).into_spec();
     let has_view = table.schema.actions.contains(&RowAction::View);
     let row_actions = table.row_actions::<R::Model, R::User>();
+    let mut warned_action_urls: HashSet<&str> = HashSet::new();
     let mut rows = Vec::with_capacity(models.len());
     for model in models {
         let (fields, key) = fields_and_key(model, key)?;
@@ -203,25 +204,49 @@ pub(crate) async fn project<R: Resource>(
             restore: false,
             force_delete: false,
             trashed: false,
-            actions: row_actions
-                .iter()
-                .map(|action| (action.name().to_owned(), action.can_run(user, model)))
-                .collect(),
+            actions: BTreeMap::new(),
         };
         trash::fill_can::<R>(&mut can, user, model, &table.schema.actions);
+        let mut action_urls = BTreeMap::new();
         if can.trashed {
             // Custom actions and delete take only records outside the trash.
             can.delete = false;
-            can.actions.values_mut().for_each(|allowed| *allowed = false);
+            for action in &row_actions {
+                can.actions.insert(action.name().to_owned(), false);
+            }
+        } else {
+            for action in &row_actions {
+                let allowed = action.can_run(user, model);
+                if action.is_link() {
+                    let url = if allowed {
+                        checked_optional_url(
+                            action.resolve_url(model),
+                            "action",
+                            action.name(),
+                            &mut warned_action_urls,
+                        )
+                    } else {
+                        None
+                    };
+                    if let Some(url) = url {
+                        can.actions.insert(action.name().to_owned(), true);
+                        action_urls.insert(action.name().to_owned(), url);
+                    } else {
+                        can.actions.insert(action.name().to_owned(), false);
+                    }
+                } else {
+                    can.actions.insert(action.name().to_owned(), allowed);
+                }
+            }
         }
-        rows.push((fields, key, can));
+        rows.push((fields, key, can, action_urls));
     }
 
     let mut related: HashMap<(&'static str, &'static str), HashMap<String, Value>> = HashMap::new();
     for relation in columns.iter().filter_map(|c| c.relation.as_ref()) {
         let keys: BTreeSet<String> = rows
             .iter()
-            .filter_map(|(fields, _, _)| fields.get(relation.foreign_key))
+            .filter_map(|(fields, _, _, _)| fields.get(relation.foreign_key))
             .filter(|value| !value.is_null())
             .map(text)
             .collect();
@@ -235,7 +260,7 @@ pub(crate) async fn project<R: Resource>(
     Ok(models
         .iter()
         .zip(rows)
-        .map(|(model, (fields, key, can))| {
+        .map(|(model, (fields, key, can, action_urls))| {
             let mut values = Map::new();
             let mut media = BTreeMap::new();
             let mut urls = BTreeMap::new();
@@ -277,6 +302,7 @@ pub(crate) async fn project<R: Resource>(
                 can,
                 media,
                 urls,
+                action_urls,
                 values,
             }
         })

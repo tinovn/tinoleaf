@@ -20,6 +20,7 @@ Một `*tinoleaf.Panel[U]` định nghĩa một khu quản trị hoàn chỉnh g
 | `.Brand("Shop")` | `id` | Tên thương hiệu ở đầu thanh bên, trang đăng nhập và thẻ `<title>` trình duyệt |
 | `.Logo("/logo.svg")` | `""` (lá Tinoleaf) | Đường dẫn ảnh logo riêng (cùng nguồn); thay lá Tinoleaf ở thanh bên, đầu thẻ đăng nhập và khối minh hoạ trang đăng nhập |
 | `.BrandColor("#1a40a0")` | `""` (xanh Tino) | Màu thương hiệu dạng `#rrggbb` cho nút chính, mục menu đang chọn và chữ thương hiệu, tự tính đạt tương phản WCAG AA trên nền sáng và tối |
+| `.ChromeColor("#0f2a6e")` | `""` (khung mặc định) | Màu nền khung dạng `#rrggbb` cho thanh bên, thanh trên và khối minh hoạ trang đăng nhập ở cả sáng và tối, độc lập với `BrandColor` |
 | `.Locale(tinoleaf.Vi)` | `tinoleaf.Vi` | Ngôn ngữ mặc định cho giao diện và thông báo máy chủ (`tinoleaf.Vi` hoặc `tinoleaf.En`) |
 | `.Timezone("...")` | `"Asia/Ho_Chi_Minh"` | Múi giờ IANA hiển thị ngày giờ và truyền vào `WidgetContext.Timezone` |
 | `.Access(ability)` | Bắt buộc | Hàm `auth.Ability[U]` quyết định ai được phép vào panel |
@@ -29,22 +30,28 @@ Một `*tinoleaf.Panel[U]` định nghĩa một khu quản trị hoàn chỉnh g
 | `.Widget(w)` | — | Thêm `*StatsWidget[U]`, `*ChartWidget[U]` hoặc `*TableWidget[M, U]` lên trang tổng quan |
 | `.GlobalSearchPlaceholder("...")` | Mặc định theo ngôn ngữ | Chữ gợi ý hiển thị trong ô tìm kiếm toàn panel (`⌘K`) trên `Topbar` |
 
-## Màu thương hiệu và logo {#mau-thuong-hieu-va-logo}
+## Màu thương hiệu, màu khung và logo {#mau-thuong-hieu-va-logo}
 
-Mỗi panel có thể mang màu thương hiệu và ảnh logo riêng mà không cần chỉnh CSS hay dựng lại gói giao diện:
+Mỗi panel có thể mang màu thương hiệu, màu khung và ảnh logo riêng mà không cần chỉnh CSS hay dựng lại gói giao diện. Trong ứng dụng mẫu Shop Go, panel **Bếp & Kho** kết hợp cả `.BrandColor(..)` lẫn `.ChromeColor(..)`:
 
-```go check="NewPanel,Brand,BrandColor,Logo,Access"
+{{go-snippet:warehouse-chrome-color}}
+
+Bạn cũng có thể đặt kèm ảnh logo cùng nguồn trên cùng builder:
+
+```go check="NewPanel,Brand,BrandColor,ChromeColor,Logo,Access"
 panel := tinoleaf.NewPanel[models.User]("warehouse").
 	Brand("Bếp & Kho").
-	BrandColor("#1a40a0").
+	BrandColor("#0f766e").
+	ChromeColor("#134e4a").
 	Logo("/images/warehouse-logo.svg").
 	Access(policies.ViewWarehousePanel)
 ```
 
-- **Màu thương hiệu (`.BrandColor("#rrggbb")`):** `tinoleaf.New` kiểm tra định dạng `#` kèm 6 chữ số thập lục phân ngay khi `laravel.New` khởi động. Khi bỏ trống, panel giữ nguyên bảng màu xanh Tino mặc định. Khi đặt màu, bộ hiển thị áp biến CSS trực tiếp qua CSSOM trên phần tử gốc (tương thích CSP, không chèn thẻ `<style>`) và bảo đảm chuẩn tương phản **WCAG 2.1 AA (≥ 4,5:1)** ở cả giao diện sáng lẫn tối:
+- **Màu thương hiệu (`.BrandColor("#rrggbb")`):** tô các nút chính, chữ thương hiệu và điểm nhấn hành động. `tinoleaf.New` kiểm tra định dạng `#` kèm 6 chữ số thập lục phân ngay khi `laravel.New` khởi động. Khi bỏ trống, panel giữ nguyên bảng màu xanh Tino mặc định. Khi đặt màu, bộ hiển thị áp biến CSS trực tiếp qua CSSOM trên phần tử gốc (tương thích CSP, không chèn thẻ `<style>`) và bảo đảm chuẩn tương phản **WCAG 2.1 AA (≥ 4,5:1)** ở cả giao diện sáng lẫn tối:
   - Nền nút chính và mục menu đang chọn (`--color-brand-fill`, `--color-nav-cur-bg`) luôn đi với chữ trắng (`--color-on-brand`); nếu màu gốc chưa đạt 4,5:1 với chữ trắng, bộ hiển thị tự làm tối tới khi đạt, còn màu đã đạt thì giữ nguyên; `--color-brand-fill-hover` luôn tối hơn nền nghỉ.
   - Chữ và biểu tượng màu thương hiệu (`--color-brand-ink`) tự chỉnh để đạt ≥ 4,5:1 trên nền sáng (`#ffffff`) và tự làm sáng để đạt ≥ 4,5:1 trên nền tối (`#111815`), tự tính lại khi người dùng chuyển sáng/tối.
   - `--color-brand` giữ đúng màu gốc cho các chi tiết không chứa chữ (chấm trạng thái, thanh tiến độ); `--color-brand-50/100/200` pha loãng từ màu gốc theo nền sáng/tối.
+- **Màu khung (`.ChromeColor("#rrggbb")`):** độc lập hoàn toàn với `BrandColor`. Khi đặt, nền thanh bên, thanh trên và khối minh hoạ (cùng hình lá) ở trang đăng nhập lấy sắc từ màu khung ở cả khu khách lẫn khu nhân viên, cả sáng lẫn tối (ở chế độ tối, nền khung tự làm tối thêm cho hợp nền tối). Mọi cặp chữ/nền trong khung (chữ chính/phụ/mờ, mục đang chọn kèm viền nhận diện, ô đếm, ô tìm kiếm, nhãn môi trường, tên panel) đều đạt **≥ 4,5:1** và được áp qua CSSOM giữ nguyên CSP. Khi bỏ trống, khung giữ nguyên mặc định của khu mà không đè bất kỳ token nào; màu sai dạng `#rrggbb` dừng ứng dụng lúc khởi động giống `BrandColor`.
 - **Logo cùng nguồn (`.Logo(..)`):** ảnh phải nằm cùng nguồn với ứng dụng (chính sách CSP `img-src 'self' data:`; đường dẫn ngoài nguồn hoặc khác giao thức HTTP/HTTPS sẽ bị bỏ qua). Khi hợp lệ, logo xuất hiện ở thanh bên, đầu trang đăng nhập và **thay cho hình lá 3D** ở khối minh hoạ (`AuthHero`) bên cạnh biểu mẫu đăng nhập (logo đặt giữa vùng minh hoạ với cỡ vừa phải, giữ nguyên tiêu đề và mô tả). Không đặt `Logo` thì trang đăng nhập giữ nguyên hình lá mặc định.
 
 ## Thông báo kiểm dữ liệu {#thong-bao-kiem-du-lieu}
