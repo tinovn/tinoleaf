@@ -176,6 +176,7 @@ impl<M> From<TextEntry<M>> for InfolistEntry<M> {
             mono: entry.mono,
             copyable: entry.copyable,
             placeholder: entry.placeholder,
+            link: None,
         };
         InfolistEntry::new(entry.base.spec(name, kind, entry.relation))
     }

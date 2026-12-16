@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::marker::PhantomData;
 
 use laravel::model::Model;
@@ -318,7 +318,12 @@ pub(crate) async fn project_record<R: Resource>(
         related.insert(cache_key, resolve_relation_titles(panel, user, relation, keys).await?);
     }
     let data = project_entries(&fields, &spec.entries, &related);
-    Ok(InfolistRecord { key, data, can })
+    Ok(InfolistRecord {
+        key,
+        data,
+        urls: BTreeMap::new(),
+        can,
+    })
 }
 
 #[cfg(test)]

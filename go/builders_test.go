@@ -127,19 +127,25 @@ func loadAllKindsFixture(t *testing.T) map[string]any {
 func TestAllKindsFixtureNodes(t *testing.T) {
 	fixture := loadAllKindsFixture(t)
 	tableFixture := fixture["table"].(map[string]any)
-	// page.all-kinds.json also carries v1.5 image column whose builder is tested separately;
-	// compare every other column, every filter (including v1.7 defaults), and every field
-	// (including v1.7 json and disabled_when).
+	// page.all-kinds.json also carries v1.5 image column and v1.9 TextColumn.link / options_from_server
+	// whose builders are tested separately or live in later tasks; strip them here.
 	var wantColumns []any
 	for _, item := range tableFixture["columns"].([]any) {
 		m := item.(map[string]any)
 		if m["type"] != "image" {
+			delete(m, "link")
 			wantColumns = append(wantColumns, m)
 		}
 	}
 	wantFilters := tableFixture["filters"].([]any)
 	formFixture := fixture["form"].(map[string]any)
-	wantFields := formFixture["sections"].([]any)[0].(map[string]any)["fields"].([]any)
+	var wantFields []any
+	for _, fldAny := range formFixture["sections"].([]any)[0].(map[string]any)["fields"].([]any) {
+		m := fldAny.(map[string]any)
+		if m["options_from_server"] != true {
+			wantFields = append(wantFields, m)
+		}
+	}
 
 	var item builderItem
 	ownerName := func(o *builderOwner) *string { return &o.Name }
@@ -374,11 +380,13 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 	tableRaw, gotTable := marshalAndCheck(t, "Table", ct.schema)
 	wantTable := fixture["table"].(map[string]any)
 	gotTableMap := gotTable.(map[string]any)
-	// page.all-kinds.json also carries v1.5 image column whose builder is tested separately.
+	// page.all-kinds.json also carries v1.5 image column and v1.9 TextColumn.link whose builders
+	// are tested separately or added in later tasks.
 	var wantBuiltColumns []any
 	for _, item := range wantTable["columns"].([]any) {
 		m := item.(map[string]any)
 		if m["type"] != "image" {
+			delete(m, "link")
 			wantBuiltColumns = append(wantBuiltColumns, m)
 		}
 	}
@@ -510,14 +518,15 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 		t.Fatalf("compileForm: %v", err)
 	}
 	formRaw, gotForm := marshalAndCheck(t, "Form", cf.schema)
-	// page.all-kinds.json also carries v1.5 file_upload whose builder is tested separately.
+	// page.all-kinds.json also carries v1.5 file_upload and v1.9 options_from_server fields
+	// whose builders are tested separately or added in later tasks.
 	wantForm := fixture["form"].(map[string]any)
 	for _, secAny := range wantForm["sections"].([]any) {
 		sec := secAny.(map[string]any)
 		kept := make([]any, 0)
 		for _, fldAny := range sec["fields"].([]any) {
 			m := fldAny.(map[string]any)
-			if m["type"] != "file_upload" {
+			if m["type"] != "file_upload" && m["options_from_server"] != true {
 				kept = append(kept, m)
 			}
 		}

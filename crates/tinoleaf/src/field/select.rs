@@ -94,6 +94,8 @@ impl<M> From<Select<M>> for FormField<M> {
         let kind = FieldKind::Select {
             options: field.options,
             searchable: field.searchable,
+            options_from_server: false,
+            depends_on: Vec::new(),
         };
         FormField::new(field.base.spec(kind, field.relation))
     }

@@ -91,7 +91,7 @@ const (
 	EntrySpanFull EntrySpan = "full"
 )
 
-// TextEntry displays a read-only text value with optional mono font, copy button, and empty placeholder.
+// TextEntry displays a read-only text value with optional mono font, copy button, empty placeholder, and link.
 type TextEntry struct {
 	Name        string    `json:"name"`
 	Label       string    `json:"label"`
@@ -99,6 +99,7 @@ type TextEntry struct {
 	Copyable    bool      `json:"copyable,omitzero"`
 	Span        EntrySpan `json:"span,omitempty"`
 	Placeholder string    `json:"placeholder,omitempty"`
+	Link        TextLink  `json:"link,omitempty"`
 }
 
 func (TextEntry) isEntry() {}

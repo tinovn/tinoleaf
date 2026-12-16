@@ -419,20 +419,22 @@ func (f *TextareaField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	return unmarshalTagged(dec, "textarea", (*alias)(f))
 }
 
-// SelectField selects one value from static choices or remote relationship options.
+// SelectField selects one value from static choices, remote relationship options, or server-computed options.
 type SelectField struct {
-	Name         string          `json:"name"`
-	Label        string          `json:"label"`
-	Required     bool            `json:"required,omitzero"`
-	Disabled     bool            `json:"disabled,omitzero"`
-	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
-	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
-	Hint         string          `json:"hint,omitempty"`
-	Placeholder  string          `json:"placeholder,omitempty"`
-	Span         FieldSpan       `json:"span,omitzero"`
-	Default      Scalar          `json:"default,omitzero"`
-	Options      []Choice        `json:"options,omitempty"`
-	Searchable   bool            `json:"searchable,omitzero"`
+	Name              string          `json:"name"`
+	Label             string          `json:"label"`
+	Required          bool            `json:"required,omitzero"`
+	Disabled          bool            `json:"disabled,omitzero"`
+	DisabledWhen      *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen       *FieldCondition `json:"visible_when,omitempty"`
+	Hint              string          `json:"hint,omitempty"`
+	Placeholder       string          `json:"placeholder,omitempty"`
+	Span              FieldSpan       `json:"span,omitzero"`
+	Default           Scalar          `json:"default,omitzero"`
+	Options           []Choice        `json:"options,omitempty"`
+	Searchable        bool            `json:"searchable,omitzero"`
+	OptionsFromServer bool            `json:"options_from_server,omitzero"`
+	DependsOn         []string        `json:"depends_on,omitempty"`
 }
 
 func (SelectField) isField()       {}
@@ -603,22 +605,24 @@ func (f *DatetimeField) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	return unmarshalTagged(dec, "datetime", (*alias)(f))
 }
 
-// MultiSelectField selects multiple values from static choices or remote relationship options.
+// MultiSelectField selects multiple values from static choices, remote relationship options, or server-computed options.
 type MultiSelectField struct {
-	Name         string          `json:"name"`
-	Label        string          `json:"label"`
-	Required     bool            `json:"required,omitzero"`
-	Disabled     bool            `json:"disabled,omitzero"`
-	DisabledWhen *FieldCondition `json:"disabled_when,omitempty"`
-	VisibleWhen  *FieldCondition `json:"visible_when,omitempty"`
-	Hint         string          `json:"hint,omitempty"`
-	Placeholder  string          `json:"placeholder,omitempty"`
-	Span         FieldSpan       `json:"span,omitzero"`
-	Default      FieldValue      `json:"default,omitzero"`
-	Options      []Choice        `json:"options,omitempty"`
-	Searchable   bool            `json:"searchable,omitzero"`
-	MinItems     int             `json:"min_items,omitzero"`
-	MaxItems     int             `json:"max_items,omitzero"`
+	Name              string          `json:"name"`
+	Label             string          `json:"label"`
+	Required          bool            `json:"required,omitzero"`
+	Disabled          bool            `json:"disabled,omitzero"`
+	DisabledWhen      *FieldCondition `json:"disabled_when,omitempty"`
+	VisibleWhen       *FieldCondition `json:"visible_when,omitempty"`
+	Hint              string          `json:"hint,omitempty"`
+	Placeholder       string          `json:"placeholder,omitempty"`
+	Span              FieldSpan       `json:"span,omitzero"`
+	Default           FieldValue      `json:"default,omitzero"`
+	Options           []Choice        `json:"options,omitempty"`
+	Searchable        bool            `json:"searchable,omitzero"`
+	MinItems          int             `json:"min_items,omitzero"`
+	MaxItems          int             `json:"max_items,omitzero"`
+	OptionsFromServer bool            `json:"options_from_server,omitzero"`
+	DependsOn         []string        `json:"depends_on,omitempty"`
 }
 
 func (MultiSelectField) isField()       {}

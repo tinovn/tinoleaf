@@ -1,0 +1,171 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Hàng hoá",
+      "items": [
+        {
+          "label": "Sản phẩm",
+          "page": "products",
+          "icon": "cube"
+        },
+        {
+          "label": "Danh mục",
+          "page": "categories",
+          "icon": "tag"
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "edit",
+    "title": "Bánh kem dâu 20 cm",
+    "resource": {
+      "slug": "products",
+      "label": "Sản phẩm",
+      "singular_label": "sản phẩm"
+    },
+    "record_key": "1",
+    "can": {
+      "create": true,
+      "update": true,
+      "delete": false
+    }
+  },
+  "form": {
+    "columns": 2,
+    "sections": [
+      {
+        "title": "Thông tin",
+        "fields": [
+          {
+            "type": "text",
+            "name": "name",
+            "label": "Tên sản phẩm",
+            "required": true,
+            "max_length": 120,
+            "span": "full"
+          },
+          {
+            "type": "text",
+            "name": "sku",
+            "label": "Mã sản phẩm",
+            "required": true,
+            "max_length": 32,
+            "mono": true
+          }
+        ]
+      },
+      {
+        "title": "Tuỳ chọn sản phẩm",
+        "description": "Nhóm đứng sau có thể chỉ hiện khi khách đã chọn một giá trị ở nhóm đứng trước.",
+        "fields": [
+          {
+            "type": "repeater",
+            "name": "option_groups",
+            "label": "Nhóm lựa chọn",
+            "span": "full",
+            "add_label": "Thêm nhóm lựa chọn",
+            "item_key": "code",
+            "item_label": "name",
+            "lock_field": "locked",
+            "reorderable": true,
+            "collapsible": true,
+            "cloneable": true,
+            "max_items": 10,
+            "columns": 2,
+            "fields": [
+              {
+                "type": "text",
+                "name": "name",
+                "label": "Tên nhóm",
+                "required": true,
+                "max_length": 80
+              },
+              {
+                "type": "select",
+                "name": "display",
+                "label": "Kiểu hiển thị",
+                "required": true,
+                "default": "buttons",
+                "options": [
+                  {
+                    "value": "buttons",
+                    "label": "Nút chọn"
+                  },
+                  {
+                    "value": "dropdown",
+                    "label": "Danh sách thả"
+                  }
+                ]
+              },
+              {
+                "type": "select",
+                "name": "show_if_group",
+                "label": "Hiện khi chọn nhóm",
+                "hint": "Chỉ liệt kê các nhóm đứng trước nhóm này trong cùng biểu mẫu.",
+                "placeholder": "Luôn hiện",
+                "options_from_server": true
+              },
+              {
+                "type": "select",
+                "name": "show_if_value",
+                "label": "Hiện khi chọn giá trị",
+                "visible_when": {
+                  "field": "show_if_group",
+                  "op": "filled"
+                },
+                "placeholder": "Chọn giá trị của nhóm trên",
+                "searchable": true,
+                "options_from_server": true,
+                "depends_on": [
+                  "show_if_group"
+                ]
+              },
+              {
+                "type": "repeater",
+                "name": "values",
+                "label": "Giá trị lựa chọn",
+                "span": "full",
+                "add_label": "Thêm giá trị",
+                "item_key": "code",
+                "item_label": "label",
+                "lock_field": "locked",
+                "reorderable": true,
+                "min_items": 1,
+                "max_items": 30,
+                "fields": [
+                  {
+                    "type": "text",
+                    "name": "label",
+                    "label": "Nhãn",
+                    "required": true,
+                    "max_length": 40
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

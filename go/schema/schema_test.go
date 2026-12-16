@@ -189,6 +189,8 @@ func TestEveryFixtureRoundTripsAndPassesSchema(t *testing.T) {
 				roundTripFixture[schema.Saved](t, def, raw)
 			case "Options":
 				roundTripFixture[schema.Options](t, def, raw)
+			case "OptionsRequest":
+				roundTripFixture[schema.OptionsRequest](t, def, raw)
 			case "ActionResult":
 				roundTripFixture[schema.ActionResult](t, def, raw)
 			case "ActionRequest":
@@ -548,13 +550,19 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 	}
 	var hasLimit, hasSelectDefault, hasTernaryDefault, hasDisabledWhen bool
 	var hasTableReorderable, hasVisibleWhen, hasNestedRepeater bool
+	var hasColumnLink, hasEntryLink, hasSelectServerOptions, hasMultiSelectServerOptions bool
 	if page.Table != nil {
 		if page.Table.Reorderable {
 			hasTableReorderable = true
 		}
 		for _, col := range page.Table.Columns {
-			if tc, ok := col.(schema.TextColumn); ok && tc.Limit > 0 {
-				hasLimit = true
+			if tc, ok := col.(schema.TextColumn); ok {
+				if tc.Limit > 0 {
+					hasLimit = true
+				}
+				if tc.Link != "" {
+					hasColumnLink = true
+				}
 			}
 		}
 		for _, flt := range page.Table.Filters {
@@ -570,10 +578,27 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 			}
 		}
 	}
+	if page.Infolist != nil {
+		for _, sec := range page.Infolist.Sections {
+			for _, ent := range sec.Entries {
+				if te, ok := ent.(schema.TextEntry); ok && te.Link != "" {
+					hasEntryLink = true
+				}
+			}
+		}
+	}
 	if page.Form != nil {
 		for _, sec := range page.Form.Sections {
 			for _, fld := range sec.Fields {
 				switch f := fld.(type) {
+				case schema.SelectField:
+					if f.OptionsFromServer && len(f.DependsOn) > 0 {
+						hasSelectServerOptions = true
+					}
+				case schema.MultiSelectField:
+					if f.OptionsFromServer && len(f.DependsOn) > 0 {
+						hasMultiSelectServerOptions = true
+					}
 				case schema.TextareaField:
 					if f.DisabledWhen != nil {
 						hasDisabledWhen = true
@@ -611,6 +636,10 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 	if !hasTableReorderable || !hasVisibleWhen || !hasNestedRepeater {
 		t.Fatalf("page.all-kinds.json must cover v1.8 fields: tableReorderable=%v visibleWhen=%v nestedRepeater=%v",
 			hasTableReorderable, hasVisibleWhen, hasNestedRepeater)
+	}
+	if !hasColumnLink || !hasEntryLink || !hasSelectServerOptions || !hasMultiSelectServerOptions {
+		t.Fatalf("page.all-kinds.json must cover v1.9 fields: columnLink=%v entryLink=%v selectServerOptions=%v multiSelectServerOptions=%v",
+			hasColumnLink, hasEntryLink, hasSelectServerOptions, hasMultiSelectServerOptions)
 	}
 
 	if !maps.Equal(gotTypes, schemaTypes) {
@@ -1905,6 +1934,287 @@ func TestZeroValues(t *testing.T) {
 			{"ActionResult", []byte(`{"notification":{"status":"success","title":"OK"},"fill_form":{"specs":{"nested":1}}}`), "fill_form invalid FieldValue"},
 		}
 		for _, tc := range v18Rejects {
+			if err := schematest.Check(tc.def, tc.body); err == nil {
+				t.Fatalf("expected JSON Schema $defs/%s to reject %s", tc.def, tc.why)
+			}
+		}
+	})
+
+	t.Run("v1.9 types round-trip, omit unset optionals, and reject invalid JSON Schema shapes", func(t *testing.T) {
+		// SelectField and MultiSelectField omit options_from_server and depends_on when zero, and round-trip when set.
+		plainSel := schema.SelectField{Name: "category_id", Label: "Danh mục"}
+		plainSelRaw, err := json.Marshal(plainSel)
+		if err != nil {
+			t.Fatal(err)
+		}
+		plainSelObj := decodeExactJSON(t, plainSelRaw).(map[string]any)
+		for _, omitted := range []string{"options_from_server", "depends_on"} {
+			if _, exists := plainSelObj[omitted]; exists {
+				t.Fatalf("plain SelectField must omit %s, got %s", omitted, plainSelRaw)
+			}
+		}
+		schematest.Assert(t, "SelectField", plainSelRaw)
+		roundTripFixture[schema.SelectField](t, "SelectField", plainSelRaw)
+
+		depSel := schema.SelectField{
+			Name:              "show_if_value",
+			Label:             "Hiện khi chọn giá trị",
+			Searchable:        true,
+			OptionsFromServer: true,
+			DependsOn:         []string{"show_if_group"},
+		}
+		depSelRaw, err := json.Marshal(depSel)
+		if err != nil {
+			t.Fatal(err)
+		}
+		schematest.Assert(t, "SelectField", depSelRaw)
+		roundTripFixture[schema.SelectField](t, "SelectField", depSelRaw)
+
+		plainMulti := schema.MultiSelectField{Name: "tag_ids", Label: "Thẻ"}
+		plainMultiRaw, err := json.Marshal(plainMulti)
+		if err != nil {
+			t.Fatal(err)
+		}
+		plainMultiObj := decodeExactJSON(t, plainMultiRaw).(map[string]any)
+		for _, omitted := range []string{"options_from_server", "depends_on"} {
+			if _, exists := plainMultiObj[omitted]; exists {
+				t.Fatalf("plain MultiSelectField must omit %s, got %s", omitted, plainMultiRaw)
+			}
+		}
+		schematest.Assert(t, "MultiSelectField", plainMultiRaw)
+		roundTripFixture[schema.MultiSelectField](t, "MultiSelectField", plainMultiRaw)
+
+		depMulti := schema.MultiSelectField{
+			Name:              "allowed_values",
+			Label:             "Giá trị cho phép",
+			Searchable:        true,
+			MinItems:          1,
+			MaxItems:          5,
+			OptionsFromServer: true,
+			DependsOn:         []string{"show_if_group", "display"},
+		}
+		depMultiRaw, err := json.Marshal(depMulti)
+		if err != nil {
+			t.Fatal(err)
+		}
+		schematest.Assert(t, "MultiSelectField", depMultiRaw)
+		roundTripFixture[schema.MultiSelectField](t, "MultiSelectField", depMultiRaw)
+
+		// OptionsRequest minimal omits all optionals (and nil Form marshals as {}), while populated preserves exact digits and empty Item {}.
+		minReq := schema.OptionsRequest{}
+		minReqRaw, err := json.Marshal(minReq)
+		if err != nil {
+			t.Fatal(err)
+		}
+		minReqObj := decodeExactJSON(t, minReqRaw).(map[string]any)
+		if len(minReqObj) != 1 || minReqObj["form"] == nil {
+			t.Fatalf("minimal OptionsRequest should only have form:{}, got %s", minReqRaw)
+		}
+		schematest.Assert(t, "OptionsRequest", minReqRaw)
+		roundTripFixture[schema.OptionsRequest](t, "OptionsRequest", minReqRaw)
+
+		fullReq := schema.OptionsRequest{
+			Record: "1",
+			Action: "assign-variant",
+			Form: map[string]jsontext.Value{
+				"name":   jsontext.Value(`"Bánh kem dâu"`),
+				"big_id": jsontext.Value(`9007199254740993`),
+				"nested": jsontext.Value(`{"a":[1,true,null]}`),
+			},
+			Item:      map[string]jsontext.Value{},
+			ItemIndex: []int{2, 0},
+			Q:         "dâu",
+		}
+		fullReqRaw, err := json.Marshal(fullReq)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fullReqObj := decodeExactJSON(t, fullReqRaw).(map[string]any)
+		if _, exists := fullReqObj["item"]; !exists {
+			t.Fatalf("non-nil empty Item must serialize as item:{}, got %s", fullReqRaw)
+		}
+		schematest.Assert(t, "OptionsRequest", fullReqRaw)
+		roundTripFixture[schema.OptionsRequest](t, "OptionsRequest", fullReqRaw)
+
+		// Options now accepts 51..200 choices (POST _options cap) and rejects 201.
+		choices51 := make([]schema.Choice, 51)
+		for i := range choices51 {
+			choices51[i] = schema.Choice{Value: strconv.Itoa(i + 1), Label: "Mục " + strconv.Itoa(i+1)}
+		}
+		opts51Raw, err := json.Marshal(schema.Options{Data: choices51})
+		if err != nil {
+			t.Fatal(err)
+		}
+		schematest.Assert(t, "Options", opts51Raw)
+		roundTripFixture[schema.Options](t, "Options", opts51Raw)
+
+		choices200 := make([]schema.Choice, 200)
+		for i := range choices200 {
+			choices200[i] = schema.Choice{Value: strconv.Itoa(i + 1), Label: "Mục"}
+		}
+		opts200Raw, err := json.Marshal(schema.Options{Data: choices200})
+		if err != nil {
+			t.Fatal(err)
+		}
+		schematest.Assert(t, "Options", opts200Raw)
+
+		choices201 := append(choices200, schema.Choice{Value: "201", Label: "Thừa"})
+		opts201Raw, err := json.Marshal(schema.Options{Data: choices201})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		// TextColumn.Link and TextEntry.Link omit when unset and round-trip for page / download.
+		plainColRaw, err := json.Marshal(schema.TextColumn{Name: "code", Label: "Mã"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, exists := decodeExactJSON(t, plainColRaw).(map[string]any)["link"]; exists {
+			t.Fatalf("TextColumn without link must omit link, got %s", plainColRaw)
+		}
+		plainEntRaw, err := json.Marshal(schema.TextEntry{Name: "code", Label: "Mã"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, exists := decodeExactJSON(t, plainEntRaw).(map[string]any)["link"]; exists {
+			t.Fatalf("TextEntry without link must omit link, got %s", plainEntRaw)
+		}
+		for _, link := range []schema.TextLink{schema.TextLinkPage, schema.TextLinkDownload} {
+			colRaw, err := json.Marshal(schema.TextColumn{Name: "code", Label: "Mã", Mono: true, Link: link})
+			if err != nil {
+				t.Fatal(err)
+			}
+			schematest.Assert(t, "TextColumn", colRaw)
+			roundTripFixture[schema.TextColumn](t, "TextColumn", colRaw)
+
+			entRaw, err := json.Marshal(schema.TextEntry{Name: "original_image", Label: "Ảnh gốc", Link: link})
+			if err != nil {
+				t.Fatal(err)
+			}
+			schematest.Assert(t, "TextEntry", entRaw)
+			roundTripFixture[schema.TextEntry](t, "TextEntry", entRaw)
+		}
+
+		// Row._urls and InfolistRecord._urls omit when empty and round-trip with valid URLs (including "/" and 2048 chars).
+		maxURL := "/" + strings.Repeat("a", 2047)
+		rowNoURLsRaw, err := json.Marshal(schema.Row{
+			Key:    "1",
+			Can:    schema.RowCan{Update: true},
+			Values: map[string]schema.Scalar{"code": schema.String("10482")},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, exists := decodeExactJSON(t, rowNoURLsRaw).(map[string]any)["_urls"]; exists {
+			t.Fatalf("Row without URLs must omit _urls, got %s", rowNoURLsRaw)
+		}
+		schematest.Assert(t, "Row", rowNoURLsRaw)
+		roundTripFixture[schema.Row](t, "Row", rowNoURLsRaw)
+
+		rowURLsRaw, err := json.Marshal(schema.Row{
+			Key:    "1",
+			Can:    schema.RowCan{View: true, Update: true},
+			URLs:   map[string]string{"code": "/admin/orders/1", "root": "/", "long_url": maxURL},
+			Values: map[string]schema.Scalar{"code": schema.String("10482")},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		schematest.Assert(t, "Row", rowURLsRaw)
+		roundTripFixture[schema.Row](t, "Row", rowURLsRaw)
+
+		infoNoURLsRaw, err := json.Marshal(schema.InfolistRecord{
+			Key:  "1",
+			Data: map[string]schema.Scalar{"name": schema.String("Bánh")},
+			Can:  schema.RowCan{View: true},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, exists := decodeExactJSON(t, infoNoURLsRaw).(map[string]any)["_urls"]; exists {
+			t.Fatalf("InfolistRecord without URLs must omit _urls, got %s", infoNoURLsRaw)
+		}
+		schematest.Assert(t, "InfolistRecord", infoNoURLsRaw)
+		roundTripFixture[schema.InfolistRecord](t, "InfolistRecord", infoNoURLsRaw)
+
+		infoURLsRaw, err := json.Marshal(schema.InfolistRecord{
+			Key:  "1",
+			Data: map[string]schema.Scalar{"original_image": schema.String("banh.jpg")},
+			URLs: map[string]string{"original_image": "/admin/_files/products/1/image_path", "customer.name": maxURL},
+			Can:  schema.RowCan{View: true, Update: true},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		schematest.Assert(t, "InfolistRecord", infoURLsRaw)
+		roundTripFixture[schema.InfolistRecord](t, "InfolistRecord", infoURLsRaw)
+
+		// Required JSON Schema rejection cases for v1.9.
+		deps11 := `["f_1","f_2","f_3","f_4","f_5","f_6","f_7","f_8","f_9","f_10","f_11"]`
+		q101 := strings.Repeat("a", 101)
+		url2049 := "/" + strings.Repeat("a", 2048)
+
+		type rejectCase struct {
+			def  string
+			body []byte
+			why  string
+		}
+		v19Rejects := []rejectCase{
+			{"SelectField", []byte(`{"type":"select","name":"v","label":"V","options_from_server":false}`), "SelectField options_from_server false"},
+			{"SelectField", []byte(`{"type":"select","name":"v","label":"V","options_from_server":true,"depends_on":[]}`), "SelectField empty depends_on"},
+			{"SelectField", []byte(`{"type":"select","name":"v","label":"V","options_from_server":true,"depends_on":` + deps11 + `}`), "SelectField 11 depends_on"},
+			{"SelectField", []byte(`{"type":"select","name":"v","label":"V","options_from_server":true,"depends_on":["a","a"]}`), "SelectField duplicate depends_on"},
+			{"MultiSelectField", []byte(`{"type":"multi_select","name":"v","label":"V","options_from_server":false}`), "MultiSelectField options_from_server false"},
+			{"MultiSelectField", []byte(`{"type":"multi_select","name":"v","label":"V","options_from_server":true,"depends_on":[]}`), "MultiSelectField empty depends_on"},
+			{"MultiSelectField", []byte(`{"type":"multi_select","name":"v","label":"V","options_from_server":true,"depends_on":` + deps11 + `}`), "MultiSelectField 11 depends_on"},
+			{"OptionsRequest", []byte(`{"q":"dâu"}`), "OptionsRequest missing form"},
+			{"OptionsRequest", []byte(`{"form":[]}`), "OptionsRequest non-object form"},
+			{"OptionsRequest", []byte(`{"form":{},"item_index":[]}`), "OptionsRequest empty item_index"},
+			{"OptionsRequest", []byte(`{"form":{},"item_index":[0,1,2]}`), "OptionsRequest 3 item_index elements"},
+			{"OptionsRequest", []byte(`{"form":{},"item_index":[-1]}`), "OptionsRequest negative item_index"},
+			{"OptionsRequest", []byte(`{"form":{},"q":"` + q101 + `"}`), "OptionsRequest q > 100 chars"},
+			{"OptionsRequest", []byte(`{"form":{},"extra":true}`), "OptionsRequest unknown property"},
+			{"Options", opts201Raw, "Options > 200 choices"},
+			{"TextColumn", []byte(`{"type":"text","name":"code","label":"Mã","link":"other"}`), "TextColumn link other"},
+			{"TextEntry", []byte(`{"type":"text","name":"code","label":"Mã","link":"other"}`), "TextEntry link other"},
+			{"Row", []byte(`{"_key":"1","_can":{"update":true,"delete":false},"_urls":{"1bad":"/ok"}}`), "Row _urls invalid FieldName key"},
+			{"InfolistRecord", []byte(`{"key":"1","data":{},"_urls":{"1bad":"/ok"},"can":{"update":true,"delete":false}}`), "InfolistRecord _urls invalid FieldName key"},
+		}
+		badURLs := []struct {
+			url string
+			why string
+		}{
+			{"javascript:alert(1)", "javascript scheme"},
+			{"//evil.example", "protocol-relative URL"},
+			{"/a\\b", "backslash in URL"},
+			{"/a b", "space in URL"},
+			{"http://x", "absolute http URL"},
+			{"", "empty URL"},
+			{"/a\tb", "tab in URL"},
+			{"/a\nb", "newline in URL"},
+			{"/a\x00b", "null control char in URL"},
+			{"/a\x7fb", "DEL control char in URL"},
+			{url2049, "URL > 2048 chars"},
+		}
+		for _, bu := range badURLs {
+			quoted, err := json.Marshal(bu.url)
+			if err != nil {
+				t.Fatal(err)
+			}
+			v19Rejects = append(v19Rejects,
+				rejectCase{
+					"Row",
+					[]byte(`{"_key":"1","_can":{"update":true,"delete":false},"_urls":{"code":` + string(quoted) + `}}`),
+					"Row _urls " + bu.why,
+				},
+				rejectCase{
+					"InfolistRecord",
+					[]byte(`{"key":"1","data":{},"_urls":{"code":` + string(quoted) + `},"can":{"update":true,"delete":false}}`),
+					"InfolistRecord _urls " + bu.why,
+				},
+			)
+		}
+		for _, tc := range v19Rejects {
 			if err := schematest.Check(tc.def, tc.body); err == nil {
 				t.Fatalf("expected JSON Schema $defs/%s to reject %s", tc.def, tc.why)
 			}

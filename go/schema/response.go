@@ -16,11 +16,12 @@ type RowCan struct {
 	Actions     map[string]bool `json:"actions,omitempty"`
 }
 
-// Row is one record in a table list: _key, _can, optional media URLs, and the declared column values.
+// Row is one record in a table list: _key, _can, optional media URLs, optional _urls links, and the declared column values.
 type Row struct {
 	Key    string            `json:"_key"`
 	Can    RowCan            `json:"_can"`
 	Media  map[string]string `json:"media,omitempty"`
+	URLs   map[string]string `json:"_urls,omitempty"`
 	Values map[string]Scalar `json:",embed"`
 }
 
@@ -219,6 +220,7 @@ type Record struct {
 type InfolistRecord struct {
 	Key  string            `json:"key"`
 	Data map[string]Scalar `json:"data"`
+	URLs map[string]string `json:"_urls,omitempty"`
 	Can  RowCan            `json:"can"`
 }
 
@@ -227,7 +229,8 @@ type Saved struct {
 	Key string `json:"key"`
 }
 
-// Options is the response of GET {path}/_options/{resource}/{field}.
+// Options is the response of GET {path}/_options/{resource}/{field} (at most 50 choices)
+// and POST {path}/_options/{resource}/{field_path} (at most 200 choices).
 type Options struct {
 	Data []Choice `json:"data"`
 }
@@ -304,6 +307,16 @@ type ActionRequest struct {
 	IDs    []string    `json:"ids,omitempty"`
 	Reason string      `json:"reason,omitempty"`
 	Data   RecordInput `json:"data,omitempty"`
+}
+
+// OptionsRequest is the JSON request body of POST {path}/_options/{resource}/{field_path}.
+type OptionsRequest struct {
+	Record    string                    `json:"record,omitempty"`
+	Action    string                    `json:"action,omitempty"`
+	Form      map[string]jsontext.Value `json:"form"`
+	Item      map[string]jsontext.Value `json:"item,omitzero"`
+	ItemIndex []int                     `json:"item_index,omitempty"`
+	Q         string                    `json:"q,omitempty"`
 }
 
 // RecordInput is the JSON request body of POST and PATCH on _records.

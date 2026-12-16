@@ -41,13 +41,13 @@ pub use profile::{
 pub use relation::{AttachRequest, DetachRequest, RelationCan, RelationKind, RelationManager};
 pub use response::{
     ActionRequest, ActionResult, BulkActionRequest, ErrorBody, FileItem, InfolistRecord, LoginRequest, Me,
-    Notification, NotificationStatus, Options, Record, RecordInput, ReorderRequest, Row, RowCan, Rows, Saved,
-    ValidationError,
+    Notification, NotificationStatus, Options, OptionsRequest, Record, RecordInput, ReorderRequest, Row, RowCan, Rows,
+    Saved, ValidationError,
 };
 pub use search::{GlobalSearchConfig, GlobalSearchHit, GlobalSearchResponse};
 pub use table::{
     BadgeOption, Column, ColumnKind, DateFormat, EmptyState, Filter, FilterDisplay, FilterKind, ImageRounded, Sort,
-    SortDirection, Table,
+    SortDirection, Table, TextLink,
 };
 pub use widget::{
     ChartRangeOption, ChartSeriesData, ChartValueFormat, ChartVariant, ChartWidgetData, Stat, StatBadge, StatFormat,
