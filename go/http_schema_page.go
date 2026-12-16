@@ -212,6 +212,9 @@ func (p *Panel[U]) navigation(r *web.Request, user *U) ([]schema.NavGroup, error
 			continue
 		}
 		res := p.findResource(entry.resource.slug())
+		if res.meta().hiddenInNavigation {
+			continue
+		}
 		ok, err := res.canViewAny(r, user)
 		if err != nil {
 			return nil, err

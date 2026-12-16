@@ -2,6 +2,7 @@ package tinoleaf
 
 import (
 	"bytes"
+	stdjson "encoding/json"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"go/ast"
@@ -74,6 +75,7 @@ type builderItem struct {
 	Reference      string
 	TabNote        string
 	CreatedAt      time.Time
+	Metadata       *stdjson.RawMessage
 	Tags           []builderTag `model:"belongs_to_many"`
 }
 
@@ -123,29 +125,19 @@ func loadAllKindsFixture(t *testing.T) map[string]any {
 func TestAllKindsFixtureNodes(t *testing.T) {
 	fixture := loadAllKindsFixture(t)
 	tableFixture := fixture["table"].(map[string]any)
-	// page.all-kinds.json also carries v1.5 image column and v1.7 TextColumn.limit / Filter.default /
-	// Field.disabled_when / json field whose builders live in later tasks; compare the built subset here.
+	// page.all-kinds.json also carries v1.5 image column whose builder is tested separately;
+	// compare every other column, every filter (including v1.7 defaults), and every field
+	// (including v1.7 json and disabled_when).
 	var wantColumns []any
 	for _, item := range tableFixture["columns"].([]any) {
 		m := item.(map[string]any)
 		if m["type"] != "image" {
-			delete(m, "limit")
 			wantColumns = append(wantColumns, m)
 		}
 	}
 	wantFilters := tableFixture["filters"].([]any)
-	for _, item := range wantFilters {
-		delete(item.(map[string]any), "default")
-	}
 	formFixture := fixture["form"].(map[string]any)
-	var wantFields []any
-	for _, item := range formFixture["sections"].([]any)[0].(map[string]any)["fields"].([]any) {
-		m := item.(map[string]any)
-		if m["type"] != "json" {
-			delete(m, "disabled_when")
-			wantFields = append(wantFields, m)
-		}
-	}
+	wantFields := formFixture["sections"].([]any)[0].(map[string]any)["fields"].([]any)
 
 	var item builderItem
 	ownerName := func(o *builderOwner) *string { return &o.Name }
@@ -163,7 +155,8 @@ func TestAllKindsFixtureNodes(t *testing.T) {
 				HideBelow(schema.BreakpointMd).
 				Description(&item.Subtitle).
 				Mono().
-				Copyable(),
+				Copyable().
+				Limit(60),
 			name: nodeName{Name: "title", Label: "Title", Description: "subtitle"},
 		},
 		{
@@ -213,7 +206,7 @@ func TestAllKindsFixtureNodes(t *testing.T) {
 	}{
 		{
 			schemaDef: "SelectFilter",
-			builder:   NewSelectFilter(&item.State).Option("on", "On").Option("off", "Off").Chips(),
+			builder:   NewSelectFilter(&item.State).Option("on", "On").Option("off", "Off").Chips().Default("on"),
 			name:      nodeName{Name: "state", Label: "State"},
 		},
 		{
@@ -223,7 +216,7 @@ func TestAllKindsFixtureNodes(t *testing.T) {
 		},
 		{
 			schemaDef: "TernaryFilter",
-			builder:   NewTernaryFilter(&item.Enabled),
+			builder:   NewTernaryFilter(&item.Enabled).Default(false),
 			name:      nodeName{Name: "enabled", Label: "Enabled"},
 		},
 	}
@@ -263,8 +256,12 @@ func TestAllKindsFixtureNodes(t *testing.T) {
 		},
 		{
 			schemaDef: "TextareaField",
-			builder:   NewTextarea(&item.Notes).MaxLength(500).Rows(3),
-			name:      nodeName{Name: "notes", Label: "Notes"},
+			builder:   NewTextarea(&item.Notes).DisabledWhen(WhenEq(&item.Enabled, false)).MaxLength(500).Rows(3),
+			name: nodeName{
+				Name:         "notes",
+				Label:        "Notes",
+				DisabledWhen: &schema.FieldCondition{Field: "enabled", Op: schema.ConditionOpEq, Value: schema.ConditionBool(false)},
+			},
 		},
 		{
 			schemaDef: "SelectField",
@@ -293,13 +290,36 @@ func TestAllKindsFixtureNodes(t *testing.T) {
 		},
 		{
 			schemaDef: "DateField",
-			builder:   NewDatePicker(&item.DueOn).Label("Due"),
-			name:      nodeName{Name: "due_on", Label: "Due on"},
+			builder:   NewDatePicker(&item.DueOn).Label("Due").DisabledWhen(WhenNotIn(&item.State, "on")),
+			name: nodeName{
+				Name:         "due_on",
+				Label:        "Due on",
+				DisabledWhen: &schema.FieldCondition{Field: "state", Op: schema.ConditionOpNotIn, Values: []schema.ConditionValue{schema.ConditionString("on")}},
+			},
 		},
 		{
 			schemaDef: "DatetimeField",
-			builder:   NewDateTimePicker(&item.StartsAt).Label("Starts"),
-			name:      nodeName{Name: "starts_at", Label: "Starts at"},
+			builder:   NewDateTimePicker(&item.StartsAt).Label("Starts").DisabledWhen(WhenBlank(&item.Notes)),
+			name: nodeName{
+				Name:         "starts_at",
+				Label:        "Starts at",
+				DisabledWhen: &schema.FieldCondition{Field: "notes", Op: schema.ConditionOpBlank},
+			},
+		},
+		{
+			schemaDef: "JsonField",
+			builder: NewJSONInput(&item.Metadata).
+				DisabledWhen(WhenEq(&item.Weight, 0)).
+				Hint("Valid JSON text.").
+				Placeholder("{\n  \"key\": \"value\"\n}").
+				ColumnSpanFull().
+				Default("{}").
+				Rows(10),
+			name: nodeName{
+				Name:         "metadata",
+				Label:        "Metadata",
+				DisabledWhen: &schema.FieldCondition{Field: "weight", Op: schema.ConditionOpEq, Value: schema.ConditionInt(0)},
+			},
 		},
 	}
 
@@ -323,15 +343,15 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 	ownerName := func(o *builderOwner) *string { return &o.Name }
 
 	tbl := NewTable().
-		Column(NewTextColumn(&proto.Title).Sortable().Searchable().HideBelow(schema.BreakpointMd).Description(&proto.Subtitle).Mono().Copyable()).
+		Column(NewTextColumn(&proto.Title).Sortable().Searchable().HideBelow(schema.BreakpointMd).Description(&proto.Subtitle).Mono().Copyable().Limit(60)).
 		Column(NewNumberColumn(&proto.Weight).Decimals(2).Suffix("kg")).
 		Column(NewMoneyColumn(&proto.Amount).Currency("USD").Decimals(2)).
 		Column(NewBadgeColumn(&proto.State).Option("on", "On", schema.ColorSuccess)).
 		Column(NewToggleColumn(&proto.Enabled)).
 		Column(NewDateColumn(&proto.DueOn).Label("Due")).
-		Filter(NewSelectFilter(&proto.State).Option("on", "On").Option("off", "Off").Chips()).
+		Filter(NewSelectFilter(&proto.State).Option("on", "On").Option("off", "Off").Chips().Default("on")).
 		Filter(NewSelectFilter(&proto.OwnerID).Relationship(ownerName)).
-		Filter(NewTernaryFilter(&proto.Enabled)).
+		Filter(NewTernaryFilter(&proto.Enabled).Default(false)).
 		EditAction().
 		DeleteAction().
 		BulkDeleteAction().
@@ -346,21 +366,16 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 	tableRaw, gotTable := marshalAndCheck(t, "Table", ct.schema)
 	wantTable := fixture["table"].(map[string]any)
 	gotTableMap := gotTable.(map[string]any)
-	// page.all-kinds.json also carries v1.5 image column and v1.7 TextColumn.limit / Filter.default
-	// whose builders live in later tasks; compare the built column and filter subset here.
+	// page.all-kinds.json also carries v1.5 image column whose builder is tested separately.
 	var wantBuiltColumns []any
 	for _, item := range wantTable["columns"].([]any) {
 		m := item.(map[string]any)
 		if m["type"] != "image" {
-			delete(m, "limit")
 			wantBuiltColumns = append(wantBuiltColumns, m)
 		}
 	}
 	if !reflect.DeepEqual(gotTableMap["columns"], wantBuiltColumns) {
 		t.Fatalf("compiled table.columns mismatch\nwant: %#v\ngot:  %#v\njson: %s", wantBuiltColumns, gotTableMap["columns"], tableRaw)
-	}
-	for _, item := range wantTable["filters"].([]any) {
-		delete(item.(map[string]any), "default")
 	}
 	for _, key := range []string{"filters", "default_sort", "per_page", "empty_state"} {
 		if !reflect.DeepEqual(gotTableMap[key], wantTable[key]) {
@@ -395,14 +410,15 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 			NewSection("All fields").
 				Description("One of each.").
 				Field(NewTextInput(&proto.Title).Required().Disabled().Hint("Hint").Placeholder("Placeholder").ColumnSpanFull().Default("x").Email().MaxLength(10).Mono().Suffix("@")).
-				Field(NewTextarea(&proto.Notes).MaxLength(500).Rows(3)).
+				Field(NewTextarea(&proto.Notes).DisabledWhen(WhenEq(&proto.Enabled, false)).MaxLength(500).Rows(3)).
 				Field(NewSelect(&proto.State).Option("on", "On").Default("on")).
 				Field(NewSelect(&proto.OwnerID).Relationship(ownerName).Searchable()).
 				Field(NewToggle(&proto.Enabled).Default(false)).
 				Field(NewNumberInput(&proto.Weight).Min(0).Max(99.5).Step(0.5).Suffix("kg")).
 				Field(NewMoneyInput(&proto.Amount).Currency("USD").Decimals(2).Min(0).Max(100_000)).
-				Field(NewDatePicker(&proto.DueOn).Label("Due")).
-				Field(NewDateTimePicker(&proto.StartsAt).Label("Starts")),
+				Field(NewDatePicker(&proto.DueOn).Label("Due").DisabledWhen(WhenNotIn(&proto.State, "on"))).
+				Field(NewDateTimePicker(&proto.StartsAt).Label("Starts").DisabledWhen(WhenBlank(&proto.Notes))).
+				Field(NewJSONInput(&proto.Metadata).DisabledWhen(WhenEq(&proto.Weight, 0)).Hint("Valid JSON text.").Placeholder("{\n  \"key\": \"value\"\n}").ColumnSpanFull().Default("{}").Rows(10)),
 		).
 		Section(
 			NewSection("Multi-value fields").
@@ -442,16 +458,14 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 		t.Fatalf("compileForm: %v", err)
 	}
 	formRaw, gotForm := marshalAndCheck(t, "Form", cf.schema)
-	// page.all-kinds.json also carries v1.5 file_upload and v1.7 json / disabled_when whose builders
-	// live in later tasks; compare the form after stripping unbuilt schema additions from the expectation.
+	// page.all-kinds.json also carries v1.5 file_upload whose builder is tested separately.
 	wantForm := fixture["form"].(map[string]any)
 	for _, secAny := range wantForm["sections"].([]any) {
 		sec := secAny.(map[string]any)
 		kept := make([]any, 0)
 		for _, fldAny := range sec["fields"].([]any) {
 			m := fldAny.(map[string]any)
-			if m["type"] != "file_upload" && m["type"] != "json" {
-				delete(m, "disabled_when")
+			if m["type"] != "file_upload" {
 				kept = append(kept, m)
 			}
 		}

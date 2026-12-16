@@ -56,7 +56,8 @@ func TestCompiledInfolistMatchesAllKindsFixture(t *testing.T) {
 				Entry(NewMoneyEntry(&proto.Amount).Currency("USD").Decimals(2)).
 				Entry(NewBadgeEntry(&proto.State).Option("on", "On", schema.ColorSuccess)).
 				Entry(NewBooleanEntry(&proto.Enabled).TrueLabel("Yes").FalseLabel("No")).
-				Entry(NewDateEntry(&proto.DueOn).Label("Due").ColumnSpanFull()),
+				Entry(NewDateEntry(&proto.DueOn).Label("Due").ColumnSpanFull()).
+				Entry(NewJSONEntry(&proto.Metadata).ColumnSpanFull().Placeholder("Empty")),
 		).
 		Section(
 			NewInfolistSection("Meta").
@@ -69,15 +70,14 @@ func TestCompiledInfolistMatchesAllKindsFixture(t *testing.T) {
 		t.Fatalf("compileInfolist: %v", err)
 	}
 	raw, got := marshalAndCheck(t, "Infolist", compiled.schema)
-	// page.all-kinds.json also carries v1.5 image and v1.7 json entries whose builders live in later
-	// tasks; compare the built infolist entry subset here.
+	// page.all-kinds.json also carries v1.5 image entry whose builder is tested separately.
 	want := fixture["infolist"].(map[string]any)
 	for _, secAny := range want["sections"].([]any) {
 		sec := secAny.(map[string]any)
 		kept := make([]any, 0)
 		for _, entAny := range sec["entries"].([]any) {
 			typ := entAny.(map[string]any)["type"]
-			if typ != "image" && typ != "json" {
+			if typ != "image" {
 				kept = append(kept, entAny)
 			}
 		}
@@ -208,6 +208,7 @@ func TestEntryBuilderDefaultsAndPanics(t *testing.T) {
 		"NewBadgeEntry":   func() { NewBadgeEntry((*string)(nil)) },
 		"NewBooleanEntry": func() { NewBooleanEntry((*bool)(nil)) },
 		"NewDateEntry":    func() { NewDateEntry((*date.Date)(nil)) },
+		"NewJSONEntry":    func() { NewJSONEntry((*string)(nil)) },
 	}
 	for name, fn := range nilCases {
 		t.Run("panic/"+name, func(t *testing.T) {

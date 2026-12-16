@@ -41,6 +41,7 @@ func NewCheckboxList[T StringListValue](field *T) *CheckboxList {
 			Label:          f.resolvedLabel(n.Label),
 			Required:       f.def.required,
 			Disabled:       f.disabled,
+			DisabledWhen:   n.DisabledWhen,
 			Hint:           f.hint,
 			Placeholder:    f.placeholder,
 			Span:           f.span,
@@ -70,6 +71,13 @@ func (f *CheckboxList) Required() *CheckboxList {
 // Disabled shows the field as read-only and non-editable.
 func (f *CheckboxList) Disabled() *CheckboxList {
 	f.setDisabled()
+	return f
+}
+
+// DisabledWhen locks this field when cond holds on another field of the same form.
+// On save, values submitted for a locked field are ignored by the server.
+func (f *CheckboxList) DisabledWhen(cond Condition) *CheckboxList {
+	f.setDisabledWhen(cond)
 	return f
 }
 

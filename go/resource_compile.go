@@ -65,6 +65,7 @@ type resourceRuntime[U auth.Authenticatable] interface {
 type resourceMeta struct {
 	slug, label, pluralLabel string
 	icon                     schema.Icon
+	hiddenInNavigation       bool
 	model                    modelInfo
 	userType                 reflect.Type
 	table                    *compiledTable
@@ -124,9 +125,11 @@ func (r *Resource[M, U]) compile(p *Panel[U]) (resourceRuntime[U], error) {
 		return nil, fmt.Errorf("%s: %w", where, err)
 	}
 	c := &compiledResource[M, U]{def: r, m: resourceMeta{
-		slug: r.Slug, label: r.Label, pluralLabel: r.PluralLabel, icon: r.Icon, model: info,
-		userType: reflect.TypeFor[U](),
-		creates:  r.Create != nil, updates: r.Update != nil,
+		slug: r.Slug, label: r.Label, pluralLabel: r.PluralLabel, icon: r.Icon,
+		hiddenInNavigation: r.HiddenInNavigation,
+		model:              info,
+		userType:           reflect.TypeFor[U](),
+		creates:            r.Create != nil, updates: r.Update != nil,
 	}}
 	proto := new(M)
 	table := r.Table(proto)

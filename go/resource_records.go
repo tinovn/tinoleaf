@@ -1,14 +1,18 @@
 package tinoleaf
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
+	"io"
 	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 
 	"go.laravel.com/db"
+	"go.laravel.com/middleware"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
@@ -41,6 +45,10 @@ func (c *compiledResource[M, U]) record(r *web.Request, p *Panel[U], user *U, ra
 				}
 				out.MultiLabels[f.name] = labels
 			}
+			continue
+		}
+		if f.jsonField {
+			out.Data[f.name] = formatJSONFieldForRead(v.FieldByIndex(f.source.Index)).FieldValue()
 			continue
 		}
 		fv := fieldValue(v.FieldByIndex(f.source.Index))
@@ -94,19 +102,29 @@ func (c *compiledResource[M, U]) store(r *web.Request, p *Panel[U], user *U) *we
 	if ok, err := c.canCreate(r, user); err != nil || !ok || c.def.Create == nil {
 		return web.Fail(forbiddenOr(err))
 	}
-	files, err := c.prepareFiles(r, p, user, nil)
+	var fields []compiledField
+	if c.m.form != nil {
+		fields = c.m.form.fields
+	}
+	nr, body, err := prepareWrite[M](r, p.locale, fields, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	files, err := c.prepareFiles(nr, p, user, nil)
 	if err != nil {
 		return web.Fail(err)
 	}
 	input := c.def.Create.newInput()
-	if err := r.ValidateInto(input); err != nil {
+	if err := nr.ValidateInto(input); err != nil {
 		return web.Fail(err)
 	}
-	if err := c.checkRelations(r, p, user); err != nil {
-		return web.Fail(err)
+	if body == nil {
+		body, err = nr.JSON[map[string]jsontext.Value]()
+		if err != nil {
+			return web.Fail(err)
+		}
 	}
-	body, err := r.JSON[map[string]jsontext.Value]()
-	if err != nil {
+	if err := p.checkFieldRelations(nr, user, fields, body); err != nil {
 		return web.Fail(err)
 	}
 	if err := files.copy(r); err != nil {
@@ -143,19 +161,29 @@ func (c *compiledResource[M, U]) update(r *web.Request, p *Panel[U], user *U, ra
 	if ok, err := allowed(r, user, c.def.CanUpdate(record)); err != nil || !ok || c.def.Update == nil {
 		return web.Fail(forbiddenOr(err))
 	}
-	files, err := c.prepareFiles(r, p, user, record)
+	var fields []compiledField
+	if c.m.form != nil {
+		fields = c.m.form.fields
+	}
+	nr, body, err := prepareWrite(r, p.locale, fields, record)
+	if err != nil {
+		return web.Fail(err)
+	}
+	files, err := c.prepareFiles(nr, p, user, record)
 	if err != nil {
 		return web.Fail(err)
 	}
 	input := c.def.Update.newInput()
-	if err := r.ValidateInto(input); err != nil {
+	if err := nr.ValidateInto(input); err != nil {
 		return web.Fail(err)
 	}
-	if err := c.checkRelations(r, p, user); err != nil {
-		return web.Fail(err)
+	if body == nil {
+		body, err = nr.JSON[map[string]jsontext.Value]()
+		if err != nil {
+			return web.Fail(err)
+		}
 	}
-	body, err := r.JSON[map[string]jsontext.Value]()
-	if err != nil {
+	if err := p.checkFieldRelations(nr, user, fields, body); err != nil {
 		return web.Fail(err)
 	}
 	if err := files.copy(r); err != nil {
@@ -336,14 +364,181 @@ func (c *compiledResource[M, U]) inScope(ctx context.Context, user *U, record *M
 	return key, nil
 }
 
-// checkRelations refuses a relationship field whose value is not a record the user may list in the
-// related resource, the choices _options offers ("exists" rules check the whole table).
-func (c *compiledResource[M, U]) checkRelations(r *web.Request, p *Panel[U], user *U) error {
+// prepareWrite applies disabled_when stripping/defaulting and JSONInput validation/compaction before
+// ValidateInto runs (schema/v1/http-contract.md §4).
+//
+// When no field uses disabled_when or JSONInput, it returns (r, nil, nil) untouched.
+func prepareWrite[M any](r *web.Request, locale Locale, fields []compiledField, held *M) (*web.Request, map[string]jsontext.Value, error) {
+	hasDisabledWhen := slices.ContainsFunc(fields, func(f compiledField) bool { return f.disabledWhen != nil })
+	hasJSON := slices.ContainsFunc(fields, func(f compiledField) bool { return f.jsonField })
+	if !hasDisabledWhen && !hasJSON {
+		return r, nil, nil
+	}
 	body, err := r.JSON[map[string]jsontext.Value]()
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
-	return p.checkFieldRelations(r, user, c.m.form.fields, body)
+	if body == nil {
+		body = map[string]jsontext.Value{}
+	}
+	modified := false
+
+	if hasDisabledWhen {
+		state := make(map[string]jsontext.Value, len(fields))
+		if held != nil {
+			v := reflect.ValueOf(held).Elem()
+			for _, f := range fields {
+				if f.joinIndex != nil {
+					continue
+				}
+				state[f.name] = heldFieldStateValue(v, f)
+			}
+		} else {
+			for _, f := range fields {
+				if def, ok := fieldDefaultJSON(f.node); ok {
+					state[f.name] = def
+				} else {
+					state[f.name] = jsontext.Value("null")
+				}
+			}
+		}
+		for _, f := range fields {
+			if f.disabled {
+				continue
+			}
+			if raw, ok := body[f.name]; ok {
+				state[f.name] = submittedStateValue(f, raw)
+			}
+		}
+		for _, f := range fields {
+			if f.disabledWhen == nil || !evaluateCondition(f.disabledWhen, state) {
+				continue
+			}
+			if held != nil {
+				if _, exists := body[f.name]; exists {
+					delete(body, f.name)
+					modified = true
+				}
+			} else {
+				if def, ok := fieldDefaultJSON(f.node); ok {
+					body[f.name] = def
+					modified = true
+				} else if _, exists := body[f.name]; exists {
+					delete(body, f.name)
+					modified = true
+				}
+			}
+		}
+	}
+
+	if hasJSON {
+		var invalid validation.Errors
+		for _, f := range fields {
+			if !f.jsonField {
+				continue
+			}
+			raw, ok := body[f.name]
+			if !ok {
+				continue
+			}
+			normalized, msg := parseJSONInput(locale, raw)
+			if msg != "" {
+				invalid.Add(f.name, msg)
+				continue
+			}
+			body[f.name] = normalized
+			modified = true
+		}
+		if len(invalid) > 0 {
+			return nil, nil, &web.InputError{Fields: invalid}
+		}
+	}
+
+	if !modified {
+		return r, body, nil
+	}
+	nr, err := rewriteJSONRequest(r, body)
+	if err != nil {
+		return nil, nil, err
+	}
+	return nr, body, nil
+}
+
+func heldFieldStateValue(v reflect.Value, f compiledField) jsontext.Value {
+	if f.jsonField {
+		sc := formatJSONFieldForRead(v.FieldByIndex(f.source.Index))
+		if b, err := json.Marshal(sc); err == nil {
+			return jsontext.Value(b)
+		}
+		return jsontext.Value("null")
+	}
+	fv := fieldValue(v.FieldByIndex(f.source.Index))
+	if sc, ok := fv.AsScalar(); ok && !sc.IsNull() {
+		if isSelectOrRadio(f.node) {
+			fv = schema.String(scalarText(sc)).FieldValue()
+		}
+	}
+	if b, err := json.Marshal(fv); err == nil {
+		return jsontext.Value(b)
+	}
+	return jsontext.Value("null")
+}
+
+func submittedStateValue(f compiledField, raw jsontext.Value) jsontext.Value {
+	if len(raw) == 0 || raw.Kind() == 'n' {
+		return jsontext.Value("null")
+	}
+	if isSelectOrRadio(f.node) && raw.Kind() == '0' {
+		if b, err := json.Marshal(string(raw)); err == nil {
+			return jsontext.Value(b)
+		}
+	}
+	if !f.jsonField && raw.Kind() == '"' {
+		var s string
+		if err := json.Unmarshal(raw, &s); err == nil {
+			trimmed := strings.TrimSpace(s)
+			if trimmed == "" {
+				return jsontext.Value("null")
+			}
+			if trimmed != s {
+				if b, err := json.Marshal(trimmed); err == nil {
+					return jsontext.Value(b)
+				}
+			}
+		}
+	}
+	return raw
+}
+
+func isSelectOrRadio(node schema.Field) bool {
+	switch node.(type) {
+	case schema.SelectField, schema.RadioField:
+		return true
+	default:
+		return false
+	}
+}
+
+func rewriteJSONRequest(r *web.Request, body map[string]jsontext.Value) (*web.Request, error) {
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	hr := r.Request.Clone(r.Context())
+	hr.Body = io.NopCloser(bytes.NewReader(raw))
+	hr.ContentLength = int64(len(raw))
+	hr.Header.Set("Content-Type", "application/json")
+	nr := web.NewRequest(hr)
+	nr.SetRoute(r.Route())
+	if r.HasSession() {
+		nr.SetSession(r.Session())
+	}
+	nr.SetCookies(r.Cookies())
+	nr.SetLimits(r.Limits())
+	nop := func(*web.Request) *web.Response { return nil }
+	middleware.TrimStrings{}.Handle(nr, nop)
+	middleware.ConvertEmptyStrings{}.Handle(nr, nop)
+	return nr, nil
 }
 
 // checkFieldRelations checks every key a relationship field sends (one for a select, each of a

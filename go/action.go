@@ -305,17 +305,26 @@ func compileActionFields(fields []Field, r resolver) ([]compiledField, schema.Fi
 		if err != nil {
 			return nil, nil, err
 		}
+		var disabledWhen *schema.FieldCondition
+		if def.disabledWhen != nil {
+			disabledWhen = &schema.FieldCondition{Field: "__unresolved__", Op: def.disabledWhen.op}
+		}
 		n := nodeName{Name: name, Label: defaultLabel(name)}
 		cf := compiledField{
-			name:       n.Name,
-			label:      resolveLabel(def.label, def.hasLabel, n.Label),
-			source:     source,
-			manyToMany: def.manyToMany,
-			relation:   rel,
-			required:   def.required,
-			span:       def.span,
-			choices:    def.choices,
-			node:       def.build(n),
+			name:         n.Name,
+			label:        resolveLabel(def.label, def.hasLabel, n.Label),
+			source:       source,
+			manyToMany:   def.manyToMany,
+			relation:     rel,
+			required:     def.required,
+			disabled:     def.disabled,
+			disabledWhen: disabledWhen,
+			jsonField:    def.jsonField,
+			span:         def.span,
+			choices:      def.choices,
+			validate:     def.validate,
+			upload:       def.upload,
+			node:         def.build(n),
 		}
 		out = append(out, cf)
 		nodes = append(nodes, cf.node)
