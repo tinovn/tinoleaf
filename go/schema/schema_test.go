@@ -551,9 +551,21 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 	var hasLimit, hasSelectDefault, hasTernaryDefault, hasDisabledWhen bool
 	var hasTableReorderable, hasVisibleWhen, hasNestedRepeater bool
 	var hasColumnLink, hasEntryLink, hasSelectServerOptions, hasMultiSelectServerOptions bool
+	var hasChromeColor, hasRowLinkAction, hasHeaderLinkAction, hasEmptyStateAction bool
+	if page.Panel.Brand.ChromeColor != "" {
+		hasChromeColor = true
+	}
 	if page.Table != nil {
 		if page.Table.Reorderable {
 			hasTableReorderable = true
+		}
+		if page.Table.EmptyState != nil && page.Table.EmptyState.Action != nil {
+			hasEmptyStateAction = true
+		}
+		for _, act := range page.Table.Actions {
+			if act.Custom != nil && act.Custom.Link && act.Custom.NewTab {
+				hasRowLinkAction = true
+			}
 		}
 		for _, col := range page.Table.Columns {
 			if tc, ok := col.(schema.TextColumn); ok {
@@ -640,6 +652,15 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 	if !hasColumnLink || !hasEntryLink || !hasSelectServerOptions || !hasMultiSelectServerOptions {
 		t.Fatalf("page.all-kinds.json must cover v1.9 fields: columnLink=%v entryLink=%v selectServerOptions=%v multiSelectServerOptions=%v",
 			hasColumnLink, hasEntryLink, hasSelectServerOptions, hasMultiSelectServerOptions)
+	}
+	for _, act := range page.Actions {
+		if act.Link && act.URL != "" {
+			hasHeaderLinkAction = true
+		}
+	}
+	if !hasChromeColor || !hasRowLinkAction || !hasHeaderLinkAction || !hasEmptyStateAction {
+		t.Fatalf("page.all-kinds.json must cover v1.10 fields: chromeColor=%v rowLinkAction=%v headerLinkAction=%v emptyStateAction=%v",
+			hasChromeColor, hasRowLinkAction, hasHeaderLinkAction, hasEmptyStateAction)
 	}
 
 	if !maps.Equal(gotTypes, schemaTypes) {
@@ -2215,6 +2236,219 @@ func TestZeroValues(t *testing.T) {
 			)
 		}
 		for _, tc := range v19Rejects {
+			if err := schematest.Check(tc.def, tc.body); err == nil {
+				t.Fatalf("expected JSON Schema $defs/%s to reject %s", tc.def, tc.why)
+			}
+		}
+	})
+
+	t.Run("v1.10 types round-trip, omit unset optionals, and reject invalid JSON Schema shapes", func(t *testing.T) {
+		// Brand omits chrome_color when empty and round-trips when set.
+		plainBrandRaw, err := json.Marshal(schema.Brand{Name: "Tiệm bánh Lá", Color: "#0f766e"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, exists := decodeExactJSON(t, plainBrandRaw).(map[string]any)["chrome_color"]; exists {
+			t.Fatalf("Brand without ChromeColor must omit chrome_color, got %s", plainBrandRaw)
+		}
+		schematest.Assert(t, "Brand", plainBrandRaw)
+		roundTripFixture[schema.Brand](t, "Brand", plainBrandRaw)
+
+		chromeBrandRaw, err := json.Marshal(schema.Brand{
+			Name:        "Bếp & Kho",
+			Color:       "#0f766e",
+			ChromeColor: "#134e4a",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		schematest.Assert(t, "Brand", chromeBrandRaw)
+		roundTripFixture[schema.Brand](t, "Brand", chromeBrandRaw)
+
+		// CustomAction omits link/url/new_tab when unset and round-trips link actions via CustomAction and RowAction.
+		plainActRaw, err := json.Marshal(schema.CustomAction{
+			Name:  "confirm-order",
+			Label: "Xác nhận",
+			Icon:  schema.IconCheck,
+			Color: schema.ColorSuccess,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		plainActObj := decodeExactJSON(t, plainActRaw).(map[string]any)
+		for _, omitted := range []string{"link", "url", "new_tab"} {
+			if _, exists := plainActObj[omitted]; exists {
+				t.Fatalf("plain CustomAction must omit %s, got %s", omitted, plainActRaw)
+			}
+		}
+		schematest.Assert(t, "CustomAction", plainActRaw)
+		roundTripFixture[schema.CustomAction](t, "CustomAction", plainActRaw)
+
+		headerLinkRaw, err := json.Marshal(schema.CustomAction{
+			Name:  "view-category",
+			Label: "Xem danh mục",
+			Icon:  schema.IconTag,
+			Link:  true,
+			URL:   "/admin/categories/1/edit",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, exists := decodeExactJSON(t, headerLinkRaw).(map[string]any)["new_tab"]; exists {
+			t.Fatalf("header link CustomAction without NewTab must omit new_tab, got %s", headerLinkRaw)
+		}
+		schematest.Assert(t, "CustomAction", headerLinkRaw)
+		roundTripFixture[schema.CustomAction](t, "CustomAction", headerLinkRaw)
+
+		rowLinkRaw, err := json.Marshal(schema.RowAction{
+			Type: schema.RowActionCustom,
+			Custom: &schema.CustomAction{
+				Name:   "view-customer",
+				Label:  "Xem khách hàng",
+				Icon:   schema.IconUser,
+				Link:   true,
+				NewTab: true,
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, exists := decodeExactJSON(t, rowLinkRaw).(map[string]any)["url"]; exists {
+			t.Fatalf("row link RowAction without URL must omit url, got %s", rowLinkRaw)
+		}
+		schematest.Assert(t, "RowAction", rowLinkRaw)
+		roundTripFixture[schema.RowAction](t, "RowAction", rowLinkRaw)
+
+		// Row._action_urls omits when empty and round-trips with valid slug -> safe relative URLs.
+		maxURL := "/" + strings.Repeat("a", 2047)
+		rowNoActionURLsRaw, err := json.Marshal(schema.Row{
+			Key:    "1",
+			Can:    schema.RowCan{Update: true},
+			Values: map[string]schema.Scalar{"code": schema.String("10482")},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, exists := decodeExactJSON(t, rowNoActionURLsRaw).(map[string]any)["_action_urls"]; exists {
+			t.Fatalf("Row without ActionURLs must omit _action_urls, got %s", rowNoActionURLsRaw)
+		}
+		schematest.Assert(t, "Row", rowNoActionURLsRaw)
+		roundTripFixture[schema.Row](t, "Row", rowNoActionURLsRaw)
+
+		rowActionURLsRaw, err := json.Marshal(schema.Row{
+			Key: "1",
+			Can: schema.RowCan{
+				View:    true,
+				Update:  true,
+				Actions: map[string]bool{"view-customer": true},
+			},
+			ActionURLs: map[string]string{
+				"view-customer": "/admin/customers/1",
+				"root":          "/",
+				"long-link":     maxURL,
+			},
+			Values: map[string]schema.Scalar{"code": schema.String("10482")},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		schematest.Assert(t, "Row", rowActionURLsRaw)
+		roundTripFixture[schema.Row](t, "Row", rowActionURLsRaw)
+
+		// EmptyState omits action when nil and round-trips EmptyStateAction (60-char label, 2048-char URL).
+		plainEmptyRaw, err := json.Marshal(schema.EmptyState{Title: "Chưa có dữ liệu"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, exists := decodeExactJSON(t, plainEmptyRaw).(map[string]any)["action"]; exists {
+			t.Fatalf("EmptyState without Action must omit action, got %s", plainEmptyRaw)
+		}
+		schematest.Assert(t, "EmptyState", plainEmptyRaw)
+		roundTripFixture[schema.EmptyState](t, "EmptyState", plainEmptyRaw)
+
+		emptyWithActionRaw, err := json.Marshal(schema.EmptyState{
+			Title:       "Sản phẩm chưa có nhãn",
+			Description: "Gắn nhãn để lọc sản phẩm nhanh hơn.",
+			Action: &schema.EmptyStateAction{
+				Label: strings.Repeat("a", 60),
+				URL:   maxURL,
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		schematest.Assert(t, "EmptyState", emptyWithActionRaw)
+		roundTripFixture[schema.EmptyState](t, "EmptyState", emptyWithActionRaw)
+
+		// Required JSON Schema rejection cases for v1.10.
+		label61 := strings.Repeat("a", 61)
+		url2049 := "/" + strings.Repeat("a", 2048)
+
+		type rejectCase struct {
+			def  string
+			body []byte
+			why  string
+		}
+		v110Rejects := []rejectCase{
+			{"Brand", []byte(`{"name":"Shop","chrome_color":"#12345"}`), "chrome_color 5 hex digits"},
+			{"Brand", []byte(`{"name":"Shop","chrome_color":"blue"}`), "chrome_color named color"},
+			{"Brand", []byte(`{"name":"Shop","chrome_color":"#12345g"}`), "chrome_color invalid hex char"},
+			{"Brand", []byte(`{"name":"Shop","chrome_color":"#1234567"}`), "chrome_color 7 hex digits"},
+			{"CustomAction", []byte(`{"type":"custom","name":"go","label":"Đi","link":false}`), "CustomAction link false"},
+			{"CustomAction", []byte(`{"type":"custom","name":"go","label":"Đi","new_tab":false}`), "CustomAction new_tab false"},
+			{"CustomAction", []byte(`{"type":"custom","name":"go","label":"Đi","link":true,"new_tab":false}`), "CustomAction link true with new_tab false"},
+			{"CustomAction", []byte(`{"type":"custom","name":"go","label":"Đi","link":true,"fields":[{"type":"text","name":"note","label":"Ghi chú"}]}`), "CustomAction link with fields"},
+			{"CustomAction", []byte(`{"type":"custom","name":"go","label":"Đi","link":true,"confirm":{"kind":"confirm","title":"Xác nhận?"}}`), "CustomAction link with confirm"},
+			{"CustomAction", []byte(`{"type":"custom","name":"go","label":"Đi","url":"/admin/tags"}`), "CustomAction url without link"},
+			{"CustomAction", []byte(`{"type":"custom","name":"go","label":"Đi","new_tab":true}`), "CustomAction new_tab without link"},
+			{"Row", []byte(`{"_key":"1","_can":{"update":true,"delete":false},"_action_urls":{"Bad_Slug":"/admin/x"}}`), "Row _action_urls invalid Slug key"},
+			{"Row", []byte(`{"_key":"1","_can":{"update":true,"delete":false},"_action_urls":{"-bad":"/admin/x"}}`), "Row _action_urls leading hyphen key"},
+			{"EmptyStateAction", []byte(`{"url":"/admin/tags"}`), "EmptyStateAction missing label"},
+			{"EmptyStateAction", []byte(`{"label":"","url":"/admin/tags"}`), "EmptyStateAction empty label"},
+			{"EmptyStateAction", []byte(`{"label":"` + label61 + `","url":"/admin/tags"}`), "EmptyStateAction label 61 chars"},
+			{"EmptyStateAction", []byte(`{"label":"Xem danh sách nhãn"}`), "EmptyStateAction missing url"},
+			{"EmptyStateAction", []byte(`{"label":"Xem danh sách nhãn","url":"/admin/tags","new_tab":true}`), "EmptyStateAction unknown property"},
+		}
+		badURLs := []struct {
+			url string
+			why string
+		}{
+			{"javascript:alert(1)", "javascript scheme"},
+			{"//evil.example", "protocol-relative URL"},
+			{"/a\\b", "backslash in URL"},
+			{"/a b", "space in URL"},
+			{"http://x", "absolute http URL"},
+			{"", "empty URL"},
+			{"/a\tb", "tab in URL"},
+			{"/a\nb", "newline in URL"},
+			{"/a\x00b", "null control char in URL"},
+			{"/a\x7fb", "DEL control char in URL"},
+			{url2049, "URL > 2048 chars"},
+		}
+		for _, bu := range badURLs {
+			quoted, err := json.Marshal(bu.url)
+			if err != nil {
+				t.Fatal(err)
+			}
+			v110Rejects = append(v110Rejects,
+				rejectCase{
+					"CustomAction",
+					[]byte(`{"type":"custom","name":"go","label":"Đi","link":true,"url":` + string(quoted) + `}`),
+					"CustomAction url " + bu.why,
+				},
+				rejectCase{
+					"Row",
+					[]byte(`{"_key":"1","_can":{"update":true,"delete":false},"_action_urls":{"view-customer":` + string(quoted) + `}}`),
+					"Row _action_urls " + bu.why,
+				},
+				rejectCase{
+					"EmptyStateAction",
+					[]byte(`{"label":"Xem","url":` + string(quoted) + `}`),
+					"EmptyStateAction url " + bu.why,
+				},
+			)
+		}
+		for _, tc := range v110Rejects {
 			if err := schematest.Check(tc.def, tc.body); err == nil {
 				t.Fatalf("expected JSON Schema $defs/%s to reject %s", tc.def, tc.why)
 			}

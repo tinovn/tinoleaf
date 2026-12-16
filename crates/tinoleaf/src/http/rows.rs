@@ -277,6 +277,7 @@ pub(crate) async fn project<R: Resource>(
                 can,
                 media,
                 urls,
+                action_urls: BTreeMap::new(),
                 values,
             }
         })

@@ -5,7 +5,8 @@
     "path": "/admin",
     "brand": {
       "name": "Đủ loại",
-      "logo_url": "/images/logo.svg"
+      "logo_url": "/images/logo.svg",
+      "chrome_color": "#134e4a"
     },
     "locale": "en",
     "timezone": "UTC"
@@ -157,6 +158,14 @@
           "cancel_label": "Cancel",
           "min_reason": 10
         }
+      },
+      {
+        "type": "custom",
+        "name": "open-owner",
+        "label": "Open owner",
+        "icon": "user",
+        "link": true,
+        "new_tab": true
       }
     ],
     "bulk_actions": [
@@ -208,7 +217,11 @@
     },
     "per_page": 50,
     "empty_state": {
-      "title": "No items"
+      "title": "No items",
+      "action": {
+        "label": "View categories",
+        "url": "/admin/categories"
+      }
     },
     "soft_deletes": true,
     "csv_export": {
@@ -724,6 +737,14 @@
           "mono": true
         }
       ]
+    },
+    {
+      "type": "custom",
+      "name": "view-owner",
+      "label": "View owner",
+      "icon": "user",
+      "link": true,
+      "url": "/admin/owners/1"
     }
   ],
   "widgets": [

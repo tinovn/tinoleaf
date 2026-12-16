@@ -101,6 +101,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 name: id.to_owned(),
                 logo_url: None,
                 color: None,
+                chrome_color: None,
             },
             locale: Locale::Vi,
             timezone: "Asia/Ho_Chi_Minh".to_owned(),

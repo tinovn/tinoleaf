@@ -445,10 +445,17 @@ type Sort struct {
 	Direction SortDirection `json:"direction"`
 }
 
+// EmptyStateAction describes the primary link button shown on a table's empty state.
+type EmptyStateAction struct {
+	Label string `json:"label"`
+	URL   string `json:"url"`
+}
+
 // EmptyState customizes the message shown when a table has no rows.
 type EmptyState struct {
-	Title       string `json:"title"`
-	Description string `json:"description,omitempty"`
+	Title       string            `json:"title"`
+	Description string            `json:"description,omitempty"`
+	Action      *EmptyStateAction `json:"action,omitempty"`
 }
 
 // Table describes a resource list table's columns, filters, actions, sorting, and paging.

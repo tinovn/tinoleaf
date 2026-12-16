@@ -9,6 +9,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -394,10 +395,17 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 	if !reflect.DeepEqual(gotTableMap["columns"], wantBuiltColumns) {
 		t.Fatalf("compiled table.columns mismatch\nwant: %#v\ngot:  %#v\njson: %s", wantBuiltColumns, gotTableMap["columns"], tableRaw)
 	}
-	for _, key := range []string{"filters", "default_sort", "per_page", "empty_state", "reorderable"} {
+	for _, key := range []string{"filters", "default_sort", "per_page", "reorderable"} {
 		if !reflect.DeepEqual(gotTableMap[key], wantTable[key]) {
 			t.Fatalf("compiled table.%s mismatch\nwant: %#v\ngot:  %#v\njson: %s", key, wantTable[key], gotTableMap[key], tableRaw)
 		}
+	}
+	// page.all-kinds.json also carries v1.10 empty_state.action whose builder is added later;
+	// compare empty_state without action here.
+	wantEmptyState := maps.Clone(wantTable["empty_state"].(map[string]any))
+	delete(wantEmptyState, "action")
+	if !reflect.DeepEqual(gotTableMap["empty_state"], wantEmptyState) {
+		t.Fatalf("compiled table.empty_state mismatch\nwant: %#v\ngot:  %#v\njson: %s", wantEmptyState, gotTableMap["empty_state"], tableRaw)
 	}
 	// page.all-kinds.json also carries v1.2 actions (`view`, `custom`, `header_actions`) and v1.2
 	// multi-value fields whose builders are added in later tasks; check the v1.0 subset here.

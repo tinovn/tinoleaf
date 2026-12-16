@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::common::{Color, Icon};
+use super::common::{Color, Icon, is_false};
 use super::form::Field;
 
 /// Confirmation style shown before running a custom action.
@@ -39,6 +39,12 @@ struct CustomActionWire {
     confirm: Option<ActionConfirm>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     fields: Vec<Field>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    link: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    url: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    new_tab: bool,
 }
 
 #[derive(Serialize)]
@@ -55,6 +61,12 @@ enum CustomActionRef<'a> {
         confirm: Option<&'a ActionConfirm>,
         #[serde(skip_serializing_if = "<[_]>::is_empty")]
         fields: &'a [Field],
+        #[serde(skip_serializing_if = "is_false")]
+        link: bool,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        url: Option<&'a str>,
+        #[serde(skip_serializing_if = "is_false")]
+        new_tab: bool,
     },
 }
 
@@ -67,6 +79,12 @@ pub struct CustomAction {
     pub color: Option<Color>,
     pub confirm: Option<ActionConfirm>,
     pub fields: Vec<Field>,
+    /// True when the action is a plain `<a href>` link rather than a `POST _action` call.
+    pub link: bool,
+    /// Safe relative URL computed for the current record; present only in `Page.actions`.
+    pub url: Option<String>,
+    /// True when a link action opens in a new browser tab.
+    pub new_tab: bool,
 }
 
 impl From<CustomActionWire> for CustomAction {
@@ -78,6 +96,9 @@ impl From<CustomActionWire> for CustomAction {
             color: wire.color,
             confirm: wire.confirm,
             fields: wire.fields,
+            link: wire.link,
+            url: wire.url,
+            new_tab: wire.new_tab,
         }
     }
 }
@@ -91,6 +112,9 @@ impl Serialize for CustomAction {
             color: self.color,
             confirm: self.confirm.as_ref(),
             fields: &self.fields,
+            link: self.link,
+            url: self.url.as_deref(),
+            new_tab: self.new_tab,
         }
         .serialize(serializer)
     }
@@ -108,6 +132,8 @@ impl<'de> Deserialize<'de> for CustomAction {
     }
 }
 
+// Keeping `CustomAction` unboxed preserves the public v0.2 `RowAction::Custom(CustomAction)` variant signature.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq)]
 pub enum RowAction {
     View,
@@ -150,7 +176,7 @@ impl<'de> Deserialize<'de> for RowAction {
             Delete,
             Restore,
             ForceDelete,
-            Custom(CustomActionWire),
+            Custom(Box<CustomActionWire>),
         }
         match Wire::deserialize(deserializer)? {
             Wire::View => Ok(Self::View),
@@ -158,11 +184,13 @@ impl<'de> Deserialize<'de> for RowAction {
             Wire::Delete => Ok(Self::Delete),
             Wire::Restore => Ok(Self::Restore),
             Wire::ForceDelete => Ok(Self::ForceDelete),
-            Wire::Custom(wire) => Ok(Self::Custom(wire.into())),
+            Wire::Custom(wire) => Ok(Self::Custom((*wire).into())),
         }
     }
 }
 
+// Keeping `CustomAction` unboxed preserves the public v0.2 `BulkAction::Custom(CustomAction)` variant signature.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq)]
 pub enum BulkAction {
     BulkDelete,
@@ -200,13 +228,13 @@ impl<'de> Deserialize<'de> for BulkAction {
             BulkDelete,
             BulkRestore,
             BulkForceDelete,
-            Custom(CustomActionWire),
+            Custom(Box<CustomActionWire>),
         }
         match Wire::deserialize(deserializer)? {
             Wire::BulkDelete => Ok(Self::BulkDelete),
             Wire::BulkRestore => Ok(Self::BulkRestore),
             Wire::BulkForceDelete => Ok(Self::BulkForceDelete),
-            Wire::Custom(wire) => Ok(Self::Custom(wire.into())),
+            Wire::Custom(wire) => Ok(Self::Custom((*wire).into())),
         }
     }
 }

@@ -1,0 +1,43 @@
+{
+  "current_page": 1,
+  "data": [
+    {
+      "_key": "1",
+      "_can": {
+        "view": true,
+        "update": true,
+        "delete": false,
+        "actions": {
+          "view-customer": true
+        }
+      },
+      "_action_urls": {
+        "view-customer": "/admin/customers/1"
+      },
+      "code": "10482",
+      "customer.name": "Lan Nguyễn",
+      "status": "new",
+      "total": 450000
+    },
+    {
+      "_key": "2",
+      "_can": {
+        "view": true,
+        "update": false,
+        "delete": false,
+        "actions": {
+          "view-customer": false
+        }
+      },
+      "code": "10481",
+      "customer.name": null,
+      "status": "done",
+      "total": 180000
+    }
+  ],
+  "from": 1,
+  "last_page": 1,
+  "per_page": 25,
+  "to": 2,
+  "total": 2
+}

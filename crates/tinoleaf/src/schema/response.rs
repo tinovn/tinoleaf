@@ -22,7 +22,7 @@ pub struct RowCan {
     pub actions: BTreeMap<String, bool>,
 }
 
-/// One record of a list: `_key`, `_can`, optional `media` URLs, optional `_urls` links, and the declared columns only.
+/// One record of a list: `_key`, `_can`, optional `media` URLs, optional `_urls` links, optional `_action_urls` for row link actions, and the declared columns only.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Row {
     #[serde(rename = "_key")]
@@ -35,6 +35,9 @@ pub struct Row {
     /// Same-origin relative URLs for `TextColumn` cells with `link` (column name → safe relative URL).
     #[serde(rename = "_urls", default, skip_serializing_if = "BTreeMap::is_empty")]
     pub urls: BTreeMap<String, String>,
+    /// Same-origin relative URLs for row link actions the current user may follow (action slug → safe relative URL).
+    #[serde(rename = "_action_urls", default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub action_urls: BTreeMap<String, String>,
     /// Column name → string, number, boolean, or null when the stored value is null.
     #[serde(flatten)]
     pub values: Map<String, Value>,

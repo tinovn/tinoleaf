@@ -919,7 +919,13 @@ fn every_kind_equals_the_all_kinds_fixture() {
     assert_eq!(got_table["filters"], expected["table"]["filters"]);
     assert_eq!(got_table["default_sort"], expected["table"]["default_sort"]);
     assert_eq!(got_table["per_page"], expected["table"]["per_page"]);
-    assert_eq!(got_table["empty_state"], expected["table"]["empty_state"]);
+    // page.all-kinds.json also carries v1.10 empty_state.action (builder added later);
+    // compare empty_state without action here.
+    let mut expected_empty_state = expected["table"]["empty_state"].clone();
+    if let Some(obj) = expected_empty_state.as_object_mut() {
+        obj.remove("action");
+    }
+    assert_eq!(got_table["empty_state"], expected_empty_state);
     assert_eq!(got_table["reorderable"], expected["table"]["reorderable"]);
     // page.all-kinds.json also carries v1.2 actions (`view`, `custom`, `header_actions`) whose builders
     // live in other tasks; check the v1.0 action subset here.

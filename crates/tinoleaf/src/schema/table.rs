@@ -150,11 +150,20 @@ pub struct Sort {
     pub direction: SortDirection,
 }
 
+/// Primary link button shown below the empty-state description when a table is genuinely empty.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EmptyStateAction {
+    pub label: String,
+    pub url: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EmptyState {
     pub title: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<EmptyStateAction>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

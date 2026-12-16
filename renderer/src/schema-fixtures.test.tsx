@@ -457,9 +457,131 @@ describe("schema/v1 fixtures", () => {
     }
   });
 
+  it("rejects invalid v1.10 chrome_color, link CustomAction, Row._action_urls, and EmptyStateAction shapes", () => {
+    const hex = (digits: string) => `${String.fromCharCode(35)}${digits}`;
+    const validateBrand = ajv.getSchema("tinoleaf#/$defs/Brand")!;
+    expect(validateBrand({ name: "Bếp & Kho", color: hex("0f766e"), chrome_color: hex("134e4a") })).toBe(true);
+    for (const badColor of [hex("12345"), "blue", hex("12345g"), hex("1234567")]) {
+      expect(
+        validateBrand({ name: "Shop", chrome_color: badColor }),
+        `Brand.chrome_color should reject ${badColor}`,
+      ).toBe(false);
+    }
+
+    const validateAction = ajv.getSchema("tinoleaf#/$defs/CustomAction")!;
+    expect(
+      validateAction({
+        type: "custom",
+        name: "view-category",
+        label: "Xem danh mục",
+        link: true,
+        url: "/admin/categories/1/edit",
+      }),
+    ).toBe(true);
+    expect(
+      validateAction({
+        type: "custom",
+        name: "view-customer",
+        label: "Xem khách hàng",
+        link: true,
+        new_tab: true,
+      }),
+    ).toBe(true);
+    expect(validateAction({ type: "custom", name: "go", label: "Đi", link: false })).toBe(false);
+    expect(validateAction({ type: "custom", name: "go", label: "Đi", new_tab: false })).toBe(false);
+    expect(validateAction({ type: "custom", name: "go", label: "Đi", link: true, new_tab: false })).toBe(false);
+    expect(
+      validateAction({
+        type: "custom",
+        name: "go",
+        label: "Đi",
+        link: true,
+        fields: [{ type: "text", name: "note", label: "Ghi chú" }],
+      }),
+    ).toBe(false);
+    expect(
+      validateAction({
+        type: "custom",
+        name: "go",
+        label: "Đi",
+        link: true,
+        confirm: { kind: "confirm", title: "Xác nhận?" },
+      }),
+    ).toBe(false);
+    expect(validateAction({ type: "custom", name: "go", label: "Đi", url: "/admin/tags" })).toBe(false);
+    expect(validateAction({ type: "custom", name: "go", label: "Đi", new_tab: true })).toBe(false);
+
+    const validateRow = ajv.getSchema("tinoleaf#/$defs/Row")!;
+    const maxUrl = `/${"a".repeat(2047)}`;
+    expect(
+      validateRow({
+        _key: "1",
+        _can: { update: true, delete: false, actions: { "view-customer": true } },
+        _action_urls: { "view-customer": "/admin/customers/1", root: "/", "long-link": maxUrl },
+      }),
+    ).toBe(true);
+    expect(
+      validateRow({
+        _key: "1",
+        _can: { update: true, delete: false },
+        _action_urls: { Bad_Slug: "/admin/x" },
+      }),
+    ).toBe(false);
+    expect(
+      validateRow({
+        _key: "1",
+        _can: { update: true, delete: false },
+        _action_urls: { "-bad": "/admin/x" },
+      }),
+    ).toBe(false);
+
+    const validateEmptyAction = ajv.getSchema("tinoleaf#/$defs/EmptyStateAction")!;
+    expect(validateEmptyAction({ label: "a".repeat(60), url: maxUrl })).toBe(true);
+    expect(validateEmptyAction({ url: "/admin/tags" })).toBe(false);
+    expect(validateEmptyAction({ label: "", url: "/admin/tags" })).toBe(false);
+    expect(validateEmptyAction({ label: "a".repeat(61), url: "/admin/tags" })).toBe(false);
+    expect(validateEmptyAction({ label: "Xem danh sách nhãn" })).toBe(false);
+    expect(validateEmptyAction({ label: "Xem danh sách nhãn", url: "/admin/tags", new_tab: true })).toBe(false);
+
+    for (const badUrl of [
+      "javascript:alert(1)",
+      "//evil.example",
+      "/a\\b",
+      "/a b",
+      "http://x",
+      "",
+      "/a\tb",
+      "/a\nb",
+      "/a\u0000b",
+      "/a\u007fb",
+      `/${"a".repeat(2048)}`,
+    ]) {
+      expect(
+        validateAction({ type: "custom", name: "go", label: "Đi", link: true, url: badUrl }),
+        `CustomAction.url should reject ${JSON.stringify(badUrl)}`,
+      ).toBe(false);
+      expect(
+        validateRow({
+          _key: "1",
+          _can: { update: true, delete: false },
+          _action_urls: { "view-customer": badUrl },
+        }),
+        `Row._action_urls should reject ${JSON.stringify(badUrl)}`,
+      ).toBe(false);
+      expect(
+        validateEmptyAction({ label: "Xem", url: badUrl }),
+        `EmptyStateAction.url should reject ${JSON.stringify(badUrl)}`,
+      ).toBe(false);
+    }
+  });
+
   it("boot.shop parses as Boot", () => {
     const boot = fixtures.find(([n]) => n === "boot.shop.json")![1];
     expect(parseBoot(JSON.stringify(boot)).panel.path).toBe("/admin");
+    const warehouseBoot = fixtures.find(([n]) => n === "boot.shop-warehouse-chrome.json")![1];
+    expect(parseBoot(JSON.stringify(warehouseBoot)).panel.brand.chrome_color).toBe(
+      `${String.fromCharCode(35)}134e4a`,
+    );
     expect(() => parseBoot(JSON.stringify({ ...(boot as object), schema: 2 }))).toThrow(/schema 2/);
     expect(() => parseBoot(undefined)).toThrow();
   });
@@ -468,8 +590,10 @@ describe("schema/v1 fixtures", () => {
 describe("Page fixtures render", () => {
   const pages = fixtures.filter(([name]) => name.startsWith("page."));
   const rows = fixtures.find(([n]) => n === "rows.shop-products.json")![1];
+  const emptyRows = fixtures.find(([n]) => n === "rows.empty.json")![1];
   const orderRows = fixtures.find(([n]) => n === "rows.shop-orders.json")![1];
   const orderLinkRows = fixtures.find(([n]) => n === "rows.shop-orders-links.json")![1];
+  const orderActionUrlRows = fixtures.find(([n]) => n === "rows.shop-orders-action-urls.json")![1];
   const productRecord = fixtures.find(([n]) => n === "record.shop-product.json")![1];
   const productJsonRecord = fixtures.find(([n]) => n === "record.shop-product-json.json")![1];
   const productOptionGroupsRecord = fixtures.find(([n]) => n === "record.shop-product-option-groups.json")![1];
@@ -489,16 +613,21 @@ describe("Page fixtures render", () => {
       fetch: async (input) => {
         const url = String(input);
         let body: unknown = page;
-        if (url.includes("/_rows/")) {
+        if (url.includes("/_relations/") && url.includes("/_rows")) {
+          body = name === "page.shop-products-view-tags-empty-action.json" ? emptyRows : rows;
+        } else if (url.includes("/_rows/")) {
           body =
-            name === "page.shop-orders-link-column.json"
-              ? orderLinkRows
-              : name === "page.shop-orders-filter-defaults.json"
-                ? orderRows
-                : rows;
+            name === "page.shop-orders-row-link-action.json"
+              ? orderActionUrlRows
+              : name === "page.shop-orders-link-column.json"
+                ? orderLinkRows
+                : name === "page.shop-orders-filter-defaults.json"
+                  ? orderRows
+                  : rows;
         } else if (url.includes("/_infolist/")) {
           body =
-            name === "page.shop-product-view-download.json"
+            name === "page.shop-product-view-download.json" ||
+            name === "page.shop-products-view-tags-empty-action.json"
               ? infolistDownloadRecord
               : name === "page.shop-product-view-json.json"
                 ? infolistJsonRecord
