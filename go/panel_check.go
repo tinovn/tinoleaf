@@ -169,6 +169,9 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 		if err := checkFilterDefaults(m.slug, m.table.filters); err != nil {
 			return nil, fail("%v", err)
 		}
+		if err := checkTableReorder(m.slug, m.table, m.model.Type, m.userType); err != nil {
+			return nil, fail("%v", err)
+		}
 		var relations []*compiledRelation
 		for _, c := range m.table.columns {
 			if c.searchable && !plainIdentifier(c.source.Name) {
@@ -470,6 +473,9 @@ func checkRelationManagers(m *resourceMeta, slugModels map[string]reflect.Type, 
 			return err
 		}
 		if err := checkFilterDefaults(whereRel, rel.table.filters); err != nil {
+			return err
+		}
+		if err := checkTableReorder(whereRel, rel.table, rel.childModel, m.userType); err != nil {
 			return err
 		}
 		for _, c := range rel.table.columns {
@@ -832,6 +838,22 @@ func checkFilterDefaults(where string, filters []compiledFilter) error {
 		if f.hasDefault && len(f.choices) > 0 && !slices.Contains(f.choices, f.defaultVal) {
 			return fmt.Errorf("`%s` table: filter `%s` Default(%q) is not among its static options; pick one of the declared options.", where, f.name, f.defaultVal)
 		}
+	}
+	return nil
+}
+
+func checkTableReorder(where string, tbl *compiledTable, modelType, userType reflect.Type) error {
+	if tbl.beforeReorder == nil {
+		return nil
+	}
+	if tbl.reorder == nil {
+		return fmt.Errorf("`%s` table: BeforeReorder requires Reorderable(&m.Position) to be set on the same table.", where)
+	}
+	if tbl.beforeReorder.modelType != modelType {
+		return fmt.Errorf("`%s` table: BeforeReorder model type `%s` does not match table model `%s`.", where, tbl.beforeReorder.modelType, modelType)
+	}
+	if tbl.beforeReorder.userType != userType {
+		return fmt.Errorf("`%s` table: BeforeReorder user type `%s` does not match panel user `%s`.", where, tbl.beforeReorder.userType, userType)
 	}
 	return nil
 }

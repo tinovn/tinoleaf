@@ -38,7 +38,7 @@ type relationOp struct {
 // needs is the kind of relation the operation needs; rows are read from either.
 func (op relationOp) needs() schema.RelationKind {
 	switch op.name {
-	case "create", "update", "delete":
+	case "create", "update", "delete", "reorder":
 		return schema.RelationKindHasMany
 	case "attach-options", "attach", "detach":
 		return schema.RelationKindBelongsToMany
@@ -157,6 +157,8 @@ func (c *compiledResource[M, U]) relationChild(r *web.Request, p *Panel[U], user
 			return web.Fail(err)
 		}
 		return web.NoContent()
+	case "reorder":
+		return c.reorderChild(r, p, user, rel, ofParent)
 	}
 	return web.Fail(errNotFound)
 }
@@ -455,7 +457,11 @@ func (p *Panel[U]) relationSchemas(ctx context.Context, user *U, m *resourceMeta
 			}
 			can.Create = creates
 		}
-		out = append(out, rel.schema(can))
+		rm := rel.schema(can)
+		if !writes {
+			rm.Table.Reorderable = false
+		}
+		out = append(out, rm)
 	}
 	return out, nil
 }

@@ -83,6 +83,8 @@ type compiledTable struct {
 	headerActions     []*compiledAction
 	sort              *column // default sort column, nil: newest key first
 	sortDesc          bool
+	reorder           *column           // integer position column when Reorderable is set
+	beforeReorder     *beforeReorderDef // optional hook before saving new order
 	csvExport         *compiledCSVExport
 	csvImport         *compiledCSVImport
 }
@@ -264,6 +266,15 @@ func compileTable(t *Table, r resolver) (*compiledTable, error) {
 		}
 		out.schema.DefaultSort = &schema.Sort{Column: sort.Name, Direction: direction}
 	}
+	if t.reorderField.valid() {
+		col, err := r.field(t.reorderField)
+		if err != nil {
+			return nil, err
+		}
+		out.reorder = &col
+		out.schema.Reorderable = true
+	}
+	out.beforeReorder = t.beforeReorder
 	if t.csvExport != nil {
 		ce, err := compileCSVExport(t.csvExport, r)
 		if err != nil {

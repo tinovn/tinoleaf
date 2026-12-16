@@ -284,6 +284,12 @@ func (p *Panel[U]) destroyIn(r *web.Request) *web.Response {
 	})
 }
 
+func (p *Panel[U]) reorderIn(r *web.Request) *web.Response {
+	return p.withResource(r, func(res resourceRuntime[U], user *U) *web.Response {
+		return res.reorder(r, p, user)
+	})
+}
+
 // actionOn answers POST {path}/_action/{resource}/{action}: bulk_delete, the four trash actions, or a
 // custom action.
 func (p *Panel[U]) actionOn(r *web.Request) *web.Response {

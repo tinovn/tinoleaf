@@ -1,6 +1,17 @@
 package tinoleaf
 
-import "github.com/tinovn/tinoleaf/go/schema"
+import (
+	"context"
+	"reflect"
+
+	"github.com/tinovn/tinoleaf/go/schema"
+)
+
+type beforeReorderDef struct {
+	modelType reflect.Type
+	userType  reflect.Type
+	fn        any // func(ctx context.Context, user *U, records []*M) error
+}
 
 type tableRowActionEntry struct {
 	builtin schema.RowActionType
@@ -22,6 +33,8 @@ type Table struct {
 	headerActions []HeaderActionDef
 	sortField     fieldRef
 	sortDesc      bool
+	reorderField  fieldRef
+	beforeReorder *beforeReorderDef
 	perPage       int
 	emptyState    *schema.EmptyState
 	csvExport     CSVExportDef
@@ -113,6 +126,28 @@ func (t *Table) BulkAction(a BulkActionDef) *Table {
 func (t *Table) DefaultSort(field any, direction SortDirection) *Table {
 	t.sortField = refOf(field)
 	t.sortDesc = direction == Desc
+	return t
+}
+
+// Reorderable enables drag-and-drop and keyboard row reordering, storing positions 1..n in the integer
+// column field (such as &c.Position). When no sort query is active, _rows sorts by field ascending then key.
+func (t *Table) Reorderable[T IntegerValue](field *T) *Table {
+	t.reorderField = refOf(field)
+	return t
+}
+
+// BeforeReorder registers a hook called inside the _reorder transaction with records in their requested
+// new order, before positions are written. Return a *web.InputError or validation.Errors to reject with 422.
+func (t *Table) BeforeReorder[M any, U any](fn func(ctx context.Context, user *U, records []*M) error) *Table {
+	if fn == nil {
+		t.beforeReorder = nil
+		return t
+	}
+	t.beforeReorder = &beforeReorderDef{
+		modelType: reflect.TypeFor[M](),
+		userType:  reflect.TypeFor[U](),
+		fn:        fn,
+	}
 	return t
 }
 
