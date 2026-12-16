@@ -270,8 +270,15 @@ func TestSeedersPopulateV17ProductAndOrderFields(t *testing.T) {
 	if !cake.OnSale || cake.SalePrice == nil || *cake.SalePrice != 370_000 {
 		t.Fatalf("seeded BK-0142 promo = on_sale:%v sale_price:%v, want true/370000", cake.OnSale, cake.SalePrice)
 	}
-	if cake.Specs == nil || !strings.Contains(string(cake.Specs.V), `"duong_kinh_cm":20`) {
-		t.Fatalf("seeded BK-0142 specs = %v", cake.Specs)
+	if cake.Specs == nil {
+		t.Fatalf("seeded BK-0142 specs is nil")
+	}
+	var specs map[string]any
+	if err := json.Unmarshal(cake.Specs.V, &specs); err != nil {
+		t.Fatalf("unmarshal seeded BK-0142 specs (%s): %v", string(cake.Specs.V), err)
+	}
+	if specs["duong_kinh_cm"] != float64(20) {
+		t.Fatalf("seeded BK-0142 specs = %#v, want duong_kinh_cm=20", specs)
 	}
 
 	newest, err := model.Query[models.Order]().WhereEq("code", "10482").First(c.Context())
