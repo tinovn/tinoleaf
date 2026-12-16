@@ -45,7 +45,7 @@ Panel::make("admin")
 ```
 
 > [!WARNING]
-> Ở bản `0.1.0`, mỗi model chỉ được gắn **tối đa một resource trong cùng panel** vì tiêu đề quan hệ và danh sách `_options` tìm resource đích theo `TypeId` của model. Nếu resource có cột hoặc trường `.relationship(Category::name)`, bạn phải đăng ký cả `CategoryResource` vào panel, nếu không `Panel::check` sẽ dừng ứng dụng lúc khởi động.
+> Trong phạm vi một panel, mỗi model chỉ được gắn **tối đa một resource** vì tiêu đề quan hệ và danh sách `_options` tìm resource đích theo `TypeId` của model (các panel khác nhau trong cùng ứng dụng vẫn có thể đăng ký resource riêng cho cùng model). Nếu resource có cột hoặc trường `.relationship(Category::name)`, bạn phải đăng ký cả `CategoryResource` vào panel, nếu không `Panel::check` sẽ dừng ứng dụng lúc khởi động.
 
 :::cards
 - resources/authorization | Phân quyền resource | Mở các hàm quyền đang trả `false` trong `src/policies/`.

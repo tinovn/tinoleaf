@@ -52,7 +52,7 @@ tinoleaf.NewTextColumn(&p.Name).Label("Product")
 
 ### `Searchable` {#searchable}
 
-Includes the column in `?q=` table search (`tinoleaf_fold` on SQLite when `go/sqlitefold` is imported). Not permitted on `.Relationship(..)` columns in `0.1.0`.
+Includes the column in `?q=` table search (accent-insensitive Vietnamese folding on SQLite via `go/sqlitefold`, PostgreSQL, and MySQL / MariaDB). Not permitted on `.Relationship(..)` columns.
 
 ```go check="NewTextColumn,Searchable"
 tinoleaf.NewTextColumn(&p.Name).Searchable()
@@ -60,7 +60,7 @@ tinoleaf.NewTextColumn(&p.Name).Searchable()
 
 ### `Sortable` {#sortable}
 
-Whitelists the column for `?sort=<col>&dir=asc|desc` with primary-key tie-breaking. Not permitted on `.Relationship(..)` columns in `0.1.0`.
+Whitelists the column for `?sort=<col>&dir=asc|desc` with primary-key tie-breaking. Not permitted on `.Relationship(..)` columns.
 
 ```go check="NewTextColumn,Sortable"
 tinoleaf.NewTextColumn(&p.Name).Sortable()

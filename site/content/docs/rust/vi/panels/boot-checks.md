@@ -18,24 +18,27 @@ fn admin_panel_configuration_is_valid() {
 }
 ```
 
-| Hạng mục kiểm tra | Điều kiện bắt buộc ở `0.1.0` |
+| Hạng mục kiểm tra | Điều kiện bắt buộc ở `0.2.0` |
 | --- | --- |
 | Quyền `access` của panel | Bắt buộc gọi `.access(..)` (để trống sẽ dừng khởi động, không bao giờ mở mặc định) |
-| `path` và `asset_prefix` | `path` phải có dạng `/admin` (chữ thường ASCII, số, `-`, `_`); `asset_prefix` (nếu đặt) bắt đầu bằng `/`, không kết thúc bằng `/` và không chứa `//`, `\`, `?`, `#`, `"` hoặc khoảng trắng |
-| Duy nhất slug và model | Mỗi `Resource::SLUG` dài 1–64 ký tự (`a-z`, `0-9`, `-`) và không trùng; mỗi kiểu `Model` chỉ gắn với tối đa một resource trong panel |
-| Resource đích của quan hệ | Mọi `.relationship(..)` trên cột bảng, bộ lọc, ô `Select` hoặc cột `TableWidget` đều phải trỏ tới model đã đăng ký `Resource` trong cùng panel |
-| Sắp xếp / tìm trên quan hệ | Cột quan hệ không được gắn `.sortable()` hoặc `.searchable()` ở `0.1.0` |
-| Giới hạn bảng và form | `Table::per_page` chỉ nhận `10`, `25`, `50` hoặc `100`; `Form::columns` chỉ nhận `1` hoặc `2`; cột `searchable` phải có tên định danh SQL thuần |
-| Widget bảng điều khiển | Id của widget phải đúng dạng slug và duy nhất; `TableWidget` giới hạn `1..=100` dòng và resource của nó phải nằm trong panel |
+| `id`, `path`, `brand_color` và `asset_prefix` | `id` đúng dạng slug; `path` có dạng `/admin` (chữ thường ASCII, số, `-`, `_`) và không nằm ở `/vendor` hoặc `/vendor/...`; `brand_color` (nếu đặt) là `#rrggbb`; `asset_prefix` (nếu đặt) bắt đầu bằng `/`, không kết thúc bằng `/` và không chứa `//`, `\`, `?`, `#`, `"` hoặc khoảng trắng |
+| Hồ sơ, thông báo, khu nhân viên và tài khoản demo | `password_min_length` trong `8..=128`; `two_factor(issuer)` dài 1–60 ký tự và không có `:`; `notifications_poll_seconds` trong `30..=300` kèm `database_notifications()`; `environment_label` dài 1–40 ký tự; tối đa 5 tài khoản demo đủ nhãn, email và mật khẩu |
+| Duy nhất slug và model | Mỗi `Resource::SLUG` dài 1–64 ký tự (`a-z`, `0-9`, `-`) và không trùng (slug `profile` được giữ riêng khi bật `Panel::profile`); mỗi kiểu `Model` chỉ gắn với tối đa một resource trong cùng panel |
+| Resource đích của quan hệ | Mọi `.relationship(..)` trên cột bảng, bộ lọc, trường form, mục infolist, trường hộp thoại action, quản lý quan hệ hoặc cột `TableWidget` đều phải trỏ tới model đã đăng ký `Resource` trong cùng panel |
+| Sắp xếp / tìm trên quan hệ | Cột quan hệ không được gắn `.sortable()` hoặc `.searchable()` |
+| Giới hạn bảng, form và infolist | `Table::per_page` nhận `10`, `25`, `50` hoặc `100`; `columns` của `Form`, `Section` và `Fieldset` nhận `1..=4` (không trộn section/field cấp trên với `tabs`); `Infolist` nhận `1..=3` cột và `ViewAction` đòi infolist không rỗng; cột `searchable` phải có tên định danh SQL thuần |
+| Action, xoá mềm, quan hệ, CSV và tải tệp | Action tuỳ chỉnh bắt buộc có `can_run`, handler và tên slug không trùng tên hệ thống; action thùng rác đòi `soft_delete_column()`; `FileUpload` chặn MIME chạy script và thư mục sai chuẩn, `ImageColumn`/`ImageEntry` đòi trường `FileUpload` tương ứng trên form và cấm `FileUpload` trong quản lý quan hệ hay hộp thoại action; cấm `MultiSelect::belongs_to_many` trong hộp thoại action; form `has_many` không được chứa cột khoá ngoại cha; cột nhập CSV phải là trường không nhạy cảm của form tạo |
+| Widget bảng điều khiển | Id của widget phải đúng dạng slug và duy nhất; `TableWidget` giới hạn `1..=100` dòng và resource của nó phải nằm trong panel; dải thời gian và cấu hình `ChartWidget` phải hợp lệ |
 | Tìm kiếm toàn panel (`⌘K`) | Mọi cột trong `globally_searchable_columns()` phải là định danh SQL thuần, không trùng lặp và không thuộc nhóm trường nhạy cảm (`password`, `remember_token`, `two_factor_secret`, `recovery_codes`, …); `global_search_placeholder` (nếu đặt) không được rỗng |
 
 ## Kiểm tra mức ứng dụng trong `ServiceProvider::boot` {#kiem-tra-provider}
 
-- **Mỗi kiểu người dùng một panel:** đăng ký hai panel dùng chung kiểu `U` sẽ dừng khởi động (`0.1.0` lưu panel trong container theo `TypeId` của `U`).
+- **Nhiều panel cạnh nhau:** nhiều panel có thể dùng chung một kiểu người dùng `U` (ví dụ `/admin` và `/warehouse`), mỗi panel có `id`, `path` và `access(..)` riêng. Khởi động sẽ dừng nếu hai panel trùng `id`, trùng `path` hoặc lồng nhau (như `/admin` và `/admin/stock`).
 - **Kiểm tra cache store:** nếu cache mặc định là `StoreConfig::Discard`, ứng dụng dừng ngay để bộ đếm đăng nhập không bao giờ bị vô hiệu hoá ngầm; nếu là `StoreConfig::Memory`, hệ thống ghi cảnh báo nhắc dùng `database` hoặc `redis` khi chạy nhiều tiến trình.
-- **Cảnh báo driver CSDL:** nếu CSDL không phải SQLite, ứng dụng ghi cảnh báo lúc khởi động rằng tìm tiếng Việt không dấu chỉ hoạt động trên SQLite ở bản `0.1.0`.
 
 :::cards
 - panels | Panel | Xem lại toàn bộ phương thức cấu hình `Panel`.
+- panels/multiple-panels | Nhiều panel | Đặt nhiều panel cạnh nhau dùng chung kiểu người dùng.
+- guides/databases-and-search | Cơ sở dữ liệu và tìm kiếm | Tìm kiếm tiếng Việt không dấu chạy trên SQLite, PostgreSQL và MySQL mà không ghi cảnh báo khởi động.
 - production | Triển khai production | Cấu hình cache dùng chung và reverse proxy trên máy chủ chạy thật.
 :::

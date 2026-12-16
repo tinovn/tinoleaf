@@ -2,26 +2,26 @@
 title: Dự án
 navTitle: Tổng quan
 sectionTitle: Dự án
-description: Cấu trúc kho mã nguồn mở, trạng thái phát hành, giấy phép MIT và nguyên tắc kỹ thuật của Tinoleaf bản Laravel Go (go/v0.1.0).
+description: Cấu trúc kho mã nguồn mở, trạng thái phát hành, giấy phép MIT và nguyên tắc kỹ thuật của Tinoleaf bản Laravel Go (go/v0.2.0).
 order: 130
 ---
 
-Tinoleaf được phát triển mã nguồn mở tại `https://github.com/tinovn/tinoleaf` theo giấy phép MIT (`LICENSE`). Cả bản Laravel Go (`go/v0.1.0`, module `github.com/tinovn/tinoleaf/go`) và bản Laravel for Rust (`v0.1.0`) đều nằm chung trong một kho mã, dùng chung hợp đồng `schema/v1` và gói giao diện React nhúng khớp từng byte (`go/dist` và `crates/tinoleaf-react/dist`).
+Tinoleaf được phát triển mã nguồn mở tại `https://github.com/tinovn/tinoleaf` theo giấy phép MIT (`LICENSE`). Cả bản Laravel Go (`go/v0.2.0`, module `github.com/tinovn/tinoleaf/go`) và bản Laravel for Rust (`v0.2.0`) đều nằm chung trong một kho mã, dùng chung hợp đồng `schema/v1` (bản mở rộng `1.6`) và gói giao diện React nhúng khớp từng byte (`go/dist` và `crates/tinoleaf-react/dist`).
 
 ## Trạng thái phát hành và tương thích {#trang-thai}
 
-| Bản | Phiên bản / thẻ | Framework & công cụ | Cơ sở dữ liệu chính |
+| Bản | Phiên bản / thẻ | Framework & công cụ | Cơ sở dữ liệu hỗ trợ |
 | --- | --- | --- | --- |
-| Laravel Go | `go/v0.1.0` (`github.com/tinovn/tinoleaf/go`) | `go.laravel.com v0.3.0`, Go `1.27` (`1.27.1`) | SQLite (`go/sqlitefold` tìm không dấu) |
-| Laravel for Rust | `v0.1.0` (cài qua git; chưa phát hành lên `crates.io`) | `laravel-rust >= 0.3.0, < 0.4`, Rust `>= 1.99` (`1.99.1`) | SQLite (tìm tiếng Việt không dấu) |
-| Schema & bộ hiển thị | `schema/v1` (`SchemaVersion = 1`) | React 19, Tailwind CSS v4, Tino Design System v2 | Hợp đồng HTTP & JSON độc lập ngôn ngữ |
+| Laravel Go | `go/v0.2.0` (`github.com/tinovn/tinoleaf/go`) | `go.laravel.com v0.3.0`, Go `1.27` (`1.27.1`) | SQLite (`go/sqlitefold`, CI), PostgreSQL 18, MySQL 8.4 |
+| Laravel for Rust | `v0.2.0` (cài qua git; chưa phát hành lên `crates.io`) | `laravel-rust >= 0.3.0, < 0.4`, Rust `>= 1.99` (`1.99.1`) | SQLite (CI), PostgreSQL 18, MySQL 8.4 (tìm tiếng Việt không dấu trên cả ba) |
+| Schema & bộ hiển thị | `schema/v1` (`SchemaVersion = 1`, `1.6`) | React 19, Tailwind CSS v4, Tino Design System v2 | Hợp đồng HTTP & JSON độc lập ngôn ngữ |
 
 ## Cấu trúc thư mục kho mã {#cau-truc-kho-ma}
 
 | Đường dẫn | Vai trò |
 | --- | --- |
-| `go` | Module Laravel Go (`github.com/tinovn/tinoleaf/go`): builder, HTTP handler, `go/schema`, `go/fold`, `go/sqlitefold`, lệnh sinh mã và `go/dist` |
-| `go/examples/shop` | Ứng dụng mẫu tiệm bánh trên Laravel Go (`go.laravel.com v0.3.0`) gồm 4 resource, policy, widget tổng quan, dữ liệu mẫu và kiểm thử |
+| `go` | Module Laravel Go (`github.com/tinovn/tinoleaf/go`): builder, HTTP handler, tìm kiếm tiếng Việt đa CSDL, `go/schema`, `go/fold`, `go/sqlitefold`, tải tệp, thông báo, hồ sơ/2FA, lệnh sinh mã và `go/dist` |
+| `go/examples/shop` | Ứng dụng mẫu tiệm bánh hai panel (`/admin` và `/warehouse`) trên Laravel Go (`go.laravel.com v0.3.0`) gồm các resource, policy, thao tác tuỳ chỉnh, infolist, quản lý quan hệ, CSV, tải ảnh, thông báo, hồ sơ/2FA, widget tổng quan, dữ liệu mẫu và kiểm thử |
 | `crates/tinoleaf`, `crates/tinoleaf-react` | Crate Rust cốt lõi và crate nhúng bộ hiển thị |
 | `schema/v1` | `tinoleaf.schema.json`, bộ mẫu đối chiếu JSON, kiểu TypeScript sinh tự động (`types.gen.ts`) và `http-contract.md` |
 | `renderer` | Giao diện React 19 + Tailwind CSS v4 xây trên Tino Design System v2 |
@@ -33,6 +33,6 @@ Tinoleaf được phát triển mã nguồn mở tại `https://github.com/tinov
 Vui lòng báo riêng lỗ hổng bảo mật cho nhóm phát triển thay vì mở issue công khai trên GitHub (`README.md` mục Security).
 
 :::cards
-- project/limitations | Giới hạn đã biết ở 0.1 | Các đánh đổi phạm vi và ràng buộc kỹ thuật ghi trong `CHANGELOG.md` và `docs/quyet-dinh.md`.
-- project/roadmap | Lộ trình | Các hạng mục dự kiến ngoài `go/v0.1.0` kèm đúng nguồn trích dẫn trong kho mã.
+- project/limitations | Giới hạn đã biết ở 0.2 | Các đánh đổi phạm vi và ràng buộc kỹ thuật ghi trong `CHANGELOG.md` và `docs/quyet-dinh.md`.
+- project/roadmap | Lộ trình | Các tính năng đã ra mắt ở `go/v0.2.0` và hạng mục dự kiến cho `0.3+` kèm nguồn trích dẫn trong kho mã.
 :::

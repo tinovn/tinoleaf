@@ -52,7 +52,7 @@ TextColumn::make(Product::name).label("Product")
 
 ### `searchable` {#searchable}
 
-Includes the column in `?q=` table search (accent-insensitive Vietnamese folding on SQLite). Not permitted on `.relationship(..)` columns in `0.1.0`.
+Includes the column in `?q=` table search (accent-insensitive Vietnamese folding across SQLite, PostgreSQL, and MySQL / MariaDB). Not permitted on `.relationship(..)` columns.
 
 ```rust check="TextColumn,make,searchable"
 TextColumn::make(Product::name).searchable()
@@ -60,7 +60,7 @@ TextColumn::make(Product::name).searchable()
 
 ### `sortable` {#sortable}
 
-Whitelists the column for `?sort=<col>&dir=asc|desc` with primary-key tie-breaking. Not permitted on `.relationship(..)` columns in `0.1.0`.
+Whitelists the column for `?sort=<col>&dir=asc|desc` with primary-key tie-breaking. Not permitted on `.relationship(..)` columns.
 
 ```rust check="TextColumn,make,sortable"
 TextColumn::make(Product::name).sortable()

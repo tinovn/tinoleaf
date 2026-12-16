@@ -45,7 +45,7 @@ Panel::make("admin")
 ```
 
 > [!WARNING]
-> In `0.1.0`, a panel allows **at most one resource per model** because relationship titles and `_options` lookups resolve the target resource by model `TypeId`. If your resource has a `.relationship(Category::name)` column or field, `CategoryResource` must also be registered in the same panel or `Panel::check` will stop startup.
+> Within a single panel, Tinoleaf allows **at most one resource per model** because relationship titles and `_options` lookups resolve the target resource by model `TypeId` (separate panels in the same app may each register a resource for the same model). If your resource has a `.relationship(Category::name)` column or field, `CategoryResource` must also be registered in the same panel or `Panel::check` will stop startup.
 
 :::cards
 - resources/authorization | Authorization | Open the generated `false` permissions in `src/policies/`.

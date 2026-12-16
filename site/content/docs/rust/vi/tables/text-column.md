@@ -52,7 +52,7 @@ TextColumn::make(Product::name).label("Sản phẩm")
 
 ### `searchable` {#searchable}
 
-Đưa cột vào phạm vi tìm kiếm `?q=` (bỏ dấu tiếng Việt trên SQLite). Không áp dụng cho cột gắn `.relationship(..)` ở bản `0.1.0`.
+Đưa cột vào phạm vi tìm kiếm `?q=` (bỏ dấu tiếng Việt tự động trên SQLite, PostgreSQL và MySQL / MariaDB). Không áp dụng cho cột gắn `.relationship(..)`.
 
 ```rust check="TextColumn,make,searchable"
 TextColumn::make(Product::name).searchable()
@@ -60,7 +60,7 @@ TextColumn::make(Product::name).searchable()
 
 ### `sortable` {#sortable}
 
-Cho phép sắp xếp tăng/giảm qua `?sort=<cột>&dir=asc|desc` (luôn kèm khoá chính làm tiêu chí phụ). Không áp dụng cho cột gắn `.relationship(..)` ở bản `0.1.0`.
+Cho phép sắp xếp tăng/giảm qua `?sort=<cột>&dir=asc|desc` (luôn kèm khoá chính làm tiêu chí phụ). Không áp dụng cho cột gắn `.relationship(..)`.
 
 ```rust check="TextColumn,make,sortable"
 TextColumn::make(Product::name).sortable()

@@ -45,7 +45,7 @@ tinoleaf.NewPanel[models.User]("admin").
 ```
 
 > [!WARNING]
-> In `go/v0.1.0`, a panel permits **at most one resource per model struct** because relationship titles and `_options` resolve target resources by `reflect.Type`. Every model referenced via `.Relationship(..)` must also have its resource registered in the same panel, or `tinoleaf.New` returns an error at boot.
+> Within a single panel, Tinoleaf permits **at most one resource per model struct** because relationship titles and `_options` resolve target resources by `reflect.Type` (separate panels in the same app may each register a resource for the same model). Every model referenced via `.Relationship(..)` must also have its resource registered in the same panel, or `tinoleaf.New` returns an error at boot.
 
 :::cards
 - resources/authorization | Authorization | Edit the generated `auth.Allow(false)` abilities in `policies/`.

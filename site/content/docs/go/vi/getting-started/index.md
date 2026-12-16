@@ -16,12 +16,12 @@ Tinoleaf cài đặt dưới dạng một `laravel.Package` chuẩn bên trong �
 | --- | --- | --- |
 | `go.laravel.com` | `v0.3.0` | ORM model, xác thực phiên, bảo vệ CSRF, kiểm tra dữ liệu và giới hạn tốc độ GCRA |
 | Bộ công cụ Go | `1.27+` | Cần cho phương thức generic của Go 1.27 như `Relationship` và định dạng mã qua `go/format` |
-| Driver SQLite | `go.laravel.com/db/sqlite` | Kết hợp với `_ "github.com/tinovn/tinoleaf/go/sqlitefold"` để tìm tiếng Việt không dấu nhanh |
+| Driver cơ sở dữ liệu | `sqlite`, `postgres` hoặc `mysql` | Cả ba đều hỗ trợ tìm tiếng Việt không dấu (`go/sqlitefold` tăng tốc SQLite) |
 | Cache store | `database` hoặc `redis` | Lưu bộ đếm đăng nhập khi chạy nhiều tiến trình (`discard` bị chặn lúc khởi động) |
 
 ## Lộ trình thiết lập {#lo-trinh-thiet-lap}
 
-1. **Cài module và dựng khung `/admin`:** chạy `go get github.com/tinovn/tinoleaf/go@go/v0.1.0`, đăng ký `tinoleaf.New(...)` trong `bootstrap/app.go` rồi chạy `go run . tinoleaf:install`.
+1. **Cài module và dựng khung `/admin`:** chạy `go get github.com/tinovn/tinoleaf/go@go/v0.2.0`, đăng ký `tinoleaf.New(...)` trong `bootstrap/app.go` rồi chạy `go run . tinoleaf:install`.
 2. **Sinh resource đầu tiên:** chạy `go run . make:tinoleaf-resource Product --generate` để đọc `models/product.go` và tạo `admin/resources/product.go` cùng `policies/product.go`.
 3. **Mở quyền tường minh:** sửa các hàm `auth.Ability[models.User]` vừa sinh (mặc định trả `auth.Allow(false)`).
 4. **Kiểm chứng bằng feature test:** gọi `/admin/_rows/products` và `/admin/_records/products` qua `tests.New(t)` và `ActingAs`.
@@ -29,5 +29,5 @@ Tinoleaf cài đặt dưới dạng một `laravel.Package` chuẩn bên trong �
 :::cards
 - getting-started/installation | Cài đặt | Thêm module Go, đăng ký package và khởi tạo panel `/admin`.
 - getting-started/quickstart | Bắt đầu nhanh | Sinh, tuỳ chỉnh, mở quyền và viết kiểm thử cho resource `Products`.
-- getting-started/shop-example | Ứng dụng mẫu Shop | Khám phá ứng dụng tiệm bánh hoàn chỉnh 4 resource tại `go/examples/shop`.
+- getting-started/shop-example | Ứng dụng mẫu Shop | Khám phá ứng dụng tiệm bánh hai panel tại `go/examples/shop`.
 :::
