@@ -3,6 +3,9 @@ package resources
 import (
 	"context"
 	stdjson "encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"go.laravel.com/db"
@@ -156,6 +159,50 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 										ColumnSpanFull(),
 								).
 								// docs:end
+								// docs:start product-repeater
+								Field(
+									tinoleaf.NewRepeater(&p.OptionGroups).
+										Label("Nhóm lựa chọn").
+										Hint("Nhóm đã có đơn hàng được khoá bởi máy chủ và không thể xoá.").
+										ColumnSpanFull().
+										AddLabel("Thêm nhóm lựa chọn").
+										ItemKey("code").
+										ItemLabel("name").
+										LockField("locked").
+										Collapsible(true).
+										Cloneable(true).
+										MaxItems(10).
+										Columns(2).
+										Field(tinoleaf.NewInputText("name", "Tên nhóm").Required().MaxLength(80)).
+										Field(
+											tinoleaf.NewInputSelect("display", "Kiểu hiển thị").
+												Required().
+												DisabledWhen(tinoleaf.WhenUntypedEq("locked", true)).
+												Default("buttons").
+												Option("buttons", "Nút chọn").
+												Option("dropdown", "Danh sách thả").
+												Option("swatch", "Ô màu"),
+										).
+										Field(
+											tinoleaf.NewInputText("swatch_note", "Ghi chú ô màu").
+												VisibleWhen(tinoleaf.WhenUntypedEq("display", "swatch")).
+												ColumnSpanFull(),
+										).
+										Field(
+											tinoleaf.NewUntypedRepeater("values").
+												Label("Giá trị lựa chọn").
+												VisibleWhen(tinoleaf.WhenUntypedIn("display", "buttons", "dropdown")).
+												ColumnSpanFull().
+												AddLabel("Thêm giá trị").
+												ItemKey("code").
+												ItemLabel("label").
+												LockField("locked").
+												MinItems(1).
+												MaxItems(30).
+												Field(tinoleaf.NewInputText("label", "Nhãn").Required().MaxLength(40)),
+										),
+								).
+								// docs:end
 								Field(
 									tinoleaf.NewTagsInput(&p.Options).
 										Label("Tuỳ chọn kèm theo").
@@ -191,7 +238,17 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 										Searchable().
 										MaxItems(5),
 								).
-								Field(tinoleaf.NewToggle(&p.IsVisible).Label("Hiện trên cửa hàng")),
+								// docs:start product-visible-when
+								Field(tinoleaf.NewToggle(&p.IsVisible).Label("Hiện trên cửa hàng").Default(true)).
+								Field(
+									tinoleaf.NewTextarea(&p.HiddenReason).
+										Label("Lý do tạm ẩn").
+										Hint("Chỉ hiện khi tắt Hiện trên cửa hàng.").
+										Rows(3).
+										MaxLength(500).
+										VisibleWhen(tinoleaf.WhenEq(&p.IsVisible, false)),
+								),
+							// docs:end
 						),
 				)
 		},
@@ -222,8 +279,14 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 								Label("Thuộc tính kỹ thuật").
 								Placeholder("Chưa có thuộc tính").
 								ColumnSpanFull(),
+						).
+						// docs:end
+						Entry(
+							tinoleaf.NewJSONEntry(&p.OptionGroups).
+								Label("Nhóm lựa chọn").
+								Placeholder("Chưa có nhóm lựa chọn").
+								ColumnSpanFull(),
 						),
-					// docs:end
 				).
 				Section(
 					tinoleaf.NewInfolistSection("Giá & hiển thị").
@@ -257,6 +320,9 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 		CanCreate:  policies.ProductCreate,
 		CanUpdate:  policies.ProductUpdate,
 		CanDelete:  policies.ProductDelete,
+		HeaderActions: []tinoleaf.RecordAction[models.Product, models.User]{
+			draftDescriptionAction(),
+		},
 		// The product's tags: attach or detach them on the edit page.
 		Relations: []tinoleaf.RelationOf[models.Product, models.User]{
 			tinoleaf.NewBelongsToMany[models.Product, models.Tag, models.User]("tags", "tags", Tags(), func(t *models.Tag) *string { return &t.Name }).
@@ -303,9 +369,11 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 				SalePrice:    in.SalePrice,
 				Stock:        stock,
 				IsVisible:    isVisible,
+				HiddenReason: in.HiddenReason,
 				ImagePath:    in.ImagePath,
 				Description:  in.Description,
 				Specs:        toSpecsJSON(in.Specs),
+				OptionGroups: assignOptionGroupCodes(in.OptionGroups),
 				Options:      db.NewJSON(options),
 				Allergens:    db.NewJSON(allergens),
 				Channels:     db.NewJSON(channels),
@@ -324,6 +392,7 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 				"sale_price":    in.SalePrice,
 				"stock":         in.Stock,
 				"is_visible":    in.IsVisible,
+				"hidden_reason": in.HiddenReason,
 				"image_path":    in.ImagePath,
 				"description":   in.Description,
 			}
@@ -332,6 +401,13 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 					vals["specs"] = nil
 				} else {
 					vals["specs"] = db.NewJSON(stdjson.RawMessage(*v))
+				}
+			}
+			if v, ok := in.OptionGroups.Get(); ok {
+				if v == nil {
+					vals["option_groups"] = nil
+				} else {
+					vals["option_groups"] = assignOptionGroupCodes(v)
 				}
 			}
 			if v, ok := in.Options.Get(); ok {
@@ -356,6 +432,98 @@ func toSpecsJSON(raw *string) *db.JSON[stdjson.RawMessage] {
 	return &v
 }
 
+// docs:start product-repeater-codes
+
+// assignOptionGroupCodes stamps incremental g_<n> and v_<n> keys onto new Repeater items that arrived
+// without a code; existing keys stay unchanged.
+func assignOptionGroupCodes(raw *stdjson.RawMessage) *db.JSON[stdjson.RawMessage] {
+	if raw == nil || len(*raw) == 0 || string(*raw) == "null" {
+		return nil
+	}
+	var groups []map[string]any
+	if err := stdjson.Unmarshal(*raw, &groups); err != nil {
+		v := db.NewJSON(*raw)
+		return &v
+	}
+	if groups == nil {
+		groups = []map[string]any{}
+	}
+	nextGroup := nextOptionCode(groups, "g_")
+	for _, g := range groups {
+		if code, _ := g["code"].(string); code == "" {
+			g["code"] = fmt.Sprintf("g_%d", nextGroup)
+			nextGroup++
+		}
+		rawVals, ok := g["values"].([]any)
+		if !ok {
+			continue
+		}
+		vals := make([]map[string]any, 0, len(rawVals))
+		for _, item := range rawVals {
+			if m, ok := item.(map[string]any); ok {
+				vals = append(vals, m)
+			}
+		}
+		nextVal := nextOptionCode(vals, "v_")
+		for _, v := range vals {
+			if code, _ := v["code"].(string); code == "" {
+				v["code"] = fmt.Sprintf("v_%d", nextVal)
+				nextVal++
+			}
+		}
+	}
+	encoded, err := stdjson.Marshal(groups)
+	if err != nil {
+		v := db.NewJSON(*raw)
+		return &v
+	}
+	v := db.NewJSON(stdjson.RawMessage(encoded))
+	return &v
+}
+
+func nextOptionCode(items []map[string]any, prefix string) int {
+	maxN := 0
+	for _, item := range items {
+		code, _ := item["code"].(string)
+		if rest, ok := strings.CutPrefix(code, prefix); ok {
+			if n, err := strconv.Atoi(rest); err == nil && n > maxN {
+				maxN = n
+			}
+		}
+	}
+	return maxN + 1
+}
+
+// docs:end
+
+// docs:start product-fill-form
+
+// draftDescriptionAction fills the product's description input on the edit page from a fixed template
+// without saving, letting the editor review or undo before clicking Save.
+func draftDescriptionAction() *tinoleaf.Action[models.Product, models.User] {
+	return tinoleaf.NewAction[models.Product, models.User]("draft-description", "Viết mô tả mẫu").
+		Icon(schema.IconDoc).
+		CanRun(policies.ProductUpdate).
+		Handle(func(ctx tinoleaf.ActionContext[models.User], p *models.Product) (tinoleaf.ActionOutcome, error) {
+			catName := "tiệm bánh"
+			if cat, err := model.Find[models.Category](ctx, p.CategoryID); err == nil && cat.Name != "" {
+				catName = cat.Name
+			}
+			draft := fmt.Sprintf(
+				"%s thuộc danh mục %s — làm mới mỗi ngày từ nguyên liệu chọn lọc tại Tiệm bánh Lá.",
+				p.Name,
+				catName,
+			)
+			return tinoleaf.ActionSuccess("Đã điền mô tả mẫu").
+				WithBody("Kiểm tra nội dung rồi bấm Lưu để áp dụng.").
+				FillForm(map[string]any{
+					"description": draft,
+				}), nil
+		})
+}
+
+// docs:end
+
 // docs:end
 
 // docs:start product-input
@@ -371,9 +539,11 @@ type ProductCreateInput struct {
 	SalePrice    *int64                         `json:"sale_price"`
 	Stock        validation.Sometimes[int32]    `json:"stock"`
 	IsVisible    validation.Sometimes[bool]     `json:"is_visible"`
+	HiddenReason *string                        `json:"hidden_reason"`
 	ImagePath    *string                        `json:"image_path"`
 	Description  *string                        `json:"description"`
 	Specs        *string                        `json:"specs"`
+	OptionGroups *stdjson.RawMessage            `json:"option_groups"`
 	Options      validation.Sometimes[[]string] `json:"options"`
 	Allergens    validation.Sometimes[[]string] `json:"allergens"`
 	Channels     validation.Sometimes[[]string] `json:"channels"`
@@ -390,6 +560,7 @@ func (f *ProductCreateInput) Rules() validation.Rules {
 		rule.Field(&f.Price, rule.Required, rule.Min(0)),
 		rule.Field(&f.ComparePrice, rule.Min(0)),
 		rule.Field(&f.SalePrice, rule.Min(0)),
+		rule.Field(&f.HiddenReason, rule.Max(500)),
 		rule.Field(&f.ImagePath, rule.Max(512)),
 		rule.Field(&f.Description, rule.Max(10_000)),
 		rule.Field(&f.Options, rule.Max(6), rule.Each(rule.Required, rule.Max(32))),
@@ -405,21 +576,23 @@ func (f *ProductCreateInput) Rules() validation.Rules {
 
 // ProductUpdateInput holds the fields accepted when partially updating a product.
 type ProductUpdateInput struct {
-	CategoryID   validation.Sometimes[int64]    `json:"category_id"`
-	Name         validation.Sometimes[string]   `json:"name"`
-	SKU          validation.Sometimes[string]   `json:"sku"`
-	Price        validation.Sometimes[int64]    `json:"price"`
-	ComparePrice validation.Sometimes[*int64]   `json:"compare_price"`
-	OnSale       validation.Sometimes[bool]     `json:"on_sale"`
-	SalePrice    validation.Sometimes[*int64]   `json:"sale_price"`
-	Stock        validation.Sometimes[int32]    `json:"stock"`
-	IsVisible    validation.Sometimes[bool]     `json:"is_visible"`
-	ImagePath    validation.Sometimes[*string]  `json:"image_path"`
-	Description  validation.Sometimes[*string]  `json:"description"`
-	Specs        validation.Sometimes[*string]  `json:"specs"`
-	Options      validation.Sometimes[[]string] `json:"options"`
-	Allergens    validation.Sometimes[[]string] `json:"allergens"`
-	Channels     validation.Sometimes[[]string] `json:"channels"`
+	CategoryID   validation.Sometimes[int64]               `json:"category_id"`
+	Name         validation.Sometimes[string]              `json:"name"`
+	SKU          validation.Sometimes[string]              `json:"sku"`
+	Price        validation.Sometimes[int64]               `json:"price"`
+	ComparePrice validation.Sometimes[*int64]              `json:"compare_price"`
+	OnSale       validation.Sometimes[bool]                `json:"on_sale"`
+	SalePrice    validation.Sometimes[*int64]              `json:"sale_price"`
+	Stock        validation.Sometimes[int32]               `json:"stock"`
+	IsVisible    validation.Sometimes[bool]                `json:"is_visible"`
+	HiddenReason validation.Sometimes[*string]             `json:"hidden_reason"`
+	ImagePath    validation.Sometimes[*string]             `json:"image_path"`
+	Description  validation.Sometimes[*string]             `json:"description"`
+	Specs        validation.Sometimes[*string]             `json:"specs"`
+	OptionGroups validation.Sometimes[*stdjson.RawMessage] `json:"option_groups"`
+	Options      validation.Sometimes[[]string]            `json:"options"`
+	Allergens    validation.Sometimes[[]string]            `json:"allergens"`
+	Channels     validation.Sometimes[[]string]            `json:"channels"`
 	// TagIDs are the keys of the product's tags; Tinoleaf saves them in the product_tag join table.
 	TagIDs validation.Sometimes[[]string] `json:"tag_ids"`
 }
@@ -433,6 +606,7 @@ func (f *ProductUpdateInput) Rules(r *web.Request) (validation.Rules, error) {
 		rule.Field(&f.Price, rule.Required, rule.Min(0)),
 		rule.Field(&f.ComparePrice, rule.Min(0)),
 		rule.Field(&f.SalePrice, rule.Min(0)),
+		rule.Field(&f.HiddenReason, rule.Max(500)),
 		rule.Field(&f.ImagePath, rule.Max(512)),
 		rule.Field(&f.Description, rule.Max(10_000)),
 		rule.Field(&f.Options, rule.Max(6), rule.Each(rule.Required, rule.Max(32))),
