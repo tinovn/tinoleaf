@@ -5,7 +5,11 @@ description: Shipped Tinoleaf 0.2.0 milestones and planned capabilities after 0.
 order: 132
 ---
 
-This page tracks what shipped in `0.2.0`, `0.2.1` and `0.2.2` (`v0.2.2` and `go/v0.2.2`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `0.2.0` to `0.2.3` (`v0.2.3` and `go/v0.2.3`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in 0.2.3 {#shipped-in-0-2-3}
+
+- **Dependent choices and links:** choices computed on the server from the rest of the form (`options_using`, `depends_on`), checked again on save, in forms, repeater items and action dialogs; same-origin links and downloads on text columns and entries (`url`, `download`); a relationship multi-select in an action dialog no longer gets `404`. Schema `v1.9` (`CHANGELOG.md`).
 
 ## Shipped in 0.2.2 {#shipped-in-0-2-2}
 
@@ -32,6 +36,6 @@ This page tracks what shipped in `0.2.0`, `0.2.1` and `0.2.2` (`v0.2.2` and `go/
 - **Under consideration, no date:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant. These are ideas, not commitments (`README.md` §Roadmap).
 
 :::cards
-- project | Project overview | Check current `v0.2.2` and `go/v0.2.2` compatibility.
-- project/limitations | Known limitations in 0.2 | Review current `0.2.2` boundaries and workarounds.
+- project | Project overview | Check current `v0.2.3` and `go/v0.2.3` compatibility.
+- project/limitations | Known limitations in 0.2 | Review current `0.2.3` boundaries and workarounds.
 :::
