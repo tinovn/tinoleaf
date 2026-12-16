@@ -2,6 +2,7 @@
 // WebGL is available, and prefers-reduced-motion is not enabled; otherwise renders the static LoginArt SVG.
 import { useEffect, useRef, useState } from "react";
 import { cx } from "../tino-ui";
+import { chromeLeafPalettes } from "./chrome-tokens";
 import { LoginArt } from "./login-art";
 import type { LeafSceneHandle } from "./leaf-scene-engine";
 
@@ -80,7 +81,7 @@ export function LeafScene({ className, chromeColor }: LeafSceneProps) {
         .then(({ mountLeafScene }) => {
           if (cancelled) return;
           handle = mountLeafScene(host, {
-            chromeColor,
+            chromeLeaf: chromeLeafPalettes(chromeColor),
             onContextLost: () => {
               if (cancelled) return;
               handle?.dispose();

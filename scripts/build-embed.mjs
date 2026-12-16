@@ -57,6 +57,13 @@ export function buildInto(outDir) {
     stdio: ["ignore", "inherit", "inherit"],
   });
   for (const entry of ["tinoleaf.js", "tinoleaf.css"]) statSync(join(outDir, entry));
+  // The shell loads tinoleaf.js with a cache-busting query; a chunk importing "../tinoleaf.js" gets a second copy
+  // of the entry, which mounts the app again and wipes what the user typed. Chunks must not import the entry.
+  for (const f of filesOf(outDir).filter((f) => f.startsWith("chunks/") && f.endsWith(".js"))) {
+    if (/from\s*["']\.\.\/tinoleaf\.js["']|import\s*\(\s*["']\.\.\/tinoleaf\.js["']/.test(readFileSync(join(outDir, f), "utf8"))) {
+      throw new Error(`${f} imports ../tinoleaf.js: keep modules shared with the entry out of lazy chunks`);
+    }
+  }
   const jsGzip = gzipSize(join(outDir, "tinoleaf.js"));
   if (jsGzip > JS_GZIP_BUDGET) {
     throw new Error(`tinoleaf.js is ${jsGzip} bytes after gzip, over the budget of ${JS_GZIP_BUDGET}`);

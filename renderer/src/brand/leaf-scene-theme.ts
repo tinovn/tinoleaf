@@ -1,10 +1,29 @@
 // Theme colour resolution for LeafScene: reads live tino-ui CSS custom properties from the document root
 // and falls back to a single RGB table when tokens are absent (e.g. headless unit tests). When `chrome_color`
-// is active, the foliage palette (`neon`, `deep`, `forest`, and lighting tones) derives from the chrome hue.
-// No hex literals.
-import { chromeLeafColors, getActiveChromeColor } from "./chrome-tokens";
+// is active, the caller passes the foliage palette (`neon`, `deep`, `forest`, and lighting tones) derived from the
+// chrome hue for both themes. This file has no runtime import: it is part of the lazy leaf-scene chunk, and a
+// chunk that imports the entry bundle makes the browser run the entry a second time (the page loads it with a
+// cache-busting query the chunk's import lacks), mounting the app twice. No hex literals.
 
 export type RgbTriplet = readonly [number, number, number];
+
+/** Foliage and lighting colours derived from `chrome_color` for one theme (see `chromeLeafPalettes`). */
+export interface ChromeLeafColors {
+  brand: RgbTriplet;
+  brandInk: RgbTriplet;
+  neon: RgbTriplet;
+  deep: RgbTriplet;
+  forest: RgbTriplet;
+  heroInk: RgbTriplet;
+  codeInk: RgbTriplet;
+  teal: RgbTriplet;
+}
+
+/** `ChromeLeafColors` for the light and the dark theme, so a theme toggle needs no recomputation. */
+export interface ChromeLeafPalettes {
+  light: ChromeLeafColors;
+  dark: ChromeLeafColors;
+}
 
 export interface LeafScenePalette {
   dark: boolean;
@@ -90,7 +109,7 @@ export function toRgbString(rgb: RgbTriplet): string {
 /** Reads the active tino-ui colour tokens from `root` (defaults to document.documentElement). */
 export function resolveLeafScenePalette(
   root: Element = document.documentElement,
-  chromeColor?: string,
+  chromeLeaf?: ChromeLeafPalettes,
 ): LeafScenePalette {
   const dark = root.getAttribute("data-theme") === "dark";
   const fallback = dark ? FALLBACK_DARK : FALLBACK_LIGHT;
@@ -101,8 +120,7 @@ export function resolveLeafScenePalette(
     return parseCssRgb(styles.getPropertyValue(token)) ?? backup;
   };
 
-  const activeChrome = chromeColor ?? getActiveChromeColor(root.ownerDocument);
-  const chromePalette = activeChrome ? chromeLeafColors(activeChrome, dark) : null;
+  const chromePalette = chromeLeaf ? chromeLeaf[dark ? "dark" : "light"] : null;
   if (chromePalette) {
     return {
       dark,

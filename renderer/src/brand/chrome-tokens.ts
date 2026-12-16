@@ -19,7 +19,7 @@ import {
   toAlphaRgb,
   toHex,
 } from "./brand-tokens";
-import type { RgbTriplet } from "./leaf-scene-theme";
+import type { ChromeLeafColors, ChromeLeafPalettes, RgbTriplet } from "./leaf-scene-theme";
 
 export const CHROME_SELECTOR = ':root, [data-area="admin"]';
 
@@ -212,17 +212,6 @@ export function chromeTokens(hex: string, theme: Theme): ChromeTokenMap | null {
   };
 }
 
-export interface ChromeLeafColors {
-  brand: RgbTriplet;
-  brandInk: RgbTriplet;
-  neon: RgbTriplet;
-  deep: RgbTriplet;
-  forest: RgbTriplet;
-  heroInk: RgbTriplet;
-  codeInk: RgbTriplet;
-  teal: RgbTriplet;
-}
-
 /** Derives LeafScene's foliage and lighting colours from a valid `chrome_color`, or null if invalid. */
 export function chromeLeafColors(hex: string, dark: boolean): ChromeLeafColors | null {
   const base = parseHexColor(hex);
@@ -239,6 +228,14 @@ export function chromeLeafColors(hex: string, dark: boolean): ChromeLeafColors |
     codeInk: mixRgb(WHITE, hslToRgb(h, Math.min(s, 0.6), 0.5), 0.22),
     teal: hslToRgb((h + 1 / 12) % 1, Math.min(s, 0.78), dark ? 0.64 : 0.36),
   };
+}
+
+/** `chromeLeafColors` for both themes, for LeafScene to take into its lazy chunk; undefined if `hex` is invalid. */
+export function chromeLeafPalettes(hex: string | undefined): ChromeLeafPalettes | undefined {
+  if (!hex) return undefined;
+  const light = chromeLeafColors(hex, false);
+  const dark = chromeLeafColors(hex, true);
+  return light && dark ? { light, dark } : undefined;
 }
 
 const chromeSheets = new WeakMap<Document, CSSStyleSheet>();

@@ -2,7 +2,7 @@
 // context loss, unmount cleanup) and live tino-ui CSS token resolution.
 import { act, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { applyChromeColor, clearChromeColor } from "./chrome-tokens";
+import { applyChromeColor, chromeLeafPalettes, clearChromeColor } from "./chrome-tokens";
 import { parseCssRgb, resolveLeafScenePalette } from "./leaf-scene-theme";
 
 const mockDispose = vi.fn();
@@ -151,10 +151,9 @@ describe("leaf-scene-theme", () => {
     expect(defaultPalette.deep[1]).toBeGreaterThan(defaultPalette.deep[2]);
     expect(defaultPalette.forest[1]).toBeGreaterThan(defaultPalette.forest[2]);
 
-    // Applying a blue chrome_color switches neon, deep and forest to blue shades (B > G).
+    // A blue chrome_color switches neon, deep and forest to blue shades (B > G).
     const blue = `${hash}0f2a6e`;
-    applyChromeColor(blue, "light");
-    const bluePalette = resolveLeafScenePalette(document.documentElement);
+    const bluePalette = resolveLeafScenePalette(document.documentElement, chromeLeafPalettes(blue));
     expect(bluePalette.neon[2]).toBeGreaterThan(bluePalette.neon[1]);
     expect(bluePalette.deep[2]).toBeGreaterThan(bluePalette.deep[1]);
     expect(bluePalette.forest[2]).toBeGreaterThan(bluePalette.forest[1]);
@@ -162,10 +161,11 @@ describe("leaf-scene-theme", () => {
     expect(bluePalette.deep).not.toEqual(defaultPalette.deep);
     expect(bluePalette.forest).not.toEqual(defaultPalette.forest);
 
-    // Explicit chromeColor parameter overrides even after clearing the document sheet.
-    clearChromeColor();
+    // The palette comes only from the argument: an applied chrome sheet alone changes nothing.
+    applyChromeColor(blue, "light");
     expect(resolveLeafScenePalette(document.documentElement)).toEqual(defaultPalette);
-    const explicitRed = resolveLeafScenePalette(document.documentElement, `${hash}b42318`);
+    clearChromeColor();
+    const explicitRed = resolveLeafScenePalette(document.documentElement, chromeLeafPalettes(`${hash}b42318`));
     expect(explicitRed.neon[0]).toBeGreaterThan(explicitRed.neon[1]);
     expect(explicitRed.deep[0]).toBeGreaterThan(explicitRed.deep[1]);
     expect(explicitRed.forest[0]).toBeGreaterThan(explicitRed.forest[1]);
