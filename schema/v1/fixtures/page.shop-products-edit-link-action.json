@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Hàng hoá",
+      "items": [
+        {
+          "label": "Sản phẩm",
+          "page": "products",
+          "icon": "cube"
+        },
+        {
+          "label": "Danh mục",
+          "page": "categories",
+          "icon": "tag"
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "edit",
+    "title": "Bánh kem dâu 20 cm",
+    "resource": {
+      "slug": "products",
+      "label": "Sản phẩm",
+      "singular_label": "sản phẩm"
+    },
+    "record_key": "1",
+    "can": {
+      "create": true,
+      "update": true,
+      "delete": false
+    }
+  },
+  "form": {
+    "columns": 2,
+    "sections": [
+      {
+        "title": "Thông tin",
+        "fields": [
+          {
+            "type": "text",
+            "name": "name",
+            "label": "Tên sản phẩm",
+            "required": true,
+            "max_length": 120,
+            "span": "full"
+          },
+          {
+            "type": "text",
+            "name": "sku",
+            "label": "Mã sản phẩm",
+            "required": true,
+            "max_length": 32,
+            "mono": true
+          },
+          {
+            "type": "select",
+            "name": "category_id",
+            "label": "Danh mục",
+            "required": true,
+            "searchable": true
+          }
+        ]
+      }
+    ]
+  },
+  "actions": [
+    {
+      "type": "custom",
+      "name": "view-category",
+      "label": "Xem danh mục",
+      "icon": "tag",
+      "link": true,
+      "url": "/admin/categories/1/edit"
+    }
+  ]
+}

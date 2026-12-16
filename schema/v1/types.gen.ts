@@ -166,6 +166,36 @@ export type RowAction =
     }
   | CustomAction;
 /**
+ * Server-declared custom action on a row, page header, or bulk selection.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "CustomAction".
+ */
+export type CustomAction = {
+  type: "custom";
+  name: Slug;
+  label: string;
+  icon?: Icon;
+  color?: Color;
+  confirm?: ActionConfirm;
+  /**
+   * @minItems 1
+   */
+  fields?: [Field, ...Field[]];
+  /**
+   * True when the action is a plain link: the renderer draws <a href> loading the full page, with no dialog and no POST _action call. Omitted when false.
+   */
+  link?: true;
+  /**
+   * Safe relative URL computed for the current record; present only in Page.actions for link actions (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars).
+   */
+  url?: string;
+  /**
+   * True when a link action opens in a new browser tab. Omitted when false.
+   */
+  new_tab?: true;
+};
+/**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Field".
  */
@@ -364,6 +394,10 @@ export interface Brand {
    * Brand colour of the panel as #rrggbb. The renderer derives the panel's brand tokens from it (fill, hover, text on light and dark surfaces, text on the fill) at AA contrast; absent means Tino green.
    */
   color?: string;
+  /**
+   * Frame background colour (sidebar and top bar) as #rrggbb. The renderer derives the frame tokens at AA contrast in light and dark modes; absent keeps the area's default frame.
+   */
+  chrome_color?: string;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -772,24 +806,6 @@ export interface TernaryFilter {
    * Applied by the renderer when the page URL has no filter[name]; the visitor can clear it, which the renderer keeps as filter[name]= (empty) in the URL.
    */
   default?: boolean;
-}
-/**
- * Server-declared custom action on a row, page header, or bulk selection.
- *
- * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
- * via the `definition` "CustomAction".
- */
-export interface CustomAction {
-  type: "custom";
-  name: Slug;
-  label: string;
-  icon?: Icon;
-  color?: Color;
-  confirm?: ActionConfirm;
-  /**
-   * @minItems 1
-   */
-  fields?: [Field, ...Field[]];
 }
 /**
  * Confirmation dialog shown before running a custom action.
@@ -1280,6 +1296,17 @@ export interface Sort {
 export interface EmptyState {
   title: string;
   description?: string;
+  action?: EmptyStateAction;
+}
+/**
+ * Primary link button shown below the empty-state description when a table is genuinely empty (no search, no filter value, not in trash mode).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "EmptyStateAction".
+ */
+export interface EmptyStateAction {
+  label: string;
+  url: string;
 }
 /**
  * CSV export configuration for a table when the current user may export.
@@ -1727,7 +1754,7 @@ export interface TableWidgetData {
   data: Row[];
 }
 /**
- * One record of a list: _key, _can, optional media URLs for image columns, optional _urls links for text columns, and the declared columns only.
+ * One record of a list: _key, _can, optional media URLs for image columns, optional _urls links for text columns, optional _action_urls for row link actions, and the declared columns only.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Row".
@@ -1745,6 +1772,12 @@ export interface Row {
    * Same-origin relative URLs for TextColumn cells with link (column name -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars).
    */
   _urls?: {
+    [k: string]: string;
+  };
+  /**
+   * Same-origin relative URLs for row link actions the current user may follow (action slug -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars); a link action absent here is hidden on that row.
+   */
+  _action_urls?: {
     [k: string]: string;
   };
   [k: string]:

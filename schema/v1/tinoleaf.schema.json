@@ -236,6 +236,11 @@
           "type": "string",
           "pattern": "^#[0-9a-fA-F]{6}$",
           "description": "Brand colour of the panel as #rrggbb. The renderer derives the panel's brand tokens from it (fill, hover, text on light and dark surfaces, text on the fill) at AA contrast; absent means Tino green."
+        },
+        "chrome_color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Frame background colour (sidebar and top bar) as #rrggbb. The renderer derives the frame tokens at AA contrast in light and dark modes; absent keeps the area's default frame."
         }
       },
       "required": [
@@ -1038,6 +1043,20 @@
             "$ref": "#/$defs/Field"
           },
           "minItems": 1
+        },
+        "link": {
+          "const": true,
+          "description": "True when the action is a plain link: the renderer draws <a href> loading the full page, with no dialog and no POST _action call. Omitted when false."
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 2048,
+          "pattern": "^/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?$",
+          "description": "Safe relative URL computed for the current record; present only in Page.actions for link actions (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars)."
+        },
+        "new_tab": {
+          "const": true,
+          "description": "True when a link action opens in a new browser tab. Omitted when false."
         }
       },
       "required": [
@@ -1045,7 +1064,56 @@
         "name",
         "label"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "link"
+            ]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "fields"
+                  ]
+                },
+                {
+                  "required": [
+                    "confirm"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "url"
+            ]
+          },
+          "then": {
+            "required": [
+              "link"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "new_tab"
+            ]
+          },
+          "then": {
+            "required": [
+              "link"
+            ]
+          }
+        }
+      ]
     },
     "RowAction": {
       "oneOf": [
@@ -1114,6 +1182,27 @@
       ],
       "additionalProperties": false
     },
+    "EmptyStateAction": {
+      "type": "object",
+      "description": "Primary link button shown below the empty-state description when a table is genuinely empty (no search, no filter value, not in trash mode).",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 2048,
+          "pattern": "^/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?$"
+        }
+      },
+      "required": [
+        "label",
+        "url"
+      ],
+      "additionalProperties": false
+    },
     "EmptyState": {
       "type": "object",
       "properties": {
@@ -1122,6 +1211,9 @@
         },
         "description": {
           "type": "string"
+        },
+        "action": {
+          "$ref": "#/$defs/EmptyStateAction"
         }
       },
       "required": [
@@ -3467,7 +3559,7 @@
     },
     "Row": {
       "type": "object",
-      "description": "One record of a list: _key, _can, optional media URLs for image columns, optional _urls links for text columns, and the declared columns only.",
+      "description": "One record of a list: _key, _can, optional media URLs for image columns, optional _urls links for text columns, optional _action_urls for row link actions, and the declared columns only.",
       "properties": {
         "_key": {
           "$ref": "#/$defs/Key"
@@ -3494,6 +3586,18 @@
             "pattern": "^/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?$"
           },
           "description": "Same-origin relative URLs for TextColumn cells with link (column name -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars)."
+        },
+        "_action_urls": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/Slug"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?$"
+          },
+          "description": "Same-origin relative URLs for row link actions the current user may follow (action slug -> safe relative URL starting with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars); a link action absent here is hidden on that row."
         }
       },
       "required": [
