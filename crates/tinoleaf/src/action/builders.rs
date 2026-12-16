@@ -84,6 +84,9 @@ impl ActionBase {
             color: self.color,
             confirm: self.confirm.clone(),
             fields: self.fields.iter().map(|f| f.schema.clone()).collect(),
+            link: false,
+            url: None,
+            new_tab: false,
         }
     }
 }

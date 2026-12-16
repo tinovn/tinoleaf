@@ -152,6 +152,7 @@ impl<M: Model> Table<M> {
         self.empty_state = Some(EmptyState {
             title: title.into(),
             description: description.map(str::to_owned),
+            action: None,
         });
         self
     }
