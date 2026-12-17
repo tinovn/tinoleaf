@@ -26,6 +26,7 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	page := schema.Page{Schema: SchemaVersion, Panel: p.info()}
+	navCache := map[string]navItemResult{}
 	segments := strings.Split(q.Page, "/")
 	switch {
 	case q.Page == "":
@@ -45,6 +46,20 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 	case len(segments) == 1 || len(segments) == 2 && segments[1] == "create":
 		res := p.findResource(segments[0])
 		if res == nil {
+			if len(segments) == 1 {
+				if c := p.findCluster(segments[0]); c != nil {
+					cn, _, err := p.buildClusterNav(r, user, *c, navCache)
+					if err != nil {
+						return web.Fail(err)
+					}
+					if cn == nil {
+						return web.Fail(errNotFound)
+					}
+					page.Page = schema.PageMeta{Kind: schema.PageKindCluster, Title: c.label}
+					page.Cluster = cn
+					break
+				}
+			}
 			return web.Fail(errNotFound)
 		}
 		if ok, err := res.canViewAny(r, user); err != nil || !ok {
@@ -81,6 +96,9 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 				Resource: m.schemaMeta(), Can: schema.Can{Create: true}}
 			page.Form = &form
 		}
+		if page.Cluster, err = p.clusterNavForResource(r, user, m.slug, navCache); err != nil {
+			return web.Fail(err)
+		}
 	case len(segments) == 2:
 		// {slug}/{key}: the view page, only for a resource that declares an infolist.
 		res := p.findResource(segments[0])
@@ -102,6 +120,9 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 		// The page-header custom actions the user may run on this record, as on the edit page.
 		page.Actions = actions
 		if page.Relations, err = p.relationSchemas(r, user, m, parent, can.Update, true); err != nil {
+			return web.Fail(err)
+		}
+		if page.Cluster, err = p.clusterNavForResource(r, user, m.slug, navCache); err != nil {
 			return web.Fail(err)
 		}
 	case len(segments) == 3 && segments[2] == "edit":
@@ -129,10 +150,13 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 		if page.Relations, err = p.relationSchemas(r, user, m, parent, can.Update, false); err != nil {
 			return web.Fail(err)
 		}
+		if page.Cluster, err = p.clusterNavForResource(r, user, m.slug, navCache); err != nil {
+			return web.Fail(err)
+		}
 	default:
 		return web.Fail(errNotFound)
 	}
-	nav, err := p.navigation(r, user)
+	nav, err := p.navigation(r, user, navCache)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -190,55 +214,170 @@ func (m *resourceMeta) schemaMeta() *schema.ResourceMeta {
 	return &schema.ResourceMeta{Slug: m.slug, Label: m.pluralLabel, SingularLabel: m.label}
 }
 
-// navigation is the dashboard, then each group with the resources the user may list; a group with none is
-// left out. Badges are read on every call; a failing one is logged and left out, so it cannot break every
-// page.
-func (p *Panel[U]) navigation(r *web.Request, user *U) ([]schema.NavGroup, error) {
+func (p *Panel[U]) findCluster(slug string) *compiledCluster {
+	for i := range p.clusters {
+		if p.clusters[i].slug == slug {
+			return &p.clusters[i]
+		}
+	}
+	return nil
+}
+
+// navItemResult caches one resource's navigation visibility and badge within a single _schema request,
+// so pages inside a cluster do not evaluate CanViewAny or NavigationBadge twice.
+type navItemResult struct {
+	visible bool
+	item    schema.NavItem
+}
+
+func (p *Panel[U]) evalResourceNavItem(r *web.Request, user *U, slug string, cache map[string]navItemResult) (navItemResult, error) {
+	if cached, ok := cache[slug]; ok {
+		return cached, nil
+	}
+	res := p.findResource(slug)
+	if res == nil || res.meta().hiddenInNavigation {
+		ev := navItemResult{}
+		cache[slug] = ev
+		return ev, nil
+	}
+	ok, err := res.canViewAny(r, user)
+	if err != nil {
+		return navItemResult{}, err
+	}
+	if !ok {
+		ev := navItemResult{}
+		cache[slug] = ev
+		return ev, nil
+	}
+	m := res.meta()
+	item := schema.NavItem{Label: m.pluralLabel, Page: m.slug, Icon: m.icon}
+	if n, err := res.badge(r, user); err != nil {
+		slog.ErrorContext(r, "tinoleaf: navigation badge failed", "resource", m.slug, "error", err)
+	} else if n != nil {
+		b := int(*n)
+		item.Badge = &b
+	}
+	ev := navItemResult{visible: true, item: item}
+	cache[slug] = ev
+	return ev, nil
+}
+
+// buildClusterNav computes the visible secondary navigation and aggregated badge for one cluster.
+// Sections with no visible resource are omitted; returns (nil, nil, nil) when no resource is visible.
+func (p *Panel[U]) buildClusterNav(r *web.Request, user *U, c compiledCluster, cache map[string]navItemResult) (*schema.ClusterNav, *int, error) {
+	var sections []schema.ClusterSection
+	badgeSum := 0
+	hasBadge := false
+	for _, sec := range c.sections {
+		var items []schema.NavItem
+		for _, slug := range sec.resourceSlugs {
+			ev, err := p.evalResourceNavItem(r, user, slug, cache)
+			if err != nil {
+				return nil, nil, err
+			}
+			if !ev.visible {
+				continue
+			}
+			items = append(items, ev.item)
+			if ev.item.Badge != nil {
+				badgeSum += *ev.item.Badge
+				hasBadge = true
+			}
+		}
+		if len(items) > 0 {
+			sections = append(sections, schema.ClusterSection{Label: sec.label, Items: items})
+		}
+	}
+	if len(sections) == 0 {
+		return nil, nil, nil
+	}
+	var badge *int
+	if hasBadge {
+		b := badgeSum
+		badge = &b
+	}
+	return &schema.ClusterNav{
+		Slug:     c.slug,
+		Label:    c.label,
+		Icon:     c.icon,
+		Sections: sections,
+	}, badge, nil
+}
+
+func (p *Panel[U]) clusterNavForResource(r *web.Request, user *U, resourceSlug string, cache map[string]navItemResult) (*schema.ClusterNav, error) {
+	idx, ok := p.resourceCluster[resourceSlug]
+	if !ok {
+		return nil, nil
+	}
+	cn, _, err := p.buildClusterNav(r, user, p.clusters[idx], cache)
+	return cn, err
+}
+
+// navigation is the dashboard, then each group or cluster in declaration order with the items the user
+// may list; empty groups and clusters with no visible resource are left out. Badges are read on every
+// call; a failing one is logged and left out, so it cannot break every page.
+func (p *Panel[U]) navigation(r *web.Request, user *U, cache map[string]navItemResult) ([]schema.NavGroup, error) {
 	groups := []schema.NavGroup{{Items: []schema.NavItem{{Label: textDashboard.in(p.locale), Page: "", Icon: schema.IconGauge}}}}
-	current := &groups[0]
 	pending := schema.NavGroup{}
+	inGroup := false
+	inCluster := false
 	flush := func() {
-		if len(pending.Items) > 0 {
+		if inGroup && len(pending.Items) > 0 {
 			groups = append(groups, pending)
 		}
+		pending = schema.NavGroup{}
+		inGroup = false
 	}
-	inGroup := false
 	for _, entry := range p.nav {
-		if entry.resource == nil {
-			if inGroup {
-				flush()
+		switch entry.kind {
+		case navEntryGroup:
+			flush()
+			inCluster = false
+			pending = schema.NavGroup{Label: entry.label, Items: []schema.NavItem{}}
+			inGroup = true
+		case navEntryCluster:
+			flush()
+			inCluster = true
+			c := p.findCluster(entry.clusterSlug)
+			if c == nil {
+				continue
 			}
-			pending, inGroup = schema.NavGroup{Label: entry.group, Items: []schema.NavItem{}}, true
-			continue
-		}
-		res := p.findResource(entry.resource.slug())
-		if res.meta().hiddenInNavigation {
-			continue
-		}
-		ok, err := res.canViewAny(r, user)
-		if err != nil {
-			return nil, err
-		}
-		if !ok {
-			continue
-		}
-		m := res.meta()
-		item := schema.NavItem{Label: m.pluralLabel, Page: m.slug, Icon: m.icon}
-		if n, err := res.badge(r, user); err != nil {
-			slog.ErrorContext(r, "tinoleaf: navigation badge failed", "resource", m.slug, "error", err)
-		} else if n != nil {
-			b := int(*n)
-			item.Badge = &b
-		}
-		if inGroup {
-			pending.Items = append(pending.Items, item)
-		} else {
-			current.Items = append(current.Items, item)
+			cn, badge, err := p.buildClusterNav(r, user, *c, cache)
+			if err != nil {
+				return nil, err
+			}
+			if cn != nil {
+				groups = append(groups, schema.NavGroup{
+					Items: []schema.NavItem{{
+						Label: c.label,
+						Page:  c.slug,
+						Icon:  c.icon,
+						Badge: badge,
+					}},
+				})
+			}
+		case navEntryClusterSection:
+			// Evaluated inside buildClusterNav.
+		case navEntryResource:
+			if inCluster || entry.resource == nil {
+				// Resources in a cluster live inside Page.cluster, never directly in sidebar navigation.
+				continue
+			}
+			ev, err := p.evalResourceNavItem(r, user, entry.resource.slug(), cache)
+			if err != nil {
+				return nil, err
+			}
+			if !ev.visible {
+				continue
+			}
+			if inGroup {
+				pending.Items = append(pending.Items, ev.item)
+			} else {
+				groups[0].Items = append(groups[0].Items, ev.item)
+			}
 		}
 	}
-	if inGroup {
-		flush()
-	}
+	flush()
 	return groups, nil
 }
 

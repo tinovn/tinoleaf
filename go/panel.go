@@ -35,6 +35,10 @@ type Panel[U auth.Authenticatable] struct {
 
 	// runtime is the panel's resources as Register compiled them.
 	runtime []resourceRuntime[U]
+	// clusters is the panel's compiled menu clusters, populated during Register.
+	clusters []compiledCluster
+	// resourceCluster maps a resource slug to its index in clusters.
+	resourceCluster map[string]int
 
 	widgets []Widget[U]
 
@@ -55,10 +59,37 @@ type Panel[U auth.Authenticatable] struct {
 	all []AnyPanel
 }
 
-// navEntry is a resource in menu order, or (resource nil) the start of a labelled group.
+type navEntryKind uint8
+
+const (
+	navEntryResource navEntryKind = iota
+	navEntryGroup
+	navEntryCluster
+	navEntryClusterSection
+)
+
+// navEntry is one declaration in menu order: a resource, a navigation group heading, a menu cluster,
+// or a section heading inside the currently open cluster.
 type navEntry[U auth.Authenticatable] struct {
-	group    string
-	resource ResourceOf[U]
+	kind        navEntryKind
+	label       string
+	clusterSlug string
+	clusterIcon schema.Icon
+	resource    ResourceOf[U]
+}
+
+// compiledClusterSection is one titled or untitled section inside a compiled menu cluster.
+type compiledClusterSection struct {
+	label         string
+	resourceSlugs []string
+}
+
+// compiledCluster is a menu cluster verified at boot: its slug, label, icon, and sections in order.
+type compiledCluster struct {
+	slug     string
+	label    string
+	icon     schema.Icon
+	sections []compiledClusterSection
 }
 
 // NewPanel returns a panel with the id (a slug, such as "admin") served at /<id>, in Vietnamese, in the
@@ -161,14 +192,30 @@ func (p *Panel[U]) twoFactorOn() bool {
 }
 
 // NavigationGroup starts a labelled group of the menu; resources added after it belong to it.
+// Calling NavigationGroup closes any currently open cluster.
 func (p *Panel[U]) NavigationGroup(label string) *Panel[U] {
-	p.nav = append(p.nav, navEntry[U]{group: label})
+	p.nav = append(p.nav, navEntry[U]{kind: navEntryGroup, label: label})
 	return p
 }
 
-// Resource adds a resource, in menu order.
+// Cluster closes any currently open navigation group or cluster and starts a menu cluster shown as
+// a single item in its own untitled sidebar group. Resources added after Cluster belong to it until
+// the next NavigationGroup or Cluster call.
+func (p *Panel[U]) Cluster(slug, label string, icon schema.Icon) *Panel[U] {
+	p.nav = append(p.nav, navEntry[U]{kind: navEntryCluster, clusterSlug: slug, label: label, clusterIcon: icon})
+	return p
+}
+
+// ClusterSection starts a labelled section inside the currently open cluster's secondary navigation.
+// Resources declared in a cluster before the first ClusterSection appear in a leading untitled section.
+func (p *Panel[U]) ClusterSection(label string) *Panel[U] {
+	p.nav = append(p.nav, navEntry[U]{kind: navEntryClusterSection, label: label})
+	return p
+}
+
+// Resource adds a resource, in menu order, to the currently open navigation group or cluster.
 func (p *Panel[U]) Resource(r ResourceOf[U]) *Panel[U] {
-	p.nav = append(p.nav, navEntry[U]{resource: r})
+	p.nav = append(p.nav, navEntry[U]{kind: navEntryResource, resource: r})
 	return p
 }
 

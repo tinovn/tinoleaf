@@ -31,68 +31,73 @@ var reservedActionNames = []string{
 // neither sortable nor searchable and searchable columns have plain names. A mistake stops the app
 // with a message saying how to fix it, instead of failing on a request later.
 func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
-	fail := func(format string, args ...any) error {
-		return fmt.Errorf("Tinoleaf panel `%s`: %s", p.id, fmt.Sprintf(format, args...))
+	resources, _, _, err := p.checkPanel()
+	return resources, err
+}
+
+func (p *Panel[U]) checkPanel() ([]resourceRuntime[U], []compiledCluster, map[string]int, error) {
+	fail := func(format string, args ...any) ([]resourceRuntime[U], []compiledCluster, map[string]int, error) {
+		return nil, nil, nil, fmt.Errorf("Tinoleaf panel `%s`: %s", p.id, fmt.Sprintf(format, args...))
 	}
 	if p.access == nil {
-		return nil, fail("no Access(..). Add .Access(policies.ViewAdminPanel): it decides who may use the panel.")
+		return fail("no Access(..). Add .Access(policies.ViewAdminPanel): it decides who may use the panel.")
 	}
 	if !validSlug(p.id) {
-		return nil, fail("the id must use lowercase letters, digits and `-`, such as `admin`.")
+		return fail("the id must use lowercase letters, digits and `-`, such as `admin`.")
 	}
 	if !validPath(p.path) {
-		return nil, fail("path `%s` must look like `/admin` (lowercase letters, digits, `-`, `_`).", p.path)
+		return fail("path `%s` must look like `/admin` (lowercase letters, digits, `-`, `_`).", p.path)
 	}
 	if p.path == "/vendor" || strings.HasPrefix(p.path, "/vendor/") {
-		return nil, fail("path `%s` is under `/vendor`, where the app serves Tinoleaf's assets; pick another path.", p.path)
+		return fail("path `%s` is under `/vendor`, where the app serves Tinoleaf's assets; pick another path.", p.path)
 	}
 	if p.brandColor != "" && !validColor(p.brandColor) {
-		return nil, fail("brand colour `%s` must be `#` and six hex digits, such as `#1a40a0`.", p.brandColor)
+		return fail("brand colour `%s` must be `#` and six hex digits, such as `#1a40a0`.", p.brandColor)
 	}
 	if p.chromeColor != "" && !validColor(p.chromeColor) {
-		return nil, fail("chrome colour `%s` must be `#` and six hex digits, such as `#0f2a6e`.", p.chromeColor)
+		return fail("chrome colour `%s` must be `#` and six hex digits, such as `#0f2a6e`.", p.chromeColor)
 	}
 	if p.assetPrefix != "" && !validAssetPrefix(p.assetPrefix) {
-		return nil, fail("asset prefix `%s` must start with `/`, not end with `/`, and contain no `?`, `#`, `\"`, `\\`, `//` or whitespace.", p.assetPrefix)
+		return fail("asset prefix `%s` must start with `/`, not end with `/`, and contain no `?`, `#`, `\"`, `\\`, `//` or whitespace.", p.assetPrefix)
 	}
 	if p.globalSearchPlaceholderSet && strings.TrimSpace(p.globalSearchPlaceholderText()) == "" {
-		return nil, fail("GlobalSearchPlaceholder cannot be empty. Pass a non-empty string or omit .GlobalSearchPlaceholder(..) to use the default placeholder.")
+		return fail("GlobalSearchPlaceholder cannot be empty. Pass a non-empty string or omit .GlobalSearchPlaceholder(..) to use the default placeholder.")
 	}
 	if p.notificationsPollSeconds != 0 {
 		if !p.databaseNotifications {
-			return nil, fail("NotificationsPollSeconds without DatabaseNotifications(); add `.DatabaseNotifications()`.")
+			return fail("NotificationsPollSeconds without DatabaseNotifications(); add `.DatabaseNotifications()`.")
 		}
 		if p.notificationsPollSeconds < 30 || p.notificationsPollSeconds > 300 {
-			return nil, fail("NotificationsPollSeconds(%d) must be 30 to 300.", p.notificationsPollSeconds)
+			return fail("NotificationsPollSeconds(%d) must be 30 to 300.", p.notificationsPollSeconds)
 		}
 	}
 	if p.environmentLabel != "" && (strings.TrimSpace(p.environmentLabel) == "" || utf8.RuneCountInString(p.environmentLabel) > 40) {
-		return nil, fail("EnvironmentLabel must be 1 to 40 characters.")
+		return fail("EnvironmentLabel must be 1 to 40 characters.")
 	}
 	if p.profile != nil {
 		if p.profile.passwordMinLength < 8 || p.profile.passwordMinLength > 128 {
-			return nil, fail("PasswordMinLength(%d) must be 8 to 128.", p.profile.passwordMinLength)
+			return fail("PasswordMinLength(%d) must be 8 to 128.", p.profile.passwordMinLength)
 		}
 		if issuer := p.profile.twoFactorIssuer; issuer != "" && (strings.TrimSpace(issuer) == "" || utf8.RuneCountInString(issuer) > 60 || strings.Contains(issuer, ":")) {
-			return nil, fail("TwoFactor(issuer) needs 1 to 60 characters without `:`.")
+			return fail("TwoFactor(issuer) needs 1 to 60 characters without `:`.")
 		}
 	}
 	if len(p.demoLogins) > 5 {
-		return nil, fail("%d demo logins; at most 5.", len(p.demoLogins))
+		return fail("%d demo logins; at most 5.", len(p.demoLogins))
 	}
 	for _, login := range p.demoLogins {
 		if strings.TrimSpace(login.Label) == "" || utf8.RuneCountInString(login.Label) > 60 {
-			return nil, fail("each demo login needs a label of 1 to 60 characters.")
+			return fail("each demo login needs a label of 1 to 60 characters.")
 		}
 		if strings.TrimSpace(login.Email) == "" || login.Password == "" {
-			return nil, fail("demo login `%s` needs an email and a password.", login.Label)
+			return fail("demo login `%s` needs an email and a password.", login.Label)
 		}
 	}
 	if _, err := time.LoadLocation(p.timezone); err != nil {
-		return nil, fail("time zone `%s` is not an IANA name such as Asia/Ho_Chi_Minh.", p.timezone)
+		return fail("time zone `%s` is not an IANA name such as Asia/Ho_Chi_Minh.", p.timezone)
 	}
 	if p.locale != Vi && p.locale != En {
-		return nil, fail("locale `%s` must be tinoleaf.Vi or tinoleaf.En.", p.locale)
+		return fail("locale `%s` must be tinoleaf.Vi or tinoleaf.En.", p.locale)
 	}
 	slugs := map[string]bool{}
 	slugModels := map[string]reflect.Type{}
@@ -100,59 +105,63 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 	for _, r := range p.resources() {
 		slug := r.slug()
 		if !validSlug(slug) {
-			return nil, fail("slug `%s` must use lowercase letters, digits and `-`.", slug)
+			return fail("slug `%s` must use lowercase letters, digits and `-`.", slug)
 		}
 		if slugs[slug] {
-			return nil, fail("two resources use the slug `%s`.", slug)
+			return fail("two resources use the slug `%s`.", slug)
 		}
 		slugs[slug] = true
 		if slug == "profile" && p.profile != nil {
-			return nil, fail("the slug `profile` is the profile page's; give the resource another slug.")
+			return fail("the slug `profile` is the profile page's; give the resource another slug.")
 		}
 		slugModels[slug] = r.modelType()
 		// Related titles and choices are found by model, so a model has one resource in a panel.
 		if models[r.modelType()] {
-			return nil, fail("two resources use the model `%s`; a model has one resource in a panel.", r.modelType())
+			return fail("two resources use the model `%s`; a model has one resource in a panel.", r.modelType())
 		}
 		models[r.modelType()] = true
+	}
+	clusters, resourceCluster, err := p.checkClusters(slugs)
+	if err != nil {
+		return fail("%v", err)
 	}
 	var out []resourceRuntime[U]
 	for _, r := range p.resources() {
 		rt, err := r.compile(p)
 		if err != nil {
-			return nil, fail("%v", err)
+			return fail("%v", err)
 		}
 		m := rt.meta()
 		if len(m.table.columns) == 0 {
-			return nil, fail("`%s` table has no column. Add at least one: NewTable().Column(tinoleaf.NewTextColumn(&p.Name)).", m.slug)
+			return fail("`%s` table has no column. Add at least one: NewTable().Column(tinoleaf.NewTextColumn(&p.Name)).", m.slug)
 		}
 		if m.form != nil {
 			if err := checkForm(m.slug, m.form, m.userType, true); err != nil {
-				return nil, fail("%v", err)
+				return fail("%v", err)
 			}
 		}
 		if t := m.table.schema.PerPage; t != 0 && !slices.Contains([]int{10, 25, 50, 100}, t) {
-			return nil, fail("`%s` table: PerPage(%d) must be 10, 25, 50 or 100.", m.slug, t)
+			return fail("`%s` table: PerPage(%d) must be 10, 25, 50 or 100.", m.slug, t)
 		}
 		if m.infolist != nil {
 			if cols := m.infolist.schema.Columns; cols != 0 && (cols < 1 || cols > 3) {
-				return nil, fail("`%s` infolist: Columns(%d) must be 1, 2 or 3.", m.slug, cols)
+				return fail("`%s` infolist: Columns(%d) must be 1, 2 or 3.", m.slug, cols)
 			}
 			for i, s := range m.infolist.schema.Sections {
 				if len(s.Entries) == 0 {
-					return nil, fail("`%s` infolist: section %d (%q) has no entry.", m.slug, i+1, s.Title)
+					return fail("`%s` infolist: section %d (%q) has no entry.", m.slug, i+1, s.Title)
 				}
 				if s.Columns != 0 && (s.Columns < 1 || s.Columns > 3) {
-					return nil, fail("`%s` infolist: section %d (%q) Columns(%d) must be 1, 2 or 3.", m.slug, i+1, s.Title, s.Columns)
+					return fail("`%s` infolist: section %d (%q) Columns(%d) must be 1, 2 or 3.", m.slug, i+1, s.Title, s.Columns)
 				}
 			}
 			if err := checkEntryURLs(m.slug, m.infolist.entries, m.model.Type); err != nil {
-				return nil, fail("%v", err)
+				return fail("%v", err)
 			}
 		}
 		if slices.Contains(m.table.schema.Actions, schema.RowAction{Type: schema.RowActionView}) &&
 			(m.infolist == nil || len(m.infolist.entries) == 0) {
-			return nil, fail("`%s` table uses ViewAction, but the resource has no Infolist. Set Infolist: func(p *M) *tinoleaf.Infolist with at least one entry.", m.slug)
+			return fail("`%s` table uses ViewAction, but the resource has no Infolist. Set Infolist: func(p *M) *tinoleaf.Infolist with at least one entry.", m.slug)
 		}
 		if m.softDelete == nil {
 			for _, check := range []struct {
@@ -165,32 +174,32 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 				{slices.Contains(m.table.schema.BulkActions, schema.BulkAction{Type: schema.BulkActionForceDelete}), "BulkForceDeleteAction"},
 			} {
 				if check.present {
-					return nil, fail("`%s` table uses %s, but the resource has no SoftDelete field. Set SoftDelete: func(p *M) **time.Time { return &p.DeletedAt }.", m.slug, check.name)
+					return fail("`%s` table uses %s, but the resource has no SoftDelete field. Set SoftDelete: func(p *M) **time.Time { return &p.DeletedAt }.", m.slug, check.name)
 				}
 			}
 		}
 		if err := checkColumnLimits(m.slug, m.table.columns); err != nil {
-			return nil, fail("%v", err)
+			return fail("%v", err)
 		}
 		if err := checkColumnURLs(m.slug, m.table.columns, m.model.Type); err != nil {
-			return nil, fail("%v", err)
+			return fail("%v", err)
 		}
 		if err := checkFilterDefaults(m.slug, m.table.filters); err != nil {
-			return nil, fail("%v", err)
+			return fail("%v", err)
 		}
 		if err := checkTableReorder(m.slug, m.table, m.model.Type, m.userType); err != nil {
-			return nil, fail("%v", err)
+			return fail("%v", err)
 		}
 		if err := checkTableEmptyAction(m.slug, m.table); err != nil {
-			return nil, fail("%v", err)
+			return fail("%v", err)
 		}
 		var relations []*compiledRelation
 		for _, c := range m.table.columns {
 			if c.searchable && !plainIdentifier(c.source.Name) {
-				return nil, fail("`%s` table: the searchable column `%s` must have a plain name (letters, digits, `_`).", m.slug, c.source.Name)
+				return fail("`%s` table: the searchable column `%s` must have a plain name (letters, digits, `_`).", m.slug, c.source.Name)
 			}
 			if c.relation != nil && (c.sortable || c.searchable) {
-				return nil, fail("`%s` table: the relationship column `%s` cannot be sortable or searchable.", m.slug, c.name)
+				return fail("`%s` table: the relationship column `%s` cannot be sortable or searchable.", m.slug, c.name)
 			}
 			relations = append(relations, c.relation)
 		}
@@ -209,31 +218,120 @@ func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
 		}
 		for _, rel := range relations {
 			if rel != nil && !models[rel.target.Type] {
-				return nil, fail("`%s` uses a relationship to `%s`, but the panel has no resource for `%s`. Add one with .Resource(..): its Query and policies decide which records the relationship may show.",
+				return fail("`%s` uses a relationship to `%s`, but the panel has no resource for `%s`. Add one with .Resource(..): its Query and policies decide which records the relationship may show.",
 					m.slug, rel.target.Type, rel.target.Type)
 			}
 		}
 		if err := checkGlobalSearchColumns(m.slug, m.globalSearchColumnNames()); err != nil {
-			return nil, fail("%v", err)
+			return fail("%v", err)
 		}
 		if err := checkResourceActions(m, models); err != nil {
-			return nil, fail("%v", err)
+			return fail("%v", err)
 		}
 		if err := checkRelationManagers(m, slugModels, models); err != nil {
-			return nil, fail("%v", err)
+			return fail("%v", err)
 		}
 		if err := checkResourceCSV(m); err != nil {
-			return nil, fail("%v", err)
+			return fail("%v", err)
 		}
 		if err := checkFileFields(m); err != nil {
-			return nil, fail("%v", err)
+			return fail("%v", err)
 		}
 		out = append(out, rt)
 	}
 	if err := p.checkWidgets(out); err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
-	return out, nil
+	return out, clusters, resourceCluster, nil
+}
+
+// checkClusters validates all menu clusters and cluster sections declared on p and builds the
+// compiled cluster table plus the resource-slug -> cluster-index lookup map.
+func (p *Panel[U]) checkClusters(resourceSlugs map[string]bool) ([]compiledCluster, map[string]int, error) {
+	var clusters []compiledCluster
+	resourceCluster := map[string]int{}
+	clusterSlugs := map[string]bool{}
+
+	var active *compiledCluster
+	activeCount := 0
+	closeCluster := func() error {
+		if active == nil {
+			return nil
+		}
+		if activeCount == 0 {
+			return fmt.Errorf("cluster `%s` has no resource. Add at least one .Resource(..) after .Cluster(%q, ..).", active.slug, active.slug)
+		}
+		idx := len(clusters)
+		clusters = append(clusters, *active)
+		for _, sec := range active.sections {
+			for _, slug := range sec.resourceSlugs {
+				resourceCluster[slug] = idx
+			}
+		}
+		active = nil
+		activeCount = 0
+		return nil
+	}
+
+	for _, entry := range p.nav {
+		switch entry.kind {
+		case navEntryGroup:
+			if err := closeCluster(); err != nil {
+				return nil, nil, err
+			}
+		case navEntryCluster:
+			if err := closeCluster(); err != nil {
+				return nil, nil, err
+			}
+			slug := entry.clusterSlug
+			if strings.HasPrefix(slug, "_") {
+				return nil, nil, fmt.Errorf("cluster slug `%s` is reserved (slugs starting with `_` are internal endpoints); give the cluster another slug.", slug)
+			}
+			if slug == "profile" || slug == "login" || slug == "logout" {
+				return nil, nil, fmt.Errorf("cluster slug `%s` is a reserved panel page; give the cluster another slug.", slug)
+			}
+			if !validSlug(slug) {
+				return nil, nil, fmt.Errorf("cluster slug `%s` must use lowercase letters, digits and `-` (1 to 64 characters, not starting with `-`).", slug)
+			}
+			if resourceSlugs[slug] {
+				return nil, nil, fmt.Errorf("cluster slug `%s` collides with resource `%s`; give the cluster or resource a unique slug.", slug, slug)
+			}
+			if clusterSlugs[slug] {
+				return nil, nil, fmt.Errorf("two clusters use the slug `%s`; give each cluster a unique slug.", slug)
+			}
+			if strings.TrimSpace(entry.label) == "" {
+				return nil, nil, fmt.Errorf("cluster `%s` label cannot be empty. Pass a non-empty label to .Cluster(%q, label, icon).", slug, slug)
+			}
+			clusterSlugs[slug] = true
+			active = &compiledCluster{
+				slug:  slug,
+				label: entry.label,
+				icon:  entry.clusterIcon,
+			}
+		case navEntryClusterSection:
+			if active == nil {
+				return nil, nil, fmt.Errorf("ClusterSection(%q) called outside a cluster. Call .Cluster(slug, label, icon) before .ClusterSection(..).", entry.label)
+			}
+			if strings.TrimSpace(entry.label) == "" {
+				return nil, nil, fmt.Errorf("cluster `%s` section label cannot be empty. Pass a non-empty label to .ClusterSection(label).", active.slug)
+			}
+			active.sections = append(active.sections, compiledClusterSection{label: entry.label})
+		case navEntryResource:
+			if active == nil || entry.resource == nil {
+				continue
+			}
+			if len(active.sections) == 0 {
+				active.sections = append(active.sections, compiledClusterSection{})
+			}
+			last := &active.sections[len(active.sections)-1]
+			last.resourceSlugs = append(last.resourceSlugs, entry.resource.slug())
+			activeCount++
+		}
+	}
+	if err := closeCluster(); err != nil {
+		return nil, nil, err
+	}
+	return clusters, resourceCluster, nil
 }
 
 func validPath(path string) bool {
