@@ -44,6 +44,7 @@ import {
 } from "../schema";
 import { ApiErrorView } from "../states/api-error-view";
 import { LoadingState } from "../states/loading-state";
+import { clusterBreadcrumb } from "../shell/cluster-nav";
 import { TrashedBanner } from "../pages/trashed-banner";
 import { RelationManagersSection } from "../relations/relation-section";
 import { snapshotVisibleForm } from "./repeater-utils";
@@ -115,7 +116,7 @@ function FormHeader({ page, actions }: { page: Page; actions?: ReactNode }) {
       {resource && (
         <Breadcrumbs
           className="mb-3"
-          items={[[resource.label, pageHref(page.panel.path, resource.slug)], [page.page.title]]}
+          items={[...clusterBreadcrumb(page), [resource.label, pageHref(page.panel.path, resource.slug)], [page.page.title]]}
         />
       )}
       <PageHeader title={page.page.title} actions={actions} />

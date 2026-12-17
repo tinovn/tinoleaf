@@ -173,9 +173,18 @@ test.describe.serial("signed-in locale, theme, narrow screen, and sign-out", () 
 
       await menuButton.click();
       await expect(menuButton).toHaveAttribute("aria-expanded", "true");
-      await nav.getByRole("link", { name: "Danh mục" }).click();
+      await nav.getByRole("link", { name: "Cài đặt" }).click();
       await expect(page).toHaveURL(/\/admin\/categories$/);
       await expect(menuButton).toHaveAttribute("aria-expanded", "false");
+      const clusterSelect = page
+        .getByRole("navigation", { name: "Cài đặt" })
+        .getByRole("combobox", { name: "Mục trong Cài đặt" });
+      await expect(clusterSelect).toBeVisible();
+      await expect(clusterSelect).toHaveValue("categories");
+      await clusterSelect.selectOption("staff");
+      await expect(page).toHaveURL(/\/admin\/staff$/);
+      await clusterSelect.selectOption("categories");
+      await expect(page).toHaveURL(/\/admin\/categories$/);
       const categoriesTable = page.getByRole("table", { name: "Danh sách danh mục" });
       await expect(categoriesTable).not.toHaveAttribute("aria-busy", "true");
       await expect(categoriesTable.locator("tbody tr").first()).toBeVisible();

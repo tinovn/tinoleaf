@@ -14,7 +14,7 @@ Khi `laravel.New` chạy `tinoleaf.New(panels...)`, Tinoleaf biên dịch trư�
 client := tests.New(t)
 ```
 
-| Hạng mục kiểm tra | Điều kiện bắt buộc ở `go/v0.2.6` |
+| Hạng mục kiểm tra | Điều kiện bắt buộc ở `go/v0.2.7` |
 | --- | --- |
 | Phiên bản schema bộ hiển thị | Tệp nhúng `go/dist/BUILD.txt` phải khớp `tinoleaf.SchemaVersion` (`1`) |
 | Nhiều panel | Nhiều panel có thể dùng chung một kiểu người dùng `U` đặt cạnh nhau (ví dụ `/admin` và `/warehouse`); trùng id, trùng path hoặc path lồng nhau (như `/admin` và `/admin/stock`) sẽ dừng khởi động |
@@ -23,6 +23,7 @@ client := tests.New(t)
 | Hồ sơ, thông báo, khu nhân viên và tài khoản demo | `PasswordMinLength` trong `8..128`; `TwoFactor(issuer)` dài 1–60 ký tự và không có `:`; `NotificationsPollSeconds` trong `30..300` kèm `DatabaseNotifications()`; `EnvironmentLabel` dài 1–40 ký tự; tối đa 5 tài khoản demo đủ nhãn, email và mật khẩu |
 | `Query` và 5 policy của resource | `Query`, `CanViewAny`, `CanView`, `CanCreate`, `CanUpdate` và `CanDelete` đều bắt buộc khác `nil` |
 | Duy nhất slug và model | Mỗi `Resource.Slug` dài 1–64 ký tự (`a-z`, `0-9`, `-`) và không trùng (slug `profile` được giữ riêng khi bật `Panel.Profile`); mỗi struct model `M` chỉ gắn với tối đa một resource trong cùng panel |
+| Nhóm menu (`Cluster`, `ClusterSection`) | `slug` nhóm đúng dạng `Slug` (`a-z`, `0-9`, `-`, 1–64 ký tự, không mở đầu bằng `-`), không trùng slug resource hay nhóm khác, không dùng tên dành riêng (`profile`, `login`, `logout`, hoặc bắt đầu bằng `_`), có ít nhất một `.Resource(..)`, không gọi `.ClusterSection(..)` ngoài nhóm, và nhãn nhóm lẫn nhãn phần đều không rỗng |
 | Resource đích của quan hệ | Mọi `.Relationship(..)` trên cột bảng, bộ lọc, trường form, mục infolist, trường hộp thoại action, quản lý quan hệ hoặc cột `TableWidget` phải trỏ tới model đã có resource trong cùng panel, và trường JSON trên struct input phải khớp tên cột khoá ngoại |
 | Sắp xếp / tìm trên quan hệ | Cột quan hệ không được gắn `.Sortable()` hoặc `.Searchable()` |
 | Giới hạn bảng, form, infolist và widget | `Table.PerPage` nhận `10`, `25`, `50`, `100`; `Table.EmptyAction` và quan hệ `.EmptyAction` đòi bảng có `EmptyState`, nhãn `1..60` ký tự và URL cố định hợp lệ theo luật URL tương đối; `Columns` của `Form`, `Section` và `Fieldset` nhận `1..4` (không trộn section/field cấp trên với `Tabs`); `Infolist` nhận `1..3` cột và `ViewAction()` đòi `Infolist` không rỗng; id widget đúng dạng slug và duy nhất; `TableWidget` giới hạn `1..100` dòng và có ít nhất 1 cột |

@@ -26,7 +26,9 @@ Một `*tinoleaf.Panel[U]` định nghĩa một khu quản trị hoàn chỉnh g
 | `.Timezone("...")` | `"Asia/Ho_Chi_Minh"` | Múi giờ IANA hiển thị ngày giờ và truyền vào `WidgetContext.Timezone` |
 | `.Access(ability)` | Bắt buộc | Hàm `auth.Ability[U]` quyết định ai được phép vào panel |
 | `.LoginGuard(fn)` | `nil` (`true`) | Hàm `func(user *U) bool` kiểm trạng thái tài khoản lúc đăng nhập và trên mọi request |
-| `.NavigationGroup("...")` | Không nhóm | Mở một nhóm menu có tiêu đề; các `.Resource(..)` phía sau thuộc nhóm này |
+| `.NavigationGroup("...")` | Không nhóm | Mở một nhóm tiêu đề ở thanh bên (đóng nhóm menu nếu đang mở); các `.Resource(..)` phía sau thuộc nhóm này |
+| `.Cluster(slug, label, icon)` | — | Đóng nhóm tiêu đề hoặc nhóm menu đang mở và tạo một nhóm menu đứng riêng trong một `NavGroup` không tiêu đề; các `.Resource(..)` phía sau thuộc nhóm này |
+| `.ClusterSection("...")` | Không tiêu đề | Mở một phần có tiêu đề trong menu con của nhóm menu đang mở |
 | `.Resource(r)` | — | Đăng ký một `*Resource[M, U]` theo thứ tự xuất hiện trên menu |
 | `.Widget(w)` | — | Thêm `*StatsWidget[U]`, `*ChartWidget[U]` hoặc `*TableWidget[M, U]` lên trang tổng quan |
 | `.GlobalSearchPlaceholder("...")` | Mặc định theo ngôn ngữ | Chữ gợi ý hiển thị trong ô tìm kiếm toàn panel (`⌘K`) trên `Topbar` |
@@ -56,6 +58,18 @@ panel := tinoleaf.NewPanel[models.User]("warehouse").
 - **Màu khung (`.ChromeColor("#rrggbb")`):** độc lập hoàn toàn với `BrandColor`. Khi đặt, nền thanh bên, thanh trên và khối minh hoạ (cùng hình lá) ở trang đăng nhập lấy sắc từ màu khung ở cả khu khách lẫn khu nhân viên, cả sáng lẫn tối (ở chế độ tối, nền khung tự làm tối thêm cho hợp nền tối). Mọi cặp chữ/nền trong khung (chữ chính/phụ/mờ, mục đang chọn kèm viền nhận diện, ô đếm, ô tìm kiếm, nhãn môi trường, tên panel) đều đạt **≥ 4,5:1** và được áp qua CSSOM giữ nguyên CSP. Khi bỏ trống, khung giữ nguyên mặc định của khu mà không đè bất kỳ token nào; màu sai dạng `#rrggbb` dừng ứng dụng lúc khởi động giống `BrandColor`.
 - **Logo cùng nguồn (`.Logo(..)`):** ảnh phải nằm cùng nguồn với ứng dụng (chính sách CSP `img-src 'self' data:`; đường dẫn ngoài nguồn hoặc khác giao thức HTTP/HTTPS sẽ bị bỏ qua). Khi hợp lệ, logo xuất hiện ở thanh bên, đầu trang đăng nhập và mặc định **thay cho hình lá 3D** ở khối minh hoạ (`AuthHero`) bên cạnh biểu mẫu đăng nhập (logo đặt giữa vùng minh hoạ với cỡ vừa phải, giữ nguyên tiêu đề và mô tả). Không đặt `Logo` thì trang đăng nhập giữ nguyên hình lá mặc định.
 - **Giữ hình lá 3D khi có logo (`.LoginScene()`):** phát `panel.brand.login_scene: true` trong cả `Boot` và `Page` (vắng khi không gọi). Khối minh hoạ bên phải trang đăng nhập giữ nguyên hình lá 3D (theo `ChromeColor` nếu có) cùng nhãn, tiêu đề và đoạn chữ mặc định kể cả khi panel đặt `.Logo(..)` cùng nguồn, trong khi logo vẫn hiện ở đầu trang đăng nhập và thanh bên. Bật `.LoginScene()` mà không đặt `Logo` cho kết quả như mặc định.
+
+## Nhóm menu {#nhom-menu}
+
+Khi khu quản trị có nhiều resource phụ (như danh mục, cấu hình, nhân viên), dùng `.Cluster(slug, label, icon)` và `.ClusterSection(label)` để gom chúng thành một mục duy nhất trên thanh bên cùng menu con riêng ở từng trang bên trong:
+
+{{go-snippet:admin-cluster}}
+
+- **Thứ tự gọi:** `.Cluster(slug, label, icon)` đóng nhóm tiêu đề (`NavigationGroup`) hoặc nhóm menu đang mở và đặt mục nhóm trong một `NavGroup` không tiêu đề riêng đúng tại vị trí khai báo. Mọi `.Resource(..)` phía sau thuộc nhóm cho tới khi gặp `.NavigationGroup(..)` hoặc `.Cluster(..)` kế tiếp. `.ClusterSection(label)` mở phần có tiêu đề trong menu con; resource đặt trước `.ClusterSection(..)` đầu tiên nằm trong một phần không tiêu đề.
+- **Cách hiển thị và số đếm:** trên thanh bên (`navigation`), nhóm menu là một `NavItem` bình thường (`page` = `slug` của nhóm, `icon` tuỳ chọn, `badge` là tổng `NavigationBadge` của các resource nhìn thấy trong nhóm — vắng khi không resource nào có badge, lỗi badge được ghi log và coi như không có). Các resource thuộc nhóm không xuất hiện riêng ở thanh bên, còn đường dẫn của từng resource (`{path}/{slug}`) giữ nguyên. Trên mọi trang `list`, `create`, `edit`, `view` của resource thuộc nhóm, `_schema` trả kèm `Page.cluster` (`slug`, `label`, `icon`, `sections`) để bộ hiển thị vẽ menu con (cột trái ở màn rộng, thanh gọn ở màn hẹp) và đường dẫn vụn.
+- **Quyền xem và `HiddenInNavigation`:** mục nhóm chỉ hiện trên thanh bên khi có ít nhất một resource không đặt `HiddenInNavigation` và người dùng qua `CanViewAny`. Danh sách mục con trong `Page.cluster` cũng lọc theo cùng điều kiện, tự bỏ phần không còn mục nào. Resource đặt `HiddenInNavigation: true` bên trong nhóm không xuất hiện trong mục con và không gọi `NavigationBadge`, nhưng các trang của chính nó vẫn nhận `Page.cluster` nếu nhóm còn ít nhất một mục nhìn thấy.
+- **Trang gốc của nhóm:** `GET {path}/_schema?page=<slug nhóm>` đi qua cổng truy cập panel như các trang khác, trả `page.kind = "cluster"`, `page.title` bằng nhãn nhóm, `page.can` toàn `false`, kèm `navigation` và `cluster` để bộ hiển thị chuyển ngay tới mục đầu tiên; trả `404` khi người dùng không xem được mục con nào. Đường dẫn vỏ HTML `GET {path}/<slug nhóm>` trả `200` vỏ SPA bình thường.
+- **Các luật khởi động:** `tinoleaf.New` dừng `laravel.New` khi `slug` nhóm sai dạng `Slug` (`a-z`, `0-9`, `-`, 1–64 ký tự, không bắt đầu bằng `-`), trùng slug resource khác hoặc nhóm khác, trùng trang dành riêng (`profile`, `login`, `logout`, hoặc bắt đầu bằng `_`), nhóm không có resource nào, gọi `.ClusterSection(..)` khi không ở trong nhóm, hoặc nhãn nhóm / nhãn phần rỗng.
 
 ## Thông báo kiểm dữ liệu {#thong-bao-kiem-du-lieu}
 

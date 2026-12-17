@@ -163,10 +163,11 @@ async fn the_menu_counts_waiting_orders(app: Application) {
         })
         .collect();
     let groups: Vec<&str> = menu.iter().map(|(label, _)| label.as_str()).collect();
-    assert!(groups.ends_with(&["Bán hàng", "Hàng hoá"]), "{groups:?}");
+    assert_eq!(groups, ["", "Bán hàng", "Hàng hoá", ""], "{groups:?}");
     let sales = &menu.iter().find(|(label, _)| label == "Bán hàng").unwrap().1;
     assert_eq!(sales[0], ("orders".to_owned(), Value::from(2)));
     assert_eq!(sales[1], ("customers".to_owned(), Value::Null));
+    assert_eq!(menu[3].1, vec![("cai-dat".to_owned(), Value::Null)]);
 }
 
 #[laravel::test]

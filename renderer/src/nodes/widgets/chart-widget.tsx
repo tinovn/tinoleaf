@@ -3,7 +3,7 @@
 // inline styles). Loads its own data from `GET {path}/_widgets/{id}?range=<key>` with loading, empty, error+Retry,
 // and data states isolated from sibling widgets.
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AreaChart,
   BarChart,
@@ -25,6 +25,10 @@ import { leavingPage, WidgetError } from "./stats-widget";
 import type { WidgetContext } from "./widget-props";
 
 const DEFAULT_SERIES_COLORS: readonly Color[] = ["success", "info", "warning", "danger", "neutral"];
+
+// AreaChart default plot height (104 px) and its axis label row (mt-2 = 8 px, h-4 = 16 px; total 128 px).
+const HERO_MIN_HEIGHT = 104;
+const HERO_AXIS_HEIGHT = 24;
 
 const BAR_COLOR: Record<Color, string> = {
   success: "bg-brand",
@@ -154,6 +158,8 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
   const activeRange = chosenRange && ranges.some((r) => r.key === chosenRange) ? chosenRange : initialRange;
   const chartBoxRef = useRef<HTMLDivElement>(null);
   const [chartWidth, setChartWidth] = useState(0);
+  const heroBoxRef = useRef<HTMLDivElement>(null);
+  const [heroHeight, setHeroHeight] = useState(HERO_MIN_HEIGHT);
 
   const query = useQuery({
     queryKey: queryKeys.widget(widget.id, activeRange),
@@ -181,6 +187,7 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
   const data = valid ? (query.data as ChartWidgetData) : null;
   const failed = !query.isPending && !valid;
   const hasBarChart = data !== null && !isEmptyChart(data) && widget.variant !== "area_hero" && widget.variant !== "line";
+  const hasAreaHero = data !== null && !isEmptyChart(data) && widget.variant === "area_hero";
 
   useEffect(() => {
     if (!hasBarChart) {
@@ -203,6 +210,35 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
       ro.disconnect();
     };
   }, [hasBarChart, widget.variant]);
+
+  useLayoutEffect(() => {
+    if (!hasAreaHero) {
+      return;
+    }
+    const el = heroBoxRef.current;
+    if (!el) {
+      return;
+    }
+    const update = (entries?: ReadonlyArray<ResizeObserverEntry>) => {
+      const entryHeight = entries?.[entries.length - 1]?.contentRect?.height;
+      const boxHeight = Number.isFinite(entryHeight)
+        ? entryHeight!
+        : el.clientHeight || el.getBoundingClientRect().height;
+      const next = Number.isFinite(boxHeight)
+        ? Math.max(HERO_MIN_HEIGHT, Math.floor(boxHeight - HERO_AXIS_HEIGHT))
+        : HERO_MIN_HEIGHT;
+      setHeroHeight((prev) => (prev === next ? prev : next));
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const ro = new ResizeObserver((entries) => update(entries));
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+    };
+  }, [hasAreaHero]);
 
   if (failed && leavingPage(query.error)) return null;
 
@@ -247,18 +283,21 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
             </div>
           )}
         </div>
-        <div className="mt-3">
-          <AreaChart
-            values={primary.values}
-            labels={data.labels}
-            label={widget.title}
-            tip={(i) => (
-              <>
-                <b>{data.labels[i]}</b>
-                <span>{formatValue(primary.values[i] ?? 0)}</span>
-              </>
-            )}
-          />
+        <div ref={heroBoxRef} className="relative mt-3 min-h-[128px] flex-1">
+          <div className="absolute inset-x-0 top-0">
+            <AreaChart
+              values={primary.values}
+              labels={data.labels}
+              label={widget.title}
+              height={heroHeight}
+              tip={(i) => (
+                <>
+                  <b>{data.labels[i]}</b>
+                  <span>{formatValue(primary.values[i] ?? 0)}</span>
+                </>
+              )}
+            />
+          </div>
         </div>
       </section>
     );

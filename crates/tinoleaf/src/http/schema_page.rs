@@ -1,16 +1,18 @@
 //! `GET {path}/_schema?page=<page id>`: one page as schema v1, filtered by the user's permissions. What a
 //! user may not do is hidden here and refused again by every endpoint that reads or writes.
 
+use std::collections::HashMap;
+use std::sync::Arc;
+
 use laravel::auth::{Auth, Authenticatable};
 use laravel::http::{Json, Request};
-use std::sync::Arc;
 
 use super::support::{forbidden, not_found};
 use crate::i18n::Text;
-use crate::panel::{Panel, Panels};
+use crate::panel::{ClusterSpec, Panel, PanelNavEntry, Panels};
 use crate::schema::{
-    BulkAction, Can, GlobalSearchConfig, Icon, NavGroup, NavItem, NotificationsConfig, Page, PageKind, PageMeta,
-    RowAction,
+    BulkAction, Can, ClusterNav, ClusterSection, GlobalSearchConfig, Icon, NavGroup, NavItem, NotificationsConfig,
+    Page, PageKind, PageMeta, RowAction,
 };
 
 #[laravel::query]
@@ -40,7 +42,7 @@ pub(crate) async fn show<U: Authenticatable>(
     let segments: Vec<&str> = query.page.split('/').collect();
     // Only an edit page sets them; the view page answers on its own below.
     let mut relations = Vec::new();
-    let (meta, table, form, actions) = match segments.as_slice() {
+    let (meta, table, form, actions, cluster_slug) = match segments.as_slice() {
         [""] => (
             PageMeta {
                 kind: PageKind::Dashboard,
@@ -53,6 +55,7 @@ pub(crate) async fn show<U: Authenticatable>(
             None,
             None,
             Vec::new(),
+            None,
         ),
         ["profile"] if panel.profile.is_some() => (
             PageMeta {
@@ -66,14 +69,14 @@ pub(crate) async fn show<U: Authenticatable>(
             None,
             None,
             Vec::new(),
+            None,
         ),
-        [slug] | [slug, "create"] => {
-            let resource = panel.find_resource(slug).ok_or_else(not_found)?;
-            if !resource.can_view_any(&user) {
-                return Err(forbidden());
-            }
-            let meta = resource.meta();
-            if segments.len() == 1 {
+        [slug] => {
+            if let Some(resource) = panel.find_resource(slug) {
+                if !resource.can_view_any(&user) {
+                    return Err(forbidden());
+                }
+                let meta = resource.meta();
                 let spec = resource.table();
                 let mut table = spec.schema;
                 table.header_actions = resource.list_header_actions(&user);
@@ -91,6 +94,7 @@ pub(crate) async fn show<U: Authenticatable>(
                     delete: table.actions.contains(&RowAction::Delete)
                         || table.bulk_actions.contains(&BulkAction::BulkDelete),
                 };
+                let cluster_slug = panel.cluster_for_resource(slug).map(|cluster| cluster.slug.as_str());
                 (
                     PageMeta {
                         kind: PageKind::List,
@@ -103,31 +107,57 @@ pub(crate) async fn show<U: Authenticatable>(
                     Some(table),
                     None,
                     Vec::new(),
+                    cluster_slug,
                 )
-            } else {
-                if !resource.can_create(&user) {
-                    return Err(forbidden());
+            } else if let Some(cluster) = panel.find_cluster(slug) {
+                if !cluster.has_visible_resource(&user) {
+                    return Err(not_found());
                 }
-                let title = format!("{} {}", Text::Create.get(locale), meta.singular_label);
-                let can = Can {
-                    create: true,
-                    update: false,
-                    delete: false,
-                };
                 (
                     PageMeta {
-                        kind: PageKind::Create,
-                        title,
-                        resource: Some(meta),
+                        kind: PageKind::Cluster,
+                        title: cluster.label.clone(),
+                        resource: None,
                         record_key: None,
-                        can,
+                        can: NOTHING,
                         trashed: false,
                     },
                     None,
-                    Some(resource.form().schema),
+                    None,
                     Vec::new(),
+                    Some(cluster.slug.as_str()),
                 )
+            } else {
+                return Err(not_found());
             }
+        }
+        [slug, "create"] => {
+            let resource = panel.find_resource(slug).ok_or_else(not_found)?;
+            if !resource.can_view_any(&user) || !resource.can_create(&user) {
+                return Err(forbidden());
+            }
+            let meta = resource.meta();
+            let title = format!("{} {}", Text::Create.get(locale), meta.singular_label);
+            let can = Can {
+                create: true,
+                update: false,
+                delete: false,
+            };
+            let cluster_slug = panel.cluster_for_resource(slug).map(|cluster| cluster.slug.as_str());
+            (
+                PageMeta {
+                    kind: PageKind::Create,
+                    title,
+                    resource: Some(meta),
+                    record_key: None,
+                    can,
+                    trashed: false,
+                },
+                None,
+                Some(resource.form().schema),
+                Vec::new(),
+                cluster_slug,
+            )
         }
         [slug, key] => {
             // `{slug}/{key}`: the view page, only for a resource that declares an infolist.
@@ -142,10 +172,14 @@ pub(crate) async fn show<U: Authenticatable>(
                 update: viewable.can.update,
                 delete: viewable.can.delete,
             };
+            let mut nav = build_navigation(&panel, &user).await;
+            let cluster = panel
+                .cluster_for_resource(slug)
+                .and_then(|cluster| nav.clusters.remove(&cluster.slug));
             // The page-header custom actions the user may run on this record, as on the edit page.
             let mut page = crate::infolist::view_page(
                 panel.info(),
-                navigation(&panel, &user).await?,
+                nav.groups,
                 resource.meta(),
                 (*key).to_owned(),
                 viewable.title,
@@ -158,6 +192,7 @@ pub(crate) async fn show<U: Authenticatable>(
             page.relations = viewable.relations;
             page.panels = panels.links(&panel, &user);
             page.notifications = notifications(&panel, &user).await?;
+            page.cluster = cluster;
             return Ok(Json(page));
         }
         [slug, key, "edit"] => {
@@ -165,6 +200,7 @@ pub(crate) async fn show<U: Authenticatable>(
             let viewable = resource.viewable(&user, key, false).await?;
             relations = viewable.relations;
             let meta = resource.meta();
+            let cluster_slug = panel.cluster_for_resource(slug).map(|cluster| cluster.slug.as_str());
             (
                 PageMeta {
                     kind: PageKind::Edit,
@@ -181,15 +217,18 @@ pub(crate) async fn show<U: Authenticatable>(
                 None,
                 Some(resource.form().schema),
                 viewable.actions,
+                cluster_slug,
             )
         }
         _ => return Err(not_found()),
     };
     let meta_kind = meta.kind;
+    let mut nav = build_navigation(&panel, &user).await;
+    let cluster = cluster_slug.and_then(|slug| nav.clusters.remove(slug));
     Ok(Json(Page {
         schema: crate::SCHEMA_VERSION,
         panel: panel.info(),
-        navigation: navigation(&panel, &user).await?,
+        navigation: nav.groups,
         page: meta,
         table,
         form,
@@ -212,6 +251,7 @@ pub(crate) async fn show<U: Authenticatable>(
             PageKind::Profile => Some(super::profile::capabilities(&panel, &user).await?),
             _ => None,
         },
+        cluster,
     }))
 }
 
@@ -236,22 +276,23 @@ pub(crate) fn global_search<U: Authenticatable>(panel: &Panel<U>, user: &U) -> O
         })
 }
 
-/// The dashboard, then each group with the resources the user may list; a group with none is left out.
-/// Badges are read on every call.
-pub(crate) async fn navigation<U: Authenticatable>(panel: &Panel<U>, user: &U) -> laravel::Result<Vec<NavGroup>> {
-    let dashboard = NavItem {
-        label: Text::Dashboard.get(panel.locale).to_owned(),
-        page: String::new(),
-        icon: Some(Icon::Gauge),
-        badge: None,
-    };
-    let mut groups = vec![NavGroup {
-        label: None,
-        items: vec![dashboard],
-    }];
-    for group in &panel.groups {
+struct NavigationBuild {
+    groups: Vec<NavGroup>,
+    clusters: HashMap<String, ClusterNav>,
+}
+
+struct ResolvedCluster {
+    nav: ClusterNav,
+    badge: Option<u64>,
+}
+
+/// Builds a cluster's visible secondary navigation and sums the badges of its visible resources in one pass.
+async fn resolve_cluster<U: Authenticatable>(cluster: &ClusterSpec<U>, user: &U) -> Option<ResolvedCluster> {
+    let mut sections = Vec::new();
+    let mut badge_sum: Option<u64> = None;
+    for section in &cluster.sections {
         let mut items = Vec::new();
-        for resource in group
+        for resource in section
             .resources
             .iter()
             .filter(|resource| !resource.hidden_in_navigation() && resource.can_view_any(user))
@@ -262,6 +303,9 @@ pub(crate) async fn navigation<U: Authenticatable>(panel: &Panel<U>, user: &U) -
                 laravel::report(error.context(format!("Tinoleaf navigation badge `{}`", meta.slug)));
                 None
             });
+            if let Some(count) = badge {
+                badge_sum = Some(badge_sum.unwrap_or(0).saturating_add(count));
+            }
             items.push(NavItem {
                 label: meta.label,
                 page: meta.slug,
@@ -269,14 +313,87 @@ pub(crate) async fn navigation<U: Authenticatable>(panel: &Panel<U>, user: &U) -
                 badge,
             });
         }
-        if group.label.is_none() && groups.len() == 1 {
-            groups[0].items.extend(items);
-        } else if !items.is_empty() {
-            groups.push(NavGroup {
-                label: group.label.clone(),
+        if !items.is_empty() {
+            sections.push(ClusterSection {
+                label: section.label.clone(),
                 items,
             });
         }
     }
-    Ok(groups)
+    if sections.is_empty() {
+        return None;
+    }
+    Some(ResolvedCluster {
+        nav: ClusterNav {
+            slug: cluster.slug.clone(),
+            label: cluster.label.clone(),
+            icon: Some(cluster.icon),
+            sections,
+        },
+        badge: badge_sum,
+    })
+}
+
+/// The dashboard, then each group or menu cluster with the items the user may list; empty entries are left out.
+/// Badges are read on every call, once per visible resource.
+async fn build_navigation<U: Authenticatable>(panel: &Panel<U>, user: &U) -> NavigationBuild {
+    let dashboard = NavItem {
+        label: Text::Dashboard.get(panel.locale).to_owned(),
+        page: String::new(),
+        icon: Some(Icon::Gauge),
+        badge: None,
+    };
+    let mut groups = vec![NavGroup {
+        label: None,
+        items: vec![dashboard],
+    }];
+    let mut clusters = HashMap::new();
+    for entry in &panel.entries {
+        match entry {
+            PanelNavEntry::Group(group) => {
+                let mut items = Vec::new();
+                for resource in group
+                    .resources
+                    .iter()
+                    .filter(|resource| !resource.hidden_in_navigation() && resource.can_view_any(user))
+                {
+                    let meta = resource.meta();
+                    // A failing count must not break every page: report it and leave the badge out.
+                    let badge = resource.navigation_badge(user).await.unwrap_or_else(|error| {
+                        laravel::report(error.context(format!("Tinoleaf navigation badge `{}`", meta.slug)));
+                        None
+                    });
+                    items.push(NavItem {
+                        label: meta.label,
+                        page: meta.slug,
+                        icon: Some(resource.icon()),
+                        badge,
+                    });
+                }
+                if group.label.is_none() && groups.len() == 1 {
+                    groups[0].items.extend(items);
+                } else if !items.is_empty() {
+                    groups.push(NavGroup {
+                        label: group.label.clone(),
+                        items,
+                    });
+                }
+            }
+            PanelNavEntry::Cluster(cluster) => {
+                if let Some(resolved) = resolve_cluster(cluster, user).await {
+                    groups.push(NavGroup {
+                        label: None,
+                        items: vec![NavItem {
+                            label: resolved.nav.label.clone(),
+                            page: resolved.nav.slug.clone(),
+                            icon: resolved.nav.icon,
+                            badge: resolved.badge,
+                        }],
+                    });
+                    clusters.insert(resolved.nav.slug.clone(), resolved.nav);
+                }
+            }
+        }
+    }
+    NavigationBuild { groups, clusters }
 }

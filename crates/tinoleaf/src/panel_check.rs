@@ -167,6 +167,58 @@ impl<U: Send + Sync + 'static> Panel<U> {
             }
             registered.insert(slug, model);
         }
+        if self.stray_cluster_section.is_some() {
+            return fail(
+                "`cluster_section(..)` was called outside a menu cluster; call `.cluster(slug, label, icon)` first \
+                 and place `.cluster_section(..)` before the next `.navigation_group(..)`."
+                    .into(),
+            );
+        }
+        let mut cluster_slugs = HashSet::new();
+        for cluster in self.clusters() {
+            let slug = cluster.slug.as_str();
+            if matches!(slug, "profile" | "login" | "logout") || slug.starts_with('_') {
+                return fail(format!(
+                    "cluster slug `{slug}` is reserved (`profile`, `login`, `logout`, or starting with `_`); \
+                     choose another slug."
+                ));
+            }
+            if !valid_slug(slug) {
+                return fail(format!(
+                    "cluster slug `{slug}` must use lowercase letters, digits and `-` without leading `-`."
+                ));
+            }
+            if !cluster_slugs.insert(slug) {
+                return fail(format!(
+                    "two clusters use the slug `{slug}`; give each cluster a unique slug."
+                ));
+            }
+            if slugs.contains(slug) {
+                return fail(format!(
+                    "cluster slug `{slug}` collides with resource `{slug}`; rename the cluster or resource slug."
+                ));
+            }
+            if cluster.label.trim().is_empty() {
+                return fail(format!(
+                    "cluster `{slug}` label cannot be empty; pass a non-empty label to `.cluster(..)`."
+                ));
+            }
+            if cluster.resources().next().is_none() {
+                return fail(format!(
+                    "cluster `{slug}` has no resource; add at least one `.resource::<R>()` after `.cluster(..)`."
+                ));
+            }
+            for section in &cluster.sections {
+                if let Some(label) = &section.label
+                    && label.trim().is_empty()
+                {
+                    return fail(format!(
+                        "cluster `{slug}` has a `cluster_section(..)` with an empty label; pass a non-empty label \
+                         or remove `.cluster_section(..)`."
+                    ));
+                }
+            }
+        }
         for resource in self.resources() {
             let slug = resource.slug();
             let table = resource.table();

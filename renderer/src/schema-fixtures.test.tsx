@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApiClient } from "./api/client";
@@ -10,7 +10,7 @@ import { ApiContext, createQueryClient } from "./api/queries";
 import { createSessionGuard } from "./api/session-guard";
 import { TextProvider } from "./i18n";
 import { SchemaPage } from "./pages/schema-page";
-import { createRouter, RouterContext } from "./router";
+import { createRouter, pageHref, RouterContext } from "./router";
 import { TinoUIProvider, ToastProvider } from "./tino-ui";
 import { parseBoot, type Page } from "./schema";
 
@@ -583,6 +583,38 @@ describe("schema/v1 fixtures", () => {
     expect(validateBrand({ name: "Tiệm bánh Lá", login_scene: null })).toBe(false);
   });
 
+  it("validates v1.12 ClusterNav, ClusterSection, and PageMeta.kind=cluster and rejects invalid shapes", () => {
+    const validateCluster = ajv.getSchema("tinoleaf#/$defs/ClusterNav")!;
+    const validateSection = ajv.getSchema("tinoleaf#/$defs/ClusterSection")!;
+    const validateMeta = ajv.getSchema("tinoleaf#/$defs/PageMeta")!;
+    const validItem = { label: "Nhãn", page: "tags", icon: "tag" };
+    const validSection = { label: "Phân loại", items: [validItem] };
+
+    expect(validateCluster({ slug: "cai-dat", label: "Cài đặt", sections: [{ items: [validItem] }] })).toBe(true);
+    expect(validateCluster({ slug: "cai-dat", label: "Cài đặt", icon: "gear", sections: [validSection] })).toBe(true);
+    expect(
+      validateMeta({ kind: "cluster", title: "Cài đặt", can: { create: false, update: false, delete: false } }),
+    ).toBe(true);
+
+    expect(validateCluster({ slug: "cai-dat", label: "Cài đặt" })).toBe(false);
+    expect(validateCluster({ slug: "cai-dat", label: "Cài đặt", sections: [] })).toBe(false);
+    expect(validateCluster({ slug: "cai-dat", label: "Cài đặt", sections: [{ label: "Phân loại", items: [] }] })).toBe(
+      false,
+    );
+    expect(validateSection({ label: "Phân loại", items: [] })).toBe(false);
+    expect(validateSection({ label: "", items: [validItem] })).toBe(false);
+    expect(validateSection({ items: [validItem], extra: true })).toBe(false);
+    expect(validateCluster({ slug: "Cai_Dat", label: "Cài đặt", sections: [validSection] })).toBe(false);
+    expect(validateCluster({ slug: "-cai-dat", label: "Cài đặt", sections: [validSection] })).toBe(false);
+    expect(validateCluster({ slug: "", label: "Cài đặt", sections: [validSection] })).toBe(false);
+    expect(validateCluster({ slug: "a".repeat(65), label: "Cài đặt", sections: [validSection] })).toBe(false);
+    expect(validateCluster({ slug: "cai-dat", label: "", sections: [validSection] })).toBe(false);
+    expect(validateCluster({ slug: "cai-dat", label: "Cài đặt", icon: "not-an-icon", sections: [validSection] })).toBe(
+      false,
+    );
+    expect(validateCluster({ slug: "cai-dat", label: "Cài đặt", sections: [validSection], extra: true })).toBe(false);
+  });
+
   it("boot.shop parses as Boot", () => {
     const boot = fixtures.find(([n]) => n === "boot.shop.json")![1];
     expect(parseBoot(JSON.stringify(boot)).panel.path).toBe("/admin");
@@ -657,10 +689,11 @@ describe("Page fixtures render", () => {
       },
       cookie: () => "",
     });
+    const router = createRouter();
     render(
       <QueryClientProvider client={createQueryClient()}>
         <ApiContext.Provider value={api}>
-          <RouterContext.Provider value={createRouter()}>
+          <RouterContext.Provider value={router}>
             <TextProvider locale="vi">
               <TinoUIProvider>
                 <ToastProvider>
@@ -672,6 +705,12 @@ describe("Page fixtures render", () => {
         </ApiContext.Provider>
       </QueryClientProvider>,
     );
+    if (page.page.kind === "cluster") {
+      const firstPage = page.cluster!.sections[0]!.items[0]!.page;
+      await waitFor(() => expect(router.current()).toBe(pageHref(page.panel.path, firstPage)));
+      expect(screen.getByRole("status", { name: "Đang tải" })).toBeTruthy();
+      return;
+    }
     expect(await screen.findByRole("heading", { name: page.page.title })).toBeTruthy();
   });
 

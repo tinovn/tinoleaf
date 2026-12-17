@@ -6,6 +6,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [go/v0.2.7] - 2026-12-17
+
+The Laravel Go version, same scope as `0.2.7` (`schema/v1` `1.12`, same HTTP contract, byte-identical `go/dist`).
+
+### Added
+
+- `Panel.Cluster(slug, label, icon)` and `Panel.ClusterSection(label)` menu clusters.
+
+### Changed
+
+- Same as `0.2.7`: collapsed "Bộ lọc" filters (tino-ui 2.18.0) and the aligned, larger sidebar brand logo.
+
+### Fixed
+
+- Same as `0.2.7`: a stretched `area_hero` chart fills the card height.
+
+## [0.2.7] - 2026-12-17
+
+### Added
+
+- Menu clusters (schema v1.12): `Panel::cluster(slug, label, icon)` and `Panel::cluster_section(label)` in Rust (`Panel.Cluster(slug, label, icon)` and `Panel.ClusterSection(label)` in Go) group related resources behind a single untitled sidebar `NavGroup` item and emit secondary navigation (`Page.cluster: ClusterNav { slug, label, icon?, sections }`) on every `list`, `create`, `edit`, and `view` page of cluster resources while keeping resource URLs unchanged. Calling `.cluster(..)` / `.Cluster(..)` closes any open navigation group and puts subsequent resources into the cluster until the next `navigation_group` / `NavigationGroup` or `cluster` / `Cluster` (resources before the first section sit in an untitled `ClusterSection`). Sidebar `navigation` shows the cluster item only when at least one non-`HIDDEN_IN_NAVIGATION` resource passes `can_view_any`, summing visible resource badges (omitting `badge` when none and isolating badge errors) and filtering `Page.cluster` by the same visibility rule (dropping empty sections; pages of a hidden resource inside a cluster keep `Page.cluster` when visible siblings exist). `GET {path}/_schema?page=<cluster-slug>` passes the panel access gate and returns `page.kind = "cluster"` with `Page.cluster` (or `404` when no items are visible), while `GET {path}/<cluster-slug>` serves the `200` SPA HTML shell. Boot checks reject invalid `Slug` values, reserved slugs (`profile`, `login`, `logout`, or starting with `_`), duplicate cluster slugs or collisions with resource slugs, clusters with no resources, `cluster_section` / `ClusterSection` calls outside a cluster, and empty cluster or section labels. Shop examples (`examples/shop` and `go/examples/shop`) and Rust/Go documentation updated with the `cai-dat` ("Cài đặt") cluster containing `"Hàng hoá"` (`CategoryResource`) and `"Cửa hàng"` (`StaffResource`), keeping `TagResource` hidden under `"Hàng hoá"`.
+
+### Changed
+
+- Renderer: tino-ui 2.18.0 (from 2.17.1). A list or relation table with two or more `select` filters shows them behind one "Bộ lọc" button right of the search box, with a count of filters set away from their default; the button opens a compact panel with the selects stacked and labelled and "Xoá lọc" (a bottom sheet at 767 px and narrower). One `select` filter stays on the row; status chips, the "Đang lọc" row and default filters are unchanged.
+- Renderer: the sidebar brand logo starts at the menu icons' column, and a panel `logo_url` image is drawn larger (36 px high).
+
+### Fixed
+
+- Renderer: `area_hero` chart widgets now resize `AreaChart` via `ResizeObserver` to fill stretched main/side dashboard rows while keeping the 104 px minimum when unstretched or stacked.
+
 ## [go/v0.2.6] - 2026-12-17
 
 The Laravel Go version, same scope as `0.2.6` (`schema/v1` `1.11`, same HTTP contract, byte-identical `go/dist`).

@@ -13,7 +13,7 @@ import (
 // register checks the panel and installs its middleware and routes. Every call starts from the
 // declarations again, so the framework may call it more than once.
 func (p *Panel[U]) register(app *laravel.Registrar, all []AnyPanel) error {
-	resources, err := p.check()
+	resources, clusters, resourceCluster, err := p.checkPanel()
 	if err != nil {
 		return err
 	}
@@ -26,6 +26,8 @@ func (p *Panel[U]) register(app *laravel.Registrar, all []AnyPanel) error {
 		slog.Warn("tinoleaf: the cache store is memory; sign-in counters are lost on restart and not shared between servers. Use database or redis in production.", "panel", p.id)
 	}
 	p.runtime = resources
+	p.clusters = clusters
+	p.resourceCluster = resourceCluster
 
 	app.Middleware(func(m *laravel.Middleware) {
 		m.Global.Prepend(securityHeaders{path: p.path})

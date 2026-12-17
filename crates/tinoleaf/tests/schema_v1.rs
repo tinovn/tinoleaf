@@ -391,6 +391,10 @@ fn the_all_kinds_fixture_has_every_node_type_and_the_rust_types_know_them() {
         page["table"]["empty_state"].get("action").is_some(),
         "page.all-kinds.json must cover EmptyState.action"
     );
+    assert!(
+        page.get("cluster").is_some(),
+        "page.all-kinds.json must cover Page.cluster"
+    );
     assert_eq!(
         used,
         node_types_in_schema(&root),
@@ -2729,6 +2733,228 @@ fn v1_11_brand_login_scene_round_trips_omits_false_and_rejects_invalid_shapes() 
         assert!(
             !errors(&validator(&root, "Brand"), &body).is_empty(),
             "expected $defs/Brand to reject {why}: {body}"
+        );
+    }
+}
+
+#[test]
+fn v1_12_cluster_round_trips_omits_optionals_and_rejects_invalid_shapes() {
+    let root = root_schema();
+
+    let minimal_cluster = ClusterNav {
+        slug: "cai-dat".to_owned(),
+        label: "Cài đặt".to_owned(),
+        icon: None,
+        sections: vec![ClusterSection {
+            label: None,
+            items: vec![NavItem {
+                label: "Nhãn".to_owned(),
+                page: "tags".to_owned(),
+                icon: None,
+                badge: None,
+            }],
+        }],
+    };
+    let minimal_val = serde_json::to_value(&minimal_cluster).unwrap();
+    assert!(minimal_val.get("icon").is_none());
+    assert!(minimal_val["sections"][0].get("label").is_none());
+    assert!(errors(&validator(&root, "ClusterNav"), &minimal_val).is_empty());
+    round_trip::<ClusterNav>("cluster_minimal", &minimal_val);
+
+    let full_cluster = ClusterNav {
+        slug: "cai-dat".to_owned(),
+        label: "Cài đặt".to_owned(),
+        icon: Some(Icon::Gear),
+        sections: vec![
+            ClusterSection {
+                label: Some("Phân loại".to_owned()),
+                items: vec![NavItem {
+                    label: "Nhãn".to_owned(),
+                    page: "tags".to_owned(),
+                    icon: Some(Icon::Tag),
+                    badge: Some(3),
+                }],
+            },
+            ClusterSection {
+                label: Some("Cửa hàng".to_owned()),
+                items: vec![NavItem {
+                    label: "Nhân viên".to_owned(),
+                    page: "staff".to_owned(),
+                    icon: Some(Icon::Users),
+                    badge: None,
+                }],
+            },
+        ],
+    };
+    let full_val = serde_json::to_value(&full_cluster).unwrap();
+    assert_eq!(full_val["icon"], json!("gear"));
+    assert_eq!(full_val["sections"][0]["label"], json!("Phân loại"));
+    assert!(errors(&validator(&root, "ClusterNav"), &full_val).is_empty());
+    round_trip::<ClusterNav>("cluster_full", &full_val);
+
+    let page_without_cluster = Page {
+        schema: SCHEMA_VERSION,
+        panel: PanelInfo {
+            id: "admin".to_owned(),
+            path: "/admin".to_owned(),
+            brand: Brand {
+                name: "Tiệm bánh Lá".to_owned(),
+                logo_url: None,
+                color: None,
+                chrome_color: None,
+                login_scene: false,
+            },
+            locale: Locale::Vi,
+            timezone: "Asia/Ho_Chi_Minh".to_owned(),
+            area: None,
+            environment_label: None,
+            has_profile: false,
+        },
+        navigation: vec![],
+        page: PageMeta {
+            kind: PageKind::Dashboard,
+            title: "Tổng quan".to_owned(),
+            resource: None,
+            record_key: None,
+            can: Can {
+                create: false,
+                update: false,
+                delete: false,
+            },
+            trashed: false,
+        },
+        table: None,
+        form: None,
+        infolist: None,
+        actions: vec![],
+        widgets: vec![],
+        relations: vec![],
+        global_search: None,
+        panels: vec![],
+        notifications: None,
+        profile: None,
+        cluster: None,
+    };
+    let page_no_cluster_val = serde_json::to_value(&page_without_cluster).unwrap();
+    assert!(page_no_cluster_val.get("cluster").is_none());
+    assert!(errors(&validator(&root, "Page"), &page_no_cluster_val).is_empty());
+    round_trip::<Page>("page_without_cluster", &page_no_cluster_val);
+
+    let cluster_root_page = Page {
+        page: PageMeta {
+            kind: PageKind::Cluster,
+            title: "Cài đặt".to_owned(),
+            resource: None,
+            record_key: None,
+            can: Can {
+                create: false,
+                update: false,
+                delete: false,
+            },
+            trashed: false,
+        },
+        cluster: Some(full_cluster),
+        ..page_without_cluster
+    };
+    let cluster_root_val = serde_json::to_value(&cluster_root_page).unwrap();
+    assert_eq!(cluster_root_val["page"]["kind"], json!("cluster"));
+    assert_eq!(cluster_root_val["cluster"]["slug"], json!("cai-dat"));
+    assert!(errors(&validator(&root, "Page"), &cluster_root_val).is_empty());
+    round_trip::<Page>("page_cluster_root", &cluster_root_val);
+
+    let categories_fixture = read_json(&schema_dir().join("fixtures/page.shop-categories-list-in-cluster.json"));
+    assert_eq!(categories_fixture["page"]["kind"], json!("list"));
+    assert_eq!(categories_fixture["page"]["resource"]["slug"], json!("categories"));
+    assert_eq!(categories_fixture["cluster"]["slug"], json!("cai-dat"));
+    assert_eq!(categories_fixture["cluster"]["sections"].as_array().unwrap().len(), 2);
+    assert!(errors(&validator(&root, "Page"), &categories_fixture).is_empty());
+    round_trip::<Page>("page.shop-categories-list-in-cluster", &categories_fixture);
+
+    let root_fixture = read_json(&schema_dir().join("fixtures/page.shop-cluster-root.json"));
+    assert_eq!(root_fixture["page"]["kind"], json!("cluster"));
+    assert!(root_fixture.get("table").is_none());
+    assert!(root_fixture.get("form").is_none());
+    assert_eq!(root_fixture["cluster"]["slug"], json!("cai-dat"));
+    assert!(errors(&validator(&root, "Page"), &root_fixture).is_empty());
+    round_trip::<Page>("page.shop-cluster-root", &root_fixture);
+
+    let valid_item = json!({"label": "Nhãn", "page": "tags", "icon": "tag"});
+    let valid_section = json!({"label": "Phân loại", "items": [valid_item]});
+    for (def, body, why) in [
+        (
+            "ClusterNav",
+            json!({"slug": "cai-dat", "label": "Cài đặt"}),
+            "ClusterNav missing sections",
+        ),
+        (
+            "ClusterNav",
+            json!({"slug": "cai-dat", "label": "Cài đặt", "sections": []}),
+            "ClusterNav empty sections",
+        ),
+        (
+            "ClusterNav",
+            json!({"slug": "cai-dat", "label": "Cài đặt", "sections": [{"label": "Phân loại", "items": []}]}),
+            "ClusterNav with empty ClusterSection.items",
+        ),
+        (
+            "ClusterSection",
+            json!({"label": "Phân loại", "items": []}),
+            "ClusterSection empty items",
+        ),
+        (
+            "ClusterSection",
+            json!({"label": "", "items": [{"label": "Nhãn", "page": "tags"}]}),
+            "ClusterSection empty label",
+        ),
+        (
+            "ClusterSection",
+            json!({"items": [{"label": "Nhãn", "page": "tags"}], "extra": true}),
+            "ClusterSection unknown key",
+        ),
+        (
+            "ClusterNav",
+            json!({"slug": "Cai_Dat", "label": "Cài đặt", "sections": [valid_section]}),
+            "ClusterNav.slug with uppercase and underscore",
+        ),
+        (
+            "ClusterNav",
+            json!({"slug": "-cai-dat", "label": "Cài đặt", "sections": [valid_section]}),
+            "ClusterNav.slug starting with hyphen",
+        ),
+        (
+            "ClusterNav",
+            json!({"slug": "", "label": "Cài đặt", "sections": [valid_section]}),
+            "ClusterNav.slug empty",
+        ),
+        (
+            "ClusterNav",
+            json!({"slug": "a".repeat(65), "label": "Cài đặt", "sections": [valid_section]}),
+            "ClusterNav.slug exceeding maxLength 64",
+        ),
+        (
+            "ClusterNav",
+            json!({"slug": "cai-dat", "label": "", "sections": [valid_section]}),
+            "ClusterNav empty label",
+        ),
+        (
+            "ClusterNav",
+            json!({"slug": "cai-dat", "label": "Cài đặt", "icon": "not-an-icon", "sections": [valid_section]}),
+            "ClusterNav unknown icon",
+        ),
+        (
+            "ClusterNav",
+            json!({"slug": "cai-dat", "label": "Cài đặt", "sections": [valid_section], "extra": true}),
+            "ClusterNav unknown key",
+        ),
+        (
+            "PageMeta",
+            json!({"kind": "unknown", "title": "X", "can": {"create": false, "update": false, "delete": false}}),
+            "PageMeta unknown kind",
+        ),
+    ] {
+        assert!(
+            !errors(&validator(&root, def), &body).is_empty(),
+            "expected $defs/{def} to reject {why}: {body}"
         );
     }
 }

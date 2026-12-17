@@ -1,4 +1,4 @@
-// tino-ui 2.17.1 (c804d21). Không sửa tay: chạy sync
+// tino-ui 2.18.0 (f6ac44f). Không sửa tay: chạy sync
 // Định vị lớp nổi (Menu, Popover, Tooltip, Combobox) theo phần tử neo, bằng position: fixed trong portal ra
 // <body>: không bị cắt bởi overflow của cha, không lệch khi cha có backdrop-filter hay transform.
 // Đặt dưới neo; thiếu chỗ thì lật lên trên; luôn kẹp trong khung nhìn (lề 8 px).

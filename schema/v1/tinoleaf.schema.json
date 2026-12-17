@@ -393,6 +393,56 @@
       ],
       "additionalProperties": false
     },
+    "ClusterSection": {
+      "type": "object",
+      "description": "One titled or untitled section inside a menu cluster's secondary navigation.",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NavItem"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "ClusterNav": {
+      "type": "object",
+      "description": "Secondary navigation of a menu cluster, present on every list, create, edit, and view page of a resource in the cluster and on the cluster root page (kind = \"cluster\"); contains only resources the user may view.",
+      "properties": {
+        "slug": {
+          "$ref": "#/$defs/Slug"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "icon": {
+          "$ref": "#/$defs/Icon"
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ClusterSection"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "slug",
+        "label",
+        "sections"
+      ],
+      "additionalProperties": false
+    },
     "Can": {
       "type": "object",
       "description": "What the current user may do on this page. Hidden in the interface AND refused by the server.",
@@ -481,8 +531,10 @@
             "create",
             "edit",
             "view",
-            "profile"
-          ]
+            "profile",
+            "cluster"
+          ],
+          "description": "Page kind. \"cluster\" is the root page of a menu cluster; the renderer redirects to the first item of Page.cluster."
         },
         "title": {
           "type": "string"
@@ -575,6 +627,9 @@
         },
         "profile": {
           "$ref": "#/$defs/ProfileCapabilities"
+        },
+        "cluster": {
+          "$ref": "#/$defs/ClusterNav"
         }
       },
       "required": [

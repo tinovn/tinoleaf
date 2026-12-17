@@ -25,10 +25,14 @@ pub fn panel() -> Panel<User> {
         .resource::<resources::CustomerResource>()
         .navigation_group("Hàng hoá")
         .resource::<resources::ProductResource>()
-        .resource::<resources::CategoryResource>()
         .resource::<resources::TagResource>()
-        .navigation_group("Cửa hàng")
+        // docs:start admin-cluster
+        .cluster("cai-dat", "Cài đặt", Icon::Gear)
+        .cluster_section("Hàng hoá")
+        .resource::<resources::CategoryResource>()
+        .cluster_section("Cửa hàng")
         .resource::<resources::StaffResource>()
+        // docs:end
         .widget(dashboard::numbers())
         .widget(dashboard::revenue_chart())
         .widget(dashboard::latest_orders())

@@ -493,6 +493,34 @@ export interface NavGroup {
   items: [NavItem, ...NavItem[]];
 }
 /**
+ * One titled or untitled section inside a menu cluster's secondary navigation.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "ClusterSection".
+ */
+export interface ClusterSection {
+  label?: string;
+  /**
+   * @minItems 1
+   */
+  items: [NavItem, ...NavItem[]];
+}
+/**
+ * Secondary navigation of a menu cluster, present on every list, create, edit, and view page of a resource in the cluster and on the cluster root page (kind = "cluster"); contains only resources the user may view.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "ClusterNav".
+ */
+export interface ClusterNav {
+  slug: Slug;
+  label: string;
+  icon?: Icon;
+  /**
+   * @minItems 1
+   */
+  sections: [ClusterSection, ...ClusterSection[]];
+}
+/**
  * What the current user may do on this page. Hidden in the interface AND refused by the server.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -541,7 +569,10 @@ export interface ResourceMeta {
  * via the `definition` "PageMeta".
  */
 export interface PageMeta {
-  kind: "dashboard" | "list" | "create" | "edit" | "view" | "profile";
+  /**
+   * Page kind. "cluster" is the root page of a menu cluster; the renderer redirects to the first item of Page.cluster.
+   */
+  kind: "dashboard" | "list" | "create" | "edit" | "view" | "profile" | "cluster";
   title: string;
   resource?: ResourceMeta;
   record_key?: Key;
@@ -591,6 +622,7 @@ export interface Page {
   panels?: [PanelLink, PanelLink, ...PanelLink[]];
   notifications?: NotificationsConfig;
   profile?: ProfileCapabilities;
+  cluster?: ClusterNav;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema

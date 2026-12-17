@@ -1,4 +1,4 @@
-// tino-ui 2.17.1 (c804d21). Không sửa tay: chạy sync
+// tino-ui 2.18.0 (f6ac44f). Không sửa tay: chạy sync
 // Biểu đồ của Tino v2 (DESIGN-SYSTEM §6), vẽ bằng SVG/HTML, không thư viện biểu đồ.
 // - BarChart: cột chồng hoặc cột nhóm cạnh nhau (mode="grouped"), lưới 4 vạch, trục dọc tuỳ chọn (yAxis),
 //   tự ẩn chú thích khi chỉ một chuỗi, cột bo 5 phía trên, cột cuối đậm (highlightLast), tooltip kẹp trong vùng vẽ.

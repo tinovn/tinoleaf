@@ -1,4 +1,4 @@
-// tino-ui 2.17.1 (c804d21). Không sửa tay: chạy sync
+// tino-ui 2.18.0 (f6ac44f). Không sửa tay: chạy sync
 // Mọi chữ hiển thị của tino-ui. App truyền `labels` (Partial) vào TinoUIProvider để đè bản tiếng Việt.
 export interface Labels {
   close: string;
@@ -86,8 +86,10 @@ export interface Labels {
   rowsPerPage: (n: number) => string;
   /** (2.11.0) Đầu dòng các điều kiện đang lọc, VD "Đang lọc:". */
   activeFilters: string;
-  /** (2.11.0) Nút bỏ mọi điều kiện lọc (dòng "Đang lọc" và trạng thái không có kết quả). */
+  /** (2.11.0) Nút bỏ mọi điều kiện lọc (dòng "Đang lọc", khung bộ lọc gọn và trạng thái không có kết quả). */
   clearFilters: string;
+  /** (2.18.0) Nút mở và tiêu đề khung bộ lọc gọn trên `FilterBar` khi bật `collapseSelects`. */
+  filtersButton: string;
   /** (2.11.0) Nhãn nút bỏ một điều kiện lọc, VD "Bỏ lọc Trạng thái: Hết hạn". */
   removeFilter: (label: string) => string;
   sortAsc: string;

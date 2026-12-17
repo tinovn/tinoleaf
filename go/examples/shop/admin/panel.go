@@ -4,6 +4,7 @@ package admin
 
 import (
 	tinoleaf "github.com/tinovn/tinoleaf/go"
+	"github.com/tinovn/tinoleaf/go/schema"
 
 	"github.com/tinovn/tinoleaf/go/examples/shop/admin/resources"
 	"github.com/tinovn/tinoleaf/go/examples/shop/models"
@@ -30,10 +31,14 @@ func Panel() *tinoleaf.Panel[models.User] {
 		Resource(customers).
 		NavigationGroup("Hàng hoá").
 		Resource(products).
-		Resource(resources.Categories()).
 		Resource(resources.Tags()).
-		NavigationGroup("Cửa hàng").
+		// docs:start admin-cluster
+		Cluster("cai-dat", "Cài đặt", schema.IconGear).
+		ClusterSection("Hàng hoá").
+		Resource(resources.Categories()).
+		ClusterSection("Cửa hàng").
 		Resource(resources.Staff()).
+		// docs:end
 		Widget(Numbers(orders, customers, products)).
 		Widget(RevenueChart(orders)).
 		Widget(LatestOrders(orders)).

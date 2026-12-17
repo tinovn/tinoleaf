@@ -61,16 +61,28 @@ export function sameOriginLogo(brand: Brand, origin: string = window.location.or
 /** Logo of the panel: the app's own image, or the Tinoleaf leaf. */
 export function PanelLogo({ brand, tone = "ink", mark }: { brand: Brand; tone?: "ink" | "frame"; mark?: boolean }) {
   const src = sameOriginLogo(brand);
+  // In the sidebar (tone "frame") the logo starts at the menu icons' column (nav items are inset 12 px) and an
+  // app logo is drawn larger, as the frame's brand row is 40 px high.
   if (src) {
     return (
       <img
         src={src}
         alt={brand.name}
-        className={cx("w-auto shrink-0 object-contain", mark ? "size-[34px] rounded-[10px]" : "h-7 max-w-40")}
+        className={cx(
+          "w-auto shrink-0 object-contain",
+          mark ? "size-[34px] rounded-[10px]" : tone === "frame" ? "ml-3 h-9 max-w-36" : "h-7 max-w-40",
+        )}
       />
     );
   }
-  return mark ? <TinoleafMark tone={tone} /> : <TinoleafLogo tone={tone} />;
+  if (mark) return <TinoleafMark tone={tone} />;
+  return tone === "frame" ? (
+    <span className="ml-3 flex shrink-0">
+      <TinoleafLogo tone={tone} />
+    </span>
+  ) : (
+    <TinoleafLogo tone={tone} />
+  );
 }
 
 /** Centered app logo for AuthHero.canvas when the panel sets a same-origin `logo_url`. */

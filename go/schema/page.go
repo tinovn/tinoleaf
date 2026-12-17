@@ -55,6 +55,20 @@ type NavGroup struct {
 	Items []NavItem `json:"items"`
 }
 
+// ClusterSection is one titled or untitled section inside a menu cluster's secondary navigation.
+type ClusterSection struct {
+	Label string    `json:"label,omitempty"`
+	Items []NavItem `json:"items"`
+}
+
+// ClusterNav is the secondary navigation of a menu cluster, present on cluster resource pages and the cluster root page.
+type ClusterNav struct {
+	Slug     string           `json:"slug"`
+	Label    string           `json:"label"`
+	Icon     Icon             `json:"icon,omitempty"`
+	Sections []ClusterSection `json:"sections"`
+}
+
 // Can describes what the current user is allowed to do on a page.
 type Can struct {
 	Create bool `json:"create"`
@@ -85,6 +99,8 @@ const (
 	PageKindView PageKind = "view"
 	// PageKindProfile is the profile page: password, two-step sign-in, sessions.
 	PageKindProfile PageKind = "profile"
+	// PageKindCluster is the root page of a menu cluster; the renderer redirects to the first item of Page.Cluster.
+	PageKindCluster PageKind = "cluster"
 )
 
 // PageMeta holds the header metadata and permissions for a page.
@@ -121,4 +137,5 @@ type Page struct {
 	Panels        []PanelLink          `json:"panels,omitempty"`
 	Notifications *NotificationsConfig `json:"notifications,omitzero"` // omitzero: a config without options is {}
 	Profile       *ProfileCapabilities `json:"profile,omitempty"`
+	Cluster       *ClusterNav          `json:"cluster,omitempty"`
 }

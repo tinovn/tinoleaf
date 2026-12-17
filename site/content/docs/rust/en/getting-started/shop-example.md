@@ -16,7 +16,7 @@ The Shop panel groups four resources under two Vietnamese menu headings and atta
 | `Bán hàng` | `OrderResource` | `orders` | Colored `BadgeColumn` for 5 statuses, chip `SelectFilter`, searchable customer relationship, and `navigation_badge` counting `new` orders |
 | `Bán hàng` | `CustomerResource` | `customers` | `TextColumn` with `.description(Customer::email)`, tier badges (`vip`, `new`, `regular`), and `email`/`tel` inputs |
 | `Hàng hoá` | `ProductResource` | `products` | VND `MoneyColumn` and `MoneyInput`, `NumberColumn` with `"cái"` suffix, `TernaryFilter`, and an `.aside()` pricing section |
-| `Hàng hoá` | `CategoryResource` | `categories` | ASCII slug validation and a custom `delete` handler returning HTTP `409` if products still belong to the category |
+| `Cài đặt` (`Hàng hoá`) | `CategoryResource` | `categories` | Inside the `cai-dat` menu cluster, drag-to-reorder enabled, ASCII slug validation, and a custom `delete` handler returning HTTP `409` if products still belong to the category |
 
 ## Deterministic seed data and demo users {#seed-and-demo-users}
 

@@ -34,6 +34,7 @@ import {
   type UnknownNode,
 } from "../schema";
 import { ApiErrorView } from "../states/api-error-view";
+import { clusterBreadcrumb, resourceNavIcon } from "../shell/cluster-nav";
 import { RelationManagersSection } from "../relations/relation-section";
 import { TrashedBanner } from "./trashed-banner";
 
@@ -245,7 +246,7 @@ function ViewHeader({
       {resource && (
         <Breadcrumbs
           className="mb-3"
-          items={[[resource.label, pageHref(page.panel.path, resource.slug)], [page.page.title]]}
+          items={[...clusterBreadcrumb(page), [resource.label, pageHref(page.panel.path, resource.slug)], [page.page.title]]}
         />
       )}
       <PageHeader title={page.page.title} icon={icon} hue={icon ? "green" : undefined} actions={actions} />
@@ -264,9 +265,7 @@ export function ViewPage({ page, infolist, headerActions, renderActions }: ViewP
   const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
   const custom = useCustomActionRunner({ resource: resource?.slug ?? "", panelPath: path });
 
-  const icon = resource
-    ? (page.navigation.flatMap((g) => g.items).find((i) => i.page === resource.slug)?.icon as DuoIconName | undefined)
-    : undefined;
+  const icon = resource ? resourceNavIcon(page, resource.slug) : undefined;
 
   const hasSplit = infolist.sections.some((s) => !s.aside) && infolist.sections.some((s) => s.aside);
   const hasEntries = infolist.sections.some((s) => s.entries.length > 0);

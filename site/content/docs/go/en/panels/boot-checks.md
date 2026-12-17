@@ -14,7 +14,7 @@ When `laravel.New` registers `tinoleaf.New(panels...)`, Tinoleaf compiles every 
 client := tests.New(t)
 ```
 
-| Check | Requirement in `go/v0.2.6` |
+| Check | Requirement in `go/v0.2.7` |
 | --- | --- |
 | Renderer schema version | Embedded `go/dist/BUILD.txt` must match `tinoleaf.SchemaVersion` (`1`) |
 | Multiple panels | Several panels may share one user type `U` side by side (such as `/admin` and `/warehouse`); duplicate panel IDs, duplicate paths, or nested paths (such as `/admin` and `/admin/stock`) stop boot |
@@ -23,6 +23,7 @@ client := tests.New(t)
 | Profile, notifications, staff, and demo logins | `PasswordMinLength` is `8..128`; `TwoFactor(issuer)` is 1–60 chars without `:`; `NotificationsPollSeconds` is `30..300` and requires `DatabaseNotifications()`; `EnvironmentLabel` is 1–40 chars; at most 5 demo logins with non-empty label, email, and password |
 | Resource `Query` and policies | `Query`, `CanViewAny`, `CanView`, `CanCreate`, `CanUpdate`, and `CanDelete` must all be non-nil |
 | Unique slugs and models | Every `Resource.Slug` must be 1–64 lowercase ASCII/digit/`-` characters and unique (`profile` is reserved when `Panel.Profile` is set); each model struct `M` may have at most one resource per panel |
+| Menu clusters (`Cluster`, `ClusterSection`) | Cluster `slug` must be a valid `Slug` (`a-z`, `0-9`, `-`, 1–64 chars, not starting with `-`), never collide with any resource or other cluster slug, never use a reserved page (`profile`, `login`, `logout`, or `_` prefix), declare at least one `.Resource(..)`, never call `.ClusterSection(..)` outside a cluster, and use non-empty cluster and section labels |
 | Relationship targets | Every `.Relationship(..)` on a table column, table filter, form field, infolist entry, action dialog field, relation manager, or `TableWidget` column must point to a model with a registered resource in the same panel, and input structs must map foreign keys under the database column name |
 | Relationship sort/search | Relationship columns cannot be marked `.Sortable()` or `.Searchable()` |
 | Table, form, infolist, and widget bounds | `Table.PerPage` must be `10`, `25`, `50`, or `100`; `Table.EmptyAction` and relation `.EmptyAction` require `EmptyState`, a `1..60` character label, and a valid relative URL when static; `Form`, `Section`, and `Fieldset` `Columns` must be `1..4` (top-level sections/fields cannot mix with `Tabs`); `Infolist` `Columns` must be `1..3` and `ViewAction()` requires a non-empty `Infolist`; widget IDs must be unique valid slugs; `TableWidget` limits must be `1..100` with at least one column |
