@@ -93,24 +93,74 @@ describe("login page", () => {
     });
   });
 
-  it("a demo panel fills the form with its first account and switches to another", async () => {
+  it("a demo panel starts empty and lists its accounts as cards under the sign-in button", () => {
+    const demo = fixture("boot.demo") as Boot;
+    renderPanel("/admin/login", [], { ...demo, panel: { ...demo.panel, path: "/admin" } });
+    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Mật khẩu") as HTMLInputElement).value).toBe("");
+    const quick = screen.getByRole("region", { name: "Đăng nhập nhanh (tài khoản demo)" });
+    const submit = screen.getByRole("button", { name: "Đăng nhập" });
+    // The quick sign-in block comes after the form's submit button.
+    expect(submit.compareDocumentPosition(quick) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const cards = within(quick).getAllByRole("button");
+    expect(cards.map((card) => card.textContent)).toEqual([
+      "Đăng nhập bằng Quản trị Shopadmin@example.com",
+      "Đăng nhập bằng Người dùng không có quyềnuser@example.com",
+    ]);
+    expect(within(quick).getByText("Tài khoản dùng chung, dữ liệu mẫu tự đặt lại định kỳ.")).toBeTruthy();
+  });
+
+  it("one click on a demo card fills the form and signs in with that account", async () => {
     const user = userEvent.setup();
     const demo = fixture("boot.demo") as Boot;
     const ok = login(() => new Response(null, { status: 204 }));
     const { sent } = renderPanel("/admin/login", [ok], { ...demo, panel: { ...demo.panel, path: "/admin" } });
-    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("admin@example.com");
-    expect((screen.getByLabelText("Mật khẩu") as HTMLInputElement).value).toBe("tinoleaf-demo-2026");
     await user.click(screen.getByRole("button", { name: /Người dùng không có quyền/ }));
-    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("user@example.com");
-    expect(screen.getByRole("button", { name: /Người dùng không có quyền/ }).getAttribute("aria-pressed")).toBe("true");
-    await user.click(screen.getByRole("button", { name: "Đăng nhập" }));
     await waitFor(() => expect(sent("POST", "_login")).toHaveLength(1));
     expect(sent("POST", "_login")[0]?.body).toEqual({ email: "user@example.com", password: "tinoleaf-demo-2026" });
   });
 
+  it("a demo card shows its busy state while signing in and the other cards wait", async () => {
+    const user = userEvent.setup();
+    const demo = fixture("boot.demo") as Boot;
+    // The answer never ends, so the sign-in stays in flight.
+    const pending = login(
+      () => new Response(new ReadableStream({ start() {} }), { status: 200, headers: { "Content-Type": "application/json" } }),
+    );
+    renderPanel("/admin/login", [pending], { ...demo, panel: { ...demo.panel, path: "/admin" } });
+    const clicked = screen.getByRole("button", { name: /Quản trị Shop/ });
+    await user.click(clicked);
+    await waitFor(() => expect(clicked.getAttribute("aria-busy")).toBe("true"));
+    expect((screen.getByRole("button", { name: /Người dùng không có quyền/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Đăng nhập" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("a demo sign-in that fails keeps the account in the form and shows the error", async () => {
+    const user = userEvent.setup();
+    const demo = fixture("boot.demo") as Boot;
+    const body = fixture("validation-error.login") as { errors: { email: string[] } };
+    renderPanel("/admin/login", [login(() => json(body, 422))], { ...demo, panel: { ...demo.panel, path: "/admin" } });
+    const card = screen.getByRole("button", { name: /Quản trị Shop/ });
+    await user.click(card);
+    expect((await screen.findByRole("alert")).textContent).toContain(body.errors.email[0]);
+    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("admin@example.com");
+    expect((screen.getByLabelText("Mật khẩu") as HTMLInputElement).value).toBe("tinoleaf-demo-2026");
+    expect(card.getAttribute("aria-busy")).toBeNull();
+    expect((card as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("the quick sign-in block passes axe", async () => {
+    const demo = fixture("boot.demo") as Boot;
+    renderPanel("/admin/login", [], { ...demo, panel: { ...demo.panel, path: "/admin" } });
+    const results = await axe.run(screen.getByRole("region", { name: "Đăng nhập nhanh (tài khoản demo)" }), {
+      runOnly: { type: "tag", values: WCAG_TAGS },
+    });
+    expect(results.violations).toEqual([]);
+  });
+
   it("a panel without demo accounts shows none and starts empty", () => {
     renderPanel("/admin/login");
-    expect(screen.queryByText("Tài khoản demo")).toBeNull();
+    expect(screen.queryByText("Đăng nhập nhanh (tài khoản demo)")).toBeNull();
     expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("");
   });
 
