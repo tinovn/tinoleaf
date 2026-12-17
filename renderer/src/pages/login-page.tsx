@@ -301,7 +301,7 @@ export function LoginPage({ boot, router, next, theme, onToggleTheme, onLocale }
                     title={`${demo.label} · ${demo.email}`}
                     onClick={() => signInAsDemo(demo)}
                     className={cx(
-                      "flex h-full min-h-14 w-full min-w-0 flex-col items-start justify-center gap-0.5 rounded-tile border bg-panel px-3 py-2 text-left disabled:cursor-default",
+                      "flex h-full min-h-14 w-full min-w-0 flex-col items-start justify-center gap-0.5 rounded-tile border bg-panel px-2.5 py-2 text-left disabled:cursor-default",
                       running ? "border-brand-ink" : "border-line enabled:hover:border-ink-4",
                       busy && !running && "opacity-60",
                       FOCUS_RING,
@@ -309,14 +309,14 @@ export function LoginPage({ boot, router, next, theme, onToggleTheme, onLocale }
                   >
                     <span className="sr-only">{t.loginDemoAs} </span>
                     <span className="flex w-full min-w-0 items-center gap-1.5">
-                      <span className="min-w-0 flex-1 truncate text-[11.5px] font-bold tracking-[0.04em] text-ink uppercase">
+                      <span className="min-w-0 flex-1 truncate text-[11px] font-bold tracking-[0.02em] text-ink uppercase">
                         {demo.label}
                       </span>
                       {running && (
                         <Loader2 aria-hidden="true" className="size-3.5 shrink-0 animate-spin text-brand-ink" strokeWidth={2} />
                       )}
                     </span>
-                    <span className="w-full min-w-0 truncate text-[12.5px] text-ink-3">{demo.email}</span>
+                    <span className="w-full min-w-0 truncate text-xs text-ink-3">{demo.email}</span>
                   </button>
                 </li>
               );

@@ -48,8 +48,9 @@ const GLOW_MAX_LUM = 0.36;
 
 const INK2_MAX_SAT = 0.2;
 const STROKE_MAX_SAT = 0.86;
-const STROKE_BG_TARGET = 5.2;
-const STROKE_GLOW_TARGET = 3.8;
+// The default neon line sits at ~11:1 on its ink surface: keep derived lines as bright, not just above 3:1.
+const STROKE_BG_TARGET = 8.5;
+const STROKE_GLOW_TARGET = 6;
 const ACCENT_CONTRAST_TARGET = 4.55;
 const DOT_RING_ALPHA = 0.28;
 const WHITE_OVERLAY_ALPHA = 0.1;
