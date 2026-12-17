@@ -142,8 +142,15 @@ type pendingTwoFactor struct {
 
 func pendingTwoFactorKey(panelID string) string { return "tinoleaf." + panelID + ".pending_2fa" }
 
-// twoFactorLimit counts the codes tried for one account, or from one IP address, while signing in.
+// twoFactorLimit counts the codes tried for one account, or from one IP address, while signing in or in
+// VerifyTOTP.
 var twoFactorLimit = rate.Per(5, 5*time.Minute)
+
+// twoFactorCounters are the counters of codes tried on the panel panelID, from the address ip and for the
+// account userID: the second step of the sign-in and VerifyTOTP take from the same two.
+func twoFactorCounters(panelID, userID, ip string) (byIP, byAccount string) {
+	return fmt.Sprintf("tinoleaf:%s:2fa:ip:%s", panelID, ipKey(ip)), fmt.Sprintf("tinoleaf:%s:2fa:account:%s", panelID, userID)
+}
 
 // twoFactorLoginInput is the body of POST {path}/_login/2fa: a 6-digit code from the app, or one recovery code.
 type twoFactorLoginInput struct {
@@ -177,8 +184,7 @@ func (p *Panel[U]) loginTwoFactor(r *web.Request) *web.Response {
 	if code == "" {
 		return refuse(textTwoFactorCodeRequired)
 	}
-	byAccount := fmt.Sprintf("tinoleaf:%s:2fa:account:%s", p.id, pending.UserID)
-	byIP := fmt.Sprintf("tinoleaf:%s:2fa:ip:%s", p.id, ipKey(r.IP()))
+	byIP, byAccount := twoFactorCounters(p.id, pending.UserID, r.IP())
 	for _, counter := range []string{byIP, byAccount} {
 		if _, err := rate.Attempt(r, counter, twoFactorLimit); err != nil {
 			sess.Forget(key)
@@ -216,7 +222,7 @@ func (p *Panel[U]) loginTwoFactor(r *web.Request) *web.Response {
 		accepted, err = row.useRecoveryCode(r, code)
 	} else {
 		var step int64
-		if step, err = row.matchingStep(r, code); err == nil && step != 0 {
+		if step, err = row.matchingStep(r, p.totpCipher, code); err == nil && step != 0 {
 			accepted, err = row.useStep(r, step)
 		}
 	}

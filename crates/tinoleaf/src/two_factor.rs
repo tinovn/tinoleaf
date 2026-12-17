@@ -1,7 +1,12 @@
 //! Two-step sign-in (TOTP, RFC 6238) for panels whose [`Profile`](crate::Profile) turns it on: one row per
-//! user in [`TABLE`], the secret encrypted with the app key, recovery codes kept only as hashes.
+//! user in [`TABLE`], the secret encrypted with the app key (or the app's [`TotpSecretCipher`]), recovery
+//! codes kept only as hashes. [`verify_totp`] asks a signed-in user for a code again before a sensitive action.
+
+mod step_up;
 
 use std::fmt::Write as _;
+use std::future::Future;
+use std::pin::Pin;
 
 use data_encoding::BASE32_NOPAD;
 use hmac::{Hmac, KeyInit, Mac};
@@ -13,8 +18,73 @@ use qrcodegen::{QrCode, QrCodeEcc};
 use sha1::Sha1;
 use subtle::ConstantTimeEq;
 
+pub use step_up::{TotpVerification, verify_totp};
+
 /// The table [`create_table`] makes.
 pub const TABLE: &str = "tinoleaf_two_factor";
+
+/// Encrypts the TOTP secrets kept in [`TABLE`] with the app's own key or key service instead of `APP_KEY`.
+/// Register it once for the whole app with
+/// [`TinoleafServiceProvider::totp_cipher`](crate::TinoleafServiceProvider::totp_cipher); without one, the
+/// secrets are encrypted with `APP_KEY` as before.
+///
+/// Tinoleaf calls `encrypt` when a user sets up two-step sign-in, before anything is stored, and `decrypt`
+/// each time it checks a code (sign-in, confirming the setup, [`verify_totp`]). An error from either one
+/// fails that request: nothing is stored, no code is accepted, and Tinoleaf never falls back to `APP_KEY`
+/// or to the plain secret. `user_id` is the user's auth id as text, to bind the stored value to its user
+/// (as associated data, say).
+///
+/// ```ignore
+/// struct VaultCipher;
+///
+/// impl TotpSecretCipher for VaultCipher {
+///     fn encrypt<'a>(&'a self, user_id: &'a str, secret: &'a str) -> CipherFuture<'a> {
+///         Box::pin(async move { vault::seal("totp", user_id, secret).await })
+///     }
+///     fn decrypt<'a>(&'a self, user_id: &'a str, stored: &'a str) -> CipherFuture<'a> {
+///         Box::pin(async move { vault::open("totp", user_id, stored).await })
+///     }
+/// }
+/// ```
+pub trait TotpSecretCipher: Send + Sync + 'static {
+    /// The text to store for the base32 `secret` of the user `user_id`.
+    fn encrypt<'a>(&'a self, user_id: &'a str, secret: &'a str) -> CipherFuture<'a>;
+    /// The base32 secret back from the text `encrypt` stored for the user `user_id`.
+    fn decrypt<'a>(&'a self, user_id: &'a str, stored: &'a str) -> CipherFuture<'a>;
+}
+
+/// What the methods of [`TotpSecretCipher`] return: `Box::pin(async move { .. })`.
+pub type CipherFuture<'a> = Pin<Box<dyn Future<Output = laravel::Result<String>> + Send + 'a>>;
+
+/// The stored form of `secret`: the app's cipher when it has one, else `APP_KEY`. A cipher that hands back
+/// the secret itself (or nothing) is refused, so a mistake in it cannot store the secret in plain text.
+async fn seal(cipher: Option<&dyn TotpSecretCipher>, user_id: &str, secret: &str) -> laravel::Result<String> {
+    let Some(cipher) = cipher else {
+        return laravel::crypt::encrypt_string(secret);
+    };
+    let stored = cipher.encrypt(user_id, secret).await?;
+    if stored.is_empty() || stored.contains(secret) {
+        return Err(laravel::Error::msg(
+            "Tinoleaf: the TOTP secret cipher returned the secret unencrypted; nothing was stored.",
+        ));
+    }
+    Ok(stored)
+}
+
+/// The base32 secret from its stored form, through the same cipher as [`seal`]. Anything but a secret of at
+/// least 128 bits (Tinoleaf makes 160) is an error: an empty or short key would make every code guessable.
+async fn open(cipher: Option<&dyn TotpSecretCipher>, user_id: &str, stored: &str) -> laravel::Result<String> {
+    let secret = match cipher {
+        Some(cipher) => cipher.decrypt(user_id, stored).await?,
+        None => laravel::crypt::decrypt_string(stored)?,
+    };
+    match BASE32_NOPAD.decode(secret.as_bytes()) {
+        Ok(key) if key.len() >= 16 => Ok(secret),
+        _ => Err(laravel::Error::msg(
+            "Tinoleaf: the stored TOTP secret did not decrypt to a base32 secret of at least 128 bits.",
+        )),
+    }
+}
 
 /// Seconds per code.
 const PERIOD: i64 = 30;
@@ -66,9 +136,9 @@ impl TwoFactor {
     }
 
     /// A new unconfirmed secret for the user, replacing an unconfirmed one. Returns the base32 secret.
-    pub(crate) async fn start(user_id: &str) -> laravel::Result<String> {
+    pub(crate) async fn start(user_id: &str, cipher: Option<&dyn TotpSecretCipher>) -> laravel::Result<String> {
         let secret = new_secret()?;
-        let encrypted = laravel::crypt::encrypt_string(&secret)?;
+        let encrypted = seal(cipher, user_id, &secret).await?;
         Self::query().filter(Self::user_id.eq(user_id)).delete().await?;
         create!(TwoFactor {
             user_id: user_id.to_owned(),
@@ -81,19 +151,16 @@ impl TwoFactor {
         Ok(secret)
     }
 
-    pub(crate) fn decrypted_secret(&self) -> laravel::Result<String> {
-        laravel::crypt::decrypt_string(&self.secret)
-    }
-
     /// The time step `code` matches (now, or one step either side), when it is later than the last
-    /// step used.
-    pub(crate) fn matching_step(&self, code: &str) -> laravel::Result<Option<i64>> {
-        Ok(matching_step(
-            &self.decrypted_secret()?,
-            code,
-            now_step(),
-            Some(self.last_step),
-        ))
+    /// step used. The secret is decrypted with `cipher` (the app's, or `APP_KEY` without one); a failure
+    /// to decrypt is an error, never a wrong code.
+    pub(crate) async fn matching_step(
+        &self,
+        cipher: Option<&dyn TotpSecretCipher>,
+        code: &str,
+    ) -> laravel::Result<Option<i64>> {
+        let secret = open(cipher, &self.user_id, &self.secret).await?;
+        Ok(matching_step(&secret, code, now_step(), Some(self.last_step)))
     }
 
     /// Takes `step` as used, and turns two-step sign-in on if it was not yet. False when another request took
@@ -109,6 +176,17 @@ impl TwoFactor {
             .confirmed_at(Some(confirmed))
             .await?;
         Ok(taken == 1)
+    }
+
+    /// Marks `step` used for the user again unless a later one already is: after a step-up whose
+    /// transaction rolled back. Changes nothing when the first mark was kept.
+    pub(crate) async fn keep_step_used(user_id: &str, step: i64) -> laravel::Result<u64> {
+        Self::query()
+            .filter(Self::user_id.eq(user_id))
+            .filter(Self::last_step.lt(step))
+            .update()
+            .last_step(step)
+            .await
     }
 
     /// Replaces the recovery codes with new ones and returns them, to be shown once.

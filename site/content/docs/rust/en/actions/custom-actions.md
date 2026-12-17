@@ -100,6 +100,39 @@ Row link action opening in a new tab in Shop (`OrderResource::table`):
 
 Each table row carries `_can.actions`, so the buttons a user may not run are hidden.
 
+## Request context for audit logs {#request-context}
+
+`tinoleaf::RequestContext::current()` gives the request a panel is handling: the panel, the signed-in user's id and roles, the client's IP address and source port, and the request id. It works in custom action handlers, in a resource's `create`, `update` and `delete`, in `before_reorder`, and in any code they call, with their signatures unchanged:
+
+```rust check="RequestContext,current,panel_id,user_id,user_roles,ip,port,request_id,Resource,delete"
+async fn delete(record: Payout) -> laravel::Result<()> {
+    let request = tinoleaf::RequestContext::current().expect("a panel request");
+    audit::record(
+        "payout.delete",
+        &request.user_id,
+        request.ip,
+        request.port,
+        request.request_id.as_deref(),
+    )
+    .await?;
+    record.delete().await?;
+    Ok(())
+}
+```
+
+| Field | Value |
+|---|---|
+| `panel_id` | The panel's id, such as `admin`. |
+| `user_id` | The signed-in user's auth id as text, as in `GET _me`. |
+| `user_roles` | What `Panel::user_roles` gives for the user; `None` without it. |
+| `ip` | The client's address as the framework reports it (`request.ip()`): behind a trusted proxy (`middleware.trust_proxies([..])`), the nearest `X-Forwarded-For` hop that is not a trusted proxy; otherwise the connection's peer. The framework drops forwarded headers from any other peer. |
+| `port` | The client's source port: the connection's own port when `ip` is the peer; behind a trusted proxy, the port written with that address in `X-Forwarded-For` (`203.0.113.7:54321`), else `None`. Never `X-Forwarded-Port`, which is the port the client connected to. |
+| `request_id` | The id every log line of the request carries, returned in `X-Request-Id`. A client may send its own, so use it to correlate logs, not as a secret or unique key. |
+
+- **Behind nginx:** to log source ports, have the proxy write the port with the address, for example `proxy_set_header X-Forwarded-For "$remote_addr:$remote_port";`.
+- **Where it is set:** every signed-in request of a panel, after `access(..)` and `login_guard(..)`; not on `_login`. It is `None` outside a panel request, and in a task spawned with `tokio::spawn` or `laravel::task::spawn`: read it first and move the copy in.
+- **Authorization:** action handlers also get the user as `ctx.user`, so the app can check its own rules (role, amount limits) and refuse with `422` or `403` before acting.
+
 ## Returning `ActionOutcome` (`redirect` and `fill_form`) {#action-outcome}
 
 Handlers return an `ActionOutcome` with one of four notification tones (`ActionOutcome::success`, `warning`, `danger`, `info`), optional `.body(...)`, optional in-panel `.redirect("orders")` (navigates inside the panel via page id), and optional `.fill_form(map)` to populate unsaved fields on the edit form:

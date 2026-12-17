@@ -163,7 +163,7 @@ pub(crate) async fn two_factor_setup<U: Authenticatable + Serialize>(
         invalid!(code => Text::TwoFactorAlreadyOn.get(panel.locale));
     }
     check_current_password(&auth, &panel, &user_id, input.current_password).await?;
-    let secret = TwoFactor::start(&user_id).await?;
+    let secret = TwoFactor::start(&user_id, panel.totp_cipher.as_deref()).await?;
     let account = super::auth::describe(&user)?.email;
     Ok(Json(TwoFactorSetupResponse {
         qr_svg_data_url: two_factor::qr_svg_data_url(&two_factor::otpauth_uri(&issuer, &account, &secret))?,
@@ -192,7 +192,7 @@ pub(crate) async fn two_factor_confirm<U: Authenticatable>(
     };
     let counter = format!("tinoleaf:{}:2fa:confirm:{user_id}", panel.id);
     rate_limit::attempt(&counter, confirm_limit()).await??;
-    let accepted = match row.matching_step(code)? {
+    let accepted = match row.matching_step(panel.totp_cipher.as_deref(), code).await? {
         Some(step) => row.use_step(step).await?,
         None => false,
     };

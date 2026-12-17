@@ -62,9 +62,19 @@ struct PendingTwoFactor {
     expires_at: i64,
 }
 
-/// Codes tried for one account, or from one IP address, while signing in.
-fn two_factor_limit() -> Limit {
+/// Codes tried for one account, or from one IP address, while signing in or in
+/// [`verify_totp`](crate::two_factor::verify_totp).
+pub(crate) fn two_factor_limit() -> Limit {
     Limit::per(5, 5.minutes())
+}
+
+/// The counters of codes tried on the panel `panel_id`, from the address `ip` and for the account
+/// `user_id`: the second step of the sign-in and `verify_totp` take from the same two.
+pub(crate) fn two_factor_counters(panel_id: &str, user_id: &str, ip: IpAddr) -> (String, String) {
+    (
+        format!("tinoleaf:{panel_id}:2fa:ip:{}", ip_key(ip)),
+        format!("tinoleaf:{panel_id}:2fa:account:{user_id}"),
+    )
 }
 
 fn pending_key(panel_id: &str) -> String {
@@ -161,8 +171,7 @@ pub(crate) async fn login_two_factor<U: Authenticatable>(
         Value::String(id) => id.clone(),
         other => other.to_string(),
     };
-    let by_account = format!("tinoleaf:{}:2fa:account:{user_id}", panel.id);
-    let by_ip = format!("tinoleaf:{}:2fa:ip:{}", panel.id, ip_key(request.ip()));
+    let (by_ip, by_account) = two_factor_counters(&panel.id, &user_id, request.ip());
     for counter in [&by_ip, &by_account] {
         if let Err(refused) = rate_limit::attempt(counter, two_factor_limit()).await? {
             session.forget(&key);
@@ -181,7 +190,7 @@ pub(crate) async fn login_two_factor<U: Authenticatable>(
     let accepted = if two_factor::is_recovery_code(code) {
         row.use_recovery_code(code).await?
     } else {
-        match row.matching_step(code)? {
+        match row.matching_step(panel.totp_cipher.as_deref(), code).await? {
             Some(step) => row.use_step(step).await?,
             None => false,
         }

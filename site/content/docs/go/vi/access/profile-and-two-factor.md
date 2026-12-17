@@ -32,7 +32,7 @@ func createTinoleafTwoFactorTable(ctx context.Context) error {
 }
 ```
 
-Khoá bí mật được mã hoá bằng `APP_KEY`; 8 mã khôi phục chỉ lưu bản băm.
+Khoá bí mật được mã hoá bằng `APP_KEY`, hoặc bằng bộ mã hoá riêng của ứng dụng (xem phần dưới); 8 mã khôi phục chỉ lưu bản băm.
 
 - **Bật:** người dùng nhập mật khẩu, quét mã QR (máy chủ tự vẽ, không gọi dịch vụ bên ngoài) hoặc gõ khoá vào ứng dụng, nhập mã 6 số đầu tiên rồi lưu 8 mã khôi phục. Mã khôi phục chỉ hiện một lần.
 - **Đăng nhập:** khi tài khoản đã bật, `_login` trả `200 {"two_factor_required": true}` thay cho `204` và chờ mã trong 5 phút. `POST {path}/_login/2fa` nhận mã 6 số (mỗi bước thời gian dùng một lần) hoặc một mã khôi phục (mỗi mã dùng một lần). Sai 5 lần theo tài khoản hoặc theo IP thì trả `429` và phải đăng nhập lại từ đầu.
@@ -40,6 +40,72 @@ Khoá bí mật được mã hoá bằng `APP_KEY`; 8 mã khôi phục chỉ lư
 - **Mất điện thoại:** đăng nhập bằng một mã khôi phục. Mất cả mã khôi phục thì người quản trị máy chủ tắt giúp bằng `tinoleaf:reset-2fa <email hoặc id>`.
 
 Trang hồ sơ hiện ứng dụng đã liên kết hay chưa và số mã khôi phục còn lại; nút "Tạo lại mã khôi phục" thay cả 8 mã.
+
+## Mã hoá khoá bí mật bằng khoá riêng {#ma-hoa-khoa-bi-mat}
+
+Mặc định khoá bí mật TOTP của mỗi người dùng được mã hoá bằng `APP_KEY`. Ứng dụng muốn giữ khoá bí mật bằng khoá riêng, KMS hoặc Vault thì đăng ký một `TOTPSecretCipher` một lần trên package. Bộ mã hoá áp dụng cho mọi panel, vì mỗi người dùng chỉ có một khoá bí mật dù đăng nhập vào panel nào:
+
+```go check="TOTPSecretCipher,Encrypt,Decrypt,TOTPCipher,New"
+type vaultCipher struct{}
+
+func (vaultCipher) Encrypt(ctx context.Context, userID, secret string) (string, error) {
+	return vault.Seal(ctx, "totp", userID, secret)
+}
+
+func (vaultCipher) Decrypt(ctx context.Context, userID, stored string) (string, error) {
+	return vault.Open(ctx, "totp", userID, stored)
+}
+
+// bootstrap/app.go
+Packages: []laravel.Package{tinoleaf.New(admin.Panel()).TOTPCipher(vaultCipher{})},
+```
+
+- **Khi nào chạy:** `Encrypt` khi người dùng cài xác thực hai bước, trước khi lưu bất cứ thứ gì; `Decrypt` mỗi lần kiểm mã (đăng nhập, xác nhận lúc cài, xác thực lại). `userID` là `AuthIdentifier()` của người dùng: gắn giá trị lưu với nó (làm dữ liệu kèm khi mã hoá chẳng hạn) để bản ghi chép sang người khác không mở được.
+- **Lỗi là từ chối:** một trong hai hàm trả lỗi thì yêu cầu đó trả `500`. Lúc cài thì không lưu gì, lúc đăng nhập thì mã bị từ chối và bước thời gian chưa bị dùng. Tinoleaf không bao giờ quay về `APP_KEY` hay khoá bí mật dạng thô, từ chối bộ mã hoá trả lại chính khoá bí mật, và từ chối khoá giải mã ra ngắn hơn 128 bit.
+- **Không đăng ký bộ mã hoá:** không có gì thay đổi. Khoá bí mật vẫn dùng `APP_KEY`, không cần chuyển dữ liệu.
+- **Thêm bộ mã hoá về sau:** các bản ghi cũ vẫn mã hoá bằng `APP_KEY`. Bộ mã hoá mới phải mở được cả chúng (ví dụ gọi `crypt.DecryptString` cho giá trị không có tiền tố của nó), nếu không thì những người dùng đó phải bật lại xác thực hai bước sau `tinoleaf:reset-2fa`.
+
+## Xác thực lại trước thao tác nhạy cảm {#xac-thuc-lai}
+
+Trước một thao tác nhạy cảm (chi tiền, hoàn tiền, đổi tài khoản ngân hàng), hỏi người dùng đang đăng nhập một mã mới trong ứng dụng xác thực rồi kiểm bằng `tinoleaf.VerifyTOTP`:
+
+```go check="VerifyTOTP,TOTPVerified,TOTPLocked,NewHeaderActionWithInput,NewInputText,Field,CanRun,Handle,ActionContext,ActionOutcome,ActionSuccess"
+type approveInput struct {
+	Code string `json:"code"`
+}
+
+tinoleaf.NewHeaderActionWithInput[approveInput, User]("approve-payouts", "Duyệt chi").
+	Field(tinoleaf.NewInputText("code", "Mã xác thực").Required()).
+	CanRun(isAdmin).
+	Handle(func(ctx tinoleaf.ActionContext[User], in approveInput) (tinoleaf.ActionOutcome, error) {
+		result, err := tinoleaf.VerifyTOTP(ctx, ctx.User, in.Code)
+		if err != nil {
+			return tinoleaf.ActionOutcome{}, err
+		}
+		switch result {
+		case tinoleaf.TOTPVerified:
+		case tinoleaf.TOTPLocked:
+			return tinoleaf.ActionOutcome{}, codeError("Nhập sai quá nhiều lần. Thử lại sau 5 phút.")
+		default:
+			return tinoleaf.ActionOutcome{}, codeError("Mã xác thực không đúng hoặc đã được dùng.")
+		}
+		// ... duyệt các khoản chi
+		return tinoleaf.ActionSuccess("Đã duyệt chi"), nil
+	})
+```
+
+| Kết quả | Ý nghĩa |
+|---|---|
+| `TOTPVerified` | Mã đúng; bước thời gian của mã đã được dùng. |
+| `TOTPInvalid` | Mã sai, sai dạng, không đủ 6 số (không nhận mã khôi phục ở đây), hoặc đã dùng rồi. Đây là giá trị rỗng của kiểu. |
+| `TOTPLocked` | Đã thử quá nhiều mã cho tài khoản này hoặc từ địa chỉ IP này trong 5 phút qua. |
+| `TOTPNotEnrolled` | Người dùng chưa bật xác thực hai bước; ứng dụng tự quyết có chặn thao tác hay không. |
+
+- **Chung trạng thái với đăng nhập:** bước thời gian đã dùng khi xác thực lại thì bị từ chối lúc đăng nhập, và ngược lại. Mã thử khi xác thực lại tính chung giới hạn với `_login/2fa` của panel (5 lần theo tài khoản và theo IP trong 5 phút): nhập sai khi xác thực lại cũng khoá bước đăng nhập, nhập sai lúc đăng nhập cũng khoá xác thực lại. Mã đúng xoá bộ đếm của tài khoản.
+- **Chỉ với context của yêu cầu panel:** truyền `ActionContext`, hoặc context của `Create`, `Update`, `Delete`, `BeforeReorder`. Giới hạn thuộc về panel đó và địa chỉ IP của yêu cầu đó (ngữ cảnh yêu cầu ở trang Custom actions). Truyền context khác (lệnh console, job trong hàng đợi) thì trả lỗi.
+- **Chỉ cho người đang đăng nhập:** `VerifyTOTP` kiểm mã của chính người đăng nhập trong yêu cầu đó; tài khoản khác thì báo lỗi, nên quản trị viên này không dùng hay khoá được mã của quản trị viên khác. Duyệt hai người thì mỗi người tự xác nhận bằng mã của mình trong yêu cầu của mình.
+- **Lỗi không phải câu trả lời:** cơ sở dữ liệu hay cache lỗi, hoặc `TOTPSecretCipher` lỗi, thì trả lỗi; coi như chưa xác thực. Khoá bí mật không bao giờ ra khỏi Tinoleaf.
+- **Giao dịch:** action và hàm ghi của resource chạy trong một giao dịch cơ sở dữ liệu, handler lỗi thì giao dịch bị huỷ. Bộ đếm mã đã thử nằm trong cache: với `CACHE_STORE=database` bộ đếm cũng bị huỷ theo, nên `VerifyTOTP` từ chối store này bên trong giao dịch và trả lỗi (dùng `redis`, hoặc `memory` khi chỉ chạy một tiến trình). Bước thời gian của mã đúng được đánh dấu đã dùng lại khi yêu cầu kết thúc, nên mã vẫn tính là đã dùng dù giao dịch bị huỷ.
 
 ## Phiên đăng nhập {#phien-dang-nhap}
 

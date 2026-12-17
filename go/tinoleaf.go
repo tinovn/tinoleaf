@@ -37,13 +37,15 @@ func Assets() fs.FS {
 
 // Package installs Tinoleaf in a Laravel application: list it in laravel.Options.Packages.
 type Package struct {
-	panels []AnyPanel
+	panels     []AnyPanel
+	totpCipher TOTPSecretCipher
 }
 
 // AnyPanel is a panel for any user type, as New takes it. Only *Panel implements it.
 type AnyPanel interface {
 	panelID() string
 	panelPath() string
+	setTOTPCipher(cipher TOTPSecretCipher)
 	register(app *laravel.Registrar, all []AnyPanel) error
 }
 
@@ -54,6 +56,16 @@ type AnyPanel interface {
 //	tinoleaf.New(admin.Panel(), warehouse.Panel())
 func New(panels ...AnyPanel) *Package {
 	return &Package{panels: panels}
+}
+
+// TOTPCipher encrypts the TOTP secrets of two-step sign-in with cipher instead of APP_KEY, for every panel of
+// the application (one user keeps one secret whichever panel they sign in to): see TOTPSecretCipher.
+// Secrets stored before keep working only if cipher can still decrypt them.
+//
+//	tinoleaf.New(admin.Panel()).TOTPCipher(vaultCipher{})
+func (p *Package) TOTPCipher(cipher TOTPSecretCipher) *Package {
+	p.totpCipher = cipher
+	return p
 }
 
 // Register installs the package: it checks every panel (a mistake stops the application with a message
@@ -80,6 +92,7 @@ func (p *Package) Register(app *laravel.Registrar) error {
 		}
 	}
 	for _, panel := range p.panels {
+		panel.setTOTPCipher(p.totpCipher)
 		if err := panel.register(app, p.panels); err != nil {
 			return err
 		}
