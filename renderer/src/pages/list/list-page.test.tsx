@@ -82,7 +82,9 @@ describe("list page", () => {
     const user = userEvent.setup();
     const { router, rowsRequests } = setup("/admin/products?page=3");
     await screen.findByText("Croissant bơ");
-    await user.selectOptions(screen.getByRole("combobox", { name: "Hiện" }), "false");
+    await user.click(screen.getByRole("button", { name: "Bộ lọc" }));
+    const dialog = screen.getByRole("dialog", { name: "Bộ lọc" });
+    await user.selectOptions(within(dialog).getByRole("combobox", { name: "Hiện" }), "false");
     await waitFor(() => expect(router.current()).toBe("/admin/products?filter%5Bvisible%5D=false"));
     await waitFor(() => expect(params(rowsRequests().at(-1))).toMatchObject({ "filter[visible]": "false" }));
     expect(params(rowsRequests().at(-1)).page).toBeUndefined();
@@ -117,8 +119,12 @@ describe("list page", () => {
   });
 
   it("loads the choices of a filter without static options from _options", async () => {
+    const user = userEvent.setup();
     setup("/admin/products");
-    const select = await screen.findByRole("combobox", { name: "Danh mục" });
+    await screen.findByText("Croissant bơ");
+    await user.click(screen.getByRole("button", { name: "Bộ lọc" }));
+    const dialog = screen.getByRole("dialog", { name: "Bộ lọc" });
+    const select = within(dialog).getByRole("combobox", { name: "Danh mục" });
     await waitFor(() => expect(within(select).getAllByRole("option").length).toBeGreaterThan(1));
     expect(within(select).getAllByRole("option")[0]!.textContent).toBe("Danh mục: tất cả");
   });

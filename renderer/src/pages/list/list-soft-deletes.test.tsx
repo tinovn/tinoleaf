@@ -35,9 +35,12 @@ function softDeleteRoutes(extra: Route[] = []): Route[] {
 
 describe("soft deletes on list page", () => {
   it("hides the Trash filter when table.soft_deletes is absent", async () => {
+    const user = userEvent.setup();
     renderPanel("/admin/products");
     await screen.findByText("Croissant bơ");
-    expect(screen.queryByRole("combobox", { name: "Thùng rác" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Bộ lọc" }));
+    const dialog = screen.getByRole("dialog", { name: "Bộ lọc" });
+    expect(within(dialog).queryByRole("combobox", { name: "Thùng rác" })).toBeNull();
   });
 
   it("shows Trash filter, syncs ?trashed=only|with, and clears active filter chip", async () => {
@@ -45,7 +48,9 @@ describe("soft deletes on list page", () => {
     const { sent } = renderPanel("/admin/products", softDeleteRoutes());
     await screen.findByText("Croissant bơ");
 
-    const trashSelect = screen.getByRole("combobox", { name: "Thùng rác" });
+    await user.click(screen.getByRole("button", { name: "Bộ lọc" }));
+    const dialog = screen.getByRole("dialog", { name: "Bộ lọc" });
+    const trashSelect = within(dialog).getByRole("combobox", { name: "Thùng rác" });
     await user.selectOptions(trashSelect, "only");
 
     expect(await screen.findByText("Bánh trung thu thập cẩm 2025")).toBeTruthy();
