@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [go/v0.2.10] - 2026-12-18
+
+The Laravel Go version, same scope as `0.2.10` (`schema/v1` `1.12`, same HTTP contract, byte-identical `go/dist`).
+
+### Fixed
+
+- Same as `0.2.10`: a page header with many actions no longer squeezes the title (tino-ui 2.19.1).
+
+## [0.2.10] - 2026-12-18
+
+### Fixed
+
+- Renderer: tino-ui 2.19.1 (from 2.19.0). On view, edit and list pages, a header with many actions (for example six) squeezed the title into a one-word-wide column and the first button could sit over it. The title column now keeps at least 20rem (24rem with the icon tile); when the actions no longer fit beside it they move to their own row below the title and wrap there. Headers with few actions look as before.
+
 ## [go/v0.2.9] - 2026-12-17
 
 The Laravel Go version, same scope as `0.2.9` (`schema/v1` `1.12`, same HTTP contract, byte-identical `go/dist`).

@@ -8,7 +8,7 @@ export const DEMO_PASSWORD = "tinoleaf-demo-2026";
 
 const vi = {
   // Announcement bar & Header
-  previewNotice: "Tinoleaf 0.2.9 đã phát hành mã nguồn mở theo giấy phép MIT trên GitHub.",
+  previewNotice: "Tinoleaf 0.2.10 đã phát hành mã nguồn mở theo giấy phép MIT trên GitHub.",
   announcementLink: "Đọc hướng dẫn cài",
   navMain: "Chính",
   navFeatures: "Tính năng",
@@ -101,7 +101,7 @@ const vi = {
 export type SiteText = { [K in keyof typeof vi]: (typeof vi)[K] };
 
 const en: SiteText = {
-  previewNotice: "Tinoleaf 0.2.9 is available as open source under the MIT license on GitHub.",
+  previewNotice: "Tinoleaf 0.2.10 is available as open source under the MIT license on GitHub.",
   announcementLink: "Read the installation guide",
   navMain: "Primary",
   navFeatures: "Features",
