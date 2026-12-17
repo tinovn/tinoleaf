@@ -5,7 +5,11 @@ description: Shipped Tinoleaf go/v0.2.0 milestones and planned capabilities afte
 order: 132
 ---
 
-This page tracks what shipped in `go/v0.2.0` to `go/v0.2.6` (synchronized with Rust `v0.2.0` to `v0.2.6`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `go/v0.2.0` to `go/v0.2.7` (synchronized with Rust `v0.2.0` to `v0.2.7`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in go/v0.2.7 {#shipped-in-0-2-7}
+
+- **Hero chart fills its card:** a stretched `area_hero` card (next to a taller widget) lets the chart take the extra height. Renderer only, schema `v1.11` unchanged.
 
 ## Shipped in go/v0.2.6 {#shipped-in-0-2-6}
 
@@ -48,6 +52,6 @@ This page tracks what shipped in `go/v0.2.0` to `go/v0.2.6` (synchronized with R
 - **Under consideration, no date:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant. These are ideas, not commitments (`README.md` §Roadmap).
 
 :::cards
-- project | Project overview | Check current `go/v0.2.6` and `v0.2.6` compatibility.
-- project/limitations | Known limitations in 0.2 | Review current `go/v0.2.6` boundaries and workarounds.
+- project | Project overview | Check current `go/v0.2.7` and `v0.2.7` compatibility.
+- project/limitations | Known limitations in 0.2 | Review current `go/v0.2.7` boundaries and workarounds.
 :::

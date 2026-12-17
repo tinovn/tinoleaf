@@ -2,18 +2,18 @@
 title: Project
 navTitle: Overview
 sectionTitle: Project
-description: Repository layout, release status, MIT license, and engineering principles of Tinoleaf 0.2.6.
+description: Repository layout, release status, MIT license, and engineering principles of Tinoleaf 0.2.7.
 order: 130
 ---
 
-Tinoleaf is developed in the open at `https://github.com/tinovn/tinoleaf` under the MIT License (`LICENSE`). Both the Laravel for Rust edition (`v0.2.6`) and the Laravel Go edition (`go/v0.2.6`) live in the same repository and share a single JSON Schema contract (`schema/v1`, additive `1.6`) and embedded React renderer (`renderer/`).
+Tinoleaf is developed in the open at `https://github.com/tinovn/tinoleaf` under the MIT License (`LICENSE`). Both the Laravel for Rust edition (`v0.2.7`) and the Laravel Go edition (`go/v0.2.7`) live in the same repository and share a single JSON Schema contract (`schema/v1`, additive `1.6`) and embedded React renderer (`renderer/`).
 
 ## Release status and compatibility {#status}
 
 | Target | Version / tag | Framework & toolchain | Supported databases |
 | --- | --- | --- | --- |
-| Laravel for Rust | `v0.2.6` (git dependency; not yet on `crates.io`) | `laravel-rust >= 0.3.0, < 0.4`, Rust `>= 1.99` (`1.99.1`) | SQLite (CI), PostgreSQL 18, MySQL 8.4 (Vietnamese search on all three) |
-| Laravel Go | `go/v0.2.6` (`github.com/tinovn/tinoleaf/go`) | `go.laravel.com v0.3.0`, Go `1.27` (`1.27.1`) | SQLite (`go/sqlitefold`, CI), PostgreSQL 18, MySQL 8.4 |
+| Laravel for Rust | `v0.2.7` (git dependency; not yet on `crates.io`) | `laravel-rust >= 0.3.0, < 0.4`, Rust `>= 1.99` (`1.99.1`) | SQLite (CI), PostgreSQL 18, MySQL 8.4 (Vietnamese search on all three) |
+| Laravel Go | `go/v0.2.7` (`github.com/tinovn/tinoleaf/go`) | `go.laravel.com v0.3.0`, Go `1.27` (`1.27.1`) | SQLite (`go/sqlitefold`, CI), PostgreSQL 18, MySQL 8.4 |
 | Schema & renderer | `schema/v1` (`SchemaVersion = 1`, `1.11`) | React 19, Tailwind CSS v4, Tino Design System v2 | Language-neutral HTTP & JSON |
 
 ## Repository layout {#repository-layout}
@@ -35,5 +35,5 @@ Report security vulnerabilities privately to the maintainers rather than opening
 
 :::cards
 - project/limitations | Known limitations in 0.2 | Accepted trade-offs and constraints documented in `CHANGELOG.md` and `docs/quyet-dinh.md`.
-- project/roadmap | Roadmap | Shipped `0.2.6` milestones and planned items for `0.3+` with exact repository sources.
+- project/roadmap | Roadmap | Shipped `0.2.7` milestones and planned items for `0.3+` with exact repository sources.
 :::

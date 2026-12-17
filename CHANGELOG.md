@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [go/v0.2.7] - 2026-12-17
+
+The Laravel Go version, same scope as `0.2.7` (`schema/v1` `1.11`, same HTTP contract, byte-identical `go/dist`).
+
+### Fixed
+
+- Same as `0.2.7`: a stretched `area_hero` chart fills the card height.
+
+## [0.2.7] - 2026-12-17
+
 ### Fixed
 
 - Renderer: `area_hero` chart widgets now resize `AreaChart` via `ResizeObserver` to fill stretched main/side dashboard rows while keeping the 104 px minimum when unstretched or stacked.
