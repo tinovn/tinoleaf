@@ -1,4 +1,4 @@
-// tino-ui 2.19.0 (f729de5). Không sửa tay: chạy sync
+// tino-ui 2.19.1 (994cf40). Không sửa tay: chạy sync
 import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLabels } from "../context/tino-ui-provider";

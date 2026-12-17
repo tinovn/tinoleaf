@@ -1,4 +1,4 @@
-// tino-ui 2.19.0 (f729de5). Không sửa tay: chạy sync
+// tino-ui 2.19.1 (994cf40). Không sửa tay: chạy sync
 import { Check, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { useLabels, useTinoLink } from "../context/tino-ui-provider";
@@ -58,13 +58,20 @@ export interface PageHeaderProps {
   className?: string;
 }
 
-/** Đầu trang gọn: BackLink 13 px (tuỳ chọn), tiêu đề 26/700, mô tả 14 px tối đa 72ch, hàng meta và nhóm nút căn theo dòng tiêu đề. */
+/** Đầu trang gọn: BackLink 13 px (tuỳ chọn), tiêu đề 26/700, mô tả 14 px tối đa 72ch, hàng meta và nhóm nút căn theo dòng tiêu đề.
+ *  (2.19.1) Cột chữ của tiêu đề luôn rộng ít nhất 20rem (khối tiêu đề 24rem khi có icon 52 px). Khi nhóm nút không còn đủ chỗ
+ *  bên cạnh, cả nhóm xuống hàng riêng dưới tiêu đề và tự xuống dòng; nút không bao giờ đè lên tiêu đề. */
 export function PageHeader({ title, sub, back, meta, icon, hue, badge, actions, className }: PageHeaderProps) {
   return (
     <div className={cx("mb-5", className)}>
       {back && <div className="mb-2">{back}</div>}
-      <div className="flex items-start justify-between gap-4 max-sm:flex-col max-sm:gap-3">
-        <div className="flex min-w-0 flex-1 items-start gap-4 max-sm:w-full">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 max-sm:flex-col">
+        <div
+          className={cx(
+            "flex flex-1 items-start gap-4 max-sm:w-full",
+            icon ? "min-w-[min(100%,24rem)]" : "min-w-[min(100%,20rem)]",
+          )}
+        >
           {icon && <IconTile icon={icon} hue={hue} size={52} className="shrink-0" />}
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -78,7 +85,7 @@ export function PageHeader({ title, sub, back, meta, icon, hue, badge, actions, 
         {actions && (
           // Dưới 640 px nút có chữ giãn chia đều hàng; nút chỉ có icon (button có aria-label: Menu "…", Popover "?", Button
           // không chữ) giữ cỡ (2.11.1).
-          <div className="flex shrink-0 flex-wrap items-center gap-2.5 max-sm:w-full max-sm:[&>*:not(button[aria-label])]:flex-1">
+          <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2.5 max-sm:w-full max-sm:[&>*:not(button[aria-label])]:flex-1">
             {actions}
           </div>
         )}

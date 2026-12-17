@@ -1,4 +1,4 @@
-// tino-ui 2.19.0 (f729de5). Không sửa tay: chạy sync
+// tino-ui 2.19.1 (994cf40). Không sửa tay: chạy sync
 // Khối gắn vào slot của Topbar:
 // - TopbarPicker: ô chọn ngữ cảnh không phải tài khoản (VD chọn website của WAF), slot `left`;
 //   không dùng TopbarPicker để chọn tài khoản hay hiện gói (2.10.0: đổi tài khoản nằm trong AccountMenu, gói gộp vào QuotaChip);
