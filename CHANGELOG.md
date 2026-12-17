@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Renderer: `TextColumn::description` no longer widens auto-layout table columns; it fills the column width set by the main text, truncates with an ellipsis in tables and mobile cards, and shows the full text on hover via `title`.
+
 ## [go/v0.2.5] - 2026-12-17
 
 The Laravel Go version, same scope as `0.2.5` (`schema/v1` `1.10`, same HTTP contract, byte-identical `go/dist`).
