@@ -169,6 +169,13 @@ impl<U: Send + Sync + 'static> Panel<U> {
         self
     }
 
+    /// Keeps the 3D leaf scene in the sign-in hero even when [`Panel::logo_url`] is set.
+    #[must_use]
+    pub fn login_scene(mut self) -> Self {
+        self.brand.login_scene = true;
+        self
+    }
+
     /// Language of the interface and of Tinoleaf's own messages. Default Vietnamese.
     #[must_use]
     pub fn locale(mut self, locale: Locale) -> Self {
