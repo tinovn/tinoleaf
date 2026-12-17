@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+The Laravel Go version ships the same scope (same HTTP contract, `schema/v1` unchanged, byte-identical `go/dist`).
+
+### Added
+
+- TOTP secret cipher: `TinoleafServiceProvider::totp_cipher(impl two_factor::TotpSecretCipher)` in Rust and `Package.TOTPCipher(tinoleaf.TOTPSecretCipher)` in Go encrypt the two-step sign-in secret with the app's own key or key service instead of `APP_KEY`, for every panel of the app: `encrypt` / `Encrypt` when a user sets it up (before anything is stored) and `decrypt` / `Decrypt` at each code check, both given the user's auth id. An error fails the request with `500` (nothing stored, no code accepted, the time step left unused) and never falls back to `APP_KEY` or the plain secret; a cipher that hands back the secret itself is refused. Without a cipher nothing changes and no data migration is needed.
+- Step-up verification: `two_factor::verify_totp(&user, code) -> laravel::Result<TotpVerification>` (`Verified`, `Invalid`, `Locked`, `NotEnrolled`) in Rust and `tinoleaf.VerifyTOTP(ctx, user, code) (TOTPResult, error)` (`TOTPVerified`, `TOTPInvalid` as the zero value, `TOTPLocked`, `TOTPNotEnrolled`) in Go check a fresh 6-digit code while a panel handles a request, for app code guarding a sensitive action. They share the sign-in's state: a time step used at step-up is refused at `_login/2fa` and the other way round, and codes tried at either count against the same per-account and per-IP limits of that panel (5 in 5 minutes). Recovery codes are not accepted; outside a panel request, or when the secret cannot be decrypted, they return an error, never a pass.
+- Request context: `RequestContext::current()` in Rust and `tinoleaf.RequestContextFrom(ctx)` in Go give custom action handlers, `create`/`update`/`delete` (`Create`/`Update`/`Delete`) hooks, `before_reorder` and the code they call the panel id, the signed-in user's id and `user_roles`, the client IP as the framework reports it behind trusted proxies, the client's source port (the connection's own port, or behind a trusted proxy the port written in the client's `X-Forwarded-For` entry; never `X-Forwarded-Port`) and the request id, for audit logs and the app's own authorization. Existing handler and hook signatures are unchanged.
+
 ## [go/v0.2.6] - 2026-12-17
 
 The Laravel Go version, same scope as `0.2.6` (`schema/v1` `1.11`, same HTTP contract, byte-identical `go/dist`).
