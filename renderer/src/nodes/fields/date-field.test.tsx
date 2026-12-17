@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 import type { DateField as Node } from "../../schema";
@@ -8,25 +8,29 @@ import { describedBy, renderField } from "./test-helpers";
 const field: Node = { type: "date", name: "released_on", label: "Ngày mở bán" };
 const control = () => screen.getByLabelText("Ngày mở bán") as HTMLInputElement;
 
-it("shows the date in a date input, and nothing for null", () => {
+it("shows the date as dd/mm/yyyy in the date picker input, and nothing for null", () => {
+  // tino-ui 2.16.0: DateTimeInput is a text box with its own calendar; values in and out stay ISO.
   const { update } = renderField(DateField, { field, value: "2026-12-14" });
-  expect(control().type).toBe("date");
-  expect(control().value).toBe("2026-12-14");
+  expect(control().type).toBe("text");
+  expect(control().value).toBe("14/12/2026");
   update({ value: null });
   expect(control().value).toBe("");
 });
 
-it("sends the typed date as YYYY-MM-DD", async () => {
+it("sends the typed date as YYYY-MM-DD once the box is left", async () => {
   const user = userEvent.setup();
   const { onChange } = renderField(DateField, { field });
-  await user.type(control(), "2026-12-14");
+  await user.type(control(), "14/12/2026");
+  await user.tab();
   expect(onChange).toHaveBeenLastCalledWith("2026-12-14");
-  expect(control().value).toBe("2026-12-14");
+  expect(control().value).toBe("14/12/2026");
 });
 
-it("sends null once emptied", () => {
+it("sends null once emptied", async () => {
+  const user = userEvent.setup();
   const { onChange } = renderField(DateField, { field, value: "2026-12-14" });
-  fireEvent.change(control(), { target: { value: "" } });
+  await user.clear(control());
+  await user.tab();
   expect(onChange).toHaveBeenLastCalledWith(null);
 });
 

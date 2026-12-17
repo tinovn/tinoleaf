@@ -1,4 +1,4 @@
-// `datetime` field: the browser's datetime-local input shows and takes wall time in the panel time zone; the value
+// `datetime` field: the design system date and time picker shows and takes wall time in the panel time zone; the value
 // is RFC 3339 with the zone's offset (http-contract.md §1), null when empty.
 import { fromLocalInput, toLocalInput } from "../../form/datetime-value";
 import { DateTimeInput } from "../../tino-ui";

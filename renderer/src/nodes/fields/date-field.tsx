@@ -1,4 +1,4 @@
-// `date` field: the browser's date input; the value is "YYYY-MM-DD" (http-contract.md §1), null when empty.
+// `date` field: the design system date picker; the value is "YYYY-MM-DD" (http-contract.md §1), null when empty.
 import { DateTimeInput } from "../../tino-ui";
 import type { DateField as DateFieldNode } from "../../schema";
 import { controlProps, type FieldProps } from "./field-props";
