@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [go/v0.2.5] - 2026-12-17
+
+The Laravel Go version, same scope as `0.2.5` (`schema/v1` `1.10`, same HTTP contract, byte-identical `go/dist`).
+
+### Fixed
+
+- Same as `0.2.5`: a `main` and a `side` dashboard widget sharing a row have equal height.
+
+## [0.2.5] - 2026-12-17
+
 ### Fixed
 
 - Renderer: paired `main` and `side` dashboard widgets on the same row now stretch to equal height across chart (including `area_hero`), table, stats, loading, empty, and error states, centering empty and error states vertically while keeping data charts, tables, and KPIs top-aligned.

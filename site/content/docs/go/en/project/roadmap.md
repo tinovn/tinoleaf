@@ -5,7 +5,11 @@ description: Shipped Tinoleaf go/v0.2.0 milestones and planned capabilities afte
 order: 132
 ---
 
-This page tracks what shipped in `go/v0.2.0` to `go/v0.2.4` (synchronized with Rust `v0.2.0` to `v0.2.4`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `go/v0.2.0` to `go/v0.2.5` (synchronized with Rust `v0.2.0` to `v0.2.5`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in go/v0.2.5 {#shipped-in-0-2-5}
+
+- **Equal-height dashboard rows:** a `main` and a `side` widget sharing a row stretch to the row height; empty and error states sit in the middle of the extra space. Renderer only, schema `v1.10` unchanged.
 
 ## Shipped in go/v0.2.4 {#shipped-in-0-2-4}
 
@@ -40,6 +44,6 @@ This page tracks what shipped in `go/v0.2.0` to `go/v0.2.4` (synchronized with R
 - **Under consideration, no date:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant. These are ideas, not commitments (`README.md` §Roadmap).
 
 :::cards
-- project | Project overview | Check current `go/v0.2.4` and `v0.2.4` compatibility.
-- project/limitations | Known limitations in 0.2 | Review current `go/v0.2.4` boundaries and workarounds.
+- project | Project overview | Check current `go/v0.2.5` and `v0.2.5` compatibility.
+- project/limitations | Known limitations in 0.2 | Review current `go/v0.2.5` boundaries and workarounds.
 :::
