@@ -100,6 +100,39 @@ Action liên kết ở từng dòng đơn hàng mở trong thẻ mới (`OrderRe
 
 Mỗi dòng của bảng có `_can.actions` cho biết người dùng chạy được action dòng nào, nên nút không được phép không hiện.
 
+## Ngữ cảnh yêu cầu cho nhật ký kiểm toán {#ngu-canh-yeu-cau}
+
+`tinoleaf::RequestContext::current()` cho biết yêu cầu panel đang xử lý: panel, id và vai trò của người dùng đang đăng nhập, địa chỉ IP và cổng nguồn của máy khách, mã yêu cầu. Gọi được trong handler của action, trong `create`, `update`, `delete` của resource, trong `before_reorder` và mọi đoạn mã chúng gọi tới, không phải đổi chữ ký hàm:
+
+```rust check="RequestContext,current,panel_id,user_id,user_roles,ip,port,request_id,Resource,delete"
+async fn delete(record: Payout) -> laravel::Result<()> {
+    let request = tinoleaf::RequestContext::current().expect("a panel request");
+    audit::record(
+        "payout.delete",
+        &request.user_id,
+        request.ip,
+        request.port,
+        request.request_id.as_deref(),
+    )
+    .await?;
+    record.delete().await?;
+    Ok(())
+}
+```
+
+| Trường | Giá trị |
+|---|---|
+| `panel_id` | Id của panel, ví dụ `admin`. |
+| `user_id` | Auth id của người dùng dạng chữ, giống `GET _me`. |
+| `user_roles` | Giá trị `Panel::user_roles` trả cho người dùng; `None` khi không khai. |
+| `ip` | Địa chỉ máy khách theo framework (`request.ip()`): sau proxy tin cậy (`middleware.trust_proxies([..])`) là chặng gần nhất trong `X-Forwarded-For` không phải proxy tin cậy; còn lại là địa chỉ của kết nối. Framework bỏ header chuyển tiếp từ mọi máy khác. |
+| `port` | Cổng nguồn của máy khách: cổng của chính kết nối khi `ip` là máy kết nối; sau proxy tin cậy là cổng proxy ghi kèm địa chỉ đó trong `X-Forwarded-For` (`203.0.113.7:54321`), không có thì `None`. Không bao giờ lấy `X-Forwarded-Port`, vì đó là cổng máy khách kết nối tới. |
+| `request_id` | Mã mà mọi dòng log của yêu cầu mang theo, trả về trong `X-Request-Id`. |
+
+- **Sau nginx:** muốn ghi cổng nguồn thì cho proxy ghi cổng kèm địa chỉ, ví dụ `proxy_set_header X-Forwarded-For "$remote_addr:$remote_port";`.
+- **Có ở đâu:** mọi yêu cầu đã đăng nhập của panel, sau `access(..)` và `login_guard(..)`; không có ở `_login`. Ngoài yêu cầu của panel, và trong task tách bằng `tokio::spawn` hay `laravel::task::spawn`, giá trị là `None`: đọc trước rồi chuyển bản sao vào task.
+- **Phân quyền:** handler của action có sẵn người dùng ở `ctx.user`, nên ứng dụng tự kiểm luật riêng (vai trò, hạn mức số tiền) và từ chối bằng `422` hoặc `403` trước khi làm.
+
 ## Kết quả `ActionOutcome` (`redirect` và `fill_form`) {#action-outcome}
 
 Mọi handler trả về `ActionOutcome` với 4 mức thông báo (`ActionOutcome::success`, `warning`, `danger`, `info`), tuỳ chọn nội dung phụ `.body(...)`, điều hướng nội bộ `.redirect("orders")` (chuyển tới id trang bên trong panel), và `.fill_form(map)` để điền sẵn các ô chưa lưu trên trang sửa:

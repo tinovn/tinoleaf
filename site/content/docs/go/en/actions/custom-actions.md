@@ -104,6 +104,33 @@ Server, security, and boot-check rules:
 - **Boot checks:** fails startup if `.URL(..)` is combined with `.Handle(..)`, `.Field(..)`, or any `.Confirm*(..)`, or if `.NewTab()` is called without `.URL(..)`.
 - **Rendering:** renders a native `<a href>` (full page load bypassing the SPA router) with the action's colour and icon; `.NewTab()` adds `target="_blank" rel="noopener noreferrer"` and a screen-reader hint.
 
+## Request context for audit logs {#request-context}
+
+`tinoleaf.RequestContextFrom(ctx)` gives the request a panel is handling: the panel, the signed-in user's id and roles, the client's IP address and source port, and the request id. It works with the `ActionContext` of a handler, the context of a resource's `Create`, `Update` and `Delete`, of `BeforeReorder`, and of any code they pass their context to, with their signatures unchanged:
+
+```go check="RequestContextFrom,UserID,IP,Port,RequestID,Delete"
+Delete: func(ctx context.Context, user *User, payout *Payout) error {
+	request, _ := tinoleaf.RequestContextFrom(ctx)
+	if err := audit.Record(ctx, "payout.delete", request.UserID, request.IP, request.Port, request.RequestID); err != nil {
+		return err
+	}
+	return model.Delete(ctx, payout)
+},
+```
+
+| Field | Value |
+|---|---|
+| `PanelID` | The panel's id, such as `admin`. |
+| `UserID` | The signed-in user's `AuthIdentifier()`, as in `GET _me`. |
+| `UserRoles` | What `Panel.UserRoles` gives for the user; `""` without it. |
+| `IP` | The client's address as the framework reports it (`r.IP()`): behind a trusted proxy (`m.Proxies`), the nearest `X-Forwarded-For` hop that is not a trusted proxy; otherwise the connection's peer. The framework drops forwarded headers from any other peer. |
+| `Port` | The client's source port: the connection's own port when `IP` is the peer; behind a trusted proxy, the port written with that address in `X-Forwarded-For` (`203.0.113.7:54321`), else `0`. Never `X-Forwarded-Port`, which is the port the client connected to. |
+| `RequestID` | The id every log line of the request carries, returned in `X-Request-Id`. |
+
+- **Behind nginx:** to log source ports, have the proxy write the port with the address, for example `proxy_set_header X-Forwarded-For "$remote_addr:$remote_port";`.
+- **Where it is set:** every signed-in request of a panel, after `Access` and `LoginGuard`; not on `_login`. Outside a panel request, `RequestContextFrom` returns `false`.
+- **Authorization:** action handlers also get the user as `ctx.User`, so the application can check its own rules (role, amount limits) and refuse before acting.
+
 ## Returning `ActionOutcome`: `WithRedirect` and `FillForm` {#action-outcome}
 
 Handlers return an `ActionOutcome` with one of four notification tones (`ActionSuccess`, `ActionWarning`, `ActionDanger`, `ActionInfo`), optional `.WithBody(...)`, optional in-panel `.WithRedirect(pageID)` (in-panel page IDs only, such as `"orders"` or `"products/42/edit"`), and optional `.FillForm(values)` to populate edit form fields:
