@@ -232,7 +232,7 @@ async fn the_revenue_chart_buckets_paid_orders_in_vietnam_timezone(app: Applicat
         .unwrap();
     assert_eq!(data_30d.labels.len(), 30);
 
-    // Dashboard schema layout: stats, revenue-chart, don-moi, don-cho-xac-nhan (all full).
+    // Dashboard schema layout: stats, revenue-chart (full), don-moi (main), don-cho-xac-nhan (side).
     let schema_res = app
         .get("/admin/_schema?page=")
         .header("accept", "application/json")
@@ -256,10 +256,10 @@ async fn the_revenue_chart_buckets_paid_orders_in_vietnam_timezone(app: Applicat
     );
     assert_eq!(
         (widgets[2]["id"].as_str(), widgets[2]["span"].as_str()),
-        (Some("don-moi"), Some("full"))
+        (Some("don-moi"), Some("main"))
     );
     assert_eq!(
         (widgets[3]["id"].as_str(), widgets[3]["span"].as_str()),
-        (Some("don-cho-xac-nhan"), Some("full"))
+        (Some("don-cho-xac-nhan"), Some("side"))
     );
 }
