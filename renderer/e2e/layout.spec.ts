@@ -2,6 +2,7 @@
 // and the latest orders each a whole row without horizontal table scroll at 1440 (as the design system's Shop
 // overview), and single-column forms / readable filters at 390.
 import { expect, test, type Page } from "@playwright/test";
+import { expectNoViolations } from "./fixtures/axe";
 import { ADMIN_STATE } from "./fixtures/login";
 
 test.use({ storageState: ADMIN_STATE });
@@ -130,3 +131,83 @@ for (const theme of ["light", "dark"] as const) {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 }
+
+test("at 1440 and 1920 a 160-character column description truncates inside its cell without horizontal scroll", async ({
+  page,
+}) => {
+  const longEmail = `${"m".repeat(148)}@example.com`;
+  expect(longEmail).toHaveLength(160);
+
+  await page.route(
+    (url) => url.pathname.endsWith("/_rows/customers"),
+    async (route) => {
+      if (route.request().method() !== "GET") {
+        await route.continue();
+        return;
+      }
+      const response = await route.fetch();
+      const body = (await response.json()) as { data?: Array<Record<string, unknown>> };
+      if (body.data?.[0]) {
+        body.data[0].email = longEmail;
+      }
+      await route.fulfill({ response, json: body });
+    },
+  );
+
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 1920, height: 1080 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/admin/customers");
+    const table = page.getByRole("table", { name: "Danh sách khách hàng" });
+    await expect(table).toBeVisible();
+    await expect(table).not.toHaveAttribute("aria-busy", "true");
+
+    const desc = table.locator(`tbody tr:first-child [title="${longEmail}"]`);
+    await expect(desc).toBeVisible();
+    await expect(desc).toHaveAttribute("title", longEmail);
+    await expect(desc).toHaveText(longEmail);
+    await page.evaluate(() => document.fonts.ready);
+
+    // Every box inside the table card must fit without horizontal scroll, excluding intentionally
+    // ellipsis-clipped text spans and visually hidden screen-reader labels.
+    const tableCard = table.locator("xpath=ancestor::section[1]");
+    const tableOverflow = await tableCard.evaluate((card) => {
+      let max = 0;
+      for (const node of [card, ...card.querySelectorAll("*")]) {
+        const style = getComputedStyle(node);
+        if (style.overflowX === "hidden" && (style.textOverflow === "ellipsis" || node.classList.contains("sr-only"))) {
+          continue;
+        }
+        max = Math.max(max, node.scrollWidth - node.clientWidth);
+      }
+      return max;
+    });
+    expect(tableOverflow, `customer table fits without horizontal scroll at ${viewport.width}`).toBeLessThanOrEqual(0);
+
+    const pageOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(pageOverflow, `customer list page has no horizontal overflow at ${viewport.width}`).toBeLessThanOrEqual(0);
+
+    const cell = desc.locator("xpath=ancestor::td[1]");
+    const [descBox, cellBox] = await Promise.all([desc.boundingBox(), cell.boundingBox()]);
+    expect(descBox, `description box at ${viewport.width}`).toBeTruthy();
+    expect(cellBox, `cell box at ${viewport.width}`).toBeTruthy();
+    expect(descBox!.width, `description has positive width at ${viewport.width}`).toBeGreaterThan(0);
+    expect(descBox!.width, `description width stays inside cell at ${viewport.width}`).toBeLessThanOrEqual(
+      cellBox!.width,
+    );
+    expect(
+      descBox!.x + descBox!.width,
+      `description right edge stays inside cell at ${viewport.width}`,
+    ).toBeLessThanOrEqual(cellBox!.x + cellBox!.width + 0.5);
+    const truncated = await desc.evaluate((el) => el.scrollWidth > el.clientWidth);
+    expect(truncated, `160-character email truncates inside cell at ${viewport.width}`).toBe(true);
+
+    if (viewport.width === 1440) {
+      await expectNoViolations(page, "danh sách khách hàng mô tả dài 1440");
+    }
+  }
+});

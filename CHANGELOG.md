@@ -13,6 +13,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - Renderer: `area_hero` chart widgets now derive hero surface, glow, text, stroke, accent, tooltip, and dark-mode ring tokens from `brand.chrome_color` (falling back to `brand.color`) via CSSOM at WCAG AA contrast, leaving default tokens untouched when neither colour is set.
+- Renderer: the demo accounts of a public demo now sit under the sign-in button as compact cards (3 per row, 2 at 390 px) under a "Quick sign-in (demo accounts)" heading; one click fills the form and signs in, the clicked card shows the busy state, an error keeps the account in the form, and the form starts empty.
+
+### Fixed
+
+- Renderer: `TextColumn::description` no longer widens auto-layout table columns; it fills the column width set by the main text, truncates with an ellipsis in tables and mobile cards, and shows the full text on hover via `title`.
 
 ## [go/v0.2.5] - 2026-12-17
 
