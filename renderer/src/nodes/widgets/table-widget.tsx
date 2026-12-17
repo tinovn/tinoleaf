@@ -3,7 +3,7 @@
 // Loading, error and empty states stay inside the table card; a failure leaves the other widgets alone.
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { CardLink, DataTable, EmptyState } from "../../tino-ui";
+import { CardLink, cx, DataTable, EmptyState } from "../../tino-ui";
 import { queryKeys, useApi } from "../../api/queries";
 import { pageHref } from "../../router";
 import type { Row, TableWidget as TableNode, TableWidgetData } from "../../schema";
@@ -32,8 +32,9 @@ export function TableWidget({ widget, ctx }: { widget: TableNode; ctx: WidgetCon
   // Every row on one page, so no pager controls. DataTable reads its page size once, so a new row count starts a
   // new table.
   const pageSize = Math.max(rows.length, 1);
+  const centerBody = !query.isPending && (failed || rows.length === 0);
   return (
-    <div aria-busy={query.isPending || undefined} className="space-y-3">
+    <div aria-busy={query.isPending || undefined} className="flex h-full min-h-0 flex-1 flex-col gap-3">
       {unknown.map((type) => (
         <UnsupportedNode key={type} type={type} where="column" />
       ))}
@@ -51,8 +52,23 @@ export function TableWidget({ widget, ctx }: { widget: TableNode; ctx: WidgetCon
         pageSizes={[pageSize]}
         defaultState={{ pageSize }}
         loading={query.isPending}
-        error={failed ? <WidgetError error={query.error} text={text} onRetry={() => void query.refetch()} /> : undefined}
-        empty={<EmptyState title={text.widgetEmpty} />}
+        className={cx(
+          "flex h-full flex-1 flex-col [&>div:first-of-type]:flex-1",
+          centerBody &&
+            "[&>div:first-of-type]:flex [&>div:first-of-type]:flex-col [&_table]:h-full [&_table]:flex-1 [&_td]:align-middle",
+        )}
+        error={
+          failed ? (
+            <div className="flex h-full min-h-0 flex-1 flex-col justify-center">
+              <WidgetError error={query.error} text={text} onRetry={() => void query.refetch()} />
+            </div>
+          ) : undefined
+        }
+        empty={
+          <div className="flex h-full min-h-0 flex-1 flex-col justify-center">
+            <EmptyState title={text.widgetEmpty} />
+          </div>
+        }
       />
     </div>
   );

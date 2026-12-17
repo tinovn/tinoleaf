@@ -71,3 +71,57 @@ test("the revenue chart loads 14 days, switches to 7 days from the server, and s
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test("a main and a side widget sharing a row have equal height at 1440 and stack at 390", async ({ page }) => {
+  // The Shop dashboard has only full rows: pair the revenue chart (main) with the latest orders (side) in the
+  // schema the page receives, so the real layout is measured.
+  await page.route(
+    (url) => url.pathname.endsWith("/admin/_schema") && url.searchParams.get("page") === "",
+    async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as { widgets?: { id: string; span?: string }[] };
+      for (const widget of body.widgets ?? []) {
+        if (widget.id === "revenue-chart") widget.span = "main";
+        if (widget.id === "don-moi") widget.span = "side";
+      }
+      await route.fulfill({ response, json: body });
+    },
+  );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/admin");
+
+  const chart = page.getByRole("region", { name: "Doanh thu theo ngày" });
+  const latest = page.getByRole("region", { name: "Đơn mới nhất" });
+  await expect(chart.getByRole("group", { name: "Doanh thu theo ngày" })).toBeVisible();
+  await expect(latest.getByRole("table", { name: "Đơn mới nhất" })).not.toHaveAttribute("aria-busy", "true");
+
+  const boxes = async () => ({
+    chart: await chart.boundingBox(),
+    latest: await latest.boundingBox(),
+    chartCard: await chart.locator("section").first().boundingBox(),
+    latestCard: await latest.locator("section").first().boundingBox(),
+  });
+  await expect
+    .poll(async () => {
+      const b = await boxes();
+      if (!b.chart || !b.latest || !b.chartCard || !b.latestCard) return "not laid out";
+      const sameRow = Math.abs(b.chart.y - b.latest.y) <= 1;
+      const sameHeight = Math.abs(b.chart.height - b.latest.height) <= 1;
+      const cardsFill =
+        Math.abs(b.chartCard.height - b.chart.height) <= 1 && Math.abs(b.latestCard.height - b.latest.height) <= 1;
+      const sideBySide = b.latest.x > b.chart.x;
+      return sameRow && sameHeight && cardsFill && sideBySide ? "paired" : JSON.stringify(b);
+    })
+    .toBe("paired");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(async () => {
+      const b = await boxes();
+      if (!b.chart || !b.latest) return "not laid out";
+      const stacked = b.latest.y >= b.chart.y + b.chart.height - 1;
+      const sameWidth = Math.abs(b.chart.width - b.latest.width) <= 1;
+      return stacked && sameWidth ? "stacked" : JSON.stringify(b);
+    })
+    .toBe("stacked");
+});
