@@ -47,6 +47,8 @@ var (
 	errNoPanelRequest = errors.New("tinoleaf: VerifyTOTP works only while a panel handles a request, such as in a custom action handler")
 	// errNoUser is VerifyTOTP's error for a nil user.
 	errNoUser = errors.New("tinoleaf: VerifyTOTP needs a user")
+	// errNotRequestUser is VerifyTOTP's error for another account than the request's signed-in user.
+	errNotRequestUser = errors.New("tinoleaf: VerifyTOTP checks only the signed-in user of the panel request, not another account")
 	// errDatabaseCacheInTransaction is VerifyTOTP's error inside a transaction with the database cache store.
 	errDatabaseCacheInTransaction = errors.New("tinoleaf: VerifyTOTP cannot count codes in the database cache store inside a transaction (a rollback would take the count back); set CACHE_STORE to redis, or memory for a single process")
 )
@@ -71,8 +73,9 @@ var (
 // right code clearing the account's count. The secret never leaves Tinoleaf.
 //
 // Call it with the context of a panel request (an ActionContext, the context of Create, Update, Delete or
-// BeforeReorder): the limits belong to that panel and that request's address (see RequestContext). With
-// any other context it returns an error rather than an answer.
+// BeforeReorder), for the user signed in to that request: the limits belong to that panel and that
+// request's address (see RequestContext). With any other context, or for another account, it returns an
+// error rather than an answer.
 //
 // Custom actions and write hooks run in a database transaction, which a failing handler rolls back:
 //   - The count of codes tried lives in the application's cache. With the database cache store it would
@@ -81,7 +84,7 @@ var (
 //   - The time step a right code used is marked used again as soon as the panel's request ends, so the
 //     code stays used even when the transaction rolled back.
 //
-// An error (outside a panel request, inside a transaction with the database cache store, a failing
+// An error (outside a panel request, for another account than the request's signed-in user, inside a transaction with the database cache store, a failing
 // database or cache, a TOTPSecretCipher that cannot decrypt the secret) never means the code was right.
 func VerifyTOTP[U auth.Authenticatable](ctx context.Context, user *U, code string) (TOTPResult, error) {
 	scope, ok := requestScopeOf(ctx)
@@ -91,10 +94,13 @@ func VerifyTOTP[U auth.Authenticatable](ctx context.Context, user *U, code strin
 	if user == nil {
 		return TOTPInvalid, errNoUser
 	}
+	userID := (*user).AuthIdentifier()
+	if userID != scope.request.UserID {
+		return TOTPInvalid, errNotRequestUser
+	}
 	if db.InTransaction(ctx) && config.From(ctx).Cache.Store == "database" {
 		return TOTPInvalid, errDatabaseCacheInTransaction
 	}
-	userID := (*user).AuthIdentifier()
 	row, err := twoFactorEnabled(ctx, userID)
 	if err != nil {
 		return TOTPInvalid, err

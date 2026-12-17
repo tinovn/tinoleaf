@@ -80,6 +80,21 @@ func hookResource() *tinoleaf.Resource[Category, User] {
 			}
 			return tinoleaf.ActionOutcome{}, &web.InputError{Fields: validation.Errors{{Field: "code", Messages: []string{result.String()}}}}
 		})
+	// Asks for a code of another account than the signed-in one: refused with an error.
+	stepUpForAnother := tinoleaf.NewHeaderActionWithInput[hookCodeInput, User]("step-up-for-another", "Xác thực người khác").
+		Field(tinoleaf.NewInputText("code", "Mã xác thực")).
+		CanRun(hookAdmin).
+		Handle(func(ctx tinoleaf.ActionContext[User], in hookCodeInput) (tinoleaf.ActionOutcome, error) {
+			other, err := model.Query[User]().Where("id", "!=", ctx.User.ID).First(ctx)
+			if err != nil {
+				return tinoleaf.ActionOutcome{}, err
+			}
+			result, err := tinoleaf.VerifyTOTP(ctx, &other, in.Code)
+			if err != nil {
+				return tinoleaf.ActionOutcome{}, err
+			}
+			return tinoleaf.ActionInfo(result.String()), nil
+		})
 	// A go/v0.2.6-style handler that reads the request context from its ActionContext.
 	whoami := tinoleaf.NewHeaderAction[User]("whoami", "Tôi là ai").
 		CanRun(hookAdmin).
@@ -90,7 +105,7 @@ func hookResource() *tinoleaf.Resource[Category, User] {
 		Slug: "audited", Icon: tinoschema.IconTag, Label: "mục", PluralLabel: "Mục",
 		Table: func(c *Category) *tinoleaf.Table {
 			return tinoleaf.NewTable().Column(tinoleaf.NewTextColumn(&c.Name)).EditAction().DeleteAction().
-				HeaderAction(stepUp).HeaderAction(stepUpThenFail).HeaderAction(whoami)
+				HeaderAction(stepUp).HeaderAction(stepUpThenFail).HeaderAction(stepUpForAnother).HeaderAction(whoami)
 		},
 		Form: func(c *Category) *tinoleaf.Form {
 			return tinoleaf.NewForm().Field(tinoleaf.NewTextInput(&c.Name).Required())
@@ -402,6 +417,22 @@ func TestAUserWithoutTwoStepSignInIsNotEnrolled(t *testing.T) {
 	c := newHookApp(t, hookCipher{}, "memory")
 	admin := makeUser(t, c, "admin@example.vn", true, false)
 	if got := hookAnswer(t, c, admin, "123456"); got != "not_enrolled" {
+		t.Fatalf("got %s", got)
+	}
+}
+
+func TestStepUpRefusesAnotherAccountThanTheSignedInUser(t *testing.T) {
+	c := newHookApp(t, hookCipher{}, "memory")
+	admin := makeUser(t, c, "admin@example.vn", true, false)
+	other := makeUser(t, c, "other@example.vn", true, false)
+	hookTurnOn(t, c, other, hookSealed(other.AuthIdentifier(), totpSecret))
+	now := totpStep()
+	c.ActingAs(admin).PostJSON("/admin/_action/audited/step-up-for-another", map[string]any{"data": map[string]any{"code": totp(now)}}).AssertStatus(500)
+	if step := hookRow(t, c, other).LastStep; step != 0 {
+		t.Fatalf("the other account's code was used: last_step = %d", step)
+	}
+	// The other account can still use that code itself.
+	if got := hookAnswer(t, c, other, totp(now)); got != "verified" {
 		t.Fatalf("got %s", got)
 	}
 }

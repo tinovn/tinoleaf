@@ -45,8 +45,9 @@ pub enum TotpVerification {
 /// a right code clearing the account's count. The secret never leaves Tinoleaf.
 ///
 /// Call it while a panel handles a request (a custom action handler, a create, update or delete hook,
-/// `before_reorder`): the limits belong to that panel and that request's address (see
-/// [`RequestContext`](crate::RequestContext)). Anywhere else it returns an error rather than an answer.
+/// `before_reorder`), for the user signed in to that request: the limits belong to that panel and that
+/// request's address (see [`RequestContext`](crate::RequestContext)). Anywhere else, or for another
+/// account, it returns an error rather than an answer.
 ///
 /// Custom actions and write hooks run in a database transaction, which a failing handler rolls back:
 /// - The count of codes tried lives in the app's cache. With the `database` cache store it would roll back
@@ -57,7 +58,7 @@ pub enum TotpVerification {
 ///
 /// # Errors
 ///
-/// Outside a panel request, inside a database transaction with the `database` cache store, when the
+/// Outside a panel request, for a user other than the request's signed-in user, inside a database transaction with the `database` cache store, when the
 /// database or the cache fails, or when the app's [`TotpSecretCipher`](super::TotpSecretCipher) cannot
 /// decrypt the secret. An error never means the code was right.
 pub async fn verify_totp<U: Authenticatable>(user: &U, code: &str) -> laravel::Result<TotpVerification> {
@@ -66,12 +67,17 @@ pub async fn verify_totp<U: Authenticatable>(user: &U, code: &str) -> laravel::R
             "Tinoleaf: verify_totp works only while a panel handles a request, such as in a custom action handler.",
         ));
     };
+    let user_id = auth_id_text(user)?;
+    if user_id != scope.request.user_id {
+        return Err(laravel::Error::msg(
+            "Tinoleaf: verify_totp checks only the signed-in user of the panel request, not another account.",
+        ));
+    }
     if database_cache() && in_transaction().await? {
         return Err(laravel::Error::msg(
             "Tinoleaf: verify_totp cannot count codes in the database cache store inside a transaction (a rollback would take the count back); set CACHE_STORE to redis, or memory for a single process.",
         ));
     }
-    let user_id = auth_id_text(user)?;
     let Some(row) = TwoFactor::enabled(&user_id).await? else {
         return Ok(TotpVerification::NotEnrolled);
     };

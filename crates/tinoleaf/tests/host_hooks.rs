@@ -73,6 +73,22 @@ fn step_up_then_fail() -> HeaderAction<User, TypedInput<CodeInput>> {
         })
 }
 
+/// Asks for a code of another account than the signed-in one: refused with an error.
+fn step_up_for_another() -> HeaderAction<User, TypedInput<CodeInput>> {
+    HeaderAction::with_input::<CodeInput>("step-up-for-another", "Xác thực người khác")
+        .field(TextInput::make_untyped("code").label("Mã xác thực"))
+        .can_run(|user: &User| user.role == "admin")
+        .handle(|ctx: ActionContext<User>, input: CodeInput| async move {
+            let other = User::query()
+                .filter(User::id.ne(ctx.user.id))
+                .first()
+                .await?
+                .expect("another user");
+            let answer = verify_totp(&other, input.code.as_deref().unwrap_or_default()).await?;
+            Ok(ActionOutcome::info(format!("{answer:?}")))
+        })
+}
+
 /// A 0.2.6-style handler (`|_ctx| ..`) that reads the request context.
 fn whoami() -> HeaderAction<User> {
     HeaderAction::make("whoami", "Tôi là ai")
@@ -103,6 +119,7 @@ impl Resource for HookResource {
             .action(DeleteAction)
             .header_action(step_up())
             .header_action(step_up_then_fail())
+            .header_action(step_up_for_another())
             .header_action(whoami())
     }
     fn form(form: Form<Category>) -> Form<Category> {
@@ -535,6 +552,26 @@ async fn step_up_accepts_a_right_code_once(app: Application) {
 async fn a_user_without_two_step_sign_in_is_not_enrolled(app: Application) {
     let admin = user("admin").await;
     assert_eq!(answer(&app, &admin, "123456").await, "NotEnrolled");
+}
+
+#[laravel::test(app = with_cipher)]
+async fn step_up_refuses_another_account_than_the_signed_in_user(app: Application) {
+    let admin = user("admin").await;
+    let other = user("admin").await;
+    turn_on(&other, sealed(&other.id.to_string(), SECRET)).await;
+    let response = app
+        .post("/admin/_action/audited/step-up-for-another")
+        .acting_as(&admin)
+        .json(json!({ "data": { "code": code(step_now()) } }))
+        .await;
+    assert_eq!(response.status().as_u16(), 500, "an error, not an answer");
+    assert_eq!(
+        stored_row(&other).await.unwrap().last_step,
+        0,
+        "the other account's code was not used"
+    );
+    // The other account can still use that code itself.
+    assert_eq!(answer(&app, &other, &code(step_now())).await, "Verified");
 }
 
 #[laravel::test(app = with_cipher)]
