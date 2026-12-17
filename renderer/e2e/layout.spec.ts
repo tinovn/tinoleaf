@@ -1,29 +1,52 @@
-// Layout rules checked on the real page: full-width content and equal-height form columns at 1920, the revenue chart
-// and the latest orders each a whole row without horizontal table scroll at 1440 (as the design system's Shop
-// overview), and single-column forms / readable filters at 390.
+// Layout rules checked on the real page: full-width content and equal-height form columns at 1920, the full-width
+// revenue chart above the equal-height paired latest/pending order tables at 1440 without page overflow, and
+// single-column forms / readable filters at 390.
 import { expect, test, type Page } from "@playwright/test";
 import { ADMIN_STATE } from "./fixtures/login";
 
 test.use({ storageState: ADMIN_STATE });
 
-test("at 1440 the revenue chart and the latest orders each fill the grid width without horizontal scroll", async ({ page }) => {
+test("at 1440 the revenue chart fills the grid width and paired order tables span the row below at equal height", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/admin");
-  const latest = page.getByRole("region", { name: "Đơn mới nhất" });
   const chart = page.getByRole("region", { name: "Doanh thu theo ngày" });
-  await expect(latest.getByRole("table")).toBeVisible();
-  await expect(chart).toBeVisible();
+  const latest = page.getByRole("region", { name: "Đơn mới nhất" });
+  const pending = page.getByRole("region", { name: "Đơn chờ xử lý" });
+  const latestTable = latest.getByRole("table", { name: "Đơn mới nhất" });
+  const pendingTable = pending.getByRole("table", { name: "Đơn chờ xử lý" });
+  await expect(chart.getByRole("group", { name: "Doanh thu theo ngày" })).toBeVisible();
+  await expect(latestTable).toBeVisible();
+  await expect(pendingTable).toBeVisible();
+  await expect(latestTable).not.toHaveAttribute("aria-busy", "true");
+  await expect(pendingTable).not.toHaveAttribute("aria-busy", "true");
+
   const grid = await latest.locator("..").boundingBox();
-  const table = await latest.boundingBox();
-  const main = await chart.boundingBox();
-  expect(table?.width).toBeCloseTo(grid?.width ?? 0, 0);
-  expect(main?.width).toBeCloseTo(grid?.width ?? 0, 0);
-  expect(table?.y ?? 0).toBeGreaterThan((main?.y ?? 0) + (main?.height ?? 0) - 1);
-  // Any scroll box inside the widget counts, not only the widget itself.
-  const overflow = await latest.evaluate((el) =>
-    Math.max(...[el, ...el.querySelectorAll("*")].map((node) => node.scrollWidth - node.clientWidth)),
+  const chartBox = await chart.boundingBox();
+  const latestBox = await latest.boundingBox();
+  const pendingBox = await pending.boundingBox();
+  expect(grid).toBeTruthy();
+  expect(chartBox).toBeTruthy();
+  expect(latestBox).toBeTruthy();
+  expect(pendingBox).toBeTruthy();
+
+  expect(chartBox!.width).toBeCloseTo(grid!.width, 0);
+  expect(latestBox!.y).toBeGreaterThan(chartBox!.y + chartBox!.height - 1);
+  expect(Math.abs(latestBox!.y - pendingBox!.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(latestBox!.height - pendingBox!.height)).toBeLessThanOrEqual(1);
+  expect(pendingBox!.x).toBeGreaterThan(latestBox!.x);
+  expect(latestBox!.width).toBeGreaterThan(pendingBox!.width);
+  expect(pendingBox!.x + pendingBox!.width - latestBox!.x).toBeCloseTo(grid!.width, 0);
+
+  for (const region of [chart, latest, pending]) {
+    const regionOverflow = await region.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(regionOverflow).toBeLessThanOrEqual(0);
+  }
+  const pageOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
-  expect(overflow).toBeLessThanOrEqual(0);
+  expect(pageOverflow).toBeLessThanOrEqual(0);
 });
 
 test("at 1920 a single-section form fills the content width in two columns and has no overflow", async ({ page }) => {

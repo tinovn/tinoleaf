@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Renderer: paired `main` and `side` dashboard widgets on the same row now stretch to equal height across chart (including `area_hero`), table, stats, loading, empty, and error states, centering empty and error states vertically while keeping data charts, tables, and KPIs top-aligned.
+- Shop examples (`examples/shop` and `go/examples/shop`): paired `latest_orders` (`WidgetSpan::Main` / `schema.WidgetSpanMain`) beside `pending_orders` (`WidgetSpan::Side` / `schema.WidgetSpanSide`) on the admin dashboard.
+
 ## [go/v0.2.4] - 2026-12-17
 
 The Laravel Go version, same scope as `0.2.4` (`schema/v1` `1.10`, same HTTP contract, byte-identical `go/dist`).
