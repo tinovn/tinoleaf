@@ -16,6 +16,7 @@
     "@tanstack/react-query": "5.108.7",
     "lucide-react": "1.52.0",
     "react": "19.3.1",
+    "react-day-picker": "9.14.0",
     "react-dom": "19.3.1",
     "three": "0.187.0"
   },
