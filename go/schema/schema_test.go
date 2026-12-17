@@ -668,6 +668,9 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 	if !hasLoginScene {
 		t.Fatalf("page.all-kinds.json must cover v1.11 Brand.login_scene")
 	}
+	if page.Cluster == nil || len(page.Cluster.Sections) == 0 {
+		t.Fatalf("page.all-kinds.json must cover v1.12 Page.cluster")
+	}
 
 	if !maps.Equal(gotTypes, schemaTypes) {
 		want := slices.Sorted(maps.Keys(schemaTypes))
@@ -822,7 +825,7 @@ func TestZeroValues(t *testing.T) {
 		if !ok || len(nav) != 0 {
 			t.Fatalf("expected navigation=[], got %#v", obj["navigation"])
 		}
-		for _, omitted := range []string{"widgets", "relations", "global_search", "panels", "notifications"} {
+		for _, omitted := range []string{"widgets", "relations", "global_search", "panels", "notifications", "cluster"} {
 			if _, exists := obj[omitted]; exists {
 				t.Fatalf("expected %s omitted when unset, got %#v", omitted, obj[omitted])
 			}
@@ -2503,6 +2506,126 @@ func TestZeroValues(t *testing.T) {
 		} {
 			if err := schematest.Check("Brand", tc.body); err == nil {
 				t.Fatalf("expected JSON Schema $defs/Brand to reject %s", tc.why)
+			}
+		}
+	})
+
+	t.Run("v1.12 cluster round-trips, omits optionals, and rejects invalid shapes", func(t *testing.T) {
+		minCluster := schema.ClusterNav{
+			Slug:  "cai-dat",
+			Label: "Cài đặt",
+			Sections: []schema.ClusterSection{
+				{
+					Items: []schema.NavItem{
+						{Label: "Nhãn", Page: "tags"},
+					},
+				},
+			},
+		}
+		minRaw, err := json.Marshal(minCluster)
+		if err != nil {
+			t.Fatal(err)
+		}
+		minObj := decodeExactJSON(t, minRaw).(map[string]any)
+		if _, exists := minObj["icon"]; exists {
+			t.Fatalf("ClusterNav without Icon must omit icon, got %s", minRaw)
+		}
+		minSec := minObj["sections"].([]any)[0].(map[string]any)
+		if _, exists := minSec["label"]; exists {
+			t.Fatalf("ClusterSection without Label must omit label, got %s", minRaw)
+		}
+		schematest.Assert(t, "ClusterNav", minRaw)
+		roundTripFixture[schema.ClusterNav](t, "ClusterNav", minRaw)
+
+		badge := 3
+		fullCluster := schema.ClusterNav{
+			Slug:  "cai-dat",
+			Label: "Cài đặt",
+			Icon:  schema.IconGear,
+			Sections: []schema.ClusterSection{
+				{
+					Label: "Phân loại",
+					Items: []schema.NavItem{
+						{Label: "Nhãn", Page: "tags", Icon: schema.IconTag, Badge: &badge},
+					},
+				},
+				{
+					Label: "Cửa hàng",
+					Items: []schema.NavItem{
+						{Label: "Nhân viên", Page: "staff", Icon: schema.IconUsers},
+					},
+				},
+			},
+		}
+		fullRaw, err := json.Marshal(fullCluster)
+		if err != nil {
+			t.Fatal(err)
+		}
+		schematest.Assert(t, "ClusterNav", fullRaw)
+		roundTripFixture[schema.ClusterNav](t, "ClusterNav", fullRaw)
+
+		rootPage := schema.Page{
+			Schema: schema.SchemaVersion,
+			Panel: schema.PanelInfo{
+				ID:       "admin",
+				Path:     "/admin",
+				Brand:    schema.Brand{Name: "Tiệm bánh Lá"},
+				Locale:   schema.LocaleVi,
+				Timezone: "Asia/Ho_Chi_Minh",
+			},
+			Navigation: []schema.NavGroup{},
+			Page: schema.PageMeta{
+				Kind:  schema.PageKindCluster,
+				Title: "Cài đặt",
+			},
+			Cluster: &fullCluster,
+		}
+		rootPageRaw, err := json.Marshal(rootPage)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rootPageObj := decodeExactJSON(t, rootPageRaw).(map[string]any)
+		if got := rootPageObj["page"].(map[string]any)["kind"]; got != "cluster" {
+			t.Fatalf("PageKindCluster must marshal as cluster, got %#v", got)
+		}
+		schematest.Assert(t, "Page", rootPageRaw)
+		roundTripFixture[schema.Page](t, "Page", rootPageRaw)
+
+		for _, name := range []string{
+			"page.shop-tags-list-in-cluster.json",
+			"page.shop-cluster-root.json",
+		} {
+			raw, err := os.ReadFile(filepath.Join(schematest.SchemaDir(), "fixtures", name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			schematest.Assert(t, "Page", raw)
+			roundTripFixture[schema.Page](t, "Page", raw)
+		}
+
+		longSlug := strings.Repeat("a", 65)
+		for _, tc := range []struct {
+			def  string
+			body []byte
+			why  string
+		}{
+			{"ClusterNav", []byte(`{"slug":"cai-dat","label":"Cài đặt"}`), "ClusterNav missing sections"},
+			{"ClusterNav", []byte(`{"slug":"cai-dat","label":"Cài đặt","sections":[]}`), "ClusterNav empty sections"},
+			{"ClusterNav", []byte(`{"slug":"cai-dat","label":"Cài đặt","sections":[{"label":"Phân loại","items":[]}]}`), "ClusterNav with empty ClusterSection.items"},
+			{"ClusterSection", []byte(`{"label":"Phân loại","items":[]}`), "ClusterSection empty items"},
+			{"ClusterSection", []byte(`{"label":"","items":[{"label":"Nhãn","page":"tags"}]}`), "ClusterSection empty label"},
+			{"ClusterSection", []byte(`{"items":[{"label":"Nhãn","page":"tags"}],"extra":true}`), "ClusterSection unknown key"},
+			{"ClusterNav", []byte(`{"slug":"Cai_Dat","label":"Cài đặt","sections":[{"items":[{"label":"Nhãn","page":"tags"}]}]}`), "ClusterNav.slug with uppercase and underscore"},
+			{"ClusterNav", []byte(`{"slug":"-cai-dat","label":"Cài đặt","sections":[{"items":[{"label":"Nhãn","page":"tags"}]}]}`), "ClusterNav.slug starting with hyphen"},
+			{"ClusterNav", []byte(`{"slug":"","label":"Cài đặt","sections":[{"items":[{"label":"Nhãn","page":"tags"}]}]}`), "ClusterNav.slug empty"},
+			{"ClusterNav", []byte(`{"slug":"` + longSlug + `","label":"Cài đặt","sections":[{"items":[{"label":"Nhãn","page":"tags"}]}]}`), "ClusterNav.slug exceeding maxLength 64"},
+			{"ClusterNav", []byte(`{"slug":"cai-dat","label":"","sections":[{"items":[{"label":"Nhãn","page":"tags"}]}]}`), "ClusterNav empty label"},
+			{"ClusterNav", []byte(`{"slug":"cai-dat","label":"Cài đặt","icon":"not-an-icon","sections":[{"items":[{"label":"Nhãn","page":"tags"}]}]}`), "ClusterNav unknown icon"},
+			{"ClusterNav", []byte(`{"slug":"cai-dat","label":"Cài đặt","sections":[{"items":[{"label":"Nhãn","page":"tags"}]}],"extra":true}`), "ClusterNav unknown key"},
+			{"PageMeta", []byte(`{"kind":"unknown","title":"X","can":{"create":false,"update":false,"delete":false}}`), "PageMeta unknown kind"},
+		} {
+			if err := schematest.Check(tc.def, tc.body); err == nil {
+				t.Fatalf("expected JSON Schema $defs/%s to reject %s", tc.def, tc.why)
 			}
 		}
 	})

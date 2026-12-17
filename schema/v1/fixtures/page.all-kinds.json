@@ -889,5 +889,31 @@
   "notifications": {
     "unread_count": 3,
     "poll_seconds": 60
+  },
+  "cluster": {
+    "slug": "settings",
+    "label": "Settings",
+    "icon": "gear",
+    "sections": [
+      {
+        "label": "General",
+        "items": [
+          {
+            "label": "Items",
+            "page": "items",
+            "icon": "layers",
+            "badge": 0
+          }
+        ]
+      },
+      {
+        "items": [
+          {
+            "label": "Audit",
+            "page": "audit"
+          }
+        ]
+      }
+    ]
   }
 }

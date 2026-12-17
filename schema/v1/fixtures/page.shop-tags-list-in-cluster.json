@@ -1,0 +1,132 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Bán hàng",
+      "items": [
+        {
+          "label": "Đơn hàng",
+          "page": "orders",
+          "icon": "clipboard",
+          "badge": 38
+        },
+        {
+          "label": "Khách hàng",
+          "page": "customers",
+          "icon": "users"
+        }
+      ]
+    },
+    {
+      "label": "Hàng hoá",
+      "items": [
+        {
+          "label": "Sản phẩm",
+          "page": "products",
+          "icon": "cube"
+        },
+        {
+          "label": "Danh mục",
+          "page": "categories",
+          "icon": "tag"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "label": "Cài đặt",
+          "page": "cai-dat",
+          "icon": "gear"
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "list",
+    "title": "Nhãn",
+    "resource": {
+      "slug": "tags",
+      "label": "Nhãn",
+      "singular_label": "nhãn"
+    },
+    "can": {
+      "create": true,
+      "update": true,
+      "delete": true
+    }
+  },
+  "table": {
+    "columns": [
+      {
+        "type": "text",
+        "name": "name",
+        "label": "Tên",
+        "sortable": true,
+        "searchable": true
+      }
+    ],
+    "actions": [
+      {
+        "type": "edit"
+      },
+      {
+        "type": "delete"
+      }
+    ],
+    "bulk_actions": [
+      {
+        "type": "bulk_delete"
+      }
+    ],
+    "default_sort": {
+      "column": "name",
+      "direction": "asc"
+    }
+  },
+  "cluster": {
+    "slug": "cai-dat",
+    "label": "Cài đặt",
+    "icon": "gear",
+    "sections": [
+      {
+        "label": "Phân loại",
+        "items": [
+          {
+            "label": "Nhãn",
+            "page": "tags",
+            "icon": "tag"
+          }
+        ]
+      },
+      {
+        "label": "Cửa hàng",
+        "items": [
+          {
+            "label": "Nhân viên",
+            "page": "staff",
+            "icon": "users"
+          }
+        ]
+      }
+    ]
+  }
+}

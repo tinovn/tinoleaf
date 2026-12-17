@@ -227,6 +227,7 @@ pub(crate) fn view_page(
         panels: Vec::new(),
         notifications: None,
         profile: None,
+        cluster: None,
     }
 }
 
