@@ -2,8 +2,10 @@ package tinoleaf
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/web"
 )
@@ -31,7 +33,7 @@ func (a panelAccess[U]) Handle(r *web.Request, next web.Next) *web.Response {
 	if a.panel.userRoles != nil {
 		roles = strings.TrimSpace(a.panel.userRoles(user))
 	}
-	return next(withRequestScope(r, &requestScope{
+	scope := &requestScope{
 		request: RequestContext{
 			PanelID:   a.panel.id,
 			UserID:    (*user).AuthIdentifier(),
@@ -41,7 +43,16 @@ func (a panelAccess[U]) Handle(r *web.Request, next web.Next) *web.Response {
 			RequestID: r.ID(),
 		},
 		cipher: a.panel.totpCipher,
-	}))
+	}
+	response := next(withRequestScope(r, scope))
+	// The handler's transaction has ended: a time step that VerifyTOTP used stays used even if it rolled
+	// back. A no-op when it committed.
+	for _, used := range scope.takeUsedSteps() {
+		if err := keepStepUsed(r, used.userID, used.step); err != nil {
+			laravel.Report(r, fmt.Errorf("tinoleaf: keeping a step-up time step used: %w", err))
+		}
+	}
+	return response
 }
 
 // allows reports whether user may use the panel: Access allows it and LoginGuard passes. An error other

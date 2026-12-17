@@ -2,8 +2,11 @@ package tinoleaf
 
 import (
 	"context"
+	"net"
 	"net/netip"
+	"strconv"
 	"strings"
+	"sync"
 
 	"go.laravel.com/web"
 )
@@ -42,7 +45,8 @@ type RequestContext struct {
 	// connected to.
 	Port uint16
 	// RequestID is the request id that every log line of the request carries and the response returns in
-	// X-Request-Id.
+	// X-Request-Id. A client may send its own (1 to 128 letters, digits, -, _, . or :), so it correlates
+	// logs but is neither secret nor unique.
 	RequestID string
 }
 
@@ -59,11 +63,36 @@ func RequestContextFrom(ctx context.Context) (RequestContext, bool) {
 // requestScopeKey is the context key of the panel's requestScope.
 type requestScopeKey struct{}
 
-// requestScope is what the panel's access middleware keeps for the rest of the request: the context, and
-// what VerifyTOTP needs of the panel.
+// requestScope is what the panel's access middleware keeps for the rest of the request: the context, what
+// VerifyTOTP needs of the panel, and the time steps it used.
 type requestScope struct {
 	request RequestContext
 	cipher  TOTPSecretCipher
+
+	mu        sync.Mutex
+	usedSteps []usedStep
+}
+
+// usedStep is a time step VerifyTOTP used, marked used again when the request ends: the handler's
+// transaction may have rolled the first mark back.
+type usedStep struct {
+	userID string
+	step   int64
+}
+
+func (s *requestScope) useStep(userID string, step int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.usedSteps = append(s.usedSteps, usedStep{userID: userID, step: step})
+}
+
+// takeUsedSteps returns the steps VerifyTOTP used and forgets them.
+func (s *requestScope) takeUsedSteps() []usedStep {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	used := s.usedSteps
+	s.usedSteps = nil
+	return used
 }
 
 // withRequestScope returns r carrying scope in its context.
@@ -111,8 +140,9 @@ func portOf(remoteAddr, client string, forwardedFor []string) uint16 {
 	return 0
 }
 
-// forwardedEntry is the address and port (0 for none) of one X-Forwarded-For entry: 203.0.113.7,
-// 203.0.113.7:54321, 2001:db8::1, [2001:db8::1] or [2001:db8::1]:443.
+// forwardedEntry is the address and port (0 for none) of one X-Forwarded-For entry, read as the framework
+// reads the client from it: 203.0.113.7, 203.0.113.7:54321, 2001:db8::1, [2001:db8::1] or
+// [2001:db8::1]:443 (and the host of any other host:port form).
 func forwardedEntry(entry string) (netip.Addr, uint16, bool) {
 	entry = strings.TrimSpace(entry)
 	if address, err := netip.ParseAddr(entry); err == nil {
@@ -121,12 +151,16 @@ func forwardedEntry(entry string) (netip.Addr, uint16, bool) {
 	if address, err := netip.ParseAddrPort(entry); err == nil {
 		return address.Addr().Unmap(), address.Port(), true
 	}
-	if bracketed, ok := strings.CutPrefix(entry, "["); ok {
-		if bracketed, ok := strings.CutSuffix(bracketed, "]"); ok {
-			if address, err := netip.ParseAddr(bracketed); err == nil {
-				return address.Unmap(), 0, true
-			}
+	text, port := entry, uint16(0)
+	if host, written, err := net.SplitHostPort(entry); err == nil {
+		text = host
+		if n, err := strconv.ParseUint(written, 10, 16); err == nil {
+			port = uint16(n)
 		}
 	}
-	return netip.Addr{}, 0, false
+	address, err := netip.ParseAddr(strings.TrimSuffix(strings.TrimPrefix(text, "["), "]"))
+	if err != nil {
+		return netip.Addr{}, 0, false
+	}
+	return address.Unmap(), port, true
 }

@@ -19,6 +19,8 @@ func TestPortOf(t *testing.T) {
 		{"no port written: never the proxy's", "10.0.0.1:40000", "203.0.113.7", []string{"203.0.113.7"}, 0},
 		{"a bracketed address without a port", "10.0.0.1:40000", "203.0.113.7", []string{"[2001:db8::1]", "203.0.113.7"}, 0},
 		{"junk is skipped", "10.0.0.1:40000", "203.0.113.7", []string{"junk, 203.0.113.7"}, 0},
+		{"a bracketed IPv4 address with a port, as the framework reads it", "10.0.0.1:40000", "203.0.113.7", []string{"[203.0.113.7]:80"}, 80},
+		{"a port that is not a number is no port", "10.0.0.1:40000", "203.0.113.7", []string{"198.51.100.9:7, 203.0.113.7:abc"}, 0},
 		{"no X-Forwarded-For", "10.0.0.1:40000", "203.0.113.7", nil, 0},
 		{"port 0 is no port", "127.0.0.1:0", "127.0.0.1", nil, 0},
 		{"an unknown peer", "@", "127.0.0.1", nil, 0},

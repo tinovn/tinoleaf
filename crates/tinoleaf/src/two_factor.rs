@@ -71,11 +71,18 @@ async fn seal(cipher: Option<&dyn TotpSecretCipher>, user_id: &str, secret: &str
     Ok(stored)
 }
 
-/// The base32 secret from its stored form, through the same cipher as [`seal`].
+/// The base32 secret from its stored form, through the same cipher as [`seal`]. Anything but a secret of at
+/// least 128 bits (Tinoleaf makes 160) is an error: an empty or short key would make every code guessable.
 async fn open(cipher: Option<&dyn TotpSecretCipher>, user_id: &str, stored: &str) -> laravel::Result<String> {
-    match cipher {
-        Some(cipher) => cipher.decrypt(user_id, stored).await,
-        None => laravel::crypt::decrypt_string(stored),
+    let secret = match cipher {
+        Some(cipher) => cipher.decrypt(user_id, stored).await?,
+        None => laravel::crypt::decrypt_string(stored)?,
+    };
+    match BASE32_NOPAD.decode(secret.as_bytes()) {
+        Ok(key) if key.len() >= 16 => Ok(secret),
+        _ => Err(laravel::Error::msg(
+            "Tinoleaf: the stored TOTP secret did not decrypt to a base32 secret of at least 128 bits.",
+        )),
     }
 }
 
@@ -169,6 +176,17 @@ impl TwoFactor {
             .confirmed_at(Some(confirmed))
             .await?;
         Ok(taken == 1)
+    }
+
+    /// Marks `step` used for the user again unless a later one already is: after a step-up whose
+    /// transaction rolled back. Changes nothing when the first mark was kept.
+    pub(crate) async fn keep_step_used(user_id: &str, step: i64) -> laravel::Result<u64> {
+        Self::query()
+            .filter(Self::user_id.eq(user_id))
+            .filter(Self::last_step.lt(step))
+            .update()
+            .last_step(step)
+            .await
     }
 
     /// Replaces the recovery codes with new ones and returns them, to be shown once.

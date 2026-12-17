@@ -13,6 +13,7 @@ use laravel::model::{create, update};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
+use laravel::validation::{InvalidInput, ValidationError};
 use serde_json::{Value, json};
 use sha1::Sha1;
 use tinoleaf::prelude::*;
@@ -60,6 +61,18 @@ fn step_up() -> HeaderAction<User, TypedInput<CodeInput>> {
         })
 }
 
+/// Asks for a code, then fails whatever the answer (`422` on `code` naming it), so its transaction rolls
+/// back, as a handler that refuses a wrong code with `invalid!` does.
+fn step_up_then_fail() -> HeaderAction<User, TypedInput<CodeInput>> {
+    HeaderAction::with_input::<CodeInput>("step-up-then-fail", "Xác thực rồi lỗi")
+        .field(TextInput::make_untyped("code").label("Mã xác thực"))
+        .can_run(|user: &User| user.role == "admin")
+        .handle(|ctx: ActionContext<User>, input: CodeInput| async move {
+            let answer = verify_totp(&*ctx.user, input.code.as_deref().unwrap_or_default()).await?;
+            Err(ValidationError::Invalid(InvalidInput::new().with("code", format!("{answer:?}"))).into())
+        })
+}
+
 /// A 0.2.6-style handler (`|_ctx| ..`) that reads the request context.
 fn whoami() -> HeaderAction<User> {
     HeaderAction::make("whoami", "Tôi là ai")
@@ -89,6 +102,7 @@ impl Resource for HookResource {
             .action(EditAction)
             .action(DeleteAction)
             .header_action(step_up())
+            .header_action(step_up_then_fail())
             .header_action(whoami())
     }
     fn form(form: Form<Category>) -> Form<Category> {
@@ -154,6 +168,7 @@ enum Mode {
     FailsToEncrypt,
     FailsToDecrypt,
     HandsBackThePlainSecret,
+    DecryptsToNothing,
 }
 
 struct TestCipher(Mode);
@@ -168,15 +183,18 @@ impl TotpSecretCipher for TestCipher {
             match self.0 {
                 Mode::FailsToEncrypt => Err(laravel::Error::msg("the key service is down")),
                 Mode::HandsBackThePlainSecret => Ok(secret.to_owned()),
-                Mode::Works | Mode::FailsToDecrypt => Ok(sealed(user_id, secret)),
+                Mode::Works | Mode::FailsToDecrypt | Mode::DecryptsToNothing => Ok(sealed(user_id, secret)),
             }
         })
     }
 
     fn decrypt<'a>(&'a self, user_id: &'a str, stored: &'a str) -> CipherFuture<'a> {
         Box::pin(async move {
-            if matches!(self.0, Mode::FailsToDecrypt) {
-                return Err(laravel::Error::msg("the key service is down"));
+            match self.0 {
+                Mode::FailsToDecrypt => return Err(laravel::Error::msg("the key service is down")),
+                // An empty key would make every code computable by anyone.
+                Mode::DecryptsToNothing => return Ok(String::new()),
+                _ => {}
             }
             let reversed = stored
                 .strip_prefix(&format!("test-cipher:{user_id}:"))
@@ -208,6 +226,17 @@ fn failing_decrypt() -> Application {
 
 fn plain_cipher() -> Application {
     app_with(TinoleafServiceProvider::new().totp_cipher(TestCipher(Mode::HandsBackThePlainSecret)))
+}
+
+fn empty_cipher() -> Application {
+    app_with(TinoleafServiceProvider::new().totp_cipher(TestCipher(Mode::DecryptsToNothing)))
+}
+
+/// Counts codes in the `database` cache store, whose writes join an open transaction.
+fn database_cache() -> Application {
+    common::configure_with(TinoleafServiceProvider::<TestRenderer>::new().panel(shop))
+        .with_envs([("CACHE_STORE", "database")])
+        .create()
 }
 
 /// Trusts the proxies of `10.0.0.0/8`, as an app behind a load balancer does.
@@ -310,6 +339,17 @@ async fn step_up_as(app: &Application, user: &User, code: &str) -> TestResponse 
         .acting_as(user)
         .json(json!({ "data": { "code": code } }))
         .await
+}
+
+/// Runs the failing step-up action as `user` and returns the answer it failed with.
+async fn failing_answer(app: &Application, user: &User, code: &str) -> String {
+    let response = app
+        .post("/admin/_action/audited/step-up-then-fail")
+        .acting_as(user)
+        .json(json!({ "data": { "code": code } }))
+        .await;
+    response.assert_status(422);
+    response.json()["errors"]["code"][0].as_str().unwrap().to_owned()
 }
 
 async fn answer(app: &Application, user: &User, code: &str) -> String {
@@ -566,6 +606,54 @@ async fn step_up_with_a_failing_decrypt_is_an_error_not_an_answer(app: Applicati
     let admin = user("admin").await;
     turn_on(&admin, sealed(&admin.id.to_string(), SECRET)).await;
     assert_eq!(answer_status(&app, &admin, &code(step_now())).await, 500);
+    assert_eq!(stored_row(&admin).await.unwrap().last_step, 0);
+}
+
+#[laravel::test(app = with_cipher)]
+async fn codes_tried_by_a_failing_action_still_count(app: Application) {
+    let admin = user("admin").await;
+    turn_on(&admin, sealed(&admin.id.to_string(), SECRET)).await;
+    for wrong in wrong_codes() {
+        assert_eq!(failing_answer(&app, &admin, &wrong).await, "Invalid");
+    }
+    assert_eq!(answer(&app, &admin, &code(step_now())).await, "Locked");
+}
+
+#[laravel::test(app = with_cipher)]
+async fn a_time_step_used_by_a_failing_action_stays_used(app: Application) {
+    let admin = user("admin").await;
+    turn_on(&admin, sealed(&admin.id.to_string(), SECRET)).await;
+    let now = step_now();
+    // The action's transaction rolls back, and the used step with it; the panel marks it used again.
+    assert_eq!(failing_answer(&app, &admin, &code(now)).await, "Verified");
+    assert!(stored_row(&admin).await.unwrap().last_step >= now);
+    assert_eq!(answer(&app, &admin, &code(now)).await, "Invalid");
+    let challenge = password_step(&app, &admin).await;
+    code_step(&app, &challenge, &code(now))
+        .await
+        .assert_status(422)
+        .assert_guest();
+}
+
+#[laravel::test(app = database_cache)]
+async fn the_database_cache_store_is_refused_inside_a_transaction(app: Application) {
+    let admin = user("admin").await;
+    turn_on(&admin, laravel::crypt::encrypt_string(SECRET).unwrap()).await;
+    assert_eq!(answer_status(&app, &admin, &code(step_now())).await, 500);
+    assert_eq!(stored_row(&admin).await.unwrap().last_step, 0, "no step used");
+}
+
+#[laravel::test(app = empty_cipher)]
+async fn a_secret_that_decrypts_to_nothing_accepts_no_code(app: Application) {
+    let admin = user("admin").await;
+    turn_on(&admin, sealed(&admin.id.to_string(), SECRET)).await;
+    let challenge = password_step(&app, &admin).await;
+    // With an empty key, this would be the right code.
+    code_step(&app, &challenge, &code_of("", step_now()))
+        .await
+        .assert_status(500)
+        .assert_guest();
+    assert_eq!(answer_status(&app, &admin, &code_of("", step_now())).await, 500);
     assert_eq!(stored_row(&admin).await.unwrap().last_step, 0);
 }
 

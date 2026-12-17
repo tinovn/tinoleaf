@@ -2,7 +2,7 @@
 
 use std::future::Future;
 use std::net::{IpAddr, SocketAddr};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use laravel::axum::extract::ConnectInfo;
 use laravel::http::Request;
@@ -46,7 +46,8 @@ pub struct RequestContext {
     /// which is the port the client connected to.
     pub port: Option<u16>,
     /// The request id that every log line of the request carries and the response returns in
-    /// `X-Request-Id`.
+    /// `X-Request-Id`. A client may send its own (1 to 128 letters, digits, `-`, `_`, `.` or `:`), so it
+    /// correlates logs but is neither secret nor unique.
     pub request_id: Option<String>,
 }
 
@@ -59,12 +60,20 @@ impl RequestContext {
     }
 }
 
-/// What the panel's access middleware keeps for the rest of the request: the context, and what
-/// [`verify_totp`](crate::two_factor::verify_totp) needs of the panel.
+/// What the panel's access middleware keeps for the rest of the request: the context, what
+/// [`verify_totp`](crate::two_factor::verify_totp) needs of the panel, and the time steps it used.
 #[derive(Clone)]
 pub(crate) struct Scope {
     pub(crate) request: RequestContext,
     pub(crate) cipher: Option<Arc<dyn TotpSecretCipher>>,
+    pub(crate) used_steps: Arc<Mutex<Vec<UsedStep>>>,
+}
+
+/// A time step `verify_totp` used, marked used again when the request ends: the handler's transaction may
+/// have rolled the first mark back.
+pub(crate) struct UsedStep {
+    pub(crate) user_id: String,
+    pub(crate) step: i64,
 }
 
 tokio::task_local! {

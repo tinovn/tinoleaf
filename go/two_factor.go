@@ -73,11 +73,23 @@ func sealTOTPSecret(ctx context.Context, cipher TOTPSecretCipher, userID, secret
 }
 
 // openTOTPSecret is the base32 secret from its stored form, through the same cipher as sealTOTPSecret.
+// Anything but a secret of at least 128 bits (Tinoleaf makes 160) is an error: an empty or short key would
+// make every code guessable.
 func openTOTPSecret(ctx context.Context, cipher TOTPSecretCipher, userID, stored string) (string, error) {
+	var secret string
+	var err error
 	if cipher == nil {
-		return crypt.DecryptString(ctx, stored)
+		secret, err = crypt.DecryptString(ctx, stored)
+	} else {
+		secret, err = cipher.Decrypt(ctx, userID, stored)
 	}
-	return cipher.Decrypt(ctx, userID, stored)
+	if err != nil {
+		return "", err
+	}
+	if key, err := base32NoPad.DecodeString(secret); err != nil || len(key) < 16 {
+		return "", errors.New("tinoleaf: the stored TOTP secret did not decrypt to a base32 secret of at least 128 bits")
+	}
+	return secret, nil
 }
 
 // CreateTwoFactorTable creates the two-step sign-in table. Register it in
@@ -183,6 +195,16 @@ func (t *twoFactor) useStep(ctx context.Context, step int64) (bool, error) {
 		Where("last_step", "<", step).
 		Update(ctx, db.Values{"last_step": step, "confirmed_at": confirmed})
 	return taken == 1, err
+}
+
+// keepStepUsed marks step used for the user again unless a later one already is: after a step-up whose
+// transaction rolled back. It changes nothing when the first mark was kept.
+func keepStepUsed(ctx context.Context, userID string, step int64) error {
+	_, err := model.Query[twoFactor]().
+		Where("user_id", "=", userID).
+		Where("last_step", "<", step).
+		Update(ctx, db.Values{"last_step": step})
+	return err
 }
 
 // newRecoveryCodes replaces the recovery codes with new ones and returns them, to be shown once.

@@ -1,14 +1,19 @@
 //! Step-up verification: the app asks a signed-in user for a code again before a sensitive action.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, PoisonError};
+
 use laravel::auth::Authenticatable;
+use laravel::config::cache::StoreConfig;
 use laravel::rate_limit;
 
 use super::TwoFactor;
 use crate::http::auth::{auth_id_text, two_factor_counters, two_factor_limit};
-use crate::request_context;
+use crate::request_context::{self, UsedStep};
 
 /// The answer of [`verify_totp`]. Only `Verified` means the user typed a right code.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TotpVerification {
     /// The code was right; its time step is now used, so it is refused from now on, at sign-in too.
     Verified,
@@ -42,20 +47,30 @@ pub enum TotpVerification {
 /// Call it while a panel handles a request (a custom action handler, a create, update or delete hook,
 /// `before_reorder`): the limits belong to that panel and that request's address (see
 /// [`RequestContext`](crate::RequestContext)). Anywhere else it returns an error rather than an answer.
-/// The used time step is written in the caller's database transaction: when the action fails and rolls
-/// back, the code was not used.
+///
+/// Custom actions and write hooks run in a database transaction, which a failing handler rolls back:
+/// - The count of codes tried lives in the app's cache. With the `database` cache store it would roll back
+///   with the transaction, so inside a transaction that store is refused with an error; use `redis` (or
+///   `memory` for a single process).
+/// - The time step a right code used is marked used again as soon as the panel's request ends, so the code
+///   stays used even when the transaction rolled back.
 ///
 /// # Errors
 ///
-/// Outside a panel request, when the database or the cache fails, or when the app's
-/// [`TotpSecretCipher`](super::TotpSecretCipher) cannot decrypt the secret. An error never means the code
-/// was right.
+/// Outside a panel request, inside a database transaction with the `database` cache store, when the
+/// database or the cache fails, or when the app's [`TotpSecretCipher`](super::TotpSecretCipher) cannot
+/// decrypt the secret. An error never means the code was right.
 pub async fn verify_totp<U: Authenticatable>(user: &U, code: &str) -> laravel::Result<TotpVerification> {
     let Some(scope) = request_context::current_scope() else {
         return Err(laravel::Error::msg(
             "Tinoleaf: verify_totp works only while a panel handles a request, such as in a custom action handler.",
         ));
     };
+    if database_cache() && in_transaction().await? {
+        return Err(laravel::Error::msg(
+            "Tinoleaf: verify_totp cannot count codes in the database cache store inside a transaction (a rollback would take the count back); set CACHE_STORE to redis, or memory for a single process.",
+        ));
+    }
     let user_id = auth_id_text(user)?;
     let Some(row) = TwoFactor::enabled(&user_id).await? else {
         return Ok(TotpVerification::NotEnrolled);
@@ -72,13 +87,39 @@ pub async fn verify_totp<U: Authenticatable>(user: &U, code: &str) -> laravel::R
             return Ok(TotpVerification::Locked);
         }
     }
-    let accepted = match row.matching_step(scope.cipher.as_deref(), code).await? {
-        Some(step) => row.use_step(step).await?,
-        None => false,
+    let Some(step) = row.matching_step(scope.cipher.as_deref(), code).await? else {
+        return Ok(TotpVerification::Invalid);
     };
-    if !accepted {
+    if !row.use_step(step).await? {
         return Ok(TotpVerification::Invalid);
     }
+    scope
+        .used_steps
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .push(UsedStep { user_id, step });
     rate_limit::clear(&by_account).await?;
     Ok(TotpVerification::Verified)
+}
+
+/// Whether the default cache store keeps its values in the database.
+fn database_cache() -> bool {
+    let config = laravel::config();
+    matches!(
+        config.cache.stores.get(&config.cache.default),
+        Some(StoreConfig::Database(_))
+    )
+}
+
+/// Whether the current task runs inside a database transaction: `after_commit` runs its work at once
+/// outside one, and holds it until the commit inside one.
+async fn in_transaction() -> laravel::Result<bool> {
+    let ran = Arc::new(AtomicBool::new(false));
+    let flag = Arc::clone(&ran);
+    laravel::db::after_commit(move || async move {
+        flag.store(true, Ordering::Relaxed);
+        Ok(())
+    })
+    .await?;
+    Ok(!ran.load(Ordering::Relaxed))
 }

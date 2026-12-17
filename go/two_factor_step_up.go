@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/config"
+	"go.laravel.com/db"
 	"go.laravel.com/rate"
 )
 
@@ -40,8 +42,14 @@ func (r TOTPResult) String() string {
 	}
 }
 
-// errNoPanelRequest is VerifyTOTP's error outside a panel request.
-var errNoPanelRequest = errors.New("tinoleaf: VerifyTOTP works only while a panel handles a request, such as in a custom action handler")
+var (
+	// errNoPanelRequest is VerifyTOTP's error outside a panel request.
+	errNoPanelRequest = errors.New("tinoleaf: VerifyTOTP works only while a panel handles a request, such as in a custom action handler")
+	// errNoUser is VerifyTOTP's error for a nil user.
+	errNoUser = errors.New("tinoleaf: VerifyTOTP needs a user")
+	// errDatabaseCacheInTransaction is VerifyTOTP's error inside a transaction with the database cache store.
+	errDatabaseCacheInTransaction = errors.New("tinoleaf: VerifyTOTP cannot count codes in the database cache store inside a transaction (a rollback would take the count back); set CACHE_STORE to redis, or memory for a single process")
+)
 
 // VerifyTOTP checks a 6-digit code from the user's authenticator app again, for application code that guards
 // a sensitive action (a payout, a refund) behind a fresh code:
@@ -64,15 +72,27 @@ var errNoPanelRequest = errors.New("tinoleaf: VerifyTOTP works only while a pane
 //
 // Call it with the context of a panel request (an ActionContext, the context of Create, Update, Delete or
 // BeforeReorder): the limits belong to that panel and that request's address (see RequestContext). With
-// any other context it returns an error rather than an answer. The used time step is written in ctx's
-// database transaction: when the action fails and rolls back, the code was not used.
+// any other context it returns an error rather than an answer.
 //
-// An error (outside a panel request, a failing database or cache, a TOTPSecretCipher that cannot decrypt
-// the secret) never means the code was right.
+// Custom actions and write hooks run in a database transaction, which a failing handler rolls back:
+//   - The count of codes tried lives in the application's cache. With the database cache store it would
+//     roll back with the transaction, so inside a transaction that store is refused with an error; use
+//     redis (or memory for a single process).
+//   - The time step a right code used is marked used again as soon as the panel's request ends, so the
+//     code stays used even when the transaction rolled back.
+//
+// An error (outside a panel request, inside a transaction with the database cache store, a failing
+// database or cache, a TOTPSecretCipher that cannot decrypt the secret) never means the code was right.
 func VerifyTOTP[U auth.Authenticatable](ctx context.Context, user *U, code string) (TOTPResult, error) {
 	scope, ok := requestScopeOf(ctx)
 	if !ok {
 		return TOTPInvalid, errNoPanelRequest
+	}
+	if user == nil {
+		return TOTPInvalid, errNoUser
+	}
+	if db.InTransaction(ctx) && config.From(ctx).Cache.Store == "database" {
+		return TOTPInvalid, errDatabaseCacheInTransaction
 	}
 	userID := (*user).AuthIdentifier()
 	row, err := twoFactorEnabled(ctx, userID)
@@ -110,6 +130,7 @@ func VerifyTOTP[U auth.Authenticatable](ctx context.Context, user *U, code strin
 	if !accepted {
 		return TOTPInvalid, nil
 	}
+	scope.useStep(userID, step)
 	if err := rate.Clear(ctx, byAccount); err != nil {
 		return TOTPInvalid, err
 	}

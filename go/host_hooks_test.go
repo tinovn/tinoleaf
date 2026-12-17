@@ -30,6 +30,8 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/web"
 
 	tinoleaf "github.com/tinovn/tinoleaf/go"
 	tinoschema "github.com/tinovn/tinoleaf/go/schema"
@@ -66,6 +68,18 @@ func hookResource() *tinoleaf.Resource[Category, User] {
 			}
 			return tinoleaf.ActionInfo(result.String()), nil
 		})
+	// Asks for a code, then fails whatever the answer (422 on code naming it), so its transaction rolls
+	// back, as a handler that refuses a wrong code with an input error does.
+	stepUpThenFail := tinoleaf.NewHeaderActionWithInput[hookCodeInput, User]("step-up-then-fail", "Xác thực rồi lỗi").
+		Field(tinoleaf.NewInputText("code", "Mã xác thực")).
+		CanRun(hookAdmin).
+		Handle(func(ctx tinoleaf.ActionContext[User], in hookCodeInput) (tinoleaf.ActionOutcome, error) {
+			result, err := tinoleaf.VerifyTOTP(ctx, ctx.User, in.Code)
+			if err != nil {
+				return tinoleaf.ActionOutcome{}, err
+			}
+			return tinoleaf.ActionOutcome{}, &web.InputError{Fields: validation.Errors{{Field: "code", Messages: []string{result.String()}}}}
+		})
 	// A go/v0.2.6-style handler that reads the request context from its ActionContext.
 	whoami := tinoleaf.NewHeaderAction[User]("whoami", "Tôi là ai").
 		CanRun(hookAdmin).
@@ -76,7 +90,7 @@ func hookResource() *tinoleaf.Resource[Category, User] {
 		Slug: "audited", Icon: tinoschema.IconTag, Label: "mục", PluralLabel: "Mục",
 		Table: func(c *Category) *tinoleaf.Table {
 			return tinoleaf.NewTable().Column(tinoleaf.NewTextColumn(&c.Name)).EditAction().DeleteAction().
-				HeaderAction(stepUp).HeaderAction(whoami)
+				HeaderAction(stepUp).HeaderAction(stepUpThenFail).HeaderAction(whoami)
 		},
 		Form: func(c *Category) *tinoleaf.Form {
 			return tinoleaf.NewForm().Field(tinoleaf.NewTextInput(&c.Name).Required())
@@ -138,8 +152,11 @@ func (c hookCipher) Encrypt(_ context.Context, userID, secret string) (string, e
 }
 
 func (c hookCipher) Decrypt(_ context.Context, userID, stored string) (string, error) {
-	if c.mode == "fails-to-decrypt" {
+	switch c.mode {
+	case "fails-to-decrypt":
 		return "", errors.New("the key service is down")
+	case "decrypts-to-nothing":
+		return "", nil // an empty key would make every code computable by anyone
 	}
 	reversed, ok := strings.CutPrefix(stored, "test-cipher:"+userID+":")
 	if !ok {
@@ -150,8 +167,9 @@ func (c hookCipher) Decrypt(_ context.Context, userID, stored string) (string, e
 	return string(runes), nil
 }
 
-// newHookApp starts the test app with hookPanel, cipher (nil for none) and the trusted proxies.
-func newHookApp(t *testing.T, cipher tinoleaf.TOTPSecretCipher, proxies ...string) *laraveltest.Client {
+// newHookApp starts the test app with hookPanel, cipher (nil for none), the cache store cacheStore and the
+// trusted proxies. Step-up inside an action's transaction needs a cache store outside the database.
+func newHookApp(t *testing.T, cipher tinoleaf.TOTPSecretCipher, cacheStore string, proxies ...string) *laraveltest.Client {
 	t.Helper()
 	pkg := tinoleaf.New(hookPanel())
 	if cipher != nil {
@@ -167,7 +185,7 @@ func newHookApp(t *testing.T, cipher tinoleaf.TOTPSecretCipher, proxies ...strin
 			}
 			m.Web.Append(auth.Session[User]{}, inertia.Middleware{})
 		},
-	}, laraveltest.Env(map[string]string{"DATABASE_URL": testDatabaseURL(), "BCRYPT_ROUNDS": "4", "CACHE_STORE": "database"}), laraveltest.RefreshDatabase)
+	}, laraveltest.Env(map[string]string{"DATABASE_URL": testDatabaseURL(), "BCRYPT_ROUNDS": "4", "CACHE_STORE": cacheStore}), laraveltest.RefreshDatabase)
 }
 
 // hookTwoFactorRow reads the two-step sign-in table as stored.
@@ -272,7 +290,7 @@ func hookSecretOf(t *testing.T, body string) string {
 // --- TOTP secret cipher ---
 
 func TestWithoutACipherTheSecretIsStillEncryptedWithTheAppKey(t *testing.T) {
-	c := newHookApp(t, nil)
+	c := newHookApp(t, nil, "memory")
 	admin := makeUser(t, c, "admin@example.vn", true, false)
 	c.PostJSON("/admin/_login", loginBody("admin@example.vn", password, false)).AssertNoContent()
 	secret := hookSecretOf(t, c.PostJSON("/admin/_profile/2fa/setup", map[string]any{"current_password": password}).AssertOK().Body)
@@ -283,7 +301,7 @@ func TestWithoutACipherTheSecretIsStillEncryptedWithTheAppKey(t *testing.T) {
 }
 
 func TestTheCipherSealsTheSecretAtSetupAndOpensItToCheckCodes(t *testing.T) {
-	c := newHookApp(t, hookCipher{})
+	c := newHookApp(t, hookCipher{}, "memory")
 	admin := makeUser(t, c, "admin@example.vn", true, false)
 	c.PostJSON("/admin/_login", loginBody("admin@example.vn", password, false)).AssertNoContent()
 	secret := hookSecretOf(t, c.PostJSON("/admin/_profile/2fa/setup", map[string]any{"current_password": password}).AssertOK().Body)
@@ -305,7 +323,7 @@ func TestTheCipherSealsTheSecretAtSetupAndOpensItToCheckCodes(t *testing.T) {
 }
 
 func TestAFailingEncryptStoresNothingAndLeavesSignInAsItWas(t *testing.T) {
-	c := newHookApp(t, hookCipher{mode: "fails-to-encrypt"})
+	c := newHookApp(t, hookCipher{mode: "fails-to-encrypt"}, "memory")
 	admin := makeUser(t, c, "admin@example.vn", true, false)
 	c.PostJSON("/admin/_login", loginBody("admin@example.vn", password, false)).AssertNoContent()
 	c.PostJSON("/admin/_profile/2fa/setup", map[string]any{"current_password": password}).AssertStatus(500)
@@ -317,7 +335,7 @@ func TestAFailingEncryptStoresNothingAndLeavesSignInAsItWas(t *testing.T) {
 }
 
 func TestACipherThatHandsBackThePlainSecretIsRefused(t *testing.T) {
-	c := newHookApp(t, hookCipher{mode: "hands-back-the-plain-secret"})
+	c := newHookApp(t, hookCipher{mode: "hands-back-the-plain-secret"}, "memory")
 	admin := makeUser(t, c, "admin@example.vn", true, false)
 	c.PostJSON("/admin/_login", loginBody("admin@example.vn", password, false)).AssertNoContent()
 	c.PostJSON("/admin/_profile/2fa/setup", map[string]any{"current_password": password}).AssertStatus(500)
@@ -327,7 +345,7 @@ func TestACipherThatHandsBackThePlainSecretIsRefused(t *testing.T) {
 }
 
 func TestAFailingDecryptRefusesTheSignInCode(t *testing.T) {
-	c := newHookApp(t, hookCipher{mode: "fails-to-decrypt"})
+	c := newHookApp(t, hookCipher{mode: "fails-to-decrypt"}, "memory")
 	admin := makeUser(t, c, "admin@example.vn", true, false)
 	hookTurnOn(t, c, admin, hookSealed(admin.AuthIdentifier(), totpSecret))
 	c.PostJSON("/admin/_login", loginBody("admin@example.vn", password, false)).AssertOK()
@@ -339,7 +357,7 @@ func TestAFailingDecryptRefusesTheSignInCode(t *testing.T) {
 }
 
 func TestAFailingDecryptDoesNotConfirmASetup(t *testing.T) {
-	c := newHookApp(t, hookCipher{mode: "fails-to-decrypt"})
+	c := newHookApp(t, hookCipher{mode: "fails-to-decrypt"}, "memory")
 	admin := makeUser(t, c, "admin@example.vn", true, false)
 	c.PostJSON("/admin/_login", loginBody("admin@example.vn", password, false)).AssertNoContent()
 	secret := hookSecretOf(t, c.PostJSON("/admin/_profile/2fa/setup", map[string]any{"current_password": password}).AssertOK().Body)
@@ -350,7 +368,7 @@ func TestAFailingDecryptDoesNotConfirmASetup(t *testing.T) {
 }
 
 func TestWithACipherASecretUnderTheAppKeyIsNotRead(t *testing.T) {
-	c := newHookApp(t, hookCipher{})
+	c := newHookApp(t, hookCipher{}, "memory")
 	admin := makeUser(t, c, "admin@example.vn", true, false)
 	turnOn(t, c, admin) // APP_KEY, as before the cipher
 	c.PostJSON("/admin/_login", loginBody("admin@example.vn", password, false)).AssertOK()
@@ -363,7 +381,7 @@ func TestWithACipherASecretUnderTheAppKeyIsNotRead(t *testing.T) {
 // --- Step-up: VerifyTOTP ---
 
 func TestStepUpAcceptsARightCodeOnce(t *testing.T) {
-	c := newHookApp(t, hookCipher{})
+	c := newHookApp(t, hookCipher{}, "memory")
 	admin := makeUser(t, c, "admin@example.vn", true, false)
 	hookTurnOn(t, c, admin, hookSealed(admin.AuthIdentifier(), totpSecret))
 	now := totpStep()
@@ -381,7 +399,7 @@ func TestStepUpAcceptsARightCodeOnce(t *testing.T) {
 }
 
 func TestAUserWithoutTwoStepSignInIsNotEnrolled(t *testing.T) {
-	c := newHookApp(t, hookCipher{})
+	c := newHookApp(t, hookCipher{}, "memory")
 	admin := makeUser(t, c, "admin@example.vn", true, false)
 	if got := hookAnswer(t, c, admin, "123456"); got != "not_enrolled" {
 		t.Fatalf("got %s", got)
@@ -389,7 +407,7 @@ func TestAUserWithoutTwoStepSignInIsNotEnrolled(t *testing.T) {
 }
 
 func TestACodeUsedAtStepUpIsRefusedAtSignIn(t *testing.T) {
-	c := newHookApp(t, hookCipher{})
+	c := newHookApp(t, hookCipher{}, "memory")
 	admin := makeUser(t, c, "admin@example.vn", true, false)
 	hookTurnOn(t, c, admin, hookSealed(admin.AuthIdentifier(), totpSecret))
 	now := totpStep()
@@ -405,7 +423,7 @@ func TestACodeUsedAtStepUpIsRefusedAtSignIn(t *testing.T) {
 }
 
 func TestACodeUsedAtSignInIsRefusedAtStepUp(t *testing.T) {
-	c := newHookApp(t, hookCipher{})
+	c := newHookApp(t, hookCipher{}, "memory")
 	admin := makeUser(t, c, "admin@example.vn", true, false)
 	hookTurnOn(t, c, admin, hookSealed(admin.AuthIdentifier(), totpSecret))
 	now := totpStep()
@@ -421,7 +439,7 @@ func TestACodeUsedAtSignInIsRefusedAtStepUp(t *testing.T) {
 }
 
 func TestWrongCodesAtStepUpLockTheSignIn(t *testing.T) {
-	c := newHookApp(t, hookCipher{})
+	c := newHookApp(t, hookCipher{}, "memory")
 	admin := makeUser(t, c, "admin@example.vn", true, false)
 	hookTurnOn(t, c, admin, hookSealed(admin.AuthIdentifier(), totpSecret))
 	for _, wrong := range hookWrongCodes() {
@@ -439,7 +457,7 @@ func TestWrongCodesAtStepUpLockTheSignIn(t *testing.T) {
 }
 
 func TestWrongCodesAtSignInLockStepUp(t *testing.T) {
-	c := newHookApp(t, hookCipher{})
+	c := newHookApp(t, hookCipher{}, "memory")
 	admin := makeUser(t, c, "admin@example.vn", true, false)
 	hookTurnOn(t, c, admin, hookSealed(admin.AuthIdentifier(), totpSecret))
 	browser := c.NewBrowser()
@@ -456,7 +474,7 @@ func TestWrongCodesAtSignInLockStepUp(t *testing.T) {
 }
 
 func TestStepUpWithAFailingDecryptIsAnErrorNotAnAnswer(t *testing.T) {
-	c := newHookApp(t, hookCipher{mode: "fails-to-decrypt"})
+	c := newHookApp(t, hookCipher{mode: "fails-to-decrypt"}, "memory")
 	admin := makeUser(t, c, "admin@example.vn", true, false)
 	hookTurnOn(t, c, admin, hookSealed(admin.AuthIdentifier(), totpSecret))
 	c.ActingAs(admin).PostJSON("/admin/_action/audited/step-up", map[string]any{"data": map[string]any{"code": totp(totpStep())}}).AssertStatus(500)
@@ -465,8 +483,70 @@ func TestStepUpWithAFailingDecryptIsAnErrorNotAnAnswer(t *testing.T) {
 	}
 }
 
+// hookFailingAnswer runs the failing step-up action as u and checks it failed with want.
+func hookFailingAnswer(c *laraveltest.Client, u *User, code, want string) {
+	c.ActingAs(u).PostJSON("/admin/_action/audited/step-up-then-fail", map[string]any{"data": map[string]any{"code": code}}).
+		AssertUnprocessable().AssertInvalidMessage("code", want)
+}
+
+func TestCodesTriedByAFailingActionStillCount(t *testing.T) {
+	c := newHookApp(t, hookCipher{}, "memory")
+	admin := makeUser(t, c, "admin@example.vn", true, false)
+	hookTurnOn(t, c, admin, hookSealed(admin.AuthIdentifier(), totpSecret))
+	for _, wrong := range hookWrongCodes() {
+		hookFailingAnswer(c, admin, wrong, "invalid")
+	}
+	if got := hookAnswer(t, c, admin, totp(totpStep())); got != "locked" {
+		t.Fatalf("got %s", got)
+	}
+}
+
+func TestATimeStepUsedByAFailingActionStaysUsed(t *testing.T) {
+	c := newHookApp(t, hookCipher{}, "memory")
+	admin := makeUser(t, c, "admin@example.vn", true, false)
+	hookTurnOn(t, c, admin, hookSealed(admin.AuthIdentifier(), totpSecret))
+	now := totpStep()
+	// The action's transaction rolls back, and the used step with it; the panel marks it used again.
+	hookFailingAnswer(c, admin, totp(now), "verified")
+	if step := hookRow(t, c, admin).LastStep; step < now {
+		t.Fatalf("last_step = %d, want at least %d", step, now)
+	}
+	if got := hookAnswer(t, c, admin, totp(now)); got != "invalid" {
+		t.Fatalf("reused code at step-up: %s", got)
+	}
+	browser := c.NewBrowser()
+	browser.PostJSON("/admin/_login", loginBody("admin@example.vn", password, false)).AssertOK()
+	browser.PostJSON("/admin/_login/2fa", codeBody(totp(now))).AssertUnprocessable()
+	browser.Get("/admin/_me").AssertUnauthorized()
+}
+
+func TestTheDatabaseCacheStoreIsRefusedInsideATransaction(t *testing.T) {
+	c := newHookApp(t, nil, "database")
+	admin := makeUser(t, c, "admin@example.vn", true, false)
+	turnOn(t, c, admin)
+	c.ActingAs(admin).PostJSON("/admin/_action/audited/step-up", map[string]any{"data": map[string]any{"code": totp(totpStep())}}).AssertStatus(500)
+	if step := hookRow(t, c, admin).LastStep; step != 0 {
+		t.Fatalf("last_step = %d; want no step used", step)
+	}
+}
+
+func TestASecretThatDecryptsToNothingAcceptsNoCode(t *testing.T) {
+	c := newHookApp(t, hookCipher{mode: "decrypts-to-nothing"}, "memory")
+	admin := makeUser(t, c, "admin@example.vn", true, false)
+	hookTurnOn(t, c, admin, hookSealed(admin.AuthIdentifier(), totpSecret))
+	// With an empty key, this would be the right code.
+	emptyKeyCode := hookCodeOf("", totpStep())
+	c.PostJSON("/admin/_login", loginBody("admin@example.vn", password, false)).AssertOK()
+	c.PostJSON("/admin/_login/2fa", codeBody(emptyKeyCode)).AssertStatus(500)
+	c.Get("/admin/_me").AssertUnauthorized()
+	c.ActingAs(admin).PostJSON("/admin/_action/audited/step-up", map[string]any{"data": map[string]any{"code": emptyKeyCode}}).AssertStatus(500)
+	if step := hookRow(t, c, admin).LastStep; step != 0 {
+		t.Fatalf("last_step = %d", step)
+	}
+}
+
 func TestOutsideAPanelRequestThereIsNoContextAndNoStepUp(t *testing.T) {
-	c := newHookApp(t, hookCipher{})
+	c := newHookApp(t, hookCipher{}, "memory")
 	admin := makeUser(t, c, "admin@example.vn", true, false)
 	hookTurnOn(t, c, admin, hookSealed(admin.AuthIdentifier(), totpSecret))
 	if _, ok := tinoleaf.RequestContextFrom(c.Context()); ok {
@@ -497,7 +577,7 @@ func hookWhoami(t *testing.T, c *laraveltest.Client, u *User, ip, forwardedFor s
 }
 
 func TestAnActionSeesTheDirectClientAndIgnoresForwardedHeaders(t *testing.T) {
-	c := newHookApp(t, nil)
+	c := newHookApp(t, nil, "memory")
 	admin := makeUser(t, c, "admin@example.vn", true, false)
 	want := "[admin|" + admin.AuthIdentifier() + "|Chủ cửa hàng|198.51.100.7|1234|req-42]"
 	if got := hookWhoami(t, c, admin, "198.51.100.7", ""); got != want {
@@ -510,7 +590,7 @@ func TestAnActionSeesTheDirectClientAndIgnoresForwardedHeaders(t *testing.T) {
 }
 
 func TestBehindATrustedProxyAnActionSeesTheForwardedClientAndPort(t *testing.T) {
-	c := newHookApp(t, nil, "10.0.0.0/8")
+	c := newHookApp(t, nil, "memory", "10.0.0.0/8")
 	admin := makeUser(t, c, "admin@example.vn", true, false)
 	id := admin.AuthIdentifier()
 	for _, tc := range []struct{ ip, forwardedFor, want string }{
@@ -527,7 +607,7 @@ func TestBehindATrustedProxyAnActionSeesTheForwardedClientAndPort(t *testing.T) 
 }
 
 func TestCreateUpdateAndDeleteHooksSeeTheRequest(t *testing.T) {
-	c := newHookApp(t, nil, "10.0.0.0/8")
+	c := newHookApp(t, nil, "memory", "10.0.0.0/8")
 	admin := makeUser(t, c, "admin@example.vn", true, false)
 	seen := "[admin|" + admin.AuthIdentifier() + "|Chủ cửa hàng|203.0.113.7|54321|req-7]"
 	proxied := c.ActingAs(admin).WithIP("10.0.0.1").WithHeader("X-Forwarded-For", "203.0.113.7:54321").WithHeader("X-Request-Id", "req-7")

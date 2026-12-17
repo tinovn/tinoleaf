@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use laravel::auth::Authenticatable;
 use laravel::http::{Middleware, Next, Request, Response};
@@ -7,6 +7,7 @@ use super::auth::auth_id_text;
 use crate::i18n::Text;
 use crate::panel::Panel;
 use crate::request_context::{self, RequestContext, Scope};
+use crate::two_factor::TwoFactor;
 
 /// Lets a request through only for a signed-in user that passes the panel's `access(..)` and
 /// `login_guard(..)`: `401` for a guest, `403` otherwise. `login_guard` is checked on every request too,
@@ -43,7 +44,18 @@ impl<U: Authenticatable> Middleware for PanelAccess<U> {
                 request_id: request.id().map(str::to_owned),
             },
             cipher: panel.totp_cipher.clone(),
+            used_steps: Arc::new(Mutex::new(Vec::new())),
         };
-        Ok(request_context::scope(scope, next.run(request)).await)
+        let used_steps = Arc::clone(&scope.used_steps);
+        let response = request_context::scope(scope, next.run(request)).await;
+        // The handler's transaction has ended: a time step that `verify_totp` used stays used even if it
+        // rolled back. A no-op when it committed.
+        let used = std::mem::take(&mut *used_steps.lock().unwrap_or_else(PoisonError::into_inner));
+        for used in used {
+            if let Err(error) = TwoFactor::keep_step_used(&used.user_id, used.step).await {
+                laravel::report(error.context("Tinoleaf: keeping a step-up time step used"));
+            }
+        }
+        Ok(response)
     }
 }
