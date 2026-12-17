@@ -7,6 +7,7 @@ import type { ApiClient } from "./api/client";
 import { ApiContext } from "./api/queries";
 import { useBrandColor } from "./brand/brand-tokens";
 import { useChromeColor } from "./brand/chrome-tokens";
+import { useHeroColor } from "./brand/hero-tokens";
 import { TextProvider } from "./i18n";
 import { useLocaleChoice } from "./i18n/use-locale";
 import { LoginPage } from "./pages/login-page";
@@ -43,6 +44,7 @@ export function App({ boot, router, api, queryClient }: AppProps) {
   const { theme, toggle } = useTheme();
   useBrandColor(boot.panel.brand.color, theme);
   useChromeColor(boot.panel.brand.chrome_color, theme);
+  useHeroColor(boot.panel.brand.color, boot.panel.brand.chrome_color, theme);
   const [locale, setLocale] = useLocaleChoice(boot.panel.locale);
 
   return (
