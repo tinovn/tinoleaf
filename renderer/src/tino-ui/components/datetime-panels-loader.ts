@@ -1,4 +1,4 @@
-// tino-ui 2.19.0 (f729de5). Không sửa tay: chạy sync
+// tino-ui 2.19.1 (994cf40). Không sửa tay: chạy sync
 // Tách bộ nạp lịch ra tệp riêng để ứng dụng không dùng được chunk tải sau có thể thay đúng tệp này
 // bằng bản nạp sẵn (import tĩnh từ "./datetime-popover-panels" và trả về Promise.resolve)
 // mà không phải sửa datetime-input.tsx.
