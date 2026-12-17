@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::profile::Profile;
 use crate::resource::BoxFuture;
 use crate::resource::{Erased, ErasedResource, Resource};
-use crate::schema::{Brand, DemoLogin, Locale, PanelArea, PanelInfo, PanelLink};
+use crate::schema::{Brand, DemoLogin, Icon, Locale, PanelArea, PanelInfo, PanelLink};
 use crate::widget::DashboardWidget;
 
 /// One admin area at `path`, for the app's user type `U`:
@@ -33,7 +33,8 @@ pub struct Panel<U> {
     pub(crate) timezone: String,
     pub(crate) access: Option<fn(&U) -> bool>,
     pub(crate) login_guard: Option<fn(&U) -> bool>,
-    pub(crate) groups: Vec<NavigationGroup<U>>,
+    pub(crate) entries: Vec<PanelNavEntry<U>>,
+    pub(crate) stray_cluster_section: Option<String>,
     pub(crate) widgets: Vec<DashboardWidget<U>>,
     pub(crate) demo_logins: Vec<DemoLogin>,
     pub(crate) global_search_placeholder: Option<String>,
@@ -49,10 +50,51 @@ pub struct Panel<U> {
 /// Loads a user by its auth id, as JSON, for the second step of a sign-in.
 pub(crate) type FindUser<U> = fn(Value) -> BoxFuture<'static, laravel::Result<Option<U>>>;
 
+/// One entry in a panel's navigation in declaration order: either a menu heading group (or initial
+/// untitled group) or a menu cluster standing in its own untitled sidebar group.
+pub(crate) enum PanelNavEntry<U> {
+    Group(NavigationGroup<U>),
+    Cluster(ClusterSpec<U>),
+}
+
 /// Resources under one menu heading; the first group may have none.
 pub(crate) struct NavigationGroup<U> {
     pub(crate) label: Option<String>,
     pub(crate) resources: Vec<Arc<dyn ErasedResource<U>>>,
+}
+
+/// A menu cluster grouping related resources behind one untitled sidebar item and secondary navigation.
+pub(crate) struct ClusterSpec<U> {
+    pub(crate) slug: String,
+    pub(crate) label: String,
+    pub(crate) icon: Icon,
+    pub(crate) sections: Vec<ClusterSectionSpec<U>>,
+}
+
+/// One titled or untitled section inside a menu cluster.
+pub(crate) struct ClusterSectionSpec<U> {
+    pub(crate) label: Option<String>,
+    pub(crate) resources: Vec<Arc<dyn ErasedResource<U>>>,
+}
+
+impl<U> ClusterSpec<U> {
+    pub(crate) fn resources(&self) -> impl Iterator<Item = &Arc<dyn ErasedResource<U>>> {
+        self.sections.iter().flat_map(|section| section.resources.iter())
+    }
+
+    pub(crate) fn has_visible_resource(&self, user: &U) -> bool {
+        self.resources()
+            .any(|resource| !resource.hidden_in_navigation() && resource.can_view_any(user))
+    }
+}
+
+impl<U> Clone for PanelNavEntry<U> {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Group(group) => Self::Group(group.clone()),
+            Self::Cluster(cluster) => Self::Cluster(cluster.clone()),
+        }
+    }
 }
 
 impl<U> Clone for NavigationGroup<U> {
@@ -60,6 +102,51 @@ impl<U> Clone for NavigationGroup<U> {
         Self {
             label: self.label.clone(),
             resources: self.resources.clone(),
+        }
+    }
+}
+
+impl<U> Clone for ClusterSpec<U> {
+    fn clone(&self) -> Self {
+        Self {
+            slug: self.slug.clone(),
+            label: self.label.clone(),
+            icon: self.icon,
+            sections: self.sections.clone(),
+        }
+    }
+}
+
+impl<U> Clone for ClusterSectionSpec<U> {
+    fn clone(&self) -> Self {
+        Self {
+            label: self.label.clone(),
+            resources: self.resources.clone(),
+        }
+    }
+}
+
+enum EntryResources<'a, U> {
+    Group(std::slice::Iter<'a, Arc<dyn ErasedResource<U>>>),
+    Cluster {
+        sections: std::slice::Iter<'a, ClusterSectionSpec<U>>,
+        current: std::slice::Iter<'a, Arc<dyn ErasedResource<U>>>,
+    },
+}
+
+impl<'a, U> Iterator for EntryResources<'a, U> {
+    type Item = &'a Arc<dyn ErasedResource<U>>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        match self {
+            Self::Group(iter) => iter.next(),
+            Self::Cluster { sections, current } => loop {
+                if let Some(resource) = current.next() {
+                    return Some(resource);
+                }
+                let next_section = sections.next()?;
+                *current = next_section.resources.iter();
+            },
         }
     }
 }
@@ -75,7 +162,8 @@ impl<U> Clone for Panel<U> {
             timezone: self.timezone.clone(),
             access: self.access,
             login_guard: self.login_guard,
-            groups: self.groups.clone(),
+            entries: self.entries.clone(),
+            stray_cluster_section: self.stray_cluster_section.clone(),
             widgets: self.widgets.clone(),
             demo_logins: self.demo_logins.clone(),
             global_search_placeholder: self.global_search_placeholder.clone(),
@@ -108,7 +196,8 @@ impl<U: Send + Sync + 'static> Panel<U> {
             timezone: "Asia/Ho_Chi_Minh".to_owned(),
             access: None,
             login_guard: None,
-            groups: Vec::new(),
+            entries: Vec::new(),
+            stray_cluster_section: None,
             widgets: Vec::new(),
             demo_logins: Vec::new(),
             global_search_placeholder: None,
@@ -222,26 +311,77 @@ impl<U: Send + Sync + 'static> Panel<U> {
         self
     }
 
-    /// Starts a menu heading; the resources added after it go under it.
+    /// Starts a menu heading; the resources added after it go under it (closing any active menu cluster).
     #[must_use]
     pub fn navigation_group(mut self, label: impl Into<String>) -> Self {
-        self.groups.push(NavigationGroup {
+        self.entries.push(PanelNavEntry::Group(NavigationGroup {
             label: Some(label.into()),
             resources: Vec::new(),
-        });
+        }));
+        self
+    }
+
+    /// Starts a menu cluster: closes any open `navigation_group`, places one untitled item in the sidebar,
+    /// and puts subsequent `.resource::<R>()` calls into this cluster until the next `navigation_group(..)`
+    /// or `cluster(..)`.
+    #[must_use]
+    pub fn cluster(mut self, slug: impl Into<String>, label: impl Into<String>, icon: Icon) -> Self {
+        self.entries.push(PanelNavEntry::Cluster(ClusterSpec {
+            slug: slug.into(),
+            label: label.into(),
+            icon,
+            sections: Vec::new(),
+        }));
+        self
+    }
+
+    /// Opens a titled section inside the active menu cluster. Resources added before the first
+    /// `cluster_section(..)` go into an untitled section; calling this outside a cluster stops `Panel::check`.
+    #[must_use]
+    pub fn cluster_section(mut self, label: impl Into<String>) -> Self {
+        let label = label.into();
+        match self.entries.last_mut() {
+            Some(PanelNavEntry::Cluster(cluster)) => {
+                cluster.sections.push(ClusterSectionSpec {
+                    label: Some(label),
+                    resources: Vec::new(),
+                });
+            }
+            _ => {
+                if self.stray_cluster_section.is_none() {
+                    self.stray_cluster_section = Some(label);
+                }
+            }
+        }
         self
     }
 
     #[must_use]
     pub fn resource<R: Resource<User = U>>(mut self) -> Self {
-        if self.groups.is_empty() {
-            self.groups.push(NavigationGroup {
-                label: None,
-                resources: Vec::new(),
-            });
+        let resource: Arc<dyn ErasedResource<U>> = Arc::new(Erased::<R>::new());
+        match self.entries.last_mut() {
+            Some(PanelNavEntry::Group(group)) => group.resources.push(resource),
+            Some(PanelNavEntry::Cluster(cluster)) => {
+                if cluster.sections.is_empty() {
+                    cluster.sections.push(ClusterSectionSpec {
+                        label: None,
+                        resources: Vec::new(),
+                    });
+                }
+                cluster
+                    .sections
+                    .last_mut()
+                    .expect("a cluster section exists")
+                    .resources
+                    .push(resource);
+            }
+            None => {
+                self.entries.push(PanelNavEntry::Group(NavigationGroup {
+                    label: None,
+                    resources: vec![resource],
+                }));
+            }
         }
-        let group = self.groups.last_mut().expect("a group exists");
-        group.resources.push(Arc::new(Erased::<R>::new()));
         self
     }
 
@@ -331,7 +471,29 @@ impl<U: Send + Sync + 'static> Panel<U> {
     }
 
     pub(crate) fn resources(&self) -> impl Iterator<Item = &Arc<dyn ErasedResource<U>>> {
-        self.groups.iter().flat_map(|group| group.resources.iter())
+        self.entries.iter().flat_map(|entry| match entry {
+            PanelNavEntry::Group(group) => EntryResources::Group(group.resources.iter()),
+            PanelNavEntry::Cluster(cluster) => EntryResources::Cluster {
+                sections: cluster.sections.iter(),
+                current: [].iter(),
+            },
+        })
+    }
+
+    pub(crate) fn clusters(&self) -> impl Iterator<Item = &ClusterSpec<U>> {
+        self.entries.iter().filter_map(|entry| match entry {
+            PanelNavEntry::Cluster(cluster) => Some(cluster),
+            PanelNavEntry::Group(_) => None,
+        })
+    }
+
+    pub(crate) fn find_cluster(&self, slug: &str) -> Option<&ClusterSpec<U>> {
+        self.clusters().find(|cluster| cluster.slug == slug)
+    }
+
+    pub(crate) fn cluster_for_resource(&self, resource_slug: &str) -> Option<&ClusterSpec<U>> {
+        self.clusters()
+            .find(|cluster| cluster.resources().any(|resource| resource.slug() == resource_slug))
     }
 }
 
