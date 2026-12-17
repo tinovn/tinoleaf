@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Renderer: `area_hero` chart widgets now derive hero surface, glow, text, stroke, accent, tooltip, and dark-mode ring tokens from `brand.chrome_color` (falling back to `brand.color`) via CSSOM at WCAG AA contrast, leaving default tokens untouched when neither colour is set.
 - Renderer: the demo accounts of a public demo now sit under the sign-in button as compact cards (3 per row, 2 at 390 px) under a "Quick sign-in (demo accounts)" heading; one click fills the form and signs in, the clicked card shows the busy state, an error keeps the account in the form, and the form starts empty.
 
+- Renderer: tino-ui 2.17.1 (from 2.15.2). The top-bar search at 1241 px and wider opens in place over its hint pill, so there is one search field with the results dropping beneath it instead of a second input under the bar; also brings the 2.16.0 date and time picker components and the 2.17.0 icons.
+
 ### Fixed
 
 - Renderer: `TextColumn::description` no longer widens auto-layout table columns; it fills the column width set by the main text, truncates with an ellipsis in tables and mobile cards, and shows the full text on hover via `title`.
