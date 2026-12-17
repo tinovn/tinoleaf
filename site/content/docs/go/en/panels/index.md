@@ -18,7 +18,8 @@ A `*tinoleaf.Panel[U]` defines one complete admin area mounted at a URL prefix (
 | `.Path("/admin")` | `"/" + id` | URL prefix where the HTML shell and JSON endpoints are mounted |
 | `.AssetPrefix("/go")` | `""` | Optional subpath prepended to `/vendor/tinoleaf/` URLs in the HTML shell behind a stripping reverse proxy |
 | `.Brand("Shop")` | `id` | Brand name shown in the sidebar header, sign-in card, and browser `<title>` |
-| `.Logo("/logo.svg")` | `""` (Tinoleaf leaf) | Custom same-origin logo image URL; replaces the Tinoleaf leaf in the sidebar, sign-in header, and sign-in hero illustration |
+| `.Logo("/logo.svg")` | `""` (Tinoleaf leaf) | Custom same-origin logo image URL; replaces the Tinoleaf leaf in the sidebar, sign-in header, and sign-in hero illustration (unless `.LoginScene()` is enabled) |
+| `.LoginScene()` | Off | Keeps the 3D leaf scene (following `ChromeColor` when set) and default hero copy on the sign-in page even when `.Logo(..)` is set; the header logo stays unchanged |
 | `.BrandColor("#1a40a0")` | `""` (Tino green) | Brand colour as `#rrggbb` for primary actions, active navigation item, and brand text, automatically adjusted for WCAG AA contrast in light and dark themes |
 | `.ChromeColor("#0f2a6e")` | `""` (default frame) | Frame background colour as `#rrggbb` for the sidebar, top bar, and sign-in hero in light and dark modes, independent from `BrandColor` |
 | `.Locale(tinoleaf.Vi)` | `tinoleaf.Vi` | Default UI and server validation language (`tinoleaf.Vi` or `tinoleaf.En`) |
@@ -38,12 +39,13 @@ Each panel can carry its own brand colour, chrome colour, and logo image without
 
 You can combine both colours with a same-origin logo on the same builder:
 
-```go check="NewPanel,Brand,BrandColor,ChromeColor,Logo,Access"
+```go check="NewPanel,Brand,BrandColor,ChromeColor,Logo,LoginScene,Access"
 panel := tinoleaf.NewPanel[models.User]("warehouse").
 	Brand("Kitchen & Warehouse").
 	BrandColor("#0f766e").
 	ChromeColor("#134e4a").
 	Logo("/images/warehouse-logo.svg").
+	LoginScene().
 	Access(policies.ViewWarehousePanel)
 ```
 
@@ -52,7 +54,8 @@ panel := tinoleaf.NewPanel[models.User]("warehouse").
   - Brand-coloured text and icons (`--color-brand-ink`) meet ≥ 4.5:1 on the light panel surface (`#ffffff`) and are lightened to meet ≥ 4.5:1 on the dark panel surface (`#111815`), recomputing automatically when switching themes.
   - `--color-brand` keeps the exact base colour for non-text accents (dots, progress bars); `--color-brand-50/100/200` derive light tints in light mode and translucent tints in dark mode.
 - **Chrome colour (`.ChromeColor("#rrggbb")`):** completely independent from `BrandColor`. When set, the sidebar, top bar, and sign-in hero illustration (including the leaf scene) take their palette from the chrome colour across both customer and staff areas in light and dark themes (darkened appropriately in dark mode). Every text/surface pair in the frame (primary/secondary/muted text, active item with a distinguishing border, count badges, search box, environment chip, panel switcher pill) meets **≥ 4.5:1** contrast and is applied via CSSOM without `<style>` tags. Leaving it unset leaves every default frame token untouched; invalid `#rrggbb` values fail boot just like `BrandColor`.
-- **Same-origin logo (`.Logo(..)`):** the image must be served from the same origin (`img-src 'self' data:` in CSP; off-origin or non-HTTP(S) URLs are ignored). When valid, the logo appears in the sidebar, the sign-in header, and **replaces the 3D leaf illustration** in the sign-in hero panel (`AuthHero`) — centered at a moderate size while preserving the hero title and description. Without `Logo`, the default leaf illustration remains.
+- **Same-origin logo (`.Logo(..)`):** the image must be served from the same origin (`img-src 'self' data:` in CSP; off-origin or non-HTTP(S) URLs are ignored). When valid, the logo appears in the sidebar, the sign-in header, and by default **replaces the 3D leaf illustration** in the sign-in hero panel (`AuthHero`) — centered at a moderate size while preserving the hero title and description. Without `Logo`, the default leaf illustration remains.
+- **Keep the 3D leaf scene with a logo (`.LoginScene()`):** emits `panel.brand.login_scene: true` in both `Boot` and `Page` (omitted when unset). The sign-in hero panel keeps the 3D leaf scene (tinted by `ChromeColor` when set) together with the default label, title, and description even when a same-origin `.Logo(..)` is configured, while the logo stays in the sign-in header and sidebar. Enabling `.LoginScene()` without `Logo` behaves the same as the default.
 
 ## Validation messages {#validation-messages}
 

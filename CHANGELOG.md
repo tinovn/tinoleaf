@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Sign-in 3D leaf scene with a custom logo (schema v1.11): `Panel::login_scene()` in Rust and `Panel.LoginScene()` in Go emit `Brand.login_scene: true` in `Boot` (HTML shell) and `Page.panel.brand` (omitted when unset), so the sign-in hero keeps `LeafScene` (tinted by `chrome_color` when set) and default hero copy even when `logo_url` is set while keeping the logo in the sign-in header.
+
 ### Changed
 
 - Renderer: `area_hero` chart widgets now derive hero surface, glow, text, stroke, accent, tooltip, and dark-mode ring tokens from `brand.chrome_color` (falling back to `brand.color`) via CSSOM at WCAG AA contrast, leaving default tokens untouched when neither colour is set.

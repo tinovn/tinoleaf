@@ -551,9 +551,12 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 	var hasLimit, hasSelectDefault, hasTernaryDefault, hasDisabledWhen bool
 	var hasTableReorderable, hasVisibleWhen, hasNestedRepeater bool
 	var hasColumnLink, hasEntryLink, hasSelectServerOptions, hasMultiSelectServerOptions bool
-	var hasChromeColor, hasRowLinkAction, hasHeaderLinkAction, hasEmptyStateAction bool
+	var hasChromeColor, hasLoginScene, hasRowLinkAction, hasHeaderLinkAction, hasEmptyStateAction bool
 	if page.Panel.Brand.ChromeColor != "" {
 		hasChromeColor = true
+	}
+	if page.Panel.Brand.LoginScene {
+		hasLoginScene = true
 	}
 	if page.Table != nil {
 		if page.Table.Reorderable {
@@ -661,6 +664,9 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 	if !hasChromeColor || !hasRowLinkAction || !hasHeaderLinkAction || !hasEmptyStateAction {
 		t.Fatalf("page.all-kinds.json must cover v1.10 fields: chromeColor=%v rowLinkAction=%v headerLinkAction=%v emptyStateAction=%v",
 			hasChromeColor, hasRowLinkAction, hasHeaderLinkAction, hasEmptyStateAction)
+	}
+	if !hasLoginScene {
+		t.Fatalf("page.all-kinds.json must cover v1.11 Brand.login_scene")
 	}
 
 	if !maps.Equal(gotTypes, schemaTypes) {
@@ -2451,6 +2457,52 @@ func TestZeroValues(t *testing.T) {
 		for _, tc := range v110Rejects {
 			if err := schematest.Check(tc.def, tc.body); err == nil {
 				t.Fatalf("expected JSON Schema $defs/%s to reject %s", tc.def, tc.why)
+			}
+		}
+	})
+
+	t.Run("v1.11 Brand.login_scene round-trips, omits false, and rejects invalid shapes", func(t *testing.T) {
+		plainRaw, err := json.Marshal(schema.Brand{Name: "Tiệm bánh Lá", LogoURL: "/images/logo.svg"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, exists := decodeExactJSON(t, plainRaw).(map[string]any)["login_scene"]; exists {
+			t.Fatalf("Brand without LoginScene must omit login_scene, got %s", plainRaw)
+		}
+		schematest.Assert(t, "Brand", plainRaw)
+		roundTripFixture[schema.Brand](t, "Brand", plainRaw)
+
+		sceneRaw, err := json.Marshal(schema.Brand{
+			Name:       "Tiệm bánh Lá",
+			LogoURL:    "/images/logo.svg",
+			LoginScene: true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := decodeExactJSON(t, sceneRaw).(map[string]any)["login_scene"]; got != true {
+			t.Fatalf("Brand with LoginScene must emit login_scene=true, got %s", sceneRaw)
+		}
+		schematest.Assert(t, "Brand", sceneRaw)
+		roundTripFixture[schema.Brand](t, "Brand", sceneRaw)
+
+		bootRaw, err := os.ReadFile(filepath.Join(schematest.SchemaDir(), "fixtures", "boot.shop-login-scene.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		schematest.Assert(t, "Boot", bootRaw)
+		roundTripFixture[schema.Boot](t, "Boot", bootRaw)
+
+		for _, tc := range []struct {
+			body []byte
+			why  string
+		}{
+			{[]byte(`{"name":"Shop","login_scene":false}`), "login_scene false"},
+			{[]byte(`{"name":"Shop","login_scene":"true"}`), "login_scene string"},
+			{[]byte(`{"name":"Shop","login_scene":null}`), "login_scene null"},
+		} {
+			if err := schematest.Check("Brand", tc.body); err == nil {
+				t.Fatalf("expected JSON Schema $defs/Brand to reject %s", tc.why)
 			}
 		}
 	})

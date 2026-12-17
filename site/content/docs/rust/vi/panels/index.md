@@ -18,7 +18,8 @@ Một `Panel<U>` định nghĩa một khu quản trị hoàn chỉnh gắn tại
 | `.path("/admin")` | `"/{id}"` | Tiền tố URL phục vụ trang khung HTML và toàn bộ endpoint JSON |
 | `.asset_prefix("/rust")` | `""` | Tiền tố tuỳ chọn ghép vào URL `/vendor/tinoleaf/` trong khung HTML khi đứng sau reverse proxy |
 | `.brand("Shop")` | `id` | Tên thương hiệu ở đầu thanh bên, trang đăng nhập và thẻ `<title>` trình duyệt |
-| `.logo_url("/logo.svg")` | Không (lá Tinoleaf) | Đường dẫn ảnh logo riêng (cùng nguồn); thay lá Tinoleaf ở thanh bên, đầu thẻ đăng nhập và khối minh hoạ trang đăng nhập |
+| `.logo_url("/logo.svg")` | Không (lá Tinoleaf) | Đường dẫn ảnh logo riêng (cùng nguồn); thay lá Tinoleaf ở thanh bên, đầu thẻ đăng nhập và khối minh hoạ trang đăng nhập (trừ khi bật `.login_scene()`) |
+| `.login_scene()` | Tắt | Giữ hình lá 3D (theo `chrome_color` nếu có) cùng chữ mặc định ở khối minh hoạ trang đăng nhập kể cả khi đã đặt `.logo_url(..)`; logo vẫn hiện ở đầu trang |
 | `.brand_color("#1a40a0")` | Không (xanh Tino) | Màu thương hiệu dạng `#rrggbb` cho nút chính, mục menu đang chọn và chữ thương hiệu, tự tính đạt tương phản WCAG AA trên nền sáng và tối |
 | `.chrome_color("#0f2a6e")` | Không (mặc định của khu) | Màu nền khung dạng `#rrggbb` cho thanh bên, thanh trên và khối minh hoạ trang đăng nhập; độc lập với `brand_color`, toàn bộ token khung tự suy ra đạt tương phản ≥ 4,5:1 ở sáng và tối |
 | `.locale(Locale::Vi)` | `Locale::Vi` | Ngôn ngữ mặc định cho giao diện và thông báo máy chủ (`Locale::Vi` hoặc `Locale::En`) |
@@ -36,12 +37,13 @@ Mỗi panel có thể mang màu thương hiệu, màu khung và ảnh logo riên
 
 {{snippet:warehouse-chrome-color}}
 
-```rust check="Panel,make,brand,brand_color,chrome_color,logo_url,access"
+```rust check="Panel,make,brand,brand_color,chrome_color,logo_url,login_scene,access"
 Panel::make("warehouse")
     .brand("Bếp & Kho")
     .brand_color("#0f766e")
     .chrome_color("#134e4a")
     .logo_url("/images/warehouse-logo.svg")
+    .login_scene()
     .access(WarehousePolicy::view_panel)
 ```
 
@@ -49,8 +51,9 @@ Panel::make("warehouse")
   - Nền nút chính và mục menu đang chọn (`--color-brand-fill`, `--color-nav-cur-bg`) luôn đi với chữ trắng (`--color-on-brand`); nếu màu gốc chưa đạt 4,5:1 với chữ trắng, bộ hiển thị tự làm tối tới khi đạt, còn màu đã đạt thì giữ nguyên; `--color-brand-fill-hover` luôn tối hơn nền nghỉ.
   - Chữ và biểu tượng màu thương hiệu (`--color-brand-ink`) tự chỉnh để đạt ≥ 4,5:1 trên nền sáng (`#ffffff`) và tự làm sáng để đạt ≥ 4,5:1 trên nền tối (`#111815`), tự tính lại khi người dùng chuyển sáng/tối.
   - `--color-brand` giữ đúng màu gốc cho các chi tiết không chứa chữ (chấm trạng thái, thanh tiến độ); `--color-brand-50/100/200` pha loãng từ màu gốc theo nền sáng/tối.
-- **Màu khung (`.chrome_color("#rrggbb")`):** độc lập hoàn toàn với `brand_color` — `brand_color` vẫn tô nút chính và chữ thương hiệu bên trong nội dung, còn `chrome_color` tô nền **thanh bên, thanh trên và khối minh hoạ trang đăng nhập** (gồm cả sắc hình lá khi chưa đặt `logo_url`) cho cả khu khách lẫn khu nhân viên. Không đặt thì khung giữ nguyên token mặc định của khu. Khi đặt, `Panel::check` kiểm tra định dạng `#` kèm 6 chữ số hex, máy chủ phát `panel.brand.chrome_color` trong cả `Boot` (khung HTML) lẫn `Page`, và renderer suy ra toàn bộ token khung (chữ chính/phụ/mờ, nền rê chuột, nền và viền mục đang chọn, ô đếm, đường kẻ, ô tìm kiếm, ảnh đại diện, viên tên panel, nhãn môi trường) qua CSSOM an toàn CSP đạt **≥ 4,5:1** ở cả sáng và tối (làm tối thêm ở chế độ tối).
-- **Logo cùng nguồn (`.logo_url(..)`):** ảnh phải nằm cùng nguồn với ứng dụng (chính sách CSP `img-src 'self' data:`; đường dẫn ngoài nguồn hoặc khác giao thức HTTP/HTTPS sẽ bị bỏ qua). Khi hợp lệ, logo xuất hiện ở thanh bên, đầu trang đăng nhập và **thay cho hình lá 3D** ở khối minh hoạ (`AuthHero`) bên cạnh biểu mẫu đăng nhập (logo đặt giữa vùng minh hoạ với cỡ vừa phải, giữ nguyên tiêu đề và mô tả). Không đặt `logo_url` thì trang đăng nhập giữ nguyên hình lá mặc định.
+- **Màu khung (`.chrome_color("#rrggbb")`):** độc lập hoàn toàn với `brand_color` — `brand_color` vẫn tô nút chính và chữ thương hiệu bên trong nội dung, còn `chrome_color` tô nền **thanh bên, thanh trên và khối minh hoạ trang đăng nhập** (gồm cả sắc hình lá khi chưa đặt `logo_url` hoặc khi bật `login_scene`) cho cả khu khách lẫn khu nhân viên. Không đặt thì khung giữ nguyên token mặc định của khu. Khi đặt, `Panel::check` kiểm tra định dạng `#` kèm 6 chữ số hex, máy chủ phát `panel.brand.chrome_color` trong cả `Boot` (khung HTML) lẫn `Page`, và renderer suy ra toàn bộ token khung (chữ chính/phụ/mờ, nền rê chuột, nền và viền mục đang chọn, ô đếm, đường kẻ, ô tìm kiếm, ảnh đại diện, viên tên panel, nhãn môi trường) qua CSSOM an toàn CSP đạt **≥ 4,5:1** ở cả sáng và tối (làm tối thêm ở chế độ tối).
+- **Logo cùng nguồn (`.logo_url(..)`):** ảnh phải nằm cùng nguồn với ứng dụng (chính sách CSP `img-src 'self' data:`; đường dẫn ngoài nguồn hoặc khác giao thức HTTP/HTTPS sẽ bị bỏ qua). Khi hợp lệ, logo xuất hiện ở thanh bên, đầu trang đăng nhập và mặc định **thay cho hình lá 3D** ở khối minh hoạ (`AuthHero`) bên cạnh biểu mẫu đăng nhập (logo đặt giữa vùng minh hoạ với cỡ vừa phải, giữ nguyên tiêu đề và mô tả). Không đặt `logo_url` thì trang đăng nhập giữ nguyên hình lá mặc định.
+- **Giữ hình lá 3D khi có logo (`.login_scene()`):** phát `panel.brand.login_scene: true` trong cả `Boot` và `Page` (vắng khi không gọi). Khối minh hoạ bên phải trang đăng nhập giữ nguyên hình lá 3D (theo `chrome_color` nếu có) cùng nhãn, tiêu đề và đoạn chữ mặc định kể cả khi panel đặt `.logo_url(..)` cùng nguồn, trong khi logo vẫn hiện ở đầu trang đăng nhập và thanh bên. Bật `.login_scene()` mà không đặt `logo_url` cho kết quả như mặc định.
 
 ## Thông báo kiểm dữ liệu {#thong-bao-kiem-du-lieu}
 

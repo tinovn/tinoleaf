@@ -23,6 +23,9 @@ pub struct Brand {
     /// Frame background colour (sidebar and top bar) as `#rrggbb`; absent keeps the area's default frame.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chrome_color: Option<String>,
+    /// Keep the 3D leaf scene in the sign-in hero even when `logo_url` is set.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub login_scene: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -18,7 +18,8 @@ A `Panel<U>` defines one complete admin area mounted at a URL prefix (such as `/
 | `.path("/admin")` | `"/{id}"` | URL prefix where the HTML shell and JSON endpoints are mounted |
 | `.asset_prefix("/rust")` | `""` | Optional subpath prepended to `/vendor/tinoleaf/` URLs in the HTML shell behind a stripping reverse proxy |
 | `.brand("Shop")` | `id` | Brand name shown in the sidebar header, sign-in card, and browser `<title>` |
-| `.logo_url("/logo.svg")` | None (Tinoleaf leaf) | Custom same-origin logo image URL; replaces the Tinoleaf leaf in the sidebar, sign-in header, and sign-in hero illustration |
+| `.logo_url("/logo.svg")` | None (Tinoleaf leaf) | Custom same-origin logo image URL; replaces the Tinoleaf leaf in the sidebar, sign-in header, and sign-in hero illustration (unless `.login_scene()` is enabled) |
+| `.login_scene()` | Off | Keeps the 3D leaf scene (following `chrome_color` when set) and default hero copy on the sign-in page even when `.logo_url(..)` is set; the header logo stays unchanged |
 | `.brand_color("#1a40a0")` | None (Tino green) | Brand colour as `#rrggbb` for primary actions, active navigation item, and brand text, automatically adjusted for WCAG AA contrast in light and dark themes |
 | `.chrome_color("#0f2a6e")` | None (area default) | Frame background colour as `#rrggbb` for the sidebar, top bar, and sign-in hero illustration; independent of `brand_color`, with all derived frame tokens meeting ≥ 4.5:1 contrast in light and dark themes |
 | `.locale(Locale::Vi)` | `Locale::Vi` | Default UI and server validation language (`Locale::Vi` or `Locale::En`) |
@@ -36,12 +37,13 @@ Each panel can carry its own brand colour, frame colour, and logo image without 
 
 {{snippet:warehouse-chrome-color}}
 
-```rust check="Panel,make,brand,brand_color,chrome_color,logo_url,access"
+```rust check="Panel,make,brand,brand_color,chrome_color,logo_url,login_scene,access"
 Panel::make("warehouse")
     .brand("Kitchen & Warehouse")
     .brand_color("#0f766e")
     .chrome_color("#134e4a")
     .logo_url("/images/warehouse-logo.svg")
+    .login_scene()
     .access(WarehousePolicy::view_panel)
 ```
 
@@ -49,8 +51,9 @@ Panel::make("warehouse")
   - Primary button fills and the active sidebar item (`--color-brand-fill`, `--color-nav-cur-bg`) always pair with white text (`--color-on-brand`); colours below 4.5:1 against white are darkened until they pass, while colours that already pass stay exact; `--color-brand-fill-hover` is always darker than `--color-brand-fill`.
   - Brand-coloured text and icons (`--color-brand-ink`) meet ≥ 4.5:1 on the light panel surface (`#ffffff`) and are lightened to meet ≥ 4.5:1 on the dark panel surface (`#111815`), recomputing automatically when switching themes.
   - `--color-brand` keeps the exact base colour for non-text accents (dots, progress bars); `--color-brand-50/100/200` derive light tints in light mode and translucent tints in dark mode.
-- **Frame colour (`.chrome_color("#rrggbb")`):** independent from `brand_color` — `brand_color` still styles primary buttons and brand text inside the content area, while `chrome_color` paints the **sidebar, top bar, and sign-in hero panel** (including the leaf illustration hue when no `logo_url` is set) across both customer and staff areas. Leaving it unset leaves every frame token untouched. When set, `Panel::check` requires `#` plus six hex digits, and the server emits `panel.brand.chrome_color` in both `Boot` (the HTML shell) and `Page`. The renderer derives all frame tokens (primary/secondary/muted text, hover fill, active item fill/border, counts, dividers, search input, avatar, panel pill, environment chip) via a CSP-safe CSSOM stylesheet at **≥ 4.5:1** contrast in both light and dark modes (darkened further for dark mode).
-- **Same-origin logo (`.logo_url(..)`):** the image must be served from the same origin (`img-src 'self' data:` in CSP; off-origin or non-HTTP(S) URLs are ignored). When valid, the logo appears in the sidebar, the sign-in header, and **replaces the 3D leaf illustration** in the sign-in hero panel (`AuthHero`) — centered at a moderate size while preserving the hero title and description. Without `logo_url`, the default leaf illustration remains.
+- **Frame colour (`.chrome_color("#rrggbb")`):** independent from `brand_color` — `brand_color` still styles primary buttons and brand text inside the content area, while `chrome_color` paints the **sidebar, top bar, and sign-in hero panel** (including the leaf illustration hue when no `logo_url` is set or when `login_scene` is enabled) across both customer and staff areas. Leaving it unset leaves every frame token untouched. When set, `Panel::check` requires `#` plus six hex digits, and the server emits `panel.brand.chrome_color` in both `Boot` (the HTML shell) and `Page`. The renderer derives all frame tokens (primary/secondary/muted text, hover fill, active item fill/border, counts, dividers, search input, avatar, panel pill, environment chip) via a CSP-safe CSSOM stylesheet at **≥ 4.5:1** contrast in both light and dark modes (darkened further for dark mode).
+- **Same-origin logo (`.logo_url(..)`):** the image must be served from the same origin (`img-src 'self' data:` in CSP; off-origin or non-HTTP(S) URLs are ignored). When valid, the logo appears in the sidebar, the sign-in header, and by default **replaces the 3D leaf illustration** in the sign-in hero panel (`AuthHero`) — centered at a moderate size while preserving the hero title and description. Without `logo_url`, the default leaf illustration remains.
+- **Keep the 3D leaf scene with a logo (`.login_scene()`):** emits `panel.brand.login_scene: true` in both `Boot` and `Page` (omitted when unset). The sign-in hero panel keeps the 3D leaf scene (tinted by `chrome_color` when set) together with the default label, title, and description even when a same-origin `.logo_url(..)` is configured, while the logo stays in the sign-in header and sidebar. Enabling `.login_scene()` without `logo_url` behaves the same as the default.
 
 ## Validation messages {#validation-messages}
 

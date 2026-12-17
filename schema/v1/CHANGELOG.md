@@ -6,6 +6,11 @@
 - Mỗi lần thêm: sửa `tinoleaf.schema.json` + kiểu Rust ở `crates/tinoleaf/src/schema/` + fixture (`page.all-kinds.json` phải dùng mọi loại nút), chạy `pnpm schema:types`, ghi một mục dưới đây (ngày, thêm gì, vì sao), báo renderer (tds-04) và bản Go.
 - Máy chủ của mọi ngôn ngữ phát cùng JSON; xem `http-contract.md`.
 
+## 1.11 · 17/12/2026 · giữ hình lá ở trang đăng nhập khi có logo
+Chỉ thêm, tương thích ngược 100% với `1.0` → `1.10`:
+- **Giữ hình lá trang đăng nhập (`Brand.login_scene`):** mở rộng `Brand` thêm `login_scene?: true` (`const: true`, vắng khi tắt, có trong cả `Boot` và `Page` qua `PanelInfo.brand`). Khi đặt, khối hình bên phải trang đăng nhập giữ hình lá 3D (theo `chrome_color` nếu có) cùng nhãn, tiêu đề và đoạn chữ mặc định kể cả khi có `logo_url` cùng trang web, trong khi logo vẫn hiện ở đầu trang; vắng giữ mặc định (`logo_url` cùng trang web thay hình lá ở khối hình). Ghi ở `http-contract.md` §2.
+- **Fixture:** thêm `boot.shop-login-scene.json` và cập nhật `page.all-kinds.json`.
+
 ## 1.10 · 17/12/2026 · màu khung, action liên kết, nút ở trạng thái trống
 Chỉ thêm, tương thích ngược 100% với `1.0` → `1.9`:
 - **Màu khung (`Brand.chrome_color`):** mở rộng `Brand` thêm `chrome_color?: string` (`^#[0-9a-fA-F]{6}$`, có trong cả `Boot` và `Page` qua `PanelInfo.brand`). Khi đặt, nền thanh bên, thanh trên và khối hình trang đăng nhập suy ra bộ token khung đạt tương phản ≥ 4,5:1 ở cả sáng và tối, độc lập với `brand.color`; vắng thì giữ nguyên khung mặc định của khu (ghi ở `http-contract.md` §2, §4).
