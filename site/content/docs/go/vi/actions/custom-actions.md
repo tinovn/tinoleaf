@@ -104,6 +104,33 @@ Quy tắc máy chủ, bảo mật và khởi động:
 - **Khởi động dừng khi:** `.URL(..)` đi cùng `.Handle(..)`, `.Field(..)` hoặc bất kỳ `.Confirm*(..)` nào; hoặc gọi `.NewTab()` mà không có `.URL(..)`.
 - **Hiển thị:** bộ hiển thị vẽ thẻ `<a href>` tải cả trang (không qua router SPA), giữ nguyên màu và biểu tượng như nút; `.NewTab()` thêm `target="_blank" rel="noopener noreferrer"` và chữ ẩn cho trình đọc màn hình.
 
+## Ngữ cảnh yêu cầu cho nhật ký kiểm toán {#ngu-canh-yeu-cau}
+
+`tinoleaf.RequestContextFrom(ctx)` cho biết yêu cầu panel đang xử lý: panel, id và vai trò của người dùng đang đăng nhập, địa chỉ IP và cổng nguồn của máy khách, mã yêu cầu. Dùng được với `ActionContext` của handler, với context của `Create`, `Update`, `Delete` của resource, của `BeforeReorder`, và mọi đoạn mã nhận context từ chúng, không phải đổi chữ ký hàm:
+
+```go check="RequestContextFrom,UserID,IP,Port,RequestID,Delete"
+Delete: func(ctx context.Context, user *User, payout *Payout) error {
+	request, _ := tinoleaf.RequestContextFrom(ctx)
+	if err := audit.Record(ctx, "payout.delete", request.UserID, request.IP, request.Port, request.RequestID); err != nil {
+		return err
+	}
+	return model.Delete(ctx, payout)
+},
+```
+
+| Trường | Giá trị |
+|---|---|
+| `PanelID` | Id của panel, ví dụ `admin`. |
+| `UserID` | `AuthIdentifier()` của người dùng đang đăng nhập, giống `GET _me`. |
+| `UserRoles` | Giá trị `Panel.UserRoles` trả cho người dùng; `""` khi không khai. |
+| `IP` | Địa chỉ máy khách theo framework (`r.IP()`): sau proxy tin cậy (`m.Proxies`) là chặng gần nhất trong `X-Forwarded-For` không phải proxy tin cậy; còn lại là địa chỉ của kết nối. Framework bỏ header chuyển tiếp từ mọi máy khác. |
+| `Port` | Cổng nguồn của máy khách: cổng của chính kết nối khi `IP` là máy kết nối; sau proxy tin cậy là cổng proxy ghi kèm địa chỉ đó trong `X-Forwarded-For` (`203.0.113.7:54321`), không có thì `0`. Không bao giờ lấy `X-Forwarded-Port`, vì đó là cổng máy khách kết nối tới. |
+| `RequestID` | Mã mà mọi dòng log của yêu cầu mang theo, trả về trong `X-Request-Id`. Máy khách có thể tự gửi mã này, nên chỉ dùng để nối các dòng log, không dùng làm khoá bí mật hay khoá duy nhất. |
+
+- **Sau nginx:** muốn ghi cổng nguồn thì cho proxy ghi cổng kèm địa chỉ, ví dụ `proxy_set_header X-Forwarded-For "$remote_addr:$remote_port";`.
+- **Có ở đâu:** mọi yêu cầu đã đăng nhập của panel, sau `Access` và `LoginGuard`; không có ở `_login`. Ngoài yêu cầu của panel, `RequestContextFrom` trả `false`.
+- **Phân quyền:** handler của action có sẵn người dùng ở `ctx.User`, nên ứng dụng tự kiểm luật riêng (vai trò, hạn mức số tiền) và từ chối trước khi làm.
+
 ## Kết quả `ActionOutcome`: `WithRedirect` và `FillForm` {#action-outcome}
 
 Mọi handler trả về `ActionOutcome` với 4 mức thông báo (`ActionSuccess`, `ActionWarning`, `ActionDanger`, `ActionInfo`), nội dung phụ `.WithBody(...)`, điều hướng nội bộ `.WithRedirect(pageID)` (chỉ nhận id trang trong panel, ví dụ `"orders"` hoặc `"products/42/edit"`) và điền sẵn trường trên trang sửa `.FillForm(values)`:

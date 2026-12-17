@@ -10,6 +10,7 @@ use serde::Serialize;
 
 use crate::panel::{Panel, Panels};
 use crate::renderer::Renderer;
+use crate::two_factor::TotpSecretCipher;
 
 /// Adds Tinoleaf to a Laravel for Rust app, with renderer `R`:
 ///
@@ -31,6 +32,7 @@ use crate::renderer::Renderer;
 /// be counted). Two panels on one path are refused earlier, by the router, when the app is created.
 pub struct TinoleafServiceProvider<R> {
     panels: Vec<Box<dyn PanelEntry>>,
+    totp_cipher: Option<Arc<dyn TotpSecretCipher>>,
     renderer: PhantomData<fn() -> R>,
 }
 
@@ -44,6 +46,7 @@ impl<R: Renderer> Default for TinoleafServiceProvider<R> {
         };
         Self {
             panels: Vec::new(),
+            totp_cipher: None,
             renderer: PhantomData,
         }
     }
@@ -67,6 +70,15 @@ impl<R: Renderer> TinoleafServiceProvider<R> {
         }));
         self
     }
+
+    /// Encrypts the TOTP secrets of two-step sign-in with `cipher` instead of `APP_KEY`, for every panel of
+    /// the app (one user keeps one secret whichever panel they sign in to): see [`TotpSecretCipher`].
+    /// Secrets stored before keep working only if `cipher` can still decrypt them.
+    #[must_use]
+    pub fn totp_cipher(mut self, cipher: impl TotpSecretCipher) -> Self {
+        self.totp_cipher = Some(Arc::new(cipher));
+        self
+    }
 }
 
 impl<R: Renderer> ServiceProvider for TinoleafServiceProvider<R> {
@@ -74,7 +86,11 @@ impl<R: Renderer> ServiceProvider for TinoleafServiceProvider<R> {
         // `tinoleaf:install` and `make:tinoleaf-resource`, even before the app has a panel.
         app.discover(env!("CARGO_CRATE_NAME"));
         app.routing().assets("tinoleaf", R::assets());
-        let built: Vec<BuiltPanel> = self.panels.iter().map(|entry| entry.build()).collect();
+        let built: Vec<BuiltPanel> = self
+            .panels
+            .iter()
+            .map(|entry| entry.build(self.totp_cipher.clone()))
+            .collect();
         let panels = Arc::new(Panels::new(built.iter().map(|panel| panel.shared.clone()).collect()));
         for panel in built {
             (panel.register)(app, panels.clone());
@@ -140,8 +156,9 @@ fn inside(path: &str, parent: &str) -> bool {
 
 /// A panel without its user type, so that one provider holds several.
 trait PanelEntry: Send + Sync {
-    /// Builds the panel once: its routes and the other panels' pickers share it.
-    fn build(&self) -> BuiltPanel;
+    /// Builds the panel once, with the app's TOTP secret cipher: its routes and the other panels' pickers
+    /// share it.
+    fn build(&self, totp_cipher: Option<Arc<dyn TotpSecretCipher>>) -> BuiltPanel;
     /// Id, path and the result of [`Panel::check`].
     fn check(&self) -> (String, String, Result<(), crate::PanelError>);
 }
@@ -164,8 +181,10 @@ where
     U: Authenticatable + Serialize,
     F: Fn() -> Panel<U> + Send + Sync + 'static,
 {
-    fn build(&self) -> BuiltPanel {
-        let panel = Arc::new((self.make)());
+    fn build(&self, totp_cipher: Option<Arc<dyn TotpSecretCipher>>) -> BuiltPanel {
+        let mut panel = (self.make)();
+        panel.totp_cipher = totp_cipher;
+        let panel = Arc::new(panel);
         BuiltPanel {
             shared: panel.clone(),
             register: Box::new(move |app, panels| crate::http::register::<U>(app, panel, panels)),

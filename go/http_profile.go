@@ -155,7 +155,7 @@ func (p *Panel[U]) twoFactorSetup(r *web.Request) *web.Response {
 	if refused := p.checkCurrentPassword(r, userID, in.CurrentPassword); refused != nil {
 		return refused
 	}
-	secret, err := startTwoFactor(r, userID)
+	secret, err := startTwoFactor(r, p.totpCipher, userID)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -200,7 +200,7 @@ func (p *Panel[U]) twoFactorConfirm(r *web.Request) *web.Response {
 	if _, err := rate.Attempt(r, counter, confirmLimit); err != nil {
 		return web.Fail(err)
 	}
-	step, err := row.matchingStep(r, code)
+	step, err := row.matchingStep(r, p.totpCipher, code)
 	if err != nil {
 		return web.Fail(err)
 	}

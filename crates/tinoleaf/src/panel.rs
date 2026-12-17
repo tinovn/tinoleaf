@@ -9,6 +9,7 @@ use crate::profile::Profile;
 use crate::resource::BoxFuture;
 use crate::resource::{Erased, ErasedResource, Resource};
 use crate::schema::{Brand, DemoLogin, Icon, Locale, PanelArea, PanelInfo, PanelLink};
+use crate::two_factor::TotpSecretCipher;
 use crate::widget::DashboardWidget;
 
 /// One admin area at `path`, for the app's user type `U`:
@@ -45,6 +46,8 @@ pub struct Panel<U> {
     pub(crate) user_roles: Option<fn(&U) -> Option<String>>,
     pub(crate) profile: Option<Profile>,
     pub(crate) find_user: Option<FindUser<U>>,
+    /// The app's cipher for TOTP secrets, set on every panel by the service provider; `None` uses `APP_KEY`.
+    pub(crate) totp_cipher: Option<Arc<dyn TotpSecretCipher>>,
 }
 
 /// Loads a user by its auth id, as JSON, for the second step of a sign-in.
@@ -174,6 +177,7 @@ impl<U> Clone for Panel<U> {
             user_roles: self.user_roles,
             profile: self.profile.clone(),
             find_user: self.find_user,
+            totp_cipher: self.totp_cipher.clone(),
         }
     }
 }
@@ -208,6 +212,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             user_roles: None,
             profile: None,
             find_user: None,
+            totp_cipher: None,
         }
     }
 

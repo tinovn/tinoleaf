@@ -23,6 +23,8 @@ qrcodegen.workspace = true
 sha1.workspace = true
 sha2.workspace = true
 subtle.workspace = true
+# The panel request a handler runs for (`RequestContext::current`); the framework already builds it.
+tokio = { workspace = true, features = ["rt"] }
 
 [dev-dependencies]
 # The library enables only `database`; like an app, its tests pick the drivers (docs/quyet-dinh.md, S9).
