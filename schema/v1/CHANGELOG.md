@@ -6,6 +6,11 @@
 - Mỗi lần thêm: sửa `tinoleaf.schema.json` + kiểu Rust ở `crates/tinoleaf/src/schema/` + fixture (`page.all-kinds.json` phải dùng mọi loại nút), chạy `pnpm schema:types`, ghi một mục dưới đây (ngày, thêm gì, vì sao), báo renderer (tds-04) và bản Go.
 - Máy chủ của mọi ngôn ngữ phát cùng JSON; xem `http-contract.md`.
 
+## 1.12 · 17/12/2026 · nhóm menu
+Chỉ thêm, tương thích ngược 100% với `1.0` → `1.11`:
+- **Nhóm menu (`PageMeta.kind = "cluster"`, `ClusterSection`, `ClusterNav`, `Page.cluster`):** mở rộng `PageMeta.kind` thêm `"cluster"` (trang gốc của nhóm menu; renderer chuyển tới mục đầu tiên của `Page.cluster`). Thêm `$defs` `ClusterSection` (`{ label? (minLength 1), items: NavItem[] (minItems 1) }`, `additionalProperties: false`) và `ClusterNav` (`{ slug: Slug, label (minLength 1), icon?: Icon, sections: ClusterSection[] (minItems 1) }`, bắt buộc `slug`, `label`, `sections`, `additionalProperties: false`). Mở rộng `Page` thêm `cluster?: ClusterNav` (menu con của nhóm, có trên mọi trang `list`/`create`/`edit`/`view` của resource thuộc nhóm và trên trang `kind = "cluster"`, chỉ gồm resource người dùng được xem; vắng khi trang không thuộc nhóm). Mục nhóm trong `navigation` là một `NavItem` bình thường (`page` = slug nhóm, `badge` là tổng badge các resource nhìn thấy trong nhóm, vắng khi không có). Ghi ở `http-contract.md` §4.
+- **Fixture:** thêm `page.shop-tags-list-in-cluster.json`, `page.shop-cluster-root.json` và cập nhật `page.all-kinds.json`.
+
 ## 1.11 · 17/12/2026 · giữ hình lá ở trang đăng nhập khi có logo
 Chỉ thêm, tương thích ngược 100% với `1.0` → `1.10`:
 - **Giữ hình lá trang đăng nhập (`Brand.login_scene`):** mở rộng `Brand` thêm `login_scene?: true` (`const: true`, vắng khi tắt, có trong cả `Boot` và `Page` qua `PanelInfo.brand`). Khi đặt, khối hình bên phải trang đăng nhập giữ hình lá 3D (theo `chrome_color` nếu có) cùng nhãn, tiêu đề và đoạn chữ mặc định kể cả khi có `logo_url` cùng trang web, trong khi logo vẫn hiện ở đầu trang; vắng giữ mặc định (`logo_url` cùng trang web thay hình lá ở khối hình). Ghi ở `http-contract.md` §2.

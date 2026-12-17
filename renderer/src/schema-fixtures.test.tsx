@@ -583,6 +583,38 @@ describe("schema/v1 fixtures", () => {
     expect(validateBrand({ name: "Tiệm bánh Lá", login_scene: null })).toBe(false);
   });
 
+  it("validates v1.12 ClusterNav, ClusterSection, and PageMeta.kind=cluster and rejects invalid shapes", () => {
+    const validateCluster = ajv.getSchema("tinoleaf#/$defs/ClusterNav")!;
+    const validateSection = ajv.getSchema("tinoleaf#/$defs/ClusterSection")!;
+    const validateMeta = ajv.getSchema("tinoleaf#/$defs/PageMeta")!;
+    const validItem = { label: "Nhãn", page: "tags", icon: "tag" };
+    const validSection = { label: "Phân loại", items: [validItem] };
+
+    expect(validateCluster({ slug: "cai-dat", label: "Cài đặt", sections: [{ items: [validItem] }] })).toBe(true);
+    expect(validateCluster({ slug: "cai-dat", label: "Cài đặt", icon: "gear", sections: [validSection] })).toBe(true);
+    expect(
+      validateMeta({ kind: "cluster", title: "Cài đặt", can: { create: false, update: false, delete: false } }),
+    ).toBe(true);
+
+    expect(validateCluster({ slug: "cai-dat", label: "Cài đặt" })).toBe(false);
+    expect(validateCluster({ slug: "cai-dat", label: "Cài đặt", sections: [] })).toBe(false);
+    expect(validateCluster({ slug: "cai-dat", label: "Cài đặt", sections: [{ label: "Phân loại", items: [] }] })).toBe(
+      false,
+    );
+    expect(validateSection({ label: "Phân loại", items: [] })).toBe(false);
+    expect(validateSection({ label: "", items: [validItem] })).toBe(false);
+    expect(validateSection({ items: [validItem], extra: true })).toBe(false);
+    expect(validateCluster({ slug: "Cai_Dat", label: "Cài đặt", sections: [validSection] })).toBe(false);
+    expect(validateCluster({ slug: "-cai-dat", label: "Cài đặt", sections: [validSection] })).toBe(false);
+    expect(validateCluster({ slug: "", label: "Cài đặt", sections: [validSection] })).toBe(false);
+    expect(validateCluster({ slug: "a".repeat(65), label: "Cài đặt", sections: [validSection] })).toBe(false);
+    expect(validateCluster({ slug: "cai-dat", label: "", sections: [validSection] })).toBe(false);
+    expect(validateCluster({ slug: "cai-dat", label: "Cài đặt", icon: "not-an-icon", sections: [validSection] })).toBe(
+      false,
+    );
+    expect(validateCluster({ slug: "cai-dat", label: "Cài đặt", sections: [validSection], extra: true })).toBe(false);
+  });
+
   it("boot.shop parses as Boot", () => {
     const boot = fixtures.find(([n]) => n === "boot.shop.json")![1];
     expect(parseBoot(JSON.stringify(boot)).panel.path).toBe("/admin");

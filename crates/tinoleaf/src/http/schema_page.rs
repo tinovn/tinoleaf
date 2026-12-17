@@ -212,6 +212,7 @@ pub(crate) async fn show<U: Authenticatable>(
             PageKind::Profile => Some(super::profile::capabilities(&panel, &user).await?),
             _ => None,
         },
+        cluster: None,
     }))
 }
 

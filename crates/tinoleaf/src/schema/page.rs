@@ -86,6 +86,24 @@ pub struct NavGroup {
     pub items: Vec<NavItem>,
 }
 
+/// One titled or untitled section inside a menu cluster's secondary navigation.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ClusterSection {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    pub items: Vec<NavItem>,
+}
+
+/// Secondary navigation of a menu cluster, present on cluster resource pages and the cluster root page.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ClusterNav {
+    pub slug: String,
+    pub label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<Icon>,
+    pub sections: Vec<ClusterSection>,
+}
+
 /// What the current user may do on a page: hidden in the interface and refused by the server.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Can {
@@ -112,6 +130,7 @@ pub enum PageKind {
     Edit,
     View,
     Profile,
+    Cluster,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -173,4 +192,7 @@ pub struct Page {
     /// What the profile page offers, on the profile page only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile: Option<ProfileCapabilities>,
+    /// Secondary navigation of a menu cluster, on cluster resource pages and the cluster root page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cluster: Option<ClusterNav>,
 }
