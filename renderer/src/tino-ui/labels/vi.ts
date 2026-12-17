@@ -1,4 +1,4 @@
-// tino-ui 2.17.1 (c804d21). Không sửa tay: chạy sync
+// tino-ui 2.18.0 (f6ac44f). Không sửa tay: chạy sync
 import { formatCompactVi } from "../components/bar-chart-scale";
 import type { Labels } from "./types";
 
@@ -69,6 +69,7 @@ export const vi: Labels = {
   rowsPerPage: (n) => `${n} / trang`,
   activeFilters: "Đang lọc:",
   clearFilters: "Xoá lọc",
+  filtersButton: "Bộ lọc",
   removeFilter: (label) => `Bỏ lọc ${label}`,
   sortAsc: "Đang sắp xếp tăng dần",
   sortDesc: "Đang sắp xếp giảm dần",

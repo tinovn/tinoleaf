@@ -1,4 +1,4 @@
-// tino-ui 2.17.1 (c804d21). Không sửa tay: chạy sync
+// tino-ui 2.18.0 (f6ac44f). Không sửa tay: chạy sync
 // Hàng lọc chuẩn của trang danh sách (2.10.0; 2.11.0 theo `.kh-tools` của khu khách Tino): đặt ngoài thẻ bảng, phía
 // trên, cách bảng 12 px. Ô tìm luôn đứng đầu hàng; ô chọn và viên lọc dạng viên bo tròn hết (ô 38 px, viên 34 px);
 // nút bên phải. Không nhãn nổi trên ô, không nút "Lọc"/"Tìm": đổi là áp ngay. Có điều kiện lọc thì dòng
@@ -8,6 +8,7 @@ import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useLabels } from "../context/tino-ui-provider";
 import { FilterChips, SearchBox } from "./controls";
+import { CollapsedFilterControl } from "./filter-bar-panel";
 import { SelectInput, type SelectOption } from "./form";
 import { cx, FOCUS_RING } from "./utils";
 
@@ -21,7 +22,7 @@ export interface FilterBarSearch {
 
 export interface FilterBarSelect {
   key: string;
-  /** Nhãn chỉ cho trình đọc màn hình (`aria-label`); không hiện nhãn phía trên ô. */
+  /** Nhãn cho trình đọc màn hình (`aria-label`) khi vẽ trên hàng; hiện phía trên ô khi bật `collapseSelects`. */
   label: string;
   value: string;
   onChange: (value: string) => void;
@@ -57,6 +58,10 @@ export interface FilterBarProps {
   searchSlot?: ReactNode;
   /** Ô chọn thả xuống dạng viên 38 px, rộng 150–240 px theo nội dung; ≤ 767 px xuống dòng theo nội dung (mỗi ô ≥ 160 px, giãn hết hàng). */
   selects?: FilterBarSelect[];
+  /** (2.18.0) Gom các `selects` (và `children` nếu có) vào nút "Bộ lọc" cạnh ô tìm: khung nổi từ 768 px, tấm trượt từ đáy dưới 768 px. Mặc định `false`. */
+  collapseSelects?: boolean;
+  /** (2.18.0) Số điều kiện đang bật hiện trên huy hiệu nút "Bộ lọc" khi bật `collapseSelects`. Không truyền thì đếm các `selects` có `value !== ""`. */
+  collapsedCount?: number;
   /** (2.11.0) Viên lọc có số đếm, đứng sau ô chọn. */
   chips?: FilterBarChips;
   /** (2.11.0) Các điều kiện đang lọc: có ít nhất một thì hiện dòng "Đang lọc: … Xoá lọc" dưới hàng. */
@@ -71,7 +76,19 @@ export interface FilterBarProps {
 }
 
 /** Mẫu hàng lọc chuẩn cho trang danh sách: lọc áp ngay khi đổi, không nhãn trên đầu ô, không cần nút "Tìm". */
-export function FilterBar({ search, searchSlot, selects, chips, active, actions, children, label, className }: FilterBarProps) {
+export function FilterBar({
+  search,
+  searchSlot,
+  selects,
+  collapseSelects = false,
+  collapsedCount,
+  chips,
+  active,
+  actions,
+  children,
+  label,
+  className,
+}: FilterBarProps) {
   const labels = useLabels();
   const hasSelects = Boolean(selects && selects.length > 0) || Boolean(children);
   const activeItems = active?.items ?? [];
@@ -92,28 +109,37 @@ export function FilterBar({ search, searchSlot, selects, chips, active, actions,
             className="min-w-0 flex-[0_1_320px] max-desk:flex-[1_1_100%]"
           />
         ) : null}
-        {hasSelects && (
-          // Dưới 768 px xuống dòng theo nội dung: mỗi ô tối thiểu 160 px (min-w-40), rộng theo lựa chọn dài nhất và giãn
-          // hết hàng để nhãn dài ("Trên cửa hàng: tất cả") không bị cắt ở 390 px.
-          <div className="flex min-w-0 items-center gap-2.5 max-md:w-full max-md:flex-wrap">
-            {selects?.map((s) => (
-              <SelectInput
-                key={s.key}
-                variant="filter"
-                aria-label={s.label}
-                value={s.value}
-                disabled={s.disabled}
-                onChange={(e) => s.onChange(e.target.value)}
-                options={s.options}
-                className={cx(
-                  "md:w-auto md:min-w-[150px] md:max-w-[240px] max-md:w-auto max-md:min-w-40 max-md:max-w-full max-md:flex-[1_1_auto]",
-                  s.className,
-                )}
-              />
-            ))}
-            {children}
-          </div>
-        )}
+        {hasSelects &&
+          (collapseSelects ? (
+            <CollapsedFilterControl
+              selects={selects}
+              collapsedCount={collapsedCount}
+              onClear={active?.onClear}
+            >
+              {children}
+            </CollapsedFilterControl>
+          ) : (
+            // Dưới 768 px xuống dòng theo nội dung: mỗi ô tối thiểu 160 px (min-w-40), rộng theo lựa chọn dài nhất và giãn
+            // hết hàng để nhãn dài ("Trên cửa hàng: tất cả") không bị cắt ở 390 px.
+            <div className="flex min-w-0 items-center gap-2.5 max-md:w-full max-md:flex-wrap">
+              {selects?.map((s) => (
+                <SelectInput
+                  key={s.key}
+                  variant="filter"
+                  aria-label={s.label}
+                  value={s.value}
+                  disabled={s.disabled}
+                  onChange={(e) => s.onChange(e.target.value)}
+                  options={s.options}
+                  className={cx(
+                    "md:w-auto md:min-w-[150px] md:max-w-[240px] max-md:w-auto max-md:min-w-40 max-md:max-w-full max-md:flex-[1_1_auto]",
+                    s.className,
+                  )}
+                />
+              ))}
+              {children}
+            </div>
+          ))}
         {chips && (
           <FilterChips
             value={chips.value}

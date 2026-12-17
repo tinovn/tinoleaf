@@ -1,4 +1,4 @@
-// tino-ui 2.17.1 (c804d21). Không sửa tay: chạy sync
+// tino-ui 2.18.0 (f6ac44f). Không sửa tay: chạy sync
 // Nút avatar + menu tài khoản ở cuối thanh trên. Esc hoặc bấm ra ngoài thì đóng, trả focus về nút.
 // 2.4.0: bàn phím (mũi tên lên/xuống vòng, Home/End, focus mục đầu khi mở) đi qua mọi mục menuitem, menuitemradio,
 // menuitemcheckbox đang hiện và không bị khoá; chọn menuitem/menuitemradio thì đóng. `theme`: dòng đổi giao diện sáng/tối

@@ -1,4 +1,4 @@
-// tino-ui 2.17.1 (c804d21). Không sửa tay: chạy sync
+// tino-ui 2.18.0 (f6ac44f). Không sửa tay: chạy sync
 // Hàm thuần định dạng, phân tích chuỗi gõ tay và kiểm tra biên min/max cho DateTimeInput và DateRangeInput.
 // Giá trị ISO vào/ra giữ đúng chuẩn HTML gốc: YYYY-MM-DD, YYYY-MM-DDTHH:mm, HH:mm hoặc chuỗi rỗng.
 
