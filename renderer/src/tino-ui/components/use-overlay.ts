@@ -1,4 +1,4 @@
-// tino-ui 2.15.2 (e889fca). Không sửa tay: chạy sync
+// tino-ui 2.17.1 (c804d21). Không sửa tay: chạy sync
 // Hành vi chung của lớp nổi khi đang mở, có NGĂN XẾP để lớp lồng nhau (Dialog trong Drawer, Popover trong Dialog)
 // không giành phím của nhau: chỉ lớp trên cùng nhận Esc và bẫy Tab.
 // - useLayer: Esc gọi onEscape (Popover, Tooltip, menu tài khoản…);

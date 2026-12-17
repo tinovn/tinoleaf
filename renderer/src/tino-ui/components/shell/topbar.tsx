@@ -1,11 +1,12 @@
-// tino-ui 2.15.2 (e889fca). Không sửa tay: chạy sync
+// tino-ui 2.17.1 (c804d21). Không sửa tay: chạy sync
 // Thanh trên 68, cùng màu thanh bên (token frame-*):
 // trái: nút mở ngăn kéo (≤1024) · nút thu gọn (≥1025) · `left` (bộ chọn ngữ cảnh không phải tài khoản như website WAF, hoặc StaffBadge) · ô tìm ⌘K
 // phải: `alert` (TopbarAlert) · `right` (LiveLink, QuotaChip gộp gói + hạn mức, EnvChip) · sáng/tối (`theme`) · `actions` · menu tài khoản (`AccountMenu`, kèm đổi tài khoản nếu nhiều tài khoản).
 // Ô tìm dùng chung kiểu SearchBox (cao 36, bo 10, rộng tối đa 360): truyền `onSubmit` (+ `options` tuỳ chọn) thì Topbar
-// tự mở khung thả xuống ngay dưới ô tìm (2.15.0); chỉ có `onOpen` thì giữ hành vi cũ. ⌘K / Ctrl+K mở ô tìm. Dưới 1241 px co thành nút tròn.
+// tự mở khung tìm (2.15.0; từ 2.17.1: ≥ 1241 px đè trực tiếp lên ô gợi ý để chỉ còn một ô nhập, < 1241 px thả dưới thanh trên);
+// chỉ có `onOpen` thì giữ hành vi cũ. ⌘K / Ctrl+K mở ô tìm. Dưới 1241 px co thành nút tròn.
 import { Menu, PanelLeft, Search } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useLabels } from "../../context/tino-ui-provider";
 import { DuoIcon } from "../../icons/duo-icon";
 import { IconButton } from "../button";
@@ -45,6 +46,26 @@ export interface TopbarProps {
   locale?: TopbarLocale;
 }
 
+/** Từ 1241 px (mốc `wide` trong tino.css): thanh trên hiện ô gợi ý tìm dạng viên. */
+const WIDE_SEARCH_QUERY = "(min-width: 1241px)";
+
+function subscribeWideSearch(onChange: () => void): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => {};
+  const query = window.matchMedia(WIDE_SEARCH_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function getWideSearchSnapshot(): boolean {
+  if (typeof window === "undefined") return false;
+  if (typeof window.matchMedia === "function") return window.matchMedia(WIDE_SEARCH_QUERY).matches;
+  return window.innerWidth >= 1241;
+}
+
+function useWideSearch(): boolean {
+  return useSyncExternalStore(subscribeWideSearch, getWideSearchSnapshot, () => false);
+}
+
 function useSearchShortcut(onTrigger: (() => void) | undefined) {
   useEffect(() => {
     if (!onTrigger) return;
@@ -62,17 +83,21 @@ function useSearchShortcut(onTrigger: (() => void) | undefined) {
 export function Topbar({ left, search, alert, right, actions, user, menu, signOut, theme, accounts, locale }: TopbarProps) {
   const labels = useLabels();
   const { mini, toggleMini, openNav, navOpen, navId } = useFrame();
+  const wideSearch = useWideSearch();
   const [searchOpen, setSearchOpen] = useState(false);
   const searchPanelId = useId();
   const headerRef = useRef<HTMLElement>(null);
+  const rightGroupRef = useRef<HTMLDivElement>(null);
   const desktopSearchRef = useRef<HTMLButtonElement>(null);
   const mobileSearchRef = useRef<HTMLButtonElement>(null);
   const lastSearchTriggerRef = useRef<HTMLButtonElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const restoreSearchFocusRef = useRef(false);
 
   const dropdownSubmit = search?.onSubmit;
   const dropdownMode = Boolean(dropdownSubmit);
   const isDropdownOpen = dropdownMode && searchOpen;
+  const isInlineSearchOpen = isDropdownOpen && wideSearch;
 
   const getVisibleSearchTrigger = useCallback(() => {
     const desktop = desktopSearchRef.current;
@@ -82,7 +107,17 @@ export function Topbar({ left, search, alert, right, actions, user, menu, signOu
     return lastSearchTriggerRef.current ?? desktop ?? mobile;
   }, []);
 
-  const closeSearch = useCallback(() => setSearchOpen(false), []);
+  const closeSearch = useCallback((returnFocus = false) => {
+    restoreSearchFocusRef.current = returnFocus;
+    setSearchOpen(false);
+  }, []);
+
+  // Trả focus sau khi đóng để ô gợi ý trên desktop bỏ `wide:invisible`/`tabIndex=-1` trước khi nhận focus.
+  useLayoutEffect(() => {
+    if (isDropdownOpen || !restoreSearchFocusRef.current) return;
+    restoreSearchFocusRef.current = false;
+    getVisibleSearchTrigger()?.focus();
+  }, [isDropdownOpen, getVisibleSearchTrigger]);
 
   const onShortcut = useCallback(() => {
     if (!search) return;
@@ -148,6 +183,8 @@ export function Topbar({ left, search, alert, right, actions, user, menu, signOu
           aria-keyshortcuts="Meta+K Control+K"
           aria-expanded={dropdownMode ? isDropdownOpen : undefined}
           aria-controls={isDropdownOpen ? searchPanelId : undefined}
+          aria-hidden={isInlineSearchOpen || undefined}
+          tabIndex={isInlineSearchOpen ? -1 : undefined}
           onClick={onDesktopSearchClick}
           className={cx(
             "flex min-w-[92px] max-w-[360px] flex-[0_8_360px] items-center gap-2 pr-2 pl-3 text-left max-wide:hidden",
@@ -155,6 +192,7 @@ export function Topbar({ left, search, alert, right, actions, user, menu, signOu
             searchBoxFrame(),
             "admin:bg-frame-ctl admin:text-frame-ink admin:ring-frame-ink-3 admin:hover:not-focus:not-disabled:ring-frame-ink-2 admin:focus:ring-neon",
             FOCUS_RING,
+            isInlineSearchOpen && "wide:invisible wide:pointer-events-none",
           )}
         >
           <Search aria-hidden="true" className="size-4 shrink-0 text-ink-3 admin:text-frame-ink-3" strokeWidth={2} />
@@ -168,7 +206,7 @@ export function Topbar({ left, search, alert, right, actions, user, menu, signOu
           </Kbd>
         </button>
       )}
-      <div className="ml-auto flex min-w-0 shrink items-center gap-2 @max-[1200px]/top:gap-1.5 max-md:gap-1.5">
+      <div ref={rightGroupRef} className="ml-auto flex min-w-0 shrink items-center gap-2 @max-[1200px]/top:gap-1.5 max-md:gap-1.5">
         {search && (
           <IconButton
             ref={mobileSearchRef}
@@ -216,8 +254,10 @@ export function Topbar({ left, search, alert, right, actions, user, menu, signOu
           delay={search.delay}
           loading={search.loading}
           emptyText={search.emptyText}
+          inline={wideSearch}
           mini={mini}
           headerRef={headerRef}
+          rightGroupRef={rightGroupRef}
           desktopTriggerRef={desktopSearchRef}
           mobileTriggerRef={mobileSearchRef}
           inputRef={searchInputRef}

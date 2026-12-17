@@ -1,4 +1,4 @@
-// tino-ui 2.15.2 (e889fca). Không sửa tay: chạy sync
+// tino-ui 2.17.1 (c804d21). Không sửa tay: chạy sync
 // Phần của DataTable: ô tiêu đề sắp xếp được, thanh công cụ, thanh chọn hàng loạt, hàng khung xương, nút icon của hàng.
 // 2.11.0 theo `.kh-tbl` của khu khách Tino: đầu bảng chữ 11 px viết hoa giãn chữ, ô đệm 14 / 16 px (ô đầu và ô cuối
 // 20 px), cột ngắn giữ một dòng.

@@ -1,5 +1,5 @@
-// tino-ui 2.15.2 (e889fca). Không sửa tay: chạy sync
-// Tệp sinh từ design-source/v2-20261210/handoff/icons và design-source/additions-20261213/icons bằng scripts/gen-icons.mjs. Không sửa tay: chạy pnpm gen:icons.
+// tino-ui 2.17.1 (c804d21). Không sửa tay: chạy sync
+// Tệp sinh từ design-source/v2-20261210/handoff/icons, additions-20261213/icons và additions-20261216/icons bằng scripts/gen-icons.mjs. Không sửa tay: chạy pnpm gen:icons.
 import type { ReactElement } from "react";
 
 export const DUO = {
@@ -263,6 +263,17 @@ export const DUO = {
       </g>
     </>
   ),
+  draft: (
+    <>
+      <g fill="currentColor" className="opacity-(--duo-o)">
+        <rect x="3" y="3" width="14.5" height="18" rx="3.5" />
+      </g>
+      <g fill="currentColor">
+        <path d="M6.5 8.5h7.5M6.5 12.2h4.6" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" />
+        <path d="M18.4 11.2a1.77 1.77 0 0 1 2.5 2.5l-6.1 6.1-3 .8q-.5.2-.3-.3l.8-3z" />
+      </g>
+    </>
+  ),
   filter: (
     <>
       <g fill="currentColor" className="opacity-(--duo-o)">
@@ -471,6 +482,17 @@ export const DUO = {
       </g>
     </>
   ),
+  pen: (
+    <>
+      <g fill="currentColor" className="opacity-(--duo-o)">
+        <path d="M13.9 6.1l2.1-2.1a2.7 2.7 0 0 1 3.8 3.8l-2.1 2.1z" />
+        <path d="M12.5 20h8" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" />
+      </g>
+      <g fill="currentColor">
+        <path d="M13.2 6.8l3.8 3.8-8.4 8.4-4.2 1.2q-1 .2-.8-.8l1.2-4.2z" />
+      </g>
+    </>
+  ),
   pie: (
     <>
       <g fill="currentColor" className="opacity-(--duo-o)">
@@ -501,6 +523,16 @@ export const DUO = {
         <path d="M12 12V2.5a9.5 9.5 0 0 1 8.2 4.7z" />
         <circle cx="12" cy="12" r="1.7" />
         <circle cx="7.8" cy="15.2" r="1.3" />
+      </g>
+    </>
+  ),
+  reply: (
+    <>
+      <g fill="currentColor" className="opacity-(--duo-o)">
+        <path d="M11.1 8.4h1.8c4.9 0 8.1 3.2 8.1 8.4 0 .9-.2 1.7-.4 2.2a.9.9 0 0 1-1.6.1c-1.5-3.4-3.7-5.7-6.9-5.7h-1z" />
+      </g>
+      <g fill="currentColor">
+        <path d="M9.1 5.2l-5.4 4.7a1.2 1.2 0 0 0 0 1.8l5.4 4.7a1.2 1.2 0 0 0 2-.9V6.1a1.2 1.2 0 0 0-2-.9z" />
       </g>
     </>
   ),
@@ -559,6 +591,27 @@ export const DUO = {
       </g>
     </>
   ),
+  spam: (
+    <>
+      <g fill="currentColor" className="opacity-(--duo-o)">
+        <path d="M9.3 2.5h5.4c.7 0 1.4.3 1.9.8l4.1 4.1c.5.5.8 1.2.8 1.9v5.4c0 .7-.3 1.4-.8 1.9l-4.1 4.1c-.5.5-1.2.8-1.9.8H9.3c-.7 0-1.4-.3-1.9-.8l-4.1-4.1c-.5-.5-.8-1.2-.8-1.9V9.3c0-.7.3-1.4.8-1.9l4.1-4.1c.5-.5 1.2-.8 1.9-.8z" />
+      </g>
+      <g fill="currentColor">
+        <path d="M12 7.3v4.9" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" />
+        <circle cx="12" cy="16.2" r="1.35" />
+      </g>
+    </>
+  ),
+  star: (
+    <>
+      <g fill="currentColor" className="opacity-(--duo-o)">
+        <path d="M12 4l2.5 5.3 5.9.8-4.3 4 1.1 5.8-5.2-2.8-5.2 2.8 1.1-5.8-4.3-4 5.9-.8z" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.8" />
+      </g>
+      <g fill="currentColor">
+        <path d="M12 7.6l1.5 3.2 3.4.4-2.5 2.4.7 3.4-3.1-1.7-3.1 1.7.7-3.4-2.5-2.4 3.4-.4z" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.1" />
+      </g>
+    </>
+  ),
   sun: (
     <>
       <g fill="currentColor" className="opacity-(--duo-o)">
@@ -599,6 +652,18 @@ export const DUO = {
       <g fill="currentColor">
         <path d="M6.5 9.7a1 1 0 0 1 1.4-1.4l3.2 3a1 1 0 0 1 0 1.4l-3.2 3a1 1 0 0 1-1.4-1.4L8.9 12z" />
         <rect x="12.5" y="13.7" width="5.2" height="2" rx="1" />
+      </g>
+    </>
+  ),
+  trash: (
+    <>
+      <g fill="currentColor" className="opacity-(--duo-o)">
+        <path d="M5.5 8.4h13l-.6 10a2.6 2.6 0 0 1-2.6 2.6H8.7a2.6 2.6 0 0 1-2.6-2.6z" />
+      </g>
+      <g fill="currentColor">
+        <rect x="3.5" y="5.6" width="17" height="2.8" rx="1.4" />
+        <path d="M9.2 6V4.8A1.3 1.3 0 0 1 10.5 3.5h3a1.3 1.3 0 0 1 1.3 1.3V6" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" />
+        <path d="M10 11.8v5.4M14 11.8v5.4" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
       </g>
     </>
   ),

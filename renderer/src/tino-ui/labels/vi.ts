@@ -1,4 +1,4 @@
-// tino-ui 2.15.2 (e889fca). Không sửa tay: chạy sync
+// tino-ui 2.17.1 (c804d21). Không sửa tay: chạy sync
 import { formatCompactVi } from "../components/bar-chart-scale";
 import type { Labels } from "./types";
 
@@ -84,4 +84,24 @@ export const vi: Labels = {
   compactNumber: formatCompactVi,
   unlimited: "Không giới hạn",
   language: "Ngôn ngữ",
+  dateLocale: "vi",
+  datePlaceholder: "dd/mm/yyyy",
+  dateTimePlaceholder: "dd/mm/yyyy HH:mm",
+  timePlaceholder: "HH:mm",
+  openDatePicker: "Mở lịch chọn ngày",
+  openDateTimePicker: "Mở lịch chọn ngày và giờ",
+  openTimePicker: "Chọn giờ",
+  openDateRangePicker: "Mở lịch chọn khoảng ngày",
+  datePickerDialog: "Chọn ngày",
+  dateTimePickerDialog: "Chọn ngày và giờ",
+  timePickerDialog: "Chọn giờ",
+  dateRangePickerDialog: "Chọn khoảng ngày",
+  dateHour: "Giờ",
+  dateMinute: "Phút",
+  dateClear: "Xoá",
+  dateToday: "Hôm nay",
+  dateNow: "Bây giờ",
+  dateDone: "Xong",
+  dateMonth: (month) => `Tháng ${month}`,
+  dateMonthYear: (month, year) => `Tháng ${month}/${year}`,
 };
