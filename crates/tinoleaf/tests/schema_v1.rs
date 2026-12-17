@@ -2862,12 +2862,13 @@ fn v1_12_cluster_round_trips_omits_optionals_and_rejects_invalid_shapes() {
     assert!(errors(&validator(&root, "Page"), &cluster_root_val).is_empty());
     round_trip::<Page>("page_cluster_root", &cluster_root_val);
 
-    let tags_fixture = read_json(&schema_dir().join("fixtures/page.shop-tags-list-in-cluster.json"));
-    assert_eq!(tags_fixture["page"]["kind"], json!("list"));
-    assert_eq!(tags_fixture["cluster"]["slug"], json!("cai-dat"));
-    assert_eq!(tags_fixture["cluster"]["sections"].as_array().unwrap().len(), 2);
-    assert!(errors(&validator(&root, "Page"), &tags_fixture).is_empty());
-    round_trip::<Page>("page.shop-tags-list-in-cluster", &tags_fixture);
+    let categories_fixture = read_json(&schema_dir().join("fixtures/page.shop-categories-list-in-cluster.json"));
+    assert_eq!(categories_fixture["page"]["kind"], json!("list"));
+    assert_eq!(categories_fixture["page"]["resource"]["slug"], json!("categories"));
+    assert_eq!(categories_fixture["cluster"]["slug"], json!("cai-dat"));
+    assert_eq!(categories_fixture["cluster"]["sections"].as_array().unwrap().len(), 2);
+    assert!(errors(&validator(&root, "Page"), &categories_fixture).is_empty());
+    round_trip::<Page>("page.shop-categories-list-in-cluster", &categories_fixture);
 
     let root_fixture = read_json(&schema_dir().join("fixtures/page.shop-cluster-root.json"));
     assert_eq!(root_fixture["page"]["kind"], json!("cluster"));

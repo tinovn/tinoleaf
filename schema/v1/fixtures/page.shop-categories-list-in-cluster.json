@@ -42,11 +42,6 @@
           "label": "Sản phẩm",
           "page": "products",
           "icon": "cube"
-        },
-        {
-          "label": "Danh mục",
-          "page": "categories",
-          "icon": "tag"
         }
       ]
     },
@@ -62,11 +57,11 @@
   ],
   "page": {
     "kind": "list",
-    "title": "Nhãn",
+    "title": "Danh mục",
     "resource": {
-      "slug": "tags",
-      "label": "Nhãn",
-      "singular_label": "nhãn"
+      "slug": "categories",
+      "label": "Danh mục",
+      "singular_label": "danh mục"
     },
     "can": {
       "create": true,
@@ -82,6 +77,13 @@
         "label": "Tên",
         "sortable": true,
         "searchable": true
+      },
+      {
+        "type": "text",
+        "name": "slug",
+        "label": "Đường dẫn",
+        "searchable": true,
+        "mono": true
       }
     ],
     "actions": [
@@ -97,10 +99,7 @@
         "type": "bulk_delete"
       }
     ],
-    "default_sort": {
-      "column": "name",
-      "direction": "asc"
-    }
+    "reorderable": true
   },
   "cluster": {
     "slug": "cai-dat",
@@ -108,11 +107,11 @@
     "icon": "gear",
     "sections": [
       {
-        "label": "Phân loại",
+        "label": "Hàng hoá",
         "items": [
           {
-            "label": "Nhãn",
-            "page": "tags",
+            "label": "Danh mục",
+            "page": "categories",
             "icon": "tag"
           }
         ]

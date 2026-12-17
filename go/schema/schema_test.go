@@ -2592,7 +2592,7 @@ func TestZeroValues(t *testing.T) {
 		roundTripFixture[schema.Page](t, "Page", rootPageRaw)
 
 		for _, name := range []string{
-			"page.shop-tags-list-in-cluster.json",
+			"page.shop-categories-list-in-cluster.json",
 			"page.shop-cluster-root.json",
 		} {
 			raw, err := os.ReadFile(filepath.Join(schematest.SchemaDir(), "fixtures", name))
