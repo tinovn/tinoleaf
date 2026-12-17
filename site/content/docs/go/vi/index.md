@@ -18,9 +18,9 @@ Tinoleaf cho [Laravel Go](https://go.laravel.com) (`github.com/tinovn/tinoleaf/g
 - **Lệnh sinh mã mặc định từ chối:** `tinoleaf:install` và `make:tinoleaf-resource` không ghi đè tệp cũ, tự bỏ qua trường nhạy cảm và sinh policy trả `auth.Allow(false)` cho đến khi bạn chỉnh sửa.
 - **Tệp thực thi tĩnh duy nhất:** `go:embed dist` đóng gói giao diện ngay trong binary Go (tương thích `CGO_ENABLED=0`), không cần Node.js khi vận hành.
 
-## Ma trận hỗ trợ bản go/v0.2.5 {#ma-tran-ho-tro}
+## Ma trận hỗ trợ bản go/v0.2.6 {#ma-tran-ho-tro}
 
-| Thành phần | Hỗ trợ ở go/v0.2.5 | Mức kiểm chứng |
+| Thành phần | Hỗ trợ ở go/v0.2.6 | Mức kiểm chứng |
 | --- | --- | --- |
 | Laravel Go | `go.laravel.com v0.3.0` | Kiểm thử trên `v0.3.0` |
 | Go | `1.27` | Kiểm thử trên `1.27.1` (dùng phương thức generic của Go 1.27) |
@@ -32,7 +32,7 @@ Tinoleaf cho [Laravel Go](https://go.laravel.com) (`github.com/tinovn/tinoleaf/g
 
 ## Bốn bước dựng panel {#bon-buoc-dung-panel}
 
-1. Cài đặt module Go công khai bằng lệnh `go get github.com/tinovn/tinoleaf/go@go/v0.2.5`.
+1. Cài đặt module Go công khai bằng lệnh `go get github.com/tinovn/tinoleaf/go@go/v0.2.6`.
 2. Đăng ký `tinoleaf.New(...)` trong `bootstrap/app.go` (kèm `_ "github.com/tinovn/tinoleaf/go/sqlitefold"` nếu dùng SQLite) rồi chạy `go run . tinoleaf:install`.
 3. Sinh resource từ model bằng `go run . make:tinoleaf-resource Product --generate` và mở quyền trong thư mục `policies/`.
 4. Tạo tài khoản quản trị bằng `go run . make:tinoleaf-user` và mở `/admin`.
