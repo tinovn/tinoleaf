@@ -9,7 +9,7 @@ Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` �
 
 ## Đã phát hành ở 0.2.7 {#da-phat-hanh-0-2-7}
 
-- **Biểu đồ hero lấp khối:** khối `area_hero` bị kéo giãn (cạnh một widget cao hơn) cho biểu đồ cao lên lấp phần dư. Chỉ sửa renderer, schema `v1.11` giữ nguyên.
+- **Nhóm menu, bộ lọc gọn, hero lấp khối:** `cluster` / `cluster_section` gom các resource ít dùng vào một mục menu có menu con; danh sách có từ hai bộ lọc chọn trở lên gom vào nút "Bộ lọc"; biểu đồ `area_hero` bị kéo giãn lấp khối; logo thanh bên thẳng cột biểu tượng menu. Schema `v1.12` (`CHANGELOG.md`).
 
 ## Đã phát hành ở 0.2.6 {#da-phat-hanh-0-2-6}
 

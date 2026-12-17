@@ -9,7 +9,7 @@ This page tracks what shipped in `0.2.0` to `0.2.7` (`v0.2.7` and `go/v0.2.7`) a
 
 ## Shipped in 0.2.7 {#shipped-in-0-2-7}
 
-- **Hero chart fills its card:** a stretched `area_hero` card (next to a taller widget) lets the chart take the extra height. Renderer only, schema `v1.11` unchanged.
+- **Menu clusters, compact filters, hero fill:** `cluster` / `cluster_section` group low-traffic resources under one menu item with a sub-navigation; lists with two or more select filters show them behind one "Bộ lọc" button; a stretched `area_hero` chart fills its card; the sidebar logo lines up with the menu icons. Schema `v1.12` (`CHANGELOG.md`).
 
 ## Shipped in 0.2.6 {#shipped-in-0-2-6}
 

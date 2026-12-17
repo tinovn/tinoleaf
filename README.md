@@ -16,7 +16,7 @@ Tinoleaf is an admin panel for [Laravel for Rust](https://laravel.com/rust). You
 
 Version `0.2.7`. The source repository is public under the MIT license; the Rust crates are installed via git and are not published on crates.io yet.
 
-The Laravel Go version (`go/`, module `github.com/tinovn/tinoleaf/go`, tag `go/v0.2.7`) has the same scope as `0.2.7`: same schema v1 (`1.11`), same HTTP contract, the same embedded renderer, and the renderer's end-to-end suite passes unchanged against its Shop example. See [`go/README.md`](go/README.md).
+The Laravel Go version (`go/`, module `github.com/tinovn/tinoleaf/go`, tag `go/v0.2.7`) has the same scope as `0.2.7`: same schema v1 (`1.12`), same HTTP contract, the same embedded renderer, and the renderer's end-to-end suite passes unchanged against its Shop example. See [`go/README.md`](go/README.md).
 
 ## Support matrix
 
@@ -208,7 +208,7 @@ The following items are outside `0.2.7`:
 ## Tiếng Việt
 
 Tinoleaf là khu quản trị cho [Laravel for Rust](https://laravel.com/rust), nơi lập trình viên khai báo tài nguyên, bảng dữ liệu, biểu mẫu, trang Xem (Infolist), thao tác tuỳ chỉnh, quan hệ và ô thống kê bằng mã Rust có kiểm tra kiểu.
-Máy chủ trả về lược đồ JSON v1 (`1.11`) kèm đúng phần dữ liệu mà chính sách phân quyền cho phép; bộ hiển thị React nhúng sẵn trong tệp thực thi vẽ giao diện theo Tino Design System v2.
+Máy chủ trả về lược đồ JSON v1 (`1.12`) kèm đúng phần dữ liệu mà chính sách phân quyền cho phép; bộ hiển thị React nhúng sẵn trong tệp thực thi vẽ giao diện theo Tino Design System v2.
 Điểm cốt lõi: ưu tiên tiếng Việt (có sẵn tiếng Anh), tiền VND, tìm tiếng Việt không dấu trên SQLite, PostgreSQL và MySQL / MariaDB, kiểm tra cấu hình ngay khi khởi động (`Panel::check`), lệnh sinh mã mặc định từ chối mọi quyền, và lược đồ v1 trung lập ngôn ngữ: bản Laravel Go (`go/`, tag `go/v0.2.7`) dùng chung bộ hiển thị và hợp đồng HTTP.
 Trạng thái hiện tại: phiên bản `0.2.7`, mã nguồn mở theo giấy phép MIT trên GitHub, hai crate Rust cài qua git và chưa phát hành trên crates.io.
 

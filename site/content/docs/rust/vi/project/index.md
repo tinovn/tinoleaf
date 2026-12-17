@@ -14,7 +14,7 @@ Tinoleaf được phát triển mã nguồn mở tại `https://github.com/tinov
 | --- | --- | --- | --- |
 | Laravel for Rust | `v0.2.7` (cài qua git; chưa phát hành lên `crates.io`) | `laravel-rust >= 0.3.0, < 0.4`, Rust `>= 1.99` (`1.99.1`) | SQLite (CI), PostgreSQL 18, MySQL 8.4 (tìm tiếng Việt không dấu trên cả ba) |
 | Laravel Go | `go/v0.2.7` (`github.com/tinovn/tinoleaf/go`) | `go.laravel.com v0.3.0`, Go `1.27` (`1.27.1`) | SQLite (`go/sqlitefold`, CI), PostgreSQL 18, MySQL 8.4 |
-| Schema & bộ hiển thị | `schema/v1` (`SchemaVersion = 1`, `1.11`) | React 19, Tailwind CSS v4, Tino Design System v2 | Hợp đồng HTTP & JSON độc lập ngôn ngữ |
+| Schema & bộ hiển thị | `schema/v1` (`SchemaVersion = 1`, `1.12`) | React 19, Tailwind CSS v4, Tino Design System v2 | Hợp đồng HTTP & JSON độc lập ngôn ngữ |
 
 ## Cấu trúc thư mục kho mã {#cau-truc-kho-ma}
 

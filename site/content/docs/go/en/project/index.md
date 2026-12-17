@@ -14,7 +14,7 @@ Tinoleaf is developed in the open at `https://github.com/tinovn/tinoleaf` under 
 | --- | --- | --- | --- |
 | Laravel Go | `go/v0.2.7` (`github.com/tinovn/tinoleaf/go`) | `go.laravel.com v0.3.0`, Go `1.27` (`1.27.1`) | SQLite (`go/sqlitefold`, CI), PostgreSQL 18, MySQL 8.4 |
 | Laravel for Rust | `v0.2.7` (git dependency; not yet on `crates.io`) | `laravel-rust >= 0.3.0, < 0.4`, Rust `>= 1.99` (`1.99.1`) | SQLite (CI), PostgreSQL 18, MySQL 8.4 (Vietnamese search on all three) |
-| Schema & renderer | `schema/v1` (`SchemaVersion = 1`, `1.11`) | React 19, Tailwind CSS v4, Tino Design System v2 | Language-neutral HTTP & JSON |
+| Schema & renderer | `schema/v1` (`SchemaVersion = 1`, `1.12`) | React 19, Tailwind CSS v4, Tino Design System v2 | Language-neutral HTTP & JSON |
 
 ## Repository layout {#repository-layout}
 
