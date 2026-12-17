@@ -1,4 +1,4 @@
-// tino-ui 2.18.0 (f6ac44f). Không sửa tay: chạy sync
+// tino-ui 2.19.0 (f729de5). Không sửa tay: chạy sync
 // Mọi chữ hiển thị của tino-ui. App truyền `labels` (Partial) vào TinoUIProvider để đè bản tiếng Việt.
 export interface Labels {
   close: string;
@@ -139,4 +139,10 @@ export interface Labels {
   dateMonth: (month: number) => string;
   /** (2.16.0) Tiêu đề tháng và năm của lịch, VD "Tháng 12/2026" / "December 2026". */
   dateMonthYear: (month: number, year: number) => string;
+  /** (2.19.0) Chữ ẩn cho trình đọc màn hình trong lúc tải mô-đun lịch của `DateTimeInput` và `DateRangeInput`. */
+  calendarLoading: string;
+  /** (2.19.0) Thông báo khi tải mô-đun lịch thất bại trong `DateTimeInput` và `DateRangeInput`. */
+  calendarLoadFailed: string;
+  /** (2.19.0) Nút thử tải lại mô-đun lịch khi thất bại trong `DateTimeInput` và `DateRangeInput`. */
+  calendarRetry: string;
 }

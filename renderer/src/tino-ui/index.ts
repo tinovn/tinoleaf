@@ -1,6 +1,6 @@
-// tino-ui 2.18.0 (f6ac44f). Không sửa tay: chạy sync
+// tino-ui 2.19.0 (f729de5). Không sửa tay: chạy sync
 // Điểm vào của tino-ui. App import từ bản chép `<dest>/index.ts`.
-export const TINO_UI_VERSION = "2.18.0";
+export const TINO_UI_VERSION = "2.19.0";
 
 export * from "./context/tino-ui-provider";
 export type { Labels } from "./labels/types";
@@ -36,6 +36,7 @@ export * from "./components/board";
 export * from "./components/checkbox";
 export * from "./components/textarea";
 export * from "./components/datetime-input";
+export { loadDateTimePanels } from "./components/datetime-panels-loader";
 export * from "./components/collapsible";
 export * from "./components/kbd";
 export * from "./components/copy-button";
@@ -43,7 +44,7 @@ export * from "./components/status-dot";
 export * from "./components/back-link";
 export * from "./components/danger-zone";
 export * from "./components/line-chart";
-export * from "./components/floating";
+export { placeFloating, useFloating, type Placement } from "./components/floating";
 export * from "./components/menu";
 export * from "./components/popover";
 export * from "./components/drawer";

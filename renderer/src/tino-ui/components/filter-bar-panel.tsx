@@ -1,4 +1,4 @@
-// tino-ui 2.18.0 (f6ac44f). Không sửa tay: chạy sync
+// tino-ui 2.19.0 (f729de5). Không sửa tay: chạy sync
 // Nút "Bộ lọc" và khung chứa các ô chọn khi FilterBar bật `collapseSelects` (2.18.0).
 // ≥ 768 px: khung nổi neo dưới nút (useFloating, rộng 300 px), các ô chọn xếp dọc có nhãn hiện, Esc / bấm ra ngoài /
 // bấm lại nút thì đóng và trả focus về nút.
