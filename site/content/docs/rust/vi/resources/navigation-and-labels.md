@@ -16,7 +16,7 @@ Mỗi resource quyết định đoạn đường dẫn URL, vị trí trong than
 
 - **`label()` và `plural_label()`:** `label()` trả danh từ số ít (ví dụ `"đơn hàng"`, dùng trong hộp thoại xác nhận và tiêu đề dự phòng trang sửa), còn `plural_label()` trả tên hiển thị trên thanh bên và đầu trang danh sách (`"Đơn hàng"`).
 - **`ICON`:** `const ICON: Icon = Icon::Clipboard;` chọn một trong 48 biểu tượng hai lớp của Tino Design System v2 (`tinoleaf::schema::Icon`).
-- **Nhóm menu trên `Panel`:** gọi `.navigation_group("Bán hàng")` trên `Panel` trước các dòng `.resource::<OrderResource>()` để gom nhóm trong thanh bên. Resource đăng ký trước mọi `navigation_group` nằm ở đầu menu không tiêu đề nhóm, và những resource mà `can_view_any(user)` trả `false` tự động ẩn khỏi danh sách `navigation` trong `_schema`.
+- **Nhóm tiêu đề và nhóm menu trên `Panel`:** gọi `.navigation_group("Bán hàng")` trên `Panel` trước các dòng `.resource::<OrderResource>()` để gom nhóm dưới một tiêu đề trong thanh bên, hoặc dùng `.cluster(slug, label, icon)` kèm `.cluster_section("...")` để gộp nhiều resource vào một mục duy nhất có menu con (`Page.cluster`). Resource đăng ký trước mọi `navigation_group` hay `cluster` nằm ở đầu menu không tiêu đề nhóm, và những resource mà `can_view_any(user)` trả `false` tự động ẩn khỏi danh sách `navigation` và `cluster` trong `_schema`.
 
 ## Số đếm cạnh mục menu với `navigation_badge` {#so-dem-menu}
 
@@ -34,7 +34,7 @@ Cài đặt hàm tuỳ chọn `navigation_badge(user)` trên `Resource` để hi
 
 {{snippet:tag-hidden-in-navigation}}
 
-- Resource ẩn không xuất hiện trong `navigation` của `_schema` (nếu một nhóm menu chỉ còn resource ẩn thì cả nhóm bị lược bỏ) và không gọi `navigation_badge`.
+- Resource ẩn không xuất hiện trong `navigation` hay mục con của `Page.cluster` (nếu một nhóm hoặc phần chỉ còn resource ẩn thì bị lược bỏ; trang của resource ẩn thuộc `cluster` vẫn giữ `Page.cluster` khi nhóm còn mục nhìn thấy khác) và không gọi `navigation_badge`.
 - Mọi đường dẫn (`{path}/{slug}`, `_schema?page={slug}`, `_rows`, `_records`), kiểm quyền (`200` khi được phép, `403` khi không có quyền), tìm toàn panel và tra cứu quan hệ (`Select`, `MultiSelect`, `RelationManager`) vẫn hoạt động bình thường.
 
 :::cards

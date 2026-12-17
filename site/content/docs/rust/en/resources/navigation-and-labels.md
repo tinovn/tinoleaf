@@ -16,7 +16,7 @@ A resource controls its URL segment, menu placement, icon, singular and plural d
 
 - **`label()` and `plural_label()`:** `label()` returns the singular noun (such as `"đơn hàng"`, used in action prompts and fallback edit titles) while `plural_label()` returns the heading shown in the sidebar and on the list page (`"Đơn hàng"`).
 - **`ICON`:** `const ICON: Icon = Icon::Clipboard;` picks one of the 48 two-layer icons from Tino Design System v2 (`tinoleaf::schema::Icon`).
-- **Menu groups on `Panel`:** call `.navigation_group("Bán hàng")` on `Panel` before `.resource::<OrderResource>()` to group related resources under a section heading. Resources added before any `navigation_group` appear ungrouped at the top of the menu, and resources where `can_view_any(user)` returns `false` are omitted from `_schema` navigation automatically.
+- **Navigation groups and menu clusters on `Panel`:** call `.navigation_group("Bán hàng")` on `Panel` before `.resource::<OrderResource>()` to group related resources under a sidebar heading, or call `.cluster(slug, label, icon)` with optional `.cluster_section("...")` to collapse related resources under one sidebar entry with secondary navigation (`Page.cluster`). Resources added before any `navigation_group` or `cluster` appear ungrouped at the top of the menu, and resources where `can_view_any(user)` returns `false` are omitted from `_schema` `navigation` and `cluster` automatically.
 
 ## Live counts with `navigation_badge` {#navigation-badge}
 
@@ -34,7 +34,7 @@ Set `const HIDDEN_IN_NAVIGATION: bool = true;` on `Resource` for auxiliary resou
 
 {{snippet:tag-hidden-in-navigation}}
 
-- Hidden resources are omitted from `_schema` `navigation` (empty navigation groups are dropped automatically) and skip `navigation_badge`.
+- Hidden resources are omitted from `_schema` `navigation` and `Page.cluster` sub-items (empty groups and cluster sections are dropped automatically; pages of a hidden resource inside a cluster still carry `Page.cluster` when visible siblings exist) and skip `navigation_badge`.
 - All routes (`{path}/{slug}`, `_schema?page={slug}`, `_rows`, `_records`), permission checks (`200` when authorized, `403` when denied), global search hits, and relationship lookups (`Select`, `MultiSelect`, `RelationManager`) remain unchanged.
 
 :::cards

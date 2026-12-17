@@ -16,7 +16,7 @@ Panel của Shop chia bốn resource vào hai nhóm menu tiếng Việt và gắ
 | `Bán hàng` | `OrderResource` | `orders` | `BadgeColumn` 5 màu trạng thái, `SelectFilter` dạng chip, ô chọn khách hàng có tìm kiếm và `navigation_badge` đếm đơn chờ xử lý |
 | `Bán hàng` | `CustomerResource` | `customers` | `TextColumn` kèm dòng phụ `.description(Customer::email)`, nhãn hạng khách (`vip`, `new`, `regular`) và ô nhập `email`/`tel` |
 | `Hàng hoá` | `ProductResource` | `products` | `MoneyColumn` và `MoneyInput` tiền VND, `NumberColumn` hậu tố `"cái"`, `TernaryFilter` và khối giá `.aside()` bên phải |
-| `Hàng hoá` | `CategoryResource` | `categories` | Kiểm tra slug chữ thường ASCII và hàm `delete` tuỳ chỉnh trả `409` kèm số sản phẩm khi danh mục chưa trống |
+| `Cài đặt` (`Hàng hoá`) | `CategoryResource` | `categories` | Nằm trong nhóm menu `cai-dat`, kéo thả đổi thứ tự, kiểm tra slug chữ thường ASCII và hàm `delete` tuỳ chỉnh trả `409` kèm số sản phẩm khi danh mục chưa trống |
 
 ## Dữ liệu mẫu cố định và tài khoản demo {#du-lieu-mau}
 
