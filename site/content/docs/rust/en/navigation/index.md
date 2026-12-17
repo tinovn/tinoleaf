@@ -8,7 +8,8 @@ order: 85
 
 Navigation helps operators move quickly across every resource in the admin panel using grouped sidebar links, live counters, and the **`⌘K` / `Ctrl+K`** global search bar on the `Topbar`.
 
-- **Sidebar groups and labels:** organize resources with `.navigation_group("...")` on `Panel`, choose a two-layer `Resource::ICON`, and display live counts via `Resource::navigation_badge(user)`.
+- **Sidebar groups and labels:** organize resources under headings with `.navigation_group("...")` on `Panel`, choose a two-layer `Resource::ICON`, and display live counts via `Resource::navigation_badge(user)`.
+- **Menu clusters (`cluster`):** fold secondary resources behind one sidebar entry and secondary menu using `.cluster(slug, label, icon)` and `.cluster_section("...")` on `Panel`; see the `Panels` page for call order, root routing, and boot checks.
 - **Panel-wide global search (`⌘K`):** jump to matching navigation pages (accent-insensitive) or open records directly through `GET {path}/_search` from any screen.
 
 :::cards

@@ -42,11 +42,6 @@
           "label": "Sản phẩm",
           "page": "products",
           "icon": "cube"
-        },
-        {
-          "label": "Danh mục",
-          "page": "categories",
-          "icon": "tag"
         }
       ]
     },
@@ -75,11 +70,11 @@
     "icon": "gear",
     "sections": [
       {
-        "label": "Phân loại",
+        "label": "Hàng hoá",
         "items": [
           {
-            "label": "Nhãn",
-            "page": "tags",
+            "label": "Danh mục",
+            "page": "categories",
             "icon": "tag"
           }
         ]
