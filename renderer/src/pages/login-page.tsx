@@ -63,7 +63,7 @@ export function LoginPage({ boot, router, next, theme, onToggleTheme, onLocale }
   const [code, setCode] = useState("");
   const [codeInvalid, setCodeInvalid] = useState(false);
   const base = boot.panel.path;
-  const heroLogo = sameOriginLogo(boot.panel.brand);
+  const heroLogo = boot.panel.brand.login_scene ? null : sameOriginLogo(boot.panel.brand);
 
   const signedIn = async () => {
     // Nothing cached from before the sign-in may be shown to this session.

@@ -1,10 +1,45 @@
 // Sign-in page through the whole app: the server's 422 text as sent, minutes from Retry-After on 429, the safe
 // `next` target, and nothing of the frame before signing in.
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { chromeLeafPalettes, clearChromeColor } from "../brand/chrome-tokens";
 import type { Boot } from "../schema";
 import { boot, fixture, json, renderPanel, type Route } from "../test-utils/render-panel";
+
+const mockMountLeafScene = vi.fn();
+
+vi.mock("../brand/leaf-scene-engine", () => ({
+  mountLeafScene: (...args: unknown[]) => mockMountLeafScene(...args),
+}));
+
+interface AxeViolation {
+  id: string;
+  impact?: string | null;
+  help: string;
+  nodes: Array<{ target: string[] }>;
+}
+
+interface AxeRunner {
+  run(
+    context: Document | Element,
+    options?: { runOnly?: { type: "tag"; values: string[] }; rules?: Record<string, { enabled: boolean }> },
+  ): Promise<{ violations: AxeViolation[] }>;
+}
+
+const req = createRequire(resolve(process.cwd(), "package.json"));
+const axe = createRequire(req.resolve("@axe-core/playwright"))("axe-core") as AxeRunner;
+const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+afterEach(() => {
+  mockMountLeafScene.mockReset();
+  vi.restoreAllMocks();
+  window.localStorage.clear();
+  delete document.documentElement.dataset.theme;
+  clearChromeColor();
+});
 
 const login =
   (res: () => Response): Route =>
@@ -115,6 +150,106 @@ describe("login page", () => {
     expect(hero.querySelector("img")).toBeNull();
     expect(hero.querySelector("svg")).not.toBeNull();
   });
+
+  it("keeps LeafScene and default hero copy when logo_url and login_scene are both set, keeping the header logo", async () => {
+    const hash = String.fromCharCode(35);
+    const chromeColor = `${hash}134e4a`;
+    const loginSceneBoot = fixture("boot.shop-login-scene") as Boot;
+    const withChrome: Boot = {
+      ...loginSceneBoot,
+      panel: {
+        ...loginSceneBoot.panel,
+        brand: { ...loginSceneBoot.panel.brand, chrome_color: chromeColor },
+      },
+    };
+
+    const view = renderPanel("/admin/login", [], withChrome);
+    const main = screen.getByRole("main");
+    const headerLogo = within(main).getByRole("img", { name: "Tiệm bánh Lá" });
+    expect(headerLogo.getAttribute("src")).toBe(`${window.location.origin}/images/logo.svg`);
+
+    const hero = screen.getByRole("complementary", { name: "Hình lá trang trí" });
+    expect(within(hero).queryByRole("img")).toBeNull();
+    expect(hero.querySelector("svg")).not.toBeNull();
+    expect(within(hero).getByRole("heading", { level: 2 }).textContent).toBe("Dữ liệu quản trị của bạn ở cùng một nơi.");
+    expect(hero.textContent).toContain("Tiếng Việt trước, tiền tính bằng đồng, tìm không cần dấu.");
+    view.unmount();
+
+    // When visible and WebGL is available, LeafScene mounts with chromeColor's derived leaf palette.
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      x: 0,
+      y: 0,
+      top: 0,
+      left: 0,
+      right: 680,
+      bottom: 860,
+      width: 680,
+      height: 860,
+      toJSON: () => ({}),
+    } as DOMRect);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(((kind: string) =>
+      kind === "webgl2" || kind === "webgl"
+        ? ({ getExtension: () => ({ loseContext: vi.fn() }) } as unknown as WebGLRenderingContext)
+        : null) as typeof HTMLCanvasElement.prototype.getContext);
+    mockMountLeafScene.mockImplementation((host: HTMLElement) => {
+      const canvas = document.createElement("canvas");
+      host.appendChild(canvas);
+      return { dispose: () => canvas.remove() };
+    });
+
+    const mounted = renderPanel("/admin/login", [], withChrome);
+    await waitFor(() => expect(mockMountLeafScene).toHaveBeenCalledTimes(1));
+    expect(mockMountLeafScene).toHaveBeenCalledWith(
+      expect.any(HTMLElement),
+      expect.objectContaining({ chromeLeaf: chromeLeafPalettes(chromeColor) }),
+    );
+    expect(screen.getByRole("complementary", { name: "Hình lá trang trí" }).querySelector("canvas")).not.toBeNull();
+    mounted.unmount();
+  });
+
+  it("behaves like default when login_scene is set without logo_url", () => {
+    const noLogoScene: Boot = {
+      ...boot,
+      panel: {
+        ...boot.panel,
+        brand: { ...boot.panel.brand, login_scene: true },
+      },
+    };
+    renderPanel("/admin/login", [], noLogoScene);
+    const main = screen.getByRole("main");
+    expect(within(main).queryByRole("img")).toBeNull();
+    const hero = screen.getByRole("complementary", { name: "Hình lá trang trí" });
+    expect(within(hero).queryByRole("img")).toBeNull();
+    expect(hero.querySelector("svg")).not.toBeNull();
+  });
+
+  it("login page with logo_url and login_scene passes axe in light and dark modes", async () => {
+    const user = userEvent.setup();
+    const hash = String.fromCharCode(35);
+    const loginSceneBoot = fixture("boot.shop-login-scene") as Boot;
+    const withChrome: Boot = {
+      ...loginSceneBoot,
+      panel: {
+        ...loginSceneBoot.panel,
+        brand: { ...loginSceneBoot.panel.brand, chrome_color: `${hash}134e4a` },
+      },
+    };
+
+    const view = renderPanel("/admin/login", [], withChrome);
+    const lightResults = await axe.run(view.container, {
+      runOnly: { type: "tag", values: WCAG_TAGS },
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(lightResults.violations).toEqual([]);
+
+    await user.click(screen.getByRole("button", { name: "Đổi giao diện sáng / tối" }));
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    const darkResults = await axe.run(view.container, {
+      runOnly: { type: "tag", values: WCAG_TAGS },
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(darkResults.violations).toEqual([]);
+  }, 15_000);
 });
 
 describe("two-step sign-in", () => {
