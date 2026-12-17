@@ -25,8 +25,27 @@ function devBoot(): Plugin {
   };
 }
 
+/**
+ * tino-ui (2.19+) loads its calendar through datetime-panels-loader.ts with a dynamic import. Here that file
+ * is replaced by src/eager-datetime-panels.ts, which imports the calendar statically: a lazy chunk would import
+ * the entry and mount the app twice (scripts/build-embed.mjs).
+ */
+function eagerCalendar(): Plugin {
+  const loader = fileURLToPath(new URL("./src/tino-ui/components/datetime-panels-loader.ts", import.meta.url));
+  const eager = fileURLToPath(new URL("./src/eager-datetime-panels.ts", import.meta.url));
+  return {
+    name: "tinoleaf-eager-calendar",
+    enforce: "pre",
+    async resolveId(source, importer, options) {
+      if (!importer || !source.endsWith("/datetime-panels-loader")) return null;
+      const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
+      return resolved?.id === loader ? eager : null;
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), devBoot()],
+  plugins: [react(), tailwindcss(), devBoot(), eagerCalendar()],
   resolve: { alias: { "@schema": schemaDir } },
   // Relative URLs in tinoleaf.css (fonts/…) resolve against wherever the server mounts the bundle.
   base: "./",

@@ -1,38 +1,25 @@
-// tino-ui 2.18.0 (f6ac44f). Không sửa tay: chạy sync
+// tino-ui 2.19.0 (f729de5). Không sửa tay: chạy sync
 import { CalendarDays, Clock, X } from "lucide-react";
 import {
+  Component,
+  lazy,
+  Suspense,
+  useCallback,
   useEffect,
   useId,
-  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
   type InputHTMLAttributes,
   type KeyboardEvent,
+  type ReactNode,
   type Ref,
 } from "react";
 import { createPortal } from "react-dom";
-import { DayPicker, type DateRange, type Matcher } from "react-day-picker";
 import { useLabels } from "../context/tino-ui-provider";
-import type { Labels } from "../labels/types";
-import { CALENDAR_COMPONENTS, TimePickerPanel, useCalendarConfig } from "./datetime-calendar";
-import {
-  clampTimeToBounds,
-  formatDateTimeToIso,
-  formatDateToIso,
-  formatIsoForDisplay,
-  formatTimeToIso,
-  getCalendarNavBounds,
-  getNowIso,
-  isWithinRange,
-  makeLocalDate,
-  parseIsoDate,
-  parseIsoDatePart,
-  parseIsoDateTime,
-  parseIsoTime,
-  parseUserInput,
-} from "./datetime-utils";
-import { useFloating } from "./floating";
+import { loadDateTimePanels } from "./datetime-panels-loader";
+import { formatIsoForDisplay, isWithinRange, parseUserInput } from "./datetime-utils";
+import { updateFloatingPosition, useFloating } from "./floating";
 import type { FieldVariant } from "./search-box-style";
 import { closeOnOutside, useLayer } from "./use-overlay";
 import { cx, fieldBox, FOCUS_RING } from "./utils";
@@ -52,27 +39,17 @@ export type DateTimeInputProps = {
   ref?: Ref<HTMLInputElement>;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "defaultValue" | "onChange" | "min" | "max">;
 
+function createLazyDateTimePanel() {
+  return lazy(() => loadDateTimePanels().then((m) => ({ default: m.DateTimePopoverContent })));
+}
+
+function createLazyDateRangePanel() {
+  return lazy(() => loadDateTimePanels().then((m) => ({ default: m.DateRangePopoverContent })));
+}
+
 function assignRef<T>(ref: Ref<T> | undefined, node: T | null) {
   if (typeof ref === "function") ref(node);
   else if (ref && typeof ref === "object") (ref as { current: T | null }).current = node;
-}
-
-function todayLocal(): Date {
-  const now = new Date();
-  return makeLocalDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
-}
-
-function clampDateToBounds(target: Date, minDate: Date | undefined, maxDate: Date | undefined): Date {
-  if (minDate && target < minDate) return minDate;
-  if (maxDate && target > maxDate) return maxDate;
-  return target;
-}
-
-function buildDisabledMatchers(minDate: Date | undefined, maxDate: Date | undefined): Matcher[] {
-  const matchers: Matcher[] = [];
-  if (minDate) matchers.push({ before: minDate });
-  if (maxDate) matchers.push({ after: maxDate });
-  return matchers;
 }
 
 function subscribeWideViewport(onChange: () => void): () => void {
@@ -88,181 +65,113 @@ function getWideViewportSnapshot(): boolean {
   return window.innerWidth >= 768;
 }
 
-interface DateTimePopoverProps {
-  type: DateTimeInputType;
-  labels: Labels;
-  currentIso: string;
-  min?: string;
-  max?: string;
-  step?: number | string;
-  onEmit: (iso: string) => void;
-  onClose: (returnFocus: boolean) => void;
+interface CalendarErrorBoundaryProps {
+  message: string;
+  retryLabel: string;
+  onError: () => void;
+  onRetry: () => void;
+  onReady: () => void;
+  children: ReactNode;
 }
 
-/** Nội dung lớp chọn ngày/giờ (chỉ gắn khi mở nên tháng hiển thị và focus khởi tạo mới đúng giá trị hiện tại). */
-function DateTimePopoverContent({ type, labels, currentIso, min, max, step, onEmit, onClose }: DateTimePopoverProps) {
-  const { locale, formatters, rdpLabels, classNames } = useCalendarConfig(labels, false);
-  const now = new Date();
-  const today = makeLocalDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
-  const minDate = type === "time" ? undefined : parseIsoDatePart(min);
-  const maxDate = type === "time" ? undefined : parseIsoDatePart(max);
-  const disabledMatchers = useMemo(() => buildDisabledMatchers(minDate, maxDate), [minDate, maxDate]);
+interface CalendarErrorBoundaryState {
+  hasError: boolean;
+}
 
-  const parsedDate = type === "date" ? parseIsoDate(currentIso) : type === "datetime-local" ? parseIsoDateTime(currentIso)?.date : undefined;
-  const parsedTime =
-    type === "time"
-      ? parseIsoTime(currentIso)
-      : type === "datetime-local"
-        ? parseIsoDateTime(currentIso)
-        : undefined;
+/** Ranh giới lỗi nội bộ cho lớp chọn lịch: chặn sập cây React khi chunk tải thất bại và cho phép thử tải lại. */
+class CalendarErrorBoundary extends Component<CalendarErrorBoundaryProps, CalendarErrorBoundaryState> {
+  override state: CalendarErrorBoundaryState = { hasError: false };
 
-  const [displayMonth, setDisplayMonth] = useState<Date>(() => parsedDate ?? clampDateToBounds(today, minDate, maxDate));
-  const { startMonth, endMonth } = getCalendarNavBounds(minDate, maxDate, parsedDate ?? displayMonth, today);
+  static getDerivedStateFromError(): CalendarErrorBoundaryState {
+    return { hasError: true };
+  }
 
-  const fallbackDate = clampDateToBounds(today, minDate, maxDate);
-  const effectiveDateIso = type === "datetime-local" ? formatDateToIso(parsedDate ?? fallbackDate) : undefined;
-  const nowIso = getNowIso(type, now);
-  const canPickNow = isWithinRange(type, nowIso, min, max);
+  override componentDidCatch(): void {
+    this.props.onError();
+  }
 
-  const handleSelectDate = (picked: Date) => {
-    if (type === "date") {
-      onEmit(formatDateToIso(picked));
-      onClose(true);
-      return;
+  override componentDidUpdate(_prevProps: CalendarErrorBoundaryProps, prevState: CalendarErrorBoundaryState): void {
+    if (!prevState.hasError && this.state.hasError) {
+      this.props.onReady();
     }
-    const nextDateIso = formatDateToIso(picked);
-    const clamped = clampTimeToBounds("datetime-local", nextDateIso, parsedTime?.hour ?? 0, parsedTime?.minute ?? 0, min, max);
-    onEmit(formatDateTimeToIso(picked, clamped.hour, clamped.minute));
+  }
+
+  private handleRetry = (): void => {
+    this.props.onRetry();
+    this.setState({ hasError: false });
   };
 
-  const handleSelectHour = (hour: number) => {
-    if (type === "time") {
-      const clamped = clampTimeToBounds("time", undefined, hour, parsedTime?.minute ?? 0, min, max);
-      onEmit(formatTimeToIso(clamped.hour, clamped.minute));
-      return;
-    }
-    const baseDate = parsedDate ?? fallbackDate;
-    const baseIso = formatDateToIso(baseDate);
-    const clamped = clampTimeToBounds("datetime-local", baseIso, hour, parsedTime?.minute ?? 0, min, max);
-    onEmit(formatDateTimeToIso(baseDate, clamped.hour, clamped.minute));
-  };
-
-  const handleSelectMinute = (minute: number) => {
-    if (type === "time") {
-      const clamped = clampTimeToBounds("time", undefined, parsedTime?.hour ?? 0, minute, min, max);
-      onEmit(formatTimeToIso(clamped.hour, clamped.minute));
-      return;
-    }
-    const baseDate = parsedDate ?? fallbackDate;
-    const baseIso = formatDateToIso(baseDate);
-    const clamped = clampTimeToBounds("datetime-local", baseIso, parsedTime?.hour ?? 0, minute, min, max);
-    onEmit(formatDateTimeToIso(baseDate, clamped.hour, clamped.minute));
-  };
-
-  const handlePickNow = () => {
-    const freshNow = new Date();
-    const freshIso = getNowIso(type, freshNow);
-    if (!isWithinRange(type, freshIso, min, max)) return;
-    onEmit(freshIso);
-    if (type === "date") {
-      onClose(true);
-      return;
-    }
-    if (type === "datetime-local") {
-      setDisplayMonth(makeLocalDate(freshNow.getFullYear(), freshNow.getMonth() + 1, freshNow.getDate()));
-    }
-  };
-
-  return (
-    <div className="flex flex-col gap-3">
-      <div className={type === "datetime-local" ? "flex flex-col gap-3 sm:flex-row" : undefined}>
-        {type !== "time" && (
-          <DayPicker
-            mode="single"
-            required
-            locale={locale}
-            weekStartsOn={1}
-            captionLayout="dropdown"
-            navLayout="around"
-            autoFocus
-            selected={parsedDate}
-            month={displayMonth}
-            onMonthChange={setDisplayMonth}
-            startMonth={startMonth}
-            endMonth={endMonth}
-            disabled={disabledMatchers}
-            formatters={formatters}
-            labels={rdpLabels}
-            classNames={classNames}
-            components={CALENDAR_COMPONENTS}
-            onSelect={(_, triggerDate) => handleSelectDate(triggerDate)}
-          />
-        )}
-        {type !== "date" && (
-          <TimePickerPanel
-            type={type}
-            labels={labels}
-            dateIso={effectiveDateIso}
-            hour={parsedTime?.hour}
-            minute={parsedTime?.minute}
-            step={step}
-            min={min}
-            max={max}
-            autoFocus={type === "time"}
-            compact={type === "datetime-local"}
-            onSelectHour={handleSelectHour}
-            onSelectMinute={handleSelectMinute}
-          />
-        )}
-      </div>
-
-      <div className="flex items-center justify-between gap-2 border-t border-line pt-2.5">
-        <button
-          type="button"
-          onClick={() => {
-            onEmit("");
-            onClose(true);
-          }}
-          className={cx(
-            "inline-flex h-8 cursor-pointer items-center rounded-lg px-2.5 text-[13px] font-medium text-ink-2 transition-colors hover:bg-panel-2 hover:text-ink",
-            FOCUS_RING,
-          )}
-        >
-          {labels.dateClear}
-        </button>
-
-        <div className="flex items-center gap-1.5">
+  override render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex w-[280px] max-w-full flex-col items-start gap-3 p-1">
+          <p role="alert" className="text-[13.5px] leading-relaxed text-ink">
+            {this.props.message}
+          </p>
           <button
             type="button"
-            disabled={!canPickNow}
-            onClick={handlePickNow}
+            onClick={this.handleRetry}
             className={cx(
-              "inline-flex h-8 cursor-pointer items-center rounded-lg px-2.5 text-[13px] font-medium text-brand-ink transition-colors hover:bg-brand-50 disabled:cursor-not-allowed disabled:text-ink-3 disabled:hover:bg-transparent",
+              "inline-flex h-8 cursor-pointer items-center rounded-lg bg-brand-fill px-3 text-[13px] font-semibold text-on-brand transition-colors hover:bg-brand-fill-hover",
               FOCUS_RING,
             )}
           >
-            {type === "date" ? labels.dateToday : labels.dateNow}
+            {this.props.retryLabel}
           </button>
-
-          {type !== "date" && (
-            <button
-              type="button"
-              onClick={() => onClose(true)}
-              className={cx(
-                "inline-flex h-8 cursor-pointer items-center rounded-lg bg-brand-fill px-3 text-[13px] font-semibold text-on-brand transition-colors hover:bg-brand-fill-hover",
-                FOCUS_RING,
-              )}
-            >
-              {labels.dateDone}
-            </button>
-          )}
         </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function CalendarLoadingFallback({
+  label,
+  mode,
+  months = 1,
+}: {
+  label: string;
+  mode: DateTimeInputType | "range";
+  months?: 1 | 2;
+}) {
+  const sizeCls =
+    mode === "time"
+      ? "h-[300px] w-[140px]"
+      : mode === "datetime-local"
+        ? "h-[300px] w-[280px] sm:w-[416px]"
+        : mode === "range" && months === 2
+          ? "h-[300px] w-[540px] max-w-full"
+          : "h-[300px] w-[280px]";
+
+  return (
+    <div role="status" aria-busy="true" className={cx("relative flex flex-col gap-3", sizeCls)}>
+      <span className="sr-only">{label}</span>
+      <div className="flex flex-1 gap-4" aria-hidden="true">
+        <div className="flex flex-1 flex-col gap-2">
+          <div className="h-8 rounded-lg bg-panel-2" />
+          <div className="flex-1 rounded-xl bg-panel-2" />
+        </div>
+        {mode === "datetime-local" && (
+          <div className="hidden w-[124px] shrink-0 flex-col gap-2 border-l border-line pl-3 sm:flex">
+            <div className="h-8 rounded-lg bg-panel-2" />
+            <div className="flex-1 rounded-xl bg-panel-2" />
+          </div>
+        )}
+        {mode === "range" && months === 2 && (
+          <div className="flex flex-1 flex-col gap-2">
+            <div className="h-8 rounded-lg bg-panel-2" />
+            <div className="flex-1 rounded-xl bg-panel-2" />
+          </div>
+        )}
+      </div>
+      <div className="flex items-center border-t border-line pt-2.5" aria-hidden="true">
+        <div className="h-8 w-16 rounded-lg bg-panel-2" />
       </div>
     </div>
   );
 }
 
-/** Ô chọn ngày/giờ dùng react-day-picker (gõ tay hoặc mở lịch), giữ nguyên chuỗi ISO vào/ra của input bản địa. */
+/** Ô chọn ngày/giờ dùng react-day-picker (gõ tay ngay; lịch tải khi mở), giữ nguyên chuỗi ISO vào/ra của input bản địa. */
 export function DateTimeInput({
   type = "datetime-local",
   value,
@@ -293,11 +202,31 @@ export function DateTimeInput({
   const [internalValue, setInternalValue] = useState(() => defaultValue ?? "");
   const [draft, setDraft] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [DateTimePanel, setDateTimePanel] = useState(createLazyDateTimePanel);
 
   const isControlled = value !== undefined;
   const currentIso = isControlled ? value : internalValue;
   const isOpen = open && !disabled && !readOnly;
   const panelRef = useFloating<HTMLDivElement>(isOpen, boxRef, "bottom-start");
+
+  const reposition = useCallback(() => {
+    updateFloatingPosition(boxRef.current, panelRef.current, "bottom-start");
+  }, [panelRef]);
+
+  const preloadPanels = () => {
+    if (disabled || readOnly || loadFailed) return;
+    void loadDateTimePanels().catch(() => {});
+  };
+
+  const openPicker = () => {
+    if (loadFailed) {
+      setLoadFailed(false);
+      setDateTimePanel(() => createLazyDateTimePanel());
+    }
+    void loadDateTimePanels().catch(() => {});
+    setOpen(true);
+  };
 
   const resolvedInvalid = ariaInvalid ?? (invalid ? true : undefined);
   const isInvalid = Boolean(invalid) || (ariaInvalid !== undefined && ariaInvalid !== false && ariaInvalid !== "false");
@@ -360,7 +289,7 @@ export function DateTimeInput({
       if (!disabled && !readOnly) {
         e.preventDefault();
         commitDraft();
-        setOpen(true);
+        openPicker();
       }
       return;
     }
@@ -404,7 +333,10 @@ export function DateTimeInput({
           if (disabled || readOnly) return;
           setDraft(e.target.value);
         }}
-        onFocus={onFocus}
+        onFocus={(e) => {
+          preloadPanels();
+          onFocus?.(e);
+        }}
         onBlur={(e) => {
           commitDraft();
           onBlur?.(e);
@@ -423,10 +355,12 @@ export function DateTimeInput({
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-controls={isOpen ? dialogId : undefined}
+        onPointerEnter={preloadPanels}
         onClick={() => {
           if (disabled || readOnly) return;
           commitDraft();
-          setOpen((prev) => !prev);
+          if (isOpen) setOpen(false);
+          else openPicker();
         }}
         className={cx(
           "grid size-8 shrink-0 cursor-pointer place-items-center text-ink-2 transition-colors hover:bg-panel-2 hover:text-ink disabled:cursor-not-allowed disabled:text-ink-3 disabled:hover:bg-transparent",
@@ -450,16 +384,30 @@ export function DateTimeInput({
             aria-label={dialogLabel}
             className="z-90 max-h-[calc(100vh-16px)] w-max max-w-[calc(100vw-16px)] overflow-y-auto rounded-2xl bg-panel p-3 text-sm text-ink shadow-pop"
           >
-            <DateTimePopoverContent
-              type={type}
-              labels={labels}
-              currentIso={currentIso}
-              min={min}
-              max={max}
-              step={step}
-              onEmit={emit}
-              onClose={closePicker}
-            />
+            <CalendarErrorBoundary
+              message={labels.calendarLoadFailed}
+              retryLabel={labels.calendarRetry}
+              onError={() => setLoadFailed(true)}
+              onRetry={() => {
+                setLoadFailed(false);
+                setDateTimePanel(() => createLazyDateTimePanel());
+              }}
+              onReady={reposition}
+            >
+              <Suspense fallback={<CalendarLoadingFallback label={labels.calendarLoading} mode={type} />}>
+                <DateTimePanel
+                  type={type}
+                  labels={labels}
+                  currentIso={currentIso}
+                  min={min}
+                  max={max}
+                  step={step}
+                  onEmit={emit}
+                  onClose={closePicker}
+                  onReady={reposition}
+                />
+              </Suspense>
+            </CalendarErrorBoundary>
           </div>,
           document.body,
         )}
@@ -489,90 +437,7 @@ export interface DateRangeInputProps {
   className?: string;
 }
 
-interface DateRangePopoverProps {
-  labels: Labels;
-  from: string;
-  to: string;
-  min?: string;
-  max?: string;
-  isWide: boolean;
-  onChange: (range: { from: string; to: string }) => void;
-  onClose: (returnFocus: boolean) => void;
-}
-
-function DateRangePopoverContent({ labels, from, to, min, max, isWide, onChange, onClose }: DateRangePopoverProps) {
-  const { locale, formatters, rdpLabels, classNames } = useCalendarConfig(labels, true);
-  const today = todayLocal();
-  const minDate = parseIsoDate(min);
-  const maxDate = parseIsoDate(max);
-  const disabledMatchers = useMemo(() => buildDisabledMatchers(minDate, maxDate), [minDate, maxDate]);
-
-  const initialFrom = parseIsoDate(from);
-  const initialTo = parseIsoDate(to);
-  const [draftRange, setDraftRange] = useState<DateRange | undefined>(() =>
-    initialFrom || initialTo ? { from: initialFrom, to: initialTo } : undefined,
-  );
-  const [pickingEnd, setPickingEnd] = useState<boolean>(() => Boolean(initialFrom && !initialTo));
-  const [displayMonth, setDisplayMonth] = useState<Date>(() => initialFrom ?? initialTo ?? clampDateToBounds(today, minDate, maxDate));
-
-  const { startMonth, endMonth } = getCalendarNavBounds(minDate, maxDate, initialFrom ?? initialTo ?? displayMonth, today);
-
-  const handleSelectDay = (triggerDate: Date) => {
-    if (!pickingEnd) {
-      setDraftRange({ from: triggerDate, to: undefined });
-      setPickingEnd(true);
-      return;
-    }
-    const start = draftRange?.from ?? triggerDate;
-    const [first, second] = triggerDate < start ? [triggerDate, start] : [start, triggerDate];
-    onChange({ from: formatDateToIso(first), to: formatDateToIso(second) });
-    onClose(true);
-  };
-
-  return (
-    <div className="flex flex-col gap-3">
-      <DayPicker
-        mode="range"
-        required
-        locale={locale}
-        weekStartsOn={1}
-        numberOfMonths={isWide ? 2 : 1}
-        captionLayout="dropdown"
-        navLayout="around"
-        autoFocus
-        selected={draftRange}
-        month={displayMonth}
-        onMonthChange={setDisplayMonth}
-        startMonth={startMonth}
-        endMonth={endMonth}
-        disabled={disabledMatchers}
-        formatters={formatters}
-        labels={rdpLabels}
-        classNames={classNames}
-        components={CALENDAR_COMPONENTS}
-        onSelect={(_, triggerDate) => handleSelectDay(triggerDate)}
-      />
-
-      <div className="flex items-center justify-between gap-2 border-t border-line pt-2.5">
-        <button
-          type="button"
-          onClick={() => {
-            onChange({ from: "", to: "" });
-            onClose(true);
-          }}
-          className={cx(
-            "inline-flex h-8 cursor-pointer items-center rounded-lg px-2.5 text-[13px] font-medium text-ink-2 transition-colors hover:bg-panel-2 hover:text-ink",
-            FOCUS_RING,
-          )}
-        >
-          {labels.dateClear}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/** (2.12.0; 2.16.0 thêm lịch khoảng ngày) Ô khoảng ngày (từ ngày – đến ngày) trong một khung điều khiển duy nhất. */
+/** (2.12.0; 2.16.0 thêm lịch khoảng ngày; 2.19.0 lịch tải khi mở) Ô khoảng ngày (từ ngày – đến ngày) trong một khung điều khiển duy nhất. */
 export function DateRangeInput({
   from,
   to,
@@ -594,10 +459,30 @@ export function DateRangeInput({
   const [fromDraft, setFromDraft] = useState<string | null>(null);
   const [toDraft, setToDraft] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [DateRangePanel, setDateRangePanel] = useState(createLazyDateRangePanel);
 
   const isWide = useSyncExternalStore(subscribeWideViewport, getWideViewportSnapshot, () => true);
   const isOpen = open && !disabled;
   const panelRef = useFloating<HTMLDivElement>(isOpen, boxRef, "bottom-start");
+
+  const reposition = useCallback(() => {
+    updateFloatingPosition(boxRef.current, panelRef.current, "bottom-start");
+  }, [panelRef]);
+
+  const preloadPanels = () => {
+    if (disabled || loadFailed) return;
+    void loadDateTimePanels().catch(() => {});
+  };
+
+  const openPicker = () => {
+    if (loadFailed) {
+      setLoadFailed(false);
+      setDateRangePanel(() => createLazyDateRangePanel());
+    }
+    void loadDateTimePanels().catch(() => {});
+    setOpen(true);
+  };
 
   const filter = variant === "filter";
   const hasValue = from !== "" || to !== "";
@@ -659,7 +544,7 @@ export function DateRangeInput({
       e.preventDefault();
       if (side === "from") commitFrom();
       else commitTo();
-      setOpen(true);
+      openPicker();
       return;
     }
     if (e.key === "Enter") {
@@ -703,6 +588,7 @@ export function DateRangeInput({
         aria-label={fromLabel ?? labels.dateFrom}
         aria-invalid={invalid || undefined}
         onChange={(e) => setFromDraft(e.target.value)}
+        onFocus={preloadPanels}
         onBlur={commitFrom}
         onKeyDown={handleFieldKeyDown("from")}
         className={inputCls}
@@ -720,6 +606,7 @@ export function DateRangeInput({
         aria-label={toLabel ?? labels.dateTo}
         aria-invalid={invalid || undefined}
         onChange={(e) => setToDraft(e.target.value)}
+        onFocus={preloadPanels}
         onBlur={commitTo}
         onKeyDown={handleFieldKeyDown("to")}
         className={inputCls}
@@ -751,11 +638,13 @@ export function DateRangeInput({
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-controls={isOpen ? dialogId : undefined}
+        onPointerEnter={preloadPanels}
         onClick={() => {
           if (disabled) return;
           commitFrom();
           commitTo();
-          setOpen((prev) => !prev);
+          if (isOpen) setOpen(false);
+          else openPicker();
         }}
         className={cx(
           "grid size-8 shrink-0 cursor-pointer place-items-center text-ink-2 transition-colors hover:bg-panel-2 hover:text-ink disabled:cursor-not-allowed disabled:text-ink-3 disabled:hover:bg-transparent",
@@ -775,16 +664,34 @@ export function DateRangeInput({
             aria-label={labels.dateRangePickerDialog}
             className="z-90 max-h-[calc(100vh-16px)] w-max max-w-[calc(100vw-16px)] overflow-y-auto rounded-2xl bg-panel p-3 text-sm text-ink shadow-pop"
           >
-            <DateRangePopoverContent
-              labels={labels}
-              from={from}
-              to={to}
-              min={min}
-              max={max}
-              isWide={isWide}
-              onChange={onChange}
-              onClose={closePicker}
-            />
+            <CalendarErrorBoundary
+              message={labels.calendarLoadFailed}
+              retryLabel={labels.calendarRetry}
+              onError={() => setLoadFailed(true)}
+              onRetry={() => {
+                setLoadFailed(false);
+                setDateRangePanel(() => createLazyDateRangePanel());
+              }}
+              onReady={reposition}
+            >
+              <Suspense
+                fallback={
+                  <CalendarLoadingFallback label={labels.calendarLoading} mode="range" months={isWide ? 2 : 1} />
+                }
+              >
+                <DateRangePanel
+                  labels={labels}
+                  from={from}
+                  to={to}
+                  min={min}
+                  max={max}
+                  isWide={isWide}
+                  onChange={onChange}
+                  onClose={closePicker}
+                  onReady={reposition}
+                />
+              </Suspense>
+            </CalendarErrorBoundary>
           </div>,
           document.body,
         )}

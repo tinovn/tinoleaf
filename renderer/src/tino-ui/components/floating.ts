@@ -1,9 +1,9 @@
-// tino-ui 2.18.0 (f6ac44f). Không sửa tay: chạy sync
+// tino-ui 2.19.0 (f729de5). Không sửa tay: chạy sync
 // Định vị lớp nổi (Menu, Popover, Tooltip, Combobox) theo phần tử neo, bằng position: fixed trong portal ra
 // <body>: không bị cắt bởi overflow của cha, không lệch khi cha có backdrop-filter hay transform.
 // Đặt dưới neo; thiếu chỗ thì lật lên trên; luôn kẹp trong khung nhìn (lề 8 px).
 // Toạ độ gán thẳng vào style của phần tử nổi trong layout effect (trước khi vẽ, không setState, không vẽ lại);
-// tính lại khi cuộn (mọi cha) và đổi khổ.
+// tính lại khi cuộn (mọi cha), đổi khổ khung nhìn và khi phần tử nổi tự đổi kích thước (VD nội dung tải sau).
 import { useLayoutEffect, useRef, type RefObject } from "react";
 
 export type Placement = "bottom-start" | "bottom-end" | "top-start" | "top-end";
@@ -31,6 +31,29 @@ export function placeFloating(
   };
 }
 
+/** Đo lại kích thước phần tử nổi theo neo và gán toạ độ cố định (nội bộ, không export ra barrel). */
+export function updateFloatingPosition(
+  anchor: HTMLElement | null,
+  floating: HTMLElement | null,
+  placement: Placement = "bottom-start",
+  matchWidth = false,
+): void {
+  if (!anchor || !floating) return;
+  const rect = anchor.getBoundingClientRect();
+  // Ra khỏi luồng trước khi đo: còn trong luồng của <body> thì offsetWidth là bề rộng cả trang.
+  floating.style.position = "fixed";
+  if (matchWidth) floating.style.width = `${rect.width}px`;
+  const p = placeFloating(
+    rect,
+    { width: floating.offsetWidth, height: floating.offsetHeight },
+    { width: window.innerWidth, height: window.innerHeight },
+    placement,
+  );
+  floating.style.top = `${p.top}px`;
+  floating.style.left = `${p.left}px`;
+  floating.dataset.side = p.side;
+}
+
 /** Trả ref để gắn vào lớp nổi; hook tự gán toạ độ cho nó khi `open`. */
 export function useFloating<T extends HTMLElement = HTMLDivElement>(
   open: boolean,
@@ -41,28 +64,15 @@ export function useFloating<T extends HTMLElement = HTMLDivElement>(
   const floating = useRef<T>(null);
   useLayoutEffect(() => {
     if (!open) return;
-    const update = () => {
-      const a = anchor.current;
-      const f = floating.current;
-      if (!a || !f) return;
-      const rect = a.getBoundingClientRect();
-      // Ra khỏi luồng trước khi đo: còn trong luồng của <body> thì offsetWidth là bề rộng cả trang.
-      f.style.position = "fixed";
-      if (matchWidth) f.style.width = `${rect.width}px`;
-      const p = placeFloating(
-        rect,
-        { width: f.offsetWidth, height: f.offsetHeight },
-        { width: window.innerWidth, height: window.innerHeight },
-        placement,
-      );
-      f.style.top = `${p.top}px`;
-      f.style.left = `${p.left}px`;
-      f.dataset.side = p.side;
-    };
+    const update = () => updateFloatingPosition(anchor.current, floating.current, placement, matchWidth);
     update();
+    const f = floating.current;
+    const ro = typeof ResizeObserver === "function" && f ? new ResizeObserver(update) : null;
+    if (ro && f) ro.observe(f);
     window.addEventListener("resize", update);
     window.addEventListener("scroll", update, true);
     return () => {
+      ro?.disconnect();
       window.removeEventListener("resize", update);
       window.removeEventListener("scroll", update, true);
     };
