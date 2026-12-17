@@ -241,7 +241,7 @@ func TestTheRevenueChartBucketsPaidOrdersInVietnamTimezone(t *testing.T) {
 		t.Fatalf("30d labels len = %d, want 30", len(data30d.Labels))
 	}
 
-	// Dashboard schema layout: stats, revenue-chart (full), don-moi (main), don-cho-xac-nhan (side).
+	// Dashboard schema layout: stats, revenue-chart, don-moi, don-cho-xac-nhan (all full).
 	res := c.ActingAs(&boss).GetJSON("/admin/_schema?page=").AssertOK()
 	assertSchema(t, "Page", res)
 	var page struct {
@@ -257,8 +257,8 @@ func TestTheRevenueChartBucketsPaidOrdersInVietnamTimezone(t *testing.T) {
 	if len(page.Widgets) != 4 ||
 		page.Widgets[0].ID != "so-lieu" || page.Widgets[0].Span != "full" ||
 		page.Widgets[1].ID != "revenue-chart" || page.Widgets[1].Type != "chart" || page.Widgets[1].Span != "full" ||
-		page.Widgets[2].ID != "don-moi" || page.Widgets[2].Span != "main" ||
-		page.Widgets[3].ID != "don-cho-xac-nhan" || page.Widgets[3].Span != "side" {
+		page.Widgets[2].ID != "don-moi" || page.Widgets[2].Span != "full" ||
+		page.Widgets[3].ID != "don-cho-xac-nhan" || page.Widgets[3].Span != "full" {
 		t.Fatalf("dashboard widgets = %+v", page.Widgets)
 	}
 }

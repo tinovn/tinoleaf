@@ -61,7 +61,7 @@ func LatestOrders(orders orderResource) *tinoleaf.TableWidget[models.Order, mode
 			resources.StatusBadge(o),
 			tinoleaf.NewDateColumn(&o.PlacedAt).Label("Lúc đặt"),
 		}
-	}).Title("Đơn mới nhất").Span(schema.WidgetSpanMain)
+	}).Title("Đơn mới nhất").Span(schema.WidgetSpanFull)
 }
 
 // docs:start pending-orders-widget
@@ -78,7 +78,7 @@ func PendingOrders(orders orderResource) *tinoleaf.TableWidget[models.Order, mod
 		}
 	}).
 		Title("Đơn chờ xử lý").
-		Span(schema.WidgetSpanSide).
+		Span(schema.WidgetSpanFull).
 		Query(func(q *model.Builder[models.Order], _ *models.User) *model.Builder[models.Order] {
 			return q.WhereEq("status", models.OrderStatusNew)
 		})
