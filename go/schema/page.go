@@ -8,6 +8,8 @@ type Brand struct {
 	Color string `json:"color,omitempty"`
 	// ChromeColor is the frame background colour (sidebar and top bar) as #rrggbb; absent keeps the area's default frame.
 	ChromeColor string `json:"chrome_color,omitempty"`
+	// LoginScene keeps the 3D leaf scene in the sign-in hero even when LogoURL is set.
+	LoginScene bool `json:"login_scene,omitzero"`
 }
 
 // PanelInfo describes a panel's routing prefix, branding, language, and time zone.

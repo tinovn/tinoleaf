@@ -398,6 +398,10 @@ export interface Brand {
    * Frame background colour (sidebar and top bar) as #rrggbb. The renderer derives the frame tokens at AA contrast in light and dark modes; absent keeps the area's default frame.
    */
   chrome_color?: string;
+  /**
+   * Keep the 3D leaf scene in the sign-in hero even when logo_url is set; absent is the default (a same-origin logo replaces the scene in the hero).
+   */
+  login_scene?: true;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
