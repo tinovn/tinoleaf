@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApiClient } from "./api/client";
@@ -10,7 +10,7 @@ import { ApiContext, createQueryClient } from "./api/queries";
 import { createSessionGuard } from "./api/session-guard";
 import { TextProvider } from "./i18n";
 import { SchemaPage } from "./pages/schema-page";
-import { createRouter, RouterContext } from "./router";
+import { createRouter, pageHref, RouterContext } from "./router";
 import { TinoUIProvider, ToastProvider } from "./tino-ui";
 import { parseBoot, type Page } from "./schema";
 
@@ -689,10 +689,11 @@ describe("Page fixtures render", () => {
       },
       cookie: () => "",
     });
+    const router = createRouter();
     render(
       <QueryClientProvider client={createQueryClient()}>
         <ApiContext.Provider value={api}>
-          <RouterContext.Provider value={createRouter()}>
+          <RouterContext.Provider value={router}>
             <TextProvider locale="vi">
               <TinoUIProvider>
                 <ToastProvider>
@@ -704,6 +705,12 @@ describe("Page fixtures render", () => {
         </ApiContext.Provider>
       </QueryClientProvider>,
     );
+    if (page.page.kind === "cluster") {
+      const firstPage = page.cluster!.sections[0]!.items[0]!.page;
+      await waitFor(() => expect(router.current()).toBe(pageHref(page.panel.path, firstPage)));
+      expect(screen.getByRole("status", { name: "Đang tải" })).toBeTruthy();
+      return;
+    }
     expect(await screen.findByRole("heading", { name: page.page.title })).toBeTruthy();
   });
 

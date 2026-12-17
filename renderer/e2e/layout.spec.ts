@@ -1,7 +1,7 @@
 // Layout rules checked on the real page: full-width content and equal-height form columns at 1920, the revenue chart
 // and the latest orders each a whole row without horizontal table scroll at 1440 (as the design system's Shop
 // overview), and single-column forms / readable filters at 390.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { expectNoViolations } from "./fixtures/axe";
 import { ADMIN_STATE } from "./fixtures/login";
 
@@ -95,9 +95,9 @@ test("at 1440 product and order tables fit inside their containers without horiz
   }
 });
 
-/** For each drop-down of the filter row: room for text inside it, and the width its chosen text needs. */
-async function dropDownText(page: Page) {
-  return page.getByRole("group", { name: /^Bộ lọc/ }).locator("select").evaluateAll((selects) =>
+/** For each drop-down inside the filter sheet: room for text inside it, and the width its chosen text needs. */
+async function dropDownText(container: Locator) {
+  return container.locator("select").evaluateAll((selects) =>
     (selects as HTMLSelectElement[]).map((select) => {
       const style = getComputedStyle(select);
       const probe = document.createElement("span");
@@ -109,7 +109,8 @@ async function dropDownText(page: Page) {
       const need = probe.scrollWidth;
       probe.remove();
       const room = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      return { label: select.getAttribute("aria-label"), text: probe.textContent, need, room, width: select.clientWidth };
+      const label = select.labels?.[0]?.textContent?.trim() ?? select.getAttribute("aria-label");
+      return { label, text: probe.textContent, need, room, width: select.clientWidth };
     }),
   );
 }
@@ -120,8 +121,13 @@ for (const theme of ["light", "dark"] as const) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/admin/products");
     await expect(page.getByRole("searchbox")).toBeVisible();
+    await page.getByRole("button", { name: "Bộ lọc", exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: "Bộ lọc" });
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toHaveAttribute("aria-modal", "true");
+    await expect(sheet.getByRole("combobox", { name: "Danh mục" })).toBeEnabled();
     await page.evaluate(() => document.fonts.ready);
-    const boxes = await dropDownText(page);
+    const boxes = await dropDownText(sheet);
     expect(boxes.length).toBeGreaterThanOrEqual(2);
     for (const box of boxes) {
       expect(box.need, `${box.label}: "${box.text}" fits`).toBeLessThanOrEqual(box.room);

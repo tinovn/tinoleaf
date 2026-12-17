@@ -1,7 +1,7 @@
 // Product list against the real Shop server: accentless search, IME composition safety, sorting by price,
 // visibility and category filters, pagination and page size, and axe (WCAG 2.2 AA) in light and dark themes.
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
-import { expectNoViolations } from "./fixtures/axe";
+import { expectNoSideScroll, expectNoViolations } from "./fixtures/axe";
 import { ADMIN_STATE } from "./fixtures/login";
 
 const RANGE_PATTERN = /(\d[\d.]*)–(\d[\d.]*) \/ (\d[\d.]*) sản phẩm/;
@@ -218,10 +218,16 @@ test.describe.serial("product list", () => {
     try {
       const table = await openProducts(page);
       const categoryCol = await columnIndex(table, "Danh mục");
-      const categoryFilter = page.getByRole("combobox", { name: "Danh mục" });
+
+      // Product list has 2+ select filters, so they collapse into the "Bộ lọc" popover.
+      await page.getByRole("button", { name: "Bộ lọc", exact: true }).click();
+      const filterDialog = page.getByRole("dialog", { name: "Bộ lọc" });
+      await expect(filterDialog).toBeVisible();
+
+      const categoryFilter = filterDialog.getByRole("combobox", { name: "Danh mục" });
       await expect(categoryFilter).toBeEnabled();
 
-      const visibilityFilter = page.getByRole("combobox", { name: "Trên cửa hàng" });
+      const visibilityFilter = filterDialog.getByRole("combobox", { name: "Trên cửa hàng" });
       const hiddenRes = page.waitForResponse((res) => {
         const url = new URL(res.url());
         return url.pathname === "/admin/_rows/products" && url.searchParams.get("filter[is_visible]") === "false";
@@ -229,6 +235,7 @@ test.describe.serial("product list", () => {
       await visibilityFilter.selectOption({ label: "Đang ẩn" });
       const hiddenPayload = (await (await hiddenRes).json()) as RowsPayload;
       expect(hiddenPayload.data.length).toBeGreaterThanOrEqual(3);
+      await expect(page.getByRole("button", { name: "Bộ lọc 1" })).toBeVisible();
 
       const hiddenRows = table.locator("tbody tr");
       await expect(hiddenRows).toHaveCount(hiddenPayload.data.length);
@@ -240,9 +247,10 @@ test.describe.serial("product list", () => {
         const url = new URL(res.url());
         return url.pathname === "/admin/_rows/products" && !url.searchParams.has("filter[is_visible]");
       });
-      await page.getByRole("button", { name: "Xoá lọc" }).click();
+      await filterDialog.getByRole("button", { name: "Xoá lọc" }).click();
       const resetPayload = (await (await resetRes).json()) as RowsPayload;
       await expect(table.locator("tbody tr")).toHaveCount(resetPayload.data.length);
+      await expect(page.getByRole("button", { name: "Bộ lọc", exact: true })).toBeVisible();
 
       const categoryRes = page.waitForResponse((res) => {
         const url = new URL(res.url());
@@ -307,11 +315,47 @@ test.describe.serial("product list", () => {
     }
   });
 
+  test("at 390 the Bộ lọc button opens a bottom sheet with all select filters and applies changes", async () => {
+    const page = await context.newPage();
+    try {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await openProducts(page);
+
+      const filterBar = page.getByRole("group", { name: /^Bộ lọc/ });
+      await expect(filterBar.locator("select")).toHaveCount(0);
+      await page.getByRole("button", { name: "Bộ lọc", exact: true }).click();
+
+      const sheet = page.getByRole("dialog", { name: "Bộ lọc" });
+      await expect(sheet).toBeVisible();
+      await expect(sheet).toHaveAttribute("aria-modal", "true");
+      await expect(sheet.getByRole("combobox", { name: "Danh mục" })).toBeEnabled();
+      await expect(sheet.getByRole("combobox", { name: "Trên cửa hàng" })).toBeVisible();
+      await expect(sheet.getByRole("combobox", { name: "Thùng rác" })).toBeVisible();
+
+      await expectNoSideScroll(page, "tấm trượt bộ lọc sản phẩm 390px");
+      await expectNoViolations(page, "tấm trượt bộ lọc sản phẩm 390px");
+
+      const hiddenRes = page.waitForResponse((res) => {
+        const url = new URL(res.url());
+        return url.pathname === "/admin/_rows/products" && url.searchParams.get("filter[is_visible]") === "false";
+      });
+      await sheet.getByRole("combobox", { name: "Trên cửa hàng" }).selectOption({ label: "Đang ẩn" });
+      expect((await hiddenRes).status()).toBe(200);
+      expect(new URL(page.url()).searchParams.get("filter[is_visible]")).toBe("false");
+
+      await sheet.getByRole("button", { name: "Đóng" }).click();
+      await expect(sheet).toBeHidden();
+      await expect(page.getByRole("button", { name: "Bộ lọc 1" })).toBeVisible();
+    } finally {
+      await page.close();
+    }
+  });
+
   test("product list passes axe in light and dark themes", async () => {
     const page = await context.newPage();
     try {
       await openProducts(page);
-      await expect(page.getByRole("combobox", { name: "Danh mục" })).toBeEnabled();
+      await expect(page.getByRole("button", { name: "Bộ lọc", exact: true })).toBeVisible();
 
       await expect(page.locator("html")).not.toHaveAttribute("data-theme", "dark");
       await expectNoViolations(page, "danh sách sản phẩm sáng");

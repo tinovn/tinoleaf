@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { Download, Eye, Pencil, Plus, RotateCcw, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Breadcrumbs,
   Button,
   DataTable,
   EmptyState,
@@ -44,6 +45,7 @@ import {
 } from "../../reorder/use-table-reorder";
 import { isSafeLinkUrl, pageHref, useRouter } from "../../router";
 import type { Page, Row, Table } from "../../schema";
+import { clusterBreadcrumb, resourceNavIcon } from "../../shell/cluster-nav";
 import { ApiErrorView } from "../../states/api-error-view";
 import { ListFilters } from "./list-filters";
 import { PER_PAGE, resetListFilters, toRowsParams, useListParams } from "./use-list-params";
@@ -372,7 +374,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   // Sub-title: how many records there are; while searching or filtering the table footer gives the count instead.
   const filtering = state.q.trim() !== "" || Object.keys(state.filters).length > 0 || Boolean(state.trashed);
   const sub = rows.data && !filtering ? t.listTotal(formatNumber(rows.data.total, locale), label) : undefined;
-  const icon = page.navigation.flatMap((g) => g.items).find((i) => i.page === resource.slug)?.icon;
+  const icon = resourceNavIcon(page, resource.slug);
   const createButton = can.create ? (
     <Button
       icon={<Plus aria-hidden="true" className="size-[18px]" strokeWidth={2.2} />}
@@ -423,6 +425,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
 
   return (
     <>
+      {page.cluster && <Breadcrumbs className="mb-3" items={[...clusterBreadcrumb(page), [page.page.title]]} />}
       <PageHeader title={page.page.title} sub={sub} actions={headerActions} />
       <div className="space-y-3">
         {unknown.map((type) => (

@@ -12,12 +12,9 @@ import {
   ConfirmDialog,
   DataTable,
   EmptyState,
-  SearchBox,
   setPage,
-  setQuery,
   useToast,
   type MenuItem,
-  type TableState,
 } from "../tino-ui";
 import { buildRowLinkMenuItem, EmptyStateActionButton } from "../actions/link-action";
 import { BULK_MAX } from "../actions/run-bulk-delete";
@@ -37,7 +34,8 @@ import {
   ReorderBlockedHint,
   useTableReorder,
 } from "../reorder/use-table-reorder";
-import { useImeSafeSearch } from "../pages/list/use-ime-safe-search";
+import { ListFilters } from "../pages/list/list-filters";
+import { defaultFilters, resetListFilters, type ListState } from "../pages/list/use-list-params";
 import { isSafeLinkUrl, pageHref, useRouter } from "../router";
 import { isKnownColumn, type Page, type RelationManager, type Row } from "../schema";
 import { ApiErrorView } from "../states/api-error-view";
@@ -61,24 +59,29 @@ type ConfirmTarget =
   | { kind: "detach-one"; key: string; name: string }
   | { kind: "detach-many"; keys: string[] };
 
-function initialTableState(relation: RelationManager): TableState {
+function initialTableState(relation: RelationManager): ListState {
   const rawPerPage = relation.table.per_page;
   const pageSize =
     rawPerPage && (RELATION_PAGE_SIZES as readonly number[]).includes(rawPerPage) ? rawPerPage : 10;
   const sort = relation.table.default_sort
     ? { key: relation.table.default_sort.column, dir: relation.table.default_sort.direction }
     : null;
-  return { q: "", filters: {}, sort, page: 1, pageSize, cursor: null };
+  return { q: "", filters: defaultFilters(relation.table), sort, page: 1, pageSize, cursor: null };
 }
 
-function toRowsParams(state: TableState): RowsParams {
-  return {
+function toRowsParams(state: ListState): RowsParams {
+  const params: RowsParams = {
     page: state.page,
     per_page: state.pageSize,
     sort: state.sort?.key,
     dir: state.sort?.dir,
     q: state.q.trim() || undefined,
+    filter: state.filters,
   };
+  if (state.trashed === "with" || state.trashed === "only") {
+    params.trashed = state.trashed;
+  }
+  return params;
 }
 
 function rowDisplayName(row: Row, firstColName?: string): string {
@@ -105,12 +108,25 @@ export function RelationTable({
   const singular = lowerFirst(relation.resource.singular_label, locale);
   const pluralLower = lowerFirst(relation.resource.label, locale);
 
-  const [state, setState] = useState<TableState>(() => initialTableState(relation));
+  const [state, setState] = useState<ListState>(() => initialTableState(relation));
   const [clampedLastPage, setClampedLastPage] = useState<number | undefined>(undefined);
-  const effectiveState =
-    clampedLastPage !== undefined && state.page > clampedLastPage ? setPage(state, clampedLastPage) : state;
+  const effectiveState = useMemo<ListState>(
+    () =>
+      clampedLastPage !== undefined && state.page > clampedLastPage
+        ? { ...setPage(state, clampedLastPage), trashed: state.trashed }
+        : state,
+    [clampedLastPage, state],
+  );
   const params = useMemo(() => toRowsParams(effectiveState), [effectiveState]);
   const hasSearch = effectiveState.q.trim() !== "";
+  const atDefaultFilters = useMemo(() => {
+    const defaults = defaultFilters(relation.table);
+    const keys = new Set([...Object.keys(defaults), ...Object.keys(effectiveState.filters)]);
+    for (const key of keys) {
+      if ((effectiveState.filters[key] ?? "") !== (defaults[key] ?? "")) return false;
+    }
+    return !effectiveState.trashed;
+  }, [effectiveState.filters, effectiveState.trashed, relation.table]);
 
   const rows = useQuery({
     queryKey: relationQueryKeys.rows(parentResource, parentKey, relation.name, params),
@@ -121,15 +137,17 @@ export function RelationTable({
   // Report unfiltered total up to PageTabs counter pill once loaded.
   const loadedTotal = rows.isPlaceholderData ? undefined : rows.data?.total;
   useEffect(() => {
-    if (loadedTotal !== undefined && !hasSearch) {
+    if (loadedTotal !== undefined && !hasSearch && atDefaultFilters) {
       onTotalLoaded?.(relation.name, loadedTotal);
     }
-  }, [loadedTotal, hasSearch, onTotalLoaded, relation.name]);
+  }, [loadedTotal, hasSearch, atDefaultFilters, onTotalLoaded, relation.name]);
 
   const lastPage = rows.isPlaceholderData ? undefined : rows.data?.last_page;
-  const displayState =
-    lastPage !== undefined && effectiveState.page > lastPage ? setPage(effectiveState, lastPage) : effectiveState;
-  const handleStateChange = (next: TableState) => {
+  const displayState: ListState =
+    lastPage !== undefined && effectiveState.page > lastPage
+      ? { ...setPage(effectiveState, lastPage), trashed: effectiveState.trashed }
+      : effectiveState;
+  const handleStateChange = (next: ListState) => {
     setClampedLastPage(undefined);
     setState(next);
   };
@@ -154,12 +172,13 @@ export function RelationTable({
         reorderable: relationReorderable,
         q: displayState.q,
         filters: displayState.filters,
+        trashed: displayState.trashed,
         sort: displayState.sort,
         total: rows.isPlaceholderData ? undefined : rows.data?.total,
         visibleCount: rows.isPlaceholderData ? 0 : (rows.data?.data.length ?? 0),
         page: displayState.page,
       }),
-    [relationReorderable, displayState.q, displayState.filters, displayState.sort, displayState.page, rows.isPlaceholderData, rows.data],
+    [relationReorderable, displayState.q, displayState.filters, displayState.trashed, displayState.sort, displayState.page, rows.isPlaceholderData, rows.data],
   );
   const persistReorder = useCallback(
     (keys: string[]) => api.relationReorder(parentResource, parentKey, relation.name, keys),
@@ -184,15 +203,6 @@ export function RelationTable({
     () => tableReorder.decorateColumns(columns),
     [tableReorder, columns],
   );
-  const searchable = useMemo(
-    () => relation.table.columns.some((c) => isKnownColumn(c) && c.type === "text" && c.searchable),
-    [relation.table.columns],
-  );
-
-  const imeSearch = useImeSafeSearch((q: string) => {
-    setClampedLastPage(undefined);
-    setState((prev) => setQuery(prev, q));
-  });
 
   const canCreate = relation.kind === "has_many" && relation.can.create && Boolean(relation.form);
   const canAttach = relation.kind === "belongs_to_many" && relation.can.attach;
@@ -392,7 +402,7 @@ export function RelationTable({
     };
   })();
 
-  const hasFilterValues = Object.keys(displayState.filters).length > 0;
+  const hasFilterValues = Object.keys(displayState.filters).length > 0 || Boolean(displayState.trashed);
   const emptyAction = relation.table.empty_state?.action
     ? !hasSearch && !hasFilterValues && isSafeLinkUrl(relation.table.empty_state.action.url)
       ? <EmptyStateActionButton action={relation.table.empty_state.action} />
@@ -409,18 +419,16 @@ export function RelationTable({
             ))}
           </div>
         )}
-        {searchable && (
-          <div className="mb-3 flex flex-wrap items-center gap-2.5" {...imeSearch.handlers}>
-            <SearchBox
-              value={displayState.q}
-              onChange={imeSearch.onChange}
-              placeholder={t.relationSearchPlaceholder(pluralLower)}
-              variant="filter"
-              delay={300}
-              className="w-full max-w-[300px] max-sm:max-w-none"
-            />
-          </div>
-        )}
+        <ListFilters
+          resource={relation.resource.slug}
+          label={relation.resource.label}
+          locale={locale}
+          table={relation.table}
+          state={displayState}
+          setState={handleStateChange}
+          searchPlaceholder={t.relationSearchPlaceholder(pluralLower)}
+          className="mb-3"
+        />
         {tableReorder.hintText && (
           <div className="mb-3">
             <ReorderBlockedHint text={tableReorder.hintText} />
@@ -441,8 +449,8 @@ export function RelationTable({
             state={displayState}
             onStateChange={handleStateChange}
             loading={rows.isPending || rows.isFetching}
-            filtered={hasSearch}
-            onClearFilters={() => handleStateChange(setQuery(displayState, ""))}
+            filtered={hasSearch || hasFilterValues}
+            onClearFilters={() => handleStateChange(resetListFilters(displayState, relation.table))}
             error={
               rows.isError && rows.data === undefined ? (
                 <ApiErrorView error={rows.error} onRetry={() => void rows.refetch()} />
