@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá",
+      "logo_url": "/images/logo.svg",
+      "login_scene": true
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  }
+}

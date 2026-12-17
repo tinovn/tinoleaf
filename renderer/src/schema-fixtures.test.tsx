@@ -575,6 +575,14 @@ describe("schema/v1 fixtures", () => {
     }
   });
 
+  it("validates v1.11 Brand.login_scene and rejects non-true values", () => {
+    const validateBrand = ajv.getSchema("tinoleaf#/$defs/Brand")!;
+    expect(validateBrand({ name: "Tiệm bánh Lá", logo_url: "/images/logo.svg", login_scene: true })).toBe(true);
+    expect(validateBrand({ name: "Tiệm bánh Lá", login_scene: false })).toBe(false);
+    expect(validateBrand({ name: "Tiệm bánh Lá", login_scene: "true" })).toBe(false);
+    expect(validateBrand({ name: "Tiệm bánh Lá", login_scene: null })).toBe(false);
+  });
+
   it("boot.shop parses as Boot", () => {
     const boot = fixtures.find(([n]) => n === "boot.shop.json")![1];
     expect(parseBoot(JSON.stringify(boot)).panel.path).toBe("/admin");
@@ -582,6 +590,10 @@ describe("schema/v1 fixtures", () => {
     expect(parseBoot(JSON.stringify(warehouseBoot)).panel.brand.chrome_color).toBe(
       `${String.fromCharCode(35)}134e4a`,
     );
+    const loginSceneBoot = fixtures.find(([n]) => n === "boot.shop-login-scene.json")![1];
+    const parsedLoginScene = parseBoot(JSON.stringify(loginSceneBoot));
+    expect(parsedLoginScene.panel.brand.logo_url).toBe("/images/logo.svg");
+    expect(parsedLoginScene.panel.brand.login_scene).toBe(true);
     expect(() => parseBoot(JSON.stringify({ ...(boot as object), schema: 2 }))).toThrow(/schema 2/);
     expect(() => parseBoot(undefined)).toThrow();
   });

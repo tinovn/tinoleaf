@@ -1,4 +1,4 @@
-// tino-ui 2.15.2 (e889fca). Không sửa tay: chạy sync
+// tino-ui 2.17.1 (c804d21). Không sửa tay: chạy sync
 // Tên nhóm có ô chọn ở thanh bên, VD "Dự án · Cửa hàng A" của Feedback. Ẩn khi thanh bên thu gọn.
 import { ChevronDown } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";

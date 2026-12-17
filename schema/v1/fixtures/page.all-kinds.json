@@ -6,7 +6,8 @@
     "brand": {
       "name": "Đủ loại",
       "logo_url": "/images/logo.svg",
-      "chrome_color": "#134e4a"
+      "chrome_color": "#134e4a",
+      "login_scene": true
     },
     "locale": "en",
     "timezone": "UTC"

@@ -1,11 +1,13 @@
-// tino-ui 2.15.2 (e889fca). Không sửa tay: chạy sync
-// Khung ô tìm thả xuống gắn với Topbar (2.15.0, bất đồng bộ 2.15.1): thay hộp thoại tìm giữa màn của app.
-// - Canh trái theo ô gợi ý trên thanh trên (≥ 1241 px), rộng max(ô gợi ý, 440 px);
-// - 768–1240 px canh phải theo nút icon tìm;
-// - ≤ 767 px cố định rộng hết màn dưới thanh trên, đệm 16 px.
-// - Bên trong là SearchBox cỡ md tự focus, role="combobox" + listbox + aria-activedescendant.
+// tino-ui 2.17.1 (c804d21). Không sửa tay: chạy sync
+// Khung ô tìm thả xuống gắn với Topbar (2.15.0, bất đồng bộ 2.15.1, đè tại chỗ ≥ 1241 px từ 2.17.1): thay hộp thoại tìm giữa màn của app.
+// - ≥ 1241 px: mở đè trực tiếp lên ô gợi ý trên thanh trên (cùng mép trái, mép trên và chiều cao 36 px với SearchBox cỡ sm),
+//   rộng max(ô gợi ý, 440 px); danh sách gợi ý, trạng thái đang tìm và rỗng nối ngay dưới ô nhập trong cùng một khung,
+//   còn ô gợi ý được ẩn khỏi mắt và trình đọc màn hình trong lúc mở (chỉ còn một ô tìm duy nhất);
+// - 768–1240 px: khung thả dưới thanh trên, canh phải theo nút icon tìm, dùng SearchBox cỡ md;
+// - ≤ 767 px: khung cố định rộng hết màn dưới thanh trên, đệm 16 px, dùng SearchBox cỡ md;
+// - Bên trong là SearchBox tự focus, role="combobox" + listbox + aria-activedescendant;
 // - Gợi ý tải theo API qua onQueryChange (trễ delay ms, mặc định 250; 0 gọi ngay), loading ("Đang tìm…", aria-busy)
-//   và emptyText (mặc định labels.searchEmpty); giữ mục đang chọn theo key khi danh sách đổi.
+//   và emptyText (mặc định labels.searchEmpty); giữ mục đang chọn theo key khi danh sách đổi;
 // - Mũi tên lên/xuống đổi mục đang chọn; Enter chọn mục (mặc định mục đầu) hoặc gọi onSubmit(query) khi không có mục nào;
 //   Esc hoặc bấm ra ngoài thì đóng và trả focus về nút mở.
 import { CornerDownLeft, Loader2 } from "lucide-react";
@@ -97,13 +99,15 @@ export interface TopbarSearchPanelProps {
   delay?: number;
   loading?: boolean;
   emptyText?: string;
+  inline: boolean;
   mini: boolean;
   headerRef: RefObject<HTMLElement | null>;
+  rightGroupRef: RefObject<HTMLDivElement | null>;
   desktopTriggerRef: RefObject<HTMLButtonElement | null>;
   mobileTriggerRef: RefObject<HTMLButtonElement | null>;
   inputRef: RefObject<HTMLInputElement | null>;
   getVisibleTrigger: () => HTMLButtonElement | null;
-  onClose: () => void;
+  onClose: (returnFocus?: boolean) => void;
 }
 
 export function TopbarSearchPanel({
@@ -116,8 +120,10 @@ export function TopbarSearchPanel({
   delay = 250,
   loading = false,
   emptyText,
+  inline,
   mini,
   headerRef,
+  rightGroupRef,
   desktopTriggerRef,
   mobileTriggerRef,
   inputRef,
@@ -172,8 +178,7 @@ export function TopbarSearchPanel({
   }, [inputRef]);
 
   useLayer(true, () => {
-    onClose();
-    getVisibleTrigger()?.focus();
+    onClose(true);
   });
 
   useEffect(() => {
@@ -202,7 +207,18 @@ export function TopbarSearchPanel({
   }, [desktopTriggerRef, mobileTriggerRef, getVisibleTrigger, onClose]);
 
   useLayoutEffect(() => {
+    const hiddenSiblings: HTMLElement[] = [];
+    const restoreHidden = () => {
+      for (const el of hiddenSiblings) {
+        el.style.removeProperty("visibility");
+        el.removeAttribute("inert");
+        el.removeAttribute("aria-hidden");
+      }
+      hiddenSiblings.length = 0;
+    };
+
     const update = () => {
+      restoreHidden();
       const panel = panelRef.current;
       const header = headerRef.current;
       if (!panel || !header) return;
@@ -213,28 +229,56 @@ export function TopbarSearchPanel({
         panel.style.top = headerBottom > 72 ? `${Math.round(headerBottom)}px` : "";
         return;
       }
-      panel.style.top = "";
       const headerRect = header.getBoundingClientRect();
       if (headerRect.width === 0) return;
       const desktopRect = desktopTriggerRef.current?.getBoundingClientRect();
-      if (desktopRect && desktopRect.width > 0) {
+      if (inline && desktopRect && desktopRect.width > 0) {
         const width = Math.min(Math.max(desktopRect.width, 440), Math.max(240, headerRect.width - 16));
         const left = Math.max(8, Math.min(desktopRect.left - headerRect.left, headerRect.width - width - 8));
-        panel.style.width = `${Math.round(width)}px`;
-        panel.style.left = `${Math.round(left)}px`;
+        const top = desktopRect.top - headerRect.top;
+        const roundedWidth = Math.round(width);
+        const roundedLeft = Math.round(left);
+        panel.style.width = `${roundedWidth}px`;
+        panel.style.left = `${roundedLeft}px`;
+        panel.style.top = `${Math.round(top)}px`;
+
+        // Ẩn tạm các mục bên phải thanh trên bị khung rộng 440 px đè lên (giữ nguyên chỗ trong bố cục):
+        // tránh phần viền 42 px thò ra trên/dưới ô tìm 36 px và giữ sạch mục tiêu chạm WCAG 2.2.
+        const rightGroup = rightGroupRef.current;
+        if (rightGroup) {
+          const panelLeft = headerRect.left + roundedLeft;
+          const panelRight = panelLeft + roundedWidth;
+          for (const node of Array.from(rightGroup.children)) {
+            if (!(node instanceof HTMLElement)) continue;
+            const r = node.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0) continue;
+            if (r.left < panelRight + 1 && r.right > panelLeft - 1) {
+              node.style.visibility = "hidden";
+              node.setAttribute("inert", "");
+              node.setAttribute("aria-hidden", "true");
+              hiddenSiblings.push(node);
+            }
+          }
+        }
       } else if (mobileTriggerRef.current) {
+        panel.style.top = "";
         const mobileRect = mobileTriggerRef.current.getBoundingClientRect();
         const width = Math.min(440, Math.max(240, headerRect.width - 16));
         const rawLeft = mobileRect.right - headerRect.left - width;
         const left = Math.max(8, Math.min(rawLeft, headerRect.width - width - 8));
         panel.style.width = `${Math.round(width)}px`;
         panel.style.left = `${Math.round(left)}px`;
+      } else {
+        panel.style.top = "";
       }
     };
     update();
     window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, [mini, headerRef, desktopTriggerRef, mobileTriggerRef]);
+    return () => {
+      window.removeEventListener("resize", update);
+      restoreHidden();
+    };
+  }, [inline, mini, headerRef, rightGroupRef, desktopTriggerRef, mobileTriggerRef]);
 
   const handleQueryChange = (next: string) => {
     setQuery(next);
@@ -298,14 +342,24 @@ export function TopbarSearchPanel({
       ref={panelRef}
       id={panelId}
       data-topbar-search-panel=""
-      // transition-none: tránh quy tắc reduced-motion (transition-duration: 0.01ms trên *) làm trễ áp `left`/`width` đo trong layout effect.
-      className="absolute top-[calc(100%+6px)] z-50 w-[440px] max-w-[calc(100vw-16px)] rounded-2xl bg-panel p-3 text-ink shadow-pop transition-none [--color-focus:var(--color-ink)] max-md:fixed max-md:inset-x-0 max-md:top-[68px] max-md:w-auto max-md:max-w-none max-md:rounded-none max-md:rounded-b-2xl max-md:p-4"
+      // transition-none: tránh quy tắc reduced-motion (transition-duration: 0.01ms trên *) làm trễ áp `left`/`top`/`width` đo trong layout effect.
+      className={cx(
+        "absolute z-50 w-[440px] max-w-[calc(100vw-16px)] bg-panel text-ink shadow-pop transition-none [--color-focus:var(--color-ink)]",
+        inline
+          ? "top-4 rounded-[10px] p-0 ring-1 ring-line-2 ring-inset focus-within:ring-[1.5px] focus-within:ring-brand-ink"
+          : "top-[calc(100%+6px)] rounded-2xl p-3 max-md:fixed max-md:inset-x-0 max-md:top-[68px] max-md:w-auto max-md:max-w-none max-md:rounded-none max-md:rounded-b-2xl max-md:p-4",
+      )}
     >
       <SearchBox
-        size="md"
+        size={inline ? "sm" : "md"}
         value={query}
         onChange={handleQueryChange}
         placeholder={inputPlaceholder}
+        className={
+          inline
+            ? "bg-transparent! ring-0! shadow-none! hover:not-focus-within:not-has-disabled:ring-0! focus-within:ring-0! focus-within:shadow-none!"
+            : undefined
+        }
         inputRef={inputRef}
         inputProps={{
           role: "combobox",
@@ -319,7 +373,7 @@ export function TopbarSearchPanel({
         }}
       />
       {showTray && (
-        <div className="mt-2 border-t border-line pt-2">
+        <div className={inline ? "mx-[1.5px] border-t border-line p-2" : "mt-2 border-t border-line pt-2"}>
           <div
             role="listbox"
             id={listId}

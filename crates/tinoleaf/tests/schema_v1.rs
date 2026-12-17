@@ -364,6 +364,11 @@ fn the_all_kinds_fixture_has_every_node_type_and_the_rust_types_know_them() {
         page["panel"]["brand"].get("chrome_color").is_some(),
         "page.all-kinds.json must cover Brand.chrome_color"
     );
+    assert_eq!(
+        page["panel"]["brand"].get("login_scene"),
+        Some(&json!(true)),
+        "page.all-kinds.json must cover Brand.login_scene"
+    );
     assert!(
         page["table"]["actions"]
             .as_array()
@@ -2414,6 +2419,7 @@ fn v1_10_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         logo_url: None,
         color: Some("#0f766e".to_owned()),
         chrome_color: None,
+        login_scene: false,
     };
     let plain_brand_val = serde_json::to_value(&plain_brand).unwrap();
     assert!(plain_brand_val.get("chrome_color").is_none());
@@ -2425,6 +2431,7 @@ fn v1_10_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         logo_url: None,
         color: Some("#0f766e".to_owned()),
         chrome_color: Some("#134e4a".to_owned()),
+        login_scene: false,
     };
     let chrome_brand_val = serde_json::to_value(&chrome_brand).unwrap();
     assert_eq!(chrome_brand_val["chrome_color"], json!("#134e4a"));
@@ -2676,6 +2683,52 @@ fn v1_10_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         assert!(
             !errors(&validator(&root, def), &body).is_empty(),
             "expected $defs/{def} to reject {why}: {body}"
+        );
+    }
+}
+
+#[test]
+fn v1_11_brand_login_scene_round_trips_omits_false_and_rejects_invalid_shapes() {
+    let root = root_schema();
+
+    let plain_brand = Brand {
+        name: "Tiệm bánh Lá".to_owned(),
+        logo_url: Some("/images/logo.svg".to_owned()),
+        color: None,
+        chrome_color: None,
+        login_scene: false,
+    };
+    let plain_val = serde_json::to_value(&plain_brand).unwrap();
+    assert!(plain_val.get("login_scene").is_none());
+    assert!(errors(&validator(&root, "Brand"), &plain_val).is_empty());
+    round_trip::<Brand>("brand_without_login_scene", &plain_val);
+
+    let scene_brand = Brand {
+        name: "Tiệm bánh Lá".to_owned(),
+        logo_url: Some("/images/logo.svg".to_owned()),
+        color: None,
+        chrome_color: None,
+        login_scene: true,
+    };
+    let scene_val = serde_json::to_value(&scene_brand).unwrap();
+    assert_eq!(scene_val["login_scene"], json!(true));
+    assert!(errors(&validator(&root, "Brand"), &scene_val).is_empty());
+    round_trip::<Brand>("brand_with_login_scene", &scene_val);
+
+    let boot_fixture = read_json(&schema_dir().join("fixtures/boot.shop-login-scene.json"));
+    assert_eq!(boot_fixture["panel"]["brand"]["logo_url"], json!("/images/logo.svg"));
+    assert_eq!(boot_fixture["panel"]["brand"]["login_scene"], json!(true));
+    assert!(errors(&validator(&root, "Boot"), &boot_fixture).is_empty());
+    round_trip::<Boot>("boot.shop-login-scene", &boot_fixture);
+
+    for (body, why) in [
+        (json!({"name": "Shop", "login_scene": false}), "login_scene false"),
+        (json!({"name": "Shop", "login_scene": "true"}), "login_scene string"),
+        (json!({"name": "Shop", "login_scene": null}), "login_scene null"),
+    ] {
+        assert!(
+            !errors(&validator(&root, "Brand"), &body).is_empty(),
+            "expected $defs/Brand to reject {why}: {body}"
         );
     }
 }

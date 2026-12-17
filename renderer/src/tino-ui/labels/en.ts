@@ -1,6 +1,21 @@
-// tino-ui 2.15.2 (e889fca). Không sửa tay: chạy sync
+// tino-ui 2.17.1 (c804d21). Không sửa tay: chạy sync
 import { formatCompactEn } from "../components/bar-chart-scale";
 import type { Labels } from "./types";
+
+const EN_MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
 
 export const en: Labels = {
   close: "Close",
@@ -84,4 +99,24 @@ export const en: Labels = {
   compactNumber: formatCompactEn,
   unlimited: "Unlimited",
   language: "Language",
+  dateLocale: "en",
+  datePlaceholder: "dd/mm/yyyy",
+  dateTimePlaceholder: "dd/mm/yyyy HH:mm",
+  timePlaceholder: "HH:mm",
+  openDatePicker: "Open date picker",
+  openDateTimePicker: "Open date and time picker",
+  openTimePicker: "Choose time",
+  openDateRangePicker: "Open date range picker",
+  datePickerDialog: "Choose date",
+  dateTimePickerDialog: "Choose date and time",
+  timePickerDialog: "Choose time",
+  dateRangePickerDialog: "Choose date range",
+  dateHour: "Hour",
+  dateMinute: "Minute",
+  dateClear: "Clear",
+  dateToday: "Today",
+  dateNow: "Now",
+  dateDone: "Done",
+  dateMonth: (month) => EN_MONTHS[month - 1] ?? String(month),
+  dateMonthYear: (month, year) => `${EN_MONTHS[month - 1] ?? month} ${year}`,
 };

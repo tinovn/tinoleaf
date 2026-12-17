@@ -5,6 +5,7 @@
 // _login/2fa. The steps indicator shows only then, never before the server said there is a code step. 429 on the
 // code drops the waiting sign-in on the server, so the page goes back to the password.
 import { useQueryClient } from "@tanstack/react-query";
+import { Loader2 } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import {
   AuthHero,
@@ -12,7 +13,9 @@ import {
   Banner,
   Button,
   Checkbox,
+  cx,
   DuoIcon,
+  FOCUS_RING,
   IconButton,
   LoginSteps,
   OtpInput,
@@ -52,18 +55,20 @@ export function LoginPage({ boot, router, next, theme, onToggleTheme, onLocale }
   const api = useApi();
   const queryClient = useQueryClient();
   const id = useId();
-  // A public demo lists its shared accounts in Boot; the first one fills the form.
+  // A public demo lists its shared accounts in Boot: cards under the form sign in with one click.
   const demos = boot.demo_logins ?? [];
-  const [email, setEmail] = useState(demos[0]?.email ?? "");
-  const [password, setPassword] = useState(demos[0]?.password ?? "");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The demo card whose sign-in is running, to show its busy state.
+  const [demoBusy, setDemoBusy] = useState<string | null>(null);
   const [step, setStep] = useState<Step>("password");
   const [code, setCode] = useState("");
   const [codeInvalid, setCodeInvalid] = useState(false);
   const base = boot.panel.path;
-  const heroLogo = sameOriginLogo(boot.panel.brand);
+  const heroLogo = boot.panel.brand.login_scene ? null : sameOriginLogo(boot.panel.brand);
 
   const signedIn = async () => {
     // Nothing cached from before the sign-in may be shown to this session.
@@ -79,12 +84,11 @@ export function LoginPage({ boot, router, next, theme, onToggleTheme, onLocale }
     setError(message);
   };
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const signIn = async (credentials: { email: string; password: string }) => {
     setBusy(true);
     setError(null);
     try {
-      const challenge = await api.login({ email, password, ...(remember ? { remember: true } : {}) });
+      const challenge = await api.login({ ...credentials, ...(remember ? { remember: true } : {}) });
       if (challenge?.two_factor_required) {
         setStep("app");
         setCode("");
@@ -95,7 +99,22 @@ export function LoginPage({ boot, router, next, theme, onToggleTheme, onLocale }
       setError(loginError(t, err));
     } finally {
       setBusy(false);
+      setDemoBusy(null);
     }
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void signIn({ email, password });
+  };
+
+  // One click on a demo card: the form shows the account (kept on an error), then it signs in.
+  const signInAsDemo = (demo: { email: string; password: string }) => {
+    if (busy) return;
+    setEmail(demo.email);
+    setPassword(demo.password);
+    setDemoBusy(demo.email);
+    void signIn({ email: demo.email, password: demo.password });
   };
 
   const sendCode = async (value: string) => {
@@ -230,34 +249,6 @@ export function LoginPage({ boot, router, next, theme, onToggleTheme, onLocale }
       <p className="mt-1.5 text-sm text-ink-3">{t.loginSub}</p>
       <form className="mt-6 flex flex-col gap-4" onSubmit={submit} noValidate>
         {error && <Banner tone="bad" role="alert" title={error} />}
-        {demos.length > 0 && (
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-sm font-semibold">{t.loginDemoAccounts}</legend>
-            <p className="text-sm text-ink-3">{t.loginDemoNote}</p>
-            {demos.length > 1 &&
-              demos.map((demo) => {
-                const chosen = demo.email === email && demo.password === password;
-                return (
-                  <button
-                    key={demo.email}
-                    type="button"
-                    aria-pressed={chosen}
-                    onClick={() => {
-                      setEmail(demo.email);
-                      setPassword(demo.password);
-                      setError(null);
-                    }}
-                    className={`flex min-h-11 flex-col items-start rounded-tile border px-3 py-2 text-left text-sm ${
-                      chosen ? "border-brand bg-brand/10" : "border-line hover:border-ink-4"
-                    }`}
-                  >
-                    <span className="font-semibold">{demo.label}</span>
-                    <span className="text-ink-3">{demo.email}</span>
-                  </button>
-                );
-              })}
-          </fieldset>
-        )}
         <div className="flex flex-col gap-1.5">
           {/* TextInput draws its own <label> box: the visible label is a sibling, tied by id. */}
           <label className="text-sm font-semibold" htmlFor={`${id}-email`}>
@@ -290,6 +281,50 @@ export function LoginPage({ boot, router, next, theme, onToggleTheme, onLocale }
           {t.loginSubmit}
         </Button>
       </form>
+      {demos.length > 0 && (
+        <section aria-labelledby={`${id}-demo`} className="@container/demo mt-6 border-t border-line pt-5">
+          <h2
+            id={`${id}-demo`}
+            className="text-center text-[11.5px] font-semibold tracking-[0.08em] text-ink-3 uppercase"
+          >
+            {t.loginDemoQuick}
+          </h2>
+          <ul className="mt-3 grid grid-cols-2 gap-2 @min-[360px]/demo:grid-cols-3">
+            {demos.map((demo) => {
+              const running = demoBusy === demo.email;
+              return (
+                <li key={demo.email} className="min-w-0">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-busy={running || undefined}
+                    title={`${demo.label} · ${demo.email}`}
+                    onClick={() => signInAsDemo(demo)}
+                    className={cx(
+                      "flex h-full min-h-14 w-full min-w-0 flex-col items-start justify-center gap-0.5 rounded-tile border bg-panel px-2.5 py-2 text-left disabled:cursor-default",
+                      running ? "border-brand-ink" : "border-line enabled:hover:border-ink-4",
+                      busy && !running && "opacity-60",
+                      FOCUS_RING,
+                    )}
+                  >
+                    <span className="sr-only">{t.loginDemoAs} </span>
+                    <span className="flex w-full min-w-0 items-center gap-1.5">
+                      <span className="min-w-0 flex-1 truncate text-[11px] font-bold tracking-[0.02em] text-ink uppercase">
+                        {demo.label}
+                      </span>
+                      {running && (
+                        <Loader2 aria-hidden="true" className="size-3.5 shrink-0 animate-spin text-brand-ink" strokeWidth={2} />
+                      )}
+                    </span>
+                    <span className="w-full min-w-0 truncate text-xs text-ink-3">{demo.email}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-3 text-center text-xs text-ink-3">{t.loginDemoNote}</p>
+        </section>
+      )}
         </>
       )}
     </AuthLayout>

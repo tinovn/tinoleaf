@@ -50,7 +50,15 @@ export function toTableColumn(column: Column, ctx: CellContext): TableColumn<Row
     sub: description
       ? (row) => {
           const value = cellValue(row, description);
-          return isEmpty(value) ? undefined : String(value);
+          if (isEmpty(value)) return undefined;
+          const full = String(value);
+          // Zero intrinsic width keeps auto-layout tables from widening the column for long descriptions;
+          // min-w-full fills the column width set by the main text so truncate clips with an ellipsis.
+          return (
+            <span className="block w-0 min-w-full truncate" title={full}>
+              {full}
+            </span>
+          );
         }
       : undefined,
   };

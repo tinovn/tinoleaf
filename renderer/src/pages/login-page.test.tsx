@@ -1,10 +1,45 @@
 // Sign-in page through the whole app: the server's 422 text as sent, minutes from Retry-After on 429, the safe
 // `next` target, and nothing of the frame before signing in.
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { chromeLeafPalettes, clearChromeColor } from "../brand/chrome-tokens";
 import type { Boot } from "../schema";
 import { boot, fixture, json, renderPanel, type Route } from "../test-utils/render-panel";
+
+const mockMountLeafScene = vi.fn();
+
+vi.mock("../brand/leaf-scene-engine", () => ({
+  mountLeafScene: (...args: unknown[]) => mockMountLeafScene(...args),
+}));
+
+interface AxeViolation {
+  id: string;
+  impact?: string | null;
+  help: string;
+  nodes: Array<{ target: string[] }>;
+}
+
+interface AxeRunner {
+  run(
+    context: Document | Element,
+    options?: { runOnly?: { type: "tag"; values: string[] }; rules?: Record<string, { enabled: boolean }> },
+  ): Promise<{ violations: AxeViolation[] }>;
+}
+
+const req = createRequire(resolve(process.cwd(), "package.json"));
+const axe = createRequire(req.resolve("@axe-core/playwright"))("axe-core") as AxeRunner;
+const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+afterEach(() => {
+  mockMountLeafScene.mockReset();
+  vi.restoreAllMocks();
+  window.localStorage.clear();
+  delete document.documentElement.dataset.theme;
+  clearChromeColor();
+});
 
 const login =
   (res: () => Response): Route =>
@@ -58,24 +93,74 @@ describe("login page", () => {
     });
   });
 
-  it("a demo panel fills the form with its first account and switches to another", async () => {
+  it("a demo panel starts empty and lists its accounts as cards under the sign-in button", () => {
+    const demo = fixture("boot.demo") as Boot;
+    renderPanel("/admin/login", [], { ...demo, panel: { ...demo.panel, path: "/admin" } });
+    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Mật khẩu") as HTMLInputElement).value).toBe("");
+    const quick = screen.getByRole("region", { name: "Đăng nhập nhanh (tài khoản demo)" });
+    const submit = screen.getByRole("button", { name: "Đăng nhập" });
+    // The quick sign-in block comes after the form's submit button.
+    expect(submit.compareDocumentPosition(quick) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const cards = within(quick).getAllByRole("button");
+    expect(cards.map((card) => card.textContent)).toEqual([
+      "Đăng nhập bằng Quản trị Shopadmin@example.com",
+      "Đăng nhập bằng Người dùng không có quyềnuser@example.com",
+    ]);
+    expect(within(quick).getByText("Tài khoản dùng chung, dữ liệu mẫu tự đặt lại định kỳ.")).toBeTruthy();
+  });
+
+  it("one click on a demo card fills the form and signs in with that account", async () => {
     const user = userEvent.setup();
     const demo = fixture("boot.demo") as Boot;
     const ok = login(() => new Response(null, { status: 204 }));
     const { sent } = renderPanel("/admin/login", [ok], { ...demo, panel: { ...demo.panel, path: "/admin" } });
-    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("admin@example.com");
-    expect((screen.getByLabelText("Mật khẩu") as HTMLInputElement).value).toBe("tinoleaf-demo-2026");
     await user.click(screen.getByRole("button", { name: /Người dùng không có quyền/ }));
-    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("user@example.com");
-    expect(screen.getByRole("button", { name: /Người dùng không có quyền/ }).getAttribute("aria-pressed")).toBe("true");
-    await user.click(screen.getByRole("button", { name: "Đăng nhập" }));
     await waitFor(() => expect(sent("POST", "_login")).toHaveLength(1));
     expect(sent("POST", "_login")[0]?.body).toEqual({ email: "user@example.com", password: "tinoleaf-demo-2026" });
   });
 
+  it("a demo card shows its busy state while signing in and the other cards wait", async () => {
+    const user = userEvent.setup();
+    const demo = fixture("boot.demo") as Boot;
+    // The answer never ends, so the sign-in stays in flight.
+    const pending = login(
+      () => new Response(new ReadableStream({ start() {} }), { status: 200, headers: { "Content-Type": "application/json" } }),
+    );
+    renderPanel("/admin/login", [pending], { ...demo, panel: { ...demo.panel, path: "/admin" } });
+    const clicked = screen.getByRole("button", { name: /Quản trị Shop/ });
+    await user.click(clicked);
+    await waitFor(() => expect(clicked.getAttribute("aria-busy")).toBe("true"));
+    expect((screen.getByRole("button", { name: /Người dùng không có quyền/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Đăng nhập" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("a demo sign-in that fails keeps the account in the form and shows the error", async () => {
+    const user = userEvent.setup();
+    const demo = fixture("boot.demo") as Boot;
+    const body = fixture("validation-error.login") as { errors: { email: string[] } };
+    renderPanel("/admin/login", [login(() => json(body, 422))], { ...demo, panel: { ...demo.panel, path: "/admin" } });
+    const card = screen.getByRole("button", { name: /Quản trị Shop/ });
+    await user.click(card);
+    expect((await screen.findByRole("alert")).textContent).toContain(body.errors.email[0]);
+    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("admin@example.com");
+    expect((screen.getByLabelText("Mật khẩu") as HTMLInputElement).value).toBe("tinoleaf-demo-2026");
+    expect(card.getAttribute("aria-busy")).toBeNull();
+    expect((card as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("the quick sign-in block passes axe", async () => {
+    const demo = fixture("boot.demo") as Boot;
+    renderPanel("/admin/login", [], { ...demo, panel: { ...demo.panel, path: "/admin" } });
+    const results = await axe.run(screen.getByRole("region", { name: "Đăng nhập nhanh (tài khoản demo)" }), {
+      runOnly: { type: "tag", values: WCAG_TAGS },
+    });
+    expect(results.violations).toEqual([]);
+  });
+
   it("a panel without demo accounts shows none and starts empty", () => {
     renderPanel("/admin/login");
-    expect(screen.queryByText("Tài khoản demo")).toBeNull();
+    expect(screen.queryByText("Đăng nhập nhanh (tài khoản demo)")).toBeNull();
     expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("");
   });
 
@@ -115,6 +200,106 @@ describe("login page", () => {
     expect(hero.querySelector("img")).toBeNull();
     expect(hero.querySelector("svg")).not.toBeNull();
   });
+
+  it("keeps LeafScene and default hero copy when logo_url and login_scene are both set, keeping the header logo", async () => {
+    const hash = String.fromCharCode(35);
+    const chromeColor = `${hash}134e4a`;
+    const loginSceneBoot = fixture("boot.shop-login-scene") as Boot;
+    const withChrome: Boot = {
+      ...loginSceneBoot,
+      panel: {
+        ...loginSceneBoot.panel,
+        brand: { ...loginSceneBoot.panel.brand, chrome_color: chromeColor },
+      },
+    };
+
+    const view = renderPanel("/admin/login", [], withChrome);
+    const main = screen.getByRole("main");
+    const headerLogo = within(main).getByRole("img", { name: "Tiệm bánh Lá" });
+    expect(headerLogo.getAttribute("src")).toBe(`${window.location.origin}/images/logo.svg`);
+
+    const hero = screen.getByRole("complementary", { name: "Hình lá trang trí" });
+    expect(within(hero).queryByRole("img")).toBeNull();
+    expect(hero.querySelector("svg")).not.toBeNull();
+    expect(within(hero).getByRole("heading", { level: 2 }).textContent).toBe("Dữ liệu quản trị của bạn ở cùng một nơi.");
+    expect(hero.textContent).toContain("Tiếng Việt trước, tiền tính bằng đồng, tìm không cần dấu.");
+    view.unmount();
+
+    // When visible and WebGL is available, LeafScene mounts with chromeColor's derived leaf palette.
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      x: 0,
+      y: 0,
+      top: 0,
+      left: 0,
+      right: 680,
+      bottom: 860,
+      width: 680,
+      height: 860,
+      toJSON: () => ({}),
+    } as DOMRect);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(((kind: string) =>
+      kind === "webgl2" || kind === "webgl"
+        ? ({ getExtension: () => ({ loseContext: vi.fn() }) } as unknown as WebGLRenderingContext)
+        : null) as typeof HTMLCanvasElement.prototype.getContext);
+    mockMountLeafScene.mockImplementation((host: HTMLElement) => {
+      const canvas = document.createElement("canvas");
+      host.appendChild(canvas);
+      return { dispose: () => canvas.remove() };
+    });
+
+    const mounted = renderPanel("/admin/login", [], withChrome);
+    await waitFor(() => expect(mockMountLeafScene).toHaveBeenCalledTimes(1));
+    expect(mockMountLeafScene).toHaveBeenCalledWith(
+      expect.any(HTMLElement),
+      expect.objectContaining({ chromeLeaf: chromeLeafPalettes(chromeColor) }),
+    );
+    expect(screen.getByRole("complementary", { name: "Hình lá trang trí" }).querySelector("canvas")).not.toBeNull();
+    mounted.unmount();
+  });
+
+  it("behaves like default when login_scene is set without logo_url", () => {
+    const noLogoScene: Boot = {
+      ...boot,
+      panel: {
+        ...boot.panel,
+        brand: { ...boot.panel.brand, login_scene: true },
+      },
+    };
+    renderPanel("/admin/login", [], noLogoScene);
+    const main = screen.getByRole("main");
+    expect(within(main).queryByRole("img")).toBeNull();
+    const hero = screen.getByRole("complementary", { name: "Hình lá trang trí" });
+    expect(within(hero).queryByRole("img")).toBeNull();
+    expect(hero.querySelector("svg")).not.toBeNull();
+  });
+
+  it("login page with logo_url and login_scene passes axe in light and dark modes", async () => {
+    const user = userEvent.setup();
+    const hash = String.fromCharCode(35);
+    const loginSceneBoot = fixture("boot.shop-login-scene") as Boot;
+    const withChrome: Boot = {
+      ...loginSceneBoot,
+      panel: {
+        ...loginSceneBoot.panel,
+        brand: { ...loginSceneBoot.panel.brand, chrome_color: `${hash}134e4a` },
+      },
+    };
+
+    const view = renderPanel("/admin/login", [], withChrome);
+    const lightResults = await axe.run(view.container, {
+      runOnly: { type: "tag", values: WCAG_TAGS },
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(lightResults.violations).toEqual([]);
+
+    await user.click(screen.getByRole("button", { name: "Đổi giao diện sáng / tối" }));
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    const darkResults = await axe.run(view.container, {
+      runOnly: { type: "tag", values: WCAG_TAGS },
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(darkResults.violations).toEqual([]);
+  }, 15_000);
 });
 
 describe("two-step sign-in", () => {

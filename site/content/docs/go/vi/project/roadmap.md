@@ -5,7 +5,11 @@ description: Các hạng mục đã phát hành ở Tinoleaf go/v0.2.0 và kế 
 order: 132
 ---
 
-Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.0` đến `go/v0.2.5` (đồng bộ với Rust `v0.2.0` đến `v0.2.5`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.0` đến `go/v0.2.6` (đồng bộ với Rust `v0.2.0` đến `v0.2.6`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+
+## Đã phát hành ở go/v0.2.6 {#da-phat-hanh-0-2-6}
+
+- **Hình lá ở trang đăng nhập có logo, khối hero theo màu panel:** `LoginScene()` giữ hình lá 3D ở khối hình trang đăng nhập khi panel có logo; logo vẫn ở đầu trang. Biểu đồ `area_hero` theo màu khung hoặc màu thương hiệu của panel. Schema `v1.11` (`CHANGELOG.md`).
 
 ## Đã phát hành ở go/v0.2.5 {#da-phat-hanh-0-2-5}
 
@@ -44,6 +48,6 @@ Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.
 - **Đang cân nhắc, chưa hẹn ngày:** đa tổ chức (`{path}/{tenant}/...`), cộng tác thời gian thực (WebSocket / SSE), hệ plugin đóng gói ngoài, sinh API công khai REST / GraphQL, trợ lý AI tích hợp. Đây là ý tưởng, chưa phải cam kết (`README.md` mục Roadmap).
 
 :::cards
-- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `go/v0.2.5` và `v0.2.5`.
-- project/limitations | Giới hạn đã biết ở 0.2 | Xem các giới hạn phạm vi hiện hành ở `go/v0.2.5`.
+- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `go/v0.2.6` và `v0.2.6`.
+- project/limitations | Giới hạn đã biết ở 0.2 | Xem các giới hạn phạm vi hiện hành ở `go/v0.2.6`.
 :::

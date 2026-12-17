@@ -50,9 +50,15 @@ func prefixAssetURL(prefix, raw string) string {
 // info is the panel as the renderer knows it.
 func (p *Panel[U]) info() schema.PanelInfo {
 	return schema.PanelInfo{
-		ID:       p.id,
-		Path:     p.path,
-		Brand:    schema.Brand{Name: p.brand, LogoURL: p.logoURL, Color: p.brandColor, ChromeColor: p.chromeColor},
+		ID:   p.id,
+		Path: p.path,
+		Brand: schema.Brand{
+			Name:        p.brand,
+			LogoURL:     p.logoURL,
+			Color:       p.brandColor,
+			ChromeColor: p.chromeColor,
+			LoginScene:  p.loginScene,
+		},
 		Locale:   schema.Locale(p.locale),
 		Timezone: p.timezone,
 

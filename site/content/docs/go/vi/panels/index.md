@@ -18,7 +18,8 @@ Một `*tinoleaf.Panel[U]` định nghĩa một khu quản trị hoàn chỉnh g
 | `.Path("/admin")` | `"/" + id` | Tiền tố URL phục vụ trang khung HTML và toàn bộ endpoint JSON |
 | `.AssetPrefix("/go")` | `""` | Tiền tố tuỳ chọn ghép vào URL `/vendor/tinoleaf/` trong khung HTML khi đứng sau reverse proxy |
 | `.Brand("Shop")` | `id` | Tên thương hiệu ở đầu thanh bên, trang đăng nhập và thẻ `<title>` trình duyệt |
-| `.Logo("/logo.svg")` | `""` (lá Tinoleaf) | Đường dẫn ảnh logo riêng (cùng nguồn); thay lá Tinoleaf ở thanh bên, đầu thẻ đăng nhập và khối minh hoạ trang đăng nhập |
+| `.Logo("/logo.svg")` | `""` (lá Tinoleaf) | Đường dẫn ảnh logo riêng (cùng nguồn); thay lá Tinoleaf ở thanh bên, đầu thẻ đăng nhập và khối minh hoạ trang đăng nhập (trừ khi bật `.LoginScene()`) |
+| `.LoginScene()` | Tắt | Giữ hình lá 3D (theo `ChromeColor` nếu có) cùng chữ mặc định ở khối minh hoạ trang đăng nhập kể cả khi đã đặt `.Logo(..)`; logo vẫn hiện ở đầu trang |
 | `.BrandColor("#1a40a0")` | `""` (xanh Tino) | Màu thương hiệu dạng `#rrggbb` cho nút chính, mục menu đang chọn và chữ thương hiệu, tự tính đạt tương phản WCAG AA trên nền sáng và tối |
 | `.ChromeColor("#0f2a6e")` | `""` (khung mặc định) | Màu nền khung dạng `#rrggbb` cho thanh bên, thanh trên và khối minh hoạ trang đăng nhập ở cả sáng và tối, độc lập với `BrandColor` |
 | `.Locale(tinoleaf.Vi)` | `tinoleaf.Vi` | Ngôn ngữ mặc định cho giao diện và thông báo máy chủ (`tinoleaf.Vi` hoặc `tinoleaf.En`) |
@@ -38,12 +39,13 @@ Mỗi panel có thể mang màu thương hiệu, màu khung và ảnh logo riên
 
 Bạn cũng có thể đặt kèm ảnh logo cùng nguồn trên cùng builder:
 
-```go check="NewPanel,Brand,BrandColor,ChromeColor,Logo,Access"
+```go check="NewPanel,Brand,BrandColor,ChromeColor,Logo,LoginScene,Access"
 panel := tinoleaf.NewPanel[models.User]("warehouse").
 	Brand("Bếp & Kho").
 	BrandColor("#0f766e").
 	ChromeColor("#134e4a").
 	Logo("/images/warehouse-logo.svg").
+	LoginScene().
 	Access(policies.ViewWarehousePanel)
 ```
 
@@ -52,7 +54,8 @@ panel := tinoleaf.NewPanel[models.User]("warehouse").
   - Chữ và biểu tượng màu thương hiệu (`--color-brand-ink`) tự chỉnh để đạt ≥ 4,5:1 trên nền sáng (`#ffffff`) và tự làm sáng để đạt ≥ 4,5:1 trên nền tối (`#111815`), tự tính lại khi người dùng chuyển sáng/tối.
   - `--color-brand` giữ đúng màu gốc cho các chi tiết không chứa chữ (chấm trạng thái, thanh tiến độ); `--color-brand-50/100/200` pha loãng từ màu gốc theo nền sáng/tối.
 - **Màu khung (`.ChromeColor("#rrggbb")`):** độc lập hoàn toàn với `BrandColor`. Khi đặt, nền thanh bên, thanh trên và khối minh hoạ (cùng hình lá) ở trang đăng nhập lấy sắc từ màu khung ở cả khu khách lẫn khu nhân viên, cả sáng lẫn tối (ở chế độ tối, nền khung tự làm tối thêm cho hợp nền tối). Mọi cặp chữ/nền trong khung (chữ chính/phụ/mờ, mục đang chọn kèm viền nhận diện, ô đếm, ô tìm kiếm, nhãn môi trường, tên panel) đều đạt **≥ 4,5:1** và được áp qua CSSOM giữ nguyên CSP. Khi bỏ trống, khung giữ nguyên mặc định của khu mà không đè bất kỳ token nào; màu sai dạng `#rrggbb` dừng ứng dụng lúc khởi động giống `BrandColor`.
-- **Logo cùng nguồn (`.Logo(..)`):** ảnh phải nằm cùng nguồn với ứng dụng (chính sách CSP `img-src 'self' data:`; đường dẫn ngoài nguồn hoặc khác giao thức HTTP/HTTPS sẽ bị bỏ qua). Khi hợp lệ, logo xuất hiện ở thanh bên, đầu trang đăng nhập và **thay cho hình lá 3D** ở khối minh hoạ (`AuthHero`) bên cạnh biểu mẫu đăng nhập (logo đặt giữa vùng minh hoạ với cỡ vừa phải, giữ nguyên tiêu đề và mô tả). Không đặt `Logo` thì trang đăng nhập giữ nguyên hình lá mặc định.
+- **Logo cùng nguồn (`.Logo(..)`):** ảnh phải nằm cùng nguồn với ứng dụng (chính sách CSP `img-src 'self' data:`; đường dẫn ngoài nguồn hoặc khác giao thức HTTP/HTTPS sẽ bị bỏ qua). Khi hợp lệ, logo xuất hiện ở thanh bên, đầu trang đăng nhập và mặc định **thay cho hình lá 3D** ở khối minh hoạ (`AuthHero`) bên cạnh biểu mẫu đăng nhập (logo đặt giữa vùng minh hoạ với cỡ vừa phải, giữ nguyên tiêu đề và mô tả). Không đặt `Logo` thì trang đăng nhập giữ nguyên hình lá mặc định.
+- **Giữ hình lá 3D khi có logo (`.LoginScene()`):** phát `panel.brand.login_scene: true` trong cả `Boot` và `Page` (vắng khi không gọi). Khối minh hoạ bên phải trang đăng nhập giữ nguyên hình lá 3D (theo `ChromeColor` nếu có) cùng nhãn, tiêu đề và đoạn chữ mặc định kể cả khi panel đặt `.Logo(..)` cùng nguồn, trong khi logo vẫn hiện ở đầu trang đăng nhập và thanh bên. Bật `.LoginScene()` mà không đặt `Logo` cho kết quả như mặc định.
 
 ## Thông báo kiểm dữ liệu {#thong-bao-kiem-du-lieu}
 

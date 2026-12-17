@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 import type { DatetimeField as Node } from "../../schema";
@@ -9,30 +9,36 @@ const field: Node = { type: "datetime", name: "publish_at", label: "Đăng lúc"
 const control = () => screen.getByLabelText("Đăng lúc") as HTMLInputElement;
 
 it("shows the instant as wall time in the panel time zone", () => {
+  // tino-ui 2.16.0: DateTimeInput is a text box with its own calendar, dd/mm/yyyy HH:mm; values in and out stay ISO.
   const { update } = renderField(DatetimeField, { field, value: "2026-12-01T08:00:00+07:00" });
-  expect(control().type).toBe("datetime-local");
-  expect(control().value).toBe("2026-12-01T08:00");
+  expect(control().type).toBe("text");
+  expect(control().value).toBe("01/12/2026 08:00");
   update({ value: "2026-12-01T01:00:00Z" });
-  expect(control().value).toBe("2026-12-01T08:00");
+  expect(control().value).toBe("01/12/2026 08:00");
   update({ value: null });
   expect(control().value).toBe("");
 });
 
 it("follows the panel time zone, not the computer's", () => {
   renderField(DatetimeField, { field, value: "2026-12-01T08:00:00+07:00", ctx: { timezone: "UTC" } });
-  expect(control().value).toBe("2026-12-01T01:00");
+  expect(control().value).toBe("01/12/2026 01:00");
 });
 
-it("sends the typed wall time as RFC 3339 with the panel offset", () => {
+it("sends the typed wall time as RFC 3339 with the panel offset", async () => {
+  const user = userEvent.setup();
   const { onChange } = renderField(DatetimeField, { field, value: "2026-12-01T08:00:00+07:00" });
-  fireEvent.change(control(), { target: { value: "2026-12-01T09:30" } });
+  await user.clear(control());
+  await user.type(control(), "01/12/2026 09:30");
+  await user.tab();
   expect(onChange).toHaveBeenLastCalledWith("2026-12-01T09:30:00+07:00");
-  expect(control().value).toBe("2026-12-01T09:30");
+  expect(control().value).toBe("01/12/2026 09:30");
 });
 
-it("sends null once emptied", () => {
+it("sends null once emptied", async () => {
+  const user = userEvent.setup();
   const { onChange } = renderField(DatetimeField, { field, value: "2026-12-01T08:00:00+07:00" });
-  fireEvent.change(control(), { target: { value: "" } });
+  await user.clear(control());
+  await user.tab();
   expect(onChange).toHaveBeenLastCalledWith(null);
 });
 

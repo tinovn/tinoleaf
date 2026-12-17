@@ -8,6 +8,7 @@ import { createSessionGuard } from "./api/session-guard";
 import { App } from "./app";
 import { applyBrandColor } from "./brand/brand-tokens";
 import { applyChromeColor } from "./brand/chrome-tokens";
+import { applyHeroColor } from "./brand/hero-tokens";
 import { createRouter, goToLogin } from "./router";
 import { applyTheme, initialTheme } from "./shell/use-theme";
 import { parseBoot, type Boot } from "./schema";
@@ -34,6 +35,7 @@ if (root) {
     const boot = parseBoot(root.dataset.boot);
     applyBrandColor(boot.panel.brand.color, initial);
     applyChromeColor(boot.panel.brand.chrome_color, initial);
+    applyHeroColor(boot.panel.brand.color, boot.panel.brand.chrome_color, initial);
     mount(root, boot);
   } catch (error) {
     // No React tree to draw an error with: one plain line, never HTML.

@@ -1,4 +1,4 @@
-// tino-ui 2.15.2 (e889fca). Không sửa tay: chạy sync
+// tino-ui 2.17.1 (c804d21). Không sửa tay: chạy sync
 // Mọi chữ hiển thị của tino-ui. App truyền `labels` (Partial) vào TinoUIProvider để đè bản tiếng Việt.
 export interface Labels {
   close: string;
@@ -110,4 +110,31 @@ export interface Labels {
   unlimited: string;
   /** (2.12.0) Nhãn nhóm chọn ngôn ngữ trên thanh trên và trong menu tài khoản (Topbar.locale). */
   language: string;
+  /** (2.16.0) Ngôn ngữ lịch cho `DateTimeInput` và `DateRangeInput`. */
+  dateLocale: "vi" | "en";
+  /** (2.16.0) Gợi ý định dạng trong ô `DateTimeInput` và `DateRangeInput`. */
+  datePlaceholder: string;
+  dateTimePlaceholder: string;
+  timePlaceholder: string;
+  /** (2.16.0) Nhãn nút mở lớp chọn ngày/giờ (`aria-label`). */
+  openDatePicker: string;
+  openDateTimePicker: string;
+  openTimePicker: string;
+  openDateRangePicker: string;
+  /** (2.16.0) Nhãn hộp thoại lớp chọn ngày/giờ (`role="dialog"`). */
+  datePickerDialog: string;
+  dateTimePickerDialog: string;
+  timePickerDialog: string;
+  dateRangePickerDialog: string;
+  /** (2.16.0) Tiêu đề cột giờ/phút và nút chân lớp chọn ngày/giờ. */
+  dateHour: string;
+  dateMinute: string;
+  dateClear: string;
+  dateToday: string;
+  dateNow: string;
+  dateDone: string;
+  /** (2.16.0) Tên tháng trong ô chọn tháng (1–12), VD "Tháng 12" / "December". */
+  dateMonth: (month: number) => string;
+  /** (2.16.0) Tiêu đề tháng và năm của lịch, VD "Tháng 12/2026" / "December 2026". */
+  dateMonthYear: (month: number, year: number) => string;
 }

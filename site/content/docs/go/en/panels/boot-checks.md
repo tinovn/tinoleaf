@@ -14,7 +14,7 @@ When `laravel.New` registers `tinoleaf.New(panels...)`, Tinoleaf compiles every 
 client := tests.New(t)
 ```
 
-| Check | Requirement in `go/v0.2.5` |
+| Check | Requirement in `go/v0.2.6` |
 | --- | --- |
 | Renderer schema version | Embedded `go/dist/BUILD.txt` must match `tinoleaf.SchemaVersion` (`1`) |
 | Multiple panels | Several panels may share one user type `U` side by side (such as `/admin` and `/warehouse`); duplicate panel IDs, duplicate paths, or nested paths (such as `/admin` and `/admin/stock`) stop boot |

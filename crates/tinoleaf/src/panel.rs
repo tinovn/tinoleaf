@@ -102,6 +102,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 logo_url: None,
                 color: None,
                 chrome_color: None,
+                login_scene: false,
             },
             locale: Locale::Vi,
             timezone: "Asia/Ho_Chi_Minh".to_owned(),
@@ -165,6 +166,13 @@ impl<U: Send + Sync + 'static> Panel<U> {
     #[must_use]
     pub fn chrome_color(mut self, color: impl Into<String>) -> Self {
         self.brand.chrome_color = Some(color.into());
+        self
+    }
+
+    /// Keeps the 3D leaf scene in the sign-in hero even when [`Panel::logo_url`] is set.
+    #[must_use]
+    pub fn login_scene(mut self) -> Self {
+        self.brand.login_scene = true;
         self
     }
 

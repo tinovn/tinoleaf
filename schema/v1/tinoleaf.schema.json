@@ -241,6 +241,10 @@
           "type": "string",
           "pattern": "^#[0-9a-fA-F]{6}$",
           "description": "Frame background colour (sidebar and top bar) as #rrggbb. The renderer derives the frame tokens at AA contrast in light and dark modes; absent keeps the area's default frame."
+        },
+        "login_scene": {
+          "const": true,
+          "description": "Keep the 3D leaf scene in the sign-in hero even when logo_url is set; absent is the default (a same-origin logo replaces the scene in the hero)."
         }
       },
       "required": [

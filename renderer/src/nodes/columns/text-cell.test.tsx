@@ -1,3 +1,5 @@
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -266,5 +268,171 @@ describe("TextCell with link", () => {
     expect(anchor.hasAttribute("download")).toBe(true);
     expect(anchor.querySelector("button")).toBeNull();
     expect(screen.getByRole("button", { name: "Sao chép ảnh gốc" })).toBeTruthy();
+  });
+});
+
+interface AxeViolation {
+  id: string;
+  impact?: string | null;
+  help: string;
+  nodes: Array<{ target: string[] }>;
+}
+
+interface AxeRunner {
+  run(
+    context: Document | Element,
+    options?: { runOnly?: { type: "tag"; values: string[] }; rules?: Record<string, { enabled: boolean }> },
+  ): Promise<{ violations: AxeViolation[] }>;
+}
+
+const req = createRequire(resolve(process.cwd(), "package.json"));
+const axe = createRequire(req.resolve("@axe-core/playwright"))("axe-core") as AxeRunner;
+const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+describe("toTableColumn with description", () => {
+  it("renders long descriptions with full title, zero-intrinsic truncation classes, and no extra tab stop", async () => {
+    const user = userEvent.setup();
+    const onRowClick = vi.fn();
+    const longUrl = `https://example.com/${"a".repeat(120)}`;
+    const title = "Trang đích chiến dịch mùa thu năm nay";
+    const col: TextColumn = {
+      type: "text",
+      name: "title",
+      label: "Tiêu đề",
+      description: "target_url",
+      limit: 21,
+    };
+    const tableRow: Row = {
+      _key: "1",
+      _can: { update: true, delete: false },
+      title,
+      target_url: longUrl,
+    };
+
+    render(
+      <DataTable
+        caption="Liên kết"
+        mobile="cards"
+        columns={[toTableColumn(col, ctx)]}
+        rows={[tableRow]}
+        rowKey={(r) => r._key}
+        onRowClick={onRowClick}
+      />,
+    );
+
+    const desc = screen.getByText(longUrl);
+    expect(desc.tagName).toBe("SPAN");
+    expect(desc.getAttribute("title")).toBe(longUrl);
+    expect(desc.getAttribute("tabindex")).toBeNull();
+    expect(desc.className.split(/\s+/)).toEqual(expect.arrayContaining(["block", "w-0", "min-w-full", "truncate"]));
+
+    // Main cell keeps its single tooltip button tab stop; description adds none and still lets row clicks work.
+    const buttons = screen.getAllByRole("button");
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]?.getAttribute("aria-label")).toBe(title);
+
+    await user.click(desc);
+    expect(onRowClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("adds no tab stop inside a cell whose main text is not truncated", () => {
+    const longEmail = `${"m".repeat(148)}@example.com`;
+    const col: TextColumn = {
+      type: "text",
+      name: "name",
+      label: "Khách",
+      description: "email",
+    };
+    const tableRow: Row = {
+      _key: "1",
+      _can: { update: true, delete: false },
+      name: "Nguyễn Minh Anh",
+      email: longEmail,
+    };
+
+    render(
+      <DataTable
+        caption="Khách hàng"
+        mobile="cards"
+        columns={[toTableColumn(col, ctx)]}
+        rows={[tableRow]}
+        rowKey={(r) => r._key}
+      />,
+    );
+
+    const desc = screen.getByText(longEmail);
+    expect(desc.getAttribute("title")).toBe(longEmail);
+    expect(desc.getAttribute("tabindex")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("omits the sub line when description is empty, null, or missing", () => {
+    const col: TextColumn = {
+      type: "text",
+      name: "name",
+      label: "Khách",
+      description: "email",
+    };
+    const tableCol = toTableColumn(col, ctx);
+    const rows: Row[] = [
+      { _key: "1", _can: { update: true, delete: false }, name: "Khách rỗng", email: "" },
+      { _key: "2", _can: { update: true, delete: false }, name: "Khách null", email: null },
+      { _key: "3", _can: { update: true, delete: false }, name: "Khách thiếu" },
+    ];
+
+    for (const r of rows) {
+      expect(tableCol.sub?.(r)).toBeUndefined();
+    }
+
+    const { container } = render(
+      <DataTable
+        caption="Khách hàng"
+        mobile="cards"
+        columns={[tableCol]}
+        rows={rows}
+        rowKey={(r) => r._key}
+      />,
+    );
+
+    expect(container.querySelectorAll("tbody td .text-ink-3")).toHaveLength(0);
+    expect(container.querySelectorAll("tbody td span[title]")).toHaveLength(0);
+  });
+
+  it("passes axe WCAG 2.2 AA with long descriptions with and without limit", async () => {
+    const longUrl = `https://example.com/${"a".repeat(120)}`;
+    const longEmail = `${"m".repeat(148)}@example.com`;
+    const cols: TextColumn[] = [
+      { type: "text", name: "title", label: "Tiêu đề", description: "target_url", limit: 21 },
+      { type: "text", name: "name", label: "Khách", description: "email" },
+    ];
+    const tableRow: Row = {
+      _key: "1",
+      _can: { update: true, delete: false },
+      title: "Trang đích chiến dịch mùa thu năm nay",
+      target_url: longUrl,
+      name: "Nguyễn Minh Anh",
+      email: longEmail,
+    };
+
+    render(
+      <TinoUIProvider>
+        <DataTable
+          caption="Liên kết và khách hàng"
+          mobile="cards"
+          columns={cols.map((c) => toTableColumn(c, ctx))}
+          rows={[tableRow]}
+          rowKey={(r) => r._key}
+        />
+      </TinoUIProvider>,
+    );
+
+    const results = await axe.run(document.body, {
+      runOnly: { type: "tag", values: WCAG_TAGS },
+      rules: { "color-contrast": { enabled: false } },
+    });
+    const summary = results.violations.map(
+      (v) => `${v.id} (${v.impact ?? "unknown"}): ${v.help} [${v.nodes.map((n) => n.target.join(" ")).join(" | ")}]`,
+    );
+    expect(summary).toEqual([]);
   });
 });

@@ -431,6 +431,7 @@ mod tests {
                     logo_url: None,
                     color: None,
                     chrome_color: None,
+                    login_scene: false,
                 },
                 locale: Locale::Vi,
                 timezone: "Asia/Ho_Chi_Minh".into(),

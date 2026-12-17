@@ -6,6 +6,38 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [go/v0.2.6] - 2026-12-17
+
+The Laravel Go version, same scope as `0.2.6` (`schema/v1` `1.11`, same HTTP contract, byte-identical `go/dist`).
+
+### Added
+
+- `Panel.LoginScene()`: keep the 3D leaf scene on the login hero when the panel has a logo.
+
+### Changed
+
+- Same as `0.2.6`: the `area_hero` chart follows `ChromeColor`, or `BrandColor` when there is no frame colour; demo accounts are quick sign-in cards under the login button; tino-ui 2.17.1 with a single top-bar search field.
+
+### Fixed
+
+- Same as `0.2.6`: a long `TextColumn` description no longer widens the table.
+
+## [0.2.6] - 2026-12-17
+
+### Added
+
+- Sign-in 3D leaf scene with a custom logo (schema v1.11): `Panel::login_scene()` in Rust and `Panel.LoginScene()` in Go emit `Brand.login_scene: true` in `Boot` (HTML shell) and `Page.panel.brand` (omitted when unset), so the sign-in hero keeps `LeafScene` (tinted by `chrome_color` when set) and default hero copy even when `logo_url` is set while keeping the logo in the sign-in header.
+
+### Changed
+
+- Renderer: `area_hero` chart widgets now derive hero surface, glow, text, stroke, accent, tooltip, and dark-mode ring tokens from `brand.chrome_color` (falling back to `brand.color`) via CSSOM at WCAG AA contrast, leaving default tokens untouched when neither colour is set.
+- Renderer: the demo accounts of a public demo now sit under the sign-in button as compact cards (3 per row, 2 at 390 px) under a "Quick sign-in (demo accounts)" heading; one click fills the form and signs in, the clicked card shows the busy state, an error keeps the account in the form, and the form starts empty.
+- Renderer: tino-ui 2.17.1 (from 2.15.2). The top-bar search at 1241 px and wider opens in place over its hint pill, so there is one search field with the results dropping beneath it instead of a second input under the bar; also brings the 2.16.0 date and time picker components and the 2.17.0 icons.
+
+### Fixed
+
+- Renderer: `TextColumn::description` no longer widens auto-layout table columns; it fills the column width set by the main text, truncates with an ellipsis in tables and mobile cards, and shows the full text on hover via `title`.
+
 ## [go/v0.2.5] - 2026-12-17
 
 The Laravel Go version, same scope as `0.2.5` (`schema/v1` `1.10`, same HTTP contract, byte-identical `go/dist`).
