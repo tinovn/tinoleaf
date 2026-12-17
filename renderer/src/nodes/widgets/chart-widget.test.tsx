@@ -248,3 +248,80 @@ it("keeps sibling widgets rendered when ChartWidget fails", async () => {
   expect(await screen.findByText(ctx.text.widgetFailed)).toBeTruthy();
   expect(screen.getAllByText(ctx.text.widgetFailed)).toHaveLength(1);
 });
+
+it("fills card height across states, centers empty/error vertically, and keeps data charts top-aligned", async () => {
+  // Loading state stretches the card and keeps skeletons top-aligned.
+  const loadingView = renderWidget(<ChartWidget widget={barWidget} ctx={ctx} />, pending);
+  const loadingCard = loadingView.container.querySelector("section");
+  expect(loadingCard?.className).toContain("h-full");
+  expect(loadingCard?.className).toContain("flex-1");
+  expect(loadingView.container.querySelector('[aria-busy="true"]')?.closest(".justify-center")).toBeNull();
+  loadingView.unmount();
+
+  // Bar data chart stretches the card without centering the plot.
+  const barView = renderWidget(<ChartWidget widget={barWidget} ctx={ctx} />, () => Promise.resolve(revenueData));
+  expect(await screen.findByText("140.570.000 đ")).toBeTruthy();
+  const barCard = barView.container.querySelector("section");
+  expect(barCard?.className).toContain("h-full");
+  expect(barCard?.className).toContain("flex-1");
+  expect(screen.getByRole("group", { name: "Doanh thu theo ngày" }).closest(".justify-center")).toBeNull();
+  barView.unmount();
+
+  // Line data chart stretches the card without centering the plot.
+  const lineWidget: ChartNode = {
+    type: "chart",
+    id: "ty-le-line",
+    title: "Tỷ lệ line",
+    variant: "line",
+    format: "percent",
+  };
+  const lineView = renderWidget(<ChartWidget widget={lineWidget} ctx={ctx} />, () =>
+    Promise.resolve({
+      labels: ["T2", "T3"],
+      series: [{ name: "Hoàn tất", color: "success", values: [92, 95] }],
+    }),
+  );
+  const linePlot = await screen.findByRole("group", { name: "Tỷ lệ line" });
+  expect(lineView.container.querySelector("section")?.className).toContain("h-full");
+  expect(linePlot.closest(".justify-center")).toBeNull();
+  lineView.unmount();
+
+  // Hero area chart stretches its bg-hero surface and stays top-aligned (no justify-between or justify-center).
+  const heroWidget: ChartNode = {
+    type: "chart",
+    id: "doanh-thu-hero",
+    title: "Doanh thu hero",
+    variant: "area_hero",
+    format: "money",
+    currency: "VND",
+  };
+  const heroView = renderWidget(<ChartWidget widget={heroWidget} ctx={ctx} />, () => Promise.resolve(revenueData));
+  expect(await screen.findByText("140.570.000 đ")).toBeTruthy();
+  const heroCard = heroView.container.querySelector(".bg-hero");
+  expect(heroCard?.className).toContain("h-full");
+  expect(heroCard?.className).toContain("flex-1");
+  expect(heroCard?.className).not.toContain("justify-between");
+  expect(heroCard?.className).not.toContain("justify-center");
+  heroView.unmount();
+
+  // Empty state centers vertically inside the stretched card body.
+  const emptyView = renderWidget(<ChartWidget widget={barWidget} ctx={ctx} />, () =>
+    Promise.resolve({ labels: [], series: [] }),
+  );
+  const emptyHeading = await screen.findByText(ctx.text.widgetEmpty);
+  const emptyCenter = emptyHeading.closest(".justify-center");
+  expect(emptyCenter).toBeTruthy();
+  expect(emptyCenter?.className).toContain("flex-col");
+  expect(emptyCenter?.className).toContain("h-full");
+  expect(emptyView.container.querySelector("section")?.className).toContain("h-full");
+  emptyView.unmount();
+
+  // Error state centers vertically inside the stretched card body.
+  const errorView = renderWidget(<ChartWidget widget={barWidget} ctx={ctx} />, serverAnswer(500, { message: "err" }));
+  const errorTitle = await screen.findByText(ctx.text.widgetFailed);
+  const errorCenter = errorTitle.closest(".justify-center");
+  expect(errorCenter).toBeTruthy();
+  expect(errorCenter?.className).toContain("flex-col");
+  expect(errorCenter?.className).toContain("h-full");
+  expect(errorView.container.querySelector("section")?.className).toContain("h-full");
+});

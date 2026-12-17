@@ -42,12 +42,12 @@ export function DashboardPage({ page }: { page: Page }) {
           <EmptyState icon="grid" title={t.dashboardEmptyTitle} text={t.dashboardEmptyText} />
         </div>
       ) : (
-        <div className="grid grid-cols-(--cols-split) items-start gap-6">
+        <div className="grid grid-cols-(--cols-split) items-stretch gap-6">
           {widgets.map((widget, i) => (
             <section
               key={`${String(widget.id)}:${i}`}
               aria-label={(widget as { title?: string }).title}
-              className={cx("min-w-0", whole[i] && "col-span-full")}
+              className={cx("flex h-full min-w-0 flex-col", whole[i] && "col-span-full")}
             >
               <WidgetNode widget={widget} ctx={ctx} />
             </section>

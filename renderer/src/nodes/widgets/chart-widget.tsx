@@ -212,7 +212,7 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
     return (
       <section
         aria-label={widget.title}
-        className="flex min-w-0 flex-col justify-between overflow-hidden rounded-card bg-hero px-5 pt-[18px] pb-3.5 text-hero-ink shadow-hero-ring"
+        className="flex h-full min-w-0 flex-1 flex-col overflow-hidden rounded-card bg-hero px-5 pt-[18px] pb-3.5 text-hero-ink shadow-hero-ring"
       >
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
           <div className="min-w-0">
@@ -290,9 +290,17 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
   if (query.isPending) {
     body = <ChartLoading hero={widget.variant === "area_hero"} />;
   } else if (failed || !data) {
-    body = <WidgetError error={query.error} text={ctx.text} onRetry={() => void query.refetch()} />;
+    body = (
+      <div className="flex h-full min-h-0 flex-1 flex-col justify-center">
+        <WidgetError error={query.error} text={ctx.text} onRetry={() => void query.refetch()} />
+      </div>
+    );
   } else if (isEmptyChart(data)) {
-    body = <EmptyState icon="bars" title={ctx.text.widgetEmpty} text={ctx.text.chartEmptyText} />;
+    body = (
+      <div className="flex h-full min-h-0 flex-1 flex-col justify-center">
+        <EmptyState icon="bars" title={ctx.text.widgetEmpty} text={ctx.text.chartEmptyText} />
+      </div>
+    );
   } else if (widget.variant === "line") {
     const lineSeries: LineSeries[] = data.series.map((item, idx) => {
       const style = LINE_STYLE[seriesColor(item.color, idx)];
@@ -328,7 +336,12 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
   }
 
   return (
-    <Card title={widget.title} sub={widget.subtitle} actions={headerActions}>
+    <Card
+      title={widget.title}
+      sub={widget.subtitle}
+      actions={headerActions}
+      className="h-full flex-1 [&>div]:flex [&>div]:flex-col"
+    >
       {body}
     </Card>
   );

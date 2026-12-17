@@ -42,7 +42,7 @@ pub fn numbers() -> StatsWidget<User> {
 pub fn latest_orders() -> TableWidget<OrderResource> {
     TableWidget::<OrderResource>::latest("don-moi", 5)
         .title("Đơn mới nhất")
-        .span(WidgetSpan::Full)
+        .span(WidgetSpan::Main)
         .column(TextColumn::make(Order::code).label("Đơn").mono())
         .column(
             TextColumn::make(Order::customer_id)
@@ -59,7 +59,7 @@ pub fn latest_orders() -> TableWidget<OrderResource> {
 pub fn pending_orders() -> TableWidget<OrderResource> {
     TableWidget::<OrderResource>::latest("don-cho-xac-nhan", 5)
         .title("Đơn chờ xử lý")
-        .span(WidgetSpan::Full)
+        .span(WidgetSpan::Side)
         .query(|query, _user| query.filter(Order::status.eq(OrderStatus::New)))
         .column(TextColumn::make(Order::code).label("Đơn").mono())
         .column(

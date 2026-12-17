@@ -71,3 +71,56 @@ test("the revenue chart loads 14 days, switches to 7 days from the server, and s
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test("latest and pending orders sit side by side at equal height at 1440 and stack at 390", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/admin");
+
+  const latest = page.getByRole("region", { name: "Đơn mới nhất" });
+  const pending = page.getByRole("region", { name: "Đơn chờ xử lý" });
+  const latestTable = latest.getByRole("table", { name: "Đơn mới nhất" });
+  const pendingTable = pending.getByRole("table", { name: "Đơn chờ xử lý" });
+  await expect(latestTable).toBeVisible();
+  await expect(pendingTable).toBeVisible();
+  await expect(latestTable).not.toHaveAttribute("aria-busy", "true");
+  await expect(pendingTable).not.toHaveAttribute("aria-busy", "true");
+
+  await expect
+    .poll(async () => {
+      const latestBox = await latest.boundingBox();
+      const pendingBox = await pending.boundingBox();
+      if (!latestBox || !pendingBox) return "not laid out";
+      const sameRow = Math.abs(latestBox.y - pendingBox.y) <= 1;
+      const sameHeight = Math.abs(latestBox.height - pendingBox.height) <= 1;
+      const sideBySide = pendingBox.x > latestBox.x;
+      return sameRow && sameHeight && sideBySide
+        ? "paired"
+        : `latest ${JSON.stringify(latestBox)} pending ${JSON.stringify(pendingBox)}`;
+    })
+    .toBe("paired");
+
+  // Confirm the inner DataTable cards themselves fill both regions to the same height.
+  const latestCardBox = await latest.locator("section").first().boundingBox();
+  const pendingCardBox = await pending.locator("section").first().boundingBox();
+  expect(latestCardBox).toBeTruthy();
+  expect(pendingCardBox).toBeTruthy();
+  expect(Math.abs(latestCardBox!.y - pendingCardBox!.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(latestCardBox!.height - pendingCardBox!.height)).toBeLessThanOrEqual(1);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(async () => {
+      const latestBox = await latest.boundingBox();
+      const pendingBox = await pending.boundingBox();
+      if (!latestBox || !pendingBox) return "not laid out";
+      const stacked = pendingBox.y >= latestBox.y + latestBox.height - 1;
+      const sameWidth = Math.abs(latestBox.width - pendingBox.width) <= 1;
+      return stacked && sameWidth
+        ? "stacked"
+        : `latest ${JSON.stringify(latestBox)} pending ${JSON.stringify(pendingBox)}`;
+    })
+    .toBe("stacked");
+
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});

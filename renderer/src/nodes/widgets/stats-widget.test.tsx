@@ -89,3 +89,52 @@ it("no stats: an empty card under the widget title", async () => {
   expect(await screen.findByText("Chưa có dữ liệu")).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Tháng này" })).toBeTruthy();
 });
+
+it("fills height across states, keeps KPI cards top-aligned, and centers empty/error vertically", async () => {
+  // Loading state stretches wrapper, KPI grid, and skeleton cards without centering.
+  const loadingView = renderWidget(<StatsWidget widget={widget} ctx={ctx} />, pending);
+  const loadingRoot = loadingView.container.firstElementChild;
+  const loadingGrid = loadingRoot?.querySelector(".grid");
+  expect(loadingRoot?.className).toContain("h-full");
+  expect(loadingRoot?.className).toContain("flex-1");
+  expect(loadingGrid?.className).toContain("flex-1");
+  expect(loadingGrid?.firstElementChild?.className).toContain("h-full");
+  expect(loadingView.container.querySelector(".justify-center")).toBeNull();
+  loadingView.unmount();
+
+  // Data state stretches wrapper, KPI grid, and KPI cards with top alignment.
+  const dataView = renderWidget(<StatsWidget widget={widget} ctx={ctx} />, ok);
+  expect(await screen.findByText("128,4 tr")).toBeTruthy();
+  const dataRoot = dataView.container.firstElementChild;
+  const dataGrid = dataRoot?.querySelector(".grid");
+  expect(dataRoot?.className).toContain("h-full");
+  expect(dataRoot?.className).toContain("flex-1");
+  expect(dataGrid?.className).toContain("flex-1");
+  expect(dataGrid?.firstElementChild?.className).toContain("h-full");
+  expect(dataGrid?.firstElementChild?.className).toContain("justify-start!");
+  expect(dataView.container.querySelector(".justify-center")).toBeNull();
+  dataView.unmount();
+
+  // Empty state stretches Card and centers EmptyState vertically.
+  const emptyView = renderWidget(<StatsWidget widget={{ ...widget, title: "Tháng này" }} ctx={ctx} />, () =>
+    Promise.resolve({ stats: [] }),
+  );
+  const emptyTitle = await screen.findByText(ctx.text.widgetEmpty);
+  const emptyCenter = emptyTitle.closest(".justify-center");
+  expect(emptyView.container.querySelector("section")?.className).toContain("h-full");
+  expect(emptyView.container.querySelector("section")?.className).toContain("flex-1");
+  expect(emptyCenter).toBeTruthy();
+  expect(emptyCenter?.className).toContain("flex-col");
+  expect(emptyCenter?.className).toContain("h-full");
+  emptyView.unmount();
+
+  // Error state stretches Card and centers ErrorState vertically.
+  const errorView = renderWidget(<StatsWidget widget={widget} ctx={ctx} />, serverAnswer(500, { message: "err" }));
+  const errorTitle = await screen.findByText(ctx.text.widgetFailed);
+  const errorCenter = errorTitle.closest(".justify-center");
+  expect(errorView.container.querySelector("section")?.className).toContain("h-full");
+  expect(errorView.container.querySelector("section")?.className).toContain("flex-1");
+  expect(errorCenter).toBeTruthy();
+  expect(errorCenter?.className).toContain("flex-col");
+  expect(errorCenter?.className).toContain("h-full");
+});
