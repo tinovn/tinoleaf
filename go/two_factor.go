@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	json "encoding/json/v2"
+	"errors"
 	"fmt"
 	"image/color"
 	"strings"
@@ -37,6 +38,47 @@ const recoveryCodeCount = 8
 const recoveryAlphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
 var base32NoPad = base32.StdEncoding.WithPadding(base32.NoPadding)
+
+// TOTPSecretCipher encrypts the TOTP secrets kept in TwoFactorTable with the application's own key or key
+// service instead of APP_KEY. Register it once for the whole application with Package.TOTPCipher; without
+// one, the secrets are encrypted with APP_KEY as before.
+//
+// Tinoleaf calls Encrypt when a user sets up two-step sign-in, before anything is stored, and Decrypt each
+// time it checks a code (sign-in, confirming the setup, VerifyTOTP). An error from either one fails that
+// request: nothing is stored, no code is accepted, and Tinoleaf never falls back to APP_KEY or to the plain
+// secret. userID is the user's AuthIdentifier, to bind the stored value to its user (as associated data,
+// say).
+type TOTPSecretCipher interface {
+	// Encrypt returns the text to store for the base32 secret of the user userID.
+	Encrypt(ctx context.Context, userID, secret string) (string, error)
+	// Decrypt returns the base32 secret back from the text Encrypt stored for the user userID.
+	Decrypt(ctx context.Context, userID, stored string) (string, error)
+}
+
+// sealTOTPSecret is the stored form of secret: the application's cipher when it has one, else APP_KEY. A
+// cipher that hands back the secret itself (or nothing) is refused, so a mistake in it cannot store the
+// secret in plain text.
+func sealTOTPSecret(ctx context.Context, cipher TOTPSecretCipher, userID, secret string) (string, error) {
+	if cipher == nil {
+		return crypt.EncryptString(ctx, secret)
+	}
+	stored, err := cipher.Encrypt(ctx, userID, secret)
+	if err != nil {
+		return "", err
+	}
+	if stored == "" || strings.Contains(stored, secret) {
+		return "", errors.New("tinoleaf: the TOTP secret cipher returned the secret unencrypted; nothing was stored")
+	}
+	return stored, nil
+}
+
+// openTOTPSecret is the base32 secret from its stored form, through the same cipher as sealTOTPSecret.
+func openTOTPSecret(ctx context.Context, cipher TOTPSecretCipher, userID, stored string) (string, error) {
+	if cipher == nil {
+		return crypt.DecryptString(ctx, stored)
+	}
+	return cipher.Decrypt(ctx, userID, stored)
+}
 
 // CreateTwoFactorTable creates the two-step sign-in table. Register it in
 // database/migrations/migrations.go:
@@ -92,13 +134,13 @@ func twoFactorEnabled(ctx context.Context, userID string) (*twoFactor, error) {
 }
 
 // startTwoFactor makes a new unconfirmed secret for the user, replacing an unconfirmed one, and returns it
-// in base32.
-func startTwoFactor(ctx context.Context, userID string) (string, error) {
+// in base32. The secret is encrypted with cipher (the application's, or APP_KEY when nil).
+func startTwoFactor(ctx context.Context, cipher TOTPSecretCipher, userID string) (string, error) {
 	secret, err := newTOTPSecret()
 	if err != nil {
 		return "", err
 	}
-	encrypted, err := crypt.EncryptString(ctx, secret)
+	encrypted, err := sealTOTPSecret(ctx, cipher, userID, secret)
 	if err != nil {
 		return "", err
 	}
@@ -118,9 +160,10 @@ func removeTwoFactor(ctx context.Context, userID string) (int64, error) {
 }
 
 // matchingStep is the time step the code matches (now, or one step either side), when it is later than the
-// last step used; 0 when none does.
-func (t *twoFactor) matchingStep(ctx context.Context, code string) (int64, error) {
-	secret, err := crypt.DecryptString(ctx, t.Secret)
+// last step used; 0 when none does. The secret is decrypted with cipher (the application's, or APP_KEY when
+// nil); a failure to decrypt is an error, never a wrong code.
+func (t *twoFactor) matchingStep(ctx context.Context, cipher TOTPSecretCipher, code string) (int64, error) {
+	secret, err := openTOTPSecret(ctx, cipher, t.UserID, t.Secret)
 	if err != nil {
 		return 0, err
 	}

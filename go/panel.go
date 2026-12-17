@@ -50,6 +50,9 @@ type Panel[U auth.Authenticatable] struct {
 	environmentLabel string
 	userRoles        func(*U) string
 	profile          *Profile
+	// totpCipher is the application's cipher for TOTP secrets, set on every panel by Package.Register; nil
+	// uses APP_KEY.
+	totpCipher TOTPSecretCipher
 
 	// all is every panel of the application, as Register received them, for the panel picker.
 	all []AnyPanel
@@ -184,5 +187,7 @@ func (p *Panel[U]) resources() []ResourceOf[U] {
 
 func (p *Panel[U]) panelPath() string { return p.path }
 func (p *Panel[U]) panelID() string   { return p.id }
+
+func (p *Panel[U]) setTOTPCipher(cipher TOTPSecretCipher) { p.totpCipher = cipher }
 
 func (p *Panel[U]) globalSearchPlaceholderText() string { return p.globalSearchPlaceholder }
