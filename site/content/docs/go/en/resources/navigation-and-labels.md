@@ -16,7 +16,7 @@ A `tinoleaf.Resource[M, U]` configures its URL segment, menu placement, two-laye
 
 - **`Label` and `PluralLabel`:** `Label` holds the singular noun (`"đơn hàng"`), while `PluralLabel` names the sidebar item and list heading (`"Đơn hàng"`).
 - **`Icon`:** `Icon: schema.IconClipboard` chooses one of the 48 two-layer icons from `github.com/tinovn/tinoleaf/go/schema`.
-- **Menu groups on `Panel`:** call `.NavigationGroup("Bán hàng")` on `NewPanel` before `.Resource(orders)` to group resources under a menu heading. Resources whose `CanViewAny` ability denies the current user are omitted from `_schema` navigation automatically.
+- **Navigation groups and menu clusters on `Panel`:** call `.NavigationGroup("Bán hàng")` on `NewPanel` before `.Resource(orders)` to group resources under a sidebar heading, or `.Cluster(slug, label, icon)` + `.ClusterSection(label)` to group auxiliary resources under a single sidebar item with a sectioned secondary menu (see Menu clusters on the Panels page). Resources whose `CanViewAny` ability denies the current user are omitted from `_schema` `navigation` and `Page.cluster` automatically.
 
 ## Live counts with `NavigationBadge` {#navigation-badge}
 
@@ -34,7 +34,7 @@ Set `HiddenInNavigation: true` on `Resource` for auxiliary resources (such as ta
 
 {{go-snippet:tag-hidden-in-navigation}}
 
-- Hidden resources are omitted from `_schema` `navigation` (empty navigation groups are dropped automatically) and skip `NavigationBadge`.
+- Hidden resources are omitted from `_schema` `navigation` and `Page.cluster` items (empty navigation groups and cluster sections are dropped automatically) and skip `NavigationBadge`; when placed inside a `.Cluster(..)`, their own pages still carry `Page.cluster` while at least one other resource in the cluster is visible.
 - All routes (`{path}/{slug}`, `_schema?page={slug}`, `_rows`, `_records`), permission checks (`200` when authorized, `403` when denied), global search hits, and relationship lookups (`NewSelect`, `NewMultiSelect`, `NewBelongsToMany`) remain unchanged.
 
 :::cards

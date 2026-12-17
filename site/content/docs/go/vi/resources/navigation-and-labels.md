@@ -16,7 +16,7 @@ Mỗi `tinoleaf.Resource[M, U]` định nghĩa đoạn URL, vị trí trong menu
 
 - **`Label` và `PluralLabel`:** `Label` là danh từ số ít (`"đơn hàng"`), còn `PluralLabel` hiển thị ở thanh bên và đầu trang danh sách (`"Đơn hàng"`).
 - **`Icon`:** `Icon: schema.IconClipboard` chọn một trong 48 biểu tượng hai lớp trong gói `github.com/tinovn/tinoleaf/go/schema`.
-- **Nhóm menu trên `Panel`:** gọi `.NavigationGroup("Bán hàng")` trên `NewPanel` trước `.Resource(orders)` để gom các mục liên quan. Những resource mà `CanViewAny` từ chối người dùng hiện tại sẽ tự ẩn khỏi `navigation` trong `_schema`.
+- **Nhóm tiêu đề và nhóm menu trên `Panel`:** gọi `.NavigationGroup("Bán hàng")` trên `NewPanel` trước `.Resource(orders)` để gom các mục dưới một tiêu đề thanh bên, hoặc dùng `.Cluster(slug, label, icon)` + `.ClusterSection(label)` để gom nhiều resource phụ vào một mục thanh bên kèm menu con nhiều phần (xem mục Nhóm menu ở trang Panel). Những resource mà `CanViewAny` từ chối người dùng hiện tại sẽ tự ẩn khỏi `navigation` và `Page.cluster` trong `_schema`.
 
 ## Số đếm cạnh mục menu với `NavigationBadge` {#so-dem-menu}
 
@@ -34,7 +34,7 @@ Gán hàm `NavigationBadge: func(ctx context.Context, user *U) (int64, error)` t
 
 {{go-snippet:tag-hidden-in-navigation}}
 
-- Resource ẩn không xuất hiện trong `navigation` của `_schema` (nhóm menu rỗng tự bị lược bỏ) và không gọi `NavigationBadge`.
+- Resource ẩn không xuất hiện trong `navigation` hay danh sách mục con của `Page.cluster` (nhóm tiêu đề và phần rỗng tự bị lược bỏ) và không gọi `NavigationBadge`; nếu nằm trong một `.Cluster(..)`, các trang của chính nó vẫn giữ `Page.cluster` khi nhóm còn mục nhìn thấy.
 - Mọi đường dẫn (`{path}/{slug}`, `_schema?page={slug}`, `_rows`, `_records`), kiểm quyền (`200` khi được phép, `403` khi không có quyền), tìm toàn panel và tra cứu quan hệ (`NewSelect`, `NewMultiSelect`, `NewBelongsToMany`) vẫn hoạt động bình thường.
 
 :::cards

@@ -162,8 +162,12 @@ func TestTheMenuCountsWaitingOrders(t *testing.T) {
 			t.Errorf("customers menu item %+v, want no badge", g.Items[1])
 		}
 	}
-	if n := len(groups); n < 2 || groups[n-2] != "Bán hàng" || groups[n-1] != "Hàng hoá" {
-		t.Errorf("menu groups %v", groups)
+	if !slices.Equal(groups, []string{"", "Bán hàng", "Hàng hoá", ""}) {
+		t.Errorf("menu groups %v, want [\"\" \"Bán hàng\" \"Hàng hoá\" \"\"]", groups)
+	}
+	last := page.Navigation[len(page.Navigation)-1]
+	if len(last.Items) != 1 || last.Items[0].Page != "cai-dat" {
+		t.Errorf("trailing cluster nav group = %+v, want single item cai-dat", last.Items)
 	}
 }
 
