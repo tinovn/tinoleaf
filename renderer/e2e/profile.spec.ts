@@ -65,7 +65,10 @@ test("kitchen staff turn on two-step sign-in, sign in with a code and turn it of
   await typeCode(page, totp(secret));
 
   const codes = page.getByRole("dialog", { name: "Lưu mã khôi phục" });
-  await expect(codes.getByRole("list", { name: "Các mã khôi phục" }).getByRole("listitem")).toHaveCount(8);
+  // Confirming hashes the eight recovery codes: ~4 s on the debug-built Rust Shop, more on a busy test machine.
+  await expect(codes.getByRole("list", { name: "Các mã khôi phục" }).getByRole("listitem")).toHaveCount(8, {
+    timeout: 15_000,
+  });
   await expectNoViolations(page, "mã khôi phục");
   await codes.getByRole("button", { name: "Tôi đã lưu các mã" }).click();
   await expect(page.getByText("Đang bật", { exact: true })).toBeVisible();
