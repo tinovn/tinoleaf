@@ -58,13 +58,13 @@ function Title({ title }: { title: string | undefined }) {
 
 function StatsLoading({ title }: { title: string | undefined }) {
   return (
-    <div aria-busy="true">
+    <div aria-busy="true" className="flex h-full min-h-0 flex-1 flex-col">
       <Title title={title} />
-      <KpiGrid>
+      <KpiGrid className="flex-1">
         {Array.from({ length: LOADING_CARDS }, (_, i) => (
           <div
             key={i}
-            className="@container/kpi flex min-w-0 flex-col gap-2.5 rounded-card bg-panel p-5 shadow-card max-sm:p-4"
+            className="@container/kpi flex h-full min-w-0 flex-col gap-2.5 rounded-card bg-panel p-5 shadow-card max-sm:p-4"
           >
             <div className="flex min-w-0 flex-col items-start gap-2 @min-[168px]/kpi:flex-row @min-[168px]/kpi:items-center @min-[168px]/kpi:gap-3">
               <Skeleton className="size-9 shrink-0 rounded-tile" />
@@ -91,22 +91,26 @@ export function StatsWidget({ widget, ctx }: { widget: StatsNode; ctx: WidgetCon
   if (query.isError || !Array.isArray(stats)) {
     if (leavingPage(query.error)) return null;
     return (
-      <Card title={widget.title}>
-        <WidgetError error={query.error} text={ctx.text} onRetry={() => void query.refetch()} />
+      <Card title={widget.title} className="h-full flex-1 [&>div]:flex [&>div]:flex-col">
+        <div className="flex h-full min-h-0 flex-1 flex-col justify-center">
+          <WidgetError error={query.error} text={ctx.text} onRetry={() => void query.refetch()} />
+        </div>
       </Card>
     );
   }
   if (stats.length === 0) {
     return (
-      <Card title={widget.title}>
-        <EmptyState title={ctx.text.widgetEmpty} />
+      <Card title={widget.title} className="h-full flex-1 [&>div]:flex [&>div]:flex-col">
+        <div className="flex h-full min-h-0 flex-1 flex-col justify-center">
+          <EmptyState title={ctx.text.widgetEmpty} />
+        </div>
       </Card>
     );
   }
   return (
-    <div>
+    <div className="flex h-full min-h-0 flex-1 flex-col">
       <Title title={widget.title} />
-      <KpiGrid>
+      <KpiGrid className="flex-1">
         {stats.map((stat, i) => (
           <Kpi
             key={i}
@@ -117,6 +121,7 @@ export function StatsWidget({ widget, ctx }: { widget: StatsNode; ctx: WidgetCon
             chip={stat.badge?.label}
             tone={stat.badge ? TONE[stat.badge.color] : undefined}
             note={stat.description}
+            className="h-full justify-start!"
           />
         ))}
       </KpiGrid>

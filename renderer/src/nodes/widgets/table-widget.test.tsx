@@ -129,3 +129,53 @@ it("renders linked TextColumn cells from row._urls without triggering row naviga
     container.removeEventListener("click", stopJsdomNav);
   }
 });
+
+it("fills table card height across states, centers empty/error vertically, and keeps rows top-aligned", async () => {
+  // Loading state stretches outer wrapper and table card without stretching table rows.
+  const loadingView = renderWidget(<TableWidget widget={widget} ctx={ctx} />, pending);
+  const loadingRoot = loadingView.container.firstElementChild;
+  const loadingCard = loadingView.container.querySelector("section");
+  expect(loadingRoot?.className).toContain("h-full");
+  expect(loadingRoot?.className).toContain("flex-1");
+  expect(loadingCard?.className).toContain("h-full");
+  expect(loadingCard?.className).toContain("flex-1");
+  expect(loadingCard?.className).not.toContain("[&_table]:h-full");
+  expect(loadingView.container.querySelector(".justify-center")).toBeNull();
+  loadingView.unmount();
+
+  // Data rows stretch the card body wrapper and stay top-aligned (not centered).
+  const dataView = renderWidget(<TableWidget widget={widget} ctx={ctx} />, ok);
+  const firstCode = await screen.findByText("DH-1042");
+  const dataCard = dataView.container.querySelector("section");
+  expect(dataCard?.className).toContain("h-full");
+  expect(dataCard?.className).toContain("flex-1");
+  expect(dataCard?.className).toContain("[&>div:first-of-type]:flex-1");
+  expect(dataCard?.className).not.toContain("[&_table]:h-full");
+  expect(firstCode.closest(".justify-center")).toBeNull();
+  dataView.unmount();
+
+  // Empty state stretches table container and centers EmptyState vertically.
+  const emptyView = renderWidget(<TableWidget widget={widget} ctx={ctx} />, () => Promise.resolve({ data: [] }));
+  const emptyTitle = await screen.findByText(ctx.text.widgetEmpty);
+  const emptyCard = emptyView.container.querySelector("section");
+  const emptyCenter = emptyTitle.closest(".justify-center");
+  expect(emptyCard?.className).toContain("h-full");
+  expect(emptyCard?.className).toContain("[&_table]:h-full");
+  expect(emptyCard?.className).toContain("[&_td]:align-middle");
+  expect(emptyCenter).toBeTruthy();
+  expect(emptyCenter?.className).toContain("flex-col");
+  expect(emptyCenter?.className).toContain("h-full");
+  emptyView.unmount();
+
+  // Error state stretches table container and centers ErrorState vertically.
+  const errorView = renderWidget(<TableWidget widget={widget} ctx={ctx} />, serverAnswer(500, { message: "err" }));
+  const errorTitle = await screen.findByText(ctx.text.widgetFailed);
+  const errorCard = errorView.container.querySelector("section");
+  const errorCenter = errorTitle.closest(".justify-center");
+  expect(errorCard?.className).toContain("h-full");
+  expect(errorCard?.className).toContain("[&_table]:h-full");
+  expect(errorCard?.className).toContain("[&_td]:align-middle");
+  expect(errorCenter).toBeTruthy();
+  expect(errorCenter?.className).toContain("flex-col");
+  expect(errorCenter?.className).toContain("h-full");
+});
