@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Renderer: `area_hero` chart widgets now derive hero surface, glow, text, stroke, accent, tooltip, and dark-mode ring tokens from `brand.chrome_color` (falling back to `brand.color`) via CSSOM at WCAG AA contrast, leaving default tokens untouched when neither colour is set.
+
 ## [go/v0.2.5] - 2026-12-17
 
 The Laravel Go version, same scope as `0.2.5` (`schema/v1` `1.10`, same HTTP contract, byte-identical `go/dist`).
