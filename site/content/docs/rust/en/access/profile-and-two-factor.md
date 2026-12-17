@@ -66,7 +66,7 @@ providers.add(
 ```
 
 - **When it runs:** `encrypt` when a user sets up two-step sign-in, before anything is stored; `decrypt` each time a code is checked (sign-in, confirming the setup, step-up). `user_id` is the user's auth id as text: bind the stored value to it (as associated data, say) so a row copied to another user does not open.
-- **Fails closed:** an error from either method fails that request with `500`. The setup stores nothing, the sign-in code is refused and its time step stays unused. Tinoleaf never falls back to `APP_KEY` or to the plain secret, and refuses a cipher that hands back the secret itself.
+- **Fails closed:** an error from either method fails that request with `500`. The setup stores nothing, the sign-in code is refused and its time step stays unused. Tinoleaf never falls back to `APP_KEY` or to the plain secret, refuses a cipher that hands back the secret itself, and refuses a decrypted secret shorter than 128 bits.
 - **Without a cipher:** nothing changes. Secrets stay under `APP_KEY`; no data migration.
 - **Adding a cipher later:** rows stored before are still under `APP_KEY`. The new cipher must open them too (for example with `laravel::crypt::decrypt_string` for values without its own prefix), or those users turn two-step sign-in on again after `tinoleaf:reset-2fa`.
 
@@ -106,7 +106,7 @@ HeaderAction::<User>::with_input::<ApproveInput>("approve-payouts", "Approve pay
 - **One state with the sign-in:** a time step used at step-up is refused at sign-in, and the other way round. Codes tried at step-up count against the same limits as the panel's `_login/2fa` (5 per account and per IP address in 5 minutes), so wrong codes at step-up also lock the sign-in and wrong codes at sign-in lock step-up. A right code clears the account's count.
 - **Only while a panel handles a request:** call it from a custom action handler, a resource's `create`, `update` or `delete`, or `before_reorder`. The limits belong to that panel and that request's IP address (the request context on the Custom actions page). Anywhere else (a command, a queued job, a spawned task) it returns an error.
 - **An error is not an answer:** a database or cache failure, or a failing `TotpSecretCipher`, returns `Err`; treat it as "not verified". The secret never leaves Tinoleaf.
-- **Transactions:** custom actions run in a transaction. When the handler fails after `verify_totp` and everything rolls back, the time step is not used either.
+- **Transactions:** custom actions and write hooks run in a database transaction that a failing handler rolls back. The count of codes tried lives in the cache: with `CACHE_STORE=database` it would roll back too, so `verify_totp` refuses that store inside a transaction with an error (use `redis`, or `memory` for a single process). The time step a right code used is marked used again when the request ends, so the code stays used even after a rollback.
 
 ## Signed-in sessions {#signed-in-sessions}
 

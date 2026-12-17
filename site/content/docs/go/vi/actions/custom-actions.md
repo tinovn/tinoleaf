@@ -125,7 +125,7 @@ Delete: func(ctx context.Context, user *User, payout *Payout) error {
 | `UserRoles` | Giá trị `Panel.UserRoles` trả cho người dùng; `""` khi không khai. |
 | `IP` | Địa chỉ máy khách theo framework (`r.IP()`): sau proxy tin cậy (`m.Proxies`) là chặng gần nhất trong `X-Forwarded-For` không phải proxy tin cậy; còn lại là địa chỉ của kết nối. Framework bỏ header chuyển tiếp từ mọi máy khác. |
 | `Port` | Cổng nguồn của máy khách: cổng của chính kết nối khi `IP` là máy kết nối; sau proxy tin cậy là cổng proxy ghi kèm địa chỉ đó trong `X-Forwarded-For` (`203.0.113.7:54321`), không có thì `0`. Không bao giờ lấy `X-Forwarded-Port`, vì đó là cổng máy khách kết nối tới. |
-| `RequestID` | Mã mà mọi dòng log của yêu cầu mang theo, trả về trong `X-Request-Id`. |
+| `RequestID` | Mã mà mọi dòng log của yêu cầu mang theo, trả về trong `X-Request-Id`. Máy khách có thể tự gửi mã này, nên chỉ dùng để nối các dòng log, không dùng làm khoá bí mật hay khoá duy nhất. |
 
 - **Sau nginx:** muốn ghi cổng nguồn thì cho proxy ghi cổng kèm địa chỉ, ví dụ `proxy_set_header X-Forwarded-For "$remote_addr:$remote_port";`.
 - **Có ở đâu:** mọi yêu cầu đã đăng nhập của panel, sau `Access` và `LoginGuard`; không có ở `_login`. Ngoài yêu cầu của panel, `RequestContextFrom` trả `false`.

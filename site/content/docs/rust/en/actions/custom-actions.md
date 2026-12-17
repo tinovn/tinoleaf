@@ -127,7 +127,7 @@ async fn delete(record: Payout) -> laravel::Result<()> {
 | `user_roles` | What `Panel::user_roles` gives for the user; `None` without it. |
 | `ip` | The client's address as the framework reports it (`request.ip()`): behind a trusted proxy (`middleware.trust_proxies([..])`), the nearest `X-Forwarded-For` hop that is not a trusted proxy; otherwise the connection's peer. The framework drops forwarded headers from any other peer. |
 | `port` | The client's source port: the connection's own port when `ip` is the peer; behind a trusted proxy, the port written with that address in `X-Forwarded-For` (`203.0.113.7:54321`), else `None`. Never `X-Forwarded-Port`, which is the port the client connected to. |
-| `request_id` | The id every log line of the request carries, returned in `X-Request-Id`. |
+| `request_id` | The id every log line of the request carries, returned in `X-Request-Id`. A client may send its own, so use it to correlate logs, not as a secret or unique key. |
 
 - **Behind nginx:** to log source ports, have the proxy write the port with the address, for example `proxy_set_header X-Forwarded-For "$remote_addr:$remote_port";`.
 - **Where it is set:** every signed-in request of a panel, after `access(..)` and `login_guard(..)`; not on `_login`. It is `None` outside a panel request, and in a task spawned with `tokio::spawn` or `laravel::task::spawn`: read it first and move the copy in.

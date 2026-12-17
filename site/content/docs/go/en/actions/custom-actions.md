@@ -125,7 +125,7 @@ Delete: func(ctx context.Context, user *User, payout *Payout) error {
 | `UserRoles` | What `Panel.UserRoles` gives for the user; `""` without it. |
 | `IP` | The client's address as the framework reports it (`r.IP()`): behind a trusted proxy (`m.Proxies`), the nearest `X-Forwarded-For` hop that is not a trusted proxy; otherwise the connection's peer. The framework drops forwarded headers from any other peer. |
 | `Port` | The client's source port: the connection's own port when `IP` is the peer; behind a trusted proxy, the port written with that address in `X-Forwarded-For` (`203.0.113.7:54321`), else `0`. Never `X-Forwarded-Port`, which is the port the client connected to. |
-| `RequestID` | The id every log line of the request carries, returned in `X-Request-Id`. |
+| `RequestID` | The id every log line of the request carries, returned in `X-Request-Id`. A client may send its own, so use it to correlate logs, not as a secret or unique key. |
 
 - **Behind nginx:** to log source ports, have the proxy write the port with the address, for example `proxy_set_header X-Forwarded-For "$remote_addr:$remote_port";`.
 - **Where it is set:** every signed-in request of a panel, after `Access` and `LoginGuard`; not on `_login`. Outside a panel request, `RequestContextFrom` returns `false`.
