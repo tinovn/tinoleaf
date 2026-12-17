@@ -356,4 +356,6 @@ export const en: Text = {
   clearSelection: "Clear selection",
   // Link actions (1.10)
   opensNewTab: "(opens in a new tab)",
+  // Menu clusters (1.12)
+  clusterNavSelect: (label) => `Items in ${label}`,
 };

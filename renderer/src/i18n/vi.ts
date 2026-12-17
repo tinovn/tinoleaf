@@ -367,6 +367,8 @@ export const vi = {
   clearSelection: "Bỏ chọn",
   // Action liên kết (1.10)
   opensNewTab: "(mở trong thẻ mới)",
+  // Nhóm menu (1.12)
+  clusterNavSelect: (label: string) => `Mục trong ${label}`,
 };
 
 export type Text = typeof vi;

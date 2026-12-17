@@ -26,7 +26,7 @@ import { queryKeys, useApi, useMe } from "../api/queries";
 import { PanelLogo } from "../brand/tinoleaf-logo";
 import { useText } from "../i18n";
 import { loginHref, pageHref, useRouter, type Route } from "../router";
-import type { Boot, Locale, NavGroup } from "../schema";
+import type { Boot, Locale, NavGroup, Page } from "../schema";
 import { useTopbarLocale } from "./lang-switch";
 import { NoAccessPage } from "./no-access-page";
 import { NotificationBell } from "./notification-bell";
@@ -46,8 +46,9 @@ export function initialsOf(name: string): string {
   return `${first}${last}`.toLocaleUpperCase();
 }
 
-/** Page id of the menu item that is open for a route: the resource of list, create and edit pages. */
-export function navKeyOf(route: Route): string | null {
+/** Page id of the menu item that is open for a route: the cluster slug when inside a cluster, else the resource. */
+export function navKeyOf(route: Route, clusterSlug?: string | null): string | null {
+  if (clusterSlug) return clusterSlug;
   switch (route.name) {
     case "dashboard":
       return "";
@@ -59,6 +60,18 @@ export function navKeyOf(route: Route): string | null {
     default:
       return null;
   }
+}
+
+/** Cluster slug that matches the current route (guards against stale placeholder data when leaving a cluster). */
+function activeClusterSlug(route: Route, page: Page | undefined, isPlaceholderData: boolean): string | undefined {
+  const cluster = page?.cluster;
+  if (!cluster) return undefined;
+  if (!isPlaceholderData) return cluster.slug;
+  const routeKey = navKeyOf(route);
+  if (routeKey === null) return undefined;
+  if (routeKey === cluster.slug) return cluster.slug;
+  const inCluster = cluster.sections.some((section) => section.items.some((item) => item.page === routeKey));
+  return inCluster ? cluster.slug : undefined;
 }
 
 function toGroups(navigation: readonly NavGroup[], base: string): UINavGroup[] {
@@ -162,6 +175,8 @@ export function PanelShell({ boot, route, pageId, pathname, theme, onToggleTheme
     panels && panels.length >= 2 ? (
       <PanelSwitcher panels={panels} currentId={panelId} />
     ) : undefined;
+  const clusterSlug =
+    pageId !== null ? activeClusterSlug(route, schema.data, schema.isPlaceholderData) : undefined;
   return (
     <AppFrame
       area={staff ? "nhan-vien" : "khach"}
@@ -184,7 +199,7 @@ export function PanelShell({ boot, route, pageId, pathname, theme, onToggleTheme
             mark: <PanelLogo brand={boot.panel.brand} tone="frame" mark />,
           }}
           groups={toGroups(schema.data?.navigation ?? [], base)}
-          current={navKeyOf(route) ?? ""}
+          current={navKeyOf(route, clusterSlug) ?? ""}
           env={environment}
         />
       }
