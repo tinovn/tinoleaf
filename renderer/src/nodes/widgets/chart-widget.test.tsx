@@ -1,4 +1,6 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { createApiClient } from "../../api/client";
@@ -324,4 +326,143 @@ it("fills card height across states, centers empty/error vertically, and keeps d
   expect(errorCenter?.className).toContain("flex-col");
   expect(errorCenter?.className).toContain("h-full");
   expect(errorView.container.querySelector("section")?.className).toContain("h-full");
+});
+
+interface AxeViolation {
+  id: string;
+  impact?: string | null;
+  help: string;
+  nodes: Array<{ target: string[] }>;
+}
+
+interface AxeRunner {
+  run(
+    context: Document | Element,
+    options?: { runOnly?: { type: "tag"; values: string[] }; rules?: Record<string, { enabled: boolean }> },
+  ): Promise<{ violations: AxeViolation[] }>;
+}
+
+const req = createRequire(resolve(process.cwd(), "package.json"));
+const axe = createRequire(req.resolve("@axe-core/playwright"))("axe-core") as AxeRunner;
+const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+it("resizes area_hero AreaChart height with ResizeObserver, clamps at 104 px, disconnects on unmount, and passes axe", async () => {
+  interface ObserverRecord {
+    targets: Set<Element>;
+    disconnected: boolean;
+    notify: (target: Element, height: number) => void;
+  }
+  const observers: ObserverRecord[] = [];
+  class FakeResizeObserver {
+    private readonly record: ObserverRecord;
+    constructor(cb: ResizeObserverCallback) {
+      const targets = new Set<Element>();
+      this.record = {
+        targets,
+        disconnected: false,
+        notify: (target: Element, height: number) => {
+          if (this.record.disconnected || !targets.has(target)) return;
+          cb(
+            [
+              {
+                target,
+                contentRect: {
+                  x: 0,
+                  y: 0,
+                  top: 0,
+                  left: 0,
+                  right: 600,
+                  bottom: height,
+                  width: 600,
+                  height,
+                  toJSON: () => ({}),
+                },
+              } as ResizeObserverEntry,
+            ],
+            this as unknown as ResizeObserver,
+          );
+        },
+      };
+      observers.push(this.record);
+    }
+    observe(target: Element) {
+      this.record.targets.add(target);
+    }
+    unobserve(target: Element) {
+      this.record.targets.delete(target);
+    }
+    disconnect() {
+      this.record.disconnected = true;
+      this.record.targets.clear();
+    }
+  }
+
+  vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+  try {
+    const heroWidget: ChartNode = {
+      type: "chart",
+      id: "doanh-thu-hero-fill",
+      title: "Doanh thu hero",
+      subtitle: "Đơn đã thanh toán",
+      variant: "area_hero",
+      format: "money",
+      currency: "VND",
+    };
+    const view = renderWidget(<ChartWidget widget={heroWidget} ctx={ctx} />, () => Promise.resolve(revenueData));
+    expect(await screen.findByText("140.570.000 đ")).toBeTruthy();
+
+    const plot = screen.getByRole("group", { name: "Doanh thu hero" });
+    const heroCard = view.container.querySelector(".bg-hero") as HTMLElement;
+    const absLayer = plot.parentElement?.parentElement as HTMLElement;
+    const heroBox = absLayer.parentElement as HTMLElement;
+
+    expect(heroBox.className).toContain("relative");
+    expect(heroBox.className).toContain("mt-3");
+    expect(heroBox.className).toContain("min-h-[128px]");
+    expect(heroBox.className).toContain("flex-1");
+    expect(absLayer.className).toContain("absolute");
+    expect(absLayer.className).toContain("inset-x-0");
+    expect(absLayer.className).toContain("top-0");
+
+    const heroObserver = observers.find((o) => o.targets.has(heroBox));
+    expect(heroObserver).toBeDefined();
+
+    // Unstretched box (exact 104 px plot + 24 px axis row = 128 px) keeps 104 px height.
+    act(() => heroObserver!.notify(heroBox, 128));
+    expect(plot.style.height).toBe("104px");
+
+    // Stretched box (320 px) grows AreaChart plot to 320 - 24 = 296 px.
+    act(() => heroObserver!.notify(heroBox, 320));
+    expect(plot.style.height).toBe("296px");
+
+    // Dot, axis ticks, and tooltip stay intact and interactive at the taller height.
+    expect(plot.querySelector(".bg-hero-stroke")).toBeTruthy();
+    const axisRow = plot.nextElementSibling as HTMLElement | null;
+    expect(axisRow?.textContent).toContain("02/12");
+    expect(axisRow?.textContent).toContain("15/12");
+    expect(screen.getByRole("status").textContent).toContain("15/12");
+    fireEvent.keyDown(plot, { key: "Home" });
+    expect(screen.getByRole("status").textContent).toContain("02/12");
+
+    // axe WCAG 2.2 AA stays clean on the stretched hero widget.
+    const results = await axe.run(heroCard, {
+      runOnly: { type: "tag", values: WCAG_TAGS },
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(results.violations).toEqual([]);
+
+    // Shrinking the box lowers the chart height accordingly and never drops below 104 px.
+    act(() => heroObserver!.notify(heroBox, 220));
+    expect(plot.style.height).toBe("196px");
+    act(() => heroObserver!.notify(heroBox, 128));
+    expect(plot.style.height).toBe("104px");
+    act(() => heroObserver!.notify(heroBox, 80));
+    expect(plot.style.height).toBe("104px");
+
+    // Unmounting disconnects the ResizeObserver.
+    view.unmount();
+    expect(heroObserver!.disconnected).toBe(true);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
