@@ -5,7 +5,11 @@ description: Các hạng mục đã phát hành ở Tinoleaf 0.2.0 và kế ho�
 order: 132
 ---
 
-Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` đến `0.2.8` (`v0.2.8` và `go/v0.2.8`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` đến `0.2.9` (`v0.2.9` và `go/v0.2.9`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+
+## Đã phát hành ở 0.2.9 {#da-phat-hanh-0-2-9}
+
+- **Bảo trì:** renderer lên tino-ui 2.19.0 (lịch vẫn nằm trong bundle chính) và vite 8.3.7 để vá lỗ hổng của máy chủ dev. Schema `v1.12` giữ nguyên.
 
 ## Đã phát hành ở 0.2.8 {#da-phat-hanh-0-2-8}
 
@@ -56,6 +60,6 @@ Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` �
 - **Đang cân nhắc, chưa hẹn ngày:** đa tổ chức (`{path}/{tenant}/...`), cộng tác thời gian thực (WebSocket / SSE), hệ plugin đóng gói ngoài, sinh API công khai REST / GraphQL, trợ lý AI tích hợp. Đây là ý tưởng, chưa phải cam kết (`README.md` mục Roadmap).
 
 :::cards
-- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `v0.2.8` và `go/v0.2.8`.
-- project/limitations | Giới hạn đã biết ở 0.2 | Xem các giới hạn phạm vi hiện hành ở `0.2.8`.
+- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `v0.2.9` và `go/v0.2.9`.
+- project/limitations | Giới hạn đã biết ở 0.2 | Xem các giới hạn phạm vi hiện hành ở `0.2.9`.
 :::

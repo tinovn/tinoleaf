@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [go/v0.2.9] - 2026-12-17
+
+The Laravel Go version, same scope as `0.2.9` (`schema/v1` `1.12`, same HTTP contract, byte-identical `go/dist`).
+
+### Changed
+
+- Same as `0.2.9`: tino-ui 2.19.0 in the renderer, built with vite 8.3.7.
+
+## [0.2.9] - 2026-12-17
+
+### Changed
+
+- Renderer: tino-ui 2.19.0 (from 2.18.0). Its date and time pickers load their calendar on demand in apps; the renderer keeps the calendar in `tinoleaf.js` (`renderer/vite.config.ts` puts a static import in place of tino-ui's `datetime-panels-loader.ts`), because a lazy chunk would import the entry and mount the app twice. No visible change.
+
+### Security
+
+- Renderer build: vite 8.3.7 (from 8.3.5) for GHSA-p4f5-76q4-ffq7, which affects the Vite dev server only; the embedded bundle is not affected.
+
 ## [go/v0.2.8] - 2026-12-17
 
 The Laravel Go version, same scope as `0.2.8` (`schema/v1` `1.12`, same HTTP contract, byte-identical `go/dist`).

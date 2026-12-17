@@ -1,11 +1,11 @@
 ---
 title: Giới hạn đã biết ở 0.2
 navTitle: Giới hạn đã biết
-description: Các giới hạn phạm vi và đánh đổi kỹ thuật được chấp nhận ở Tinoleaf go/v0.2.8, trích từ CHANGELOG.md, go/README.md và docs/quyet-dinh.md.
+description: Các giới hạn phạm vi và đánh đổi kỹ thuật được chấp nhận ở Tinoleaf go/v0.2.9, trích từ CHANGELOG.md, go/README.md và docs/quyet-dinh.md.
 order: 131
 ---
 
-Tinoleaf `go/v0.2.8` có cùng phạm vi tính năng với bản Rust `0.2.8`. Mọi ràng buộc dưới đây đều được kiểm trong mã nguồn, chặn lúc khởi động hoặc ghi nhận trong `CHANGELOG.md`, `go/README.md` và `docs/quyet-dinh.md`.
+Tinoleaf `go/v0.2.9` có cùng phạm vi tính năng với bản Rust `0.2.9`. Mọi ràng buộc dưới đây đều được kiểm trong mã nguồn, chặn lúc khởi động hoặc ghi nhận trong `CHANGELOG.md`, `go/README.md` và `docs/quyet-dinh.md`.
 
 ## Framework và trình điều khiển cơ sở dữ liệu {#csdl-va-framework}
 
@@ -29,5 +29,5 @@ Tinoleaf `go/v0.2.8` có cùng phạm vi tính năng với bản Rust `0.2.8`. M
 - guides/databases-and-search | Cơ sở dữ liệu và tìm kiếm | Cấu hình SQLite, PostgreSQL, MySQL và đánh chỉ mục tìm tiếng Việt.
 - panels/multiple-panels | Nhiều panel | Đặt nhiều panel cạnh nhau dùng chung kiểu người dùng.
 - access/profile-and-two-factor | Hồ sơ và xác thực hai bước | Bật đổi mật khẩu, 2FA TOTP và quản lý phiên đăng nhập.
-- project/roadmap | Lộ trình | Xem tính năng đã phát hành ở `go/v0.2.8` và kế hoạch cho `0.3+`.
+- project/roadmap | Lộ trình | Xem tính năng đã phát hành ở `go/v0.2.9` và kế hoạch cho `0.3+`.
 :::

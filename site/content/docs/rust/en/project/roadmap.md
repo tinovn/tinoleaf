@@ -5,7 +5,11 @@ description: Shipped Tinoleaf 0.2.0 milestones and planned capabilities after 0.
 order: 132
 ---
 
-This page tracks what shipped in `0.2.0` to `0.2.8` (`v0.2.8` and `go/v0.2.8`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `0.2.0` to `0.2.9` (`v0.2.9` and `go/v0.2.9`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in 0.2.9 {#shipped-in-0-2-9}
+
+- **Maintenance:** tino-ui 2.19.0 in the renderer (the calendar stays in the main bundle) and vite 8.3.7 for a dev-server advisory. Schema `v1.12` unchanged.
 
 ## Shipped in 0.2.8 {#shipped-in-0-2-8}
 
@@ -56,6 +60,6 @@ This page tracks what shipped in `0.2.0` to `0.2.8` (`v0.2.8` and `go/v0.2.8`) a
 - **Under consideration, no date:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant. These are ideas, not commitments (`README.md` §Roadmap).
 
 :::cards
-- project | Project overview | Check current `v0.2.8` and `go/v0.2.8` compatibility.
-- project/limitations | Known limitations in 0.2 | Review current `0.2.8` boundaries and workarounds.
+- project | Project overview | Check current `v0.2.9` and `go/v0.2.9` compatibility.
+- project/limitations | Known limitations in 0.2 | Review current `0.2.9` boundaries and workarounds.
 :::

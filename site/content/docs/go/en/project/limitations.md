@@ -1,11 +1,11 @@
 ---
 title: Known limitations in 0.2
 navTitle: Known limitations
-description: Accepted scope boundaries and technical trade-offs in Tinoleaf go/v0.2.8, sourced from CHANGELOG.md, go/README.md, and docs/quyet-dinh.md.
+description: Accepted scope boundaries and technical trade-offs in Tinoleaf go/v0.2.9, sourced from CHANGELOG.md, go/README.md, and docs/quyet-dinh.md.
 order: 131
 ---
 
-Tinoleaf `go/v0.2.8` matches the exact scope of Rust `0.2.8`. Every constraint below is verified in the codebase, enforced at startup, or documented in `CHANGELOG.md`, `go/README.md`, and `docs/quyet-dinh.md`.
+Tinoleaf `go/v0.2.9` matches the exact scope of Rust `0.2.9`. Every constraint below is verified in the codebase, enforced at startup, or documented in `CHANGELOG.md`, `go/README.md`, and `docs/quyet-dinh.md`.
 
 ## Framework and database drivers {#database-and-framework}
 
@@ -29,5 +29,5 @@ Tinoleaf `go/v0.2.8` matches the exact scope of Rust `0.2.8`. Every constraint b
 - guides/databases-and-search | Databases and search | Configure SQLite, PostgreSQL, and MySQL and index Vietnamese search.
 - panels/multiple-panels | Multiple panels | Run several panels side by side on the same user type.
 - access/profile-and-two-factor | Profile and two-step sign-in | Enable password changes, TOTP 2FA, and signed-in sessions.
-- project/roadmap | Roadmap | See shipped `go/v0.2.8` features and planned items for `0.3+`.
+- project/roadmap | Roadmap | See shipped `go/v0.2.9` features and planned items for `0.3+`.
 :::
