@@ -88,7 +88,7 @@ function makeTagEditPage(tagsPage: Page): Page {
     page: {
       kind: "edit",
       title: "Bán chạy",
-      resource: { slug: "tags", label: "Nhãn", singular_label: "nhãn" },
+      resource: { slug: "categories", label: "Danh mục", singular_label: "danh mục" },
       record_key: "1",
       can: { create: true, update: true, delete: true },
     },
@@ -109,7 +109,7 @@ function makeTagViewPage(tagsPage: Page): Page {
     page: {
       kind: "view",
       title: "Bán chạy",
-      resource: { slug: "tags", label: "Nhãn", singular_label: "nhãn" },
+      resource: { slug: "categories", label: "Danh mục", singular_label: "danh mục" },
       record_key: "1",
       can: { create: true, update: true, delete: true },
     },
@@ -117,7 +117,7 @@ function makeTagViewPage(tagsPage: Page): Page {
     infolist: {
       sections: [
         {
-          title: "Thông tin nhãn",
+          title: "Thông tin danh mục",
           entries: [{ type: "text", name: "name", label: "Tên" }],
         },
       ],
@@ -126,7 +126,7 @@ function makeTagViewPage(tagsPage: Page): Page {
 }
 
 function clusterRoutes(extra: Route[] = []): Route[] {
-  const tagsPage = structuredClone(fixture("page.shop-tags-list-in-cluster")) as Page;
+  const tagsPage = structuredClone(fixture("page.shop-categories-list-in-cluster")) as Page;
   const rootPage = structuredClone(fixture("page.shop-cluster-root")) as Page;
   const staffPage = makeStaffPage(tagsPage);
   const tagEditPage = makeTagEditPage(tagsPage);
@@ -148,16 +148,16 @@ function clusterRoutes(extra: Route[] = []): Route[] {
       if (req.method !== "GET" || req.url.pathname !== "/admin/_schema") return undefined;
       const page = req.url.searchParams.get("page");
       if (page === "cai-dat") return json(rootPage);
-      if (page === "tags") return json(tagsPage);
+      if (page === "categories") return json(tagsPage);
       if (page === "staff") return json(staffPage);
-      if (page === "tags/1/edit") return json(tagEditPage);
-      if (page === "tags/1") return json(tagViewPage);
+      if (page === "categories/1/edit") return json(tagEditPage);
+      if (page === "categories/1") return json(tagViewPage);
       return undefined;
     },
-    (req) => (req.url.pathname === "/admin/_rows/tags" ? json(tagRows()) : undefined),
+    (req) => (req.url.pathname === "/admin/_rows/categories" ? json(tagRows()) : undefined),
     (req) => (req.url.pathname === "/admin/_rows/staff" ? json(staffRows()) : undefined),
-    (req) => (req.url.pathname === "/admin/_records/tags/1" ? json(tagRecord) : undefined),
-    (req) => (req.url.pathname === "/admin/_infolist/tags/1" ? json(tagInfolist) : undefined),
+    (req) => (req.url.pathname === "/admin/_records/categories/1" ? json(tagRecord) : undefined),
+    (req) => (req.url.pathname === "/admin/_infolist/categories/1" ? json(tagInfolist) : undefined),
   ];
 }
 
@@ -171,7 +171,7 @@ afterEach(() => {
 describe("menu cluster navigation", () => {
   it("highlights the cluster item in the sidebar and renders left-column sections with aria-current", async () => {
     const user = userEvent.setup();
-    const { router } = renderPanel("/admin/tags", clusterRoutes());
+    const { router } = renderPanel("/admin/categories", clusterRoutes());
 
     expect(await screen.findByText("Bán chạy")).toBeTruthy();
 
@@ -180,17 +180,17 @@ describe("menu cluster navigation", () => {
     const clusterLink = within(mainNav).getByRole("link", { name: "Cài đặt" });
     expect(clusterLink.getAttribute("href")).toBe("/admin/cai-dat");
     expect(clusterLink.getAttribute("aria-current")).toBe("page");
-    expect(within(mainNav).queryByRole("link", { name: "Nhãn" })).toBeNull();
+    expect(within(mainNav).queryByRole("link", { name: "Danh mục" })).toBeNull();
     expect(within(mainNav).queryByRole("link", { name: "Nhân viên" })).toBeNull();
 
     // Cluster sub-navigation renders section headers and marks the active resource with aria-current="page".
     const clusterNav = screen.getByRole("navigation", { name: "Cài đặt" });
-    expect(within(clusterNav).getByText("Phân loại")).toBeTruthy();
+    expect(within(clusterNav).getByText("Hàng hoá")).toBeTruthy();
     expect(within(clusterNav).getByText("Cửa hàng")).toBeTruthy();
 
-    const tagsLink = within(clusterNav).getByRole("link", { name: "Nhãn" });
+    const tagsLink = within(clusterNav).getByRole("link", { name: "Danh mục" });
     const staffLink = within(clusterNav).getByRole("link", { name: "Nhân viên" });
-    expect(tagsLink.getAttribute("href")).toBe("/admin/tags");
+    expect(tagsLink.getAttribute("href")).toBe("/admin/categories");
     expect(tagsLink.getAttribute("aria-current")).toBe("page");
     expect(staffLink.getAttribute("href")).toBe("/admin/staff");
     expect(staffLink.getAttribute("aria-current")).toBeNull();
@@ -203,18 +203,18 @@ describe("menu cluster navigation", () => {
     expect(within(mainNav).getByRole("link", { name: "Cài đặt" }).getAttribute("aria-current")).toBe("page");
     const updatedClusterNav = screen.getByRole("navigation", { name: "Cài đặt" });
     expect(within(updatedClusterNav).getByRole("link", { name: "Nhân viên" }).getAttribute("aria-current")).toBe("page");
-    expect(within(updatedClusterNav).getByRole("link", { name: "Nhãn" }).getAttribute("aria-current")).toBeNull();
+    expect(within(updatedClusterNav).getByRole("link", { name: "Danh mục" }).getAttribute("aria-current")).toBeNull();
   });
 
   it("navigates via the narrow-screen select control with screen-reader label in vi and en", async () => {
     const user = userEvent.setup();
-    const { router } = renderPanel("/admin/tags", clusterRoutes());
+    const { router } = renderPanel("/admin/categories", clusterRoutes());
 
     expect(await screen.findByText("Bán chạy")).toBeTruthy();
 
     const clusterNav = screen.getByRole("navigation", { name: "Cài đặt" });
     const select = within(clusterNav).getByRole("combobox", { name: "Mục trong Cài đặt" }) as HTMLSelectElement;
-    expect(select.value).toBe("tags");
+    expect(select.value).toBe("categories");
 
     await user.selectOptions(select, "staff");
     await waitFor(() => expect(router.current()).toBe("/admin/staff"));
@@ -228,29 +228,29 @@ describe("menu cluster navigation", () => {
   });
 
   it("prepends the cluster item to breadcrumbs on list, edit, and view pages", async () => {
-    const listView = renderPanel("/admin/tags", clusterRoutes());
+    const listView = renderPanel("/admin/categories", clusterRoutes());
     expect(await screen.findByText("Bán chạy")).toBeTruthy();
     const listCrumbs = screen.getByRole("navigation", { name: "Vị trí trang" });
     const listClusterLink = within(listCrumbs).getByRole("link", { name: "Cài đặt" });
     expect(listClusterLink.getAttribute("href")).toBe("/admin/cai-dat");
-    expect(within(listCrumbs).getByText("Nhãn").getAttribute("aria-current")).toBe("page");
+    expect(within(listCrumbs).getByText("Danh mục").getAttribute("aria-current")).toBe("page");
     listView.unmount();
 
-    const editView = renderPanel("/admin/tags/1/edit", clusterRoutes());
+    const editView = renderPanel("/admin/categories/1/edit", clusterRoutes());
     expect(await screen.findByDisplayValue("Bán chạy")).toBeTruthy();
     const editCrumbs = screen.getByRole("navigation", { name: "Vị trí trang" });
     expect(within(editCrumbs).getByRole("link", { name: "Cài đặt" }).getAttribute("href")).toBe("/admin/cai-dat");
-    expect(within(editCrumbs).getByRole("link", { name: "Nhãn" }).getAttribute("href")).toBe("/admin/tags");
+    expect(within(editCrumbs).getByRole("link", { name: "Danh mục" }).getAttribute("href")).toBe("/admin/categories");
     expect(within(editCrumbs).getByText("Bán chạy").getAttribute("aria-current")).toBe("page");
     const editMainNav = screen.getByRole("navigation", { name: "Menu chính" });
     expect(within(editMainNav).getByRole("link", { name: "Cài đặt" }).getAttribute("aria-current")).toBe("page");
     editView.unmount();
 
-    renderPanel("/admin/tags/1", clusterRoutes());
-    expect(await screen.findByText("Thông tin nhãn")).toBeTruthy();
+    renderPanel("/admin/categories/1", clusterRoutes());
+    expect(await screen.findByText("Thông tin danh mục")).toBeTruthy();
     const viewCrumbs = screen.getByRole("navigation", { name: "Vị trí trang" });
     expect(within(viewCrumbs).getByRole("link", { name: "Cài đặt" }).getAttribute("href")).toBe("/admin/cai-dat");
-    expect(within(viewCrumbs).getByRole("link", { name: "Nhãn" }).getAttribute("href")).toBe("/admin/tags");
+    expect(within(viewCrumbs).getByRole("link", { name: "Danh mục" }).getAttribute("href")).toBe("/admin/categories");
     expect(within(viewCrumbs).getByText("Bán chạy").getAttribute("aria-current")).toBe("page");
   });
 
@@ -262,9 +262,9 @@ describe("menu cluster navigation", () => {
     // Loading skeleton is shown while schema resolves and redirects.
     expect(screen.getByRole("status", { name: "Đang tải" })).toBeTruthy();
 
-    await waitFor(() => expect(router.current()).toBe("/admin/tags"));
+    await waitFor(() => expect(router.current()).toBe("/admin/categories"));
     expect(await screen.findByText("Bán chạy")).toBeTruthy();
-    expect(replaceSpy).toHaveBeenCalledWith(null, "", "/admin/tags");
+    expect(replaceSpy).toHaveBeenCalledWith(null, "", "/admin/categories");
     expect(pushSpy).not.toHaveBeenCalled();
   });
 
@@ -290,7 +290,7 @@ describe("menu cluster navigation", () => {
 
   it("passes axe WCAG 2.2 AA on clustered pages in light and dark modes", async () => {
     const user = userEvent.setup();
-    const view = renderPanel("/admin/tags", clusterRoutes());
+    const view = renderPanel("/admin/categories", clusterRoutes());
     expect(await screen.findByText("Bán chạy")).toBeTruthy();
 
     await expectNoAxeViolations(view.container, "Clustered list page (light)");
