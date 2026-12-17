@@ -125,3 +125,70 @@ test("a main and a side widget sharing a row have equal height at 1440 and stack
     })
     .toBe("stacked");
 });
+
+test("an area_hero main widget fills stretched row height at 1440 and stacks at 390", async ({ page }) => {
+  await page.route(
+    (url) => url.pathname.endsWith("/admin/_schema") && url.searchParams.get("page") === "",
+    async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as { widgets?: { id: string; span?: string; variant?: string }[] };
+      for (const widget of body.widgets ?? []) {
+        if (widget.id === "revenue-chart") {
+          widget.variant = "area_hero";
+          widget.span = "main";
+        }
+        if (widget.id === "don-moi") widget.span = "side";
+      }
+      await route.fulfill({ response, json: body });
+    },
+  );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/admin");
+
+  const hero = page.getByRole("main").locator("section.bg-hero");
+  const latest = page.getByRole("region", { name: "Đơn mới nhất" });
+  const plot = hero.getByRole("group", { name: "Doanh thu theo ngày" });
+  const areaChart = plot.locator("..");
+
+  await expect(hero).toBeVisible();
+  await expect(plot).toBeVisible();
+  await expect(plot.locator("svg path").first()).toBeVisible();
+  await expect(plot.getByRole("status")).toContainText(/\d/);
+  await expect(latest.getByRole("table", { name: "Đơn mới nhất" })).not.toHaveAttribute("aria-busy", "true");
+
+  const boxes = async () => ({
+    hero: await hero.boundingBox(),
+    latest: await latest.boundingBox(),
+    plot: await plot.boundingBox(),
+    areaChart: await areaChart.boundingBox(),
+  });
+
+  await expect
+    .poll(async () => {
+      const b = await boxes();
+      if (!b.hero || !b.latest || !b.plot || !b.areaChart) return "not laid out";
+      const sameRow = Math.abs(b.hero.y - b.latest.y) <= 1;
+      const sameHeight = Math.abs(b.hero.height - b.latest.height) <= 1;
+      const sideBySide = b.latest.x > b.hero.x;
+      const bottomGap = b.hero.y + b.hero.height - (b.areaChart.y + b.areaChart.height);
+      const fillsHero = b.plot.height > 104 && bottomGap >= 0 && bottomGap <= 24;
+      return sameRow && sameHeight && sideBySide && fillsHero
+        ? "filled"
+        : JSON.stringify({ ...b, bottomGap });
+    })
+    .toBe("filled");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(async () => {
+      const b = await boxes();
+      if (!b.hero || !b.latest || !b.plot) return "not laid out";
+      const stacked = b.latest.y >= b.hero.y + b.hero.height - 1;
+      const sameWidth = Math.abs(b.hero.width - b.latest.width) <= 1;
+      const shrunk = Math.abs(b.plot.height - 104) <= 1;
+      return stacked && sameWidth && shrunk ? "stacked" : JSON.stringify(b);
+    })
+    .toBe("stacked");
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
