@@ -1,4 +1,4 @@
-// tino-ui 2.19.1 (994cf40). Không sửa tay: chạy sync
+// tino-ui 2.19.2 (f208a83). Không sửa tay: chạy sync
 // Thành phần lịch (react-day-picker 9.x) và hai cột chọn giờ/phút dùng chung cho DateTimeInput và DateRangeInput.
 // Không nhập tệp CSS của react-day-picker; toàn bộ tô bằng token Tailwind trong tino.css.
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";

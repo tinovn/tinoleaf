@@ -1,4 +1,4 @@
-// tino-ui 2.19.1 (994cf40). Không sửa tay: chạy sync
+// tino-ui 2.19.2 (f208a83). Không sửa tay: chạy sync
 // Nội dung lớp chọn ngày/giờ và khoảng ngày (tải lười qua datetime-panels-loader.ts khi người dùng mở lịch).
 // Tách khỏi datetime-input.tsx để react-day-picker và date-fns không lọt vào chunk khởi tạo của trang.
 import { useLayoutEffect, useMemo, useState } from "react";
