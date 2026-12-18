@@ -5,7 +5,11 @@ description: Các hạng mục đã phát hành ở Tinoleaf go/v0.2.0 và kế 
 order: 132
 ---
 
-Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.0` đến `go/v0.2.10` (đồng bộ với Rust `v0.2.0` đến `v0.2.10`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.0` đến `go/v0.2.11` (đồng bộ với Rust `v0.2.0` đến `v0.2.11`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+
+## Đã phát hành ở go/v0.2.11 {#da-phat-hanh-0-2-11}
+
+- **Sửa lỗi:** tiêu đề trang dài nằm trong 2 dòng cạnh nhóm nút, không thì nhóm nút xuống hàng dưới (tino-ui 2.19.2). Schema `v1.12` giữ nguyên.
 
 ## Đã phát hành ở go/v0.2.10 {#da-phat-hanh-0-2-10}
 
@@ -64,6 +68,6 @@ Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.
 - **Đang cân nhắc, chưa hẹn ngày:** đa tổ chức (`{path}/{tenant}/...`), cộng tác thời gian thực (WebSocket / SSE), hệ plugin đóng gói ngoài, sinh API công khai REST / GraphQL, trợ lý AI tích hợp. Đây là ý tưởng, chưa phải cam kết (`README.md` mục Roadmap).
 
 :::cards
-- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `go/v0.2.10` và `v0.2.10`.
-- project/limitations | Giới hạn đã biết ở 0.2 | Xem các giới hạn phạm vi hiện hành ở `go/v0.2.10`.
+- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `go/v0.2.11` và `v0.2.11`.
+- project/limitations | Giới hạn đã biết ở 0.2 | Xem các giới hạn phạm vi hiện hành ở `go/v0.2.11`.
 :::

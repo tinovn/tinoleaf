@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [go/v0.2.11] - 2026-12-18
+
+The Laravel Go version, same scope as `0.2.11` (`schema/v1` `1.12`, same HTTP contract, byte-identical `go/dist`).
+
+### Fixed
+
+- Same as `0.2.11`: a long page title stays on two lines beside the header actions (tino-ui 2.19.2).
+
+## [0.2.11] - 2026-12-18
+
+### Fixed
+
+- Renderer: tino-ui 2.19.2 (from 2.19.1). On wide screens the header actions still fit beside the 20rem title column, so a long title (110 characters at 1920 px, reported from 263) wrapped into four lines beside them. The title column now also keeps the width the title needs for two lines; a longer title sends the actions to their own row below it. Short titles look as before.
+
 ## [go/v0.2.10] - 2026-12-18
 
 The Laravel Go version, same scope as `0.2.10` (`schema/v1` `1.12`, same HTTP contract, byte-identical `go/dist`).
