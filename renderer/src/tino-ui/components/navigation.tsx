@@ -1,6 +1,6 @@
-// tino-ui 2.19.1 (994cf40). Không sửa tay: chạy sync
+// tino-ui 2.19.2 (f208a83). Không sửa tay: chạy sync
 import { Check, ChevronRight } from "lucide-react";
-import { useCallback, useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { useLabels, useTinoLink } from "../context/tino-ui-provider";
 import { DuoIcon, type DuoIconName } from "../icons/duo-icon";
 import { StatusBadge } from "./badge";
@@ -58,9 +58,17 @@ export interface PageHeaderProps {
   className?: string;
 }
 
+/** (2.19.2) Bề rộng (px) để tiêu đề 26/700 nằm trong 2 dòng: ước 14 px mỗi ký tự (chữ Việt Inter đậm 26 px đo được
+ *  khoảng 13,3 px), nửa số ký tự cộng 4 ký tự dư cho chỗ ngắt từ, cộng icon 52 px và khe 16 px khi có icon. */
+function pageTitleMinWidth(title: string, withIcon: boolean): number {
+  return (Math.ceil(title.length / 2) + 4) * 14 + (withIcon ? 68 : 0);
+}
+
 /** Đầu trang gọn: BackLink 13 px (tuỳ chọn), tiêu đề 26/700, mô tả 14 px tối đa 72ch, hàng meta và nhóm nút căn theo dòng tiêu đề.
  *  (2.19.1) Cột chữ của tiêu đề luôn rộng ít nhất 20rem (khối tiêu đề 24rem khi có icon 52 px). Khi nhóm nút không còn đủ chỗ
- *  bên cạnh, cả nhóm xuống hàng riêng dưới tiêu đề và tự xuống dòng; nút không bao giờ đè lên tiêu đề. */
+ *  bên cạnh, cả nhóm xuống hàng riêng dưới tiêu đề và tự xuống dòng; nút không bao giờ đè lên tiêu đề.
+ *  (2.19.2) Cột tiêu đề còn rộng ít nhất bằng chỗ để tiêu đề nằm trong 2 dòng (`pageTitleMinWidth`), nên tiêu đề dài không bị bẻ
+ *  thành 3–4 dòng cạnh nhóm nút ở màn rộng; khi đó nhóm nút xuống hàng riêng. */
 export function PageHeader({ title, sub, back, meta, icon, hue, badge, actions, className }: PageHeaderProps) {
   return (
     <div className={cx("mb-5", className)}>
@@ -69,8 +77,11 @@ export function PageHeader({ title, sub, back, meta, icon, hue, badge, actions, 
         <div
           className={cx(
             "flex flex-1 items-start gap-4 max-sm:w-full",
-            icon ? "min-w-[min(100%,24rem)]" : "min-w-[min(100%,20rem)]",
+            icon
+              ? "min-w-[min(100%,max(24rem,var(--page-title-min)))]"
+              : "min-w-[min(100%,max(20rem,var(--page-title-min)))]",
           )}
+          style={{ "--page-title-min": `${pageTitleMinWidth(title, Boolean(icon))}px` } as CSSProperties}
         >
           {icon && <IconTile icon={icon} hue={hue} size={52} className="shrink-0" />}
           <div className="min-w-0 flex-1">

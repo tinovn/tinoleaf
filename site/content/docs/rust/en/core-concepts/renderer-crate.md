@@ -21,7 +21,7 @@ pub trait Renderer: 'static {
 ```
 
 - `ID` names the renderer (`"react"` in `tinoleaf_react::React`).
-- `SCHEMA_VERSION` records which JSON schema major version the bundle was compiled for (`1` in `0.2.10`, covering additive schema `v1.0`–`v1.12`).
+- `SCHEMA_VERSION` records which JSON schema major version the bundle was compiled for (`1` in `0.2.11`, covering additive schema `v1.0`–`v1.12`).
 - `assets()` returns a `laravel::embed::Embedded` archive containing `tinoleaf.js`, `tinoleaf.css`, self-hosted `.woff2` fonts, and `BUILD.txt`.
 
 ## Compile-time schema version guard {#compile-time-guard}

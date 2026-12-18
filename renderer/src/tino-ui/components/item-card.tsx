@@ -1,4 +1,4 @@
-// tino-ui 2.19.1 (994cf40). Không sửa tay: chạy sync
+// tino-ui 2.19.2 (f208a83). Không sửa tay: chạy sync
 import type { ReactNode } from "react";
 import { useTinoLink } from "../context/tino-ui-provider";
 import type { DuoIconName } from "../icons/duo-icon";

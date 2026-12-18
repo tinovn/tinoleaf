@@ -1,4 +1,4 @@
-// tino-ui 2.19.1 (994cf40). Không sửa tay: chạy sync
+// tino-ui 2.19.2 (f208a83). Không sửa tay: chạy sync
 // Nguồn trạng thái của DataTable, một trong ba:
 // - có `urlKey`: đọc/ghi query string qua adapter searchParams của TinoUIProvider (ghi bằng replace, Back đọc lại);
 // - không có: bảng tự giữ.

@@ -5,7 +5,11 @@ description: Shipped Tinoleaf go/v0.2.0 milestones and planned capabilities afte
 order: 132
 ---
 
-This page tracks what shipped in `go/v0.2.0` to `go/v0.2.10` (synchronized with Rust `v0.2.0` to `v0.2.10`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `go/v0.2.0` to `go/v0.2.11` (synchronized with Rust `v0.2.0` to `v0.2.11`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in go/v0.2.11 {#shipped-in-0-2-11}
+
+- **Fix:** a long page title stays on two lines beside the header actions, or the actions move below it (tino-ui 2.19.2). Schema `v1.12` unchanged.
 
 ## Shipped in go/v0.2.10 {#shipped-in-0-2-10}
 
@@ -64,6 +68,6 @@ This page tracks what shipped in `go/v0.2.0` to `go/v0.2.10` (synchronized with 
 - **Under consideration, no date:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant. These are ideas, not commitments (`README.md` §Roadmap).
 
 :::cards
-- project | Project overview | Check current `go/v0.2.10` and `v0.2.10` compatibility.
-- project/limitations | Known limitations in 0.2 | Review current `go/v0.2.10` boundaries and workarounds.
+- project | Project overview | Check current `go/v0.2.11` and `v0.2.11` compatibility.
+- project/limitations | Known limitations in 0.2 | Review current `go/v0.2.11` boundaries and workarounds.
 :::
