@@ -232,6 +232,25 @@ pub struct ContextOption {
     pub note: Option<String>,
 }
 
+impl ContextOption {
+    /// Creates a working-context option with wire `value` (1 to 64 chars) and display `label` (1 to 120 chars).
+    #[must_use]
+    pub fn new(value: impl Into<String>, label: impl Into<String>) -> Self {
+        Self {
+            value: value.into(),
+            label: label.into(),
+            note: None,
+        }
+    }
+
+    /// Optional secondary note shown beside the option label, 1 to 120 characters.
+    #[must_use]
+    pub fn note(mut self, note: impl Into<String>) -> Self {
+        self.note = Some(note.into());
+        self
+    }
+}
+
 /// `200` JSON body of `GET {context_picker.endpoint}`: current context selection (`None` means all contexts when
 /// `all_label` is set) and selectable items.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -23,6 +23,40 @@ pub struct LoginHero {
     pub text: Option<String>,
 }
 
+impl LoginHero {
+    /// Custom sign-in hero artwork served from the same origin, such as `"/anh/dang-nhap.svg"`.
+    #[must_use]
+    pub fn new(image_url: impl Into<String>) -> Self {
+        Self {
+            image_url: image_url.into(),
+            label: None,
+            title: None,
+            text: None,
+        }
+    }
+
+    /// Accessible label for the hero aside, 1 to 40 characters; omitted uses the default label.
+    #[must_use]
+    pub fn label(mut self, label: impl Into<String>) -> Self {
+        self.label = Some(label.into());
+        self
+    }
+
+    /// Heading shown over the hero image, 1 to 120 characters; omitted uses the default title.
+    #[must_use]
+    pub fn title(mut self, title: impl Into<String>) -> Self {
+        self.title = Some(title.into());
+        self
+    }
+
+    /// Supporting paragraph below the hero heading, 1 to 240 characters; omitted uses the default text.
+    #[must_use]
+    pub fn text(mut self, text: impl Into<String>) -> Self {
+        self.text = Some(text.into());
+        self
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Brand {
     pub name: String,

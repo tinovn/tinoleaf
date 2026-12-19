@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::profile::Profile;
 use crate::resource::BoxFuture;
 use crate::resource::{Erased, ErasedResource, Resource};
-use crate::schema::{Brand, DemoLogin, Icon, Locale, PanelArea, PanelInfo, PanelLink};
+use crate::schema::{Brand, ContextPickerRef, DemoLogin, Icon, Locale, LoginHero, PanelArea, PanelInfo, PanelLink};
 use crate::two_factor::TotpSecretCipher;
 use crate::widget::DashboardWidget;
 
@@ -43,11 +43,36 @@ pub struct Panel<U> {
     pub(crate) notifications_poll_seconds: Option<u32>,
     pub(crate) area: Option<PanelArea>,
     pub(crate) environment_label: Option<String>,
+    pub(crate) compact_topbar: bool,
+    pub(crate) context_picker: Option<ContextPicker>,
     pub(crate) user_roles: Option<fn(&U) -> Option<String>>,
     pub(crate) profile: Option<Profile>,
     pub(crate) find_user: Option<FindUser<U>>,
     /// The app's cipher for TOTP secrets, set on every panel by the service provider; `None` uses `APP_KEY`.
     pub(crate) totp_cipher: Option<Arc<dyn TotpSecretCipher>>,
+}
+
+/// Working-context picker shown on the left side of the top bar, backed by an application endpoint:
+///
+/// ```ignore
+/// Panel::make("admin")
+///     .context_picker(ContextPicker::new("Đơn vị làm việc", "/quan-ly/_don-vi-lam-viec"))
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ContextPicker {
+    pub(crate) label: String,
+    pub(crate) endpoint: String,
+}
+
+impl ContextPicker {
+    /// Creates a working-context picker with accessible `label` (1 to 40 characters) and same-origin `endpoint`.
+    #[must_use]
+    pub fn new(label: impl Into<String>, endpoint: impl Into<String>) -> Self {
+        Self {
+            label: label.into(),
+            endpoint: endpoint.into(),
+        }
+    }
 }
 
 /// Loads a user by its auth id, as JSON, for the second step of a sign-in.
@@ -174,6 +199,8 @@ impl<U> Clone for Panel<U> {
             notifications_poll_seconds: self.notifications_poll_seconds,
             area: self.area,
             environment_label: self.environment_label.clone(),
+            compact_topbar: self.compact_topbar,
+            context_picker: self.context_picker.clone(),
             user_roles: self.user_roles,
             profile: self.profile.clone(),
             find_user: self.find_user,
@@ -210,6 +237,8 @@ impl<U: Send + Sync + 'static> Panel<U> {
             notifications_poll_seconds: None,
             area: None,
             environment_label: None,
+            compact_topbar: false,
+            context_picker: None,
             user_roles: None,
             profile: None,
             find_user: None,
@@ -268,6 +297,14 @@ impl<U: Send + Sync + 'static> Panel<U> {
     #[must_use]
     pub fn login_scene(mut self) -> Self {
         self.brand.login_scene = true;
+        self
+    }
+
+    /// Replaces the sign-in hero artwork (3D leaf scene or hero logo) with a same-origin image and optional copy.
+    /// Mutually exclusive with [`Panel::login_scene`].
+    #[must_use]
+    pub fn login_hero(mut self, hero: LoginHero) -> Self {
+        self.brand.login_hero = Some(hero);
         self
     }
 
@@ -438,6 +475,20 @@ impl<U: Send + Sync + 'static> Panel<U> {
         self
     }
 
+    /// Moves the language switch, theme toggle, and [`Panel::environment_label`] into the account menu at all widths.
+    #[must_use]
+    pub fn compact_topbar(mut self) -> Self {
+        self.compact_topbar = true;
+        self
+    }
+
+    /// Connects a working-context picker on the left side of the top bar to an application-owned endpoint.
+    #[must_use]
+    pub fn context_picker(mut self, picker: ContextPicker) -> Self {
+        self.context_picker = Some(picker);
+        self
+    }
+
     /// The user's roles as one line for the account menu, such as "Chủ cửa hàng" (`Me.roles`); `None` shows none.
     #[must_use]
     pub fn user_roles(mut self, roles: fn(&U) -> Option<String>) -> Self {
@@ -460,8 +511,11 @@ impl<U: Send + Sync + 'static> Panel<U> {
             area: self.area,
             environment_label: self.environment_label.clone(),
             has_profile: self.profile.is_some(),
-            compact_topbar: false,
-            context_picker: None,
+            compact_topbar: self.compact_topbar,
+            context_picker: self.context_picker.as_ref().map(|picker| ContextPickerRef {
+                label: picker.label.clone(),
+                endpoint: picker.endpoint.clone(),
+            }),
         }
     }
 

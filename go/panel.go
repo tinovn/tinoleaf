@@ -19,19 +19,21 @@ const (
 // Panel is an admin panel for users of type U, served under its path. Build it with NewPanel and install it
 // with New(panel) in laravel.Options.Packages.
 type Panel[U auth.Authenticatable] struct {
-	id          string
-	path        string
-	assetPrefix string
-	brand       string
-	logoURL     string
-	brandColor  string
-	chromeColor string
-	loginScene  bool
-	locale      Locale
-	timezone    string
-	access      auth.Ability[U]
-	loginGuard  func(user *U) bool
-	nav         []navEntry[U]
+	id           string
+	path         string
+	assetPrefix  string
+	brand        string
+	logoURL      string
+	brandColor   string
+	chromeColor  string
+	loginScene   bool
+	loginHero    *LoginHero
+	loginHeroSet bool
+	locale       Locale
+	timezone     string
+	access       auth.Ability[U]
+	loginGuard   func(user *U) bool
+	nav          []navEntry[U]
 
 	// runtime is the panel's resources as Register compiled them.
 	runtime []resourceRuntime[U]
@@ -52,6 +54,9 @@ type Panel[U auth.Authenticatable] struct {
 
 	area             schema.PanelArea
 	environmentLabel string
+	compactTopbar    bool
+	contextPicker    *ContextPicker
+	contextPickerSet bool
 	userRoles        func(*U) string
 	profile          *Profile
 	// totpCipher is the application's cipher for TOTP secrets, set on every panel by Package.Register; nil
@@ -126,6 +131,14 @@ func (p *Panel[U]) ChromeColor(color string) *Panel[U] { p.chromeColor = color; 
 // LoginScene keeps the 3D leaf scene in the sign-in hero even when Logo is set.
 func (p *Panel[U]) LoginScene() *Panel[U] { p.loginScene = true; return p }
 
+// LoginHero sets custom same-origin artwork and optional copy for the sign-in hero, replacing the
+// 3D leaf scene and hero logo. Mutually exclusive with LoginScene.
+func (p *Panel[U]) LoginHero(hero *LoginHero) *Panel[U] {
+	p.loginHero = hero
+	p.loginHeroSet = true
+	return p
+}
+
 // Locale sets the language: Vi (default) or En.
 func (p *Panel[U]) Locale(locale Locale) *Panel[U] { p.locale = locale; return p }
 
@@ -175,6 +188,16 @@ func (p *Panel[U]) StaffArea() *Panel[U] { p.area = schema.PanelAreaStaff; retur
 // EnvironmentLabel puts a chip on the top bar naming the environment, such as "Sản xuất" or "Thử nghiệm",
 // 1 to 40 characters.
 func (p *Panel[U]) EnvironmentLabel(label string) *Panel[U] { p.environmentLabel = label; return p }
+
+// CompactTopbar moves the language switch, theme toggle, and EnvironmentLabel into the account menu at all widths.
+func (p *Panel[U]) CompactTopbar() *Panel[U] { p.compactTopbar = true; return p }
+
+// ContextPicker connects a working-context picker on the left side of the top bar to an application-owned endpoint.
+func (p *Panel[U]) ContextPicker(picker *ContextPicker) *Panel[U] {
+	p.contextPicker = picker
+	p.contextPickerSet = true
+	return p
+}
 
 // UserRoles gives the user's roles as one line for the account menu, such as "Chủ cửa hàng" (Me.roles);
 // an empty string shows none.
@@ -238,3 +261,73 @@ func (p *Panel[U]) panelID() string   { return p.id }
 func (p *Panel[U]) setTOTPCipher(cipher TOTPSecretCipher) { p.totpCipher = cipher }
 
 func (p *Panel[U]) globalSearchPlaceholderText() string { return p.globalSearchPlaceholder }
+
+// LoginHero configures custom same-origin artwork and optional copy for the sign-in hero.
+// Build it with NewLoginHero and attach it with Panel.LoginHero.
+type LoginHero struct {
+	imageURL string
+	label    string
+	labelSet bool
+	title    string
+	titleSet bool
+	text     string
+	textSet  bool
+}
+
+// NewLoginHero creates a sign-in hero configuration using the same-origin imageURL, such as "/anh/dang-nhap.svg".
+func NewLoginHero(imageURL string) *LoginHero { return &LoginHero{imageURL: imageURL} }
+
+// Label sets the accessible label of the sign-in hero aside, 1 to 40 characters; omitted uses the default label.
+func (h *LoginHero) Label(label string) *LoginHero {
+	h.label = label
+	h.labelSet = true
+	return h
+}
+
+// Title sets the heading shown over the sign-in hero image, 1 to 120 characters; omitted uses the default title.
+func (h *LoginHero) Title(title string) *LoginHero {
+	h.title = title
+	h.titleSet = true
+	return h
+}
+
+// Text sets the supporting paragraph below the sign-in hero heading, 1 to 240 characters; omitted uses the default text.
+func (h *LoginHero) Text(text string) *LoginHero {
+	h.text = text
+	h.textSet = true
+	return h
+}
+
+func (h *LoginHero) toSchema() *schema.LoginHero {
+	if h == nil {
+		return nil
+	}
+	return &schema.LoginHero{
+		ImageURL: h.imageURL,
+		Label:    h.label,
+		Title:    h.title,
+		Text:     h.text,
+	}
+}
+
+// ContextPicker configures the working-context picker shown on the left side of the top bar.
+// Build it with NewContextPicker and attach it with Panel.ContextPicker.
+type ContextPicker struct {
+	label    string
+	endpoint string
+}
+
+// NewContextPicker creates a working-context picker with accessible label (1 to 40 characters) and same-origin endpoint.
+func NewContextPicker(label, endpoint string) *ContextPicker {
+	return &ContextPicker{label: label, endpoint: endpoint}
+}
+
+func (c *ContextPicker) toSchema() *schema.ContextPickerRef {
+	if c == nil {
+		return nil
+	}
+	return &schema.ContextPickerRef{
+		Label:    c.label,
+		Endpoint: c.endpoint,
+	}
+}

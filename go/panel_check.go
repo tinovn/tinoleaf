@@ -57,6 +57,26 @@ func (p *Panel[U]) checkPanel() ([]resourceRuntime[U], []compiledCluster, map[st
 	if p.chromeColor != "" && !validColor(p.chromeColor) {
 		return fail("chrome colour `%s` must be `#` and six hex digits, such as `#0f2a6e`.", p.chromeColor)
 	}
+	if p.loginScene && p.loginHeroSet {
+		return fail("cannot combine LoginHero(..) with LoginScene(); choose one of them.")
+	}
+	if p.loginHeroSet {
+		if p.loginHero == nil {
+			return fail("LoginHero(..) requires non-nil NewLoginHero(imageURL).")
+		}
+		if !isSafeRelativeURL(p.loginHero.imageURL) {
+			return fail("LoginHero image_url `%s` must start with `/` (not `//`), contain no `\\`, whitespace or control characters, and be at most 2048 characters.", p.loginHero.imageURL)
+		}
+		if p.loginHero.labelSet && (strings.TrimSpace(p.loginHero.label) == "" || utf8.RuneCountInString(p.loginHero.label) > 40) {
+			return fail("LoginHero label must be 1 to 40 characters.")
+		}
+		if p.loginHero.titleSet && (strings.TrimSpace(p.loginHero.title) == "" || utf8.RuneCountInString(p.loginHero.title) > 120) {
+			return fail("LoginHero title must be 1 to 120 characters.")
+		}
+		if p.loginHero.textSet && (strings.TrimSpace(p.loginHero.text) == "" || utf8.RuneCountInString(p.loginHero.text) > 240) {
+			return fail("LoginHero text must be 1 to 240 characters.")
+		}
+	}
 	if p.assetPrefix != "" && !validAssetPrefix(p.assetPrefix) {
 		return fail("asset prefix `%s` must start with `/`, not end with `/`, and contain no `?`, `#`, `\"`, `\\`, `//` or whitespace.", p.assetPrefix)
 	}
@@ -73,6 +93,17 @@ func (p *Panel[U]) checkPanel() ([]resourceRuntime[U], []compiledCluster, map[st
 	}
 	if p.environmentLabel != "" && (strings.TrimSpace(p.environmentLabel) == "" || utf8.RuneCountInString(p.environmentLabel) > 40) {
 		return fail("EnvironmentLabel must be 1 to 40 characters.")
+	}
+	if p.contextPickerSet {
+		if p.contextPicker == nil {
+			return fail("ContextPicker(..) requires non-nil NewContextPicker(label, endpoint).")
+		}
+		if strings.TrimSpace(p.contextPicker.label) == "" || utf8.RuneCountInString(p.contextPicker.label) > 40 {
+			return fail("ContextPicker label must be 1 to 40 characters.")
+		}
+		if !isSafeRelativeURL(p.contextPicker.endpoint) {
+			return fail("ContextPicker endpoint `%s` must start with `/` (not `//`), contain no `\\`, whitespace or control characters, and be at most 2048 characters.", p.contextPicker.endpoint)
+		}
 	}
 	if p.profile != nil {
 		if p.profile.passwordMinLength < 8 || p.profile.passwordMinLength > 128 {
