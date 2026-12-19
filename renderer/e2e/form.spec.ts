@@ -3,7 +3,7 @@
 // on create and edit pages in light and dark themes.
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { expectNoViolations } from "./fixtures/axe";
-import { ADMIN_STATE } from "./fixtures/login";
+import { ADMIN_STATE, clickAccountTheme } from "./fixtures/login";
 
 const JSON_ACCEPT = { Accept: "application/json" };
 
@@ -148,11 +148,11 @@ test.describe.serial("product create and edit forms", () => {
       await expect(page.locator("html")).not.toHaveAttribute("data-theme", "dark");
       await expectNoViolations(page, "tạo sản phẩm sáng");
 
-      await page.getByRole("button", { name: "Chuyển sang giao diện tối" }).click();
+      await clickAccountTheme(page, "Chuyển sang giao diện tối");
       await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
       await expectNoViolations(page, "tạo sản phẩm tối");
 
-      await page.getByRole("button", { name: "Chuyển sang giao diện sáng" }).click();
+      await clickAccountTheme(page, "Chuyển sang giao diện sáng");
       await expect(page.locator("html")).not.toHaveAttribute("data-theme", "dark");
 
       // Open an existing product's edit page read-only (never saved) to audit the edit form.
@@ -166,7 +166,7 @@ test.describe.serial("product create and edit forms", () => {
 
       await expectNoViolations(page, "sửa sản phẩm sáng");
 
-      await page.getByRole("button", { name: "Chuyển sang giao diện tối" }).click();
+      await clickAccountTheme(page, "Chuyển sang giao diện tối");
       await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
       await expectNoViolations(page, "sửa sản phẩm tối");
     } finally {
@@ -269,9 +269,7 @@ test.describe.serial("product create and edit forms", () => {
       const html = page.locator("html");
       const startedDark = (await html.getAttribute("data-theme")) === "dark";
       await expectNoViolations(page, startedDark ? "sửa khách hàng RadioCards tối" : "sửa khách hàng RadioCards sáng");
-      await page
-        .getByRole("button", { name: startedDark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối" })
-        .click();
+      await clickAccountTheme(page, startedDark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối");
       await expectNoViolations(page, startedDark ? "sửa khách hàng RadioCards sáng" : "sửa khách hàng RadioCards tối");
     } finally {
       await page.close();

@@ -1,4 +1,4 @@
-// tino-ui 2.19.2 (f208a83). Không sửa tay: chạy sync
+// tino-ui 2.20.0 (2bc7bfb). Không sửa tay: chạy sync
 // Mọi chữ hiển thị của tino-ui. App truyền `labels` (Partial) vào TinoUIProvider để đè bản tiếng Việt.
 export interface Labels {
   close: string;
@@ -145,4 +145,6 @@ export interface Labels {
   calendarLoadFailed: string;
   /** (2.19.0) Nút thử tải lại mô-đun lịch khi thất bại trong `DateTimeInput` và `DateRangeInput`. */
   calendarRetry: string;
+  /** (2.20.0) Nhãn đọc màn hình cho chip môi trường trong `AccountMenu` (`env`), VD "Môi trường: Bản thử". */
+  environment: string;
 }

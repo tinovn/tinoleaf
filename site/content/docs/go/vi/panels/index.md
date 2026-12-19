@@ -18,8 +18,11 @@ Một `*tinoleaf.Panel[U]` định nghĩa một khu quản trị hoàn chỉnh g
 | `.Path("/admin")` | `"/" + id` | Tiền tố URL phục vụ trang khung HTML và toàn bộ endpoint JSON |
 | `.AssetPrefix("/go")` | `""` | Tiền tố tuỳ chọn ghép vào URL `/vendor/tinoleaf/` trong khung HTML khi đứng sau reverse proxy |
 | `.Brand("Shop")` | `id` | Tên thương hiệu ở đầu thanh bên, trang đăng nhập và thẻ `<title>` trình duyệt |
-| `.Logo("/logo.svg")` | `""` (lá Tinoleaf) | Đường dẫn ảnh logo riêng (cùng nguồn); thay lá Tinoleaf ở thanh bên, đầu thẻ đăng nhập và khối minh hoạ trang đăng nhập (trừ khi bật `.LoginScene()`) |
+| `.Logo("/logo.svg")` | `""` (lá Tinoleaf) | Đường dẫn ảnh logo riêng (cùng nguồn); thay lá Tinoleaf ở thanh bên, đầu thẻ đăng nhập và khối minh hoạ trang đăng nhập (trừ khi bật `.LoginScene()` hoặc `.LoginHero(..)`) |
 | `.LoginScene()` | Tắt | Giữ hình lá 3D (theo `ChromeColor` nếu có) cùng chữ mặc định ở khối minh hoạ trang đăng nhập kể cả khi đã đặt `.Logo(..)`; logo vẫn hiện ở đầu trang |
+| `.LoginHero(NewLoginHero(..))` | `nil` | Thay hình lá 3D và logo ở khối minh hoạ trang đăng nhập bằng ảnh cùng nguồn kèm nhãn, tiêu đề và mô tả tuỳ chọn (loại trừ với `.LoginScene()`) |
+| `.CompactTopbar()` | Tắt | Chế độ thanh trên gọn: đưa nút đổi sáng/tối, chọn ngôn ngữ và `EnvironmentLabel` (nếu có) từ thanh trên vào menu tài khoản ở mọi độ rộng |
+| `.ContextPicker(NewContextPicker(..))` | `nil` | Gắn bộ chọn ngữ cảnh làm việc (`TopbarPicker`) ở bên trái thanh trên, nối với điểm cuối `GET`/`PUT` cùng nguồn của ứng dụng |
 | `.BrandColor("#1a40a0")` | `""` (xanh Tino) | Màu thương hiệu dạng `#rrggbb` cho nút chính, mục menu đang chọn và chữ thương hiệu, tự tính đạt tương phản WCAG AA trên nền sáng và tối |
 | `.ChromeColor("#0f2a6e")` | `""` (khung mặc định) | Màu nền khung dạng `#rrggbb` cho thanh bên, thanh trên và khối minh hoạ trang đăng nhập ở cả sáng và tối, độc lập với `BrandColor` |
 | `.Locale(tinoleaf.Vi)` | `tinoleaf.Vi` | Ngôn ngữ mặc định cho giao diện và thông báo máy chủ (`tinoleaf.Vi` hoặc `tinoleaf.En`) |
@@ -58,6 +61,27 @@ panel := tinoleaf.NewPanel[models.User]("warehouse").
 - **Màu khung (`.ChromeColor("#rrggbb")`):** độc lập hoàn toàn với `BrandColor`. Khi đặt, nền thanh bên, thanh trên và khối minh hoạ (cùng hình lá) ở trang đăng nhập lấy sắc từ màu khung ở cả khu khách lẫn khu nhân viên, cả sáng lẫn tối (ở chế độ tối, nền khung tự làm tối thêm cho hợp nền tối). Mọi cặp chữ/nền trong khung (chữ chính/phụ/mờ, mục đang chọn kèm viền nhận diện, ô đếm, ô tìm kiếm, nhãn môi trường, tên panel) đều đạt **≥ 4,5:1** và được áp qua CSSOM giữ nguyên CSP. Khi bỏ trống, khung giữ nguyên mặc định của khu mà không đè bất kỳ token nào; màu sai dạng `#rrggbb` dừng ứng dụng lúc khởi động giống `BrandColor`.
 - **Logo cùng nguồn (`.Logo(..)`):** ảnh phải nằm cùng nguồn với ứng dụng (chính sách CSP `img-src 'self' data:`; đường dẫn ngoài nguồn hoặc khác giao thức HTTP/HTTPS sẽ bị bỏ qua). Khi hợp lệ, logo xuất hiện ở thanh bên, đầu trang đăng nhập và mặc định **thay cho hình lá 3D** ở khối minh hoạ (`AuthHero`) bên cạnh biểu mẫu đăng nhập (logo đặt giữa vùng minh hoạ với cỡ vừa phải, giữ nguyên tiêu đề và mô tả). Không đặt `Logo` thì trang đăng nhập giữ nguyên hình lá mặc định.
 - **Giữ hình lá 3D khi có logo (`.LoginScene()`):** phát `panel.brand.login_scene: true` trong cả `Boot` và `Page` (vắng khi không gọi). Khối minh hoạ bên phải trang đăng nhập giữ nguyên hình lá 3D (theo `ChromeColor` nếu có) cùng nhãn, tiêu đề và đoạn chữ mặc định kể cả khi panel đặt `.Logo(..)` cùng nguồn, trong khi logo vẫn hiện ở đầu trang đăng nhập và thanh bên. Bật `.LoginScene()` mà không đặt `Logo` cho kết quả như mặc định.
+- **Cảnh đăng nhập riêng (`.LoginHero(tinoleaf.NewLoginHero("/anh/dang-nhap.svg").Label(..).Title(..).Text(..))`):** phát `panel.brand.login_hero` trong cả `Boot` và `Page` (không được gọi cùng `.LoginScene()`). Khối minh hoạ bên phải trang đăng nhập vẽ `<img src={image_url} alt="" aria-hidden="true">` phủ kín khung hình (giữ tỉ lệ, không méo, không tràn), thay cho cả hình lá 3D lẫn logo ở khối minh hoạ trong khi `Logo` vẫn hiện ở đầu trang đăng nhập và thanh bên. Nhãn (`1..40`), tiêu đề (`1..120`) và đoạn mô tả (`1..240`) là tuỳ chọn — thiếu trường nào sẽ dùng câu mặc định của trường đó; nếu ảnh lỗi tải thì vùng hình để trống theo màu khung mà không vỡ bố cục.
+
+## Thanh trên gọn và chọn ngữ cảnh làm việc {#thanh-tren-va-ngu-canh}
+
+```go check="NewPanel,CompactTopbar,LoginHero,NewLoginHero,ContextPicker,NewContextPicker,Access"
+panel := tinoleaf.NewPanel[models.User]("admin").
+	CompactTopbar().
+	LoginHero(
+		tinoleaf.NewLoginHero("/anh/dang-nhap.svg").
+			Label("Không gian điều hành").
+			Title("Quản lý hoạt động theo từng đơn vị.").
+			Text("Số liệu và bản ghi lọc theo đơn vị đang chọn trên thanh trên."),
+	).
+	ContextPicker(tinoleaf.NewContextPicker("Đơn vị làm việc", "/quan-ly/_don-vi-lam-viec")).
+	Access(policies.ViewAdminPanel)
+```
+
+- **Thanh trên gọn (`.CompactTopbar()`):** phát `panel.compact_topbar: true` trong `Boot` và `Page`. Thanh trên không vẽ ô chuyển ngôn ngữ, nút tròn sáng/tối và chip môi trường ở mọi độ rộng mà gom cả ba vào menu tài khoản (`AccountMenu`), nhường chỗ cho bộ chọn ngữ cảnh và ô tìm kiếm; ngăn kéo thanh bên dưới `768 px` vẫn giữ `EnvironmentLabel` như cũ.
+- **Chọn ngữ cảnh làm việc (`.ContextPicker(tinoleaf.NewContextPicker(label, endpoint))`):** phát `panel.context_picker` (`label` dài `1..40` ký tự, `endpoint` là đường dẫn tương đối gốc an toàn) để gắn `TopbarPicker` ở bên trái thanh trên (sau huy hiệu nhân viên và bộ đổi panel). Ứng dụng tự viết hai handler JSON tại `endpoint` (dùng kiểu `schema.ContextChoices` và `schema.ContextOption` của `github.com/tinovn/tinoleaf/go/schema`, nhớ tắt middleware Inertia trên nhóm `web` bằng `.Without(inertia.Middleware{}).JSON()`):
+  - `GET {endpoint}` trả `200 schema.ContextChoices` gồm `Value *string`, `AllLabel string` (`1..60` ký tự, bắt buộc khi `Value` là `nil`) và `Options []schema.ContextOption` (tối đa `500` mục, mỗi mục `Value` `1..64`, `Label` `1..120`, `Note` tuỳ chọn `1..120`). Bộ chọn gọi `GET` một lần khi khung panel mở và chỉ hiển thị khi có từ `2` lựa chọn trở lên (kể cả `AllLabel`); nếu lỗi hoặc dữ liệu sai chuẩn, bộ chọn tự ẩn và ghi `console.warn` một lần.
+  - `PUT {endpoint}` nhận `{ "value": string | null }` (có kiểm `_me` và `X-XSRF-TOKEN`), lưu lựa chọn vào phiên/cookie và trả `204` (hoặc `422 { message }` khi giá trị không hợp lệ). Khi nhận `204`, bộ hiển thị làm mới mọi truy vấn đang mở và quay về trang chủ panel nếu trang hiện tại trả `403` hoặc `404`; khi nhận `422` hoặc lỗi khác thì báo `toast` lỗi và giữ lựa chọn cũ.
 
 ## Nhóm menu {#nhom-menu}
 

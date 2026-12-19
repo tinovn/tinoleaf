@@ -1,4 +1,4 @@
-// tino-ui 2.19.2 (f208a83). Không sửa tay: chạy sync
+// tino-ui 2.20.0 (2bc7bfb). Không sửa tay: chạy sync
 // TinoUIProvider: chỗ duy nhất tino-ui chạm tới router, URL và chữ của app. Component không import
 // react-router: app truyền `link` (thẻ liên kết), `navigate`, `labels` và `searchParams` (đọc/ghi URL).
 // Không có provider thì component vẫn chạy với mặc định: <a>, location.assign, tiếng Việt, location.search.

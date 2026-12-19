@@ -7,10 +7,21 @@
       "name": "Đủ loại",
       "logo_url": "/images/logo.svg",
       "chrome_color": "#134e4a",
-      "login_scene": true
+      "login_scene": true,
+      "login_hero": {
+        "image_url": "/images/login-hero.svg",
+        "label": "Không gian vận hành",
+        "title": "Quản trị cửa hàng tập trung.",
+        "text": "Theo dõi đơn hàng, tồn kho và đội ngũ trên cùng một giao diện."
+      }
     },
     "locale": "en",
-    "timezone": "UTC"
+    "timezone": "UTC",
+    "compact_topbar": true,
+    "context_picker": {
+      "label": "Đơn vị làm việc",
+      "endpoint": "/admin/_working-unit"
+    }
   },
   "navigation": [
     {

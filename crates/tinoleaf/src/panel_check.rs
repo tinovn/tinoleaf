@@ -89,6 +89,33 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 "chrome_color `{color}` must be `#` and six hex digits, such as `#0f2a6e`."
             ));
         }
+        if self.brand.login_scene && self.brand.login_hero.is_some() {
+            return fail("cannot combine `.login_hero(..)` with `.login_scene()`; choose one of them.".into());
+        }
+        if let Some(hero) = &self.brand.login_hero {
+            if !crate::link_url::is_safe_relative_url(&hero.image_url) {
+                return fail(format!(
+                    "login_hero image_url `{}` must start with `/` (not `//`), contain no `\\`, whitespace or \
+                     control characters, and be at most 2048 characters.",
+                    hero.image_url
+                ));
+            }
+            if let Some(label) = &hero.label
+                && (label.trim().is_empty() || label.chars().count() > 40)
+            {
+                return fail("login_hero label must be 1 to 40 characters.".into());
+            }
+            if let Some(title) = &hero.title
+                && (title.trim().is_empty() || title.chars().count() > 120)
+            {
+                return fail("login_hero title must be 1 to 120 characters.".into());
+            }
+            if let Some(text) = &hero.text
+                && (text.trim().is_empty() || text.chars().count() > 240)
+            {
+                return fail("login_hero text must be 1 to 240 characters.".into());
+            }
+        }
         if !self.asset_prefix.is_empty() && !valid_asset_prefix(&self.asset_prefix) {
             return fail(format!(
                 "asset_prefix `{}` must start with `/`, not end with `/`, and contain no `?`, `#`, `\"`, `\\`, `//` or whitespace.",
@@ -119,6 +146,18 @@ impl<U: Send + Sync + 'static> Panel<U> {
             && (label.trim().is_empty() || label.chars().count() > 40)
         {
             return fail("environment_label must be 1 to 40 characters.".into());
+        }
+        if let Some(picker) = &self.context_picker {
+            if picker.label.trim().is_empty() || picker.label.chars().count() > 40 {
+                return fail("context_picker label must be 1 to 40 characters.".into());
+            }
+            if !crate::link_url::is_safe_relative_url(&picker.endpoint) {
+                return fail(format!(
+                    "context_picker endpoint `{}` must start with `/` (not `//`), contain no `\\`, whitespace or \
+                     control characters, and be at most 2048 characters.",
+                    picker.endpoint
+                ));
+            }
         }
         if let Some(profile) = &self.profile {
             if !(8..=128).contains(&profile.password_min_length) {

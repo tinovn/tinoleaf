@@ -221,6 +221,40 @@
       ],
       "additionalProperties": false
     },
+    "LoginHero": {
+      "type": "object",
+      "description": "Custom same-origin hero artwork and optional copy for the sign-in page, replacing the 3D leaf scene and hero logo.",
+      "properties": {
+        "image_url": {
+          "type": "string",
+          "maxLength": 2048,
+          "pattern": "^/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?$",
+          "description": "Same-origin relative URL of the hero image (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars)."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Accessible label for the hero aside; omitted uses the default label."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Heading shown over the hero image; omitted uses the default title."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240,
+          "description": "Supporting paragraph shown below the hero heading; omitted uses the default text."
+        }
+      },
+      "required": [
+        "image_url"
+      ],
+      "additionalProperties": false
+    },
     "Brand": {
       "type": "object",
       "properties": {
@@ -245,10 +279,36 @@
         "login_scene": {
           "const": true,
           "description": "Keep the 3D leaf scene in the sign-in hero even when logo_url is set; absent is the default (a same-origin logo replaces the scene in the hero)."
+        },
+        "login_hero": {
+          "$ref": "#/$defs/LoginHero"
         }
       },
       "required": [
         "name"
+      ],
+      "additionalProperties": false
+    },
+    "ContextPickerRef": {
+      "type": "object",
+      "description": "Top-bar working-context picker configuration pointing at an application-owned endpoint.",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Accessible label for the picker button and listbox, such as \"Đơn vị làm việc\"."
+        },
+        "endpoint": {
+          "type": "string",
+          "maxLength": 2048,
+          "pattern": "^/([^/\\\\\\s\\x00-\\x1f\\x7f][^\\\\\\s\\x00-\\x1f\\x7f]*)?$",
+          "description": "Same-origin relative URL answering GET (ContextChoices) and PUT ({ value })."
+        }
+      },
+      "required": [
+        "label",
+        "endpoint"
       ],
       "additionalProperties": false
     },
@@ -286,6 +346,13 @@
         "has_profile": {
           "type": "boolean",
           "description": "True when the panel has a profile page ({path}/profile); the account menu links to it."
+        },
+        "compact_topbar": {
+          "const": true,
+          "description": "Move the language switch, theme toggle, and environment label into the account menu at all viewport widths; omitted when false."
+        },
+        "context_picker": {
+          "$ref": "#/$defs/ContextPickerRef"
         }
       },
       "required": [
@@ -4617,6 +4684,82 @@
         "recovery_codes"
       ],
       "additionalProperties": false
+    },
+    "ContextOption": {
+      "type": "object",
+      "description": "One selectable working-context item returned by an application's context_picker endpoint.",
+      "properties": {
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      },
+      "required": [
+        "value",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "ContextChoices": {
+      "type": "object",
+      "description": "200 JSON body of GET {context_picker.endpoint}: current context selection and selectable items. value is null only when all_label is present (meaning all contexts).",
+      "properties": {
+        "value": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "all_label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ContextOption"
+          },
+          "maxItems": 500
+        }
+      },
+      "required": [
+        "value",
+        "options"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "value": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "value"
+            ]
+          },
+          "then": {
+            "required": [
+              "all_label"
+            ]
+          }
+        }
+      ]
     }
   }
 }

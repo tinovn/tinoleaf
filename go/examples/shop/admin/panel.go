@@ -21,6 +21,14 @@ func Panel() *tinoleaf.Panel[models.User] {
 		Brand("Shop").
 		Locale(tinoleaf.Vi).
 		StaffArea().
+		CompactTopbar().
+		LoginHero(
+			tinoleaf.NewLoginHero("/login-hero.svg").
+				Label("Không gian cửa hàng").
+				Title("Quản lý đơn hàng và hàng hoá tại một nơi.").
+				Text("Theo dõi doanh thu, tồn kho và đơn cần xử lý theo từng cửa hàng."),
+		).
+		ContextPicker(tinoleaf.NewContextPicker("Cửa hàng làm việc", "/shop/working-store")).
 		UserRoles(func(u *models.User) string { return resources.RoleLabel(u.Role) }).
 		DatabaseNotifications().
 		GlobalSearchPlaceholder("Tìm đơn hàng, sản phẩm, khách hàng").

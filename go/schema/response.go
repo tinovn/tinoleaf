@@ -322,3 +322,18 @@ type OptionsRequest struct {
 
 // RecordInput is the JSON request body of POST and PATCH on _records.
 type RecordInput map[string]FieldValue
+
+// ContextOption is one selectable working-context item returned by an application's context_picker endpoint.
+type ContextOption struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+	Note  string `json:"note,omitempty"`
+}
+
+// ContextChoices is the 200 JSON response of GET {context_picker.endpoint}: current selection
+// (nil means all contexts when AllLabel is set) and selectable items.
+type ContextChoices struct {
+	Value    *string         `json:"value"`
+	AllLabel string          `json:"all_label,omitempty"`
+	Options  []ContextOption `json:"options"`
+}

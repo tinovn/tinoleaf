@@ -1,8 +1,10 @@
-// tino-ui 2.19.2 (f208a83). Không sửa tay: chạy sync
+// tino-ui 2.20.0 (2bc7bfb). Không sửa tay: chạy sync
 // Nút avatar + menu tài khoản ở cuối thanh trên. Esc hoặc bấm ra ngoài thì đóng, trả focus về nút.
 // 2.4.0: bàn phím (mũi tên lên/xuống vòng, Home/End, focus mục đầu khi mở) đi qua mọi mục menuitem, menuitemradio,
 // menuitemcheckbox đang hiện và không bị khoá; chọn menuitem/menuitemradio thì đóng. `theme`: dòng đổi giao diện sáng/tối
-// chỉ hiện dưới 768 px (thanh trên điện thoại không còn chỗ cho nút tròn, xem Topbar).
+// mặc định chỉ hiện dưới 768 px (thanh trên điện thoại không còn chỗ cho nút tròn, xem Topbar).
+// 2.20.0: `compact` hiện dòng sáng/tối và nhóm ngôn ngữ ở mọi độ rộng; `env` hiện chip môi trường có chấm tròn và
+// nhãn đọc màn hình `labels.environment` trong khối đầu menu (dưới dòng vai trò).
 import { Check, ChevronDown, LogOut } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useLabels, useTinoLink } from "../../context/tino-ui-provider";
@@ -66,6 +68,10 @@ export interface AccountMenuProps {
   accounts?: TopbarAccounts;
   /** (2.12.0) Chọn ngôn ngữ bằng menuitemradio trong menu, chỉ hiện dưới 768 px (từ 768 px ở trên Topbar). */
   locale?: TopbarLocale;
+  /** (2.20.0) Hiện dòng đổi sáng/tối và nhóm chọn ngôn ngữ ở mọi độ rộng (bỏ `md:hidden`). */
+  compact?: boolean;
+  /** (2.20.0) Nhãn môi trường (VD "Bản thử"): hiện dạng chip nhỏ có chấm tròn trong khối đầu menu, dưới dòng vai trò. */
+  env?: ReactNode;
 }
 
 /** Các mục nhận phím của menu: đang hiện (bỏ dòng chỉ dành cho khổ khác) và không bị khoá. */
@@ -94,7 +100,7 @@ const ROW = "flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left tex
 
 const ITEM = "mt-1.5 flex h-[42px] w-full items-center gap-3 border-t border-line px-2.5 text-sm font-medium text-ink-2 hover:text-bad";
 
-export function AccountMenu({ user, menu, signOut, theme, accounts, locale }: AccountMenuProps) {
+export function AccountMenu({ user, menu, signOut, theme, accounts, locale, compact = false, env }: AccountMenuProps) {
   const labels = useLabels();
   const { Link } = useTinoLink();
   const [open, setOpen] = useState(false);
@@ -132,6 +138,7 @@ export function AccountMenu({ user, menu, signOut, theme, accounts, locale }: Ac
 
   const accountGroup = accounts && accounts.options.length > 1 ? accounts : null;
   const localeGroup = locale && locale.options.length > 1 ? locale : null;
+  const hasEnv = env != null && env !== false && env !== "";
   const triggerTitle = user.roles ? `${user.name} · ${user.roles}` : user.name;
 
   return (
@@ -181,10 +188,19 @@ export function AccountMenu({ user, menu, signOut, theme, accounts, locale }: Ac
                 {labels.roles}: <b className="font-semibold text-ink">{user.roles}</b>
               </p>
             )}
-            {user.note && <p className="mt-1 text-[12.5px] text-ink-3">{user.note}</p>}
+            {hasEnv && (
+              <p className="mt-2">
+                <span className="relative inline-flex max-w-full items-center gap-2 rounded-full bg-panel-2 px-2.5 py-1 text-xs font-semibold text-ink ring-1 ring-line">
+                  <i aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-brand ring-3 ring-brand-100" />
+                  <span className="sr-only">{labels.environment}: </span>
+                  <span className="min-w-0 truncate">{env}</span>
+                </span>
+              </p>
+            )}
+            {user.note && <p className={cx("text-[12.5px] text-ink-3", hasEnv ? "mt-2" : "mt-1")}>{user.note}</p>}
           </div>
           {theme && (
-            <button type="button" role="menuitem" onClick={theme.onToggle} className={cx(ROW, "md:hidden", FOCUS_RING)}>
+            <button type="button" role="menuitem" onClick={theme.onToggle} className={cx(ROW, !compact && "md:hidden", FOCUS_RING)}>
               <DuoIcon name={theme.mode === "dark" ? "sun" : "moon"} className="size-[18px]" />
               {theme.mode === "dark" ? labels.themeToLight : labels.themeToDark}
             </button>
@@ -193,7 +209,18 @@ export function AccountMenu({ user, menu, signOut, theme, accounts, locale }: Ac
             <div
               role="group"
               aria-label={accountGroup.label ?? labels.accountMenu}
-              className="mb-1.5 flex flex-col border-b border-line pb-1.5"
+              className={cx(
+                "flex flex-col",
+                theme &&
+                  (compact
+                    ? "mt-1.5 border-t border-line pt-1.5"
+                    : "max-md:mt-1.5 max-md:border-t max-md:border-line max-md:pt-1.5"),
+                menu || (localeGroup && compact)
+                  ? "mb-1.5 border-b border-line pb-1.5"
+                  : localeGroup
+                    ? "max-md:mb-1.5 max-md:border-b max-md:border-line max-md:pb-1.5"
+                    : undefined,
+              )}
             >
               <span className="px-2.5 pt-1 pb-1 text-[11px] font-bold tracking-[0.07em] text-ink-3 uppercase">
                 {accountGroup.label ?? labels.accountMenu}
@@ -234,7 +261,8 @@ export function AccountMenu({ user, menu, signOut, theme, accounts, locale }: Ac
               role="group"
               aria-label={localeGroup.label ?? labels.language}
               className={cx(
-                "flex flex-col md:hidden",
+                "flex flex-col",
+                !compact && "md:hidden",
                 theme && !accountGroup && "mt-1.5 border-t border-line pt-1.5",
                 Boolean(menu) && "mb-1.5 border-b border-line pb-1.5",
               )}

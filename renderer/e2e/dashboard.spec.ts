@@ -2,7 +2,7 @@
 // and axe (WCAG 2.2 AA) in light and dark themes.
 import { expect, test } from "@playwright/test";
 import { expectNoViolations } from "./fixtures/axe";
-import { ADMIN_STATE } from "./fixtures/login";
+import { ADMIN_STATE, clickAccountTheme } from "./fixtures/login";
 
 test.use({ storageState: ADMIN_STATE });
 
@@ -33,7 +33,7 @@ test("dashboard shows the four figures, five latest orders, and passes axe in li
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", "dark");
   await expectNoViolations(page, "tổng quan sáng");
 
-  await page.getByRole("button", { name: "Chuyển sang giao diện tối" }).click();
+  await clickAccountTheme(page, "Chuyển sang giao diện tối");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expectNoViolations(page, "tổng quan tối");
 });

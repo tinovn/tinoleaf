@@ -381,6 +381,30 @@ export interface ChoiceWithDescription {
   description?: string;
 }
 /**
+ * Custom same-origin hero artwork and optional copy for the sign-in page, replacing the 3D leaf scene and hero logo.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "LoginHero".
+ */
+export interface LoginHero {
+  /**
+   * Same-origin relative URL of the hero image (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars).
+   */
+  image_url: string;
+  /**
+   * Accessible label for the hero aside; omitted uses the default label.
+   */
+  label?: string;
+  /**
+   * Heading shown over the hero image; omitted uses the default title.
+   */
+  title?: string;
+  /**
+   * Supporting paragraph shown below the hero heading; omitted uses the default text.
+   */
+  text?: string;
+}
+/**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Brand".
  */
@@ -402,6 +426,23 @@ export interface Brand {
    * Keep the 3D leaf scene in the sign-in hero even when logo_url is set; absent is the default (a same-origin logo replaces the scene in the hero).
    */
   login_scene?: true;
+  login_hero?: LoginHero;
+}
+/**
+ * Top-bar working-context picker configuration pointing at an application-owned endpoint.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "ContextPickerRef".
+ */
+export interface ContextPickerRef {
+  /**
+   * Accessible label for the picker button and listbox, such as "Đơn vị làm việc".
+   */
+  label: string;
+  /**
+   * Same-origin relative URL answering GET (ContextChoices) and PUT ({ value }).
+   */
+  endpoint: string;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -428,6 +469,11 @@ export interface PanelInfo {
    * True when the panel has a profile page ({path}/profile); the account menu links to it.
    */
   has_profile?: boolean;
+  /**
+   * Move the language switch, theme toggle, and environment label into the account menu at all viewport widths; omitted when false.
+   */
+  compact_topbar?: true;
+  context_picker?: ContextPickerRef;
 }
 /**
  * JSON in the data-boot attribute of the HTML shell. Enough to draw the login page without a request.
@@ -2612,4 +2658,23 @@ export interface RecoveryCodesResponse {
    * @maxItems 8
    */
   recovery_codes: [string, string, string, string, string, string, string, string];
+}
+/**
+ * One selectable working-context item returned by an application's context_picker endpoint.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "ContextOption".
+ */
+export interface ContextOption {
+  value: string;
+  label: string;
+  note?: string;
+}
+export interface ContextChoices {
+  value: string | null;
+  all_label?: string;
+  /**
+   * @maxItems 500
+   */
+  options: ContextOption[];
 }

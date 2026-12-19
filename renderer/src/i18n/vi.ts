@@ -369,6 +369,9 @@ export const vi = {
   opensNewTab: "(mở trong thẻ mới)",
   // Nhóm menu (1.12)
   clusterNavSelect: (label: string) => `Mục trong ${label}`,
+  // Chọn ngữ cảnh làm việc (1.13)
+  contextSwitchFailed: "Chưa đổi được ngữ cảnh làm việc",
+  contextSwitchInvalid: "Lựa chọn này không còn hợp lệ. Làm mới trang rồi thử lại.",
 };
 
 export type Text = typeof vi;

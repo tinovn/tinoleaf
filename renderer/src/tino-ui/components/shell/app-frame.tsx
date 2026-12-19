@@ -1,4 +1,4 @@
-// tino-ui 2.19.2 (f208a83). Không sửa tay: chạy sync
+// tino-ui 2.20.0 (2bc7bfb). Không sửa tay: chạy sync
 // Khung app Tino v2 (DESIGN-SYSTEM §5): thanh bên + thanh trên cùng màu (token frame-*), vùng nội dung nền
 // canvas bo góc 24, tự cuộn. Khu nhân viên: area="nhan-vien" đặt data-area="admin" ở gốc khung, token frame-*
 // đổi sang nền mực + neon.

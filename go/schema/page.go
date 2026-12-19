@@ -1,5 +1,14 @@
 package schema
 
+// LoginHero is custom same-origin hero artwork and optional copy for the sign-in page,
+// replacing the 3D leaf scene and hero logo.
+type LoginHero struct {
+	ImageURL string `json:"image_url"`
+	Label    string `json:"label,omitempty"`
+	Title    string `json:"title,omitempty"`
+	Text     string `json:"text,omitempty"`
+}
+
 // Brand identifies the panel name and optional logo shown in the UI shell.
 type Brand struct {
 	Name    string `json:"name"`
@@ -10,6 +19,14 @@ type Brand struct {
 	ChromeColor string `json:"chrome_color,omitempty"`
 	// LoginScene keeps the 3D leaf scene in the sign-in hero even when LogoURL is set.
 	LoginScene bool `json:"login_scene,omitzero"`
+	// LoginHero sets custom same-origin artwork and optional copy for the sign-in hero.
+	LoginHero *LoginHero `json:"login_hero,omitempty"`
+}
+
+// ContextPickerRef configures the top-bar working-context picker backed by an application endpoint.
+type ContextPickerRef struct {
+	Label    string `json:"label"`
+	Endpoint string `json:"endpoint"`
 }
 
 // PanelInfo describes a panel's routing prefix, branding, language, and time zone.
@@ -24,6 +41,10 @@ type PanelInfo struct {
 	EnvironmentLabel string `json:"environment_label,omitempty"`
 	// HasProfile: the account menu links to the profile page.
 	HasProfile bool `json:"has_profile,omitzero"`
+	// CompactTopbar moves the language switch, theme toggle, and environment label into the account menu at all widths.
+	CompactTopbar bool `json:"compact_topbar,omitzero"`
+	// ContextPicker configures the working-context picker in the top bar's left slot.
+	ContextPicker *ContextPickerRef `json:"context_picker,omitempty"`
 }
 
 // Boot is the JSON placed in the HTML shell's data-boot attribute.

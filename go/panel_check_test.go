@@ -581,3 +581,122 @@ func TestFileFieldsThatCouldRunScriptOrLeaveTheirFolderDoNotBoot(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestV113LoginHeroAndContextPickerCheckRules(t *testing.T) {
+	url2049 := "/" + strings.Repeat("a", 2048)
+	for _, tc := range []struct {
+		name  string
+		panel *Panel[checkUser]
+		want  string
+	}{
+		{
+			name:  "login_hero and login_scene together",
+			panel: panel().LoginScene().LoginHero(NewLoginHero("/anh/dang-nhap.svg")),
+			want:  "cannot combine LoginHero(..) with LoginScene()",
+		},
+		{
+			name:  "nil login_hero",
+			panel: panel().LoginHero(nil),
+			want:  "LoginHero(..) requires non-nil",
+		},
+		{
+			name:  "login_hero protocol-relative url",
+			panel: panel().LoginHero(NewLoginHero("//evil.example/hero.svg")),
+			want:  "LoginHero image_url",
+		},
+		{
+			name:  "login_hero relative without leading slash",
+			panel: panel().LoginHero(NewLoginHero("anh/hero.svg")),
+			want:  "LoginHero image_url",
+		},
+		{
+			name:  "login_hero backslash url",
+			panel: panel().LoginHero(NewLoginHero(`/anh\hero.svg`)),
+			want:  "LoginHero image_url",
+		},
+		{
+			name:  "login_hero whitespace url",
+			panel: panel().LoginHero(NewLoginHero("/anh/dang nhap.svg")),
+			want:  "LoginHero image_url",
+		},
+		{
+			name:  "login_hero oversized url",
+			panel: panel().LoginHero(NewLoginHero(url2049)),
+			want:  "LoginHero image_url",
+		},
+		{
+			name:  "login_hero empty label",
+			panel: panel().LoginHero(NewLoginHero("/anh/hero.svg").Label("   ")),
+			want:  "LoginHero label must be 1 to 40 characters",
+		},
+		{
+			name:  "login_hero label too long",
+			panel: panel().LoginHero(NewLoginHero("/anh/hero.svg").Label(strings.Repeat("đ", 41))),
+			want:  "LoginHero label must be 1 to 40 characters",
+		},
+		{
+			name:  "login_hero empty title",
+			panel: panel().LoginHero(NewLoginHero("/anh/hero.svg").Title("")),
+			want:  "LoginHero title must be 1 to 120 characters",
+		},
+		{
+			name:  "login_hero title too long",
+			panel: panel().LoginHero(NewLoginHero("/anh/hero.svg").Title(strings.Repeat("đ", 121))),
+			want:  "LoginHero title must be 1 to 120 characters",
+		},
+		{
+			name:  "login_hero empty text",
+			panel: panel().LoginHero(NewLoginHero("/anh/hero.svg").Text("\t")),
+			want:  "LoginHero text must be 1 to 240 characters",
+		},
+		{
+			name:  "login_hero text too long",
+			panel: panel().LoginHero(NewLoginHero("/anh/hero.svg").Text(strings.Repeat("đ", 241))),
+			want:  "LoginHero text must be 1 to 240 characters",
+		},
+		{
+			name:  "nil context_picker",
+			panel: panel().ContextPicker(nil),
+			want:  "ContextPicker(..) requires non-nil",
+		},
+		{
+			name:  "context_picker empty label",
+			panel: panel().ContextPicker(NewContextPicker(" ", "/quan-ly/_don-vi")),
+			want:  "ContextPicker label must be 1 to 40 characters",
+		},
+		{
+			name:  "context_picker label too long",
+			panel: panel().ContextPicker(NewContextPicker(strings.Repeat("đ", 41), "/quan-ly/_don-vi")),
+			want:  "ContextPicker label must be 1 to 40 characters",
+		},
+		{
+			name:  "context_picker unsafe endpoint",
+			panel: panel().ContextPicker(NewContextPicker("Đơn vị làm việc", "https://evil.example/ctx")),
+			want:  "ContextPicker endpoint",
+		},
+		{
+			name:  "context_picker oversized endpoint",
+			panel: panel().ContextPicker(NewContextPicker("Đơn vị làm việc", url2049)),
+			want:  "ContextPicker endpoint",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := tc.panel.check(); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("got %v, want error containing %q", err, tc.want)
+			}
+		})
+	}
+
+	valid := panel().
+		CompactTopbar().
+		LoginHero(
+			NewLoginHero("/anh/dang-nhap.svg").
+				Label(strings.Repeat("đ", 40)).
+				Title(strings.Repeat("đ", 120)).
+				Text(strings.Repeat("đ", 240)),
+		).
+		ContextPicker(NewContextPicker(strings.Repeat("đ", 40), "/quan-ly/_don-vi-lam-viec"))
+	if _, err := valid.check(); err != nil {
+		t.Fatalf("valid v1.13 panel failed check: %v", err)
+	}
+}

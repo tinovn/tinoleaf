@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 960" width="800" height="960" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="800" y2="960" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0b1220"/>
+      <stop offset="55%" stop-color="#111c33"/>
+      <stop offset="100%" stop-color="#090f1d"/>
+    </linearGradient>
+    <radialGradient id="glow-warm" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(560 280) rotate(130) scale(360 320)">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-cool" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(240 520) rotate(35) scale(380 340)">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="card-surface" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.04"/>
+    </linearGradient>
+    <linearGradient id="line-accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.2"/>
+      <stop offset="50%" stop-color="#fbbf24" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.35"/>
+    </linearGradient>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" stroke="#94a3b8" stroke-opacity="0.08" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <style>
+    @keyframes floatPrimary {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+    @keyframes floatSecondary {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(8px); }
+    }
+    @keyframes pulseRing {
+      0%, 100% { opacity: 0.35; transform: scale(1); }
+      50% { opacity: 0.85; transform: scale(1.08); }
+    }
+    @keyframes traceFlow {
+      0% { stroke-dashoffset: 240; }
+      100% { stroke-dashoffset: 0; }
+    }
+    .card-main {
+      animation: floatPrimary 7s ease-in-out infinite;
+      transform-origin: 400px 360px;
+    }
+    .card-side {
+      animation: floatSecondary 8.5s ease-in-out infinite;
+      transform-origin: 540px 230px;
+    }
+    .pulse-ring {
+      animation: pulseRing 4.5s ease-in-out infinite;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    .spark-line {
+      stroke-dasharray: 240;
+      animation: traceFlow 9s linear infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+
+  <rect width="800" height="960" fill="url(#bg)"/>
+  <rect width="800" height="960" fill="url(#grid)"/>
+  <rect width="800" height="960" fill="url(#glow-warm)"/>
+  <rect width="800" height="960" fill="url(#glow-cool)"/>
+
+  <!-- Ambient concentric rings -->
+  <circle cx="400" cy="360" r="236" stroke="#e2e8f0" stroke-opacity="0.08" stroke-width="1.2" class="pulse-ring"/>
+  <circle cx="400" cy="360" r="176" stroke="#fbbf24" stroke-opacity="0.14" stroke-width="1.2" stroke-dasharray="6 8"/>
+
+  <!-- Main storefront overview card -->
+  <g class="card-main">
+    <rect x="148" y="210" width="444" height="292" rx="24" fill="url(#card-surface)" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.5"/>
+    <!-- Store awning / storefront geometric header -->
+    <rect x="180" y="242" width="52" height="52" rx="14" fill="#fbbf24" fill-opacity="0.18" stroke="#fbbf24" stroke-opacity="0.45"/>
+    <path d="M193 263h26l-3 18h-20l-3-18Zm-2-6h30l-3 6h-24l-3-6Z" fill="#fbbf24"/>
+    <rect x="248" y="250" width="148" height="12" rx="6" fill="#f8fafc" fill-opacity="0.82"/>
+    <rect x="248" y="272" width="96" height="9" rx="4.5" fill="#94a3b8" fill-opacity="0.55"/>
+    <circle cx="548" cy="264" r="6" fill="#34d399"/>
+    <circle cx="548" cy="264" r="13" stroke="#34d399" stroke-opacity="0.35" stroke-width="2" class="pulse-ring"/>
+
+    <!-- Metric tiles -->
+    <rect x="180" y="316" width="120" height="66" rx="14" fill="#0f172a" fill-opacity="0.55" stroke="#ffffff" stroke-opacity="0.09"/>
+    <rect x="196" y="332" width="52" height="8" rx="4" fill="#94a3b8" fill-opacity="0.6"/>
+    <rect x="196" y="350" width="76" height="14" rx="7" fill="#f8fafc" fill-opacity="0.9"/>
+
+    <rect x="314" y="316" width="120" height="66" rx="14" fill="#0f172a" fill-opacity="0.55" stroke="#ffffff" stroke-opacity="0.09"/>
+    <rect x="330" y="332" width="48" height="8" rx="4" fill="#94a3b8" fill-opacity="0.6"/>
+    <rect x="330" y="350" width="68" height="14" rx="7" fill="#fbbf24" fill-opacity="0.9"/>
+
+    <rect x="448" y="316" width="112" height="66" rx="14" fill="#0f172a" fill-opacity="0.55" stroke="#ffffff" stroke-opacity="0.09"/>
+    <rect x="464" y="332" width="44" height="8" rx="4" fill="#94a3b8" fill-opacity="0.6"/>
+    <rect x="464" y="350" width="60" height="14" rx="7" fill="#38bdf8" fill-opacity="0.9"/>
+
+    <!-- Order activity sparkline -->
+    <rect x="180" y="400" width="380" height="74" rx="14" fill="#0f172a" fill-opacity="0.48" stroke="#ffffff" stroke-opacity="0.08"/>
+    <path d="M202 452 C 242 448, 266 422, 304 430 C 344 438, 372 412, 414 420 C 454 428, 492 404, 538 410" stroke="url(#line-accent)" stroke-width="3.5" stroke-linecap="round" class="spark-line"/>
+    <circle cx="538" cy="410" r="5" fill="#fbbf24"/>
+  </g>
+
+  <!-- Floating branch card (top-right) -->
+  <g class="card-side">
+    <rect x="468" y="132" width="204" height="96" rx="20" fill="#1e293b" fill-opacity="0.82" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1.2"/>
+    <circle cx="502" cy="166" r="14" fill="#38bdf8" fill-opacity="0.2"/>
+    <circle cx="502" cy="166" r="5.5" fill="#38bdf8"/>
+    <rect x="528" y="156" width="112" height="10" rx="5" fill="#f8fafc" fill-opacity="0.86"/>
+    <rect x="528" y="174" width="76" height="8" rx="4" fill="#94a3b8" fill-opacity="0.6"/>
+    <rect x="490" y="198" width="156" height="8" rx="4" fill="#334155"/>
+    <rect x="490" y="198" width="112" height="8" rx="4" fill="#38bdf8" fill-opacity="0.85"/>
+  </g>
+
+  <!-- Floating fulfillment card (bottom-left) -->
+  <g class="card-side">
+    <rect x="116" y="468" width="216" height="92" rx="20" fill="#1e293b" fill-opacity="0.84" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.2"/>
+    <rect x="140" y="492" width="40" height="40" rx="12" fill="#34d399" fill-opacity="0.18"/>
+    <path d="M153 512l5 5 10-11" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="194" y="498" width="110" height="10" rx="5" fill="#f8fafc" fill-opacity="0.86"/>
+    <rect x="194" y="518" width="80" height="8" rx="4" fill="#94a3b8" fill-opacity="0.6"/>
+  </g>
+</svg>

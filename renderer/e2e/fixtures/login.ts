@@ -44,3 +44,12 @@ export async function signOut(page: Page) {
   await page.getByRole("menuitem", { name: "Đăng xuất" }).click();
   await expect(page).toHaveURL(/\/admin\/login/);
 }
+
+/** Toggles light/dark mode through the account menu (used on panels with `compact_topbar`). */
+export async function clickAccountTheme(
+  page: Page,
+  itemName: "Chuyển sang giao diện tối" | "Chuyển sang giao diện sáng",
+) {
+  await page.getByRole("button", { name: /^(Tài khoản|Account)/ }).click();
+  await page.getByRole("menuitem", { name: itemName }).click();
+}

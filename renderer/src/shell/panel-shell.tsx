@@ -27,6 +27,7 @@ import { PanelLogo } from "../brand/tinoleaf-logo";
 import { useText } from "../i18n";
 import { loginHref, pageHref, useRouter, type Route } from "../router";
 import type { Boot, Locale, NavGroup, Page } from "../schema";
+import { ContextPicker } from "./context-picker";
 import { useTopbarLocale } from "./lang-switch";
 import { NoAccessPage } from "./no-access-page";
 import { NotificationBell } from "./notification-bell";
@@ -157,6 +158,7 @@ export function PanelShell({ boot, route, pageId, pathname, theme, onToggleTheme
   const panels = schema.data?.panels;
   const panel = schema.data?.panel ?? boot.panel;
   const staff = panel.area === "staff";
+  const compact = Boolean(panel.compact_topbar);
   const environment = panel.environment_label;
   const profileMenu = panel.has_profile ? (
     <Link
@@ -175,6 +177,14 @@ export function PanelShell({ boot, route, pageId, pathname, theme, onToggleTheme
     panels && panels.length >= 2 ? (
       <PanelSwitcher panels={panels} currentId={panelId} />
     ) : undefined;
+  const contextPicker = panel.context_picker ? (
+    <ContextPicker
+      key={`${panelId}:${panel.context_picker.endpoint}`}
+      panelId={panelId}
+      base={base}
+      picker={panel.context_picker}
+    />
+  ) : undefined;
   const clusterSlug =
     pageId !== null ? activeClusterSlug(route, schema.data, schema.isPlaceholderData) : undefined;
   return (
@@ -206,14 +216,17 @@ export function PanelShell({ boot, route, pageId, pathname, theme, onToggleTheme
       topbar={
         <Topbar
           left={
-            staff || panelSwitcher ? (
+            staff || panelSwitcher || contextPicker ? (
               <>
                 {staff && <StaffBadge variant="topbar" />}
                 {panelSwitcher}
+                {contextPicker}
               </>
             ) : undefined
           }
-          right={environment ? <EnvChip>{environment}</EnvChip> : undefined}
+          right={!compact && environment ? <EnvChip>{environment}</EnvChip> : undefined}
+          compact={compact}
+          env={compact ? environment : undefined}
           search={globalSearch}
           actions={
             notifications ? (

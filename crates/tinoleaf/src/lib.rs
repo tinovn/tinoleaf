@@ -57,7 +57,7 @@ pub use field::{
 pub use filter::{SelectFilter, TableFilter, TernaryFilter};
 pub use form::{Fieldset, Form, Section, Tab, Tabs};
 pub use infolist::{Infolist, InfolistSection};
-pub use panel::Panel;
+pub use panel::{ContextPicker, Panel};
 pub use panel_check::PanelError;
 pub use profile::Profile;
 pub use provider::TinoleafServiceProvider;
@@ -65,7 +65,7 @@ pub use relation_manager::{BelongsToManyRelation, ForeignKeyColumn, HasManyRelat
 pub use renderer::Renderer;
 pub use request_context::RequestContext;
 pub use resource::Resource;
-pub use schema::{Choice, RepeaterItem, SCHEMA_VERSION};
+pub use schema::{Choice, ContextChoices, ContextOption, LoginHero, RepeaterItem, SCHEMA_VERSION};
 pub use table::Table;
 pub use widget::{
     ChartData, ChartSeries, ChartWidget, DashboardWidget, Stat, StatValue, StatsWidget, TableWidget, WidgetContext,
@@ -75,17 +75,18 @@ pub use widget::{
 pub mod prelude {
     pub use crate::schema::{
         ActionConfirm, ActionConfirmKind, Breakpoint, ChartRangeOption, ChartValueFormat, ChartVariant, Choice, Color,
-        Icon, Locale, RelationCan, RelationKind, RepeaterItem, SortDirection, WidgetSpan,
+        ContextChoices, ContextOption, Icon, Locale, LoginHero, RelationCan, RelationKind, RepeaterItem, SortDirection,
+        WidgetSpan,
     };
     pub use crate::{
         Action, ActionContext, ActionField, ActionOutcome, BadgeColumn, BadgeEntry, BooleanEntry, BulkCustomAction,
         BulkDeleteAction, BulkForceDeleteAction, BulkRestoreAction, ChartData, ChartSeries, ChartWidget, CheckboxList,
-        CsvExport, CsvImport, DateColumn, DateEntry, DatePicker, DateTimePicker, DeleteAction, EditAction, Fieldset,
-        FileUpload, ForceDeleteAction, Form, HeaderAction, ImageColumn, ImageEntry, Infolist, InfolistSection,
-        JsonEntry, JsonInput, MoneyColumn, MoneyEntry, MoneyInput, MultiSelect, NoInput, NumberColumn, NumberEntry,
-        NumberInput, OptionsContext, Panel, Profile, Radio, RelationManager, Repeater, Resource, ResourceAction,
-        RestoreAction, Section, Select, SelectFilter, Stat, StatValue, StatsWidget, Tab, Table, TableWidget, Tabs,
-        TagsInput, TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn, TypedInput,
-        ViewAction, When, WidgetContext,
+        ContextPicker, CsvExport, CsvImport, DateColumn, DateEntry, DatePicker, DateTimePicker, DeleteAction,
+        EditAction, Fieldset, FileUpload, ForceDeleteAction, Form, HeaderAction, ImageColumn, ImageEntry, Infolist,
+        InfolistSection, JsonEntry, JsonInput, MoneyColumn, MoneyEntry, MoneyInput, MultiSelect, NoInput, NumberColumn,
+        NumberEntry, NumberInput, OptionsContext, Panel, Profile, Radio, RelationManager, Repeater, Resource,
+        ResourceAction, RestoreAction, Section, Select, SelectFilter, Stat, StatValue, StatsWidget, Tab, Table,
+        TableWidget, Tabs, TagsInput, TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn,
+        TypedInput, ViewAction, When, WidgetContext,
     };
 }

@@ -1,4 +1,4 @@
-// tino-ui 2.19.2 (f208a83). Không sửa tay: chạy sync
+// tino-ui 2.20.0 (2bc7bfb). Không sửa tay: chạy sync
 import { formatCompactEn } from "../components/bar-chart-scale";
 import type { Labels } from "./types";
 
@@ -123,4 +123,5 @@ export const en: Labels = {
   calendarLoading: "Loading calendar",
   calendarLoadFailed: "Could not load the calendar. You can still type the date as dd/mm/yyyy.",
   calendarRetry: "Retry",
+  environment: "Environment",
 };

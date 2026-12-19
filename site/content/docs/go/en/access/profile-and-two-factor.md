@@ -121,7 +121,7 @@ tinoleaf.NewPanel[models.User]("admin").
 ```
 
 - **`StaffArea()`:** the staff area frame, with a staff badge on the top bar and the sign-in page.
-- **`EnvironmentLabel(..)`:** an environment chip on the top bar, 1 to 40 characters, such as "Production" or "Staging".
+- **`EnvironmentLabel(..)`:** an environment chip on the top bar (or inside the account menu when `.CompactTopbar()` is enabled, while remaining in the `< 768 px` sidebar drawer), 1 to 40 characters, such as "Production" or "Staging".
 - **`UserRoles(..)`:** the roles shown in the account menu; an empty string shows none.
 
 ## Shop example: the staff table {#shop-example}

@@ -1,4 +1,4 @@
-// tino-ui 2.19.2 (f208a83). Không sửa tay: chạy sync
+// tino-ui 2.20.0 (2bc7bfb). Không sửa tay: chạy sync
 // Popover (khung nổi không chặn trang, VD trợ giúp "?") và Tooltip (chú thích nền tối, bo 10).
 // Cả hai vẽ qua portal ra <body>, định vị bằng useFloating.
 // Popover: nút mở có aria-expanded; Esc hoặc bấm ra ngoài thì đóng và trả focus về nút.

@@ -1,0 +1,20 @@
+{
+  "value": "quan-1",
+  "all_label": "Tất cả cửa hàng",
+  "options": [
+    {
+      "value": "quan-1",
+      "label": "Tiệm bánh Quận 1",
+      "note": "Chi nhánh chính"
+    },
+    {
+      "value": "quan-3",
+      "label": "Tiệm bánh Quận 3",
+      "note": "Bán mang đi"
+    },
+    {
+      "value": "thu-duc",
+      "label": "Tiệm bánh Thủ Đức"
+    }
+  ]
+}

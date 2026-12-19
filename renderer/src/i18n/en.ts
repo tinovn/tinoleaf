@@ -358,4 +358,7 @@ export const en: Text = {
   opensNewTab: "(opens in a new tab)",
   // Menu clusters (1.12)
   clusterNavSelect: (label) => `Items in ${label}`,
+  // Working-context picker (1.13)
+  contextSwitchFailed: "Could not switch the working context",
+  contextSwitchInvalid: "This choice is no longer valid. Reload the page and try again.",
 };

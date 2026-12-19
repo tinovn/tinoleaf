@@ -24,7 +24,7 @@ import {
 import { isApiError } from "../api/errors";
 import { queryKeys, useApi } from "../api/queries";
 import { retryAfterText, useText, type Text } from "../i18n";
-import { pageHref, safeNext, type Router } from "../router";
+import { isSafeLinkUrl, pageHref, safeNext, type Router } from "../router";
 import type { Boot, Locale } from "../schema";
 import { LeafScene } from "../brand/leaf-scene";
 import { LoginHeroLogo, PanelLogo, sameOriginLogo } from "../brand/tinoleaf-logo";
@@ -50,6 +50,20 @@ export interface LoginPageProps {
 
 type Step = "password" | "app" | "recovery";
 
+function LoginHeroImage({ src }: { src: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed || !isSafeLinkUrl(src)) return null;
+  return (
+    <img
+      src={src}
+      alt=""
+      aria-hidden="true"
+      onError={() => setFailed(true)}
+      className="size-full object-cover select-none"
+    />
+  );
+}
+
 export function LoginPage({ boot, router, next, theme, onToggleTheme, onLocale }: LoginPageProps) {
   const t = useText();
   const api = useApi();
@@ -68,7 +82,8 @@ export function LoginPage({ boot, router, next, theme, onToggleTheme, onLocale }
   const [code, setCode] = useState("");
   const [codeInvalid, setCodeInvalid] = useState(false);
   const base = boot.panel.path;
-  const heroLogo = boot.panel.brand.login_scene ? null : sameOriginLogo(boot.panel.brand);
+  const loginHero = boot.panel.brand.login_hero;
+  const heroLogo = loginHero || boot.panel.brand.login_scene ? null : sameOriginLogo(boot.panel.brand);
 
   const signedIn = async () => {
     // Nothing cached from before the sign-in may be shown to this session.
@@ -157,15 +172,23 @@ export function LoginPage({ boot, router, next, theme, onToggleTheme, onLocale }
       hero={
         <AuthHero
           canvas={
-            heroLogo ? (
+            loginHero ? (
+              <LoginHeroImage key={loginHero.image_url} src={loginHero.image_url} />
+            ) : heroLogo ? (
               <LoginHeroLogo src={heroLogo} name={boot.panel.brand.name} />
             ) : (
               <LeafScene chromeColor={boot.panel.brand.chrome_color} />
             )
           }
-          label={heroLogo ? boot.panel.brand.name : t.loginHeroLabel}
-          title={t.loginHeroTitle}
-          text={t.loginHeroText}
+          label={
+            loginHero
+              ? loginHero.label || t.loginHeroLabel
+              : heroLogo
+                ? boot.panel.brand.name
+                : t.loginHeroLabel
+          }
+          title={loginHero ? loginHero.title || t.loginHeroTitle : t.loginHeroTitle}
+          text={loginHero ? loginHero.text || t.loginHeroText : t.loginHeroText}
         />
       }
       actions={

@@ -18,8 +18,11 @@ A `Panel<U>` defines one complete admin area mounted at a URL prefix (such as `/
 | `.path("/admin")` | `"/{id}"` | URL prefix where the HTML shell and JSON endpoints are mounted |
 | `.asset_prefix("/rust")` | `""` | Optional subpath prepended to `/vendor/tinoleaf/` URLs in the HTML shell behind a stripping reverse proxy |
 | `.brand("Shop")` | `id` | Brand name shown in the sidebar header, sign-in card, and browser `<title>` |
-| `.logo_url("/logo.svg")` | None (Tinoleaf leaf) | Custom same-origin logo image URL; replaces the Tinoleaf leaf in the sidebar, sign-in header, and sign-in hero illustration (unless `.login_scene()` is enabled) |
+| `.logo_url("/logo.svg")` | None (Tinoleaf leaf) | Custom same-origin logo image URL; replaces the Tinoleaf leaf in the sidebar, sign-in header, and sign-in hero illustration (unless `.login_scene()` or `.login_hero(..)` is enabled) |
 | `.login_scene()` | Off | Keeps the 3D leaf scene (following `chrome_color` when set) and default hero copy on the sign-in page even when `.logo_url(..)` is set; the header logo stays unchanged |
+| `.login_hero(LoginHero::new(..))` | None | Replaces the 3D leaf scene and hero logo on the sign-in page with a same-origin image and optional label, title, and description (mutually exclusive with `.login_scene()`) |
+| `.compact_topbar()` | Off | Compact top bar mode: moves the light/dark toggle, language switch, and `environment_label` (when set) from the top bar into the account menu at all widths |
+| `.context_picker(ContextPicker::new(..))` | None | Mounts a working-context picker (`TopbarPicker`) on the left of the top bar backed by a same-origin `GET`/`PUT` endpoint owned by the application |
 | `.brand_color("#1a40a0")` | None (Tino green) | Brand colour as `#rrggbb` for primary actions, active navigation item, and brand text, automatically adjusted for WCAG AA contrast in light and dark themes |
 | `.chrome_color("#0f2a6e")` | None (area default) | Frame background colour as `#rrggbb` for the sidebar, top bar, and sign-in hero illustration; independent of `brand_color`, with all derived frame tokens meeting ≥ 4.5:1 contrast in light and dark themes |
 | `.locale(Locale::Vi)` | `Locale::Vi` | Default UI and server validation language (`Locale::Vi` or `Locale::En`) |
@@ -56,6 +59,27 @@ Panel::make("warehouse")
 - **Frame colour (`.chrome_color("#rrggbb")`):** independent from `brand_color` — `brand_color` still styles primary buttons and brand text inside the content area, while `chrome_color` paints the **sidebar, top bar, and sign-in hero panel** (including the leaf illustration hue when no `logo_url` is set or when `login_scene` is enabled) across both customer and staff areas. Leaving it unset leaves every frame token untouched. When set, `Panel::check` requires `#` plus six hex digits, and the server emits `panel.brand.chrome_color` in both `Boot` (the HTML shell) and `Page`. The renderer derives all frame tokens (primary/secondary/muted text, hover fill, active item fill/border, counts, dividers, search input, avatar, panel pill, environment chip) via a CSP-safe CSSOM stylesheet at **≥ 4.5:1** contrast in both light and dark modes (darkened further for dark mode).
 - **Same-origin logo (`.logo_url(..)`):** the image must be served from the same origin (`img-src 'self' data:` in CSP; off-origin or non-HTTP(S) URLs are ignored). When valid, the logo appears in the sidebar, the sign-in header, and by default **replaces the 3D leaf illustration** in the sign-in hero panel (`AuthHero`) — centered at a moderate size while preserving the hero title and description. Without `logo_url`, the default leaf illustration remains.
 - **Keep the 3D leaf scene with a logo (`.login_scene()`):** emits `panel.brand.login_scene: true` in both `Boot` and `Page` (omitted when unset). The sign-in hero panel keeps the 3D leaf scene (tinted by `chrome_color` when set) together with the default label, title, and description even when a same-origin `.logo_url(..)` is configured, while the logo stays in the sign-in header and sidebar. Enabling `.login_scene()` without `logo_url` behaves the same as the default.
+- **Custom sign-in hero (`.login_hero(LoginHero::new("/anh/dang-nhap.svg").label(..).title(..).text(..))`):** emits `panel.brand.login_hero` in both `Boot` and `Page` (cannot be combined with `.login_scene()`). The sign-in hero renders `<img src={image_url} alt="" aria-hidden="true">` covering the hero frame without distortion or overflow, replacing both the 3D leaf scene and the hero logo while keeping `logo_url` in the sign-in header and sidebar. `label` (`1..=40`), `title` (`1..=120`), and `text` (`1..=240`) are optional and individually fall back to the default hero copy when omitted; if the image fails to load, the hero frame stays empty with its frame background without breaking layout.
+
+## Compact top bar and working-context picker {#compact-topbar-and-context-picker}
+
+```rust check="Panel,make,compact_topbar,login_hero,LoginHero,context_picker,ContextPicker,access"
+Panel::make("admin")
+    .compact_topbar()
+    .login_hero(
+        LoginHero::new("/anh/dang-nhap.svg")
+            .label("Operations workspace")
+            .title("Manage operations across every unit.")
+            .text("Figures and records follow the working unit selected in the top bar."),
+    )
+    .context_picker(ContextPicker::new("Working unit", "/quan-ly/_don-vi-lam-viec"))
+    .access(AdminPolicy::view_panel)
+```
+
+- **Compact top bar (`.compact_topbar()`):** emits `panel.compact_topbar: true` in `Boot` and `Page`. Across every viewport width, the top bar omits the segmented language switch, standalone light/dark button, and environment chip, placing light/dark, language, and `environment_label` (when set) inside `AccountMenu` while preserving `environment_label` in the `< 768 px` sidebar drawer.
+- **Working-context picker (`.context_picker(ContextPicker::new(label, endpoint))`):** emits `panel.context_picker` (`label` `1..=40` chars, `endpoint` a safe root-relative path) to mount `TopbarPicker` on the left of the top bar (after the staff badge and panel switcher). Your application implements two handlers at `endpoint` (using `tinoleaf::ContextChoices` and `tinoleaf::ContextOption`):
+  - `GET {endpoint}` returns `200 Json<ContextChoices>` with `value: Option<String>`, `all_label: Option<String>` (`1..=60` chars, required when `value` is `None`), and `options: Vec<ContextOption>` (up to `500` items, each with `value` `1..=64`, `label` `1..=120`, optional `note` `1..=120`). The renderer fetches `GET` once when the panel frame opens and shows the picker only when at least two total choices exist (counting `all_label`); failed or malformed responses log one `console.warn` and hide the picker cleanly.
+  - `PUT {endpoint}` accepts `{ "value": string | null }` (with `_me` preflight and `X-XSRF-TOKEN`), persists the selection in session or cookie, and returns `204` (or `422 { message }` when invalid). On `204`, the renderer invalidates active queries and navigates back to the panel home page if the open page returns `403` or `404`; on `422` or other errors, it shows an error toast and keeps the current selection.
 
 ## Menu clusters (`cluster`) {#menu-clusters}
 

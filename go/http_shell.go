@@ -58,6 +58,7 @@ func (p *Panel[U]) info() schema.PanelInfo {
 			Color:       p.brandColor,
 			ChromeColor: p.chromeColor,
 			LoginScene:  p.loginScene,
+			LoginHero:   p.loginHero.toSchema(),
 		},
 		Locale:   schema.Locale(p.locale),
 		Timezone: p.timezone,
@@ -65,5 +66,7 @@ func (p *Panel[U]) info() schema.PanelInfo {
 		Area:             p.area,
 		EnvironmentLabel: p.environmentLabel,
 		HasProfile:       p.profile != nil,
+		CompactTopbar:    p.compactTopbar,
+		ContextPicker:    p.contextPicker.toSchema(),
 	}
 }
