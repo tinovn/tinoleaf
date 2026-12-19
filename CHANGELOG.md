@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [0.2.12] — Chờ phát hành
+## [0.2.12] - 2026-12-19
 
 ### Added
 
@@ -19,6 +19,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - Renderer: tino-ui 2.20.0 (from 2.19.2), adding a divider before standalone untitled sidebar groups that follow a titled group, `Topbar.compact`, and `Topbar.env` inside `AccountMenu`.
+
+## [go/v0.2.12] - 2026-12-19
+
+The Laravel Go version, same scope as `0.2.12` (`schema/v1` `1.13`, same HTTP contract, byte-identical `go/dist`).
+
+### Added
+
+- Same as `0.2.12`: `Panel.CompactTopbar()`, `Panel.LoginHero(NewLoginHero(..))` and `Panel.ContextPicker(NewContextPicker(..))`, with the same boot checks; tino-ui 2.20.0.
 
 ## [go/v0.2.11] - 2026-12-18
 
