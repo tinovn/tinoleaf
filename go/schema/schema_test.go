@@ -239,6 +239,8 @@ func TestEveryFixtureRoundTripsAndPassesSchema(t *testing.T) {
 				roundTripFixture[schema.RecoveryCodesResponse](t, def, raw)
 			case "SessionsResponse":
 				roundTripFixture[schema.SessionsResponse](t, def, raw)
+			case "ContextChoices":
+				roundTripFixture[schema.ContextChoices](t, def, raw)
 			default:
 				t.Fatalf("no Go type mapped for $defs/%s", def)
 			}
@@ -670,6 +672,10 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 	}
 	if page.Cluster == nil || len(page.Cluster.Sections) == 0 {
 		t.Fatalf("page.all-kinds.json must cover v1.12 Page.cluster")
+	}
+	if !page.Panel.CompactTopbar || page.Panel.Brand.LoginHero == nil || page.Panel.ContextPicker == nil {
+		t.Fatalf("page.all-kinds.json must cover v1.13 fields: compactTopbar=%v loginHero=%v contextPicker=%v",
+			page.Panel.CompactTopbar, page.Panel.Brand.LoginHero != nil, page.Panel.ContextPicker != nil)
 	}
 
 	if !maps.Equal(gotTypes, schemaTypes) {
@@ -2623,6 +2629,87 @@ func TestZeroValues(t *testing.T) {
 			{"ClusterNav", []byte(`{"slug":"cai-dat","label":"Cài đặt","icon":"not-an-icon","sections":[{"items":[{"label":"Nhãn","page":"tags"}]}]}`), "ClusterNav unknown icon"},
 			{"ClusterNav", []byte(`{"slug":"cai-dat","label":"Cài đặt","sections":[{"items":[{"label":"Nhãn","page":"tags"}]}],"extra":true}`), "ClusterNav unknown key"},
 			{"PageMeta", []byte(`{"kind":"unknown","title":"X","can":{"create":false,"update":false,"delete":false}}`), "PageMeta unknown kind"},
+		} {
+			if err := schematest.Check(tc.def, tc.body); err == nil {
+				t.Fatalf("expected JSON Schema $defs/%s to reject %s", tc.def, tc.why)
+			}
+		}
+	})
+
+	t.Run("v1.13 compact_topbar, login_hero, and context_picker round-trip and reject invalid shapes", func(t *testing.T) {
+		minHeroRaw, err := json.Marshal(schema.LoginHero{ImageURL: "/images/hero.svg"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		minHeroObj := decodeExactJSON(t, minHeroRaw).(map[string]any)
+		for _, omitted := range []string{"label", "title", "text"} {
+			if _, exists := minHeroObj[omitted]; exists {
+				t.Fatalf("LoginHero must omit unset %s, got %s", omitted, minHeroRaw)
+			}
+		}
+		schematest.Assert(t, "LoginHero", minHeroRaw)
+		roundTripFixture[schema.LoginHero](t, "LoginHero", minHeroRaw)
+
+		nullChoicesRaw, err := json.Marshal(schema.ContextChoices{
+			Value:    nil,
+			AllLabel: "Tất cả cửa hàng",
+			Options: []schema.ContextOption{
+				{Value: "quan-1", Label: "Tiệm bánh Quận 1"},
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		nullChoicesObj := decodeExactJSON(t, nullChoicesRaw).(map[string]any)
+		if val, exists := nullChoicesObj["value"]; !exists || val != nil {
+			t.Fatalf("ContextChoices with nil Value must marshal value=null, got %s", nullChoicesRaw)
+		}
+		schematest.Assert(t, "ContextChoices", nullChoicesRaw)
+		roundTripFixture[schema.ContextChoices](t, "ContextChoices", nullChoicesRaw)
+
+		selected := "quan-1"
+		selectedChoicesRaw, err := json.Marshal(schema.ContextChoices{
+			Value: &selected,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		selectedObj := decodeExactJSON(t, selectedChoicesRaw).(map[string]any)
+		if _, exists := selectedObj["all_label"]; exists {
+			t.Fatalf("ContextChoices without AllLabel must omit all_label, got %s", selectedChoicesRaw)
+		}
+		if opts, ok := selectedObj["options"].([]any); !ok || len(opts) != 0 {
+			t.Fatalf("ContextChoices nil Options must marshal as [], got %s", selectedChoicesRaw)
+		}
+		schematest.Assert(t, "ContextChoices", selectedChoicesRaw)
+		roundTripFixture[schema.ContextChoices](t, "ContextChoices", selectedChoicesRaw)
+
+		for _, tc := range []struct {
+			name string
+			def  string
+		}{
+			{"boot.shop-compact.json", "Boot"},
+			{"context-choices.json", "ContextChoices"},
+		} {
+			raw, err := os.ReadFile(filepath.Join(schematest.SchemaDir(), "fixtures", tc.name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			schematest.Assert(t, tc.def, raw)
+		}
+
+		for _, tc := range []struct {
+			def  string
+			body []byte
+			why  string
+		}{
+			{"PanelInfo", []byte(`{"id":"admin","path":"/admin","brand":{"name":"Shop"},"locale":"vi","timezone":"Asia/Ho_Chi_Minh","compact_topbar":false}`), "compact_topbar false"},
+			{"LoginHero", []byte(`{"image_url":"//evil.example/hero.svg"}`), "protocol-relative image_url"},
+			{"LoginHero", []byte(`{"image_url":"/hero.svg","label":""}`), "empty LoginHero label"},
+			{"ContextPickerRef", []byte(`{"label":"","endpoint":"/ctx"}`), "empty ContextPickerRef label"},
+			{"ContextPickerRef", []byte(`{"label":"Đơn vị","endpoint":"https://evil.example/ctx"}`), "non-relative ContextPickerRef endpoint"},
+			{"ContextChoices", []byte(`{"value":null,"options":[]}`), "null value without all_label"},
+			{"ContextOption", []byte(`{"value":"","label":"Mục"}`), "empty ContextOption value"},
 		} {
 			if err := schematest.Check(tc.def, tc.body); err == nil {
 				t.Fatalf("expected JSON Schema $defs/%s to reject %s", tc.def, tc.why)

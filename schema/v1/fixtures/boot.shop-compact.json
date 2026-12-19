@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Shop",
+      "login_hero": {
+        "image_url": "/images/shop-login-hero.svg",
+        "label": "Không gian cửa hàng",
+        "title": "Quản lý đơn hàng và hàng hoá tại một nơi.",
+        "text": "Theo dõi doanh thu, tồn kho và đơn cần xử lý theo từng cửa hàng."
+      }
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "area": "staff",
+    "environment_label": "Bản thử",
+    "has_profile": true,
+    "compact_topbar": true,
+    "context_picker": {
+      "label": "Cửa hàng làm việc",
+      "endpoint": "/shop/working-store"
+    }
+  }
+}

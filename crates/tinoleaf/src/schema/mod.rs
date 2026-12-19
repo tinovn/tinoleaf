@@ -31,8 +31,8 @@ pub use notification::{
     NotificationsConfig, NotificationsListResponse, NotificationsUnreadCount, PanelNotificationItem,
 };
 pub use page::{
-    Boot, Brand, Can, ClusterNav, ClusterSection, DemoLogin, NavGroup, NavItem, Page, PageKind, PageMeta, PanelInfo,
-    PanelLink, ResourceMeta,
+    Boot, Brand, Can, ClusterNav, ClusterSection, ContextPickerRef, DemoLogin, LoginHero, NavGroup, NavItem, Page,
+    PageKind, PageMeta, PanelInfo, PanelLink, ResourceMeta,
 };
 pub use profile::{
     CurrentPasswordRequest, LoginChallengeResponse, PanelArea, PasswordChangeRequest, ProfileCapabilities,
@@ -41,9 +41,9 @@ pub use profile::{
 };
 pub use relation::{AttachRequest, DetachRequest, RelationCan, RelationKind, RelationManager};
 pub use response::{
-    ActionRequest, ActionResult, BulkActionRequest, ErrorBody, FileItem, InfolistRecord, LoginRequest, Me,
-    Notification, NotificationStatus, Options, OptionsRequest, Record, RecordInput, ReorderRequest, Row, RowCan, Rows,
-    Saved, ValidationError,
+    ActionRequest, ActionResult, BulkActionRequest, ContextChoices, ContextOption, ErrorBody, FileItem, InfolistRecord,
+    LoginRequest, Me, Notification, NotificationStatus, Options, OptionsRequest, Record, RecordInput, ReorderRequest,
+    Row, RowCan, Rows, Saved, ValidationError,
 };
 pub use search::{GlobalSearchConfig, GlobalSearchHit, GlobalSearchResponse};
 pub use table::{

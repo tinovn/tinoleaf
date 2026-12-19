@@ -222,3 +222,22 @@ pub struct OptionsRequest {
 
 /// Body of `POST` and `PATCH` on `_records`: form field values.
 pub type RecordInput = Map<String, Value>;
+
+/// One selectable working-context item returned by an application's `context_picker` endpoint.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ContextOption {
+    pub value: String,
+    pub label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+
+/// `200` JSON body of `GET {context_picker.endpoint}`: current context selection (`None` means all contexts when
+/// `all_label` is set) and selectable items.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ContextChoices {
+    pub value: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub all_label: Option<String>,
+    pub options: Vec<ContextOption>,
+}

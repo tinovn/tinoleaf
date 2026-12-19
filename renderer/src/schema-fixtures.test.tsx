@@ -615,6 +615,53 @@ describe("schema/v1 fixtures", () => {
     expect(validateCluster({ slug: "cai-dat", label: "Cài đặt", sections: [validSection], extra: true })).toBe(false);
   });
 
+  it("validates v1.13 compact_topbar, LoginHero, ContextPickerRef, and ContextChoices", () => {
+    const validatePanel = ajv.getSchema("tinoleaf#/$defs/PanelInfo")!;
+    const validateHero = ajv.getSchema("tinoleaf#/$defs/LoginHero")!;
+    const validatePicker = ajv.getSchema("tinoleaf#/$defs/ContextPickerRef")!;
+    const validateChoices = ajv.getSchema("tinoleaf#/$defs/ContextChoices")!;
+
+    const basePanel = {
+      id: "admin",
+      path: "/admin",
+      brand: { name: "Shop" },
+      locale: "vi",
+      timezone: "Asia/Ho_Chi_Minh",
+    };
+    expect(validatePanel({ ...basePanel, compact_topbar: true })).toBe(true);
+    expect(validatePanel({ ...basePanel, compact_topbar: false })).toBe(false);
+
+    expect(validateHero({ image_url: "/images/hero.svg" })).toBe(true);
+    expect(
+      validateHero({
+        image_url: "/images/hero.svg",
+        label: "Không gian",
+        title: "Quản trị tập trung.",
+        text: "Theo dõi đơn hàng.",
+      }),
+    ).toBe(true);
+    expect(validateHero({ image_url: "//evil.example/hero.svg" })).toBe(false);
+    expect(validateHero({ image_url: "/images/hero.svg", label: "" })).toBe(false);
+    expect(validateHero({ image_url: "/images/hero.svg", label: "a".repeat(41) })).toBe(false);
+    expect(validateHero({ image_url: "/images/hero.svg", title: "a".repeat(121) })).toBe(false);
+    expect(validateHero({ image_url: "/images/hero.svg", text: "a".repeat(241) })).toBe(false);
+
+    expect(validatePicker({ label: "Đơn vị làm việc", endpoint: "/admin/_working-unit" })).toBe(true);
+    expect(validatePicker({ label: "", endpoint: "/admin/_working-unit" })).toBe(false);
+    expect(validatePicker({ label: "Đơn vị làm việc", endpoint: "https://evil.example/x" })).toBe(false);
+
+    expect(
+      validateChoices({
+        value: null,
+        all_label: "Tất cả cửa hàng",
+        options: [{ value: "s1", label: "Cửa hàng 1" }],
+      }),
+    ).toBe(true);
+    expect(validateChoices({ value: "s1", options: [{ value: "s1", label: "Cửa hàng 1", note: "Chính" }] })).toBe(true);
+    expect(validateChoices({ value: null, options: [] })).toBe(false);
+    expect(validateChoices({ value: "", options: [] })).toBe(false);
+  });
+
   it("boot.shop parses as Boot", () => {
     const boot = fixtures.find(([n]) => n === "boot.shop.json")![1];
     expect(parseBoot(JSON.stringify(boot)).panel.path).toBe("/admin");

@@ -11,6 +11,18 @@ use super::search::GlobalSearchConfig;
 use super::table::Table;
 use super::widget::Widget;
 
+/// Custom same-origin hero artwork and optional copy for the sign-in page, replacing the 3D leaf scene and hero logo.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LoginHero {
+    pub image_url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Brand {
     pub name: String,
@@ -26,6 +38,16 @@ pub struct Brand {
     /// Keep the 3D leaf scene in the sign-in hero even when `logo_url` is set.
     #[serde(default, skip_serializing_if = "is_false")]
     pub login_scene: bool,
+    /// Custom same-origin sign-in hero image and optional copy.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub login_hero: Option<LoginHero>,
+}
+
+/// Top-bar working-context picker configuration pointing at an application-owned endpoint.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ContextPickerRef {
+    pub label: String,
+    pub endpoint: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -46,6 +68,12 @@ pub struct PanelInfo {
     /// The panel has a profile page (`{path}/profile`).
     #[serde(default, skip_serializing_if = "is_false")]
     pub has_profile: bool,
+    /// Move the language switch, theme toggle, and environment label into the account menu at all widths.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub compact_topbar: bool,
+    /// Working-context picker shown in the top bar's left slot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_picker: Option<ContextPickerRef>,
 }
 
 /// JSON in the `data-boot` attribute of the HTML shell: enough to draw the login page without a request.

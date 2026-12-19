@@ -195,6 +195,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 color: None,
                 chrome_color: None,
                 login_scene: false,
+                login_hero: None,
             },
             locale: Locale::Vi,
             timezone: "Asia/Ho_Chi_Minh".to_owned(),
@@ -459,6 +460,8 @@ impl<U: Send + Sync + 'static> Panel<U> {
             area: self.area,
             environment_label: self.environment_label.clone(),
             has_profile: self.profile.is_some(),
+            compact_topbar: false,
+            context_picker: None,
         }
     }
 

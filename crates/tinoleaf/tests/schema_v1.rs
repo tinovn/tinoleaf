@@ -80,6 +80,7 @@ fn check_rust_type(def: &str, name: &str, value: &Value) {
         "TwoFactorSetupResponse" => round_trip::<TwoFactorSetupResponse>(name, value),
         "RecoveryCodesResponse" => round_trip::<RecoveryCodesResponse>(name, value),
         "SessionsResponse" => round_trip::<SessionsResponse>(name, value),
+        "ContextChoices" => round_trip::<ContextChoices>(name, value),
         other => panic!("{name}: no Rust type for $defs/{other}"),
     }
 }
@@ -394,6 +395,19 @@ fn the_all_kinds_fixture_has_every_node_type_and_the_rust_types_know_them() {
     assert!(
         page.get("cluster").is_some(),
         "page.all-kinds.json must cover Page.cluster"
+    );
+    assert_eq!(
+        page["panel"].get("compact_topbar"),
+        Some(&json!(true)),
+        "page.all-kinds.json must cover PanelInfo.compact_topbar"
+    );
+    assert!(
+        page["panel"]["brand"].get("login_hero").is_some(),
+        "page.all-kinds.json must cover Brand.login_hero"
+    );
+    assert!(
+        page["panel"].get("context_picker").is_some(),
+        "page.all-kinds.json must cover PanelInfo.context_picker"
     );
     assert_eq!(
         used,
@@ -2424,6 +2438,7 @@ fn v1_10_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         color: Some("#0f766e".to_owned()),
         chrome_color: None,
         login_scene: false,
+        login_hero: None,
     };
     let plain_brand_val = serde_json::to_value(&plain_brand).unwrap();
     assert!(plain_brand_val.get("chrome_color").is_none());
@@ -2436,6 +2451,7 @@ fn v1_10_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         color: Some("#0f766e".to_owned()),
         chrome_color: Some("#134e4a".to_owned()),
         login_scene: false,
+        login_hero: None,
     };
     let chrome_brand_val = serde_json::to_value(&chrome_brand).unwrap();
     assert_eq!(chrome_brand_val["chrome_color"], json!("#134e4a"));
@@ -2701,6 +2717,7 @@ fn v1_11_brand_login_scene_round_trips_omits_false_and_rejects_invalid_shapes() 
         color: None,
         chrome_color: None,
         login_scene: false,
+        login_hero: None,
     };
     let plain_val = serde_json::to_value(&plain_brand).unwrap();
     assert!(plain_val.get("login_scene").is_none());
@@ -2713,6 +2730,7 @@ fn v1_11_brand_login_scene_round_trips_omits_false_and_rejects_invalid_shapes() 
         color: None,
         chrome_color: None,
         login_scene: true,
+        login_hero: None,
     };
     let scene_val = serde_json::to_value(&scene_brand).unwrap();
     assert_eq!(scene_val["login_scene"], json!(true));
@@ -2803,12 +2821,15 @@ fn v1_12_cluster_round_trips_omits_optionals_and_rejects_invalid_shapes() {
                 color: None,
                 chrome_color: None,
                 login_scene: false,
+                login_hero: None,
             },
             locale: Locale::Vi,
             timezone: "Asia/Ho_Chi_Minh".to_owned(),
             area: None,
             environment_label: None,
             has_profile: false,
+            compact_topbar: false,
+            context_picker: None,
         },
         navigation: vec![],
         page: PageMeta {
@@ -2952,6 +2973,249 @@ fn v1_12_cluster_round_trips_omits_optionals_and_rejects_invalid_shapes() {
             "PageMeta unknown kind",
         ),
     ] {
+        assert!(
+            !errors(&validator(&root, def), &body).is_empty(),
+            "expected $defs/{def} to reject {why}: {body}"
+        );
+    }
+}
+
+#[test]
+fn v1_13_compact_topbar_login_hero_and_context_picker_round_trip_and_reject_invalid_shapes() {
+    let root = root_schema();
+
+    let min_hero = LoginHero {
+        image_url: "/images/hero.svg".to_owned(),
+        label: None,
+        title: None,
+        text: None,
+    };
+    let min_hero_val = serde_json::to_value(&min_hero).unwrap();
+    assert!(min_hero_val.get("label").is_none());
+    assert!(min_hero_val.get("title").is_none());
+    assert!(min_hero_val.get("text").is_none());
+    assert!(errors(&validator(&root, "LoginHero"), &min_hero_val).is_empty());
+    round_trip::<LoginHero>("login_hero_minimal", &min_hero_val);
+
+    let full_hero = LoginHero {
+        image_url: "/images/shop-login-hero.svg".to_owned(),
+        label: Some("Không gian cửa hàng".to_owned()),
+        title: Some("Quản lý đơn hàng và hàng hoá tại một nơi.".to_owned()),
+        text: Some("Theo dõi doanh thu, tồn kho và đơn cần xử lý theo từng cửa hàng.".to_owned()),
+    };
+    let full_hero_val = serde_json::to_value(&full_hero).unwrap();
+    assert!(errors(&validator(&root, "LoginHero"), &full_hero_val).is_empty());
+    round_trip::<LoginHero>("login_hero_full", &full_hero_val);
+
+    let picker = ContextPickerRef {
+        label: "Cửa hàng làm việc".to_owned(),
+        endpoint: "/shop/working-store".to_owned(),
+    };
+    let picker_val = serde_json::to_value(&picker).unwrap();
+    assert!(errors(&validator(&root, "ContextPickerRef"), &picker_val).is_empty());
+    round_trip::<ContextPickerRef>("context_picker_ref", &picker_val);
+
+    let null_choices = ContextChoices {
+        value: None,
+        all_label: Some("Tất cả cửa hàng".to_owned()),
+        options: vec![ContextOption {
+            value: "quan-1".to_owned(),
+            label: "Tiệm bánh Quận 1".to_owned(),
+            note: None,
+        }],
+    };
+    let null_choices_val = serde_json::to_value(&null_choices).unwrap();
+    assert_eq!(null_choices_val["value"], Value::Null);
+    assert!(null_choices_val["options"][0].get("note").is_none());
+    assert!(errors(&validator(&root, "ContextChoices"), &null_choices_val).is_empty());
+    round_trip::<ContextChoices>("context_choices_null_with_all_label", &null_choices_val);
+
+    let selected_choices = ContextChoices {
+        value: Some("quan-1".to_owned()),
+        all_label: None,
+        options: vec![],
+    };
+    let selected_choices_val = serde_json::to_value(&selected_choices).unwrap();
+    assert!(selected_choices_val.get("all_label").is_none());
+    assert_eq!(selected_choices_val["options"], json!([]));
+    assert!(errors(&validator(&root, "ContextChoices"), &selected_choices_val).is_empty());
+    round_trip::<ContextChoices>("context_choices_selected_without_all_label", &selected_choices_val);
+
+    let boot_fixture = read_json(&schema_dir().join("fixtures/boot.shop-compact.json"));
+    assert_eq!(boot_fixture["panel"]["compact_topbar"], json!(true));
+    assert_eq!(
+        boot_fixture["panel"]["brand"]["login_hero"]["image_url"],
+        json!("/images/shop-login-hero.svg")
+    );
+    assert_eq!(
+        boot_fixture["panel"]["context_picker"]["endpoint"],
+        json!("/shop/working-store")
+    );
+    assert!(errors(&validator(&root, "Boot"), &boot_fixture).is_empty());
+    round_trip::<Boot>("boot.shop-compact", &boot_fixture);
+
+    let choices_fixture = read_json(&schema_dir().join("fixtures/context-choices.json"));
+    assert!(errors(&validator(&root, "ContextChoices"), &choices_fixture).is_empty());
+    round_trip::<ContextChoices>("context-choices", &choices_fixture);
+
+    let url_2049 = format!("/{}", "a".repeat(2048));
+    let mut reject_cases = vec![
+        (
+            "PanelInfo",
+            json!({
+                "id": "admin",
+                "path": "/admin",
+                "brand": {"name": "Shop"},
+                "locale": "vi",
+                "timezone": "Asia/Ho_Chi_Minh",
+                "compact_topbar": false
+            }),
+            "PanelInfo compact_topbar false",
+        ),
+        ("LoginHero", json!({}), "LoginHero missing image_url"),
+        (
+            "LoginHero",
+            json!({"image_url": "/hero.svg", "label": ""}),
+            "LoginHero empty label",
+        ),
+        (
+            "LoginHero",
+            json!({"image_url": "/hero.svg", "label": "a".repeat(41)}),
+            "LoginHero label > 40",
+        ),
+        (
+            "LoginHero",
+            json!({"image_url": "/hero.svg", "title": ""}),
+            "LoginHero empty title",
+        ),
+        (
+            "LoginHero",
+            json!({"image_url": "/hero.svg", "title": "a".repeat(121)}),
+            "LoginHero title > 120",
+        ),
+        (
+            "LoginHero",
+            json!({"image_url": "/hero.svg", "text": ""}),
+            "LoginHero empty text",
+        ),
+        (
+            "LoginHero",
+            json!({"image_url": "/hero.svg", "text": "a".repeat(241)}),
+            "LoginHero text > 240",
+        ),
+        (
+            "LoginHero",
+            json!({"image_url": "/hero.svg", "extra": true}),
+            "LoginHero unknown key",
+        ),
+        (
+            "ContextPickerRef",
+            json!({"endpoint": "/ctx"}),
+            "ContextPickerRef missing label",
+        ),
+        (
+            "ContextPickerRef",
+            json!({"label": "", "endpoint": "/ctx"}),
+            "ContextPickerRef empty label",
+        ),
+        (
+            "ContextPickerRef",
+            json!({"label": "a".repeat(41), "endpoint": "/ctx"}),
+            "ContextPickerRef label > 40",
+        ),
+        (
+            "ContextPickerRef",
+            json!({"label": "Đơn vị", "endpoint": "/ctx", "extra": true}),
+            "ContextPickerRef unknown key",
+        ),
+        (
+            "ContextChoices",
+            json!({"value": null, "options": []}),
+            "ContextChoices null value without all_label",
+        ),
+        (
+            "ContextChoices",
+            json!({"value": "", "options": []}),
+            "ContextChoices empty string value",
+        ),
+        (
+            "ContextChoices",
+            json!({"value": "a".repeat(65), "options": []}),
+            "ContextChoices value > 64",
+        ),
+        (
+            "ContextChoices",
+            json!({"value": "s1", "all_label": "", "options": []}),
+            "ContextChoices empty all_label",
+        ),
+        (
+            "ContextChoices",
+            json!({"value": "s1", "all_label": "a".repeat(61), "options": []}),
+            "ContextChoices all_label > 60",
+        ),
+        (
+            "ContextChoices",
+            json!({
+                "value": "s1",
+                "options": (0..501).map(|i| json!({"value": format!("v{i}"), "label": "Mục"})).collect::<Vec<_>>()
+            }),
+            "ContextChoices options > 500",
+        ),
+        (
+            "ContextOption",
+            json!({"value": "", "label": "Mục"}),
+            "ContextOption empty value",
+        ),
+        (
+            "ContextOption",
+            json!({"value": "a".repeat(65), "label": "Mục"}),
+            "ContextOption value > 64",
+        ),
+        (
+            "ContextOption",
+            json!({"value": "s1", "label": ""}),
+            "ContextOption empty label",
+        ),
+        (
+            "ContextOption",
+            json!({"value": "s1", "label": "a".repeat(121)}),
+            "ContextOption label > 120",
+        ),
+        (
+            "ContextOption",
+            json!({"value": "s1", "label": "Mục", "note": ""}),
+            "ContextOption empty note",
+        ),
+        (
+            "ContextOption",
+            json!({"value": "s1", "label": "Mục", "note": "a".repeat(121)}),
+            "ContextOption note > 120",
+        ),
+        (
+            "ContextOption",
+            json!({"value": "s1", "label": "Mục", "extra": true}),
+            "ContextOption unknown key",
+        ),
+    ];
+
+    for (bad_url, why) in [
+        ("javascript:alert(1)", "javascript scheme"),
+        ("//evil.example", "protocol-relative URL"),
+        ("/a\\b", "backslash in URL"),
+        ("/a b", "space in URL"),
+        ("http://x", "absolute http URL"),
+        ("", "empty URL"),
+        ("/a\tb", "tab in URL"),
+        ("/a\nb", "newline in URL"),
+        ("/a\u{0000}b", "null control char in URL"),
+        ("/a\u{007f}b", "DEL control char in URL"),
+        (url_2049.as_str(), "URL > 2048 chars"),
+    ] {
+        reject_cases.push(("LoginHero", json!({"image_url": bad_url}), why));
+        reject_cases.push(("ContextPickerRef", json!({"label": "Đơn vị", "endpoint": bad_url}), why));
+    }
+
+    for (def, body, why) in reject_cases {
         assert!(
             !errors(&validator(&root, def), &body).is_empty(),
             "expected $defs/{def} to reject {why}: {body}"
