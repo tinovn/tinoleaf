@@ -121,7 +121,7 @@ tinoleaf.NewPanel[models.User]("admin").
 ```
 
 - **`StaffArea()`:** khung khu nhân viên, có huy hiệu "Nhân viên" trên thanh trên và trang đăng nhập.
-- **`EnvironmentLabel(..)`:** nhãn môi trường trên thanh trên, 1 đến 40 ký tự, như "Sản xuất" hoặc "Thử nghiệm".
+- **`EnvironmentLabel(..)`:** nhãn môi trường trên thanh trên (hoặc trong menu tài khoản khi bật `.CompactTopbar()`, đồng thời giữ ở chân ngăn kéo dưới `768 px`), 1 đến 40 ký tự, như "Sản xuất" hoặc "Thử nghiệm".
 - **`UserRoles(..)`:** vai trò hiện trong menu tài khoản; trả chuỗi rỗng thì không hiện.
 
 ## Ví dụ Shop: bảng Nhân viên {#vi-du-shop}

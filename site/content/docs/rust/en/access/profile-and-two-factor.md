@@ -123,7 +123,7 @@ Panel::make("admin")
 ```
 
 - **`staff_area()`:** the staff area frame, with a staff badge on the top bar and the sign-in page.
-- **`environment_label(..)`:** an environment chip on the top bar, 1 to 40 characters, such as "Production" or "Staging".
+- **`environment_label(..)`:** an environment chip on the top bar (or inside the account menu when `.compact_topbar()` is enabled, while remaining in the `< 768 px` sidebar drawer), 1 to 40 characters, such as "Production" or "Staging".
 - **`user_roles(..)`:** the roles shown in the account menu; `None` shows none.
 
 ## Shop example: the staff table {#shop-example}

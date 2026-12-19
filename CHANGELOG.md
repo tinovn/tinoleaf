@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.12] — Chờ phát hành
+
+### Added
+
+- Compact top bar, custom sign-in hero, and working-context picker (schema v1.13):
+  - `Panel::compact_topbar()` in Rust and `Panel.CompactTopbar()` in Go emit `panel.compact_topbar: true` in `Boot` and `Page`, moving the segmented language control, standalone light/dark toggle, and `environment_label` chip off the top bar and into `AccountMenu` across all viewport widths while keeping `environment_label` in the `< 768 px` sidebar drawer.
+  - `Panel::login_hero(LoginHero::new(image_url).label(..).title(..).text(..))` in Rust and `Panel.LoginHero(tinoleaf.NewLoginHero(imageURL).Label(..).Title(..).Text(..))` in Go emit `panel.brand.login_hero` in `Boot` and `Page`, replacing the 3D leaf scene and hero logo with a full-bleed same-origin `<img alt="" aria-hidden="true">` while preserving the header/sidebar logo and falling back individually to default hero copy when `label`, `title`, or `text` is omitted (if the image fails to load, the hero frame stays empty without breaking layout). Boot checks reject combining `login_hero` with `login_scene`, unsafe URLs, and empty or oversized copy fields.
+  - `Panel::context_picker(ContextPicker::new(label, endpoint))` in Rust and `Panel.ContextPicker(tinoleaf.NewContextPicker(label, endpoint))` in Go emit `panel.context_picker` in `Boot` and `Page` (plus `ContextChoices` and `ContextOption` schema types) to wire `TopbarPicker` in `Topbar.left` (after the staff badge and panel switcher) to an application-owned `GET`/`PUT {endpoint}` endpoint. The renderer fetches `GET {endpoint}` once on frame open, shows the picker when at least two choices exist, logs a single `console.warn` and hides the picker on invalid or failed responses, sends XSRF-protected `PUT {endpoint}` (`{ "value": string | null }`) on selection change, refreshes queries on `204` (redirecting to the panel home page if the open page returns `403` or `404`), and shows an error toast while keeping the current selection on `422` or other errors.
+  - Both Rust (`examples/shop`) and Go (`go/examples/shop`) Shop `/admin` panels enable `compact_topbar`, a neutral `prefers-reduced-motion`-safe animated `/login-hero.svg`, and the `/shop/working-store` context picker.
+
+### Changed
+
+- Renderer: tino-ui 2.20.0 (from 2.19.2), adding a divider before standalone untitled sidebar groups that follow a titled group, `Topbar.compact`, and `Topbar.env` inside `AccountMenu`.
+
 ## [go/v0.2.11] - 2026-12-18
 
 The Laravel Go version, same scope as `0.2.11` (`schema/v1` `1.12`, same HTTP contract, byte-identical `go/dist`).

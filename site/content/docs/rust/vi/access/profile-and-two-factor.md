@@ -123,7 +123,7 @@ Panel::make("admin")
 ```
 
 - **`staff_area()`:** khung khu nhân viên, có huy hiệu "Nhân viên" trên thanh trên và trang đăng nhập.
-- **`environment_label(..)`:** nhãn môi trường trên thanh trên, 1 đến 40 ký tự, như "Sản xuất" hoặc "Thử nghiệm".
+- **`environment_label(..)`:** nhãn môi trường trên thanh trên (hoặc trong menu tài khoản khi bật `.compact_topbar()`, đồng thời giữ ở chân ngăn kéo dưới `768 px`), 1 đến 40 ký tự, như "Sản xuất" hoặc "Thử nghiệm".
 - **`user_roles(..)`:** vai trò hiện trong menu tài khoản; trả `None` thì không hiện.
 
 ## Ví dụ Shop: bảng Nhân viên {#vi-du-shop}

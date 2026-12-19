@@ -18,8 +18,11 @@ Một `Panel<U>` định nghĩa một khu quản trị hoàn chỉnh gắn tại
 | `.path("/admin")` | `"/{id}"` | Tiền tố URL phục vụ trang khung HTML và toàn bộ endpoint JSON |
 | `.asset_prefix("/rust")` | `""` | Tiền tố tuỳ chọn ghép vào URL `/vendor/tinoleaf/` trong khung HTML khi đứng sau reverse proxy |
 | `.brand("Shop")` | `id` | Tên thương hiệu ở đầu thanh bên, trang đăng nhập và thẻ `<title>` trình duyệt |
-| `.logo_url("/logo.svg")` | Không (lá Tinoleaf) | Đường dẫn ảnh logo riêng (cùng nguồn); thay lá Tinoleaf ở thanh bên, đầu thẻ đăng nhập và khối minh hoạ trang đăng nhập (trừ khi bật `.login_scene()`) |
+| `.logo_url("/logo.svg")` | Không (lá Tinoleaf) | Đường dẫn ảnh logo riêng (cùng nguồn); thay lá Tinoleaf ở thanh bên, đầu thẻ đăng nhập và khối minh hoạ trang đăng nhập (trừ khi bật `.login_scene()` hoặc `.login_hero(..)`) |
 | `.login_scene()` | Tắt | Giữ hình lá 3D (theo `chrome_color` nếu có) cùng chữ mặc định ở khối minh hoạ trang đăng nhập kể cả khi đã đặt `.logo_url(..)`; logo vẫn hiện ở đầu trang |
+| `.login_hero(LoginHero::new(..))` | Không | Thay hình lá 3D và logo ở khối minh hoạ trang đăng nhập bằng ảnh cùng nguồn kèm nhãn, tiêu đề và mô tả tuỳ chọn (loại trừ với `.login_scene()`) |
+| `.compact_topbar()` | Tắt | Chế độ thanh trên gọn: đưa nút đổi sáng/tối, chọn ngôn ngữ và `environment_label` (nếu có) từ thanh trên vào menu tài khoản ở mọi độ rộng |
+| `.context_picker(ContextPicker::new(..))` | Không | Gắn bộ chọn ngữ cảnh làm việc (`TopbarPicker`) ở bên trái thanh trên, nối với điểm cuối `GET`/`PUT` cùng nguồn của ứng dụng |
 | `.brand_color("#1a40a0")` | Không (xanh Tino) | Màu thương hiệu dạng `#rrggbb` cho nút chính, mục menu đang chọn và chữ thương hiệu, tự tính đạt tương phản WCAG AA trên nền sáng và tối |
 | `.chrome_color("#0f2a6e")` | Không (mặc định của khu) | Màu nền khung dạng `#rrggbb` cho thanh bên, thanh trên và khối minh hoạ trang đăng nhập; độc lập với `brand_color`, toàn bộ token khung tự suy ra đạt tương phản ≥ 4,5:1 ở sáng và tối |
 | `.locale(Locale::Vi)` | `Locale::Vi` | Ngôn ngữ mặc định cho giao diện và thông báo máy chủ (`Locale::Vi` hoặc `Locale::En`) |
@@ -56,6 +59,27 @@ Panel::make("warehouse")
 - **Màu khung (`.chrome_color("#rrggbb")`):** độc lập hoàn toàn với `brand_color` — `brand_color` vẫn tô nút chính và chữ thương hiệu bên trong nội dung, còn `chrome_color` tô nền **thanh bên, thanh trên và khối minh hoạ trang đăng nhập** (gồm cả sắc hình lá khi chưa đặt `logo_url` hoặc khi bật `login_scene`) cho cả khu khách lẫn khu nhân viên. Không đặt thì khung giữ nguyên token mặc định của khu. Khi đặt, `Panel::check` kiểm tra định dạng `#` kèm 6 chữ số hex, máy chủ phát `panel.brand.chrome_color` trong cả `Boot` (khung HTML) lẫn `Page`, và renderer suy ra toàn bộ token khung (chữ chính/phụ/mờ, nền rê chuột, nền và viền mục đang chọn, ô đếm, đường kẻ, ô tìm kiếm, ảnh đại diện, viên tên panel, nhãn môi trường) qua CSSOM an toàn CSP đạt **≥ 4,5:1** ở cả sáng và tối (làm tối thêm ở chế độ tối).
 - **Logo cùng nguồn (`.logo_url(..)`):** ảnh phải nằm cùng nguồn với ứng dụng (chính sách CSP `img-src 'self' data:`; đường dẫn ngoài nguồn hoặc khác giao thức HTTP/HTTPS sẽ bị bỏ qua). Khi hợp lệ, logo xuất hiện ở thanh bên, đầu trang đăng nhập và mặc định **thay cho hình lá 3D** ở khối minh hoạ (`AuthHero`) bên cạnh biểu mẫu đăng nhập (logo đặt giữa vùng minh hoạ với cỡ vừa phải, giữ nguyên tiêu đề và mô tả). Không đặt `logo_url` thì trang đăng nhập giữ nguyên hình lá mặc định.
 - **Giữ hình lá 3D khi có logo (`.login_scene()`):** phát `panel.brand.login_scene: true` trong cả `Boot` và `Page` (vắng khi không gọi). Khối minh hoạ bên phải trang đăng nhập giữ nguyên hình lá 3D (theo `chrome_color` nếu có) cùng nhãn, tiêu đề và đoạn chữ mặc định kể cả khi panel đặt `.logo_url(..)` cùng nguồn, trong khi logo vẫn hiện ở đầu trang đăng nhập và thanh bên. Bật `.login_scene()` mà không đặt `logo_url` cho kết quả như mặc định.
+- **Cảnh đăng nhập riêng (`.login_hero(LoginHero::new("/anh/dang-nhap.svg").label(..).title(..).text(..))`):** phát `panel.brand.login_hero` trong cả `Boot` và `Page` (không được gọi cùng `.login_scene()`). Khối minh hoạ bên phải trang đăng nhập vẽ `<img src={image_url} alt="" aria-hidden="true">` phủ kín khung hình (giữ tỉ lệ, không méo, không tràn), thay cho cả hình lá 3D lẫn logo ở khối minh hoạ trong khi `logo_url` vẫn hiện ở đầu trang đăng nhập và thanh bên. Nhãn (`1..=40`), tiêu đề (`1..=120`) và đoạn mô tả (`1..=240`) là tuỳ chọn — thiếu trường nào sẽ dùng câu mặc định của trường đó; nếu ảnh lỗi tải thì vùng hình để trống theo màu khung mà không vỡ bố cục.
+
+## Thanh trên gọn và chọn ngữ cảnh làm việc {#thanh-tren-va-ngu-canh}
+
+```rust check="Panel,make,compact_topbar,login_hero,LoginHero,context_picker,ContextPicker,access"
+Panel::make("admin")
+    .compact_topbar()
+    .login_hero(
+        LoginHero::new("/anh/dang-nhap.svg")
+            .label("Không gian điều hành")
+            .title("Quản lý hoạt động theo từng đơn vị.")
+            .text("Số liệu và bản ghi lọc theo đơn vị đang chọn trên thanh trên."),
+    )
+    .context_picker(ContextPicker::new("Đơn vị làm việc", "/quan-ly/_don-vi-lam-viec"))
+    .access(AdminPolicy::view_panel)
+```
+
+- **Thanh trên gọn (`.compact_topbar()`):** phát `panel.compact_topbar: true` trong `Boot` và `Page`. Thanh trên không vẽ ô chuyển ngôn ngữ, nút tròn sáng/tối và chip môi trường ở mọi độ rộng mà gom cả ba vào menu tài khoản (`AccountMenu`), nhường chỗ cho bộ chọn ngữ cảnh và ô tìm kiếm; ngăn kéo thanh bên dưới `768 px` vẫn giữ `environment_label` như cũ.
+- **Chọn ngữ cảnh làm việc (`.context_picker(ContextPicker::new(label, endpoint))`):** phát `panel.context_picker` (`label` dài `1..=40` ký tự, `endpoint` là đường dẫn tương đối gốc an toàn) để gắn `TopbarPicker` ở bên trái thanh trên (sau huy hiệu nhân viên và bộ đổi panel). Ứng dụng tự viết hai route tại `endpoint` (dùng sẵn kiểu `tinoleaf::ContextChoices` và `tinoleaf::ContextOption`):
+  - `GET {endpoint}` trả `200 Json<ContextChoices>` gồm `value: Option<String>`, `all_label: Option<String>` (`1..=60` ký tự, bắt buộc khi `value` là `None`) và `options: Vec<ContextOption>` (tối đa `500` mục, mỗi mục `value` `1..=64`, `label` `1..=120`, `note` tuỳ chọn `1..=120`). Bộ chọn gọi `GET` một lần khi khung panel mở và chỉ hiển thị khi có từ `2` lựa chọn trở lên (kể cả `all_label`); nếu lỗi hoặc dữ liệu sai chuẩn, bộ chọn tự ẩn và ghi `console.warn` một lần.
+  - `PUT {endpoint}` nhận `{ "value": string | null }` (có kiểm `_me` và `X-XSRF-TOKEN`), lưu lựa chọn vào phiên/cookie và trả `204` (hoặc `422 { message }` khi giá trị không hợp lệ). Khi nhận `204`, bộ hiển thị làm mới mọi truy vấn đang mở và quay về trang chủ panel nếu trang hiện tại trả `403` hoặc `404`; khi nhận `422` hoặc lỗi khác thì báo `toast` lỗi và giữ lựa chọn cũ.
 
 ## Nhóm menu (`cluster`) {#nhom-menu}
 

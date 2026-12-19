@@ -18,8 +18,11 @@ A `*tinoleaf.Panel[U]` defines one complete admin area mounted at a URL prefix (
 | `.Path("/admin")` | `"/" + id` | URL prefix where the HTML shell and JSON endpoints are mounted |
 | `.AssetPrefix("/go")` | `""` | Optional subpath prepended to `/vendor/tinoleaf/` URLs in the HTML shell behind a stripping reverse proxy |
 | `.Brand("Shop")` | `id` | Brand name shown in the sidebar header, sign-in card, and browser `<title>` |
-| `.Logo("/logo.svg")` | `""` (Tinoleaf leaf) | Custom same-origin logo image URL; replaces the Tinoleaf leaf in the sidebar, sign-in header, and sign-in hero illustration (unless `.LoginScene()` is enabled) |
+| `.Logo("/logo.svg")` | `""` (Tinoleaf leaf) | Custom same-origin logo image URL; replaces the Tinoleaf leaf in the sidebar, sign-in header, and sign-in hero illustration (unless `.LoginScene()` or `.LoginHero(..)` is enabled) |
 | `.LoginScene()` | Off | Keeps the 3D leaf scene (following `ChromeColor` when set) and default hero copy on the sign-in page even when `.Logo(..)` is set; the header logo stays unchanged |
+| `.LoginHero(NewLoginHero(..))` | `nil` | Replaces the 3D leaf scene and hero logo on the sign-in page with a same-origin image and optional label, title, and description (mutually exclusive with `.LoginScene()`) |
+| `.CompactTopbar()` | Off | Compact top bar mode: moves the light/dark toggle, language switch, and `EnvironmentLabel` (when set) from the top bar into the account menu at all widths |
+| `.ContextPicker(NewContextPicker(..))` | `nil` | Mounts a working-context picker (`TopbarPicker`) on the left of the top bar backed by a same-origin `GET`/`PUT` endpoint owned by the application |
 | `.BrandColor("#1a40a0")` | `""` (Tino green) | Brand colour as `#rrggbb` for primary actions, active navigation item, and brand text, automatically adjusted for WCAG AA contrast in light and dark themes |
 | `.ChromeColor("#0f2a6e")` | `""` (default frame) | Frame background colour as `#rrggbb` for the sidebar, top bar, and sign-in hero in light and dark modes, independent from `BrandColor` |
 | `.Locale(tinoleaf.Vi)` | `tinoleaf.Vi` | Default UI and server validation language (`tinoleaf.Vi` or `tinoleaf.En`) |
@@ -58,6 +61,27 @@ panel := tinoleaf.NewPanel[models.User]("warehouse").
 - **Chrome colour (`.ChromeColor("#rrggbb")`):** completely independent from `BrandColor`. When set, the sidebar, top bar, and sign-in hero illustration (including the leaf scene) take their palette from the chrome colour across both customer and staff areas in light and dark themes (darkened appropriately in dark mode). Every text/surface pair in the frame (primary/secondary/muted text, active item with a distinguishing border, count badges, search box, environment chip, panel switcher pill) meets **≥ 4.5:1** contrast and is applied via CSSOM without `<style>` tags. Leaving it unset leaves every default frame token untouched; invalid `#rrggbb` values fail boot just like `BrandColor`.
 - **Same-origin logo (`.Logo(..)`):** the image must be served from the same origin (`img-src 'self' data:` in CSP; off-origin or non-HTTP(S) URLs are ignored). When valid, the logo appears in the sidebar, the sign-in header, and by default **replaces the 3D leaf illustration** in the sign-in hero panel (`AuthHero`) — centered at a moderate size while preserving the hero title and description. Without `Logo`, the default leaf illustration remains.
 - **Keep the 3D leaf scene with a logo (`.LoginScene()`):** emits `panel.brand.login_scene: true` in both `Boot` and `Page` (omitted when unset). The sign-in hero panel keeps the 3D leaf scene (tinted by `ChromeColor` when set) together with the default label, title, and description even when a same-origin `.Logo(..)` is configured, while the logo stays in the sign-in header and sidebar. Enabling `.LoginScene()` without `Logo` behaves the same as the default.
+- **Custom sign-in hero (`.LoginHero(tinoleaf.NewLoginHero("/anh/dang-nhap.svg").Label(..).Title(..).Text(..))`):** emits `panel.brand.login_hero` in both `Boot` and `Page` (cannot be combined with `.LoginScene()`). The sign-in hero renders `<img src={image_url} alt="" aria-hidden="true">` covering the hero frame without distortion or overflow, replacing both the 3D leaf scene and the hero logo while keeping `Logo` in the sign-in header and sidebar. `Label` (`1..40`), `Title` (`1..120`), and `Text` (`1..240`) are optional and individually fall back to the default hero copy when omitted; if the image fails to load, the hero frame stays empty with its frame background without breaking layout.
+
+## Compact top bar and working-context picker {#compact-topbar-and-context-picker}
+
+```go check="NewPanel,CompactTopbar,LoginHero,NewLoginHero,ContextPicker,NewContextPicker,Access"
+panel := tinoleaf.NewPanel[models.User]("admin").
+	CompactTopbar().
+	LoginHero(
+		tinoleaf.NewLoginHero("/anh/dang-nhap.svg").
+			Label("Operations workspace").
+			Title("Manage operations across every unit.").
+			Text("Figures and records follow the working unit selected in the top bar."),
+	).
+	ContextPicker(tinoleaf.NewContextPicker("Working unit", "/quan-ly/_don-vi-lam-viec")).
+	Access(policies.ViewAdminPanel)
+```
+
+- **Compact top bar (`.CompactTopbar()`):** emits `panel.compact_topbar: true` in `Boot` and `Page`. Across every viewport width, the top bar omits the segmented language switch, standalone light/dark button, and environment chip, placing light/dark, language, and `EnvironmentLabel` (when set) inside `AccountMenu` while preserving `EnvironmentLabel` in the `< 768 px` sidebar drawer.
+- **Working-context picker (`.ContextPicker(tinoleaf.NewContextPicker(label, endpoint))`):** emits `panel.context_picker` (`label` `1..40` chars, `endpoint` a safe root-relative path) to mount `TopbarPicker` on the left of the top bar (after the staff badge and panel switcher). Your application registers two JSON handlers at `endpoint` (using `schema.ContextChoices` and `schema.ContextOption` from `github.com/tinovn/tinoleaf/go/schema`, bypassing Inertia on the `web` group via `.Without(inertia.Middleware{}).JSON()`):
+  - `GET {endpoint}` returns `200 schema.ContextChoices` with `Value *string`, `AllLabel string` (`1..60` chars, required when `Value` is `nil`), and `Options []schema.ContextOption` (up to `500` items, each with `Value` `1..64`, `Label` `1..120`, optional `Note` `1..120`). The renderer fetches `GET` once when the panel frame opens and shows the picker only when at least two total choices exist (counting `AllLabel`); failed or malformed responses log one `console.warn` and hide the picker cleanly.
+  - `PUT {endpoint}` accepts `{ "value": string | null }` (with `_me` preflight and `X-XSRF-TOKEN`), persists the selection in session or cookie, and returns `204` (or `422 { message }` when invalid). On `204`, the renderer invalidates active queries and navigates back to the panel home page if the open page returns `403` or `404`; on `422` or other errors, it shows an error toast and keeps the current selection.
 
 ## Menu clusters {#menu-clusters}
 
