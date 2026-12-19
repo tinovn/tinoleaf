@@ -15,6 +15,14 @@ pub fn panel() -> Panel<User> {
         .brand("Shop")
         .locale(Locale::Vi)
         .staff_area()
+        .compact_topbar()
+        .login_hero(
+            LoginHero::new("/login-hero.svg")
+                .label("Không gian cửa hàng")
+                .title("Quản lý đơn hàng và hàng hoá tại một nơi.")
+                .text("Theo dõi doanh thu, tồn kho và đơn cần xử lý theo từng cửa hàng."),
+        )
+        .context_picker(ContextPicker::new("Cửa hàng làm việc", "/shop/working-store"))
         .user_roles(|user: &User| resources::role_label(&user.role).map(str::to_owned))
         .database_notifications()
         .global_search_placeholder("Tìm đơn hàng, sản phẩm, khách hàng")
