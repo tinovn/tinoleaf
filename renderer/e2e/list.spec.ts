@@ -2,7 +2,7 @@
 // visibility and category filters, pagination and page size, and axe (WCAG 2.2 AA) in light and dark themes.
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { expectNoSideScroll, expectNoViolations } from "./fixtures/axe";
-import { ADMIN_STATE } from "./fixtures/login";
+import { ADMIN_STATE, clickAccountTheme } from "./fixtures/login";
 
 const RANGE_PATTERN = /(\d[\d.]*)–(\d[\d.]*) \/ (\d[\d.]*) sản phẩm/;
 
@@ -360,7 +360,7 @@ test.describe.serial("product list", () => {
       await expect(page.locator("html")).not.toHaveAttribute("data-theme", "dark");
       await expectNoViolations(page, "danh sách sản phẩm sáng");
 
-      await page.getByRole("button", { name: "Chuyển sang giao diện tối" }).click();
+      await clickAccountTheme(page, "Chuyển sang giao diện tối");
       await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
       await expectNoViolations(page, "danh sách sản phẩm tối");
     } finally {

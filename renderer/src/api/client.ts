@@ -36,7 +36,7 @@ import type {
   ValidationError,
 } from "../schema";
 import { SCHEMA_VERSION } from "../schema";
-import { normalizeBase, segment } from "../router";
+import { isSafeLinkUrl, normalizeBase, segment } from "../router";
 import { ApiError, parseRetryAfter } from "./errors";
 import type { SessionGuard } from "./session-guard";
 import { readXsrfToken } from "./xsrf";
@@ -112,11 +112,13 @@ export function parseContentDispositionFilename(header: string | null): string |
   return undefined;
 }
 
-type Method = "GET" | "POST" | "PATCH" | "DELETE";
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 interface RequestOptions {
   query?: URLSearchParams;
   body?: unknown;
+  /** App-owned root-relative endpoint (such as `context_picker.endpoint`): do not prepend `base`. */
+  absolutePath?: boolean;
   /** Guest endpoints (_login, _logout): a 401 is not a reason to go to the login page. */
   guest?: boolean;
   /** Read-only POST (such as `POST _options`): skips the write `_me` preflight and retries once after CSRF refresh. */
@@ -152,8 +154,10 @@ export function createApiClient(options: ApiClientOptions) {
       if (token) headers["X-XSRF-TOKEN"] = token;
     }
     const query = opts.query?.toString();
+    const target = opts.absolutePath ? path : `${base}/${path}`;
+    const url = query ? `${target}${target.includes("?") ? "&" : "?"}${query}` : target;
     try {
-      return await doFetch(`${base}/${path}${query ? `?${query}` : ""}`, {
+      return await doFetch(url, {
         method,
         headers,
         credentials: "same-origin",
@@ -200,7 +204,7 @@ export function createApiClient(options: ApiClientOptions) {
         throw new ApiError("unsupported-media-type", { status, detail });
       }
       case 422: {
-        const body = await json<Partial<ValidationError> & Partial<CsvImportFailed>>(res);
+        const body = await json<Partial<ValidationError> & Partial<CsvImportFailed>>(res).catch(() => undefined);
         if (Array.isArray(body?.row_errors) && body.row_errors.length > 0) {
           throw new ApiError("validation", {
             status,
@@ -487,6 +491,16 @@ export function createApiClient(options: ApiClientOptions) {
 
     markAllNotificationsRead: () =>
       request<NotificationsUnreadCount>("POST", "_notifications/read-all", { body: {} }),
+
+    contextChoices(endpoint: string, signal?: AbortSignal): Promise<unknown> {
+      if (!isSafeLinkUrl(endpoint)) return Promise.reject(new ApiError("bad-response"));
+      return request<unknown>("GET", endpoint, { absolutePath: true, guest: true, signal });
+    },
+
+    setContextChoice(endpoint: string, value: string | null): Promise<void> {
+      if (!isSafeLinkUrl(endpoint)) return Promise.reject(new ApiError("bad-response"));
+      return request<void>("PUT", endpoint, { absolutePath: true, body: { value } });
+    },
 
     /** 204 signs in; 200 `{two_factor_required: true}` means the code goes to loginTwoFactor next. */
     login: (body: LoginRequest) =>

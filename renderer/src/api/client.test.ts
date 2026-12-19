@@ -684,3 +684,65 @@ describe("notifications", () => {
     ]);
   });
 });
+
+describe("working-context picker endpoints", () => {
+  it("contextChoices calls GET on the root-relative endpoint without prepending base and without logging out on 401", async () => {
+    const controller = new AbortController();
+    const payload = {
+      value: null,
+      all_label: "Tất cả cửa hàng",
+      options: [{ value: "quan-1", label: "Cửa hàng Quận 1" }],
+    };
+    const { api, calls, toLogin } = setup([
+      { status: 200, body: payload },
+      UNAUTHENTICATED,
+    ]);
+
+    await expect(api.contextChoices("/shop/working-store", controller.signal)).resolves.toEqual(payload);
+    expect(calls[0]!.url).toBe("/shop/working-store");
+    expect(calls[0]!.init.method).toBe("GET");
+    expect(calls[0]!.init.headers).toEqual({ Accept: "application/json" });
+    expect(calls[0]!.init.signal).toBe(controller.signal);
+
+    expect((await errorOf(api.contextChoices("/shop/working-store"))).kind).toBe("unauthenticated");
+    expect(toLogin).not.toHaveBeenCalled();
+  });
+
+  it("setContextChoice checks _me, sends PUT with X-XSRF-TOKEN and JSON body, and maps 422 to validation", async () => {
+    const { api, calls, methods } = setup([
+      ME_OK,
+      { status: 204 },
+      ME_OK,
+      { status: 204 },
+      ME_OK,
+      { status: 422, body: { message: "Cửa hàng làm việc không hợp lệ." } },
+    ]);
+
+    await expect(api.setContextChoice("/shop/working-store", "quan-1")).resolves.toBeUndefined();
+    await expect(api.setContextChoice("/shop/working-store", null)).resolves.toBeUndefined();
+    expect((await errorOf(api.setContextChoice("/shop/working-store", "sai"))).kind).toBe("validation");
+
+    expect(methods()).toEqual([
+      "GET /admin/_me",
+      "PUT /shop/working-store",
+      "GET /admin/_me",
+      "PUT /shop/working-store",
+      "GET /admin/_me",
+      "PUT /shop/working-store",
+    ]);
+    expect(calls[1]!.init.headers).toEqual({
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      "X-XSRF-TOKEN": "abc==",
+    });
+    expect(calls[1]!.init.body).toBe('{"value":"quan-1"}');
+    expect(calls[3]!.init.body).toBe('{"value":null}');
+  });
+
+  it("rejects off-origin or malformed endpoints before calling fetch", async () => {
+    const { api, calls } = setup([]);
+    expect((await errorOf(api.contextChoices("https://evil.test/ctx"))).kind).toBe("bad-response");
+    expect((await errorOf(api.setContextChoice("//evil.test/ctx", "a"))).kind).toBe("bad-response");
+    expect(calls).toHaveLength(0);
+  });
+});

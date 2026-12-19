@@ -2,7 +2,7 @@
 // sign-in page axe (WCAG 2.2 AA) at 1440 and 390 in light and dark themes, and sign-out against Shop.
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { expectNoSideScroll, expectNoViolations } from "./fixtures/axe";
-import { ADMIN, signIn, signOut } from "./fixtures/login";
+import { ADMIN, clickAccountTheme, signIn, signOut } from "./fixtures/login";
 
 const JSON_ACCEPT = { Accept: "application/json" };
 
@@ -82,7 +82,7 @@ test.describe.serial("signed-in locale, theme, narrow screen, and sign-out", () 
     await context.close();
   });
 
-  test("switching to English from the topbar updates texts and money without reload, survives reload, and switches back", async () => {
+  test("switching to English from the account menu updates texts and money without reload, survives reload, and switches back", async () => {
     const page = await context.newPage();
     try {
       await page.goto("/admin/products?q=BK-0142");
@@ -91,7 +91,8 @@ test.describe.serial("signed-in locale, theme, narrow screen, and sign-out", () 
       await expect(table.getByRole("row", { name: /Bánh kem dâu 20 cm/ })).toContainText("390.000");
 
       await markDocument(page, 2);
-      await page.getByRole("tablist", { name: "Ngôn ngữ" }).getByRole("tab", { name: "English" }).click();
+      await page.getByRole("button", { name: /^Tài khoản/ }).click();
+      await page.getByRole("menuitemradio", { name: "English" }).click();
       await expectSameDocument(page, 2);
       await expect(page.locator("html")).toHaveAttribute("lang", "en");
 
@@ -111,9 +112,10 @@ test.describe.serial("signed-in locale, theme, narrow screen, and sign-out", () 
       await expect(page.locator("html")).toHaveAttribute("lang", "en");
       await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
 
-      // Switch back to Vietnamese from the topbar.
+      // Switch back to Vietnamese from the account menu.
       await markDocument(page, 3);
-      await page.getByRole("tablist", { name: "Language" }).getByRole("tab", { name: "Tiếng Việt" }).click();
+      await page.getByRole("button", { name: /^Account/ }).click();
+      await page.getByRole("menuitemradio", { name: "Tiếng Việt" }).click();
       await expectSameDocument(page, 3);
       await expect(page.locator("html")).toHaveAttribute("lang", "vi");
       await expect(page.getByRole("button", { name: "Lưu" })).toBeVisible();
@@ -131,16 +133,16 @@ test.describe.serial("signed-in locale, theme, narrow screen, and sign-out", () 
       await expect(page.getByRole("main").getByText("Doanh thu tháng", { exact: true })).toBeVisible();
       await expect(page.locator("html")).not.toHaveAttribute("data-theme", "dark");
 
-      await page.getByRole("button", { name: "Chuyển sang giao diện tối" }).click();
+      await clickAccountTheme(page, "Chuyển sang giao diện tối");
       await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-      await expect(page.getByRole("button", { name: "Chuyển sang giao diện sáng" })).toBeVisible();
+      await page.getByRole("button", { name: /^Tài khoản/ }).click();
+      await expect(page.getByRole("menuitem", { name: "Chuyển sang giao diện sáng" })).toBeVisible();
 
       await page.reload();
       await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-      await expect(page.getByRole("button", { name: "Chuyển sang giao diện sáng" })).toBeVisible();
 
       // Restore light theme for subsequent tests in this context.
-      await page.getByRole("button", { name: "Chuyển sang giao diện sáng" }).click();
+      await clickAccountTheme(page, "Chuyển sang giao diện sáng");
       await expect(page.locator("html")).not.toHaveAttribute("data-theme", "dark");
     } finally {
       await page.close();

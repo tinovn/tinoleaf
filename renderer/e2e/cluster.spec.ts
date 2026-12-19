@@ -7,7 +7,7 @@
 // scroll, and axe (WCAG 2.2 AA) passes cleanly.
 import { expect, test } from "@playwright/test";
 import { expectNoSideScroll, expectNoViolations } from "./fixtures/axe";
-import { ADMIN_STATE } from "./fixtures/login";
+import { ADMIN_STATE, clickAccountTheme } from "./fixtures/login";
 
 test.use({ storageState: ADMIN_STATE });
 
@@ -64,7 +64,7 @@ test("sidebar shows Cài đặt, opens Danh mục with two-section sub-nav, swit
   await expect(crumbs.getByRole("link", { name: "Cài đặt", exact: true })).toHaveAttribute("href", "/admin/cai-dat");
   await expect(crumbs.getByText("Nhân viên", { exact: true })).toHaveAttribute("aria-current", "page");
 
-  await page.getByRole("button", { name: "Chuyển sang giao diện tối" }).click();
+  await clickAccountTheme(page, "Chuyển sang giao diện tối");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expectNoViolations(page, "nhóm menu Cài đặt 1440 tối");
 });

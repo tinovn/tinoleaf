@@ -2,7 +2,7 @@
 // `next` target, and nothing of the frame before signing in.
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { chromeLeafPalettes, clearChromeColor } from "../brand/chrome-tokens";
@@ -286,6 +286,120 @@ describe("login page", () => {
     };
 
     const view = renderPanel("/admin/login", [], withChrome);
+    const lightResults = await axe.run(view.container, {
+      runOnly: { type: "tag", values: WCAG_TAGS },
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(lightResults.violations).toEqual([]);
+
+    await user.click(screen.getByRole("button", { name: "Đổi giao diện sáng / tối" }));
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    const darkResults = await axe.run(view.container, {
+      runOnly: { type: "tag", values: WCAG_TAGS },
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(darkResults.violations).toEqual([]);
+  }, 15_000);
+
+  it("uses login_hero image and custom copy instead of LeafScene and hero logo, while keeping header logo", () => {
+    const compactBoot = fixture("boot.shop-compact") as Boot;
+    const withLogoAndHero: Boot = {
+      ...compactBoot,
+      panel: {
+        ...compactBoot.panel,
+        brand: { ...compactBoot.panel.brand, logo_url: "/images/logo.svg" },
+      },
+    };
+
+    renderPanel("/admin/login", [], withLogoAndHero);
+    const main = screen.getByRole("main");
+    const headerLogo = within(main).getByRole("img", { name: "Shop" });
+    expect(headerLogo.getAttribute("src")).toBe(`${window.location.origin}/images/logo.svg`);
+
+    const hero = screen.getByRole("complementary", { name: "Không gian cửa hàng" });
+    const heroImg = hero.querySelector("img");
+    expect(heroImg).not.toBeNull();
+    expect(heroImg?.getAttribute("src")).toBe("/images/shop-login-hero.svg");
+    expect(heroImg?.getAttribute("alt")).toBe("");
+    expect(heroImg?.getAttribute("aria-hidden")).toBe("true");
+    expect(heroImg?.className).toContain("object-cover");
+    expect(hero.querySelector("svg")).toBeNull();
+    expect(mockMountLeafScene).not.toHaveBeenCalled();
+    expect(within(hero).getByRole("heading", { level: 2 }).textContent).toBe(
+      "Quản lý đơn hàng và hàng hoá tại một nơi.",
+    );
+    expect(hero.textContent).toContain("Theo dõi doanh thu, tồn kho và đơn cần xử lý theo từng cửa hàng.");
+  });
+
+  it("falls back to default hero label, title, and text for any field omitted in login_hero", () => {
+    const minimalHero: Boot = {
+      ...boot,
+      panel: {
+        ...boot.panel,
+        brand: {
+          ...boot.panel.brand,
+          logo_url: "/images/logo.svg",
+          login_hero: { image_url: "/anh/dang-nhap.svg" },
+        },
+      },
+    };
+    const first = renderPanel("/admin/login", [], minimalHero);
+    const defaultLabelHero = screen.getByRole("complementary", { name: "Hình lá trang trí" });
+    expect(defaultLabelHero.querySelector("img")?.getAttribute("src")).toBe("/anh/dang-nhap.svg");
+    expect(within(defaultLabelHero).getByRole("heading", { level: 2 }).textContent).toBe(
+      "Dữ liệu quản trị của bạn ở cùng một nơi.",
+    );
+    expect(defaultLabelHero.textContent).toContain("Tiếng Việt trước, tiền tính bằng đồng, tìm không cần dấu.");
+    first.unmount();
+
+    const partialHero: Boot = {
+      ...boot,
+      panel: {
+        ...boot.panel,
+        brand: {
+          ...boot.panel.brand,
+          login_hero: { image_url: "/anh/dang-nhap.svg", title: "Tiêu đề riêng." },
+        },
+      },
+    };
+    renderPanel("/admin/login", [], partialHero);
+    const hero = screen.getByRole("complementary", { name: "Hình lá trang trí" });
+    expect(within(hero).getByRole("heading", { level: 2 }).textContent).toBe("Tiêu đề riêng.");
+    expect(hero.textContent).toContain("Tiếng Việt trước, tiền tính bằng đồng, tìm không cần dấu.");
+  });
+
+  it("leaves the hero image frame empty when login_hero image fails to load or is off-origin", () => {
+    const compactBoot = fixture("boot.shop-compact") as Boot;
+    const first = renderPanel("/admin/login", [], compactBoot);
+    const hero = screen.getByRole("complementary", { name: "Không gian cửa hàng" });
+    const img = hero.querySelector("img");
+    expect(img).not.toBeNull();
+    fireEvent.error(img!);
+    expect(hero.querySelector("img")).toBeNull();
+    expect(within(hero).getByRole("heading", { level: 2 }).textContent).toBe(
+      "Quản lý đơn hàng và hàng hoá tại một nơi.",
+    );
+    first.unmount();
+
+    const unsafeHero: Boot = {
+      ...boot,
+      panel: {
+        ...boot.panel,
+        brand: {
+          ...boot.panel.brand,
+          login_hero: { image_url: "https://evil.test/hero.svg", label: "Khung riêng" },
+        },
+      },
+    };
+    renderPanel("/admin/login", [], unsafeHero);
+    expect(screen.getByRole("complementary", { name: "Khung riêng" }).querySelector("img")).toBeNull();
+  });
+
+  it("login page with login_hero passes axe in light and dark modes", async () => {
+    const user = userEvent.setup();
+    const compactBoot = fixture("boot.shop-compact") as Boot;
+    const view = renderPanel("/admin/login", [], compactBoot);
+
     const lightResults = await axe.run(view.container, {
       runOnly: { type: "tag", values: WCAG_TAGS },
       rules: { "color-contrast": { enabled: false } },

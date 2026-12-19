@@ -5,7 +5,7 @@
 // 4. Customer edit page omits "Đơn hàng của khách" (hidden_on_edit), while the customer view page shows it.
 // 5. Product view page without tags (Croissant bơ, BN-0007) shows "Sản phẩm chưa có nhãn" and "Xem danh sách nhãn" -> /admin/tags.
 import { expect, test, type Locator } from "@playwright/test";
-import { ADMIN_STATE } from "./fixtures/login";
+import { ADMIN_STATE, clickAccountTheme } from "./fixtures/login";
 
 test.use({ storageState: ADMIN_STATE });
 
@@ -23,16 +23,16 @@ test("warehouse panel applies chrome_color to the sidebar in light and dark them
 
   const html = page.locator("html");
   if ((await html.getAttribute("data-theme")) === "dark") {
-    await page.getByRole("button", { name: "Chuyển sang giao diện sáng" }).click();
+    await clickAccountTheme(page, "Chuyển sang giao diện sáng");
     await expect(html).not.toHaveAttribute("data-theme", "dark");
   }
   const defaultLightBg = await backgroundOf(sidebar);
 
-  await page.getByRole("button", { name: "Chuyển sang giao diện tối" }).click();
+  await clickAccountTheme(page, "Chuyển sang giao diện tối");
   await expect(html).toHaveAttribute("data-theme", "dark");
   const defaultDarkBg = await backgroundOf(sidebar);
 
-  await page.getByRole("button", { name: "Chuyển sang giao diện sáng" }).click();
+  await clickAccountTheme(page, "Chuyển sang giao diện sáng");
   await expect(html).not.toHaveAttribute("data-theme", "dark");
 
   await page.goto("/warehouse");

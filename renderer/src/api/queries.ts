@@ -19,6 +19,7 @@ export const queryKeys = {
   globalSearch: (panel: string, q: string) => [panel, "global-search", q] as const,
   notificationsScope: (panel: string) => [panel, "notifications"] as const,
   notifications: (panel: string, unreadOnly: boolean) => [panel, "notifications", unreadOnly] as const,
+  contextChoices: (panel: string, endpoint: string) => [panel, "context-choices", endpoint] as const,
   options: (resource: string, field: string, params: OptionsParams) =>
     ["options", resource, field, params.q ?? "", params.record ?? null, params.action ?? null] as const,
   dependentOptions: (
