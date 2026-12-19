@@ -1,7 +1,9 @@
-// tino-ui 2.19.2 (f208a83). Không sửa tay: chạy sync
+// tino-ui 2.20.0 (2bc7bfb). Không sửa tay: chạy sync
 // Thanh bên 264 (thu gọn 84 từ 1025 px: icon trên, chữ 10.5 dưới; ≤1024 px là ngăn kéo).
 // Không chứa logo hay tên tool cố định: app truyền `brand` (cấu hình 4 tool ở brand/products.ts).
 // Không hiện thanh cuộn: menu dài thì có nút "Xem thêm / Lên đầu" ở đáy.
+// 2.20.0: nhóm không `label` (và không `picker`) đứng ngay sau một nhóm có `label` mở đầu bằng vạch ngang 1 px
+// (`frame-div`, `aria-hidden`) để tách mục đứng riêng khỏi nhóm trên, ở cả trạng thái mở rộng lẫn thu gọn (`mini`).
 import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { useLabels, useTinoLink } from "../../context/tino-ui-provider";
@@ -172,72 +174,82 @@ export function Sidebar({ brand, groups, current, footer, env }: SidebarProps) {
           aria-label={labels.mainMenu}
           className="-mx-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-x-hidden overflow-y-auto overscroll-contain px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-          {groups.map((g, gi) => (
-            <div key={g.label ?? gi} className="flex flex-col gap-0.5">
-              {g.picker && g.label ? (
-                <SidebarPicker label={g.label} {...g.picker} />
-              ) : (
-                g.label && (
-                  <div className="mt-4 flex h-[26px] items-center px-3 text-xs font-semibold tracking-[.02em] text-frame-ink-3 mini:hidden">
-                    {g.label}
-                  </div>
-                )
-              )}
-              {g.items.map((it) => {
-                const on = it.key === current;
-                return (
-                  <Link
-                    key={it.key}
-                    href={it.href}
-                    title={it.locked ? `${it.label} (${labels.navLocked})` : it.label}
-                    aria-current={on ? "page" : undefined}
-                    // Sang trang khác: đóng mà không trả focus về nút Mở menu (focus đi theo trang mới).
-                    onClick={on ? closeNav : leaveNav}
-                    className={cx(
-                      "relative flex min-h-10 items-center gap-3 rounded-nav px-3 text-sm transition-colors mini:min-h-[54px] mini:flex-col mini:justify-center mini:gap-[3px] mini:px-0.5 mini:py-1.5 mini:text-[10.5px]",
-                      FOCUS_RING,
-                      on
-                        ? "bg-frame-cur-bg font-semibold text-frame-cur-fg shadow-frame-cur"
-                        : "font-medium text-frame-ink-2 hover:bg-frame-hover hover:text-frame-ink",
-                    )}
-                  >
-                    <DuoIcon
-                      name={it.icon}
-                      className={cx("size-5 shrink-0", on ? "text-frame-cur-ic [--duo-o:.5]" : "text-frame-ink-3")}
-                    />
-                    {/* Chữ đọc thêm (2.6.0): span inline cỡ chữ 0, không dùng `sr-only` (position:absolute): tên bị chèn
+          {groups.map((g, gi) => {
+            const showDivider = !g.label && !g.picker && g.items.length > 0 && gi > 0 && Boolean(groups[gi - 1]?.label);
+            return (
+              <div key={g.label ?? gi} className="flex flex-col gap-0.5">
+                {showDivider && (
+                  <div
+                    aria-hidden="true"
+                    data-sidebar-divider=""
+                    className="mx-3 mt-2.5 mb-1.5 h-px shrink-0 bg-frame-div mini:mx-2 mini:mt-1.5 mini:mb-1"
+                  />
+                )}
+                {g.picker && g.label ? (
+                  <SidebarPicker label={g.label} {...g.picker} />
+                ) : (
+                  g.label && (
+                    <div className="mt-4 flex h-[26px] items-center px-3 text-xs font-semibold tracking-[.02em] text-frame-ink-3 mini:hidden">
+                      {g.label}
+                    </div>
+                  )
+                )}
+                {g.items.map((it) => {
+                  const on = it.key === current;
+                  return (
+                    <Link
+                      key={it.key}
+                      href={it.href}
+                      title={it.locked ? `${it.label} (${labels.navLocked})` : it.label}
+                      aria-current={on ? "page" : undefined}
+                      // Sang trang khác: đóng mà không trả focus về nút Mở menu (focus đi theo trang mới).
+                      onClick={on ? closeNav : leaveNav}
+                      className={cx(
+                        "relative flex min-h-10 items-center gap-3 rounded-nav px-3 text-sm transition-colors mini:min-h-[54px] mini:flex-col mini:justify-center mini:gap-[3px] mini:px-0.5 mini:py-1.5 mini:text-[10.5px]",
+                        FOCUS_RING,
+                        on
+                          ? "bg-frame-cur-bg font-semibold text-frame-cur-fg shadow-frame-cur"
+                          : "font-medium text-frame-ink-2 hover:bg-frame-hover hover:text-frame-ink",
+                      )}
+                    >
+                      <DuoIcon
+                        name={it.icon}
+                        className={cx("size-5 shrink-0", on ? "text-frame-cur-ic [--duo-o:.5]" : "text-frame-ink-3")}
+                      />
+                      {/* Chữ đọc thêm (2.6.0): span inline cỡ chữ 0, không dùng `sr-only` (position:absolute): tên bị chèn
                         khoảng trắng trước dấu phẩy, "Dự án , 2 dự án…". Không dùng aria-label trên liên kết: tên sẽ
                         thiếu số đang hiện (axe label-content-name-mismatch). */}
-                    <span className="max-w-full truncate mini:leading-tight">
-                      {it.label}
-                      {it.locked && <span className={INLINE_SR}>, {labels.navLocked}</span>}
-                      {it.count != null && it.countLabel && <span className={INLINE_SR}>, {it.countLabel}</span>}
-                    </span>
-                    {it.locked && (
-                      <DuoIcon
-                        name="lock"
-                        className={cx(
-                          "size-4 shrink-0 mini:absolute mini:top-1.5 mini:right-2 mini:size-3.5",
-                          on ? "text-frame-cur-ic [--duo-o:.5]" : "text-frame-ink-3 [--duo-o:.45]",
-                        )}
-                      />
-                    )}
-                    {it.count != null && (
-                      <em
-                        className={cx(
-                          "ml-auto rounded-full px-2 py-px text-xs font-semibold not-italic tabular-nums mini:hidden",
-                          on ? "bg-frame-cur-chip text-frame-cur-fg" : "bg-frame-n-bg text-frame-ink-2",
-                        )}
-                        aria-hidden={it.countLabel ? true : undefined}
-                      >
-                        {it.count}
-                      </em>
-                    )}
-                  </Link>
-                );
-              })}
-            </div>
-          ))}
+                      <span className="max-w-full truncate mini:leading-tight">
+                        {it.label}
+                        {it.locked && <span className={INLINE_SR}>, {labels.navLocked}</span>}
+                        {it.count != null && it.countLabel && <span className={INLINE_SR}>, {it.countLabel}</span>}
+                      </span>
+                      {it.locked && (
+                        <DuoIcon
+                          name="lock"
+                          className={cx(
+                            "size-4 shrink-0 mini:absolute mini:top-1.5 mini:right-2 mini:size-3.5",
+                            on ? "text-frame-cur-ic [--duo-o:.5]" : "text-frame-ink-3 [--duo-o:.45]",
+                          )}
+                        />
+                      )}
+                      {it.count != null && (
+                        <em
+                          className={cx(
+                            "ml-auto rounded-full px-2 py-px text-xs font-semibold not-italic tabular-nums mini:hidden",
+                            on ? "bg-frame-cur-chip text-frame-cur-fg" : "bg-frame-n-bg text-frame-ink-2",
+                          )}
+                          aria-hidden={it.countLabel ? true : undefined}
+                        >
+                          {it.count}
+                        </em>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            );
+          })}
         </nav>
         {more && (
           <button

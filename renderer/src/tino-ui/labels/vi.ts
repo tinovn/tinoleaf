@@ -1,4 +1,4 @@
-// tino-ui 2.19.2 (f208a83). Không sửa tay: chạy sync
+// tino-ui 2.20.0 (2bc7bfb). Không sửa tay: chạy sync
 import { formatCompactVi } from "../components/bar-chart-scale";
 import type { Labels } from "./types";
 
@@ -108,4 +108,5 @@ export const vi: Labels = {
   calendarLoading: "Đang tải lịch",
   calendarLoadFailed: "Không tải được lịch. Bạn vẫn gõ được ngày theo dạng dd/mm/yyyy.",
   calendarRetry: "Thử lại",
+  environment: "Môi trường",
 };
