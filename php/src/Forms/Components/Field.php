@@ -183,6 +183,44 @@ abstract class Field
         return $this->rules;
     }
 
+    /**
+     * Returns intrinsic Laravel validation rules derived from this builder's configuration.
+     *
+     * @return list<mixed>
+     */
+    public function fieldValidationRules(): array
+    {
+        return [];
+    }
+
+    /**
+     * Returns intrinsic Laravel element validation rules (`field.*`) for list-valued fields.
+     *
+     * @return list<mixed>
+     */
+    public function itemValidationRules(): array
+    {
+        return [];
+    }
+
+    protected static function listShapeRule(): Closure
+    {
+        return static function (string $attribute, mixed $value, Closure $fail): void {
+            if (is_array($value) && ! array_is_list($value)) {
+                $fail("The {$attribute} field must be a list.");
+            }
+        };
+    }
+
+    protected static function nonBooleanChoiceRule(): Closure
+    {
+        return static function (string $attribute, mixed $value, Closure $fail): void {
+            if (is_bool($value) || is_float($value)) {
+                $fail("The selected {$attribute} is invalid.");
+            }
+        };
+    }
+
     /** @return array{target: string, titleColumn: string}|null */
     public function getRelationship(): ?array
     {

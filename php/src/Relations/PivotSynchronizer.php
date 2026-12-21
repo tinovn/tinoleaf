@@ -7,7 +7,6 @@ namespace Tinoleaf\Relations;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Validation\ValidationException;
 use Tinoleaf\Contracts\PivotStorageContract;
 use Tinoleaf\Database\RecordScope;
@@ -17,10 +16,13 @@ use Tinoleaf\Support\Values;
 
 /**
  * Reads, validates, and synchronizes `MultiSelect::belongsToMany(...)` join tables strictly within
- * the target resource's `Policy::viewAny` gate and live `Resource::query($user)` scope.
+ * the target resource's `Policy::viewAny` gate and live `Resource::query($user)` scope using pivot
+ * subqueries instead of hydrating related models into PHP memory.
  */
 final class PivotSynchronizer implements PivotStorageContract
 {
+    public const int DETACH_CHUNK_SIZE = 500;
+
     /**
      * @return array{keys: list<string>, labels: array<string, string>}
      */
@@ -31,30 +33,66 @@ final class PivotSynchronizer implements PivotStorageContract
         string $eloquentRelation,
         string $titleColumn,
     ): array {
-        [$relatedModelClass, $joinedKeys] = self::readJoined($record, $eloquentRelation);
-        if ($relatedModelClass === null || $joinedKeys === []) {
+        $rel = self::resolveRelation($record, $eloquentRelation);
+        if ($rel === null) {
             return ['keys' => [], 'labels' => []];
         }
 
-        $titles = RecordScope::relatedTitles(
-            $panel,
-            $user,
-            $record::class,
-            $relatedModelClass,
-            $titleColumn,
-            $joinedKeys,
-        );
+        $targetResource = $panel->findResourceByModel($rel->getRelated()::class);
+        if ($targetResource === null || ! $targetResource::canViewAny($user)) {
+            return ['keys' => [], 'labels' => []];
+        }
+
+        $targetQuery = RecordScope::query($targetResource, $user, RecordScope::SCOPE_LIVE);
+        $targetModel = $targetQuery->getModel();
+        $keyName = $targetModel->getKeyName();
+        $qualifiedKey = $targetModel->qualifyColumn($keyName);
+        $qualifiedRelatedKey = $rel->getQualifiedRelatedKeyName();
+        $qualifiedPivotRelatedKey = $rel->getQualifiedRelatedPivotKeyName();
+        $qualifiedTitle = $targetModel->qualifyColumn($titleColumn);
+
+        $scopedQuery = $targetQuery
+            ->whereIn($qualifiedRelatedKey, $rel->newPivotQuery()->select($qualifiedPivotRelatedKey))
+            ->orderBy($qualifiedKey);
+
+        $selectCols = array_values(array_unique([$qualifiedKey, $qualifiedTitle]));
+        $needsHydration = $targetModel->hasGetMutator($titleColumn)
+            || $targetModel->hasAttributeGetMutator($titleColumn)
+            || $targetModel->hasCast($titleColumn);
 
         $visibleKeys = [];
         $labels = [];
-        foreach ($joinedKeys as $key) {
-            if (! array_key_exists($key, $titles)) {
-                continue;
+        $seen = [];
+
+        if ($needsHydration) {
+            foreach ($scopedQuery->get($selectCols) as $rec) {
+                $key = Values::key($rec->getKey());
+                if (isset($seen[$key])) {
+                    continue;
+                }
+                $seen[$key] = true;
+                $visibleKeys[] = $key;
+                $title = Values::scalar($rec->getAttribute($titleColumn));
+                if ($title !== null && (string) $title !== '') {
+                    $labels[$key] = (string) $title;
+                }
             }
-            $visibleKeys[] = $key;
-            $title = $titles[$key];
-            if ($title !== null && (string) $title !== '') {
-                $labels[$key] = (string) $title;
+        } else {
+            foreach ($scopedQuery->toBase()->get($selectCols) as $row) {
+                $rawKey = $row->{$keyName} ?? null;
+                if ($rawKey === null) {
+                    continue;
+                }
+                $key = Values::key($rawKey);
+                if (isset($seen[$key])) {
+                    continue;
+                }
+                $seen[$key] = true;
+                $visibleKeys[] = $key;
+                $title = Values::scalar($row->{$titleColumn} ?? null);
+                if ($title !== null && (string) $title !== '') {
+                    $labels[$key] = (string) $title;
+                }
             }
         }
 
@@ -145,73 +183,72 @@ final class PivotSynchronizer implements PivotStorageContract
         string $eloquentRelation,
         array $validatedKeys,
     ): void {
-        if (! method_exists($record, $eloquentRelation)) {
+        $rel = self::resolveRelation($record, $eloquentRelation);
+        if ($rel === null) {
             return;
         }
 
-        $rel = $record->{$eloquentRelation}();
-        if (! ($rel instanceof BelongsToMany)) {
-            return;
-        }
-
-        $relatedModel = $rel->getRelated();
-        $targetResource = $panel->findResourceByModel($relatedModel::class);
+        $targetResource = $panel->findResourceByModel($rel->getRelated()::class);
         if ($targetResource === null) {
             return;
         }
 
-        [, $joinedKeys] = self::readJoined($record, $eloquentRelation);
-        $joinedSet = array_fill_keys($joinedKeys, true);
-
         $wanted = array_values(array_unique($validatedKeys));
-        $wantedSet = array_fill_keys($wanted, true);
+        /** @var list<int|string> $parsedWanted */
+        $parsedWanted = [];
+        /** @var array<string, int|string> $parsedWantedByRaw */
+        $parsedWantedByRaw = [];
 
-        /** @var array<string, bool> $visibleSet */
-        $visibleSet = [];
-        if ($joinedKeys !== [] && $targetResource::canViewAny($user)) {
-            $parsedJoined = [];
-            foreach ($joinedKeys as $rawKey) {
-                $parsed = RecordScope::parseKey($targetResource, $rawKey);
-                if ($parsed !== null) {
-                    $parsedJoined[] = $parsed;
-                }
-            }
-
-            if ($parsedJoined !== []) {
-                $query = RecordScope::query($targetResource, $user, RecordScope::SCOPE_LIVE);
-                $targetModel = $query->getModel();
-                $visibleRecords = $query
-                    ->whereIn($targetModel->qualifyColumn($targetModel->getKeyName()), $parsedJoined)
-                    ->get();
-
-                foreach ($visibleRecords as $visibleRec) {
-                    $visibleSet[Values::key($visibleRec->getKey())] = true;
+        foreach ($wanted as $rawKey) {
+            $parsed = RecordScope::parseKey($targetResource, $rawKey);
+            if ($parsed !== null) {
+                $strKey = Values::key($parsed);
+                if (! array_key_exists($strKey, $parsedWantedByRaw)) {
+                    $parsedWantedByRaw[$strKey] = $parsed;
+                    $parsedWanted[] = $parsed;
                 }
             }
         }
 
+        $qualifiedRelatedKey = $rel->getQualifiedRelatedKeyName();
+        $qualifiedPivotRelatedKey = $rel->getQualifiedRelatedPivotKeyName();
+
         $detach = [];
-        foreach ($joinedKeys as $key) {
-            if (isset($visibleSet[$key]) && ! isset($wantedSet[$key])) {
-                $parsed = RecordScope::parseKey($targetResource, $key);
-                if ($parsed !== null) {
-                    $detach[] = $parsed;
-                }
+        if ($targetResource::canViewAny($user)) {
+            $visibleJoinedQuery = RecordScope::query($targetResource, $user, RecordScope::SCOPE_LIVE)
+                ->whereIn($qualifiedRelatedKey, $rel->newPivotQuery()->select($qualifiedPivotRelatedKey));
+
+            if ($parsedWanted !== []) {
+                $visibleJoinedQuery->whereNotIn($qualifiedRelatedKey, $parsedWanted);
             }
+
+            $detach = $visibleJoinedQuery
+                ->toBase()
+                ->pluck($qualifiedRelatedKey)
+                ->all();
         }
 
         $attach = [];
-        foreach ($wanted as $key) {
-            if (! isset($joinedSet[$key])) {
-                $parsed = RecordScope::parseKey($targetResource, $key);
-                if ($parsed !== null) {
-                    $attach[] = $parsed;
+        if ($parsedWanted !== []) {
+            $existingRaw = $rel->newPivotQuery()
+                ->whereIn($qualifiedPivotRelatedKey, $parsedWanted)
+                ->pluck($qualifiedPivotRelatedKey)
+                ->all();
+
+            $alreadyJoined = [];
+            foreach ($existingRaw as $existingKey) {
+                $alreadyJoined[Values::key($existingKey)] = true;
+            }
+
+            foreach ($parsedWantedByRaw as $strKey => $parsedVal) {
+                if (! isset($alreadyJoined[$strKey])) {
+                    $attach[] = $parsedVal;
                 }
             }
         }
 
-        if ($detach !== []) {
-            $rel->detach($detach);
+        foreach (array_chunk($detach, self::DETACH_CHUNK_SIZE) as $chunk) {
+            $rel->detach($chunk);
         }
 
         if ($attach !== []) {
@@ -220,32 +257,16 @@ final class PivotSynchronizer implements PivotStorageContract
     }
 
     /**
-     * @return array{0: ?class-string<Model>, 1: list<string>}
+     * @return BelongsToMany<Model, Model>|null
      */
-    private static function readJoined(Model $record, string $eloquentRelation): array
+    private static function resolveRelation(Model $record, string $eloquentRelation): ?BelongsToMany
     {
         if (! method_exists($record, $eloquentRelation)) {
-            return [null, []];
+            return null;
         }
 
         $rel = $record->{$eloquentRelation}();
-        if (! ($rel instanceof BelongsToMany)) {
-            return [null, []];
-        }
 
-        $relatedClass = $rel->getRelated()::class;
-        $records = (clone $rel)->withoutGlobalScope(SoftDeletingScope::class)->get();
-
-        $keys = [];
-        $seen = [];
-        foreach ($records as $related) {
-            $key = Values::key($related->getKey());
-            if (! isset($seen[$key])) {
-                $seen[$key] = true;
-                $keys[] = $key;
-            }
-        }
-
-        return [$relatedClass, $keys];
+        return $rel instanceof BelongsToMany ? $rel : null;
     }
 }

@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Tinoleaf\Forms\Components;
 
 use Closure;
+use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 use Tinoleaf\Schema\Choice;
 use Tinoleaf\Schema\MultiSelectField;
+use Tinoleaf\Support\Values;
 
 /**
  * Multi-value select form field with static, relationship, belongs-to-many, or server-computed options.
@@ -254,6 +256,39 @@ final class MultiSelect extends Field
     public function getDefault(): ?array
     {
         return $this->default;
+    }
+
+    public function fieldValidationRules(): array
+    {
+        $maxItems = $this->maxItems !== null
+            ? min(Values::MAX_ARRAY_ITEMS, $this->maxItems)
+            : Values::MAX_ARRAY_ITEMS;
+
+        $rules = [
+            'array',
+            self::listShapeRule(),
+            'max:'.$maxItems,
+        ];
+        if ($this->minItems !== null) {
+            $rules[] = 'min:'.$this->minItems;
+        }
+
+        return $rules;
+    }
+
+    public function itemValidationRules(): array
+    {
+        $rules = ['string'];
+        if (
+            $this->relationship === null
+            && $this->belongsToMany === null
+            && $this->optionsUsing === null
+            && $this->options !== []
+        ) {
+            $rules[] = Rule::in($this->getStaticChoices());
+        }
+
+        return $rules;
     }
 
     public function validate(): void

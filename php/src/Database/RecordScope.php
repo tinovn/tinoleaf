@@ -433,28 +433,53 @@ final class RecordScope
      */
     public static function recordTitle(string $resourceClass, Model $record): string
     {
-        $columns = $resourceClass::table(Table::make())->getColumns();
+        return self::formatRecordTitle($resourceClass, $record, self::resolveTitleColumn($resourceClass));
+    }
+
+    /**
+     * Resolves the attribute name of the resource table's first non-image non-relationship
+     * `TextColumn`, or `null` when none exists.
+     *
+     * @param  class-string<\Tinoleaf\Resource>  $resourceClass
+     */
+    public static function resolveTitleColumn(string $resourceClass, ?Table $table = null): ?string
+    {
+        $resolvedTable = $table ?? $resourceClass::table(Table::make());
+        $columns = $resolvedTable->getColumns();
         while ($columns !== [] && ($columns[0] instanceof ImageColumn || $columns[0] instanceof SchemaImageColumn)) {
             array_shift($columns);
         }
 
-        if ($columns !== []) {
-            $first = $columns[0];
-            $columnName = null;
-            if ($first instanceof TextColumn && $first->getRelationship() === null) {
-                $columnName = $first->column();
-            } elseif ($first instanceof SchemaTextColumn && ! str_contains($first->name, '.')) {
-                $columnName = $first->name;
-            }
+        if ($columns === []) {
+            return null;
+        }
 
-            if ($columnName !== null) {
-                $val = $record->getAttribute($columnName);
-                if ($val instanceof BackedEnum && is_string($val->value) && $val->value !== '') {
-                    return $val->value;
-                }
-                if (is_string($val) && $val !== '') {
-                    return $val;
-                }
+        $first = $columns[0];
+        if ($first instanceof TextColumn && $first->getRelationship() === null) {
+            return $first->column();
+        }
+        if ($first instanceof SchemaTextColumn && ! str_contains($first->name, '.')) {
+            return $first->name;
+        }
+
+        return null;
+    }
+
+    /**
+     * Formats the human-readable heading of `$record` using a pre-resolved `$titleColumn` from
+     * `resolveTitleColumn()`, falling back to `"{singular_label} {key}"`.
+     *
+     * @param  class-string<\Tinoleaf\Resource>  $resourceClass
+     */
+    public static function formatRecordTitle(string $resourceClass, Model $record, ?string $titleColumn): string
+    {
+        if ($titleColumn !== null) {
+            $val = $record->getAttribute($titleColumn);
+            if ($val instanceof BackedEnum && is_string($val->value) && $val->value !== '') {
+                return $val->value;
+            }
+            if (is_string($val) && $val !== '') {
+                return $val;
             }
         }
 

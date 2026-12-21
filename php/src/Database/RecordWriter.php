@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Tinoleaf\Database;
 
+use Carbon\CarbonImmutable;
 use Closure;
+use DateTimeInterface;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -15,6 +17,7 @@ use Illuminate\Validation\ValidationException;
 use JsonException;
 use RuntimeException;
 use stdClass;
+use Stringable;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 use Tinoleaf\Check\ResourceInspector;
@@ -39,6 +42,7 @@ use Tinoleaf\Forms\Form;
 use Tinoleaf\Forms\OptionsContext;
 use Tinoleaf\Forms\RepeaterWriter;
 use Tinoleaf\Panel;
+use Tinoleaf\Relations\PivotSynchronizer;
 use Tinoleaf\Schema\Choice;
 use Tinoleaf\Schema\Error as SchemaError;
 use Tinoleaf\Schema\FileItem;
@@ -91,7 +95,6 @@ final class RecordWriter
         $slug = $resourceClass::slug();
         $modelClass = $resourceClass::modelClass();
         $recordKey = Values::key($record->getKey());
-        $timezone = $panel->getTimezone();
 
         $pivotStorage = app()->bound(PivotStorageContract::class)
             ? app(PivotStorageContract::class)
@@ -153,7 +156,7 @@ final class RecordWriter
 
             if ($field instanceof FileUpload) {
                 $data[$name] = $field->isMultiple()
-                    ? Values::stringList($rawAttr)
+                    ? Values::stringListForRead($rawAttr)
                     : ($rawAttr === null ? null : Values::scalar($rawAttr));
 
                 if ($uploadStorage !== null) {
@@ -174,7 +177,7 @@ final class RecordWriter
             }
 
             if ($field instanceof MultiSelect || $field instanceof CheckboxList || $field instanceof TagsInput) {
-                $list = Values::stringList($rawAttr);
+                $list = Values::stringListForRead($rawAttr);
                 $data[$name] = $list;
 
                 $rel = $field->getRelationship();
@@ -220,7 +223,9 @@ final class RecordWriter
                 continue;
             }
 
-            $data[$name] = self::readFieldScalar($field, $rawAttr, $timezone);
+            $data[$name] = $field instanceof DateTimePicker
+                ? Values::modelDatetime($record, $name)
+                : self::readFieldScalar($field, $rawAttr);
         }
 
         return new SchemaRecord(
@@ -816,10 +821,6 @@ final class RecordWriter
             return null;
         }
 
-        if ($decoded === []) {
-            return [];
-        }
-
         if (! ($decoded instanceof stdClass)) {
             return null;
         }
@@ -927,7 +928,7 @@ final class RecordWriter
         // Normalize strings (TrimStrings + ConvertEmptyStringsToNull) and run Laravel Validator.
         $validatorData = self::buildValidatorData($fields, $body);
         $rules = $rulesOverride ?? ($isUpdate ? $resourceClass::updateRules($existingRecord) : $resourceClass::createRules());
-        $rules = self::mergeFieldRules($rules, $fields, $skipped, $isUpdate);
+        $rules = self::mergeFieldRules($rules, $fields, $skipped, $isUpdate, $prototype);
 
         $validatorErrors = self::runValidator($validatorData, $rules);
         if ($validatorErrors !== []) {
@@ -1121,9 +1122,13 @@ final class RecordWriter
                 $scalar = Values::scalar($raw);
                 $held[$name] = $scalar !== null ? (string) $scalar : null;
             } elseif ($field instanceof MultiSelect || $field instanceof CheckboxList || $field instanceof TagsInput) {
-                $held[$name] = Values::stringList($raw);
+                $held[$name] = Values::stringListForRead($raw);
             } elseif ($field instanceof Toggle) {
                 $held[$name] = $raw === null ? null : (is_bool($raw) ? $raw : (bool) $raw);
+            } elseif ($field instanceof DateTimePicker) {
+                $held[$name] = Values::modelDatetime($record, $name);
+            } elseif ($field instanceof DatePicker) {
+                $held[$name] = Values::date($raw);
             } else {
                 $held[$name] = Values::scalar($raw);
             }
@@ -1172,50 +1177,327 @@ final class RecordWriter
     }
 
     /**
+     * Merges `Resource::rules()` with `Field::getRules()`, `Field::isRequired()`, and intrinsic
+     * builder constraints (`maxLength`, `min`/`max`, static choices, `minItems`/`maxItems`,
+     * `maxTagLength`, strict `YYYY-MM-DD` / RFC 3339 formats, and protocol bounds).
+     *
      * @param  array<string, mixed>  $rules
      * @param  list<Field>  $fields
      * @param  array<string, bool>  $skipped
      * @return array<string, mixed>
      */
-    private static function mergeFieldRules(
+    public static function mergeFieldRules(
         array $rules,
         array $fields,
         array $skipped,
         bool $isUpdate,
+        ?Model $prototype = null,
     ): array {
         foreach ($fields as $field) {
             if ($field instanceof Repeater) {
                 continue;
             }
             $name = $field->getName();
-            if (isset($skipped[$name]) || array_key_exists($name, $rules)) {
+            if (isset($skipped[$name])) {
                 continue;
             }
-            $fieldRules = $field->getRules();
-            if ($field->isRequired() && ! self::hasRequiredRule($fieldRules)) {
-                array_unshift($fieldRules, 'required');
-            } elseif (! $field->isRequired() && $fieldRules !== [] && ! in_array('nullable', $fieldRules, true) && ! self::hasRequiredRule($fieldRules)) {
-                array_unshift($fieldRules, 'nullable');
+
+            $hasExisting = array_key_exists($name, $rules);
+            $merged = $hasExisting ? self::normalizeRuleList($rules[$name]) : [];
+
+            if ($field instanceof DatePicker || $field instanceof DateTimePicker) {
+                $merged = self::withoutPlainDateRule($merged);
             }
-            if ($fieldRules === []) {
-                continue;
+
+            foreach ($field->getRules() as $explicitRule) {
+                self::appendFieldRule($merged, $explicitRule);
             }
-            if ($isUpdate && ! in_array('sometimes', $fieldRules, true)) {
-                array_unshift($fieldRules, 'sometimes');
+
+            foreach ($field->fieldValidationRules() as $builderRule) {
+                self::appendFieldRule($merged, $builderRule);
             }
-            $rules[$name] = $fieldRules;
+
+            if (self::isIntegerValidatedField($field, $merged, $prototype)) {
+                self::appendFieldRule($merged, 'integer');
+                $minBound = $field instanceof MoneyInput
+                    ? max(-Values::MAX_SAFE_INTEGER, $field->getMin())
+                    : -Values::MAX_SAFE_INTEGER;
+                $maxBound = ($field instanceof MoneyInput && $field->getMax() !== null)
+                    ? min(Values::MAX_SAFE_INTEGER, $field->getMax())
+                    : Values::MAX_SAFE_INTEGER;
+                $merged = self::tightenMinRule($merged, $minBound);
+                $merged = self::tightenMaxRule($merged, $maxBound);
+            }
+
+            if ($field->isRequired()) {
+                $merged = array_values(array_filter(
+                    $merged,
+                    static fn (mixed $r): bool => ! (is_string($r) && strtolower($r) === 'nullable'),
+                ));
+                if (! self::hasRequiredRule($merged)) {
+                    array_unshift($merged, 'required');
+                }
+            } elseif (
+                $merged !== []
+                && ! self::hasNamedRule($merged, ['nullable'])
+                && ! self::hasRequiredRule($merged)
+            ) {
+                array_unshift($merged, 'nullable');
+            }
+
+            if ($isUpdate && $merged !== []) {
+                $merged = array_values(array_filter(
+                    $merged,
+                    static fn (mixed $r): bool => ! (is_string($r) && strtolower($r) === 'sometimes'),
+                ));
+                array_unshift($merged, 'sometimes');
+            }
+
+            if ($merged !== []) {
+                $rules[$name] = $merged;
+            }
+
+            $itemBuilderRules = $field->itemValidationRules();
+            if ($itemBuilderRules !== []) {
+                $itemKey = $name.'.*';
+                $itemMerged = array_key_exists($itemKey, $rules)
+                    ? self::normalizeRuleList($rules[$itemKey])
+                    : [];
+                foreach ($itemBuilderRules as $itemRule) {
+                    self::appendFieldRule($itemMerged, $itemRule);
+                }
+                $rules[$itemKey] = $itemMerged;
+            }
         }
 
-        // Remove top-level rules for skipped (hidden or locked) fields on update so omitted values are kept.
+        // Remove rules for skipped (hidden or locked) fields on update so omitted values are kept.
         if ($isUpdate) {
             foreach (array_keys($skipped) as $skippedKey) {
-                if (! str_contains($skippedKey, '.')) {
-                    unset($rules[$skippedKey]);
+                if (str_contains($skippedKey, '.')) {
+                    continue;
+                }
+                unset($rules[$skippedKey]);
+                foreach (array_keys($rules) as $ruleKey) {
+                    if (str_starts_with($ruleKey, $skippedKey.'.')) {
+                        unset($rules[$ruleKey]);
+                    }
                 }
             }
         }
 
         return $rules;
+    }
+
+    /**
+     * Appends `$rule` into `$merged`, tightening numeric `min:`/`max:` bounds and avoiding duplicates.
+     *
+     * @param  list<mixed>  $merged
+     */
+    private static function appendFieldRule(array &$merged, mixed $rule): void
+    {
+        if (is_string($rule)) {
+            $lower = strtolower($rule);
+            if (str_starts_with($lower, 'min:')) {
+                $rawParam = substr($rule, 4);
+                if (is_numeric($rawParam)) {
+                    $merged = self::tightenMinRule($merged, self::parseNumericBound($rawParam));
+
+                    return;
+                }
+            }
+            if (str_starts_with($lower, 'max:')) {
+                $rawParam = substr($rule, 4);
+                if (is_numeric($rawParam)) {
+                    $merged = self::tightenMaxRule($merged, self::parseNumericBound($rawParam));
+
+                    return;
+                }
+            }
+            if ($lower === 'numeric') {
+                if (! self::hasNamedRule($merged, ['integer', 'int', 'numeric'])) {
+                    $merged[] = 'numeric';
+                }
+
+                return;
+            }
+            if ($lower === 'integer' || $lower === 'int') {
+                $merged = array_values(array_filter(
+                    $merged,
+                    static fn (mixed $r): bool => ! (is_string($r) && strtolower($r) === 'numeric'),
+                ));
+                if (! self::hasNamedRule($merged, ['integer', 'int'])) {
+                    $merged[] = 'integer';
+                }
+
+                return;
+            }
+            if (! in_array($rule, $merged, true)) {
+                $merged[] = $rule;
+            }
+
+            return;
+        }
+
+        if ($rule instanceof Stringable) {
+            $rendered = (string) $rule;
+            foreach ($merged as $existing) {
+                if ((is_string($existing) || $existing instanceof Stringable) && (string) $existing === $rendered) {
+                    return;
+                }
+            }
+            $merged[] = $rule;
+
+            return;
+        }
+
+        $merged[] = $rule;
+    }
+
+    private static function parseNumericBound(string $rawParam): int|float
+    {
+        if (preg_match('/\A[+-]?\d+\z/', $rawParam) === 1) {
+            $intVal = filter_var($rawParam, FILTER_VALIDATE_INT);
+            if (is_int($intVal)) {
+                return $intVal;
+            }
+        }
+
+        return (float) $rawParam;
+    }
+
+    /**
+     * @param  list<mixed>  $ruleList
+     * @return list<mixed>
+     */
+    private static function withoutPlainDateRule(array $ruleList): array
+    {
+        return array_values(array_filter(
+            $ruleList,
+            static fn (mixed $r): bool => ! (is_string($r) && strtolower($r) === 'date'),
+        ));
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    private static function normalizeRuleList(mixed $rawRules): array
+    {
+        if (is_string($rawRules)) {
+            return $rawRules === '' ? [] : explode('|', $rawRules);
+        }
+        if (is_array($rawRules)) {
+            return array_values($rawRules);
+        }
+
+        return [$rawRules];
+    }
+
+    /**
+     * @param  list<mixed>  $ruleList
+     * @param  list<string>  $names
+     */
+    private static function hasNamedRule(array $ruleList, array $names): bool
+    {
+        foreach ($ruleList as $rule) {
+            if (! is_string($rule)) {
+                continue;
+            }
+            $head = strtolower((string) strtok($rule, ':'));
+            if (in_array($head, $names, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  list<mixed>  $fieldRules
+     */
+    private static function isIntegerValidatedField(Field $field, array $fieldRules, ?Model $prototype): bool
+    {
+        if ($field instanceof MoneyInput) {
+            return true;
+        }
+        if (self::hasNamedRule($fieldRules, ['integer', 'int']) || self::hasNamedRule($field->getRules(), ['integer', 'int'])) {
+            return true;
+        }
+
+        return $field instanceof NumberInput
+            && $prototype !== null
+            && $prototype->hasCast($field->getName(), ['int', 'integer']);
+    }
+
+    /**
+     * Ensures at least `$minBound` without emitting duplicate `min:` rules.
+     *
+     * @param  list<mixed>  $ruleList
+     * @return list<mixed>
+     */
+    private static function tightenMinRule(array $ruleList, int|float $minBound): array
+    {
+        $found = false;
+        foreach ($ruleList as $idx => $rule) {
+            if (! is_string($rule) || ! str_starts_with(strtolower($rule), 'min:')) {
+                continue;
+            }
+            $rawParam = substr($rule, 4);
+            if (! is_numeric($rawParam)) {
+                continue;
+            }
+            $found = true;
+            $existing = preg_match('/\A[+-]?\d+\z/', $rawParam) === 1
+                ? filter_var($rawParam, FILTER_VALIDATE_INT)
+                : false;
+            if (is_int($existing) && is_int($minBound)) {
+                $tighter = max($existing, $minBound);
+            } else {
+                $tighter = ((float) $rawParam > (float) $minBound) ? $rawParam : $minBound;
+            }
+            $ruleList[$idx] = 'min:'.$tighter;
+        }
+
+        if (! $found) {
+            $ruleList[] = 'min:'.$minBound;
+        }
+
+        return $ruleList;
+    }
+
+    /**
+     * Ensures at most `$maxBound` without emitting duplicate `max:` rules.
+     *
+     * @param  list<mixed>  $ruleList
+     * @return list<mixed>
+     */
+    private static function tightenMaxRule(array $ruleList, int|float $maxBound): array
+    {
+        $found = false;
+        foreach ($ruleList as $idx => $rule) {
+            if (! is_string($rule) || ! str_starts_with(strtolower($rule), 'max:')) {
+                continue;
+            }
+            $rawParam = substr($rule, 4);
+            if (! is_numeric($rawParam)) {
+                continue;
+            }
+            $found = true;
+            $existing = preg_match('/\A[+-]?\d+\z/', $rawParam) === 1
+                ? filter_var($rawParam, FILTER_VALIDATE_INT)
+                : false;
+            if (is_int($existing) && is_int($maxBound)) {
+                $tighter = min($existing, $maxBound);
+            } else {
+                $tighter = ((float) $rawParam < (float) $maxBound) ? $rawParam : $maxBound;
+            }
+            $ruleList[$idx] = 'max:'.$tighter;
+        }
+
+        if (! $found) {
+            $ruleList[] = 'max:'.$maxBound;
+        }
+
+        return $ruleList;
     }
 
     /**
@@ -1258,8 +1540,12 @@ final class RecordWriter
                 return [];
             }
 
-            /** @var array<string, list<string>> $messages */
-            $messages = $validator->errors()->messages();
+            /** @var array<string, list<string>> $rawMessages */
+            $rawMessages = $validator->errors()->messages();
+            $messages = [];
+            foreach ($rawMessages as $key => $list) {
+                $messages[$key] = array_values(array_unique($list));
+            }
 
             return $messages;
         } finally {
@@ -1337,6 +1623,12 @@ final class RecordWriter
 
             $val = $validatorData[$name] ?? null;
 
+            if ($field instanceof DateTimePicker) {
+                $writeData[$name] = self::normalizeDateTimeForPersistence($prototype, $name, $val);
+
+                continue;
+            }
+
             if (
                 ($field instanceof MultiSelect || $field instanceof CheckboxList || $field instanceof TagsInput || ($field instanceof FileUpload && $field->isMultiple()))
                 && is_array($val)
@@ -1359,7 +1651,6 @@ final class RecordWriter
     private static function readFieldScalar(
         Field $field,
         mixed $raw,
-        string $timezone,
     ): string|int|float|bool|null {
         if ($raw === null) {
             return null;
@@ -1370,7 +1661,7 @@ final class RecordWriter
         }
 
         if ($field instanceof MoneyInput) {
-            return Values::money($raw);
+            return Values::moneyForRead($raw);
         }
 
         if ($field instanceof NumberInput) {
@@ -1398,7 +1689,7 @@ final class RecordWriter
         }
 
         if ($field instanceof DateTimePicker) {
-            return Values::datetime($raw, $timezone);
+            return Values::datetime($raw);
         }
 
         if ($field instanceof Radio) {
@@ -1408,6 +1699,43 @@ final class RecordWriter
         }
 
         return Values::scalar($raw);
+    }
+
+    /**
+     * Converts a `DateTimePicker` timestamp to `Values::appTimezone()` before Eloquent persistence
+     * so `HasAttributes::fromDateTime()` never strips a non-app client offset.
+     */
+    public static function normalizeDateTimeForPersistence(
+        Model $prototype,
+        string $column,
+        mixed $value,
+    ): mixed {
+        if ($value === null) {
+            return null;
+        }
+
+        $appTz = Values::appTimezone();
+        if ($value instanceof DateTimeInterface) {
+            $instant = CarbonImmutable::instance($value)->setTimezone($appTz);
+        } elseif (is_string($value)) {
+            $trimmed = trim($value);
+            if ($trimmed === '') {
+                return null;
+            }
+            $instant = CarbonImmutable::parse($trimmed, $appTz)->setTimezone($appTz);
+        } else {
+            return $value;
+        }
+
+        $hasDateTimeCast = $prototype->hasCast($column, [
+            'datetime',
+            'immutable_datetime',
+            'custom_datetime',
+            'immutable_custom_datetime',
+            'timestamp',
+        ]) || in_array($column, $prototype->getDates(), true);
+
+        return $hasDateTimeCast ? $instant : $instant->format($prototype->getDateFormat());
     }
 
     /**
@@ -1485,9 +1813,18 @@ final class RecordWriter
             return [];
         }
 
+        $qualifiedRelatedKey = $rel->getQualifiedRelatedKeyName();
         $keys = [];
-        foreach ($rel->get() as $related) {
-            $keys[] = Values::key($related->getKey());
+        $seen = [];
+        foreach ($rel->getQuery()->toBase()->pluck($qualifiedRelatedKey) as $rawKey) {
+            if ($rawKey === null) {
+                continue;
+            }
+            $key = Values::key($rawKey);
+            if (! isset($seen[$key])) {
+                $seen[$key] = true;
+                $keys[] = $key;
+            }
         }
 
         return $keys;
@@ -1503,30 +1840,9 @@ final class RecordWriter
         string $relationName,
         string $titleColumn,
     ): array {
-        $joined = self::readAllJoinedKeys($record, $relationName);
-        if ($joined === []) {
-            return [[], []];
-        }
+        $result = (new PivotSynchronizer)->read($panel, $user, $record, $relationName, $titleColumn);
 
-        $targetModel = RecordScope::resolveTargetModel($record::class, $relationName);
-        if ($targetModel === null) {
-            return [[], []];
-        }
-
-        $titles = RecordScope::relatedTitles($panel, $user, $record::class, $targetModel, $titleColumn, $joined);
-        $visibleKeys = [];
-        $labels = [];
-        foreach ($joined as $k) {
-            if (! array_key_exists($k, $titles)) {
-                continue;
-            }
-            $visibleKeys[] = $k;
-            if ($titles[$k] !== null && (string) $titles[$k] !== '') {
-                $labels[$k] = (string) $titles[$k];
-            }
-        }
-
-        return [$visibleKeys, $labels];
+        return [$result['keys'], $result['labels']];
     }
 
     /**
@@ -1589,56 +1905,7 @@ final class RecordWriter
         string $relationName,
         array $wantedKeys,
     ): void {
-        if (! method_exists($record, $relationName)) {
-            return;
-        }
-        $rel = $record->{$relationName}();
-        if (! ($rel instanceof BelongsToMany)) {
-            return;
-        }
-
-        $relatedModel = $rel->getRelated();
-        $targetResource = $panel->findResourceByModel($relatedModel::class);
-        if ($targetResource === null) {
-            return;
-        }
-
-        $joined = self::readAllJoinedKeys($record, $relationName);
-        $visible = RecordScope::relatedTitles(
-            $panel,
-            $user,
-            $record::class,
-            $relatedModel::class,
-            $relatedModel->getKeyName(),
-            $joined,
-        );
-
-        $detach = [];
-        foreach ($joined as $k) {
-            if (array_key_exists($k, $visible) && ! in_array($k, $wantedKeys, true)) {
-                $parsed = RecordScope::parseKey($targetResource, $k);
-                if ($parsed !== null) {
-                    $detach[] = $parsed;
-                }
-            }
-        }
-
-        $attach = [];
-        foreach ($wantedKeys as $k) {
-            if (! in_array($k, $joined, true)) {
-                $parsed = RecordScope::parseKey($targetResource, $k);
-                if ($parsed !== null) {
-                    $attach[] = $parsed;
-                }
-            }
-        }
-
-        if ($detach !== []) {
-            $rel->detach($detach);
-        }
-        if ($attach !== []) {
-            $rel->attach($attach);
-        }
+        (new PivotSynchronizer)->sync($panel, $user, $record, $relationName, $wantedKeys);
     }
 
     /**

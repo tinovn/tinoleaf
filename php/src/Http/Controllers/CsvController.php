@@ -26,6 +26,7 @@ use Tinoleaf\Database\RecordScope;
 use Tinoleaf\Database\RecordWriter;
 use Tinoleaf\Database\RowProjector;
 use Tinoleaf\Forms\Components\CheckboxList;
+use Tinoleaf\Forms\Components\DateTimePicker;
 use Tinoleaf\Forms\Components\Field;
 use Tinoleaf\Forms\Components\FileUpload;
 use Tinoleaf\Forms\Components\JsonInput;
@@ -519,7 +520,7 @@ final class CsvController
         }
 
         $validatorData = self::buildValidatorData($fields, $body);
-        $rules = self::mergeImportRules($resourceClass::createRules(), $fields, $skipped);
+        $rules = self::mergeImportRules($resourceClass::createRules(), $fields, $skipped, $prototype);
         $validatorErrors = RecordWriter::runValidator($validatorData, $rules);
         if ($validatorErrors !== []) {
             return ['errors' => $validatorErrors, 'serverError' => null];
@@ -776,70 +777,13 @@ final class CsvController
      * @param  array<string, bool>  $skipped
      * @return array<string, mixed>
      */
-    private static function mergeImportRules(array $rules, array $fields, array $skipped): array
-    {
-        foreach ($fields as $field) {
-            if ($field instanceof Repeater) {
-                continue;
-            }
-
-            $name = $field->getName();
-            if (isset($skipped[$name])) {
-                continue;
-            }
-
-            $typeRule = match (true) {
-                $field instanceof Toggle => 'boolean',
-                $field instanceof MoneyInput => 'integer',
-                $field instanceof NumberInput => 'numeric',
-                default => null,
-            };
-
-            if (array_key_exists($name, $rules)) {
-                if ($typeRule !== null) {
-                    $existing = $rules[$name];
-                    $parts = is_string($existing)
-                        ? ($existing !== '' ? explode('|', $existing) : [])
-                        : (is_array($existing) ? array_values($existing) : [$existing]);
-                    if (! in_array($typeRule, $parts, true)) {
-                        $parts[] = $typeRule;
-                        $rules[$name] = $parts;
-                    }
-                }
-
-                continue;
-            }
-
-            $fieldRules = $field->getRules();
-            if ($typeRule !== null && ! in_array($typeRule, $fieldRules, true)) {
-                $fieldRules[] = $typeRule;
-            }
-            if ($field->isRequired() && ! self::hasRequiredRule($fieldRules)) {
-                array_unshift($fieldRules, 'required');
-            } elseif (! $field->isRequired() && $fieldRules !== [] && ! in_array('nullable', $fieldRules, true) && ! self::hasRequiredRule($fieldRules)) {
-                array_unshift($fieldRules, 'nullable');
-            }
-
-            if ($fieldRules !== []) {
-                $rules[$name] = $fieldRules;
-            }
-        }
-
-        return $rules;
-    }
-
-    /**
-     * @param  list<mixed>  $fieldRules
-     */
-    private static function hasRequiredRule(array $fieldRules): bool
-    {
-        foreach ($fieldRules as $rule) {
-            if (is_string($rule) && ($rule === 'required' || str_starts_with($rule, 'required_') || str_starts_with($rule, 'required:'))) {
-                return true;
-            }
-        }
-
-        return false;
+    private static function mergeImportRules(
+        array $rules,
+        array $fields,
+        array $skipped,
+        ?Model $prototype = null,
+    ): array {
+        return RecordWriter::mergeFieldRules($rules, $fields, $skipped, false, $prototype);
     }
 
     /**
@@ -903,6 +847,11 @@ final class CsvController
             }
 
             $val = $validatorData[$name] ?? null;
+            if ($field instanceof DateTimePicker) {
+                $writeData[$name] = RecordWriter::normalizeDateTimeForPersistence($prototype, $name, $val);
+
+                continue;
+            }
             if (($field instanceof MultiSelect
                     || $field instanceof CheckboxList
                     || $field instanceof TagsInput

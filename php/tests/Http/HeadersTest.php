@@ -11,6 +11,7 @@ use Illuminate\Testing\TestResponse;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 use Tinoleaf\ContextPicker;
+use Tinoleaf\Http\Middleware\PanelAccess;
 use Tinoleaf\Http\Middleware\PanelMiddleware;
 use Tinoleaf\LoginHero;
 use Tinoleaf\Panel;
@@ -86,10 +87,12 @@ final class HeadersTest extends TestCase
         $this->assertPanelHeaders($meRes);
         JsonSchema::assert('Me', (string) $meRes->getContent());
 
-        // File endpoint sandbox CSP is preserved, not overwritten
+        // File endpoint sandbox CSP is preserved, not overwritten, and Cache-Control matches Go (`no-store`).
         $fileRes = $this->get('/admin/_sandbox_file')->assertOk();
         $fileRes->assertHeader('Content-Security-Policy', "sandbox; default-src 'none'");
         $fileRes->assertHeader('X-Content-Type-Options', 'nosniff');
+        $fileRes->assertHeader('Cache-Control', 'no-store');
+        $this->assertFalse(defined(PanelAccess::class.'::ATTR_TOTP_USED_STEPS'));
 
         // 500 unhandled exception under panel never leaks SQL/trace even if app.debug = true
         config()->set('app.debug', true);
@@ -285,13 +288,99 @@ final class HeadersTest extends TestCase
         }
     }
 
+    public function test_context_picker_endpoints_of_all_panels_receive_csrf_conversion_and_security_headers(): void
+    {
+        $this->registerPanels(
+            Panel::make('admin')
+                ->path('/admin')
+                ->contextPicker(ContextPicker::make('Cửa hàng làm việc', '/shop/working-store'))
+                ->access(static fn (): bool => true),
+            Panel::make('warehouse')
+                ->path('/warehouse')
+                ->contextPicker(ContextPicker::make('Kho làm việc', '/warehouse-ctx/current'))
+                ->access(static fn (): bool => true),
+        );
+
+        Route::middleware('web')->get('/shop/working-store', static fn () => response()->json([
+            'value' => null,
+            'all_label' => 'Tất cả cửa hàng',
+            'options' => [
+                ['value' => 'q1', 'label' => 'Quận 1'],
+                ['value' => 'q3', 'label' => 'Quận 3'],
+            ],
+        ]));
+        Route::middleware('web')->put('/shop/working-store', static fn () => response()->noContent());
+        Route::middleware('web')->put('/warehouse-ctx/current', static fn () => response()->noContent());
+        Route::middleware('web')->post('/admin/_records_csrf_probe', static fn () => response()->noContent());
+        Route::middleware('web')->get('/shop/working-store/child', static fn () => 'sub-route outside picker');
+        Route::middleware('web')->put('/app/unrelated-endpoint', static fn () => response()->noContent());
+
+        // GET context_picker endpoint gets full panel security headers and valid ContextChoices schema.
+        $getPicker = $this->getJson('/shop/working-store')->assertOk();
+        $this->assertPanelHeaders($getPicker);
+        JsonSchema::assert('ContextChoices', (string) $getPicker->getContent());
+
+        // 405 on context_picker endpoint gets panel security headers + Schema\Error.
+        $methodNotAllowed = $this->deleteJson('/shop/working-store')->assertStatus(405);
+        $this->assertPanelHeaders($methodNotAllowed);
+        JsonSchema::assert('Error', (string) $methodNotAllowed->getContent());
+
+        // Enable real CSRF middleware (disabled only when app env === 'testing').
+        $this->app['env'] = 'local';
+
+        $referencePanelCsrf = $this->withHeader('Sec-Fetch-Site', 'cross-site')
+            ->postJson('/admin/_records_csrf_probe', ['name' => 'x'])
+            ->assertForbidden()
+            ->assertHeader('X-CSRF-Error', 'token-mismatch');
+        $this->assertPanelHeaders($referencePanelCsrf);
+        JsonSchema::assert('Error', (string) $referencePanelCsrf->getContent());
+
+        // Missing CSRF token on PUT context_picker (both registered panels) matches `{path}/_records` status, body, and headers.
+        foreach (['/shop/working-store', '/warehouse-ctx/current'] as $pickerEndpoint) {
+            $missingToken = $this->withHeader('Sec-Fetch-Site', 'cross-site')
+                ->putJson($pickerEndpoint, ['value' => 'q1'])
+                ->assertStatus($referencePanelCsrf->getStatusCode())
+                ->assertHeader('X-CSRF-Error', 'token-mismatch');
+            $this->assertPanelHeaders($missingToken);
+            $this->assertSame((string) $referencePanelCsrf->getContent(), (string) $missingToken->getContent());
+
+            // Wrong CSRF token on PUT context_picker also returns 403 + X-CSRF-Error: token-mismatch + security headers.
+            $wrongToken = $this->withHeaders([
+                'Sec-Fetch-Site' => 'cross-site',
+                'X-CSRF-TOKEN' => 'expired-or-wrong-token',
+                'X-XSRF-TOKEN' => 'expired-or-wrong-token',
+            ])->putJson($pickerEndpoint, ['value' => 'q1'])
+                ->assertStatus($referencePanelCsrf->getStatusCode())
+                ->assertHeader('X-CSRF-Error', 'token-mismatch');
+            $this->assertPanelHeaders($wrongToken);
+            $this->assertSame((string) $referencePanelCsrf->getContent(), (string) $wrongToken->getContent());
+        }
+
+        // Valid same-origin PUT succeeds with 204 and full panel security headers.
+        $validPut = $this->withHeader('Sec-Fetch-Site', 'same-origin')
+            ->putJson('/shop/working-store', ['value' => 'q1'])
+            ->assertNoContent();
+        $this->assertPanelHeaders($validPut);
+
+        // Unrelated app routes and sub-paths under context_picker are untouched (keep default 419 and no panel CSP).
+        $this->get('/shop/working-store/child')
+            ->assertOk()
+            ->assertHeaderMissing('Content-Security-Policy');
+
+        $outsideCsrf = $this->withHeader('Sec-Fetch-Site', 'cross-site')
+            ->putJson('/app/unrelated-endpoint', ['value' => 'q1'])
+            ->assertStatus(419);
+        $outsideCsrf->assertHeaderMissing('X-CSRF-Error');
+        $outsideCsrf->assertHeaderMissing('Content-Security-Policy');
+    }
+
     private function assertPanelHeaders(TestResponse $response): void
     {
         $response->assertHeader('Content-Security-Policy', PanelMiddleware::CSP);
         $response->assertHeader('X-Frame-Options', 'DENY');
         $response->assertHeader('X-Content-Type-Options', 'nosniff');
         $response->assertHeader('Referrer-Policy', 'same-origin');
-        $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+        $response->assertHeader('Cache-Control', 'no-store');
     }
 
     private function extractBootJson(string $html): string

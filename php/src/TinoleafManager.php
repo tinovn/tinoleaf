@@ -7,6 +7,7 @@ namespace Tinoleaf;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Support\Facades\Log;
+use Tinoleaf\Auth\LimiterCacheStore;
 use Tinoleaf\Contracts\TotpSecretCipher;
 use Tinoleaf\Exceptions\PanelConfigurationException;
 use Tinoleaf\Http\Middleware\PanelMiddleware;
@@ -240,17 +241,22 @@ final class TinoleafManager
         }
 
         $firstPanel = $this->panels[0];
-        $defaultStore = (string) config('cache.default');
-        $driver = config("cache.stores.{$defaultStore}.driver");
+        $leaves = LimiterCacheStore::leafStores();
+        $hasArray = false;
 
-        if ($driver === 'null') {
-            throw PanelConfigurationException::forPanel(
-                $firstPanel->getId(),
-                'the cache store is `null`, which keeps no sign-in counter. Set CACHE_STORE to database or redis.',
-            );
+        foreach ($leaves as $leaf) {
+            if ($leaf['driver'] === 'null') {
+                throw PanelConfigurationException::forPanel(
+                    $firstPanel->getId(),
+                    'the cache store is `null`, which keeps no sign-in counter. Set CACHE_STORE to database or redis.',
+                );
+            }
+            if ($leaf['driver'] === 'array') {
+                $hasArray = true;
+            }
         }
 
-        if ($driver === 'array' && ! $this->cacheChecked && ! $app->environment('testing')) {
+        if ($hasArray && ! $this->cacheChecked && ! $app->environment('testing')) {
             Log::warning(
                 'tinoleaf: the cache store is array; sign-in counters are lost after each request and not shared between servers. Use database or redis in production.',
                 ['panel' => $firstPanel->getId()],

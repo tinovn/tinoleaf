@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Tinoleaf\Forms\Components;
 
+use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 use Tinoleaf\Schema\CheckboxListField;
 use Tinoleaf\Schema\Choice;
 use Tinoleaf\Schema\ChoiceWithDescription;
+use Tinoleaf\Support\Values;
 
 /**
  * Checklist multi-select form field with optional per-option helper descriptions.
@@ -163,6 +165,34 @@ final class CheckboxList extends Field
     public function getDefault(): ?array
     {
         return $this->default;
+    }
+
+    public function fieldValidationRules(): array
+    {
+        $maxItems = $this->maxItems !== null
+            ? min(Values::MAX_ARRAY_ITEMS, $this->maxItems)
+            : Values::MAX_ARRAY_ITEMS;
+
+        $rules = [
+            'array',
+            self::listShapeRule(),
+            'max:'.$maxItems,
+        ];
+        if ($this->minItems !== null) {
+            $rules[] = 'min:'.$this->minItems;
+        }
+
+        return $rules;
+    }
+
+    public function itemValidationRules(): array
+    {
+        $rules = ['string'];
+        if ($this->options !== []) {
+            $rules[] = Rule::in($this->getStaticChoices());
+        }
+
+        return $rules;
     }
 
     public function validate(): void

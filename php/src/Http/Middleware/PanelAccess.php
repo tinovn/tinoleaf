@@ -31,8 +31,6 @@ final class PanelAccess
 
     public const string ATTR_CONTEXT = 'tinoleaf.context';
 
-    public const string ATTR_TOTP_USED_STEPS = 'tinoleaf.totp_used_steps';
-
     public function __construct(
         private readonly TinoleafManager $manager,
     ) {}
@@ -79,7 +77,7 @@ final class PanelAccess
             $request->attributes->remove(self::ATTR_PANEL);
             $request->attributes->remove(self::ATTR_USER);
             $request->attributes->remove(self::ATTR_CONTEXT);
-            $request->attributes->remove(self::ATTR_TOTP_USED_STEPS);
+            $request->attributes->remove(TotpVerifier::USED_STEPS_ATTRIBUTE);
         }
     }
 
