@@ -45,6 +45,9 @@ pub(crate) enum Text {
     On,
     ReorderKeys,
     OptionsRequestInvalid,
+    CellRequestInvalid,
+    CellColumnNotEditable,
+    CellFieldLocked,
 }
 
 impl Text {
@@ -120,6 +123,12 @@ impl Text {
             (Self::ReorderKeys, Locale::En) => "The order must list 1 to 200 rows, none twice.",
             (Self::OptionsRequestInvalid, Locale::Vi) => "Dữ liệu yêu cầu danh sách lựa chọn không hợp lệ.",
             (Self::OptionsRequestInvalid, Locale::En) => "The options request payload is not valid.",
+            (Self::CellRequestInvalid, Locale::Vi) => "Dữ liệu cập nhật ô không hợp lệ.",
+            (Self::CellRequestInvalid, Locale::En) => "The cell update payload is not valid.",
+            (Self::CellColumnNotEditable, Locale::Vi) => "Cột này không cho phép sửa trực tiếp.",
+            (Self::CellColumnNotEditable, Locale::En) => "This column cannot be edited inline.",
+            (Self::CellFieldLocked, Locale::Vi) => "Trường này đang bị khoá trên bản ghi hiện tại.",
+            (Self::CellFieldLocked, Locale::En) => "This field is locked on the current record.",
             (Self::UnknownTrashed, Locale::Vi) => "Bộ lọc thùng rác không hợp lệ.",
             (Self::UnknownTrashed, Locale::En) => "The trash filter is not valid.",
             (Self::UnknownRange, Locale::Vi) => "Biểu đồ không có khoảng thời gian này.",

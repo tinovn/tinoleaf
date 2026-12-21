@@ -13,8 +13,12 @@ use crate::action::{
 use crate::column::{ColumnSpec, TableColumn};
 use crate::csv::{CsvExport, CsvImport, ErasedCsvExport, ErasedCsvImport};
 use crate::filter::{FilterSpec, TableFilter};
+use crate::form::FormSpec;
 use crate::resource::BoxFuture;
-use crate::schema::{self, BulkAction, EmptyState, EmptyStateAction, RowAction, Sort, SortDirection};
+use crate::schema::{
+    self, BulkAction, Choice, ColumnKind, EditableCellKind, EditableCellSpec, EmptyState, EmptyStateAction, FieldKind,
+    RowAction, Sort, SortDirection,
+};
 use crate::value::OrderValue;
 
 /// The list page of a resource of model `M`:
@@ -447,6 +451,108 @@ impl TableSpec {
                 {
                     table.default_sort = None;
                 }
+            }
+        }
+    }
+
+    /// Enriches every `.editable()` column's schema with `required`, `min`, `max`, `step`, `max_length`,
+    /// and static `options` derived from the matching field in `form`.
+    pub(crate) fn resolve_editable_columns(&mut self, form: &FormSpec) {
+        for (col_spec, col_schema) in self.columns.iter_mut().zip(&mut self.schema.columns) {
+            if !col_spec.editable {
+                continue;
+            }
+            let Some(field) = form.fields.iter().find(|f| f.schema.name == col_schema.name) else {
+                continue;
+            };
+            let resolved = match (&col_schema.kind, &field.schema.kind) {
+                (
+                    ColumnKind::Text { .. },
+                    FieldKind::Text { max_length, .. } | FieldKind::Textarea { max_length, .. },
+                ) => Some(EditableCellSpec {
+                    kind: EditableCellKind::Text,
+                    required: field.schema.required,
+                    min: None,
+                    max: None,
+                    step: None,
+                    max_length: *max_length,
+                    options: None,
+                }),
+                (ColumnKind::Number { .. }, FieldKind::Number { min, max, step, .. }) => Some(EditableCellSpec {
+                    kind: EditableCellKind::Number,
+                    required: field.schema.required,
+                    min: min.clone(),
+                    max: max.clone(),
+                    step: step.clone(),
+                    max_length: None,
+                    options: None,
+                }),
+                (ColumnKind::Money { .. }, FieldKind::Money { min, max, .. }) => Some(EditableCellSpec {
+                    kind: EditableCellKind::Money,
+                    required: field.schema.required,
+                    min: min.map(serde_json::Number::from),
+                    max: max.map(serde_json::Number::from),
+                    step: None,
+                    max_length: None,
+                    options: None,
+                }),
+                (ColumnKind::Badge { .. }, FieldKind::Select { options, .. }) => {
+                    let choices = col_spec.editable_options.clone().or_else(|| options.clone());
+                    Some(EditableCellSpec {
+                        kind: EditableCellKind::Select,
+                        required: field.schema.required,
+                        min: None,
+                        max: None,
+                        step: None,
+                        max_length: None,
+                        options: choices.filter(|opts| !opts.is_empty()),
+                    })
+                }
+                (ColumnKind::Badge { .. }, FieldKind::Radio { options, .. }) => {
+                    let choices = col_spec.editable_options.clone().unwrap_or_else(|| {
+                        options
+                            .iter()
+                            .map(|opt| Choice {
+                                value: opt.value.clone(),
+                                label: opt.label.clone(),
+                            })
+                            .collect()
+                    });
+                    Some(EditableCellSpec {
+                        kind: EditableCellKind::Select,
+                        required: field.schema.required,
+                        min: None,
+                        max: None,
+                        step: None,
+                        max_length: None,
+                        options: (!choices.is_empty()).then_some(choices),
+                    })
+                }
+                _ => None,
+            };
+            if let Some(spec) = resolved {
+                if let Some(slot) = col_spec.schema.editable_slot_mut() {
+                    *slot = Some(spec.clone());
+                }
+                if let Some(slot) = col_schema.editable_slot_mut() {
+                    *slot = Some(spec);
+                }
+            }
+        }
+    }
+
+    /// Removes inline cell editing metadata when a resource table is inherited by a relation manager.
+    pub(crate) fn strip_editable_columns(&mut self) {
+        for col_spec in &mut self.columns {
+            col_spec.editable = false;
+            col_spec.editable_options = None;
+            if let Some(slot) = col_spec.schema.editable_slot_mut() {
+                *slot = None;
+            }
+        }
+        for col_schema in &mut self.schema.columns {
+            if let Some(slot) = col_schema.editable_slot_mut() {
+                *slot = None;
             }
         }
     }

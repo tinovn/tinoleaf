@@ -13,8 +13,9 @@ use serde_json::{Map, Value};
 use std::sync::Arc;
 
 use super::support::{current_user, fields_and_key, forbidden, not_found, related_titles, text};
-use super::{trash, uploads};
+use super::{cell_edit, trash, uploads};
 use crate::column::{ColumnSpec, Relation};
+use crate::form::{Form, FormSpec};
 use crate::i18n::Text;
 use crate::link_url::{checked_link_url, checked_optional_url};
 use crate::panel::Panel;
@@ -67,7 +68,10 @@ pub(crate) async fn rows<R: Resource>(
     if !R::can_view_any(user) {
         return Err(forbidden());
     }
-    rows_of::<R>(panel, user, query, R::table(Table::new()).into_spec(), R::query(user)).await
+    let mut table = R::table(Table::new()).into_spec();
+    let form = R::form(Form::new()).into_spec();
+    table.resolve_editable_columns(&form);
+    rows_of_inner::<R>(panel, user, query, table, Some(&form), R::query(user)).await
 }
 
 /// One page of `builder` (a narrowing of `R::query(user)`) as rows of `table`: `_rows`, and the rows of a
@@ -79,11 +83,22 @@ pub(crate) async fn rows_of<R: Resource>(
     table: TableSpec,
     builder: Builder<R::Model>,
 ) -> laravel::Result<Value> {
+    rows_of_inner::<R>(panel, user, query, table, None, builder).await
+}
+
+async fn rows_of_inner<R: Resource>(
+    panel: &Panel<R::User>,
+    user: &R::User,
+    query: RowsQuery,
+    table: TableSpec,
+    editable_form: Option<&FormSpec>,
+    builder: Builder<R::Model>,
+) -> laravel::Result<Value> {
     let builder = filtered::<R>(panel, user, &query, &table, builder)?;
     let page = builder
         .paginate(page_size(query.per_page, table.schema.per_page))
         .await?;
-    let rows = project::<R>(panel, user, &table.columns, page.items()).await?;
+    let rows = project_inner::<R>(panel, user, &table.columns, editable_form, page.items()).await?;
     let mut rows = rows.into_iter();
     let page = page.map(|_| rows.next().expect("one row for each model of the page"));
     Ok(serde_json::to_value(page)?)
@@ -261,6 +276,16 @@ pub(crate) async fn project<R: Resource>(
     columns: &[ColumnSpec],
     models: &[R::Model],
 ) -> laravel::Result<Vec<Row>> {
+    project_inner::<R>(panel, user, columns, None, models).await
+}
+
+async fn project_inner<R: Resource>(
+    panel: &Panel<R::User>,
+    user: &R::User,
+    columns: &[ColumnSpec],
+    editable_form: Option<&FormSpec>,
+    models: &[R::Model],
+) -> laravel::Result<Vec<Row>> {
     let key = <R::Model as Model>::META.key.name();
     // `_can.view` only when the table offers the view action: asked of the policy for each row; and
     // `_can.actions` for each custom row action, by its `can_run`.
@@ -313,6 +338,9 @@ pub(crate) async fn project<R: Resource>(
                     can.actions.insert(action.name().to_owned(), allowed);
                 }
             }
+        }
+        if let Some(form) = editable_form {
+            can.editable_columns = cell_edit::editable_columns_for_row(columns, form, &fields, can.update, can.trashed);
         }
         rows.push((fields, key, can, action_urls));
     }

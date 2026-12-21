@@ -462,7 +462,14 @@ impl<M: Model, R: Resource> HasManyRelation<M, R> {
     }
 
     fn resolved_table(&self) -> TableSpec {
-        self.table.clone().unwrap_or_else(|| R::table(Table::new()).into_spec())
+        match &self.table {
+            Some(custom) => custom.clone(),
+            None => {
+                let mut inherited = R::table(Table::new()).into_spec();
+                inherited.strip_editable_columns();
+                inherited
+            }
+        }
     }
 }
 
@@ -711,7 +718,14 @@ impl<M: Model, R: Resource, J: 'static> BelongsToManyRelation<M, R, J> {
     }
 
     fn resolved_table(&self) -> TableSpec {
-        let mut table = self.table.clone().unwrap_or_else(|| R::table(Table::new()).into_spec());
+        let mut table = match &self.table {
+            Some(custom) => custom.clone(),
+            None => {
+                let mut inherited = R::table(Table::new()).into_spec();
+                inherited.strip_editable_columns();
+                inherited
+            }
+        };
         // Reordering is only defined on tables and `has_many` relations, never on `belongs_to_many`.
         table.reorder = None;
         table.before_reorder = None;

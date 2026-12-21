@@ -347,6 +347,14 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 check_relation_column(&format!("`{slug}` table"), column).or_else(fail)?;
             }
             check_column_limits(&format!("`{slug}` table"), &table.columns).or_else(fail)?;
+            check_editable_columns(
+                slug,
+                resource.key_column(),
+                resource.model().0 == resource.user_type().0,
+                &table,
+                &form,
+            )
+            .or_else(fail)?;
             check_filter_defaults(&format!("`{slug}` table"), &table.filters).or_else(fail)?;
             check_empty_action(&format!("`{slug}` table"), &table).or_else(fail)?;
             let relations = table
@@ -403,6 +411,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 check_relation(&format!("widget {id}"), relation, &models).or_else(fail)?;
             }
             check_column_limits(&format!("widget `{id}`"), widget.0.columns()).or_else(fail)?;
+            check_no_editable_columns(&format!("widget `{id}`"), widget.0.columns()).or_else(fail)?;
             widget.0.check().or_else(fail)?;
         }
         check_custom_pages(self, &slugs, &cluster_slugs, &registered, &models, &mut widgets).or_else(fail)?;
@@ -972,6 +981,176 @@ fn check_column_limits(where_table: &str, columns: &[ColumnSpec]) -> Result<(), 
     Ok(())
 }
 
+fn check_no_editable_columns(where_table: &str, columns: &[ColumnSpec]) -> Result<(), String> {
+    for column in columns {
+        if column.editable {
+            return Err(format!(
+                "{where_table}: column `{}` uses `.editable()`, which is only supported on a resource's main \
+                 `table()`; remove `.editable()`.",
+                column.schema.name
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn check_editable_columns(
+    slug: &str,
+    primary_key: &'static str,
+    is_user_model: bool,
+    table: &TableSpec,
+    form: &FormSpec,
+) -> Result<(), String> {
+    let where_table = format!("`{slug}` table");
+    for column in &table.columns {
+        if !column.editable {
+            continue;
+        }
+        let name = column.schema.name.as_str();
+        if column.relation.is_some() {
+            return Err(format!(
+                "{where_table}: relationship column `{name}` cannot use `.editable()`; edit `belongs_to` \
+                 relationships on `{slug}` form."
+            ));
+        }
+        if column.url.is_some() || matches!(column.schema.kind, ColumnKind::Text { link: Some(_), .. }) {
+            return Err(format!(
+                "{where_table}: link column `{name}` cannot combine `.url(..)` with `.editable()`; remove one of them."
+            ));
+        }
+        if column.source == primary_key {
+            return Err(format!(
+                "{where_table}: primary-key column `{}` cannot use `.editable()`.",
+                column.source
+            ));
+        }
+        if column.source.ends_with("_id") {
+            return Err(format!(
+                "{where_table}: foreign-key column `{}` cannot use `.editable()`; edit relationships on `{slug}` form.",
+                column.source
+            ));
+        }
+        if let Some(why) = sensitive_fields::reason(column.source, false, false, is_user_model) {
+            return Err(format!(
+                "{where_table}: column `{}` is blocked from `.editable()` because it is sensitive ({}).",
+                column.source,
+                why.text(Lang::En)
+            ));
+        }
+        let Some(field) = form.fields.iter().find(|f| f.schema.name == name) else {
+            return Err(format!(
+                "{where_table}: editable column `{name}` has no matching field `{name}` in `{slug}` form; add the \
+                 field to `Resource::form` or remove `.editable()`."
+            ));
+        };
+        if field.schema.disabled {
+            return Err(format!(
+                "{where_table}: editable column `{name}` matches a statically `.disabled()` field in `{slug}` form; \
+                 remove `.disabled()` or `.editable()`."
+            ));
+        }
+        if field.relation.is_some() || field.join.is_some() {
+            return Err(format!(
+                "{where_table}: editable column `{name}` matches a relationship field in `{slug}` form; foreign-key \
+                 and `belongs_to_many` fields cannot use `.editable()`."
+            ));
+        }
+        match (&column.schema.kind, &field.schema.kind) {
+            (ColumnKind::Text { .. }, FieldKind::Text { .. } | FieldKind::Textarea { .. }) => {}
+            (ColumnKind::Number { .. }, FieldKind::Number { .. }) => {}
+            (
+                ColumnKind::Money {
+                    currency: col_curr,
+                    decimals: col_dec,
+                    ..
+                },
+                FieldKind::Money {
+                    currency: fld_curr,
+                    decimals: fld_dec,
+                    ..
+                },
+            ) => {
+                if col_curr != fld_curr || col_dec.unwrap_or(0) != fld_dec.unwrap_or(0) {
+                    return Err(format!(
+                        "{where_table}: editable money column `{name}` ({col_curr}, decimals={}) does not match \
+                         form `MoneyInput` ({fld_curr}, decimals={}).",
+                        col_dec.unwrap_or(0),
+                        fld_dec.unwrap_or(0)
+                    ));
+                }
+            }
+            (
+                ColumnKind::Badge { .. },
+                FieldKind::Select {
+                    options,
+                    options_from_server,
+                    ..
+                },
+            ) => {
+                if *options_from_server {
+                    return Err(format!(
+                        "{where_table}: editable badge column `{name}` cannot pair with a `Select::options_using(..)` \
+                         field; use static `.options(..)` on `{slug}` form or remove `.editable()`."
+                    ));
+                }
+                let Some(form_opts) = options.as_ref().filter(|opts| !opts.is_empty()) else {
+                    return Err(format!(
+                        "{where_table}: editable badge column `{name}` requires static `.options(..)` on the matching \
+                         `Select` field in `{slug}` form."
+                    ));
+                };
+                check_editable_badge_options(&where_table, name, column.editable_options.as_deref(), |v| {
+                    form_opts.iter().any(|opt| opt.value == v)
+                })?;
+            }
+            (ColumnKind::Badge { .. }, FieldKind::Radio { options, .. }) => {
+                if options.is_empty() {
+                    return Err(format!(
+                        "{where_table}: editable badge column `{name}` requires at least one option on the matching \
+                         `Radio` field in `{slug}` form."
+                    ));
+                }
+                check_editable_badge_options(&where_table, name, column.editable_options.as_deref(), |v| {
+                    options.iter().any(|opt| opt.value == v)
+                })?;
+            }
+            _ => {
+                return Err(format!(
+                    "{where_table}: editable column `{name}` is incompatible with form field `{name}` (kind `{}`).",
+                    field_kind_name(&field.schema.kind)
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn check_editable_badge_options(
+    where_table: &str,
+    name: &str,
+    editable_options: Option<&[crate::schema::Choice]>,
+    in_form: impl Fn(&str) -> bool,
+) -> Result<(), String> {
+    let Some(custom) = editable_options else {
+        return Ok(());
+    };
+    if custom.is_empty() {
+        return Err(format!(
+            "{where_table}: editable badge column `{name}` `editable_options(..)` must list at least one choice."
+        ));
+    }
+    for choice in custom {
+        if !in_form(&choice.value) {
+            return Err(format!(
+                "{where_table}: editable badge column `{name}` `editable_options(..)` value `{}` is not among the \
+                 matching form field's static options.",
+                choice.value
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn check_filter_defaults(where_table: &str, filters: &[FilterSpec]) -> Result<(), String> {
     for filter in filters {
         if let FilterKind::Select {
@@ -1486,6 +1665,7 @@ fn check_relation_managers(
             }
         }
         check_column_limits(&format!("`{where_rel}` table"), &rel.table.columns)?;
+        check_no_editable_columns(&format!("`{where_rel}` table"), &rel.table.columns)?;
         for filter in &rel.table.filters {
             if let Some(filter_rel) = &filter.relation {
                 check_relation(&where_rel, filter_rel, models)?;
@@ -1942,6 +2122,7 @@ fn check_custom_pages<'a, U: Send + Sync + 'static>(
                             check_relation(&format!("widget {wid}"), relation, models)?;
                         }
                         check_column_limits(&format!("widget `{wid}`"), widget.0.columns())?;
+                        check_no_editable_columns(&format!("widget `{wid}`"), widget.0.columns())?;
                         widget.0.check()?;
                     }
                 }
@@ -2049,6 +2230,7 @@ fn check_custom_pages<'a, U: Send + Sync + 'static>(
                         }
                     }
                     check_column_limits(&where_block, &table.columns)?;
+                    check_no_editable_columns(&where_block, &table.columns)?;
                     check_filter_defaults(&where_block, &table.filters)?;
                     check_empty_action(&where_block, table)?;
                 }

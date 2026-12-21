@@ -77,7 +77,6 @@ impl Column {
         }
     }
 
-    #[allow(dead_code)]
     pub(crate) fn editable_slot_mut(&mut self) -> Option<&mut Option<EditableCellSpec>> {
         match &mut self.kind {
             ColumnKind::Text { editable, .. }
