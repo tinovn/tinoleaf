@@ -22,6 +22,7 @@ use Tinoleaf\Contracts\RecordPageExtrasContract;
 use Tinoleaf\Forms\Form;
 use Tinoleaf\Http\Middleware\PanelAccess;
 use Tinoleaf\Infolists\Infolist;
+use Tinoleaf\Pages\CustomPage;
 use Tinoleaf\Panel;
 use Tinoleaf\Relations\HasManyRelation;
 use Tinoleaf\Resource;
@@ -32,6 +33,8 @@ use Tinoleaf\Schema\Can;
 use Tinoleaf\Schema\ClusterNav;
 use Tinoleaf\Schema\ClusterSection;
 use Tinoleaf\Schema\CustomAction;
+use Tinoleaf\Schema\CustomPageBlock;
+use Tinoleaf\Schema\CustomPageWidgetGroup;
 use Tinoleaf\Schema\Error as SchemaError;
 use Tinoleaf\Schema\GlobalSearchConfig;
 use Tinoleaf\Schema\Icon;
@@ -61,6 +64,7 @@ use Tinoleaf\Tables\Table;
 use Tinoleaf\Tinoleaf;
 use Tinoleaf\TinoleafManager;
 use Tinoleaf\Widgets\TableWidget;
+use Tinoleaf\Widgets\Widget;
 
 /**
  * Answers `GET {path}/_schema?page=<page id>` (`$defs/Page`), filtering navigation, clusters, badges,
@@ -101,6 +105,9 @@ final class SchemaPageController
         $relations = [];
         $profileCaps = null;
         $clusterNav = null;
+        $pageDescription = null;
+        /** @var list<CustomPageBlock> $customBlocks */
+        $customBlocks = [];
 
         if ($rawPage === '') {
             $pageMeta = new PageMeta(
@@ -120,20 +127,38 @@ final class SchemaPageController
             $resourceClass = $panel->findResource($segments[0]);
             if ($resourceClass === null) {
                 if (count($segments) === 1) {
-                    $cluster = self::findCluster($panel, $segments[0]);
-                    if ($cluster !== null) {
-                        [$clusterNav] = self::buildClusterNav($panel, $user, $cluster, $navCache);
-                        if ($clusterNav === null) {
-                            return self::errorResponse(404, 'Not Found');
+                    $customPage = $panel->findCustomPage($segments[0]);
+                    if ($customPage !== null) {
+                        if (! $customPage->allows($user)) {
+                            return self::errorResponse(403, 'Forbidden');
                         }
 
                         $pageMeta = new PageMeta(
-                            kind: PageKind::Cluster,
-                            title: $cluster['label'],
+                            kind: PageKind::Custom,
+                            title: $customPage->getTitle(),
                             can: new Can(create: false, update: false, delete: false),
                         );
+                        $rawDesc = $customPage->getDescription();
+                        $pageDescription = ($rawDesc !== null && $rawDesc !== '') ? $rawDesc : null;
+                        $actions = self::resolveCustomPageHeaderActions($customPage, $user);
+                        $customBlocks = self::resolveCustomPageBlocks($panel, $customPage, $user);
+                        $clusterNav = self::clusterNavForResource($panel, $user, $customPage->getSlug(), $navCache);
                     } else {
-                        return self::errorResponse(404, 'Not Found');
+                        $cluster = self::findCluster($panel, $segments[0]);
+                        if ($cluster !== null) {
+                            [$clusterNav] = self::buildClusterNav($panel, $user, $cluster, $navCache);
+                            if ($clusterNav === null) {
+                                return self::errorResponse(404, 'Not Found');
+                            }
+
+                            $pageMeta = new PageMeta(
+                                kind: PageKind::Cluster,
+                                title: $cluster['label'],
+                                can: new Can(create: false, update: false, delete: false),
+                            );
+                        } else {
+                            return self::errorResponse(404, 'Not Found');
+                        }
                     }
                 } else {
                     return self::errorResponse(404, 'Not Found');
@@ -270,6 +295,8 @@ final class SchemaPageController
             notifications: $notifications,
             profile: $profileCaps,
             cluster: $clusterNav,
+            description: $pageDescription,
+            blocks: $customBlocks,
         );
 
         return new Response(
@@ -701,6 +728,21 @@ final class SchemaPageController
                         $dashboardItems[] = $eval['item'];
                     }
                     break;
+
+                case 'custom_page':
+                    if ($inCluster || ! isset($entry['custom_page'])) {
+                        break;
+                    }
+                    $eval = self::evaluateCustomPageNavItem($panel, $user, $entry['custom_page'], $cache);
+                    if (! $eval['visible'] || $eval['item'] === null) {
+                        break;
+                    }
+                    if ($inGroup) {
+                        $pendingItems[] = $eval['item'];
+                    } else {
+                        $dashboardItems[] = $eval['item'];
+                    }
+                    break;
             }
         }
 
@@ -755,10 +797,15 @@ final class SchemaPageController
             $items = [];
             foreach ($section['resourceSlugs'] as $slug) {
                 $resourceClass = $panel->findResource($slug);
-                if ($resourceClass === null) {
-                    continue;
+                if ($resourceClass !== null) {
+                    $eval = self::evaluateResourceNavItem($panel, $user, $resourceClass, $cache);
+                } else {
+                    $customPage = $panel->findCustomPage($slug);
+                    if ($customPage === null) {
+                        continue;
+                    }
+                    $eval = self::evaluateCustomPageNavItem($panel, $user, $customPage, $cache);
                 }
-                $eval = self::evaluateResourceNavItem($panel, $user, $resourceClass, $cache);
                 if (! $eval['visible'] || $eval['item'] === null) {
                     continue;
                 }
@@ -828,6 +875,101 @@ final class SchemaPageController
         );
 
         return $cache[$slug] = ['visible' => true, 'item' => $item];
+    }
+
+    /**
+     * @param  array<string, array{visible: bool, item: ?NavItem}>  $cache
+     * @return array{visible: bool, item: ?NavItem}
+     */
+    private static function evaluateCustomPageNavItem(
+        Panel $panel,
+        Authenticatable $user,
+        CustomPage $page,
+        array &$cache,
+    ): array {
+        $slug = $page->getSlug();
+        if (isset($cache[$slug])) {
+            return $cache[$slug];
+        }
+
+        if ($page->isHiddenInNavigation() || ! $page->allows($user)) {
+            return $cache[$slug] = ['visible' => false, 'item' => null];
+        }
+
+        $badge = null;
+        try {
+            $badge = $page->resolveNavigationBadge($user);
+        } catch (Throwable $e) {
+            report($e);
+            Log::error('tinoleaf: navigation badge failed', [
+                'panel' => $panel->getId(),
+                'page' => $slug,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        $item = new NavItem(
+            label: $page->getTitle(),
+            page: $slug,
+            icon: $page->getIcon(),
+            badge: $badge,
+        );
+
+        return $cache[$slug] = ['visible' => true, 'item' => $item];
+    }
+
+    /** @return list<CustomAction> */
+    private static function resolveCustomPageHeaderActions(CustomPage $page, Authenticatable $user): array
+    {
+        $out = [];
+        foreach ($page->getHeaderActions() as $action) {
+            $canRun = $action->getCanRun();
+            if ($canRun !== null && self::evalBoolCallback($canRun, $user)) {
+                $out[] = $action->toSchema();
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return list<CustomPageBlock> */
+    private static function resolveCustomPageBlocks(
+        Panel $panel,
+        CustomPage $page,
+        Authenticatable $user,
+    ): array {
+        $blocks = [];
+        foreach ($page->getBlocks() as $block) {
+            if ($block['type'] === 'widgets') {
+                $visible = self::filterVisibleWidgets($block['widgets'] ?? [], $user);
+                if ($visible !== []) {
+                    $wTitle = $block['title'] ?? null;
+                    $blocks[] = new CustomPageWidgetGroup(
+                        id: $block['id'],
+                        widgets: $visible,
+                        title: ($wTitle !== null && $wTitle !== '') ? $wTitle : null,
+                    );
+                }
+
+                continue;
+            }
+
+            if ($block['type'] === 'table' && isset($block['table'])) {
+                $resClass = $block['table']->getResourceClass();
+                if (! is_subclass_of($resClass, Resource::class) || ! $resClass::canViewAny($user)) {
+                    continue;
+                }
+                $blocks[] = $block['table']->toSchema($resClass::slug());
+
+                continue;
+            }
+
+            if ($block['type'] === 'form' && isset($block['form'])) {
+                $blocks[] = $block['form']->toSchema($user);
+            }
+        }
+
+        return $blocks;
     }
 
     /**
@@ -934,8 +1076,17 @@ final class SchemaPageController
     /** @return list<SchemaWidget> */
     private static function visibleWidgets(Panel $panel, Authenticatable $user): array
     {
+        return self::filterVisibleWidgets($panel->getWidgets(), $user);
+    }
+
+    /**
+     * @param  list<Widget>  $widgets
+     * @return list<SchemaWidget>
+     */
+    private static function filterVisibleWidgets(array $widgets, Authenticatable $user): array
+    {
         $visible = [];
-        foreach ($panel->getWidgets() as $widget) {
+        foreach ($widgets as $widget) {
             $canView = $widget->getCanView();
             if ($canView !== null && ! self::evalBoolCallback($canView, $user)) {
                 continue;

@@ -26,6 +26,15 @@ final class MoneyColumn extends Column
         return $this;
     }
 
+    /** Configures Vietnamese dong ("VND" with omitted 0 minor-unit decimals). */
+    public function vnd(): self
+    {
+        $this->currency = 'VND';
+        $this->decimals = null;
+
+        return $this;
+    }
+
     /** Sets the minor-unit digits of the currency (e.g. 2 for cents). Omitted by default. */
     public function decimals(int $decimals): self
     {

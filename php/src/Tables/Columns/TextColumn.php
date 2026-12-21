@@ -85,6 +85,12 @@ final class TextColumn extends Column
         return $this;
     }
 
+    /** Fluent alias for relationship(), displaying the title column of a related record. */
+    public function belongsTo(string $modelOrRelation, string $titleColumn = 'name'): self
+    {
+        return $this->relationship($modelOrRelation, $titleColumn);
+    }
+
     /** Links each cell to a safe relative URL built from the row record (emitted in Row._urls). */
     public function url(Closure $resolver): self
     {
