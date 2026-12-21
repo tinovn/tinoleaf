@@ -10,6 +10,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"go.laravel.com/auth"
+
 	"github.com/tinovn/tinoleaf/go/internal/commands"
 	"github.com/tinovn/tinoleaf/go/schema"
 )
@@ -25,19 +27,27 @@ var reservedActionNames = []string{
 	"bulk_force_delete",
 }
 
-// check compiles the panel's resources and checks what types cannot, once, when the app boots: Access is
-// set, the path and slugs are valid and unique, each model has one resource, every relationship points to a
-// model with a resource in this panel, page sizes and form columns are allowed, relationship columns are
-// neither sortable nor searchable and searchable columns have plain names. A mistake stops the app
-// with a message saying how to fix it, instead of failing on a request later.
-func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
-	resources, _, _, err := p.checkPanel()
-	return resources, err
+type compiledPanel[U auth.Authenticatable] struct {
+	resources         []resourceRuntime[U]
+	customPages       []*compiledCustomPage[U]
+	clusters          []compiledCluster
+	resourceCluster   map[string]int
+	customPageCluster map[string]int
 }
 
-func (p *Panel[U]) checkPanel() ([]resourceRuntime[U], []compiledCluster, map[string]int, error) {
-	fail := func(format string, args ...any) ([]resourceRuntime[U], []compiledCluster, map[string]int, error) {
-		return nil, nil, nil, fmt.Errorf("Tinoleaf panel `%s`: %s", p.id, fmt.Sprintf(format, args...))
+// check compiles the panel's resources and custom pages and checks what types cannot, once, when the app boots:
+// Access is set, the path and slugs are valid and unique, each model has one resource, every relationship
+// points to a model with a resource in this panel, page sizes and form columns are allowed, relationship
+// columns are neither sortable nor searchable and searchable columns have plain names. A mistake stops
+// the app with a message saying how to fix it, instead of failing on a request later.
+func (p *Panel[U]) check() ([]resourceRuntime[U], error) {
+	cp, err := p.checkPanel()
+	return cp.resources, err
+}
+
+func (p *Panel[U]) checkPanel() (compiledPanel[U], error) {
+	fail := func(format string, args ...any) (compiledPanel[U], error) {
+		return compiledPanel[U]{}, fmt.Errorf("Tinoleaf panel `%s`: %s", p.id, fmt.Sprintf(format, args...))
 	}
 	if p.access == nil {
 		return fail("no Access(..). Add .Access(policies.ViewAdminPanel): it decides who may use the panel.")
@@ -152,7 +162,30 @@ func (p *Panel[U]) checkPanel() ([]resourceRuntime[U], []compiledCluster, map[st
 		}
 		models[r.modelType()] = true
 	}
-	clusters, resourceCluster, err := p.checkClusters(slugs)
+	customPageSlugs := map[string]bool{}
+	for _, cp := range p.declaredCustomPages() {
+		if cp == nil {
+			return fail("nil CustomPage passed to .CustomPage(..); pass NewCustomPage(slug, title).")
+		}
+		slug := cp.slug
+		if strings.HasPrefix(slug, "_") {
+			return fail("custom page slug `%s` is reserved (slugs starting with `_` are internal endpoints); give the page another slug.", slug)
+		}
+		if slug == "profile" || slug == "login" || slug == "logout" {
+			return fail("custom page slug `%s` is a reserved panel page; give the page another slug.", slug)
+		}
+		if !validSlug(slug) {
+			return fail("custom page slug `%s` must use lowercase letters, digits and `-` (1 to 64 characters, not starting with `-`).", slug)
+		}
+		if slugs[slug] {
+			return fail("custom page slug `%s` collides with resource `%s`; give the page or resource a unique slug.", slug, slug)
+		}
+		if customPageSlugs[slug] {
+			return fail("two custom pages use the slug `%s`; give each custom page a unique slug.", slug)
+		}
+		customPageSlugs[slug] = true
+	}
+	clusters, resourceCluster, customPageCluster, err := p.checkClusters(slugs, customPageSlugs)
 	if err != nil {
 		return fail("%v", err)
 	}
@@ -270,17 +303,28 @@ func (p *Panel[U]) checkPanel() ([]resourceRuntime[U], []compiledCluster, map[st
 		}
 		out = append(out, rt)
 	}
-	if err := p.checkWidgets(out); err != nil {
-		return nil, nil, nil, err
+	compiledPages, err := p.checkCustomPages(out, models)
+	if err != nil {
+		return fail("%v", err)
 	}
-	return out, clusters, resourceCluster, nil
+	if err := p.checkWidgets(out, compiledPages...); err != nil {
+		return compiledPanel[U]{}, err
+	}
+	return compiledPanel[U]{
+		resources:         out,
+		customPages:       compiledPages,
+		clusters:          clusters,
+		resourceCluster:   resourceCluster,
+		customPageCluster: customPageCluster,
+	}, nil
 }
 
 // checkClusters validates all menu clusters and cluster sections declared on p and builds the
-// compiled cluster table plus the resource-slug -> cluster-index lookup map.
-func (p *Panel[U]) checkClusters(resourceSlugs map[string]bool) ([]compiledCluster, map[string]int, error) {
+// compiled cluster table plus the resource/custom-page slug -> cluster-index lookup maps.
+func (p *Panel[U]) checkClusters(resourceSlugs, customPageSlugs map[string]bool) ([]compiledCluster, map[string]int, map[string]int, error) {
 	var clusters []compiledCluster
 	resourceCluster := map[string]int{}
+	customPageCluster := map[string]int{}
 	clusterSlugs := map[string]bool{}
 
 	var active *compiledCluster
@@ -290,13 +334,17 @@ func (p *Panel[U]) checkClusters(resourceSlugs map[string]bool) ([]compiledClust
 			return nil
 		}
 		if activeCount == 0 {
-			return fmt.Errorf("cluster `%s` has no resource. Add at least one .Resource(..) after .Cluster(%q, ..).", active.slug, active.slug)
+			return fmt.Errorf("cluster `%s` has no resource. Add at least one .Resource(..) or .CustomPage(..) after .Cluster(%q, ..).", active.slug, active.slug)
 		}
 		idx := len(clusters)
 		clusters = append(clusters, *active)
 		for _, sec := range active.sections {
-			for _, slug := range sec.resourceSlugs {
-				resourceCluster[slug] = idx
+			for _, member := range sec.members {
+				if member.customPage {
+					customPageCluster[member.slug] = idx
+				} else {
+					resourceCluster[member.slug] = idx
+				}
 			}
 		}
 		active = nil
@@ -308,30 +356,33 @@ func (p *Panel[U]) checkClusters(resourceSlugs map[string]bool) ([]compiledClust
 		switch entry.kind {
 		case navEntryGroup:
 			if err := closeCluster(); err != nil {
-				return nil, nil, err
+				return nil, nil, nil, err
 			}
 		case navEntryCluster:
 			if err := closeCluster(); err != nil {
-				return nil, nil, err
+				return nil, nil, nil, err
 			}
 			slug := entry.clusterSlug
 			if strings.HasPrefix(slug, "_") {
-				return nil, nil, fmt.Errorf("cluster slug `%s` is reserved (slugs starting with `_` are internal endpoints); give the cluster another slug.", slug)
+				return nil, nil, nil, fmt.Errorf("cluster slug `%s` is reserved (slugs starting with `_` are internal endpoints); give the cluster another slug.", slug)
 			}
 			if slug == "profile" || slug == "login" || slug == "logout" {
-				return nil, nil, fmt.Errorf("cluster slug `%s` is a reserved panel page; give the cluster another slug.", slug)
+				return nil, nil, nil, fmt.Errorf("cluster slug `%s` is a reserved panel page; give the cluster another slug.", slug)
 			}
 			if !validSlug(slug) {
-				return nil, nil, fmt.Errorf("cluster slug `%s` must use lowercase letters, digits and `-` (1 to 64 characters, not starting with `-`).", slug)
+				return nil, nil, nil, fmt.Errorf("cluster slug `%s` must use lowercase letters, digits and `-` (1 to 64 characters, not starting with `-`).", slug)
 			}
 			if resourceSlugs[slug] {
-				return nil, nil, fmt.Errorf("cluster slug `%s` collides with resource `%s`; give the cluster or resource a unique slug.", slug, slug)
+				return nil, nil, nil, fmt.Errorf("cluster slug `%s` collides with resource `%s`; give the cluster or resource a unique slug.", slug, slug)
+			}
+			if customPageSlugs[slug] {
+				return nil, nil, nil, fmt.Errorf("cluster slug `%s` collides with custom page `%s`; give the cluster or page a unique slug.", slug, slug)
 			}
 			if clusterSlugs[slug] {
-				return nil, nil, fmt.Errorf("two clusters use the slug `%s`; give each cluster a unique slug.", slug)
+				return nil, nil, nil, fmt.Errorf("two clusters use the slug `%s`; give each cluster a unique slug.", slug)
 			}
 			if strings.TrimSpace(entry.label) == "" {
-				return nil, nil, fmt.Errorf("cluster `%s` label cannot be empty. Pass a non-empty label to .Cluster(%q, label, icon).", slug, slug)
+				return nil, nil, nil, fmt.Errorf("cluster `%s` label cannot be empty. Pass a non-empty label to .Cluster(%q, label, icon).", slug, slug)
 			}
 			clusterSlugs[slug] = true
 			active = &compiledCluster{
@@ -341,10 +392,10 @@ func (p *Panel[U]) checkClusters(resourceSlugs map[string]bool) ([]compiledClust
 			}
 		case navEntryClusterSection:
 			if active == nil {
-				return nil, nil, fmt.Errorf("ClusterSection(%q) called outside a cluster. Call .Cluster(slug, label, icon) before .ClusterSection(..).", entry.label)
+				return nil, nil, nil, fmt.Errorf("ClusterSection(%q) called outside a cluster. Call .Cluster(slug, label, icon) before .ClusterSection(..).", entry.label)
 			}
 			if strings.TrimSpace(entry.label) == "" {
-				return nil, nil, fmt.Errorf("cluster `%s` section label cannot be empty. Pass a non-empty label to .ClusterSection(label).", active.slug)
+				return nil, nil, nil, fmt.Errorf("cluster `%s` section label cannot be empty. Pass a non-empty label to .ClusterSection(label).", active.slug)
 			}
 			active.sections = append(active.sections, compiledClusterSection{label: entry.label})
 		case navEntryResource:
@@ -355,14 +406,24 @@ func (p *Panel[U]) checkClusters(resourceSlugs map[string]bool) ([]compiledClust
 				active.sections = append(active.sections, compiledClusterSection{})
 			}
 			last := &active.sections[len(active.sections)-1]
-			last.resourceSlugs = append(last.resourceSlugs, entry.resource.slug())
+			last.members = append(last.members, clusterMember{slug: entry.resource.slug()})
+			activeCount++
+		case navEntryCustomPage:
+			if active == nil || entry.customPage == nil {
+				continue
+			}
+			if len(active.sections) == 0 {
+				active.sections = append(active.sections, compiledClusterSection{})
+			}
+			last := &active.sections[len(active.sections)-1]
+			last.members = append(last.members, clusterMember{slug: entry.customPage.slug, customPage: true})
 			activeCount++
 		}
 	}
 	if err := closeCluster(); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return clusters, resourceCluster, nil
+	return clusters, resourceCluster, customPageCluster, nil
 }
 
 func validPath(path string) bool {
@@ -1202,6 +1263,397 @@ func checkFileFields(m *resourceMeta) error {
 		for _, f := range action.fields {
 			if f.upload != nil {
 				return fmt.Errorf("`%s` action `%s`: dialog field `%s` is a `NewFileUpload`, which an action dialog does not take.", m.slug, action.name, f.name)
+			}
+		}
+	}
+	return nil
+}
+
+func (p *Panel[U]) checkCustomPages(resources []resourceRuntime[U], models map[reflect.Type]bool) ([]*compiledCustomPage[U], error) {
+	userType := reflect.TypeFor[U]()
+	var out []*compiledCustomPage[U]
+	for _, decl := range p.declaredCustomPages() {
+		wherePage := fmt.Sprintf("custom page `%s`", decl.slug)
+		if strings.TrimSpace(decl.title) == "" || utf8.RuneCountInString(decl.title) > 120 {
+			return nil, fmt.Errorf("%s: title must be 1 to 120 characters.", wherePage)
+		}
+		if decl.descriptionSet && (strings.TrimSpace(decl.description) == "" || utf8.RuneCountInString(decl.description) > 240) {
+			return nil, fmt.Errorf("%s: Description(..) must be 1 to 240 characters.", wherePage)
+		}
+		if decl.canAccess == nil {
+			return nil, fmt.Errorf("%s: missing CanAccess(..). Every custom page must declare its authorization policy explicitly.", wherePage)
+		}
+
+		var compiledActions []*compiledAction
+		seenActions := map[string]bool{}
+		for _, ha := range decl.headerActions {
+			if ha == nil {
+				return nil, fmt.Errorf("%s: nil header action.", wherePage)
+			}
+			ca, err := compileAction(ha.headerActionDef(), actionSlotListHeader, resolver{where: wherePage + " header actions"})
+			if err != nil {
+				return nil, err
+			}
+			if err := checkCustomPageHeaderAction(decl.slug, ca, userType, models, seenActions); err != nil {
+				return nil, err
+			}
+			compiledActions = append(compiledActions, ca)
+		}
+
+		var compiledBlocks []compiledCustomPageBlock[U]
+		seenBlockIDs := map[string]bool{}
+		checkBlockID := func(id string) error {
+			if !validSlug(id) {
+				return fmt.Errorf("%s: block id `%s` must use lowercase letters, digits and `-` (1 to 64 characters).", wherePage, id)
+			}
+			if seenBlockIDs[id] {
+				return fmt.Errorf("%s: two blocks use the id `%s`; give each block on `%s` a unique id.", wherePage, id, decl.slug)
+			}
+			seenBlockIDs[id] = true
+			return nil
+		}
+
+		for _, blk := range decl.blocks {
+			switch {
+			case blk.hasWidgets:
+				if err := checkBlockID(blk.widgetID); err != nil {
+					return nil, err
+				}
+				if blk.widgetTitle != "" && (strings.TrimSpace(blk.widgetTitle) == "" || utf8.RuneCountInString(blk.widgetTitle) > 120) {
+					return nil, fmt.Errorf("%s widgets block `%s`: title must be 1 to 120 characters.", wherePage, blk.widgetID)
+				}
+				if len(blk.widgets) == 0 {
+					return nil, fmt.Errorf("%s widgets block `%s`: must include at least one widget.", wherePage, blk.widgetID)
+				}
+				compiledBlocks = append(compiledBlocks, compiledCustomPageBlock[U]{
+					widgetID:    blk.widgetID,
+					widgetTitle: blk.widgetTitle,
+					widgets:     blk.widgets,
+				})
+			case blk.table != nil:
+				ct, err := blk.table.compilePageTable(decl.slug, resources, models)
+				if err != nil {
+					return nil, err
+				}
+				if err := checkBlockID(ct.blockID()); err != nil {
+					return nil, err
+				}
+				compiledBlocks = append(compiledBlocks, compiledCustomPageBlock[U]{table: ct})
+			case blk.form != nil:
+				cf, err := blk.form.compilePageForm(decl.slug, userType, models)
+				if err != nil {
+					return nil, err
+				}
+				if err := checkBlockID(cf.id); err != nil {
+					return nil, err
+				}
+				compiledBlocks = append(compiledBlocks, compiledCustomPageBlock[U]{form: cf})
+			}
+		}
+
+		out = append(out, &compiledCustomPage[U]{
+			slug:               decl.slug,
+			title:              decl.title,
+			icon:               decl.icon,
+			description:        decl.description,
+			hiddenInNavigation: decl.hiddenInNavigation,
+			canAccess:          decl.canAccess,
+			navigationBadge:    decl.navigationBadge,
+			headerActions:      compiledActions,
+			blocks:             compiledBlocks,
+		})
+	}
+	return out, nil
+}
+
+func checkCustomPageHeaderAction(pageSlug string, action *compiledAction, userType reflect.Type, models map[reflect.Type]bool, seen map[string]bool) error {
+	name := action.name
+	where := fmt.Sprintf("custom page `%s` header action `%s`", pageSlug, name)
+	if slices.Contains(reservedActionNames, name) {
+		return fmt.Errorf("%s: `%s` is a reserved action name and cannot be used for a custom action.", where, name)
+	}
+	if !validSlug(name) {
+		return fmt.Errorf("%s: action name `%s` must use lowercase letters, digits and `-`.", where, name)
+	}
+	if seen[name] {
+		return fmt.Errorf("custom page `%s`: two header actions use the name `%s`.", pageSlug, name)
+	}
+	seen[name] = true
+	if strings.TrimSpace(action.schema.Label) == "" {
+		return fmt.Errorf("%s: action label cannot be empty.", where)
+	}
+	if action.userType != nil && action.userType != userType {
+		return fmt.Errorf("%s: user type `%s` does not match panel user `%s`.", where, action.userType, userType)
+	}
+	if !action.hasCanRun {
+		return fmt.Errorf("%s: missing CanRun(..). Every custom action must declare its authorization policy explicitly.", where)
+	}
+	if action.isLink() {
+		if action.hasHandle || len(action.fields) > 0 || action.schema.Confirm != nil {
+			return fmt.Errorf("%s: link action with URL(..) cannot also set Handle(..), Field(..) or Confirm*(..).", where)
+		}
+	} else {
+		if action.newTab {
+			return fmt.Errorf("%s: sets NewTab() without URL(..). Add .URL(..) or remove .NewTab().", where)
+		}
+		if !action.hasHandle {
+			return fmt.Errorf("%s: missing Handle(..). Add .Handle(..) to execute the action.", where)
+		}
+	}
+	if c := action.schema.Confirm; c != nil {
+		if strings.TrimSpace(c.Title) == "" {
+			return fmt.Errorf("%s: confirmation dialog title cannot be empty.", where)
+		}
+		if action.minReasonSet && (action.minReason < 1 || action.minReason > 500) {
+			return fmt.Errorf("%s: min_reason(%d) must be between 1 and 500.", where, action.minReason)
+		}
+		if c.MinReason != 0 && (c.MinReason < 1 || c.MinReason > 500) {
+			return fmt.Errorf("%s: min_reason(%d) must be between 1 and 500.", where, c.MinReason)
+		}
+	}
+	fieldNames := map[string]bool{}
+	for _, f := range action.fields {
+		if strings.TrimSpace(f.name) == "" {
+			return fmt.Errorf("%s: dialog field name cannot be empty.", where)
+		}
+		if fieldNames[f.name] {
+			return fmt.Errorf("%s: duplicate dialog field `%s`.", where, f.name)
+		}
+		fieldNames[f.name] = true
+		if f.span != "" && !validFieldSpan(f.span) {
+			return fmt.Errorf("%s: dialog field `%s` ColumnSpan(%s) must be 1, 2, 3 or 4.", where, f.name, f.span)
+		}
+		if f.upload != nil {
+			return fmt.Errorf("%s: dialog field `%s` is a `NewFileUpload`, which an action dialog does not take.", where, f.name)
+		}
+		if f.manyToMany != "" {
+			return fmt.Errorf("%s: dialog field `%s` uses NewMultiSelectRelation, which only works in the resource form.", where, f.name)
+		}
+		if f.repeater != nil {
+			return fmt.Errorf("%s: dialog field `%s` is a `Repeater`, which is not supported in action dialogs.", where, f.name)
+		}
+		if commands.SensitiveReason(f.name, false, false, false) == commands.ReasonCredential {
+			return fmt.Errorf("%s: dialog field `%s` is blocked because it is sensitive (credential).", where, f.name)
+		}
+		if f.relation != nil && !models[f.relation.target.Type] {
+			return fmt.Errorf("%s uses a relationship to `%s`, but the panel has no resource for `%s`.", where, f.relation.target.Type, f.relation.target.Type)
+		}
+		if f.validate != nil {
+			if err := f.validate(f.name); err != nil {
+				return fmt.Errorf("%s: %v", where, err)
+			}
+		}
+	}
+	if err := checkScopeConditions(where, action.fields, nil); err != nil {
+		return err
+	}
+	return checkScopeOptionsUsing(where, action.fields, userType, true)
+}
+
+func (b *PageTable[M, U]) compilePageTable(pageSlug string, resources []resourceRuntime[U], models map[reflect.Type]bool) (compiledPageTableRuntime[U], error) {
+	where := fmt.Sprintf("custom page `%s` table `%s`", pageSlug, b.id)
+	if strings.TrimSpace(b.title) == "" || utf8.RuneCountInString(b.title) > 120 {
+		return nil, fmt.Errorf("%s: title must be 1 to 120 characters.", where)
+	}
+	if b.descriptionSet && (strings.TrimSpace(b.description) == "" || utf8.RuneCountInString(b.description) > 240) {
+		return nil, fmt.Errorf("%s: Description(..) must be 1 to 240 characters.", where)
+	}
+	if b.resource == nil {
+		return nil, fmt.Errorf("%s: target resource is nil; pass a registered *Resource[M, U] to NewPageTable.", where)
+	}
+	typedRes, ok := b.resource.(*Resource[M, U])
+	if !ok {
+		return nil, fmt.Errorf("%s: resource model `%s` does not match PageTable model `%s`.", where, b.resource.modelType(), reflect.TypeFor[M]())
+	}
+	var runtime *compiledResource[M, U]
+	for _, rt := range resources {
+		if c, ok := rt.(*compiledResource[M, U]); ok && c.def == typedRes {
+			runtime = c
+			break
+		}
+	}
+	if runtime == nil {
+		return nil, fmt.Errorf("%s: targets resource `%s`, which is not registered in this panel. Add .Resource(..) on the panel first.", where, typedRes.Slug)
+	}
+	if b.tableFn == nil {
+		return nil, fmt.Errorf("%s: missing Table(..). Configure columns via .Table(func(p *M) *Table { return NewTable().Column(..) }).", where)
+	}
+	proto := new(M)
+	rawTable := b.tableFn(proto)
+	if rawTable == nil {
+		return nil, fmt.Errorf("%s: Table(..) returned nil.", where)
+	}
+	compiled, err := compileTable(rawTable, resolver{proto: reflect.ValueOf(proto), where: where})
+	if err != nil {
+		return nil, err
+	}
+	if len(compiled.columns) == 0 {
+		return nil, fmt.Errorf("%s: has no column. Add at least one .Column(..) to the table.", where)
+	}
+	if t := compiled.schema.PerPage; t != 0 && !slices.Contains([]int{10, 25, 50, 100}, t) {
+		return nil, fmt.Errorf("%s: PerPage(%d) must be 10, 25, 50 or 100.", where, t)
+	}
+	// PageTable is strictly read-only in 0.3.0.
+	if len(compiled.schema.BulkActions) > 0 || len(compiled.customBulkActions) > 0 {
+		return nil, fmt.Errorf("%s: PageTable is read-only and does not allow bulk actions.", where)
+	}
+	if len(compiled.headerActions) > 0 {
+		return nil, fmt.Errorf("%s: PageTable does not allow table header actions; use CustomPage.HeaderAction(..) instead.", where)
+	}
+	if compiled.reorder != nil || compiled.beforeReorder != nil {
+		return nil, fmt.Errorf("%s: PageTable is read-only and does not allow Reorderable.", where)
+	}
+	if compiled.csvExport != nil || compiled.csvImport != nil {
+		return nil, fmt.Errorf("%s: PageTable does not support CSV export or import; configure CSV on the resource's own list page.", where)
+	}
+	hasView := false
+	for _, act := range compiled.schema.Actions {
+		switch act.Type {
+		case schema.RowActionView:
+			if runtime.m.infolist == nil || len(runtime.m.infolist.entries) == 0 {
+				return nil, fmt.Errorf("%s: uses ViewAction, but target resource `%s` has no Infolist.", where, runtime.m.slug)
+			}
+			hasView = true
+		case schema.RowActionEdit:
+			if runtime.m.form == nil || !runtime.m.updates {
+				return nil, fmt.Errorf("%s: uses EditAction, but target resource `%s` has no edit form.", where, runtime.m.slug)
+			}
+		default:
+			return nil, fmt.Errorf("%s: PageTable is read-only and allows only ViewAction() and EditAction(), not `%s`.", where, act.Type)
+		}
+	}
+	if err := checkColumnLimits(where, compiled.columns); err != nil {
+		return nil, err
+	}
+	if err := checkColumnURLs(where, compiled.columns, runtime.m.model.Type); err != nil {
+		return nil, err
+	}
+	if err := checkFilterDefaults(where, compiled.filters); err != nil {
+		return nil, err
+	}
+	if err := checkTableEmptyAction(where, compiled); err != nil {
+		return nil, err
+	}
+	isUserModel := runtime.m.model.Type == runtime.m.userType
+	for _, col := range compiled.columns {
+		sf := runtime.m.model.Type.FieldByIndex(col.source.Index)
+		jsonSkip := sf.Tag.Get("json") == "-"
+		if jsonSkip || commands.SensitiveReason(col.source.Name, false, false, isUserModel) == commands.ReasonCredential {
+			return nil, fmt.Errorf("%s: column `%s` is blocked because it exposes a sensitive credential field.", where, col.name)
+		}
+		if col.desc != nil {
+			dsf := runtime.m.model.Type.FieldByIndex(col.desc.Index)
+			if dsf.Tag.Get("json") == "-" || commands.SensitiveReason(col.desc.Name, false, false, isUserModel) == commands.ReasonCredential {
+				return nil, fmt.Errorf("%s: column `%s` description `%s` is blocked because it exposes a sensitive credential field.", where, col.name, col.desc.Name)
+			}
+		}
+		if col.searchable && !plainIdentifier(col.source.Name) {
+			return nil, fmt.Errorf("%s: the searchable column `%s` must have a plain name (letters, digits, `_`).", where, col.source.Name)
+		}
+		if col.relation != nil && (col.sortable || col.searchable) {
+			return nil, fmt.Errorf("%s: the relationship column `%s` cannot be sortable or searchable.", where, col.name)
+		}
+		if col.relation != nil && !models[col.relation.target.Type] {
+			return nil, fmt.Errorf("%s: uses a relationship to `%s`, but the panel has no resource for `%s`.", where, col.relation.target.Type, col.relation.target.Type)
+		}
+		if _, ok := col.node.(schema.ImageColumn); ok {
+			hasUpload := runtime.m.form != nil && slices.ContainsFunc(runtime.m.form.fields, func(f compiledField) bool {
+				return f.name == col.name && f.upload != nil
+			})
+			if !hasUpload {
+				return nil, fmt.Errorf("%s: image column `%s` requires a `NewFileUpload` field `%s` on resource `%s`.", where, col.name, col.name, runtime.m.slug)
+			}
+		}
+	}
+	for _, flt := range compiled.filters {
+		if flt.relation != nil && !models[flt.relation.target.Type] {
+			return nil, fmt.Errorf("%s: filter `%s` uses a relationship to `%s`, but the panel has no resource for `%s`.", where, flt.name, flt.relation.target.Type, flt.relation.target.Type)
+		}
+	}
+	return &compiledPageTable[M, U]{
+		id:          b.id,
+		title:       b.title,
+		description: b.description,
+		runtime:     runtime,
+		table:       compiled,
+		narrow:      b.narrow,
+		hasView:     hasView,
+	}, nil
+}
+
+func (b *PageForm[In, U]) compilePageForm(pageSlug string, userType reflect.Type, models map[reflect.Type]bool) (*compiledPageForm[U], error) {
+	where := fmt.Sprintf("custom page `%s` form `%s`", pageSlug, b.id)
+	if strings.TrimSpace(b.title) == "" || utf8.RuneCountInString(b.title) > 120 {
+		return nil, fmt.Errorf("%s: title must be 1 to 120 characters.", where)
+	}
+	if b.descriptionSet && (strings.TrimSpace(b.description) == "" || utf8.RuneCountInString(b.description) > 240) {
+		return nil, fmt.Errorf("%s: Description(..) must be 1 to 240 characters.", where)
+	}
+	if b.submitLabelSet && (strings.TrimSpace(b.submitLabel) == "" || utf8.RuneCountInString(b.submitLabel) > 60) {
+		return nil, fmt.Errorf("%s: SubmitLabel(..) must be 1 to 60 characters.", where)
+	}
+	if b.save != nil && b.canSave == nil {
+		return nil, fmt.Errorf("%s: Save(..) configured without CanSave(..). Every writable PageForm must declare its authorization policy explicitly.", where)
+	}
+	if b.formFn == nil {
+		return nil, fmt.Errorf("%s: missing Form(..). Configure fields via .Form(func(f *Form) *Form { .. }).", where)
+	}
+	rawForm := b.formFn(NewForm())
+	if rawForm == nil {
+		return nil, fmt.Errorf("%s: Form(..) returned nil.", where)
+	}
+	compiled, err := compileForm(rawForm, resolver{where: where})
+	if err != nil {
+		return nil, err
+	}
+	if err := checkForm(where, compiled, userType, true); err != nil {
+		return nil, err
+	}
+	if err := checkPageFormFields(where, compiled.fields, models); err != nil {
+		return nil, err
+	}
+	var runSave func(ctx PageFormContext[U], input any) (ActionOutcome, error)
+	if b.save != nil {
+		saveFn := b.save
+		runSave = func(ctx PageFormContext[U], input any) (ActionOutcome, error) {
+			var decoded In
+			if ptr, ok := input.(*In); ok && ptr != nil {
+				decoded = *ptr
+			}
+			return saveFn(ctx, decoded)
+		}
+	}
+	return &compiledPageForm[U]{
+		id:          b.id,
+		title:       b.title,
+		description: b.description,
+		submitLabel: b.submitLabel,
+		canSave:     b.canSave,
+		hasSave:     b.save != nil,
+		form:        compiled,
+		fill:        b.fill,
+		newInput:    func() any { return new(In) },
+		runSave:     runSave,
+	}, nil
+}
+
+func checkPageFormFields(where string, fields []compiledField, models map[reflect.Type]bool) error {
+	for _, f := range fields {
+		if f.upload != nil {
+			return fmt.Errorf("%s: field `%s` is a `NewFileUpload`, which is only supported on resource forms.", where, f.name)
+		}
+		if f.manyToMany != "" {
+			return fmt.Errorf("%s: field `%s` uses `NewMultiSelectRelation`, which requires a resource join table.", where, f.name)
+		}
+		if commands.SensitiveReason(f.name, false, false, false) == commands.ReasonCredential {
+			return fmt.Errorf("%s: field `%s` is blocked because it is sensitive (credential).", where, f.name)
+		}
+		if f.relation != nil && !models[f.relation.target.Type] {
+			return fmt.Errorf("%s: field `%s` uses a relationship to `%s`, but the panel has no resource for `%s`.", where, f.name, f.relation.target.Type, f.relation.target.Type)
+		}
+		if f.repeater != nil {
+			if err := checkPageFormFields(fmt.Sprintf("%s repeater `%s`", where, f.name), f.repeater.fields, models); err != nil {
+				return err
 			}
 		}
 	}

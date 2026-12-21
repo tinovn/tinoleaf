@@ -13,7 +13,7 @@ import (
 // register checks the panel and installs its middleware and routes. Every call starts from the
 // declarations again, so the framework may call it more than once.
 func (p *Panel[U]) register(app *laravel.Registrar, all []AnyPanel) error {
-	resources, clusters, resourceCluster, err := p.checkPanel()
+	cp, err := p.checkPanel()
 	if err != nil {
 		return err
 	}
@@ -25,9 +25,11 @@ func (p *Panel[U]) register(app *laravel.Registrar, all []AnyPanel) error {
 	case "memory":
 		slog.Warn("tinoleaf: the cache store is memory; sign-in counters are lost on restart and not shared between servers. Use database or redis in production.", "panel", p.id)
 	}
-	p.runtime = resources
-	p.clusters = clusters
-	p.resourceCluster = resourceCluster
+	p.runtime = cp.resources
+	p.customPages = cp.customPages
+	p.clusters = cp.clusters
+	p.resourceCluster = cp.resourceCluster
+	p.customPageCluster = cp.customPageCluster
 
 	app.Middleware(func(m *laravel.Middleware) {
 		m.Global.Prepend(securityHeaders{path: p.path})
@@ -76,6 +78,13 @@ func (p *Panel[U]) register(app *laravel.Registrar, all []AnyPanel) error {
 						data.Get("/_notifications", p.notificationsList).Name(name + "notifications")
 						data.Post("/_notifications/read-all", p.notificationsReadAll).Name(name + "notifications.read-all")
 						data.Post("/_notifications/{id}/read", p.notificationRead).Name(name + "notifications.read")
+						pages := "/_pages/{page}"
+						data.Get(pages+"/_tables/{block}", p.customPageTableRows).Name(name + "pages.tables")
+						data.Get(pages+"/_forms/{block}", p.customPageFormShow).Name(name + "pages.forms.show")
+						data.Put(pages+"/_forms/{block}", p.customPageFormSave).Name(name + "pages.forms.save")
+						data.Get(pages+"/_forms/{block}/_options/{field}", p.customPageFormOptions).Name(name + "pages.forms.options")
+						data.Post(pages+"/_forms/{block}/_options/{field_path}", p.customPageFormOptionsPost).Name(name + "pages.forms.options.post")
+						data.Post(pages+"/_actions/{action}", p.customPageAction).Name(name + "pages.actions")
 						// On a child's route the child's key is {key}, as on its own _records route, so an Ignore(key)
 						// rule of the child's input leaves the child itself out.
 						relations := "/_relations/{resource}/{parent}/{relation}"

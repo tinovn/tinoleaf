@@ -147,6 +147,16 @@ func (c *TextColumn) Relationship[R any, V any](title func(target *R) *V) *TextC
 	return c
 }
 
+// BelongsTo is a fluent alias for Relationship, displaying the title field of the related record.
+func (c *TextColumn) BelongsTo[R any, V any](title func(target *R) *V) *TextColumn {
+	return c.Relationship(title)
+}
+
+// BelongsTo binds a foreign-key TextColumn to the title field of its target model R.
+func BelongsTo[R any, V any](col *TextColumn, title func(target *R) *V) *TextColumn {
+	return col.Relationship(title)
+}
+
 // URL links each cell to a safe relative URL built from the row's record (emitted in Row._urls).
 // Returning "" omits the link for that row. Unsafe URLs are dropped with a warning.
 // CSV exports continue to output plain cell text only.

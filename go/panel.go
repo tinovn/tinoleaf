@@ -37,10 +37,14 @@ type Panel[U auth.Authenticatable] struct {
 
 	// runtime is the panel's resources as Register compiled them.
 	runtime []resourceRuntime[U]
+	// customPages is the panel's standalone custom pages as Register compiled them.
+	customPages []*compiledCustomPage[U]
 	// clusters is the panel's compiled menu clusters, populated during Register.
 	clusters []compiledCluster
 	// resourceCluster maps a resource slug to its index in clusters.
 	resourceCluster map[string]int
+	// customPageCluster maps a custom page slug to its index in clusters.
+	customPageCluster map[string]int
 
 	widgets []Widget[U]
 
@@ -71,25 +75,33 @@ type navEntryKind uint8
 
 const (
 	navEntryResource navEntryKind = iota
+	navEntryCustomPage
 	navEntryGroup
 	navEntryCluster
 	navEntryClusterSection
 )
 
-// navEntry is one declaration in menu order: a resource, a navigation group heading, a menu cluster,
-// or a section heading inside the currently open cluster.
+// navEntry is one declaration in menu order: a resource, a standalone custom page, a navigation group
+// heading, a menu cluster, or a section heading inside the currently open cluster.
 type navEntry[U auth.Authenticatable] struct {
 	kind        navEntryKind
 	label       string
 	clusterSlug string
 	clusterIcon schema.Icon
 	resource    ResourceOf[U]
+	customPage  *CustomPage[U]
+}
+
+// clusterMember is one resource or custom page entry inside a compiled cluster section.
+type clusterMember struct {
+	slug       string
+	customPage bool
 }
 
 // compiledClusterSection is one titled or untitled section inside a compiled menu cluster.
 type compiledClusterSection struct {
-	label         string
-	resourceSlugs []string
+	label   string
+	members []clusterMember
 }
 
 // compiledCluster is a menu cluster verified at boot: its slug, label, icon, and sections in order.
@@ -243,6 +255,22 @@ func (p *Panel[U]) ClusterSection(label string) *Panel[U] {
 func (p *Panel[U]) Resource(r ResourceOf[U]) *Panel[U] {
 	p.nav = append(p.nav, navEntry[U]{kind: navEntryResource, resource: r})
 	return p
+}
+
+// CustomPage adds a standalone custom page, in menu order, to the currently open navigation group or cluster.
+func (p *Panel[U]) CustomPage(page *CustomPage[U]) *Panel[U] {
+	p.nav = append(p.nav, navEntry[U]{kind: navEntryCustomPage, customPage: page})
+	return p
+}
+
+func (p *Panel[U]) declaredCustomPages() []*CustomPage[U] {
+	var out []*CustomPage[U]
+	for _, e := range p.nav {
+		if e.kind == navEntryCustomPage {
+			out = append(out, e.customPage)
+		}
+	}
+	return out
 }
 
 func (p *Panel[U]) resources() []ResourceOf[U] {

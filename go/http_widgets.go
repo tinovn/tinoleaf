@@ -29,10 +29,14 @@ func (p *Panel[U]) Widget(w Widget[U]) *Panel[U] {
 	return p
 }
 
-// checkWidgets: ids are slugs and unique, table widgets compile against the panel's resources.
-func (p *Panel[U]) checkWidgets(resources []resourceRuntime[U]) error {
+// checkWidgets: ids are slugs and unique across dashboard and custom pages; table widgets compile against
+// the panel's resources.
+func (p *Panel[U]) checkWidgets(resources []resourceRuntime[U], customPages ...*compiledCustomPage[U]) error {
 	ids := map[string]bool{}
-	for _, w := range p.widgets {
+	checkOne := func(w Widget[U]) error {
+		if w == nil {
+			return fmt.Errorf("Tinoleaf panel `%s`: nil widget.", p.id)
+		}
 		id := w.base().id
 		if !validSlug(id) {
 			return fmt.Errorf("Tinoleaf panel `%s`: widget id `%s` must use lowercase letters, digits and `-`.", p.id, id)
@@ -44,6 +48,21 @@ func (p *Panel[U]) checkWidgets(resources []resourceRuntime[U]) error {
 		if c, ok := w.(widgetChecker[U]); ok {
 			if err := c.check(resources); err != nil {
 				return fmt.Errorf("Tinoleaf panel `%s`: %w", p.id, err)
+			}
+		}
+		return nil
+	}
+	for _, w := range p.widgets {
+		if err := checkOne(w); err != nil {
+			return err
+		}
+	}
+	for _, cp := range customPages {
+		for _, blk := range cp.blocks {
+			for _, w := range blk.widgets {
+				if err := checkOne(w); err != nil {
+					return err
+				}
 			}
 		}
 	}
@@ -87,13 +106,28 @@ func (p *Panel[U]) widgetData(r *web.Request) *web.Response {
 	user := auth.User[U](r)
 	id := r.PathValue("id")
 	var w Widget[U]
+	var ownerPage *compiledCustomPage[U]
 	for _, candidate := range p.widgets {
 		if candidate.base().id == id {
 			w = candidate
 		}
 	}
 	if w == nil {
+		for _, cp := range p.customPages {
+			if candidate := cp.findWidget(id); candidate != nil {
+				w = candidate
+				ownerPage = cp
+				break
+			}
+		}
+	}
+	if w == nil {
 		return web.Fail(errNotFound)
+	}
+	if ownerPage != nil {
+		if ok, err := ownerPage.allows(r, user); err != nil || !ok {
+			return web.Fail(forbiddenOr(err))
+		}
 	}
 	if ok, err := p.widgetVisible(r, user, w); err != nil || !ok {
 		return web.Fail(forbiddenOr(err))
