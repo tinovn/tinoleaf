@@ -8,6 +8,7 @@ use BackedEnum;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Contracts\Support\Arrayable;
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use JsonException;
 use JsonSerializable;
@@ -100,8 +101,68 @@ final class Values
     }
 
     /**
+     * Resolves the active application storage timezone (`config('app.timezone')` when booted, else PHP default).
+     */
+    public static function appTimezone(): string
+    {
+        if (function_exists('app')) {
+            try {
+                $container = app();
+                if ($container->bound('config')) {
+                    $configured = $container->make('config')->get('app.timezone');
+                    if (is_string($configured) && $configured !== '') {
+                        return $configured;
+                    }
+                }
+            } catch (Throwable) {
+                // Unit test context without booted container.
+            }
+        }
+
+        $phpTz = date_default_timezone_get();
+
+        return $phpTz !== '' ? $phpTz : 'UTC';
+    }
+
+    /**
+     * Checks whether `$value` is a strict RFC 3339 timestamp with explicit timezone offset (`Z` or `±HH:MM`).
+     */
+    public static function isValidRfc3339(string $value): bool
+    {
+        if (
+            preg_match(
+                '/\A(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(?:[Zz]|[+-](\d{2}):(\d{2}))\z/',
+                $value,
+                $m,
+            ) !== 1
+        ) {
+            return false;
+        }
+
+        if (! checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+            return false;
+        }
+
+        $hour = (int) $m[4];
+        $min = (int) $m[5];
+        $sec = (int) $m[6];
+        if ($hour > 23 || $min > 59 || $sec > 59) {
+            return false;
+        }
+
+        if (isset($m[7], $m[8]) && $m[7] !== '') {
+            if ((int) $m[7] > 23 || (int) $m[8] > 59) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * Normalizes a timestamp attribute to RFC 3339 with timezone (e.g. "2026-12-14T05:33:43Z" or "+07:00"),
-     * or null when null/empty.
+     * or null when null/empty. Naive database strings without an explicit offset are interpreted in
+     * `$timezone` when provided, or `Values::appTimezone()` by default.
      */
     public static function datetime(mixed $value, ?string $timezone = null): ?string
     {
@@ -119,14 +180,37 @@ final class Values
             if ($trimmed === '') {
                 return null;
             }
+            $fallbackTz = ($timezone !== null && $timezone !== '') ? $timezone : self::appTimezone();
             try {
-                return self::formatRfc3339(CarbonImmutable::parse($trimmed, $timezone));
+                return self::formatRfc3339(CarbonImmutable::parse($trimmed, $fallbackTz));
             } catch (Throwable $e) {
                 throw new InvalidArgumentException("Invalid datetime value \"{$trimmed}\": ".$e->getMessage(), 0, $e);
             }
         }
 
         throw new InvalidArgumentException('Expected a DateTimeInterface, datetime string, or null for datetime value.');
+    }
+
+    /**
+     * Reads a timestamp column from an Eloquent model without timezone drift, interpreting raw
+     * naive database strings in `Values::appTimezone()` whether or not the model casts the column.
+     */
+    public static function modelDatetime(Model $record, string $column): ?string
+    {
+        if (! $record->hasGetMutator($column) && ! $record->hasAttributeGetMutator($column)) {
+            $attributes = $record->getAttributes();
+            if (array_key_exists($column, $attributes)) {
+                $rawOriginal = $attributes[$column];
+                if ($rawOriginal === null) {
+                    return null;
+                }
+                if (is_string($rawOriginal)) {
+                    return self::datetime($rawOriginal);
+                }
+            }
+        }
+
+        return self::datetime($record->getAttribute($column));
     }
 
     /**

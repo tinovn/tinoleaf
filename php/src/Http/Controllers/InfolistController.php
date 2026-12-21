@@ -83,7 +83,6 @@ final class InfolistController
         $entries = $infolist->allEntries();
         $modelClass = $resourceClass::modelClass();
         $slug = $resourceClass::slug();
-        $timezone = $panel->getTimezone();
 
         /** @var array<string, string|int|float|bool|null> $data */
         $data = [];
@@ -122,7 +121,7 @@ final class InfolistController
                     $data[$entryName] = array_key_exists($fkKey, $titles) ? $titles[$fkKey] : null;
                 }
             } else {
-                $data[$entryName] = self::projectEntryValue($entry, $record, $sourceCol, $timezone);
+                $data[$entryName] = self::projectEntryValue($entry, $record, $sourceCol);
             }
 
             if ($entry instanceof TextEntry && $entry->getUrlResolver() !== null) {
@@ -161,7 +160,6 @@ final class InfolistController
         Entry $entry,
         Model $record,
         string $sourceCol,
-        string $timezone,
     ): string|int|float|bool|null {
         $raw = $record->getAttribute($sourceCol);
 
@@ -210,7 +208,7 @@ final class InfolistController
             $isDateOnly = $entry->getFormat() === DateFormat::Date
                 || (! $entry->hasExplicitFormat() && $record->hasCast($sourceCol, ['date', 'immutable_date']));
 
-            return $isDateOnly ? Values::date($raw) : Values::datetime($raw, $timezone);
+            return $isDateOnly ? Values::date($raw) : Values::modelDatetime($record, $sourceCol);
         }
 
         if ($entry instanceof ImageEntry && is_array($raw)) {

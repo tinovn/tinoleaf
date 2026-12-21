@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Tinoleaf\Database;
 
+use Carbon\CarbonImmutable;
 use Closure;
+use DateTimeInterface;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -91,7 +93,6 @@ final class RecordWriter
         $slug = $resourceClass::slug();
         $modelClass = $resourceClass::modelClass();
         $recordKey = Values::key($record->getKey());
-        $timezone = $panel->getTimezone();
 
         $pivotStorage = app()->bound(PivotStorageContract::class)
             ? app(PivotStorageContract::class)
@@ -220,7 +221,9 @@ final class RecordWriter
                 continue;
             }
 
-            $data[$name] = self::readFieldScalar($field, $rawAttr, $timezone);
+            $data[$name] = $field instanceof DateTimePicker
+                ? Values::modelDatetime($record, $name)
+                : self::readFieldScalar($field, $rawAttr);
         }
 
         return new SchemaRecord(
@@ -1124,6 +1127,10 @@ final class RecordWriter
                 $held[$name] = Values::stringListForRead($raw);
             } elseif ($field instanceof Toggle) {
                 $held[$name] = $raw === null ? null : (is_bool($raw) ? $raw : (bool) $raw);
+            } elseif ($field instanceof DateTimePicker) {
+                $held[$name] = Values::modelDatetime($record, $name);
+            } elseif ($field instanceof DatePicker) {
+                $held[$name] = Values::date($raw);
             } else {
                 $held[$name] = Values::scalar($raw);
             }
@@ -1525,6 +1532,12 @@ final class RecordWriter
 
             $val = $validatorData[$name] ?? null;
 
+            if ($field instanceof DateTimePicker) {
+                $writeData[$name] = self::normalizeDateTimeForPersistence($prototype, $name, $val);
+
+                continue;
+            }
+
             if (
                 ($field instanceof MultiSelect || $field instanceof CheckboxList || $field instanceof TagsInput || ($field instanceof FileUpload && $field->isMultiple()))
                 && is_array($val)
@@ -1547,7 +1560,6 @@ final class RecordWriter
     private static function readFieldScalar(
         Field $field,
         mixed $raw,
-        string $timezone,
     ): string|int|float|bool|null {
         if ($raw === null) {
             return null;
@@ -1586,7 +1598,7 @@ final class RecordWriter
         }
 
         if ($field instanceof DateTimePicker) {
-            return Values::datetime($raw, $timezone);
+            return Values::datetime($raw);
         }
 
         if ($field instanceof Radio) {
@@ -1596,6 +1608,43 @@ final class RecordWriter
         }
 
         return Values::scalar($raw);
+    }
+
+    /**
+     * Converts a `DateTimePicker` timestamp to `Values::appTimezone()` before Eloquent persistence
+     * so `HasAttributes::fromDateTime()` never strips a non-app client offset.
+     */
+    public static function normalizeDateTimeForPersistence(
+        Model $prototype,
+        string $column,
+        mixed $value,
+    ): mixed {
+        if ($value === null) {
+            return null;
+        }
+
+        $appTz = Values::appTimezone();
+        if ($value instanceof DateTimeInterface) {
+            $instant = CarbonImmutable::instance($value)->setTimezone($appTz);
+        } elseif (is_string($value)) {
+            $trimmed = trim($value);
+            if ($trimmed === '') {
+                return null;
+            }
+            $instant = CarbonImmutable::parse($trimmed, $appTz)->setTimezone($appTz);
+        } else {
+            return $value;
+        }
+
+        $hasDateTimeCast = $prototype->hasCast($column, [
+            'datetime',
+            'immutable_datetime',
+            'custom_datetime',
+            'immutable_custom_datetime',
+            'timestamp',
+        ]) || in_array($column, $prototype->getDates(), true);
+
+        return $hasDateTimeCast ? $instant : $instant->format($prototype->getDateFormat());
     }
 
     /**

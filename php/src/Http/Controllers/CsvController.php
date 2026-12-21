@@ -26,6 +26,7 @@ use Tinoleaf\Database\RecordScope;
 use Tinoleaf\Database\RecordWriter;
 use Tinoleaf\Database\RowProjector;
 use Tinoleaf\Forms\Components\CheckboxList;
+use Tinoleaf\Forms\Components\DateTimePicker;
 use Tinoleaf\Forms\Components\Field;
 use Tinoleaf\Forms\Components\FileUpload;
 use Tinoleaf\Forms\Components\JsonInput;
@@ -907,6 +908,11 @@ final class CsvController
             }
 
             $val = $validatorData[$name] ?? null;
+            if ($field instanceof DateTimePicker) {
+                $writeData[$name] = RecordWriter::normalizeDateTimeForPersistence($prototype, $name, $val);
+
+                continue;
+            }
             if (($field instanceof MultiSelect
                     || $field instanceof CheckboxList
                     || $field instanceof TagsInput
