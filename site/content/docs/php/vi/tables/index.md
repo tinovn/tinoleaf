@@ -21,7 +21,8 @@ order: 50
 | Phương thức | Công dụng |
 | --- | --- |
 | `->column(..)` / `->columns([...])` | Thêm `TextColumn`, `MoneyColumn`, `NumberColumn`, `BadgeColumn`, `ToggleColumn`, `DateColumn` hoặc `ImageColumn` |
-| `->filter(..)` / `->filters([...])` | Thêm `SelectFilter` (hộp chọn hoặc `->chips()`) hoặc `TernaryFilter` trên đầu bảng |
+| `->filter(..)` / `->filters([...])` | Thêm `SelectFilter` (hộp chọn hoặc `->chips()`), `TernaryFilter` hoặc `DateRangeFilter` trên đầu bảng |
+| `->advancedFilters(..)` | Mở khung dựng câu điều kiện nâng cao (`?rules=`, tối đa 10 dòng `và`/`hoặc`) từ các cột không nhạy cảm của bảng hoặc danh sách `AdvancedFilterField` tường minh (`->advancedFilterField(..)`) |
 | `->defaultSort($col, $dir)` | Cột và chiều sắp xếp ban đầu `SortDirection::Asc` / `SortDirection::Desc` (mặc định khoá chính giảm dần) |
 | `->reorderable($col)` | Bật kéo thả / bàn phím sắp xếp dòng, ghi thứ tự `1..n` vào cột số nguyên và sắp mặc định theo cột đó |
 | `->beforeReorder($fn)` | Hook chạy trong transaction `_reorder` với `Collection` bản ghi theo thứ tự mới; ném `ValidationException` để chặn `422` |

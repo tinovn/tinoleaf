@@ -21,7 +21,8 @@ order: 50
 | Method | Purpose |
 | --- | --- |
 | `.Column(..)` | Appends `NewTextColumn`, `NewMoneyColumn`, `NewNumberColumn`, `NewBadgeColumn`, `NewToggleColumn`, or `NewDateColumn` |
-| `.Filter(..)` | Adds `NewSelectFilter` (dropdown or `.Chips()`) or `NewTernaryFilter` above the table |
+| `.Filter(..)` | Adds `NewSelectFilter` (dropdown or `.Chips()`), `NewTernaryFilter`, or `NewDateRangeFilter` above the table |
+| `.AdvancedFilters()` | Enables the sentence-based advanced filter builder (`?rules=`, up to 10 `all`/`any` rules) derived from non-sensitive columns; extend or override via `.AdvancedFilterField(..)` / `.AdvancedFilterFields(..)` |
 | `.DefaultSort(&p.Col, dir)` | Initial sort column and `tinoleaf.Asc` / `tinoleaf.Desc` (defaults to primary key descending) |
 | `.Reorderable(&c.Position)` | Enables drag-and-drop and keyboard row reordering, writing `1..n` to an integer column and sorting by it by default |
 | `.BeforeReorder(fn)` | Hook called inside the `_reorder` transaction with records in the requested order; return `*web.InputError` for `422` |

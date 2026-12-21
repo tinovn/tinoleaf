@@ -21,7 +21,8 @@ order: 50
 | Method | Purpose |
 | --- | --- |
 | `->column(..)` / `->columns([...])` | Appends `TextColumn`, `MoneyColumn`, `NumberColumn`, `BadgeColumn`, `ToggleColumn`, `DateColumn`, or `ImageColumn` |
-| `->filter(..)` / `->filters([...])` | Adds `SelectFilter` (dropdown or `->chips()`) or `TernaryFilter` above the table |
+| `->filter(..)` / `->filters([...])` | Adds `SelectFilter` (dropdown or `->chips()`), `TernaryFilter`, or `DateRangeFilter` above the table |
+| `->advancedFilters(..)` | Enables the sentence-based advanced filter builder (`?rules=`, up to 10 `all`/`any` rules) derived from non-sensitive columns or an explicit `AdvancedFilterField` list (`->advancedFilterField(..)`) |
 | `->defaultSort($col, $dir)` | Initial sort column and `SortDirection::Asc` / `SortDirection::Desc` (defaults to primary key descending) |
 | `->reorderable($col)` | Enables drag-and-drop and keyboard row reordering, writing `1..n` to an integer column and sorting by it by default |
 | `->beforeReorder($fn)` | Hook called inside the `_reorder` transaction with a `Collection` of records in the requested order; throw `ValidationException` for `422` |

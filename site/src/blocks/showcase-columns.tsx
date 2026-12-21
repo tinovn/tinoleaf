@@ -1,15 +1,32 @@
 "use client";
 // Live interactive showcases for all 6 Table Columns (`renderer/src/nodes/columns`) and 2 Table Filters (`FilterBar`),
 // driven by `schema/v1/fixtures/rows.shop-products.json` and `options.shop-categories.json`.
-import { DataTable, FilterBar, type Column as TableColumn, type FilterBarActiveItem, type MenuItem } from "@tino/ui";
+import {
+  DataTable,
+  DateRangeInput,
+  FilterBar,
+  SelectInput,
+  type Column as TableColumn,
+  type FilterBarActiveItem,
+  type MenuItem,
+} from "@tino/ui";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
+import { TextProvider } from "../../../renderer/src/i18n";
 import { en as rendererEn } from "../../../renderer/src/i18n/en";
 import { vi as rendererVi } from "../../../renderer/src/i18n/vi";
 import { tableColumns } from "../../../renderer/src/nodes/columns";
+import {
+  encodeDateRangeFilterValue,
+  formatDateRangeChip,
+  formatFilterRuleChip,
+  serializeFilterQuery,
+  toFilterQuery,
+} from "../../../renderer/src/pages/list/advanced-filter-query-utils";
+import { SentenceFilterBuilder } from "../../../renderer/src/pages/list/sentence-filter-builder";
 import { DragHandle, ReorderLiveRegion } from "../../../renderer/src/reorder/drag-handle";
 import { arrayMove, useReorderList } from "../../../renderer/src/reorder/use-reorder-list";
-import type { Column, Row } from "../../../renderer/src/schema";
+import type { Column, FilterFieldSpec, FilterQuery, FilterRule, Row } from "../../../renderer/src/schema";
 import categoriesFixture from "../../../schema/v1/fixtures/options.shop-categories.json";
 import reorderablePageFixture from "../../../schema/v1/fixtures/page.shop-categories-reorderable.json";
 import orderLinkPageFixture from "../../../schema/v1/fixtures/page.shop-orders-link-column.json";
@@ -156,6 +173,18 @@ export function ColumnAndFilterShowcase({ kind }: { kind: DocShowcaseKind }) {
   const [catFilter, setCatFilter] = useState("");
   const [ternaryVal, setTernaryVal] = useState("");
   const [searchQ, setSearchQ] = useState("");
+  const [dateRange, setDateRange] = useState<{ from: string; to: string }>({
+    from: "2026-12-14",
+    to: "2026-12-15",
+  });
+  const [datePreset, setDatePreset] = useState("custom");
+  const [advQuery, setAdvQuery] = useState<FilterQuery | undefined>(() => ({
+    match: "all",
+    rules: [
+      { field: "price", op: "gte", value: 45000 },
+      { field: "status", op: "neq", value: "new" },
+    ],
+  }));
 
   const schemaCols = useMemo((): Column[] => {
     switch (kind) {
@@ -374,6 +403,194 @@ export function ColumnAndFilterShowcase({ kind }: { kind: DocShowcaseKind }) {
           />
           <DataTable caption={en ? "Products" : "Sản phẩm"} mode="client" mobile="cards" columns={columns} rows={filtered} rowKey={(r) => r._key} pageSizes={[10]} defaultState={{ pageSize: 10 }} filtered={Boolean(searchQ.trim() || ternaryVal)} />
         </div>
+      </ShowcaseFrame>
+    );
+  }
+
+  if (kind === "filter-date-range") {
+    const label = en ? "Available date" : "Ngày mở bán";
+    const encoded = encodeDateRangeFilterValue(dateRange.from, dateRange.to);
+    const chip = formatDateRangeChip(label, encoded, lang, text);
+    const filtered = ENRICHED_ROWS.filter((r) => {
+      const d = String(r.available_on ?? "");
+      if (dateRange.from && d < dateRange.from) return false;
+      if (dateRange.to && d > dateRange.to) return false;
+      return true;
+    });
+    const active: FilterBarActiveItem[] = chip
+      ? [{ key: "available_on", label: chip, onRemove: () => { setDateRange({ from: "", to: "" }); setDatePreset(""); } }]
+      : [];
+
+    return (
+      <ShowcaseFrame
+        valuePreview={{ "filter[available_on]": encoded || undefined }}
+        onReset={() => {
+          setDateRange({ from: "2026-12-14", to: "2026-12-15" });
+          setDatePreset("custom");
+        }}
+      >
+        <div className="space-y-3">
+          <FilterBar
+            label={en ? "Date range filter" : "Bộ lọc khoảng ngày"}
+            active={{
+              items: active,
+              onClear: () => {
+                setDateRange({ from: "", to: "" });
+                setDatePreset("");
+              },
+            }}
+          >
+            <SelectInput
+              variant="filter"
+              aria-label={text.filterDatePresetLabel(label)}
+              value={datePreset}
+              options={[
+                { value: "", label: text.filterAllOf(label) },
+                { value: "today", label: text.filterPresetToday },
+                { value: "7d", label: text.filterPreset7Days },
+                { value: "month", label: text.filterPresetThisMonth },
+                ...(datePreset === "custom" ? [{ value: "custom", label: text.filterPresetCustom(label), disabled: true }] : []),
+              ]}
+              onChange={(e) => {
+                const v = e.target.value;
+                setDatePreset(v);
+                if (!v) setDateRange({ from: "", to: "" });
+                else if (v === "today") setDateRange({ from: "2026-12-14", to: "2026-12-14" });
+                else if (v === "7d") setDateRange({ from: "2026-12-14", to: "2026-12-20" });
+                else if (v === "month") setDateRange({ from: "2026-12-01", to: "2026-12-31" });
+              }}
+              className="md:w-auto md:min-w-[148px]"
+            />
+            <DateRangeInput
+              variant="filter"
+              label={label}
+              from={dateRange.from}
+              to={dateRange.to}
+              onChange={(next) => {
+                setDateRange(next);
+                setDatePreset(next.from || next.to ? "custom" : "");
+              }}
+            />
+          </FilterBar>
+          <DataTable
+            caption={en ? "Products" : "Sản phẩm"}
+            mode="client"
+            mobile="cards"
+            columns={columns}
+            rows={filtered}
+            rowKey={(r) => r._key}
+            pageSizes={[10]}
+            defaultState={{ pageSize: 10 }}
+            filtered={Boolean(encoded)}
+          />
+        </div>
+      </ShowcaseFrame>
+    );
+  }
+
+  if (kind === "filter-advanced") {
+    const advFields: FilterFieldSpec[] = [
+      { name: "name", label: en ? "Product" : "Sản phẩm", kind: "text" },
+      { name: "price", label: en ? "Price" : "Giá", kind: "money", currency: "VND" },
+      { name: "stock", label: en ? "Stock" : "Tồn kho", kind: "number" },
+      {
+        name: "status",
+        label: en ? "Status" : "Trạng thái",
+        kind: "select",
+        options: [
+          { value: "new", label: en ? "Pending" : "Chờ xử lý" },
+          { value: "ship", label: en ? "Shipping" : "Đang giao" },
+          { value: "paid", label: en ? "Paid" : "Đã thanh toán" },
+        ],
+      },
+      { name: "visible", label: en ? "Visible" : "Hiện", kind: "boolean" },
+    ];
+    const advMap = new Map(advFields.map((f) => [f.name, f]));
+    const evalRule = (row: Row, rule: FilterRule): boolean => {
+      const raw = row[rule.field];
+      const empty = raw === null || raw === undefined || String(raw) === "";
+      if (rule.op === "is_empty") return empty;
+      if (rule.op === "is_not_empty") return !empty;
+      if (empty) return false;
+      const spec = advMap.get(rule.field);
+      if (spec?.kind === "money" || spec?.kind === "number") {
+        const n = Number(raw);
+        const v1 = Number(rule.value);
+        if (rule.op === "eq") return n === v1;
+        if (rule.op === "neq") return n !== v1;
+        if (rule.op === "gte") return n >= v1;
+        if (rule.op === "lte") return n <= v1;
+        if (rule.op === "gt") return n > v1;
+        if (rule.op === "lt") return n < v1;
+        if (rule.op === "between") return n >= v1 && n <= Number(rule.value_to);
+      }
+      if (spec?.kind === "boolean") {
+        return Boolean(raw) === Boolean(rule.value);
+      }
+      const s = String(raw);
+      const target = String(rule.value ?? "");
+      if (rule.op === "contains") return foldVietnamese(s).includes(foldVietnamese(target));
+      if (rule.op === "neq") return s !== target;
+      return s === target;
+    };
+
+    const rules = advQuery?.rules ?? [];
+    const filtered = ENRICHED_ROWS.filter((row) => {
+      if (!advQuery || rules.length === 0) return true;
+      return advQuery.match === "any" ? rules.some((r) => evalRule(row, r)) : rules.every((r) => evalRule(row, r));
+    });
+    const active: FilterBarActiveItem[] = rules.map((r, idx) => ({
+      key: `rule_${idx}`,
+      label: formatFilterRuleChip(r, advMap.get(r.field), lang, text, advQuery?.match === "any" && idx > 0),
+      onRemove: () => {
+        const next = rules.filter((_, i) => i !== idx);
+        setAdvQuery(advQuery ? toFilterQuery(advQuery.match, next) : undefined);
+      },
+    }));
+
+    return (
+      <ShowcaseFrame
+        valuePreview={{ rules: advQuery }}
+        onReset={() =>
+          setAdvQuery({
+            match: "all",
+            rules: [
+              { field: "price", op: "gte", value: 45000 },
+              { field: "status", op: "neq", value: "new" },
+            ],
+          })
+        }
+      >
+        <TextProvider locale={lang}>
+          <div className="space-y-3">
+            <FilterBar
+              label={en ? "Sentence advanced filters" : "Câu điều kiện nâng cao"}
+              collapseSelects
+              collapsedCount={rules.length}
+              active={{ items: active, onClear: () => setAdvQuery(undefined) }}
+            >
+              <SentenceFilterBuilder
+                key={serializeFilterQuery(advQuery) ?? "empty"}
+                resourceLabel={en ? "Products" : "Sản phẩm"}
+                locale={lang}
+                fields={advFields}
+                committed={advQuery}
+                onApply={setAdvQuery}
+              />
+            </FilterBar>
+            <DataTable
+              caption={en ? "Products" : "Sản phẩm"}
+              mode="client"
+              mobile="cards"
+              columns={columns}
+              rows={filtered}
+              rowKey={(r) => r._key}
+              pageSizes={[10]}
+              defaultState={{ pageSize: 10 }}
+              filtered={rules.length > 0}
+            />
+          </div>
+        </TextProvider>
       </ShowcaseFrame>
     );
   }

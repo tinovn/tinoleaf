@@ -319,6 +319,28 @@
       "summary": { "vi": "Lọc cột boolean theo Tất cả, nhãn Đúng tuỳ chọn hoặc nhãn Sai.", "en": "Three-state boolean filter switching between All, custom True, and False." }
     },
     {
+      "id": "filter-date-range",
+      "slug": "tables/date-range-filter",
+      "group": "filters",
+      "schemaType": "date_range",
+      "rustName": "DateRangeFilter",
+      "goName": "NewDateRangeFilter",
+      "phpName": "DateRangeFilter",
+      "title": { "vi": "Bộ lọc khoảng ngày", "en": "Date range filter" },
+      "summary": { "vi": "Lọc khoảng ngày từ–đến (mở một đầu hoặc đóng cả hai), mốc chọn nhanh và biên nửa đêm theo múi giờ panel.", "en": "Inclusive from..to date range filter with open bounds, quick presets, and panel-timezone midnight boundaries." }
+    },
+    {
+      "id": "filter-advanced",
+      "slug": "tables/advanced-filters",
+      "group": "filters",
+      "schemaType": "advanced_filters",
+      "rustName": "Table::advanced_filters",
+      "goName": "(*Table).AdvancedFilters",
+      "phpName": "Table::advancedFilters",
+      "title": { "vi": "Câu điều kiện nâng cao", "en": "Sentence advanced filters" },
+      "summary": { "vi": "Ghép tối đa 10 điều kiện và/hoặc dạng câu tiếng Việt tự nhiên trong nút Bộ lọc, gom ngoặc kín an toàn.", "en": "Composes up to 10 flat all/any natural-language conditions inside the Filters popover with parenthesized SQL scope safety." }
+    },
+    {
       "id": "entry-text",
       "slug": "infolists/text-entry",
       "group": "entries",
