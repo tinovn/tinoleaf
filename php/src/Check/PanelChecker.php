@@ -1,0 +1,666 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tinoleaf\Check;
+
+use Closure;
+use DateTimeZone;
+use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
+use LogicException;
+use Tinoleaf\Exceptions\PanelConfigurationException;
+use Tinoleaf\Panel;
+use Tinoleaf\Schema\Icon;
+use Tinoleaf\Support\UrlRule;
+use Tinoleaf\Widgets\TableWidget;
+
+/**
+ * Static (no-database) boot-time validator for a `Panel`, its menu clusters, resources, policies,
+ * and dashboard widgets.
+ */
+final class PanelChecker
+{
+    public static function check(Panel $panel): void
+    {
+        $id = $panel->getId();
+
+        if (! $panel->hasAccess()) {
+            throw PanelConfigurationException::forPanel(
+                $id,
+                'no access(..). Add ->access([AdminPanelPolicy::class, \'viewPanel\']): it decides who may use the panel.',
+            );
+        }
+
+        self::checkCallback($id, 'access', $panel->getAccessCallback());
+        if ($panel->getLoginGuardCallback() !== null) {
+            self::checkCallback($id, 'loginGuard', $panel->getLoginGuardCallback());
+        }
+        if ($panel->getUserRolesCallback() !== null) {
+            self::checkCallback($id, 'userRoles', $panel->getUserRolesCallback());
+        }
+
+        if (! self::isValidSlug($id)) {
+            throw PanelConfigurationException::forPanel(
+                $id,
+                'the id must use lowercase letters, digits and `-`, such as `admin`.',
+            );
+        }
+
+        $path = $panel->getPath();
+        if (! self::isValidPath($path)) {
+            throw PanelConfigurationException::forPanel(
+                $id,
+                "path `{$path}` must look like `/admin` (lowercase letters, digits, `-`, `_`).",
+            );
+        }
+
+        if ($path === '/vendor' || str_starts_with($path, '/vendor/')) {
+            throw PanelConfigurationException::forPanel(
+                $id,
+                "path `{$path}` is under `/vendor`, where the app serves Tinoleaf's assets; pick another path.",
+            );
+        }
+
+        $brandColor = $panel->getBrandColor();
+        if ($brandColor !== '' && ! self::isValidColor($brandColor)) {
+            throw PanelConfigurationException::forPanel(
+                $id,
+                "brand colour `{$brandColor}` must be `#` and six hex digits, such as `#1a40a0`.",
+            );
+        }
+
+        $chromeColor = $panel->getChromeColor();
+        if ($chromeColor !== '' && ! self::isValidColor($chromeColor)) {
+            throw PanelConfigurationException::forPanel(
+                $id,
+                "chrome colour `{$chromeColor}` must be `#` and six hex digits, such as `#0f2a6e`.",
+            );
+        }
+
+        self::checkHeroAndChrome($panel);
+        self::checkOptionsAndProfile($panel);
+
+        $slugs = [];
+        /** @var array<class-string<Model>, bool> $models */
+        $models = [];
+        /**
+         * @var list<array{
+         *     0: class-string<\Tinoleaf\Resource>,
+         *     1: array{
+         *         slug: string,
+         *         modelClass: class-string<Model>,
+         *         table: string,
+         *         keyName: string,
+         *         softDeletes: bool,
+         *         hiddenColumns: list<string>
+         *     }
+         * }> $inspectedResources
+         */
+        $inspectedResources = [];
+
+        foreach ($panel->getResources() as $resourceClass) {
+            $meta = ResourceInspector::inspect($id, $resourceClass);
+            $slug = $meta['slug'];
+            $modelClass = $meta['modelClass'];
+
+            if (isset($slugs[$slug])) {
+                throw PanelConfigurationException::forPanel(
+                    $id,
+                    "two resources use the slug `{$slug}`.",
+                );
+            }
+            $slugs[$slug] = true;
+
+            if ($slug === 'profile' && $panel->getProfile() !== null) {
+                throw PanelConfigurationException::forPanel(
+                    $id,
+                    'the slug `profile` is the profile page\'s; give the resource another slug.',
+                );
+            }
+
+            if (isset($models[$modelClass])) {
+                throw PanelConfigurationException::forPanel(
+                    $id,
+                    "two resources use the model `{$modelClass}`; a model has one resource in a panel.",
+                );
+            }
+            $models[$modelClass] = true;
+            $inspectedResources[] = [$resourceClass, $meta];
+        }
+
+        [$clusters, $resourceClusterMap] = self::validateClusters($panel, $slugs);
+        $panel->setCompiledClusters($clusters, $resourceClusterMap);
+
+        foreach ($inspectedResources as [$resourceClass, $meta]) {
+            ResourceInspector::inspectBuilders($panel, $resourceClass, $meta, $models);
+        }
+
+        self::checkWidgets($panel, $models);
+    }
+
+    public static function compileClustersFor(Panel $panel): void
+    {
+        $slugs = [];
+        foreach ($panel->getResources() as $resourceClass) {
+            if (class_exists($resourceClass)) {
+                $slugs[$resourceClass::slug()] = true;
+            }
+        }
+
+        [$clusters, $resourceClusterMap] = self::validateClusters($panel, $slugs);
+        $panel->setCompiledClusters($clusters, $resourceClusterMap);
+    }
+
+    public static function isValidSlug(string $slug): bool
+    {
+        if ($slug === '' || strlen($slug) > 64 || $slug[0] === '-') {
+            return false;
+        }
+
+        return preg_match('/^[a-z0-9-]+$/', $slug) === 1;
+    }
+
+    public static function isValidPath(string $path): bool
+    {
+        if (strlen($path) < 2 || $path[0] !== '/') {
+            return false;
+        }
+
+        return preg_match('#^/[a-z0-9_-]+(?:/[a-z0-9_-]+)*$#', $path) === 1;
+    }
+
+    public static function isValidAssetPrefix(string $prefix): bool
+    {
+        if (
+            ! str_starts_with($prefix, '/')
+            || str_ends_with($prefix, '/')
+            || str_contains($prefix, '//')
+            || str_contains($prefix, '\\')
+            || ! mb_check_encoding($prefix, 'UTF-8')
+        ) {
+            return false;
+        }
+
+        if (str_contains($prefix, '?') || str_contains($prefix, '#') || str_contains($prefix, '"')) {
+            return false;
+        }
+
+        return preg_match('/[\p{Z}\p{Cc}]/u', $prefix) !== 1;
+    }
+
+    public static function isValidColor(string $color): bool
+    {
+        return preg_match('/^#[0-9a-fA-F]{6}$/', $color) === 1;
+    }
+
+    public static function isPlainIdentifier(string $name): bool
+    {
+        return $name !== '' && preg_match('/^[A-Za-z0-9_]+$/', $name) === 1;
+    }
+
+    /** @param  Closure|array<mixed>|null  $callback */
+    public static function checkCallback(string $panelId, string $name, Closure|array|null $callback): void
+    {
+        if ($callback === null || $callback instanceof Closure) {
+            return;
+        }
+
+        if (count($callback) !== 2 || ! isset($callback[0], $callback[1]) || ! is_string($callback[1])) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "`{$name}` callback array must have the form `[ClassName::class, 'method']`.",
+            );
+        }
+
+        $target = $callback[0];
+        $method = $callback[1];
+        if (! is_object($target) && (! is_string($target) || ! class_exists($target))) {
+            $label = is_string($target) ? $target : get_debug_type($target);
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "`{$name}` callback class `{$label}` does not exist.",
+            );
+        }
+
+        if (! method_exists($target, $method)) {
+            $label = is_object($target) ? $target::class : $target;
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "`{$name}` callback method `{$label}::{$method}` does not exist.",
+            );
+        }
+    }
+
+    /**
+     * @param  array<class-string<Model>, bool>  $registeredModels
+     */
+    private static function checkWidgets(Panel $panel, array $registeredModels): void
+    {
+        $panelId = $panel->getId();
+        $panelResources = $panel->getResources();
+        $ids = [];
+
+        foreach ($panel->getWidgets() as $widget) {
+            $wid = $widget->getId();
+            if (! self::isValidSlug($wid)) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "widget id `{$wid}` must use lowercase letters, digits and `-`.",
+                );
+            }
+            if (isset($ids[$wid])) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "two widgets use the id `{$wid}`.",
+                );
+            }
+            $ids[$wid] = true;
+
+            if ($widget->hasCanView()) {
+                self::checkCallback($panelId, "widget `{$wid}` canView", $widget->getCanView());
+            }
+
+            try {
+                $widget->validate();
+            } catch (InvalidArgumentException|LogicException $e) {
+                throw PanelConfigurationException::forPanel($panelId, $e->getMessage());
+            }
+
+            if ($widget instanceof TableWidget) {
+                $resClass = $widget->getResourceClass();
+                if (! in_array($resClass, $panelResources, true)) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "widget `{$wid}`: the panel has no resource `{$resClass}`. Add it with ->resource(..).",
+                    );
+                }
+
+                /** @var class-string<\Tinoleaf\Resource> $resClass */
+                /** @var class-string<Model> $widgetModelClass */
+                $widgetModelClass = $resClass::modelClass();
+                ResourceInspector::checkColumns(
+                    panelId: $panelId,
+                    where: "widget `{$wid}`",
+                    columns: $widget->getColumns(),
+                    ownerModelClass: $widgetModelClass,
+                    registeredModels: $registeredModels,
+                );
+            }
+        }
+    }
+
+    private static function checkHeroAndChrome(Panel $panel): void
+    {
+        $id = $panel->getId();
+
+        if ($panel->hasLoginScene() && $panel->isLoginHeroSet()) {
+            throw PanelConfigurationException::forPanel(
+                $id,
+                'cannot combine LoginHero(..) with LoginScene(); choose one of them.',
+            );
+        }
+
+        if ($panel->isLoginHeroSet()) {
+            $hero = $panel->getLoginHero();
+            if ($hero === null) {
+                throw PanelConfigurationException::forPanel(
+                    $id,
+                    'LoginHero(..) requires non-null LoginHero::make(imageUrl).',
+                );
+            }
+
+            if (! UrlRule::isSafeRelative($hero->getImageUrl())) {
+                throw PanelConfigurationException::forPanel(
+                    $id,
+                    "LoginHero image_url `{$hero->getImageUrl()}` must start with `/` (not `//`), contain no `\\`, whitespace or control characters, and be at most 2048 characters.",
+                );
+            }
+
+            if ($hero->hasLabel() && (trim($hero->getLabel()) === '' || mb_strlen($hero->getLabel(), 'UTF-8') > 40)) {
+                throw PanelConfigurationException::forPanel(
+                    $id,
+                    'LoginHero label must be 1 to 40 characters.',
+                );
+            }
+
+            if ($hero->hasTitle() && (trim($hero->getTitle()) === '' || mb_strlen($hero->getTitle(), 'UTF-8') > 120)) {
+                throw PanelConfigurationException::forPanel(
+                    $id,
+                    'LoginHero title must be 1 to 120 characters.',
+                );
+            }
+
+            if ($hero->hasText() && (trim($hero->getText()) === '' || mb_strlen($hero->getText(), 'UTF-8') > 240)) {
+                throw PanelConfigurationException::forPanel(
+                    $id,
+                    'LoginHero text must be 1 to 240 characters.',
+                );
+            }
+        }
+
+        $assetPrefix = $panel->getAssetPrefix();
+        if ($assetPrefix !== '' && ! self::isValidAssetPrefix($assetPrefix)) {
+            throw PanelConfigurationException::forPanel(
+                $id,
+                "asset prefix `{$assetPrefix}` must start with `/`, not end with `/`, and contain no `?`, `#`, `\"`, `\\`, `//` or whitespace.",
+            );
+        }
+
+        if ($panel->isContextPickerSet()) {
+            $picker = $panel->getContextPicker();
+            if ($picker === null) {
+                throw PanelConfigurationException::forPanel(
+                    $id,
+                    'ContextPicker(..) requires non-null ContextPicker::make(label, endpoint).',
+                );
+            }
+
+            if (trim($picker->getLabel()) === '' || mb_strlen($picker->getLabel(), 'UTF-8') > 40) {
+                throw PanelConfigurationException::forPanel(
+                    $id,
+                    'ContextPicker label must be 1 to 40 characters.',
+                );
+            }
+
+            if (! UrlRule::isSafeRelative($picker->getEndpoint())) {
+                throw PanelConfigurationException::forPanel(
+                    $id,
+                    "ContextPicker endpoint `{$picker->getEndpoint()}` must start with `/` (not `//`), contain no `\\`, whitespace or control characters, and be at most 2048 characters.",
+                );
+            }
+        }
+    }
+
+    private static function checkOptionsAndProfile(Panel $panel): void
+    {
+        $id = $panel->getId();
+
+        if ($panel->isGlobalSearchPlaceholderSet() && trim($panel->getGlobalSearchPlaceholder()) === '') {
+            throw PanelConfigurationException::forPanel(
+                $id,
+                'GlobalSearchPlaceholder cannot be empty. Pass a non-empty string or omit ->globalSearchPlaceholder(..) to use the default placeholder.',
+            );
+        }
+
+        $pollSeconds = $panel->getNotificationsPollSeconds();
+        if ($pollSeconds !== null) {
+            if (! $panel->hasDatabaseNotifications()) {
+                throw PanelConfigurationException::forPanel(
+                    $id,
+                    'NotificationsPollSeconds without DatabaseNotifications(); add `->databaseNotifications()`.',
+                );
+            }
+
+            if ($pollSeconds < 30 || $pollSeconds > 300) {
+                throw PanelConfigurationException::forPanel(
+                    $id,
+                    "NotificationsPollSeconds({$pollSeconds}) must be 30 to 300.",
+                );
+            }
+        }
+
+        if (
+            $panel->isEnvironmentLabelSet()
+            && (trim($panel->getEnvironmentLabel()) === '' || mb_strlen($panel->getEnvironmentLabel(), 'UTF-8') > 40)
+        ) {
+            throw PanelConfigurationException::forPanel(
+                $id,
+                'EnvironmentLabel must be 1 to 40 characters.',
+            );
+        }
+
+        $profile = $panel->getProfile();
+        if ($profile !== null) {
+            $minLen = self::extractProfileMinLength($profile);
+            if ($minLen !== null && ($minLen < 8 || $minLen > 128)) {
+                throw PanelConfigurationException::forPanel(
+                    $id,
+                    "PasswordMinLength({$minLen}) must be 8 to 128.",
+                );
+            }
+
+            [$issuerSet, $issuer] = self::extractProfileTwoFactorIssuer($profile);
+            if ($issuerSet && (trim($issuer) === '' || mb_strlen($issuer, 'UTF-8') > 60 || str_contains($issuer, ':'))) {
+                throw PanelConfigurationException::forPanel(
+                    $id,
+                    'TwoFactor(issuer) needs 1 to 60 characters without `:`.',
+                );
+            }
+        }
+
+        $demoLogins = $panel->getDemoLogins();
+        if (count($demoLogins) > 5) {
+            $count = count($demoLogins);
+            throw PanelConfigurationException::forPanel($id, "{$count} demo logins; at most 5.");
+        }
+
+        foreach ($demoLogins as $login) {
+            if (trim($login->label) === '' || mb_strlen($login->label, 'UTF-8') > 60) {
+                throw PanelConfigurationException::forPanel(
+                    $id,
+                    'each demo login needs a label of 1 to 60 characters.',
+                );
+            }
+
+            if (trim($login->email) === '' || $login->password === '') {
+                throw PanelConfigurationException::forPanel(
+                    $id,
+                    "demo login `{$login->label}` needs an email and a password.",
+                );
+            }
+        }
+
+        $timezone = $panel->getTimezone();
+        if (! in_array($timezone, DateTimeZone::listIdentifiers(DateTimeZone::ALL), true)) {
+            throw PanelConfigurationException::forPanel(
+                $id,
+                "time zone `{$timezone}` is not an IANA name such as Asia/Ho_Chi_Minh.",
+            );
+        }
+    }
+
+    /**
+     * @param  array<string, bool>  $resourceSlugs
+     * @return array{
+     *     0: list<array{slug: string, label: string, icon: ?Icon, sections: list<array{label: ?string, resourceSlugs: list<string>}>}>,
+     *     1: array<string, int>
+     * }
+     */
+    private static function validateClusters(Panel $panel, array $resourceSlugs): array
+    {
+        $id = $panel->getId();
+        $clusters = [];
+        $resourceClusterMap = [];
+        $clusterSlugs = [];
+
+        /** @var array{slug: string, label: string, icon: ?Icon, sections: list<array{label: ?string, resourceSlugs: list<string>}>}|null $active */
+        $active = null;
+        $activeCount = 0;
+
+        foreach ($panel->getNavigationEntries() as $entry) {
+            switch ($entry['kind']) {
+                case 'group':
+                    self::closeActiveCluster($id, $active, $activeCount, $clusters, $resourceClusterMap);
+                    $active = null;
+                    $activeCount = 0;
+                    break;
+
+                case 'cluster':
+                    self::closeActiveCluster($id, $active, $activeCount, $clusters, $resourceClusterMap);
+                    $active = null;
+                    $activeCount = 0;
+                    $slug = $entry['slug'] ?? '';
+                    $label = $entry['label'] ?? '';
+                    $icon = $entry['icon'] ?? null;
+
+                    if (str_starts_with($slug, '_')) {
+                        throw PanelConfigurationException::forPanel(
+                            $id,
+                            "cluster slug `{$slug}` is reserved (slugs starting with `_` are internal endpoints); give the cluster another slug.",
+                        );
+                    }
+                    if (in_array($slug, ['profile', 'login', 'logout'], true)) {
+                        throw PanelConfigurationException::forPanel(
+                            $id,
+                            "cluster slug `{$slug}` is a reserved panel page; give the cluster another slug.",
+                        );
+                    }
+                    if (! self::isValidSlug($slug)) {
+                        throw PanelConfigurationException::forPanel(
+                            $id,
+                            "cluster slug `{$slug}` must use lowercase letters, digits and `-` (1 to 64 characters, not starting with `-`).",
+                        );
+                    }
+                    if (isset($resourceSlugs[$slug])) {
+                        throw PanelConfigurationException::forPanel(
+                            $id,
+                            "cluster slug `{$slug}` collides with resource `{$slug}`; give the cluster or resource a unique slug.",
+                        );
+                    }
+                    if (isset($clusterSlugs[$slug])) {
+                        throw PanelConfigurationException::forPanel(
+                            $id,
+                            "two clusters use the slug `{$slug}`; give each cluster a unique slug.",
+                        );
+                    }
+                    if (trim($label) === '') {
+                        throw PanelConfigurationException::forPanel(
+                            $id,
+                            "cluster `{$slug}` label cannot be empty. Pass a non-empty label to ->cluster(\"{$slug}\", label, icon).",
+                        );
+                    }
+
+                    $clusterSlugs[$slug] = true;
+                    $active = [
+                        'slug' => $slug,
+                        'label' => $label,
+                        'icon' => $icon,
+                        'sections' => [],
+                    ];
+                    break;
+
+                case 'cluster_section':
+                    $sectionLabel = $entry['label'] ?? '';
+                    if ($active === null) {
+                        throw PanelConfigurationException::forPanel(
+                            $id,
+                            "ClusterSection(\"{$sectionLabel}\") called outside a cluster. Call ->cluster(slug, label, icon) before ->clusterSection(..).",
+                        );
+                    }
+                    if (trim($sectionLabel) === '') {
+                        throw PanelConfigurationException::forPanel(
+                            $id,
+                            "cluster `{$active['slug']}` section label cannot be empty. Pass a non-empty label to ->clusterSection(label).",
+                        );
+                    }
+                    $active['sections'][] = [
+                        'label' => $sectionLabel,
+                        'resourceSlugs' => [],
+                    ];
+                    break;
+
+                case 'resource':
+                    if ($active === null || ! isset($entry['resource'])) {
+                        break;
+                    }
+                    if ($active['sections'] === []) {
+                        $active['sections'][] = [
+                            'label' => null,
+                            'resourceSlugs' => [],
+                        ];
+                    }
+                    $lastIdx = count($active['sections']) - 1;
+                    $active['sections'][$lastIdx]['resourceSlugs'][] = $entry['resource']::slug();
+                    $activeCount++;
+                    break;
+            }
+        }
+
+        self::closeActiveCluster($id, $active, $activeCount, $clusters, $resourceClusterMap);
+
+        return [$clusters, $resourceClusterMap];
+    }
+
+    /**
+     * @param  array{slug: string, label: string, icon: ?Icon, sections: list<array{label: ?string, resourceSlugs: list<string>}>}|null  $active
+     * @param  list<array{slug: string, label: string, icon: ?Icon, sections: list<array{label: ?string, resourceSlugs: list<string>}>}>  $clusters
+     * @param  array<string, int>  $resourceClusterMap
+     */
+    private static function closeActiveCluster(
+        string $panelId,
+        ?array $active,
+        int $activeCount,
+        array &$clusters,
+        array &$resourceClusterMap,
+    ): void {
+        if ($active === null) {
+            return;
+        }
+
+        if ($activeCount === 0) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "cluster `{$active['slug']}` has no resource. Add at least one ->resource(..) after ->cluster(\"{$active['slug']}\", ..).",
+            );
+        }
+
+        $idx = count($clusters);
+        $clusters[] = $active;
+        foreach ($active['sections'] as $sec) {
+            foreach ($sec['resourceSlugs'] as $slug) {
+                $resourceClusterMap[$slug] = $idx;
+            }
+        }
+    }
+
+    private static function extractProfileMinLength(object $profile): ?int
+    {
+        foreach (['getPasswordMinLength', 'passwordMinLength'] as $getter) {
+            if (method_exists($profile, $getter)) {
+                $val = $profile->{$getter}();
+                if (is_int($val)) {
+                    return $val;
+                }
+            }
+        }
+
+        if (property_exists($profile, 'passwordMinLength') && is_int($profile->passwordMinLength)) {
+            return $profile->passwordMinLength;
+        }
+
+        return null;
+    }
+
+    /** @return array{0: bool, 1: string} */
+    private static function extractProfileTwoFactorIssuer(object $profile): array
+    {
+        $hasFlag = null;
+        foreach (['hasTwoFactor', 'isTwoFactorSet'] as $flagMethod) {
+            if (method_exists($profile, $flagMethod)) {
+                $hasFlag = (bool) $profile->{$flagMethod}();
+                break;
+            }
+        }
+
+        foreach (['getTwoFactorIssuer', 'twoFactorIssuer'] as $getter) {
+            if (method_exists($profile, $getter)) {
+                $val = $profile->{$getter}();
+                if (is_string($val)) {
+                    return [true, $val];
+                }
+
+                return [$hasFlag ?? false, ''];
+            }
+        }
+
+        if (property_exists($profile, 'twoFactorIssuer')) {
+            $val = $profile->twoFactorIssuer;
+            if (is_string($val)) {
+                return [$hasFlag ?? true, $val];
+            }
+        }
+
+        return [false, ''];
+    }
+}
