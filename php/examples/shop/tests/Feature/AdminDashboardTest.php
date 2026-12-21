@@ -52,19 +52,16 @@ final class AdminDashboardTest extends TestCase
     {
         $this->travelTo($this->vn(12, 15, 10, 0));
 
-        // 00:30 on 1 December in Vietnam is still November in UTC: it counts for December.
+        // Default dashboard period is 30d: [Nov 16, Dec 16), previous 30d: [Oct 17, Nov 16).
+        // 00:30 on 1 December in Vietnam is still November in UTC: it counts for the current window.
         $this->createOrderAt('1001', 200_000, Order::STATUS_NEW, $this->vn(12, 1, 0, 30));
         $this->createOrderAt('1002', 500_000, Order::STATUS_PAID, $this->vn(12, 3, 10, 0));
         $this->createOrderAt('1003', 300_000, Order::STATUS_CANCEL, $this->vn(12, 5, 9, 0));
-        // Last month counts up to 15 November 10:00 only, the same point of the month as today.
+        // Previous 30d window [Oct 17, Nov 16).
         $this->createOrderAt('1004', 350_000, Order::STATUS_PAID, $this->vn(11, 10, 15, 0));
         $this->createOrderAt('1005', 100_000, Order::STATUS_REFUND, $this->vn(11, 1, 0, 10));
-        $this->createOrderAt('1006', 900_000, Order::STATUS_PAID, $this->vn(11, 20, 9, 0));
-
-        $this->createCustomerAt('moi@example.vn', $this->vn(12, 2, 8, 0));
-        $this->createCustomerAt('cu1@example.vn', $this->vn(11, 10, 8, 0));
-        $this->createCustomerAt('cu2@example.vn', $this->vn(11, 12, 8, 0));
-        $this->createCustomerAt('cu3@example.vn', $this->vn(11, 25, 8, 0));
+        // Older than previous 30d: must be ignored.
+        $this->createOrderAt('1006', 900_000, Order::STATUS_PAID, $this->vn(10, 10, 9, 0));
 
         $cakes = $this->createCategory('Bánh kem', 'banh-kem');
         foreach (['BK-1' => 3, 'BK-2' => 0, 'BK-3' => 10] as $sku => $stock) {
@@ -80,26 +77,37 @@ final class AdminDashboardTest extends TestCase
             $stats[$stat['label']] = $stat;
         }
 
-        $this->assertEquals(700_000, $stats['Doanh thu tháng']['value']);
-        $this->assertSame('+100,0%', $stats['Doanh thu tháng']['badge']['label']);
-        $this->assertSame('success', $stats['Doanh thu tháng']['badge']['color']);
-        $this->assertSame('so với cùng kỳ tháng trước', $stats['Doanh thu tháng']['description']);
+        $this->assertEquals(700_000, $stats['Doanh thu']['value']);
+        $this->assertSame('+100,0%', $stats['Doanh thu']['badge']['label']);
+        $this->assertSame('success', $stats['Doanh thu']['badge']['color']);
+        $this->assertSame('350.000 đ', $stats['Doanh thu']['previous_value']);
 
         $this->assertEquals(3, $stats['Đơn hàng']['value']);
         $this->assertSame('+50,0%', $stats['Đơn hàng']['badge']['label']);
         $this->assertSame('1 chờ xử lý', $stats['Đơn hàng']['description']);
+        $this->assertSame('2', $stats['Đơn hàng']['previous_value']);
 
-        $this->assertEquals(1, $stats['Khách mới']['value']);
-        $this->assertSame('-50,0%', $stats['Khách mới']['badge']['label']);
-        $this->assertSame('danger', $stats['Khách mới']['badge']['color']);
+        $this->assertEquals(350_000, $stats['Giá trị đơn trung bình']['value']);
+        $this->assertSame('0,0%', $stats['Giá trị đơn trung bình']['badge']['label']);
+        $this->assertSame('neutral', $stats['Giá trị đơn trung bình']['badge']['color']);
+        $this->assertSame('350.000 đ', $stats['Giá trị đơn trung bình']['previous_value']);
 
         $this->assertEquals(2, $stats['Sắp hết hàng']['value']);
         $this->assertSame('Cần nhập', $stats['Sắp hết hàng']['badge']['label']);
         $this->assertSame('1 hết hẳn', $stats['Sắp hết hàng']['description']);
+
+        $seven = $this->actingAs($boss)->getJson('/admin/_widgets/so-lieu?period=7d&compare=0')->assertOk();
+        $this->assertSchema('StatsData', $seven);
+        $this->assertEquals(0, $seven->json('stats.0.value'));
+        $this->assertArrayNotHasKey('previous_value', (array) $seven->json('stats.0'));
+        $this->assertArrayNotHasKey('badge', (array) $seven->json('stats.0'));
+
+        $this->actingAs($boss)->getJson('/admin/_widgets/so-lieu?period=999d')->assertStatus(422);
     }
 
     public function test_the_latest_orders_come_first(): void
     {
+        $this->travelTo($this->vn(12, 15, 10, 0));
         foreach (['1001', '1002', '1003', '1004', '1005', '1006'] as $idx => $code) {
             $this->createOrderAt($code, 100_000, Order::STATUS_PAID, $this->vn(12, $idx + 1, 9, 0));
         }

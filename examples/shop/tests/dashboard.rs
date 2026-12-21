@@ -52,18 +52,16 @@ async fn customer(email: &str, created_at: Timestamp) {
 #[laravel::test]
 async fn the_numbers_compare_this_month_with_the_last(app: Application) {
     app.travel_to(vn(12, 15, 10, 0));
-    // 00:30 on 1 December in Vietnam is still November in UTC: it counts for December.
+    // Default dashboard period is 30d: [Nov 16, Dec 16), previous 30d: [Oct 17, Nov 16).
+    // 00:30 on 1 December in Vietnam is still November in UTC: it counts for the current window.
     order("1001", 200_000, OrderStatus::New, vn(12, 1, 0, 30)).await;
     order("1002", 500_000, OrderStatus::Paid, vn(12, 3, 10, 0)).await;
     order("1003", 300_000, OrderStatus::Cancel, vn(12, 5, 9, 0)).await;
-    // Last month counts up to 15 November 10:00 only, the same point of the month as today.
+    // Previous 30d window [Oct 17, Nov 16).
     order("1004", 350_000, OrderStatus::Paid, vn(11, 10, 15, 0)).await;
     order("1005", 100_000, OrderStatus::Refund, vn(11, 1, 0, 10)).await;
-    order("1006", 900_000, OrderStatus::Paid, vn(11, 20, 9, 0)).await;
-    customer("moi@example.vn", vn(12, 2, 8, 0)).await;
-    customer("cu1@example.vn", vn(11, 10, 8, 0)).await;
-    customer("cu2@example.vn", vn(11, 12, 8, 0)).await;
-    customer("cu3@example.vn", vn(11, 25, 8, 0)).await;
+    // Older than previous 30d: must be ignored.
+    order("1006", 900_000, OrderStatus::Paid, vn(10, 10, 9, 0)).await;
     let cakes = category("Bánh kem", "banh-kem").await;
     for (sku, stock) in [("BK-1", 3), ("BK-2", 0), ("BK-3", 10)] {
         create!(Product {
@@ -77,10 +75,11 @@ async fn the_numbers_compare_this_month_with_the_last(app: Application) {
         .unwrap();
     }
 
+    let boss = admin().await;
     let response = app
         .get("/admin/_widgets/so-lieu")
         .header("accept", "application/json")
-        .acting_as(&admin().await)
+        .acting_as(&boss)
         .await;
     response.assert_status(200);
     assert_schema("StatsData", &response);
@@ -88,30 +87,54 @@ async fn the_numbers_compare_this_month_with_the_last(app: Application) {
     let stat = |label: &str| -> Value { stats.iter().find(|stat| stat["label"] == label).unwrap().clone() };
 
     // Cancelled and refunded orders bring no revenue: 200 000 + 500 000 against 350 000.
-    let revenue = stat("Doanh thu tháng");
+    let revenue = stat("Doanh thu");
     assert_eq!(revenue["value"], 700_000);
     assert_eq!(revenue["badge"]["label"], "+100,0%");
     assert_eq!(revenue["badge"]["color"], "success");
-    assert_eq!(revenue["description"], "so với cùng kỳ tháng trước");
+    assert_eq!(revenue["previous_value"], "350.000 đ");
 
     let orders = stat("Đơn hàng");
     assert_eq!(orders["value"], 3);
     assert_eq!(orders["badge"]["label"], "+50,0%");
     assert_eq!(orders["description"], "1 chờ xử lý");
+    assert_eq!(orders["previous_value"], "2");
 
-    let customers = stat("Khách mới");
-    assert_eq!(customers["value"], 1);
-    assert_eq!(customers["badge"]["label"], "-50,0%");
-    assert_eq!(customers["badge"]["color"], "danger");
+    let avg = stat("Giá trị đơn trung bình");
+    assert_eq!(avg["value"], 350_000);
+    assert_eq!(avg["badge"]["label"], "0,0%");
+    assert_eq!(avg["badge"]["color"], "neutral");
+    assert_eq!(avg["previous_value"], "350.000 đ");
 
     let low = stat("Sắp hết hàng");
     assert_eq!(low["value"], 2);
     assert_eq!(low["description"], "1 hết hẳn");
     assert_eq!(low["badge"]["label"], "Cần nhập");
+
+    // Switching compare=0 omits previous_value and trend badge; period=7d narrows to [Dec 9, Dec 16).
+    let seven = app
+        .get("/admin/_widgets/so-lieu?period=7d&compare=0")
+        .header("accept", "application/json")
+        .acting_as(&boss)
+        .await;
+    seven.assert_status(200);
+    assert_schema("StatsData", &seven);
+    let seven_rev = seven.json()["stats"][0].clone();
+    assert_eq!(seven_rev["value"], 0);
+    assert!(seven_rev.get("previous_value").is_none());
+    assert!(seven_rev.get("badge").is_none());
+
+    // Invalid period returns 422.
+    let bad = app
+        .get("/admin/_widgets/so-lieu?period=999d")
+        .header("accept", "application/json")
+        .acting_as(&boss)
+        .await;
+    bad.assert_status(422);
 }
 
 #[laravel::test]
 async fn the_latest_orders_come_first(app: Application) {
+    app.travel_to(vn(12, 15, 10, 0));
     for (code, day) in [
         ("1001", 1),
         ("1002", 2),

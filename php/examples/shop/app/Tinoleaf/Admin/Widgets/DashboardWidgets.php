@@ -46,52 +46,73 @@ final class DashboardWidgets
                 && CustomerResource::canViewAny($user)
                 && ProductResource::canViewAny($user))
             ->stat(
-                Stat::money('Doanh thu tháng', static function (WidgetContext $ctx): StatValue {
-                    [$thisMonth, $lastMonth] = self::months($ctx->timezone);
+                Stat::money('Doanh thu', static function (WidgetContext $ctx): StatValue {
+                    [$current, $previous] = self::activeWindows($ctx);
                     $sum = static fn (array $period): int => (int) OrderResource::query($ctx->user)
                         ->where('placed_at', '>=', $period[0])
                         ->where('placed_at', '<', $period[1])
                         ->whereIn('status', [Order::STATUS_NEW, Order::STATUS_SHIP, Order::STATUS_PAID])
                         ->sum('total');
 
-                    $now = $sum($thisMonth);
-                    $before = $sum($lastMonth);
+                    $now = $sum($current);
+                    $val = StatValue::of($now);
+                    if ($previous !== null) {
+                        $before = $sum($previous);
+                        $val = $val->comparePrevious($now, $before);
+                    }
 
-                    return self::withTrend(StatValue::of($now), (float) $now, (float) $before)
-                        ->description('so với cùng kỳ tháng trước');
+                    return $val;
                 })->icon(Icon::Coins)->color(Color::Success),
             )
             ->stat(
                 Stat::number('Đơn hàng', static function (WidgetContext $ctx): StatValue {
-                    [$thisMonth, $lastMonth] = self::months($ctx->timezone);
+                    [$current, $previous] = self::activeWindows($ctx);
                     $count = static fn (array $period): int => OrderResource::query($ctx->user)
                         ->where('placed_at', '>=', $period[0])
                         ->where('placed_at', '<', $period[1])
                         ->count();
 
-                    $now = $count($thisMonth);
-                    $before = $count($lastMonth);
+                    $now = $count($current);
                     $waiting = OrderResource::query($ctx->user)
+                        ->where('placed_at', '>=', $current[0])
+                        ->where('placed_at', '<', $current[1])
                         ->where('status', Order::STATUS_NEW)
                         ->count();
 
-                    return self::withTrend(StatValue::of($now), (float) $now, (float) $before)
-                        ->description(sprintf('%d chờ xử lý', $waiting));
+                    $val = StatValue::of($now)->description(sprintf('%d chờ xử lý', $waiting));
+                    if ($previous !== null) {
+                        $before = $count($previous);
+                        $val = $val->comparePrevious($now, $before);
+                    }
+
+                    return $val;
                 })->icon(Icon::Clipboard)->color(Color::Info),
             )
             ->stat(
-                Stat::number('Khách mới', static function (WidgetContext $ctx): StatValue {
-                    [$thisMonth, $lastMonth] = self::months($ctx->timezone);
-                    $count = static fn (array $period): int => CustomerResource::query($ctx->user)
-                        ->where('created_at', '>=', $period[0])
-                        ->where('created_at', '<', $period[1])
-                        ->count();
+                Stat::money('Giá trị đơn trung bình', static function (WidgetContext $ctx): StatValue {
+                    [$current, $previous] = self::activeWindows($ctx);
+                    $average = static function (array $period) use ($ctx): int {
+                        $base = OrderResource::query($ctx->user)
+                            ->where('placed_at', '>=', $period[0])
+                            ->where('placed_at', '<', $period[1])
+                            ->whereIn('status', [Order::STATUS_NEW, Order::STATUS_SHIP, Order::STATUS_PAID]);
+                        $count = (clone $base)->count();
+                        if ($count === 0) {
+                            return 0;
+                        }
 
-                    $now = $count($thisMonth);
-                    $before = $count($lastMonth);
+                        return intdiv((int) $base->sum('total'), $count);
+                    };
 
-                    return self::withTrend(StatValue::of($now), (float) $now, (float) $before);
-                })->icon(Icon::Users)->color(Color::Neutral),
+                    $now = $average($current);
+                    $val = StatValue::of($now);
+                    if ($previous !== null) {
+                        $before = $average($previous);
+                        $val = $val->comparePrevious($now, $before);
+                    }
+
+                    return $val;
+                })->icon(Icon::Card)->color(Color::Neutral),
             )
             ->stat(
                 Stat::number('Sắp hết hàng', static function (WidgetContext $ctx): StatValue {
@@ -118,7 +139,18 @@ final class DashboardWidgets
             DateColumn::make('placed_at')->label('Lúc đặt'),
         ])
             ->title('Đơn mới nhất')
-            ->span(WidgetSpan::Full);
+            ->span(WidgetSpan::Full)
+            ->queryWithContext(static function (Builder $query, WidgetContext $ctx): Builder {
+                if ($ctx->period !== null) {
+                    $appTz = (string) config('app.timezone', 'UTC');
+
+                    return $query
+                        ->where('placed_at', '>=', $ctx->period->start->setTimezone($appTz))
+                        ->where('placed_at', '<', $ctx->period->end->setTimezone($appTz));
+                }
+
+                return $query;
+            });
     }
 
     // docs:start pending-orders-widget
@@ -160,18 +192,39 @@ final class DashboardWidgets
             ->defaultRange('14d')
             ->canView([OrderPolicy::class, 'viewAny'])
             ->load(static function (WidgetContext $ctx): ChartData {
-                $days = match ($ctx->range) {
-                    '7d' => 7,
-                    '30d' => 30,
-                    default => 14,
-                };
-
                 $appTz = (string) config('app.timezone', 'UTC');
-                $now = CarbonImmutable::now($ctx->timezone);
-                $todayStart = $now->startOfDay();
-                $start = $todayStart->subDays($days - 1);
-                $end = $todayStart->addDay();
-                $prevStart = $start->subDays($days);
+                $prevStart = null;
+                $prevEnd = null;
+
+                if ($ctx->range !== '') {
+                    $days = match ($ctx->range) {
+                        '7d' => 7,
+                        '30d' => 30,
+                        default => 14,
+                    };
+                    $now = CarbonImmutable::now($ctx->timezone);
+                    $todayStart = $now->startOfDay();
+                    $start = $todayStart->subDays($days - 1);
+                    $end = $todayStart->addDay();
+                    $prevStart = $start->subDays($days);
+                    $prevEnd = $start;
+                } elseif ($ctx->period !== null) {
+                    $start = $ctx->period->start->setTimezone($ctx->timezone);
+                    $end = $ctx->period->end->setTimezone($ctx->timezone);
+                    $days = $ctx->period->days;
+                    if ($ctx->period->previousStart !== null && $ctx->period->previousEnd !== null) {
+                        $prevStart = $ctx->period->previousStart;
+                        $prevEnd = $ctx->period->previousEnd;
+                    }
+                } else {
+                    $days = 14;
+                    $now = CarbonImmutable::now($ctx->timezone);
+                    $todayStart = $now->startOfDay();
+                    $start = $todayStart->subDays($days - 1);
+                    $end = $todayStart->addDay();
+                    $prevStart = $start->subDays($days);
+                    $prevEnd = $start;
+                }
 
                 $labels = [];
                 $indexByDate = [];
@@ -201,19 +254,21 @@ final class DashboardWidgets
                     }
                 }
 
-                $previous = (int) OrderResource::query($ctx->user)
-                    ->where('status', Order::STATUS_PAID)
-                    ->where('placed_at', '>=', $prevStart->setTimezone($appTz))
-                    ->where('placed_at', '<', $start->setTimezone($appTz))
-                    ->sum('total');
-
                 $data = ChartData::make($labels)
                     ->summary(self::formatVnd($total))
                     ->series(ChartSeries::make('Doanh thu', $totals)->color(Color::Success));
 
-                $delta = self::formatDelta($total, $previous);
-                if ($delta !== null) {
-                    $data = $data->delta($delta[0])->deltaTone($delta[1]);
+                if ($prevStart !== null && $prevEnd !== null) {
+                    $previous = (int) OrderResource::query($ctx->user)
+                        ->where('status', Order::STATUS_PAID)
+                        ->where('placed_at', '>=', $prevStart->setTimezone($appTz))
+                        ->where('placed_at', '<', $prevEnd->setTimezone($appTz))
+                        ->sum('total');
+
+                    $delta = self::formatDelta($total, $previous);
+                    if ($delta !== null) {
+                        $data = $data->delta($delta[0])->deltaTone($delta[1]);
+                    }
                 }
 
                 return $data;
@@ -254,6 +309,32 @@ final class DashboardWidgets
     }
 
     /**
+     * @return array{0: array{0: CarbonImmutable, 1: CarbonImmutable}, 1: ?array{0: CarbonImmutable, 1: CarbonImmutable}}
+     */
+    private static function activeWindows(WidgetContext $ctx): array
+    {
+        $appTz = (string) config('app.timezone', 'UTC');
+        if ($ctx->period !== null) {
+            $current = [
+                $ctx->period->start->setTimezone($appTz),
+                $ctx->period->end->setTimezone($appTz),
+            ];
+            $previous = ($ctx->period->previousStart !== null && $ctx->period->previousEnd !== null)
+                ? [
+                    $ctx->period->previousStart->setTimezone($appTz),
+                    $ctx->period->previousEnd->setTimezone($appTz),
+                ]
+                : null;
+
+            return [$current, $previous];
+        }
+
+        [$thisMonth, $lastMonth] = self::months($ctx->timezone);
+
+        return [$thisMonth, $lastMonth];
+    }
+
+    /**
      * Returns this month [start, next month) and the same days of last month [start of last month, a month ago)
      * in the database timezone, computed in the panel's timezone.
      *
@@ -274,14 +355,5 @@ final class DashboardWidgets
             [$start->setTimezone($appTz), $nextMonth->setTimezone($appTz)],
             [$previous->setTimezone($appTz), $aMonthAgo->setTimezone($appTz)],
         ];
-    }
-
-    private static function withTrend(StatValue $value, float $now, float $before): StatValue
-    {
-        if ($before > 0.0) {
-            return $value->trend((($now - $before) / $before) * 100.0);
-        }
-
-        return $value;
     }
 }
