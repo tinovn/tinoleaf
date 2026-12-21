@@ -6,6 +6,7 @@ import { BadgeCell } from "./badge-cell";
 import { cellValue, isEmpty, type CellContext } from "./cell-props";
 import { DateCell } from "./date-cell";
 import { ImageColumn } from "./image-column";
+import { InlineEditPopover, asInlineEditableColumn } from "./inline-edit-popover";
 import { MoneyCell } from "./money-cell";
 import { NumberCell } from "./number-cell";
 import { TextCell } from "./text-cell";
@@ -17,6 +18,10 @@ const HIDE_BELOW = { md: "md", lg: "desk" } as const;
 
 function cellOf(column: Column, row: Row, ctx: CellContext) {
   const value = cellValue(row, column.name);
+  const editableColumn = asInlineEditableColumn(column, row, ctx);
+  if (editableColumn) {
+    return <InlineEditPopover column={editableColumn} value={value} row={row} ctx={ctx} />;
+  }
   switch (column.type) {
     case "text":
       return <TextCell column={column} value={value} row={row} ctx={ctx} />;

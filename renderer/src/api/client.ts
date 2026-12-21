@@ -9,6 +9,7 @@
 import type {
   ActionRequest,
   ActionResult,
+  CellUpdateRequest,
   ChartWidgetData,
   CsvImportFailed,
   CsvImportResult,
@@ -318,6 +319,9 @@ export function createApiClient(options: ApiClientOptions) {
 
     update: (resource: string, key: string, input: RecordInput) =>
       request<Saved>("PATCH", `_records/${segment(resource)}/${segment(key)}`, { body: input }),
+
+    updateCell: (resource: string, key: string, body: CellUpdateRequest) =>
+      request<Saved>("PATCH", `_records/${segment(resource)}/${segment(key)}/_cell`, { body }),
 
     remove: (resource: string, key: string) =>
       request<void>("DELETE", `_records/${segment(resource)}/${segment(key)}`),

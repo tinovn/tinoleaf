@@ -65,7 +65,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   const resource = page.page.resource ?? { slug: "", label: page.page.title, singular_label: page.page.title };
   const can = page.page.can;
 
-  const ctx = useMemo(() => ({ locale, timezone, text: t }), [locale, timezone, t]);
+  const ctx = useMemo(() => ({ locale, timezone, text: t, resourceSlug: resource.slug }), [locale, timezone, t, resource.slug]);
   const { columns: rawColumns, unknown } = useMemo(() => tableColumns(table.columns, ctx), [table.columns, ctx]);
   const columns = useMemo(() => {
     if (!table.soft_deletes || rawColumns.length === 0) return rawColumns;

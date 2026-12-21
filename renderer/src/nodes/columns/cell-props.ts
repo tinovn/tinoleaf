@@ -8,6 +8,8 @@ export interface CellContext {
   /** Boot.panel.timezone, for date-time columns. */
   timezone: string;
   text: Text;
+  /** Resource slug on the resource's main list page (enables InlineEditPopover; omitted on widgets, relations, and PageTable). */
+  resourceSlug?: string;
 }
 
 export interface CellProps<C extends Column> {

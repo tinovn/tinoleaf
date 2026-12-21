@@ -381,6 +381,13 @@ export const vi = {
   customPageSave: "Lưu thay đổi",
   customPageReadOnly: "Bạn chỉ có quyền xem mục này.",
   customPageEmptyBlocks: "Trang này chưa có nội dung hiển thị.",
+  // Sửa trực tiếp trong ô (1.15)
+  inlineEditTriggerLabel: (label: string) => `Sửa ${label}`,
+  inlineEditSave: "Lưu",
+  inlineEditCancel: "Huỷ",
+  inlineEditSaved: (label: string) => `Đã cập nhật ${label}`,
+  inlineEditForbidden: "Tài khoản của bạn không được cập nhật trường này.",
+  inlineEditFailed: "Chưa cập nhật được. Thử lại sau ít phút.",
 };
 
 export type Text = typeof vi;

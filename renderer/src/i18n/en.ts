@@ -370,4 +370,11 @@ export const en: Text = {
   customPageSave: "Save changes",
   customPageReadOnly: "You have view-only access to this section.",
   customPageEmptyBlocks: "This page has no visible sections.",
+  // Inline cell editing (1.15)
+  inlineEditTriggerLabel: (label) => `Edit ${label}`,
+  inlineEditSave: "Save",
+  inlineEditCancel: "Cancel",
+  inlineEditSaved: (label) => `Updated ${label}`,
+  inlineEditForbidden: "Your account is not allowed to update this field.",
+  inlineEditFailed: "Could not update. Try again in a few minutes.",
 };
