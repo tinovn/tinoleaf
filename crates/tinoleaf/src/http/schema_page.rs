@@ -9,7 +9,7 @@ use laravel::http::{Json, Request};
 
 use super::support::{forbidden, not_found};
 use crate::i18n::Text;
-use crate::panel::{ClusterSpec, Panel, PanelNavEntry, Panels};
+use crate::panel::{ClusterSpec, NavMember, Panel, PanelNavEntry, Panels};
 use crate::schema::{
     BulkAction, Can, ClusterNav, ClusterSection, GlobalSearchConfig, Icon, NavGroup, NavItem, NotificationsConfig,
     Page, PageKind, PageMeta, RowAction,
@@ -42,6 +42,8 @@ pub(crate) async fn show<U: Authenticatable>(
     let segments: Vec<&str> = query.page.split('/').collect();
     // Only an edit page sets them; the view page answers on its own below.
     let mut relations = Vec::new();
+    let mut page_description = None;
+    let mut page_blocks = Vec::new();
     let (meta, table, form, actions, cluster_slug) = match segments.as_slice() {
         [""] => (
             PageMeta {
@@ -126,6 +128,28 @@ pub(crate) async fn show<U: Authenticatable>(
                     None,
                     Vec::new(),
                     Some(cluster.slug.as_str()),
+                )
+            } else if let Some(custom_page) = panel.find_custom_page(slug) {
+                if !custom_page.allows(&user) {
+                    return Err(forbidden());
+                }
+                page_description = custom_page.description.clone();
+                page_blocks = custom_page.visible_blocks(&user);
+                let actions = custom_page.visible_header_actions(&user);
+                let cluster_slug = panel.cluster_for_custom_page(slug).map(|cluster| cluster.slug.as_str());
+                (
+                    PageMeta {
+                        kind: PageKind::Custom,
+                        title: custom_page.title.clone(),
+                        resource: None,
+                        record_key: None,
+                        can: NOTHING,
+                        trashed: false,
+                    },
+                    None,
+                    None,
+                    actions,
+                    cluster_slug,
                 )
             } else {
                 return Err(not_found());
@@ -252,8 +276,8 @@ pub(crate) async fn show<U: Authenticatable>(
             _ => None,
         },
         cluster,
-        description: None,
-        blocks: Vec::new(),
+        description: page_description,
+        blocks: page_blocks,
     }))
 }
 
@@ -288,32 +312,57 @@ struct ResolvedCluster {
     badge: Option<u64>,
 }
 
-/// Builds a cluster's visible secondary navigation and sums the badges of its visible resources in one pass.
-async fn resolve_cluster<U: Authenticatable>(cluster: &ClusterSpec<U>, user: &U) -> Option<ResolvedCluster> {
-    let mut sections = Vec::new();
-    let mut badge_sum: Option<u64> = None;
-    for section in &cluster.sections {
-        let mut items = Vec::new();
-        for resource in section
-            .resources
-            .iter()
-            .filter(|resource| !resource.hidden_in_navigation() && resource.can_view_any(user))
-        {
+async fn resolve_nav_member<U: Authenticatable>(member: &NavMember<U>, user: &U) -> Option<NavItem> {
+    match member {
+        NavMember::Resource(resource) => {
+            if resource.hidden_in_navigation() || !resource.can_view_any(user) {
+                return None;
+            }
             let meta = resource.meta();
             // A failing count must not break every page: report it and leave the badge out.
             let badge = resource.navigation_badge(user).await.unwrap_or_else(|error| {
                 laravel::report(error.context(format!("Tinoleaf navigation badge `{}`", meta.slug)));
                 None
             });
-            if let Some(count) = badge {
-                badge_sum = Some(badge_sum.unwrap_or(0).saturating_add(count));
-            }
-            items.push(NavItem {
+            Some(NavItem {
                 label: meta.label,
                 page: meta.slug,
                 icon: Some(resource.icon()),
                 badge,
+            })
+        }
+        NavMember::CustomPage(page) => {
+            if page.hidden_in_navigation || !page.allows(user) {
+                return None;
+            }
+            let badge = page.badge(user).await.unwrap_or_else(|error| {
+                laravel::report(error.context(format!("Tinoleaf custom page badge `{}`", page.slug)));
+                None
             });
+            Some(NavItem {
+                label: page.title.clone(),
+                page: page.slug.clone(),
+                icon: Some(page.icon),
+                badge,
+            })
+        }
+    }
+}
+
+/// Builds a cluster's visible secondary navigation and sums the badges of its visible members in one pass.
+async fn resolve_cluster<U: Authenticatable>(cluster: &ClusterSpec<U>, user: &U) -> Option<ResolvedCluster> {
+    let mut sections = Vec::new();
+    let mut badge_sum: Option<u64> = None;
+    for section in &cluster.sections {
+        let mut items = Vec::new();
+        for member in &section.members {
+            let Some(item) = resolve_nav_member(member, user).await else {
+                continue;
+            };
+            if let Some(count) = item.badge {
+                badge_sum = Some(badge_sum.unwrap_or(0).saturating_add(count));
+            }
+            items.push(item);
         }
         if !items.is_empty() {
             sections.push(ClusterSection {
@@ -337,7 +386,7 @@ async fn resolve_cluster<U: Authenticatable>(cluster: &ClusterSpec<U>, user: &U)
 }
 
 /// The dashboard, then each group or menu cluster with the items the user may list; empty entries are left out.
-/// Badges are read on every call, once per visible resource.
+/// Badges are read on every call, once per visible resource or custom page.
 async fn build_navigation<U: Authenticatable>(panel: &Panel<U>, user: &U) -> NavigationBuild {
     let dashboard = NavItem {
         label: Text::Dashboard.get(panel.locale).to_owned(),
@@ -354,23 +403,10 @@ async fn build_navigation<U: Authenticatable>(panel: &Panel<U>, user: &U) -> Nav
         match entry {
             PanelNavEntry::Group(group) => {
                 let mut items = Vec::new();
-                for resource in group
-                    .resources
-                    .iter()
-                    .filter(|resource| !resource.hidden_in_navigation() && resource.can_view_any(user))
-                {
-                    let meta = resource.meta();
-                    // A failing count must not break every page: report it and leave the badge out.
-                    let badge = resource.navigation_badge(user).await.unwrap_or_else(|error| {
-                        laravel::report(error.context(format!("Tinoleaf navigation badge `{}`", meta.slug)));
-                        None
-                    });
-                    items.push(NavItem {
-                        label: meta.label,
-                        page: meta.slug,
-                        icon: Some(resource.icon()),
-                        badge,
-                    });
+                for member in &group.members {
+                    if let Some(item) = resolve_nav_member(member, user).await {
+                        items.push(item);
+                    }
                 }
                 if group.label.is_none() && groups.len() == 1 {
                     groups[0].items.extend(items);

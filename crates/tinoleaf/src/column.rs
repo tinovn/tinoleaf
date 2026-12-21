@@ -219,6 +219,12 @@ impl<M: Model> TextColumn<M> {
         self
     }
 
+    /// Alias of [`TextColumn::relationship`] matching Go `BelongsTo` and PHP `belongsTo`.
+    #[must_use]
+    pub fn belongs_to<R: Model, V>(self, title: Column<R, V>) -> Self {
+        self.relationship(title)
+    }
+
     /// Turns each cell with a valid relative URL into a plain `<a href>` link (bypassing the SPA router).
     /// URLs must start with `/` (not `//`), contain no `\`, whitespace, or control characters, and be at
     /// most 2048 characters; invalid URLs are dropped and logged once per column. CSV exports keep plain text.

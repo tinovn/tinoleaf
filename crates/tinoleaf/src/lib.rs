@@ -9,6 +9,7 @@ mod action;
 mod column;
 mod commands;
 mod csv;
+mod custom_page;
 mod entry;
 mod field;
 mod filter;
@@ -46,6 +47,7 @@ pub use column::{
     BadgeColumn, DateColumn, ImageColumn, MoneyColumn, NumberColumn, TableColumn, TextColumn, ToggleColumn,
 };
 pub use csv::{CsvExport, CsvImport};
+pub use custom_page::{CustomPage, PageForm, PageFormContext, PageTable};
 pub use entry::{
     BadgeEntry, BooleanEntry, DateEntry, ImageEntry, InfolistEntry, JsonEntry, MoneyEntry, NumberEntry, TextEntry,
 };
@@ -81,12 +83,12 @@ pub mod prelude {
     pub use crate::{
         Action, ActionContext, ActionField, ActionOutcome, BadgeColumn, BadgeEntry, BooleanEntry, BulkCustomAction,
         BulkDeleteAction, BulkForceDeleteAction, BulkRestoreAction, ChartData, ChartSeries, ChartWidget, CheckboxList,
-        ContextPicker, CsvExport, CsvImport, DateColumn, DateEntry, DatePicker, DateTimePicker, DeleteAction,
-        EditAction, Fieldset, FileUpload, ForceDeleteAction, Form, HeaderAction, ImageColumn, ImageEntry, Infolist,
-        InfolistSection, JsonEntry, JsonInput, MoneyColumn, MoneyEntry, MoneyInput, MultiSelect, NoInput, NumberColumn,
-        NumberEntry, NumberInput, OptionsContext, Panel, Profile, Radio, RelationManager, Repeater, Resource,
-        ResourceAction, RestoreAction, Section, Select, SelectFilter, Stat, StatValue, StatsWidget, Tab, Table,
-        TableWidget, Tabs, TagsInput, TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn,
-        TypedInput, ViewAction, When, WidgetContext,
+        ContextPicker, CsvExport, CsvImport, CustomPage, DateColumn, DateEntry, DatePicker, DateTimePicker,
+        DeleteAction, EditAction, Fieldset, FileUpload, ForceDeleteAction, Form, HeaderAction, ImageColumn, ImageEntry,
+        Infolist, InfolistSection, JsonEntry, JsonInput, MoneyColumn, MoneyEntry, MoneyInput, MultiSelect, NoInput,
+        NumberColumn, NumberEntry, NumberInput, OptionsContext, PageForm, PageFormContext, PageTable, Panel, Profile,
+        Radio, RelationManager, Repeater, Resource, ResourceAction, RestoreAction, Section, Select, SelectFilter, Stat,
+        StatValue, StatsWidget, Tab, Table, TableWidget, Tabs, TagsInput, TernaryFilter, TextColumn, TextEntry,
+        TextInput, Textarea, Toggle, ToggleColumn, TypedInput, Untyped, ViewAction, When, WidgetContext,
     };
 }

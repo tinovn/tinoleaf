@@ -28,12 +28,17 @@ pub(crate) async fn show<U: Authenticatable>(
     request: Request,
 ) -> laravel::Result<Response> {
     let user = current_user(&auth).await?;
-    let widget = panel
-        .widgets
-        .iter()
-        .find(|widget| widget.0.id() == id)
-        .ok_or_else(not_found)?;
-    if !widget.0.visible(&user) {
+    let (widget, page_allowed) = if let Some(widget) = panel.widgets.iter().find(|widget| widget.0.id() == id) {
+        (widget, true)
+    } else if let Some((page, widget)) = panel
+        .custom_pages()
+        .find_map(|page| page.find_widget(&id).map(|widget| (page, widget)))
+    {
+        (widget, page.allows(&user))
+    } else {
+        return Err(not_found());
+    };
+    if !page_allowed || !widget.0.visible(&user) {
         return Err(forbidden());
     }
     let query: WidgetQuery = request.query().await?;

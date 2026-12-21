@@ -1,7 +1,5 @@
 use std::marker::PhantomData;
 
-use laravel::model::Model;
-
 use crate::field::{FieldSpec, FormField};
 use crate::schema::{self, Icon};
 
@@ -18,12 +16,23 @@ use crate::schema::{self, Icon};
 ///
 /// Only data: building a form reads no database. The server validates with the resource's input types;
 /// the form only draws the fields.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct Form<M> {
     columns: Option<u8>,
     sections: Vec<SectionSpec>,
     tabs: Vec<TabSpec>,
     model: PhantomData<fn() -> M>,
+}
+
+impl<M> Clone for Form<M> {
+    fn clone(&self) -> Self {
+        Self {
+            columns: self.columns,
+            sections: self.sections.clone(),
+            tabs: self.tabs.clone(),
+            model: PhantomData,
+        }
+    }
 }
 
 impl<M> Default for Form<M> {
@@ -37,7 +46,7 @@ impl<M> Default for Form<M> {
     }
 }
 
-impl<M: Model> Form<M> {
+impl<M> Form<M> {
     pub fn new() -> Self {
         Self::default()
     }
@@ -114,7 +123,7 @@ impl<M> Default for Tabs<M> {
     }
 }
 
-impl<M: Model> Tabs<M> {
+impl<M> Tabs<M> {
     pub fn new() -> Self {
         Self::default()
     }
@@ -150,7 +159,7 @@ struct TabSpec {
     sections: Vec<SectionSpec>,
 }
 
-impl<M: Model> Tab<M> {
+impl<M> Tab<M> {
     pub fn make(id: impl Into<String>, label: impl Into<String>) -> Self {
         Self {
             spec: TabSpec {
@@ -205,7 +214,7 @@ struct SectionSpec {
     items: Vec<SectionItemSpec>,
 }
 
-impl<M: Model> Section<M> {
+impl<M> Section<M> {
     pub fn make(title: impl Into<String>) -> Self {
         Self {
             spec: SectionSpec {
@@ -272,7 +281,7 @@ struct FieldsetSpec {
     fields: Vec<FieldSpec>,
 }
 
-impl<M: Model> Fieldset<M> {
+impl<M> Fieldset<M> {
     pub fn make(title: impl Into<String>) -> Self {
         Self {
             spec: FieldsetSpec {
