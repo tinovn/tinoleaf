@@ -12,7 +12,8 @@ use crate::action::{
 };
 use crate::column::{ColumnSpec, TableColumn};
 use crate::csv::{CsvExport, CsvImport, ErasedCsvExport, ErasedCsvImport};
-use crate::filter::{FilterSpec, TableFilter};
+use crate::filter::advanced::{AdvancedFilterSpec, resolve_advanced_filters};
+use crate::filter::{FilterField, FilterSpec, TableFilter};
 use crate::resource::BoxFuture;
 use crate::schema::{self, BulkAction, EmptyState, EmptyStateAction, RowAction, Sort, SortDirection};
 use crate::value::OrderValue;
@@ -49,6 +50,8 @@ pub struct Table<M> {
     csv_import: Option<ErasedCsvImport>,
     reorder: Option<ReorderSpec>,
     before_reorder: Option<ErasedBeforeReorder>,
+    auto_advanced_filters: bool,
+    explicit_advanced_filters: Vec<AdvancedFilterSpec>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -71,6 +74,8 @@ impl<M> Default for Table<M> {
             csv_import: None,
             reorder: None,
             before_reorder: None,
+            auto_advanced_filters: false,
+            explicit_advanced_filters: Vec::new(),
             model: PhantomData,
         }
     }
@@ -90,6 +95,35 @@ impl<M: Model> Table<M> {
     #[must_use]
     pub fn filter(mut self, filter: impl Into<TableFilter<M>>) -> Self {
         self.filters.push(filter.into().spec);
+        self
+    }
+
+    /// Enables the sentence-based advanced filter builder (`?rules=`), automatically exposing
+    /// non-sensitive table columns and filters as filterable fields. Additional or overridden
+    /// fields can be declared with [`Self::advanced_filter_field`] or [`Self::advanced_filter_fields`].
+    #[must_use]
+    pub fn advanced_filters(mut self) -> Self {
+        self.auto_advanced_filters = true;
+        self
+    }
+
+    /// Adds (or overrides an auto-derived) field in the table's sentence-based advanced filter
+    /// builder (`?rules=`).
+    #[must_use]
+    pub fn advanced_filter_field(mut self, field: FilterField<M>) -> Self {
+        self.explicit_advanced_filters.push(field.spec);
+        self
+    }
+
+    /// Adds multiple fields to the table's sentence-based advanced filter builder (`?rules=`).
+    /// When called without [`Self::advanced_filters`], only these explicit fields are exposed.
+    #[must_use]
+    pub fn advanced_filter_fields<I>(mut self, fields: I) -> Self
+    where
+        I: IntoIterator<Item = FilterField<M>>,
+    {
+        self.explicit_advanced_filters
+            .extend(fields.into_iter().map(|f| f.spec));
         self
     }
 
@@ -244,6 +278,17 @@ impl<M: Model> Table<M> {
         {
             sort.column = rel_col.schema.name.clone();
         }
+        let explicit_advanced_names: Vec<String> = self
+            .explicit_advanced_filters
+            .iter()
+            .map(|f| f.schema.name.clone())
+            .collect();
+        let advanced_filters = resolve_advanced_filters(
+            self.auto_advanced_filters,
+            &self.columns,
+            &self.filters,
+            &self.explicit_advanced_filters,
+        );
         let schema = schema::Table {
             columns: self.columns.iter().map(|c| c.schema.clone()).collect(),
             filters: self.filters.iter().map(|f| f.schema.clone()).collect(),
@@ -257,12 +302,14 @@ impl<M: Model> Table<M> {
             csv_export: None,
             csv_import: None,
             reorderable,
-            advanced_filters: Vec::new(),
+            advanced_filters: advanced_filters.iter().map(|f| f.schema.clone()).collect(),
         };
         TableSpec {
             schema,
             columns: self.columns,
             filters: self.filters,
+            advanced_filters,
+            explicit_advanced_names,
             custom_row_actions: self.custom_row_actions,
             custom_bulk_actions: self.custom_bulk_actions,
             header_actions: self.header_actions,
@@ -377,6 +424,8 @@ pub(crate) struct TableSpec {
     pub(crate) schema: schema::Table,
     pub(crate) columns: Vec<ColumnSpec>,
     pub(crate) filters: Vec<FilterSpec>,
+    pub(crate) advanced_filters: Vec<AdvancedFilterSpec>,
+    pub(crate) explicit_advanced_names: Vec<String>,
     pub(crate) custom_row_actions: Vec<ErasedTableAction>,
     pub(crate) custom_bulk_actions: Vec<ErasedTableAction>,
     pub(crate) header_actions: Vec<ErasedTableAction>,
@@ -427,8 +476,8 @@ impl TableSpec {
             .and_then(|action| action.as_header::<U>().cloned())
     }
 
-    /// Strips `sortable`, `searchable`, and `default_sort` on `belongs_to` columns whose target
-    /// resource denies `can_view_any(user)`.
+    /// Strips `sortable`, `searchable`, `default_sort`, and `advanced_filters` entries on
+    /// `belongs_to` relations whose target resource denies `can_view_any(user)`.
     pub(crate) fn gate_schema_for_user<U: Send + Sync + 'static>(
         &self,
         panel: &crate::panel::Panel<U>,
@@ -449,6 +498,18 @@ impl TableSpec {
                     table.default_sort = None;
                 }
             }
+        }
+        if !self.advanced_filters.is_empty() {
+            table.advanced_filters = self
+                .advanced_filters
+                .iter()
+                .filter(|spec| {
+                    spec.relation
+                        .as_ref()
+                        .is_none_or(|relation| relation.target_can_view_any(panel, user))
+                })
+                .map(|spec| spec.schema.clone())
+                .collect();
         }
     }
 }

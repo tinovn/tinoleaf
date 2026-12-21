@@ -3344,11 +3344,7 @@ fn v1_15_date_range_filter_and_filter_query_round_trip_and_reject_invalid_shapes
             json!({"type": "date_range", "name": "placed_at", "label": "Ngày đặt", "presets": false}),
             "presets=false instead of const true",
         ),
-        (
-            "FilterQuery",
-            json!({"match": "all", "rules": []}),
-            "empty rules list",
-        ),
+        ("FilterQuery", json!({"match": "all", "rules": []}), "empty rules list"),
         (
             "FilterQuery",
             json!({"match": "xor", "rules": [{"field": "total", "op": "gt", "value": 0}]}),
