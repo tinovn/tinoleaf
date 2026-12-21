@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Models\Customer;
 use App\Models\Order;
 use App\Tinoleaf\Admin\Widgets\DashboardWidgets;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonTimeZone;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 use Tinoleaf\Widgets\WidgetContext;
 
@@ -32,20 +30,6 @@ final class AdminDashboardTest extends TestCase
             'status' => $status,
             'placed_at' => $placedAt->setTimezone('UTC'),
         ]);
-    }
-
-    private function createCustomerAt(string $email, CarbonImmutable $createdAt): void
-    {
-        $customer = Customer::query()->create([
-            'name' => $email,
-            'email' => $email,
-            'tier' => 'regular',
-        ]);
-
-        $utc = $createdAt->setTimezone('UTC')->format('Y-m-d H:i:s');
-        DB::table('customers')
-            ->where('id', $customer->id)
-            ->update(['created_at' => $utc, 'updated_at' => $utc]);
     }
 
     public function test_the_numbers_compare_this_month_with_the_last(): void

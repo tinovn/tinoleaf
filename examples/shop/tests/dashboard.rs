@@ -6,7 +6,7 @@ mod support;
 use std::sync::Arc;
 
 use app::admin::dashboard;
-use app::models::{Customer, Order, OrderStatus, Product};
+use app::models::{Order, OrderStatus, Product};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
@@ -32,18 +32,6 @@ async fn order(code: &str, total: i64, status: OrderStatus, placed_at: Timestamp
         total,
         status,
         placed_at,
-    })
-    .await
-    .unwrap();
-}
-
-async fn customer(email: &str, created_at: Timestamp) {
-    create!(Customer {
-        name: email,
-        email,
-        tier: "regular",
-        created_at,
-        updated_at: created_at,
     })
     .await
     .unwrap();

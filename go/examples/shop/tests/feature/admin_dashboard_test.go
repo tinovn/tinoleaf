@@ -7,7 +7,6 @@ import (
 
 	json "encoding/json/v2"
 
-	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
@@ -37,17 +36,6 @@ func vn(month time.Month, day, hour, minute int) time.Time {
 func order(t *testing.T, c *laraveltest.Client, code string, total int64, status models.OrderStatus, placedAt time.Time) {
 	t.Helper()
 	if err := model.Create(c.Context(), &models.Order{Code: code, ItemsCount: 1, Total: total, Status: status, PlacedAt: placedAt}); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func customer(t *testing.T, c *laraveltest.Client, email string, createdAt time.Time) {
-	t.Helper()
-	m := models.Customer{Name: email, Email: email, Tier: "regular"}
-	if err := model.Create(c.Context(), &m); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.Table("customers").Where("id", "=", m.ID).Update(c.Context(), db.Values{"created_at": createdAt, "updated_at": createdAt}); err != nil {
 		t.Fatal(err)
 	}
 }
