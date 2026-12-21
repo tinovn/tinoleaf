@@ -36,7 +36,7 @@ test("customizes orders columns and density, persists across localStorage clear 
   // First column `Đơn` is pinned and its switch is disabled.
   const codeSwitch = dialog.getByRole("switch", { name: "Hiển thị cột Đơn" });
   await expect(codeSwitch).toBeDisabled();
-  await expect(dialog.getByText("Cố định")).toBeVisible();
+  await expect(dialog.getByText("Cố định", { exact: true })).toBeVisible();
 
   await expectNoViolations(page, "tuỳ chỉnh bảng 1440 sáng");
 
@@ -52,7 +52,7 @@ test("customizes orders columns and density, persists across localStorage clear 
   expect(putRes.status()).toBe(200);
 
   // Close drawer and verify `Ghi chú` column is visible in the table.
-  await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
+  await dialog.getByRole("button", { name: "Đóng", exact: true }).last().click();
   await expect(dialog).toBeHidden();
   await expect(table.getByRole("columnheader", { name: /Ghi chú/ })).toBeVisible();
 
@@ -100,7 +100,7 @@ test("customizes orders columns and density, persists across localStorage clear 
   expect((await resetDel).status()).toBe(204);
   await expect(reopened.getByRole("tab", { name: "Thoáng" })).toHaveAttribute("aria-selected", "true");
   await expect(reloadedTable.getByRole("columnheader", { name: /Ghi chú/ })).toHaveCount(0);
-  await reopened.getByRole("button", { name: "Đóng", exact: true }).click();
+  await reopened.getByRole("button", { name: "Đóng", exact: true }).last().click();
 
   // 390 px mobile dark mode check: zero horizontal overflow on page and with drawer open.
   await clickAccountTheme(page, "Chuyển sang giao diện tối");
