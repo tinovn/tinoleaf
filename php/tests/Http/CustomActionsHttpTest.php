@@ -14,6 +14,7 @@ use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
+use stdClass;
 use Tinoleaf\Actions\Action;
 use Tinoleaf\Actions\ActionContext;
 use Tinoleaf\Actions\ActionOutcome;
@@ -147,7 +148,7 @@ final class CustomActionsHttpTest extends TestCase
         foreach ([$prods[4], 'abc', '0'.$prods[0], (string) $trashed->getKey()] as $notFoundKey) {
             $this->actingAs($owner)->postJson('/admin/_action/products/publish', ['key' => $notFoundKey])->assertNotFound();
         }
-        $this->actingAs($owner)->postJson('/admin/_action/products/publish', [])->assertNotFound();
+        $this->actingAs($owner)->postJson('/admin/_action/products/publish', [], [], JSON_FORCE_OBJECT)->assertNotFound();
 
         // canRun checked BEFORE reason and data validation: body that would fail 422 still returns 403.
         $this->actingAs($other)->postJson('/admin/_action/products/move', [
@@ -271,7 +272,7 @@ final class CustomActionsHttpTest extends TestCase
         $short = $this->actingAs($owner)->postJson('/admin/_action/products/move', [
             'key' => $prods[0],
             'reason' => '  ngắn  ',
-            'data' => [],
+            'data' => new stdClass,
         ]);
         $short->assertStatus(422);
         JsonSchema::assert('ValidationError', (string) $short->getContent());
@@ -281,7 +282,7 @@ final class CustomActionsHttpTest extends TestCase
         $long = $this->actingAs($owner)->postJson('/admin/_action/products/move', [
             'key' => $prods[0],
             'reason' => str_repeat('a', 1001),
-            'data' => [],
+            'data' => new stdClass,
         ]);
         $long->assertStatus(422);
         JsonSchema::assert('ValidationError', (string) $long->getContent());
@@ -292,7 +293,7 @@ final class CustomActionsHttpTest extends TestCase
         $missingField = $this->actingAs($owner)->postJson('/admin/_action/products/move', [
             'key' => $prods[0],
             'reason' => $reason,
-            'data' => [],
+            'data' => new stdClass,
         ]);
         $missingField->assertStatus(422);
         JsonSchema::assert('ValidationError', (string) $missingField->getContent());
@@ -396,10 +397,55 @@ final class CustomActionsHttpTest extends TestCase
             'reason' => str_repeat('x', 1200),
         ])->assertForbidden();
 
-        $res = $this->actingAs($owner)->postJson('/admin/_action/products/recount', []);
+        $res = $this->actingAs($owner)->postJson('/admin/_action/products/recount', [], [], JSON_FORCE_OBJECT);
         $res->assertOk();
         JsonSchema::assert('ActionResult', (string) $res->getContent());
         $this->assertSame('Đã đếm lại kho', $res->json('notification.title'));
+
+        // JSON array top-level bodies ([] / [1]) and JSON array `data` ([] / [1]) are rejected with 400 matching Go.
+        foreach ([
+            '/admin/_action/products/publish',
+            '/admin/_action/products/show-all',
+            '/admin/_action/products/recount',
+        ] as $actionUri) {
+            foreach (['[]', '[1]'] as $rawArray) {
+                $arrRes = $this->actingAs($owner)->call(
+                    'POST',
+                    $actionUri,
+                    [],
+                    [],
+                    [],
+                    ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'],
+                    $rawArray,
+                );
+                $arrRes->assertStatus(400);
+                JsonSchema::assert('Error', (string) $arrRes->getContent());
+            }
+        }
+
+        [$owner2, , , , $prods2] = [
+            $owner,
+            null,
+            null,
+            null,
+            array_map(static fn (CaProductModel $m): string => (string) $m->getKey(), CaProductModel::query()->orderBy('id')->get()->all()),
+        ];
+        foreach ([
+            json_encode(['key' => $prods2[0], 'data' => []], JSON_THROW_ON_ERROR),
+            json_encode(['key' => $prods2[0], 'data' => [1]], JSON_THROW_ON_ERROR),
+        ] as $badDataArray) {
+            $dataArrRes = $this->actingAs($owner2)->call(
+                'POST',
+                '/admin/_action/products/publish',
+                [],
+                [],
+                [],
+                ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'],
+                $badDataArray,
+            );
+            $dataArrRes->assertStatus(400);
+            JsonSchema::assert('Error', (string) $dataArrRes->getContent());
+        }
     }
 
     public function test_rows_carry_custom_action_permissions(): void
@@ -519,7 +565,7 @@ final class CustomActionsHttpTest extends TestCase
         $this->assertStringNotContainsString('fill_form', $bulkBody);
 
         // 4. List header action strips fill_form.
-        $resHeader = $this->actingAs($admin)->postJson('/admin/_action/v18-items/header-fill', []);
+        $resHeader = $this->actingAs($admin)->postJson('/admin/_action/v18-items/header-fill', [], [], JSON_FORCE_OBJECT);
         $resHeader->assertOk();
         $headerBody = (string) $resHeader->getContent();
         JsonSchema::assert('ActionResult', $headerBody);

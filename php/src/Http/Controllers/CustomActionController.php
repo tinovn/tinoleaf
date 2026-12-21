@@ -680,14 +680,11 @@ final class CustomActionController
 
         $data = [];
         if (array_key_exists('data', $raw) && $raw['data'] !== null) {
-            if ($raw['data'] === []) {
-                $data = [];
-            } elseif ($raw['data'] instanceof stdClass) {
-                foreach (get_object_vars($raw['data']) as $k => $v) {
-                    $data[(string) $k] = $v;
-                }
-            } else {
+            if (! ($raw['data'] instanceof stdClass)) {
                 return null;
+            }
+            foreach (get_object_vars($raw['data']) as $k => $v) {
+                $data[(string) $k] = $v;
             }
         }
 

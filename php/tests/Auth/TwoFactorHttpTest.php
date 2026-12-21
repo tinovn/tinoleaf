@@ -265,4 +265,33 @@ final class TwoFactorHttpTest extends AuthHttpTestCase
         $res = $this->newBrowser()->postJson('/admin/_login/2fa', ['code' => '123456'])->assertNotFound();
         JsonSchema::assert('Error', (string) $res->getContent());
     }
+
+    public function test_login_2fa_rejects_json_array_and_malformed_bodies_matching_go(): void
+    {
+        $this->registerTwoFactorPanels();
+        $this->turnOn($this->createUser('admin@example.vn'));
+        $browser = $this->newBrowser();
+
+        // Without pending 2FA session: [] and [1] return 422 expired session; {bad returns 400 Error.
+        foreach (['[]', '[1]'] as $rawArray) {
+            $res = $browser->rawJson('POST', '/admin/_login/2fa', $rawArray)->assertStatus(422);
+            JsonSchema::assert('ValidationError', (string) $res->getContent());
+            $this->assertSame(
+                'Phiên đăng nhập đã hết hạn. Đăng nhập lại bằng email và mật khẩu.',
+                $res->json('errors.code.0'),
+            );
+        }
+
+        $badSyntax = $browser->rawJson('POST', '/admin/_login/2fa', '{bad')->assertStatus(400);
+        JsonSchema::assert('Error', (string) $badSyntax->getContent());
+
+        // With pending 2FA session: [] and [1] return 422 code required without dropping pending_2fa.
+        $browser->postJson('/admin/_login', self::loginBody('admin@example.vn'))->assertOk();
+        foreach (['[]', '[1]'] as $rawArray) {
+            $res = $browser->rawJson('POST', '/admin/_login/2fa', $rawArray)->assertStatus(422);
+            JsonSchema::assert('ValidationError', (string) $res->getContent());
+            $this->assertSame('Nhập mã xác thực.', $res->json('errors.code.0'));
+        }
+        $browser->postJson('/admin/_login/2fa', ['code' => self::rfcTotp(self::totpStep())])->assertNoContent();
+    }
 }

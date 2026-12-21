@@ -824,10 +824,6 @@ final class RecordWriter
             return null;
         }
 
-        if ($decoded === []) {
-            return [];
-        }
-
         if (! ($decoded instanceof stdClass)) {
             return null;
         }
