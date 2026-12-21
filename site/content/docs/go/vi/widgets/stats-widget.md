@@ -99,6 +99,7 @@ client.ActingAs(viewerUser).Get("/admin/_widgets/tong-quan").AssertForbidden()
 ```
 
 :::cards
+- widgets/dashboard-period | Bộ chọn kỳ tổng quan | Đọc `tinoleaf.PeriodFromContext(ctx)` và dùng `ComparePrevious(..)` để hiển thị dòng Kỳ trước.
 - widgets/table-widget | TableWidget | Kết hợp hàng thẻ số liệu với bảng bản ghi mới nhất `NewTableWidget`.
 - resources/scoping | Giới hạn phạm vi dòng | Quy tắc đếm dữ liệu qua `Resource.Query(ctx, ctx.User)`.
 :::

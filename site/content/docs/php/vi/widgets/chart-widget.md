@@ -90,6 +90,7 @@ $payload = $chart->data($ctx, '7d');
 ```
 
 :::cards
+- widgets/dashboard-period | Bộ chọn kỳ tổng quan | Đồng bộ biểu đồ theo kỳ toàn trang và ưu tiên `?range=` cục bộ khi người dùng chuyển trên thẻ.
 - widgets/stats-widget | StatsWidget | Ghép hàng thẻ số liệu KPI phía trên biểu đồ.
 - widgets/table-widget | TableWidget | Bảng bản ghi mới nhất: nhiều cột thì để cả hàng; chỉ bảng ít cột mới ghép `WidgetSpan::Side` cạnh biểu đồ `WidgetSpan::Main`.
 :::
