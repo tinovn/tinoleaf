@@ -11,6 +11,7 @@ use PHPUnit\Framework\TestCase;
 use stdClass;
 use Tinoleaf\Schema\BadgeOption;
 use Tinoleaf\Schema\Breakpoint;
+use Tinoleaf\Schema\Choice;
 use Tinoleaf\Schema\Color;
 use Tinoleaf\Schema\DateFormat;
 use Tinoleaf\Schema\ImageRounded;
@@ -33,9 +34,16 @@ final class ColumnsBuilderTest extends TestCase
         $fixture = $this->loadFixture('page.all-kinds.json');
         /** @var list<array<string, mixed>> $fixtureColumns */
         $fixtureColumns = $fixture['table']['columns'];
-        $wantColumns = array_values(array_filter(
-            $fixtureColumns,
-            static fn (array $col): bool => $col['type'] !== 'image',
+        $wantColumns = array_values(array_map(
+            static function (array $col): array {
+                unset($col['editable']);
+
+                return $col;
+            },
+            array_filter(
+                $fixtureColumns,
+                static fn (array $col): bool => $col['type'] !== 'image',
+            ),
         ));
 
         $cases = [
@@ -360,6 +368,50 @@ final class ColumnsBuilderTest extends TestCase
                 $this->addToAssertionCount(1);
             }
         }
+    }
+
+    public function test_editable_and_editable_options_builders_serialize_schema_v115(): void
+    {
+        $text = TextColumn::make('title')->editable();
+        $this->assertTrue($text->isEditable());
+        $textJson = Json::encode($text->toSchema());
+        JsonSchema::assert('TextColumn', $textJson);
+        $this->assertSame(['kind' => 'text'], $this->decode($textJson)['editable']);
+
+        $number = NumberColumn::make('stock')->editable();
+        $numberJson = Json::encode($number->toSchema());
+        JsonSchema::assert('NumberColumn', $numberJson);
+        $this->assertSame(['kind' => 'number'], $this->decode($numberJson)['editable']);
+
+        $money = MoneyColumn::make('price')->editable();
+        $moneyJson = Json::encode($money->toSchema());
+        JsonSchema::assert('MoneyColumn', $moneyJson);
+        $this->assertSame(['kind' => 'money'], $this->decode($moneyJson)['editable']);
+
+        $badge = BadgeColumn::make('status')
+            ->option('new', 'Mới', Color::Info)
+            ->option('done', 'Xong', Color::Success)
+            ->option('cancel', 'Huỷ', Color::Danger)
+            ->editableOptions([
+                new Choice('new', 'Mới'),
+                'done' => 'Xong',
+            ]);
+        $this->assertTrue($badge->isEditable());
+        $this->assertTrue($badge->hasEditableOptions());
+        $badgeJson = Json::encode($badge->toSchema());
+        JsonSchema::assert('BadgeColumn', $badgeJson);
+        $this->assertSame([
+            'kind' => 'select',
+            'options' => [
+                ['value' => 'new', 'label' => 'Mới'],
+                ['value' => 'done', 'label' => 'Xong'],
+            ],
+        ], $this->decode($badgeJson)['editable']);
+
+        $stripped = $badge->withoutEditable();
+        $this->assertFalse($stripped->isEditable());
+        $this->assertFalse($stripped->hasEditableOptions());
+        $this->assertArrayNotHasKey('editable', $this->decode(Json::encode($stripped->toSchema())));
     }
 
     /** @return array<string, mixed> */

@@ -4,15 +4,24 @@ declare(strict_types=1);
 
 namespace Tinoleaf\Tables\Columns;
 
+use InvalidArgumentException;
 use Tinoleaf\Schema\BadgeColumn as SchemaBadgeColumn;
 use Tinoleaf\Schema\BadgeOption;
+use Tinoleaf\Schema\Choice;
 use Tinoleaf\Schema\Color;
+use Tinoleaf\Schema\EditableCellKind;
+use Tinoleaf\Schema\EditableCellSpec;
 
 /** Renders enum values as colored badges in a table cell. */
 final class BadgeColumn extends Column
 {
     /** @var list<BadgeOption> */
     private array $options = [];
+
+    private bool $editableOptionsSet = false;
+
+    /** @var list<Choice> */
+    private array $editableOptions = [];
 
     public static function make(string $column): self
     {
@@ -51,6 +60,41 @@ final class BadgeColumn extends Column
         return $this->options;
     }
 
+    /**
+     * Restricts inline cell editing choices to `$choices` (a non-empty subset of the matching form
+     * field's static choices, verified at boot by `PanelChecker`). Also enables `->editable()`.
+     *
+     * @param  list<Choice>|array<array-key, string>  $choices
+     */
+    public function editableOptions(array $choices): self
+    {
+        $this->editable = true;
+        $this->editableOptionsSet = true;
+        $this->editableOptions = self::normalizeEditableChoices($choices, $this->column);
+
+        return $this;
+    }
+
+    public function hasEditableOptions(): bool
+    {
+        return $this->editableOptionsSet;
+    }
+
+    /** @return list<Choice> */
+    public function getEditableOptions(): array
+    {
+        return $this->editableOptions;
+    }
+
+    public function withoutEditable(): static
+    {
+        $clone = parent::withoutEditable();
+        $clone->editableOptionsSet = false;
+        $clone->editableOptions = [];
+
+        return $clone;
+    }
+
     public function toSchema(): SchemaBadgeColumn
     {
         return new SchemaBadgeColumn(
@@ -60,6 +104,33 @@ final class BadgeColumn extends Column
             sortable: $this->sortable,
             searchable: false,
             hide_below: $this->hideBelow,
+            editable: $this->resolvedEditable ?? ($this->editable
+                ? new EditableCellSpec(kind: EditableCellKind::Select, options: $this->editableOptions)
+                : null),
         );
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $choices
+     * @return list<Choice>
+     */
+    private static function normalizeEditableChoices(array $choices, string $name): array
+    {
+        $out = [];
+        foreach ($choices as $key => $value) {
+            if ($value instanceof Choice) {
+                $out[] = $value;
+
+                continue;
+            }
+            if (! is_string($value)) {
+                throw new InvalidArgumentException(
+                    "BadgeColumn `{$name}` editableOptions() expects Choice instances or value => label strings.",
+                );
+            }
+            $out[] = new Choice(value: (string) $key, label: $value);
+        }
+
+        return $out;
     }
 }

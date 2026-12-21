@@ -6,6 +6,8 @@ namespace Tinoleaf\Tables\Columns;
 
 use Closure;
 use InvalidArgumentException;
+use Tinoleaf\Schema\EditableCellKind;
+use Tinoleaf\Schema\EditableCellSpec;
 use Tinoleaf\Schema\TextColumn as SchemaTextColumn;
 use Tinoleaf\Schema\TextLink;
 use Tinoleaf\Support\BelongsToSpec;
@@ -199,6 +201,9 @@ final class TextColumn extends Column
             copyable: $this->copyable,
             limit: $this->limit,
             link: $link,
+            editable: $this->resolvedEditable ?? ($this->editable
+                ? new EditableCellSpec(kind: EditableCellKind::Text)
+                : null),
         );
     }
 }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tinoleaf\Tables\Columns;
 
+use Tinoleaf\Schema\EditableCellKind;
+use Tinoleaf\Schema\EditableCellSpec;
 use Tinoleaf\Schema\MoneyColumn as SchemaMoneyColumn;
 
 /** Displays an integer minor-unit money amount (VND by default, omitting decimals when unset). */
@@ -63,6 +65,9 @@ final class MoneyColumn extends Column
             searchable: false,
             hide_below: $this->hideBelow,
             decimals: $this->decimals,
+            editable: $this->resolvedEditable ?? ($this->editable
+                ? new EditableCellSpec(kind: EditableCellKind::Money)
+                : null),
         );
     }
 }

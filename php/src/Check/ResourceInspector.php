@@ -18,7 +18,13 @@ use Tinoleaf\Actions\HeaderAction;
 use Tinoleaf\Exceptions\PanelConfigurationException;
 use Tinoleaf\Forms\Components\Field;
 use Tinoleaf\Forms\Components\FileUpload;
+use Tinoleaf\Forms\Components\MoneyInput;
+use Tinoleaf\Forms\Components\NumberInput;
+use Tinoleaf\Forms\Components\Radio;
 use Tinoleaf\Forms\Components\Repeater;
+use Tinoleaf\Forms\Components\Select;
+use Tinoleaf\Forms\Components\Textarea;
+use Tinoleaf\Forms\Components\TextInput;
 use Tinoleaf\Forms\Condition;
 use Tinoleaf\Forms\Form;
 use Tinoleaf\Infolists\Entries\ImageEntry;
@@ -31,6 +37,7 @@ use Tinoleaf\Relations\BelongsToManyRelation;
 use Tinoleaf\Relations\HasManyRelation;
 use Tinoleaf\Relations\RelationManager;
 use Tinoleaf\Resource;
+use Tinoleaf\Schema\BadgeColumn as SchemaBadgeColumn;
 use Tinoleaf\Schema\BuiltinRowAction;
 use Tinoleaf\Schema\CheckboxListField;
 use Tinoleaf\Schema\Column as SchemaColumn;
@@ -42,8 +49,10 @@ use Tinoleaf\Schema\FileUploadField;
 use Tinoleaf\Schema\ImageColumn as SchemaImageColumn;
 use Tinoleaf\Schema\Json;
 use Tinoleaf\Schema\JsonField;
+use Tinoleaf\Schema\MoneyColumn as SchemaMoneyColumn;
 use Tinoleaf\Schema\MoneyField;
 use Tinoleaf\Schema\MultiSelectField;
+use Tinoleaf\Schema\NumberColumn as SchemaNumberColumn;
 use Tinoleaf\Schema\NumberField;
 use Tinoleaf\Schema\RadioField;
 use Tinoleaf\Schema\RepeaterField;
@@ -54,8 +63,11 @@ use Tinoleaf\Schema\TextareaField;
 use Tinoleaf\Schema\TextColumn as SchemaTextColumn;
 use Tinoleaf\Schema\TextField;
 use Tinoleaf\Schema\ToggleField;
+use Tinoleaf\Tables\Columns\BadgeColumn;
 use Tinoleaf\Tables\Columns\Column;
 use Tinoleaf\Tables\Columns\ImageColumn;
+use Tinoleaf\Tables\Columns\MoneyColumn;
+use Tinoleaf\Tables\Columns\NumberColumn;
 use Tinoleaf\Tables\Columns\TextColumn;
 use Tinoleaf\Tables\Filters\SelectFilter;
 use Tinoleaf\Tables\Table;
@@ -307,6 +319,7 @@ final class ResourceInspector
         }
 
         self::checkColumns($panelId, "`{$slug}`", $table->getColumns(), $modelClass, $registeredModels);
+        self::checkEditableColumns($panelId, $meta, $table, $form);
         self::checkFilters($panelId, "`{$slug}`", $table->getFilters(), $modelClass, $registeredModels);
 
         self::checkResourceActions(
@@ -426,6 +439,282 @@ final class ResourceInspector
                         "{$where} table: the searchable column `{$schemaCol->name}` must have a plain name (letters, digits, `_`).",
                     );
                 }
+            }
+        }
+    }
+
+    /**
+     * Rejects `.editable()` on any non-resource-main table (`TableWidget`, custom `RelationManager::table()`,
+     * or `CustomPage` `PageTable`).
+     *
+     * @param  list<object>  $columns
+     */
+    public static function checkNoEditableColumns(string $panelId, string $whereTable, array $columns): void
+    {
+        foreach ($columns as $column) {
+            $colName = null;
+            if ($column instanceof Column && $column->isEditable()) {
+                $colName = $column->name();
+            } elseif (
+                ($column instanceof SchemaTextColumn
+                    || $column instanceof SchemaNumberColumn
+                    || $column instanceof SchemaMoneyColumn
+                    || $column instanceof SchemaBadgeColumn)
+                && $column->editable !== null
+            ) {
+                $colName = $column->name;
+            }
+
+            if ($colName !== null) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$whereTable}: column `{$colName}` uses ->editable(), which is only supported on a resource's main Table; remove ->editable().",
+                );
+            }
+        }
+    }
+
+    /**
+     * Validates `.editable()` columns on a resource's main `Table` against its `Form`, primary/foreign keys,
+     * and sensitive-column policy.
+     *
+     * @param  array{
+     *     slug: string,
+     *     modelClass: class-string<Model>,
+     *     table: string,
+     *     keyName: string,
+     *     softDeletes: bool,
+     *     hiddenColumns: list<string>
+     * }  $meta
+     */
+    private static function checkEditableColumns(
+        string $panelId,
+        array $meta,
+        Table $table,
+        ?Form $form,
+    ): void {
+        $slug = $meta['slug'];
+        $whereTable = "`{$slug}` table";
+        $isUserModel = is_subclass_of($meta['modelClass'], Authenticatable::class);
+
+        /** @var array<string, Field> $fieldsByName */
+        $fieldsByName = [];
+        if ($form !== null) {
+            foreach ($form->allFields() as $f) {
+                $fieldsByName[$f->getName()] = $f;
+            }
+        }
+
+        foreach ($table->getColumns() as $column) {
+            $isEditable = false;
+            $colName = '';
+            $colSource = '';
+            $hasRelation = false;
+            $hasLink = false;
+
+            if ($column instanceof Column) {
+                $isEditable = $column->isEditable();
+                $colName = $column->name();
+                $colSource = $column->column();
+                $hasRelation = $column->getRelationship() !== null;
+                $hasLink = $column->getUrlResolver() !== null;
+            } elseif (
+                $column instanceof SchemaTextColumn
+                || $column instanceof SchemaNumberColumn
+                || $column instanceof SchemaMoneyColumn
+                || $column instanceof SchemaBadgeColumn
+            ) {
+                $isEditable = $column->editable !== null;
+                $colName = $column->name;
+                $colSource = $column->name;
+                $hasRelation = str_contains($column->name, '.');
+                $hasLink = $column instanceof SchemaTextColumn && $column->link !== null;
+            }
+
+            if (! $isEditable) {
+                continue;
+            }
+
+            if ($hasRelation) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$whereTable}: relationship column `{$colName}` cannot use ->editable(); edit belongs_to relationships on `{$slug}` form.",
+                );
+            }
+
+            if ($hasLink) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$whereTable}: link column `{$colName}` cannot combine ->url(..) with ->editable(); remove one of them.",
+                );
+            }
+
+            if ($colSource === $meta['keyName']) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$whereTable}: primary-key column `{$colSource}` cannot use ->editable().",
+                );
+            }
+
+            if (str_ends_with($colSource, '_id')) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$whereTable}: foreign-key column `{$colSource}` cannot use ->editable(); edit relationships on `{$slug}` form.",
+                );
+            }
+
+            $isHidden = in_array($colSource, $meta['hiddenColumns'], true);
+            $why = self::sensitiveReason($colSource, $isHidden, false, $isUserModel);
+            if ($why !== null) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$whereTable}: column `{$colSource}` is blocked from ->editable() because it is sensitive ({$why}).",
+                );
+            }
+
+            $field = $fieldsByName[$colName] ?? null;
+            if ($field === null) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$whereTable}: editable column `{$colName}` has no matching field `{$colName}` in `{$slug}` form; add the field to Resource::form() or remove ->editable().",
+                );
+            }
+
+            if ($field->isDisabled()) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$whereTable}: editable column `{$colName}` matches a statically ->disabled() field in `{$slug}` form; remove ->disabled() or ->editable().",
+                );
+            }
+
+            if ($field->getRelationship() !== null || $field->getBelongsToMany() !== null) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$whereTable}: editable column `{$colName}` matches a relationship field in `{$slug}` form; foreign-key and belongsToMany fields cannot use ->editable().",
+                );
+            }
+
+            $fieldKind = self::fieldKindName($field->toSchema());
+
+            if ($column instanceof TextColumn || $column instanceof SchemaTextColumn) {
+                if (! ($field instanceof TextInput) && ! ($field instanceof Textarea)) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "{$whereTable}: editable column `{$colName}` is incompatible with form field `{$colName}` (kind `{$fieldKind}`).",
+                    );
+                }
+
+                continue;
+            }
+
+            if ($column instanceof NumberColumn || $column instanceof SchemaNumberColumn) {
+                if (! ($field instanceof NumberInput)) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "{$whereTable}: editable column `{$colName}` is incompatible with form field `{$colName}` (kind `{$fieldKind}`).",
+                    );
+                }
+
+                continue;
+            }
+
+            if ($column instanceof MoneyColumn || $column instanceof SchemaMoneyColumn) {
+                if (! ($field instanceof MoneyInput)) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "{$whereTable}: editable column `{$colName}` is incompatible with form field `{$colName}` (kind `{$fieldKind}`).",
+                    );
+                }
+
+                $colCurrency = $column instanceof MoneyColumn ? $column->getCurrency() : $column->currency;
+                $colDec = ($column instanceof MoneyColumn ? $column->getDecimals() : $column->decimals) ?? 0;
+                $fldCurrency = $field->getCurrency();
+                $fldDec = $field->getDecimals() ?? 0;
+                if ($colCurrency !== $fldCurrency || $colDec !== $fldDec) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "{$whereTable}: editable money column `{$colName}` ({$colCurrency}, decimals={$colDec}) does not match form MoneyInput ({$fldCurrency}, decimals={$fldDec}).",
+                    );
+                }
+
+                continue;
+            }
+
+            if ($column instanceof BadgeColumn || $column instanceof SchemaBadgeColumn) {
+                if ($field instanceof Select) {
+                    if ($field->getOptionsUsing() !== null) {
+                        throw PanelConfigurationException::forPanel(
+                            $panelId,
+                            "{$whereTable}: editable badge column `{$colName}` cannot pair with a Select::optionsUsing(..) field; use static ->option(..) on `{$slug}` form or remove ->editable().",
+                        );
+                    }
+                    if ($field->getOptions() === []) {
+                        throw PanelConfigurationException::forPanel(
+                            $panelId,
+                            "{$whereTable}: editable badge column `{$colName}` requires static ->option(..) on the matching Select field in `{$slug}` form.",
+                        );
+                    }
+                    if ($column instanceof BadgeColumn) {
+                        self::checkEditableBadgeOptions($panelId, $whereTable, $column, $field->getStaticChoices());
+                    }
+
+                    continue;
+                }
+
+                if ($field instanceof Radio) {
+                    if ($field->getOptions() === []) {
+                        throw PanelConfigurationException::forPanel(
+                            $panelId,
+                            "{$whereTable}: editable badge column `{$colName}` requires at least one option on the matching Radio field in `{$slug}` form.",
+                        );
+                    }
+                    if ($column instanceof BadgeColumn) {
+                        self::checkEditableBadgeOptions($panelId, $whereTable, $column, $field->getStaticChoices());
+                    }
+
+                    continue;
+                }
+
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$whereTable}: editable column `{$colName}` is incompatible with form field `{$colName}` (kind `{$fieldKind}`).",
+                );
+            }
+
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "{$whereTable}: editable column `{$colName}` is incompatible with form field `{$colName}` (kind `{$fieldKind}`).",
+            );
+        }
+    }
+
+    /**
+     * @param  list<string>  $allowedValues
+     */
+    private static function checkEditableBadgeOptions(
+        string $panelId,
+        string $whereTable,
+        BadgeColumn $column,
+        array $allowedValues,
+    ): void {
+        if (! $column->hasEditableOptions()) {
+            return;
+        }
+
+        $edOpts = $column->getEditableOptions();
+        if ($edOpts === []) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "{$whereTable}: editable badge column `{$column->name()}` editableOptions(..) must list at least one choice.",
+            );
+        }
+
+        foreach ($edOpts as $choice) {
+            if (! in_array($choice->value, $allowedValues, true)) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$whereTable}: editable badge column `{$column->name()}` editableOptions(..) value `{$choice->value}` is not among the matching form field's static options.",
+                );
             }
         }
     }
@@ -1262,6 +1551,7 @@ final class ResourceInspector
             }
 
             self::checkColumns($panelId, $whereRel, $relTable->getColumns(), $childModelClass, $registeredModels);
+            self::checkNoEditableColumns($panelId, "{$whereRel} table", $relTable->getColumns());
             self::checkFilters($panelId, $whereRel, $relTable->getFilters(), $childModelClass, $registeredModels);
 
             if ($rel instanceof BelongsToManyRelation) {
@@ -1870,6 +2160,7 @@ final class ResourceInspector
         }
 
         self::checkColumns($panelId, $where, $table->getColumns(), $ownerModelClass, $registeredModels);
+        self::checkNoEditableColumns($panelId, $where, $table->getColumns());
         self::checkFilters($panelId, $where, $table->getFilters(), $ownerModelClass, $registeredModels);
 
         $isUserModel = is_subclass_of($ownerModelClass, Authenticatable::class);

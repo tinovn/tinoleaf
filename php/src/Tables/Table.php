@@ -12,18 +12,38 @@ use Tinoleaf\Actions\Action;
 use Tinoleaf\Actions\BulkAction;
 use Tinoleaf\Actions\HeaderAction;
 use Tinoleaf\Database\RecordScope;
+use Tinoleaf\Forms\Components\Field;
+use Tinoleaf\Forms\Components\MoneyInput;
+use Tinoleaf\Forms\Components\NumberInput;
+use Tinoleaf\Forms\Components\Radio;
+use Tinoleaf\Forms\Components\Select;
+use Tinoleaf\Forms\Components\Textarea;
+use Tinoleaf\Forms\Components\TextInput;
+use Tinoleaf\Forms\Form;
 use Tinoleaf\Panel;
+use Tinoleaf\Schema\BadgeColumn as SchemaBadgeColumn;
 use Tinoleaf\Schema\BuiltinBulkAction;
 use Tinoleaf\Schema\BuiltinRowAction;
 use Tinoleaf\Schema\BulkActionType;
+use Tinoleaf\Schema\Choice;
+use Tinoleaf\Schema\ChoiceWithDescription;
 use Tinoleaf\Schema\Column as SchemaColumn;
+use Tinoleaf\Schema\EditableCellKind;
+use Tinoleaf\Schema\EditableCellSpec;
 use Tinoleaf\Schema\EmptyState;
 use Tinoleaf\Schema\EmptyStateAction;
 use Tinoleaf\Schema\Filter as SchemaFilter;
+use Tinoleaf\Schema\MoneyColumn as SchemaMoneyColumn;
+use Tinoleaf\Schema\NumberColumn as SchemaNumberColumn;
 use Tinoleaf\Schema\RowActionType;
 use Tinoleaf\Schema\Sort;
 use Tinoleaf\Schema\Table as SchemaTable;
+use Tinoleaf\Schema\TextColumn as SchemaTextColumn;
 use Tinoleaf\Support\UrlRule;
+use Tinoleaf\Tables\Columns\BadgeColumn;
+use Tinoleaf\Tables\Columns\Column;
+use Tinoleaf\Tables\Columns\MoneyColumn;
+use Tinoleaf\Tables\Columns\NumberColumn;
 use Tinoleaf\Tables\Columns\TextColumn;
 use Tinoleaf\Tables\Filters\Filter;
 
@@ -218,6 +238,114 @@ final class Table
         $this->beforeReorder = null;
 
         return $this;
+    }
+
+    /**
+     * Strips inline cell editing metadata from all columns (used when a RelationManager inherits
+     * a child resource's Table without declaring a custom ->table(..)).
+     */
+    public function withoutEditableColumns(): self
+    {
+        $clone = clone $this;
+        $stripped = [];
+        foreach ($this->columns as $column) {
+            if ($column instanceof Column) {
+                $stripped[] = $column->withoutEditable();
+            } elseif ($column instanceof SchemaTextColumn && $column->editable !== null) {
+                $stripped[] = new SchemaTextColumn(
+                    name: $column->name,
+                    label: $column->label,
+                    sortable: $column->sortable,
+                    searchable: $column->searchable,
+                    hide_below: $column->hide_below,
+                    description: $column->description,
+                    mono: $column->mono,
+                    copyable: $column->copyable,
+                    limit: $column->limit,
+                    link: $column->link,
+                    editable: null,
+                );
+            } elseif ($column instanceof SchemaNumberColumn && $column->editable !== null) {
+                $stripped[] = new SchemaNumberColumn(
+                    name: $column->name,
+                    label: $column->label,
+                    sortable: $column->sortable,
+                    searchable: $column->searchable,
+                    hide_below: $column->hide_below,
+                    decimals: $column->decimals,
+                    suffix: $column->suffix,
+                    editable: null,
+                );
+            } elseif ($column instanceof SchemaMoneyColumn && $column->editable !== null) {
+                $stripped[] = new SchemaMoneyColumn(
+                    name: $column->name,
+                    label: $column->label,
+                    currency: $column->currency,
+                    sortable: $column->sortable,
+                    searchable: $column->searchable,
+                    hide_below: $column->hide_below,
+                    decimals: $column->decimals,
+                    editable: null,
+                );
+            } elseif ($column instanceof SchemaBadgeColumn && $column->editable !== null) {
+                $stripped[] = new SchemaBadgeColumn(
+                    name: $column->name,
+                    label: $column->label,
+                    options: $column->options,
+                    sortable: $column->sortable,
+                    searchable: $column->searchable,
+                    hide_below: $column->hide_below,
+                    editable: null,
+                );
+            } else {
+                $stripped[] = $column;
+            }
+        }
+        $clone->columns = $stripped;
+
+        return $clone;
+    }
+
+    /**
+     * Enriches every ->editable() column with constraints (required, min, max, step, max_length,
+     * static options) derived from the matching top-level Field in `$form`.
+     */
+    public function withResolvedEditableColumns(?Form $form): self
+    {
+        if ($form === null) {
+            return $this;
+        }
+
+        /** @var array<string, Field> $fieldsByName */
+        $fieldsByName = [];
+        foreach ($form->allFields() as $field) {
+            $fieldsByName[$field->getName()] = $field;
+        }
+
+        $clone = clone $this;
+        $enriched = [];
+        foreach ($this->columns as $column) {
+            if (
+                $column instanceof Column
+                && $column->isEditable()
+                && $column->getRelationship() === null
+                && $column->getUrlResolver() === null
+            ) {
+                $field = $fieldsByName[$column->name()] ?? null;
+                if ($field !== null) {
+                    $spec = self::buildEditableCellSpec($column, $field);
+                    if ($spec !== null) {
+                        $enriched[] = $column->withResolvedEditable($spec);
+
+                        continue;
+                    }
+                }
+            }
+            $enriched[] = $column;
+        }
+        $clone->columns = $enriched;
+
+        return $clone;
     }
 
     public function beforeReorder(?Closure $hook): self
@@ -610,5 +738,78 @@ final class Table
         }
 
         return $resolved;
+    }
+
+    public static function buildEditableCellSpec(Column $column, Field $field): ?EditableCellSpec
+    {
+        if ($column instanceof TextColumn) {
+            if ($field instanceof TextInput || $field instanceof Textarea) {
+                return new EditableCellSpec(
+                    kind: EditableCellKind::Text,
+                    required: $field->isRequired(),
+                    max_length: $field->getMaxLength(),
+                );
+            }
+
+            return null;
+        }
+
+        if ($column instanceof NumberColumn) {
+            if ($field instanceof NumberInput) {
+                return new EditableCellSpec(
+                    kind: EditableCellKind::Number,
+                    required: $field->isRequired(),
+                    min: $field->getMin(),
+                    max: $field->getMax(),
+                    step: $field->getStep(),
+                );
+            }
+
+            return null;
+        }
+
+        if ($column instanceof MoneyColumn) {
+            if ($field instanceof MoneyInput) {
+                return new EditableCellSpec(
+                    kind: EditableCellKind::Money,
+                    required: $field->isRequired(),
+                    min: $field->getMin(),
+                    max: $field->getMax(),
+                );
+            }
+
+            return null;
+        }
+
+        if ($column instanceof BadgeColumn) {
+            if ($field instanceof Select) {
+                $options = $column->hasEditableOptions()
+                    ? $column->getEditableOptions()
+                    : $field->getOptions();
+
+                return new EditableCellSpec(
+                    kind: EditableCellKind::Select,
+                    required: $field->isRequired(),
+                    options: $options,
+                );
+            }
+
+            if ($field instanceof Radio) {
+                $options = $column->hasEditableOptions()
+                    ? $column->getEditableOptions()
+                    : array_map(
+                        static fn (ChoiceWithDescription $opt): Choice => new Choice(value: $opt->value, label: $opt->label),
+                        $field->getOptions(),
+                    );
+
+                return new EditableCellSpec(
+                    kind: EditableCellKind::Select,
+                    required: $field->isRequired(),
+                    options: $options,
+                );
+            }
+        }
+
+        return null;
     }
 }

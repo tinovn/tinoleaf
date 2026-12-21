@@ -108,6 +108,18 @@ final class I18n
             'Trường này không được hỗ trợ trong yêu cầu.',
             'This field is not allowed in the request.',
         ],
+        'cell_request_invalid' => [
+            'Dữ liệu cập nhật ô không hợp lệ.',
+            'The cell update payload is not valid.',
+        ],
+        'cell_column_not_editable' => [
+            'Cột này không cho phép sửa trực tiếp.',
+            'This column cannot be edited inline.',
+        ],
+        'cell_field_locked' => [
+            'Trường này đang bị khoá trên bản ghi hiện tại.',
+            'This field is locked on the current record.',
+        ],
         'choose_file' => ['Chọn một tệp.', 'Choose a file.'],
         'file_type' => ['Loại tệp này không được nhận.', 'This type of file is not accepted.'],
         'image_unreadable' => [
