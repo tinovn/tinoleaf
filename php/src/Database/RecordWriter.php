@@ -42,6 +42,7 @@ use Tinoleaf\Forms\Form;
 use Tinoleaf\Forms\OptionsContext;
 use Tinoleaf\Forms\RepeaterWriter;
 use Tinoleaf\Panel;
+use Tinoleaf\Relations\PivotSynchronizer;
 use Tinoleaf\Schema\Choice;
 use Tinoleaf\Schema\Error as SchemaError;
 use Tinoleaf\Schema\FileItem;
@@ -1816,9 +1817,18 @@ final class RecordWriter
             return [];
         }
 
+        $qualifiedRelatedKey = $rel->getQualifiedRelatedKeyName();
         $keys = [];
-        foreach ($rel->get() as $related) {
-            $keys[] = Values::key($related->getKey());
+        $seen = [];
+        foreach ($rel->getQuery()->toBase()->pluck($qualifiedRelatedKey) as $rawKey) {
+            if ($rawKey === null) {
+                continue;
+            }
+            $key = Values::key($rawKey);
+            if (! isset($seen[$key])) {
+                $seen[$key] = true;
+                $keys[] = $key;
+            }
         }
 
         return $keys;
@@ -1834,30 +1844,9 @@ final class RecordWriter
         string $relationName,
         string $titleColumn,
     ): array {
-        $joined = self::readAllJoinedKeys($record, $relationName);
-        if ($joined === []) {
-            return [[], []];
-        }
+        $result = (new PivotSynchronizer)->read($panel, $user, $record, $relationName, $titleColumn);
 
-        $targetModel = RecordScope::resolveTargetModel($record::class, $relationName);
-        if ($targetModel === null) {
-            return [[], []];
-        }
-
-        $titles = RecordScope::relatedTitles($panel, $user, $record::class, $targetModel, $titleColumn, $joined);
-        $visibleKeys = [];
-        $labels = [];
-        foreach ($joined as $k) {
-            if (! array_key_exists($k, $titles)) {
-                continue;
-            }
-            $visibleKeys[] = $k;
-            if ($titles[$k] !== null && (string) $titles[$k] !== '') {
-                $labels[$k] = (string) $titles[$k];
-            }
-        }
-
-        return [$visibleKeys, $labels];
+        return [$result['keys'], $result['labels']];
     }
 
     /**
@@ -1920,56 +1909,7 @@ final class RecordWriter
         string $relationName,
         array $wantedKeys,
     ): void {
-        if (! method_exists($record, $relationName)) {
-            return;
-        }
-        $rel = $record->{$relationName}();
-        if (! ($rel instanceof BelongsToMany)) {
-            return;
-        }
-
-        $relatedModel = $rel->getRelated();
-        $targetResource = $panel->findResourceByModel($relatedModel::class);
-        if ($targetResource === null) {
-            return;
-        }
-
-        $joined = self::readAllJoinedKeys($record, $relationName);
-        $visible = RecordScope::relatedTitles(
-            $panel,
-            $user,
-            $record::class,
-            $relatedModel::class,
-            $relatedModel->getKeyName(),
-            $joined,
-        );
-
-        $detach = [];
-        foreach ($joined as $k) {
-            if (array_key_exists($k, $visible) && ! in_array($k, $wantedKeys, true)) {
-                $parsed = RecordScope::parseKey($targetResource, $k);
-                if ($parsed !== null) {
-                    $detach[] = $parsed;
-                }
-            }
-        }
-
-        $attach = [];
-        foreach ($wantedKeys as $k) {
-            if (! in_array($k, $joined, true)) {
-                $parsed = RecordScope::parseKey($targetResource, $k);
-                if ($parsed !== null) {
-                    $attach[] = $parsed;
-                }
-            }
-        }
-
-        if ($detach !== []) {
-            $rel->detach($detach);
-        }
-        if ($attach !== []) {
-            $rel->attach($attach);
-        }
+        (new PivotSynchronizer)->sync($panel, $user, $record, $relationName, $wantedKeys);
     }
 
     /**
