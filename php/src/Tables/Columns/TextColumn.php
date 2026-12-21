@@ -1,0 +1,192 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tinoleaf\Tables\Columns;
+
+use Closure;
+use InvalidArgumentException;
+use Tinoleaf\Schema\TextColumn as SchemaTextColumn;
+use Tinoleaf\Schema\TextLink;
+use Tinoleaf\Support\BelongsToSpec;
+use Tinoleaf\Support\UrlRule;
+
+/** Displays a model attribute (or related record title) as text in a table cell. */
+final class TextColumn extends Column
+{
+    private ?string $description = null;
+
+    private bool $mono = false;
+
+    private bool $copyable = false;
+
+    private ?int $limit = null;
+
+    private ?BelongsToSpec $relationship = null;
+
+    private ?Closure $urlResolver = null;
+
+    private bool $download = false;
+
+    public static function make(string $column): self
+    {
+        return new self($column);
+    }
+
+    /** Includes this column in the table search box (accent- and case-insensitive). */
+    public function searchable(bool $searchable = true): self
+    {
+        $this->searchable = $searchable;
+
+        return $this;
+    }
+
+    /** Shows another column of the same row as a second line under the primary value. */
+    public function description(string $descriptionColumn): self
+    {
+        if (trim($descriptionColumn) === '') {
+            throw new InvalidArgumentException('Tinoleaf description column name cannot be empty.');
+        }
+
+        $this->description = $descriptionColumn;
+
+        return $this;
+    }
+
+    /** Renders the value in a monospace font (for codes such as SKUs). */
+    public function mono(bool $mono = true): self
+    {
+        $this->mono = $mono;
+
+        return $this;
+    }
+
+    /** Adds a copy button beside the cell value. */
+    public function copyable(bool $copyable = true): self
+    {
+        $this->copyable = $copyable;
+
+        return $this;
+    }
+
+    /** Shows at most $chars characters (1..500, checked at boot) with an ellipsis; row data stays full. */
+    public function limit(int $chars): self
+    {
+        $this->limit = $chars;
+
+        return $this;
+    }
+
+    /** Displays the title column of a related record instead of the foreign key. */
+    public function relationship(string $modelOrRelation, string $titleColumn = 'name'): self
+    {
+        $this->relationship = new BelongsToSpec($modelOrRelation, $titleColumn);
+
+        return $this;
+    }
+
+    /** Links each cell to a safe relative URL built from the row record (emitted in Row._urls). */
+    public function url(Closure $resolver): self
+    {
+        $this->urlResolver = $resolver;
+
+        return $this;
+    }
+
+    /** Marks the cell link as a file download (link: "download"); requires url() to be set. */
+    public function download(bool $download = true): self
+    {
+        $this->download = $download;
+
+        return $this;
+    }
+
+    public function name(): string
+    {
+        return $this->relationship !== null
+            ? $this->relationship->rowKey($this->column)
+            : $this->column;
+    }
+
+    public function isMono(): bool
+    {
+        return $this->mono;
+    }
+
+    public function isCopyable(): bool
+    {
+        return $this->copyable;
+    }
+
+    public function getDescriptionColumn(): ?string
+    {
+        return $this->description;
+    }
+
+    public function getLimit(): ?int
+    {
+        return $this->limit;
+    }
+
+    public function getRelationship(): ?BelongsToSpec
+    {
+        return $this->relationship;
+    }
+
+    public function getUrlResolver(): ?Closure
+    {
+        return $this->urlResolver;
+    }
+
+    public function isDownload(): bool
+    {
+        return $this->download;
+    }
+
+    /** Evaluates the URL callback for $record without safety filtering; returns null when unset or empty. */
+    public function resolveUrl(object $record): ?string
+    {
+        if ($this->urlResolver === null) {
+            return null;
+        }
+
+        $url = ($this->urlResolver)($record);
+        if (! is_string($url) || $url === '') {
+            return null;
+        }
+
+        return $url;
+    }
+
+    /** Evaluates the URL callback for $record and returns it only when it satisfies UrlRule::isSafeRelative(). */
+    public function resolveSafeUrl(object $record): ?string
+    {
+        $url = $this->resolveUrl($record);
+        if ($url === null || ! UrlRule::isSafeRelative($url)) {
+            return null;
+        }
+
+        return $url;
+    }
+
+    public function toSchema(): SchemaTextColumn
+    {
+        $link = null;
+        if ($this->urlResolver !== null) {
+            $link = $this->download ? TextLink::Download : TextLink::Page;
+        }
+
+        return new SchemaTextColumn(
+            name: $this->name(),
+            label: $this->resolvedLabel(),
+            sortable: $this->sortable,
+            searchable: $this->searchable,
+            hide_below: $this->hideBelow,
+            description: $this->description,
+            mono: $this->mono,
+            copyable: $this->copyable,
+            limit: $this->limit,
+            link: $link,
+        );
+    }
+}
