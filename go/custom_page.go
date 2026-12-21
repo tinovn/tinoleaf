@@ -413,9 +413,14 @@ func (f *compiledPageForm[U]) fillRecord(r *web.Request, p *Panel[U], user *U) (
 			return nil, nil, err
 		}
 	}
+	canSave, err := f.allowsSave(r, user)
+	if err != nil {
+		return nil, nil, err
+	}
 	out := &schema.Record{
 		Key:  f.id,
 		Data: make(map[string]schema.FieldValue, len(f.form.fields)),
+		Can:  schema.RowCan{Update: canSave},
 	}
 	heldState := make(map[string]jsontext.Value, len(f.form.fields))
 	for _, field := range f.form.fields {
