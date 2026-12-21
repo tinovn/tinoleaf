@@ -248,6 +248,13 @@ export type BulkAction =
     }
   | CustomAction;
 /**
+ * Ascending or descending sort order.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "SortDirection".
+ */
+export type SortDirection = "asc" | "desc";
+/**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "FilterFieldKind".
  */
@@ -761,6 +768,76 @@ export interface Table {
    */
   advanced_filters?: [FilterFieldSpec, ...FilterFieldSpec[]];
   customizable?: TableCustomizableSpec;
+  /**
+   * Developer-defined preset filter tabs rendered in the table's shortcuts bar (?tab=<slug>). Omitted when none are declared.
+   *
+   * @minItems 1
+   * @maxItems 12
+   */
+  tabs?:
+    | [TableTabSpec]
+    | [TableTabSpec, TableTabSpec]
+    | [TableTabSpec, TableTabSpec, TableTabSpec]
+    | [TableTabSpec, TableTabSpec, TableTabSpec, TableTabSpec]
+    | [TableTabSpec, TableTabSpec, TableTabSpec, TableTabSpec, TableTabSpec]
+    | [TableTabSpec, TableTabSpec, TableTabSpec, TableTabSpec, TableTabSpec, TableTabSpec]
+    | [TableTabSpec, TableTabSpec, TableTabSpec, TableTabSpec, TableTabSpec, TableTabSpec, TableTabSpec]
+    | [TableTabSpec, TableTabSpec, TableTabSpec, TableTabSpec, TableTabSpec, TableTabSpec, TableTabSpec, TableTabSpec]
+    | [
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec
+      ]
+    | [
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec
+      ]
+    | [
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec
+      ]
+    | [
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec,
+        TableTabSpec
+      ];
+  /**
+   * Resource slug used in URLs.
+   */
+  default_tab?: string;
+  saved_views?: SavedViewsCapability;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1466,7 +1543,7 @@ export interface RepeaterField {
  */
 export interface Sort {
   column: FieldName;
-  direction: "asc" | "desc";
+  direction: SortDirection;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1562,6 +1639,38 @@ export interface TableCustomizableSpec {
    */
   default_hidden_columns?: [FieldName, ...FieldName[]];
   default_density?: TableDensity;
+}
+/**
+ * One developer-defined preset tab in a table's shortcuts bar (?tab=<slug>).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "TableTabSpec".
+ */
+export interface TableTabSpec {
+  slug: Slug;
+  label: string;
+  icon?: Icon;
+  /**
+   * True when the renderer loads the live record count asynchronously from GET {path}/_tab-counts/{resource}. Omitted when false.
+   */
+  badge?: true;
+  badge_color?: Color;
+  /**
+   * Marks the unfiltered 'all records' tab (does not narrow R::query(user)). Omitted when false.
+   */
+  is_all?: true;
+}
+/**
+ * Capability flags for user-saved shortcuts on a table; present only when both the panel and the table enable saved_views.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "SavedViewsCapability".
+ */
+export interface SavedViewsCapability {
+  /**
+   * True when the current user may create, update, or delete team-shared shortcuts on this panel.
+   */
+  can_share: boolean;
 }
 /**
  * Lightweight titled group of fields inside a form section.
@@ -2967,4 +3076,61 @@ export interface TablePreferencePayload {
    */
   hidden_columns: FieldName[];
   density: TableDensity;
+}
+/**
+ * Captured list state stored in a personal or team-shared shortcut.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "SavedViewState".
+ */
+export interface SavedViewState {
+  tab?: Slug;
+  q?: string;
+  filters?: {
+    [k: string]: string;
+  };
+  rules?: FilterQuery;
+  sort?: FieldName;
+  dir?: SortDirection;
+  /**
+   * @maxItems 64
+   */
+  column_order?: FieldName[];
+  /**
+   * @maxItems 64
+   */
+  hidden_columns?: FieldName[];
+}
+/**
+ * One personal or team-shared shortcut returned by /_views/{resource}.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "SavedViewItem".
+ */
+export interface SavedViewItem {
+  id: Key;
+  name: string;
+  is_shared: boolean;
+  can_manage: boolean;
+  state: SavedViewState;
+}
+/**
+ * Response of GET {path}/_views/{resource}.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "SavedViewsListResponse".
+ */
+export interface SavedViewsListResponse {
+  items: SavedViewItem[];
+}
+/**
+ * Response of GET {path}/_tab-counts/{resource}: live scoped record counts keyed by tab slug for tabs with badge: true.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "TabCountsResponse".
+ */
+export interface TabCountsResponse {
+  counts: {
+    [k: string]: number;
+  };
 }

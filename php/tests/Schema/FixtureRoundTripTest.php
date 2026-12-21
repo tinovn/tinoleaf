@@ -193,6 +193,9 @@ final class FixtureRoundTripTest extends TestCase
 
         $this->assertTrue(array_any($page->table->columns, static fn ($c): bool => $c instanceof TextColumn && $c->limit !== null && $c->link !== null));
         $this->assertTrue(array_any($page->table->columns, static fn ($c): bool => $c instanceof MoneyColumn && $c->editable !== null));
+        $this->assertNotEmpty($page->table->tabs);
+        $this->assertSame('all', $page->table->default_tab);
+        $this->assertTrue($page->table->saved_views?->can_share);
         $this->assertTrue(array_any($page->table->filters, static fn ($f): bool => $f instanceof SelectFilter && $f->default !== null));
         $this->assertTrue(array_any($page->table->filters, static fn ($f): bool => $f instanceof TernaryFilter && $f->default === false));
         $this->assertTrue(array_any($page->table->actions, static fn ($a): bool => $a instanceof CustomAction && $a->link && $a->new_tab));

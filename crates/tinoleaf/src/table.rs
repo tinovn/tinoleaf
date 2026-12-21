@@ -359,6 +359,9 @@ impl<M: Model> Table<M> {
             reorderable,
             advanced_filters: advanced_filters.iter().map(|f| f.schema.clone()).collect(),
             customizable: None,
+            tabs: Vec::new(),
+            default_tab: None,
+            saved_views: None,
         };
         let mut spec = TableSpec {
             schema,

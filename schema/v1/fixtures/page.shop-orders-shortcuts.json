@@ -1,0 +1,210 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Bán hàng",
+      "items": [
+        {
+          "label": "Đơn hàng",
+          "page": "orders",
+          "icon": "clipboard",
+          "badge": 38
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "list",
+    "title": "Đơn hàng",
+    "resource": {
+      "slug": "orders",
+      "label": "Đơn hàng",
+      "singular_label": "đơn hàng"
+    },
+    "can": {
+      "create": true,
+      "update": true,
+      "delete": true
+    }
+  },
+  "table": {
+    "columns": [
+      {
+        "type": "text",
+        "name": "code",
+        "label": "Đơn",
+        "sortable": true,
+        "searchable": true,
+        "mono": true
+      },
+      {
+        "type": "text",
+        "name": "customer.name",
+        "label": "Khách hàng",
+        "sortable": true,
+        "searchable": true
+      },
+      {
+        "type": "money",
+        "name": "total",
+        "label": "Tổng",
+        "sortable": true,
+        "currency": "VND"
+      },
+      {
+        "type": "badge",
+        "name": "status",
+        "label": "Trạng thái",
+        "options": [
+          {
+            "value": "new",
+            "label": "Chờ xử lý",
+            "color": "warning"
+          },
+          {
+            "value": "ship",
+            "label": "Đang giao",
+            "color": "info"
+          },
+          {
+            "value": "paid",
+            "label": "Đã thanh toán",
+            "color": "success"
+          },
+          {
+            "value": "cancel",
+            "label": "Đã huỷ",
+            "color": "neutral"
+          }
+        ]
+      },
+      {
+        "type": "date",
+        "name": "placed_at",
+        "label": "Lúc đặt",
+        "sortable": true,
+        "format": "datetime"
+      }
+    ],
+    "filters": [
+      {
+        "type": "select",
+        "name": "status",
+        "label": "Trạng thái",
+        "options": [
+          {
+            "value": "new",
+            "label": "Chờ xử lý"
+          },
+          {
+            "value": "ship",
+            "label": "Đang giao"
+          },
+          {
+            "value": "paid",
+            "label": "Đã thanh toán"
+          },
+          {
+            "value": "cancel",
+            "label": "Đã huỷ"
+          }
+        ]
+      },
+      {
+        "type": "date_range",
+        "name": "placed_at",
+        "label": "Ngày đặt",
+        "presets": true
+      }
+    ],
+    "actions": [
+      {
+        "type": "view"
+      },
+      {
+        "type": "edit"
+      }
+    ],
+    "default_sort": {
+      "column": "placed_at",
+      "direction": "desc"
+    },
+    "advanced_filters": [
+      {
+        "name": "total",
+        "label": "Tổng",
+        "kind": "money",
+        "currency": "VND"
+      },
+      {
+        "name": "status",
+        "label": "Trạng thái",
+        "kind": "select",
+        "options": [
+          {
+            "value": "new",
+            "label": "Chờ xử lý"
+          },
+          {
+            "value": "ship",
+            "label": "Đang giao"
+          },
+          {
+            "value": "paid",
+            "label": "Đã thanh toán"
+          },
+          {
+            "value": "cancel",
+            "label": "Đã huỷ"
+          }
+        ]
+      }
+    ],
+    "tabs": [
+      {
+        "slug": "all",
+        "label": "Tất cả",
+        "badge": true,
+        "is_all": true
+      },
+      {
+        "slug": "pending",
+        "label": "Chờ xử lý",
+        "badge": true,
+        "badge_color": "warning"
+      },
+      {
+        "slug": "shipping",
+        "label": "Đang giao",
+        "badge": true,
+        "badge_color": "info"
+      },
+      {
+        "slug": "cancelled",
+        "label": "Đã huỷ"
+      }
+    ],
+    "default_tab": "all",
+    "saved_views": {
+      "can_share": true
+    }
+  }
+}

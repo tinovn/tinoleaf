@@ -642,6 +642,52 @@ type TablePreferencePayload struct {
 	Density       TableDensity `json:"density"`
 }
 
+// TableTabSpec describes one developer-defined preset tab in a table's shortcuts bar (schema/v1 1.16).
+type TableTabSpec struct {
+	Slug       string `json:"slug"`
+	Label      string `json:"label"`
+	Icon       Icon   `json:"icon,omitempty"`
+	Badge      bool   `json:"badge,omitzero"`
+	BadgeColor Color  `json:"badge_color,omitempty"`
+	IsAll      bool   `json:"is_all,omitzero"`
+}
+
+// SavedViewsCapability holds capability flags for user-saved shortcuts on Table.saved_views (schema/v1 1.16).
+type SavedViewsCapability struct {
+	CanShare bool `json:"can_share"`
+}
+
+// SavedViewState holds the captured list state stored in a personal or team-shared shortcut (schema/v1 1.16).
+type SavedViewState struct {
+	Tab           string            `json:"tab,omitempty"`
+	Q             string            `json:"q,omitempty"`
+	Filters       map[string]string `json:"filters,omitempty"`
+	Rules         *FilterQuery      `json:"rules,omitempty"`
+	Sort          string            `json:"sort,omitempty"`
+	Dir           SortDirection     `json:"dir,omitempty"`
+	ColumnOrder   []string          `json:"column_order,omitempty"`
+	HiddenColumns []string          `json:"hidden_columns,omitempty"`
+}
+
+// SavedViewItem describes one personal or team-shared shortcut returned by /_views/{resource} (schema/v1 1.16).
+type SavedViewItem struct {
+	ID        string         `json:"id"`
+	Name      string         `json:"name"`
+	IsShared  bool           `json:"is_shared"`
+	CanManage bool           `json:"can_manage"`
+	State     SavedViewState `json:"state"`
+}
+
+// SavedViewsListResponse is the 200 JSON body of GET {path}/_views/{resource} (schema/v1 1.16).
+type SavedViewsListResponse struct {
+	Items []SavedViewItem `json:"items"`
+}
+
+// TabCountsResponse is the 200 JSON body of GET {path}/_tab-counts/{resource} (schema/v1 1.16).
+type TabCountsResponse struct {
+	Counts map[string]uint64 `json:"counts"`
+}
+
 // Table describes a resource list table's columns, filters, actions, sorting, and paging.
 type Table struct {
 	Columns         Columns                `json:"columns"`
@@ -658,4 +704,7 @@ type Table struct {
 	Reorderable     bool                   `json:"reorderable,omitzero"`
 	AdvancedFilters []FilterFieldSpec      `json:"advanced_filters,omitempty"`
 	Customizable    *TableCustomizableSpec `json:"customizable,omitempty"`
+	Tabs            []TableTabSpec         `json:"tabs,omitempty"`
+	DefaultTab      string                 `json:"default_tab,omitempty"`
+	SavedViews      *SavedViewsCapability  `json:"saved_views,omitempty"`
 }

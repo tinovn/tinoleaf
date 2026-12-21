@@ -120,6 +120,12 @@ func defOf(file string) string {
 	if strings.HasPrefix(file, "table-preference.") {
 		return "TablePreferencePayload"
 	}
+	if strings.HasPrefix(file, "saved-views-list.") {
+		return "SavedViewsListResponse"
+	}
+	if strings.HasPrefix(file, "tab-counts.") {
+		return "TabCountsResponse"
+	}
 	kebab, _, _ := strings.Cut(strings.TrimSuffix(file, ".json"), ".")
 	var b strings.Builder
 	for part := range strings.SplitSeq(kebab, "-") {
@@ -250,6 +256,10 @@ func TestEveryFixtureRoundTripsAndPassesSchema(t *testing.T) {
 				roundTripFixture[schema.TablePreferencePayload](t, def, raw)
 			case "CellUpdateRequest":
 				roundTripFixture[schema.CellUpdateRequest](t, def, raw)
+			case "SavedViewsListResponse":
+				roundTripFixture[schema.SavedViewsListResponse](t, def, raw)
+			case "TabCountsResponse":
+				roundTripFixture[schema.TabCountsResponse](t, def, raw)
 			default:
 				t.Fatalf("no Go type mapped for $defs/%s", def)
 			}
@@ -709,6 +719,10 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 	}
 	if !hasEditableCol {
 		t.Fatalf("page.all-kinds.json must cover v1.15 editable columns")
+	}
+	if len(page.Table.Tabs) == 0 || page.Table.DefaultTab == "" || page.Table.SavedViews == nil {
+		t.Fatalf("page.all-kinds.json must cover v1.16 shortcuts fields: tabs=%d defaultTab=%q savedViews=%v",
+			len(page.Table.Tabs), page.Table.DefaultTab, page.Table.SavedViews != nil)
 	}
 
 	if !maps.Equal(gotTypes, schemaTypes) {

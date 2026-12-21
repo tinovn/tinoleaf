@@ -84,6 +84,8 @@ fn check_rust_type(def: &str, name: &str, value: &Value) {
         "FilterQuery" => round_trip::<FilterQuery>(name, value),
         "TablePreferencePayload" => round_trip::<TablePreferencePayload>(name, value),
         "CellUpdateRequest" => round_trip::<CellUpdateRequest>(name, value),
+        "SavedViewsListResponse" => round_trip::<SavedViewsListResponse>(name, value),
+        "TabCountsResponse" => round_trip::<TabCountsResponse>(name, value),
         other => panic!("{name}: no Rust type for $defs/{other}"),
     }
 }
@@ -101,6 +103,12 @@ fn def_of(file_stem: &str) -> String {
     }
     if file_stem.starts_with("table-preference.") {
         return "TablePreferencePayload".to_owned();
+    }
+    if file_stem.starts_with("saved-views-list.") {
+        return "SavedViewsListResponse".to_owned();
+    }
+    if file_stem.starts_with("tab-counts.") {
+        return "TabCountsResponse".to_owned();
     }
     let prefix = file_stem.split('.').next().unwrap();
     prefix
@@ -424,6 +432,12 @@ fn the_all_kinds_fixture_has_every_node_type_and_the_rust_types_know_them() {
             .iter()
             .any(|col| col["type"] == "money" && col.get("editable").is_some()),
         "page.all-kinds.json must cover editable columns (v1.15)"
+    );
+    assert!(
+        page["table"]["tabs"].as_array().is_some_and(|tabs| !tabs.is_empty())
+            && page["table"].get("default_tab") == Some(&json!("all"))
+            && page["table"].get("saved_views") == Some(&json!({"can_share": true})),
+        "page.all-kinds.json must cover Table.tabs, Table.default_tab, and Table.saved_views (v1.16)"
     );
     assert_eq!(
         used,
@@ -1280,6 +1294,9 @@ fn v1_4_types_round_trip_and_omit_unset_optionals() {
             reorderable: false,
             advanced_filters: Vec::new(),
             customizable: None,
+            tabs: Vec::new(),
+            default_tab: None,
+            saved_views: None,
         },
         form: None,
     };
@@ -1853,6 +1870,9 @@ fn v1_8_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         reorderable: false,
         advanced_filters: Vec::new(),
         customizable: None,
+        tabs: Vec::new(),
+        default_tab: None,
+        saved_views: None,
     };
     let plain_table_val = serde_json::to_value(&plain_table).unwrap();
     assert!(plain_table_val.get("reorderable").is_none());
