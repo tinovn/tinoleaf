@@ -3,6 +3,7 @@
 export const GITHUB_REPO_URL = "https://github.com/tinovn/tinoleaf";
 export const INSTALL = `cargo add --git ${GITHUB_REPO_URL} --tag v0.2.11 tinoleaf tinoleaf-react`;
 export const GO_INSTALL = "go get github.com/tinovn/tinoleaf/go@go/v0.2.11";
+export const PHP_INSTALL = "composer require tinovn/tinoleaf";
 
-/** Number of documentation pages per edition (Rust 61, Go 61, in both Vietnamese and English). */
-export const DOC_PAGES_PER_EDITION = 61;
+/** Number of documentation pages per edition (in both Vietnamese and English). */
+export const DOC_PAGES_PER_EDITION = 95;

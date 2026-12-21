@@ -1,6 +1,6 @@
 "use client";
-// Six copy-and-code pairs sourced from examples/shop and go/examples/shop, synced with tinoleaf:stack.
-// Both Rust and Go highlighted code panels render in static HTML (inactive panel uses HTML hidden).
+// Six copy-and-code pairs for Rust, Go, and PHP synced with tinoleaf:stack.
+// All three highlighted code panels render in static HTML (inactive panels use HTML hidden).
 import { cx, FOCUS_RING, useTinoLink } from "@tino/ui";
 import { ChevronRight, Code } from "lucide-react";
 import type { HomeCodeSample, HomeContent } from "../content/home-data";
@@ -30,7 +30,7 @@ function HighlightedCodeCard({
       <div className="flex items-center gap-2 border-b border-tl-line px-3.5 py-[9px] font-mono text-[12px] text-tl-dim">
         <Code aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.8} />
         <span className="min-w-0 flex-1 truncate">{sample.file}</span>
-        <span className="text-tl-ac">{stack === "rust" ? "RUST" : "GO"}</span>
+        <span className="text-tl-ac">{stack === "php" ? "PHP" : stack === "go" ? "GO" : "RUST"}</span>
       </div>
       <div className="tl-fade max-h-[360px] overflow-hidden py-3 font-mono text-[12.5px] leading-[1.7] [tab-size:4]">
         {sample.lines.map((line) => (
@@ -84,6 +84,7 @@ export function HomeCodePairs({ content }: { content: HomeContent }) {
           </div>
           <HighlightedCodeCard sample={pair.rust} stack="rust" visible={stack === "rust"} />
           <HighlightedCodeCard sample={pair.go} stack="go" visible={stack === "go"} />
+          <HighlightedCodeCard sample={pair.php} stack="php" visible={stack === "php"} />
         </section>
       ))}
     </div>

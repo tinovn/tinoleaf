@@ -11,6 +11,7 @@ export function generateStaticParams(): Array<{ edition: DocEdition; version: st
   return [
     { edition: "rust", version: DOC_VERSION },
     { edition: "go", version: DOC_VERSION },
+    { edition: "php", version: DOC_VERSION },
   ];
 }
 

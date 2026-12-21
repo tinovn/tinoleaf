@@ -26,6 +26,7 @@
       "schemaType": "text",
       "rustName": "TextInput",
       "goName": "NewTextInput",
+      "phpName": "TextInput",
       "title": { "vi": "Ô chữ một dòng", "en": "Text input" },
       "summary": { "vi": "Chữ, email, điện thoại, URL, mã đơn cách và hậu tố đơn vị.", "en": "Single-line text, email, phone, URL, monospace codes, and unit suffix." }
     },
@@ -36,6 +37,7 @@
       "schemaType": "textarea",
       "rustName": "Textarea",
       "goName": "NewTextarea",
+      "phpName": "Textarea",
       "title": { "vi": "Ô chữ nhiều dòng", "en": "Textarea" },
       "summary": { "vi": "Văn bản dài chiếm trọn hàng, kèm bộ đếm ký tự khi đặt giới hạn.", "en": "Full-width multi-line text with live character counter when capped." }
     },
@@ -46,6 +48,7 @@
       "schemaType": "select",
       "rustName": "Select",
       "goName": "NewSelect",
+      "phpName": "Select",
       "title": { "vi": "Ô chọn & quan hệ", "en": "Select" },
       "summary": { "vi": "Danh sách tĩnh hoặc Combobox tìm kiếm từ xa theo quan hệ belongs_to.", "en": "Static option list or searchable remote belongs_to Combobox." }
     },
@@ -56,6 +59,7 @@
       "schemaType": "toggle",
       "rustName": "Toggle",
       "goName": "NewToggle",
+      "phpName": "Toggle",
       "title": { "vi": "Công tắc bật tắt", "en": "Toggle" },
       "summary": { "vi": "Trường boolean gắn nhãn ngang, chú thích và trạng thái khoá.", "en": "Horizontal boolean switch row with label, hint, and disabled state." }
     },
@@ -66,6 +70,7 @@
       "schemaType": "number",
       "rustName": "NumberInput",
       "goName": "NewNumberInput",
+      "phpName": "NumberInput",
       "title": { "vi": "Ô nhập số", "en": "Number input" },
       "summary": { "vi": "Số nguyên hoặc thập phân theo ngôn ngữ panel, có ngưỡng và hậu tố.", "en": "Locale-grouped integer or decimal input with bounds, step, and unit." }
     },
@@ -76,6 +81,7 @@
       "schemaType": "money",
       "rustName": "MoneyInput",
       "goName": "NewMoneyInput",
+      "phpName": "MoneyInput",
       "title": { "vi": "Ô nhập tiền", "en": "Money input" },
       "summary": { "vi": "Tiền tệ lưu số nguyên đơn vị nhỏ nhất, mặc định VND an toàn với bộ gõ.", "en": "Minor-unit integer currency input, defaulting to IME-safe VND." }
     },
@@ -86,6 +92,7 @@
       "schemaType": "date",
       "rustName": "DatePicker",
       "goName": "NewDatePicker",
+      "phpName": "DatePicker",
       "title": { "vi": "Ô chọn ngày", "en": "Date picker" },
       "summary": { "vi": "Chọn ngày lịch chuẩn ISO YYYY-MM-DD không lệch múi giờ.", "en": "Calendar date control exchanging timezone-free YYYY-MM-DD strings." }
     },
@@ -96,6 +103,7 @@
       "schemaType": "datetime",
       "rustName": "DateTimePicker",
       "goName": "NewDateTimePicker",
+      "phpName": "DateTimePicker",
       "title": { "vi": "Ô chọn ngày giờ", "en": "Date-time picker" },
       "summary": { "vi": "Nhập giờ theo múi giờ panel và gửi chuỗi RFC 3339 có độ lệch.", "en": "Wall-clock input in the panel timezone emitting RFC 3339 timestamps." }
     },
@@ -106,6 +114,7 @@
       "schemaType": "multi_select",
       "rustName": "MultiSelect",
       "goName": "NewMultiSelect",
+      "phpName": "MultiSelect",
       "title": { "vi": "Ô chọn nhiều", "en": "Multi-select" },
       "summary": { "vi": "Chọn nhiều giá trị từ danh sách tĩnh hoặc từ bản ghi của resource khác, có tìm kiếm và thẻ gỡ nhanh.", "en": "Pick multiple values from static options or from the records of another resource, with search and removable chips." }
     },
@@ -116,6 +125,7 @@
       "schemaType": "checkbox_list",
       "rustName": "CheckboxList",
       "goName": "NewCheckboxList",
+      "phpName": "CheckboxList",
       "title": { "vi": "Danh sách chọn nhiều", "en": "Checkbox list" },
       "summary": { "vi": "Danh sách ô đánh dấu xếp 1–3 cột có mô tả phụ và nút chọn tất cả.", "en": "Multi-choice checkbox grid (1–3 columns) with descriptions and bulk toggle." }
     },
@@ -126,6 +136,7 @@
       "schemaType": "radio",
       "rustName": "Radio",
       "goName": "NewRadio",
+      "phpName": "Radio",
       "title": { "vi": "Chọn một mục", "en": "Radio" },
       "summary": { "vi": "Chọn một giá trị dạng danh sách radio hoặc thẻ RadioCards có mô tả.", "en": "Single-choice vertical radio list or Tino UI RadioCards with descriptions." }
     },
@@ -136,6 +147,7 @@
       "schemaType": "tags",
       "rustName": "TagsInput",
       "goName": "NewTagsInput",
+      "phpName": "TagsInput",
       "title": { "vi": "Ô nhập thẻ", "en": "Tags input" },
       "summary": { "vi": "Nhập thẻ tự do an toàn bộ gõ tiếng Việt kết hợp dải gợi ý chọn nhanh.", "en": "IME-safe free-text tag pills paired with clickable suggestion chips." }
     },
@@ -146,6 +158,7 @@
       "schemaType": "file_upload",
       "rustName": "FileUpload",
       "goName": "NewFileUpload",
+      "phpName": "FileUpload",
       "title": { "vi": "Ô tải tệp và ảnh", "en": "File upload" },
       "summary": { "vi": "Kéo-thả hoặc chọn một hay nhiều tệp/ảnh, kiểm dung lượng, xem trước cùng nguồn và chặn SVG/HTML.", "en": "Drag-and-drop or choose one or multiple files/images with size checks, same-origin previews, and SVG/HTML blocking." }
     },
@@ -156,6 +169,7 @@
       "schemaType": "repeater",
       "rustName": "Repeater",
       "goName": "NewRepeater",
+      "phpName": "Repeater",
       "title": { "vi": "Danh sách lặp (Repeater)", "en": "Repeater" },
       "summary": { "vi": "Danh sách thẻ soạn ngay trên form, lồng 2 tầng, kéo thả đổi thứ tự, khoá phần tử do máy chủ giữ.", "en": "Inline list of item cards, two levels deep, drag-and-drop ordering, server-owned item locks." }
     },
@@ -166,6 +180,7 @@
       "schemaType": "section",
       "rustName": "Section",
       "goName": "NewSection",
+      "phpName": "Section",
       "title": { "vi": "Khu biểu mẫu", "en": "Form section" },
       "summary": { "vi": "Thẻ gom nhóm trường có tiêu đề, mô tả, lưới 1–4 cột và cột phụ aside.", "en": "Titled card grouping fields into 1–4 column grids and main/aside splits." }
     },
@@ -176,6 +191,7 @@
       "schemaType": "tabs",
       "rustName": "Tab",
       "goName": "NewTab",
+      "phpName": "Tab",
       "title": { "vi": "Tab biểu mẫu", "en": "Form tabs" },
       "summary": { "vi": "Chia biểu mẫu dài thành nhiều tab ngang, giữ dữ liệu khi chuyển tab và đếm lỗi 422.", "en": "Splits long forms into horizontal tabs, preserves values across tabs, and badges validation errors." }
     },
@@ -186,6 +202,7 @@
       "schemaType": "fieldset",
       "rustName": "Fieldset",
       "goName": "NewFieldset",
+      "phpName": "Fieldset",
       "title": { "vi": "Khung nhóm trường", "en": "Fieldset" },
       "summary": { "vi": "Khung gom nhóm phẳng có tiêu đề phụ và lưới 1–4 cột riêng bên trong Section.", "en": "Flat titled field group with its own 1–4 column grid nested inside a Section." }
     },
@@ -196,6 +213,7 @@
       "schemaType": "text",
       "rustName": "TextColumn",
       "goName": "NewTextColumn",
+      "phpName": "TextColumn",
       "title": { "vi": "Cột chữ", "en": "Text column" },
       "summary": { "vi": "Hiển thị chữ, dòng phụ, chữ đơn cách, nút sao chép và tiêu đề quan hệ.", "en": "Text cell with subtitle line, monospace, copy button, and relation title." }
     },
@@ -206,6 +224,7 @@
       "schemaType": "number",
       "rustName": "NumberColumn",
       "goName": "NewNumberColumn",
+      "phpName": "NumberColumn",
       "title": { "vi": "Cột số", "en": "Number column" },
       "summary": { "vi": "Số căn phải đều chữ số theo ngôn ngữ panel, có chữ số lẻ và đơn vị.", "en": "Right-aligned tabular numeric cell with locale separators and unit suffix." }
     },
@@ -216,6 +235,7 @@
       "schemaType": "money",
       "rustName": "MoneyColumn",
       "goName": "NewMoneyColumn",
+      "phpName": "MoneyColumn",
       "title": { "vi": "Cột tiền tệ", "en": "Money column" },
       "summary": { "vi": "Định dạng số nguyên tiền tệ sang 390.000 đ, ₫390,000 hoặc ngoại tệ.", "en": "Formats integer minor-unit amounts as 390.000 đ, ₫390,000, or ISO currencies." }
     },
@@ -226,6 +246,7 @@
       "schemaType": "badge",
       "rustName": "BadgeColumn",
       "goName": "NewBadgeColumn",
+      "phpName": "BadgeColumn",
       "title": { "vi": "Cột nhãn trạng thái", "en": "Badge column" },
       "summary": { "vi": "Ánh xạ giá trị trạng thái sang nhãn rõ chữ và 5 màu ngữ nghĩa.", "en": "Maps raw status values to explicit labels across five semantic tones." }
     },
@@ -236,6 +257,7 @@
       "schemaType": "toggle",
       "rustName": "ToggleColumn",
       "goName": "NewToggleColumn",
+      "phpName": "ToggleColumn",
       "title": { "vi": "Cột công tắc chỉ đọc", "en": "Toggle column" },
       "summary": { "vi": "Công tắc chỉ đọc căn giữa kèm tên trợ năng Có/Không rõ ràng.", "en": "Centered read-only switch cell announcing explicit Yes/No accessibility state." }
     },
@@ -246,6 +268,7 @@
       "schemaType": "date",
       "rustName": "DateColumn",
       "goName": "NewDateColumn",
+      "phpName": "DateColumn",
       "title": { "vi": "Cột ngày & ngày giờ", "en": "Date column" },
       "summary": { "vi": "Thẻ <time> định dạng ngày hoặc ngày giờ theo múi giờ panel.", "en": "Semantic <time> cell formatting dates or timestamps in the panel timezone." }
     },
@@ -256,6 +279,7 @@
       "schemaType": "image",
       "rustName": "ImageColumn",
       "goName": "NewImageColumn",
+      "phpName": "ImageColumn",
       "title": { "vi": "Cột ảnh thu nhỏ", "en": "Image column" },
       "summary": { "vi": "Ảnh thu nhỏ vuông hoặc tròn tải cùng nguồn từ Row.media, có biểu tượng dự phòng khi trống.", "en": "Square or circular same-origin thumbnail from Row.media with a muted fallback icon when empty." }
     },
@@ -266,6 +290,7 @@
       "schemaType": "reorderable",
       "rustName": "Table::reorderable",
       "goName": "(*Table).Reorderable",
+      "phpName": "Table::reorderable",
       "title": { "vi": "Bảng kéo thả sắp xếp", "en": "Reorderable table" },
       "summary": { "vi": "Tay nắm kéo thả và phím mũi tên đổi thứ tự dòng, lưu một lần cho cả danh sách.", "en": "Drag handles and arrow keys reorder rows, saved once for the whole list." }
     },
@@ -276,6 +301,7 @@
       "schemaType": "select",
       "rustName": "SelectFilter",
       "goName": "NewSelectFilter",
+      "phpName": "SelectFilter",
       "title": { "vi": "Bộ lọc danh sách & chip", "en": "Select filter" },
       "summary": { "vi": "Lọc theo danh sách thả xuống, dải nút chip hoặc quan hệ từ xa.", "en": "Dropdown, pill chip strip, or remote relationship filter on list tables." }
     },
@@ -286,6 +312,7 @@
       "schemaType": "ternary",
       "rustName": "TernaryFilter",
       "goName": "NewTernaryFilter",
+      "phpName": "TernaryFilter",
       "title": { "vi": "Bộ lọc ba trạng thái", "en": "Ternary filter" },
       "summary": { "vi": "Lọc cột boolean theo Tất cả, nhãn Đúng tuỳ chọn hoặc nhãn Sai.", "en": "Three-state boolean filter switching between All, custom True, and False." }
     },
@@ -296,6 +323,7 @@
       "schemaType": "text",
       "rustName": "TextEntry",
       "goName": "NewTextEntry",
+      "phpName": "TextEntry",
       "title": { "vi": "Mục chữ", "en": "Text entry" },
       "summary": { "vi": "Hiển thị chữ chỉ đọc, chữ đơn cách, nút sao chép, chuỗi giữ chỗ và tiêu đề quan hệ belongs_to.", "en": "Read-only text with monospace, copy button, muted placeholder, and belongs_to title." }
     },
@@ -306,6 +334,7 @@
       "schemaType": "number",
       "rustName": "NumberEntry",
       "goName": "NewNumberEntry",
+      "phpName": "NumberEntry",
       "title": { "vi": "Mục số", "en": "Number entry" },
       "summary": { "vi": "Định dạng số nguyên hoặc thập phân theo ngôn ngữ panel, có số lẻ và hậu tố đơn vị.", "en": "Locale-grouped integer or decimal entry with optional precision and unit suffix." }
     },
@@ -316,6 +345,7 @@
       "schemaType": "money",
       "rustName": "MoneyEntry",
       "goName": "NewMoneyEntry",
+      "phpName": "MoneyEntry",
       "title": { "vi": "Mục tiền tệ", "en": "Money entry" },
       "summary": { "vi": "Định dạng số nguyên tiền tệ sang 450.000 đ, ₫450,000 hoặc mã tiền tệ ISO 4217.", "en": "Formats integer minor-unit amounts as 450.000 đ, ₫450,000, or ISO 4217 currencies." }
     },
@@ -326,6 +356,7 @@
       "schemaType": "badge",
       "rustName": "BadgeEntry",
       "goName": "NewBadgeEntry",
+      "phpName": "BadgeEntry",
       "title": { "vi": "Mục nhãn trạng thái", "en": "Badge entry" },
       "summary": { "vi": "Ánh xạ giá trị trạng thái sang nhãn có chữ rõ nghĩa với 5 màu ngữ nghĩa.", "en": "Maps raw status values to explicit labels across five semantic tones." }
     },
@@ -336,6 +367,7 @@
       "schemaType": "boolean",
       "rustName": "BooleanEntry",
       "goName": "NewBooleanEntry",
+      "phpName": "BooleanEntry",
       "title": { "vi": "Mục đúng/sai", "en": "Boolean entry" },
       "summary": { "vi": "Hiển thị nhãn trạng thái chỉ đọc Có/Không hoặc cặp nhãn nghiệp vụ tuỳ chỉnh.", "en": "Read-only status badge showing localized Yes/No or custom true/false labels." }
     },
@@ -346,6 +378,7 @@
       "schemaType": "date",
       "rustName": "DateEntry",
       "goName": "NewDateEntry",
+      "phpName": "DateEntry",
       "title": { "vi": "Mục ngày & ngày giờ", "en": "Date entry" },
       "summary": { "vi": "Thẻ <time> chỉ đọc định dạng ngày lịch hoặc ngày giờ theo múi giờ panel.", "en": "Read-only semantic <time> entry formatting calendar dates or timestamps in the panel timezone." }
     },
@@ -356,6 +389,7 @@
       "schemaType": "image",
       "rustName": "ImageEntry",
       "goName": "NewImageEntry",
+      "phpName": "ImageEntry",
       "title": { "vi": "Mục xem ảnh", "en": "Image entry" },
       "summary": { "vi": "Ảnh bo góc hoặc lưới nhiều ảnh chỉ đọc trên trang Xem, bấm mở hộp thoại xem ảnh kích thước lớn.", "en": "Read-only rounded image or multi-image grid on view pages that opens a full-size Dialog viewer." }
     },
@@ -366,6 +400,7 @@
       "schemaType": "edit",
       "rustName": "EditAction",
       "goName": "EditAction",
+      "phpName": "Table::editAction",
       "title": { "vi": "Thao tác sửa dòng", "en": "Edit action" },
       "summary": { "vi": "Mở trang sửa bản ghi trên từng dòng được policy cho phép cập nhật.", "en": "Opens the record edit form on rows permitted by the resource update policy." }
     },
@@ -376,6 +411,7 @@
       "schemaType": "delete",
       "rustName": "DeleteAction",
       "goName": "DeleteAction",
+      "phpName": "Table::deleteAction",
       "title": { "vi": "Thao tác xoá dòng", "en": "Delete action" },
       "summary": { "vi": "Hộp thoại xác nhận xoá một bản ghi, ẩn tự động khi không có quyền.", "en": "Confirmation dialog deleting one record, hidden when row policy denies." }
     },
@@ -386,6 +422,7 @@
       "schemaType": "restore",
       "rustName": "RestoreAction",
       "goName": "RestoreAction",
+      "phpName": "Table::restoreAction",
       "title": { "vi": "Khôi phục từ thùng rác", "en": "Restore action" },
       "summary": { "vi": "Khôi phục bản ghi đã xoá mềm từng dòng hoặc hàng loạt theo quyền can_restore.", "en": "Restores soft-deleted rows individually or in bulk, gated by can_restore." }
     },
@@ -396,6 +433,7 @@
       "schemaType": "force_delete",
       "rustName": "ForceDeleteAction",
       "goName": "ForceDeleteAction",
+      "phpName": "Table::forceDeleteAction",
       "title": { "vi": "Xoá vĩnh viễn", "en": "Force delete action" },
       "summary": { "vi": "Xoá cứng bản ghi trong thùng rác kèm hộp gõ lại tên và quyền can_force_delete riêng.", "en": "Permanently deletes trashed rows behind type-name confirmation and can_force_delete." }
     },
@@ -406,6 +444,7 @@
       "schemaType": "bulk_delete",
       "rustName": "BulkDeleteAction",
       "goName": "BulkDeleteAction",
+      "phpName": "Table::bulkDeleteAction",
       "title": { "vi": "Xoá hàng loạt", "en": "Bulk delete action" },
       "summary": { "vi": "Chọn nhiều dòng (1–100), xoá trong giao dịch và báo số dòng bỏ qua.", "en": "Multi-row transactional delete (1–100 keys) reporting exact skipped counts." }
     },
@@ -416,6 +455,7 @@
       "schemaType": "custom",
       "rustName": "Action",
       "goName": "NewAction",
+      "phpName": "Action",
       "title": { "vi": "Thao tác tự định nghĩa", "en": "Custom action" },
       "summary": { "vi": "Thao tác dòng, đầu trang và hàng loạt có can_run bắt buộc, hộp xác nhận, biểu mẫu riêng và hành động dạng liên kết.", "en": "Row, header, and bulk actions with mandatory can_run checks, confirmations, typed forms, and link actions." }
     },
@@ -426,6 +466,7 @@
       "schemaType": "csv_export",
       "rustName": "CsvExport",
       "goName": "NewCSVExport",
+      "phpName": "CsvExport",
       "title": { "vi": "Xuất CSV", "en": "CSV export" },
       "summary": { "vi": "Xuất bảng theo bộ lọc hoặc dòng đang chọn với BOM UTF-8 cho Excel và chống chèn công thức CSV.", "en": "Exports filtered or selected rows with Excel UTF-8 BOM and CSV formula injection escaping." }
     },
@@ -436,6 +477,7 @@
       "schemaType": "csv_import",
       "rustName": "CsvImport",
       "goName": "NewCSVImport",
+      "phpName": "CsvImport",
       "title": { "vi": "Nhập CSV", "en": "CSV import" },
       "summary": { "vi": "Hộp thoại tải tệp mẫu .csv, kiểm tra theo danh sách cột và báo lỗi từng dòng trong một giao dịch.", "en": "Dialog with downloadable .csv template, allowlisted columns, and transactional per-row error reporting." }
     },
@@ -446,6 +488,7 @@
       "schemaType": "stats",
       "rustName": "StatsWidget",
       "goName": "NewStatsWidget",
+      "phpName": "StatsWidget",
       "title": { "vi": "Widget thẻ số liệu", "en": "Stats widget" },
       "summary": { "vi": "Lưới thẻ KPI số, tiền tệ rút gọn và phần trăm kèm chip xu hướng.", "en": "KPI card grid formatting numbers, compact money, percentages, and trend chips." }
     },
@@ -456,6 +499,7 @@
       "schemaType": "table",
       "rustName": "TableWidget",
       "goName": "NewTableWidget",
+      "phpName": "TableWidget",
       "title": { "vi": "Widget bảng mới nhất", "en": "Table widget" },
       "summary": { "vi": "Bảng gọn hiển thị N bản ghi mới nhất theo phạm vi dòng của người dùng.", "en": "Compact dashboard table showing the latest N scoped records of a resource." }
     },
@@ -466,6 +510,7 @@
       "schemaType": "chart",
       "rustName": "ChartWidget",
       "goName": "NewChartWidget",
+      "phpName": "ChartWidget",
       "title": { "vi": "Widget biểu đồ", "en": "Chart widget" },
       "summary": { "vi": "Biểu đồ cột chồng, cột nhóm, đường và vùng hero vẽ trên tino-ui, hỗ trợ đổi khoảng thời gian độc lập.", "en": "Stacked bar, grouped bar, line, and hero area charts on tino-ui with independent range switching." }
     },
@@ -476,6 +521,7 @@
       "schemaType": "relation_manager",
       "rustName": "RelationManager",
       "goName": "NewHasMany / NewBelongsToMany",
+      "phpName": "HasManyRelation / BelongsToManyRelation",
       "title": { "vi": "Quản lý bản ghi liên quan", "en": "Relation manager" },
       "summary": { "vi": "Bảng bản ghi con has_many và belongs_to_many đặt ngoài form sửa và xem, hỗ trợ chỉ hiện ở trang xem, nút ở trạng thái trống và hộp thoại riêng.", "en": "Embedded has_many and belongs_to_many tables below edit and view pages, with view-only mode, empty-state action buttons, and isolated modals." }
     }

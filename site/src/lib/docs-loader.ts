@@ -1,4 +1,4 @@
-// Build-time loader reading `site/content/docs/{rust|go}/{vi|en}/**/*.md` into typed navigation trees,
+// Build-time loader reading `site/content/docs/{rust|go|php}/{vi|en}/**/*.md` into typed navigation trees,
 // static search indexes, and `/llms.txt`. Cached in memory across `next build` static workers.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -195,7 +195,7 @@ export function getLlmsTxt(): string {
   const lines: string[] = [
     "# Tinoleaf",
     "",
-    "> Typed admin panels for Laravel for Rust and Laravel Go. Servers declare resources, tables, forms, policies, and dashboard widgets in typed Rust or Go and emit language-neutral JSON schema v1 rendered by an embedded React interface built on Tino Design System v2.",
+    "> Typed admin panels for Laravel for Rust, Laravel Go, and Laravel PHP. Servers declare resources, tables, forms, policies, and dashboard widgets in typed Rust, Go, or PHP and emit language-neutral JSON schema v1 rendered by an embedded React interface built on Tino Design System v2.",
     "",
     `- Source repository: ${GITHUB_REPO_URL}`,
     `- Live Rust demo: ${SITE_URL}/rust/admin`,
@@ -205,6 +205,7 @@ export function getLlmsTxt(): string {
   const editions: Array<{ id: DocEdition; heading: string }> = [
     { id: "rust", heading: "Rust Edition — Laravel for Rust (0.x)" },
     { id: "go", heading: "Go Edition — Laravel Go (0.x)" },
+    { id: "php", heading: "PHP Edition — Laravel PHP (0.x)" },
   ];
 
   for (const ed of editions) {

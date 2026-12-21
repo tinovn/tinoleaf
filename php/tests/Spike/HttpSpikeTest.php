@@ -170,6 +170,8 @@ final class HttpSpikeTest extends TestCase
 
     public function test_sqlite_fold_function_is_registered_when_the_connection_opens(): void
     {
+        $this->requireSqlite();
+
         $this->assertSame('banh kem dau', DB::selectOne("select tinoleaf_fold('Bánh Kem Dâu') as f")->f);
         $nfd = \Normalizer::normalize('ĐỒ UỐNG', \Normalizer::FORM_D);
         $this->assertSame('do uong', DB::selectOne('select tinoleaf_fold(?) as f', [$nfd])->f);

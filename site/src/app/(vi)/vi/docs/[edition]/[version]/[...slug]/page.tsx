@@ -9,7 +9,7 @@ import { SiteDocs } from "../../../../../../../views/docs";
 export const dynamicParams = false;
 
 export function generateStaticParams(): Array<{ edition: DocEdition; version: string; slug: string[] }> {
-  const editions: DocEdition[] = ["rust", "go"];
+  const editions: DocEdition[] = ["rust", "go", "php"];
   return editions.flatMap((edition) =>
     getEditionSlugs(edition)
       .filter((s) => s.length > 0)

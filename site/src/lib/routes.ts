@@ -1,14 +1,15 @@
 // Pure route helpers shared by Server Components (Metadata, sitemap, docs loader) and Client Components.
-// Canonical paths have no trailing slash: `/`, `/vi`, `/docs/{rust|go}/0.x`, `/docs/{rust|go}/0.x/<slug>`.
+// Canonical paths have no trailing slash: `/`, `/vi`, `/docs/{rust|go|php}/0.x`, `/docs/{rust|go|php}/0.x/<slug>`.
 import type { Lang } from "../i18n";
 import type { DocEdition } from "./docs-types";
 
 export const SITE_URL = "https://tinoleaf.tino.page";
+export const DOC_EDITIONS: readonly DocEdition[] = ["rust", "go", "php"];
 export const DEFAULT_EDITION: DocEdition = "rust";
 export const DOC_VERSION = "0.x";
 
 export function isDocEdition(value: string): value is DocEdition {
-  return value === "rust" || value === "go";
+  return value === "rust" || value === "go" || value === "php";
 }
 
 export function docPath(slug = "", lang: Lang = "en", edition: DocEdition = DEFAULT_EDITION): string {
@@ -22,7 +23,7 @@ export function docMarkdownPath(slug = "", lang: Lang = "en", edition: DocEditio
 }
 
 /**
- * Resolves the target slug when switching between Rust and Go editions:
+ * Resolves the target slug when switching between Rust, Go, and PHP editions:
  * keeps the exact page if it exists in the target edition, otherwise falls back to the section overview page.
  */
 export function switchEditionSlug(currentSlug: string, targetSlugs: readonly string[]): string {

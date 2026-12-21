@@ -16,7 +16,7 @@ export interface DocsNavProps {
   edition: DocEdition;
   currentSlug: string;
   tree: DocNavTree;
-  otherEditionSlugs: readonly string[];
+  editionSlugs: Record<DocEdition, readonly string[]>;
 }
 
 function buildInitialOpenMap(currentSlug: string): Record<string, boolean> {
@@ -158,7 +158,7 @@ export function DocsSidebar(props: DocsNavProps) {
           lang={props.lang}
           edition={props.edition}
           currentSlug={props.currentSlug}
-          otherEditionSlugs={props.otherEditionSlugs}
+          editionSlugs={props.editionSlugs}
         />
       </div>
       <nav aria-label={s.docsNav} className="border-t border-tl-line pt-3.5">
@@ -222,7 +222,7 @@ export function DocsMobileBar(props: DocsNavProps) {
             lang={props.lang}
             edition={props.edition}
             currentSlug={props.currentSlug}
-            otherEditionSlugs={props.otherEditionSlugs}
+            editionSlugs={props.editionSlugs}
             onNavigated={() => setOpen(false)}
           />
           <nav aria-label={s.docsNav} className="mt-3.5 border-t border-tl-line pt-3">

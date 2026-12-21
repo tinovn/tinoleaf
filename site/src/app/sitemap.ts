@@ -17,7 +17,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${SITE_URL}/vi`, alternates: { languages: homeLanguages } },
   ];
 
-  for (const edition of ["rust", "go"] as DocEdition[]) {
+  for (const edition of ["rust", "go", "php"] as DocEdition[]) {
     for (const slug of getEditionSlugs(edition)) {
       const enUrl = `${SITE_URL}${docPath(slug, "en", edition)}`;
       const viUrl = `${SITE_URL}${docPath(slug, "vi", edition)}`;

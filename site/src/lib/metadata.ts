@@ -64,7 +64,7 @@ export function docMetadata(edition: DocEdition, slug: string, lang: Lang): Meta
   const s = siteText(lang);
   const page = getDocPage(edition, lang, slug);
   if (!page) return {};
-  const editionName = edition === "go" ? "Go" : "Rust";
+  const editionName = edition === "php" ? "PHP" : edition === "go" ? "Go" : "Rust";
   const title = `${page.title} — ${s.navDocs} (${editionName}) — Tinoleaf`;
   const description = page.description.replaceAll("`", "");
   const enPath = docPath(page.slug, "en", edition);
