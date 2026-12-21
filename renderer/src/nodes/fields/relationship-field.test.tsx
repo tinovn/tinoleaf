@@ -112,7 +112,7 @@ it("queries _options with q when typing and picks a server-filtered choice", asy
 
 it("shows loading state while server options are in flight and keeps a picked out-of-page choice", async () => {
   const user = userEvent.setup();
-  let resolveSearch!: (value: Options) => void;
+  let resolveSearch: ((value: Options) => void) | undefined;
   const { onChange } = setup({ value: "3", ctx: { labels: { category_id: "Bánh kem" } } }, (_r, _f, params) => {
     if (params?.q === "dac") {
       return new Promise<Options>((resolve) => {
@@ -126,10 +126,12 @@ it("shows loading state while server options are in flight and keeps a picked ou
   await user.clear(control());
   await user.type(control(), "dac");
   await waitFor(() => {
+    expect(resolveSearch).toBeTypeOf("function");
     expect(screen.getByRole("listbox").getAttribute("aria-busy")).toBe("true");
   });
   expect(screen.getByRole("status").textContent).toContain("Đang tải");
 
+  if (!resolveSearch) throw new Error('expected options query for "dac" to be in flight');
   resolveSearch({ data: [{ value: "99", label: "Bánh đặc biệt" }] });
   const remoteOption = await screen.findByRole("option", { name: "Bánh đặc biệt" });
   await user.click(remoteOption);
