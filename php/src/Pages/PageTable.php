@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Tinoleaf\Pages;
 
 use Closure;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
+use Tinoleaf\Panel;
 use Tinoleaf\Schema\CustomPageTableBlock;
 use Tinoleaf\Tables\Table;
 
@@ -117,12 +120,22 @@ final class PageTable
         return $built instanceof Table ? $built : Table::make();
     }
 
-    public function toSchema(string $resourceSlug): CustomPageTableBlock
-    {
+    /**
+     * @param  ?class-string<Model>  $ownerModelClass
+     */
+    public function toSchema(
+        string $resourceSlug,
+        ?Panel $panel = null,
+        ?Authenticatable $user = null,
+        ?string $ownerModelClass = null,
+    ): CustomPageTableBlock {
         $built = $this->buildTable()->toSchema(
             softDeletes: false,
             includeCsvExport: false,
             includeCsvImport: false,
+            panel: $panel,
+            user: $user,
+            ownerModelClass: $ownerModelClass,
         );
 
         return new CustomPageTableBlock(

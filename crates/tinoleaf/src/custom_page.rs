@@ -270,8 +270,9 @@ impl<U: Send + Sync + 'static> CustomPage<U> {
     }
 
     /// Builds `Page.blocks` filtered by `user`'s permissions: invisible widgets are stripped (empty groups
-    /// omitted), table blocks without `R::can_view_any(user)` are omitted, and form blocks carry `can_save`.
-    pub(crate) fn visible_blocks(&self, user: &U) -> Vec<CustomPageBlock> {
+    /// omitted), table blocks without `R::can_view_any(user)` are omitted (with `belongs_to` sort/search gated
+    /// per target resource access), and form blocks carry `can_save`.
+    pub(crate) fn visible_blocks(&self, panel: &Panel<U>, user: &U) -> Vec<CustomPageBlock> {
         let mut out = Vec::new();
         for block in &self.blocks {
             match block {
@@ -291,12 +292,15 @@ impl<U: Send + Sync + 'static> CustomPage<U> {
                 }
                 CustomPageBlockEntry::Table(table) => {
                     if table.can_view_any(user) {
+                        let spec = table.table_spec();
+                        let mut table_schema = spec.schema.clone();
+                        spec.gate_schema_for_user(panel, user, &mut table_schema);
                         out.push(CustomPageBlock::Table(CustomPageTableBlock {
                             id: table.id().to_owned(),
                             title: table.title().to_owned(),
                             description: table.description().map(str::to_owned),
                             resource: table.resource_slug().to_owned(),
-                            table: table.table_spec().schema.clone(),
+                            table: table_schema,
                         }));
                     }
                 }
@@ -446,7 +450,7 @@ impl<R: Resource> ErasedPageTable<R::User> for PageTable<R> {
             if let Some(narrow) = &self.narrow {
                 builder = narrow(builder, user);
             }
-            let builder = rows::filtered::<R>(panel.locale, &query, &self.table, builder)?;
+            let builder = rows::filtered::<R>(panel, user, &query, &self.table, builder)?;
             let page = builder
                 .paginate(rows::page_size(query.per_page, self.table.schema.per_page))
                 .await?;

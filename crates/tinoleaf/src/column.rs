@@ -33,6 +33,7 @@ pub(crate) struct Relation {
     pub(crate) model: TypeId,
     pub(crate) model_name: &'static str,
     pub(crate) title: &'static str,
+    pub(crate) title_is_text: bool,
 }
 
 impl Relation {
@@ -42,6 +43,19 @@ impl Relation {
             model: TypeId::of::<R>(),
             model_name: R::META.name,
             title: title.name(),
+            title_is_text: true,
+        }
+    }
+
+    pub(crate) fn for_column<R: Model, V: 'static>(foreign_key: &'static str, title: Column<R, V>) -> Self {
+        let title_is_text =
+            TypeId::of::<V>() == TypeId::of::<String>() || TypeId::of::<V>() == TypeId::of::<Option<String>>();
+        Self {
+            foreign_key,
+            model: TypeId::of::<R>(),
+            model_name: R::META.name,
+            title: title.name(),
+            title_is_text,
         }
     }
 }
@@ -214,14 +228,16 @@ impl<M: Model> TextColumn<M> {
     /// `TextColumn::make(Product::category_id).relationship(Category::name)`. The related model needs a
     /// resource in the panel.
     #[must_use]
-    pub fn relationship<R: Model, V>(mut self, title: Column<R, V>) -> Self {
-        self.relation = Some(Relation::new(self.base.column, title));
+    pub fn relationship<R: Model, V: 'static>(mut self, title: Column<R, V>) -> Self {
+        self.relation = Some(Relation::for_column(self.base.column, title));
         self
     }
 
-    /// Alias of [`TextColumn::relationship`] matching Go `BelongsTo` and PHP `belongsTo`.
+    /// Shows `title` of the related `belongs_to` record instead of the foreign key:
+    /// `TextColumn::make(Order::customer_id).belongs_to(Customer::name).sortable().searchable()`.
+    /// Searches and sorts run through the related resource's `can_view_any` and `query(user)`.
     #[must_use]
-    pub fn belongs_to<R: Model, V>(self, title: Column<R, V>) -> Self {
+    pub fn belongs_to<R: Model, V: 'static>(self, title: Column<R, V>) -> Self {
         self.relationship(title)
     }
 

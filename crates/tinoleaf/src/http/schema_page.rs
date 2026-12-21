@@ -80,7 +80,8 @@ pub(crate) async fn show<U: Authenticatable>(
                 }
                 let meta = resource.meta();
                 let spec = resource.table();
-                let mut table = spec.schema;
+                let mut table = spec.schema.clone();
+                spec.gate_schema_for_user(&panel, &user, &mut table);
                 table.header_actions = resource.list_header_actions(&user);
                 table.csv_export = spec
                     .csv_export
@@ -134,7 +135,7 @@ pub(crate) async fn show<U: Authenticatable>(
                     return Err(forbidden());
                 }
                 page_description = custom_page.description.clone();
-                page_blocks = custom_page.visible_blocks(&user);
+                page_blocks = custom_page.visible_blocks(&panel, &user);
                 let actions = custom_page.visible_header_actions(&user);
                 let cluster_slug = panel.cluster_for_custom_page(slug).map(|cluster| cluster.slug.as_str());
                 (
@@ -190,7 +191,7 @@ pub(crate) async fn show<U: Authenticatable>(
             if infolist.is_empty() {
                 return Err(not_found());
             }
-            let viewable = resource.viewable(&user, key, true).await?;
+            let viewable = resource.viewable(&panel, &user, key, true).await?;
             let can = Can {
                 create: false,
                 update: viewable.can.update,
@@ -221,7 +222,7 @@ pub(crate) async fn show<U: Authenticatable>(
         }
         [slug, key, "edit"] => {
             let resource = panel.find_resource(slug).ok_or_else(not_found)?;
-            let viewable = resource.viewable(&user, key, false).await?;
+            let viewable = resource.viewable(&panel, &user, key, false).await?;
             relations = viewable.relations;
             let meta = resource.meta();
             let cluster_slug = panel.cluster_for_resource(slug).map(|cluster| cluster.slug.as_str());

@@ -6,7 +6,7 @@ description: Cột văn bản đa năng trong Rust hỗ trợ tìm kiếm không
 order: 50.1
 ---
 
-`TextColumn` chiếu bất kỳ cột model nào thành văn bản thuần (không bao giờ chèn HTML thô), đồng thời hỗ trợ dòng phụ `.description(..)`, chữ đơn cách `.mono()`, nút sao chép nhanh `.copyable()` và nạp tiêu đề quan hệ `.relationship(..)` qua phạm vi của resource đích.
+`TextColumn` chiếu bất kỳ cột model nào thành văn bản thuần (không bao giờ chèn HTML thô), đồng thời hỗ trợ dòng phụ `.description(..)`, chữ đơn cách `.mono()`, nút sao chép nhanh `.copyable()` và cột quan hệ `.belongs_to(..)` (hoặc `.relationship(..)`) có sắp xếp và tìm kiếm không dấu qua phạm vi của resource đích.
 
 :::showcase column-text
 
@@ -52,7 +52,7 @@ TextColumn::make(Product::name).label("Sản phẩm")
 
 ### `searchable` {#searchable}
 
-Đưa cột vào phạm vi tìm kiếm `?q=` (bỏ dấu tiếng Việt tự động trên SQLite, PostgreSQL và MySQL / MariaDB). Không áp dụng cho cột gắn `.relationship(..)`.
+Đưa cột vào phạm vi tìm kiếm `?q=` (bỏ dấu tiếng Việt tự động trên SQLite, PostgreSQL và MySQL / MariaDB). Hỗ trợ cả cột trực tiếp của model lẫn cột quan hệ `.belongs_to(..)` trỏ tới cột chuỗi trên resource đích.
 
 ```rust check="TextColumn,make,searchable"
 TextColumn::make(Product::name).searchable()
@@ -60,7 +60,7 @@ TextColumn::make(Product::name).searchable()
 
 ### `sortable` {#sortable}
 
-Cho phép sắp xếp tăng/giảm qua `?sort=<cột>&dir=asc|desc` (luôn kèm khoá chính làm tiêu chí phụ). Không áp dụng cho cột gắn `.relationship(..)`.
+Cho phép sắp xếp tăng/giảm qua `?sort=<cột>&dir=asc|desc` (luôn kèm khoá chính làm tiêu chí phụ; cột quan hệ `.belongs_to(..)` luôn xếp các dòng rỗng hoặc ngoài phạm vi xuống cuối danh sách trên cả ba hệ CSDL).
 
 ```rust check="TextColumn,make,sortable"
 TextColumn::make(Product::name).sortable()
@@ -90,13 +90,14 @@ Thêm nút sao chép nhanh bên cạnh giá trị ô kèm nhãn trợ năng rõ 
 TextColumn::make(Product::sku).copyable()
 ```
 
-### `relationship` {#relationship}
+### `belongs_to` và `relationship` {#relationship}
 
-Đổi khoá ngoại sang cột tiêu đề của model đích, truy vấn qua `TargetResource::query(user)` và `can_view_any` (ô trả rỗng nếu người dùng không có quyền liệt kê resource đích).
+Đổi khoá ngoại sang cột tiêu đề của model đích bằng `.belongs_to(..)` (hoặc bí danh `.relationship(..)`), đồng thời cho phép nối `.sortable()` và `.searchable()` ngay trên cột quan hệ:
 
-```rust check="TextColumn,make,relationship"
-TextColumn::make(Product::category_id).relationship(Category::name)
-```
+{{snippet:order-table-columns}}
+
+- **Tôn trọng phạm vi `TargetResource` và không nhân bản dòng:** cả điều kiện tìm kiếm không dấu `fk IN (SELECT ...)` lẫn biểu thức sắp xếp scalar subquery (`NULLS LAST`, kèm khoá chính bảng chính làm tiêu chí phụ) đều chạy qua `TargetResource::can_view_any(user)` và `TargetResource::query(user)` (tự loại bản ghi đã xoá mềm khi resource đích bật xoá mềm). Bản ghi liên quan ngoài phạm vi hoặc đã xoá mềm không bao giờ khớp `?q=` và được xếp như giá trị `NULL`.
+- **Chống dò tên qua kênh phụ:** khi `!TargetResource::can_view_any(user)`, `_schema` tự hạ `sortable: false` và `searchable: false` trên cột đó, còn `_rows`, `_relations` và `_export` bỏ qua cột này khi thực thi `?q=` và `?sort=` (rơi về `default_sort` / khoá chính thay vì trả `403`).
 
 ### `hide_below` {#hide-below}
 

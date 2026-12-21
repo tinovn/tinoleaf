@@ -212,6 +212,7 @@ impl Resource for OrderResource {
 
     fn table(table: Table<Order>) -> Table<Order> {
         table
+            // docs:start order-table-columns
             // docs:start order-code-link
             .column(
                 TextColumn::make(Order::code)
@@ -224,8 +225,10 @@ impl Resource for OrderResource {
             // docs:end
             .column(
                 TextColumn::make(Order::customer_id)
-                    .label("Khách")
-                    .relationship(Customer::name),
+                    .label("Khách hàng")
+                    .belongs_to(Customer::name)
+                    .sortable()
+                    .searchable(),
             )
             .column(
                 NumberColumn::make(Order::items_count)
@@ -236,6 +239,7 @@ impl Resource for OrderResource {
             .column(MoneyColumn::make(Order::total).label("Tổng").sortable())
             .column(status_badge())
             .column(DateColumn::make(Order::placed_at).label("Lúc đặt").sortable())
+            // docs:end
             .filter(
                 SelectFilter::make(Order::status)
                     .label("Trạng thái")

@@ -6,7 +6,7 @@ description: Cột văn bản đa năng trong PHP hỗ trợ tìm kiếm không 
 order: 50.1
 ---
 
-`TextColumn::make($column)` chiếu bất kỳ cột nào của model Eloquent thành văn bản thuần, hỗ trợ dòng phụ `->description($otherColumn)`, chữ đơn cách `->mono()`, nút sao chép `->copyable()`, cắt ngắn `->limit($chars)`, liên kết `->url(..)` / `->download()`, và nạp tiêu đề quan hệ `->relationship(..)` qua phạm vi của resource đích.
+`TextColumn::make($column)` chiếu bất kỳ cột nào của model Eloquent thành văn bản thuần, hỗ trợ dòng phụ `->description($otherColumn)`, chữ đơn cách `->mono()`, nút sao chép `->copyable()`, cắt ngắn `->limit($chars)`, liên kết `->url(..)` / `->download()`, và cột quan hệ `->belongsTo(..)` (hoặc `->relationship(..)`) có sắp xếp và tìm kiếm không dấu qua phạm vi của resource đích.
 
 :::showcase column-text
 
@@ -52,7 +52,7 @@ TextColumn::make('name')->label('Sản phẩm');
 
 ### `searchable` {#searchable}
 
-Đưa cột vào phạm vi tìm kiếm `?q=` (bỏ dấu tiếng Việt trên SQLite qua `Tinoleaf\Search\SqliteFold`, PostgreSQL và MySQL / MariaDB). Không dùng trên cột gắn `->relationship(..)`.
+Đưa cột vào phạm vi tìm kiếm `?q=` (bỏ dấu tiếng Việt trên SQLite qua `Tinoleaf\Search\SqliteFold`, PostgreSQL và MySQL / MariaDB). Hỗ trợ cả cột trực tiếp của model lẫn cột quan hệ `->belongsTo(..)` trỏ tới cột văn bản trên resource đích.
 
 ```php check="TextColumn,searchable"
 TextColumn::make('name')->searchable();
@@ -60,7 +60,7 @@ TextColumn::make('name')->searchable();
 
 ### `sortable` {#sortable}
 
-Cho phép sắp xếp qua `?sort=<cột>&dir=asc|desc` kèm khoá chính làm thứ tự phụ. Không dùng trên cột gắn `->relationship(..)`.
+Cho phép sắp xếp qua `?sort=<cột>&dir=asc|desc` kèm khoá chính làm thứ tự phụ (với cột `->belongsTo(..)`, các dòng rỗng hoặc ngoài phạm vi luôn nằm cuối danh sách `NULLS LAST` đồng nhất trên cả ba hệ CSDL).
 
 ```php check="TextColumn,sortable"
 TextColumn::make('name')->sortable();
@@ -90,13 +90,14 @@ Thêm nút sao chép nhanh bên cạnh giá trị trong ô.
 TextColumn::make('sku')->copyable();
 ```
 
-### `relationship` {#relationship}
+### `belongsTo` và `relationship` {#relationship}
 
-Đổi khoá ngoại sang cột tiêu đề của model đích qua `->relationship($modelOrRelation, $titleColumn = 'name')`, truy vấn qua `query($user)` và `Policy::viewAny` của resource đích.
+Đổi khoá ngoại sang cột tiêu đề của model đích qua `->belongsTo($modelOrRelation, $titleColumn = 'name')` (hoặc bí danh `->relationship(..)`), đồng thời cho phép nối `->sortable()` và `->searchable()` ngay trên cột quan hệ:
 
-```php check="TextColumn,relationship"
-TextColumn::make('category_id')->relationship(Category::class, 'name');
-```
+{{php-snippet:order-table-columns}}
+
+- **Tôn trọng phạm vi `TargetResource` và không nhân bản dòng:** cả điều kiện tìm kiếm không dấu `fk IN (SELECT ...)` lẫn biểu thức sắp xếp scalar subquery (`NULLS LAST`, kèm khoá chính bảng chính làm thứ tự phụ) đều chạy qua `Policy::viewAny` và `TargetResource::query($user)` (tự loại bản ghi đã xoá mềm khi model đích dùng `SoftDeletes`). Bản ghi liên quan ngoài phạm vi hoặc nằm trong thùng rác không bao giờ khớp `?q=` và được xếp như giá trị `NULL`.
+- **Chống dò tên qua kênh phụ:** khi người dùng không có quyền `viewAny` trên resource đích, `_schema` tự hạ `sortable: false` và `searchable: false` trên cột đó, còn `_rows`, `_relations` và `_export` bỏ qua cột này khi thực thi `?q=` và `?sort=` (rơi về `defaultSort` / khoá chính thay vì trả `403`).
 
 ### `hideBelow` {#hide-below}
 

@@ -147,7 +147,7 @@ type PageTableOf[U auth.Authenticatable] interface {
 type compiledPageTableRuntime[U auth.Authenticatable] interface {
 	blockID() string
 	canViewAny(ctx context.Context, user *U) (bool, error)
-	schemaBlock() schema.CustomPageTableBlock
+	schemaBlock(ctx context.Context, p *Panel[U], user *U) (schema.CustomPageTableBlock, error)
 	rows(r *web.Request, p *Panel[U], user *U) *web.Response
 }
 
@@ -212,14 +212,18 @@ func (c *compiledPageTable[M, U]) canViewAny(ctx context.Context, user *U) (bool
 	return c.runtime.canViewAny(ctx, user)
 }
 
-func (c *compiledPageTable[M, U]) schemaBlock() schema.CustomPageTableBlock {
+func (c *compiledPageTable[M, U]) schemaBlock(ctx context.Context, p *Panel[U], user *U) (schema.CustomPageTableBlock, error) {
+	gated, err := p.gateTableForUser(ctx, user, c.table, c.table.schema)
+	if err != nil {
+		return schema.CustomPageTableBlock{}, err
+	}
 	return schema.CustomPageTableBlock{
 		ID:          c.id,
 		Title:       c.title,
 		Description: c.description,
 		Resource:    c.runtime.m.slug,
-		Table:       c.table.schema,
-	}
+		Table:       gated,
+	}, nil
 }
 
 func (c *compiledPageTable[M, U]) rows(r *web.Request, p *Panel[U], user *U) *web.Response {
@@ -720,7 +724,11 @@ func (cp *compiledCustomPage[U]) schemaContent(ctx context.Context, p *Panel[U],
 				return nil, nil, err
 			}
 			if ok {
-				blocks = append(blocks, blk.table.schemaBlock())
+				tb, err := blk.table.schemaBlock(ctx, p, user)
+				if err != nil {
+					return nil, nil, err
+				}
+				blocks = append(blocks, tb)
 			}
 		case blk.form != nil:
 			fb, err := blk.form.schemaBlock(ctx, user)

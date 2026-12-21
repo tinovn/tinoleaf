@@ -14,7 +14,7 @@ Mark any direct `TextColumn` with `.searchable()` to enable the table search inp
 
 - **Vietnamese folding on SQLite, PostgreSQL, and MySQL:** Tinoleaf normalizes the query in Rust (mapping all 134 Vietnamese accented vowels and `đ`/`Đ` plus stripping Unicode combining marks `U+0300..U+036F` for NFD text) and folds database columns with the same table on every dialect—nested `replace()` on SQLite and MySQL/MariaDB, and a single `translate(lower(cast(... as text)), ...)` on PostgreSQL. Searching `banh mi` or `dak lak` matches both NFC (`Bánh mì Đắk Lắk`) and NFD (`Ba\u0301nh mi\u0300`) rows.
 - **Safety and limits:** SQL `LIKE` wildcards (`%`, `_`, `\`) are escaped on every dialect so literal characters match themselves, and `q` is capped at 100 Unicode characters (`422` if longer).
-- **Relationship columns:** relationship columns (`.relationship(..)`) cannot be marked `searchable` or `sortable` (`Panel::check` stops boot if attempted). See the Databases and search guide for PostgreSQL and MySQL indexing tips.
+- **`belongs_to` relationship columns:** columns using `.belongs_to(..)` (or `.relationship(..)`) support both `.searchable()` and `.sortable()` through subqueries scoped to `TargetResource::can_view_any(user)` and `TargetResource::query(user)` (zero row duplication, and automatically hidden/ignored when the user cannot view the target resource). See the Databases and search guide for foreign-key and title-column indexing tips.
 
 ## `SelectFilter` and `.chips()` {#select-filter}
 

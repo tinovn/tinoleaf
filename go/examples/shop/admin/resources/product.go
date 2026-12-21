@@ -52,9 +52,12 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 						HideBelow(schema.BreakpointMd),
 				).
 				Column(
-					tinoleaf.NewTextColumn(&p.CategoryID).
-						Label("Danh mục").
-						Relationship(func(c *models.Category) *string { return &c.Name }).
+					tinoleaf.BelongsTo(
+						tinoleaf.NewTextColumn(&p.CategoryID).Label("Danh mục"),
+						func(c *models.Category) *string { return &c.Name },
+					).
+						Sortable().
+						Searchable().
 						HideBelow(schema.BreakpointMd),
 				).
 				Column(tinoleaf.NewMoneyColumn(&p.Price).Label("Giá").Sortable()).

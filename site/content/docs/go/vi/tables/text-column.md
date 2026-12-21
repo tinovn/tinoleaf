@@ -6,7 +6,7 @@ description: Cột văn bản đa năng trong Go hỗ trợ tìm kiếm không d
 order: 50.1
 ---
 
-`tinoleaf.NewTextColumn` chiếu bất kỳ trường struct nào thành văn bản thuần, hỗ trợ dòng phụ `.Description(&p.Other)`, chữ đơn cách `.Mono()`, nút sao chép `.Copyable()`, liên kết `.URL(..)` / `.Download()`, và nạp tiêu đề quan hệ `.Relationship(..)` qua phạm vi của resource đích.
+`tinoleaf.NewTextColumn` chiếu bất kỳ trường struct nào thành văn bản thuần, hỗ trợ dòng phụ `.Description(&p.Other)`, chữ đơn cách `.Mono()`, nút sao chép `.Copyable()`, liên kết `.URL(..)` / `.Download()`, và cột quan hệ `tinoleaf.BelongsTo(..)` (hoặc `.BelongsTo(..)` / `.Relationship(..)`) có sắp xếp và tìm kiếm không dấu qua phạm vi của resource đích.
 
 :::showcase column-text
 
@@ -52,7 +52,7 @@ tinoleaf.NewTextColumn(&p.Name).Label("Sản phẩm")
 
 ### `Searchable` {#searchable}
 
-Đưa cột vào phạm vi tìm kiếm `?q=` (bỏ dấu tiếng Việt trên SQLite qua `go/sqlitefold`, PostgreSQL và MySQL / MariaDB). Không dùng trên cột gắn `.Relationship(..)`.
+Đưa cột vào phạm vi tìm kiếm `?q=` (bỏ dấu tiếng Việt trên SQLite qua `go/sqlitefold`, PostgreSQL và MySQL / MariaDB). Hỗ trợ cả cột trực tiếp của model lẫn cột quan hệ `BelongsTo` trỏ tới trường chuỗi (`string` / `*string`) trên resource đích.
 
 ```go check="NewTextColumn,Searchable"
 tinoleaf.NewTextColumn(&p.Name).Searchable()
@@ -60,7 +60,7 @@ tinoleaf.NewTextColumn(&p.Name).Searchable()
 
 ### `Sortable` {#sortable}
 
-Cho phép sắp xếp qua `?sort=<cột>&dir=asc|desc` kèm khoá chính làm thứ tự phụ. Không dùng trên cột gắn `.Relationship(..)`.
+Cho phép sắp xếp qua `?sort=<cột>&dir=asc|desc` kèm khoá chính làm thứ tự phụ (với cột `BelongsTo`, các dòng rỗng hoặc ngoài phạm vi luôn nằm cuối danh sách `NULLS LAST` đồng nhất trên cả ba hệ CSDL).
 
 ```go check="NewTextColumn,Sortable"
 tinoleaf.NewTextColumn(&p.Name).Sortable()
@@ -90,13 +90,14 @@ Thêm nút sao chép nhanh bên cạnh giá trị trong ô.
 tinoleaf.NewTextColumn(&p.SKU).Copyable()
 ```
 
-### `Relationship` {#relationship}
+### `BelongsTo` và `Relationship` {#relationship}
 
-Đổi khoá ngoại sang trường tiêu đề của model đích qua phương thức generic Go 1.27, truy vấn qua `Query` và `CanViewAny` của resource đích.
+Đổi khoá ngoại sang trường tiêu đề của model đích bằng hàm generic `tinoleaf.BelongsTo(col, title)` (hoặc phương thức `.BelongsTo(..)` / `.Relationship(..)`), đồng thời cho phép nối `.Sortable()` và `.Searchable()` ngay trên cột quan hệ:
 
-```go check="NewTextColumn,Relationship"
-tinoleaf.NewTextColumn(&p.CategoryID).Relationship(func(c *models.Category) *string { return &c.Name })
-```
+{{go-snippet:order-table-columns}}
+
+- **Tôn trọng phạm vi `TargetResource` và không nhân bản dòng:** cả điều kiện tìm kiếm không dấu `fk IN (SELECT ...)` lẫn biểu thức sắp xếp scalar subquery (`NULLS LAST`, kèm khoá chính bảng chính làm thứ tự phụ) đều chạy qua `CanViewAny` và `Query(ctx, user)` của resource đích (tự lọc `deleted_at IS NULL` khi resource đích dùng xoá mềm). Bản ghi liên quan ngoài phạm vi hoặc đã xoá mềm không bao giờ khớp `?q=` và được xếp như giá trị `NULL`.
+- **Chống dò tên qua kênh phụ:** khi `!targetRes.CanViewAny(ctx, user)`, `_schema` tự hạ `sortable: false` và `searchable: false` trên cột đó, còn `_rows`, `_relations` và `_export` bỏ qua cột này khi thực thi `?q=` và `?sort=` (rơi về `DefaultSort` / khoá chính thay vì trả `403`).
 
 ### `HideBelow` {#hide-below}
 

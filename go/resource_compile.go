@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/web"
 
 	"github.com/tinovn/tinoleaf/go/schema"
@@ -28,6 +29,10 @@ type resourceRuntime[U auth.Authenticatable] interface {
 	listHeaderActions(ctx context.Context, user *U) ([]schema.CustomAction, error)
 	// titles reads the title column of the records with keys, through Query(user).
 	titles(ctx context.Context, user *U, title column, keys []string) (map[string]schema.Scalar, error)
+	// scopedSearchIDs builds a subquery selecting _tl_rel.<pk> from Query(user) (live rows) where title matches text accent-insensitively.
+	scopedSearchIDs(ctx context.Context, user *U, title column, text string) (*db.Query, error)
+	// scopedSortSubqueries builds correlated (nullFlag, titleVal) scalar subqueries over Query(user) (live rows) for outerQualifiedFK.
+	scopedSortSubqueries(ctx context.Context, user *U, title column, outerQualifiedFK string) (*db.Query, *db.Query)
 	rows(r *web.Request, p *Panel[U], user *U) *web.Response
 	record(r *web.Request, p *Panel[U], user *U, key string) *web.Response
 	// infolistRecord answers GET _infolist: the declared entries of a record the user may view; 404 when

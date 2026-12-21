@@ -83,7 +83,7 @@ async fn an_admin_exports_filtered_paid_orders_as_utf8_bom_csv(app: Application)
     let body = response.text();
     assert!(body.starts_with('\u{feff}'), "expected UTF-8 BOM at start of CSV");
     let lines: Vec<&str> = body.trim_start_matches('\u{feff}').split("\r\n").collect();
-    assert_eq!(lines[0], "Đơn,Khách,Số món,Tổng,Trạng thái,Lúc đặt");
+    assert_eq!(lines[0], "Đơn,Khách hàng,Số món,Tổng,Trạng thái,Lúc đặt");
     assert_eq!(lines.len(), 3, "header + 1 paid order + trailing empty line: {lines:?}");
     assert!(lines[1].starts_with("DH-PAID-01,Lê Thị Lan,2,450000,Đã thanh toán,"));
     assert!(!body.contains("DH-NEW-02"));

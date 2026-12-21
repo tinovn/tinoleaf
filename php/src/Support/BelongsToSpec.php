@@ -24,6 +24,11 @@ final readonly class BelongsToSpec
         }
     }
 
+    public static function make(string $target, string $titleColumn = 'name'): self
+    {
+        return new self($target, $titleColumn);
+    }
+
     /** Whether $target names a loaded PHP class (such as an Eloquent Model class-string). */
     public function isModelClass(): bool
     {

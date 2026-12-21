@@ -6,7 +6,7 @@ description: Versatile text column in Go supporting accent-insensitive search, s
 order: 50.1
 ---
 
-`tinoleaf.NewTextColumn` projects any model field as plain escaped text while supporting secondary `.Description(&p.Other)` subtitles, `.Mono()` typography, `.Copyable()` clipboard buttons, `.URL(..)` / `.Download()` links, and scoped `.Relationship(..)` title resolution.
+`tinoleaf.NewTextColumn` projects any model field as plain escaped text while supporting secondary `.Description(&p.Other)` subtitles, `.Mono()` typography, `.Copyable()` clipboard buttons, `.URL(..)` / `.Download()` links, and scoped `tinoleaf.BelongsTo(..)` (or `.BelongsTo(..)` / `.Relationship(..)`) title resolution with sorting and accent-insensitive search.
 
 :::showcase column-text
 
@@ -52,7 +52,7 @@ tinoleaf.NewTextColumn(&p.Name).Label("Product")
 
 ### `Searchable` {#searchable}
 
-Includes the column in `?q=` table search (accent-insensitive Vietnamese folding on SQLite via `go/sqlitefold`, PostgreSQL, and MySQL / MariaDB). Not permitted on `.Relationship(..)` columns.
+Includes the column in `?q=` table search (accent-insensitive Vietnamese folding on SQLite via `go/sqlitefold`, PostgreSQL, and MySQL / MariaDB). Works on both direct model fields and `BelongsTo` columns pointing to a `string` or `*string` field on the target resource.
 
 ```go check="NewTextColumn,Searchable"
 tinoleaf.NewTextColumn(&p.Name).Searchable()
@@ -60,7 +60,7 @@ tinoleaf.NewTextColumn(&p.Name).Searchable()
 
 ### `Sortable` {#sortable}
 
-Whitelists the column for `?sort=<col>&dir=asc|desc` with primary-key tie-breaking. Not permitted on `.Relationship(..)` columns.
+Whitelists the column for `?sort=<col>&dir=asc|desc` with primary-key tie-breaking (on `BelongsTo` columns, null or out-of-scope rows consistently sort `NULLS LAST` across all three databases).
 
 ```go check="NewTextColumn,Sortable"
 tinoleaf.NewTextColumn(&p.Name).Sortable()
@@ -90,13 +90,14 @@ Renders a one-click copy button beside the cell value.
 tinoleaf.NewTextColumn(&p.SKU).Copyable()
 ```
 
-### `Relationship` {#relationship}
+### `BelongsTo` and `Relationship` {#relationship}
 
-Resolves a foreign-key field to the target model's title field via a Go 1.27 generic method, scoped through the target resource's `Query` and `CanViewAny`.
+Resolves a foreign-key field to the target model's title field via `tinoleaf.BelongsTo(col, title)` (or `.BelongsTo(..)` / `.Relationship(..)`), and supports chaining `.Sortable()` and `.Searchable()` directly on the relationship column:
 
-```go check="NewTextColumn,Relationship"
-tinoleaf.NewTextColumn(&p.CategoryID).Relationship(func(c *models.Category) *string { return &c.Name })
-```
+{{go-snippet:order-table-columns}}
+
+- **Scoped to `TargetResource` with zero row duplication:** both the accent-insensitive `?q=` `fk IN (SELECT ...)` subquery and the `?sort=` scalar subquery (`NULLS LAST` with main primary-key tie-breaking) run strictly through the target resource's `CanViewAny` and `Query(ctx, user)` (automatically excluding soft-deleted target rows). Out-of-scope or trashed target records never match `?q=` and sort as `NULL`.
+- **No hidden-record side channel:** when `!targetRes.CanViewAny(ctx, user)`, `_schema` automatically emits `sortable: false` and `searchable: false` on that column, while `_rows`, `_relations`, and `_export` ignore the column in `?q=` and `?sort=` (falling back to `DefaultSort` / primary key instead of returning `403`).
 
 ### `HideBelow` {#hide-below}
 

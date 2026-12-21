@@ -39,9 +39,41 @@ final class Search
      */
     public static function apply(Builder $query, string $table, array $columns, string $text): Builder
     {
+        $compiled = self::columnExpressions($query, $table, $columns, $text);
+        if ($compiled === null) {
+            return $query;
+        }
+
+        [$conditions, $pattern] = $compiled;
+
+        $query->where(static function (Builder $group) use ($conditions, $pattern): void {
+            foreach ($conditions as $index => $sql) {
+                if ($index === 0) {
+                    $group->whereRaw($sql, [$pattern]);
+                } else {
+                    $group->orWhereRaw($sql, [$pattern]);
+                }
+            }
+        });
+
+        return $query;
+    }
+
+    /**
+     * Compiles accent-folded SQL LIKE expressions and the bound LIKE pattern for `$columns` on `$table`,
+     * or returns `null` when `$text` trims to empty or `$columns` is empty.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  list<string>  $columns
+     * @return array{0: list<string>, 1: string}|null
+     */
+    public static function columnExpressions(Builder $query, string $table, array $columns, string $text): ?array
+    {
         $text = mb_trim($text);
         if ($text === '' || $columns === []) {
-            return $query;
+            return null;
         }
 
         self::assertPlainIdentifier($table, 'table');
@@ -64,17 +96,7 @@ final class Search
             $conditions[] = self::columnCondition($connection, $driver, $wrapped);
         }
 
-        $query->where(static function (Builder $group) use ($conditions, $pattern): void {
-            foreach ($conditions as $index => $sql) {
-                if ($index === 0) {
-                    $group->whereRaw($sql, [$pattern]);
-                } else {
-                    $group->orWhereRaw($sql, [$pattern]);
-                }
-            }
-        });
-
-        return $query;
+        return [$conditions, $pattern];
     }
 
     /**

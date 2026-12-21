@@ -6,7 +6,7 @@ description: Versatile text column in PHP supporting accent-insensitive search, 
 order: 50.1
 ---
 
-`TextColumn::make($column)` projects any Eloquent model column as plain escaped text while supporting secondary `->description($otherColumn)` subtitles, `->mono()` typography, `->copyable()` clipboard buttons, `->limit($chars)` truncation, `->url(..)` / `->download()` links, and scoped `->relationship(..)` title resolution.
+`TextColumn::make($column)` projects any Eloquent model column as plain escaped text while supporting secondary `->description($otherColumn)` subtitles, `->mono()` typography, `->copyable()` clipboard buttons, `->limit($chars)` truncation, `->url(..)` / `->download()` links, and scoped `->belongsTo(..)` (or `->relationship(..)`) title resolution with sorting and accent-insensitive search.
 
 :::showcase column-text
 
@@ -52,7 +52,7 @@ TextColumn::make('name')->label('Product');
 
 ### `searchable` {#searchable}
 
-Includes the column in `?q=` table search (accent-insensitive Vietnamese folding on SQLite via `Tinoleaf\Search\SqliteFold`, PostgreSQL, and MySQL / MariaDB). Not permitted on `->relationship(..)` columns.
+Includes the column in `?q=` table search (accent-insensitive Vietnamese folding on SQLite via `Tinoleaf\Search\SqliteFold`, PostgreSQL, and MySQL / MariaDB). Works on both direct model columns and `->belongsTo(..)` columns pointing to a string/text column on the target resource.
 
 ```php check="TextColumn,searchable"
 TextColumn::make('name')->searchable();
@@ -60,7 +60,7 @@ TextColumn::make('name')->searchable();
 
 ### `sortable` {#sortable}
 
-Whitelists the column for `?sort=<col>&dir=asc|desc` with primary-key tie-breaking. Not permitted on `->relationship(..)` columns.
+Whitelists the column for `?sort=<col>&dir=asc|desc` with primary-key tie-breaking (on `->belongsTo(..)` columns, null or out-of-scope rows consistently sort `NULLS LAST` across all three databases).
 
 ```php check="TextColumn,sortable"
 TextColumn::make('name')->sortable();
@@ -90,13 +90,14 @@ Renders a one-click copy button beside the cell value.
 TextColumn::make('sku')->copyable();
 ```
 
-### `relationship` {#relationship}
+### `belongsTo` and `relationship` {#relationship}
 
-Resolves a foreign-key column to the target model's title column via `->relationship($modelOrRelation, $titleColumn = 'name')`, scoped through the target resource's `query($user)` and `Policy::viewAny`.
+Resolves a foreign-key column to the target model's title column via `->belongsTo($modelOrRelation, $titleColumn = 'name')` (or its `->relationship(..)` alias), and supports chaining `->sortable()` and `->searchable()` directly on the relationship column:
 
-```php check="TextColumn,relationship"
-TextColumn::make('category_id')->relationship(Category::class, 'name');
-```
+{{php-snippet:order-table-columns}}
+
+- **Scoped to `TargetResource` with zero row duplication:** both the accent-insensitive `?q=` `fk IN (SELECT ...)` subquery and the `?sort=` scalar subquery (`NULLS LAST` with main primary-key tie-breaking) run strictly through the target resource's `Policy::viewAny` and `TargetResource::query($user)` (automatically excluding soft-deleted target rows). Out-of-scope or trashed target records never match `?q=` and sort as `NULL`.
+- **No hidden-record side channel:** when the current user lacks `viewAny` on the target resource, `_schema` automatically emits `sortable: false` and `searchable: false` on that column, while `_rows`, `_relations`, and `_export` ignore the column in `?q=` and `?sort=` (falling back to `defaultSort` / primary key instead of returning `403`).
 
 ### `hideBelow` {#hide-below}
 

@@ -58,7 +58,9 @@ impl Resource for ProductResource {
             .column(
                 TextColumn::make(Product::category_id)
                     .label("Danh mục")
-                    .relationship(Category::name)
+                    .belongs_to(Category::name)
+                    .sortable()
+                    .searchable()
                     .hide_below(Breakpoint::Md),
             )
             .column(MoneyColumn::make(Product::price).label("Giá").sortable())

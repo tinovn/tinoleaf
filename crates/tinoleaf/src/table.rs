@@ -229,12 +229,20 @@ impl<M: Model> Table<M> {
         self.clone().into_spec().schema
     }
 
-    pub(crate) fn into_spec(self) -> TableSpec {
+    pub(crate) fn into_spec(mut self) -> TableSpec {
         let header_schemas = self.header_actions.iter().map(|a| a.schema.clone()).collect();
         let reorderable = self.reorder.is_some();
         let mut empty_state = self.empty_state;
         if let (Some(state), Some(action)) = (&mut empty_state, &self.empty_action) {
             state.action = Some(action.clone());
+        }
+        if let Some(sort) = &mut self.default_sort
+            && let Some(rel_col) = self
+                .columns
+                .iter()
+                .find(|c| c.relation.is_some() && c.schema.sortable && c.source == sort.column)
+        {
+            sort.column = rel_col.schema.name.clone();
         }
         let schema = schema::Table {
             columns: self.columns.iter().map(|c| c.schema.clone()).collect(),
@@ -416,5 +424,30 @@ impl TableSpec {
             .iter()
             .find(|action| action.schema.name == name)
             .and_then(|action| action.as_header::<U>().cloned())
+    }
+
+    /// Strips `sortable`, `searchable`, and `default_sort` on `belongs_to` columns whose target
+    /// resource denies `can_view_any(user)`.
+    pub(crate) fn gate_schema_for_user<U: Send + Sync + 'static>(
+        &self,
+        panel: &crate::panel::Panel<U>,
+        user: &U,
+        table: &mut schema::Table,
+    ) {
+        for (spec, col_schema) in self.columns.iter().zip(&mut table.columns) {
+            if let Some(relation) = &spec.relation
+                && !relation.target_can_view_any(panel, user)
+            {
+                col_schema.sortable = false;
+                col_schema.searchable = false;
+                if table
+                    .default_sort
+                    .as_ref()
+                    .is_some_and(|sort| sort.column == col_schema.name || sort.column == spec.source)
+                {
+                    table.default_sort = None;
+                }
+            }
+        }
     }
 }

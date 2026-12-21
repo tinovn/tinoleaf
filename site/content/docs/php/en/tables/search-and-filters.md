@@ -14,7 +14,7 @@ Mark any direct `TextColumn` with `->searchable()` to enable the table search in
 
 - **Vietnamese folding on SQLite, PostgreSQL, and MySQL:** Tinoleaf always folds the query with `Fold::contains(Fold::fold($q))` and folds the column with the same table on every dialect via `Search::apply(...)` — `tinoleaf_fold(col)` (or nested `replace()`) on SQLite, a single `translate(lower(cast(... as text)), ...)` on PostgreSQL, and backtick-quoted nested `replace()` over `lower(cast(... as char))` on MySQL/MariaDB. Searching `banh mi` or `dak lak` matches both NFC (`Bánh mì Đắk Lắk`) and NFD (`Ba\u0301nh mi\u0300`) rows.
 - **Safety and limits:** `Fold::contains` escapes `\`, `%`, and `_` on every database driver (`escape '\'` on SQLite and PostgreSQL, `escape '\\'` on MySQL/MariaDB), and `q` is capped at 100 Unicode characters (`422` if longer).
-- **Relationship columns:** relationship columns (`->relationship(..)`) cannot be marked `searchable` or `sortable`. See the Databases and search guide for PostgreSQL and MySQL indexing tips.
+- **`belongs_to` relationship columns:** columns using `->belongsTo(..)` (or `->relationship(..)`) support both `->searchable()` and `->sortable()` through subqueries scoped to the target resource's `Policy::viewAny` and `TargetResource::query($user)` (zero row duplication, and automatically hidden/ignored when the user cannot view the target resource). See the Databases and search guide for foreign-key and title-column indexing tips.
 
 ## `SelectFilter` and `->chips()` {#select-filter}
 

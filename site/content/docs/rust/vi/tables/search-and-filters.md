@@ -14,7 +14,7 @@ Gắn `.searchable()` lên các `TextColumn` trực tiếp của model để b�
 
 - **Gộp dấu tiếng Việt trên SQLite, PostgreSQL và MySQL:** Tinoleaf chuẩn hoá từ khoá trong Rust (bảng 134 chữ cái tiếng Việt có dấu cùng `đ`/`Đ` và gỡ dấu tổ hợp Unicode `U+0300..U+036F` cho dữ liệu NFD), đồng thời gộp dấu cột SQL bằng cùng bảng trên cả ba hệ — `replace()` lồng trên SQLite và MySQL/MariaDB, một lời gọi `translate(lower(cast(... as text)), ...)` trên PostgreSQL. Gõ `banh mi` hay `dak lak` đều khớp cả chuỗi NFC (`Bánh mì Đắk Lắk`) lẫn NFD (`Ba\u0301nh mi\u0300`).
 - **An toàn và giới hạn độ dài:** các ký tự đại diện của `LIKE` (`%`, `_`, `\`) được thoát tự động trên cả ba hệ để khớp đúng ký tự thật; từ khoá `q` giới hạn tối đa 100 ký tự Unicode (dài hơn trả `422`).
-- **Cột quan hệ:** cột quan hệ (`.relationship(..)`) chưa hỗ trợ `searchable` hoặc `sortable` (`Panel::check` sẽ báo lỗi ngay khi khởi động). Xem thêm hướng dẫn Cơ sở dữ liệu và tìm kiếm để đánh chỉ mục cho bảng lớn.
+- **Cột quan hệ `belongs_to`:** cột gắn `.belongs_to(..)` (hoặc `.relationship(..)`) hỗ trợ đầy đủ `.searchable()` và `.sortable()` thông qua subquery tôn trọng `TargetResource::can_view_any(user)` và `TargetResource::query(user)` (không nhân bản dòng, tự ẩn cờ và bỏ qua khi người dùng thiếu quyền xem resource đích). Xem thêm hướng dẫn Cơ sở dữ liệu và tìm kiếm để đánh chỉ mục khoá ngoại và cột tiêu đề cho bảng lớn.
 
 ## Bộ lọc `SelectFilter` và `.chips()` {#select-filter}
 
