@@ -1,0 +1,32 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tinoleaf\Schema;
+
+use JsonSerializable;
+
+/** Text table column with optional description, mono font, copy button, character limit, and link ($defs/TextColumn). */
+final readonly class TextColumn implements Column, JsonSerializable
+{
+    use SerializesToSchemaJson;
+
+    public const string TYPE = 'text';
+
+    public string $type;
+
+    public function __construct(
+        public string $name,
+        public string $label,
+        public bool $sortable = false,
+        public bool $searchable = false,
+        public ?Breakpoint $hide_below = null,
+        public ?string $description = null,
+        public bool $mono = false,
+        public bool $copyable = false,
+        public ?int $limit = null,
+        public ?TextLink $link = null,
+    ) {
+        $this->type = self::TYPE;
+    }
+}

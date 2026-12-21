@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tinoleaf\Schema;
+
+use JsonSerializable;
+use Tinoleaf\Schema\Attributes\ListOf;
+use Tinoleaf\Schema\Attributes\OneOf;
+use Tinoleaf\Schema\Attributes\ValueKind;
+
+/** Resource list table specification: columns, filters, actions, sorting, paging, and CSV ($defs/Table). */
+final readonly class Table implements JsonSerializable
+{
+    use SerializesToSchemaJson;
+
+    /**
+     * @param  list<Column>  $columns
+     * @param  list<Filter>  $filters
+     * @param  list<RowAction>  $actions
+     * @param  list<BulkAction>  $bulk_actions
+     * @param  list<CustomAction>  $header_actions
+     */
+    public function __construct(
+        #[OneOf(Column::class)]
+        public array $columns,
+        #[OneOf(Filter::class)]
+        public array $filters = [],
+        #[OneOf(RowAction::class)]
+        public array $actions = [],
+        #[OneOf(BulkAction::class)]
+        public array $bulk_actions = [],
+        #[ListOf(CustomAction::class)]
+        public array $header_actions = [],
+        public ?Sort $default_sort = null,
+        public ?int $per_page = null,
+        public ?EmptyState $empty_state = null,
+        public bool $soft_deletes = false,
+        public ?CsvExportSpec $csv_export = null,
+        public ?CsvImportSpec $csv_import = null,
+        #[ValueKind('const_true')]
+        public bool $reorderable = false,
+    ) {}
+}
