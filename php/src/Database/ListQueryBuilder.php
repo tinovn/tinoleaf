@@ -13,6 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Tinoleaf\Panel;
 use Tinoleaf\Schema\Choice;
 use Tinoleaf\Schema\Column as SchemaColumn;
+use Tinoleaf\Schema\DateRangeFilter as SchemaDateRangeFilter;
 use Tinoleaf\Schema\SelectFilter as SchemaSelectFilter;
 use Tinoleaf\Schema\TernaryFilter as SchemaTernaryFilter;
 use Tinoleaf\Schema\TextColumn as SchemaTextColumn;
@@ -21,7 +22,9 @@ use Tinoleaf\Support\I18n;
 use Tinoleaf\Support\KeyParser;
 use Tinoleaf\Support\ValidationText;
 use Tinoleaf\Tables\Columns\Column;
+use Tinoleaf\Tables\Filters\DateRangeFilter;
 use Tinoleaf\Tables\Filters\Filter;
+use Tinoleaf\Tables\Filters\FilterQueryEvaluator;
 use Tinoleaf\Tables\Filters\SelectFilter;
 use Tinoleaf\Tables\Filters\TernaryFilter;
 use Tinoleaf\Tables\Table;
@@ -131,6 +134,23 @@ final class ListQueryBuilder
                         continue;
                     }
 
+                    $dateRangeFilter = self::findDateRangeFilter($resolvedTable, $filterName);
+                    if ($dateRangeFilter !== null) {
+                        $ok = FilterQueryEvaluator::applyDateRangeFilter(
+                            $query,
+                            $model,
+                            $resolvedTable,
+                            $dateRangeFilter,
+                            (string) $rawVal,
+                            $panel->getTimezone(),
+                        );
+                        if (! $ok) {
+                            $errors['filter.'.$filterName][] = I18n::get('unknown_filter', $locale);
+                        }
+
+                        continue;
+                    }
+
                     [$matched, $parsedVal] = self::parseFilterValue(
                         $resolvedTable,
                         $model,
@@ -147,6 +167,21 @@ final class ListQueryBuilder
                     $query->where($model->qualifyColumn($filterName), '=', $parsedVal);
                 }
             }
+        }
+
+        // Sentence-based advanced filter rules (`?rules=<JSON>`).
+        $rulesOk = FilterQueryEvaluator::applyRules(
+            $query,
+            $panel,
+            $user,
+            $model,
+            $modelClass,
+            $resolvedTable,
+            $request,
+            $panel->getTimezone(),
+        );
+        if (! $rulesOk) {
+            $errors['rules'][] = I18n::get('invalid_filter_rules', $locale);
         }
 
         // Sort & direction.
@@ -447,6 +482,20 @@ final class ListQueryBuilder
         }
 
         return [null, null];
+    }
+
+    private static function findDateRangeFilter(Table $table, string $filterName): DateRangeFilter|SchemaDateRangeFilter|null
+    {
+        foreach ($table->getFilters() as $filter) {
+            if ($filter instanceof DateRangeFilter && $filter->getName() === $filterName) {
+                return $filter;
+            }
+            if ($filter instanceof SchemaDateRangeFilter && $filter->name === $filterName) {
+                return $filter;
+            }
+        }
+
+        return null;
     }
 
     /**

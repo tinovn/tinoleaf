@@ -31,6 +31,10 @@ type resourceRuntime[U auth.Authenticatable] interface {
 	titles(ctx context.Context, user *U, title column, keys []string) (map[string]schema.Scalar, error)
 	// scopedSearchIDs builds a subquery selecting _tl_rel.<pk> from Query(user) (live rows) where title matches text accent-insensitively.
 	scopedSearchIDs(ctx context.Context, user *U, title column, text string) (*db.Query, error)
+	// scopedLiveIDs builds a subquery selecting _tl_rel.<pk> from Query(user) (live rows).
+	scopedLiveIDs(ctx context.Context, user *U) *db.Query
+	// scopedTitleEqIDs builds a subquery selecting _tl_rel.<pk> from Query(user) (live rows) where title equals text.
+	scopedTitleEqIDs(ctx context.Context, user *U, title column, text string) *db.Query
 	// scopedSortSubqueries builds correlated (nullFlag, titleVal) scalar subqueries over Query(user) (live rows) for outerQualifiedFK.
 	scopedSortSubqueries(ctx context.Context, user *U, title column, outerQualifiedFK string) (*db.Query, *db.Query)
 	rows(r *web.Request, p *Panel[U], user *U) *web.Response

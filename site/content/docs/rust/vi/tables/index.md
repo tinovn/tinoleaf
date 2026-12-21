@@ -21,7 +21,8 @@ order: 50
 | Phương thức | Công dụng |
 | --- | --- |
 | `.column(..)` | Thêm cột `TextColumn`, `MoneyColumn`, `NumberColumn`, `BadgeColumn`, `ToggleColumn` hoặc `DateColumn` |
-| `.filter(..)` | Thêm `SelectFilter` (hộp chọn hoặc `.chips()`) hoặc `TernaryFilter` trên thanh công cụ bảng |
+| `.filter(..)` | Thêm `SelectFilter` (hộp chọn hoặc `.chips()`), `TernaryFilter` hoặc `DateRangeFilter` trên thanh công cụ bảng |
+| `.advanced_filters()` | Mở khung dựng câu điều kiện nâng cao (`?rules=`, tối đa 10 dòng `và`/`hoặc`) từ các cột không nhạy cảm của bảng; bổ sung hoặc ghi đè bằng `.advanced_filter_field(..)` / `.advanced_filter_fields(..)` |
 | `.default_sort(col, dir)` | Cột và chiều sắp xếp ban đầu `SortDirection::Asc` / `Desc` (mặc định khoá chính giảm dần) |
 | `.reorderable(col)` | Bật kéo thả đổi thứ tự dòng theo cột số nguyên (`i16`/`i32`/`i64`/`u16`/`u32`/`u64` hoặc `Option<...>`) qua `POST _records/{resource}/_reorder`; khi URL không có `sort`, `_rows` mặc định sắp theo cột này tăng dần rồi khoá |
 | `.before_reorder(hook)` | Chạy `|ctx: ActionContext<U>, records: Vec<M>| async move { ... }` trong cùng transaction trước khi ghi cột thứ tự; trả lỗi `422` (`invalid!`) để từ chối cả đợt |

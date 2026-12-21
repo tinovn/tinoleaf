@@ -50,6 +50,21 @@ for (const mode of MODES) {
     await page.getByRole("button", { name: "Tuỳ chỉnh bảng" }).click();
     await expect(page.getByRole("dialog", { name: "Tuỳ chỉnh bảng" })).toBeVisible();
     await shoot(page, `tuy-chinh-bang-${mode.name}`);
+    const sampleRules = encodeURIComponent(
+      JSON.stringify({
+        match: "all",
+        rules: [
+          { field: "total", op: "gte", value: 200000 },
+          { field: "status", op: "eq", value: "new" },
+        ],
+      }),
+    );
+    await page.goto(`/admin/orders?rules=${sampleRules}`);
+    await page.getByRole("combobox", { name: "Mốc nhanh Ngày đặt" }).selectOption("7d");
+    await shoot(page, `loc-don-hang-${mode.name}`);
+    await page.getByRole("button", { name: "Bộ lọc 2" }).click();
+    await expect(page.getByRole("dialog", { name: "Bộ lọc" })).toBeVisible();
+    await shoot(page, `loc-nang-cao-${mode.name}`);
     await context.close();
   });
 }

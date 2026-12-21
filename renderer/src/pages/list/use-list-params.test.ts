@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { Table } from "../../schema";
+import { buildExportCsvParams } from "../../actions/export-csv";
+import type { FilterQuery, Table } from "../../schema";
 import {
   defaultFilters,
   hasMissingDefaultFilters,
   readListState,
   resetListFilters,
+  setFilterRules,
   setTrashed,
   toRowsParams,
   writeListState,
@@ -169,5 +171,97 @@ describe("filter defaults (SelectFilter.default and TernaryFilter.default)", () 
     expect(reset.page).toBe(1);
     expect(reset.filters).toEqual({ status: "pending", paid: "false" });
     expect(writeListState(reset, defaultedTable).toString()).toBe("filter%5Bstatus%5D=pending&filter%5Bpaid%5D=false");
+  });
+});
+
+describe("DateRangeFilter and FilterQuery (?rules=)", () => {
+  const advancedTable: Table = {
+    columns: [
+      { type: "text", name: "code", label: "Mã đơn", sortable: true, searchable: true },
+      { type: "money", name: "total", label: "Tổng tiền", currency: "VND", sortable: true },
+    ],
+    filters: [
+      {
+        type: "date_range",
+        name: "placed_at",
+        label: "Ngày đặt",
+        default_from: "2026-12-01",
+        default_to: "2026-12-22",
+        presets: true,
+      },
+    ],
+    advanced_filters: [
+      {
+        name: "status",
+        label: "Trạng thái",
+        kind: "select",
+        options: [
+          { value: "new", label: "Mới" },
+          { value: "paid", label: "Đã thanh toán" },
+        ],
+      },
+      { name: "total", label: "Tổng tiền", kind: "money", currency: "VND" },
+      { name: "placed_at", label: "Ngày đặt", kind: "date" },
+      { name: "note", label: "Ghi chú", kind: "text" },
+      { name: "priority", label: "Ưu tiên", kind: "boolean" },
+    ],
+  };
+
+  it("materializes DateRangeFilter default_from..default_to and supports open-ended ranges", () => {
+    const initial = readListState(new URLSearchParams(""), advancedTable);
+    expect(initial.filters).toEqual({ placed_at: "2026-12-01..2026-12-22" });
+
+    const openFrom = readListState(new URLSearchParams("filter[placed_at]=2026-12-10.."), advancedTable);
+    expect(openFrom.filters).toEqual({ placed_at: "2026-12-10.." });
+    expect(toRowsParams(openFrom).filter).toEqual({ placed_at: "2026-12-10.." });
+  });
+
+  it("round-trips valid FilterQuery rules through URL, _rows, and _export and clears on reset", () => {
+    const query: FilterQuery = {
+      match: "any",
+      rules: [
+        { field: "total", op: "between", value: 200000, value_to: 500000 },
+        { field: "note", op: "is_empty" },
+        { field: "status", op: "eq", value: "new" },
+      ],
+    };
+    const base = readListState(new URLSearchParams("page=3"), advancedTable);
+    const withRules = setFilterRules(base, query);
+    expect(withRules.page).toBe(1);
+    expect(withRules.rules).toEqual(query);
+
+    const url = writeListState(withRules, advancedTable);
+    expect(url.get("rules")).toBe(JSON.stringify(query));
+    expect(readListState(url, advancedTable).rules).toEqual(query);
+    expect(toRowsParams(withRules).rules).toBe(JSON.stringify(query));
+    expect(buildExportCsvParams(withRules).rules).toBe(JSON.stringify(query));
+
+    const reset = resetListFilters(withRules, advancedTable);
+    expect(reset.rules).toBeUndefined();
+    expect(writeListState(reset, advancedTable).has("rules")).toBe(false);
+  });
+
+  it("ignores unknown fields, invalid operators, inverted between ranges, >10 rules, and >2048-byte payloads", () => {
+    const badCases = [
+      JSON.stringify({ match: "all", rules: [{ field: "password", op: "eq", value: "x" }] }),
+      JSON.stringify({ match: "all", rules: [{ field: "total", op: "contains", value: "100" }] }),
+      JSON.stringify({ match: "all", rules: [{ field: "total", op: "between", value: 500, value_to: 100 }] }),
+      JSON.stringify({ match: "all", rules: [{ field: "placed_at", op: "eq", value: "2026-02-30" }] }),
+      JSON.stringify({ match: "all", rules: [{ field: "status", op: "eq", value: "bogus" }] }),
+      JSON.stringify({
+        match: "all",
+        rules: Array.from({ length: 11 }, () => ({ field: "note", op: "is_empty" })),
+      }),
+      `${JSON.stringify({ match: "all", rules: [{ field: "note", op: "eq", value: "a" }] })}${" ".repeat(2050)}`,
+    ];
+    for (const raw of badCases) {
+      const params = new URLSearchParams();
+      params.set("rules", raw);
+      expect(readListState(params, advancedTable).rules, raw).toBeUndefined();
+    }
+    // Also ignored when table does not declare advanced_filters.
+    const noAdvParams = new URLSearchParams();
+    noAdvParams.set("rules", JSON.stringify({ match: "all", rules: [{ field: "note", op: "is_empty" }] }));
+    expect(readListState(noAdvParams, table).rules).toBeUndefined();
   });
 });

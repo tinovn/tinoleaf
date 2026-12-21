@@ -245,12 +245,17 @@ impl Resource for OrderResource {
             // docs:end
             .default_hidden(["note"])
             // docs:end
+            // docs:start order-advanced-filters
             .filter(
                 SelectFilter::make(Order::status)
                     .label("Trạng thái")
                     .options(status_choices())
                     .chips(),
             )
+            .filter(DateRangeFilter::make(Order::placed_at).label("Ngày đặt").presets())
+            .advanced_filters()
+            .advanced_filter_field(FilterField::text(Order::note).label("Ghi chú"))
+            // docs:end
             .default_sort(Order::placed_at, SortDirection::Desc)
             .action(ViewAction)
             .action(view_customer_action())

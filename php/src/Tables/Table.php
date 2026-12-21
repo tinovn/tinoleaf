@@ -33,6 +33,7 @@ use Tinoleaf\Schema\EditableCellSpec;
 use Tinoleaf\Schema\EmptyState;
 use Tinoleaf\Schema\EmptyStateAction;
 use Tinoleaf\Schema\Filter as SchemaFilter;
+use Tinoleaf\Schema\FilterFieldSpec;
 use Tinoleaf\Schema\ImageColumn as SchemaImageColumn;
 use Tinoleaf\Schema\MoneyColumn as SchemaMoneyColumn;
 use Tinoleaf\Schema\NumberColumn as SchemaNumberColumn;
@@ -48,7 +49,9 @@ use Tinoleaf\Tables\Columns\Column;
 use Tinoleaf\Tables\Columns\MoneyColumn;
 use Tinoleaf\Tables\Columns\NumberColumn;
 use Tinoleaf\Tables\Columns\TextColumn;
+use Tinoleaf\Tables\Filters\AdvancedFilterField;
 use Tinoleaf\Tables\Filters\Filter;
+use Tinoleaf\Tables\Filters\FilterQueryEvaluator;
 
 /**
  * Resource list table builder: columns, filters, row/header/bulk actions, sorting, reordering, paging, empty state, and CSV.
@@ -67,6 +70,11 @@ final class Table
 
     /** @var list<Filter|SchemaFilter> */
     private array $filters = [];
+
+    private bool $autoAdvancedFilters = false;
+
+    /** @var list<AdvancedFilterField|FilterFieldSpec> */
+    private array $explicitAdvancedFilters = [];
 
     /** @var list<BuiltinRowAction|Action> */
     private array $actions = [];
@@ -147,6 +155,43 @@ final class Table
     {
         foreach ($filters as $filter) {
             $this->filter($filter);
+        }
+
+        return $this;
+    }
+
+    /**
+     * Enables sentence-based advanced filters (`?rules=`), either auto-derived from non-sensitive
+     * table columns/filters (`true`) or from an explicit list of `AdvancedFilterField`/`FilterFieldSpec`.
+     *
+     * @param  bool|list<AdvancedFilterField|FilterFieldSpec>  $fields
+     */
+    public function advancedFilters(bool|array $fields = true): self
+    {
+        if (is_bool($fields)) {
+            $this->autoAdvancedFilters = $fields;
+            if (! $fields) {
+                $this->explicitAdvancedFilters = [];
+            }
+
+            return $this;
+        }
+
+        return $this->advancedFilterFields($fields);
+    }
+
+    public function advancedFilterField(AdvancedFilterField|FilterFieldSpec $field): self
+    {
+        $this->explicitAdvancedFilters[] = $field;
+
+        return $this;
+    }
+
+    /** @param  list<AdvancedFilterField|FilterFieldSpec>  $fields */
+    public function advancedFilterFields(array $fields): self
+    {
+        foreach ($fields as $field) {
+            $this->advancedFilterField($field);
         }
 
         return $this;
@@ -528,6 +573,17 @@ final class Table
         return $this->filters;
     }
 
+    public function hasAutoAdvancedFilters(): bool
+    {
+        return $this->autoAdvancedFilters;
+    }
+
+    /** @return list<AdvancedFilterField|FilterFieldSpec> */
+    public function getExplicitAdvancedFilters(): array
+    {
+        return $this->explicitAdvancedFilters;
+    }
+
     /** @return list<BuiltinRowAction|Action> */
     public function getRowActions(): array
     {
@@ -696,6 +752,21 @@ final class Table
             if ($filter instanceof Filter) {
                 $filter->validate(rtrim($prefix, ': '));
             }
+        }
+
+        $cleanWhere = rtrim($prefix, ': ');
+        $seenExplicitAdv = [];
+        foreach ($this->explicitAdvancedFilters as $advField) {
+            if ($advField instanceof AdvancedFilterField) {
+                $advField->validate($cleanWhere);
+                $advName = $advField->getName();
+            } else {
+                $advName = $advField->name;
+            }
+            if (isset($seenExplicitAdv[$advName])) {
+                throw new InvalidArgumentException("{$prefix}duplicate advancedFilterField `{$advName}`; declare each field once.");
+            }
+            $seenExplicitAdv[$advName] = true;
         }
 
         $rowNames = [];
@@ -913,6 +984,7 @@ final class Table
             csv_export: $includeCsvExport ? $this->csvExport?->toSchema() : null,
             csv_import: $includeCsvImport ? $this->csvImport?->toSchema() : null,
             reorderable: $this->reorderColumn !== null,
+            advanced_filters: FilterQueryEvaluator::resolveSchemaSpecs($this, $panel, $user, $ownerModelClass),
             customizable: $this->buildCustomizableSpec($includePersisted),
         );
     }

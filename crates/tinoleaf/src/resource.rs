@@ -192,6 +192,11 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     /// Subquery selecting `_tl_rel.<pk>` from `TargetResource::query(user)` (live rows only) where `title`
     /// matches `needle` accent-insensitively.
     fn scoped_search_ids(&self, user: &U, title: &'static str, needle: &str) -> laravel::Result<Option<Builder>>;
+    /// Subquery selecting `_tl_rel.<pk>` from `TargetResource::query(user)` (live rows only).
+    fn scoped_live_ids(&self, user: &U) -> Builder;
+    /// Subquery selecting `_tl_rel.<pk>` from `TargetResource::query(user)` (live rows only) where
+    /// `title` equals `value`.
+    fn scoped_title_eq_ids(&self, user: &U, title: &'static str, value: &str) -> Builder;
     /// Correlated scalar subquery selecting `_tl_rel.<title>` from `TargetResource::query(user)` (live rows only)
     /// where `_tl_rel.<pk> = outer_fk` (`LIMIT 1`).
     fn scoped_title_subquery(&self, user: &U, title: &'static str, outer_fk: laravel::db::Expr) -> Builder;
@@ -543,6 +548,30 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
             sub = sub.connection(conn);
         }
         Ok(Some(sub))
+    }
+
+    fn scoped_live_ids(&self, user: &R::User) -> Builder {
+        let live = trash::live::<R>(user).unordered();
+        let key = <R::Model as Model>::META.key.name();
+        let mut sub =
+            laravel::db::table(laravel::db::sub(live, "_tl_rel")).select([laravel::db::col(format!("_tl_rel.{key}"))]);
+        if let Some(conn) = <R::Model as Model>::META.connection {
+            sub = sub.connection(conn);
+        }
+        sub
+    }
+
+    fn scoped_title_eq_ids(&self, user: &R::User, title: &'static str, value: &str) -> Builder {
+        let table = <R::Model as Model>::META.table;
+        let cond = laravel::db::col(crate::search::qualified(table, title)).eq(value.to_owned());
+        let live = trash::live::<R>(user).filter(cond).unordered();
+        let key = <R::Model as Model>::META.key.name();
+        let mut sub =
+            laravel::db::table(laravel::db::sub(live, "_tl_rel")).select([laravel::db::col(format!("_tl_rel.{key}"))]);
+        if let Some(conn) = <R::Model as Model>::META.connection {
+            sub = sub.connection(conn);
+        }
+        sub
     }
 
     fn scoped_title_subquery(&self, user: &R::User, title: &'static str, outer_fk: laravel::db::Expr) -> Builder {

@@ -11,5 +11,6 @@ interface Filter
     public const array TYPES = [
         'select' => SelectFilter::class,
         'ternary' => TernaryFilter::class,
+        'date_range' => DateRangeFilter::class,
     ];
 }

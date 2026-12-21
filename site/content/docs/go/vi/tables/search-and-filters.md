@@ -43,7 +43,14 @@ tinoleaf.NewTernaryFilter(&p.IsVisible).
 - Renderer áp mặc định vào URL khi mở trang lần đầu; máy chủ **không** tự áp mặc định cho `_rows` hay `_export`.
 - Khi xoá một bộ lọc có mặc định, URL mang tham số rỗng `?filter[<tên>]=` — máy chủ bỏ qua tham số rỗng này (không lọc theo cột đó, không trả `422`) cho cả `SelectFilter` lẫn `TernaryFilter` trên `_rows` và `_export`.
 
+## Lọc khoảng ngày (`NewDateRangeFilter`) và câu điều kiện nâng cao {#khoang-ngay-va-dieu-kien-nang-cao}
+
+- **`NewDateRangeFilter`:** lọc khoảng ngày `?filter[<tên>]=YYYY-MM-DD..YYYY-MM-DD` (mở một đầu `from..` / `..to`, mốc chọn nhanh `.Presets()`, quy đổi nửa đêm theo `panel.timezone` cho trường `time.Time`).
+- **Câu điều kiện nâng cao (`.AdvancedFilters()`):** ghép tối đa 10 điều kiện `và` / `hoặc` dạng câu tiếng Việt tự nhiên ngay trong nút **"Bộ lọc"** (`?rules=<JSON FilterQuery>`, ≤ 2048 byte), luôn bọc trong `q.WhereGroup(...)` sau `Query(ctx, user)` và chặn cột nhạy cảm lúc khởi động.
+
 :::cards
+- tables/date-range-filter | DateRangeFilter | Bộ lọc khoảng ngày từ–đến có mốc chọn nhanh và quy đổi nửa đêm theo múi giờ panel.
+- tables/advanced-filters | Câu điều kiện nâng cao | Ghép tối đa 10 điều kiện và/hoặc dạng câu tự nhiên trong nút Bộ lọc.
 - guides/databases-and-search | Cơ sở dữ liệu và tìm kiếm | Cấu hình PostgreSQL hoặc MySQL và đánh chỉ mục tìm kiếm tiếng Việt không dấu.
 - tables/sqlitefold | Gói sqlitefold và fold | Kiến trúc chi tiết của hai gói con `go/sqlitefold` và `go/fold`.
 - reference/http-contract | Schema v1 và hợp đồng HTTP | Đối chiếu quy tắc kiểm tham số của `_rows` và `_options`.

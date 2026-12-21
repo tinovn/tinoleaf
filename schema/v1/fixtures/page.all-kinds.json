@@ -159,6 +159,16 @@
         "name": "enabled",
         "label": "Enabled",
         "default": false
+      },
+      {
+        "type": "date_range",
+        "name": "due_on",
+        "label": "Due range",
+        "default_from": "2026-12-01",
+        "default_to": "2026-12-31",
+        "min_date": "2026-01-01",
+        "max_date": "2027-12-31",
+        "presets": true
       }
     ],
     "actions": [
@@ -277,6 +287,39 @@
       ]
     },
     "reorderable": true,
+    "advanced_filters": [
+      {
+        "name": "title",
+        "label": "Title",
+        "kind": "text"
+      },
+      {
+        "name": "amount",
+        "label": "Amount",
+        "kind": "money",
+        "currency": "USD"
+      },
+      {
+        "name": "state",
+        "label": "State",
+        "kind": "select",
+        "options": [
+          {
+            "value": "on",
+            "label": "On"
+          },
+          {
+            "value": "off",
+            "label": "Off"
+          }
+        ]
+      },
+      {
+        "name": "enabled",
+        "label": "Enabled",
+        "kind": "boolean"
+      }
+    ],
     "customizable": {
       "persisted": true,
       "locked_columns": [

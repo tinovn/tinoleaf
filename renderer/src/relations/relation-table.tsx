@@ -35,7 +35,7 @@ import {
   useTableReorder,
 } from "../reorder/use-table-reorder";
 import { ListFilters } from "../pages/list/list-filters";
-import { defaultFilters, resetListFilters, type ListState } from "../pages/list/use-list-params";
+import { defaultFilters, resetListFilters, serializeFilterQuery, type ListState } from "../pages/list/use-list-params";
 import { isSafeLinkUrl, pageHref, useRouter } from "../router";
 import { isKnownColumn, type Page, type RelationManager, type Row } from "../schema";
 import { ApiErrorView } from "../states/api-error-view";
@@ -81,6 +81,10 @@ function toRowsParams(state: ListState): RowsParams {
   if (state.trashed === "with" || state.trashed === "only") {
     params.trashed = state.trashed;
   }
+  const rules = serializeFilterQuery(state.rules);
+  if (rules) {
+    params.rules = rules;
+  }
   return params;
 }
 
@@ -125,8 +129,8 @@ export function RelationTable({
     for (const key of keys) {
       if ((effectiveState.filters[key] ?? "") !== (defaults[key] ?? "")) return false;
     }
-    return !effectiveState.trashed;
-  }, [effectiveState.filters, effectiveState.trashed, relation.table]);
+    return !effectiveState.trashed && !effectiveState.rules?.rules.length;
+  }, [effectiveState.filters, effectiveState.trashed, effectiveState.rules, relation.table]);
 
   const rows = useQuery({
     queryKey: relationQueryKeys.rows(parentResource, parentKey, relation.name, params),
@@ -173,12 +177,13 @@ export function RelationTable({
         q: displayState.q,
         filters: displayState.filters,
         trashed: displayState.trashed,
+        hasRules: Boolean(displayState.rules?.rules.length),
         sort: displayState.sort,
         total: rows.isPlaceholderData ? undefined : rows.data?.total,
         visibleCount: rows.isPlaceholderData ? 0 : (rows.data?.data.length ?? 0),
         page: displayState.page,
       }),
-    [relationReorderable, displayState.q, displayState.filters, displayState.trashed, displayState.sort, displayState.page, rows.isPlaceholderData, rows.data],
+    [relationReorderable, displayState.q, displayState.filters, displayState.trashed, displayState.rules, displayState.sort, displayState.page, rows.isPlaceholderData, rows.data],
   );
   const persistReorder = useCallback(
     (keys: string[]) => api.relationReorder(parentResource, parentKey, relation.name, keys),
@@ -402,7 +407,10 @@ export function RelationTable({
     };
   })();
 
-  const hasFilterValues = Object.keys(displayState.filters).length > 0 || Boolean(displayState.trashed);
+  const hasFilterValues =
+    Object.keys(displayState.filters).length > 0 ||
+    Boolean(displayState.trashed) ||
+    Boolean(displayState.rules?.rules.length);
   const emptyAction = relation.table.empty_state?.action
     ? !hasSearch && !hasFilterValues && isSafeLinkUrl(relation.table.empty_state.action.url)
       ? <EmptyStateActionButton action={relation.table.empty_state.action} />
@@ -423,6 +431,7 @@ export function RelationTable({
           resource={relation.resource.slug}
           label={relation.resource.label}
           locale={locale}
+          timezone={timezone}
           table={relation.table}
           state={displayState}
           setState={handleStateChange}

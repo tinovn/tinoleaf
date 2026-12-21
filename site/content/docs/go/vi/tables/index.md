@@ -21,7 +21,8 @@ order: 50
 | Phương thức | Công dụng |
 | --- | --- |
 | `.Column(..)` | Thêm `NewTextColumn`, `NewMoneyColumn`, `NewNumberColumn`, `NewBadgeColumn`, `NewToggleColumn` hoặc `NewDateColumn` |
-| `.Filter(..)` | Thêm `NewSelectFilter` (hộp chọn hoặc `.Chips()`) hoặc `NewTernaryFilter` trên đầu bảng |
+| `.Filter(..)` | Thêm `NewSelectFilter` (hộp chọn hoặc `.Chips()`), `NewTernaryFilter` hoặc `NewDateRangeFilter` trên đầu bảng |
+| `.AdvancedFilters()` | Mở khung dựng câu điều kiện nâng cao (`?rules=`, tối đa 10 dòng `và`/`hoặc`) từ các cột không nhạy cảm của bảng; bổ sung hoặc ghi đè bằng `.AdvancedFilterField(..)` / `.AdvancedFilterFields(..)` |
 | `.DefaultSort(&p.Col, dir)` | Cột và chiều sắp xếp ban đầu `tinoleaf.Asc` / `tinoleaf.Desc` (mặc định khoá chính giảm dần) |
 | `.Reorderable(&c.Position)` | Bật kéo thả / bàn phím sắp xếp dòng, ghi thứ tự `1..n` vào cột số nguyên và sắp mặc định theo cột đó |
 | `.BeforeReorder(fn)` | Hook chạy trong transaction `_reorder` với danh sách bản ghi theo thứ tự mới; trả `*web.InputError` để chặn `422` |

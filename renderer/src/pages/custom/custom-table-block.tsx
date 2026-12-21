@@ -26,7 +26,13 @@ import type { CustomPageTableBlock, Page, Row, Table } from "../../schema";
 import { ApiErrorView } from "../../states/api-error-view";
 import { ListFilters } from "../list/list-filters";
 import { TableCustomizerDrawer } from "../list/table-customizer-drawer";
-import { defaultFilters, PER_PAGE, resetListFilters, type ListState } from "../list/use-list-params";
+import {
+  defaultFilters,
+  PER_PAGE,
+  resetListFilters,
+  serializeFilterQuery,
+  type ListState,
+} from "../list/use-list-params";
 import { useTablePreferences } from "../list/use-table-preferences";
 
 export interface CustomTableBlockProps {
@@ -53,7 +59,7 @@ function initialBlockState(table: Table): ListState {
 }
 
 function toBlockRowsParams(state: ListState): RowsParams {
-  return {
+  const params: RowsParams = {
     page: state.page,
     per_page: state.pageSize,
     sort: state.sort?.key,
@@ -61,6 +67,9 @@ function toBlockRowsParams(state: ListState): RowsParams {
     q: state.q.trim() || undefined,
     filter: state.filters,
   };
+  const rules = serializeFilterQuery(state.rules);
+  if (rules) params.rules = rules;
+  return params;
 }
 
 export function CustomTableBlock({ page, pageId, block }: CustomTableBlockProps) {
@@ -141,10 +150,13 @@ export function CustomTableBlock({ page, pageId, block }: CustomTableBlockProps)
   };
 
   const hasSearch = displayState.q.trim() !== "";
-  const hasFilterValues = Object.values(displayState.filters).some((v) => v !== "");
+  const hasFilterValues =
+    Object.values(displayState.filters).some((v) => v !== "") ||
+    Boolean(displayState.rules?.rules.length);
   const hasFilterBar =
     block.table.columns.some((c) => Boolean((c as { searchable?: boolean }).searchable)) ||
-    (block.table.filters?.length ?? 0) > 0;
+    (block.table.filters?.length ?? 0) > 0 ||
+    (block.table.advanced_filters?.length ?? 0) > 0;
 
   const emptyTitle = block.table.empty_state?.title ?? t.listEmptyTitle(lowerTitle);
   const emptyText = block.table.empty_state?.description;
@@ -172,6 +184,7 @@ export function CustomTableBlock({ page, pageId, block }: CustomTableBlockProps)
               resource={block.resource}
               label={block.title}
               locale={locale}
+              timezone={timezone}
               table={block.table}
               state={displayState}
               setState={setState}

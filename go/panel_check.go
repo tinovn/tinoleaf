@@ -254,6 +254,9 @@ func (p *Panel[U]) checkPanel() (compiledPanel[U], error) {
 		if err := checkFilterDefaults(m.slug, m.table.filters); err != nil {
 			return fail("%v", err)
 		}
+		if err := checkAdvancedFilters(m.slug, m.table, models, m.model.Type, m.userType); err != nil {
+			return fail("%v", err)
+		}
 		if err := checkTableReorder(m.slug, m.table, m.model.Type, m.userType); err != nil {
 			return fail("%v", err)
 		}
@@ -713,6 +716,9 @@ func checkRelationManagers(m *resourceMeta, slugModels map[string]reflect.Type, 
 			return err
 		}
 		if err := checkFilterDefaults(whereRel, rel.table.filters); err != nil {
+			return err
+		}
+		if err := checkAdvancedFilters(whereRel, rel.table, models, rel.childModel, m.userType); err != nil {
 			return err
 		}
 		if err := checkTableReorder(whereRel, rel.table, rel.childModel, m.userType); err != nil {
@@ -1318,8 +1324,126 @@ func checkEntryURLs(where string, entries []compiledEntry, modelType reflect.Typ
 
 func checkFilterDefaults(where string, filters []compiledFilter) error {
 	for _, f := range filters {
+		if !plainIdentifier(f.source.Name) {
+			return fmt.Errorf("`%s` table: filter `%s` column `%s` must have a plain identifier (letters, digits, `_`).", where, f.name, f.source.Name)
+		}
 		if f.hasDefault && len(f.choices) > 0 && !slices.Contains(f.choices, f.defaultVal) {
 			return fmt.Errorf("`%s` table: filter `%s` Default(%q) is not among its static options; pick one of the declared options.", where, f.name, f.defaultVal)
+		}
+		if f.dateRange {
+			checkDateAttr := func(attr, raw string) (*civilDate, error) {
+				if raw == "" {
+					return nil, nil
+				}
+				d, ok := parseISODateStrict(raw)
+				if !ok {
+					return nil, fmt.Errorf("`%s` table: date_range filter `%s` `%s` `%s` must be a valid calendar date in `YYYY-MM-DD` format.", where, f.name, attr, raw)
+				}
+				return &d, nil
+			}
+			defFrom, err := checkDateAttr("default_from", f.defaultFrom)
+			if err != nil {
+				return err
+			}
+			defTo, err := checkDateAttr("default_to", f.defaultTo)
+			if err != nil {
+				return err
+			}
+			minD, err := checkDateAttr("min_date", f.rawMinDate)
+			if err != nil {
+				return err
+			}
+			maxD, err := checkDateAttr("max_date", f.rawMaxDate)
+			if err != nil {
+				return err
+			}
+			if defFrom != nil && defTo != nil && compareCivilDate(*defFrom, *defTo) > 0 {
+				return fmt.Errorf("`%s` table: date_range filter `%s` `default_from` (`%s`) cannot be after `default_to` (`%s`).", where, f.name, f.defaultFrom, f.defaultTo)
+			}
+			if minD != nil && maxD != nil && compareCivilDate(*minD, *maxD) > 0 {
+				return fmt.Errorf("`%s` table: date_range filter `%s` `min_date` (`%s`) cannot be after `max_date` (`%s`).", where, f.name, f.rawMinDate, f.rawMaxDate)
+			}
+			if minD != nil && ((defFrom != nil && compareCivilDate(*defFrom, *minD) < 0) || (defTo != nil && compareCivilDate(*defTo, *minD) < 0)) {
+				return fmt.Errorf("`%s` table: date_range filter `%s` default range falls before `min_date` (`%s`).", where, f.name, f.rawMinDate)
+			}
+			if maxD != nil && ((defFrom != nil && compareCivilDate(*defFrom, *maxD) > 0) || (defTo != nil && compareCivilDate(*defTo, *maxD) > 0)) {
+				return fmt.Errorf("`%s` table: date_range filter `%s` default range falls after `max_date` (`%s`).", where, f.name, f.rawMaxDate)
+			}
+		}
+	}
+	return nil
+}
+
+func checkAdvancedFilters(where string, tbl *compiledTable, models map[reflect.Type]bool, modelType, userType reflect.Type) error {
+	seenExplicit := make(map[string]bool, len(tbl.explicitAdvancedNames))
+	for _, name := range tbl.explicitAdvancedNames {
+		if seenExplicit[name] {
+			return fmt.Errorf("`%s` table: duplicate `AdvancedFilterField` `%s`; declare each field once.", where, name)
+		}
+		seenExplicit[name] = true
+	}
+	isUserModel := modelType != nil && userType != nil && modelType == userType
+	seen := make(map[string]bool, len(tbl.advancedFilters))
+	for _, adv := range tbl.advancedFilters {
+		name := adv.schema.Name
+		if !validFieldName(name) || !plainIdentifier(adv.source.Name) {
+			return fmt.Errorf("`%s` table: advanced filter `%s` (column `%s`) must use a plain identifier (letters, digits, `_`).", where, name, adv.source.Name)
+		}
+		if strings.TrimSpace(adv.schema.Label) == "" {
+			return fmt.Errorf("`%s` table: advanced filter `%s` label cannot be empty.", where, name)
+		}
+		if seen[name] {
+			return fmt.Errorf("`%s` table: duplicate advanced filter `%s`.", where, name)
+		}
+		seen[name] = true
+		if adv.source.Name == "deleted_at" || name == "deleted_at" {
+			return fmt.Errorf("`%s` table: advanced filter `%s` cannot target `deleted_at`; use the trash filter (`?trashed=`) instead.", where, name)
+		}
+		reason := commands.ForbiddenInGlobalSearch(adv.source.Name)
+		if reason == commands.ReasonNone {
+			reason = commands.ForbiddenInGlobalSearch(name)
+		}
+		if reason != commands.ReasonNone {
+			return fmt.Errorf("`%s` table: sensitive column `%s` (%s) cannot be exposed in `advanced_filters`.", where, name, reason.Text(commands.En))
+		}
+		if modelType != nil && len(adv.source.Index) > 0 {
+			sf := modelType.FieldByIndex(adv.source.Index)
+			if sf.Tag.Get("json") == "-" || commands.SensitiveReason(adv.source.Name, false, false, isUserModel) == commands.ReasonCredential {
+				return fmt.Errorf("`%s` table: sensitive column `%s` (credential) cannot be exposed in `advanced_filters`.", where, name)
+			}
+		}
+		if adv.relation != nil {
+			if !models[adv.relation.target.Type] {
+				return fmt.Errorf("`%s` uses a relationship to `%s`, but the panel has no resource for `%s`. Add one with .Resource(..): its Query and policies decide which records the relationship may show.",
+					where, adv.relation.target.Type, adv.relation.target.Type)
+			}
+			if !plainIdentifier(adv.source.Name) || !plainIdentifier(adv.relation.title.Name) {
+				return fmt.Errorf("`%s` table: advanced filter `%s` relationship must use plain identifiers.", where, name)
+			}
+			if !isStringColumnType(adv.relation.title.Type) {
+				return fmt.Errorf("`%s` table: advanced filter `%s` `belongs_to` must target a string column on `%s`.", where, name, adv.relation.target.Type)
+			}
+		}
+		switch adv.schema.Kind {
+		case schema.FilterFieldSelect:
+			if len(adv.schema.Options) == 0 {
+				return fmt.Errorf("`%s` table: select advanced filter `%s` needs at least one option via `.Option(..)`.", where, name)
+			}
+			optSeen := make(map[string]bool, len(adv.schema.Options))
+			for _, opt := range adv.schema.Options {
+				if strings.TrimSpace(opt.Label) == "" {
+					return fmt.Errorf("`%s` table: select advanced filter `%s` option `%s` cannot have an empty label.", where, name, opt.Value)
+				}
+				if optSeen[opt.Value] {
+					return fmt.Errorf("`%s` table: select advanced filter `%s` has duplicate option value `%s`.", where, name, opt.Value)
+				}
+				optSeen[opt.Value] = true
+			}
+		case schema.FilterFieldMoney:
+			cur := adv.schema.Currency
+			if cur != "" && (len(cur) != 3 || cur[0] < 'A' || cur[0] > 'Z' || cur[1] < 'A' || cur[1] > 'Z' || cur[2] < 'A' || cur[2] > 'Z') {
+				return fmt.Errorf("`%s` table: money advanced filter `%s` currency `%s` must be a 3-letter uppercase ISO 4217 code such as `VND`.", where, name, cur)
+			}
 		}
 	}
 	return nil
@@ -1751,6 +1875,9 @@ func (b *PageTable[M, U]) compilePageTable(pageSlug string, resources []resource
 		return nil, err
 	}
 	if err := checkFilterDefaults(where, compiled.filters); err != nil {
+		return nil, err
+	}
+	if err := checkAdvancedFilters(where, compiled, models, runtime.m.model.Type, runtime.m.userType); err != nil {
 		return nil, err
 	}
 	if err := checkTableEmptyAction(where, compiled); err != nil {

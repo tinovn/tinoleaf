@@ -1,21 +1,42 @@
 // Filter row of a list or relation table (tino-ui FilterBar, docs/quy-cach-bang.md §2): search first; the first
-// `select` filter with `display: chips` becomes the chip group; other filters (plus `_trashed` when soft deletes are
-// on) are drop-downs. When there are 2+ select drop-downs, FilterBar collapses them into the "Bộ lọc" button with a
-// count of selects whose value differs from their default. A `select` without static options loads its first 50
-// choices from `_options`. Changes apply at once; every change goes back to page 1. The search waits 300 ms after
-// typing and for the input method to finish a word (use-ime-safe-search.ts).
+// `select` filter with `display: chips` becomes the chip group; `date_range` filters render inline with
+// `DateRangeInput variant="filter"` (and optional quick presets); other filters (plus `_trashed` when soft deletes
+// are on) are drop-downs. When there are 2+ select drop-downs or `table.advanced_filters` is configured, FilterBar
+// collapses selects + `SentenceFilterBuilder` into the "Bộ lọc" button with an active badge count.
 import { useQueries } from "@tanstack/react-query";
-import { FilterBar, setFilter, setQuery, type FilterBarActiveItem, type FilterBarSelect } from "../../tino-ui";
+import { Fragment } from "react";
+import {
+  DateRangeInput,
+  FilterBar,
+  SelectInput,
+  setFilter,
+  setQuery,
+  type FilterBarActiveItem,
+  type FilterBarSelect,
+} from "../../tino-ui";
 import { queryKeys, useApi } from "../../api/queries";
 import { lowerFirst, useText } from "../../i18n";
-import type { Choice, Filter, Table } from "../../schema";
+import type { Choice, DateRangeFilter, Filter, Locale, Table } from "../../schema";
+import {
+  detectDateRangePreset,
+  encodeDateRangeFilterValue,
+  formatDateRangeChip,
+  formatFilterRuleChip,
+  parseDateRangeFilterValue,
+  resolveDateRangePreset,
+  serializeFilterQuery,
+  toFilterQuery,
+  type DateRangePresetKey,
+} from "./advanced-filter-query-utils";
+import { SentenceFilterBuilder } from "./sentence-filter-builder";
 import { useImeSafeSearch } from "./use-ime-safe-search";
-import { defaultFilterValue, resetListFilters, setTrashed, type ListState } from "./use-list-params";
+import { defaultFilterValue, resetListFilters, setFilterRules, setTrashed, type ListState } from "./use-list-params";
 
 export interface ListFiltersProps {
   resource: string;
   label: string;
-  locale: string;
+  locale: Locale;
+  timezone?: string;
   table: Table;
   state: ListState;
   setState: (next: ListState) => void;
@@ -28,6 +49,7 @@ export function ListFilters({
   resource,
   label,
   locale,
+  timezone,
   table,
   state,
   setState,
@@ -37,6 +59,8 @@ export function ListFilters({
   const t = useText();
   const api = useApi();
   const filters: Filter[] = table.filters ?? [];
+  const advancedFields = table.advanced_filters ?? [];
+  const hasAdvancedFilters = advancedFields.length > 0;
   const remote = filters.filter((f) => f.type === "select" && !f.options);
   const loaded = useQueries({
     queries: remote.map((f) => ({
@@ -52,6 +76,9 @@ export function ListFilters({
         { value: "false", label: f.false_label ?? t.valueNo },
       ];
     }
+    if (f.type === "date_range") {
+      return [];
+    }
     return f.options ?? loaded[remote.indexOf(f)]?.data?.data ?? [];
   };
 
@@ -60,10 +87,11 @@ export function ListFilters({
   });
 
   const chipFilter = filters.find((f) => f.type === "select" && f.display === "chips" && f.options);
+  const dateRangeFilters = filters.filter((f): f is DateRangeFilter => f.type === "date_range");
+  const selectFilters = filters.filter((f) => f !== chipFilter && f.type !== "date_range");
   const searchable = table.columns.filter((c) => c.searchable).map((c) => lowerFirst(c.label, locale));
   const set = (name: string) => (value: string) => setState(setFilter(state, name, value));
 
-  const selectFilters = filters.filter((f) => f !== chipFilter);
   const selects: FilterBarSelect[] = selectFilters.map((f) => ({
     key: f.name,
     label: f.label,
@@ -87,13 +115,16 @@ export function ListFilters({
     });
   }
 
-  const collapseSelects = selects.length >= 2;
+  const collapseSelects = selects.length >= 2 || hasAdvancedFilters;
+  const activeRules = state.rules?.rules ?? [];
   const collapsedCount = collapseSelects
     ? selectFilters.reduce((count, f) => {
         const current = state.filters[f.name] ?? "";
         const fallback = defaultFilterValue(f) ?? "";
         return count + (current !== fallback ? 1 : 0);
-      }, 0) + (table.soft_deletes && state.trashed ? 1 : 0)
+      }, 0) +
+      (table.soft_deletes && state.trashed ? 1 : 0) +
+      activeRules.length
     : undefined;
 
   const active: FilterBarActiveItem[] = [];
@@ -103,6 +134,13 @@ export function ListFilters({
   for (const f of filters) {
     const value = state.filters[f.name];
     if (!value) continue;
+    if (f.type === "date_range") {
+      const chipLabel = formatDateRangeChip(f.label, value, locale, t);
+      if (chipLabel) {
+        active.push({ key: f.name, label: chipLabel, onRemove: () => set(f.name)("") });
+      }
+      continue;
+    }
     const choice = choicesOf(f).find((c) => c.value === value);
     active.push({ key: f.name, label: `${f.label}: ${choice?.label ?? value}`, onRemove: () => set(f.name)("") });
   }
@@ -114,7 +152,99 @@ export function ListFilters({
       onRemove: () => setState(setTrashed(state, "")),
     });
   }
-  const controls = (searchable.length ? 1 : 0) + filters.length + (table.soft_deletes ? 1 : 0);
+  if (state.rules && activeRules.length > 0) {
+    const advMap = new Map(advancedFields.map((f) => [f.name, f]));
+    const isAny = state.rules.match === "any";
+    activeRules.forEach((rule, idx) => {
+      const spec = advMap.get(rule.field);
+      const chipLabel = formatFilterRuleChip(rule, spec, locale, t, isAny && idx > 0);
+      active.push({
+        key: `_rule_${idx}`,
+        label: chipLabel,
+        onRemove: () => {
+          const remaining = activeRules.filter((_, i) => i !== idx);
+          setState(setFilterRules(state, toFilterQuery(state.rules!.match, remaining)));
+        },
+      });
+    });
+  }
+
+  const dateRangeControls =
+    dateRangeFilters.length > 0 ? (
+      <>
+        {dateRangeFilters.map((f) => {
+          const { from, to } = parseDateRangeFilterValue(state.filters[f.name]);
+          const activePreset = f.presets
+            ? detectDateRangePreset(from, to, timezone, f.min_date, f.max_date)
+            : "";
+          const presetOptions = [
+            { value: "", label: t.filterAllOf(f.label) },
+            { value: "today", label: t.filterPresetToday },
+            { value: "7d", label: t.filterPreset7Days },
+            { value: "30d", label: t.filterPreset30Days },
+            { value: "month", label: t.filterPresetThisMonth },
+            ...(activePreset === "custom" ? [{ value: "custom", label: t.filterPresetCustom(f.label), disabled: true }] : []),
+          ];
+
+          return (
+            <Fragment key={f.name}>
+              {f.presets && (
+                <SelectInput
+                  variant="filter"
+                  aria-label={t.filterDatePresetLabel(f.label)}
+                  value={activePreset}
+                  options={presetOptions}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    if (!nextVal) {
+                      set(f.name)("");
+                      return;
+                    }
+                    if (nextVal === "today" || nextVal === "7d" || nextVal === "30d" || nextVal === "month") {
+                      const range = resolveDateRangePreset(
+                        nextVal as DateRangePresetKey,
+                        timezone,
+                        f.min_date,
+                        f.max_date,
+                      );
+                      set(f.name)(encodeDateRangeFilterValue(range.from, range.to));
+                    }
+                  }}
+                  className="md:w-auto md:min-w-[144px] md:max-w-[220px] max-md:w-full"
+                />
+              )}
+              <DateRangeInput
+                variant="filter"
+                label={f.label}
+                from={from}
+                to={to}
+                min={f.min_date}
+                max={f.max_date}
+                onChange={(range) => set(f.name)(encodeDateRangeFilterValue(range.from, range.to))}
+              />
+            </Fragment>
+          );
+        })}
+      </>
+    ) : undefined;
+
+  const sentenceBuilder = hasAdvancedFilters ? (
+    <SentenceFilterBuilder
+      key={serializeFilterQuery(state.rules) ?? "empty"}
+      resourceLabel={label}
+      locale={locale}
+      fields={advancedFields}
+      committed={state.rules}
+      hasLeadingSelects={selects.length > 0}
+      onApply={(nextRules) => setState(setFilterRules(state, nextRules))}
+    />
+  ) : undefined;
+
+  const controls =
+    (searchable.length ? 1 : 0) +
+    filters.length +
+    (table.soft_deletes ? 1 : 0) +
+    (hasAdvancedFilters ? 1 : 0);
   const hasDefaultFilter = filters.some((f) => defaultFilterValue(f) !== undefined);
 
   if (controls === 0) return null;
@@ -145,15 +275,18 @@ export function ListFilters({
               }
             : undefined
         }
+        actions={collapseSelects ? dateRangeControls : undefined}
         active={
-          controls >= 2 || hasDefaultFilter
+          controls >= 2 || hasDefaultFilter || hasAdvancedFilters || dateRangeFilters.length > 0
             ? {
                 items: active,
                 onClear: () => setState(resetListFilters(state, table)),
               }
             : undefined
         }
-      />
+      >
+        {collapseSelects ? sentenceBuilder : dateRangeControls}
+      </FilterBar>
     </div>
   );
 }

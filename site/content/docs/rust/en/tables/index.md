@@ -21,7 +21,8 @@ order: 50
 | Method | Purpose |
 | --- | --- |
 | `.column(..)` | Appends a typed `TextColumn`, `MoneyColumn`, `NumberColumn`, `BadgeColumn`, `ToggleColumn`, or `DateColumn` |
-| `.filter(..)` | Adds a `SelectFilter` (dropdown or `.chips()`) or `TernaryFilter` above the table |
+| `.filter(..)` | Adds a `SelectFilter` (dropdown or `.chips()`), `TernaryFilter`, or `DateRangeFilter` above the table |
+| `.advanced_filters()` | Enables the sentence-based advanced filter builder (`?rules=`, up to 10 `all`/`any` rules) derived from non-sensitive columns; extend or override via `.advanced_filter_field(..)` / `.advanced_filter_fields(..)` |
 | `.default_sort(col, dir)` | Initial sort column and `SortDirection::Asc` / `Desc` (defaults to primary key descending) |
 | `.reorderable(col)` | Enables drag-and-drop row ordering on an integer column (`i16`/`i32`/`i64`/`u16`/`u32`/`u64` or `Option<...>`) via `POST _records/{resource}/_reorder`; defaults `_rows` to `col ASC` then key when URL has no `sort` |
 | `.before_reorder(hook)` | Runs `|ctx: ActionContext<U>, records: Vec<M>| async move { ... }` inside the reorder transaction before updating positions; return `422` (`invalid!`) to reject the entire batch |

@@ -20,6 +20,7 @@ final readonly class Table implements JsonSerializable
      * @param  list<RowAction>  $actions
      * @param  list<BulkAction>  $bulk_actions
      * @param  list<CustomAction>  $header_actions
+     * @param  list<FilterFieldSpec>  $advanced_filters
      */
     public function __construct(
         #[OneOf(Column::class)]
@@ -40,6 +41,8 @@ final readonly class Table implements JsonSerializable
         public ?CsvImportSpec $csv_import = null,
         #[ValueKind('const_true')]
         public bool $reorderable = false,
+        #[ListOf(FilterFieldSpec::class)]
+        public array $advanced_filters = [],
         public ?TableCustomizableSpec $customizable = null,
     ) {}
 }

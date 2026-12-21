@@ -81,6 +81,7 @@ fn check_rust_type(def: &str, name: &str, value: &Value) {
         "RecoveryCodesResponse" => round_trip::<RecoveryCodesResponse>(name, value),
         "SessionsResponse" => round_trip::<SessionsResponse>(name, value),
         "ContextChoices" => round_trip::<ContextChoices>(name, value),
+        "FilterQuery" => round_trip::<FilterQuery>(name, value),
         "TablePreferencePayload" => round_trip::<TablePreferencePayload>(name, value),
         "CellUpdateRequest" => round_trip::<CellUpdateRequest>(name, value),
         other => panic!("{name}: no Rust type for $defs/{other}"),
@@ -1277,6 +1278,7 @@ fn v1_4_types_round_trip_and_omit_unset_optionals() {
             csv_export: None,
             csv_import: None,
             reorderable: false,
+            advanced_filters: Vec::new(),
             customizable: None,
         },
         form: None,
@@ -1849,6 +1851,7 @@ fn v1_8_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         csv_export: None,
         csv_import: None,
         reorderable: false,
+        advanced_filters: Vec::new(),
         customizable: None,
     };
     let plain_table_val = serde_json::to_value(&plain_table).unwrap();
@@ -3440,6 +3443,58 @@ fn v1_15_inline_cell_edit_round_trips_and_rejects_invalid_shapes() {
             "RowCan",
             json!({"update": true, "delete": false, "editable_columns": ["1bad"]}),
             "RowCan invalid editable_columns item",
+        ),
+    ] {
+        assert!(
+            !errors(&validator(&root, def), &body).is_empty(),
+            "expected $defs/{def} to reject {why}: {body}"
+        );
+    }
+}
+
+#[test]
+fn v1_15_date_range_filter_and_filter_query_round_trip_and_reject_invalid_shapes() {
+    let root = root_schema();
+
+    let orders = read_json(&schema_dir().join("fixtures/page.shop-orders-advanced-filters.json"));
+    assert!(errors(&validator(&root, "Page"), &orders).is_empty());
+    round_trip::<Page>("page.shop-orders-advanced-filters", &orders);
+
+    let fq = read_json(&schema_dir().join("fixtures/filter-query.orders.json"));
+    assert!(errors(&validator(&root, "FilterQuery"), &fq).is_empty());
+    round_trip::<FilterQuery>("filter-query.orders", &fq);
+
+    let null_rule = json!({
+        "match": "any",
+        "rules": [
+            { "field": "note", "op": "eq", "value": null },
+            { "field": "total", "op": "between", "value": 100000, "value_to": 500000 }
+        ]
+    });
+    assert!(errors(&validator(&root, "FilterQuery"), &null_rule).is_empty());
+    round_trip::<FilterQuery>("filter_query_with_explicit_null", &null_rule);
+
+    for (def, body, why) in [
+        (
+            "DateRangeFilter",
+            json!({"type": "date_range", "name": "placed_at", "label": "Ngày đặt", "default_from": "22/12/2026"}),
+            "non-ISO date format",
+        ),
+        (
+            "DateRangeFilter",
+            json!({"type": "date_range", "name": "placed_at", "label": "Ngày đặt", "presets": false}),
+            "presets=false instead of const true",
+        ),
+        ("FilterQuery", json!({"match": "all", "rules": []}), "empty rules list"),
+        (
+            "FilterQuery",
+            json!({"match": "xor", "rules": [{"field": "total", "op": "gt", "value": 0}]}),
+            "unknown match mode",
+        ),
+        (
+            "FilterRule",
+            json!({"field": "total", "op": "in", "value": [1, 2]}),
+            "unsupported op and array value",
         ),
     ] {
         assert!(

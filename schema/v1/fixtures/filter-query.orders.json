@@ -1,0 +1,19 @@
+{
+  "match": "all",
+  "rules": [
+    {
+      "field": "total",
+      "op": "gte",
+      "value": 200000
+    },
+    {
+      "field": "status",
+      "op": "eq",
+      "value": "new"
+    },
+    {
+      "field": "note",
+      "op": "is_not_empty"
+    }
+  ]
+}

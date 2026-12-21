@@ -273,7 +273,12 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 				// docs:end
 				DefaultHidden("note").
 				// docs:end
+				// docs:start order-advanced-filters
 				Filter(statusFilter.Chips()).
+				Filter(tinoleaf.NewDateRangeFilter(&o.PlacedAt).Label("Ngày đặt").Presets()).
+				AdvancedFilters().
+				AdvancedFilterField(tinoleaf.NewTextFilterField(&o.Note).Label("Ghi chú")).
+				// docs:end
 				DefaultSort(&o.PlacedAt, tinoleaf.Desc).
 				ViewAction().
 				Action(confirmOrder).

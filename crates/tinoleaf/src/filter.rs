@@ -1,16 +1,36 @@
-//! Table filters, sent as `filter[name]=<value>`. Builders: `SelectFilter`, `TernaryFilter`.
+//! Table filters (`filter[name]=<value>`) and sentence-based advanced filter builders (`?rules=`).
+//! Builders: [`SelectFilter`], [`TernaryFilter`], [`DateRangeFilter`], and [`FilterField`].
+
+pub(crate) mod advanced;
+pub(crate) mod date_range;
+pub(crate) mod query;
+
+pub use advanced::FilterField;
+pub use date_range::DateRangeFilter;
 
 use std::marker::PhantomData;
 
 use laravel::db::{Condition, Expr, IntoExpr};
 use laravel::model::{Column, Model};
+use laravel::time::civil::Date;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::column::Relation;
 use crate::label::default_label;
-use crate::schema::{self, Choice, FilterDisplay, FilterKind};
+use crate::schema::{self, Choice, DateFormat, FilterDisplay, FilterKind};
 use crate::value::BoolValue;
+
+/// How a [`FilterSpec`] compiles a non-empty request parameter into a SQL [`Condition`].
+#[derive(Clone, Debug)]
+pub(crate) enum FilterEvaluator {
+    Equals(fn(Expr, &str) -> Option<Condition>),
+    DateRange {
+        format: DateFormat,
+        min_date: Option<Date>,
+        max_date: Option<Date>,
+    },
+}
 
 /// A filter with what the server needs besides its schema.
 #[derive(Clone, Debug)]
@@ -19,23 +39,21 @@ pub(crate) struct FilterSpec {
     /// Choices of a relationship `select` come from this relation, through the related resource.
     pub(crate) relation: Option<Relation>,
     pub(crate) column: &'static str,
-    /// The condition on the column (qualified by its table) for a value from the request, read as the
-    /// column's type and bound; `None` when the value does not fit the type.
-    pub(crate) condition: fn(Expr, &str) -> Option<Condition>,
+    pub(crate) evaluator: FilterEvaluator,
 }
 
 impl FilterSpec {
     /// The filter of model column `column`, with the default label when none was set.
-    fn new(
+    pub(crate) fn new(
         column: &'static str,
         label: Option<String>,
         kind: FilterKind,
         relation: Option<Relation>,
-        condition: fn(Expr, &str) -> Option<Condition>,
+        evaluator: FilterEvaluator,
     ) -> Self {
         Self {
             column,
-            condition,
+            evaluator,
             schema: schema::Filter {
                 name: column.to_owned(),
                 label: label.unwrap_or_else(|| default_label(column)),
@@ -163,7 +181,7 @@ impl<M> From<SelectFilter<M>> for TableFilter<M> {
             filter.label,
             kind,
             filter.relation,
-            filter.condition,
+            FilterEvaluator::Equals(filter.condition),
         ))
     }
 }
@@ -228,7 +246,13 @@ impl<M> From<TernaryFilter<M>> for TableFilter<M> {
             false_label: filter.false_label,
             default: filter.default,
         };
-        TableFilter::new(FilterSpec::new(filter.column, filter.label, kind, None, equals::<bool>))
+        TableFilter::new(FilterSpec::new(
+            filter.column,
+            filter.label,
+            kind,
+            None,
+            FilterEvaluator::Equals(equals::<bool>),
+        ))
     }
 }
 

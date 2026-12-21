@@ -244,6 +244,8 @@ func TestEveryFixtureRoundTripsAndPassesSchema(t *testing.T) {
 				roundTripFixture[schema.SessionsResponse](t, def, raw)
 			case "ContextChoices":
 				roundTripFixture[schema.ContextChoices](t, def, raw)
+			case "FilterQuery":
+				roundTripFixture[schema.FilterQuery](t, def, raw)
 			case "TablePreferencePayload":
 				roundTripFixture[schema.TablePreferencePayload](t, def, raw)
 			case "CellUpdateRequest":
@@ -423,6 +425,8 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 				gotTypes["filter:select"] = true
 			case schema.TernaryFilter:
 				gotTypes["filter:ternary"] = true
+			case schema.DateRangeFilter:
+				gotTypes["filter:date_range"] = true
 			default:
 				t.Fatalf("unexpected Filter type %T", flt)
 			}
@@ -870,7 +874,7 @@ func TestZeroValues(t *testing.T) {
 		if !ok || len(cols) != 0 {
 			t.Fatalf("expected table.columns=[], got %#v", tbl["columns"])
 		}
-		for _, omitted := range []string{"filters", "actions", "bulk_actions", "default_sort", "per_page", "empty_state", "soft_deletes", "csv_export", "csv_import", "reorderable"} {
+		for _, omitted := range []string{"filters", "actions", "bulk_actions", "default_sort", "per_page", "empty_state", "soft_deletes", "csv_export", "csv_import", "reorderable", "advanced_filters"} {
 			if _, exists := tbl[omitted]; exists {
 				t.Fatalf("expected table.%s omitted, got %#v", omitted, tbl[omitted])
 			}
@@ -2854,7 +2858,27 @@ func TestZeroValues(t *testing.T) {
 		}
 	})
 
-	t.Run("v1.15 table customizable and preferences round-trip and reject invalid shapes", func(t *testing.T) {
+	t.Run("v1.15 DateRangeFilter, FilterQuery, and table customizable round-trip and reject invalid shapes", func(t *testing.T) {
+		raw, err := os.ReadFile(filepath.Join(schematest.SchemaDir(), "fixtures", "page.shop-orders-advanced-filters.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		schematest.Assert(t, "Page", raw)
+		roundTripFixture[schema.Page](t, "Page", raw)
+
+		fqRaw, err := os.ReadFile(filepath.Join(schematest.SchemaDir(), "fixtures", "filter-query.orders.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		schematest.Assert(t, "FilterQuery", fqRaw)
+		roundTripFixture[schema.FilterQuery](t, "FilterQuery", fqRaw)
+
+		drRaw, err := json.Marshal(schema.DateRangeFilter{Name: "placed_at", Label: "Ngày đặt", Presets: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		schematest.Assert(t, "DateRangeFilter", drRaw)
+		roundTripFixture[schema.DateRangeFilter](t, "DateRangeFilter", drRaw)
 		for _, tc := range []struct {
 			name string
 			def  string
@@ -2874,6 +2898,10 @@ func TestZeroValues(t *testing.T) {
 			body []byte
 			why  string
 		}{
+			{"DateRangeFilter", []byte(`{"type":"date_range","name":"placed_at","label":"Ngày đặt","default_from":"22/12/2026"}`), "non-ISO date"},
+			{"DateRangeFilter", []byte(`{"type":"date_range","name":"placed_at","label":"Ngày đặt","presets":false}`), "presets=false"},
+			{"FilterQuery", []byte(`{"match":"all","rules":[]}`), "empty rules"},
+			{"FilterQuery", []byte(`{"match":"xor","rules":[{"field":"total","op":"gt","value":0}]}`), "unknown match"},
 			{"TableCustomizableSpec", []byte(`{"persisted":false}`), "persisted false"},
 			{"TableCustomizableSpec", []byte(`{"locked_columns":[]}`), "empty locked_columns"},
 			{"TableCustomizableSpec", []byte(`{"default_hidden_columns":[]}`), "empty default_hidden_columns"},
@@ -2922,8 +2950,8 @@ func TestUnknownNodeTypeFailsNamingTheType(t *testing.T) {
 
 	t.Run("unknown filter, field, widget", func(t *testing.T) {
 		var filters schema.Filters
-		if err := json.Unmarshal([]byte(`[{"type":"date_range","name":"at","label":"At"}]`), &filters); err == nil || !strings.Contains(err.Error(), "date_range") {
-			t.Fatalf("expected error naming date_range, got %v", err)
+		if err := json.Unmarshal([]byte(`[{"type":"geo_fence","name":"at","label":"At"}]`), &filters); err == nil || !strings.Contains(err.Error(), "geo_fence") {
+			t.Fatalf("expected error naming geo_fence, got %v", err)
 		}
 		var fields schema.Fields
 		if err := json.Unmarshal([]byte(`[{"type":"file","name":"photo","label":"Photo"}]`), &fields); err == nil || !strings.Contains(err.Error(), "file") {

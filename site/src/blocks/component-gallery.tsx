@@ -360,6 +360,32 @@ function MiniPreview({ kind, en }: { kind: DocShowcaseKind; en: boolean }) {
           <ChevronDown className="size-3.5 text-ink-3" />
         </div>
       );
+    case "filter-date-range":
+      return (
+        <div className="flex items-center justify-between rounded-full border border-line-2 bg-panel px-3 py-1.5 text-[12px]">
+          <span className="tabular-nums font-medium text-ink">
+            {en ? "01 Dec – 22 Dec 2026" : "01/12/2026 – 22/12/2026"}
+          </span>
+          <Calendar className="size-3.5 shrink-0 text-ink-3" />
+        </div>
+      );
+    case "filter-advanced":
+      return (
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-[11px] font-semibold text-ink-2">
+            <span>{en ? "Orders matching all:" : "Đơn hàng khớp tất cả:"}</span>
+            <span className="rounded-full bg-brand-fill px-1.5 py-0.5 text-[10px] text-on-brand">2</span>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            <span className="rounded-full bg-panel-3 px-2 py-0.5 text-[11px] font-medium text-ink-2">
+              {en ? "Total ≥ ₫200,000" : "Tổng ≥ 200.000 đ"}
+            </span>
+            <span className="rounded-full bg-panel-3 px-2 py-0.5 text-[11px] font-medium text-ink-2">
+              {en ? "Status is Pending" : "Trạng thái là Chờ xử lý"}
+            </span>
+          </div>
+        </div>
+      );
     case "entry-text":
       return (
         <div className="rounded-lg border border-line bg-panel px-3 py-2">

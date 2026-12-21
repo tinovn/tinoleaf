@@ -7,7 +7,7 @@ import type { ExportCsvParams } from "../api/client";
 import { isApiError } from "../api/errors";
 import { useApi } from "../api/queries";
 import { retryAfterText, useText } from "../i18n";
-import type { ListState } from "../pages/list/use-list-params";
+import { serializeFilterQuery, type ListState } from "../pages/list/use-list-params";
 import type { CsvExportSpec } from "../schema";
 import { BULK_MAX } from "./run-bulk-delete";
 
@@ -33,6 +33,10 @@ export function buildExportCsvParams(state: ListState, selectedKeys?: readonly s
   }
   if (state.trashed === "with" || state.trashed === "only") {
     params.trashed = state.trashed;
+  }
+  const rules = serializeFilterQuery(state.rules);
+  if (rules) {
+    params.rules = rules;
   }
   return params;
 }

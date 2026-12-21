@@ -38,6 +38,8 @@ pub(crate) struct RowsQuery {
     /// Soft deletes: blank or `without` hides the records in the trash, `with` shows them too, `only`
     /// shows only them.
     pub trashed: Option<String>,
+    /// Sentence-based advanced filter query (`FilterQuery` JSON string, `<= 2048` bytes).
+    pub rules: Option<Value>,
 }
 
 pub(crate) async fn show<U: Authenticatable>(
@@ -198,22 +200,17 @@ pub(crate) fn filtered<R: Resource>(
     }
 
     for (name, value) in &query.filter {
-        let raw = match value {
-            Value::Null => continue,
-            Value::String(raw) if raw.is_empty() => continue,
-            Value::String(raw) => Some(raw.as_str()),
-            _ => None,
-        };
-        let condition = table
-            .filters
-            .iter()
-            .find(|filter| filter.schema.name == *name)
-            .zip(raw)
-            .and_then(|(filter, raw)| (filter.condition)(column(filter.column), raw));
-        let Some(condition) = condition else {
-            invalid!(format!("filter.{name}") => Text::UnknownFilter.get(locale));
-        };
-        builder = builder.filter(condition);
+        match crate::filter::query::evaluate_table_filter(&table.filters, model_table, &panel.timezone, name, value) {
+            Ok(Some(condition)) => builder = builder.filter(condition),
+            Ok(None) => {}
+            Err(()) => invalid!(format!("filter.{name}") => Text::UnknownFilter.get(locale)),
+        }
+    }
+
+    match crate::filter::query::evaluate_rules::<R::Model, R::User>(panel, user, table, query.rules.as_ref())? {
+        Ok(Some(condition)) => builder = builder.filter(condition),
+        Ok(None) => {}
+        Err(()) => invalid!(rules => Text::InvalidFilterRules.get(locale)),
     }
 
     let direction = match query.dir.as_deref() {

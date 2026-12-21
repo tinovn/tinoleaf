@@ -719,6 +719,20 @@ fn every_kind_equals_the_all_kinds_fixture() {
         )
         .filter(SelectFilter::make(Item::owner_id).relationship(Owner::name))
         .filter(TernaryFilter::make(Item::enabled).default(false))
+        .filter(
+            DateRangeFilter::make(Item::due_on)
+                .label("Due range")
+                .default_range("2026-12-01", "2026-12-31")
+                .min_date("2026-01-01")
+                .max_date("2027-12-31")
+                .presets(),
+        )
+        .advanced_filter_fields([
+            FilterField::text(Item::title),
+            FilterField::money(Item::amount).currency("USD"),
+            FilterField::select(Item::state).options([("on", "On"), ("off", "Off")]),
+            FilterField::boolean(Item::enabled),
+        ])
         .action(EditAction)
         .action(DeleteAction)
         .bulk_action(BulkDeleteAction)
@@ -929,6 +943,7 @@ fn every_kind_equals_the_all_kinds_fixture() {
     assert_eq!(got_table["per_page"], expected["table"]["per_page"]);
     assert_eq!(got_table["empty_state"], expected["table"]["empty_state"]);
     assert_eq!(got_table["reorderable"], expected["table"]["reorderable"]);
+    assert_eq!(got_table["advanced_filters"], expected["table"]["advanced_filters"]);
     // page.all-kinds.json also carries v1.2 actions (`view`, `custom`, `header_actions`) whose builders
     // live in other tasks; check the v1.0 action subset here.
     let expected_v10_actions: Vec<&Value> = expected["table"]["actions"]

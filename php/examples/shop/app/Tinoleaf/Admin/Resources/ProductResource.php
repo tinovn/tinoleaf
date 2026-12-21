@@ -142,6 +142,7 @@ final class ProductResource extends Resource
                     ->trueLabel('Đang hiện')
                     ->falseLabel('Đang ẩn'),
             )
+            ->advancedFilters()
             ->defaultSort('name', SortDirection::Asc)
             ->viewAction()
             ->editAction()

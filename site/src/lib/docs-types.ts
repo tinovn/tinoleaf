@@ -34,6 +34,8 @@ export type DocShowcaseKind =
   | "table-inline-edit"
   | "filter-select"
   | "filter-ternary"
+  | "filter-date-range"
+  | "filter-advanced"
   | "entry-text"
   | "entry-number"
   | "entry-money"

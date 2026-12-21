@@ -27,6 +27,7 @@ final class I18n
         'unknown_sort' => ['Bảng không sắp xếp được theo cột này.', 'The table cannot be sorted by this column.'],
         'unknown_direction' => ['Chiều sắp xếp là asc hoặc desc.', 'The sort direction is asc or desc.'],
         'unknown_filter' => ['Bộ lọc hoặc giá trị lọc không hợp lệ.', 'The filter or its value is not valid.'],
+        'invalid_filter_rules' => ['Điều kiện lọc nâng cao không hợp lệ.', 'The advanced filter rules are not valid.'],
         'ids_count' => ['Chọn từ 1 đến 100 bản ghi.', 'Select from 1 to 100 records.'],
         'reason_too_long' => ['Lý do dài tối đa 1.000 ký tự.', 'The reason may have at most 1,000 characters.'],
         'action_none_allowed' => [

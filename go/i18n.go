@@ -18,6 +18,7 @@ const (
 	textUnknownSort
 	textUnknownDirection
 	textUnknownFilter
+	textInvalidFilterRules
 	textIdsCount
 	textReasonTooLong
 	textActionNoneAllowed
@@ -112,6 +113,7 @@ var texts = map[text][2]string{ // {vi, en}
 	textUnknownSort:                  {"Bảng không sắp xếp được theo cột này.", "The table cannot be sorted by this column."},
 	textUnknownDirection:             {"Chiều sắp xếp là asc hoặc desc.", "The sort direction is asc or desc."},
 	textUnknownFilter:                {"Bộ lọc hoặc giá trị lọc không hợp lệ.", "The filter or its value is not valid."},
+	textInvalidFilterRules:           {"Điều kiện lọc nâng cao không hợp lệ.", "The advanced filter rules are not valid."},
 	textIdsCount:                     {"Chọn từ 1 đến 100 bản ghi.", "Select from 1 to 100 records."},
 	textReasonTooLong:                {"Lý do dài tối đa 1.000 ký tự.", "The reason may have at most 1,000 characters."},
 	textActionNoneAllowed: {
