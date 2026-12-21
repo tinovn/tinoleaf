@@ -251,6 +251,88 @@ final class TotpVerifierAndContextTest extends TestCase
         RequestContext::detach($request);
     }
 
+    public function test_step_up_honors_cache_limiter_failover_and_secondary_db_connection(): void
+    {
+        Schema::dropIfExists('cache');
+        Schema::create('cache', static function (Blueprint $table): void {
+            $table->string('key')->primary();
+            $table->mediumText('value');
+            $table->integer('expiration')->index();
+        });
+
+        config()->set('database.connections.secondary_sqlite', [
+            'driver' => 'sqlite',
+            'database' => ':memory:',
+            'prefix' => '',
+        ]);
+        Schema::connection('secondary_sqlite')->create('cache', static function (Blueprint $table): void {
+            $table->string('key')->primary();
+            $table->mediumText('value');
+            $table->integer('expiration')->index();
+        });
+
+        $this->enrollUser('1');
+        $admin = new GenericUser(['id' => 1]);
+        $request = $this->bindPanelRequest('admin', '1', '198.51.100.77');
+        $now = Totp::nowStep();
+
+        // 1) cache.default = file + cache.limiter = database inside default DB transaction -> refused.
+        config()->set('cache.default', 'file');
+        config()->set('cache.limiter', 'database');
+        $this->app->forgetInstance(RateLimiter::class);
+
+        DB::beginTransaction();
+        try {
+            (new TotpVerifier)->verify($admin, Totp::codeAt(self::TOTP_SECRET, $now), $now);
+            $this->fail('Expected RuntimeException when cache.limiter is database inside transaction');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('database cache store inside a transaction', $e->getMessage());
+        } finally {
+            DB::rollBack();
+        }
+
+        // 2) cache.default = file + cache.limiter = failover (with database child) inside transaction -> refused.
+        config()->set('cache.limiter', 'failover_db');
+        config()->set('cache.stores.failover_db', [
+            'driver' => 'failover',
+            'stores' => ['file', 'database'],
+        ]);
+        $this->app->forgetInstance(RateLimiter::class);
+
+        DB::beginTransaction();
+        try {
+            (new TotpVerifier)->verify($admin, Totp::codeAt(self::TOTP_SECRET, $now), $now);
+            $this->fail('Expected RuntimeException when failover limiter includes database inside transaction');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('database cache store inside a transaction', $e->getMessage());
+        } finally {
+            DB::rollBack();
+        }
+
+        // 3) Secondary DB connection: default connection has NO transaction, secondary connection HAS a transaction,
+        // and cache.limiter points to a database store on `secondary_sqlite` -> refused.
+        config()->set('cache.limiter', 'sec_db_cache');
+        config()->set('cache.stores.sec_db_cache', [
+            'driver' => 'database',
+            'connection' => 'secondary_sqlite',
+            'table' => 'cache',
+        ]);
+        $this->app->forgetInstance(RateLimiter::class);
+
+        $this->assertSame(0, DB::connection()->transactionLevel());
+        DB::connection('secondary_sqlite')->beginTransaction();
+        try {
+            (new TotpVerifier)->verify($admin, Totp::codeAt(self::TOTP_SECRET, $now), $now);
+            $this->fail('Expected RuntimeException when secondary cache DB connection is in transaction');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('database cache store inside a transaction', $e->getMessage());
+        } finally {
+            DB::connection('secondary_sqlite')->rollBack();
+        }
+
+        RequestContext::detach($request);
+    }
+
     public function test_user_agent_formatter_session_digest_and_profile_builder(): void
     {
         $macChrome = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
