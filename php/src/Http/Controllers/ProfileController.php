@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 use Tinoleaf\Auth\LoginRateLimiter;
 use Tinoleaf\Auth\QrSvg;
@@ -378,17 +379,17 @@ final class ProfileController
         Authenticatable $user,
         string $plainPassword,
     ): void {
-        $newHash = Hash::make($plainPassword);
-
-        if ($user instanceof Model) {
-            $passwordColumn = $user->getAuthPasswordName();
-            $user->forceFill([$passwordColumn => $newHash]);
-            $rememberColumn = $user->getRememberTokenName();
-            if ($rememberColumn !== '') {
-                $user->setRememberToken(Str::random(60));
-            }
-            $user->save();
+        if (! $user instanceof Model) {
+            // Never answer 204 for a password that was not stored.
+            throw new RuntimeException('Tinoleaf: changing the password needs an Eloquent user model.');
         }
+
+        $newHash = Hash::make($plainPassword);
+        $user->forceFill([$user->getAuthPasswordName() => $newHash]);
+        if ($user->getRememberTokenName() !== '') {
+            $user->setRememberToken(Str::random(60));
+        }
+        $user->save();
 
         $guard = Auth::guard($panel->getAuthGuard());
         $guard->setUser($user);
