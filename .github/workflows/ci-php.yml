@@ -49,5 +49,11 @@ jobs:
       # Includes every schema/v1 fixture against tinoleaf.schema.json.
       - name: PHPUnit
         run: vendor/bin/phpunit -c php/phpunit.xml
+      # The Shop example is its own Laravel app (php/examples/shop, path repository ../../..): its tests.
+      - name: Shop example
+        working-directory: php/examples/shop
+        run: |
+          composer install --no-progress
+          php artisan test
       - name: php/dist is the renderer bundle of crates/tinoleaf-react/dist, byte for byte
         run: diff -r php/dist crates/tinoleaf-react/dist

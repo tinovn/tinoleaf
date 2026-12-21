@@ -10,6 +10,7 @@ use Tinoleaf\Contracts\PivotStorageContract;
 use Tinoleaf\Contracts\RecordPageExtrasContract;
 use Tinoleaf\Contracts\UploadStorageContract;
 use Tinoleaf\Http\Controllers\AssetController;
+use Tinoleaf\Search\SqliteFold;
 
 /**
  * Registers Tinoleaf in a Laravel application: the renderer bundle under /vendor/tinoleaf, optional package
@@ -51,6 +52,9 @@ final class TinoleafServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Accent-insensitive search on SQLite folds columns with tinoleaf_fold() rather than nested replace().
+        SqliteFold::listen($this->app->make('events'), $this->app->make('db'));
+
         $migrations = dirname(__DIR__).'/database/migrations';
         if (is_dir($migrations)) {
             $this->loadMigrationsFrom($migrations);
