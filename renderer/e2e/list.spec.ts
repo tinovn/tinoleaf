@@ -423,7 +423,9 @@ test.describe.serial("product list", () => {
       await expect(customerHeader).toHaveAttribute("aria-sort", "ascending");
       const firstAscCustomer = String(ascPayload.data[0]?.["customer.name"] ?? "");
       expect(firstAscCustomer).not.toBe("");
-      await expect(table.locator("tbody tr").first().locator("td").nth(customerCol)).toHaveText(firstAscCustomer);
+      await expect(table.locator("tbody tr").first().locator("td").nth(customerCol)).toHaveText(firstAscCustomer, {
+        useInnerText: true,
+      });
 
       const descRes = page.waitForResponse((res) => {
         const url = new URL(res.url());
@@ -439,7 +441,9 @@ test.describe.serial("product list", () => {
       const firstDescCustomer = String(descPayload.data[0]?.["customer.name"] ?? "");
       expect(firstDescCustomer).not.toBe("");
       expect(firstDescCustomer).not.toBe(firstAscCustomer);
-      await expect(table.locator("tbody tr").first().locator("td").nth(customerCol)).toHaveText(firstDescCustomer);
+      await expect(table.locator("tbody tr").first().locator("td").nth(customerCol)).toHaveText(firstDescCustomer, {
+        useInnerText: true,
+      });
     } finally {
       await page.close();
     }
