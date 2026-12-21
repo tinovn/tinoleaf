@@ -57,6 +57,7 @@ for (const mode of MODES) {
     );
     await page.goto(`/admin/orders?rules=${sampleRules}`);
     await page.getByRole("combobox", { name: "Mốc nhanh Ngày đặt" }).selectOption("7d");
+    await shoot(page, `loc-don-hang-${mode.name}`);
     await page.getByRole("button", { name: "Bộ lọc 2" }).click();
     await expect(page.getByRole("dialog", { name: "Bộ lọc" })).toBeVisible();
     await shoot(page, `loc-nang-cao-${mode.name}`);
