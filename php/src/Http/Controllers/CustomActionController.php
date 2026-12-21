@@ -12,16 +12,15 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use RuntimeException;
 use stdClass;
 use Symfony\Component\HttpFoundation\Response;
-use Throwable;
 use Tinoleaf\Actions\Action;
 use Tinoleaf\Actions\ActionContext;
 use Tinoleaf\Actions\ActionOutcome;
 use Tinoleaf\Actions\BulkAction;
 use Tinoleaf\Actions\HeaderAction;
 use Tinoleaf\Check\ResourceInspector;
+use Tinoleaf\Database\OutOfScopeException;
 use Tinoleaf\Database\RecordScope;
 use Tinoleaf\Database\RecordWriter;
 use Tinoleaf\Forms\Components\Field;
@@ -179,12 +178,8 @@ final class CustomActionController
                 ValidationText::fieldLabels($action->getFields()),
                 stripDataPrefix: true,
             );
-        } catch (Throwable $e) {
-            if ($e->getMessage() === '__TINOLEAF_ACTION_OUT_OF_SCOPE__') {
-                return self::errorResponse(403, 'This action is unauthorized.');
-            }
-
-            throw $e;
+        } catch (OutOfScopeException) {
+            return self::errorResponse(403, 'This action is unauthorized.');
         }
 
         $allowedFormFields = [];
@@ -422,7 +417,7 @@ final class CustomActionController
                 /** @var ActionOutcome $res */
                 $res = $handler($ctx, $record, $data);
                 if (! RecordScope::isInScope($resourceClass, $user, $record, RecordScope::SCOPE_ANY)) {
-                    throw new RuntimeException('__TINOLEAF_ACTION_OUT_OF_SCOPE__');
+                    throw new OutOfScopeException;
                 }
 
                 return $res;
