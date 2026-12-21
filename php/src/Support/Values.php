@@ -184,6 +184,66 @@ final class Values
     }
 
     /**
+     * Formats a stored minor-unit money value for read/export responses without throwing on legacy
+     * database values outside ±(2^53 - 1), matching Go's `cell()` / `schema.Int()`.
+     */
+    public static function moneyForRead(mixed $value): int|float|null
+    {
+        if ($value instanceof BackedEnum) {
+            $value = $value->value;
+        }
+        if ($value === null) {
+            return null;
+        }
+        if (is_int($value)) {
+            return $value;
+        }
+        if (is_float($value)) {
+            if (! is_finite($value)) {
+                return null;
+            }
+            if (floor($value) === $value && $value >= (float) PHP_INT_MIN && $value <= (float) PHP_INT_MAX) {
+                return (int) $value;
+            }
+
+            return $value;
+        }
+        if (is_string($value)) {
+            $trimmed = trim($value);
+            if ($trimmed === '') {
+                return null;
+            }
+            if (preg_match('/\A([+-]?)(\d+)\z/', $trimmed, $m) === 1) {
+                $digits = ltrim($m[2], '0');
+                if ($digits === '') {
+                    return 0;
+                }
+                $signed = ($m[1] === '-' ? '-' : '').$digits;
+                $parsed = filter_var($signed, FILTER_VALIDATE_INT);
+                if (is_int($parsed)) {
+                    return $parsed;
+                }
+                $floatVal = (float) $signed;
+
+                return is_finite($floatVal) ? $floatVal : null;
+            }
+            if (is_numeric($trimmed)) {
+                $floatVal = (float) $trimmed;
+                if (! is_finite($floatVal)) {
+                    return null;
+                }
+                if (floor($floatVal) === $floatVal && $floatVal >= (float) PHP_INT_MIN && $floatVal <= (float) PHP_INT_MAX) {
+                    return (int) $floatVal;
+                }
+
+                return $floatVal;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Formats a JSON attribute for read responses (JsonEntry / JsonInput) with 2-space indentation,
      * returning null when null or blank. Malformed raw strings are returned unchanged.
      */
@@ -287,6 +347,53 @@ final class Values
                 throw new InvalidArgumentException('String list must contain only strings.');
             }
             $out[] = $item;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Reads a stored string-list column for `GET _records` and held-state snapshots without failing
+     * on legacy rows exceeding `MAX_ARRAY_ITEMS`, matching Go's `fieldValue()` / `schema.Strings()`.
+     *
+     * @return list<string>
+     */
+    public static function stringListForRead(mixed $value): array
+    {
+        if ($value === null) {
+            return [];
+        }
+        if (is_string($value)) {
+            $trimmed = trim($value);
+            if ($trimmed === '') {
+                return [];
+            }
+            try {
+                $decoded = json_decode($trimmed, false, 512, JSON_THROW_ON_ERROR);
+            } catch (JsonException) {
+                return [];
+            }
+            if (! is_array($decoded)) {
+                return [];
+            }
+            $value = $decoded;
+        } elseif ($value instanceof Traversable) {
+            $value = iterator_to_array($value, false);
+        }
+
+        if (! is_array($value) || ! array_is_list($value)) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($value as $item) {
+            if ($item instanceof BackedEnum && is_string($item->value)) {
+                $out[] = $item->value;
+            } elseif (is_string($item)) {
+                $out[] = $item;
+            } elseif (is_int($item) || is_float($item)) {
+                $out[] = (string) $item;
+            }
         }
 
         return $out;

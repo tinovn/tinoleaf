@@ -178,7 +178,7 @@ final class InfolistController
         }
 
         if ($entry instanceof MoneyEntry) {
-            return Values::money($raw);
+            return Values::moneyForRead($raw);
         }
 
         if ($entry instanceof NumberEntry) {

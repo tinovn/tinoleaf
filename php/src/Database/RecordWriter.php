@@ -153,7 +153,7 @@ final class RecordWriter
 
             if ($field instanceof FileUpload) {
                 $data[$name] = $field->isMultiple()
-                    ? Values::stringList($rawAttr)
+                    ? Values::stringListForRead($rawAttr)
                     : ($rawAttr === null ? null : Values::scalar($rawAttr));
 
                 if ($uploadStorage !== null) {
@@ -174,7 +174,7 @@ final class RecordWriter
             }
 
             if ($field instanceof MultiSelect || $field instanceof CheckboxList || $field instanceof TagsInput) {
-                $list = Values::stringList($rawAttr);
+                $list = Values::stringListForRead($rawAttr);
                 $data[$name] = $list;
 
                 $rel = $field->getRelationship();
@@ -927,7 +927,7 @@ final class RecordWriter
         // Normalize strings (TrimStrings + ConvertEmptyStringsToNull) and run Laravel Validator.
         $validatorData = self::buildValidatorData($fields, $body);
         $rules = $rulesOverride ?? ($isUpdate ? $resourceClass::updateRules($existingRecord) : $resourceClass::createRules());
-        $rules = self::mergeFieldRules($rules, $fields, $skipped, $isUpdate);
+        $rules = self::mergeFieldRules($rules, $fields, $skipped, $isUpdate, $prototype);
 
         $validatorErrors = self::runValidator($validatorData, $rules);
         if ($validatorErrors !== []) {
@@ -1121,7 +1121,7 @@ final class RecordWriter
                 $scalar = Values::scalar($raw);
                 $held[$name] = $scalar !== null ? (string) $scalar : null;
             } elseif ($field instanceof MultiSelect || $field instanceof CheckboxList || $field instanceof TagsInput) {
-                $held[$name] = Values::stringList($raw);
+                $held[$name] = Values::stringListForRead($raw);
             } elseif ($field instanceof Toggle) {
                 $held[$name] = $raw === null ? null : (is_bool($raw) ? $raw : (bool) $raw);
             } else {
@@ -1177,29 +1177,94 @@ final class RecordWriter
      * @param  array<string, bool>  $skipped
      * @return array<string, mixed>
      */
-    private static function mergeFieldRules(
+    public static function mergeFieldRules(
         array $rules,
         array $fields,
         array $skipped,
         bool $isUpdate,
+        ?Model $prototype = null,
     ): array {
         foreach ($fields as $field) {
             if ($field instanceof Repeater) {
                 continue;
             }
             $name = $field->getName();
-            if (isset($skipped[$name]) || array_key_exists($name, $rules)) {
+            if (isset($skipped[$name])) {
                 continue;
             }
-            $fieldRules = $field->getRules();
-            if ($field->isRequired() && ! self::hasRequiredRule($fieldRules)) {
-                array_unshift($fieldRules, 'required');
-            } elseif (! $field->isRequired() && $fieldRules !== [] && ! in_array('nullable', $fieldRules, true) && ! self::hasRequiredRule($fieldRules)) {
+
+            $hasExisting = array_key_exists($name, $rules);
+            $fieldRules = $hasExisting
+                ? self::normalizeRuleList($rules[$name])
+                : $field->getRules();
+
+            if (! $hasExisting) {
+                if ($field->isRequired() && ! self::hasRequiredRule($fieldRules)) {
+                    array_unshift($fieldRules, 'required');
+                } elseif (
+                    ! $field->isRequired()
+                    && ! in_array('nullable', $fieldRules, true)
+                    && ! self::hasRequiredRule($fieldRules)
+                ) {
+                    array_unshift($fieldRules, 'nullable');
+                }
+            }
+
+            if (self::isIntegerValidatedField($field, $fieldRules, $prototype)) {
+                if (! self::hasNamedRule($fieldRules, ['integer', 'int'])) {
+                    $fieldRules[] = 'integer';
+                }
+                $minBound = $field instanceof MoneyInput
+                    ? max(-Values::MAX_SAFE_INTEGER, $field->getMin())
+                    : -Values::MAX_SAFE_INTEGER;
+                $maxBound = ($field instanceof MoneyInput && $field->getMax() !== null)
+                    ? min(Values::MAX_SAFE_INTEGER, $field->getMax())
+                    : Values::MAX_SAFE_INTEGER;
+                $fieldRules = self::tightenMinRule($fieldRules, $minBound);
+                $fieldRules = self::tightenMaxRule($fieldRules, $maxBound);
+            }
+
+            if ($field instanceof TagsInput || $field instanceof MultiSelect || $field instanceof CheckboxList) {
+                if (! self::hasNamedRule($fieldRules, ['array'])) {
+                    $fieldRules[] = 'array';
+                }
+                $fieldRules[] = static function (string $attribute, mixed $value, Closure $fail): void {
+                    if (is_array($value) && ! array_is_list($value)) {
+                        $fail("The {$attribute} field must be a list.");
+                    }
+                };
+                $maxItems = $field->getMaxItems() !== null
+                    ? min(Values::MAX_ARRAY_ITEMS, $field->getMaxItems())
+                    : Values::MAX_ARRAY_ITEMS;
+                $fieldRules = self::tightenMaxRule($fieldRules, $maxItems);
+
+                $itemKey = $name.'.*';
+                $itemRules = array_key_exists($itemKey, $rules)
+                    ? self::normalizeRuleList($rules[$itemKey])
+                    : [];
+                if (! self::hasNamedRule($itemRules, ['string'])) {
+                    array_unshift($itemRules, 'string');
+                }
+                $rules[$itemKey] = $itemRules;
+            }
+
+            if (
+                ! $hasExisting
+                && ! $field->isRequired()
+                && $fieldRules !== []
+                && ! in_array('nullable', $fieldRules, true)
+                && ! self::hasRequiredRule($fieldRules)
+            ) {
                 array_unshift($fieldRules, 'nullable');
+            }
+
+            if ($fieldRules === ['nullable'] && ! $hasExisting) {
+                continue;
             }
             if ($fieldRules === []) {
                 continue;
             }
+
             if ($isUpdate && ! in_array('sometimes', $fieldRules, true)) {
                 array_unshift($fieldRules, 'sometimes');
             }
@@ -1216,6 +1281,129 @@ final class RecordWriter
         }
 
         return $rules;
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    private static function normalizeRuleList(mixed $rawRules): array
+    {
+        if (is_string($rawRules)) {
+            return $rawRules === '' ? [] : explode('|', $rawRules);
+        }
+        if (is_array($rawRules)) {
+            return array_values($rawRules);
+        }
+
+        return [$rawRules];
+    }
+
+    /**
+     * @param  list<mixed>  $ruleList
+     * @param  list<string>  $names
+     */
+    private static function hasNamedRule(array $ruleList, array $names): bool
+    {
+        foreach ($ruleList as $rule) {
+            if (! is_string($rule)) {
+                continue;
+            }
+            $head = strtolower((string) strtok($rule, ':'));
+            if (in_array($head, $names, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  list<mixed>  $fieldRules
+     */
+    private static function isIntegerValidatedField(Field $field, array $fieldRules, ?Model $prototype): bool
+    {
+        if ($field instanceof MoneyInput) {
+            return true;
+        }
+        if (self::hasNamedRule($fieldRules, ['integer', 'int']) || self::hasNamedRule($field->getRules(), ['integer', 'int'])) {
+            return true;
+        }
+
+        return $field instanceof NumberInput
+            && $prototype !== null
+            && $prototype->hasCast($field->getName(), ['int', 'integer']);
+    }
+
+    /**
+     * Ensures at least `$minBound` without emitting duplicate `min:` rules.
+     *
+     * @param  list<mixed>  $ruleList
+     * @return list<mixed>
+     */
+    private static function tightenMinRule(array $ruleList, int|float $minBound): array
+    {
+        $found = false;
+        foreach ($ruleList as $idx => $rule) {
+            if (! is_string($rule) || ! str_starts_with(strtolower($rule), 'min:')) {
+                continue;
+            }
+            $rawParam = substr($rule, 4);
+            if (! is_numeric($rawParam)) {
+                continue;
+            }
+            $found = true;
+            $existing = preg_match('/\A[+-]?\d+\z/', $rawParam) === 1
+                ? filter_var($rawParam, FILTER_VALIDATE_INT)
+                : false;
+            if (is_int($existing) && is_int($minBound)) {
+                $tighter = max($existing, $minBound);
+            } else {
+                $tighter = ((float) $rawParam > (float) $minBound) ? $rawParam : $minBound;
+            }
+            $ruleList[$idx] = 'min:'.$tighter;
+        }
+
+        if (! $found) {
+            $ruleList[] = 'min:'.$minBound;
+        }
+
+        return $ruleList;
+    }
+
+    /**
+     * Ensures at most `$maxBound` without emitting duplicate `max:` rules.
+     *
+     * @param  list<mixed>  $ruleList
+     * @return list<mixed>
+     */
+    private static function tightenMaxRule(array $ruleList, int|float $maxBound): array
+    {
+        $found = false;
+        foreach ($ruleList as $idx => $rule) {
+            if (! is_string($rule) || ! str_starts_with(strtolower($rule), 'max:')) {
+                continue;
+            }
+            $rawParam = substr($rule, 4);
+            if (! is_numeric($rawParam)) {
+                continue;
+            }
+            $found = true;
+            $existing = preg_match('/\A[+-]?\d+\z/', $rawParam) === 1
+                ? filter_var($rawParam, FILTER_VALIDATE_INT)
+                : false;
+            if (is_int($existing) && is_int($maxBound)) {
+                $tighter = min($existing, $maxBound);
+            } else {
+                $tighter = ((float) $rawParam < (float) $maxBound) ? $rawParam : $maxBound;
+            }
+            $ruleList[$idx] = 'max:'.$tighter;
+        }
+
+        if (! $found) {
+            $ruleList[] = 'max:'.$maxBound;
+        }
+
+        return $ruleList;
     }
 
     /**
@@ -1370,7 +1558,7 @@ final class RecordWriter
         }
 
         if ($field instanceof MoneyInput) {
-            return Values::money($raw);
+            return Values::moneyForRead($raw);
         }
 
         if ($field instanceof NumberInput) {

@@ -519,7 +519,7 @@ final class CsvController
         }
 
         $validatorData = self::buildValidatorData($fields, $body);
-        $rules = self::mergeImportRules($resourceClass::createRules(), $fields, $skipped);
+        $rules = self::mergeImportRules($resourceClass::createRules(), $fields, $skipped, $prototype);
         $validatorErrors = RecordWriter::runValidator($validatorData, $rules);
         if ($validatorErrors !== []) {
             return ['errors' => $validatorErrors, 'serverError' => null];
@@ -776,8 +776,12 @@ final class CsvController
      * @param  array<string, bool>  $skipped
      * @return array<string, mixed>
      */
-    private static function mergeImportRules(array $rules, array $fields, array $skipped): array
-    {
+    private static function mergeImportRules(
+        array $rules,
+        array $fields,
+        array $skipped,
+        ?Model $prototype = null,
+    ): array {
         foreach ($fields as $field) {
             if ($field instanceof Repeater) {
                 continue;
@@ -825,7 +829,7 @@ final class CsvController
             }
         }
 
-        return $rules;
+        return RecordWriter::mergeFieldRules($rules, $fields, $skipped, false, $prototype);
     }
 
     /**

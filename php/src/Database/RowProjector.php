@@ -295,7 +295,7 @@ final class RowProjector
         }
 
         if ($column instanceof MoneyColumn || $column instanceof SchemaMoneyColumn) {
-            return Values::money($raw);
+            return Values::moneyForRead($raw);
         }
 
         if ($column instanceof NumberColumn || $column instanceof SchemaNumberColumn) {
