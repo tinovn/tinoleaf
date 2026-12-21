@@ -662,6 +662,49 @@ describe("schema/v1 fixtures", () => {
     expect(validateChoices({ value: "", options: [] })).toBe(false);
   });
 
+  it("validates v1.14 CustomPageBlock variants and PageMeta.kind=custom", () => {
+    const validateMeta = ajv.getSchema("tinoleaf#/$defs/PageMeta")!;
+    const validateBlock = ajv.getSchema("tinoleaf#/$defs/CustomPageBlock")!;
+
+    expect(
+      validateMeta({ kind: "custom", title: "Vận hành ca", can: { create: false, update: false, delete: false } }),
+    ).toBe(true);
+    expect(
+      validateBlock({
+        type: "widgets",
+        id: "shift-kpis",
+        widgets: [{ type: "stats", id: "shift-summary" }],
+      }),
+    ).toBe(true);
+    expect(validateBlock({ type: "widgets", id: "shift-kpis", widgets: [] })).toBe(false);
+    expect(
+      validateBlock({
+        type: "table",
+        id: "urgent-orders",
+        title: "Đơn chờ xác nhận",
+        resource: "orders",
+        table: { columns: [{ type: "text", name: "code", label: "Mã đơn" }] },
+      }),
+    ).toBe(true);
+    expect(
+      validateBlock({
+        type: "form",
+        id: "handover-note",
+        title: "Sổ bàn giao ca",
+        can_save: false,
+        form: { sections: [{ fields: [{ type: "text", name: "note", label: "Ghi chú" }] }] },
+      }),
+    ).toBe(true);
+    expect(
+      validateBlock({
+        type: "form",
+        id: "handover-note",
+        title: "Sổ bàn giao ca",
+        form: { sections: [{ fields: [{ type: "text", name: "note", label: "Ghi chú" }] }] },
+      }),
+    ).toBe(false);
+  });
+
   it("boot.shop parses as Boot", () => {
     const boot = fixtures.find(([n]) => n === "boot.shop.json")![1];
     expect(parseBoot(JSON.stringify(boot)).panel.path).toBe("/admin");

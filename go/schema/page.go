@@ -1,5 +1,11 @@
 package schema
 
+import (
+	"encoding/json/jsontext"
+	json "encoding/json/v2"
+	"fmt"
+)
+
 // LoginHero is custom same-origin hero artwork and optional copy for the sign-in page,
 // replacing the 3D leaf scene and hero logo.
 type LoginHero struct {
@@ -122,6 +128,8 @@ const (
 	PageKindProfile PageKind = "profile"
 	// PageKindCluster is the root page of a menu cluster; the renderer redirects to the first item of Page.Cluster.
 	PageKindCluster PageKind = "cluster"
+	// PageKindCustom is a custom page composed of ordered widget groups, resource tables, and standalone forms.
+	PageKindCustom PageKind = "custom"
 )
 
 // PageMeta holds the header metadata and permissions for a page.
@@ -159,4 +167,124 @@ type Page struct {
 	Notifications *NotificationsConfig `json:"notifications,omitzero"` // omitzero: a config without options is {}
 	Profile       *ProfileCapabilities `json:"profile,omitempty"`
 	Cluster       *ClusterNav          `json:"cluster,omitempty"`
+	Description   string               `json:"description,omitempty"`
+	Blocks        CustomPageBlocks     `json:"blocks,omitempty"`
+}
+
+// CustomPageBlock is one block inside Page.Blocks on a kind="custom" page, discriminated by its JSON "type" field.
+type CustomPageBlock interface {
+	isCustomPageBlock()
+}
+
+// CustomPageBlocks is a slice of CustomPageBlock nodes that dispatches on "type" when unmarshaled.
+type CustomPageBlocks []CustomPageBlock
+
+// UnmarshalJSONFrom decodes a JSON array of custom page block nodes by inspecting each node's "type".
+func (bs *CustomPageBlocks) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	items, err := unmarshalTaggedSlice(dec, "custom page block", unmarshalCustomPageBlock)
+	if err != nil {
+		return err
+	}
+	*bs = items
+	return nil
+}
+
+func unmarshalCustomPageBlock(raw jsontext.Value, opts json.Options) (CustomPageBlock, error) {
+	typ, err := peekNodeType(raw, "custom page block")
+	if err != nil {
+		return nil, err
+	}
+	switch typ {
+	case "widgets":
+		var v CustomPageWidgetGroup
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
+	case "table":
+		var v CustomPageTableBlock
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
+	case "form":
+		var v CustomPageFormBlock
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
+	default:
+		return nil, fmt.Errorf("schema: unknown custom page block type %q", typ)
+	}
+}
+
+// CustomPageWidgetGroup declares a group of widgets embedded inside a custom page.
+type CustomPageWidgetGroup struct {
+	ID      string  `json:"id"`
+	Title   string  `json:"title,omitempty"`
+	Widgets Widgets `json:"widgets"`
+}
+
+func (CustomPageWidgetGroup) isCustomPageBlock() {}
+
+// MarshalJSONTo encodes CustomPageWidgetGroup with "type": "widgets".
+func (b CustomPageWidgetGroup) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias CustomPageWidgetGroup
+	if b.Widgets == nil {
+		b.Widgets = Widgets{}
+	}
+	return marshalTagged(enc, "widgets", alias(b))
+}
+
+// UnmarshalJSONFrom decodes CustomPageWidgetGroup and checks that "type" is "widgets".
+func (b *CustomPageWidgetGroup) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias CustomPageWidgetGroup
+	return unmarshalTagged(dec, "widgets", (*alias)(b))
+}
+
+// CustomPageTableBlock declares a resource-backed table block embedded inside a custom page.
+type CustomPageTableBlock struct {
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	Description string `json:"description,omitempty"`
+	Resource    string `json:"resource"`
+	Table       Table  `json:"table"`
+}
+
+func (CustomPageTableBlock) isCustomPageBlock() {}
+
+// MarshalJSONTo encodes CustomPageTableBlock with "type": "table".
+func (b CustomPageTableBlock) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias CustomPageTableBlock
+	return marshalTagged(enc, "table", alias(b))
+}
+
+// UnmarshalJSONFrom decodes CustomPageTableBlock and checks that "type" is "table".
+func (b *CustomPageTableBlock) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias CustomPageTableBlock
+	return unmarshalTagged(dec, "table", (*alias)(b))
+}
+
+// CustomPageFormBlock declares a standalone typed form block embedded inside a custom page.
+type CustomPageFormBlock struct {
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	Description string `json:"description,omitempty"`
+	Form        Form   `json:"form"`
+	SubmitLabel string `json:"submit_label,omitempty"`
+	CanSave     bool   `json:"can_save"`
+}
+
+func (CustomPageFormBlock) isCustomPageBlock() {}
+
+// MarshalJSONTo encodes CustomPageFormBlock with "type": "form".
+func (b CustomPageFormBlock) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias CustomPageFormBlock
+	return marshalTagged(enc, "form", alias(b))
+}
+
+// UnmarshalJSONFrom decodes CustomPageFormBlock and checks that "type" is "form".
+func (b *CustomPageFormBlock) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias CustomPageFormBlock
+	return unmarshalTagged(dec, "form", (*alias)(b))
 }

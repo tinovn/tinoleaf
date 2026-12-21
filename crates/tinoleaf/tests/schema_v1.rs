@@ -150,6 +150,7 @@ fn node_types_in_schema(root: &Value) -> BTreeSet<String> {
         ("Field", "field"),
         ("Entry", "entry"),
         ("Widget", "widget"),
+        ("CustomPageBlock", "custom_page_block"),
     ] {
         for variant in defs[union]["oneOf"].as_array().unwrap() {
             let def = variant["$ref"].as_str().unwrap().trim_start_matches("#/$defs/");
@@ -228,6 +229,7 @@ fn the_all_kinds_fixture_has_every_node_type_and_the_rust_types_know_them() {
         used.extend(types_of(&section["entries"], "entry"));
     }
     used.extend(types_of(&page["widgets"], "widget"));
+    used.extend(types_of(&page["blocks"], "custom_page_block"));
     assert!(
         page["table"].get("csv_export").is_some(),
         "page.all-kinds.json must cover table.csv_export"
@@ -2855,6 +2857,8 @@ fn v1_12_cluster_round_trips_omits_optionals_and_rejects_invalid_shapes() {
         notifications: None,
         profile: None,
         cluster: None,
+        description: None,
+        blocks: vec![],
     };
     let page_no_cluster_val = serde_json::to_value(&page_without_cluster).unwrap();
     assert!(page_no_cluster_val.get("cluster").is_none());
@@ -3216,6 +3220,86 @@ fn v1_13_compact_topbar_login_hero_and_context_picker_round_trip_and_reject_inva
     }
 
     for (def, body, why) in reject_cases {
+        assert!(
+            !errors(&validator(&root, def), &body).is_empty(),
+            "expected $defs/{def} to reject {why}: {body}"
+        );
+    }
+}
+
+#[test]
+fn v1_14_custom_page_blocks_round_trip_and_reject_invalid_shapes() {
+    let root = root_schema();
+
+    let shift_ops = read_json(&schema_dir().join("fixtures/page.shop-shift-ops-custom.json"));
+    assert_eq!(shift_ops["page"]["kind"], json!("custom"));
+    assert_eq!(shift_ops["blocks"].as_array().unwrap().len(), 3);
+    assert!(errors(&validator(&root, "Page"), &shift_ops).is_empty());
+    round_trip::<Page>("page.shop-shift-ops-custom", &shift_ops);
+
+    let read_only_form = CustomPageBlock::Form(CustomPageFormBlock {
+        id: "handover-note".to_owned(),
+        title: "Sổ bàn giao ca".to_owned(),
+        description: None,
+        form: Form {
+            columns: None,
+            sections: vec![Section {
+                title: None,
+                description: None,
+                aside: false,
+                columns: None,
+                fields: vec![Field {
+                    name: "note".to_owned(),
+                    label: "Ghi chú".to_owned(),
+                    required: false,
+                    disabled: false,
+                    disabled_when: None,
+                    visible_when: None,
+                    hint: None,
+                    placeholder: None,
+                    span: None,
+                    default: None,
+                    kind: FieldKind::Text {
+                        input: None,
+                        max_length: None,
+                        mono: false,
+                        suffix: None,
+                    },
+                }],
+                items: vec![],
+            }],
+            tabs: vec![],
+        },
+        submit_label: None,
+        can_save: false,
+    });
+    let form_val = serde_json::to_value(&read_only_form).unwrap();
+    assert_eq!(form_val["can_save"], json!(false));
+    assert!(errors(&validator(&root, "CustomPageBlock"), &form_val).is_empty());
+    round_trip::<CustomPageBlock>("custom_page_form_read_only", &form_val);
+
+    for (def, body, why) in [
+        (
+            "CustomPageWidgetGroup",
+            json!({"type": "widgets", "id": "kpis", "widgets": []}),
+            "empty widgets list",
+        ),
+        (
+            "CustomPageWidgetGroup",
+            json!({"type": "widgets", "id": "kpis", "title": "", "widgets": [{"type": "stats", "id": "s1"}]}),
+            "empty group title",
+        ),
+        (
+            "CustomPageTableBlock",
+            json!({"type": "table", "id": "BAD_SLUG", "title": "Đơn", "resource": "orders", "table": {"columns": []}}),
+            "invalid table block slug",
+        ),
+        (
+            "CustomPageFormBlock",
+            json!({"type": "form", "id": "note", "title": "Sổ", "form": {"sections": []}}),
+            "missing required can_save",
+        ),
+    ] {
         assert!(
             !errors(&validator(&root, def), &body).is_empty(),
             "expected $defs/{def} to reject {why}: {body}"

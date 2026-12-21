@@ -599,9 +599,10 @@
             "edit",
             "view",
             "profile",
-            "cluster"
+            "cluster",
+            "custom"
           ],
-          "description": "Page kind. \"cluster\" is the root page of a menu cluster; the renderer redirects to the first item of Page.cluster."
+          "description": "Page kind. \"cluster\" is the root page of a menu cluster; the renderer redirects to the first item of Page.cluster. \"custom\" is a standalone page composed of Page.blocks."
         },
         "title": {
           "type": "string"
@@ -697,6 +698,17 @@
         },
         "cluster": {
           "$ref": "#/$defs/ClusterNav"
+        },
+        "description": {
+          "type": "string",
+          "description": "Subtitle shown below the page heading on custom pages."
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CustomPageBlock"
+          },
+          "description": "Ordered widget groups, resource-backed tables, and standalone forms of a custom page."
         }
       },
       "required": [
@@ -4758,6 +4770,118 @@
               "all_label"
             ]
           }
+        }
+      ]
+    },
+    "CustomPageWidgetGroup": {
+      "type": "object",
+      "description": "A group of KPI, table, or chart widgets embedded inside a custom page.",
+      "properties": {
+        "type": {
+          "const": "widgets"
+        },
+        "id": {
+          "$ref": "#/$defs/Slug"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "widgets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Widget"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "widgets"
+      ],
+      "additionalProperties": false
+    },
+    "CustomPageTableBlock": {
+      "type": "object",
+      "description": "A resource-backed table block embedded inside a custom page, inheriting the target resource's can_view_any and query(user).",
+      "properties": {
+        "type": {
+          "const": "table"
+        },
+        "id": {
+          "$ref": "#/$defs/Slug"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string"
+        },
+        "resource": {
+          "$ref": "#/$defs/Slug"
+        },
+        "table": {
+          "$ref": "#/$defs/Table"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "title",
+        "resource",
+        "table"
+      ],
+      "additionalProperties": false
+    },
+    "CustomPageFormBlock": {
+      "type": "object",
+      "description": "A standalone typed form block embedded inside a custom page, loaded and saved via GET/PUT {path}/_pages/{page}/_forms/{block}.",
+      "properties": {
+        "type": {
+          "const": "form"
+        },
+        "id": {
+          "$ref": "#/$defs/Slug"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string"
+        },
+        "form": {
+          "$ref": "#/$defs/Form"
+        },
+        "submit_label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "can_save": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "title",
+        "form",
+        "can_save"
+      ],
+      "additionalProperties": false
+    },
+    "CustomPageBlock": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/CustomPageWidgetGroup"
+        },
+        {
+          "$ref": "#/$defs/CustomPageTableBlock"
+        },
+        {
+          "$ref": "#/$defs/CustomPageFormBlock"
         }
       ]
     }

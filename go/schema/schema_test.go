@@ -319,6 +319,7 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 		{"Field", "field"},
 		{"Entry", "entry"},
 		{"Widget", "widget"},
+		{"CustomPageBlock", "custom_page_block"},
 	}
 	for _, u := range unions {
 		def, ok := doc.Defs[u.def]
@@ -529,6 +530,18 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 			gotTypes["widget:chart"] = true
 		default:
 			t.Fatalf("unexpected Widget type %T", w)
+		}
+	}
+	for _, blk := range page.Blocks {
+		switch blk.(type) {
+		case schema.CustomPageWidgetGroup:
+			gotTypes["custom_page_block:widgets"] = true
+		case schema.CustomPageTableBlock:
+			gotTypes["custom_page_block:table"] = true
+		case schema.CustomPageFormBlock:
+			gotTypes["custom_page_block:form"] = true
+		default:
+			t.Fatalf("unexpected CustomPageBlock type %T", blk)
 		}
 	}
 	if page.Table == nil || page.Table.CSVExport == nil || page.Table.CSVImport == nil {
@@ -831,7 +844,7 @@ func TestZeroValues(t *testing.T) {
 		if !ok || len(nav) != 0 {
 			t.Fatalf("expected navigation=[], got %#v", obj["navigation"])
 		}
-		for _, omitted := range []string{"widgets", "relations", "global_search", "panels", "notifications", "cluster"} {
+		for _, omitted := range []string{"widgets", "relations", "global_search", "panels", "notifications", "cluster", "description", "blocks"} {
 			if _, exists := obj[omitted]; exists {
 				t.Fatalf("expected %s omitted when unset, got %#v", omitted, obj[omitted])
 			}
@@ -2710,6 +2723,51 @@ func TestZeroValues(t *testing.T) {
 			{"ContextPickerRef", []byte(`{"label":"Đơn vị","endpoint":"https://evil.example/ctx"}`), "non-relative ContextPickerRef endpoint"},
 			{"ContextChoices", []byte(`{"value":null,"options":[]}`), "null value without all_label"},
 			{"ContextOption", []byte(`{"value":"","label":"Mục"}`), "empty ContextOption value"},
+		} {
+			if err := schematest.Check(tc.def, tc.body); err == nil {
+				t.Fatalf("expected JSON Schema $defs/%s to reject %s", tc.def, tc.why)
+			}
+		}
+	})
+
+	t.Run("v1.14 custom page blocks round-trip and reject invalid shapes", func(t *testing.T) {
+		raw, err := os.ReadFile(filepath.Join(schematest.SchemaDir(), "fixtures", "page.shop-shift-ops-custom.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		schematest.Assert(t, "Page", raw)
+		roundTripFixture[schema.Page](t, "Page", raw)
+
+		formBlk := schema.CustomPageFormBlock{
+			ID:      "handover-note",
+			Title:   "Sổ bàn giao ca",
+			Form:    schema.Form{Sections: []schema.Section{{Fields: schema.Fields{schema.TextField{Name: "note", Label: "Ghi chú"}}}}},
+			CanSave: false,
+		}
+		blkRaw, err := json.Marshal(formBlk)
+		if err != nil {
+			t.Fatal(err)
+		}
+		blkObj := decodeExactJSON(t, blkRaw).(map[string]any)
+		if canSave, exists := blkObj["can_save"]; !exists || canSave != false {
+			t.Fatalf("CustomPageFormBlock must emit can_save=false, got %s", blkRaw)
+		}
+		schematest.Assert(t, "CustomPageBlock", blkRaw)
+
+		var blocks schema.CustomPageBlocks
+		if err := json.Unmarshal([]byte(`[{"type":"unknown_blk","id":"x"}]`), &blocks); err == nil || !strings.Contains(err.Error(), "unknown_blk") {
+			t.Fatalf("expected error naming unknown_blk, got %v", err)
+		}
+
+		for _, tc := range []struct {
+			def  string
+			body []byte
+			why  string
+		}{
+			{"CustomPageWidgetGroup", []byte(`{"type":"widgets","id":"kpis","widgets":[]}`), "empty widgets array"},
+			{"CustomPageWidgetGroup", []byte(`{"type":"widgets","id":"kpis","title":"","widgets":[{"type":"stats","id":"s1"}]}`), "empty group title"},
+			{"CustomPageTableBlock", []byte(`{"type":"table","id":"BAD_ID","title":"Đơn","resource":"orders","table":{"columns":[]}}`), "invalid slug"},
+			{"CustomPageFormBlock", []byte(`{"type":"form","id":"note","title":"Sổ","form":{"sections":[]}}`), "missing can_save"},
 		} {
 			if err := schematest.Check(tc.def, tc.body); err == nil {
 				t.Fatalf("expected JSON Schema $defs/%s to reject %s", tc.def, tc.why)

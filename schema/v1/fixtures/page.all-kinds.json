@@ -926,5 +926,59 @@
         ]
       }
     ]
-  }
+  },
+  "description": "Custom page subtitle covering all CustomPageBlock variants.",
+  "blocks": [
+    {
+      "type": "widgets",
+      "id": "block-widgets",
+      "title": "Key metrics",
+      "widgets": [
+        {
+          "type": "stats",
+          "id": "block-stats",
+          "span": "full"
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "id": "block-table",
+      "title": "Pending items",
+      "description": "Scoped to the signed-in user.",
+      "resource": "items",
+      "table": {
+        "columns": [
+          {
+            "type": "text",
+            "name": "title",
+            "label": "Title"
+          }
+        ],
+        "per_page": 10
+      }
+    },
+    {
+      "type": "form",
+      "id": "block-form",
+      "title": "Shift note",
+      "description": "Saved via PUT _pages/{page}/_forms/{block}.",
+      "form": {
+        "sections": [
+          {
+            "fields": [
+              {
+                "type": "text",
+                "name": "note",
+                "label": "Note",
+                "required": true
+              }
+            ]
+          }
+        ]
+      },
+      "submit_label": "Save note",
+      "can_save": false
+    }
+  ]
 }

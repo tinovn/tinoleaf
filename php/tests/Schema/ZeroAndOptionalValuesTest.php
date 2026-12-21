@@ -71,7 +71,7 @@ final class ZeroAndOptionalValuesTest extends TestCase
         $obj = json_decode($raw, false, 512, JSON_THROW_ON_ERROR);
 
         $this->assertSame([], $obj->navigation);
-        foreach (['widgets', 'relations', 'global_search', 'panels', 'notifications', 'profile', 'cluster', 'actions', 'infolist'] as $omitted) {
+        foreach (['widgets', 'relations', 'global_search', 'panels', 'notifications', 'profile', 'cluster', 'actions', 'infolist', 'description', 'blocks'] as $omitted) {
             $this->assertObjectNotHasProperty($omitted, $obj);
         }
 

@@ -1,0 +1,147 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Shop"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Bán hàng",
+      "items": [
+        {
+          "label": "Đơn hàng",
+          "page": "orders",
+          "icon": "clipboard",
+          "badge": 38
+        },
+        {
+          "label": "Vận hành ca",
+          "page": "shift-ops",
+          "icon": "activity",
+          "badge": 3
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "custom",
+    "title": "Vận hành ca",
+    "can": {
+      "create": false,
+      "update": false,
+      "delete": false
+    }
+  },
+  "actions": [
+    {
+      "type": "custom",
+      "name": "ping-kitchen",
+      "label": "Nhắc bếp nhận đơn",
+      "icon": "bell",
+      "color": "info"
+    }
+  ],
+  "description": "Đơn cần xử lý ngay trong ca và sổ bàn giao giữa các ca trực.",
+  "blocks": [
+    {
+      "type": "widgets",
+      "id": "shift-kpis",
+      "widgets": [
+        {
+          "type": "stats",
+          "id": "shift-summary",
+          "span": "full"
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "id": "urgent-orders",
+      "title": "Đơn chờ xác nhận",
+      "description": "Chỉ hiện đơn ở trạng thái Chờ xử lý thuộc phạm vi của bạn.",
+      "resource": "orders",
+      "table": {
+        "columns": [
+          {
+            "type": "text",
+            "name": "code",
+            "label": "Mã đơn",
+            "mono": true
+          },
+          {
+            "type": "text",
+            "name": "customer.name",
+            "label": "Khách hàng"
+          },
+          {
+            "type": "money",
+            "name": "total",
+            "label": "Tổng",
+            "currency": "VND"
+          }
+        ],
+        "actions": [
+          {
+            "type": "view"
+          }
+        ],
+        "per_page": 10
+      }
+    },
+    {
+      "type": "form",
+      "id": "handover-note",
+      "title": "Sổ bàn giao ca",
+      "submit_label": "Lưu bàn giao",
+      "can_save": true,
+      "form": {
+        "sections": [
+          {
+            "title": "Ghi chú ca hiện tại",
+            "columns": 2,
+            "fields": [
+              {
+                "type": "select",
+                "name": "shift",
+                "label": "Ca trực",
+                "required": true,
+                "options": [
+                  {
+                    "value": "morning",
+                    "label": "Ca sáng"
+                  },
+                  {
+                    "value": "evening",
+                    "label": "Ca tối"
+                  }
+                ]
+              },
+              {
+                "type": "textarea",
+                "name": "note",
+                "label": "Nội dung bàn giao",
+                "required": true,
+                "rows": 3,
+                "max_length": 500
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

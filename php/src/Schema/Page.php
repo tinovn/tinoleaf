@@ -19,6 +19,7 @@ final readonly class Page implements JsonSerializable
      * @param  list<Widget>  $widgets
      * @param  list<RelationManager>  $relations
      * @param  list<PanelLink>  $panels
+     * @param  list<CustomPageBlock>  $blocks
      */
     public function __construct(
         public int $schema,
@@ -41,5 +42,8 @@ final readonly class Page implements JsonSerializable
         public ?NotificationsConfig $notifications = null,
         public ?ProfileCapabilities $profile = null,
         public ?ClusterNav $cluster = null,
+        public ?string $description = null,
+        #[OneOf(CustomPageBlock::class)]
+        public array $blocks = [],
     ) {}
 }

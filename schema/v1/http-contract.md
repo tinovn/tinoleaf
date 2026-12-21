@@ -59,6 +59,7 @@ Hợp đồng giữa máy chủ Tinoleaf (bản Laravel for Rust bây giờ, b�
 | Đăng nhập | `{path}/login` | (không gọi `_schema`; vẽ từ `Boot`) |
 | Tổng quan | `{path}` | `""` |
 | Danh sách | `{path}/{resource}` | `products` |
+| Trang tuỳ biến | `{path}/{page}` | `shift-ops` |
 | Tạo | `{path}/{resource}/create` | `products/create` |
 | Xem | `{path}/{resource}/{key}` | `orders/1` |
 | Sửa | `{path}/{resource}/{key}/edit` | `products/12/edit` |
@@ -96,7 +97,13 @@ Quyền: **khách** = không cần đăng nhập; **panel** = đã đăng nhập
 | `POST {path}/_action/{resource}/{action}` | panel + `view_any` (khi gắn bảng/bản ghi) + `can_run` của action | `ActionRequest` | `200 ActionResult` | `401`, `403`, `404`, `422` |
 | `GET {path}/_options/{resource}/{field}?q=&record=&action=` | panel + (trường form quan hệ: `create`, có `record` thì `update` bản ghi đó; trường trong hộp thoại action khi có `action`: `can_run` của action; bộ lọc quan hệ của bảng: `view_any`) + `view_any` của resource đích | — | `200 Options` (≤ 50) | `401`, `403`, `404`, `422` |
 | `POST {path}/_options/{resource}/{field_path}` | panel + quyền giống `GET _options` (form tạo: `create`; form sửa có `record`: bản ghi thuộc `query(user)` và `update`; hộp thoại action: `view_any` cùng `can_run`, bản ghi không ở thùng rác nếu là action bản ghi) | `OptionsRequest` | `200 Options` (≤ 200) | `401`, `403`, `404`, `422`, `500` |
-| `GET {path}/_widgets/{id}?range=` | panel + quyền của widget (bảng: thêm `view_any` của resource) | query §5 (`range` cho `ChartWidget`) | `200 StatsData`, `200 TableWidgetData` hoặc `200 ChartWidgetData` | `401`, `403`, `404`, `422`, `500` |
+| `GET {path}/_widgets/{id}?range=` | panel + quyền của widget (bảng: thêm `view_any` của resource; thuộc trang tuỳ biến: thêm `can_access` của trang) | query §5 (`range` cho `ChartWidget`) | `200 StatsData`, `200 TableWidgetData` hoặc `200 ChartWidgetData` | `401`, `403`, `404`, `422`, `500` |
+| `GET {path}/_pages/{page}/_tables/{block}` | panel + `page.can_access` + `R::can_view_any` | query §5 | `200 Rows` | `401`, `403`, `404`, `422` |
+| `GET {path}/_pages/{page}/_forms/{block}` | panel + `page.can_access` | — | `200 Record` | `401`, `403`, `404` |
+| `PUT {path}/_pages/{page}/_forms/{block}` | panel + `page.can_access` + `block.can_save` | `RecordInput` | `200 ActionResult` | `401`, `403`, `404`, `422` |
+| `GET {path}/_pages/{page}/_forms/{block}/_options/{field}?q=&action=` | panel + `page.can_access` (và `action.can_run` khi có `action`, hoặc `block.can_save` cho trường form) + `view_any` của resource đích | query §5 | `200 Options` (≤ 50) | `401`, `403`, `404`, `422` |
+| `POST {path}/_pages/{page}/_forms/{block}/_options/{field_path}` | panel + `page.can_access` + `block.can_save` | `OptionsRequest` | `200 Options` (≤ 200) | `401`, `403`, `404`, `422`, `500` |
+| `POST {path}/_pages/{page}/_actions/{action}` | panel + `page.can_access` + `action.can_run` | `ActionRequest` | `200 ActionResult` | `401`, `403`, `404`, `422` |
 | `GET {path}/_relations/{resource}/{key}/{relation}/_rows` | panel + cha `view_any`/`view(parent)` + con `view_any` | query §5 | `200 Rows` | `401`, `403`, `404`, `422` |
 | `POST {path}/_relations/{resource}/{key}/{relation}/_records` | panel + cha `update(parent)` + con `create` (`has_many`) | `RecordInput` | `201 Saved` | `401`, `403`, `404`, `422` |
 | `PATCH {path}/_relations/{resource}/{key}/{relation}/_records/{child_key}` | panel + cha `update(parent)` + con thuộc cha + con `update(child)` (`has_many`) | `RecordInput` | `200 Saved` | `401`, `403`, `404`, `422` |

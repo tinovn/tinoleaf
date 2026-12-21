@@ -252,6 +252,8 @@ pub(crate) async fn show<U: Authenticatable>(
             _ => None,
         },
         cluster,
+        description: None,
+        blocks: Vec::new(),
     }))
 }
 
