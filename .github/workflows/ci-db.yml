@@ -5,11 +5,36 @@
 # GitHub-hosted runner, no secrets, no `environment:`. Actions are pinned by commit SHA.
 name: ci-db
 
+# Changes to the PHP edition alone (ci-php) do not run this workflow.
 on:
   pull_request:
     branches: [main]
+    paths-ignore:
+      - "php/src/**"
+      - "php/tests/**"
+      - "php/database/**"
+      - "php/examples/**"
+      - "php/README.md"
+      - "php/phpunit.xml"
+      - "php/phpstan.neon"
+      - "composer.json"
+      - "composer.lock"
+      - "pint.json"
+      - ".github/workflows/ci-php.yml"
   push:
     branches: [main]
+    paths-ignore:
+      - "php/src/**"
+      - "php/tests/**"
+      - "php/database/**"
+      - "php/examples/**"
+      - "php/README.md"
+      - "php/phpunit.xml"
+      - "php/phpstan.neon"
+      - "composer.json"
+      - "composer.lock"
+      - "pint.json"
+      - ".github/workflows/ci-php.yml"
   workflow_dispatch:
 
 permissions:
