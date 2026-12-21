@@ -513,3 +513,68 @@ fn file_fields_that_could_run_script_or_leave_their_folder_do_not_boot() {
         odd_files::<4>()
     );
 }
+
+fn reset_panel() -> Panel<User> {
+    panel().password_reset(PasswordReset::make())
+}
+
+#[test]
+fn password_reset_settings_outside_their_bounds_do_not_boot() {
+    let error = |panel: Panel<User>| panel.check().expect_err("must not boot").to_string();
+    assert!(
+        error(panel().password_reset(PasswordReset::make().ttl_minutes(10)))
+            .contains("ttl_minutes(10) must be 15 to 120"),
+    );
+    assert!(error(panel().password_reset(PasswordReset::make().ttl_minutes(121))).contains("must be 15 to 120"));
+    assert!(
+        error(panel().password_reset(PasswordReset::make().min_password_length(6)))
+            .contains("min_password_length(6) must be 8 to 128")
+    );
+    let weaker = error(
+        panel()
+            .profile(Profile::new().password_min_length(14))
+            .password_reset(PasswordReset::make().min_password_length(10)),
+    );
+    assert!(
+        weaker.contains("below the profile's password_min_length(14)"),
+        "{weaker}"
+    );
+    let host = error(panel().password_reset(PasswordReset::make().base_url("shop.example.com")));
+    assert!(host.contains("must be an absolute http(s) URL"), "{host}");
+    panel()
+        .profile(Profile::new().password_min_length(14))
+        .password_reset(PasswordReset::make())
+        .check()
+        .expect("the reset form asks what the profile asks");
+}
+
+#[test]
+fn the_password_reset_pages_keep_their_slugs() {
+    let error = panel()
+        .custom_page(CustomPage::make("forgot-password", "Quên"))
+        .password_reset(PasswordReset::make())
+        .check()
+        .expect_err("must not boot")
+        .to_string();
+    assert!(
+        error.contains("the slug `forgot-password` is the password reset page's"),
+        "{error}"
+    );
+}
+
+#[laravel::test]
+async fn password_reset_needs_a_long_app_key() {
+    let error = boot(
+        common::configure_with(TinoleafServiceProvider::new().panel(reset_panel))
+            .with_envs([("APP_KEY", "base64:short")]),
+    )
+    .await
+    .expect_err("booting must fail")
+    .to_string();
+    assert!(error.contains("shorter than 32 characters"), "{error}");
+    boot(common::configure_with(
+        TinoleafServiceProvider::new().panel(reset_panel),
+    ))
+    .await
+    .expect("the test app key is long enough");
+}

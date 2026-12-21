@@ -101,8 +101,11 @@ impl<R: Renderer> ServiceProvider for TinoleafServiceProvider<R> {
         check_cache_store()?;
         let mut seen: Vec<(String, String)> = Vec::new();
         for entry in &self.panels {
-            let (id, path, check) = entry.check();
+            let (id, path, password_reset, check) = entry.check();
             check.map_err(|error| laravel::abort_with(500, error.to_string()))?;
+            if password_reset {
+                check_app_key(&id)?;
+            }
             for (other_id, other_path) in &seen {
                 if *other_id == id {
                     return Err(laravel::abort_with(
@@ -147,6 +150,20 @@ fn check_cache_store() -> laravel::Result<()> {
     }
 }
 
+/// Reset links are signed with `APP_KEY`: without a long one anybody could forge them.
+fn check_app_key(panel: &str) -> laravel::Result<()> {
+    let config = laravel::config();
+    if config.app.key.as_deref().unwrap_or_default().chars().count() < 32 {
+        return Err(laravel::abort_with(
+            500,
+            format!(
+                "Tinoleaf panel `{panel}`: password_reset signs its links with APP_KEY, which is missing or shorter than 32 characters; run `key:generate`."
+            ),
+        ));
+    }
+    Ok(())
+}
+
 /// Whether `path` is `parent` or below it, segment by segment: `/admin/stock` is inside `/admin`,
 /// `/administration` is not.
 fn inside(path: &str, parent: &str) -> bool {
@@ -159,8 +176,8 @@ trait PanelEntry: Send + Sync {
     /// Builds the panel once, with the app's TOTP secret cipher: its routes and the other panels' pickers
     /// share it.
     fn build(&self, totp_cipher: Option<Arc<dyn TotpSecretCipher>>) -> BuiltPanel;
-    /// Id, path and the result of [`Panel::check`].
-    fn check(&self) -> (String, String, Result<(), crate::PanelError>);
+    /// Id, path, whether it offers password reset, and the result of [`Panel::check`].
+    fn check(&self) -> (String, String, bool, Result<(), crate::PanelError>);
 }
 
 /// Adds a built panel's routes, given every panel of the app.
@@ -191,8 +208,13 @@ where
         }
     }
 
-    fn check(&self) -> (String, String, Result<(), crate::PanelError>) {
+    fn check(&self) -> (String, String, bool, Result<(), crate::PanelError>) {
         let panel = (self.make)();
-        (panel.id.clone(), panel.path.clone(), panel.check())
+        (
+            panel.id.clone(),
+            panel.path.clone(),
+            panel.password_reset.is_some(),
+            panel.check(),
+        )
     }
 }

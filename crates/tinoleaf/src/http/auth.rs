@@ -226,7 +226,7 @@ pub(crate) fn login_rate_key(email: &str) -> String {
 
 /// The address an IP counter is kept for: an IPv4 address, or the /64 of an IPv6 one, since one
 /// machine usually holds a whole /64.
-fn ip_key(ip: IpAddr) -> String {
+pub(crate) fn ip_key(ip: IpAddr) -> String {
     match ip {
         IpAddr::V4(v4) => v4.to_string(),
         IpAddr::V6(v6) => match v6.to_ipv4_mapped() {

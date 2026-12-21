@@ -23,6 +23,7 @@ mod link_url;
 pub mod notifications;
 mod panel;
 mod panel_check;
+mod password_reset;
 mod profile;
 mod provider;
 mod relation_manager;
@@ -62,6 +63,7 @@ pub use form::{Fieldset, Form, Section, Tab, Tabs};
 pub use infolist::{Infolist, InfolistSection};
 pub use panel::{ContextPicker, Panel};
 pub use panel_check::PanelError;
+pub use password_reset::PasswordReset;
 pub use profile::Profile;
 pub use provider::TinoleafServiceProvider;
 pub use relation_manager::{BelongsToManyRelation, ForeignKeyColumn, HasManyRelation, RelationManager, TitleColumn};
@@ -93,9 +95,10 @@ pub mod prelude {
         DateRangeFilter, DateTimePicker, DeleteAction, EditAction, Fieldset, FileUpload, FilterField,
         ForceDeleteAction, Form, HeaderAction, ImageColumn, ImageEntry, Infolist, InfolistSection, JsonEntry,
         JsonInput, MoneyColumn, MoneyEntry, MoneyInput, MultiSelect, NoInput, NumberColumn, NumberEntry, NumberInput,
-        OptionsContext, PageForm, PageFormContext, PageTable, Panel, PeriodKind, Profile, Radio, RelationManager,
-        Repeater, ResolvedPeriod, Resource, ResourceAction, RestoreAction, Section, Select, SelectFilter, Stat,
-        StatValue, StatsWidget, Tab, Table, TableWidget, Tabs, TagsInput, TernaryFilter, TextColumn, TextEntry,
-        TextInput, Textarea, Toggle, ToggleColumn, TypedInput, Untyped, ViewAction, When, WidgetContext,
+        OptionsContext, PageForm, PageFormContext, PageTable, Panel, PasswordReset, PeriodKind, Profile, Radio,
+        RelationManager, Repeater, ResolvedPeriod, Resource, ResourceAction, RestoreAction, Section, Select,
+        SelectFilter, Stat, StatValue, StatsWidget, Tab, Table, TableWidget, Tabs, TagsInput, TernaryFilter,
+        TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn, TypedInput, Untyped, ViewAction, When,
+        WidgetContext,
     };
 }
