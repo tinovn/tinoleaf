@@ -9,10 +9,8 @@ use App\Models\Order;
 use App\Models\User;
 use App\Tinoleaf\Admin\Resources\OrderResource;
 use Carbon\CarbonTimeZone;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 use Tinoleaf\Actions\ActionContext;
 use Tinoleaf\Schema\Locale;
@@ -32,20 +30,6 @@ final class AdminNotificationsTest extends TestCase
 
         $this->previousPassword = getenv('SHOP_ADMIN_PASSWORD');
         $this->previousAdminPath = getenv('ADMIN_PATH');
-
-        if (! Schema::hasTable(Tinoleaf::NOTIFICATIONS_TABLE)) {
-            Schema::create(Tinoleaf::NOTIFICATIONS_TABLE, static function (Blueprint $table): void {
-                $table->id();
-                $table->string('panel_id');
-                $table->string('recipient_id');
-                $table->string('status');
-                $table->string('title');
-                $table->text('body')->nullable();
-                $table->string('href')->nullable();
-                $table->timestamp('read_at')->nullable();
-                $table->timestamps();
-            });
-        }
     }
 
     protected function tearDown(): void

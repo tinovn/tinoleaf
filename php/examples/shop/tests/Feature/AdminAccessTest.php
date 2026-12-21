@@ -6,7 +6,6 @@ namespace Tests\Feature;
 
 use App\Models\Order;
 use App\Models\User;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
@@ -20,27 +19,11 @@ final class AdminAccessTest extends TestCase
 {
     use RefreshDatabase;
 
-    protected function setUp(): void
+    public function test_package_migrations_and_registered_panels_pass_static_check(): void
     {
-        parent::setUp();
+        $this->assertTrue(Schema::hasTable(Tinoleaf::NOTIFICATIONS_TABLE));
+        $this->assertTrue(Schema::hasTable(Tinoleaf::TWO_FACTOR_TABLE));
 
-        if (! Schema::hasTable(Tinoleaf::NOTIFICATIONS_TABLE)) {
-            Schema::create(Tinoleaf::NOTIFICATIONS_TABLE, static function (Blueprint $table): void {
-                $table->id();
-                $table->string('panel_id');
-                $table->string('recipient_id');
-                $table->string('status');
-                $table->string('title');
-                $table->text('body')->nullable();
-                $table->string('href')->nullable();
-                $table->timestamp('read_at')->nullable();
-                $table->timestamps();
-            });
-        }
-    }
-
-    public function test_registered_panels_pass_static_check(): void
-    {
         Tinoleaf::check();
 
         $admin = Tinoleaf::panel('admin');
@@ -76,6 +59,7 @@ final class AdminAccessTest extends TestCase
         $this->assertSame('Không gian cửa hàng', $boot['panel']['brand']['login_hero']['label']);
         $this->assertSame('vi', $boot['panel']['locale']);
         $this->assertSame('staff', $boot['panel']['area']);
+        $this->assertTrue($boot['panel']['has_profile']);
         $this->assertTrue($boot['panel']['compact_topbar']);
         $this->assertSame('/shop/working-store', $boot['panel']['context_picker']['endpoint']);
         $this->assertSame('Cửa hàng làm việc', $boot['panel']['context_picker']['label']);
@@ -190,6 +174,23 @@ final class AdminAccessTest extends TestCase
         $managerData = $managerCluster->json();
         $this->assertCount(1, $managerData['cluster']['sections']);
         $this->assertSame('Hàng hoá', $managerData['cluster']['sections'][0]['label']);
+
+        // Dashboard, list pages, and profile page schemas all validate against Schema v1.
+        $dashboard = $this->actingAs($owner)->getJson('/admin/_schema?page=')->assertOk();
+        $this->assertSecurityHeaders($dashboard);
+        Json::decode('Page', (string) $dashboard->getContent());
+        $widgetIds = array_column($dashboard->json('widgets'), 'id');
+        $this->assertSame(['so-lieu', 'revenue-chart', 'don-moi', 'don-cho-xac-nhan'], $widgetIds);
+
+        foreach (['products', 'orders', 'customers', 'categories', 'tags', 'staff', 'profile'] as $page) {
+            $res = $this->actingAs($owner)->getJson("/admin/_schema?page={$page}");
+            $res->assertOk();
+            $this->assertSecurityHeaders($res);
+            Json::decode('Page', (string) $res->getContent());
+        }
+
+        // Manager cannot open staff list page schema (403).
+        $this->actingAs($manager)->getJson('/admin/_schema?page=staff')->assertForbidden();
     }
 
     public function test_starter_home_page_still_works(): void

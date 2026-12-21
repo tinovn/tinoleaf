@@ -35,6 +35,7 @@ final class AdminWarehouseTest extends TestCase
         $this->assertSame('Bếp & Kho', $boot['panel']['brand']['name']);
         $this->assertSame('#0f766e', $boot['panel']['brand']['color']);
         $this->assertSame('#134e4a', $boot['panel']['brand']['chrome_color']);
+        $this->assertTrue($boot['panel']['has_profile']);
         $this->assertArrayNotHasKey('login_hero', $boot['panel']['brand']);
         $this->assertArrayNotHasKey('context_picker', $boot['panel']);
         $this->assertArrayNotHasKey('compact_topbar', $boot['panel']);
@@ -72,6 +73,12 @@ final class AdminWarehouseTest extends TestCase
         $this->assertArrayHasKey('orders', $navItems);
         $this->assertSame(1, $navItems['orders']['badge']);
         $this->assertArrayHasKey('stock', $navItems);
+
+        // Kitchen staff can open preparing-orders, stock, and profile schemas.
+        foreach (['orders', 'stock', 'profile'] as $page) {
+            $res = $this->actingAs($staff)->getJson("/warehouse/_schema?page={$page}")->assertOk();
+            Json::decode('Page', (string) $res->getContent());
+        }
 
         // Kitchen staff cannot reach /admin; shopper cannot reach /warehouse; guest gets 401.
         $this->actingAs($staff)->getJson('/admin/_me')->assertForbidden();
