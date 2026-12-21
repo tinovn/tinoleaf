@@ -25,7 +25,13 @@ Rust, Go, and PHP all emit the exact same JSON `schema/v1` contract and share th
 
 ## Install the Composer package {#install-package}
 
-The repository `https://github.com/tinovn/tinoleaf` is public under the MIT license. Install the package with Composer:
+The repository `https://github.com/tinovn/tinoleaf` is public under the MIT license. If Composer reports that the package could not be found (the package is pending publication on Packagist), run first:
+
+```sh
+composer config repositories.tinoleaf vcs https://github.com/tinovn/tinoleaf
+```
+
+Then install the package with Composer:
 
 ```sh
 composer require tinovn/tinoleaf
