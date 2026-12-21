@@ -20,8 +20,11 @@ export function SiteDocs({ lang, edition, slug }: { lang: Lang; edition: DocEdit
   }
 
   const tree = getDocNavTree(edition, lang);
-  const otherEdition: DocEdition = edition === "rust" ? "go" : "rust";
-  const otherEditionSlugs = getEditionSlugs(otherEdition);
+  const editionSlugs: Record<DocEdition, readonly string[]> = {
+    rust: getEditionSlugs("rust"),
+    go: getEditionSlugs("go"),
+    php: getEditionSlugs("php"),
+  };
   const s = siteText(lang);
 
   const flatIndex = tree.flatOrder.findIndex((item) => item.slug === page.slug);
@@ -30,7 +33,12 @@ export function SiteDocs({ lang, edition, slug }: { lang: Lang; edition: DocEdit
 
   const pageHref = docPath(page.slug, lang, edition);
   const mdHref = docMarkdownPath(page.slug, lang, edition);
-  const editionBadge = edition === "go" ? `Go · ${s.editionGoSub}` : `Rust · ${s.editionRustSub}`;
+  const editionBadge =
+    edition === "php"
+      ? `PHP · ${s.editionPhpSub}`
+      : edition === "go"
+        ? `Go · ${s.editionGoSub}`
+        : `Rust · ${s.editionRustSub}`;
 
   return (
     <div className="min-h-dvh bg-tl-bg font-sans text-tl-ink">
@@ -43,7 +51,7 @@ export function SiteDocs({ lang, edition, slug }: { lang: Lang; edition: DocEdit
           edition={edition}
           currentSlug={page.slug}
           tree={tree}
-          otherEditionSlugs={otherEditionSlugs}
+          editionSlugs={editionSlugs}
         />
 
         <main className="min-w-0 py-8 lg:py-10">
@@ -52,7 +60,7 @@ export function SiteDocs({ lang, edition, slug }: { lang: Lang; edition: DocEdit
             edition={edition}
             currentSlug={page.slug}
             tree={tree}
-            otherEditionSlugs={otherEditionSlugs}
+            editionSlugs={editionSlugs}
           />
 
           <div className="min-w-0">

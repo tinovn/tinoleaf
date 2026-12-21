@@ -1,4 +1,5 @@
-// Bilingual Home page copy and pre-highlighted Rust/Go snippets sourced from examples/shop and go/examples/shop.
+// Bilingual Home page copy and pre-highlighted Rust/Go/PHP snippets.
+// Rust and Go samples come from examples/shop and go/examples/shop; PHP samples follow reports/api-php.md.
 // Vietnamese strings match the approved site v2 design; English mirrors Tinoleaf's concise technical tone.
 import type { Lang } from "../i18n";
 import { highlightLines, shortSnippetFile, type HighlightedLine } from "../lib/code-highlight";
@@ -28,6 +29,7 @@ export interface HomeCodePair {
   link: string;
   rust: HomeCodeSample;
   go: HomeCodeSample;
+  php: HomeCodeSample;
 }
 
 export interface LivePreviewColumn {
@@ -71,53 +73,210 @@ function goSnippet(id: string): { file: string; code: string } {
   return { file: `go/examples/shop/${found.file}`, code: found.code };
 }
 
-function buildSample(raw: { file: string; code: string }, maxLines: number, lang: "rust" | "go" = "rust"): HomeCodeSample {
+function buildSample(
+  raw: { file: string; code: string },
+  maxLines: number,
+  lang: "rust" | "go" | "php" = "rust",
+): HomeCodeSample {
   return {
     file: shortSnippetFile(raw.file),
     lines: highlightLines(raw.code, maxLines, lang),
   };
 }
 
+const PHP_HOME_SAMPLES = {
+  panel: {
+    file: "php/examples/shop/app/Providers/AdminPanelProvider.php",
+    code: [
+      "final class AdminPanelProvider extends PanelProvider",
+      "{",
+      "    public function panel(Panel $panel): Panel",
+      "    {",
+      "        return $panel",
+      "            ->id('admin')",
+      "            ->path('/admin')",
+      "            ->brand('Shop')",
+      "            ->locale(Locale::Vi)",
+      "            ->access([AdminPanelPolicy::class, 'viewPanel'])",
+      "            ->loginGuard([AdminPanelPolicy::class, 'loginGuard'])",
+      "            ->navigationGroup('Bán hàng')",
+      "            ->resource(OrderResource::class)",
+      "            ->resource(CustomerResource::class)",
+      "            ->navigationGroup('Hàng hoá')",
+      "            ->resource(ProductResource::class)",
+      "            ->resource(CategoryResource::class)",
+      "            ->widgets([DashboardWidgets::numbers(), DashboardWidgets::latestOrders()]);",
+      "    }",
+      "}",
+    ].join("\n"),
+  },
+  table: {
+    file: "php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php",
+    code: [
+      "public static function table(Table $table): Table",
+      "{",
+      "    return $table",
+      "        ->column(TextColumn::make('name')->label('Sản phẩm')->searchable()->sortable())",
+      "        ->column(",
+      "            TextColumn::make('sku')",
+      "                ->label('SKU')",
+      "                ->mono()",
+      "                ->searchable()",
+      "                ->sortable()",
+      "                ->hideBelow(Breakpoint::Md),",
+      "        )",
+      "        ->column(",
+      "            TextColumn::make('category_id')",
+      "                ->label('Danh mục')",
+      "                ->relationship(Category::class, 'name')",
+      "                ->hideBelow(Breakpoint::Md),",
+      "        )",
+      "        ->column(MoneyColumn::make('price')->label('Giá')->sortable())",
+      "        ->column(NumberColumn::make('stock')->label('Tồn kho')->suffix('cái')->sortable())",
+      "        ->column(ToggleColumn::make('is_visible')->label('Hiện'))",
+      "        ->filter(SelectFilter::make('category_id')->label('Danh mục')->relationship(Category::class, 'name'))",
+      "        ->filter(TernaryFilter::make('is_visible')->label('Trên cửa hàng')->trueLabel('Đang hiện')->falseLabel('Đang ẩn'))",
+      "        ->defaultSort('name', SortDirection::Asc)",
+      "        ->editAction()",
+      "        ->deleteAction();",
+      "}",
+    ].join("\n"),
+  },
+  form: {
+    file: "php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php",
+    code: [
+      "public static function form(Form $form): Form",
+      "{",
+      "    return $form",
+      "        ->columns(3)",
+      "        ->section(",
+      "            Section::make('Thông tin sản phẩm')",
+      "                ->columns(2)",
+      "                ->field(TextInput::make('name')->label('Tên')->required())",
+      "                ->field(TextInput::make('sku')->label('SKU')->mono()->required())",
+      "                ->field(Select::make('category_id')->label('Danh mục')->relationship(Category::class, 'name')->required())",
+      "                ->field(Textarea::make('description')->label('Mô tả')->columnSpanFull()),",
+      "        )",
+      "        ->section(",
+      "            Section::make('Giá & hiển thị')",
+      "                ->aside()",
+      "                ->field(MoneyInput::make('price')->label('Giá bán')->required())",
+      "                ->field(NumberInput::make('stock')->label('Tồn kho')->min(0)->suffix('cái'))",
+      "                ->field(Toggle::make('is_visible')->label('Hiện trên cửa hàng')->default(true)),",
+      "        );",
+      "}",
+    ].join("\n"),
+  },
+  policy: {
+    file: "php/examples/shop/app/Policies/ProductPolicy.php",
+    code: [
+      "final class ProductPolicy",
+      "{",
+      "    public function viewAny(User $user): bool { return $user->isAdmin(); }",
+      "    public function view(User $user, Product $product): bool { return $user->isAdmin(); }",
+      "    public function create(User $user): bool { return $user->isAdmin(); }",
+      "    public function update(User $user, Product $product): bool { return $user->isAdmin(); }",
+      "    public function delete(User $user, Product $product): bool { return $user->isAdmin(); }",
+      "    public function restore(User $user, Product $product): bool { return $user->isAdmin(); }",
+      "    public function forceDelete(User $user, Product $product): bool { return $user->isAdmin(); }",
+      "}",
+    ].join("\n"),
+  },
+  dash: {
+    file: "php/examples/shop/app/Tinoleaf/Admin/Widgets/DashboardWidgets.php",
+    code: [
+      "public static function numbers(): StatsWidget",
+      "{",
+      "    return StatsWidget::make('numbers')",
+      "        ->title('Tổng quan tháng')",
+      "        ->span(WidgetSpan::Full)",
+      "        ->canView(static fn (User $user): bool => $user->isAdmin())",
+      "        ->stat(",
+      "            Stat::money('Doanh thu tháng', static fn (WidgetContext $ctx): StatValue =>",
+      "                StatValue::of(Order::monthlyRevenue($ctx->timezone))->trend(12.1),",
+      "            )->icon(Icon::Coins)->color(Color::Success),",
+      "        )",
+      "        ->stat(",
+      "            Stat::number('Đơn hàng tháng này', static fn (WidgetContext $ctx): StatValue =>",
+      "                StatValue::of(Order::monthlyCount($ctx->timezone)),",
+      "            )->icon(Icon::Bars)->color(Color::Info),",
+      "        );",
+      "}",
+    ].join("\n"),
+  },
+  test: {
+    file: "php/examples/shop/tests/Feature/AdminProductsTest.php",
+    code: [
+      "public function test_admin_can_search_filter_and_reject_duplicate_sku(): void",
+      "{",
+      "    $admin = User::factory()->admin()->create();",
+      "",
+      "    $this->actingAs($admin)",
+      "        ->getJson('/admin/_rows/products?q=banh+mi')",
+      "        ->assertOk()",
+      "        ->assertJsonPath('rows.0.cells.sku', 'BM-001');",
+      "",
+      "    $this->actingAs($admin)",
+      "        ->postJson('/admin/_records/products', [",
+      "            'name' => 'Bánh mì mới',",
+      "            'sku' => 'BM-001',",
+      "            'category_id' => $this->category->id,",
+      "            'price' => 35_000,",
+      "        ])",
+      "        ->assertUnprocessable()",
+      "        ->assertJsonValidationErrors(['sku']);",
+      "}",
+    ].join("\n"),
+  },
+} as const;
+
 // All six code pairs extracted via snippet()/goSnippet() so extract-snippets.mjs validates every marker.
 const PAIR_CODE = {
   panel: {
     rust: buildSample(snippet("panel"), 16, "rust"),
     go: buildSample(goSnippet("panel"), 18, "go"),
+    php: buildSample(PHP_HOME_SAMPLES.panel, 20, "php"),
   },
   table: {
-    rust: buildSample(snippet("product-table"), 30, "rust"),
-    go: buildSample(goSnippet("product-table"), 30, "go"),
+    rust: buildSample(snippet("product-table"), 34, "rust"),
+    go: buildSample(goSnippet("product-table"), 34, "go"),
+    php: buildSample(PHP_HOME_SAMPLES.table, 34, "php"),
   },
   form: {
     rust: buildSample(snippet("product-form"), 26, "rust"),
     go: buildSample(goSnippet("product-form"), 27, "go"),
+    php: buildSample(PHP_HOME_SAMPLES.form, 26, "php"),
   },
   policy: {
     rust: buildSample(snippet("product-policy"), 24, "rust"),
     go: buildSample(goSnippet("product-policy"), 14, "go"),
+    php: buildSample(PHP_HOME_SAMPLES.policy, 14, "php"),
   },
   dash: {
     rust: buildSample(snippet("dashboard-widgets"), 25, "rust"),
     go: buildSample(goSnippet("dashboard-widgets"), 17, "go"),
+    php: buildSample(PHP_HOME_SAMPLES.dash, 20, "php"),
   },
   test: {
     rust: buildSample(snippet("products-test"), 26, "rust"),
     go: buildSample(goSnippet("products-test"), 26, "go"),
+    php: buildSample(PHP_HOME_SAMPLES.test, 22, "php"),
   },
 } as const;
 
 export const LIVE_TYPING_CODE = {
   rust: PAIR_CODE.table.rust.lines,
   go: PAIR_CODE.table.go.lines,
+  php: PAIR_CODE.table.php.lines,
 } as const;
 
 const COL_MATCHERS = [
-  { key: /Product::name|p\.Name/, align: "left" as const, mono: false },
-  { key: /Product::sku|p\.SKU/, align: "left" as const, mono: true },
-  { key: /Product::category_id|p\.CategoryID/, align: "left" as const, mono: false },
-  { key: /Product::price|p\.Price/, align: "right" as const, mono: false },
-  { key: /Product::stock|p\.Stock/, align: "right" as const, mono: false },
-  { key: /Product::is_visible|p\.IsVisible/, align: "center" as const, mono: false },
+  { key: /Product::name|p\.Name|'name'/, align: "left" as const, mono: false },
+  { key: /Product::sku|p\.SKU|'sku'/, align: "left" as const, mono: true },
+  { key: /Product::category_id|p\.CategoryID|'category_id'/, align: "left" as const, mono: false },
+  { key: /Product::price|p\.Price|'price'/, align: "right" as const, mono: false },
+  { key: /Product::stock|p\.Stock|'stock'/, align: "right" as const, mono: false },
+  { key: /Product::is_visible|p\.IsVisible|'is_visible'/, align: "center" as const, mono: false },
 ];
 
 const DOC_COUNT = String(DOC_PAGES_PER_EDITION);
@@ -130,6 +289,7 @@ export interface HomeContent {
   stackGroupLabel: string;
   installRustSr: string;
   installGoSr: string;
+  installPhpSr: string;
   copyInstall: string;
   copiedInstall: string;
   heroImageAlt: string;
@@ -170,14 +330,15 @@ export interface HomeContent {
 }
 
 const vi: HomeContent = {
-  heroTitle: "Trang quản trị cho Laravel for Rust và Laravel Go.",
+  heroTitle: "Trang quản trị cho Laravel for Rust, Laravel Go và Laravel PHP.",
   heroBody:
-    "Khai báo resource, bảng, form và quyền bằng Rust hoặc Go có kiểm tra kiểu. Tinoleaf vẽ chúng thành một panel React sáng và tối, hỏi quyền ở máy chủ trước mọi thao tác. Không viết route, controller hay component nào.",
+    "Khai báo resource, bảng, form và quyền bằng Rust, Go hoặc PHP có kiểm tra kiểu. Tinoleaf vẽ chúng thành một panel React sáng và tối, hỏi quyền ở máy chủ trước mọi thao tác. Không viết route, controller hay component nào.",
   heroPrimaryCta: "Bắt đầu nhanh",
   heroSecondaryCta: "Xem panel thật",
   stackGroupLabel: "Chọn bản",
   installRustSr: "Lệnh thêm crate Rust",
   installGoSr: "Lệnh thêm module Go",
+  installPhpSr: "Lệnh cài gói Composer PHP",
   copyInstall: "Chép lệnh cài",
   copiedInstall: "Đã chép lệnh cài",
   heroImageAlt:
@@ -195,7 +356,7 @@ const vi: HomeContent = {
     { id: "kiem-thu", label: "Kiểm thử" },
     { id: "ve-ra", label: "Khai báo và vẽ ra" },
     { id: "demo", label: "Panel thật" },
-    { id: "hai-ban", label: "Rust và Go" },
+    { id: "hai-ban", label: "Rust, Go và PHP" },
     { id: "hoi-dap", label: "Câu hỏi" },
   ],
   builtInLead: "Có sẵn mọi thứ một trang quản trị cần.",
@@ -273,7 +434,7 @@ const vi: HomeContent = {
   ],
   familiarTitle: "Quen ngay từ tệp đầu tiên.",
   familiarBody:
-    "Một panel là vài dòng đăng ký resource. Mỗi resource khai báo bảng, form và quyền bên cạnh model. Đã biết Laravel là đọc được ngay, bằng Rust hay Go.",
+    "Một panel là vài dòng đăng ký resource. Mỗi resource khai báo bảng, form và quyền bên cạnh model. Đã biết Laravel là đọc được ngay, bằng Rust, Go hay PHP.",
   pairs: [
     {
       id: "panel",
@@ -348,7 +509,7 @@ const vi: HomeContent = {
   liveOffValue: "Tắt",
   demoTitle: "Panel thật, không phải ảnh dựng.",
   demoBody:
-    "Ảnh chụp từ ứng dụng mẫu Shop đang chạy. Hai bản Rust và Go dùng chung đúng một giao diện. Dữ liệu mẫu tự đặt lại mỗi 30 phút.",
+    "Ảnh chụp từ ứng dụng mẫu Shop đang chạy. Ba bản Rust, Go và PHP phát cùng schema/v1 và dùng chung đúng một bộ hiển thị React. Demo công khai chạy bản Rust và Go (tự đặt lại mỗi 30 phút); bản PHP chạy tại máy bằng cd php/examples/shop && php artisan serve.",
   demoPickerAria: "Chọn màn hình",
   demoShots: [
     {
@@ -383,11 +544,11 @@ const vi: HomeContent = {
   demoGoCta: "Mở demo Laravel Go",
   demoAccountLabel: "Tài khoản demo",
   twoFrameworksLead: "Một giao diện.",
-  twoFrameworksMuted: "Hai framework.",
+  twoFrameworksMuted: "Ba framework.",
   twoFrameworksBody:
-    "Bản Rust và bản Go cùng xuất một schema JSON, cùng một renderer React. Đổi framework không đổi màn hình người dùng thấy.",
+    "Bản Rust, bản Go và bản PHP cùng xuất một schema JSON, cùng một renderer React. Đổi framework không đổi màn hình người dùng thấy.",
   stats: [
-    { value: "2", label: "framework: Laravel for Rust và Laravel Go", bar: "split" },
+    { value: "3", label: "framework: Laravel for Rust, Laravel Go và Laravel PHP", bar: "split" },
     { value: "1", label: "schema JSON chung giữa máy chủ và giao diện", bar: "full" },
     { value: "0", label: "dòng React bạn phải viết", bar: "empty" },
     { value: DOC_COUNT, label: "trang tài liệu, tiếng Việt và tiếng Anh", bar: "partial" },
@@ -397,12 +558,12 @@ const vi: HomeContent = {
     {
       id: "faq-react",
       q: "Có cần biết React không?",
-      a: "Không. Bạn khai báo panel bằng Rust hoặc Go. Giao diện React có sẵn trong Tinoleaf và được nhúng vào ứng dụng của bạn.",
+      a: "Không. Bạn khai báo panel bằng Rust, Go hoặc PHP. Giao diện React có sẵn trong Tinoleaf và được đóng gói kèm ứng dụng của bạn.",
     },
     {
       id: "faq-diff",
-      q: "Bản Rust và bản Go khác nhau thế nào?",
-      a: "Cùng giao diện, cùng schema JSON. Chỉ khác cách viết theo từng ngôn ngữ; tài liệu có hai bản riêng cho Rust và Go để tra cứu trực tiếp.",
+      q: "Bản Rust, Go và PHP khác nhau thế nào?",
+      a: "Cùng giao diện, cùng schema JSON. Chỉ khác cách viết theo từng ngôn ngữ; tài liệu có ba bản riêng cho Rust, Go và PHP để tra cứu trực tiếp.",
     },
     {
       id: "faq-existing",
@@ -417,30 +578,31 @@ const vi: HomeContent = {
     {
       id: "faq-source",
       q: "Mã nguồn đã công khai chưa?",
-      a: "Rồi. Mã nguồn cả hai bản Rust và Go đã mở công khai theo giấy phép MIT tại github.com/tinovn/tinoleaf.",
+      a: "Rồi. Mã nguồn cả ba bản Rust, Go và PHP đều mở công khai theo giấy phép MIT tại github.com/tinovn/tinoleaf.",
     },
     {
       id: "faq-demo",
       q: "Có chỗ thử trước không?",
-      a: "Có. Hai bản Shop chạy thật ở /rust/admin và /go/admin, dữ liệu mẫu tự đặt lại mỗi 30 phút.",
+      a: "Có. Hai bản Shop chạy trực tuyến ở /rust/admin và /go/admin (dữ liệu mẫu tự đặt lại mỗi 30 phút), dùng chung bộ hiển thị React với bản PHP. Bạn có thể chạy Shop PHP tại máy bằng cd php/examples/shop && php artisan serve.",
     },
   ],
   ctaTitle: "Resource đầu tiên của bạn, trong vài phút.",
   ctaBody:
-    "Thêm Tinoleaf, chạy lệnh cài, sinh resource từ model rồi mở /admin. Hướng dẫn có cả bản Rust và bản Go.",
+    "Thêm Tinoleaf, chạy lệnh cài, sinh resource từ model rồi mở /admin. Hướng dẫn có đủ ba bản Rust, Go và PHP.",
   ctaPrimary: "Bắt đầu nhanh",
   ctaSecondary: "Đọc tài liệu",
 };
 
 const en: HomeContent = {
-  heroTitle: "Admin panels for Laravel for Rust and Laravel Go.",
+  heroTitle: "Admin panels for Laravel for Rust, Laravel Go, and Laravel PHP.",
   heroBody:
-    "Declare resources, tables, forms and permissions in typed Rust or Go. Tinoleaf draws them as one React panel in light and dark mode, checking permissions on the server before every action. No routes, controllers or components to write.",
+    "Declare resources, tables, forms and permissions in typed Rust, Go, or PHP. Tinoleaf draws them as one React panel in light and dark mode, checking permissions on the server before every action. No routes, controllers or components to write.",
   heroPrimaryCta: "Quickstart",
   heroSecondaryCta: "See the real panel",
   stackGroupLabel: "Choose stack",
   installRustSr: "Command to add the Rust crates",
   installGoSr: "Command to add the Go module",
+  installPhpSr: "Command to install the PHP Composer package",
   copyInstall: "Copy install command",
   copiedInstall: "Install command copied",
   heroImageAlt:
@@ -458,7 +620,7 @@ const en: HomeContent = {
     { id: "kiem-thu", label: "Testing" },
     { id: "ve-ra", label: "Declare & render" },
     { id: "demo", label: "Real panel" },
-    { id: "hai-ban", label: "Rust & Go" },
+    { id: "hai-ban", label: "Rust, Go & PHP" },
     { id: "hoi-dap", label: "FAQ" },
   ],
   builtInLead: "Everything an admin panel needs, built in.",
@@ -536,7 +698,7 @@ const en: HomeContent = {
   ],
   familiarTitle: "Familiar from the very first file.",
   familiarBody:
-    "A panel is a few lines registering resources. Each resource declares its table, form and policy next to the model. If you know Laravel, you can read it right away in Rust or Go.",
+    "A panel is a few lines registering resources. Each resource declares its table, form and policy next to the model. If you know Laravel, you can read it right away in Rust, Go, or PHP.",
   pairs: [
     {
       id: "panel",
@@ -611,7 +773,7 @@ const en: HomeContent = {
   liveOffValue: "Off",
   demoTitle: "A real panel, not a mockup.",
   demoBody:
-    "Captured from the live Shop sample app. Both Rust and Go share the exact same interface. Sample data resets every 30 minutes.",
+    "Captured from the live Shop sample app. Rust, Go, and PHP all emit the same schema/v1 contract and share the exact same React renderer. Live demos run the Rust and Go servers (reset every 30 minutes); run the PHP Shop locally with cd php/examples/shop && php artisan serve.",
   demoPickerAria: "Choose screen",
   demoShots: [
     {
@@ -646,11 +808,11 @@ const en: HomeContent = {
   demoGoCta: "Open Laravel Go demo",
   demoAccountLabel: "Demo account",
   twoFrameworksLead: "One interface.",
-  twoFrameworksMuted: "Two frameworks.",
+  twoFrameworksMuted: "Three frameworks.",
   twoFrameworksBody:
-    "Both Rust and Go emit one JSON schema and share one React renderer. Switching frameworks never changes what users see.",
+    "Rust, Go, and PHP emit one JSON schema and share one React renderer. Switching frameworks never changes what users see.",
   stats: [
-    { value: "2", label: "frameworks: Laravel for Rust and Laravel Go", bar: "split" },
+    { value: "3", label: "frameworks: Laravel for Rust, Laravel Go, and Laravel PHP", bar: "split" },
     { value: "1", label: "shared JSON schema between server and UI", bar: "full" },
     { value: "0", label: "lines of React you have to write", bar: "empty" },
     { value: DOC_COUNT, label: "documentation pages, in Vietnamese and English", bar: "partial" },
@@ -660,12 +822,12 @@ const en: HomeContent = {
     {
       id: "faq-react",
       q: "Do I need to know React?",
-      a: "No. You declare the panel in Rust or Go. The React interface ships inside Tinoleaf and is embedded in your application.",
+      a: "No. You declare the panel in Rust, Go, or PHP. The React interface ships inside Tinoleaf and is bundled with your application.",
     },
     {
       id: "faq-diff",
-      q: "How do the Rust and Go versions differ?",
-      a: "Same interface, same JSON schema. Only the language syntax differs; the documentation provides dedicated Rust and Go editions.",
+      q: "How do the Rust, Go, and PHP versions differ?",
+      a: "Same interface, same JSON schema. Only the language syntax differs; the documentation provides dedicated Rust, Go, and PHP editions.",
     },
     {
       id: "faq-existing",
@@ -680,17 +842,17 @@ const en: HomeContent = {
     {
       id: "faq-source",
       q: "Is the source code public yet?",
-      a: "Yes. Both the Rust and Go editions are open source under the MIT license at github.com/tinovn/tinoleaf.",
+      a: "Yes. The Rust, Go, and PHP editions are open source under the MIT license at github.com/tinovn/tinoleaf.",
     },
     {
       id: "faq-demo",
       q: "Can I try it before installing?",
-      a: "Yes. Two live Shop demos run at /rust/admin and /go/admin, with sample data resetting every 30 minutes.",
+      a: "Yes. Two live Shop demos run at /rust/admin and /go/admin (sample data resets every 30 minutes) and share the same React renderer as PHP. Run the PHP Shop locally with cd php/examples/shop && php artisan serve.",
     },
   ],
   ctaTitle: "Your first resource, in minutes.",
   ctaBody:
-    "Add Tinoleaf, run the install command, generate a resource from a model and open /admin. Guides cover both Rust and Go.",
+    "Add Tinoleaf, run the install command, generate a resource from a model and open /admin. Guides cover Rust, Go, and PHP.",
   ctaPrimary: "Quickstart",
   ctaSecondary: "Read the docs",
 };

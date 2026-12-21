@@ -1,23 +1,28 @@
 "use client";
-// Synced Rust / Go stack switcher for Home and Docs, sharing localStorage key `tinoleaf:stack`:
+// Synced Rust / Go / PHP stack switcher for Home and Docs, sharing localStorage key `tinoleaf:stack`:
 // keyboard accessible (role="tablist"/"tab"/"tabpanel", arrow keys, Home/End), SSR-safe (defaults to Rust).
 import { PageTabs, pageTabPanelProps } from "@tino/ui";
 import { useId, useSyncExternalStore, type ReactNode } from "react";
 import { siteText } from "../content/site-text";
 import { useSiteEnv } from "../env";
 
-export type ServerStack = "rust" | "go";
+export type ServerStack = "rust" | "go" | "php";
 
 const STACK_KEY = "tinoleaf:stack";
 const STACK_EVENT = "tinoleaf:stack";
 let currentStack: ServerStack | null = null;
 
+function parseStack(raw: string | null): ServerStack | null {
+  if (raw === "rust" || raw === "go" || raw === "php") return raw;
+  return null;
+}
+
 function readStack(): ServerStack {
   if (typeof window === "undefined") return "rust";
   if (currentStack !== null) return currentStack;
   try {
-    const stored = window.localStorage.getItem(STACK_KEY);
-    if (stored === "go" || stored === "rust") {
+    const stored = parseStack(window.localStorage.getItem(STACK_KEY));
+    if (stored) {
       currentStack = stored;
       return stored;
     }
@@ -46,7 +51,7 @@ export function writeStack(next: ServerStack): void {
 function subscribeStack(onChange: () => void): () => void {
   const onStorage = (e: StorageEvent) => {
     if (e.key !== STACK_KEY) return;
-    currentStack = e.newValue === "go" ? "go" : "rust";
+    currentStack = parseStack(e.newValue) ?? "rust";
     onChange();
   };
   window.addEventListener(STACK_EVENT, onChange);
@@ -62,39 +67,51 @@ export function useServerStack(): [ServerStack, (next: ServerStack) => void] {
   return [stack, writeStack];
 }
 
-export function StackTabs({ rust, go }: { rust: ReactNode; go: ReactNode }) {
+export function StackTabs({ rust, go, php }: { rust: ReactNode; go: ReactNode; php?: ReactNode }) {
   const [stack, setStack] = useServerStack();
   const { lang } = useSiteEnv();
   const s = siteText(lang);
   const idPrefix = useId();
+  const effectiveStack: ServerStack = !php && stack === "php" ? "rust" : stack;
+  const tabs: Array<{ value: ServerStack; label: string }> = [
+    { value: "rust", label: "Rust" },
+    { value: "go", label: "Go" },
+    ...(php ? [{ value: "php" as const, label: "PHP" }] : []),
+  ];
   return (
     <div className="min-w-0">
       <PageTabs
-        value={stack}
+        value={effectiveStack}
         onChange={setStack}
         label={s.stackGroup}
         idPrefix={idPrefix}
         surface="panel"
         className="mb-3!"
-        tabs={[
-          { value: "rust", label: "Rust" },
-          { value: "go", label: "Go" },
-        ]}
+        tabs={tabs}
       />
       <div
         {...pageTabPanelProps(idPrefix, "rust")}
-        hidden={stack !== "rust"}
-        className={stack === "rust" ? "flex min-w-0 flex-col gap-4" : "hidden"}
+        hidden={effectiveStack !== "rust"}
+        className={effectiveStack === "rust" ? "flex min-w-0 flex-col gap-4" : "hidden"}
       >
         {rust}
       </div>
       <div
         {...pageTabPanelProps(idPrefix, "go")}
-        hidden={stack !== "go"}
-        className={stack === "go" ? "flex min-w-0 flex-col gap-4" : "hidden"}
+        hidden={effectiveStack !== "go"}
+        className={effectiveStack === "go" ? "flex min-w-0 flex-col gap-4" : "hidden"}
       >
         {go}
       </div>
+      {php && (
+        <div
+          {...pageTabPanelProps(idPrefix, "php")}
+          hidden={effectiveStack !== "php"}
+          className={effectiveStack === "php" ? "flex min-w-0 flex-col gap-4" : "hidden"}
+        >
+          {php}
+        </div>
+      )}
     </div>
   );
 }

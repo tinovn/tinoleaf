@@ -18,7 +18,8 @@ function StatBar({ kind }: { kind: HomeStat["bar"] }) {
     return (
       <div className="flex gap-1" aria-hidden="true">
         <span className="h-1 flex-1 rounded-[2px] bg-tl-ac" />
-        <span className="h-1 flex-1 rounded-[2px] bg-tl-ac opacity-55" />
+        <span className="h-1 flex-1 rounded-[2px] bg-tl-ac opacity-70" />
+        <span className="h-1 flex-1 rounded-[2px] bg-tl-ac opacity-45" />
       </div>
     );
   }

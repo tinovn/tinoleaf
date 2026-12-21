@@ -1,7 +1,7 @@
 // Shared serializable types for Tinoleaf documentation across Server Components, static assets, and Client UI.
 import type { HighlightedLine } from "./code-highlight";
 
-export type DocEdition = "rust" | "go";
+export type DocEdition = "rust" | "go" | "php";
 export type DocVersion = "0.x";
 export type DocPreviewKind = "table" | "form" | "stats" | "modal" | "toast";
 
