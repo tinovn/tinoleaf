@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.13] - 2026-12-22
+
+### Added
+
+- Laravel PHP edition (`tinovn/tinoleaf` Composer package, `composer.json` at the repository root, source under `php/src/`, namespace `Tinoleaf\`, Laravel `^13.0`, PHP `^8.4` with `ext-fileinfo`, `ext-intl`, `ext-mbstring`, and `ext-pdo`, auto-discovered `Tinoleaf\TinoleafServiceProvider`), reaching full feature parity with Rust and Go `0.2.12` (`schema/v1` `1.13` and `schema/v1/http-contract.md`; no code change to the Rust crates):
+  - Shared prebuilt React renderer bundle in `php/dist/` (byte-identical to `crates/tinoleaf-react/dist` and `go/dist`, updated by `scripts/build-embed.mjs` and checked by `scripts/check-dist.mjs`), served directly by the package at `/vendor/tinoleaf/{file}?id=<hash>` without `vendor:publish`.
+  - Complete Laravel PHP builder and runtime stack: `PanelProvider` / `Panel`, `Resource` with Eloquent `query(Authenticatable $user)` scoping and deny-by-default Laravel Policies (`viewAny`, `view`, `create`, `update`, `delete`, `restore`, `forceDelete`), tables, forms, infolists, custom/bulk/header/link actions, relation managers, soft deletes and trash, CSV export/import, global search, file and image uploads, multiple panels, database notifications, profile with TOTP two-step sign-in and sessions, application hooks (`Tinoleaf::useTotpCipher`, `Tinoleaf::verifyTotp`, `RequestContext`), `Repeater`, drag-and-drop reordering, `visibleWhen` / `disabledWhen`, `fillForm`, dependent server-side options (`optionsUsing` / `dependsOn`), `chromeColor`, menu clusters, `compactTopbar`, `loginHero`, `contextPicker`, and Vietnamese accent-insensitive search across SQLite (`SqliteFold`), PostgreSQL (`translate`), and MySQL / MariaDB (`replace`).
+  - Artisan commands (`tinoleaf:install`, `make:tinoleaf-resource`, `make:tinoleaf-user`, `tinoleaf:check`, `tinoleaf:reset-2fa`, `tinoleaf:prune-uploads`), generating deny-by-default policies and skipping sensitive model fields.
+  - Two-panel Laravel 13 Shop example (`php/examples/shop`, `/admin` and `/warehouse`), passing the renderer's Playwright end-to-end suite unchanged (`E2E_SHOP=php bash scripts/e2e.sh`). No public PHP demo is hosted on `tinoleaf.tino.page`.
+  - CI workflow `.github/workflows/ci-php.yml`: `php` job (`composer validate`, Pint, PHPStan/Larastan, PHPUnit with `schema/v1` JSON Schema checks, `php/examples/shop` feature tests, and byte-level `diff -r php/dist crates/tinoleaf-react/dist`) and `php-db` job (PHPUnit on PostgreSQL 18 and MySQL 8.4).
+  - Laravel PHP documentation in English and Vietnamese on the documentation site (`site/content/docs/php/{en,vi}/**`, wired to `php/examples/shop` snippets).
+
+### Fixed
+
+- (coordinator điền)
+
+## [go/v0.2.13] - 2026-12-22
+
+The Laravel Go version, same scope as `0.2.12` (no code change); released with the PHP edition.
+
 ## [0.2.12] - 2026-12-19
 
 ### Added
