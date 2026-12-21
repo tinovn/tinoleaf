@@ -19,6 +19,10 @@ func NewMoneyColumn[T IntegerValue](field *T) *MoneyColumn {
 		currency:   "VND",
 	}
 	c.def.build = func(n nodeName) schema.Column {
+		var editable *schema.EditableCellSpec
+		if c.def.editable {
+			editable = &schema.EditableCellSpec{Kind: schema.EditableCellMoney}
+		}
 		return schema.MoneyColumn{
 			Name:      n.Name,
 			Label:     c.resolvedLabel(n.Label),
@@ -26,6 +30,7 @@ func NewMoneyColumn[T IntegerValue](field *T) *MoneyColumn {
 			HideBelow: c.hideBelow,
 			Currency:  c.currency,
 			Decimals:  cloneIntPtr(c.decimals),
+			Editable:  editable,
 		}
 	}
 	return c
@@ -67,5 +72,13 @@ func (c *MoneyColumn) VND() *MoneyColumn {
 func (c *MoneyColumn) Decimals(decimals uint8) *MoneyColumn {
 	d := int(decimals)
 	c.decimals = &d
+	return c
+}
+
+// Editable enables inline cell editing via a controlled popover backed by
+// PATCH {path}/_records/{resource}/{key}/_cell, inheriting Min, Max, Required, and conditions from
+// the matching MoneyInput in Resource.Form.
+func (c *MoneyColumn) Editable() *MoneyColumn {
+	c.def.editable = true
 	return c
 }

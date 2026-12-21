@@ -14,6 +14,10 @@ type NumberColumn struct {
 func NewNumberColumn[T NumberValue](field *T) *NumberColumn {
 	c := &NumberColumn{columnBase: newColumnBase(field)}
 	c.def.build = func(n nodeName) schema.Column {
+		var editable *schema.EditableCellSpec
+		if c.def.editable {
+			editable = &schema.EditableCellSpec{Kind: schema.EditableCellNumber}
+		}
 		return schema.NumberColumn{
 			Name:      n.Name,
 			Label:     c.resolvedLabel(n.Label),
@@ -21,6 +25,7 @@ func NewNumberColumn[T NumberValue](field *T) *NumberColumn {
 			HideBelow: c.hideBelow,
 			Decimals:  cloneIntPtr(c.decimals),
 			Suffix:    c.suffix,
+			Editable:  editable,
 		}
 	}
 	return c
@@ -54,5 +59,13 @@ func (c *NumberColumn) Decimals(decimals uint8) *NumberColumn {
 // Suffix sets the unit shown after the number, such as "cái" or "kg".
 func (c *NumberColumn) Suffix(suffix string) *NumberColumn {
 	c.suffix = suffix
+	return c
+}
+
+// Editable enables inline cell editing via a controlled popover backed by
+// PATCH {path}/_records/{resource}/{key}/_cell, inheriting Min, Max, Step, Required, and conditions
+// from the matching NumberInput in Resource.Form.
+func (c *NumberColumn) Editable() *NumberColumn {
+	c.def.editable = true
 	return c
 }

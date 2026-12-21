@@ -49,16 +49,19 @@ type nodeName struct {
 // columnDef is what a column builder hands the panel. The builder sets ref (the field pointer it was made
 // with), the flags it knows and build; the panel resolves the pointers when it registers and calls build.
 type columnDef struct {
-	ref         fieldRef
-	description fieldRef // text column only: second line of the cell
-	relation    relation
-	sortable    bool
-	searchable  bool
-	limit       int
-	hasLimit    bool
-	url         *recordURLFunc
-	download    bool
-	build       func(n nodeName) schema.Column
+	ref                fieldRef
+	description        fieldRef // text column only: second line of the cell
+	relation           relation
+	sortable           bool
+	searchable         bool
+	limit              int
+	hasLimit           bool
+	url                *recordURLFunc
+	download           bool
+	editable           bool
+	editableOptionsSet bool
+	editableOptions    []schema.Choice
+	build              func(n nodeName) schema.Column
 }
 
 // fieldDef is what a form field builder hands the panel; see columnDef.

@@ -39,11 +39,15 @@ func (c *compiledResource[M, U]) rows(r *web.Request, p *Panel[U], user *U) *web
 	if ok, err := c.canViewAny(r, user); err != nil || !ok {
 		return web.Fail(forbiddenOr(err))
 	}
-	return c.rowsIn(r, p, user, c.m.table, nil)
+	return c.rowsInInner(r, p, user, c.m.table, nil, true)
 }
 
 // rowsIn answers a page of the rows of table, narrowed by narrow when given (a relation's children).
 func (c *compiledResource[M, U]) rowsIn(r *web.Request, p *Panel[U], user *U, table *compiledTable, narrow func(*model.Builder[M]) *model.Builder[M]) *web.Response {
+	return c.rowsInInner(r, p, user, table, narrow, false)
+}
+
+func (c *compiledResource[M, U]) rowsInInner(r *web.Request, p *Panel[U], user *U, table *compiledTable, narrow func(*model.Builder[M]) *model.Builder[M], includeEditable bool) *web.Response {
 	builder, err := c.listQuery(r, p, user, table, narrow)
 	if err != nil {
 		return web.Fail(err)
@@ -52,7 +56,11 @@ func (c *compiledResource[M, U]) rowsIn(r *web.Request, p *Panel[U], user *U, ta
 	if err != nil {
 		return web.Fail(err)
 	}
-	projected, err := c.project(r, p, user, table.columns, page.Items())
+	var editableForm *compiledForm
+	if includeEditable && c.m.updates {
+		editableForm = c.m.form
+	}
+	projected, err := c.projectInner(r, p, user, table.columns, editableForm, page.Items())
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -301,6 +309,10 @@ func filterParams(params map[string][]string) map[string][]string {
 // (and descriptions). Titles through a relationship are read through the target resource (its
 // CanViewAny and Query(user), one query per relationship column); without permission the cell is empty.
 func (c *compiledResource[M, U]) project(ctx context.Context, p *Panel[U], user *U, columns []compiledColumn, records []M) ([]schema.Row, error) {
+	return c.projectInner(ctx, p, user, columns, nil, records)
+}
+
+func (c *compiledResource[M, U]) projectInner(ctx context.Context, p *Panel[U], user *U, columns []compiledColumn, editableForm *compiledForm, records []M) ([]schema.Row, error) {
 	rows := make([]schema.Row, len(records))
 	// _can.view only when the table offers the view action: asked of the policy for each row.
 	hasView := slices.Contains(c.m.table.schema.Actions, schema.RowAction{Type: schema.RowActionView})
@@ -348,6 +360,9 @@ func (c *compiledResource[M, U]) project(ctx context.Context, p *Panel[U], user 
 				can.Actions = map[string]bool{}
 			}
 			can.Actions[action.name] = ok
+		}
+		if editableForm != nil {
+			can.EditableColumns = editableColumnsForRow(columns, editableForm, record, can.Update, can.Trashed)
 		}
 		rows[i] = schema.Row{
 			Key:        keyText(reflect.ValueOf(record).Elem().FieldByIndex(c.m.model.Key.Index)),

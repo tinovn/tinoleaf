@@ -1,6 +1,10 @@
 package tinoleaf
 
-import "github.com/tinovn/tinoleaf/go/schema"
+import (
+	"slices"
+
+	"github.com/tinovn/tinoleaf/go/schema"
+)
 
 // BadgeColumn renders enum values as colored badges:
 // NewBadgeColumn(&o.Status).Option("paid", "Đã thanh toán", schema.ColorSuccess).
@@ -16,12 +20,24 @@ func NewBadgeColumn[T any](field *T) *BadgeColumn {
 	c.def.build = func(n nodeName) schema.Column {
 		options := make([]schema.BadgeOption, len(c.options))
 		copy(options, c.options)
+		var editable *schema.EditableCellSpec
+		if c.def.editable {
+			var edOpts []schema.Choice
+			if len(c.def.editableOptions) > 0 {
+				edOpts = slices.Clone(c.def.editableOptions)
+			}
+			editable = &schema.EditableCellSpec{
+				Kind:    schema.EditableCellSelect,
+				Options: edOpts,
+			}
+		}
 		return schema.BadgeColumn{
 			Name:      n.Name,
 			Label:     c.resolvedLabel(n.Label),
 			Sortable:  c.def.sortable,
 			HideBelow: c.hideBelow,
 			Options:   options,
+			Editable:  editable,
 		}
 	}
 	return c
@@ -52,5 +68,22 @@ func (c *BadgeColumn) Option(value, label string, color schema.Color) *BadgeColu
 		Label: label,
 		Color: color,
 	})
+	return c
+}
+
+// Editable enables inline cell editing via a controlled select popover backed by
+// PATCH {path}/_records/{resource}/{key}/_cell, inheriting static choices, Required, and conditions
+// from the matching Select or Radio field in Resource.Form.
+func (c *BadgeColumn) Editable() *BadgeColumn {
+	c.def.editable = true
+	return c
+}
+
+// EditableOptions restricts inline cell editing choices to options (a non-empty subset of the
+// matching form field's static choices, verified at boot by Panel.check). Also enables Editable().
+func (c *BadgeColumn) EditableOptions(options ...schema.Choice) *BadgeColumn {
+	c.def.editable = true
+	c.def.editableOptionsSet = true
+	c.def.editableOptions = slices.Clone(options)
 	return c
 }

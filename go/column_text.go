@@ -71,6 +71,10 @@ func NewTextColumn[T any](field *T) *TextColumn {
 				link = schema.TextLinkPage
 			}
 		}
+		var editable *schema.EditableCellSpec
+		if c.def.editable {
+			editable = &schema.EditableCellSpec{Kind: schema.EditableCellText}
+		}
 		return schema.TextColumn{
 			Name:        n.Name,
 			Label:       c.resolvedLabel(n.Label),
@@ -82,6 +86,7 @@ func NewTextColumn[T any](field *T) *TextColumn {
 			Copyable:    c.copyable,
 			Limit:       c.limit,
 			Link:        link,
+			Editable:    editable,
 		}
 	}
 	return c
@@ -175,5 +180,13 @@ func (c *TextColumn) URL[M any](fn func(*M) string) *TextColumn {
 // Requires URL(..) to be set on the same column.
 func (c *TextColumn) Download() *TextColumn {
 	c.def.download = true
+	return c
+}
+
+// Editable enables inline cell editing via a controlled popover backed by
+// PATCH {path}/_records/{resource}/{key}/_cell, inheriting validation rules, DisabledWhen, and
+// VisibleWhen from the matching field in Resource.Form.
+func (c *TextColumn) Editable() *TextColumn {
+	c.def.editable = true
 	return c
 }

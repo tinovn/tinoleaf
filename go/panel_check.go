@@ -248,6 +248,9 @@ func (p *Panel[U]) checkPanel() (compiledPanel[U], error) {
 		if err := checkColumnURLs(m.slug, m.table.columns, m.model.Type); err != nil {
 			return fail("%v", err)
 		}
+		if err := checkEditableColumns(m); err != nil {
+			return fail("%v", err)
+		}
 		if err := checkFilterDefaults(m.slug, m.table.filters); err != nil {
 			return fail("%v", err)
 		}
@@ -703,6 +706,9 @@ func checkRelationManagers(m *resourceMeta, slugModels map[string]reflect.Type, 
 		if err := checkColumnURLs(whereRel, rel.table.columns, rel.childModel); err != nil {
 			return err
 		}
+		if err := checkNoEditableColumns(fmt.Sprintf("`%s` table", whereRel), rel.table.columns); err != nil {
+			return err
+		}
 		if err := checkFilterDefaults(whereRel, rel.table.filters); err != nil {
 			return err
 		}
@@ -1150,6 +1156,136 @@ func checkColumnLimits(where string, cols []compiledColumn) error {
 	return nil
 }
 
+func checkNoEditableColumns(whereTable string, cols []compiledColumn) error {
+	for _, c := range cols {
+		if c.editable {
+			return fmt.Errorf("%s: column `%s` uses .Editable(), which is only supported on a resource's main Table; remove .Editable().", whereTable, c.name)
+		}
+	}
+	return nil
+}
+
+func checkEditableColumns(m *resourceMeta) error {
+	whereTable := fmt.Sprintf("`%s` table", m.slug)
+	isUserModel := m.model.Type == m.userType
+	for _, c := range m.table.columns {
+		if !c.editable {
+			continue
+		}
+		if c.relation != nil {
+			return fmt.Errorf("%s: relationship column `%s` cannot use .Editable(); edit belongs_to relationships on `%s` form.", whereTable, c.name, m.slug)
+		}
+		if tc, isText := c.node.(schema.TextColumn); c.url != nil || (isText && tc.Link != "") {
+			return fmt.Errorf("%s: link column `%s` cannot combine .URL(..) with .Editable(); remove one of them.", whereTable, c.name)
+		}
+		if c.source.Name == m.model.Key.Name {
+			return fmt.Errorf("%s: primary-key column `%s` cannot use .Editable().", whereTable, c.source.Name)
+		}
+		if strings.HasSuffix(c.source.Name, "_id") {
+			return fmt.Errorf("%s: foreign-key column `%s` cannot use .Editable(); edit relationships on `%s` form.", whereTable, c.source.Name, m.slug)
+		}
+		sf := m.model.Type.FieldByIndex(c.source.Index)
+		if sf.Tag.Get("json") == "-" {
+			return fmt.Errorf("%s: column `%s` is blocked from .Editable() because it is sensitive (json:\"-\").", whereTable, c.source.Name)
+		}
+		if why := commands.SensitiveReason(c.source.Name, false, false, isUserModel); why != commands.ReasonNone {
+			return fmt.Errorf("%s: column `%s` is blocked from .Editable() because it is sensitive (%s).", whereTable, c.source.Name, why.Text(commands.En))
+		}
+		var field *compiledField
+		if m.form != nil {
+			for i := range m.form.fields {
+				if m.form.fields[i].name == c.name {
+					field = &m.form.fields[i]
+					break
+				}
+			}
+		}
+		if field == nil {
+			return fmt.Errorf("%s: editable column `%s` has no matching field `%s` in `%s` form; add the field to Resource.Form or remove .Editable().", whereTable, c.name, c.name, m.slug)
+		}
+		if !m.updates {
+			return fmt.Errorf("%s: editable column `%s` requires Resource.Update (UpdateWith) to be configured on `%s`.", whereTable, c.name, m.slug)
+		}
+		if field.disabled {
+			return fmt.Errorf("%s: editable column `%s` matches a statically .Disabled() field in `%s` form; remove .Disabled() or .Editable().", whereTable, c.name, m.slug)
+		}
+		if field.relation != nil || field.manyToMany != "" || field.joinIndex != nil {
+			return fmt.Errorf("%s: editable column `%s` matches a relationship field in `%s` form; foreign-key and belongs_to_many fields cannot use .Editable().", whereTable, c.name, m.slug)
+		}
+		switch colNode := c.node.(type) {
+		case schema.TextColumn:
+			switch field.node.(type) {
+			case schema.TextField, schema.TextareaField:
+			default:
+				return fmt.Errorf("%s: editable column `%s` is incompatible with form field `%s` (kind `%s`).", whereTable, c.name, c.name, fieldKindName(field.node))
+			}
+		case schema.NumberColumn:
+			if _, ok := field.node.(schema.NumberField); !ok {
+				return fmt.Errorf("%s: editable column `%s` is incompatible with form field `%s` (kind `%s`).", whereTable, c.name, c.name, fieldKindName(field.node))
+			}
+		case schema.MoneyColumn:
+			fldNode, ok := field.node.(schema.MoneyField)
+			if !ok {
+				return fmt.Errorf("%s: editable column `%s` is incompatible with form field `%s` (kind `%s`).", whereTable, c.name, c.name, fieldKindName(field.node))
+			}
+			colDec, fldDec := 0, 0
+			if colNode.Decimals != nil {
+				colDec = *colNode.Decimals
+			}
+			if fldNode.Decimals != nil {
+				fldDec = *fldNode.Decimals
+			}
+			if colNode.Currency != fldNode.Currency || colDec != fldDec {
+				return fmt.Errorf("%s: editable money column `%s` (%s, decimals=%d) does not match form MoneyInput (%s, decimals=%d).", whereTable, c.name, colNode.Currency, colDec, fldNode.Currency, fldDec)
+			}
+		case schema.BadgeColumn:
+			switch fldNode := field.node.(type) {
+			case schema.SelectField:
+				if fldNode.OptionsFromServer || field.optionsUsing != nil {
+					return fmt.Errorf("%s: editable badge column `%s` cannot pair with a Select.OptionsUsing(..) field; use static .Option(..) on `%s` form or remove .Editable().", whereTable, c.name, m.slug)
+				}
+				if len(fldNode.Options) == 0 {
+					return fmt.Errorf("%s: editable badge column `%s` requires static .Option(..) on the matching Select field in `%s` form.", whereTable, c.name, m.slug)
+				}
+				if err := checkEditableBadgeOptions(whereTable, c, func(v string) bool {
+					return slices.ContainsFunc(fldNode.Options, func(o schema.Choice) bool { return o.Value == v })
+				}); err != nil {
+					return err
+				}
+			case schema.RadioField:
+				if len(fldNode.Options) == 0 {
+					return fmt.Errorf("%s: editable badge column `%s` requires at least one option on the matching Radio field in `%s` form.", whereTable, c.name, m.slug)
+				}
+				if err := checkEditableBadgeOptions(whereTable, c, func(v string) bool {
+					return slices.ContainsFunc(fldNode.Options, func(o schema.ChoiceWithDescription) bool { return o.Value == v })
+				}); err != nil {
+					return err
+				}
+			default:
+				return fmt.Errorf("%s: editable column `%s` is incompatible with form field `%s` (kind `%s`).", whereTable, c.name, c.name, fieldKindName(field.node))
+			}
+		default:
+			return fmt.Errorf("%s: editable column `%s` is incompatible with form field `%s` (kind `%s`).", whereTable, c.name, c.name, fieldKindName(field.node))
+		}
+	}
+	return nil
+}
+
+func checkEditableBadgeOptions(whereTable string, c compiledColumn, inForm func(string) bool) error {
+	if !c.editableOptionsSet {
+		return nil
+	}
+	if len(c.editableOptions) == 0 {
+		return fmt.Errorf("%s: editable badge column `%s` EditableOptions(..) must list at least one choice.", whereTable, c.name)
+	}
+	for _, choice := range c.editableOptions {
+		if !inForm(choice.Value) {
+			return fmt.Errorf("%s: editable badge column `%s` EditableOptions(..) value `%s` is not among the matching form field's static options.", whereTable, c.name, choice.Value)
+		}
+	}
+	return nil
+}
+
 func checkColumnURLs(where string, cols []compiledColumn, modelType reflect.Type) error {
 	for _, c := range cols {
 		if c.download && c.url == nil {
@@ -1553,6 +1689,9 @@ func (b *PageTable[M, U]) compilePageTable(pageSlug string, resources []resource
 		return nil, err
 	}
 	if err := checkColumnURLs(where, compiled.columns, runtime.m.model.Type); err != nil {
+		return nil, err
+	}
+	if err := checkNoEditableColumns(where, compiled.columns); err != nil {
 		return nil, err
 	}
 	if err := checkFilterDefaults(where, compiled.filters); err != nil {

@@ -61,6 +61,9 @@ const (
 	textOptionsItemIndexInvalid
 	textOptionsKeyInvalid
 	textOptionsUnknownField
+	textCellRequestInvalid
+	textCellColumnNotEditable
+	textCellFieldLocked
 )
 
 var texts = map[text][2]string{ // {vi, en}
@@ -201,6 +204,18 @@ var texts = map[text][2]string{ // {vi, en}
 	textOptionsUnknownField: {
 		"Trường này không được hỗ trợ trong yêu cầu.",
 		"This field is not allowed in the request.",
+	},
+	textCellRequestInvalid: {
+		"Dữ liệu cập nhật ô không hợp lệ.",
+		"The cell update payload is not valid.",
+	},
+	textCellColumnNotEditable: {
+		"Cột này không cho phép sửa trực tiếp.",
+		"This column cannot be edited inline.",
+	},
+	textCellFieldLocked: {
+		"Trường này đang bị khoá trên bản ghi hiện tại.",
+		"This field is locked on the current record.",
 	},
 }
 

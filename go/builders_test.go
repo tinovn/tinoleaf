@@ -9,6 +9,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -130,11 +131,13 @@ func loadAllKindsFixture(t *testing.T) map[string]any {
 func TestAllKindsFixtureNodes(t *testing.T) {
 	fixture := loadAllKindsFixture(t)
 	tableFixture := fixture["table"].(map[string]any)
-	// page.all-kinds.json also carries v1.5 image column whose builder is tested separately; skip only it here.
+	// page.all-kinds.json also carries v1.5 image column (tested separately) and v1.15
+	// form-enriched editable specs (tested in inline_cell_edit_test.go); compare standalone builders here.
 	var wantColumns []any
 	for _, item := range tableFixture["columns"].([]any) {
-		m := item.(map[string]any)
+		m := maps.Clone(item.(map[string]any))
 		if m["type"] != "image" {
+			delete(m, "editable")
 			wantColumns = append(wantColumns, m)
 		}
 	}
@@ -384,11 +387,13 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 	tableRaw, gotTable := marshalAndCheck(t, "Table", ct.schema)
 	wantTable := fixture["table"].(map[string]any)
 	gotTableMap := gotTable.(map[string]any)
-	// page.all-kinds.json also carries v1.5 image column whose builder is tested separately.
+	// page.all-kinds.json also carries v1.5 image column (tested separately) and v1.15
+	// form-enriched editable specs (tested in inline_cell_edit_test.go).
 	var wantBuiltColumns []any
 	for _, item := range wantTable["columns"].([]any) {
-		m := item.(map[string]any)
+		m := maps.Clone(item.(map[string]any))
 		if m["type"] != "image" {
+			delete(m, "editable")
 			wantBuiltColumns = append(wantBuiltColumns, m)
 		}
 	}

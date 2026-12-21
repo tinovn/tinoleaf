@@ -40,6 +40,7 @@ type resourceRuntime[U auth.Authenticatable] interface {
 	infolistRecord(r *web.Request, p *Panel[U], user *U, key string) *web.Response
 	store(r *web.Request, p *Panel[U], user *U) *web.Response
 	update(r *web.Request, p *Panel[U], user *U, key string) *web.Response
+	updateCell(r *web.Request, p *Panel[U], user *U, key string) *web.Response
 	destroy(r *web.Request, user *U, key string) *web.Response
 	reorder(r *web.Request, p *Panel[U], user *U) *web.Response
 	bulkDelete(r *web.Request, p *Panel[U], user *U) *web.Response
@@ -183,6 +184,7 @@ func (r *Resource[M, U]) compile(p *Panel[U]) (resourceRuntime[U], error) {
 		if err := checkRelationInputs(where, c.m.form.fields, r.Create, r.Update); err != nil {
 			return nil, err
 		}
+		c.m.table.resolveEditableColumns(c.m.form)
 	}
 	if r.Infolist != nil {
 		infolist := r.Infolist(proto)
