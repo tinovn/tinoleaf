@@ -21,6 +21,12 @@ final class SqliteSearchTest extends TestCase
 
     private string $nfdBanhMi;
 
+    /** The package provider registers tinoleaf_fold on its own; these tests register it by hand. */
+    protected function getPackageProviders($app): array
+    {
+        return [];
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
