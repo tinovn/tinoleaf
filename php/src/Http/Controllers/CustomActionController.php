@@ -89,39 +89,41 @@ final class CustomActionController
             return self::errorResponse(403, 'This action is unauthorized.');
         }
 
-        $decoded = self::decodeActionRequestBody($request);
-        if ($decoded === null) {
-            return self::errorResponse(400, 'Invalid JSON payload.');
-        }
-
         if ($recordAction !== null) {
-            return self::executeRecordAction($panel, $user, $resourceClass, $recordAction, $decoded);
+            return self::executeRecordAction($panel, $user, $resourceClass, $recordAction, $request);
         }
 
         if ($bulkAction !== null) {
-            return self::executeBulkAction($panel, $user, $resourceClass, $bulkAction, $decoded);
+            return self::executeBulkAction($panel, $user, $resourceClass, $bulkAction, $request);
         }
 
         /** @var HeaderAction $headerAction */
-        return self::executeHeaderAction($panel, $user, $resourceClass, $headerAction, $decoded);
+        return self::executeHeaderAction($panel, $user, $resourceClass, $headerAction, $request);
     }
 
     /**
      * @param  class-string<\Tinoleaf\Resource>  $resourceClass
-     * @param  array{key: ?string, ids: list<string>, reason: string, data: array<string, mixed>}  $body
      */
     private static function executeRecordAction(
         Panel $panel,
         Authenticatable $user,
         string $resourceClass,
         Action $action,
-        array $body,
+        Request $request,
     ): Response {
-        if ($body['key'] === null || $body['key'] === '') {
-            return self::errorResponse(404, 'Not Found');
+        $raw = RecordWriter::decodeJsonObjectBody($request);
+        if ($raw === null) {
+            return self::errorResponse(400, 'Invalid JSON payload.');
         }
 
-        $found = RecordScope::find($resourceClass, $user, $body['key'], RecordScope::SCOPE_LIVE);
+        if (! array_key_exists('key', $raw) || $raw['key'] === null || $raw['key'] === '') {
+            return self::errorResponse(404, 'Not Found');
+        }
+        if (! is_string($raw['key'])) {
+            return self::errorResponse(400, 'Invalid JSON payload.');
+        }
+
+        $found = RecordScope::find($resourceClass, $user, $raw['key'], RecordScope::SCOPE_LIVE);
         if ($found === null) {
             return self::errorResponse(404, 'Not Found');
         }
@@ -136,6 +138,11 @@ final class CustomActionController
             return self::errorResponse(404, 'Not Found');
         }
 
+        $payload = self::extractReasonAndData($raw);
+        if ($payload === null) {
+            return self::errorResponse(400, 'Invalid JSON payload.');
+        }
+
         $recordKey = Values::key($found->getKey());
         $validated = self::validateActionInput(
             panel: $panel,
@@ -144,8 +151,8 @@ final class CustomActionController
             confirm: $action->getConfirm(),
             rawFields: $action->getFields(),
             actionRules: $action->getRules(),
-            rawReason: $body['reason'],
-            rawData: $body['data'],
+            rawReason: $payload['reason'],
+            rawData: $payload['data'],
             recordKey: $recordKey,
         );
         if ($validated instanceof Response) {
@@ -198,19 +205,28 @@ final class CustomActionController
 
     /**
      * @param  class-string<\Tinoleaf\Resource>  $resourceClass
-     * @param  array{key: ?string, ids: list<string>, reason: string, data: array<string, mixed>}  $body
      */
     private static function executeBulkAction(
         Panel $panel,
         Authenticatable $user,
         string $resourceClass,
         BulkAction $action,
-        array $body,
+        Request $request,
     ): Response {
+        $raw = RecordWriter::decodeJsonObjectBody($request);
+        if ($raw === null) {
+            return self::errorResponse(400, 'Invalid JSON payload.');
+        }
+
+        $ids = self::extractIds($raw);
+        if ($ids === null) {
+            return self::errorResponse(400, 'Invalid JSON payload.');
+        }
+
         $locale = $panel->getLocale();
         $uniqueIds = [];
         $seen = [];
-        foreach ($body['ids'] as $id) {
+        foreach ($ids as $id) {
             if (! isset($seen[$id])) {
                 $seen[$id] = true;
                 $uniqueIds[] = $id;
@@ -256,6 +272,11 @@ final class CustomActionController
             return self::errorResponse(404, 'Not Found');
         }
 
+        $payload = self::extractReasonAndData($raw);
+        if ($payload === null) {
+            return self::errorResponse(400, 'Invalid JSON payload.');
+        }
+
         $validated = self::validateActionInput(
             panel: $panel,
             user: $user,
@@ -263,8 +284,8 @@ final class CustomActionController
             confirm: $action->getConfirm(),
             rawFields: $action->getFields(),
             actionRules: $action->getRules(),
-            rawReason: $body['reason'],
-            rawData: $body['data'],
+            rawReason: $payload['reason'],
+            rawData: $payload['data'],
             recordKey: '',
         );
         if ($validated instanceof Response) {
@@ -329,14 +350,13 @@ final class CustomActionController
 
     /**
      * @param  class-string<\Tinoleaf\Resource>  $resourceClass
-     * @param  array{key: ?string, ids: list<string>, reason: string, data: array<string, mixed>}  $body
      */
     private static function executeHeaderAction(
         Panel $panel,
         Authenticatable $user,
         string $resourceClass,
         HeaderAction $action,
-        array $body,
+        Request $request,
     ): Response {
         $canRun = $action->getCanRun();
         if ($canRun === null || ! RecordScope::evalAbility($canRun, $user)) {
@@ -348,6 +368,16 @@ final class CustomActionController
             return self::errorResponse(404, 'Not Found');
         }
 
+        $raw = RecordWriter::decodeJsonObjectBody($request);
+        if ($raw === null) {
+            return self::errorResponse(400, 'Invalid JSON payload.');
+        }
+
+        $payload = self::extractReasonAndData($raw);
+        if ($payload === null) {
+            return self::errorResponse(400, 'Invalid JSON payload.');
+        }
+
         $validated = self::validateActionInput(
             panel: $panel,
             user: $user,
@@ -355,8 +385,8 @@ final class CustomActionController
             confirm: $action->getConfirm(),
             rawFields: $action->getFields(),
             actionRules: $action->getRules(),
-            rawReason: $body['reason'],
-            rawData: $body['data'],
+            rawReason: $payload['reason'],
+            rawData: $payload['data'],
             recordKey: '',
         );
         if ($validated instanceof Response) {
@@ -600,34 +630,44 @@ final class CustomActionController
     }
 
     /**
-     * @return array{key: ?string, ids: list<string>, reason: string, data: array<string, mixed>}|null
+     * @param  array<string, mixed>  $raw
+     * @return list<string>|null
      */
-    private static function decodeActionRequestBody(Request $request): ?array
+    private static function extractIds(array $raw): ?array
     {
-        $raw = RecordWriter::decodeJsonObjectBody($request);
-        if ($raw === null) {
+        if (! array_key_exists('ids', $raw) || $raw['ids'] === null) {
+            return [];
+        }
+
+        if (! is_array($raw['ids']) || ($raw['ids'] !== [] && ! array_is_list($raw['ids']))) {
             return null;
         }
 
-        $key = null;
-        if (array_key_exists('key', $raw) && $raw['key'] !== null) {
-            if (! is_string($raw['key'])) {
+        $ids = [];
+        foreach ($raw['ids'] as $item) {
+            if (! is_string($item)) {
                 return null;
             }
-            $key = $raw['key'];
+            $ids[] = $item;
         }
 
-        $ids = [];
-        if (array_key_exists('ids', $raw) && $raw['ids'] !== null) {
-            if (! is_array($raw['ids']) || ($raw['ids'] !== [] && ! array_is_list($raw['ids']))) {
-                return null;
-            }
-            foreach ($raw['ids'] as $item) {
-                if (! is_string($item)) {
-                    return null;
-                }
-                $ids[] = $item;
-            }
+        return $ids;
+    }
+
+    /**
+     * Validates and extracts `reason` and `data` (plus optional `key`/`ids` types) AFTER scope & `canRun` checks.
+     *
+     * @param  array<string, mixed>  $raw
+     * @return array{reason: string, data: array<string, mixed>}|null
+     */
+    private static function extractReasonAndData(array $raw): ?array
+    {
+        if (array_key_exists('key', $raw) && $raw['key'] !== null && ! is_string($raw['key'])) {
+            return null;
+        }
+
+        if (self::extractIds($raw) === null) {
+            return null;
         }
 
         $reason = '';
@@ -652,8 +692,6 @@ final class CustomActionController
         }
 
         return [
-            'key' => $key,
-            'ids' => $ids,
             'reason' => $reason,
             'data' => $data,
         ];

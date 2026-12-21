@@ -158,6 +158,92 @@ final class CustomActionsHttpTest extends TestCase
 
         $this->actingAs($owner)->postJson('/admin/_action/products/publish', ['key' => $prods[1]])->assertForbidden();
         $this->assertFalse((bool) CaProductModel::query()->findOrFail((int) $prods[0])->getAttribute('visible'));
+
+        // Permission & scope checks (404 / 403 including canRun) precede reason/data type checks (400) and 422:
+        // 1) Single-record action:
+        // - Policy::viewAny denied -> 403 even with invalid reason/data types.
+        $this->actingAs($staff)->postJson('/admin/_action/products/publish', [
+            'key' => $prods[0],
+            'reason' => 123,
+            'data' => 'not-an-object',
+        ])->assertForbidden();
+
+        // - Missing or out-of-scope key -> 404 even with invalid reason/data types.
+        $this->actingAs($owner)->postJson('/admin/_action/products/publish', [
+            'reason' => 123,
+            'data' => 'not-an-object',
+        ])->assertNotFound();
+        $this->actingAs($owner)->postJson('/admin/_action/products/publish', [
+            'key' => $prods[4],
+            'reason' => 123,
+            'data' => 'not-an-object',
+        ])->assertNotFound();
+
+        // - canRun denied (already visible record or non-owner) -> 403 even with invalid reason/data types.
+        $this->actingAs($owner)->postJson('/admin/_action/products/publish', [
+            'key' => $prods[1],
+            'reason' => 123,
+            'data' => 'not-an-object',
+        ])->assertForbidden();
+        $this->actingAs($other)->postJson('/admin/_action/products/move', [
+            'key' => $prods[0],
+            'reason' => 123,
+            'data' => 'not-an-object',
+        ])->assertForbidden();
+
+        // - Once canRun passes, invalid reason/data types return 400 Schema\Error.
+        $badTypeSingle = $this->actingAs($owner)->postJson('/admin/_action/products/move', [
+            'key' => $prods[0],
+            'reason' => 123,
+        ])->assertStatus(400);
+        JsonSchema::assert('Error', (string) $badTypeSingle->getContent());
+
+        // 2) Bulk action:
+        // - Policy::viewAny denied -> 403 before reason/data type checks.
+        $this->actingAs($staff)->postJson('/admin/_action/products/show-all', [
+            'ids' => [$prods[0]],
+            'reason' => 123,
+            'data' => 'not-an-object',
+        ])->assertForbidden();
+
+        // - Out-of-scope key in batch -> 404 before reason/data type checks.
+        $this->actingAs($owner)->postJson('/admin/_action/products/show-all', [
+            'ids' => [$prods[0], $prods[4]],
+            'reason' => 123,
+            'data' => 'not-an-object',
+        ])->assertNotFound();
+
+        // - canRun denied on all selected rows -> 200 warning without inspecting reason/data types;
+        //   when canRun allows at least one row, invalid reason/data types return 400.
+        $this->actingAs($other)->postJson('/admin/_action/products/show-all', [
+            'ids' => [$prods[0]],
+            'reason' => 123,
+            'data' => 'not-an-object',
+        ])->assertOk();
+        $badTypeBulk = $this->actingAs($owner)->postJson('/admin/_action/products/show-all', [
+            'ids' => [$prods[0]],
+            'reason' => 123,
+        ])->assertStatus(400);
+        JsonSchema::assert('Error', (string) $badTypeBulk->getContent());
+
+        // 3) List header action:
+        // - Policy::viewAny denied -> 403 before body/reason/data checks.
+        $this->actingAs($staff)->postJson('/admin/_action/products/recount', [
+            'reason' => 123,
+            'data' => 'not-an-object',
+        ])->assertForbidden();
+
+        // - canRun denied -> 403 before reason/data type checks (400) and before 422.
+        $this->actingAs($other)->postJson('/admin/_action/products/recount', [
+            'reason' => 123,
+            'data' => 'not-an-object',
+        ])->assertForbidden();
+
+        // - Once canRun passes, invalid reason/data types return 400 Schema\Error.
+        $badTypeHeader = $this->actingAs($owner)->postJson('/admin/_action/products/recount', [
+            'data' => 'not-an-object',
+        ])->assertStatus(400);
+        JsonSchema::assert('Error', (string) $badTypeHeader->getContent());
     }
 
     public function test_custom_action_runs_and_answers(): void
