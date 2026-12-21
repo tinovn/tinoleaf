@@ -57,21 +57,17 @@ const LARAVEL_ARTISAN_COMMANDS = new Set([
 // chỉ kích hoạt khi thư mục tương ứng chưa tồn tại dưới site/content/docs/php/en/. Gỡ khi php-p09b-site-trang gộp.
 const PHP_PENDING_SECTIONS = new Set(["forms", "tables", "infolists", "actions", "widgets"]);
 
-// Tạm cho qua các lớp/phương thức PHP của Tinoleaf chưa có trên main (Panel/Resource/Forms/Auth/Migrations);
-// gỡ khi P8b gộp.
+// Tạm cho qua các lớp/phương thức PHP của Tinoleaf chưa có trên main (Panel/Resource/Tinoleaf/LoginHero/ContextPicker);
+// mọi lớp Forms/Tables/Infolists/Actions/Relations/Widgets/Notifications/Schema/Search/Auth/Profile/Database kiểm thật từ php/src/.
+// Gỡ phần Panel/Resource/Tinoleaf khi P8b gộp.
 const PHP_PENDING_SYMBOLS = new Set([
-  // Core, Panel, Profile, LoginHero, ContextPicker, Auth, Migrations (P4/P6/P7/P8b)
+  // Core, Panel, Resource, LoginHero, ContextPicker (chưa có trên main; gỡ khi P8b gộp)
   "Tinoleaf",
   "Panel",
   "PanelProvider",
   "Resource",
-  "Profile",
   "LoginHero",
   "ContextPicker",
-  "RequestContext",
-  "TotpSecretCipher",
-  "TotpResult",
-  "TinoleafMigrations",
   "useTotpCipher",
   "verifyTotp",
   "check",
@@ -94,9 +90,6 @@ const PHP_PENDING_SYMBOLS = new Set([
   "contextPicker",
   "userRoles",
   "profile",
-  "passwordMinLength",
-  "twoFactor",
-  "sessions",
   "databaseNotifications",
   "notificationsPollSeconds",
   "globalSearchPlaceholder",
@@ -122,63 +115,7 @@ const PHP_PENDING_SYMBOLS = new Set([
   "globallySearchableColumns",
   "globalSearchSubtitle",
   "softDeleteColumn",
-  "createNotificationsTable",
-  "dropNotificationsTable",
-  "createTwoFactorTable",
-  "dropTwoFactorTable",
-  // Forms builders (chưa có php/src/Forms trên main; gỡ khi P8b gộp)
-  "Form",
-  "Tab",
-  "Section",
-  "Fieldset",
-  "Condition",
-  "OptionsContext",
-  "Field",
-  "FieldContract",
-  "TextInput",
-  "Textarea",
-  "Select",
-  "Toggle",
-  "NumberInput",
-  "MoneyInput",
-  "DatePicker",
-  "DateTimePicker",
-  "MultiSelect",
-  "CheckboxList",
-  "Radio",
-  "TagsInput",
-  "FileUpload",
-  "JsonInput",
-  "Repeater",
-  "belongsToMany",
-  "optionsUsing",
-  "dependsOn",
-  "disabledWhen",
-  "visibleWhen",
-  "columnSpan",
-  "columnSpanFull",
-  "bulkToggleable",
-  "optionWithDescription",
-  "acceptedTypes",
-  "maxFiles",
-  "maxKb",
-  "itemKey",
-  "itemLabel",
-  "lockField",
-  "addLabel",
-  "collapsible",
-  "cloneable",
-  "minItems",
-  "maxItems",
-  "maxTagLength",
-  "suggestions",
-  "cards",
-  "aside",
-  "notIn",
-  "filled",
-  "blank",
-  "neq",
-  // Laravel Policy / Model / Feature test helpers dùng trong ví dụ PHP thuần
+  // Laravel Policy / Model / Feature test helpers dùng trong khối ví dụ PHP thuần
   "SoftDeletes",
   "Gate",
   "Rule",
@@ -202,11 +139,9 @@ const PHP_PENDING_SYMBOLS = new Set([
   "assertJsonValidationErrors",
 ]);
 
-// Tạm cho qua lệnh Artisan của Tinoleaf chưa có trên main; gỡ khi P8b gộp.
+// Tạm cho qua 3 lệnh Artisan của Tinoleaf chưa có trên main (tinoleaf:install, make:tinoleaf-resource, make:tinoleaf-user
+// đã kiểm thật từ php/src/Console/); gỡ khi P8b gộp.
 const PHP_PENDING_ARTISAN_COMMANDS = new Set([
-  "tinoleaf:install",
-  "make:tinoleaf-resource",
-  "make:tinoleaf-user",
   "tinoleaf:check",
   "tinoleaf:reset-2fa",
   "tinoleaf:prune-uploads",
