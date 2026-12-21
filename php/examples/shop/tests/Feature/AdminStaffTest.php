@@ -45,10 +45,6 @@ final class AdminStaffTest extends TestCase
 
     public function test_a_locked_account_is_signed_out_and_cannot_sign_in_until_unlocked(): void
     {
-        if (! class_exists('Tinoleaf\\Http\\Controllers\\CustomActionController')) {
-            $this->markTestSkipped('Chờ gộp W2 (CustomActionController: _action/staff/lock & unlock).');
-        }
-
         $this->rebootWithEnv(['SESSION_DRIVER' => 'database']);
 
         $owner = $this->createStaff('owner');
@@ -148,10 +144,8 @@ final class AdminStaffTest extends TestCase
         $this->assertIsCallable($canRun);
         $this->assertFalse($canRun($owner, $manager));
 
-        if (class_exists('Tinoleaf\\Http\\Controllers\\CustomActionController')) {
-            $this->actingAs($owner)
-                ->postJson('/admin/_action/staff/lock', $this->lockBody($manager, 'Nghỉ việc từ hôm nay'))
-                ->assertForbidden();
-        }
+        $this->actingAs($owner)
+            ->postJson('/admin/_action/staff/lock', $this->lockBody($manager, 'Nghỉ việc từ hôm nay'))
+            ->assertForbidden();
     }
 }

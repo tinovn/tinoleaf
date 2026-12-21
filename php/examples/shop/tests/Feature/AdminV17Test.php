@@ -61,11 +61,9 @@ final class AdminV17Test extends TestCase
         $this->assertSchema('Page', $viewSchema);
         $this->assertStringContainsString('"type":"json"', (string) $viewSchema->getContent());
 
-        if (class_exists('Tinoleaf\\Http\\Controllers\\InfolistController')) {
-            $infolistRes = $this->actingAs($boss)->getJson("/admin/_infolist/products/{$savedKey}")->assertOk();
-            $this->assertSchema('InfolistRecord', $infolistRes);
-            $this->assertSame($formattedSpecs, $infolistRes->json('data.specs'));
-        }
+        $infolistRes = $this->actingAs($boss)->getJson("/admin/_infolist/products/{$savedKey}")->assertOk();
+        $this->assertSchema('InfolistRecord', $infolistRes);
+        $this->assertSame($formattedSpecs, $infolistRes->json('data.specs'));
 
         $this->actingAs($boss)->patchJson("/admin/_records/products/{$savedKey}", [
             'on_sale' => true,
@@ -91,10 +89,6 @@ final class AdminV17Test extends TestCase
 
     public function test_product_infolist_returns_formatted_json_specs(): void
     {
-        if (! class_exists('Tinoleaf\\Http\\Controllers\\InfolistController')) {
-            $this->markTestSkipped('Chờ gộp W2 (InfolistController: _infolist/products/{key}).');
-        }
-
         $boss = $this->createAdmin();
         $cakes = $this->createCategory('Bánh kem', 'banh-kem');
         $created = $this->actingAs($boss)->postJson('/admin/_records/products', [

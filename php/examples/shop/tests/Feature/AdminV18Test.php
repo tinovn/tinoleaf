@@ -182,10 +182,6 @@ final class AdminV18Test extends TestCase
 
     public function test_shop_v18_product_draft_description_fill_form_action(): void
     {
-        if (! class_exists('Tinoleaf\\Http\\Controllers\\CustomActionController')) {
-            $this->markTestSkipped('Chờ gộp W2 (CustomActionController: _action/products/draft-description).');
-        }
-
         $this->seed(DatabaseSeeder::class);
         $boss = $this->createAdmin();
         $cake = Product::query()->where('sku', 'BK-0142')->firstOrFail();
@@ -227,10 +223,6 @@ final class AdminV18Test extends TestCase
 
     public function test_shop_v18_category_products_relation_reorder(): void
     {
-        if (! class_exists('Tinoleaf\\Http\\Controllers\\RelationsController')) {
-            $this->markTestSkipped('Chờ gộp W2 (RelationsController: _relations/categories/*/products/_reorder).');
-        }
-
         $this->seed(DatabaseSeeder::class);
         $boss = $this->createAdmin();
 

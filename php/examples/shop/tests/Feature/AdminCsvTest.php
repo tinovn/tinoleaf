@@ -16,17 +16,8 @@ final class AdminCsvTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function requireCsvController(): void
-    {
-        if (! class_exists('Tinoleaf\\Http\\Controllers\\CsvController')) {
-            $this->markTestSkipped('Chờ gộp W3 phần 2 (CsvController: _export / _import).');
-        }
-    }
-
     public function test_an_admin_exports_filtered_paid_orders_as_utf8_bom_csv(): void
     {
-        $this->requireCsvController();
-
         $boss = $this->createAdmin();
         $lan = Customer::query()->create(['name' => 'Lê Thị Lan', 'email' => 'lan@example.vn', 'tier' => 'vip']);
         $minh = Customer::query()->create(['name' => 'Trần Minh', 'email' => 'minh@example.vn', 'tier' => 'regular']);
@@ -66,7 +57,7 @@ final class AdminCsvTest extends TestCase
         $this->assertSame('text/csv; charset=utf-8', strtolower((string) $res->headers->get('Content-Type')));
         $this->assertSecurityHeaders($res);
 
-        $body = $res->streamedContent() !== '' ? $res->streamedContent() : (string) $res->getContent();
+        $body = (string) $res->getContent();
         $this->assertStringStartsWith("\xEF\xBB\xBF", $body);
 
         $lines = explode("\r\n", substr($body, 3));
@@ -85,21 +76,17 @@ final class AdminCsvTest extends TestCase
 
     public function test_an_admin_downloads_the_product_import_template(): void
     {
-        $this->requireCsvController();
-
         $boss = $this->createAdmin();
         $res = $this->actingAs($boss)->get('/admin/_import/products/template')->assertOk();
         $this->assertSame('text/csv; charset=utf-8', strtolower((string) $res->headers->get('Content-Type')));
         $this->assertSecurityHeaders($res);
 
-        $body = $res->streamedContent() !== '' ? $res->streamedContent() : (string) $res->getContent();
+        $body = (string) $res->getContent();
         $this->assertSame("\xEF\xBB\xBFTên,SKU,ID danh mục,Giá bán (VND),Tồn kho\r\n", $body);
     }
 
     public function test_an_admin_imports_products_atomically_with_row_errors_then_succeeds(): void
     {
-        $this->requireCsvController();
-
         $boss = $this->createAdmin();
         $cakes = $this->createCategory('Bánh kem', 'banh-kem');
 
@@ -157,8 +144,6 @@ final class AdminCsvTest extends TestCase
 
     public function test_a_non_admin_is_forbidden_from_csv_endpoints(): void
     {
-        $this->requireCsvController();
-
         $user = $this->createShopper();
         foreach ([
             '/admin/_export/orders',

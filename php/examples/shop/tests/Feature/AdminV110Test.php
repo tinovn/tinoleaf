@@ -133,10 +133,6 @@ final class AdminV110Test extends TestCase
 
     public function test_shop_v110_croissant_tags_relation_rows_are_empty(): void
     {
-        if (! class_exists('Tinoleaf\\Http\\Controllers\\RelationsController')) {
-            $this->markTestSkipped('Chờ gộp W2 (RelationsController: _relations/products/*/tags/_rows).');
-        }
-
         Storage::fake('local');
         $this->seed(DatabaseSeeder::class);
         $boss = $this->createAdmin();

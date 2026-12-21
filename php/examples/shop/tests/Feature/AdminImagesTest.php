@@ -23,20 +23,8 @@ final class AdminImagesTest extends TestCase
             ."\x08\x06\x00\x00\x00\x00\x00\x00\x00";
     }
 
-    private function requireUploadsController(bool $withInfolist = false): void
-    {
-        if (! class_exists('Tinoleaf\\Http\\Controllers\\UploadsController')) {
-            $this->markTestSkipped('Chờ gộp W3 phần 2 (UploadsController: _uploads / _files).');
-        }
-        if ($withInfolist && ! class_exists('Tinoleaf\\Http\\Controllers\\InfolistController')) {
-            $this->markTestSkipped('Chờ gộp W2 (InfolistController: _infolist).');
-        }
-    }
-
     public function test_an_admin_uploads_a_product_png_and_reads_it_from_rows_and_files(): void
     {
-        $this->requireUploadsController(withInfolist: true);
-
         Storage::fake('local');
         $boss = $this->createAdmin();
         $cakes = $this->createCategory('Bánh kem', 'banh-kem');
@@ -95,8 +83,6 @@ final class AdminImagesTest extends TestCase
 
     public function test_catalog_seeder_sets_readable_images_on_the_first_two_products(): void
     {
-        $this->requireUploadsController();
-
         Storage::fake('local');
         $boss = $this->createAdmin();
         $this->seed(CatalogSeeder::class);
@@ -127,8 +113,6 @@ final class AdminImagesTest extends TestCase
 
     public function test_non_admin_gets_403_and_guest_gets_401_on_product_files(): void
     {
-        $this->requireUploadsController();
-
         Storage::fake('local');
         $this->seed(CatalogSeeder::class);
 

@@ -178,20 +178,12 @@ final class AdminV19Test extends TestCase
 
     public function test_shop_v19_order_csv_plain_text_and_product_download_entry(): void
     {
-        if (
-            ! class_exists('Tinoleaf\\Http\\Controllers\\CsvController')
-            || ! class_exists('Tinoleaf\\Http\\Controllers\\InfolistController')
-            || ! class_exists('Tinoleaf\\Http\\Controllers\\UploadsController')
-        ) {
-            $this->markTestSkipped('Chờ gộp W2/W3 phần 2 (_infolist, _export, _files).');
-        }
-
         Storage::fake('local');
         $this->seed(DatabaseSeeder::class);
         $boss = $this->createAdmin();
 
         $csvRes = $this->actingAs($boss)->get('/admin/_export/orders')->assertOk();
-        $csvBody = $csvRes->streamedContent() !== '' ? $csvRes->streamedContent() : (string) $csvRes->getContent();
+        $csvBody = (string) $csvRes->getContent();
         $this->assertStringNotContainsString('/admin/orders/', $csvBody);
 
         $cake = Product::query()->where('sku', 'BK-0142')->firstOrFail();

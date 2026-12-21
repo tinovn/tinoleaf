@@ -14,13 +14,6 @@ final class AdminRelationsTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function requireRelationsController(): void
-    {
-        if (! class_exists('Tinoleaf\\Http\\Controllers\\RelationsController')) {
-            $this->markTestSkipped('Chờ gộp W2 (RelationsController: _relations).');
-        }
-    }
-
     /**
      * @param  list<array<string, mixed>>  $rows
      * @return list<string>
@@ -35,8 +28,6 @@ final class AdminRelationsTest extends TestCase
 
     public function test_an_order_created_under_a_customer_belongs_to_that_customer(): void
     {
-        $this->requireRelationsController();
-
         $admin = $this->createAdmin();
         $ngan = Customer::query()->create(['name' => 'Nguyễn Kim Ngân', 'email' => 'ngan@example.vn', 'tier' => 'regular']);
         $other = Customer::query()->create(['name' => 'Trần Bình', 'email' => 'binh@example.vn', 'tier' => 'regular']);
@@ -86,8 +77,6 @@ final class AdminRelationsTest extends TestCase
 
     public function test_a_category_lists_its_products_and_a_product_takes_tags(): void
     {
-        $this->requireRelationsController();
-
         $admin = $this->createAdmin();
         $cakes = $this->createCategory('Bánh kem', 'banh-kem');
         $breads = $this->createCategory('Bánh mì', 'banh-mi');

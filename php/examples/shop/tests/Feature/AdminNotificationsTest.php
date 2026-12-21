@@ -16,17 +16,8 @@ final class AdminNotificationsTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function requireCustomActions(): void
-    {
-        if (! class_exists('Tinoleaf\\Http\\Controllers\\CustomActionController')) {
-            $this->markTestSkipped('Chờ gộp W2 (CustomActionController: _action/orders/*).');
-        }
-    }
-
     public function test_confirming_and_cancelling_an_order_notify_every_admin(): void
     {
-        $this->requireCustomActions();
-
         $first = $this->createAdmin('owner');
         $second = $this->createAdmin('manager');
         $this->createShopper();
@@ -83,8 +74,6 @@ final class AdminNotificationsTest extends TestCase
 
     public function test_order_notifications_follow_configured_admin_path(): void
     {
-        $this->requireCustomActions();
-
         $this->rebootWithEnv(['ADMIN_PATH' => '/go/admin']);
         $boss = $this->createAdmin('owner');
         $order = Order::factory()->create([
