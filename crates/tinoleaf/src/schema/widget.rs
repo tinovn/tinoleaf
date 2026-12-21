@@ -113,6 +113,72 @@ pub struct Stat {
     pub icon: Option<Icon>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_value: Option<String>,
+}
+
+/// Built-in dashboard period preset identifier (`schema/v1` 1.14).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum PeriodPresetKind {
+    #[serde(rename = "today")]
+    Today,
+    #[serde(rename = "7d")]
+    Days7,
+    #[serde(rename = "30d")]
+    Days30,
+    #[serde(rename = "quarter")]
+    Quarter,
+    #[serde(rename = "year")]
+    Year,
+}
+
+impl PeriodPresetKind {
+    /// Wire string representation matching `PeriodPresetKind` in JSON Schema.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Today => "today",
+            Self::Days7 => "7d",
+            Self::Days30 => "30d",
+            Self::Quarter => "quarter",
+            Self::Year => "year",
+        }
+    }
+
+    /// Parses a wire preset string; returns `None` for any unknown value.
+    #[must_use]
+    pub fn from_str_value(value: &str) -> Option<Self> {
+        match value {
+            "today" => Some(Self::Today),
+            "7d" => Some(Self::Days7),
+            "30d" => Some(Self::Days30),
+            "quarter" => Some(Self::Quarter),
+            "year" => Some(Self::Year),
+            _ => None,
+        }
+    }
+}
+
+/// One selectable period preset on the dashboard header.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PeriodPreset {
+    pub value: PeriodPresetKind,
+    pub label: String,
+}
+
+/// Page-level period picker configuration emitted on `Page.period` for a dashboard page.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DashboardPeriodSpec {
+    pub presets: Vec<PeriodPreset>,
+    pub default_period: PeriodPresetKind,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub allow_custom: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub allow_compare: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub default_compare: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_days: Option<u16>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

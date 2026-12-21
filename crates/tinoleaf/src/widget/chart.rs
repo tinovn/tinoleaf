@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use serde_json::{Number, Value};
 
-use super::{DashboardWidget, ErasedWidget, WidgetBase, WidgetContext};
+use super::{DashboardWidget, ErasedWidget, ResolvedPeriod, WidgetBase, WidgetContext};
 use crate::column::ColumnSpec;
 use crate::panel::Panel;
 use crate::panel_check::valid_slug;
@@ -319,7 +319,11 @@ impl<U: Send + Sync + 'static> ChartWidget<U> {
                 format!("chart widget `{id}` has no load handler"),
             ));
         };
-        let effective = self.resolve_range(range).map(str::to_owned);
+        let effective = match range {
+            Some(requested) => Some(requested.to_owned()),
+            None if ctx.period.is_some() => None,
+            None => self.resolve_range(None).map(str::to_owned),
+        };
         ctx.range = effective;
         let raw = fetch(ctx).await?;
         validate_chart_data(id, self.variant, raw)
@@ -435,8 +439,18 @@ impl<U: Send + Sync + 'static> ErasedWidget<U> for ChartWidget<U> {
         user: Arc<U>,
         range: Option<&'a str>,
     ) -> BoxFuture<'a, laravel::Result<Value>> {
+        self.data_with_period(panel, user, range, None)
+    }
+
+    fn data_with_period<'a>(
+        &'a self,
+        panel: &'a Panel<U>,
+        user: Arc<U>,
+        range: Option<&'a str>,
+        period: Option<ResolvedPeriod>,
+    ) -> BoxFuture<'a, laravel::Result<Value>> {
         Box::pin(async move {
-            let ctx = WidgetContext::new(user, panel.timezone.clone());
+            let ctx = WidgetContext::new(user, panel.timezone.clone()).with_period(period);
             let data = ChartWidget::data(self, ctx, range).await?;
             Ok(serde_json::to_value(data)?)
         })
