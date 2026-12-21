@@ -101,7 +101,7 @@ final class ListQueryBuilder
         $model = $query->getModel();
         $modelClass = $model::class;
 
-        // Search (`q` <= 100 Unicode characters, accent-insensitive via Search::apply).
+        // Search (`q` <= 100 Unicode characters, accent-insensitive via Search + scoped belongs_to subqueries).
         $rawQ = $request->query('q');
         if ($rawQ !== null && ! is_string($rawQ)) {
             $errors['q'][] = I18n::get('search_too_long', $locale);
@@ -110,8 +110,7 @@ final class ListQueryBuilder
             if (mb_strlen($q, 'UTF-8') > self::MAX_QUERY_CHARS) {
                 $errors['q'][] = I18n::get('search_too_long', $locale);
             } else {
-                $searchableCols = self::searchableColumns($resolvedTable);
-                Search::apply($query, $model->getTable(), $searchableCols, $q);
+                self::applySearch($query, $panel, $user, $model, $modelClass, $resolvedTable, $q);
             }
         }
 
@@ -163,39 +162,227 @@ final class ListQueryBuilder
 
         $keyColumn = $model->getKeyName();
         $sortColumn = $keyColumn;
+        /** @var ?Column $relSortColumn */
+        $relSortColumn = null;
         $rawSort = $request->query('sort');
 
         if ($rawSort !== null && $rawSort !== '') {
             if (! is_string($rawSort)) {
                 $errors['sort'][] = I18n::get('unknown_sort', $locale);
             } else {
-                $resolvedSort = self::resolveSortableColumn($resolvedTable, $rawSort);
-                if ($resolvedSort === null) {
+                [$matchedPlain, $matchedRel] = self::resolveSortableEntry($resolvedTable, $rawSort);
+                if ($matchedPlain === null && $matchedRel === null) {
                     $errors['sort'][] = I18n::get('unknown_sort', $locale);
+                } elseif ($matchedRel !== null) {
+                    $relSpec = $matchedRel->getRelationship();
+                    $targetRes = $relSpec !== null
+                        ? RecordScope::resolveTargetResource($panel, $modelClass, $relSpec->target)
+                        : null;
+                    if ($targetRes !== null && $targetRes::canViewAny($user)) {
+                        $relSortColumn = $matchedRel;
+                    } else {
+                        [$sortColumn, $direction, $relSortColumn] = self::resolveDefaultSortEntry(
+                            $panel,
+                            $user,
+                            $modelClass,
+                            $resolvedTable,
+                            $keyColumn,
+                        );
+                    }
                 } else {
-                    $sortColumn = $resolvedSort;
+                    $sortColumn = $matchedPlain;
                 }
             }
-        } elseif ($resolvedTable->getReorderColumn() !== null) {
-            $sortColumn = $resolvedTable->getReorderColumn();
-            $direction = 'asc';
-        } elseif ($resolvedTable->getDefaultSortColumn() !== null) {
-            $sortColumn = $resolvedTable->getDefaultSortColumn();
-            $direction = $resolvedTable->getDefaultSortDirection()->value;
         } else {
-            $direction = 'desc';
+            [$sortColumn, $direction, $relSortColumn] = self::resolveDefaultSortEntry(
+                $panel,
+                $user,
+                $modelClass,
+                $resolvedTable,
+                $keyColumn,
+            );
         }
 
         if ($errors !== []) {
             return ValidationText::response($locale, $errors);
         }
 
-        $query->orderBy($model->qualifyColumn($sortColumn), $direction);
-        if ($sortColumn !== $keyColumn) {
-            $query->orderBy($model->qualifyColumn($keyColumn), $direction);
+        if ($relSortColumn !== null) {
+            self::applyRelationSort($query, $panel, $user, $model, $modelClass, $relSortColumn, $direction, $keyColumn);
+        } else {
+            $query->orderBy($model->qualifyColumn($sortColumn), $direction);
+            if ($sortColumn !== $keyColumn) {
+                $query->orderBy($model->qualifyColumn($keyColumn), $direction);
+            }
         }
 
         return $query;
+    }
+
+    /**
+     * @param  Builder<Model>  $query
+     * @param  class-string<Model>  $modelClass
+     */
+    private static function applySearch(
+        Builder $query,
+        Panel $panel,
+        Authenticatable $user,
+        Model $model,
+        string $modelClass,
+        Table $table,
+        string $q,
+    ): void {
+        $trimmed = mb_trim($q);
+        if ($trimmed === '') {
+            return;
+        }
+
+        $plainCols = self::searchableColumns($table);
+        $plainCompiled = Search::columnExpressions($query, $model->getTable(), $plainCols, $trimmed);
+
+        /** @var list<array{0: string, 1: \Illuminate\Database\Query\Builder}> $relSubs */
+        $relSubs = [];
+        foreach ($table->getColumns() as $column) {
+            if (! ($column instanceof Column) || ! $column->isSearchable()) {
+                continue;
+            }
+            $relSpec = $column->getRelationship();
+            if ($relSpec === null) {
+                continue;
+            }
+            $targetResource = RecordScope::resolveTargetResource($panel, $modelClass, $relSpec->target);
+            if ($targetResource === null || ! $targetResource::canViewAny($user)) {
+                continue;
+            }
+            $targetLive = RecordScope::query($targetResource, $user, RecordScope::SCOPE_LIVE);
+            $targetModel = $targetLive->getModel();
+            Search::apply($targetLive, $targetModel->getTable(), [$relSpec->titleColumn], $trimmed);
+            $targetPk = $targetModel->getKeyName();
+            $sub = $query->getQuery()->newQuery()
+                ->fromSub($targetLive->reorder()->toBase(), '_tl_rel')
+                ->select('_tl_rel.'.$targetPk);
+            $relSubs[] = [$model->qualifyColumn($column->column()), $sub];
+        }
+
+        if ($plainCompiled === null && $relSubs === []) {
+            return;
+        }
+
+        $query->where(static function (Builder $group) use ($plainCompiled, $relSubs): void {
+            $first = true;
+            if ($plainCompiled !== null) {
+                [$conditions, $pattern] = $plainCompiled;
+                foreach ($conditions as $sql) {
+                    if ($first) {
+                        $group->whereRaw($sql, [$pattern]);
+                        $first = false;
+                    } else {
+                        $group->orWhereRaw($sql, [$pattern]);
+                    }
+                }
+            }
+            foreach ($relSubs as [$qualifiedFk, $sub]) {
+                if ($first) {
+                    $group->whereIn($qualifiedFk, $sub);
+                    $first = false;
+                } else {
+                    $group->orWhereIn($qualifiedFk, $sub);
+                }
+            }
+        });
+    }
+
+    /**
+     * @param  Builder<Model>  $query
+     * @param  class-string<Model>  $modelClass
+     */
+    private static function applyRelationSort(
+        Builder $query,
+        Panel $panel,
+        Authenticatable $user,
+        Model $model,
+        string $modelClass,
+        Column $relColumn,
+        string $direction,
+        string $keyColumn,
+    ): void {
+        $relSpec = $relColumn->getRelationship();
+        $targetResource = $relSpec !== null
+            ? RecordScope::resolveTargetResource($panel, $modelClass, $relSpec->target)
+            : null;
+        if ($relSpec === null || $targetResource === null || ! $targetResource::canViewAny($user)) {
+            $query->orderBy($model->qualifyColumn($keyColumn), 'desc');
+
+            return;
+        }
+
+        $targetLive = RecordScope::query($targetResource, $user, RecordScope::SCOPE_LIVE);
+        $targetModel = $targetLive->getModel();
+        $targetPk = $targetModel->getKeyName();
+        $titleCol = $relSpec->titleColumn;
+        $selectCols = [$targetModel->qualifyColumn($targetPk)];
+        if ($titleCol !== $targetPk) {
+            $selectCols[] = $targetModel->qualifyColumn($titleCol);
+        }
+        $targetBase = $targetLive->reorder()->select($selectCols)->toBase();
+        $outerFk = $model->qualifyColumn($relColumn->column());
+
+        $nullFlagSub = $query->getQuery()->newQuery()
+            ->fromSub(clone $targetBase, '_tl_rel')
+            ->selectRaw('case when count(*) = 0 then 1 else 0 end')
+            ->whereColumn('_tl_rel.'.$targetPk, '=', $outerFk)
+            ->whereNotNull('_tl_rel.'.$titleCol);
+
+        $titleSub = $query->getQuery()->newQuery()
+            ->fromSub($targetBase, '_tl_rel')
+            ->select('_tl_rel.'.$titleCol)
+            ->whereColumn('_tl_rel.'.$targetPk, '=', $outerFk)
+            ->limit(1);
+
+        $query->orderBy($nullFlagSub, 'asc')
+            ->orderBy($titleSub, $direction)
+            ->orderBy($model->qualifyColumn($keyColumn), 'asc');
+    }
+
+    /**
+     * @param  class-string<Model>  $modelClass
+     * @return array{0: string, 1: 'asc'|'desc', 2: ?Column}
+     */
+    private static function resolveDefaultSortEntry(
+        Panel $panel,
+        Authenticatable $user,
+        string $modelClass,
+        Table $table,
+        string $keyColumn,
+    ): array {
+        $reorderCol = $table->getReorderColumn();
+        if ($reorderCol !== null) {
+            return [$reorderCol, 'asc', null];
+        }
+
+        $defaultCol = $table->getDefaultSortColumn();
+        if ($defaultCol !== null) {
+            /** @var 'asc'|'desc' $defDir */
+            $defDir = $table->getDefaultSortDirection()->value;
+            foreach ($table->getColumns() as $col) {
+                $relSpec = $col instanceof Column ? $col->getRelationship() : null;
+                if ($col instanceof Column
+                    && $col->isSortable()
+                    && $relSpec !== null
+                    && ($col->column() === $defaultCol || $col->name() === $defaultCol)) {
+                    $targetRes = RecordScope::resolveTargetResource($panel, $modelClass, $relSpec->target);
+                    if ($targetRes !== null && $targetRes::canViewAny($user)) {
+                        return [$keyColumn, $defDir, $col];
+                    }
+
+                    return [$keyColumn, 'desc', null];
+                }
+            }
+
+            return [$defaultCol, $defDir, null];
+        }
+
+        return [$keyColumn, 'desc', null];
     }
 
     /**
@@ -222,12 +409,20 @@ final class ListQueryBuilder
         return $cols;
     }
 
-    private static function resolveSortableColumn(Table $table, string $requested): ?string
+    /**
+     * @return array{0: ?string, 1: ?Column}
+     */
+    private static function resolveSortableEntry(Table $table, string $requested): array
     {
         foreach ($table->getColumns() as $column) {
             if ($column instanceof Column) {
-                if ($column->isSortable() && $column->getRelationship() === null && $column->name() === $requested) {
-                    return $column->column();
+                if (! $column->isSortable()) {
+                    continue;
+                }
+                if ($column->name() === $requested) {
+                    return $column->getRelationship() !== null
+                        ? [null, $column]
+                        : [$column->column(), null];
                 }
 
                 continue;
@@ -238,11 +433,20 @@ final class ListQueryBuilder
             $name = isset($vars['name']) && is_string($vars['name']) ? $vars['name'] : '';
             $sortable = isset($vars['sortable']) && $vars['sortable'] === true;
             if ($sortable && ! str_contains($name, '.') && $name === $requested) {
-                return $name;
+                return [$name, null];
             }
         }
 
-        return null;
+        foreach ($table->getColumns() as $column) {
+            if ($column instanceof Column
+                && $column->isSortable()
+                && $column->getRelationship() !== null
+                && $column->column() === $requested) {
+                return [null, $column];
+            }
+        }
+
+        return [null, null];
     }
 
     /**

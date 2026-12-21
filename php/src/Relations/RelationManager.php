@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Tinoleaf\Relations;
 
 use Closure;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
+use Tinoleaf\Panel;
 use Tinoleaf\Schema\EmptyStateAction;
 use Tinoleaf\Schema\Form as SchemaForm;
 use Tinoleaf\Schema\Icon;
@@ -243,6 +246,9 @@ abstract class RelationManager
         }
     }
 
+    /**
+     * @param  ?class-string<Model>  $ownerModelClass
+     */
     public function toSchema(
         ResourceMeta $resource,
         RelationCan $can,
@@ -251,6 +257,9 @@ abstract class RelationManager
         ?Icon $defaultIcon = null,
         ?string $defaultTitle = null,
         ?object $parentRecord = null,
+        ?Panel $panel = null,
+        ?Authenticatable $user = null,
+        ?string $ownerModelClass = null,
     ): SchemaRelationManager {
         $normalized = $this->normalizeTable($table);
         $overrideEmptyAction = $this->hasEmptyAction() && $parentRecord !== null;
@@ -265,6 +274,9 @@ abstract class RelationManager
             table: $normalized->toSchema(
                 emptyActionOverride: $emptyActionOverride,
                 overrideEmptyAction: $overrideEmptyAction,
+                panel: $panel,
+                user: $user,
+                ownerModelClass: $ownerModelClass,
             ),
             icon: $this->getIcon($defaultIcon),
             form: $form,

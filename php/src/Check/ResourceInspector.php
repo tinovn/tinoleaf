@@ -382,14 +382,28 @@ final class ResourceInspector
 
                 $relSpec = $column->getRelationship();
                 if ($relSpec !== null) {
-                    if ($column->isSortable() || $column->isSearchable()) {
+                    $targetModelClass = self::checkRelationshipTarget($panelId, $where, $ownerModelClass, $relSpec->target, $registeredModels);
+
+                    if (($column->isSortable() || $column->isSearchable()) && ! PanelChecker::isPlainIdentifier($column->column())) {
                         throw PanelConfigurationException::forPanel(
                             $panelId,
-                            "{$where} table: the relationship column `{$column->name()}` cannot be sortable or searchable.",
+                            "{$where} table: the relationship column `{$column->name()}` foreign key `{$column->column()}` must have a plain name (letters, digits, `_`).",
                         );
                     }
 
-                    self::checkRelationshipTarget($panelId, $where, $ownerModelClass, $relSpec->target, $registeredModels);
+                    if (($column->isSortable() || $column->isSearchable()) && ! PanelChecker::isPlainIdentifier($relSpec->titleColumn)) {
+                        throw PanelConfigurationException::forPanel(
+                            $panelId,
+                            "{$where} table: the relationship column `{$column->name()}` target title `{$relSpec->titleColumn}` must have a plain name (letters, digits, `_`).",
+                        );
+                    }
+
+                    if ($column->isSearchable() && ! self::isTextModelColumn($targetModelClass, $relSpec->titleColumn)) {
+                        throw PanelConfigurationException::forPanel(
+                            $panelId,
+                            "{$where} table: the searchable relationship column `{$column->name()}` must target a string column on `{$targetModelClass}`.",
+                        );
+                    }
                 }
 
                 continue;
@@ -1320,6 +1334,7 @@ final class ResourceInspector
     /**
      * @param  class-string<Model>  $ownerModelClass
      * @param  array<class-string<Model>, bool>  $registeredModels
+     * @return class-string<Model>
      */
     private static function checkRelationshipTarget(
         string $panelId,
@@ -1327,7 +1342,7 @@ final class ResourceInspector
         string $ownerModelClass,
         string $target,
         array $registeredModels,
-    ): void {
+    ): string {
         if (class_exists($target)) {
             if (! is_subclass_of($target, Model::class)) {
                 throw PanelConfigurationException::forPanel(
@@ -1372,6 +1387,47 @@ final class ResourceInspector
                 "{$where} uses a relationship to `{$targetModel}`, but the panel has no resource for `{$targetModel}`. Add one with ->resource(..): its query() and policies decide which records the relationship may show.",
             );
         }
+
+        return $targetModel;
+    }
+
+    /**
+     * @param  class-string<Model>  $modelClass
+     */
+    private static function isTextModelColumn(string $modelClass, string $column): bool
+    {
+        /** @var Model $instance */
+        $instance = new $modelClass;
+
+        if ($column === $instance->getKeyName() && $instance->getKeyType() !== 'string') {
+            return false;
+        }
+
+        if (in_array($column, [$instance->getCreatedAtColumn(), $instance->getUpdatedAtColumn(), 'deleted_at'], true)) {
+            return false;
+        }
+
+        $nonTextCasts = [
+            'int',
+            'integer',
+            'real',
+            'float',
+            'double',
+            'decimal',
+            'bool',
+            'boolean',
+            'date',
+            'datetime',
+            'immutable_date',
+            'immutable_datetime',
+            'timestamp',
+            'array',
+            'json',
+            'object',
+            'collection',
+        ];
+
+        return ! $instance->hasCast($column, $nonTextCasts);
     }
 
     /**

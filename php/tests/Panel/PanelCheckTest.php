@@ -80,12 +80,12 @@ final class PanelCheckTest extends TestCase
     {
         CheckConfigurableProductResource::$tableHook = static fn (Table $t): Table => $t
             ->column(TextColumn::make('name')->searchable()->sortable())
-            ->column(TextColumn::make('category_id')->relationship(CheckCategoryModel::class, 'name'))
+            ->column(TextColumn::make('category_id')->belongsTo(CheckCategoryModel::class, 'name')->sortable()->searchable())
             ->column(ImageColumn::make('cover_path')->circular())
             ->filter(SelectFilter::make('category_id')->relationship('category', 'name'))
             ->viewAction()
             ->editAction()
-            ->defaultSort('name', SortDirection::Desc)
+            ->defaultSort('category_id', SortDirection::Asc)
             ->perPage(50)
             ->emptyState('Chưa có sản phẩm', 'Thêm sản phẩm đầu tiên.')
             ->emptyAction('Xem danh mục', '/admin/categories')
@@ -291,17 +291,17 @@ final class PanelCheckTest extends TestCase
                 static fn () => $checkProduct(static fn (Table $t): Table => $t->column(TextColumn::make('odd-name')->searchable())),
                 'searchable column `odd-name` must have a plain name',
             ],
-            'sortable relationship column' => [
+            'non-string searchable relationship column' => [
                 static fn () => $checkProduct(
-                    static fn (Table $t): Table => $t->column(TextColumn::make('category_id')->relationship(CheckCategoryModel::class)->sortable()),
+                    static fn (Table $t): Table => $t->column(TextColumn::make('category_id')->belongsTo(CheckCategoryModel::class, 'id')->searchable()),
                 ),
-                'relationship column `category.name` cannot be sortable or searchable',
+                'searchable relationship column `category.id` must target a string column',
             ],
-            'searchable relationship column' => [
+            'non-identifier relationship title column' => [
                 static fn () => $checkProduct(
-                    static fn (Table $t): Table => $t->column(TextColumn::make('category_id')->relationship(CheckCategoryModel::class)->searchable()),
+                    static fn (Table $t): Table => $t->column(TextColumn::make('category_id')->belongsTo(CheckCategoryModel::class, 'odd-name')->sortable()),
                 ),
-                'relationship column `category.name` cannot be sortable or searchable',
+                'target title `odd-name` must have a plain name',
             ],
             'relationship column without resource in panel' => [
                 static fn () => $checkProduct(

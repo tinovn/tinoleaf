@@ -80,9 +80,18 @@ final class TextColumn extends Column
     /** Displays the title column of a related record instead of the foreign key. */
     public function relationship(string $modelOrRelation, string $titleColumn = 'name'): self
     {
-        $this->relationship = new BelongsToSpec($modelOrRelation, $titleColumn);
+        $this->relationship = BelongsToSpec::make($modelOrRelation, $titleColumn);
 
         return $this;
+    }
+
+    /**
+     * Displays the title column of a related belongs_to record instead of the foreign key, and enables
+     * scoped sorting and accent-insensitive searching when combined with ->sortable() / ->searchable().
+     */
+    public function belongsTo(string $modelOrRelation, string $titleColumn = 'name'): self
+    {
+        return $this->relationship($modelOrRelation, $titleColumn);
     }
 
     /** Links each cell to a safe relative URL built from the row record (emitted in Row._urls). */
@@ -169,18 +178,21 @@ final class TextColumn extends Column
         return $url;
     }
 
-    public function toSchema(): SchemaTextColumn
+    public function toSchema(bool $allowRelationSortAndSearch = true): SchemaTextColumn
     {
         $link = null;
         if ($this->urlResolver !== null) {
             $link = $this->download ? TextLink::Download : TextLink::Page;
         }
 
+        $sortable = $this->sortable && ($this->relationship === null || $allowRelationSortAndSearch);
+        $searchable = $this->searchable && ($this->relationship === null || $allowRelationSortAndSearch);
+
         return new SchemaTextColumn(
             name: $this->name(),
             label: $this->resolvedLabel(),
-            sortable: $this->sortable,
-            searchable: $this->searchable,
+            sortable: $sortable,
+            searchable: $searchable,
             hide_below: $this->hideBelow,
             description: $this->description,
             mono: $this->mono,
