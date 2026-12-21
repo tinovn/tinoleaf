@@ -23,6 +23,9 @@ use Tinoleaf\Forms\Condition;
 use Tinoleaf\Forms\Form;
 use Tinoleaf\Infolists\Entries\ImageEntry;
 use Tinoleaf\Infolists\Infolist;
+use Tinoleaf\Pages\CustomPage;
+use Tinoleaf\Pages\PageForm;
+use Tinoleaf\Pages\PageTable;
 use Tinoleaf\Panel;
 use Tinoleaf\Relations\BelongsToManyRelation;
 use Tinoleaf\Relations\HasManyRelation;
@@ -53,6 +56,7 @@ use Tinoleaf\Schema\TextField;
 use Tinoleaf\Schema\ToggleField;
 use Tinoleaf\Tables\Columns\Column;
 use Tinoleaf\Tables\Columns\ImageColumn;
+use Tinoleaf\Tables\Columns\TextColumn;
 use Tinoleaf\Tables\Filters\SelectFilter;
 use Tinoleaf\Tables\Table;
 
@@ -1569,5 +1573,517 @@ final class ResourceInspector
         }
 
         return $out;
+    }
+
+    /**
+     * Validates a standalone `CustomPage` declaration at boot: mandatory `canAccess`, header actions,
+     * widget groups, read-only `PageTable`s, `PageForm`s (mandatory `canSave` when `save` is set),
+     * and credential-leakage guards.
+     *
+     * @param  array<class-string<\Tinoleaf\Resource>, array{
+     *     slug: string,
+     *     modelClass: class-string<Model>,
+     *     table: string,
+     *     keyName: string,
+     *     softDeletes: bool,
+     *     hiddenColumns: list<string>
+     * }>  $metaByClass
+     * @param  array<class-string<Model>, bool>  $registeredModels
+     */
+    public static function inspectCustomPage(
+        Panel $panel,
+        CustomPage $page,
+        array $metaByClass,
+        array $registeredModels,
+    ): void {
+        $panelId = $panel->getId();
+        $slug = $page->getSlug();
+        $wherePage = "custom page `{$slug}`";
+
+        if (trim($page->getTitle()) === '' || mb_strlen($page->getTitle(), 'UTF-8') > 120) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "{$wherePage}: title must be 1 to 120 characters.",
+            );
+        }
+
+        if ($page->hasDescription()) {
+            $desc = (string) $page->getDescription();
+            if (trim($desc) === '' || mb_strlen($desc, 'UTF-8') > 240) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$wherePage}: description(..) must be 1 to 240 characters.",
+                );
+            }
+        }
+
+        if (! $page->hasCanAccess()) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "{$wherePage}: missing canAccess(..). Every custom page must declare its authorization policy explicitly.",
+            );
+        }
+        PanelChecker::checkCallback($panelId, "{$wherePage} canAccess", $page->getCanAccess());
+
+        if ($page->getNavigationBadgeCallback() !== null) {
+            PanelChecker::checkCallback($panelId, "{$wherePage} navigationBadge", $page->getNavigationBadgeCallback());
+        }
+
+        $seenActionNames = [];
+        foreach ($page->getHeaderActions() as $headerAction) {
+            $actionName = $headerAction->getName();
+            $whereAction = "{$wherePage} header action `{$actionName}`";
+            try {
+                $headerAction->validate($wherePage);
+            } catch (InvalidArgumentException|LogicException $e) {
+                throw PanelConfigurationException::forPanel($panelId, $e->getMessage());
+            }
+
+            if (isset($seenActionNames[$actionName])) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$wherePage}: two header actions use the name `{$actionName}`.",
+                );
+            }
+            $seenActionNames[$actionName] = true;
+
+            PanelChecker::checkCallback($panelId, "{$whereAction} canRun", $headerAction->getCanRun());
+
+            /** @var list<Field> $dialogFields */
+            $dialogFields = [];
+            foreach ($headerAction->getFields() as $dialogField) {
+                if ($dialogField instanceof FileUpload || $dialogField instanceof FileUploadField) {
+                    $fName = $dialogField instanceof FileUpload ? $dialogField->getName() : $dialogField->name;
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "{$whereAction}: dialog field `{$fName}` is a `FileUpload`, which an action dialog does not take.",
+                    );
+                }
+
+                if ($dialogField instanceof Field) {
+                    try {
+                        $dialogField->validate();
+                    } catch (InvalidArgumentException|LogicException $e) {
+                        throw PanelConfigurationException::forPanel($panelId, "{$whereAction}: {$e->getMessage()}");
+                    }
+
+                    if ($dialogField->getBelongsToMany() !== null) {
+                        throw PanelConfigurationException::forPanel(
+                            $panelId,
+                            "{$whereAction}: dialog field `{$dialogField->getName()}` uses belongsToMany(..), which only works in a resource form.",
+                        );
+                    }
+
+                    if (self::sensitiveReason($dialogField->getName(), false, false, false) === 'credential or secret') {
+                        throw PanelConfigurationException::forPanel(
+                            $panelId,
+                            "{$whereAction}: dialog field `{$dialogField->getName()}` is blocked because it is sensitive (credential or secret).",
+                        );
+                    }
+
+                    $rel = $dialogField->getRelationship();
+                    if ($rel !== null) {
+                        self::checkStandaloneRelationshipTarget($panelId, $whereAction, $rel['target'], $registeredModels);
+                    }
+
+                    $dialogFields[] = $dialogField;
+                }
+            }
+
+            if ($dialogFields !== []) {
+                self::checkScopeConditions($panelId, $whereAction, $dialogFields, []);
+                self::checkScopeOptionsUsing($panelId, $whereAction, $dialogFields, true);
+            }
+        }
+
+        $seenBlockIds = [];
+        foreach ($page->getBlocks() as $block) {
+            $blockId = $block['id'];
+            if (! PanelChecker::isValidSlug($blockId)) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$wherePage}: block id `{$blockId}` must use lowercase letters, digits and `-` (1 to 64 characters).",
+                );
+            }
+            if (isset($seenBlockIds[$blockId])) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$wherePage}: two blocks use the id `{$blockId}`; give each block on `{$slug}` a unique id.",
+                );
+            }
+            $seenBlockIds[$blockId] = true;
+
+            if ($block['type'] === 'widgets') {
+                $wTitle = $block['title'] ?? null;
+                if (($block['titleSet'] ?? false) && $wTitle !== null && (trim($wTitle) === '' || mb_strlen($wTitle, 'UTF-8') > 120)) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "{$wherePage} widgets block `{$blockId}`: title must be 1 to 120 characters.",
+                    );
+                }
+                if (($block['widgets'] ?? []) === []) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "{$wherePage} widgets block `{$blockId}`: must include at least one widget.",
+                    );
+                }
+
+                continue;
+            }
+
+            if ($block['type'] === 'table' && isset($block['table'])) {
+                self::inspectPageTable($panelId, $wherePage, $block['table'], $metaByClass, $registeredModels);
+
+                continue;
+            }
+
+            if ($block['type'] === 'form' && isset($block['form'])) {
+                self::inspectPageForm($panelId, $wherePage, $block['form'], $registeredModels);
+            }
+        }
+    }
+
+    /**
+     * @param  array<class-string<\Tinoleaf\Resource>, array{
+     *     slug: string,
+     *     modelClass: class-string<Model>,
+     *     table: string,
+     *     keyName: string,
+     *     softDeletes: bool,
+     *     hiddenColumns: list<string>
+     * }>  $metaByClass
+     * @param  array<class-string<Model>, bool>  $registeredModels
+     */
+    private static function inspectPageTable(
+        string $panelId,
+        string $wherePage,
+        PageTable $pageTable,
+        array $metaByClass,
+        array $registeredModels,
+    ): void {
+        $blockId = $pageTable->getId();
+        $where = "{$wherePage} table `{$blockId}`";
+
+        if (trim($pageTable->getTitle()) === '' || mb_strlen($pageTable->getTitle(), 'UTF-8') > 120) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "{$where}: title must be 1 to 120 characters.",
+            );
+        }
+
+        if ($pageTable->hasDescription()) {
+            $desc = (string) $pageTable->getDescription();
+            if (trim($desc) === '' || mb_strlen($desc, 'UTF-8') > 240) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$where}: description(..) must be 1 to 240 characters.",
+                );
+            }
+        }
+
+        $resourceClass = $pageTable->getResourceClass();
+        if (! class_exists($resourceClass) || ! is_subclass_of($resourceClass, Resource::class) || ! isset($metaByClass[$resourceClass])) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "{$where}: targets resource `{$resourceClass}`, which is not registered in this panel. Add ->resource({$resourceClass}::class) on the panel first.",
+            );
+        }
+
+        $meta = $metaByClass[$resourceClass];
+        $ownerModelClass = $meta['modelClass'];
+
+        try {
+            $table = $pageTable->buildTable();
+            $table->validate($where, false);
+        } catch (InvalidArgumentException|LogicException $e) {
+            throw PanelConfigurationException::forPanel($panelId, $e->getMessage());
+        }
+
+        if ($table->getColumns() === []) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "{$where}: table has no column. Add at least one column via ->table(..).",
+            );
+        }
+
+        // PageTable is strictly read-only in 0.3.0.
+        if ($table->getBulkActions() !== []) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "{$where}: PageTable is read-only and does not allow bulk actions.",
+            );
+        }
+        if ($table->getHeaderActions() !== []) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "{$where}: PageTable does not allow table header actions; use CustomPage::headerAction(..) instead.",
+            );
+        }
+        if ($table->isReorderable() || $table->getBeforeReorder() !== null) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "{$where}: PageTable is read-only and does not allow reorderable().",
+            );
+        }
+        if ($table->getCsvExport() !== null || $table->getCsvImport() !== null) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "{$where}: PageTable does not support CSV export or import; configure CSV on the resource's own list page.",
+            );
+        }
+
+        $hasInfolist = self::hasDeclaredInfolist($resourceClass) && ! $resourceClass::infolist(Infolist::make())->isEmpty();
+        $hasForm = self::hasDeclaredForm($resourceClass);
+
+        foreach ($table->getRowActions() as $rowAction) {
+            if (! ($rowAction instanceof BuiltinRowAction)) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$where}: PageTable is read-only and allows only viewAction() and editAction(), not custom row actions.",
+                );
+            }
+            if ($rowAction->type === RowActionType::View) {
+                if (! $hasInfolist) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "{$where}: uses viewAction(), but target resource `{$meta['slug']}` has no Infolist.",
+                    );
+                }
+
+                continue;
+            }
+            if ($rowAction->type === RowActionType::Edit) {
+                if (! $hasForm) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "{$where}: uses editAction(), but target resource `{$meta['slug']}` has no form.",
+                    );
+                }
+
+                continue;
+            }
+
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "{$where}: PageTable is read-only and allows only viewAction() and editAction(), not `{$rowAction->type->value}`.",
+            );
+        }
+
+        self::checkColumns($panelId, $where, $table->getColumns(), $ownerModelClass, $registeredModels);
+        self::checkFilters($panelId, $where, $table->getFilters(), $ownerModelClass, $registeredModels);
+
+        $isUserModel = is_subclass_of($ownerModelClass, Authenticatable::class);
+        $resourceForm = $hasForm ? $resourceClass::form(Form::make()) : null;
+        $uploads = [];
+        if ($resourceForm !== null) {
+            foreach ($resourceForm->allFields() as $f) {
+                if ($f instanceof FileUpload) {
+                    $uploads[$f->getName()] = true;
+                }
+            }
+        }
+
+        foreach ($table->getColumns() as $column) {
+            $colName = $column instanceof Column
+                ? $column->column()
+                : (($column instanceof SchemaColumn && property_exists($column, 'name') && is_string($column->name)) ? $column->name : '');
+            if ($colName !== '') {
+                $isHidden = in_array($colName, $meta['hiddenColumns'], true);
+                $why = self::sensitiveReason($colName, $isHidden, false, $isUserModel);
+                if ($isHidden || $why === 'credential or secret') {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "{$where}: column `{$colName}` is blocked because it exposes a sensitive credential or hidden model attribute.",
+                    );
+                }
+            }
+
+            if ($column instanceof TextColumn && $column->getDescriptionColumn() !== null) {
+                $descCol = $column->getDescriptionColumn();
+                $isDescHidden = in_array($descCol, $meta['hiddenColumns'], true);
+                $descWhy = self::sensitiveReason($descCol, $isDescHidden, false, $isUserModel);
+                if ($isDescHidden || $descWhy === 'credential or secret') {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "{$where}: column `{$colName}` description `{$descCol}` is blocked because it exposes a sensitive credential or hidden model attribute.",
+                    );
+                }
+            }
+
+            if ($column instanceof ImageColumn || $column instanceof SchemaImageColumn) {
+                $imgName = $column instanceof ImageColumn ? $column->name() : $column->name;
+                if (! isset($uploads[$imgName])) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "{$where}: image column `{$imgName}` requires a `FileUpload` field `{$imgName}` on resource `{$meta['slug']}`.",
+                    );
+                }
+            }
+        }
+    }
+
+    /**
+     * @param  array<class-string<Model>, bool>  $registeredModels
+     */
+    private static function inspectPageForm(
+        string $panelId,
+        string $wherePage,
+        PageForm $pageForm,
+        array $registeredModels,
+    ): void {
+        $blockId = $pageForm->getId();
+        $where = "{$wherePage} form `{$blockId}`";
+
+        if (trim($pageForm->getTitle()) === '' || mb_strlen($pageForm->getTitle(), 'UTF-8') > 120) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "{$where}: title must be 1 to 120 characters.",
+            );
+        }
+
+        if ($pageForm->hasDescription()) {
+            $desc = (string) $pageForm->getDescription();
+            if (trim($desc) === '' || mb_strlen($desc, 'UTF-8') > 240) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$where}: description(..) must be 1 to 240 characters.",
+                );
+            }
+        }
+
+        if ($pageForm->hasSubmitLabel()) {
+            $submit = (string) $pageForm->getSubmitLabel();
+            if (trim($submit) === '' || mb_strlen($submit, 'UTF-8') > 60) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$where}: submitLabel(..) must be 1 to 60 characters.",
+                );
+            }
+        }
+
+        if ($pageForm->hasSave() && ! $pageForm->hasCanSave()) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "{$where}: save(..) configured without canSave(..). Every writable PageForm must declare its authorization policy explicitly.",
+            );
+        }
+
+        if ($pageForm->hasCanSave()) {
+            PanelChecker::checkCallback($panelId, "{$where} canSave", $pageForm->getCanSave());
+        }
+
+        try {
+            $form = $pageForm->buildForm();
+        } catch (InvalidArgumentException|LogicException $e) {
+            throw PanelConfigurationException::forPanel($panelId, "{$where}: {$e->getMessage()}");
+        }
+
+        if ($form->isEmpty()) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "{$where}: has no field. Add at least one field via ->form(..).",
+            );
+        }
+
+        try {
+            $form->toSchema();
+        } catch (InvalidArgumentException|LogicException $e) {
+            throw PanelConfigurationException::forPanel($panelId, "{$where}: {$e->getMessage()}");
+        }
+
+        $fields = $form->allFields();
+        self::checkStandaloneFormFields($panelId, $where, $fields, $registeredModels);
+        self::checkScopeConditions($panelId, $where, $fields, []);
+        self::checkScopeOptionsUsing($panelId, $where, $fields, true);
+    }
+
+    /**
+     * @param  list<Field>  $fields
+     * @param  array<class-string<Model>, bool>  $registeredModels
+     */
+    private static function checkStandaloneFormFields(
+        string $panelId,
+        string $where,
+        array $fields,
+        array $registeredModels,
+    ): void {
+        $seen = [];
+        foreach ($fields as $field) {
+            $name = $field->getName();
+            if (! self::isValidFieldName($name)) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$where}: field `{$name}` is not a valid field name.",
+                );
+            }
+            if (isset($seen[$name])) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$where}: duplicate field `{$name}`.",
+                );
+            }
+            $seen[$name] = true;
+
+            try {
+                $field->validate();
+            } catch (InvalidArgumentException|LogicException $e) {
+                throw PanelConfigurationException::forPanel($panelId, "{$where}: {$e->getMessage()}");
+            }
+
+            if ($field instanceof FileUpload) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$where}: field `{$name}` is a `FileUpload`, which is only supported on resource forms.",
+                );
+            }
+
+            if ($field->getBelongsToMany() !== null) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$where}: field `{$name}` uses belongsToMany(..), which requires a resource join table.",
+                );
+            }
+
+            if (self::sensitiveReason($name, false, false, false) === 'credential or secret') {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$where}: field `{$name}` is blocked because it is sensitive (credential or secret).",
+                );
+            }
+
+            $rel = $field->getRelationship();
+            if ($rel !== null) {
+                self::checkStandaloneRelationshipTarget($panelId, $where, $rel['target'], $registeredModels);
+            }
+
+            if ($field instanceof Repeater) {
+                self::checkStandaloneFormFields($panelId, "{$where} repeater `{$name}`", $field->getFields(), $registeredModels);
+                self::checkRepeaterScopes($panelId, "{$where} repeater `{$name}`", $field, true);
+            }
+        }
+    }
+
+    /**
+     * @param  array<class-string<Model>, bool>  $registeredModels
+     */
+    private static function checkStandaloneRelationshipTarget(
+        string $panelId,
+        string $where,
+        string $target,
+        array $registeredModels,
+    ): void {
+        if (! class_exists($target) || ! is_subclass_of($target, Model::class)) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "{$where} uses relationship target `{$target}`, which must be an Eloquent `Model` class-string on a standalone form or action.",
+            );
+        }
+
+        if (! isset($registeredModels[$target])) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "{$where} uses a relationship to `{$target}`, but the panel has no resource for `{$target}`. Add one with ->resource(..): its query() and policies decide which records the relationship may show.",
+            );
+        }
     }
 }

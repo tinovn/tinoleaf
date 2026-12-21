@@ -40,6 +40,7 @@ Mỗi lớp con của `Tinoleaf\PanelProvider` định nghĩa một khu quản t
 | `->cluster($slug, $label, $icon)` | — | Tạo mục nhóm menu riêng trên thanh bên kèm menu con bên trong |
 | `->clusterSection('...')` | Không tiêu đề | Mở phần có tiêu đề trong menu con của cluster đang mở |
 | `->resource(ProductResource::class)` / `->resources([...])` | — | Đăng ký một hoặc nhiều lớp con `Tinoleaf\Resource` theo thứ tự menu |
+| `->customPage(CustomPage::make(..))` | — | Đăng ký một trang tuỳ biến `CustomPage` (`kind = "custom"`) ở gốc panel, trong `navigationGroup` hoặc trong `cluster` |
 | `->widget($w)` / `->widgets([...])` | — | Thêm `StatsWidget`, `ChartWidget` hoặc `TableWidget` lên trang tổng quan |
 | `->globalSearchPlaceholder('...')` | Mặc định theo ngôn ngữ | Chữ gợi ý trong ô tìm kiếm toàn panel (`⌘K`) trên `Topbar` |
 
@@ -87,6 +88,7 @@ Khi khu quản trị có nhiều resource cấu hình phụ (như danh mục, nh
 Khi panel đặt `->locale(Locale::Vi)` (mặc định), Tinoleaf dùng ngôn ngữ tiếng Việt cho câu lỗi kiểm dữ liệu mặc định của Laravel `Validator` trên các endpoint `_records` và `_action` (`422`), đồng thời gắn tên thuộc tính theo nhãn trường khai báo trong `form()` hoặc hộp thoại action. Khi đặt `->locale(Locale::En)`, thông báo mặc định tiếng Anh được giữ nguyên.
 
 :::cards
+- panels/custom-pages | Trang tuỳ biến | Ghép dải widget, bảng gắn Resource và biểu mẫu độc lập trên một trang `CustomPage`.
 - panels/multiple-panels | Nhiều panel trong một ứng dụng | Đăng ký nhiều `PanelProvider`, phân quyền theo vai trò, bộ chuyển panel và cờ `--panel`.
 - navigation/global-search | Tìm kiếm toàn panel (⌘K) | Khai báo `globallySearchableColumns()` trên Resource và chữ gợi ý trên `Topbar`.
 - panels/boot-checks | Kiểm tra lúc khởi động | Xem toàn bộ quy tắc `Panel::check()` và `php artisan tinoleaf:check`.

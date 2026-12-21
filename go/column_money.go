@@ -55,6 +55,13 @@ func (c *MoneyColumn) Currency(currency string) *MoneyColumn {
 	return c
 }
 
+// VND configures the column for Vietnamese dong ("VND" with 0 minor-unit decimals).
+func (c *MoneyColumn) VND() *MoneyColumn {
+	c.currency = "VND"
+	c.decimals = nil
+	return c
+}
+
 // Decimals sets the minor-unit digits of the currency, such as 2 when values count cents. Default: unset (0,
 // as for VND).
 func (c *MoneyColumn) Decimals(decimals uint8) *MoneyColumn {

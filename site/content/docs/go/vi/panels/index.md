@@ -33,6 +33,7 @@ Một `*tinoleaf.Panel[U]` định nghĩa một khu quản trị hoàn chỉnh g
 | `.Cluster(slug, label, icon)` | — | Đóng nhóm tiêu đề hoặc nhóm menu đang mở và tạo một nhóm menu đứng riêng trong một `NavGroup` không tiêu đề; các `.Resource(..)` phía sau thuộc nhóm này |
 | `.ClusterSection("...")` | Không tiêu đề | Mở một phần có tiêu đề trong menu con của nhóm menu đang mở |
 | `.Resource(r)` | — | Đăng ký một `*Resource[M, U]` theo thứ tự xuất hiện trên menu |
+| `.CustomPage(p)` | — | Đăng ký một `*CustomPage[U]` (`kind = "custom"`) ở gốc panel, trong `NavigationGroup` hoặc trong `Cluster` |
 | `.Widget(w)` | — | Thêm `*StatsWidget[U]`, `*ChartWidget[U]` hoặc `*TableWidget[M, U]` lên trang tổng quan |
 | `.GlobalSearchPlaceholder("...")` | Mặc định theo ngôn ngữ | Chữ gợi ý hiển thị trong ô tìm kiếm toàn panel (`⌘K`) trên `Topbar` |
 
@@ -104,6 +105,7 @@ Khi panel đặt `.Locale(tinoleaf.Vi)` (mặc định), Tinoleaf tự dịch c�
 - Các đường đăng nhập và đăng xuất (`_login`, `_logout`) dùng bộ thông báo riêng, không đi qua lớp dịch này.
 
 :::cards
+- panels/custom-pages | Trang tuỳ biến | Ghép dải widget, bảng gắn Resource và biểu mẫu độc lập trên một trang `NewCustomPage[U]`.
 - panels/multiple-panels | Nhiều panel trong một ứng dụng | Đăng ký nhiều panel, phân quyền `Access` theo vai trò, bộ chuyển panel và cờ `--panel`.
 - navigation/global-search | Tìm kiếm toàn panel (⌘K) | Khai báo cột tìm toàn cục trên Resource và tuỳ chỉnh chữ gợi ý trên `Topbar`.
 - panels/boot-checks | Kiểm tra lúc khởi động | Xem toàn bộ quy tắc mà `tinoleaf.New` rà soát khi khởi tạo `laravel.New`.

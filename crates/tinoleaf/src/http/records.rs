@@ -442,7 +442,7 @@ fn prepare_field_map(
 /// Builds `OptionsContext.form` for save-time re-validation on `PATCH`: starts from the stored record's
 /// declared form fields (so sibling fields omitted from a partial `PATCH` remain visible to `options_using`
 /// callbacks) and overlays the normalized submitted body.
-fn merged_context_form(
+pub(crate) fn merged_context_form(
     fields: &[FieldSpec],
     body: &Map<String, Value>,
     held: &Map<String, Value>,

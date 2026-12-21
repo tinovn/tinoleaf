@@ -27,12 +27,30 @@ fn strip_order_badge(mut nav: Value) -> Value {
         for group in groups {
             if let Some(items) = group.get_mut("items").and_then(Value::as_array_mut) {
                 for item in items {
-                    if item.get("page").and_then(Value::as_str) == Some("orders")
+                    if matches!(item.get("page").and_then(Value::as_str), Some("orders" | "shift-ops"))
                         && let Some(obj) = item.as_object_mut()
                     {
                         obj.remove("badge");
                     }
                 }
+            }
+        }
+    }
+    nav
+}
+
+fn expected_shop_nav(fixture_nav: &Value) -> Value {
+    let mut nav = strip_order_badge(fixture_nav.clone());
+    if let Some(groups) = nav.as_array_mut() {
+        for group in groups {
+            if group.get("label").and_then(Value::as_str) == Some("Bán hàng")
+                && let Some(items) = group.get_mut("items").and_then(Value::as_array_mut)
+            {
+                items.push(json!({
+                    "label": "Vận hành ca",
+                    "page": "shift-ops",
+                    "icon": "activity",
+                }));
             }
         }
     }
@@ -68,7 +86,7 @@ async fn shop_admin_cluster_matches_v112_fixtures_and_respects_roles(app: Applic
     let cat_body = cat_list.json();
     assert_eq!(
         strip_order_badge(cat_body["navigation"].clone()),
-        strip_order_badge(categories_fixture["navigation"].clone())
+        expected_shop_nav(&categories_fixture["navigation"])
     );
     assert_eq!(cat_body["page"], categories_fixture["page"]);
     assert_eq!(cat_body["table"], categories_fixture["table"]);
@@ -81,7 +99,7 @@ async fn shop_admin_cluster_matches_v112_fixtures_and_respects_roles(app: Applic
     let root_body = cluster_root.json();
     assert_eq!(
         strip_order_badge(root_body["navigation"].clone()),
-        strip_order_badge(root_fixture["navigation"].clone())
+        expected_shop_nav(&root_fixture["navigation"])
     );
     assert_eq!(root_body["page"], root_fixture["page"]);
     assert_eq!(root_body["cluster"], root_fixture["cluster"]);

@@ -4,7 +4,16 @@ import type { Lang } from "../i18n";
 import type { DocEdition, DocGalleryScope, DocShowcaseKind } from "../lib/docs-types";
 import rawCatalog from "./component-catalog.json";
 
-export type ComponentGroupKey = "fields" | "layout" | "columns" | "filters" | "entries" | "actions" | "widgets" | "relations";
+export type ComponentGroupKey =
+  | "fields"
+  | "layout"
+  | "columns"
+  | "filters"
+  | "entries"
+  | "actions"
+  | "widgets"
+  | "relations"
+  | "pages";
 
 export interface ComponentCatalogItem {
   id: DocShowcaseKind;

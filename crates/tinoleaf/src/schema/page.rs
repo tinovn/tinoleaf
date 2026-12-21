@@ -193,6 +193,7 @@ pub enum PageKind {
     View,
     Profile,
     Cluster,
+    Custom,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -219,6 +220,49 @@ pub struct PanelLink {
     pub current: bool,
 }
 
+/// One widget group block inside a custom page (`$defs/CustomPageWidgetGroup`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CustomPageWidgetGroup {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    pub widgets: Vec<Widget>,
+}
+
+/// One resource-backed table block inside a custom page (`$defs/CustomPageTableBlock`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CustomPageTableBlock {
+    pub id: String,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    pub resource: String,
+    pub table: Table,
+}
+
+/// One standalone typed form block inside a custom page (`$defs/CustomPageFormBlock`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CustomPageFormBlock {
+    pub id: String,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    pub form: Form,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub submit_label: Option<String>,
+    pub can_save: bool,
+}
+
+/// One block inside `Page.blocks` on a `kind = "custom"` page (`$defs/CustomPageBlock`).
+#[allow(clippy::large_enum_variant)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum CustomPageBlock {
+    Widgets(CustomPageWidgetGroup),
+    Table(CustomPageTableBlock),
+    Form(CustomPageFormBlock),
+}
+
 /// Response of `GET {path}/_schema?page=<page id>`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Page {
@@ -233,7 +277,7 @@ pub struct Page {
     pub form: Option<Form>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub infolist: Option<Infolist>,
-    /// Custom actions on a view or edit page header that the user may run.
+    /// Custom actions on a view, edit, or custom page header that the user may run.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub actions: Vec<CustomAction>,
     /// Only the widgets the user may see.
@@ -257,6 +301,12 @@ pub struct Page {
     /// Secondary navigation of a menu cluster, on cluster resource pages and the cluster root page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cluster: Option<ClusterNav>,
+    /// Subtitle shown below the page heading on custom pages.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Ordered blocks of a custom page (`kind = "custom"`), filtered by the user's permissions.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub blocks: Vec<CustomPageBlock>,
     /// Page-level period picker specification, on the dashboard page when configured on the panel.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub period: Option<DashboardPeriodSpec>,

@@ -108,6 +108,18 @@ impl<M: Model> Table<M> {
         self
     }
 
+    /// Convenience for `.action(ViewAction)`.
+    #[must_use]
+    pub fn view_action(self) -> Self {
+        self.action(crate::action::ViewAction)
+    }
+
+    /// Convenience for `.action(EditAction)`.
+    #[must_use]
+    pub fn edit_action(self) -> Self {
+        self.action(crate::action::EditAction)
+    }
+
     /// A button for the selected rows: [`BulkDeleteAction`](crate::BulkDeleteAction),
     /// [`BulkRestoreAction`](crate::BulkRestoreAction), [`BulkForceDeleteAction`](crate::BulkForceDeleteAction),
     /// or a custom [`BulkCustomAction`](crate::BulkCustomAction).

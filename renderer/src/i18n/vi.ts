@@ -377,6 +377,10 @@ export const vi = {
   dashboardPeriodCustom: "Tuỳ chọn…",
   dashboardPeriodCompare: "So với kỳ trước",
   dashboardPeriodPrevious: (value: string) => `Kỳ trước: ${value}`,
+  // Trang tuỳ biến (1.14)
+  customPageSave: "Lưu thay đổi",
+  customPageReadOnly: "Bạn chỉ có quyền xem mục này.",
+  customPageEmptyBlocks: "Trang này chưa có nội dung hiển thị.",
 };
 
 export type Text = typeof vi;
