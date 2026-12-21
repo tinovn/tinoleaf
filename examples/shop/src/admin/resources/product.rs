@@ -65,12 +65,7 @@ impl Resource for ProductResource {
                     .hide_below(Breakpoint::Md),
             )
             // docs:start product-inline-edit
-            .column(
-                MoneyColumn::make(Product::price)
-                    .label("Giá bán")
-                    .sortable()
-                    .editable(),
-            )
+            .column(MoneyColumn::make(Product::price).label("Giá bán").sortable().editable())
             .column(
                 NumberColumn::make(Product::stock)
                     .label("Tồn kho")

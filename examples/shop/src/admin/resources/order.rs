@@ -238,12 +238,7 @@ impl Resource for OrderResource {
                     .suffix("món")
                     .hide_below(Breakpoint::Md),
             )
-            .column(
-                MoneyColumn::make(Order::total)
-                    .label("Tổng")
-                    .sortable()
-                    .editable(),
-            )
+            .column(MoneyColumn::make(Order::total).label("Tổng").sortable().editable())
             .column(status_badge().editable())
             .column(DateColumn::make(Order::placed_at).label("Lúc đặt").sortable())
             .column(TextColumn::make(Order::note).label("Ghi chú").limit(40))
