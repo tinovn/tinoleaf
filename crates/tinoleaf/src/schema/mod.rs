@@ -31,8 +31,9 @@ pub use notification::{
     NotificationsConfig, NotificationsListResponse, NotificationsUnreadCount, PanelNotificationItem,
 };
 pub use page::{
-    Boot, Brand, Can, ClusterNav, ClusterSection, ContextPickerRef, DemoLogin, LoginHero, NavGroup, NavItem, Page,
-    PageKind, PageMeta, PanelInfo, PanelLink, ResourceMeta,
+    Boot, Brand, Can, ClusterNav, ClusterSection, ContextPickerRef, CustomPageBlock, CustomPageFormBlock,
+    CustomPageTableBlock, CustomPageWidgetGroup, DemoLogin, LoginHero, NavGroup, NavItem, Page, PageKind, PageMeta,
+    PanelInfo, PanelLink, ResourceMeta,
 };
 pub use profile::{
     CurrentPasswordRequest, LoginChallengeResponse, PanelArea, PasswordChangeRequest, ProfileCapabilities,

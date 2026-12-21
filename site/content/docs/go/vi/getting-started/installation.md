@@ -28,7 +28,7 @@ Thử trực tiếp hai bản mẫu Shop trước khi cài: máy chủ Go và Ru
 Kho mã nguồn `https://github.com/tinovn/tinoleaf` đã mở công khai theo giấy phép MIT. Cài đặt module ở thẻ `go/v0.2.13`:
 
 ```sh
-go get github.com/tinovn/tinoleaf/go@go/v0.2.13
+go get github.com/tinovn/tinoleaf/go@v0.2.13
 ```
 
 Module duy nhất `github.com/tinovn/tinoleaf/go` đã bao gồm toàn bộ builder có kiểu, HTTP handler, gói con `fold` và `sqlitefold`, lệnh sinh mã và bộ hiển thị React dựng sẵn (`go/dist`).

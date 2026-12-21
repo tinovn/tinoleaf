@@ -7,16 +7,18 @@
     "entries": { "vi": "Mục xem chi tiết (Infolist entries)", "en": "Infolist entries" },
     "actions": { "vi": "Thao tác dòng và hàng loạt (Actions)", "en": "Row and bulk actions" },
     "widgets": { "vi": "Widget bảng điều khiển (Widgets)", "en": "Dashboard widgets" },
-    "relations": { "vi": "Quản lý bản ghi liên quan (Relation Managers)", "en": "Relation managers" }
+    "relations": { "vi": "Quản lý bản ghi liên quan (Relation Managers)", "en": "Relation managers" },
+    "pages": { "vi": "Trang tuỳ biến (Custom Pages)", "en": "Custom pages" }
   },
   "scopeGroups": {
-    "all": ["fields", "layout", "columns", "filters", "entries", "actions", "widgets", "relations"],
+    "all": ["fields", "layout", "columns", "filters", "entries", "actions", "widgets", "relations", "pages"],
     "forms": ["fields", "layout"],
     "tables": ["columns", "filters"],
     "infolists": ["entries"],
     "actions": ["actions"],
     "widgets": ["widgets"],
-    "relations": ["relations"]
+    "relations": ["relations"],
+    "pages": ["pages"]
   },
   "items": [
     {
@@ -524,6 +526,17 @@
       "phpName": "HasManyRelation / BelongsToManyRelation",
       "title": { "vi": "Quản lý bản ghi liên quan", "en": "Relation manager" },
       "summary": { "vi": "Bảng bản ghi con has_many và belongs_to_many đặt ngoài form sửa và xem, hỗ trợ chỉ hiện ở trang xem, nút ở trạng thái trống và hộp thoại riêng.", "en": "Embedded has_many and belongs_to_many tables below edit and view pages, with view-only mode, empty-state action buttons, and isolated modals." }
+    },
+    {
+      "id": "custom-page",
+      "slug": "panels/custom-pages",
+      "group": "pages",
+      "schemaType": "custom",
+      "rustName": "CustomPage",
+      "goName": "NewCustomPage",
+      "phpName": "CustomPage::make",
+      "title": { "vi": "Trang tuỳ biến", "en": "Custom page" },
+      "summary": { "vi": "Trang nghiệp vụ độc lập ghép dải widget, bảng dữ liệu gắn Resource và biểu mẫu kiểm kiểu trên cùng một lưới chuẩn.", "en": "Standalone panel page composing widget strips, resource-backed tables, and typed forms on one standard grid." }
     }
   ]
 }

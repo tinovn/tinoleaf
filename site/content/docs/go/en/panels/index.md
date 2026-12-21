@@ -33,6 +33,7 @@ A `*tinoleaf.Panel[U]` defines one complete admin area mounted at a URL prefix (
 | `.Cluster(slug, label, icon)` | — | Closes any open navigation group or cluster and starts a menu cluster in its own untitled sidebar group; subsequent `.Resource(..)` calls belong to it |
 | `.ClusterSection("...")` | Untitled | Starts a titled section inside the currently open cluster's secondary navigation |
 | `.Resource(r)` | — | Registers a `*Resource[M, U]` in menu order |
+| `.CustomPage(p)` | — | Registers a standalone `*CustomPage[U]` (`kind = "custom"`) at the panel root, in a `NavigationGroup`, or inside a `Cluster` |
 | `.Widget(w)` | — | Appends a `*StatsWidget[U]`, `*ChartWidget[U]`, or `*TableWidget[M, U]` to the dashboard |
 | `.GlobalSearchPlaceholder("...")` | Locale default | Custom placeholder shown inside the Topbar global search bar (`⌘K`) |
 
@@ -104,6 +105,7 @@ When a panel uses `.Locale(tinoleaf.Vi)` (the default), Tinoleaf translates defa
 - Sign-in and sign-out routes (`_login`, `_logout`) keep their own messages and are not rewritten.
 
 :::cards
+- panels/custom-pages | Custom pages | Compose widget strips, resource-backed tables, and typed forms on a standalone `NewCustomPage[U]`.
 - panels/multiple-panels | Multiple panels in one application | Register several panels, scope per-panel `Access`, use the panel switcher, and scaffold with `--panel`.
 - navigation/global-search | Global search (⌘K) | Declare globally searchable columns on resources and customize the Topbar placeholder.
 - panels/boot-checks | Boot checks | See every startup check `tinoleaf.New` performs during `laravel.New`.

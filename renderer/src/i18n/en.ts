@@ -366,4 +366,8 @@ export const en: Text = {
   dashboardPeriodCustom: "Custom…",
   dashboardPeriodCompare: "Compare to previous",
   dashboardPeriodPrevious: (value) => `Previous: ${value}`,
+  // Custom pages (1.14)
+  customPageSave: "Save changes",
+  customPageReadOnly: "You have view-only access to this section.",
+  customPageEmptyBlocks: "This page has no visible sections.",
 };

@@ -1,0 +1,198 @@
+// Embedded read-only table block (`CustomPageTableBlock`) on a `kind = "custom"` page:
+// - Scoped local state (`page`, `per_page`, `q`, `sort`, `dir`, `filters`) per block instance so multiple
+//   table blocks on the same page paginate, search, and filter independently without touching the page URL.
+// - Row actions (`view` -> `/{path}/{resource}/{key}`, `edit` -> `/{path}/{resource}/{key}/edit`) open the
+//   target resource's canonical view/edit routes.
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Eye, Pencil } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
+import {
+  Card,
+  DataTable,
+  EmptyState,
+  setPage,
+  useTinoLink,
+  type MenuItem,
+} from "../../tino-ui";
+import { EmptyStateActionButton } from "../../actions/link-action";
+import type { RowsParams } from "../../api/client";
+import { queryKeys, useApi } from "../../api/queries";
+import { lowerFirst, useLocale, useText } from "../../i18n";
+import { tableColumns } from "../../nodes/columns";
+import { UnsupportedNode } from "../../nodes/unsupported-node";
+import { isSafeLinkUrl, pageHref } from "../../router";
+import type { CustomPageTableBlock, Page, Row, Table } from "../../schema";
+import { ApiErrorView } from "../../states/api-error-view";
+import { ListFilters } from "../list/list-filters";
+import { defaultFilters, PER_PAGE, resetListFilters, type ListState } from "../list/use-list-params";
+
+export interface CustomTableBlockProps {
+  page: Page;
+  pageId: string;
+  block: CustomPageTableBlock;
+}
+
+function initialBlockState(table: Table): ListState {
+  const rawPerPage = table.per_page;
+  const pageSize =
+    rawPerPage && (PER_PAGE as readonly number[]).includes(rawPerPage) ? rawPerPage : 10;
+  const sort = table.default_sort
+    ? { key: table.default_sort.column, dir: table.default_sort.direction }
+    : null;
+  return {
+    q: "",
+    filters: defaultFilters(table),
+    sort,
+    page: 1,
+    pageSize,
+    cursor: null,
+  };
+}
+
+function toBlockRowsParams(state: ListState): RowsParams {
+  return {
+    page: state.page,
+    per_page: state.pageSize,
+    sort: state.sort?.key,
+    dir: state.sort?.dir,
+    q: state.q.trim() || undefined,
+    filter: state.filters,
+  };
+}
+
+export function CustomTableBlock({ page, pageId, block }: CustomTableBlockProps) {
+  const t = useText();
+  const locale = useLocale();
+  const api = useApi();
+  const { navigate } = useTinoLink();
+  const { path, timezone } = page.panel;
+  const lowerTitle = lowerFirst(block.title, locale);
+
+  const [state, setState] = useState<ListState>(() => initialBlockState(block.table));
+  const params = useMemo(() => toBlockRowsParams(state), [state]);
+
+  const rows = useQuery({
+    queryKey: queryKeys.customPageTableRows(pageId, block.id, params),
+    queryFn: ({ signal }) => api.customPageTableRows(pageId, block.id, params, signal),
+    placeholderData: keepPreviousData,
+  });
+
+  const lastPage = rows.isPlaceholderData ? undefined : rows.data?.last_page;
+  const displayState: ListState =
+    lastPage !== undefined && state.page > lastPage ? setPage(state, lastPage) : state;
+
+  const ctx = useMemo(() => ({ locale, timezone, text: t }), [locale, timezone, t]);
+  const { columns, unknown } = useMemo(
+    () => tableColumns(block.table.columns, ctx),
+    [block.table.columns, ctx],
+  );
+
+  const actionTypes = useMemo(
+    () => new Set((block.table.actions ?? []).map((a) => a.type)),
+    [block.table.actions],
+  );
+  const hasView = actionTypes.has("view");
+  const hasEdit = actionTypes.has("edit");
+
+  const viewHref = (row: Row) =>
+    hasView && row._can.view ? pageHref(path, `${block.resource}/${row._key}`) : undefined;
+  const editHref = (row: Row) =>
+    !row._can.trashed && hasEdit && row._can.update
+      ? pageHref(path, `${block.resource}/${row._key}/edit`)
+      : undefined;
+  const rowHref = (row: Row) => viewHref(row) ?? editHref(row);
+  const primary = block.table.columns.find((c) => c.type !== "image")?.name ?? block.table.columns[0]?.name;
+  const nameOf = useCallback(
+    (row: Row) => String(primary && row[primary] !== undefined ? row[primary] : row._key),
+    [primary],
+  );
+
+  const rowActions = (row: Row): MenuItem[] => {
+    const items: MenuItem[] = [];
+    const view = viewHref(row);
+    if (view) {
+      items.push({
+        key: "view",
+        label: t.view,
+        icon: <Eye aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} />,
+        onSelect: () => navigate(view),
+      });
+    }
+    const edit = editHref(row);
+    if (edit) {
+      items.push({
+        key: "edit",
+        label: t.edit,
+        icon: <Pencil aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} />,
+        onSelect: () => navigate(edit),
+      });
+    }
+    return items;
+  };
+
+  const hasSearch = displayState.q.trim() !== "";
+  const hasFilterValues = Object.values(displayState.filters).some((v) => v !== "");
+  const hasFilterBar =
+    block.table.columns.some((c) => Boolean((c as { searchable?: boolean }).searchable)) ||
+    (block.table.filters?.length ?? 0) > 0;
+
+  const emptyTitle = block.table.empty_state?.title ?? t.listEmptyTitle(lowerTitle);
+  const emptyText = block.table.empty_state?.description;
+  const emptyAction =
+    block.table.empty_state?.action &&
+    !hasSearch &&
+    !hasFilterValues &&
+    isSafeLinkUrl(block.table.empty_state.action.url) ? (
+      <EmptyStateActionButton action={block.table.empty_state.action} />
+    ) : undefined;
+
+  return (
+    <Card title={block.title} sub={block.description} divider>
+      {unknown.length > 0 && (
+        <div className="mb-3 flex flex-wrap gap-2">
+          {unknown.map((type, i) => (
+            <UnsupportedNode key={`${type}-${i}`} type={type} where="column" />
+          ))}
+        </div>
+      )}
+      {hasFilterBar && (
+        <ListFilters
+          resource={block.resource}
+          label={block.title}
+          locale={locale}
+          table={block.table}
+          state={displayState}
+          setState={setState}
+          className="mb-3"
+        />
+      )}
+      <DataTable
+        mode="server"
+        embedded
+        mobile="cards"
+        caption={block.title}
+        columns={columns}
+        rows={rows.data?.data ?? []}
+        rowKey={(row) => row._key}
+        rowHref={hasView || hasEdit ? rowHref : undefined}
+        total={rows.data?.total ?? 0}
+        pageSizes={PER_PAGE}
+        noun={lowerTitle}
+        state={displayState}
+        onStateChange={setState}
+        sortRequired={Boolean(block.table.default_sort)}
+        loading={rows.isPending}
+        filtered={hasSearch || hasFilterValues}
+        onClearFilters={() => setState(resetListFilters(displayState, block.table))}
+        error={
+          rows.isError && rows.data === undefined ? (
+            <ApiErrorView error={rows.error} onRetry={() => void rows.refetch()} />
+          ) : undefined
+        }
+        empty={<EmptyState icon="doc" title={emptyTitle} text={emptyText} action={emptyAction} />}
+        rowActions={hasView || hasEdit ? rowActions : undefined}
+        rowActionsLabel={(row) => t.rowActions(nameOf(row))}
+      />
+    </Card>
+  );
+}

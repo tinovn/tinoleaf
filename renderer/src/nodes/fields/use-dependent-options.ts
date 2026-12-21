@@ -96,15 +96,26 @@ export function useDependentOptions({
   const request = buildOptionsRequest(ctx, trimmed);
   const enabled = open || depFetchKey === depsSignature || hasUnresolvedValue;
 
+  const customScope = ctx.customPage;
   const query = useQuery({
-    queryKey: queryKeys.dependentOptions(ctx.resource, fieldPath, {
-      record: ctx.recordKey,
-      action: ctx.actionName,
-      itemIndex: ctx.repeaterItemIndex,
-      depValues,
-      q: trimmed,
-    }),
-    queryFn: ({ signal }) => api.dependentOptions(ctx.resource, fieldPath, request, signal),
+    queryKey: customScope
+      ? queryKeys.customPageDependentOptions(customScope.page, customScope.block, fieldPath, {
+          action: ctx.actionName,
+          itemIndex: ctx.repeaterItemIndex,
+          depValues,
+          q: trimmed,
+        })
+      : queryKeys.dependentOptions(ctx.resource, fieldPath, {
+          record: ctx.recordKey,
+          action: ctx.actionName,
+          itemIndex: ctx.repeaterItemIndex,
+          depValues,
+          q: trimmed,
+        }),
+    queryFn: ({ signal }) =>
+      customScope
+        ? api.customPageFormDependentOptions(customScope.page, customScope.block, fieldPath, request, signal)
+        : api.dependentOptions(ctx.resource, fieldPath, request, signal),
     enabled,
     staleTime: 0,
   });

@@ -22,7 +22,7 @@ Version `go/v0.2.13`, same scope as Rust and PHP `0.2.13`. The repository is pub
 Install the module from the public GitHub repository:
 
 ```sh
-go get github.com/tinovn/tinoleaf/go@go/v0.2.13
+go get github.com/tinovn/tinoleaf/go@v0.2.13
 ```
 
 Register the package in `bootstrap/app.go`. Import `sqlitefold` only when the app uses SQLite (it registers the `tinoleaf_fold` SQL function; without it, SQLite search falls back to nested `replace()` calls; PostgreSQL and MySQL do not need it):

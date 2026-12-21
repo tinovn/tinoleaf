@@ -40,6 +40,7 @@ Each subclass of `Tinoleaf\PanelProvider` defines a complete admin area mounted 
 | `->cluster($slug, $label, $icon)` | — | Groups following resources behind one sidebar item with an inner sub-menu |
 | `->clusterSection('...')` | Untitled | Opens a titled section inside the currently open cluster |
 | `->resource(ProductResource::class)` / `->resources([...])` | — | Registers one or more `Tinoleaf\Resource` classes in sidebar order |
+| `->customPage(CustomPage::make(..))` | — | Registers a standalone `CustomPage` (`kind = "custom"`) at the panel root, in a `navigationGroup`, or inside a `cluster` |
 | `->widget($w)` / `->widgets([...])` | — | Adds `StatsWidget`, `ChartWidget`, or `TableWidget` to the dashboard |
 | `->globalSearchPlaceholder('...')` | Locale default | Placeholder text for the `⌘K` global search input in the top bar |
 
@@ -87,6 +88,7 @@ Use `->cluster($slug, $label, $icon)` and `->clusterSection($label)` to tuck sec
 When the panel uses `->locale(Locale::Vi)` (default), Tinoleaf localizes default Laravel `Validator` `422` errors on `_records` and `_action` endpoints into Vietnamese and substitutes declared form/action field labels as attribute names. Setting `->locale(Locale::En)` keeps English framework messages.
 
 :::cards
+- panels/custom-pages | Custom pages | Compose widget strips, resource-backed tables, and validated forms on a standalone `CustomPage`.
 - panels/multiple-panels | Multiple panels | Register multiple `PanelProvider` classes, role-based access, the panel switcher, and `--panel`.
 - navigation/global-search | Global search (⌘K) | Configure `globallySearchableColumns()` on resources and the top bar placeholder.
 - panels/boot-checks | Boot checks | Full list of `Panel::check()` and `php artisan tinoleaf:check` validations.

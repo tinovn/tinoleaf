@@ -33,7 +33,7 @@ use crate::table::Table;
 const MAX_CHOICES: u64 = 50;
 
 /// Most choices `POST _options` returns.
-const MAX_SERVER_CHOICES: usize = 200;
+pub(crate) const MAX_SERVER_CHOICES: usize = 200;
 
 /// Maximum depth of `item_index` in `OptionsRequest` (at most two repeater levels).
 const MAX_ITEM_INDEX_DEPTH: usize = 2;
@@ -174,18 +174,18 @@ pub(crate) async fn show<U: Authenticatable>(
     Ok(Json(Options { data }))
 }
 
-struct ParsedOptionsRequest {
-    form: Map<String, Value>,
-    item: Option<Map<String, Value>>,
-    item_index: Vec<usize>,
-    q: String,
+pub(crate) struct ParsedOptionsRequest {
+    pub(crate) form: Map<String, Value>,
+    pub(crate) item: Option<Map<String, Value>>,
+    pub(crate) item_index: Vec<usize>,
+    pub(crate) q: String,
 }
 
-fn invalid_field(locale: Locale, key: &str) -> laravel::Error {
+pub(crate) fn invalid_field(locale: Locale, key: &str) -> laravel::Error {
     ValidationError::Invalid(InvalidInput::new().with(key, Text::OptionsRequestInvalid.get(locale))).into()
 }
 
-fn parse_options_request(locale: Locale, raw: &Map<String, Value>) -> laravel::Result<ParsedOptionsRequest> {
+pub(crate) fn parse_options_request(locale: Locale, raw: &Map<String, Value>) -> laravel::Result<ParsedOptionsRequest> {
     for key in raw.keys() {
         if !matches!(key.as_str(), "record" | "action" | "form" | "item" | "item_index" | "q") {
             return Err(invalid_field(locale, "body"));

@@ -40,6 +40,7 @@ final class AdminV112Test extends TestCase
                 'items' => [
                     ['label' => 'Đơn hàng', 'page' => 'orders', 'icon' => 'clipboard', 'badge' => 0],
                     ['label' => 'Khách hàng', 'page' => 'customers', 'icon' => 'users'],
+                    ['label' => 'Vận hành ca', 'page' => 'shift-ops', 'icon' => 'activity'],
                 ],
             ],
             [

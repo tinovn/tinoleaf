@@ -121,7 +121,7 @@ Requirements: Laravel `^13.0`, PHP `^8.4` with `ext-fileinfo`, `ext-intl`, `ext-
 Install the Go module from tag `go/v0.2.13`, register `tinoleaf.New(admin.Panel())` in `bootstrap/app.go`, and scaffold the panel and resources (see [`go/README.md`](go/README.md) for the complete guide):
 
 ```sh
-go get github.com/tinovn/tinoleaf/go@go/v0.2.13
+go get github.com/tinovn/tinoleaf/go@v0.2.13
 go run . tinoleaf:install
 go run . make:tinoleaf-resource Product --generate
 ```
@@ -429,7 +429,7 @@ Năm bước bắt đầu với Laravel for Rust:
 4. Chạy `cargo run -- make:tinoleaf-resource Product --generate`, đăng ký tài nguyên vào khu quản trị và mở quyền trong `src/policies/product.rs` (mặc định từ chối tất cả).
 5. Chạy `cargo run -- make:tinoleaf-user` để tạo tài khoản quản trị, khởi động ứng dụng và mở `/admin`.
 
-Với Laravel Go, cài `go get github.com/tinovn/tinoleaf/go@go/v0.2.13` và xem hướng dẫn chi tiết tại [`go/README.md`](go/README.md).
+Với Laravel Go, cài `go get github.com/tinovn/tinoleaf/go@v0.2.13` và xem hướng dẫn chi tiết tại [`go/README.md`](go/README.md).
 
 ## License
 

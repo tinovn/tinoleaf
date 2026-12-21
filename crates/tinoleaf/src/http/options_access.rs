@@ -84,7 +84,7 @@ async fn action_fields<R: Resource>(
 }
 
 /// The field `path` names among `fields`, going into repeaters segment by segment.
-fn at_path(fields: Vec<FieldSpec>, path: &str) -> Option<FieldSpec> {
+pub(crate) fn at_path(fields: Vec<FieldSpec>, path: &str) -> Option<FieldSpec> {
     let mut segments = path.split('.');
     let first = segments.next()?;
     let mut field = fields.into_iter().find(|field| field.schema.name == first)?;

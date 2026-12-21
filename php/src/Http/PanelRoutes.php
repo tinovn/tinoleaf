@@ -288,6 +288,31 @@ final class PanelRoutes
             $api->post('/_notifications/{id}/read', self::controllerAction($notificationsController, 'read', 'markRead'))
                 ->name($namePrefix.'notifications.read');
         }
+
+        // v1.14: standalone custom pages (`kind: "custom"`).
+        $customPageController = 'Tinoleaf\\Http\\Controllers\\CustomPageController';
+        if (class_exists($customPageController)) {
+            $pagePrefix = '/_pages/{page}';
+
+            $api->get($pagePrefix.'/_tables/{block}', [$customPageController, 'tableRows'])
+                ->name($namePrefix.'pages.tables');
+
+            $api->get($pagePrefix.'/_forms/{block}', [$customPageController, 'showForm'])
+                ->name($namePrefix.'pages.forms.show');
+
+            $api->put($pagePrefix.'/_forms/{block}', [$customPageController, 'saveForm'])
+                ->name($namePrefix.'pages.forms.save');
+
+            $api->get($pagePrefix.'/_forms/{block}/_options/{field}', [$customPageController, 'formOptions'])
+                ->name($namePrefix.'pages.forms.options');
+
+            $api->post($pagePrefix.'/_forms/{block}/_options/{field_path}', [$customPageController, 'computeFormOptions'])
+                ->where('field_path', '[A-Za-z0-9_.]+')
+                ->name($namePrefix.'pages.forms.options.post');
+
+            $api->post($pagePrefix.'/_actions/{action}', [$customPageController, 'runAction'])
+                ->name($namePrefix.'pages.actions');
+        }
     }
 
     /**

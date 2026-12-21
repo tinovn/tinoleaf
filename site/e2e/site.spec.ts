@@ -132,14 +132,14 @@ test("Rust | Go | PHP switcher in hero updates install command, all 6 code pairs
   await expect(heroStack.getByRole("button", { name: "PHP" })).toHaveAttribute("aria-pressed", "false");
   await expect(heroStack.locator('[data-stack-panel="go"]')).toBeVisible();
   await expect(heroStack.locator('[data-stack-panel="go"]')).toContainText(
-    "go get github.com/tinovn/tinoleaf/go@go/v0.2.13",
+    "go get github.com/tinovn/tinoleaf/go@v0.2.13",
   );
   await expect(heroStack.locator('[data-stack-panel="rust"]')).toBeHidden();
   await expect(heroStack.locator('[data-stack-panel="php"]')).toBeHidden();
 
   await heroStack.locator('[data-stack-panel="go"] button').click();
   const copiedGo = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copiedGo).toBe("go get github.com/tinovn/tinoleaf/go@go/v0.2.13");
+  expect(copiedGo).toBe("go get github.com/tinovn/tinoleaf/go@v0.2.13");
 
   for (const [id, , goFile] of pairFiles) {
     const pair = pairsSection.locator(id);
@@ -456,7 +456,7 @@ test("prefers-reduced-motion: reduce shows full install command and all 6 live c
 
   await page.locator('[data-stack-section="hero"]').getByRole("button", { name: "Go" }).click();
   await expect(page.locator('[data-typed-install="go"]')).toHaveText(
-    "go get github.com/tinovn/tinoleaf/go@go/v0.2.13",
+    "go get github.com/tinovn/tinoleaf/go@v0.2.13",
   );
   await expect(page.locator("[data-live-columns-shown]")).toHaveAttribute("data-live-columns-shown", "6");
 
@@ -537,7 +537,7 @@ test("raw static HTML without JS contains SEO tags, pre-highlighted code, .md ex
   expect(homeHtml).toMatch(/<html\b[^>]*\bdata-theme="dark"/);
   expect(homeHtml).toContain("Admin panels for Laravel for Rust, Laravel Go, and Laravel PHP.");
   expect(homeHtml).toContain("cargo add --git https://github.com/tinovn/tinoleaf --tag v0.2.13 tinoleaf tinoleaf-react");
-  expect(homeHtml).toContain("go get github.com/tinovn/tinoleaf/go@go/v0.2.13");
+  expect(homeHtml).toContain("go get github.com/tinovn/tinoleaf/go@v0.2.13");
   expect(homeHtml).toContain("composer require tinovn/tinoleaf");
   expect(homeHtml).not.toContain("GOPRIVATE");
   expect(homeHtml).not.toContain("/php/admin");
@@ -608,8 +608,9 @@ test("component library opens live component showcase where typing and independe
 
   await page.goto("/vi/docs/rust/0.x/components");
   await expect(page.locator("h1")).toHaveText("Thư viện component");
-  await expect(page.locator("[data-gallery-card]")).toHaveCount(46);
+  await expect(page.locator("[data-gallery-card]")).toHaveCount(47);
   await expect(page.locator('[data-gallery-card="relation-manager"]')).toBeVisible();
+  await expect(page.locator('[data-gallery-card="custom-page"]')).toBeVisible();
   await expect(page.locator('[data-gallery-card="action-export-csv"]')).toBeVisible();
   await expect(page.locator('[data-gallery-card="action-import-csv"]')).toBeVisible();
   await expect(page.locator('[data-gallery-card="widget-chart"]')).toBeVisible();

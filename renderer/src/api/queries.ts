@@ -14,6 +14,7 @@ export const queryKeys = {
   rowsOf: (resource: string) => ["rows", resource] as const,
   record: (resource: string, key: string) => ["record", resource, key] as const,
   infolist: (resource: string, key: string) => ["infolist", resource, key] as const,
+  widgets: () => ["widget"] as const,
   widget: (id: string, params?: string | WidgetParams) => {
     if (!params) return ["widget", id] as const;
     if (typeof params === "string") return ["widget", id, params] as const;
@@ -32,6 +33,35 @@ export const queryKeys = {
   notificationsScope: (panel: string) => [panel, "notifications"] as const,
   notifications: (panel: string, unreadOnly: boolean) => [panel, "notifications", unreadOnly] as const,
   contextChoices: (panel: string, endpoint: string) => [panel, "context-choices", endpoint] as const,
+  customPageScope: (page: string) => ["custom-page", page] as const,
+  customPageTables: (page: string) => ["custom-page", page, "table"] as const,
+  customPageTableRows: (page: string, block: string, params: RowsParams) =>
+    ["custom-page", page, "table", block, params] as const,
+  customPageForm: (page: string, block: string) => ["custom-page", page, "form", block] as const,
+  customPageOptions: (page: string, block: string, field: string, params: OptionsParams) =>
+    ["custom-page", page, "options", block, field, params.q ?? "", params.action ?? null] as const,
+  customPageDependentOptions: (
+    page: string,
+    block: string,
+    fieldPath: string,
+    params: {
+      action?: string;
+      itemIndex?: readonly number[];
+      depValues: readonly unknown[];
+      q: string;
+    },
+  ) =>
+    [
+      "custom-page",
+      page,
+      "dependent-options",
+      block,
+      fieldPath,
+      params.action ?? null,
+      params.itemIndex ?? null,
+      params.depValues,
+      params.q,
+    ] as const,
   options: (resource: string, field: string, params: OptionsParams) =>
     ["options", resource, field, params.q ?? "", params.record ?? null, params.action ?? null] as const,
   dependentOptions: (

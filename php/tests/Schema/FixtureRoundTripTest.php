@@ -82,7 +82,7 @@ final class FixtureRoundTripTest extends TestCase
         }
 
         $schemaTypes = [];
-        foreach (['Column' => 'column', 'Filter' => 'filter', 'Field' => 'field', 'Entry' => 'entry', 'Widget' => 'widget'] as $uDef => $prefix) {
+        foreach (['Column' => 'column', 'Filter' => 'filter', 'Field' => 'field', 'Entry' => 'entry', 'Widget' => 'widget', 'CustomPageBlock' => 'custom_page_block'] as $uDef => $prefix) {
             /** @var list<array{'$ref': string}> $branches */
             $branches = $defs[$uDef]['oneOf'];
             foreach ($branches as $branch) {
@@ -163,6 +163,9 @@ final class FixtureRoundTripTest extends TestCase
         }
         foreach ($page->widgets as $w) {
             $gotTypes['widget:'.$w->type] = true;
+        }
+        foreach ($page->blocks as $blk) {
+            $gotTypes['custom_page_block:'.$blk->type] = true;
         }
 
         ksort($schemaTypes);

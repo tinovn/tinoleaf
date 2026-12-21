@@ -9,6 +9,7 @@ use Illuminate\Auth\Access\Response as AccessResponse;
 use Illuminate\Contracts\Auth\Authenticatable;
 use ReflectionMethod;
 use Tinoleaf\Check\PanelChecker;
+use Tinoleaf\Pages\CustomPage;
 use Tinoleaf\Schema\Brand;
 use Tinoleaf\Schema\DemoLogin;
 use Tinoleaf\Schema\Icon;
@@ -88,14 +89,15 @@ final class Panel
     private ?Profile $profile = null;
 
     /**
-     * Ordered navigation declarations: groups, clusters, cluster sections, and resources.
+     * Ordered navigation declarations: groups, clusters, cluster sections, resources, and custom pages.
      *
      * @var list<array{
-     *     kind: 'group'|'cluster'|'cluster_section'|'resource',
+     *     kind: 'group'|'cluster'|'cluster_section'|'resource'|'custom_page',
      *     label?: string,
      *     slug?: string,
      *     icon?: ?Icon,
-     *     resource?: class-string<\Tinoleaf\Resource>
+     *     resource?: class-string<\Tinoleaf\Resource>,
+     *     custom_page?: CustomPage
      * }>
      */
     private array $navigationEntries = [];
@@ -384,6 +386,25 @@ final class Panel
         return $this;
     }
 
+    public function customPage(CustomPage $page): self
+    {
+        $this->navigationEntries[] = ['kind' => 'custom_page', 'custom_page' => $page];
+        $this->compiledClusters = null;
+        $this->resourceClusterMap = null;
+
+        return $this;
+    }
+
+    /** @param  list<CustomPage>  $pages */
+    public function customPages(array $pages): self
+    {
+        foreach ($pages as $page) {
+            $this->customPage($page);
+        }
+
+        return $this;
+    }
+
     public function widget(Widget $widget): self
     {
         $this->widgets[] = $widget;
@@ -574,16 +595,41 @@ final class Panel
 
     /**
      * @return list<array{
-     *     kind: 'group'|'cluster'|'cluster_section'|'resource',
+     *     kind: 'group'|'cluster'|'cluster_section'|'resource'|'custom_page',
      *     label?: string,
      *     slug?: string,
      *     icon?: ?Icon,
-     *     resource?: class-string<\Tinoleaf\Resource>
+     *     resource?: class-string<\Tinoleaf\Resource>,
+     *     custom_page?: CustomPage
      * }>
      */
     public function getNavigationEntries(): array
     {
         return $this->navigationEntries;
+    }
+
+    /** @return list<CustomPage> */
+    public function getCustomPages(): array
+    {
+        $pages = [];
+        foreach ($this->navigationEntries as $entry) {
+            if ($entry['kind'] === 'custom_page' && isset($entry['custom_page'])) {
+                $pages[] = $entry['custom_page'];
+            }
+        }
+
+        return $pages;
+    }
+
+    public function findCustomPage(string $slug): ?CustomPage
+    {
+        foreach ($this->getCustomPages() as $page) {
+            if ($page->getSlug() === $slug) {
+                return $page;
+            }
+        }
+
+        return null;
     }
 
     /** @return list<class-string<\Tinoleaf\Resource>> */

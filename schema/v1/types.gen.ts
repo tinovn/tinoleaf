@@ -344,6 +344,11 @@ export type ChartValueFormat = "number" | "money" | "percent";
  */
 export type RelationKind = "has_many" | "belongs_to_many";
 /**
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "CustomPageBlock".
+ */
+export type CustomPageBlock = CustomPageWidgetGroup | CustomPageTableBlock | CustomPageFormBlock;
+/**
  * Built-in dashboard period preset identifier.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -623,9 +628,9 @@ export interface ResourceMeta {
  */
 export interface PageMeta {
   /**
-   * Page kind. "cluster" is the root page of a menu cluster; the renderer redirects to the first item of Page.cluster.
+   * Page kind. "cluster" is the root page of a menu cluster; the renderer redirects to the first item of Page.cluster. "custom" is a standalone page composed of Page.blocks.
    */
-  kind: "dashboard" | "list" | "create" | "edit" | "view" | "profile" | "cluster";
+  kind: "dashboard" | "list" | "create" | "edit" | "view" | "profile" | "cluster" | "custom";
   title: string;
   resource?: ResourceMeta;
   record_key?: Key;
@@ -676,6 +681,14 @@ export interface Page {
   notifications?: NotificationsConfig;
   profile?: ProfileCapabilities;
   cluster?: ClusterNav;
+  /**
+   * Subtitle shown below the page heading on custom pages.
+   */
+  description?: string;
+  /**
+   * Ordered widget groups, resource-backed tables, and standalone forms of a custom page.
+   */
+  blocks?: CustomPageBlock[];
   period?: DashboardPeriodSpec;
 }
 /**
@@ -1805,6 +1818,50 @@ export interface ProfileCapabilities {
    * Signed-in sessions can be listed and ended.
    */
   sessions: boolean;
+}
+/**
+ * A group of KPI, table, or chart widgets embedded inside a custom page.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "CustomPageWidgetGroup".
+ */
+export interface CustomPageWidgetGroup {
+  type: "widgets";
+  id: Slug;
+  title?: string;
+  /**
+   * @minItems 1
+   */
+  widgets: [Widget, ...Widget[]];
+}
+/**
+ * A resource-backed table block embedded inside a custom page, inheriting the target resource's can_view_any and query(user).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "CustomPageTableBlock".
+ */
+export interface CustomPageTableBlock {
+  type: "table";
+  id: Slug;
+  title: string;
+  description?: string;
+  resource: Slug;
+  table: Table;
+}
+/**
+ * A standalone typed form block embedded inside a custom page, loaded and saved via GET/PUT {path}/_pages/{page}/_forms/{block}.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "CustomPageFormBlock".
+ */
+export interface CustomPageFormBlock {
+  type: "form";
+  id: Slug;
+  title: string;
+  description?: string;
+  form: Form;
+  submit_label?: string;
+  can_save: boolean;
 }
 /**
  * Page-level period picker configuration emitted on a dashboard Page.

@@ -50,6 +50,23 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 		res := p.findResource(segments[0])
 		if res == nil {
 			if len(segments) == 1 {
+				if cp := p.findCustomPage(segments[0]); cp != nil {
+					if ok, err := cp.allows(r, user); err != nil || !ok {
+						return web.Fail(forbiddenOr(err))
+					}
+					actions, blocks, err := cp.schemaContent(r, p, user)
+					if err != nil {
+						return web.Fail(err)
+					}
+					page.Page = schema.PageMeta{Kind: schema.PageKindCustom, Title: cp.title}
+					page.Description = cp.description
+					page.Actions = actions
+					page.Blocks = blocks
+					if page.Cluster, err = p.clusterNavForCustomPage(r, user, cp.slug, navCache); err != nil {
+						return web.Fail(err)
+					}
+					break
+				}
 				if c := p.findCluster(segments[0]); c != nil {
 					cn, _, err := p.buildClusterNav(r, user, *c, navCache)
 					if err != nil {
@@ -268,6 +285,15 @@ func (p *Panel[U]) findCluster(slug string) *compiledCluster {
 	return nil
 }
 
+func (p *Panel[U]) findCustomPage(slug string) *compiledCustomPage[U] {
+	for _, cp := range p.customPages {
+		if cp.slug == slug {
+			return cp
+		}
+	}
+	return nil
+}
+
 // navItemResult caches one resource's navigation visibility and badge within a single _schema request,
 // so pages inside a cluster do not evaluate CanViewAny or NavigationBadge twice.
 type navItemResult struct {
@@ -307,16 +333,55 @@ func (p *Panel[U]) evalResourceNavItem(r *web.Request, user *U, slug string, cac
 	return ev, nil
 }
 
+func (p *Panel[U]) evalCustomPageNavItem(r *web.Request, user *U, slug string, cache map[string]navItemResult) (navItemResult, error) {
+	if cached, ok := cache[slug]; ok {
+		return cached, nil
+	}
+	cp := p.findCustomPage(slug)
+	if cp == nil || cp.hiddenInNavigation {
+		ev := navItemResult{}
+		cache[slug] = ev
+		return ev, nil
+	}
+	ok, err := cp.allows(r, user)
+	if err != nil {
+		return navItemResult{}, err
+	}
+	if !ok {
+		ev := navItemResult{}
+		cache[slug] = ev
+		return ev, nil
+	}
+	item := schema.NavItem{Label: cp.title, Page: cp.slug, Icon: cp.icon}
+	if cp.navigationBadge != nil {
+		if n, err := cp.navigationBadge(r, user); err != nil {
+			slog.ErrorContext(r, "tinoleaf: navigation badge failed", "page", cp.slug, "error", err)
+		} else if n > 0 {
+			b := int(n)
+			item.Badge = &b
+		}
+	}
+	ev := navItemResult{visible: true, item: item}
+	cache[slug] = ev
+	return ev, nil
+}
+
 // buildClusterNav computes the visible secondary navigation and aggregated badge for one cluster.
-// Sections with no visible resource are omitted; returns (nil, nil, nil) when no resource is visible.
+// Sections with no visible resource or custom page are omitted; returns (nil, nil, nil) when nothing is visible.
 func (p *Panel[U]) buildClusterNav(r *web.Request, user *U, c compiledCluster, cache map[string]navItemResult) (*schema.ClusterNav, *int, error) {
 	var sections []schema.ClusterSection
 	badgeSum := 0
 	hasBadge := false
 	for _, sec := range c.sections {
 		var items []schema.NavItem
-		for _, slug := range sec.resourceSlugs {
-			ev, err := p.evalResourceNavItem(r, user, slug, cache)
+		for _, member := range sec.members {
+			var ev navItemResult
+			var err error
+			if member.customPage {
+				ev, err = p.evalCustomPageNavItem(r, user, member.slug, cache)
+			} else {
+				ev, err = p.evalResourceNavItem(r, user, member.slug, cache)
+			}
 			if err != nil {
 				return nil, nil, err
 			}
@@ -351,6 +416,15 @@ func (p *Panel[U]) buildClusterNav(r *web.Request, user *U, c compiledCluster, c
 
 func (p *Panel[U]) clusterNavForResource(r *web.Request, user *U, resourceSlug string, cache map[string]navItemResult) (*schema.ClusterNav, error) {
 	idx, ok := p.resourceCluster[resourceSlug]
+	if !ok {
+		return nil, nil
+	}
+	cn, _, err := p.buildClusterNav(r, user, p.clusters[idx], cache)
+	return cn, err
+}
+
+func (p *Panel[U]) clusterNavForCustomPage(r *web.Request, user *U, pageSlug string, cache map[string]navItemResult) (*schema.ClusterNav, error) {
+	idx, ok := p.customPageCluster[pageSlug]
 	if !ok {
 		return nil, nil
 	}
@@ -409,6 +483,23 @@ func (p *Panel[U]) navigation(r *web.Request, user *U, cache map[string]navItemR
 				continue
 			}
 			ev, err := p.evalResourceNavItem(r, user, entry.resource.slug(), cache)
+			if err != nil {
+				return nil, err
+			}
+			if !ev.visible {
+				continue
+			}
+			if inGroup {
+				pending.Items = append(pending.Items, ev.item)
+			} else {
+				groups[0].Items = append(groups[0].Items, ev.item)
+			}
+		case navEntryCustomPage:
+			if inCluster || entry.customPage == nil {
+				// Custom pages in a cluster live inside Page.cluster, never directly in sidebar navigation.
+				continue
+			}
+			ev, err := p.evalCustomPageNavItem(r, user, entry.customPage.slug, cache)
 			if err != nil {
 				return nil, err
 			}

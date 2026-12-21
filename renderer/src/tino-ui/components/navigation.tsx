@@ -1,4 +1,4 @@
-// tino-ui 2.20.0 (2bc7bfb). Không sửa tay: chạy sync
+// tino-ui 2.21.0 (fb38f53). Không sửa tay: chạy sync
 import { Check, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { useLabels, useTinoLink } from "../context/tino-ui-provider";
@@ -149,6 +149,8 @@ export type PageTabItem<V extends string = string> =
       label: string;
       href?: string;
       locked?: boolean;
+      /** (2.21.0) Biểu tượng đặt trước nhãn tab (tự bọc `aria-hidden="true"`). */
+      icon?: ReactNode;
       /** (2.10.0) Viên số đếm hoặc nhãn ngắn sau tên tab (VD 12, "99+", "Lỗi"). */
       count?: number | string;
       /** (2.10.0) Tông màu cho `count`; chuỗi chứa "lỗi"/"error" tự dùng tông `bad`. */
@@ -166,6 +168,8 @@ export interface PageTabsProps<V extends string = string> {
   activation?: "auto" | "manual";
   /** (2.10.0) Nền dưới hàng tab cho mép mờ khi tràn ngang (`canvas` mặc định, `panel` khi đặt trong thẻ). */
   surface?: FadeSurface;
+  /** (2.21.0) Khe cuối dải tab (VD nút "+ Lưu lối tắt" hoặc menu thao tác), nằm ngoài `role="tablist"`. */
+  trailing?: ReactNode;
   className?: string;
 }
 
@@ -195,6 +199,7 @@ export function PageTabs<V extends string>({
   idPrefix,
   activation = "auto",
   surface = "canvas",
+  trailing,
   className,
 }: PageTabsProps<V>) {
   const labels = useLabels();
@@ -202,7 +207,9 @@ export function PageTabs<V extends string>({
   const listRef = useRef<HTMLDivElement>(null);
   const prevValueRef = useRef(value);
   const items = tabs.map((t) =>
-    Array.isArray(t) ? { value: t[0], label: t[1], href: t[2], locked: t[3], count: undefined, countTone: undefined } : t,
+    Array.isArray(t)
+      ? { value: t[0], label: t[1], href: t[2], locked: t[3], icon: undefined, count: undefined, countTone: undefined }
+      : t,
   );
   const activeIdx = items.findIndex((t) => t.value === value);
   const focusIdx = activeIdx >= 0 ? activeIdx : 0;
@@ -263,113 +270,128 @@ export function PageTabs<V extends string>({
   };
 
   const fadeBg = surface === "panel" ? "from-panel" : "from-canvas";
+  const hasTrailing = trailing !== undefined && trailing !== null && trailing !== false;
 
-  return (
-    <div className={cx("relative mb-5", className)}>
+  const tabNodes = items.map((t, i) => {
+    const selected = t.value === value;
+    const tabIndex = i === focusIdx ? 0 : -1;
+    const tabId = idPrefix ? `${idPrefix}-tab-${t.value}` : undefined;
+    const panelId = idPrefix ? `${idPrefix}-panel-${t.value}` : undefined;
+    const hasCount = t.count !== undefined && t.count !== null && t.count !== "";
+    const badCount = hasCount && (t.countTone === "bad" || isErrorCount(t.count));
+    const cls = cx(
+      // transition-none: tránh quy tắc reduced-motion (transition-duration: 0.01ms trên *) làm trễ đổi font-weight khi đo căn giữa.
+      "relative inline-flex h-11 shrink-0 items-center gap-1.5 rounded-t-lg px-3 text-sm whitespace-nowrap transition-none hover:bg-panel-2",
+      !hasTrailing && "-mb-px",
+      TAB_FOCUS_RING,
+      selected ? "font-semibold text-ink" : "font-medium text-ink-3 hover:text-ink",
+    );
+    const title = t.locked ? `${t.label} (${labels.navLocked})` : undefined;
+    const iconNode = t.icon !== undefined && t.icon !== null && t.icon !== false && (
+      <span aria-hidden="true" className="inline-flex shrink-0 items-center [&_svg]:size-4">
+        {t.icon}
+      </span>
+    );
+    const labelNode = t.locked ? (
+      <span>
+        {t.label}
+        <span className={INLINE_SR}>, {labels.navLocked}</span>
+      </span>
+    ) : (
+      t.label
+    );
+    const countNode = hasCount && (
+      <>
+        {" "}
+        <span
+          className={cx(
+            "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-[11px] leading-none font-semibold tabular-nums",
+            badCount ? "bg-bad-bg text-bad" : selected ? "bg-brand-100 text-brand-ink" : "bg-panel-3 text-ink-3",
+          )}
+        >
+          {t.count}
+        </span>
+      </>
+    );
+    const lockNode = t.locked && (
+      <DuoIcon
+        name="lock"
+        aria-hidden="true"
+        className={cx("size-4 shrink-0", selected ? "text-ink" : "text-ink-3")}
+      />
+    );
+    const underlineNode = selected && (
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute right-3 bottom-0 left-3 h-0.5 rounded-full bg-brand-fill"
+      />
+    );
+    const content = (
+      <>
+        {iconNode}
+        {labelNode}
+        {countNode}
+        {lockNode}
+        {underlineNode}
+      </>
+    );
+    const handleClick = () => onChange?.(t.value);
+    const handleKey = (e: KeyboardEvent<HTMLElement>) => onKeyDown(e, i);
+    return t.href ? (
+      <Link
+        key={t.value}
+        id={tabId}
+        href={t.href}
+        role="tab"
+        aria-selected={selected}
+        aria-controls={panelId}
+        tabIndex={tabIndex}
+        title={title}
+        onClick={handleClick}
+        onKeyDown={handleKey}
+        className={cls}
+      >
+        {content}
+      </Link>
+    ) : (
+      <button
+        key={t.value}
+        id={tabId}
+        type="button"
+        role="tab"
+        aria-selected={selected}
+        aria-controls={panelId}
+        tabIndex={tabIndex}
+        title={title}
+        onClick={handleClick}
+        onKeyDown={handleKey}
+        className={cls}
+      >
+        {content}
+      </button>
+    );
+  });
+
+  const fadeBottom = hasTrailing ? "bottom-0" : "bottom-px";
+  const tabListBlock = (
+    <>
       <div
         ref={listRef}
         role="tablist"
         aria-label={label}
-        className="relative flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none]"
+        className={cx(
+          "relative flex gap-1 overflow-x-auto [scrollbar-width:none]",
+          !hasTrailing && "border-b border-line",
+        )}
       >
-        {items.map((t, i) => {
-          const selected = t.value === value;
-          const tabIndex = i === focusIdx ? 0 : -1;
-          const tabId = idPrefix ? `${idPrefix}-tab-${t.value}` : undefined;
-          const panelId = idPrefix ? `${idPrefix}-panel-${t.value}` : undefined;
-          const hasCount = t.count !== undefined && t.count !== null && t.count !== "";
-          const badCount = hasCount && (t.countTone === "bad" || isErrorCount(t.count));
-          const cls = cx(
-            // transition-none: tránh quy tắc reduced-motion (transition-duration: 0.01ms trên *) làm trễ đổi font-weight khi đo căn giữa.
-            "relative -mb-px inline-flex h-11 shrink-0 items-center gap-1.5 rounded-t-lg px-3 text-sm whitespace-nowrap transition-none hover:bg-panel-2",
-            TAB_FOCUS_RING,
-            selected ? "font-semibold text-ink" : "font-medium text-ink-3 hover:text-ink",
-          );
-          const title = t.locked ? `${t.label} (${labels.navLocked})` : undefined;
-          const labelNode = t.locked ? (
-            <span>
-              {t.label}
-              <span className={INLINE_SR}>, {labels.navLocked}</span>
-            </span>
-          ) : (
-            t.label
-          );
-          const countNode = hasCount && (
-            <>
-              {" "}
-              <span
-                className={cx(
-                  "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-[11px] leading-none font-semibold tabular-nums",
-                  badCount ? "bg-bad-bg text-bad" : selected ? "bg-brand-100 text-brand-ink" : "bg-panel-3 text-ink-3",
-                )}
-              >
-                {t.count}
-              </span>
-            </>
-          );
-          const lockNode = t.locked && (
-            <DuoIcon
-              name="lock"
-              aria-hidden="true"
-              className={cx("size-4 shrink-0", selected ? "text-ink" : "text-ink-3")}
-            />
-          );
-          const underlineNode = selected && (
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute right-3 bottom-0 left-3 h-0.5 rounded-full bg-brand-fill"
-            />
-          );
-          const content = (
-            <>
-              {labelNode}
-              {countNode}
-              {lockNode}
-              {underlineNode}
-            </>
-          );
-          const handleClick = () => onChange?.(t.value);
-          const handleKey = (e: KeyboardEvent<HTMLElement>) => onKeyDown(e, i);
-          return t.href ? (
-            <Link
-              key={t.value}
-              id={tabId}
-              href={t.href}
-              role="tab"
-              aria-selected={selected}
-              aria-controls={panelId}
-              tabIndex={tabIndex}
-              title={title}
-              onClick={handleClick}
-              onKeyDown={handleKey}
-              className={cls}
-            >
-              {content}
-            </Link>
-          ) : (
-            <button
-              key={t.value}
-              id={tabId}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              aria-controls={panelId}
-              tabIndex={tabIndex}
-              title={title}
-              onClick={handleClick}
-              onKeyDown={handleKey}
-              className={cls}
-            >
-              {content}
-            </button>
-          );
-        })}
+        {tabNodes}
       </div>
       <span
         aria-hidden="true"
         data-scroll-fade="left"
         className={cx(
-          "pointer-events-none absolute top-0 bottom-px left-0 w-7 bg-linear-to-r to-transparent transition-opacity duration-150 motion-reduce:transition-none",
+          "pointer-events-none absolute top-0 left-0 w-7 bg-linear-to-r to-transparent transition-opacity duration-150 motion-reduce:transition-none",
+          fadeBottom,
           fadeBg,
           edges.left ? "opacity-100" : "opacity-0",
         )}
@@ -378,11 +400,23 @@ export function PageTabs<V extends string>({
         aria-hidden="true"
         data-scroll-fade="right"
         className={cx(
-          "pointer-events-none absolute top-0 right-0 bottom-px w-7 bg-linear-to-l to-transparent transition-opacity duration-150 motion-reduce:transition-none",
+          "pointer-events-none absolute top-0 right-0 w-7 bg-linear-to-l to-transparent transition-opacity duration-150 motion-reduce:transition-none",
+          fadeBottom,
           fadeBg,
           edges.right ? "opacity-100" : "opacity-0",
         )}
       />
+    </>
+  );
+
+  if (!hasTrailing) {
+    return <div className={cx("relative mb-5", className)}>{tabListBlock}</div>;
+  }
+
+  return (
+    <div className={cx("mb-5 flex items-stretch gap-2 border-b border-line", className)}>
+      <div className="relative min-w-0 flex-1">{tabListBlock}</div>
+      <div className="flex shrink-0 items-center gap-1.5">{trailing}</div>
     </div>
   );
 }

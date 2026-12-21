@@ -1,4 +1,4 @@
-// tino-ui 2.20.0 (2bc7bfb). Không sửa tay: chạy sync
+// tino-ui 2.21.0 (fb38f53). Không sửa tay: chạy sync
 // Menu thả xuống (role="menu") và RowActions (nút "…" ở cuối hàng bảng).
 // Bàn phím: mũi tên xuống trên nút thì mở và vào mục đầu; trong menu: mũi tên lên/xuống (vòng), Home/End;
 // Enter chọn; Esc đóng và trả focus về nút; Tab hoặc bấm ra ngoài thì đóng.

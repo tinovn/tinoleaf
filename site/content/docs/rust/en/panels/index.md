@@ -33,6 +33,7 @@ A `Panel<U>` defines one complete admin area mounted at a URL prefix (such as `/
 | `.cluster(slug, label, icon)` | — | Starts a menu cluster in its own untitled sidebar group; subsequent `.resource::<R>()` calls join its secondary navigation until the next `.navigation_group(..)` or `.cluster(..)` |
 | `.cluster_section("...")` | Untitled section | Starts a titled sub-section inside the active menu cluster; resources before the first section belong to an untitled section |
 | `.resource::<R>()` | — | Registers a `Resource<User = U>` in menu order |
+| `.custom_page(..)` | — | Registers a standalone `CustomPage<U>` (`kind = "custom"`) at the panel root, in a `navigation_group`, or inside a `cluster` |
 | `.widget(..)` | — | Appends a `StatsWidget<U>`, `ChartWidget<U>`, or `TableWidget<R>` to the dashboard |
 | `.global_search_placeholder("...")` | Locale default | Custom placeholder shown inside the Topbar global search bar (`⌘K`) |
 
@@ -102,6 +103,7 @@ When a panel uses `.locale(Locale::Vi)` (the default), Tinoleaf translates defau
 - Sign-in and sign-out routes (`_login`, `_logout`) keep their own messages and are not rewritten.
 
 :::cards
+- panels/custom-pages | Custom pages | Compose widget strips, resource-backed tables, and typed forms on a standalone `CustomPage<U>`.
 - panels/multiple-panels | Multiple panels in one application | Register several panels, scope per-panel `access`, use the panel switcher, and scaffold with `--panel`.
 - navigation/global-search | Global search (⌘K) | Declare globally searchable columns on resources and customize the Topbar placeholder.
 - panels/boot-checks | Boot checks | See every startup validation `Panel::check` runs before serving requests.

@@ -8,6 +8,7 @@ use crate::action::{ActionCheckInfo, ActionSlot};
 use crate::column::{ColumnSpec, Relation};
 use crate::commands::{Lang, sensitive_fields};
 use crate::csv::{MAX_CSV_IMPORT_KB, MAX_CSV_ROWS};
+use crate::custom_page::CustomPageBlockEntry;
 use crate::field::FieldSpec;
 use crate::filter::FilterSpec;
 use crate::form::FormSpec;
@@ -242,7 +243,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
                     "cluster `{slug}` label cannot be empty; pass a non-empty label to `.cluster(..)`."
                 ));
             }
-            if cluster.resources().next().is_none() {
+            if cluster.members().next().is_none() {
                 return fail(format!(
                     "cluster `{slug}` has no resource; add at least one `.resource::<R>()` after `.cluster(..)`."
                 ));
@@ -404,6 +405,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             check_column_limits(&format!("widget `{id}`"), widget.0.columns()).or_else(fail)?;
             widget.0.check().or_else(fail)?;
         }
+        check_custom_pages(self, &slugs, &cluster_slugs, &registered, &models, &mut widgets).or_else(fail)?;
         if let Some(period) = &self.dashboard_period {
             period.check().or_else(fail)?;
         }
@@ -1829,6 +1831,296 @@ fn check_csv(
                      `Resource::form` or remove it from `CsvImport`.",
                     column.name, column.name
                 ));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn check_custom_pages<'a, U: Send + Sync + 'static>(
+    panel: &'a Panel<U>,
+    resource_slugs: &HashSet<&str>,
+    cluster_slugs: &HashSet<&str>,
+    registered: &HashMap<&'static str, std::any::TypeId>,
+    models: &HashSet<std::any::TypeId>,
+    widget_ids: &mut HashSet<&'a str>,
+) -> Result<(), String> {
+    let user_type = (std::any::TypeId::of::<U>(), std::any::type_name::<U>());
+    let mut custom_slugs = HashSet::new();
+    for page in panel.custom_pages() {
+        let slug = page.slug.as_str();
+        if matches!(slug, "dashboard" | "profile" | "login" | "logout") || slug.starts_with('_') {
+            return Err(format!(
+                "custom page slug `{slug}` is reserved (`dashboard`, `profile`, `login`, `logout`, or starting with `_`); \
+                 choose another slug."
+            ));
+        }
+        if !valid_slug(slug) {
+            return Err(format!(
+                "custom page slug `{slug}` must use lowercase letters, digits and `-` without leading `-`."
+            ));
+        }
+        if !custom_slugs.insert(slug) {
+            return Err(format!("two custom pages use the slug `{slug}`."));
+        }
+        if resource_slugs.contains(slug) {
+            return Err(format!(
+                "custom page slug `{slug}` collides with resource `{slug}`; rename the custom page or resource slug."
+            ));
+        }
+        if cluster_slugs.contains(slug) {
+            return Err(format!(
+                "custom page slug `{slug}` collides with cluster `{slug}`; rename the custom page or cluster slug."
+            ));
+        }
+        if page.title.trim().is_empty() {
+            return Err(format!(
+                "custom page `{slug}` title cannot be empty; pass a non-empty title to `CustomPage::make(..)`."
+            ));
+        }
+        if page.can_access.is_none() {
+            return Err(format!(
+                "custom page `{slug}` has no `can_access(..)`. Add `.can_access(AdminPolicy::view_panel)`: \
+                 custom pages deny access by default."
+            ));
+        }
+        let action_checks: Vec<ActionCheckInfo> = page
+            .header_actions
+            .iter()
+            .map(|action| action.check_info(ActionSlot::ListHeader))
+            .collect();
+        check_actions(slug, user_type, &action_checks, models)?;
+
+        let mut block_ids = HashSet::new();
+        for block in &page.blocks {
+            match block {
+                CustomPageBlockEntry::Widgets { id, title, widgets } => {
+                    let bid = id.as_str();
+                    if !valid_slug(bid) {
+                        return Err(format!(
+                            "custom page `{slug}` widgets block id `{bid}` must use lowercase letters, digits and `-`."
+                        ));
+                    }
+                    if !block_ids.insert(bid) {
+                        return Err(format!("custom page `{slug}`: two blocks use the id `{bid}`."));
+                    }
+                    if let Some(t) = title
+                        && t.trim().is_empty()
+                    {
+                        return Err(format!(
+                            "custom page `{slug}` widgets block `{bid}`: title cannot be empty."
+                        ));
+                    }
+                    if widgets.is_empty() {
+                        return Err(format!(
+                            "custom page `{slug}` widgets block `{bid}` has no widget; pass at least one widget."
+                        ));
+                    }
+                    for widget in widgets {
+                        let wid = widget.0.id();
+                        if !valid_slug(wid) {
+                            return Err(format!("widget id `{wid}` must use lowercase letters, digits and `-`."));
+                        }
+                        if !widget_ids.insert(wid) {
+                            return Err(format!("two widgets use the id `{wid}`."));
+                        }
+                        if let Some((res_slug, model)) = widget.0.resource()
+                            && !panel
+                                .resources()
+                                .any(|resource| resource.slug() == res_slug && resource.model().0 == model)
+                        {
+                            return Err(format!(
+                                "widget `{wid}` reads the resource `{res_slug}`, which the panel does not have."
+                            ));
+                        }
+                        if let Some(limit) = widget.0.limit()
+                            && !(1..=100).contains(&limit)
+                        {
+                            return Err(format!("widget `{wid}` shows {limit} rows; use 1 to 100."));
+                        }
+                        for relation in widget.0.columns().iter().filter_map(|column| column.relation.as_ref()) {
+                            check_relation(&format!("widget {wid}"), relation, models)?;
+                        }
+                        check_column_limits(&format!("widget `{wid}`"), widget.0.columns())?;
+                        widget.0.check()?;
+                    }
+                }
+                CustomPageBlockEntry::Table(table_block) => {
+                    let bid = table_block.id();
+                    if !valid_slug(bid) {
+                        return Err(format!(
+                            "custom page `{slug}` table block id `{bid}` must use lowercase letters, digits and `-`."
+                        ));
+                    }
+                    if !block_ids.insert(bid) {
+                        return Err(format!("custom page `{slug}`: two blocks use the id `{bid}`."));
+                    }
+                    if table_block.title().trim().is_empty() {
+                        return Err(format!(
+                            "custom page `{slug}` table block `{bid}`: title cannot be empty."
+                        ));
+                    }
+                    let (target_model_id, target_model_name) = table_block.resource_model();
+                    let target_slug = table_block.resource_slug();
+                    if registered.get(target_slug) != Some(&target_model_id) {
+                        return Err(format!(
+                            "custom page `{slug}` table `{bid}` targets resource `{target_slug}` (model `{target_model_name}`), \
+                             which is not registered in this panel. Add `.resource::<..>()` for `{target_model_name}` to the panel."
+                        ));
+                    }
+                    let target_res = panel
+                        .find_resource(target_slug)
+                        .expect("verified registered resource exists");
+                    let where_block = format!("custom page `{slug}` table `{bid}`");
+                    let table = table_block.table_spec();
+                    if table.columns.is_empty() {
+                        return Err(format!(
+                            "`{where_block}` has no column; add at least one `.column(..)`."
+                        ));
+                    }
+                    if let Some(per_page) = table.schema.per_page
+                        && !PER_PAGE.contains(&per_page)
+                    {
+                        return Err(format!(
+                            "`{where_block}`: per_page({per_page}) must be 10, 25, 50 or 100."
+                        ));
+                    }
+                    if table.reorder.is_some() || table.before_reorder.is_some() {
+                        return Err(format!(
+                            "`{where_block}` cannot use `reorderable` on an embedded `PageTable`; reorder on `{target_slug}`."
+                        ));
+                    }
+                    if table.csv_export.is_some() || table.csv_import.is_some() {
+                        return Err(format!(
+                            "`{where_block}` cannot use CSV export or import on an embedded `PageTable`."
+                        ));
+                    }
+                    if !table.schema.bulk_actions.is_empty() {
+                        return Err(format!(
+                            "`{where_block}` cannot declare bulk actions on an embedded `PageTable`."
+                        ));
+                    }
+                    if !table.header_actions.is_empty() {
+                        return Err(format!(
+                            "`{where_block}` cannot declare table `header_action`; add `.header_action(..)` on `CustomPage`."
+                        ));
+                    }
+                    for row_act in &table.schema.actions {
+                        if !matches!(row_act, RowAction::View | RowAction::Edit) {
+                            return Err(format!(
+                                "`{where_block}` supports only `ViewAction` and `EditAction` on an embedded `PageTable`."
+                            ));
+                        }
+                    }
+                    if table.schema.actions.contains(&RowAction::View) && target_res.infolist().is_empty() {
+                        return Err(format!(
+                            "`{where_block}` uses `ViewAction`, but `{target_slug}` has no infolist."
+                        ));
+                    }
+                    let target_form = target_res.form();
+                    for column in &table.columns {
+                        if let Some(why) =
+                            sensitive_fields::reason(column.source, false, false, table_block.resource_is_user_model())
+                            && matches!(why, sensitive_fields::Reason::Credential)
+                        {
+                            return Err(format!(
+                                "`{where_block}`: column `{}` is blocked because it is sensitive ({}).",
+                                column.source,
+                                why.text(Lang::En)
+                            ));
+                        }
+                        if matches!(column.schema.kind, ColumnKind::Image { .. }) {
+                            check_image_source(target_slug, "table column", &column.schema.name, &target_form)?;
+                        }
+                        if column.schema.searchable && !crate::search::sql::plain_identifier(column.source) {
+                            return Err(format!(
+                                "`{where_block}`: the searchable column `{}` must have a plain name (letters, digits, `_`).",
+                                column.source
+                            ));
+                        }
+                        check_relation_column(&format!("`{where_block}`"), column)?;
+                        if let Some(rel) = &column.relation {
+                            check_relation(&where_block, rel, models)?;
+                        }
+                    }
+                    for filter in &table.filters {
+                        if let Some(rel) = &filter.relation {
+                            check_relation(&where_block, rel, models)?;
+                        }
+                    }
+                    check_column_limits(&where_block, &table.columns)?;
+                    check_filter_defaults(&where_block, &table.filters)?;
+                    check_empty_action(&where_block, table)?;
+                }
+                CustomPageBlockEntry::Form(form_block) => {
+                    let bid = form_block.id();
+                    if !valid_slug(bid) {
+                        return Err(format!(
+                            "custom page `{slug}` form block id `{bid}` must use lowercase letters, digits and `-`."
+                        ));
+                    }
+                    if !block_ids.insert(bid) {
+                        return Err(format!("custom page `{slug}`: two blocks use the id `{bid}`."));
+                    }
+                    if form_block.title().trim().is_empty() {
+                        return Err(format!(
+                            "custom page `{slug}` form block `{bid}`: title cannot be empty."
+                        ));
+                    }
+                    if let Some(lbl) = form_block.submit_label()
+                        && lbl.trim().is_empty()
+                    {
+                        return Err(format!(
+                            "custom page `{slug}` form block `{bid}`: submit_label cannot be empty."
+                        ));
+                    }
+                    if form_block.has_save() && !form_block.has_can_save() {
+                        return Err(format!(
+                            "custom page `{slug}` form `{bid}` has `.save(..)` without `.can_save(..)`. \
+                             Add `.can_save(Policy::...)`: form saves deny by default."
+                        ));
+                    }
+                    if form_block.has_can_save() && !form_block.has_save() {
+                        return Err(format!(
+                            "custom page `{slug}` form `{bid}` has `.can_save(..)` without `.save(..)`; \
+                             add `.save(..)` or remove `.can_save(..)`."
+                        ));
+                    }
+                    let where_block = format!("custom page `{slug}` form `{bid}`");
+                    let form = form_block.form_spec();
+                    if form.fields.is_empty() {
+                        return Err(format!(
+                            "`{where_block}` has no field; add at least one section with fields."
+                        ));
+                    }
+                    check_form(&where_block, user_type, true, form)?;
+                    for field in &form.fields {
+                        if let Some(why) = sensitive_fields::reason(&field.schema.name, false, false, false)
+                            && matches!(why, sensitive_fields::Reason::Credential)
+                        {
+                            return Err(format!(
+                                "`{where_block}`: field `{}` is blocked because it is sensitive ({}).",
+                                field.schema.name,
+                                why.text(Lang::En)
+                            ));
+                        }
+                        if field.upload.is_some() {
+                            return Err(format!(
+                                "`{where_block}`: field `{}` is a `FileUpload`, which a standalone `PageForm` does not support.",
+                                field.schema.name
+                            ));
+                        }
+                        if field.join.is_some() {
+                            return Err(format!(
+                                "`{where_block}`: field `{}` uses `MultiSelect::belongs_to_many`, which requires a persisted model record.",
+                                field.schema.name
+                            ));
+                        }
+                        if let Some(rel) = &field.relation {
+                            check_relation(&where_block, rel, models)?;
+                        }
+                    }
+                }
             }
         }
     }

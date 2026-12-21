@@ -87,6 +87,15 @@ function statNote(stat: Stat, text: Text): string | undefined {
   return prev ?? stat.description;
 }
 
+// Fewer than four stats fill the row on wide screens instead of leaving empty columns; on the two-column narrow
+// grid an odd last card takes the whole row.
+const WIDE_COLUMNS: Record<number, string> = {
+  1: "min-[901px]:grid-cols-1",
+  2: "min-[901px]:grid-cols-2",
+  3: "min-[901px]:grid-cols-3",
+};
+const LONE_LAST_CARD = "max-[900px]:[&>*:last-child:nth-child(odd)]:col-span-2";
+
 export function StatsWidget({ widget, ctx }: { widget: StatsNode; ctx: WidgetContext }) {
   const api = useApi();
   const query = useQuery({
@@ -126,7 +135,7 @@ export function StatsWidget({ widget, ctx }: { widget: StatsNode; ctx: WidgetCon
       )}
     >
       <Title title={widget.title} />
-      <KpiGrid className="flex-1">
+      <KpiGrid className={cx("flex-1", WIDE_COLUMNS[stats.length], LONE_LAST_CARD)}>
         {stats.map((stat, i) => (
           <Kpi
             key={i}

@@ -14,6 +14,7 @@ use Tinoleaf\Panel;
 use Tinoleaf\Schema\Icon;
 use Tinoleaf\Support\UrlRule;
 use Tinoleaf\Widgets\TableWidget;
+use Tinoleaf\Widgets\Widget;
 
 /**
  * Static (no-database) boot-time validator for a `Panel`, its menu clusters, resources, policies,
@@ -129,11 +130,63 @@ final class PanelChecker
             $inspectedResources[] = [$resourceClass, $meta];
         }
 
-        [$clusters, $resourceClusterMap] = self::validateClusters($panel, $slugs);
+        $customPageSlugs = [];
+        foreach ($panel->getCustomPages() as $customPage) {
+            $cpSlug = $customPage->getSlug();
+            if (str_starts_with($cpSlug, '_')) {
+                throw PanelConfigurationException::forPanel(
+                    $id,
+                    "custom page slug `{$cpSlug}` is reserved (slugs starting with `_` are internal endpoints); give the page another slug.",
+                );
+            }
+            if (in_array($cpSlug, ['profile', 'login', 'logout'], true)) {
+                throw PanelConfigurationException::forPanel(
+                    $id,
+                    "custom page slug `{$cpSlug}` is a reserved panel page; give the page another slug.",
+                );
+            }
+            if (! self::isValidSlug($cpSlug)) {
+                throw PanelConfigurationException::forPanel(
+                    $id,
+                    "custom page slug `{$cpSlug}` must use lowercase letters, digits and `-` (1 to 64 characters, not starting with `-`).",
+                );
+            }
+            if (isset($slugs[$cpSlug])) {
+                throw PanelConfigurationException::forPanel(
+                    $id,
+                    "custom page slug `{$cpSlug}` collides with resource `{$cpSlug}`; give the page or resource a unique slug.",
+                );
+            }
+            if (isset($customPageSlugs[$cpSlug])) {
+                throw PanelConfigurationException::forPanel(
+                    $id,
+                    "two custom pages use the slug `{$cpSlug}`; give each custom page a unique slug.",
+                );
+            }
+            $customPageSlugs[$cpSlug] = true;
+        }
+
+        [$clusters, $resourceClusterMap] = self::validateClusters($panel, $slugs, $customPageSlugs);
         $panel->setCompiledClusters($clusters, $resourceClusterMap);
 
+        /**
+         * @var array<class-string<\Tinoleaf\Resource>, array{
+         *     slug: string,
+         *     modelClass: class-string<Model>,
+         *     table: string,
+         *     keyName: string,
+         *     softDeletes: bool,
+         *     hiddenColumns: list<string>
+         * }> $metaByClass
+         */
+        $metaByClass = [];
         foreach ($inspectedResources as [$resourceClass, $meta]) {
             ResourceInspector::inspectBuilders($panel, $resourceClass, $meta, $models);
+            $metaByClass[$resourceClass] = $meta;
+        }
+
+        foreach ($panel->getCustomPages() as $customPage) {
+            ResourceInspector::inspectCustomPage($panel, $customPage, $metaByClass, $models);
         }
 
         self::checkWidgets($panel, $models);
@@ -156,8 +209,12 @@ final class PanelChecker
                 $slugs[$resourceClass::slug()] = true;
             }
         }
+        $customPageSlugs = [];
+        foreach ($panel->getCustomPages() as $customPage) {
+            $customPageSlugs[$customPage->getSlug()] = true;
+        }
 
-        [$clusters, $resourceClusterMap] = self::validateClusters($panel, $slugs);
+        [$clusters, $resourceClusterMap] = self::validateClusters($panel, $slugs, $customPageSlugs);
         $panel->setCompiledClusters($clusters, $resourceClusterMap);
     }
 
@@ -250,7 +307,19 @@ final class PanelChecker
         $panelResources = $panel->getResources();
         $ids = [];
 
-        foreach ($panel->getWidgets() as $widget) {
+        /** @var list<Widget> $allWidgets */
+        $allWidgets = $panel->getWidgets();
+        foreach ($panel->getCustomPages() as $customPage) {
+            foreach ($customPage->getBlocks() as $block) {
+                if ($block['type'] === 'widgets') {
+                    foreach ($block['widgets'] ?? [] as $cpWidget) {
+                        $allWidgets[] = $cpWidget;
+                    }
+                }
+            }
+        }
+
+        foreach ($allWidgets as $widget) {
             $wid = $widget->getId();
             if (! self::isValidSlug($wid)) {
                 throw PanelConfigurationException::forPanel(
@@ -474,12 +543,13 @@ final class PanelChecker
 
     /**
      * @param  array<string, bool>  $resourceSlugs
+     * @param  array<string, bool>  $customPageSlugs
      * @return array{
      *     0: list<array{slug: string, label: string, icon: ?Icon, sections: list<array{label: ?string, resourceSlugs: list<string>}>}>,
      *     1: array<string, int>
      * }
      */
-    private static function validateClusters(Panel $panel, array $resourceSlugs): array
+    private static function validateClusters(Panel $panel, array $resourceSlugs, array $customPageSlugs = []): array
     {
         $id = $panel->getId();
         $clusters = [];
@@ -528,6 +598,12 @@ final class PanelChecker
                         throw PanelConfigurationException::forPanel(
                             $id,
                             "cluster slug `{$slug}` collides with resource `{$slug}`; give the cluster or resource a unique slug.",
+                        );
+                    }
+                    if (isset($customPageSlugs[$slug])) {
+                        throw PanelConfigurationException::forPanel(
+                            $id,
+                            "cluster slug `{$slug}` collides with custom page `{$slug}`; give the cluster or page a unique slug.",
                         );
                     }
                     if (isset($clusterSlugs[$slug])) {
@@ -584,6 +660,21 @@ final class PanelChecker
                     }
                     $lastIdx = count($active['sections']) - 1;
                     $active['sections'][$lastIdx]['resourceSlugs'][] = $entry['resource']::slug();
+                    $activeCount++;
+                    break;
+
+                case 'custom_page':
+                    if ($active === null || ! isset($entry['custom_page'])) {
+                        break;
+                    }
+                    if ($active['sections'] === []) {
+                        $active['sections'][] = [
+                            'label' => null,
+                            'resourceSlugs' => [],
+                        ];
+                    }
+                    $lastIdx = count($active['sections']) - 1;
+                    $active['sections'][$lastIdx]['resourceSlugs'][] = $entry['custom_page']->getSlug();
                     $activeCount++;
                     break;
             }
