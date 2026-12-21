@@ -59,6 +59,17 @@ tinoleaf.NewMoneyColumn(&p.Price).
 	HideBelow(schema.BreakpointMd)
 ```
 
+### `Editable` {#editable}
+
+Enables inline currency editing via a controlled `Popover`, inheriting `Required`, `Min`, `Max`, and `DisabledWhen` / `VisibleWhen` from the matching `MoneyInput` in `Resource.Form` and validating via `Update`.
+
+```go check="NewMoneyColumn,Label,Sortable,Editable"
+tinoleaf.NewMoneyColumn(&p.Price).
+	Label("Price").
+	Sortable().
+	Editable()
+```
+
 ## Testing {#testing}
 
 ```go check="ActingAs,Get,AssertOK"
@@ -68,6 +79,7 @@ client.ActingAs(adminUser).
 ```
 
 :::cards
+- tables/inline-editing | Inline cell editing | Controlled `Popover` price edits with inline `422` validation.
 - forms/money-input | MoneyInput | IME-safe integer currency input for Go forms.
 - core-concepts/localization-and-money | Localization, VND and time zones | Minor-unit integer money rules across `schema/v1`.
 :::

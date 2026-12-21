@@ -236,8 +236,13 @@ impl Resource for OrderResource {
                     .suffix("món")
                     .hide_below(Breakpoint::Md),
             )
-            .column(MoneyColumn::make(Order::total).label("Tổng").sortable())
-            .column(status_badge())
+            .column(
+                MoneyColumn::make(Order::total)
+                    .label("Tổng")
+                    .sortable()
+                    .editable(),
+            )
+            .column(status_badge().editable())
             .column(DateColumn::make(Order::placed_at).label("Lúc đặt").sortable())
             // docs:end
             .filter(
@@ -286,7 +291,12 @@ impl Resource for OrderResource {
             Section::make("Tiền")
                 .aside()
                 .field(NumberInput::make(Order::items_count).label("Số món").min(1).required())
-                .field(MoneyInput::make(Order::total).label("Tổng").required()),
+                .field(
+                    MoneyInput::make(Order::total)
+                        .label("Tổng")
+                        .required()
+                        .disabled_when(When::is_in(Order::status, ["paid", "cancel", "refund"])),
+                ),
         )
     }
 

@@ -127,6 +127,14 @@ Turns each cell into a plain browser `<a href>` link that bypasses the SPA route
 
 Unsafe URLs or `None` are omitted from `_urls` (the cell renders as plain text) and the server logs a `warn` at most once per column per request.
 
+### `editable` {#editable}
+
+Enables inline cell editing via a controlled `Popover` backed by `PATCH {path}/_records/{resource}/{key}/_cell`. The column must not carry `.belongs_to(..)` or `.url(..)`, and `Resource::form()` must contain a non-statically-disabled `TextInput` with the same name so `required`, `max_length`, `disabled_when` / `visible_when`, and `UpdateInput` rules apply automatically.
+
+```rust check="TextColumn,make,label,editable"
+TextColumn::make(Product::name).label("Product").editable()
+```
+
 ## Testing {#testing}
 
 ```rust check="get,acting_as,assert_ok"
@@ -135,6 +143,7 @@ rows.assert_ok();
 ```
 
 :::cards
+- tables/inline-editing | Inline cell editing | Controlled `Popover` workflow, `row._can.editable_columns`, and `PATCH /_cell` security.
 - forms/text-input | TextInput | Single-line text input for create and edit forms.
 - tables/search-and-filters | Search and filters | Accent-insensitive Vietnamese search and `sort` whitelisting.
 :::

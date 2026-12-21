@@ -43,6 +43,7 @@ const SHOWCASE_KINDS = new Set<DocShowcaseKind>([
   ...COMPONENT_CATALOG.map((item) => item.id),
   "field-repeater",
   "table-reorderable",
+  "table-inline-edit",
   "widget-period",
 ]);
 const GALLERY_SCOPES = new Set<DocGalleryScope>([

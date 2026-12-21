@@ -62,6 +62,18 @@ tinoleaf.NewNumberColumn(&p.Stock).
 	HideBelow(schema.BreakpointLg)
 ```
 
+### `Editable` {#editable}
+
+Enables inline numeric editing via a controlled `Popover`, inheriting `Required`, `Min`, `Max`, `Step`, and `DisabledWhen` / `VisibleWhen` from the matching `NumberInput` in `Resource.Form` and validating via `Update`.
+
+```go check="NewNumberColumn,Label,Suffix,Sortable,Editable"
+tinoleaf.NewNumberColumn(&p.Stock).
+	Label("Stock").
+	Suffix("pcs").
+	Sortable().
+	Editable()
+```
+
 ## Testing {#testing}
 
 ```go check="ActingAs,Get,AssertOK"
@@ -71,6 +83,7 @@ client.ActingAs(adminUser).
 ```
 
 :::cards
+- tables/inline-editing | Inline cell editing | Controlled `Popover` numeric edits and `PATCH /_cell` authorization.
 - forms/number-input | NumberInput | Numeric form input with bounds, steps, and suffixes.
 - tables/money-column | MoneyColumn | Minor-unit integer money column defaulting to VND.
 :::

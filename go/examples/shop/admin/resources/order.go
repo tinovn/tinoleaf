@@ -39,7 +39,7 @@ var orderStatuses = []orderStatusOption{
 }
 
 // StatusBadge builds the colored order status badge column shared with dashboard widgets.
-func StatusBadge(o *models.Order) tinoleaf.Column {
+func StatusBadge(o *models.Order) *tinoleaf.BadgeColumn {
 	col := tinoleaf.NewBadgeColumn(&o.Status).Label("Trạng thái")
 	for _, s := range orderStatuses {
 		col.Option(string(s.value), s.label, s.color)
@@ -259,8 +259,13 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 						Suffix("món").
 						HideBelow(schema.BreakpointMd),
 				).
-				Column(tinoleaf.NewMoneyColumn(&o.Total).Label("Tổng").Sortable()).
-				Column(StatusBadge(o)).
+				Column(
+					tinoleaf.NewMoneyColumn(&o.Total).
+						Label("Tổng").
+						Sortable().
+						Editable(),
+				).
+				Column(StatusBadge(o).Editable()).
 				Column(tinoleaf.NewDateColumn(&o.PlacedAt).Label("Lúc đặt").Sortable()).
 				// docs:end
 				Filter(statusFilter.Chips()).
@@ -303,7 +308,12 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 					tinoleaf.NewSection("Tiền").
 						Aside().
 						Field(tinoleaf.NewNumberInput(&o.ItemsCount).Label("Số món").Min(1).Required()).
-						Field(tinoleaf.NewMoneyInput(&o.Total).Label("Tổng").Required()),
+						Field(
+							tinoleaf.NewMoneyInput(&o.Total).
+								Label("Tổng").
+								Required().
+								DisabledWhen(tinoleaf.WhenIn(&o.Status, "paid", "cancel", "refund")),
+						),
 				)
 		},
 		// docs:start order-infolist

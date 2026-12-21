@@ -62,6 +62,18 @@ NumberColumn::make(Product::stock)
     .hide_below(Breakpoint::Lg)
 ```
 
+### `editable` {#editable}
+
+Bật sửa số trực tiếp trong ô bằng `Popover` điều khiển, tự động kế thừa `required`, `min`, `max`, `step`, `disabled_when` / `visible_when` từ `NumberInput` tương ứng trong `Resource::form()` và kiểm qua `Resource::UpdateInput`.
+
+```rust check="NumberColumn,make,label,suffix,sortable,editable"
+NumberColumn::make(Product::stock)
+    .label("Tồn kho")
+    .suffix("cái")
+    .sortable()
+    .editable()
+```
+
 ## Kiểm thử {#kiem-thu}
 
 ```rust check="get,acting_as,assert_ok"
@@ -72,6 +84,7 @@ app.get("/admin/_rows/products?sort=stock&dir=desc")
 ```
 
 :::cards
+- tables/inline-editing | Sửa trực tiếp trong ô | Sửa nhanh ô số bằng `Popover` và hợp đồng bảo mật `PATCH /_cell`.
 - forms/number-input | NumberInput | Ô nhập số có ngưỡng và đơn vị trên biểu mẫu.
 - tables/money-column | MoneyColumn | Cột tiền tệ số nguyên mặc định VND.
 :::

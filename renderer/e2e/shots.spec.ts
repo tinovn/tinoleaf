@@ -35,6 +35,10 @@ for (const mode of MODES) {
     await shoot(page, `tong-quan-${mode.name}`);
     await page.goto("/admin/products");
     await shoot(page, `danh-sach-${mode.name}`);
+    await page.getByRole("button", { name: /^Sửa Giá bán:/ }).first().click();
+    await expect(page.getByRole("dialog", { name: /^Sửa Giá bán:/ })).toBeVisible();
+    await shoot(page, `sua-trong-o-${mode.name}`);
+    await page.keyboard.press("Escape");
     const rows = await page.request.get("/admin/_rows/products?q=banh+kem+dau", { headers: { Accept: "application/json" } });
     const key = String(((await rows.json()) as { data: { _key: string | number }[] }).data[0]?._key);
     await page.goto(`/admin/products/${key}/edit`);

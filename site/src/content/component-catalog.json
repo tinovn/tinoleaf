@@ -297,6 +297,17 @@
       "summary": { "vi": "Tay nắm kéo thả và phím mũi tên đổi thứ tự dòng, lưu một lần cho cả danh sách.", "en": "Drag handles and arrow keys reorder rows, saved once for the whole list." }
     },
     {
+      "id": "table-inline-edit",
+      "slug": "tables/inline-editing",
+      "group": "columns",
+      "schemaType": "editable",
+      "rustName": "Column::editable",
+      "goName": "(*Column).Editable",
+      "phpName": "Column::editable",
+      "title": { "vi": "Sửa trực tiếp trong ô", "en": "Inline cell editing" },
+      "summary": { "vi": "Bấm ô mở Popover sửa nhanh chữ, số, tiền tệ và nhãn trạng thái có nút Huỷ/Lưu và kiểm quyền.", "en": "Click a cell to open a controlled Popover for text, number, money, and status badges with Save/Cancel and policy checks." }
+    },
+    {
       "id": "filter-select",
       "slug": "tables/select-filter",
       "group": "filters",

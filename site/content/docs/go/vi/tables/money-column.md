@@ -59,6 +59,17 @@ tinoleaf.NewMoneyColumn(&p.Price).
 	HideBelow(schema.BreakpointMd)
 ```
 
+### `Editable` {#editable}
+
+Bật sửa số tiền trực tiếp trong ô bằng `Popover` có đơn vị tiền tệ, tự động kế thừa `Required`, `Min`, `Max`, `DisabledWhen` / `VisibleWhen` từ `MoneyInput` tương ứng trong `Resource.Form` và kiểm qua `Update`.
+
+```go check="NewMoneyColumn,Label,Sortable,Editable"
+tinoleaf.NewMoneyColumn(&p.Price).
+	Label("Giá bán").
+	Sortable().
+	Editable()
+```
+
 ## Kiểm thử {#kiem-thu}
 
 ```go check="ActingAs,Get,AssertOK"
@@ -68,6 +79,7 @@ client.ActingAs(adminUser).
 ```
 
 :::cards
+- tables/inline-editing | Sửa trực tiếp trong ô | Sửa giá nhanh bằng `Popover` có kiểm lỗi `422` tại chỗ.
 - forms/money-input | MoneyInput | Ô nhập tiền tệ số nguyên trên biểu mẫu Go.
 - core-concepts/localization-and-money | Tiếng Việt, tiền VND và múi giờ | Quy ước lưu số nguyên tiền tệ trong `schema/v1`.
 :::

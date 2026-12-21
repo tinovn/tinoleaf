@@ -62,6 +62,18 @@ tinoleaf.NewNumberColumn(&p.Stock).
 	HideBelow(schema.BreakpointLg)
 ```
 
+### `Editable` {#editable}
+
+Bật sửa số trực tiếp trong ô bằng `Popover` điều khiển, tự động kế thừa `Required`, `Min`, `Max`, `Step`, `DisabledWhen` / `VisibleWhen` từ `NumberInput` tương ứng trong `Resource.Form` và kiểm qua `Update`.
+
+```go check="NewNumberColumn,Label,Suffix,Sortable,Editable"
+tinoleaf.NewNumberColumn(&p.Stock).
+	Label("Tồn kho").
+	Suffix("cái").
+	Sortable().
+	Editable()
+```
+
 ## Kiểm thử {#kiem-thu}
 
 ```go check="ActingAs,Get,AssertOK"
@@ -71,6 +83,7 @@ client.ActingAs(adminUser).
 ```
 
 :::cards
+- tables/inline-editing | Sửa trực tiếp trong ô | Sửa nhanh ô số bằng `Popover` và hợp đồng bảo mật `PATCH /_cell`.
 - forms/number-input | NumberInput | Ô nhập số có ngưỡng và đơn vị trên biểu mẫu Go.
 - tables/money-column | MoneyColumn | Cột tiền tệ số nguyên mặc định VND.
 :::

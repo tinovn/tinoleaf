@@ -48,6 +48,26 @@ BadgeColumn::make('status')
     ->hideBelow(Breakpoint::Md);
 ```
 
+### `editable` và `editableOptions` {#editable}
+
+Bật đổi trạng thái trực tiếp trong ô bằng hộp chọn trong `Popover`, kế thừa lựa chọn tĩnh từ trường `Select` hoặc `Radio` cùng tên trong `Resource::form()`. Dùng `->editableOptions([...])` khi chỉ cho phép chuyển nhanh sang một tập con trạng thái hợp lệ.
+
+```php check="BadgeColumn,Color,option,editable,editableOptions"
+BadgeColumn::make('status')
+    ->option('new', 'Chờ xử lý', Color::Warning)
+    ->option('ship', 'Đang giao', Color::Info)
+    ->option('paid', 'Đã thanh toán', Color::Success)
+    ->editable();
+
+BadgeColumn::make('status')
+    ->option('new', 'Chờ xử lý', Color::Warning)
+    ->option('ship', 'Đang giao', Color::Info)
+    ->editableOptions([
+        'new' => 'Chờ xử lý',
+        'ship' => 'Đang giao',
+    ]);
+```
+
 ## Kiểm thử {#kiem-thu}
 
 ```php check="Json,Rows"
@@ -58,6 +78,7 @@ $rows = Json::decode(Rows::class, $response->getContent());
 ```
 
 :::cards
+- tables/inline-editing | Sửa trực tiếp trong ô | Đổi trạng thái ngay trên bảng với kiểm quyền từng dòng.
 - tables/select-filter | SelectFilter | Kết hợp `SelectFilter::make('status')->chips()` để lọc nhanh theo trạng thái.
 - reference/icons-and-colors | Biểu tượng, màu và khung | Tra cứu đủ 5 giá trị `Color`.
 :::

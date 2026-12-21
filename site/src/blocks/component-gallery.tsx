@@ -316,6 +316,26 @@ function MiniPreview({ kind, en }: { kind: DocShowcaseKind; en: boolean }) {
           </div>
         </div>
       );
+    case "table-inline-edit":
+      return (
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-panel px-3 py-1.5 text-[12px]">
+            <span className="truncate font-medium text-ink">Bánh kem dâu</span>
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-dashed border-brand-ink bg-brand-50/60 px-2 py-0.5 font-semibold text-ink tabular-nums">
+              <Pencil className="size-3 text-brand-ink" strokeWidth={2} />
+              {en ? "₫390,000" : "390.000 đ"}
+            </span>
+          </div>
+          <div className="flex items-center justify-end gap-1.5 text-[10.5px]">
+            <span className="rounded-md border border-line bg-panel px-2 py-0.5 font-medium text-ink-2">
+              {en ? "Cancel" : "Huỷ"}
+            </span>
+            <span className="rounded-md bg-brand-fill px-2 py-0.5 font-semibold text-on-brand">
+              {en ? "Save" : "Lưu"}
+            </span>
+          </div>
+        </div>
+      );
     case "filter-select":
       return (
         <div className="flex flex-wrap items-center gap-1.5">

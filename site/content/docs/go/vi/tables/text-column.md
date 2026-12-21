@@ -123,6 +123,14 @@ Gắn liên kết cho từng ô bằng `.URL(func(*M) string)` (trả chuỗi r�
 - **Kiểm lúc khởi động:** gọi `.Download()` mà không có `.URL(..)` hoặc truyền sai kiểu model `*M` sẽ dừng khởi động.
 - **Xuất CSV:** luôn chỉ xuất giá trị văn bản của ô như cũ, không xuất URL.
 
+### `Editable` {#editable}
+
+Bật sửa trực tiếp trong ô bằng `Popover` điều khiển (gửi `PATCH {path}/_records/{resource}/{key}/_cell`). Cột không được dùng `BelongsTo` hay `.URL(..)`, và phải có một `TextInput` cùng tên không khoá tĩnh trong `Resource.Form` để kế thừa `Required`, `MaxLength`, `DisabledWhen` / `VisibleWhen` và luật `Update`.
+
+```go check="NewTextColumn,Label,Editable"
+tinoleaf.NewTextColumn(&p.Name).Label("Sản phẩm").Editable()
+```
+
 ## Kiểm thử {#kiem-thu}
 
 ```go check="ActingAs,Get,AssertOK"
@@ -132,6 +140,7 @@ client.ActingAs(adminUser).
 ```
 
 :::cards
+- tables/inline-editing | Sửa trực tiếp trong ô | Cơ chế `Popover`, `row._can.editable_columns` và bảo mật `PATCH /_cell`.
 - forms/text-input | TextInput | Ô nhập chữ một dòng trên biểu mẫu Go.
 - tables/sqlitefold | Gói sqlitefold và fold | Cơ chế hàm SQL `tinoleaf_fold` tìm tiếng Việt không dấu.
 :::

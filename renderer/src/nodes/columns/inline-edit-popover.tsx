@@ -57,7 +57,7 @@ const NUMBER_MARKS = {
 } as const;
 
 export function asInlineEditableColumn(column: Column, row: Row, ctx: CellContext): EditableColumn | null {
-  if (!ctx.resourceSlug || row._can.trashed) return null;
+  if ((!ctx.resourceSlug && !ctx.onInlineCellSave) || row._can.trashed) return null;
   if (column.type !== "text" && column.type !== "number" && column.type !== "money" && column.type !== "badge") {
     return null;
   }
@@ -149,14 +149,16 @@ export interface InlineEditPopoverProps {
   ctx: CellContext;
 }
 
-export function InlineEditPopover({ column, value, row, ctx }: InlineEditPopoverProps) {
-  const api = useApi();
-  const queryClient = useQueryClient();
+interface InlineEditPopoverControlProps extends InlineEditPopoverProps {
+  onSave: (nextValue: Scalar) => Promise<void>;
+  onNotFound?: () => void;
+}
+
+function InlineEditPopoverControl({ column, value, ctx, onSave, onNotFound }: InlineEditPopoverControlProps) {
   const toast = useToast();
   const controlId = useId();
   const errorId = `${controlId}-error`;
   const spec = column.editable!;
-  const resourceSlug = ctx.resourceSlug!;
   const { locale, text: t } = ctx;
 
   const [open, setOpen] = useState(false);
@@ -217,14 +219,9 @@ export function InlineEditPopover({ column, value, row, ctx }: InlineEditPopover
     setSaving(true);
     setError(null);
     try {
-      await api.updateCell(resourceSlug, row._key, {
-        column: column.name,
-        value: toSubmittedScalar(),
-      });
+      await onSave(toSubmittedScalar());
       setOpen(false);
       toast({ tone: "ok", title: t.inlineEditSaved(column.label) });
-      await queryClient.invalidateQueries({ queryKey: queryKeys.rowsOf(resourceSlug) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.schemas() });
     } catch (err) {
       if (isApiError(err, "unauthenticated") || isApiError(err, "user-changed")) return;
       if (isApiError(err, "validation")) {
@@ -241,7 +238,7 @@ export function InlineEditPopover({ column, value, row, ctx }: InlineEditPopover
       } else if (isApiError(err, "not-found")) {
         setOpen(false);
         toast({ tone: "bad", title: t.notFoundTitle, text: t.notFoundText, duration: 0 });
-        void queryClient.invalidateQueries({ queryKey: queryKeys.rowsOf(resourceSlug) });
+        onNotFound?.();
       } else if (isApiError(err, "throttled")) {
         setError(retryAfterText(t, err.retryAfter));
       } else if (isApiError(err, "network")) {
@@ -260,6 +257,7 @@ export function InlineEditPopover({ column, value, row, ctx }: InlineEditPopover
   // and screen readers announce both the column action and the current cell value.
   const triggerLabel = summary ? `${baseLabel}: ${summary}` : baseLabel;
   const isNumeric = column.type === "number" || column.type === "money";
+  const hasCopyButton = column.type === "text" && Boolean(column.copyable) && !isEmpty(value);
 
   const renderControl = () => {
     const describedBy = error ? errorId : undefined;
@@ -371,8 +369,9 @@ export function InlineEditPopover({ column, value, row, ctx }: InlineEditPopover
       onOpenChange={handleOpenChange}
       placement={isNumeric ? "bottom-end" : "bottom-start"}
       triggerClassName={cx(
-        "group/cell -mx-1.5 -my-1 inline-flex min-h-8 max-w-full cursor-pointer items-center gap-1.5 rounded-lg border border-dashed px-1.5 py-1 text-left transition-colors",
-        isNumeric && "md:justify-end",
+        "group/cell -my-1 inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-dashed px-2 py-1 text-left transition-colors",
+        hasCopyButton ? "-ml-2 min-w-0" : "-mx-2 max-w-[calc(100%+16px)]",
+        isNumeric && "md:flex-row-reverse",
         open
           ? "border-brand-ink bg-brand-50/50"
           : "border-transparent hover:border-line-strong hover:bg-panel-2/70 focus-visible:border-line-strong",
@@ -432,7 +431,7 @@ export function InlineEditPopover({ column, value, row, ctx }: InlineEditPopover
     </Popover>
   );
 
-  if (column.type === "text" && column.copyable && !isEmpty(value)) {
+  if (hasCopyButton) {
     return (
       <span onClick={(e) => e.stopPropagation()} className="inline-flex max-w-full items-center gap-1">
         {popover}
@@ -441,9 +440,43 @@ export function InlineEditPopover({ column, value, row, ctx }: InlineEditPopover
     );
   }
 
+  return <span onClick={(e) => e.stopPropagation()}>{popover}</span>;
+}
+
+function ServerInlineEditPopover(props: InlineEditPopoverProps) {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const resourceSlug = props.ctx.resourceSlug!;
+
+  const handleSave = async (nextValue: Scalar) => {
+    await api.updateCell(resourceSlug, props.row._key, {
+      column: props.column.name,
+      value: nextValue,
+    });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.rowsOf(resourceSlug) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.schemas() });
+  };
+
   return (
-    <span onClick={(e) => e.stopPropagation()} className="inline-flex max-w-full items-center">
-      {popover}
-    </span>
+    <InlineEditPopoverControl
+      {...props}
+      onSave={handleSave}
+      onNotFound={() => void queryClient.invalidateQueries({ queryKey: queryKeys.rowsOf(resourceSlug) })}
+    />
   );
+}
+
+export function InlineEditPopover(props: InlineEditPopoverProps) {
+  const offlineSave = props.ctx.onInlineCellSave;
+  if (offlineSave) {
+    return (
+      <InlineEditPopoverControl
+        {...props}
+        onSave={async (nextValue) => {
+          await offlineSave({ row: props.row, column: props.column.name, value: nextValue });
+        }}
+      />
+    );
+  }
+  return <ServerInlineEditPopover {...props} />;
 }

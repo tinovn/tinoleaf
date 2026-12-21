@@ -10,6 +10,8 @@ export interface CellContext {
   text: Text;
   /** Resource slug on the resource's main list page (enables InlineEditPopover; omitted on widgets, relations, and PageTable). */
   resourceSlug?: string;
+  /** Offline save handler for static documentation showcases (throws ApiError on validation failure). */
+  onInlineCellSave?: (params: { row: Row; column: string; value: Scalar }) => void | Promise<void>;
 }
 
 export interface CellProps<C extends Column> {

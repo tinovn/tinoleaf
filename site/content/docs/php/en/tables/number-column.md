@@ -62,6 +62,18 @@ NumberColumn::make('stock')
     ->hideBelow(Breakpoint::Lg);
 ```
 
+### `editable` {#editable}
+
+Enables inline numeric editing via a controlled `Popover`, inheriting `required`, `min`, `max`, `step`, and `disabledWhen` / `visibleWhen` from the matching `NumberInput` in `Resource::form()` and validating via `Resource::rules($record)`.
+
+```php check="NumberColumn,label,suffix,sortable,editable"
+NumberColumn::make('stock')
+    ->label('Stock')
+    ->suffix('pcs')
+    ->sortable()
+    ->editable();
+```
+
 ## Testing {#testing}
 
 ```php check="Json,Rows"
@@ -72,6 +84,7 @@ $rows = Json::decode(Rows::class, $response->getContent());
 ```
 
 :::cards
+- tables/inline-editing | Inline cell editing | Controlled `Popover` numeric edits and `PATCH /_cell` authorization.
 - forms/number-input | NumberInput | Numeric form input with bounds, steps, and suffixes.
 - tables/money-column | MoneyColumn | Minor-unit integer money column defaulting to VND.
 :::

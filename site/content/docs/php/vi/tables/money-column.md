@@ -59,6 +59,17 @@ MoneyColumn::make('price')
     ->hideBelow(Breakpoint::Md);
 ```
 
+### `editable` {#editable}
+
+Bật sửa số tiền trực tiếp trong ô bằng `Popover` có đơn vị tiền tệ, tự động kế thừa `required`, `min`, `max`, `disabledWhen` / `visibleWhen` từ `MoneyInput` tương ứng trong `Resource::form()` và kiểm qua `Resource::rules($record)`.
+
+```php check="MoneyColumn,label,sortable,editable"
+MoneyColumn::make('price')
+    ->label('Giá bán')
+    ->sortable()
+    ->editable();
+```
+
 ## Kiểm thử {#kiem-thu}
 
 ```php check="Json,Rows"
@@ -69,6 +80,7 @@ $rows = Json::decode(Rows::class, $response->getContent());
 ```
 
 :::cards
+- tables/inline-editing | Sửa trực tiếp trong ô | Sửa giá nhanh bằng `Popover` có kiểm lỗi `422` tại chỗ.
 - forms/money-input | MoneyInput | Ô nhập tiền tệ số nguyên trên biểu mẫu PHP.
 - core-concepts/localization-and-money | Tiếng Việt, tiền VND và múi giờ | Quy ước lưu số nguyên tiền tệ trong `schema/v1`.
 :::

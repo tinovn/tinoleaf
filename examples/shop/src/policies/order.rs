@@ -2,7 +2,7 @@
 
 use laravel::auth::policy;
 
-use crate::models::{Order, User};
+use crate::models::{Order, OrderStatus, User};
 
 pub struct OrderPolicy;
 
@@ -20,8 +20,8 @@ impl OrderPolicy {
         user.is_admin
     }
 
-    pub fn update(user: &User, _record: &Order) -> bool {
-        user.is_admin
+    pub fn update(user: &User, record: &Order) -> bool {
+        user.is_admin && record.status != OrderStatus::Cancel
     }
 
     pub fn delete(user: &User, _record: &Order) -> bool {

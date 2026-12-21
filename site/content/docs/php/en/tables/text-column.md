@@ -123,6 +123,14 @@ Links each cell to a per-record relative path via `->url(fn (Model $record): ?st
 - **Boot checks:** calling `->download()` without `->url(..)` stops startup in `Panel::check()`.
 - **CSV export:** continues to export plain cell text only, never URLs.
 
+### `editable` {#editable}
+
+Enables inline cell editing via a controlled `Popover` backed by `PATCH {path}/_records/{resource}/{key}/_cell`. The column must not use `->belongsTo(..)` or `->url(..)`, and `Resource::form()` must contain a non-statically-disabled `TextInput` with the same name so `required`, `maxLength`, `disabledWhen` / `visibleWhen`, and `Resource::rules($record)` apply automatically.
+
+```php check="TextColumn,label,editable"
+TextColumn::make('name')->label('Product')->editable();
+```
+
 ## Testing {#testing}
 
 ```php check="Json,Rows"
@@ -133,6 +141,7 @@ $rows = Json::decode(Rows::class, $response->getContent());
 ```
 
 :::cards
+- tables/inline-editing | Inline cell editing | Controlled `Popover` workflow, `row._can.editable_columns`, and `PATCH /_cell` security.
 - forms/text-input | TextInput | Single-line text input for PHP forms.
 - tables/sqlitefold | SqliteFold and Fold | How `Tinoleaf\Search\SqliteFold` powers accent-insensitive search.
 :::
