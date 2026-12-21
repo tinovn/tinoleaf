@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Bán hàng",
+      "items": [
+        {
+          "label": "Đơn hàng",
+          "page": "orders",
+          "icon": "clipboard",
+          "badge": 38
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "dashboard",
+    "title": "Tổng quan",
+    "can": {
+      "create": false,
+      "update": false,
+      "delete": false
+    }
+  },
+  "widgets": [
+    {
+      "type": "stats",
+      "id": "tong-quan"
+    },
+    {
+      "type": "table",
+      "id": "don-moi-nhat",
+      "title": "Đơn mới nhất",
+      "resource": "orders",
+      "columns": [
+        {
+          "type": "text",
+          "name": "code",
+          "label": "Đơn",
+          "mono": true
+        },
+        {
+          "type": "money",
+          "name": "total",
+          "label": "Tổng",
+          "currency": "VND"
+        }
+      ]
+    }
+  ],
+  "period": {
+    "presets": [
+      {
+        "value": "today",
+        "label": "Hôm nay"
+      },
+      {
+        "value": "7d",
+        "label": "7 ngày"
+      },
+      {
+        "value": "30d",
+        "label": "30 ngày"
+      },
+      {
+        "value": "quarter",
+        "label": "Quý này"
+      }
+    ],
+    "default_period": "30d",
+    "allow_custom": true,
+    "allow_compare": true,
+    "default_compare": true,
+    "max_days": 366
+  }
+}

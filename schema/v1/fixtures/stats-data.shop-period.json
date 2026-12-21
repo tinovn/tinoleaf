@@ -1,0 +1,43 @@
+{
+  "stats": [
+    {
+      "label": "Doanh thu",
+      "value": 128400000,
+      "format": "money",
+      "currency": "VND",
+      "icon": "coins",
+      "color": "success",
+      "badge": {
+        "label": "+12,1%",
+        "color": "success"
+      },
+      "previous_value": "114.540.000 đ"
+    },
+    {
+      "label": "Đơn hàng",
+      "value": 1204,
+      "format": "number",
+      "icon": "clipboard",
+      "color": "info",
+      "badge": {
+        "label": "+8,4%",
+        "color": "success"
+      },
+      "description": "12 chờ xử lý",
+      "previous_value": "1.111"
+    },
+    {
+      "label": "Giá trị đơn trung bình",
+      "value": 106645,
+      "format": "money",
+      "currency": "VND",
+      "icon": "card",
+      "color": "neutral",
+      "badge": {
+        "label": "+3,4%",
+        "color": "success"
+      },
+      "previous_value": "103.096 đ"
+    }
+  ]
+}

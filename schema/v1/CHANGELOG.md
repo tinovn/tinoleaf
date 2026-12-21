@@ -6,6 +6,11 @@
 - Mỗi lần thêm: sửa `tinoleaf.schema.json` + kiểu Rust ở `crates/tinoleaf/src/schema/` + fixture (`page.all-kinds.json` phải dùng mọi loại nút), chạy `pnpm schema:types`, ghi một mục dưới đây (ngày, thêm gì, vì sao), báo renderer (tds-04) và bản Go.
 - Máy chủ của mọi ngôn ngữ phát cùng JSON; xem `http-contract.md`.
 
+## 1.14 · 22/12/2026 · bộ chọn kỳ cho Tổng quan
+Chỉ thêm, tương thích ngược 100% với `1.0` → `1.13`:
+- **Bộ chọn kỳ cho Tổng quan (`Page.period`, `DashboardPeriodSpec`, `PeriodPreset`, `PeriodPresetKind`, `Stat.previous_value`):** thêm `$defs` `PeriodPresetKind` (`"today" | "7d" | "30d" | "quarter" | "year"`), `PeriodPreset` (`{ value, label }`), `DashboardPeriodSpec` (`{ presets (1..=6), default_period, allow_custom?: true, allow_compare?: true, default_compare?: true, max_days? (1..=731) }`), mở rộng `Page` thêm `period?: DashboardPeriodSpec` (phát trên trang `kind = "dashboard"` khi panel bật `dashboard_period`) và mở rộng `Stat` thêm `previous_value?: string` (giá trị kỳ trước đã định dạng khi bật so với kỳ trước). Mở rộng `GET {path}/_widgets/{id}` thêm tham số `period`, `from`, `to`, `compare` quy đổi theo `panel.timezone` (ghi ở `http-contract.md` §4, §5).
+- **Fixture:** thêm `page.shop-dashboard-period.json` và `stats-data.shop-period.json`.
+
 ## 1.13 · 19/12/2026 · thanh trên gọn, chọn ngữ cảnh, cảnh đăng nhập riêng
 Chỉ thêm, tương thích ngược 100% với `1.0` → `1.12`:
 - **Thanh trên gọn (`PanelInfo.compact_topbar`):** mở rộng `PanelInfo` thêm `compact_topbar?: true` (`const: true`, vắng khi tắt, có trong cả `Boot` và `Page`). Khi đặt, thanh trên chuyển chọn ngôn ngữ, nút đổi giao diện sáng/tối và nhãn môi trường (`environment_label` qua prop `env` của `Topbar`) vào menu tài khoản ở mọi độ rộng (ngăn kéo thanh bên dưới 768 px giữ nguyên `env`); vắng giữ nguyên như cũ. Ghi ở `http-contract.md` §2.

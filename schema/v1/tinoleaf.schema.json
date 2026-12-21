@@ -697,6 +697,9 @@
         },
         "cluster": {
           "$ref": "#/$defs/ClusterNav"
+        },
+        "period": {
+          "$ref": "#/$defs/DashboardPeriodSpec"
         }
       },
       "required": [
@@ -3585,12 +3588,82 @@
         },
         "color": {
           "$ref": "#/$defs/Color"
+        },
+        "previous_value": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Formatted value from the previous comparison period when comparison is active."
         }
       },
       "required": [
         "label",
         "value",
         "format"
+      ],
+      "additionalProperties": false
+    },
+    "PeriodPresetKind": {
+      "type": "string",
+      "enum": [
+        "today",
+        "7d",
+        "30d",
+        "quarter",
+        "year"
+      ],
+      "description": "Built-in dashboard period preset identifier."
+    },
+    "PeriodPreset": {
+      "type": "object",
+      "description": "One selectable period preset on the dashboard header.",
+      "properties": {
+        "value": {
+          "$ref": "#/$defs/PeriodPresetKind"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "value",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "DashboardPeriodSpec": {
+      "type": "object",
+      "description": "Page-level period picker configuration emitted on a dashboard Page.",
+      "properties": {
+        "presets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PeriodPreset"
+          },
+          "minItems": 1,
+          "maxItems": 6
+        },
+        "default_period": {
+          "$ref": "#/$defs/PeriodPresetKind"
+        },
+        "allow_custom": {
+          "const": true
+        },
+        "allow_compare": {
+          "const": true
+        },
+        "default_compare": {
+          "const": true
+        },
+        "max_days": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 731
+        }
+      },
+      "required": [
+        "presets",
+        "default_period"
       ],
       "additionalProperties": false
     },
