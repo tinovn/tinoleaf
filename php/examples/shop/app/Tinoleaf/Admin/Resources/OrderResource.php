@@ -50,6 +50,8 @@ use Tinoleaf\Tables\Columns\MoneyColumn;
 use Tinoleaf\Tables\Columns\NumberColumn;
 use Tinoleaf\Tables\Columns\TextColumn;
 use Tinoleaf\Tables\CsvExport;
+use Tinoleaf\Tables\Filters\AdvancedFilterField;
+use Tinoleaf\Tables\Filters\DateRangeFilter;
 use Tinoleaf\Tables\Filters\SelectFilter;
 use Tinoleaf\Tables\SortDirection;
 use Tinoleaf\Tables\Table;
@@ -133,7 +135,12 @@ final class OrderResource extends Resource
             ->column(self::statusBadge())
             ->column(DateColumn::make('placed_at')->label('Lúc đặt')->sortable())
             // docs:end
+            // docs:start order-advanced-filters
             ->filter($statusFilter->chips())
+            ->filter(DateRangeFilter::make('placed_at')->label('Ngày đặt')->presets())
+            ->advancedFilters()
+            ->advancedFilterField(AdvancedFilterField::text('note')->label('Ghi chú'))
+            // docs:end
             ->defaultSort('placed_at', SortDirection::Desc)
             ->viewAction()
             ->action(self::confirmOrderAction())

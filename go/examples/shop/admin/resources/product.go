@@ -79,6 +79,7 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 						TrueLabel("Đang hiện").
 						FalseLabel("Đang ẩn"),
 				).
+				AdvancedFilters().
 				DefaultSort(&p.Name, tinoleaf.Asc).
 				ViewAction().
 				EditAction().

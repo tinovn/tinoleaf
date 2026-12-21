@@ -41,6 +41,20 @@ for (const mode of MODES) {
     await shoot(page, `sua-${mode.name}`);
     await page.goto("/admin/shift-ops");
     await shoot(page, `trang-tuy-bien-${mode.name}`);
+    const sampleRules = encodeURIComponent(
+      JSON.stringify({
+        match: "all",
+        rules: [
+          { field: "total", op: "gte", value: 200000 },
+          { field: "status", op: "eq", value: "new" },
+        ],
+      }),
+    );
+    await page.goto(`/admin/orders?rules=${sampleRules}`);
+    await page.getByRole("combobox", { name: "Mốc nhanh Ngày đặt" }).selectOption("7d");
+    await page.getByRole("button", { name: "Bộ lọc 2" }).click();
+    await expect(page.getByRole("dialog", { name: "Bộ lọc" })).toBeVisible();
+    await shoot(page, `loc-nang-cao-${mode.name}`);
     await context.close();
   });
 }
