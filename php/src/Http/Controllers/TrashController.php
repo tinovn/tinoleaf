@@ -366,13 +366,13 @@ final class TrashController
         $driverCode = isset($e->errorInfo[1]) ? (int) $e->errorInfo[1] : 0;
         $msg = strtolower($e->getMessage());
 
-        if ($sqlState === '23503') {
+        if ($sqlState === '23503' || $sqlState === '23001') {
             return true;
         }
         if ($driverCode === 1451 || $driverCode === 787) {
             return true;
         }
-        if (str_contains($msg, 'foreign key constraint fail') || str_contains($msg, 'violates foreign key constraint')) {
+        if (str_contains($msg, 'foreign key constraint')) {
             return true;
         }
 

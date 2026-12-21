@@ -42,6 +42,9 @@ final class TwoFactorManagerTest extends TestCase
 
     private function runPackageMigrations(): void
     {
+        TinoleafMigrations::dropTwoFactorTable();
+        TinoleafMigrations::dropNotificationsTable();
+
         $dir = dirname(__DIR__, 2).'/database/migrations';
         foreach ([
             '0001_01_01_000001_create_tinoleaf_two_factor_table.php',

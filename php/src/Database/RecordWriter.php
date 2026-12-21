@@ -1080,7 +1080,7 @@ final class RecordWriter
                     }
 
                     if (! RecordScope::isInScope($resourceClass, $user, $saved, RecordScope::SCOPE_ANY)) {
-                        throw new RuntimeException('__TINOLEAF_OUT_OF_SCOPE__');
+                        throw new OutOfScopeException;
                     }
 
                     return $saved;
@@ -1089,7 +1089,7 @@ final class RecordWriter
         } catch (Throwable $e) {
             self::runHooks($rollbackHooks);
 
-            if ($e->getMessage() === '__TINOLEAF_OUT_OF_SCOPE__') {
+            if ($e instanceof OutOfScopeException) {
                 return self::errorResponse(403, 'This action is unauthorized.');
             }
 

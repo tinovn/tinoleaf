@@ -38,6 +38,7 @@ final class TotpVerifierAndContextTest extends TestCase
     {
         parent::setUp();
         TwoFactorManager::useCipher(null);
+        TinoleafMigrations::dropTwoFactorTable();
         TinoleafMigrations::createTwoFactorTable();
     }
 
@@ -205,6 +206,7 @@ final class TotpVerifierAndContextTest extends TestCase
 
     public function test_step_up_refuses_database_cache_inside_transaction_and_preserves_step_on_rollback(): void
     {
+        Schema::dropIfExists('cache');
         Schema::create('cache', static function (Blueprint $table): void {
             $table->string('key')->primary();
             $table->mediumText('value');

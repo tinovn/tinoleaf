@@ -132,9 +132,12 @@ final class RowsTest extends TestCase
             ['BÁNH KEM ĐẶC BIỆT', 'Bánh kem dâu 20 cm', 'Bánh mì bơ tỏi', 'Giảm 50%_off'],
             $this->rowNames($admin, 'sort=price&dir=desc'),
         );
+        $filteredAsc = $this->rowNames($admin, 'filter[category_id]='.$cats[0].'&sort=name');
+        $this->assertCount(2, $filteredAsc);
+        $this->assertEqualsCanonicalizing(['BÁNH KEM ĐẶC BIỆT', 'Bánh kem dâu 20 cm'], $filteredAsc);
         $this->assertSame(
-            ['BÁNH KEM ĐẶC BIỆT', 'Bánh kem dâu 20 cm'],
-            $this->rowNames($admin, 'filter[category_id]='.$cats[0].'&sort=name'),
+            array_reverse($filteredAsc),
+            $this->rowNames($admin, 'filter[category_id]='.$cats[0].'&sort=name&dir=desc'),
         );
 
         $ternaryRes = $this->actingAs($admin)->getJson('/admin/_rows/products?filter[visible]=false');

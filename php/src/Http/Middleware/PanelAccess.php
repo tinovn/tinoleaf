@@ -9,7 +9,9 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
+use Tinoleaf\Auth\TotpVerifier;
 use Tinoleaf\Panel;
+use Tinoleaf\RequestContext;
 use Tinoleaf\Schema\Error as SchemaError;
 use Tinoleaf\Schema\Json;
 use Tinoleaf\Support\I18n;
@@ -82,12 +84,26 @@ final class PanelAccess
     }
 
     /**
-     * Hook for P4b (`RequestContext` attachment before panel controller execution).
+     * Attaches `RequestContext` before executing the authenticated panel controller.
      */
-    private function enterAuthenticatedScope(Request $request, Panel $panel, Authenticatable $user): void {}
+    private function enterAuthenticatedScope(Request $request, Panel $panel, Authenticatable $user): void
+    {
+        $rawId = $user->getAuthIdentifier();
+        $userId = is_int($rawId) || is_string($rawId) ? (string) $rawId : '';
+        $roles = $panel->resolveUserRoles($user) ?? '';
+
+        $context = RequestContext::fromHttpRequest($request, $panel->getId(), $userId, $roles);
+        RequestContext::attach($request, $context);
+        $request->attributes->set(self::ATTR_CONTEXT, $context);
+    }
 
     /**
-     * Hook for P4b (persisting consumed `verifyTotp` time steps via `keepStepUsed` after transaction exit).
+     * Re-marks consumed `verifyTotp` time steps via `keepStepUsed` after any handler transaction has ended,
+     * and detaches `RequestContext` from `$request->attributes`.
      */
-    private function leaveAuthenticatedScope(Request $request, Panel $panel, Authenticatable $user): void {}
+    private function leaveAuthenticatedScope(Request $request, Panel $panel, Authenticatable $user): void
+    {
+        (new TotpVerifier)->flushUsedSteps($request);
+        RequestContext::detach($request);
+    }
 }
