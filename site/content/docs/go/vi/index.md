@@ -32,7 +32,7 @@ Tinoleaf cho [Laravel Go](https://go.laravel.com) (`github.com/tinovn/tinoleaf/g
 
 ## Bốn bước dựng panel {#bon-buoc-dung-panel}
 
-1. Cài đặt module Go công khai bằng lệnh `go get github.com/tinovn/tinoleaf/go@go/v0.2.13`.
+1. Cài đặt module Go công khai bằng lệnh `go get github.com/tinovn/tinoleaf/go@v0.2.13`.
 2. Đăng ký `tinoleaf.New(...)` trong `bootstrap/app.go` (kèm `_ "github.com/tinovn/tinoleaf/go/sqlitefold"` nếu dùng SQLite) rồi chạy `go run . tinoleaf:install`.
 3. Sinh resource từ model bằng `go run . make:tinoleaf-resource Product --generate` và mở quyền trong thư mục `policies/`.
 4. Tạo tài khoản quản trị bằng `go run . make:tinoleaf-user` và mở `/admin`.

@@ -32,7 +32,7 @@ Tinoleaf for [Laravel Go](https://go.laravel.com) (`github.com/tinovn/tinoleaf/g
 
 ## How a panel fits together {#how-it-fits-together}
 
-1. Add the public Go module with `go get github.com/tinovn/tinoleaf/go@go/v0.2.13`.
+1. Add the public Go module with `go get github.com/tinovn/tinoleaf/go@v0.2.13`.
 2. Register `tinoleaf.New(...)` in `bootstrap/app.go` (plus `_ "github.com/tinovn/tinoleaf/go/sqlitefold"` on SQLite) and run `go run . tinoleaf:install`.
 3. Generate resources from your models with `go run . make:tinoleaf-resource Product --generate` and edit `policies/`.
 4. Create an administrator with `go run . make:tinoleaf-user` and open `/admin`.
