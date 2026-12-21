@@ -86,6 +86,15 @@ export function renderCleanMarkdownFile(rawSource, label, edition, lang, snippet
       continue;
     }
 
+    const phpMatch = /^\{\{php-snippet:([a-z0-9-]+)\}\}$/.exec(trimmed);
+    if (phpMatch) {
+      const entry = snippets[`php:${phpMatch[1]}`];
+      if (!entry) throw new Error(`${label}: missing PHP snippet "${phpMatch[1]}"`);
+      out.push("```php", `// php/examples/shop/${entry.file}`, entry.code, "```");
+      i++;
+      continue;
+    }
+
     const fence = /^```([a-zA-Z0-9_-]*)(.*)$/.exec(trimmed);
     if (fence) {
       const codeLang = fence[1] || "txt";
@@ -118,7 +127,7 @@ export function renderCleanMarkdownFile(rawSource, label, edition, lang, snippet
       for (const grpKey of groupKeys) {
         out.push("", `### ${CATALOG.groupLabels[grpKey][lang]}`, "");
         for (const item of CATALOG.items.filter((it) => it.group === grpKey)) {
-          const name = edition === "go" ? item.goName : item.rustName;
+          const name = edition === "php" ? item.phpName : edition === "go" ? item.goName : item.rustName;
           out.push(`- [\`${name}\` — ${item.title[lang]}](${docUrl(item.slug, lang, edition)}): ${item.summary[lang]}`);
         }
       }
@@ -129,8 +138,8 @@ export function renderCleanMarkdownFile(rawSource, label, edition, lang, snippet
     if (trimmed === ":::demo") {
       out.push(
         lang === "vi"
-          ? "- Demo trực tuyến: `/rust/admin` (Laravel for Rust) và `/go/admin` (Laravel Go) — tài khoản `admin@example.com`, mật khẩu `tinoleaf-demo-2026`."
-          : "- Live demos: `/rust/admin` (Laravel for Rust) and `/go/admin` (Laravel Go) — account `admin@example.com`, password `tinoleaf-demo-2026`.",
+          ? "- Demo trực tuyến: `/rust/admin` (Laravel for Rust) và `/go/admin` (Laravel Go) — tài khoản `admin@example.com`, mật khẩu `tinoleaf-demo-2026`. Cả ba bản Rust, Go và PHP dùng chung một hợp đồng `schema/v1` và bộ hiển thị React; chạy Shop PHP tại máy bằng `cd php/examples/shop && php artisan serve`."
+          : "- Live demos: `/rust/admin` (Laravel for Rust) and `/go/admin` (Laravel Go) — account `admin@example.com`, password `tinoleaf-demo-2026`. Rust, Go, and PHP emit the same `schema/v1` contract and share the React renderer; run the PHP Shop app locally with `cd php/examples/shop && php artisan serve`.",
       );
       i++;
       continue;
@@ -188,7 +197,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const snippets = extractAllSnippets();
   let count = 0;
-  for (const edition of ["rust", "go"]) {
+  for (const edition of ["rust", "go", "php"]) {
     for (const lang of ["en", "vi"]) {
       const dir = join(CONTENT_DIR, edition, lang);
       for (const file of walkMd(dir)) {

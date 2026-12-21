@@ -1,23 +1,33 @@
 "use client";
-// Home hero section (#top): headline, CTAs, synced Rust|Go selector, typing install command with real copy button,
+// Home hero section (#top): headline, CTAs, synced Rust|Go|PHP selector, typing install command with real copy button,
 // and floating hero artwork with a pulsing green glow over the leaf.
 import { CopyButton, cx, FOCUS_RING, useTinoLink, useToast } from "@tino/ui";
 import { ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { HomeContent } from "../content/home-data";
 import { useSiteEnv } from "../env";
-import { GO_INSTALL, INSTALL } from "../lib/install-commands";
-import { useServerStack } from "./stack-tabs";
+import { GO_INSTALL, INSTALL, PHP_INSTALL } from "../lib/install-commands";
+import { useServerStack, type ServerStack } from "./stack-tabs";
+
+const STACK_OPTIONS: ReadonlyArray<{ id: ServerStack; label: string; cmd: string }> = [
+  { id: "rust", label: "Rust", cmd: INSTALL },
+  { id: "go", label: "Go", cmd: GO_INSTALL },
+  { id: "php", label: "PHP", cmd: PHP_INSTALL },
+];
 
 export function HomeHero({ content }: { content: HomeContent }) {
   const { href } = useSiteEnv();
   const { Link } = useTinoLink();
   const toast = useToast();
   const [stack, setStack] = useServerStack();
-  const isRust = stack === "rust";
-  const fullCmd = isRust ? INSTALL : GO_INSTALL;
-  const otherStack = isRust ? "go" : "rust";
-  const otherCmd = isRust ? GO_INSTALL : INSTALL;
+  const activeOption = STACK_OPTIONS.find((item) => item.id === stack) ?? STACK_OPTIONS[0]!;
+  const fullCmd = activeOption.cmd;
+  const inactiveOptions = STACK_OPTIONS.filter((item) => item.id !== stack);
+  const installSr: Record<ServerStack, string> = {
+    rust: content.installRustSr,
+    go: content.installGoSr,
+    php: content.installPhpSr,
+  };
 
   // Start at full length for static HTML and prefers-reduced-motion; animate client-side when motion is allowed.
   const [typedLen, setTypedLen] = useState<number>(INSTALL.length);
@@ -109,41 +119,33 @@ export function HomeHero({ content }: { content: HomeContent }) {
 
         <div className="w-full min-w-0 flex-[0_1_560px]" data-stack-section="hero">
           <div role="group" aria-label={content.stackGroupLabel} className="mb-2 flex gap-1 text-[12px]">
-            <button
-              type="button"
-              onClick={() => setStack("rust")}
-              aria-pressed={isRust}
-              className={cx(
-                "min-h-8 cursor-pointer rounded-[7px] border px-3 transition-colors",
-                isRust
-                  ? "border-tl-ac bg-tl-sel text-tl-ink"
-                  : "border-tl-line2 bg-transparent text-tl-muted hover:text-tl-ink",
-                FOCUS_RING,
-              )}
-            >
-              Rust
-            </button>
-            <button
-              type="button"
-              onClick={() => setStack("go")}
-              aria-pressed={!isRust}
-              className={cx(
-                "min-h-8 cursor-pointer rounded-[7px] border px-3 transition-colors",
-                !isRust
-                  ? "border-tl-ac bg-tl-sel text-tl-ink"
-                  : "border-tl-line2 bg-transparent text-tl-muted hover:text-tl-ink",
-                FOCUS_RING,
-              )}
-            >
-              Go
-            </button>
+            {STACK_OPTIONS.map((opt) => {
+              const active = opt.id === stack;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setStack(opt.id)}
+                  aria-pressed={active}
+                  className={cx(
+                    "min-h-8 cursor-pointer rounded-[7px] border px-3 transition-colors",
+                    active
+                      ? "border-tl-ac bg-tl-sel text-tl-ink"
+                      : "border-tl-line2 bg-transparent text-tl-muted hover:text-tl-ink",
+                    FOCUS_RING,
+                  )}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
 
           <div
             data-stack-panel={stack}
             className="tl-k flex items-center gap-2.5 rounded-[10px] border border-tl-line2 bg-tl-code py-3 pr-3 pl-4 font-mono text-[13px]"
           >
-            <span className="sr-only">{isRust ? content.installRustSr : content.installGoSr}</span>
+            <span className="sr-only">{installSr[stack]}</span>
             <span aria-hidden="true" className="shrink-0 text-tl-ac">
               $
             </span>
@@ -171,11 +173,13 @@ export function HomeHero({ content }: { content: HomeContent }) {
             />
           </div>
 
-          {/* Keep the inactive stack install command in static HTML for SEO and crawlers. */}
-          <div data-stack-panel={otherStack} hidden>
-            <span className="sr-only">{isRust ? content.installGoSr : content.installRustSr}</span>
-            <code>{otherCmd}</code>
-          </div>
+          {/* Keep the inactive stack install commands in static HTML for SEO and crawlers. */}
+          {inactiveOptions.map((opt) => (
+            <div key={opt.id} data-stack-panel={opt.id} hidden>
+              <span className="sr-only">{installSr[opt.id]}</span>
+              <code>{opt.cmd}</code>
+            </div>
+          ))}
         </div>
       </div>
 
