@@ -40,5 +40,6 @@ final readonly class Table implements JsonSerializable
         public ?CsvImportSpec $csv_import = null,
         #[ValueKind('const_true')]
         public bool $reorderable = false,
+        public ?TableCustomizableSpec $customizable = null,
     ) {}
 }
