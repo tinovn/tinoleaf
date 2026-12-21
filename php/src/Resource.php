@@ -13,8 +13,10 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use ReflectionMethod;
 use ReflectionProperty;
+use Tinoleaf\Actions\Action;
 use Tinoleaf\Forms\Form;
 use Tinoleaf\Infolists\Infolist;
+use Tinoleaf\Relations\RelationManager;
 use Tinoleaf\Schema\Icon;
 use Tinoleaf\Schema\ResourceMeta;
 use Tinoleaf\Tables\Table;
@@ -156,13 +158,13 @@ abstract class Resource
         $record->delete();
     }
 
-    /** @return list<object> */
+    /** @return list<Action> */
     public static function headerActions(): array
     {
         return [];
     }
 
-    /** @return list<object> */
+    /** @return list<RelationManager> */
     public static function relations(): array
     {
         return [];
