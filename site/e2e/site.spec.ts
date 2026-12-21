@@ -205,13 +205,6 @@ test("PHP docs intro and Vietnamese installation render cleanly without /php/adm
   await page.locator('aside [data-edition-option="php"]').click();
   await expect(page).toHaveURL(/\/vi\/docs\/php\/0\.x\/getting-started\/installation$/);
 
-  // PHP component library renders all 46 cards with PHP class names.
-  await page.goto("/vi/docs/php/0.x/components");
-  await expect(page.locator("[data-gallery-card]")).toHaveCount(46);
-  await expect(page.locator('[data-gallery-card="relation-manager"]')).toContainText(
-    "HasManyRelation / BelongsToManyRelation",
-  );
-
   await errors.assertClean();
 });
 
@@ -522,6 +515,14 @@ test("raw static HTML without JS contains SEO tags, pre-highlighted code, .md ex
   expect(phpSearchRes.status()).toBe(200);
   const phpSearchEntries = (await phpSearchRes.json()) as unknown[];
   expect(phpSearchEntries.length).toBeGreaterThanOrEqual(39);
+
+  // PHP component library raw HTML renders PHP builder names and no /php/admin link.
+  const phpCompRes = await request.get("/vi/docs/php/0.x/components");
+  expect(phpCompRes.status()).toBe(200);
+  const phpCompHtml = await phpCompRes.text();
+  expect(phpCompHtml).toContain("HasManyRelation / BelongsToManyRelation");
+  expect(phpCompHtml).toContain("Table::editAction");
+  expect(phpCompHtml).not.toContain("/php/admin");
 
   // Component showcase raw HTML includes pre-rendered component state before JS executes.
   const showcaseRes = await request.get("/vi/docs/rust/0.x/forms/text-input");
