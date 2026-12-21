@@ -5,7 +5,15 @@ description: Shipped Tinoleaf 0.2.0 milestones and planned capabilities after 0.
 order: 132
 ---
 
-This page tracks what shipped in `0.2.0` to `0.2.11` (`v0.2.11` and `go/v0.2.11`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `0.2.0` to `0.2.13` (`v0.2.13` and `go/v0.2.13`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in 0.2.13 {#shipped-in-0-2-13}
+
+- **Laravel PHP edition (`tinovn/tinoleaf`):** full Laravel `^13.0` / PHP `^8.4` edition in the same repository with feature parity with Rust and Go `0.2.12`/`0.2.13`, byte-identical embedded renderer (`php/dist` served at `/vendor/tinoleaf/` without `vendor:publish`), six Artisan commands, `php/examples/shop`, CI on SQLite / PostgreSQL 18 / MySQL 8.4, English and Vietnamese documentation, and PHP release hardening fixes (`403` on read-only resources, `RateLimiter` store checks, `context_picker` middleware coverage, strict JSON object and safe integer handling, `DateTimePicker` instant preservation, merged field validation rules, and `BelongsToMany` pivot subqueries). No code change to the Rust crates; schema `v1.13` unchanged (`CHANGELOG.md`).
+
+## Shipped in 0.2.12 {#shipped-in-0-2-12}
+
+- **Compact top bar, custom sign-in hero, and working-context picker:** `Panel::compact_topbar()` moves language, theme, and `environment_label` into `AccountMenu`; `Panel::login_hero(LoginHero::new(..))` shows a full-bleed same-origin image with optional hero copy; `Panel::context_picker(ContextPicker::new(..))` wires a top-bar switcher to an app-owned `GET`/`PUT` endpoint; renderer updated to tino-ui 2.20.0. Schema `v1.13` (`CHANGELOG.md`).
 
 ## Shipped in 0.2.11 {#shipped-in-0-2-11}
 
@@ -61,13 +69,11 @@ This page tracks what shipped in `0.2.0` to `0.2.11` (`v0.2.11` and `go/v0.2.11`
 
 ## Planned after 0.2 {#planned-after-0-2-0}
 
-- **Databases and search:** sorting and searching across `belongs_to` relationship columns, `simple_paginate`, and accent folding beyond Vietnamese letters (`README.md` §Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md` §7, §13).
-- **Tables, widgets, and pages:** aggregate columns over relationships (counts, sums, latest values), computed columns, server-side widget query caching, and custom/settings pages (`README.md` §Roadmap, `docs/quyet-dinh.md` §10, §12).
-- **Concurrency and sign-in hardening:** reloading records with a row-level lock (`SELECT ... FOR UPDATE`) inside update transactions, capping integer inputs at `2^53 - 1`, and adding a known-device cookie or console unlock command for the `50 / hour` account ceiling (`CHANGELOG.md`, `docs/quyet-dinh.md` §13, §15).
-- **Framework upgrades and `crates.io`:** upgrading to `laravel-rust` `0.4` when published, and publishing `tinoleaf` and `tinoleaf-react` on `crates.io` (`README.md` §Roadmap, `docs/quyet-dinh.md` §1).
+- **`0.3` "stronger tables":** custom pages, dashboard period selector, sorting and searching on relationship columns, date-range filters, table customization, inline cell editing, quick shortcuts and saved views, summary rows, and password reset.
+- **Later and framework work:** `simple_paginate`, accent folding beyond Vietnamese letters, aggregate and computed columns, server-side widget query caching, `SELECT ... FOR UPDATE` row locking on updates, safe integer caps in Rust and Go, known-device cookie or account-unlock command, upgrading to `laravel-rust` `0.4`, and publishing `tinoleaf` and `tinoleaf-react` on `crates.io` (`README.md` §Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md`).
 - **Under consideration, no date:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant. These are ideas, not commitments (`README.md` §Roadmap).
 
 :::cards
-- project | Project overview | Check current `v0.2.11` and `go/v0.2.11` compatibility.
-- project/limitations | Known limitations in 0.2 | Review current `0.2.11` boundaries and workarounds.
+- project | Project overview | Check current `v0.2.13` and `go/v0.2.13` compatibility.
+- project/limitations | Known limitations in 0.2 | Review current `0.2.13` boundaries and workarounds.
 :::

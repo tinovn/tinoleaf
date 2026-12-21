@@ -21,7 +21,7 @@ Tinoleaf cài đặt dưới dạng một `laravel.Package` chuẩn bên trong �
 
 ## Lộ trình thiết lập {#lo-trinh-thiet-lap}
 
-1. **Cài module và dựng khung `/admin`:** chạy `go get github.com/tinovn/tinoleaf/go@go/v0.2.11`, đăng ký `tinoleaf.New(...)` trong `bootstrap/app.go` rồi chạy `go run . tinoleaf:install`.
+1. **Cài module và dựng khung `/admin`:** chạy `go get github.com/tinovn/tinoleaf/go@go/v0.2.13`, đăng ký `tinoleaf.New(...)` trong `bootstrap/app.go` rồi chạy `go run . tinoleaf:install`.
 2. **Sinh resource đầu tiên:** chạy `go run . make:tinoleaf-resource Product --generate` để đọc `models/product.go` và tạo `admin/resources/product.go` cùng `policies/product.go`.
 3. **Mở quyền tường minh:** sửa các hàm `auth.Ability[models.User]` vừa sinh (mặc định trả `auth.Allow(false)`).
 4. **Kiểm chứng bằng feature test:** gọi `/admin/_rows/products` và `/admin/_records/products` qua `tests.New(t)` và `ActingAs`.

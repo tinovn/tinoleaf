@@ -42,7 +42,13 @@ Version `0.2.13` (schema v1 `1.13`). The source repository is public under the M
 
 Requirements: Laravel `^13.0`, PHP `^8.4` with `ext-fileinfo`, `ext-intl`, `ext-mbstring`, and `ext-pdo`.
 
-1. Install the Composer package. Laravel auto-discovers `Tinoleaf\TinoleafServiceProvider`, mounts the prebuilt renderer assets at `/vendor/tinoleaf/{file}` (no `vendor:publish` needed), and registers `SqliteFold` for SQLite connections:
+1. Install the Composer package. Laravel auto-discovers `Tinoleaf\TinoleafServiceProvider`, mounts the prebuilt renderer assets at `/vendor/tinoleaf/{file}` (no `vendor:publish` needed), and registers `SqliteFold` for SQLite connections. If Composer reports that the package could not be found (the package is pending publication on Packagist), run first:
+
+   ```sh
+   composer config repositories.tinoleaf vcs https://github.com/tinovn/tinoleaf
+   ```
+
+   Then install the package:
 
    ```sh
    composer require tinovn/tinoleaf
@@ -407,7 +413,11 @@ Máy chủ trả về lược đồ JSON v1 (`1.13`) kèm đúng phần dữ li�
 Trạng thái hiện tại: phiên bản `0.2.13`, mã nguồn mở theo giấy phép MIT trên GitHub; bản PHP không dựng trang demo công khai trên `tinoleaf.tino.page` (chạy thử cục bộ với `php/examples/shop`); hai crate Rust cài qua git và chưa phát hành trên crates.io.
 
 Bốn bước bắt đầu với Laravel PHP (Laravel `^13.0`, PHP `^8.4`):
-1. Cài gói `composer require tinovn/tinoleaf` (`TinoleafServiceProvider` tự khám phá, phục vụ tài nguyên renderer tại `/vendor/tinoleaf/` mà không cần `vendor:publish`).
+1. Nếu Composer báo không tìm thấy gói (gói đang chờ lên Packagist), chạy trước:
+   ```sh
+   composer config repositories.tinoleaf vcs https://github.com/tinovn/tinoleaf
+   ```
+   Sau đó cài gói `composer require tinovn/tinoleaf` (`TinoleafServiceProvider` tự khám phá, phục vụ tài nguyên renderer tại `/vendor/tinoleaf/` mà không cần `vendor:publish`).
 2. Chạy `php artisan tinoleaf:install` rồi thêm `App\Providers\AdminPanelProvider::class` vào `bootstrap/providers.php`.
 3. Chạy `php artisan make:tinoleaf-resource Product --generate`, đăng ký resource trong `AdminPanelProvider` và mở quyền trong `app/Policies/ProductPolicy.php` (mặc định từ chối tất cả).
 4. Chạy `php artisan tinoleaf:check`, tạo tài khoản bằng `php artisan make:tinoleaf-user`, khởi động `php artisan serve` và mở `/admin`.
