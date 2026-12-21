@@ -607,12 +607,20 @@ final class ProductResource extends Resource
             }
             $raw = $decoded;
         }
+        if ($raw instanceof \stdClass) {
+            $raw = self::stdClassToArray($raw);
+        }
         if (! is_array($raw)) {
             return null;
         }
 
+        $normalizedRaw = self::stdClassToArray($raw);
+        if (! is_array($normalizedRaw)) {
+            return null;
+        }
+
         /** @var list<array<string, mixed>> $groups */
-        $groups = array_values(array_filter($raw, 'is_array'));
+        $groups = array_values(array_filter($normalizedRaw, 'is_array'));
         $nextGroup = self::nextOptionCode($groups, 'g_');
         $nextVal = 1;
         foreach ($groups as $group) {
@@ -679,6 +687,20 @@ final class ProductResource extends Resource
         }
 
         return $max + 1;
+    }
+
+    private static function stdClassToArray(mixed $value): mixed
+    {
+        if ($value instanceof \stdClass) {
+            $value = get_object_vars($value);
+        }
+        if (is_array($value)) {
+            foreach ($value as $key => $item) {
+                $value[$key] = self::stdClassToArray($item);
+            }
+        }
+
+        return $value;
     }
 
     // docs:end

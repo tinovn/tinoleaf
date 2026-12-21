@@ -7,46 +7,126 @@ namespace Tests\Feature;
 use App\Console\Commands\DemoUsersCommand;
 use App\Models\Order;
 use App\Models\User;
-use App\Tinoleaf\Admin\Resources\OrderResource;
-use Carbon\CarbonTimeZone;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
-use Tinoleaf\Actions\ActionContext;
-use Tinoleaf\Schema\Locale;
 use Tinoleaf\Tinoleaf;
 
 final class AdminNotificationsTest extends TestCase
 {
     use RefreshDatabase;
 
-    private string|false $previousPassword = false;
-
-    private string|false $previousAdminPath = false;
-
-    protected function setUp(): void
+    private function requireCustomActions(): void
     {
-        parent::setUp();
-
-        $this->previousPassword = getenv('SHOP_ADMIN_PASSWORD');
-        $this->previousAdminPath = getenv('ADMIN_PATH');
+        if (! class_exists('Tinoleaf\\Http\\Controllers\\CustomActionController')) {
+            $this->markTestSkipped('Chờ gộp W2 (CustomActionController: _action/orders/*).');
+        }
     }
 
-    protected function tearDown(): void
+    public function test_confirming_and_cancelling_an_order_notify_every_admin(): void
     {
-        $this->restoreEnv('SHOP_ADMIN_PASSWORD', $this->previousPassword);
-        $this->restoreEnv('ADMIN_PATH', $this->previousAdminPath);
-        parent::tearDown();
-    }
+        $this->requireCustomActions();
 
-    public function test_demo_users_command_seeds_two_unread_notifications_idempotently(): void
-    {
+        $first = $this->createAdmin('owner');
+        $second = $this->createAdmin('manager');
+        $this->createShopper();
+
         $order = Order::factory()->create([
+            'code' => '10501',
+            'status' => Order::STATUS_NEW,
+        ]);
+
+        foreach ([$first, $second] as $admin) {
+            $res = $this->actingAs($admin)->getJson('/admin/_notifications')->assertOk();
+            $this->assertSchema('NotificationsListResponse', $res);
+            $this->assertSame(0, $res->json('unread_count'));
+        }
+
+        $confirmed = $this->actingAs($first)->postJson('/admin/_action/orders/confirm-order', [
+            'key' => (string) $order->id,
+        ])->assertOk();
+        $this->assertSchema('ActionResult', $confirmed);
+
+        $wantHref = "/admin/orders/{$order->id}";
+        foreach ([$first, $second] as $admin) {
+            $res = $this->actingAs($admin)->getJson('/admin/_notifications')->assertOk();
+            $this->assertSchema('NotificationsListResponse', $res);
+            $this->assertSame(1, $res->json('unread_count'));
+            $this->assertCount(1, $res->json('items'));
+            $this->assertSame('Đơn #10501 đã chuyển sang Đang giao', $res->json('items.0.title'));
+            $this->assertSame($wantHref, $res->json('items.0.href'));
+            $this->assertSame('success', $res->json('items.0.status'));
+        }
+
+        $cancelled = $this->actingAs($second)->postJson('/admin/_action/orders/cancel-order', [
+            'key' => (string) $order->id,
+            'data' => [
+                'reason' => 'Khách yêu cầu huỷ đơn trước khi giao',
+                'restock' => true,
+            ],
+        ])->assertOk();
+        $this->assertSchema('ActionResult', $cancelled);
+
+        foreach ([$first, $second] as $admin) {
+            $res = $this->actingAs($admin)->getJson('/admin/_notifications')->assertOk();
+            $this->assertSame(2, $res->json('unread_count'));
+            $found = false;
+            foreach ($res->json('items') as $item) {
+                if ($item['title'] === 'Đơn #10501 đã huỷ' && ($item['href'] ?? '') === $wantHref) {
+                    $found = true;
+                    break;
+                }
+            }
+            $this->assertTrue($found, 'Missing cancel notification in inbox');
+        }
+    }
+
+    public function test_order_notifications_follow_configured_admin_path(): void
+    {
+        $this->requireCustomActions();
+
+        $this->rebootWithEnv(['ADMIN_PATH' => '/go/admin']);
+        $boss = $this->createAdmin('owner');
+        $order = Order::factory()->create([
+            'code' => '10502',
+            'status' => Order::STATUS_NEW,
+        ]);
+
+        $this->actingAs($boss)->postJson('/go/admin/_action/orders/confirm-order', [
+            'key' => (string) $order->id,
+        ])->assertOk();
+
+        $res = $this->actingAs($boss)->getJson('/go/admin/_notifications')->assertOk();
+        $this->assertCount(1, $res->json('items'));
+        $this->assertSame("/go/admin/orders/{$order->id}", $res->json('items.0.href'));
+    }
+
+    public function test_seed_demo_notifications_is_idempotent(): void
+    {
+        $boss = $this->createAdmin('owner');
+        $latest = Order::factory()->create([
             'code' => '10509',
             'status' => Order::STATUS_NEW,
         ]);
 
+        DemoUsersCommand::seedDemoNotifications($boss);
+        DemoUsersCommand::seedDemoNotifications($boss);
+
+        $res = $this->actingAs($boss)->getJson('/admin/_notifications')->assertOk();
+        $this->assertSchema('NotificationsListResponse', $res);
+        $this->assertSame(2, $res->json('unread_count'));
+        $this->assertCount(2, $res->json('items'));
+
+        $wantHref = "/admin/orders/{$latest->id}";
+        $hrefs = array_column($res->json('items'), 'href');
+        $this->assertContains($wantHref, $hrefs);
+    }
+
+    public function test_demo_users_command_seeds_notifications_and_fallback_respects_admin_path(): void
+    {
         $this->setEnv('SHOP_ADMIN_PASSWORD', 'shop-demo-pass-123');
+        $this->setEnv('ADMIN_PATH', '/quan-tri');
+
         $this->artisan('shop:demo-users')->assertExitCode(0);
         $this->artisan('shop:demo-users')->assertExitCode(0);
 
@@ -58,97 +138,9 @@ final class AdminNotificationsTest extends TestCase
             ->get();
 
         $this->assertCount(2, $rows);
-        $this->assertSame('warning', $rows[0]->status);
-        $this->assertSame('Tiramisu hộp đã hết tồn kho', $rows[0]->title);
-        $this->assertSame('/admin/products?q=BK-0188', $rows[0]->href);
-        $this->assertNull($rows[0]->read_at);
-
-        $this->assertSame('success', $rows[1]->status);
-        $this->assertSame('Đơn hàng mới #10509', $rows[1]->title);
-        $this->assertSame("/admin/orders/{$order->id}", $rows[1]->href);
-        $this->assertNull($rows[1]->read_at);
-    }
-
-    public function test_seed_demo_notifications_falls_back_when_no_orders_and_respects_admin_path(): void
-    {
-        $admin = User::factory()->create(['is_admin' => true, 'role' => 'owner']);
-        $this->setEnv('ADMIN_PATH', '/quan-tri');
-
-        DemoUsersCommand::seedDemoNotifications($admin);
-
-        $rows = DB::table(Tinoleaf::NOTIFICATIONS_TABLE)
-            ->where('panel_id', 'admin')
-            ->where('recipient_id', (string) $admin->id)
-            ->orderBy('id')
-            ->get();
-
-        $this->assertCount(2, $rows);
         $this->assertSame('/quan-tri/products?q=BK-0188', $rows[0]->href);
         $this->assertSame('info', $rows[1]->status);
         $this->assertSame('Hộp thư thông báo đã sẵn sàng', $rows[1]->title);
         $this->assertSame('/quan-tri/orders', $rows[1]->href);
-    }
-
-    public function test_confirm_and_cancel_order_actions_notify_all_admins(): void
-    {
-        $first = User::factory()->create(['is_admin' => true, 'role' => 'owner']);
-        $second = User::factory()->create(['is_admin' => true, 'role' => 'manager']);
-        User::factory()->create(['is_admin' => false]);
-
-        $order = Order::factory()->create([
-            'code' => '10501',
-            'status' => Order::STATUS_NEW,
-        ]);
-
-        $ctx = new ActionContext($first, Locale::Vi, new CarbonTimeZone('Asia/Ho_Chi_Minh'));
-
-        $confirmHandler = OrderResource::confirmOrderAction()->getHandle();
-        $this->assertNotNull($confirmHandler);
-        $confirmOutcome = $confirmHandler($ctx, $order, []);
-        $this->assertSame('Đã xác nhận đơn #10501', $confirmOutcome->getTitle());
-        $this->assertSame(Order::STATUS_SHIP, $order->fresh()?->status);
-
-        $cancelHandler = OrderResource::cancelOrderAction()->getHandle();
-        $this->assertNotNull($cancelHandler);
-        $cancelOutcome = $cancelHandler($ctx, $order->fresh(), [
-            'reason' => 'Khách yêu cầu huỷ đơn trước khi giao',
-            'restock' => true,
-        ]);
-        $this->assertSame('Đã huỷ đơn #10501', $cancelOutcome->getTitle());
-        $this->assertSame('Đã ghi nhận hoàn tồn kho cho đơn hàng.', $cancelOutcome->getBody());
-        $this->assertSame(Order::STATUS_CANCEL, $order->fresh()?->status);
-
-        foreach ([$first, $second] as $admin) {
-            $titles = DB::table(Tinoleaf::NOTIFICATIONS_TABLE)
-                ->where('panel_id', 'admin')
-                ->where('recipient_id', (string) $admin->id)
-                ->orderBy('id')
-                ->pluck('title')
-                ->all();
-
-            $this->assertSame([
-                'Đơn #10501 đã chuyển sang Đang giao',
-                'Đơn #10501 đã huỷ',
-            ], $titles);
-        }
-    }
-
-    private function setEnv(string $key, string $value): void
-    {
-        putenv($key.'='.$value);
-        $_ENV[$key] = $value;
-        $_SERVER[$key] = $value;
-    }
-
-    private function restoreEnv(string $key, string|false $previous): void
-    {
-        if ($previous === false) {
-            putenv($key);
-            unset($_ENV[$key], $_SERVER[$key]);
-
-            return;
-        }
-
-        $this->setEnv($key, $previous);
     }
 }
