@@ -211,7 +211,9 @@ impl Resource for OrderResource {
     }
 
     fn table(table: Table<Order>) -> Table<Order> {
+        // docs:start order-table-customizable
         table
+            .customizable()
             // docs:start order-table-columns
             // docs:start order-code-link
             .column(
@@ -239,6 +241,9 @@ impl Resource for OrderResource {
             .column(MoneyColumn::make(Order::total).label("Tổng").sortable())
             .column(status_badge())
             .column(DateColumn::make(Order::placed_at).label("Lúc đặt").sortable())
+            .column(TextColumn::make(Order::note).label("Ghi chú").limit(40))
+            // docs:end
+            .default_hidden(["note"])
             // docs:end
             .filter(
                 SelectFilter::make(Order::status)
