@@ -1,0 +1,28 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tinoleaf\Schema;
+
+use JsonSerializable;
+use Tinoleaf\Schema\Attributes\ValueKind;
+
+/** Panel routing prefix, branding, locale, time zone, and chrome options ($defs/PanelInfo). */
+final readonly class PanelInfo implements JsonSerializable
+{
+    use SerializesToSchemaJson;
+
+    public function __construct(
+        public string $id,
+        public string $path,
+        public Brand $brand,
+        public Locale $locale,
+        public string $timezone,
+        public ?PanelArea $area = null,
+        public ?string $environment_label = null,
+        public bool $has_profile = false,
+        #[ValueKind('const_true')]
+        public bool $compact_topbar = false,
+        public ?ContextPickerRef $context_picker = null,
+    ) {}
+}
