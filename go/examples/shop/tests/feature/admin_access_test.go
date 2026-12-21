@@ -123,7 +123,7 @@ func TestTheProductSearchIgnoresAccents(t *testing.T) {
 	product(t, c, cakes, "Bánh kem dâu", "BK-0001", 390_000, 10)
 	product(t, c, cakes, "Bông lan trứng muối", "BL-0001", 120_000, 10)
 	as := c.ActingAs(&boss)
-	for query, want := range map[string]int{"banh kem dau": 1, "BÁNH": 1, "trung muoi": 1, "dâu": 1, "bo": 1, "xyz": 0} {
+	for query, want := range map[string]int{"banh kem dau": 1, "BÁNH": 2, "BÁNH KEM DÂU": 1, "trung muoi": 1, "dâu": 1, "bo": 1, "xyz": 0} {
 		var rows struct {
 			Data []map[string]any `json:"data"`
 		}

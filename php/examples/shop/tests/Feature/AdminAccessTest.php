@@ -208,7 +208,8 @@ final class AdminAccessTest extends TestCase
 
         $queries = [
             'banh kem dau' => 1,
-            'BÁNH' => 1,
+            'BÁNH' => 2,
+            'BÁNH KEM DÂU' => 1,
             'trung muoi' => 1,
             'dâu' => 1,
             'bo' => 1,
