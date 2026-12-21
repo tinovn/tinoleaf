@@ -37,6 +37,7 @@ func Panel() *tinoleaf.Panel[models.User] {
 		NavigationGroup("Bán hàng").
 		Resource(orders).
 		Resource(customers).
+		CustomPage(ShiftOpsPage(orders, products)).
 		NavigationGroup("Hàng hoá").
 		Resource(products).
 		Resource(resources.Tags()).

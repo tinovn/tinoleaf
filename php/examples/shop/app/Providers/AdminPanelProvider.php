@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Models\User;
 use App\Policies\AdminPanelPolicy;
+use App\Tinoleaf\Admin\Pages\ShiftOpsPage;
 use App\Tinoleaf\Admin\Resources\CategoryResource;
 use App\Tinoleaf\Admin\Resources\CustomerResource;
 use App\Tinoleaf\Admin\Resources\OrderResource;
@@ -49,6 +50,7 @@ final class AdminPanelProvider extends PanelProvider
             ->navigationGroup('Bán hàng')
             ->resource(OrderResource::class)
             ->resource(CustomerResource::class)
+            ->customPage(ShiftOpsPage::make())
             ->navigationGroup('Hàng hoá')
             ->resource(ProductResource::class)
             ->resource(TagResource::class)
