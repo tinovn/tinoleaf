@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tinoleaf\Tests\Auth;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Cache\RateLimiter;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,9 +19,14 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Request as SymfonyRequest;
 use Symfony\Component\HttpFoundation\Response;
+use Tinoleaf\Actions\Action;
+use Tinoleaf\Actions\ActionContext;
+use Tinoleaf\Actions\ActionOutcome;
+use Tinoleaf\Auth\TotpResult;
 use Tinoleaf\Auth\TwoFactorManager;
 use Tinoleaf\Contracts\TotpSecretCipher;
 use Tinoleaf\Forms\Components\TextInput;
@@ -629,6 +635,90 @@ final class HostHooksHttpTest extends AuthHttpTestCase
         Tinoleaf::verifyTotp($admin3, self::hookCodeOf(self::TOTP_SECRET, self::totpStep()));
     }
 
+    public function test_custom_action_step_up_honors_cache_limiter_and_model_connection_transactions(): void
+    {
+        // Setup secondary SQLite connection for secondary-model custom action tests.
+        $this->bootHookApp(null, 'file');
+        config()->set('database.connections.hook_secondary', [
+            'driver' => 'sqlite',
+            'database' => ':memory:',
+            'prefix' => '',
+        ]);
+        Schema::connection('hook_secondary')->create('hook_sec_items', static function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->timestamps();
+        });
+        Schema::connection('hook_secondary')->create('cache', static function (Blueprint $table): void {
+            $table->string('key')->primary();
+            $table->mediumText('value');
+            $table->integer('expiration')->index();
+        });
+        Gate::policy(HookSecondaryItemModel::class, HookSecondaryAllowAdminPolicy::class);
+
+        $panel = Tinoleaf::panel('admin');
+        $this->assertNotNull($panel);
+        $panel->resource(HookSecondaryAuditedResource::class);
+
+        $admin = $this->createUser('admin@example.vn');
+        $this->hookTurnOn($admin, Crypt::encryptString(self::TOTP_SECRET));
+        $primaryItem = HookCategoryModel::query()->create(['name' => 'Primary 1']);
+        $secondaryItem = HookSecondaryItemModel::query()->create(['name' => 'Secondary 1']);
+
+        // 1. Review scenario: cache.default = file + cache.limiter = database on same connection as model ->
+        // CustomActionController opens transaction on model connection and TotpVerifier refuses with 500
+        // (preventing unlimited rolling-back guesses).
+        config()->set('cache.default', 'file');
+        config()->set('cache.limiter', 'database');
+        $this->app->forgetInstance(RateLimiter::class);
+
+        $sameConnErr = $this->actingAs($admin)->postJson('/admin/_action/audited/verify-and-fail', [
+            'key' => (string) $primaryItem->getKey(),
+            'data' => ['code' => '000000'],
+        ])->assertStatus(500);
+        JsonSchema::assert('Error', (string) $sameConnErr->getContent());
+        $this->assertSame(0, (int) $this->hookRow($admin)?->last_step);
+
+        // 2. Secondary connection matching cache.limiter store connection:
+        // default DB connection has NO transaction, CustomActionController opens transaction on `hook_secondary`,
+        // and cache.limiter store also uses `hook_secondary` -> refused with 500.
+        config()->set('cache.default', 'file');
+        config()->set('cache.limiter', 'sec_cache');
+        config()->set('cache.stores.sec_cache', [
+            'driver' => 'database',
+            'connection' => 'hook_secondary',
+            'table' => 'cache',
+        ]);
+        $this->app->forgetInstance(RateLimiter::class);
+
+        $secConnErr = $this->actingAs($admin)->postJson('/admin/_action/sec-audited/verify-and-fail', [
+            'key' => (string) $secondaryItem->getKey(),
+            'data' => ['code' => '000000'],
+        ])->assertStatus(500);
+        JsonSchema::assert('Error', (string) $secConnErr->getContent());
+
+        // 3. cache.default = file + cache.limiter = database (default connection), while model runs its
+        // rolling-back transaction on `hook_secondary`: counts persist in `database` cache across rollbacks
+        // and the 6th wrong guess is locked!
+        config()->set('cache.default', 'file');
+        config()->set('cache.limiter', 'database');
+        $this->app->forgetInstance(RateLimiter::class);
+
+        foreach (self::hookWrongCodes() as $wrong) {
+            $res = $this->actingAs($admin)->postJson('/admin/_action/sec-audited/verify-and-fail', [
+                'key' => (string) $secondaryItem->getKey(),
+                'data' => ['code' => $wrong],
+            ])->assertStatus(422);
+            $this->assertSame(['invalid'], $res->json('errors.code'));
+        }
+
+        $sixth = $this->actingAs($admin)->postJson('/admin/_action/sec-audited/verify-and-fail', [
+            'key' => (string) $secondaryItem->getKey(),
+            'data' => ['code' => self::hookCodeOf(self::TOTP_SECRET, self::totpStep())],
+        ])->assertStatus(422);
+        $this->assertSame(['locked'], $sixth->json('errors.code'));
+    }
+
     // --- RequestContext ---
 
     public function test_request_context_direct_client_trusted_proxy_and_resource_hooks(): void
@@ -754,7 +844,19 @@ final class HookAuditedResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return $table->column(TextColumn::make('name'))->editAction()->deleteAction();
+        $verifyAndFail = Action::make('verify-and-fail', 'Xác thực rồi lỗi')
+            ->fields([TextInput::make('code')->label('Mã xác thực')])
+            ->canRun(static fn (Authenticatable $u): bool => (bool) ($u->is_admin ?? false))
+            ->handle(static function (ActionContext $ctx, Model $record, array $data): ActionOutcome {
+                $result = Tinoleaf::verifyTotp($ctx->user, (string) ($data['code'] ?? ''));
+                if ($result !== TotpResult::Verified) {
+                    throw ValidationException::withMessages(['code' => [$result->value]]);
+                }
+
+                return ActionOutcome::success('ok');
+            });
+
+        return $table->column(TextColumn::make('name'))->action($verifyAndFail)->editAction()->deleteAction();
     }
 
     public static function form(Form $form): Form
@@ -784,5 +886,57 @@ final class HookAuditedResource extends Resource
             'name' => sprintf('deleted %s %s', (string) $record->getKey(), HostHooksHttpTest::hookSeen()),
         ]);
         parent::deleteRecord($record, $user);
+    }
+}
+
+final class HookSecondaryItemModel extends Model
+{
+    protected $connection = 'hook_secondary';
+
+    protected $table = 'hook_sec_items';
+
+    protected $guarded = [];
+}
+
+final class HookSecondaryAllowAdminPolicy
+{
+    public function viewAny(Authenticatable $user): bool
+    {
+        return (bool) ($user->is_admin ?? false);
+    }
+}
+
+final class HookSecondaryAuditedResource extends Resource
+{
+    protected static string $model = HookSecondaryItemModel::class;
+
+    protected static ?string $slug = 'sec-audited';
+
+    protected static Icon $icon = Icon::Tag;
+
+    protected static string $label = 'mục phụ';
+
+    protected static string $pluralLabel = 'Mục phụ';
+
+    public static function query(Authenticatable $user): Builder
+    {
+        return HookSecondaryItemModel::query();
+    }
+
+    public static function table(Table $table): Table
+    {
+        $verifyAndFail = Action::make('verify-and-fail', 'Xác thực rồi lỗi')
+            ->fields([TextInput::make('code')->label('Mã xác thực')])
+            ->canRun(static fn (Authenticatable $u): bool => (bool) ($u->is_admin ?? false))
+            ->handle(static function (ActionContext $ctx, Model $record, array $data): ActionOutcome {
+                $result = Tinoleaf::verifyTotp($ctx->user, (string) ($data['code'] ?? ''));
+                if ($result !== TotpResult::Verified) {
+                    throw ValidationException::withMessages(['code' => [$result->value]]);
+                }
+
+                return ActionOutcome::success('ok');
+            });
+
+        return $table->column(TextColumn::make('name'))->action($verifyAndFail);
     }
 }

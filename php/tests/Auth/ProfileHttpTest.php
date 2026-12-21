@@ -393,4 +393,31 @@ final class ProfileHttpTest extends AuthHttpTestCase
         // No panel offers 2FA, so sign-in asks no code.
         $this->newBrowser()->postJson('/admin/_login', self::loginBody('admin@example.vn'))->assertNoContent();
     }
+
+    public function test_profile_endpoints_reject_json_array_and_malformed_bodies_matching_go(): void
+    {
+        $this->registerPanels($this->profilePanel());
+        $this->createUser('admin@example.vn');
+        $browser = $this->signedInBrowser();
+
+        $cases = [
+            ['POST', '/admin/_profile/password', 'password', 'Nhập mật khẩu mới.'],
+            ['POST', '/admin/_profile/2fa/setup', 'current_password', 'Nhập mật khẩu hiện tại.'],
+            ['POST', '/admin/_profile/2fa/confirm', 'code', 'Nhập mã xác thực.'],
+            ['POST', '/admin/_profile/2fa/recovery-codes', 'code', 'Xác thực hai bước đang tắt.'],
+            ['DELETE', '/admin/_profile/2fa', 'current_password', 'Nhập mật khẩu hiện tại.'],
+            ['POST', '/admin/_profile/sessions/revoke-others', 'current_password', 'Nhập mật khẩu hiện tại.'],
+        ];
+
+        foreach ($cases as [$method, $uri, $field, $expectedMsg]) {
+            foreach (['[]', '[1]'] as $rawArray) {
+                $res = $browser->rawJson($method, $uri, $rawArray)->assertStatus(422);
+                JsonSchema::assert('ValidationError', (string) $res->getContent());
+                $this->assertSame($expectedMsg, $res->json("errors.{$field}.0"), "{$method} {$uri} with {$rawArray}");
+            }
+
+            $badRes = $browser->rawJson($method, $uri, '{bad')->assertStatus(400);
+            JsonSchema::assert('Error', (string) $badRes->getContent());
+        }
+    }
 }
