@@ -1,4 +1,4 @@
-// tino-ui 2.20.0 (2bc7bfb). Không sửa tay: chạy sync
+// tino-ui 2.21.0 (fb38f53). Không sửa tay: chạy sync
 // Toán căn giữa tab đang chọn và theo dõi mép mờ khi hàng cuộn ngang tràn (nội bộ, không xuất ra index.ts).
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 

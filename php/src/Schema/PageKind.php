@@ -14,4 +14,5 @@ enum PageKind: string
     case View = 'view';
     case Profile = 'profile';
     case Cluster = 'cluster';
+    case Custom = 'custom';
 }

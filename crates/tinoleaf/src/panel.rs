@@ -5,6 +5,7 @@ use laravel::auth::Authenticatable;
 use laravel::model::Model;
 use serde_json::Value;
 
+use crate::custom_page::CustomPage;
 use crate::profile::Profile;
 use crate::resource::BoxFuture;
 use crate::resource::{Erased, ErasedResource, Resource};
@@ -86,13 +87,28 @@ pub(crate) enum PanelNavEntry<U> {
     Cluster(ClusterSpec<U>),
 }
 
-/// Resources under one menu heading; the first group may have none.
-pub(crate) struct NavigationGroup<U> {
-    pub(crate) label: Option<String>,
-    pub(crate) resources: Vec<Arc<dyn ErasedResource<U>>>,
+/// One member inside a navigation group or cluster section, in declaration order.
+pub(crate) enum NavMember<U> {
+    Resource(Arc<dyn ErasedResource<U>>),
+    CustomPage(Arc<CustomPage<U>>),
 }
 
-/// A menu cluster grouping related resources behind one untitled sidebar item and secondary navigation.
+impl<U> Clone for NavMember<U> {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Resource(resource) => Self::Resource(resource.clone()),
+            Self::CustomPage(page) => Self::CustomPage(page.clone()),
+        }
+    }
+}
+
+/// Resources and custom pages under one menu heading; the first group may have none.
+pub(crate) struct NavigationGroup<U> {
+    pub(crate) label: Option<String>,
+    pub(crate) members: Vec<NavMember<U>>,
+}
+
+/// A menu cluster grouping related resources and custom pages behind one untitled sidebar item and secondary navigation.
 pub(crate) struct ClusterSpec<U> {
     pub(crate) slug: String,
     pub(crate) label: String,
@@ -103,17 +119,33 @@ pub(crate) struct ClusterSpec<U> {
 /// One titled or untitled section inside a menu cluster.
 pub(crate) struct ClusterSectionSpec<U> {
     pub(crate) label: Option<String>,
-    pub(crate) resources: Vec<Arc<dyn ErasedResource<U>>>,
+    pub(crate) members: Vec<NavMember<U>>,
 }
 
-impl<U> ClusterSpec<U> {
+impl<U: Send + Sync + 'static> ClusterSpec<U> {
+    pub(crate) fn members(&self) -> impl Iterator<Item = &NavMember<U>> {
+        self.sections.iter().flat_map(|section| section.members.iter())
+    }
+
     pub(crate) fn resources(&self) -> impl Iterator<Item = &Arc<dyn ErasedResource<U>>> {
-        self.sections.iter().flat_map(|section| section.resources.iter())
+        self.members().filter_map(|member| match member {
+            NavMember::Resource(resource) => Some(resource),
+            NavMember::CustomPage(_) => None,
+        })
+    }
+
+    pub(crate) fn custom_pages(&self) -> impl Iterator<Item = &Arc<CustomPage<U>>> {
+        self.members().filter_map(|member| match member {
+            NavMember::CustomPage(page) => Some(page),
+            NavMember::Resource(_) => None,
+        })
     }
 
     pub(crate) fn has_visible_resource(&self, user: &U) -> bool {
-        self.resources()
-            .any(|resource| !resource.hidden_in_navigation() && resource.can_view_any(user))
+        self.members().any(|member| match member {
+            NavMember::Resource(resource) => !resource.hidden_in_navigation() && resource.can_view_any(user),
+            NavMember::CustomPage(page) => !page.hidden_in_navigation && page.allows(user),
+        })
     }
 }
 
@@ -130,7 +162,7 @@ impl<U> Clone for NavigationGroup<U> {
     fn clone(&self) -> Self {
         Self {
             label: self.label.clone(),
-            resources: self.resources.clone(),
+            members: self.members.clone(),
         }
     }
 }
@@ -150,31 +182,31 @@ impl<U> Clone for ClusterSectionSpec<U> {
     fn clone(&self) -> Self {
         Self {
             label: self.label.clone(),
-            resources: self.resources.clone(),
+            members: self.members.clone(),
         }
     }
 }
 
-enum EntryResources<'a, U> {
-    Group(std::slice::Iter<'a, Arc<dyn ErasedResource<U>>>),
+enum EntryMembers<'a, U> {
+    Group(std::slice::Iter<'a, NavMember<U>>),
     Cluster {
         sections: std::slice::Iter<'a, ClusterSectionSpec<U>>,
-        current: std::slice::Iter<'a, Arc<dyn ErasedResource<U>>>,
+        current: std::slice::Iter<'a, NavMember<U>>,
     },
 }
 
-impl<'a, U> Iterator for EntryResources<'a, U> {
-    type Item = &'a Arc<dyn ErasedResource<U>>;
+impl<'a, U> Iterator for EntryMembers<'a, U> {
+    type Item = &'a NavMember<U>;
 
     fn next(&mut self) -> Option<Self::Item> {
         match self {
             Self::Group(iter) => iter.next(),
             Self::Cluster { sections, current } => loop {
-                if let Some(resource) = current.next() {
-                    return Some(resource);
+                if let Some(member) = current.next() {
+                    return Some(member);
                 }
                 let next_section = sections.next()?;
-                *current = next_section.resources.iter();
+                *current = next_section.members.iter();
             },
         }
     }
@@ -362,7 +394,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
     pub fn navigation_group(mut self, label: impl Into<String>) -> Self {
         self.entries.push(PanelNavEntry::Group(NavigationGroup {
             label: Some(label.into()),
-            resources: Vec::new(),
+            members: Vec::new(),
         }));
         self
     }
@@ -390,7 +422,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             Some(PanelNavEntry::Cluster(cluster)) => {
                 cluster.sections.push(ClusterSectionSpec {
                     label: Some(label),
-                    resources: Vec::new(),
+                    members: Vec::new(),
                 });
             }
             _ => {
@@ -404,31 +436,42 @@ impl<U: Send + Sync + 'static> Panel<U> {
 
     #[must_use]
     pub fn resource<R: Resource<User = U>>(mut self) -> Self {
-        let resource: Arc<dyn ErasedResource<U>> = Arc::new(Erased::<R>::new());
+        self.push_member(NavMember::Resource(Arc::new(Erased::<R>::new())));
+        self
+    }
+
+    /// Registers a standalone [`CustomPage`] at the root menu, inside the active `navigation_group(..)`,
+    /// or inside the active `cluster(..)` / `cluster_section(..)`.
+    #[must_use]
+    pub fn custom_page(mut self, page: CustomPage<U>) -> Self {
+        self.push_member(NavMember::CustomPage(Arc::new(page)));
+        self
+    }
+
+    fn push_member(&mut self, member: NavMember<U>) {
         match self.entries.last_mut() {
-            Some(PanelNavEntry::Group(group)) => group.resources.push(resource),
+            Some(PanelNavEntry::Group(group)) => group.members.push(member),
             Some(PanelNavEntry::Cluster(cluster)) => {
                 if cluster.sections.is_empty() {
                     cluster.sections.push(ClusterSectionSpec {
                         label: None,
-                        resources: Vec::new(),
+                        members: Vec::new(),
                     });
                 }
                 cluster
                     .sections
                     .last_mut()
                     .expect("a cluster section exists")
-                    .resources
-                    .push(resource);
+                    .members
+                    .push(member);
             }
             None => {
                 self.entries.push(PanelNavEntry::Group(NavigationGroup {
                     label: None,
-                    resources: vec![resource],
+                    members: vec![member],
                 }));
             }
         }
-        self
     }
 
     /// A dashboard widget, in the order shown: [`StatsWidget`](crate::StatsWidget) or
@@ -542,14 +585,37 @@ impl<U: Send + Sync + 'static> Panel<U> {
         self.resources().find(|resource| resource.slug() == slug)
     }
 
-    pub(crate) fn resources(&self) -> impl Iterator<Item = &Arc<dyn ErasedResource<U>>> {
+    pub(crate) fn nav_members(&self) -> impl Iterator<Item = &NavMember<U>> {
         self.entries.iter().flat_map(|entry| match entry {
-            PanelNavEntry::Group(group) => EntryResources::Group(group.resources.iter()),
-            PanelNavEntry::Cluster(cluster) => EntryResources::Cluster {
+            PanelNavEntry::Group(group) => EntryMembers::Group(group.members.iter()),
+            PanelNavEntry::Cluster(cluster) => EntryMembers::Cluster {
                 sections: cluster.sections.iter(),
                 current: [].iter(),
             },
         })
+    }
+
+    pub(crate) fn resources(&self) -> impl Iterator<Item = &Arc<dyn ErasedResource<U>>> {
+        self.nav_members().filter_map(|member| match member {
+            NavMember::Resource(resource) => Some(resource),
+            NavMember::CustomPage(_) => None,
+        })
+    }
+
+    pub(crate) fn custom_pages(&self) -> impl Iterator<Item = &Arc<CustomPage<U>>> {
+        self.nav_members().filter_map(|member| match member {
+            NavMember::CustomPage(page) => Some(page),
+            NavMember::Resource(_) => None,
+        })
+    }
+
+    pub(crate) fn find_custom_page(&self, slug: &str) -> Option<&Arc<CustomPage<U>>> {
+        self.custom_pages().find(|page| page.slug == slug)
+    }
+
+    pub(crate) fn cluster_for_custom_page(&self, page_slug: &str) -> Option<&ClusterSpec<U>> {
+        self.clusters()
+            .find(|cluster| cluster.custom_pages().any(|page| page.slug == page_slug))
     }
 
     pub(crate) fn clusters(&self) -> impl Iterator<Item = &ClusterSpec<U>> {

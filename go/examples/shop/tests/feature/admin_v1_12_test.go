@@ -53,6 +53,7 @@ func TestShopV112SettingsClusterOwnerAndManager(t *testing.T) {
 		{Label: "Bán hàng", Items: []tinoschema.NavItem{
 			{Label: "Đơn hàng", Page: "orders", Icon: tinoschema.IconClipboard, Badge: &zero},
 			{Label: "Khách hàng", Page: "customers", Icon: tinoschema.IconUsers},
+			{Label: "Vận hành ca", Page: "shift-ops", Icon: tinoschema.IconActivity},
 		}},
 		{Label: "Hàng hoá", Items: []tinoschema.NavItem{
 			{Label: "Sản phẩm", Page: "products", Icon: tinoschema.IconCube},

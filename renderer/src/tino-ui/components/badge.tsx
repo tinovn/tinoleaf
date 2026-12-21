@@ -1,4 +1,4 @@
-// tino-ui 2.20.0 (2bc7bfb). Không sửa tay: chạy sync
+// tino-ui 2.21.0 (fb38f53). Không sửa tay: chạy sync
 import type { ReactNode } from "react";
 import { cx, TONE_CLASS, type Tone } from "./utils";
 

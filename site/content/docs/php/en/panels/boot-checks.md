@@ -29,6 +29,7 @@ php artisan tinoleaf:check
 | Resource Policy | Every `Resource` must resolve a Policy class (via `$policy` or `Gate::getPolicyFor($model)`) defining `viewAny`, `view`, `create`, `update`, and `delete` |
 | Unique slugs and models | Each `$slug` is `1..64` chars (`a-z`, `0-9`, `-`), unique, and cannot collide with `profile` when `profile()` is enabled; each Eloquent model binds to at most one resource per panel |
 | Navigation clusters | Cluster `$slug` must be a valid slug, never collide with resources, other clusters, or reserved names (`profile`, `login`, `logout`, `_`-prefixed), contain at least one `resource()`, never call `clusterSection()` outside a cluster, and use non-empty labels |
+| Custom pages (`CustomPage`) | `$slug` must be a valid slug and never collide with any `Resource`, `Cluster`, or reserved name (`dashboard`, `profile`, `login`, `logout`, or `_`-prefixed); `canAccess(...)` is required; block IDs must be unique per page; `PageTable` must reference a `Resource` registered in the panel, forbid write actions, and exclude sensitive columns; any `PageForm` with `save(...)` must declare `canSave(...)` and cannot use sensitive fields, `FileUpload`, or `MultiSelect::belongsToMany`; every `HeaderAction` requires `canRun(...)` |
 | Relationship target resources | Every `->relationship(...)` on columns, filters, form fields, infolist entries, action fields, relation managers, or `TableWidget` columns must target a model registered in the same panel |
 | Sorting/searching on relationships | `belongsTo` table columns (`->belongsTo(...)` / `->relationship(...)`) may enable `->sortable()` and `->searchable()` (plus `defaultSort` when `sortable`); `->searchable()` requires a plain-identifier string/text target column verified by `tinoleaf:check` |
 | Table, form, infolist, and widget bounds | `Table::perPage` allows only `10`, `25`, `50`, `100`; `emptyAction()` requires `emptyState()`, `1..60` char label, and safe relative URL; `Form`/`Section`/`Fieldset` `columns()` allow `1..4` (cannot mix `tabs()` with top-level `section()`/`field()`); `Infolist` allows `1..3` columns and `viewAction()` requires a non-empty `infolist()`; widget IDs must be unique slugs; `TableWidget` limit `1..100` with at least 1 column |
@@ -39,6 +40,7 @@ php artisan tinoleaf:check
 
 :::cards
 - panels | Panels | Review all `Panel` configuration methods.
+- panels/custom-pages | Custom pages | Build standalone `CustomPage` screens with deny-by-default block gates.
 - panels/multiple-panels | Multiple panels | Mount multiple `PanelProvider` classes side by side.
 - guides/databases-and-search | Databases and search | Accent-insensitive Vietnamese search on SQLite, PostgreSQL, and MySQL.
 - production | Production deployment | Shared cache, PHP-FPM, and reverse proxy setup.

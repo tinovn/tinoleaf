@@ -39,6 +39,8 @@ for (const mode of MODES) {
     const key = String(((await rows.json()) as { data: { _key: string | number }[] }).data[0]?._key);
     await page.goto(`/admin/products/${key}/edit`);
     await shoot(page, `sua-${mode.name}`);
+    await page.goto("/admin/shift-ops");
+    await shoot(page, `trang-tuy-bien-${mode.name}`);
     await context.close();
   });
 }

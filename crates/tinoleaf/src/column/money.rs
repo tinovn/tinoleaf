@@ -36,6 +36,12 @@ impl<M: Model> MoneyColumn<M> {
         self
     }
 
+    /// Explicitly formats the column in Vietnamese đồng (`VND`, 0 decimals).
+    #[must_use]
+    pub fn vnd(self) -> Self {
+        self.currency("VND")
+    }
+
     /// Minor-unit digits of the currency: `2` when the value counts cents. Default 0, as for VND.
     #[must_use]
     pub fn decimals(mut self, decimals: u8) -> Self {

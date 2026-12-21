@@ -4,14 +4,19 @@
 import {
   Banner,
   Button,
+  Card,
   CardLink,
   ConfirmDialog,
   DataTable,
   Dialog,
   DuoIcon,
   FieldRow,
+  FormGrid,
   Kpi,
   KpiGrid,
+  PageHeader,
+  SaveBar,
+  SelectInput,
   StatusBadge,
   Switch,
   Textarea,
@@ -20,7 +25,7 @@ import {
   type MenuItem,
   type Tone,
 } from "@tino/ui";
-import { ExternalLink, RotateCcw, Trash2 } from "lucide-react";
+import { Check, ExternalLink, RotateCcw, Trash2 } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { formatMoneyCompact, formatNumber, formatPercent } from "../../../renderer/src/format";
 import { en as rendererEn } from "../../../renderer/src/i18n/en";
@@ -637,6 +642,242 @@ function TrashActionShowcase({ mode }: { mode: "restore" | "force-delete" }) {
   );
 }
 
+function CustomPageShowcase() {
+  const { lang } = useSiteEnv();
+  const en = lang === "en";
+  const text = en ? rendererEn : rendererVi;
+  const toast = useToast();
+  const shiftId = useId();
+  const noteId = useId();
+  const noteErrId = useId();
+  const cellCtx = useMemo(() => ({ locale: lang, timezone: "Asia/Ho_Chi_Minh", text }), [lang, text]);
+
+  const initialNote = en
+    ? "Cold storage verified; 2 trays of croissants ready for the evening shift."
+    : "Đã kiểm kho lạnh và chuẩn bị 2 khay bánh sừng bò cho ca tối.";
+  const [shift, setShift] = useState("morning");
+  const [note, setNote] = useState(initialNote);
+  const [savedShift, setSavedShift] = useState("morning");
+  const [savedNote, setSavedNote] = useState(initialNote);
+  const [noteErr, setNoteErr] = useState<string | null>(null);
+
+  const dirty = shift !== savedShift || note !== savedNote;
+
+  const urgentRows: Row[] = useMemo(
+    () => [
+      {
+        _key: "10482",
+        _can: { view: true, update: false, delete: false },
+        code: "DH-10482",
+        "customer.name": "Nguyễn Thị Lan",
+        total: 320000,
+      },
+      {
+        _key: "10485",
+        _can: { view: true, update: false, delete: false },
+        code: "DH-10485",
+        "customer.name": "Trần Minh Khoa",
+        total: 495000,
+      },
+    ],
+    [],
+  );
+
+  const urgentCols = useMemo(() => {
+    const defs: Column[] = [
+      { type: "text", name: "code", label: en ? "Order code" : "Mã đơn", mono: true },
+      { type: "text", name: "customer.name", label: en ? "Customer" : "Khách hàng" },
+      { type: "money", name: "total", label: en ? "Total" : "Tổng", currency: "VND" },
+    ];
+    return tableColumns(defs, cellCtx).columns;
+  }, [en, cellCtx]);
+
+  const reset = () => {
+    setShift("morning");
+    setNote(initialNote);
+    setSavedShift("morning");
+    setSavedNote(initialNote);
+    setNoteErr(null);
+  };
+
+  const saveHandover = () => {
+    if (!note.trim()) {
+      setNoteErr(en ? "Handover note is required." : "Vui lòng nhập nội dung bàn giao.");
+      return;
+    }
+    setNoteErr(null);
+    setSavedShift(shift);
+    setSavedNote(note);
+    toast({
+      tone: "ok",
+      title: en ? "Saved shift handover log" : "Đã lưu sổ bàn giao ca",
+    });
+  };
+
+  const shiftStats: Stat[] = [
+    {
+      label: en ? "New orders in shift" : "Đơn mới trong ca",
+      value: 2,
+      format: "number",
+      icon: "clipboard",
+      color: "info",
+    },
+    {
+      label: en ? "Low-stock items" : "Tồn kho sắp hết",
+      value: 3,
+      format: "number",
+      icon: "cube",
+      color: "warning",
+    },
+    {
+      label: en ? "Today's revenue" : "Doanh thu hôm nay",
+      value: 2850000,
+      format: "money",
+      currency: "VND",
+      icon: "coins",
+      color: "success",
+    },
+  ];
+
+  return (
+    <ShowcaseFrame onReset={reset}>
+      <div className="space-y-4">
+        <PageHeader
+          title={en ? "Shift operations" : "Vận hành ca"}
+          sub={
+            en
+              ? "Orders needing immediate attention and the handover log between shifts."
+              : "Đơn cần xử lý ngay trong ca và sổ bàn giao giữa các ca trực."
+          }
+          actions={
+            <Button
+              kind="secondary"
+              icon={<DuoIcon name="bell" className="size-[18px]" />}
+              onClick={() =>
+                toast({
+                  tone: "info",
+                  title: en ? "Reminder sent to the kitchen counter" : "Đã gửi nhắc nhở tới quầy bếp",
+                })
+              }
+            >
+              {en ? "Remind kitchen" : "Nhắc bếp nhận đơn"}
+            </Button>
+          }
+        />
+
+        <KpiGrid>
+          {shiftStats.map((stat, idx) => (
+            <Kpi
+              key={idx}
+              label={stat.label}
+              value={formatStat(stat, lang)}
+              icon={stat.icon ?? "activity"}
+              hue={HUE[stat.color ?? "neutral"]}
+            />
+          ))}
+        </KpiGrid>
+
+        <Card
+          title={en ? "Orders awaiting confirmation" : "Đơn chờ xác nhận"}
+          sub={
+            en
+              ? "Shows only orders in Pending status within your resource scope."
+              : "Chỉ hiện đơn ở trạng thái Chờ xử lý thuộc phạm vi của bạn."
+          }
+          divider
+        >
+          <DataTable
+            mode="client"
+            embedded
+            mobile="cards"
+            caption={en ? "Orders awaiting confirmation" : "Đơn chờ xác nhận"}
+            columns={urgentCols}
+            rows={urgentRows}
+            rowKey={(r) => r._key}
+            pageSizes={[10]}
+            defaultState={{ pageSize: 10 }}
+            rowActions={(row) => [
+              {
+                key: "view",
+                label: text.view,
+                onSelect: () =>
+                  toast({
+                    tone: "info",
+                    title: en ? `Opens /admin/orders/${row._key}` : `Mở trang xem /admin/orders/${row._key}`,
+                  }),
+              },
+            ]}
+            rowActionsLabel={(r) => text.rowActions(String(r.code ?? r._key))}
+          />
+        </Card>
+
+        <Card title={en ? "Shift handover log" : "Sổ bàn giao ca"} flush>
+          <div className="space-y-4 px-5 py-5 max-sm:px-4 max-sm:py-4">
+            <FormGrid>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor={shiftId} className="text-sm font-semibold text-ink">
+                  {en ? "Shift" : "Ca trực"}
+                </label>
+                <SelectInput
+                  id={shiftId}
+                  value={shift}
+                  onChange={(e) => setShift(e.target.value)}
+                  options={[
+                    { value: "morning", label: en ? "Morning shift" : "Ca sáng" },
+                    { value: "evening", label: en ? "Evening shift" : "Ca tối" },
+                  ]}
+                />
+              </div>
+              <FormGrid.Full>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor={noteId} className="text-sm font-semibold text-ink">
+                    {en ? "Handover note" : "Nội dung bàn giao"}
+                  </label>
+                  <Textarea
+                    id={noteId}
+                    rows={3}
+                    value={note}
+                    onChange={(e) => {
+                      setNote(e.target.value);
+                      if (noteErr) setNoteErr(null);
+                    }}
+                    invalid={Boolean(noteErr)}
+                    aria-describedby={noteErr ? noteErrId : undefined}
+                  />
+                  {noteErr && (
+                    <p id={noteErrId} className="text-[13px] text-bad">
+                      {noteErr}
+                    </p>
+                  )}
+                </div>
+              </FormGrid.Full>
+            </FormGrid>
+          </div>
+          <SaveBar note={dirty ? text.formUnsaved : undefined}>
+            <Button
+              kind="secondary"
+              disabled={!dirty}
+              onClick={() => {
+                setShift(savedShift);
+                setNote(savedNote);
+                setNoteErr(null);
+              }}
+            >
+              {text.formCancel}
+            </Button>
+            <Button
+              icon={<Check aria-hidden="true" className="size-[18px]" strokeWidth={2.2} />}
+              onClick={saveHandover}
+            >
+              {en ? "Save handover" : "Lưu bàn giao"}
+            </Button>
+          </SaveBar>
+        </Card>
+      </div>
+    </ShowcaseFrame>
+  );
+}
+
 export function ActionAndWidgetShowcase({ kind }: { kind: DocShowcaseKind }) {
   const { lang } = useSiteEnv();
   const en = lang === "en";
@@ -686,6 +927,10 @@ export function ActionAndWidgetShowcase({ kind }: { kind: DocShowcaseKind }) {
 
   if (kind === "action-custom") {
     return <CustomActionShowcase />;
+  }
+
+  if (kind === "custom-page") {
+    return <CustomPageShowcase />;
   }
 
   if (kind === "widget-stats") {

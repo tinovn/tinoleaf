@@ -41,6 +41,8 @@ export interface FieldContext {
   recordKey?: string;
   /** Custom action name when rendered inside an ActionDialog (sent as `action=` to `_options`). */
   actionName?: string;
+  /** Custom page + form block scope when rendered inside a `kind = "custom"` page form or header action dialog. */
+  customPage?: { page: string; block: string };
   /** `Record.labels`: label of the current value of select fields without static options. */
   labels: Readonly<Record<string, string>>;
   /** `Record.multi_labels`: value → label maps of current multi_select relationship fields. */

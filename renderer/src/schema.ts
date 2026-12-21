@@ -4,6 +4,7 @@
 import type {
   Boot,
   Column,
+  CustomPageBlock,
   Entry,
   Error as ErrorBody,
   Field,
@@ -37,6 +38,7 @@ const FIELD_TYPES = new Set<string>([
 ]);
 const ENTRY_TYPES = new Set<string>(["text", "number", "money", "badge", "boolean", "date", "image", "json"]);
 const WIDGET_TYPES = new Set<string>(["stats", "table", "chart"]);
+const CUSTOM_PAGE_BLOCK_TYPES = new Set<string>(["widgets", "table", "form"]);
 
 /** A node whose `type` this renderer does not know (a newer server): drawn as UnsupportedNode. */
 export interface UnknownNode {
@@ -53,6 +55,8 @@ export const isKnownColumn = (node: Column | UnknownNode): node is Column => COL
 export const isKnownField = (node: Field | UnknownNode): node is Field => FIELD_TYPES.has(typeOf(node));
 export const isKnownEntry = (node: Entry | UnknownNode): node is Entry => ENTRY_TYPES.has(typeOf(node));
 export const isKnownWidget = (node: Widget | UnknownNode): node is Widget => WIDGET_TYPES.has(typeOf(node));
+export const isKnownCustomPageBlock = (node: CustomPageBlock | UnknownNode): node is CustomPageBlock =>
+  CUSTOM_PAGE_BLOCK_TYPES.has(typeOf(node));
 
 /** Reads the Boot JSON of `data-boot`. Throws with a plain message when it is missing or not schema 1. */
 export function parseBoot(raw: string | undefined): Boot {

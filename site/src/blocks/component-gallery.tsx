@@ -550,6 +550,22 @@ function MiniPreview({ kind, en }: { kind: DocShowcaseKind; en: boolean }) {
           </div>
         </div>
       );
+    case "custom-page":
+      return (
+        <div className="space-y-1.5 rounded-lg border border-line bg-panel px-3 py-2">
+          <div className="flex items-center justify-between gap-2 border-b border-line pb-1.5">
+            <span className="text-[11.5px] font-semibold text-ink">
+              {en ? "Shift operations" : "Vận hành ca"}
+            </span>
+            <StatusBadge tone="info" dot={false}>
+              {en ? "3 blocks" : "3 khối"}
+            </StatusBadge>
+          </div>
+          <div className="flex items-center justify-between text-[11px] text-ink-2">
+            <span>{en ? "KPIs · Orders · Handover" : "KPI · Đơn mới · Bàn giao"}</span>
+          </div>
+        </div>
+      );
   }
 }
 

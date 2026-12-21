@@ -25,6 +25,7 @@ fn admin_panel_configuration_is_valid() {
 | Profile, notifications, staff, and demo logins | `password_min_length` is `8..=128`; `two_factor(issuer)` is 1–60 chars without `:`; `notifications_poll_seconds` is `30..=300` and requires `database_notifications()`; `environment_label` is 1–40 chars; at most 5 demo logins with non-empty label, email, and password |
 | Unique slugs and models | Every `Resource::SLUG` must be 1–64 lowercase ASCII/digit/`-` characters and unique (`profile` is reserved when `Panel::profile` is enabled); each `Model` type may appear in at most one resource per panel |
 | Menu clusters (`cluster`) | Every `Panel::cluster` slug must be a valid `Slug`, must not match reserved pages (`profile`, `login`, `logout`, or start with `_`), and must not collide with any resource or cluster slug; every cluster must contain at least one resource; `Panel::cluster_section` may only be called inside a cluster; cluster and section labels must be non-empty |
+| Custom pages (`CustomPage`) | `slug` must be a valid `Slug` and never collide with any `Resource`, `Cluster`, or reserved name (`dashboard`, `profile`, `login`, `logout`, or `_` prefix); `.can_access(..)` is required; block IDs must be unique per page; `PageTable<R>` must reference a `Resource` registered in the panel, forbid write actions, and exclude sensitive columns; any `PageForm` with `.save(..)` must declare `.can_save(..)` and cannot use sensitive fields, `FileUpload`, or `MultiSelect::belongs_to_many`; every `HeaderAction` requires `.can_run(..)` |
 | Relationship targets | Every `.relationship(..)` on a table column, table filter, form field, infolist entry, action dialog field, relation manager, or `TableWidget` column must point to a model with a registered `Resource` in the panel |
 | Relationship sort/search | `belongs_to` table columns (`.belongs_to(..)` / `.relationship(..)`) may enable `.sortable()` and `.searchable()` (plus `default_sort` when `sortable`); `.searchable()` requires a plain-identifier `String` / `Option<String>` target column |
 | Table, form, and infolist bounds | `Table::per_page` must be `10`, `25`, `50`, or `100`; `Form`, `Section`, and `Fieldset` `columns` must be `1..=4` (top-level sections/fields cannot mix with `tabs`); `Infolist` `columns` must be `1..=3` and `ViewAction` requires a non-empty infolist; `searchable` column names must be plain SQL identifiers |
@@ -39,6 +40,7 @@ fn admin_panel_configuration_is_valid() {
 
 :::cards
 - panels | Panels | Review all `Panel` configuration methods.
+- panels/custom-pages | Custom pages | Build standalone `CustomPage<U>` screens with deny-by-default block gates.
 - panels/multiple-panels | Multiple panels | Run several panels side by side on the same user type.
 - guides/databases-and-search | Databases and search | Accent-insensitive Vietnamese search works across SQLite, PostgreSQL, and MySQL with no startup warning.
 - production | Production | Configure shared cache stores and reverse proxies for production.

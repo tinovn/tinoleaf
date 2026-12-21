@@ -255,7 +255,11 @@ pub(crate) async fn custom<R: Resource>(
 
 /// The trimmed reason: at most 1,000 characters, and at least `min_reason` (1 when unset) for an action
 /// whose confirmation asks for one. `422` on `reason` otherwise.
-fn checked_reason(locale: Locale, schema: &CustomAction, reason: Option<&str>) -> laravel::Result<Option<String>> {
+pub(crate) fn checked_reason(
+    locale: Locale,
+    schema: &CustomAction,
+    reason: Option<&str>,
+) -> laravel::Result<Option<String>> {
     let reason = reason.map(str::trim).filter(|reason| !reason.is_empty());
     let length = reason.map_or(0, |reason| reason.chars().count());
     if length > MAX_REASON_CHARS {
@@ -272,7 +276,7 @@ fn checked_reason(locale: Locale, schema: &CustomAction, reason: Option<&str>) -
     Ok(reason.map(str::to_owned))
 }
 
-fn context<U>(panel: &Panel<U>, user: &Arc<U>, reason: Option<String>) -> ActionContext<U> {
+pub(crate) fn context<U>(panel: &Panel<U>, user: &Arc<U>, reason: Option<String>) -> ActionContext<U> {
     ActionContext {
         user: Arc::clone(user),
         locale: panel.locale,

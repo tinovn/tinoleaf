@@ -1,4 +1,4 @@
-// tino-ui 2.20.0 (2bc7bfb). Không sửa tay: chạy sync
+// tino-ui 2.21.0 (fb38f53). Không sửa tay: chạy sync
 import { useId, type ReactNode } from "react";
 import { useLabels } from "../context/tino-ui-provider";
 import { cx } from "./utils";

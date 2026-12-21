@@ -34,7 +34,7 @@ final class SchemaDefsTest extends TestCase
         $doc = json_decode((string) file_get_contents($schemaPath), true, 512, JSON_THROW_ON_ERROR);
         $defs = $doc['$defs'];
 
-        $this->assertCount(151, $defs);
+        $this->assertCount(155, $defs);
 
         $primitiveSeen = [];
 

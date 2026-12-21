@@ -8,6 +8,7 @@ import type { Page } from "../schema";
 import { ClusterLayout } from "../shell/cluster-nav";
 import { ApiErrorView, NotFoundState } from "../states/api-error-view";
 import { LoadingState } from "../states/loading-state";
+import { CustomPageView } from "./custom/custom-page";
 import { DashboardPage } from "./dashboard-page";
 import { ListPage } from "./list/list-page";
 import { ProfilePage } from "./profile/profile-page";
@@ -27,8 +28,9 @@ function ClusterRedirect({ page }: { page: Page }) {
   return <LoadingState />;
 }
 
-function renderPage(page: Page) {
+function renderPage(page: Page, pageId: string) {
   if (page.page.kind === "dashboard") return <DashboardPage page={page} />;
+  if (page.page.kind === "custom") return <CustomPageView page={page} pageId={pageId} />;
   if (page.page.kind === "list" && page.table) return <ListPage page={page} table={page.table} />;
   if (page.page.kind === "view" && page.infolist) return <ViewPage page={page} infolist={page.infolist} />;
   if (page.page.kind === "profile" && page.profile) return <ProfilePage page={page} profile={page.profile} />;
@@ -43,13 +45,13 @@ export function SchemaPage({ pageId }: { pageId: string }) {
   if (schema.data === undefined) return <ApiErrorView error={schema.error} onRetry={() => void schema.refetch()} />;
   const page = schema.data;
   if (page.page.kind === "cluster") return <ClusterRedirect page={page} />;
-  const content = renderPage(page);
+  const content = renderPage(page, pageId);
   if (page.cluster) {
     return (
       <ClusterLayout
         cluster={page.cluster}
         base={page.panel.path}
-        currentPage={page.page.resource?.slug ?? ""}
+        currentPage={page.page.resource?.slug || pageId}
         currentTitle={page.page.title}
       >
         {content}

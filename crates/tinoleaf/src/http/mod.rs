@@ -5,6 +5,7 @@ mod access;
 pub(crate) mod actions;
 pub(crate) mod auth;
 pub(crate) mod csv;
+pub(crate) mod custom_pages;
 pub(crate) mod headers;
 mod infolist;
 mod notifications;
@@ -391,6 +392,54 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, pane
                         auth, panel, params
                     )
                     .await),
+                );
+                // Custom pages (`kind = "custom"`, schema v1.14).
+                route.get(
+                    "/_pages/{page}/_tables/{block}",
+                    on_panel!(panel, |auth: Auth<U>,
+                                      params: Params<(String, String)>,
+                                      request: Request| {
+                        let result = custom_pages::table_rows(auth, panel.clone(), params, request).await;
+                        translate_result(&panel, None, None, result)
+                    }),
+                );
+                route.get(
+                    "/_pages/{page}/_forms/{block}",
+                    on_panel!(panel, |auth: Auth<U>, params: Params<(String, String)>| {
+                        custom_pages::show_form(auth, panel, params).await
+                    }),
+                );
+                route.put(
+                    "/_pages/{page}/_forms/{block}",
+                    on_panel!(panel, |auth: Auth<U>,
+                                      params: Params<(String, String)>,
+                                      request: Request| {
+                        custom_pages::save_form(auth, panel, params, request).await
+                    }),
+                );
+                route.get(
+                    "/_pages/{page}/_forms/{block}/_options/{field}",
+                    on_panel!(panel, |auth: Auth<U>,
+                                      params: Params<(String, String, String)>,
+                                      request: Request| {
+                        custom_pages::form_options(auth, panel, params, request).await
+                    }),
+                );
+                route.post(
+                    "/_pages/{page}/_forms/{block}/_options/{field}",
+                    on_panel!(panel, |auth: Auth<U>,
+                                      params: Params<(String, String, String)>,
+                                      request: Request| {
+                        custom_pages::form_server_options(auth, panel, params, request).await
+                    }),
+                );
+                route.post(
+                    "/_pages/{page}/_actions/{action}",
+                    on_panel!(panel, |auth: Auth<U>,
+                                      params: Params<(String, String)>,
+                                      request: Request| {
+                        custom_pages::run_action(auth, panel, params, request).await
+                    }),
                 );
             });
             route.get(
