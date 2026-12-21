@@ -21,108 +21,19 @@ The command creates `app/Tinoleaf/Admin/Resources/ProductResource.php` and `app/
 
 Register `ProductResource::class` (along with `CategoryResource::class` because `category_id` references `App\Models\Category`) inside `AdminPanelProvider`:
 
-```php file="app/Providers/AdminPanelProvider.php" check="PanelProvider,Panel,Locale"
-<?php
-
-declare(strict_types=1);
-
-namespace App\Providers;
-
-use App\Policies\AdminPanelPolicy;
-use App\Tinoleaf\Admin\Resources\CategoryResource;
-use App\Tinoleaf\Admin\Resources\CustomerResource;
-use App\Tinoleaf\Admin\Resources\OrderResource;
-use App\Tinoleaf\Admin\Resources\ProductResource;
-use App\Tinoleaf\Admin\Widgets\DashboardWidgets;
-use Tinoleaf\Panel;
-use Tinoleaf\PanelProvider;
-use Tinoleaf\Schema\Locale;
-
-final class AdminPanelProvider extends PanelProvider
-{
-    public function panel(Panel $panel): Panel
-    {
-        return $panel
-            ->id('admin')
-            ->path('/admin')
-            ->brand('Shop')
-            ->locale(Locale::Vi)
-            ->access([AdminPanelPolicy::class, 'viewPanel'])
-            ->loginGuard([AdminPanelPolicy::class, 'loginGuard'])
-            ->navigationGroup('Sales')
-            ->resource(OrderResource::class)
-            ->resource(CustomerResource::class)
-            ->navigationGroup('Catalog')
-            ->resource(ProductResource::class)
-            ->resource(CategoryResource::class)
-            ->widgets([
-                DashboardWidgets::numbers(),
-                DashboardWidgets::latestOrders(),
-            ]);
-    }
-}
-```
+{{php-snippet:panel}}
 
 ## 3. Open permissions in the Policy {#allow}
 
 Generated Policy methods return `false` by default so new resources stay closed until reviewed. Edit `app/Policies/ProductPolicy.php` to allow administrators:
 
-```php file="app/Policies/ProductPolicy.php" check="Authenticatable"
-<?php
-
-declare(strict_types=1);
-
-namespace App\Policies;
-
-use App\Models\Product;
-use App\Models\User;
-
-final class ProductPolicy
-{
-    public function viewAny(User $user): bool { return (bool) $user->is_admin; }
-    public function view(User $user, Product $product): bool { return (bool) $user->is_admin; }
-    public function create(User $user): bool { return (bool) $user->is_admin; }
-    public function update(User $user, Product $product): bool { return (bool) $user->is_admin; }
-    public function delete(User $user, Product $product): bool { return (bool) $user->is_admin; }
-    public function restore(User $user, Product $product): bool { return (bool) $user->is_admin; }
-    public function forceDelete(User $user, Product $product): bool { return (bool) $user->is_admin; }
-}
-```
+{{php-snippet:product-policy}}
 
 ## 4. Shape the list table {#shape}
 
 In `ProductResource::table(Table $table)`, add searchable and sortable columns, a monospace SKU, a `relationship(Category::class, 'name')` column, two filters, default sorting, and row/bulk actions:
 
-```php file="app/Tinoleaf/Admin/Resources/ProductResource.php" check="Table,TextColumn,MoneyColumn,NumberColumn,ToggleColumn,SelectFilter,TernaryFilter,Breakpoint,SortDirection"
-public static function table(Table $table): Table
-{
-    return $table
-        ->column(TextColumn::make('name')->label('Product')->searchable()->sortable())
-        ->column(
-            TextColumn::make('sku')
-                ->label('SKU')
-                ->mono()
-                ->searchable()
-                ->sortable()
-                ->hideBelow(Breakpoint::Md),
-        )
-        ->column(
-            TextColumn::make('category_id')
-                ->label('Category')
-                ->relationship(Category::class, 'name')
-                ->hideBelow(Breakpoint::Md),
-        )
-        ->column(MoneyColumn::make('price')->label('Price')->sortable())
-        ->column(NumberColumn::make('stock')->label('Stock')->suffix('pcs')->sortable())
-        ->column(ToggleColumn::make('is_visible')->label('Visible'))
-        ->filter(SelectFilter::make('category_id')->label('Category')->relationship(Category::class, 'name'))
-        ->filter(TernaryFilter::make('is_visible')->label('Storefront')->trueLabel('Visible')->falseLabel('Hidden'))
-        ->defaultSort('name', SortDirection::Asc)
-        ->editAction()
-        ->deleteAction()
-        ->bulkDeleteAction();
-}
-```
+{{php-snippet:product-table}}
 
 :::preview table
 
@@ -130,10 +41,10 @@ public static function table(Table $table): Table
 
 Panel endpoints are standard HTTP routes under `/admin`. Use `$this->actingAs($admin)` in PHPUnit to verify accent-insensitive search, category filtering, `422` duplicate SKU rejection, partial `PATCH` updates, and deletion:
 
-```php file="tests/Feature/AdminProductsTest.php" check="actingAs,getJson,postJson,patchJson,deleteJson,assertOk,assertUnprocessable,assertJsonPath,assertJsonValidationErrors,assertNoContent"
+```php file="tests/Feature/AdminCrudTest.php" check="Json,Rows,Saved"
 public function test_admin_can_search_create_update_and_delete_products(): void
 {
-    $admin = User::factory()->admin()->create();
+    $admin = User::factory()->create(['is_admin' => true]);
     $category = Category::factory()->create(['name' => 'Bánh mì']);
     $product = Product::factory()->create([
         'category_id' => $category->id,
@@ -142,10 +53,11 @@ public function test_admin_can_search_create_update_and_delete_products(): void
         'price' => 35_000,
     ]);
 
-    $this->actingAs($admin)
-        ->getJson('/admin/_rows/products?q=banh+mi&filter[category_id]=' . $category->id)
-        ->assertOk()
-        ->assertJsonPath('rows.0.cells.sku', 'BM-001');
+    $rows = $this->actingAs($admin)
+        ->getJson('/admin/_rows/products?q=banh+mi&filter[category_id]='.$category->id)
+        ->assertOk();
+    Json::decode(Rows::class, (string) $rows->getContent());
+    $rows->assertJsonPath('data.0.sku', 'BM-001');
 
     $this->actingAs($admin)
         ->postJson('/admin/_records/products', [
@@ -157,10 +69,11 @@ public function test_admin_can_search_create_update_and_delete_products(): void
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['sku']);
 
-    $this->actingAs($admin)
+    $updated = $this->actingAs($admin)
         ->patchJson("/admin/_records/products/{$product->id}", ['price' => 42_000])
-        ->assertOk()
-        ->assertJsonPath('values.price', 42_000);
+        ->assertOk();
+    Json::decode(Saved::class, (string) $updated->getContent());
+    $updated->assertJsonPath('key', (string) $product->id);
 
     $this->actingAs($admin)
         ->deleteJson("/admin/_records/products/{$product->id}")

@@ -30,10 +30,12 @@ if [ ! -f vendor/autoload.php ]; then
 fi
 
 touch "$data/shop.sqlite"
+php -r '(new PDO("sqlite:".$argv[1]))->exec("PRAGMA journal_mode=WAL;");' "$data/shop.sqlite" >/dev/null
 
 export APP_ENV=local
 export APP_DEBUG=false
 export APP_URL="http://127.0.0.1:$port"
+export BCRYPT_ROUNDS=4
 export DB_CONNECTION=sqlite
 export DB_DATABASE="$data/shop.sqlite"
 export DB_URL=""
@@ -48,6 +50,6 @@ export APP_KEY
 php artisan migrate:fresh --seed --force
 php artisan shop:demo-users
 
-PHP_CLI_SERVER_WORKERS=4 php artisan serve --host=127.0.0.1 --port="$port" --no-reload &
+PHP_CLI_SERVER_WORKERS=8 php artisan serve --host=127.0.0.1 --port="$port" --no-reload &
 server=$!
 wait "$server"

@@ -22,14 +22,7 @@ Each `Tinoleaf\Resource` subclass defines its URL segment, sidebar placement, tw
 
 Override `navigationBadge(Authenticatable $user): ?int` to display a live count beside the sidebar link (for example pending orders in `OrderResource`):
 
-```php file="app/Tinoleaf/Admin/Resources/OrderResource.php" check="Resource,Authenticatable"
-public static function navigationBadge(Authenticatable $user): ?int
-{
-    $pending = self::query($user)->where('status', 'new')->count();
-
-    return $pending > 0 ? $pending : null;
-}
-```
+{{php-snippet:order-navigation-badge}}
 
 - Runs only for resources where the user passes `Policy::viewAny($user)`.
 - Returning `null` hides the badge; returning an integer displays a tabular pill.
@@ -39,17 +32,7 @@ public static function navigationBadge(Authenticatable $user): ?int
 
 Set `protected static bool $hiddenInNavigation = true;` for lookup resources (such as tags) that still need direct URLs, global search, and relationship support without crowding the sidebar:
 
-```php file="app/Tinoleaf/Admin/Resources/TagResource.php" check="Resource,Icon"
-final class TagResource extends Resource
-{
-    protected static string $model = Tag::class;
-    protected static ?string $slug = 'tags';
-    protected static Icon $icon = Icon::Tag;
-    protected static string $label = 'tag';
-    protected static string $pluralLabel = 'Tags';
-    protected static bool $hiddenInNavigation = true;
-}
-```
+{{php-snippet:tag-hidden-in-navigation}}
 
 - Omitted from `navigation` and `Page.cluster` items, and `navigationBadge()` is skipped.
 - Direct URLs (`{path}/{slug}`, `_schema`, `_rows`, `_records`), authorization, global search, and relationship lookups (`Select`, `MultiSelect`, `BelongsToManyRelation`) continue to work normally.

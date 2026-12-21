@@ -8,74 +8,7 @@ order: 80
 
 Each subclass of `Tinoleaf\PanelProvider` defines a complete admin area mounted at a URL prefix (such as `/admin`). Implement `panel(Panel $panel): Panel` and register the provider in `bootstrap/providers.php`.
 
-```php file="app/Providers/AdminPanelProvider.php" check="PanelProvider,Panel,Locale,LoginHero,ContextPicker,Profile,Icon"
-<?php
-
-declare(strict_types=1);
-
-namespace App\Providers;
-
-use App\Models\User;
-use App\Policies\AdminPanelPolicy;
-use App\Tinoleaf\Admin\Resources\CategoryResource;
-use App\Tinoleaf\Admin\Resources\CustomerResource;
-use App\Tinoleaf\Admin\Resources\OrderResource;
-use App\Tinoleaf\Admin\Resources\ProductResource;
-use App\Tinoleaf\Admin\Resources\StaffResource;
-use App\Tinoleaf\Admin\Resources\TagResource;
-use App\Tinoleaf\Admin\Widgets\DashboardWidgets;
-use Tinoleaf\ContextPicker;
-use Tinoleaf\LoginHero;
-use Tinoleaf\Panel;
-use Tinoleaf\PanelProvider;
-use Tinoleaf\Profile;
-use Tinoleaf\Schema\Icon;
-use Tinoleaf\Schema\Locale;
-
-final class AdminPanelProvider extends PanelProvider
-{
-    public function panel(Panel $panel): Panel
-    {
-        return $panel
-            ->id('admin')
-            ->path('/admin')
-            ->brand('Shop')
-            ->locale(Locale::Vi)
-            ->staffArea()
-            ->compactTopbar()
-            ->loginHero(
-                LoginHero::make('/login-hero.svg')
-                    ->label('Store workspace')
-                    ->title('Manage orders and catalog in one place.')
-                    ->text('Track revenue, stock levels, and pending orders across every store.'),
-            )
-            ->contextPicker(ContextPicker::make('Working store', '/shop/working-store'))
-            ->userRoles(static fn (User $user): string => StaffResource::roleLabel($user->role))
-            ->databaseNotifications()
-            ->globalSearchPlaceholder('Search orders, products, customers')
-            ->profile(Profile::make()->twoFactor('Shop')->sessions())
-            ->access([AdminPanelPolicy::class, 'viewPanel'])
-            ->loginGuard([AdminPanelPolicy::class, 'loginGuard'])
-            ->navigationGroup('Sales')
-            ->resource(OrderResource::class)
-            ->resource(CustomerResource::class)
-            ->navigationGroup('Catalog')
-            ->resource(ProductResource::class)
-            ->resource(TagResource::class)
-            ->cluster('settings', 'Settings', Icon::Gear)
-            ->clusterSection('Catalog')
-            ->resource(CategoryResource::class)
-            ->clusterSection('Store')
-            ->resource(StaffResource::class)
-            ->widgets([
-                DashboardWidgets::numbers(),
-                DashboardWidgets::revenueChart(),
-                DashboardWidgets::latestOrders(),
-                DashboardWidgets::pendingOrders(),
-            ]);
-    }
-}
-```
+{{php-snippet:panel}}
 
 ## All `Panel` builder methods {#panel-options}
 
@@ -114,17 +47,7 @@ final class AdminPanelProvider extends PanelProvider
 
 Each panel can carry its own brand color, chrome color, and logo without touching CSS or rebuilding the frontend:
 
-```php file="app/Providers/WarehousePanelProvider.php" check="Panel,brandColor,chromeColor,logo,loginScene"
-return $panel
-    ->id('warehouse')
-    ->path('/warehouse')
-    ->brand('Kitchen & Stock')
-    ->brandColor('#0f766e')
-    ->chromeColor('#134e4a')
-    ->logo('/images/warehouse-logo.svg')
-    ->loginScene()
-    ->access([WarehousePanelPolicy::class, 'viewPanel']);
-```
+{{php-snippet:warehouse-chrome-color}}
 
 - **Brand color (`->brandColor('#rrggbb')`):** validated at `boot()` by `Panel::check()`. The renderer applies CSS custom properties via CSSOM (no `<style>` tag, CSP-safe) and enforces **WCAG 2.1 AA (≥ 4.5:1)** contrast in both light and dark themes.
 - **Chrome color (`->chromeColor('#rrggbb')`):** independent of `brandColor`; tints the sidebar, top bar, and sign-in illustration with ≥ 4.5:1 text contrast in both themes.
@@ -152,6 +75,8 @@ $panel
 ## Navigation clusters (`cluster`) {#clusters}
 
 Use `->cluster($slug, $label, $icon)` and `->clusterSection($label)` to tuck secondary resources (categories, staff, settings) under one sidebar item with a dedicated sub-navigation menu on every inner page:
+
+{{php-snippet:admin-cluster}}
 
 - `->cluster(...)` closes any active `navigationGroup` or previous cluster; subsequent `->resource(...)` calls belong to it until the next `->navigationGroup(...)` or `->cluster(...)`.
 - The cluster item appears in the sidebar only if at least one non-hidden resource inside it passes `Policy::viewAny($user)`; its badge sums `navigationBadge($user)` across visible child resources.

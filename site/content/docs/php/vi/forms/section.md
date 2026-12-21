@@ -12,22 +12,7 @@ order: 40.9
 
 ## Cách dùng {#cach-dung}
 
-```php check="Form,Section,TextInput,MoneyInput,Toggle,columns,section,description,aside,field"
-Form::make()
-    ->columns(2)
-    ->section(
-        Section::make('Thông tin sản phẩm')
-            ->description('Tên, mã SKU và mô tả hiển thị trên cửa hàng.')
-            ->field(TextInput::make('name')->label('Tên')->required())
-            ->field(TextInput::make('sku')->label('SKU')->mono()->required()),
-    )
-    ->section(
-        Section::make('Giá & hiển thị')
-            ->aside()
-            ->field(MoneyInput::make('price')->label('Giá bán')->required())
-            ->field(Toggle::make('is_visible')->label('Hiện trên cửa hàng')->default(true)),
-    );
-```
+{{php-snippet:product-form}}
 
 ## Các tuỳ chọn {#tuy-chon}
 

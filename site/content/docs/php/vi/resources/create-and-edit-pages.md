@@ -9,23 +9,9 @@ Trang tạo mới (`{path}/{slug}/create`) và trang chỉnh sửa (`{path}/{slu
 
 ## Luật kiểm dữ liệu `rules()` khi tạo và khi sửa một phần {#luat-kiem-du-lieu}
 
-Khai báo luật Laravel `Validator` trong `Resource::rules(?Model $record = null)`. Tham số `$record` là `null` khi tạo mới (`POST`) và là bản ghi hiện tại khi sửa (`PATCH`), giúp viết `Rule::unique(...)->ignore($record)` gọn gàng trong một phương thức duy nhất:
+Khai báo luật Laravel `Validator` trong `Resource::rules(?Model $record = null)`. Tham số `$record` là `null` khi tạo mới (`POST`) và là bản ghi hiện tại khi sửa (`PATCH`), giúp viết `Rule::unique(...)->ignore($record->getKey())` gọn gàng trong một phương thức duy nhất:
 
-```php file="app/Tinoleaf/Admin/Resources/ProductResource.php" check="Resource,Rule,Model"
-public static function rules(?Model $record = null): array
-{
-    return [
-        'category_id' => ['required', 'integer', Rule::exists('categories', 'id')],
-        'name' => ['required', 'string', 'max:255'],
-        'sku' => ['required', 'string', 'max:255', Rule::unique('products', 'sku')->ignore($record)],
-        'price' => ['required', 'integer', 'min:0'],
-        'compare_price' => ['nullable', 'integer', 'min:0'],
-        'stock' => ['sometimes', 'integer', 'min:0'],
-        'is_visible' => ['sometimes', 'boolean'],
-        'description' => ['nullable', 'string', 'max:10000'],
-    ];
-}
-```
+{{php-snippet:product-input}}
 
 - Khi gọi `PATCH {path}/_records/{slug}/{key}`, renderer **chỉ gửi các trường đã thay đổi**. `Resource::updateRules(Model $record)` mặc định tự chèn `'sometimes'` vào từng trường cấp 1 của `rules($record)` nên các cột không gửi lên được giữ nguyên trong CSDL.
 - Nếu cần bộ luật khác hẳn giữa tạo và sửa, bạn có thể ghi đè trực tiếp `createRules()` hoặc `updateRules(Model $record)`.
@@ -59,20 +45,7 @@ public static function mutateFormDataBeforeSave(Model $record, array $data, Auth
 - **Lưu qua Eloquent instance:** `createRecord()` và `updateRecord()` gán từng trường đã khai báo lên model và gọi `$record->save()` trong cùng transaction, giữ nguyên Eloquent observers, events, casts và timestamps.
 - **Ràng buộc trước khi xoá:** ghi đè `deleteRecord(Model $record, Authenticatable $user)` khi cần chặn xoá theo nghiệp vụ và trả `409 Conflict` (ví dụ chặn xoá danh mục vẫn còn sản phẩm):
 
-```php file="app/Tinoleaf/Admin/Resources/CategoryResource.php" check="Resource,Model,Authenticatable"
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
-
-public static function deleteRecord(Model $record, Authenticatable $user): void
-{
-    /** @var \App\Models\Category $record */
-    $count = $record->products()->count();
-    if ($count > 0) {
-        throw new ConflictHttpException("Không thể xoá danh mục đang có {$count} sản phẩm.");
-    }
-
-    $record->delete();
-}
-```
+{{php-snippet:category-delete}}
 
 ## Tiêu đề trang sửa và an toàn phiên trên trình duyệt {#an-toan-phien}
 

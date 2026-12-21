@@ -244,11 +244,7 @@ final class RecordWriter
         Authenticatable $user,
         string $resourceClass,
     ): Response {
-        if (! ResourceInspector::hasDeclaredForm($resourceClass)) {
-            return self::errorResponse(404, 'Not Found');
-        }
-
-        if (! $resourceClass::canCreate($user)) {
+        if (! $resourceClass::canCreate($user) || ! ResourceInspector::hasDeclaredForm($resourceClass)) {
             return self::errorResponse(403, 'This action is unauthorized.');
         }
 
@@ -274,16 +270,12 @@ final class RecordWriter
         string $resourceClass,
         string $rawKey,
     ): Response {
-        if (! ResourceInspector::hasDeclaredForm($resourceClass)) {
-            return self::errorResponse(404, 'Not Found');
-        }
-
         $record = RecordScope::find($resourceClass, $user, $rawKey, RecordScope::SCOPE_ANY);
         if ($record === null) {
             return self::errorResponse(404, 'Not Found');
         }
 
-        if (! $resourceClass::canUpdate($user, $record)) {
+        if (! $resourceClass::canUpdate($user, $record) || ! ResourceInspector::hasDeclaredForm($resourceClass)) {
             return self::errorResponse(403, 'This action is unauthorized.');
         }
 

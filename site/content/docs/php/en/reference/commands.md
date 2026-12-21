@@ -13,10 +13,9 @@ order: 121
 php artisan tinoleaf:install --path=/admin --lang=en
 ```
 
-- `--id` (default `admin`): unique panel identifier.
 - `--path` (default `/admin`): panel URL prefix (ASCII lowercase, digits, `-`, `_`).
 - `--lang` (default `vi`, or `en`): language for generated comments and CLI prompts.
-- Scaffolds `app/Providers/AdminPanelProvider.php`, `app/Policies/AdminPanelPolicy.php`, and `tests/Feature/Tinoleaf/AdminPanelTest.php`, and prints the entry for `bootstrap/providers.php`.
+- Scaffolds `app/Providers/AdminPanelProvider.php`, `app/Policies/AdminPanelPolicy.php`, and `tests/Feature/AdminPanelTest.php`, and prints the entry for `bootstrap/providers.php`.
 
 ## `php artisan make:tinoleaf-resource` {#make-resource}
 

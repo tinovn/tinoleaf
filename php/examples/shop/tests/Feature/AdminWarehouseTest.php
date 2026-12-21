@@ -4,32 +4,31 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
-use App\Models\User;
-use App\Tinoleaf\Warehouse\Resources\PreparingOrderResource;
-use App\Tinoleaf\Warehouse\Resources\StockResource;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Tests\TestCase;
-use Tinoleaf\Schema\Json;
 
 final class AdminWarehouseTest extends TestCase
 {
     use RefreshDatabase;
 
+    private function createWaitingOrder(string $code, string $status): Order
+    {
+        return Order::query()->create([
+            'code' => $code,
+            'items_count' => 2,
+            'total' => 300_000,
+            'status' => $status,
+            'placed_at' => now(),
+        ]);
+    }
+
     public function test_warehouse_shell_exposes_brand_and_colors(): void
     {
-        $response = $this->get('/warehouse');
-        $response->assertOk();
-
-        $html = (string) $response->getContent();
-        preg_match('/data-boot="([^"]+)"/', $html, $matches);
-        $this->assertNotEmpty($matches[1] ?? '');
-
-        $decodedJson = html_entity_decode($matches[1], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        Json::decode('Boot', $decodedJson);
-        $boot = json_decode($decodedJson, true, 512, JSON_THROW_ON_ERROR);
+        $response = $this->get('/warehouse')->assertOk();
+        $boot = $this->extractBootPayload($response);
 
         $this->assertSame('warehouse', $boot['panel']['id']);
         $this->assertSame('Bếp & Kho', $boot['panel']['brand']['name']);
@@ -41,102 +40,82 @@ final class AdminWarehouseTest extends TestCase
         $this->assertArrayNotHasKey('compact_topbar', $boot['panel']);
     }
 
-    public function test_kitchen_staff_reach_only_warehouse_and_see_no_panel_switcher(): void
+    public function test_kitchen_staff_reach_only_the_warehouse(): void
     {
-        $staff = User::factory()->create([
-            'is_admin' => false,
-            'is_warehouse' => true,
-            'role' => 'kitchen',
-        ]);
-        $shopper = User::factory()->create([
-            'is_admin' => false,
-            'is_warehouse' => false,
-        ]);
+        $staff = $this->createKitchen();
+        $res = $this->actingAs($staff)->getJson('/warehouse/_schema?page=')->assertOk();
+        $this->assertSchema('Page', $res);
+        $this->assertSecurityHeaders($res);
+        $this->assertEmpty($res->json('panels') ?? []);
 
-        Order::factory()->create(['status' => Order::STATUS_NEW]);
-        Order::factory()->create(['status' => Order::STATUS_PAID]);
-
-        $schemaResponse = $this->actingAs($staff)->getJson('/warehouse/_schema?page=');
-        $schemaResponse->assertOk();
-        Json::decode('Page', (string) $schemaResponse->getContent());
-
-        $data = $schemaResponse->json();
-        $this->assertSame('dashboard', $data['page']['kind']);
-        $this->assertArrayNotHasKey('panels', $data);
-
-        $navItems = [];
-        foreach ($data['navigation'] as $group) {
-            foreach ($group['items'] as $item) {
-                $navItems[$item['page']] = $item;
-            }
-        }
-        $this->assertArrayHasKey('orders', $navItems);
-        $this->assertSame(1, $navItems['orders']['badge']);
-        $this->assertArrayHasKey('stock', $navItems);
-
-        // Kitchen staff can open preparing-orders, stock, and profile schemas.
-        foreach (['orders', 'stock', 'profile'] as $page) {
-            $res = $this->actingAs($staff)->getJson("/warehouse/_schema?page={$page}")->assertOk();
-            Json::decode('Page', (string) $res->getContent());
+        foreach (['/admin/_schema?page=', '/admin/_rows/orders', '/admin/_rows/products'] as $path) {
+            $this->actingAs($staff)->getJson($path)->assertForbidden();
         }
 
-        // Kitchen staff cannot reach /admin; shopper cannot reach /warehouse; guest gets 401.
-        $this->actingAs($staff)->getJson('/admin/_me')->assertForbidden();
+        $shopper = $this->createShopper();
         $this->actingAs($shopper)->getJson('/warehouse/_schema?page=')->assertForbidden();
-        auth()->logout();
-        $this->getJson('/warehouse/_schema?page=')->assertUnauthorized();
+
+        Auth::forgetGuards();
+        $this->getJson('/warehouse/_rows/orders')->assertUnauthorized();
     }
 
-    public function test_admin_sees_panel_switcher_on_warehouse(): void
+    public function test_an_admin_switches_between_both_panels(): void
     {
-        $admin = User::factory()->create([
-            'is_admin' => true,
-            'role' => 'owner',
-        ]);
+        $admin = $this->createAdmin('owner');
 
-        $response = $this->actingAs($admin)->getJson('/warehouse/_schema?page=');
-        $response->assertOk();
-
-        $panels = $response->json('panels');
-        $this->assertCount(2, $panels);
-        $this->assertSame('admin', $panels[0]['id']);
-        $this->assertFalse($panels[0]['current'] ?? false);
-        $this->assertSame('warehouse', $panels[1]['id']);
-        $this->assertTrue($panels[1]['current'] ?? false);
+        foreach (['admin', 'warehouse'] as $current) {
+            $res = $this->actingAs($admin)->getJson("/{$current}/_schema?page=")->assertOk();
+            $this->assertSchema('Page', $res);
+            $panels = $res->json('panels');
+            $this->assertCount(2, $panels);
+            $this->assertSame('admin', $panels[0]['id']);
+            $this->assertSame($current === 'admin', (bool) ($panels[0]['current'] ?? false));
+            $this->assertSame('warehouse', $panels[1]['id']);
+            $this->assertSame($current === 'warehouse', (bool) ($panels[1]['current'] ?? false));
+        }
     }
 
-    public function test_warehouse_resources_scope_queries_policies_and_stock_updates(): void
+    public function test_staff_see_orders_to_prepare_and_cannot_change_them(): void
     {
-        $staff = User::factory()->create(['is_warehouse' => true]);
-        $waiting = Order::factory()->create(['code' => 'DH-NEW-01', 'status' => Order::STATUS_NEW]);
-        Order::factory()->create(['code' => 'DH-PAID-02', 'status' => Order::STATUS_PAID]);
+        $staff = $this->createKitchen();
+        $waiting = $this->createWaitingOrder('DH-NEW-01', Order::STATUS_NEW);
+        $paid = $this->createWaitingOrder('DH-PAID-02', Order::STATUS_PAID);
 
-        $preparingIds = PreparingOrderResource::query($staff)->pluck('id')->all();
-        $this->assertSame([$waiting->id], $preparingIds);
-        $this->assertSame(1, PreparingOrderResource::navigationBadge($staff));
-        $this->assertTrue(PreparingOrderResource::canViewAny($staff));
-        $this->assertTrue(PreparingOrderResource::canView($staff, $waiting));
-        $this->assertFalse(PreparingOrderResource::canCreate($staff));
-        $this->assertFalse(PreparingOrderResource::canUpdate($staff, $waiting));
-        $this->assertFalse(PreparingOrderResource::canDelete($staff, $waiting));
+        $rows = $this->actingAs($staff)->getJson('/warehouse/_rows/orders')->assertOk();
+        $this->assertSchema('Rows', $rows);
+        $data = $rows->json('data');
+        $this->assertCount(1, $data);
+        $this->assertSame('DH-NEW-01', $data[0]['code']);
 
-        $category = Category::factory()->create();
-        $live = Product::factory()->create(['category_id' => $category->id, 'name' => 'Bánh kem dâu', 'price' => 390_000, 'stock' => 10]);
-        $trashed = Product::factory()->create(['category_id' => $category->id]);
-        $trashed->delete();
+        $this->actingAs($staff)->getJson("/warehouse/_schema?page=orders/{$waiting->id}")->assertOk();
+        $this->actingAs($staff)->getJson("/warehouse/_schema?page=orders/{$paid->id}")->assertNotFound();
 
-        $stockIds = StockResource::query($staff)->pluck('id')->all();
-        $this->assertSame([$live->id], $stockIds);
-        $this->assertTrue(StockResource::canViewAny($staff));
-        $this->assertTrue(StockResource::canView($staff, $live));
-        $this->assertTrue(StockResource::canUpdate($staff, $live));
-        $this->assertFalse(StockResource::canCreate($staff));
-        $this->assertFalse(StockResource::canDelete($staff, $live));
+        $record = "/warehouse/_records/orders/{$waiting->id}";
+        $this->actingAs($staff)->patchJson($record, [])->assertForbidden();
+        $this->actingAs($staff)->deleteJson($record)->assertForbidden();
+        $this->actingAs($staff)->postJson('/warehouse/_records/orders', [])->assertForbidden();
 
-        StockResource::updateRecord($live, ['stock' => 12, 'price' => 1, 'name' => 'Đổi tên'], $staff);
-        $live->refresh();
-        $this->assertSame(12, $live->stock);
-        $this->assertSame(390_000, $live->price);
-        $this->assertSame('Bánh kem dâu', $live->name);
+        $this->assertSame(Order::STATUS_NEW, Order::query()->findOrFail($waiting->id)->status);
+    }
+
+    public function test_staff_change_only_the_stock(): void
+    {
+        $staff = $this->createKitchen();
+        $cakes = $this->createCategory('Bánh kem', 'banh-kem');
+        $cake = $this->createProduct($cakes, 'Bánh kem dâu', 'BK-0001', 390_000, 10);
+        $record = "/warehouse/_records/stock/{$cake->id}";
+
+        $this->actingAs($staff)->patchJson($record, ['stock' => -1])->assertStatus(422);
+        $this->actingAs($staff)
+            ->patchJson($record, ['stock' => 12, 'price' => 1, 'name' => 'Đổi tên'])
+            ->assertOk();
+
+        $reloaded = Product::query()->findOrFail($cake->id);
+        $this->assertSame(12, $reloaded->stock);
+        $this->assertSame(390_000, $reloaded->price);
+        $this->assertSame('Bánh kem dâu', $reloaded->name);
+
+        $this->actingAs($staff)->deleteJson($record)->assertForbidden();
+        $this->actingAs($staff)->postJson('/warehouse/_records/stock', ['stock' => 1])->assertForbidden();
     }
 }

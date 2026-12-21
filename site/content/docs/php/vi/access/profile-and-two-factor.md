@@ -9,15 +9,7 @@ Trang hồ sơ ở `{path}/profile`, mở từ menu tài khoản. Người dùng
 
 ## Bật trang hồ sơ {#bat-trang-ho-so}
 
-```php file="app/Providers/AdminPanelProvider.php" check="Panel,Profile"
-$panel
-    ->profile(
-        Profile::make()
-            ->passwordMinLength(12)
-            ->twoFactor('Shop')
-            ->sessions(),
-    );
-```
+{{php-snippet:shop-profile}}
 
 - **`->profile(Profile::make())`:** bật trang hồ sơ với mục đổi mật khẩu.
 - **`->passwordMinLength(int $n)`:** độ dài tối thiểu của mật khẩu mới (`8..128`, mặc định `12`; chặn mật khẩu vượt quá 72 byte bcrypt).
@@ -127,3 +119,7 @@ $panel
 
 - `->staffArea()` hiện huy hiệu **Nhân viên** ở thanh trên và trang đăng nhập; `->environmentLabel(...)` (`1..40` ký tự) gắn chip môi trường; `->userRoles(...)` hiển thị vai trò dưới tên người dùng trong menu tài khoản.
 - Trong handler của action hay `createRecord`/`updateRecord`/`deleteRecord`, gọi `Tinoleaf\RequestContext::current()` để lấy `panelId`, `userId`, `userRoles`, `ip`, `port` và `requestId` phục vụ ghi nhật ký kiểm toán.
+
+Trong `php/examples/shop`, `StaffResource::lockAction()` khoá tài khoản nhân viên và xoá ngay các phiên trong bảng `sessions` để `loginGuard` chặn mọi phiên đang mở ở request kế tiếp:
+
+{{php-snippet:staff-lock-action}}

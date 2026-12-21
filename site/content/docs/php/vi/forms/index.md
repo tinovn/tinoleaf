@@ -8,66 +8,7 @@ order: 40
 
 Trong Tinoleaf bản PHP, `Resource::form(Form $form)` mô tả cách trang tạo mới và trang chỉnh sửa sắp xếp các trường nhập liệu, gợi ý, giá trị mặc định và ô chọn quan hệ, còn `Resource::rules()`, `mutateFormDataBeforeCreate()`, `mutateFormDataBeforeSave()`, `createRecord()` và `updateRecord()` thực thi toàn bộ luật kiểm dữ liệu và ghi Eloquent trên máy chủ.
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="Form,Tab,Section,Fieldset,TextInput,Select,MoneyInput,NumberInput,Toggle,FileUpload,Textarea,JsonInput,TagsInput,CheckboxList,MultiSelect,Condition,Icon"
-public static function form(Form $form): Form
-{
-    return $form->tabs(
-        Tab::make('thong-tin', 'Thông tin & Giá')
-            ->icon(Icon::Cube)
-            ->section(
-                Section::make('Thông tin sản phẩm')
-                    ->columns(3)
-                    ->field(TextInput::make('name')->label('Tên')->columnSpan(2)->required())
-                    ->field(TextInput::make('sku')->label('SKU')->mono()->required())
-                    ->field(Select::make('category_id')->label('Danh mục')->relationship(Category::class, 'name')->columnSpanFull()->required())
-                    ->fieldset(
-                        Fieldset::make('Giá & Tồn kho')
-                            ->columns(3)
-                            ->field(MoneyInput::make('price')->label('Giá bán')->required())
-                            ->field(MoneyInput::make('compare_price')->label('Giá so sánh')->hint('Giá gạch ngang, để trống nếu không giảm giá.'))
-                            ->field(NumberInput::make('stock')->label('Tồn kho')->min(0)->suffix('cái'))
-                            ->field(Toggle::make('on_sale')->label('Đang khuyến mãi')->default(false))
-                            ->field(
-                                MoneyInput::make('sale_price')
-                                    ->label('Giá khuyến mãi')
-                                    ->hint('Chỉ nhập khi bật Đang khuyến mãi.')
-                                    ->disabledWhen(Condition::eq('on_sale', false)),
-                            ),
-                    )
-                    ->field(FileUpload::make('image_path')->label('Ảnh sản phẩm')->image()->directory('products')->maxKb(1024)->columnSpanFull()),
-            ),
-        Tab::make('mo-ta', 'Mô tả & Tuỳ chọn')
-            ->icon(Icon::Sliders)
-            ->section(
-                Section::make('Mô tả & tuỳ chọn')
-                    ->field(Textarea::make('description')->label('Mô tả'))
-                    ->field(JsonInput::make('specs')->label('Thuộc tính kỹ thuật')->rows(8)->columnSpanFull())
-                    ->field(TagsInput::make('options')->label('Tuỳ chọn kèm theo')->suggestions('Ghi chữ', 'Nến', 'Hộp quà')->maxItems(6)->maxTagLength(32))
-                    ->field(
-                        CheckboxList::make('channels')
-                            ->label('Kênh mở bán')
-                            ->optionWithDescription('web', 'Website cửa hàng', 'Đặt giao tận nơi trong ngày')
-                            ->optionWithDescription('pos', 'Quầy tại tiệm', 'Bán trực tiếp tại quầy')
-                            ->columns(2)
-                            ->bulkToggleable(),
-                    ),
-            )
-            ->section(
-                Section::make('Phân loại & hiển thị')
-                    ->aside()
-                    ->field(MultiSelect::make('tag_ids')->label('Nhãn')->belongsToMany('tags', 'name')->searchable()->maxItems(5))
-                    ->field(Toggle::make('is_visible')->label('Hiện trên cửa hàng')->default(true))
-                    ->field(
-                        Textarea::make('hidden_reason')
-                            ->label('Lý do tạm ẩn')
-                            ->rows(3)
-                            ->maxLength(500)
-                            ->visibleWhen(Condition::eq('is_visible', false)),
-                    ),
-            ),
-    );
-}
-```
+{{php-snippet:product-form}}
 
 :::preview form
 

@@ -46,23 +46,11 @@ Every field builder extends `Tinoleaf\Forms\Components\Field` and supports these
 
 Attach `->visibleWhen(Condition::...)` to hide a field completely when the condition is `false` (the renderer skips drawing and `required` validation, and the server ignores submitted values just like locked fields):
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="Textarea,label,hint,rows,maxLength,visibleWhen,Condition"
-Textarea::make('hidden_reason')
-    ->label('Hidden reason')
-    ->hint('Shown only when Visible in the shop is off.')
-    ->rows(3)
-    ->maxLength(500)
-    ->visibleWhen(Condition::eq('is_visible', false));
-```
+{{php-snippet:product-hidden-reason}}
 
 Attach `->disabledWhen(Condition::...)` to disable an input in the browser while keeping it visible and **ignore submitted values on the server** whenever the condition evaluates to `true`:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="MoneyInput,label,hint,disabledWhen,Condition"
-MoneyInput::make('sale_price')
-    ->label('Sale price')
-    ->hint('Enabled only when On sale is turned on.')
-    ->disabledWhen(Condition::eq('on_sale', false));
-```
+{{php-snippet:product-disabled-when}}
 
 ### Condition operators (`Tinoleaf\Forms\Condition`) {#when-operators}
 
@@ -89,17 +77,7 @@ Because PHP fields use string names, the same `Condition` class works across res
 
 On save (`POST` or `PATCH` on resource forms, relation manager forms, and custom action dialogs), the server evaluates in fixed order: (1) merge stored values (on update) or `->default(..)`/blank (on create and action dialogs), overlaid with submitted values for non-statically-disabled fields; (2) evaluate `visibleWhen` in dependency order, turning hidden fields into `null`; (3) evaluate `disabledWhen` on that state. Submitted values for hidden or locked fields are **stripped before validation**: updates preserve stored values; creates and action dialogs substitute `->default(..)` or omit. Declare `'nullable'` or `'sometimes'` in `rules()` for conditional fields:
 
-```php check="Condition,MoneyInput,Textarea"
-public static function rules(?Model $record = null): array
-{
-    return [
-        'on_sale' => ['sometimes', 'boolean'],
-        'sale_price' => ['nullable', 'integer', 'min:0'],
-        'is_visible' => ['sometimes', 'boolean'],
-        'hidden_reason' => ['nullable', 'string', 'max:500'],
-    ];
-}
-```
+{{php-snippet:product-update-input}}
 
 ## Static and relationship `Select` fields {#select-fields}
 

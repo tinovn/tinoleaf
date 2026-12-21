@@ -37,32 +37,7 @@ Every row returned by `GET {path}/_rows/{resource}` includes `_can: { view, upda
 2. **Per-record `Policy::delete`:** records denied by `Policy::delete($user, $record)` are skipped; `ActionResult.notification` reports exact deleted vs skipped counts (`warning` tone when any were skipped, `success` when all were deleted).
 3. **Database transaction:** all permitted deletes (`Resource::deleteRecord`) run inside a single `DB::transaction`. Any error partway (such as a `409` conflict or foreign-key violation) rolls back the entire batch:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/CategoryResource.php" check="Table,deleteAction,bulkDeleteAction"
-use App\Models\Category;
-use App\Models\Product;
-use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Database\Eloquent\Model;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
-use Tinoleaf\Tables\Table;
-
-public static function table(Table $table): Table
-{
-    return $table->deleteAction()->bulkDeleteAction();
-}
-
-public static function deleteRecord(Model $record, Authenticatable $user): void
-{
-    /** @var Category $record */
-    $products = Product::query()->where('category_id', $record->id)->count();
-    if ($products > 0) {
-        throw new ConflictHttpException(
-            "Category {$record->name} still has {$products} products: move them before deleting."
-        );
-    }
-
-    $record->delete();
-}
-```
+{{php-snippet:category-delete}}
 
 :::preview toast
 

@@ -10,29 +10,13 @@ order: 40.86
 
 ## Dùng trên biểu mẫu (`JsonInput`) {#json-input}
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="JsonInput,label,hint,rows,columnSpanFull"
-JsonInput::make('specs')
-    ->label('Thuộc tính kỹ thuật')
-    ->hint('Định dạng JSON: khối lượng, đường kính, hướng dẫn bảo quản.')
-    ->rows(8)
-    ->columnSpanFull();
-```
+{{php-snippet:product-json-input}}
 
 ## Dùng trên infolist (`JsonEntry`) {#json-entry}
 
 `JsonEntry` cũng là cách chuẩn để hiển thị dữ liệu của cột `Repeater` trên trang xem chi tiết (không có entry riêng cho Repeater):
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="JsonEntry,label,placeholder,columnSpanFull"
-JsonEntry::make('specs')
-    ->label('Thuộc tính kỹ thuật')
-    ->placeholder('Chưa có thuộc tính')
-    ->columnSpanFull();
-
-JsonEntry::make('option_groups')
-    ->label('Nhóm lựa chọn')
-    ->placeholder('Chưa có nhóm lựa chọn')
-    ->columnSpanFull();
-```
+{{php-snippet:product-json-entry}}
 
 ## Kiểu cột hỗ trợ {#kieu-cot-ho-tro}
 

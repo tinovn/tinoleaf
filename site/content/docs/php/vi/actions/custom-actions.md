@@ -20,83 +20,7 @@ Trong bản PHP, cả ba lớp đều hỗ trợ trực tiếp `->field(...)`, `
 
 Ứng dụng mẫu Shop PHP khai báo ba thao tác trên đơn hàng (`confirm-order`, `cancel-order`, `mark-paid`), tái sử dụng cùng builder cho cả dòng bảng và đầu trang sửa:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/OrderResource.php" check="Action,BulkAction,ActionContext,ActionOutcome,PanelNotification,NotificationStatus,Textarea,Toggle,Icon,Color"
-use App\Models\Order;
-use App\Models\User;
-use App\Policies\OrderPolicy;
-use Illuminate\Database\Eloquent\Collection;
-use Tinoleaf\Actions\Action;
-use Tinoleaf\Actions\ActionContext;
-use Tinoleaf\Actions\ActionOutcome;
-use Tinoleaf\Actions\BulkAction;
-use Tinoleaf\Forms\Components\Textarea;
-use Tinoleaf\Forms\Components\Toggle;
-use Tinoleaf\Notifications\PanelNotification;
-use Tinoleaf\Schema\Color;
-use Tinoleaf\Schema\Icon;
-use Tinoleaf\Schema\NotificationStatus;
-
-$confirmOrder = Action::make('confirm-order', 'Xác nhận & giao')
-    ->icon(Icon::Check)
-    ->color(Color::Success)
-    ->confirm('Xác nhận đơn hàng?', 'Đơn sẽ chuyển sang trạng thái Đang giao.')
-    ->canRun(static fn (User $user, Order $order): bool =>
-        app(OrderPolicy::class)->update($user, $order) && $order->status === 'new'
-    )
-    ->handle(static function (ActionContext $ctx, Order $order): ActionOutcome {
-        $order->update(['status' => 'ship']);
-
-        foreach (User::query()->where('is_admin', true)->get() as $admin) {
-            PanelNotification::make(NotificationStatus::Success, "Đơn #{$order->code} đã chuyển sang Đang giao")
-                ->href("/admin/orders/{$order->id}")
-                ->send('admin', $admin);
-        }
-
-        return ActionOutcome::success("Đã xác nhận đơn #{$order->code}");
-    });
-
-$cancelOrder = Action::make('cancel-order', 'Huỷ đơn')
-    ->icon(Icon::Warning)
-    ->color(Color::Danger)
-    ->confirm('Huỷ đơn hàng', 'Nhập lý do huỷ đơn tối thiểu 10 ký tự để lưu lịch sử xử lý.')
-    ->confirmLabel('Huỷ đơn')
-    ->field(Textarea::make('reason')->label('Lý do huỷ')->required()->maxLength(500)->rows(3))
-    ->field(Toggle::make('restock')->label('Hoàn tồn kho')->default(true))
-    ->rules([
-        'reason' => ['required', 'string', 'min:10', 'max:500'],
-        'restock' => ['sometimes', 'boolean'],
-    ])
-    ->canRun(static fn (User $user, Order $order): bool =>
-        app(OrderPolicy::class)->update($user, $order)
-        && ! in_array($order->status, ['cancel', 'refund'], true)
-    )
-    ->handle(static function (ActionContext $ctx, Order $order, array $data): ActionOutcome {
-        $order->update(['status' => 'cancel']);
-
-        $outcome = ActionOutcome::warning("Đã huỷ đơn #{$order->code}");
-        if (! empty($data['restock'])) {
-            $outcome = $outcome->withBody('Đã ghi nhận hoàn tồn kho cho đơn hàng.');
-        }
-
-        return $outcome;
-    });
-
-$markPaid = BulkAction::make('mark-paid', 'Đánh dấu đã thanh toán')
-    ->icon(Icon::Check)
-    ->color(Color::Success)
-    ->confirm('Đánh dấu đã thanh toán?', 'Các đơn đang Chờ xử lý hoặc Đang giao sẽ chuyển sang Đã thanh toán.')
-    ->canRun(static fn (User $user, Order $order): bool =>
-        app(OrderPolicy::class)->update($user, $order)
-        && in_array($order->status, ['new', 'ship'], true)
-    )
-    ->handle(static function (ActionContext $ctx, Collection $orders): ActionOutcome {
-        foreach ($orders as $order) {
-            $order->update(['status' => 'paid']);
-        }
-
-        return ActionOutcome::success('Đã đánh dấu ' . $orders->count() . ' đơn hàng đã thanh toán');
-    });
-```
+{{php-snippet:order-custom-actions}}
 
 ## Đăng ký vào `Table` và `Resource` {#dang-ky}
 
@@ -162,22 +86,11 @@ Khi nút hành động chỉ cần mở một đường dẫn tính từ bản g
 
 Ví dụ nút đầu trang **"Xem danh mục"** trên sản phẩm trong Shop PHP:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="Action,Icon,canRun,url"
-Action::make('view-category', 'Xem danh mục')
-    ->icon(Icon::Tag)
-    ->canRun(static fn (Authenticatable $user): bool => app(CategoryPolicy::class)->viewAny($user))
-    ->url(static fn (Product $product): string => $product->category_id > 0 ? "/admin/categories/{$product->category_id}/edit" : '');
-```
+{{php-snippet:product-link-action}}
 
 Ví dụ nút trên từng dòng **"Xem khách hàng"** mở trong thẻ mới trên bảng đơn hàng (ẩn khi là đơn khách vãng lai không có `customer_id`):
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/OrderResource.php" check="Action,Icon,newTab,canRun,url"
-Action::make('view-customer', 'Xem khách hàng')
-    ->icon(Icon::User)
-    ->newTab()
-    ->canRun(static fn (Authenticatable $user): bool => app(CustomerPolicy::class)->viewAny($user))
-    ->url(static fn (Order $order): string => $order->customer_id !== null ? "/admin/customers/{$order->customer_id}" : '');
-```
+{{php-snippet:order-row-link-action}}
 
 Quy tắc máy chủ, bảo mật và khởi động:
 
@@ -234,19 +147,7 @@ return ActionOutcome::success('Đã xác nhận đơn hàng')
 
 Dùng `->fillForm(['description' => ...])` trên action một bản ghi (đầu trang sửa) để gợi ý giá trị cho các trường trong form mà **không tự lưu vào cơ sở dữ liệu**. Ví dụ action **"Viết mô tả mẫu"** trong Shop PHP:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="Action,ActionContext,ActionOutcome,Icon,canRun,handle,success,withBody,fillForm"
-Action::make('draft-description', 'Viết mô tả mẫu')
-    ->icon(Icon::Doc)
-    ->canRun([ProductPolicy::class, 'update'])
-    ->handle(static function (ActionContext $ctx, Product $product): ActionOutcome {
-        $categoryName = Category::query()->find($product->category_id)?->name ?: 'tiệm bánh';
-        $draft = "{$product->name} thuộc danh mục {$categoryName} — làm mới mỗi ngày từ nguyên liệu chọn lọc tại Tiệm bánh Lá.";
-
-        return ActionOutcome::success('Đã điền mô tả mẫu')
-            ->withBody('Kiểm tra nội dung rồi bấm Lưu để áp dụng.')
-            ->fillForm(['description' => $draft]);
-    });
-```
+{{php-snippet:product-fill-description}}
 
 Quy tắc bảo mật và hành vi của `fillForm`:
 

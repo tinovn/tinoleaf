@@ -13,10 +13,9 @@ order: 121
 php artisan tinoleaf:install --path=/admin --lang=vi
 ```
 
-- `--id` (mặc định `admin`): mã định danh của panel.
 - `--path` (mặc định `/admin`): đường dẫn gắn panel (chữ thường ASCII, số, `-`, `_`).
 - `--lang` (mặc định `vi`, hoặc `en`): ngôn ngữ thông báo và chú thích trong mã sinh.
-- Sinh `app/Providers/AdminPanelProvider.php`, `app/Policies/AdminPanelPolicy.php` và `tests/Feature/Tinoleaf/AdminPanelTest.php`, rồi in dòng cần thêm vào `bootstrap/providers.php`.
+- Sinh `app/Providers/AdminPanelProvider.php`, `app/Policies/AdminPanelPolicy.php` và `tests/Feature/AdminPanelTest.php`, rồi in dòng cần thêm vào `bootstrap/providers.php`.
 
 ## `php artisan make:tinoleaf-resource` {#make-resource}
 

@@ -12,15 +12,7 @@ order: 50.4
 
 ## Cách dùng {#cach-dung}
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/OrderResource.php" check="BadgeColumn,label,option,Color"
-BadgeColumn::make('status')
-    ->label('Trạng thái')
-    ->option('new', 'Chờ xử lý', Color::Warning)
-    ->option('ship', 'Đang giao', Color::Info)
-    ->option('paid', 'Đã thanh toán', Color::Success)
-    ->option('cancel', 'Đã huỷ', Color::Danger)
-    ->option('refund', 'Hoàn tiền', Color::Neutral);
-```
+{{php-snippet:order-badge}}
 
 ## Các tuỳ chọn {#tuy-chon}
 

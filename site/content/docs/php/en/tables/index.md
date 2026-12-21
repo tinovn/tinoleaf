@@ -8,59 +8,7 @@ order: 50
 
 `Resource::table(Table $table)` returns a `Table` describing columns, filters, default ordering, page size, empty-state copy, and row/bulk actions. `GET {path}/_rows/{resource}` executes the query scoped by `Resource::query($user)` on each request.
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="Table,ImageColumn,TextColumn,MoneyColumn,NumberColumn,ToggleColumn,SelectFilter,TernaryFilter,SortDirection,Breakpoint,CsvExport,CsvImport"
-use App\Models\Category;
-use App\Policies\ProductPolicy;
-use Tinoleaf\Schema\Breakpoint;
-use Tinoleaf\Tables\Columns\ImageColumn;
-use Tinoleaf\Tables\Columns\MoneyColumn;
-use Tinoleaf\Tables\Columns\NumberColumn;
-use Tinoleaf\Tables\Columns\TextColumn;
-use Tinoleaf\Tables\Columns\ToggleColumn;
-use Tinoleaf\Tables\CsvExport;
-use Tinoleaf\Tables\CsvImport;
-use Tinoleaf\Tables\Filters\SelectFilter;
-use Tinoleaf\Tables\Filters\TernaryFilter;
-use Tinoleaf\Tables\SortDirection;
-use Tinoleaf\Tables\Table;
-
-public static function table(Table $table): Table
-{
-    return $table
-        ->column(ImageColumn::make('image_path')->label('Image'))
-        ->column(TextColumn::make('name')->label('Product')->searchable()->sortable())
-        ->column(TextColumn::make('sku')->label('SKU')->mono()->searchable()->sortable()->hideBelow(Breakpoint::Md))
-        ->column(TextColumn::make('category_id')->label('Category')->relationship(Category::class, 'name')->hideBelow(Breakpoint::Md))
-        ->column(MoneyColumn::make('price')->label('Price')->sortable())
-        ->column(NumberColumn::make('stock')->label('Stock')->suffix('pcs')->sortable())
-        ->column(ToggleColumn::make('is_visible')->label('Visible'))
-        ->filter(SelectFilter::make('category_id')->label('Category')->relationship(Category::class, 'name'))
-        ->filter(TernaryFilter::make('is_visible')->label('Storefront')->trueLabel('Visible')->falseLabel('Hidden'))
-        ->defaultSort('name', SortDirection::Asc)
-        ->viewAction()
-        ->editAction()
-        ->deleteAction()
-        ->restoreAction()
-        ->forceDeleteAction()
-        ->bulkDeleteAction()
-        ->bulkRestoreAction()
-        ->bulkForceDeleteAction()
-        ->exportCsv(
-            CsvExport::make()
-                ->filename('san-pham.csv')
-                ->canExport([ProductPolicy::class, 'viewAny']),
-        )
-        ->importCsv(
-            CsvImport::make()
-                ->canImport([ProductPolicy::class, 'create'])
-                ->column('name', 'Name', true)
-                ->column('sku', 'SKU', true)
-                ->column('category_id', 'Category ID', true)
-                ->column('price', 'Price (VND)', true)
-                ->column('stock', 'Stock', false),
-        );
-}
-```
+{{php-snippet:product-table}}
 
 :::preview table
 
@@ -102,15 +50,7 @@ Table::make()
 
 On `HasManyRelation` or `BelongsToManyRelation`, use `->emptyAction($label, fn (Model $parent): ?string)` to compute the URL from the loaded parent record on both edit and view pages. In the PHP Shop example, the product **Tags** relation links to the tags list:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="BelongsToManyRelation,Table,TextColumn,SortDirection,title,table,column,label,searchable,sortable,defaultSort,emptyState,emptyAction"
-BelongsToManyRelation::make('tags', 'tags', TagResource::class, 'name')
-    ->title('Tags')
-    ->table(static fn (Table $t): Table => $t
-        ->column(TextColumn::make('name')->label('Name')->searchable()->sortable())
-        ->defaultSort('name', SortDirection::Asc)
-        ->emptyState('No tags assigned', 'Attach tags to filter products faster.'))
-    ->emptyAction('Browse tags', static fn (): string => '/admin/tags');
-```
+{{php-snippet:product-tags-empty-action}}
 
 - **Overrides static table buttons:** if the relation's table also sets `Table::emptyAction`, the relation's dynamic `->emptyAction` overrides it; returning `''` or `null` omits the button completely (including any static button).
 - **URL safety and warnings:** URLs follow the shared safe relative URL rule (starts with `/`, not `//`, no `\`, no whitespace or control characters, at most `2048` characters). An unsafe URL returned by the closure drops the button and logs one `warn`.
@@ -120,14 +60,7 @@ BelongsToManyRelation::make('tags', 'tags', TagResource::class, 'name')
 
 Call `->reorderable('position')` on an integer column to enable drag handles, move-up/move-down buttons, and keyboard reordering. When the URL has no `sort` query parameter, `GET {path}/_rows/{resource}` defaults to sorting by the order column ascending, then primary key ascending:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/CategoryResource.php" check="Table,TextColumn,column,label,searchable,sortable,mono,reorderable,editAction,deleteAction"
-Table::make()
-    ->column(TextColumn::make('name')->label('Category')->searchable()->sortable())
-    ->column(TextColumn::make('slug')->label('Slug')->mono()->searchable()->sortable())
-    ->reorderable('position')
-    ->editAction()
-    ->deleteAction();
-```
+{{php-snippet:category-reorderable}}
 
 Attach `->beforeReorder(fn (Authenticatable $user, Collection $records): void)` to enforce business rules on the requested order before positions are saved. Throwing `ValidationException` rolls back the transaction and returns `422`:
 

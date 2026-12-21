@@ -15,24 +15,7 @@ Tinoleaf never serializes `$model->toArray()` directly to the browser. Each entr
 - `_can`: `{ "view": bool, "update": bool, "delete": bool }` evaluated per model via `Policy::view`, `Policy::update`, and `Policy::delete`.
 - The columns declared in `Resource::table()` (plus any secondary column bound via `TextColumn::description()`).
 
-```php file="app/Tinoleaf/Admin/Resources/ProductResource.php" check="Table,TextColumn,MoneyColumn,NumberColumn,ToggleColumn,SelectFilter,TernaryFilter,Breakpoint,SortDirection"
-public static function table(Table $table): Table
-{
-    return $table
-        ->column(TextColumn::make('name')->label('Product')->searchable()->sortable())
-        ->column(TextColumn::make('sku')->label('SKU')->mono()->searchable()->sortable()->hideBelow(Breakpoint::Md))
-        ->column(TextColumn::make('category_id')->label('Category')->relationship(Category::class, 'name')->hideBelow(Breakpoint::Md))
-        ->column(MoneyColumn::make('price')->label('Price')->sortable())
-        ->column(NumberColumn::make('stock')->label('Stock')->suffix('pcs')->sortable())
-        ->column(ToggleColumn::make('is_visible')->label('Visible'))
-        ->filter(SelectFilter::make('category_id')->label('Category')->relationship(Category::class, 'name'))
-        ->filter(TernaryFilter::make('is_visible')->label('Storefront')->trueLabel('Visible')->falseLabel('Hidden'))
-        ->defaultSort('name', SortDirection::Asc)
-        ->viewAction()
-        ->editAction()
-        ->deleteAction();
-}
-```
+{{php-snippet:product-table}}
 
 ## Scoped `belongs_to` relationship titles {#relationship-titles}
 
