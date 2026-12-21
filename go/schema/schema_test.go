@@ -117,6 +117,9 @@ func defOf(file string) string {
 	if strings.HasPrefix(file, "notifications-list.") {
 		return "NotificationsListResponse"
 	}
+	if strings.HasPrefix(file, "table-preference.") {
+		return "TablePreferencePayload"
+	}
 	kebab, _, _ := strings.Cut(strings.TrimSuffix(file, ".json"), ".")
 	var b strings.Builder
 	for part := range strings.SplitSeq(kebab, "-") {
@@ -241,6 +244,8 @@ func TestEveryFixtureRoundTripsAndPassesSchema(t *testing.T) {
 				roundTripFixture[schema.SessionsResponse](t, def, raw)
 			case "ContextChoices":
 				roundTripFixture[schema.ContextChoices](t, def, raw)
+			case "TablePreferencePayload":
+				roundTripFixture[schema.TablePreferencePayload](t, def, raw)
 			default:
 				t.Fatalf("no Go type mapped for $defs/%s", def)
 			}
@@ -2768,6 +2773,40 @@ func TestZeroValues(t *testing.T) {
 			{"CustomPageWidgetGroup", []byte(`{"type":"widgets","id":"kpis","title":"","widgets":[{"type":"stats","id":"s1"}]}`), "empty group title"},
 			{"CustomPageTableBlock", []byte(`{"type":"table","id":"BAD_ID","title":"Đơn","resource":"orders","table":{"columns":[]}}`), "invalid slug"},
 			{"CustomPageFormBlock", []byte(`{"type":"form","id":"note","title":"Sổ","form":{"sections":[]}}`), "missing can_save"},
+		} {
+			if err := schematest.Check(tc.def, tc.body); err == nil {
+				t.Fatalf("expected JSON Schema $defs/%s to reject %s", tc.def, tc.why)
+			}
+		}
+	})
+
+	t.Run("v1.15 table customizable and preferences round-trip and reject invalid shapes", func(t *testing.T) {
+		for _, tc := range []struct {
+			name string
+			def  string
+		}{
+			{"page.shop-orders-customizable.json", "Page"},
+			{"table-preference.orders.json", "TablePreferencePayload"},
+		} {
+			raw, err := os.ReadFile(filepath.Join(schematest.SchemaDir(), "fixtures", tc.name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			schematest.Assert(t, tc.def, raw)
+		}
+
+		for _, tc := range []struct {
+			def  string
+			body []byte
+			why  string
+		}{
+			{"TableCustomizableSpec", []byte(`{"persisted":false}`), "persisted false"},
+			{"TableCustomizableSpec", []byte(`{"locked_columns":[]}`), "empty locked_columns"},
+			{"TableCustomizableSpec", []byte(`{"default_hidden_columns":[]}`), "empty default_hidden_columns"},
+			{"TableCustomizableSpec", []byte(`{"default_density":"dense"}`), "invalid default_density"},
+			{"TablePreferencePayload", []byte(`{"column_order":["code"],"hidden_columns":[],"density":"wide"}`), "invalid density"},
+			{"TablePreferencePayload", []byte(`{"column_order":["code","code"],"hidden_columns":[],"density":"default"}`), "duplicate column_order"},
+			{"TablePreferencePayload", []byte(`{"column_order":["code"],"hidden_columns":[],"density":"default","extra":true}`), "additionalProperties"},
 		} {
 			if err := schematest.Check(tc.def, tc.body); err == nil {
 				t.Fatalf("expected JSON Schema $defs/%s to reject %s", tc.def, tc.why)

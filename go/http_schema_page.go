@@ -95,6 +95,7 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 			if err != nil {
 				return web.Fail(err)
 			}
+			table.Customizable = m.table.buildCustomizableSpec(p.tablePreferences)
 			headerActions, err := res.listHeaderActions(r, user)
 			if err != nil {
 				return web.Fail(err)

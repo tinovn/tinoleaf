@@ -147,6 +147,7 @@ type PageTableOf[U auth.Authenticatable] interface {
 type compiledPageTableRuntime[U auth.Authenticatable] interface {
 	blockID() string
 	canViewAny(ctx context.Context, user *U) (bool, error)
+	compiledTable() *compiledTable
 	schemaBlock(ctx context.Context, p *Panel[U], user *U) (schema.CustomPageTableBlock, error)
 	rows(r *web.Request, p *Panel[U], user *U) *web.Response
 }
@@ -212,11 +213,14 @@ func (c *compiledPageTable[M, U]) canViewAny(ctx context.Context, user *U) (bool
 	return c.runtime.canViewAny(ctx, user)
 }
 
+func (c *compiledPageTable[M, U]) compiledTable() *compiledTable { return c.table }
+
 func (c *compiledPageTable[M, U]) schemaBlock(ctx context.Context, p *Panel[U], user *U) (schema.CustomPageTableBlock, error) {
 	gated, err := p.gateTableForUser(ctx, user, c.table, c.table.schema)
 	if err != nil {
 		return schema.CustomPageTableBlock{}, err
 	}
+	gated.Customizable = c.table.buildCustomizableSpec(p.tablePreferences)
 	return schema.CustomPageTableBlock{
 		ID:          c.id,
 		Title:       c.title,

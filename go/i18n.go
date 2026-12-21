@@ -61,6 +61,13 @@ const (
 	textOptionsItemIndexInvalid
 	textOptionsKeyInvalid
 	textOptionsUnknownField
+	textTablePrefBodyTooLarge
+	textTablePrefInvalidPayload
+	textTablePrefTooManyColumns
+	textTablePrefDuplicateColumn
+	textTablePrefUnknownColumn
+	textTablePrefLockedColumn
+	textTablePrefInvalidDensity
 )
 
 var texts = map[text][2]string{ // {vi, en}
@@ -201,6 +208,34 @@ var texts = map[text][2]string{ // {vi, en}
 	textOptionsUnknownField: {
 		"Trường này không được hỗ trợ trong yêu cầu.",
 		"This field is not allowed in the request.",
+	},
+	textTablePrefBodyTooLarge: {
+		"Nội dung tuỳ chỉnh bảng tối đa 16 KB.",
+		"The table preferences payload may be at most 16 KB.",
+	},
+	textTablePrefInvalidPayload: {
+		"Dữ liệu tuỳ chỉnh bảng không hợp lệ.",
+		"The table preferences payload is not valid.",
+	},
+	textTablePrefTooManyColumns: {
+		"Danh sách cột tối đa 64 cột.",
+		"Column lists may contain at most 64 columns.",
+	},
+	textTablePrefDuplicateColumn: {
+		"Danh sách cột không được có tên trùng lặp.",
+		"Column lists cannot contain duplicate names.",
+	},
+	textTablePrefUnknownColumn: {
+		"Cột không tồn tại trên bảng này.",
+		"The column is not declared on this table.",
+	},
+	textTablePrefLockedColumn: {
+		"Không thể ẩn cột cố định của bảng.",
+		"Locked columns cannot be hidden.",
+	},
+	textTablePrefInvalidDensity: {
+		"Mật độ dòng phải là default hoặc compact.",
+		"Row density must be default or compact.",
 	},
 }
 

@@ -56,6 +56,7 @@ type Panel[U auth.Authenticatable] struct {
 
 	databaseNotifications    bool
 	notificationsPollSeconds int
+	tablePreferences         bool
 
 	area             schema.PanelArea
 	environmentLabel string
@@ -191,6 +192,13 @@ func (p *Panel[U]) DatabaseNotifications() *Panel[U] {
 // visible, 30 to 300. Without it the bell refreshes when the user opens it or changes page.
 func (p *Panel[U]) NotificationsPollSeconds(seconds int) *Panel[U] {
 	p.notificationsPollSeconds = seconds
+	return p
+}
+
+// TablePreferences persists each user's table column visibility, order, and row density in the table
+// created by CreateTablePreferencesTable (schema/v1 1.15).
+func (p *Panel[U]) TablePreferences() *Panel[U] {
+	p.tablePreferences = true
 	return p
 }
 

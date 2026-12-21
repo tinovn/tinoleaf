@@ -26,20 +26,24 @@ type tableBulkActionEntry struct {
 // Table declares the list page of a resource: columns, filters, row, header and bulk actions, default sort
 // and page size. Build it with NewTable in the resource's Table function.
 type Table struct {
-	columns       []Column
-	filters       []Filter
-	actions       []tableRowActionEntry
-	bulkActions   []tableBulkActionEntry
-	headerActions []HeaderActionDef
-	sortField     fieldRef
-	sortDesc      bool
-	reorderField  fieldRef
-	beforeReorder *beforeReorderDef
-	perPage       int
-	emptyState    *schema.EmptyState
-	emptyAction   *schema.EmptyStateAction
-	csvExport     CSVExportDef
-	csvImport     CSVImportDef
+	columns        []Column
+	filters        []Filter
+	actions        []tableRowActionEntry
+	bulkActions    []tableBulkActionEntry
+	headerActions  []HeaderActionDef
+	sortField      fieldRef
+	sortDesc       bool
+	reorderField   fieldRef
+	beforeReorder  *beforeReorderDef
+	perPage        int
+	emptyState     *schema.EmptyState
+	emptyAction    *schema.EmptyStateAction
+	csvExport      CSVExportDef
+	csvImport      CSVImportDef
+	customizable   bool
+	defaultDensity schema.TableDensity
+	defaultHidden  []string
+	lockedColumns  []string
 }
 
 // NewTable returns an empty table: 25 rows a page, newest record first.
@@ -178,6 +182,34 @@ func (t *Table) ExportCSV(e CSVExportDef) *Table {
 // ImportCSV configures CSV import for this table.
 func (t *Table) ImportCSV(i CSVImportDef) *Table {
 	t.csvImport = i
+	return t
+}
+
+// Customizable enables the "Tuỳ chỉnh bảng" drawer (column visibility, order, and row density) with default density.
+func (t *Table) Customizable() *Table {
+	t.customizable = true
+	t.defaultDensity = schema.TableDensityDefault
+	return t
+}
+
+// CustomizableCompact enables the "Tuỳ chỉnh bảng" drawer with compact row density by default.
+func (t *Table) CustomizableCompact() *Table {
+	t.customizable = true
+	t.defaultDensity = schema.TableDensityCompact
+	return t
+}
+
+// DefaultHidden lists declared column names that start hidden until the user turns them on.
+// Requires Customizable or CustomizableCompact on the same table (checked at boot).
+func (t *Table) DefaultHidden(columns ...string) *Table {
+	t.defaultHidden = append([]string(nil), columns...)
+	return t
+}
+
+// LockedColumns overrides the columns that cannot be hidden in the customizer drawer
+// (defaults to the first non-image declared column). Requires Customizable or CustomizableCompact.
+func (t *Table) LockedColumns(columns ...string) *Table {
+	t.lockedColumns = append([]string(nil), columns...)
 	return t
 }
 
