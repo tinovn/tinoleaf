@@ -25,10 +25,10 @@ Thử trực tiếp hai bản mẫu Shop trước khi cài: máy chủ Rust và 
 
 ## Thêm hai crate Tinoleaf {#them-tinoleaf}
 
-Kho mã nguồn `https://github.com/tinovn/tinoleaf` đã mở công khai theo giấy phép MIT. Thêm `tinoleaf` và `tinoleaf-react` ở thẻ `v0.2.11`:
+Kho mã nguồn `https://github.com/tinovn/tinoleaf` đã mở công khai theo giấy phép MIT. Thêm `tinoleaf` và `tinoleaf-react` ở thẻ `v0.2.13`:
 
 ```sh
-cargo add --git https://github.com/tinovn/tinoleaf --tag v0.2.11 tinoleaf tinoleaf-react
+cargo add --git https://github.com/tinovn/tinoleaf --tag v0.2.13 tinoleaf tinoleaf-react
 ```
 
 `tinoleaf` chứa các builder có kiểu, endpoint HTTP, bộ tìm kiếm tiếng Việt không dấu và lệnh sinh mã. `tinoleaf-react` nhúng gói giao diện React dựng sẵn vào tệp thực thi qua `laravel::embed!("dist")`. Luôn giữ hai crate ở cùng một thẻ phiên bản vì `TinoleafServiceProvider` kiểm tra khớp `SCHEMA_VERSION` ngay lúc biên dịch.
@@ -84,7 +84,7 @@ Lệnh `make:tinoleaf-user` hỏi tên, địa chỉ email và mật khẩu tố
 ## Xử lý khi ứng dụng báo lỗi lúc khởi động {#xu-ly-loi-khoi-dong}
 
 - **Ứng dụng dừng vì lỗi `Panel::check`:** Tinoleaf kiểm tra toàn bộ khai báo panel lúc khởi động và nêu rõ cách sửa (thiếu `.access(..)`, trùng slug hoặc model giữa hai resource, quan hệ trỏ tới model chưa đăng ký resource, hoặc `CACHE_STORE=discard`).
-- **Lỗi biên dịch ở `SCHEMA_VERSION`:** hai crate `tinoleaf` và `tinoleaf-react` đang trỏ khác tag. Đặt cả hai cùng `tag = "v0.2.11"` rồi chạy `cargo update -p tinoleaf -p tinoleaf-react`.
+- **Lỗi biên dịch ở `SCHEMA_VERSION`:** hai crate `tinoleaf` và `tinoleaf-react` đang trỏ khác tag. Đặt cả hai cùng `tag = "v0.2.13"` rồi chạy `cargo update -p tinoleaf -p tinoleaf-react`.
 
 :::cards
 - getting-started/quickstart | Bắt đầu nhanh | Sinh và tuỳ chỉnh `ProductResource` đầu tiên.

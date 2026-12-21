@@ -5,7 +5,15 @@ description: Các hạng mục đã phát hành ở Tinoleaf go/v0.2.0 và kế 
 order: 132
 ---
 
-Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.0` đến `go/v0.2.11` (đồng bộ với Rust `v0.2.0` đến `v0.2.11`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.0` đến `go/v0.2.13` (đồng bộ với Rust `v0.2.0` đến `v0.2.13` và PHP `v0.2.13`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+
+## Đã phát hành ở go/v0.2.13 {#da-phat-hanh-0-2-13}
+
+- **Phát hành đồng bộ cùng bản Laravel PHP (`v0.2.13`):** gắn thẻ cùng đợt ra mắt bản Laravel PHP (`tinovn/tinoleaf`); cùng phạm vi với `go/v0.2.12` (không đổi mã Go), schema `v1.13` giữ nguyên (`CHANGELOG.md`).
+
+## Đã phát hành ở go/v0.2.12 {#da-phat-hanh-0-2-12}
+
+- **Thanh trên gọn, ảnh hero trang đăng nhập và bộ chọn ngữ cảnh làm việc:** `Panel.CompactTopbar()`, `Panel.LoginHero(NewLoginHero(..))` và `Panel.ContextPicker(NewContextPicker(..))` kèm các kiểm tra lúc khởi động và cấu hình mẫu trên `/admin` của `go/examples/shop`; renderer lên tino-ui 2.20.0. Schema `v1.13` (`CHANGELOG.md`).
 
 ## Đã phát hành ở go/v0.2.11 {#da-phat-hanh-0-2-11}
 
@@ -61,13 +69,11 @@ Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `go/v0.2.
 
 ## Kế hoạch sau go/v0.2 {#ke-hoach-sau-0-2-0}
 
-- **Cơ sở dữ liệu và tìm kiếm:** sắp xếp và tìm kiếm trên cột quan hệ `belongs_to`, phân trang rút gọn và gộp dấu mở rộng ngoài chữ cái tiếng Việt (`README.md` mục Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md` §7, §13).
-- **Bảng dữ liệu, widget và trang:** cột tổng hợp qua quan hệ (đếm, tính tổng, giá trị mới nhất), cột tính toán, bộ nhớ đệm truy vấn widget phía máy chủ và trang cấu hình riêng (`settings page`) (`README.md` mục Roadmap, `docs/quyet-dinh.md` §10, §12).
-- **Gia cố đồng thời và đăng nhập:** nạp lại bản ghi kèm khoá dòng (`SELECT ... FOR UPDATE`) trong giao dịch cập nhật, chặn trần `2^53 - 1` trên ô nhập số nguyên và bổ sung cookie thiết bị đã biết hoặc lệnh mở khoá cho trần `50 lần / giờ` theo email (`CHANGELOG.md`, `docs/quyet-dinh.md` §13, §15).
-- **Đồng bộ bản Go:** giữ đồng bộ bản Go với các phiên bản `go.laravel.com` và Rust kế tiếp (`README.md` mục Roadmap, `go/README.md`).
+- **`0.3` "bảng mạnh":** trang tuỳ biến, bộ chọn kỳ Tổng quan, sắp xếp/tìm theo cột quan hệ, lọc khoảng ngày, tuỳ chỉnh bảng, sửa trong ô, lối tắt và góc nhìn đã lưu, dòng tổng, quên mật khẩu.
+- **Hạng mục tiếp theo và đồng bộ bản Go:** phân trang rút gọn, gộp dấu mở rộng ngoài chữ cái tiếng Việt, cột tổng hợp và cột tính toán, bộ nhớ đệm truy vấn widget phía máy chủ, khoá dòng `SELECT ... FOR UPDATE` khi cập nhật, chặn trần `2^53 - 1` ở Go và Rust, cookie thiết bị đã biết hoặc lệnh mở khoá tài khoản, và giữ đồng bộ bản Go với các phiên bản `go.laravel.com`, Rust và PHP kế tiếp (`README.md` mục Roadmap, `go/README.md`, `CHANGELOG.md`, `docs/quyet-dinh.md`).
 - **Đang cân nhắc, chưa hẹn ngày:** đa tổ chức (`{path}/{tenant}/...`), cộng tác thời gian thực (WebSocket / SSE), hệ plugin đóng gói ngoài, sinh API công khai REST / GraphQL, trợ lý AI tích hợp. Đây là ý tưởng, chưa phải cam kết (`README.md` mục Roadmap).
 
 :::cards
-- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `go/v0.2.11` và `v0.2.11`.
-- project/limitations | Giới hạn đã biết ở 0.2 | Xem các giới hạn phạm vi hiện hành ở `go/v0.2.11`.
+- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `go/v0.2.13` và `v0.2.13`.
+- project/limitations | Giới hạn đã biết ở 0.2 | Xem các giới hạn phạm vi hiện hành ở `go/v0.2.13`.
 :::
