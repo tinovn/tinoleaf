@@ -783,68 +783,7 @@ final class CsvController
         array $skipped,
         ?Model $prototype = null,
     ): array {
-        foreach ($fields as $field) {
-            if ($field instanceof Repeater) {
-                continue;
-            }
-
-            $name = $field->getName();
-            if (isset($skipped[$name])) {
-                continue;
-            }
-
-            $typeRule = match (true) {
-                $field instanceof Toggle => 'boolean',
-                $field instanceof MoneyInput => 'integer',
-                $field instanceof NumberInput => 'numeric',
-                default => null,
-            };
-
-            if (array_key_exists($name, $rules)) {
-                if ($typeRule !== null) {
-                    $existing = $rules[$name];
-                    $parts = is_string($existing)
-                        ? ($existing !== '' ? explode('|', $existing) : [])
-                        : (is_array($existing) ? array_values($existing) : [$existing]);
-                    if (! in_array($typeRule, $parts, true)) {
-                        $parts[] = $typeRule;
-                        $rules[$name] = $parts;
-                    }
-                }
-
-                continue;
-            }
-
-            $fieldRules = $field->getRules();
-            if ($typeRule !== null && ! in_array($typeRule, $fieldRules, true)) {
-                $fieldRules[] = $typeRule;
-            }
-            if ($field->isRequired() && ! self::hasRequiredRule($fieldRules)) {
-                array_unshift($fieldRules, 'required');
-            } elseif (! $field->isRequired() && $fieldRules !== [] && ! in_array('nullable', $fieldRules, true) && ! self::hasRequiredRule($fieldRules)) {
-                array_unshift($fieldRules, 'nullable');
-            }
-
-            if ($fieldRules !== []) {
-                $rules[$name] = $fieldRules;
-            }
-        }
-
         return RecordWriter::mergeFieldRules($rules, $fields, $skipped, false, $prototype);
-    }
-
-    /**
-     * @param  list<mixed>  $fieldRules
-     */
-    private static function hasRequiredRule(array $fieldRules): bool
-    {
-        foreach ($fieldRules as $rule) {
-            if (is_string($rule) && ($rule === 'required' || str_starts_with($rule, 'required_') || str_starts_with($rule, 'required:'))) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**

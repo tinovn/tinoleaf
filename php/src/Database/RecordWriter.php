@@ -17,6 +17,7 @@ use Illuminate\Validation\ValidationException;
 use JsonException;
 use RuntimeException;
 use stdClass;
+use Stringable;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 use Tinoleaf\Check\ResourceInspector;
@@ -1179,6 +1180,10 @@ final class RecordWriter
     }
 
     /**
+     * Merges `Resource::rules()` with `Field::getRules()`, `Field::isRequired()`, and intrinsic
+     * builder constraints (`maxLength`, `min`/`max`, static choices, `minItems`/`maxItems`,
+     * `maxTagLength`, strict `YYYY-MM-DD` / RFC 3339 formats, and protocol bounds).
+     *
      * @param  array<string, mixed>  $rules
      * @param  list<Field>  $fields
      * @param  array<string, bool>  $skipped
@@ -1201,93 +1206,178 @@ final class RecordWriter
             }
 
             $hasExisting = array_key_exists($name, $rules);
-            $fieldRules = $hasExisting
-                ? self::normalizeRuleList($rules[$name])
-                : $field->getRules();
+            $merged = $hasExisting ? self::normalizeRuleList($rules[$name]) : [];
 
-            if (! $hasExisting) {
-                if ($field->isRequired() && ! self::hasRequiredRule($fieldRules)) {
-                    array_unshift($fieldRules, 'required');
-                } elseif (
-                    ! $field->isRequired()
-                    && ! in_array('nullable', $fieldRules, true)
-                    && ! self::hasRequiredRule($fieldRules)
-                ) {
-                    array_unshift($fieldRules, 'nullable');
-                }
+            if ($field instanceof DatePicker || $field instanceof DateTimePicker) {
+                $merged = self::withoutPlainDateRule($merged);
             }
 
-            if (self::isIntegerValidatedField($field, $fieldRules, $prototype)) {
-                if (! self::hasNamedRule($fieldRules, ['integer', 'int'])) {
-                    $fieldRules[] = 'integer';
-                }
+            foreach ($field->getRules() as $explicitRule) {
+                self::appendFieldRule($merged, $explicitRule);
+            }
+
+            foreach ($field->fieldValidationRules() as $builderRule) {
+                self::appendFieldRule($merged, $builderRule);
+            }
+
+            if (self::isIntegerValidatedField($field, $merged, $prototype)) {
+                self::appendFieldRule($merged, 'integer');
                 $minBound = $field instanceof MoneyInput
                     ? max(-Values::MAX_SAFE_INTEGER, $field->getMin())
                     : -Values::MAX_SAFE_INTEGER;
                 $maxBound = ($field instanceof MoneyInput && $field->getMax() !== null)
                     ? min(Values::MAX_SAFE_INTEGER, $field->getMax())
                     : Values::MAX_SAFE_INTEGER;
-                $fieldRules = self::tightenMinRule($fieldRules, $minBound);
-                $fieldRules = self::tightenMaxRule($fieldRules, $maxBound);
+                $merged = self::tightenMinRule($merged, $minBound);
+                $merged = self::tightenMaxRule($merged, $maxBound);
             }
 
-            if ($field instanceof TagsInput || $field instanceof MultiSelect || $field instanceof CheckboxList) {
-                if (! self::hasNamedRule($fieldRules, ['array'])) {
-                    $fieldRules[] = 'array';
+            if ($field->isRequired()) {
+                $merged = array_values(array_filter(
+                    $merged,
+                    static fn (mixed $r): bool => ! (is_string($r) && strtolower($r) === 'nullable'),
+                ));
+                if (! self::hasRequiredRule($merged)) {
+                    array_unshift($merged, 'required');
                 }
-                $fieldRules[] = static function (string $attribute, mixed $value, Closure $fail): void {
-                    if (is_array($value) && ! array_is_list($value)) {
-                        $fail("The {$attribute} field must be a list.");
-                    }
-                };
-                $maxItems = $field->getMaxItems() !== null
-                    ? min(Values::MAX_ARRAY_ITEMS, $field->getMaxItems())
-                    : Values::MAX_ARRAY_ITEMS;
-                $fieldRules = self::tightenMaxRule($fieldRules, $maxItems);
+            } elseif (
+                $merged !== []
+                && ! self::hasNamedRule($merged, ['nullable'])
+                && ! self::hasRequiredRule($merged)
+            ) {
+                array_unshift($merged, 'nullable');
+            }
 
+            if ($isUpdate && $merged !== []) {
+                $merged = array_values(array_filter(
+                    $merged,
+                    static fn (mixed $r): bool => ! (is_string($r) && strtolower($r) === 'sometimes'),
+                ));
+                array_unshift($merged, 'sometimes');
+            }
+
+            if ($merged !== []) {
+                $rules[$name] = $merged;
+            }
+
+            $itemBuilderRules = $field->itemValidationRules();
+            if ($itemBuilderRules !== []) {
                 $itemKey = $name.'.*';
-                $itemRules = array_key_exists($itemKey, $rules)
+                $itemMerged = array_key_exists($itemKey, $rules)
                     ? self::normalizeRuleList($rules[$itemKey])
                     : [];
-                if (! self::hasNamedRule($itemRules, ['string'])) {
-                    array_unshift($itemRules, 'string');
+                foreach ($itemBuilderRules as $itemRule) {
+                    self::appendFieldRule($itemMerged, $itemRule);
                 }
-                $rules[$itemKey] = $itemRules;
+                $rules[$itemKey] = $itemMerged;
             }
-
-            if (
-                ! $hasExisting
-                && ! $field->isRequired()
-                && $fieldRules !== []
-                && ! in_array('nullable', $fieldRules, true)
-                && ! self::hasRequiredRule($fieldRules)
-            ) {
-                array_unshift($fieldRules, 'nullable');
-            }
-
-            if ($fieldRules === ['nullable'] && ! $hasExisting) {
-                continue;
-            }
-            if ($fieldRules === []) {
-                continue;
-            }
-
-            if ($isUpdate && ! in_array('sometimes', $fieldRules, true)) {
-                array_unshift($fieldRules, 'sometimes');
-            }
-            $rules[$name] = $fieldRules;
         }
 
-        // Remove top-level rules for skipped (hidden or locked) fields on update so omitted values are kept.
+        // Remove rules for skipped (hidden or locked) fields on update so omitted values are kept.
         if ($isUpdate) {
             foreach (array_keys($skipped) as $skippedKey) {
-                if (! str_contains($skippedKey, '.')) {
-                    unset($rules[$skippedKey]);
+                if (str_contains($skippedKey, '.')) {
+                    continue;
+                }
+                unset($rules[$skippedKey]);
+                foreach (array_keys($rules) as $ruleKey) {
+                    if (str_starts_with($ruleKey, $skippedKey.'.')) {
+                        unset($rules[$ruleKey]);
+                    }
                 }
             }
         }
 
         return $rules;
+    }
+
+    /**
+     * Appends `$rule` into `$merged`, tightening numeric `min:`/`max:` bounds and avoiding duplicates.
+     *
+     * @param  list<mixed>  $merged
+     */
+    private static function appendFieldRule(array &$merged, mixed $rule): void
+    {
+        if (is_string($rule)) {
+            $lower = strtolower($rule);
+            if (str_starts_with($lower, 'min:')) {
+                $rawParam = substr($rule, 4);
+                if (is_numeric($rawParam)) {
+                    $merged = self::tightenMinRule($merged, self::parseNumericBound($rawParam));
+
+                    return;
+                }
+            }
+            if (str_starts_with($lower, 'max:')) {
+                $rawParam = substr($rule, 4);
+                if (is_numeric($rawParam)) {
+                    $merged = self::tightenMaxRule($merged, self::parseNumericBound($rawParam));
+
+                    return;
+                }
+            }
+            if ($lower === 'numeric') {
+                if (! self::hasNamedRule($merged, ['integer', 'int', 'numeric'])) {
+                    $merged[] = 'numeric';
+                }
+
+                return;
+            }
+            if ($lower === 'integer' || $lower === 'int') {
+                $merged = array_values(array_filter(
+                    $merged,
+                    static fn (mixed $r): bool => ! (is_string($r) && strtolower($r) === 'numeric'),
+                ));
+                if (! self::hasNamedRule($merged, ['integer', 'int'])) {
+                    $merged[] = 'integer';
+                }
+
+                return;
+            }
+            if (! in_array($rule, $merged, true)) {
+                $merged[] = $rule;
+            }
+
+            return;
+        }
+
+        if ($rule instanceof Stringable) {
+            $rendered = (string) $rule;
+            foreach ($merged as $existing) {
+                if ((is_string($existing) || $existing instanceof Stringable) && (string) $existing === $rendered) {
+                    return;
+                }
+            }
+            $merged[] = $rule;
+
+            return;
+        }
+
+        $merged[] = $rule;
+    }
+
+    private static function parseNumericBound(string $rawParam): int|float
+    {
+        if (preg_match('/\A[+-]?\d+\z/', $rawParam) === 1) {
+            $intVal = filter_var($rawParam, FILTER_VALIDATE_INT);
+            if (is_int($intVal)) {
+                return $intVal;
+            }
+        }
+
+        return (float) $rawParam;
+    }
+
+    /**
+     * @param  list<mixed>  $ruleList
+     * @return list<mixed>
+     */
+    private static function withoutPlainDateRule(array $ruleList): array
+    {
+        return array_values(array_filter(
+            $ruleList,
+            static fn (mixed $r): bool => ! (is_string($r) && strtolower($r) === 'date'),
+        ));
     }
 
     /**
@@ -1453,8 +1543,12 @@ final class RecordWriter
                 return [];
             }
 
-            /** @var array<string, list<string>> $messages */
-            $messages = $validator->errors()->messages();
+            /** @var array<string, list<string>> $rawMessages */
+            $rawMessages = $validator->errors()->messages();
+            $messages = [];
+            foreach ($rawMessages as $key => $list) {
+                $messages[$key] = array_values(array_unique($list));
+            }
 
             return $messages;
         } finally {

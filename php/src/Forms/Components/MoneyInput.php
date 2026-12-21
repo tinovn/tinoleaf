@@ -6,6 +6,7 @@ namespace Tinoleaf\Forms\Components;
 
 use InvalidArgumentException;
 use Tinoleaf\Schema\MoneyField;
+use Tinoleaf\Support\Values;
 
 /**
  * Integer minor-unit currency form field, defaulting to VND with min 0.
@@ -93,6 +94,20 @@ final class MoneyInput extends Field
     public function getDefault(): ?int
     {
         return $this->default;
+    }
+
+    public function fieldValidationRules(): array
+    {
+        $minBound = max(-Values::MAX_SAFE_INTEGER, $this->min);
+        $maxBound = $this->max !== null
+            ? min(Values::MAX_SAFE_INTEGER, $this->max)
+            : Values::MAX_SAFE_INTEGER;
+
+        return [
+            'integer',
+            'min:'.$minBound,
+            'max:'.$maxBound,
+        ];
     }
 
     public function toSchema(): MoneyField

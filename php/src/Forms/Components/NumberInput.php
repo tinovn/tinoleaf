@@ -91,6 +91,19 @@ final class NumberInput extends Field
         return $this->default;
     }
 
+    public function fieldValidationRules(): array
+    {
+        $rules = ['numeric'];
+        if ($this->min !== null) {
+            $rules[] = 'min:'.$this->min;
+        }
+        if ($this->max !== null) {
+            $rules[] = 'max:'.$this->max;
+        }
+
+        return $rules;
+    }
+
     public function toSchema(): NumberField
     {
         return new NumberField(

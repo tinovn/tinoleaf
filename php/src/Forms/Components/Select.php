@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tinoleaf\Forms\Components;
 
 use Closure;
+use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 use Tinoleaf\Schema\Choice;
 use Tinoleaf\Schema\SelectField;
@@ -169,6 +170,18 @@ final class Select extends Field
     public function getDefault(): ?string
     {
         return $this->default;
+    }
+
+    public function fieldValidationRules(): array
+    {
+        if ($this->relationship !== null || $this->optionsUsing !== null || $this->options === []) {
+            return [];
+        }
+
+        return [
+            self::nonBooleanChoiceRule(),
+            Rule::in($this->getStaticChoices()),
+        ];
     }
 
     public function validate(): void
