@@ -40,6 +40,7 @@ Mọi lớp cột trong `Tinoleaf\Tables\Columns` đều khởi tạo bằng `::
 Gọi `->hideBelow(Breakpoint::Md)` (ẩn dưới `768 px`) hoặc `->hideBelow(Breakpoint::Lg)` (ẩn dưới `1024 px`) trên các cột phụ để màn hình di động gọn gàng, không tràn ngang.
 
 :::cards
+- tables/customizing-tables | Tuỳ chỉnh bảng | Cho phép mỗi nhân viên ẩn/hiện cột, kéo thả đổi thứ tự cột và chọn mật độ dòng.
 - tables/search-and-filters | Tìm kiếm và bộ lọc | Kết hợp cột `->searchable()` với `SelectFilter` và `TernaryFilter`.
 - reference/icons-and-colors | Biểu tượng, màu và khung | Tra cứu các giá trị `Color` và `Breakpoint`.
 :::

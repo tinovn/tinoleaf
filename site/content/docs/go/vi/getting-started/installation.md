@@ -82,6 +82,10 @@ go run . serve
 
 Lệnh `make:tinoleaf-user` hỏi tên, email và mật khẩu tối thiểu 12 ký tự. Mở `/admin` trên trình duyệt để đăng nhập.
 
+## Bảng migration tuỳ chọn {#bang-migration-tuy-chon}
+
+Khi bật thông báo cơ sở dữ liệu (`.DatabaseNotifications()`), xác thực hai bước (`Profile.TwoFactor`) hoặc lưu tuỳ chỉnh bảng theo người dùng (`.TablePreferences()`), đăng ký các migration dựng sẵn trong `database/migrations/migrations.go`: `tinoleaf.CreateNotificationsTable`, `tinoleaf.CreateTwoFactorTable` và `tinoleaf.CreateTablePreferencesTable` (bảng `tinoleaf_table_preferences`).
+
 ## Đặc điểm thiết kế theo phong cách Go {#dac-diem-ban-go}
 
 - **Policy dùng `auth.Ability[U]`:** năm quyền của resource khớp chuẩn Laravel Go (`CanViewAny auth.Ability[U]`, quyền theo bản ghi là `func(*M) auth.Ability[U]`). Để trống `Query` hoặc một trong năm quyền sẽ khiến `laravel.New` dừng ngay lúc khởi động.

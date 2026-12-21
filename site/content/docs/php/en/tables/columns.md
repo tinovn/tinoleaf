@@ -40,6 +40,7 @@ Every column builder in `Tinoleaf\Tables\Columns` starts with `::make($column)` 
 Call `->hideBelow(Breakpoint::Md)` (hides below `768 px`) or `->hideBelow(Breakpoint::Lg)` (hides below `1024 px`) on secondary columns so narrow viewports stay clean without horizontal overflow.
 
 :::cards
+- tables/customizing-tables | Customizing tables | Let users toggle column visibility, reorder columns, and switch row density.
 - tables/search-and-filters | Search and filters | Combine searchable text columns with `SelectFilter` and `TernaryFilter`.
 - reference/icons-and-colors | Icons, colors and layout tokens | Browse all `Color` and `Breakpoint` enum cases.
 :::
