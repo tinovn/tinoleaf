@@ -1,7 +1,7 @@
 // List page of a resource (docs/quy-cach-bang.md of tino-ui): PageHeader with "Tạo …", filter row, DataTable in
 // server mode on `_rows/{resource}`. Search, filters, sort and page live on the URL (use-list-params.ts).
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Eye, Pencil, Plus, RotateCcw, Trash2, Upload } from "lucide-react";
+import { Download, Eye, Pencil, Plus, RotateCcw, SlidersHorizontal, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Breadcrumbs,
@@ -48,7 +48,9 @@ import type { Page, Row, Table } from "../../schema";
 import { clusterBreadcrumb, resourceNavIcon } from "../../shell/cluster-nav";
 import { ApiErrorView } from "../../states/api-error-view";
 import { ListFilters } from "./list-filters";
+import { TableCustomizerDrawer } from "./table-customizer-drawer";
 import { PER_PAGE, resetListFilters, toRowsParams, useListParams } from "./use-list-params";
+import { useTablePreferences } from "./use-table-preferences";
 
 const NOTHING: ReadonlySet<string> = new Set();
 
@@ -65,8 +67,18 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   const resource = page.page.resource ?? { slug: "", label: page.page.title, singular_label: page.page.title };
   const can = page.page.can;
 
+  const prefs = useTablePreferences({
+    panelId: page.panel.id,
+    tableKey: resource.slug,
+    table,
+  });
+  const [customizerOpen, setCustomizerOpen] = useState(false);
+
   const ctx = useMemo(() => ({ locale, timezone, text: t }), [locale, timezone, t]);
-  const { columns: rawColumns, unknown } = useMemo(() => tableColumns(table.columns, ctx), [table.columns, ctx]);
+  const { columns: rawColumns, unknown } = useMemo(
+    () => tableColumns(prefs.visibleSchemaColumns, ctx),
+    [prefs.visibleSchemaColumns, ctx],
+  );
   const columns = useMemo(() => {
     if (!table.soft_deletes || rawColumns.length === 0) return rawColumns;
     const [first, ...rest] = rawColumns;
@@ -431,14 +443,36 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
         {unknown.map((type) => (
           <UnsupportedNode key={type} type={type} where="column" />
         ))}
-        <ListFilters
-          resource={resource.slug}
-          label={resource.label}
-          locale={locale}
-          table={table}
-          state={state}
-          setState={setState}
-        />
+        {prefs.enabled ? (
+          <div className="flex flex-wrap items-start gap-2.5">
+            <ListFilters
+              resource={resource.slug}
+              label={resource.label}
+              locale={locale}
+              table={table}
+              state={state}
+              setState={setState}
+              className="min-w-0 flex-1 max-md:basis-full"
+            />
+            <Button
+              kind="secondary"
+              className="ml-auto shrink-0 max-md:w-full"
+              icon={<SlidersHorizontal aria-hidden="true" className="size-4" strokeWidth={2} />}
+              onClick={() => setCustomizerOpen(true)}
+            >
+              {t.tableCustomize}
+            </Button>
+          </div>
+        ) : (
+          <ListFilters
+            resource={resource.slug}
+            label={resource.label}
+            locale={locale}
+            table={table}
+            state={state}
+            setState={setState}
+          />
+        )}
         {tableReorder.hintText && <ReorderBlockedHint text={tableReorder.hintText} />}
         <div className={tableReorder.enabled ? REORDER_TABLE_WRAPPER_CLASS : undefined}>
           <DataTable
@@ -446,6 +480,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
             noun={resource.singular_label}
             mode="server"
             mobile="cards"
+            density={prefs.density}
             columns={displayColumns}
             rows={tableReorder.displayRows}
             rowKey={(row) => row._key}
@@ -533,6 +568,22 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
           singular={resource.singular_label}
           panelPath={path}
           spec={table.csv_import}
+        />
+      )}
+      {prefs.enabled && (
+        <TableCustomizerDrawer
+          open={customizerOpen}
+          onClose={() => setCustomizerOpen(false)}
+          columns={prefs.orderedColumns}
+          hiddenSet={prefs.hiddenSet}
+          lockedSet={prefs.lockedSet}
+          density={prefs.density}
+          isCustomized={prefs.isCustomized}
+          resetting={prefs.resetting}
+          onDensityChange={prefs.setDensity}
+          onToggleColumn={prefs.toggleColumn}
+          onReorderColumn={prefs.reorderColumn}
+          onReset={() => void prefs.reset()}
         />
       )}
     </>
