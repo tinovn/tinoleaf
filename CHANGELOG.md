@@ -20,7 +20,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- (coordinator điền)
+- PHP: resources without a form answer `403` on create and update, as in Go (was `404`).
+- PHP: sign-in and TOTP counters use the store Laravel's `RateLimiter` really uses (`cache.limiter`, else `cache.default`, failover children included); a `null` store stops the boot, an `array` store only warns. TOTP step-up refuses to count in a database cache store whose connection is inside a transaction.
+- PHP: the panel middleware also covers each panel's `context_picker` endpoint (CSRF refusal as `403` JSON, security headers).
+- PHP: custom actions check permission (`403`) before reading the body (`400`/`422`).
+- PHP: JSON arrays are refused where an object is required, with the same status codes as Go; malformed JSON on validated endpoints answers `400`.
+- PHP: integers outside ±(2^53−1) and over-long string lists are refused with a field error; values already stored out of range no longer make reads and CSV export fail with `500`.
+- PHP: `DateTimePicker` keeps the same instant whatever offset the browser sends and whatever `app.timezone` is.
+- PHP: field builder constraints (required, length, min/max, choices, item counts, date formats) merge with `Resource::rules()` instead of being dropped.
+- PHP: `BelongsToMany` lists, attach options, attach and detach use pivot subqueries instead of loading every related key.
+- PHP: `Cache-Control` is exactly `no-store` on panel responses; global search resolves each title column once; the Shop staff lock follows `session.driver` and `session.table`.
 
 ## [go/v0.2.13] - 2026-12-22
 
