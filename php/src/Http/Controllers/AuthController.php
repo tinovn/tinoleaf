@@ -10,16 +10,17 @@ use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use JsonException;
+use stdClass;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 use Tinoleaf\Auth\LoginRateLimiter;
 use Tinoleaf\Auth\Totp;
 use Tinoleaf\Auth\TwoFactorManager;
+use Tinoleaf\Http\JsonObjectBody;
 use Tinoleaf\Http\PanelRoutes;
 use Tinoleaf\Panel;
 use Tinoleaf\Schema\Error as SchemaError;
 use Tinoleaf\Schema\Json;
-use Tinoleaf\Schema\Locale;
 use Tinoleaf\Schema\LoginChallengeResponse;
 use Tinoleaf\Schema\ValidationError;
 use Tinoleaf\Support\I18n;
@@ -55,9 +56,9 @@ final class AuthController
         }
 
         $locale = $panel->getLocale();
-        $payload = self::decodeJsonPayload($request);
-        if ($payload === null) {
-            return self::invalidPayloadResponse($locale, 'email');
+        $payload = self::decodeValidationInput($request);
+        if ($payload instanceof Response) {
+            return $payload;
         }
 
         $typeErrors = [];
@@ -158,9 +159,9 @@ final class AuthController
         }
 
         $locale = $panel->getLocale();
-        $payload = self::decodeJsonPayload($request);
-        if ($payload === null) {
-            return self::invalidPayloadResponse($locale, 'code');
+        $payload = self::decodeValidationInput($request);
+        if ($payload instanceof Response) {
+            return $payload;
         }
 
         if (array_key_exists('code', $payload) && $payload['code'] !== null && ! is_string($payload['code'])) {
@@ -268,6 +269,9 @@ final class AuthController
     }
 
     /**
+     * Strictly decodes a JSON object HTTP body into an associative array, returning `null` for malformed JSON,
+     * JSON arrays (`[]`, `[1]`), and JSON scalars.
+     *
      * @return array<string, mixed>|null
      */
     public static function decodeJsonPayload(Request $request): ?array
@@ -279,18 +283,62 @@ final class AuthController
             return array_is_list($post) && $post !== [] ? null : $post;
         }
 
-        try {
-            $decoded = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
+        $object = JsonObjectBody::decode($request);
+        if ($object === null) {
             return null;
         }
 
-        if (! is_array($decoded) || ($decoded !== [] && array_is_list($decoded))) {
-            return null;
+        $out = [];
+        foreach ($object as $k => $v) {
+            $out[$k] = self::deepToAssoc($v);
         }
 
-        /** @var array<string, mixed> $decoded */
-        return $decoded;
+        return $out;
+    }
+
+    /**
+     * Decodes a JSON body matching Go `r.ValidateInto`:
+     * - Malformed JSON syntax returns HTTP `400` `Schema\Error` (`The request body is not valid JSON.`).
+     * - Non-object valid JSON (`[]`, `[1]`, scalars) yields no fields (`[]`), so required-field and state
+     *   checks reject the request with the exact `422` `ValidationError` body returned by Go.
+     *
+     * @return array<string, mixed>|Response
+     */
+    public static function decodeValidationInput(Request $request): array|Response
+    {
+        $raw = trim($request->getContent());
+        if ($raw !== '') {
+            try {
+                json_decode($raw, false, 512, JSON_THROW_ON_ERROR);
+            } catch (JsonException) {
+                return self::errorResponse(400, 'The request body is not valid JSON.');
+            }
+        }
+
+        return self::decodeJsonPayload($request) ?? [];
+    }
+
+    private static function deepToAssoc(mixed $value): mixed
+    {
+        if ($value instanceof stdClass) {
+            $out = [];
+            foreach (get_object_vars($value) as $k => $v) {
+                $out[(string) $k] = self::deepToAssoc($v);
+            }
+
+            return $out;
+        }
+
+        if (is_array($value)) {
+            $out = [];
+            foreach ($value as $k => $v) {
+                $out[$k] = self::deepToAssoc($v);
+            }
+
+            return $out;
+        }
+
+        return $value;
     }
 
     private function resolvePanel(Request $request): ?Panel
@@ -335,13 +383,6 @@ final class AuthController
         }
 
         return null;
-    }
-
-    private static function invalidPayloadResponse(Locale $locale, string $field): Response
-    {
-        $msg = I18n::get('options_key_invalid', $locale);
-
-        return self::validationErrorResponse($msg, [$field => [$msg]]);
     }
 
     /** @param  array<string, list<string>>  $errors */

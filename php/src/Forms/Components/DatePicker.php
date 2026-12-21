@@ -30,6 +30,11 @@ final class DatePicker extends Field
         return $this->default;
     }
 
+    public function fieldValidationRules(): array
+    {
+        return ['string', 'date_format:Y-m-d'];
+    }
+
     public function toSchema(): DateField
     {
         return new DateField(

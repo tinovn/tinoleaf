@@ -6,8 +6,11 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Tinoleaf\Admin\Resources\StaffResource;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 final class AdminStaffTest extends TestCase
@@ -147,5 +150,69 @@ final class AdminStaffTest extends TestCase
         $this->actingAs($owner)
             ->postJson('/admin/_action/staff/lock', $this->lockBody($manager, 'Nghỉ việc từ hôm nay'))
             ->assertForbidden();
+    }
+
+    public function test_lock_action_honors_session_driver_and_custom_session_table(): void
+    {
+        $owner = $this->createStaff('owner');
+        $manager = $this->createStaff('manager');
+        $kitchen = $this->createKitchen();
+
+        // 1. Non-database session driver succeeds even when the default `sessions` table is absent.
+        config()->set('session.driver', 'array');
+        $this->app['session']->forgetDrivers();
+        Schema::dropIfExists('sessions');
+
+        $lockedArray = $this->actingAs($owner)
+            ->postJson('/admin/_action/staff/lock', $this->lockBody($manager, 'Khoá khi dùng session ngoài DB'))
+            ->assertOk();
+        $this->assertSchema('ActionResult', $lockedArray);
+        $this->assertNotNull($manager->fresh()?->locked_at);
+
+        // 2. Database session driver with custom `session.table` deletes only the locked staff's rows there.
+        Schema::dropIfExists('custom_staff_sessions');
+        Schema::create('custom_staff_sessions', static function (Blueprint $table): void {
+            $table->string('id')->primary();
+            $table->unsignedBigInteger('user_id')->nullable()->index();
+            $table->string('ip_address', 45)->nullable();
+            $table->text('user_agent')->nullable();
+            $table->longText('payload');
+            $table->integer('last_activity')->index();
+        });
+
+        try {
+            DB::table('custom_staff_sessions')->insert([
+                [
+                    'id' => 'sess-owner',
+                    'user_id' => $owner->id,
+                    'ip_address' => '127.0.0.1',
+                    'user_agent' => 'PHPUnit',
+                    'payload' => 'owner',
+                    'last_activity' => time(),
+                ],
+                [
+                    'id' => 'sess-kitchen',
+                    'user_id' => $kitchen->id,
+                    'ip_address' => '127.0.0.1',
+                    'user_agent' => 'PHPUnit',
+                    'payload' => 'kitchen',
+                    'last_activity' => time(),
+                ],
+            ]);
+
+            config()->set('session.driver', 'database');
+            config()->set('session.table', 'custom_staff_sessions');
+            $this->app['session']->forgetDrivers();
+
+            $lockedCustom = $this->actingAs($owner)
+                ->postJson('/admin/_action/staff/lock', $this->lockBody($kitchen, 'Đổi bảng phiên tuỳ chỉnh'))
+                ->assertOk();
+            $this->assertSchema('ActionResult', $lockedCustom);
+            $this->assertNotNull($kitchen->fresh()?->locked_at);
+            $this->assertSame(0, DB::table('custom_staff_sessions')->where('user_id', $kitchen->id)->count());
+            $this->assertTrue(DB::table('custom_staff_sessions')->where('id', 'sess-owner')->exists());
+        } finally {
+            Schema::dropIfExists('custom_staff_sessions');
+        }
     }
 }

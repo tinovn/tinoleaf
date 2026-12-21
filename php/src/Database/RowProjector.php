@@ -73,7 +73,6 @@ final class RowProjector
         $resolvedColumns = $columns ?? $resolvedTable->getColumns();
         $slug = $resourceClass::slug();
         $modelClass = $resourceClass::modelClass();
-        $timezone = $panel->getTimezone();
         $uploadDirs = self::resolveUploadDirectories($resourceClass, $slug);
         $uploadStorage = app()->bound(UploadStorageContract::class)
             ? app(UploadStorageContract::class)
@@ -181,7 +180,7 @@ final class RowProjector
                         ? $titles[$lookupKey]
                         : null;
                 } else {
-                    $valuesList[$i][$colName] = self::formatCellScalar($column, $record, $sourceCol, $timezone);
+                    $valuesList[$i][$colName] = self::formatCellScalar($column, $record, $sourceCol);
                 }
 
                 if ($descCol !== null && $descCol !== '') {
@@ -283,7 +282,6 @@ final class RowProjector
         object $column,
         Model $record,
         string $sourceCol,
-        string $timezone,
     ): string|int|float|bool|null {
         $raw = $record->getAttribute($sourceCol);
         if ($raw === null) {
@@ -295,7 +293,7 @@ final class RowProjector
         }
 
         if ($column instanceof MoneyColumn || $column instanceof SchemaMoneyColumn) {
-            return Values::money($raw);
+            return Values::moneyForRead($raw);
         }
 
         if ($column instanceof NumberColumn || $column instanceof SchemaNumberColumn) {
@@ -327,13 +325,13 @@ final class RowProjector
             $isDateOnly = $column->getFormat() === DateFormat::Date
                 || (! $column->hasExplicitFormat() && $record->hasCast($sourceCol, ['date', 'immutable_date']));
 
-            return $isDateOnly ? Values::date($raw) : Values::datetime($raw, $timezone);
+            return $isDateOnly ? Values::date($raw) : Values::modelDatetime($record, $sourceCol);
         }
 
         if ($column instanceof SchemaDateColumn) {
             return $column->format === DateFormat::Date
                 ? Values::date($raw)
-                : Values::datetime($raw, $timezone);
+                : Values::modelDatetime($record, $sourceCol);
         }
 
         return Values::scalar($raw);

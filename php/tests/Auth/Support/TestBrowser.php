@@ -96,8 +96,13 @@ final class TestBrowser
         return $this->send('DELETE', $uri, $data, true);
     }
 
+    public function rawJson(string $method, string $uri, string $rawContent): TestResponse
+    {
+        return $this->send($method, $uri, [], true, $rawContent);
+    }
+
     /** @param  array<string, mixed>  $data */
-    private function send(string $method, string $uri, array $data, bool $json): TestResponse
+    private function send(string $method, string $uri, array $data, bool $json, ?string $rawContent = null): TestResponse
     {
         // Clear cached in-memory guard & session store attributes so every request authenticates strictly from cookies.
         Auth::forgetGuards();
@@ -127,6 +132,7 @@ final class TestBrowser
             headers: $headers,
             server: $server,
             json: $json,
+            rawContent: $rawContent,
         );
 
         foreach ($response->headers->getCookies() as $cookie) {

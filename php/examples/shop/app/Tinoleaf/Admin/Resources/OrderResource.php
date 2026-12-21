@@ -284,8 +284,8 @@ final class OrderResource extends Resource
         return [
             'code' => ['required', 'string', 'max:255', $codeUnique],
             'customer_id' => ['nullable', 'integer', 'exists:customers,id'],
-            'items_count' => ['required', 'integer', 'min:1'],
-            'total' => ['required', 'integer', 'min:0'],
+            'items_count' => ['required', 'integer', 'min:1', 'max:9007199254740991'],
+            'total' => ['required', 'integer', 'min:0', 'max:9007199254740991'],
             'status' => [
                 'required',
                 'string',

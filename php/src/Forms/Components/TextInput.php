@@ -105,6 +105,16 @@ final class TextInput extends Field
         return $this->default;
     }
 
+    public function fieldValidationRules(): array
+    {
+        $rules = ['string'];
+        if ($this->maxLength !== null) {
+            $rules[] = 'max:'.$this->maxLength;
+        }
+
+        return $rules;
+    }
+
     public function toSchema(): TextField
     {
         return new TextField(

@@ -56,7 +56,7 @@ final class TotpVerifier
             );
         }
 
-        if ($this->inTransaction() && $this->defaultCacheDriver() === 'database') {
+        if ($this->hasTransactionOnDatabaseCache()) {
             throw new RuntimeException(
                 'Tinoleaf: verifyTotp cannot count codes in the database cache store inside a transaction '
                 .'(a rollback would take the count back); set CACHE_STORE to redis, or array for a single process.',
@@ -134,23 +134,31 @@ final class TotpVerifier
         }
     }
 
+    private function hasTransactionOnDatabaseCache(): bool
+    {
+        $databaseConnections = LimiterCacheStore::databaseConnections();
+        if ($databaseConnections === []) {
+            return false;
+        }
+
+        if ($this->inTransaction()) {
+            return true;
+        }
+
+        foreach ($databaseConnections as $connectionName) {
+            if (DB::connection($connectionName)->transactionLevel() > 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function inTransaction(): bool
     {
         $db = $this->connection !== null ? DB::connection($this->connection) : DB::connection();
 
         return $db->transactionLevel() > 0 || DB::transactionLevel() > 0;
-    }
-
-    private function defaultCacheDriver(): string
-    {
-        $defaultStore = config('cache.default');
-        if (! is_string($defaultStore) || $defaultStore === '') {
-            return '';
-        }
-
-        $driver = config("cache.stores.{$defaultStore}.driver", $defaultStore);
-
-        return is_string($driver) ? $driver : '';
     }
 
     private static function currentRequest(): ?Request

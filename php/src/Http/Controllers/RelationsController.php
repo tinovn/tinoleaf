@@ -9,7 +9,6 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
@@ -72,11 +71,11 @@ final class RelationsController
         $relTable = $rel->buildTable($childClass::table(Table::make()));
 
         if ($rel instanceof BelongsToManyRelation) {
-            $joined = self::loadJoinedContext($parentRecord, $rel->getEloquentRelation(), $childClass);
-            if ($joined === null) {
+            $btm = self::resolveBelongsToMany($parentRecord, $rel->getEloquentRelation());
+            if ($btm === null) {
                 return self::errorResponse(404, 'Not Found');
             }
-            $narrow = self::amongKeysNarrower($joined['parsedKeys']);
+            $narrow = self::belongsToManyNarrower($btm);
         } elseif ($rel instanceof HasManyRelation) {
             $narrow = self::ofParentNarrower($childClass, $rel->getForeignKey(), $parentRecord->getKey());
             if ($narrow === null) {
@@ -305,8 +304,8 @@ final class RelationsController
         $childClass = $ctx['childClass'];
         $locale = $panel->getLocale();
 
-        $joined = self::loadJoinedContext($ctx['parentRecord'], $rel->getEloquentRelation(), $childClass);
-        if ($joined === null) {
+        $btm = self::resolveBelongsToMany($ctx['parentRecord'], $rel->getEloquentRelation());
+        if ($btm === null) {
             return self::errorResponse(404, 'Not Found');
         }
 
@@ -323,10 +322,15 @@ final class RelationsController
         $titleCol = $rel->getTitleColumn();
         $query = RecordScope::query($childClass, $user, RecordScope::SCOPE_LIVE);
         $childModel = $query->getModel();
+        $qualifiedRelatedKey = $btm->getQualifiedRelatedKeyName();
+        $qualifiedPivotRelatedKey = $btm->getQualifiedRelatedPivotKeyName();
 
-        if ($joined['parsedKeys'] !== []) {
-            $query->whereNotIn($childModel->qualifyColumn($childModel->getKeyName()), $joined['parsedKeys']);
-        }
+        $query->whereNotIn(
+            $qualifiedRelatedKey,
+            $btm->newPivotQuery()
+                ->select($qualifiedPivotRelatedKey)
+                ->whereNotNull($qualifiedPivotRelatedKey),
+        );
 
         Search::apply($query, $childModel->getTable(), [$titleCol], $q);
 
@@ -335,13 +339,9 @@ final class RelationsController
             ->limit(self::MAX_ATTACH_OPTIONS)
             ->get();
 
-        $joinedSet = $joined['rawKeySet'];
         $choices = [];
         foreach ($records as $rec) {
             $keyStr = Values::key($rec->getKey());
-            if (isset($joinedSet[$keyStr])) {
-                continue;
-            }
             $labelScalar = Values::scalar($rec->getAttribute($titleCol));
             $choices[] = new Choice(
                 value: $keyStr,
@@ -377,8 +377,8 @@ final class RelationsController
         $childClass = $ctx['childClass'];
         $locale = $panel->getLocale();
 
-        $joined = self::loadJoinedContext($parentRecord, $rel->getEloquentRelation(), $childClass);
-        if ($joined === null) {
+        $btm = self::resolveBelongsToMany($parentRecord, $rel->getEloquentRelation());
+        if ($btm === null) {
             return self::errorResponse(404, 'Not Found');
         }
 
@@ -397,19 +397,24 @@ final class RelationsController
             return self::errorResponse(404, 'Not Found');
         }
 
-        if (! isset($joined['rawKeySet'][$targetId])) {
-            $eloquentRelation = $rel->getEloquentRelation();
-            $targetKey = $targetRecord->getKey();
-            $conn = $parentRecord->getConnectionName();
+        $relatedKeyName = $btm->getRelatedKeyName();
+        $targetKey = $relatedKeyName === $targetRecord->getKeyName()
+            ? $targetRecord->getKey()
+            : $targetRecord->getAttribute($relatedKeyName);
+        $qualifiedPivotRelatedKey = $btm->getQualifiedRelatedPivotKeyName();
+        $conn = $parentRecord->getConnectionName();
 
-            DB::connection($conn)->transaction(
-                static function () use ($parentRecord, $eloquentRelation, $targetKey): void {
-                    /** @var BelongsToMany<Model, Model> $btm */
-                    $btm = $parentRecord->{$eloquentRelation}();
+        DB::connection($conn)->transaction(
+            static function () use ($btm, $qualifiedPivotRelatedKey, $targetKey): void {
+                $alreadyAttached = $btm->newPivotQuery()
+                    ->where($qualifiedPivotRelatedKey, '=', $targetKey)
+                    ->exists();
+
+                if (! $alreadyAttached) {
                     $btm->attach([$targetKey]);
-                },
-            );
-        }
+                }
+            },
+        );
 
         $result = new ActionResult(
             notification: new Notification(
@@ -446,8 +451,8 @@ final class RelationsController
         $childClass = $ctx['childClass'];
         $locale = $panel->getLocale();
 
-        $joined = self::loadJoinedContext($parentRecord, $rel->getEloquentRelation(), $childClass);
-        if ($joined === null) {
+        $btm = self::resolveBelongsToMany($parentRecord, $rel->getEloquentRelation());
+        if ($btm === null) {
             return self::errorResponse(404, 'Not Found');
         }
 
@@ -476,28 +481,39 @@ final class RelationsController
             return ValidationText::response($locale, ['ids' => [I18n::get('ids_count', $locale)]]);
         }
 
-        foreach ($uniqueIds as $id) {
-            if (! isset($joined['rawKeySet'][$id])) {
-                return self::errorResponse(404, 'Not Found');
-            }
-        }
-
         $foundBatch = RecordScope::findBatch($childClass, $user, $uniqueIds, RecordScope::SCOPE_ANY);
         if ($foundBatch === null) {
             return self::errorResponse(404, 'Not Found');
         }
 
+        $relatedKeyName = $btm->getRelatedKeyName();
         $detachKeys = [];
         foreach ($foundBatch as $childRec) {
-            $detachKeys[] = $childRec->getKey();
+            $detachKeys[] = $relatedKeyName === $childRec->getKeyName()
+                ? $childRec->getKey()
+                : $childRec->getAttribute($relatedKeyName);
         }
 
-        $eloquentRelation = $rel->getEloquentRelation();
+        $qualifiedPivotRelatedKey = $btm->getQualifiedRelatedPivotKeyName();
+        $joinedRaw = $btm->newPivotQuery()
+            ->whereIn($qualifiedPivotRelatedKey, $detachKeys)
+            ->pluck($qualifiedPivotRelatedKey)
+            ->all();
+
+        $joinedSet = [];
+        foreach ($joinedRaw as $rawJoinedKey) {
+            $joinedSet[Values::key($rawJoinedKey)] = true;
+        }
+
+        foreach ($detachKeys as $detachKey) {
+            if (! isset($joinedSet[Values::key($detachKey)])) {
+                return self::errorResponse(404, 'Not Found');
+            }
+        }
+
         $conn = $parentRecord->getConnectionName();
         DB::connection($conn)->transaction(
-            static function () use ($parentRecord, $eloquentRelation, $detachKeys): void {
-                /** @var BelongsToMany<Model, Model> $btm */
-                $btm = $parentRecord->{$eloquentRelation}();
+            static function () use ($btm, $detachKeys): void {
                 $btm->detach($detachKeys);
             },
         );
@@ -663,18 +679,18 @@ final class RelationsController
     }
 
     /**
-     * @param  list<int|string>  $parsedKeys
+     * @param  BelongsToMany<Model, Model>  $btm
      */
-    private static function amongKeysNarrower(array $parsedKeys): Closure
+    private static function belongsToManyNarrower(BelongsToMany $btm): Closure
     {
-        return static function (Builder $query) use ($parsedKeys): Builder {
-            if ($parsedKeys === []) {
-                return $query->whereRaw('1 = 0');
-            }
+        $qualifiedRelatedKey = $btm->getQualifiedRelatedKeyName();
+        $qualifiedPivotRelatedKey = $btm->getQualifiedRelatedPivotKeyName();
 
-            $model = $query->getModel();
-
-            return $query->whereIn($model->qualifyColumn($model->getKeyName()), $parsedKeys);
+        return static function (Builder $query) use ($btm, $qualifiedRelatedKey, $qualifiedPivotRelatedKey): Builder {
+            return $query->whereIn(
+                $qualifiedRelatedKey,
+                $btm->newPivotQuery()->select($qualifiedPivotRelatedKey),
+            );
         };
     }
 
@@ -707,42 +723,17 @@ final class RelationsController
     }
 
     /**
-     * @param  class-string<\Tinoleaf\Resource>  $childClass
-     * @return array{rawKeySet: array<string, bool>, parsedKeys: list<int|string>}|null
+     * @return BelongsToMany<Model, Model>|null
      */
-    private static function loadJoinedContext(Model $parentRecord, string $eloquentRelation, string $childClass): ?array
+    private static function resolveBelongsToMany(Model $parentRecord, string $eloquentRelation): ?BelongsToMany
     {
         if (! method_exists($parentRecord, $eloquentRelation)) {
             return null;
         }
 
         $rel = $parentRecord->{$eloquentRelation}();
-        if (! ($rel instanceof BelongsToMany)) {
-            return null;
-        }
 
-        $records = (clone $rel)->withoutGlobalScope(SoftDeletingScope::class)->get();
-        /** @var array<string, bool> $rawKeySet */
-        $rawKeySet = [];
-        /** @var list<int|string> $parsedKeys */
-        $parsedKeys = [];
-
-        foreach ($records as $related) {
-            $rawKey = Values::key($related->getKey());
-            if (isset($rawKeySet[$rawKey])) {
-                continue;
-            }
-            $rawKeySet[$rawKey] = true;
-            $parsed = RecordScope::parseKey($childClass, $rawKey);
-            if ($parsed !== null) {
-                $parsedKeys[] = $parsed;
-            }
-        }
-
-        return [
-            'rawKeySet' => $rawKeySet,
-            'parsedKeys' => $parsedKeys,
-        ];
+        return $rel instanceof BelongsToMany ? $rel : null;
     }
 
     /**
