@@ -1,7 +1,7 @@
 // Table widget (design: showcase tinoleaf overview, "Đơn mới nhất"): the rows of `_widgets/{id}` in a client-mode
 // DataTable on one page, "View all" to the resource list, a row opens its edit page when the user may update it.
 // Loading, error and empty states stay inside the table card; a failure leaves the other widgets alone.
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { CardLink, cx, DataTable, EmptyState } from "../../tino-ui";
 import { queryKeys, useApi } from "../../api/queries";
@@ -16,7 +16,11 @@ const NO_ROWS: readonly Row[] = [];
 
 export function TableWidget({ widget, ctx }: { widget: TableNode; ctx: WidgetContext }) {
   const api = useApi();
-  const query = useQuery({ queryKey: queryKeys.widget(widget.id), queryFn: () => api.widget(widget.id) });
+  const query = useQuery({
+    queryKey: queryKeys.widget(widget.id, ctx.period),
+    queryFn: () => (ctx.period ? api.widget(widget.id, ctx.period) : api.widget(widget.id)),
+    placeholderData: keepPreviousData,
+  });
   const { locale, timezone, text, base } = ctx;
   const { columns, unknown } = useMemo(
     () => tableColumns(widget.columns, { locale, timezone, text }),
@@ -34,7 +38,13 @@ export function TableWidget({ widget, ctx }: { widget: TableNode; ctx: WidgetCon
   const pageSize = Math.max(rows.length, 1);
   const centerBody = !query.isPending && (failed || rows.length === 0);
   return (
-    <div aria-busy={query.isPending || undefined} className="flex h-full min-h-0 flex-1 flex-col gap-3">
+    <div
+      aria-busy={query.isFetching || undefined}
+      className={cx(
+        "flex h-full min-h-0 flex-1 flex-col gap-3 transition-opacity duration-150",
+        query.isPlaceholderData && "opacity-60",
+      )}
+    >
       {unknown.map((type) => (
         <UnsupportedNode key={type} type={type} where="column" />
       ))}

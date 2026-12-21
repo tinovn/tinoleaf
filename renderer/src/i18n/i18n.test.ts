@@ -108,6 +108,7 @@ const samples: { [K in FnKey]: Args<K>[] } = {
   reorderDropped: [["Họ và tên", 1, 5]],
   reorderCancelled: [["Họ và tên", 2, 5]],
   clusterNavSelect: [["Cài đặt"]],
+  dashboardPeriodPrevious: [["42.100.000 đ"]],
 };
 
 const call = (fn: unknown, args: readonly unknown[]) => (fn as (...a: readonly unknown[]) => unknown)(...args);

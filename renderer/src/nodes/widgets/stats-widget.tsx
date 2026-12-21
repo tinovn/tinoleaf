@@ -1,8 +1,8 @@
 // Stats widget (design: showcase tinoleaf overview, KpiGrid + Kpi): one KPI card per stat of `_widgets/{id}`. It
 // loads, fails and empties on its own so the other widgets keep working (http-contract.md §6). `WidgetError` and
 // `leavingPage` are shared with the table widget.
-import { useQuery } from "@tanstack/react-query";
-import { Card, EmptyState, ErrorState, Kpi, KpiGrid, Skeleton, type Hue, type Tone } from "../../tino-ui";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Card, cx, EmptyState, ErrorState, Kpi, KpiGrid, Skeleton, type Hue, type Tone } from "../../tino-ui";
 import { isApiError } from "../../api/errors";
 import { queryKeys, useApi } from "../../api/queries";
 import { formatMoneyCompact, formatNumber, formatPercent } from "../../format";
@@ -81,9 +81,19 @@ function StatsLoading({ title }: { title: string | undefined }) {
   );
 }
 
+function statNote(stat: Stat, text: Text): string | undefined {
+  const prev = stat.previous_value ? text.dashboardPeriodPrevious(stat.previous_value) : undefined;
+  if (prev && stat.description) return `${prev} · ${stat.description}`;
+  return prev ?? stat.description;
+}
+
 export function StatsWidget({ widget, ctx }: { widget: StatsNode; ctx: WidgetContext }) {
   const api = useApi();
-  const query = useQuery({ queryKey: queryKeys.widget(widget.id), queryFn: () => api.widget(widget.id) });
+  const query = useQuery({
+    queryKey: queryKeys.widget(widget.id, ctx.period),
+    queryFn: () => (ctx.period ? api.widget(widget.id, ctx.period) : api.widget(widget.id)),
+    placeholderData: keepPreviousData,
+  });
   const stats = (query.data as Partial<StatsData> | null | undefined)?.stats;
 
   if (query.isPending) return <StatsLoading title={widget.title} />;
@@ -108,7 +118,13 @@ export function StatsWidget({ widget, ctx }: { widget: StatsNode; ctx: WidgetCon
     );
   }
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col">
+    <div
+      aria-busy={query.isFetching || undefined}
+      className={cx(
+        "flex h-full min-h-0 flex-1 flex-col transition-opacity duration-150",
+        query.isPlaceholderData && "opacity-60",
+      )}
+    >
       <Title title={widget.title} />
       <KpiGrid className="flex-1">
         {stats.map((stat, i) => (
@@ -120,7 +136,7 @@ export function StatsWidget({ widget, ctx }: { widget: StatsNode; ctx: WidgetCon
             hue={HUE[stat.color ?? "neutral"]}
             chip={stat.badge?.label}
             tone={stat.badge ? TONE[stat.badge.color] : undefined}
-            note={stat.description}
+            note={statNote(stat, ctx.text)}
             className="h-full justify-start!"
           />
         ))}
