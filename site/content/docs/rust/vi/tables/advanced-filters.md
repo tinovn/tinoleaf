@@ -1,0 +1,55 @@
+---
+title: Câu điều kiện nâng cao
+navTitle: Câu điều kiện nâng cao
+groupTitle: Bộ lọc
+description: Ghép tối đa 10 điều kiện và/hoặc dạng câu tiếng Việt tự nhiên ngay trong nút Bộ lọc trên bảng Rust, gom ngoặc kín sau phạm vi query(user) và chống lộ cột nhạy cảm.
+order: 50.9
+---
+
+`Table::advanced_filters()` mở khung dựng câu điều kiện nâng cao (`?rules=<JSON FilterQuery>`) ngay bên trong nút **"Bộ lọc"** của thanh `FilterBar` mà không chiếm cột ngang của bảng. Nhân viên ghép tối đa 10 điều kiện `tất cả (và)` (`all`) hoặc `bất kỳ (hoặc)` (`any`) đọc thành câu tiếng Việt tự nhiên, hiển thị thành chip súc tích bên dưới thanh lọc và chia sẻ trọn trạng thái qua URL.
+
+:::showcase filter-advanced
+
+## Cách dùng {#cach-dung}
+
+Gọi `.advanced_filters()` để Tinoleaf tự suy danh sách trường lọc được từ các cột và bộ lọc không nhạy cảm trên bảng, kết hợp `.advanced_filter_field(..)` cho các cột không hiển thị trên bảng (như `Order::note` trong Shop):
+
+{{snippet:order-advanced-filters}}
+
+Khi chỉ muốn mở đúng một tập trường cố định (không tự suy từ cột bảng), dùng `.advanced_filter_fields([...])`:
+
+```rust check="Table,FilterField,advanced_filter_fields,money,text,belongs_to,select,options,boolean,label"
+Table::new().advanced_filter_fields([
+    FilterField::money(Order::total).label("Tổng"),
+    FilterField::belongs_to(Order::customer_id, Customer::name).label("Khách hàng"),
+    FilterField::select(Order::status)
+        .label("Trạng thái")
+        .options([("new", "Chờ xử lý"), ("paid", "Đã thanh toán")]),
+    FilterField::text(Order::note).label("Ghi chú"),
+    FilterField::boolean(Product::is_visible).label("Hiện"),
+])
+```
+
+## Ma trận kiểu trường và toán tử {#ma-tran-toan-tu}
+
+Máy chủ chỉ chấp nhận các trường có trong `Table.advanced_filters` và các toán tử hợp lệ theo `FilterFieldKind` (`422` tại `errors.rules` nếu sai kiểu):
+
+| Kiểu (`kind`) | Builder trên `FilterField<M>` | Toán tử cho phép (`op`) |
+| --- | --- | --- |
+| `text` | `FilterField::text`, `FilterField::belongs_to` | `eq`, `neq`, `contains` (tìm tiếng Việt không dấu), `is_empty`, `is_not_empty` |
+| `number` | `FilterField::number` | `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `between`, `is_empty`, `is_not_empty` |
+| `money` | `FilterField::money` (`.currency("VND")`) | `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `between`, `is_empty`, `is_not_empty` |
+| `date` | `FilterField::date` | `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `between`, `is_empty`, `is_not_empty` |
+| `select` | `FilterField::select` (`.options(..)`) | `eq` (thuộc `options`), `neq`, `is_empty`, `is_not_empty` |
+| `boolean` | `FilterField::boolean` | `eq` (`true` / `false`) |
+
+## Bảo mật và gom ngoặc SQL {#bao-mat}
+
+- **Không bao giờ nới lỏng phạm vi `Resource::query(user)`:** toàn bộ các dòng `rules` luôn được gom vào một nhóm ngoặc riêng `AND (rule_1 OR rule_2 ...)` đặt sau `R::query(user)` và điều kiện thùng rác `deleted_at`. Chế độ `match: "any"` (`hoặc`) tuyệt đối không lôi bản ghi ngoài chi nhánh hoặc bản ghi đã xoá mềm ra màn hình.
+- **Chặn cột nhạy cảm và kiểm quyền `belongs_to`:** `Panel::check` dừng khởi động nếu khai báo cột nhạy cảm (`password`, `remember_token`, `two_factor_*`, ...) hoặc trùng tên trường; trường `belongs_to` bị ẩn khỏi `_schema` và từ chối `422` nếu `!TargetResource::can_view_any(user)`.
+- **Giới hạn tài nguyên:** tham số `rules` tối đa `2048` byte, `1..=10` điều kiện, chuỗi chữ tối đa `255` ký tự (`contains` tối đa `100` ký tự); áp dụng đồng nhất trên cả `GET _rows/{resource}` và `GET _export/{resource}`.
+
+:::cards
+- tables/date-range-filter | DateRangeFilter | Lọc khoảng ngày từ–đến có mốc chọn nhanh và quy đổi múi giờ panel.
+- tables/search-and-filters | Tìm kiếm và bộ lọc | Tổng quan các tầng tìm kiếm, lọc nhanh và kiểm lỗi 422 của bảng.
+:::

@@ -1,4 +1,5 @@
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::Value;
 
 use super::action::{BulkAction, CustomAction, RowAction};
 use super::common::{Breakpoint, Choice, Color, is_false};
@@ -128,6 +129,108 @@ pub enum FilterKind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         default: Option<bool>,
     },
+    DateRange {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        default_from: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        default_to: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        min_date: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        max_date: Option<String>,
+        #[serde(default, skip_serializing_if = "is_false")]
+        presets: bool,
+    },
+}
+
+/// Kind of a field declared in [`Table::advanced_filters`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FilterFieldKind {
+    Text,
+    Number,
+    Money,
+    Date,
+    Select,
+    Boolean,
+}
+
+/// Operator of a [`FilterRule`] inside [`FilterQuery`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FilterRuleOp {
+    Eq,
+    Neq,
+    Contains,
+    Gt,
+    Gte,
+    Lt,
+    Lte,
+    Between,
+    IsEmpty,
+    IsNotEmpty,
+}
+
+/// One field offered by a table's sentence-based advanced filter builder.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FilterFieldSpec {
+    pub name: String,
+    pub label: String,
+    pub kind: FilterFieldKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub currency: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub options: Option<Vec<Choice>>,
+}
+
+fn deserialize_optional_scalar<'de, D>(deserializer: D) -> Result<Option<Value>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let value = Value::deserialize(deserializer)?;
+    match &value {
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => Ok(Some(value)),
+        _ => Err(serde::de::Error::custom(
+            "expected scalar (string, number, boolean, or null)",
+        )),
+    }
+}
+
+/// One atomic condition inside [`FilterQuery`].
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FilterRule {
+    pub field: String,
+    pub op: FilterRuleOp,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_optional_scalar"
+    )]
+    pub value: Option<Value>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_optional_scalar"
+    )]
+    pub value_to: Option<Value>,
+}
+
+/// How [`FilterQuery`] combines its rules: all (`AND`) or any (`OR`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FilterMatch {
+    All,
+    Any,
+}
+
+/// Sentence-based advanced filter query sent as `?rules=<JSON>` (`1..=10` rules).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FilterQuery {
+    #[serde(rename = "match")]
+    pub match_mode: FilterMatch,
+    pub rules: Vec<FilterRule>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -230,6 +333,9 @@ pub struct Table {
     /// Rows can be dragged into a new order and saved with `POST _reorder`.
     #[serde(default, skip_serializing_if = "is_false")]
     pub reorderable: bool,
+    /// Fields available to the sentence-based advanced filter builder (`?rules=`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub advanced_filters: Vec<FilterFieldSpec>,
     /// Column visibility, column ordering, and row density customization configuration.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub customizable: Option<TableCustomizableSpec>,

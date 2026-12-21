@@ -39,6 +39,7 @@ use Tinoleaf\Schema\DateField;
 use Tinoleaf\Schema\DatetimeField;
 use Tinoleaf\Schema\Field as SchemaField;
 use Tinoleaf\Schema\FileUploadField;
+use Tinoleaf\Schema\FilterFieldKind;
 use Tinoleaf\Schema\ImageColumn as SchemaImageColumn;
 use Tinoleaf\Schema\Json;
 use Tinoleaf\Schema\JsonField;
@@ -57,6 +58,7 @@ use Tinoleaf\Schema\ToggleField;
 use Tinoleaf\Tables\Columns\Column;
 use Tinoleaf\Tables\Columns\ImageColumn;
 use Tinoleaf\Tables\Columns\TextColumn;
+use Tinoleaf\Tables\Filters\FilterQueryEvaluator;
 use Tinoleaf\Tables\Filters\SelectFilter;
 use Tinoleaf\Tables\Table;
 
@@ -308,6 +310,7 @@ final class ResourceInspector
 
         self::checkColumns($panelId, "`{$slug}`", $table->getColumns(), $modelClass, $registeredModels);
         self::checkFilters($panelId, "`{$slug}`", $table->getFilters(), $modelClass, $registeredModels);
+        self::checkAdvancedFilters($panelId, "`{$slug}`", $table, $modelClass, $meta['hiddenColumns'], $registeredModels);
 
         self::checkResourceActions(
             panelId: $panelId,
@@ -593,6 +596,114 @@ final class ResourceInspector
             if ($filter instanceof SelectFilter && $filter->hasRelationship()) {
                 $target = (string) $filter->getRelationshipTarget();
                 self::checkRelationshipTarget($panelId, $where, $ownerModelClass, $target, $registeredModels);
+            }
+        }
+    }
+
+    /**
+     * @param  class-string<Model>  $ownerModelClass
+     * @param  list<string>  $hiddenColumns
+     * @param  array<class-string<Model>, bool>  $registeredModels
+     */
+    private static function checkAdvancedFilters(
+        string $panelId,
+        string $where,
+        Table $table,
+        string $ownerModelClass,
+        array $hiddenColumns,
+        array $registeredModels,
+    ): void {
+        $isUserModel = is_subclass_of($ownerModelClass, Authenticatable::class);
+
+        try {
+            $entries = FilterQueryEvaluator::resolveEntries($table, $hiddenColumns);
+        } catch (InvalidArgumentException|LogicException $e) {
+            throw PanelConfigurationException::forPanel($panelId, "{$where} table: {$e->getMessage()}");
+        }
+
+        $seen = [];
+        foreach ($entries as $entry) {
+            $spec = $entry['spec'];
+            $colName = $entry['column'];
+            $name = $spec->name;
+
+            if (! self::isValidFieldName($name) || ! PanelChecker::isPlainIdentifier($colName)) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$where} table: advanced filter `{$name}` (column `{$colName}`) must use a plain identifier (letters, digits, `_`).",
+                );
+            }
+            if (trim($spec->label) === '') {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$where} table: advanced filter `{$name}` label cannot be empty.",
+                );
+            }
+            if (isset($seen[$name])) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$where} table: duplicate advanced filter `{$name}`.",
+                );
+            }
+            $seen[$name] = true;
+
+            if ($colName === 'deleted_at' || $name === 'deleted_at') {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$where} table: advanced filter `{$name}` cannot target `deleted_at`; use `?trashed=` instead.",
+                );
+            }
+
+            $isHidden = in_array($colName, $hiddenColumns, true) || in_array($name, $hiddenColumns, true);
+            $why = self::sensitiveReason($colName, $isHidden, false, $isUserModel);
+            if ($isHidden || FilterQueryEvaluator::isBlockedAdvancedColumn($colName) || $why === 'credential or secret') {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$where} table: sensitive column `{$name}` ({$why}) cannot be exposed in `advanced_filters`.",
+                );
+            }
+
+            $rel = $entry['relation'];
+            if ($rel !== null) {
+                self::checkRelationshipTarget($panelId, $where, $ownerModelClass, $rel->target, $registeredModels);
+                if (! PanelChecker::isPlainIdentifier($rel->titleColumn)) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "{$where} table: advanced filter `{$name}` relationship title `{$rel->titleColumn}` must use a plain identifier.",
+                    );
+                }
+            }
+
+            if ($spec->kind === FilterFieldKind::Select) {
+                if ($spec->options === []) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "{$where} table: select advanced filter `{$name}` needs at least one option.",
+                    );
+                }
+                $optSeen = [];
+                foreach ($spec->options as $opt) {
+                    if (trim($opt->label) === '') {
+                        throw PanelConfigurationException::forPanel(
+                            $panelId,
+                            "{$where} table: select advanced filter `{$name}` option `{$opt->value}` cannot have an empty label.",
+                        );
+                    }
+                    if (isset($optSeen[$opt->value])) {
+                        throw PanelConfigurationException::forPanel(
+                            $panelId,
+                            "{$where} table: select advanced filter `{$name}` has duplicate option value `{$opt->value}`.",
+                        );
+                    }
+                    $optSeen[$opt->value] = true;
+                }
+            }
+
+            if ($spec->kind === FilterFieldKind::Money && $spec->currency !== null && preg_match('/\A[A-Z]{3}\z/', $spec->currency) !== 1) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "{$where} table: money advanced filter `{$name}` currency `{$spec->currency}` must be a 3-letter uppercase ISO 4217 code.",
+                );
             }
         }
     }
@@ -1261,8 +1372,12 @@ final class ResourceInspector
                 );
             }
 
+            /** @var Model $childProto */
+            $childProto = new $childModelClass;
+            $childHidden = array_map(strval(...), $childProto->getHidden());
             self::checkColumns($panelId, $whereRel, $relTable->getColumns(), $childModelClass, $registeredModels);
             self::checkFilters($panelId, $whereRel, $relTable->getFilters(), $childModelClass, $registeredModels);
+            self::checkAdvancedFilters($panelId, $whereRel, $relTable, $childModelClass, $childHidden, $registeredModels);
 
             if ($rel instanceof BelongsToManyRelation) {
                 $relatedModel = self::resolveBelongsToManyTarget(
@@ -1871,6 +1986,7 @@ final class ResourceInspector
 
         self::checkColumns($panelId, $where, $table->getColumns(), $ownerModelClass, $registeredModels);
         self::checkFilters($panelId, $where, $table->getFilters(), $ownerModelClass, $registeredModels);
+        self::checkAdvancedFilters($panelId, $where, $table, $ownerModelClass, $meta['hiddenColumns'], $registeredModels);
 
         $isUserModel = is_subclass_of($ownerModelClass, Authenticatable::class);
         $resourceForm = $hasForm ? $resourceClass::form(Form::make()) : null;

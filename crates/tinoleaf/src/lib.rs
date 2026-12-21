@@ -57,7 +57,7 @@ pub use field::{
     MoneyInput, MultiSelect, NumberInput, OptionsContext, Radio, Repeater, Select, TagsInput, TextInput, Textarea,
     Toggle, Untyped, When,
 };
-pub use filter::{SelectFilter, TableFilter, TernaryFilter};
+pub use filter::{DateRangeFilter, FilterField, SelectFilter, TableFilter, TernaryFilter};
 pub use form::{Fieldset, Form, Section, Tab, Tabs};
 pub use infolist::{Infolist, InfolistSection};
 pub use panel::{ContextPicker, Panel};
@@ -82,19 +82,20 @@ pub use widget::{
 pub mod prelude {
     pub use crate::schema::{
         ActionConfirm, ActionConfirmKind, Breakpoint, ChartRangeOption, ChartValueFormat, ChartVariant, Choice, Color,
-        ContextChoices, ContextOption, DashboardPeriodSpec, Icon, Locale, LoginHero, PeriodPreset, PeriodPresetKind,
-        RelationCan, RelationKind, RepeaterItem, SortDirection, TableDensity, WidgetSpan,
+        ContextChoices, ContextOption, DashboardPeriodSpec, FilterFieldKind, FilterFieldSpec, FilterMatch, FilterQuery,
+        FilterRule, FilterRuleOp, Icon, Locale, LoginHero, PeriodPreset, PeriodPresetKind, RelationCan, RelationKind,
+        RepeaterItem, SortDirection, TableDensity, WidgetSpan,
     };
     pub use crate::{
         Action, ActionContext, ActionField, ActionOutcome, BadgeColumn, BadgeEntry, BooleanEntry, BulkCustomAction,
         BulkDeleteAction, BulkForceDeleteAction, BulkRestoreAction, ChartData, ChartSeries, ChartWidget, CheckboxList,
         ContextPicker, CsvExport, CsvImport, CustomPage, DashboardPeriod, DateColumn, DateEntry, DatePicker,
-        DateTimePicker, DeleteAction, EditAction, Fieldset, FileUpload, ForceDeleteAction, Form, HeaderAction,
-        ImageColumn, ImageEntry, Infolist, InfolistSection, JsonEntry, JsonInput, MoneyColumn, MoneyEntry, MoneyInput,
-        MultiSelect, NoInput, NumberColumn, NumberEntry, NumberInput, OptionsContext, PageForm, PageFormContext,
-        PageTable, Panel, PeriodKind, Profile, Radio, RelationManager, Repeater, ResolvedPeriod, Resource,
-        ResourceAction, RestoreAction, Section, Select, SelectFilter, Stat, StatValue, StatsWidget, Tab, Table,
-        TableWidget, Tabs, TagsInput, TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn,
-        TypedInput, Untyped, ViewAction, When, WidgetContext,
+        DateRangeFilter, DateTimePicker, DeleteAction, EditAction, Fieldset, FileUpload, FilterField,
+        ForceDeleteAction, Form, HeaderAction, ImageColumn, ImageEntry, Infolist, InfolistSection, JsonEntry,
+        JsonInput, MoneyColumn, MoneyEntry, MoneyInput, MultiSelect, NoInput, NumberColumn, NumberEntry, NumberInput,
+        OptionsContext, PageForm, PageFormContext, PageTable, Panel, PeriodKind, Profile, Radio, RelationManager,
+        Repeater, ResolvedPeriod, Resource, ResourceAction, RestoreAction, Section, Select, SelectFilter, Stat,
+        StatValue, StatsWidget, Tab, Table, TableWidget, Tabs, TagsInput, TernaryFilter, TextColumn, TextEntry,
+        TextInput, Textarea, Toggle, ToggleColumn, TypedInput, Untyped, ViewAction, When, WidgetContext,
     };
 }

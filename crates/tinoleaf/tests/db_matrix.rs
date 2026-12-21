@@ -16,7 +16,9 @@ use laravel::db::Builder;
 use laravel::model::{BelongsToMany, Column, create, model, update};
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
+use laravel::time::civil::{self, Date};
 use laravel::validation::Sometimes;
+use serde_json::json;
 use tinoleaf::prelude::*;
 
 const NFC_BANH_MI: &str = "Bánh mì Đắk Lắk";
@@ -368,15 +370,131 @@ impl Resource for MatrixOrders {
     }
 }
 
+#[model(table = "adv_orders")]
+pub struct MatrixAdvOrder {
+    pub id: u64,
+    pub code: String,
+    pub branch: String,
+    pub customer_id: Option<u64>,
+    pub status: String,
+    pub total: Option<i64>,
+    pub items_count: Option<i32>,
+    pub is_priority: bool,
+    pub placed_at: Timestamp,
+    pub delivery_date: Option<Date>,
+    pub note: Option<String>,
+    pub internal_secret: Option<String>,
+    pub deleted_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+struct MatrixAdvOrders;
+
+impl Resource for MatrixAdvOrders {
+    type Model = MatrixAdvOrder;
+    type User = User;
+    type CreateInput = NameInput;
+    type UpdateInput = NameInput;
+    const SLUG: &'static str = "matrix-adv-orders";
+    const ICON: Icon = Icon::Clipboard;
+
+    fn label() -> &'static str {
+        "đơn hàng"
+    }
+    fn plural_label() -> &'static str {
+        "Đơn hàng"
+    }
+    fn soft_delete_column() -> Option<Column<MatrixAdvOrder, Option<Timestamp>>> {
+        Some(MatrixAdvOrder::deleted_at)
+    }
+    fn table(table: Table<MatrixAdvOrder>) -> Table<MatrixAdvOrder> {
+        table
+            .column(TextColumn::make(MatrixAdvOrder::code).label("Mã đơn").sortable())
+            .column(
+                TextColumn::make(MatrixAdvOrder::customer_id)
+                    .label("Khách hàng")
+                    .belongs_to(RelCustomer::name),
+            )
+            .column(NumberColumn::make(MatrixAdvOrder::items_count).label("Số món"))
+            .column(MoneyColumn::make(MatrixAdvOrder::total).label("Tổng"))
+            .column(
+                BadgeColumn::make(MatrixAdvOrder::status)
+                    .label("Trạng thái")
+                    .option("new", "Mới", Color::Warning)
+                    .option("paid", "Đã thanh toán", Color::Success),
+            )
+            .column(ToggleColumn::make(MatrixAdvOrder::is_priority).label("Ưu tiên"))
+            .column(DateColumn::make(MatrixAdvOrder::placed_at).label("Lúc đặt"))
+            .column(DateColumn::make(MatrixAdvOrder::delivery_date).label("Ngày giao"))
+            .filter(
+                DateRangeFilter::make(MatrixAdvOrder::placed_at)
+                    .label("Ngày đặt")
+                    .presets(),
+            )
+            .advanced_filters()
+            .advanced_filter_field(FilterField::text(MatrixAdvOrder::note).label("Ghi chú"))
+            .default_sort(MatrixAdvOrder::code, SortDirection::Asc)
+            .export_csv(
+                CsvExport::make()
+                    .filename("matrix-adv-orders.csv")
+                    .can_export(|_: &User| true),
+            )
+    }
+    fn form(form: Form<MatrixAdvOrder>) -> Form<MatrixAdvOrder> {
+        form.field(TextInput::make(MatrixAdvOrder::code).label("Mã đơn"))
+    }
+    fn query(user: &User) -> Builder<MatrixAdvOrder> {
+        if user.role == "staff" {
+            MatrixAdvOrder::query().filter(MatrixAdvOrder::branch.eq("HCM"))
+        } else {
+            MatrixAdvOrder::query()
+        }
+    }
+    fn can_view_any(_user: &User) -> bool {
+        true
+    }
+    fn can_view(_user: &User, _record: &MatrixAdvOrder) -> bool {
+        true
+    }
+    fn can_create(_user: &User) -> bool {
+        true
+    }
+    fn can_update(_user: &User, _record: &MatrixAdvOrder) -> bool {
+        true
+    }
+    fn can_delete(_user: &User, _record: &MatrixAdvOrder) -> bool {
+        true
+    }
+    async fn create(input: NameInput) -> laravel::Result<MatrixAdvOrder> {
+        create!(MatrixAdvOrder {
+            code: input.name,
+            branch: "HCM",
+            status: "new",
+            is_priority: false,
+            placed_at: Timestamp::now(),
+        })
+        .await
+    }
+    async fn update(record: MatrixAdvOrder, _input: NameInput) -> laravel::Result<MatrixAdvOrder> {
+        Ok(record)
+    }
+    async fn delete(record: MatrixAdvOrder) -> laravel::Result<()> {
+        record.delete().await
+    }
+}
+
 fn matrix_app() -> Application {
     let provider = tinoleaf::TinoleafServiceProvider::<common::TestRenderer>::new().panel(|| {
         Panel::make("admin")
+            .timezone("Asia/Ho_Chi_Minh")
             .access(common::can_use_panel)
             .resource::<MatrixProducts>()
             .resource::<MatrixCategories>()
             .resource::<MatrixCombos>()
             .resource::<MatrixCustomers>()
             .resource::<MatrixOrders>()
+            .resource::<MatrixAdvOrders>()
     });
     common::configure_with(provider).create()
 }
@@ -679,4 +797,141 @@ async fn belongs_to_relation_search_and_nulls_last_sort_across_databases(app: Ap
         assert_eq!(codes.len(), 4);
         assert_eq!(codes[3], "ORD-NULL", "`NULL` foreign key must stay last on `{dir}`");
     }
+}
+
+#[laravel::test(app = matrix_app)]
+async fn advanced_filters_and_date_range_matrix_across_databases(app: Application) {
+    let staff = user("staff").await;
+    let mai = create!(RelCustomer {
+        name: "Đặng Thị Mai",
+        branch: "HCM",
+    })
+    .await
+    .unwrap();
+
+    let hcm_ts = |y: i16, m: i8, d: i8, h: i8, min: i8, s: i8| {
+        civil::date(y, m, d)
+            .at(h, min, s, 0)
+            .in_tz("Asia/Ho_Chi_Minh")
+            .unwrap()
+            .timestamp()
+    };
+
+    create!(MatrixAdvOrder {
+        code: "M-ORD-1",
+        branch: "HCM",
+        customer_id: Some(mai.id),
+        status: "new",
+        total: Some(350_000),
+        items_count: Some(2),
+        is_priority: true,
+        placed_at: hcm_ts(2026, 12, 5, 0, 0, 0),
+        delivery_date: Some(civil::date(2026, 12, 6)),
+        note: Some("Giao gấp Đắk Lắk".to_owned()),
+    })
+    .await
+    .unwrap();
+
+    create!(MatrixAdvOrder {
+        code: "M-ORD-2",
+        branch: "HCM",
+        customer_id: None::<u64>,
+        status: "paid",
+        total: None::<i64>,
+        items_count: None::<i32>,
+        is_priority: false,
+        placed_at: hcm_ts(2026, 12, 6, 23, 59, 59),
+        delivery_date: None::<Date>,
+        note: Some(String::new()),
+    })
+    .await
+    .unwrap();
+
+    create!(MatrixAdvOrder {
+        code: "M-ORD-HN",
+        branch: "HN",
+        customer_id: Some(mai.id),
+        status: "new",
+        total: Some(350_000),
+        items_count: Some(2),
+        is_priority: true,
+        placed_at: hcm_ts(2026, 12, 5, 12, 0, 0),
+    })
+    .await
+    .unwrap();
+
+    create!(MatrixAdvOrder {
+        code: "M-ORD-DEL",
+        branch: "HCM",
+        customer_id: Some(mai.id),
+        status: "new",
+        total: Some(350_000),
+        items_count: Some(2),
+        is_priority: true,
+        placed_at: hcm_ts(2026, 12, 5, 12, 0, 0),
+        deleted_at: Some(Timestamp::now()),
+    })
+    .await
+    .unwrap();
+
+    let codes = async |query: &str| -> Vec<String> {
+        let res = app
+            .get(format!("/admin/_rows/matrix-adv-orders?{query}"))
+            .header("accept", "application/json")
+            .acting_as(&staff)
+            .await;
+        res.assert_ok();
+        res.json()["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["code"].as_str().unwrap().to_owned())
+            .collect()
+    };
+
+    // DateRangeFilter midnight boundaries in `Asia/Ho_Chi_Minh`, scoped to `HCM` live rows.
+    assert_eq!(
+        codes("filter[placed_at]=2026-12-05..2026-12-06").await,
+        ["M-ORD-1", "M-ORD-2"]
+    );
+
+    // Vietnamese accent-insensitive `contains` + money `between` + `belongs_to` `contains`.
+    let rules_all = json!({
+        "match": "all",
+        "rules": [
+            { "field": "note", "op": "contains", "value": "dak lak" },
+            { "field": "customer_id", "op": "contains", "value": "dang thi" },
+            { "field": "total", "op": "between", "value": 300_000, "value_to": 400_000 }
+        ]
+    })
+    .to_string();
+    assert_eq!(codes(&format!("rules={}", encode(&rules_all))).await, ["M-ORD-1"]);
+
+    // PostgreSQL type-safety: `is_empty` on numeric, money, date, belongs_to, and text (`""` + `NULL`).
+    let rules_empty = json!({
+        "match": "all",
+        "rules": [
+            { "field": "total", "op": "is_empty" },
+            { "field": "items_count", "op": "is_empty" },
+            { "field": "delivery_date", "op": "is_empty" },
+            { "field": "customer_id", "op": "is_empty" },
+            { "field": "note", "op": "is_empty" }
+        ]
+    })
+    .to_string();
+    assert_eq!(codes(&format!("rules={}", encode(&rules_empty))).await, ["M-ORD-2"]);
+
+    // Broad `match: "any"` (`OR`) NEVER leaks `HN` branch or soft-deleted rows!
+    let rules_any = json!({
+        "match": "any",
+        "rules": [
+            { "field": "status", "op": "eq", "value": "new" },
+            { "field": "status", "op": "eq", "value": "paid" }
+        ]
+    })
+    .to_string();
+    assert_eq!(
+        codes(&format!("rules={}", encode(&rules_any))).await,
+        ["M-ORD-1", "M-ORD-2"]
+    );
 }

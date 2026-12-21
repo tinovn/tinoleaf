@@ -52,6 +52,8 @@ export interface RowsParams {
   filter?: Record<string, string>;
   /** Soft-delete filter (`with` or `only`); default (`without`) is omitted. */
   trashed?: "with" | "only";
+  /** Compact JSON of FilterQuery (`?rules=`, ≤ 2048 bytes); omitted when inactive. */
+  rules?: string;
 }
 
 export interface OptionsParams {
@@ -75,6 +77,8 @@ export interface ExportCsvParams {
   filter?: Record<string, string>;
   /** Soft-delete filter (`with` or `only`); default (`without`) is omitted. */
   trashed?: "with" | "only";
+  /** Compact JSON of FilterQuery (`?rules=`, ≤ 2048 bytes); omitted when inactive. */
+  rules?: string;
   /** Selected record keys (1..=100) to export instead of the full filtered set. */
   ids?: readonly string[];
 }
@@ -305,6 +309,9 @@ export function createApiClient(options: ApiClientOptions) {
       if (params.trashed === "with" || params.trashed === "only") {
         query.set("trashed", params.trashed);
       }
+      if (params.rules) {
+        query.set("rules", params.rules);
+      }
       return request<Rows>("GET", `_rows/${segment(resource)}`, { query, signal });
     },
 
@@ -345,6 +352,9 @@ export function createApiClient(options: ApiClientOptions) {
       }
       if (params.trashed === "with" || params.trashed === "only") {
         query.set("trashed", params.trashed);
+      }
+      if (params.rules) {
+        query.set("rules", params.rules);
       }
       for (const id of params.ids ?? []) {
         query.append("ids[]", id);
@@ -423,6 +433,9 @@ export function createApiClient(options: ApiClientOptions) {
       }
       if (params.trashed === "with" || params.trashed === "only") {
         query.set("trashed", params.trashed);
+      }
+      if (params.rules) {
+        query.set("rules", params.rules);
       }
       return request<Rows>("GET", `_relations/${segment(resource)}/${segment(key)}/${segment(relation)}/_rows`, {
         query,
@@ -548,6 +561,9 @@ export function createApiClient(options: ApiClientOptions) {
       if (q) query.set("q", q);
       for (const [name, value] of Object.entries(params.filter ?? {})) {
         if (value !== "") query.set(`filter[${name}]`, value);
+      }
+      if (params.rules) {
+        query.set("rules", params.rules);
       }
       return request<Rows>("GET", `_pages/${segment(page)}/_tables/${segment(block)}`, { query, signal });
     },

@@ -85,6 +85,7 @@ impl Resource for ProductResource {
                     .true_label("Đang hiện")
                     .false_label("Đang ẩn"),
             )
+            .advanced_filters()
             .default_sort(Product::name, SortDirection::Asc)
             .action(ViewAction)
             .action(EditAction)

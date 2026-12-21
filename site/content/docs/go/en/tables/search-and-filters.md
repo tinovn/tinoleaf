@@ -43,7 +43,14 @@ tinoleaf.NewTernaryFilter(&p.IsVisible).
 - The renderer applies defaults via the URL when first opening the table; the server **never** auto-applies defaults on `_rows` or `_export`.
 - When an operator clears a filter with a default, the URL sends an empty `?filter[<name>]=` — the server treats empty values as unfiltered (no `422`) for both `SelectFilter` and `TernaryFilter` on `_rows` and `_export`.
 
+## `NewDateRangeFilter` and sentence advanced filters {#date-range-and-advanced-filters}
+
+- **`NewDateRangeFilter`:** filters `?filter[<name>]=YYYY-MM-DD..YYYY-MM-DD` (open-ended `from..` / `..to`, `.Presets()`, and `panel.timezone` midnight conversion for `time.Time` fields).
+- **Sentence advanced filters (`.AdvancedFilters()`):** composes up to 10 flat `all` / `any` natural-language rules inside the **"Filters"** button (`?rules=<FilterQuery JSON>`, ≤ 2048 bytes), wrapped in `q.WhereGroup(...)` after `Query(ctx, user)` with startup sensitive-field checks.
+
 :::cards
+- tables/date-range-filter | DateRangeFilter | Inclusive from..to date range filter with quick presets and panel-timezone boundaries.
+- tables/advanced-filters | Sentence advanced filters | Compose up to 10 flat all/any natural-language conditions inside the Filters button.
 - guides/databases-and-search | Databases and search | Configure PostgreSQL or MySQL and index Vietnamese accent-insensitive search.
 - tables/sqlitefold | SQLite accent folding | Deep dive into `go/sqlitefold` and `go/fold` internals.
 - reference/http-contract | Schema v1 and HTTP contract | Check exact `_rows` and `_options` query parameter validation rules.

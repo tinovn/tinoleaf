@@ -155,24 +155,40 @@ func (c *compiledResource[M, U]) listQuery(r *web.Request, p *Panel[U], user *U,
 		}
 	}
 
+	loc, locOK := loadPanelLocation(p.timezone)
+
 	for name, values := range filterParams(params) {
 		raw := values[len(values)-1]
 		if raw == "" {
 			continue
 		}
-		var value any
 		ok := false
 		for _, f := range table.filters {
 			if f.name == name {
-				value, ok = parseValue(f.source.Type, raw)
-				if ok {
-					builder = builder.Where(qualified(f.source), "=", value)
+				if locOK {
+					builder, ok = evaluateTableFilter(builder, f, qualified(f.source), loc, raw)
 				}
 				break
 			}
 		}
 		if !ok {
 			invalid.Add("filter."+name, textUnknownFilter.in(p.locale))
+		}
+	}
+
+	if rulesValues, hasRules := params["rules"]; hasRules {
+		if !locOK {
+			invalid.Add("rules", textInvalidFilterRules.in(p.locale))
+		} else {
+			nextBuilder, ok, err := evaluateFilterRules(r, p, user, c.m.model.Table, table, rulesValues, loc, builder)
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				invalid.Add("rules", textInvalidFilterRules.in(p.locale))
+			} else {
+				builder = nextBuilder
+			}
 		}
 	}
 
@@ -487,6 +503,25 @@ func (c *compiledResource[M, U]) scopedSearchIDs(ctx context.Context, user *U, t
 	pk := c.m.model.Key.Name
 	live := b.Reorder().Select(c.m.model.Table + "." + pk)
 	return db.TableSub(live, "_tl_rel").Select("_tl_rel." + pk), nil
+}
+
+func (c *compiledResource[M, U]) scopedLiveIDs(ctx context.Context, user *U) *db.Query {
+	pk := c.m.model.Key.Name
+	live := c.query(ctx, user, scopeLive).Reorder().Select(c.m.model.Table + "." + pk)
+	return db.TableSub(live, "_tl_rel").Select("_tl_rel." + pk)
+}
+
+func (c *compiledResource[M, U]) scopedTitleEqIDs(ctx context.Context, user *U, title column, text string) *db.Query {
+	pk := c.m.model.Key.Name
+	var val any = text
+	if parsed, ok := parseValue(title.Type, text); ok {
+		val = parsed
+	}
+	live := c.query(ctx, user, scopeLive).
+		Where(c.m.model.Table+"."+title.Name, "=", val).
+		Reorder().
+		Select(c.m.model.Table + "." + pk)
+	return db.TableSub(live, "_tl_rel").Select("_tl_rel." + pk)
 }
 
 func (c *compiledResource[M, U]) scopedSortSubqueries(ctx context.Context, user *U, title column, outerQualifiedFK string) (*db.Query, *db.Query) {

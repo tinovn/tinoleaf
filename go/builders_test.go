@@ -224,6 +224,11 @@ func TestAllKindsFixtureNodes(t *testing.T) {
 			builder:   NewTernaryFilter(&item.Enabled).Default(false),
 			name:      nodeName{Name: "enabled", Label: "Enabled"},
 		},
+		{
+			schemaDef: "DateRangeFilter",
+			builder:   NewDateRangeFilter(&item.DueOn).Label("Due range").DefaultRange("2026-12-01", "2026-12-31").MinDate("2026-01-01").MaxDate("2027-12-31").Presets(),
+			name:      nodeName{Name: "due_on", Label: "Due on"},
+		},
 	}
 
 	if len(filterCases) != len(wantFilters) {
@@ -368,6 +373,13 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 		Filter(NewSelectFilter(&proto.State).Option("on", "On").Option("off", "Off").Chips().Default("on")).
 		Filter(NewSelectFilter(&proto.OwnerID).Relationship(ownerName)).
 		Filter(NewTernaryFilter(&proto.Enabled).Default(false)).
+		Filter(NewDateRangeFilter(&proto.DueOn).Label("Due range").DefaultRange("2026-12-01", "2026-12-31").MinDate("2026-01-01").MaxDate("2027-12-31").Presets()).
+		AdvancedFilterFields(
+			NewTextFilterField(&proto.Title),
+			NewMoneyFilterField(&proto.Amount).Currency("USD"),
+			NewSelectFilterField(&proto.State).Option("on", "On").Option("off", "Off"),
+			NewBooleanFilterField(&proto.Enabled),
+		).
 		EditAction().
 		DeleteAction().
 		BulkDeleteAction().
@@ -395,7 +407,7 @@ func TestCompiledTableAndFormMatchAllKindsFixture(t *testing.T) {
 	if !reflect.DeepEqual(gotTableMap["columns"], wantBuiltColumns) {
 		t.Fatalf("compiled table.columns mismatch\nwant: %#v\ngot:  %#v\njson: %s", wantBuiltColumns, gotTableMap["columns"], tableRaw)
 	}
-	for _, key := range []string{"filters", "default_sort", "per_page", "empty_state", "reorderable"} {
+	for _, key := range []string{"filters", "default_sort", "per_page", "empty_state", "reorderable", "advanced_filters"} {
 		if !reflect.DeepEqual(gotTableMap[key], wantTable[key]) {
 			t.Fatalf("compiled table.%s mismatch\nwant: %#v\ngot:  %#v\njson: %s", key, wantTable[key], gotTableMap[key], tableRaw)
 		}

@@ -327,3 +327,65 @@ func TestBelongsToRelationSearchAndNullsLastSortAcrossDatabases(t *testing.T) {
 		}
 	}
 }
+
+func TestAdvancedFiltersAndDateRangeMatrixAcrossDatabases(t *testing.T) {
+	f := newAdvApp(t)
+	ctx := f.c.Context()
+
+	mai := RelCustomer{Name: "Đặng Thị Mai", Branch: "HCM"}
+	if err := model.Create(ctx, &mai); err != nil {
+		t.Fatal(err)
+	}
+
+	tot, items := int64(350_000), 2
+	note1, note2 := "Giao gấp Đắk Lắk", ""
+	delNow := f.tsHCM(2026, 12, 5, 13, 0, 0)
+
+	seed := []AdvOrder{
+		{
+			Code: "M-ORD-1", Branch: "HCM", CustomerID: &mai.ID, Status: "new",
+			Total: &tot, ItemsCount: &items, IsPriority: true,
+			PlacedAt: f.tsHCM(2026, 12, 5, 0, 0, 0), DeliveryDate: advDate(t, "2026-12-06"), Note: &note1,
+		},
+		{
+			Code: "M-ORD-2", Branch: "HCM", Status: "paid",
+			PlacedAt: f.tsHCM(2026, 12, 6, 23, 59, 59), Note: &note2,
+		},
+		{
+			Code: "M-ORD-HN", Branch: "HN", CustomerID: &mai.ID, Status: "new",
+			Total: &tot, ItemsCount: &items, IsPriority: true,
+			PlacedAt: f.tsHCM(2026, 12, 5, 12, 0, 0),
+		},
+		{
+			Code: "M-ORD-DEL", Branch: "HCM", CustomerID: &mai.ID, Status: "new",
+			Total: &tot, ItemsCount: &items, IsPriority: true,
+			PlacedAt: f.tsHCM(2026, 12, 5, 12, 0, 0), DeletedAt: &delNow,
+		},
+	}
+	for i := range seed {
+		if err := model.Create(ctx, &seed[i]); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if got := advRowCodes(t, f.staff, "filter[placed_at]=2026-12-05..2026-12-06"); !slices.Equal(got, []string{"M-ORD-1", "M-ORD-2"}) {
+		t.Fatalf("DateRangeFilter across DBs: got %v", got)
+	}
+
+	rulesAll := `{"match":"all","rules":[{"field":"note","op":"contains","value":"dak lak"},{"field":"customer_id","op":"contains","value":"dang thi"},{"field":"total","op":"between","value":300000,"value_to":400000}]}`
+	if got := advRowCodes(t, f.staff, "rules="+url.QueryEscape(rulesAll)); !slices.Equal(got, []string{"M-ORD-1"}) {
+		t.Fatalf("FilterQuery match=all across DBs: got %v", got)
+	}
+
+	// PostgreSQL 18 type safety: is_empty on integer, money, date, belongs_to, and text ("" + NULL).
+	rulesEmpty := `{"match":"all","rules":[{"field":"total","op":"is_empty"},{"field":"items_count","op":"is_empty"},{"field":"delivery_date","op":"is_empty"},{"field":"customer_id","op":"is_empty"},{"field":"note","op":"is_empty"}]}`
+	if got := advRowCodes(t, f.staff, "rules="+url.QueryEscape(rulesEmpty)); !slices.Equal(got, []string{"M-ORD-2"}) {
+		t.Fatalf("FilterQuery is_empty across DBs: got %v", got)
+	}
+
+	// Broad match=any NEVER leaks HN branch or soft-deleted rows!
+	rulesAny := `{"match":"any","rules":[{"field":"status","op":"eq","value":"new"},{"field":"status","op":"eq","value":"paid"}]}`
+	if got := advRowCodes(t, f.staff, "rules="+url.QueryEscape(rulesAny)); !slices.Equal(got, []string{"M-ORD-1", "M-ORD-2"}) {
+		t.Fatalf("FilterQuery match=any scope isolation across DBs: got %v", got)
+	}
+}

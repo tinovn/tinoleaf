@@ -18,7 +18,7 @@ type Field interface {
 	fieldDef() *fieldDef
 }
 
-// Filter is a table filter: NewSelectFilter or NewTernaryFilter.
+// Filter is a table filter: NewSelectFilter, NewTernaryFilter, or NewDateRangeFilter.
 type Filter interface {
 	filterDef() *filterDef
 }
@@ -108,11 +108,17 @@ type filterDef struct {
 	relation relation
 	// ternary is true for a yes/no filter on a bool column.
 	ternary bool
+	// dateRange is true for a YYYY-MM-DD..YYYY-MM-DD calendar date-range filter.
+	dateRange bool
 	// choices are the values of a select filter with static options, nil otherwise.
-	choices    []string
-	defaultVal string
-	hasDefault bool
-	build      func(n nodeName) schema.Filter
+	choices     []string
+	defaultVal  string
+	hasDefault  bool
+	defaultFrom string
+	defaultTo   string
+	minDate     string
+	maxDate     string
+	build       func(n nodeName) schema.Filter
 }
 
 // entryDef is what an infolist entry builder hands the panel; see columnDef.

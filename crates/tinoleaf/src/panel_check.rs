@@ -348,6 +348,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             }
             check_column_limits(&format!("`{slug}` table"), &table.columns).or_else(fail)?;
             check_filter_defaults(&format!("`{slug}` table"), &table.filters).or_else(fail)?;
+            check_advanced_filters(&format!("`{slug}` table"), slug, &table, &models).or_else(fail)?;
             check_empty_action(&format!("`{slug}` table"), &table).or_else(fail)?;
             check_table_customizable(&format!("`{slug}` table"), &table).or_else(fail)?;
             let relations = table
@@ -1035,18 +1036,191 @@ fn check_table_customizable(where_table: &str, table: &TableSpec) -> Result<(), 
 
 fn check_filter_defaults(where_table: &str, filters: &[FilterSpec]) -> Result<(), String> {
     for filter in filters {
-        if let FilterKind::Select {
-            options: Some(options),
-            default: Some(default),
-            ..
-        } = &filter.schema.kind
-            && !options.iter().any(|option| option.value == *default)
+        if !crate::search::sql::plain_identifier(filter.column) {
+            return Err(format!(
+                "{where_table}: filter `{}` column `{}` must have a plain identifier (letters, digits, `_`).",
+                filter.schema.name, filter.column
+            ));
+        }
+        match &filter.schema.kind {
+            FilterKind::Select {
+                options: Some(options),
+                default: Some(default),
+                ..
+            } => {
+                if !options.iter().any(|option| option.value == *default) {
+                    return Err(format!(
+                        "{where_table}: select filter `{}` default `{default}` is not among its static options; pick one of \
+                         its declared options or remove `.default(..)`.",
+                        filter.schema.name
+                    ));
+                }
+            }
+            FilterKind::DateRange {
+                default_from,
+                default_to,
+                min_date,
+                max_date,
+                ..
+            } => {
+                let name = &filter.schema.name;
+                let parse_checked = |attr: &str,
+                                     val: &Option<String>|
+                 -> Result<Option<laravel::time::civil::Date>, String> {
+                    let Some(raw) = val else {
+                        return Ok(None);
+                    };
+                    crate::filter::date_range::parse_iso_date(raw)
+                        .map(Some)
+                        .ok_or_else(|| {
+                            format!(
+                                "{where_table}: date_range filter `{name}` `{attr}` `{raw}` must be a valid calendar date in `YYYY-MM-DD` format."
+                            )
+                        })
+                };
+                let def_from = parse_checked("default_from", default_from)?;
+                let def_to = parse_checked("default_to", default_to)?;
+                let min_d = parse_checked("min_date", min_date)?;
+                let max_d = parse_checked("max_date", max_date)?;
+                if let (Some(f), Some(t)) = (def_from, def_to)
+                    && f > t
+                {
+                    return Err(format!(
+                        "{where_table}: date_range filter `{name}` `default_from` (`{}`) cannot be after `default_to` (`{}`).",
+                        default_from.as_deref().unwrap_or_default(),
+                        default_to.as_deref().unwrap_or_default()
+                    ));
+                }
+                if let (Some(min), Some(max)) = (min_d, max_d)
+                    && min > max
+                {
+                    return Err(format!(
+                        "{where_table}: date_range filter `{name}` `min_date` (`{}`) cannot be after `max_date` (`{}`).",
+                        min_date.as_deref().unwrap_or_default(),
+                        max_date.as_deref().unwrap_or_default()
+                    ));
+                }
+                if let Some(min) = min_d
+                    && (def_from.is_some_and(|d| d < min) || def_to.is_some_and(|d| d < min))
+                {
+                    return Err(format!(
+                        "{where_table}: date_range filter `{name}` default range falls before `min_date` (`{}`).",
+                        min_date.as_deref().unwrap_or_default()
+                    ));
+                }
+                if let Some(max) = max_d
+                    && (def_from.is_some_and(|d| d > max) || def_to.is_some_and(|d| d > max))
+                {
+                    return Err(format!(
+                        "{where_table}: date_range filter `{name}` default range falls after `max_date` (`{}`).",
+                        max_date.as_deref().unwrap_or_default()
+                    ));
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn check_advanced_filters(
+    where_table: &str,
+    slug_for_rel: &str,
+    table: &TableSpec,
+    models: &HashSet<std::any::TypeId>,
+) -> Result<(), String> {
+    let mut seen_explicit = HashSet::new();
+    for name in &table.explicit_advanced_names {
+        if !seen_explicit.insert(name.as_str()) {
+            return Err(format!(
+                "{where_table}: duplicate `advanced_filter_field` `{name}`; declare each field once."
+            ));
+        }
+    }
+    let mut seen = HashSet::new();
+    for adv in &table.advanced_filters {
+        let name = adv.schema.name.as_str();
+        if !valid_field_name(name) || !crate::search::sql::plain_identifier(adv.column) {
+            return Err(format!(
+                "{where_table}: advanced filter `{name}` (column `{}`) must use a plain identifier (letters, digits, `_`).",
+                adv.column
+            ));
+        }
+        if adv.schema.label.trim().is_empty() {
+            return Err(format!(
+                "{where_table}: advanced filter `{name}` label cannot be empty."
+            ));
+        }
+        if !seen.insert(name) {
+            return Err(format!("{where_table}: duplicate advanced filter `{name}`."));
+        }
+        if adv.column == "deleted_at" || name == "deleted_at" {
+            return Err(format!(
+                "{where_table}: advanced filter `{name}` cannot target `deleted_at`; use the trash filter (`?trashed=`) instead."
+            ));
+        }
+        if let Some(reason) = sensitive_fields::forbidden_in_global_search(adv.column)
+            .or_else(|| sensitive_fields::forbidden_in_global_search(name))
         {
             return Err(format!(
-                "{where_table}: select filter `{}` default `{default}` is not among its static options; pick one of \
-                 its declared options or remove `.default(..)`.",
-                filter.schema.name
+                "{where_table}: sensitive column `{name}` ({}) cannot be exposed in `advanced_filters`.",
+                reason.text(Lang::En)
             ));
+        }
+        if let Some(rel) = &adv.relation {
+            check_relation(slug_for_rel, rel, models)?;
+            if !crate::search::sql::plain_identifier(rel.foreign_key)
+                || !crate::search::sql::plain_identifier(rel.title)
+            {
+                return Err(format!(
+                    "{where_table}: advanced filter `{name}` relationship must use plain identifiers."
+                ));
+            }
+            if !rel.title_is_text {
+                return Err(format!(
+                    "{where_table}: advanced filter `{name}` `belongs_to` must target a string column (`String` or `Option<String>`) on `{}`.",
+                    rel.model_name
+                ));
+            }
+        }
+        match adv.schema.kind {
+            crate::schema::FilterFieldKind::Select => {
+                let Some(options) = &adv.schema.options else {
+                    return Err(format!(
+                        "{where_table}: select advanced filter `{name}` needs at least one option via `.options(..)`."
+                    ));
+                };
+                if options.is_empty() {
+                    return Err(format!(
+                        "{where_table}: select advanced filter `{name}` needs at least one option via `.options(..)`."
+                    ));
+                }
+                let mut opt_values = HashSet::new();
+                for opt in options {
+                    if opt.label.trim().is_empty() {
+                        return Err(format!(
+                            "{where_table}: select advanced filter `{name}` option `{}` cannot have an empty label.",
+                            opt.value
+                        ));
+                    }
+                    if !opt_values.insert(opt.value.as_str()) {
+                        return Err(format!(
+                            "{where_table}: select advanced filter `{name}` has duplicate option value `{}`.",
+                            opt.value
+                        ));
+                    }
+                }
+            }
+            crate::schema::FilterFieldKind::Money => {
+                if let Some(currency) = &adv.schema.currency
+                    && !(currency.len() == 3 && currency.bytes().all(|b| b.is_ascii_uppercase()))
+                {
+                    return Err(format!(
+                        "{where_table}: money advanced filter `{name}` currency `{currency}` must be a 3-letter uppercase ISO 4217 code such as `VND`."
+                    ));
+                }
+            }
+            _ => {}
         }
     }
     Ok(())
@@ -1553,6 +1727,7 @@ fn check_relation_managers(
             }
         }
         check_filter_defaults(&format!("`{where_rel}` table"), &rel.table.filters)?;
+        check_advanced_filters(&format!("`{where_rel}` table"), &where_rel, &rel.table, models)?;
         check_empty_action(&format!("`{where_rel}` table"), &rel.table)?;
         check_table_customizable(&format!("`{where_rel}` table"), &rel.table)?;
         if let Some(label) = &rel.empty_action_label {
@@ -2112,6 +2287,7 @@ fn check_custom_pages<'a, U: Send + Sync + 'static>(
                     }
                     check_column_limits(&where_block, &table.columns)?;
                     check_filter_defaults(&where_block, &table.filters)?;
+                    check_advanced_filters(&where_block, &where_block, table, models)?;
                     check_empty_action(&where_block, table)?;
                     check_table_customizable(&where_block, table)?;
                 }

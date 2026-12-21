@@ -43,7 +43,14 @@ TernaryFilter::make(Product::is_visible)
 - The renderer applies defaults via the URL when first opening the table; the server **never** auto-applies defaults on `_rows` or `_export`.
 - When an operator clears a filter with a default, the URL sends an empty `?filter[<name>]=` — the server treats empty values as unfiltered (no `422`) for both `SelectFilter` and `TernaryFilter` on `_rows` and `_export`.
 
+## `DateRangeFilter` and sentence advanced filters {#date-range-and-advanced-filters}
+
+- **`DateRangeFilter`:** filters `?filter[<name>]=YYYY-MM-DD..YYYY-MM-DD` (open-ended `from..` / `..to`, `.presets()`, and `panel.timezone` midnight conversion for `Timestamp` columns).
+- **Sentence advanced filters (`.advanced_filters()`):** composes up to 10 flat `all` / `any` natural-language rules inside the **"Filters"** button (`?rules=<FilterQuery JSON>`, ≤ 2048 bytes), wrapped in one parenthesized SQL group after `Resource::query(user)` with startup sensitive-column checks.
+
 :::cards
+- tables/date-range-filter | DateRangeFilter | Inclusive from..to date range filter with quick presets and panel-timezone boundaries.
+- tables/advanced-filters | Sentence advanced filters | Compose up to 10 flat all/any natural-language conditions inside the Filters button.
 - guides/databases-and-search | Databases and search | Configure PostgreSQL or MySQL and index Vietnamese accent-insensitive search.
 - tables/columns | Columns | Review all six column types and `.searchable()` / `.sortable()` options.
 - reference/http-contract | Schema v1 and HTTP contract | Check exact `_rows` and `_options` query parameter validation rules.

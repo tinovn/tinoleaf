@@ -284,3 +284,138 @@ describe("ListFilters compact selects (collapseSelects & collapsedCount)", () =>
     await expectNoAxeViolations(document.body, "Product list with collapsed filter popover open");
   }, 15_000);
 });
+
+describe("DateRangeFilter and SentenceFilterBuilder (schema v1.15)", () => {
+  function advancedOrdersPage(): Page {
+    return structuredClone(fixture("page.shop-orders-advanced-filters")) as Page;
+  }
+
+  it("renders DateRangeFilter inline with presets, open/closed range chips, and updates _rows", async () => {
+    const user = userEvent.setup();
+    const pageDoc = advancedOrdersPage();
+    const routes: Route[] = [
+      (req) =>
+        req.method === "GET" && req.url.pathname === "/admin/_schema" && req.url.searchParams.get("page") === "orders"
+          ? json(pageDoc)
+          : undefined,
+      (req) => (req.url.pathname === "/admin/_rows/orders" ? json(fixture("rows.shop-orders")) : undefined),
+    ];
+
+    const panel = renderPanel("/admin/orders?filter%5Bplaced_at%5D=2026-12-01..2026-12-22", routes);
+    expect(await screen.findByText("10482")).toBeTruthy();
+    expect(screen.getByText("Ngày đặt: 01/12/2026 – 22/12/2026")).toBeTruthy();
+    expect(
+      panel
+        .sent("GET", "_rows/orders")
+        .some((r) => r.url.searchParams.get("filter[placed_at]") === "2026-12-01..2026-12-22"),
+    ).toBe(true);
+
+    // Quick preset selector updates URL and sends a fresh _rows request.
+    const presetSelect = screen.getByRole("combobox", { name: "Mốc nhanh Ngày đặt" });
+    await user.selectOptions(presetSelect, "7d");
+    await waitFor(() => expect(panel.router.current()).toMatch(/filter%5Bplaced_at%5D=\d{4}-\d{2}-\d{2}\.\.\d{4}-\d{2}-\d{2}/));
+
+    // Typing an open-ended start date ("10/12/2026" .. "") updates URL to `2026-12-10..` and shows "Ngày đặt: từ 10/12/2026".
+    const rangeGroup = screen.getByRole("group", { name: "Ngày đặt" });
+    const toInput = within(rangeGroup).getByRole("textbox", { name: "Đến ngày" });
+    const fromInput = within(rangeGroup).getByRole("textbox", { name: "Từ ngày" });
+    await user.clear(toInput);
+    await user.tab();
+    await user.clear(fromInput);
+    await user.type(fromInput, "10/12/2026{Enter}");
+    await waitFor(() => expect(panel.router.current()).toBe("/admin/orders?filter%5Bplaced_at%5D=2026-12-10.."));
+    expect(screen.getByText("Ngày đặt: từ 10/12/2026")).toBeTruthy();
+
+    // Removing the chip clears filter[placed_at].
+    await user.click(screen.getByRole("button", { name: "Bỏ lọc Ngày đặt: từ 10/12/2026" }));
+    await waitFor(() => expect(panel.router.current()).toBe("/admin/orders"));
+  });
+
+  it("builds Vietnamese sentence conditions, resets operator when field changes, removes individual chips, and passes axe", async () => {
+    const user = userEvent.setup();
+    const pageDoc = advancedOrdersPage();
+    const routes: Route[] = [
+      (req) =>
+        req.method === "GET" && req.url.pathname === "/admin/_schema" && req.url.searchParams.get("page") === "orders"
+          ? json(pageDoc)
+          : undefined,
+      (req) => (req.url.pathname === "/admin/_rows/orders" ? json(fixture("rows.shop-orders")) : undefined),
+    ];
+
+    const panel = renderPanel("/admin/orders", routes);
+    expect(await screen.findByText("10482")).toBeTruthy();
+
+    // Open "Bộ lọc" popover containing the sentence filter builder.
+    await user.click(screen.getByRole("button", { name: "Bộ lọc" }));
+    const dialog = screen.getByRole("dialog", { name: "Bộ lọc" });
+    expect(within(dialog).getByText("Đơn hàng khớp")).toBeTruthy();
+
+    // Add condition 1: pick "Ghi chú" + "chứa", then switch field to "Tổng tiền" -> operator resets to valid money op ("eq").
+    await user.click(within(dialog).getByRole("button", { name: "Thêm điều kiện" }));
+    await user.selectOptions(within(dialog).getByRole("combobox", { name: "Trường điều kiện 1" }), "note");
+    await user.selectOptions(within(dialog).getByRole("combobox", { name: "Toán tử điều kiện 1" }), "contains");
+    expect((within(dialog).getByRole("combobox", { name: "Toán tử điều kiện 1" }) as HTMLSelectElement).value).toBe(
+      "contains",
+    );
+
+    await user.selectOptions(within(dialog).getByRole("combobox", { name: "Trường điều kiện 1" }), "total");
+    const op1 = within(dialog).getByRole("combobox", { name: "Toán tử điều kiện 1" }) as HTMLSelectElement;
+    expect(op1.value).toBe("eq");
+    expect(Array.from(op1.options).map((o) => o.value)).not.toContain("contains");
+
+    await user.selectOptions(op1, "gte");
+    const val1 = within(dialog).getByRole("textbox", { name: "Giá trị điều kiện 1" });
+    await user.type(val1, "200000");
+
+    // Add condition 2: "Trạng thái" "là" "Mới" ("new"), joined by "và".
+    await user.click(within(dialog).getByRole("button", { name: "Thêm điều kiện" }));
+    expect(within(dialog).getByText("và")).toBeTruthy();
+    await user.selectOptions(within(dialog).getByRole("combobox", { name: "Trường điều kiện 2" }), "status");
+    await user.selectOptions(within(dialog).getByRole("combobox", { name: "Giá trị điều kiện 2" }), "new");
+
+    // Axe WCAG 2.2 AA check with active sentence rows open inside the popover.
+    await expectNoAxeViolations(document.body, "Orders list with sentence filter builder open");
+
+    // Apply conditions -> URL and _rows get ?rules=..., button badge shows "Bộ lọc 2", natural chips render.
+    await user.click(within(dialog).getByRole("button", { name: "Áp dụng" }));
+    const expectedTwoRules = JSON.stringify({
+      match: "all",
+      rules: [
+        { field: "total", op: "gte", value: 200000 },
+        { field: "status", op: "eq", value: "new" },
+      ],
+    });
+    await waitFor(() =>
+      expect(
+        panel
+          .sent("GET", "_rows/orders")
+          .some((r) => r.url.searchParams.get("rules") === expectedTwoRules),
+      ).toBe(true,
+    ));
+    expect(screen.getByRole("button", { name: "Bộ lọc 2" })).toBeTruthy();
+    expect(screen.getByText("Tổng ≥ 200.000 đ")).toBeTruthy();
+    expect(screen.getByText("Trạng thái là Chờ xử lý")).toBeTruthy();
+
+    // Clicking × on the first rule chip removes ONLY that rule, updates URL, and triggers a fresh _rows request.
+    const expectedRemaining = JSON.stringify({
+      match: "all",
+      rules: [{ field: "status", op: "eq", value: "new" }],
+    });
+    await user.click(screen.getByRole("button", { name: "Bỏ lọc Tổng ≥ 200.000 đ" }));
+    await waitFor(() =>
+      expect(
+        panel
+          .sent("GET", "_rows/orders")
+          .some((r) => r.url.searchParams.get("rules") === expectedRemaining),
+      ).toBe(true),
+    );
+    expect(screen.queryByText("Tổng ≥ 200.000 đ")).toBeNull();
+    expect(screen.getByText("Trạng thái là Chờ xử lý")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Bộ lọc 1" })).toBeTruthy();
+
+    // Clicking × on the last remaining rule chip clears ?rules completely.
+    await user.click(screen.getByRole("button", { name: "Bỏ lọc Trạng thái là Chờ xử lý" }));
+    await waitFor(() => expect(panel.router.current()).toBe("/admin/orders"));
+    expect(screen.getByRole("button", { name: "Bộ lọc" }).textContent?.trim()).toBe("Bộ lọc");
+  }, 20_000);
+});

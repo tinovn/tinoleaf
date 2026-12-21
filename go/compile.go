@@ -33,14 +33,21 @@ type compiledColumn struct {
 }
 
 type compiledFilter struct {
-	node       schema.Filter
-	name       string
-	source     column
-	relation   *compiledRelation
-	ternary    bool
-	choices    []string
-	defaultVal string
-	hasDefault bool
+	node        schema.Filter
+	name        string
+	source      column
+	relation    *compiledRelation
+	ternary     bool
+	dateRange   bool
+	choices     []string
+	defaultVal  string
+	hasDefault  bool
+	defaultFrom string
+	defaultTo   string
+	rawMinDate  string
+	rawMaxDate  string
+	minDate     *civilDate
+	maxDate     *civilDate
 }
 
 type compiledField struct {
@@ -80,23 +87,25 @@ type compiledRepeater struct {
 }
 
 type compiledTable struct {
-	schema            schema.Table
-	columns           []compiledColumn
-	filters           []compiledFilter
-	customRowActions  []*compiledAction
-	customBulkActions []*compiledAction
-	headerActions     []*compiledAction
-	sort              *column // default sort column, nil: newest key first
-	sortDesc          bool
-	reorder           *column           // integer position column when Reorderable is set
-	beforeReorder     *beforeReorderDef // optional hook before saving new order
-	emptyAction       *schema.EmptyStateAction
-	csvExport         *compiledCSVExport
-	csvImport         *compiledCSVImport
-	customizable      bool
-	defaultDensity    schema.TableDensity
-	defaultHidden     []string
-	lockedColumns     []string
+	schema                schema.Table
+	columns               []compiledColumn
+	filters               []compiledFilter
+	advancedFilters       []compiledAdvancedFilter
+	explicitAdvancedNames []string
+	customRowActions      []*compiledAction
+	customBulkActions     []*compiledAction
+	headerActions         []*compiledAction
+	sort                  *column // default sort column, nil: newest key first
+	sortDesc              bool
+	reorder               *column           // integer position column when Reorderable is set
+	beforeReorder         *beforeReorderDef // optional hook before saving new order
+	emptyAction           *schema.EmptyStateAction
+	csvExport             *compiledCSVExport
+	csvImport             *compiledCSVImport
+	customizable          bool
+	defaultDensity        schema.TableDensity
+	defaultHidden         []string
+	lockedColumns         []string
 }
 
 func (ct *compiledTable) resolvedLockedColumns() []string {
@@ -318,9 +327,49 @@ func compileTable(t *Table, r resolver) (*compiledTable, error) {
 			return nil, err
 		}
 		n := nodeName{Name: source.Name, Label: defaultLabel(source.Name)}
-		cf := compiledFilter{name: n.Name, source: source, relation: rel, ternary: def.ternary, choices: def.choices, defaultVal: def.defaultVal, hasDefault: def.hasDefault, node: def.build(n)}
+		var minBound, maxBound *civilDate
+		if def.minDate != "" {
+			if d, ok := parseISODateStrict(def.minDate); ok {
+				minBound = &d
+			}
+		}
+		if def.maxDate != "" {
+			if d, ok := parseISODateStrict(def.maxDate); ok {
+				maxBound = &d
+			}
+		}
+		cf := compiledFilter{
+			name:        n.Name,
+			source:      source,
+			relation:    rel,
+			ternary:     def.ternary,
+			dateRange:   def.dateRange,
+			choices:     def.choices,
+			defaultVal:  def.defaultVal,
+			hasDefault:  def.hasDefault,
+			defaultFrom: def.defaultFrom,
+			defaultTo:   def.defaultTo,
+			rawMinDate:  def.minDate,
+			rawMaxDate:  def.maxDate,
+			minDate:     minBound,
+			maxDate:     maxBound,
+			node:        def.build(n),
+		}
 		out.filters = append(out.filters, cf)
 		out.schema.Filters = append(out.schema.Filters, cf.node)
+	}
+	advFilters, explicitAdvNames, err := compileAdvancedFilters(t, r, out.columns, out.filters)
+	if err != nil {
+		return nil, err
+	}
+	out.advancedFilters = advFilters
+	out.explicitAdvancedNames = explicitAdvNames
+	if len(advFilters) > 0 {
+		specs := make([]schema.FilterFieldSpec, len(advFilters))
+		for i, af := range advFilters {
+			specs[i] = af.schema
+		}
+		out.schema.AdvancedFilters = specs
 	}
 	if t.sortField.valid() {
 		sort, err := r.field(t.sortField)

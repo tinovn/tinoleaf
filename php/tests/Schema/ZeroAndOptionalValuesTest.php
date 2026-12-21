@@ -76,7 +76,7 @@ final class ZeroAndOptionalValuesTest extends TestCase
         }
 
         $this->assertSame([], $obj->table->columns);
-        foreach (['filters', 'actions', 'bulk_actions', 'header_actions', 'default_sort', 'per_page', 'empty_state', 'soft_deletes', 'csv_export', 'csv_import', 'reorderable'] as $omitted) {
+        foreach (['filters', 'actions', 'bulk_actions', 'header_actions', 'default_sort', 'per_page', 'empty_state', 'soft_deletes', 'csv_export', 'csv_import', 'reorderable', 'advanced_filters'] as $omitted) {
             $this->assertObjectNotHasProperty($omitted, $obj->table);
         }
 

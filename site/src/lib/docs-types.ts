@@ -33,6 +33,8 @@ export type DocShowcaseKind =
   | "table-reorderable"
   | "filter-select"
   | "filter-ternary"
+  | "filter-date-range"
+  | "filter-advanced"
   | "entry-text"
   | "entry-number"
   | "entry-money"

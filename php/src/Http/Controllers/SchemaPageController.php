@@ -363,6 +363,7 @@ final class SchemaPageController
             csv_export: $built->csv_export,
             csv_import: $built->csv_import,
             reorderable: $built->reorderable,
+            advanced_filters: $built->advanced_filters,
             customizable: $built->customizable,
         );
     }
