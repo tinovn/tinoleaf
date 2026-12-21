@@ -36,6 +36,9 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		page.Widgets = widgets
+		if p.dashboardPeriod != nil {
+			page.Period = p.dashboardPeriod.schema(p.locale)
+		}
 	case q.Page == "profile" && p.profile != nil:
 		page.Page = schema.PageMeta{Kind: schema.PageKindProfile, Title: textProfileTitle.in(p.locale)}
 		profile, err := p.profileCapabilities(r, user)

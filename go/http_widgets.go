@@ -7,6 +7,7 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -98,7 +99,8 @@ func (p *Panel[U]) widgetData(r *web.Request) *web.Response {
 	if ok, err := p.widgetVisible(r, user, w); err != nil || !ok {
 		return web.Fail(forbiddenOr(err))
 	}
-	rangeKey := r.URL.Query().Get("range")
+	query := r.URL.Query()
+	rangeKey := query.Get("range")
 	if chart, ok := w.(*ChartWidget[U]); rangeKey != "" && (!ok || !chart.ValidRange(rangeKey)) {
 		return web.Fail(&web.InputError{Fields: validation.Errors{{Field: "range", Messages: []string{textUnknownRange.in(p.locale)}}}})
 	}
@@ -106,7 +108,26 @@ func (p *Panel[U]) widgetData(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	data, err := w.load(WidgetContext[U]{Context: r, User: user, Timezone: location, Range: rangeKey}, p)
+	var resolvedPeriod *ResolvedPeriod
+	reqCtx := context.Context(r)
+	if p.dashboardPeriod != nil {
+		resolvedPeriod, err = p.dashboardPeriod.resolve(
+			date.Now(r),
+			location,
+			p.locale,
+			periodQueryParams{
+				period:  query.Get("period"),
+				from:    query.Get("from"),
+				to:      query.Get("to"),
+				compare: query.Get("compare"),
+			},
+		)
+		if err != nil {
+			return web.Fail(err)
+		}
+		reqCtx = WithPeriod(reqCtx, resolvedPeriod)
+	}
+	data, err := w.load(WidgetContext[U]{Context: reqCtx, User: user, Timezone: location, Range: rangeKey, Period: resolvedPeriod}, p)
 	if err != nil {
 		if web.StatusOf(err) < 500 {
 			return web.Fail(err)

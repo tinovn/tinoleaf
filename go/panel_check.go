@@ -273,6 +273,11 @@ func (p *Panel[U]) checkPanel() ([]resourceRuntime[U], []compiledCluster, map[st
 	if err := p.checkWidgets(out); err != nil {
 		return nil, nil, nil, err
 	}
+	if p.dashboardPeriod != nil {
+		if err := p.dashboardPeriod.check(); err != nil {
+			return fail("%v", err)
+		}
+	}
 	return out, clusters, resourceCluster, nil
 }
 

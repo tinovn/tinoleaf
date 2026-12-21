@@ -159,4 +159,5 @@ type Page struct {
 	Notifications *NotificationsConfig `json:"notifications,omitzero"` // omitzero: a config without options is {}
 	Profile       *ProfileCapabilities `json:"profile,omitempty"`
 	Cluster       *ClusterNav          `json:"cluster,omitempty"`
+	Period        *DashboardPeriodSpec `json:"period,omitempty"`
 }
