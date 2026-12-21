@@ -252,11 +252,7 @@ impl Resource for OrderResource {
                     .options(status_choices())
                     .chips(),
             )
-            .filter(
-                DateRangeFilter::make(Order::placed_at)
-                    .label("Ngày đặt")
-                    .presets(),
-            )
+            .filter(DateRangeFilter::make(Order::placed_at).label("Ngày đặt").presets())
             .advanced_filters()
             .advanced_filter_field(FilterField::text(Order::note).label("Ghi chú"))
             // docs:end
