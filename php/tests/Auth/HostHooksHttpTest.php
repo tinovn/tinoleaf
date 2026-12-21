@@ -290,10 +290,7 @@ final class HostHooksHttpTest extends AuthHttpTestCase
                     );
 
                     return new Response(
-                        Json::encode(new Saved(
-                            key: (string) $record->getKey(),
-                            notification: new Notification(status: NotificationStatus::Success, title: 'Đã tạo'),
-                        )),
+                        Json::encode(new Saved(key: (string) $record->getKey())),
                         201,
                         ['Content-Type' => 'application/json'],
                     );
@@ -308,10 +305,7 @@ final class HostHooksHttpTest extends AuthHttpTestCase
                     );
 
                     return new Response(
-                        Json::encode(new Saved(
-                            key: (string) $updated->getKey(),
-                            notification: new Notification(status: NotificationStatus::Success, title: 'Đã lưu'),
-                        )),
+                        Json::encode(new Saved(key: (string) $updated->getKey())),
                         200,
                         ['Content-Type' => 'application/json'],
                     );
@@ -769,19 +763,19 @@ final class HookAuditedResource extends Resource
     }
 
     /** @param  array<string, mixed>  $data */
-    public static function mutateFormDataBeforeCreate(array $data, Authenticatable $user): array
+    public static function createRecord(array $data, Authenticatable $user): Model
     {
         $data['name'] = ((string) ($data['name'] ?? '')).' '.HostHooksHttpTest::hookSeen();
 
-        return $data;
+        return parent::createRecord($data, $user);
     }
 
     /** @param  array<string, mixed>  $data */
-    public static function mutateFormDataBeforeSave(Model $record, array $data, Authenticatable $user): array
+    public static function updateRecord(Model $record, array $data, Authenticatable $user): Model
     {
         $data['name'] = ((string) ($data['name'] ?? '')).' '.HostHooksHttpTest::hookSeen();
 
-        return $data;
+        return parent::updateRecord($record, $data, $user);
     }
 
     public static function deleteRecord(Model $record, Authenticatable $user): void

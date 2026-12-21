@@ -198,6 +198,11 @@ abstract class AuthHttpTestCase extends TestCase
         array $server,
         bool $json,
     ): TestResponse {
+        $this->defaultCookies = [];
+        $this->unencryptedCookies = [];
+        $this->defaultHeaders = [];
+        $this->serverVariables = [];
+
         $pending = $this->withCredentials()
             ->withUnencryptedCookies($cookies)
             ->withHeaders($headers)
@@ -207,6 +212,13 @@ abstract class AuthHttpTestCase extends TestCase
             return $pending->json($method, $uri, $data);
         }
 
-        return $pending->call($method, $uri, $data);
+        return match ($method) {
+            'GET' => $pending->get($uri),
+            'POST' => $pending->post($uri, $data),
+            'PUT' => $pending->put($uri, $data),
+            'PATCH' => $pending->patch($uri, $data),
+            'DELETE' => $pending->delete($uri, $data),
+            default => $pending->call($method, $uri, $data, $cookies, [], $server),
+        };
     }
 }
