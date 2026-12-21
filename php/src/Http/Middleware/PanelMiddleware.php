@@ -8,17 +8,19 @@ use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Session\TokenMismatchException;
 use Symfony\Component\HttpFoundation\Response;
+use Tinoleaf\Panel;
 use Tinoleaf\Schema\Error as SchemaError;
 use Tinoleaf\Schema\Json;
 use Tinoleaf\TinoleafManager;
 
 /**
  * Single global middleware prepended to the HTTP kernel for all registered Tinoleaf panels:
- * - Scopes strictly to `isUnder($request->getPathInfo(), $panel->getPath())`.
- * - Forces `Accept: application/json` on `{path}/_*` and non-GET/HEAD panel requests.
+ * - Scopes strictly to `isUnder($request->getPathInfo(), $panel->getPath())` and each registered panel's
+ *   exact `context_picker.endpoint` path.
+ * - Forces `Accept: application/json` on `{path}/_*`, non-GET/HEAD panel requests, and `context_picker` requests.
  * - Converts `419` / `TokenMismatchException` into `403` + `X-CSRF-Error: token-mismatch` + `Schema\Error`.
  * - Sanitizes framework error bodies (`4xx`/`5xx`, excluding `422`) to `Schema\Error` without leaking traces/SQL.
- * - Attaches security headers to every response under `{path}`, preserving file-endpoint `CSP: sandbox...`.
+ * - Attaches security headers to every covered response, preserving file-endpoint `CSP: sandbox...`.
  */
 final class PanelMiddleware
 {
@@ -32,7 +34,15 @@ final class PanelMiddleware
 
     public function handle(Request $request, Closure $next): Response
     {
-        $panel = $this->manager->findPanelForPath($request->getPathInfo());
+        $requestPath = $request->getPathInfo();
+        $panel = $this->manager->findPanelForPath($requestPath);
+        $isContextPicker = false;
+
+        if ($panel === null) {
+            $panel = $this->findPanelForContextPicker($requestPath);
+            $isContextPicker = $panel !== null;
+        }
+
         if ($panel === null) {
             /** @var Response $outsideResponse */
             $outsideResponse = $next($request);
@@ -40,9 +50,13 @@ final class PanelMiddleware
             return $outsideResponse;
         }
 
-        $normalized = '/'.ltrim($request->getPathInfo(), '/');
-        $rest = ltrim(substr($normalized, strlen($panel->getPath())), '/');
-        $isApiRequest = str_starts_with($rest, '_') || ! in_array($request->getMethod(), ['GET', 'HEAD'], true);
+        if ($isContextPicker) {
+            $isApiRequest = true;
+        } else {
+            $normalized = '/'.ltrim($requestPath, '/');
+            $rest = ltrim(substr($normalized, strlen($panel->getPath())), '/');
+            $isApiRequest = str_starts_with($rest, '_') || ! in_array($request->getMethod(), ['GET', 'HEAD'], true);
+        }
 
         if ($isApiRequest) {
             $request->headers->set('Accept', 'application/json');
@@ -79,6 +93,25 @@ final class PanelMiddleware
         $normalized = '/'.ltrim($requestPath, '/');
 
         return $normalized === $panelPath || str_starts_with($normalized, $panelPath.'/');
+    }
+
+    private function findPanelForContextPicker(string $requestPath): ?Panel
+    {
+        $normalized = '/'.ltrim($requestPath, '/');
+
+        foreach ($this->manager->panels() as $panel) {
+            $endpoint = $panel->getContextPicker()?->getEndpoint();
+            if ($endpoint === null || $endpoint === '') {
+                continue;
+            }
+
+            $endpointPath = substr($endpoint, 0, strcspn($endpoint, '?#'));
+            if ($endpointPath !== '' && $normalized === $endpointPath) {
+                return $panel;
+            }
+        }
+
+        return null;
     }
 
     private static function applyCsrfMismatch(Response $response): void
