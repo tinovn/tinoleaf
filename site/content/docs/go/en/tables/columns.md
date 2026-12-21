@@ -12,10 +12,10 @@ Every column constructor takes a typed field pointer into the prototype struct (
 
 | Constructor | Generic bound | Specific options |
 | --- | --- | --- |
-| `NewTextColumn(&p.Name)` | Any `*T` | `.Searchable()`, `.Description(&p.Other)`, `.Mono()`, `.Copyable()`, `.Relationship(func(*R) *V)` |
-| `NewMoneyColumn(&p.Price)` | `IntegerValue` | `.Currency("VND")`, `.Decimals(uint8)` |
-| `NewNumberColumn(&p.Stock)` | `NumberValue` | `.Decimals(uint8)`, `.Suffix("cái")` |
-| `NewBadgeColumn(&o.Status)` | Any `*T` | `.Option(value, label, schema.Color)` (`ColorSuccess`, `ColorWarning`, `ColorDanger`, `ColorInfo`, `ColorNeutral`) |
+| `NewTextColumn(&p.Name)` | Any `*T` | `.Searchable()`, `.Description(&p.Other)`, `.Mono()`, `.Copyable()`, `.Relationship(func(*R) *V)`, `.Editable()` |
+| `NewMoneyColumn(&p.Price)` | `IntegerValue` | `.Currency("VND")`, `.Decimals(uint8)`, `.Editable()` |
+| `NewNumberColumn(&p.Stock)` | `NumberValue` | `.Decimals(uint8)`, `.Suffix("cái")`, `.Editable()` |
+| `NewBadgeColumn(&o.Status)` | Any `*T` | `.Option(value, label, schema.Color)`, `.Editable()`, `.EditableOptions(..)` |
 | `NewToggleColumn(&p.IsVisible)` | `BoolValue` | Read-only boolean indicator |
 | `NewDateColumn(&o.PlacedAt)` | `TemporalValue` | Automatic `"date"` (`date.Date`) or `"datetime"` (`time.Time`) formatting |
 | `NewImageColumn(&p.ImagePath)` | `TextValue` (`string`, `*string`) | `.Circular()` (`rounded: "full"`), loads same-origin thumbnails from `Row.Media` |
@@ -40,6 +40,7 @@ Every column constructor takes a typed field pointer into the prototype struct (
 Call `.HideBelow(schema.BreakpointMd)` (hides below `768 px`) or `.HideBelow(schema.BreakpointLg)` (hides below `1024 px`) on secondary columns so narrow viewports stay clean without horizontal overflow.
 
 :::cards
+- tables/inline-editing | Inline cell editing | Enable `.Editable()` on `TextColumn`, `NumberColumn`, `MoneyColumn`, and `BadgeColumn`.
 - tables/customizing-tables | Customizing tables | Let users toggle column visibility, reorder columns, and switch row density.
 - tables/search-and-filters | Search and filters | Combine searchable text columns with `NewSelectFilter` and `NewTernaryFilter`.
 - reference/icons-and-colors | Icons, colors and layout tokens | Browse all `schema.Color` and `schema.Breakpoint` constants.

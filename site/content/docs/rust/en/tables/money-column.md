@@ -59,6 +59,17 @@ MoneyColumn::make(Product::price)
     .hide_below(Breakpoint::Md)
 ```
 
+### `editable` {#editable}
+
+Enables inline currency editing via a controlled `Popover`, inheriting `required`, `min`, `max`, and `disabled_when` / `visible_when` from the matching `MoneyInput` in `Resource::form()` and validating via `Resource::UpdateInput`.
+
+```rust check="MoneyColumn,make,label,sortable,editable"
+MoneyColumn::make(Product::price)
+    .label("Price")
+    .sortable()
+    .editable()
+```
+
 ## Testing {#testing}
 
 ```rust check="get,acting_as,assert_ok"
@@ -67,6 +78,7 @@ rows.assert_ok();
 ```
 
 :::cards
+- tables/inline-editing | Inline cell editing | Controlled `Popover` price edits with inline `422` validation.
 - forms/money-input | MoneyInput | IME-safe integer currency input for forms.
 - core-concepts/localization-and-money | Localization, VND and time zones | Minor-unit integer money rules across `schema/v1`.
 :::

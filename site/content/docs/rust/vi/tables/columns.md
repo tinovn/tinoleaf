@@ -12,10 +12,10 @@ Mọi builder cột đều nhận `laravel::model::Column<M, T>` và dùng chung
 
 | Builder | Ràng buộc cột | Tuỳ chọn riêng |
 | --- | --- | --- |
-| `TextColumn` | Mọi cột `T` | `.searchable()`, `.description(Model::col)`, `.mono()`, `.copyable()`, `.relationship(Related::title)` |
-| `MoneyColumn` | `IntegerValue` | `.currency("VND")`, `.decimals(u8)` |
-| `NumberColumn` | `NumberValue` | `.decimals(u8)`, `.suffix("cái")` |
-| `BadgeColumn` | Mọi cột `T` | `.option(value, label, Color)` (`Success`, `Warning`, `Danger`, `Info`, `Neutral`) |
+| `TextColumn` | Mọi cột `T` | `.searchable()`, `.description(Model::col)`, `.mono()`, `.copyable()`, `.relationship(Related::title)`, `.editable()` |
+| `MoneyColumn` | `IntegerValue` | `.currency("VND")`, `.decimals(u8)`, `.editable()` |
+| `NumberColumn` | `NumberValue` | `.decimals(u8)`, `.suffix("cái")`, `.editable()` |
+| `BadgeColumn` | Mọi cột `T` | `.option(value, label, Color)`, `.editable()`, `.editable_options(..)` |
 | `ToggleColumn` | `BoolValue` | Hiển thị trạng thái bật/tắt chỉ đọc |
 | `DateColumn` | `TemporalValue` | Tự chọn `"date"` (`civil::Date`) hoặc `"datetime"` (`Timestamp`) |
 | `ImageColumn` | `TextValue` (`String`, `Option<String>`) | `.circular()` (`rounded: "full"`), tải ảnh cùng nguồn từ `Row.media` |
@@ -40,6 +40,7 @@ Mọi builder cột đều nhận `laravel::model::Column<M, T>` và dùng chung
 Gọi `.hide_below(Breakpoint::Md)` (ẩn dưới `768 px`) hoặc `.hide_below(Breakpoint::Lg)` (ẩn dưới `1024 px`) trên các cột phụ để giao diện di động gọn gàng và không tràn ngang.
 
 :::cards
+- tables/inline-editing | Sửa trực tiếp trong ô | Bật `.editable()` trên `TextColumn`, `NumberColumn`, `MoneyColumn` và `BadgeColumn`.
 - tables/customizing-tables | Tuỳ chỉnh bảng | Cho phép mỗi nhân viên ẩn/hiện cột, kéo thả đổi thứ tự cột và chọn mật độ dòng.
 - tables/search-and-filters | Tìm kiếm và bộ lọc | Kết hợp cột `.searchable()` với `SelectFilter` và `TernaryFilter`.
 - reference/icons-and-colors | Biểu tượng, màu và khung | Xem toàn bộ giá trị của `Color` và `Breakpoint`.

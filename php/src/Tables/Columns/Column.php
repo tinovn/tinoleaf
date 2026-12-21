@@ -8,6 +8,7 @@ use Closure;
 use InvalidArgumentException;
 use Tinoleaf\Schema\Breakpoint;
 use Tinoleaf\Schema\Column as SchemaColumn;
+use Tinoleaf\Schema\EditableCellSpec;
 use Tinoleaf\Support\BelongsToSpec;
 use Tinoleaf\Support\Label;
 
@@ -23,6 +24,10 @@ abstract class Column
     protected bool $searchable = false;
 
     protected ?Breakpoint $hideBelow = null;
+
+    protected bool $editable = false;
+
+    protected ?EditableCellSpec $resolvedEditable = null;
 
     protected function __construct(string $column)
     {
@@ -53,6 +58,21 @@ abstract class Column
     public function hideBelow(Breakpoint $breakpoint): static
     {
         $this->hideBelow = $breakpoint;
+
+        return $this;
+    }
+
+    /**
+     * Enables inline cell editing via a controlled popover backed by
+     * `PATCH {path}/_records/{resource}/{key}/_cell`, inheriting validation rules, `disabledWhen`,
+     * and `visibleWhen` from the matching field in `Resource::form()`.
+     */
+    public function editable(bool $editable = true): static
+    {
+        $this->editable = $editable;
+        if (! $editable) {
+            $this->resolvedEditable = null;
+        }
 
         return $this;
     }
@@ -116,5 +136,32 @@ abstract class Column
     public function getLimit(): ?int
     {
         return null;
+    }
+
+    public function isEditable(): bool
+    {
+        return $this->editable;
+    }
+
+    public function getResolvedEditable(): ?EditableCellSpec
+    {
+        return $this->resolvedEditable;
+    }
+
+    public function withResolvedEditable(?EditableCellSpec $spec): static
+    {
+        $clone = clone $this;
+        $clone->resolvedEditable = $spec;
+
+        return $clone;
+    }
+
+    public function withoutEditable(): static
+    {
+        $clone = clone $this;
+        $clone->editable = false;
+        $clone->resolvedEditable = null;
+
+        return $clone;
     }
 }

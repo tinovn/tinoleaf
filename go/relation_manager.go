@@ -402,7 +402,14 @@ func resolveRelationTable[C any, U auth.Authenticatable](
 			return nil, fmt.Errorf("%s: child resource `%s` Table returned nil.", where, child.Slug)
 		}
 	}
-	return compileTable(rawTable, r)
+	compiled, err := compileTable(rawTable, r)
+	if err != nil {
+		return nil, err
+	}
+	if override == nil {
+		compiled.stripEditableColumns()
+	}
+	return compiled, nil
 }
 
 func defaultRelationTitle[C any, U auth.Authenticatable](child *Resource[C, U]) string {

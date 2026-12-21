@@ -48,6 +48,26 @@ tinoleaf.NewBadgeColumn(&o.Status).
 	HideBelow(schema.BreakpointMd)
 ```
 
+### `Editable` and `EditableOptions` {#editable}
+
+Enables inline status switching via a `Popover` select control, inheriting static choices from the matching `Select` or `Radio` field in `Resource.Form`. Use `.EditableOptions(..)` to restrict inline edits to a non-empty subset of those choices.
+
+```go check="NewBadgeColumn,Option,Editable,EditableOptions,Choice,ColorWarning,ColorInfo,ColorSuccess"
+tinoleaf.NewBadgeColumn(&o.Status).
+	Option("new", "Pending", schema.ColorWarning).
+	Option("ship", "Shipping", schema.ColorInfo).
+	Option("paid", "Paid", schema.ColorSuccess).
+	Editable()
+
+tinoleaf.NewBadgeColumn(&o.Status).
+	Option("new", "Pending", schema.ColorWarning).
+	Option("ship", "Shipping", schema.ColorInfo).
+	EditableOptions(
+		schema.Choice{Value: "new", Label: "Pending"},
+		schema.Choice{Value: "ship", Label: "Shipping"},
+	)
+```
+
 ## Testing {#testing}
 
 ```go check="ActingAs,Get,AssertOK"
@@ -57,6 +77,7 @@ client.ActingAs(adminUser).
 ```
 
 :::cards
+- tables/inline-editing | Inline cell editing | Switch status badges inline with per-row policy gating.
 - tables/select-filter | SelectFilter | Pair with `NewSelectFilter(&o.Status).Chips()` for one-click status filtering.
 - reference/icons-and-colors | Icons, colors and layout tokens | Reference all five `schema.Color` constants.
 :::

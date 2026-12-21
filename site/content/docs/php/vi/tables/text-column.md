@@ -123,6 +123,14 @@ Gắn liên kết cho từng ô bằng `->url(fn (Model $record): ?string)` (tr�
 - **Kiểm lúc khởi động:** gọi `->download()` mà không có `->url(..)` sẽ dừng khởi động tại `Panel::check()`.
 - **Xuất CSV:** luôn chỉ xuất giá trị văn bản của ô như cũ, không xuất URL.
 
+### `editable` {#editable}
+
+Bật sửa trực tiếp trong ô bằng `Popover` điều khiển (gửi `PATCH {path}/_records/{resource}/{key}/_cell`). Cột không được gắn `->belongsTo(..)` hay `->url(..)`, và phải có một `TextInput` cùng tên không khoá tĩnh trong `Resource::form()` để kế thừa `required`, `maxLength`, `disabledWhen` / `visibleWhen` và luật `Resource::rules($record)`.
+
+```php check="TextColumn,label,editable"
+TextColumn::make('name')->label('Sản phẩm')->editable();
+```
+
 ## Kiểm thử {#kiem-thu}
 
 ```php check="Json,Rows"
@@ -133,6 +141,7 @@ $rows = Json::decode(Rows::class, $response->getContent());
 ```
 
 :::cards
+- tables/inline-editing | Sửa trực tiếp trong ô | Cơ chế `Popover`, `row._can.editable_columns` và bảo mật `PATCH /_cell`.
 - forms/text-input | TextInput | Ô nhập chữ một dòng trên biểu mẫu PHP.
 - tables/sqlitefold | Lớp SqliteFold và Fold | Cơ chế hàm SQL `tinoleaf_fold` tìm tiếng Việt không dấu.
 :::

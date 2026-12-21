@@ -52,7 +52,7 @@ final class RowsController
 
         $perPage = ListQueryBuilder::pageSize($request->query('per_page'), $table->getExplicitPerPage());
         $paginator = $query->paginate($perPage);
-        $projected = RowProjector::project($panel, $user, $resourceClass, $paginator->items(), $table);
+        $projected = RowProjector::project($panel, $user, $resourceClass, $paginator->items(), $table, includeEditable: true);
         $rows = RowProjector::toRows($paginator, $projected);
 
         return new Response(

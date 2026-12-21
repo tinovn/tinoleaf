@@ -7,6 +7,7 @@ namespace Tinoleaf\Http;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Route;
 use Tinoleaf\Http\Controllers\AuthController;
+use Tinoleaf\Http\Controllers\CellEditController;
 use Tinoleaf\Http\Controllers\MeController;
 use Tinoleaf\Http\Controllers\OptionsController;
 use Tinoleaf\Http\Controllers\ProfileController;
@@ -167,6 +168,9 @@ final class PanelRoutes
 
         $api->get('/_records/{resource}/{key}', [RecordsController::class, 'show'])
             ->name($namePrefix.'records.show');
+
+        $api->patch('/_records/{resource}/{key}/_cell', [CellEditController::class, 'update'])
+            ->name($namePrefix.'records.cell');
 
         $api->patch('/_records/{resource}/{key}', [RecordsController::class, 'update'])
             ->name($namePrefix.'records.update');

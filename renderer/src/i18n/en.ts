@@ -426,4 +426,11 @@ export const en: Text = {
   filterPresetCustom: (label) => `${label}: custom`,
   filterDateFromChip: (label, from) => `${label}: from ${from}`,
   filterDateToChip: (label, to) => `${label}: until ${to}`,
+  // Inline cell editing (1.15)
+  inlineEditTriggerLabel: (label) => `Edit ${label}`,
+  inlineEditSave: "Save",
+  inlineEditCancel: "Cancel",
+  inlineEditSaved: (label) => `Updated ${label}`,
+  inlineEditForbidden: "Your account is not allowed to update this field.",
+  inlineEditFailed: "Could not update. Try again in a few minutes.",
 };

@@ -921,14 +921,21 @@ fn every_kind_equals_the_all_kinds_fixture() {
         )]);
     let expected = fixture("page.all-kinds");
     let got_table = to_value(&table.schema());
-    // page.all-kinds.json also carries v1.5 image column (tested in tests/uploads.rs);
-    // compare the built column subset here.
+    // page.all-kinds.json also carries v1.5 image column (tested in tests/uploads.rs) and v1.15
+    // form-enriched `editable` specs (tested in tests/inline_cell_edit.rs); compare the standalone
+    // built column subset here.
     let expected_built_columns: Vec<Value> = expected["table"]["columns"]
         .as_array()
         .unwrap()
         .iter()
         .filter(|c| c["type"].as_str() != Some("image"))
-        .cloned()
+        .map(|c| {
+            let mut col = c.clone();
+            if let Some(obj) = col.as_object_mut() {
+                obj.remove("editable");
+            }
+            col
+        })
         .collect();
     assert_eq!(got_table["columns"].as_array().unwrap(), &expected_built_columns);
     assert_eq!(got_table["filters"], expected["table"]["filters"]);

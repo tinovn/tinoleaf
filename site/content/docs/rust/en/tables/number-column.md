@@ -62,6 +62,18 @@ NumberColumn::make(Product::stock)
     .hide_below(Breakpoint::Lg)
 ```
 
+### `editable` {#editable}
+
+Enables inline numeric editing via a controlled `Popover`, inheriting `required`, `min`, `max`, `step`, and `disabled_when` / `visible_when` from the matching `NumberInput` in `Resource::form()` and validating via `Resource::UpdateInput`.
+
+```rust check="NumberColumn,make,label,suffix,sortable,editable"
+NumberColumn::make(Product::stock)
+    .label("Stock")
+    .suffix("pcs")
+    .sortable()
+    .editable()
+```
+
 ## Testing {#testing}
 
 ```rust check="get,acting_as,assert_ok"
@@ -72,6 +84,7 @@ app.get("/admin/_rows/products?sort=stock&dir=desc")
 ```
 
 :::cards
+- tables/inline-editing | Inline cell editing | Controlled `Popover` numeric edits and `PATCH /_cell` authorization.
 - forms/number-input | NumberInput | Numeric form input with bounds, steps, and suffixes.
 - tables/money-column | MoneyColumn | Minor-unit integer money column defaulting to VND.
 :::

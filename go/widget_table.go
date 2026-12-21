@@ -115,6 +115,9 @@ func (w *TableWidget[M, U]) check(resources []resourceRuntime[U]) error {
 	if err := checkColumnURLs(where, compiled.columns, w.runtime.m.model.Type); err != nil {
 		return err
 	}
+	if err := checkNoEditableColumns(where, compiled.columns); err != nil {
+		return err
+	}
 	for _, c := range compiled.columns {
 		if c.relation == nil {
 			continue

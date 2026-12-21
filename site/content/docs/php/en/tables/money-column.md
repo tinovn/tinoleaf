@@ -59,6 +59,17 @@ MoneyColumn::make('price')
     ->hideBelow(Breakpoint::Md);
 ```
 
+### `editable` {#editable}
+
+Enables inline currency editing via a controlled `Popover`, inheriting `required`, `min`, `max`, and `disabledWhen` / `visibleWhen` from the matching `MoneyInput` in `Resource::form()` and validating via `Resource::rules($record)`.
+
+```php check="MoneyColumn,label,sortable,editable"
+MoneyColumn::make('price')
+    ->label('Price')
+    ->sortable()
+    ->editable();
+```
+
 ## Testing {#testing}
 
 ```php check="Json,Rows"
@@ -69,6 +80,7 @@ $rows = Json::decode(Rows::class, $response->getContent());
 ```
 
 :::cards
+- tables/inline-editing | Inline cell editing | Controlled `Popover` price edits with inline `422` validation.
 - forms/money-input | MoneyInput | IME-safe integer currency input for PHP forms.
 - core-concepts/localization-and-money | Localization, VND and time zones | Minor-unit integer money rules across `schema/v1`.
 :::

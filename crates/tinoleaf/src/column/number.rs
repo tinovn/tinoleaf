@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use laravel::model::{Column, Model};
 
 use super::{ColumnBase, TableColumn, column_options};
-use crate::schema::ColumnKind;
+use crate::schema::{ColumnKind, EditableCellKind, EditableCellSpec};
 use crate::value::NumberValue;
 
 /// A column shown as a number: `NumberColumn::make(Product::stock).suffix("cái")`.
@@ -12,6 +12,7 @@ pub struct NumberColumn<M> {
     base: ColumnBase,
     decimals: Option<u8>,
     suffix: Option<String>,
+    editable: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -24,6 +25,7 @@ impl<M: Model> NumberColumn<M> {
             base: ColumnBase::new(column.name()),
             decimals: None,
             suffix: None,
+            editable: false,
             model: PhantomData,
         }
     }
@@ -41,15 +43,35 @@ impl<M: Model> NumberColumn<M> {
         self.suffix = Some(suffix.into());
         self
     }
+
+    /// Enables inline cell editing via a controlled popover backed by `PATCH {path}/_records/{resource}/{key}/_cell`,
+    /// inheriting `min`, `max`, `step`, `required`, and conditions from the matching `NumberInput` in `Resource::form`.
+    #[must_use]
+    pub fn editable(mut self) -> Self {
+        self.editable = true;
+        self
+    }
 }
 
 impl<M> From<NumberColumn<M>> for TableColumn<M> {
     fn from(column: NumberColumn<M>) -> Self {
         let name = column.base.column.to_owned();
+        let editable = column.editable.then_some(EditableCellSpec {
+            kind: EditableCellKind::Number,
+            required: false,
+            min: None,
+            max: None,
+            step: None,
+            max_length: None,
+            options: None,
+        });
         let kind = ColumnKind::Number {
             decimals: column.decimals,
             suffix: column.suffix,
+            editable,
         };
-        TableColumn::new(column.base.spec(name, kind, None))
+        let mut spec = column.base.spec(name, kind, None);
+        spec.editable = column.editable;
+        TableColumn::new(spec)
     }
 }

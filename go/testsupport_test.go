@@ -115,6 +115,7 @@ var migrations = []db.Migration{
 	{Name: "0013_create_rel_orders_tables", Run: createRelOrdersTables},
 	{Name: "0014_create_tinoleaf_table_preferences_table", Run: tinoleaf.CreateTablePreferencesTable},
 	{Name: "0015_create_adv_orders_table", Run: createAdvOrdersTable},
+	{Name: "0016_create_cell_edit_tables", Run: createCellEditTables},
 }
 
 func viewPanel(_ context.Context, u *User) error { return auth.Allow(u.IsAdmin) }

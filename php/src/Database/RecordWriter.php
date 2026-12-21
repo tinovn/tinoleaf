@@ -44,6 +44,8 @@ use Tinoleaf\Forms\RepeaterWriter;
 use Tinoleaf\Panel;
 use Tinoleaf\Relations\PivotSynchronizer;
 use Tinoleaf\Schema\Choice;
+use Tinoleaf\Schema\EditableCellKind;
+use Tinoleaf\Schema\EditableCellSpec;
 use Tinoleaf\Schema\Error as SchemaError;
 use Tinoleaf\Schema\FileItem;
 use Tinoleaf\Schema\Json;
@@ -54,6 +56,8 @@ use Tinoleaf\Schema\Saved;
 use Tinoleaf\Support\I18n;
 use Tinoleaf\Support\ValidationText;
 use Tinoleaf\Support\Values;
+use Tinoleaf\Tables\Columns\Column;
+use Tinoleaf\Tables\Table;
 
 /**
  * Projects `GET _records/{resource}/{key}` and executes the full security-ordered write pipeline for
@@ -292,6 +296,421 @@ final class RecordWriter
             $record,
             $resourceClass::form(Form::make()),
         );
+    }
+
+    /**
+     * Computes `RowCan::$editable_columns` for a single live, updatable list row.
+     *
+     * @param  list<object>  $columns
+     * @param  list<Field>  $fields
+     * @return list<string>
+     */
+    public static function editableColumnsForRow(array $columns, array $fields, Model $record): array
+    {
+        /** @var array<string, Field> $fieldsByName */
+        $fieldsByName = [];
+        foreach ($fields as $field) {
+            $fieldsByName[$field->getName()] = $field;
+        }
+
+        [$hidden, $locked] = self::evaluateStoredFieldConditions($record, $fields);
+        $out = [];
+
+        foreach ($columns as $column) {
+            if (
+                ! ($column instanceof Column)
+                || ! $column->isEditable()
+                || $column->getRelationship() !== null
+                || $column->getUrlResolver() !== null
+            ) {
+                continue;
+            }
+
+            $colName = $column->name();
+            $field = $fieldsByName[$colName] ?? null;
+            if (
+                $field === null
+                || $field->isDisabled()
+                || $field->getRelationship() !== null
+                || $field->getBelongsToMany() !== null
+                || isset($hidden[$colName])
+                || isset($locked[$colName])
+            ) {
+                continue;
+            }
+
+            $out[] = $colName;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Answers `PATCH {path}/_records/{resource}/{key}/_cell` (`200 Saved`) under strict security ordering:
+     * 1. `canViewAny` (`403`)
+     * 2. `RecordScope::find(..., SCOPE_LIVE)` (`404` when missing, out of scope, or in trash)
+     * 3. `canUpdate` (`403`) BEFORE reading or validating JSON (`403` beats `400` and `422`)
+     * 4. `400` malformed/non-object JSON -> `422` payload keys, declared `.editable()` column,
+     *    `visibleWhen`/`disabledWhen` on stored state, scalar bounds, and merged `Resource::updateRules($record)`
+     * 5. Single-column transaction update (preserving pivots, repeaters, and uploads) + live `isInScope`
+     *    check (`403` rollback if update moves record out of `Resource::query($user)`).
+     *
+     * @param  class-string<\Tinoleaf\Resource>  $resourceClass
+     */
+    public static function updateCell(
+        Request $request,
+        Panel $panel,
+        Authenticatable $user,
+        string $resourceClass,
+        string $rawKey,
+    ): Response {
+        if (! $resourceClass::canViewAny($user)) {
+            return self::errorResponse(403, 'This action is unauthorized.');
+        }
+
+        $record = RecordScope::find($resourceClass, $user, $rawKey, RecordScope::SCOPE_LIVE);
+        if ($record === null) {
+            return self::errorResponse(404, 'Not Found');
+        }
+
+        if (! $resourceClass::canUpdate($user, $record) || ! ResourceInspector::hasDeclaredForm($resourceClass)) {
+            return self::errorResponse(403, 'This action is unauthorized.');
+        }
+
+        $modelClass = $resourceClass::modelClass();
+        if ($modelClass === '' || ! class_exists($modelClass)) {
+            return self::errorResponse(404, 'Not Found');
+        }
+
+        if (trim($request->getContent()) === '') {
+            return self::errorResponse(400, 'Invalid JSON payload.');
+        }
+
+        $rawBody = self::decodeJsonObjectBody($request);
+        if ($rawBody === null) {
+            return self::errorResponse(400, 'Invalid JSON payload.');
+        }
+
+        $locale = $panel->getLocale();
+        $form = $resourceClass::form(Form::make());
+        $fields = $form->allFields();
+        $labels = ValidationText::fieldLabels($fields);
+
+        foreach (array_keys($rawBody) as $key) {
+            if ($key !== 'column' && $key !== 'value') {
+                return ValidationText::response(
+                    $locale,
+                    ['column' => [I18n::get('cell_request_invalid', $locale)]],
+                    $labels,
+                );
+            }
+        }
+
+        if (! array_key_exists('column', $rawBody) || ! is_string($rawBody['column'])) {
+            return ValidationText::response(
+                $locale,
+                ['column' => [I18n::get('cell_column_not_editable', $locale)]],
+                $labels,
+            );
+        }
+        $requestedCol = $rawBody['column'];
+
+        $table = $resourceClass::table(Table::make())->withResolvedEditableColumns($form);
+        $matchedColumn = null;
+        foreach ($table->getColumns() as $col) {
+            if (
+                $col instanceof Column
+                && $col->isEditable()
+                && $col->getRelationship() === null
+                && $col->getUrlResolver() === null
+                && $col->name() === $requestedCol
+            ) {
+                $matchedColumn = $col;
+                break;
+            }
+        }
+
+        if ($matchedColumn === null) {
+            return ValidationText::response(
+                $locale,
+                ['column' => [I18n::get('cell_column_not_editable', $locale)]],
+                $labels,
+            );
+        }
+
+        // Always take the field/column name from the server's column declaration, never the client string.
+        $colName = $matchedColumn->column();
+        $editableSpec = $matchedColumn->getResolvedEditable();
+        if ($editableSpec === null) {
+            return ValidationText::response(
+                $locale,
+                ['column' => [I18n::get('cell_column_not_editable', $locale)]],
+                $labels,
+            );
+        }
+
+        $targetField = null;
+        foreach ($fields as $f) {
+            if ($f->getName() === $colName) {
+                $targetField = $f;
+                break;
+            }
+        }
+        if ($targetField === null) {
+            return ValidationText::response(
+                $locale,
+                ['column' => [I18n::get('cell_column_not_editable', $locale)]],
+                $labels,
+            );
+        }
+
+        if (
+            $targetField->isDisabled()
+            || $targetField->getRelationship() !== null
+            || $targetField->getBelongsToMany() !== null
+        ) {
+            return ValidationText::response(
+                $locale,
+                [$colName => [I18n::get('cell_field_locked', $locale)]],
+                $labels,
+            );
+        }
+
+        if (
+            ! array_key_exists('value', $rawBody)
+            || is_array($rawBody['value'])
+            || $rawBody['value'] instanceof stdClass
+        ) {
+            return ValidationText::response(
+                $locale,
+                [$colName => [I18n::get('cell_request_invalid', $locale)]],
+                $labels,
+            );
+        }
+
+        [$hidden, $locked, $heldState] = self::evaluateStoredFieldConditions($record, $fields);
+        if (isset($hidden[$colName]) || isset($locked[$colName])) {
+            return ValidationText::response(
+                $locale,
+                [$colName => [I18n::get('cell_field_locked', $locale)]],
+                $labels,
+            );
+        }
+
+        [$normalized, $scalarError] = self::validateCellScalar(
+            $locale,
+            $colName,
+            $targetField->getLabel(),
+            $editableSpec,
+            $rawBody['value'],
+        );
+        if ($scalarError !== null) {
+            return ValidationText::response(
+                $locale,
+                [$colName => [$scalarError]],
+                $labels,
+            );
+        }
+
+        /** @var Model $prototype */
+        $prototype = new $modelClass;
+        $skipped = [];
+        foreach ($fields as $f) {
+            $fName = $f->getName();
+            if ($f->isDisabled() || isset($hidden[$fName]) || isset($locked[$fName])) {
+                $skipped[$fName] = true;
+            }
+        }
+
+        $allRules = self::mergeFieldRules(
+            $resourceClass::updateRules($record),
+            $fields,
+            $skipped,
+            true,
+            $prototype,
+        );
+        $targetRules = [];
+        if (array_key_exists($colName, $allRules)) {
+            $targetRules[$colName] = $allRules[$colName];
+        }
+
+        $validatorData = $heldState;
+        $validatorData[$colName] = $normalized;
+        $validatorErrors = self::runValidator($validatorData, $targetRules);
+        if ($validatorErrors !== []) {
+            return ValidationText::response($locale, $validatorErrors, $labels);
+        }
+
+        $writeData = [$colName => $normalized];
+        $conn = $prototype->getConnectionName();
+
+        try {
+            /** @var Model $savedRecord */
+            $savedRecord = DB::connection($conn)->transaction(
+                static function () use ($resourceClass, $user, $record, $writeData): Model {
+                    $mutated = $resourceClass::mutateFormDataBeforeSave($record, $writeData, $user);
+                    $saved = $resourceClass::updateRecord($record, $mutated, $user);
+
+                    if (! RecordScope::isInScope($resourceClass, $user, $saved, RecordScope::SCOPE_LIVE)) {
+                        throw new OutOfScopeException;
+                    }
+
+                    return $saved;
+                },
+            );
+        } catch (OutOfScopeException) {
+            return self::errorResponse(403, 'This action is unauthorized.');
+        }
+
+        return new Response(
+            Json::encode(new Saved(key: Values::key($savedRecord->getKey()))),
+            200,
+            ['Content-Type' => 'application/json'],
+        );
+    }
+
+    /**
+     * @param  list<Field>  $fields
+     * @return array{0: array<string, bool>, 1: array<string, bool>, 2: array<string, mixed>}
+     */
+    private static function evaluateStoredFieldConditions(Model $record, array $fields): array
+    {
+        $heldState = self::buildHeldState($record, $fields);
+        $hasConditions = false;
+        foreach ($fields as $field) {
+            if ($field->getVisibleWhen() !== null || $field->getDisabledWhen() !== null) {
+                $hasConditions = true;
+                break;
+            }
+        }
+        if (! $hasConditions) {
+            return [[], [], $heldState];
+        }
+
+        $state = ConditionEvaluator::buildConditionState($fields, [], $heldState, true, []);
+        $hidden = ConditionEvaluator::evaluateVisibility($fields, $state);
+        $locked = [];
+        foreach ($fields as $field) {
+            $name = $field->getName();
+            $disabledWhen = $field->getDisabledWhen();
+            if (! isset($hidden[$name]) && $disabledWhen !== null && $disabledWhen->evaluate($state)) {
+                $locked[$name] = true;
+            }
+        }
+
+        return [$hidden, $locked, $heldState];
+    }
+
+    /**
+     * @return array{0: string|int|float|null, 1: ?string}
+     */
+    private static function validateCellScalar(
+        Locale $locale,
+        string $colName,
+        string $label,
+        EditableCellSpec $spec,
+        mixed $rawValue,
+    ): array {
+        $requiredMsg = static fn (): string => ValidationText::message(
+            $locale,
+            $label,
+            "The {$colName} field is required.",
+        );
+
+        switch ($spec->kind) {
+            case EditableCellKind::Text:
+                if ($rawValue === null) {
+                    return $spec->required ? [null, $requiredMsg()] : [null, null];
+                }
+                if (! is_string($rawValue)) {
+                    return [null, I18n::get('repeater_expected_string', $locale)];
+                }
+                $trimmed = trim($rawValue);
+                if ($trimmed === '') {
+                    return $spec->required ? [null, $requiredMsg()] : [null, null];
+                }
+                if ($spec->max_length !== null && mb_strlen($trimmed, 'UTF-8') > $spec->max_length) {
+                    return [null, I18n::repeaterMaxLength($locale, $spec->max_length)];
+                }
+
+                return [$trimmed, null];
+
+            case EditableCellKind::Select:
+                if ($rawValue === null) {
+                    return $spec->required ? [null, $requiredMsg()] : [null, null];
+                }
+                if (! is_string($rawValue)) {
+                    return [null, I18n::get('choice_not_allowed', $locale)];
+                }
+                if ($rawValue === '') {
+                    return $spec->required ? [null, $requiredMsg()] : [null, null];
+                }
+                $allowed = false;
+                foreach ($spec->options as $choice) {
+                    if ($choice->value === $rawValue) {
+                        $allowed = true;
+                        break;
+                    }
+                }
+                if (! $allowed) {
+                    return [null, I18n::get('choice_not_allowed', $locale)];
+                }
+
+                return [$rawValue, null];
+
+            case EditableCellKind::Money:
+                if ($rawValue === null) {
+                    return $spec->required ? [null, $requiredMsg()] : [null, null];
+                }
+                if (is_string($rawValue)) {
+                    if (trim($rawValue) === '') {
+                        return $spec->required ? [null, $requiredMsg()] : [null, null];
+                    }
+
+                    return [null, I18n::get('repeater_expected_integer', $locale)];
+                }
+                if (! is_int($rawValue) || $rawValue < -Values::MAX_SAFE_INTEGER || $rawValue > Values::MAX_SAFE_INTEGER) {
+                    return [null, I18n::get('repeater_expected_integer', $locale)];
+                }
+                if ($spec->min !== null && $rawValue < $spec->min) {
+                    return [null, I18n::repeaterNumberMin($locale, (int) $spec->min)];
+                }
+                if ($spec->max !== null && $rawValue > $spec->max) {
+                    return [null, I18n::repeaterNumberMax($locale, (int) $spec->max)];
+                }
+
+                return [$rawValue, null];
+
+            case EditableCellKind::Number:
+                if ($rawValue === null) {
+                    return $spec->required ? [null, $requiredMsg()] : [null, null];
+                }
+                if (is_string($rawValue)) {
+                    if (trim($rawValue) === '') {
+                        return $spec->required ? [null, $requiredMsg()] : [null, null];
+                    }
+
+                    return [null, I18n::get('repeater_expected_number', $locale)];
+                }
+                if (! is_int($rawValue) && ! is_float($rawValue)) {
+                    return [null, I18n::get('repeater_expected_number', $locale)];
+                }
+                if (is_float($rawValue) && ! is_finite($rawValue)) {
+                    return [null, I18n::get('repeater_expected_number', $locale)];
+                }
+                if ($spec->min !== null && $rawValue < $spec->min) {
+                    $minDisplay = (is_float($spec->min) && floor($spec->min) === $spec->min) ? (int) $spec->min : $spec->min;
+
+                    return [null, I18n::repeaterNumberMin($locale, $minDisplay)];
+                }
+                if ($spec->max !== null && $rawValue > $spec->max) {
+                    $maxDisplay = (is_float($spec->max) && floor($spec->max) === $spec->max) ? (int) $spec->max : $spec->max;
+
+                    return [null, I18n::repeaterNumberMax($locale, $maxDisplay)];
+                }
+
+                return [$rawValue, null];
+        }
     }
 
     /**

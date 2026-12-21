@@ -87,18 +87,66 @@ const (
 	TextLinkDownload TextLink = "download"
 )
 
+// EditableCellKind identifies the inline editor control rendered inside a table cell popover.
+type EditableCellKind string
+
+const (
+	// EditableCellText edits a TextColumn cell using a single-line text input.
+	EditableCellText EditableCellKind = "text"
+	// EditableCellNumber edits a NumberColumn cell using a numeric input.
+	EditableCellNumber EditableCellKind = "number"
+	// EditableCellMoney edits a MoneyColumn cell using a minor-unit currency input.
+	EditableCellMoney EditableCellKind = "money"
+	// EditableCellSelect edits a BadgeColumn cell using a select input.
+	EditableCellSelect EditableCellKind = "select"
+)
+
+// EditableCellSpec describes the inline cell editor derived from a column and its matching form field.
+type EditableCellSpec struct {
+	Kind      EditableCellKind `json:"kind"`
+	Required  bool             `json:"required,omitzero"`
+	Min       *float64         `json:"min,omitempty"`
+	Max       *float64         `json:"max,omitempty"`
+	Step      *float64         `json:"step,omitempty"`
+	MaxLength int              `json:"max_length,omitzero"`
+	Options   []Choice         `json:"options,omitempty"`
+}
+
+// UnmarshalJSONFrom decodes EditableCellSpec while rejecting unknown members and required=false.
+func (s *EditableCellSpec) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	raw, err := dec.ReadValue()
+	if err != nil {
+		return err
+	}
+	type alias EditableCellSpec
+	var a alias
+	if err := json.Unmarshal(raw, &a, dec.Options(), json.RejectUnknownMembers(true)); err != nil {
+		return err
+	}
+	present, _, err := scanObjectNulls(raw)
+	if err != nil {
+		return err
+	}
+	if present["required"] && !a.Required {
+		return fmt.Errorf("schema: EditableCellSpec.required must be true when present")
+	}
+	*s = EditableCellSpec(a)
+	return nil
+}
+
 // TextColumn displays a text value, with optional secondary description, mono font, copy button, and link.
 type TextColumn struct {
-	Name        string     `json:"name"`
-	Label       string     `json:"label"`
-	Sortable    bool       `json:"sortable,omitzero"`
-	Searchable  bool       `json:"searchable,omitzero"`
-	HideBelow   Breakpoint `json:"hide_below,omitempty"`
-	Description string     `json:"description,omitempty"`
-	Mono        bool       `json:"mono,omitzero"`
-	Copyable    bool       `json:"copyable,omitzero"`
-	Limit       int        `json:"limit,omitzero"`
-	Link        TextLink   `json:"link,omitempty"`
+	Name        string            `json:"name"`
+	Label       string            `json:"label"`
+	Sortable    bool              `json:"sortable,omitzero"`
+	Searchable  bool              `json:"searchable,omitzero"`
+	HideBelow   Breakpoint        `json:"hide_below,omitempty"`
+	Description string            `json:"description,omitempty"`
+	Mono        bool              `json:"mono,omitzero"`
+	Copyable    bool              `json:"copyable,omitzero"`
+	Limit       int               `json:"limit,omitzero"`
+	Link        TextLink          `json:"link,omitempty"`
+	Editable    *EditableCellSpec `json:"editable,omitempty"`
 }
 
 func (TextColumn) isColumn() {}
@@ -117,13 +165,14 @@ func (c *TextColumn) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // NumberColumn displays a formatted numeric value with optional decimals and suffix.
 type NumberColumn struct {
-	Name       string     `json:"name"`
-	Label      string     `json:"label"`
-	Sortable   bool       `json:"sortable,omitzero"`
-	Searchable bool       `json:"searchable,omitzero"`
-	HideBelow  Breakpoint `json:"hide_below,omitempty"`
-	Decimals   *int       `json:"decimals,omitempty"`
-	Suffix     string     `json:"suffix,omitempty"`
+	Name       string            `json:"name"`
+	Label      string            `json:"label"`
+	Sortable   bool              `json:"sortable,omitzero"`
+	Searchable bool              `json:"searchable,omitzero"`
+	HideBelow  Breakpoint        `json:"hide_below,omitempty"`
+	Decimals   *int              `json:"decimals,omitempty"`
+	Suffix     string            `json:"suffix,omitempty"`
+	Editable   *EditableCellSpec `json:"editable,omitempty"`
 }
 
 func (NumberColumn) isColumn() {}
@@ -142,13 +191,14 @@ func (c *NumberColumn) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // MoneyColumn displays an integer minor-unit money value formatted with its ISO 4217 currency.
 type MoneyColumn struct {
-	Name       string     `json:"name"`
-	Label      string     `json:"label"`
-	Sortable   bool       `json:"sortable,omitzero"`
-	Searchable bool       `json:"searchable,omitzero"`
-	HideBelow  Breakpoint `json:"hide_below,omitempty"`
-	Currency   string     `json:"currency"`
-	Decimals   *int       `json:"decimals,omitempty"`
+	Name       string            `json:"name"`
+	Label      string            `json:"label"`
+	Sortable   bool              `json:"sortable,omitzero"`
+	Searchable bool              `json:"searchable,omitzero"`
+	HideBelow  Breakpoint        `json:"hide_below,omitempty"`
+	Currency   string            `json:"currency"`
+	Decimals   *int              `json:"decimals,omitempty"`
+	Editable   *EditableCellSpec `json:"editable,omitempty"`
 }
 
 func (MoneyColumn) isColumn() {}
@@ -174,12 +224,13 @@ type BadgeOption struct {
 
 // BadgeColumn renders enum values as colored badges.
 type BadgeColumn struct {
-	Name       string        `json:"name"`
-	Label      string        `json:"label"`
-	Sortable   bool          `json:"sortable,omitzero"`
-	Searchable bool          `json:"searchable,omitzero"`
-	HideBelow  Breakpoint    `json:"hide_below,omitempty"`
-	Options    []BadgeOption `json:"options"`
+	Name       string            `json:"name"`
+	Label      string            `json:"label"`
+	Sortable   bool              `json:"sortable,omitzero"`
+	Searchable bool              `json:"searchable,omitzero"`
+	HideBelow  Breakpoint        `json:"hide_below,omitempty"`
+	Options    []BadgeOption     `json:"options"`
+	Editable   *EditableCellSpec `json:"editable,omitempty"`
 }
 
 func (BadgeColumn) isColumn() {}

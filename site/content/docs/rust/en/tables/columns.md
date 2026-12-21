@@ -12,10 +12,10 @@ Every column builder takes a typed `laravel::model::Column<M, T>` and shares `.l
 
 | Builder | Column bound | Specific options |
 | --- | --- | --- |
-| `TextColumn` | Any column `T` | `.searchable()`, `.description(Model::col)`, `.mono()`, `.copyable()`, `.relationship(Related::title)` |
-| `MoneyColumn` | `IntegerValue` | `.currency("VND")`, `.decimals(u8)` |
-| `NumberColumn` | `NumberValue` | `.decimals(u8)`, `.suffix("cái")` |
-| `BadgeColumn` | Any column `T` | `.option(value, label, Color)` (`Success`, `Warning`, `Danger`, `Info`, `Neutral`) |
+| `TextColumn` | Any column `T` | `.searchable()`, `.description(Model::col)`, `.mono()`, `.copyable()`, `.relationship(Related::title)`, `.editable()` |
+| `MoneyColumn` | `IntegerValue` | `.currency("VND")`, `.decimals(u8)`, `.editable()` |
+| `NumberColumn` | `NumberValue` | `.decimals(u8)`, `.suffix("cái")`, `.editable()` |
+| `BadgeColumn` | Any column `T` | `.option(value, label, Color)`, `.editable()`, `.editable_options(..)` |
 | `ToggleColumn` | `BoolValue` | Read-only boolean indicator |
 | `DateColumn` | `TemporalValue` | Automatic `"date"` (`civil::Date`) or `"datetime"` (`Timestamp`) formatting |
 | `ImageColumn` | `TextValue` (`String`, `Option<String>`) | `.circular()` (`rounded: "full"`), loads same-origin thumbnails from `Row.media` |
@@ -40,6 +40,7 @@ Every column builder takes a typed `laravel::model::Column<M, T>` and shares `.l
 Call `.hide_below(Breakpoint::Md)` (hides below `768 px`) or `.hide_below(Breakpoint::Lg)` (hides below `1024 px`) on secondary columns so mobile viewports stay clean without horizontal overflow.
 
 :::cards
+- tables/inline-editing | Inline cell editing | Enable `.editable()` on `TextColumn`, `NumberColumn`, `MoneyColumn`, and `BadgeColumn`.
 - tables/customizing-tables | Customizing tables | Let users toggle column visibility, reorder columns, and switch row density.
 - tables/search-and-filters | Search and filters | Combine searchable text columns with `SelectFilter` and `TernaryFilter`.
 - reference/icons-and-colors | Icons, colors and layout tokens | See all `Color` and `Breakpoint` enum values.

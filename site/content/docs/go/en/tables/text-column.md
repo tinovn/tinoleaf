@@ -123,6 +123,14 @@ Links each cell to a per-record relative path via `.URL(func(*M) string)` (retur
 - **Boot checks:** calling `.Download()` without `.URL(..)` or passing a callback with the wrong model type `*M` stops startup.
 - **CSV export:** continues to export plain cell text only, never URLs.
 
+### `Editable` {#editable}
+
+Enables inline cell editing via a controlled `Popover` backed by `PATCH {path}/_records/{resource}/{key}/_cell`. The column must not use `BelongsTo` or `.URL(..)`, and `Resource.Form` must contain a non-statically-disabled `TextInput` with the same name so `Required`, `MaxLength`, `DisabledWhen` / `VisibleWhen`, and `Update` rules apply automatically.
+
+```go check="NewTextColumn,Label,Editable"
+tinoleaf.NewTextColumn(&p.Name).Label("Product").Editable()
+```
+
 ## Testing {#testing}
 
 ```go check="ActingAs,Get,AssertOK"
@@ -132,6 +140,7 @@ client.ActingAs(adminUser).
 ```
 
 :::cards
+- tables/inline-editing | Inline cell editing | Controlled `Popover` workflow, `row._can.editable_columns`, and `PATCH /_cell` security.
 - forms/text-input | TextInput | Single-line text input for Go forms.
 - tables/sqlitefold | SQLite accent folding | How `go/sqlitefold` powers accent-insensitive search.
 :::

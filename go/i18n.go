@@ -69,6 +69,9 @@ const (
 	textTablePrefUnknownColumn
 	textTablePrefLockedColumn
 	textTablePrefInvalidDensity
+	textCellRequestInvalid
+	textCellColumnNotEditable
+	textCellFieldLocked
 )
 
 var texts = map[text][2]string{ // {vi, en}
@@ -238,6 +241,18 @@ var texts = map[text][2]string{ // {vi, en}
 	textTablePrefInvalidDensity: {
 		"Mật độ dòng phải là default hoặc compact.",
 		"Row density must be default or compact.",
+	},
+	textCellRequestInvalid: {
+		"Dữ liệu cập nhật ô không hợp lệ.",
+		"The cell update payload is not valid.",
+	},
+	textCellColumnNotEditable: {
+		"Cột này không cho phép sửa trực tiếp.",
+		"This column cannot be edited inline.",
+	},
+	textCellFieldLocked: {
+		"Trường này đang bị khoá trên bản ghi hiện tại.",
+		"This field is locked on the current record.",
 	},
 }
 

@@ -12,10 +12,10 @@ Mọi lớp cột trong `Tinoleaf\Tables\Columns` đều khởi tạo bằng `::
 
 | Lớp cột | Kiểu dữ liệu cột | Tuỳ chọn riêng |
 | --- | --- | --- |
-| `TextColumn::make('name')` | Mọi kiểu chuỗi / khoá ngoại | `->searchable()`, `->description('email')`, `->mono()`, `->copyable()`, `->limit(40)`, `->relationship(Model::class, 'name')`, `->url(..)`, `->download()` |
-| `MoneyColumn::make('price')` | Số nguyên đơn vị nhỏ nhất | `->currency('VND')`, `->decimals(2)` |
-| `NumberColumn::make('stock')` | Số nguyên / số thực | `->decimals(2)`, `->suffix('cái')` |
-| `BadgeColumn::make('status')` | Chuỗi / enum trạng thái | `->option($value, $label, Color::...)`, `->options([...])` |
+| `TextColumn::make('name')` | Mọi kiểu chuỗi / khoá ngoại | `->searchable()`, `->description('email')`, `->mono()`, `->copyable()`, `->limit(40)`, `->relationship(Model::class, 'name')`, `->url(..)`, `->download()`, `->editable()` |
+| `MoneyColumn::make('price')` | Số nguyên đơn vị nhỏ nhất | `->currency('VND')`, `->decimals(2)`, `->editable()` |
+| `NumberColumn::make('stock')` | Số nguyên / số thực | `->decimals(2)`, `->suffix('cái')`, `->editable()` |
+| `BadgeColumn::make('status')` | Chuỗi / enum trạng thái | `->option($value, $label, Color::...)`, `->options([...])`, `->editable()`, `->editableOptions([...])` |
 | `ToggleColumn::make('is_visible')` | Boolean | Hiển thị trạng thái bật/tắt chỉ đọc |
 | `DateColumn::make('placed_at')` | Ngày / ngày giờ | `->date()` hoặc `->datetime()` (tự suy `'date'` từ `$casts` kiểu `date`) |
 | `ImageColumn::make('image_path')` | Chuỗi khoá tệp | `->circular()` (`rounded: "full"`), tải ảnh cùng nguồn từ `Row.media` |
@@ -40,6 +40,7 @@ Mọi lớp cột trong `Tinoleaf\Tables\Columns` đều khởi tạo bằng `::
 Gọi `->hideBelow(Breakpoint::Md)` (ẩn dưới `768 px`) hoặc `->hideBelow(Breakpoint::Lg)` (ẩn dưới `1024 px`) trên các cột phụ để màn hình di động gọn gàng, không tràn ngang.
 
 :::cards
+- tables/inline-editing | Sửa trực tiếp trong ô | Bật `->editable()` trên `TextColumn`, `NumberColumn`, `MoneyColumn` và `BadgeColumn`.
 - tables/customizing-tables | Tuỳ chỉnh bảng | Cho phép mỗi nhân viên ẩn/hiện cột, kéo thả đổi thứ tự cột và chọn mật độ dòng.
 - tables/search-and-filters | Tìm kiếm và bộ lọc | Kết hợp cột `->searchable()` với `SelectFilter` và `TernaryFilter`.
 - reference/icons-and-colors | Biểu tượng, màu và khung | Tra cứu các giá trị `Color` và `Breakpoint`.

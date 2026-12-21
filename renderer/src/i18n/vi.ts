@@ -437,6 +437,13 @@ export const vi = {
   filterPresetCustom: (label: string) => `${label}: tuỳ chọn`,
   filterDateFromChip: (label: string, from: string) => `${label}: từ ${from}`,
   filterDateToChip: (label: string, to: string) => `${label}: đến ${to}`,
+  // Sửa trực tiếp trong ô (1.15)
+  inlineEditTriggerLabel: (label: string) => `Sửa ${label}`,
+  inlineEditSave: "Lưu",
+  inlineEditCancel: "Huỷ",
+  inlineEditSaved: (label: string) => `Đã cập nhật ${label}`,
+  inlineEditForbidden: "Tài khoản của bạn không được cập nhật trường này.",
+  inlineEditFailed: "Chưa cập nhật được. Thử lại sau ít phút.",
 };
 
 export type Text = typeof vi;

@@ -706,6 +706,38 @@ describe("schema/v1 fixtures", () => {
     ).toBe(false);
   });
 
+  it("validates v1.15 EditableCellSpec, CellUpdateRequest, and RowCan.editable_columns", () => {
+    const validateSpec = ajv.getSchema("tinoleaf#/$defs/EditableCellSpec")!;
+    const validateReq = ajv.getSchema("tinoleaf#/$defs/CellUpdateRequest")!;
+    const validateRowCan = ajv.getSchema("tinoleaf#/$defs/RowCan")!;
+
+    expect(validateSpec({ kind: "money", required: true, min: 0 })).toBe(true);
+    expect(
+      validateSpec({
+        kind: "select",
+        required: true,
+        options: [{ value: "new", label: "Mới" }],
+      }),
+    ).toBe(true);
+    expect(validateSpec({ kind: "toggle" })).toBe(false);
+    expect(validateSpec({ kind: "text", required: false })).toBe(false);
+    expect(validateSpec({ kind: "number", step: 0 })).toBe(false);
+    expect(validateSpec({ kind: "text", max_length: 0 })).toBe(false);
+    expect(validateSpec({ kind: "select", options: [] })).toBe(false);
+    expect(validateSpec({ kind: "text", extra: true })).toBe(false);
+
+    expect(validateReq({ column: "price", value: 390000 })).toBe(true);
+    expect(validateReq({ column: "note", value: null })).toBe(true);
+    expect(validateReq({ column: "price" })).toBe(false);
+    expect(validateReq({ column: "1bad", value: 1 })).toBe(false);
+    expect(validateReq({ column: "price", value: [1] })).toBe(false);
+    expect(validateReq({ column: "price", value: 1, extra: true })).toBe(false);
+
+    expect(validateRowCan({ update: true, delete: false, editable_columns: ["price", "stock"] })).toBe(true);
+    expect(validateRowCan({ update: true, delete: false, editable_columns: [] })).toBe(false);
+    expect(validateRowCan({ update: true, delete: false, editable_columns: ["1bad"] })).toBe(false);
+  });
+
   it("validates v1.15 DateRangeFilter, Table.advanced_filters, and FilterQuery", () => {
     const validateFilter = ajv.getSchema("tinoleaf#/$defs/DateRangeFilter")!;
     const validateQuery = ajv.getSchema("tinoleaf#/$defs/FilterQuery")!;
@@ -763,6 +795,7 @@ describe("schema/v1 fixtures", () => {
 describe("Page fixtures render", () => {
   const pages = fixtures.filter(([name]) => name.startsWith("page."));
   const rows = fixtures.find(([n]) => n === "rows.shop-products.json")![1];
+  const inlineEditRows = fixtures.find(([n]) => n === "rows.shop-products-inline-edit.json")![1];
   const emptyRows = fixtures.find(([n]) => n === "rows.empty.json")![1];
   const orderRows = fixtures.find(([n]) => n === "rows.shop-orders.json")![1];
   const orderLinkRows = fixtures.find(([n]) => n === "rows.shop-orders-links.json")![1];
@@ -796,7 +829,9 @@ describe("Page fixtures render", () => {
                 ? orderLinkRows
                 : name === "page.shop-orders-filter-defaults.json"
                   ? orderRows
-                  : rows;
+                  : name === "page.shop-products-inline-edit.json"
+                    ? inlineEditRows
+                    : rows;
         } else if (url.includes("/_infolist/")) {
           body =
             name === "page.shop-product-view-download.json" ||

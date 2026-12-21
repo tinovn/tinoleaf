@@ -3,17 +3,19 @@ package schema
 import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
+	"fmt"
 )
 
 // RowCan describes the per-record actions allowed for the current user.
 type RowCan struct {
-	View        bool            `json:"view,omitzero"`
-	Update      bool            `json:"update"`
-	Delete      bool            `json:"delete"`
-	Restore     bool            `json:"restore,omitzero"`
-	ForceDelete bool            `json:"force_delete,omitzero"`
-	Trashed     bool            `json:"trashed,omitzero"`
-	Actions     map[string]bool `json:"actions,omitempty"`
+	View            bool            `json:"view,omitzero"`
+	Update          bool            `json:"update"`
+	Delete          bool            `json:"delete"`
+	Restore         bool            `json:"restore,omitzero"`
+	ForceDelete     bool            `json:"force_delete,omitzero"`
+	Trashed         bool            `json:"trashed,omitzero"`
+	Actions         map[string]bool `json:"actions,omitempty"`
+	EditableColumns []string        `json:"editable_columns,omitempty"`
 }
 
 // Row is one record in a table list: _key, _can, optional media URLs, optional _urls links, optional _action_urls for row link actions, and the declared column values.
@@ -322,6 +324,40 @@ type OptionsRequest struct {
 
 // RecordInput is the JSON request body of POST and PATCH on _records.
 type RecordInput map[string]FieldValue
+
+// CellUpdateRequest is the JSON request body of PATCH {path}/_records/{resource}/{key}/_cell.
+type CellUpdateRequest struct {
+	Column string `json:"column"`
+	Value  Scalar `json:"value"`
+}
+
+// UnmarshalJSONFrom decodes CellUpdateRequest while requiring both "column" and "value" and rejecting unknown members.
+func (r *CellUpdateRequest) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	raw, err := dec.ReadValue()
+	if err != nil {
+		return err
+	}
+	type alias CellUpdateRequest
+	var a alias
+	if err := json.Unmarshal(raw, &a, dec.Options(), json.RejectUnknownMembers(true)); err != nil {
+		return err
+	}
+	present, nulls, err := scanObjectNulls(raw)
+	if err != nil {
+		return err
+	}
+	if !present["column"] || nulls["column"] {
+		return fmt.Errorf("schema: CellUpdateRequest is missing string \"column\"")
+	}
+	if !present["value"] {
+		return fmt.Errorf("schema: CellUpdateRequest is missing \"value\"")
+	}
+	if nulls["value"] {
+		a.Value = Null()
+	}
+	*r = CellUpdateRequest(a)
+	return nil
+}
 
 // ContextOption is one selectable working-context item returned by an application's context_picker endpoint.
 type ContextOption struct {

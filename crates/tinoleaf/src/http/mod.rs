@@ -4,6 +4,7 @@
 mod access;
 pub(crate) mod actions;
 pub(crate) mod auth;
+pub(crate) mod cell_edit;
 pub(crate) mod csv;
 pub(crate) mod custom_pages;
 pub(crate) mod headers;
@@ -190,6 +191,16 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, pane
                     on_panel!(panel, |auth: Auth<U>, params: Params<(String, String)>| {
                         let slug = params.0.0.clone();
                         let result = infolist::show(auth, panel.clone(), params).await;
+                        translate_result(&panel, Some(&slug), None, result)
+                    }),
+                );
+                route.patch(
+                    "/_records/{resource}/{key}/_cell",
+                    on_panel!(panel, |auth: Auth<U>,
+                                      params: Params<(String, String)>,
+                                      request: Request| {
+                        let slug = params.0.0.clone();
+                        let result = cell_edit::edit(auth, panel.clone(), params, request).await;
                         translate_result(&panel, Some(&slug), None, result)
                     }),
                 );

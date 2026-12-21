@@ -113,13 +113,21 @@ final class ProductResource extends Resource
                     ->searchable()
                     ->hideBelow(Breakpoint::Md),
             )
-            ->column(MoneyColumn::make('price')->label('Giá')->sortable())
+            // docs:start product-inline-edit
+            ->column(
+                MoneyColumn::make('price')
+                    ->label('Giá bán')
+                    ->sortable()
+                    ->editable(),
+            )
             ->column(
                 NumberColumn::make('stock')
                     ->label('Tồn kho')
                     ->suffix('cái')
-                    ->sortable(),
+                    ->sortable()
+                    ->editable(),
             )
+            // docs:end
             ->column(ToggleColumn::make('is_visible')->label('Hiện'))
             ->column(DateColumn::make('updated_at')->label('Cập nhật')->sortable())
             ->defaultHidden('updated_at')

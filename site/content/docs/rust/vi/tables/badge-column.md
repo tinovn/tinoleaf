@@ -48,6 +48,23 @@ BadgeColumn::make(Order::status)
     .hide_below(Breakpoint::Md)
 ```
 
+### `editable` và `editable_options` {#editable}
+
+Bật đổi trạng thái trực tiếp trong ô bằng hộp chọn trong `Popover`, kế thừa lựa chọn tĩnh từ trường `Select` hoặc `Radio` cùng tên trong `Resource::form()`. Dùng `.editable_options(..)` khi chỉ cho phép chuyển nhanh sang một tập con trạng thái hợp lệ.
+
+```rust check="BadgeColumn,Color,make,option,editable,editable_options,Warning,Info,Success"
+BadgeColumn::make(Order::status)
+    .option("new", "Chờ xử lý", Color::Warning)
+    .option("ship", "Đang giao", Color::Info)
+    .option("paid", "Đã thanh toán", Color::Success)
+    .editable();
+
+BadgeColumn::make(Order::status)
+    .option("new", "Chờ xử lý", Color::Warning)
+    .option("ship", "Đang giao", Color::Info)
+    .editable_options([("new", "Chờ xử lý"), ("ship", "Đang giao")]);
+```
+
 ## Kiểm thử {#kiem-thu}
 
 ```rust check="get,acting_as,assert_ok"
@@ -56,6 +73,7 @@ rows.assert_ok();
 ```
 
 :::cards
+- tables/inline-editing | Sửa trực tiếp trong ô | Đổi trạng thái ngay trên bảng với kiểm quyền từng dòng.
 - tables/select-filter | SelectFilter | Kết hợp `SelectFilter::chips()` để lọc nhanh theo trạng thái.
 - reference/icons-and-colors | Biểu tượng, màu và khung | Tra cứu đủ 5 màu `Color` trong Tino Design System v2.
 :::

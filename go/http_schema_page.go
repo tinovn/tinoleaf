@@ -575,6 +575,12 @@ func (p *Panel[U]) updateIn(r *web.Request) *web.Response {
 	})
 }
 
+func (p *Panel[U]) updateCellIn(r *web.Request) *web.Response {
+	return p.withResource(r, func(res resourceRuntime[U], user *U) *web.Response {
+		return res.updateCell(r, p, user, r.PathValue("key"))
+	})
+}
+
 func (p *Panel[U]) destroyIn(r *web.Request) *web.Response {
 	return p.withResource(r, func(res resourceRuntime[U], user *U) *web.Response {
 		return res.destroy(r, user, r.PathValue("key"))

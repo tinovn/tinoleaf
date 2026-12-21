@@ -19,17 +19,20 @@ type compiledRelation struct {
 }
 
 type compiledColumn struct {
-	node       schema.Column
-	name       string // row key
-	source     column // model field shown (the foreign key for a relationship)
-	desc       *column
-	relation   *compiledRelation
-	sortable   bool
-	searchable bool
-	limit      int
-	hasLimit   bool
-	url        *recordURLFunc
-	download   bool
+	node               schema.Column
+	name               string // row key
+	source             column // model field shown (the foreign key for a relationship)
+	desc               *column
+	relation           *compiledRelation
+	sortable           bool
+	searchable         bool
+	limit              int
+	hasLimit           bool
+	url                *recordURLFunc
+	download           bool
+	editable           bool
+	editableOptionsSet bool
+	editableOptions    []schema.Choice
 }
 
 type compiledFilter struct {
@@ -304,7 +307,20 @@ func compileTable(t *Table, r resolver) (*compiledTable, error) {
 		if rel != nil {
 			n.Name = relationKey(source.Name, rel.title.Name)
 		}
-		cc := compiledColumn{name: n.Name, source: source, relation: rel, sortable: def.sortable, searchable: def.searchable, limit: def.limit, hasLimit: def.hasLimit, url: def.url, download: def.download}
+		cc := compiledColumn{
+			name:               n.Name,
+			source:             source,
+			relation:           rel,
+			sortable:           def.sortable,
+			searchable:         def.searchable,
+			limit:              def.limit,
+			hasLimit:           def.hasLimit,
+			url:                def.url,
+			download:           def.download,
+			editable:           def.editable,
+			editableOptionsSet: def.editableOptionsSet,
+			editableOptions:    slices.Clone(def.editableOptions),
+		}
 		if def.description.valid() {
 			desc, err := r.field(def.description)
 			if err != nil {
@@ -654,4 +670,178 @@ func compileInfolist(il *Infolist, r resolver) (*compiledInfolist, error) {
 		out.schema.Sections = append(out.schema.Sections, section)
 	}
 	return out, nil
+}
+
+// resolveEditableColumns enriches every .Editable() column's schema node with required, min, max,
+// step, max_length, and static options derived from the matching field in cf.
+func (ct *compiledTable) resolveEditableColumns(cf *compiledForm) {
+	if ct == nil || cf == nil {
+		return
+	}
+	for i := range ct.columns {
+		cc := &ct.columns[i]
+		if !cc.editable {
+			continue
+		}
+		var field *compiledField
+		for j := range cf.fields {
+			if cf.fields[j].name == cc.name {
+				field = &cf.fields[j]
+				break
+			}
+		}
+		if field == nil {
+			continue
+		}
+		spec := buildEditableCellSpec(cc, field)
+		if spec == nil {
+			continue
+		}
+		cc.node = withColumnEditable(cc.node, spec)
+		if i < len(ct.schema.Columns) {
+			ct.schema.Columns[i] = withColumnEditable(ct.schema.Columns[i], cloneEditableCellSpec(spec))
+		}
+	}
+}
+
+// stripEditableColumns removes inline cell editing metadata when a resource table is inherited by a
+// relation manager without a custom .Table(..).
+func (ct *compiledTable) stripEditableColumns() {
+	if ct == nil {
+		return
+	}
+	for i := range ct.columns {
+		ct.columns[i].editable = false
+		ct.columns[i].editableOptionsSet = false
+		ct.columns[i].editableOptions = nil
+		ct.columns[i].node = withColumnEditable(ct.columns[i].node, nil)
+	}
+	for i := range ct.schema.Columns {
+		ct.schema.Columns[i] = withColumnEditable(ct.schema.Columns[i], nil)
+	}
+}
+
+func buildEditableCellSpec(cc *compiledColumn, field *compiledField) *schema.EditableCellSpec {
+	switch cc.node.(type) {
+	case schema.TextColumn:
+		switch fn := field.node.(type) {
+		case schema.TextField:
+			return &schema.EditableCellSpec{
+				Kind:      schema.EditableCellText,
+				Required:  field.required,
+				MaxLength: fn.MaxLength,
+			}
+		case schema.TextareaField:
+			return &schema.EditableCellSpec{
+				Kind:      schema.EditableCellText,
+				Required:  field.required,
+				MaxLength: fn.MaxLength,
+			}
+		}
+	case schema.NumberColumn:
+		if fn, ok := field.node.(schema.NumberField); ok {
+			return &schema.EditableCellSpec{
+				Kind:     schema.EditableCellNumber,
+				Required: field.required,
+				Min:      cloneFloat64Ptr(fn.Min),
+				Max:      cloneFloat64Ptr(fn.Max),
+				Step:     cloneFloat64Ptr(fn.Step),
+			}
+		}
+	case schema.MoneyColumn:
+		if fn, ok := field.node.(schema.MoneyField); ok {
+			var minPtr, maxPtr *float64
+			if fn.Min != nil {
+				v := float64(*fn.Min)
+				minPtr = &v
+			}
+			if fn.Max != nil {
+				v := float64(*fn.Max)
+				maxPtr = &v
+			}
+			return &schema.EditableCellSpec{
+				Kind:     schema.EditableCellMoney,
+				Required: field.required,
+				Min:      minPtr,
+				Max:      maxPtr,
+			}
+		}
+	case schema.BadgeColumn:
+		switch fn := field.node.(type) {
+		case schema.SelectField:
+			var opts []schema.Choice
+			if cc.editableOptionsSet {
+				opts = slices.Clone(cc.editableOptions)
+			} else {
+				opts = slices.Clone(fn.Options)
+			}
+			return &schema.EditableCellSpec{
+				Kind:     schema.EditableCellSelect,
+				Required: field.required,
+				Options:  opts,
+			}
+		case schema.RadioField:
+			var opts []schema.Choice
+			if cc.editableOptionsSet {
+				opts = slices.Clone(cc.editableOptions)
+			} else {
+				opts = make([]schema.Choice, len(fn.Options))
+				for i, opt := range fn.Options {
+					opts[i] = schema.Choice{Value: opt.Value, Label: opt.Label}
+				}
+			}
+			return &schema.EditableCellSpec{
+				Kind:     schema.EditableCellSelect,
+				Required: field.required,
+				Options:  opts,
+			}
+		}
+	}
+	return nil
+}
+
+func withColumnEditable(col schema.Column, spec *schema.EditableCellSpec) schema.Column {
+	switch c := col.(type) {
+	case schema.TextColumn:
+		c.Editable = spec
+		return c
+	case schema.NumberColumn:
+		c.Editable = spec
+		return c
+	case schema.MoneyColumn:
+		c.Editable = spec
+		return c
+	case schema.BadgeColumn:
+		c.Editable = spec
+		return c
+	default:
+		return col
+	}
+}
+
+func cloneEditableCellSpec(spec *schema.EditableCellSpec) *schema.EditableCellSpec {
+	if spec == nil {
+		return nil
+	}
+	cp := *spec
+	cp.Min = cloneFloat64Ptr(spec.Min)
+	cp.Max = cloneFloat64Ptr(spec.Max)
+	cp.Step = cloneFloat64Ptr(spec.Step)
+	cp.Options = slices.Clone(spec.Options)
+	return &cp
+}
+
+func columnEditableSpec(col schema.Column) *schema.EditableCellSpec {
+	switch c := col.(type) {
+	case schema.TextColumn:
+		return c.Editable
+	case schema.NumberColumn:
+		return c.Editable
+	case schema.MoneyColumn:
+		return c.Editable
+	case schema.BadgeColumn:
+		return c.Editable
+	default:
+		return nil
+	}
 }

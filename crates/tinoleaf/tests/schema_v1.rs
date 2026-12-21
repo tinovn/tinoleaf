@@ -83,6 +83,7 @@ fn check_rust_type(def: &str, name: &str, value: &Value) {
         "ContextChoices" => round_trip::<ContextChoices>(name, value),
         "FilterQuery" => round_trip::<FilterQuery>(name, value),
         "TablePreferencePayload" => round_trip::<TablePreferencePayload>(name, value),
+        "CellUpdateRequest" => round_trip::<CellUpdateRequest>(name, value),
         other => panic!("{name}: no Rust type for $defs/{other}"),
     }
 }
@@ -415,6 +416,14 @@ fn the_all_kinds_fixture_has_every_node_type_and_the_rust_types_know_them() {
     assert!(
         page["panel"].get("context_picker").is_some(),
         "page.all-kinds.json must cover PanelInfo.context_picker"
+    );
+    assert!(
+        page["table"]["columns"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|col| col["type"] == "money" && col.get("editable").is_some()),
+        "page.all-kinds.json must cover editable columns (v1.15)"
     );
     assert_eq!(
         used,
@@ -1123,7 +1132,14 @@ fn soft_delete_flags_omit_false_and_round_trip() {
         ..RowCan::default()
     };
     let default_json = serde_json::to_value(&default_can).unwrap();
-    for key in ["view", "restore", "force_delete", "trashed", "actions"] {
+    for key in [
+        "view",
+        "restore",
+        "force_delete",
+        "trashed",
+        "actions",
+        "editable_columns",
+    ] {
         assert!(default_json.get(key).is_none(), "RowCan should omit false {key}");
     }
 
@@ -1135,6 +1151,7 @@ fn soft_delete_flags_omit_false_and_round_trip() {
         force_delete: true,
         trashed: true,
         actions: Default::default(),
+        editable_columns: Vec::new(),
     };
     round_trip::<RowCan>("trashed_can", &serde_json::to_value(&trashed_can).unwrap());
 
@@ -1247,6 +1264,7 @@ fn v1_4_types_round_trip_and_omit_unset_optionals() {
                     copyable: false,
                     limit: None,
                     link: None,
+                    editable: None,
                 },
             }],
             filters: Vec::new(),
@@ -1508,6 +1526,7 @@ fn v1_7_types_round_trip_and_omit_unset_optionals() {
             copyable: false,
             limit: None,
             link: None,
+            editable: None,
         },
     };
     let col_no_limit_json = serde_json::to_value(&text_col_no_limit).unwrap();
@@ -1528,6 +1547,7 @@ fn v1_7_types_round_trip_and_omit_unset_optionals() {
             copyable: false,
             limit: Some(40),
             link: None,
+            editable: None,
         },
     };
     let col_limit_json = serde_json::to_value(&text_col_limit).unwrap();
@@ -1815,6 +1835,7 @@ fn v1_8_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
             copyable: false,
             limit: None,
             link: None,
+            editable: None,
         },
     };
     let plain_table = Table {
@@ -2209,6 +2230,7 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
                 copyable: false,
                 limit: None,
                 link: Some(link),
+                editable: None,
             },
         };
         let col_val = serde_json::to_value(&col).unwrap();
@@ -3308,6 +3330,119 @@ fn v1_14_custom_page_blocks_round_trip_and_reject_invalid_shapes() {
             "CustomPageFormBlock",
             json!({"type": "form", "id": "note", "title": "Sổ", "form": {"sections": []}}),
             "missing required can_save",
+        ),
+    ] {
+        assert!(
+            !errors(&validator(&root, def), &body).is_empty(),
+            "expected $defs/{def} to reject {why}: {body}"
+        );
+    }
+}
+
+#[test]
+fn v1_15_inline_cell_edit_round_trips_and_rejects_invalid_shapes() {
+    let root = root_schema();
+
+    let spec_money = EditableCellSpec {
+        kind: EditableCellKind::Money,
+        required: true,
+        min: Some(serde_json::Number::from(0)),
+        max: None,
+        step: None,
+        max_length: None,
+        options: None,
+    };
+    let spec_val = serde_json::to_value(&spec_money).unwrap();
+    assert_eq!(spec_val, json!({"kind": "money", "required": true, "min": 0}));
+    assert!(errors(&validator(&root, "EditableCellSpec"), &spec_val).is_empty());
+    round_trip::<EditableCellSpec>("editable_cell_spec_money", &spec_val);
+
+    let req_null = CellUpdateRequest {
+        column: "note".to_owned(),
+        value: Value::Null,
+    };
+    let req_null_val = serde_json::to_value(&req_null).unwrap();
+    assert_eq!(req_null_val, json!({"column": "note", "value": null}));
+    assert!(errors(&validator(&root, "CellUpdateRequest"), &req_null_val).is_empty());
+    round_trip::<CellUpdateRequest>("cell_update_request_null", &req_null_val);
+
+    for bad_req in [
+        json!({"column": "price"}),
+        json!({"value": 100}),
+        json!({"column": "price", "value": [1, 2]}),
+        json!({"column": "price", "value": {"a": 1}}),
+        json!({"column": "price", "value": 100, "extra": true}),
+    ] {
+        assert!(
+            serde_json::from_value::<CellUpdateRequest>(bad_req.clone()).is_err(),
+            "CellUpdateRequest Rust type should reject {bad_req}"
+        );
+    }
+    assert!(
+        serde_json::from_value::<EditableCellSpec>(json!({"kind": "text", "required": false})).is_err(),
+        "EditableCellSpec Rust type should reject required=false"
+    );
+
+    for (def, body, why) in [
+        (
+            "EditableCellSpec",
+            json!({"kind": "toggle"}),
+            "unsupported EditableCellKind",
+        ),
+        (
+            "EditableCellSpec",
+            json!({"kind": "text", "required": false}),
+            "EditableCellSpec required=false",
+        ),
+        (
+            "EditableCellSpec",
+            json!({"kind": "number", "step": 0}),
+            "EditableCellSpec step=0",
+        ),
+        (
+            "EditableCellSpec",
+            json!({"kind": "text", "max_length": 0}),
+            "EditableCellSpec max_length=0",
+        ),
+        (
+            "EditableCellSpec",
+            json!({"kind": "select", "options": []}),
+            "EditableCellSpec empty options",
+        ),
+        (
+            "EditableCellSpec",
+            json!({"kind": "text", "extra": 1}),
+            "EditableCellSpec unknown key",
+        ),
+        (
+            "CellUpdateRequest",
+            json!({"column": "price"}),
+            "CellUpdateRequest missing value",
+        ),
+        (
+            "CellUpdateRequest",
+            json!({"column": "1bad", "value": 10}),
+            "CellUpdateRequest invalid FieldName",
+        ),
+        (
+            "CellUpdateRequest",
+            json!({"column": "price", "value": ["a"]}),
+            "CellUpdateRequest array value",
+        ),
+        (
+            "CellUpdateRequest",
+            json!({"column": "price", "value": 10, "extra": true}),
+            "CellUpdateRequest unknown key",
+        ),
+        (
+            "RowCan",
+            json!({"update": true, "delete": false, "editable_columns": []}),
+            "RowCan empty editable_columns",
+        ),
+        (
+            "RowCan",
+            json!({"update": true, "delete": false, "editable_columns": ["1bad"]}),
+            "RowCan invalid editable_columns item",
         ),
     ] {
         assert!(

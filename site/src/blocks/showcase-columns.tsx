@@ -12,6 +12,7 @@ import {
 } from "@tino/ui";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
+import { ApiError } from "../../../renderer/src/api/errors";
 import { TextProvider } from "../../../renderer/src/i18n";
 import { en as rendererEn } from "../../../renderer/src/i18n/en";
 import { vi as rendererVi } from "../../../renderer/src/i18n/vi";
@@ -26,11 +27,13 @@ import {
 import { SentenceFilterBuilder } from "../../../renderer/src/pages/list/sentence-filter-builder";
 import { DragHandle, ReorderLiveRegion } from "../../../renderer/src/reorder/drag-handle";
 import { arrayMove, useReorderList } from "../../../renderer/src/reorder/use-reorder-list";
-import type { Column, FilterFieldSpec, FilterQuery, FilterRule, Row } from "../../../renderer/src/schema";
+import type { Column, FilterFieldSpec, FilterQuery, FilterRule, Row, Scalar } from "../../../renderer/src/schema";
 import categoriesFixture from "../../../schema/v1/fixtures/options.shop-categories.json";
 import reorderablePageFixture from "../../../schema/v1/fixtures/page.shop-categories-reorderable.json";
 import orderLinkPageFixture from "../../../schema/v1/fixtures/page.shop-orders-link-column.json";
+import inlineEditPageFixture from "../../../schema/v1/fixtures/page.shop-products-inline-edit.json";
 import orderLinkRowsFixture from "../../../schema/v1/fixtures/rows.shop-orders-links.json";
+import inlineEditRowsFixture from "../../../schema/v1/fixtures/rows.shop-products-inline-edit.json";
 import rowsFixture from "../../../schema/v1/fixtures/rows.shop-products.json";
 import { useSiteEnv } from "../env";
 import type { DocShowcaseKind } from "../lib/docs-types";
@@ -163,6 +166,134 @@ function ReorderableCategoriesShowcase({ en, text }: { en: boolean; text: typeof
   );
 }
 
+const INITIAL_INLINE_EDIT_ROWS: Row[] = (inlineEditRowsFixture.data as unknown as Row[]).map((row) => ({
+  ...row,
+  _can: {
+    ...row._can,
+    editable_columns: row._can.editable_columns ? [...row._can.editable_columns] : undefined,
+  },
+}));
+const INLINE_EDIT_COLUMNS = inlineEditPageFixture.table.columns as unknown as Column[];
+
+function InlineEditShowcase({ en, text }: { en: boolean; text: typeof rendererVi }) {
+  const [rows, setRows] = useState<Row[]>(() => INITIAL_INLINE_EDIT_ROWS.map((r) => ({ ...r })));
+  const [lastPatch, setLastPatch] = useState<{ key: string; column: string; value: Scalar } | null>(null);
+
+  const handleSave = useCallback(
+    ({ row, column, value }: { row: Row; column: string; value: Scalar }) => {
+      if (column === "name") {
+        const str = typeof value === "string" ? value.trim() : "";
+        if (!str) {
+          throw new ApiError("validation", {
+            status: 422,
+            fieldErrors: { name: [en ? "Product name is required." : "Vui lòng nhập Tên sản phẩm."] },
+          });
+        }
+      }
+      if (column === "price") {
+        if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+          throw new ApiError("validation", {
+            status: 422,
+            fieldErrors: {
+              price: [en ? "Price must be at least 0." : "Giá bán phải lớn hơn hoặc bằng 0."],
+            },
+          });
+        }
+      }
+      if (column === "stock") {
+        if (value !== null && (typeof value !== "number" || value < 0)) {
+          throw new ApiError("validation", {
+            status: 422,
+            fieldErrors: {
+              stock: [en ? "Stock must be at least 0." : "Tồn kho phải lớn hơn hoặc bằng 0."],
+            },
+          });
+        }
+      }
+      setLastPatch({ key: row._key, column, value });
+      setRows((prev) => prev.map((item) => (item._key === row._key ? { ...item, [column]: value } : item)));
+    },
+    [en],
+  );
+
+  const schemaCols = useMemo<Column[]>(() => {
+    if (!en) return INLINE_EDIT_COLUMNS;
+    return INLINE_EDIT_COLUMNS.map((col) => {
+      if (col.name === "name") return { ...col, label: "Product" };
+      if (col.name === "price") return { ...col, label: "Price" };
+      if (col.name === "stock" && col.type === "number") return { ...col, label: "Stock", suffix: "pcs" };
+      if (col.name === "status" && col.type === "badge") {
+        const opts = col.options.map((o) => ({
+          ...o,
+          label: o.value === "new" ? "Pending" : "Paid",
+        })) as typeof col.options;
+        return {
+          ...col,
+          label: "Status",
+          options: opts,
+          editable: col.editable
+            ? {
+                ...col.editable,
+                options: opts.map((o) => ({ value: o.value, label: o.label })) as NonNullable<
+                  typeof col.editable
+                >["options"],
+              }
+            : undefined,
+        };
+      }
+      return col;
+    });
+  }, [en]);
+
+  const cellCtx = useMemo(
+    () => ({
+      locale: (en ? "en" : "vi") as "en" | "vi",
+      timezone: "Asia/Ho_Chi_Minh",
+      text,
+      onInlineCellSave: handleSave,
+    }),
+    [en, text, handleSave],
+  );
+
+  const columns = useMemo(() => tableColumns(schemaCols, cellCtx).columns, [schemaCols, cellCtx]);
+
+  return (
+    <ShowcaseFrame
+      valuePreview={
+        lastPatch
+          ? {
+              endpoint: `PATCH /admin/_records/products/${lastPatch.key}/_cell`,
+              body: { column: lastPatch.column, value: lastPatch.value },
+            }
+          : {
+              rows: rows.map((r) => ({
+                _key: r._key,
+                price: r.price,
+                stock: r.stock,
+                status: r.status,
+                editable_columns: r._can.editable_columns ?? null,
+              })),
+            }
+      }
+      onReset={() => {
+        setRows(INITIAL_INLINE_EDIT_ROWS.map((r) => ({ ...r })));
+        setLastPatch(null);
+      }}
+    >
+      <DataTable
+        caption={en ? "Products with inline cell editing" : "Sản phẩm hỗ trợ sửa nhanh trong ô"}
+        mode="client"
+        mobile="cards"
+        columns={columns}
+        rows={rows}
+        rowKey={(r) => r._key}
+        pageSizes={[10]}
+        defaultState={{ pageSize: 10 }}
+      />
+    </ShowcaseFrame>
+  );
+}
+
 export function ColumnAndFilterShowcase({ kind }: { kind: DocShowcaseKind }) {
   const { lang } = useSiteEnv();
   const en = lang === "en";
@@ -285,6 +416,10 @@ export function ColumnAndFilterShowcase({ kind }: { kind: DocShowcaseKind }) {
 
   if (kind === "table-reorderable") {
     return <ReorderableCategoriesShowcase en={en} text={text} />;
+  }
+
+  if (kind === "table-inline-edit") {
+    return <InlineEditShowcase en={en} text={text} />;
   }
 
   if (kind === "column-text") {

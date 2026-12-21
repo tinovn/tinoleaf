@@ -318,7 +318,10 @@ final class SchemaPageController
         Authenticatable $user,
         bool $canCreate,
     ): SchemaTable {
-        $tableBuilder = $resourceClass::table(Table::make());
+        $form = ResourceInspector::hasDeclaredForm($resourceClass)
+            ? $resourceClass::form(Form::make())
+            : null;
+        $tableBuilder = $resourceClass::table(Table::make())->withResolvedEditableColumns($form);
         $softDeletes = $resourceClass::softDeleteColumn() !== null;
 
         $csvExport = $tableBuilder->getCsvExport();

@@ -121,6 +121,8 @@ const samples: { [K in FnKey]: Args<K>[] } = {
   filterPresetCustom: [["Ngày đặt"]],
   filterDateFromChip: [["Ngày đặt", "01/12/2026"]],
   filterDateToChip: [["Ngày đặt", "22/12/2026"]],
+  inlineEditTriggerLabel: [["Giá bán"]],
+  inlineEditSaved: [["Giá bán"]],
 };
 
 const call = (fn: unknown, args: readonly unknown[]) => (fn as (...a: readonly unknown[]) => unknown)(...args);

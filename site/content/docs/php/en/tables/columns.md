@@ -12,10 +12,10 @@ Every column builder in `Tinoleaf\Tables\Columns` starts with `::make($column)` 
 
 | Builder | Column value type | Specific options |
 | --- | --- | --- |
-| `TextColumn::make('name')` | String / foreign key | `->searchable()`, `->description('email')`, `->mono()`, `->copyable()`, `->limit(40)`, `->relationship(Model::class, 'name')`, `->url(..)`, `->download()` |
-| `MoneyColumn::make('price')` | Minor-unit integer | `->currency('VND')`, `->decimals(2)` |
-| `NumberColumn::make('stock')` | Integer / float | `->decimals(2)`, `->suffix('pcs')` |
-| `BadgeColumn::make('status')` | Status string / enum | `->option($value, $label, Color::...)`, `->options([...])` |
+| `TextColumn::make('name')` | String / foreign key | `->searchable()`, `->description('email')`, `->mono()`, `->copyable()`, `->limit(40)`, `->relationship(Model::class, 'name')`, `->url(..)`, `->download()`, `->editable()` |
+| `MoneyColumn::make('price')` | Minor-unit integer | `->currency('VND')`, `->decimals(2)`, `->editable()` |
+| `NumberColumn::make('stock')` | Integer / float | `->decimals(2)`, `->suffix('pcs')`, `->editable()` |
+| `BadgeColumn::make('status')` | Status string / enum | `->option($value, $label, Color::...)`, `->options([...])`, `->editable()`, `->editableOptions([...])` |
 | `ToggleColumn::make('is_visible')` | Boolean | Read-only boolean indicator |
 | `DateColumn::make('placed_at')` | Date / timestamp | `->date()` or `->datetime()` (infers `'date'` from `date` `$casts`) |
 | `ImageColumn::make('image_path')` | Storage key string | `->circular()` (`rounded: "full"`), loads same-origin thumbnails from `Row.media` |
@@ -40,6 +40,7 @@ Every column builder in `Tinoleaf\Tables\Columns` starts with `::make($column)` 
 Call `->hideBelow(Breakpoint::Md)` (hides below `768 px`) or `->hideBelow(Breakpoint::Lg)` (hides below `1024 px`) on secondary columns so narrow viewports stay clean without horizontal overflow.
 
 :::cards
+- tables/inline-editing | Inline cell editing | Enable `->editable()` on `TextColumn`, `NumberColumn`, `MoneyColumn`, and `BadgeColumn`.
 - tables/customizing-tables | Customizing tables | Let users toggle column visibility, reorder columns, and switch row density.
 - tables/search-and-filters | Search and filters | Combine searchable text columns with `SelectFilter` and `TernaryFilter`.
 - reference/icons-and-colors | Icons, colors and layout tokens | Browse all `Color` and `Breakpoint` enum cases.

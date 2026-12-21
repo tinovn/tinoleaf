@@ -61,13 +61,21 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 						Searchable().
 						HideBelow(schema.BreakpointMd),
 				).
-				Column(tinoleaf.NewMoneyColumn(&p.Price).Label("Giá").Sortable()).
+				// docs:start product-inline-edit
+				Column(
+					tinoleaf.NewMoneyColumn(&p.Price).
+						Label("Giá bán").
+						Sortable().
+						Editable(),
+				).
 				Column(
 					tinoleaf.NewNumberColumn(&p.Stock).
 						Label("Tồn kho").
 						Suffix("cái").
-						Sortable(),
+						Sortable().
+						Editable(),
 				).
+				// docs:end
 				Column(tinoleaf.NewToggleColumn(&p.IsVisible).Label("Hiện")).
 				Column(tinoleaf.NewDateColumn(&p.UpdatedAt).Label("Cập nhật").Sortable()).
 				DefaultHidden("updated_at").
@@ -719,6 +727,7 @@ func (f *ProductCreateInput) Rules() validation.Rules {
 		rule.Field(&f.Price, rule.Required, rule.Min(0)),
 		rule.Field(&f.ComparePrice, rule.Min(0)),
 		rule.Field(&f.SalePrice, rule.Min(0)),
+		rule.Field(&f.Stock, rule.Min(0)),
 		rule.Field(&f.HiddenReason, rule.Max(500)),
 		rule.Field(&f.ImagePath, rule.Max(512)),
 		rule.Field(&f.Description, rule.Max(10_000)),
@@ -765,6 +774,7 @@ func (f *ProductUpdateInput) Rules(r *web.Request) (validation.Rules, error) {
 		rule.Field(&f.Price, rule.Required, rule.Min(0)),
 		rule.Field(&f.ComparePrice, rule.Min(0)),
 		rule.Field(&f.SalePrice, rule.Min(0)),
+		rule.Field(&f.Stock, rule.Min(0)),
 		rule.Field(&f.HiddenReason, rule.Max(500)),
 		rule.Field(&f.ImagePath, rule.Max(512)),
 		rule.Field(&f.Description, rule.Max(10_000)),

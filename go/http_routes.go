@@ -62,6 +62,7 @@ func (p *Panel[U]) register(app *laravel.Registrar, all []AnyPanel) error {
 						data.Post("/_records/{resource}/_reorder", p.reorderIn).Name(name + "records.reorder")
 						data.Get("/_records/{resource}/{key}", p.recordOf).Name(name + "records.show")
 						data.Get("/_infolist/{resource}/{key}", p.infolistOf).Name(name + "infolist")
+						data.Patch("/_records/{resource}/{key}/_cell", p.updateCellIn).Name(name + "records.cell")
 						data.Patch("/_records/{resource}/{key}", p.updateIn).Name(name + "records.update")
 						data.Delete("/_records/{resource}/{key}", p.destroyIn).Name(name + "records.destroy")
 						data.Post("/_action/{resource}/{action}", p.actionOn).Name(name + "action")

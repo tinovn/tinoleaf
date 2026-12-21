@@ -48,6 +48,26 @@ tinoleaf.NewBadgeColumn(&o.Status).
 	HideBelow(schema.BreakpointMd)
 ```
 
+### `Editable` và `EditableOptions` {#editable}
+
+Bật đổi trạng thái trực tiếp trong ô bằng hộp chọn trong `Popover`, kế thừa lựa chọn tĩnh từ trường `Select` hoặc `Radio` cùng tên trong `Resource.Form`. Dùng `.EditableOptions(..)` khi chỉ cho phép chuyển nhanh sang một tập con trạng thái hợp lệ.
+
+```go check="NewBadgeColumn,Option,Editable,EditableOptions,Choice,ColorWarning,ColorInfo,ColorSuccess"
+tinoleaf.NewBadgeColumn(&o.Status).
+	Option("new", "Chờ xử lý", schema.ColorWarning).
+	Option("ship", "Đang giao", schema.ColorInfo).
+	Option("paid", "Đã thanh toán", schema.ColorSuccess).
+	Editable()
+
+tinoleaf.NewBadgeColumn(&o.Status).
+	Option("new", "Chờ xử lý", schema.ColorWarning).
+	Option("ship", "Đang giao", schema.ColorInfo).
+	EditableOptions(
+		schema.Choice{Value: "new", Label: "Chờ xử lý"},
+		schema.Choice{Value: "ship", Label: "Đang giao"},
+	)
+```
+
 ## Kiểm thử {#kiem-thu}
 
 ```go check="ActingAs,Get,AssertOK"
@@ -57,6 +77,7 @@ client.ActingAs(adminUser).
 ```
 
 :::cards
+- tables/inline-editing | Sửa trực tiếp trong ô | Đổi trạng thái ngay trên bảng với kiểm quyền từng dòng.
 - tables/select-filter | SelectFilter | Kết hợp `NewSelectFilter(&o.Status).Chips()` để lọc nhanh theo trạng thái.
 - reference/icons-and-colors | Biểu tượng, màu và khung | Tra cứu đủ 5 hằng số `schema.Color`.
 :::

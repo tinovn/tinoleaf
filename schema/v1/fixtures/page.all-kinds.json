@@ -71,14 +71,25 @@
         "name": "weight",
         "label": "Weight",
         "decimals": 2,
-        "suffix": "kg"
+        "suffix": "kg",
+        "editable": {
+          "kind": "number",
+          "min": 0,
+          "max": 1000,
+          "step": 0.01
+        }
       },
       {
         "type": "money",
         "name": "amount",
         "label": "Amount",
         "currency": "USD",
-        "decimals": 2
+        "decimals": 2,
+        "editable": {
+          "kind": "money",
+          "required": true,
+          "min": 0
+        }
       },
       {
         "type": "badge",
@@ -90,7 +101,17 @@
             "label": "On",
             "color": "success"
           }
-        ]
+        ],
+        "editable": {
+          "kind": "select",
+          "required": true,
+          "options": [
+            {
+              "value": "on",
+              "label": "On"
+            }
+          ]
+        }
       },
       {
         "type": "toggle",

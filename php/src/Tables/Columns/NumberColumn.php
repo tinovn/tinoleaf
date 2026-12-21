@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tinoleaf\Tables\Columns;
 
+use Tinoleaf\Schema\EditableCellKind;
+use Tinoleaf\Schema\EditableCellSpec;
 use Tinoleaf\Schema\NumberColumn as SchemaNumberColumn;
 
 /** Displays a numeric model attribute with optional decimal digits and suffix. */
@@ -54,6 +56,9 @@ final class NumberColumn extends Column
             hide_below: $this->hideBelow,
             decimals: $this->decimals,
             suffix: $this->suffix,
+            editable: $this->resolvedEditable ?? ($this->editable
+                ? new EditableCellSpec(kind: EditableCellKind::Number)
+                : null),
         );
     }
 }

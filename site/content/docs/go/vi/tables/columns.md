@@ -12,10 +12,10 @@ Mọi hàm tạo cột đều nhận con trỏ trường từ bản ghi mẫu (`
 
 | Hàm khởi tạo | Ràng buộc generic | Tuỳ chọn riêng |
 | --- | --- | --- |
-| `NewTextColumn(&p.Name)` | Mọi `*T` | `.Searchable()`, `.Description(&p.Other)`, `.Mono()`, `.Copyable()`, `.Relationship(func(*R) *V)` |
-| `NewMoneyColumn(&p.Price)` | `IntegerValue` | `.Currency("VND")`, `.Decimals(uint8)` |
-| `NewNumberColumn(&p.Stock)` | `NumberValue` | `.Decimals(uint8)`, `.Suffix("cái")` |
-| `NewBadgeColumn(&o.Status)` | Mọi `*T` | `.Option(value, label, schema.Color)` (`ColorSuccess`, `ColorWarning`, `ColorDanger`, `ColorInfo`, `ColorNeutral`) |
+| `NewTextColumn(&p.Name)` | Mọi `*T` | `.Searchable()`, `.Description(&p.Other)`, `.Mono()`, `.Copyable()`, `.Relationship(func(*R) *V)`, `.Editable()` |
+| `NewMoneyColumn(&p.Price)` | `IntegerValue` | `.Currency("VND")`, `.Decimals(uint8)`, `.Editable()` |
+| `NewNumberColumn(&p.Stock)` | `NumberValue` | `.Decimals(uint8)`, `.Suffix("cái")`, `.Editable()` |
+| `NewBadgeColumn(&o.Status)` | Mọi `*T` | `.Option(value, label, schema.Color)`, `.Editable()`, `.EditableOptions(..)` |
 | `NewToggleColumn(&p.IsVisible)` | `BoolValue` | Hiển thị trạng thái bật/tắt chỉ đọc |
 | `NewDateColumn(&o.PlacedAt)` | `TemporalValue` | Tự chọn `"date"` (`date.Date`) hoặc `"datetime"` (`time.Time`) |
 | `NewImageColumn(&p.ImagePath)` | `TextValue` (`string`, `*string`) | `.Circular()` (`rounded: "full"`), tải ảnh cùng nguồn từ `Row.Media` |
@@ -40,6 +40,7 @@ Mọi hàm tạo cột đều nhận con trỏ trường từ bản ghi mẫu (`
 Gọi `.HideBelow(schema.BreakpointMd)` (ẩn dưới `768 px`) hoặc `.HideBelow(schema.BreakpointLg)` (ẩn dưới `1024 px`) trên các cột phụ để màn hình di động gọn gàng, không tràn ngang.
 
 :::cards
+- tables/inline-editing | Sửa trực tiếp trong ô | Bật `.Editable()` trên `TextColumn`, `NumberColumn`, `MoneyColumn` và `BadgeColumn`.
 - tables/customizing-tables | Tuỳ chỉnh bảng | Cho phép mỗi nhân viên ẩn/hiện cột, kéo thả đổi thứ tự cột và chọn mật độ dòng.
 - tables/search-and-filters | Tìm kiếm và bộ lọc | Kết hợp cột `.Searchable()` với `NewSelectFilter` và `NewTernaryFilter`.
 - reference/icons-and-colors | Biểu tượng, màu và khung | Tra cứu các hằng `schema.Color` và `schema.Breakpoint`.

@@ -21,7 +21,7 @@ use crate::field::FieldSpec;
 use crate::form::{Form, FormSpec};
 use crate::http::relations::{self, RelationOp, RelationReply};
 use crate::http::support::{fields_and_key, forbidden};
-use crate::http::{actions, csv, options, records, rows, search, trash, uploads};
+use crate::http::{actions, cell_edit, csv, options, records, rows, search, trash, uploads};
 use crate::infolist::{Infolist, InfolistSpec};
 use crate::link_url::checked_optional_url;
 use crate::panel::Panel;
@@ -150,6 +150,8 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     fn meta(&self) -> ResourceMeta;
     /// `TypeId` and name of the model, to find the resource of a relationship's model.
     fn model(&self) -> (TypeId, &'static str);
+    /// Primary-key column name of the resource's model.
+    fn key_column(&self) -> &'static str;
     /// `TypeId` and name of the user type, to check custom action closures match the panel's user.
     fn user_type(&self) -> (TypeId, &'static str);
     fn table(&self) -> TableSpec;
@@ -218,6 +220,13 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
         panel: &'a Panel<U>,
         user: Arc<U>,
         user_id: &'a str,
+        key: &'a str,
+        request: &'a mut Request,
+    ) -> BoxFuture<'a, laravel::Result<Saved>>;
+    fn update_cell<'a>(
+        &'a self,
+        panel: &'a Panel<U>,
+        user: Arc<U>,
         key: &'a str,
         request: &'a mut Request,
     ) -> BoxFuture<'a, laravel::Result<Saved>>;
@@ -353,6 +362,10 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         (TypeId::of::<R::Model>(), <R::Model as Model>::META.name)
     }
 
+    fn key_column(&self) -> &'static str {
+        <R::Model as Model>::META.key.name()
+    }
+
     fn user_type(&self) -> (TypeId, &'static str) {
         (TypeId::of::<R::User>(), std::any::type_name::<R::User>())
     }
@@ -360,6 +373,8 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
     fn table(&self) -> TableSpec {
         let mut spec = R::table(Table::new()).into_spec();
         spec.schema.soft_deletes = R::soft_delete_column().is_some();
+        let form = R::form(Form::new()).into_spec();
+        spec.resolve_editable_columns(&form);
         spec
     }
 
@@ -607,6 +622,16 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         request: &'a mut Request,
     ) -> BoxFuture<'a, laravel::Result<Saved>> {
         Box::pin(records::update::<R>(panel, user, user_id, key, request))
+    }
+
+    fn update_cell<'a>(
+        &'a self,
+        panel: &'a Panel<R::User>,
+        user: Arc<R::User>,
+        key: &'a str,
+        request: &'a mut Request,
+    ) -> BoxFuture<'a, laravel::Result<Saved>> {
+        Box::pin(cell_edit::update_cell::<R>(panel, user, key, request))
     }
 
     fn can_update_key<'a>(&'a self, user: &'a R::User, key: &'a str) -> BoxFuture<'a, laravel::Result<bool>> {

@@ -29,6 +29,7 @@ use Tinoleaf\Forms\Components\Select;
 use Tinoleaf\Forms\Components\Textarea;
 use Tinoleaf\Forms\Components\TextInput;
 use Tinoleaf\Forms\Components\Toggle;
+use Tinoleaf\Forms\Condition;
 use Tinoleaf\Forms\Form;
 use Tinoleaf\Forms\Section;
 use Tinoleaf\Infolists\Entries\BadgeEntry;
@@ -133,8 +134,13 @@ final class OrderResource extends Resource
                     ->suffix('món')
                     ->hideBelow(Breakpoint::Md),
             )
-            ->column(MoneyColumn::make('total')->label('Tổng')->sortable())
-            ->column(self::statusBadge())
+            ->column(
+                MoneyColumn::make('total')
+                    ->label('Tổng')
+                    ->sortable()
+                    ->editable(),
+            )
+            ->column(self::statusBadge()->editable())
             ->column(DateColumn::make('placed_at')->label('Lúc đặt')->sortable())
             ->column(TextColumn::make('note')->label('Ghi chú')->limit(40))
             // docs:end
@@ -188,7 +194,15 @@ final class OrderResource extends Resource
                 Section::make('Tiền')
                     ->aside()
                     ->field(NumberInput::make('items_count')->label('Số món')->min(1)->required())
-                    ->field(MoneyInput::make('total')->label('Tổng')->required()),
+                    ->field(
+                        MoneyInput::make('total')
+                            ->label('Tổng')
+                            ->required()
+                            ->disabledWhen(Condition::in('status', [
+                                Order::STATUS_CANCEL,
+                                Order::STATUS_REFUND,
+                            ])),
+                    ),
             );
     }
 

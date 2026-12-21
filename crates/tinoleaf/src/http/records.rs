@@ -55,6 +55,7 @@ pub(crate) async fn viewable<R: Resource>(user: &R::User, raw: &str) -> laravel:
         force_delete: false,
         trashed: false,
         actions: BTreeMap::new(),
+        editable_columns: Vec::new(),
     };
     let actions = R::table(Table::new()).into_spec().schema.actions;
     trash::fill_can::<R>(&mut can, user, &model, &actions);

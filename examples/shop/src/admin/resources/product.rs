@@ -64,13 +64,16 @@ impl Resource for ProductResource {
                     .searchable()
                     .hide_below(Breakpoint::Md),
             )
-            .column(MoneyColumn::make(Product::price).label("Giá").sortable())
+            // docs:start product-inline-edit
+            .column(MoneyColumn::make(Product::price).label("Giá bán").sortable().editable())
             .column(
                 NumberColumn::make(Product::stock)
                     .label("Tồn kho")
                     .suffix("cái")
-                    .sortable(),
+                    .sortable()
+                    .editable(),
             )
+            // docs:end
             .column(ToggleColumn::make(Product::is_visible).label("Hiện"))
             .column(DateColumn::make(Product::updated_at).label("Cập nhật").sortable())
             .default_hidden(["updated_at"])
@@ -657,6 +660,7 @@ pub struct ProductCreateInput {
     pub on_sale: Sometimes<bool>,
     #[validate(min_value(0))]
     pub sale_price: Option<i64>,
+    #[validate(min_value(0))]
     pub stock: Sometimes<i32>,
     pub is_visible: Sometimes<bool>,
     #[validate(max_length(500))]
@@ -702,6 +706,7 @@ pub struct ProductUpdateInput {
     pub on_sale: Sometimes<bool>,
     #[validate(min_value(0))]
     pub sale_price: Sometimes<Option<i64>>,
+    #[validate(min_value(0))]
     pub stock: Sometimes<i32>,
     pub is_visible: Sometimes<bool>,
     #[validate(max_length(500))]

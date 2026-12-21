@@ -152,6 +152,13 @@ export type PanelArea = "customer" | "staff";
  */
 export type Column = TextColumn | NumberColumn | MoneyColumn | BadgeColumn | ToggleColumn | DateColumn | ImageColumn;
 /**
+ * Inline cell editor input kind derived from the column and its matching form field.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "EditableCellKind".
+ */
+export type EditableCellKind = "text" | "number" | "money" | "select";
+/**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Filter".
  */
@@ -624,6 +631,12 @@ export interface RowCan {
   actions?: {
     [k: string]: boolean;
   };
+  /**
+   * Columns the current user may edit inline on this row; omitted when none are editable.
+   *
+   * @minItems 1
+   */
+  editable_columns?: [FieldName, ...FieldName[]];
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -777,6 +790,25 @@ export interface TextColumn {
    * When present and Row._urls[name] holds a safe relative URL (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), the renderer draws a plain <a href> bypassing the SPA router (adding the download attribute for "download").
    */
   link?: "page" | "download";
+  editable?: EditableCellSpec;
+}
+/**
+ * Inline cell editing specification on a table column, derived from the matching form field.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "EditableCellSpec".
+ */
+export interface EditableCellSpec {
+  kind: EditableCellKind;
+  required?: true;
+  min?: number;
+  max?: number;
+  step?: number;
+  max_length?: number;
+  /**
+   * @minItems 1
+   */
+  options?: [Choice, ...Choice[]];
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -797,6 +829,7 @@ export interface NumberColumn {
    * Unit after the number, such as cái.
    */
   suffix?: string;
+  editable?: EditableCellSpec;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -817,6 +850,7 @@ export interface MoneyColumn {
    * Digits after the decimal point.
    */
   decimals?: number;
+  editable?: EditableCellSpec;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -836,6 +870,7 @@ export interface BadgeColumn {
    * @minItems 1
    */
   options: [BadgeOption, ...BadgeOption[]];
+  editable?: EditableCellSpec;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -2432,6 +2467,16 @@ export interface OptionsRequest {
    */
   item_index?: [number] | [number, number];
   q?: string;
+}
+/**
+ * Body of PATCH {path}/_records/{resource}/{key}/_cell.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "CellUpdateRequest".
+ */
+export interface CellUpdateRequest {
+  column: FieldName;
+  value: Scalar;
 }
 /**
  * Body of POST {path}/_relations/{resource}/{key}/{relation}/_attach.

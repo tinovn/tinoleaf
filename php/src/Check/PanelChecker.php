@@ -364,6 +364,11 @@ final class PanelChecker
                     ownerModelClass: $widgetModelClass,
                     registeredModels: $registeredModels,
                 );
+                ResourceInspector::checkNoEditableColumns(
+                    panelId: $panelId,
+                    whereTable: "widget `{$wid}` table",
+                    columns: $widget->getColumns(),
+                );
             }
         }
     }

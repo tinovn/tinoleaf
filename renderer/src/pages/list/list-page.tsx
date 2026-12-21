@@ -74,7 +74,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   });
   const [customizerOpen, setCustomizerOpen] = useState(false);
 
-  const ctx = useMemo(() => ({ locale, timezone, text: t }), [locale, timezone, t]);
+  const ctx = useMemo(() => ({ locale, timezone, text: t, resourceSlug: resource.slug }), [locale, timezone, t, resource.slug]);
   const { columns: rawColumns, unknown } = useMemo(
     () => tableColumns(prefs.visibleSchemaColumns, ctx),
     [prefs.visibleSchemaColumns, ctx],
@@ -446,38 +446,27 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
         {unknown.map((type) => (
           <UnsupportedNode key={type} type={type} where="column" />
         ))}
-        {prefs.enabled ? (
-          <div className="flex flex-wrap items-start gap-2.5">
-            <ListFilters
-              resource={resource.slug}
-              label={resource.label}
-              locale={locale}
-              timezone={timezone}
-              table={table}
-              state={state}
-              setState={setState}
-              className="min-w-0 flex-1 max-md:basis-full"
-            />
-            <Button
-              kind="secondary"
-              className="ml-auto shrink-0 max-md:w-full"
-              icon={<SlidersHorizontal aria-hidden="true" className="size-4" strokeWidth={2} />}
-              onClick={() => setCustomizerOpen(true)}
-            >
-              {t.tableCustomize}
-            </Button>
-          </div>
-        ) : (
-          <ListFilters
-            resource={resource.slug}
-            label={resource.label}
-            locale={locale}
-            timezone={timezone}
-            table={table}
-            state={state}
-            setState={setState}
-          />
-        )}
+        <ListFilters
+          resource={resource.slug}
+          label={resource.label}
+          locale={locale}
+          timezone={timezone}
+          table={table}
+          state={state}
+          setState={setState}
+          trailing={
+            prefs.enabled ? (
+              <Button
+                kind="secondary"
+                className="h-[38px] shrink-0 max-md:px-3.5"
+                icon={<SlidersHorizontal aria-hidden="true" className="size-4" strokeWidth={2} />}
+                onClick={() => setCustomizerOpen(true)}
+              >
+                {t.tableCustomize}
+              </Button>
+            ) : undefined
+          }
+        />
         {tableReorder.hintText && <ReorderBlockedHint text={tableReorder.hintText} />}
         <div className={tableReorder.enabled ? REORDER_TABLE_WRAPPER_CLASS : undefined}>
           <DataTable

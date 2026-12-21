@@ -1,9 +1,53 @@
 use serde::{Deserialize, Deserializer, Serialize};
-use serde_json::Value;
+use serde_json::{Number, Value};
 
 use super::action::{BulkAction, CustomAction, RowAction};
 use super::common::{Breakpoint, Choice, Color, is_false};
 use super::csv::{CsvExportSpec, CsvImportSpec};
+
+fn deserialize_const_true<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
+    let flag = bool::deserialize(deserializer)?;
+    if !flag {
+        return Err(serde::de::Error::invalid_value(
+            serde::de::Unexpected::Bool(false),
+            &"true",
+        ));
+    }
+    Ok(true)
+}
+
+/// Inline cell editor input kind derived from the column and its matching form field.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EditableCellKind {
+    Text,
+    Number,
+    Money,
+    Select,
+}
+
+/// Inline cell editing specification on a table column, derived from the matching form field.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EditableCellSpec {
+    pub kind: EditableCellKind,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_const_true",
+        skip_serializing_if = "is_false"
+    )]
+    pub required: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min: Option<Number>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max: Option<Number>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step: Option<Number>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_length: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub options: Option<Vec<Choice>>,
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Column {
@@ -18,6 +62,30 @@ pub struct Column {
     pub hide_below: Option<Breakpoint>,
     #[serde(flatten)]
     pub kind: ColumnKind,
+}
+
+impl Column {
+    /// Inline editing specification when enabled on this column.
+    #[must_use]
+    pub fn editable(&self) -> Option<&EditableCellSpec> {
+        match &self.kind {
+            ColumnKind::Text { editable, .. }
+            | ColumnKind::Number { editable, .. }
+            | ColumnKind::Money { editable, .. }
+            | ColumnKind::Badge { editable, .. } => editable.as_ref(),
+            ColumnKind::Toggle | ColumnKind::Date { .. } | ColumnKind::Image { .. } => None,
+        }
+    }
+
+    pub(crate) fn editable_slot_mut(&mut self) -> Option<&mut Option<EditableCellSpec>> {
+        match &mut self.kind {
+            ColumnKind::Text { editable, .. }
+            | ColumnKind::Number { editable, .. }
+            | ColumnKind::Money { editable, .. }
+            | ColumnKind::Badge { editable, .. } => Some(editable),
+            ColumnKind::Toggle | ColumnKind::Date { .. } | ColumnKind::Image { .. } => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -37,6 +105,8 @@ pub enum ColumnKind {
         /// Render the cell as a plain `<a href>` link bypassing the SPA router using `Row._urls[name]`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         link: Option<TextLink>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        editable: Option<EditableCellSpec>,
     },
     Number {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -44,6 +114,8 @@ pub enum ColumnKind {
         /// Unit after the number, such as `cái`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         suffix: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        editable: Option<EditableCellSpec>,
     },
     Money {
         /// ISO 4217 code.
@@ -51,9 +123,13 @@ pub enum ColumnKind {
         /// Minor-unit digits: the value is an integer count of 10^-decimals units. `None` = 0, as for VND.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         decimals: Option<u8>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        editable: Option<EditableCellSpec>,
     },
     Badge {
         options: Vec<BadgeOption>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        editable: Option<EditableCellSpec>,
     },
     /// Shows a boolean; not editable in the row.
     Toggle,

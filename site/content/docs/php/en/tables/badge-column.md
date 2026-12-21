@@ -48,6 +48,26 @@ BadgeColumn::make('status')
     ->hideBelow(Breakpoint::Md);
 ```
 
+### `editable` and `editableOptions` {#editable}
+
+Enables inline status switching via a `Popover` select control, inheriting static choices from the matching `Select` or `Radio` field in `Resource::form()`. Use `->editableOptions([...])` to restrict inline edits to a non-empty subset of those choices.
+
+```php check="BadgeColumn,Color,option,editable,editableOptions"
+BadgeColumn::make('status')
+    ->option('new', 'Pending', Color::Warning)
+    ->option('ship', 'Shipping', Color::Info)
+    ->option('paid', 'Paid', Color::Success)
+    ->editable();
+
+BadgeColumn::make('status')
+    ->option('new', 'Pending', Color::Warning)
+    ->option('ship', 'Shipping', Color::Info)
+    ->editableOptions([
+        'new' => 'Pending',
+        'ship' => 'Shipping',
+    ]);
+```
+
 ## Testing {#testing}
 
 ```php check="Json,Rows"
@@ -58,6 +78,7 @@ $rows = Json::decode(Rows::class, $response->getContent());
 ```
 
 :::cards
+- tables/inline-editing | Inline cell editing | Switch status badges inline with per-row policy gating.
 - tables/select-filter | SelectFilter | Pair with `SelectFilter::make('status')->chips()` for one-click status filtering.
 - reference/icons-and-colors | Icons, colors and layout tokens | Reference all five `Color` enum cases.
 :::

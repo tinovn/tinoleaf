@@ -59,6 +59,17 @@ MoneyColumn::make(Product::price)
     .hide_below(Breakpoint::Md)
 ```
 
+### `editable` {#editable}
+
+Bật sửa số tiền trực tiếp trong ô bằng `Popover` có đơn vị tiền tệ, tự động kế thừa `required`, `min`, `max`, `disabled_when` / `visible_when` từ `MoneyInput` tương ứng trong `Resource::form()` và kiểm qua `Resource::UpdateInput`.
+
+```rust check="MoneyColumn,make,label,sortable,editable"
+MoneyColumn::make(Product::price)
+    .label("Giá bán")
+    .sortable()
+    .editable()
+```
+
 ## Kiểm thử {#kiem-thu}
 
 ```rust check="get,acting_as,assert_ok"
@@ -67,6 +78,7 @@ rows.assert_ok();
 ```
 
 :::cards
+- tables/inline-editing | Sửa trực tiếp trong ô | Sửa giá nhanh bằng `Popover` có kiểm lỗi `422` tại chỗ.
 - forms/money-input | MoneyInput | Ô nhập tiền tệ số nguyên trên biểu mẫu.
 - core-concepts/localization-and-money | Tiếng Việt, tiền VND và múi giờ | Quy ước lưu số nguyên tiền tệ trong `schema/v1`.
 :::

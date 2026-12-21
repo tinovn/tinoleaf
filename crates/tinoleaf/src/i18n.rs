@@ -53,6 +53,9 @@ pub(crate) enum Text {
     TablePrefUnknownColumn,
     TablePrefLockedColumn,
     TablePrefInvalidDensity,
+    CellRequestInvalid,
+    CellColumnNotEditable,
+    CellFieldLocked,
 }
 
 impl Text {
@@ -144,6 +147,12 @@ impl Text {
             (Self::TablePrefLockedColumn, Locale::En) => "Locked columns cannot be hidden.",
             (Self::TablePrefInvalidDensity, Locale::Vi) => "Mật độ dòng phải là default hoặc compact.",
             (Self::TablePrefInvalidDensity, Locale::En) => "Row density must be default or compact.",
+            (Self::CellRequestInvalid, Locale::Vi) => "Dữ liệu cập nhật ô không hợp lệ.",
+            (Self::CellRequestInvalid, Locale::En) => "The cell update payload is not valid.",
+            (Self::CellColumnNotEditable, Locale::Vi) => "Cột này không cho phép sửa trực tiếp.",
+            (Self::CellColumnNotEditable, Locale::En) => "This column cannot be edited inline.",
+            (Self::CellFieldLocked, Locale::Vi) => "Trường này đang bị khoá trên bản ghi hiện tại.",
+            (Self::CellFieldLocked, Locale::En) => "This field is locked on the current record.",
             (Self::UnknownTrashed, Locale::Vi) => "Bộ lọc thùng rác không hợp lệ.",
             (Self::UnknownTrashed, Locale::En) => "The trash filter is not valid.",
             (Self::UnknownRange, Locale::Vi) => "Biểu đồ không có khoảng thời gian này.",

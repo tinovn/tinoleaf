@@ -138,6 +138,7 @@ pub(crate) async fn show_form<U: Authenticatable>(
         force_delete: false,
         trashed: false,
         actions: BTreeMap::new(),
+        editable_columns: Vec::new(),
     };
     Ok(Json(Record {
         key: block_id,

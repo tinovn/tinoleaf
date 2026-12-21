@@ -26,6 +26,7 @@ final readonly class TextColumn implements Column, JsonSerializable
         public bool $copyable = false,
         public ?int $limit = null,
         public ?TextLink $link = null,
+        public ?EditableCellSpec $editable = null,
     ) {
         $this->type = self::TYPE;
     }

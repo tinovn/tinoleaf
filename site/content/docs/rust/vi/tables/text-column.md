@@ -127,6 +127,14 @@ Biến giá trị ô thành thẻ `<a href>` thường đi thẳng qua trình du
 
 URL sai luật hoặc closure trả `None` sẽ bị bỏ khỏi `_urls` (ô vẽ chữ thường như cũ) và máy chủ ghi `warn` tối đa một lần cho mỗi cột trong một request.
 
+### `editable` {#editable}
+
+Bật sửa trực tiếp trong ô bằng `Popover` điều khiển (gửi `PATCH {path}/_records/{resource}/{key}/_cell`). Cột không được gắn `.belongs_to(..)` hay `.url(..)`, và phải có một `TextInput` cùng tên không khoá tĩnh trong `Resource::form()` để kế thừa `required`, `max_length`, `disabled_when` / `visible_when` và luật `UpdateInput`.
+
+```rust check="TextColumn,make,label,editable"
+TextColumn::make(Product::name).label("Sản phẩm").editable()
+```
+
 ## Kiểm thử {#kiem-thu}
 
 ```rust check="get,acting_as,assert_ok"
@@ -135,6 +143,7 @@ rows.assert_ok();
 ```
 
 :::cards
+- tables/inline-editing | Sửa trực tiếp trong ô | Cơ chế `Popover`, `row._can.editable_columns` và bảo mật `PATCH /_cell`.
 - forms/text-input | TextInput | Ô nhập chữ một dòng trên biểu mẫu tạo và sửa.
 - tables/search-and-filters | Tìm kiếm và bộ lọc | Cơ chế tìm tiếng Việt không dấu và danh sách trắng `sort`.
 :::

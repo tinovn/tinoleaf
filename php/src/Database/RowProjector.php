@@ -24,6 +24,7 @@ use Tinoleaf\Schema\NumberColumn as SchemaNumberColumn;
 use Tinoleaf\Schema\Omit;
 use Tinoleaf\Schema\PaginatorLink;
 use Tinoleaf\Schema\Row;
+use Tinoleaf\Schema\RowCan;
 use Tinoleaf\Schema\Rows;
 use Tinoleaf\Schema\TextColumn as SchemaTextColumn;
 use Tinoleaf\Schema\ToggleColumn as SchemaToggleColumn;
@@ -60,6 +61,7 @@ final class RowProjector
         iterable $records,
         ?Table $table = null,
         ?array $columns = null,
+        bool $includeEditable = false,
     ): array {
         $recordList = [];
         foreach ($records as $record) {
@@ -90,6 +92,16 @@ final class RowProjector
         /** @var list<array<string, string>> $urlsList */
         $urlsList = [];
 
+        $formFields = null;
+        if ($includeEditable && ResourceInspector::hasDeclaredForm($resourceClass)) {
+            foreach ($resolvedColumns as $col) {
+                if ($col instanceof Column && $col->isEditable()) {
+                    $formFields = $resourceClass::form(Form::make())->allFields();
+                    break;
+                }
+            }
+        }
+
         foreach ($recordList as $i => $record) {
             [$can, $actionUrls] = RecordScope::rowCan(
                 resourceClass: $resourceClass,
@@ -101,6 +113,22 @@ final class RowProjector
                 panel: $panel,
                 warnedActions: $warnedActions,
             );
+
+            if ($formFields !== null && $can->update && ! $can->trashed) {
+                $editableCols = RecordWriter::editableColumnsForRow($resolvedColumns, $formFields, $record);
+                if ($editableCols !== []) {
+                    $can = new RowCan(
+                        update: $can->update,
+                        delete: $can->delete,
+                        view: $can->view,
+                        restore: $can->restore,
+                        force_delete: $can->force_delete,
+                        trashed: $can->trashed,
+                        actions: $can->actions,
+                        editable_columns: $editableCols,
+                    );
+                }
+            }
 
             $keys[$i] = Values::key($record->getKey());
             $cans[$i] = $can;

@@ -1,17 +1,30 @@
-// Filter row of a list or relation table (tino-ui FilterBar, docs/quy-cach-bang.md §2): search first; the first
-// `select` filter with `display: chips` becomes the chip group; `date_range` filters render inline with
-// `DateRangeInput variant="filter"` (and optional quick presets); other filters (plus `_trashed` when soft deletes
-// are on) are drop-downs. When there are 2+ select drop-downs or `table.advanced_filters` is configured, FilterBar
-// collapses selects + `SentenceFilterBuilder` into the "Bộ lọc" button with an active badge count.
+// Filter toolbar of a list or relation table composed from tino-ui primitives:
+// - Row 1 (primary): search box + filter trigger ("Bộ lọc" popover/drawer or single inline select) + optional
+//   `trailing` slot (e.g., "Tuỳ chỉnh bảng") aligned to the right edge at every viewport width (below `md`: search
+//   on line 1, filter trigger left + `trailing` right on line 2). Keyboard Tab order follows visual order.
+// - Row 2 (secondary, when status chips and/or `date_range` filters exist): chips on the left (shrinking with
+//   horizontal scroll when narrow) and labeled `DateRangeFilter` controls flush right at `md`+, stacked below `md`.
+// - Row 3 (active strip): removable active filter pills + "Xoá lọc".
+// When `table.advanced_filters` is configured, the desktop "Bộ lọc" popover widens to ~656 px (capped at
+// `calc(100vw - 2rem)`) for single-row sentence conditions and omits the redundant panel-footer "Xoá lọc" button
+// because `SentenceFilterBuilder` already exposes "Xoá điều kiện" + "Áp dụng" and the active strip has "Xoá lọc".
 import { useQueries } from "@tanstack/react-query";
-import { Fragment } from "react";
+import { ListFilter, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import {
+  Button,
+  cx,
   DateRangeInput,
-  FilterBar,
+  Drawer,
+  FilterChips,
+  FOCUS_RING,
+  SearchBox,
   SelectInput,
   setFilter,
   setQuery,
-  type FilterBarActiveItem,
+  useFloating,
+  useLabels,
   type FilterBarSelect,
 } from "../../tino-ui";
 import { queryKeys, useApi } from "../../api/queries";
@@ -32,6 +45,143 @@ import { SentenceFilterBuilder } from "./sentence-filter-builder";
 import { useImeSafeSearch } from "./use-ime-safe-search";
 import { defaultFilterValue, resetListFilters, setFilterRules, setTrashed, type ListState } from "./use-list-params";
 
+const subWide = (cb: () => void) => {
+  const mq = window.matchMedia?.("(min-width: 768px)");
+  mq?.addEventListener("change", cb);
+  return () => mq?.removeEventListener("change", cb);
+};
+const isWideNow = () => window.matchMedia?.("(min-width: 768px)").matches ?? window.innerWidth >= 768;
+
+interface CollapsedFilterPanelProps {
+  selects: FilterBarSelect[];
+  collapsedCount: number;
+  widePopover: boolean;
+  labels: ReturnType<typeof useLabels>;
+  onClear?: () => void;
+  children?: ReactNode;
+}
+
+function CollapsedFilterPanel({ selects, collapsedCount, widePopover, labels, onClear, children }: CollapsedFilterPanelProps) {
+  const [open, setOpen] = useState(false);
+  const isWide = useSyncExternalStore(subWide, isWideNow);
+  const panelId = useId();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useFloating<HTMLDivElement>(open && isWide, buttonRef, "bottom-start");
+
+  useEffect(() => {
+    if (!open || !isWide) return;
+    const pop = popoverRef.current;
+    const btn = buttonRef.current;
+    pop?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) {
+        e.preventDefault();
+        setOpen(false);
+        btn?.focus();
+      }
+    };
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (pop?.contains(target) || btn?.contains(target)) return;
+      const inside = pop?.contains(document.activeElement);
+      setOpen(false);
+      if (inside) setTimeout(() => (!document.activeElement || document.activeElement === document.body) && btn?.focus(), 0);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onDown);
+    };
+  }, [open, isWide, popoverRef]);
+
+  const fields = (
+    <div className="space-y-3">
+      {selects.length > 0 && (
+        <div className={cx("grid gap-3", widePopover && "md:grid-cols-2")}>
+          {selects.map((s) => (
+            <label key={s.key} className="block space-y-1.5">
+              <span className="block text-[13px] font-semibold text-ink-2">{s.label}</span>
+              <SelectInput
+                size={isWide ? "sm" : "md"}
+                value={s.value}
+                disabled={s.disabled}
+                onChange={(e) => s.onChange(e.target.value)}
+                options={s.options}
+              />
+            </label>
+          ))}
+        </div>
+      )}
+      {children}
+    </div>
+  );
+
+  const clearBtn = onClear ? (
+    <Button kind="ghost" size="sm" onClick={onClear} className="text-brand-ink">
+      {labels.clearFilters}
+    </Button>
+  ) : undefined;
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open && isWide ? panelId : undefined}
+        onClick={() => setOpen((v) => !v)}
+        className={cx(
+          "inline-flex h-[38px] shrink-0 cursor-pointer items-center gap-2 rounded-full px-3.5 text-sm font-medium text-ink whitespace-nowrap ring-inset transition-colors",
+          FOCUS_RING,
+          collapsedCount > 0 ? "bg-brand-50 ring-brand-ink hover:bg-brand-100" : "bg-panel ring-line-2 hover:ring-ink-4",
+          open ? "ring-[1.5px] ring-brand-ink" : "ring-1",
+        )}
+      >
+        <ListFilter
+          aria-hidden="true"
+          className={cx("size-4 shrink-0", open || collapsedCount > 0 ? "text-brand-ink" : "text-ink-2")}
+          strokeWidth={2}
+        />
+        <span>{labels.filtersButton}</span>
+        {collapsedCount > 0 && (
+          <>
+            {" "}
+            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-fill px-1.5 text-xs leading-none font-semibold text-on-brand tabular-nums">
+              {collapsedCount}
+            </span>
+          </>
+        )}
+      </button>
+
+      {open &&
+        isWide &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            id={panelId}
+            role="dialog"
+            aria-label={labels.filtersButton}
+            tabIndex={-1}
+            className={cx(
+              "z-90 flex max-h-[calc(100vh-16px)] max-w-[calc(100vw-2rem)] flex-col rounded-2xl bg-panel text-sm text-ink shadow-pop focus:outline-hidden",
+              widePopover ? "w-[640px]" : "w-[300px]",
+            )}
+          >
+            <div className="min-h-0 flex-1 overflow-y-auto p-4">{fields}</div>
+            {clearBtn && <footer className="flex justify-end border-t border-line px-4 py-2.5">{clearBtn}</footer>}
+          </div>,
+          document.body,
+        )}
+
+      <Drawer open={open && !isWide} onClose={() => setOpen(false)} title={labels.filtersButton} footer={clearBtn}>
+        {fields}
+      </Drawer>
+    </>
+  );
+}
+
 export interface ListFiltersProps {
   resource: string;
   label: string;
@@ -42,6 +192,8 @@ export interface ListFiltersProps {
   setState: (next: ListState) => void;
   /** Optional custom placeholder for the search box (used by embedded relation tables). */
   searchPlaceholder?: string;
+  /** Optional trailing toolbar control (e.g., "Tuỳ chỉnh bảng") placed at the end of the primary row. */
+  trailing?: ReactNode;
   className?: string;
 }
 
@@ -54,9 +206,11 @@ export function ListFilters({
   state,
   setState,
   searchPlaceholder,
+  trailing,
   className,
 }: ListFiltersProps) {
   const t = useText();
+  const labels = useLabels();
   const api = useApi();
   const filters: Filter[] = table.filters ?? [];
   const advancedFields = table.advanced_filters ?? [];
@@ -69,18 +223,15 @@ export function ListFilters({
       staleTime: 60_000,
     })),
   });
-  const choicesOf = (f: Filter): Choice[] => {
-    if (f.type === "ternary") {
-      return [
-        { value: "true", label: f.true_label ?? t.valueYes },
-        { value: "false", label: f.false_label ?? t.valueNo },
-      ];
-    }
-    if (f.type === "date_range") {
-      return [];
-    }
-    return f.options ?? loaded[remote.indexOf(f)]?.data?.data ?? [];
-  };
+  const choicesOf = (f: Filter): Choice[] =>
+    f.type === "ternary"
+      ? [
+          { value: "true", label: f.true_label ?? t.valueYes },
+          { value: "false", label: f.false_label ?? t.valueNo },
+        ]
+      : f.type === "date_range"
+        ? []
+        : (f.options ?? loaded[remote.indexOf(f)]?.data?.data ?? []);
 
   const search = useImeSafeSearch((q) => {
     if (q !== state.q) setState(setQuery(state, q));
@@ -118,61 +269,44 @@ export function ListFilters({
   const collapseSelects = selects.length >= 2 || hasAdvancedFilters;
   const activeRules = state.rules?.rules ?? [];
   const collapsedCount = collapseSelects
-    ? selectFilters.reduce((count, f) => {
-        const current = state.filters[f.name] ?? "";
-        const fallback = defaultFilterValue(f) ?? "";
-        return count + (current !== fallback ? 1 : 0);
-      }, 0) +
+    ? selectFilters.filter((f) => (state.filters[f.name] ?? "") !== (defaultFilterValue(f) ?? "")).length +
       (table.soft_deletes && state.trashed ? 1 : 0) +
       activeRules.length
-    : undefined;
+    : 0;
 
-  const active: FilterBarActiveItem[] = [];
+  const active: Array<{ key: string; label: string; onRemove: () => void }> = [];
+  const pushActive = (key: string, label: string, onRemove: () => void) => active.push({ key, label, onRemove });
   if (state.q.trim()) {
-    active.push({ key: "q", label: `${t.filterKeyword}: ${state.q.trim()}`, onRemove: () => setState(setQuery(state, "")) });
+    pushActive("q", `${t.filterKeyword}: ${state.q.trim()}`, () => setState(setQuery(state, "")));
   }
   for (const f of filters) {
     const value = state.filters[f.name];
     if (!value) continue;
-    if (f.type === "date_range") {
-      const chipLabel = formatDateRangeChip(f.label, value, locale, t);
-      if (chipLabel) {
-        active.push({ key: f.name, label: chipLabel, onRemove: () => set(f.name)("") });
-      }
-      continue;
-    }
-    const choice = choicesOf(f).find((c) => c.value === value);
-    active.push({ key: f.name, label: `${f.label}: ${choice?.label ?? value}`, onRemove: () => set(f.name)("") });
+    const chipLabel =
+      f.type === "date_range"
+        ? formatDateRangeChip(f.label, value, locale, t)
+        : `${f.label}: ${choicesOf(f).find((c) => c.value === value)?.label ?? value}`;
+    if (chipLabel) pushActive(f.name, chipLabel, () => set(f.name)(""));
   }
   if (table.soft_deletes && state.trashed) {
-    const trashedLabel = state.trashed === "only" ? t.trashedOnly : t.trashedWith;
-    active.push({
-      key: "_trashed",
-      label: `${t.trashedLabel}: ${trashedLabel}`,
-      onRemove: () => setState(setTrashed(state, "")),
-    });
+    pushActive("_trashed", `${t.trashedLabel}: ${state.trashed === "only" ? t.trashedOnly : t.trashedWith}`, () =>
+      setState(setTrashed(state, "")),
+    );
   }
   if (state.rules && activeRules.length > 0) {
-    const advMap = new Map(advancedFields.map((f) => [f.name, f]));
-    const isAny = state.rules.match === "any";
-    activeRules.forEach((rule, idx) => {
-      const spec = advMap.get(rule.field);
-      const chipLabel = formatFilterRuleChip(rule, spec, locale, t, isAny && idx > 0);
-      active.push({
-        key: `_rule_${idx}`,
-        label: chipLabel,
-        onRemove: () => {
-          const remaining = activeRules.filter((_, i) => i !== idx);
-          setState(setFilterRules(state, toFilterQuery(state.rules!.match, remaining)));
-        },
-      });
-    });
+    const match = state.rules.match;
+    activeRules.forEach((rule, idx) =>
+      pushActive(
+        `_rule_${idx}`,
+        formatFilterRuleChip(rule, advancedFields.find((f) => f.name === rule.field), locale, t, match === "any" && idx > 0),
+        () => setState(setFilterRules(state, toFilterQuery(match, activeRules.filter((_, i) => i !== idx)))),
+      ),
+    );
   }
 
   const dateRangeControls =
-    dateRangeFilters.length > 0 ? (
-      <>
-        {dateRangeFilters.map((f) => {
+    dateRangeFilters.length > 0
+      ? dateRangeFilters.map((f) => {
           const { from, to } = parseDateRangeFilterValue(state.filters[f.name]);
           const activePreset = f.presets
             ? detectDateRangePreset(from, to, timezone, f.min_date, f.max_date)
@@ -187,7 +321,8 @@ export function ListFilters({
           ];
 
           return (
-            <Fragment key={f.name}>
+            <div key={f.name} className="flex flex-col gap-2 md:flex-row md:items-center">
+              <span className="text-xs font-medium text-ink-3 md:text-[13px] md:whitespace-nowrap">{f.label}</span>
               {f.presets && (
                 <SelectInput
                   variant="filter"
@@ -196,21 +331,13 @@ export function ListFilters({
                   options={presetOptions}
                   onChange={(e) => {
                     const nextVal = e.target.value;
-                    if (!nextVal) {
-                      set(f.name)("");
-                      return;
-                    }
-                    if (nextVal === "today" || nextVal === "7d" || nextVal === "30d" || nextVal === "month") {
-                      const range = resolveDateRangePreset(
-                        nextVal as DateRangePresetKey,
-                        timezone,
-                        f.min_date,
-                        f.max_date,
-                      );
-                      set(f.name)(encodeDateRangeFilterValue(range.from, range.to));
+                    if (!nextVal) set(f.name)("");
+                    else if (nextVal !== "custom") {
+                      const r = resolveDateRangePreset(nextVal as DateRangePresetKey, timezone, f.min_date, f.max_date);
+                      set(f.name)(encodeDateRangeFilterValue(r.from, r.to));
                     }
                   }}
-                  className="md:w-auto md:min-w-[144px] md:max-w-[220px] max-md:w-full"
+                  className="md:w-auto md:min-w-36 md:max-w-60 max-md:w-full"
                 />
               )}
               <DateRangeInput
@@ -222,11 +349,10 @@ export function ListFilters({
                 max={f.max_date}
                 onChange={(range) => set(f.name)(encodeDateRangeFilterValue(range.from, range.to))}
               />
-            </Fragment>
+            </div>
           );
-        })}
-      </>
-    ) : undefined;
+        })
+      : undefined;
 
   const sentenceBuilder = hasAdvancedFilters ? (
     <SentenceFilterBuilder
@@ -245,48 +371,109 @@ export function ListFilters({
     filters.length +
     (table.soft_deletes ? 1 : 0) +
     (hasAdvancedFilters ? 1 : 0);
-  const hasDefaultFilter = filters.some((f) => defaultFilterValue(f) !== undefined);
+  const showActive =
+    controls >= 2 ||
+    filters.some((f) => defaultFilterValue(f) !== undefined) ||
+    hasAdvancedFilters ||
+    dateRangeFilters.length > 0;
+  const clearAllFilters = () => setState(resetListFilters(state, table));
 
-  if (controls === 0) return null;
+  if (controls === 0 && !trailing) return null;
+
   return (
-    <div {...search.handlers} className={className}>
-      <FilterBar
-        label={t.listFilters(lowerFirst(label, locale))}
-        search={
-          searchable.length
-            ? {
-                value: state.q,
-                onChange: search.onChange,
-                placeholder: searchPlaceholder ?? t.listSearch(searchable),
-                delay: 300,
-              }
-            : undefined
-        }
-        selects={selects.length ? selects : undefined}
-        collapseSelects={collapseSelects}
-        collapsedCount={collapsedCount}
-        chips={
-          chipFilter
-            ? {
-                label: chipFilter.label,
-                value: state.filters[chipFilter.name] ?? "",
-                onChange: set(chipFilter.name),
-                options: [["", t.filterAll], ...choicesOf(chipFilter).map((c): [string, string] => [c.value, c.label])],
-              }
-            : undefined
-        }
-        actions={collapseSelects ? dateRangeControls : undefined}
-        active={
-          controls >= 2 || hasDefaultFilter || hasAdvancedFilters || dateRangeFilters.length > 0
-            ? {
-                items: active,
-                onClear: () => setState(resetListFilters(state, table)),
-              }
-            : undefined
-        }
-      >
-        {collapseSelects ? sentenceBuilder : dateRangeControls}
-      </FilterBar>
+    <div
+      {...search.handlers}
+      role="group"
+      aria-label={t.listFilters(lowerFirst(label, locale))}
+      className={cx("min-w-0 space-y-2.5", className)}
+    >
+      {(searchable.length > 0 || collapseSelects || selects.length > 0 || Boolean(trailing)) && (
+        <div className="flex flex-wrap items-center gap-2.5">
+          {searchable.length > 0 && (
+            <SearchBox
+              variant="filter"
+              value={state.q}
+              onChange={search.onChange}
+              placeholder={searchPlaceholder ?? t.listSearch(searchable)}
+              delay={300}
+              className="min-w-0 flex-[0_1_320px] max-desk:flex-[1_1_100%]"
+            />
+          )}
+          {collapseSelects ? (
+            <CollapsedFilterPanel
+              selects={selects}
+              collapsedCount={collapsedCount}
+              widePopover={hasAdvancedFilters}
+              labels={labels}
+              onClear={showActive && selects.length > 0 ? clearAllFilters : undefined}
+            >
+              {sentenceBuilder}
+            </CollapsedFilterPanel>
+          ) : (
+            selects.map((s) => (
+              <SelectInput
+                key={s.key}
+                variant="filter"
+                aria-label={s.label}
+                value={s.value}
+                disabled={s.disabled}
+                onChange={(e) => s.onChange(e.target.value)}
+                options={s.options}
+                className={cx("md:w-auto md:min-w-36 md:max-w-60", trailing ? "max-md:min-w-0 max-md:flex-1" : "max-md:w-full")}
+              />
+            ))
+          )}
+          {trailing && <div className="ml-auto flex shrink-0 items-center gap-2">{trailing}</div>}
+        </div>
+      )}
+
+      {(chipFilter || dateRangeControls) && (
+        <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between md:gap-3">
+          {chipFilter && (
+            <FilterChips
+              value={state.filters[chipFilter.name] ?? ""}
+              options={[["", t.filterAll], ...choicesOf(chipFilter).map((c): [string, string] => [c.value, c.label])]}
+              onChange={set(chipFilter.name)}
+              label={chipFilter.label}
+              className="min-w-0 max-md:w-full md:flex-1"
+            />
+          )}
+          {dateRangeControls && (
+            <div className="flex flex-col gap-2.5 md:ml-auto md:shrink-0 md:flex-row md:flex-wrap md:items-center md:justify-end md:gap-2">
+              {dateRangeControls}
+            </div>
+          )}
+        </div>
+      )}
+
+      {showActive && active.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px]">
+          <span className="text-ink-3">{labels.activeFilters}</span>
+          {active.map((item) => (
+            <span
+              key={item.key}
+              className="inline-flex h-7 max-w-full items-center gap-0.5 rounded-full bg-panel-3 pr-1 pl-2.5 font-medium text-ink-2"
+            >
+              <span className="truncate">{item.label}</span>
+              <button
+                type="button"
+                onClick={item.onRemove}
+                aria-label={labels.removeFilter(item.label)}
+                className={cx("grid size-5 shrink-0 place-items-center rounded-full hover:bg-line-2 hover:text-ink", FOCUS_RING)}
+              >
+                <X aria-hidden="true" className="size-3.5" strokeWidth={2.2} />
+              </button>
+            </span>
+          ))}
+          <button
+            type="button"
+            onClick={clearAllFilters}
+            className={cx("rounded-md px-1 font-semibold text-brand-ink hover:underline", FOCUS_RING)}
+          >
+            {labels.clearFilters}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -22,7 +22,7 @@ use laravel::model::{Column, Model};
 
 use crate::label::{default_label, relation_key};
 use crate::link_url::ErasedUrlResolver;
-use crate::schema::{self, Breakpoint, ColumnKind, TextLink};
+use crate::schema::{self, Breakpoint, Choice, ColumnKind, EditableCellKind, EditableCellSpec, TextLink};
 
 /// A `belongs_to` link used to show or choose a related record: the server reads `title` of the record
 /// of model `model` whose key is in `foreign_key`, through that model's resource (its `query(user)` and
@@ -69,6 +69,10 @@ pub(crate) struct ColumnSpec {
     pub(crate) relation: Option<Relation>,
     /// Optional per-record safe relative link URL resolver (`TextColumn::url`).
     pub(crate) url: Option<ErasedUrlResolver>,
+    /// Whether `.editable()` was declared on this column.
+    pub(crate) editable: bool,
+    /// Optional subset of choices declared via `BadgeColumn::editable_options`.
+    pub(crate) editable_options: Option<Vec<Choice>>,
 }
 
 /// A column of a table of model `M`, as [`Table::column`](crate::Table::column) takes it. Every column
@@ -124,6 +128,8 @@ impl ColumnBase {
             source: self.column,
             relation,
             url: None,
+            editable: false,
+            editable_options: None,
         }
     }
 }
@@ -168,6 +174,7 @@ pub struct TextColumn<M> {
     relation: Option<Relation>,
     url: Option<ErasedUrlResolver>,
     download: bool,
+    editable: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -184,6 +191,7 @@ impl<M: Model> TextColumn<M> {
             relation: None,
             url: None,
             download: false,
+            editable: false,
             model: PhantomData,
         }
     }
@@ -259,6 +267,14 @@ impl<M: Model> TextColumn<M> {
         self.download = true;
         self
     }
+
+    /// Enables inline cell editing via a controlled popover backed by `PATCH {path}/_records/{resource}/{key}/_cell`,
+    /// inheriting validation rules, `disabled_when`, and `visible_when` from the matching field in `Resource::form`.
+    #[must_use]
+    pub fn editable(mut self) -> Self {
+        self.editable = true;
+        self
+    }
 }
 
 impl<M> From<TextColumn<M>> for TableColumn<M> {
@@ -272,15 +288,26 @@ impl<M> From<TextColumn<M>> for TableColumn<M> {
             (true, false) => Some(TextLink::Page),
             (false, false) => None,
         };
+        let editable = column.editable.then_some(EditableCellSpec {
+            kind: EditableCellKind::Text,
+            required: false,
+            min: None,
+            max: None,
+            step: None,
+            max_length: None,
+            options: None,
+        });
         let kind = ColumnKind::Text {
             description: column.description.map(str::to_owned),
             mono: column.mono,
             copyable: column.copyable,
             limit: column.limit,
             link,
+            editable,
         };
         let mut spec = column.base.spec(name, kind, column.relation);
         spec.url = column.url;
+        spec.editable = column.editable;
         TableColumn::new(spec)
     }
 }

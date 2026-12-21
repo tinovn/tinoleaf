@@ -62,6 +62,18 @@ NumberColumn::make('stock')
     ->hideBelow(Breakpoint::Lg);
 ```
 
+### `editable` {#editable}
+
+Bật sửa số trực tiếp trong ô bằng `Popover` điều khiển, tự động kế thừa `required`, `min`, `max`, `step`, `disabledWhen` / `visibleWhen` từ `NumberInput` tương ứng trong `Resource::form()` và kiểm qua `Resource::rules($record)`.
+
+```php check="NumberColumn,label,suffix,sortable,editable"
+NumberColumn::make('stock')
+    ->label('Tồn kho')
+    ->suffix('cái')
+    ->sortable()
+    ->editable();
+```
+
 ## Kiểm thử {#kiem-thu}
 
 ```php check="Json,Rows"
@@ -72,6 +84,7 @@ $rows = Json::decode(Rows::class, $response->getContent());
 ```
 
 :::cards
+- tables/inline-editing | Sửa trực tiếp trong ô | Sửa nhanh ô số bằng `Popover` và hợp đồng bảo mật `PATCH /_cell`.
 - forms/number-input | NumberInput | Ô nhập số có ngưỡng và đơn vị trên biểu mẫu PHP.
 - tables/money-column | MoneyColumn | Cột tiền tệ số nguyên mặc định VND.
 :::

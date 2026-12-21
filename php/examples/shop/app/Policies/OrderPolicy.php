@@ -26,7 +26,7 @@ final class OrderPolicy
 
     public function update(User $user, Order $order): bool
     {
-        return $user->is_admin;
+        return $user->is_admin && $order->status !== Order::STATUS_CANCEL;
     }
 
     public function delete(User $user, Order $order): bool

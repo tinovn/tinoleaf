@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use laravel::model::{Column, Model};
 
 use super::{ColumnBase, TableColumn, column_options};
-use crate::schema::ColumnKind;
+use crate::schema::{ColumnKind, EditableCellKind, EditableCellSpec};
 use crate::value::IntegerValue;
 
 /// A column shown as an amount of money: `MoneyColumn::make(Product::price)`, in VND unless
@@ -13,6 +13,7 @@ pub struct MoneyColumn<M> {
     base: ColumnBase,
     currency: String,
     decimals: Option<u8>,
+    editable: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -25,6 +26,7 @@ impl<M: Model> MoneyColumn<M> {
             base: ColumnBase::new(column.name()),
             currency: "VND".to_owned(),
             decimals: None,
+            editable: false,
             model: PhantomData,
         }
     }
@@ -48,15 +50,35 @@ impl<M: Model> MoneyColumn<M> {
         self.decimals = Some(decimals);
         self
     }
+
+    /// Enables inline cell editing via a controlled popover backed by `PATCH {path}/_records/{resource}/{key}/_cell`,
+    /// inheriting `min`, `max`, `required`, and conditions from the matching `MoneyInput` in `Resource::form`.
+    #[must_use]
+    pub fn editable(mut self) -> Self {
+        self.editable = true;
+        self
+    }
 }
 
 impl<M> From<MoneyColumn<M>> for TableColumn<M> {
     fn from(column: MoneyColumn<M>) -> Self {
         let name = column.base.column.to_owned();
+        let editable = column.editable.then_some(EditableCellSpec {
+            kind: EditableCellKind::Money,
+            required: false,
+            min: None,
+            max: None,
+            step: None,
+            max_length: None,
+            options: None,
+        });
         let kind = ColumnKind::Money {
             currency: column.currency,
             decimals: column.decimals,
+            editable,
         };
-        TableColumn::new(column.base.spec(name, kind, None))
+        let mut spec = column.base.spec(name, kind, None);
+        spec.editable = column.editable;
+        TableColumn::new(spec)
     }
 }
