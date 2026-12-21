@@ -412,16 +412,19 @@ final class PanelChecker
 
         $profile = $panel->getProfile();
         if ($profile !== null) {
-            $minLen = self::extractProfileMinLength($profile);
-            if ($minLen !== null && ($minLen < 8 || $minLen > 128)) {
+            $minLen = $profile->getPasswordMinLength();
+            if ($minLen < 8 || $minLen > 128) {
                 throw PanelConfigurationException::forPanel(
                     $id,
                     "PasswordMinLength({$minLen}) must be 8 to 128.",
                 );
             }
 
-            [$issuerSet, $issuer] = self::extractProfileTwoFactorIssuer($profile);
-            if ($issuerSet && (trim($issuer) === '' || mb_strlen($issuer, 'UTF-8') > 60 || str_contains($issuer, ':'))) {
+            $issuer = $profile->getTwoFactorIssuer();
+            if (
+                $issuer !== null
+                && (trim($issuer) === '' || mb_strlen($issuer, 'UTF-8') > 60 || str_contains($issuer, ':'))
+            ) {
                 throw PanelConfigurationException::forPanel(
                     $id,
                     'TwoFactor(issuer) needs 1 to 60 characters without `:`.',
@@ -612,55 +615,5 @@ final class PanelChecker
                 $resourceClusterMap[$slug] = $idx;
             }
         }
-    }
-
-    private static function extractProfileMinLength(object $profile): ?int
-    {
-        foreach (['getPasswordMinLength', 'passwordMinLength'] as $getter) {
-            if (method_exists($profile, $getter)) {
-                $val = $profile->{$getter}();
-                if (is_int($val)) {
-                    return $val;
-                }
-            }
-        }
-
-        if (property_exists($profile, 'passwordMinLength') && is_int($profile->passwordMinLength)) {
-            return $profile->passwordMinLength;
-        }
-
-        return null;
-    }
-
-    /** @return array{0: bool, 1: string} */
-    private static function extractProfileTwoFactorIssuer(object $profile): array
-    {
-        $hasFlag = null;
-        foreach (['hasTwoFactor', 'isTwoFactorSet'] as $flagMethod) {
-            if (method_exists($profile, $flagMethod)) {
-                $hasFlag = (bool) $profile->{$flagMethod}();
-                break;
-            }
-        }
-
-        foreach (['getTwoFactorIssuer', 'twoFactorIssuer'] as $getter) {
-            if (method_exists($profile, $getter)) {
-                $val = $profile->{$getter}();
-                if (is_string($val)) {
-                    return [true, $val];
-                }
-
-                return [$hasFlag ?? false, ''];
-            }
-        }
-
-        if (property_exists($profile, 'twoFactorIssuer')) {
-            $val = $profile->twoFactorIssuer;
-            if (is_string($val)) {
-                return [$hasFlag ?? true, $val];
-            }
-        }
-
-        return [false, ''];
     }
 }
