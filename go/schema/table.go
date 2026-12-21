@@ -568,15 +568,15 @@ type EmptyState struct {
 
 // Table describes a resource list table's columns, filters, actions, sorting, and paging.
 type Table struct {
-	Columns       Columns        `json:"columns"`
-	Filters       Filters        `json:"filters,omitempty"`
-	Actions       []RowAction    `json:"actions,omitempty"`
-	BulkActions   []BulkAction   `json:"bulk_actions,omitempty"`
-	HeaderActions []CustomAction `json:"header_actions,omitempty"`
-	DefaultSort   *Sort          `json:"default_sort,omitempty"`
-	PerPage       int            `json:"per_page,omitzero"`
-	EmptyState    *EmptyState    `json:"empty_state,omitempty"`
-	SoftDeletes   bool           `json:"soft_deletes,omitzero"`
+	Columns         Columns           `json:"columns"`
+	Filters         Filters           `json:"filters,omitempty"`
+	Actions         []RowAction       `json:"actions,omitempty"`
+	BulkActions     []BulkAction      `json:"bulk_actions,omitempty"`
+	HeaderActions   []CustomAction    `json:"header_actions,omitempty"`
+	DefaultSort     *Sort             `json:"default_sort,omitempty"`
+	PerPage         int               `json:"per_page,omitzero"`
+	EmptyState      *EmptyState       `json:"empty_state,omitempty"`
+	SoftDeletes     bool              `json:"soft_deletes,omitzero"`
 	CSVExport       *CSVExportSpec    `json:"csv_export,omitempty"`
 	CSVImport       *CSVImportSpec    `json:"csv_import,omitempty"`
 	Reorderable     bool              `json:"reorderable,omitzero"`

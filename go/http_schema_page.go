@@ -269,6 +269,27 @@ func (p *Panel[U]) gateTableForUser(ctx context.Context, user *U, ct *compiledTa
 			tbl.DefaultSort = nil
 		}
 	}
+	if len(ct.advancedFilters) > 0 {
+		var allowedSpecs []schema.FilterFieldSpec
+		for _, af := range ct.advancedFilters {
+			if af.relation != nil {
+				target := p.resourceOf(af.relation.target.Type)
+				allowed := false
+				if target != nil {
+					var err error
+					allowed, err = target.canViewAny(ctx, user)
+					if err != nil {
+						return tbl, err
+					}
+				}
+				if !allowed {
+					continue
+				}
+			}
+			allowedSpecs = append(allowedSpecs, af.schema)
+		}
+		tbl.AdvancedFilters = allowedSpecs
+	}
 	return tbl, nil
 }
 

@@ -26,20 +26,22 @@ type tableBulkActionEntry struct {
 // Table declares the list page of a resource: columns, filters, row, header and bulk actions, default sort
 // and page size. Build it with NewTable in the resource's Table function.
 type Table struct {
-	columns       []Column
-	filters       []Filter
-	actions       []tableRowActionEntry
-	bulkActions   []tableBulkActionEntry
-	headerActions []HeaderActionDef
-	sortField     fieldRef
-	sortDesc      bool
-	reorderField  fieldRef
-	beforeReorder *beforeReorderDef
-	perPage       int
-	emptyState    *schema.EmptyState
-	emptyAction   *schema.EmptyStateAction
-	csvExport     CSVExportDef
-	csvImport     CSVImportDef
+	columns             []Column
+	filters             []Filter
+	autoAdvancedFilters bool
+	advancedFields      []*FilterField
+	actions             []tableRowActionEntry
+	bulkActions         []tableBulkActionEntry
+	headerActions       []HeaderActionDef
+	sortField           fieldRef
+	sortDesc            bool
+	reorderField        fieldRef
+	beforeReorder       *beforeReorderDef
+	perPage             int
+	emptyState          *schema.EmptyState
+	emptyAction         *schema.EmptyStateAction
+	csvExport           CSVExportDef
+	csvImport           CSVImportDef
 }
 
 // NewTable returns an empty table: 25 rows a page, newest record first.
@@ -50,6 +52,28 @@ func (t *Table) Column(c Column) *Table { t.columns = append(t.columns, c); retu
 
 // Filter adds a filter above the table.
 func (t *Table) Filter(f Filter) *Table { t.filters = append(t.filters, f); return t }
+
+// AdvancedFilters enables the sentence-based advanced filter builder (?rules=), automatically exposing
+// non-sensitive table columns and filters as filterable fields. Extra or overridden fields can be
+// declared with AdvancedFilterField or AdvancedFilterFields.
+func (t *Table) AdvancedFilters() *Table {
+	t.autoAdvancedFilters = true
+	return t
+}
+
+// AdvancedFilterField adds (or overrides an auto-derived) field in the table's sentence-based advanced
+// filter builder (?rules=).
+func (t *Table) AdvancedFilterField(f *FilterField) *Table {
+	t.advancedFields = append(t.advancedFields, f)
+	return t
+}
+
+// AdvancedFilterFields adds multiple fields to the table's sentence-based advanced filter builder (?rules=).
+// When called without AdvancedFilters(), only these explicit fields are exposed.
+func (t *Table) AdvancedFilterFields(fields ...*FilterField) *Table {
+	t.advancedFields = append(t.advancedFields, fields...)
+	return t
+}
 
 // ViewAction adds the row action that opens the read-only view page (shown when CanView allows the row).
 func (t *Table) ViewAction() *Table {
