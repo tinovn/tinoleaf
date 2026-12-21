@@ -1,0 +1,45 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tinoleaf\Schema;
+
+use JsonSerializable;
+use Tinoleaf\Schema\Attributes\ListOf;
+use Tinoleaf\Schema\Attributes\OneOf;
+
+/** Response of GET {path}/_schema?page=<page id> ($defs/Page). */
+final readonly class Page implements JsonSerializable
+{
+    use SerializesToSchemaJson;
+
+    /**
+     * @param  list<NavGroup>  $navigation
+     * @param  list<CustomAction>  $actions
+     * @param  list<Widget>  $widgets
+     * @param  list<RelationManager>  $relations
+     * @param  list<PanelLink>  $panels
+     */
+    public function __construct(
+        public int $schema,
+        public PanelInfo $panel,
+        #[ListOf(NavGroup::class)]
+        public array $navigation,
+        public PageMeta $page,
+        public ?Table $table = null,
+        public ?Form $form = null,
+        public ?Infolist $infolist = null,
+        #[ListOf(CustomAction::class)]
+        public array $actions = [],
+        #[OneOf(Widget::class)]
+        public array $widgets = [],
+        #[ListOf(RelationManager::class)]
+        public array $relations = [],
+        public ?GlobalSearchConfig $global_search = null,
+        #[ListOf(PanelLink::class)]
+        public array $panels = [],
+        public ?NotificationsConfig $notifications = null,
+        public ?ProfileCapabilities $profile = null,
+        public ?ClusterNav $cluster = null,
+    ) {}
+}

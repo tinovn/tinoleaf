@@ -1,0 +1,24 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tinoleaf\Schema;
+
+use JsonSerializable;
+
+/** Related-records manager rendered below an edit or view page ($defs/RelationManager). */
+final readonly class RelationManager implements JsonSerializable
+{
+    use SerializesToSchemaJson;
+
+    public function __construct(
+        public string $name,
+        public RelationKind $kind,
+        public string $title,
+        public ResourceMeta $resource,
+        public RelationCan $can,
+        public Table $table,
+        public ?Icon $icon = null,
+        public ?Form $form = null,
+    ) {}
+}
