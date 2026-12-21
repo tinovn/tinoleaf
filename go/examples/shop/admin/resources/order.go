@@ -322,7 +322,7 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 							tinoleaf.NewMoneyInput(&o.Total).
 								Label("Tổng").
 								Required().
-								DisabledWhen(tinoleaf.WhenIn(&o.Status, "paid", "cancel", "refund")),
+								DisabledWhen(tinoleaf.WhenIn(&o.Status, "cancel", "refund")),
 						),
 				)
 		},

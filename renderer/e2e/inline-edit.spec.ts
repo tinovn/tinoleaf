@@ -173,12 +173,12 @@ test("orders badge inline edit respects per-row disabled_when on total and can_u
   await expect(page.getByText("Đã cập nhật Trạng thái")).toBeVisible();
   await expect(statusPopover).toBeHidden();
 
-  // 2. Paid orders (`paid`): `Trạng thái` remains editable, while `Tổng` is locked by `disabled_when`.
-  await page.goto("/admin/orders?filter[status]=paid");
-  const paidRow = page.getByRole("main").locator("table tbody tr").first();
-  await expect(paidRow).toContainText("Đã thanh toán");
-  await expect(paidRow.getByRole("button", { name: /^Sửa Trạng thái: Đã thanh toán/ })).toBeVisible();
-  await expect(paidRow.getByRole("button", { name: /^Sửa Tổng:/ })).toHaveCount(0);
+  // 2. Refunded orders (`refund`): `Trạng thái` remains editable, while `Tổng` is locked by `disabled_when`.
+  await page.goto("/admin/orders?filter[status]=refund");
+  const refundRow = page.getByRole("main").locator("table tbody tr").first();
+  await expect(refundRow).toContainText("Hoàn tiền");
+  await expect(refundRow.getByRole("button", { name: /^Sửa Trạng thái: Hoàn tiền/ })).toBeVisible();
+  await expect(refundRow.getByRole("button", { name: /^Sửa Tổng:/ })).toHaveCount(0);
 
   // 3. Cancelled orders (`cancel`): `can_update` is false, so neither `Trạng thái` nor `Tổng` is inline-editable.
   await page.goto("/admin/orders?filter[status]=cancel");

@@ -300,7 +300,7 @@ impl Resource for OrderResource {
                     MoneyInput::make(Order::total)
                         .label("Tổng")
                         .required()
-                        .disabled_when(When::is_in(Order::status, ["paid", "cancel", "refund"])),
+                        .disabled_when(When::is_in(Order::status, ["cancel", "refund"])),
                 ),
         )
     }

@@ -199,7 +199,6 @@ final class OrderResource extends Resource
                             ->label('Tổng')
                             ->required()
                             ->disabledWhen(Condition::in('status', [
-                                Order::STATUS_PAID,
                                 Order::STATUS_CANCEL,
                                 Order::STATUS_REFUND,
                             ])),
