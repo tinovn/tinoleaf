@@ -1,4 +1,4 @@
-// tino-ui 2.20.0 (2bc7bfb). Không sửa tay: chạy sync
+// tino-ui 2.21.0 (fb38f53). Không sửa tay: chạy sync
 // Phần của DataTable: ô tiêu đề sắp xếp được, thanh công cụ, thanh chọn hàng loạt, hàng khung xương, nút icon của hàng.
 // 2.11.0 theo `.kh-tbl` của khu khách Tino: đầu bảng chữ 11 px viết hoa giãn chữ, ô đệm 14 / 16 px (ô đầu và ô cuối
 // 20 px), cột ngắn giữ một dòng.
@@ -195,25 +195,34 @@ export function SkeletonRows({
   rows = 5,
   cards = false,
   embedded = false,
+  compact = false,
 }: {
   cells: SkeletonCell[];
   rows?: number;
   cards?: boolean;
   embedded?: boolean;
+  compact?: boolean;
 }) {
   return Array.from({ length: rows }, (_, i) => (
     <tr
       key={i}
       className={cx(
-        "h-[52px] border-t border-line",
-        cards && cx("max-md:block max-md:h-auto max-md:py-3.5", embedded ? "max-md:px-0" : "max-md:px-4"),
+        compact ? "h-10" : "h-[52px]",
+        "border-t border-line",
+        cards &&
+          cx(
+            "max-md:block max-md:h-auto",
+            compact ? "max-md:py-2.5" : "max-md:py-3.5",
+            embedded ? "max-md:px-0" : "max-md:px-4",
+          ),
       )}
     >
       {cells.map((kind, j) => (
         <td
           key={j}
           className={cx(
-            "px-4 py-3.5",
+            "px-4",
+            compact ? "py-2" : "py-3.5",
             embedded ? "first:pl-0 last:pr-0" : "first:pl-5 last:pr-5",
             kind === "numeric" || kind === "actions" ? "text-right" : "text-left",
             cards && "max-md:block max-md:p-0 max-md:py-1 max-md:first:pl-0 max-md:last:pr-0",

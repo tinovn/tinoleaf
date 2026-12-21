@@ -1,4 +1,4 @@
-// tino-ui 2.20.0 (2bc7bfb). Không sửa tay: chạy sync
+// tino-ui 2.21.0 (fb38f53). Không sửa tay: chạy sync
 // DataTable của Tino v2 (hợp đồng chốt ở 2.0.0; trong dòng 2.x chỉ thêm prop tuỳ chọn). Xem docs/data-table.md.
 // - mode "client": bảng tự lọc, tìm (không dấu), sắp xếp, chia trang trên `rows`;
 // - mode "server": bảng chỉ hiện `rows` và phát state mới; app gọi API theo state (useTableState cùng tham số).
@@ -57,6 +57,9 @@ export interface DataTableFooterRow {
   strong?: boolean;
 }
 
+/** (2.21.0) Mật độ hiển thị của bảng: `"default"` (~52 px/dòng) hoặc `"compact"` (~40 px/dòng). */
+export type DataTableDensity = "default" | "compact";
+
 export interface DataTableProps<R> {
   columns: Column<R>[];
   rows: readonly R[];
@@ -105,6 +108,9 @@ export interface DataTableProps<R> {
    *  (chuẩn mới theo Tino: mỗi hàng thành thẻ, ô đầu rộng hết, nút thao tác góc phải trên, các ô còn lại lưới 2 cột
    *  có tên cột nhỏ phía trên). */
   mobile?: "table" | "cards";
+  /** (2.21.0) Mật độ hiển thị của bảng: `"default"` (mặc định, giữ nguyên đệm ô ~52 px) hoặc `"compact"` (giảm đệm
+   *  dọc ô còn ~40 px/dòng và thu gọn khe thẻ ở khổ hẹp tương ứng). */
+  density?: DataTableDensity;
   /** (2.11.0) Danh từ sau dòng tóm tắt ở chân bảng, VD "dịch vụ" → "1–20 / 135 dịch vụ". */
   noun?: string;
   /** Nhãn bảng cho trình đọc màn hình. */
@@ -260,9 +266,10 @@ function RowMenu({ items, label }: { items: MenuItem[]; label?: string }) {
 
 // Chế độ thẻ (mobile="cards", ≤ 767 px), như `.kh-tbl` của Tino ở khổ hẹp: hàng là lưới 2 cột, ô đầu rộng hết
 // (chừa chỗ cho nút thao tác ở góc phải trên), các ô khác có tên cột nhỏ phía trên, chữ căn trái.
-const cardRowClass = (embedded: boolean) =>
+const cardRowClass = (embedded: boolean, compact: boolean) =>
   cx(
-    "max-md:relative max-md:grid max-md:h-auto max-md:grid-cols-2 max-md:gap-x-3 max-md:gap-y-2.5 max-md:py-3.5",
+    "max-md:relative max-md:grid max-md:h-auto max-md:grid-cols-2 max-md:gap-x-3",
+    compact ? "max-md:gap-y-1.5 max-md:py-2.5" : "max-md:gap-y-2.5 max-md:py-3.5",
     embedded ? "max-md:px-0" : "max-md:px-4",
   );
 // Ô có `hideBelow` không nhận `max-md:block` (sẽ đè `max-*:hidden` và làm cột ẩn hiện lại trong thẻ).
@@ -316,6 +323,7 @@ export function DataTable<R>(props: DataTableProps<R>) {
   };
 
   const cards = props.mobile === "cards";
+  const compact = props.density === "compact";
   const embedded = Boolean(props.embedded);
   const hasActions = Boolean(rowActions || rowButtons);
   const span = columns.length + (selection ? 1 : 0) + (hasActions ? 1 : 0);
@@ -389,7 +397,7 @@ export function DataTable<R>(props: DataTableProps<R>) {
         <table aria-label={props.caption} aria-busy={loading || undefined} className={cx("w-full border-collapse text-sm", cards && "max-md:block")}>
           {/* Trống hoặc lỗi: bỏ đầu bảng như Tino, chỉ còn khối trạng thái. */}
           <thead className={cx(embedded ? "border-b border-line" : "bg-panel-2", "max-md:hidden", bodyNote != null && !loading && "hidden")}>
-            <tr className={cx("h-[46px]", hasTopBar && "border-t border-line")}>
+            <tr className={cx(compact ? "h-10" : "h-[46px]", hasTopBar && "border-t border-line")}>
               {selection && (
                 <th scope="col" className={cx("py-0", embedded ? "w-9 pl-0" : "w-11 pl-5")}>
                   <Checkbox checked={sel.all} onChange={sel.togglePage} aria-label={labels.selectAll} disabled={keys.length === 0} />
@@ -414,7 +422,7 @@ export function DataTable<R>(props: DataTableProps<R>) {
           </thead>
           <tbody className={cx(loading && view.rows.length > 0 && "opacity-60", cards && "max-md:block")}>
             {loading && view.rows.length === 0 && !props.error ? (
-              <SkeletonRows cells={skeleton} cards={cards} embedded={embedded} />
+              <SkeletonRows cells={skeleton} cards={cards} embedded={embedded} compact={compact} />
             ) : bodyNote ? (
               <tr className={cx(hasTopBar && "border-t border-line", cards && "max-md:block")}>
                 <td colSpan={span} className={cx("py-6", embedded ? "px-0" : "px-5", cards && "max-md:block")}>
@@ -434,11 +442,12 @@ export function DataTable<R>(props: DataTableProps<R>) {
                     aria-selected={selection ? selection.selected.has(key) : undefined}
                     aria-current={active || undefined}
                     className={cx(
-                      "h-[52px] border-t border-line transition-colors",
+                      compact ? "h-10" : "h-[52px]",
+                      "border-t border-line transition-colors",
                       !hasTopBar && "max-md:first:border-t-0",
                       active ? "bg-brand-50" : "hover:bg-panel-2",
                       clickable && "cursor-pointer focus:outline-hidden focus-kbd:bg-panel-2 focus-kbd:shadow-[inset_2px_0_0_var(--color-ink)]",
-                      cards && cardRowClass(embedded),
+                      cards && cardRowClass(embedded, compact),
                     )}
                   >
                     {selection && (
@@ -451,7 +460,7 @@ export function DataTable<R>(props: DataTableProps<R>) {
                         key={c.key}
                         className={cx(
                           cellClass(c, true, colIdx === 0, embedded),
-                          "py-3.5",
+                          compact ? "py-2" : "py-3.5",
                           cards && cardCell(Boolean(c.hideBelow)),
                           // Cột grow bỏ bề rộng đặt sẵn ở chế độ thẻ (đè style) để ô không bị co trong lưới 2 cột.
                           cards && c.grow && "max-md:w-auto! max-md:max-w-none",
@@ -475,7 +484,12 @@ export function DataTable<R>(props: DataTableProps<R>) {
                         className={cx(
                           "pl-2 text-right whitespace-nowrap",
                           embedded ? "pr-0" : "pr-5",
-                          cards && cx("max-md:absolute max-md:top-2.5 max-md:p-0", embedded ? "max-md:right-0" : "max-md:right-2.5"),
+                          cards &&
+                            cx(
+                              "max-md:absolute max-md:p-0",
+                              compact ? "max-md:top-1.5" : "max-md:top-2.5",
+                              embedded ? "max-md:right-0" : "max-md:right-2.5",
+                            ),
                         )}
                       >
                         {/* (2.3.0) Hàng không có thao tác nào: giữ ô cho thẳng cột, không vẽ nút "…" rỗng. */}
@@ -503,7 +517,7 @@ export function DataTable<R>(props: DataTableProps<R>) {
                 >
                   <td
                     colSpan={span}
-                    className={cx("py-3", embedded ? "px-0" : "px-5 max-md:px-4", cards && "max-md:block")}
+                    className={cx(compact ? "py-2" : "py-3", embedded ? "px-0" : "px-5 max-md:px-4", cards && "max-md:block")}
                   >
                     <div className="flex items-center justify-between gap-4">
                       <span className={item.strong ? "font-semibold text-ink" : "text-ink-2"}>{item.label}</span>

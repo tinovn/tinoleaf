@@ -1,10 +1,12 @@
-// tino-ui 2.20.0 (2bc7bfb). Không sửa tay: chạy sync
-// Popover (khung nổi không chặn trang, VD trợ giúp "?") và Tooltip (chú thích nền tối, bo 10).
+// tino-ui 2.21.0 (fb38f53). Không sửa tay: chạy sync
+// Popover (khung nổi không chặn trang, VD trợ giúp "?" hoặc sửa nhanh một ô) và Tooltip (chú thích nền tối, bo 10).
 // Cả hai vẽ qua portal ra <body>, định vị bằng useFloating.
-// Popover: nút mở có aria-expanded; Esc hoặc bấm ra ngoài thì đóng và trả focus về nút.
+// Popover: hỗ trợ tự quản hoặc điều khiển từ ngoài (`open` + `onOpenChange`, 2.21.0). Nút mở có aria-expanded;
+// Esc, bấm ra ngoài hoặc đặt `open=false` từ ngoài thì đóng và trả focus về nút mở (trừ khi bấm vào điều khiển khác).
 // Tooltip: hiện khi rê chuột hoặc focus phần tử con, Esc ẩn; gắn aria-describedby vào phần tử con.
 import {
   cloneElement,
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -14,7 +16,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useFloating, type Placement } from "./floating";
-import { useLayer, closeOnOutside } from "./use-overlay";
+import { useLayer } from "./use-overlay";
 import { cx, FOCUS_RING } from "./utils";
 
 export interface PopoverProps {
@@ -24,29 +26,107 @@ export interface PopoverProps {
   trigger: ReactNode;
   children: ReactNode;
   placement?: Placement;
+  /** (2.21.0) Trạng thái mở điều khiển từ ngoài; bỏ trống để Popover tự quản lý. */
+  open?: boolean;
+  /** (2.21.0) Gọi khi người dùng bấm nút mở, nhấn Esc hoặc bấm ra ngoài khung. */
+  onOpenChange?: (open: boolean) => void;
   triggerClassName?: string;
   className?: string;
 }
 
-export function Popover({ label, trigger, children, placement = "bottom-start", triggerClassName, className }: PopoverProps) {
-  const [open, setOpen] = useState(false);
+export function Popover({
+  label,
+  trigger,
+  children,
+  placement = "bottom-start",
+  open: openProp,
+  onOpenChange,
+  triggerClassName,
+  className,
+}: PopoverProps) {
+  const controlled = openProp !== undefined;
+  const [innerOpen, setInnerOpen] = useState(false);
+  const open = controlled ? openProp : innerOpen;
   const button = useRef<HTMLButtonElement>(null);
   const panel = useFloating(open, button, placement);
   const id = useId();
 
+  const onOpenChangeRef = useRef(onOpenChange);
+  useEffect(() => {
+    onOpenChangeRef.current = onOpenChange;
+  }, [onOpenChange]);
+
+  const prevOpen = useRef(open);
+  const closeReason = useRef<"escape" | "outside" | null>(null);
+  const outsideHadFocus = useRef(false);
+  const outsideTimer = useRef<number | null>(null);
+
+  const requestOpen = useCallback(
+    (next: boolean) => {
+      if (!controlled) setInnerOpen(next);
+      onOpenChangeRef.current?.(next);
+    },
+    [controlled],
+  );
+
   useLayer(open, () => {
-    setOpen(false);
-    button.current?.focus();
+    closeReason.current = "escape";
+    requestOpen(false);
   });
+
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
-      if (!panel.current?.contains(t) && !button.current?.contains(t)) closeOnOutside(panel.current, button.current, () => setOpen(false));
+      if (!panel.current?.contains(t) && !button.current?.contains(t)) {
+        closeReason.current = "outside";
+        outsideHadFocus.current = Boolean(panel.current?.contains(document.activeElement));
+        requestOpen(false);
+        // Nếu cha giữ open=true (bỏ qua onOpenChange(false)), xoá dấu để lần đóng từ ngoài về sau vẫn trả focus.
+        window.setTimeout(() => {
+          closeReason.current = null;
+        }, 0);
+      }
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
-  }, [open, panel]);
+  }, [open, panel, requestOpen]);
+
+  useEffect(() => {
+    const wasOpen = prevOpen.current;
+    prevOpen.current = open;
+    if (open) {
+      if (outsideTimer.current !== null) {
+        window.clearTimeout(outsideTimer.current);
+        outsideTimer.current = null;
+      }
+      return;
+    }
+    if (!wasOpen) return;
+    const reason = closeReason.current;
+    closeReason.current = null;
+    if (reason === "outside") {
+      if (!outsideHadFocus.current) return;
+      outsideTimer.current = window.setTimeout(() => {
+        outsideTimer.current = null;
+        const active = document.activeElement;
+        if ((!active || active === document.body) && button.current && document.contains(button.current)) {
+          button.current.focus();
+        }
+      }, 0);
+      return;
+    }
+    if (button.current && document.contains(button.current)) {
+      button.current.focus();
+    }
+  }, [open]);
+
+  useEffect(
+    () => () => {
+      if (outsideTimer.current !== null) window.clearTimeout(outsideTimer.current);
+    },
+    [],
+  );
 
   return (
     <>
@@ -56,7 +136,10 @@ export function Popover({ label, trigger, children, placement = "bottom-start", 
         aria-label={label}
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          closeReason.current = null;
+          requestOpen(!open);
+        }}
         className={cx(FOCUS_RING, triggerClassName)}
       >
         {trigger}
