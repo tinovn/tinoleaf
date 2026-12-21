@@ -15,6 +15,7 @@ use Tinoleaf\Schema\Icon;
 use Tinoleaf\Schema\Locale;
 use Tinoleaf\Schema\PanelArea;
 use Tinoleaf\Schema\PanelInfo;
+use Tinoleaf\Widgets\Widget;
 
 /**
  * Fluent declaration of a Tinoleaf admin panel served under its path prefix.
@@ -98,7 +99,7 @@ final class Panel
      */
     private array $navigationEntries = [];
 
-    /** @var list<object> */
+    /** @var list<Widget> */
     private array $widgets = [];
 
     /**
@@ -358,14 +359,14 @@ final class Panel
         return $this;
     }
 
-    public function widget(object $widget): self
+    public function widget(Widget $widget): self
     {
         $this->widgets[] = $widget;
 
         return $this;
     }
 
-    /** @param  list<object>  $widgets */
+    /** @param  list<Widget>  $widgets */
     public function widgets(array $widgets): self
     {
         foreach ($widgets as $widget) {
@@ -585,7 +586,7 @@ final class Panel
         return null;
     }
 
-    /** @return list<object> */
+    /** @return list<Widget> */
     public function getWidgets(): array
     {
         return $this->widgets;

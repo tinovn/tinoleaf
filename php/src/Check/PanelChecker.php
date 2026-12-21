@@ -6,13 +6,18 @@ namespace Tinoleaf\Check;
 
 use Closure;
 use DateTimeZone;
+use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
+use LogicException;
 use Tinoleaf\Exceptions\PanelConfigurationException;
 use Tinoleaf\Panel;
 use Tinoleaf\Schema\Icon;
 use Tinoleaf\Support\UrlRule;
+use Tinoleaf\Widgets\TableWidget;
 
 /**
- * Static (no-database) boot-time validator for a `Panel`, its menu clusters, resources, and policies.
+ * Static (no-database) boot-time validator for a `Panel`, its menu clusters, resources, policies,
+ * and dashboard widgets.
  */
 final class PanelChecker
 {
@@ -77,7 +82,23 @@ final class PanelChecker
         self::checkOptionsAndProfile($panel);
 
         $slugs = [];
+        /** @var array<class-string<Model>, bool> $models */
         $models = [];
+        /**
+         * @var list<array{
+         *     0: class-string<\Tinoleaf\Resource>,
+         *     1: array{
+         *         slug: string,
+         *         modelClass: class-string<Model>,
+         *         table: string,
+         *         keyName: string,
+         *         softDeletes: bool,
+         *         hiddenColumns: list<string>
+         *     }
+         * }> $inspectedResources
+         */
+        $inspectedResources = [];
+
         foreach ($panel->getResources() as $resourceClass) {
             $meta = ResourceInspector::inspect($id, $resourceClass);
             $slug = $meta['slug'];
@@ -105,10 +126,17 @@ final class PanelChecker
                 );
             }
             $models[$modelClass] = true;
+            $inspectedResources[] = [$resourceClass, $meta];
         }
 
         [$clusters, $resourceClusterMap] = self::validateClusters($panel, $slugs);
         $panel->setCompiledClusters($clusters, $resourceClusterMap);
+
+        foreach ($inspectedResources as [$resourceClass, $meta]) {
+            ResourceInspector::inspectBuilders($panel, $resourceClass, $meta, $models);
+        }
+
+        self::checkWidgets($panel, $models);
     }
 
     public static function compileClustersFor(Panel $panel): void
@@ -169,6 +197,97 @@ final class PanelChecker
     public static function isPlainIdentifier(string $name): bool
     {
         return $name !== '' && preg_match('/^[A-Za-z0-9_]+$/', $name) === 1;
+    }
+
+    /** @param  Closure|array<mixed>|null  $callback */
+    public static function checkCallback(string $panelId, string $name, Closure|array|null $callback): void
+    {
+        if ($callback === null || $callback instanceof Closure) {
+            return;
+        }
+
+        if (count($callback) !== 2 || ! isset($callback[0], $callback[1]) || ! is_string($callback[1])) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "`{$name}` callback array must have the form `[ClassName::class, 'method']`.",
+            );
+        }
+
+        $target = $callback[0];
+        $method = $callback[1];
+        if (! is_object($target) && (! is_string($target) || ! class_exists($target))) {
+            $label = is_string($target) ? $target : get_debug_type($target);
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "`{$name}` callback class `{$label}` does not exist.",
+            );
+        }
+
+        if (! method_exists($target, $method)) {
+            $label = is_object($target) ? $target::class : $target;
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "`{$name}` callback method `{$label}::{$method}` does not exist.",
+            );
+        }
+    }
+
+    /**
+     * @param  array<class-string<Model>, bool>  $registeredModels
+     */
+    private static function checkWidgets(Panel $panel, array $registeredModels): void
+    {
+        $panelId = $panel->getId();
+        $panelResources = $panel->getResources();
+        $ids = [];
+
+        foreach ($panel->getWidgets() as $widget) {
+            $wid = $widget->getId();
+            if (! self::isValidSlug($wid)) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "widget id `{$wid}` must use lowercase letters, digits and `-`.",
+                );
+            }
+            if (isset($ids[$wid])) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "two widgets use the id `{$wid}`.",
+                );
+            }
+            $ids[$wid] = true;
+
+            if ($widget->hasCanView()) {
+                self::checkCallback($panelId, "widget `{$wid}` canView", $widget->getCanView());
+            }
+
+            try {
+                $widget->validate();
+            } catch (InvalidArgumentException|LogicException $e) {
+                throw PanelConfigurationException::forPanel($panelId, $e->getMessage());
+            }
+
+            if ($widget instanceof TableWidget) {
+                $resClass = $widget->getResourceClass();
+                if (! in_array($resClass, $panelResources, true)) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "widget `{$wid}`: the panel has no resource `{$resClass}`. Add it with ->resource(..).",
+                    );
+                }
+
+                /** @var class-string<\Tinoleaf\Resource> $resClass */
+                /** @var class-string<Model> $widgetModelClass */
+                $widgetModelClass = $resClass::modelClass();
+                ResourceInspector::checkColumns(
+                    panelId: $panelId,
+                    where: "widget `{$wid}`",
+                    columns: $widget->getColumns(),
+                    ownerModelClass: $widgetModelClass,
+                    registeredModels: $registeredModels,
+                );
+            }
+        }
     }
 
     private static function checkHeroAndChrome(Panel $panel): void
@@ -495,39 +614,6 @@ final class PanelChecker
         }
     }
 
-    /** @param  Closure|array<mixed>|null  $callback */
-    private static function checkCallback(string $panelId, string $name, Closure|array|null $callback): void
-    {
-        if ($callback === null || $callback instanceof Closure) {
-            return;
-        }
-
-        if (count($callback) !== 2 || ! isset($callback[0], $callback[1]) || ! is_string($callback[1])) {
-            throw PanelConfigurationException::forPanel(
-                $panelId,
-                "`{$name}` callback array must have the form `[ClassName::class, 'method']`.",
-            );
-        }
-
-        $target = $callback[0];
-        $method = $callback[1];
-        if (! is_object($target) && (! is_string($target) || ! class_exists($target))) {
-            $label = is_string($target) ? $target : get_debug_type($target);
-            throw PanelConfigurationException::forPanel(
-                $panelId,
-                "`{$name}` callback class `{$label}` does not exist.",
-            );
-        }
-
-        if (! method_exists($target, $method)) {
-            $label = is_object($target) ? $target::class : $target;
-            throw PanelConfigurationException::forPanel(
-                $panelId,
-                "`{$name}` callback method `{$label}::{$method}` does not exist.",
-            );
-        }
-    }
-
     private static function extractProfileMinLength(object $profile): ?int
     {
         foreach (['getPasswordMinLength', 'passwordMinLength'] as $getter) {
@@ -561,7 +647,7 @@ final class PanelChecker
             if (method_exists($profile, $getter)) {
                 $val = $profile->{$getter}();
                 if (is_string($val)) {
-                    return [$hasFlag ?? true, $val];
+                    return [true, $val];
                 }
 
                 return [$hasFlag ?? false, ''];
