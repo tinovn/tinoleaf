@@ -6,6 +6,7 @@ namespace Tinoleaf\Forms\Components;
 
 use InvalidArgumentException;
 use Tinoleaf\Schema\TagsField;
+use Tinoleaf\Support\Values;
 
 /**
  * Free-text tags form field with optional clickable suggestions.
@@ -87,6 +88,29 @@ final class TagsInput extends Field
     public function getDefault(): ?array
     {
         return $this->default;
+    }
+
+    public function fieldValidationRules(): array
+    {
+        $maxItems = $this->maxItems !== null
+            ? min(Values::MAX_ARRAY_ITEMS, $this->maxItems)
+            : Values::MAX_ARRAY_ITEMS;
+
+        return [
+            'array',
+            self::listShapeRule(),
+            'max:'.$maxItems,
+        ];
+    }
+
+    public function itemValidationRules(): array
+    {
+        $rules = ['string'];
+        if ($this->maxTagLength !== null) {
+            $rules[] = 'max:'.$this->maxTagLength;
+        }
+
+        return $rules;
     }
 
     public function toSchema(): TagsField

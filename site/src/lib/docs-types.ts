@@ -51,6 +51,7 @@ export type DocShowcaseKind =
   | "widget-stats"
   | "widget-table"
   | "widget-chart"
+  | "widget-period"
   | "relation-manager"
   | "custom-page";
 

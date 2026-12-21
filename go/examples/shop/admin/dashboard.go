@@ -31,8 +31,8 @@ type (
 
 // docs:start dashboard-widgets
 
-// Numbers is this month's revenue, orders and new customers against the same days of last month, and the
-// products running out. Counts go through each resource's Query(user).
+// Numbers is revenue, orders and average order value for the selected period (with optional
+// previous-period comparison), plus products running out. Counts go through each resource's Query(user).
 func Numbers(orders orderResource, customers customerResource, products productResource) *tinoleaf.StatsWidget[models.User] {
 	return tinoleaf.NewStatsWidget[models.User]("so-lieu").
 		Span(schema.WidgetSpanFull).
@@ -45,13 +45,13 @@ func Numbers(orders orderResource, customers customerResource, products productR
 			}
 			return nil
 		}).
-		Stat(tinoleaf.StatMoney("Doanh thu tháng", revenue(orders)).Icon(schema.IconCoins).Color(schema.ColorSuccess)).
+		Stat(tinoleaf.StatMoney("Doanh thu", revenue(orders)).Icon(schema.IconCoins).Color(schema.ColorSuccess)).
 		Stat(tinoleaf.StatNumber("Đơn hàng", orderCount(orders)).Icon(schema.IconClipboard).Color(schema.ColorInfo)).
-		Stat(tinoleaf.StatNumber("Khách mới", newCustomers(customers)).Icon(schema.IconUsers).Color(schema.ColorNeutral)).
+		Stat(tinoleaf.StatMoney("Giá trị đơn trung bình", averageOrderValue(orders)).Icon(schema.IconCard).Color(schema.ColorNeutral)).
 		Stat(tinoleaf.StatNumber("Sắp hết hàng", runningOut(products)).Icon(schema.IconCube).Color(schema.ColorWarning))
 }
 
-// LatestOrders is the five newest orders.
+// LatestOrders is the five newest orders within the selected period.
 func LatestOrders(orders orderResource) *tinoleaf.TableWidget[models.Order, models.User] {
 	return tinoleaf.NewTableWidget("don-moi", orders, 5, func(o *models.Order) []tinoleaf.Column {
 		return []tinoleaf.Column{
@@ -61,7 +61,15 @@ func LatestOrders(orders orderResource) *tinoleaf.TableWidget[models.Order, mode
 			resources.StatusBadge(o),
 			tinoleaf.NewDateColumn(&o.PlacedAt).Label("Lúc đặt"),
 		}
-	}).Title("Đơn mới nhất").Span(schema.WidgetSpanFull)
+	}).
+		Title("Đơn mới nhất").
+		Span(schema.WidgetSpanFull).
+		QueryWithContext(func(q *model.Builder[models.Order], ctx widgetContext) *model.Builder[models.Order] {
+			if ctx.Period != nil {
+				return q.Where("placed_at", ">=", ctx.Period.Start).Where("placed_at", "<", ctx.Period.End)
+			}
+			return q
+		})
 }
 
 // docs:start pending-orders-widget
@@ -88,47 +96,91 @@ func PendingOrders(orders orderResource) *tinoleaf.TableWidget[models.Order, mod
 
 func revenue(orders orderResource) func(widgetContext) (tinoleaf.StatValue, error) {
 	return func(ctx widgetContext) (tinoleaf.StatValue, error) {
+		current, previous := activeWindows(ctx)
 		sum := func(p period) (int64, error) {
 			return orders.Query(ctx, ctx.User).
 				Where("placed_at", ">=", p.from).Where("placed_at", "<", p.to).
 				WhereIn("status", []models.OrderStatus{models.OrderStatusNew, models.OrderStatusShip, models.OrderStatusPaid}).
 				Sum[int64](ctx, "total")
 		}
-		now, before, err := both(ctx, sum)
+		now, err := sum(current)
 		if err != nil {
 			return tinoleaf.StatValue{}, err
 		}
-		return withTrend(tinoleaf.Value(now), float64(now), float64(before)).Description("so với cùng kỳ tháng trước"), nil
+		val := tinoleaf.Value(now)
+		if previous != nil {
+			before, err := sum(*previous)
+			if err != nil {
+				return tinoleaf.StatValue{}, err
+			}
+			val = val.ComparePrevious(float64(now), float64(before))
+		}
+		return val, nil
 	}
 }
 
 func orderCount(orders orderResource) func(widgetContext) (tinoleaf.StatValue, error) {
 	return func(ctx widgetContext) (tinoleaf.StatValue, error) {
+		current, previous := activeWindows(ctx)
 		count := func(p period) (int, error) {
 			return orders.Query(ctx, ctx.User).Where("placed_at", ">=", p.from).Where("placed_at", "<", p.to).Count(ctx)
 		}
-		now, before, err := both(ctx, count)
+		now, err := count(current)
 		if err != nil {
 			return tinoleaf.StatValue{}, err
 		}
-		waiting, err := orders.Query(ctx, ctx.User).Where("status", "=", models.OrderStatusNew).Count(ctx)
+		waiting, err := orders.Query(ctx, ctx.User).
+			Where("placed_at", ">=", current.from).Where("placed_at", "<", current.to).
+			Where("status", "=", models.OrderStatusNew).
+			Count(ctx)
 		if err != nil {
 			return tinoleaf.StatValue{}, err
 		}
-		return withTrend(tinoleaf.Value(now), float64(now), float64(before)).Description(fmt.Sprintf("%d chờ xử lý", waiting)), nil
+		val := tinoleaf.Value(now).Description(fmt.Sprintf("%d chờ xử lý", waiting))
+		if previous != nil {
+			before, err := count(*previous)
+			if err != nil {
+				return tinoleaf.StatValue{}, err
+			}
+			val = val.ComparePrevious(float64(now), float64(before))
+		}
+		return val, nil
 	}
 }
 
-func newCustomers(customers customerResource) func(widgetContext) (tinoleaf.StatValue, error) {
+func averageOrderValue(orders orderResource) func(widgetContext) (tinoleaf.StatValue, error) {
 	return func(ctx widgetContext) (tinoleaf.StatValue, error) {
-		count := func(p period) (int, error) {
-			return customers.Query(ctx, ctx.User).Where("created_at", ">=", p.from).Where("created_at", "<", p.to).Count(ctx)
+		current, previous := activeWindows(ctx)
+		avg := func(p period) (int64, error) {
+			q := orders.Query(ctx, ctx.User).
+				Where("placed_at", ">=", p.from).Where("placed_at", "<", p.to).
+				WhereIn("status", []models.OrderStatus{models.OrderStatusNew, models.OrderStatusShip, models.OrderStatusPaid})
+			n, err := q.Count(ctx)
+			if err != nil || n == 0 {
+				return 0, err
+			}
+			sum, err := orders.Query(ctx, ctx.User).
+				Where("placed_at", ">=", p.from).Where("placed_at", "<", p.to).
+				WhereIn("status", []models.OrderStatus{models.OrderStatusNew, models.OrderStatusShip, models.OrderStatusPaid}).
+				Sum[int64](ctx, "total")
+			if err != nil {
+				return 0, err
+			}
+			return sum / int64(n), nil
 		}
-		now, before, err := both(ctx, count)
+		now, err := avg(current)
 		if err != nil {
 			return tinoleaf.StatValue{}, err
 		}
-		return withTrend(tinoleaf.Value(now), float64(now), float64(before)), nil
+		val := tinoleaf.Value(now)
+		if previous != nil {
+			before, err := avg(*previous)
+			if err != nil {
+				return tinoleaf.StatValue{}, err
+			}
+			val = val.ComparePrevious(float64(now), float64(before))
+		}
+		return val, nil
 	}
 }
 
@@ -154,7 +206,7 @@ func runningOut(products productResource) func(widgetContext) (tinoleaf.StatValu
 
 // docs:start chart-widget
 
-// RevenueChart is the daily paid-revenue bar chart grouped in the panel's time zone.
+// RevenueChart is the daily paid-revenue bar chart grouped in the panel's time zone for the selected page period.
 func RevenueChart(orders orderResource) *tinoleaf.ChartWidget[models.User] {
 	return tinoleaf.NewChartWidget[models.User]("revenue-chart", "Doanh thu theo ngày").
 		Subtitle("Đơn đã thanh toán theo múi giờ cửa hàng").
@@ -164,31 +216,35 @@ func RevenueChart(orders orderResource) *tinoleaf.ChartWidget[models.User] {
 		YAxis(true).
 		HighlightLast(true).
 		Every(2).
-		Ranges(
-			tinoleaf.ChartRange{Key: "7d", Label: "7 ngày"},
-			tinoleaf.ChartRange{Key: "14d", Label: "14 ngày"},
-			tinoleaf.ChartRange{Key: "30d", Label: "30 ngày"},
-		).
-		DefaultRange("14d").
 		CanView(orders.CanViewAny).
 		Load(dailyRevenue(orders))
 }
 
 func dailyRevenue(orders orderResource) func(widgetContext) (tinoleaf.ChartData, error) {
 	return func(ctx widgetContext) (tinoleaf.ChartData, error) {
-		days := 14
-		switch ctx.Range {
-		case "7d":
-			days = 7
-		case "30d":
-			days = 30
-		}
+		var (
+			start    time.Time
+			end      time.Time
+			days     int
+			previous *period
+		)
 
-		now := date.Now(ctx).In(ctx.Timezone)
-		todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, ctx.Timezone)
-		start := todayStart.AddDate(0, 0, -(days - 1))
-		end := todayStart.AddDate(0, 0, 1)
-		prevStart := start.AddDate(0, 0, -days)
+		if ctx.Period != nil {
+			start = ctx.Period.Start.In(ctx.Timezone)
+			end = ctx.Period.End.In(ctx.Timezone)
+			days = ctx.Period.Days
+			if ctx.Period.PrevStart != nil && ctx.Period.PrevEnd != nil {
+				previous = &period{from: *ctx.Period.PrevStart, to: *ctx.Period.PrevEnd}
+			}
+		} else {
+			days = 14
+			now := date.Now(ctx).In(ctx.Timezone)
+			todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, ctx.Timezone)
+			start = todayStart.AddDate(0, 0, -(days - 1))
+			end = todayStart.AddDate(0, 0, 1)
+			prevStart := start.AddDate(0, 0, -days)
+			previous = &period{from: prevStart, to: start}
+		}
 
 		labels := make([]string, days)
 		indexByDate := make(map[string]int, days)
@@ -217,20 +273,22 @@ func dailyRevenue(orders orderResource) func(widgetContext) (tinoleaf.ChartData,
 			}
 		}
 
-		previous, err := orders.Query(ctx, ctx.User).
-			Where("status", "=", models.OrderStatusPaid).
-			Where("placed_at", ">=", prevStart).
-			Where("placed_at", "<", start).
-			Sum[int64](ctx, "total")
-		if err != nil {
-			return tinoleaf.ChartData{}, err
-		}
-
 		data := tinoleaf.NewChartData(labels).
 			Summary(formatVND(total)).
 			Series(tinoleaf.NewChartSeries("Doanh thu", totals).Color(schema.ColorSuccess))
-		if delta, tone, ok := formatDelta(total, previous); ok {
-			data = data.Delta(delta).DeltaTone(tone)
+
+		if previous != nil {
+			prevSum, err := orders.Query(ctx, ctx.User).
+				Where("status", "=", models.OrderStatusPaid).
+				Where("placed_at", ">=", previous.from).
+				Where("placed_at", "<", previous.to).
+				Sum[int64](ctx, "total")
+			if err != nil {
+				return tinoleaf.ChartData{}, err
+			}
+			if delta, tone, ok := formatDelta(total, prevSum); ok {
+				data = data.Delta(delta).DeltaTone(tone)
+			}
 		}
 		return data, nil
 	}
@@ -286,20 +344,27 @@ func formatDelta(now, before int64) (string, schema.Color, bool) {
 // period is [from, to).
 type period struct{ from, to time.Time }
 
-// both runs measure over this month and over the same days of last month.
-func both[N any](ctx widgetContext, measure func(period) (N, error)) (now, before N, err error) {
-	this, last := months(date.Now(ctx), ctx.Timezone)
-	if now, err = measure(this); err != nil {
-		return now, before, err
+func activeWindows(ctx widgetContext) (period, *period) {
+	if p := tinoleaf.PeriodFromContext(ctx); p != nil {
+		var prev *period
+		if p.PrevStart != nil && p.PrevEnd != nil {
+			prev = &period{from: *p.PrevStart, to: *p.PrevEnd}
+		}
+		return period{from: p.Start, to: p.End}, prev
 	}
-	before, err = measure(last)
-	return now, before, err
+	if ctx.Period != nil {
+		var prev *period
+		if ctx.Period.PrevStart != nil && ctx.Period.PrevEnd != nil {
+			prev = &period{from: *ctx.Period.PrevStart, to: *ctx.Period.PrevEnd}
+		}
+		return period{from: ctx.Period.Start, to: ctx.Period.End}, prev
+	}
+	this, last := months(date.Now(ctx), ctx.Timezone)
+	return this, &last
 }
 
 // months is this month [start of this month, start of next month) and the same days of last month [start
-// of last month, this moment a month ago), in the panel's time zone: the 14th compares with the first 14
-// days of last month, not the whole month. A month ago keeps the day when last month has it and else takes
-// its last day (31 March → 28 or 29 February), as the Rust version does.
+// of last month, this moment a month ago), in the panel's time zone.
 func months(now time.Time, zone *time.Location) (this, last period) {
 	now = now.In(zone)
 	start := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, zone)
@@ -307,12 +372,4 @@ func months(now time.Time, zone *time.Location) (this, last period) {
 	day := min(now.Day(), previous.AddDate(0, 1, -1).Day())
 	aMonthAgo := time.Date(previous.Year(), previous.Month(), day, now.Hour(), now.Minute(), now.Second(), now.Nanosecond(), zone)
 	return period{start, start.AddDate(0, 1, 0)}, period{previous, aMonthAgo}
-}
-
-// withTrend adds the change in percent against last month; no chip when last month had none.
-func withTrend(value tinoleaf.StatValue, now, before float64) tinoleaf.StatValue {
-	if before > 0 {
-		return value.Trend((now - before) / before * 100)
-	}
-	return value
 }

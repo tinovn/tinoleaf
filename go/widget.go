@@ -22,12 +22,14 @@ type Widget[U auth.Authenticatable] interface {
 }
 
 // WidgetContext is what a widget's closures receive: the request's context (for queries), the signed-in
-// user, the panel's time zone (for "this month" or daily bucketing), and the validated range key for charts.
+// user, the panel's time zone (for "this month" or daily bucketing), the validated range key for charts,
+// and the resolved dashboard period when Panel.DashboardPeriod is configured.
 type WidgetContext[U any] struct {
 	context.Context
 	User     *U
 	Timezone *time.Location
 	Range    string
+	Period   *ResolvedPeriod
 }
 
 // widgetBase is what every widget has.

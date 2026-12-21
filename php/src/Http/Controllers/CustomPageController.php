@@ -11,7 +11,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use JsonException;
 use RuntimeException;
 use stdClass;
 use Symfony\Component\HttpFoundation\Response;
@@ -37,6 +36,7 @@ use Tinoleaf\Forms\Components\TagsInput;
 use Tinoleaf\Forms\Components\Toggle;
 use Tinoleaf\Forms\OptionsContext;
 use Tinoleaf\Forms\RepeaterWriter;
+use Tinoleaf\Http\JsonObjectBody;
 use Tinoleaf\Http\Middleware\PanelAccess;
 use Tinoleaf\Pages\PageForm;
 use Tinoleaf\Pages\PageFormContext;
@@ -438,22 +438,8 @@ final class CustomPageController
         }
 
         $locale = $panel->getLocale();
-        $rawContent = $request->getContent();
-        if (trim($rawContent) === '') {
-            return ValidationText::response($locale, ['form' => [I18n::get('options_form_required', $locale)]]);
-        }
-
-        try {
-            $rawObj = json_decode($rawContent, false, 512, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            return ValidationText::response($locale, ['form' => [I18n::get('options_form_required', $locale)]]);
-        }
-
-        if ($rawObj === []) {
-            $rawProps = [];
-        } elseif ($rawObj instanceof stdClass) {
-            $rawProps = get_object_vars($rawObj);
-        } else {
+        $rawProps = JsonObjectBody::decode($request, allowEmpty: false);
+        if ($rawProps === null) {
             return ValidationText::response($locale, ['form' => [I18n::get('options_form_required', $locale)]]);
         }
 
@@ -1055,9 +1041,7 @@ final class CustomPageController
 
         $data = [];
         if (array_key_exists('data', $raw) && $raw['data'] !== null) {
-            if ($raw['data'] === []) {
-                $data = [];
-            } elseif ($raw['data'] instanceof stdClass) {
+            if ($raw['data'] instanceof stdClass) {
                 foreach (get_object_vars($raw['data']) as $k => $v) {
                     $data[(string) $k] = $v;
                 }

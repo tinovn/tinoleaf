@@ -14,11 +14,20 @@ use serde_json::json;
 use super::support::{current_user, forbidden, not_found};
 use crate::i18n::Text;
 use crate::panel::Panel;
+use crate::widget::PeriodQuery;
 
 #[laravel::query]
 pub(crate) struct WidgetQuery {
     /// A chart's range key; blank or absent means its default range.
     pub range: Option<String>,
+    /// Dashboard period preset (`today`, `7d`, `30d`, `quarter`, `year`) or `custom`.
+    pub period: Option<String>,
+    /// Inclusive local start date (`YYYY-MM-DD`) when `period=custom`.
+    pub from: Option<String>,
+    /// Inclusive local end date (`YYYY-MM-DD`) when `period=custom`.
+    pub to: Option<String>,
+    /// Enable (`1`/`true`) or disable (`0`/`false`) comparison against the previous period.
+    pub compare: Option<String>,
 }
 
 pub(crate) async fn show<U: Authenticatable>(
@@ -48,7 +57,19 @@ pub(crate) async fn show<U: Authenticatable>(
     {
         invalid!(range => Text::UnknownRange.get(panel.locale));
     }
-    match widget.0.data_in_range(&panel, Arc::new(user), range).await {
+    let period = match &panel.dashboard_period {
+        Some(spec) => {
+            let period_query = PeriodQuery {
+                period: query.period.as_deref(),
+                from: query.from.as_deref(),
+                to: query.to.as_deref(),
+                compare: query.compare.as_deref(),
+            };
+            Some(spec.resolve(&period_query, &panel.timezone, panel.locale)?)
+        }
+        None => None,
+    };
+    match widget.0.data_with_period(&panel, Arc::new(user), range, period).await {
         Ok(data) => Ok(Json(data).into_response()),
         Err(error) if error.status().is_server_error() => {
             // The cause goes to the log and the app's reporters, once; the browser gets a plain answer.

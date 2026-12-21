@@ -190,6 +190,15 @@ final class PanelChecker
         }
 
         self::checkWidgets($panel, $models);
+
+        $dashboardPeriod = $panel->getDashboardPeriod();
+        if ($dashboardPeriod !== null) {
+            try {
+                $dashboardPeriod->validate($panel->getId());
+            } catch (InvalidArgumentException $e) {
+                throw PanelConfigurationException::forPanel($panel->getId(), $e->getMessage());
+            }
+        }
     }
 
     public static function compileClustersFor(Panel $panel): void

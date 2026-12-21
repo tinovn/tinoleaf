@@ -11,7 +11,7 @@ use crate::resource::BoxFuture;
 use crate::resource::{Erased, ErasedResource, Resource};
 use crate::schema::{Brand, ContextPickerRef, DemoLogin, Icon, Locale, LoginHero, PanelArea, PanelInfo, PanelLink};
 use crate::two_factor::TotpSecretCipher;
-use crate::widget::DashboardWidget;
+use crate::widget::{DashboardPeriod, DashboardWidget};
 
 /// One admin area at `path`, for the app's user type `U`:
 ///
@@ -38,6 +38,7 @@ pub struct Panel<U> {
     pub(crate) entries: Vec<PanelNavEntry<U>>,
     pub(crate) stray_cluster_section: Option<String>,
     pub(crate) widgets: Vec<DashboardWidget<U>>,
+    pub(crate) dashboard_period: Option<DashboardPeriod>,
     pub(crate) demo_logins: Vec<DemoLogin>,
     pub(crate) global_search_placeholder: Option<String>,
     pub(crate) database_notifications: bool,
@@ -225,6 +226,7 @@ impl<U> Clone for Panel<U> {
             entries: self.entries.clone(),
             stray_cluster_section: self.stray_cluster_section.clone(),
             widgets: self.widgets.clone(),
+            dashboard_period: self.dashboard_period.clone(),
             demo_logins: self.demo_logins.clone(),
             global_search_placeholder: self.global_search_placeholder.clone(),
             database_notifications: self.database_notifications,
@@ -263,6 +265,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             entries: Vec::new(),
             stray_cluster_section: None,
             widgets: Vec::new(),
+            dashboard_period: None,
             demo_logins: Vec::new(),
             global_search_placeholder: None,
             database_notifications: false,
@@ -476,6 +479,13 @@ impl<U: Send + Sync + 'static> Panel<U> {
     #[must_use]
     pub fn widget(mut self, widget: impl Into<DashboardWidget<U>>) -> Self {
         self.widgets.push(widget.into());
+        self
+    }
+
+    /// Configures a page-level period picker on the dashboard header (`schema/v1` 1.14).
+    #[must_use]
+    pub fn dashboard_period(mut self, period: DashboardPeriod) -> Self {
+        self.dashboard_period = Some(period);
         self
     }
 

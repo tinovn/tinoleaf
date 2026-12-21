@@ -372,6 +372,11 @@ export const vi = {
   // Chọn ngữ cảnh làm việc (1.13)
   contextSwitchFailed: "Chưa đổi được ngữ cảnh làm việc",
   contextSwitchInvalid: "Lựa chọn này không còn hợp lệ. Làm mới trang rồi thử lại.",
+  // Bộ chọn kỳ tổng quan (1.14)
+  dashboardPeriodLabel: "Kỳ thống kê",
+  dashboardPeriodCustom: "Tuỳ chọn…",
+  dashboardPeriodCompare: "So với kỳ trước",
+  dashboardPeriodPrevious: (value: string) => `Kỳ trước: ${value}`,
   // Trang tuỳ biến (1.14)
   customPageSave: "Lưu thay đổi",
   customPageReadOnly: "Bạn chỉ có quyền xem mục này.",

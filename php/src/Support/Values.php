@@ -8,6 +8,7 @@ use BackedEnum;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Contracts\Support\Arrayable;
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use JsonException;
 use JsonSerializable;
@@ -100,8 +101,68 @@ final class Values
     }
 
     /**
+     * Resolves the active application storage timezone (`config('app.timezone')` when booted, else PHP default).
+     */
+    public static function appTimezone(): string
+    {
+        if (function_exists('app')) {
+            try {
+                $container = app();
+                if ($container->bound('config')) {
+                    $configured = $container->make('config')->get('app.timezone');
+                    if (is_string($configured) && $configured !== '') {
+                        return $configured;
+                    }
+                }
+            } catch (Throwable) {
+                // Unit test context without booted container.
+            }
+        }
+
+        $phpTz = date_default_timezone_get();
+
+        return $phpTz !== '' ? $phpTz : 'UTC';
+    }
+
+    /**
+     * Checks whether `$value` is a strict RFC 3339 timestamp with explicit timezone offset (`Z` or `±HH:MM`).
+     */
+    public static function isValidRfc3339(string $value): bool
+    {
+        if (
+            preg_match(
+                '/\A(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(?:[Zz]|[+-](\d{2}):(\d{2}))\z/',
+                $value,
+                $m,
+            ) !== 1
+        ) {
+            return false;
+        }
+
+        if (! checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+            return false;
+        }
+
+        $hour = (int) $m[4];
+        $min = (int) $m[5];
+        $sec = (int) $m[6];
+        if ($hour > 23 || $min > 59 || $sec > 59) {
+            return false;
+        }
+
+        if (isset($m[7], $m[8]) && $m[7] !== '') {
+            if ((int) $m[7] > 23 || (int) $m[8] > 59) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * Normalizes a timestamp attribute to RFC 3339 with timezone (e.g. "2026-12-14T05:33:43Z" or "+07:00"),
-     * or null when null/empty.
+     * or null when null/empty. Naive database strings without an explicit offset are interpreted in
+     * `$timezone` when provided, or `Values::appTimezone()` by default.
      */
     public static function datetime(mixed $value, ?string $timezone = null): ?string
     {
@@ -119,14 +180,37 @@ final class Values
             if ($trimmed === '') {
                 return null;
             }
+            $fallbackTz = ($timezone !== null && $timezone !== '') ? $timezone : self::appTimezone();
             try {
-                return self::formatRfc3339(CarbonImmutable::parse($trimmed, $timezone));
+                return self::formatRfc3339(CarbonImmutable::parse($trimmed, $fallbackTz));
             } catch (Throwable $e) {
                 throw new InvalidArgumentException("Invalid datetime value \"{$trimmed}\": ".$e->getMessage(), 0, $e);
             }
         }
 
         throw new InvalidArgumentException('Expected a DateTimeInterface, datetime string, or null for datetime value.');
+    }
+
+    /**
+     * Reads a timestamp column from an Eloquent model without timezone drift, interpreting raw
+     * naive database strings in `Values::appTimezone()` whether or not the model casts the column.
+     */
+    public static function modelDatetime(Model $record, string $column): ?string
+    {
+        if (! $record->hasGetMutator($column) && ! $record->hasAttributeGetMutator($column)) {
+            $attributes = $record->getAttributes();
+            if (array_key_exists($column, $attributes)) {
+                $rawOriginal = $attributes[$column];
+                if ($rawOriginal === null) {
+                    return null;
+                }
+                if (is_string($rawOriginal)) {
+                    return self::datetime($rawOriginal);
+                }
+            }
+        }
+
+        return self::datetime($record->getAttribute($column));
     }
 
     /**
@@ -181,6 +265,66 @@ final class Values
         }
 
         throw new InvalidArgumentException('Money value must be an integer, whole numeric string, or null.');
+    }
+
+    /**
+     * Formats a stored minor-unit money value for read/export responses without throwing on legacy
+     * database values outside ±(2^53 - 1), matching Go's `cell()` / `schema.Int()`.
+     */
+    public static function moneyForRead(mixed $value): int|float|null
+    {
+        if ($value instanceof BackedEnum) {
+            $value = $value->value;
+        }
+        if ($value === null) {
+            return null;
+        }
+        if (is_int($value)) {
+            return $value;
+        }
+        if (is_float($value)) {
+            if (! is_finite($value)) {
+                return null;
+            }
+            if (floor($value) === $value && $value >= (float) PHP_INT_MIN && $value <= (float) PHP_INT_MAX) {
+                return (int) $value;
+            }
+
+            return $value;
+        }
+        if (is_string($value)) {
+            $trimmed = trim($value);
+            if ($trimmed === '') {
+                return null;
+            }
+            if (preg_match('/\A([+-]?)(\d+)\z/', $trimmed, $m) === 1) {
+                $digits = ltrim($m[2], '0');
+                if ($digits === '') {
+                    return 0;
+                }
+                $signed = ($m[1] === '-' ? '-' : '').$digits;
+                $parsed = filter_var($signed, FILTER_VALIDATE_INT);
+                if (is_int($parsed)) {
+                    return $parsed;
+                }
+                $floatVal = (float) $signed;
+
+                return is_finite($floatVal) ? $floatVal : null;
+            }
+            if (is_numeric($trimmed)) {
+                $floatVal = (float) $trimmed;
+                if (! is_finite($floatVal)) {
+                    return null;
+                }
+                if (floor($floatVal) === $floatVal && $floatVal >= (float) PHP_INT_MIN && $floatVal <= (float) PHP_INT_MAX) {
+                    return (int) $floatVal;
+                }
+
+                return $floatVal;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -287,6 +431,53 @@ final class Values
                 throw new InvalidArgumentException('String list must contain only strings.');
             }
             $out[] = $item;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Reads a stored string-list column for `GET _records` and held-state snapshots without failing
+     * on legacy rows exceeding `MAX_ARRAY_ITEMS`, matching Go's `fieldValue()` / `schema.Strings()`.
+     *
+     * @return list<string>
+     */
+    public static function stringListForRead(mixed $value): array
+    {
+        if ($value === null) {
+            return [];
+        }
+        if (is_string($value)) {
+            $trimmed = trim($value);
+            if ($trimmed === '') {
+                return [];
+            }
+            try {
+                $decoded = json_decode($trimmed, false, 512, JSON_THROW_ON_ERROR);
+            } catch (JsonException) {
+                return [];
+            }
+            if (! is_array($decoded)) {
+                return [];
+            }
+            $value = $decoded;
+        } elseif ($value instanceof Traversable) {
+            $value = iterator_to_array($value, false);
+        }
+
+        if (! is_array($value) || ! array_is_list($value)) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($value as $item) {
+            if ($item instanceof BackedEnum && is_string($item->value)) {
+                $out[] = $item->value;
+            } elseif (is_string($item)) {
+                $out[] = $item;
+            } elseif (is_int($item) || is_float($item)) {
+                $out[] = (string) $item;
+            }
         }
 
         return $out;

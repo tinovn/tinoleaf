@@ -2,6 +2,7 @@
 //! Each loads its own data from `GET {path}/_widgets/{id}`, so one that fails leaves the others alone.
 
 mod chart;
+pub(crate) mod period;
 mod stats;
 mod table;
 
@@ -11,6 +12,7 @@ use std::sync::Arc;
 use serde_json::Value;
 
 pub use chart::{ChartData, ChartSeries, ChartWidget};
+pub use period::{DashboardPeriod, PeriodKind, PeriodQuery, ResolvedPeriod};
 pub use stats::{Stat, StatValue, StatsWidget, WidgetContext};
 pub use table::TableWidget;
 
@@ -61,6 +63,17 @@ pub(crate) trait ErasedWidget<U>: Send + Sync {
     ) -> BoxFuture<'a, laravel::Result<Value>> {
         let _ = range;
         self.data(panel, user)
+    }
+    /// The data for an accepted `range` and optional resolved dashboard `period`.
+    fn data_with_period<'a>(
+        &'a self,
+        panel: &'a Panel<U>,
+        user: Arc<U>,
+        range: Option<&'a str>,
+        period: Option<ResolvedPeriod>,
+    ) -> BoxFuture<'a, laravel::Result<Value>> {
+        let _ = period;
+        self.data_in_range(panel, user, range)
     }
 }
 

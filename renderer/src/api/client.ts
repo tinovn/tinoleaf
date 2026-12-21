@@ -127,6 +127,14 @@ interface RequestOptions {
   signal?: AbortSignal;
 }
 
+export interface WidgetParams {
+  range?: string;
+  period?: string;
+  from?: string;
+  to?: string;
+  compare?: "0" | "1";
+}
+
 export interface ApiClientOptions {
   /** Boot.panel.path, such as /admin. */
   base: string;
@@ -471,9 +479,20 @@ export function createApiClient(options: ApiClientOptions) {
         body: { ids },
       }),
 
-    widget(id: string, range?: string): Promise<StatsData | TableWidgetData | ChartWidgetData> {
-      const query = range ? new URLSearchParams({ range }) : undefined;
-      return request<StatsData | TableWidgetData | ChartWidgetData>("GET", `_widgets/${segment(id)}`, { query });
+    widget(id: string, params?: string | WidgetParams): Promise<StatsData | TableWidgetData | ChartWidgetData> {
+      const query = new URLSearchParams();
+      if (typeof params === "string") {
+        if (params) query.set("range", params);
+      } else if (params) {
+        if (params.period) query.set("period", params.period);
+        if (params.from) query.set("from", params.from);
+        if (params.to) query.set("to", params.to);
+        if (params.compare) query.set("compare", params.compare);
+        if (params.range) query.set("range", params.range);
+      }
+      return request<StatsData | TableWidgetData | ChartWidgetData>("GET", `_widgets/${segment(id)}`, {
+        query: query.size > 0 ? query : undefined,
+      });
     },
 
     globalSearch(q: string, signal?: AbortSignal): Promise<GlobalSearchResponse> {

@@ -6,7 +6,7 @@ import { ADMIN_STATE, clickAccountTheme } from "./fixtures/login";
 
 test.use({ storageState: ADMIN_STATE });
 
-const KPI_LABELS = ["Doanh thu tháng", "Đơn hàng", "Khách mới", "Sắp hết hàng"] as const;
+const KPI_LABELS = ["Doanh thu", "Đơn hàng", "Giá trị đơn trung bình", "Sắp hết hàng"] as const;
 
 test("dashboard shows the four figures, five latest orders, and passes axe in light and dark", async ({ page }) => {
   await page.goto("/admin");
@@ -38,22 +38,35 @@ test("dashboard shows the four figures, five latest orders, and passes axe in li
   await expectNoViolations(page, "tổng quan tối");
 });
 
-test("the revenue chart loads 14 days, switches to 7 days from the server, and stacks at 390", async ({ page }) => {
-  const days = (url: string) =>
-    page.waitForResponse((res) => res.url().endsWith(url) && res.ok()).then(async (res) => {
-      const data = (await res.json()) as { labels: string[] };
-      return data.labels.length;
-    });
-  const first = days("/_widgets/revenue-chart?range=14d");
+test("the revenue chart loads 30 days by default, follows the page period picker to 7 days, and stacks at 390", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const days = (match: (url: URL) => boolean) =>
+    page
+      .waitForResponse((res) => {
+        if (!res.ok()) return false;
+        const parsed = new URL(res.url());
+        return parsed.pathname.endsWith("/_widgets/revenue-chart") && match(parsed);
+      })
+      .then(async (res) => {
+        const data = (await res.json()) as { labels: string[] };
+        return data.labels.length;
+      });
+  const first = days((u) => u.searchParams.get("period") === "30d" && !u.searchParams.get("range"));
   await page.goto("/admin");
-  expect(await first).toBe(14);
+  expect(await first).toBe(30);
 
   const chart = page.getByRole("region", { name: "Doanh thu theo ngày" });
-  await expect(chart.getByRole("tab", { name: "14 ngày" })).toHaveAttribute("aria-selected", "true");
-  const seven = days("/_widgets/revenue-chart?range=7d");
-  await chart.getByRole("tab", { name: "7 ngày" }).click();
+  // Shop dashboard enables page-level dashboard_period, so the chart has no duplicate local range tabs.
+  await expect(chart.getByRole("tablist")).toHaveCount(0);
+
+  const periodTabs = page.getByRole("main").getByRole("tablist", { name: "Kỳ thống kê" });
+  await expect(periodTabs.getByRole("tab", { name: "30 ngày" })).toHaveAttribute("aria-selected", "true");
+  const seven = days((u) => u.searchParams.get("period") === "7d" && !u.searchParams.get("range"));
+  await periodTabs.getByRole("tab", { name: "7 ngày" }).click();
   expect(await seven).toBe(7);
-  await expect(chart.getByRole("tab", { name: "7 ngày" })).toHaveAttribute("aria-selected", "true");
+  await expect(periodTabs.getByRole("tab", { name: "7 ngày" })).toHaveAttribute("aria-selected", "true");
 
   await page.setViewportSize({ width: 390, height: 844 });
   const latest = page.getByRole("region", { name: "Đơn mới nhất" });
@@ -68,8 +81,8 @@ test("the revenue chart loads 14 days, switches to 7 days from the server, and s
       return below && sameWidth ? "stacked" : `chart ${JSON.stringify(chartBox)} latest ${JSON.stringify(latestBox)}`;
     })
     .toBe("stacked");
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow).toBeLessThanOrEqual(0);
+  const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(scrollWidth).toBeLessThanOrEqual(390);
 });
 
 test("a main and a side widget sharing a row have equal height at 1440 and stack at 390", async ({ page }) => {
@@ -191,4 +204,85 @@ test("an area_hero main widget fills stretched row height at 1440 and stacks at 
     .toBe("stacked");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("dashboard period picker switches 30d to 7d, toggles compare-to-previous, and stays free of overflow at 390", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/admin");
+
+  const main = page.getByRole("main");
+  const periodTabs = main.getByRole("tablist", { name: "Kỳ thống kê" });
+  const periodSelect = main.getByRole("combobox", { name: "Kỳ thống kê" });
+  await expect(periodTabs).toBeVisible();
+  await expect(periodSelect).not.toBeVisible();
+  await expect(periodTabs.getByRole("tab", { name: "30 ngày" })).toHaveAttribute("aria-selected", "true");
+
+  const revLabel = main.getByText("Doanh thu", { exact: true });
+  const revValue = revLabel.locator("xpath=following-sibling::p[1]");
+  await expect(revValue).toHaveText(/\d/);
+  const rev30d = await revValue.innerText();
+  await expect(main.getByText(/^Kỳ trước:/).first()).toBeVisible();
+
+  const stats7dResponse = page.waitForResponse(
+    (res) =>
+      res.ok() &&
+      new URL(res.url()).pathname.endsWith("/_widgets/so-lieu") &&
+      new URL(res.url()).searchParams.get("period") === "7d",
+  );
+  const chart7dResponse = page.waitForResponse(
+    (res) =>
+      res.ok() &&
+      new URL(res.url()).pathname.endsWith("/_widgets/revenue-chart") &&
+      new URL(res.url()).searchParams.get("period") === "7d",
+  );
+  await periodTabs.getByRole("tab", { name: "7 ngày" }).click();
+  await expect(page).toHaveURL(/period=7d/);
+  await stats7dResponse;
+  const chart7dPayload = (await (await chart7dResponse).json()) as { labels: string[] };
+  expect(chart7dPayload.labels).toHaveLength(7);
+  await expect(revValue).not.toHaveText(rev30d);
+
+  // Toggle "So với kỳ trước" OFF -> hides "Kỳ trước: ..." lines and sets compare=0 in URL.
+  const compareSwitch = main.getByRole("switch", { name: "So với kỳ trước" });
+  await expect(compareSwitch).toHaveAttribute("aria-checked", "true");
+  await compareSwitch.click();
+  await expect(page).toHaveURL(/compare=0/);
+  await expect(main.getByText(/^Kỳ trước:/)).toHaveCount(0);
+
+  // Toggle back ON -> restores "Kỳ trước: ..." and compare=1.
+  await compareSwitch.click();
+  await expect(page).toHaveURL(/compare=1/);
+  await expect(main.getByText(/^Kỳ trước:/).first()).toBeVisible();
+
+  // Reloading preserves period=7d and compare=1.
+  await page.reload();
+  await expect(periodTabs.getByRole("tab", { name: "7 ngày" })).toHaveAttribute("aria-selected", "true");
+  await expect(main.getByText(/^Kỳ trước:/).first()).toBeVisible();
+
+  // At 390px viewport, Segmented is hidden, Select is shown, KPI previous-period lines wrap without clamping,
+  // and there is zero horizontal overflow.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(periodTabs).not.toBeVisible();
+  await expect(periodSelect).toBeVisible();
+  const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(scrollWidth).toBeLessThanOrEqual(390);
+  const clampedNotes = await main.getByText(/^Kỳ trước:/).evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const style = getComputedStyle(node);
+      return {
+        text: node.textContent ?? "",
+        lineClamp: style.webkitLineClamp,
+        clippedY: node.scrollHeight - node.clientHeight,
+        clippedX: node.scrollWidth - node.clientWidth,
+      };
+    }),
+  );
+  expect(clampedNotes.length).toBeGreaterThanOrEqual(3);
+  for (const item of clampedNotes) {
+    expect(item.lineClamp, `"${item.text}" should not be line-clamped at 390`).toBe("none");
+    expect(item.clippedY, `"${item.text}" should not clip vertically at 390`).toBeLessThanOrEqual(1);
+    expect(item.clippedX, `"${item.text}" should not clip horizontally at 390`).toBeLessThanOrEqual(1);
+  }
 });

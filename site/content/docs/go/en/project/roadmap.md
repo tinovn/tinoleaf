@@ -5,7 +5,15 @@ description: Shipped Tinoleaf go/v0.2.0 milestones and planned capabilities afte
 order: 132
 ---
 
-This page tracks what shipped in `go/v0.2.0` to `go/v0.2.11` (synchronized with Rust `v0.2.0` to `v0.2.11`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `go/v0.2.0` to `go/v0.2.13` (synchronized with Rust `v0.2.0` to `v0.2.13` and PHP `v0.2.13`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in go/v0.2.13 {#shipped-in-0-2-13}
+
+- **Synchronized release with Laravel PHP (`v0.2.13`):** tagged alongside the new Laravel PHP edition (`tinovn/tinoleaf`); same scope as `go/v0.2.12` (no Go code change), schema `v1.13` unchanged (`CHANGELOG.md`).
+
+## Shipped in go/v0.2.12 {#shipped-in-0-2-12}
+
+- **Compact top bar, custom sign-in hero, and working-context picker:** `Panel.CompactTopbar()`, `Panel.LoginHero(NewLoginHero(..))`, and `Panel.ContextPicker(NewContextPicker(..))` with matching boot checks and `go/examples/shop` `/admin` demo wiring; renderer updated to tino-ui 2.20.0. Schema `v1.13` (`CHANGELOG.md`).
 
 ## Shipped in go/v0.2.11 {#shipped-in-0-2-11}
 
@@ -61,13 +69,11 @@ This page tracks what shipped in `go/v0.2.0` to `go/v0.2.11` (synchronized with 
 
 ## Planned after go/v0.2 {#planned-after-0-2-0}
 
-- **Databases and search:** sorting and searching across `belongs_to` relationship columns, simple pagination, and accent folding beyond Vietnamese letters (`README.md` §Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md` §7, §13).
-- **Tables, widgets, and pages:** aggregate columns over relationships (counts, sums, latest values), computed columns, server-side widget query caching, and custom/settings pages (`README.md` §Roadmap, `docs/quyet-dinh.md` §10, §12).
-- **Concurrency and sign-in hardening:** reloading records with a row-level lock (`SELECT ... FOR UPDATE`) inside update transactions, capping integer inputs at `2^53 - 1`, and adding a known-device cookie or console unlock command for the `50 / hour` account ceiling (`CHANGELOG.md`, `docs/quyet-dinh.md` §13, §15).
-- **Go parity:** keeping Go parity with future `go.laravel.com` and Rust releases (`README.md` §Roadmap, `go/README.md`).
+- **`0.3` "stronger tables":** custom pages, dashboard period selector, sorting and searching on relationship columns, date-range filters, table customization, inline cell editing, quick shortcuts and saved views, summary rows, and password reset.
+- **Later and cross-edition parity:** simple pagination, accent folding beyond Vietnamese letters, aggregate and computed columns, server-side widget query caching, `SELECT ... FOR UPDATE` row locking on updates, safe integer caps in Go and Rust, known-device cookie or account-unlock command, and keeping Go parity with future `go.laravel.com`, Rust, and PHP releases (`README.md` §Roadmap, `go/README.md`, `CHANGELOG.md`, `docs/quyet-dinh.md`).
 - **Under consideration, no date:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant. These are ideas, not commitments (`README.md` §Roadmap).
 
 :::cards
-- project | Project overview | Check current `go/v0.2.11` and `v0.2.11` compatibility.
-- project/limitations | Known limitations in 0.2 | Review current `go/v0.2.11` boundaries and workarounds.
+- project | Project overview | Check current `go/v0.2.13` and `v0.2.13` compatibility.
+- project/limitations | Known limitations in 0.2 | Review current `go/v0.2.13` boundaries and workarounds.
 :::

@@ -411,6 +411,9 @@ impl<U: Send + Sync + 'static> Panel<U> {
             widget.0.check().or_else(fail)?;
         }
         check_custom_pages(self, &slugs, &cluster_slugs, &registered, &models, &mut widgets).or_else(fail)?;
+        if let Some(period) = &self.dashboard_period {
+            period.check().or_else(fail)?;
+        }
         Ok(())
     }
 }

@@ -9,7 +9,7 @@ use super::profile::{PanelArea, ProfileCapabilities};
 use super::relation::RelationManager;
 use super::search::GlobalSearchConfig;
 use super::table::Table;
-use super::widget::Widget;
+use super::widget::{DashboardPeriodSpec, Widget};
 
 /// Custom same-origin hero artwork and optional copy for the sign-in page, replacing the 3D leaf scene and hero logo.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -307,4 +307,7 @@ pub struct Page {
     /// Ordered blocks of a custom page (`kind = "custom"`), filtered by the user's permissions.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub blocks: Vec<CustomPageBlock>,
+    /// Page-level period picker specification, on the dashboard page when configured on the panel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub period: Option<DashboardPeriodSpec>,
 }

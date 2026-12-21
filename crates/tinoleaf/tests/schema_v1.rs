@@ -2859,6 +2859,7 @@ fn v1_12_cluster_round_trips_omits_optionals_and_rejects_invalid_shapes() {
         cluster: None,
         description: None,
         blocks: vec![],
+        period: None,
     };
     let page_no_cluster_val = serde_json::to_value(&page_without_cluster).unwrap();
     assert!(page_no_cluster_val.get("cluster").is_none());

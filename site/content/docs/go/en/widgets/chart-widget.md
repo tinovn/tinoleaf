@@ -94,6 +94,7 @@ payload, err := chart.Data(ctx, "7d")
 ```
 
 :::cards
+- widgets/dashboard-period | Dashboard period picker | Sync charts with the dashboard period while letting local `?range=` overrides win per card.
 - widgets/stats-widget | StatsWidget | Pair KPI cards across the top row above your chart.
 - widgets/table-widget | TableWidget | A latest-records table: give a wide table the whole row; pair only a narrow one (`WidgetSpanSide`) with a chart (`WidgetSpanMain`).
 :::

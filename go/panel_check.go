@@ -310,6 +310,11 @@ func (p *Panel[U]) checkPanel() (compiledPanel[U], error) {
 	if err := p.checkWidgets(out, compiledPages...); err != nil {
 		return compiledPanel[U]{}, err
 	}
+	if p.dashboardPeriod != nil {
+		if err := p.dashboardPeriod.check(); err != nil {
+			return fail("%v", err)
+		}
+	}
 	return compiledPanel[U]{
 		resources:         out,
 		customPages:       compiledPages,

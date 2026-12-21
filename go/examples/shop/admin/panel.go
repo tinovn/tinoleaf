@@ -48,6 +48,16 @@ func Panel() *tinoleaf.Panel[models.User] {
 		ClusterSection("Cửa hàng").
 		Resource(resources.Staff()).
 		// docs:end
+		// docs:start dashboard-period
+		DashboardPeriod(
+			tinoleaf.StandardDashboardPeriod().
+				Default(schema.PeriodPreset30d).
+				AllowCustom().
+				AllowCompare().
+				DefaultCompare().
+				MaxDays(366),
+		).
+		// docs:end
 		Widget(Numbers(orders, customers, products)).
 		Widget(RevenueChart(orders)).
 		Widget(LatestOrders(orders)).

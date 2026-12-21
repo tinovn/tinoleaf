@@ -181,16 +181,21 @@ func (s *Stat[U]) schema(val StatValue, locale Locale) (schema.Stat, error) {
 	if val.description != "" {
 		desc = val.description
 	}
+	prevVal := val.previousValue
+	if prevVal == "" && val.previousRaw != nil && !math.IsNaN(*val.previousRaw) && !math.IsInf(*val.previousRaw, 0) {
+		prevVal = formatStatValue(*val.previousRaw, s.format, s.currency, s.decimals, locale)
+	}
 	return schema.Stat{
-		Label:       s.label,
-		Value:       val.value,
-		Format:      s.format,
-		Currency:    s.currency,
-		Decimals:    cloneIntPtr(s.decimals),
-		Description: desc,
-		Badge:       badge,
-		Icon:        s.icon,
-		Color:       s.color,
+		Label:         s.label,
+		Value:         val.value,
+		Format:        s.format,
+		Currency:      s.currency,
+		Decimals:      cloneIntPtr(s.decimals),
+		Description:   desc,
+		Badge:         badge,
+		Icon:          s.icon,
+		Color:         s.color,
+		PreviousValue: prevVal,
 	}, nil
 }
 
@@ -200,11 +205,13 @@ func (s *Stat[U]) schema(val StatValue, locale Locale) (schema.Stat, error) {
 //	return tinoleaf.Value(revenue).Trend(12.1), nil // badge "+12,1%", green
 //	return tinoleaf.Value(cancelledRate), nil
 type StatValue struct {
-	value       float64
-	finite      bool
-	trend       *float64
-	badge       *schema.StatBadge
-	description string
+	value         float64
+	finite        bool
+	trend         *float64
+	badge         *schema.StatBadge
+	description   string
+	previousValue string
+	previousRaw   *float64
 }
 
 // Value constructs a StatValue from a numeric literal. A NaN or infinite number (such as 0.0/0.0 on
@@ -246,6 +253,26 @@ func (v StatValue) Description(text string) StatValue {
 	return v
 }
 
+// PreviousValue sets the formatted value from the previous comparison period (e.g. "42.100.000 đ").
+func (v StatValue) PreviousValue(text string) StatValue {
+	v.previousValue = text
+	return v
+}
+
+// ComparePrevious records the previous period's raw value, formatting PreviousValue in the stat's
+// format and panel locale and setting the percent Trend chip when previous > 0.
+func (v StatValue) ComparePrevious(current, previous float64) StatValue {
+	if !math.IsNaN(previous) && !math.IsInf(previous, 0) {
+		prev := previous
+		v.previousRaw = &prev
+		if !math.IsNaN(current) && !math.IsInf(current, 0) && previous > 0 {
+			pct := (current - previous) / previous * 100
+			v.trend = &pct
+		}
+	}
+	return v
+}
+
 // trendBadge formats a finite trend percentage: "+12,1%" in Vietnamese, "+12.1%" in English; one
 // decimal; green up, red down, neutral flat.
 func trendBadge(percent float64, locale Locale) schema.StatBadge {
@@ -270,4 +297,73 @@ func trendBadge(percent float64, locale Locale) schema.StatBadge {
 		color = schema.ColorDanger
 	}
 	return schema.StatBadge{Label: label, Color: color}
+}
+
+func formatStatValue(value float64, format schema.StatFormat, currency string, decimals *int, locale Locale) string {
+	switch format {
+	case schema.StatFormatMoney:
+		code := currency
+		if code == "" {
+			code = "VND"
+		}
+		dec := 0
+		if decimals != nil {
+			dec = *decimals
+		}
+		scaled := value
+		if dec > 0 {
+			scaled = value / math.Pow10(dec)
+		}
+		formatted := formatGroupedNumber(scaled, dec, locale)
+		if code == "VND" {
+			if locale == Vi {
+				return formatted + " đ"
+			}
+			return "₫" + formatted
+		}
+		return formatted + " " + code
+	case schema.StatFormatPercent:
+		dec := 1
+		if decimals != nil {
+			dec = *decimals
+		}
+		return formatGroupedNumber(value, dec, locale) + "%"
+	default:
+		dec := 0
+		if decimals != nil {
+			dec = *decimals
+		}
+		return formatGroupedNumber(value, dec, locale)
+	}
+}
+
+func formatGroupedNumber(value float64, decimals int, locale Locale) string {
+	if value == 0 {
+		value = 0
+	}
+	negative := math.Signbit(value) && value != 0
+	abs := math.Abs(value)
+	raw := strconv.FormatFloat(abs, 'f', decimals, 64)
+	intPart, fracPart, hasFrac := strings.Cut(raw, ".")
+	thousandsSep := byte('.')
+	decimalSep := byte(',')
+	if locale == En {
+		thousandsSep = ','
+		decimalSep = '.'
+	}
+	var b strings.Builder
+	if negative {
+		b.WriteByte('-')
+	}
+	for i := range len(intPart) {
+		if i > 0 && (len(intPart)-i)%3 == 0 {
+			b.WriteByte(thousandsSep)
+		}
+		b.WriteByte(intPart[i])
+	}
+	if hasFrac && fracPart != "" {
+		b.WriteByte(decimalSep)
+		b.WriteString(fracPart)
+	}
+	return b.String()
 }

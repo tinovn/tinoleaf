@@ -348,6 +348,13 @@ export type RelationKind = "has_many" | "belongs_to_many";
  * via the `definition` "CustomPageBlock".
  */
 export type CustomPageBlock = CustomPageWidgetGroup | CustomPageTableBlock | CustomPageFormBlock;
+/**
+ * Built-in dashboard period preset identifier.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "PeriodPresetKind".
+ */
+export type PeriodPresetKind = "today" | "7d" | "30d" | "quarter" | "year";
 
 /**
  * Tinoleaf schema v1: the JSON a Tinoleaf server sends to its renderer, the same for every server language. See http-contract.md.
@@ -682,6 +689,7 @@ export interface Page {
    * Ordered widget groups, resource-backed tables, and standalone forms of a custom page.
    */
   blocks?: CustomPageBlock[];
+  period?: DashboardPeriodSpec;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1856,6 +1864,40 @@ export interface CustomPageFormBlock {
   can_save: boolean;
 }
 /**
+ * Page-level period picker configuration emitted on a dashboard Page.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "DashboardPeriodSpec".
+ */
+export interface DashboardPeriodSpec {
+  /**
+   * @minItems 1
+   * @maxItems 6
+   */
+  presets:
+    | [PeriodPreset]
+    | [PeriodPreset, PeriodPreset]
+    | [PeriodPreset, PeriodPreset, PeriodPreset]
+    | [PeriodPreset, PeriodPreset, PeriodPreset, PeriodPreset]
+    | [PeriodPreset, PeriodPreset, PeriodPreset, PeriodPreset, PeriodPreset]
+    | [PeriodPreset, PeriodPreset, PeriodPreset, PeriodPreset, PeriodPreset, PeriodPreset];
+  default_period: PeriodPresetKind;
+  allow_custom?: true;
+  allow_compare?: true;
+  default_compare?: true;
+  max_days?: number;
+}
+/**
+ * One selectable period preset on the dashboard header.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "PeriodPreset".
+ */
+export interface PeriodPreset {
+  value: PeriodPresetKind;
+  label: string;
+}
+/**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "StatBadge".
  */
@@ -1877,6 +1919,10 @@ export interface Stat {
   badge?: StatBadge;
   icon?: Icon;
   color?: Color;
+  /**
+   * Formatted value from the previous comparison period when comparison is active.
+   */
+  previous_value?: string;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema

@@ -1,28 +1,33 @@
-# Kiến trúc Tinoleaf 0.1.0
+# Kiến trúc Tinoleaf
 
 Tài liệu cho người bảo trì: dữ liệu đi thế nào, route nào làm gì, ai giữ tệp nào. Lý do của từng lựa chọn nằm ở
-`docs/quyet-dinh.md`; hợp đồng giữa máy chủ và renderer ở `schema/v1/http-contract.md`.
+[`docs/quyet-dinh.md`](quyet-dinh.md); hợp đồng giữa máy chủ và renderer ở
+[`schema/v1/http-contract.md`](../schema/v1/http-contract.md).
 
 ## 1. Ba phần và một hợp đồng
 
 ```
-app Laravel for Rust ──▶ crates/tinoleaf ──JSON schema v1──▶ renderer (crates/tinoleaf-react/dist) ──▶ trình duyệt
-     model, policy           builder, route, quyền,                 React + Tino Design System v2,
-     resource, widget         tìm kiếm, lệnh sinh mã                 nhúng trong binary của app
+app Laravel for Rust ──▶ crates/tinoleaf     ──┐
+app Laravel Go       ──▶ go/                 ──┼──JSON schema v1──▶ renderer (*/dist) ──▶ trình duyệt
+app Laravel PHP 13   ──▶ php/src (Tinoleaf\) ──┘                     React + Tino Design System v2
 ```
 
-- **App** khai `Panel` (resource, widget, quyền vào panel) và mỗi `Resource` (model, bảng, form, input, policy,
-  `query(user)`). Builder nhận cột có kiểu (`TextColumn::make(Product::name)`): gõ sai tên hoặc sai kiểu cột thì
-  `cargo build` báo lỗi.
-- **`crates/tinoleaf`** biến khai báo thành route, kiểm quyền, đọc ghi qua model của app, trả JSON đúng
-  `schema/v1/tinoleaf.schema.json`. Không có HTML nào ngoài trang khung.
-- **Renderer** chỉ đọc JSON và vẽ. Không biết model, không giữ quyền: nút nào hiện là do máy chủ gửi `_can`.
-  `crates/tinoleaf-react` nhúng bản dựng `dist/` (JS, CSS, font) bằng `laravel::embed!` và phục vụ qua
-  `vendor_asset("tinoleaf", …)`.
-- **Schema v1** trung lập ngôn ngữ: bản cho Laravel for Go sau này phát cùng JSON, dùng chung renderer. Kiểu Rust
-  ở `src/schema/`, JSON Schema + `fixtures/` ở `schema/v1/`, kiểu TypeScript sinh ra ở `schema/v1/types.gen.ts`.
-  Test `tests/schema_v1.rs` kiểm mọi fixture và mọi phản hồi mẫu theo JSON Schema. Đổi schema theo luật trong
-  `schema/v1/CHANGELOG.md` (chỉ thêm trong v1).
+- **App** khai `Panel` (resource, widget, quyền vào panel) và mỗi `Resource` (model, bảng, form, input/rules, policy,
+  `query(user)`). Rust (`TextColumn::make(Product::name)`) và Go (`NewTextColumn(&p.Name)`) kiểm kiểu cột lúc biên
+  dịch; PHP (`TextColumn::make('name')`) kiểm cấu trúc lúc khởi động (`Panel::check()`) và kiểm tên cột thật với
+  CSDL qua `php artisan tinoleaf:check`.
+- **Gói máy chủ** (`crates/tinoleaf`, `go/`, `php/src`) biến khai báo thành route, kiểm quyền, đọc ghi qua model của
+  app, trả JSON đúng [`schema/v1/tinoleaf.schema.json`](../schema/v1/tinoleaf.schema.json). Không có HTML nào ngoài
+  trang khung.
+- **Renderer** chỉ đọc JSON và vẽ. Không biết model, không giữ quyền: nút nào hiện là do máy chủ gửi `_can`. Bản dựng
+  `dist/` (JS, CSS, font) giống nhau từng byte ở ba nơi: `crates/tinoleaf-react/dist` (`laravel::embed!`), `go/dist`
+  (`//go:embed dist`) và `php/dist` (phục vụ qua route `/vendor/tinoleaf/{file}?id=<băm>` mà không cần
+  `vendor:publish`).
+- **Schema v1** trung lập ngôn ngữ: ba bản Rust (`crates/tinoleaf/src/schema/`), Go (`go/schema/`) và PHP
+  (`php/src/Schema/`) phát cùng JSON `1.13` và dùng chung renderer. JSON Schema + `fixtures/` nằm ở `schema/v1/`, kiểu
+  TypeScript sinh ra ở `schema/v1/types.gen.ts`. Mọi fixture và phản hồi mẫu đều được kiểm theo JSON Schema trong test
+  của từng bản (`crates/tinoleaf/tests/schema_v1.rs`, `go/`, và `php/tests/` với `opis/json-schema`). Đổi schema theo
+  luật trong [`schema/v1/CHANGELOG.md`](../schema/v1/CHANGELOG.md) (chỉ thêm trong v1).
 
 ## 2. Khởi động
 
@@ -95,15 +100,62 @@ rồi `_schema?page=` của trang đang mở (trang tổng quan có page id rỗ
 | `commands/` | `tinoleaf:install`, `make:tinoleaf-resource` (đọc tệp model bằng `syn`, policy mặc định từ chối) |
 | `renderer.rs` | trait `Renderer` mà `tinoleaf-react` cài |
 
-## 8. Ai giữ tệp nào
+## 8. Bản Laravel PHP (`php/`)
 
-Hai phiên làm chung repo, không sửa tệp của nhau:
+Gói Composer `tinovn/tinoleaf` đặt [`composer.json`](../composer.json) ở gốc repo, ánh xạ PSR-4 `Tinoleaf\` →
+`php/src/`, yêu cầu Laravel `^13.0` và PHP `^8.4` (`ext-fileinfo`, `ext-intl`, `ext-mbstring`, `ext-pdo`). Bản PHP
+phát cùng `schema/v1` (`1.13`) và tuân thủ đúng [`schema/v1/http-contract.md`](../schema/v1/http-contract.md) như
+Rust và Go.
 
-| Đường dẫn | Giữ |
+- **Khởi động & tích hợp app:** Laravel tự khám phá `Tinoleaf\TinoleafServiceProvider`. Ứng dụng khai mỗi panel bằng
+  một lớp kế thừa `Tinoleaf\PanelProvider` (`panel(Panel $panel): Panel`) đăng ký trong `bootstrap/providers.php`, và
+  mỗi tài nguyên kế thừa `Tinoleaf\Resource` (`query(Authenticatable $user): Builder`, `table()`, `form()`,
+  `infolist()`, `rules()`). Phân quyền dùng Laravel Policy chuẩn (`viewAny`, `view`, `create`, `update`, `delete`,
+  `restore`, `forceDelete`), mặc định từ chối. `Panel::check()` kiểm cấu trúc lúc khởi động (không chạm CSDL); lệnh
+  `php artisan tinoleaf:check` kiểm tiếp bảng và cột thật qua `Schema::getColumns`.
+- **Renderer dùng chung (`php/dist`):** `php/dist/` là bản chép trùng từng byte với `crates/tinoleaf-react/dist/` và
+  `go/dist/` (`scripts/build-embed.mjs` ghi cả ba nơi, `scripts/check-dist.mjs` và `ci-php` so lệch).
+  `TinoleafServiceProvider` gắn route `/vendor/tinoleaf/{file}?id=<băm>` (`AssetController`) để phục vụ trực tiếp
+  từ `php/dist/` mà không cần `vendor:publish`.
+- **HTTP, bảo mật & tìm kiếm:** `PanelMiddleware` chèn đầu kernel HTTP toàn cục, lọc theo `{path}` để đặt header bảo
+  mật cho mọi phản hồi (kể cả `404`, `405`) và đổi `419` `TokenMismatchException` sang `403` +
+  `X-CSRF-Error: token-mismatch`. `PanelAccess` kiểm `access()` và `loginGuard()` ở mọi request; `LoginRateLimiter`
+  lấy lượt qua `RateLimiter::increment()` trước `Auth::guard()->validate()`. `SqliteFold` đăng ký hàm `tinoleaf_fold`
+  qua sự kiện `ConnectionEstablished` (`Pdo\Sqlite::createFunction`); PostgreSQL dùng `translate()` và MySQL / MariaDB
+  dùng `replace()` lồng.
+
+| Mô-đun `php/src/` | Việc |
 |---|---|
-| `Cargo.toml`, `Cargo.lock`, `crates/tinoleaf/`, `schema/v1/`, `examples/shop/`, `docs/`, `README.md`, `CHANGELOG.md`, `LICENSE`, `scripts/watch-ecosystem.sh`, `.github/workflows/ci-rust.yml` | phần Rust (tds-03) |
-| `renderer/`, `crates/tinoleaf-react/` (`src/lib.rs`, `dist/`), `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `scripts/{build-embed,check-dist,check-tino-ui}.mjs`, `.github/workflows/ci-web.yml` | renderer (tds-04) |
-| `site/` (trừ `site/package.json`), `.github/workflows/ci-site.yml` | trang tài liệu (tds-04 P7) |
+| `Panel.php`, `PanelProvider.php`, `Resource.php`, `Tinoleaf.php`, `TinoleafManager.php`, `TinoleafServiceProvider.php` | khai panel/resource, vòng đời boot, đăng ký route/lệnh/tài nguyên, móc `useTotpCipher` / `verifyTotp` |
+| `Schema/` | kiểu PHP của `schema/v1` (mã hoá JSON khớp `tinoleaf.schema.json`) |
+| `Check/` | `PanelChecker`, `ResourceInspector` — kiểm cấu trúc lúc khởi động |
+| `Http/` | `PanelRoutes`, `Middleware/` (`PanelMiddleware`, `PanelAccess`), `Controllers/` (auth, schema, rows, records, infolist, actions, relations, trash, csv, search, uploads, widgets, notifications, profile, shell, asset) |
+| `Auth/` | `LoginRateLimiter`, `Totp`, `TotpVerifier`, `TwoFactorManager`, `QrSvg` |
+| `Search/` | `Fold`, `Search`, `SqliteFold` — tìm tiếng Việt không dấu SQLite / PostgreSQL / MySQL |
+| `Database/`, `Tables/`, `Forms/`, `Infolists/`, `Actions/`, `Relations/`, `Widgets/`, `Uploads/`, `Notifications/` | builder và tầng đọc/ghi Eloquent |
+| `Console/` | `tinoleaf:install`, `make:tinoleaf-resource`, `make:tinoleaf-user`, `tinoleaf:check`, `tinoleaf:reset-2fa`, `tinoleaf:prune-uploads` |
 
-`examples/shop` là test tích hợp của cả hai: test Rust ở `examples/shop/tests/`, test e2e của renderer chạy
-`examples/shop/scripts/run-shop-e2e.sh`, trang tài liệu lấy đoạn mã giữa `// docs:start <id>` và `// docs:end`.
+- **Kiểm thử bản PHP:**
+  - **PHPUnit + JSON Schema:** `vendor/bin/phpunit -c php/phpunit.xml` (PHPUnit 13 + Orchestra Testbench 11 +
+    `opis/json-schema`) kiểm đọc/ghi toàn bộ `schema/v1/fixtures/` và xác thực JSON Schema; `php/examples/shop` chạy
+    bộ feature test bằng `php artisan test`. Workflow `.github/workflows/ci-php.yml` chạy `php` (Pint, PHPStan mức 6,
+    PHPUnit, Shop, `diff -r php/dist crates/tinoleaf-react/dist`) và `php-db` (PHPUnit trên PostgreSQL 18 và MySQL
+    8.4 qua `TINOLEAF_TEST_DATABASE_URL`).
+  - **e2e của renderer:** `E2E_SHOP=php bash scripts/e2e.sh` khởi chạy `php/examples/shop/scripts/run-shop-e2e.sh` và
+    chạy nguyên bộ Playwright trong `renderer/e2e/` không sửa ca nào.
+
+## 9. Ai giữ tệp nào
+
+Các phần trong cùng repo tách ranh giới rõ ràng:
+
+| Đường dẫn | Phần |
+|---|---|
+| `Cargo.toml`, `Cargo.lock`, `crates/tinoleaf/`, `schema/v1/`, `examples/shop/`, `docs/`, `README.md`, `CHANGELOG.md`, `LICENSE`, `scripts/watch-ecosystem.sh`, `.github/workflows/ci-rust.yml` | phần Rust và hợp đồng `schema/v1` |
+| `go/`, `go/examples/shop/`, `.github/workflows/ci-go.yml` | bản Laravel Go (`go/dist` dựng từ renderer) |
+| `composer.json`, `composer.lock`, `pint.json`, `php/src/`, `php/tests/`, `php/database/`, `php/examples/shop/`, `php/phpunit.xml`, `php/phpstan.neon`, `.github/workflows/ci-php.yml` | bản Laravel PHP (`php/dist` dựng từ renderer) |
+| `renderer/`, `crates/tinoleaf-react/` (`src/lib.rs`, `dist/`), `go/dist/`, `php/dist/`, `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `scripts/{build-embed,check-dist,check-tino-ui}.mjs`, `.github/workflows/ci-web.yml` | renderer dùng chung |
+| `site/` (trừ `site/package.json`), `.github/workflows/ci-site.yml` | trang tài liệu (PHP, Rust, Go; tiếng Việt & tiếng Anh) |
+
+Ba ứng dụng mẫu `examples/shop` (Rust), `go/examples/shop` (Go) và `php/examples/shop` (PHP) là test tích hợp chung
+của máy chủ và renderer: mỗi bản có bộ test riêng, chạy chung bộ e2e của renderer qua `E2E_SHOP=rust|go|php`, và cung
+cấp đoạn mã mẫu giữa `// docs:start <id>` và `// docs:end` cho trang tài liệu.

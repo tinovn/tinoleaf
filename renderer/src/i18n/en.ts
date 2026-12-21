@@ -361,6 +361,11 @@ export const en: Text = {
   // Working-context picker (1.13)
   contextSwitchFailed: "Could not switch the working context",
   contextSwitchInvalid: "This choice is no longer valid. Reload the page and try again.",
+  // Dashboard period picker (1.14)
+  dashboardPeriodLabel: "Time period",
+  dashboardPeriodCustom: "Custom…",
+  dashboardPeriodCompare: "Compare to previous",
+  dashboardPeriodPrevious: (value) => `Previous: ${value}`,
   // Custom pages (1.14)
   customPageSave: "Save changes",
   customPageReadOnly: "You have view-only access to this section.",

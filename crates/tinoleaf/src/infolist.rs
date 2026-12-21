@@ -230,6 +230,7 @@ pub(crate) fn view_page(
         cluster: None,
         description: None,
         blocks: Vec::new(),
+        period: None,
     }
 }
 

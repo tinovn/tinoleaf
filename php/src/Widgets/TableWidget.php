@@ -21,6 +21,8 @@ final class TableWidget extends Widget
 
     private ?Closure $narrowQuery = null;
 
+    private ?Closure $narrowQueryWithContext = null;
+
     /** @param  class-string  $resourceClass */
     private function __construct(
         string $id,
@@ -64,6 +66,14 @@ final class TableWidget extends Widget
         return $this;
     }
 
+    /** Narrows the widget's query with full WidgetContext (including $ctx->period) after Resource::query($user). */
+    public function queryWithContext(Closure $narrow): self
+    {
+        $this->narrowQueryWithContext = $narrow;
+
+        return $this;
+    }
+
     /** @return class-string */
     public function getResourceClass(): string
     {
@@ -78,6 +88,11 @@ final class TableWidget extends Widget
     public function getQueryNarrow(): ?Closure
     {
         return $this->narrowQuery;
+    }
+
+    public function getQueryNarrowWithContext(): ?Closure
+    {
+        return $this->narrowQueryWithContext;
     }
 
     /**

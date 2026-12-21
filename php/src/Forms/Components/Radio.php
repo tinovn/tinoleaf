@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tinoleaf\Forms\Components;
 
+use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 use Tinoleaf\Schema\Choice;
 use Tinoleaf\Schema\ChoiceWithDescription;
@@ -104,6 +105,18 @@ final class Radio extends Field
     public function getDefault(): ?string
     {
         return $this->default;
+    }
+
+    public function fieldValidationRules(): array
+    {
+        if ($this->options === []) {
+            return [];
+        }
+
+        return [
+            self::nonBooleanChoiceRule(),
+            Rule::in($this->getStaticChoices()),
+        ];
     }
 
     public function validate(): void

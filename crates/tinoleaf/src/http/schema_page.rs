@@ -278,6 +278,13 @@ pub(crate) async fn show<U: Authenticatable>(
         cluster,
         description: page_description,
         blocks: page_blocks,
+        period: match meta_kind {
+            PageKind::Dashboard => panel
+                .dashboard_period
+                .as_ref()
+                .map(|period| period.schema(panel.locale)),
+            _ => None,
+        },
     }))
 }
 
