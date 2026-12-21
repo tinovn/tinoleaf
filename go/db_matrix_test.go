@@ -295,3 +295,35 @@ func TestLikeWildcardsDoNotBleedAcrossAllSearchSurfaces(t *testing.T) {
 		assertMatrixSurfaces(t, admin, relRows, attachOpts, tc.query, []string{tc.want})
 	}
 }
+
+func TestBelongsToRelationSearchAndNullsLastSortAcrossDatabases(t *testing.T) {
+	f := newRelApp(t)
+	mai := f.makeCustomer(t, "Đặng Thị Mai", "A", false)
+	nfdAn := f.makeCustomer(t, "Nguye\u0302\u0303n Văn An", "A", false)
+	pct := f.makeCustomer(t, "Ưu đãi 100%", "A", false)
+
+	f.makeOrder(t, "ORD-NULL", nil, nil, 0)
+	f.makeOrder(t, "ORD-PCT", &pct.ID, nil, 0)
+	f.makeOrder(t, "ORD-MAI", &mai.ID, nil, 0)
+	f.makeOrder(t, "ORD-AN", &nfdAn.ID, nil, 0)
+
+	for _, tc := range []struct {
+		q, want string
+	}{
+		{"dang thi", "ORD-MAI"},
+		{"nguyen van an", "ORD-AN"},
+		{"100%", "ORD-PCT"},
+	} {
+		codes, _ := relOrderCodes(t, f.admin, "/admin/_rows/rel-orders?q="+url.QueryEscape(tc.q))
+		if !slices.Equal(codes, []string{tc.want}) {
+			t.Errorf("belongs_to search %q: got %v, want [%s]", tc.q, codes, tc.want)
+		}
+	}
+
+	for _, dir := range []string{"asc", "desc"} {
+		codes, _ := relOrderCodes(t, f.admin, "/admin/_rows/rel-orders?sort=customer.name&dir="+dir)
+		if len(codes) != 4 || codes[3] != "ORD-NULL" {
+			t.Errorf("dir=%s: got %v, want ORD-NULL last", dir, codes)
+		}
+	}
+}

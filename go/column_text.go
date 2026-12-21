@@ -147,6 +147,22 @@ func (c *TextColumn) Relationship[R any, V any](title func(target *R) *V) *TextC
 	return c
 }
 
+// BelongsTo displays the title field of the related belongs_to record instead of the foreign key,
+// and enables scoped sorting and accent-insensitive searching when combined with .Sortable() / .Searchable():
+// NewTextColumn(&o.CustomerID).Label("Khách hàng").BelongsTo(func(c *Customer) *string { return &c.Name }).Sortable().Searchable().
+func (c *TextColumn) BelongsTo[R any, V any](title func(target *R) *V) *TextColumn {
+	return c.Relationship(title)
+}
+
+// BelongsTo configures col to display, sort, and search the title field of the related belongs_to record:
+// tinoleaf.BelongsTo(tinoleaf.NewTextColumn(&o.CustomerID).Label("Khách hàng"), func(c *Customer) *string { return &c.Name }).
+func BelongsTo[R any, V any](col *TextColumn, title func(target *R) *V) *TextColumn {
+	if col == nil {
+		panic("tinoleaf: BelongsTo requires a non-nil *TextColumn")
+	}
+	return col.BelongsTo(title)
+}
+
 // URL links each cell to a safe relative URL built from the row's record (emitted in Row._urls).
 // Returning "" omits the link for that row. Unsafe URLs are dropped with a warning.
 // CSV exports continue to output plain cell text only.

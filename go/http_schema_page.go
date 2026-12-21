@@ -71,7 +71,10 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if len(segments) == 1 {
-			table := m.table.schema
+			table, err := p.gateTableForUser(r, user, m.table, m.table.schema)
+			if err != nil {
+				return web.Fail(err)
+			}
 			headerActions, err := res.listHeaderActions(r, user)
 			if err != nil {
 				return web.Fail(err)
@@ -208,6 +211,45 @@ func (p *Panel[U]) findResource(slug string) resourceRuntime[U] {
 		}
 	}
 	return nil
+}
+
+// gateTableForUser returns tbl with Sortable, Searchable, and DefaultSort cleared on any belongs_to
+// column whose target resource denies CanViewAny(ctx, user), cloning Columns before mutating.
+func (p *Panel[U]) gateTableForUser(ctx context.Context, user *U, ct *compiledTable, tbl schema.Table) (schema.Table, error) {
+	if ct == nil {
+		return tbl, nil
+	}
+	var cloned []schema.Column
+	for i, cc := range ct.columns {
+		if cc.relation == nil || i >= len(tbl.Columns) {
+			continue
+		}
+		target := p.resourceOf(cc.relation.target.Type)
+		allowed := false
+		if target != nil {
+			var err error
+			allowed, err = target.canViewAny(ctx, user)
+			if err != nil {
+				return tbl, err
+			}
+		}
+		if allowed {
+			continue
+		}
+		if cloned == nil {
+			cloned = slices.Clone(tbl.Columns)
+			tbl.Columns = cloned
+		}
+		if tc, ok := tbl.Columns[i].(schema.TextColumn); ok {
+			tc.Sortable = false
+			tc.Searchable = false
+			tbl.Columns[i] = tc
+		}
+		if tbl.DefaultSort != nil && (tbl.DefaultSort.Column == cc.name || tbl.DefaultSort.Column == cc.source.Name) {
+			tbl.DefaultSort = nil
+		}
+	}
+	return tbl, nil
 }
 
 func (m *resourceMeta) schemaMeta() *schema.ResourceMeta {
