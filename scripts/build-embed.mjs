@@ -20,8 +20,8 @@ export const goDistDir = join(root, "go/dist");
 /** The PHP package's copy of distDir, byte for byte. */
 export const phpDistDir = join(root, "php/dist");
 const rendererDir = join(root, "renderer");
-/** tinoleaf.js after gzip, in bytes (plan tds-04 P6). */
-const JS_GZIP_BUDGET = 250_000;
+/** tinoleaf.js after gzip, in bytes (plan tds-04 P6; raised from 250 000 for the 0.3 list and page features). */
+const JS_GZIP_BUDGET = 275_000;
 
 /** Every file under `dir`, as sorted `/`-separated paths relative to it. */
 export function filesOf(dir) {
