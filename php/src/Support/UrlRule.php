@@ -28,6 +28,7 @@ final class UrlRule
             return false;
         }
 
-        return preg_match('/[\p{Z}\p{C}\s]/u', $url) !== 1;
+        // Separators and controls, as Go's unicode.IsSpace and unicode.IsControl (Rust/Go use the same rule).
+        return preg_match('/[\p{Z}\p{Cc}]/u', $url) !== 1;
     }
 }

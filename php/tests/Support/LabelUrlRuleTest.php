@@ -47,6 +47,8 @@ final class LabelUrlRuleTest extends TestCase
         yield 'nbsp' => ["/a\u{00A0}b", false];
         yield 'line separator' => ["/a\u{2028}b", false];
         yield 'invalid utf-8' => ["/a\xffb", false];
+        yield 'next line' => ["/a\u{0085}b", false];
+        yield 'soft hyphen is not a separator' => ["/a\u{00AD}b", true];
         yield 'max length' => ['/'.str_repeat('a', 2047), true];
         yield 'too long' => ['/'.str_repeat('a', 2048), false];
     }
