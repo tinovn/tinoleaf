@@ -323,6 +323,12 @@ func unmarshalFilter(raw jsontext.Value, opts json.Options) (Filter, error) {
 			return nil, err
 		}
 		return v, nil
+	case "date_range":
+		var v DateRangeFilter
+		if err := json.Unmarshal(raw, &v, opts); err != nil {
+			return nil, err
+		}
+		return v, nil
 	default:
 		return nil, fmt.Errorf("schema: unknown filter type %q", typ)
 	}
@@ -383,6 +389,108 @@ func (f TernaryFilter) MarshalJSONTo(enc *jsontext.Encoder) error {
 func (f *TernaryFilter) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	type alias TernaryFilter
 	return unmarshalTagged(dec, "ternary", (*alias)(f))
+}
+
+// DateRangeFilter filters rows by a date range sent as filter[name]=YYYY-MM-DD..YYYY-MM-DD (or open-ended from.. / ..to).
+type DateRangeFilter struct {
+	Name        string `json:"name"`
+	Label       string `json:"label"`
+	DefaultFrom string `json:"default_from,omitempty"`
+	DefaultTo   string `json:"default_to,omitempty"`
+	MinDate     string `json:"min_date,omitempty"`
+	MaxDate     string `json:"max_date,omitempty"`
+	Presets     bool   `json:"presets,omitzero"`
+}
+
+func (DateRangeFilter) isFilter() {}
+
+// MarshalJSONTo encodes DateRangeFilter with "type": "date_range".
+func (f DateRangeFilter) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type alias DateRangeFilter
+	return marshalTagged(enc, "date_range", alias(f))
+}
+
+// UnmarshalJSONFrom decodes DateRangeFilter and checks that "type" is "date_range".
+func (f *DateRangeFilter) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type alias DateRangeFilter
+	return unmarshalTagged(dec, "date_range", (*alias)(f))
+}
+
+// FilterFieldKind classifies a field declared in Table.AdvancedFilters.
+type FilterFieldKind string
+
+const (
+	// FilterFieldText represents a text or belongs_to title field.
+	FilterFieldText FilterFieldKind = "text"
+	// FilterFieldNumber represents an integer or floating-point field.
+	FilterFieldNumber FilterFieldKind = "number"
+	// FilterFieldMoney represents a minor-unit integer money field.
+	FilterFieldMoney FilterFieldKind = "money"
+	// FilterFieldDate represents a date or timestamp field compared by calendar day.
+	FilterFieldDate FilterFieldKind = "date"
+	// FilterFieldSelect represents a fixed-choice field.
+	FilterFieldSelect FilterFieldKind = "select"
+	// FilterFieldBoolean represents a boolean field.
+	FilterFieldBoolean FilterFieldKind = "boolean"
+)
+
+// FilterRuleOp identifies a comparison operator inside a FilterRule.
+type FilterRuleOp string
+
+const (
+	// FilterOpEq matches records equal to Value.
+	FilterOpEq FilterRuleOp = "eq"
+	// FilterOpNeq matches records not equal to Value (including NULL).
+	FilterOpNeq FilterRuleOp = "neq"
+	// FilterOpContains matches text containing Value ignoring case and Vietnamese accents.
+	FilterOpContains FilterRuleOp = "contains"
+	// FilterOpGt matches values strictly greater than Value.
+	FilterOpGt FilterRuleOp = "gt"
+	// FilterOpGte matches values greater than or equal to Value.
+	FilterOpGte FilterRuleOp = "gte"
+	// FilterOpLt matches values strictly less than Value.
+	FilterOpLt FilterRuleOp = "lt"
+	// FilterOpLte matches values less than or equal to Value.
+	FilterOpLte FilterRuleOp = "lte"
+	// FilterOpBetween matches values within [Value, ValueTo].
+	FilterOpBetween FilterRuleOp = "between"
+	// FilterOpIsEmpty matches NULL values (and empty strings on direct text columns).
+	FilterOpIsEmpty FilterRuleOp = "is_empty"
+	// FilterOpIsNotEmpty matches non-NULL values (and non-empty strings on direct text columns).
+	FilterOpIsNotEmpty FilterRuleOp = "is_not_empty"
+)
+
+// FilterFieldSpec declares one field offered by a table's sentence-based advanced filter builder.
+type FilterFieldSpec struct {
+	Name     string          `json:"name"`
+	Label    string          `json:"label"`
+	Kind     FilterFieldKind `json:"kind"`
+	Currency string          `json:"currency,omitempty"`
+	Options  []Choice        `json:"options,omitempty"`
+}
+
+// FilterRule is one atomic condition inside a FilterQuery.
+type FilterRule struct {
+	Field   string       `json:"field"`
+	Op      FilterRuleOp `json:"op"`
+	Value   Scalar       `json:"value,omitzero"`
+	ValueTo Scalar       `json:"value_to,omitzero"`
+}
+
+// FilterMatch selects whether FilterQuery joins its rules with AND ("all") or OR ("any").
+type FilterMatch string
+
+const (
+	// FilterMatchAll requires every rule in FilterQuery to match (AND).
+	FilterMatchAll FilterMatch = "all"
+	// FilterMatchAny requires at least one rule in FilterQuery to match (OR).
+	FilterMatchAny FilterMatch = "any"
+)
+
+// FilterQuery is a flat conjunction ("all") or disjunction ("any") of 1 to 10 FilterRule conditions sent in ?rules=.
+type FilterQuery struct {
+	Match FilterMatch  `json:"match"`
+	Rules []FilterRule `json:"rules"`
 }
 
 // RowActionType identifies an action available on an individual table row.
@@ -469,7 +577,8 @@ type Table struct {
 	PerPage       int            `json:"per_page,omitzero"`
 	EmptyState    *EmptyState    `json:"empty_state,omitempty"`
 	SoftDeletes   bool           `json:"soft_deletes,omitzero"`
-	CSVExport     *CSVExportSpec `json:"csv_export,omitempty"`
-	CSVImport     *CSVImportSpec `json:"csv_import,omitempty"`
-	Reorderable   bool           `json:"reorderable,omitzero"`
+	CSVExport       *CSVExportSpec    `json:"csv_export,omitempty"`
+	CSVImport       *CSVImportSpec    `json:"csv_import,omitempty"`
+	Reorderable     bool              `json:"reorderable,omitzero"`
+	AdvancedFilters []FilterFieldSpec `json:"advanced_filters,omitempty"`
 }

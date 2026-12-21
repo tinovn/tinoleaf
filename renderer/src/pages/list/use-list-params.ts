@@ -25,6 +25,11 @@ export function defaultFilterValue(filter: Filter): string | undefined {
   if (filter.type === "ternary") {
     return typeof filter.default === "boolean" ? String(filter.default) : undefined;
   }
+  if (filter.type === "date_range") {
+    const from = filter.default_from ?? "";
+    const to = filter.default_to ?? "";
+    return from || to ? `${from}..${to}` : undefined;
+  }
   return typeof filter.default === "string" && filter.default !== "" ? filter.default : undefined;
 }
 

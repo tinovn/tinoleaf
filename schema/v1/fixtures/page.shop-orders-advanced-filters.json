@@ -1,0 +1,194 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Bán hàng",
+      "items": [
+        {
+          "label": "Đơn hàng",
+          "page": "orders",
+          "icon": "clipboard",
+          "badge": 38
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "list",
+    "title": "Đơn hàng",
+    "resource": {
+      "slug": "orders",
+      "label": "Đơn hàng",
+      "singular_label": "đơn hàng"
+    },
+    "can": {
+      "create": true,
+      "update": true,
+      "delete": true
+    }
+  },
+  "table": {
+    "columns": [
+      {
+        "type": "text",
+        "name": "code",
+        "label": "Đơn",
+        "sortable": true,
+        "searchable": true,
+        "mono": true
+      },
+      {
+        "type": "text",
+        "name": "customer.name",
+        "label": "Khách hàng",
+        "sortable": true,
+        "searchable": true
+      },
+      {
+        "type": "money",
+        "name": "total",
+        "label": "Tổng",
+        "sortable": true,
+        "currency": "VND"
+      },
+      {
+        "type": "badge",
+        "name": "status",
+        "label": "Trạng thái",
+        "options": [
+          {
+            "value": "new",
+            "label": "Chờ xử lý",
+            "color": "warning"
+          },
+          {
+            "value": "ship",
+            "label": "Đang giao",
+            "color": "info"
+          },
+          {
+            "value": "paid",
+            "label": "Đã thanh toán",
+            "color": "success"
+          }
+        ]
+      },
+      {
+        "type": "date",
+        "name": "placed_at",
+        "label": "Lúc đặt",
+        "sortable": true,
+        "format": "datetime"
+      }
+    ],
+    "filters": [
+      {
+        "type": "select",
+        "name": "status",
+        "label": "Trạng thái",
+        "options": [
+          {
+            "value": "new",
+            "label": "Chờ xử lý"
+          },
+          {
+            "value": "ship",
+            "label": "Đang giao"
+          },
+          {
+            "value": "paid",
+            "label": "Đã thanh toán"
+          }
+        ],
+        "display": "chips"
+      },
+      {
+        "type": "date_range",
+        "name": "placed_at",
+        "label": "Ngày đặt",
+        "presets": true
+      }
+    ],
+    "actions": [
+      {
+        "type": "view"
+      },
+      {
+        "type": "edit"
+      }
+    ],
+    "default_sort": {
+      "column": "placed_at",
+      "direction": "desc"
+    },
+    "csv_export": {
+      "filename": "don-hang.csv",
+      "max_rows": 10000
+    },
+    "advanced_filters": [
+      {
+        "name": "code",
+        "label": "Đơn",
+        "kind": "text"
+      },
+      {
+        "name": "customer_id",
+        "label": "Khách hàng",
+        "kind": "text"
+      },
+      {
+        "name": "total",
+        "label": "Tổng",
+        "kind": "money",
+        "currency": "VND"
+      },
+      {
+        "name": "status",
+        "label": "Trạng thái",
+        "kind": "select",
+        "options": [
+          {
+            "value": "new",
+            "label": "Chờ xử lý"
+          },
+          {
+            "value": "ship",
+            "label": "Đang giao"
+          },
+          {
+            "value": "paid",
+            "label": "Đã thanh toán"
+          }
+        ]
+      },
+      {
+        "name": "placed_at",
+        "label": "Lúc đặt",
+        "kind": "date"
+      },
+      {
+        "name": "note",
+        "label": "Ghi chú",
+        "kind": "text"
+      }
+    ]
+  }
+}

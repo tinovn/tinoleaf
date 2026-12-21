@@ -705,6 +705,44 @@ describe("schema/v1 fixtures", () => {
     ).toBe(false);
   });
 
+  it("validates v1.15 DateRangeFilter, Table.advanced_filters, and FilterQuery", () => {
+    const validateFilter = ajv.getSchema("tinoleaf#/$defs/DateRangeFilter")!;
+    const validateQuery = ajv.getSchema("tinoleaf#/$defs/FilterQuery")!;
+
+    expect(
+      validateFilter({
+        type: "date_range",
+        name: "placed_at",
+        label: "Ngày đặt",
+        presets: true,
+      }),
+    ).toBe(true);
+    expect(
+      validateFilter({
+        type: "date_range",
+        name: "placed_at",
+        label: "Ngày đặt",
+        default_from: "22/12/2026",
+      }),
+    ).toBe(false);
+    expect(
+      validateQuery({
+        match: "any",
+        rules: [
+          { field: "total", op: "gte", value: 200000 },
+          { field: "note", op: "is_empty" },
+        ],
+      }),
+    ).toBe(true);
+    expect(validateQuery({ match: "all", rules: [] })).toBe(false);
+    expect(
+      validateQuery({
+        match: "all",
+        rules: Array.from({ length: 11 }, () => ({ field: "total", op: "gt", value: 0 })),
+      }),
+    ).toBe(false);
+  });
+
   it("boot.shop parses as Boot", () => {
     const boot = fixtures.find(([n]) => n === "boot.shop.json")![1];
     expect(parseBoot(JSON.stringify(boot)).panel.path).toBe("/admin");

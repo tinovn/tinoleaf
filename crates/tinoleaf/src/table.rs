@@ -257,6 +257,7 @@ impl<M: Model> Table<M> {
             csv_export: None,
             csv_import: None,
             reorderable,
+            advanced_filters: Vec::new(),
         };
         TableSpec {
             schema,

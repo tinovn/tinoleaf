@@ -52,6 +52,9 @@ export function ListFilters({
         { value: "false", label: f.false_label ?? t.valueNo },
       ];
     }
+    if (f.type === "date_range") {
+      return [];
+    }
     return f.options ?? loaded[remote.indexOf(f)]?.data?.data ?? [];
   };
 

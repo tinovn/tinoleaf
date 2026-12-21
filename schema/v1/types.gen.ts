@@ -155,7 +155,7 @@ export type Column = TextColumn | NumberColumn | MoneyColumn | BadgeColumn | Tog
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Filter".
  */
-export type Filter = SelectFilter | TernaryFilter;
+export type Filter = SelectFilter | TernaryFilter | DateRangeFilter;
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "RowAction".
@@ -240,6 +240,11 @@ export type BulkAction =
       type: "bulk_delete" | "bulk_restore" | "bulk_force_delete";
     }
   | CustomAction;
+/**
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "FilterFieldKind".
+ */
+export type FilterFieldKind = "text" | "number" | "money" | "date" | "select" | "boolean";
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Form".
@@ -355,6 +360,12 @@ export type CustomPageBlock = CustomPageWidgetGroup | CustomPageTableBlock | Cus
  * via the `definition` "PeriodPresetKind".
  */
 export type PeriodPresetKind = "today" | "7d" | "30d" | "quarter" | "year";
+/**
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "FilterRuleOp".
+ */
+export type FilterRuleOp =
+  "eq" | "neq" | "contains" | "gt" | "gte" | "lt" | "lte" | "between" | "is_empty" | "is_not_empty";
 
 /**
  * Tinoleaf schema v1: the JSON a Tinoleaf server sends to its renderer, the same for every server language. See http-contract.md.
@@ -723,6 +734,12 @@ export interface Table {
    * Rows can be dragged into a new order, saved with POST _reorder. The renderer offers it only with no search, no filter value, no sort and every row on one page. Without sort, rows come ordered by the order column. Omitted when false.
    */
   reorderable?: true;
+  /**
+   * Fields available to the sentence-based advanced filter builder (?rules= JSON FilterQuery). Omitted when disabled.
+   *
+   * @minItems 1
+   */
+  advanced_filters?: [FilterFieldSpec, ...FilterFieldSpec[]];
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -909,6 +926,22 @@ export interface TernaryFilter {
    * Applied by the renderer when the page URL has no filter[name]; the visitor can clear it, which the renderer keeps as filter[name]= (empty) in the URL.
    */
   default?: boolean;
+}
+/**
+ * Sent as filter[name]=YYYY-MM-DD..YYYY-MM-DD (also open-ended from.. or ..to).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "DateRangeFilter".
+ */
+export interface DateRangeFilter {
+  type: "date_range";
+  name: FieldName;
+  label: string;
+  default_from?: string;
+  default_to?: string;
+  min_date?: string;
+  max_date?: string;
+  presets?: true;
 }
 /**
  * Confirmation dialog shown before running a custom action.
@@ -1447,6 +1480,20 @@ export interface CsvImportColumn {
   required?: boolean;
 }
 /**
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "FilterFieldSpec".
+ */
+export interface FilterFieldSpec {
+  name: FieldName;
+  label: string;
+  kind: FilterFieldKind;
+  currency?: Currency;
+  /**
+   * @minItems 1
+   */
+  options?: [Choice, ...Choice[]];
+}
+/**
  * Lightweight titled group of fields inside a form section.
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1896,6 +1943,49 @@ export interface DashboardPeriodSpec {
 export interface PeriodPreset {
   value: PeriodPresetKind;
   label: string;
+}
+/**
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "FilterRule".
+ */
+export interface FilterRule {
+  field: FieldName;
+  op: FilterRuleOp;
+  value?: Scalar;
+  value_to?: Scalar;
+}
+/**
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "FilterQuery".
+ */
+export interface FilterQuery {
+  match: "all" | "any";
+  /**
+   * @minItems 1
+   * @maxItems 10
+   */
+  rules:
+    | [FilterRule]
+    | [FilterRule, FilterRule]
+    | [FilterRule, FilterRule, FilterRule]
+    | [FilterRule, FilterRule, FilterRule, FilterRule]
+    | [FilterRule, FilterRule, FilterRule, FilterRule, FilterRule]
+    | [FilterRule, FilterRule, FilterRule, FilterRule, FilterRule, FilterRule]
+    | [FilterRule, FilterRule, FilterRule, FilterRule, FilterRule, FilterRule, FilterRule]
+    | [FilterRule, FilterRule, FilterRule, FilterRule, FilterRule, FilterRule, FilterRule, FilterRule]
+    | [FilterRule, FilterRule, FilterRule, FilterRule, FilterRule, FilterRule, FilterRule, FilterRule, FilterRule]
+    | [
+        FilterRule,
+        FilterRule,
+        FilterRule,
+        FilterRule,
+        FilterRule,
+        FilterRule,
+        FilterRule,
+        FilterRule,
+        FilterRule,
+        FilterRule
+      ];
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema

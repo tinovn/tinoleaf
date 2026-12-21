@@ -22,6 +22,7 @@ use Tinoleaf\Schema\CsvExportSpec;
 use Tinoleaf\Schema\CsvImportColumn;
 use Tinoleaf\Schema\CsvImportSpec;
 use Tinoleaf\Schema\CustomAction;
+use Tinoleaf\Schema\DateRangeFilter;
 use Tinoleaf\Schema\DetachRequest;
 use Tinoleaf\Schema\EmptyState;
 use Tinoleaf\Schema\EmptyStateAction;
@@ -31,6 +32,9 @@ use Tinoleaf\Schema\FieldCondition;
 use Tinoleaf\Schema\Fieldset;
 use Tinoleaf\Schema\FileItem;
 use Tinoleaf\Schema\Filter;
+use Tinoleaf\Schema\FilterQuery;
+use Tinoleaf\Schema\FilterRule;
+use Tinoleaf\Schema\FilterRuleOp;
 use Tinoleaf\Schema\Icon;
 use Tinoleaf\Schema\Json;
 use Tinoleaf\Schema\LoginHero;
@@ -147,7 +151,7 @@ final class VersionFeaturesAndErrorsTest extends TestCase
             [Column::class, '{"type":"chart","name":"rev","label":"Revenue"}', 'chart'],
             [Table::class, '{"columns":[{"type":"chart","name":"rev","label":"Revenue"}]}', 'chart'],
             [TextColumn::class, '{"type":"chart","name":"rev","label":"Revenue"}', 'chart'],
-            [Filter::class, '{"type":"date_range","name":"at","label":"At"}', 'date_range'],
+            [Filter::class, '{"type":"geo_fence","name":"at","label":"At"}', 'geo_fence'],
             [Field::class, '{"type":"file","name":"photo","label":"Photo"}', 'file'],
             [SectionItem::class, '{"type":"file","name":"photo","label":"Photo"}', 'file'],
             [Fieldset::class, '{"type":"text","title":"Giá","fields":[]}', 'text'],
@@ -248,6 +252,11 @@ final class VersionFeaturesAndErrorsTest extends TestCase
             ])],
             ['SelectFilter', new SelectFilter(name: 'status', label: 'Trạng thái', default: 'pending')],
             ['TernaryFilter', new TernaryFilter(name: 'paid', label: 'Thanh toán', default: false)],
+            ['DateRangeFilter', new DateRangeFilter(name: 'placed_at', label: 'Ngày đặt', presets: true)],
+            ['FilterQuery', new FilterQuery(match: 'any', rules: [
+                new FilterRule(field: 'total', op: FilterRuleOp::Gte, value: 200000),
+                new FilterRule(field: 'note', op: FilterRuleOp::IsEmpty),
+            ])],
             ['TextColumn', new TextColumn(name: 'code', label: 'Mã', mono: true, limit: 40, link: TextLink::Page)],
             ['TextEntry', new TextEntry(name: 'file', label: 'Tệp', link: TextLink::Download)],
             ['CustomAction', new CustomAction(name: 'go', label: 'Đi', icon: Icon::Tag, color: Color::Info, link: true, url: '/admin/tags')],
