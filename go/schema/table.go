@@ -566,19 +566,45 @@ type EmptyState struct {
 	Action      *EmptyStateAction `json:"action,omitempty"`
 }
 
+// TableDensity selects the vertical row padding of a customizable table (schema/v1 1.15).
+type TableDensity string
+
+const (
+	// TableDensityDefault renders standard row height (~52 px/row).
+	TableDensityDefault TableDensity = "default"
+	// TableDensityCompact renders compact row height (~40 px/row).
+	TableDensityCompact TableDensity = "compact"
+)
+
+// TableCustomizableSpec describes table customization capabilities on Table.customizable (schema/v1 1.15).
+type TableCustomizableSpec struct {
+	Persisted            bool         `json:"persisted,omitzero"`
+	LockedColumns        []string     `json:"locked_columns,omitempty"`
+	DefaultHiddenColumns []string     `json:"default_hidden_columns,omitempty"`
+	DefaultDensity       TableDensity `json:"default_density,omitempty"`
+}
+
+// TablePreferencePayload holds one user's saved column order, hidden columns, and row density (schema/v1 1.15).
+type TablePreferencePayload struct {
+	ColumnOrder   []string     `json:"column_order"`
+	HiddenColumns []string     `json:"hidden_columns"`
+	Density       TableDensity `json:"density"`
+}
+
 // Table describes a resource list table's columns, filters, actions, sorting, and paging.
 type Table struct {
-	Columns         Columns           `json:"columns"`
-	Filters         Filters           `json:"filters,omitempty"`
-	Actions         []RowAction       `json:"actions,omitempty"`
-	BulkActions     []BulkAction      `json:"bulk_actions,omitempty"`
-	HeaderActions   []CustomAction    `json:"header_actions,omitempty"`
-	DefaultSort     *Sort             `json:"default_sort,omitempty"`
-	PerPage         int               `json:"per_page,omitzero"`
-	EmptyState      *EmptyState       `json:"empty_state,omitempty"`
-	SoftDeletes     bool              `json:"soft_deletes,omitzero"`
-	CSVExport       *CSVExportSpec    `json:"csv_export,omitempty"`
-	CSVImport       *CSVImportSpec    `json:"csv_import,omitempty"`
-	Reorderable     bool              `json:"reorderable,omitzero"`
-	AdvancedFilters []FilterFieldSpec `json:"advanced_filters,omitempty"`
+	Columns         Columns                `json:"columns"`
+	Filters         Filters                `json:"filters,omitempty"`
+	Actions         []RowAction            `json:"actions,omitempty"`
+	BulkActions     []BulkAction           `json:"bulk_actions,omitempty"`
+	HeaderActions   []CustomAction         `json:"header_actions,omitempty"`
+	DefaultSort     *Sort                  `json:"default_sort,omitempty"`
+	PerPage         int                    `json:"per_page,omitzero"`
+	EmptyState      *EmptyState            `json:"empty_state,omitempty"`
+	SoftDeletes     bool                   `json:"soft_deletes,omitzero"`
+	CSVExport       *CSVExportSpec         `json:"csv_export,omitempty"`
+	CSVImport       *CSVImportSpec         `json:"csv_import,omitempty"`
+	Reorderable     bool                   `json:"reorderable,omitzero"`
+	AdvancedFilters []FilterFieldSpec      `json:"advanced_filters,omitempty"`
+	Customizable    *TableCustomizableSpec `json:"customizable,omitempty"`
 }

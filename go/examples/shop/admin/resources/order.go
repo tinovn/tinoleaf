@@ -233,7 +233,9 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 			for _, s := range orderStatuses {
 				statusFilter.Option(string(s.value), s.label)
 			}
+			// docs:start order-table-customizable
 			return tinoleaf.NewTable().
+				Customizable().
 				// docs:start order-table-columns
 				// docs:start order-code-link
 				Column(
@@ -262,6 +264,9 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 				Column(tinoleaf.NewMoneyColumn(&o.Total).Label("Tổng").Sortable()).
 				Column(StatusBadge(o)).
 				Column(tinoleaf.NewDateColumn(&o.PlacedAt).Label("Lúc đặt").Sortable()).
+				Column(tinoleaf.NewTextColumn(&o.Note).Label("Ghi chú").Limit(40)).
+				// docs:end
+				DefaultHidden("note").
 				// docs:end
 				// docs:start order-advanced-filters
 				Filter(statusFilter.Chips()).

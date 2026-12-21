@@ -31,6 +31,7 @@ func Panel() *tinoleaf.Panel[models.User] {
 		ContextPicker(tinoleaf.NewContextPicker("Cửa hàng làm việc", "/shop/working-store")).
 		UserRoles(func(u *models.User) string { return resources.RoleLabel(u.Role) }).
 		DatabaseNotifications().
+		TablePreferences().
 		GlobalSearchPlaceholder("Tìm đơn hàng, sản phẩm, khách hàng").
 		Access(policies.ViewPanel).
 		LoginGuard(policies.LoginGuard).

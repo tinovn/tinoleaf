@@ -21,9 +21,12 @@ use Tinoleaf\Schema\EmptyState;
 use Tinoleaf\Schema\EmptyStateAction;
 use Tinoleaf\Schema\Filter as SchemaFilter;
 use Tinoleaf\Schema\FilterFieldSpec;
+use Tinoleaf\Schema\ImageColumn as SchemaImageColumn;
 use Tinoleaf\Schema\RowActionType;
 use Tinoleaf\Schema\Sort;
 use Tinoleaf\Schema\Table as SchemaTable;
+use Tinoleaf\Schema\TableCustomizableSpec;
+use Tinoleaf\Schema\TableDensity;
 use Tinoleaf\Support\UrlRule;
 use Tinoleaf\Tables\Columns\TextColumn;
 use Tinoleaf\Tables\Filters\AdvancedFilterField;
@@ -79,6 +82,16 @@ final class Table
     private ?CsvExport $csvExport = null;
 
     private ?CsvImport $csvImport = null;
+
+    private bool $customizable = false;
+
+    private TableDensity $defaultDensity = TableDensity::Default;
+
+    /** @var list<string> */
+    private array $defaultHidden = [];
+
+    /** @var list<string> */
+    private array $lockedColumns = [];
 
     private function __construct() {}
 
@@ -308,6 +321,116 @@ final class Table
         $this->csvImport = $import;
 
         return $this;
+    }
+
+    public function customizable(bool $enabled = true, TableDensity $defaultDensity = TableDensity::Default): self
+    {
+        $this->customizable = $enabled;
+        $this->defaultDensity = $defaultDensity;
+
+        return $this;
+    }
+
+    public function customizableCompact(): self
+    {
+        $this->customizable = true;
+        $this->defaultDensity = TableDensity::Compact;
+
+        return $this;
+    }
+
+    /**
+     * Lists declared column names hidden by default until the user turns them on.
+     * Requires `customizable()` or `customizableCompact()` on the same table.
+     */
+    public function defaultHidden(string ...$columns): self
+    {
+        $this->defaultHidden = array_values($columns);
+
+        return $this;
+    }
+
+    /**
+     * Overrides the columns that cannot be hidden (defaults to the first non-image declared column).
+     * Requires `customizable()` or `customizableCompact()` on the same table.
+     */
+    public function lockedColumns(string ...$columns): self
+    {
+        $this->lockedColumns = array_values($columns);
+
+        return $this;
+    }
+
+    public function isCustomizable(): bool
+    {
+        return $this->customizable;
+    }
+
+    public function getDefaultDensity(): TableDensity
+    {
+        return $this->defaultDensity;
+    }
+
+    /** @return list<string> */
+    public function getDefaultHidden(): array
+    {
+        return $this->defaultHidden;
+    }
+
+    /** @return list<string> */
+    public function declaredColumnNames(): array
+    {
+        $names = [];
+        foreach ($this->columns as $column) {
+            $names[] = self::schemaColumnName(self::resolveColumnSchema($column));
+        }
+
+        return $names;
+    }
+
+    /** @return list<string> */
+    public function resolvedLockedColumns(): array
+    {
+        if ($this->lockedColumns !== []) {
+            return $this->lockedColumns;
+        }
+
+        $first = null;
+        foreach ($this->columns as $column) {
+            $schema = self::resolveColumnSchema($column);
+            $name = self::schemaColumnName($schema);
+            if ($first === null) {
+                $first = $name;
+            }
+            if (! ($schema instanceof SchemaImageColumn)) {
+                return [$name];
+            }
+        }
+
+        return $first !== null ? [$first] : [];
+    }
+
+    private static function schemaColumnName(SchemaColumn $schema): string
+    {
+        if (property_exists($schema, 'name') && is_string($schema->name)) {
+            return $schema->name;
+        }
+
+        throw new InvalidArgumentException(sprintf('Schema column %s has no string name property.', $schema::class));
+    }
+
+    public function buildCustomizableSpec(bool $persisted): ?TableCustomizableSpec
+    {
+        if (! $this->customizable) {
+            return null;
+        }
+
+        return new TableCustomizableSpec(
+            persisted: $persisted,
+            locked_columns: $this->resolvedLockedColumns(),
+            default_hidden_columns: $this->defaultHidden,
+            default_density: $this->defaultDensity,
+        );
     }
 
     /** @return list<object> */
@@ -567,6 +690,78 @@ final class Table
         if ($this->csvImport !== null) {
             $this->csvImport->validate(rtrim($prefix, ': '));
         }
+
+        $this->validateCustomizable($prefix);
+    }
+
+    private function validateCustomizable(string $prefix): void
+    {
+        if (! $this->customizable) {
+            if ($this->defaultHidden !== []) {
+                throw new InvalidArgumentException(
+                    "{$prefix}`default_hidden` requires `customizable()` on the same table.",
+                );
+            }
+            if ($this->lockedColumns !== []) {
+                throw new InvalidArgumentException(
+                    "{$prefix}`locked_columns` requires `customizable()` on the same table.",
+                );
+            }
+
+            return;
+        }
+
+        if (count($this->columns) > TablePreferencesManager::MAX_COLUMNS) {
+            throw new InvalidArgumentException(
+                sprintf(
+                    '%sa customizable table may declare at most %d columns (got %d).',
+                    $prefix,
+                    TablePreferencesManager::MAX_COLUMNS,
+                    count($this->columns),
+                ),
+            );
+        }
+
+        $declared = array_fill_keys($this->declaredColumnNames(), true);
+
+        $seenLocked = [];
+        foreach ($this->lockedColumns as $name) {
+            if (isset($seenLocked[$name])) {
+                throw new InvalidArgumentException(
+                    "{$prefix}`locked_columns` lists column `{$name}` more than once; remove duplicate names.",
+                );
+            }
+            $seenLocked[$name] = true;
+            if (! isset($declared[$name])) {
+                throw new InvalidArgumentException(
+                    "{$prefix}`locked_columns` names unknown column `{$name}`; declare the column on this table first.",
+                );
+            }
+        }
+
+        $seenHidden = [];
+        foreach ($this->defaultHidden as $name) {
+            if (isset($seenHidden[$name])) {
+                throw new InvalidArgumentException(
+                    "{$prefix}`default_hidden` lists column `{$name}` more than once; remove duplicate names.",
+                );
+            }
+            $seenHidden[$name] = true;
+            if (! isset($declared[$name])) {
+                throw new InvalidArgumentException(
+                    "{$prefix}`default_hidden` names unknown column `{$name}`; declare the column on this table first.",
+                );
+            }
+        }
+
+        $lockedSet = array_fill_keys($this->resolvedLockedColumns(), true);
+        foreach ($this->defaultHidden as $name) {
+            if (isset($lockedSet[$name])) {
+                throw new InvalidArgumentException(
+                    "{$prefix}column `{$name}` cannot be both locked and in `default_hidden`.",
+                );
+            }
+        }
     }
 
     /**
@@ -584,6 +779,7 @@ final class Table
         ?Panel $panel = null,
         ?Authenticatable $user = null,
         ?string $ownerModelClass = null,
+        bool $includePersisted = false,
     ): SchemaTable {
         $resolvedSortCol = $this->sortColumn;
         $schemaColumns = [];
@@ -661,6 +857,7 @@ final class Table
             csv_import: $includeCsvImport ? $this->csvImport?->toSchema() : null,
             reorderable: $this->reorderColumn !== null,
             advanced_filters: FilterQueryEvaluator::resolveSchemaSpecs($this, $panel, $user, $ownerModelClass),
+            customizable: $this->buildCustomizableSpec($includePersisted),
         );
     }
 

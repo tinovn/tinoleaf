@@ -40,6 +40,7 @@ Mọi hàm tạo cột đều nhận con trỏ trường từ bản ghi mẫu (`
 Gọi `.HideBelow(schema.BreakpointMd)` (ẩn dưới `768 px`) hoặc `.HideBelow(schema.BreakpointLg)` (ẩn dưới `1024 px`) trên các cột phụ để màn hình di động gọn gàng, không tràn ngang.
 
 :::cards
+- tables/customizing-tables | Tuỳ chỉnh bảng | Cho phép mỗi nhân viên ẩn/hiện cột, kéo thả đổi thứ tự cột và chọn mật độ dòng.
 - tables/search-and-filters | Tìm kiếm và bộ lọc | Kết hợp cột `.Searchable()` với `NewSelectFilter` và `NewTernaryFilter`.
 - reference/icons-and-colors | Biểu tượng, màu và khung | Tra cứu các hằng `schema.Color` và `schema.Breakpoint`.
 :::

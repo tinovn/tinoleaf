@@ -40,6 +40,7 @@ Mọi builder cột đều nhận `laravel::model::Column<M, T>` và dùng chung
 Gọi `.hide_below(Breakpoint::Md)` (ẩn dưới `768 px`) hoặc `.hide_below(Breakpoint::Lg)` (ẩn dưới `1024 px`) trên các cột phụ để giao diện di động gọn gàng và không tràn ngang.
 
 :::cards
+- tables/customizing-tables | Tuỳ chỉnh bảng | Cho phép mỗi nhân viên ẩn/hiện cột, kéo thả đổi thứ tự cột và chọn mật độ dòng.
 - tables/search-and-filters | Tìm kiếm và bộ lọc | Kết hợp cột `.searchable()` với `SelectFilter` và `TernaryFilter`.
 - reference/icons-and-colors | Biểu tượng, màu và khung | Xem toàn bộ giá trị của `Color` và `Breakpoint`.
 :::

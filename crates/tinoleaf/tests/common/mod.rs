@@ -391,8 +391,9 @@ pub fn configure() -> ApplicationBuilder {
     configure_with(TinoleafServiceProvider::<TestRenderer>::new().panel(panel))
 }
 
-/// Returns `(DB_CONNECTION, DATABASE_URL)` for the test suite: SQLite by default, or overridden by
-/// `TINOLEAF_TEST_DATABASE_URL` (and optionally `TINOLEAF_TEST_DB_CONNECTION`, e.g. `pgsql` / `mysql`).
+/// Returns `(DB_CONNECTION, DATABASE_URL)` for the test suite: an isolated in-memory SQLite database
+/// per test by default, or overridden by `TINOLEAF_TEST_DATABASE_URL` (and optionally
+/// `TINOLEAF_TEST_DB_CONNECTION`, e.g. `pgsql` / `mysql`).
 fn test_database_envs() -> (String, String) {
     match std::env::var("TINOLEAF_TEST_DATABASE_URL")
         .ok()
@@ -413,10 +414,7 @@ fn test_database_envs() -> (String, String) {
                 });
             (connection, url)
         }
-        None => (
-            "sqlite".to_owned(),
-            "sqlite://tests/storage/testing.sqlite?mode=rwc".to_owned(),
-        ),
+        None => ("sqlite".to_owned(), "sqlite::memory:".to_owned()),
     }
 }
 

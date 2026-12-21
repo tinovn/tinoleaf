@@ -339,6 +339,7 @@ final class SchemaPageController
             panel: $panel,
             user: $user,
             ownerModelClass: $resourceClass::modelClass(),
+            includePersisted: $panel->hasTablePreferences(),
         );
 
         $allowedHeaderActions = [];
@@ -363,6 +364,7 @@ final class SchemaPageController
             csv_import: $built->csv_import,
             reorderable: $built->reorderable,
             advanced_filters: $built->advanced_filters,
+            customizable: $built->customizable,
         );
     }
 

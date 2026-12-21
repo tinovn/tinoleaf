@@ -82,6 +82,7 @@ fn check_rust_type(def: &str, name: &str, value: &Value) {
         "SessionsResponse" => round_trip::<SessionsResponse>(name, value),
         "ContextChoices" => round_trip::<ContextChoices>(name, value),
         "FilterQuery" => round_trip::<FilterQuery>(name, value),
+        "TablePreferencePayload" => round_trip::<TablePreferencePayload>(name, value),
         other => panic!("{name}: no Rust type for $defs/{other}"),
     }
 }
@@ -96,6 +97,9 @@ fn def_of(file_stem: &str) -> String {
     }
     if file_stem.starts_with("notifications-list.") {
         return "NotificationsListResponse".to_owned();
+    }
+    if file_stem.starts_with("table-preference.") {
+        return "TablePreferencePayload".to_owned();
     }
     let prefix = file_stem.split('.').next().unwrap();
     prefix
@@ -1257,6 +1261,7 @@ fn v1_4_types_round_trip_and_omit_unset_optionals() {
             csv_import: None,
             reorderable: false,
             advanced_filters: Vec::new(),
+            customizable: None,
         },
         form: None,
     };
@@ -1826,6 +1831,7 @@ fn v1_8_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         csv_import: None,
         reorderable: false,
         advanced_filters: Vec::new(),
+        customizable: None,
     };
     let plain_table_val = serde_json::to_value(&plain_table).unwrap();
     assert!(plain_table_val.get("reorderable").is_none());
@@ -3354,6 +3360,59 @@ fn v1_15_date_range_filter_and_filter_query_round_trip_and_reject_invalid_shapes
             "FilterRule",
             json!({"field": "total", "op": "in", "value": [1, 2]}),
             "unsupported op and array value",
+        ),
+    ] {
+        assert!(
+            !errors(&validator(&root, def), &body).is_empty(),
+            "expected $defs/{def} to reject {why}: {body}"
+        );
+    }
+}
+
+#[test]
+fn v1_15_table_customizable_and_preferences_round_trip_and_reject_invalid_shapes() {
+    let root = root_schema();
+
+    let orders = read_json(&schema_dir().join("fixtures/page.shop-orders-customizable.json"));
+    assert_eq!(orders["table"]["customizable"]["persisted"], json!(true));
+    assert!(errors(&validator(&root, "Page"), &orders).is_empty());
+    round_trip::<Page>("page.shop-orders-customizable", &orders);
+
+    let pref = read_json(&schema_dir().join("fixtures/table-preference.orders.json"));
+    assert!(errors(&validator(&root, "TablePreferencePayload"), &pref).is_empty());
+    round_trip::<TablePreferencePayload>("table-preference.orders", &pref);
+
+    for (def, body, why) in [
+        ("TableCustomizableSpec", json!({"persisted": false}), "persisted false"),
+        (
+            "TableCustomizableSpec",
+            json!({"locked_columns": []}),
+            "empty locked_columns",
+        ),
+        (
+            "TableCustomizableSpec",
+            json!({"default_hidden_columns": []}),
+            "empty default_hidden_columns",
+        ),
+        (
+            "TableCustomizableSpec",
+            json!({"default_density": "dense"}),
+            "invalid default_density",
+        ),
+        (
+            "TablePreferencePayload",
+            json!({"column_order": ["code"], "hidden_columns": [], "density": "wide"}),
+            "invalid density enum",
+        ),
+        (
+            "TablePreferencePayload",
+            json!({"column_order": ["code", "code"], "hidden_columns": [], "density": "default"}),
+            "duplicate column_order",
+        ),
+        (
+            "TablePreferencePayload",
+            json!({"column_order": ["code"], "hidden_columns": [], "density": "default", "extra": true}),
+            "additionalProperties on payload",
         ),
     ] {
         assert!(

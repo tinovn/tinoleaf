@@ -260,6 +260,9 @@ func (p *Panel[U]) checkPanel() (compiledPanel[U], error) {
 		if err := checkTableEmptyAction(m.slug, m.table); err != nil {
 			return fail("%v", err)
 		}
+		if err := checkTableCustomizable(fmt.Sprintf("`%s` table", m.slug), m.table); err != nil {
+			return fail("%v", err)
+		}
 		var relations []*compiledRelation
 		for _, c := range m.table.columns {
 			if c.searchable && !plainIdentifier(c.source.Name) {
@@ -716,6 +719,9 @@ func checkRelationManagers(m *resourceMeta, slugModels map[string]reflect.Type, 
 			return err
 		}
 		if err := checkTableEmptyAction(whereRel, rel.table); err != nil {
+			return err
+		}
+		if err := checkTableCustomizable(fmt.Sprintf("`%s` table", whereRel), rel.table); err != nil {
 			return err
 		}
 		if rel.hasEmptyAction {
@@ -1323,6 +1329,56 @@ func checkTableReorder(where string, tbl *compiledTable, modelType, userType ref
 	return nil
 }
 
+func checkTableCustomizable(whereTable string, tbl *compiledTable) error {
+	if !tbl.customizable {
+		if len(tbl.defaultHidden) > 0 {
+			return fmt.Errorf("%s: `default_hidden` requires `customizable()` on the same table.", whereTable)
+		}
+		if len(tbl.lockedColumns) > 0 {
+			return fmt.Errorf("%s: `locked_columns` requires `customizable()` on the same table.", whereTable)
+		}
+		return nil
+	}
+	if len(tbl.columns) > tablePrefMaxColumns {
+		return fmt.Errorf("%s: a customizable table may declare at most %d columns (got %d).", whereTable, tablePrefMaxColumns, len(tbl.columns))
+	}
+	declared := make(map[string]bool, len(tbl.columns))
+	for _, cc := range tbl.columns {
+		declared[cc.name] = true
+	}
+	seenLocked := make(map[string]bool, len(tbl.lockedColumns))
+	for _, name := range tbl.lockedColumns {
+		if seenLocked[name] {
+			return fmt.Errorf("%s: `locked_columns` lists column `%s` more than once; remove duplicate names.", whereTable, name)
+		}
+		seenLocked[name] = true
+		if !declared[name] {
+			return fmt.Errorf("%s: `locked_columns` names unknown column `%s`; declare the column on this table first.", whereTable, name)
+		}
+	}
+	seenHidden := make(map[string]bool, len(tbl.defaultHidden))
+	for _, name := range tbl.defaultHidden {
+		if seenHidden[name] {
+			return fmt.Errorf("%s: `default_hidden` lists column `%s` more than once; remove duplicate names.", whereTable, name)
+		}
+		seenHidden[name] = true
+		if !declared[name] {
+			return fmt.Errorf("%s: `default_hidden` names unknown column `%s`; declare the column on this table first.", whereTable, name)
+		}
+	}
+	locked := tbl.resolvedLockedColumns()
+	lockedSet := make(map[string]bool, len(locked))
+	for _, name := range locked {
+		lockedSet[name] = true
+	}
+	for _, name := range tbl.defaultHidden {
+		if lockedSet[name] {
+			return fmt.Errorf("%s: column `%s` cannot be both locked and in `default_hidden`.", whereTable, name)
+		}
+	}
+	return nil
+}
+
 func checkTableEmptyAction(where string, tbl *compiledTable) error {
 	if tbl.emptyAction == nil {
 		return nil
@@ -1686,6 +1742,9 @@ func (b *PageTable[M, U]) compilePageTable(pageSlug string, resources []resource
 		return nil, err
 	}
 	if err := checkTableEmptyAction(where, compiled); err != nil {
+		return nil, err
+	}
+	if err := checkTableCustomizable(where, compiled); err != nil {
 		return nil, err
 	}
 	isUserModel := runtime.m.model.Type == runtime.m.userType

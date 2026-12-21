@@ -136,6 +136,7 @@ final class PageTable
             panel: $panel,
             user: $user,
             ownerModelClass: $ownerModelClass,
+            includePersisted: $panel !== null && $panel->hasTablePreferences(),
         );
 
         return new CustomPageTableBlock(

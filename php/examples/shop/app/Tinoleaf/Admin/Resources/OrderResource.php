@@ -106,7 +106,9 @@ final class OrderResource extends Resource
             $statusFilter->option($status['value'], $status['label']);
         }
 
+        // docs:start order-table-customizable
         return $table
+            ->customizable()
             // docs:start order-table-columns
             // docs:start order-code-link
             ->column(
@@ -134,6 +136,9 @@ final class OrderResource extends Resource
             ->column(MoneyColumn::make('total')->label('Tổng')->sortable())
             ->column(self::statusBadge())
             ->column(DateColumn::make('placed_at')->label('Lúc đặt')->sortable())
+            ->column(TextColumn::make('note')->label('Ghi chú')->limit(40))
+            // docs:end
+            ->defaultHidden('note')
             // docs:end
             // docs:start order-advanced-filters
             ->filter($statusFilter->chips())

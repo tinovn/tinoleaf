@@ -246,6 +246,13 @@ export type BulkAction =
  */
 export type FilterFieldKind = "text" | "number" | "money" | "date" | "select" | "boolean";
 /**
+ * Row density of a customizable table: default (~52 px/row) or compact (~40 px/row).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "TableDensity".
+ */
+export type TableDensity = "default" | "compact";
+/**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Form".
  */
@@ -740,6 +747,7 @@ export interface Table {
    * @minItems 1
    */
   advanced_filters?: [FilterFieldSpec, ...FilterFieldSpec[]];
+  customizable?: TableCustomizableSpec;
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -1492,6 +1500,33 @@ export interface FilterFieldSpec {
    * @minItems 1
    */
   options?: [Choice, ...Choice[]];
+}
+/**
+ * Table customization configuration (column visibility, drag-and-drop column order, and row density).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "TableCustomizableSpec".
+ */
+export interface TableCustomizableSpec {
+  /**
+   * True when the panel persists preferences on the server via /_table-preferences/{table_key}. Omitted when false.
+   */
+  persisted?: true;
+  /**
+   * Columns that cannot be hidden; defaults to the first declared non-image column (or the first column if all are images).
+   *
+   * @minItems 1
+   * @maxItems 64
+   */
+  locked_columns?: [FieldName, ...FieldName[]];
+  /**
+   * Declared columns hidden by default until the user turns them on. Omitted when empty.
+   *
+   * @minItems 1
+   * @maxItems 64
+   */
+  default_hidden_columns?: [FieldName, ...FieldName[]];
+  default_density?: TableDensity;
 }
 /**
  * Lightweight titled group of fields inside a form section.
@@ -2870,4 +2905,21 @@ export interface ContextChoices {
    * @maxItems 500
    */
   options: ContextOption[];
+}
+/**
+ * A user's saved column order, hidden columns, and row density for one customizable table.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "TablePreferencePayload".
+ */
+export interface TablePreferencePayload {
+  /**
+   * @maxItems 64
+   */
+  column_order: FieldName[];
+  /**
+   * @maxItems 64
+   */
+  hidden_columns: FieldName[];
+  density: TableDensity;
 }

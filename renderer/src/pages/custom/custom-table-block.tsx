@@ -4,9 +4,10 @@
 // - Row actions (`view` -> `/{path}/{resource}/{key}`, `edit` -> `/{path}/{resource}/{key}/edit`) open the
 //   target resource's canonical view/edit routes.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Eye, Pencil } from "lucide-react";
+import { Eye, Pencil, SlidersHorizontal } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import {
+  Button,
   Card,
   DataTable,
   EmptyState,
@@ -24,6 +25,7 @@ import { isSafeLinkUrl, pageHref } from "../../router";
 import type { CustomPageTableBlock, Page, Row, Table } from "../../schema";
 import { ApiErrorView } from "../../states/api-error-view";
 import { ListFilters } from "../list/list-filters";
+import { TableCustomizerDrawer } from "../list/table-customizer-drawer";
 import {
   defaultFilters,
   PER_PAGE,
@@ -31,6 +33,7 @@ import {
   serializeFilterQuery,
   type ListState,
 } from "../list/use-list-params";
+import { useTablePreferences } from "../list/use-table-preferences";
 
 export interface CustomTableBlockProps {
   page: Page;
@@ -90,10 +93,17 @@ export function CustomTableBlock({ page, pageId, block }: CustomTableBlockProps)
   const displayState: ListState =
     lastPage !== undefined && state.page > lastPage ? setPage(state, lastPage) : state;
 
+  const prefs = useTablePreferences({
+    panelId: page.panel.id,
+    tableKey: `page--${pageId}--${block.id}`,
+    table: block.table,
+  });
+  const [customizerOpen, setCustomizerOpen] = useState(false);
+
   const ctx = useMemo(() => ({ locale, timezone, text: t }), [locale, timezone, t]);
   const { columns, unknown } = useMemo(
-    () => tableColumns(block.table.columns, ctx),
-    [block.table.columns, ctx],
+    () => tableColumns(prefs.visibleSchemaColumns, ctx),
+    [prefs.visibleSchemaColumns, ctx],
   );
 
   const actionTypes = useMemo(
@@ -167,22 +177,37 @@ export function CustomTableBlock({ page, pageId, block }: CustomTableBlockProps)
           ))}
         </div>
       )}
-      {hasFilterBar && (
-        <ListFilters
-          resource={block.resource}
-          label={block.title}
-          locale={locale}
-          timezone={timezone}
-          table={block.table}
-          state={displayState}
-          setState={setState}
-          className="mb-3"
-        />
+      {(hasFilterBar || prefs.enabled) && (
+        <div className="mb-3 flex flex-wrap items-start gap-2.5">
+          {hasFilterBar && (
+            <ListFilters
+              resource={block.resource}
+              label={block.title}
+              locale={locale}
+              timezone={timezone}
+              table={block.table}
+              state={displayState}
+              setState={setState}
+              className="min-w-0 flex-1 max-md:basis-full"
+            />
+          )}
+          {prefs.enabled && (
+            <Button
+              kind="secondary"
+              className="ml-auto shrink-0 max-md:w-full"
+              icon={<SlidersHorizontal aria-hidden="true" className="size-4" strokeWidth={2} />}
+              onClick={() => setCustomizerOpen(true)}
+            >
+              {t.tableCustomize}
+            </Button>
+          )}
+        </div>
       )}
       <DataTable
         mode="server"
         embedded
         mobile="cards"
+        density={prefs.density}
         caption={block.title}
         columns={columns}
         rows={rows.data?.data ?? []}
@@ -206,6 +231,22 @@ export function CustomTableBlock({ page, pageId, block }: CustomTableBlockProps)
         rowActions={hasView || hasEdit ? rowActions : undefined}
         rowActionsLabel={(row) => t.rowActions(nameOf(row))}
       />
+      {prefs.enabled && (
+        <TableCustomizerDrawer
+          open={customizerOpen}
+          onClose={() => setCustomizerOpen(false)}
+          columns={prefs.orderedColumns}
+          hiddenSet={prefs.hiddenSet}
+          lockedSet={prefs.lockedSet}
+          density={prefs.density}
+          isCustomized={prefs.isCustomized}
+          resetting={prefs.resetting}
+          onDensityChange={prefs.setDensity}
+          onToggleColumn={prefs.toggleColumn}
+          onReorderColumn={prefs.reorderColumn}
+          onReset={() => void prefs.reset()}
+        />
+      )}
     </Card>
   );
 }

@@ -43,5 +43,6 @@ final readonly class Table implements JsonSerializable
         public bool $reorderable = false,
         #[ListOf(FilterFieldSpec::class)]
         public array $advanced_filters = [],
+        public ?TableCustomizableSpec $customizable = null,
     ) {}
 }

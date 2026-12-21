@@ -108,6 +108,10 @@ php artisan serve
 
 Lệnh `make:tinoleaf-user` hỏi tên, email và mật khẩu tối thiểu 12 ký tự (lưu hash bằng `Hash::make()`). Mở `/admin` trên trình duyệt để đăng nhập.
 
+## Bảng migration tuỳ chọn {#bang-migration-tuy-chon}
+
+Gói `tinovn/tinoleaf` tự đăng ký sẵn các migration cho bảng `tinoleaf_two_factor`, `tinoleaf_notifications` và `tinoleaf_table_preferences` (dùng khi bật `$panel->tablePreferences()`) thông qua `TinoleafMigrations`; chỉ cần chạy `php artisan migrate`.
+
 ## Đặc điểm thiết kế theo phong cách Laravel PHP {#dac-diem-ban-php}
 
 - **Policy Laravel mặc định từ chối:** mọi resource dùng lớp Policy chuẩn của Laravel (`<Model>Policy` hoặc khai báo tường minh `protected static ?string $policy = ...;`). Thiếu lớp Policy hoặc thiếu một trong 5 phương thức `viewAny`, `view`, `create`, `update`, `delete` sẽ dừng ứng dụng ngay trong `Panel::check()`.

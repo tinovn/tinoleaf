@@ -269,6 +269,40 @@ pub struct EmptyState {
     pub action: Option<EmptyStateAction>,
 }
 
+/// Row density of a customizable table (`schema/v1` 1.15).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TableDensity {
+    #[default]
+    Default,
+    Compact,
+}
+
+/// Customization capabilities emitted on `Table.customizable` (`schema/v1` 1.15).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TableCustomizableSpec {
+    /// True when the panel persists preferences on the server via `/_table-preferences/{table_key}`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub persisted: bool,
+    /// Columns that cannot be hidden.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub locked_columns: Vec<String>,
+    /// Declared columns hidden by default until the user turns them on.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub default_hidden_columns: Vec<String>,
+    /// Default row density before the user saves a preference.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_density: Option<TableDensity>,
+}
+
+/// User-saved column order, hidden columns, and row density for one customizable table (`schema/v1` 1.15).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TablePreferencePayload {
+    pub column_order: Vec<String>,
+    pub hidden_columns: Vec<String>,
+    pub density: TableDensity,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Table {
     pub columns: Vec<Column>,
@@ -302,4 +336,7 @@ pub struct Table {
     /// Fields available to the sentence-based advanced filter builder (`?rules=`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub advanced_filters: Vec<FilterFieldSpec>,
+    /// Column visibility, column ordering, and row density customization configuration.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub customizable: Option<TableCustomizableSpec>,
 }

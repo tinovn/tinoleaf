@@ -82,6 +82,10 @@ go run . serve
 
 `make:tinoleaf-user` asks for a name, an email address, and a password of at least 12 characters. Open `/admin` in your browser to sign in.
 
+## Optional package migrations {#optional-migrations}
+
+When enabling database notifications (`.DatabaseNotifications()`), two-step sign-in (`Profile.TwoFactor`), or server-persisted table customization (`.TablePreferences()`), register the built-in helpers in `database/migrations/migrations.go`: `tinoleaf.CreateNotificationsTable`, `tinoleaf.CreateTwoFactorTable`, and `tinoleaf.CreateTablePreferencesTable` (table `tinoleaf_table_preferences`).
+
 ## Idiomatic Go design notes {#go-design-notes}
 
 - **Policies use `auth.Ability[U]`:** resource permissions match Laravel Go (`CanViewAny auth.Ability[U]`, per-record `func(*M) auth.Ability[U]`). Leaving `Query` or any of the five abilities `nil` stops `laravel.New` at boot.

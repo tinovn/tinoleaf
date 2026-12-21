@@ -48,6 +48,7 @@ use Tinoleaf\Resource;
 use Tinoleaf\Schema\Breakpoint;
 use Tinoleaf\Schema\Choice;
 use Tinoleaf\Schema\Icon;
+use Tinoleaf\Tables\Columns\DateColumn;
 use Tinoleaf\Tables\Columns\ImageColumn;
 use Tinoleaf\Tables\Columns\MoneyColumn;
 use Tinoleaf\Tables\Columns\NumberColumn;
@@ -88,6 +89,7 @@ final class ProductResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->customizable()
             ->column(ImageColumn::make('image_path')->label('Ảnh'))
             ->column(
                 TextColumn::make('name')
@@ -119,6 +121,8 @@ final class ProductResource extends Resource
                     ->sortable(),
             )
             ->column(ToggleColumn::make('is_visible')->label('Hiện'))
+            ->column(DateColumn::make('updated_at')->label('Cập nhật')->sortable())
+            ->defaultHidden('updated_at')
             ->filter(
                 SelectFilter::make('category_id')
                     ->label('Danh mục')

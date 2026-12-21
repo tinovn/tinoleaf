@@ -8,13 +8,16 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Schema helpers for Tinoleaf's persistent package tables (`tinoleaf_two_factor`, `tinoleaf_notifications`).
+ * Schema helpers for Tinoleaf's persistent package tables (`tinoleaf_two_factor`, `tinoleaf_notifications`,
+ * `tinoleaf_table_preferences`).
  */
 final class TinoleafMigrations
 {
     public const string TWO_FACTOR_TABLE = 'tinoleaf_two_factor';
 
     public const string NOTIFICATIONS_TABLE = 'tinoleaf_notifications';
+
+    public const string TABLE_PREFERENCES_TABLE = 'tinoleaf_table_preferences';
 
     public static function createTwoFactorTable(?string $connection = null): void
     {
@@ -54,5 +57,26 @@ final class TinoleafMigrations
     public static function dropNotificationsTable(?string $connection = null): void
     {
         Schema::connection($connection)->dropIfExists(self::NOTIFICATIONS_TABLE);
+    }
+
+    public static function createTablePreferencesTable(?string $connection = null): void
+    {
+        Schema::connection($connection)->create(self::TABLE_PREFERENCES_TABLE, static function (Blueprint $table): void {
+            $table->id();
+            $table->string('panel_id', 64);
+            $table->string('user_id', 191);
+            $table->string('table_key', 191);
+            $table->text('column_order');
+            $table->text('hidden_columns');
+            $table->string('density', 16)->default('default');
+            $table->timestamps();
+
+            $table->unique(['panel_id', 'user_id', 'table_key']);
+        });
+    }
+
+    public static function dropTablePreferencesTable(?string $connection = null): void
+    {
+        Schema::connection($connection)->dropIfExists(self::TABLE_PREFERENCES_TABLE);
     }
 }

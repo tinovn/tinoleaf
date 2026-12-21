@@ -117,6 +117,9 @@ func defOf(file string) string {
 	if strings.HasPrefix(file, "notifications-list.") {
 		return "NotificationsListResponse"
 	}
+	if strings.HasPrefix(file, "table-preference.") {
+		return "TablePreferencePayload"
+	}
 	kebab, _, _ := strings.Cut(strings.TrimSuffix(file, ".json"), ".")
 	var b strings.Builder
 	for part := range strings.SplitSeq(kebab, "-") {
@@ -243,6 +246,8 @@ func TestEveryFixtureRoundTripsAndPassesSchema(t *testing.T) {
 				roundTripFixture[schema.ContextChoices](t, def, raw)
 			case "FilterQuery":
 				roundTripFixture[schema.FilterQuery](t, def, raw)
+			case "TablePreferencePayload":
+				roundTripFixture[schema.TablePreferencePayload](t, def, raw)
 			default:
 				t.Fatalf("no Go type mapped for $defs/%s", def)
 			}
@@ -2779,7 +2784,7 @@ func TestZeroValues(t *testing.T) {
 		}
 	})
 
-	t.Run("v1.15 DateRangeFilter and FilterQuery round-trip and reject invalid shapes", func(t *testing.T) {
+	t.Run("v1.15 DateRangeFilter, FilterQuery, and table customizable round-trip and reject invalid shapes", func(t *testing.T) {
 		raw, err := os.ReadFile(filepath.Join(schematest.SchemaDir(), "fixtures", "page.shop-orders-advanced-filters.json"))
 		if err != nil {
 			t.Fatal(err)
@@ -2802,6 +2807,20 @@ func TestZeroValues(t *testing.T) {
 		roundTripFixture[schema.DateRangeFilter](t, "DateRangeFilter", drRaw)
 
 		for _, tc := range []struct {
+			name string
+			def  string
+		}{
+			{"page.shop-orders-customizable.json", "Page"},
+			{"table-preference.orders.json", "TablePreferencePayload"},
+		} {
+			raw, err := os.ReadFile(filepath.Join(schematest.SchemaDir(), "fixtures", tc.name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			schematest.Assert(t, tc.def, raw)
+		}
+
+		for _, tc := range []struct {
 			def  string
 			body []byte
 			why  string
@@ -2810,6 +2829,13 @@ func TestZeroValues(t *testing.T) {
 			{"DateRangeFilter", []byte(`{"type":"date_range","name":"placed_at","label":"Ngày đặt","presets":false}`), "presets=false"},
 			{"FilterQuery", []byte(`{"match":"all","rules":[]}`), "empty rules"},
 			{"FilterQuery", []byte(`{"match":"xor","rules":[{"field":"total","op":"gt","value":0}]}`), "unknown match"},
+			{"TableCustomizableSpec", []byte(`{"persisted":false}`), "persisted false"},
+			{"TableCustomizableSpec", []byte(`{"locked_columns":[]}`), "empty locked_columns"},
+			{"TableCustomizableSpec", []byte(`{"default_hidden_columns":[]}`), "empty default_hidden_columns"},
+			{"TableCustomizableSpec", []byte(`{"default_density":"dense"}`), "invalid default_density"},
+			{"TablePreferencePayload", []byte(`{"column_order":["code"],"hidden_columns":[],"density":"wide"}`), "invalid density"},
+			{"TablePreferencePayload", []byte(`{"column_order":["code","code"],"hidden_columns":[],"density":"default"}`), "duplicate column_order"},
+			{"TablePreferencePayload", []byte(`{"column_order":["code"],"hidden_columns":[],"density":"default","extra":true}`), "additionalProperties"},
 		} {
 			if err := schematest.Check(tc.def, tc.body); err == nil {
 				t.Fatalf("expected JSON Schema $defs/%s to reject %s", tc.def, tc.why)

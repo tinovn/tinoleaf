@@ -21,6 +21,7 @@ mod schema_page;
 pub(crate) mod search;
 mod shell;
 pub(crate) mod support;
+mod table_preferences;
 pub(crate) mod trash;
 pub(crate) mod uploads;
 mod widgets;
@@ -392,6 +393,25 @@ pub(crate) fn register<U: Authenticatable + Serialize>(app: &mut Registrar, pane
                         auth, panel, params
                     )
                     .await),
+                );
+                // Per-user table preferences (schema v1.15).
+                route.get(
+                    "/_table-preferences/{table_key}",
+                    on_panel!(panel, |auth: Auth<U>, params: Params<String>| {
+                        table_preferences::show(auth, panel, params).await
+                    }),
+                );
+                route.put(
+                    "/_table-preferences/{table_key}",
+                    on_panel!(panel, |auth: Auth<U>, params: Params<String>, request: Request| {
+                        table_preferences::update(auth, panel, params, request).await
+                    }),
+                );
+                route.delete(
+                    "/_table-preferences/{table_key}",
+                    on_panel!(panel, |auth: Auth<U>, params: Params<String>| {
+                        table_preferences::destroy(auth, panel, params).await
+                    }),
                 );
                 // Custom pages (`kind = "custom"`, schema v1.14).
                 route.get(
