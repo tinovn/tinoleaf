@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Tinoleaf\Http\Controllers;
 
+use Carbon\CarbonImmutable;
 use Carbon\CarbonTimeZone;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -69,10 +71,42 @@ final class WidgetsController
         }
 
         try {
+            $timezone = new CarbonTimeZone($panel->getTimezone());
+            $resolvedPeriod = null;
+            $dashboardPeriod = $panel->getDashboardPeriod();
+            if ($dashboardPeriod !== null) {
+                $rawPeriod = $request->query('period');
+                $rawFrom = $request->query('from');
+                $rawTo = $request->query('to');
+                $rawCompare = $request->query('compare');
+                if ($rawPeriod !== null && ! is_string($rawPeriod)) {
+                    return ValidationText::response($locale, ['period' => [I18n::get('unknown_period', $locale)]]);
+                }
+                if ($rawFrom !== null && ! is_string($rawFrom)) {
+                    return ValidationText::response($locale, ['from' => [I18n::get('period_date_required', $locale)]]);
+                }
+                if ($rawTo !== null && ! is_string($rawTo)) {
+                    return ValidationText::response($locale, ['to' => [I18n::get('period_date_required', $locale)]]);
+                }
+                if ($rawCompare !== null && ! is_string($rawCompare)) {
+                    return ValidationText::response($locale, ['compare' => [I18n::get('compare_not_allowed', $locale)]]);
+                }
+                $resolvedPeriod = $dashboardPeriod->resolve(
+                    now: CarbonImmutable::now($timezone),
+                    timezone: $timezone,
+                    locale: $locale,
+                    period: $rawPeriod,
+                    from: $rawFrom,
+                    to: $rawTo,
+                    compare: $rawCompare,
+                );
+            }
+
             $context = new WidgetContext(
                 user: $user,
-                timezone: new CarbonTimeZone($panel->getTimezone()),
+                timezone: $timezone,
                 range: $rangeKey,
+                period: $resolvedPeriod,
             );
 
             $dto = self::loadWidget($widget, $panel, $context, $rangeKey);
@@ -157,7 +191,7 @@ final class WidgetsController
         }
 
         if ($widget instanceof TableWidget) {
-            return self::loadTableWidget($widget, $panel, $context->user);
+            return self::loadTableWidget($widget, $panel, $context);
         }
 
         throw new RuntimeException(sprintf('Unsupported widget type `%s`.', $widget::class));
@@ -166,8 +200,9 @@ final class WidgetsController
     private static function loadTableWidget(
         TableWidget $widget,
         Panel $panel,
-        Authenticatable $user,
+        WidgetContext $context,
     ): TableWidgetData {
+        $user = $context->user;
         $resourceClass = $widget->getResourceClass();
         if (! is_subclass_of($resourceClass, Resource::class)) {
             throw new RuntimeException("Widget `{$widget->getId()}` references invalid resource `{$resourceClass}`.");
@@ -177,6 +212,12 @@ final class WidgetsController
         $narrow = $widget->getQueryNarrow();
         if ($narrow !== null) {
             RecordScope::narrow($query, $narrow, $user);
+        }
+        $narrowCtx = $widget->getQueryNarrowWithContext();
+        if ($narrowCtx !== null) {
+            $query->where(static function (Builder $sub) use ($narrowCtx, $context): void {
+                $narrowCtx($sub, $context);
+            });
         }
 
         $model = $query->getModel();

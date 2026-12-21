@@ -5,14 +5,18 @@ import {
   AreaChart,
   BarChart,
   Card,
+  DateRangeInput,
   DuoIcon,
+  Kpi,
+  KpiGrid,
   LineChart,
   Segmented,
   StatusBadge,
+  Switch,
   type BarSeries,
   type LineSeries,
 } from "@tino/ui";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { formatMoney, formatMoneyCompact } from "../../../renderer/src/format";
 import type { ChartVariant } from "../../../renderer/src/schema";
 import revenueFixture from "../../../schema/v1/fixtures/widget-data.chart-revenue.json";
@@ -256,6 +260,172 @@ export function ChartWidgetShowcase() {
             )}
           </Card>
         )}
+      </div>
+    </ShowcaseFrame>
+  );
+}
+
+type PeriodKey = "today" | "7d" | "30d" | "quarter" | "custom";
+
+const PERIOD_DEMO: Record<
+  PeriodKey,
+  {
+    revenue: number;
+    prevRevenue: number;
+    orders: number;
+    prevOrders: number;
+    avg: number;
+    prevAvg: number;
+    deltaRev: string;
+    deltaOrders: string;
+  }
+> = {
+  today: {
+    revenue: 6_450_000,
+    prevRevenue: 5_800_000,
+    orders: 19,
+    prevOrders: 17,
+    avg: 339_474,
+    prevAvg: 341_176,
+    deltaRev: "+11,2%",
+    deltaOrders: "+11,8%",
+  },
+  "7d": {
+    revenue: 42_100_000,
+    prevRevenue: 37_500_000,
+    orders: 124,
+    prevOrders: 112,
+    avg: 339_516,
+    prevAvg: 334_821,
+    deltaRev: "+12,3%",
+    deltaOrders: "+10,7%",
+  },
+  "30d": {
+    revenue: 128_400_000,
+    prevRevenue: 114_540_000,
+    orders: 382,
+    prevOrders: 352,
+    avg: 336_126,
+    prevAvg: 325_398,
+    deltaRev: "+12,1%",
+    deltaOrders: "+8,5%",
+  },
+  quarter: {
+    revenue: 364_200_000,
+    prevRevenue: 318_900_000,
+    orders: 1_094,
+    prevOrders: 980,
+    avg: 332_907,
+    prevAvg: 325_408,
+    deltaRev: "+14,2%",
+    deltaOrders: "+11,6%",
+  },
+  custom: {
+    revenue: 68_900_000,
+    prevRevenue: 61_200_000,
+    orders: 205,
+    prevOrders: 186,
+    avg: 336_098,
+    prevAvg: 329_032,
+    deltaRev: "+12,6%",
+    deltaOrders: "+10,2%",
+  },
+};
+
+export function DashboardPeriodShowcase() {
+  const { lang } = useSiteEnv();
+  const en = lang === "en";
+  const compareId = useId();
+  const [period, setPeriod] = useState<PeriodKey>("30d");
+  const [compare, setCompare] = useState(true);
+  const [customRange, setCustomRange] = useState({ from: "2026-12-01", to: "2026-12-15" });
+
+  const options: Array<[PeriodKey, string]> = en
+    ? [
+        ["today", "Today"],
+        ["7d", "7 days"],
+        ["30d", "30 days"],
+        ["quarter", "This quarter"],
+        ["custom", "Custom…"],
+      ]
+    : [
+        ["today", "Hôm nay"],
+        ["7d", "7 ngày"],
+        ["30d", "30 ngày"],
+        ["quarter", "Quý này"],
+        ["custom", "Tuỳ chọn…"],
+      ];
+
+  const metrics = PERIOD_DEMO[period];
+  const prevLabel = (v: string) => (en ? `Previous: ${v}` : `Kỳ trước: ${v}`);
+  const fmtMoney = (n: number) => formatMoney(n, "VND", lang, 0);
+  const fmtCompact = (n: number) => formatMoneyCompact(n, "VND", lang, 0);
+  const fmtDelta = (d: string) => (en ? d.replace(",", ".") : d);
+
+  const reset = () => {
+    setPeriod("30d");
+    setCompare(true);
+    setCustomRange({ from: "2026-12-01", to: "2026-12-15" });
+  };
+
+  return (
+    <ShowcaseFrame
+      onReset={reset}
+      valuePreview={{
+        period,
+        ...(period === "custom" ? customRange : {}),
+        compare: compare ? 1 : 0,
+      }}
+    >
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-lg font-bold tracking-[-0.02em] text-ink">{en ? "Dashboard" : "Tổng quan"}</h3>
+          <div className="flex max-w-full flex-wrap items-center gap-2.5">
+            <Segmented
+              label={en ? "Time period" : "Kỳ thống kê"}
+              value={period}
+              options={options}
+              onChange={setPeriod}
+            />
+            {period === "custom" && (
+              <DateRangeInput variant="filter" from={customRange.from} to={customRange.to} onChange={setCustomRange} />
+            )}
+            <label
+              htmlFor={compareId}
+              className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full bg-panel px-3 py-1 text-[13px] font-medium text-ink-2 shadow-ctl ring-1 ring-line-strong"
+            >
+              <Switch id={compareId} checked={compare} onChange={setCompare} />
+              <span className="whitespace-nowrap">{en ? "Compare to previous" : "So với kỳ trước"}</span>
+            </label>
+          </div>
+        </div>
+        <KpiGrid minColumnWidth={200}>
+          <Kpi
+            label={en ? "Revenue" : "Doanh thu"}
+            value={fmtCompact(metrics.revenue)}
+            icon="coins"
+            hue="green"
+            chip={compare ? fmtDelta(metrics.deltaRev) : undefined}
+            tone={compare ? "ok" : undefined}
+            note={compare ? prevLabel(fmtMoney(metrics.prevRevenue)) : undefined}
+          />
+          <Kpi
+            label={en ? "Orders" : "Đơn hàng"}
+            value={metrics.orders.toLocaleString(en ? "en-US" : "vi-VN")}
+            icon="clipboard"
+            hue="blue"
+            chip={compare ? fmtDelta(metrics.deltaOrders) : undefined}
+            tone={compare ? "ok" : undefined}
+            note={compare ? prevLabel(metrics.prevOrders.toLocaleString(en ? "en-US" : "vi-VN")) : undefined}
+          />
+          <Kpi
+            label={en ? "Average order value" : "Giá trị đơn trung bình"}
+            value={fmtMoney(metrics.avg)}
+            icon="card"
+            hue="slate"
+            note={compare ? prevLabel(fmtMoney(metrics.prevAvg)) : undefined}
+          />
+        </KpiGrid>
       </div>
     </ShowcaseFrame>
   );

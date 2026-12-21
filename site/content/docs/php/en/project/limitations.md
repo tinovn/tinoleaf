@@ -1,11 +1,11 @@
 ---
 title: Known limitations in 0.2
 navTitle: Known limitations
-description: Accepted scope boundaries and engineering trade-offs in Tinoleaf PHP 0.2.12, sourced from CHANGELOG.md and docs/quyet-dinh.md.
+description: Accepted scope boundaries and engineering trade-offs in Tinoleaf PHP 0.2.13, sourced from CHANGELOG.md and docs/quyet-dinh.md.
 order: 131
 ---
 
-Tinoleaf PHP (`0.2.12`) shares `schema/v1` (`1.13`) and feature scope with the Rust and Go editions. The boundaries below are enforced by `Panel::check()`, `php artisan tinoleaf:check`, or documented in `CHANGELOG.md`.
+Tinoleaf PHP (`0.2.13`) shares `schema/v1` (`1.13`) and feature scope with the Rust and Go editions. The boundaries below are enforced by `Panel::check()`, `php artisan tinoleaf:check`, or documented in `CHANGELOG.md`.
 
 ## Framework and database {#db-and-framework}
 
@@ -15,7 +15,7 @@ Tinoleaf PHP (`0.2.12`) shares `schema/v1` (`1.13`) and feature scope with the R
 ## Panels, resources, tables, and forms {#panels-resources}
 
 - **One resource per model within a panel:** sibling panels (`/admin` and `/warehouse`) may each register a resource for the same Eloquent model with distinct `$policy` classes, but within **one panel** each model binds to at most one resource.
-- **Table, form, and upload bounds:** aggregate and computed columns are not included yet; `perPage()` accepts only `10`, `25`, `50`, or `100`; forms allow `1..4` columns (`Tab`, `Fieldset`) and infolists `1..3` columns; `FileUpload` is limited to top-level resource forms (not `has_many` forms or action dialogs); `MultiSelect::belongsToMany` is limited to resource forms; integer inputs do not yet cap at `2^53 - 1`; updates do not issue `SELECT ... FOR UPDATE`.
+- **Table, form, and upload bounds:** aggregate and computed columns are not included yet; `perPage()` accepts only `10`, `25`, `50`, or `100`; forms allow `1..4` columns (`Tab`, `Fieldset`) and infolists `1..3` columns; `FileUpload` is limited to top-level resource forms (not `has_many` forms or action dialogs); `MultiSelect::belongsToMany` is limited to resource forms; updates do not issue `SELECT ... FOR UPDATE`.
 - **Dashboard widget queries:** `StatsWidget`, `TableWidget`, and `ChartWidget` loaders run on every dashboard load without built-in query caching.
 
 ## Auth, profile, and multi-worker caching {#auth-and-cache}
@@ -28,5 +28,5 @@ Tinoleaf PHP (`0.2.12`) shares `schema/v1` (`1.13`) and feature scope with the R
 - guides/databases-and-search | Databases and search | Configure SQLite, PostgreSQL, MySQL, and Vietnamese search indexes.
 - panels/multiple-panels | Multiple panels | Mount multiple `PanelProvider` classes side by side.
 - access/profile-and-two-factor | Profile and two-factor auth | Enable password change, TOTP 2FA, and session management.
-- project/roadmap | Roadmap | Review `0.2.12` scope and upcoming work.
+- project/roadmap | Roadmap | Review `0.2.13` scope and upcoming work.
 :::

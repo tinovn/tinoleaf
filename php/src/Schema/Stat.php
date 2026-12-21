@@ -21,5 +21,6 @@ final readonly class Stat implements JsonSerializable
         public ?StatBadge $badge = null,
         public ?Icon $icon = null,
         public ?Color $color = null,
+        public ?string $previous_value = null,
     ) {}
 }

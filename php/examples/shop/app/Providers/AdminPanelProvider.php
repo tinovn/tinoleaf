@@ -20,6 +20,8 @@ use Tinoleaf\PanelProvider;
 use Tinoleaf\Profile;
 use Tinoleaf\Schema\Icon;
 use Tinoleaf\Schema\Locale;
+use Tinoleaf\Schema\PeriodPresetKind;
+use Tinoleaf\Widgets\DashboardPeriod;
 
 final class AdminPanelProvider extends PanelProvider
 {
@@ -58,6 +60,16 @@ final class AdminPanelProvider extends PanelProvider
             ->resource(CategoryResource::class)
             ->clusterSection('Cửa hàng')
             ->resource(StaffResource::class)
+            // docs:end
+            // docs:start dashboard-period
+            ->dashboardPeriod(
+                DashboardPeriod::standard()
+                    ->defaultPeriod(PeriodPresetKind::Days30)
+                    ->allowCustom()
+                    ->allowCompare()
+                    ->defaultCompare()
+                    ->maxDays(366),
+            )
             // docs:end
             ->widgets([
                 DashboardWidgets::numbers(),

@@ -50,7 +50,7 @@ test.describe.serial("compact topbar and working-store picker", () => {
     try {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto("/admin");
-      await expect(page.getByRole("main").getByText("Doanh thu tháng", { exact: true })).toBeVisible();
+      await expect(page.getByRole("main").getByText("Doanh thu", { exact: true })).toBeVisible();
 
       // At 1440 the compact topbar has no segmented language control and no standalone theme button.
       await expect(page.getByRole("tablist", { name: "Ngôn ngữ" })).toHaveCount(0);

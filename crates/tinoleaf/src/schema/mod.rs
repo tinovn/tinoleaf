@@ -51,8 +51,9 @@ pub use table::{
     ImageRounded, Sort, SortDirection, Table, TextLink,
 };
 pub use widget::{
-    ChartRangeOption, ChartSeriesData, ChartValueFormat, ChartVariant, ChartWidgetData, Stat, StatBadge, StatFormat,
-    StatsData, TableWidgetData, Widget, WidgetKind, WidgetSpan,
+    ChartRangeOption, ChartSeriesData, ChartValueFormat, ChartVariant, ChartWidgetData, DashboardPeriodSpec,
+    PeriodPreset, PeriodPresetKind, Stat, StatBadge, StatFormat, StatsData, TableWidgetData, Widget, WidgetKind,
+    WidgetSpan,
 };
 
 /// Version of the schema this crate sends. A renderer built for another version must not be used.

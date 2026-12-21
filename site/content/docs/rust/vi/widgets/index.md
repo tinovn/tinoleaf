@@ -29,4 +29,5 @@ Trang tổng quan tại `{path}` hiển thị các widget đăng ký qua `Panel:
 - widgets/stats-widget | Widget số liệu | Tính số liệu tiền tệ, số lượng, phần trăm kèm chip xu hướng, nhãn màu và múi giờ.
 - widgets/chart-widget | Widget biểu đồ | Biểu đồ cột chồng, cột nhóm, đường và vùng hero vẽ thuần `tino-ui`, hỗ trợ đổi khoảng thời gian.
 - widgets/table-widget | Widget bảng | Hiển thị 1–100 bản ghi mới nhất của một resource ngay trên bảng điều khiển.
+- widgets/dashboard-period | Bộ chọn kỳ tổng quan | Chọn nhanh Hôm nay, 7 ngày, 30 ngày, Quý này hoặc khoảng ngày tuỳ chọn kèm so sánh kỳ trước.
 :::

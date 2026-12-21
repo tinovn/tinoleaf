@@ -51,6 +51,7 @@ export type DocShowcaseKind =
   | "widget-stats"
   | "widget-table"
   | "widget-chart"
+  | "widget-period"
   | "relation-manager";
 
 export type DocGalleryScope = "all" | "forms" | "tables" | "infolists" | "actions" | "widgets" | "relations";

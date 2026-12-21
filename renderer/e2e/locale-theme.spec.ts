@@ -130,7 +130,7 @@ test.describe.serial("signed-in locale, theme, narrow screen, and sign-out", () 
     const page = await context.newPage();
     try {
       await page.goto("/admin");
-      await expect(page.getByRole("main").getByText("Doanh thu tháng", { exact: true })).toBeVisible();
+      await expect(page.getByRole("main").getByText("Doanh thu", { exact: true })).toBeVisible();
       await expect(page.locator("html")).not.toHaveAttribute("data-theme", "dark");
 
       await clickAccountTheme(page, "Chuyển sang giao diện tối");
@@ -154,7 +154,7 @@ test.describe.serial("signed-in locale, theme, narrow screen, and sign-out", () 
     try {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto("/admin");
-      await expect(page.getByRole("main").getByText("Doanh thu tháng", { exact: true })).toBeVisible();
+      await expect(page.getByRole("main").getByText("Doanh thu", { exact: true })).toBeVisible();
       await expect(page.getByRole("table", { name: "Đơn mới nhất" })).not.toHaveAttribute("aria-busy", "true");
       await expectNoSideScroll(page, "tổng quan 390px");
 

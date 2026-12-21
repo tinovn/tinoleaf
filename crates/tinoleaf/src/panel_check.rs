@@ -404,6 +404,9 @@ impl<U: Send + Sync + 'static> Panel<U> {
             check_column_limits(&format!("widget `{id}`"), widget.0.columns()).or_else(fail)?;
             widget.0.check().or_else(fail)?;
         }
+        if let Some(period) = &self.dashboard_period {
+            period.check().or_else(fail)?;
+        }
         Ok(())
     }
 }

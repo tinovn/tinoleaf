@@ -1,5 +1,5 @@
-//! Tổng quan của Shop: bốn con số của tháng này và năm đơn mới nhất. Số đếm qua `query(user)` của từng
-//! resource, nên người dùng chỉ thấy số của bản ghi mình được xem.
+//! Tổng quan của Shop: bốn con số theo kỳ đang chọn, biểu đồ doanh thu theo ngày và năm đơn mới nhất.
+//! Số đếm qua `query(user)` của từng resource, nên người dùng chỉ thấy số của bản ghi mình được xem.
 
 use laravel::time::{Timestamp, ToSpan};
 use tinoleaf::prelude::*;
@@ -11,13 +11,13 @@ use crate::models::{Customer, Order, OrderStatus, Product, User};
 const LOW_STOCK: i32 = 10;
 
 // docs:start dashboard-widgets
-/// Doanh thu, đơn, khách mới của tháng này so với cùng kỳ tháng trước, và sản phẩm sắp hết.
+/// Doanh thu, đơn hàng, giá trị đơn trung bình theo kỳ đang chọn (có thể so với kỳ trước) và sản phẩm sắp hết.
 pub fn numbers() -> StatsWidget<User> {
     StatsWidget::make("so-lieu")
         .span(WidgetSpan::Full)
         .can_view(sees_every_number)
         .stat(
-            Stat::money("Doanh thu tháng", revenue)
+            Stat::money("Doanh thu", revenue)
                 .icon(Icon::Coins)
                 .color(Color::Success),
         )
@@ -27,8 +27,8 @@ pub fn numbers() -> StatsWidget<User> {
                 .color(Color::Info),
         )
         .stat(
-            Stat::number("Khách mới", new_customers)
-                .icon(Icon::Users)
+            Stat::money("Giá trị đơn trung bình", average_order_value)
+                .icon(Icon::Card)
                 .color(Color::Neutral),
         )
         .stat(
@@ -38,11 +38,20 @@ pub fn numbers() -> StatsWidget<User> {
         )
 }
 
-/// Năm đơn mới nhất, link "Tất cả" sang danh sách đơn.
+/// Năm đơn mới nhất trong kỳ đang chọn, link "Tất cả" sang danh sách đơn.
 pub fn latest_orders() -> TableWidget<OrderResource> {
     TableWidget::<OrderResource>::latest("don-moi", 5)
         .title("Đơn mới nhất")
         .span(WidgetSpan::Full)
+        .query_with_context(|query, ctx| {
+            if let Some(period) = ctx.period() {
+                query
+                    .filter(Order::placed_at.ge(period.start))
+                    .filter(Order::placed_at.lt(period.end))
+            } else {
+                query
+            }
+        })
         .column(TextColumn::make(Order::code).label("Đơn").mono())
         .column(
             TextColumn::make(Order::customer_id)
@@ -79,7 +88,7 @@ fn sees_every_number(user: &User) -> bool {
 }
 
 async fn revenue(context: WidgetContext<User>) -> laravel::Result<StatValue> {
-    let (this_month, last_month) = months(&context.timezone)?;
+    let (current, previous) = active_windows(&context)?;
     let sum = async |from: Timestamp, to: Timestamp| -> laravel::Result<i64> {
         let totals = OrderResource::query(&context.user)
             .filter(Order::placed_at.ge(from))
@@ -89,13 +98,17 @@ async fn revenue(context: WidgetContext<User>) -> laravel::Result<StatValue> {
             .await?;
         Ok(totals.iter().sum())
     };
-    let now = sum(this_month.0, this_month.1).await?;
-    let before = sum(last_month.0, last_month.1).await?;
-    Ok(with_trend(StatValue::new(now), now as f64, before as f64).description("so với cùng kỳ tháng trước"))
+    let now = sum(current.0, current.1).await?;
+    let mut value = StatValue::new(now);
+    if let Some((prev_start, prev_end)) = previous {
+        let before = sum(prev_start, prev_end).await?;
+        value = value.compare_previous(now as f64, before as f64);
+    }
+    Ok(value)
 }
 
 async fn orders(context: WidgetContext<User>) -> laravel::Result<StatValue> {
-    let (this_month, last_month) = months(&context.timezone)?;
+    let (current, previous) = active_windows(&context)?;
     let count = async |from: Timestamp, to: Timestamp| -> laravel::Result<u64> {
         OrderResource::query(&context.user)
             .filter(Order::placed_at.ge(from))
@@ -103,27 +116,44 @@ async fn orders(context: WidgetContext<User>) -> laravel::Result<StatValue> {
             .count()
             .await
     };
-    let now = count(this_month.0, this_month.1).await?;
-    let before = count(last_month.0, last_month.1).await?;
+    let now = count(current.0, current.1).await?;
     let waiting = OrderResource::query(&context.user)
+        .filter(Order::placed_at.ge(current.0))
+        .filter(Order::placed_at.lt(current.1))
         .filter(Order::status.eq(OrderStatus::New))
         .count()
         .await?;
-    Ok(with_trend(StatValue::new(now), now as f64, before as f64).description(format!("{waiting} chờ xử lý")))
+    let mut value = StatValue::new(now).description(format!("{waiting} chờ xử lý"));
+    if let Some((prev_start, prev_end)) = previous {
+        let before = count(prev_start, prev_end).await?;
+        value = value.compare_previous(now as f64, before as f64);
+    }
+    Ok(value)
 }
 
-async fn new_customers(context: WidgetContext<User>) -> laravel::Result<StatValue> {
-    let (this_month, last_month) = months(&context.timezone)?;
-    let count = async |from: Timestamp, to: Timestamp| -> laravel::Result<u64> {
-        CustomerResource::query(&context.user)
-            .filter(Customer::created_at.ge(from))
-            .filter(Customer::created_at.lt(to))
-            .count()
-            .await
+async fn average_order_value(context: WidgetContext<User>) -> laravel::Result<StatValue> {
+    let (current, previous) = active_windows(&context)?;
+    let average = async |from: Timestamp, to: Timestamp| -> laravel::Result<i64> {
+        let totals = OrderResource::query(&context.user)
+            .filter(Order::placed_at.ge(from))
+            .filter(Order::placed_at.lt(to))
+            .filter(Order::status.is_in([OrderStatus::New, OrderStatus::Ship, OrderStatus::Paid]))
+            .pluck(Order::total)
+            .await?;
+        let count = totals.len() as i64;
+        if count == 0 {
+            return Ok(0);
+        }
+        let sum: i64 = totals.iter().sum();
+        Ok(sum / count)
     };
-    let now = count(this_month.0, this_month.1).await?;
-    let before = count(last_month.0, last_month.1).await?;
-    Ok(with_trend(StatValue::new(now), now as f64, before as f64))
+    let now = average(current.0, current.1).await?;
+    let mut value = StatValue::new(now);
+    if let Some((prev_start, prev_end)) = previous {
+        let before = average(prev_start, prev_end).await?;
+        value = value.compare_previous(now as f64, before as f64);
+    }
+    Ok(value)
 }
 
 async fn low_stock(context: WidgetContext<User>) -> laravel::Result<StatValue> {
@@ -145,7 +175,7 @@ async fn low_stock(context: WidgetContext<User>) -> laravel::Result<StatValue> {
 // docs:end
 
 // docs:start chart-widget
-/// Biểu đồ doanh thu theo ngày: chỉ cộng đơn đã thanh toán (`paid`), gom theo ngày ở múi giờ panel.
+/// Biểu đồ doanh thu theo ngày: chỉ cộng đơn đã thanh toán (`paid`), gom theo ngày ở múi giờ panel theo kỳ của trang.
 pub fn revenue_chart() -> ChartWidget<User> {
     ChartWidget::<User>::make("revenue-chart", "Doanh thu theo ngày")
         .subtitle("Đơn đã thanh toán theo múi giờ cửa hàng")
@@ -155,37 +185,42 @@ pub fn revenue_chart() -> ChartWidget<User> {
         .y_axis(true)
         .highlight_last(true)
         .every(2)
-        .ranges([("7d", "7 ngày"), ("14d", "14 ngày"), ("30d", "30 ngày")])
-        .default_range("14d")
         .can_view(OrderResource::can_view_any)
         .load(daily_revenue)
 }
 
 async fn daily_revenue(context: WidgetContext<User>) -> laravel::Result<ChartData> {
-    let days: usize = match context.range() {
-        Some("7d") => 7,
-        Some("30d") => 30,
-        _ => 14,
-    };
     let tz = context.timezone();
-    let now = laravel::now().in_tz(tz)?;
-    let today_start = now.start_of_day()?;
-    let start = today_start.checked_sub(((days - 1) as i64).days())?.start_of_day()?;
-    let end = today_start.checked_add(1.day())?.start_of_day()?;
-    let prev_start = start.checked_sub((days as i64).days())?.start_of_day()?;
+    let (start_ts, end_ts, days, prev_window) = if let Some(period) = context.period() {
+        (period.start, period.end, period.days as usize, period.previous)
+    } else {
+        let days = 14usize;
+        let now = laravel::now().in_tz(tz)?;
+        let today_start = now.start_of_day()?;
+        let start = today_start.checked_sub(((days - 1) as i64).days())?.start_of_day()?;
+        let end = today_start.checked_add(1.day())?.start_of_day()?;
+        let prev_start = start.checked_sub((days as i64).days())?.start_of_day()?;
+        (
+            start.timestamp(),
+            end.timestamp(),
+            days,
+            Some((prev_start.timestamp(), start.timestamp())),
+        )
+    };
 
+    let start_local = start_ts.in_tz(tz)?;
     let mut dates = Vec::with_capacity(days);
     let mut labels = Vec::with_capacity(days);
     for offset in 0..days {
-        let day = start.checked_add((offset as i64).days())?;
+        let day = start_local.checked_add((offset as i64).days())?;
         dates.push(day.date());
         labels.push(format!("{:02}/{:02}", day.day(), day.month()));
     }
 
     let paid_orders = OrderResource::query(&context.user)
         .filter(Order::status.eq(OrderStatus::Paid))
-        .filter(Order::placed_at.ge(start.timestamp()))
-        .filter(Order::placed_at.lt(end.timestamp()))
+        .filter(Order::placed_at.ge(start_ts))
+        .filter(Order::placed_at.lt(end_ts))
         .get()
         .await?;
 
@@ -197,20 +232,22 @@ async fn daily_revenue(context: WidgetContext<User>) -> laravel::Result<ChartDat
         }
     }
 
-    let prev_totals = OrderResource::query(&context.user)
-        .filter(Order::status.eq(OrderStatus::Paid))
-        .filter(Order::placed_at.ge(prev_start.timestamp()))
-        .filter(Order::placed_at.lt(start.timestamp()))
-        .pluck(Order::total)
-        .await?;
-    let previous: i64 = prev_totals.iter().sum();
     let total: i64 = totals.iter().sum();
-
     let mut data = ChartData::new(labels)
         .summary(format_vnd(total))
         .series(ChartSeries::new("Doanh thu", totals).color(Color::Success));
-    if let Some((delta, tone)) = format_delta(total, previous) {
-        data = data.delta(delta).delta_tone(tone);
+
+    if let Some((prev_start, prev_end)) = prev_window {
+        let prev_totals = OrderResource::query(&context.user)
+            .filter(Order::status.eq(OrderStatus::Paid))
+            .filter(Order::placed_at.ge(prev_start))
+            .filter(Order::placed_at.lt(prev_end))
+            .pluck(Order::total)
+            .await?;
+        let previous: i64 = prev_totals.iter().sum();
+        if let Some((delta, tone)) = format_delta(total, previous) {
+            data = data.delta(delta).delta_tone(tone);
+        }
     }
     Ok(data)
 }
@@ -252,10 +289,18 @@ fn format_delta(now: i64, before: i64) -> Option<(String, Color)> {
     Some((label, tone))
 }
 
-/// Tháng này `[đầu tháng này, đầu tháng sau)` và cùng kỳ tháng trước `[đầu tháng trước, giờ này một tháng
-/// trước)`, theo múi giờ của panel: ngày 14 so với 14 ngày đầu tháng trước, không so với cả tháng.
 type Period = (Timestamp, Timestamp);
 
+fn active_windows(context: &WidgetContext<User>) -> laravel::Result<(Period, Option<Period>)> {
+    if let Some(period) = context.period() {
+        return Ok(((period.start, period.end), period.previous));
+    }
+    let (this_month, last_month) = months(&context.timezone)?;
+    Ok((this_month, Some(last_month)))
+}
+
+/// Tháng này `[đầu tháng này, đầu tháng sau)` và cùng kỳ tháng trước `[đầu tháng trước, giờ này một tháng
+/// trước)`, theo múi giờ của panel — dùng khi widget được gọi trực tiếp không qua bộ chọn kỳ.
 fn months(timezone: &str) -> laravel::Result<(Period, Period)> {
     let now = laravel::now().in_tz(timezone)?;
     let start = now.first_of_month()?.start_of_day()?;
@@ -266,13 +311,4 @@ fn months(timezone: &str) -> laravel::Result<(Period, Period)> {
         (start.timestamp(), next.timestamp()),
         (previous.timestamp(), a_month_ago.timestamp()),
     ))
-}
-
-/// Phần trăm thay đổi so với cùng kỳ tháng trước; kỳ trước bằng 0 thì không có chip.
-fn with_trend(value: StatValue, now: f64, before: f64) -> StatValue {
-    if before > 0.0 {
-        value.trend((now - before) / before * 100.0)
-    } else {
-        value
-    }
 }

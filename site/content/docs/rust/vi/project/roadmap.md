@@ -5,7 +5,15 @@ description: Các hạng mục đã phát hành ở Tinoleaf 0.2.0 và kế ho�
 order: 132
 ---
 
-Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` đến `0.2.11` (`v0.2.11` và `go/v0.2.11`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` đến `0.2.13` (`v0.2.13` và `go/v0.2.13`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+
+## Đã phát hành ở 0.2.13 {#da-phat-hanh-0-2-13}
+
+- **Bản Laravel PHP (`tinovn/tinoleaf`):** phát hành đầy đủ bản Laravel `^13.0` / PHP `^8.4` chung kho mã với cùng phạm vi tính năng của bản Rust và Go `0.2.12`/`0.2.13`, gói giao diện React nhúng trùng từng byte (`php/dist` phục vụ tại `/vendor/tinoleaf/` không cần `vendor:publish`), sáu lệnh Artisan, ứng dụng mẫu `php/examples/shop`, CI trên SQLite / PostgreSQL 18 / MySQL 8.4, tài liệu song ngữ Anh–Việt và các bản sửa gia cố cho PHP (`403` cho resource chỉ đọc, kiểm tra cache store của `RateLimiter`, bảo phủ middleware cho `context_picker`, kiểm JSON object và số nguyên trong phạm vi an toàn, giữ nguyên mốc thời gian trên `DateTimePicker`, gộp luật kiểm dữ liệu từ field builder và truy vấn con bảng nối cho `BelongsToMany`). Không sửa mã hai crate Rust; schema `v1.13` giữ nguyên (`CHANGELOG.md`).
+
+## Đã phát hành ở 0.2.12 {#da-phat-hanh-0-2-12}
+
+- **Thanh trên gọn, ảnh hero trang đăng nhập và bộ chọn ngữ cảnh làm việc:** `Panel::compact_topbar()` chuyển nút ngôn ngữ, sáng/tối và `environment_label` vào `AccountMenu`; `Panel::login_hero(LoginHero::new(..))` hiển thị ảnh toàn khung cùng nguồn kèm chữ tuỳ chọn; `Panel::context_picker(ContextPicker::new(..))` nối bộ chọn ở thanh trên với endpoint `GET`/`PUT` của ứng dụng; renderer lên tino-ui 2.20.0. Schema `v1.13` (`CHANGELOG.md`).
 
 ## Đã phát hành ở 0.2.11 {#da-phat-hanh-0-2-11}
 
@@ -61,13 +69,11 @@ Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` �
 
 ## Kế hoạch sau 0.2 {#ke-hoach-sau-0-2-0}
 
-- **Cơ sở dữ liệu và tìm kiếm:** sắp xếp và tìm kiếm trên cột quan hệ `belongs_to`, phân trang `simple_paginate` và gộp dấu mở rộng ngoài chữ cái tiếng Việt (`README.md` mục Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md` §7, §13).
-- **Bảng dữ liệu, widget và trang:** cột tổng hợp qua quan hệ (đếm, tính tổng, giá trị mới nhất), cột tính toán, bộ nhớ đệm truy vấn widget phía máy chủ và trang cấu hình riêng (`settings page`) (`README.md` mục Roadmap, `docs/quyet-dinh.md` §10, §12).
-- **Gia cố đồng thời và đăng nhập:** nạp lại bản ghi kèm khoá dòng (`SELECT ... FOR UPDATE`) trong giao dịch cập nhật, chặn trần `2^53 - 1` trên ô nhập số nguyên và bổ sung cookie thiết bị đã biết hoặc lệnh mở khoá cho trần `50 lần / giờ` theo email (`CHANGELOG.md`, `docs/quyet-dinh.md` §13, §15).
-- **Nâng cấp framework và `crates.io`:** nâng lên `laravel-rust` `0.4` khi ra mắt và phát hành `tinoleaf`, `tinoleaf-react` lên `crates.io` (`README.md` mục Roadmap, `docs/quyet-dinh.md` §1).
+- **`0.3` "bảng mạnh":** trang tuỳ biến, bộ chọn kỳ Tổng quan, sắp xếp/tìm theo cột quan hệ, lọc khoảng ngày, tuỳ chỉnh bảng, sửa trong ô, lối tắt và góc nhìn đã lưu, dòng tổng, quên mật khẩu.
+- **Hạng mục tiếp theo và framework:** phân trang `simple_paginate`, gộp dấu mở rộng ngoài chữ cái tiếng Việt, cột tổng hợp và cột tính toán, bộ nhớ đệm truy vấn widget phía máy chủ, khoá dòng `SELECT ... FOR UPDATE` khi cập nhật, chặn trần `2^53 - 1` ở Rust và Go, cookie thiết bị đã biết hoặc lệnh mở khoá tài khoản, nâng lên `laravel-rust` `0.4` và phát hành `tinoleaf`, `tinoleaf-react` lên `crates.io` (`README.md` mục Roadmap, `CHANGELOG.md`, `docs/quyet-dinh.md`).
 - **Đang cân nhắc, chưa hẹn ngày:** đa tổ chức (`{path}/{tenant}/...`), cộng tác thời gian thực (WebSocket / SSE), hệ plugin đóng gói ngoài, sinh API công khai REST / GraphQL, trợ lý AI tích hợp. Đây là ý tưởng, chưa phải cam kết (`README.md` mục Roadmap).
 
 :::cards
-- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `v0.2.11` và `go/v0.2.11`.
-- project/limitations | Giới hạn đã biết ở 0.2 | Xem các giới hạn phạm vi hiện hành ở `0.2.11`.
+- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `v0.2.13` và `go/v0.2.13`.
+- project/limitations | Giới hạn đã biết ở 0.2 | Xem các giới hạn phạm vi hiện hành ở `0.2.13`.
 :::

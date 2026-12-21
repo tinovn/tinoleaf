@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Models\Customer;
 use App\Models\Order;
 use App\Tinoleaf\Admin\Widgets\DashboardWidgets;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonTimeZone;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 use Tinoleaf\Widgets\WidgetContext;
 
@@ -34,37 +32,20 @@ final class AdminDashboardTest extends TestCase
         ]);
     }
 
-    private function createCustomerAt(string $email, CarbonImmutable $createdAt): void
-    {
-        $customer = Customer::query()->create([
-            'name' => $email,
-            'email' => $email,
-            'tier' => 'regular',
-        ]);
-
-        $utc = $createdAt->setTimezone('UTC')->format('Y-m-d H:i:s');
-        DB::table('customers')
-            ->where('id', $customer->id)
-            ->update(['created_at' => $utc, 'updated_at' => $utc]);
-    }
-
     public function test_the_numbers_compare_this_month_with_the_last(): void
     {
         $this->travelTo($this->vn(12, 15, 10, 0));
 
-        // 00:30 on 1 December in Vietnam is still November in UTC: it counts for December.
+        // Default dashboard period is 30d: [Nov 16, Dec 16), previous 30d: [Oct 17, Nov 16).
+        // 00:30 on 1 December in Vietnam is still November in UTC: it counts for the current window.
         $this->createOrderAt('1001', 200_000, Order::STATUS_NEW, $this->vn(12, 1, 0, 30));
         $this->createOrderAt('1002', 500_000, Order::STATUS_PAID, $this->vn(12, 3, 10, 0));
         $this->createOrderAt('1003', 300_000, Order::STATUS_CANCEL, $this->vn(12, 5, 9, 0));
-        // Last month counts up to 15 November 10:00 only, the same point of the month as today.
+        // Previous 30d window [Oct 17, Nov 16).
         $this->createOrderAt('1004', 350_000, Order::STATUS_PAID, $this->vn(11, 10, 15, 0));
         $this->createOrderAt('1005', 100_000, Order::STATUS_REFUND, $this->vn(11, 1, 0, 10));
-        $this->createOrderAt('1006', 900_000, Order::STATUS_PAID, $this->vn(11, 20, 9, 0));
-
-        $this->createCustomerAt('moi@example.vn', $this->vn(12, 2, 8, 0));
-        $this->createCustomerAt('cu1@example.vn', $this->vn(11, 10, 8, 0));
-        $this->createCustomerAt('cu2@example.vn', $this->vn(11, 12, 8, 0));
-        $this->createCustomerAt('cu3@example.vn', $this->vn(11, 25, 8, 0));
+        // Older than previous 30d: must be ignored.
+        $this->createOrderAt('1006', 900_000, Order::STATUS_PAID, $this->vn(10, 10, 9, 0));
 
         $cakes = $this->createCategory('Bánh kem', 'banh-kem');
         foreach (['BK-1' => 3, 'BK-2' => 0, 'BK-3' => 10] as $sku => $stock) {
@@ -80,26 +61,37 @@ final class AdminDashboardTest extends TestCase
             $stats[$stat['label']] = $stat;
         }
 
-        $this->assertEquals(700_000, $stats['Doanh thu tháng']['value']);
-        $this->assertSame('+100,0%', $stats['Doanh thu tháng']['badge']['label']);
-        $this->assertSame('success', $stats['Doanh thu tháng']['badge']['color']);
-        $this->assertSame('so với cùng kỳ tháng trước', $stats['Doanh thu tháng']['description']);
+        $this->assertEquals(700_000, $stats['Doanh thu']['value']);
+        $this->assertSame('+100,0%', $stats['Doanh thu']['badge']['label']);
+        $this->assertSame('success', $stats['Doanh thu']['badge']['color']);
+        $this->assertSame('350.000 đ', $stats['Doanh thu']['previous_value']);
 
         $this->assertEquals(3, $stats['Đơn hàng']['value']);
         $this->assertSame('+50,0%', $stats['Đơn hàng']['badge']['label']);
         $this->assertSame('1 chờ xử lý', $stats['Đơn hàng']['description']);
+        $this->assertSame('2', $stats['Đơn hàng']['previous_value']);
 
-        $this->assertEquals(1, $stats['Khách mới']['value']);
-        $this->assertSame('-50,0%', $stats['Khách mới']['badge']['label']);
-        $this->assertSame('danger', $stats['Khách mới']['badge']['color']);
+        $this->assertEquals(350_000, $stats['Giá trị đơn trung bình']['value']);
+        $this->assertSame('0,0%', $stats['Giá trị đơn trung bình']['badge']['label']);
+        $this->assertSame('neutral', $stats['Giá trị đơn trung bình']['badge']['color']);
+        $this->assertSame('350.000 đ', $stats['Giá trị đơn trung bình']['previous_value']);
 
         $this->assertEquals(2, $stats['Sắp hết hàng']['value']);
         $this->assertSame('Cần nhập', $stats['Sắp hết hàng']['badge']['label']);
         $this->assertSame('1 hết hẳn', $stats['Sắp hết hàng']['description']);
+
+        $seven = $this->actingAs($boss)->getJson('/admin/_widgets/so-lieu?period=7d&compare=0')->assertOk();
+        $this->assertSchema('StatsData', $seven);
+        $this->assertEquals(0, $seven->json('stats.0.value'));
+        $this->assertArrayNotHasKey('previous_value', (array) $seven->json('stats.0'));
+        $this->assertArrayNotHasKey('badge', (array) $seven->json('stats.0'));
+
+        $this->actingAs($boss)->getJson('/admin/_widgets/so-lieu?period=999d')->assertStatus(422);
     }
 
     public function test_the_latest_orders_come_first(): void
     {
+        $this->travelTo($this->vn(12, 15, 10, 0));
         foreach (['1001', '1002', '1003', '1004', '1005', '1006'] as $idx => $code) {
             $this->createOrderAt($code, 100_000, Order::STATUS_PAID, $this->vn(12, $idx + 1, 9, 0));
         }
@@ -156,36 +148,45 @@ final class AdminDashboardTest extends TestCase
         $this->createOrderAt('2008', 666_000, Order::STATUS_REFUND, $this->vn(12, 14, 11, 0));
 
         $boss = $this->createAdmin();
-        $chart = DashboardWidgets::revenueChart();
-        $ctx = new WidgetContext(user: $boss, timezone: new CarbonTimeZone('Asia/Ho_Chi_Minh'));
 
-        $data7d = $chart->data($ctx, '7d');
-        $this->assertSame(['09/12', '10/12', '11/12', '12/12', '13/12', '14/12', '15/12'], $data7d->labels);
-        $this->assertCount(1, $data7d->series);
-        $this->assertSame('Doanh thu', $data7d->series[0]->name);
-        $this->assertSame([250_000.0, 0.0, 0.0, 0.0, 0.0, 600_000.0, 350_000.0], $data7d->series[0]->values);
-        $this->assertSame('1.200.000 đ', $data7d->summary);
-        $this->assertSame('+200,0%', $data7d->delta);
-
-        // HTTP endpoint also serves identical 7d data.
-        $http7d = $this->actingAs($boss)->getJson('/admin/_widgets/revenue-chart?range=7d')->assertOk();
+        // 7d page period: [09/12, 15/12] -> 7 labels, total = 1.200.000 đ, prev 7d = 400k -> +200,0%.
+        $http7d = $this->actingAs($boss)->getJson('/admin/_widgets/revenue-chart?period=7d')->assertOk();
         $this->assertSchema('ChartWidgetData', $http7d);
+        $this->assertSame(['09/12', '10/12', '11/12', '12/12', '13/12', '14/12', '15/12'], $http7d->json('labels'));
+        $this->assertCount(1, $http7d->json('series'));
+        $this->assertSame('Doanh thu', $http7d->json('series.0.name'));
+        $this->assertEquals([250_000, 0, 0, 0, 0, 600_000, 350_000], $http7d->json('series.0.values'));
         $this->assertSame('1.200.000 đ', $http7d->json('summary'));
         $this->assertSame('+200,0%', $http7d->json('delta'));
 
+        // compare=0 omits delta.
+        $http7dNoCmp = $this->actingAs($boss)->getJson('/admin/_widgets/revenue-chart?period=7d&compare=0')->assertOk();
+        $this->assertSchema('ChartWidgetData', $http7dNoCmp);
+        $this->assertSame('1.200.000 đ', $http7dNoCmp->json('summary'));
+        $this->assertArrayNotHasKey('delta', (array) $http7dNoCmp->json());
+
+        // Default dashboard period (30d) includes 08/12 (400k) as well -> total = 1.600.000 đ.
+        $http30d = $this->actingAs($boss)->getJson('/admin/_widgets/revenue-chart')->assertOk();
+        $this->assertSchema('ChartWidgetData', $http30d);
+        $labels30d = $http30d->json('labels');
+        $this->assertCount(30, $labels30d);
+        $this->assertSame('16/11', $labels30d[0]);
+        $this->assertSame('15/12', $labels30d[29]);
+        $byLabel = array_combine($labels30d, $http30d->json('series.0.values'));
+        $this->assertEquals(400_000, $byLabel['08/12']);
+        $this->assertEquals(250_000, $byLabel['09/12']);
+        $this->assertEquals(600_000, $byLabel['14/12']);
+        $this->assertEquals(350_000, $byLabel['15/12']);
+        $this->assertSame('1.600.000 đ', $http30d->json('summary'));
+
+        // Direct call without page period falls back to 14 daily labels.
+        $chart = DashboardWidgets::revenueChart();
+        $ctx = new WidgetContext(user: $boss, timezone: new CarbonTimeZone('Asia/Ho_Chi_Minh'));
         $data14d = $chart->data($ctx, '');
         $this->assertCount(14, $data14d->labels);
         $this->assertSame('02/12', $data14d->labels[0]);
         $this->assertSame('15/12', $data14d->labels[13]);
-        $byLabel = array_combine($data14d->labels, $data14d->series[0]->values);
-        $this->assertSame(400_000.0, $byLabel['08/12']);
-        $this->assertSame(250_000.0, $byLabel['09/12']);
-        $this->assertSame(600_000.0, $byLabel['14/12']);
-        $this->assertSame(350_000.0, $byLabel['15/12']);
         $this->assertSame('1.600.000 đ', $data14d->summary);
-
-        $data30d = $chart->data($ctx, '30d');
-        $this->assertCount(30, $data30d->labels);
 
         $res = $this->actingAs($boss)->getJson('/admin/_schema?page=')->assertOk();
         $this->assertSchema('Page', $res);
@@ -196,6 +197,8 @@ final class AdminDashboardTest extends TestCase
         $this->assertSame('revenue-chart', $widgets[1]['id']);
         $this->assertSame('chart', $widgets[1]['type']);
         $this->assertSame('full', $widgets[1]['span']);
+        $this->assertArrayNotHasKey('ranges', $widgets[1]);
+        $this->assertArrayNotHasKey('default_range', $widgets[1]);
         $this->assertSame('don-moi', $widgets[2]['id']);
         $this->assertSame('full', $widgets[2]['span']);
         $this->assertSame('don-cho-xac-nhan', $widgets[3]['id']);

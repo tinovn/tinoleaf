@@ -25,7 +25,13 @@ Cả ba bản Rust, Go và PHP đều phát cùng hợp đồng JSON `schema/v1`
 
 ## Cài đặt gói Composer {#them-tinoleaf}
 
-Kho mã nguồn `https://github.com/tinovn/tinoleaf` mở công khai theo giấy phép MIT. Cài đặt gói bằng Composer:
+Kho mã nguồn `https://github.com/tinovn/tinoleaf` mở công khai theo giấy phép MIT. Nếu Composer báo không tìm thấy gói (gói đang chờ lên Packagist), chạy trước:
+
+```sh
+composer config repositories.tinoleaf vcs https://github.com/tinovn/tinoleaf
+```
+
+Sau đó cài đặt gói bằng Composer:
 
 ```sh
 composer require tinovn/tinoleaf

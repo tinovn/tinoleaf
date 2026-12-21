@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use serde_json::{Number, Value};
 
-use super::{DashboardWidget, ErasedWidget, WidgetBase};
+use super::{DashboardWidget, ErasedWidget, ResolvedPeriod, WidgetBase};
 use crate::column::ColumnSpec;
 use crate::panel::Panel;
 use crate::resource::BoxFuture;
@@ -12,20 +12,23 @@ use crate::schema::{self, Color, Icon, Locale, StatBadge, StatFormat, WidgetKind
 use crate::value::NumberLiteral;
 
 /// What a widget's closure receives: the signed-in user, the panel's time zone (for "this month" or
-/// daily bucketing), and the validated range key for chart widgets.
+/// daily bucketing), the validated range key for chart widgets, and the resolved dashboard period
+/// when [`Panel::dashboard_period`](crate::Panel::dashboard_period) is enabled.
 pub struct WidgetContext<U> {
     pub user: Arc<U>,
     pub timezone: String,
     pub range: Option<String>,
+    pub period: Option<ResolvedPeriod>,
 }
 
 impl<U> WidgetContext<U> {
-    /// Creates a widget context for `user` in `timezone` with no range selected.
+    /// Creates a widget context for `user` in `timezone` with no range or period selected.
     pub fn new(user: Arc<U>, timezone: impl Into<String>) -> Self {
         Self {
             user,
             timezone: timezone.into(),
             range: None,
+            period: None,
         }
     }
 
@@ -33,6 +36,13 @@ impl<U> WidgetContext<U> {
     #[must_use]
     pub fn with_range(mut self, range: Option<impl Into<String>>) -> Self {
         self.range = range.map(Into::into);
+        self
+    }
+
+    /// Sets the resolved page-level dashboard period, if configured on the panel.
+    #[must_use]
+    pub fn with_period(mut self, period: Option<ResolvedPeriod>) -> Self {
+        self.period = period;
         self
     }
 
@@ -52,6 +62,12 @@ impl<U> WidgetContext<U> {
     #[must_use]
     pub fn range(&self) -> Option<&str> {
         self.range.as_deref()
+    }
+
+    /// Resolved dashboard period, present when the panel enables `dashboard_period`.
+    #[must_use]
+    pub fn period(&self) -> Option<&ResolvedPeriod> {
+        self.period.as_ref()
     }
 }
 
@@ -145,10 +161,20 @@ impl<U: Send + Sync + 'static> ErasedWidget<U> for StatsWidget<U> {
     }
 
     fn data<'a>(&'a self, panel: &'a Panel<U>, user: Arc<U>) -> BoxFuture<'a, laravel::Result<Value>> {
+        self.data_with_period(panel, user, None, None)
+    }
+
+    fn data_with_period<'a>(
+        &'a self,
+        panel: &'a Panel<U>,
+        user: Arc<U>,
+        _range: Option<&'a str>,
+        period: Option<ResolvedPeriod>,
+    ) -> BoxFuture<'a, laravel::Result<Value>> {
         Box::pin(async move {
             let mut stats = Vec::with_capacity(self.stats.len());
             for stat in &self.stats {
-                let context = WidgetContext::new(user.clone(), panel.timezone.clone());
+                let context = WidgetContext::new(user.clone(), panel.timezone.clone()).with_period(period.clone());
                 let value = (stat.fetch)(context).await?;
                 stats.push(stat.schema(value, panel.locale)?);
             }
@@ -258,6 +284,12 @@ impl<U: Send + Sync + 'static> Stat<U> {
         };
         let trend = value.trend.filter(|trend| trend.is_finite());
         let badge = value.badge.or_else(|| trend.map(|trend| trend_badge(trend, locale)));
+        let previous_value = value.previous_value.filter(|text| !text.is_empty()).or_else(|| {
+            value
+                .previous_raw
+                .filter(|n| n.is_finite())
+                .map(|prev| format_stat_value(prev, self.format, self.currency.as_deref(), self.decimals, locale))
+        });
         Ok(schema::Stat {
             label: self.label.clone(),
             value: number,
@@ -268,6 +300,7 @@ impl<U: Send + Sync + 'static> Stat<U> {
             badge,
             icon: self.icon,
             color: self.color,
+            previous_value,
         })
     }
 }
@@ -285,6 +318,8 @@ pub struct StatValue {
     trend: Option<f64>,
     badge: Option<StatBadge>,
     description: Option<String>,
+    previous_value: Option<String>,
+    previous_raw: Option<f64>,
 }
 
 impl StatValue {
@@ -296,6 +331,8 @@ impl StatValue {
             trend: None,
             badge: None,
             description: None,
+            previous_value: None,
+            previous_raw: None,
         }
     }
 
@@ -322,6 +359,26 @@ impl StatValue {
         self.description = Some(description.into());
         self
     }
+
+    /// Formatted value from the previous comparison period (e.g. `"42.100.000 đ"`).
+    #[must_use]
+    pub fn previous_value(mut self, value: impl Into<String>) -> Self {
+        self.previous_value = Some(value.into());
+        self
+    }
+
+    /// Records the previous period's raw value, formatting `previous_value` in the stat's format and
+    /// panel locale and setting the percent `trend` chip when `previous > 0`.
+    #[must_use]
+    pub fn compare_previous(mut self, current: f64, previous: f64) -> Self {
+        if previous.is_finite() {
+            self.previous_raw = Some(previous);
+            if current.is_finite() && previous > 0.0 {
+                self.trend = Some((current - previous) / previous * 100.0);
+            }
+        }
+        self
+    }
 }
 
 impl<T: NumberLiteral> From<T> for StatValue {
@@ -345,6 +402,74 @@ fn trend_badge(percent: f64, locale: Locale) -> StatBadge {
         _ => Color::Neutral,
     };
     StatBadge { label, color }
+}
+
+/// Formats a numeric stat value for `Stat.previous_value` in the panel's locale.
+fn format_stat_value(
+    value: f64,
+    format: StatFormat,
+    currency: Option<&str>,
+    decimals: Option<u8>,
+    locale: Locale,
+) -> String {
+    match format {
+        StatFormat::Money => {
+            let code = currency.unwrap_or("VND");
+            let dec = decimals.unwrap_or(0);
+            let scaled = if dec > 0 {
+                value / 10_f64.powi(i32::from(dec))
+            } else {
+                value
+            };
+            let formatted = format_grouped_number(scaled, dec, locale);
+            if code == "VND" {
+                if locale == Locale::Vi {
+                    format!("{formatted} đ")
+                } else {
+                    format!("₫{formatted}")
+                }
+            } else {
+                format!("{formatted} {code}")
+            }
+        }
+        StatFormat::Percent => {
+            let dec = decimals.unwrap_or(1);
+            format!("{}%", format_grouped_number(value, dec, locale))
+        }
+        StatFormat::Number => {
+            let dec = decimals.unwrap_or(0);
+            format_grouped_number(value, dec, locale)
+        }
+    }
+}
+
+fn format_grouped_number(value: f64, decimals: u8, locale: Locale) -> String {
+    let value = if value == 0.0 { 0.0 } else { value };
+    let negative = value.is_sign_negative() && value != 0.0;
+    let abs = value.abs();
+    let prec = usize::from(decimals);
+    let raw = format!("{abs:.prec$}");
+    let (int_part, frac_part) = match raw.split_once('.') {
+        Some((i, f)) => (i, Some(f)),
+        None => (raw.as_str(), None),
+    };
+    let (thousands_sep, decimal_sep) = match locale {
+        Locale::Vi => ('.', ','),
+        Locale::En => (',', '.'),
+    };
+    let mut grouped = String::with_capacity(int_part.len() + int_part.len() / 3);
+    for (idx, ch) in int_part.chars().enumerate() {
+        let remaining = int_part.len() - idx;
+        if idx > 0 && remaining.is_multiple_of(3) {
+            grouped.push(thousands_sep);
+        }
+        grouped.push(ch);
+    }
+    let sign = if negative { "-" } else { "" };
+    match frac_part {
+        Some(f) if !f.is_empty() => format!("{sign}{grouped}{decimal_sep}{f}"),
+        _ => format!("{sign}{grouped}"),
+    }
 }
 
 #[cfg(test)]

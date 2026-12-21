@@ -96,6 +96,7 @@ $this->actingAs($viewer)->getJson('/admin/_widgets/tong-quan')->assertForbidden(
 ```
 
 :::cards
+- widgets/dashboard-period | Dashboard period picker | Read `$ctx->period` and use `comparePrevious(..)` for previous-period values.
 - widgets/table-widget | TableWidget | Pair KPI cards with a `TableWidget` of recent scoped records.
 - resources/scoping | Row scoping | How `Resource::query($user)` scopes database queries across the panel.
 :::

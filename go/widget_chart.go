@@ -343,7 +343,13 @@ func (w *ChartWidget[U]) Data(ctx WidgetContext[U], rangeKey string) (schema.Cha
 	if w.fetch == nil {
 		return schema.ChartWidgetData{}, fmt.Errorf("chart widget `%s` has no Load handler", w.b.id)
 	}
-	ctx.Range = w.ResolveRange(rangeKey)
+	if rangeKey != "" {
+		ctx.Range = rangeKey
+	} else if ctx.Period == nil {
+		ctx.Range = w.ResolveRange("")
+	} else {
+		ctx.Range = ""
+	}
 	raw, err := w.fetch(ctx)
 	if err != nil {
 		return schema.ChartWidgetData{}, err

@@ -15,6 +15,7 @@ use Tinoleaf\Schema\Icon;
 use Tinoleaf\Schema\Locale;
 use Tinoleaf\Schema\PanelArea;
 use Tinoleaf\Schema\PanelInfo;
+use Tinoleaf\Widgets\DashboardPeriod;
 use Tinoleaf\Widgets\Widget;
 
 /**
@@ -101,6 +102,8 @@ final class Panel
 
     /** @var list<Widget> */
     private array $widgets = [];
+
+    private ?DashboardPeriod $dashboardPeriod = null;
 
     /**
      * Compiled clusters populated by `PanelChecker`.
@@ -396,6 +399,18 @@ final class Panel
         }
 
         return $this;
+    }
+
+    public function dashboardPeriod(?DashboardPeriod $period): self
+    {
+        $this->dashboardPeriod = $period;
+
+        return $this;
+    }
+
+    public function getDashboardPeriod(): ?DashboardPeriod
+    {
+        return $this->dashboardPeriod;
     }
 
     public function check(): void

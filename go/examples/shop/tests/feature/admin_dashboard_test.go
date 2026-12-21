@@ -7,7 +7,6 @@ import (
 
 	json "encoding/json/v2"
 
-	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
@@ -41,39 +40,27 @@ func order(t *testing.T, c *laraveltest.Client, code string, total int64, status
 	}
 }
 
-func customer(t *testing.T, c *laraveltest.Client, email string, createdAt time.Time) {
-	t.Helper()
-	m := models.Customer{Name: email, Email: email, Tier: "regular"}
-	if err := model.Create(c.Context(), &m); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.Table("customers").Where("id", "=", m.ID).Update(c.Context(), db.Values{"created_at": createdAt, "updated_at": createdAt}); err != nil {
-		t.Fatal(err)
-	}
-}
-
 type stat struct {
-	Label       string `json:"label"`
-	Value       float64
-	Description string
-	Badge       struct{ Label, Color string }
+	Label         string `json:"label"`
+	Value         float64
+	Description   string
+	PreviousValue string `json:"previous_value"`
+	Badge         struct{ Label, Color string }
 }
 
 func TestTheNumbersCompareThisMonthWithTheLast(t *testing.T) {
 	c := tests.New(t)
 	c.TravelTo(vn(12, 15, 10, 0))
-	// 00:30 on 1 December in Vietnam is still November in UTC: it counts for December.
+	// Default dashboard period is 30d: [Nov 16, Dec 16), previous 30d: [Oct 17, Nov 16).
+	// 00:30 on 1 December in Vietnam is still November in UTC: it counts for the current window.
 	order(t, c, "1001", 200_000, models.OrderStatusNew, vn(12, 1, 0, 30))
 	order(t, c, "1002", 500_000, models.OrderStatusPaid, vn(12, 3, 10, 0))
 	order(t, c, "1003", 300_000, models.OrderStatusCancel, vn(12, 5, 9, 0))
-	// Last month counts up to 15 November 10:00 only, the same point of the month as today.
+	// Previous 30d window [Oct 17, Nov 16).
 	order(t, c, "1004", 350_000, models.OrderStatusPaid, vn(11, 10, 15, 0))
 	order(t, c, "1005", 100_000, models.OrderStatusRefund, vn(11, 1, 0, 10))
-	order(t, c, "1006", 900_000, models.OrderStatusPaid, vn(11, 20, 9, 0))
-	customer(t, c, "moi@example.vn", vn(12, 2, 8, 0))
-	customer(t, c, "cu1@example.vn", vn(11, 10, 8, 0))
-	customer(t, c, "cu2@example.vn", vn(11, 12, 8, 0))
-	customer(t, c, "cu3@example.vn", vn(11, 25, 8, 0))
+	// Older than previous 30d: must be ignored.
+	order(t, c, "1006", 900_000, models.OrderStatusPaid, vn(10, 10, 9, 0))
 	cakes := category(t, c, "Bánh kem", "banh-kem")
 	for sku, stock := range map[string]int32{"BK-1": 3, "BK-2": 0, "BK-3": 10} {
 		product(t, c, cakes, sku, sku, 100_000, stock)
@@ -90,22 +77,36 @@ func TestTheNumbersCompareThisMonthWithTheLast(t *testing.T) {
 	for _, s := range body.Stats {
 		stats[s.Label] = s
 	}
-	check := func(label string, value float64, badge, color, description string) {
+	check := func(label string, value float64, badge, color, description, prev string) {
 		t.Helper()
 		s := stats[label]
-		if s.Value != value || s.Badge.Label != badge || color != "" && s.Badge.Color != color || description != "" && s.Description != description {
-			t.Errorf("%s = %+v, want %v, %q %q, %q", label, s, value, badge, color, description)
+		if s.Value != value || s.Badge.Label != badge || (color != "" && s.Badge.Color != color) || (description != "" && s.Description != description) || (prev != "" && s.PreviousValue != prev) {
+			t.Errorf("%s = %+v, want %v, %q %q, %q, prev %q", label, s, value, badge, color, description, prev)
 		}
 	}
 	// Cancelled and refunded orders bring no revenue: 200 000 + 500 000 against 350 000.
-	check("Doanh thu tháng", 700_000, "+100,0%", "success", "so với cùng kỳ tháng trước")
-	check("Đơn hàng", 3, "+50,0%", "", "1 chờ xử lý")
-	check("Khách mới", 1, "-50,0%", "danger", "")
-	check("Sắp hết hàng", 2, "Cần nhập", "", "1 hết hẳn")
+	check("Doanh thu", 700_000, "+100,0%", "success", "", "350.000 đ")
+	check("Đơn hàng", 3, "+50,0%", "", "1 chờ xử lý", "2")
+	check("Giá trị đơn trung bình", 350_000, "0,0%", "neutral", "", "350.000 đ")
+	check("Sắp hết hàng", 2, "Cần nhập", "", "1 hết hẳn", "")
+
+	// Switching compare=0 omits previous_value and trend badge; period=7d narrows to [Dec 9, Dec 16).
+	seven := c.ActingAs(&boss).GetJSON("/admin/_widgets/so-lieu?period=7d&compare=0").AssertOK()
+	assertSchema(t, "StatsData", seven)
+	var sevenBody struct{ Stats []stat }
+	if err := json.Unmarshal([]byte(seven.Body), &sevenBody, json.RejectUnknownMembers(false), json.MatchCaseInsensitiveNames(true)); err != nil {
+		t.Fatal(err)
+	}
+	if sevenBody.Stats[0].Value != 0 || sevenBody.Stats[0].PreviousValue != "" || sevenBody.Stats[0].Badge.Label != "" {
+		t.Errorf("7d compare=0 revenue = %+v", sevenBody.Stats[0])
+	}
+
+	c.ActingAs(&boss).GetJSON("/admin/_widgets/so-lieu?period=999d").AssertStatus(422)
 }
 
 func TestTheLatestOrdersComeFirst(t *testing.T) {
 	c := tests.New(t)
+	c.TravelTo(vn(12, 15, 10, 0))
 	for day, code := range []string{"1001", "1002", "1003", "1004", "1005", "1006"} {
 		order(t, c, code, 100_000, models.OrderStatusPaid, vn(12, day+1, 9, 0))
 	}
@@ -191,13 +192,23 @@ func TestTheRevenueChartBucketsPaidOrdersInVietnamTimezone(t *testing.T) {
 	order(t, c, "2008", 666_000, models.OrderStatusRefund, vn(12, 14, 11, 0))
 
 	boss := admin(c)
-	chart := shopadmin.RevenueChart(resources.Orders())
-	ctx := tinoleaf.WidgetContext[models.User]{Context: c.Context(), User: &boss, Timezone: vietnam}
 
-	// 7d window: [09/12, 15/12] -> 7 labels, total = 250k + 600k + 350k = 1.200.000 đ, prev 7d = 400k -> +200,0%.
-	data7d, err := chart.Data(ctx, "7d")
-	if err != nil {
-		t.Fatalf("Data 7d: %v", err)
+	type chartPayload struct {
+		Labels []string `json:"labels"`
+		Series []struct {
+			Name   string    `json:"name"`
+			Values []float64 `json:"values"`
+		} `json:"series"`
+		Summary string `json:"summary"`
+		Delta   string `json:"delta"`
+	}
+
+	// 7d page period: [09/12, 15/12] -> 7 labels, total = 250k + 600k + 350k = 1.200.000 đ, prev 7d = 400k -> +200,0%.
+	res7d := c.ActingAs(&boss).GetJSON("/admin/_widgets/revenue-chart?period=7d").AssertOK()
+	assertSchema(t, "ChartWidgetData", res7d)
+	var data7d chartPayload
+	if err := json.Unmarshal([]byte(res7d.Body), &data7d, json.RejectUnknownMembers(false)); err != nil {
+		t.Fatal(err)
 	}
 	wantLabels7d := []string{"09/12", "10/12", "11/12", "12/12", "13/12", "14/12", "15/12"}
 	if !slices.Equal(data7d.Labels, wantLabels7d) {
@@ -214,7 +225,44 @@ func TestTheRevenueChartBucketsPaidOrdersInVietnamTimezone(t *testing.T) {
 		t.Fatalf("7d summary=%q delta=%q", data7d.Summary, data7d.Delta)
 	}
 
-	// Default (14d) includes 08/12 (400k) as well -> total = 1.600.000 đ.
+	// compare=0 omits delta.
+	res7dNoCmp := c.ActingAs(&boss).GetJSON("/admin/_widgets/revenue-chart?period=7d&compare=0").AssertOK()
+	assertSchema(t, "ChartWidgetData", res7dNoCmp)
+	var data7dNoCmp chartPayload
+	if err := json.Unmarshal([]byte(res7dNoCmp.Body), &data7dNoCmp, json.RejectUnknownMembers(false)); err != nil {
+		t.Fatal(err)
+	}
+	if data7dNoCmp.Summary != "1.200.000 đ" || data7dNoCmp.Delta != "" {
+		t.Fatalf("7d compare=0 summary=%q delta=%q", data7dNoCmp.Summary, data7dNoCmp.Delta)
+	}
+
+	// Default dashboard period (30d) includes 08/12 (400k) as well -> total = 1.600.000 đ.
+	res30d := c.ActingAs(&boss).GetJSON("/admin/_widgets/revenue-chart").AssertOK()
+	assertSchema(t, "ChartWidgetData", res30d)
+	var data30d chartPayload
+	if err := json.Unmarshal([]byte(res30d.Body), &data30d, json.RejectUnknownMembers(false)); err != nil {
+		t.Fatal(err)
+	}
+	if len(data30d.Labels) != 30 || data30d.Labels[0] != "16/11" || data30d.Labels[29] != "15/12" {
+		t.Fatalf("30d labels = %v", data30d.Labels)
+	}
+	at := func(label string) float64 {
+		idx := slices.Index(data30d.Labels, label)
+		if idx < 0 {
+			t.Fatalf("missing label %s", label)
+		}
+		return data30d.Series[0].Values[idx]
+	}
+	if at("08/12") != 400_000 || at("09/12") != 250_000 || at("14/12") != 600_000 || at("15/12") != 350_000 {
+		t.Fatalf("30d buckets = %v", data30d.Series[0].Values)
+	}
+	if data30d.Summary != "1.600.000 đ" {
+		t.Fatalf("30d summary = %q, want 1.600.000 đ", data30d.Summary)
+	}
+
+	// Direct call without page period falls back to 14 daily labels.
+	chart := shopadmin.RevenueChart(resources.Orders())
+	ctx := tinoleaf.WidgetContext[models.User]{Context: c.Context(), User: &boss, Timezone: vietnam}
 	data14d, err := chart.Data(ctx, "")
 	if err != nil {
 		t.Fatalf("Data 14d: %v", err)
@@ -222,37 +270,20 @@ func TestTheRevenueChartBucketsPaidOrdersInVietnamTimezone(t *testing.T) {
 	if len(data14d.Labels) != 14 || data14d.Labels[0] != "02/12" || data14d.Labels[13] != "15/12" {
 		t.Fatalf("14d labels = %v", data14d.Labels)
 	}
-	at := func(label string) float64 {
-		idx := slices.Index(data14d.Labels, label)
-		if idx < 0 {
-			t.Fatalf("missing label %s", label)
-		}
-		return data14d.Series[0].Values[idx]
-	}
-	if at("08/12") != 400_000 || at("09/12") != 250_000 || at("14/12") != 600_000 || at("15/12") != 350_000 {
-		t.Fatalf("14d buckets = %v", data14d.Series[0].Values)
-	}
 	if data14d.Summary != "1.600.000 đ" {
 		t.Fatalf("14d summary = %q, want 1.600.000 đ", data14d.Summary)
 	}
 
-	// 30d returns 30 daily labels.
-	data30d, err := chart.Data(ctx, "30d")
-	if err != nil {
-		t.Fatalf("Data 30d: %v", err)
-	}
-	if len(data30d.Labels) != 30 {
-		t.Fatalf("30d labels len = %d, want 30", len(data30d.Labels))
-	}
-
-	// Dashboard schema layout: stats, revenue-chart, don-moi, don-cho-xac-nhan (all full).
+	// Dashboard schema layout: stats, revenue-chart (without duplicate ranges), don-moi, don-cho-xac-nhan.
 	res := c.ActingAs(&boss).GetJSON("/admin/_schema?page=").AssertOK()
 	assertSchema(t, "Page", res)
 	var page struct {
 		Widgets []struct {
-			Type string `json:"type"`
-			ID   string `json:"id"`
-			Span string `json:"span"`
+			Type         string `json:"type"`
+			ID           string `json:"id"`
+			Span         string `json:"span"`
+			Ranges       []any  `json:"ranges"`
+			DefaultRange string `json:"default_range"`
 		} `json:"widgets"`
 	}
 	if err := json.Unmarshal([]byte(res.Body), &page, json.RejectUnknownMembers(false)); err != nil {
@@ -261,6 +292,7 @@ func TestTheRevenueChartBucketsPaidOrdersInVietnamTimezone(t *testing.T) {
 	if len(page.Widgets) != 4 ||
 		page.Widgets[0].ID != "so-lieu" || page.Widgets[0].Span != "full" ||
 		page.Widgets[1].ID != "revenue-chart" || page.Widgets[1].Type != "chart" || page.Widgets[1].Span != "full" ||
+		len(page.Widgets[1].Ranges) != 0 || page.Widgets[1].DefaultRange != "" ||
 		page.Widgets[2].ID != "don-moi" || page.Widgets[2].Span != "full" ||
 		page.Widgets[3].ID != "don-cho-xac-nhan" || page.Widgets[3].Span != "full" {
 		t.Fatalf("dashboard widgets = %+v", page.Widgets)

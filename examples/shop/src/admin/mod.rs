@@ -41,6 +41,16 @@ pub fn panel() -> Panel<User> {
         .cluster_section("Cửa hàng")
         .resource::<resources::StaffResource>()
         // docs:end
+        // docs:start dashboard-period
+        .dashboard_period(
+            DashboardPeriod::standard()
+                .default_period(PeriodKind::Days30)
+                .allow_custom()
+                .allow_compare()
+                .default_compare()
+                .max_days(366),
+        )
+        // docs:end
         .widget(dashboard::numbers())
         .widget(dashboard::revenue_chart())
         .widget(dashboard::latest_orders())

@@ -96,6 +96,7 @@ app.get("/admin/_widgets/tong-quan").acting_as(&viewer).await.assert_status(403)
 ```
 
 :::cards
+- widgets/dashboard-period | Bộ chọn kỳ tổng quan | Đọc `ctx.period()` và dùng `StatValue::compare_previous(..)` để hiển thị dòng Kỳ trước.
 - widgets/table-widget | TableWidget | Kết hợp hàng thẻ số liệu với bảng bản ghi mới nhất `TableWidget`.
 - resources/scoping | Giới hạn phạm vi dòng | Quy tắc đếm dữ liệu qua `R::query(&ctx.user)`.
 :::
