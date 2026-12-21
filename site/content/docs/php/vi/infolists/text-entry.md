@@ -83,13 +83,7 @@ TextEntry::make('customer_id')->relationship(Customer::class, 'name');
 
 Gắn liên kết cho mục xem bằng `->url(fn (Model $record): ?string)` (trả `''` hoặc `null` khi bản ghi không có liên kết); thêm `->download()` để đánh dấu `link: "download"` (bộ hiển thị vẽ `<a href download>` đi thẳng không qua router SPA, phù hợp để trỏ thẳng tới route `_files` sẵn có của panel). Máy chủ gửi URL trong `InfolistRecord._urls`.
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="TextEntry,label,placeholder,url,download"
-TextEntry::make('image_path')
-    ->label('Tải ảnh gốc')
-    ->placeholder('Chưa có ảnh')
-    ->url(static fn (Product $product): string => $product->image_path ? "/admin/_files/products/{$product->id}/image_path" : '')
-    ->download();
-```
+{{php-snippet:product-download-entry}}
 
 - **Luật URL:** bắt đầu bằng `/`, ký tự thứ hai không phải `/`, không chứa `\`, không chứa khoảng trắng hay ký tự điều khiển, dài tối đa `2048` ký tự. URL sai luật bị máy chủ bỏ khỏi `_urls` kèm một dòng `warn` và bộ hiển thị kiểm lại trước khi vẽ.
 - **Kiểm lúc khởi động:** gọi `->download()` khi chưa đặt `->url(..)` sẽ dừng khởi động tại `Panel::check()`.

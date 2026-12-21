@@ -39,31 +39,7 @@ Form::make()
 
 For rich resources such as `ProductResource` in the Shop sample application, splitting the form into two tabs keeps each view focused while preserving unsaved input across tab switches. When validation fails on a hidden tab, the renderer switches back to the first tab with errors and shows a red error count pill:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="Form,Tab,Section,Fieldset,TextInput,MoneyInput,Toggle,Icon"
-Form::make()->tabs(
-    Tab::make('details', 'Details & pricing')
-        ->icon(Icon::Cube)
-        ->section(
-            Section::make('Product details')
-                ->columns(3)
-                ->field(TextInput::make('name')->label('Name')->columnSpan(2)->required())
-                ->field(TextInput::make('sku')->label('SKU')->mono()->required())
-                ->fieldset(
-                    Fieldset::make('Pricing')
-                        ->columns(2)
-                        ->field(MoneyInput::make('price')->label('Price')->required())
-                        ->field(MoneyInput::make('compare_price')->label('Compare-at price')),
-                ),
-        ),
-    Tab::make('visibility', 'Visibility')
-        ->icon(Icon::Sliders)
-        ->section(
-            Section::make('Storefront')
-                ->aside()
-                ->field(Toggle::make('is_visible')->label('Visible in the shop')->default(true)),
-        ),
-);
-```
+{{php-snippet:product-form}}
 
 - **Do not mix root sections with tabs:** boot checks reject forms that call both top-level `->section(..)` / `->field(..)` and `->tabs(..)` / `->tab(..)`, as well as empty tabs, empty fieldsets, or duplicate field names across tabs.
 - **Untitled sections:** calling `Form::field(..)` or `Tab::field(..)` directly groups fields into an untitled section without a card heading (equivalent to `Section::make('')`).

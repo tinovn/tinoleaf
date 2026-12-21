@@ -22,14 +22,7 @@ Mỗi lớp con `Tinoleaf\Resource` định nghĩa đoạn URL, vị trí trong 
 
 Ghi đè `navigationBadge(Authenticatable $user): ?int` trên `Resource` để hiện số đếm trực tiếp cạnh mục menu (ví dụ đếm đơn chờ xử lý trong `OrderResource`):
 
-```php file="app/Tinoleaf/Admin/Resources/OrderResource.php" check="Resource,Authenticatable"
-public static function navigationBadge(Authenticatable $user): ?int
-{
-    $pending = self::query($user)->where('status', 'new')->count();
-
-    return $pending > 0 ? $pending : null;
-}
-```
+{{php-snippet:order-navigation-badge}}
 
 - `navigationBadge()` chỉ chạy cho các resource người dùng vượt qua `Policy::viewAny($user)`.
 - Trả về `null` sẽ ẩn viên số; trả về số nguyên hiển thị viên số đếm (`tabular-nums`).
@@ -39,17 +32,7 @@ public static function navigationBadge(Authenticatable $user): ?int
 
 Đặt `protected static bool $hiddenInNavigation = true;` cho các resource phụ (ví dụ nhãn, danh mục tra cứu) vẫn cần URL trực tiếp, tìm kiếm toàn panel hoặc làm đích cho quan hệ mà không làm chật thanh bên:
 
-```php file="app/Tinoleaf/Admin/Resources/TagResource.php" check="Resource,Icon"
-final class TagResource extends Resource
-{
-    protected static string $model = Tag::class;
-    protected static ?string $slug = 'tags';
-    protected static Icon $icon = Icon::Tag;
-    protected static string $label = 'nhãn';
-    protected static string $pluralLabel = 'Nhãn';
-    protected static bool $hiddenInNavigation = true;
-}
-```
+{{php-snippet:tag-hidden-in-navigation}}
 
 - Resource ẩn không xuất hiện trong `navigation` hay danh sách mục con của `Page.cluster` và không gọi `navigationBadge()`.
 - Mọi đường dẫn (`{path}/{slug}`, `_schema`, `_rows`, `_records`), kiểm quyền, tìm toàn panel và tra cứu quan hệ (`Select`, `MultiSelect`, `BelongsToManyRelation`) vẫn hoạt động bình thường.

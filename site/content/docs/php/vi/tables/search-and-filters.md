@@ -22,23 +22,7 @@ Gắn `->searchable()` lên các `TextColumn` trực tiếp của model để m�
 
 - **Lựa chọn cố định dạng chip:** `->option('vip', 'Thân thiết')...->chips()` hiển thị dải chip bấm chọn nhanh trên đầu bảng:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/CustomerResource.php" check="Table,TextColumn,BadgeColumn,SelectFilter,Color"
-Table::make()
-    ->column(TextColumn::make('name')->label('Khách')->description('email')->searchable()->sortable())
-    ->column(
-        BadgeColumn::make('tier')
-            ->label('Hạng')
-            ->option('vip', 'Thân thiết', Color::Success)
-            ->option('regular', 'Thường', Color::Neutral)
-    )
-    ->filter(
-        SelectFilter::make('tier')
-            ->label('Hạng')
-            ->option('vip', 'Thân thiết')
-            ->option('regular', 'Thường')
-            ->chips()
-    );
-```
+{{php-snippet:customer-table}}
 
 - **Lọc theo quan hệ:** `SelectFilter::make('category_id')->label('Danh mục')->relationship(Category::class, 'name')` tải tối đa 50 lựa chọn qua `_options/{resource}/{field}`, tuân thủ `CategoryResource::query($user)` và `Policy::viewAny`. Gọi thêm `->searchable()` để mở ô tìm trong danh sách thả xuống.
 

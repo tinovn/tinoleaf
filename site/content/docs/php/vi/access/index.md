@@ -10,28 +10,7 @@ Tinoleaf bản PHP bảo vệ khu quản trị qua ba lớp kế tiếp nhau: c�
 
 ## Cổng vào panel (`access` và `loginGuard`) {#cong-vao-panel}
 
-```php file="app/Policies/AdminPanelPolicy.php" check="Authenticatable"
-<?php
-
-declare(strict_types=1);
-
-namespace App\Policies;
-
-use App\Models\User;
-
-final class AdminPanelPolicy
-{
-    public function viewPanel(User $user): bool
-    {
-        return (bool) $user->is_admin;
-    }
-
-    public function loginGuard(User $user): bool
-    {
-        return $user->email_verified_at !== null && ! $user->is_locked;
-    }
-}
-```
+{{php-snippet:admin-policy}}
 
 - **`->access(Closure|array $callback)`:** bắt buộc trên mọi `Panel` (thiếu → dừng `boot()`); quyết định ai được phép vào khu quản trị.
 - **`->loginGuard(Closure|array $callback)`:** tuỳ chọn; kiểm tra trạng thái an toàn tài khoản (đã xác minh email, không bị khoá, cấm hoặc tạm ngưng).
@@ -41,16 +20,7 @@ final class AdminPanelPolicy
 
 Sau khi qua cổng panel, mọi thao tác đọc và ghi trên từng resource đi qua 5 phương thức Laravel Policy bắt buộc (`viewAny`, `view`, `create`, `update`, `delete`) cùng phạm vi dòng `Resource::query($user)`:
 
-```php file="app/Policies/ProductPolicy.php" check="Authenticatable"
-final class ProductPolicy
-{
-    public function viewAny(User $user): bool { return (bool) $user->is_admin; }
-    public function view(User $user, Product $product): bool { return (bool) $user->is_admin; }
-    public function create(User $user): bool { return (bool) $user->is_admin; }
-    public function update(User $user, Product $product): bool { return (bool) $user->is_admin; }
-    public function delete(User $user, Product $product): bool { return (bool) $user->is_admin; }
-}
-```
+{{php-snippet:product-policy}}
 
 :::cards
 - access/sign-in-and-sessions | Đăng nhập và giới hạn thử | Luồng `_login` dựng sẵn, ba tầng `RateLimiter` nguyên tử, lỗi `422` đồng nhất và lệnh `make:tinoleaf-user`.

@@ -83,13 +83,7 @@ TextEntry::make('customer_id')->relationship(Customer::class, 'name');
 
 Links the entry to a safe relative URL via `->url(fn (Model $record): ?string)` (return `''` or `null` when the record has no link); chain `->download()` to emit `link: "download"` (rendered as a plain `<a href download>` bypassing the SPA router, ideal for the panel's existing `_files` endpoint). The server emits resolved URLs in `InfolistRecord._urls`.
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="TextEntry,label,placeholder,url,download"
-TextEntry::make('image_path')
-    ->label('Download original image')
-    ->placeholder('No image')
-    ->url(static fn (Product $product): string => $product->image_path ? "/admin/_files/products/{$product->id}/image_path" : '')
-    ->download();
-```
+{{php-snippet:product-download-entry}}
 
 - **URL rule:** starts with `/`, second character not `/`, no `\`, no whitespace or control characters, at most `2048` characters. Unsafe URLs are dropped from `_urls` with a single `warn` log and re-checked by the renderer.
 - **Boot checks:** calling `->download()` without `->url(..)` stops startup in `Panel::check()`.

@@ -9,25 +9,7 @@ Tinoleaf bản PHP dùng trực tiếp lớp **Laravel Policy** theo nguyên t�
 
 ## Năm quyền bắt buộc của một resource {#nam-quyen}
 
-```php file="app/Policies/ProductPolicy.php" check="Authenticatable"
-<?php
-
-declare(strict_types=1);
-
-namespace App\Policies;
-
-use App\Models\Product;
-use App\Models\User;
-
-final class ProductPolicy
-{
-    public function viewAny(User $user): bool { return (bool) $user->is_admin; }
-    public function view(User $user, Product $product): bool { return (bool) $user->is_admin; }
-    public function create(User $user): bool { return (bool) $user->is_admin; }
-    public function update(User $user, Product $product): bool { return (bool) $user->is_admin; }
-    public function delete(User $user, Product $product): bool { return (bool) $user->is_admin; }
-}
-```
+{{php-snippet:product-policy}}
 
 | Phương thức Policy | Chữ ký | Phạm vi bảo vệ |
 | --- | --- | --- |

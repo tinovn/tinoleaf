@@ -39,31 +39,7 @@ Form::make()
 
 Với tài nguyên nhiều trường như `ProductResource` trong ứng dụng mẫu Shop, chia thành 2 tab giúp người dùng thao tác gọn gàng mà không mất dữ liệu khi chuyển tab; khi có lỗi kiểm tra ở tab đang ẩn, bộ hiển thị tự nhảy về tab có lỗi đầu tiên và hiện viên đếm lỗi màu đỏ:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="Form,Tab,Section,Fieldset,TextInput,MoneyInput,Toggle,Icon"
-Form::make()->tabs(
-    Tab::make('thong-tin', 'Thông tin & Giá')
-        ->icon(Icon::Cube)
-        ->section(
-            Section::make('Thông tin sản phẩm')
-                ->columns(3)
-                ->field(TextInput::make('name')->label('Tên')->columnSpan(2)->required())
-                ->field(TextInput::make('sku')->label('SKU')->mono()->required())
-                ->fieldset(
-                    Fieldset::make('Giá bán')
-                        ->columns(2)
-                        ->field(MoneyInput::make('price')->label('Giá bán')->required())
-                        ->field(MoneyInput::make('compare_price')->label('Giá so sánh')),
-                ),
-        ),
-    Tab::make('hien-thi', 'Hiển thị')
-        ->icon(Icon::Sliders)
-        ->section(
-            Section::make('Cửa hàng')
-                ->aside()
-                ->field(Toggle::make('is_visible')->label('Hiện trên cửa hàng')->default(true)),
-        ),
-);
-```
+{{php-snippet:product-form}}
 
 - **Không trộn cấp gốc với tab:** bước kiểm lúc khởi động từ chối biểu mẫu vừa gọi `->section(..)` / `->field(..)` ở cấp gốc vừa gọi `->tabs(..)` / `->tab(..)`, đồng thời từ chối tab rỗng, `Fieldset` rỗng hoặc trùng tên trường giữa các tab.
 - **Khối không tiêu đề:** gọi thẳng `Form::field(..)` hoặc `Tab::field(..)` tự gom các trường vào một khối không tiêu đề (tương đương `Section::make('')`).

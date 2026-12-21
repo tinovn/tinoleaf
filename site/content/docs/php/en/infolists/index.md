@@ -8,55 +8,7 @@ order: 55
 
 `Resource::infolist(Infolist $infolist)` returns an `Infolist` describing the cards and read-only entries drawn on the record view page `{path}/{slug}/{key}`. Just like `Table` and `Form`, every entry takes a column name string (`TextEntry::make('code')`, `MoneyEntry::make('total')`), validated structurally at boot by `Panel::check()` and checked against live database tables by `php artisan tinoleaf:check`.
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/OrderResource.php" check="Infolist,InfolistSection,TextEntry,BadgeEntry,DateEntry,NumberEntry,MoneyEntry,Color"
-use App\Models\Customer;
-use Tinoleaf\Infolists\Entries\BadgeEntry;
-use Tinoleaf\Infolists\Entries\DateEntry;
-use Tinoleaf\Infolists\Entries\MoneyEntry;
-use Tinoleaf\Infolists\Entries\NumberEntry;
-use Tinoleaf\Infolists\Entries\TextEntry;
-use Tinoleaf\Infolists\Infolist;
-use Tinoleaf\Infolists\InfolistSection;
-use Tinoleaf\Schema\Color;
-
-public static function infolist(Infolist $infolist): Infolist
-{
-    return $infolist
-        ->columns(2)
-        ->section(
-            InfolistSection::make('Order details')
-                ->columns(2)
-                ->entry(TextEntry::make('code')->label('Order code')->mono()->copyable())
-                ->entry(
-                    TextEntry::make('customer_id')
-                        ->label('Customer')
-                        ->relationship(Customer::class, 'name')
-                        ->placeholder('Walk-in customer')
-                )
-                ->entry(
-                    BadgeEntry::make('status')
-                        ->label('Status')
-                        ->option('new', 'Pending', Color::Warning)
-                        ->option('ship', 'Shipping', Color::Info)
-                        ->option('paid', 'Completed', Color::Success)
-                        ->option('cancel', 'Cancelled', Color::Danger)
-                )
-                ->entry(DateEntry::make('placed_at')->label('Placed at'))
-                ->entry(
-                    TextEntry::make('note')
-                        ->label('Note')
-                        ->placeholder('None')
-                        ->columnSpanFull()
-                )
-        )
-        ->section(
-            InfolistSection::make('Order value')
-                ->aside()
-                ->entry(NumberEntry::make('items_count')->label('Items')->suffix('items'))
-                ->entry(MoneyEntry::make('total')->label('Total'))
-        );
-}
-```
+{{php-snippet:order-infolist}}
 
 ## Infolist component library {#component-library}
 

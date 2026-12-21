@@ -46,23 +46,11 @@ Mọi lớp trường đều kế thừa từ `Tinoleaf\Forms\Components\Field` 
 
 Gắn `->visibleWhen(Condition::...)` để ẩn hoàn toàn trường khi điều kiện sai (bộ hiển thị không vẽ, không kiểm `required`, và máy chủ bỏ qua giá trị gửi lên giống trường bị khoá):
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="Textarea,label,hint,rows,maxLength,visibleWhen,Condition"
-Textarea::make('hidden_reason')
-    ->label('Lý do tạm ẩn')
-    ->hint('Chỉ hiện khi tắt Hiện trên cửa hàng.')
-    ->rows(3)
-    ->maxLength(500)
-    ->visibleWhen(Condition::eq('is_visible', false));
-```
+{{php-snippet:product-hidden-reason}}
 
 Gắn `->disabledWhen(Condition::...)` để giữ trường hiển thị ở trạng thái khoá trên trình duyệt và **bỏ qua giá trị gửi lên trên máy chủ** khi điều kiện đúng:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="MoneyInput,label,hint,disabledWhen,Condition"
-MoneyInput::make('sale_price')
-    ->label('Giá khuyến mãi')
-    ->hint('Chỉ nhập khi bật Đang khuyến mãi.')
-    ->disabledWhen(Condition::eq('on_sale', false));
-```
+{{php-snippet:product-disabled-when}}
 
 ### Bảng toán tử điều kiện `Tinoleaf\Forms\Condition` {#bang-toan-tu-when}
 
@@ -89,17 +77,7 @@ Vì PHP nhận tên trường dạng chuỗi, cùng một lớp `Condition` dùn
 
 Khi lưu (`POST`, `PATCH` trên form chính, form relation manager và hộp thoại action), máy chủ đánh giá theo thứ tự cố định: (1) gộp giá trị đang lưu (khi sửa) hoặc `->default(..)`/trống (khi tạo và hộp thoại action), đè bằng giá trị gửi lên của các trường không bị khoá tĩnh; (2) tính `visibleWhen` theo thứ tự phụ thuộc, trường đang ẩn đổi thành `null`; (3) tính `disabledWhen` trên trạng thái đó. Mọi trường đang ẩn hoặc bị khoá đều bị **loại khỏi dữ liệu gửi lên** trước khi chạy `Validator`: khi sửa giữ nguyên giá trị đang lưu; khi tạo (và hộp thoại action) dùng `->default(..)` hoặc bỏ trống. Do đó, hãy khai báo `'nullable'` hoặc `'sometimes'` trong `rules()` cho các trường có `visibleWhen` hoặc `disabledWhen`:
 
-```php check="Condition,MoneyInput,Textarea"
-public static function rules(?Model $record = null): array
-{
-    return [
-        'on_sale' => ['sometimes', 'boolean'],
-        'sale_price' => ['nullable', 'integer', 'min:0'],
-        'is_visible' => ['sometimes', 'boolean'],
-        'hidden_reason' => ['nullable', 'string', 'max:500'],
-    ];
-}
-```
+{{php-snippet:product-update-input}}
 
 ## Ô chọn `Select` tĩnh và theo quan hệ {#select-quan-he}
 

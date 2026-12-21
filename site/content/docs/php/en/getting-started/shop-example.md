@@ -23,7 +23,7 @@ order: 13
 | Cluster `Cài đặt` → `Hàng hoá` | `CategoryResource` | `categories` | Drag-and-drop `reorderable('sort_order')`, ASCII lowercase slug rule, and `409` delete guard while products exist |
 | Cluster `Cài đặt` → `Cửa hàng` | `StaffResource` | `staff` | Staff accounts, roles, and instant session lock via `loginGuard` |
 
-A second panel, `WarehousePanelProvider`, mounts at `/warehouse` with its own brand/chrome colors and hosts `StockResource` and `OrderQueueResource`.
+A second panel, `WarehousePanelProvider`, mounts at `/warehouse` with its own brand/chrome colors and hosts `StockResource` and `PreparingOrderResource`.
 
 ## Deterministic seed data and local run {#seed-data}
 

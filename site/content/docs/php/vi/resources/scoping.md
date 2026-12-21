@@ -9,7 +9,11 @@ order: 35
 
 ## Truy vấn toàn bảng hoặc lọc theo người dùng {#khai-bao-query}
 
-Khi mọi người dùng vượt qua Policy đều được thao tác trên toàn bộ bản ghi, trả về `Product::query()`. Khi mỗi nhân viên hoặc chi nhánh chỉ được thấy dữ liệu thuộc phạm vi của mình, nối điều kiện `where(...)` theo `$user`:
+Khi mọi người dùng vượt qua Policy đều được thao tác trên toàn bộ bản ghi, trả về `Product::query()` như trong `php/examples/shop`:
+
+{{php-snippet:product-access}}
+
+Khi mỗi nhân viên hoặc chi nhánh chỉ được thấy dữ liệu thuộc phạm vi của mình, nối điều kiện `where(...)` theo `$user`:
 
 ```php file="app/Tinoleaf/Admin/Resources/OrderResource.php" check="Resource,Authenticatable,Builder"
 public static function query(Authenticatable $user): Builder

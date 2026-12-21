@@ -37,32 +37,7 @@ Mỗi dòng trả về từ `GET {path}/_rows/{resource}` đều kèm `_can: { v
 2. **Kiểm `Policy::delete` từng bản ghi:** bản ghi không có quyền xoá sẽ bị bỏ qua; `ActionResult.notification` báo rõ số lượng đã xoá và số lượng bị bỏ qua (`warning` khi có bản ghi bị bỏ qua, `success` khi xoá hết).
 3. **Transaction toàn lô:** mọi lệnh xoá (`Resource::deleteRecord`) chạy trong một giao dịch `DB::transaction` duy nhất. Nếu lỗi giữa chừng (như `409` hoặc khoá ngoại), toàn bộ lô tự quay lui an toàn:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/CategoryResource.php" check="Table,deleteAction,bulkDeleteAction"
-use App\Models\Category;
-use App\Models\Product;
-use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Database\Eloquent\Model;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
-use Tinoleaf\Tables\Table;
-
-public static function table(Table $table): Table
-{
-    return $table->deleteAction()->bulkDeleteAction();
-}
-
-public static function deleteRecord(Model $record, Authenticatable $user): void
-{
-    /** @var Category $record */
-    $products = Product::query()->where('category_id', $record->id)->count();
-    if ($products > 0) {
-        throw new ConflictHttpException(
-            "Danh mục {$record->name} còn {$products} sản phẩm: chuyển sản phẩm sang danh mục khác trước khi xoá."
-        );
-    }
-
-    $record->delete();
-}
-```
+{{php-snippet:category-delete}}
 
 :::preview toast
 

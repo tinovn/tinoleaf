@@ -9,25 +9,7 @@ Tinoleaf PHP authorizes every resource through standard **Laravel Policies** usi
 
 ## Five required Policy methods {#five-methods}
 
-```php file="app/Policies/ProductPolicy.php" check="Authenticatable"
-<?php
-
-declare(strict_types=1);
-
-namespace App\Policies;
-
-use App\Models\Product;
-use App\Models\User;
-
-final class ProductPolicy
-{
-    public function viewAny(User $user): bool { return (bool) $user->is_admin; }
-    public function view(User $user, Product $product): bool { return (bool) $user->is_admin; }
-    public function create(User $user): bool { return (bool) $user->is_admin; }
-    public function update(User $user, Product $product): bool { return (bool) $user->is_admin; }
-    public function delete(User $user, Product $product): bool { return (bool) $user->is_admin; }
-}
-```
+{{php-snippet:product-policy}}
 
 | Policy method | Signature | Protects |
 | --- | --- | --- |

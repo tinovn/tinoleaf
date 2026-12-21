@@ -12,29 +12,7 @@ order: 40.92
 
 ## Usage {#usage}
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="Form,Tab,Section,TextInput,Textarea,Toggle,Icon"
-Form::make()->tabs(
-    Tab::make('details', 'Details & pricing')
-        ->icon(Icon::Cube)
-        ->section(
-            Section::make('Product details')
-                ->columns(3)
-                ->field(TextInput::make('name')->label('Name')->columnSpan(2)->required())
-                ->field(TextInput::make('sku')->label('SKU')->mono()->required()),
-        ),
-    Tab::make('description', 'Description & options')
-        ->icon(Icon::Sliders)
-        ->section(
-            Section::make('Description')
-                ->field(Textarea::make('description')->label('Description')),
-        )
-        ->section(
-            Section::make('Visibility')
-                ->aside()
-                ->field(Toggle::make('is_visible')->label('Visible in the shop')->default(true)),
-        ),
-);
-```
+{{php-snippet:product-form}}
 
 ## Options {#options}
 

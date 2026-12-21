@@ -12,54 +12,15 @@ Luật kiểm tra dữ liệu đặt trong `Resource::rules(?Model $record = nul
 
 `POST {path}/_records/{resource}` chạy `createRules()` (mặc định gọi `rules(null)`), sau đó gọi `mutateFormDataBeforeCreate($data, $user)` rồi lưu qua `createRecord($data, $user)`:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="Form,TextInput,MoneyInput,NumberInput,Toggle"
-use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Validation\Rule;
-
-public static function rules(?Model $record = null): array
-{
-    return [
-        'category_id' => ['required', 'integer', Rule::exists('categories', 'id')],
-        'name' => ['required', 'string', 'max:255'],
-        'sku' => ['required', 'string', 'max:255', Rule::unique('products', 'sku')->ignore($record)],
-        'price' => ['required', 'integer', 'min:0'],
-        'stock' => ['sometimes', 'integer', 'min:0'],
-        'is_visible' => ['sometimes', 'boolean'],
-    ];
-}
-
-public static function mutateFormDataBeforeCreate(array $data, Authenticatable $user): array
-{
-    return [
-        'is_visible' => true,
-        'stock' => 0,
-        ...$data,
-    ];
-}
-```
+{{php-snippet:product-input}}
 
 Dùng `'sometimes'` cho các trường như `stock` và `is_visible` rồi gộp mảng mặc định trước `...$data` trong `mutateFormDataBeforeCreate` để phân biệt rõ trường không gửi lên với trường người dùng chủ động gửi `false` hoặc `0`.
 
 ## Cập nhật một phần với `updateRules` {#update-input}
 
-Ở lệnh `PATCH {path}/_records/{resource}/{key}`, bộ hiển thị chỉ gửi những trường đã đổi. `Resource::updateRules(Model $record)` mặc định tự chèn `'sometimes'` vào từng trường cấp 1 của `rules($record)`, nhờ đó một phương thức `rules(?Model $record = null)` duy nhất dùng chung được cho cả tạo lẫn sửa, kèm `Rule::unique('products', 'sku')->ignore($record)` để bỏ qua chính bản ghi đang sửa:
+Ở lệnh `PATCH {path}/_records/{resource}/{key}`, bộ hiển thị chỉ gửi những trường đã đổi. `Resource::updateRules(Model $record)` mặc định tự chèn `'sometimes'` vào từng trường cấp 1 của `rules($record)`, nhờ đó một phương thức `rules(?Model $record = null)` duy nhất dùng chung được cho cả tạo lẫn sửa, kèm `Rule::unique('products', 'sku')->ignore($record->getKey())` để bỏ qua chính bản ghi đang sửa:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="Form,Textarea,Condition"
-public static function rules(?Model $record = null): array
-{
-    return [
-        'category_id' => ['required', 'integer', Rule::exists('categories', 'id')],
-        'name' => ['required', 'string', 'max:255'],
-        'sku' => ['required', 'string', 'max:255', Rule::unique('products', 'sku')->ignore($record)],
-        'price' => ['required', 'integer', 'min:0'],
-        'compare_price' => ['nullable', 'integer', 'min:0'],
-        'on_sale' => ['sometimes', 'boolean'],
-        'sale_price' => ['nullable', 'integer', 'min:0'],
-        'hidden_reason' => ['nullable', 'string', 'max:500'],
-    ];
-}
-```
+{{php-snippet:product-update-input}}
 
 ## Kiểm tra phạm vi quan hệ và hiển thị lỗi `422` {#kiem-tra-quan-he}
 

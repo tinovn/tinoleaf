@@ -12,69 +12,7 @@ order: 73
 
 ## Cách dùng {#cach-dung}
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Widgets/DashboardWidgets.php" check="ChartWidget,ChartRange,ChartData,ChartSeries,WidgetContext,WidgetSpan,Color"
-use App\Policies\OrderPolicy;
-use App\Tinoleaf\Admin\Resources\OrderResource;
-use Carbon\CarbonImmutable;
-use Tinoleaf\Schema\Color;
-use Tinoleaf\Schema\WidgetSpan;
-use Tinoleaf\Widgets\ChartData;
-use Tinoleaf\Widgets\ChartRange;
-use Tinoleaf\Widgets\ChartSeries;
-use Tinoleaf\Widgets\ChartWidget;
-use Tinoleaf\Widgets\WidgetContext;
-
-ChartWidget::make('revenue-chart', 'Doanh thu theo ngày')
-    ->subtitle('Đơn đã thanh toán theo múi giờ cửa hàng')
-    ->bar()
-    ->span(WidgetSpan::Full)
-    ->money('VND')
-    ->yAxis(true)
-    ->highlightLast(true)
-    ->every(2)
-    ->ranges(
-        ChartRange::make('7d', '7 ngày'),
-        ChartRange::make('14d', '14 ngày'),
-        ChartRange::make('30d', '30 ngày'),
-    )
-    ->defaultRange('14d')
-    ->canView([OrderPolicy::class, 'viewAny'])
-    ->load(static function (WidgetContext $ctx): ChartData {
-        $days = match ($ctx->range) {
-            '7d' => 7,
-            '30d' => 30,
-            default => 14,
-        };
-
-        $today = CarbonImmutable::now($ctx->timezone)->startOfDay();
-        $start = $today->subDays($days - 1);
-        $labels = [];
-        $totals = array_fill(0, $days, 0.0);
-
-        for ($i = 0; $i < $days; $i++) {
-            $labels[] = $start->addDays($i)->format('d/m');
-        }
-
-        $orders = OrderResource::query($ctx->user)
-            ->where('status', 'paid')
-            ->where('placed_at', '>=', $start)
-            ->where('placed_at', '<', $today->addDay())
-            ->get();
-
-        $total = 0;
-        foreach ($orders as $order) {
-            $idx = (int) $start->diffInDays($order->placed_at->timezone($ctx->timezone)->startOfDay());
-            if (isset($totals[$idx])) {
-                $totals[$idx] += (float) $order->total;
-                $total += (int) $order->total;
-            }
-        }
-
-        return ChartData::make($labels)
-            ->summary(number_format($total, 0, ',', '.') . ' đ')
-            ->series(ChartSeries::make('Doanh thu', $totals)->color(Color::Success));
-    });
-```
+{{php-snippet:chart-widget}}
 
 ## Các tuỳ chọn {#tuy-chon}
 

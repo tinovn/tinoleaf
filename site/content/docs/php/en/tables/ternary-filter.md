@@ -51,13 +51,7 @@ TernaryFilter::make('is_visible')
 
 Sets the initial boolean filter (`true` or `false`) applied by the renderer via URL when `filter[<name>]` is absent. The server **never** auto-applies defaults; an empty `?filter[<name>]=` parameter is ignored as unfiltered (`200` on both `_rows` and `_export`).
 
-```php file="php/examples/shop/app/Tinoleaf/Warehouse/Resources/StockResource.php" check="TernaryFilter,label,trueLabel,falseLabel,default"
-TernaryFilter::make('is_visible')
-    ->label('Active')
-    ->trueLabel('Active')
-    ->falseLabel('Hidden')
-    ->default(true);
-```
+{{php-snippet:stock-filter-default}}
 
 ## Testing {#testing}
 

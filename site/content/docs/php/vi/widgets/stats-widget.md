@@ -12,41 +12,7 @@ order: 71
 
 ## Cách dùng {#cach-dung}
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Widgets/DashboardWidgets.php" check="StatsWidget,Stat,StatValue,WidgetContext,WidgetSpan,Icon,Color"
-use App\Policies\OrderPolicy;
-use App\Tinoleaf\Admin\Resources\OrderResource;
-use App\Tinoleaf\Admin\Resources\ProductResource;
-use Tinoleaf\Schema\Color;
-use Tinoleaf\Schema\Icon;
-use Tinoleaf\Schema\WidgetSpan;
-use Tinoleaf\Widgets\Stat;
-use Tinoleaf\Widgets\StatsWidget;
-use Tinoleaf\Widgets\StatValue;
-use Tinoleaf\Widgets\WidgetContext;
-
-StatsWidget::make('so-lieu')
-    ->span(WidgetSpan::Full)
-    ->canView([OrderPolicy::class, 'viewAny'])
-    ->stat(
-        Stat::money('Doanh thu tháng', static fn (WidgetContext $ctx): StatValue =>
-            StatValue::of((int) OrderResource::query($ctx->user)->sum('total'))
-                ->trend(12.1)
-                ->description('so với cùng kỳ tháng trước')
-        )->icon(Icon::Coins)->color(Color::Success)
-    )
-    ->stat(
-        Stat::number('Đơn hàng', static fn (WidgetContext $ctx): StatValue =>
-            StatValue::of(OrderResource::query($ctx->user)->count())
-        )->icon(Icon::Clipboard)->color(Color::Info)
-    )
-    ->stat(
-        Stat::number('Sắp hết hàng', static function (WidgetContext $ctx): StatValue {
-            $low = ProductResource::query($ctx->user)->where('stock', '<', 10)->count();
-
-            return StatValue::of($low)->badge('Cần nhập', Color::Warning);
-        })->icon(Icon::Cube)->color(Color::Warning)
-    );
-```
+{{php-snippet:dashboard-widgets}}
 
 ## Các tuỳ chọn {#tuy-chon}
 

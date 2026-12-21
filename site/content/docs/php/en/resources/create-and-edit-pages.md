@@ -9,23 +9,9 @@ Create (`{path}/{slug}/create`) and edit (`{path}/{slug}/{key}/edit`) pages rend
 
 ## Shared `rules()` for create and partial `PATCH` {#validation-rules}
 
-Declare Laravel `Validator` rules in `Resource::rules(?Model $record = null)`. `$record` is `null` on `POST` and holds the loaded model on `PATCH`, letting `Rule::unique(...)->ignore($record)` work in one method:
+Declare Laravel `Validator` rules in `Resource::rules(?Model $record = null)`. `$record` is `null` on `POST` and holds the loaded model on `PATCH`, letting `Rule::unique(...)->ignore($record->getKey())` work in one method:
 
-```php file="app/Tinoleaf/Admin/Resources/ProductResource.php" check="Resource,Rule,Model"
-public static function rules(?Model $record = null): array
-{
-    return [
-        'category_id' => ['required', 'integer', Rule::exists('categories', 'id')],
-        'name' => ['required', 'string', 'max:255'],
-        'sku' => ['required', 'string', 'max:255', Rule::unique('products', 'sku')->ignore($record)],
-        'price' => ['required', 'integer', 'min:0'],
-        'compare_price' => ['nullable', 'integer', 'min:0'],
-        'stock' => ['sometimes', 'integer', 'min:0'],
-        'is_visible' => ['sometimes', 'boolean'],
-        'description' => ['nullable', 'string', 'max:10000'],
-    ];
-}
-```
+{{php-snippet:product-input}}
 
 - On `PATCH {path}/_records/{slug}/{key}`, the renderer **sends only modified fields**. `Resource::updateRules(Model $record)` automatically prepends `'sometimes'` to each top-level key from `rules($record)` so omitted columns stay untouched.
 - Override `createRules()` or `updateRules(Model $record)` directly if create and edit require distinct rule sets.
@@ -59,20 +45,7 @@ public static function mutateFormDataBeforeSave(Model $record, array $data, Auth
 - **Eloquent instance saves:** `createRecord()` and `updateRecord()` assign declared fields on the model and call `$record->save()` inside the transaction, preserving observers, events, casts, and timestamps.
 - **Business delete guards:** override `deleteRecord(Model $record, Authenticatable $user)` to reject deletes with `409 Conflict` when dependent records exist:
 
-```php file="app/Tinoleaf/Admin/Resources/CategoryResource.php" check="Resource,Model,Authenticatable"
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
-
-public static function deleteRecord(Model $record, Authenticatable $user): void
-{
-    /** @var \App\Models\Category $record */
-    $count = $record->products()->count();
-    if ($count > 0) {
-        throw new ConflictHttpException("Cannot delete a category with {$count} products.");
-    }
-
-    $record->delete();
-}
-```
+{{php-snippet:category-delete}}
 
 ## Edit permissions and browser session safety {#session-safety}
 

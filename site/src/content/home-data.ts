@@ -1,5 +1,5 @@
 // Bilingual Home page copy and pre-highlighted Rust/Go/PHP snippets.
-// Rust and Go samples come from examples/shop and go/examples/shop; PHP samples follow reports/api-php.md.
+// Rust, Go, and PHP samples come from examples/shop, go/examples/shop, and php/examples/shop.
 // Vietnamese strings match the approved site v2 design; English mirrors Tinoleaf's concise technical tone.
 import type { Lang } from "../i18n";
 import { highlightLines, shortSnippetFile, type HighlightedLine } from "../lib/code-highlight";
@@ -73,6 +73,12 @@ function goSnippet(id: string): { file: string; code: string } {
   return { file: `go/examples/shop/${found.file}`, code: found.code };
 }
 
+function phpSnippet(id: string): { file: string; code: string } {
+  const found = SNIPPETS[`php:${id}`];
+  if (!found) throw new Error(`no docs:start ${id} in php/examples/shop`);
+  return { file: `php/examples/shop/${found.file}`, code: found.code };
+}
+
 function buildSample(
   raw: { file: string; code: string },
   maxLines: number,
@@ -84,183 +90,63 @@ function buildSample(
   };
 }
 
-const PHP_HOME_SAMPLES = {
-  panel: {
-    file: "php/examples/shop/app/Providers/AdminPanelProvider.php",
-    code: [
-      "final class AdminPanelProvider extends PanelProvider",
-      "{",
-      "    public function panel(Panel $panel): Panel",
-      "    {",
-      "        return $panel",
-      "            ->id('admin')",
-      "            ->path('/admin')",
-      "            ->brand('Shop')",
-      "            ->locale(Locale::Vi)",
-      "            ->access([AdminPanelPolicy::class, 'viewPanel'])",
-      "            ->loginGuard([AdminPanelPolicy::class, 'loginGuard'])",
-      "            ->navigationGroup('Bán hàng')",
-      "            ->resource(OrderResource::class)",
-      "            ->resource(CustomerResource::class)",
-      "            ->navigationGroup('Hàng hoá')",
-      "            ->resource(ProductResource::class)",
-      "            ->resource(CategoryResource::class)",
-      "            ->widgets([DashboardWidgets::numbers(), DashboardWidgets::latestOrders()]);",
-      "    }",
-      "}",
-    ].join("\n"),
-  },
-  table: {
-    file: "php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php",
-    code: [
-      "public static function table(Table $table): Table",
-      "{",
-      "    return $table",
-      "        ->column(TextColumn::make('name')->label('Sản phẩm')->searchable()->sortable())",
-      "        ->column(",
-      "            TextColumn::make('sku')",
-      "                ->label('SKU')",
-      "                ->mono()",
-      "                ->searchable()",
-      "                ->sortable()",
-      "                ->hideBelow(Breakpoint::Md),",
-      "        )",
-      "        ->column(",
-      "            TextColumn::make('category_id')",
-      "                ->label('Danh mục')",
-      "                ->relationship(Category::class, 'name')",
-      "                ->hideBelow(Breakpoint::Md),",
-      "        )",
-      "        ->column(MoneyColumn::make('price')->label('Giá')->sortable())",
-      "        ->column(NumberColumn::make('stock')->label('Tồn kho')->suffix('cái')->sortable())",
-      "        ->column(ToggleColumn::make('is_visible')->label('Hiện'))",
-      "        ->filter(SelectFilter::make('category_id')->label('Danh mục')->relationship(Category::class, 'name'))",
-      "        ->filter(TernaryFilter::make('is_visible')->label('Trên cửa hàng')->trueLabel('Đang hiện')->falseLabel('Đang ẩn'))",
-      "        ->defaultSort('name', SortDirection::Asc)",
-      "        ->editAction()",
-      "        ->deleteAction();",
-      "}",
-    ].join("\n"),
-  },
-  form: {
-    file: "php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php",
-    code: [
-      "public static function form(Form $form): Form",
-      "{",
-      "    return $form",
-      "        ->columns(3)",
-      "        ->section(",
-      "            Section::make('Thông tin sản phẩm')",
-      "                ->columns(2)",
-      "                ->field(TextInput::make('name')->label('Tên')->required())",
-      "                ->field(TextInput::make('sku')->label('SKU')->mono()->required())",
-      "                ->field(Select::make('category_id')->label('Danh mục')->relationship(Category::class, 'name')->required())",
-      "                ->field(Textarea::make('description')->label('Mô tả')->columnSpanFull()),",
-      "        )",
-      "        ->section(",
-      "            Section::make('Giá & hiển thị')",
-      "                ->aside()",
-      "                ->field(MoneyInput::make('price')->label('Giá bán')->required())",
-      "                ->field(NumberInput::make('stock')->label('Tồn kho')->min(0)->suffix('cái'))",
-      "                ->field(Toggle::make('is_visible')->label('Hiện trên cửa hàng')->default(true)),",
-      "        );",
-      "}",
-    ].join("\n"),
-  },
-  policy: {
-    file: "php/examples/shop/app/Policies/ProductPolicy.php",
-    code: [
-      "final class ProductPolicy",
-      "{",
-      "    public function viewAny(User $user): bool { return $user->isAdmin(); }",
-      "    public function view(User $user, Product $product): bool { return $user->isAdmin(); }",
-      "    public function create(User $user): bool { return $user->isAdmin(); }",
-      "    public function update(User $user, Product $product): bool { return $user->isAdmin(); }",
-      "    public function delete(User $user, Product $product): bool { return $user->isAdmin(); }",
-      "    public function restore(User $user, Product $product): bool { return $user->isAdmin(); }",
-      "    public function forceDelete(User $user, Product $product): bool { return $user->isAdmin(); }",
-      "}",
-    ].join("\n"),
-  },
-  dash: {
-    file: "php/examples/shop/app/Tinoleaf/Admin/Widgets/DashboardWidgets.php",
-    code: [
-      "public static function numbers(): StatsWidget",
-      "{",
-      "    return StatsWidget::make('numbers')",
-      "        ->title('Tổng quan tháng')",
-      "        ->span(WidgetSpan::Full)",
-      "        ->canView(static fn (User $user): bool => $user->isAdmin())",
-      "        ->stat(",
-      "            Stat::money('Doanh thu tháng', static fn (WidgetContext $ctx): StatValue =>",
-      "                StatValue::of(Order::monthlyRevenue($ctx->timezone))->trend(12.1),",
-      "            )->icon(Icon::Coins)->color(Color::Success),",
-      "        )",
-      "        ->stat(",
-      "            Stat::number('Đơn hàng tháng này', static fn (WidgetContext $ctx): StatValue =>",
-      "                StatValue::of(Order::monthlyCount($ctx->timezone)),",
-      "            )->icon(Icon::Bars)->color(Color::Info),",
-      "        );",
-      "}",
-    ].join("\n"),
-  },
-  test: {
-    file: "php/examples/shop/tests/Feature/AdminProductsTest.php",
-    code: [
-      "public function test_admin_can_search_filter_and_reject_duplicate_sku(): void",
-      "{",
-      "    $admin = User::factory()->admin()->create();",
-      "",
-      "    $this->actingAs($admin)",
-      "        ->getJson('/admin/_rows/products?q=banh+mi')",
-      "        ->assertOk()",
-      "        ->assertJsonPath('rows.0.cells.sku', 'BM-001');",
-      "",
-      "    $this->actingAs($admin)",
-      "        ->postJson('/admin/_records/products', [",
-      "            'name' => 'Bánh mì mới',",
-      "            'sku' => 'BM-001',",
-      "            'category_id' => $this->category->id,",
-      "            'price' => 35_000,",
-      "        ])",
-      "        ->assertUnprocessable()",
-      "        ->assertJsonValidationErrors(['sku']);",
-      "}",
-    ].join("\n"),
-  },
+const PHP_HOME_TEST_SAMPLE = {
+  file: "php/examples/shop/tests/Feature/AdminCrudTest.php",
+  code: [
+    "public function test_admin_can_search_filter_and_reject_duplicate_sku(): void",
+    "{",
+    "    $admin = User::factory()->create(['is_admin' => true]);",
+    "",
+    "    $rows = $this->actingAs($admin)",
+    "        ->getJson('/admin/_rows/products?q=banh+mi')",
+    "        ->assertOk();",
+    "    Json::decode(Rows::class, (string) $rows->getContent());",
+    "    $rows->assertJsonPath('data.0.sku', 'BM-001');",
+    "",
+    "    $this->actingAs($admin)",
+    "        ->postJson('/admin/_records/products', [",
+    "            'name' => 'Bánh mì mới',",
+    "            'sku' => 'BM-001',",
+    "            'category_id' => $this->category->id,",
+    "            'price' => 35_000,",
+    "        ])",
+    "        ->assertUnprocessable()",
+    "        ->assertJsonValidationErrors(['sku']);",
+    "}",
+  ].join("\n"),
 } as const;
 
-// All six code pairs extracted via snippet()/goSnippet() so extract-snippets.mjs validates every marker.
+// All six code pairs extracted via snippet()/goSnippet()/phpSnippet() so extract-snippets.mjs validates every marker.
 const PAIR_CODE = {
   panel: {
     rust: buildSample(snippet("panel"), 16, "rust"),
     go: buildSample(goSnippet("panel"), 18, "go"),
-    php: buildSample(PHP_HOME_SAMPLES.panel, 20, "php"),
+    php: buildSample(phpSnippet("panel"), 20, "php"),
   },
   table: {
     rust: buildSample(snippet("product-table"), 34, "rust"),
     go: buildSample(goSnippet("product-table"), 34, "go"),
-    php: buildSample(PHP_HOME_SAMPLES.table, 34, "php"),
+    php: buildSample(phpSnippet("product-table"), 34, "php"),
   },
   form: {
     rust: buildSample(snippet("product-form"), 26, "rust"),
     go: buildSample(goSnippet("product-form"), 27, "go"),
-    php: buildSample(PHP_HOME_SAMPLES.form, 26, "php"),
+    php: buildSample(phpSnippet("product-form"), 27, "php"),
   },
   policy: {
     rust: buildSample(snippet("product-policy"), 24, "rust"),
     go: buildSample(goSnippet("product-policy"), 14, "go"),
-    php: buildSample(PHP_HOME_SAMPLES.policy, 14, "php"),
+    php: buildSample(phpSnippet("product-policy"), 18, "php"),
   },
   dash: {
     rust: buildSample(snippet("dashboard-widgets"), 25, "rust"),
     go: buildSample(goSnippet("dashboard-widgets"), 17, "go"),
-    php: buildSample(PHP_HOME_SAMPLES.dash, 20, "php"),
+    php: buildSample(phpSnippet("dashboard-widgets"), 23, "php"),
   },
   test: {
     rust: buildSample(snippet("products-test"), 26, "rust"),
     go: buildSample(goSnippet("products-test"), 26, "go"),
-    php: buildSample(PHP_HOME_SAMPLES.test, 22, "php"),
+    php: buildSample(PHP_HOME_TEST_SAMPLE, 22, "php"),
   },
 } as const;
 

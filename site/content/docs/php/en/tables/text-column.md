@@ -110,25 +110,13 @@ TextColumn::make('sku')->hideBelow(Breakpoint::Md);
 
 Truncates the rendered cell text to `$chars` characters (`1..500`, enforced at boot by `Panel::check()`) with the full text available on hover or focus. The server always sends the full untruncated text in `_rows`, `TableWidget`, and CSV exports.
 
-```php file="php/examples/shop/app/Tinoleaf/Warehouse/Resources/WarehouseOrderResource.php" check="TextColumn,label,limit,hideBelow,Breakpoint"
-TextColumn::make('note')
-    ->label('Note')
-    ->limit(40)
-    ->hideBelow(Breakpoint::Md);
-```
+{{php-snippet:order-note-limit}}
 
 ### `url` and `download` {#url-download}
 
 Links each cell to a per-record relative path via `->url(fn (Model $record): ?string)` (return `''` or `null` to omit the link for that row), applied across `_rows`, `RelationManager` tables, and `TableWidget`. Chain `->download()` to emit `link: "download"` (rendered as `<a href download>` with a download icon). The renderer draws a native `<a href>` that bypasses the SPA router so `_files/...` and download endpoints work directly.
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/OrderResource.php" check="TextColumn,label,mono,searchable,sortable,url"
-TextColumn::make('code')
-    ->label('Order')
-    ->mono()
-    ->searchable()
-    ->sortable()
-    ->url(static fn (Order $order): string => "/admin/orders/{$order->id}");
-```
+{{php-snippet:order-code-link}}
 
 - **URL rule:** must start with `/`, second character must not be `/` (blocks `//evil`), no `\`, no whitespace or control characters, and at most `2048` characters. Unsafe URLs are stripped from `_urls` by the server (logging at most one `warn` per column per request) and re-checked by the renderer.
 - **Boot checks:** calling `->download()` without `->url(..)` stops startup in `Panel::check()`.

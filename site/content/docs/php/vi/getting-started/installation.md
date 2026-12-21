@@ -47,20 +47,13 @@ Lệnh không bao giờ ghi đè tệp đã có và tạo sẵn:
 
 - `app/Providers/AdminPanelProvider.php`
 - `app/Policies/AdminPanelPolicy.php`
-- `tests/Feature/Tinoleaf/AdminPanelTest.php`
+- `tests/Feature/AdminPanelTest.php`
 
 Đăng ký `AdminPanelProvider::class` trong `bootstrap/providers.php` theo hướng dẫn lệnh in ra:
 
-```php file="bootstrap/providers.php" check="PanelProvider"
-<?php
+{{php-snippet:provider-registration}}
 
-return [
-    App\Providers\AppServiceProvider::class,
-    App\Providers\AdminPanelProvider::class,
-];
-```
-
-Dùng `--path=/duong-dan` để đổi tiền tố URL, `--id=ten-panel` để đặt mã panel khác `admin`, hoặc `--lang=en` để sinh chú thích tiếng Anh.
+Dùng `--path=/duong-dan` để đổi tiền tố URL hoặc `--lang=en` để sinh chú thích tiếng Anh.
 
 ```php file="app/Providers/AdminPanelProvider.php" check="PanelProvider,Panel,Locale,Profile"
 <?php
@@ -95,28 +88,7 @@ final class AdminPanelProvider extends PanelProvider
 
 Panel kiểm tra `access(...)` và `loginGuard(...)` cả lúc đăng nhập (`POST /admin/_login`, `_login/2fa`) lẫn trên **mọi** request tiếp theo thông qua middleware `PanelAccess`. Trong `php/examples/shop`, quản trị viên đã xác minh email và không bị khoá được phép vào:
 
-```php file="app/Policies/AdminPanelPolicy.php" check="Authenticatable"
-<?php
-
-declare(strict_types=1);
-
-namespace App\Policies;
-
-use App\Models\User;
-
-final class AdminPanelPolicy
-{
-    public function viewPanel(User $user): bool
-    {
-        return (bool) $user->is_admin;
-    }
-
-    public function loginGuard(User $user): bool
-    {
-        return $user->email_verified_at !== null && ! $user->is_locked;
-    }
-}
-```
+{{php-snippet:admin-policy}}
 
 > [!WARNING]
 > Nếu bảng `users` chưa có cột `is_admin`, `tinoleaf:install` sinh `viewPanel()` trả `false` cho tất cả. Chưa sửa `app/Policies/AdminPanelPolicy.php` thì chưa ai đăng nhập được vào `/admin`.

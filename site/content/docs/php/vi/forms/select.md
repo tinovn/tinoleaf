@@ -83,21 +83,7 @@ Select::make('sub_state')
 
 Ví dụ thực tế trong Shop PHP (`option_groups` của `ProductResource`):
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="Select,Condition,OptionsContext,Choice,label,hint,placeholder,visibleWhen,searchable,optionsUsing,dependsOn"
-Select::make('show_if_group')
-    ->label('Hiện khi chọn nhóm')
-    ->hint('Chỉ liệt kê các nhóm đứng trước nhóm này trong cùng biểu mẫu.')
-    ->placeholder('Luôn hiện')
-    ->optionsUsing(static fn (OptionsContext $oc): array => self::precedingOptionGroups($oc));
-
-Select::make('show_if_value')
-    ->label('Hiện khi chọn giá trị')
-    ->visibleWhen(Condition::filled('show_if_group'))
-    ->placeholder('Chọn giá trị của nhóm trên')
-    ->searchable()
-    ->optionsUsing(static fn (OptionsContext $oc): array => self::selectedGroupValues($oc))
-    ->dependsOn('show_if_group');
-```
+{{php-snippet:product-dependent-options}}
 
 ### `searchable` {#searchable}
 

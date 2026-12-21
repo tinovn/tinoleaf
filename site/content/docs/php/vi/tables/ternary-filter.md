@@ -51,13 +51,7 @@ TernaryFilter::make('is_visible')
 
 Đặt trạng thái mặc định (`true` hoặc `false`) mà bộ hiển thị áp qua URL khi người dùng mở bảng lần đầu chưa có `filter[<tên>]`. Máy chủ **không** tự áp mặc định; tham số rỗng `?filter[<tên>]=` được bỏ qua (không lọc, trả `200` trên cả `_rows` lẫn `_export`).
 
-```php file="php/examples/shop/app/Tinoleaf/Warehouse/Resources/StockResource.php" check="TernaryFilter,label,trueLabel,falseLabel,default"
-TernaryFilter::make('is_visible')
-    ->label('Đang bán')
-    ->trueLabel('Đang bán')
-    ->falseLabel('Tạm ẩn')
-    ->default(true);
-```
+{{php-snippet:stock-filter-default}}
 
 ## Kiểm thử {#kiem-thu}
 

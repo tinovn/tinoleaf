@@ -48,26 +48,7 @@ $table->deleteAction();
 
 By default, `Resource::deleteRecord` calls `$record->delete()` on the Eloquent model so model events and observers run (answering `204 No Content`). Override `deleteRecord` to check dependent records and throw a descriptive `409` HTTP exception:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/CategoryResource.php" check="Table,deleteAction"
-use App\Models\Category;
-use App\Models\Product;
-use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Database\Eloquent\Model;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
-
-public static function deleteRecord(Model $record, Authenticatable $user): void
-{
-    /** @var Category $record */
-    $products = Product::query()->where('category_id', $record->id)->count();
-    if ($products > 0) {
-        throw new ConflictHttpException(
-            "Category {$record->name} still has {$products} products: move them before deleting."
-        );
-    }
-
-    $record->delete();
-}
-```
+{{php-snippet:category-delete}}
 
 ## Testing {#testing}
 
