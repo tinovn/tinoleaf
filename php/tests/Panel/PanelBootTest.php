@@ -81,6 +81,73 @@ final class PanelBootTest extends TestCase
                 && ($ctx['panel'] ?? null) === 'admin');
     }
 
+    public function test_cache_limiter_store_and_failover_children_are_checked_at_boot(): void
+    {
+        // 1. cache.default = database + cache.limiter = null in production -> boot error.
+        $this->refreshApplication();
+        $this->app['env'] = 'production';
+        config()->set('cache.default', 'database');
+        config()->set('cache.limiter', 'null');
+        config()->set('cache.stores.null', ['driver' => 'null']);
+
+        try {
+            $this->registerTestPanel(Panel::make('admin')->access(static fn (): bool => true));
+            $this->fail('Expected PanelConfigurationException when cache.limiter is null');
+        } catch (PanelConfigurationException $e) {
+            $this->assertStringContainsString('the cache store is `null`', $e->getMessage());
+        }
+
+        // 2. cache.limiter = failover containing a null child store -> boot error.
+        $this->refreshApplication();
+        $this->app['env'] = 'production';
+        config()->set('cache.default', 'database');
+        config()->set('cache.limiter', 'failover_null');
+        config()->set('cache.stores.null_leaf', ['driver' => 'null']);
+        config()->set('cache.stores.failover_null', [
+            'driver' => 'failover',
+            'stores' => ['database', 'null_leaf'],
+        ]);
+
+        try {
+            $this->registerTestPanel(Panel::make('admin')->access(static fn (): bool => true));
+            $this->fail('Expected PanelConfigurationException when failover limiter includes null');
+        } catch (PanelConfigurationException $e) {
+            $this->assertStringContainsString('the cache store is `null`', $e->getMessage());
+        }
+
+        // 3. cache.default = file + cache.limiter = array in production -> logs warning.
+        $this->refreshApplication();
+        $this->app['env'] = 'production';
+        config()->set('cache.default', 'file');
+        config()->set('cache.limiter', 'array');
+        Log::spy();
+
+        $this->registerTestPanel(Panel::make('admin')->access(static fn (): bool => true));
+
+        Log::shouldHaveReceived('warning')
+            ->once()
+            ->withArgs(static fn (string $msg, array $ctx): bool => str_contains($msg, 'cache store is array')
+                && ($ctx['panel'] ?? null) === 'admin');
+
+        // 4. cache.limiter = failover containing an array child store -> logs warning.
+        $this->refreshApplication();
+        $this->app['env'] = 'production';
+        config()->set('cache.default', 'file');
+        config()->set('cache.limiter', 'failover_array');
+        config()->set('cache.stores.failover_array', [
+            'driver' => 'failover',
+            'stores' => ['file', 'array'],
+        ]);
+        Log::spy();
+
+        $this->registerTestPanel(Panel::make('admin')->access(static fn (): bool => true));
+
+        Log::shouldHaveReceived('warning')
+            ->once()
+            ->withArgs(static fn (string $msg, array $ctx): bool => str_contains($msg, 'cache store is array')
+                && ($ctx['panel'] ?? null) === 'admin');
+    }
+
     public function test_cross_panel_uniqueness_and_nested_path_checks(): void
     {
         $cases = [

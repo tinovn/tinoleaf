@@ -30,6 +30,11 @@ final class Toggle extends Field
         return $this->default;
     }
 
+    public function fieldValidationRules(): array
+    {
+        return ['boolean'];
+    }
+
     public function toSchema(): ToggleField
     {
         return new ToggleField(

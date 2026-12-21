@@ -7,7 +7,6 @@ namespace Tinoleaf\Http\Controllers;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
-use JsonException;
 use RuntimeException;
 use stdClass;
 use Symfony\Component\HttpFoundation\Response;
@@ -22,6 +21,7 @@ use Tinoleaf\Forms\Components\Field;
 use Tinoleaf\Forms\Components\Repeater;
 use Tinoleaf\Forms\Form;
 use Tinoleaf\Forms\OptionsContext;
+use Tinoleaf\Http\JsonObjectBody;
 use Tinoleaf\Http\Middleware\PanelAccess;
 use Tinoleaf\Panel;
 use Tinoleaf\Schema\Choice;
@@ -153,22 +153,8 @@ final class OptionsController
         }
 
         $locale = $panel->getLocale();
-        $rawContent = $request->getContent();
-        if (trim($rawContent) === '') {
-            return ValidationText::response($locale, ['form' => [I18n::get('options_form_required', $locale)]]);
-        }
-
-        try {
-            $rawObj = json_decode($rawContent, false, 512, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            return ValidationText::response($locale, ['form' => [I18n::get('options_form_required', $locale)]]);
-        }
-
-        if ($rawObj === []) {
-            $rawProps = [];
-        } elseif ($rawObj instanceof stdClass) {
-            $rawProps = get_object_vars($rawObj);
-        } else {
+        $rawProps = JsonObjectBody::decode($request, allowEmpty: false);
+        if ($rawProps === null) {
             return ValidationText::response($locale, ['form' => [I18n::get('options_form_required', $locale)]]);
         }
 

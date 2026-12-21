@@ -197,6 +197,7 @@ abstract class AuthHttpTestCase extends TestCase
         array $headers,
         array $server,
         bool $json,
+        ?string $rawContent = null,
     ): TestResponse {
         $this->defaultCookies = [];
         $this->unencryptedCookies = [];
@@ -207,6 +208,24 @@ abstract class AuthHttpTestCase extends TestCase
             ->withUnencryptedCookies($cookies)
             ->withHeaders($headers)
             ->withServerVariables($server);
+
+        if ($rawContent !== null) {
+            $rawHeaders = array_merge([
+                'CONTENT_LENGTH' => (string) strlen($rawContent),
+                'CONTENT_TYPE' => 'application/json',
+                'Accept' => 'application/json',
+            ], $headers);
+
+            return $pending->call(
+                $method,
+                $uri,
+                [],
+                $this->prepareCookiesForJsonRequest(),
+                [],
+                array_merge($this->transformHeadersToServerVars($rawHeaders), $server),
+                $rawContent,
+            );
+        }
 
         if ($json) {
             return $pending->json($method, $uri, $data);
