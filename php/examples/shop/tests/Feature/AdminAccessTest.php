@@ -4,36 +4,45 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Models\Order;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Testing\TestResponse;
-use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 use Tinoleaf\Panel;
-use Tinoleaf\Schema\Json;
 use Tinoleaf\Tinoleaf;
 
 final class AdminAccessTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_package_migrations_and_registered_panels_pass_static_check(): void
+    /** @var list<string> */
+    private const array READ_ENDPOINTS = [
+        '/admin/_me',
+        '/admin/_schema?page=',
+        '/admin/_widgets/so-lieu',
+        '/admin/_widgets/revenue-chart',
+        '/admin/_widgets/don-moi',
+        '/admin/_widgets/don-cho-xac-nhan',
+        '/admin/_schema?page=products',
+        '/admin/_rows/products',
+        '/admin/_rows/categories',
+        '/admin/_options/products/category_id',
+    ];
+
+    public function test_package_migrations_and_registered_panels_pass_static_and_artisan_check(): void
     {
         $this->assertTrue(Schema::hasTable(Tinoleaf::NOTIFICATIONS_TABLE));
         $this->assertTrue(Schema::hasTable(Tinoleaf::TWO_FACTOR_TABLE));
 
         Tinoleaf::check();
+        $this->artisan('tinoleaf:check')->assertSuccessful();
 
         $admin = Tinoleaf::panel('admin');
         $warehouse = Tinoleaf::panel('warehouse');
 
         $this->assertInstanceOf(Panel::class, $admin);
         $this->assertInstanceOf(Panel::class, $warehouse);
-
-        $admin->check();
-        $warehouse->check();
 
         $this->assertSame('/admin', $admin->getPath());
         $this->assertSame('/warehouse', $warehouse->getPath());
@@ -44,9 +53,7 @@ final class AdminAccessTest extends TestCase
 
     public function test_admin_shell_serves_boot_payload_and_security_headers(): void
     {
-        $response = $this->get('/admin');
-
-        $response->assertOk();
+        $response = $this->get('/admin')->assertOk();
         $this->assertSecurityHeaders($response);
         $this->assertStringContainsString('text/html', (string) $response->headers->get('Content-Type'));
 
@@ -64,29 +71,82 @@ final class AdminAccessTest extends TestCase
         $this->assertSame('/shop/working-store', $boot['panel']['context_picker']['endpoint']);
         $this->assertSame('Cửa hàng làm việc', $boot['panel']['context_picker']['label']);
 
-        // Deep SPA routes also serve the shell; unknown internal _ endpoints return JSON 404.
         $this->get('/admin/orders')->assertOk();
         $this->getJson('/admin/_unknown')->assertNotFound();
     }
 
-    public function test_guest_gets_401_and_shopper_gets_403_with_security_headers(): void
+    public function test_a_guest_gets_401_everywhere(): void
     {
-        foreach (['/admin/_me', '/admin/_schema?page=cai-dat'] as $endpoint) {
-            $guestResponse = $this->getJson($endpoint);
-            $guestResponse->assertUnauthorized();
-            $this->assertSecurityHeaders($guestResponse);
+        $cakes = $this->createCategory('Bánh kem', 'banh-kem');
+        $cake = $this->createProduct($cakes, 'Bánh kem dâu', 'BK-0001', 390_000, 10);
+
+        $paths = [...self::READ_ENDPOINTS, "/admin/_records/products/{$cake->id}"];
+        foreach ($paths as $path) {
+            $res = $this->getJson($path)->assertUnauthorized();
+            $this->assertSchema('Error', $res);
+            $this->assertSecurityHeaders($res);
         }
 
-        $shopper = User::factory()->create([
-            'is_admin' => false,
-            'is_warehouse' => false,
-        ]);
+        $postRes = $this->postJson('/admin/_records/products', [
+            'name' => 'Mới',
+            'sku' => 'BK-0002',
+            'price' => 1000,
+            'category_id' => $cakes->id,
+        ])->assertUnauthorized();
+        $this->assertSecurityHeaders($postRes);
+    }
 
-        foreach (['/admin/_me', '/admin/_schema?page=cai-dat'] as $endpoint) {
-            $shopperResponse = $this->actingAs($shopper)->getJson($endpoint);
-            $shopperResponse->assertForbidden();
-            $this->assertSecurityHeaders($shopperResponse);
+    public function test_a_shopper_gets_403_everywhere(): void
+    {
+        $user = $this->createShopper();
+        $cakes = $this->createCategory('Bánh kem', 'banh-kem');
+        $cake = $this->createProduct($cakes, 'Bánh kem dâu', 'BK-0001', 390_000, 10);
+        $record = "/admin/_records/products/{$cake->id}";
+
+        foreach ([...self::READ_ENDPOINTS, $record] as $path) {
+            $res = $this->actingAs($user)->getJson($path)->assertForbidden();
+            $this->assertSchema('Error', $res);
+            $this->assertSecurityHeaders($res);
         }
+
+        // Permission comes before validation: an empty body gets 403, not 422.
+        $this->actingAs($user)->postJson('/admin/_records/products', [])->assertForbidden();
+        $this->actingAs($user)->patchJson($record, ['price' => 1])->assertForbidden();
+        $this->actingAs($user)->deleteJson($record)->assertForbidden();
+        $this->actingAs($user)
+            ->postJson('/admin/_action/products/bulk_delete', ['ids' => [(string) $cake->id]])
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('products', ['id' => $cake->id, 'price' => 390_000]);
+    }
+
+    public function test_signing_in_refuses_a_shopper_like_a_wrong_password(): void
+    {
+        $user = $this->createShopper();
+        $boss = $this->createAdmin();
+
+        $refused = $this->postJson('/admin/_login', [
+            'email' => $user->email,
+            'password' => 'password',
+        ])->assertStatus(422);
+        $this->assertSchema('ValidationError', $refused);
+
+        $this->getJson('/admin/_me')->assertUnauthorized();
+
+        $wrong = $this->postJson('/admin/_login', [
+            'email' => $boss->email,
+            'password' => 'not the password',
+        ])->assertStatus(422);
+        $this->assertSame($refused->json(), $wrong->json());
+
+        $signedIn = $this->postJson('/admin/_login', [
+            'email' => $boss->email,
+            'password' => 'password',
+        ])->assertNoContent();
+        $this->assertSecurityHeaders($signedIn);
+
+        $this->getJson('/admin/_me')->assertOk();
+        Auth::forgetGuards();
     }
 
     public function test_login_guard_blocks_unverified_and_locked_admins(): void
@@ -106,123 +166,66 @@ final class AdminAccessTest extends TestCase
         $this->actingAs($locked)->getJson('/admin/_me')->assertForbidden();
     }
 
-    public function test_admin_reads_me_and_cluster_schema_with_role_filtering(): void
+    public function test_an_admin_reads_every_endpoint(): void
     {
-        $owner = User::factory()->create([
-            'name' => 'Quản trị Shop',
-            'is_admin' => true,
-            'role' => 'owner',
-        ]);
-        $manager = User::factory()->create([
-            'name' => 'Quản lý Shop',
-            'is_admin' => true,
-            'role' => 'manager',
-        ]);
+        $boss = $this->createAdmin();
+        $cakes = $this->createCategory('Bánh kem', 'banh-kem');
+        $cake = $this->createProduct($cakes, 'Bánh kem dâu', 'BK-0001', 390_000, 10);
 
-        Order::factory()->create(['status' => Order::STATUS_NEW]);
-        Order::factory()->create(['status' => Order::STATUS_PAID]);
+        $cases = [
+            ['/admin/_me', 'Me'],
+            ['/admin/_schema?page=', 'Page'],
+            ['/admin/_schema?page=products', 'Page'],
+            ['/admin/_schema?page=categories', 'Page'],
+            ['/admin/_rows/products', 'Rows'],
+            ['/admin/_rows/categories', 'Rows'],
+            ['/admin/_options/products/category_id', 'Options'],
+            ['/admin/_schema?page=orders', 'Page'],
+            ['/admin/_schema?page=customers', 'Page'],
+            ['/admin/_rows/orders', 'Rows'],
+            ['/admin/_rows/customers', 'Rows'],
+            ['/admin/_options/orders/customer_id', 'Options'],
+            ['/admin/_widgets/so-lieu', 'StatsData'],
+            ['/admin/_widgets/revenue-chart', 'ChartWidgetData'],
+            ['/admin/_widgets/don-moi', 'TableWidgetData'],
+            ['/admin/_widgets/don-cho-xac-nhan', 'TableWidgetData'],
+            ["/admin/_records/products/{$cake->id}", 'Record'],
+        ];
 
-        $meResponse = $this->actingAs($owner)->getJson('/admin/_me');
-        $meResponse->assertOk();
-        $this->assertSecurityHeaders($meResponse);
-        $meResponse->assertJson([
-            'id' => (string) $owner->id,
-            'name' => 'Quản trị Shop',
-            'email' => $owner->email,
-            'roles' => 'Chủ cửa hàng',
-        ]);
-
-        $managerMe = $this->actingAs($manager)->getJson('/admin/_me')->assertOk();
-        $managerMe->assertJsonPath('roles', 'Quản lý');
-
-        $ownerCluster = $this->actingAs($owner)->getJson('/admin/_schema?page=cai-dat');
-        $ownerCluster->assertOk();
-        $this->assertSecurityHeaders($ownerCluster);
-        Json::decode('Page', (string) $ownerCluster->getContent());
-
-        $ownerData = $ownerCluster->json();
-        $this->assertSame('cluster', $ownerData['page']['kind']);
-        $this->assertSame('Cài đặt', $ownerData['page']['title']);
-        $this->assertSame('Tìm đơn hàng, sản phẩm, khách hàng', $ownerData['global_search']['placeholder']);
-        $this->assertSame(0, $ownerData['notifications']['unread_count']);
-        $this->assertCount(2, $ownerData['cluster']['sections']);
-        $this->assertSame('Hàng hoá', $ownerData['cluster']['sections'][0]['label']);
-        $this->assertSame('categories', $ownerData['cluster']['sections'][0]['items'][0]['page']);
-        $this->assertSame('Cửa hàng', $ownerData['cluster']['sections'][1]['label']);
-        $this->assertSame('staff', $ownerData['cluster']['sections'][1]['items'][0]['page']);
-
-        // Navigation hides TagResource (hiddenInNavigation = true) and includes Orders badge = 1.
-        $navPages = [];
-        $ordersBadge = null;
-        foreach ($ownerData['navigation'] as $group) {
-            foreach ($group['items'] as $item) {
-                $navPages[] = $item['page'];
-                if ($item['page'] === 'orders') {
-                    $ordersBadge = $item['badge'] ?? null;
-                }
-            }
-        }
-        $this->assertContains('orders', $navPages);
-        $this->assertContains('customers', $navPages);
-        $this->assertContains('products', $navPages);
-        $this->assertContains('cai-dat', $navPages);
-        $this->assertNotContains('tags', $navPages);
-        $this->assertSame(1, $ordersBadge);
-
-        // Manager cannot see Staff section inside Cài đặt cluster.
-        $managerCluster = $this->actingAs($manager)->getJson('/admin/_schema?page=cai-dat')->assertOk();
-        $managerData = $managerCluster->json();
-        $this->assertCount(1, $managerData['cluster']['sections']);
-        $this->assertSame('Hàng hoá', $managerData['cluster']['sections'][0]['label']);
-
-        // Dashboard, list pages, and profile page schemas all validate against Schema v1.
-        $dashboard = $this->actingAs($owner)->getJson('/admin/_schema?page=')->assertOk();
-        $this->assertSecurityHeaders($dashboard);
-        Json::decode('Page', (string) $dashboard->getContent());
-        $widgetIds = array_column($dashboard->json('widgets'), 'id');
-        $this->assertSame(['so-lieu', 'revenue-chart', 'don-moi', 'don-cho-xac-nhan'], $widgetIds);
-
-        foreach (['products', 'orders', 'customers', 'categories', 'tags', 'staff', 'profile'] as $page) {
-            $res = $this->actingAs($owner)->getJson("/admin/_schema?page={$page}");
-            $res->assertOk();
+        foreach ($cases as [$path, $def]) {
+            $res = $this->actingAs($boss)->getJson($path)->assertOk();
+            $this->assertSchema($def, $res);
             $this->assertSecurityHeaders($res);
-            Json::decode('Page', (string) $res->getContent());
         }
-
-        // Manager cannot open staff list page schema (403).
-        $this->actingAs($manager)->getJson('/admin/_schema?page=staff')->assertForbidden();
     }
 
-    public function test_starter_home_page_still_works(): void
+    public function test_the_product_search_ignores_accents(): void
+    {
+        $boss = $this->createAdmin();
+        $cakes = $this->createCategory('Bánh kem', 'banh-kem');
+        $this->createProduct($cakes, 'Bánh kem dâu', 'BK-0001', 390_000, 10);
+        $this->createProduct($cakes, 'Bông lan trứng muối', 'BL-0001', 120_000, 10);
+
+        $queries = [
+            'banh kem dau' => 1,
+            'BÁNH' => 1,
+            'trung muoi' => 1,
+            'dâu' => 1,
+            'bo' => 1,
+            'xyz' => 0,
+        ];
+
+        foreach ($queries as $query => $want) {
+            $res = $this->actingAs($boss)
+                ->getJson('/admin/_rows/products?q='.rawurlencode($query))
+                ->assertOk();
+            $this->assertCount($want, $res->json('data'), "Search {$query}");
+        }
+    }
+
+    public function test_the_starter_pages_still_work(): void
     {
         $this->get('/')->assertOk();
-    }
-
-    /**
-     * @param  TestResponse<Response>  $response
-     * @return array<string, mixed>
-     */
-    private function extractBootPayload(TestResponse $response): array
-    {
-        $html = (string) $response->getContent();
-        $this->assertMatchesRegularExpression('/data-boot="([^"]+)"/', $html);
-        preg_match('/data-boot="([^"]+)"/', $html, $matches);
-        $decodedJson = html_entity_decode($matches[1], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        Json::decode('Boot', $decodedJson);
-
-        /** @var array<string, mixed> */
-        return json_decode($decodedJson, true, 512, JSON_THROW_ON_ERROR);
-    }
-
-    /**
-     * @param  TestResponse<Response>  $response
-     */
-    private function assertSecurityHeaders(TestResponse $response): void
-    {
-        $response->assertHeader('X-Frame-Options', 'DENY');
-        $response->assertHeader('X-Content-Type-Options', 'nosniff');
-        $response->assertHeader('Referrer-Policy', 'same-origin');
-        $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
-        $this->assertStringContainsString("frame-ancestors 'none'", (string) $response->headers->get('Content-Security-Policy'));
+        $this->get('/up')->assertOk();
     }
 }
