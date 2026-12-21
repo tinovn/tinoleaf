@@ -18,9 +18,15 @@ export function RelationshipField({ field, value, onChange, onBlur, error, ids, 
   const params: OptionsParams = { record: ctx.recordKey };
   if (trimmed) params.q = trimmed;
   if (ctx.actionName) params.action = ctx.actionName;
+  const customScope = ctx.customPage;
   const choices = useQuery({
-    queryKey: queryKeys.options(ctx.resource, field.name, params),
-    queryFn: ({ signal }) => api.options(ctx.resource, field.name, params, signal),
+    queryKey: customScope
+      ? queryKeys.customPageOptions(customScope.page, customScope.block, field.name, params)
+      : queryKeys.options(ctx.resource, field.name, params),
+    queryFn: ({ signal }) =>
+      customScope
+        ? api.customPageFormOptions(customScope.page, customScope.block, field.name, params, signal)
+        : api.options(ctx.resource, field.name, params, signal),
     staleTime: 60_000,
   });
 

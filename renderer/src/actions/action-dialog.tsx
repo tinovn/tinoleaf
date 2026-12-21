@@ -41,6 +41,8 @@ export interface ActionDialogProps {
   resource: string;
   panelPath: string;
   timezone: string;
+  /** Custom page slug when running a custom page header action (`POST _pages/{page}/_actions/{action}`). */
+  customPage?: string;
   /** Active custom action and target; null keeps the dialog closed. */
   state: ActionDialogState | null;
   onClose: () => void;
@@ -82,7 +84,15 @@ function mapActionErrors(
   return { byField, reasonError, other };
 }
 
-export function ActionDialog({ resource, panelPath, timezone, state, onClose, onCompleted }: ActionDialogProps) {
+export function ActionDialog({
+  resource,
+  panelPath,
+  timezone,
+  customPage,
+  state,
+  onClose,
+  onCompleted,
+}: ActionDialogProps) {
   if (!state) return null;
   return (
     <ActionDialogInner
@@ -90,6 +100,7 @@ export function ActionDialog({ resource, panelPath, timezone, state, onClose, on
       resource={resource}
       panelPath={panelPath}
       timezone={timezone}
+      customPage={customPage}
       state={state}
       onClose={onClose}
       onCompleted={onCompleted}
@@ -101,6 +112,7 @@ function ActionDialogInner({
   resource,
   panelPath,
   timezone,
+  customPage,
   state,
   onClose,
   onCompleted,
@@ -110,7 +122,7 @@ function ActionDialogInner({
   const labels = useLabels();
   const locale = useLocale();
   const api = useApi();
-  const finish = useFinishCustomAction(resource, panelPath);
+  const finish = useFinishCustomAction(resource, panelPath, customPage);
   const dialogId = useId();
 
   const rawFields = useMemo(
@@ -268,7 +280,7 @@ function ActionDialogInner({
     setSubmitting(true);
     setBanner(null);
     try {
-      const result = await runCustomAction(api, resource, action, target, payload);
+      const result = await runCustomAction(api, resource, action, target, payload, customPage);
       onClose();
       finish(target, result, (res) => onCompleted?.(res, target));
     } catch (err) {
@@ -382,6 +394,7 @@ function ActionDialogInner({
     resource,
     recordKey: target.kind === "row" ? target.key : undefined,
     actionName: action.name,
+    customPage: customPage !== undefined ? { page: customPage, block: "_actions" } : undefined,
     labels: {},
     formValues,
     scopeValues: effectiveValues,

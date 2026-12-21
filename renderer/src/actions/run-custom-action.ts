@@ -90,9 +90,13 @@ export function runCustomAction(
   action: CustomAction,
   target: CustomActionTarget,
   payload?: CustomActionPayload,
+  customPage?: string,
 ): Promise<ActionResult> {
   try {
     const body = buildActionRequest(action, target, payload);
+    if (customPage !== undefined) {
+      return api.runCustomPageAction(customPage, action.name, body);
+    }
     return api.runAction(resource, action.name, body);
   } catch (err) {
     return Promise.reject(err instanceof Error ? err : new Error(String(err)));
@@ -127,7 +131,7 @@ export function useNotifyActionError(): (err: unknown) => void {
 }
 
 /** Shared post-success handler: toast, query invalidation (`_rows`, `_records`, `_schema`) and safe in-panel redirect. */
-export function useFinishCustomAction(resource: string, panelPath: string) {
+export function useFinishCustomAction(resource: string, panelPath: string, customPage?: string) {
   const queryClient = useQueryClient();
   const notify = useNotify();
   const router = useRouter();
@@ -135,9 +139,14 @@ export function useFinishCustomAction(resource: string, panelPath: string) {
   return useCallback(
     (target: CustomActionTarget, result: ActionResult, onCompleted?: (result: ActionResult) => void) => {
       notify(result.notification);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.rowsOf(resource) });
+      if (customPage !== undefined) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.customPageTables(customPage) });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.widgets() });
+      } else {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.rowsOf(resource) });
+      }
       void queryClient.invalidateQueries({ queryKey: queryKeys.schemas() });
-      if (target.kind === "row") {
+      if (target.kind === "row" && customPage === undefined) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.record(resource, target.key) });
         void queryClient.invalidateQueries({ queryKey: queryKeys.infolist(resource, target.key) });
       }
@@ -145,21 +154,22 @@ export function useFinishCustomAction(resource: string, panelPath: string) {
       const href = redirectHref(panelPath, result.redirect);
       if (href) router.navigate(href);
     },
-    [notify, panelPath, queryClient, resource, router],
+    [customPage, notify, panelPath, queryClient, resource, router],
   );
 }
 
 export interface UseCustomActionRunnerOptions {
   resource: string;
   panelPath: string;
+  customPage?: string;
   onCompleted?: (target: CustomActionTarget, result: ActionResult) => void;
 }
 
-/** Drives both immediate actions and ActionDialog state on ListPage and FormPage. */
-export function useCustomActionRunner({ resource, panelPath, onCompleted }: UseCustomActionRunnerOptions) {
+/** Drives both immediate actions and ActionDialog state on ListPage, FormPage, and CustomPageView. */
+export function useCustomActionRunner({ resource, panelPath, customPage, onCompleted }: UseCustomActionRunnerOptions) {
   const api = useApi();
   const notifyError = useNotifyActionError();
-  const finish = useFinishCustomAction(resource, panelPath);
+  const finish = useFinishCustomAction(resource, panelPath, customPage);
   const [dialog, setDialog] = useState<ActionDialogState | null>(null);
   const [runningKey, setRunningKey] = useState<string | null>(null);
   const inFlight = useRef(new Set<string>());
@@ -174,7 +184,7 @@ export function useCustomActionRunner({ resource, panelPath, onCompleted }: UseC
       if (inFlight.current.has(key)) return;
       inFlight.current.add(key);
       setRunningKey(key);
-      void runCustomAction(api, resource, action, target)
+      void runCustomAction(api, resource, action, target, undefined, customPage)
         .then((result) => {
           finish(target, result, (res) => onCompleted?.(target, res));
         })
@@ -186,7 +196,7 @@ export function useCustomActionRunner({ resource, panelPath, onCompleted }: UseC
           setRunningKey((current) => (current === key ? null : current));
         });
     },
-    [api, finish, notifyError, onCompleted, resource],
+    [api, customPage, finish, notifyError, onCompleted, resource],
   );
 
   const closeDialog = useCallback(() => {

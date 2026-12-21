@@ -372,6 +372,10 @@ export const vi = {
   // Chọn ngữ cảnh làm việc (1.13)
   contextSwitchFailed: "Chưa đổi được ngữ cảnh làm việc",
   contextSwitchInvalid: "Lựa chọn này không còn hợp lệ. Làm mới trang rồi thử lại.",
+  // Trang tuỳ biến (1.14)
+  customPageSave: "Lưu thay đổi",
+  customPageReadOnly: "Bạn chỉ có quyền xem mục này.",
+  customPageEmptyBlocks: "Trang này chưa có nội dung hiển thị.",
 };
 
 export type Text = typeof vi;

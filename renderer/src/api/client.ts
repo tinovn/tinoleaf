@@ -502,6 +502,68 @@ export function createApiClient(options: ApiClientOptions) {
       return request<void>("PUT", endpoint, { absolutePath: true, body: { value } });
     },
 
+    customPageTableRows(
+      page: string,
+      block: string,
+      params: RowsParams = {},
+      signal?: AbortSignal,
+    ): Promise<Rows> {
+      const query = new URLSearchParams();
+      if (params.page && params.page > 1) query.set("page", String(params.page));
+      if (params.per_page) query.set("per_page", String(params.per_page));
+      if (params.sort) {
+        query.set("sort", params.sort);
+        if (params.dir) query.set("dir", params.dir);
+      }
+      const q = params.q?.trim();
+      if (q) query.set("q", q);
+      for (const [name, value] of Object.entries(params.filter ?? {})) {
+        if (value !== "") query.set(`filter[${name}]`, value);
+      }
+      return request<Rows>("GET", `_pages/${segment(page)}/_tables/${segment(block)}`, { query, signal });
+    },
+
+    customPageForm: (page: string, block: string, signal?: AbortSignal) =>
+      request<RecordData>("GET", `_pages/${segment(page)}/_forms/${segment(block)}`, { signal }),
+
+    saveCustomPageForm: (page: string, block: string, input: RecordInput) =>
+      request<ActionResult>("PUT", `_pages/${segment(page)}/_forms/${segment(block)}`, { body: input }),
+
+    customPageFormOptions(
+      page: string,
+      block: string,
+      field: string,
+      params: OptionsParams = {},
+      signal?: AbortSignal,
+    ): Promise<Options> {
+      const query = new URLSearchParams();
+      const q = params.q?.trim();
+      if (q) query.set("q", q);
+      if (params.action) query.set("action", params.action);
+      return request<Options>(
+        "GET",
+        `_pages/${segment(page)}/_forms/${segment(block)}/_options/${segment(field)}`,
+        { query, signal },
+      );
+    },
+
+    customPageFormDependentOptions(
+      page: string,
+      block: string,
+      fieldPath: string,
+      body: OptionsRequest,
+      signal?: AbortSignal,
+    ): Promise<Options> {
+      return request<Options>(
+        "POST",
+        `_pages/${segment(page)}/_forms/${segment(block)}/_options/${segment(fieldPath)}`,
+        { body, readOnly: true, signal },
+      );
+    },
+
+    runCustomPageAction: (page: string, action: string, body: ActionRequest = {}) =>
+      request<ActionResult>("POST", `_pages/${segment(page)}/_actions/${segment(action)}`, { body }),
+
     /** 204 signs in; 200 `{two_factor_required: true}` means the code goes to loginTwoFactor next. */
     login: (body: LoginRequest) =>
       request<LoginChallengeResponse | undefined>("POST", "_login", { body, guest: true }),

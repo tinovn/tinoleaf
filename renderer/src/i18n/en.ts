@@ -361,4 +361,8 @@ export const en: Text = {
   // Working-context picker (1.13)
   contextSwitchFailed: "Could not switch the working context",
   contextSwitchInvalid: "This choice is no longer valid. Reload the page and try again.",
+  // Custom pages (1.14)
+  customPageSave: "Save changes",
+  customPageReadOnly: "You have view-only access to this section.",
+  customPageEmptyBlocks: "This page has no visible sections.",
 };
