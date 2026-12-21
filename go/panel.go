@@ -65,6 +65,7 @@ type Panel[U auth.Authenticatable] struct {
 	contextPickerSet bool
 	userRoles        func(*U) string
 	profile          *Profile
+	passwordReset    *PasswordReset[U]
 	// totpCipher is the application's cipher for TOTP secrets, set on every panel by Package.Register; nil
 	// uses APP_KEY.
 	totpCipher TOTPSecretCipher
@@ -226,6 +227,14 @@ func (p *Panel[U]) UserRoles(roles func(*U) string) *Panel[U] { p.userRoles = ro
 
 // Profile adds a profile page at {path}/profile, linked from the account menu: see Profile.
 func (p *Panel[U]) Profile(profile *Profile) *Panel[U] { p.profile = profile; return p }
+
+// PasswordReset offers "Forgot password?" on the login page: a one-time link by email that sets a new
+// password, then the user signs in again (two-step sign-in still applies). Off by default; see
+// PasswordReset.
+func (p *Panel[U]) PasswordReset(reset *PasswordReset[U]) *Panel[U] {
+	p.passwordReset = reset
+	return p
+}
 
 // DashboardPeriod configures the page-level period picker on the dashboard header (schema/v1 1.14).
 func (p *Panel[U]) DashboardPeriod(period *DashboardPeriod) *Panel[U] {
