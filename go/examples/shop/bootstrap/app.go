@@ -75,6 +75,7 @@ func Options() laravel.Options {
 		if !services.IsPublicDemo(env) {
 			panel.Profile(admin.Profile())
 			kitchen.Profile(admin.Profile())
+			panel.PasswordReset(admin.PasswordReset())
 		}
 	}
 	opts.Packages = []laravel.Package{tinoleaf.New(panel, kitchen)}
