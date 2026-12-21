@@ -26,10 +26,7 @@ fn test_database_envs() -> (String, String) {
                 });
             (connection, url)
         }
-        None => (
-            "sqlite".to_owned(),
-            "sqlite://storage/app/testing.sqlite?mode=rwc".to_owned(),
-        ),
+        None => ("sqlite".to_owned(), "sqlite::memory:".to_owned()),
     }
 }
 
