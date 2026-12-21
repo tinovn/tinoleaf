@@ -15,6 +15,11 @@ final readonly class CustomAction implements BulkAction, JsonSerializable, RowAc
 
     public const string TYPE = 'custom';
 
+    /** @var array<string, class-string<self>> */
+    public const array TYPES = [
+        self::TYPE => self::class,
+    ];
+
     public string $type;
 
     /** @param  list<Field>  $fields */
