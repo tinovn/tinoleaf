@@ -68,3 +68,11 @@ pub fn profile() -> Profile {
     Profile::new().two_factor("Shop").sessions()
 }
 // docs:end
+
+/// Quên mật khẩu trên trang đăng nhập: liên kết đặt lại gửi qua thư, dựng từ `APP_URL`. Khi chạy thử,
+/// `MAIL_MAILER=log` ghi thư vào nhật ký thay vì gửi đi. Không bật ở demo công khai, như trang hồ sơ.
+// docs:start shop-password-reset
+pub fn password_reset() -> PasswordReset<User> {
+    PasswordReset::make().ttl_minutes(60)
+}
+// docs:end
