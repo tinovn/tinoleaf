@@ -21,7 +21,7 @@ Gọi `->customizable()` (mật độ mặc định **Thoáng**) hoặc `->custo
 
 Khi panel chưa bật lưu CSDL, cấu hình tự lưu cục bộ trong `localStorage`. Để đồng bộ cấu hình theo từng người dùng trong bảng `tinoleaf_table_preferences`, bật `->tablePreferences()` trên `Panel` và chạy `php artisan migrate` (gói `tinovn/tinoleaf` tự đăng ký sẵn migration tạo bảng `tinoleaf_table_preferences` qua `TinoleafMigrations::createTablePreferencesTable()`):
 
-```php
+```php check="tablePreferences"
 $panel->tablePreferences();
 ```
 

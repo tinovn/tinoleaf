@@ -21,12 +21,12 @@ Gọi `.Customizable()` (mật độ mặc định **Thoáng**) hoặc `.Customi
 
 Khi panel chưa bật lưu CSDL, cấu hình tự lưu cục bộ trong `localStorage`. Để lưu bền vững theo từng người dùng trong bảng `tinoleaf_table_preferences`, bật `.TablePreferences()` trên `Panel` và đăng ký migration `tinoleaf.CreateTablePreferencesTable`:
 
-```go
+```go check="NewPanel,TablePreferences"
 panel := tinoleaf.NewPanel[models.User]("admin").
     TablePreferences()
 ```
 
-```go
+```go check="CreateTablePreferencesTable"
 var All = []db.Migration{
     {Name: "2026_12_22_000001_create_tinoleaf_table_preferences_table", Run: tinoleaf.CreateTablePreferencesTable},
 }

@@ -21,7 +21,7 @@ Call `->customizable()` (default **Comfortable** density) or `->customizableComp
 
 Without server persistence, preferences fall back automatically to browser `localStorage`. To sync preferences across browsers per `(panel_id, user_id, table_key)`, call `->tablePreferences()` on the `Panel` and run `php artisan migrate` (the `tinovn/tinoleaf` package auto-registers the `tinoleaf_table_preferences` migration via `TinoleafMigrations::createTablePreferencesTable()`):
 
-```php
+```php check="tablePreferences"
 $panel->tablePreferences();
 ```
 

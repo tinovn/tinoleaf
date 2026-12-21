@@ -21,12 +21,12 @@ Call `.Customizable()` (default **Comfortable** density) or `.CustomizableCompac
 
 Without server persistence, preferences fall back automatically to browser `localStorage`. To sync preferences across browsers per `(panel_id, user_id, table_key)`, call `.TablePreferences()` on the `Panel` and register `tinoleaf.CreateTablePreferencesTable` in your migrations:
 
-```go
+```go check="NewPanel,TablePreferences"
 panel := tinoleaf.NewPanel[models.User]("admin").
     TablePreferences()
 ```
 
-```go
+```go check="CreateTablePreferencesTable"
 var All = []db.Migration{
     {Name: "2026_12_22_000001_create_tinoleaf_table_preferences_table", Run: tinoleaf.CreateTablePreferencesTable},
 }
