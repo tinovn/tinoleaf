@@ -328,10 +328,15 @@ final class ChartWidget extends Widget
             throw new RuntimeException("chart widget `{$this->id}` has no load handler");
         }
 
+        $effectiveRange = $rangeKey !== ''
+            ? $rangeKey
+            : ($context->period === null ? $this->resolveRange('') : '');
+
         $effectiveContext = new WidgetContext(
             user: $context->user,
             timezone: $context->timezone,
-            range: $this->resolveRange($rangeKey),
+            range: $effectiveRange,
+            period: $context->period,
         );
 
         $raw = ($this->fetch)($effectiveContext);

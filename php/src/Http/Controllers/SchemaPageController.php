@@ -101,6 +101,7 @@ final class SchemaPageController
         $relations = [];
         $profileCaps = null;
         $clusterNav = null;
+        $periodSpec = null;
 
         if ($rawPage === '') {
             $pageMeta = new PageMeta(
@@ -109,6 +110,7 @@ final class SchemaPageController
                 can: new Can(create: false, update: false, delete: false),
             );
             $widgets = self::visibleWidgets($panel, $user);
+            $periodSpec = $panel->getDashboardPeriod()?->toSchema($locale);
         } elseif ($rawPage === 'profile' && $panel->getProfile() !== null) {
             $pageMeta = new PageMeta(
                 kind: PageKind::Profile,
@@ -270,6 +272,7 @@ final class SchemaPageController
             notifications: $notifications,
             profile: $profileCaps,
             cluster: $clusterNav,
+            period: $periodSpec,
         );
 
         return new Response(

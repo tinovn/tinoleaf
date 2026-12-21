@@ -35,6 +35,23 @@ final class I18n
         ],
         'unknown_trashed' => ['Bộ lọc thùng rác không hợp lệ.', 'The trash filter is not valid.'],
         'unknown_range' => ['Biểu đồ không có khoảng thời gian này.', 'The chart has no such time range.'],
+        'unknown_period' => ['Kỳ thống kê không hợp lệ.', 'The period is not valid.'],
+        'custom_period_not_allowed' => [
+            'Kỳ tuỳ chọn chưa được bật trên trang tổng quan này.',
+            'Custom date ranges are not enabled on this dashboard.',
+        ],
+        'period_date_required' => [
+            'Ngày phải có định dạng YYYY-MM-DD hợp lệ.',
+            'The date must be a valid YYYY-MM-DD value.',
+        ],
+        'period_date_order' => [
+            'Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.',
+            'The end date must be on or after the start date.',
+        ],
+        'compare_not_allowed' => [
+            'Chế độ so với kỳ trước không hợp lệ hoặc chưa được bật.',
+            'Period comparison is not valid or not enabled.',
+        ],
         'force_delete_conflict' => [
             'Không xoá vĩnh viễn được vì dữ liệu khác vẫn đang liên kết tới bản ghi này.',
             'Could not delete permanently: other data still refers to this record.',
@@ -356,6 +373,13 @@ final class I18n
         return $locale === Locale::En
             ? sprintf('Each tag must be at most %d characters.', $max)
             : sprintf('Mỗi thẻ dài tối đa %d ký tự.', $max);
+    }
+
+    public static function periodMaxDays(Locale $locale, int $maxDays): string
+    {
+        return $locale === Locale::En
+            ? sprintf('The date range may span at most %d days.', $maxDays)
+            : sprintf('Khoảng thời gian tối đa %d ngày.', $maxDays);
     }
 
     private static function countTitle(

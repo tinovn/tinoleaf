@@ -41,5 +41,6 @@ final readonly class Page implements JsonSerializable
         public ?NotificationsConfig $notifications = null,
         public ?ProfileCapabilities $profile = null,
         public ?ClusterNav $cluster = null,
+        public ?DashboardPeriodSpec $period = null,
     ) {}
 }

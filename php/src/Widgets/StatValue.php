@@ -18,6 +18,10 @@ final class StatValue
 
     private ?string $description = null;
 
+    private ?string $previousValue = null;
+
+    private ?float $previousRaw = null;
+
     private function __construct(
         private readonly int|float $value,
         private readonly bool $finite,
@@ -68,6 +72,34 @@ final class StatValue
         return $copy;
     }
 
+    /** Sets the formatted value from the previous comparison period (e.g. "42.100.000 đ"). */
+    public function previousValue(string $text): self
+    {
+        $copy = clone $this;
+        $copy->previousValue = $text;
+
+        return $copy;
+    }
+
+    /**
+     * Records the previous period's raw value, formatting previous_value in the stat's format and
+     * panel locale and setting the percent trend chip when $previous > 0.
+     */
+    public function comparePrevious(int|float $current, int|float $previous): self
+    {
+        $copy = clone $this;
+        $prevFloat = (float) $previous;
+        $currFloat = (float) $current;
+        if (is_finite($prevFloat)) {
+            $copy->previousRaw = $prevFloat;
+            if (is_finite($currFloat) && $prevFloat > 0.0) {
+                $copy->trend = (($currFloat - $prevFloat) / $prevFloat) * 100.0;
+            }
+        }
+
+        return $copy;
+    }
+
     public function isFinite(): bool
     {
         return $this->finite;
@@ -91,6 +123,16 @@ final class StatValue
     public function getDescription(): ?string
     {
         return $this->description;
+    }
+
+    public function getPreviousValue(): ?string
+    {
+        return $this->previousValue;
+    }
+
+    public function getPreviousRaw(): ?float
+    {
+        return $this->previousRaw;
     }
 
     /**

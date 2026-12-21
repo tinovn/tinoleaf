@@ -159,6 +159,14 @@ final class Stat
             $description = ($this->description !== null && $this->description !== '') ? $this->description : null;
         }
 
+        $previousValue = $value->getPreviousValue();
+        if ($previousValue === null || $previousValue === '') {
+            $prevRaw = $value->getPreviousRaw();
+            $previousValue = ($prevRaw !== null && is_finite($prevRaw))
+                ? self::formatStatValue($prevRaw, $this->format, $this->currency, $this->decimals, $locale)
+                : null;
+        }
+
         return new SchemaStat(
             label: $this->label,
             value: $value->getValue(),
@@ -169,6 +177,48 @@ final class Stat
             badge: $badge,
             icon: $this->icon,
             color: $this->color,
+            previous_value: $previousValue,
         );
+    }
+
+    private static function formatStatValue(
+        float $value,
+        StatFormat $format,
+        ?string $currency,
+        ?int $decimals,
+        Locale $locale,
+    ): string {
+        if ($format === StatFormat::Money) {
+            $code = ($currency !== null && $currency !== '') ? $currency : 'VND';
+            $dec = $decimals ?? 0;
+            $scaled = $dec > 0 ? $value / (10 ** $dec) : $value;
+            $formatted = self::formatGroupedNumber($scaled, $dec, $locale);
+            if ($code === 'VND') {
+                return $locale === Locale::Vi ? $formatted.' đ' : '₫'.$formatted;
+            }
+
+            return $formatted.' '.$code;
+        }
+
+        if ($format === StatFormat::Percent) {
+            $dec = $decimals ?? 1;
+
+            return self::formatGroupedNumber($value, $dec, $locale).'%';
+        }
+
+        $dec = $decimals ?? 0;
+
+        return self::formatGroupedNumber($value, $dec, $locale);
+    }
+
+    private static function formatGroupedNumber(float $value, int $decimals, Locale $locale): string
+    {
+        if ($value == 0.0) {
+            $value = 0.0;
+        }
+        $decSep = $locale === Locale::En ? '.' : ',';
+        $thousandsSep = $locale === Locale::En ? ',' : '.';
+
+        return number_format($value, $decimals, $decSep, $thousandsSep);
     }
 }
