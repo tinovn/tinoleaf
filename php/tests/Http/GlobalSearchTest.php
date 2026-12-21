@@ -290,6 +290,35 @@ final class GlobalSearchTest extends TestCase
         }
     }
 
+    public function test_search_builds_resource_table_at_most_once_per_matching_resource(): void
+    {
+        $this->registerPanels(
+            Panel::make('counting')
+                ->path('/counting')
+                ->access(static fn (Authenticatable $u): bool => (bool) ($u->is_admin ?? false))
+                ->resource(GsCountingTableCakeResource::class),
+        );
+
+        $admin = self::makeUser(1, 'admin@example.vn', isAdmin: true);
+        for ($i = 1; $i <= 5; $i++) {
+            GsCakeModel::query()->create(['name' => "Kem đếm {$i}"]);
+        }
+
+        GsCountingTableCakeResource::$tableCalls = 0;
+        $res = $this->actingAs($admin)->getJson('/counting/_search?q='.rawurlencode('Kem đếm'))->assertOk();
+        JsonSchema::assert('GlobalSearchResponse', (string) $res->getContent());
+        $this->assertCount(5, $res->json('hits'));
+        $this->assertSame('Kem đếm 1', $res->json('hits.0.title'));
+        $this->assertSame('Kem đếm 5', $res->json('hits.4.title'));
+        $this->assertSame(1, GsCountingTableCakeResource::$tableCalls);
+
+        GsCountingTableCakeResource::$tableCalls = 0;
+        $empty = $this->actingAs($admin)->getJson('/counting/_search?q=khong-co-ket-qua')->assertOk();
+        JsonSchema::assert('GlobalSearchResponse', (string) $empty->getContent());
+        $this->assertSame([], $empty->json('hits'));
+        $this->assertSame(0, GsCountingTableCakeResource::$tableCalls);
+    }
+
     private function registerSearchPanel(): void
     {
         $this->registerPanels(
@@ -655,4 +684,38 @@ final class GsCapResource5 extends GsCapResourceBase
     protected static string $model = GsCapModel5::class;
 
     protected static ?string $slug = 'cap-5';
+}
+
+final class GsCountingTableCakeResource extends Resource
+{
+    protected static string $model = GsCakeModel::class;
+
+    protected static ?string $slug = 'counting-cakes';
+
+    protected static Icon $icon = Icon::Cube;
+
+    protected static string $label = 'bánh';
+
+    protected static string $pluralLabel = 'Bánh';
+
+    protected static ?string $policy = GsAllowAllPolicy::class;
+
+    public static int $tableCalls = 0;
+
+    public static function query(Authenticatable $user): Builder
+    {
+        return GsCakeModel::query();
+    }
+
+    public static function table(Table $table): Table
+    {
+        self::$tableCalls++;
+
+        return $table->column(TextColumn::make('name')->label('Tên')->searchable());
+    }
+
+    public static function globallySearchableColumns(): array
+    {
+        return ['name'];
+    }
 }

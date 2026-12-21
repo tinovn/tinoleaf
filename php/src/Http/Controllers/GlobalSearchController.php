@@ -115,6 +115,7 @@ final class GlobalSearchController
             $slug = $resourceClass::slug();
             $pluralLabel = $resourceClass::pluralLabel();
             $icon = $resourceClass::icon();
+            $titleColumn = RecordScope::resolveTitleColumn($resourceClass);
             $hasInfolist = ResourceInspector::hasDeclaredInfolist($resourceClass)
                 && ! $resourceClass::infolist(Infolist::make())->isEmpty();
             $hasForm = ResourceInspector::hasDeclaredForm($resourceClass)
@@ -140,7 +141,7 @@ final class GlobalSearchController
                     resource: $slug,
                     resource_label: $pluralLabel,
                     key: $key,
-                    title: RecordScope::recordTitle($resourceClass, $record),
+                    title: RecordScope::formatRecordTitle($resourceClass, $record, $titleColumn),
                     href: $href,
                     icon: $icon,
                     subtitle: $subtitle,
