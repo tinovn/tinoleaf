@@ -114,7 +114,7 @@ final class AdminPanelProvider extends PanelProvider
 
 Each panel can carry its own brand color, chrome color, and logo without touching CSS or rebuilding the frontend:
 
-```php file="app/Providers/WarehousePanelProvider.php" check="Panel,BrandColor,ChromeColor,Logo,LoginScene"
+```php file="app/Providers/WarehousePanelProvider.php" check="Panel,brandColor,chromeColor,logo,loginScene"
 return $panel
     ->id('warehouse')
     ->path('/warehouse')
@@ -132,7 +132,7 @@ return $panel
 
 ## Compact top bar and context picker {#topbar-and-context}
 
-```php check="Panel,CompactTopbar,LoginHero,ContextPicker"
+```php check="Panel,compactTopbar,LoginHero,ContextPicker"
 $panel
     ->compactTopbar()
     ->loginHero(

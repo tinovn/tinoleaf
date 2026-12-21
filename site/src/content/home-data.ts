@@ -238,9 +238,9 @@ const PAIR_CODE = {
     php: buildSample(PHP_HOME_SAMPLES.panel, 20, "php"),
   },
   table: {
-    rust: buildSample(snippet("product-table"), 30, "rust"),
-    go: buildSample(goSnippet("product-table"), 30, "go"),
-    php: buildSample(PHP_HOME_SAMPLES.table, 30, "php"),
+    rust: buildSample(snippet("product-table"), 34, "rust"),
+    go: buildSample(goSnippet("product-table"), 34, "go"),
+    php: buildSample(PHP_HOME_SAMPLES.table, 34, "php"),
   },
   form: {
     rust: buildSample(snippet("product-form"), 26, "rust"),

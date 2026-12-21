@@ -114,7 +114,7 @@ final class AdminPanelProvider extends PanelProvider
 
 Mỗi panel có thể mang màu thương hiệu, màu khung và ảnh logo riêng mà không cần chỉnh CSS hay dựng lại bộ hiển thị React:
 
-```php file="app/Providers/WarehousePanelProvider.php" check="Panel,BrandColor,ChromeColor,Logo,LoginScene"
+```php file="app/Providers/WarehousePanelProvider.php" check="Panel,brandColor,chromeColor,logo,loginScene"
 return $panel
     ->id('warehouse')
     ->path('/warehouse')
@@ -132,7 +132,7 @@ return $panel
 
 ## Thanh trên gọn và chọn ngữ cảnh làm việc {#thanh-tren-va-ngu-canh}
 
-```php check="Panel,CompactTopbar,LoginHero,ContextPicker"
+```php check="Panel,compactTopbar,LoginHero,ContextPicker"
 $panel
     ->compactTopbar()
     ->loginHero(
