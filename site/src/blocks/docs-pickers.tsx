@@ -1,5 +1,5 @@
 "use client";
-// Sidebar Edition ("Rust · Laravel for Rust" / "Go · Laravel Go") and Version ("0.x") pickers.
+// Sidebar Edition ("Rust · Laravel for Rust" / "Go · Laravel Go" / "PHP · Laravel PHP") and Version ("0.x") pickers.
 // Switching editions keeps the matching page slug or falls back to the section overview when edition-specific.
 import { cx, FOCUS_RING, useTinoLink } from "@tino/ui";
 import { Check, ChevronsUpDown } from "lucide-react";
@@ -14,7 +14,7 @@ export interface DocsPickersProps {
   lang: Lang;
   edition: DocEdition;
   currentSlug: string;
-  otherEditionSlugs: readonly string[];
+  editionSlugs: Record<DocEdition, readonly string[]>;
   onNavigated?: () => void;
 }
 
@@ -22,7 +22,7 @@ export function DocsEditionAndVersionPickers({
   lang,
   edition,
   currentSlug,
-  otherEditionSlugs,
+  editionSlugs,
   onNavigated,
 }: DocsPickersProps) {
   const s = siteText(lang);
@@ -61,6 +61,7 @@ export function DocsEditionAndVersionPickers({
   const editions: Array<{ id: DocEdition; name: string; sub: string }> = [
     { id: "rust", name: "Rust", sub: s.editionRustSub },
     { id: "go", name: "Go", sub: s.editionGoSub },
+    { id: "php", name: "PHP", sub: s.editionPhpSub },
   ];
   const currentEditionMeta = editions.find((item) => item.id === edition) ?? editions[0]!;
 
@@ -70,7 +71,7 @@ export function DocsEditionAndVersionPickers({
       return;
     }
     writeStack(nextEdition);
-    const targetSlug = switchEditionSlug(currentSlug, otherEditionSlugs);
+    const targetSlug = switchEditionSlug(currentSlug, editionSlugs[nextEdition]);
     onNavigated?.();
     navigate(docPath(targetSlug, lang, nextEdition));
   };

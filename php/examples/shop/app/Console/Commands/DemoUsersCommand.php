@@ -4,9 +4,16 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Models\Order;
 use App\Models\User;
+use App\Providers\AdminPanelProvider;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
+use Tinoleaf\Notifications\PanelNotification;
+use Tinoleaf\Schema\NotificationStatus;
+use Tinoleaf\Tinoleaf;
 
 /**
  * Creates the sample users of the panel's end-to-end tests: admin@example.com (owner) and
@@ -85,9 +92,67 @@ final class DemoUsersCommand extends Command
             );
         }
 
+        self::seedDemoNotificationsForEmail('admin@example.com');
+
         $this->info('Đã tạo admin@example.com, admin2@example.com, kho@example.com và user@example.com.');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Creates 2 unread panel "admin" notifications for $user (one pointing to the newest order's
+     * view page) when $user has no notifications in that panel yet.
+     */
+    public static function seedDemoNotifications(User $user): void
+    {
+        if (! Schema::hasTable(Tinoleaf::NOTIFICATIONS_TABLE)) {
+            return;
+        }
+
+        $existing = DB::table(Tinoleaf::NOTIFICATIONS_TABLE)
+            ->where('panel_id', 'admin')
+            ->where('recipient_id', (string) $user->getAuthIdentifier())
+            ->count();
+
+        if ($existing > 0) {
+            return;
+        }
+
+        $base = AdminPanelProvider::adminPath();
+
+        PanelNotification::make(NotificationStatus::Warning, 'Tiramisu hộp đã hết tồn kho')
+            ->body('Sản phẩm BK-0188 hiện còn 0 cái, cần nhập thêm.')
+            ->href("{$base}/products?q=BK-0188")
+            ->send('admin', $user);
+
+        $latest = Order::query()
+            ->orderByDesc('placed_at')
+            ->orderByDesc('id')
+            ->first();
+
+        if ($latest instanceof Order) {
+            PanelNotification::make(NotificationStatus::Success, "Đơn hàng mới #{$latest->code}")
+                ->body('Đơn mới đang chờ xác nhận và giao hàng.')
+                ->href("{$base}/orders/{$latest->id}")
+                ->send('admin', $user);
+
+            return;
+        }
+
+        PanelNotification::make(NotificationStatus::Info, 'Hộp thư thông báo đã sẵn sàng')
+            ->body('Các cập nhật đơn hàng mới sẽ xuất hiện tại đây.')
+            ->href("{$base}/orders")
+            ->send('admin', $user);
+    }
+
+    private static function seedDemoNotificationsForEmail(string $email): void
+    {
+        $user = User::query()->where('email', $email)->first();
+        if (! $user instanceof User) {
+            return;
+        }
+
+        self::seedDemoNotifications($user);
     }
 
     private function readPassword(): string

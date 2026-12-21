@@ -57,6 +57,8 @@ final class SqliteSearchTest extends TestCase
 
     public function test_search_returns_identical_results_with_nested_replace_and_tinoleaf_fold(): void
     {
+        $this->requireSqlite();
+
         $connection = DB::connection();
 
         // Phase 1: tinoleaf_fold is not registered yet -> fallback nested replace().
@@ -73,6 +75,8 @@ final class SqliteSearchTest extends TestCase
 
     public function test_listen_registers_open_connections_and_reregisters_after_reconnect(): void
     {
+        $this->requireSqlite();
+
         $connection = DB::connection();
         // Force the SQLite connection open before listen() is attached.
         $connection->selectOne('select 1');

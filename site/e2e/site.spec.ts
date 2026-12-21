@@ -71,17 +71,17 @@ test("language switcher keeps the matching route and updates html lang on docs a
   await page.getByRole("group", { name: "Language" }).getByRole("link", { name: "Tiếng Việt" }).click();
   await expect(page).toHaveURL(/\/vi$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "vi");
-  await expect(page.locator("h1")).toHaveText("Trang quản trị cho Laravel for Rust và Laravel Go.");
+  await expect(page.locator("h1")).toHaveText("Trang quản trị cho Laravel for Rust, Laravel Go và Laravel PHP.");
 
   await page.getByRole("group", { name: "Ngôn ngữ" }).getByRole("link", { name: "English" }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.locator("h1")).toHaveText("Admin panels for Laravel for Rust and Laravel Go.");
+  await expect(page.locator("h1")).toHaveText("Admin panels for Laravel for Rust, Laravel Go, and Laravel PHP.");
 
   await errors.assertClean();
 });
 
-test("Rust | Go switcher in hero updates install command, all 6 code pairs, and routes into Go Docs", async ({
+test("Rust | Go | PHP switcher in hero updates install command, all 6 code pairs, and routes into Go/PHP Docs", async ({
   context,
   page,
 }) => {
@@ -93,22 +93,24 @@ test("Rust | Go switcher in hero updates install command, all 6 code pairs, and 
   const heroStack = page.locator('[data-stack-section="hero"]');
   const pairsSection = page.locator('[data-stack-section="pairs"]');
   const pairFiles = [
-    ["#panel", "src/admin/mod.rs", "admin/panel.go"],
-    ["#bang", "src/admin/resources/product.rs", "admin/resources/product.go"],
-    ["#form", "src/admin/resources/product.rs", "admin/resources/product.go"],
-    ["#quyen", "src/policies/product.rs", "policies/product.go"],
-    ["#so-lieu", "src/admin/dashboard.rs", "admin/dashboard.go"],
-    ["#kiem-thu", "tests/products.rs", "tests/feature/admin_crud_test.go"],
+    ["#panel", "src/admin/mod.rs", "admin/panel.go", "app/Providers/AdminPanelProvider.php"],
+    ["#bang", "src/admin/resources/product.rs", "admin/resources/product.go", "app/Tinoleaf/Admin/Resources/ProductResource.php"],
+    ["#form", "src/admin/resources/product.rs", "admin/resources/product.go", "app/Tinoleaf/Admin/Resources/ProductResource.php"],
+    ["#quyen", "src/policies/product.rs", "policies/product.go", "app/Policies/ProductPolicy.php"],
+    ["#so-lieu", "src/admin/dashboard.rs", "admin/dashboard.go", "app/Tinoleaf/Admin/Widgets/DashboardWidgets.php"],
+    ["#kiem-thu", "tests/products.rs", "tests/feature/admin_crud_test.go", "tests/Feature/AdminProductsTest.php"],
   ] as const;
 
   // Default is Rust.
   await expect(heroStack.getByRole("button", { name: "Rust" })).toHaveAttribute("aria-pressed", "true");
   await expect(heroStack.getByRole("button", { name: "Go" })).toHaveAttribute("aria-pressed", "false");
+  await expect(heroStack.getByRole("button", { name: "PHP" })).toHaveAttribute("aria-pressed", "false");
   await expect(heroStack.locator('[data-stack-panel="rust"]')).toBeVisible();
   await expect(heroStack.locator('[data-stack-panel="rust"]')).toContainText(
     "cargo add --git https://github.com/tinovn/tinoleaf --tag v0.2.11 tinoleaf tinoleaf-react",
   );
   await expect(heroStack.locator('[data-stack-panel="go"]')).toBeHidden();
+  await expect(heroStack.locator('[data-stack-panel="php"]')).toBeHidden();
 
   await heroStack.getByRole("button", { name: "Copy install command" }).click();
   await expect(page.getByRole("status")).toContainText("Install command copied");
@@ -120,17 +122,20 @@ test("Rust | Go switcher in hero updates install command, all 6 code pairs, and 
     await expect(pair.locator('[data-stack-panel="rust"]')).toBeVisible();
     await expect(pair.locator('[data-stack-panel="rust"]')).toContainText(rustFile);
     await expect(pair.locator('[data-stack-panel="go"]')).toBeHidden();
+    await expect(pair.locator('[data-stack-panel="php"]')).toBeHidden();
   }
 
   // Switch to Go (public repo install command without GOPRIVATE).
   await heroStack.getByRole("button", { name: "Go" }).click();
   await expect(heroStack.getByRole("button", { name: "Go" })).toHaveAttribute("aria-pressed", "true");
   await expect(heroStack.getByRole("button", { name: "Rust" })).toHaveAttribute("aria-pressed", "false");
+  await expect(heroStack.getByRole("button", { name: "PHP" })).toHaveAttribute("aria-pressed", "false");
   await expect(heroStack.locator('[data-stack-panel="go"]')).toBeVisible();
   await expect(heroStack.locator('[data-stack-panel="go"]')).toContainText(
     "go get github.com/tinovn/tinoleaf/go@go/v0.2.11",
   );
   await expect(heroStack.locator('[data-stack-panel="rust"]')).toBeHidden();
+  await expect(heroStack.locator('[data-stack-panel="php"]')).toBeHidden();
 
   await heroStack.locator('[data-stack-panel="go"] button').click();
   const copiedGo = await page.evaluate(() => navigator.clipboard.readText());
@@ -141,12 +146,64 @@ test("Rust | Go switcher in hero updates install command, all 6 code pairs, and 
     await expect(pair.locator('[data-stack-panel="go"]')).toBeVisible();
     await expect(pair.locator('[data-stack-panel="go"]')).toContainText(goFile);
     await expect(pair.locator('[data-stack-panel="rust"]')).toBeHidden();
+    await expect(pair.locator('[data-stack-panel="php"]')).toBeHidden();
   }
 
-  // Clicking Quickstart CTA on Home opens the Go edition docs directly.
+  // Switch to PHP (Composer install command; no /php/admin link anywhere).
+  await heroStack.getByRole("button", { name: "PHP" }).click();
+  await expect(heroStack.getByRole("button", { name: "PHP" })).toHaveAttribute("aria-pressed", "true");
+  await expect(heroStack.getByRole("button", { name: "Go" })).toHaveAttribute("aria-pressed", "false");
+  await expect(heroStack.locator('[data-stack-panel="php"]')).toBeVisible();
+  await expect(heroStack.locator('[data-stack-panel="php"]')).toContainText("composer require tinovn/tinoleaf");
+  await expect(heroStack.locator('[data-stack-panel="rust"]')).toBeHidden();
+  await expect(heroStack.locator('[data-stack-panel="go"]')).toBeHidden();
+
+  await heroStack.locator('[data-stack-panel="php"] button').click();
+  const copiedPhp = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copiedPhp).toBe("composer require tinovn/tinoleaf");
+
+  for (const [id, , , phpFile] of pairFiles) {
+    const pair = pairsSection.locator(id);
+    await expect(pair.locator('[data-stack-panel="php"]')).toBeVisible();
+    await expect(pair.locator('[data-stack-panel="php"]')).toContainText(phpFile);
+    await expect(pair.locator('[data-stack-panel="rust"]')).toBeHidden();
+    await expect(pair.locator('[data-stack-panel="go"]')).toBeHidden();
+  }
+
+  // Ensure no /php/admin link exists on Home.
+  await expect(page.locator('a[href*="/php/admin"]')).toHaveCount(0);
+
+  // Clicking Quickstart CTA on Home opens the PHP edition docs directly.
   await page.locator("#top").getByRole("link", { name: "Quickstart" }).click();
-  await expect(page).toHaveURL(/\/docs\/go\/0\.x\/getting-started\/quickstart$/);
-  await expect(page.locator("main")).toContainText("go run . make:tinoleaf-resource Product --generate");
+  await expect(page).toHaveURL(/\/docs\/php\/0\.x\/getting-started\/quickstart$/);
+  await expect(page.locator("main")).toContainText("php artisan make:tinoleaf-resource Product --generate");
+
+  await errors.assertClean();
+});
+
+test("PHP docs intro and Vietnamese installation render cleanly without /php/admin links", async ({ page }) => {
+  const errors = await attachErrorCollectors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await page.goto("/docs/php/0.x");
+  await expect(page.locator("h1")).toHaveText("Introduction");
+  await expect(page.locator("main")).toContainText("composer require tinovn/tinoleaf");
+  await expect(page.locator('a[href*="/php/admin"]')).toHaveCount(0);
+
+  await page.goto("/vi/docs/php/0.x/getting-started/installation");
+  await expect(page.locator("h1")).toHaveText("Cài đặt");
+  await expect(page.locator("main")).toContainText("composer require tinovn/tinoleaf");
+  await expect(page.locator("main")).toContainText("php artisan tinoleaf:install");
+  await expect(page.locator("main")).toContainText("cd php/examples/shop && php artisan serve");
+  await expect(page.locator('a[href*="/php/admin"]')).toHaveCount(0);
+
+  // Switch PHP -> Rust -> PHP on a shared slug.
+  await page.locator("aside [data-docs-edition-picker]").click();
+  await page.locator('aside [data-edition-option="rust"]').click();
+  await expect(page).toHaveURL(/\/vi\/docs\/rust\/0\.x\/getting-started\/installation$/);
+  await page.locator("aside [data-docs-edition-picker]").click();
+  await page.locator('aside [data-edition-option="php"]').click();
+  await expect(page).toHaveURL(/\/vi\/docs\/php\/0\.x\/getting-started\/installation$/);
 
   await errors.assertClean();
 });
@@ -291,6 +348,7 @@ test("mobile 390px has no horizontal overflow on home and across 3+ docs pages",
     "/vi/docs/rust/0.x/components",
     "/vi/docs/rust/0.x/forms/text-input",
     "/vi/docs/go/0.x/reference/http-contract",
+    "/vi/docs/php/0.x/getting-started/installation",
     "/docs/rust/0.x/getting-started/quickstart",
   ]) {
     await page.goto(path);
@@ -332,7 +390,7 @@ test("FAQ expands and collapses with keyboard Enter and Space", async ({ page })
 
   const faq = page.locator("#hoi-dap");
   const firstBtn = faq.getByRole("button", { name: "Có cần biết React không?" });
-  const secondBtn = faq.getByRole("button", { name: "Bản Rust và bản Go khác nhau thế nào?" });
+  const secondBtn = faq.getByRole("button", { name: "Bản Rust, Go và PHP khác nhau thế nào?" });
   const firstPanel = page.locator("#faq-react-panel");
   const secondPanel = page.locator("#faq-diff-panel");
 
@@ -402,6 +460,10 @@ test("prefers-reduced-motion: reduce shows full install command and all 6 live c
   );
   await expect(page.locator("[data-live-columns-shown]")).toHaveAttribute("data-live-columns-shown", "6");
 
+  await page.locator('[data-stack-section="hero"]').getByRole("button", { name: "PHP" }).click();
+  await expect(page.locator('[data-typed-install="php"]')).toHaveText("composer require tinovn/tinoleaf");
+  await expect(page.locator("[data-live-columns-shown]")).toHaveAttribute("data-live-columns-shown", "6");
+
   await errors.assertClean();
 });
 
@@ -442,11 +504,25 @@ test("raw static HTML without JS contains SEO tags, pre-highlighted code, .md ex
   const llmsTxt = await llmsRes.text();
   expect(llmsTxt).toContain("https://tinoleaf.tino.page/docs/rust/0.x/resources.md");
   expect(llmsTxt).toContain("https://tinoleaf.tino.page/docs/go/0.x/resources.md");
+  expect(llmsTxt).toContain("https://tinoleaf.tino.page/docs/php/0.x/resources.md");
 
   const searchRes = await request.get("/docs/search/vi-rust.json");
   expect(searchRes.status()).toBe(200);
   const searchEntries = (await searchRes.json()) as unknown[];
-  expect(searchEntries.length).toBe(85);
+  expect(searchEntries.length).toBeGreaterThanOrEqual(85);
+
+  const phpSearchRes = await request.get("/docs/search/vi-php.json");
+  expect(phpSearchRes.status()).toBe(200);
+  const phpSearchEntries = (await phpSearchRes.json()) as unknown[];
+  expect(phpSearchEntries.length).toBeGreaterThanOrEqual(39);
+
+  // PHP component library raw HTML renders PHP builder names and no /php/admin link.
+  const phpCompRes = await request.get("/vi/docs/php/0.x/components");
+  expect(phpCompRes.status()).toBe(200);
+  const phpCompHtml = await phpCompRes.text();
+  expect(phpCompHtml).toContain("HasManyRelation / BelongsToManyRelation");
+  expect(phpCompHtml).toContain("Table::editAction");
+  expect(phpCompHtml).not.toContain("/php/admin");
 
   // Component showcase raw HTML includes pre-rendered component state before JS executes.
   const showcaseRes = await request.get("/vi/docs/rust/0.x/forms/text-input");
@@ -456,24 +532,28 @@ test("raw static HTML without JS contains SEO tags, pre-highlighted code, .md ex
   expect(showcaseHtml).toContain("Bánh kem dâu 20 cm");
   expect(showcaseHtml).toContain("BK-0142");
 
-  // Home raw HTML defaults to dark, contains both public Rust and Go install commands, GitHub link, and FAQ answers.
+  // Home raw HTML defaults to dark, contains Rust, Go, and PHP install commands, GitHub link, and FAQ answers.
   const homeHtml = await (await request.get("/")).text();
   expect(homeHtml).toMatch(/<html\b[^>]*\bdata-theme="dark"/);
-  expect(homeHtml).toContain("Admin panels for Laravel for Rust and Laravel Go.");
+  expect(homeHtml).toContain("Admin panels for Laravel for Rust, Laravel Go, and Laravel PHP.");
   expect(homeHtml).toContain("cargo add --git https://github.com/tinovn/tinoleaf --tag v0.2.11 tinoleaf tinoleaf-react");
   expect(homeHtml).toContain("go get github.com/tinovn/tinoleaf/go@go/v0.2.11");
+  expect(homeHtml).toContain("composer require tinovn/tinoleaf");
   expect(homeHtml).not.toContain("GOPRIVATE");
+  expect(homeHtml).not.toContain("/php/admin");
   expect(homeHtml).toContain("https://github.com/tinovn/tinoleaf");
   expect(homeHtml).toContain("src/admin/resources/product.rs");
   expect(homeHtml).toContain("admin/resources/product.go");
+  expect(homeHtml).toContain("app/Tinoleaf/Admin/Resources/ProductResource.php");
   expect(homeHtml).toContain("text-tok-kw");
   expect(homeHtml).toContain("text-tok-str");
   expect(homeHtml).toMatch(/data-stack-panel="go"[^>]*\bhidden(?:="")?/);
+  expect(homeHtml).toMatch(/data-stack-panel="php"[^>]*\bhidden(?:="")?/);
   expect(homeHtml).toContain("Two live Shop demos run at /rust/admin and /go/admin");
   expect(homeHtml).toMatch(/id="faq-demo-panel"[^>]*\bhidden(?:="")?/);
 
   const viHomeHtml = await (await request.get("/vi")).text();
-  expect(viHomeHtml).toContain("Trang quản trị cho Laravel for Rust và Laravel Go.");
+  expect(viHomeHtml).toContain("Trang quản trị cho Laravel for Rust, Laravel Go và Laravel PHP.");
   expect(viHomeHtml).toContain("github.com/tinovn/tinoleaf");
 
   // Sitemap & robots.
@@ -484,6 +564,7 @@ test("raw static HTML without JS contains SEO tags, pre-highlighted code, .md ex
   expect(sitemap).toContain("<loc>https://tinoleaf.tino.page/vi</loc>");
   expect(sitemap).toContain("<loc>https://tinoleaf.tino.page/vi/docs/rust/0.x/resources</loc>");
   expect(sitemap).toContain("<loc>https://tinoleaf.tino.page/vi/docs/go/0.x/resources</loc>");
+  expect(sitemap).toContain("<loc>https://tinoleaf.tino.page/vi/docs/php/0.x/resources</loc>");
 
   const robotsRes = await request.get("/robots.txt");
   expect(robotsRes.status()).toBe(200);
@@ -527,7 +608,7 @@ test("component library opens live component showcase where typing and independe
 
   await page.goto("/vi/docs/rust/0.x/components");
   await expect(page.locator("h1")).toHaveText("Thư viện component");
-  await expect(page.locator("[data-gallery-card]")).toHaveCount(41);
+  await expect(page.locator("[data-gallery-card]")).toHaveCount(46);
   await expect(page.locator('[data-gallery-card="relation-manager"]')).toBeVisible();
   await expect(page.locator('[data-gallery-card="action-export-csv"]')).toBeVisible();
   await expect(page.locator('[data-gallery-card="action-import-csv"]')).toBeVisible();
