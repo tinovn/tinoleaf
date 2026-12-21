@@ -12,65 +12,7 @@ order: 40.87
 
 The PHP Shop example uses `Repeater::make('option_groups')` for product option groups (2 levels: option groups → option values) with a server-owned `locked` flag, conditional `visibleWhen`, conditional `disabledWhen`, and dependent `optionsUsing` / `dependsOn`:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="Repeater,TextInput,Select,Condition,OptionsContext,label,hint,columnSpanFull,addLabel,itemKey,itemLabel,lockField,collapsible,cloneable,minItems,maxItems,columns,field,required,maxLength,disabledWhen,visibleWhen,default,option,placeholder,searchable,optionsUsing,dependsOn"
-Repeater::make('option_groups')
-    ->label('Option groups')
-    ->hint('Groups already referenced by orders are locked by the server and cannot be removed.')
-    ->columnSpanFull()
-    ->addLabel('Add option group')
-    ->itemKey('code')
-    ->itemLabel('name')
-    ->lockField('locked')
-    ->collapsible()
-    ->cloneable()
-    ->maxItems(10)
-    ->columns(2)
-    ->field(TextInput::make('name')->label('Group name')->required()->maxLength(80))
-    ->field(
-        Select::make('display')
-            ->label('Display style')
-            ->required()
-            ->disabledWhen(Condition::eq('locked', true))
-            ->default('buttons')
-            ->option('buttons', 'Buttons')
-            ->option('dropdown', 'Dropdown')
-            ->option('swatch', 'Swatch'),
-    )
-    ->field(
-        TextInput::make('swatch_note')
-            ->label('Swatch note')
-            ->visibleWhen(Condition::eq('display', 'swatch'))
-            ->columnSpanFull(),
-    )
-    ->field(
-        Select::make('show_if_group')
-            ->label('Show when group selected')
-            ->placeholder('Always show')
-            ->optionsUsing(static fn (OptionsContext $oc): array => self::precedingOptionGroups($oc)),
-    )
-    ->field(
-        Select::make('show_if_value')
-            ->label('Show when value selected')
-            ->visibleWhen(Condition::filled('show_if_group'))
-            ->placeholder('Choose a value from the group above')
-            ->searchable()
-            ->optionsUsing(static fn (OptionsContext $oc): array => self::selectedGroupValues($oc))
-            ->dependsOn('show_if_group'),
-    )
-    ->field(
-        Repeater::make('values')
-            ->label('Option values')
-            ->visibleWhen(Condition::in('display', ['buttons', 'dropdown']))
-            ->columnSpanFull()
-            ->addLabel('Add value')
-            ->itemKey('code')
-            ->itemLabel('label')
-            ->lockField('locked')
-            ->minItems(1)
-            ->maxItems(30)
-            ->field(TextInput::make('label')->label('Label')->required()->maxLength(40)),
-    );
-```
+{{php-snippet:product-option-groups}}
 
 ## Supported column types {#supported-column-types}
 
@@ -120,6 +62,8 @@ Repeater::make('values')
 
 `Select` and `MultiSelect` sub-fields inside a `Repeater` (both levels, on main resource forms — not in `RelationManager` forms) support `->optionsUsing(..)` and `->dependsOn(..)`. When a sibling dependency changes, the renderer posts to `POST {path}/_options/{resource}/{field_path}` using a dotted path without indexes (such as `option_groups.show_if_value`), sending `form`, `item`, and `item_index` (`[1]` or `[1, 0]`). On save, the server re-runs the callback for every visible, unlocked item and rejects disallowed values with `422` at the exact item path (such as `option_groups.1.show_if_value`).
 
+{{php-snippet:product-dependent-options}}
+
 ## Boot checks {#boot-checks}
 
 `Panel::check()` refuses to start with an actionable error if:
@@ -147,39 +91,7 @@ Before running `Resource::rules()` and `mutateFormDataBeforeCreate` / `mutateFor
 
 Tinoleaf never generates `itemKey` values automatically; assign incremental codes (such as `g_<n>` / `v_<n>`) before saving so key formats stay under application control:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="Repeater"
-private static function assignOptionGroupCodes(array $groups): array
-{
-    $maxGroup = 0;
-    $maxValue = 0;
-
-    foreach ($groups as $group) {
-        if (is_string($group['code'] ?? null) && str_starts_with($group['code'], 'g_')) {
-            $maxGroup = max($maxGroup, (int) substr($group['code'], 2));
-        }
-        foreach (($group['values'] ?? []) as $value) {
-            if (is_string($value['code'] ?? null) && str_starts_with($value['code'], 'v_')) {
-                $maxValue = max($maxValue, (int) substr($value['code'], 2));
-            }
-        }
-    }
-
-    foreach ($groups as &$group) {
-        if (empty($group['code'])) {
-            $group['code'] = 'g_' . (++$maxGroup);
-        }
-        if (isset($group['values']) && is_array($group['values'])) {
-            foreach ($group['values'] as &$value) {
-                if (empty($value['code'])) {
-                    $value['code'] = 'v_' . (++$maxValue);
-                }
-            }
-        }
-    }
-
-    return $groups;
-}
-```
+{{php-snippet:product-option-group-codes}}
 
 ## Displaying on view pages {#view-page}
 

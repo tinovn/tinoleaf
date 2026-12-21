@@ -24,33 +24,7 @@ Every column builder in `Tinoleaf\Tables\Columns` starts with `::make($column)` 
 
 `TextColumn::description` displays a second column from the same row underneath the primary value (such as email below customer name in `CustomerResource`), while `->mono()` and `->copyable()` format codes like order numbers and SKUs:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/CustomerResource.php" check="Table,TextColumn,BadgeColumn,SelectFilter,SortDirection,CsvExport,Color"
-Table::make()
-    ->column(TextColumn::make('name')->label('Customer')->description('email')->searchable()->sortable())
-    ->column(
-        BadgeColumn::make('tier')
-            ->label('Tier')
-            ->option('vip', 'VIP', Color::Success)
-            ->option('regular', 'Regular', Color::Neutral)
-    )
-    ->filter(
-        SelectFilter::make('tier')
-            ->label('Tier')
-            ->option('vip', 'VIP')
-            ->option('regular', 'Regular')
-            ->chips()
-    )
-    ->defaultSort('name', SortDirection::Asc)
-    ->viewAction()
-    ->editAction()
-    ->deleteAction()
-    ->bulkDeleteAction()
-    ->exportCsv(
-        CsvExport::make()
-            ->filename('khach-hang.csv')
-            ->canExport([CustomerPolicy::class, 'viewAny']),
-    );
-```
+{{php-snippet:customer-table}}
 
 > [!NOTE]
 > The table search box queries columns marked `->searchable()`. A column attached only via `->description(..)` is not searched automatically — declare SKU as its own `->searchable()` column (with `->hideBelow(Breakpoint::Md)` on mobile) when users need to search by SKU.
@@ -59,15 +33,7 @@ Table::make()
 
 `BadgeColumn` maps stored string or enum values to localized labels and semantic `Color` cases (`Color::Success`, `Color::Warning`, `Color::Danger`, `Color::Info`, `Color::Neutral`):
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/OrderResource.php" check="BadgeColumn,label,option,Color"
-BadgeColumn::make('status')
-    ->label('Status')
-    ->option('new', 'Pending', Color::Warning)
-    ->option('ship', 'Shipping', Color::Info)
-    ->option('paid', 'Paid', Color::Success)
-    ->option('cancel', 'Cancelled', Color::Danger)
-    ->option('refund', 'Refunded', Color::Neutral);
-```
+{{php-snippet:order-badge}}
 
 ## Responsive hiding {#responsive-hiding}
 

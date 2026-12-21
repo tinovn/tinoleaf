@@ -12,29 +12,7 @@ order: 40.92
 
 ## Cách dùng {#cach-dung}
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="Form,Tab,Section,TextInput,Textarea,Toggle,Icon"
-Form::make()->tabs(
-    Tab::make('thong-tin', 'Thông tin & Giá')
-        ->icon(Icon::Cube)
-        ->section(
-            Section::make('Thông tin sản phẩm')
-                ->columns(3)
-                ->field(TextInput::make('name')->label('Tên')->columnSpan(2)->required())
-                ->field(TextInput::make('sku')->label('SKU')->mono()->required()),
-        ),
-    Tab::make('mo-ta', 'Mô tả & Tuỳ chọn')
-        ->icon(Icon::Sliders)
-        ->section(
-            Section::make('Mô tả')
-                ->field(Textarea::make('description')->label('Mô tả')),
-        )
-        ->section(
-            Section::make('Hiển thị')
-                ->aside()
-                ->field(Toggle::make('is_visible')->label('Hiện trên cửa hàng')->default(true)),
-        ),
-);
-```
+{{php-snippet:product-form}}
 
 ## Các tuỳ chọn {#tuy-chon}
 

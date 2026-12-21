@@ -48,26 +48,7 @@ $table->deleteAction();
 
 Mặc định `Resource::deleteRecord` gọi `$record->delete()` trên thể hiện Eloquent để giữ đủ sự kiện và observer của model (trả `204 No Content`). Bạn có thể ghi đè `deleteRecord` để ném ngoại lệ HTTP `409` rõ nghĩa khi còn bản ghi phụ thuộc:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/CategoryResource.php" check="Table,deleteAction"
-use App\Models\Category;
-use App\Models\Product;
-use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Database\Eloquent\Model;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
-
-public static function deleteRecord(Model $record, Authenticatable $user): void
-{
-    /** @var Category $record */
-    $products = Product::query()->where('category_id', $record->id)->count();
-    if ($products > 0) {
-        throw new ConflictHttpException(
-            "Danh mục {$record->name} còn {$products} sản phẩm: chuyển sản phẩm sang danh mục khác trước khi xoá."
-        );
-    }
-
-    $record->delete();
-}
-```
+{{php-snippet:category-delete}}
 
 ## Kiểm thử {#kiem-thu}
 

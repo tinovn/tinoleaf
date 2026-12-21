@@ -172,7 +172,13 @@ export function writeSnippetsModule(outFile = OUT_FILE) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv.includes("--write")) {
     const snippets = writeSnippetsModule();
-    console.log(`site/src/content/snippets.gen.ts: ${Object.keys(snippets).length} snippets verified`);
+    const keys = Object.keys(snippets);
+    const goCount = keys.filter((k) => k.startsWith("go:")).length;
+    const phpCount = keys.filter((k) => k.startsWith("php:")).length;
+    const rustCount = keys.length - goCount - phpCount;
+    console.log(
+      `site/src/content/snippets.gen.ts: ${keys.length} snippets verified (${rustCount} Rust, ${goCount} Go, ${phpCount} PHP)`,
+    );
   } else {
     for (const [id, { file, code }] of Object.entries(extractAllSnippets())) {
       console.log(`${id}\t${file}\t${code.split("\n").length} lines`);

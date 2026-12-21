@@ -9,7 +9,11 @@ order: 35
 
 ## Full-table or user-scoped queries {#declare-query}
 
-When authorized users may access all records, return `Product::query()`. When staff or branch accounts should only see their own slice of data, add a `where(...)` clause keyed off `$user`:
+When authorized users may access all records, return `Product::query()` as in `php/examples/shop`:
+
+{{php-snippet:product-access}}
+
+When staff or branch accounts should only see their own slice of data, add a `where(...)` clause keyed off `$user`:
 
 ```php file="app/Tinoleaf/Admin/Resources/OrderResource.php" check="Resource,Authenticatable,Builder"
 public static function query(Authenticatable $user): Builder

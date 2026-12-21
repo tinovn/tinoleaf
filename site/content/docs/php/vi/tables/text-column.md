@@ -110,25 +110,13 @@ TextColumn::make('sku')->hideBelow(Breakpoint::Md);
 
 Cắt ngắn hiển thị ô ở tối đa `$chars` ký tự (`1..500`, `Panel::check()` dừng khởi động nếu ngoài khoảng này) kèm tooltip xem đủ nội dung khi rê chuột hoặc focus. Máy chủ luôn giữ nguyên toàn bộ văn bản trong `_rows`, `TableWidget` và xuất CSV.
 
-```php file="php/examples/shop/app/Tinoleaf/Warehouse/Resources/WarehouseOrderResource.php" check="TextColumn,label,limit,hideBelow,Breakpoint"
-TextColumn::make('note')
-    ->label('Ghi chú')
-    ->limit(40)
-    ->hideBelow(Breakpoint::Md);
-```
+{{php-snippet:order-note-limit}}
 
 ### `url` và `download` {#url-download}
 
 Gắn liên kết cho từng ô bằng `->url(fn (Model $record): ?string)` (trả `''` hoặc `null` để bỏ liên kết ở dòng đó), áp dụng đồng nhất cho `_rows`, bảng của `RelationManager` và `TableWidget`. Gọi thêm `->download()` để đánh dấu `link: "download"` (bộ hiển thị vẽ thẻ `<a href download>` và biểu tượng tải xuống). Bộ hiển thị luôn vẽ thẻ `<a href>` thường đi thẳng không qua router SPA để đường tải tệp hay đường có tiền tố `_` hoạt động tự nhiên.
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/OrderResource.php" check="TextColumn,label,mono,searchable,sortable,url"
-TextColumn::make('code')
-    ->label('Đơn')
-    ->mono()
-    ->searchable()
-    ->sortable()
-    ->url(static fn (Order $order): string => "/admin/orders/{$order->id}");
-```
+{{php-snippet:order-code-link}}
 
 - **Luật URL:** chuỗi phải bắt đầu bằng `/`, ký tự thứ hai không phải `/` (chặn `//evil`), không chứa `\`, không chứa khoảng trắng hay ký tự điều khiển, và dài tối đa `2048` ký tự. URL sai luật bị máy chủ bỏ khỏi `_urls` (ghi `warn` tối đa một lần cho mỗi cột trong một request) và bộ hiển thị kiểm lại trước khi vẽ.
 - **Kiểm lúc khởi động:** gọi `->download()` mà không có `->url(..)` sẽ dừng khởi động tại `Panel::check()`.

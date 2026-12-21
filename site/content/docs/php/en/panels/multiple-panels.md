@@ -25,38 +25,11 @@ Each panel maintains its own `id`, `path`, branding (`brand`, `brandColor`, `chr
 
 ## Role-based `access` and per-panel `$policy` {#role-access}
 
-Each `PanelProvider` declares its own `access(...)` and `loginGuard(...)`. When two panels manage the same Eloquent model (such as `Product` in `/admin` and `StockResource` in `/warehouse`), set `protected static ?string $policy = WarehouseStockPolicy::class;` on the second resource to enforce distinct permissions:
+Each `PanelProvider` declares its own `access(...)` and `loginGuard(...)`. When two panels manage the same Eloquent model (such as `Product` in `/admin` and `StockResource` in `/warehouse`), set `protected static ?string $policy = StockPolicy::class;` on the second resource to enforce distinct permissions:
 
-```php file="app/Providers/WarehousePanelProvider.php" check="PanelProvider,Panel"
-<?php
+{{php-snippet:warehouse-panel}}
 
-declare(strict_types=1);
-
-namespace App\Providers;
-
-use App\Models\User;
-use App\Tinoleaf\Warehouse\Resources\OrderQueueResource;
-use App\Tinoleaf\Warehouse\Resources\StockResource;
-use Tinoleaf\Panel;
-use Tinoleaf\PanelProvider;
-
-final class WarehousePanelProvider extends PanelProvider
-{
-    public function panel(Panel $panel): Panel
-    {
-        return $panel
-            ->id('warehouse')
-            ->path('/warehouse')
-            ->brand('Kitchen & Stock')
-            ->brandColor('#0f766e')
-            ->chromeColor('#134e4a')
-            ->access(static fn (User $user): bool => (bool) $user->is_admin || $user->role === 'warehouse')
-            ->loginGuard(static fn (User $user): bool => $user->email_verified_at !== null && ! $user->is_locked)
-            ->resource(StockResource::class)
-            ->resource(OrderQueueResource::class);
-    }
-}
-```
+{{php-snippet:warehouse-policy}}
 
 - When two panels share the `web` guard, a signed-in user moving from `/admin` to `/warehouse` is still evaluated against `/warehouse`'s `access` and `loginGuard` on every request.
 - If a warehouse user calls `/admin/_me` or `/admin/_schema`, the server returns `403` without ending their `/warehouse` session.

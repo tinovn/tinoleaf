@@ -11,34 +11,7 @@ The view page (`{path}/{slug}/{key}`) displays a read-only record summary built 
 
 Declare `infolist(Infolist $infolist): Infolist` and call `->viewAction()` on `table()`:
 
-```php file="app/Tinoleaf/Admin/Resources/OrderResource.php" check="Infolist,InfolistSection,TextEntry,MoneyEntry,BadgeEntry,BooleanEntry,DateEntry,Color"
-public static function infolist(Infolist $infolist): Infolist
-{
-    return $infolist
-        ->columns(2)
-        ->section(
-            InfolistSection::make('Order details')
-                ->columns(2)
-                ->entry(TextEntry::make('code')->label('Order code')->mono()->copyable())
-                ->entry(TextEntry::make('customer_id')->label('Customer')->relationship(Customer::class, 'name'))
-                ->entry(DateEntry::make('placed_at')->label('Placed at'))
-                ->entry(TextEntry::make('note')->label('Notes')->placeholder('No notes')->columnSpanFull()),
-        )
-        ->section(
-            InfolistSection::make('Payment')
-                ->aside()
-                ->entry(MoneyEntry::make('total')->label('Total'))
-                ->entry(
-                    BadgeEntry::make('status')
-                        ->label('Status')
-                        ->option('new', 'Pending', Color::Warning)
-                        ->option('paid', 'Paid', Color::Success)
-                        ->option('cancel', 'Cancelled', Color::Danger),
-                )
-                ->entry(BooleanEntry::make('is_paid')->label('Paid')->trueLabel('Paid')->falseLabel('Unpaid')),
-        );
-}
-```
+{{php-snippet:order-infolist}}
 
 Add `->viewAction()` to `Resource::table()`:
 

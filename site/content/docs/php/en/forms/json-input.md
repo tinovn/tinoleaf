@@ -10,29 +10,13 @@ order: 40.86
 
 ## Form usage (`JsonInput`) {#json-input}
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="JsonInput,label,hint,rows,columnSpanFull"
-JsonInput::make('specs')
-    ->label('Technical specifications')
-    ->hint('JSON format: weight, diameter, storage guide.')
-    ->rows(8)
-    ->columnSpanFull();
-```
+{{php-snippet:product-json-input}}
 
 ## Infolist usage (`JsonEntry`) {#json-entry}
 
 `JsonEntry` is also the standard way to render a `Repeater` column on a read-only view page (there is no separate repeater entry):
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="JsonEntry,label,placeholder,columnSpanFull"
-JsonEntry::make('specs')
-    ->label('Technical specifications')
-    ->placeholder('Not set')
-    ->columnSpanFull();
-
-JsonEntry::make('option_groups')
-    ->label('Option groups')
-    ->placeholder('No option groups')
-    ->columnSpanFull();
-```
+{{php-snippet:product-json-entry}}
 
 ## Supported column types {#supported-column-types}
 

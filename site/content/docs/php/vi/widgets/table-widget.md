@@ -58,28 +58,7 @@ TableWidget::make('don-moi', OrderResource::class, 5, static fn (): array => [
 
 Thu hẹp thêm tập dòng hiển thị trong widget (ví dụ chỉ lấy đơn chờ xử lý). Closure luôn chạy **sau** `Resource::query($user)` và bộ lọc bỏ thùng rác, đồng thời được bọc trong nhóm `where(fn (Builder $q) => ...)` nên kể cả `orWhere` cũng không thể vượt khỏi phạm vi của resource; lỗi trả về vẫn là `500` cô lập của riêng widget.
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Widgets/DashboardWidgets.php" check="TableWidget,TextColumn,MoneyColumn,DateColumn,title,span,query,WidgetSpan,label,mono,relationship,limit"
-use App\Models\Customer;
-use App\Tinoleaf\Admin\Resources\OrderResource;
-use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Database\Eloquent\Builder;
-use Tinoleaf\Schema\WidgetSpan;
-use Tinoleaf\Tables\Columns\DateColumn;
-use Tinoleaf\Tables\Columns\MoneyColumn;
-use Tinoleaf\Tables\Columns\TextColumn;
-use Tinoleaf\Widgets\TableWidget;
-
-TableWidget::make('don-cho-xac-nhan', OrderResource::class, 5, static fn (): array => [
-    TextColumn::make('code')->label('Đơn')->mono(),
-    TextColumn::make('customer_id')->label('Khách')->relationship(Customer::class, 'name'),
-    TextColumn::make('note')->label('Ghi chú')->limit(40),
-    MoneyColumn::make('total')->label('Tổng'),
-    DateColumn::make('placed_at')->label('Lúc đặt'),
-])
-    ->title('Đơn chờ xử lý')
-    ->span(WidgetSpan::Full)
-    ->query(static fn (Builder $query, Authenticatable $user): Builder => $query->where('status', 'new'));
-```
+{{php-snippet:pending-orders-widget}}
 
 ## Kiểm thử {#kiem-thu}
 

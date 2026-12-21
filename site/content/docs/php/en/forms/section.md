@@ -12,22 +12,7 @@ order: 40.9
 
 ## Usage {#usage}
 
-```php check="Form,Section,TextInput,MoneyInput,Toggle,columns,section,description,aside,field"
-Form::make()
-    ->columns(2)
-    ->section(
-        Section::make('Product details')
-            ->description('Name, SKU, and storefront description.')
-            ->field(TextInput::make('name')->label('Name')->required())
-            ->field(TextInput::make('sku')->label('SKU')->mono()->required()),
-    )
-    ->section(
-        Section::make('Pricing & visibility')
-            ->aside()
-            ->field(MoneyInput::make('price')->label('Price')->required())
-            ->field(Toggle::make('is_visible')->label('Visible in the shop')->default(true)),
-    );
-```
+{{php-snippet:product-form}}
 
 ## Options {#options}
 

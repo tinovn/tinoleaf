@@ -15,24 +15,7 @@ Tinoleaf không bao giờ trả nguyên `$model->toArray()` về trình duyệt.
 - `_can`: `{ "view": bool, "update": bool, "delete": bool }` tính riêng trên từng model qua `Policy::view`, `Policy::update` và `Policy::delete`.
 - Các cột đã khai báo trong `Resource::table()` (kèm cột phụ gắn qua `TextColumn::description()` nếu có).
 
-```php file="app/Tinoleaf/Admin/Resources/ProductResource.php" check="Table,TextColumn,MoneyColumn,NumberColumn,ToggleColumn,SelectFilter,TernaryFilter,Breakpoint,SortDirection"
-public static function table(Table $table): Table
-{
-    return $table
-        ->column(TextColumn::make('name')->label('Sản phẩm')->searchable()->sortable())
-        ->column(TextColumn::make('sku')->label('SKU')->mono()->searchable()->sortable()->hideBelow(Breakpoint::Md))
-        ->column(TextColumn::make('category_id')->label('Danh mục')->relationship(Category::class, 'name')->hideBelow(Breakpoint::Md))
-        ->column(MoneyColumn::make('price')->label('Giá')->sortable())
-        ->column(NumberColumn::make('stock')->label('Tồn kho')->suffix('cái')->sortable())
-        ->column(ToggleColumn::make('is_visible')->label('Hiện'))
-        ->filter(SelectFilter::make('category_id')->label('Danh mục')->relationship(Category::class, 'name'))
-        ->filter(TernaryFilter::make('is_visible')->label('Trên cửa hàng')->trueLabel('Đang hiện')->falseLabel('Đang ẩn'))
-        ->defaultSort('name', SortDirection::Asc)
-        ->viewAction()
-        ->editAction()
-        ->deleteAction();
-}
-```
+{{php-snippet:product-table}}
 
 ## Tải tiêu đề quan hệ `belongs_to` theo phạm vi quyền {#tieu-de-quan-he}
 

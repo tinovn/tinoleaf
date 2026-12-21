@@ -98,7 +98,7 @@ test("Rust | Go | PHP switcher in hero updates install command, all 6 code pairs
     ["#form", "src/admin/resources/product.rs", "admin/resources/product.go", "app/Tinoleaf/Admin/Resources/ProductResource.php"],
     ["#quyen", "src/policies/product.rs", "policies/product.go", "app/Policies/ProductPolicy.php"],
     ["#so-lieu", "src/admin/dashboard.rs", "admin/dashboard.go", "app/Tinoleaf/Admin/Widgets/DashboardWidgets.php"],
-    ["#kiem-thu", "tests/products.rs", "tests/feature/admin_crud_test.go", "tests/Feature/AdminProductsTest.php"],
+    ["#kiem-thu", "tests/products.rs", "tests/feature/admin_crud_test.go", "tests/Feature/AdminCrudTest.php"],
   ] as const;
 
   // Default is Rust.
@@ -514,7 +514,7 @@ test("raw static HTML without JS contains SEO tags, pre-highlighted code, .md ex
   const phpSearchRes = await request.get("/docs/search/vi-php.json");
   expect(phpSearchRes.status()).toBe(200);
   const phpSearchEntries = (await phpSearchRes.json()) as unknown[];
-  expect(phpSearchEntries.length).toBeGreaterThanOrEqual(39);
+  expect(phpSearchEntries.length).toBeGreaterThanOrEqual(85);
 
   // PHP component library raw HTML renders PHP builder names and no /php/admin link.
   const phpCompRes = await request.get("/vi/docs/php/0.x/components");

@@ -8,74 +8,7 @@ order: 80
 
 Mỗi lớp con của `Tinoleaf\PanelProvider` định nghĩa một khu quản trị hoàn chỉnh gắn tại một tiền tố đường dẫn (như `/admin`). Triển khai phương thức `panel(Panel $panel): Panel` và đăng ký lớp provider đó trong `bootstrap/providers.php`.
 
-```php file="app/Providers/AdminPanelProvider.php" check="PanelProvider,Panel,Locale,LoginHero,ContextPicker,Profile,Icon"
-<?php
-
-declare(strict_types=1);
-
-namespace App\Providers;
-
-use App\Models\User;
-use App\Policies\AdminPanelPolicy;
-use App\Tinoleaf\Admin\Resources\CategoryResource;
-use App\Tinoleaf\Admin\Resources\CustomerResource;
-use App\Tinoleaf\Admin\Resources\OrderResource;
-use App\Tinoleaf\Admin\Resources\ProductResource;
-use App\Tinoleaf\Admin\Resources\StaffResource;
-use App\Tinoleaf\Admin\Resources\TagResource;
-use App\Tinoleaf\Admin\Widgets\DashboardWidgets;
-use Tinoleaf\ContextPicker;
-use Tinoleaf\LoginHero;
-use Tinoleaf\Panel;
-use Tinoleaf\PanelProvider;
-use Tinoleaf\Profile;
-use Tinoleaf\Schema\Icon;
-use Tinoleaf\Schema\Locale;
-
-final class AdminPanelProvider extends PanelProvider
-{
-    public function panel(Panel $panel): Panel
-    {
-        return $panel
-            ->id('admin')
-            ->path('/admin')
-            ->brand('Shop')
-            ->locale(Locale::Vi)
-            ->staffArea()
-            ->compactTopbar()
-            ->loginHero(
-                LoginHero::make('/login-hero.svg')
-                    ->label('Không gian cửa hàng')
-                    ->title('Quản lý đơn hàng và hàng hoá tại một nơi.')
-                    ->text('Theo dõi doanh thu, tồn kho và đơn cần xử lý theo từng cửa hàng.'),
-            )
-            ->contextPicker(ContextPicker::make('Cửa hàng làm việc', '/shop/working-store'))
-            ->userRoles(static fn (User $user): string => StaffResource::roleLabel($user->role))
-            ->databaseNotifications()
-            ->globalSearchPlaceholder('Tìm đơn hàng, sản phẩm, khách hàng')
-            ->profile(Profile::make()->twoFactor('Shop')->sessions())
-            ->access([AdminPanelPolicy::class, 'viewPanel'])
-            ->loginGuard([AdminPanelPolicy::class, 'loginGuard'])
-            ->navigationGroup('Bán hàng')
-            ->resource(OrderResource::class)
-            ->resource(CustomerResource::class)
-            ->navigationGroup('Hàng hoá')
-            ->resource(ProductResource::class)
-            ->resource(TagResource::class)
-            ->cluster('cai-dat', 'Cài đặt', Icon::Gear)
-            ->clusterSection('Hàng hoá')
-            ->resource(CategoryResource::class)
-            ->clusterSection('Cửa hàng')
-            ->resource(StaffResource::class)
-            ->widgets([
-                DashboardWidgets::numbers(),
-                DashboardWidgets::revenueChart(),
-                DashboardWidgets::latestOrders(),
-                DashboardWidgets::pendingOrders(),
-            ]);
-    }
-}
-```
+{{php-snippet:panel}}
 
 ## Tất cả phương thức trên `Panel` {#tuy-chon-panel}
 
@@ -114,17 +47,7 @@ final class AdminPanelProvider extends PanelProvider
 
 Mỗi panel có thể mang màu thương hiệu, màu khung và ảnh logo riêng mà không cần chỉnh CSS hay dựng lại bộ hiển thị React:
 
-```php file="app/Providers/WarehousePanelProvider.php" check="Panel,brandColor,chromeColor,logo,loginScene"
-return $panel
-    ->id('warehouse')
-    ->path('/warehouse')
-    ->brand('Bếp & Kho')
-    ->brandColor('#0f766e')
-    ->chromeColor('#134e4a')
-    ->logo('/images/warehouse-logo.svg')
-    ->loginScene()
-    ->access([WarehousePanelPolicy::class, 'viewPanel']);
-```
+{{php-snippet:warehouse-chrome-color}}
 
 - **Màu thương hiệu (`->brandColor('#rrggbb')`):** `Panel::check()` kiểm định dạng `#` kèm 6 chữ số thập lục phân ngay lúc `boot()`. Bộ hiển thị áp biến CSS qua CSSOM (không chèn thẻ `<style>`, tương thích CSP) và tự cân chỉnh tương phản **WCAG 2.1 AA (≥ 4,5:1)** ở cả sáng lẫn tối.
 - **Màu khung (`->chromeColor('#rrggbb')`):** độc lập hoàn toàn với `brandColor`, nhuộm thanh bên, thanh trên và khối minh hoạ đăng nhập ở cả chế độ sáng và tối với tương phản chữ/nền ≥ 4,5:1.
@@ -152,6 +75,8 @@ $panel
 ## Nhóm menu (`cluster`) {#nhom-menu}
 
 Khi khu quản trị có nhiều resource cấu hình phụ (như danh mục, nhân viên), dùng `->cluster($slug, $label, $icon)` và `->clusterSection($label)` để gom chúng thành một mục duy nhất trên thanh bên cùng menu con riêng ở các trang bên trong:
+
+{{php-snippet:admin-cluster}}
 
 - `->cluster(...)` đóng `navigationGroup` hoặc cluster đang mở; mọi `->resource(...)` phía sau thuộc cluster đó cho tới khi gặp `->navigationGroup(...)` hoặc `->cluster(...)` mới.
 - Trên thanh bên, cluster chỉ hiện khi còn ít nhất một resource không ẩn (`$hiddenInNavigation = false`) mà người dùng qua `Policy::viewAny($user)`. Số badge của cluster là tổng `navigationBadge($user)` của các resource nhìn thấy.

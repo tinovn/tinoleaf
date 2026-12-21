@@ -10,14 +10,14 @@ Because Tinoleaf mounts standard Laravel routes under `{path}`, you can test you
 
 ## Starter test from `php artisan tinoleaf:install` {#starter-test}
 
-`tinoleaf:install` generates `tests/Feature/Tinoleaf/AdminPanelTest.php`, verifying that guests calling `/admin/_me` receive `401` and that `Tinoleaf::check()` passes all boot checks.
+`tinoleaf:install` generates `tests/Feature/AdminPanelTest.php`, verifying that guests calling `/admin/_me` receive `401` and that `Tinoleaf::check()` passes all boot checks.
 
 ## Testing CRUD, search, filters, and validation {#test-crud}
 
-```php file="tests/Feature/Tinoleaf/ProductsTest.php" check="actingAs,getJson,postJson,patchJson,deleteJson,assertOk,assertUnprocessable,assertForbidden,assertNotFound,assertNoContent,assertJsonPath,assertJsonValidationErrors"
+```php file="tests/Feature/AdminCrudTest.php" check="Json,Rows"
 public function test_product_crud_and_authorization(): void
 {
-    $admin = User::factory()->admin()->create();
+    $admin = User::factory()->create(['is_admin' => true]);
     $customer = User::factory()->create(['is_admin' => false]);
     $category = Category::factory()->create(['name' => 'Bánh kem']);
 
@@ -34,10 +34,11 @@ public function test_product_crud_and_authorization(): void
         'price' => 390_000,
     ]);
 
-    $this->actingAs($admin)
+    $response = $this->actingAs($admin)
         ->getJson('/admin/_rows/products?q=banh+kem+dau')
-        ->assertOk()
-        ->assertJsonPath('rows.0.cells.sku', 'BK-001');
+        ->assertOk();
+    Json::decode(Rows::class, (string) $response->getContent());
+    $response->assertJsonPath('data.0.sku', 'BK-001');
 }
 ```
 
