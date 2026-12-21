@@ -234,6 +234,7 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 				statusFilter.Option(string(s.value), s.label)
 			}
 			return tinoleaf.NewTable().
+				// docs:start order-table-columns
 				// docs:start order-code-link
 				Column(
 					tinoleaf.NewTextColumn(&o.Code).
@@ -247,9 +248,10 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 				).
 				// docs:end
 				Column(
-					tinoleaf.NewTextColumn(&o.CustomerID).
-						Label("Khách").
-						Relationship(func(c *models.Customer) *string { return &c.Name }),
+					tinoleaf.BelongsTo(
+						tinoleaf.NewTextColumn(&o.CustomerID).Label("Khách hàng"),
+						func(c *models.Customer) *string { return &c.Name },
+					).Sortable().Searchable(),
 				).
 				Column(
 					tinoleaf.NewNumberColumn(&o.ItemsCount).
@@ -260,6 +262,7 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 				Column(tinoleaf.NewMoneyColumn(&o.Total).Label("Tổng").Sortable()).
 				Column(StatusBadge(o)).
 				Column(tinoleaf.NewDateColumn(&o.PlacedAt).Label("Lúc đặt").Sortable()).
+				// docs:end
 				Filter(statusFilter.Chips()).
 				DefaultSort(&o.PlacedAt, tinoleaf.Desc).
 				ViewAction().

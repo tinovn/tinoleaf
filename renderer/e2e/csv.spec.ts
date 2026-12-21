@@ -52,7 +52,7 @@ test("filter paid orders and export don-hang.csv with UTF-8 BOM and Vietnamese c
   const text = bytes.subarray(3).toString("utf8");
   expect(text).not.toContain("\uFFFD");
   const lines = text.split("\r\n").filter((line) => line.length > 0);
-  expect(lines[0]).toBe("Đơn,Khách,Số món,Tổng,Trạng thái,Lúc đặt");
+  expect(lines[0]).toBe("Đơn,Khách hàng,Số món,Tổng,Trạng thái,Lúc đặt");
   expect(lines.length).toBeGreaterThan(1);
   for (const row of lines.slice(1)) {
     expect(row).toContain(",Đã thanh toán,");

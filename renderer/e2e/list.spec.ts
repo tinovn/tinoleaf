@@ -367,4 +367,81 @@ test.describe.serial("product list", () => {
       await page.close();
     }
   });
+
+  test("orders list searches accentlessly and sorts by belongs_to customer column", async () => {
+    const page = await context.newPage();
+    try {
+      await page.goto("/admin/orders");
+      const table = page.getByRole("table", { name: "Danh sách đơn hàng" });
+      await expect(table).toBeVisible();
+      await expect(table).not.toHaveAttribute("aria-busy", "true");
+      await expect(table.locator("tbody tr").first()).toBeVisible();
+
+      const customerCol = await columnIndex(table, "Khách hàng");
+      const customerHeader = table.getByRole("columnheader", { name: /^Khách hàng/ });
+      const customerButton = table.getByRole("button", { name: /^Khách hàng/ });
+      await expect(customerButton).toBeVisible();
+
+      // 1. Accentless search on belongs_to customer name ("nguyen" -> "Nguyễn").
+      const search = page.getByRole("searchbox", { name: /Tìm không cần dấu/ });
+      const searchRes = page.waitForResponse((res) => {
+        const url = new URL(res.url());
+        return url.pathname === "/admin/_rows/orders" && url.searchParams.get("q") === "nguyen";
+      });
+      await search.fill("nguyen");
+      const searchPayload = (await (await searchRes).json()) as {
+        data: Array<Record<string, unknown>>;
+        total: number;
+      };
+      expect(searchPayload.total).toBeGreaterThan(0);
+      expect(searchPayload.total).toBeLessThan(300);
+
+      await expect(table.locator("tbody tr")).toHaveCount(searchPayload.data.length);
+      const filteredRows = table.locator("tbody tr");
+      for (let i = 0; i < searchPayload.data.length; i += 1) {
+        await expect(filteredRows.nth(i).locator("td").nth(customerCol)).toContainText(/Nguyễn/i);
+      }
+
+      // Clear search and sort by belongs_to column "Khách hàng" ASC then DESC.
+      const clearRes = page.waitForResponse((res) => {
+        const url = new URL(res.url());
+        return url.pathname === "/admin/_rows/orders" && !url.searchParams.get("q");
+      });
+      await page.getByRole("button", { name: "Xoá chữ tìm" }).click();
+      expect((await clearRes).status()).toBe(200);
+
+      const ascRes = page.waitForResponse((res) => {
+        const url = new URL(res.url());
+        return (
+          url.pathname === "/admin/_rows/orders" &&
+          url.searchParams.get("sort") === "customer.name" &&
+          url.searchParams.get("dir") === "asc"
+        );
+      });
+      await customerButton.click();
+      const ascPayload = (await (await ascRes).json()) as { data: Array<Record<string, unknown>> };
+      await expect(customerHeader).toHaveAttribute("aria-sort", "ascending");
+      const firstAscCustomer = String(ascPayload.data[0]?.["customer.name"] ?? "");
+      expect(firstAscCustomer).not.toBe("");
+      await expect(table.locator("tbody tr").first().locator("td").nth(customerCol)).toHaveText(firstAscCustomer);
+
+      const descRes = page.waitForResponse((res) => {
+        const url = new URL(res.url());
+        return (
+          url.pathname === "/admin/_rows/orders" &&
+          url.searchParams.get("sort") === "customer.name" &&
+          url.searchParams.get("dir") === "desc"
+        );
+      });
+      await customerButton.click();
+      const descPayload = (await (await descRes).json()) as { data: Array<Record<string, unknown>> };
+      await expect(customerHeader).toHaveAttribute("aria-sort", "descending");
+      const firstDescCustomer = String(descPayload.data[0]?.["customer.name"] ?? "");
+      expect(firstDescCustomer).not.toBe("");
+      expect(firstDescCustomer).not.toBe(firstAscCustomer);
+      await expect(table.locator("tbody tr").first().locator("td").nth(customerCol)).toHaveText(firstDescCustomer);
+    } finally {
+      await page.close();
+    }
+  });
 });

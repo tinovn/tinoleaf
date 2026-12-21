@@ -105,6 +105,7 @@ final class OrderResource extends Resource
         }
 
         return $table
+            // docs:start order-table-columns
             // docs:start order-code-link
             ->column(
                 TextColumn::make('code')
@@ -117,8 +118,10 @@ final class OrderResource extends Resource
             // docs:end
             ->column(
                 TextColumn::make('customer_id')
-                    ->label('Khách')
-                    ->relationship(Customer::class, 'name'),
+                    ->label('Khách hàng')
+                    ->belongsTo(Customer::class, 'name')
+                    ->sortable()
+                    ->searchable(),
             )
             ->column(
                 NumberColumn::make('items_count')
@@ -129,6 +132,7 @@ final class OrderResource extends Resource
             ->column(MoneyColumn::make('total')->label('Tổng')->sortable())
             ->column(self::statusBadge())
             ->column(DateColumn::make('placed_at')->label('Lúc đặt')->sortable())
+            // docs:end
             ->filter($statusFilter->chips())
             ->defaultSort('placed_at', SortDirection::Desc)
             ->viewAction()
