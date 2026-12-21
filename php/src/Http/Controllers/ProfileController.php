@@ -55,9 +55,9 @@ final class ProfileController
         }
 
         $locale = $panel->getLocale();
-        $payload = AuthController::decodeJsonPayload($request);
-        if ($payload === null) {
-            return self::fieldErrorResponse('password', I18n::get('options_key_invalid', $locale));
+        $payload = AuthController::decodeValidationInput($request);
+        if ($payload instanceof Response) {
+            return $payload;
         }
 
         foreach (['current_password', 'password', 'password_confirmation'] as $field) {
@@ -109,9 +109,9 @@ final class ProfileController
         }
 
         $locale = $panel->getLocale();
-        $payload = AuthController::decodeJsonPayload($request);
-        if ($payload === null) {
-            return self::fieldErrorResponse('current_password', I18n::get('options_key_invalid', $locale));
+        $payload = AuthController::decodeValidationInput($request);
+        if ($payload instanceof Response) {
+            return $payload;
         }
         if (
             array_key_exists('current_password', $payload)
@@ -154,9 +154,9 @@ final class ProfileController
         }
 
         $locale = $panel->getLocale();
-        $payload = AuthController::decodeJsonPayload($request);
-        if ($payload === null) {
-            return self::fieldErrorResponse('code', I18n::get('options_key_invalid', $locale));
+        $payload = AuthController::decodeValidationInput($request);
+        if ($payload instanceof Response) {
+            return $payload;
         }
         if (array_key_exists('code', $payload) && $payload['code'] !== null && ! is_string($payload['code'])) {
             return self::fieldErrorResponse('code', I18n::get('repeater_expected_string', $locale));
@@ -197,9 +197,9 @@ final class ProfileController
         }
 
         $locale = $panel->getLocale();
-        $payload = AuthController::decodeJsonPayload($request);
-        if ($payload === null) {
-            return self::fieldErrorResponse('current_password', I18n::get('options_key_invalid', $locale));
+        $payload = AuthController::decodeValidationInput($request);
+        if ($payload instanceof Response) {
+            return $payload;
         }
         if (
             array_key_exists('current_password', $payload)
@@ -237,9 +237,9 @@ final class ProfileController
         }
 
         $locale = $panel->getLocale();
-        $payload = AuthController::decodeJsonPayload($request);
-        if ($payload === null) {
-            return self::fieldErrorResponse('current_password', I18n::get('options_key_invalid', $locale));
+        $payload = AuthController::decodeValidationInput($request);
+        if ($payload instanceof Response) {
+            return $payload;
         }
         if (
             array_key_exists('current_password', $payload)
@@ -321,9 +321,9 @@ final class ProfileController
         }
 
         $locale = $panel->getLocale();
-        $payload = AuthController::decodeJsonPayload($request);
-        if ($payload === null) {
-            return self::fieldErrorResponse('current_password', I18n::get('options_key_invalid', $locale));
+        $payload = AuthController::decodeValidationInput($request);
+        if ($payload instanceof Response) {
+            return $payload;
         }
         if (
             array_key_exists('current_password', $payload)

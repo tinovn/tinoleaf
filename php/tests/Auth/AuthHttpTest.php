@@ -6,9 +6,11 @@ namespace Tinoleaf\Tests\Auth;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use RuntimeException;
 use Throwable;
+use Tinoleaf\Http\Controllers\AuthController;
 use Tinoleaf\Panel;
 use Tinoleaf\Tests\Auth\Support\AuthHttpTestCase;
 use Tinoleaf\Tests\Support\JsonSchema;
@@ -294,5 +296,37 @@ final class AuthHttpTest extends AuthHttpTestCase
         $this->assertSame($wrong->json(), $failed->json());
         $this->assertContains('roles table is down', $reported);
         $browser->getJson('/admin/_me')->assertUnauthorized();
+    }
+
+    public function test_login_and_logout_handle_json_array_and_malformed_bodies_matching_go(): void
+    {
+        // Unit check on AuthController::decodeJsonPayload: {} -> [], [] / [1] / malformed -> null.
+        $this->assertSame([], AuthController::decodeJsonPayload(Request::create('/admin/_login', 'POST', [], [], [], [], '{}')));
+        $this->assertNull(AuthController::decodeJsonPayload(Request::create('/admin/_login', 'POST', [], [], [], [], '[]')));
+        $this->assertNull(AuthController::decodeJsonPayload(Request::create('/admin/_login', 'POST', [], [], [], [], '[1]')));
+        $this->assertNull(AuthController::decodeJsonPayload(Request::create('/admin/_login', 'POST', [], [], [], [], '{bad')));
+
+        $this->registerPanels($this->adminPanel());
+        $this->createUser('admin@example.vn', isAdmin: true, isLocked: false);
+        $browser = $this->newBrowser();
+
+        // _login rejects [] and [1] with Go's exact 422 missing-field ValidationError, and {bad with 400 Error.
+        foreach (['[]', '[1]'] as $rawArray) {
+            $res = $browser->rawJson('POST', '/admin/_login', $rawArray)->assertStatus(422);
+            JsonSchema::assert('ValidationError', (string) $res->getContent());
+            $this->assertSame([
+                'email' => ['Nhập email.'],
+                'password' => ['Nhập mật khẩu.'],
+            ], $res->json('errors'));
+        }
+
+        $badSyntax = $browser->rawJson('POST', '/admin/_login', '{bad')->assertStatus(400);
+        JsonSchema::assert('Error', (string) $badSyntax->getContent());
+
+        // _logout ignores request body (matching Go go/http_auth.go:logout) and returns 204 for {}, [], [1].
+        $browser->postJson('/admin/_login', self::loginBody('admin@example.vn', self::PASSWORD, false))->assertNoContent();
+        $browser->rawJson('POST', '/admin/_logout', '[]')->assertNoContent();
+        $browser->getJson('/admin/_me')->assertUnauthorized();
+        $browser->rawJson('POST', '/admin/_logout', '[1]')->assertNoContent();
     }
 }

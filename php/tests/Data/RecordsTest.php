@@ -9,8 +9,10 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
+use Tinoleaf\Database\RecordWriter;
 use Tinoleaf\Forms\Components\FileUpload;
 use Tinoleaf\Forms\Components\JsonInput;
 use Tinoleaf\Forms\Components\MoneyInput;
@@ -524,6 +526,42 @@ final class RecordsTest extends TestCase
             'title' => 'Valid',
             'specs' => '{"a": 1}',
         ])->assertStatus(201);
+    }
+
+    public function test_records_endpoints_reject_json_array_bodies_with_400_matching_go(): void
+    {
+        [$admin, , , $prods] = $this->seedShop();
+
+        // Unit check on RecordWriter::decodeJsonObjectBody: {} -> [], [] / [1] -> null.
+        $this->assertSame([], RecordWriter::decodeJsonObjectBody(Request::create('/admin/_records/products', 'POST', [], [], [], [], '{}')));
+        $this->assertNull(RecordWriter::decodeJsonObjectBody(Request::create('/admin/_records/products', 'POST', [], [], [], [], '[]')));
+        $this->assertNull(RecordWriter::decodeJsonObjectBody(Request::create('/admin/_records/products', 'POST', [], [], [], [], '[1, 2]')));
+
+        foreach (['[]', '[1, 2]', '["name"]'] as $arrayBody) {
+            $postRes = $this->actingAs($admin)->call(
+                'POST',
+                '/admin/_records/products',
+                [],
+                [],
+                [],
+                ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'],
+                $arrayBody,
+            );
+            $postRes->assertStatus(400);
+            JsonSchema::assert('Error', (string) $postRes->getContent());
+
+            $patchRes = $this->actingAs($admin)->call(
+                'PATCH',
+                '/admin/_records/products/'.$prods[1],
+                [],
+                [],
+                [],
+                ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'],
+                $arrayBody,
+            );
+            $patchRes->assertStatus(400);
+            JsonSchema::assert('Error', (string) $patchRes->getContent());
+        }
     }
 
     /**

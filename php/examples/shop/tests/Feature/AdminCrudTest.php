@@ -160,7 +160,7 @@ final class AdminCrudTest extends TestCase
         $this->assertSame(1, $filtered->json('total'));
 
         // Validation: missing required fields, duplicate SKU, negative price.
-        $missing = $this->actingAs($admin)->postJson('/admin/_records/products', [])->assertStatus(422);
+        $missing = $this->actingAs($admin)->postJson('/admin/_records/products', [], [], JSON_FORCE_OBJECT)->assertStatus(422);
         $this->assertValidationField($missing, 'name');
         $this->assertValidationField($missing, 'sku');
         $this->assertValidationField($missing, 'price');
@@ -243,7 +243,7 @@ final class AdminCrudTest extends TestCase
         $rowsRes = $this->actingAs($admin)->getJson('/admin/_rows/categories')->assertOk();
         $this->assertSchema('Rows', $rowsRes);
 
-        $missing = $this->actingAs($admin)->postJson('/admin/_records/categories', [])->assertStatus(422);
+        $missing = $this->actingAs($admin)->postJson('/admin/_records/categories', [], [], JSON_FORCE_OBJECT)->assertStatus(422);
         $this->assertValidationField($missing, 'name');
         $this->assertValidationField($missing, 'slug');
 
@@ -308,7 +308,7 @@ final class AdminCrudTest extends TestCase
         $rowsRes = $this->actingAs($admin)->getJson('/admin/_rows/customers')->assertOk();
         $this->assertSchema('Rows', $rowsRes);
 
-        $missing = $this->actingAs($admin)->postJson('/admin/_records/customers', [])->assertStatus(422);
+        $missing = $this->actingAs($admin)->postJson('/admin/_records/customers', [], [], JSON_FORCE_OBJECT)->assertStatus(422);
         $this->assertValidationField($missing, 'name');
         $this->assertValidationField($missing, 'email');
         $this->assertValidationField($missing, 'tier');
@@ -373,7 +373,7 @@ final class AdminCrudTest extends TestCase
         $rowsRes = $this->actingAs($admin)->getJson('/admin/_rows/orders')->assertOk();
         $this->assertSchema('Rows', $rowsRes);
 
-        $missing = $this->actingAs($admin)->postJson('/admin/_records/orders', [])->assertStatus(422);
+        $missing = $this->actingAs($admin)->postJson('/admin/_records/orders', [], [], JSON_FORCE_OBJECT)->assertStatus(422);
         $this->assertValidationField($missing, 'code');
         $this->assertValidationField($missing, 'items_count');
         $this->assertValidationField($missing, 'total');

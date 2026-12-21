@@ -308,7 +308,9 @@ final class OptionsTest extends TestCase
         // 422 malformed OptionsRequest bodies.
         $malformedBodies = [
             'missing form' => '{}',
+            'empty array body' => '[]',
             'form null' => '{"form":null}',
+            'form empty array' => '{"form":[]}',
             'form array' => '{"form":[1]}',
             'item string' => '{"form":{},"item":"bad"}',
             'item null' => '{"form":{},"item":null}',
@@ -355,7 +357,7 @@ final class OptionsTest extends TestCase
 
         // Viewer gets 403 before 422 and before callback!
         OpSecResource::$callbackCalls = 0;
-        $this->actingAs($viewer)->postJson('/admin/_options/v19-sec/question_type', [])->assertForbidden();
+        $this->actingAs($viewer)->postJson('/admin/_options/v19-sec/question_type', [], [], JSON_FORCE_OBJECT)->assertForbidden();
         $this->actingAs($viewer)->postJson('/admin/_options/v19-sec/question_type', ['record' => $kLive, 'form' => new stdClass])->assertForbidden();
         $this->actingAs($viewer)->postJson('/admin/_options/v19-sec/mode', ['action' => 'hdr-act', 'form' => new stdClass])->assertForbidden();
         $this->actingAs($viewer)->postJson('/admin/_options/v19-sec/mode', ['action' => 'rec-act', 'record' => $kLive, 'form' => new stdClass])->assertForbidden();
