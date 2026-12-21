@@ -44,7 +44,16 @@ const SHOWCASE_KINDS = new Set<DocShowcaseKind>([
   "field-repeater",
   "table-reorderable",
 ]);
-const GALLERY_SCOPES = new Set<DocGalleryScope>(["all", "forms", "tables", "infolists", "actions", "widgets", "relations"]);
+const GALLERY_SCOPES = new Set<DocGalleryScope>([
+  "all",
+  "forms",
+  "tables",
+  "infolists",
+  "actions",
+  "widgets",
+  "relations",
+  "pages",
+]);
 
 function stripQuotes(raw: string): string {
   const trimmed = raw.trim();

@@ -33,6 +33,7 @@ Một `Panel<U>` định nghĩa một khu quản trị hoàn chỉnh gắn tại
 | `.cluster(slug, label, icon)` | — | Mở một nhóm menu (`cluster`) đứng riêng trong một `NavGroup` không tiêu đề; gom các `.resource::<R>()` phía sau vào menu con cho tới `.navigation_group(..)` hoặc `.cluster(..)` kế tiếp |
 | `.cluster_section("...")` | Phần không tiêu đề | Mở một phần có tiêu đề bên trong nhóm menu đang mở; resource khai báo trước phần đầu tiên nằm trong một phần không tiêu đề |
 | `.resource::<R>()` | — | Đăng ký một `Resource<User = U>` theo thứ tự xuất hiện trên menu |
+| `.custom_page(..)` | — | Đăng ký một `CustomPage<U>` (`kind = "custom"`) ở gốc panel, trong `navigation_group` hoặc trong `cluster` |
 | `.widget(..)` | — | Thêm `StatsWidget<U>`, `ChartWidget<U>` hoặc `TableWidget<R>` lên trang tổng quan |
 | `.global_search_placeholder("...")` | Mặc định theo ngôn ngữ | Chữ gợi ý hiển thị trong ô tìm kiếm toàn panel (`⌘K`) trên `Topbar` |
 
@@ -102,6 +103,7 @@ Khi panel đặt `.locale(Locale::Vi)` (mặc định), Tinoleaf tự dịch cá
 - Các đường đăng nhập và đăng xuất (`_login`, `_logout`) dùng bộ thông báo riêng, không đi qua lớp dịch này.
 
 :::cards
+- panels/custom-pages | Trang tuỳ biến | Ghép dải widget, bảng gắn Resource và biểu mẫu độc lập trên một trang `CustomPage<U>`.
 - panels/multiple-panels | Nhiều panel trong một ứng dụng | Đăng ký nhiều panel, phân quyền `access` theo vai trò, bộ chuyển panel và cờ `--panel`.
 - navigation/global-search | Tìm kiếm toàn panel (⌘K) | Khai báo cột tìm toàn cục trên Resource và tuỳ chỉnh chữ gợi ý trên `Topbar`.
 - panels/boot-checks | Kiểm tra lúc khởi động | Xem toàn bộ quy tắc mà `Panel::check` rà soát trước khi mở cổng nhận request.

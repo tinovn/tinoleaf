@@ -25,6 +25,7 @@ fn admin_panel_configuration_is_valid() {
 | Hồ sơ, thông báo, khu nhân viên và tài khoản demo | `password_min_length` trong `8..=128`; `two_factor(issuer)` dài 1–60 ký tự và không có `:`; `notifications_poll_seconds` trong `30..=300` kèm `database_notifications()`; `environment_label` dài 1–40 ký tự; tối đa 5 tài khoản demo đủ nhãn, email và mật khẩu |
 | Duy nhất slug và model | Mỗi `Resource::SLUG` dài 1–64 ký tự (`a-z`, `0-9`, `-`) và không trùng (slug `profile` được giữ riêng khi bật `Panel::profile`); mỗi kiểu `Model` chỉ gắn với tối đa một resource trong cùng panel |
 | Nhóm menu (`cluster`) | `slug` của `Panel::cluster` đúng dạng `Slug`, không trùng trang dành riêng (`profile`, `login`, `logout` hoặc bắt đầu bằng `_`), không trùng resource hoặc nhóm khác; mỗi nhóm phải có ít nhất một resource; `Panel::cluster_section` chỉ gọi khi đang ở trong nhóm; nhãn nhóm và nhãn phần không được rỗng |
+| Trang tuỳ biến (`CustomPage`) | `slug` đúng dạng `Slug`, không trùng `Resource`, `Cluster` hay tên dành riêng (`dashboard`, `profile`, `login`, `logout`, tiền tố `_`); bắt buộc có `.can_access(..)`; `id` của các khối trong cùng trang không được trùng nhau; `PageTable<R>` phải trỏ tới `Resource` đã đăng ký trong panel, cấm thao tác ghi và cấm cột nhạy cảm; `PageForm` có `.save(..)` bắt buộc có `.can_save(..)`, cấm trường nhạy cảm, `FileUpload` và `MultiSelect::belongs_to_many`; mọi `HeaderAction` bắt buộc có `.can_run(..)` |
 | Resource đích của quan hệ | Mọi `.relationship(..)` trên cột bảng, bộ lọc, trường form, mục infolist, trường hộp thoại action, quản lý quan hệ hoặc cột `TableWidget` đều phải trỏ tới model đã đăng ký `Resource` trong cùng panel |
 | Sắp xếp / tìm trên quan hệ | Cột quan hệ không được gắn `.sortable()` hoặc `.searchable()` |
 | Giới hạn bảng, form và infolist | `Table::per_page` nhận `10`, `25`, `50` hoặc `100`; `columns` của `Form`, `Section` và `Fieldset` nhận `1..=4` (không trộn section/field cấp trên với `tabs`); `Infolist` nhận `1..=3` cột và `ViewAction` đòi infolist không rỗng; cột `searchable` phải có tên định danh SQL thuần |
@@ -39,6 +40,7 @@ fn admin_panel_configuration_is_valid() {
 
 :::cards
 - panels | Panel | Xem lại toàn bộ phương thức cấu hình `Panel`.
+- panels/custom-pages | Trang tuỳ biến | Dựng trang `CustomPage<U>` với kiểm quyền mặc định từ chối trên từng khối.
 - panels/multiple-panels | Nhiều panel | Đặt nhiều panel cạnh nhau dùng chung kiểu người dùng.
 - guides/databases-and-search | Cơ sở dữ liệu và tìm kiếm | Tìm kiếm tiếng Việt không dấu chạy trên SQLite, PostgreSQL và MySQL mà không ghi cảnh báo khởi động.
 - production | Triển khai production | Cấu hình cache dùng chung và reverse proxy trên máy chủ chạy thật.

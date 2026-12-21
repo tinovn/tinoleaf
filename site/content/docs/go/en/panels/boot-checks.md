@@ -24,6 +24,7 @@ client := tests.New(t)
 | Resource `Query` and policies | `Query`, `CanViewAny`, `CanView`, `CanCreate`, `CanUpdate`, and `CanDelete` must all be non-nil |
 | Unique slugs and models | Every `Resource.Slug` must be 1–64 lowercase ASCII/digit/`-` characters and unique (`profile` is reserved when `Panel.Profile` is set); each model struct `M` may have at most one resource per panel |
 | Menu clusters (`Cluster`, `ClusterSection`) | Cluster `slug` must be a valid `Slug` (`a-z`, `0-9`, `-`, 1–64 chars, not starting with `-`), never collide with any resource or other cluster slug, never use a reserved page (`profile`, `login`, `logout`, or `_` prefix), declare at least one `.Resource(..)`, never call `.ClusterSection(..)` outside a cluster, and use non-empty cluster and section labels |
+| Custom pages (`CustomPage`) | `slug` must be a valid `Slug` and never collide with any `Resource`, `Cluster`, or reserved name (`dashboard`, `profile`, `login`, `logout`, or `_` prefix); `.CanAccess(..)` is required; block IDs must be unique per page; `NewPageTable` must reference a `*Resource[M, U]` registered in the panel, forbid write actions, and exclude sensitive columns; any `NewPageForm` with `.Save(..)` must declare `.CanSave(..)` and cannot use sensitive fields, `NewFileUpload`, or `NewMultiSelectRelation`; every `HeaderAction` requires `CanRun` |
 | Relationship targets | Every `.Relationship(..)` on a table column, table filter, form field, infolist entry, action dialog field, relation manager, or `TableWidget` column must point to a model with a registered resource in the same panel, and input structs must map foreign keys under the database column name |
 | Relationship sort/search | Relationship columns cannot be marked `.Sortable()` or `.Searchable()` |
 | Table, form, infolist, and widget bounds | `Table.PerPage` must be `10`, `25`, `50`, or `100`; `Table.EmptyAction` and relation `.EmptyAction` require `EmptyState`, a `1..60` character label, and a valid relative URL when static; `Form`, `Section`, and `Fieldset` `Columns` must be `1..4` (top-level sections/fields cannot mix with `Tabs`); `Infolist` `Columns` must be `1..3` and `ViewAction()` requires a non-empty `Infolist`; widget IDs must be unique valid slugs; `TableWidget` limits must be `1..100` with at least one column |
@@ -33,6 +34,7 @@ client := tests.New(t)
 
 :::cards
 - panels | Panels | Review all `NewPanel` configuration methods.
+- panels/custom-pages | Custom pages | Build standalone `NewCustomPage[U]` screens with deny-by-default block gates.
 - panels/multiple-panels | Multiple panels | Run several panels side by side on the same user type.
 - guides/databases-and-search | Databases and search | Accent-insensitive Vietnamese search works across SQLite, PostgreSQL, and MySQL with no startup warning.
 - production | Production | Configure shared cache stores and reverse proxies for Go production binaries.

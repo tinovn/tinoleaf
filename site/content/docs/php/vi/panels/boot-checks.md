@@ -29,6 +29,7 @@ php artisan tinoleaf:check
 | Policy của resource | Mỗi `Resource` phải tìm thấy lớp Policy (qua `$policy` hoặc `Gate::getPolicyFor($model)`) có đủ 5 phương thức `viewAny`, `view`, `create`, `update`, `delete` |
 | Duy nhất slug và model | Mỗi `$slug` dài `1..64` ký tự (`a-z`, `0-9`, `-`), không trùng và không trùng `profile` khi bật `profile()`; mỗi Eloquent model chỉ gắn với tối đa một resource trong cùng một panel |
 | Nhóm menu (`cluster`, `clusterSection`) | `$slug` cluster đúng dạng slug, không trùng slug resource/cluster khác hay tên dành riêng (`profile`, `login`, `logout`, bắt đầu bằng `_`), có ít nhất một `resource()`, không gọi `clusterSection()` ngoài cluster, nhãn không rỗng |
+| Trang tuỳ biến (`CustomPage`) | `$slug` đúng dạng slug, không trùng `Resource`, `Cluster` hay tên dành riêng (`dashboard`, `profile`, `login`, `logout`, tiền tố `_`); bắt buộc có `canAccess(...)`; `id` của các khối trong cùng trang không trùng nhau; `PageTable` phải trỏ tới lớp `Resource` đã đăng ký trong panel, cấm thao tác ghi và cấm cột nhạy cảm; `PageForm` có `save(...)` bắt buộc có `canSave(...)`, cấm trường nhạy cảm, `FileUpload` và `MultiSelect::belongsToMany`; mọi `HeaderAction` bắt buộc có `canRun(...)` |
 | Resource đích của quan hệ | Mọi `->relationship(...)` trên cột, bộ lọc, trường form, mục infolist, hộp thoại action, quản lý quan hệ hoặc `TableWidget` phải trỏ tới model đã đăng ký resource trong cùng panel |
 | Sắp xếp / tìm trên quan hệ | Cột có `->relationship(...)` không được gắn `->sortable()` hoặc `->searchable()` |
 | Giới hạn bảng, form, infolist và widget | `Table::perPage` chỉ nhận `10`, `25`, `50`, `100`; `emptyAction()` đòi `emptyState()`, nhãn `1..60` ký tự và URL tương đối an toàn; `columns()` của `Form`, `Section`, `Fieldset` trong `1..4` (không trộn `tabs()` với `section()`/`field()` cấp trên); `Infolist` nhận `1..3` cột và `viewAction()` đòi `infolist()` không rỗng; id widget đúng dạng slug và duy nhất; `TableWidget` giới hạn `1..100` dòng và có ít nhất 1 cột |
@@ -39,6 +40,7 @@ php artisan tinoleaf:check
 
 :::cards
 - panels | Panel | Xem lại toàn bộ phương thức cấu hình `Panel`.
+- panels/custom-pages | Trang tuỳ biến | Dựng trang `CustomPage` với kiểm quyền mặc định từ chối trên từng khối.
 - panels/multiple-panels | Nhiều panel | Đặt nhiều `PanelProvider` cạnh nhau trong một ứng dụng Laravel.
 - guides/databases-and-search | Cơ sở dữ liệu và tìm kiếm | Tìm kiếm tiếng Việt không dấu trên SQLite, PostgreSQL và MySQL.
 - production | Triển khai production | Cấu hình cache dùng chung, PHP-FPM và reverse proxy khi chạy thật.

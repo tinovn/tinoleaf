@@ -24,6 +24,7 @@ client := tests.New(t)
 | `Query` và 5 policy của resource | `Query`, `CanViewAny`, `CanView`, `CanCreate`, `CanUpdate` và `CanDelete` đều bắt buộc khác `nil` |
 | Duy nhất slug và model | Mỗi `Resource.Slug` dài 1–64 ký tự (`a-z`, `0-9`, `-`) và không trùng (slug `profile` được giữ riêng khi bật `Panel.Profile`); mỗi struct model `M` chỉ gắn với tối đa một resource trong cùng panel |
 | Nhóm menu (`Cluster`, `ClusterSection`) | `slug` nhóm đúng dạng `Slug` (`a-z`, `0-9`, `-`, 1–64 ký tự, không mở đầu bằng `-`), không trùng slug resource hay nhóm khác, không dùng tên dành riêng (`profile`, `login`, `logout`, hoặc bắt đầu bằng `_`), có ít nhất một `.Resource(..)`, không gọi `.ClusterSection(..)` ngoài nhóm, và nhãn nhóm lẫn nhãn phần đều không rỗng |
+| Trang tuỳ biến (`CustomPage`) | `slug` đúng dạng `Slug`, không trùng `Resource`, `Cluster` hay tên dành riêng (`dashboard`, `profile`, `login`, `logout`, tiền tố `_`); bắt buộc có `.CanAccess(..)`; `id` của các khối trong cùng trang không được trùng nhau; `NewPageTable` phải trỏ tới `*Resource[M, U]` đã đăng ký trong panel, cấm thao tác ghi và cấm cột nhạy cảm; `NewPageForm` có `.Save(..)` bắt buộc có `.CanSave(..)`, cấm trường nhạy cảm, `NewFileUpload` và `NewMultiSelectRelation`; mọi `HeaderAction` bắt buộc có `CanRun` |
 | Resource đích của quan hệ | Mọi `.Relationship(..)` trên cột bảng, bộ lọc, trường form, mục infolist, trường hộp thoại action, quản lý quan hệ hoặc cột `TableWidget` phải trỏ tới model đã có resource trong cùng panel, và trường JSON trên struct input phải khớp tên cột khoá ngoại |
 | Sắp xếp / tìm trên quan hệ | Cột quan hệ không được gắn `.Sortable()` hoặc `.Searchable()` |
 | Giới hạn bảng, form, infolist và widget | `Table.PerPage` nhận `10`, `25`, `50`, `100`; `Table.EmptyAction` và quan hệ `.EmptyAction` đòi bảng có `EmptyState`, nhãn `1..60` ký tự và URL cố định hợp lệ theo luật URL tương đối; `Columns` của `Form`, `Section` và `Fieldset` nhận `1..4` (không trộn section/field cấp trên với `Tabs`); `Infolist` nhận `1..3` cột và `ViewAction()` đòi `Infolist` không rỗng; id widget đúng dạng slug và duy nhất; `TableWidget` giới hạn `1..100` dòng và có ít nhất 1 cột |
@@ -33,6 +34,7 @@ client := tests.New(t)
 
 :::cards
 - panels | Panel | Xem lại toàn bộ phương thức cấu hình `NewPanel`.
+- panels/custom-pages | Trang tuỳ biến | Dựng trang `NewCustomPage[U]` với kiểm quyền mặc định từ chối trên từng khối.
 - panels/multiple-panels | Nhiều panel | Đặt nhiều panel cạnh nhau dùng chung kiểu người dùng.
 - guides/databases-and-search | Cơ sở dữ liệu và tìm kiếm | Tìm kiếm tiếng Việt không dấu chạy trên SQLite, PostgreSQL và MySQL mà không ghi cảnh báo khởi động.
 - production | Triển khai production | Cấu hình cache dùng chung và reverse proxy cho binary Go chạy thật.

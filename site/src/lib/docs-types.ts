@@ -51,9 +51,10 @@ export type DocShowcaseKind =
   | "widget-stats"
   | "widget-table"
   | "widget-chart"
-  | "relation-manager";
+  | "relation-manager"
+  | "custom-page";
 
-export type DocGalleryScope = "all" | "forms" | "tables" | "infolists" | "actions" | "widgets" | "relations";
+export type DocGalleryScope = "all" | "forms" | "tables" | "infolists" | "actions" | "widgets" | "relations" | "pages";
 
 export interface DocHeading {
   id: string;
