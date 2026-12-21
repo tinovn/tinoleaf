@@ -308,7 +308,7 @@ fn derive_from_column(col: &ColumnSpec, filters: &[FilterSpec]) -> Option<Advanc
             temporal_format: None,
             select_matcher: None,
         }),
-        ColumnKind::Badge { options } => {
+        ColumnKind::Badge { options, .. } => {
             if options.is_empty() {
                 return None;
             }
