@@ -349,6 +349,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             check_column_limits(&format!("`{slug}` table"), &table.columns).or_else(fail)?;
             check_filter_defaults(&format!("`{slug}` table"), &table.filters).or_else(fail)?;
             check_empty_action(&format!("`{slug}` table"), &table).or_else(fail)?;
+            check_table_customizable(&format!("`{slug}` table"), &table).or_else(fail)?;
             let relations = table
                 .columns
                 .iter()
@@ -972,6 +973,66 @@ fn check_column_limits(where_table: &str, columns: &[ColumnSpec]) -> Result<(), 
     Ok(())
 }
 
+fn check_table_customizable(where_table: &str, table: &TableSpec) -> Result<(), String> {
+    if !table.customizable {
+        if !table.default_hidden.is_empty() {
+            return Err(format!(
+                "{where_table}: `default_hidden` requires `customizable()` on the same table."
+            ));
+        }
+        if !table.locked_columns.is_empty() {
+            return Err(format!(
+                "{where_table}: `locked_columns` requires `customizable()` on the same table."
+            ));
+        }
+        return Ok(());
+    }
+    if table.columns.len() > crate::table_preferences::MAX_COLUMNS {
+        return Err(format!(
+            "{where_table}: a customizable table may declare at most {} columns (got {}).",
+            crate::table_preferences::MAX_COLUMNS,
+            table.columns.len()
+        ));
+    }
+    let declared: HashSet<&str> = table.columns.iter().map(|c| c.schema.name.as_str()).collect();
+    let mut seen_locked = HashSet::new();
+    for name in &table.locked_columns {
+        if !seen_locked.insert(name.as_str()) {
+            return Err(format!(
+                "{where_table}: `locked_columns` lists column `{name}` more than once; remove duplicate names."
+            ));
+        }
+        if !declared.contains(name.as_str()) {
+            return Err(format!(
+                "{where_table}: `locked_columns` names unknown column `{name}`; declare the column on this table first."
+            ));
+        }
+    }
+    let mut seen_hidden = HashSet::new();
+    for name in &table.default_hidden {
+        if !seen_hidden.insert(name.as_str()) {
+            return Err(format!(
+                "{where_table}: `default_hidden` lists column `{name}` more than once; remove duplicate names."
+            ));
+        }
+        if !declared.contains(name.as_str()) {
+            return Err(format!(
+                "{where_table}: `default_hidden` names unknown column `{name}`; declare the column on this table first."
+            ));
+        }
+    }
+    let locked = table.resolved_locked_columns();
+    let locked_set: HashSet<&str> = locked.iter().map(String::as_str).collect();
+    for name in &table.default_hidden {
+        if locked_set.contains(name.as_str()) {
+            return Err(format!(
+                "{where_table}: column `{name}` cannot be both locked and in `default_hidden`."
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn check_filter_defaults(where_table: &str, filters: &[FilterSpec]) -> Result<(), String> {
     for filter in filters {
         if let FilterKind::Select {
@@ -1493,6 +1554,7 @@ fn check_relation_managers(
         }
         check_filter_defaults(&format!("`{where_rel}` table"), &rel.table.filters)?;
         check_empty_action(&format!("`{where_rel}` table"), &rel.table)?;
+        check_table_customizable(&format!("`{where_rel}` table"), &rel.table)?;
         if let Some(label) = &rel.empty_action_label {
             if rel.table.schema.empty_state.is_none() {
                 return Err(format!(
@@ -2051,6 +2113,7 @@ fn check_custom_pages<'a, U: Send + Sync + 'static>(
                     check_column_limits(&where_block, &table.columns)?;
                     check_filter_defaults(&where_block, &table.filters)?;
                     check_empty_action(&where_block, table)?;
+                    check_table_customizable(&where_block, table)?;
                 }
                 CustomPageBlockEntry::Form(form_block) => {
                     let bid = form_block.id();

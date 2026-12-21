@@ -32,6 +32,7 @@ mod resource;
 pub mod schema;
 mod search;
 mod table;
+pub mod table_preferences;
 pub mod two_factor;
 mod upload_security;
 mod validation_text;
@@ -67,7 +68,10 @@ pub use relation_manager::{BelongsToManyRelation, ForeignKeyColumn, HasManyRelat
 pub use renderer::Renderer;
 pub use request_context::RequestContext;
 pub use resource::Resource;
-pub use schema::{Choice, ContextChoices, ContextOption, LoginHero, RepeaterItem, SCHEMA_VERSION};
+pub use schema::{
+    Choice, ContextChoices, ContextOption, LoginHero, RepeaterItem, SCHEMA_VERSION, TableCustomizableSpec,
+    TableDensity, TablePreferencePayload,
+};
 pub use table::Table;
 pub use widget::{
     ChartData, ChartSeries, ChartWidget, DashboardPeriod, DashboardWidget, PeriodKind, PeriodQuery, ResolvedPeriod,
@@ -79,7 +83,7 @@ pub mod prelude {
     pub use crate::schema::{
         ActionConfirm, ActionConfirmKind, Breakpoint, ChartRangeOption, ChartValueFormat, ChartVariant, Choice, Color,
         ContextChoices, ContextOption, DashboardPeriodSpec, Icon, Locale, LoginHero, PeriodPreset, PeriodPresetKind,
-        RelationCan, RelationKind, RepeaterItem, SortDirection, WidgetSpan,
+        RelationCan, RelationKind, RepeaterItem, SortDirection, TableDensity, WidgetSpan,
     };
     pub use crate::{
         Action, ActionContext, ActionField, ActionOutcome, BadgeColumn, BadgeEntry, BooleanEntry, BulkCustomAction,

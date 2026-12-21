@@ -82,6 +82,7 @@ pub(crate) async fn show<U: Authenticatable>(
                 let spec = resource.table();
                 let mut table = spec.schema.clone();
                 spec.gate_schema_for_user(&panel, &user, &mut table);
+                table.customizable = spec.build_customizable_spec(panel.table_preferences);
                 table.header_actions = resource.list_header_actions(&user);
                 table.csv_export = spec
                     .csv_export

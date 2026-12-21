@@ -43,6 +43,7 @@ pub struct Panel<U> {
     pub(crate) global_search_placeholder: Option<String>,
     pub(crate) database_notifications: bool,
     pub(crate) notifications_poll_seconds: Option<u32>,
+    pub(crate) table_preferences: bool,
     pub(crate) area: Option<PanelArea>,
     pub(crate) environment_label: Option<String>,
     pub(crate) compact_topbar: bool,
@@ -231,6 +232,7 @@ impl<U> Clone for Panel<U> {
             global_search_placeholder: self.global_search_placeholder.clone(),
             database_notifications: self.database_notifications,
             notifications_poll_seconds: self.notifications_poll_seconds,
+            table_preferences: self.table_preferences,
             area: self.area,
             environment_label: self.environment_label.clone(),
             compact_topbar: self.compact_topbar,
@@ -270,6 +272,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             global_search_placeholder: None,
             database_notifications: false,
             notifications_poll_seconds: None,
+            table_preferences: false,
             area: None,
             environment_label: None,
             compact_topbar: false,
@@ -510,6 +513,14 @@ impl<U: Send + Sync + 'static> Panel<U> {
     #[must_use]
     pub fn notifications_poll_seconds(mut self, seconds: u32) -> Self {
         self.notifications_poll_seconds = Some(seconds);
+        self
+    }
+
+    /// Persists each user's table column visibility, order, and row density in the table that
+    /// [`table_preferences::create_table`](crate::table_preferences::create_table) makes (`schema/v1` 1.15).
+    #[must_use]
+    pub fn table_preferences(mut self) -> Self {
+        self.table_preferences = true;
         self
     }
 
