@@ -37,7 +37,6 @@ use Tinoleaf\Schema\DatetimeField;
 use Tinoleaf\Schema\Field as SchemaField;
 use Tinoleaf\Schema\FileUploadField;
 use Tinoleaf\Schema\ImageColumn as SchemaImageColumn;
-use Tinoleaf\Schema\ImageEntry as SchemaImageEntry;
 use Tinoleaf\Schema\Json;
 use Tinoleaf\Schema\JsonField;
 use Tinoleaf\Schema\MoneyField;
@@ -1163,8 +1162,8 @@ final class ResourceInspector
         }
 
         foreach ($infolist->allEntries() as $entry) {
-            if ($entry instanceof ImageEntry || $entry instanceof SchemaImageEntry) {
-                $entryName = $entry instanceof ImageEntry ? $entry->name() : $entry->name;
+            if ($entry instanceof ImageEntry) {
+                $entryName = $entry->name();
                 if (! isset($uploads[$entryName])) {
                     throw PanelConfigurationException::forPanel(
                         $panelId,
