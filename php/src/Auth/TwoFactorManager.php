@@ -14,6 +14,7 @@ use RuntimeException;
 use stdClass;
 use Tinoleaf\Contracts\TotpSecretCipher;
 use Tinoleaf\Database\TinoleafMigrations;
+use Tinoleaf\TinoleafManager;
 
 /**
  * Persistence and cipher management for `tinoleaf_two_factor`:
@@ -41,12 +42,19 @@ final class TwoFactorManager
 
     public static function registeredCipher(): ?TotpSecretCipher
     {
+        if (function_exists('app') && app()->bound(TinoleafManager::class)) {
+            $containerCipher = app(TinoleafManager::class)->totpCipher();
+            if ($containerCipher !== null) {
+                return $containerCipher;
+            }
+        }
+
         return self::$registeredCipher;
     }
 
     public static function usingRegisteredCipher(?string $connection = null): self
     {
-        return new self(self::$registeredCipher, $connection);
+        return new self(self::registeredCipher(), $connection);
     }
 
     public static function sealSecret(?TotpSecretCipher $cipher, string $userId, string $secret): string
@@ -148,16 +156,18 @@ final class TwoFactorManager
     public function useStep(stdClass $row, int $step): bool
     {
         $now = CarbonImmutable::now();
-        $confirmedAt = $row->confirmed_at ?? $now;
+        $values = [
+            'last_step' => $step,
+            'updated_at' => $now,
+        ];
+        if ($row->confirmed_at === null) {
+            $values['confirmed_at'] = $now;
+        }
 
         $taken = $this->table()
             ->where('id', '=', $row->id)
             ->where('last_step', '<', $step)
-            ->update([
-                'last_step' => $step,
-                'confirmed_at' => $confirmedAt,
-                'updated_at' => $now,
-            ]);
+            ->update($values);
 
         return $taken === 1;
     }

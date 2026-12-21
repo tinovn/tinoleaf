@@ -7,6 +7,7 @@ namespace Tinoleaf;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Support\Facades\Log;
+use Tinoleaf\Contracts\TotpSecretCipher;
 use Tinoleaf\Exceptions\PanelConfigurationException;
 use Tinoleaf\Http\Middleware\PanelMiddleware;
 use Tinoleaf\Http\PanelRoutes;
@@ -24,6 +25,11 @@ final class TinoleafManager
     /** @var array<string, bool> */
     private array $routedPanels = [];
 
+    /** @var array<string, bool> */
+    private array $twoFactorRoutedPanels = [];
+
+    private ?TotpSecretCipher $totpCipher = null;
+
     private bool $booted = false;
 
     private bool $middlewarePrepended = false;
@@ -33,6 +39,30 @@ final class TinoleafManager
     public function registerPanel(Panel $panel): void
     {
         $this->panels[] = $panel;
+    }
+
+    public function useTotpCipher(?TotpSecretCipher $cipher): void
+    {
+        $this->totpCipher = $cipher;
+    }
+
+    public function totpCipher(): ?TotpSecretCipher
+    {
+        return $this->totpCipher;
+    }
+
+    /**
+     * Reports whether any registered panel sharing `$resolvedGuard` enables TOTP two-step sign-in.
+     */
+    public function hasTwoFactorForGuard(string $resolvedGuard): bool
+    {
+        foreach ($this->panels as $panel) {
+            if ($panel->resolvedAuthGuard() === $resolvedGuard && $panel->getProfile()?->hasTwoFactor() === true) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @return list<Panel> */
@@ -82,8 +112,12 @@ final class TinoleafManager
                 if (! isset($this->routedPanels[$id])) {
                     PanelRoutes::register($panel);
                     $this->routedPanels[$id] = true;
+                    if ($this->hasTwoFactorForGuard($panel->resolvedAuthGuard())) {
+                        $this->twoFactorRoutedPanels[$id] = true;
+                    }
                 }
             }
+            $this->backfillTwoFactorRoutes($app);
         }
 
         $this->booted = true;
@@ -103,9 +137,38 @@ final class TinoleafManager
         $this->checkCacheDriver($app);
 
         $id = $panel->getId();
-        if (! $app->routesAreCached() && ! isset($this->routedPanels[$id])) {
-            PanelRoutes::register($panel);
-            $this->routedPanels[$id] = true;
+        if (! $app->routesAreCached()) {
+            if (! isset($this->routedPanels[$id])) {
+                PanelRoutes::register($panel);
+                $this->routedPanels[$id] = true;
+                if ($this->hasTwoFactorForGuard($panel->resolvedAuthGuard())) {
+                    $this->twoFactorRoutedPanels[$id] = true;
+                }
+            }
+            $this->backfillTwoFactorRoutes($app);
+        }
+    }
+
+    private function backfillTwoFactorRoutes(Application $app): void
+    {
+        $added = false;
+        foreach ($this->panels as $existing) {
+            $existingId = $existing->getId();
+            if (
+                isset($this->routedPanels[$existingId])
+                && ! isset($this->twoFactorRoutedPanels[$existingId])
+                && $this->hasTwoFactorForGuard($existing->resolvedAuthGuard())
+            ) {
+                PanelRoutes::registerTwoFactorLogin($existing);
+                $this->twoFactorRoutedPanels[$existingId] = true;
+                $added = true;
+            }
+        }
+
+        if ($added && $app->bound('router')) {
+            $routes = $app->make('router')->getRoutes();
+            $routes->refreshNameLookups();
+            $routes->refreshActionLookups();
         }
     }
 
