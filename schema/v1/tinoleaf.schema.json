@@ -382,6 +382,10 @@
           "items": {
             "$ref": "#/$defs/DemoLogin"
           }
+        },
+        "password_reset": {
+          "const": true,
+          "description": "The panel offers \"Forgot password?\": the login page links to {path}/forgot-password, and POST _forgot-password and _reset-password exist. Omitted when the panel does not offer it (both endpoints then answer 404)."
         }
       },
       "required": [
@@ -4438,6 +4442,54 @@
       "required": [
         "email",
         "password"
+      ],
+      "additionalProperties": false
+    },
+    "ForgotPasswordRequest": {
+      "type": "object",
+      "description": "Body of POST {path}/_forgot-password. The answer is the same 200 ActionResult whether or not an account has this email.",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 254
+        }
+      },
+      "required": [
+        "email"
+      ],
+      "additionalProperties": false
+    },
+    "ResetPasswordRequest": {
+      "type": "object",
+      "description": "Body of POST {path}/_reset-password: the email and token of the reset link, and the new password twice.",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 254
+        },
+        "token": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 128
+        },
+        "password": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 256
+        },
+        "password_confirmation": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 256
+        }
+      },
+      "required": [
+        "email",
+        "token",
+        "password",
+        "password_confirmation"
       ],
       "additionalProperties": false
     },

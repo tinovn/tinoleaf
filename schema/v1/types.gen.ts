@@ -533,6 +533,10 @@ export interface Boot {
     | [DemoLogin, DemoLogin, DemoLogin]
     | [DemoLogin, DemoLogin, DemoLogin, DemoLogin]
     | [DemoLogin, DemoLogin, DemoLogin, DemoLogin, DemoLogin];
+  /**
+   * The panel offers "Forgot password?": the login page links to {path}/forgot-password, and POST _forgot-password and _reset-password exist. Omitted when the panel does not offer it (both endpoints then answer 404).
+   */
+  password_reset?: true;
 }
 /**
  * One demo account on the login page.
@@ -2391,6 +2395,27 @@ export interface LoginRequest {
   email: string;
   password: string;
   remember?: boolean;
+}
+/**
+ * Body of POST {path}/_forgot-password. The answer is the same 200 ActionResult whether or not an account has this email.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "ForgotPasswordRequest".
+ */
+export interface ForgotPasswordRequest {
+  email: string;
+}
+/**
+ * Body of POST {path}/_reset-password: the email and token of the reset link, and the new password twice.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "ResetPasswordRequest".
+ */
+export interface ResetPasswordRequest {
+  email: string;
+  token: string;
+  password: string;
+  password_confirmation: string;
 }
 /**
  * Body of POST {path}/_action/{resource}/bulk_delete, bulk_restore, or bulk_force_delete.
