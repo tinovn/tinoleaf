@@ -226,7 +226,7 @@ export function DocsSearchModal({ lang, edition }: { lang: Lang; edition: DocEdi
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[12px] font-medium text-tl-dim">
-                      {item.section} · {edition === "go" ? "Go" : "Rust"}
+                      {item.section} · {edition === "php" ? "PHP" : edition === "go" ? "Go" : "Rust"}
                     </span>
                     <span className="block truncate text-[14.5px] font-semibold text-tl-ink">
                       {item.title}

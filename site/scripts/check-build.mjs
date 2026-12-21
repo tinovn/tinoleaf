@@ -1,24 +1,27 @@
 // Checks the built static Next.js site (site/out) and Markdown source code blocks before deployment:
-//  1. No /rust/, /go/, /docs, or /vi/docs output collisions.
-//  2. Every Markdown doc in site/content/docs/{rust|go}/{en|vi} has symmetric en/vi slugs, exported .html + .md,
+//  1. No /rust/, /go/, /php/, /docs, or /vi/docs output collisions, and no /php/admin live-demo link.
+//  2. Every Markdown doc in site/content/docs/{rust|go|php}/{en|vi} has symmetric en/vi slugs, exported .html + .md,
 //     entries in /llms.txt, /docs/search/{lang}-{edition}.json, and /sitemap.xml.
 //  3. CSP <meta http-equiv="Content-Security-Policy" content="script-src ..."> is first in <head> with valid SHA-256
 //     hashes, 0 <style> tags, no inline on*=, no javascript:, no data: in CSS, no Canopy, no GOPRIVATE.
-//  4. Every non-extracted Rust/Go code block in Markdown carries `check="..."` and every listed symbol + auto-detected
-//     Tinoleaf API identifier exists in `crates/` or `go/`, and CLI commands match real commands.
+//  4. Every non-extracted Rust/Go/PHP code block in Markdown carries `check="..."` and every listed symbol + auto-detected
+//     Tinoleaf API identifier exists in `crates/`, `go/`, or `php/src/`, and CLI commands match real commands.
 //  5. All extracted Rust and Go snippets from examples/shop and go/examples/shop appear in built output.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { collectInlineScriptHashes } from "./csp-meta.mjs";
-import { extractGoSnippets, extractSnippets } from "./extract-snippets.mjs";
+import { extractGoSnippets, extractPhpSnippets, extractSnippets } from "./extract-snippets.mjs";
 
 const OUT_DIR = fileURLToPath(new URL("../out", import.meta.url));
 const CONTENT_DIR = fileURLToPath(new URL("../content/docs", import.meta.url));
 const CRATES_DIR = fileURLToPath(new URL("../../crates", import.meta.url));
 const GO_DIR = fileURLToPath(new URL("../../go", import.meta.url));
+const PHP_SRC_DIR = fileURLToPath(new URL("../../php/src", import.meta.url));
+const PHP_CONSOLE_DIR = fileURLToPath(new URL("../../php/src/Console", import.meta.url));
 const RUST_SHOP_CONSOLE = fileURLToPath(new URL("../../examples/shop/src/console", import.meta.url));
 const GO_SHOP_COMMANDS = fileURLToPath(new URL("../../go/examples/shop/commands", import.meta.url));
+const EDITIONS = ["rust", "go", "php"];
 
 const ALLOWED_EXTERNAL_PATHS = new Set(["/rust/admin", "/go/admin", "/docs", "/vi/docs"]);
 const FRAMEWORK_COMMANDS = new Set([
@@ -29,6 +32,184 @@ const FRAMEWORK_COMMANDS = new Set([
   "db:seed",
   "key:generate",
   "serve",
+]);
+const LARAVEL_ARTISAN_COMMANDS = new Set([
+  ...FRAMEWORK_COMMANDS,
+  "cache:clear",
+  "config:cache",
+  "config:clear",
+  "event:cache",
+  "optimize",
+  "optimize:clear",
+  "queue:work",
+  "route:cache",
+  "route:list",
+  "schedule:run",
+  "storage:link",
+  "test",
+  "tinker",
+  "vendor:publish",
+  "view:cache",
+  "view:clear",
+]);
+
+// Tạm cho qua các thư mục trang của worker B (php-p09b-site-trang) khi chưa gộp vào nhánh;
+// chỉ kích hoạt khi thư mục tương ứng chưa tồn tại dưới site/content/docs/php/en/. Gỡ khi php-p09b-site-trang gộp.
+const PHP_PENDING_SECTIONS = new Set(["forms", "tables", "infolists", "actions", "widgets"]);
+
+// Tạm cho qua các lớp/phương thức PHP của Tinoleaf chưa có trên main (Panel/Resource/Forms/Auth/Migrations);
+// gỡ khi P8b gộp.
+const PHP_PENDING_SYMBOLS = new Set([
+  // Core, Panel, Profile, LoginHero, ContextPicker, Auth, Migrations (P4/P6/P7/P8b)
+  "Tinoleaf",
+  "Panel",
+  "PanelProvider",
+  "Resource",
+  "Profile",
+  "LoginHero",
+  "ContextPicker",
+  "RequestContext",
+  "TotpSecretCipher",
+  "TotpResult",
+  "TinoleafMigrations",
+  "useTotpCipher",
+  "verifyTotp",
+  "check",
+  "access",
+  "loginGuard",
+  "demoLogin",
+  "brand",
+  "logo",
+  "brandColor",
+  "chromeColor",
+  "loginScene",
+  "loginHero",
+  "assetPrefix",
+  "authGuard",
+  "locale",
+  "timezone",
+  "staffArea",
+  "environmentLabel",
+  "compactTopbar",
+  "contextPicker",
+  "userRoles",
+  "profile",
+  "passwordMinLength",
+  "twoFactor",
+  "sessions",
+  "databaseNotifications",
+  "notificationsPollSeconds",
+  "globalSearchPlaceholder",
+  "navigationGroup",
+  "cluster",
+  "clusterSection",
+  "resource",
+  "resources",
+  "widget",
+  "widgets",
+  "query",
+  "rules",
+  "createRules",
+  "updateRules",
+  "mutateFormDataBeforeCreate",
+  "mutateFormDataBeforeSave",
+  "createRecord",
+  "updateRecord",
+  "deleteRecord",
+  "headerActions",
+  "relations",
+  "navigationBadge",
+  "globallySearchableColumns",
+  "globalSearchSubtitle",
+  "softDeleteColumn",
+  "createNotificationsTable",
+  "dropNotificationsTable",
+  "createTwoFactorTable",
+  "dropTwoFactorTable",
+  // Forms builders (chưa có php/src/Forms trên main; gỡ khi P8b gộp)
+  "Form",
+  "Tab",
+  "Section",
+  "Fieldset",
+  "Condition",
+  "OptionsContext",
+  "Field",
+  "FieldContract",
+  "TextInput",
+  "Textarea",
+  "Select",
+  "Toggle",
+  "NumberInput",
+  "MoneyInput",
+  "DatePicker",
+  "DateTimePicker",
+  "MultiSelect",
+  "CheckboxList",
+  "Radio",
+  "TagsInput",
+  "FileUpload",
+  "JsonInput",
+  "Repeater",
+  "belongsToMany",
+  "optionsUsing",
+  "dependsOn",
+  "disabledWhen",
+  "visibleWhen",
+  "columnSpan",
+  "columnSpanFull",
+  "bulkToggleable",
+  "optionWithDescription",
+  "acceptedTypes",
+  "maxFiles",
+  "maxKb",
+  "itemKey",
+  "itemLabel",
+  "lockField",
+  "addLabel",
+  "collapsible",
+  "cloneable",
+  "minItems",
+  "maxItems",
+  "maxTagLength",
+  "suggestions",
+  "cards",
+  "aside",
+  "notIn",
+  "filled",
+  "blank",
+  "neq",
+  // Laravel Policy / Model / Feature test helpers dùng trong ví dụ PHP thuần
+  "SoftDeletes",
+  "Gate",
+  "Rule",
+  "Builder",
+  "Model",
+  "Authenticatable",
+  "Response",
+  "actingAs",
+  "getJson",
+  "postJson",
+  "patchJson",
+  "deleteJson",
+  "assertOk",
+  "assertCreated",
+  "assertForbidden",
+  "assertNotFound",
+  "assertUnprocessable",
+  "assertUnauthorized",
+  "assertNoContent",
+  "assertJsonPath",
+  "assertJsonValidationErrors",
+]);
+
+// Tạm cho qua lệnh Artisan của Tinoleaf chưa có trên main; gỡ khi P8b gộp.
+const PHP_PENDING_ARTISAN_COMMANDS = new Set([
+  "tinoleaf:install",
+  "make:tinoleaf-resource",
+  "make:tinoleaf-user",
+  "tinoleaf:check",
+  "tinoleaf:reset-2fa",
+  "tinoleaf:prune-uploads",
 ]);
 
 function isFile(path) {
@@ -67,10 +248,18 @@ function docUrl(slug, lang, edition) {
   return slug ? `${prefix}/docs/${edition}/0.x/${slug}` : `${prefix}/docs/${edition}/0.x`;
 }
 
+function isPendingPhpDocPath(path) {
+  const m = /^(?:\/vi)?\/docs\/php\/0\.x\/([a-z-]+)(?:\/.*)?$/.exec(path);
+  if (!m) return false;
+  const section = m[1];
+  return PHP_PENDING_SECTIONS.has(section) && !existsSync(join(CONTENT_DIR, "php", "en", section));
+}
+
 function resolvesInOut(rawUrl) {
   const path = rawUrl.split(/[?#]/, 1)[0] ?? "";
   if (!path || path === "/") return isFile(join(OUT_DIR, "index.html"));
   if (ALLOWED_EXTERNAL_PATHS.has(path)) return true;
+  if (isPendingPhpDocPath(path)) return true;
   if (path.endsWith("/")) return false;
   const rel = path.slice(1);
   return isFile(join(OUT_DIR, rel)) || isFile(join(OUT_DIR, `${rel}.html`));
@@ -101,6 +290,7 @@ function collectIdentifiers(dir, ext) {
 function collectConsoleCommands() {
   const rustCmds = new Set(FRAMEWORK_COMMANDS);
   const goCmds = new Set(FRAMEWORK_COMMANDS);
+  const phpCmds = new Set([...LARAVEL_ARTISAN_COMMANDS, ...PHP_PENDING_ARTISAN_COMMANDS]);
   for (const file of [...walkFiles(CRATES_DIR, ".rs"), ...walkFiles(RUST_SHOP_CONSOLE, ".rs")]) {
     const text = readFileSync(file, "utf8");
     for (const m of text.matchAll(/#\[command\("([a-z0-9:_-]+)"\)\]/g)) {
@@ -113,7 +303,13 @@ function collectConsoleCommands() {
       goCmds.add(m[1]);
     }
   }
-  return { rustCmds, goCmds };
+  for (const file of walkFiles(PHP_CONSOLE_DIR, ".php")) {
+    const text = readFileSync(file, "utf8");
+    for (const m of text.matchAll(/\$signature\s*=\s*['"]([a-z0-9:_-]+)/g)) {
+      phpCmds.add(m[1]);
+    }
+  }
+  return { rustCmds, goCmds, phpCmds };
 }
 
 if (!existsSync(OUT_DIR)) {
@@ -135,11 +331,11 @@ let styleTagCount = 0;
 let styleAttrCount = 0;
 const styleExamples = [];
 
-// 1. Disallow /rust/, /go/, /docs, /vi/docs output collisions.
+// 1. Disallow /rust/, /go/, /php/, /docs, /vi/docs output collisions.
 for (const file of files) {
   const rel = relative(OUT_DIR, file);
-  if (/^(rust|go)(\/|\.html$)/.test(rel)) {
-    problems.push(`site/out/${rel}: conflicts with demo subpath /rust/ or /go/`);
+  if (/^(rust|go|php)(\/|\.html$)/.test(rel)) {
+    problems.push(`site/out/${rel}: conflicts with reserved subpath /rust/, /go/, or /php/`);
   }
   if (rel === "docs.html" || rel === "docs/index.html" || rel === "vi/docs.html" || rel === "vi/docs/index.html") {
     problems.push(`site/out/${rel}: must not emit /docs or /vi/docs (nginx redirects to Rust 0.x intro)`);
@@ -149,8 +345,8 @@ for (const file of files) {
 }
 
 // 2. Discover Markdown docs and verify en/vi symmetry + output files.
-const slugsByEdition = { rust: [], go: [] };
-for (const edition of ["rust", "go"]) {
+const slugsByEdition = { rust: [], go: [], php: [] };
+for (const edition of EDITIONS) {
   const enDir = join(CONTENT_DIR, edition, "en");
   const viDir = join(CONTENT_DIR, edition, "vi");
   const enSlugs = walkFiles(enDir, ".md").map((f) => relToSlug(relative(enDir, f))).sort();
@@ -159,6 +355,14 @@ for (const edition of ["rust", "go"]) {
     problems.push(`content/docs/${edition}: English slugs [${enSlugs.join(", ")}] != Vietnamese slugs [${viSlugs.join(", ")}]`);
   }
   slugsByEdition[edition] = enSlugs;
+}
+
+// Verify every PHP slug exists in Go (full 95-page parity check enabled once php-p09b-site-trang merges).
+const goSlugSet = new Set(slugsByEdition.go);
+for (const slug of slugsByEdition.php) {
+  if (!goSlugSet.has(slug)) {
+    problems.push(`content/docs/php: slug "${slug}" does not exist in content/docs/go`);
+  }
 }
 
 const requiredFiles = [
@@ -173,11 +377,13 @@ const requiredFiles = [
   "favicon.svg",
   "docs/search/en-rust.json",
   "docs/search/en-go.json",
+  "docs/search/en-php.json",
   "docs/search/vi-rust.json",
   "docs/search/vi-go.json",
+  "docs/search/vi-php.json",
 ];
 
-for (const edition of ["rust", "go"]) {
+for (const edition of EDITIONS) {
   for (const slug of slugsByEdition[edition]) {
     for (const lang of ["en", "vi"]) {
       const urlRel = docUrl(slug, lang, edition).slice(1);
@@ -211,9 +417,12 @@ for (const file of files) {
   if (/GOPRIVATE/.test(text)) {
     problems.push(`site/out/${rel}: still mentions GOPRIVATE (repository is now public)`);
   }
+  if (/\/php\/admin\b/.test(text)) {
+    problems.push(`site/out/${rel}: must not link to or mention /php/admin (no public PHP live demo)`);
+  }
 
   if (file.endsWith(".md")) {
-    if (/\{\{(?:go-)?snippet:/.test(text) || /^:::(?:preview|cards|demo|showcase|gallery)/m.test(text)) {
+    if (/\{\{(?:go-|php-)?snippet:/.test(text) || /^:::(?:preview|cards|demo|showcase|gallery)/m.test(text)) {
       problems.push(`site/out/${rel}: contains unexpanded directive or snippet marker`);
     }
     if (!text.startsWith("# ")) {
@@ -332,7 +541,7 @@ if (isFile(join(OUT_DIR, "sitemap.xml"))) {
   const expectedUrls = [
     "https://tinoleaf.tino.page/",
     "https://tinoleaf.tino.page/vi",
-    ...["rust", "go"].flatMap((edition) =>
+    ...EDITIONS.flatMap((edition) =>
       slugsByEdition[edition].flatMap((slug) => [
         `https://tinoleaf.tino.page${docUrl(slug, "en", edition)}`,
         `https://tinoleaf.tino.page${docUrl(slug, "vi", edition)}`,
@@ -351,7 +560,7 @@ if (isFile(join(OUT_DIR, "sitemap.xml"))) {
 
 if (isFile(join(OUT_DIR, "llms.txt"))) {
   const llms = readFileSync(join(OUT_DIR, "llms.txt"), "utf8");
-  for (const edition of ["rust", "go"]) {
+  for (const edition of EDITIONS) {
     for (const slug of slugsByEdition[edition]) {
       const mdUrl = `https://tinoleaf.tino.page${docUrl(slug, "en", edition)}.md`;
       if (!llms.includes(mdUrl)) {
@@ -361,7 +570,7 @@ if (isFile(join(OUT_DIR, "llms.txt"))) {
   }
 }
 
-for (const edition of ["rust", "go"]) {
+for (const edition of EDITIONS) {
   for (const lang of ["en", "vi"]) {
     const idxFile = join(OUT_DIR, `docs/search/${lang}-${edition}.json`);
     if (isFile(idxFile)) {
@@ -375,10 +584,11 @@ for (const edition of ["rust", "go"]) {
   }
 }
 
-// 5. Verify non-extracted Markdown code blocks and CLI commands against crates/ and go/.
+// 5. Verify non-extracted Markdown code blocks and CLI commands against crates/, go/, and php/src/.
 const rustTokens = collectIdentifiers(CRATES_DIR, ".rs");
 const goTokens = collectIdentifiers(GO_DIR, ".go");
-const { rustCmds, goCmds } = collectConsoleCommands();
+const phpTokens = new Set([...collectIdentifiers(PHP_SRC_DIR, ".php"), ...PHP_PENDING_SYMBOLS]);
+const { rustCmds, goCmds, phpCmds } = collectConsoleCommands();
 let checkedCodeBlocks = 0;
 let checkedSymbols = 0;
 
@@ -399,32 +609,43 @@ for (const mdFile of walkFiles(CONTENT_DIR, ".md")) {
     }
     const blockText = blockLines.join("\n");
 
-    if (codeLang === "rust" || codeLang === "go") {
+    if (codeLang === "rust" || codeLang === "go" || codeLang === "php") {
       checkedCodeBlocks++;
       const checkAttr = /\bcheck="([^"]+)"/.exec(meta)?.[1];
       if (!checkAttr) {
         problems.push(`content/docs/${rel}:${startLine}: non-snippet \`\`\`${codeLang} block must specify check="Symbol1,Symbol2,..."`);
         continue;
       }
-      const targetTokens = codeLang === "rust" ? rustTokens : goTokens;
+      const targetTokens = codeLang === "php" ? phpTokens : codeLang === "rust" ? rustTokens : goTokens;
+      const targetDir = codeLang === "php" ? "php/src/" : codeLang === "rust" ? "crates/" : "go/";
       const symbols = new Set(
         checkAttr
           .split(",")
           .map((s) => s.trim())
           .filter(Boolean),
       );
-      // Also auto-collect Tinoleaf API calls (tinoleaf::X, tinoleaf.X, schema::X, schema.X, X::make).
-      for (const m of blockText.matchAll(/\b(?:tinoleaf|schema)(?:::|\.)([A-Za-z_][A-Za-z0-9_]*)/g)) {
-        if (m[1] !== "examples" && m[1] !== "prelude") symbols.add(m[1]);
-      }
-      for (const m of blockText.matchAll(/\b([A-Z][A-Za-z0-9_]*)::make\b/g)) {
-        symbols.add(m[1]);
+      if (codeLang === "php") {
+        // Auto-collect Tinoleaf\* imported classes and Class::make calls.
+        for (const m of blockText.matchAll(/\buse\s+Tinoleaf\\(?:[A-Za-z0-9_]+\\)*([A-Za-z_][A-Za-z0-9_]*)\s*;/g)) {
+          symbols.add(m[1]);
+        }
+        for (const m of blockText.matchAll(/\b([A-Z][A-Za-z0-9_]*)::make\b/g)) {
+          symbols.add(m[1]);
+        }
+      } else {
+        // Auto-collect Tinoleaf API calls (tinoleaf::X, tinoleaf.X, schema::X, schema.X, X::make).
+        for (const m of blockText.matchAll(/\b(?:tinoleaf|schema)(?:::|\.)([A-Za-z_][A-Za-z0-9_]*)/g)) {
+          if (m[1] !== "examples" && m[1] !== "prelude") symbols.add(m[1]);
+        }
+        for (const m of blockText.matchAll(/\b([A-Z][A-Za-z0-9_]*)::make\b/g)) {
+          symbols.add(m[1]);
+        }
       }
       for (const sym of symbols) {
         checkedSymbols++;
         if (!targetTokens.has(sym)) {
           problems.push(
-            `content/docs/${rel}:${startLine}: identifier "${sym}" in \`\`\`${codeLang} block not found in ${codeLang === "rust" ? "crates/" : "go/"}`,
+            `content/docs/${rel}:${startLine}: identifier "${sym}" in \`\`\`${codeLang} block not found in ${targetDir}`,
           );
         }
       }
@@ -439,13 +660,19 @@ for (const mdFile of walkFiles(CONTENT_DIR, ".md")) {
           problems.push(`content/docs/${rel}:${startLine}: unknown Go console command "go run . ${m[1]}"`);
         }
       }
+      for (const m of blockText.matchAll(/\bphp\s+artisan\s+([a-z0-9:_-]+)/g)) {
+        if (!phpCmds.has(m[1])) {
+          problems.push(`content/docs/${rel}:${startLine}: unknown PHP Artisan command "php artisan ${m[1]}"`);
+        }
+      }
     }
   }
 }
 
-// 6. Verify extracted Rust and Go snippets match examples/shop and go/examples/shop and appear in built output.
+// 6. Verify extracted Rust, Go, and PHP (when present) snippets appear in built output.
 const rustSnippets = extractSnippets();
 const goSnippets = extractGoSnippets();
+const phpSnippets = extractPhpSnippets();
 for (const [id, entry] of Object.entries(rustSnippets)) {
   if (!goSnippets[id] || !goSnippets[id].code.trim()) {
     problems.push(`go/examples/shop: missing or empty "// docs:start ${id}"`);
@@ -470,6 +697,18 @@ for (const [id, entry] of Object.entries(goSnippets)) {
     problems.push(`site/out: missing Go snippet "${id}" content ("${probe}")`);
   }
 }
+for (const [id, entry] of Object.entries(phpSnippets)) {
+  const probe = entry.code
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line && !line.startsWith("//") && !/[\\'"`<>&]/.test(line));
+  if (!builtHtmlJsMd.includes(entry.file)) {
+    problems.push(`site/out: missing PHP snippet file "${entry.file}" (for "${id}")`);
+  }
+  if (probe && !builtHtmlJsMd.includes(probe)) {
+    problems.push(`site/out: missing PHP snippet "${id}" content ("${probe}")`);
+  }
+}
 
 if (problems.length) {
   console.error(problems.join("\n"));
@@ -477,7 +716,7 @@ if (problems.length) {
 }
 
 console.log(
-  `site/out: ${files.length} files (${htmlCount} HTML, ${mdOutCount} MD, ${fontFileCount} woff2 fonts), CSP meta + hashes verified, llms.txt + 4 search indexes OK, ${Object.keys(rustSnippets).length} Rust + ${Object.keys(goSnippets).length} Go snippets + ${checkedCodeBlocks} inline blocks (${checkedSymbols} API symbols) verified`,
+  `site/out: ${files.length} files (${htmlCount} HTML, ${mdOutCount} MD, ${fontFileCount} woff2 fonts), CSP meta + hashes verified, llms.txt + ${EDITIONS.length * 2} search indexes OK, ${Object.keys(rustSnippets).length} Rust + ${Object.keys(goSnippets).length} Go + ${Object.keys(phpSnippets).length} PHP snippets + ${checkedCodeBlocks} inline blocks (${checkedSymbols} API symbols) verified`,
 );
 console.log(
   `style audit: ${styleTagCount} <style> tags, ${styleAttrCount} style= attributes` +

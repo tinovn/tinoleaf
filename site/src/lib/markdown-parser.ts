@@ -112,6 +112,13 @@ function expandSnippets(body: string, fileLabel: string): string {
         if (!found) throw new Error(`${fileLabel}: missing Go snippet "${id}" in go/examples/shop`);
         return `\`\`\`go file="go/examples/shop/${found.file}" collapsible\n${found.code}\n\`\`\``;
       }
+      const phpMatch = /^\s*\{\{php-snippet:([a-z0-9-]+)\}\}\s*$/.exec(line);
+      if (phpMatch) {
+        const id = phpMatch[1]!;
+        const found = SNIPPETS[`php:${id}`];
+        if (!found) throw new Error(`${fileLabel}: missing PHP snippet "${id}" in php/examples/shop`);
+        return `\`\`\`php file="php/examples/shop/${found.file}" collapsible\n${found.code}\n\`\`\``;
+      }
       return line;
     })
     .join("\n");
@@ -412,8 +419,8 @@ function buildExportedMarkdown(
         out.push(
           "",
           lang === "vi"
-            ? "- Demo trực tuyến: `/rust/admin` (Laravel for Rust) và `/go/admin` (Laravel Go) — tài khoản `admin@example.com`, mật khẩu `tinoleaf-demo-2026`."
-            : "- Live demos: `/rust/admin` (Laravel for Rust) and `/go/admin` (Laravel Go) — account `admin@example.com`, password `tinoleaf-demo-2026`.",
+            ? "- Demo trực tuyến: `/rust/admin` (Laravel for Rust) và `/go/admin` (Laravel Go) — tài khoản `admin@example.com`, mật khẩu `tinoleaf-demo-2026`. Cả ba bản Rust, Go và PHP dùng chung một hợp đồng `schema/v1` và bộ hiển thị React; chạy Shop PHP tại máy bằng `cd php/examples/shop && php artisan serve`."
+            : "- Live demos: `/rust/admin` (Laravel for Rust) and `/go/admin` (Laravel Go) — account `admin@example.com`, password `tinoleaf-demo-2026`. Rust, Go, and PHP emit the same `schema/v1` contract and share the React renderer; run the PHP Shop app locally with `cd php/examples/shop && php artisan serve`.",
         );
         break;
       case "preview":

@@ -1,4 +1,4 @@
-// Catalog of real Tinoleaf components (from schema/v1/tinoleaf.schema.json, crates/tinoleaf, and go/).
+// Catalog of real Tinoleaf components (from schema/v1/tinoleaf.schema.json, crates/tinoleaf, go/, and php/).
 // Drives the visual Component Library gallery (`:::gallery`) and Markdown `.md` exports.
 import type { Lang } from "../i18n";
 import type { DocEdition, DocGalleryScope, DocShowcaseKind } from "../lib/docs-types";
@@ -13,6 +13,7 @@ export interface ComponentCatalogItem {
   schemaType: string;
   rustName: string;
   goName: string;
+  phpName: string;
   title: Record<Lang, string>;
   summary: Record<Lang, string>;
 }
@@ -35,5 +36,7 @@ export function getGalleryGroups(scope: DocGalleryScope): Array<{
 }
 
 export function componentDisplayName(item: ComponentCatalogItem, edition: DocEdition): string {
-  return edition === "go" ? item.goName : item.rustName;
+  if (edition === "go") return item.goName;
+  if (edition === "php") return item.phpName;
+  return item.rustName;
 }
