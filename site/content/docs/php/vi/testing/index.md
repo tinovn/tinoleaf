@@ -10,14 +10,14 @@ Do Tinoleaf đăng ký route Laravel chuẩn dưới `{path}`, bạn kiểm th�
 
 ## Bài test khởi đầu từ `php artisan tinoleaf:install` {#test-khoi-dau}
 
-`tinoleaf:install` sinh sẵn `tests/Feature/Tinoleaf/AdminPanelTest.php` xác nhận khách chưa đăng nhập gọi `/admin/_me` nhận `401` và `Tinoleaf::check()` vượt qua toàn bộ quy tắc cấu hình lúc khởi động.
+`tinoleaf:install` sinh sẵn `tests/Feature/AdminPanelTest.php` xác nhận khách chưa đăng nhập gọi `/admin/_me` nhận `401` và `Tinoleaf::check()` vượt qua toàn bộ quy tắc cấu hình lúc khởi động.
 
 ## Kiểm thử CRUD, tìm kiếm, bộ lọc và kiểm tra dữ liệu {#test-crud}
 
-```php file="tests/Feature/Tinoleaf/ProductsTest.php" check="actingAs,getJson,postJson,patchJson,deleteJson,assertOk,assertUnprocessable,assertForbidden,assertNotFound,assertNoContent,assertJsonPath,assertJsonValidationErrors"
+```php file="tests/Feature/AdminCrudTest.php" check="Json,Rows"
 public function test_product_crud_and_authorization(): void
 {
-    $admin = User::factory()->admin()->create();
+    $admin = User::factory()->create(['is_admin' => true]);
     $customer = User::factory()->create(['is_admin' => false]);
     $category = Category::factory()->create(['name' => 'Bánh kem']);
 
@@ -34,10 +34,11 @@ public function test_product_crud_and_authorization(): void
         'price' => 390_000,
     ]);
 
-    $this->actingAs($admin)
+    $response = $this->actingAs($admin)
         ->getJson('/admin/_rows/products?q=banh+kem+dau')
-        ->assertOk()
-        ->assertJsonPath('rows.0.cells.sku', 'BK-001');
+        ->assertOk();
+    Json::decode(Rows::class, (string) $response->getContent());
+    $response->assertJsonPath('data.0.sku', 'BK-001');
 }
 ```
 

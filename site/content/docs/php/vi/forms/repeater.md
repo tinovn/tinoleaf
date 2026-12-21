@@ -12,65 +12,7 @@ order: 40.87
 
 Ứng dụng mẫu Shop PHP dùng `Repeater::make('option_groups')` cho nhóm lựa chọn sản phẩm (2 tầng: nhóm lựa chọn → danh sách giá trị), có cờ khoá `locked`, điều kiện ẩn hiện `visibleWhen`, khoá trường con `disabledWhen` và lựa chọn phụ thuộc `optionsUsing` / `dependsOn`:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="Repeater,TextInput,Select,Condition,OptionsContext,label,hint,columnSpanFull,addLabel,itemKey,itemLabel,lockField,collapsible,cloneable,minItems,maxItems,columns,field,required,maxLength,disabledWhen,visibleWhen,default,option,placeholder,searchable,optionsUsing,dependsOn"
-Repeater::make('option_groups')
-    ->label('Nhóm lựa chọn')
-    ->hint('Nhóm đã có đơn hàng được khoá bởi máy chủ và không thể xoá.')
-    ->columnSpanFull()
-    ->addLabel('Thêm nhóm lựa chọn')
-    ->itemKey('code')
-    ->itemLabel('name')
-    ->lockField('locked')
-    ->collapsible()
-    ->cloneable()
-    ->maxItems(10)
-    ->columns(2)
-    ->field(TextInput::make('name')->label('Tên nhóm')->required()->maxLength(80))
-    ->field(
-        Select::make('display')
-            ->label('Kiểu hiển thị')
-            ->required()
-            ->disabledWhen(Condition::eq('locked', true))
-            ->default('buttons')
-            ->option('buttons', 'Nút chọn')
-            ->option('dropdown', 'Danh sách thả')
-            ->option('swatch', 'Ô màu'),
-    )
-    ->field(
-        TextInput::make('swatch_note')
-            ->label('Ghi chú ô màu')
-            ->visibleWhen(Condition::eq('display', 'swatch'))
-            ->columnSpanFull(),
-    )
-    ->field(
-        Select::make('show_if_group')
-            ->label('Hiện khi chọn nhóm')
-            ->placeholder('Luôn hiện')
-            ->optionsUsing(static fn (OptionsContext $oc): array => self::precedingOptionGroups($oc)),
-    )
-    ->field(
-        Select::make('show_if_value')
-            ->label('Hiện khi chọn giá trị')
-            ->visibleWhen(Condition::filled('show_if_group'))
-            ->placeholder('Chọn giá trị của nhóm trên')
-            ->searchable()
-            ->optionsUsing(static fn (OptionsContext $oc): array => self::selectedGroupValues($oc))
-            ->dependsOn('show_if_group'),
-    )
-    ->field(
-        Repeater::make('values')
-            ->label('Giá trị lựa chọn')
-            ->visibleWhen(Condition::in('display', ['buttons', 'dropdown']))
-            ->columnSpanFull()
-            ->addLabel('Thêm giá trị')
-            ->itemKey('code')
-            ->itemLabel('label')
-            ->lockField('locked')
-            ->minItems(1)
-            ->maxItems(30)
-            ->field(TextInput::make('label')->label('Nhãn')->required()->maxLength(40)),
-    );
-```
+{{php-snippet:product-option-groups}}
 
 ## Kiểu cột hỗ trợ {#kieu-cot-ho-tro}
 
@@ -120,6 +62,8 @@ Repeater::make('values')
 
 Trường con `Select` và `MultiSelect` bên trong `Repeater` (cả hai tầng, trên biểu mẫu chính của resource — không hỗ trợ trong `RelationManager`) có thể dùng `->optionsUsing(..)` và `->dependsOn(..)`. Khi người dùng đổi trường phụ thuộc cùng phần tử, bộ hiển thị gọi `POST {path}/_options/{resource}/{field_path}` với đường dẫn chấm không chứa chỉ số (ví dụ `option_groups.show_if_value`), gửi kèm `form`, `item` và `item_index` (`[1]` hoặc `[1, 0]`). Khi lưu, máy chủ gọi lại callback cho từng phần tử đang hiện và không bị khoá rồi trả `422` đúng đường dẫn ô (như `option_groups.1.show_if_value`) nếu giá trị ngoài danh sách.
 
+{{php-snippet:product-dependent-options}}
+
 ## Kiểm tra lúc khởi động {#kiem-tra-khoi-dong}
 
 `Panel::check()` dừng khởi động kèm thông báo sửa nếu phát hiện:
@@ -147,39 +91,7 @@ Trước khi chạy `Resource::rules()` và `mutateFormDataBeforeCreate` / `muta
 
 Tinoleaf không tự sinh `itemKey`; ứng dụng tự đặt mã (ví dụ `g_<n>` / `v_<n>` tăng dần) trước khi lưu để kiểm soát định dạng mã ổn định theo nghiệp vụ:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="Repeater"
-private static function assignOptionGroupCodes(array $groups): array
-{
-    $maxGroup = 0;
-    $maxValue = 0;
-
-    foreach ($groups as $group) {
-        if (is_string($group['code'] ?? null) && str_starts_with($group['code'], 'g_')) {
-            $maxGroup = max($maxGroup, (int) substr($group['code'], 2));
-        }
-        foreach (($group['values'] ?? []) as $value) {
-            if (is_string($value['code'] ?? null) && str_starts_with($value['code'], 'v_')) {
-                $maxValue = max($maxValue, (int) substr($value['code'], 2));
-            }
-        }
-    }
-
-    foreach ($groups as &$group) {
-        if (empty($group['code'])) {
-            $group['code'] = 'g_' . (++$maxGroup);
-        }
-        if (isset($group['values']) && is_array($group['values'])) {
-            foreach ($group['values'] as &$value) {
-                if (empty($value['code'])) {
-                    $value['code'] = 'v_' . (++$maxValue);
-                }
-            }
-        }
-    }
-
-    return $groups;
-}
-```
+{{php-snippet:product-option-group-codes}}
 
 ## Hiển thị trên trang xem chi tiết {#trang-xem}
 

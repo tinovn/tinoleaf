@@ -11,34 +11,7 @@ Trang xem chi tiết (`{path}/{slug}/{key}`) hiển thị hồ sơ chỉ đọc 
 
 Để mở trang xem cho một resource, khai báo `infolist(Infolist $infolist): Infolist` và gọi `->viewAction()` trên `table()`:
 
-```php file="app/Tinoleaf/Admin/Resources/OrderResource.php" check="Infolist,InfolistSection,TextEntry,MoneyEntry,BadgeEntry,BooleanEntry,DateEntry,Color"
-public static function infolist(Infolist $infolist): Infolist
-{
-    return $infolist
-        ->columns(2)
-        ->section(
-            InfolistSection::make('Thông tin đơn hàng')
-                ->columns(2)
-                ->entry(TextEntry::make('code')->label('Mã đơn')->mono()->copyable())
-                ->entry(TextEntry::make('customer_id')->label('Khách hàng')->relationship(Customer::class, 'name'))
-                ->entry(DateEntry::make('placed_at')->label('Đặt lúc'))
-                ->entry(TextEntry::make('note')->label('Ghi chú')->placeholder('Không có ghi chú')->columnSpanFull()),
-        )
-        ->section(
-            InfolistSection::make('Thanh toán')
-                ->aside()
-                ->entry(MoneyEntry::make('total')->label('Tổng tiền'))
-                ->entry(
-                    BadgeEntry::make('status')
-                        ->label('Trạng thái')
-                        ->option('new', 'Chờ xử lý', Color::Warning)
-                        ->option('paid', 'Đã thanh toán', Color::Success)
-                        ->option('cancel', 'Đã huỷ', Color::Danger),
-                )
-                ->entry(BooleanEntry::make('is_paid')->label('Thanh toán')->trueLabel('Đã thu')->falseLabel('Chưa thu')),
-        );
-}
-```
+{{php-snippet:order-infolist}}
 
 Trong `Resource::table()`, gọi thêm `->viewAction()`:
 

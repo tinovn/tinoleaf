@@ -14,63 +14,7 @@ Trang tổng quan tại `{path}` hiển thị các widget đăng ký qua `Panel:
 
 :::gallery widgets
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Widgets/DashboardWidgets.php" check="StatsWidget,Stat,StatValue,TableWidget,WidgetContext,TextColumn,MoneyColumn,DateColumn,WidgetSpan,Icon,Color"
-use App\Models\Category;
-use App\Models\Customer;
-use App\Models\Order;
-use App\Models\Product;
-use App\Policies\CustomerPolicy;
-use App\Policies\OrderPolicy;
-use App\Policies\ProductPolicy;
-use App\Tinoleaf\Admin\Resources\OrderResource;
-use App\Tinoleaf\Admin\Resources\ProductResource;
-use Illuminate\Contracts\Auth\Authenticatable;
-use Tinoleaf\Schema\Color;
-use Tinoleaf\Schema\Icon;
-use Tinoleaf\Schema\WidgetSpan;
-use Tinoleaf\Tables\Columns\DateColumn;
-use Tinoleaf\Tables\Columns\MoneyColumn;
-use Tinoleaf\Tables\Columns\TextColumn;
-use Tinoleaf\Widgets\Stat;
-use Tinoleaf\Widgets\StatsWidget;
-use Tinoleaf\Widgets\StatValue;
-use Tinoleaf\Widgets\TableWidget;
-use Tinoleaf\Widgets\WidgetContext;
-
-StatsWidget::make('so-lieu')
-    ->span(WidgetSpan::Full)
-    ->canView(static fn (Authenticatable $user): bool =>
-        app(OrderPolicy::class)->viewAny($user)
-        && app(CustomerPolicy::class)->viewAny($user)
-        && app(ProductPolicy::class)->viewAny($user)
-    )
-    ->stat(
-        Stat::money('Doanh thu tháng', static fn (WidgetContext $ctx): StatValue =>
-            StatValue::of((int) OrderResource::query($ctx->user)->sum('total'))
-                ->description('so với cùng kỳ tháng trước')
-        )->icon(Icon::Coins)->color(Color::Success)
-    )
-    ->stat(
-        Stat::number('Đơn hàng', static fn (WidgetContext $ctx): StatValue =>
-            StatValue::of(OrderResource::query($ctx->user)->count())
-        )->icon(Icon::Clipboard)->color(Color::Info)
-    )
-    ->stat(
-        Stat::number('Sắp hết hàng', static function (WidgetContext $ctx): StatValue {
-            $low = ProductResource::query($ctx->user)->where('stock', '<', 10)->count();
-            $value = StatValue::of($low);
-
-            return $low > 0 ? $value->badge('Cần nhập', Color::Warning) : $value;
-        })->icon(Icon::Cube)->color(Color::Warning)
-    );
-
-TableWidget::make('don-moi', OrderResource::class, 5, static fn (): array => [
-    TextColumn::make('code')->label('Đơn')->mono(),
-    TextColumn::make('customer_id')->label('Khách')->relationship(Customer::class, 'name'),
-    MoneyColumn::make('total')->label('Tổng'),
-    DateColumn::make('placed_at')->label('Lúc đặt'),
-])->title('Đơn mới nhất')->span(WidgetSpan::Full);
-```
+{{php-snippet:dashboard-widgets}}
 
 ## Độ rộng bố cục, phân quyền và cô lập lỗi {#bo-cuc-va-co-lap-loi}
 

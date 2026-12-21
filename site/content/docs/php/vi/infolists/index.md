@@ -8,55 +8,7 @@ order: 55
 
 `Resource::infolist(Infolist $infolist)` trả về `Infolist` mô tả các thẻ thông tin cùng mục hiển thị chỉ đọc trên trang xem bản ghi `{path}/{slug}/{key}`. Tương tự `Table` và `Form`, mọi mục đều khai báo tên cột dạng chuỗi (`TextEntry::make('code')`, `MoneyEntry::make('total')`), được `Panel::check()` kiểm cấu trúc lúc khởi động và `php artisan tinoleaf:check` đối chiếu với bảng thật.
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/OrderResource.php" check="Infolist,InfolistSection,TextEntry,BadgeEntry,DateEntry,NumberEntry,MoneyEntry,Color"
-use App\Models\Customer;
-use Tinoleaf\Infolists\Entries\BadgeEntry;
-use Tinoleaf\Infolists\Entries\DateEntry;
-use Tinoleaf\Infolists\Entries\MoneyEntry;
-use Tinoleaf\Infolists\Entries\NumberEntry;
-use Tinoleaf\Infolists\Entries\TextEntry;
-use Tinoleaf\Infolists\Infolist;
-use Tinoleaf\Infolists\InfolistSection;
-use Tinoleaf\Schema\Color;
-
-public static function infolist(Infolist $infolist): Infolist
-{
-    return $infolist
-        ->columns(2)
-        ->section(
-            InfolistSection::make('Thông tin đơn hàng')
-                ->columns(2)
-                ->entry(TextEntry::make('code')->label('Mã đơn')->mono()->copyable())
-                ->entry(
-                    TextEntry::make('customer_id')
-                        ->label('Khách hàng')
-                        ->relationship(Customer::class, 'name')
-                        ->placeholder('Khách vãng lai')
-                )
-                ->entry(
-                    BadgeEntry::make('status')
-                        ->label('Trạng thái')
-                        ->option('new', 'Chờ xử lý', Color::Warning)
-                        ->option('ship', 'Đang giao', Color::Info)
-                        ->option('paid', 'Hoàn tất', Color::Success)
-                        ->option('cancel', 'Đã huỷ', Color::Danger)
-                )
-                ->entry(DateEntry::make('placed_at')->label('Đặt lúc'))
-                ->entry(
-                    TextEntry::make('note')
-                        ->label('Ghi chú')
-                        ->placeholder('Không có')
-                        ->columnSpanFull()
-                )
-        )
-        ->section(
-            InfolistSection::make('Giá trị đơn')
-                ->aside()
-                ->entry(NumberEntry::make('items_count')->label('Số món')->suffix('món'))
-                ->entry(MoneyEntry::make('total')->label('Tổng cộng'))
-        );
-}
-```
+{{php-snippet:order-infolist}}
 
 ## Thư viện component Infolist {#thu-vien-component}
 

@@ -25,38 +25,11 @@ Mỗi panel giữ riêng `id`, `path`, thương hiệu (`brand`, `brandColor`, `
 
 ## Phân quyền `access` và `policy` theo từng panel {#phan-quyen-access}
 
-Mỗi `PanelProvider` khai báo `access(...)` và `loginGuard(...)` riêng. Khi hai panel quản lý cùng một Eloquent model (ví dụ `Product` ở `/admin` và `StockResource` ở `/warehouse`), đặt `protected static ?string $policy = WarehouseStockPolicy::class;` trên resource thứ hai để dùng bộ quyền riêng:
+Mỗi `PanelProvider` khai báo `access(...)` và `loginGuard(...)` riêng. Khi hai panel quản lý cùng một Eloquent model (ví dụ `Product` ở `/admin` và `StockResource` ở `/warehouse`), đặt `protected static ?string $policy = StockPolicy::class;` trên resource thứ hai để dùng bộ quyền riêng:
 
-```php file="app/Providers/WarehousePanelProvider.php" check="PanelProvider,Panel"
-<?php
+{{php-snippet:warehouse-panel}}
 
-declare(strict_types=1);
-
-namespace App\Providers;
-
-use App\Models\User;
-use App\Tinoleaf\Warehouse\Resources\OrderQueueResource;
-use App\Tinoleaf\Warehouse\Resources\StockResource;
-use Tinoleaf\Panel;
-use Tinoleaf\PanelProvider;
-
-final class WarehousePanelProvider extends PanelProvider
-{
-    public function panel(Panel $panel): Panel
-    {
-        return $panel
-            ->id('warehouse')
-            ->path('/warehouse')
-            ->brand('Bếp & Kho')
-            ->brandColor('#0f766e')
-            ->chromeColor('#134e4a')
-            ->access(static fn (User $user): bool => (bool) $user->is_admin || $user->role === 'warehouse')
-            ->loginGuard(static fn (User $user): bool => $user->email_verified_at !== null && ! $user->is_locked)
-            ->resource(StockResource::class)
-            ->resource(OrderQueueResource::class);
-    }
-}
-```
+{{php-snippet:warehouse-policy}}
 
 - Khi hai panel dùng chung guard (`web`), người dùng đã đăng nhập ở `/admin` sang `/warehouse` vẫn đi qua `access` và `loginGuard` của `/warehouse` trên mọi request.
 - Nếu nhân viên kho mở `/admin/_me` hoặc `/admin/_schema`, máy chủ trả `403` mà không làm mất phiên ở `/warehouse`.

@@ -8,59 +8,7 @@ order: 50
 
 `Resource::table(Table $table)` trả về `Table` mô tả các cột, bộ lọc, thứ tự sắp xếp mặc định, số dòng mỗi trang, thông báo khi rỗng cùng thao tác trên từng dòng hoặc hàng loạt. `GET {path}/_rows/{resource}` thực thi truy vấn trong phạm vi `Resource::query($user)` cho từng request.
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="Table,ImageColumn,TextColumn,MoneyColumn,NumberColumn,ToggleColumn,SelectFilter,TernaryFilter,SortDirection,Breakpoint,CsvExport,CsvImport"
-use App\Models\Category;
-use App\Policies\ProductPolicy;
-use Tinoleaf\Schema\Breakpoint;
-use Tinoleaf\Tables\Columns\ImageColumn;
-use Tinoleaf\Tables\Columns\MoneyColumn;
-use Tinoleaf\Tables\Columns\NumberColumn;
-use Tinoleaf\Tables\Columns\TextColumn;
-use Tinoleaf\Tables\Columns\ToggleColumn;
-use Tinoleaf\Tables\CsvExport;
-use Tinoleaf\Tables\CsvImport;
-use Tinoleaf\Tables\Filters\SelectFilter;
-use Tinoleaf\Tables\Filters\TernaryFilter;
-use Tinoleaf\Tables\SortDirection;
-use Tinoleaf\Tables\Table;
-
-public static function table(Table $table): Table
-{
-    return $table
-        ->column(ImageColumn::make('image_path')->label('Ảnh'))
-        ->column(TextColumn::make('name')->label('Sản phẩm')->searchable()->sortable())
-        ->column(TextColumn::make('sku')->label('SKU')->mono()->searchable()->sortable()->hideBelow(Breakpoint::Md))
-        ->column(TextColumn::make('category_id')->label('Danh mục')->relationship(Category::class, 'name')->hideBelow(Breakpoint::Md))
-        ->column(MoneyColumn::make('price')->label('Giá')->sortable())
-        ->column(NumberColumn::make('stock')->label('Tồn kho')->suffix('cái')->sortable())
-        ->column(ToggleColumn::make('is_visible')->label('Hiện'))
-        ->filter(SelectFilter::make('category_id')->label('Danh mục')->relationship(Category::class, 'name'))
-        ->filter(TernaryFilter::make('is_visible')->label('Trên cửa hàng')->trueLabel('Đang hiện')->falseLabel('Đang ẩn'))
-        ->defaultSort('name', SortDirection::Asc)
-        ->viewAction()
-        ->editAction()
-        ->deleteAction()
-        ->restoreAction()
-        ->forceDeleteAction()
-        ->bulkDeleteAction()
-        ->bulkRestoreAction()
-        ->bulkForceDeleteAction()
-        ->exportCsv(
-            CsvExport::make()
-                ->filename('san-pham.csv')
-                ->canExport([ProductPolicy::class, 'viewAny']),
-        )
-        ->importCsv(
-            CsvImport::make()
-                ->canImport([ProductPolicy::class, 'create'])
-                ->column('name', 'Tên', true)
-                ->column('sku', 'SKU', true)
-                ->column('category_id', 'ID danh mục', true)
-                ->column('price', 'Giá bán (VND)', true)
-                ->column('stock', 'Tồn kho', false),
-        );
-}
-```
+{{php-snippet:product-table}}
 
 :::preview table
 
@@ -102,15 +50,7 @@ Table::make()
 
 Trên `HasManyRelation` hoặc `BelongsToManyRelation`, dùng `->emptyAction($label, fn (Model $parent): ?string)` để tính URL theo bản ghi cha đã nạp ở cả trang sửa lẫn trang xem. Ví dụ quan hệ **Nhãn** của sản phẩm trong Shop PHP:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="BelongsToManyRelation,Table,TextColumn,SortDirection,title,table,column,label,searchable,sortable,defaultSort,emptyState,emptyAction"
-BelongsToManyRelation::make('tags', 'tags', TagResource::class, 'name')
-    ->title('Nhãn')
-    ->table(static fn (Table $t): Table => $t
-        ->column(TextColumn::make('name')->label('Tên')->searchable()->sortable())
-        ->defaultSort('name', SortDirection::Asc)
-        ->emptyState('Sản phẩm chưa có nhãn', 'Gắn nhãn để lọc sản phẩm nhanh hơn.'))
-    ->emptyAction('Xem danh sách nhãn', static fn (): string => '/admin/tags');
-```
+{{php-snippet:product-tags-empty-action}}
 
 - **Ưu tiên nút động:** nếu bảng của quan hệ cũng khai `Table::emptyAction`, nút động trên quan hệ sẽ đè lên nút cố định; closure trả `''` hoặc `null` sẽ ẩn hẳn nút (bỏ cả nút cố định).
 - **Luật URL và cảnh báo:** URL theo cùng quy tắc URL tương đối an toàn (bắt đầu `/`, không `//`, không `\`, không khoảng trắng/ký tự điều khiển, tối đa `2048` ký tự). URL sai từ closure bị bỏ nút và ghi `warn` một lần.
@@ -120,14 +60,7 @@ BelongsToManyRelation::make('tags', 'tags', TagResource::class, 'name')
 
 Gọi `->reorderable('position')` trên một cột số nguyên để bật tay nắm kéo thả, nút chuyển lên/xuống và phím tắt trên danh sách. Khi URL không có tham số `sort`, `GET {path}/_rows/{resource}` tự động sắp theo cột thứ tự tăng dần rồi theo khoá chính:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/CategoryResource.php" check="Table,TextColumn,column,label,searchable,sortable,mono,reorderable,editAction,deleteAction"
-Table::make()
-    ->column(TextColumn::make('name')->label('Danh mục')->searchable()->sortable())
-    ->column(TextColumn::make('slug')->label('Slug')->mono()->searchable()->sortable())
-    ->reorderable('position')
-    ->editAction()
-    ->deleteAction();
-```
+{{php-snippet:category-reorderable}}
 
 Có thể gắn thêm `->beforeReorder(fn (Authenticatable $user, Collection $records): void)` để kiểm tra quy tắc nghiệp vụ trên thứ tự mới trước khi ghi vào cơ sở dữ liệu. Nếu hook ném `ValidationException`, máy chủ huỷ transaction và trả `422`:
 

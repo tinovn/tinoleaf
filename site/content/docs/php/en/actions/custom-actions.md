@@ -20,83 +20,7 @@ In PHP, all three builders accept `->field(...)`, `->fields([...])`, and `->rule
 
 The PHP Shop example declares three order actions (`confirm-order`, `cancel-order`, `mark-paid`) and shares single-record builders between table rows and edit page headers:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/OrderResource.php" check="Action,BulkAction,ActionContext,ActionOutcome,PanelNotification,NotificationStatus,Textarea,Toggle,Icon,Color"
-use App\Models\Order;
-use App\Models\User;
-use App\Policies\OrderPolicy;
-use Illuminate\Database\Eloquent\Collection;
-use Tinoleaf\Actions\Action;
-use Tinoleaf\Actions\ActionContext;
-use Tinoleaf\Actions\ActionOutcome;
-use Tinoleaf\Actions\BulkAction;
-use Tinoleaf\Forms\Components\Textarea;
-use Tinoleaf\Forms\Components\Toggle;
-use Tinoleaf\Notifications\PanelNotification;
-use Tinoleaf\Schema\Color;
-use Tinoleaf\Schema\Icon;
-use Tinoleaf\Schema\NotificationStatus;
-
-$confirmOrder = Action::make('confirm-order', 'Confirm & ship')
-    ->icon(Icon::Check)
-    ->color(Color::Success)
-    ->confirm('Confirm this order?', 'The order will move to Shipping.')
-    ->canRun(static fn (User $user, Order $order): bool =>
-        app(OrderPolicy::class)->update($user, $order) && $order->status === 'new'
-    )
-    ->handle(static function (ActionContext $ctx, Order $order): ActionOutcome {
-        $order->update(['status' => 'ship']);
-
-        foreach (User::query()->where('is_admin', true)->get() as $admin) {
-            PanelNotification::make(NotificationStatus::Success, "Order #{$order->code} moved to Shipping")
-                ->href("/admin/orders/{$order->id}")
-                ->send('admin', $admin);
-        }
-
-        return ActionOutcome::success("Confirmed order #{$order->code}");
-    });
-
-$cancelOrder = Action::make('cancel-order', 'Cancel order')
-    ->icon(Icon::Warning)
-    ->color(Color::Danger)
-    ->confirm('Cancel order', 'Enter at least 10 characters explaining why this order is cancelled.')
-    ->confirmLabel('Cancel order')
-    ->field(Textarea::make('reason')->label('Reason')->required()->maxLength(500)->rows(3))
-    ->field(Toggle::make('restock')->label('Restock inventory')->default(true))
-    ->rules([
-        'reason' => ['required', 'string', 'min:10', 'max:500'],
-        'restock' => ['sometimes', 'boolean'],
-    ])
-    ->canRun(static fn (User $user, Order $order): bool =>
-        app(OrderPolicy::class)->update($user, $order)
-        && ! in_array($order->status, ['cancel', 'refund'], true)
-    )
-    ->handle(static function (ActionContext $ctx, Order $order, array $data): ActionOutcome {
-        $order->update(['status' => 'cancel']);
-
-        $outcome = ActionOutcome::warning("Cancelled order #{$order->code}");
-        if (! empty($data['restock'])) {
-            $outcome = $outcome->withBody('Inventory restock recorded for this order.');
-        }
-
-        return $outcome;
-    });
-
-$markPaid = BulkAction::make('mark-paid', 'Mark as paid')
-    ->icon(Icon::Check)
-    ->color(Color::Success)
-    ->confirm('Mark as paid?', 'Pending and Shipping orders will be marked Paid.')
-    ->canRun(static fn (User $user, Order $order): bool =>
-        app(OrderPolicy::class)->update($user, $order)
-        && in_array($order->status, ['new', 'ship'], true)
-    )
-    ->handle(static function (ActionContext $ctx, Collection $orders): ActionOutcome {
-        foreach ($orders as $order) {
-            $order->update(['status' => 'paid']);
-        }
-
-        return ActionOutcome::success('Marked ' . $orders->count() . ' orders as paid');
-    });
-```
+{{php-snippet:order-custom-actions}}
 
 ## Registering on `Table` and `Resource` {#registration}
 
@@ -162,22 +86,11 @@ When an action only needs to navigate to a record-derived URL rather than callin
 
 Page-header link action (**"View category"**) on products in the PHP Shop example:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="Action,Icon,canRun,url"
-Action::make('view-category', 'View category')
-    ->icon(Icon::Tag)
-    ->canRun(static fn (Authenticatable $user): bool => app(CategoryPolicy::class)->viewAny($user))
-    ->url(static fn (Product $product): string => $product->category_id > 0 ? "/admin/categories/{$product->category_id}/edit" : '');
-```
+{{php-snippet:product-link-action}}
 
 Row link action (**"View customer"**) opening in a new tab on the orders table (hidden for walk-in orders without `customer_id`):
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/OrderResource.php" check="Action,Icon,newTab,canRun,url"
-Action::make('view-customer', 'View customer')
-    ->icon(Icon::User)
-    ->newTab()
-    ->canRun(static fn (Authenticatable $user): bool => app(CustomerPolicy::class)->viewAny($user))
-    ->url(static fn (Order $order): string => $order->customer_id !== null ? "/admin/customers/{$order->customer_id}" : '');
-```
+{{php-snippet:order-row-link-action}}
 
 Server, security, and boot-check rules:
 
@@ -234,19 +147,7 @@ return ActionOutcome::success('Order confirmed')
 
 Call `->fillForm(['description' => ...])` from a single-record action (edit page header) to pre-fill form fields **without writing to the database**. The PHP Shop example uses this for **"Draft sample description"** (`draft-description`):
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/ProductResource.php" check="Action,ActionContext,ActionOutcome,Icon,canRun,handle,success,withBody,fillForm"
-Action::make('draft-description', 'Draft sample description')
-    ->icon(Icon::Doc)
-    ->canRun([ProductPolicy::class, 'update'])
-    ->handle(static function (ActionContext $ctx, Product $product): ActionOutcome {
-        $categoryName = Category::query()->find($product->category_id)?->name ?: 'bakery';
-        $draft = "{$product->name} in {$categoryName} — baked fresh daily from selected ingredients.";
-
-        return ActionOutcome::success('Sample description filled')
-            ->withBody('Review the text and click Save to apply.')
-            ->fillForm(['description' => $draft]);
-    });
-```
+{{php-snippet:product-fill-description}}
 
 Server filtering and UI rules for `fillForm`:
 

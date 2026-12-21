@@ -82,9 +82,13 @@ public static function relations(): array
 
 Call `->hiddenOnEdit()` on `HasManyRelation` or `BelongsToManyRelation` when the edit page should stay focused on the main form while related rows appear on the view page (combine with `->allowOnView()` if mutations should stay enabled there). `Panel::check()` rejects `hiddenOnEdit()` when the parent resource has no `infolist()`.
 
+{{php-snippet:customer-orders-view-only}}
+
 ## Reordering rows inside `has_many` {#reordering}
 
-Inside `HasManyRelation`, call `->reorderable('sort_order')` and optionally `->beforeReorder(...)` inside `->table(...)`:
+Inside `HasManyRelation`, call `->reorderable('sort_order')` (or `'position'`) and optionally `->beforeReorder(...)` inside `->table(...)`:
+
+{{php-snippet:category-products-reorder}}
 
 - Endpoint: `POST {path}/_relations/{resource}/{key}/{relation}/_reorder` with body `{"keys": [...]}`.
 - `BelongsToManyRelation` strips `reorderable()` automatically (`POST .../_reorder` returns `404`).

@@ -6,7 +6,7 @@
 //     hashes, 0 <style> tags, no inline on*=, no javascript:, no data: in CSS, no Canopy, no GOPRIVATE.
 //  4. Every non-extracted Rust/Go/PHP code block in Markdown carries `check="..."` and every listed symbol + auto-detected
 //     Tinoleaf API identifier exists in `crates/`, `go/`, or `php/src/`, and CLI commands match real commands.
-//  5. All extracted Rust and Go snippets from examples/shop and go/examples/shop appear in built output.
+//  5. All extracted Rust, Go, and PHP snippets from examples/shop, go/examples/shop, and php/examples/shop appear in built output.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -53,100 +53,6 @@ const LARAVEL_ARTISAN_COMMANDS = new Set([
   "view:clear",
 ]);
 
-// Tạm cho qua các thư mục trang của worker B (php-p09b-site-trang) khi chưa gộp vào nhánh;
-// chỉ kích hoạt khi thư mục tương ứng chưa tồn tại dưới site/content/docs/php/en/. Gỡ khi php-p09b-site-trang gộp.
-const PHP_PENDING_SECTIONS = new Set(["forms", "tables", "infolists", "actions", "widgets"]);
-
-// Tạm cho qua các lớp/phương thức PHP của Tinoleaf chưa có trên main (Panel/Resource/Tinoleaf/LoginHero/ContextPicker);
-// mọi lớp Forms/Tables/Infolists/Actions/Relations/Widgets/Notifications/Schema/Search/Auth/Profile/Database kiểm thật từ php/src/.
-// Gỡ phần Panel/Resource/Tinoleaf khi P8b gộp.
-const PHP_PENDING_SYMBOLS = new Set([
-  // Core, Panel, Resource, LoginHero, ContextPicker (chưa có trên main; gỡ khi P8b gộp)
-  "Tinoleaf",
-  "Panel",
-  "PanelProvider",
-  "Resource",
-  "LoginHero",
-  "ContextPicker",
-  "useTotpCipher",
-  "verifyTotp",
-  "check",
-  "access",
-  "loginGuard",
-  "demoLogin",
-  "brand",
-  "logo",
-  "brandColor",
-  "chromeColor",
-  "loginScene",
-  "loginHero",
-  "assetPrefix",
-  "authGuard",
-  "locale",
-  "timezone",
-  "staffArea",
-  "environmentLabel",
-  "compactTopbar",
-  "contextPicker",
-  "userRoles",
-  "profile",
-  "databaseNotifications",
-  "notificationsPollSeconds",
-  "globalSearchPlaceholder",
-  "navigationGroup",
-  "cluster",
-  "clusterSection",
-  "resource",
-  "resources",
-  "widget",
-  "widgets",
-  "query",
-  "rules",
-  "createRules",
-  "updateRules",
-  "mutateFormDataBeforeCreate",
-  "mutateFormDataBeforeSave",
-  "createRecord",
-  "updateRecord",
-  "deleteRecord",
-  "headerActions",
-  "relations",
-  "navigationBadge",
-  "globallySearchableColumns",
-  "globalSearchSubtitle",
-  "softDeleteColumn",
-  // Laravel Policy / Model / Feature test helpers dùng trong khối ví dụ PHP thuần
-  "SoftDeletes",
-  "Gate",
-  "Rule",
-  "Builder",
-  "Model",
-  "Authenticatable",
-  "Response",
-  "actingAs",
-  "getJson",
-  "postJson",
-  "patchJson",
-  "deleteJson",
-  "assertOk",
-  "assertCreated",
-  "assertForbidden",
-  "assertNotFound",
-  "assertUnprocessable",
-  "assertUnauthorized",
-  "assertNoContent",
-  "assertJsonPath",
-  "assertJsonValidationErrors",
-]);
-
-// Tạm cho qua 3 lệnh Artisan của Tinoleaf chưa có trên main (tinoleaf:install, make:tinoleaf-resource, make:tinoleaf-user
-// đã kiểm thật từ php/src/Console/); gỡ khi P8b gộp.
-const PHP_PENDING_ARTISAN_COMMANDS = new Set([
-  "tinoleaf:check",
-  "tinoleaf:reset-2fa",
-  "tinoleaf:prune-uploads",
-]);
-
 function isFile(path) {
   try {
     return statSync(path).isFile();
@@ -183,18 +89,10 @@ function docUrl(slug, lang, edition) {
   return slug ? `${prefix}/docs/${edition}/0.x/${slug}` : `${prefix}/docs/${edition}/0.x`;
 }
 
-function isPendingPhpDocPath(path) {
-  const m = /^(?:\/vi)?\/docs\/php\/0\.x\/([a-z-]+)(?:\/.*)?$/.exec(path);
-  if (!m) return false;
-  const section = m[1];
-  return PHP_PENDING_SECTIONS.has(section) && !existsSync(join(CONTENT_DIR, "php", "en", section));
-}
-
 function resolvesInOut(rawUrl) {
   const path = rawUrl.split(/[?#]/, 1)[0] ?? "";
   if (!path || path === "/") return isFile(join(OUT_DIR, "index.html"));
   if (ALLOWED_EXTERNAL_PATHS.has(path)) return true;
-  if (isPendingPhpDocPath(path)) return true;
   if (path.endsWith("/")) return false;
   const rel = path.slice(1);
   return isFile(join(OUT_DIR, rel)) || isFile(join(OUT_DIR, `${rel}.html`));
@@ -225,7 +123,7 @@ function collectIdentifiers(dir, ext) {
 function collectConsoleCommands() {
   const rustCmds = new Set(FRAMEWORK_COMMANDS);
   const goCmds = new Set(FRAMEWORK_COMMANDS);
-  const phpCmds = new Set([...LARAVEL_ARTISAN_COMMANDS, ...PHP_PENDING_ARTISAN_COMMANDS]);
+  const phpCmds = new Set(LARAVEL_ARTISAN_COMMANDS);
   for (const file of [...walkFiles(CRATES_DIR, ".rs"), ...walkFiles(RUST_SHOP_CONSOLE, ".rs")]) {
     const text = readFileSync(file, "utf8");
     for (const m of text.matchAll(/#\[command\("([a-z0-9:_-]+)"\)\]/g)) {
@@ -292,12 +190,11 @@ for (const edition of EDITIONS) {
   slugsByEdition[edition] = enSlugs;
 }
 
-// Verify every PHP slug exists in Go (full 95-page parity check enabled once php-p09b-site-trang merges).
-const goSlugSet = new Set(slugsByEdition.go);
-for (const slug of slugsByEdition.php) {
-  if (!goSlugSet.has(slug)) {
-    problems.push(`content/docs/php: slug "${slug}" does not exist in content/docs/go`);
-  }
+// Verify full 1:1 slug parity between PHP and Go editions.
+if (slugsByEdition.php.join(",") !== slugsByEdition.go.join(",")) {
+  problems.push(
+    `content/docs/php: slugs [${slugsByEdition.php.join(", ")}] != content/docs/go slugs [${slugsByEdition.go.join(", ")}]`,
+  );
 }
 
 const requiredFiles = [
@@ -522,7 +419,7 @@ for (const edition of EDITIONS) {
 // 5. Verify non-extracted Markdown code blocks and CLI commands against crates/, go/, and php/src/.
 const rustTokens = collectIdentifiers(CRATES_DIR, ".rs");
 const goTokens = collectIdentifiers(GO_DIR, ".go");
-const phpTokens = new Set([...collectIdentifiers(PHP_SRC_DIR, ".php"), ...PHP_PENDING_SYMBOLS]);
+const phpTokens = collectIdentifiers(PHP_SRC_DIR, ".php");
 const { rustCmds, goCmds, phpCmds } = collectConsoleCommands();
 let checkedCodeBlocks = 0;
 let checkedSymbols = 0;
@@ -604,10 +501,13 @@ for (const mdFile of walkFiles(CONTENT_DIR, ".md")) {
   }
 }
 
-// 6. Verify extracted Rust, Go, and PHP (when present) snippets appear in built output.
+// 6. Verify extracted Rust, Go, and PHP snippets appear in built output.
 const rustSnippets = extractSnippets();
 const goSnippets = extractGoSnippets();
 const phpSnippets = extractPhpSnippets();
+if (Object.keys(phpSnippets).length === 0) {
+  problems.push("php/examples/shop: expected at least one // docs:start snippet");
+}
 for (const [id, entry] of Object.entries(rustSnippets)) {
   if (!goSnippets[id] || !goSnippets[id].code.trim()) {
     problems.push(`go/examples/shop: missing or empty "// docs:start ${id}"`);

@@ -22,23 +22,7 @@ Mark any direct `TextColumn` with `->searchable()` to enable the table search in
 
 - **Static options + chips:** `->option('vip', 'VIP')...->chips()` renders selectable filter chips directly above the table:
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/CustomerResource.php" check="Table,TextColumn,BadgeColumn,SelectFilter,Color"
-Table::make()
-    ->column(TextColumn::make('name')->label('Customer')->description('email')->searchable()->sortable())
-    ->column(
-        BadgeColumn::make('tier')
-            ->label('Tier')
-            ->option('vip', 'VIP', Color::Success)
-            ->option('regular', 'Regular', Color::Neutral)
-    )
-    ->filter(
-        SelectFilter::make('tier')
-            ->label('Tier')
-            ->option('vip', 'VIP')
-            ->option('regular', 'Regular')
-            ->chips()
-    );
-```
+{{php-snippet:customer-table}}
 
 - **Relationship filter:** `SelectFilter::make('category_id')->label('Category')->relationship(Category::class, 'name')` loads up to 50 choices from `_options/{resource}/{field}`, scoped by `CategoryResource::query($user)` and `Policy::viewAny`. Chain `->searchable()` to add a search input inside the dropdown.
 

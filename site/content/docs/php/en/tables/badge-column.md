@@ -12,15 +12,7 @@ order: 50.4
 
 ## Usage {#usage}
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Resources/OrderResource.php" check="BadgeColumn,label,option,Color"
-BadgeColumn::make('status')
-    ->label('Status')
-    ->option('new', 'Pending', Color::Warning)
-    ->option('ship', 'Shipping', Color::Info)
-    ->option('paid', 'Paid', Color::Success)
-    ->option('cancel', 'Cancelled', Color::Danger)
-    ->option('refund', 'Refunded', Color::Neutral);
-```
+{{php-snippet:order-badge}}
 
 ## Options {#options}
 

@@ -9,15 +9,7 @@ The profile page mounts at `{path}/profile` from the account menu. Signed-in use
 
 ## Enable the profile page {#enable-profile}
 
-```php file="app/Providers/AdminPanelProvider.php" check="Panel,Profile"
-$panel
-    ->profile(
-        Profile::make()
-            ->passwordMinLength(12)
-            ->twoFactor('Shop')
-            ->sessions(),
-    );
-```
+{{php-snippet:shop-profile}}
 
 - **`->profile(Profile::make())`:** enables the profile page with password change.
 - **`->passwordMinLength(int $n)`:** minimum password length (`8..128`, default `12`; rejects passwords exceeding 72 UTF-8 bytes for bcrypt).
@@ -127,3 +119,7 @@ $panel
 
 - `->staffArea()` displays the **Staff** badge in the top bar and sign-in screen; `->environmentLabel(...)` (`1..40` chars) displays an environment chip; `->userRoles(...)` renders role text in the account menu.
 - Inside action handlers or `createRecord`/`updateRecord`/`deleteRecord`, call `Tinoleaf\RequestContext::current()` to inspect `panelId`, `userId`, `userRoles`, `ip`, `port`, and `requestId` for audit logging.
+
+In `php/examples/shop`, `StaffResource::lockAction()` locks an account and immediately deletes its database sessions so `loginGuard` rejects open sessions on the next request:
+
+{{php-snippet:staff-lock-action}}

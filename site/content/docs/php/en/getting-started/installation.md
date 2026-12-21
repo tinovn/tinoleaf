@@ -47,20 +47,13 @@ The command never overwrites existing files and scaffolds:
 
 - `app/Providers/AdminPanelProvider.php`
 - `app/Policies/AdminPanelPolicy.php`
-- `tests/Feature/Tinoleaf/AdminPanelTest.php`
+- `tests/Feature/AdminPanelTest.php`
 
 Register `AdminPanelProvider::class` in `bootstrap/providers.php` as printed by the command:
 
-```php file="bootstrap/providers.php" check="PanelProvider"
-<?php
+{{php-snippet:provider-registration}}
 
-return [
-    App\Providers\AppServiceProvider::class,
-    App\Providers\AdminPanelProvider::class,
-];
-```
-
-Pass `--path=/custom-path` to change the URL prefix, `--id=custom-id` to set a different panel ID, or `--lang=en` to generate English comments and labels.
+Pass `--path=/custom-path` to change the URL prefix or `--lang=en` to generate English comments and labels.
 
 ```php file="app/Providers/AdminPanelProvider.php" check="PanelProvider,Panel,Locale,Profile"
 <?php
@@ -95,28 +88,7 @@ final class AdminPanelProvider extends PanelProvider
 
 The panel checks `access(...)` and `loginGuard(...)` during sign-in (`POST /admin/_login`, `_login/2fa`) and on **every** subsequent request through `PanelAccess`. In `php/examples/shop`, only verified, unlocked administrators are allowed in:
 
-```php file="app/Policies/AdminPanelPolicy.php" check="Authenticatable"
-<?php
-
-declare(strict_types=1);
-
-namespace App\Policies;
-
-use App\Models\User;
-
-final class AdminPanelPolicy
-{
-    public function viewPanel(User $user): bool
-    {
-        return (bool) $user->is_admin;
-    }
-
-    public function loginGuard(User $user): bool
-    {
-        return $user->email_verified_at !== null && ! $user->is_locked;
-    }
-}
-```
+{{php-snippet:admin-policy}}
 
 > [!WARNING]
 > If your `users` table does not have an `is_admin` column, `tinoleaf:install` generates `viewPanel()` returning `false`. Nobody can sign in to `/admin` until you edit `app/Policies/AdminPanelPolicy.php`.

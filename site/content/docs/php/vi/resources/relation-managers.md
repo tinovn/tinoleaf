@@ -82,9 +82,13 @@ public static function relations(): array
 
 Khi trang sửa cần gọn cho biểu mẫu chính còn danh sách bản ghi con chỉ nên hiện ở trang xem, gọi `->hiddenOnEdit()` trên `HasManyRelation` hoặc `BelongsToManyRelation` (kết hợp `->allowOnView()` nếu vẫn muốn tạo/gắn bản ghi con ngay từ trang xem). `Panel::check()` chặn `hiddenOnEdit()` nếu resource cha không khai báo `infolist()`.
 
+{{php-snippet:customer-orders-view-only}}
+
 ## Sắp xếp dòng trong quan hệ `has_many` {#sap-xep-quan-he}
 
-Trong `HasManyRelation`, gọi `->reorderable('sort_order')` và tuỳ chọn `->beforeReorder(...)` ngay bên trong `->table(...)`:
+Trong `HasManyRelation`, gọi `->reorderable('sort_order')` (hoặc `'position'`) và tuỳ chọn `->beforeReorder(...)` ngay bên trong `->table(...)`:
+
+{{php-snippet:category-products-reorder}}
 
 - Endpoint: `POST {path}/_relations/{resource}/{key}/{relation}/_reorder` với thân `{"keys": [...]}`.
 - `BelongsToManyRelation` tự tắt `reorderable()` kể cả khi kế thừa từ bảng con (`POST .../_reorder` trả `404`).

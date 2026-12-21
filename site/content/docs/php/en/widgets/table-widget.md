@@ -58,28 +58,7 @@ TableWidget::make('don-moi', OrderResource::class, 5, static fn (): array => [
 
 Narrows the rows shown in the widget (for example, pending orders only). The closure always runs **after** `Resource::query($user)` and soft-delete live filtering, and is wrapped inside a parenthesized `where(fn (Builder $q) => ...)` group so even `orWhere` clauses cannot escape resource scoping; errors stay isolated to this widget's `500` response.
 
-```php file="php/examples/shop/app/Tinoleaf/Admin/Widgets/DashboardWidgets.php" check="TableWidget,TextColumn,MoneyColumn,DateColumn,title,span,query,WidgetSpan,label,mono,relationship,limit"
-use App\Models\Customer;
-use App\Tinoleaf\Admin\Resources\OrderResource;
-use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Database\Eloquent\Builder;
-use Tinoleaf\Schema\WidgetSpan;
-use Tinoleaf\Tables\Columns\DateColumn;
-use Tinoleaf\Tables\Columns\MoneyColumn;
-use Tinoleaf\Tables\Columns\TextColumn;
-use Tinoleaf\Widgets\TableWidget;
-
-TableWidget::make('don-cho-xac-nhan', OrderResource::class, 5, static fn (): array => [
-    TextColumn::make('code')->label('Order')->mono(),
-    TextColumn::make('customer_id')->label('Customer')->relationship(Customer::class, 'name'),
-    TextColumn::make('note')->label('Note')->limit(40),
-    MoneyColumn::make('total')->label('Total'),
-    DateColumn::make('placed_at')->label('Placed at'),
-])
-    ->title('Pending orders')
-    ->span(WidgetSpan::Full)
-    ->query(static fn (Builder $query, Authenticatable $user): Builder => $query->where('status', 'new'));
-```
+{{php-snippet:pending-orders-widget}}
 
 ## Testing {#testing}
 

@@ -23,7 +23,7 @@ order: 13
 | Cluster `Cài đặt` → `Hàng hoá` | `CategoryResource` | `categories` | Kéo thả đổi thứ tự (`reorderable('sort_order')`), luật slug chữ thường ASCII và chặn xoá khi còn sản phẩm (`409`) |
 | Cluster `Cài đặt` → `Cửa hàng` | `StaffResource` | `staff` | Quản lý tài khoản nhân viên, vai trò và khoá phiên tức thì qua `loginGuard` |
 
-Panel thứ hai `WarehousePanelProvider` gắn tại `/warehouse` với màu thương hiệu và màu khung riêng, chứa hai resource `StockResource` và `OrderQueueResource`.
+Panel thứ hai `WarehousePanelProvider` gắn tại `/warehouse` với màu thương hiệu và màu khung riêng, chứa hai resource `StockResource` và `PreparingOrderResource`.
 
 ## Dữ liệu mẫu cố định và chạy tại máy {#du-lieu-mau}
 
