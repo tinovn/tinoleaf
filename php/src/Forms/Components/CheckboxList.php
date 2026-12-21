@@ -72,9 +72,6 @@ final class CheckboxList extends Field
 
                 continue;
             }
-            if (! is_string($value)) {
-                throw new InvalidArgumentException("CheckboxList `{$this->name}` options() expects Choice, ChoiceWithDescription, or value => label strings.");
-            }
             $out[] = new ChoiceWithDescription(value: (string) $key, label: $value);
         }
         $this->options = $out;
@@ -125,14 +122,7 @@ final class CheckboxList extends Field
         if (count($values) > self::MAX_ARRAY_ITEMS) {
             throw new InvalidArgumentException("CheckboxList `{$this->name}` default() may contain at most ".self::MAX_ARRAY_ITEMS.' items.');
         }
-        $out = [];
-        foreach ($values as $value) {
-            if (! is_string($value)) {
-                throw new InvalidArgumentException("CheckboxList `{$this->name}` default() values must be strings.");
-            }
-            $out[] = $value;
-        }
-        $this->default = $out;
+        $this->default = $values;
 
         return $this;
     }

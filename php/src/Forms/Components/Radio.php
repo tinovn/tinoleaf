@@ -63,9 +63,6 @@ final class Radio extends Field
 
                 continue;
             }
-            if (! is_string($value)) {
-                throw new InvalidArgumentException("Radio `{$this->name}` options() expects Choice, ChoiceWithDescription, or value => label strings.");
-            }
             $out[] = new ChoiceWithDescription(value: (string) $key, label: $value);
         }
         $this->options = $out;

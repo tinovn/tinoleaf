@@ -164,15 +164,7 @@ final class Repeater extends Field
     {
         $out = [];
         foreach ($items as $item) {
-            if ($item instanceof RepeaterItem) {
-                $out[] = $item;
-
-                continue;
-            }
-            if (! is_array($item) || ($item !== [] && array_is_list($item))) {
-                throw new InvalidArgumentException("Repeater `{$this->name}` default() expects RepeaterItem instances or associative arrays.");
-            }
-            $out[] = new RepeaterItem($item);
+            $out[] = $item instanceof RepeaterItem ? $item : new RepeaterItem($item);
         }
         $this->default = $out;
 

@@ -78,9 +78,6 @@ final class MultiSelect extends Field
 
                 continue;
             }
-            if (! is_string($value)) {
-                throw new InvalidArgumentException("MultiSelect `{$this->name}` options() expects Choice instances or value => label strings.");
-            }
             $out[] = new Choice(value: (string) $key, label: $value);
         }
         $this->options = $out;
@@ -198,14 +195,7 @@ final class MultiSelect extends Field
         if (count($values) > self::MAX_ARRAY_ITEMS) {
             throw new InvalidArgumentException("MultiSelect `{$this->name}` default() may contain at most ".self::MAX_ARRAY_ITEMS.' items.');
         }
-        $out = [];
-        foreach ($values as $value) {
-            if (! is_string($value)) {
-                throw new InvalidArgumentException("MultiSelect `{$this->name}` default() values must be strings.");
-            }
-            $out[] = $value;
-        }
-        $this->default = $out;
+        $this->default = $values;
 
         return $this;
     }

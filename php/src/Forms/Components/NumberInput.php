@@ -117,7 +117,8 @@ final class NumberInput extends Field
             return $value;
         }
         if (! is_finite($value)) {
-            throw new InvalidArgumentException("NumberInput::{$method}() takes a finite number, not {$value}.");
+            $label = is_nan($value) ? 'NAN' : ($value > 0 ? 'INF' : '-INF');
+            throw new InvalidArgumentException("NumberInput::{$method}() takes a finite number, not {$label}.");
         }
         if ($value == 0.0) {
             return 0;

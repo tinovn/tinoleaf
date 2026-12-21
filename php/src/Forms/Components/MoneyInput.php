@@ -18,7 +18,7 @@ final class MoneyInput extends Field
 
     private ?int $decimals = null;
 
-    private ?int $min = 0;
+    private int $min = 0;
 
     private ?int $max = null;
 
@@ -80,7 +80,7 @@ final class MoneyInput extends Field
         return $this->decimals;
     }
 
-    public function getMin(): ?int
+    public function getMin(): int
     {
         return $this->min;
     }
