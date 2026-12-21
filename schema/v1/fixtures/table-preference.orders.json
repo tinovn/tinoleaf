@@ -1,0 +1,13 @@
+{
+  "column_order": [
+    "code",
+    "total",
+    "customer.name",
+    "placed_at",
+    "note"
+  ],
+  "hidden_columns": [
+    "placed_at"
+  ],
+  "density": "compact"
+}

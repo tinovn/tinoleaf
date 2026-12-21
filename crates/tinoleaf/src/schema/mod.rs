@@ -49,7 +49,8 @@ pub use response::{
 pub use search::{GlobalSearchConfig, GlobalSearchHit, GlobalSearchResponse};
 pub use table::{
     BadgeOption, Column, ColumnKind, DateFormat, EditableCellKind, EditableCellSpec, EmptyState, EmptyStateAction,
-    Filter, FilterDisplay, FilterKind, ImageRounded, Sort, SortDirection, Table, TextLink,
+    Filter, FilterDisplay, FilterKind, ImageRounded, Sort, SortDirection, Table, TableCustomizableSpec, TableDensity,
+    TablePreferencePayload, TextLink,
 };
 pub use widget::{
     ChartRangeOption, ChartSeriesData, ChartValueFormat, ChartVariant, ChartWidgetData, DashboardPeriodSpec,

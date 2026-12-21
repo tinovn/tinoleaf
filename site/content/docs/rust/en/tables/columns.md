@@ -41,6 +41,7 @@ Call `.hide_below(Breakpoint::Md)` (hides below `768 px`) or `.hide_below(Breakp
 
 :::cards
 - tables/inline-editing | Inline cell editing | Enable `.editable()` on `TextColumn`, `NumberColumn`, `MoneyColumn`, and `BadgeColumn`.
+- tables/customizing-tables | Customizing tables | Let users toggle column visibility, reorder columns, and switch row density.
 - tables/search-and-filters | Search and filters | Combine searchable text columns with `SelectFilter` and `TernaryFilter`.
 - reference/icons-and-colors | Icons, colors and layout tokens | See all `Color` and `Breakpoint` enum values.
 :::

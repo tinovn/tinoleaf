@@ -26,6 +26,7 @@ const defOf = (name: string) => {
   if (name.startsWith("widget-data.chart-")) return "ChartWidgetData";
   if (name.startsWith("global-search.")) return "GlobalSearchResponse";
   if (name.startsWith("notifications-list.")) return "NotificationsListResponse";
+  if (name.startsWith("table-preference.")) return "TablePreferencePayload";
   return name
     .split(".")[0]!
     .split("-")

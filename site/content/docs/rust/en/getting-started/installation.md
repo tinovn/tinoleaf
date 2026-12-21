@@ -81,6 +81,10 @@ cargo run
 
 `make:tinoleaf-user` prompts for a name, an email address, and a password of at least 12 characters. Open `/admin` in your browser to sign in and view the dashboard.
 
+## Optional package migrations {#optional-migrations}
+
+When enabling database notifications (`.database_notifications()`), two-step sign-in (`Profile::two_factor`), or server-persisted table customization (`.table_preferences()`), add migrations calling `tinoleaf::notifications::create_table(tx)`, `tinoleaf::two_factor::create_table(tx)`, and `tinoleaf::table_preferences::create_table(tx)` (table `tinoleaf_table_preferences`).
+
 ## Troubleshooting startup checks {#troubleshooting}
 
 - **Boot error from `Panel::check`:** Tinoleaf validates every panel at startup and prints a fix-it message naming the exact problem (missing `.access(..)`, duplicate resource slug or model, a relationship pointing to a model with no registered resource, or `CACHE_STORE=discard`).

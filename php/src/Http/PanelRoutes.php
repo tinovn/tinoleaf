@@ -293,6 +293,22 @@ final class PanelRoutes
                 ->name($namePrefix.'notifications.read');
         }
 
+        // v1.15: per-user table customization preferences.
+        $tablePrefsController = 'Tinoleaf\\Http\\Controllers\\TablePreferencesController';
+        if (class_exists($tablePrefsController)) {
+            $api->get('/_table-preferences/{table_key}', [$tablePrefsController, 'show'])
+                ->where('table_key', '[A-Za-z0-9_-]+')
+                ->name($namePrefix.'table-preferences.show');
+
+            $api->put('/_table-preferences/{table_key}', [$tablePrefsController, 'update'])
+                ->where('table_key', '[A-Za-z0-9_-]+')
+                ->name($namePrefix.'table-preferences.update');
+
+            $api->delete('/_table-preferences/{table_key}', [$tablePrefsController, 'destroy'])
+                ->where('table_key', '[A-Za-z0-9_-]+')
+                ->name($namePrefix.'table-preferences.destroy');
+        }
+
         // v1.14: standalone custom pages (`kind: "custom"`).
         $customPageController = 'Tinoleaf\\Http\\Controllers\\CustomPageController';
         if (class_exists($customPageController)) {

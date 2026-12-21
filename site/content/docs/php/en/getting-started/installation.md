@@ -108,6 +108,10 @@ php artisan serve
 
 `make:tinoleaf-user` prompts for name, email, and a password of at least 12 characters (hashed with `Hash::make()`). Open `/admin` in your browser to sign in.
 
+## Optional package migrations {#optional-migrations}
+
+The `tinovn/tinoleaf` package auto-registers migrations for `tinoleaf_two_factor`, `tinoleaf_notifications`, and `tinoleaf_table_preferences` (used when `$panel->tablePreferences()` is enabled) via `TinoleafMigrations`; run `php artisan migrate` to create them.
+
 ## Laravel PHP design choices {#php-design}
 
 - **Deny-by-default Laravel Policies:** every resource resolves a standard Laravel Policy (`<Model>Policy` or an explicit `protected static ?string $policy = ...;`). Missing Policy classes or any missing method among `viewAny`, `view`, `create`, `update`, `delete` stops the app during `Panel::check()`.

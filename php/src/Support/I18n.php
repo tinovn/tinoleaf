@@ -108,6 +108,34 @@ final class I18n
             'Trường này không được hỗ trợ trong yêu cầu.',
             'This field is not allowed in the request.',
         ],
+        'table_pref_body_too_large' => [
+            'Nội dung tuỳ chỉnh bảng tối đa 16 KB.',
+            'The table preferences payload may be at most 16 KB.',
+        ],
+        'table_pref_invalid_payload' => [
+            'Dữ liệu tuỳ chỉnh bảng không hợp lệ.',
+            'The table preferences payload is not valid.',
+        ],
+        'table_pref_too_many_columns' => [
+            'Danh sách cột tối đa 64 cột.',
+            'Column lists may contain at most 64 columns.',
+        ],
+        'table_pref_duplicate_column' => [
+            'Danh sách cột không được có tên trùng lặp.',
+            'Column lists cannot contain duplicate names.',
+        ],
+        'table_pref_unknown_column' => [
+            'Cột không tồn tại trên bảng này.',
+            'The column is not declared on this table.',
+        ],
+        'table_pref_locked_column' => [
+            'Không thể ẩn cột cố định của bảng.',
+            'Locked columns cannot be hidden.',
+        ],
+        'table_pref_invalid_density' => [
+            'Mật độ dòng phải là default hoặc compact.',
+            'Row density must be default or compact.',
+        ],
         'cell_request_invalid' => [
             'Dữ liệu cập nhật ô không hợp lệ.',
             'The cell update payload is not valid.',

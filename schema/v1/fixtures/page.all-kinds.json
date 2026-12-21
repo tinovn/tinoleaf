@@ -276,7 +276,17 @@
         }
       ]
     },
-    "reorderable": true
+    "reorderable": true,
+    "customizable": {
+      "persisted": true,
+      "locked_columns": [
+        "title"
+      ],
+      "default_hidden_columns": [
+        "photo"
+      ],
+      "default_density": "default"
+    }
   },
   "form": {
     "sections": [

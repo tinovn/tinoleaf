@@ -79,6 +79,9 @@ func (p *Panel[U]) register(app *laravel.Registrar, all []AnyPanel) error {
 						data.Get("/_notifications", p.notificationsList).Name(name + "notifications")
 						data.Post("/_notifications/read-all", p.notificationsReadAll).Name(name + "notifications.read-all")
 						data.Post("/_notifications/{id}/read", p.notificationRead).Name(name + "notifications.read")
+						data.Get("/_table-preferences/{table_key}", p.tablePreferencesShow).Name(name + "table-preferences.show")
+						data.Put("/_table-preferences/{table_key}", p.tablePreferencesUpdate).Name(name + "table-preferences.update")
+						data.Delete("/_table-preferences/{table_key}", p.tablePreferencesDestroy).Name(name + "table-preferences.destroy")
 						pages := "/_pages/{page}"
 						data.Get(pages+"/_tables/{block}", p.customPageTableRows).Name(name + "pages.tables")
 						data.Get(pages+"/_forms/{block}", p.customPageFormShow).Name(name + "pages.forms.show")

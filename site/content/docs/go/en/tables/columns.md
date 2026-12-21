@@ -41,6 +41,7 @@ Call `.HideBelow(schema.BreakpointMd)` (hides below `768 px`) or `.HideBelow(sch
 
 :::cards
 - tables/inline-editing | Inline cell editing | Enable `.Editable()` on `TextColumn`, `NumberColumn`, `MoneyColumn`, and `BadgeColumn`.
+- tables/customizing-tables | Customizing tables | Let users toggle column visibility, reorder columns, and switch row density.
 - tables/search-and-filters | Search and filters | Combine searchable text columns with `NewSelectFilter` and `NewTernaryFilter`.
 - reference/icons-and-colors | Icons, colors and layout tokens | Browse all `schema.Color` and `schema.Breakpoint` constants.
 :::

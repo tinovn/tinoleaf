@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Bán hàng",
+      "items": [
+        {
+          "label": "Đơn hàng",
+          "page": "orders",
+          "icon": "clipboard",
+          "badge": 38
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "list",
+    "title": "Đơn hàng",
+    "resource": {
+      "slug": "orders",
+      "label": "Đơn hàng",
+      "singular_label": "đơn hàng"
+    },
+    "can": {
+      "create": true,
+      "update": true,
+      "delete": true
+    }
+  },
+  "table": {
+    "columns": [
+      {
+        "type": "text",
+        "name": "code",
+        "label": "Mã đơn",
+        "sortable": true,
+        "searchable": true,
+        "mono": true
+      },
+      {
+        "type": "text",
+        "name": "customer.name",
+        "label": "Khách hàng",
+        "sortable": true,
+        "searchable": true
+      },
+      {
+        "type": "money",
+        "name": "total",
+        "label": "Tổng",
+        "sortable": true,
+        "currency": "VND"
+      },
+      {
+        "type": "date",
+        "name": "placed_at",
+        "label": "Lúc đặt",
+        "sortable": true,
+        "format": "datetime"
+      },
+      {
+        "type": "text",
+        "name": "note",
+        "label": "Ghi chú",
+        "limit": 40
+      }
+    ],
+    "actions": [
+      {
+        "type": "view"
+      },
+      {
+        "type": "edit"
+      }
+    ],
+    "default_sort": {
+      "column": "placed_at",
+      "direction": "desc"
+    },
+    "customizable": {
+      "persisted": true,
+      "locked_columns": [
+        "code"
+      ],
+      "default_hidden_columns": [
+        "note"
+      ],
+      "default_density": "default"
+    }
+  }
+}

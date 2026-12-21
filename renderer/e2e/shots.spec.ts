@@ -45,6 +45,11 @@ for (const mode of MODES) {
     await shoot(page, `sua-${mode.name}`);
     await page.goto("/admin/shift-ops");
     await shoot(page, `trang-tuy-bien-${mode.name}`);
+    await page.goto("/admin/orders");
+    await expect(page.getByRole("button", { name: "Tuỳ chỉnh bảng" })).toBeVisible();
+    await page.getByRole("button", { name: "Tuỳ chỉnh bảng" }).click();
+    await expect(page.getByRole("dialog", { name: "Tuỳ chỉnh bảng" })).toBeVisible();
+    await shoot(page, `tuy-chinh-bang-${mode.name}`);
     await context.close();
   });
 }

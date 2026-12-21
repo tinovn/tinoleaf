@@ -40,6 +40,7 @@ impl Resource for ProductResource {
     // docs:start product-table
     fn table(table: Table<Product>) -> Table<Product> {
         table
+            .customizable()
             .column(ImageColumn::make(Product::image_path).label("Ảnh"))
             .column(
                 TextColumn::make(Product::name)
@@ -79,6 +80,8 @@ impl Resource for ProductResource {
             )
             // docs:end
             .column(ToggleColumn::make(Product::is_visible).label("Hiện"))
+            .column(DateColumn::make(Product::updated_at).label("Cập nhật").sortable())
+            .default_hidden(["updated_at"])
             .filter(
                 SelectFilter::make(Product::category_id)
                     .label("Danh mục")

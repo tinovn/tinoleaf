@@ -109,6 +109,7 @@ const samples: { [K in FnKey]: Args<K>[] } = {
   reorderCancelled: [["Họ và tên", 2, 5]],
   clusterNavSelect: [["Cài đặt"]],
   dashboardPeriodPrevious: [["42.100.000 đ"]],
+  tableToggleColumn: [["Ghi chú"]],
   inlineEditTriggerLabel: [["Giá bán"]],
   inlineEditSaved: [["Giá bán"]],
 };

@@ -23,6 +23,8 @@ final class Tinoleaf
 
     public const string TWO_FACTOR_TABLE = 'tinoleaf_two_factor';
 
+    public const string TABLE_PREFERENCES_TABLE = 'tinoleaf_table_preferences';
+
     /**
      * Registers an application-wide cipher used to encrypt and decrypt TOTP secrets across all panels.
      */

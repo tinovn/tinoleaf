@@ -61,7 +61,7 @@ final class AdminCsvTest extends TestCase
         $this->assertStringStartsWith("\xEF\xBB\xBF", $body);
 
         $lines = explode("\r\n", substr($body, 3));
-        $this->assertSame('Đơn,Khách hàng,Số món,Tổng,Trạng thái,Lúc đặt', $lines[0]);
+        $this->assertSame('Đơn,Khách hàng,Số món,Tổng,Trạng thái,Lúc đặt,Ghi chú', $lines[0]);
         $this->assertCount(3, $lines);
         $this->assertStringStartsWith('DH-PAID-01,Lê Thị Lan,2,450000,Đã thanh toán,', $lines[1]);
         $this->assertStringNotContainsString('DH-NEW-02', $body);

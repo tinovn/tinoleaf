@@ -32,6 +32,9 @@ final class JsonSchema
         if (str_starts_with($file, 'notifications-list.')) {
             return 'NotificationsListResponse';
         }
+        if (str_starts_with($file, 'table-preference.')) {
+            return 'TablePreferencePayload';
+        }
         $kebab = explode('.', basename($file, '.json'), 2)[0];
 
         return implode('', array_map(ucfirst(...), explode('-', $kebab)));

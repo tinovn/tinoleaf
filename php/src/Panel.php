@@ -71,6 +71,8 @@ final class Panel
 
     private ?int $notificationsPollSeconds = null;
 
+    private bool $tablePreferences = false;
+
     private ?PanelArea $area = null;
 
     private string $environmentLabel = '';
@@ -268,6 +270,13 @@ final class Panel
     public function notificationsPollSeconds(int $seconds): self
     {
         $this->notificationsPollSeconds = $seconds;
+
+        return $this;
+    }
+
+    public function tablePreferences(bool $enabled = true): self
+    {
+        $this->tablePreferences = $enabled;
 
         return $this;
     }
@@ -545,6 +554,11 @@ final class Panel
     public function hasDatabaseNotifications(): bool
     {
         return $this->databaseNotifications;
+    }
+
+    public function hasTablePreferences(): bool
+    {
+        return $this->tablePreferences;
     }
 
     public function getNotificationsPollSeconds(): ?int

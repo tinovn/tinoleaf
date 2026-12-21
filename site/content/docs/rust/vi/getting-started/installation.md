@@ -81,6 +81,10 @@ cargo run
 
 Lệnh `make:tinoleaf-user` hỏi tên, địa chỉ email và mật khẩu tối thiểu 12 ký tự. Mở `/admin` trên trình duyệt để đăng nhập và vào bảng điều khiển.
 
+## Bảng migration tuỳ chọn {#bang-migration-tuy-chon}
+
+Khi bật thông báo cơ sở dữ liệu (`.database_notifications()`), xác thực hai bước (`Profile::two_factor`) hoặc lưu tuỳ chỉnh bảng theo người dùng (`.table_preferences()`), tạo migration gọi helper tương ứng của Tinoleaf: `tinoleaf::notifications::create_table(tx)`, `tinoleaf::two_factor::create_table(tx)` và `tinoleaf::table_preferences::create_table(tx)` (bảng `tinoleaf_table_preferences`).
+
 ## Xử lý khi ứng dụng báo lỗi lúc khởi động {#xu-ly-loi-khoi-dong}
 
 - **Ứng dụng dừng vì lỗi `Panel::check`:** Tinoleaf kiểm tra toàn bộ khai báo panel lúc khởi động và nêu rõ cách sửa (thiếu `.access(..)`, trùng slug hoặc model giữa hai resource, quan hệ trỏ tới model chưa đăng ký resource, hoặc `CACHE_STORE=discard`).
