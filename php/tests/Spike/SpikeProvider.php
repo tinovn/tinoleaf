@@ -9,6 +9,7 @@ use Illuminate\Database\Events\ConnectionEstablished;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Normalizer;
+use Pdo\Sqlite;
 
 final class SpikeProvider extends ServiceProvider
 {
@@ -25,7 +26,7 @@ final class SpikeProvider extends ServiceProvider
             }
             $pdo = $event->connection->getPdo();
             self::$pdoClasses[] = $pdo::class;
-            if ($pdo instanceof \Pdo\Sqlite) {
+            if ($pdo instanceof Sqlite) {
                 $pdo->createFunction('tinoleaf_fold', self::fold(...), 1, \PDO::SQLITE_DETERMINISTIC);
             }
         });

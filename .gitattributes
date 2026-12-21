@@ -1,2 +1,3 @@
 crates/tinoleaf-react/dist/** linguist-generated=true
 go/dist/** linguist-generated=true
+php/dist/** linguist-generated=true

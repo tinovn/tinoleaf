@@ -7,30 +7,41 @@ namespace Tinoleaf\Tests\Spike;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Foundation\Auth\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
+use Pdo\Sqlite;
 use Tinoleaf\Tests\Support\JsonSchema;
 use Tinoleaf\Tests\TestCase;
 use Tinoleaf\TinoleafServiceProvider;
 
 final class HttpSpikeTest extends TestCase
 {
-    use RefreshDatabase;
-
     protected function getPackageProviders($app): array
     {
         return [TinoleafServiceProvider::class, SpikeProvider::class];
     }
 
-    protected function defineDatabaseMigrations(): void
+    private function createTables(): void
     {
-        $this->loadLaravelMigrations();
+        Schema::create('users', function ($table): void {
+            $table->id();
+            $table->string('name');
+            $table->string('email')->unique();
+            $table->string('password');
+            $table->rememberToken();
+            $table->timestamps();
+        });
+        Schema::create('cache', function ($table): void {
+            $table->string('key')->primary();
+            $table->mediumText('value');
+            $table->integer('expiration')->index();
+        });
     }
 
     /** @param Router $router */
@@ -86,12 +97,11 @@ final class HttpSpikeTest extends TestCase
         JsonSchema::assert('Error', (string) $response->getContent());
     }
 
-    public function test_same_origin_fetch_without_token(): void
+    public function test_a_same_origin_fetch_passes_without_a_token(): void
     {
         $this->enforceCsrf();
         $response = $this->withHeader('Sec-Fetch-Site', 'same-origin')->postJson('/admin/_write');
-        fwrite(STDERR, "\nspike: POST same-origin without token -> {$response->getStatusCode()}\n");
-        $this->assertContains($response->getStatusCode(), [204, 403]);
+        $this->assertSame(204, $response->getStatusCode());
     }
 
     public function test_the_renderer_copies_the_xsrf_cookie_into_the_header(): void
@@ -129,6 +139,7 @@ final class HttpSpikeTest extends TestCase
 
     public function test_validate_keeps_no_session_and_login_regenerates_the_id(): void
     {
+        $this->createTables();
         DB::table('users')->insert(['name' => 'A', 'email' => 'a@example.vn', 'password' => Hash::make('secret-pass-1'), 'created_at' => now(), 'updated_at' => now()]);
         $recaller = Auth::guard('web')->getRecallerName();
 
@@ -147,6 +158,7 @@ final class HttpSpikeTest extends TestCase
 
     public function test_rate_limiter_counts_hits_on_the_database_store(): void
     {
+        $this->createTables();
         $limiter = new RateLimiter(Cache::store('database'));
         $this->assertSame(1, $limiter->increment('login:ip', 900));
         $this->assertSame(2, $limiter->increment('login:ip', 900));
@@ -161,7 +173,7 @@ final class HttpSpikeTest extends TestCase
         $this->assertSame('banh kem dau', DB::selectOne("select tinoleaf_fold('Bánh Kem Dâu') as f")->f);
         $nfd = \Normalizer::normalize('ĐỒ UỐNG', \Normalizer::FORM_D);
         $this->assertSame('do uong', DB::selectOne('select tinoleaf_fold(?) as f', [$nfd])->f);
-        fwrite(STDERR, "\nspike: sqlite PDO classes ".implode(',', array_unique(SpikeProvider::$pdoClasses))."\n");
+        $this->assertSame([Sqlite::class], array_values(array_unique(SpikeProvider::$pdoClasses)));
 
         DB::reconnect();
         $after = DB::selectOne("select tinoleaf_fold('Đồ uống') as f");

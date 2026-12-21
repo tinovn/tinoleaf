@@ -1,0 +1,53 @@
+# PHP gate (php/: the Tinoleaf package for Laravel PHP, composer.json at the repository root). Runs only on this
+# repository's self-hosted runner (labels linuxtest, tinoleaf-ci), like ci-rust and ci-go: no GitHub-hosted runner,
+# no secrets, no `environment:`. PHP and Composer are the runner host's (/usr/bin/php, /usr/local/bin/composer);
+# Composer keeps its download cache in the runner's home. Actions are pinned by commit SHA.
+name: ci-php
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-php-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CI: "1"
+  COMPOSER_NO_INTERACTION: "1"
+  COMPOSER_ROOT_VERSION: dev-main
+
+jobs:
+  php:
+    # Public repo: a pull request from a fork never reaches the self-hosted runner. Outside contributors' runs also
+    # need approval (repo setting); this guard is the second lock.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linuxtest, tinoleaf-ci]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: PHP 8.4 or later with the extensions Tinoleaf needs
+        run: |
+          php -r 'exit(version_compare(PHP_VERSION, "8.4.0", ">=") ? 0 : 1);' || { echo "::error::PHP $(php -r 'echo PHP_VERSION;') < 8.4"; exit 1; }
+          for ext in pdo_sqlite mbstring intl fileinfo openssl; do
+            php -r "exit(extension_loaded('$ext') ? 0 : 1);" || { echo "::error::PHP extension $ext is missing"; exit 1; }
+          done
+          php -v
+          composer --version
+      - run: composer validate --strict --no-check-publish
+      - run: composer install --no-progress
+      - name: Pint
+        run: vendor/bin/pint --test php
+      - name: PHPStan
+        run: vendor/bin/phpstan analyse -c php/phpstan.neon --no-progress --memory-limit=1G
+      # Includes every schema/v1 fixture against tinoleaf.schema.json.
+      - name: PHPUnit
+        run: vendor/bin/phpunit -c php/phpunit.xml
+      - name: php/dist is the renderer bundle of crates/tinoleaf-react/dist, byte for byte
+        run: diff -r php/dist crates/tinoleaf-react/dist
