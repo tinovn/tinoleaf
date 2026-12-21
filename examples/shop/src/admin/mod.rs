@@ -26,6 +26,7 @@ pub fn panel() -> Panel<User> {
         .context_picker(ContextPicker::new("Cửa hàng làm việc", "/shop/working-store"))
         .user_roles(|user: &User| resources::role_label(&user.role).map(str::to_owned))
         .database_notifications()
+        .table_preferences()
         .global_search_placeholder("Tìm đơn hàng, sản phẩm, khách hàng")
         .access(AdminPolicy::view_panel)
         .login_guard(AdminPolicy::login_guard)

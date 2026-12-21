@@ -46,6 +46,7 @@ final class AdminPanelProvider extends PanelProvider
             ->contextPicker(ContextPicker::make('Cửa hàng làm việc', '/shop/working-store'))
             ->userRoles(static fn (User $user): string => StaffResource::roleLabel($user->role))
             ->databaseNotifications()
+            ->tablePreferences()
             ->globalSearchPlaceholder('Tìm đơn hàng, sản phẩm, khách hàng')
             ->access([AdminPanelPolicy::class, 'viewPanel'])
             ->loginGuard([AdminPanelPolicy::class, 'loginGuard'])

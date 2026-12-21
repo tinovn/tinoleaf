@@ -36,6 +36,7 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 		// docs:start product-table
 		Table: func(p *models.Product) *tinoleaf.Table {
 			return tinoleaf.NewTable().
+				Customizable().
 				Column(tinoleaf.NewImageColumn(&p.ImagePath).Label("Ảnh")).
 				Column(
 					tinoleaf.NewTextColumn(&p.Name).
@@ -68,6 +69,8 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 						Sortable(),
 				).
 				Column(tinoleaf.NewToggleColumn(&p.IsVisible).Label("Hiện")).
+				Column(tinoleaf.NewDateColumn(&p.UpdatedAt).Label("Cập nhật").Sortable()).
+				DefaultHidden("updated_at").
 				Filter(
 					tinoleaf.NewSelectFilter(&p.CategoryID).
 						Label("Danh mục").

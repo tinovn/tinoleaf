@@ -3,6 +3,7 @@ package tinoleaf
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 
 	"go.laravel.com/db"
@@ -92,6 +93,49 @@ type compiledTable struct {
 	emptyAction       *schema.EmptyStateAction
 	csvExport         *compiledCSVExport
 	csvImport         *compiledCSVImport
+	customizable      bool
+	defaultDensity    schema.TableDensity
+	defaultHidden     []string
+	lockedColumns     []string
+}
+
+func (ct *compiledTable) resolvedLockedColumns() []string {
+	if len(ct.lockedColumns) > 0 {
+		return slices.Clone(ct.lockedColumns)
+	}
+	for _, cc := range ct.columns {
+		if _, isImage := cc.node.(schema.ImageColumn); !isImage {
+			return []string{cc.name}
+		}
+	}
+	if len(ct.columns) > 0 {
+		return []string{ct.columns[0].name}
+	}
+	return nil
+}
+
+func (ct *compiledTable) declaredColumnNames() []string {
+	names := make([]string, 0, len(ct.columns))
+	for _, cc := range ct.columns {
+		names = append(names, cc.name)
+	}
+	return names
+}
+
+func (ct *compiledTable) buildCustomizableSpec(persisted bool) *schema.TableCustomizableSpec {
+	if !ct.customizable {
+		return nil
+	}
+	density := ct.defaultDensity
+	if density == "" {
+		density = schema.TableDensityDefault
+	}
+	return &schema.TableCustomizableSpec{
+		Persisted:            persisted,
+		LockedColumns:        ct.resolvedLockedColumns(),
+		DefaultHiddenColumns: slices.Clone(ct.defaultHidden),
+		DefaultDensity:       density,
+	}
 }
 
 type compiledSectionMeta struct {
@@ -306,6 +350,14 @@ func compileTable(t *Table, r resolver) (*compiledTable, error) {
 		out.schema.Reorderable = true
 	}
 	out.beforeReorder = t.beforeReorder
+	out.customizable = t.customizable
+	out.defaultDensity = t.defaultDensity
+	if out.customizable && out.defaultDensity == "" {
+		out.defaultDensity = schema.TableDensityDefault
+	}
+	out.defaultHidden = slices.Clone(t.defaultHidden)
+	out.lockedColumns = slices.Clone(t.lockedColumns)
+	out.schema.Customizable = out.buildCustomizableSpec(false)
 	if t.csvExport != nil {
 		ce, err := compileCSVExport(t.csvExport, r)
 		if err != nil {

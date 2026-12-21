@@ -32,6 +32,7 @@ export const queryKeys = {
   globalSearch: (panel: string, q: string) => [panel, "global-search", q] as const,
   notificationsScope: (panel: string) => [panel, "notifications"] as const,
   notifications: (panel: string, unreadOnly: boolean) => [panel, "notifications", unreadOnly] as const,
+  tablePreferences: (panel: string, tableKey: string) => [panel, "table-preferences", tableKey] as const,
   contextChoices: (panel: string, endpoint: string) => [panel, "context-choices", endpoint] as const,
   customPageScope: (page: string) => ["custom-page", page] as const,
   customPageTables: (page: string) => ["custom-page", page, "table"] as const,

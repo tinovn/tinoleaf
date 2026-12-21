@@ -255,6 +255,12 @@ impl<U: Send + Sync + 'static> CustomPage<U> {
         })
     }
 
+    pub(crate) fn find_table_by_key(&self, table_key: &str) -> Option<&Arc<dyn ErasedPageTable<U>>> {
+        let rest = table_key.strip_prefix("page--")?;
+        let block_id = rest.strip_prefix(self.slug.as_str())?.strip_prefix("--")?;
+        self.find_table(block_id)
+    }
+
     pub(crate) fn find_form(&self, id: &str) -> Option<&Arc<dyn ErasedPageForm<U>>> {
         self.blocks.iter().find_map(|block| match block {
             CustomPageBlockEntry::Form(f) if f.id() == id => Some(f),
@@ -295,6 +301,7 @@ impl<U: Send + Sync + 'static> CustomPage<U> {
                         let spec = table.table_spec();
                         let mut table_schema = spec.schema.clone();
                         spec.gate_schema_for_user(panel, user, &mut table_schema);
+                        table_schema.customizable = spec.build_customizable_spec(panel.table_preferences);
                         out.push(CustomPageBlock::Table(CustomPageTableBlock {
                             id: table.id().to_owned(),
                             title: table.title().to_owned(),

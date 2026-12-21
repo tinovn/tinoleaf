@@ -31,6 +31,7 @@ import type {
   Saved,
   SessionsResponse,
   StatsData,
+  TablePreferencePayload,
   TableWidgetData,
   TwoFactorSetupResponse,
   ValidationError,
@@ -510,6 +511,15 @@ export function createApiClient(options: ApiClientOptions) {
 
     markAllNotificationsRead: () =>
       request<NotificationsUnreadCount>("POST", "_notifications/read-all", { body: {} }),
+
+    getTablePreferences: (tableKey: string, signal?: AbortSignal) =>
+      request<TablePreferencePayload>("GET", `_table-preferences/${segment(tableKey)}`, { signal }),
+
+    saveTablePreferences: (tableKey: string, payload: TablePreferencePayload) =>
+      request<TablePreferencePayload>("PUT", `_table-preferences/${segment(tableKey)}`, { body: payload }),
+
+    resetTablePreferences: (tableKey: string) =>
+      request<void>("DELETE", `_table-preferences/${segment(tableKey)}`),
 
     contextChoices(endpoint: string, signal?: AbortSignal): Promise<unknown> {
       if (!isSafeLinkUrl(endpoint)) return Promise.reject(new ApiError("bad-response"));

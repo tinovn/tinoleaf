@@ -14,7 +14,10 @@ use crate::column::{ColumnSpec, TableColumn};
 use crate::csv::{CsvExport, CsvImport, ErasedCsvExport, ErasedCsvImport};
 use crate::filter::{FilterSpec, TableFilter};
 use crate::resource::BoxFuture;
-use crate::schema::{self, BulkAction, EmptyState, EmptyStateAction, RowAction, Sort, SortDirection};
+use crate::schema::{
+    self, BulkAction, ColumnKind, EmptyState, EmptyStateAction, RowAction, Sort, SortDirection, TableCustomizableSpec,
+    TableDensity,
+};
 use crate::value::OrderValue;
 
 /// The list page of a resource of model `M`:
@@ -49,6 +52,10 @@ pub struct Table<M> {
     csv_import: Option<ErasedCsvImport>,
     reorder: Option<ReorderSpec>,
     before_reorder: Option<ErasedBeforeReorder>,
+    customizable: bool,
+    default_density: TableDensity,
+    default_hidden: Vec<String>,
+    locked_columns: Vec<String>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -71,6 +78,10 @@ impl<M> Default for Table<M> {
             csv_import: None,
             reorder: None,
             before_reorder: None,
+            customizable: false,
+            default_density: TableDensity::Default,
+            default_hidden: Vec::new(),
+            locked_columns: Vec::new(),
             model: PhantomData,
         }
     }
@@ -224,6 +235,49 @@ impl<M: Model> Table<M> {
         self
     }
 
+    /// Enables the "Tuỳ chỉnh bảng" drawer (column visibility, column order, and row density) with default density.
+    #[must_use]
+    pub fn customizable(mut self) -> Self {
+        self.customizable = true;
+        self.default_density = TableDensity::Default;
+        self
+    }
+
+    /// Enables the "Tuỳ chỉnh bảng" drawer with compact row density by default.
+    #[must_use]
+    pub fn customizable_compact(mut self) -> Self {
+        self.customizable = true;
+        self.default_density = TableDensity::Compact;
+        self
+    }
+
+    /// Lists declared column names that start hidden until the user turns them on.
+    ///
+    /// Requires `.customizable()` or `.customizable_compact()` on the same table, and every column name must
+    /// match a declared column of this table without overlapping `locked_columns` (enforced by `Panel::check`).
+    #[must_use]
+    pub fn default_hidden<I, S>(mut self, columns: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.default_hidden = columns.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Overrides the columns that cannot be hidden in the customizer drawer (defaults to the first non-image column).
+    ///
+    /// Requires `.customizable()` or `.customizable_compact()` on the same table (enforced by `Panel::check`).
+    #[must_use]
+    pub fn locked_columns<I, S>(mut self, columns: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.locked_columns = columns.into_iter().map(Into::into).collect();
+        self
+    }
+
     /// The table as schema v1.
     pub fn schema(&self) -> schema::Table {
         self.clone().into_spec().schema
@@ -257,8 +311,9 @@ impl<M: Model> Table<M> {
             csv_export: None,
             csv_import: None,
             reorderable,
+            customizable: None,
         };
-        TableSpec {
+        let mut spec = TableSpec {
             schema,
             columns: self.columns,
             filters: self.filters,
@@ -271,7 +326,13 @@ impl<M: Model> Table<M> {
             csv_import: self.csv_import,
             reorder: self.reorder,
             before_reorder: self.before_reorder,
-        }
+            customizable: self.customizable,
+            default_density: self.default_density,
+            default_hidden: self.default_hidden,
+            locked_columns: self.locked_columns,
+        };
+        spec.schema.customizable = spec.build_customizable_spec(false);
+        spec
     }
 }
 
@@ -385,6 +446,10 @@ pub(crate) struct TableSpec {
     pub(crate) csv_import: Option<ErasedCsvImport>,
     pub(crate) reorder: Option<ReorderSpec>,
     pub(crate) before_reorder: Option<ErasedBeforeReorder>,
+    pub(crate) customizable: bool,
+    pub(crate) default_density: TableDensity,
+    pub(crate) default_hidden: Vec<String>,
+    pub(crate) locked_columns: Vec<String>,
 }
 
 #[allow(dead_code)] // Typed lookups used by the HTTP action dispatcher, row capability projection, and options endpoint.
@@ -424,6 +489,38 @@ impl TableSpec {
             .iter()
             .find(|action| action.schema.name == name)
             .and_then(|action| action.as_header::<U>().cloned())
+    }
+
+    /// Locked column names for this table: explicit `.locked_columns(..)` if set, otherwise the first
+    /// non-image declared column (or the first declared column when every column is an image).
+    pub(crate) fn resolved_locked_columns(&self) -> Vec<String> {
+        if !self.locked_columns.is_empty() {
+            return self.locked_columns.clone();
+        }
+        self.columns
+            .iter()
+            .find(|c| !matches!(c.schema.kind, ColumnKind::Image { .. }))
+            .or_else(|| self.columns.first())
+            .map(|c| vec![c.schema.name.clone()])
+            .unwrap_or_default()
+    }
+
+    /// Builds `TableCustomizableSpec` for `_schema` when `.customizable()` is enabled.
+    pub(crate) fn build_customizable_spec(&self, persisted: bool) -> Option<TableCustomizableSpec> {
+        if !self.customizable {
+            return None;
+        }
+        Some(TableCustomizableSpec {
+            persisted,
+            locked_columns: self.resolved_locked_columns(),
+            default_hidden_columns: self.default_hidden.clone(),
+            default_density: Some(self.default_density),
+        })
+    }
+
+    /// Declared column names in declaration order.
+    pub(crate) fn declared_column_names(&self) -> Vec<String> {
+        self.columns.iter().map(|c| c.schema.name.clone()).collect()
     }
 
     /// Strips `sortable`, `searchable`, and `default_sort` on `belongs_to` columns whose target

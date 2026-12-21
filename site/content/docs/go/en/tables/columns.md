@@ -40,6 +40,7 @@ Every column constructor takes a typed field pointer into the prototype struct (
 Call `.HideBelow(schema.BreakpointMd)` (hides below `768 px`) or `.HideBelow(schema.BreakpointLg)` (hides below `1024 px`) on secondary columns so narrow viewports stay clean without horizontal overflow.
 
 :::cards
+- tables/customizing-tables | Customizing tables | Let users toggle column visibility, reorder columns, and switch row density.
 - tables/search-and-filters | Search and filters | Combine searchable text columns with `NewSelectFilter` and `NewTernaryFilter`.
 - reference/icons-and-colors | Icons, colors and layout tokens | Browse all `schema.Color` and `schema.Breakpoint` constants.
 :::

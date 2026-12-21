@@ -1425,6 +1425,9 @@
         "reorderable": {
           "const": true,
           "description": "Rows can be dragged into a new order, saved with POST _reorder. The renderer offers it only with no search, no filter value, no sort and every row on one page. Without sort, rows come ordered by the order column. Omitted when false."
+        },
+        "customizable": {
+          "$ref": "#/$defs/TableCustomizableSpec"
         }
       },
       "required": [
@@ -4957,6 +4960,79 @@
           "$ref": "#/$defs/CustomPageFormBlock"
         }
       ]
+    },
+    "TableDensity": {
+      "type": "string",
+      "enum": [
+        "default",
+        "compact"
+      ],
+      "description": "Row density of a customizable table: default (~52 px/row) or compact (~40 px/row)."
+    },
+    "TableCustomizableSpec": {
+      "type": "object",
+      "description": "Table customization configuration (column visibility, drag-and-drop column order, and row density).",
+      "properties": {
+        "persisted": {
+          "const": true,
+          "description": "True when the panel persists preferences on the server via /_table-preferences/{table_key}. Omitted when false."
+        },
+        "locked_columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldName"
+          },
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true,
+          "description": "Columns that cannot be hidden; defaults to the first declared non-image column (or the first column if all are images)."
+        },
+        "default_hidden_columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldName"
+          },
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true,
+          "description": "Declared columns hidden by default until the user turns them on. Omitted when empty."
+        },
+        "default_density": {
+          "$ref": "#/$defs/TableDensity"
+        }
+      },
+      "additionalProperties": false
+    },
+    "TablePreferencePayload": {
+      "type": "object",
+      "description": "A user's saved column order, hidden columns, and row density for one customizable table.",
+      "properties": {
+        "column_order": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldName"
+          },
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "hidden_columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldName"
+          },
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "density": {
+          "$ref": "#/$defs/TableDensity"
+        }
+      },
+      "required": [
+        "column_order",
+        "hidden_columns",
+        "density"
+      ],
+      "additionalProperties": false
     }
   }
 }
