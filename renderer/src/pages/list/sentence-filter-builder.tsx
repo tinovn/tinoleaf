@@ -42,62 +42,43 @@ export interface SentenceFilterBuilderProps {
   onApply: (next: FilterQuery | undefined) => void;
 }
 
-function defaultValueForField(spec: FilterFieldSpec): string {
-  if (spec.kind === "boolean") return "true";
-  if (spec.kind === "select") return spec.options?.[0]?.value ?? "";
-  return "";
-}
+const defaultVal = (spec: FilterFieldSpec) =>
+  spec.kind === "boolean" ? "true" : spec.kind === "select" ? (spec.options?.[0]?.value ?? "") : "";
 
 function createDraftForField(id: number, spec: FilterFieldSpec): DraftRuleRow {
-  const op = ALLOWED_OPS_BY_KIND[spec.kind][0] ?? "eq";
-  const initial = defaultValueForField(spec);
-  return { id, field: spec.name, op, value: initial, valueTo: initial };
+  const initial = defaultVal(spec);
+  return { id, field: spec.name, op: ALLOWED_OPS_BY_KIND[spec.kind][0] ?? "eq", value: initial, valueTo: initial };
 }
 
 function draftsFromQuery(query: FilterQuery | undefined, fields: readonly FilterFieldSpec[]): DraftRuleRow[] {
   if (!query?.rules.length) return [];
-  const fieldMap = new Map(fields.map((f) => [f.name, f]));
+  const names = new Set(fields.map((f) => f.name));
   return query.rules
-    .filter((r) => fieldMap.has(r.field))
+    .filter((r) => names.has(r.field))
     .map((r, idx) => ({
       id: idx + 1,
       field: r.field,
       op: r.op,
-      value: r.value === undefined || r.value === null ? "" : String(r.value),
-      valueTo: r.value_to === undefined || r.value_to === null ? "" : String(r.value_to),
+      value: r.value == null ? "" : String(r.value),
+      valueTo: r.value_to == null ? "" : String(r.value_to),
     }));
 }
 
 function parseDraftScalar(raw: string, spec: FilterFieldSpec): Scalar | undefined {
-  switch (spec.kind) {
-    case "text": {
-      const trimmed = raw.trim();
-      return trimmed.length > 0 && trimmed.length <= 255 ? trimmed : undefined;
-    }
-    case "number": {
-      const trimmed = raw.trim();
-      if (!trimmed) return undefined;
-      const num = Number(trimmed);
-      return Number.isFinite(num) ? num : undefined;
-    }
-    case "money": {
-      const trimmed = raw.trim();
-      if (!trimmed) return undefined;
-      const num = Number(trimmed);
-      return Number.isInteger(num) && Number.isSafeInteger(num) ? num : undefined;
-    }
-    case "date": {
-      const trimmed = raw.trim();
-      return isValidCalendarIsoDate(trimmed) ? trimmed : undefined;
-    }
-    case "select":
-      if (!raw) return undefined;
-      if (spec.options && !spec.options.some((o) => o.value === raw)) return undefined;
-      return raw;
-    case "boolean":
-      return raw === "false" ? false : true;
+  if (spec.kind === "boolean") return raw !== "false";
+  if (spec.kind === "select") {
+    return raw && (!spec.options || spec.options.some((o) => o.value === raw)) ? raw : undefined;
   }
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (spec.kind === "text") return trimmed.length <= 255 ? trimmed : undefined;
+  if (spec.kind === "date") return isValidCalendarIsoDate(trimmed) ? trimmed : undefined;
+  const num = Number(trimmed);
+  if (spec.kind === "money") return Number.isSafeInteger(num) ? num : undefined;
+  return Number.isFinite(num) ? num : undefined;
 }
+
+const EMPTY_IDS: ReadonlySet<number> = new Set();
 
 export function SentenceFilterBuilder({
   resourceLabel,
@@ -112,63 +93,50 @@ export function SentenceFilterBuilder({
   const [rows, setRows] = useState<DraftRuleRow[]>(() => draftsFromQuery(committed, fields));
   const [nextId, setNextId] = useState<number>(() => (committed?.rules.length ?? 0) + 1);
   const [errorText, setErrorText] = useState<string | null>(null);
-  const [invalidRowIds, setInvalidRowIds] = useState<ReadonlySet<number>>(() => new Set());
+  const [invalidRowIds, setInvalidRowIds] = useState<ReadonlySet<number>>(EMPTY_IDS);
 
   if (fields.length === 0) return null;
 
-  const fieldMap = new Map(fields.map((f) => [f.name, f]));
+  const findField = (name: string) => fields.find((f) => f.name === name);
   const fieldOptions = fields.map((f) => ({ value: f.name, label: f.label }));
-  const joinWord = match === "any" ? t.filterJoinOr : t.filterJoinAnd;
-  const moneyLocale = locale === "vi" ? "vi-VN" : "en-US";
 
   const clearErrors = () => {
-    if (errorText !== null) setErrorText(null);
-    if (invalidRowIds.size > 0) setInvalidRowIds(new Set());
+    setErrorText(null);
+    setInvalidRowIds(EMPTY_IDS);
+  };
+
+  const updateRows = (fn: (prev: DraftRuleRow[]) => DraftRuleRow[]) => {
+    clearErrors();
+    setRows(fn);
   };
 
   const handleAddRow = () => {
     if (rows.length >= FILTER_RULES_MAX_ITEMS) return;
-    const firstField = fields[0]!;
-    clearErrors();
-    setRows((prev) => [...prev, createDraftForField(nextId, firstField)]);
+    updateRows((prev) => [...prev, createDraftForField(nextId, fields[0]!)]);
     setNextId((n) => n + 1);
   };
 
-  const handleRemoveRow = (id: number) => {
-    clearErrors();
-    setRows((prev) => prev.filter((r) => r.id !== id));
-  };
+  const handleRemoveRow = (id: number) => updateRows((prev) => prev.filter((r) => r.id !== id));
 
   const handleFieldChange = (id: number, nextFieldName: string) => {
-    const spec = fieldMap.get(nextFieldName) ?? fields[0]!;
-    clearErrors();
-    setRows((prev) => prev.map((r) => (r.id === id ? createDraftForField(id, spec) : r)));
+    const spec = findField(nextFieldName) ?? fields[0]!;
+    updateRows((prev) => prev.map((r) => (r.id === id ? createDraftForField(id, spec) : r)));
   };
 
-  const handleOpChange = (id: number, nextOp: FilterRuleOp, spec: FilterFieldSpec) => {
-    clearErrors();
-    setRows((prev) =>
+  const handleOpChange = (id: number, nextOp: FilterRuleOp, spec: FilterFieldSpec) =>
+    updateRows((prev) =>
       prev.map((r) => {
         if (r.id !== id) return r;
-        const fallback = defaultValueForField(spec);
-        return {
-          ...r,
-          op: nextOp,
-          value: r.value || fallback,
-          valueTo: r.valueTo || fallback,
-        };
+        const fallback = defaultVal(spec);
+        return { ...r, op: nextOp, value: r.value || fallback, valueTo: r.valueTo || fallback };
       }),
     );
-  };
 
-  const handleValueChange = (id: number, side: "value" | "valueTo", val: string) => {
-    clearErrors();
-    setRows((prev) => prev.map((r) => (r.id === id ? { ...r, [side]: val } : r)));
-  };
+  const handleValueChange = (id: number, side: "value" | "valueTo", val: string) =>
+    updateRows((prev) => prev.map((r) => (r.id === id ? { ...r, [side]: val } : r)));
 
   const handleClear = () => {
-    clearErrors();
-    setRows([]);
+    updateRows(() => []);
     setMatch("all");
     if (committed) onApply(undefined);
   };
@@ -184,36 +152,27 @@ export function SentenceFilterBuilder({
     let rangeOrderBad = false;
 
     for (const row of rows) {
-      const spec = fieldMap.get(row.field);
-      if (!spec) {
-        badIds.add(row.id);
-        continue;
-      }
-      if (row.op === "is_empty" || row.op === "is_not_empty") {
+      const spec = findField(row.field);
+      if (spec && (row.op === "is_empty" || row.op === "is_not_empty")) {
         built.push({ field: spec.name, op: row.op });
         continue;
       }
-      const v1 = parseDraftScalar(row.value, spec);
-      if (v1 === undefined) {
+      const v1 = spec ? parseDraftScalar(row.value, spec) : undefined;
+      if (!spec || v1 === undefined) {
         badIds.add(row.id);
         continue;
       }
       if (row.op === "between") {
         const v2 = parseDraftScalar(row.valueTo, spec);
-        if (v2 === undefined) {
+        if (v2 === undefined || !(v1 <= v2)) {
           badIds.add(row.id);
-          continue;
-        }
-        const ordered = typeof v1 === "number" && typeof v2 === "number" ? v1 <= v2 : String(v1) <= String(v2);
-        if (!ordered) {
-          badIds.add(row.id);
-          rangeOrderBad = true;
+          if (v2 !== undefined) rangeOrderBad = true;
           continue;
         }
         built.push({ field: spec.name, op: row.op, value: v1, value_to: v2 });
-        continue;
+      } else {
+        built.push({ field: spec.name, op: row.op, value: v1 });
       }
-      built.push({ field: spec.name, op: row.op, value: v1 });
     }
 
     if (badIds.size > 0) {
@@ -236,106 +195,67 @@ export function SentenceFilterBuilder({
   const renderValueControl = (
     row: DraftRuleRow,
     spec: FilterFieldSpec,
+    invalid: boolean,
     side: "value" | "valueTo",
     ariaLabel: string,
     placeholder: string,
-    invalid: boolean,
   ) => {
-    const current = side === "value" ? row.value : row.valueTo;
-    if (spec.kind === "select") {
+    const current = row[side];
+    if (spec.kind === "select" || spec.kind === "boolean") {
       return (
         <SelectInput
-          size="sm"
           aria-label={ariaLabel}
-          value={current}
+          value={spec.kind === "boolean" ? (current === "false" ? "false" : "true") : current}
           onChange={(e) => handleValueChange(row.id, side, e.target.value)}
-          options={(spec.options ?? []).map((o) => ({ value: o.value, label: o.label }))}
+          options={
+            spec.kind === "boolean"
+              ? [
+                  { value: "true", label: t.valueYes },
+                  { value: "false", label: t.valueNo },
+                ]
+              : (spec.options ?? []).map((o) => ({ value: o.value, label: o.label }))
+          }
         />
       );
     }
-    if (spec.kind === "boolean") {
+    const currency = spec.kind === "money" ? (spec.currency ?? "VND") : undefined;
+    if (currency === "VND") {
+      const parsed = current.trim() ? Number(current) : null;
       return (
-        <SelectInput
-          size="sm"
+        <MoneyInput
           aria-label={ariaLabel}
-          value={current === "false" ? "false" : "true"}
-          onChange={(e) => handleValueChange(row.id, side, e.target.value)}
-          options={[
-            { value: "true", label: t.valueYes },
-            { value: "false", label: t.valueNo },
-          ]}
-        />
-      );
-    }
-    if (spec.kind === "money") {
-      const currency = spec.currency ?? "VND";
-      if (currency === "VND") {
-        const parsed = current.trim() === "" ? null : Number(current);
-        return (
-          <MoneyInput
-            aria-label={ariaLabel}
-            currency="VND"
-            locale={moneyLocale}
-            invalid={invalid}
-            placeholder={placeholder}
-            value={parsed !== null && Number.isFinite(parsed) ? parsed : null}
-            onChange={(next) => handleValueChange(row.id, side, next === null ? "" : String(next))}
-          />
-        );
-      }
-      return (
-        <TextInput
-          aria-label={ariaLabel}
-          inputMode="numeric"
+          locale={locale === "vi" ? "vi-VN" : "en-US"}
           invalid={invalid}
           placeholder={placeholder}
-          unit={currencyUnit(currency, locale)}
-          value={current}
-          onChange={(e) => handleValueChange(row.id, side, e.target.value.replace(/[^\d-]/g, ""))}
-        />
-      );
-    }
-    if (spec.kind === "number") {
-      return (
-        <TextInput
-          aria-label={ariaLabel}
-          inputMode="decimal"
-          invalid={invalid}
-          placeholder={placeholder}
-          value={current}
-          onChange={(e) => handleValueChange(row.id, side, e.target.value)}
-        />
-      );
-    }
-    if (spec.kind === "date") {
-      return (
-        <TextInput
-          aria-label={ariaLabel}
-          type="date"
-          invalid={invalid}
-          value={current}
-          onChange={(e) => handleValueChange(row.id, side, e.target.value)}
+          value={Number.isFinite(parsed) ? parsed : null}
+          onChange={(next) => handleValueChange(row.id, side, String(next ?? ""))}
         />
       );
     }
     return (
       <TextInput
         aria-label={ariaLabel}
+        type={spec.kind === "date" ? "date" : undefined}
+        inputMode={currency ? "numeric" : spec.kind === "number" ? "decimal" : undefined}
         invalid={invalid}
-        maxLength={255}
-        placeholder={placeholder}
+        maxLength={spec.kind === "text" ? 255 : undefined}
+        placeholder={spec.kind === "date" ? undefined : placeholder}
+        unit={currency ? currencyUnit(currency, locale) : undefined}
+        className={spec.kind === "date" ? "px-2.5" : undefined}
         value={current}
-        onChange={(e) => handleValueChange(row.id, side, e.target.value)}
+        onChange={(e) =>
+          handleValueChange(row.id, side, currency ? e.target.value.replace(/[^\d-]/g, "") : e.target.value)
+        }
       />
     );
   };
 
   return (
     <div className={cx("space-y-3", hasLeadingSelects && "border-t border-line pt-3")}>
-      <div className="space-y-1.5">
+      <div className="flex flex-col gap-1.5 md:flex-row md:flex-wrap md:items-center md:gap-2">
         <p className="text-[13px] font-semibold text-ink">{t.filterSentenceLead(resourceLabel)}</p>
         <div className="flex items-center gap-2">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 md:w-40 md:flex-none">
             <SelectInput
               size="sm"
               aria-label={t.filterMatchLabel}
@@ -357,81 +277,64 @@ export function SentenceFilterBuilder({
       {rows.length > 0 && (
         <div className="space-y-2">
           {rows.map((row, idx) => {
-            const spec = fieldMap.get(row.field) ?? fields[0]!;
-            const allowedOps = ALLOWED_OPS_BY_KIND[spec.kind];
-            const opOptions = allowedOps.map((op) => ({ value: op, label: operatorLabel(op, t) }));
+            const spec = findField(row.field) ?? fields[0]!;
+            const opOptions = ALLOWED_OPS_BY_KIND[spec.kind].map((op) => ({ value: op, label: operatorLabel(op, t) }));
             const needsValue = row.op !== "is_empty" && row.op !== "is_not_empty";
-            const isBetween = row.op === "between";
             const invalid = invalidRowIds.has(row.id);
             const pos = idx + 1;
+            const valueEl = (side: "value" | "valueTo", label: string, ph: string) =>
+              renderValueControl(row, spec, invalid, side, label, ph);
 
             return (
               <div key={row.id} className="space-y-1.5">
                 {idx > 0 && (
-                  <p className="pl-1 text-xs font-semibold text-brand-ink">{joinWord}</p>
+                  <p className="pl-1 text-xs font-semibold text-brand-ink">
+                    {match === "any" ? t.filterJoinOr : t.filterJoinAnd}
+                  </p>
                 )}
-                <div className="space-y-2 rounded-xl bg-panel-2 p-2.5 ring-1 ring-line ring-inset">
-                  <div className="flex items-center gap-1.5">
-                    <div className="min-w-0 flex-1">
-                      <SelectInput
-                        size="sm"
-                        aria-label={t.filterConditionField(pos)}
-                        value={spec.name}
-                        onChange={(e) => handleFieldChange(row.id, e.target.value)}
-                        options={fieldOptions}
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      aria-label={t.filterRemoveCondition(pos)}
-                      onClick={() => handleRemoveRow(row.id)}
-                      className={cx(
-                        "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-ink-3 transition-colors hover:bg-panel-3 hover:text-ink",
-                        FOCUS_RING,
-                      )}
-                    >
-                      <X aria-hidden="true" className="size-4" strokeWidth={2} />
-                    </button>
+                <div className="relative flex flex-col gap-2 rounded-xl bg-panel-2 p-2.5 ring-1 ring-line ring-inset md:flex-row md:items-center md:p-2">
+                  <div className="min-w-0 max-md:pr-10 md:w-36 md:shrink-0">
+                    <SelectInput
+                      aria-label={t.filterConditionField(pos)}
+                      value={spec.name}
+                      onChange={(e) => handleFieldChange(row.id, e.target.value)}
+                      options={fieldOptions}
+                    />
                   </div>
 
-                  <SelectInput
-                    size="sm"
-                    aria-label={t.filterConditionOperator(pos)}
-                    value={row.op}
-                    onChange={(e) => handleOpChange(row.id, e.target.value as FilterRuleOp, spec)}
-                    options={opOptions}
-                  />
+                  <div className="min-w-0 md:w-36 md:shrink-0">
+                    <SelectInput
+                      aria-label={t.filterConditionOperator(pos)}
+                      value={row.op}
+                      onChange={(e) => handleOpChange(row.id, e.target.value as FilterRuleOp, spec)}
+                      options={opOptions}
+                    />
+                  </div>
 
-                  {needsValue &&
-                    (isBetween ? (
-                      <div className="space-y-1.5">
-                        {renderValueControl(
-                          row,
-                          spec,
-                          "value",
-                          t.filterConditionValueFrom(pos),
-                          t.filterFromPlaceholder,
-                          invalid,
-                        )}
-                        {renderValueControl(
-                          row,
-                          spec,
-                          "valueTo",
-                          t.filterConditionValueTo(pos),
-                          t.filterToPlaceholder,
-                          invalid,
-                        )}
-                      </div>
-                    ) : (
-                      renderValueControl(
-                        row,
-                        spec,
-                        "value",
-                        t.filterConditionValue(pos),
-                        t.filterValuePlaceholder,
-                        invalid,
-                      )
-                    ))}
+                  {needsValue && (
+                    <div className="min-w-0 md:flex-1">
+                      {row.op === "between" ? (
+                        <div className="grid gap-1.5 md:grid-cols-2 md:gap-2">
+                          {valueEl("value", t.filterConditionValueFrom(pos), t.filterFromPlaceholder)}
+                          {valueEl("valueTo", t.filterConditionValueTo(pos), t.filterToPlaceholder)}
+                        </div>
+                      ) : (
+                        valueEl("value", t.filterConditionValue(pos), t.filterValuePlaceholder)
+                      )}
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    aria-label={t.filterRemoveCondition(pos)}
+                    onClick={() => handleRemoveRow(row.id)}
+                    className={cx(
+                      "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-ink-3 transition-colors hover:bg-panel-3 hover:text-ink max-md:absolute max-md:top-3.5 max-md:right-2.5 md:ml-auto",
+                      FOCUS_RING,
+                    )}
+                  >
+                    <X aria-hidden="true" className="size-4" strokeWidth={2} />
+                  </button>
                 </div>
               </div>
             );
@@ -445,11 +348,11 @@ export function SentenceFilterBuilder({
         </p>
       )}
 
-      <div className="space-y-2">
+      <div className="flex flex-col gap-2 border-t border-line pt-3 md:flex-row md:items-center md:justify-between">
         <Button
           kind="secondary"
           size="sm"
-          className="w-full justify-center"
+          className="w-full justify-center md:w-auto"
           disabled={rows.length >= FILTER_RULES_MAX_ITEMS}
           icon={<Plus aria-hidden="true" className="size-4" strokeWidth={2} />}
           onClick={handleAddRow}
@@ -458,7 +361,7 @@ export function SentenceFilterBuilder({
         </Button>
 
         {(rows.length > 0 || Boolean(committed)) && (
-          <div className="flex items-center justify-end gap-2 pt-0.5">
+          <div className="flex items-center justify-end gap-2">
             <Button kind="ghost" size="sm" onClick={handleClear}>
               {t.filterClearConditions}
             </Button>

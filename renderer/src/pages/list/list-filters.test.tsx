@@ -7,11 +7,19 @@
 // - Axe WCAG 2.2 AA passes with the filter panel open.
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
-import { screen, waitFor, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
-import type { Page, RecordData, Rows } from "../../schema";
+import { createApiClient } from "../../api/client";
+import { ApiContext, createQueryClient } from "../../api/queries";
+import { createSessionGuard } from "../../api/session-guard";
+import { TextProvider } from "../../i18n";
+import type { Page, RecordData, Rows, Table } from "../../schema";
 import { fixture, json, renderPanel, type Route } from "../../test-utils/render-panel";
+import { Button, TinoUIProvider } from "../../tino-ui";
+import { ListFilters } from "./list-filters";
+import type { ListState } from "./use-list-params";
 
 interface AxeViolation {
   id: string;
@@ -418,4 +426,102 @@ describe("DateRangeFilter and SentenceFilterBuilder (schema v1.15)", () => {
     await waitFor(() => expect(panel.router.current()).toBe("/admin/orders"));
     expect(screen.getByRole("button", { name: "Bộ lọc" }).textContent?.trim()).toBe("Bộ lọc");
   }, 20_000);
+
+  it("shows visible DateRangeFilter label, uses wide popover without duplicate clear button, and keeps trailing slot in visual Tab order", async () => {
+    const user = userEvent.setup();
+    const pageDoc = advancedOrdersPage();
+    const table = pageDoc.table!;
+    const state: ListState = {
+      q: "",
+      filters: { placed_at: "2026-12-16..2026-12-22" },
+      sort: null,
+      page: 1,
+      pageSize: 25,
+      cursor: null,
+      rules: {
+        match: "all",
+        rules: [{ field: "total", op: "gte", value: 200000 }],
+      },
+    };
+    const api = createApiClient({
+      base: "/admin",
+      guard: createSessionGuard({ reload: () => {}, toLogin: () => {} }),
+      fetch: async () => new Response(JSON.stringify({ data: [] }), { status: 200 }),
+      cookie: () => "",
+    });
+
+    const { unmount } = render(
+      <QueryClientProvider client={createQueryClient()}>
+        <ApiContext.Provider value={api}>
+          <TinoUIProvider>
+            <TextProvider locale="vi">
+              <ListFilters
+                resource="orders"
+                label="Đơn hàng"
+                locale="vi"
+                timezone="Asia/Ho_Chi_Minh"
+                table={table}
+                state={state}
+                setState={() => {}}
+                trailing={<Button kind="secondary">Tuỳ chỉnh bảng</Button>}
+              />
+            </TextProvider>
+          </TinoUIProvider>
+        </ApiContext.Provider>
+      </QueryClientProvider>,
+    );
+
+    // 1. Visible label "Ngày đặt" appears while preserving accessible labels on preset combobox and DateRangeInput group.
+    expect(screen.getByText("Ngày đặt", { exact: true })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Mốc nhanh Ngày đặt" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Ngày đặt" })).toBeTruthy();
+
+    // 2. Trailing slot sits on the primary row right after SearchBox and "Bộ lọc", BEFORE chips, date range, and active strip.
+    const searchEl = screen.getByRole("searchbox");
+    const filterBtn = screen.getByRole("button", { name: "Bộ lọc 1" });
+    const trailingBtn = screen.getByRole("button", { name: "Tuỳ chỉnh bảng" });
+    const statusChips = screen.getByRole("group", { name: "Trạng thái" });
+    const dateRangeGroup = screen.getByRole("group", { name: "Ngày đặt" });
+    const clearAllBtn = screen.getByRole("button", { name: "Xoá lọc" });
+
+    expect(searchEl.compareDocumentPosition(filterBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(filterBtn.compareDocumentPosition(trailingBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(trailingBtn.compareDocumentPosition(statusChips) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(statusChips.compareDocumentPosition(dateRangeGroup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(dateRangeGroup.compareDocumentPosition(clearAllBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // 3. Opening "Bộ lọc" popover with advanced_filters uses the wide popover and exposes ONLY "Xoá điều kiện" (no duplicate "Xoá lọc").
+    await user.click(filterBtn);
+    const dialog = screen.getByRole("dialog", { name: "Bộ lọc" });
+    expect(dialog.className).toContain("w-[640px]");
+    expect(dialog.className).toContain("max-w-[calc(100vw-2rem)]");
+    expect(within(dialog).getByRole("button", { name: "Xoá điều kiện" })).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: "Xoá lọc" })).toBeNull();
+    unmount();
+
+    // 4. Trailing slot still renders when the table has zero search/filter controls.
+    const plainTable: Table = {
+      columns: [{ type: "text", name: "code", label: "Mã" }],
+    };
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <ApiContext.Provider value={api}>
+          <TinoUIProvider>
+            <TextProvider locale="vi">
+              <ListFilters
+                resource="plain"
+                label="Mục"
+                locale="vi"
+                table={plainTable}
+                state={{ q: "", filters: {}, sort: null, page: 1, pageSize: 25, cursor: null }}
+                setState={() => {}}
+                trailing={<Button kind="secondary">Tuỳ chỉnh bảng</Button>}
+              />
+            </TextProvider>
+          </TinoUIProvider>
+        </ApiContext.Provider>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole("button", { name: "Tuỳ chỉnh bảng" })).toBeTruthy();
+  });
 });
