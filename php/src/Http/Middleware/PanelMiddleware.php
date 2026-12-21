@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Session\TokenMismatchException;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 use Tinoleaf\Panel;
 use Tinoleaf\Schema\Error as SchemaError;
 use Tinoleaf\Schema\Json;
@@ -177,6 +178,24 @@ final class PanelMiddleware
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Referrer-Policy', 'same-origin');
+        self::setExactNoStoreCacheControl($response);
+    }
+
+    private static function setExactNoStoreCacheControl(Response $response): void
+    {
         $response->headers->set('Cache-Control', 'no-store');
+
+        $rewriter = new class extends ResponseHeaderBag
+        {
+            public static function forceExactNoStore(ResponseHeaderBag $bag): void
+            {
+                $bag->headers['cache-control'] = ['no-store'];
+                $bag->cacheControl = ['no-store' => true];
+                $bag->computedCacheControl = ['no-store' => true];
+                $bag->headerNames['cache-control'] = 'Cache-Control';
+            }
+        };
+
+        $rewriter::forceExactNoStore($response->headers);
     }
 }

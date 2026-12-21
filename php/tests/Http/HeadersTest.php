@@ -11,6 +11,7 @@ use Illuminate\Testing\TestResponse;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 use Tinoleaf\ContextPicker;
+use Tinoleaf\Http\Middleware\PanelAccess;
 use Tinoleaf\Http\Middleware\PanelMiddleware;
 use Tinoleaf\LoginHero;
 use Tinoleaf\Panel;
@@ -86,10 +87,12 @@ final class HeadersTest extends TestCase
         $this->assertPanelHeaders($meRes);
         JsonSchema::assert('Me', (string) $meRes->getContent());
 
-        // File endpoint sandbox CSP is preserved, not overwritten
+        // File endpoint sandbox CSP is preserved, not overwritten, and Cache-Control matches Go (`no-store`).
         $fileRes = $this->get('/admin/_sandbox_file')->assertOk();
         $fileRes->assertHeader('Content-Security-Policy', "sandbox; default-src 'none'");
         $fileRes->assertHeader('X-Content-Type-Options', 'nosniff');
+        $fileRes->assertHeader('Cache-Control', 'no-store');
+        $this->assertFalse(defined(PanelAccess::class.'::ATTR_TOTP_USED_STEPS'));
 
         // 500 unhandled exception under panel never leaks SQL/trace even if app.debug = true
         config()->set('app.debug', true);
@@ -377,7 +380,7 @@ final class HeadersTest extends TestCase
         $response->assertHeader('X-Frame-Options', 'DENY');
         $response->assertHeader('X-Content-Type-Options', 'nosniff');
         $response->assertHeader('Referrer-Policy', 'same-origin');
-        $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+        $response->assertHeader('Cache-Control', 'no-store');
     }
 
     private function extractBootJson(string $html): string
