@@ -52,6 +52,7 @@ final class LoginRateLimiterTest extends TestCase
 
     public function test_three_tier_login_counters_enforce_account_ip_and_global_ceilings(): void
     {
+        Schema::dropIfExists('cache');
         Schema::create('cache', static function (Blueprint $table): void {
             $table->string('key')->primary();
             $table->mediumText('value');

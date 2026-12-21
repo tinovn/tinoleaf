@@ -53,7 +53,7 @@ final class MeController
         );
     }
 
-    private static function readAttribute(Authenticatable $user, string $attribute): string
+    public static function readAttribute(Authenticatable $user, string $attribute): string
     {
         if ($user instanceof Model) {
             $val = $user->getAttribute($attribute);
@@ -66,6 +66,8 @@ final class MeController
             return $vars[$attribute];
         }
 
-        return '';
+        $magic = $user->{$attribute} ?? null;
+
+        return is_string($magic) ? $magic : '';
     }
 }

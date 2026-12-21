@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
+use Tinoleaf\Auth\TwoFactorManager;
 use Tinoleaf\Check\ResourceInspector;
 use Tinoleaf\Contracts\RecordPageExtrasContract;
 use Tinoleaf\Forms\Form;
@@ -902,11 +903,14 @@ final class SchemaPageController
         }
 
         $twoFactorEnabled = false;
+        $recoveryCodesLeft = null;
         if ($twoFactor && Schema::hasTable(Tinoleaf::TWO_FACTOR_TABLE)) {
-            $twoFactorEnabled = DB::table(Tinoleaf::TWO_FACTOR_TABLE)
-                ->where('user_id', (string) $user->getAuthIdentifier())
-                ->whereNotNull('confirmed_at')
-                ->exists();
+            $twoFactorManager = TwoFactorManager::usingRegisteredCipher();
+            $row = $twoFactorManager->findEnabledRow((string) $user->getAuthIdentifier());
+            if ($row !== null) {
+                $twoFactorEnabled = true;
+                $recoveryCodesLeft = $twoFactorManager->recoveryCodesLeft($row);
+            }
         }
 
         $sessionsConfigured = false;
@@ -923,6 +927,7 @@ final class SchemaPageController
             two_factor: $twoFactor,
             two_factor_enabled: $twoFactorEnabled,
             sessions: $sessionsConfigured && config('session.driver') === 'database',
+            recovery_codes_left: $recoveryCodesLeft,
         );
     }
 

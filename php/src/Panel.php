@@ -84,7 +84,7 @@ final class Panel
     /** @var Closure|array{0: class-string|object, 1: string}|null */
     private Closure|array|null $userRoles = null;
 
-    private ?object $profile = null;
+    private ?Profile $profile = null;
 
     /**
      * Ordered navigation declarations: groups, clusters, cluster sections, and resources.
@@ -305,9 +305,31 @@ final class Panel
         return $this;
     }
 
-    public function profile(object $profile): self
+    public function profile(?object $profile): self
     {
-        $this->profile = $profile;
+        if ($profile === null || $profile instanceof Profile) {
+            $this->profile = $profile;
+
+            return $this;
+        }
+
+        $converted = Profile::make();
+        if (method_exists($profile, 'getPasswordMinLength')) {
+            $minLen = $profile->getPasswordMinLength();
+            if (is_int($minLen)) {
+                $converted->passwordMinLength($minLen);
+            }
+        }
+        if (method_exists($profile, 'getTwoFactorIssuer')) {
+            $issuer = $profile->getTwoFactorIssuer();
+            if (is_string($issuer)) {
+                $converted->twoFactor($issuer);
+            }
+        }
+        if (method_exists($profile, 'hasSessions')) {
+            $converted->sessions((bool) $profile->hasSessions());
+        }
+        $this->profile = $converted;
 
         return $this;
     }
@@ -530,7 +552,7 @@ final class Panel
         return $this->userRoles;
     }
 
-    public function getProfile(): ?object
+    public function getProfile(): ?Profile
     {
         return $this->profile;
     }
