@@ -175,7 +175,7 @@ async fn low_stock(context: WidgetContext<User>) -> laravel::Result<StatValue> {
 // docs:end
 
 // docs:start chart-widget
-/// Biểu đồ doanh thu theo ngày: chỉ cộng đơn đã thanh toán (`paid`), gom theo ngày ở múi giờ panel.
+/// Biểu đồ doanh thu theo ngày: chỉ cộng đơn đã thanh toán (`paid`), gom theo ngày ở múi giờ panel theo kỳ của trang.
 pub fn revenue_chart() -> ChartWidget<User> {
     ChartWidget::<User>::make("revenue-chart", "Doanh thu theo ngày")
         .subtitle("Đơn đã thanh toán theo múi giờ cửa hàng")
@@ -185,32 +185,13 @@ pub fn revenue_chart() -> ChartWidget<User> {
         .y_axis(true)
         .highlight_last(true)
         .every(2)
-        .ranges([("7d", "7 ngày"), ("14d", "14 ngày"), ("30d", "30 ngày")])
-        .default_range("14d")
         .can_view(OrderResource::can_view_any)
         .load(daily_revenue)
 }
 
 async fn daily_revenue(context: WidgetContext<User>) -> laravel::Result<ChartData> {
     let tz = context.timezone();
-    let (start_ts, end_ts, days, prev_window) = if let Some(range) = context.range() {
-        let days: usize = match range {
-            "7d" => 7,
-            "30d" => 30,
-            _ => 14,
-        };
-        let now = laravel::now().in_tz(tz)?;
-        let today_start = now.start_of_day()?;
-        let start = today_start.checked_sub(((days - 1) as i64).days())?.start_of_day()?;
-        let end = today_start.checked_add(1.day())?.start_of_day()?;
-        let prev_start = start.checked_sub((days as i64).days())?.start_of_day()?;
-        (
-            start.timestamp(),
-            end.timestamp(),
-            days,
-            Some((prev_start.timestamp(), start.timestamp())),
-        )
-    } else if let Some(period) = context.period() {
+    let (start_ts, end_ts, days, prev_window) = if let Some(period) = context.period() {
         (period.start, period.end, period.days as usize, period.previous)
     } else {
         let days = 14usize;

@@ -23,7 +23,6 @@ use Tinoleaf\Tables\Columns\DateColumn;
 use Tinoleaf\Tables\Columns\MoneyColumn;
 use Tinoleaf\Tables\Columns\TextColumn;
 use Tinoleaf\Widgets\ChartData;
-use Tinoleaf\Widgets\ChartRange;
 use Tinoleaf\Widgets\ChartSeries;
 use Tinoleaf\Widgets\ChartWidget;
 use Tinoleaf\Widgets\Stat;
@@ -184,31 +183,13 @@ final class DashboardWidgets
             ->yAxis(true)
             ->highlightLast(true)
             ->every(2)
-            ->ranges(
-                ChartRange::make('7d', '7 ngày'),
-                ChartRange::make('14d', '14 ngày'),
-                ChartRange::make('30d', '30 ngày'),
-            )
-            ->defaultRange('14d')
             ->canView([OrderPolicy::class, 'viewAny'])
             ->load(static function (WidgetContext $ctx): ChartData {
                 $appTz = (string) config('app.timezone', 'UTC');
                 $prevStart = null;
                 $prevEnd = null;
 
-                if ($ctx->range !== '') {
-                    $days = match ($ctx->range) {
-                        '7d' => 7,
-                        '30d' => 30,
-                        default => 14,
-                    };
-                    $now = CarbonImmutable::now($ctx->timezone);
-                    $todayStart = $now->startOfDay();
-                    $start = $todayStart->subDays($days - 1);
-                    $end = $todayStart->addDay();
-                    $prevStart = $start->subDays($days);
-                    $prevEnd = $start;
-                } elseif ($ctx->period !== null) {
+                if ($ctx->period !== null) {
                     $start = $ctx->period->start->setTimezone($ctx->timezone);
                     $end = $ctx->period->end->setTimezone($ctx->timezone);
                     $days = $ctx->period->days;

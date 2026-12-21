@@ -206,7 +206,7 @@ func runningOut(products productResource) func(widgetContext) (tinoleaf.StatValu
 
 // docs:start chart-widget
 
-// RevenueChart is the daily paid-revenue bar chart grouped in the panel's time zone.
+// RevenueChart is the daily paid-revenue bar chart grouped in the panel's time zone for the selected page period.
 func RevenueChart(orders orderResource) *tinoleaf.ChartWidget[models.User] {
 	return tinoleaf.NewChartWidget[models.User]("revenue-chart", "Doanh thu theo ngày").
 		Subtitle("Đơn đã thanh toán theo múi giờ cửa hàng").
@@ -216,12 +216,6 @@ func RevenueChart(orders orderResource) *tinoleaf.ChartWidget[models.User] {
 		YAxis(true).
 		HighlightLast(true).
 		Every(2).
-		Ranges(
-			tinoleaf.ChartRange{Key: "7d", Label: "7 ngày"},
-			tinoleaf.ChartRange{Key: "14d", Label: "14 ngày"},
-			tinoleaf.ChartRange{Key: "30d", Label: "30 ngày"},
-		).
-		DefaultRange("14d").
 		CanView(orders.CanViewAny).
 		Load(dailyRevenue(orders))
 }
@@ -235,21 +229,7 @@ func dailyRevenue(orders orderResource) func(widgetContext) (tinoleaf.ChartData,
 			previous *period
 		)
 
-		if ctx.Range != "" {
-			days = 14
-			switch ctx.Range {
-			case "7d":
-				days = 7
-			case "30d":
-				days = 30
-			}
-			now := date.Now(ctx).In(ctx.Timezone)
-			todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, ctx.Timezone)
-			start = todayStart.AddDate(0, 0, -(days - 1))
-			end = todayStart.AddDate(0, 0, 1)
-			prevStart := start.AddDate(0, 0, -days)
-			previous = &period{from: prevStart, to: start}
-		} else if ctx.Period != nil {
+		if ctx.Period != nil {
 			start = ctx.Period.Start.In(ctx.Timezone)
 			end = ctx.Period.End.In(ctx.Timezone)
 			days = ctx.Period.Days

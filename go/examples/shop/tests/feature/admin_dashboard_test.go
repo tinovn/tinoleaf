@@ -192,13 +192,23 @@ func TestTheRevenueChartBucketsPaidOrdersInVietnamTimezone(t *testing.T) {
 	order(t, c, "2008", 666_000, models.OrderStatusRefund, vn(12, 14, 11, 0))
 
 	boss := admin(c)
-	chart := shopadmin.RevenueChart(resources.Orders())
-	ctx := tinoleaf.WidgetContext[models.User]{Context: c.Context(), User: &boss, Timezone: vietnam}
 
-	// 7d window: [09/12, 15/12] -> 7 labels, total = 250k + 600k + 350k = 1.200.000 đ, prev 7d = 400k -> +200,0%.
-	data7d, err := chart.Data(ctx, "7d")
-	if err != nil {
-		t.Fatalf("Data 7d: %v", err)
+	type chartPayload struct {
+		Labels []string `json:"labels"`
+		Series []struct {
+			Name   string    `json:"name"`
+			Values []float64 `json:"values"`
+		} `json:"series"`
+		Summary string `json:"summary"`
+		Delta   string `json:"delta"`
+	}
+
+	// 7d page period: [09/12, 15/12] -> 7 labels, total = 250k + 600k + 350k = 1.200.000 đ, prev 7d = 400k -> +200,0%.
+	res7d := c.ActingAs(&boss).GetJSON("/admin/_widgets/revenue-chart?period=7d").AssertOK()
+	assertSchema(t, "ChartWidgetData", res7d)
+	var data7d chartPayload
+	if err := json.Unmarshal([]byte(res7d.Body), &data7d, json.RejectUnknownMembers(false)); err != nil {
+		t.Fatal(err)
 	}
 	wantLabels7d := []string{"09/12", "10/12", "11/12", "12/12", "13/12", "14/12", "15/12"}
 	if !slices.Equal(data7d.Labels, wantLabels7d) {
@@ -215,7 +225,44 @@ func TestTheRevenueChartBucketsPaidOrdersInVietnamTimezone(t *testing.T) {
 		t.Fatalf("7d summary=%q delta=%q", data7d.Summary, data7d.Delta)
 	}
 
-	// Default (14d) includes 08/12 (400k) as well -> total = 1.600.000 đ.
+	// compare=0 omits delta.
+	res7dNoCmp := c.ActingAs(&boss).GetJSON("/admin/_widgets/revenue-chart?period=7d&compare=0").AssertOK()
+	assertSchema(t, "ChartWidgetData", res7dNoCmp)
+	var data7dNoCmp chartPayload
+	if err := json.Unmarshal([]byte(res7dNoCmp.Body), &data7dNoCmp, json.RejectUnknownMembers(false)); err != nil {
+		t.Fatal(err)
+	}
+	if data7dNoCmp.Summary != "1.200.000 đ" || data7dNoCmp.Delta != "" {
+		t.Fatalf("7d compare=0 summary=%q delta=%q", data7dNoCmp.Summary, data7dNoCmp.Delta)
+	}
+
+	// Default dashboard period (30d) includes 08/12 (400k) as well -> total = 1.600.000 đ.
+	res30d := c.ActingAs(&boss).GetJSON("/admin/_widgets/revenue-chart").AssertOK()
+	assertSchema(t, "ChartWidgetData", res30d)
+	var data30d chartPayload
+	if err := json.Unmarshal([]byte(res30d.Body), &data30d, json.RejectUnknownMembers(false)); err != nil {
+		t.Fatal(err)
+	}
+	if len(data30d.Labels) != 30 || data30d.Labels[0] != "16/11" || data30d.Labels[29] != "15/12" {
+		t.Fatalf("30d labels = %v", data30d.Labels)
+	}
+	at := func(label string) float64 {
+		idx := slices.Index(data30d.Labels, label)
+		if idx < 0 {
+			t.Fatalf("missing label %s", label)
+		}
+		return data30d.Series[0].Values[idx]
+	}
+	if at("08/12") != 400_000 || at("09/12") != 250_000 || at("14/12") != 600_000 || at("15/12") != 350_000 {
+		t.Fatalf("30d buckets = %v", data30d.Series[0].Values)
+	}
+	if data30d.Summary != "1.600.000 đ" {
+		t.Fatalf("30d summary = %q, want 1.600.000 đ", data30d.Summary)
+	}
+
+	// Direct call without page period falls back to 14 daily labels.
+	chart := shopadmin.RevenueChart(resources.Orders())
+	ctx := tinoleaf.WidgetContext[models.User]{Context: c.Context(), User: &boss, Timezone: vietnam}
 	data14d, err := chart.Data(ctx, "")
 	if err != nil {
 		t.Fatalf("Data 14d: %v", err)
@@ -223,37 +270,20 @@ func TestTheRevenueChartBucketsPaidOrdersInVietnamTimezone(t *testing.T) {
 	if len(data14d.Labels) != 14 || data14d.Labels[0] != "02/12" || data14d.Labels[13] != "15/12" {
 		t.Fatalf("14d labels = %v", data14d.Labels)
 	}
-	at := func(label string) float64 {
-		idx := slices.Index(data14d.Labels, label)
-		if idx < 0 {
-			t.Fatalf("missing label %s", label)
-		}
-		return data14d.Series[0].Values[idx]
-	}
-	if at("08/12") != 400_000 || at("09/12") != 250_000 || at("14/12") != 600_000 || at("15/12") != 350_000 {
-		t.Fatalf("14d buckets = %v", data14d.Series[0].Values)
-	}
 	if data14d.Summary != "1.600.000 đ" {
 		t.Fatalf("14d summary = %q, want 1.600.000 đ", data14d.Summary)
 	}
 
-	// 30d returns 30 daily labels.
-	data30d, err := chart.Data(ctx, "30d")
-	if err != nil {
-		t.Fatalf("Data 30d: %v", err)
-	}
-	if len(data30d.Labels) != 30 {
-		t.Fatalf("30d labels len = %d, want 30", len(data30d.Labels))
-	}
-
-	// Dashboard schema layout: stats, revenue-chart, don-moi, don-cho-xac-nhan (all full).
+	// Dashboard schema layout: stats, revenue-chart (without duplicate ranges), don-moi, don-cho-xac-nhan.
 	res := c.ActingAs(&boss).GetJSON("/admin/_schema?page=").AssertOK()
 	assertSchema(t, "Page", res)
 	var page struct {
 		Widgets []struct {
-			Type string `json:"type"`
-			ID   string `json:"id"`
-			Span string `json:"span"`
+			Type         string `json:"type"`
+			ID           string `json:"id"`
+			Span         string `json:"span"`
+			Ranges       []any  `json:"ranges"`
+			DefaultRange string `json:"default_range"`
 		} `json:"widgets"`
 	}
 	if err := json.Unmarshal([]byte(res.Body), &page, json.RejectUnknownMembers(false)); err != nil {
@@ -262,6 +292,7 @@ func TestTheRevenueChartBucketsPaidOrdersInVietnamTimezone(t *testing.T) {
 	if len(page.Widgets) != 4 ||
 		page.Widgets[0].ID != "so-lieu" || page.Widgets[0].Span != "full" ||
 		page.Widgets[1].ID != "revenue-chart" || page.Widgets[1].Type != "chart" || page.Widgets[1].Span != "full" ||
+		len(page.Widgets[1].Ranges) != 0 || page.Widgets[1].DefaultRange != "" ||
 		page.Widgets[2].ID != "don-moi" || page.Widgets[2].Span != "full" ||
 		page.Widgets[3].ID != "don-cho-xac-nhan" || page.Widgets[3].Span != "full" {
 		t.Fatalf("dashboard widgets = %+v", page.Widgets)

@@ -140,21 +140,23 @@ export function DashboardPeriodPicker({
 
   return (
     <div className="flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2.5 max-sm:w-full max-sm:justify-start">
-      <Segmented
-        label={text.dashboardPeriodLabel}
-        value={mode}
-        options={options}
-        onChange={onModeChange}
-        className="hidden lg:inline-flex"
-      />
-      <SelectInput
-        variant="filter"
-        aria-label={text.dashboardPeriodLabel}
-        value={mode}
-        options={selectOptions}
-        onChange={(event) => onModeChange(event.target.value)}
-        className="w-auto max-w-full min-w-[132px] lg:hidden"
-      />
+      <div className="hidden lg:inline-flex">
+        <Segmented
+          label={text.dashboardPeriodLabel}
+          value={mode}
+          options={options}
+          onChange={onModeChange}
+        />
+      </div>
+      <div className="min-w-[132px] max-w-full lg:hidden">
+        <SelectInput
+          variant="filter"
+          aria-label={text.dashboardPeriodLabel}
+          value={mode}
+          options={selectOptions}
+          onChange={(event) => onModeChange(event.target.value)}
+        />
+      </div>
       {spec.allow_custom && mode === "custom" && (
         <DateRangeInput
           variant="filter"

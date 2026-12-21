@@ -201,25 +201,80 @@ async fn the_revenue_chart_buckets_paid_orders_in_vietnam_timezone(app: Applicat
     order("2008", 666_000, OrderStatus::Refund, vn(12, 14, 11, 0)).await;
 
     let boss = Arc::new(admin().await);
-    let chart = dashboard::revenue_chart();
 
-    // 7d window: [09/12, 15/12] -> 7 labels, total = 250k + 600k + 350k = 1.200.000 đ, prev 7d = 400k -> +200,0%.
-    let data_7d = chart
-        .data(WidgetContext::new(boss.clone(), "Asia/Ho_Chi_Minh"), Some("7d"))
-        .await
-        .unwrap();
+    // 7d page period: [09/12, 15/12] -> 7 labels, total = 250k + 600k + 350k = 1.200.000 đ, prev 7d = 400k -> +200,0%.
+    let res_7d = app
+        .get("/admin/_widgets/revenue-chart?period=7d")
+        .header("accept", "application/json")
+        .acting_as(boss.as_ref())
+        .await;
+    res_7d.assert_status(200);
+    assert_schema("ChartWidgetData", &res_7d);
+    let body_7d = res_7d.json();
+    let labels_7d: Vec<&str> = body_7d["labels"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
     assert_eq!(
-        data_7d.labels,
+        labels_7d,
         ["09/12", "10/12", "11/12", "12/12", "13/12", "14/12", "15/12"]
     );
-    assert_eq!(data_7d.series.len(), 1);
-    assert_eq!(data_7d.series[0].name, "Doanh thu");
-    let vals_7d: Vec<i64> = data_7d.series[0].values.iter().map(|n| n.as_i64().unwrap()).collect();
+    assert_eq!(body_7d["series"].as_array().unwrap().len(), 1);
+    assert_eq!(body_7d["series"][0]["name"], "Doanh thu");
+    let vals_7d: Vec<i64> = body_7d["series"][0]["values"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|n| n.as_i64().unwrap())
+        .collect();
     assert_eq!(vals_7d, [250_000, 0, 0, 0, 0, 600_000, 350_000]);
-    assert_eq!(data_7d.summary.as_deref(), Some("1.200.000 đ"));
-    assert_eq!(data_7d.delta.as_deref(), Some("+200,0%"));
+    assert_eq!(body_7d["summary"].as_str(), Some("1.200.000 đ"));
+    assert_eq!(body_7d["delta"].as_str(), Some("+200,0%"));
 
-    // Default (14d) includes 08/12 (400k) as well -> total = 1.600.000 đ.
+    // compare=0 omits delta.
+    let res_7d_no_cmp = app
+        .get("/admin/_widgets/revenue-chart?period=7d&compare=0")
+        .header("accept", "application/json")
+        .acting_as(boss.as_ref())
+        .await;
+    res_7d_no_cmp.assert_status(200);
+    assert_schema("ChartWidgetData", &res_7d_no_cmp);
+    assert_eq!(res_7d_no_cmp.json()["summary"].as_str(), Some("1.200.000 đ"));
+    assert!(res_7d_no_cmp.json().get("delta").is_none());
+
+    // Default dashboard period (30d) includes 08/12 (400k) as well -> total = 1.600.000 đ.
+    let res_30d = app
+        .get("/admin/_widgets/revenue-chart")
+        .header("accept", "application/json")
+        .acting_as(boss.as_ref())
+        .await;
+    res_30d.assert_status(200);
+    assert_schema("ChartWidgetData", &res_30d);
+    let body_30d = res_30d.json();
+    let labels_30d: Vec<&str> = body_30d["labels"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    assert_eq!(labels_30d.len(), 30);
+    assert_eq!(labels_30d.first().copied(), Some("16/11"));
+    assert_eq!(labels_30d.last().copied(), Some("15/12"));
+    let dec8_idx = labels_30d.iter().position(|l| *l == "08/12").unwrap();
+    let dec9_idx = labels_30d.iter().position(|l| *l == "09/12").unwrap();
+    let dec14_idx = labels_30d.iter().position(|l| *l == "14/12").unwrap();
+    let dec15_idx = labels_30d.iter().position(|l| *l == "15/12").unwrap();
+    let vals_30d = body_30d["series"][0]["values"].as_array().unwrap();
+    assert_eq!(vals_30d[dec8_idx].as_i64(), Some(400_000));
+    assert_eq!(vals_30d[dec9_idx].as_i64(), Some(250_000));
+    assert_eq!(vals_30d[dec14_idx].as_i64(), Some(600_000));
+    assert_eq!(vals_30d[dec15_idx].as_i64(), Some(350_000));
+    assert_eq!(body_30d["summary"].as_str(), Some("1.600.000 đ"));
+
+    // Direct call without page period falls back to 14 daily labels.
+    let chart = dashboard::revenue_chart();
     let data_14d = chart
         .data(WidgetContext::new(boss.clone(), "Asia/Ho_Chi_Minh"), None)
         .await
@@ -227,24 +282,9 @@ async fn the_revenue_chart_buckets_paid_orders_in_vietnam_timezone(app: Applicat
     assert_eq!(data_14d.labels.len(), 14);
     assert_eq!(data_14d.labels.first().map(String::as_str), Some("02/12"));
     assert_eq!(data_14d.labels.last().map(String::as_str), Some("15/12"));
-    let dec8_idx = data_14d.labels.iter().position(|l| l == "08/12").unwrap();
-    let dec9_idx = data_14d.labels.iter().position(|l| l == "09/12").unwrap();
-    let dec14_idx = data_14d.labels.iter().position(|l| l == "14/12").unwrap();
-    let dec15_idx = data_14d.labels.iter().position(|l| l == "15/12").unwrap();
-    assert_eq!(data_14d.series[0].values[dec8_idx].as_i64(), Some(400_000));
-    assert_eq!(data_14d.series[0].values[dec9_idx].as_i64(), Some(250_000));
-    assert_eq!(data_14d.series[0].values[dec14_idx].as_i64(), Some(600_000));
-    assert_eq!(data_14d.series[0].values[dec15_idx].as_i64(), Some(350_000));
     assert_eq!(data_14d.summary.as_deref(), Some("1.600.000 đ"));
 
-    // 30d returns 30 daily labels.
-    let data_30d = chart
-        .data(WidgetContext::new(boss.clone(), "Asia/Ho_Chi_Minh"), Some("30d"))
-        .await
-        .unwrap();
-    assert_eq!(data_30d.labels.len(), 30);
-
-    // Dashboard schema layout: stats, revenue-chart, don-moi, don-cho-xac-nhan (all full).
+    // Dashboard schema layout: stats, revenue-chart (without duplicate ranges), don-moi, don-cho-xac-nhan.
     let schema_res = app
         .get("/admin/_schema?page=")
         .header("accept", "application/json")
@@ -266,6 +306,8 @@ async fn the_revenue_chart_buckets_paid_orders_in_vietnam_timezone(app: Applicat
         ),
         (Some("revenue-chart"), Some("chart"), Some("full"))
     );
+    assert!(widgets[1].get("ranges").is_none());
+    assert!(widgets[1].get("default_range").is_none());
     assert_eq!(
         (widgets[2]["id"].as_str(), widgets[2]["span"].as_str()),
         (Some("don-moi"), Some("full"))

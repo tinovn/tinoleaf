@@ -137,7 +137,7 @@ export function StatsWidget({ widget, ctx }: { widget: StatsNode; ctx: WidgetCon
             chip={stat.badge?.label}
             tone={stat.badge ? TONE[stat.badge.color] : undefined}
             note={statNote(stat, ctx.text)}
-            className="h-full justify-start!"
+            className="h-full justify-start! max-sm:[&>p]:flex-col max-sm:[&>p]:gap-1.5 max-sm:[&>p>span]:mt-0 max-sm:[&>p>span]:max-w-full max-sm:[&>p>span]:flex-none max-sm:[&>p>span]:line-clamp-none"
           />
         ))}
       </KpiGrid>

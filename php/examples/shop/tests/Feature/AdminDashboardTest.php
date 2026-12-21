@@ -148,36 +148,45 @@ final class AdminDashboardTest extends TestCase
         $this->createOrderAt('2008', 666_000, Order::STATUS_REFUND, $this->vn(12, 14, 11, 0));
 
         $boss = $this->createAdmin();
-        $chart = DashboardWidgets::revenueChart();
-        $ctx = new WidgetContext(user: $boss, timezone: new CarbonTimeZone('Asia/Ho_Chi_Minh'));
 
-        $data7d = $chart->data($ctx, '7d');
-        $this->assertSame(['09/12', '10/12', '11/12', '12/12', '13/12', '14/12', '15/12'], $data7d->labels);
-        $this->assertCount(1, $data7d->series);
-        $this->assertSame('Doanh thu', $data7d->series[0]->name);
-        $this->assertSame([250_000.0, 0.0, 0.0, 0.0, 0.0, 600_000.0, 350_000.0], $data7d->series[0]->values);
-        $this->assertSame('1.200.000 đ', $data7d->summary);
-        $this->assertSame('+200,0%', $data7d->delta);
-
-        // HTTP endpoint also serves identical 7d data.
-        $http7d = $this->actingAs($boss)->getJson('/admin/_widgets/revenue-chart?range=7d')->assertOk();
+        // 7d page period: [09/12, 15/12] -> 7 labels, total = 1.200.000 đ, prev 7d = 400k -> +200,0%.
+        $http7d = $this->actingAs($boss)->getJson('/admin/_widgets/revenue-chart?period=7d')->assertOk();
         $this->assertSchema('ChartWidgetData', $http7d);
+        $this->assertSame(['09/12', '10/12', '11/12', '12/12', '13/12', '14/12', '15/12'], $http7d->json('labels'));
+        $this->assertCount(1, $http7d->json('series'));
+        $this->assertSame('Doanh thu', $http7d->json('series.0.name'));
+        $this->assertEquals([250_000, 0, 0, 0, 0, 600_000, 350_000], $http7d->json('series.0.values'));
         $this->assertSame('1.200.000 đ', $http7d->json('summary'));
         $this->assertSame('+200,0%', $http7d->json('delta'));
 
+        // compare=0 omits delta.
+        $http7dNoCmp = $this->actingAs($boss)->getJson('/admin/_widgets/revenue-chart?period=7d&compare=0')->assertOk();
+        $this->assertSchema('ChartWidgetData', $http7dNoCmp);
+        $this->assertSame('1.200.000 đ', $http7dNoCmp->json('summary'));
+        $this->assertArrayNotHasKey('delta', (array) $http7dNoCmp->json());
+
+        // Default dashboard period (30d) includes 08/12 (400k) as well -> total = 1.600.000 đ.
+        $http30d = $this->actingAs($boss)->getJson('/admin/_widgets/revenue-chart')->assertOk();
+        $this->assertSchema('ChartWidgetData', $http30d);
+        $labels30d = $http30d->json('labels');
+        $this->assertCount(30, $labels30d);
+        $this->assertSame('16/11', $labels30d[0]);
+        $this->assertSame('15/12', $labels30d[29]);
+        $byLabel = array_combine($labels30d, $http30d->json('series.0.values'));
+        $this->assertEquals(400_000, $byLabel['08/12']);
+        $this->assertEquals(250_000, $byLabel['09/12']);
+        $this->assertEquals(600_000, $byLabel['14/12']);
+        $this->assertEquals(350_000, $byLabel['15/12']);
+        $this->assertSame('1.600.000 đ', $http30d->json('summary'));
+
+        // Direct call without page period falls back to 14 daily labels.
+        $chart = DashboardWidgets::revenueChart();
+        $ctx = new WidgetContext(user: $boss, timezone: new CarbonTimeZone('Asia/Ho_Chi_Minh'));
         $data14d = $chart->data($ctx, '');
         $this->assertCount(14, $data14d->labels);
         $this->assertSame('02/12', $data14d->labels[0]);
         $this->assertSame('15/12', $data14d->labels[13]);
-        $byLabel = array_combine($data14d->labels, $data14d->series[0]->values);
-        $this->assertSame(400_000.0, $byLabel['08/12']);
-        $this->assertSame(250_000.0, $byLabel['09/12']);
-        $this->assertSame(600_000.0, $byLabel['14/12']);
-        $this->assertSame(350_000.0, $byLabel['15/12']);
         $this->assertSame('1.600.000 đ', $data14d->summary);
-
-        $data30d = $chart->data($ctx, '30d');
-        $this->assertCount(30, $data30d->labels);
 
         $res = $this->actingAs($boss)->getJson('/admin/_schema?page=')->assertOk();
         $this->assertSchema('Page', $res);
@@ -188,6 +197,8 @@ final class AdminDashboardTest extends TestCase
         $this->assertSame('revenue-chart', $widgets[1]['id']);
         $this->assertSame('chart', $widgets[1]['type']);
         $this->assertSame('full', $widgets[1]['span']);
+        $this->assertArrayNotHasKey('ranges', $widgets[1]);
+        $this->assertArrayNotHasKey('default_range', $widgets[1]);
         $this->assertSame('don-moi', $widgets[2]['id']);
         $this->assertSame('full', $widgets[2]['span']);
         $this->assertSame('don-cho-xac-nhan', $widgets[3]['id']);
