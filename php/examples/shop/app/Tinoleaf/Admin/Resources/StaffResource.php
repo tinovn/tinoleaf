@@ -120,7 +120,15 @@ final class StaffResource extends Resource
                 ])->save();
 
                 // Every session of that account ends now, also if it is unlocked later.
-                DB::table('sessions')->where('user_id', $staff->id)->delete();
+                if (config('session.driver') === 'database') {
+                    $connection = config('session.connection');
+                    $rawTable = config('session.table');
+                    $table = is_string($rawTable) && $rawTable !== '' ? $rawTable : 'sessions';
+                    $db = is_string($connection) && $connection !== ''
+                        ? DB::connection($connection)
+                        : DB::connection();
+                    $db->table($table)->where('user_id', $staff->id)->delete();
+                }
 
                 return ActionOutcome::warning("Đã khoá tài khoản {$staff->name}");
             });
