@@ -14,7 +14,7 @@ Gắn `.Searchable()` lên các `TextColumn` trực tiếp của model để m�
 
 - **Gộp dấu tiếng Việt trên SQLite, PostgreSQL và MySQL:** Tinoleaf luôn gấp từ khoá bằng `fold.Contains(fold.Fold(q))` và gấp cột SQL bằng cùng bảng trên cả ba hệ — `tinoleaf_fold(col)` (hoặc `replace()` lồng) trên SQLite, một lời gọi `translate(lower(cast(... as text)), ...)` trên PostgreSQL, và `replace()` lồng quanh `lower(cast(... as char))` trích dẫn bằng dấu huyền trên MySQL/MariaDB. Gõ `banh mi` hay `dak lak` đều khớp cả chuỗi NFC (`Bánh mì Đắk Lắk`) lẫn NFD (`Ba\u0301nh mi\u0300`).
 - **An toàn và giới hạn độ dài:** `fold.Contains` thoát đầy đủ `\`, `%` và `_` trên mọi hệ CSDL (`escape '\'` trên SQLite và PostgreSQL, `escape '\\'` trên MySQL/MariaDB); từ khoá `q` tối đa 100 ký tự Unicode (vượt quá trả `422`).
-- **Cột quan hệ:** cột quan hệ (`.Relationship(..)`) chưa hỗ trợ `Searchable` hoặc `Sortable`. Xem thêm hướng dẫn Cơ sở dữ liệu và tìm kiếm để đánh chỉ mục cho bảng lớn.
+- **Cột quan hệ `belongs_to`:** cột gắn `tinoleaf.BelongsTo(..)` (hoặc `.BelongsTo(..)` / `.Relationship(..)`) hỗ trợ đầy đủ `.Searchable()` và `.Sortable()` thông qua subquery tôn trọng `CanViewAny` và `Query(ctx, user)` của resource đích (không nhân bản dòng, tự ẩn cờ và bỏ qua khi người dùng thiếu quyền xem resource đích). Xem thêm hướng dẫn Cơ sở dữ liệu và tìm kiếm để đánh chỉ mục khoá ngoại và cột tiêu đề cho bảng lớn.
 
 ## Bộ lọc `NewSelectFilter` và `.Chips()` {#select-filter}
 

@@ -54,7 +54,7 @@ Vì `translate(str, from, to)` của PostgreSQL tự xoá mọi ký tự nằm �
 
 ## Đánh chỉ mục cho bảng lớn {#indexing}
 
-Tinoleaf luôn chạy các điều kiện có chỉ mục trước — `Resource.Query(ctx, user)`, bộ lọc đang bật và `deleted_at IS NULL` — rồi mới chạy biểu thức `.Searchable()`. Với bảng lớn, hãy đánh chỉ mục khớp đúng biểu thức Tinoleaf sinh ra.
+Tinoleaf luôn chạy các điều kiện có chỉ mục trước — `Resource.Query(ctx, user)`, bộ lọc đang bật và `deleted_at IS NULL` — rồi mới chạy biểu thức `.Searchable()`. Khi bật `.Searchable()` hoặc `.Sortable()` trên cột quan hệ `BelongsTo`, Tinoleaf chạy subquery có phạm vi trên bảng đích (`fk IN (SELECT ...)` khi tìm kiếm và scalar subquery `NULLS LAST` khi sắp xếp): hãy đánh chỉ mục B-tree trên cột khoá ngoại của bảng chính (như `orders.customer_id`, `products.category_id`) và đánh chỉ mục trên cột tiêu đề bảng đích khớp đúng biểu thức Tinoleaf sinh ra.
 
 ### PostgreSQL: chỉ mục biểu thức `GIN` với `pg_trgm` {#postgres-index}
 

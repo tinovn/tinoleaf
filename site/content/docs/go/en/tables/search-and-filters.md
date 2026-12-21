@@ -14,7 +14,7 @@ Mark any direct `TextColumn` with `.Searchable()` to enable the table search inp
 
 - **Vietnamese folding on SQLite, PostgreSQL, and MySQL:** Tinoleaf always folds the query with `fold.Contains(fold.Fold(q))` and folds the column with the same table on every dialect—`tinoleaf_fold(col)` (or nested `replace()`) on SQLite, a single `translate(lower(cast(... as text)), ...)` on PostgreSQL, and backtick-quoted nested `replace()` over `lower(cast(... as char))` on MySQL/MariaDB. Searching `banh mi` or `dak lak` matches both NFC (`Bánh mì Đắk Lắk`) and NFD (`Ba\u0301nh mi\u0300`) rows.
 - **Safety and limits:** `fold.Contains` escapes `\`, `%`, and `_` on every database driver (`escape '\'` on SQLite and PostgreSQL, `escape '\\'` on MySQL/MariaDB), and `q` is capped at 100 Unicode characters (`422` if longer).
-- **Relationship columns:** relationship columns (`.Relationship(..)`) cannot be marked `Searchable` or `Sortable`. See the Databases and search guide for PostgreSQL and MySQL indexing tips.
+- **`belongs_to` relationship columns:** columns using `tinoleaf.BelongsTo(..)` (or `.BelongsTo(..)` / `.Relationship(..)`) support both `.Searchable()` and `.Sortable()` through subqueries scoped to the target resource's `CanViewAny` and `Query(ctx, user)` (zero row duplication, and automatically hidden/ignored when the user cannot view the target resource). See the Databases and search guide for foreign-key and title-column indexing tips.
 
 ## `NewSelectFilter` and `.Chips()` {#select-filter}
 
