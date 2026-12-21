@@ -64,7 +64,7 @@ function draftsFromQuery(query: FilterQuery | undefined, fields: readonly Filter
     }));
 }
 
-function parseDraftScalar(raw: string, spec: FilterFieldSpec): Scalar | undefined {
+function parseDraftScalar(raw: string, spec: FilterFieldSpec): Exclude<Scalar, null> | undefined {
   if (spec.kind === "boolean") return raw !== "false";
   if (spec.kind === "select") {
     return raw && (!spec.options || spec.options.some((o) => o.value === raw)) ? raw : undefined;
