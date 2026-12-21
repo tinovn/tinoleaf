@@ -1,0 +1,1892 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tinoleaf\Database;
+
+use Closure;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
+use JsonException;
+use RuntimeException;
+use stdClass;
+use Symfony\Component\HttpFoundation\Response;
+use Throwable;
+use Tinoleaf\Check\ResourceInspector;
+use Tinoleaf\Contracts\PivotStorageContract;
+use Tinoleaf\Contracts\UploadStorageContract;
+use Tinoleaf\Forms\Components\CheckboxList;
+use Tinoleaf\Forms\Components\DatePicker;
+use Tinoleaf\Forms\Components\DateTimePicker;
+use Tinoleaf\Forms\Components\Field;
+use Tinoleaf\Forms\Components\FileUpload;
+use Tinoleaf\Forms\Components\JsonInput;
+use Tinoleaf\Forms\Components\MoneyInput;
+use Tinoleaf\Forms\Components\MultiSelect;
+use Tinoleaf\Forms\Components\NumberInput;
+use Tinoleaf\Forms\Components\Radio;
+use Tinoleaf\Forms\Components\Repeater;
+use Tinoleaf\Forms\Components\Select;
+use Tinoleaf\Forms\Components\TagsInput;
+use Tinoleaf\Forms\Components\Toggle;
+use Tinoleaf\Forms\ConditionEvaluator;
+use Tinoleaf\Forms\Form;
+use Tinoleaf\Forms\OptionsContext;
+use Tinoleaf\Forms\RepeaterWriter;
+use Tinoleaf\Panel;
+use Tinoleaf\Schema\Choice;
+use Tinoleaf\Schema\Error as SchemaError;
+use Tinoleaf\Schema\FileItem;
+use Tinoleaf\Schema\Json;
+use Tinoleaf\Schema\Locale;
+use Tinoleaf\Schema\Record as SchemaRecord;
+use Tinoleaf\Schema\RepeaterItem;
+use Tinoleaf\Schema\Saved;
+use Tinoleaf\Support\I18n;
+use Tinoleaf\Support\ValidationText;
+use Tinoleaf\Support\Values;
+
+/**
+ * Projects `GET _records/{resource}/{key}` and executes the full security-ordered write pipeline for
+ * `POST`/`PATCH`/`DELETE _records` (plus reusable helpers for `RelationsController`, `CustomActionController`,
+ * and `CsvController`).
+ */
+final class RecordWriter
+{
+    /**
+     * Answers `GET {path}/_records/{resource}/{key}` (`$defs/Record`).
+     *
+     * @param  class-string<\Tinoleaf\Resource>  $resourceClass
+     */
+    public static function read(
+        Panel $panel,
+        Authenticatable $user,
+        string $resourceClass,
+        string $rawKey,
+    ): SchemaRecord|Response {
+        if (! ResourceInspector::hasDeclaredForm($resourceClass)) {
+            return self::errorResponse(404, 'Not Found');
+        }
+
+        if (! $resourceClass::canViewAny($user)) {
+            return self::errorResponse(403, 'This action is unauthorized.');
+        }
+
+        $record = RecordScope::find($resourceClass, $user, $rawKey, RecordScope::SCOPE_ANY);
+        if ($record === null) {
+            return self::errorResponse(404, 'Not Found');
+        }
+
+        if (! $resourceClass::canView($user, $record)) {
+            return self::errorResponse(403, 'This action is unauthorized.');
+        }
+
+        $can = RecordScope::recordCan($resourceClass, $user, $record);
+        $form = $resourceClass::form(Form::make());
+        $slug = $resourceClass::slug();
+        $modelClass = $resourceClass::modelClass();
+        $recordKey = Values::key($record->getKey());
+        $timezone = $panel->getTimezone();
+
+        $pivotStorage = app()->bound(PivotStorageContract::class)
+            ? app(PivotStorageContract::class)
+            : null;
+        $uploadStorage = app()->bound(UploadStorageContract::class)
+            ? app(UploadStorageContract::class)
+            : null;
+
+        /** @var array<string, mixed> $data */
+        $data = [];
+        /** @var array<string, string> $labels */
+        $labels = [];
+        /** @var array<string, array<string, string>> $multiLabels */
+        $multiLabels = [];
+        /** @var array<string, list<FileItem>> $files */
+        $files = [];
+
+        foreach ($form->allFields() as $field) {
+            $name = $field->getName();
+            $btm = $field->getBelongsToMany();
+
+            if ($btm !== null) {
+                if ($pivotStorage !== null) {
+                    $joined = $pivotStorage->read($panel, $user, $record, $btm['relation'], $btm['titleColumn']);
+                    $data[$name] = $joined['keys'];
+                    if ($joined['labels'] !== []) {
+                        $multiLabels[$name] = $joined['labels'];
+                    }
+                } else {
+                    [$keys, $joinedLabels] = self::fallbackReadBelongsToMany(
+                        $panel,
+                        $user,
+                        $record,
+                        $btm['relation'],
+                        $btm['titleColumn'],
+                    );
+                    $data[$name] = $keys;
+                    if ($joinedLabels !== []) {
+                        $multiLabels[$name] = $joinedLabels;
+                    }
+                }
+
+                continue;
+            }
+
+            $rawAttr = $record->getAttribute($name);
+
+            if ($field instanceof JsonInput) {
+                $data[$name] = Values::jsonForRead($rawAttr);
+
+                continue;
+            }
+
+            if ($field instanceof Repeater) {
+                $data[$name] = RepeaterWriter::readForRecord($rawAttr);
+
+                continue;
+            }
+
+            if ($field instanceof FileUpload) {
+                $data[$name] = $field->isMultiple()
+                    ? Values::stringList($rawAttr)
+                    : ($rawAttr === null ? null : Values::scalar($rawAttr));
+
+                if ($uploadStorage !== null) {
+                    $fileItems = $uploadStorage->recordFiles(
+                        $panel,
+                        $slug,
+                        $recordKey,
+                        $name,
+                        $rawAttr,
+                        $field->resolveDirectory($slug),
+                    );
+                    if ($fileItems !== []) {
+                        $files[$name] = $fileItems;
+                    }
+                }
+
+                continue;
+            }
+
+            if ($field instanceof MultiSelect || $field instanceof CheckboxList || $field instanceof TagsInput) {
+                $list = Values::stringList($rawAttr);
+                $data[$name] = $list;
+
+                $rel = $field->getRelationship();
+                if ($rel !== null && $list !== [] && $modelClass !== '') {
+                    $titles = RecordScope::relatedTitles(
+                        $panel,
+                        $user,
+                        $modelClass,
+                        $rel['target'],
+                        $rel['titleColumn'],
+                        $list,
+                    );
+                    foreach ($titles as $k => $title) {
+                        if ($title !== null) {
+                            $multiLabels[$name][$k] = (string) $title;
+                        }
+                    }
+                }
+
+                continue;
+            }
+
+            if ($field instanceof Select) {
+                $scalar = Values::scalar($rawAttr);
+                $strVal = $scalar !== null ? (string) $scalar : null;
+                $data[$name] = $strVal;
+
+                $rel = $field->getRelationship();
+                if ($rel !== null && $strVal !== null && $modelClass !== '') {
+                    $titles = RecordScope::relatedTitles(
+                        $panel,
+                        $user,
+                        $modelClass,
+                        $rel['target'],
+                        $rel['titleColumn'],
+                        [$strVal],
+                    );
+                    if (isset($titles[$strVal])) {
+                        $labels[$name] = (string) $titles[$strVal];
+                    }
+                }
+
+                continue;
+            }
+
+            $data[$name] = self::readFieldScalar($field, $rawAttr, $timezone);
+        }
+
+        return new SchemaRecord(
+            key: $recordKey,
+            data: $data,
+            can: $can,
+            labels: $labels,
+            multi_labels: $multiLabels,
+            files: $files,
+        );
+    }
+
+    /**
+     * Answers `POST {path}/_records/{resource}` (`201 Saved`), checking `canCreate` before input validation.
+     *
+     * @param  class-string<\Tinoleaf\Resource>  $resourceClass
+     */
+    public static function create(
+        Request $request,
+        Panel $panel,
+        Authenticatable $user,
+        string $resourceClass,
+    ): Response {
+        if (! ResourceInspector::hasDeclaredForm($resourceClass)) {
+            return self::errorResponse(404, 'Not Found');
+        }
+
+        if (! $resourceClass::canCreate($user)) {
+            return self::errorResponse(403, 'This action is unauthorized.');
+        }
+
+        return self::createWithForm(
+            $request,
+            $panel,
+            $user,
+            $resourceClass,
+            $resourceClass::form(Form::make()),
+        );
+    }
+
+    /**
+     * Answers `PATCH {path}/_records/{resource}/{key}` (`200 Saved`), loading through `Resource::query($user)`
+     * and checking `canUpdate` before input validation.
+     *
+     * @param  class-string<\Tinoleaf\Resource>  $resourceClass
+     */
+    public static function update(
+        Request $request,
+        Panel $panel,
+        Authenticatable $user,
+        string $resourceClass,
+        string $rawKey,
+    ): Response {
+        if (! ResourceInspector::hasDeclaredForm($resourceClass)) {
+            return self::errorResponse(404, 'Not Found');
+        }
+
+        $record = RecordScope::find($resourceClass, $user, $rawKey, RecordScope::SCOPE_ANY);
+        if ($record === null) {
+            return self::errorResponse(404, 'Not Found');
+        }
+
+        if (! $resourceClass::canUpdate($user, $record)) {
+            return self::errorResponse(403, 'This action is unauthorized.');
+        }
+
+        return self::updateWithForm(
+            $request,
+            $panel,
+            $user,
+            $resourceClass,
+            $record,
+            $resourceClass::form(Form::make()),
+        );
+    }
+
+    /**
+     * Answers `DELETE {path}/_records/{resource}/{key}` (`204`), operating only on live (non-trashed)
+     * records within `Resource::query($user)`.
+     *
+     * @param  class-string<\Tinoleaf\Resource>  $resourceClass
+     */
+    public static function destroy(
+        Panel $panel,
+        Authenticatable $user,
+        string $resourceClass,
+        string $rawKey,
+    ): Response {
+        $record = RecordScope::find($resourceClass, $user, $rawKey, RecordScope::SCOPE_LIVE);
+        if ($record === null) {
+            return self::errorResponse(404, 'Not Found');
+        }
+
+        if (! $resourceClass::canDelete($user, $record)) {
+            return self::errorResponse(403, 'This action is unauthorized.');
+        }
+
+        $isPermanent = $resourceClass::softDeleteColumn() === null;
+        $uploadFields = $isPermanent ? self::collectUploadFields($resourceClass) : [];
+        $conn = $record->getConnectionName();
+
+        DB::connection($conn)->transaction(static function () use ($resourceClass, $record, $user): void {
+            $resourceClass::deleteRecord($record, $user);
+        });
+
+        if ($isPermanent && $uploadFields !== [] && app()->bound(UploadStorageContract::class)) {
+            app(UploadStorageContract::class)->purgeRecordFiles(
+                $resourceClass::slug(),
+                $record,
+                $uploadFields,
+            );
+        }
+
+        return new Response('', 204);
+    }
+
+    /**
+     * Executes a validated create write using `$form` (shared by `_records` and `has_many` `_relations`).
+     * Caller must have already authorized the user (`403` before `422`).
+     *
+     * @param  class-string<\Tinoleaf\Resource>  $resourceClass
+     * @param  array<string, mixed>  $forcedAttributes
+     * @param  array<string, mixed>|null  $rulesOverride
+     */
+    public static function createWithForm(
+        Request $request,
+        Panel $panel,
+        Authenticatable $user,
+        string $resourceClass,
+        Form $form,
+        array $forcedAttributes = [],
+        ?array $rulesOverride = null,
+    ): Response {
+        return self::executeWrite(
+            request: $request,
+            panel: $panel,
+            user: $user,
+            resourceClass: $resourceClass,
+            existingRecord: null,
+            form: $form,
+            forcedAttributes: $forcedAttributes,
+            rulesOverride: $rulesOverride,
+        );
+    }
+
+    /**
+     * Executes a validated update write on `$record` using `$form` (shared by `_records` and `has_many` `_relations`).
+     * Caller must have already authorized the user (`403` before `422`).
+     *
+     * @param  class-string<\Tinoleaf\Resource>  $resourceClass
+     * @param  array<string, mixed>  $forcedAttributes
+     * @param  array<string, mixed>|null  $rulesOverride
+     */
+    public static function updateWithForm(
+        Request $request,
+        Panel $panel,
+        Authenticatable $user,
+        string $resourceClass,
+        Model $record,
+        Form $form,
+        array $forcedAttributes = [],
+        ?array $rulesOverride = null,
+    ): Response {
+        return self::executeWrite(
+            request: $request,
+            panel: $panel,
+            user: $user,
+            resourceClass: $resourceClass,
+            existingRecord: $record,
+            form: $form,
+            forcedAttributes: $forcedAttributes,
+            rulesOverride: $rulesOverride,
+        );
+    }
+
+    /**
+     * Prepares a field map before `Validator` runs: enforces static `disabled`, `visibleWhen`,
+     * `disabledWhen`, `JsonInput` validation/compaction, and 2-level `Repeater` normalization.
+     *
+     * @param  list<Field>  $fields
+     * @param  array<string, mixed>  $rawBody
+     * @param  array<string, mixed>|null  $heldState
+     * @return array{
+     *     body: array<string, mixed>,
+     *     skipped: array<string, bool>,
+     *     hidden: array<string, bool>,
+     *     errors: array<string, list<string>>
+     * }
+     */
+    public static function prepareFields(
+        Locale $locale,
+        array $fields,
+        array $rawBody,
+        ?array $heldState,
+        bool $isUpdate,
+        string $errorPrefix = '',
+    ): array {
+        $condRes = ConditionEvaluator::applyTopLevel($fields, $rawBody, $heldState, $isUpdate);
+        $body = $condRes['body'];
+        $skipped = $condRes['skipped'];
+        $hidden = $condRes['hidden'];
+        /** @var array<string, list<string>> $errors */
+        $errors = [];
+
+        foreach ($fields as $field) {
+            $name = $field->getName();
+            if (! ($field instanceof JsonInput) || isset($skipped[$name])) {
+                continue;
+            }
+            if (! array_key_exists($name, $body)) {
+                continue;
+            }
+
+            $parsed = self::parseJsonText($locale, $body[$name]);
+            if ($parsed['error'] !== null) {
+                $errors[$errorPrefix.$name][] = $parsed['error'];
+
+                continue;
+            }
+            $body[$name] = $parsed['value'];
+        }
+
+        foreach ($fields as $field) {
+            $name = $field->getName();
+            if (! ($field instanceof Repeater) || isset($skipped[$name])) {
+                continue;
+            }
+
+            if (! array_key_exists($name, $body)) {
+                if ($isUpdate) {
+                    continue;
+                }
+                $minReq = $field->isRequired() || (($field->getMinItems() ?? 0) > 0);
+                if (! $minReq) {
+                    continue;
+                }
+                $rawRep = null;
+            } else {
+                $rawRep = $body[$name];
+            }
+
+            $heldRep = ($isUpdate && $heldState !== null && array_key_exists($name, $heldState))
+                ? $heldState[$name]
+                : null;
+
+            $repRes = RepeaterWriter::normalize(
+                locale: $locale,
+                repeater: $field,
+                required: $field->isRequired(),
+                submitted: $rawRep,
+                heldRaw: $heldRep,
+                isUpdate: $isUpdate,
+                fieldPath: $name,
+                skipped: $skipped,
+                errorPrefix: $errorPrefix,
+            );
+
+            if ($repRes['errors'] !== []) {
+                foreach ($repRes['errors'] as $errKey => $msgs) {
+                    foreach ($msgs as $msg) {
+                        $errors[$errKey][] = $msg;
+                    }
+                }
+
+                continue;
+            }
+
+            $body[$name] = $repRes['items'];
+        }
+
+        return [
+            'body' => $body,
+            'skipped' => $skipped,
+            'hidden' => $hidden,
+            'errors' => $errors,
+        ];
+    }
+
+    /**
+     * Checks that every `Select::relationship` and `MultiSelect::relationship` choice in `$body` belongs
+     * to the target resource's `canViewAny($user)` policy and live `query($user)` scope.
+     *
+     * @param  class-string<Model>  $ownerModelClass
+     * @param  list<Field>  $fields
+     * @param  array<string, mixed>  $body
+     * @param  array<string, bool>  $skipped
+     * @return array<string, list<string>>
+     */
+    public static function checkRelations(
+        Panel $panel,
+        Authenticatable $user,
+        string $ownerModelClass,
+        array $fields,
+        array $body,
+        array $skipped = [],
+        string $errorPrefix = '',
+    ): array {
+        $locale = $panel->getLocale();
+        /** @var array<string, list<string>> $errors */
+        $errors = [];
+
+        foreach ($fields as $field) {
+            $name = $field->getName();
+            if (isset($skipped[$name]) || ! array_key_exists($name, $body) || $body[$name] === null) {
+                continue;
+            }
+
+            $rel = $field->getRelationship();
+            if ($rel === null) {
+                continue;
+            }
+
+            $raw = $body[$name];
+            $keys = [];
+            if (is_array($raw)) {
+                if ($raw !== [] && ! array_is_list($raw)) {
+                    $errors[$errorPrefix.$name][] = I18n::get('choice_not_allowed', $locale);
+
+                    continue;
+                }
+                $badItem = false;
+                foreach ($raw as $item) {
+                    if ($item === null) {
+                        continue;
+                    }
+                    if (! is_string($item) && ! is_int($item)) {
+                        $badItem = true;
+                        break;
+                    }
+                    $keys[] = (string) $item;
+                }
+                if ($badItem) {
+                    $errors[$errorPrefix.$name][] = I18n::get('choice_not_allowed', $locale);
+
+                    continue;
+                }
+            } else {
+                if (is_string($raw) && trim($raw) === '') {
+                    continue;
+                }
+                if (! is_string($raw) && ! is_int($raw)) {
+                    $errors[$errorPrefix.$name][] = I18n::get('choice_not_allowed', $locale);
+
+                    continue;
+                }
+                $keys[] = (string) $raw;
+            }
+
+            $uniqueKeys = array_values(array_unique($keys));
+            if ($uniqueKeys === []) {
+                continue;
+            }
+
+            $titles = RecordScope::relatedTitles(
+                $panel,
+                $user,
+                $ownerModelClass,
+                $rel['target'],
+                $rel['titleColumn'],
+                $uniqueKeys,
+            );
+
+            foreach ($uniqueKeys as $k) {
+                if (! array_key_exists($k, $titles)) {
+                    $errors[$errorPrefix.$name][] = I18n::get('choice_not_allowed', $locale);
+                    break;
+                }
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * Re-validates every visible, unlocked `optionsUsing` field (top-level and inside Repeaters up to
+     * 2 levels) carrying a non-empty submitted value.
+     *
+     * @param  list<Field>  $fields
+     * @param  array<string, mixed>  $body
+     * @param  array<string, mixed>|null  $heldState
+     * @param  array<string, bool>  $skipped
+     * @param  array<string, bool>  $hidden
+     * @return array{errors: array<string, list<string>>, serverError: ?Response}
+     */
+    public static function checkFieldOptions(
+        Panel $panel,
+        Authenticatable $user,
+        string $resourceSlug,
+        array $fields,
+        string $recordKey,
+        array $body,
+        ?array $heldState,
+        bool $isUpdate,
+        array $skipped,
+        array $hidden,
+        string $errorPrefix = '',
+    ): array {
+        if (! self::fieldsHaveOptionsUsing($fields)) {
+            return ['errors' => [], 'serverError' => null];
+        }
+
+        $locale = $panel->getLocale();
+        $formState = ($isUpdate && $heldState !== null) ? $heldState : [];
+        /** @var array<string, Field> $byName */
+        $byName = [];
+        foreach ($fields as $field) {
+            $byName[$field->getName()] = $field;
+        }
+
+        foreach ($body as $k => $v) {
+            if (isset($byName[$k]) && ! ($byName[$k] instanceof JsonInput) && ! ($byName[$k] instanceof Repeater)) {
+                $formState[$k] = ConditionEvaluator::normalizeSubmittedStateValue($byName[$k], $v);
+            } elseif (is_array($v) && $v !== [] && $v[0] instanceof RepeaterItem) {
+                /** @var list<RepeaterItem> $v */
+                $formState[$k] = RepeaterWriter::toPlainArrays($v);
+            } else {
+                $formState[$k] = self::deepToArray($v);
+            }
+        }
+
+        foreach (array_keys($hidden) as $hiddenName) {
+            $formState[$hiddenName] = null;
+        }
+
+        /** @var array<string, list<string>> $errors */
+        $errors = [];
+
+        $walk = static function (
+            array $scopeFields,
+            array $values,
+            ?array $item,
+            array $itemIndex,
+            string $pathPrefix,
+        ) use (
+            &$walk,
+            &$errors,
+            $user,
+            $locale,
+            $resourceSlug,
+            $recordKey,
+            $formState,
+            $skipped,
+            $errorPrefix,
+        ): ?Response {
+            foreach ($scopeFields as $f) {
+                $fName = $f->getName();
+                $fieldPath = $pathPrefix === '' ? $fName : "{$pathPrefix}.{$fName}";
+                if (isset($skipped[$fieldPath])) {
+                    continue;
+                }
+                if (! array_key_exists($fName, $values) || $values[$fName] === null) {
+                    continue;
+                }
+
+                $raw = $values[$fName];
+                if ($f instanceof Repeater) {
+                    if (! self::fieldsHaveOptionsUsing($f->getFields()) || ! is_array($raw)) {
+                        continue;
+                    }
+                    $plainElems = ($raw !== [] && $raw[0] instanceof RepeaterItem)
+                        ? RepeaterWriter::toPlainArrays($raw)
+                        : self::deepToArray($raw);
+                    if (! is_array($plainElems)) {
+                        continue;
+                    }
+
+                    foreach ($plainElems as $idx => $elem) {
+                        $elemMap = is_array($elem) ? $elem : [];
+                        $serverErr = $walk(
+                            $f->getFields(),
+                            $elemMap,
+                            $elemMap,
+                            [...$itemIndex, (int) $idx],
+                            "{$fieldPath}.{$idx}",
+                        );
+                        if ($serverErr !== null) {
+                            return $serverErr;
+                        }
+                    }
+
+                    continue;
+                }
+
+                $callback = $f->getOptionsUsing();
+                if ($callback === null) {
+                    continue;
+                }
+
+                $isMulti = $f instanceof MultiSelect;
+                [$submitted, $validShape] = self::extractSubmittedOptionStrings($raw, $isMulti, $item === null);
+                if (! $validShape) {
+                    $errors[$errorPrefix.$fieldPath][] = I18n::get('choice_not_allowed', $locale);
+
+                    continue;
+                }
+                if ($submitted === []) {
+                    continue;
+                }
+
+                $ctx = new OptionsContext(
+                    user: $user,
+                    locale: $locale,
+                    record: $recordKey !== '' ? $recordKey : null,
+                    form: $formState,
+                    item: $item,
+                    itemIndex: $itemIndex,
+                    q: '',
+                );
+
+                try {
+                    $choices = $callback($ctx);
+                    if (! is_array($choices)) {
+                        throw new RuntimeException('optionsUsing callback must return an array of Choice.');
+                    }
+                } catch (Throwable $e) {
+                    report(new RuntimeException("Tinoleaf options `{$resourceSlug}.{$fieldPath}`: ".$e->getMessage(), 0, $e));
+
+                    return self::errorResponse(500, 'Could not load options.');
+                }
+
+                $allowed = [];
+                foreach ($choices as $choice) {
+                    if ($choice instanceof Choice) {
+                        $allowed[$choice->value] = true;
+                    }
+                }
+
+                foreach ($submitted as $val) {
+                    if (! isset($allowed[$val])) {
+                        $errors[$errorPrefix.$fieldPath][] = I18n::get('choice_not_allowed', $locale);
+                        break;
+                    }
+                }
+            }
+
+            return null;
+        };
+
+        $serverError = $walk($fields, $body, null, [], '');
+
+        return ['errors' => $errors, 'serverError' => $serverError];
+    }
+
+    /**
+     * Validates and compacts a `JsonInput` value (`null`/blank -> `null`; `> 65536` bytes -> `422`;
+     * malformed syntax -> `422` with 1-based line and column).
+     *
+     * @return array{value: ?string, error: ?string}
+     */
+    public static function parseJsonText(Locale $locale, mixed $submitted): array
+    {
+        if ($submitted === null) {
+            return ['value' => null, 'error' => null];
+        }
+
+        if (! is_string($submitted)) {
+            return ['value' => null, 'error' => I18n::jsonInvalid($locale, 1, 1)];
+        }
+
+        if (strlen($submitted) > JsonInput::MAX_BYTES) {
+            return ['value' => null, 'error' => I18n::get('json_too_large', $locale)];
+        }
+
+        if (trim($submitted) === '') {
+            return ['value' => null, 'error' => null];
+        }
+
+        if (! json_validate($submitted)) {
+            [$line, $col] = self::locateJsonError($submitted);
+
+            return ['value' => null, 'error' => I18n::jsonInvalid($locale, $line, $col)];
+        }
+
+        try {
+            $decoded = json_decode($submitted, false, 512, JSON_THROW_ON_ERROR);
+            $compact = json_encode($decoded, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+
+            return ['value' => $compact, 'error' => null];
+        } catch (JsonException) {
+            [$line, $col] = self::locateJsonError($submitted);
+
+            return ['value' => null, 'error' => I18n::jsonInvalid($locale, $line, $col)];
+        }
+    }
+
+    /**
+     * Decodes a raw JSON HTTP body preserving `stdClass` (`{}`) vs `array` (`[]`).
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function decodeJsonObjectBody(Request $request): ?array
+    {
+        $rawContent = $request->getContent();
+        if (trim($rawContent) === '') {
+            return [];
+        }
+
+        try {
+            $decoded = json_decode($rawContent, false, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            return null;
+        }
+
+        if ($decoded === []) {
+            return [];
+        }
+
+        if (! ($decoded instanceof stdClass)) {
+            return null;
+        }
+
+        $out = [];
+        foreach (get_object_vars($decoded) as $k => $v) {
+            $out[(string) $k] = $v;
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  class-string<\Tinoleaf\Resource>  $resourceClass
+     * @param  array<string, mixed>  $forcedAttributes
+     * @param  array<string, mixed>|null  $rulesOverride
+     */
+    private static function executeWrite(
+        Request $request,
+        Panel $panel,
+        Authenticatable $user,
+        string $resourceClass,
+        ?Model $existingRecord,
+        Form $form,
+        array $forcedAttributes,
+        ?array $rulesOverride,
+    ): Response {
+        $locale = $panel->getLocale();
+        $isUpdate = $existingRecord !== null;
+        $fields = $form->allFields();
+        $labels = ValidationText::fieldLabels($fields);
+        $slug = $resourceClass::slug();
+        $modelClass = $resourceClass::modelClass();
+        if ($modelClass === '' || ! class_exists($modelClass)) {
+            return self::errorResponse(404, 'Not Found');
+        }
+
+        /** @var Model $prototype */
+        $prototype = new $modelClass;
+
+        $rawBody = self::decodeJsonObjectBody($request);
+        if ($rawBody === null) {
+            return self::errorResponse(400, 'Invalid JSON payload.');
+        }
+
+        $heldState = $isUpdate ? self::buildHeldState($existingRecord, $fields) : null;
+        $prep = self::prepareFields($locale, $fields, $rawBody, $heldState, $isUpdate);
+        if ($prep['errors'] !== []) {
+            return ValidationText::response($locale, $prep['errors'], $labels);
+        }
+
+        $body = $prep['body'];
+        $skipped = $prep['skipped'];
+        $hidden = $prep['hidden'];
+
+        // FileUpload staging / ownership verification via UploadStorageContract.
+        /** @var list<Closure(): void> $commitHooks */
+        $commitHooks = [];
+        /** @var list<Closure(): void> $rollbackHooks */
+        $rollbackHooks = [];
+        $uploadStorage = app()->bound(UploadStorageContract::class)
+            ? app(UploadStorageContract::class)
+            : null;
+
+        /** @var array<string, list<string>> $uploadErrors */
+        $uploadErrors = [];
+        foreach ($fields as $field) {
+            $name = $field->getName();
+            if (! ($field instanceof FileUpload) || isset($skipped[$name]) || ! array_key_exists($name, $body)) {
+                continue;
+            }
+
+            $submittedFiles = $body[$name];
+            if ($uploadStorage !== null) {
+                try {
+                    $preparedFile = $uploadStorage->prepareWrite(
+                        $panel,
+                        $user,
+                        $slug,
+                        $field,
+                        $submittedFiles,
+                        $isUpdate ? $existingRecord->getAttribute($name) : null,
+                    );
+                    $body[$name] = $preparedFile['value'];
+                    $commitHooks[] = $preparedFile['commit'];
+                    $rollbackHooks[] = $preparedFile['rollback'];
+                } catch (ValidationException $e) {
+                    foreach ($e->errors() as $errKey => $msgs) {
+                        foreach ($msgs as $msg) {
+                            $uploadErrors[$errKey][] = $msg;
+                        }
+                    }
+                }
+            } elseif ($submittedFiles !== null && $submittedFiles !== '' && $submittedFiles !== []) {
+                $uploadErrors[$name][] = I18n::get('file_refused', $locale);
+            }
+        }
+
+        if ($uploadErrors !== []) {
+            self::runHooks($rollbackHooks);
+
+            return ValidationText::response($locale, $uploadErrors, $labels);
+        }
+
+        // Normalize strings (TrimStrings + ConvertEmptyStringsToNull) and run Laravel Validator.
+        $validatorData = self::buildValidatorData($fields, $body);
+        $rules = $rulesOverride ?? ($isUpdate ? $resourceClass::updateRules($existingRecord) : $resourceClass::createRules());
+        $rules = self::mergeFieldRules($rules, $fields, $skipped, $isUpdate);
+
+        $validatorErrors = self::runValidator($validatorData, $rules);
+        if ($validatorErrors !== []) {
+            self::runHooks($rollbackHooks);
+
+            return ValidationText::response($locale, $validatorErrors, $labels);
+        }
+
+        // BelongsTo / MultiSelect::relationship scope check.
+        $relErrors = self::checkRelations($panel, $user, $modelClass, $fields, $validatorData, $skipped);
+
+        // BelongsToMany pivot scope check.
+        $pivotStorage = app()->bound(PivotStorageContract::class)
+            ? app(PivotStorageContract::class)
+            : null;
+        /** @var array<string, array{relation: string, keys: list<string>}> $validatedPivots */
+        $validatedPivots = [];
+
+        foreach ($fields as $field) {
+            $name = $field->getName();
+            $btm = $field->getBelongsToMany();
+            if ($btm === null || isset($skipped[$name]) || ! array_key_exists($name, $validatorData)) {
+                continue;
+            }
+
+            if ($pivotStorage !== null) {
+                try {
+                    $validKeys = $pivotStorage->validate(
+                        $panel,
+                        $user,
+                        $modelClass,
+                        $name,
+                        $btm['relation'],
+                        $validatorData[$name],
+                    );
+                    $validatedPivots[$name] = ['relation' => $btm['relation'], 'keys' => $validKeys];
+                } catch (ValidationException $e) {
+                    foreach ($e->errors() as $errKey => $msgs) {
+                        foreach ($msgs as $msg) {
+                            $relErrors[$errKey][] = $msg;
+                        }
+                    }
+                }
+            } else {
+                [$validKeys, $ok] = self::fallbackValidateBelongsToMany(
+                    $panel,
+                    $user,
+                    $modelClass,
+                    $btm['relation'],
+                    $btm['titleColumn'],
+                    $validatorData[$name],
+                );
+                if (! $ok) {
+                    $relErrors[$name][] = I18n::get('choice_not_allowed', $locale);
+                } else {
+                    $validatedPivots[$name] = ['relation' => $btm['relation'], 'keys' => $validKeys];
+                }
+            }
+        }
+
+        if ($relErrors !== []) {
+            self::runHooks($rollbackHooks);
+
+            return ValidationText::response($locale, $relErrors, $labels);
+        }
+
+        // optionsUsing server re-validation.
+        if (self::fieldsHaveOptionsUsing($fields)) {
+            $heldWithJoins = $heldState;
+            if ($isUpdate) {
+                foreach ($fields as $field) {
+                    $name = $field->getName();
+                    $btm = $field->getBelongsToMany();
+                    if ($btm === null || array_key_exists($name, $body)) {
+                        continue;
+                    }
+                    $heldWithJoins[$name] = self::readAllJoinedKeys($existingRecord, $btm['relation']);
+                }
+            }
+
+            $recordKey = $isUpdate ? Values::key($existingRecord->getKey()) : '';
+            $optCheck = self::checkFieldOptions(
+                panel: $panel,
+                user: $user,
+                resourceSlug: $slug,
+                fields: $fields,
+                recordKey: $recordKey,
+                body: $body,
+                heldState: $heldWithJoins,
+                isUpdate: $isUpdate,
+                skipped: $skipped,
+                hidden: $hidden,
+            );
+
+            if ($optCheck['serverError'] !== null) {
+                self::runHooks($rollbackHooks);
+
+                return $optCheck['serverError'];
+            }
+            if ($optCheck['errors'] !== []) {
+                self::runHooks($rollbackHooks);
+
+                return ValidationText::response($locale, $optCheck['errors'], $labels);
+            }
+        }
+
+        // Build mass-assignment-safe persistence payload containing only declared non-pivot form fields.
+        $writeData = self::buildPersistenceData($prototype, $fields, $body, $validatorData);
+        foreach ($forcedAttributes as $forcedCol => $forcedVal) {
+            $writeData[$forcedCol] = $forcedVal;
+        }
+
+        $conn = $prototype->getConnectionName();
+
+        try {
+            /** @var Model $savedRecord */
+            $savedRecord = DB::connection($conn)->transaction(
+                static function () use (
+                    $resourceClass,
+                    $user,
+                    $panel,
+                    $isUpdate,
+                    $existingRecord,
+                    $writeData,
+                    $validatedPivots,
+                    $pivotStorage,
+                ): Model {
+                    if ($isUpdate) {
+                        $mutated = $resourceClass::mutateFormDataBeforeSave($existingRecord, $writeData, $user);
+                        $saved = $resourceClass::updateRecord($existingRecord, $mutated, $user);
+                    } else {
+                        $mutated = $resourceClass::mutateFormDataBeforeCreate($writeData, $user);
+                        $saved = $resourceClass::createRecord($mutated, $user);
+                    }
+
+                    foreach ($validatedPivots as $pivotInfo) {
+                        if ($pivotStorage !== null) {
+                            $pivotStorage->sync($panel, $user, $saved, $pivotInfo['relation'], $pivotInfo['keys']);
+                        } else {
+                            self::fallbackSyncBelongsToMany($panel, $user, $saved, $pivotInfo['relation'], $pivotInfo['keys']);
+                        }
+                    }
+
+                    if (! RecordScope::isInScope($resourceClass, $user, $saved, RecordScope::SCOPE_ANY)) {
+                        throw new OutOfScopeException;
+                    }
+
+                    return $saved;
+                },
+            );
+        } catch (Throwable $e) {
+            self::runHooks($rollbackHooks);
+
+            if ($e instanceof OutOfScopeException) {
+                return self::errorResponse(403, 'This action is unauthorized.');
+            }
+
+            throw $e;
+        }
+
+        self::runHooks($commitHooks);
+
+        return new Response(
+            Json::encode(new Saved(key: Values::key($savedRecord->getKey()))),
+            $isUpdate ? 200 : 201,
+            ['Content-Type' => 'application/json'],
+        );
+    }
+
+    /**
+     * @param  list<Field>  $fields
+     * @return array<string, mixed>
+     */
+    private static function buildHeldState(Model $record, array $fields): array
+    {
+        $held = [];
+        foreach ($fields as $field) {
+            if ($field->getBelongsToMany() !== null) {
+                continue;
+            }
+
+            $name = $field->getName();
+            $raw = $record->getAttribute($name);
+
+            if ($field instanceof JsonInput) {
+                $held[$name] = Values::jsonForRead($raw);
+            } elseif ($field instanceof Repeater) {
+                $items = RepeaterWriter::readForRecord($raw);
+                $held[$name] = $items !== null ? RepeaterWriter::toPlainArrays($items) : null;
+            } elseif ($field instanceof Select || $field instanceof Radio) {
+                $scalar = Values::scalar($raw);
+                $held[$name] = $scalar !== null ? (string) $scalar : null;
+            } elseif ($field instanceof MultiSelect || $field instanceof CheckboxList || $field instanceof TagsInput) {
+                $held[$name] = Values::stringList($raw);
+            } elseif ($field instanceof Toggle) {
+                $held[$name] = $raw === null ? null : (is_bool($raw) ? $raw : (bool) $raw);
+            } else {
+                $held[$name] = Values::scalar($raw);
+            }
+        }
+
+        return $held;
+    }
+
+    /**
+     * @param  list<Field>  $fields
+     * @param  array<string, mixed>  $body
+     * @return array<string, mixed>
+     */
+    private static function buildValidatorData(array $fields, array $body): array
+    {
+        /** @var array<string, Field> $byName */
+        $byName = [];
+        foreach ($fields as $field) {
+            $byName[$field->getName()] = $field;
+        }
+
+        $out = [];
+        foreach ($body as $k => $v) {
+            $field = $byName[$k] ?? null;
+            if ($field instanceof JsonInput) {
+                $out[$k] = $v;
+
+                continue;
+            }
+            if ($field instanceof Repeater && is_array($v) && ($v === [] || $v[0] instanceof RepeaterItem)) {
+                /** @var list<RepeaterItem> $v */
+                $out[$k] = RepeaterWriter::toPlainArrays($v);
+
+                continue;
+            }
+            if (is_string($v)) {
+                $trimmed = trim($v);
+                $out[$k] = $trimmed === '' ? null : $trimmed;
+
+                continue;
+            }
+            $out[$k] = self::deepToArray($v);
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  array<string, mixed>  $rules
+     * @param  list<Field>  $fields
+     * @param  array<string, bool>  $skipped
+     * @return array<string, mixed>
+     */
+    private static function mergeFieldRules(
+        array $rules,
+        array $fields,
+        array $skipped,
+        bool $isUpdate,
+    ): array {
+        foreach ($fields as $field) {
+            if ($field instanceof Repeater) {
+                continue;
+            }
+            $name = $field->getName();
+            if (isset($skipped[$name]) || array_key_exists($name, $rules)) {
+                continue;
+            }
+            $fieldRules = $field->getRules();
+            if ($field->isRequired() && ! self::hasRequiredRule($fieldRules)) {
+                array_unshift($fieldRules, 'required');
+            } elseif (! $field->isRequired() && $fieldRules !== [] && ! in_array('nullable', $fieldRules, true) && ! self::hasRequiredRule($fieldRules)) {
+                array_unshift($fieldRules, 'nullable');
+            }
+            if ($fieldRules === []) {
+                continue;
+            }
+            if ($isUpdate && ! in_array('sometimes', $fieldRules, true)) {
+                array_unshift($fieldRules, 'sometimes');
+            }
+            $rules[$name] = $fieldRules;
+        }
+
+        // Remove top-level rules for skipped (hidden or locked) fields on update so omitted values are kept.
+        if ($isUpdate) {
+            foreach (array_keys($skipped) as $skippedKey) {
+                if (! str_contains($skippedKey, '.')) {
+                    unset($rules[$skippedKey]);
+                }
+            }
+        }
+
+        return $rules;
+    }
+
+    /**
+     * @param  list<mixed>  $fieldRules
+     */
+    private static function hasRequiredRule(array $fieldRules): bool
+    {
+        foreach ($fieldRules as $rule) {
+            if (is_string($rule) && ($rule === 'required' || str_starts_with($rule, 'required_') || str_starts_with($rule, 'required:'))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $rules
+     * @return array<string, list<string>>
+     */
+    public static function runValidator(array $data, array $rules): array
+    {
+        if ($rules === []) {
+            return [];
+        }
+
+        $translator = app('translator');
+        $previousLocale = $translator->getLocale();
+        $translator->setLocale('en');
+
+        try {
+            $validator = Validator::make(
+                $data,
+                $rules,
+                [],
+                ValidationText::identityAttributes($data, $rules),
+            );
+            if (! $validator->fails()) {
+                return [];
+            }
+
+            /** @var array<string, list<string>> $messages */
+            $messages = $validator->errors()->messages();
+
+            return $messages;
+        } finally {
+            $translator->setLocale($previousLocale);
+        }
+    }
+
+    /**
+     * Builds the `forceFill`-safe persistence map containing ONLY declared non-`belongsToMany` form fields,
+     * adapting JSON and array values to `$prototype`'s Eloquent `$casts`.
+     *
+     * @param  list<Field>  $fields
+     * @param  array<string, mixed>  $body
+     * @param  array<string, mixed>  $validatorData
+     * @return array<string, mixed>
+     */
+    private static function buildPersistenceData(
+        Model $prototype,
+        array $fields,
+        array $body,
+        array $validatorData,
+    ): array {
+        $jsonCastTypes = [
+            'array', 'json', 'object', 'collection',
+            'encrypted:array', 'encrypted:json', 'encrypted:object', 'encrypted:collection',
+        ];
+        $writeData = [];
+
+        foreach ($fields as $field) {
+            if ($field->getBelongsToMany() !== null) {
+                continue;
+            }
+
+            $name = $field->getName();
+            if (! array_key_exists($name, $body)) {
+                continue;
+            }
+
+            if ($field instanceof JsonInput) {
+                $compact = $body[$name];
+                if ($compact === null) {
+                    $writeData[$name] = null;
+                } elseif (is_string($compact) && $prototype->hasCast($name, $jsonCastTypes)) {
+                    $asObject = $prototype->hasCast($name, ['object', 'encrypted:object']);
+                    $writeData[$name] = json_decode($compact, ! $asObject, 512, JSON_THROW_ON_ERROR);
+                } else {
+                    $writeData[$name] = $compact;
+                }
+
+                continue;
+            }
+
+            if ($field instanceof Repeater) {
+                $items = $body[$name];
+                if ($items === null) {
+                    $writeData[$name] = null;
+                } elseif (is_array($items)) {
+                    /** @var list<RepeaterItem> $repItems */
+                    $repItems = ($items === [] || $items[0] instanceof RepeaterItem)
+                        ? $items
+                        : (RepeaterWriter::readForRecord($items) ?? []);
+                    $jsonObjects = RepeaterWriter::toJsonObjects($repItems);
+                    if ($prototype->hasCast($name)) {
+                        $writeData[$name] = $jsonObjects;
+                    } else {
+                        $writeData[$name] = json_encode(
+                            $jsonObjects,
+                            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
+                        );
+                    }
+                }
+
+                continue;
+            }
+
+            $val = $validatorData[$name] ?? null;
+
+            if (
+                ($field instanceof MultiSelect || $field instanceof CheckboxList || $field instanceof TagsInput || ($field instanceof FileUpload && $field->isMultiple()))
+                && is_array($val)
+                && ! $prototype->hasCast($name)
+            ) {
+                $writeData[$name] = json_encode(
+                    array_values($val),
+                    JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
+                );
+
+                continue;
+            }
+
+            $writeData[$name] = $val;
+        }
+
+        return $writeData;
+    }
+
+    private static function readFieldScalar(
+        Field $field,
+        mixed $raw,
+        string $timezone,
+    ): string|int|float|bool|null {
+        if ($raw === null) {
+            return null;
+        }
+
+        if ($field instanceof Toggle) {
+            return is_bool($raw) ? $raw : (bool) $raw;
+        }
+
+        if ($field instanceof MoneyInput) {
+            return Values::money($raw);
+        }
+
+        if ($field instanceof NumberInput) {
+            if (is_int($raw) || is_float($raw)) {
+                return Values::scalar($raw);
+            }
+            if (is_string($raw) && is_numeric($raw)) {
+                $trimmed = trim($raw);
+                if (preg_match('/\A[+-]?\d+\z/', $trimmed) === 1) {
+                    $parsed = filter_var($trimmed, FILTER_VALIDATE_INT);
+                    if (is_int($parsed)) {
+                        return $parsed;
+                    }
+                }
+                $floatVal = (float) $trimmed;
+
+                return is_finite($floatVal) ? $floatVal : null;
+            }
+
+            return Values::scalar($raw);
+        }
+
+        if ($field instanceof DatePicker) {
+            return Values::date($raw);
+        }
+
+        if ($field instanceof DateTimePicker) {
+            return Values::datetime($raw, $timezone);
+        }
+
+        if ($field instanceof Radio) {
+            $scalar = Values::scalar($raw);
+
+            return $scalar !== null ? (string) $scalar : null;
+        }
+
+        return Values::scalar($raw);
+    }
+
+    /**
+     * @param  list<Field>  $fields
+     */
+    public static function fieldsHaveOptionsUsing(array $fields): bool
+    {
+        foreach ($fields as $field) {
+            if ($field->getOptionsUsing() !== null) {
+                return true;
+            }
+            if ($field instanceof Repeater && self::fieldsHaveOptionsUsing($field->getFields())) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @return array{0: list<string>, 1: bool}
+     */
+    private static function extractSubmittedOptionStrings(
+        mixed $raw,
+        bool $isMulti,
+        bool $trimTopLevel,
+    ): array {
+        if ($isMulti) {
+            if (! is_array($raw) || ($raw !== [] && ! array_is_list($raw))) {
+                return [[], false];
+            }
+            $out = [];
+            foreach ($raw as $el) {
+                if ($el === null) {
+                    continue;
+                }
+                if (is_string($el)) {
+                    $out[] = $trimTopLevel ? trim($el) : $el;
+                } elseif (is_int($el)) {
+                    $out[] = (string) $el;
+                } else {
+                    return [[], false];
+                }
+            }
+
+            return [$out, true];
+        }
+
+        if (is_string($raw)) {
+            if (trim($raw) === '') {
+                return [[], true];
+            }
+            $val = $trimTopLevel ? trim($raw) : $raw;
+
+            return [[$val], true];
+        }
+
+        if (is_int($raw)) {
+            return [[(string) $raw], true];
+        }
+
+        return [[], false];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function readAllJoinedKeys(Model $record, string $relationName): array
+    {
+        if (! method_exists($record, $relationName)) {
+            return [];
+        }
+        $rel = $record->{$relationName}();
+        if (! ($rel instanceof BelongsToMany)) {
+            return [];
+        }
+
+        $keys = [];
+        foreach ($rel->get() as $related) {
+            $keys[] = Values::key($related->getKey());
+        }
+
+        return $keys;
+    }
+
+    /**
+     * @return array{0: list<string>, 1: array<string, string>}
+     */
+    private static function fallbackReadBelongsToMany(
+        Panel $panel,
+        Authenticatable $user,
+        Model $record,
+        string $relationName,
+        string $titleColumn,
+    ): array {
+        $joined = self::readAllJoinedKeys($record, $relationName);
+        if ($joined === []) {
+            return [[], []];
+        }
+
+        $targetModel = RecordScope::resolveTargetModel($record::class, $relationName);
+        if ($targetModel === null) {
+            return [[], []];
+        }
+
+        $titles = RecordScope::relatedTitles($panel, $user, $record::class, $targetModel, $titleColumn, $joined);
+        $visibleKeys = [];
+        $labels = [];
+        foreach ($joined as $k) {
+            if (! array_key_exists($k, $titles)) {
+                continue;
+            }
+            $visibleKeys[] = $k;
+            if ($titles[$k] !== null && (string) $titles[$k] !== '') {
+                $labels[$k] = (string) $titles[$k];
+            }
+        }
+
+        return [$visibleKeys, $labels];
+    }
+
+    /**
+     * @param  class-string<Model>  $ownerModelClass
+     * @return array{0: list<string>, 1: bool}
+     */
+    private static function fallbackValidateBelongsToMany(
+        Panel $panel,
+        Authenticatable $user,
+        string $ownerModelClass,
+        string $relationName,
+        string $titleColumn,
+        mixed $submitted,
+    ): array {
+        if ($submitted === null) {
+            return [[], true];
+        }
+        if (! is_array($submitted) || ($submitted !== [] && ! array_is_list($submitted))) {
+            return [[], false];
+        }
+
+        $wanted = [];
+        foreach ($submitted as $item) {
+            if ($item === null) {
+                continue;
+            }
+            if (! is_string($item) && ! is_int($item)) {
+                return [[], false];
+            }
+            $wanted[] = (string) $item;
+        }
+
+        $unique = array_values(array_unique($wanted));
+        if ($unique === []) {
+            return [[], true];
+        }
+
+        $targetModel = RecordScope::resolveTargetModel($ownerModelClass, $relationName);
+        if ($targetModel === null) {
+            return [[], false];
+        }
+
+        $titles = RecordScope::relatedTitles($panel, $user, $ownerModelClass, $targetModel, $titleColumn, $unique);
+        foreach ($unique as $k) {
+            if (! array_key_exists($k, $titles)) {
+                return [[], false];
+            }
+        }
+
+        return [$unique, true];
+    }
+
+    /**
+     * @param  list<string>  $wantedKeys
+     */
+    private static function fallbackSyncBelongsToMany(
+        Panel $panel,
+        Authenticatable $user,
+        Model $record,
+        string $relationName,
+        array $wantedKeys,
+    ): void {
+        if (! method_exists($record, $relationName)) {
+            return;
+        }
+        $rel = $record->{$relationName}();
+        if (! ($rel instanceof BelongsToMany)) {
+            return;
+        }
+
+        $relatedModel = $rel->getRelated();
+        $targetResource = $panel->findResourceByModel($relatedModel::class);
+        if ($targetResource === null) {
+            return;
+        }
+
+        $joined = self::readAllJoinedKeys($record, $relationName);
+        $visible = RecordScope::relatedTitles(
+            $panel,
+            $user,
+            $record::class,
+            $relatedModel::class,
+            $relatedModel->getKeyName(),
+            $joined,
+        );
+
+        $detach = [];
+        foreach ($joined as $k) {
+            if (array_key_exists($k, $visible) && ! in_array($k, $wantedKeys, true)) {
+                $parsed = RecordScope::parseKey($targetResource, $k);
+                if ($parsed !== null) {
+                    $detach[] = $parsed;
+                }
+            }
+        }
+
+        $attach = [];
+        foreach ($wantedKeys as $k) {
+            if (! in_array($k, $joined, true)) {
+                $parsed = RecordScope::parseKey($targetResource, $k);
+                if ($parsed !== null) {
+                    $attach[] = $parsed;
+                }
+            }
+        }
+
+        if ($detach !== []) {
+            $rel->detach($detach);
+        }
+        if ($attach !== []) {
+            $rel->attach($attach);
+        }
+    }
+
+    /**
+     * @param  class-string<\Tinoleaf\Resource>  $resourceClass
+     * @return list<FileUpload>
+     */
+    private static function collectUploadFields(string $resourceClass): array
+    {
+        if (! ResourceInspector::hasDeclaredForm($resourceClass)) {
+            return [];
+        }
+
+        $uploads = [];
+        foreach ($resourceClass::form(Form::make())->allFields() as $field) {
+            if ($field instanceof FileUpload) {
+                $uploads[] = $field;
+            }
+        }
+
+        return $uploads;
+    }
+
+    /**
+     * @param  list<Closure(): void>  $hooks
+     */
+    private static function runHooks(array $hooks): void
+    {
+        foreach ($hooks as $hook) {
+            try {
+                $hook();
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
+    }
+
+    private static function deepToArray(mixed $val): mixed
+    {
+        if ($val instanceof RepeaterItem) {
+            return self::deepToArray($val->values);
+        }
+        if ($val instanceof stdClass) {
+            $out = [];
+            foreach (get_object_vars($val) as $k => $v) {
+                $out[(string) $k] = self::deepToArray($v);
+            }
+
+            return $out;
+        }
+        if (is_array($val)) {
+            $out = [];
+            foreach ($val as $k => $v) {
+                $out[$k] = self::deepToArray($v);
+            }
+
+            return $out;
+        }
+
+        return $val;
+    }
+
+    /**
+     * Finds the 1-based `(line, column)` of the first syntax error in malformed JSON text `$raw`.
+     *
+     * @return array{0: int, 1: int}
+     */
+    private static function locateJsonError(string $raw): array
+    {
+        $len = strlen($raw);
+        $pos = 0;
+
+        $skipWs = static function () use ($raw, $len, &$pos): void {
+            while ($pos < $len) {
+                $c = $raw[$pos];
+                if ($c === ' ' || $c === "\t" || $c === "\n" || $c === "\r") {
+                    $pos++;
+                } else {
+                    break;
+                }
+            }
+        };
+
+        $scanString = static function () use ($raw, $len, &$pos): bool {
+            if ($pos >= $len || $raw[$pos] !== '"') {
+                return false;
+            }
+            $pos++;
+            while ($pos < $len) {
+                $ch = $raw[$pos];
+                if ($ch === '"') {
+                    $pos++;
+
+                    return true;
+                }
+                if (ord($ch) < 0x20) {
+                    return false;
+                }
+                if ($ch === '\\') {
+                    $pos++;
+                    if ($pos >= $len) {
+                        return false;
+                    }
+                    $esc = $raw[$pos];
+                    if ($esc === 'u') {
+                        if ($pos + 4 >= $len || preg_match('/\A[0-9A-Fa-f]{4}/', substr($raw, $pos + 1, 4)) !== 1) {
+                            return false;
+                        }
+                        $pos += 5;
+
+                        continue;
+                    }
+                    if (! in_array($esc, ['"', '\\', '/', 'b', 'f', 'n', 'r', 't'], true)) {
+                        return false;
+                    }
+                }
+                $pos++;
+            }
+
+            return false;
+        };
+
+        $scanValue = null;
+        $scanValue = static function () use ($raw, $len, &$pos, $skipWs, $scanString, &$scanValue): bool {
+            $skipWs();
+            if ($pos >= $len) {
+                return false;
+            }
+            $ch = $raw[$pos];
+
+            if ($ch === '"') {
+                return $scanString();
+            }
+
+            if ($ch === '{') {
+                $pos++;
+                $skipWs();
+                if ($pos < $len && $raw[$pos] === '}') {
+                    $pos++;
+
+                    return true;
+                }
+                while (true) {
+                    $skipWs();
+                    if (! $scanString()) {
+                        return false;
+                    }
+                    $skipWs();
+                    if ($pos >= $len || $raw[$pos] !== ':') {
+                        return false;
+                    }
+                    $pos++;
+                    if (! $scanValue()) {
+                        return false;
+                    }
+                    $skipWs();
+                    if ($pos >= $len) {
+                        return false;
+                    }
+                    if ($raw[$pos] === '}') {
+                        $pos++;
+
+                        return true;
+                    }
+                    if ($raw[$pos] !== ',') {
+                        return false;
+                    }
+                    $pos++;
+                }
+            }
+
+            if ($ch === '[') {
+                $pos++;
+                $skipWs();
+                if ($pos < $len && $raw[$pos] === ']') {
+                    $pos++;
+
+                    return true;
+                }
+                while (true) {
+                    if (! $scanValue()) {
+                        return false;
+                    }
+                    $skipWs();
+                    if ($pos >= $len) {
+                        return false;
+                    }
+                    if ($raw[$pos] === ']') {
+                        $pos++;
+
+                        return true;
+                    }
+                    if ($raw[$pos] !== ',') {
+                        return false;
+                    }
+                    $pos++;
+                }
+            }
+
+            foreach (['true', 'false', 'null'] as $lit) {
+                if (substr($raw, $pos, strlen($lit)) === $lit) {
+                    $pos += strlen($lit);
+
+                    return true;
+                }
+            }
+
+            if ($ch === '-' || ($ch >= '0' && $ch <= '9')) {
+                if (preg_match('/\A-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/', substr($raw, $pos), $m) === 1) {
+                    $pos += strlen($m[0]);
+
+                    return true;
+                }
+            }
+
+            return false;
+        };
+
+        $ok = $scanValue();
+        if ($ok) {
+            $skipWs();
+        }
+
+        $offset = min($pos, $len);
+        $prefix = substr($raw, 0, $offset);
+        $lines = explode("\n", $prefix);
+        $lineNum = count($lines);
+        $lastLine = $lines[$lineNum - 1];
+        $colNum = mb_check_encoding($lastLine, 'UTF-8')
+            ? mb_strlen($lastLine, 'UTF-8') + 1
+            : strlen($lastLine) + 1;
+
+        return [max(1, $lineNum), max(1, $colNum)];
+    }
+
+    private static function errorResponse(int $status, string $message): Response
+    {
+        return new Response(
+            Json::encode(new SchemaError(message: $message)),
+            $status,
+            ['Content-Type' => 'application/json'],
+        );
+    }
+}
