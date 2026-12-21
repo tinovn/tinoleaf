@@ -3,10 +3,20 @@
     "description": "Admin panel for Laravel: declare resources, tables, forms and widgets in PHP; an embedded React renderer draws them with Tino Design System v2.",
     "type": "library",
     "license": "MIT",
-    "keywords": ["laravel", "admin", "admin-panel", "tinoleaf"],
+    "keywords": [
+        "laravel",
+        "admin",
+        "admin-panel",
+        "tinoleaf"
+    ],
     "homepage": "https://tinoleaf.tino.page",
     "require": {
         "php": "^8.4",
+        "ext-fileinfo": "*",
+        "ext-intl": "*",
+        "ext-mbstring": "*",
+        "ext-pdo": "*",
+        "bacon/bacon-qr-code": "^3.1",
         "laravel/framework": "^13.0"
     },
     "require-dev": {
