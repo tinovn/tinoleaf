@@ -1,58 +1,48 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Shop: app mẫu của Tinoleaf bản PHP
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Một tiệm bánh chạy trên Laravel 13, dùng làm test tích hợp và máy chủ cho test e2e của renderer Tinoleaf bản PHP (dữ liệu trùng Shop Go ở `go/examples/shop` và Shop Rust ở `examples/shop`). Không phát hành. Chạy mặc định trên SQLite.
 
-## About Laravel
+Gói ứng dụng riêng `tinovn/tinoleaf-shop`, liên kết trực tiếp gói `tinovn/tinoleaf` ở gốc repo qua path repository `../../..` (`symlink: true`).
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+> Lưu ý: giai đoạn này dựng phần dữ liệu, model, seeder, lệnh mẫu và route của ứng dụng; panel quản trị (`/admin`, `/warehouse`), policy, resource, widget và các lệnh phụ thuộc gói Tinoleaf (`make:tinoleaf-user`, tạo thông báo mẫu) được bổ sung ở bước sau khi gói hoàn thiện.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Khác với starter `laravel/laravel`
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- Bỏ toàn bộ Vite, Node, JS/CSS (`package.json`, `vite.config.js`, `resources/js`, `resources/css`) và test mẫu; giữ trang chào `resources/views/welcome.blade.php` đơn giản trả HTTP 200.
+- Thêm `repositories` trỏ `../../..` và phụ thuộc `tinovn/tinoleaf: *@dev` trong `composer.json`.
+- Thêm 13 migration của Shop khớp cấu trúc Shop Go (`users` mở rộng cột quản trị/kho/nhân viên, `categories`, `products` kèm trường đa giá trị/`deleted_at`/`image_path`/khuyến mãi/thông số/v18, `customers`, `orders` kèm `note`, `tags` và bảng nối `product_tag`).
+  - **Không** tạo hai bảng `tinoleaf_notifications` và `tinoleaf_two_factor` trong app: gói `tinovn/tinoleaf` sẽ tự cung cấp migration riêng cho hai bảng này.
+- Thêm 6 model Eloquent (`User`, `Category`, `Product` dùng `SoftDeletes`, `Customer`, `Order`, `Tag`), 5 factory, 4 seeder tất định (`DatabaseSeeder`, `CatalogSeeder`, `CustomerSeeder`, `OrderSeeder`) kèm ảnh mẫu trong `database/seeders/images/`.
+- Thêm lệnh `shop:demo-users`, điểm cuối `GET`/`PUT /shop/working-store`, ảnh `public/login-hero.svg` và script `scripts/run-shop-e2e.sh`.
 
-## Learning Laravel
+## Chạy thử
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```sh
+cd php/examples/shop
+composer install
+cp .env.example .env
+php artisan key:generate
+touch database/database.sqlite
+php artisan migrate:fresh --seed        # 6 danh mục, 60 sản phẩm + 2 trong thùng rác, 4 thẻ, 150 khách, 300 đơn
+SHOP_ADMIN_PASSWORD='mật khẩu của bạn' php artisan shop:demo-users
+php artisan serve                       # http://127.0.0.1:8000/
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+`shop:demo-users` chỉ chạy khi `APP_ENV` là `local` hoặc `testing`, yêu cầu `SHOP_ADMIN_PASSWORD` dài ít nhất 12 ký tự. Lệnh tạo/cập nhật 4 tài khoản: `admin@example.com` (`owner`), `admin2@example.com` (`manager`), `kho@example.com` (`kitchen`), và `user@example.com` (không có quyền quản trị).
 
-## Contributing
+## Chạy máy chủ cho e2e
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```sh
+SHOP_ADMIN_PASSWORD='mật khẩu của bạn' php/examples/shop/scripts/run-shop-e2e.sh 3606
+```
 
-## Code of Conduct
+Script tạo cơ sở dữ liệu SQLite mới trong thư mục tạm, sinh `APP_KEY` tạm, chạy `migrate:fresh --seed` và `shop:demo-users`, rồi khởi chạy `php artisan serve` với `PHP_CLI_SERVER_WORKERS=4` trên `127.0.0.1:<cổng>`. Dừng bằng `Ctrl+C` hoặc `SIGTERM`; thư mục tạm tự động bị xoá.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Chạy test
 
-## Security Vulnerabilities
+```sh
+cd php/examples/shop
+php artisan test
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Bộ test dùng SQLite bộ nhớ (`:memory:`), kiểm tra migration, dữ liệu seeder trùng Shop Go, ràng buộc khoá ngoại, tính idempotent, lệnh `shop:demo-users`, điểm cuối `/shop/working-store` và tệp `public/login-hero.svg`.
