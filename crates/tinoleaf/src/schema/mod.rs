@@ -42,14 +42,14 @@ pub use profile::{
 };
 pub use relation::{AttachRequest, DetachRequest, RelationCan, RelationKind, RelationManager};
 pub use response::{
-    ActionRequest, ActionResult, BulkActionRequest, ContextChoices, ContextOption, ErrorBody, FileItem, InfolistRecord,
-    LoginRequest, Me, Notification, NotificationStatus, Options, OptionsRequest, Record, RecordInput, ReorderRequest,
-    Row, RowCan, Rows, Saved, ValidationError,
+    ActionRequest, ActionResult, BulkActionRequest, CellUpdateRequest, ContextChoices, ContextOption, ErrorBody,
+    FileItem, InfolistRecord, LoginRequest, Me, Notification, NotificationStatus, Options, OptionsRequest, Record,
+    RecordInput, ReorderRequest, Row, RowCan, Rows, Saved, ValidationError,
 };
 pub use search::{GlobalSearchConfig, GlobalSearchHit, GlobalSearchResponse};
 pub use table::{
-    BadgeOption, Column, ColumnKind, DateFormat, EmptyState, EmptyStateAction, Filter, FilterDisplay, FilterKind,
-    ImageRounded, Sort, SortDirection, Table, TextLink,
+    BadgeOption, Column, ColumnKind, DateFormat, EditableCellKind, EditableCellSpec, EmptyState, EmptyStateAction,
+    Filter, FilterDisplay, FilterKind, ImageRounded, Sort, SortDirection, Table, TextLink,
 };
 pub use widget::{
     ChartRangeOption, ChartSeriesData, ChartValueFormat, ChartVariant, ChartWidgetData, DashboardPeriodSpec,

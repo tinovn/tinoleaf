@@ -498,7 +498,7 @@ fn cell(locale: Locale, column: &ColumnSpec, value: Option<&Value>) -> String {
         None | Some(Value::Null) => return String::new(),
         Some(value) => value,
     };
-    if let ColumnKind::Badge { options } = &column.schema.kind {
+    if let ColumnKind::Badge { options, .. } = &column.schema.kind {
         let raw = text(value);
         if let Some(option) = options.iter().find(|option| option.value == raw) {
             return defuse(option.label.clone());

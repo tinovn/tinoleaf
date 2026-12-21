@@ -23,6 +23,7 @@ final readonly class NumberColumn implements Column, JsonSerializable
         public ?Breakpoint $hide_below = null,
         public ?int $decimals = null,
         public ?string $suffix = null,
+        public ?EditableCellSpec $editable = null,
     ) {
         $this->type = self::TYPE;
     }

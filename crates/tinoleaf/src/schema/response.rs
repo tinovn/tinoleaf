@@ -20,6 +20,9 @@ pub struct RowCan {
     pub trashed: bool,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub actions: BTreeMap<String, bool>,
+    /// Columns the current user may edit inline on this row; omitted when none are editable.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub editable_columns: Vec<String>,
 }
 
 /// One record of a list: `_key`, `_can`, optional `media` URLs, optional `_urls` links, optional `_action_urls` for row link actions, and the declared columns only.
@@ -222,6 +225,52 @@ pub struct OptionsRequest {
 
 /// Body of `POST` and `PATCH` on `_records`: form field values.
 pub type RecordInput = Map<String, Value>;
+
+/// Body of `PATCH {path}/_records/{resource}/{key}/_cell`: single inline cell update.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CellUpdateRequest {
+    pub column: String,
+    pub value: Value,
+}
+
+impl Serialize for CellUpdateRequest {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let mut map = serializer.serialize_map(Some(2))?;
+        map.serialize_entry("column", &self.column)?;
+        map.serialize_entry("value", &self.value)?;
+        map.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for CellUpdateRequest {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let obj = Map::<String, Value>::deserialize(deserializer)?;
+        for key in obj.keys() {
+            if key != "column" && key != "value" {
+                return Err(serde::de::Error::unknown_field(key, &["column", "value"]));
+            }
+        }
+        let Some(raw_col) = obj.get("column") else {
+            return Err(serde::de::Error::missing_field("column"));
+        };
+        let Some(column) = raw_col.as_str() else {
+            return Err(serde::de::Error::custom("`column` must be a string"));
+        };
+        let Some(value) = obj.get("value").cloned() else {
+            return Err(serde::de::Error::missing_field("value"));
+        };
+        if matches!(value, Value::Array(_) | Value::Object(_)) {
+            return Err(serde::de::Error::custom(
+                "`value` must be a JSON scalar (string, number, boolean, or null)",
+            ));
+        }
+        Ok(Self {
+            column: column.to_owned(),
+            value,
+        })
+    }
+}
 
 /// One selectable working-context item returned by an application's `context_picker` endpoint.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

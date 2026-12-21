@@ -23,6 +23,7 @@ final readonly class MoneyColumn implements Column, JsonSerializable
         public bool $searchable = false,
         public ?Breakpoint $hide_below = null,
         public ?int $decimals = null,
+        public ?EditableCellSpec $editable = null,
     ) {
         $this->type = self::TYPE;
     }

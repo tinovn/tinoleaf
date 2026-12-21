@@ -56,6 +56,7 @@ impl<M> From<MoneyColumn<M>> for TableColumn<M> {
         let kind = ColumnKind::Money {
             currency: column.currency,
             decimals: column.decimals,
+            editable: None,
         };
         TableColumn::new(column.base.spec(name, kind, None))
     }

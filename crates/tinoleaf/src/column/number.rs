@@ -49,6 +49,7 @@ impl<M> From<NumberColumn<M>> for TableColumn<M> {
         let kind = ColumnKind::Number {
             decimals: column.decimals,
             suffix: column.suffix,
+            editable: None,
         };
         TableColumn::new(column.base.spec(name, kind, None))
     }

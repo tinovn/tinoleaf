@@ -43,6 +43,7 @@ impl<M> From<BadgeColumn<M>> for TableColumn<M> {
         let name = column.base.column.to_owned();
         let kind = ColumnKind::Badge {
             options: column.options,
+            editable: None,
         };
         TableColumn::new(column.base.spec(name, kind, None))
     }

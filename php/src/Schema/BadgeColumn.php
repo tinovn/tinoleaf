@@ -25,6 +25,7 @@ final readonly class BadgeColumn implements Column, JsonSerializable
         public bool $sortable = false,
         public bool $searchable = false,
         public ?Breakpoint $hide_below = null,
+        public ?EditableCellSpec $editable = null,
     ) {
         $this->type = self::TYPE;
     }

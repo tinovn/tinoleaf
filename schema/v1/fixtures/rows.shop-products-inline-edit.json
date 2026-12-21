@@ -1,0 +1,54 @@
+{
+  "current_page": 1,
+  "data": [
+    {
+      "_key": "1",
+      "_can": {
+        "update": true,
+        "delete": true,
+        "editable_columns": [
+          "name",
+          "price",
+          "stock",
+          "status"
+        ]
+      },
+      "name": "Bánh kem dâu 20 cm",
+      "price": 390000,
+      "stock": 32,
+      "status": "paid"
+    },
+    {
+      "_key": "2",
+      "_can": {
+        "update": true,
+        "delete": false,
+        "editable_columns": [
+          "name",
+          "price",
+          "stock"
+        ]
+      },
+      "name": "Croissant bơ",
+      "price": 35000,
+      "stock": 6,
+      "status": "new"
+    },
+    {
+      "_key": "3",
+      "_can": {
+        "update": false,
+        "delete": false
+      },
+      "name": "Bánh trung thu 2026",
+      "price": 85000,
+      "stock": 15,
+      "status": "new"
+    }
+  ],
+  "from": 1,
+  "last_page": 1,
+  "per_page": 25,
+  "to": 3,
+  "total": 3
+}

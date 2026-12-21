@@ -13,6 +13,7 @@ use Tinoleaf\Schema\Field;
 use Tinoleaf\Schema\Fieldset;
 use Tinoleaf\Schema\Json;
 use Tinoleaf\Schema\JsonField;
+use Tinoleaf\Schema\MoneyColumn;
 use Tinoleaf\Schema\MultiSelectField;
 use Tinoleaf\Schema\Page;
 use Tinoleaf\Schema\RelationKind;
@@ -191,6 +192,7 @@ final class FixtureRoundTripTest extends TestCase
         $this->assertContains(RelationKind::BelongsToMany, $relKinds);
 
         $this->assertTrue(array_any($page->table->columns, static fn ($c): bool => $c instanceof TextColumn && $c->limit !== null && $c->link !== null));
+        $this->assertTrue(array_any($page->table->columns, static fn ($c): bool => $c instanceof MoneyColumn && $c->editable !== null));
         $this->assertTrue(array_any($page->table->filters, static fn ($f): bool => $f instanceof SelectFilter && $f->default !== null));
         $this->assertTrue(array_any($page->table->filters, static fn ($f): bool => $f instanceof TernaryFilter && $f->default === false));
         $this->assertTrue(array_any($page->table->actions, static fn ($a): bool => $a instanceof CustomAction && $a->link && $a->new_tab));

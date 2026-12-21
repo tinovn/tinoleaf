@@ -279,6 +279,7 @@ pub(crate) async fn project<R: Resource>(
             force_delete: false,
             trashed: false,
             actions: BTreeMap::new(),
+            editable_columns: Vec::new(),
         };
         trash::fill_can::<R>(&mut can, user, model, &table.schema.actions);
         let mut action_urls = BTreeMap::new();

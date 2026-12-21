@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Hàng hoá",
+      "items": [
+        {
+          "label": "Sản phẩm",
+          "page": "products",
+          "icon": "cube"
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "list",
+    "title": "Sản phẩm",
+    "resource": {
+      "slug": "products",
+      "label": "Sản phẩm",
+      "singular_label": "sản phẩm"
+    },
+    "can": {
+      "create": true,
+      "update": true,
+      "delete": true
+    }
+  },
+  "table": {
+    "columns": [
+      {
+        "type": "text",
+        "name": "name",
+        "label": "Sản phẩm",
+        "sortable": true,
+        "searchable": true,
+        "editable": {
+          "kind": "text",
+          "required": true,
+          "max_length": 255
+        }
+      },
+      {
+        "type": "money",
+        "name": "price",
+        "label": "Giá bán",
+        "sortable": true,
+        "currency": "VND",
+        "editable": {
+          "kind": "money",
+          "required": true,
+          "min": 0
+        }
+      },
+      {
+        "type": "number",
+        "name": "stock",
+        "label": "Tồn kho",
+        "sortable": true,
+        "suffix": "cái",
+        "editable": {
+          "kind": "number",
+          "min": 0
+        }
+      },
+      {
+        "type": "badge",
+        "name": "status",
+        "label": "Trạng thái",
+        "options": [
+          {
+            "value": "new",
+            "label": "Chờ xử lý",
+            "color": "warning"
+          },
+          {
+            "value": "paid",
+            "label": "Đã thanh toán",
+            "color": "success"
+          }
+        ],
+        "editable": {
+          "kind": "select",
+          "required": true,
+          "options": [
+            {
+              "value": "new",
+              "label": "Chờ xử lý"
+            },
+            {
+              "value": "paid",
+              "label": "Đã thanh toán"
+            }
+          ]
+        }
+      }
+    ],
+    "actions": [
+      {
+        "type": "edit"
+      },
+      {
+        "type": "delete"
+      }
+    ],
+    "default_sort": {
+      "column": "name",
+      "direction": "asc"
+    }
+  }
+}

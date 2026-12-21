@@ -558,6 +558,14 @@
             "type": "boolean"
           },
           "description": "Per-row permission for each custom row action; omitted when the table has none."
+        },
+        "editable_columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldName"
+          },
+          "minItems": 1,
+          "description": "Columns the current user may edit inline on this row; omitted when none are editable."
         }
       },
       "required": [
@@ -747,6 +755,53 @@
         }
       ]
     },
+    "EditableCellKind": {
+      "type": "string",
+      "enum": [
+        "text",
+        "number",
+        "money",
+        "select"
+      ],
+      "description": "Inline cell editor input kind derived from the column and its matching form field."
+    },
+    "EditableCellSpec": {
+      "type": "object",
+      "description": "Inline cell editing specification on a table column, derived from the matching form field.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/EditableCellKind"
+        },
+        "required": {
+          "const": true
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "step": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "max_length": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Choice"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
+    },
     "TextColumn": {
       "type": "object",
       "properties": {
@@ -791,6 +846,9 @@
             "download"
           ],
           "description": "When present and Row._urls[name] holds a safe relative URL (starts with '/', second character not '/', no backslash/whitespace/control characters, max 2048 chars), the renderer draws a plain <a href> bypassing the SPA router (adding the download attribute for \"download\")."
+        },
+        "editable": {
+          "$ref": "#/$defs/EditableCellSpec"
         }
       },
       "required": [
@@ -828,6 +886,9 @@
         "suffix": {
           "type": "string",
           "description": "Unit after the number, such as cái."
+        },
+        "editable": {
+          "$ref": "#/$defs/EditableCellSpec"
         }
       },
       "required": [
@@ -865,6 +926,9 @@
         "decimals": {
           "$ref": "#/$defs/Decimals",
           "description": "Minor-unit digits: the value is an integer count of 10^-decimals units. 0 for VND."
+        },
+        "editable": {
+          "$ref": "#/$defs/EditableCellSpec"
         }
       },
       "required": [
@@ -923,6 +987,9 @@
             "$ref": "#/$defs/BadgeOption"
           },
           "minItems": 1
+        },
+        "editable": {
+          "$ref": "#/$defs/EditableCellSpec"
         }
       },
       "required": [
@@ -4321,6 +4388,23 @@
         "$ref": "#/$defs/FieldValue"
       },
       "description": "Body of POST and PATCH on _records: form field values."
+    },
+    "CellUpdateRequest": {
+      "type": "object",
+      "description": "Body of PATCH {path}/_records/{resource}/{key}/_cell.",
+      "properties": {
+        "column": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "value": {
+          "$ref": "#/$defs/Scalar"
+        }
+      },
+      "required": [
+        "column",
+        "value"
+      ],
+      "additionalProperties": false
     },
     "AttachRequest": {
       "type": "object",

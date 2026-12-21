@@ -11,6 +11,9 @@ use Tinoleaf\Schema\BuiltinBulkAction;
 use Tinoleaf\Schema\BuiltinRowAction;
 use Tinoleaf\Schema\BulkAction;
 use Tinoleaf\Schema\Can;
+use Tinoleaf\Schema\CellUpdateRequest;
+use Tinoleaf\Schema\EditableCellKind;
+use Tinoleaf\Schema\EditableCellSpec;
 use Tinoleaf\Schema\Fieldset;
 use Tinoleaf\Schema\Form;
 use Tinoleaf\Schema\FormTab;
@@ -96,7 +99,7 @@ final class ZeroAndOptionalValuesTest extends TestCase
         /** @var stdClass $obj */
         $obj = json_decode($raw, false, 512, JSON_THROW_ON_ERROR);
         $this->assertSame('text', $obj->type);
-        foreach (['sortable', 'searchable', 'hide_below', 'description', 'mono', 'copyable', 'limit', 'link'] as $omitted) {
+        foreach (['sortable', 'searchable', 'hide_below', 'description', 'mono', 'copyable', 'limit', 'link', 'editable'] as $omitted) {
             $this->assertObjectNotHasProperty($omitted, $obj);
         }
 
@@ -108,8 +111,29 @@ final class ZeroAndOptionalValuesTest extends TestCase
 
         /** @var stdClass $canObj */
         $canObj = json_decode(Json::encode(new RowCan(update: true, delete: false)), false, 512, JSON_THROW_ON_ERROR);
-        foreach (['view', 'restore', 'force_delete', 'trashed', 'actions'] as $omitted) {
+        foreach (['view', 'restore', 'force_delete', 'trashed', 'actions', 'editable_columns'] as $omitted) {
             $this->assertObjectNotHasProperty($omitted, $canObj);
+        }
+
+        $specRaw = Json::encode(new EditableCellSpec(kind: EditableCellKind::Money, required: true, min: 0));
+        JsonSchema::assert('EditableCellSpec', $specRaw);
+        JsonTreeAssert::assertSameJson($this, '{"kind":"money","required":true,"min":0}', $specRaw);
+
+        $cellNullRaw = Json::encode(new CellUpdateRequest(column: 'note', value: null));
+        JsonSchema::assert('CellUpdateRequest', $cellNullRaw);
+        JsonTreeAssert::assertSameJson($this, '{"column":"note","value":null}', $cellNullRaw);
+
+        foreach (['{"column":"price"}', '{"column":"price","value":[1]}', '{"column":"price","value":1,"extra":true}'] as $badReq) {
+            try {
+                Json::decode(CellUpdateRequest::class, $badReq);
+                $this->fail("Expected CellUpdateRequest to reject {$badReq}");
+            } catch (SchemaException) {
+            }
+        }
+        try {
+            Json::decode(EditableCellSpec::class, '{"kind":"text","required":false}');
+            $this->fail('Expected EditableCellSpec to reject required=false');
+        } catch (SchemaException) {
         }
     }
 

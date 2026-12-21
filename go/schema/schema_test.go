@@ -241,6 +241,8 @@ func TestEveryFixtureRoundTripsAndPassesSchema(t *testing.T) {
 				roundTripFixture[schema.SessionsResponse](t, def, raw)
 			case "ContextChoices":
 				roundTripFixture[schema.ContextChoices](t, def, raw)
+			case "CellUpdateRequest":
+				roundTripFixture[schema.CellUpdateRequest](t, def, raw)
 			default:
 				t.Fatalf("no Go type mapped for $defs/%s", def)
 			}
@@ -689,6 +691,15 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 	if !page.Panel.CompactTopbar || page.Panel.Brand.LoginHero == nil || page.Panel.ContextPicker == nil {
 		t.Fatalf("page.all-kinds.json must cover v1.13 fields: compactTopbar=%v loginHero=%v contextPicker=%v",
 			page.Panel.CompactTopbar, page.Panel.Brand.LoginHero != nil, page.Panel.ContextPicker != nil)
+	}
+	var hasEditableCol bool
+	for _, col := range page.Table.Columns {
+		if mc, ok := col.(schema.MoneyColumn); ok && mc.Editable != nil {
+			hasEditableCol = true
+		}
+	}
+	if !hasEditableCol {
+		t.Fatalf("page.all-kinds.json must cover v1.15 editable columns")
 	}
 
 	if !maps.Equal(gotTypes, schemaTypes) {
@@ -2768,6 +2779,69 @@ func TestZeroValues(t *testing.T) {
 			{"CustomPageWidgetGroup", []byte(`{"type":"widgets","id":"kpis","title":"","widgets":[{"type":"stats","id":"s1"}]}`), "empty group title"},
 			{"CustomPageTableBlock", []byte(`{"type":"table","id":"BAD_ID","title":"Đơn","resource":"orders","table":{"columns":[]}}`), "invalid slug"},
 			{"CustomPageFormBlock", []byte(`{"type":"form","id":"note","title":"Sổ","form":{"sections":[]}}`), "missing can_save"},
+		} {
+			if err := schematest.Check(tc.def, tc.body); err == nil {
+				t.Fatalf("expected JSON Schema $defs/%s to reject %s", tc.def, tc.why)
+			}
+		}
+	})
+
+	t.Run("v1.15 inline cell editing types round-trip and reject invalid shapes", func(t *testing.T) {
+		zero := 0.0
+		spec := schema.EditableCellSpec{
+			Kind:     schema.EditableCellMoney,
+			Required: true,
+			Min:      &zero,
+		}
+		specRaw, err := json.Marshal(spec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		schematest.Assert(t, "EditableCellSpec", specRaw)
+		roundTripFixture[schema.EditableCellSpec](t, "EditableCellSpec", specRaw)
+
+		reqNull := schema.CellUpdateRequest{Column: "note", Value: schema.Null()}
+		reqNullRaw, err := json.Marshal(reqNull)
+		if err != nil {
+			t.Fatal(err)
+		}
+		schematest.Assert(t, "CellUpdateRequest", reqNullRaw)
+		roundTripFixture[schema.CellUpdateRequest](t, "CellUpdateRequest", reqNullRaw)
+
+		for _, bad := range [][]byte{
+			[]byte(`{"column":"price"}`),
+			[]byte(`{"value":100}`),
+			[]byte(`{"column":"price","value":[1,2]}`),
+			[]byte(`{"column":"price","value":{"a":1}}`),
+			[]byte(`{"column":"price","value":100,"extra":true}`),
+		} {
+			var got schema.CellUpdateRequest
+			if err := json.Unmarshal(bad, &got); err == nil {
+				t.Fatalf("expected CellUpdateRequest unmarshal to reject %s", bad)
+			}
+		}
+
+		var badSpec schema.EditableCellSpec
+		if err := json.Unmarshal([]byte(`{"kind":"text","required":false}`), &badSpec); err == nil {
+			t.Fatal("expected EditableCellSpec unmarshal to reject required=false")
+		}
+
+		for _, tc := range []struct {
+			def  string
+			body []byte
+			why  string
+		}{
+			{"EditableCellSpec", []byte(`{"kind":"toggle"}`), "unsupported EditableCellKind"},
+			{"EditableCellSpec", []byte(`{"kind":"text","required":false}`), "required=false"},
+			{"EditableCellSpec", []byte(`{"kind":"number","step":0}`), "step=0"},
+			{"EditableCellSpec", []byte(`{"kind":"text","max_length":0}`), "max_length=0"},
+			{"EditableCellSpec", []byte(`{"kind":"select","options":[]}`), "empty options"},
+			{"EditableCellSpec", []byte(`{"kind":"text","extra":true}`), "unknown property"},
+			{"CellUpdateRequest", []byte(`{"column":"price"}`), "missing value"},
+			{"CellUpdateRequest", []byte(`{"column":"1bad","value":10}`), "invalid FieldName"},
+			{"CellUpdateRequest", []byte(`{"column":"price","value":["a"]}`), "array value"},
+			{"CellUpdateRequest", []byte(`{"column":"price","value":10,"extra":true}`), "unknown property"},
+			{"RowCan", []byte(`{"update":true,"delete":false,"editable_columns":[]}`), "empty editable_columns"},
 		} {
 			if err := schematest.Check(tc.def, tc.body); err == nil {
 				t.Fatalf("expected JSON Schema $defs/%s to reject %s", tc.def, tc.why)
