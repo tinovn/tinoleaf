@@ -1,0 +1,8 @@
+{
+    "preset": "laravel",
+    "exclude": [
+        "php/examples/shop/vendor",
+        "php/examples/shop/storage",
+        "php/examples/shop/bootstrap/cache"
+    ]
+}
