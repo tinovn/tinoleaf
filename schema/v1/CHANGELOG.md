@@ -6,6 +6,11 @@
 - Mỗi lần thêm: sửa `tinoleaf.schema.json` + kiểu Rust ở `crates/tinoleaf/src/schema/` + fixture (`page.all-kinds.json` phải dùng mọi loại nút), chạy `pnpm schema:types`, ghi một mục dưới đây (ngày, thêm gì, vì sao), báo renderer (tds-04) và bản Go.
 - Máy chủ của mọi ngôn ngữ phát cùng JSON; xem `http-contract.md`.
 
+## 1.14 · 22/12/2026
+Chỉ thêm, tương thích ngược 100% với `1.0` → `1.13`:
+- **Cột quan hệ `belongs_to` sắp xếp và tìm kiếm không dấu (`TextColumn.sortable`, `TextColumn.searchable`, `Table.default_sort`, không thêm trường JSON mới):** cho phép bật `sortable: true` và `searchable: true` (khi cột tiêu đề đích là kiểu chuỗi) trên cột chữ quan hệ `belongs_to` (khoá phẳng có dấu chấm như `customer.name`), cũng như đặt `Table.default_sort` trên cột đó. Khi người dùng không có `TargetResource::can_view_any(user)`, `_schema` hạ `sortable` và `searchable` của cột đó xuống `false` (và bỏ `default_sort` nếu trỏ vào cột đó), đồng thời `_rows`, `_relations/.../_rows` và `_export` bỏ qua hoàn toàn cột đó trong `?q=` và `?sort=` (không trả `403`/`422`, chống dò tên ẩn qua thứ tự dòng hay kết quả tìm kiếm). Khi có quyền, mọi subquery tìm kiếm và scalar subquery sắp xếp đều đi qua `TargetResource::query(user)` và `deleted_at IS NULL`, xếp các dòng có giá trị quan hệ `NULL` xuống cuối danh sách ở cả hai chiều `asc`/`desc` kèm khoá chính bảng chính tăng dần làm tie-breaker cố định trang trên SQLite, PostgreSQL và MySQL / MariaDB. Ghi ở `http-contract.md` §4, §5.
+- **Fixture:** thêm `page.shop-orders-relation-sort-search.json`.
+
 ## 1.13 · 19/12/2026 · thanh trên gọn, chọn ngữ cảnh, cảnh đăng nhập riêng
 Chỉ thêm, tương thích ngược 100% với `1.0` → `1.12`:
 - **Thanh trên gọn (`PanelInfo.compact_topbar`):** mở rộng `PanelInfo` thêm `compact_topbar?: true` (`const: true`, vắng khi tắt, có trong cả `Boot` và `Page`). Khi đặt, thanh trên chuyển chọn ngôn ngữ, nút đổi giao diện sáng/tối và nhãn môi trường (`environment_label` qua prop `env` của `Topbar`) vào menu tài khoản ở mọi độ rộng (ngăn kéo thanh bên dưới 768 px giữ nguyên `env`); vắng giữ nguyên như cũ. Ghi ở `http-contract.md` §2.
