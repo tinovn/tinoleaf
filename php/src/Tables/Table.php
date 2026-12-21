@@ -1,0 +1,581 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tinoleaf\Tables;
+
+use Closure;
+use InvalidArgumentException;
+use Tinoleaf\Actions\Action;
+use Tinoleaf\Actions\BulkAction;
+use Tinoleaf\Actions\HeaderAction;
+use Tinoleaf\Schema\BuiltinBulkAction;
+use Tinoleaf\Schema\BuiltinRowAction;
+use Tinoleaf\Schema\BulkActionType;
+use Tinoleaf\Schema\Column as SchemaColumn;
+use Tinoleaf\Schema\EmptyState;
+use Tinoleaf\Schema\EmptyStateAction;
+use Tinoleaf\Schema\Filter as SchemaFilter;
+use Tinoleaf\Schema\RowActionType;
+use Tinoleaf\Schema\Sort;
+use Tinoleaf\Schema\Table as SchemaTable;
+use Tinoleaf\Support\UrlRule;
+use Tinoleaf\Tables\Filters\Filter;
+
+/**
+ * Resource list table builder: columns, filters, row/header/bulk actions, sorting, reordering, paging, empty state, and CSV.
+ */
+final class Table
+{
+    public const int DEFAULT_PER_PAGE = 25;
+
+    /** @var list<int> */
+    public const array ALLOWED_PER_PAGE = [10, 25, 50, 100];
+
+    public const int EMPTY_ACTION_MAX_LABEL_LENGTH = 60;
+
+    /** @var list<object> */
+    private array $columns = [];
+
+    /** @var list<Filter|SchemaFilter> */
+    private array $filters = [];
+
+    /** @var list<BuiltinRowAction|Action> */
+    private array $actions = [];
+
+    /** @var list<BuiltinBulkAction|BulkAction> */
+    private array $bulkActions = [];
+
+    /** @var list<HeaderAction> */
+    private array $headerActions = [];
+
+    private ?string $sortColumn = null;
+
+    private SortDirection $sortDirection = SortDirection::Asc;
+
+    private ?string $reorderColumn = null;
+
+    private ?Closure $beforeReorder = null;
+
+    private ?int $perPage = null;
+
+    private ?EmptyState $emptyState = null;
+
+    private ?EmptyStateAction $emptyAction = null;
+
+    private ?CsvExport $csvExport = null;
+
+    private ?CsvImport $csvImport = null;
+
+    private function __construct() {}
+
+    public static function make(): self
+    {
+        return new self;
+    }
+
+    /** Adds a Schema\Column or any column builder exposing toSchema(): Schema\Column. */
+    public function column(object $column): self
+    {
+        if (! ($column instanceof SchemaColumn) && ! method_exists($column, 'toSchema')) {
+            throw new InvalidArgumentException(
+                sprintf('Expected a %s or column builder with toSchema(), got %s.', SchemaColumn::class, $column::class),
+            );
+        }
+        $this->columns[] = $column;
+
+        return $this;
+    }
+
+    /** @param  list<object>  $columns */
+    public function columns(array $columns): self
+    {
+        foreach ($columns as $column) {
+            $this->column($column);
+        }
+
+        return $this;
+    }
+
+    public function filter(Filter|SchemaFilter $filter): self
+    {
+        $this->filters[] = $filter;
+
+        return $this;
+    }
+
+    /** @param  list<Filter|SchemaFilter>  $filters */
+    public function filters(array $filters): self
+    {
+        foreach ($filters as $filter) {
+            $this->filter($filter);
+        }
+
+        return $this;
+    }
+
+    public function viewAction(): self
+    {
+        $this->actions[] = BuiltinRowAction::view();
+
+        return $this;
+    }
+
+    public function editAction(): self
+    {
+        $this->actions[] = BuiltinRowAction::edit();
+
+        return $this;
+    }
+
+    public function deleteAction(): self
+    {
+        $this->actions[] = BuiltinRowAction::delete();
+
+        return $this;
+    }
+
+    public function restoreAction(): self
+    {
+        $this->actions[] = BuiltinRowAction::restore();
+
+        return $this;
+    }
+
+    public function forceDeleteAction(): self
+    {
+        $this->actions[] = BuiltinRowAction::forceDelete();
+
+        return $this;
+    }
+
+    public function action(Action $action): self
+    {
+        $this->actions[] = $action;
+
+        return $this;
+    }
+
+    public function headerAction(HeaderAction $action): self
+    {
+        $this->headerActions[] = $action;
+
+        return $this;
+    }
+
+    public function bulkDeleteAction(): self
+    {
+        $this->bulkActions[] = BuiltinBulkAction::bulkDelete();
+
+        return $this;
+    }
+
+    public function bulkRestoreAction(): self
+    {
+        $this->bulkActions[] = BuiltinBulkAction::bulkRestore();
+
+        return $this;
+    }
+
+    public function bulkForceDeleteAction(): self
+    {
+        $this->bulkActions[] = BuiltinBulkAction::bulkForceDelete();
+
+        return $this;
+    }
+
+    public function bulkAction(BulkAction $action): self
+    {
+        $this->bulkActions[] = $action;
+
+        return $this;
+    }
+
+    public function defaultSort(string $column, SortDirection $direction = SortDirection::Asc): self
+    {
+        $this->sortColumn = $column;
+        $this->sortDirection = $direction;
+
+        return $this;
+    }
+
+    public function reorderable(string $column): self
+    {
+        $this->reorderColumn = $column;
+
+        return $this;
+    }
+
+    /** Clears reorderable() and beforeReorder() (used when belongs_to_many inherits a child table). */
+    public function withoutReorderable(): self
+    {
+        $this->reorderColumn = null;
+        $this->beforeReorder = null;
+
+        return $this;
+    }
+
+    public function beforeReorder(?Closure $hook): self
+    {
+        $this->beforeReorder = $hook;
+
+        return $this;
+    }
+
+    public function perPage(int $perPage): self
+    {
+        $this->perPage = $perPage;
+
+        return $this;
+    }
+
+    public function emptyState(string $title, string $description = ''): self
+    {
+        $this->emptyState = new EmptyState(
+            title: $title,
+            description: $description !== '' ? $description : null,
+        );
+
+        return $this;
+    }
+
+    public function emptyAction(string $label, string $url): self
+    {
+        $this->emptyAction = new EmptyStateAction(label: $label, url: $url);
+
+        return $this;
+    }
+
+    public function exportCsv(CsvExport $export): self
+    {
+        $this->csvExport = $export;
+
+        return $this;
+    }
+
+    public function importCsv(CsvImport $import): self
+    {
+        $this->csvImport = $import;
+
+        return $this;
+    }
+
+    /** @return list<object> */
+    public function getColumns(): array
+    {
+        return $this->columns;
+    }
+
+    /** @return list<Filter|SchemaFilter> */
+    public function getFilters(): array
+    {
+        return $this->filters;
+    }
+
+    /** @return list<BuiltinRowAction|Action> */
+    public function getRowActions(): array
+    {
+        return $this->actions;
+    }
+
+    /** @return list<Action> */
+    public function getCustomRowActions(): array
+    {
+        return array_values(array_filter($this->actions, static fn (BuiltinRowAction|Action $a): bool => $a instanceof Action));
+    }
+
+    /** @return list<BuiltinBulkAction|BulkAction> */
+    public function getBulkActions(): array
+    {
+        return $this->bulkActions;
+    }
+
+    /** @return list<BulkAction> */
+    public function getCustomBulkActions(): array
+    {
+        return array_values(array_filter($this->bulkActions, static fn (BuiltinBulkAction|BulkAction $a): bool => $a instanceof BulkAction));
+    }
+
+    /** @return list<HeaderAction> */
+    public function getHeaderActions(): array
+    {
+        return $this->headerActions;
+    }
+
+    public function getDefaultSortColumn(): ?string
+    {
+        return $this->sortColumn;
+    }
+
+    public function getDefaultSortDirection(): SortDirection
+    {
+        return $this->sortDirection;
+    }
+
+    public function getReorderColumn(): ?string
+    {
+        return $this->reorderColumn;
+    }
+
+    public function isReorderable(): bool
+    {
+        return $this->reorderColumn !== null;
+    }
+
+    public function getBeforeReorder(): ?Closure
+    {
+        return $this->beforeReorder;
+    }
+
+    public function getPerPage(): int
+    {
+        return $this->perPage ?? self::DEFAULT_PER_PAGE;
+    }
+
+    public function getExplicitPerPage(): ?int
+    {
+        return $this->perPage;
+    }
+
+    public function hasEmptyState(): bool
+    {
+        return $this->emptyState !== null;
+    }
+
+    public function getEmptyState(): ?EmptyState
+    {
+        return $this->emptyState;
+    }
+
+    public function getEmptyAction(): ?EmptyStateAction
+    {
+        return $this->emptyAction;
+    }
+
+    public function getCsvExport(): ?CsvExport
+    {
+        return $this->csvExport;
+    }
+
+    public function getCsvImport(): ?CsvImport
+    {
+        return $this->csvImport;
+    }
+
+    /** @return list<string> */
+    public function softDeleteActionNames(): array
+    {
+        $names = [];
+        foreach ($this->actions as $action) {
+            if ($action instanceof BuiltinRowAction) {
+                if ($action->type === RowActionType::Restore) {
+                    $names[] = 'restoreAction';
+                } elseif ($action->type === RowActionType::ForceDelete) {
+                    $names[] = 'forceDeleteAction';
+                }
+            }
+        }
+        foreach ($this->bulkActions as $action) {
+            if ($action instanceof BuiltinBulkAction) {
+                if ($action->type === BulkActionType::BulkRestore) {
+                    $names[] = 'bulkRestoreAction';
+                } elseif ($action->type === BulkActionType::BulkForceDelete) {
+                    $names[] = 'bulkForceDeleteAction';
+                }
+            }
+        }
+
+        return $names;
+    }
+
+    public function validate(string $where = '', bool $softDeletes = false): void
+    {
+        $prefix = $where !== '' ? "{$where} table: " : 'table: ';
+        if ($this->perPage !== null && ! in_array($this->perPage, self::ALLOWED_PER_PAGE, true)) {
+            throw new InvalidArgumentException(
+                sprintf('%sperPage(%d) must be 10, 25, 50 or 100.', $prefix, $this->perPage),
+            );
+        }
+        if ($this->beforeReorder !== null && $this->reorderColumn === null) {
+            throw new InvalidArgumentException(
+                "{$prefix}beforeReorder requires reorderable(..) to be set on the same table.",
+            );
+        }
+        if ($this->reorderColumn !== null && trim($this->reorderColumn) === '') {
+            throw new InvalidArgumentException("{$prefix}reorderable column cannot be empty.");
+        }
+        if ($this->emptyAction !== null) {
+            if ($this->emptyState === null) {
+                throw new InvalidArgumentException(
+                    "{$prefix}emptyAction(..) requires emptyState(title, description) on the same table.",
+                );
+            }
+            if (trim($this->emptyAction->label) === '' || mb_strlen($this->emptyAction->label, 'UTF-8') > self::EMPTY_ACTION_MAX_LABEL_LENGTH) {
+                throw new InvalidArgumentException(
+                    sprintf('%semptyAction label must be 1 to %d characters.', $prefix, self::EMPTY_ACTION_MAX_LABEL_LENGTH),
+                );
+            }
+            if (! UrlRule::isSafeRelative($this->emptyAction->url)) {
+                throw new InvalidArgumentException(
+                    sprintf(
+                        '%semptyAction URL "%s" must be a safe relative URL starting with `/` (not `//`, no `\\`, whitespace or control characters, at most %d characters).',
+                        $prefix,
+                        $this->emptyAction->url,
+                        UrlRule::MAX_LENGTH,
+                    ),
+                );
+            }
+        }
+
+        if (! $softDeletes) {
+            $sdActions = $this->softDeleteActionNames();
+            if ($sdActions !== []) {
+                throw new InvalidArgumentException(
+                    sprintf('%s%s() requires the model to use SoftDeletes.', $prefix, $sdActions[0]),
+                );
+            }
+        }
+
+        foreach ($this->filters as $filter) {
+            if ($filter instanceof Filter) {
+                $filter->validate(rtrim($prefix, ': '));
+            }
+        }
+
+        $rowNames = [];
+        $bulkNames = [];
+        $headerNames = [];
+        foreach ($this->actions as $action) {
+            if (! ($action instanceof Action)) {
+                continue;
+            }
+            $action->validate($where);
+            $name = $action->getName();
+            if (isset($rowNames[$name])) {
+                throw new InvalidArgumentException("{$prefix}two row actions use the name `{$name}`.");
+            }
+            $rowNames[$name] = true;
+        }
+        foreach ($this->bulkActions as $action) {
+            if (! ($action instanceof BulkAction)) {
+                continue;
+            }
+            $action->validate($where);
+            $name = $action->getName();
+            if (isset($bulkNames[$name])) {
+                throw new InvalidArgumentException("{$prefix}two bulk actions use the name `{$name}`.");
+            }
+            if (isset($rowNames[$name])) {
+                throw new InvalidArgumentException("{$prefix}bulk action `{$name}` collides with another action of the same name.");
+            }
+            $bulkNames[$name] = true;
+        }
+        foreach ($this->headerActions as $action) {
+            $action->validate($where);
+            $name = $action->getName();
+            if (isset($headerNames[$name])) {
+                throw new InvalidArgumentException("{$prefix}two list header actions use the name `{$name}`.");
+            }
+            if (isset($rowNames[$name]) || isset($bulkNames[$name])) {
+                throw new InvalidArgumentException("{$prefix}list header action `{$name}` collides with another action of the same name.");
+            }
+            $headerNames[$name] = true;
+        }
+
+        if ($this->csvExport !== null) {
+            $this->csvExport->validate(rtrim($prefix, ': '));
+            if ($this->columns === []) {
+                throw new InvalidArgumentException("{$prefix}CSV export needs at least one declared column.");
+            }
+        }
+        if ($this->csvImport !== null) {
+            $this->csvImport->validate(rtrim($prefix, ': '));
+        }
+    }
+
+    /**
+     * Builds the schema v1 Table DTO.
+     * Static calls leave csv_export, csv_import, and soft_deletes unset until the server gates them per user/resource.
+     */
+    public function toSchema(
+        bool $softDeletes = false,
+        bool $includeCsvExport = false,
+        bool $includeCsvImport = false,
+        ?EmptyStateAction $emptyActionOverride = null,
+        bool $overrideEmptyAction = false,
+    ): SchemaTable {
+        $schemaColumns = [];
+        foreach ($this->columns as $column) {
+            $schemaColumns[] = self::resolveColumnSchema($column);
+        }
+
+        $schemaFilters = [];
+        foreach ($this->filters as $filter) {
+            $schemaFilters[] = $filter instanceof SchemaFilter ? $filter : $filter->toSchema();
+        }
+
+        $schemaActions = [];
+        foreach ($this->actions as $action) {
+            $schemaActions[] = $action instanceof BuiltinRowAction ? $action : $action->toSchema();
+        }
+
+        $schemaBulkActions = [];
+        foreach ($this->bulkActions as $action) {
+            $schemaBulkActions[] = $action instanceof BuiltinBulkAction ? $action : $action->toSchema();
+        }
+
+        $schemaHeaderActions = [];
+        foreach ($this->headerActions as $action) {
+            $schemaHeaderActions[] = $action->toSchema();
+        }
+
+        $defaultSort = $this->sortColumn !== null
+            ? new Sort(column: $this->sortColumn, direction: $this->sortDirection->toSchema())
+            : null;
+
+        $emptyState = null;
+        if ($this->emptyState !== null) {
+            $action = $overrideEmptyAction ? $emptyActionOverride : $this->emptyAction;
+            $emptyState = new EmptyState(
+                title: $this->emptyState->title,
+                description: $this->emptyState->description,
+                action: $action,
+            );
+        }
+
+        return new SchemaTable(
+            columns: $schemaColumns,
+            filters: $schemaFilters,
+            actions: $schemaActions,
+            bulk_actions: $schemaBulkActions,
+            header_actions: $schemaHeaderActions,
+            default_sort: $defaultSort,
+            per_page: $this->perPage,
+            empty_state: $emptyState,
+            soft_deletes: $softDeletes,
+            csv_export: $includeCsvExport ? $this->csvExport?->toSchema() : null,
+            csv_import: $includeCsvImport ? $this->csvImport?->toSchema() : null,
+            reorderable: $this->reorderColumn !== null,
+        );
+    }
+
+    private static function resolveColumnSchema(object $column): SchemaColumn
+    {
+        if ($column instanceof SchemaColumn) {
+            return $column;
+        }
+        if (! method_exists($column, 'toSchema')) {
+            throw new InvalidArgumentException(
+                sprintf('Expected a %s or column builder with toSchema(), got %s.', SchemaColumn::class, $column::class),
+            );
+        }
+        $resolved = $column->toSchema();
+        if (! ($resolved instanceof SchemaColumn)) {
+            throw new InvalidArgumentException(
+                sprintf('%s::toSchema() must return an instance of %s.', $column::class, SchemaColumn::class),
+            );
+        }
+
+        return $resolved;
+    }
+}
