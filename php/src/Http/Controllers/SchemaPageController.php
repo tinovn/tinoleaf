@@ -166,7 +166,7 @@ final class SchemaPageController
                     $pageMeta = new PageMeta(
                         kind: PageKind::Create,
                         title: I18n::create($locale).' '.$resourceClass::label(),
-                        can: new Can(create: true),
+                        can: new Can(create: true, update: false, delete: false),
                         resource: $resourceClass::schemaMeta(),
                     );
                 }
@@ -197,6 +197,7 @@ final class SchemaPageController
                 kind: PageKind::View,
                 title: $loaded['title'],
                 can: new Can(
+                    create: false,
                     update: $loaded['canUpdate'] && $hasForm,
                     delete: $loaded['canDelete'],
                 ),
@@ -232,6 +233,7 @@ final class SchemaPageController
                 kind: PageKind::Edit,
                 title: $loaded['title'],
                 can: new Can(
+                    create: false,
                     update: true,
                     delete: $loaded['canDelete'],
                 ),
@@ -546,7 +548,7 @@ final class SchemaPageController
             $relFormSchema = null;
 
             if ($rel->getKind() === RelationKind::BelongsToMany) {
-                $relCan = new RelationCan(attach: $writes, detach: $writes);
+                $relCan = new RelationCan(create: false, attach: $writes, detach: $writes);
             } else {
                 $hasRelForm = false;
                 if ($rel instanceof HasManyRelation) {
@@ -561,7 +563,7 @@ final class SchemaPageController
                 }
 
                 $canChildCreate = $writes && $hasRelForm && $childClass::canCreate($user);
-                $relCan = new RelationCan(create: $canChildCreate);
+                $relCan = new RelationCan(create: $canChildCreate, attach: false, detach: false);
             }
 
             $relTable = $rel->buildTable($childClass::table(Table::make()));

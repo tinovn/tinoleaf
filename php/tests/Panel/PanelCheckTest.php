@@ -40,6 +40,7 @@ use Tinoleaf\Infolists\Infolist;
 use Tinoleaf\Infolists\InfolistSection;
 use Tinoleaf\LoginHero;
 use Tinoleaf\Panel;
+use Tinoleaf\Profile;
 use Tinoleaf\Relations\BelongsToManyRelation;
 use Tinoleaf\Relations\HasManyRelation;
 use Tinoleaf\Relations\RelationManager;
@@ -161,34 +162,10 @@ final class PanelCheckTest extends TestCase
 
     public function test_panel_mistakes_throw_configuration_exception(): void
     {
-        $shortPasswordProfile = new class
-        {
-            public function getPasswordMinLength(): int
-            {
-                return 6;
-            }
-        };
-
-        $colonIssuerProfile = new class
-        {
-            public function getPasswordMinLength(): int
-            {
-                return 12;
-            }
-
-            public function getTwoFactorIssuer(): string
-            {
-                return 'Tiệm: Lá';
-            }
-        };
-
-        $validProfile = new class
-        {
-            public function getPasswordMinLength(): int
-            {
-                return 12;
-            }
-        };
+        $shortPasswordProfile = Profile::make()->passwordMinLength(6);
+        $colonIssuerProfile = Profile::make()->twoFactor('Tiệm: Lá');
+        $blankIssuerProfile = Profile::make()->twoFactor('   ');
+        $validProfile = Profile::make();
 
         $cases = [
             'no access' => [Panel::make('admin'), 'no access(..)'],
@@ -238,6 +215,10 @@ final class PanelCheckTest extends TestCase
             ],
             'issuer colon' => [
                 self::basePanel()->profile($colonIssuerProfile),
+                'TwoFactor(issuer) needs 1 to 60 characters without `:`',
+            ],
+            'issuer blank' => [
+                self::basePanel()->profile($blankIssuerProfile),
                 'TwoFactor(issuer) needs 1 to 60 characters without `:`',
             ],
             'missing resource policy' => [
