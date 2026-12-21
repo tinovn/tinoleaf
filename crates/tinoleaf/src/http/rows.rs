@@ -14,12 +14,12 @@ use std::sync::Arc;
 
 use super::support::{current_user, fields_and_key, forbidden, not_found, related_titles, text};
 use super::{trash, uploads};
-use crate::column::ColumnSpec;
+use crate::column::{ColumnSpec, Relation};
 use crate::i18n::Text;
 use crate::link_url::{checked_link_url, checked_optional_url};
 use crate::panel::Panel;
 use crate::resource::Resource;
-use crate::schema::{ColumnKind, Locale, Row, RowAction, RowCan, SortDirection};
+use crate::schema::{ColumnKind, Row, RowAction, RowCan, SortDirection};
 use crate::search::{self, MAX_QUERY_CHARS, qualified};
 use crate::table::{Table, TableSpec};
 
@@ -79,7 +79,7 @@ pub(crate) async fn rows_of<R: Resource>(
     table: TableSpec,
     builder: Builder<R::Model>,
 ) -> laravel::Result<Value> {
-    let builder = filtered::<R>(panel.locale, &query, &table, builder)?;
+    let builder = filtered::<R>(panel, user, &query, &table, builder)?;
     let page = builder
         .paginate(page_size(query.per_page, table.schema.per_page))
         .await?;
@@ -89,14 +89,59 @@ pub(crate) async fn rows_of<R: Resource>(
     Ok(serde_json::to_value(page)?)
 }
 
+enum SortTarget<'a> {
+    Plain(&'static str),
+    Relation(&'a Relation),
+}
+
+fn find_sortable_column<'a>(table: &'a TableSpec, name: &str) -> Option<&'a ColumnSpec> {
+    table
+        .columns
+        .iter()
+        .find(|c| c.schema.sortable && c.schema.name == name)
+        .or_else(|| {
+            table
+                .columns
+                .iter()
+                .find(|c| c.schema.sortable && c.relation.is_some() && c.source == name)
+        })
+}
+
+fn default_sort_target<'a, U: Send + Sync + 'static>(
+    panel: &Panel<U>,
+    user: &U,
+    table: &'a TableSpec,
+    key: &'static str,
+) -> (SortTarget<'a>, SortDirection) {
+    if let Some(reorder) = &table.reorder {
+        return (SortTarget::Plain(reorder.column), SortDirection::Asc);
+    }
+    if let (Some(col_source), Some(sort)) = (table.default_sort_column, &table.schema.default_sort) {
+        if let Some(rel_col) = table.columns.iter().find(|c| {
+            c.schema.sortable && c.relation.is_some() && (c.source == col_source || c.schema.name == sort.column)
+        }) && let Some(relation) = &rel_col.relation
+        {
+            return if relation.target_can_view_any(panel, user) {
+                (SortTarget::Relation(relation), sort.direction)
+            } else {
+                (SortTarget::Plain(key), SortDirection::Desc)
+            };
+        }
+        return (SortTarget::Plain(col_source), sort.direction);
+    }
+    (SortTarget::Plain(key), SortDirection::Desc)
+}
+
 /// `builder` narrowed by the trash state, search and filters `query` names on `table`, in the order it asks
 /// for: what `_rows` pages through and `_export` writes out.
 pub(crate) fn filtered<R: Resource>(
-    locale: Locale,
+    panel: &Panel<R::User>,
+    user: &R::User,
     query: &RowsQuery,
     table: &TableSpec,
     mut builder: Builder<R::Model>,
 ) -> laravel::Result<Builder<R::Model>> {
+    let locale = panel.locale;
     let key = <R::Model as Model>::META.key.name();
     let model_table = <R::Model as Model>::META.table;
     let column = |name: &str| col(qualified(model_table, name));
@@ -110,14 +155,31 @@ pub(crate) fn filtered<R: Resource>(
     if query.q.chars().count() > MAX_QUERY_CHARS {
         invalid!(q => Text::SearchTooLong.get(locale));
     }
-    let searchable: Vec<&'static str> = table
-        .columns
-        .iter()
-        .filter(|c| c.schema.searchable && c.relation.is_none())
-        .map(|c| c.source)
-        .collect();
-    if let Some(condition) = search::condition::<R::Model>(&searchable, &query.q)? {
-        builder = builder.filter(condition);
+    let q = query.q.trim();
+    if !q.is_empty() {
+        let mut conditions = Vec::new();
+        let searchable: Vec<&'static str> = table
+            .columns
+            .iter()
+            .filter(|c| c.schema.searchable && c.relation.is_none())
+            .map(|c| c.source)
+            .collect();
+        if let Some(condition) = search::condition::<R::Model>(&searchable, q)? {
+            conditions.push(condition);
+        }
+        for column_spec in &table.columns {
+            if !column_spec.schema.searchable {
+                continue;
+            }
+            if let Some(relation) = &column_spec.relation
+                && let Some(condition) = relation.search_condition(panel, user, model_table, q)?
+            {
+                conditions.push(condition);
+            }
+        }
+        if let Some(combined) = conditions.into_iter().reduce(|any, next| any | next) {
+            builder = builder.filter(combined);
+        }
     }
 
     for (name, value) in &query.filter {
@@ -144,36 +206,48 @@ pub(crate) fn filtered<R: Resource>(
         Some("desc") => SortDirection::Desc,
         Some(_) => invalid!(dir => Text::UnknownDirection.get(locale)),
     };
-    let (sort, direction) = match &query.sort {
+    let (sort_target, direction) = match &query.sort {
         Some(name) => {
-            let column = table
-                .columns
-                .iter()
-                .find(|c| c.schema.sortable && c.relation.is_none() && c.schema.name == *name);
-            let Some(column) = column else {
+            let Some(column_spec) = find_sortable_column(table, name) else {
                 invalid!(sort => Text::UnknownSort.get(locale));
             };
-            (column.source, direction)
-        }
-        None => {
-            if let Some(reorder) = &table.reorder {
-                (reorder.column, SortDirection::Asc)
-            } else {
-                match (table.default_sort_column, &table.schema.default_sort) {
-                    (Some(column), Some(sort)) => (column, sort.direction),
-                    _ => (key, SortDirection::Desc),
+            match &column_spec.relation {
+                Some(relation) if relation.target_can_view_any(panel, user) => {
+                    (SortTarget::Relation(relation), direction)
                 }
+                Some(_) => default_sort_target(panel, user, table, key),
+                None => (SortTarget::Plain(column_spec.source), direction),
             }
         }
+        None => default_sort_target(panel, user, table, key),
     };
-    let order = |name: &str| match direction {
-        SortDirection::Asc => column(name).asc(),
-        SortDirection::Desc => column(name).desc(),
-    };
-    builder = builder.order_by(order(sort));
-    if sort != key {
-        // A tie-breaker, so that equal values keep one order from page to page.
-        builder = builder.order_by(order(key));
+    match sort_target {
+        SortTarget::Plain(sort) => {
+            let order = |name: &str| match direction {
+                SortDirection::Asc => column(name).asc(),
+                SortDirection::Desc => column(name).desc(),
+            };
+            builder = builder.order_by(order(sort));
+            if sort != key {
+                // A tie-breaker, so that equal values keep one order from page to page.
+                builder = builder.order_by(order(key));
+            }
+        }
+        SortTarget::Relation(relation) => {
+            if let Some(sub_expr) = relation.order_expr(panel, user, model_table) {
+                let null_last = laravel::db::expr(sub_expr.clone().is_null()).asc();
+                let by_title = match direction {
+                    SortDirection::Asc => sub_expr.asc(),
+                    SortDirection::Desc => sub_expr.desc(),
+                };
+                builder = builder
+                    .order_by(null_last)
+                    .order_by(by_title)
+                    .order_by(column(key).asc());
+            } else {
+                builder = builder.order_by(column(key).desc());
+            }
+        }
     }
     Ok(builder)
 }

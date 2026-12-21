@@ -189,7 +189,7 @@ pub(crate) async fn export_rows<R: Resource>(
         ));
         builder = builder.filter(key.is_in(keys));
     }
-    let builder = rows::filtered::<R>(panel.locale, &query, &table, builder)?;
+    let builder = rows::filtered::<R>(panel, user, &query, &table, builder)?;
     let mut csv = BOM.to_vec();
     write_record(
         &mut csv,

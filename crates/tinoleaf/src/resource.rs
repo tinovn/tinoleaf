@@ -179,13 +179,20 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     fn record<'a>(&'a self, panel: &'a Panel<U>, user: &'a U, key: &'a str) -> BoxFuture<'a, laravel::Result<Record>>;
     /// A record the user may view (or edit when `!on_view`, answering `403` if `!can_update`): its
     /// capabilities, title, allowed page header actions (with resolved link URLs), and visible
-    /// relation manager schemas (with parent-computed empty-state actions).
+    /// relation manager schemas (with parent-computed empty-state actions and gated `belongs_to` columns).
     fn viewable<'a>(
         &'a self,
+        panel: &'a Panel<U>,
         user: &'a U,
         key: &'a str,
         on_view: bool,
     ) -> BoxFuture<'a, laravel::Result<ViewableRecord>>;
+    /// Subquery selecting `_tl_rel.<pk>` from `TargetResource::query(user)` (live rows only) where `title`
+    /// matches `needle` accent-insensitively.
+    fn scoped_search_ids(&self, user: &U, title: &'static str, needle: &str) -> laravel::Result<Option<Builder>>;
+    /// Correlated scalar subquery selecting `_tl_rel.<title>` from `TargetResource::query(user)` (live rows only)
+    /// where `_tl_rel.<pk> = outer_fk` (`LIMIT 1`).
+    fn scoped_title_subquery(&self, user: &U, title: &'static str, outer_fk: laravel::db::Expr) -> Builder;
     /// A record the user may view, as the declared infolist entries; `404` when the resource has no infolist.
     fn infolist_record<'a>(
         &'a self,
@@ -442,6 +449,7 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
 
     fn viewable<'a>(
         &'a self,
+        panel: &'a Panel<R::User>,
         user: &'a R::User,
         key: &'a str,
         on_view: bool,
@@ -491,7 +499,12 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
                             detach: writes,
                         },
                     };
-                    relation.schema_for_parent(&model, rel_can)
+                    let mut rel_schema = relation.schema_for_parent(&model, rel_can);
+                    relation
+                        .0
+                        .table_spec()
+                        .gate_schema_for_user(panel, user, &mut rel_schema.table);
+                    rel_schema
                 })
                 .collect();
             Ok(ViewableRecord {
@@ -501,6 +514,33 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
                 relations,
             })
         })
+    }
+
+    fn scoped_search_ids(&self, user: &R::User, title: &'static str, needle: &str) -> laravel::Result<Option<Builder>> {
+        let Some(cond) = crate::search::condition::<R::Model>(&[title], needle)? else {
+            return Ok(None);
+        };
+        let live = trash::live::<R>(user).filter(cond).unordered();
+        let key = <R::Model as Model>::META.key.name();
+        let mut sub =
+            laravel::db::table(laravel::db::sub(live, "_tl_rel")).select([laravel::db::col(format!("_tl_rel.{key}"))]);
+        if let Some(conn) = <R::Model as Model>::META.connection {
+            sub = sub.connection(conn);
+        }
+        Ok(Some(sub))
+    }
+
+    fn scoped_title_subquery(&self, user: &R::User, title: &'static str, outer_fk: laravel::db::Expr) -> Builder {
+        let live = trash::live::<R>(user).unordered();
+        let key = <R::Model as Model>::META.key.name();
+        let mut sub = laravel::db::table(laravel::db::sub(live, "_tl_rel"))
+            .select([laravel::db::col(format!("_tl_rel.{title}"))])
+            .filter(laravel::db::col(format!("_tl_rel.{key}")).eq(outer_fk))
+            .limit(1);
+        if let Some(conn) = <R::Model as Model>::META.connection {
+            sub = sub.connection(conn);
+        }
+        sub
     }
 
     fn infolist_record<'a>(

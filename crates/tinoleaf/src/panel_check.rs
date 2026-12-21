@@ -343,12 +343,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
                         column.source
                     ));
                 }
-                if column.relation.is_some() && (column.schema.sortable || column.schema.searchable) {
-                    return fail(format!(
-                        "`{slug}` table: the relationship column `{}` cannot be sortable or searchable.",
-                        column.schema.name
-                    ));
-                }
+                check_relation_column(&format!("`{slug}` table"), column).or_else(fail)?;
             }
             check_column_limits(&format!("`{slug}` table"), &table.columns).or_else(fail)?;
             check_filter_defaults(&format!("`{slug}` table"), &table.filters).or_else(fail)?;
@@ -1347,6 +1342,33 @@ fn check_relation(slug: &str, relation: &Relation, models: &HashSet<std::any::Ty
     ))
 }
 
+fn check_relation_column(where_table: &str, column: &ColumnSpec) -> Result<(), String> {
+    let Some(relation) = &column.relation else {
+        return Ok(());
+    };
+    if (column.schema.sortable || column.schema.searchable)
+        && !crate::search::sql::plain_identifier(relation.foreign_key)
+    {
+        return Err(format!(
+            "{where_table}: the relationship column `{}` foreign key `{}` must have a plain name (letters, digits, `_`).",
+            column.schema.name, relation.foreign_key
+        ));
+    }
+    if (column.schema.sortable || column.schema.searchable) && !crate::search::sql::plain_identifier(relation.title) {
+        return Err(format!(
+            "{where_table}: the relationship column `{}` target title `{}` must have a plain name (letters, digits, `_`).",
+            column.schema.name, relation.title
+        ));
+    }
+    if column.schema.searchable && !relation.title_is_text {
+        return Err(format!(
+            "{where_table}: the searchable relationship column `{}` must target a string column (`String` or `Option<String>`) on `{}`.",
+            column.schema.name, relation.model_name
+        ));
+    }
+    Ok(())
+}
+
 fn check_reorder(
     where_table: &str,
     resource_user: (std::any::TypeId, &'static str),
@@ -1453,12 +1475,7 @@ fn check_relation_managers(
                     column.source
                 ));
             }
-            if column.relation.is_some() && (column.schema.sortable || column.schema.searchable) {
-                return Err(format!(
-                    "`{where_rel}` table: the relationship column `{}` cannot be sortable or searchable.",
-                    column.schema.name
-                ));
-            }
+            check_relation_column(&format!("`{where_rel}` table"), column)?;
             if let Some(col_rel) = &column.relation {
                 check_relation(&where_rel, col_rel, models)?;
             }
