@@ -27,6 +27,7 @@ export interface TableReorderConditionInput {
   q: string;
   filters: Readonly<Record<string, string>>;
   trashed?: string;
+  hasRules?: boolean;
   sort: TableState["sort"];
   total: number | undefined;
   visibleCount: number;
@@ -36,7 +37,10 @@ export interface TableReorderConditionInput {
 export function getTableReorderStatus(input: TableReorderConditionInput): TableReorderStatus {
   if (!input.reorderable) return { status: "off" };
   const hasSearch = input.q.trim() !== "";
-  const hasFilter = Object.values(input.filters).some((v) => v !== "") || Boolean(input.trashed);
+  const hasFilter =
+    Object.values(input.filters).some((v) => v !== "") ||
+    Boolean(input.trashed) ||
+    Boolean(input.hasRules);
   const hasSort = input.sort !== null;
   if (hasSearch || hasFilter || hasSort) {
     return { status: "blocked", reason: "filters" };

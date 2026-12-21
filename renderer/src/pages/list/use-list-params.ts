@@ -1,16 +1,22 @@
 // List state ↔ URL. The URL uses the same names as `_rows` (http-contract.md §5): ?q&sort&dir&page&per_page,
-// trashed=with|only and filter[<name>], so a list link opens the same rows. Filters with `default` are written
-// into the URL when absent, kept as empty `filter[name]=` when explicitly cleared, and restored on clear-all.
+// trashed=with|only, filter[<name>] and rules=<FilterQuery JSON>, so a list link opens the exact same rows.
+// Filters with `default` are written into the URL when absent, kept as empty `filter[name]=` when explicitly cleared,
+// and restored on clear-all.
 import { useCallback, useEffect, useMemo } from "react";
 import { useSearchParamsAdapter, type TableState } from "../../tino-ui";
 import type { RowsParams } from "../../api/client";
-import type { Filter, Table } from "../../schema";
+import type { Filter, FilterQuery, Table } from "../../schema";
+import { parseFilterQuery, serializeFilterQuery } from "./advanced-filter-query-utils";
+
+export { parseFilterQuery, serializeFilterQuery };
 
 export type TrashedFilter = "with" | "only";
 
 export interface ListState extends TableState {
   /** Soft-delete scope (`with` or `only`); omitted when hiding trashed records (the default). */
   trashed?: TrashedFilter;
+  /** Sentence-based advanced filter query (`?rules=`, schema v1.15); omitted when inactive. */
+  rules?: FilterQuery;
 }
 
 /** Page sizes the server accepts (§5); any other value falls back to the table's own size. */
@@ -43,14 +49,16 @@ export function defaultFilters(table: Table): Record<string, string> {
 }
 
 export function resetListFilters(state: ListState, table: Table): ListState {
-  return {
+  const next: ListState = {
     ...state,
     q: "",
     filters: defaultFilters(table),
-    trashed: undefined,
     page: 1,
     cursor: null,
   };
+  delete next.trashed;
+  delete next.rules;
+  return next;
 }
 
 export function hasMissingDefaultFilters(params: URLSearchParams, table: Table): boolean {
@@ -63,6 +71,13 @@ export function setTrashed(state: ListState, value: string): ListState {
   const next: ListState = { ...state, page: 1, cursor: null };
   if (value === "with" || value === "only") next.trashed = value;
   else delete next.trashed;
+  return next;
+}
+
+export function setFilterRules(state: ListState, rules: FilterQuery | undefined): ListState {
+  const next: ListState = { ...state, page: 1, cursor: null };
+  if (rules && rules.rules.length > 0) next.rules = rules;
+  else delete next.rules;
   return next;
 }
 
@@ -98,14 +113,16 @@ export function readListState(params: URLSearchParams, table: Table): ListState 
     const trashed = params.get("trashed");
     if (trashed === "with" || trashed === "only") state.trashed = trashed;
   }
+  const rules = parseFilterQuery(params.get("rules"), table);
+  if (rules) state.rules = rules;
   return state;
 }
 
-/** The list part of the URL for a state; keys of other features (none yet) are kept. */
+/** The list part of the URL for a state; keys of other features are kept. */
 export function writeListState(state: ListState, table: Table, keep?: URLSearchParams): URLSearchParams {
   const next = new URLSearchParams();
   for (const [key, value] of keep ?? []) {
-    if (!/^(q|sort|dir|page|per_page|trashed|filter\[.*\])$/.test(key)) next.append(key, value);
+    if (!/^(q|sort|dir|page|per_page|trashed|rules|filter\[.*\])$/.test(key)) next.append(key, value);
   }
   if (state.q.trim()) next.set("q", state.q);
   const fallback = defaultSort(table);
@@ -129,6 +146,10 @@ export function writeListState(state: ListState, table: Table, keep?: URLSearchP
   if (table.soft_deletes && (state.trashed === "with" || state.trashed === "only")) {
     next.set("trashed", state.trashed);
   }
+  if ((table.advanced_filters?.length ?? 0) > 0) {
+    const rules = serializeFilterQuery(state.rules);
+    if (rules) next.set("rules", rules);
+  }
   if (state.pageSize !== defaultPerPage(table)) next.set("per_page", String(state.pageSize));
   if (state.page > 1) next.set("page", String(state.page));
   return next;
@@ -146,6 +167,10 @@ export function toRowsParams(state: ListState): RowsParams {
   };
   if (state.trashed === "with" || state.trashed === "only") {
     params.trashed = state.trashed;
+  }
+  const rules = serializeFilterQuery(state.rules);
+  if (rules) {
+    params.rules = rules;
   }
   return params;
 }

@@ -191,12 +191,13 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
         q: state.q,
         filters: state.filters,
         trashed: state.trashed,
+        hasRules: Boolean(state.rules?.rules.length),
         sort: state.sort,
         total: rows.isPlaceholderData ? undefined : rows.data?.total,
         visibleCount: rows.isPlaceholderData ? 0 : (rows.data?.data.length ?? 0),
         page: state.page,
       }),
-    [table.reorderable, state.q, state.filters, state.trashed, state.sort, state.page, rows.isPlaceholderData, rows.data],
+    [table.reorderable, state.q, state.filters, state.trashed, state.rules, state.sort, state.page, rows.isPlaceholderData, rows.data],
   );
   const persistReorder = useCallback(
     (keys: string[]) => api.reorder(resource.slug, keys),
@@ -372,7 +373,9 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
 
   const label = lowerFirst(resource.label, locale);
   // Sub-title: how many records there are; while searching or filtering the table footer gives the count instead.
-  const filtering = state.q.trim() !== "" || Object.keys(state.filters).length > 0 || Boolean(state.trashed);
+  const hasRules = Boolean(state.rules?.rules.length);
+  const filtering =
+    state.q.trim() !== "" || Object.keys(state.filters).length > 0 || Boolean(state.trashed) || hasRules;
   const sub = rows.data && !filtering ? t.listTotal(formatNumber(rows.data.total, locale), label) : undefined;
   const icon = resourceNavIcon(page, resource.slug);
   const createButton = can.create ? (
@@ -435,6 +438,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
           resource={resource.slug}
           label={resource.label}
           locale={locale}
+          timezone={timezone}
           table={table}
           state={state}
           setState={setState}
@@ -451,7 +455,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
             rowKey={(row) => row._key}
             state={state}
             onStateChange={setState}
-            filtered={Boolean(state.trashed)}
+            filtered={Boolean(state.trashed) || hasRules}
             onClearFilters={() => setState(resetListFilters(state, table), { replace: true })}
             total={rows.data?.total ?? 0}
             pageSizes={PER_PAGE}

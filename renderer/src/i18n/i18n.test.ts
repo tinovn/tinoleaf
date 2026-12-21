@@ -109,6 +109,17 @@ const samples: { [K in FnKey]: Args<K>[] } = {
   reorderCancelled: [["Họ và tên", 2, 5]],
   clusterNavSelect: [["Cài đặt"]],
   dashboardPeriodPrevious: [["42.100.000 đ"]],
+  filterSentenceLead: [["Đơn hàng"]],
+  filterConditionField: [[1], [2]],
+  filterConditionOperator: [[1], [2]],
+  filterConditionValue: [[1], [2]],
+  filterConditionValueFrom: [[1]],
+  filterConditionValueTo: [[1]],
+  filterRemoveCondition: [[1], [2]],
+  filterDatePresetLabel: [["Ngày đặt"]],
+  filterPresetCustom: [["Ngày đặt"]],
+  filterDateFromChip: [["Ngày đặt", "01/12/2026"]],
+  filterDateToChip: [["Ngày đặt", "22/12/2026"]],
 };
 
 const call = (fn: unknown, args: readonly unknown[]) => (fn as (...a: readonly unknown[]) => unknown)(...args);
