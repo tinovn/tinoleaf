@@ -288,7 +288,14 @@ func compileTable(t *Table, r resolver) (*compiledTable, error) {
 		if t.sortDesc {
 			direction = schema.SortDesc
 		}
-		out.schema.DefaultSort = &schema.Sort{Column: sort.Name, Direction: direction}
+		sortColName := sort.Name
+		for _, cc := range out.columns {
+			if cc.relation != nil && cc.sortable && cc.source.Name == sort.Name {
+				sortColName = cc.name
+				break
+			}
+		}
+		out.schema.DefaultSort = &schema.Sort{Column: sortColName, Direction: direction}
 	}
 	if t.reorderField.valid() {
 		col, err := r.field(t.reorderField)

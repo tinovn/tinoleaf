@@ -71,7 +71,7 @@ func TestAnAdminExportsFilteredPaidOrdersAsUTF8BOMCSV(t *testing.T) {
 		t.Fatalf("export missing UTF-8 BOM: %q", res.Body)
 	}
 	lines := strings.Split(strings.TrimPrefix(res.Body, "\ufeff"), "\r\n")
-	if want := "Đơn,Khách,Số món,Tổng,Trạng thái,Lúc đặt"; lines[0] != want {
+	if want := "Đơn,Khách hàng,Số món,Tổng,Trạng thái,Lúc đặt"; lines[0] != want {
 		t.Fatalf("header = %q, want %q", lines[0], want)
 	}
 	if len(lines) != 3 {

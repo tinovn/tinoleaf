@@ -101,6 +101,7 @@ final class SchemaPageController
         $relations = [];
         $profileCaps = null;
         $clusterNav = null;
+        $periodSpec = null;
 
         if ($rawPage === '') {
             $pageMeta = new PageMeta(
@@ -109,6 +110,7 @@ final class SchemaPageController
                 can: new Can(create: false, update: false, delete: false),
             );
             $widgets = self::visibleWidgets($panel, $user);
+            $periodSpec = $panel->getDashboardPeriod()?->toSchema($locale);
         } elseif ($rawPage === 'profile' && $panel->getProfile() !== null) {
             $pageMeta = new PageMeta(
                 kind: PageKind::Profile,
@@ -147,7 +149,7 @@ final class SchemaPageController
                 $canCreate = $hasForm && $resourceClass::canCreate($user);
 
                 if (count($segments) === 1) {
-                    $tableSchema = self::buildListTableSchema($resourceClass, $user, $canCreate);
+                    $tableSchema = self::buildListTableSchema($panel, $resourceClass, $user, $canCreate);
                     $pageMeta = new PageMeta(
                         kind: PageKind::List,
                         title: $resourceClass::pluralLabel(),
@@ -270,6 +272,7 @@ final class SchemaPageController
             notifications: $notifications,
             profile: $profileCaps,
             cluster: $clusterNav,
+            period: $periodSpec,
         );
 
         return new Response(
@@ -283,6 +286,7 @@ final class SchemaPageController
      * @param  class-string<\Tinoleaf\Resource>  $resourceClass
      */
     private static function buildListTableSchema(
+        Panel $panel,
         string $resourceClass,
         Authenticatable $user,
         bool $canCreate,
@@ -305,6 +309,9 @@ final class SchemaPageController
             softDeletes: $softDeletes,
             includeCsvExport: $includeCsvExport,
             includeCsvImport: $includeCsvImport,
+            panel: $panel,
+            user: $user,
+            ownerModelClass: $resourceClass::modelClass(),
         );
 
         $allowedHeaderActions = [];
@@ -592,6 +599,9 @@ final class SchemaPageController
                 defaultIcon: $childClass::icon(),
                 defaultTitle: $childClass::pluralLabel(),
                 parentRecord: $record,
+                panel: $panel,
+                user: $user,
+                ownerModelClass: $childClass::modelClass(),
             );
         }
 

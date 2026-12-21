@@ -23,6 +23,11 @@ const (
 	textActionNoneAllowed
 	textUnknownTrashed
 	textUnknownRange
+	textUnknownPeriod
+	textCustomPeriodNotAllowed
+	textPeriodDateRequired
+	textPeriodDateOrder
+	textCompareNotAllowed
 	textForceDeleteConflict
 	textTwoFactorCodeRequired
 	textTwoFactorCodeWrong
@@ -105,6 +110,26 @@ var texts = map[text][2]string{ // {vi, en}
 	},
 	textUnknownTrashed: {"Bộ lọc thùng rác không hợp lệ.", "The trash filter is not valid."},
 	textUnknownRange:   {"Biểu đồ không có khoảng thời gian này.", "The chart has no such time range."},
+	textUnknownPeriod: {
+		"Kỳ thống kê không hợp lệ.",
+		"The period is not valid.",
+	},
+	textCustomPeriodNotAllowed: {
+		"Kỳ tuỳ chọn chưa được bật trên trang tổng quan này.",
+		"Custom date ranges are not enabled on this dashboard.",
+	},
+	textPeriodDateRequired: {
+		"Ngày phải có định dạng YYYY-MM-DD hợp lệ.",
+		"The date must be a valid YYYY-MM-DD value.",
+	},
+	textPeriodDateOrder: {
+		"Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.",
+		"The end date must be on or after the start date.",
+	},
+	textCompareNotAllowed: {
+		"Chế độ so với kỳ trước không hợp lệ hoặc chưa được bật.",
+		"Period comparison is not valid or not enabled.",
+	},
 	textForceDeleteConflict: {
 		"Không xoá vĩnh viễn được vì dữ liệu khác vẫn đang liên kết tới bản ghi này.",
 		"Could not delete permanently: other data still refers to this record.",
@@ -395,4 +420,11 @@ func repeaterMaxTagLength(locale Locale, max int) string {
 		return fmt.Sprintf("Each tag must be at most %d characters.", max)
 	}
 	return fmt.Sprintf("Mỗi thẻ dài tối đa %d ký tự.", max)
+}
+
+func periodMaxDaysText(locale Locale, maxDays int) string {
+	if locale == En {
+		return fmt.Sprintf("The date range may span at most %d days.", maxDays)
+	}
+	return fmt.Sprintf("Khoảng thời gian tối đa %d ngày.", maxDays)
 }

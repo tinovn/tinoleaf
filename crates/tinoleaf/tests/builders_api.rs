@@ -156,10 +156,24 @@ resource!(
     SortedRelation,
     Product,
     "sorted-relation",
+    |t: Table<Product>| t
+        .column(
+            TextColumn::make(Product::category_id)
+                .belongs_to(Category::name)
+                .sortable()
+                .searchable()
+        )
+        .default_sort(Product::category_id, SortDirection::Asc),
+    |f| f
+);
+resource!(
+    NonTextSearchableRelation,
+    Product,
+    "non-text-searchable-relation",
     |t: Table<Product>| t.column(
         TextColumn::make(Product::category_id)
-            .relationship(Category::name)
-            .sortable()
+            .belongs_to(Category::id)
+            .searchable()
     ),
     |f| f
 );
@@ -284,13 +298,24 @@ fn a_relationship_needs_the_related_resource_in_the_panel() {
 }
 
 #[test]
-fn bad_slugs_paths_page_sizes_and_sorted_relationships_do_not_boot() {
+fn bad_slugs_paths_page_sizes_and_non_text_searchable_relationships_do_not_boot() {
     assert!(check_error(shop().resource::<ProductResource>()).contains("two resources use the slug `products`"));
     assert!(check_error(shop().path("/Admin")).contains("path `/Admin`"));
     assert!(check_error(shop().path("/admin/")).contains("path `/admin/`"));
     let alone = || Panel::make("admin").access(admin);
     assert!(check_error(alone().resource::<BadPageSize>()).contains("per_page(30)"));
     let sorted = alone().resource::<SortedRelation>().resource::<CategoryResource>();
-    assert!(check_error(sorted).contains("cannot be sortable or searchable"));
+    sorted
+        .check()
+        .expect("belongs_to string column may be sortable and searchable");
+    let sorted_schema = SortedRelation::table(Table::new()).schema();
+    assert_eq!(
+        json(&sorted_schema.default_sort),
+        serde_json::json!({"column": "category.name", "direction": "asc"})
+    );
+    let non_text = alone()
+        .resource::<NonTextSearchableRelation>()
+        .resource::<CategoryResource>();
+    assert!(check_error(non_text).contains("must target a string column"));
     assert!(check_error(shop().resource::<SortedRelation>()).contains("two resources use the model `Product`"));
 }

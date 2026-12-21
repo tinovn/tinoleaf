@@ -42,7 +42,8 @@ type Panel[U auth.Authenticatable] struct {
 	// resourceCluster maps a resource slug to its index in clusters.
 	resourceCluster map[string]int
 
-	widgets []Widget[U]
+	widgets         []Widget[U]
+	dashboardPeriod *DashboardPeriod
 
 	demoLogins []schema.DemoLogin
 
@@ -205,6 +206,12 @@ func (p *Panel[U]) UserRoles(roles func(*U) string) *Panel[U] { p.userRoles = ro
 
 // Profile adds a profile page at {path}/profile, linked from the account menu: see Profile.
 func (p *Panel[U]) Profile(profile *Profile) *Panel[U] { p.profile = profile; return p }
+
+// DashboardPeriod configures the page-level period picker on the dashboard header (schema/v1 1.14).
+func (p *Panel[U]) DashboardPeriod(period *DashboardPeriod) *Panel[U] {
+	p.dashboardPeriod = period
+	return p
+}
 
 // twoFactorOn says whether a panel of the application with user type U offers two-step sign-in. One
 // session serves every panel, so then each of them asks a user who turned it on for a code at sign-in.

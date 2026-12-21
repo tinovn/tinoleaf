@@ -99,6 +99,7 @@ client.ActingAs(viewerUser).Get("/admin/_widgets/tong-quan").AssertForbidden()
 ```
 
 :::cards
+- widgets/dashboard-period | Dashboard period picker | Read `tinoleaf.PeriodFromContext(ctx)` and use `ComparePrevious(..)` for previous-period values.
 - widgets/table-widget | TableWidget | Pair KPI cards with a `NewTableWidget` of recent scoped records.
 - resources/scoping | Row scoping | How `Resource.Query(ctx, ctx.User)` scopes database queries across the panel.
 :::

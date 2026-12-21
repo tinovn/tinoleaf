@@ -106,7 +106,9 @@ final class ProductResource extends Resource
             ->column(
                 TextColumn::make('category_id')
                     ->label('Danh mục')
-                    ->relationship(Category::class, 'name')
+                    ->belongsTo(Category::class, 'name')
+                    ->sortable()
+                    ->searchable()
                     ->hideBelow(Breakpoint::Md),
             )
             ->column(MoneyColumn::make('price')->label('Giá')->sortable())

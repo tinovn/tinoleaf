@@ -2,7 +2,7 @@
 // Retry button the user presses; writes are never re-sent, see client.ts).
 import { QueryClient, useQuery } from "@tanstack/react-query";
 import { createContext, useContext } from "react";
-import type { ApiClient, OptionsParams, RowsParams } from "./client";
+import type { ApiClient, OptionsParams, RowsParams, WidgetParams } from "./client";
 
 export const queryKeys = {
   me: () => ["me"] as const,
@@ -14,7 +14,19 @@ export const queryKeys = {
   rowsOf: (resource: string) => ["rows", resource] as const,
   record: (resource: string, key: string) => ["record", resource, key] as const,
   infolist: (resource: string, key: string) => ["infolist", resource, key] as const,
-  widget: (id: string, range?: string) => (range ? (["widget", id, range] as const) : (["widget", id] as const)),
+  widget: (id: string, params?: string | WidgetParams) => {
+    if (!params) return ["widget", id] as const;
+    if (typeof params === "string") return ["widget", id, params] as const;
+    return [
+      "widget",
+      id,
+      params.range ?? null,
+      params.period ?? null,
+      params.from ?? null,
+      params.to ?? null,
+      params.compare ?? null,
+    ] as const;
+  },
   globalSearchScope: (panel: string) => [panel, "global-search"] as const,
   globalSearch: (panel: string, q: string) => [panel, "global-search", q] as const,
   notificationsScope: (panel: string) => [panel, "notifications"] as const,

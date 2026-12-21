@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 
 	"go.laravel.com/db"
@@ -13,6 +14,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"github.com/tinovn/tinoleaf/go/fold"
 	"github.com/tinovn/tinoleaf/go/schema"
 )
 
@@ -82,18 +84,74 @@ func (c *compiledResource[M, U]) listQuery(r *web.Request, p *Panel[U], user *U,
 	}
 
 	q := params.Get("q")
+	trimmedQ := strings.TrimSpace(q)
 	if utf8.RuneCountInString(q) > maxQueryChars {
 		invalid.Add("q", textSearchTooLong.in(p.locale))
-	} else {
-		var searchable []string
+	} else if trimmedQ != "" {
+		dialect := db.From(r).Dialect()
+		pattern := fold.Contains(fold.Fold(trimmedQ))
+		var plainExprs []string
 		for _, col := range table.columns {
 			if col.searchable && col.relation == nil {
-				searchable = append(searchable, col.source.Name)
+				expr, err := searchedColumn(dialect, c.m.model.Table, col.source.Name)
+				if err != nil {
+					return nil, err
+				}
+				plainExprs = append(plainExprs, expr)
 			}
 		}
-		var err error
-		if builder, err = search(r, builder, c.m.model.Table, searchable, q); err != nil {
-			return nil, err
+		type relSub struct {
+			fk  string
+			sub *db.Query
+		}
+		var relSubs []relSub
+		for _, col := range table.columns {
+			if !col.searchable || col.relation == nil {
+				continue
+			}
+			target := p.resourceOf(col.relation.target.Type)
+			if target == nil {
+				continue
+			}
+			ok, err := target.canViewAny(r, user)
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				continue
+			}
+			sub, err := target.scopedSearchIDs(r, user, col.relation.title, trimmedQ)
+			if err != nil {
+				return nil, err
+			}
+			if sub != nil {
+				relSubs = append(relSubs, relSub{fk: qualified(col.source), sub: sub})
+			}
+		}
+		if len(plainExprs) > 0 || len(relSubs) > 0 {
+			builder = builder.WhereGroup(func(g *model.Builder[M]) *model.Builder[M] {
+				first := true
+				for _, expr := range plainExprs {
+					if first {
+						g = g.WhereRaw(expr, pattern)
+						first = false
+					} else {
+						g = g.OrWhereRaw(expr, pattern)
+					}
+				}
+				for _, rs := range relSubs {
+					fk, sub := rs.fk, rs.sub
+					if first {
+						g = g.WhereIn(fk, sub)
+						first = false
+					} else {
+						g = g.OrWhereGroup(func(sg *model.Builder[M]) *model.Builder[M] {
+							return sg.WhereIn(fk, sub)
+						})
+					}
+				}
+				return g
+			})
 		}
 	}
 
@@ -126,34 +184,104 @@ func (c *compiledResource[M, U]) listQuery(r *web.Request, p *Panel[U], user *U,
 	default:
 		invalid.Add("dir", textUnknownDirection.in(p.locale))
 	}
-	sort := c.m.model.Key
+
+	defaultSort := func() (column, db.Direction, *compiledColumn, error) {
+		if table.reorder != nil {
+			return *table.reorder, db.Asc, nil, nil
+		}
+		if table.sort != nil {
+			defDir := db.Asc
+			if table.sortDesc {
+				defDir = db.Desc
+			}
+			for i := range table.columns {
+				col := &table.columns[i]
+				if col.sortable && col.relation != nil && col.source.Name == table.sort.Name {
+					target := p.resourceOf(col.relation.target.Type)
+					if target != nil {
+						ok, err := target.canViewAny(r, user)
+						if err != nil {
+							return column{}, db.Desc, nil, err
+						}
+						if ok {
+							return column{}, defDir, col, nil
+						}
+					}
+					return c.m.model.Key, db.Desc, nil, nil
+				}
+			}
+			return *table.sort, defDir, nil, nil
+		}
+		return c.m.model.Key, db.Desc, nil, nil
+	}
+
+	var sort column
+	var relSortCol *compiledColumn
 	if name := params.Get("sort"); name != "" {
-		found := false
-		for _, col := range table.columns {
-			if col.sortable && col.relation == nil && col.name == name {
-				sort, found = col.source, true
+		var matched *compiledColumn
+		for i := range table.columns {
+			col := &table.columns[i]
+			if col.sortable && col.name == name {
+				matched = col
 				break
 			}
 		}
-		if !found {
-			invalid.Add("sort", textUnknownSort.in(p.locale))
+		if matched == nil {
+			for i := range table.columns {
+				col := &table.columns[i]
+				if col.sortable && col.relation != nil && col.source.Name == name {
+					matched = col
+					break
+				}
+			}
 		}
-	} else if table.reorder != nil {
-		sort, direction = *table.reorder, db.Asc
-	} else if table.sort != nil {
-		sort, direction = *table.sort, db.Asc
-		if table.sortDesc {
-			direction = db.Desc
+		if matched == nil {
+			invalid.Add("sort", textUnknownSort.in(p.locale))
+		} else if matched.relation == nil {
+			sort = matched.source
+		} else {
+			target := p.resourceOf(matched.relation.target.Type)
+			allowed := false
+			if target != nil {
+				var err error
+				allowed, err = target.canViewAny(r, user)
+				if err != nil {
+					return nil, err
+				}
+			}
+			if allowed {
+				relSortCol = matched
+			} else {
+				var err error
+				if sort, direction, relSortCol, err = defaultSort(); err != nil {
+					return nil, err
+				}
+			}
 		}
 	} else {
-		direction = db.Desc
+		var err error
+		if sort, direction, relSortCol, err = defaultSort(); err != nil {
+			return nil, err
+		}
 	}
 	if len(invalid) > 0 {
 		return nil, &web.InputError{Fields: invalid}
 	}
-	builder = builder.OrderByDirection(qualified(sort), direction)
-	if sort.Name != c.m.model.Key.Name {
-		builder = builder.OrderByDirection(qualified(c.m.model.Key), direction)
+	if relSortCol != nil {
+		target := p.resourceOf(relSortCol.relation.target.Type)
+		nullFlag, titleSub := target.scopedSortSubqueries(r, user, relSortCol.relation.title, qualified(relSortCol.source))
+		builder = builder.OrderBySub(nullFlag)
+		if direction == db.Desc {
+			builder = builder.OrderBySubDesc(titleSub)
+		} else {
+			builder = builder.OrderBySub(titleSub)
+		}
+		builder = builder.OrderByDirection(qualified(c.m.model.Key), db.Asc)
+	} else {
+		builder = builder.OrderByDirection(qualified(sort), direction)
+		if sort.Name != c.m.model.Key.Name {
+			builder = builder.OrderByDirection(qualified(c.m.model.Key), direction)
+		}
 	}
 	return builder, nil
 }
@@ -345,4 +473,36 @@ func (c *compiledResource[M, U]) titles(ctx context.Context, user *U, title colu
 		out[keyText(v.FieldByIndex(c.m.model.Key.Index))] = cell(v.FieldByIndex(title.Index))
 	}
 	return out, nil
+}
+
+func (c *compiledResource[M, U]) scopedSearchIDs(ctx context.Context, user *U, title column, text string) (*db.Query, error) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return nil, nil
+	}
+	b, err := search(ctx, c.query(ctx, user, scopeLive), c.m.model.Table, []string{title.Name}, text)
+	if err != nil {
+		return nil, err
+	}
+	pk := c.m.model.Key.Name
+	live := b.Reorder().Select(c.m.model.Table + "." + pk)
+	return db.TableSub(live, "_tl_rel").Select("_tl_rel." + pk), nil
+}
+
+func (c *compiledResource[M, U]) scopedSortSubqueries(ctx context.Context, user *U, title column, outerQualifiedFK string) (*db.Query, *db.Query) {
+	pk := c.m.model.Key.Name
+	cols := []string{c.m.model.Table + "." + pk}
+	if title.Name != pk {
+		cols = append(cols, c.m.model.Table+"."+title.Name)
+	}
+	live := c.query(ctx, user, scopeLive).Reorder().Select(cols...)
+	nullFlag := db.TableSub(live, "_tl_rel").
+		SelectRaw("case when count(*) = 0 then 1 else 0 end").
+		WhereColumn("_tl_rel."+pk, "=", outerQualifiedFK).
+		WhereNotNull("_tl_rel." + title.Name)
+	titleVal := db.TableSub(live, "_tl_rel").
+		Select("_tl_rel."+title.Name).
+		WhereColumn("_tl_rel."+pk, "=", outerQualifiedFK).
+		Limit(1)
+	return nullFlag, titleVal
 }

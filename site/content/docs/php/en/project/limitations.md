@@ -15,7 +15,7 @@ Tinoleaf PHP (`0.2.13`) shares `schema/v1` (`1.13`) and feature scope with the R
 ## Panels, resources, tables, and forms {#panels-resources}
 
 - **One resource per model within a panel:** sibling panels (`/admin` and `/warehouse`) may each register a resource for the same Eloquent model with distinct `$policy` classes, but within **one panel** each model binds to at most one resource.
-- **Table, form, and upload bounds:** `belongs_to` relationship columns cannot enable `sortable()` or `searchable()`; aggregate and computed columns are not included yet; `perPage()` accepts only `10`, `25`, `50`, or `100`; forms allow `1..4` columns (`Tab`, `Fieldset`) and infolists `1..3` columns; `FileUpload` is limited to top-level resource forms (not `has_many` forms or action dialogs); `MultiSelect::belongsToMany` is limited to resource forms; updates do not issue `SELECT ... FOR UPDATE`.
+- **Table, form, and upload bounds:** aggregate and computed columns are not included yet; `perPage()` accepts only `10`, `25`, `50`, or `100`; forms allow `1..4` columns (`Tab`, `Fieldset`) and infolists `1..3` columns; `FileUpload` is limited to top-level resource forms (not `has_many` forms or action dialogs); `MultiSelect::belongsToMany` is limited to resource forms; updates do not issue `SELECT ... FOR UPDATE`.
 - **Dashboard widget queries:** `StatsWidget`, `TableWidget`, and `ChartWidget` loaders run on every dashboard load without built-in query caching.
 
 ## Auth, profile, and multi-worker caching {#auth-and-cache}

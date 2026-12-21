@@ -90,6 +90,7 @@ let payload = chart.data(ctx, Some("7d")).await?;
 ```
 
 :::cards
+- widgets/dashboard-period | Dashboard period picker | Sync charts with the dashboard period while letting local `?range=` overrides win per card.
 - widgets/stats-widget | StatsWidget | Pair KPI cards across the top row above your chart.
 - widgets/table-widget | TableWidget | A latest-records table: give a wide table the whole row; pair only a narrow one (`span: Side`) with a chart (`span: Main`).
 :::

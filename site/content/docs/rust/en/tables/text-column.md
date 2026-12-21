@@ -6,7 +6,7 @@ description: Versatile text column in Rust supporting accent-insensitive search,
 order: 50.1
 ---
 
-`TextColumn` projects any model column as plain escaped text while supporting secondary `.description(..)` subtitles, `.mono()` typography, `.copyable()` clipboard buttons, and scoped `.relationship(..)` title resolution.
+`TextColumn` projects any model column as plain escaped text while supporting secondary `.description(..)` subtitles, `.mono()` typography, `.copyable()` clipboard buttons, and scoped `.belongs_to(..)` (or `.relationship(..)`) title resolution with sorting and accent-insensitive search.
 
 :::showcase column-text
 
@@ -52,7 +52,7 @@ TextColumn::make(Product::name).label("Product")
 
 ### `searchable` {#searchable}
 
-Includes the column in `?q=` table search (accent-insensitive Vietnamese folding across SQLite, PostgreSQL, and MySQL / MariaDB). Not permitted on `.relationship(..)` columns.
+Includes the column in `?q=` table search (accent-insensitive Vietnamese folding across SQLite, PostgreSQL, and MySQL / MariaDB). Works on both direct model columns and `.belongs_to(..)` columns pointing to a string/text column on the target resource.
 
 ```rust check="TextColumn,make,searchable"
 TextColumn::make(Product::name).searchable()
@@ -60,7 +60,7 @@ TextColumn::make(Product::name).searchable()
 
 ### `sortable` {#sortable}
 
-Whitelists the column for `?sort=<col>&dir=asc|desc` with primary-key tie-breaking. Not permitted on `.relationship(..)` columns.
+Whitelists the column for `?sort=<col>&dir=asc|desc` with primary-key tie-breaking (on `.belongs_to(..)` columns, null or out-of-scope rows consistently sort `NULLS LAST` across all three databases).
 
 ```rust check="TextColumn,make,sortable"
 TextColumn::make(Product::name).sortable()
@@ -90,13 +90,14 @@ Renders a one-click copy button beside the cell value.
 TextColumn::make(Product::sku).copyable()
 ```
 
-### `relationship` {#relationship}
+### `belongs_to` and `relationship` {#relationship}
 
-Resolves a foreign-key column to the target model's title column through `TargetResource::query(user)` and `can_view_any` (emitting an empty cell if denied).
+Resolves a foreign-key column to the target model's title column via `.belongs_to(..)` (or its `.relationship(..)` alias), and supports chaining `.sortable()` and `.searchable()` directly on the relationship column:
 
-```rust check="TextColumn,make,relationship"
-TextColumn::make(Product::category_id).relationship(Category::name)
-```
+{{snippet:order-table-columns}}
+
+- **Scoped to `TargetResource` with zero row duplication:** both the accent-insensitive `?q=` `fk IN (SELECT ...)` subquery and the `?sort=` scalar subquery (`NULLS LAST` with main primary-key tie-breaking) run strictly through `TargetResource::can_view_any(user)` and `TargetResource::query(user)` (automatically excluding soft-deleted target rows). Out-of-scope or trashed target records never match `?q=` and sort as `NULL`.
+- **No hidden-record side channel:** when `!TargetResource::can_view_any(user)`, `_schema` automatically emits `sortable: false` and `searchable: false` on that column, while `_rows`, `_relations`, and `_export` ignore the column in `?q=` and `?sort=` (falling back to `default_sort` / primary key instead of returning `403`).
 
 ### `hide_below` {#hide-below}
 

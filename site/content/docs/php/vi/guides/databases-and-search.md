@@ -53,7 +53,7 @@ Trên cả ba hệ CSDL, `Fold::fold()` bỏ dấu tổ hợp (`U+0300..U+036F`)
 
 ## Đánh chỉ mục cho bảng lớn {#indexing}
 
-Tinoleaf luôn chạy các điều kiện có chỉ mục trước — `Resource::query($user)`, bộ lọc đang bật và `deleted_at IS NULL` — rồi mới chạy điều kiện tìm không dấu. Với bảng lớn, hãy đánh chỉ mục khớp đúng biểu thức SQL tương ứng.
+Tinoleaf luôn chạy các điều kiện có chỉ mục trước — `Resource::query($user)`, bộ lọc đang bật và `deleted_at IS NULL` — rồi mới chạy điều kiện tìm không dấu. Khi bật `->searchable()` hoặc `->sortable()` trên cột quan hệ `->belongsTo(..)`, Tinoleaf thực thi subquery có phạm vi trên bảng đích (`fk IN (SELECT ...)` khi tìm kiếm và scalar subquery `NULLS LAST` khi sắp xếp): hãy đánh chỉ mục B-tree trên cột khoá ngoại của bảng chính (như `orders.customer_id`, `products.category_id`) và đánh chỉ mục trên cột tiêu đề bảng đích khớp đúng biểu thức SQL tương ứng.
 
 ### PostgreSQL: chỉ mục biểu thức `GIN` với `pg_trgm` {#postgres-index}
 

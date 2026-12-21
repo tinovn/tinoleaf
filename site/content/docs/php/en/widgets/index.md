@@ -29,4 +29,5 @@ The panel dashboard at `{path}` renders the widgets registered via `Panel::widge
 - widgets/stats-widget | Stats widget | Compute money, number, and percentage KPIs with trends, badges, and time-zone periods.
 - widgets/chart-widget | Chart widget | Render stacked bar, grouped bar, line, and hero area charts on `tino-ui` with time-range switching.
 - widgets/table-widget | Table widget | Display the 1–100 latest scoped records of any resource on the dashboard.
+- widgets/dashboard-period | Dashboard period picker | Page-level Today, 7-day, 30-day, quarter, or custom date ranges with previous-period comparison.
 :::

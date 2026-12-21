@@ -228,6 +228,7 @@ pub(crate) fn view_page(
         notifications: None,
         profile: None,
         cluster: None,
+        period: None,
     }
 }
 

@@ -172,6 +172,9 @@ final class RecordPageExtras implements RecordPageExtrasContract
                 table: $relTable->toSchema(
                     emptyActionOverride: $emptyActionOverride,
                     overrideEmptyAction: $overrideEmptyAction,
+                    panel: $panel,
+                    user: $user,
+                    ownerModelClass: $childClass::modelClass(),
                 ),
                 icon: $rel->getIcon($childClass::icon()),
                 form: $relFormSchema,

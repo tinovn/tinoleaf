@@ -223,6 +223,151 @@ impl Resource for MatrixCombos {
     }
 }
 
+#[model]
+pub struct RelCustomer {
+    pub id: u64,
+    pub name: String,
+    pub branch: String,
+    pub parent_id: Option<u64>,
+    pub deleted_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct RelOrder {
+    pub id: u64,
+    pub code: String,
+    pub shop_id: Option<u64>,
+    pub customer_id: Option<u64>,
+    pub total: i64,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+struct MatrixCustomers;
+
+impl Resource for MatrixCustomers {
+    type Model = RelCustomer;
+    type User = User;
+    type CreateInput = NameInput;
+    type UpdateInput = NameInput;
+    const SLUG: &'static str = "matrix-customers";
+    const ICON: Icon = Icon::Tag;
+
+    fn label() -> &'static str {
+        "khách hàng"
+    }
+    fn plural_label() -> &'static str {
+        "Khách hàng"
+    }
+    fn table(table: Table<RelCustomer>) -> Table<RelCustomer> {
+        table.column(TextColumn::make(RelCustomer::name).label("Tên"))
+    }
+    fn form(form: Form<RelCustomer>) -> Form<RelCustomer> {
+        form.field(TextInput::make(RelCustomer::name).label("Tên"))
+    }
+    fn query(_user: &User) -> Builder<RelCustomer> {
+        RelCustomer::query()
+    }
+    fn can_view_any(_user: &User) -> bool {
+        true
+    }
+    fn can_view(_user: &User, _record: &RelCustomer) -> bool {
+        true
+    }
+    fn can_create(_user: &User) -> bool {
+        true
+    }
+    fn can_update(_user: &User, _record: &RelCustomer) -> bool {
+        true
+    }
+    fn can_delete(_user: &User, _record: &RelCustomer) -> bool {
+        true
+    }
+    async fn create(input: NameInput) -> laravel::Result<RelCustomer> {
+        create!(RelCustomer {
+            name: input.name,
+            branch: "A",
+        })
+        .await
+    }
+    async fn update(record: RelCustomer, _input: NameInput) -> laravel::Result<RelCustomer> {
+        Ok(record)
+    }
+    async fn delete(record: RelCustomer) -> laravel::Result<()> {
+        record.delete().await
+    }
+}
+
+struct MatrixOrders;
+
+impl Resource for MatrixOrders {
+    type Model = RelOrder;
+    type User = User;
+    type CreateInput = NameInput;
+    type UpdateInput = NameInput;
+    const SLUG: &'static str = "matrix-orders";
+    const ICON: Icon = Icon::Cube;
+
+    fn label() -> &'static str {
+        "đơn hàng"
+    }
+    fn plural_label() -> &'static str {
+        "Đơn hàng"
+    }
+    fn table(table: Table<RelOrder>) -> Table<RelOrder> {
+        table
+            .column(TextColumn::make(RelOrder::code).label("Mã đơn").searchable().sortable())
+            .column(
+                TextColumn::make(RelOrder::customer_id)
+                    .label("Khách hàng")
+                    .belongs_to(RelCustomer::name)
+                    .sortable()
+                    .searchable(),
+            )
+            .export_csv(
+                CsvExport::make()
+                    .filename("matrix-orders.csv")
+                    .can_export(|_: &User| true),
+            )
+    }
+    fn form(form: Form<RelOrder>) -> Form<RelOrder> {
+        form.field(TextInput::make(RelOrder::code).label("Mã đơn"))
+    }
+    fn query(_user: &User) -> Builder<RelOrder> {
+        RelOrder::query()
+    }
+    fn can_view_any(_user: &User) -> bool {
+        true
+    }
+    fn can_view(_user: &User, _record: &RelOrder) -> bool {
+        true
+    }
+    fn can_create(_user: &User) -> bool {
+        true
+    }
+    fn can_update(_user: &User, _record: &RelOrder) -> bool {
+        true
+    }
+    fn can_delete(_user: &User, _record: &RelOrder) -> bool {
+        true
+    }
+    async fn create(input: NameInput) -> laravel::Result<RelOrder> {
+        create!(RelOrder {
+            code: input.name,
+            total: 0,
+        })
+        .await
+    }
+    async fn update(record: RelOrder, _input: NameInput) -> laravel::Result<RelOrder> {
+        Ok(record)
+    }
+    async fn delete(record: RelOrder) -> laravel::Result<()> {
+        record.delete().await
+    }
+}
+
 fn matrix_app() -> Application {
     let provider = tinoleaf::TinoleafServiceProvider::<common::TestRenderer>::new().panel(|| {
         Panel::make("admin")
@@ -230,6 +375,8 @@ fn matrix_app() -> Application {
             .resource::<MatrixProducts>()
             .resource::<MatrixCategories>()
             .resource::<MatrixCombos>()
+            .resource::<MatrixCustomers>()
+            .resource::<MatrixOrders>()
     });
     common::configure_with(provider).create()
 }
@@ -439,5 +586,97 @@ async fn like_wildcards_do_not_bleed_across_all_search_surfaces(app: Application
             want,
             "_search categories `{query}`"
         );
+    }
+}
+
+#[laravel::test(app = matrix_app)]
+async fn belongs_to_relation_search_and_nulls_last_sort_across_databases(app: Application) {
+    let admin = user("admin").await;
+    let mai = create!(RelCustomer {
+        name: "Đặng Thị Mai",
+        branch: "A",
+    })
+    .await
+    .unwrap();
+    let nfd_an = create!(RelCustomer {
+        name: "Nguye\u{0302}\u{0303}n Văn An",
+        branch: "A",
+    })
+    .await
+    .unwrap();
+    let pct = create!(RelCustomer {
+        name: "Ưu đãi 100%",
+        branch: "A",
+    })
+    .await
+    .unwrap();
+
+    create!(RelOrder {
+        code: "ORD-NULL",
+        customer_id: None::<u64>,
+        total: 0,
+    })
+    .await
+    .unwrap();
+    create!(RelOrder {
+        code: "ORD-PCT",
+        customer_id: Some(pct.id),
+        total: 0,
+    })
+    .await
+    .unwrap();
+    create!(RelOrder {
+        code: "ORD-MAI",
+        customer_id: Some(mai.id),
+        total: 0,
+    })
+    .await
+    .unwrap();
+    create!(RelOrder {
+        code: "ORD-AN",
+        customer_id: Some(nfd_an.id),
+        total: 0,
+    })
+    .await
+    .unwrap();
+
+    for (q, want_code) in [
+        ("dang thi", "ORD-MAI"),
+        ("nguyen van an", "ORD-AN"),
+        ("100%", "ORD-PCT"),
+    ] {
+        let res = app
+            .get(format!("/admin/_rows/matrix-orders?q={}", encode(q)))
+            .header("accept", "application/json")
+            .acting_as(&admin)
+            .await;
+        res.assert_ok();
+        let body = res.json();
+        assert_schema("Rows", &body);
+        let codes: Vec<&str> = body["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["code"].as_str().unwrap())
+            .collect();
+        assert_eq!(codes, [want_code], "belongs_to search `{q}`");
+    }
+
+    for dir in ["asc", "desc"] {
+        let res = app
+            .get(format!("/admin/_rows/matrix-orders?sort=customer.name&dir={dir}"))
+            .header("accept", "application/json")
+            .acting_as(&admin)
+            .await;
+        res.assert_ok();
+        let body = res.json();
+        let codes: Vec<&str> = body["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["code"].as_str().unwrap())
+            .collect();
+        assert_eq!(codes.len(), 4);
+        assert_eq!(codes[3], "ORD-NULL", "`NULL` foreign key must stay last on `{dir}`");
     }
 }

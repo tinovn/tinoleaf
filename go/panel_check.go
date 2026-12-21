@@ -229,8 +229,8 @@ func (p *Panel[U]) checkPanel() ([]resourceRuntime[U], []compiledCluster, map[st
 			if c.searchable && !plainIdentifier(c.source.Name) {
 				return fail("`%s` table: the searchable column `%s` must have a plain name (letters, digits, `_`).", m.slug, c.source.Name)
 			}
-			if c.relation != nil && (c.sortable || c.searchable) {
-				return fail("`%s` table: the relationship column `%s` cannot be sortable or searchable.", m.slug, c.name)
+			if err := checkRelationColumn(m.slug, c); err != nil {
+				return fail("%v", err)
 			}
 			relations = append(relations, c.relation)
 		}
@@ -272,6 +272,11 @@ func (p *Panel[U]) checkPanel() ([]resourceRuntime[U], []compiledCluster, map[st
 	}
 	if err := p.checkWidgets(out); err != nil {
 		return nil, nil, nil, err
+	}
+	if p.dashboardPeriod != nil {
+		if err := p.dashboardPeriod.check(); err != nil {
+			return fail("%v", err)
+		}
 	}
 	return out, clusters, resourceCluster, nil
 }
@@ -658,8 +663,8 @@ func checkRelationManagers(m *resourceMeta, slugModels map[string]reflect.Type, 
 			if c.searchable && !plainIdentifier(c.source.Name) {
 				return fmt.Errorf("`%s` table: the searchable column `%s` must have a plain name (letters, digits, `_`).", whereRel, c.source.Name)
 			}
-			if c.relation != nil && (c.sortable || c.searchable) {
-				return fmt.Errorf("`%s` table: the relationship column `%s` cannot be sortable or searchable.", whereRel, c.name)
+			if err := checkRelationColumn(whereRel, c); err != nil {
+				return err
 			}
 			if c.relation != nil && !models[c.relation.target.Type] {
 				return fmt.Errorf("`%s` uses a relationship to `%s`, but the panel has no resource for `%s`. Add one with .Resource(..): its Query and policies decide which records the relationship may show.",
@@ -691,6 +696,28 @@ func checkRelationManagers(m *resourceMeta, slugModels map[string]reflect.Type, 
 					}
 				}
 			}
+		}
+	}
+	return nil
+}
+
+func checkRelationColumn(whereTable string, c compiledColumn) error {
+	if c.relation == nil {
+		return nil
+	}
+	if (c.sortable || c.searchable) && !plainIdentifier(c.source.Name) {
+		return fmt.Errorf("`%s` table: the relationship column `%s` foreign key `%s` must have a plain name (letters, digits, `_`).", whereTable, c.name, c.source.Name)
+	}
+	if (c.sortable || c.searchable) && !plainIdentifier(c.relation.title.Name) {
+		return fmt.Errorf("`%s` table: the relationship column `%s` target title `%s` must have a plain name (letters, digits, `_`).", whereTable, c.name, c.relation.title.Name)
+	}
+	if c.searchable {
+		t := c.relation.title.Type
+		for t.Kind() == reflect.Pointer {
+			t = t.Elem()
+		}
+		if t.Kind() != reflect.String {
+			return fmt.Errorf("`%s` table: the searchable relationship column `%s` must target a string field (`string` or `*string`) on `%s`.", whereTable, c.name, c.relation.target.Type)
 		}
 	}
 	return nil

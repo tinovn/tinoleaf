@@ -96,6 +96,7 @@ $this->actingAs($viewer)->getJson('/admin/_widgets/tong-quan')->assertForbidden(
 ```
 
 :::cards
+- widgets/dashboard-period | Bộ chọn kỳ tổng quan | Đọc `$ctx->period` và dùng `comparePrevious(..)` để hiển thị dòng Kỳ trước.
 - widgets/table-widget | TableWidget | Kết hợp hàng thẻ số liệu với bảng bản ghi mới nhất `TableWidget`.
 - resources/scoping | Giới hạn phạm vi dòng | Quy tắc đếm dữ liệu qua `Resource::query($user)`.
 :::

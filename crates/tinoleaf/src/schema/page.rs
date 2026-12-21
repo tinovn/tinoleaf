@@ -9,7 +9,7 @@ use super::profile::{PanelArea, ProfileCapabilities};
 use super::relation::RelationManager;
 use super::search::GlobalSearchConfig;
 use super::table::Table;
-use super::widget::Widget;
+use super::widget::{DashboardPeriodSpec, Widget};
 
 /// Custom same-origin hero artwork and optional copy for the sign-in page, replacing the 3D leaf scene and hero logo.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -257,4 +257,7 @@ pub struct Page {
     /// Secondary navigation of a menu cluster, on cluster resource pages and the cluster root page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cluster: Option<ClusterNav>,
+    /// Page-level period picker specification, on the dashboard page when configured on the panel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub period: Option<DashboardPeriodSpec>,
 }

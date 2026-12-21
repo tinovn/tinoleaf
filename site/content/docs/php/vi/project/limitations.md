@@ -15,7 +15,7 @@ Tinoleaf bản PHP (`0.2.13`) chia sẻ cùng hợp đồng `schema/v1` (`1.13`)
 ## Panel, resource, bảng và biểu mẫu {#panel-va-resource}
 
 - **Một resource cho mỗi model trong một panel:** nhiều panel trong cùng ứng dụng (như `/admin` và `/warehouse`) có thể có resource riêng cho cùng một Eloquent model kèm `$policy` riêng, nhưng trong **một panel** mỗi model chỉ gắn tối đa một resource.
-- **Giới hạn trên bảng, form và tải tệp:** cột quan hệ `belongs_to` chưa gắn được `sortable()` hay `searchable()`; chưa có cột tổng hợp hay cột tính toán; `perPage()` chỉ nhận `10`, `25`, `50` hoặc `100`; form nhận `1..4` cột (kèm `Tab` và `Fieldset`), infolist nhận `1..3` cột; `FileUpload` chỉ dùng trên form chính của resource (không dùng trong form `has_many` hay hộp thoại action); `MultiSelect::belongsToMany` chỉ dùng trên form resource; thao tác sửa chưa khoá dòng bằng `SELECT ... FOR UPDATE`.
+- **Giới hạn trên bảng, form và tải tệp:** chưa có cột tổng hợp hay cột tính toán; `perPage()` chỉ nhận `10`, `25`, `50` hoặc `100`; form nhận `1..4` cột (kèm `Tab` và `Fieldset`), infolist nhận `1..3` cột; `FileUpload` chỉ dùng trên form chính của resource (không dùng trong form `has_many` hay hộp thoại action); `MultiSelect::belongsToMany` chỉ dùng trên form resource; thao tác sửa chưa khoá dòng bằng `SELECT ... FOR UPDATE`.
 - **Truy vấn widget tổng quan:** hàm nạp dữ liệu của `StatsWidget`, `TableWidget` và `ChartWidget` chạy trực tiếp mỗi lần tải tổng quan, chưa có lớp cache tự động.
 
 ## Xác thực, hồ sơ và cache nhiều tiến trình {#xac-thuc-va-cache}

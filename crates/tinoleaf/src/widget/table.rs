@@ -6,7 +6,7 @@ use laravel::db::{Builder, col};
 use laravel::model::Model;
 use serde_json::Value;
 
-use super::{DashboardWidget, ErasedWidget, WidgetBase};
+use super::{DashboardWidget, ErasedWidget, ResolvedPeriod, WidgetBase, WidgetContext};
 use crate::column::{ColumnSpec, TableColumn};
 use crate::http::rows::project;
 use crate::panel::Panel;
@@ -16,6 +16,12 @@ use crate::search::qualified;
 
 type TableWidgetQuery<R> = Arc<
     dyn Fn(Builder<<R as Resource>::Model>, &<R as Resource>::User) -> Builder<<R as Resource>::Model> + Send + Sync,
+>;
+
+type TableWidgetContextQuery<R> = Arc<
+    dyn Fn(Builder<<R as Resource>::Model>, &WidgetContext<<R as Resource>::User>) -> Builder<<R as Resource>::Model>
+        + Send
+        + Sync,
 >;
 
 /// The latest records of resource `R`, newest first, with a link to the full list:
@@ -34,6 +40,7 @@ pub struct TableWidget<R: Resource> {
     limit: u64,
     columns: Vec<ColumnSpec>,
     query: Option<TableWidgetQuery<R>>,
+    query_with_context: Option<TableWidgetContextQuery<R>>,
     resource: PhantomData<fn() -> R>,
 }
 
@@ -45,6 +52,7 @@ impl<R: Resource> TableWidget<R> {
             limit,
             columns: Vec::new(),
             query: None,
+            query_with_context: None,
             resource: PhantomData,
         }
     }
@@ -57,6 +65,17 @@ impl<R: Resource> TableWidget<R> {
         F: Fn(Builder<R::Model>, &R::User) -> Builder<R::Model> + Send + Sync + 'static,
     {
         self.query = Some(Arc::new(narrow));
+        self
+    }
+
+    /// Narrows the widget's rows with full [`WidgetContext`] (including `ctx.period()`) after
+    /// `R::query(user)` and the soft-delete live filter; never replaces them.
+    #[must_use]
+    pub fn query_with_context<F>(mut self, narrow: F) -> Self
+    where
+        F: Fn(Builder<R::Model>, &WidgetContext<R::User>) -> Builder<R::Model> + Send + Sync + 'static,
+    {
+        self.query_with_context = Some(Arc::new(narrow));
         self
     }
 
@@ -124,12 +143,26 @@ impl<R: Resource> ErasedWidget<R::User> for TableWidget<R> {
     }
 
     fn data<'a>(&'a self, panel: &'a Panel<R::User>, user: Arc<R::User>) -> BoxFuture<'a, laravel::Result<Value>> {
+        self.data_with_period(panel, user, None, None)
+    }
+
+    fn data_with_period<'a>(
+        &'a self,
+        panel: &'a Panel<R::User>,
+        user: Arc<R::User>,
+        _range: Option<&'a str>,
+        period: Option<ResolvedPeriod>,
+    ) -> BoxFuture<'a, laravel::Result<Value>> {
         Box::pin(async move {
             let meta = <R::Model as Model>::META;
             let key = col(qualified(meta.table, meta.key.name()));
             let mut query = crate::http::trash::live::<R>(&user);
             if let Some(narrow) = &self.query {
                 query = (narrow)(query, &user);
+            }
+            if let Some(narrow_ctx) = &self.query_with_context {
+                let ctx = WidgetContext::new(user.clone(), panel.timezone.clone()).with_period(period);
+                query = (narrow_ctx)(query, &ctx);
             }
             let models = query.order_by(key.desc()).limit(self.limit).get().await?;
             let data = project::<R>(panel, &user, &self.columns, &models).await?;

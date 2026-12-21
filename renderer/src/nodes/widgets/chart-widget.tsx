@@ -2,12 +2,13 @@
 // directly on tino-ui's BarChart, LineChart, and AreaChart (zero external chart libraries, zero hex colors, zero
 // inline styles). Loads its own data from `GET {path}/_widgets/{id}?range=<key>` with loading, empty, error+Retry,
 // and data states isolated from sibling widgets.
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AreaChart,
   BarChart,
   Card,
+  cx,
   DuoIcon,
   EmptyState,
   LineChart,
@@ -155,15 +156,33 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
   }, [ranges, widget.default_range]);
 
   const [chosenRange, setChosenRange] = useState<string | undefined>(initialRange);
+  const [localRangeOverride, setLocalRangeOverride] = useState<string | undefined>(undefined);
+  const periodSignature = ctx.period
+    ? `${ctx.period.period ?? ""}|${ctx.period.from ?? ""}|${ctx.period.to ?? ""}`
+    : "";
+  const [lastPeriodSignature, setLastPeriodSignature] = useState(periodSignature);
+  if (lastPeriodSignature !== periodSignature) {
+    setLastPeriodSignature(periodSignature);
+    setLocalRangeOverride(undefined);
+  }
+
   const activeRange = chosenRange && ranges.some((r) => r.key === chosenRange) ? chosenRange : initialRange;
   const chartBoxRef = useRef<HTMLDivElement>(null);
   const [chartWidth, setChartWidth] = useState(0);
   const heroBoxRef = useRef<HTMLDivElement>(null);
   const [heroHeight, setHeroHeight] = useState(HERO_MIN_HEIGHT);
 
+  const widgetParams = useMemo(() => {
+    if (!ctx.period) return activeRange;
+    const validOverride =
+      localRangeOverride && ranges.some((r) => r.key === localRangeOverride) ? localRangeOverride : undefined;
+    return validOverride ? { ...ctx.period, range: validOverride } : ctx.period;
+  }, [ctx.period, activeRange, localRangeOverride, ranges]);
+
   const query = useQuery({
-    queryKey: queryKeys.widget(widget.id, activeRange),
-    queryFn: () => api.widget(widget.id, activeRange),
+    queryKey: queryKeys.widget(widget.id, widgetParams),
+    queryFn: () => api.widget(widget.id, widgetParams),
+    placeholderData: keepPreviousData,
   });
 
   const rangeOptions = useMemo<Array<[string, string]>>(
@@ -173,13 +192,25 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
   const formatValue = useMemo(() => valueFormatter(widget, ctx.locale), [widget, ctx.locale]);
   const yAxis = useMemo(() => yAxisSetting(widget, ctx.locale), [widget, ctx.locale]);
 
+  const displayedRange = ctx.period
+    ? (localRangeOverride ?? (ranges.some((r) => r.key === ctx.period?.period) ? ctx.period.period! : ""))
+    : (activeRange ?? "");
+
+  const handleRangeChange = (next: string) => {
+    if (ctx.period) {
+      setLocalRangeOverride(next);
+    } else {
+      setChosenRange(next);
+    }
+  };
+
   const rangeControl =
-    rangeOptions.length > 0 && activeRange !== undefined ? (
+    rangeOptions.length > 0 ? (
       <Segmented
         label={ctx.text.chartRangeLabel}
-        value={activeRange}
+        value={displayedRange}
         options={rangeOptions}
-        onChange={setChosenRange}
+        onChange={handleRangeChange}
       />
     ) : null;
 
@@ -248,7 +279,11 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
     return (
       <section
         aria-label={widget.title}
-        className="flex h-full min-w-0 flex-1 flex-col overflow-hidden rounded-card bg-hero px-5 pt-[18px] pb-3.5 text-hero-ink shadow-hero-ring"
+        aria-busy={query.isFetching || undefined}
+        className={cx(
+          "flex h-full min-w-0 flex-1 flex-col overflow-hidden rounded-card bg-hero px-5 pt-[18px] pb-3.5 text-hero-ink shadow-hero-ring transition-opacity duration-150",
+          query.isPlaceholderData && "opacity-60",
+        )}
       >
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
           <div className="min-w-0">
@@ -379,7 +414,10 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
       title={widget.title}
       sub={widget.subtitle}
       actions={headerActions}
-      className="h-full flex-1 [&>div]:flex [&>div]:flex-col"
+      className={cx(
+        "h-full flex-1 transition-opacity duration-150 [&>div]:flex [&>div]:flex-col",
+        query.isPlaceholderData && "opacity-60",
+      )}
     >
       {body}
     </Card>

@@ -7,10 +7,14 @@ use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
+use laravel::db::{Condition, Expr, col, expr};
 use laravel::model::{IntoKeys, JoinItem, ManyToMany, Model};
 
+use crate::column::Relation;
 use crate::http::support::parse_key;
+use crate::panel::Panel;
 use crate::resource::BoxFuture;
+use crate::search::qualified;
 
 /// The join table of one relation of `M`.
 pub(crate) trait JoinTable<M>: Send + Sync {
@@ -134,5 +138,53 @@ impl fmt::Debug for Join {
             .debug_struct("Join")
             .field("method", &self.method)
             .finish_non_exhaustive()
+    }
+}
+
+impl Relation {
+    /// Whether `user` has `can_view_any` on the registered target resource of this `belongs_to` relation.
+    pub(crate) fn target_can_view_any<U: Send + Sync + 'static>(&self, panel: &Panel<U>, user: &U) -> bool {
+        panel
+            .resources()
+            .find(|resource| resource.model().0 == self.model)
+            .is_some_and(|related| related.can_view_any(user))
+    }
+
+    /// `main_table.foreign_key IN (SELECT _tl_rel.pk FROM (<TargetResource::query(user) live + folded search>) AS _tl_rel)`.
+    /// Returns `Ok(None)` when `needle` trims to empty or `!TargetResource::can_view_any(user)`.
+    pub(crate) fn search_condition<U: Send + Sync + 'static>(
+        &self,
+        panel: &Panel<U>,
+        user: &U,
+        main_table: &str,
+        needle: &str,
+    ) -> laravel::Result<Option<Condition>> {
+        let Some(related) = panel.resources().find(|resource| resource.model().0 == self.model) else {
+            return Ok(None);
+        };
+        if !related.can_view_any(user) {
+            return Ok(None);
+        }
+        let Some(ids_sub) = related.scoped_search_ids(user, self.title, needle)? else {
+            return Ok(None);
+        };
+        Ok(Some(col(qualified(main_table, self.foreign_key)).is_in(ids_sub)))
+    }
+
+    /// Correlated scalar subquery expression reading `_tl_rel.<title>` for `main_table.<foreign_key>`
+    /// strictly within `TargetResource::query(user)` (and excluding soft-deleted target rows).
+    /// Returns `None` when `!TargetResource::can_view_any(user)`.
+    pub(crate) fn order_expr<U: Send + Sync + 'static>(
+        &self,
+        panel: &Panel<U>,
+        user: &U,
+        main_table: &str,
+    ) -> Option<Expr> {
+        let related = panel.resources().find(|resource| resource.model().0 == self.model)?;
+        if !related.can_view_any(user) {
+            return None;
+        }
+        let outer_fk = col(qualified(main_table, self.foreign_key));
+        Some(expr(related.scoped_title_subquery(user, self.title, outer_fk)))
     }
 }

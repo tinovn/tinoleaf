@@ -198,9 +198,16 @@ final class SchemaChecker
 
         $defaultSort = $table->getDefaultSortColumn();
         if ($defaultSort !== null) {
+            $dbDefaultSort = $defaultSort;
+            foreach ($table->getColumns() as $col) {
+                if ($col instanceof Column && $col->getRelationship() !== null && $col->name() === $defaultSort) {
+                    $dbDefaultSort = $col->column();
+                    break;
+                }
+            }
             $viSort = $viPrefix === '' ? 'defaultSort' : "{$viPrefix} (defaultSort)";
             $enSort = $enPrefix === '' ? 'defaultSort' : "{$enPrefix} (defaultSort)";
-            $this->assertColumnExists($columns, $slug, $tableName, $defaultSort, $viSort, $enSort);
+            $this->assertColumnExists($columns, $slug, $tableName, $dbDefaultSort, $viSort, $enSort);
         }
 
         $reorderCol = $table->getReorderColumn();

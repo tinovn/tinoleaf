@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace Tinoleaf\Tables;
 
 use Closure;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use Tinoleaf\Actions\Action;
 use Tinoleaf\Actions\BulkAction;
 use Tinoleaf\Actions\HeaderAction;
+use Tinoleaf\Database\RecordScope;
+use Tinoleaf\Panel;
 use Tinoleaf\Schema\BuiltinBulkAction;
 use Tinoleaf\Schema\BuiltinRowAction;
 use Tinoleaf\Schema\BulkActionType;
@@ -20,6 +24,7 @@ use Tinoleaf\Schema\RowActionType;
 use Tinoleaf\Schema\Sort;
 use Tinoleaf\Schema\Table as SchemaTable;
 use Tinoleaf\Support\UrlRule;
+use Tinoleaf\Tables\Columns\TextColumn;
 use Tinoleaf\Tables\Filters\Filter;
 
 /**
@@ -496,6 +501,8 @@ final class Table
     /**
      * Builds the schema v1 Table DTO.
      * Static calls leave csv_export, csv_import, and soft_deletes unset until the server gates them per user/resource.
+     *
+     * @param  ?class-string<Model>  $ownerModelClass
      */
     public function toSchema(
         bool $softDeletes = false,
@@ -503,9 +510,35 @@ final class Table
         bool $includeCsvImport = false,
         ?EmptyStateAction $emptyActionOverride = null,
         bool $overrideEmptyAction = false,
+        ?Panel $panel = null,
+        ?Authenticatable $user = null,
+        ?string $ownerModelClass = null,
     ): SchemaTable {
+        $resolvedSortCol = $this->sortColumn;
         $schemaColumns = [];
         foreach ($this->columns as $column) {
+            if ($column instanceof TextColumn) {
+                $relSpec = $column->getRelationship();
+                if ($relSpec !== null) {
+                    $allowed = true;
+                    if ($panel !== null && $user !== null && $ownerModelClass !== null) {
+                        $targetResource = RecordScope::resolveTargetResource($panel, $ownerModelClass, $relSpec->target);
+                        $allowed = $targetResource !== null && $targetResource::canViewAny($user);
+                    }
+                    $schemaColumns[] = $column->toSchema($allowed);
+
+                    if ($resolvedSortCol !== null && ($resolvedSortCol === $column->column() || $resolvedSortCol === $column->name())) {
+                        if (! $allowed) {
+                            $resolvedSortCol = null;
+                        } elseif ($column->isSortable()) {
+                            $resolvedSortCol = $column->name();
+                        }
+                    }
+
+                    continue;
+                }
+            }
+
             $schemaColumns[] = self::resolveColumnSchema($column);
         }
 
@@ -529,8 +562,8 @@ final class Table
             $schemaHeaderActions[] = $action->toSchema();
         }
 
-        $defaultSort = $this->sortColumn !== null
-            ? new Sort(column: $this->sortColumn, direction: $this->sortDirection->toSchema())
+        $defaultSort = $resolvedSortCol !== null
+            ? new Sort(column: $resolvedSortCol, direction: $this->sortDirection->toSchema())
             : null;
 
         $emptyState = null;

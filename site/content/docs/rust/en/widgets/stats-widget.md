@@ -96,6 +96,7 @@ app.get("/admin/_widgets/tong-quan").acting_as(&viewer).await.assert_status(403)
 ```
 
 :::cards
+- widgets/dashboard-period | Dashboard period picker | Read `ctx.period()` and use `StatValue::compare_previous(..)` for previous-period values.
 - widgets/table-widget | TableWidget | Pair KPI cards with a `TableWidget` of recent scoped records.
 - resources/scoping | Row scoping | How `R::query(&ctx.user)` scopes database queries across the panel.
 :::

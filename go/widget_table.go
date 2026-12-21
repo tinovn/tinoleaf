@@ -21,11 +21,12 @@ import (
 // Records come through the resource's Query(user), rows carry the same _can as the list page, and the
 // widget shows only to users with the resource's CanViewAny (and the widget's CanView, if any).
 type TableWidget[M any, U auth.Authenticatable] struct {
-	b        widgetBase[U]
-	resource *Resource[M, U]
-	limit    int
-	columns  func(p *M) []Column
-	narrow   func(q *model.Builder[M], user *U) *model.Builder[M]
+	b         widgetBase[U]
+	resource  *Resource[M, U]
+	limit     int
+	columns   func(p *M) []Column
+	narrow    func(q *model.Builder[M], user *U) *model.Builder[M]
+	narrowCtx func(q *model.Builder[M], ctx WidgetContext[U]) *model.Builder[M]
 
 	// Set by the panel check.
 	runtime  *compiledResource[M, U]
@@ -58,6 +59,13 @@ func (w *TableWidget[M, U]) CanView(ability auth.Ability[U]) *TableWidget[M, U] 
 // it never replaces them.
 func (w *TableWidget[M, U]) Query(narrow func(q *model.Builder[M], user *U) *model.Builder[M]) *TableWidget[M, U] {
 	w.narrow = narrow
+	return w
+}
+
+// QueryWithContext narrows the widget's rows with full WidgetContext (including ctx.Period) after
+// the resource's Query(user) and the soft-delete live filter; it never replaces them.
+func (w *TableWidget[M, U]) QueryWithContext(narrow func(q *model.Builder[M], ctx WidgetContext[U]) *model.Builder[M]) *TableWidget[M, U] {
+	w.narrowCtx = narrow
 	return w
 }
 
@@ -143,6 +151,20 @@ func (w *TableWidget[M, U]) load(ctx WidgetContext[U], p *Panel[U]) (any, error)
 		})
 		if nilNarrow {
 			return nil, fmt.Errorf("widget `%s`: Query returned nil builder", w.b.id)
+		}
+	}
+	if w.narrowCtx != nil {
+		var nilNarrow bool
+		q = q.WhereGroup(func(g *model.Builder[M]) *model.Builder[M] {
+			next := w.narrowCtx(g, ctx)
+			if next == nil {
+				nilNarrow = true
+				return g
+			}
+			return next
+		})
+		if nilNarrow {
+			return nil, fmt.Errorf("widget `%s`: QueryWithContext returned nil builder", w.b.id)
 		}
 	}
 	records, err := q.OrderByDirection(key.Table+"."+key.Key.Name, db.Desc).Limit(w.limit).Get(ctx)

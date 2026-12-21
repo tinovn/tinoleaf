@@ -53,7 +53,7 @@ Across all three engines, `Fold::fold()` strips combining marks (`U+0300..U+036F
 
 ## Indexing large tables {#indexing}
 
-Tinoleaf always applies indexed predicates first — `Resource::query($user)`, active filters, and `deleted_at IS NULL` — before accent-folded `LIKE` clauses. On large tables, add indexes matching the generated expression.
+Tinoleaf always applies indexed predicates first — `Resource::query($user)`, active filters, and `deleted_at IS NULL` — before accent-folded `LIKE` clauses. When a `->belongsTo(..)` column enables `->searchable()` or `->sortable()`, Tinoleaf executes a scoped subquery against the target table (`fk IN (SELECT ...)` for search and a `NULLS LAST` scalar subquery for sorting): index the foreign-key column on the main table (such as `orders.customer_id`, `products.category_id`) and add indexes on the target title column matching the generated expression.
 
 ### PostgreSQL: `GIN` expression index with `pg_trgm` {#postgres-index}
 

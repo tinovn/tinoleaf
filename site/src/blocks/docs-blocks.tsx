@@ -30,7 +30,7 @@ import { CsvActionShowcase } from "./showcase-csv";
 import { EntryShowcase } from "./showcase-entries";
 import { FieldAndLayoutShowcase } from "./showcase-fields";
 import { RelationManagerShowcase } from "./showcase-relations";
-import { ChartWidgetShowcase } from "./showcase-widgets";
+import { ChartWidgetShowcase, DashboardPeriodShowcase } from "./showcase-widgets";
 import { CodeSample, LiveDemoCard, Rich } from "./site-parts";
 
 function Preview({ kind }: { kind: DocPreviewKind }) {
@@ -130,6 +130,9 @@ function ComponentShowcase({ kind }: { kind: DocShowcaseKind }) {
   }
   if (kind === "widget-chart") {
     return <ChartWidgetShowcase />;
+  }
+  if (kind === "widget-period") {
+    return <DashboardPeriodShowcase />;
   }
   if (kind === "relation-manager") {
     return <RelationManagerShowcase />;

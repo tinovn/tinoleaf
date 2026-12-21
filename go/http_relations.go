@@ -468,6 +468,10 @@ func (p *Panel[U]) relationSchemas(ctx context.Context, user *U, m *resourceMeta
 			can.Create = creates
 		}
 		rm := rel.schema(can)
+		var err error
+		if rm.Table, err = p.gateTableForUser(ctx, user, rel.table, rm.Table); err != nil {
+			return nil, err
+		}
 		if !writes {
 			rm.Table.Reorderable = false
 		}

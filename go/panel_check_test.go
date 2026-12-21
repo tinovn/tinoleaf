@@ -71,6 +71,11 @@ func (c *testColumn) category() *testColumn {
 	return c
 }
 
+func (c *testColumn) categoryIDTitle() *testColumn {
+	c.def.relation = belongsTo(func(x *checkCategory) *int64 { return &x.ID })
+	return c
+}
+
 func allow(context.Context, *checkUser) error { return nil }
 
 func allowRecord[M any](*M) auth.Ability[checkUser] { return allow }
@@ -129,6 +134,18 @@ func TestAValidPanelResolvesItsColumns(t *testing.T) {
 			t.Errorf("columns %d resources %d", len(m.table.schema.Columns), len(resources))
 		}
 	}
+	relSorted := panel().Resource(categories()).Resource(products(func(p *checkProduct) *Table {
+		return NewTable().
+			Column(BelongsTo(NewTextColumn(&p.CategoryID), func(c *checkCategory) *string { return &c.Name }).Sortable().Searchable()).
+			DefaultSort(&p.CategoryID, Asc)
+	}))
+	relRes, err := relSorted.check()
+	if err != nil {
+		t.Fatalf("BelongsTo sortable+searchable string relation must pass check: %v", err)
+	}
+	if ds := relRes[1].meta().table.schema.DefaultSort; ds == nil || ds.Column != "category.name" || ds.Direction != schema.SortAsc {
+		t.Fatalf("DefaultSort on BelongsTo got %+v, want category.name asc", ds)
+	}
 }
 
 func TestPanelMistakesStopTheApp(t *testing.T) {
@@ -160,9 +177,9 @@ func TestPanelMistakesStopTheApp(t *testing.T) {
 		"per page":          {panel().Resource(products(func(p *checkProduct) *Table { return plainTable(p).PerPage(30) })), "PerPage(30)"},
 		"foreign field":     {panel().Resource(products(func(p *checkProduct) *Table { return NewTable().Column(col(&other.Name)) })), "is not a column field of tinoleaf.checkProduct"},
 		"odd searchable":    {panel().Resource(products(func(p *checkProduct) *Table { return NewTable().Column(col(&p.Odd).searchable()) })), "searchable column `odd-name`"},
-		"sortable relation": {panel().Resource(categories()).Resource(products(func(p *checkProduct) *Table {
-			return NewTable().Column(col(&p.CategoryID).category().sortable())
-		})), "relationship column `category.name` cannot be sortable"},
+		"non-string searchable relation": {panel().Resource(categories()).Resource(products(func(p *checkProduct) *Table {
+			return NewTable().Column(col(&p.CategoryID).categoryIDTitle().searchable())
+		})), "must target a string field"},
 		"relation without resource": {panel().Resource(products(func(p *checkProduct) *Table {
 			return NewTable().Column(col(&p.CategoryID).category())
 		})), "no resource for `tinoleaf.checkCategory`"},

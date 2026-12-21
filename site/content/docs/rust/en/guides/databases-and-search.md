@@ -45,7 +45,7 @@ Because PostgreSQL `translate(str, from, to)` deletes any character in `from` pa
 
 ## Indexing large tables {#indexing}
 
-Tinoleaf always applies indexed scopes first—`Resource::query(user)`, active table filters, and `deleted_at IS NULL`—before evaluating `.searchable()` predicates. On tables with hundreds of thousands of rows, add database indexes matching the exact expression Tinoleaf generates.
+Tinoleaf always applies indexed scopes first—`Resource::query(user)`, active table filters, and `deleted_at IS NULL`—before evaluating `.searchable()` predicates. When a `.belongs_to(..)` column enables `.searchable()` or `.sortable()`, Tinoleaf runs a scoped subquery against the target table (`fk IN (SELECT ...)` for search and a `NULLS LAST` scalar subquery for sorting): index the foreign-key column on the main table (such as `orders.customer_id`, `products.category_id`) and add database indexes on the target title column matching the exact expression Tinoleaf generates.
 
 ### PostgreSQL: `pg_trgm` GIN expression index {#postgres-index}
 

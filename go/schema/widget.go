@@ -191,15 +191,48 @@ type StatBadge struct {
 
 // Stat is one KPI tile returned by a StatsWidget endpoint.
 type Stat struct {
-	Label       string     `json:"label"`
-	Value       float64    `json:"value"`
-	Format      StatFormat `json:"format"`
-	Currency    string     `json:"currency,omitempty"`
-	Decimals    *int       `json:"decimals,omitempty"`
-	Description string     `json:"description,omitempty"`
-	Badge       *StatBadge `json:"badge,omitempty"`
-	Icon        Icon       `json:"icon,omitempty"`
-	Color       Color      `json:"color,omitempty"`
+	Label         string     `json:"label"`
+	Value         float64    `json:"value"`
+	Format        StatFormat `json:"format"`
+	Currency      string     `json:"currency,omitempty"`
+	Decimals      *int       `json:"decimals,omitempty"`
+	Description   string     `json:"description,omitempty"`
+	Badge         *StatBadge `json:"badge,omitempty"`
+	Icon          Icon       `json:"icon,omitempty"`
+	Color         Color      `json:"color,omitempty"`
+	PreviousValue string     `json:"previous_value,omitempty"`
+}
+
+// PeriodPresetKind identifies a built-in dashboard period preset (schema/v1 1.14).
+type PeriodPresetKind string
+
+const (
+	// PeriodPresetToday selects today in panel.timezone.
+	PeriodPresetToday PeriodPresetKind = "today"
+	// PeriodPreset7d selects the last 7 calendar days including today.
+	PeriodPreset7d PeriodPresetKind = "7d"
+	// PeriodPreset30d selects the last 30 calendar days including today.
+	PeriodPreset30d PeriodPresetKind = "30d"
+	// PeriodPresetQuarter selects quarter-to-date in panel.timezone.
+	PeriodPresetQuarter PeriodPresetKind = "quarter"
+	// PeriodPresetYear selects year-to-date in panel.timezone.
+	PeriodPresetYear PeriodPresetKind = "year"
+)
+
+// PeriodPreset is one selectable period preset on the dashboard header.
+type PeriodPreset struct {
+	Value PeriodPresetKind `json:"value"`
+	Label string           `json:"label"`
+}
+
+// DashboardPeriodSpec is the page-level period picker configuration emitted on Page.period.
+type DashboardPeriodSpec struct {
+	Presets        []PeriodPreset   `json:"presets"`
+	DefaultPeriod  PeriodPresetKind `json:"default_period"`
+	AllowCustom    bool             `json:"allow_custom,omitzero"`
+	AllowCompare   bool             `json:"allow_compare,omitzero"`
+	DefaultCompare bool             `json:"default_compare,omitzero"`
+	MaxDays        int              `json:"max_days,omitzero"`
 }
 
 // StatsData is the response of GET {path}/_widgets/{id} for a StatsWidget.
