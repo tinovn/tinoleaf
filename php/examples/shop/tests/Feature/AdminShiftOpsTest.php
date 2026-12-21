@@ -81,10 +81,10 @@ final class AdminShiftOpsTest extends TestCase
         }
 
         $this->actingAs($guestShopper)
-            ->putJson('/admin/_pages/shift-ops/_forms/handover-note', [])
+            ->putJson('/admin/_pages/shift-ops/_forms/handover-note', [], [], JSON_FORCE_OBJECT)
             ->assertForbidden();
         $this->actingAs($guestShopper)
-            ->postJson('/admin/_pages/shift-ops/_actions/ping-kitchen', [])
+            ->postJson('/admin/_pages/shift-ops/_actions/ping-kitchen', [], [], JSON_FORCE_OBJECT)
             ->assertForbidden();
 
         // 2. SPA HTML shell at /admin/shift-ops returns 200.
@@ -142,7 +142,7 @@ final class AdminShiftOpsTest extends TestCase
 
         // 6. Header action `ping-kitchen` returns ActionResult toast.
         $actRes = $this->actingAs($boss)
-            ->postJson('/admin/_pages/shift-ops/_actions/ping-kitchen', [])
+            ->postJson('/admin/_pages/shift-ops/_actions/ping-kitchen', [], [], JSON_FORCE_OBJECT)
             ->assertOk();
         $this->assertSchema('ActionResult', $actRes);
         $this->assertSame('Đã gửi nhắc nhở tới quầy bếp', $actRes->json('notification.title'));

@@ -309,7 +309,8 @@ final class CustomPageHttpTest extends TestCase
         $this->assertSame('CN-Q1', $reloaded['data']['locked_branch']);
         $this->assertSame('Bánh ngọt', $reloaded['labels']['category_id']);
 
-        $this->actingAs($admin)->postJson('/admin/_pages/shift-ops/_actions/ping-kitchen', [])->assertStatus(422);
+        $this->actingAs($admin)->postJson('/admin/_pages/shift-ops/_actions/ping-kitchen', [])->assertStatus(400);
+        $this->actingAs($admin)->postJson('/admin/_pages/shift-ops/_actions/ping-kitchen', [], [], JSON_FORCE_OBJECT)->assertStatus(422);
         $okAct = $this->actingAs($admin)->postJson('/admin/_pages/shift-ops/_actions/ping-kitchen', [
             'reason' => 'Đơn gấp bàn 4',
             'data' => ['station' => 'Quầy bánh nóng'],
