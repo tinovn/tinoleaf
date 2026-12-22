@@ -213,7 +213,7 @@ export function DemoCustomizer({
                         )}
                       >
                         <DuoIcon name={item.icon as DuoIconName} className="size-[18px] shrink-0" />
-                        <span className="min-w-0 flex-1 truncate text-[12.5px] sm:text-[13px]">{item.name}</span>
+                        <span className="min-w-0 flex-1 truncate text-[12.5px] sm:text-[13px]">{item.shortName}</span>
                         <span
                           aria-hidden="true"
                           data-palette-swatch={item.palette}

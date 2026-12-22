@@ -165,7 +165,7 @@ describe("DemoHubPage and DemoCustomizer", () => {
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
 
     // Click another industry in the drawer -> triggers switch to that industry's overview
-    await user.click(within(dialog).getByRole("button", { name: "Kinh doanh và hợp đồng" }));
+    await user.click(within(dialog).getByRole("button", { name: "Kinh doanh" }));
     expect(onSwitchIndustry).toHaveBeenCalledWith("kinh-doanh");
 
     // Reopen and press reset

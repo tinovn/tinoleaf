@@ -197,7 +197,8 @@ test("selects industry from /demo, switches colour & industry via sticky drawer,
   // Switch to Kinh doanh và hợp đồng if registered -> opens its Tổng quan while preserving chosen font & dark theme
   await trigger.click();
   const kdButton = page.getByRole("dialog", { name: "Đổi ngành, đổi màu" }).getByRole("button", {
-    name: "Kinh doanh và hợp đồng",
+    name: "Kinh doanh",
+    exact: true,
   });
   if ((await kdButton.count()) > 0) {
     await kdButton.click();
