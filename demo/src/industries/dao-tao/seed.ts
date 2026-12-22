@@ -201,9 +201,13 @@ export function seedDaoTao({ anchorDate }: DemoSeedContext): DemoSeedData {
     };
   });
 
-  for (const cls of classes) {
-    const count = enrolledMap.get(cls._key) ?? 0;
-    cls.enrolled_count = Math.min(count, Number(cls.capacity ?? 20));
+  for (let i = 0; i < classes.length; i++) {
+    const cls = classes[i]!;
+    const cap = Number(cls.capacity ?? 20);
+    const actualCount = enrolledMap.get(cls._key) ?? 0;
+    // Realistic class size 8..24 learners, never exceeding capacity and always >= actual seeded student rows
+    const targetSize = Math.min(cap, Math.max(8, actualCount + 8 + ((i * 5) % 13)));
+    cls.enrolled_count = targetSize;
   }
 
   // 4. Tuition invoices (`hoc-phi`, 108 records evenly spread over 96 days: ~1.1/day with mild ~+12% recent growth)

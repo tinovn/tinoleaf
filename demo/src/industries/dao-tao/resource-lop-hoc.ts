@@ -112,11 +112,10 @@ export const lopHocResource: DemoResourceSpec = {
     ],
     default_tab: "tat-ca",
     columns: [
-      { type: "text", name: "code", label: "Mã lớp", mono: true, copyable: true, searchable: true, sortable: true },
-      { type: "text", name: "name", label: "Tên lớp học", description: "teacher.name", limit: 30, searchable: true, sortable: true },
-      { type: "badge", name: "program", label: "Chương trình", sortable: true, options: PROGRAM_BADGES, hide_below: "md" },
-      { type: "date", name: "start_date", label: "Khai giảng", format: "date", lunar: true, sortable: true },
-      { type: "number", name: "enrolled_count", label: "Sĩ số", suffix: "người", sortable: true, summaries: ["sum", "avg"], hide_below: "lg" },
+      { type: "text", name: "code", label: "Mã lớp", mono: true, searchable: true, sortable: true },
+      { type: "text", name: "name", label: "Tên lớp học", description: "teacher.name", limit: 28, searchable: true, sortable: true },
+      { type: "badge", name: "program", label: "Bộ môn", sortable: true, options: PROGRAM_BADGES, hide_below: "md" },
+      { type: "number", name: "enrolled_count", label: "Sĩ số", suffix: "học viên", sortable: true, summaries: ["sum", "avg"] },
       {
         type: "money",
         name: "tuition_fee",

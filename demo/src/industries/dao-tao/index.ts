@@ -32,8 +32,6 @@ export default defineIndustry({
   description:
     "Điều phối lớp học theo khoá, quản lý hồ sơ học viên, phân công giáo viên, theo dõi công nợ học phí và điểm danh từng buổi.",
   icon: "blocks",
-  area: "staff",
-  environmentLabel: "Bản dùng thử",
   appearance: {
     palette: "ocean",
     font: "nunito",
@@ -317,7 +315,7 @@ export default defineIndustry({
           const total = values.reduce((a, b) => a + b, 0);
           return {
             labels,
-            series: [{ name: "Số học viên", color: "info", values }],
+            series: [{ name: "Số học viên", values }],
             summary: `${total.toLocaleString("vi-VN")} học viên`,
           };
         },

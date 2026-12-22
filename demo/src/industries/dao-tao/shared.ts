@@ -16,11 +16,11 @@ export const TRAINING_PROGRAMS = [
 ] as const;
 
 export const PROGRAM_BADGES: [BadgeOption, ...BadgeOption[]] = [
-  { value: "tieng_anh", label: "Tiếng Anh giao tiếp", color: "info" },
-  { value: "luyen_thi", label: "Luyện thi chứng chỉ", color: "warning" },
-  { value: "tin_hoc", label: "Tin học văn phòng", color: "neutral" },
-  { value: "lap_trinh", label: "Lập trình ứng dụng", color: "success" },
-  { value: "thiet_ke", label: "Thiết kế đồ hoạ", color: "danger" },
+  { value: "tieng_anh", label: "Tiếng Anh", color: "info" },
+  { value: "luyen_thi", label: "Chứng chỉ", color: "warning" },
+  { value: "tin_hoc", label: "Tin học", color: "neutral" },
+  { value: "lap_trinh", label: "Lập trình", color: "success" },
+  { value: "thiet_ke", label: "Đồ hoạ", color: "danger" },
 ];
 
 export const CLASS_STATUS_BADGES: [BadgeOption, ...BadgeOption[]] = [
