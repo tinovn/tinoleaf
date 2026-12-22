@@ -18,6 +18,8 @@ final class Textarea extends Field
 
     private ?string $default = null;
 
+    private bool $characterCount = true;
+
     public static function make(string $name): self
     {
         return new self($name);
@@ -41,6 +43,18 @@ final class Textarea extends Field
         $this->maxLength = $length;
 
         return $this;
+    }
+
+    public function characterCount(bool $enabled = true): self
+    {
+        $this->characterCount = $enabled;
+
+        return $this;
+    }
+
+    public function hasCharacterCount(): bool
+    {
+        return $this->characterCount;
     }
 
     public function default(string $value): self
@@ -90,6 +104,8 @@ final class Textarea extends Field
             default: $this->default,
             max_length: $this->maxLength,
             rows: $this->rows,
+            no_character_count: ! $this->characterCount,
+            keep_on_create_another: $this->keepOnCreateAnother,
         );
     }
 }

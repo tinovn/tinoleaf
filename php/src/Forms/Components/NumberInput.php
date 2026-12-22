@@ -121,6 +121,7 @@ final class NumberInput extends Field
             max: $this->max,
             step: $this->step,
             suffix: $this->optionalText($this->suffix),
+            keep_on_create_another: $this->keepOnCreateAnother,
         );
     }
 

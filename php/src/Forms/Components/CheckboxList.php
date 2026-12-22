@@ -225,6 +225,7 @@ final class CheckboxList extends Field
             bulk_toggleable: $this->bulkToggleable,
             min_items: $this->minItems,
             max_items: $this->maxItems,
+            keep_on_create_another: $this->keepOnCreateAnother,
         );
     }
 }

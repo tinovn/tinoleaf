@@ -210,6 +210,7 @@ final class Select extends Field
             searchable: $this->searchable,
             options_from_server: $this->optionsUsing !== null,
             depends_on: $this->dependsOn,
+            keep_on_create_another: $this->keepOnCreateAnother,
         );
     }
 

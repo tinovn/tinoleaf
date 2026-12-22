@@ -73,6 +73,7 @@ final class DateTimePicker extends Field
             span: $this->span,
             default: $this->default,
             lunar: $this->lunar,
+            keep_on_create_another: $this->keepOnCreateAnother,
         );
     }
 }

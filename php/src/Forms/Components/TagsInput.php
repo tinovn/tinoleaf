@@ -129,6 +129,7 @@ final class TagsInput extends Field
             suggestions: $this->suggestions,
             max_items: $this->maxItems,
             max_tag_length: $this->maxTagLength,
+            keep_on_create_another: $this->keepOnCreateAnother,
         );
     }
 }
