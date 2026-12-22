@@ -27,6 +27,7 @@ import { seedChoThueNha } from "./seed";
 export default defineIndustry({
   id: "cho-thue-nha",
   name: "Cho thuê căn hộ",
+  shortName: "Cho thuê",
   description:
     "Quản lý toà nhà, quỹ căn hộ, hợp đồng thuê theo kỳ hạn, khách lưu trú và đối soát hoá đơn tiền phòng điện nước hằng tháng.",
   icon: "key",

@@ -106,10 +106,10 @@ export const hopDongThueResource: DemoResourceSpec = {
       const monthlyRent = active.reduce((s, r) => s + Number(r.monthly_rent ?? 0), 0);
       const totalDeposit = active.reduce((s, r) => s + Number(r.deposit_amount ?? 0), 0);
       return [
-        { id: "ctn-kpi-active", value: active.length },
-        { id: "ctn-kpi-expiring", value: expiring.length },
-        { id: "ctn-kpi-rent", value: monthlyRent },
-        { id: "ctn-kpi-deposit", value: totalDeposit },
+        { id: "ctn-kpi-active", value: active.length, note: "Hợp đồng đang có hiệu lực" },
+        { id: "ctn-kpi-expiring", value: expiring.length, note: "Cần liên hệ gia hạn sớm" },
+        { id: "ctn-kpi-rent", value: monthlyRent, note: "Tổng giá thuê theo hợp đồng" },
+        { id: "ctn-kpi-deposit", value: totalDeposit, note: "Đang giữ theo kỳ hạn thuê" },
       ];
     },
   },
@@ -403,6 +403,31 @@ export const hopDongThueResource: DemoResourceSpec = {
               { type: "textarea", name: "renewal_note", label: "Ghi chú gia hạn hoặc bàn giao", span: "full", rows: 3 },
             ],
           },
+        ],
+      },
+    ],
+  },
+  infolistEntryVisible: (entryName, record) => {
+    if (entryName === "renewal_note") {
+      return typeof record.renewal_note === "string" && record.renewal_note.trim().length > 0;
+    }
+    return true;
+  },
+  quickViewInfolist: {
+    columns: 1,
+    sections: [
+      {
+        title: "Tóm tắt hợp đồng thuê",
+        columns: 1,
+        entries: [
+          { type: "text", name: "code", label: "Mã hợp đồng", mono: true, copyable: true },
+          { type: "badge", name: "status", label: "Trạng thái", options: LEASE_STATUS_BADGES },
+          { type: "text", name: "building.name", label: "Toà nhà" },
+          { type: "text", name: "apartment.name", label: "Căn hộ" },
+          { type: "text", name: "tenant.name", label: "Khách thuê" },
+          { type: "date", name: "end_date", label: "Ngày hết hạn", format: "date", lunar: true },
+          { type: "money", name: "monthly_rent", label: "Tiền thuê tháng", currency: "VND" },
+          { type: "money", name: "deposit_amount", label: "Tiền đặt cọc", currency: "VND" },
         ],
       },
     ],

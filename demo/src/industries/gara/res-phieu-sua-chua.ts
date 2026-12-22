@@ -115,10 +115,10 @@ export const phieuSuaChuaResource: DemoResourceSpec = {
       const revenue = done.reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
       const avg = done.length > 0 ? Math.round(revenue / done.length) : 0;
       return [
-        { id: "gara-kpi-in-shop", value: inShop },
-        { id: "gara-kpi-ready", value: ready },
-        { id: "gara-kpi-revenue", value: revenue },
-        { id: "gara-kpi-avg", value: avg },
+        { id: "gara-kpi-in-shop", value: inShop, note: "Đang tiếp nhận và sửa chữa" },
+        { id: "gara-kpi-ready", value: ready, note: "Đã nghiệm thu chạy thử" },
+        { id: "gara-kpi-revenue", value: revenue, note: "Cộng từ phiếu đã bàn giao" },
+        { id: "gara-kpi-avg", value: avg, note: "Bình quân mỗi phiếu hoàn tất" },
       ];
     },
   },
@@ -428,6 +428,29 @@ export const phieuSuaChuaResource: DemoResourceSpec = {
               },
             ],
           },
+        ],
+      },
+    ],
+  },
+  infolistEntryVisible: (entryName, record) => {
+    if (entryName === "cancel_reason") return record.status === "da_huy";
+    return true;
+  },
+  quickViewInfolist: {
+    columns: 1,
+    sections: [
+      {
+        title: "Tóm tắt phiếu sửa chữa",
+        columns: 1,
+        entries: [
+          { type: "text", name: "code", label: "Mã phiếu", mono: true, copyable: true },
+          { type: "badge", name: "status", label: "Trạng thái", options: REPAIR_STATUS_BADGES },
+          { type: "text", name: "vehicle.plate", label: "Biển số mẫu", mono: true },
+          { type: "text", name: "vehicle_owner", label: "Chủ xe" },
+          { type: "text", name: "mechanic.name", label: "Thợ phụ trách" },
+          { type: "text", name: "bay_name", label: "Cầu nâng" },
+          { type: "date", name: "promised_at", label: "Hẹn giao xe", format: "datetime" },
+          { type: "money", name: "total_amount", label: "Tổng chi phí", currency: "VND" },
         ],
       },
     ],

@@ -74,10 +74,10 @@ export const nhanVienResource: DemoResourceSpec = {
       const baseSum = active.reduce((s, r) => s + Number(r.base_salary ?? 0), 0);
       const rate = active.length > 0 ? (official.length / active.length) * 100 : 0;
       return [
-        { id: "hr-kpi-active", value: active.length },
-        { id: "hr-kpi-probation", value: probation.length },
-        { id: "hr-kpi-payroll", value: baseSum },
-        { id: "hr-kpi-official", value: Number(rate.toFixed(1)) },
+        { id: "hr-kpi-active", value: active.length, note: "Nhân sự đang công tác" },
+        { id: "hr-kpi-probation", value: probation.length, note: "Cần đánh giá cuối kỳ" },
+        { id: "hr-kpi-payroll", value: baseSum, note: "Tổng lương cơ bản tháng" },
+        { id: "hr-kpi-official", value: Number(rate.toFixed(1)), note: "Trên tổng nhân sự làm việc" },
       ];
     },
   },
@@ -381,6 +381,29 @@ export const nhanVienResource: DemoResourceSpec = {
               { type: "textarea", name: "notes", label: "Ghi chú nhân sự", span: "full", rows: 2 },
             ],
           },
+        ],
+      },
+    ],
+  },
+  infolistEntryVisible: (entryName, record) => {
+    if (entryName === "notes") return typeof record.notes === "string" && record.notes.trim().length > 0;
+    return true;
+  },
+  quickViewInfolist: {
+    columns: 1,
+    sections: [
+      {
+        title: "Tóm tắt hồ sơ nhân viên",
+        columns: 1,
+        entries: [
+          { type: "text", name: "code", label: "Mã nhân viên", mono: true, copyable: true },
+          { type: "badge", name: "status", label: "Trạng thái", options: EMPLOYEE_STATUS_BADGES },
+          { type: "text", name: "full_name", label: "Họ và tên" },
+          { type: "text", name: "job_title", label: "Chức danh" },
+          { type: "text", name: "department.name", label: "Phòng ban" },
+          { type: "badge", name: "contract_type", label: "Loại hợp đồng", options: CONTRACT_TYPE_BADGES },
+          { type: "money", name: "base_salary", label: "Lương cơ bản", currency: "VND" },
+          { type: "number", name: "annual_leave_balance", label: "Phép năm còn lại", suffix: "ngày" },
         ],
       },
     ],

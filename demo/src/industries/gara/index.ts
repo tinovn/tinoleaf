@@ -28,6 +28,7 @@ import { seedGara } from "./seed";
 export default defineIndustry({
   id: "gara",
   name: "Gara ô tô",
+  shortName: "Gara",
   description:
     "Điều phối phiếu sửa chữa theo cầu nâng, hồ sơ xe của khách, tồn kho phụ tùng, đội ngũ thợ kỹ thuật và lịch hẹn bảo dưỡng.",
   icon: "gear",

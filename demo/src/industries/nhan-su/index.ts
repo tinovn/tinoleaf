@@ -27,6 +27,7 @@ import { seedNhanSu } from "./seed";
 export default defineIndustry({
   id: "nhan-su",
   name: "Nhân sự",
+  shortName: "Nhân sự",
   description:
     "Quản lý hồ sơ nhân viên, cơ cấu phòng ban, chấm công, phê duyệt nghỉ phép, bảng lương thực lĩnh và tuyển dụng ứng viên.",
   icon: "users",
