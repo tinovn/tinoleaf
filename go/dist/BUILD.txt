@@ -1,4 +1,4 @@
-renderer 0.3.1
+renderer 0.3.2
 schema 1
 tino-ui 2.22.1
 source unknown
