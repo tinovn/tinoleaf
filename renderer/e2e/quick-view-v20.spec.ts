@@ -65,27 +65,35 @@ test.describe("quick-view drawer v1.20 on /admin/customers", () => {
     await expect(drawer).toBeHidden();
 
     await page.getByRole("button", { name: "Thường", exact: true }).click();
-    await expect(table.locator("tbody tr").first()).toBeVisible();
+    await expect(page).toHaveURL(/regular/);
+    await expect(table.locator("tbody tr").first()).toContainText("Thường");
     const regularName = ((await table.locator("tbody tr").first().locator("td").nth(1).innerText()).split("\n")[0] ?? "").trim();
 
     await table.getByRole("button", { name: /^Xem nhanh:/ }).first().click();
-    await expect(drawer).toBeVisible();
-    const upgradeBtn = drawer.getByRole("button", { name: "Nâng hạng Thân thiết" });
+    const customerDrawer = page.getByRole("dialog", { name: regularName });
+    await expect(customerDrawer).toBeVisible();
+    const upgradeBtn = customerDrawer.getByRole("button", { name: "Nâng hạng Thân thiết" });
     await expect(upgradeBtn).toBeVisible();
     await upgradeBtn.click();
 
     const confirmDialog = page.getByRole("dialog", { name: "Nâng hạng khách hàng?" });
     await expect(confirmDialog).toBeVisible();
     await confirmDialog.getByRole("button", { name: "Nâng hạng Thân thiết" }).click();
+    await expect(confirmDialog).toBeHidden();
 
     // Both the drawer updates to "Thân thiết" (and stays open even though the "Thường" filter removed the row),
     // and clearing the filter shows the upgraded customer with "Thân thiết" badge on the table!
-    await expect(drawer).toContainText("Thân thiết");
+    await expect(customerDrawer).toContainText("Thân thiết");
     await expect(upgradeBtn).toBeHidden();
-    await drawer.getByRole("button", { name: "Đóng" }).first().click();
-    await expect(drawer).toBeHidden();
+    await customerDrawer.getByRole("button", { name: "Đóng" }).first().click();
+    await expect(customerDrawer).toBeHidden();
 
-    await page.getByRole("button", { name: "Thường", exact: true }).click();
+    // Table already refreshed and no longer shows the upgraded customer under "Thường".
+    await expect(table.locator("tbody tr", { hasText: regularName })).toHaveCount(0);
+
+    // Switching the tier chip to "Thân thiết" finds the upgraded customer with "Thân thiết" badge.
+    await page.getByRole("button", { name: "Thân thiết", exact: true }).click();
+    await expect(page).toHaveURL(/vip/);
     await page.getByRole("searchbox").fill(regularName);
     const upgradedRow = table.locator("tbody tr", { hasText: regularName }).first();
     await expect(upgradedRow).toContainText("Thân thiết");
