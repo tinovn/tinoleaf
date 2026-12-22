@@ -231,6 +231,7 @@ pub(crate) fn view_page(
         description: None,
         blocks: Vec::new(),
         period: None,
+        list_kpis: None,
     }
 }
 
@@ -343,6 +344,8 @@ pub(crate) async fn project_record<R: Resource>(
         urls,
         can,
         version,
+        title: None,
+        actions: Vec::new(),
     })
 }
 

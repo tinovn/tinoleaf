@@ -70,6 +70,7 @@ impl<M> From<Textarea<M>> for FormField<M> {
         let kind = FieldKind::Textarea {
             max_length: field.max_length,
             rows: field.rows,
+            no_character_count: false,
         };
         FormField::new(field.base.spec(kind, None))
     }

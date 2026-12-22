@@ -413,6 +413,7 @@ impl<M: Model> Table<M> {
             tabs: tab_schemas,
             default_tab,
             saved_views: None,
+            quick_view: false,
         };
         let mut spec = TableSpec {
             schema,

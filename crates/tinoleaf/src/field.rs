@@ -155,6 +155,7 @@ impl FieldBase {
                 placeholder: self.placeholder,
                 span: self.span,
                 default: self.default,
+                keep_on_create_another: false,
                 kind,
             },
             relation,
@@ -394,6 +395,7 @@ impl<M> From<TextInput<M>> for FormField<M> {
             suffix: field.suffix,
             vn_format: field.vn_format,
             phone_e164: field.phone_e164,
+            no_character_count: false,
         };
         FormField::new(field.base.spec(kind, None))
     }

@@ -671,6 +671,7 @@ fn check_field(
         max_files,
         max_kb,
         accept,
+        ..
     } = &field.schema.kind
     {
         check_file_upload(where_form, name, *image, *multiple, *max_files, *max_kb, accept)?;

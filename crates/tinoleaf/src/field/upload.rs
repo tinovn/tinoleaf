@@ -120,6 +120,7 @@ impl<M> From<FileUpload<M>> for FormField<M> {
             max_files: field.max_files,
             max_kb: field.max_kb.unwrap_or(DEFAULT_MAX_KB),
             accept,
+            no_constraints_hint: false,
         };
         let mut spec = field.base.spec(kind, None);
         spec.upload = Some(UploadSpec {
