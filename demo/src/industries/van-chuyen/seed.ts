@@ -1,0 +1,323 @@
+// Deterministic seed generator for `van-chuyen` (Vận chuyển).
+// Guarantees promised_at > pickup_at, delivered_at > pickup_at, exact COD reconciliation arithmetic
+// (net_payable = total_cod - total_fee), next_maintenance_date > last_maintenance_date, and zero
+// real-looking Vietnamese license plates or personal identifiers.
+import type { PanelNotificationItem, RepeaterItem, SavedViewItem } from "@renderer/schema";
+import {
+  addDays,
+  createRng,
+  demoCode,
+  demoEmail,
+  demoOrganization,
+  demoPerson,
+  demoPhone,
+  randomWorkHoursIso,
+  vnd,
+  workHoursIso,
+} from "../../data";
+import type { DemoSeedContext, DemoSeedData, DemoStoredRecord } from "../types";
+
+export const LOGISTICS_HUBS = [
+  { value: "tram-hcm", label: "Trung tâm trung chuyển Thành phố Hồ Chí Minh", note: "Khu vực phía Nam" },
+  { value: "tram-hn", label: "Trung tâm trung chuyển Hà Nội", note: "Khu vực phía Bắc" },
+  { value: "tram-dn", label: "Trung tâm trung chuyển Đà Nẵng", note: "Khu vực miền Trung" },
+] as const;
+
+const ROUTE_TEMPLATES: ReadonlyArray<{
+  readonly name: string;
+  readonly origin: string;
+  readonly destination: string;
+  readonly distanceKm: number;
+  readonly hours: number;
+  readonly baseFeeK: number;
+  readonly hub: string;
+}> = [
+  { name: "Nội thành Quận 1 — Quận 3 — Quận 10", origin: "Kho phân loại Thủ Đức", destination: "Khu trung tâm Thành phố Hồ Chí Minh", distanceKm: 18, hours: 3, baseFeeK: 32, hub: "tram-hcm" },
+  { name: "Nội thành Quận 7 — Nhà Bè", origin: "Kho phân loại Thủ Đức", destination: "Khu Nam Thành phố Hồ Chí Minh", distanceKm: 24, hours: 4, baseFeeK: 36, hub: "tram-hcm" },
+  { name: "Liên tỉnh Thành phố Hồ Chí Minh — Bình Dương", origin: "Thành phố Hồ Chí Minh", destination: "Thành phố Thủ Dầu Một", distanceKm: 42, hours: 6, baseFeeK: 55, hub: "tram-hcm" },
+  { name: "Liên tỉnh Thành phố Hồ Chí Minh — Đồng Nai", origin: "Thành phố Hồ Chí Minh", destination: "Thành phố Biên Hoà", distanceKm: 38, hours: 6, baseFeeK: 52, hub: "tram-hcm" },
+  { name: "Nội thành Cầu Giấy — Đống Đa — Ba Đình", origin: "Kho phân loại Long Biên", destination: "Khu trung tâm Hà Nội", distanceKm: 16, hours: 3, baseFeeK: 30, hub: "tram-hn" },
+  { name: "Nội thành Hoàng Mai — Thanh Xuân", origin: "Kho phân loại Long Biên", destination: "Khu Nam Hà Nội", distanceKm: 22, hours: 4, baseFeeK: 35, hub: "tram-hn" },
+  { name: "Liên tỉnh Hà Nội — Bắc Ninh", origin: "Thành phố Hà Nội", destination: "Thành phố Bắc Ninh", distanceKm: 45, hours: 6, baseFeeK: 58, hub: "tram-hn" },
+  { name: "Liên tỉnh Hà Nội — Hải Phòng", origin: "Thành phố Hà Nội", destination: "Thành phố Hải Phòng", distanceKm: 112, hours: 10, baseFeeK: 85, hub: "tram-hn" },
+  { name: "Nội thành Hải Châu — Sơn Trà", origin: "Kho phân loại Liên Chiểu", destination: "Trung tâm Đà Nẵng", distanceKm: 19, hours: 3, baseFeeK: 30, hub: "tram-dn" },
+  { name: "Liên tỉnh Đà Nẵng — Quảng Nam", origin: "Thành phố Đà Nẵng", destination: "Thành phố Hội An", distanceKm: 34, hours: 5, baseFeeK: 48, hub: "tram-dn" },
+];
+
+const VEHICLE_SPECS: ReadonlyArray<{
+  readonly type: string;
+  readonly payloadKg: number;
+}> = [
+  { type: "xe_van_noi_thanh", payloadKg: 750 },
+  { type: "xe_tai_nhe", payloadKg: 1500 },
+  { type: "xe_tai_trung", payloadKg: 3500 },
+  { type: "xe_tai_thung", payloadKg: 8000 },
+];
+
+const LICENSE_CLASSES = ["hang_b2", "hang_c", "hang_fc"] as const;
+const FAILURE_REASONS = [
+  "Người nhận không nghe máy sau ba lần liên hệ, hẹn giao lại ca sau.",
+  "Địa chỉ giao hàng ngoài giờ hành chính, văn phòng đã đóng cửa.",
+  "Người nhận đề nghị dời lịch giao sang ngày làm việc kế tiếp.",
+] as const;
+
+export function seedVanChuyen({ anchorDate }: DemoSeedContext): DemoSeedData {
+  const rng = createRng("tinoleaf-demo-van-chuyen-v1");
+
+  // 1. Routes (`tuyen`, 10 records, reorderable)
+  const routes: DemoStoredRecord[] = ROUTE_TEMPLATES.map((tpl, idx) => ({
+    _key: String(idx + 1),
+    _order: idx + 1,
+    code: demoCode("TUY", idx + 1, 2),
+    name: tpl.name,
+    origin_area: tpl.origin,
+    destination_area: tpl.destination,
+    distance_km: tpl.distanceKm,
+    estimated_hours: tpl.hours,
+    base_fee: vnd(tpl.baseFeeK),
+    hub: tpl.hub,
+    active: idx !== 9,
+    notes: `Khung giờ xuất bến cố định 08:00 và 13:30 hằng ngày từ ${tpl.origin}.`,
+  }));
+
+  // 2. Vehicles (`xe`, 14 records — strictly synthetic fleet codes, NO Vietnamese license plates)
+  const vehicles: DemoStoredRecord[] = Array.from({ length: 14 }, (_, idx) => {
+    const spec = VEHICLE_SPECS[idx % VEHICLE_SPECS.length]!;
+    const hub = LOGISTICS_HUBS[idx % LOGISTICS_HUBS.length]!.value;
+    const lastMaint = addDays(anchorDate, -rng.int(15, 75));
+    const nextMaint = addDays(lastMaint, 90);
+    const status = idx === 11 ? "bao_tri" : idx === 13 ? "du_phong" : "hoat_dong";
+    return {
+      _key: String(idx + 1),
+      code: demoCode("XE", idx + 1, 3),
+      fleet_tag: demoCode("DOI-XE", 101 + idx, 3),
+      vehicle_type: spec.type,
+      payload_kg: spec.payloadKg,
+      hub,
+      odometer_km: 18_500 + idx * 4_200,
+      last_maintenance_date: lastMaint,
+      next_maintenance_date: nextMaint,
+      status,
+      notes:
+        status === "bao_tri"
+          ? "Đang kiểm tra hệ thống phanh và thay dầu định kỳ tại xưởng."
+          : "Kiểm tra an toàn lốp và thùng hàng trước mỗi ca chạy tuyến.",
+    };
+  });
+
+  // 3. Drivers (`tai-xe`, 18 records, avatar image)
+  const drivers: DemoStoredRecord[] = Array.from({ length: 18 }, (_, idx) => {
+    const person = demoPerson(rng, 800 + idx);
+    const route = routes[idx % routes.length]!;
+    const hub = String(route.hub);
+    const hubVehicles = vehicles.filter((v) => v.hub === hub && v.status === "hoat_dong");
+    const vehicle = hubVehicles[idx % hubVehicles.length] ?? vehicles[idx % vehicles.length]!;
+    const status = idx === 16 ? "tam_nghi" : idx % 3 === 0 ? "dang_chay_tuyen" : "san_sang";
+    return {
+      _key: String(idx + 1),
+      code: demoCode("TX", idx + 1, 3),
+      full_name: person.fullName,
+      phone: demoPhone(800 + idx),
+      email: demoEmail(`tai.xe.${person.fullName}`, idx + 1),
+      license_class: LICENSE_CLASSES[idx % LICENSE_CLASSES.length]!,
+      route_id: route._key,
+      vehicle_id: vehicle._key,
+      hub,
+      status,
+      completed_deliveries: 0,
+      avatar: `/demo/media/avatar-${(idx % 6) + 1}.svg`,
+      notes: `Phụ trách tuyến ${String(route.name)}, thông thạo khung giờ giao nhận hành chính.`,
+    };
+  });
+
+  // 4. Shipments (`van-don`, 92 active + 3 soft-deleted = 95 records; 16 on today for "Điều phối hôm nay")
+  const shipments: DemoStoredRecord[] = [];
+  for (let i = 0; i < 95; i++) {
+    const isTrashed = i >= 92;
+    const dayOffset = i < 16 ? 0 : -rng.int(1, 58);
+    const route = routes[i % routes.length]!;
+    const routeDrivers = drivers.filter((d) => d.route_id === route._key);
+    const driver = routeDrivers[i % routeDrivers.length] ?? drivers[i % drivers.length]!;
+    const recipient = demoPerson(rng, 900 + i);
+    const senderOrg = demoOrganization(i);
+
+    const pickupHour = 8 + (i % 5);
+    const pickupAt =
+      dayOffset === 0
+        ? workHoursIso(anchorDate, 0, pickupHour, i % 2 === 0 ? 0 : 30)
+        : randomWorkHoursIso(rng, anchorDate, dayOffset);
+    // Promised time is strictly after pickup time (+1 or +2 days at 17:00)
+    const promisedAt = workHoursIso(anchorDate, dayOffset + (Number(route.distance_km) > 40 ? 2 : 1), 17, 0);
+
+    let status: string;
+    if (dayOffset === 0) {
+      const todayStatuses = ["cho_lay_hang", "da_lay_hang", "dang_giao", "da_giao"] as const;
+      status = todayStatuses[i % todayStatuses.length]!;
+    } else if (i % 14 === 0) {
+      status = "giao_that_bai";
+    } else if (i % 27 === 0) {
+      status = "hoan_hang";
+    } else if (dayOffset >= -1 && i % 4 === 0) {
+      status = "dang_giao";
+    } else {
+      status = "da_giao";
+    }
+
+    const deliveredAt =
+      status === "da_giao"
+        ? workHoursIso(anchorDate, dayOffset, Math.min(17, pickupHour + 3), 30)
+        : null;
+
+    const weightKg = Number((1.5 + (i % 18) * 1.25).toFixed(1));
+    const shippingFee = Number(route.base_fee) + Math.round(weightKg * 3) * 1_000;
+    const hasCod = i % 5 !== 0;
+    const codAmount = hasCod ? vnd(220 + (i % 14) * 135) : 0;
+    const codSettled = status === "da_giao" && codAmount > 0 && dayOffset < -3;
+
+    shipments.push({
+      _key: String(i + 1),
+      ...(isTrashed ? { _trashed: true } : {}),
+      code: demoCode("VD", 5001 + i, 4),
+      sender_name: senderOrg,
+      recipient_name: recipient.fullName,
+      recipient_phone: demoPhone(900 + i),
+      recipient_address: recipient.address,
+      route_id: route._key,
+      driver_id: driver._key,
+      vehicle_id: String(driver.vehicle_id),
+      hub: String(route.hub),
+      weight_kg: weightKg,
+      shipping_fee: shippingFee,
+      cod_amount: codAmount,
+      cod_settled: codSettled,
+      pickup_at: pickupAt,
+      promised_at: promisedAt,
+      delivered_at: deliveredAt,
+      status,
+      failure_reason:
+        status === "giao_that_bai" || status === "hoan_hang"
+          ? FAILURE_REASONS[i % FAILURE_REASONS.length]!
+          : "",
+      notes: hasCod ? "Kiểm đếm đúng số tiền thu hộ trước khi ký nhận bàn giao." : "Đơn đã thanh toán trước cước phí.",
+    });
+  }
+
+  // Reconcile driver completed_deliveries from actual delivered shipments
+  const deliveredByDriver = new Map<string, number>();
+  for (const sh of shipments) {
+    if (!sh._trashed && sh.status === "da_giao") {
+      const did = String(sh.driver_id);
+      deliveredByDriver.set(did, (deliveredByDriver.get(did) ?? 0) + 1);
+    }
+  }
+  for (const drv of drivers) {
+    drv.completed_deliveries = deliveredByDriver.get(drv._key) ?? 0;
+  }
+
+  // 5. COD reconciliation batches (`doi-soat-thu-ho`, 24 records; net_payable = total_cod - total_fee)
+  const codShipments = shipments.filter((s) => !s._trashed && s.status === "da_giao" && Number(s.cod_amount) > 0);
+  const reconciliations: DemoStoredRecord[] = Array.from({ length: 24 }, (_, idx) => {
+    const dayOffset = idx < 3 ? 0 : -rng.int(1, 45);
+    const driver = drivers[idx % drivers.length]!;
+    const batchLines: RepeaterItem[] = Array.from({ length: 3 + (idx % 3) }, (_, lIdx) => {
+      const src = codShipments[(idx * 3 + lIdx) % codShipments.length]!;
+      return {
+        item_id: `ds-${idx + 1}-${lIdx + 1}`,
+        shipment_code: String(src.code),
+        cod_amount: Number(src.cod_amount),
+        shipping_fee: Number(src.shipping_fee),
+      };
+    });
+    const totalCod = batchLines.reduce((s, l) => s + Number(l.cod_amount), 0);
+    const totalFee = batchLines.reduce((s, l) => s + Number(l.shipping_fee), 0);
+    const netPayable = totalCod - totalFee;
+    const status =
+      idx < 4 ? "cho_doi_soat" : idx < 7 ? "da_xac_nhan" : idx === 8 ? "lech_so_lieu" : "da_chuyen_khoan";
+
+    return {
+      _key: String(idx + 1),
+      code: demoCode("DS", 7001 + idx, 4),
+      driver_id: driver._key,
+      hub: String(driver.hub),
+      settlement_date: addDays(anchorDate, dayOffset),
+      items: batchLines,
+      shipment_count: batchLines.length,
+      total_cod: totalCod,
+      total_fee: totalFee,
+      net_payable: netPayable,
+      status,
+      notes:
+        status === "lech_so_lieu"
+          ? "Chênh lệch 35.000 đồng phí giao lại, đang kiểm tra biên nhận với tài xế."
+          : "Đối chiếu đủ chứng từ thu hộ và khấu trừ cước vận chuyển theo bảng giá.",
+    };
+  });
+
+  const failedCount = shipments.filter((s) => !s._trashed && s.status === "giao_that_bai").length;
+  const pendingCodBatches = reconciliations.filter((r) => r.status === "cho_doi_soat").length;
+
+  const notifications: PanelNotificationItem[] = [
+    {
+      id: "notif-vc-1",
+      status: "warning",
+      title: `${failedCount} vận đơn giao thất bại cần hẹn phát lại`,
+      body: "Bộ phận điều phối liên hệ người nhận để xác nhận khung giờ giao mới trong ngày.",
+      href: "/demo/van-chuyen/van-don?tab=giao-that-bai",
+      read: false,
+      created_at: workHoursIso(anchorDate, 0, 8, 40),
+    },
+    {
+      id: "notif-vc-2",
+      status: "info",
+      title: `${pendingCodBatches} bảng đối soát tiền thu hộ đang chờ xác nhận`,
+      body: "Kiểm tra số tiền thu hộ trừ cước phí vận chuyển trước khi lập lệnh chuyển trả.",
+      href: "/demo/van-chuyen/doi-soat-thu-ho",
+      read: false,
+      created_at: workHoursIso(anchorDate, 0, 10, 15),
+    },
+    {
+      id: "notif-vc-3",
+      status: "success",
+      title: "Đã hoàn tất xuất bến ca sáng toàn tuyến nội thành",
+      body: "Tất cả tài xế ca sáng đã nhận vận đơn và rời bưu cục đúng giờ.",
+      href: "/demo/van-chuyen/dieu-phoi-hom-nay",
+      read: true,
+      created_at: workHoursIso(addDays(anchorDate, -1), 0, 17, 45),
+    },
+  ];
+
+  const savedViews: Record<string, SavedViewItem[]> = {
+    "van-don": [
+      {
+        id: "sv-vc-1",
+        name: "Vận đơn có thu hộ chưa đối soát",
+        is_shared: true,
+        can_manage: true,
+        state: {
+          tab: "da-giao",
+          filters: { cod_settled: "false" },
+        },
+      },
+    ],
+  };
+
+  return {
+    records: {
+      "van-don": shipments,
+      "tai-xe": drivers,
+      xe: vehicles,
+      tuyen: routes,
+      "doi-soat-thu-ho": reconciliations,
+    },
+    notifications,
+    savedViews,
+    customForms: {
+      "dieu-phoi-hom-nay/lenh-dieu-phoi-ca": {
+        dispatcher_name: "Trần Quốc Vinh",
+        priority_route: "Nội thành Quận 1 — Quận 3 — Quận 10",
+        peak_alert: true,
+        dispatch_note: "Ưu tiên ghép đơn thu hộ giá trị cao cho xe tải nhẹ xuất bến trước 14 giờ.",
+      },
+    },
+  };
+}

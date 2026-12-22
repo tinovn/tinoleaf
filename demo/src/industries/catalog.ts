@@ -61,6 +61,16 @@ export const DEMO_INDUSTRIES: readonly DemoIndustryCatalogEntry[] = [
     corners: "soft",
     load: () => import("./kho-hang/index.ts"),
   },
+  {
+    id: "van-chuyen",
+    name: "Vận chuyển",
+    description: "Điều phối vận đơn theo tuyến, quản lý đội tài xế và lịch bảo trì xe, cùng quy trình đối soát tiền thu hộ minh bạch.",
+    icon: "send",
+    palette: "ocean",
+    font: "inter",
+    corners: "soft",
+    load: () => import("./van-chuyen/index.ts"),
+  },
 ];
 
 export const ALL_DEMO_PANEL_IDS: readonly Slug[] = Array.from(
