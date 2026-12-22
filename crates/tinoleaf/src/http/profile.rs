@@ -307,6 +307,22 @@ pub(crate) async fn revoke_other_sessions<U: Authenticatable>(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Deletes every stored session of the user when sessions live in the database; with other drivers the new
+/// password hash alone ends them, since the framework signs each session with it.
+pub(crate) async fn delete_stored_sessions(user_id: Value) -> laravel::Result<()> {
+    let config = laravel::config();
+    let settings = &config.session;
+    if !matches!(settings.driver, laravel::config::session::Driver::Database) {
+        return Ok(());
+    }
+    let table = match &settings.connection {
+        Some(name) => db::connection(name)?.table(settings.table.as_str()),
+        None => db::table(settings.table.as_str()),
+    };
+    table.filter(user_condition(user_id)).delete().await?;
+    Ok(())
+}
+
 /// The sessions table's `user_id` as the framework writes it: an integer, a UUID, or text.
 fn user_condition(user_id: Value) -> db::Condition {
     match user_id {

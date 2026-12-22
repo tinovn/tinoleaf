@@ -26,5 +26,6 @@ Once inside the panel, every read and write checks the resource's five required 
 - access/sign-in-and-sessions | Sign-in and rate limits | Built-in `_login` flow, three `RateLimiter` buckets, uniform `422` errors, and `make:tinoleaf-user`.
 - access/security-headers-and-csrf | Security headers and CSRF | `'self'`-only CSP, frame protection, Laravel encrypted `XSRF-TOKEN`, and account-switch checks.
 - access/profile-and-two-factor | Profile and two-factor auth | Password changes, TOTP 2FA, recovery codes, sessions, and staff area framing.
+- access/password-reset | Forgot password | A one-time reset link by email that never tells which emails have an account, with rate limits.
 - resources/authorization | Resource authorization | Five required Policy methods, soft-delete methods, and per-row `_can` flags.
 :::

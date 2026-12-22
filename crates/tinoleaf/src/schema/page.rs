@@ -118,6 +118,9 @@ pub struct Boot {
     /// Public demo only: accounts shown on the login page, the first one filling the form.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub demo_logins: Vec<DemoLogin>,
+    /// The panel offers "Forgot password?" (`Panel::password_reset`); left out when it does not.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub password_reset: bool,
 }
 
 /// One demo account on the login page of a public demo.

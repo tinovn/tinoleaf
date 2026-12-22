@@ -3,6 +3,7 @@ package tinoleaf_test
 import (
 	"context"
 	json "encoding/json/v2"
+	"maps"
 	"os"
 	"reflect"
 	"strconv"
@@ -138,6 +139,14 @@ func testDatabaseURL() string {
 // as the starter does), and two routes of the app outside the panel.
 func newApp(t *testing.T, panels ...tinoleaf.AnyPanel) *laraveltest.Client {
 	t.Helper()
+	return newAppWithEnv(t, nil, panels...)
+}
+
+// newAppWithEnv is newApp with more environment variables, such as APP_URL.
+func newAppWithEnv(t *testing.T, extra map[string]string, panels ...tinoleaf.AnyPanel) *laraveltest.Client {
+	t.Helper()
+	env := map[string]string{"DATABASE_URL": testDatabaseURL(), "BCRYPT_ROUNDS": "4", "CACHE_STORE": "database"}
+	maps.Copy(env, extra)
 	if len(panels) == 0 {
 		panels = []tinoleaf.AnyPanel{adminPanel()}
 	}
@@ -169,7 +178,7 @@ func newApp(t *testing.T, panels ...tinoleaf.AnyPanel) *laraveltest.Client {
 				return web.NoContent()
 			})
 		}},
-	}, laraveltest.Env(map[string]string{"DATABASE_URL": testDatabaseURL(), "BCRYPT_ROUNDS": "4", "CACHE_STORE": "database"}), laraveltest.RefreshDatabase, laraveltest.FakeDisk("local"))
+	}, laraveltest.Env(env), laraveltest.RefreshDatabase, laraveltest.FakeDisk("local"))
 }
 
 func makeUser(t *testing.T, c *laraveltest.Client, email string, admin, locked bool) *User {

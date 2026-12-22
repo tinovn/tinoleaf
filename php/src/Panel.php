@@ -90,6 +90,8 @@ final class Panel
 
     private ?Profile $profile = null;
 
+    private ?PasswordReset $passwordReset = null;
+
     /**
      * Ordered navigation declarations: groups, clusters, cluster sections, resources, and custom pages.
      *
@@ -605,6 +607,22 @@ final class Panel
     public function getProfile(): ?Profile
     {
         return $this->profile;
+    }
+
+    /**
+     * Offers "Forgot password?" on the login page: a one-time link by email that sets a new password, then
+     * the user signs in again (two-step sign-in still applies). Off by default; see `PasswordReset`.
+     */
+    public function passwordReset(?PasswordReset $passwordReset): self
+    {
+        $this->passwordReset = $passwordReset;
+
+        return $this;
+    }
+
+    public function getPasswordReset(): ?PasswordReset
+    {
+        return $this->passwordReset;
     }
 
     /**
