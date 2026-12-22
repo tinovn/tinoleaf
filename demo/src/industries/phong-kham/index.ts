@@ -19,6 +19,7 @@ import { CLINIC_BRANCHES, CLINIC_SPECIALTIES, seedPhongKham } from "./seed";
 export default defineIndustry({
   id: "phong-kham",
   name: "Phòng khám đa khoa",
+  shortName: "Phòng khám",
   description:
     "Quản lý lịch hẹn theo khung giờ, hồ sơ bệnh nhân, bác sĩ chuyên khoa, danh mục dịch vụ và cấp phát đơn thuốc.",
   icon: "activity",

@@ -159,8 +159,10 @@ export interface DemoResourceSpec {
   readonly icon?: Icon;
   /** Primary display field used for edit/view headings, relationship options, and global search titles. */
   readonly titleField: FieldName;
-  /** Optional secondary field shown as subtitle in global search hits. */
+  /** Optional secondary field shown as subtitle in global search hits (and appended as `code · subtitle` on view/edit headings). */
   readonly subtitleField?: FieldName;
+  /** Optional custom formatter for view, edit, and quick-view headings (e.g. `"LH-2001 · Hồ Hoàng Nam"`). */
+  readonly recordTitle?: (record: DemoStoredRecord, db: DemoDatabaseView) => string;
   /** Include in panel-wide global search (`⌘K`); defaults to `true` when searchable columns exist. */
   readonly globalSearch?: boolean;
   /** Emit `RecordVersion` (`version` / `_version`) and enforce `409 RecordConflictError` on stale writes. */
@@ -185,12 +187,20 @@ export interface DemoResourceSpec {
   readonly dependentOptions?: Readonly<Record<string, (req: OptionsRequest, db: DemoDatabaseView) => Choice[]>>;
   readonly form?: Form;
   readonly infolist?: Infolist;
+  /** Optional compact infolist used for the list-page `quick_view` drawer (defaults to `infolist`). */
+  readonly quickViewInfolist?: Infolist;
+  /** Optional predicate hiding inapplicable infolist entries on a record's view page (e.g. hide `cancel_reason` unless cancelled). */
+  readonly infolistEntryVisible?: (entryName: FieldName, record: DemoStoredRecord, db: DemoDatabaseView) => boolean;
   /** Record-level custom actions shown on view, edit, and quick-view headers. */
   readonly headerActions?: readonly CustomAction[];
+  /** Optional scoped custom actions shown inside the `quick_view` drawer (defaults to `headerActions`). */
+  readonly quickViewActions?: readonly CustomAction[];
   /** Schema 1.20 fixed KPI strip above the list table (`GET {path}/_list-kpis/{resource}`). */
   readonly listKpis?: {
     readonly spec: ListKpisSpec;
     readonly compute: (db: DemoDatabaseView) => ListKpiItemData[];
+    /** Optional detail charts for `list_kpis.charts` served via `GET {path}/_widgets/{id}`. */
+    readonly charts?: readonly Extract<DemoWidgetSpec, { readonly type: "chart" }>[];
   };
   readonly relations?: readonly DemoRelationSpec[];
   readonly actions?: Readonly<Record<Slug, DemoActionHandler>>;
@@ -285,6 +295,8 @@ export interface DemoSeedData {
 export interface DemoIndustryDefinition {
   readonly id: Slug;
   readonly name: string;
+  /** Short sidebar brand name (<= 12 chars, e.g. `"Phòng khám"`) so the sidebar header never truncates. */
+  readonly shortName?: string;
   readonly description: string;
   readonly icon: Icon;
   readonly locale?: Locale;
