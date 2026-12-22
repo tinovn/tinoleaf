@@ -6,11 +6,16 @@ import { controlProps, type FieldProps } from "./field-props";
 import { FieldShell } from "./field-shell";
 
 export function TextField({ field, value, onChange, onBlur, error, ids }: FieldProps<TextFieldNode>) {
+  const defaultType =
+    field.vn_format === "phone" || field.vn_format === "phone_with_landline" ? "tel" : "text";
+  const inputMode = !field.input && field.vn_format === "cccd" ? "numeric" : undefined;
+
   return (
     <FieldShell field={field} ids={ids} error={error}>
       <TextInput
         {...controlProps(field, ids, error)}
-        type={field.input ?? "text"}
+        type={field.input ?? defaultType}
+        inputMode={inputMode}
         mono={field.mono}
         unit={field.suffix}
         invalid={Boolean(error)}

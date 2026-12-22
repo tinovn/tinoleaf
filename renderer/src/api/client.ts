@@ -92,6 +92,8 @@ export interface ExportCsvParams {
   tab?: string;
   /** Selected record keys (1..=100) to export instead of the full filtered set. */
   ids?: readonly string[];
+  /** Request original unmasked values (`?unmasked=1`, gated by `can_export_unmasked` on the server). */
+  unmasked?: boolean;
 }
 
 export interface CsvDownload {
@@ -378,6 +380,9 @@ export function createApiClient(options: ApiClientOptions) {
       }
       for (const id of params.ids ?? []) {
         query.append("ids[]", id);
+      }
+      if (params.unmasked) {
+        query.set("unmasked", "1");
       }
       return requestBlob(`_export/${segment(resource)}`, { query, signal });
     },

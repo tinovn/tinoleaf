@@ -35,6 +35,7 @@ export function TextCell({ column, value, row, ctx }: CellProps<TextColumn>) {
   if (isEmpty(value)) return null;
   const text = String(value);
   const { display, truncated } = truncateGraphemes(text, column.limit);
+  const showTooltip = truncated && !column.masked;
   const rawUrl = column.link ? row._urls?.[column.name] : undefined;
   const href = isSafeLinkUrl(rawUrl) ? rawUrl : undefined;
   const LinkIcon = column.link === "download" ? Download : Link;
@@ -44,18 +45,18 @@ export function TextCell({ column, value, row, ctx }: CellProps<TextColumn>) {
       <a
         href={href}
         download={column.link === "download" || undefined}
-        aria-label={truncated ? text : undefined}
+        aria-label={showTooltip ? text : undefined}
         onClick={(e) => e.stopPropagation()}
         className={cx(
           "inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-sm text-brand-ink underline-offset-2 hover:underline",
           FOCUS_RING,
         )}
       >
-        <span className="truncate">{display}</span>
+        <span className={cx("truncate", column.masked && "tabular-nums")}>{display}</span>
         <LinkIcon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2} />
       </a>
     );
-    const linked = truncated ? (
+    const linked = showTooltip ? (
       <Tooltip
         label={
           <span className="block max-w-[min(360px,calc(100vw-32px))] break-words whitespace-normal">{text}</span>
@@ -75,11 +76,13 @@ export function TextCell({ column, value, row, ctx }: CellProps<TextColumn>) {
     );
   }
 
-  if (!truncated) {
-    if (!column.copyable) return <>{text}</>;
+  if (!showTooltip) {
+    if (!column.copyable) {
+      return column.masked ? <span className="tabular-nums">{display}</span> : <>{display}</>;
+    }
     return (
       <span className="inline-flex max-w-full items-center gap-1.5">
-        <span className="truncate">{text}</span>
+        <span className={cx("truncate", column.masked && "tabular-nums")}>{display}</span>
         <CopyButton text={text} label={ctx.text.copyValue(lowerFirst(column.label, ctx.locale))} />
       </span>
     );

@@ -16,6 +16,7 @@ export function buildExportCsvParams(
   state: ListState,
   selectedKeys?: readonly string[],
   table?: Table,
+  unmasked?: boolean,
 ): ExportCsvParams {
   if (selectedKeys && selectedKeys.length > 0) {
     if (selectedKeys.length > BULK_MAX) {
@@ -24,6 +25,9 @@ export function buildExportCsvParams(
     const params: ExportCsvParams = { ids: [...selectedKeys] };
     if (state.trashed === "with" || state.trashed === "only") {
       params.trashed = state.trashed;
+    }
+    if (unmasked) {
+      params.unmasked = true;
     }
     return params;
   }
@@ -44,6 +48,9 @@ export function buildExportCsvParams(
   }
   if (state.tab && (!table || state.tab !== resolvedDefaultTab(table))) {
     params.tab = state.tab;
+  }
+  if (unmasked) {
+    params.unmasked = true;
   }
   return params;
 }
@@ -85,7 +92,7 @@ export function useCsvExport(resource: string, spec: CsvExportSpec | undefined, 
   }, []);
 
   const exportRows = useCallback(
-    async (state: ListState, selectedKeys?: readonly string[]) => {
+    async (state: ListState, selectedKeys?: readonly string[], unmasked?: boolean) => {
       if (!spec || inFlight.current) return;
       const mode = selectedKeys && selectedKeys.length > 0 ? "selected" : "all";
       inFlight.current = true;
@@ -93,7 +100,7 @@ export function useCsvExport(resource: string, spec: CsvExportSpec | undefined, 
       const controller = new AbortController();
       abortRef.current = controller;
       try {
-        const params = buildExportCsvParams(state, selectedKeys, table);
+        const params = buildExportCsvParams(state, selectedKeys, table, unmasked);
         const result = await api.exportCsv(resource, params, controller.signal);
         const filename = result.filename ?? spec.filename ?? `${resource}.csv`;
         triggerBlobDownload(result.blob, filename);

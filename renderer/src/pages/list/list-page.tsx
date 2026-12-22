@@ -1,13 +1,14 @@
 // List page of a resource (docs/quy-cach-bang.md of tino-ui): PageHeader with "Tạo …", filter row, DataTable in
 // server mode on `_rows/{resource}`. Search, filters, sort and page live on the URL (use-list-params.ts).
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Eye, Pencil, Plus, RotateCcw, SlidersHorizontal, Trash2, Upload } from "lucide-react";
+import { ChevronDown, Download, Eye, Pencil, Plus, RotateCcw, SlidersHorizontal, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Breadcrumbs,
   Button,
   DataTable,
   EmptyState,
+  Menu,
   PageHeader,
   StatusBadge,
   setPage,
@@ -100,7 +101,10 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   });
   const [customizerOpen, setCustomizerOpen] = useState(false);
 
-  const ctx = useMemo(() => ({ locale, timezone, text: t, resourceSlug: resource.slug }), [locale, timezone, t, resource.slug]);
+  const ctx = useMemo(
+    () => ({ locale, timezone, text: t, density: prefs.density, resourceSlug: resource.slug }),
+    [locale, timezone, t, prefs.density, resource.slug],
+  );
   const { columns: rawColumns, unknown } = useMemo(
     () => tableColumns(prefs.visibleSchemaColumns, ctx),
     [prefs.visibleSchemaColumns, ctx],
@@ -353,17 +357,42 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   const showActiveBulk = !table.soft_deletes || activeSelectedKeys.length > 0;
   const bulkActions = (
     <>
-      {table.csv_export && selected.size > 0 && (
-        <Button
-          kind="secondary"
-          size="sm"
-          icon={<Download aria-hidden="true" className="size-4" strokeWidth={2} />}
-          disabled={csvExport.busy !== null}
-          onClick={() => void csvExport.exportRows(state, [...selected])}
-        >
-          {t.csvExportSelected(formatNumber(selected.size, locale))}
-        </Button>
-      )}
+      {table.csv_export &&
+        selected.size > 0 &&
+        (table.csv_export.can_export_unmasked && csvExport.busy === null ? (
+          <Menu
+            label={t.csvExportSelected(formatNumber(selected.size, locale))}
+            triggerClassName="inline-flex h-8 items-center justify-center gap-2 rounded-ctl bg-panel px-3 text-[13px] font-semibold whitespace-nowrap text-ink shadow-ctl transition-colors duration-200 hover:text-brand-ink"
+            items={[
+              {
+                key: "masked",
+                label: t.csvExportMaskedOption,
+                icon: <Download aria-hidden="true" className="size-4" strokeWidth={2} />,
+                onSelect: () => void csvExport.exportRows(state, [...selected], false),
+              },
+              {
+                key: "unmasked",
+                label: t.csvExportUnmaskedOption,
+                icon: <Download aria-hidden="true" className="size-4" strokeWidth={2} />,
+                onSelect: () => void csvExport.exportRows(state, [...selected], true),
+              },
+            ]}
+          >
+            <Download aria-hidden="true" className="size-4" strokeWidth={2} />
+            {t.csvExportSelected(formatNumber(selected.size, locale))}
+            <ChevronDown aria-hidden="true" className="size-3.5 text-ink-3" strokeWidth={2} />
+          </Menu>
+        ) : (
+          <Button
+            kind="secondary"
+            size="sm"
+            icon={<Download aria-hidden="true" className="size-4" strokeWidth={2} />}
+            disabled={csvExport.busy !== null}
+            onClick={() => void csvExport.exportRows(state, [...selected])}
+          >
+            {t.csvExportSelected(formatNumber(selected.size, locale))}
+          </Button>
+        ))}
       {showActiveBulk &&
         customBulkActions.map((action) => {
           const target = { kind: "bulk" as const, keys: table.soft_deletes ? activeSelectedKeys : [...selected] };
@@ -460,16 +489,40 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
             {t.csvImport}
           </Button>
         )}
-        {table.csv_export && (
-          <Button
-            kind="secondary"
-            icon={<Download aria-hidden="true" className="size-[18px]" strokeWidth={2} />}
-            disabled={csvExport.busy !== null}
-            onClick={() => void csvExport.exportRows(state)}
-          >
-            {csvExport.busy === "all" ? t.csvExporting : t.csvExport}
-          </Button>
-        )}
+        {table.csv_export &&
+          (table.csv_export.can_export_unmasked && csvExport.busy === null ? (
+            <Menu
+              label={t.csvExport}
+              triggerClassName="inline-flex h-10 items-center justify-center gap-2 rounded-ctl bg-panel px-4 text-sm font-semibold whitespace-nowrap text-ink shadow-ctl transition-colors duration-200 hover:text-brand-ink"
+              items={[
+                {
+                  key: "masked",
+                  label: t.csvExportMaskedOption,
+                  icon: <Download aria-hidden="true" className="size-4" strokeWidth={2} />,
+                  onSelect: () => void csvExport.exportRows(state, undefined, false),
+                },
+                {
+                  key: "unmasked",
+                  label: t.csvExportUnmaskedOption,
+                  icon: <Download aria-hidden="true" className="size-4" strokeWidth={2} />,
+                  onSelect: () => void csvExport.exportRows(state, undefined, true),
+                },
+              ]}
+            >
+              <Download aria-hidden="true" className="size-[18px]" strokeWidth={2} />
+              {t.csvExport}
+              <ChevronDown aria-hidden="true" className="size-3.5 text-ink-3" strokeWidth={2} />
+            </Menu>
+          ) : (
+            <Button
+              kind="secondary"
+              icon={<Download aria-hidden="true" className="size-[18px]" strokeWidth={2} />}
+              disabled={csvExport.busy !== null}
+              onClick={() => void csvExport.exportRows(state)}
+            >
+              {csvExport.busy === "all" ? t.csvExporting : t.csvExport}
+            </Button>
+          ))}
         {createButton}
       </>
     ) : undefined;

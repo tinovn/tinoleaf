@@ -524,6 +524,9 @@ export const vi = {
   appearanceCornersRound: "Tròn",
   appearanceCornersSoft: "Gọn",
   appearanceReset: "Về mặc định",
+  // Khác biệt Việt Nam & che dữ liệu nhạy cảm (1.19)
+  csvExportMaskedOption: "Xuất CSV (đã che dữ liệu nhạy cảm)",
+  csvExportUnmaskedOption: "Xuất CSV (dữ liệu gốc)",
 };
 
 export type Text = typeof vi;
