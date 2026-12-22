@@ -48,7 +48,7 @@ export const xeKhachResource: DemoResourceSpec = {
         columns: 2,
         fields: [
           { type: "text", name: "code", label: "Mã hồ sơ xe", required: true, mono: true, default: "XE-1099" },
-          { type: "text", name: "plate_code", label: "Biển số mẫu", required: true, mono: true, default: "XE-MAU-099", max_length: 24 },
+          { type: "text", name: "plate_code", label: "Biển số mẫu", required: true, mono: true, default: "51W-099.22", max_length: 24 },
           { type: "text", name: "model_name", label: "Dòng xe", required: true, max_length: 100 },
           { type: "text", name: "color_name", label: "Màu sơn", required: true, default: "Trắng ngọc", max_length: 40 },
           { type: "number", name: "model_year", label: "Năm sản xuất", required: true, min: 2005, max: 2027, default: 2023 },

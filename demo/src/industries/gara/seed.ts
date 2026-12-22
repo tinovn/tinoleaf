@@ -147,14 +147,17 @@ export function seedGara({ anchorDate }: DemoSeedContext): DemoSeedData {
     };
   });
 
-  // 3. Customer vehicles (`xe-khach`, 64 records, strictly synthetic `XE-MAU-xxx` plate codes)
+  // 3. Customer vehicles (`xe-khach`, 64 records, synthetic `51W-xxx.yy` plate codes; letter W is never issued on real VN plates)
+  const platePrefixes = ["51W", "30W", "43W"] as const;
   const vehicles: DemoStoredRecord[] = Array.from({ length: 64 }, (_, idx) => {
     const owner = demoPerson(rng, 400 + idx);
     const workshop = idx % 2 === 0 ? "xuong-bac" : "xuong-nam";
+    const prefix = platePrefixes[idx % platePrefixes.length]!;
+    const plateCode = `${prefix}-${String(idx + 1).padStart(3, "0")}.${String(11 + ((idx * 7) % 88)).padStart(2, "0")}`;
     return {
       _key: String(idx + 1),
       code: demoCode("XE", 1001 + idx, 4),
-      plate_code: `XE-MAU-${String(idx + 1).padStart(3, "0")}`,
+      plate_code: plateCode,
       model_name: FICTIONAL_MODELS[idx % FICTIONAL_MODELS.length]!,
       color_name: VEHICLE_COLORS[idx % VEHICLE_COLORS.length]!,
       model_year: rng.int(2019, 2026),
@@ -218,13 +221,28 @@ export function seedGara({ anchorDate }: DemoSeedContext): DemoSeedData {
       receivedAt = randomWorkHoursIso(rng, anchorDate, dayOffset);
     }
 
-    const promisedAt = workHoursIso(
-      anchorDate,
-      status === "dang_sua" || status === "chan_doan" || status === "tiep_nhan" ? Math.max(0, dayOffset + 1) : dayOffset,
-      17,
-      0,
-    );
-    const safePromisedAt = promisedAt < receivedAt ? workHoursIso(anchorDate, dayOffset + 1, 16, 30) : promisedAt;
+    const deliverySlots: ReadonlyArray<readonly [number, number]> = [
+      [10, 30],
+      [11, 30],
+      [14, 0],
+      [15, 0],
+      [15, 30],
+      [16, 0],
+      [16, 30],
+      [17, 30],
+    ];
+    const [pHour, pMin] = deliverySlots[(i * 3 + (serviceGroup === "dong_son" ? 2 : 0)) % deliverySlots.length]!;
+    const needsNextDay =
+      status === "dang_sua" ||
+      status === "chan_doan" ||
+      status === "tiep_nhan" ||
+      serviceGroup === "dong_son";
+    const promisedDayOffset = needsNextDay ? Math.max(0, dayOffset + 1) : dayOffset;
+    const candidatePromised = workHoursIso(anchorDate, promisedDayOffset, pHour, pMin);
+    const safePromisedAt =
+      candidatePromised <= receivedAt
+        ? workHoursIso(anchorDate, dayOffset + 1, 10 + (i % 6), i % 2 === 0 ? 0 : 30)
+        : candidatePromised;
 
     // Build repeater line items: 1-2 parts + 1 labor line
     const chosenParts = rng.pickMany(parts, 1 + (i % 2));

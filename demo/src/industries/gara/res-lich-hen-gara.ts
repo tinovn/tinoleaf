@@ -133,7 +133,7 @@ export const lichHenGaraResource: DemoResourceSpec = {
       const estimated = Math.max(350_000, Number(record.estimated_cost ?? 850_000));
       createRecord("phieu-sua-chua", {
         code: `PSC-${nextSerial}`,
-        display_title: `PSC-${nextSerial} · ${String(vehicle?.plate_code ?? "XE-MAU")}`,
+        display_title: `PSC-${nextSerial} · ${String(vehicle?.plate_code ?? "51W-000.00")}`,
         vehicle_id: String(record.vehicle_id),
         part_ids: [],
         vehicle_owner: String(record.owner_name ?? vehicle?.owner_name ?? "Khách đặt lịch"),

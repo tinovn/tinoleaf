@@ -87,7 +87,7 @@ export const phieuSuaChuaResource: DemoResourceSpec = {
     const mechanic = db.find("tho-sua", String(data.mechanic_id ?? ""));
     return {
       ...data,
-      display_title: `${String(data.code ?? "PSC")} · ${String(vehicle?.plate_code ?? "XE-MAU")}`.trim(),
+      display_title: `${String(data.code ?? "PSC")} · ${String(vehicle?.plate_code ?? "51W-000.00")}`.trim(),
       vehicle_owner: String(vehicle?.owner_name ?? data.vehicle_owner ?? "Khách vãng lai"),
       workshop: String(mechanic?.workshop ?? vehicle?.workshop ?? data.workshop ?? "xuong-bac"),
       item_count: items.length,

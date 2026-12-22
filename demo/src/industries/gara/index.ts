@@ -31,8 +31,6 @@ export default defineIndustry({
   description:
     "Điều phối phiếu sửa chữa theo cầu nâng, hồ sơ xe của khách, tồn kho phụ tùng, đội ngũ thợ kỹ thuật và lịch hẹn bảo dưỡng.",
   icon: "gear",
-  area: "staff",
-  environmentLabel: "Bản dùng thử",
   appearance: {
     palette: "amber",
     font: "plex",
@@ -173,7 +171,7 @@ export default defineIndustry({
           return {
             stats: [
               {
-                label: "Doanh thu sửa chữa trong kỳ",
+                label: "Doanh thu sửa chữa",
                 value: curRev,
                 format: "money",
                 currency: "VND",
@@ -187,7 +185,7 @@ export default defineIndustry({
                 sparkline: [revSpark[0]!, revSpark[1]!, ...revSpark.slice(2)],
               },
               {
-                label: "Phiếu đã bàn giao trong kỳ",
+                label: "Phiếu đã bàn giao",
                 value: curDone.length,
                 format: "number",
                 icon: "check",
@@ -200,7 +198,7 @@ export default defineIndustry({
                 sparkline: [doneSpark[0]!, doneSpark[1]!, ...doneSpark.slice(2)],
               },
               {
-                label: "Giá trị bình quân mỗi phiếu",
+                label: "Giá trị bình quân",
                 value: curAvg,
                 format: "money",
                 currency: "VND",
@@ -214,7 +212,7 @@ export default defineIndustry({
                 sparkline: [avgSpark[0]!, avgSpark[1]!, ...avgSpark.slice(2)],
               },
               {
-                label: "Lượt tiếp nhận xưởng trong kỳ",
+                label: "Lượt tiếp nhận xe",
                 value: curInPeriod.length,
                 format: "number",
                 icon: "gear",
@@ -264,7 +262,7 @@ export default defineIndustry({
           const sum = values.reduce((a, b) => a + b, 0);
           return {
             labels,
-            series: [{ name: "Doanh thu xưởng", color: "warning", values }],
+            series: [{ name: "Doanh thu xưởng", color: "success", values }],
             summary: formatVnd(sum),
             delta: `${daysCount} ngày trong kỳ`,
             delta_tone: "info",
@@ -277,7 +275,7 @@ export default defineIndustry({
           type: "chart",
           id: "gara-chart-service-groups",
           title: "Doanh thu theo nhóm việc",
-          subtitle: "Bảo dưỡng, máy gầm, điện lạnh và đồng sơn",
+          subtitle: "Từ các phiếu đã bàn giao trong kỳ",
           span: "side",
           variant: "bar",
           format: "money",
@@ -288,7 +286,7 @@ export default defineIndustry({
         compute: ({ db, period }) => {
           const orders = db
             .records("phieu-sua-chua")
-            .filter((r) => r.status !== "da_huy" && isWithinDateRange(r.received_at, period.from, period.to));
+            .filter((r) => r.status === "da_ban_giao" && isWithinDateRange(r.received_at, period.from, period.to));
           const shortGroupLabels: Record<string, string> = {
             bao_duong: "Bảo dưỡng",
             may_gam: "Máy gầm",
@@ -304,7 +302,7 @@ export default defineIndustry({
           const total = values.reduce((a, b) => a + b, 0);
           return {
             labels,
-            series: [{ name: "Doanh thu nhóm", color: "info", values }],
+            series: [{ name: "Doanh thu nhóm", color: "success", values }],
             summary: formatVnd(total),
           };
         },
