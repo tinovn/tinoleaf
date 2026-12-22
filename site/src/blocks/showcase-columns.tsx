@@ -721,7 +721,6 @@ function TableSummariesShowcase({ en, text }: { en: boolean; text: typeof render
           noun: en ? "orders" : "đơn hàng",
           locale,
           text,
-          onClearSelection: () => setSelected(new Set()),
         })}
       />
     </ShowcaseFrame>

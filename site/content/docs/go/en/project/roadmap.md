@@ -1,11 +1,17 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Shipped Tinoleaf go/v0.2.0 milestones and planned capabilities after go/v0.2.0, compiled directly from README.md, go/README.md, CHANGELOG.md, and docs/quyet-dinh.md.
+description: Shipped Tinoleaf go/v0.2.0 to go/v0.3.0 milestones and planned capabilities after go/v0.3.0, compiled directly from README.md, go/README.md, CHANGELOG.md, and docs/quyet-dinh.md.
 order: 132
 ---
 
-This page tracks what shipped in `go/v0.2.0` to `go/v0.2.13` (synchronized with Rust `v0.2.0` to `v0.2.13` and PHP `v0.2.13`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `go/v0.2.0` to `go/v0.3.0` (synchronized with Rust `v0.3.0` and PHP `v0.3.0`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in go/v0.3.0 {#shipped-in-0-3-0}
+
+- **Custom pages, dashboard period selector, and `belongs_to` sort & search:** `Panel.CustomPage(NewCustomPage[U](..))` composes standalone pages from widget groups, narrowed resource tables (`NewPageTable`), and custom forms (`NewPageForm`); `Panel.DashboardPeriod(StandardDashboardPeriod() | NewDashboardPeriod())` adds preset and custom ranges with previous-period comparison (`PeriodFromContext`, `StatValue.PreviousValue`, `ComparePrevious`); `TextColumn.Relationship` / `BelongsTo` supports `.Sortable()` and accent-insensitive `.Searchable()` scoped by target `Query` across SQLite, PostgreSQL, and MySQL. Schema `v1.14` (`CHANGELOG.md`).
+- **Date-range filters, sentence advanced filters, customizable tables, and inline cell editing:** `NewDateRangeFilter` with presets and timezone-aware ranges, `Table.AdvancedFilters()` / `New*FilterField` composable `all`/`any` rules (`?rules=`), `Table.Customizable()` with column order/visibility/density (`Panel.TablePreferences()` + `CreateTablePreferencesTable`), and `.Editable()` popover editing on `TextColumn`, `NumberColumn`, `MoneyColumn`, and `BadgeColumn` (`PATCH _records/{resource}/{key}/_cell`). Schema `v1.15` (`CHANGELOG.md`).
+- **Shortcuts bar (tabs with async counts & saved views), forgot/reset password, and column summaries:** `Table.Tab(NewAllTableTab|NewTableTab)` with async `_tab-counts` and personal/team-shared `Panel.SavedViews(NewSavedViews())` (`CreateSavedViewsTable`); `Panel.PasswordReset(NewPasswordReset())` with enumeration-safe HMAC-signed reset links; and `MoneyColumn` / `NumberColumn` `.Sum()` / `.Avg()` / `.Min()` / `.Max()` with an instant client-side selection summary bar and full-table toggle. Renderer updated to tino-ui `2.21.0`. Schema `v1.16`–`v1.17` (`CHANGELOG.md`).
 
 ## Shipped in go/v0.2.13 {#shipped-in-0-2-13}
 
@@ -67,13 +73,12 @@ This page tracks what shipped in `go/v0.2.0` to `go/v0.2.13` (synchronized with 
 - **Uploads, multiple panels, notifications, profile, and 2FA:** staged file and image uploads with magic-byte verification, multiple panels per user type in `tinoleaf.New(panels...)` with custom brand colours, database notification inbox, profile page with password changes, TOTP two-step sign-in (`tinoleaf:reset-2fa`), signed-in sessions, and staff area (`schema/v1` `1.5`–`1.6`, `CHANGELOG.md`).
 - **Synchronized Rust and Go releases:** `go/v0.2.0` and `v0.2.0` ship the same feature set, `schema/v1` `1.6` contract, and byte-identical embedded renderer (`go/README.md`, `README.md`, `CHANGELOG.md`).
 
-## Planned after go/v0.2 {#planned-after-0-2-0}
+## Planned after go/v0.3 {#planned-after-0-3-0}
 
-- **`0.3` "stronger tables":** custom pages, dashboard period selector, sorting and searching on relationship columns, date-range filters, table customization, inline cell editing, quick shortcuts and saved views, summary rows, and password reset.
-- **Later and cross-edition parity:** simple pagination, accent folding beyond Vietnamese letters, aggregate and computed columns, server-side widget query caching, `SELECT ... FOR UPDATE` row locking on updates, safe integer caps in Go and Rust, known-device cookie or account-unlock command, and keeping Go parity with future `go.laravel.com`, Rust, and PHP releases (`README.md` §Roadmap, `go/README.md`, `CHANGELOG.md`, `docs/quyet-dinh.md`).
+- **Later and cross-edition parity:** simple pagination, accent folding beyond Vietnamese letters, per-row relationship aggregate (`withCount`, `withSum`) and computed columns, server-side widget query caching, `SELECT ... FOR UPDATE` row locking on updates, safe integer caps in Go and Rust, known-device cookie or account-unlock command, and keeping Go parity with future `go.laravel.com`, Rust, and PHP releases (`README.md` §Roadmap, `go/README.md`, `CHANGELOG.md`, `docs/quyet-dinh.md`).
 - **Under consideration, no date:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant. These are ideas, not commitments (`README.md` §Roadmap).
 
 :::cards
-- project | Project overview | Check current `go/v0.2.13` and `v0.2.13` compatibility.
-- project/limitations | Known limitations in 0.2 | Review current `go/v0.2.13` boundaries and workarounds.
+- project | Project overview | Check current `go/v0.3.0` and `v0.3.0` compatibility.
+- project/limitations | Known limitations in 0.3 | Review current `go/v0.3.0` boundaries and workarounds.
 :::

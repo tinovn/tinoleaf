@@ -515,7 +515,6 @@ export function RelationTable({
               noun: pluralLower,
               locale,
               text: t,
-              onClearSelection: () => setSelection({ rowsKey, keys: new Set() }),
             })}
             rowActions={hasRowMenu ? rowActions : undefined}
           />
