@@ -331,6 +331,13 @@ final class ResourceInspector
             );
         }
 
+        if ($table->hasQuickView() && $infolist->isEmpty()) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "Resource `{$slug}` enables Table::quick_view() but declares no infolist()",
+            );
+        }
+
         self::checkColumns($panelId, "`{$slug}`", $table->getColumns(), $modelClass, $registeredModels);
         self::checkMaskedTable($panelId, "`{$slug}` table", $table);
         self::checkSummaryColumns($panelId, "`{$slug}` table", $table->getColumns(), $modelClass, $meta['hiddenColumns'], $form);

@@ -76,6 +76,12 @@ type resourceRuntime[U auth.Authenticatable] interface {
 	// tabCounts and validateSavedViewState serve _tab-counts and _views (http_saved_views.go).
 	tabCounts(ctx context.Context, user *U) (schema.TabCountsResponse, error)
 	validateSavedViewState(ctx context.Context, p *Panel[U], user *U, rawState jsontext.Value) (schema.SavedViewState, error)
+	// hasListKPIs, listKPIsCharts, checkListKPIs, listKPIsSpec and listKPIsData serve ListKPIs (list_kpis.go).
+	hasListKPIs() bool
+	listKPIsCharts() []*ChartWidget[U]
+	checkListKPIs() error
+	listKPIsSpec(ctx context.Context, p *Panel[U], user *U, table schema.Table) (*schema.ListKPIsSpec, error)
+	listKPIsData(r *web.Request, p *Panel[U], user *U) *web.Response
 }
 
 // resourceMeta is what the panel knows of a resource without its model type.
@@ -98,11 +104,42 @@ type resourceMeta struct {
 
 // compiledResource is a resource checked and resolved at Register.
 type compiledResource[M any, U auth.Authenticatable] struct {
-	m   resourceMeta
-	def *Resource[M, U]
+	m        resourceMeta
+	def      *Resource[M, U]
+	listKPIs *ListKPIs[U]
 }
 
 func (c *compiledResource[M, U]) meta() *resourceMeta { return &c.m }
+
+func (c *compiledResource[M, U]) hasListKPIs() bool { return c.listKPIs != nil }
+
+func (c *compiledResource[M, U]) listKPIsCharts() []*ChartWidget[U] {
+	if c.listKPIs == nil {
+		return nil
+	}
+	return c.listKPIs.charts
+}
+
+func (c *compiledResource[M, U]) checkListKPIs() error {
+	if c.listKPIs == nil {
+		return nil
+	}
+	return c.listKPIs.check(c.m.slug, c.m.table)
+}
+
+func (c *compiledResource[M, U]) listKPIsSpec(ctx context.Context, p *Panel[U], user *U, table schema.Table) (*schema.ListKPIsSpec, error) {
+	if c.listKPIs == nil {
+		return nil, nil
+	}
+	return c.listKPIs.schemaForUser(ctx, p, user, table)
+}
+
+func (c *compiledResource[M, U]) listKPIsData(r *web.Request, p *Panel[U], user *U) *web.Response {
+	if c.listKPIs == nil {
+		return web.Fail(errNotFound)
+	}
+	return web.JSON(c.listKPIs.loadData(r, p, c.m.slug, user))
+}
 
 func (m *resourceMeta) globalSearchColumnNames() []string {
 	if len(m.globalSearchColumns) == 0 {
@@ -223,6 +260,9 @@ func (r *Resource[M, U]) compile(p *Panel[U]) (resourceRuntime[U], error) {
 			}
 			c.m.relations = append(c.m.relations, compiled)
 		}
+	}
+	if r.ListKPIs != nil {
+		c.listKPIs = r.ListKPIs()
 	}
 	return c, nil
 }

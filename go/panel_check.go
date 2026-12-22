@@ -290,6 +290,9 @@ func (p *Panel[U]) checkPanel() (compiledPanel[U], error) {
 			(m.infolist == nil || len(m.infolist.entries) == 0) {
 			return fail("`%s` table uses ViewAction, but the resource has no Infolist. Set Infolist: func(p *M) *tinoleaf.Infolist with at least one entry.", m.slug)
 		}
+		if m.table.schema.QuickView && (m.infolist == nil || len(m.infolist.entries) == 0) {
+			return fail("Resource `%s` enables Table::quick_view() but declares no infolist()", m.slug)
+		}
 		if m.softDelete == nil {
 			for _, check := range []struct {
 				present bool
@@ -383,6 +386,9 @@ func (p *Panel[U]) checkPanel() (compiledPanel[U], error) {
 			return fail("%v", err)
 		}
 		if err := checkFileFields(m); err != nil {
+			return fail("%v", err)
+		}
+		if err := rt.checkListKPIs(); err != nil {
 			return fail("%v", err)
 		}
 		out = append(out, rt)
@@ -2252,6 +2258,7 @@ func (b *PageTable[M, U]) compilePageTable(pageSlug string, resources []resource
 			return nil, fmt.Errorf("%s: filter `%s` uses a relationship to `%s`, but the panel has no resource for `%s`.", where, flt.name, flt.relation.target.Type, flt.relation.target.Type)
 		}
 	}
+	compiled.schema.QuickView = false
 	return &compiledPageTable[M, U]{
 		id:          b.id,
 		title:       b.title,

@@ -2,6 +2,7 @@ package tinoleaf
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"reflect"
 
@@ -197,5 +198,73 @@ func (c *compiledResource[M, U]) projectInfolistRecord(
 			slog.WarnContext(ctx, "tinoleaf: ignored unsafe entry URL", "resource", c.m.slug, "entry", entry.name, "url", rawURL)
 		}
 	}
-	return schema.InfolistRecord{Key: key, Data: data, URLs: urls, Can: can}, nil
+	out := schema.InfolistRecord{Key: key, Data: data, URLs: urls, Can: can}
+	if c.m.table != nil && c.m.table.schema.QuickView {
+		out.Can.View = true
+		if len(c.m.table.customRowActions) > 0 {
+			out.Can.Actions = make(map[string]bool, len(c.m.table.customRowActions))
+			warnedActionURL := map[string]bool{}
+			for _, action := range c.m.table.customRowActions {
+				ok := false
+				if !out.Can.Trashed {
+					var err error
+					ok, err = c.canRunRecordAction(ctx, user, action, record)
+					if err != nil {
+						return schema.InfolistRecord{}, err
+					}
+					if ok && action.isLink() {
+						rawURL := action.url.eval(record)
+						if rawURL == "" {
+							ok = false
+						} else if !isSafeRelativeURL(rawURL) {
+							ok = false
+							if !warnedActionURL[action.name] {
+								warnedActionURL[action.name] = true
+								slog.WarnContext(ctx, "tinoleaf: ignored unsafe action URL", "resource", c.m.slug, "action", action.name, "url", rawURL)
+							}
+						}
+					}
+				}
+				out.Can.Actions[action.name] = ok
+			}
+		}
+		out.Title = c.infolistTitle(data, key)
+		if !out.Can.Trashed {
+			actions, err := c.pageActionsFor(ctx, user, record)
+			if err != nil {
+				return schema.InfolistRecord{}, err
+			}
+			out.Actions = actions
+		}
+	}
+	return out, nil
+}
+
+// infolistTitle resolves the quick-view display title exclusively from the projected infolist data
+// (never reading columns omitted from Resource.Infolist), falling back to "{label} {key}".
+func (c *compiledResource[M, U]) infolistTitle(data map[string]schema.Scalar, key string) string {
+	if c.m.table != nil && c.m.infolist != nil {
+		cols := c.m.table.columns
+		for len(cols) > 0 {
+			if _, image := cols[0].node.(schema.ImageColumn); !image {
+				break
+			}
+			cols = cols[1:]
+		}
+		if len(cols) > 0 && cols[0].relation == nil {
+			if _, isText := cols[0].node.(schema.TextColumn); isText {
+				for _, entry := range c.m.infolist.entries {
+					if entry.relation == nil && entry.source.Name == cols[0].source.Name {
+						if val, ok := data[entry.name]; ok && !val.IsNull() {
+							if s := scalarText(val); s != "" {
+								return s
+							}
+						}
+						break
+					}
+				}
+			}
+		}
+	}
+	return fmt.Sprintf("%s %s", c.def.Label, key)
 }

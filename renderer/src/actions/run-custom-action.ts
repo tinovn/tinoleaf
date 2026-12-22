@@ -135,7 +135,12 @@ export function useNotifyActionError(): (err: unknown) => void {
 }
 
 /** Shared post-success handler: toast, query invalidation (`_rows`, `_records`, `_schema`) and safe in-panel redirect. */
-export function useFinishCustomAction(resource: string, panelPath: string, customPage?: string) {
+export function useFinishCustomAction(
+  resource: string,
+  panelPath: string,
+  customPage?: string,
+  replaceRedirect = false,
+) {
   const queryClient = useQueryClient();
   const notify = useNotify();
   const router = useRouter();
@@ -156,9 +161,9 @@ export function useFinishCustomAction(resource: string, panelPath: string, custo
       }
       onCompleted?.(result);
       const href = redirectHref(panelPath, result.redirect);
-      if (href) router.navigate(href);
+      if (href) router.navigate(href, replaceRedirect ? { replace: true } : undefined);
     },
-    [customPage, notify, panelPath, queryClient, resource, router],
+    [customPage, notify, panelPath, queryClient, replaceRedirect, resource, router],
   );
 }
 
@@ -166,15 +171,22 @@ export interface UseCustomActionRunnerOptions {
   resource: string;
   panelPath: string;
   customPage?: string;
+  replaceRedirect?: boolean;
   onCompleted?: (target: CustomActionTarget, result: ActionResult) => void;
 }
 
 /** Drives both immediate actions and ActionDialog state on ListPage, FormPage, and CustomPageView. */
-export function useCustomActionRunner({ resource, panelPath, customPage, onCompleted }: UseCustomActionRunnerOptions) {
+export function useCustomActionRunner({
+  resource,
+  panelPath,
+  customPage,
+  replaceRedirect = false,
+  onCompleted,
+}: UseCustomActionRunnerOptions) {
   const api = useApi();
   const queryClient = useQueryClient();
   const notifyError = useNotifyActionError();
-  const finish = useFinishCustomAction(resource, panelPath, customPage);
+  const finish = useFinishCustomAction(resource, panelPath, customPage, replaceRedirect);
   const [dialog, setDialog] = useState<ActionDialogState | null>(null);
   const [runningKey, setRunningKey] = useState<string | null>(null);
   const inFlight = useRef(new Set<string>());
