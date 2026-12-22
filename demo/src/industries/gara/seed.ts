@@ -169,12 +169,23 @@ export function seedGara({ anchorDate }: DemoSeedContext): DemoSeedData {
     };
   });
 
-  // 4. Repair orders (`phieu-sua-chua`, 82 active + 3 soft-deleted = 85 records)
-  // First 14 are currently in the workshop (`tiep_nhan`, `chan_doan`, `dang_sua`, `cho_giao`) so "Xe đang sửa" is rich!
+  // 4. Repair orders (`phieu-sua-chua`, 96 active + 3 soft-deleted = 99 records spread smoothly over 96 days)
+  // Within today (`anchorDate`), morning slots are already delivered/ready, midday slots are repairing, afternoon slots are diagnosing/new.
   const repairOrders: DemoStoredRecord[] = [];
-  for (let i = 0; i < 85; i++) {
+  const todayPlan: ReadonlyArray<{ readonly hour: number; readonly min: number; readonly status: string }> = [
+    { hour: 8, min: 0, status: "da_ban_giao" },
+    { hour: 8, min: 30, status: "da_ban_giao" },
+    { hour: 9, min: 0, status: "cho_giao" },
+    { hour: 10, min: 0, status: "cho_giao" },
+    { hour: 11, min: 0, status: "dang_sua" },
+    { hour: 13, min: 30, status: "dang_sua" },
+    { hour: 14, min: 30, status: "chan_doan" },
+    { hour: 15, min: 30, status: "tiep_nhan" },
+  ];
+
+  for (let i = 0; i < 99; i++) {
     const key = String(i + 1);
-    const isTrashed = i >= 82;
+    const isTrashed = i >= 96;
     const vehicle = vehicles[(i * 3) % vehicles.length]!;
     const serviceGroup = SERVICE_GROUPS[i % SERVICE_GROUPS.length]!;
     const matchingMechanics = mechanics.filter((m) => m.specialty === serviceGroup);
@@ -182,26 +193,37 @@ export function seedGara({ anchorDate }: DemoSeedContext): DemoSeedData {
 
     let dayOffset: number;
     let status: string;
-    if (i < 14) {
-      dayOffset = i < 9 ? 0 : -1;
-      const activeStates = ["tiep_nhan", "chan_doan", "dang_sua", "dang_sua", "cho_giao"] as const;
-      status = activeStates[i % activeStates.length]!;
+    let receivedAt: string;
+
+    if (i < todayPlan.length) {
+      const slot = todayPlan[i]!;
+      dayOffset = 0;
+      status = slot.status;
+      receivedAt = workHoursIso(anchorDate, 0, slot.hour, slot.min);
+    } else if (i < 12) {
+      dayOffset = -1;
+      status = i % 2 === 0 ? "dang_sua" : "cho_giao";
+      receivedAt = workHoursIso(anchorDate, -1, 14 + (i % 3), 0);
     } else {
-      dayOffset = -rng.int(1, 56);
-      status = i % 15 === 0 ? "da_huy" : "da_ban_giao";
+      // Smoothly distribute 84 historical orders across -1..-95 days (~36 in cur 30d vs ~32 in prev 30d -> ~+12% delta)
+      const histIdx = i - 12;
+      if (histIdx < 24) {
+        dayOffset = -(1 + Math.floor((histIdx / 24) * 29));
+      } else if (histIdx < 56) {
+        dayOffset = -(31 + Math.floor(((histIdx - 24) / 32) * 29));
+      } else {
+        dayOffset = -(61 + Math.floor(((histIdx - 56) / 31) * 34));
+      }
+      status = i % 19 === 0 ? "da_huy" : "da_ban_giao";
+      receivedAt = randomWorkHoursIso(rng, anchorDate, dayOffset);
     }
 
-    const receivedAt =
-      dayOffset === 0
-        ? workHoursIso(anchorDate, 0, 8 + (i % 7), i % 2 === 0 ? 0 : 30)
-        : randomWorkHoursIso(rng, anchorDate, dayOffset);
     const promisedAt = workHoursIso(
       anchorDate,
       status === "dang_sua" || status === "chan_doan" || status === "tiep_nhan" ? Math.max(0, dayOffset + 1) : dayOffset,
       17,
       0,
     );
-    // Ensure promisedAt >= receivedAt strictly
     const safePromisedAt = promisedAt < receivedAt ? workHoursIso(anchorDate, dayOffset + 1, 16, 30) : promisedAt;
 
     // Build repeater line items: 1-2 parts + 1 labor line
@@ -233,11 +255,13 @@ export function seedGara({ anchorDate }: DemoSeedContext): DemoSeedData {
       .filter((it) => it.item_kind === "cong_sua")
       .reduce((s, it) => s + Number(it.quantity ?? 0) * Number(it.unit_price ?? 0), 0);
     const totalAmount = partsTotal + laborTotal;
+    const roCode = demoCode("PSC", 3001 + i, 4);
 
     repairOrders.push({
       _key: key,
       ...(isTrashed ? { _trashed: true } : {}),
-      code: demoCode("PSC", 3001 + i, 4),
+      code: roCode,
+      display_title: `${roCode} · ${String(vehicle.plate_code)}`,
       vehicle_id: vehicle._key,
       vehicle_owner: String(vehicle.owner_name),
       mechanic_id: mechanic._key,
@@ -248,6 +272,7 @@ export function seedGara({ anchorDate }: DemoSeedContext): DemoSeedData {
       received_at: receivedAt,
       promised_at: safePromisedAt,
       customer_request: COMPLAINT_SAMPLES[i % COMPLAINT_SAMPLES.length]!,
+      part_ids: chosenParts.map((p) => p._key),
       items,
       item_count: items.length,
       parts_total: partsTotal,

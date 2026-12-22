@@ -5,10 +5,12 @@ import { toHoChiMinhDate } from "../../data";
 import type { DemoResourceSpec } from "../types";
 import {
   BAY_OPTIONS,
+  PART_CATEGORY_BADGES,
   REPAIR_STATUS_BADGES,
   REPAIR_STATUS_CHOICES,
   SERVICE_GROUP_BADGES,
   SERVICE_GROUP_CHOICES,
+  STOCK_STATUS_BADGES,
 } from "./constants";
 
 export const phieuSuaChuaResource: DemoResourceSpec = {
@@ -16,8 +18,8 @@ export const phieuSuaChuaResource: DemoResourceSpec = {
   label: "Phiếu sửa chữa",
   singularLabel: "phiếu sửa chữa",
   icon: "clipboard",
-  titleField: "code",
-  subtitleField: "vehicle.plate",
+  titleField: "display_title",
+  subtitleField: "vehicle_owner",
   conflictCheck: true,
   createAnother: true,
   belongsTo: {
@@ -25,6 +27,9 @@ export const phieuSuaChuaResource: DemoResourceSpec = {
     "mechanic.name": { resource: "tho-sua", foreignKey: "mechanic_id", titleField: "full_name" },
     vehicle_id: { resource: "xe-khach", titleField: "plate_code" },
     mechanic_id: { resource: "tho-sua", titleField: "full_name" },
+  },
+  belongsToMany: {
+    part_ids: { resource: "phu-tung", titleField: "name" },
   },
   dependentOptions: {
     mechanic_id: (req, db) => {
@@ -82,6 +87,7 @@ export const phieuSuaChuaResource: DemoResourceSpec = {
     const mechanic = db.find("tho-sua", String(data.mechanic_id ?? ""));
     return {
       ...data,
+      display_title: `${String(data.code ?? "PSC")} · ${String(vehicle?.plate_code ?? "XE-MAU")}`.trim(),
       vehicle_owner: String(vehicle?.owner_name ?? data.vehicle_owner ?? "Khách vãng lai"),
       workshop: String(mechanic?.workshop ?? vehicle?.workshop ?? data.workshop ?? "xuong-bac"),
       item_count: items.length,
@@ -120,7 +126,7 @@ export const phieuSuaChuaResource: DemoResourceSpec = {
     quick_view: true,
     soft_deletes: true,
     per_page: 25,
-    default_sort: { column: "received_at", direction: "desc" },
+    default_sort: { column: "promised_at", direction: "desc" },
     customizable: {
       locked_columns: ["code", "vehicle.plate"],
       default_density: "default",
@@ -138,7 +144,6 @@ export const phieuSuaChuaResource: DemoResourceSpec = {
       { type: "text", name: "code", label: "Mã phiếu", mono: true, link: "page", copyable: true, searchable: true, sortable: true },
       { type: "text", name: "vehicle.plate", label: "Biển số mẫu", description: "vehicle_owner", mono: true, searchable: true, sortable: true },
       { type: "text", name: "mechanic.name", label: "Thợ phụ trách", searchable: true, sortable: true, hide_below: "md" },
-      { type: "badge", name: "service_group", label: "Nhóm dịch vụ", sortable: true, options: SERVICE_GROUP_BADGES, hide_below: "lg" },
       { type: "text", name: "bay_name", label: "Vị trí cầu", hide_below: "md" },
       { type: "date", name: "promised_at", label: "Hẹn giao xe", format: "datetime", sortable: true, hide_below: "lg" },
       {
@@ -466,4 +471,26 @@ export const phieuSuaChuaResource: DemoResourceSpec = {
       },
     ],
   },
+  relations: [
+    {
+      fieldOnParent: "part_ids",
+      schema: {
+        name: "phu-tung-su-dung",
+        kind: "belongs_to_many",
+        title: "Phụ tùng xuất kho cho phiếu sửa chữa",
+        icon: "layers",
+        resource: { slug: "phu-tung", label: "Phụ tùng", singular_label: "phụ tùng" },
+        can: { create: false, attach: true, detach: true },
+        table: {
+          columns: [
+            { type: "text", name: "code", label: "Mã phụ tùng", mono: true },
+            { type: "text", name: "name", label: "Tên phụ tùng", searchable: true },
+            { type: "badge", name: "category", label: "Nhóm hàng", options: PART_CATEGORY_BADGES },
+            { type: "money", name: "unit_price", label: "Đơn giá bán", currency: "VND" },
+            { type: "badge", name: "stock_status", label: "Tồn kho", options: STOCK_STATUS_BADGES },
+          ],
+        },
+      },
+    },
+  ],
 };

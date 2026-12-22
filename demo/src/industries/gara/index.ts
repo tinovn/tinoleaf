@@ -141,38 +141,33 @@ export default defineIndustry({
         schema: { type: "stats", id: "gara-kpi-overview", span: "full" },
         compute: ({ db, period, previousPeriod, compare, anchorDate }) => {
           const orders = db.records("phieu-sua-chua");
-          const curDone = orders.filter(
-            (r) => r.status === "da_ban_giao" && isWithinDateRange(r.received_at, period.from, period.to),
+          const curInPeriod = orders.filter(
+            (r) => r.status !== "da_huy" && isWithinDateRange(r.received_at, period.from, period.to),
           );
-          const prevDone = orders.filter(
-            (r) => r.status === "da_ban_giao" && isWithinDateRange(r.received_at, previousPeriod.from, previousPeriod.to),
+          const prevInPeriod = orders.filter(
+            (r) => r.status !== "da_huy" && isWithinDateRange(r.received_at, previousPeriod.from, previousPeriod.to),
           );
+          const curDone = curInPeriod.filter((r) => r.status === "da_ban_giao");
+          const prevDone = prevInPeriod.filter((r) => r.status === "da_ban_giao");
+
           const curRev = curDone.reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
           const prevRev = prevDone.reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
-
-          const inShop = orders.filter(
-            (r) =>
-              r.status === "tiep_nhan" ||
-              r.status === "chan_doan" ||
-              r.status === "dang_sua" ||
-              r.status === "cho_giao",
-          ).length;
-
-          const lowStock = db
-            .records("phu-tung")
-            .filter((p) => Number(p.stock_qty ?? 0) <= Number(p.min_stock ?? 0)).length;
+          const curAvg = curDone.length > 0 ? Math.round(curRev / curDone.length) : 0;
+          const prevAvg = prevDone.length > 0 ? Math.round(prevRev / prevDone.length) : 0;
 
           const revSpark: number[] = [];
-          const countSpark: number[] = [];
+          const doneSpark: number[] = [];
+          const avgSpark: number[] = [];
+          const intakeSpark: number[] = [];
           for (let d = -6; d <= 0; d++) {
             const day = addDays(anchorDate, d);
-            const dayOrders = orders.filter((r) => toHoChiMinhDate(r.received_at) === day);
-            countSpark.push(dayOrders.length);
-            revSpark.push(
-              dayOrders
-                .filter((r) => r.status === "da_ban_giao")
-                .reduce((s, r) => s + Number(r.total_amount ?? 0), 0),
-            );
+            const dayAll = orders.filter((r) => r.status !== "da_huy" && toHoChiMinhDate(r.received_at) === day);
+            const dayDone = dayAll.filter((r) => r.status === "da_ban_giao");
+            const dayRev = dayDone.reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
+            intakeSpark.push(dayAll.length);
+            doneSpark.push(dayDone.length);
+            revSpark.push(dayRev);
+            avgSpark.push(dayDone.length > 0 ? Math.round(dayRev / dayDone.length) : curAvg);
           }
 
           return {
@@ -192,14 +187,6 @@ export default defineIndustry({
                 sparkline: [revSpark[0]!, revSpark[1]!, ...revSpark.slice(2)],
               },
               {
-                label: "Xe đang nằm xưởng",
-                value: inShop,
-                format: "number",
-                icon: "gear",
-                color: "warning",
-                description: `${orders.filter((r) => r.status === "cho_giao").length} xe sẵn sàng bàn giao`,
-              },
-              {
                 label: "Phiếu đã bàn giao trong kỳ",
                 value: curDone.length,
                 format: "number",
@@ -210,15 +197,34 @@ export default defineIndustry({
                   color: curDone.length >= prevDone.length ? "success" : "warning",
                 },
                 ...(compare ? { previous_value: `${prevDone.length.toLocaleString("vi-VN")} phiếu` } : {}),
-                sparkline: [countSpark[0]!, countSpark[1]!, ...countSpark.slice(2)],
+                sparkline: [doneSpark[0]!, doneSpark[1]!, ...doneSpark.slice(2)],
               },
               {
-                label: "Phụ tùng dưới định mức",
-                value: lowStock,
+                label: "Giá trị bình quân mỗi phiếu",
+                value: curAvg,
+                format: "money",
+                currency: "VND",
+                icon: "bars",
+                color: "warning",
+                badge: {
+                  label: formatPercentDelta(curAvg, prevAvg),
+                  color: curAvg >= prevAvg ? "success" : "warning",
+                },
+                ...(compare ? { previous_value: formatVnd(prevAvg) } : {}),
+                sparkline: [avgSpark[0]!, avgSpark[1]!, ...avgSpark.slice(2)],
+              },
+              {
+                label: "Lượt tiếp nhận xưởng trong kỳ",
+                value: curInPeriod.length,
                 format: "number",
-                icon: "layers",
-                color: lowStock > 0 ? "danger" : "success",
-                description: "Cần đặt nhập bổ sung kho",
+                icon: "gear",
+                color: "info",
+                badge: {
+                  label: formatPercentDelta(curInPeriod.length, prevInPeriod.length),
+                  color: curInPeriod.length >= prevInPeriod.length ? "success" : "warning",
+                },
+                ...(compare ? { previous_value: `${prevInPeriod.length.toLocaleString("vi-VN")} lượt` } : {}),
+                sparkline: [intakeSpark[0]!, intakeSpark[1]!, ...intakeSpark.slice(2)],
               },
             ],
           };
@@ -229,7 +235,7 @@ export default defineIndustry({
         schema: {
           type: "chart",
           id: "gara-chart-revenue",
-          title: "Doanh thu phụ tùng và công thợ theo ngày",
+          title: "Doanh thu xưởng theo ngày",
           subtitle: "Tổng hợp từ các phiếu sửa chữa đã bàn giao xe cho khách",
           span: "main",
           variant: "area_hero",
@@ -239,21 +245,15 @@ export default defineIndustry({
           highlight_last: true,
           table_view: true,
           csv_download: true,
-          ranges: [
-            { key: "7d", label: "7 ngày" },
-            { key: "14d", label: "14 ngày" },
-            { key: "30d", label: "30 ngày" },
-          ],
-          default_range: "14d",
         },
-        compute: ({ db, range, anchorDate }) => {
-          const daysCount = range === "7d" ? 7 : range === "30d" ? 30 : 14;
+        compute: ({ db, period }) => {
+          const daysCount = Math.min(31, Math.max(1, period.days));
           const doneOrders = db.records("phieu-sua-chua").filter((r) => r.status === "da_ban_giao");
           const labels: string[] = [];
           const values: number[] = [];
 
           for (let offset = -(daysCount - 1); offset <= 0; offset++) {
-            const day = addDays(anchorDate, offset);
+            const day = addDays(period.to, offset);
             labels.push(shortDayMonth(day));
             values.push(
               doneOrders
@@ -266,7 +266,7 @@ export default defineIndustry({
             labels,
             series: [{ name: "Doanh thu xưởng", color: "warning", values }],
             summary: formatVnd(sum),
-            delta: `${daysCount} ngày gần nhất`,
+            delta: `${daysCount} ngày trong kỳ`,
             delta_tone: "info",
           };
         },
@@ -276,21 +276,26 @@ export default defineIndustry({
         schema: {
           type: "chart",
           id: "gara-chart-service-groups",
-          title: "Doanh thu theo nhóm dịch vụ",
-          subtitle: "Tỉ trọng đóng góp giữa bảo dưỡng, máy gầm, điện lạnh và đồng sơn",
+          title: "Doanh thu theo nhóm việc",
+          subtitle: "Bảo dưỡng, máy gầm, điện lạnh và đồng sơn",
           span: "side",
           variant: "bar",
           format: "money",
           currency: "VND",
           y_axis: true,
           table_view: true,
-          csv_download: true,
         },
         compute: ({ db, period }) => {
           const orders = db
             .records("phieu-sua-chua")
             .filter((r) => r.status !== "da_huy" && isWithinDateRange(r.received_at, period.from, period.to));
-          const labels = SERVICE_GROUP_BADGES.map((b) => b.label);
+          const shortGroupLabels: Record<string, string> = {
+            bao_duong: "Bảo dưỡng",
+            may_gam: "Máy gầm",
+            dien_lanh: "Điện lạnh",
+            dong_son: "Đồng sơn",
+          };
+          const labels = SERVICE_GROUP_BADGES.map((b) => shortGroupLabels[b.value] ?? b.label);
           const values = SERVICE_GROUP_BADGES.map((b) =>
             orders
               .filter((r) => r.service_group === b.value)
@@ -324,6 +329,7 @@ export default defineIndustry({
         },
         filter: (rec) =>
           rec.status === "tiep_nhan" || rec.status === "chan_doan" || rec.status === "dang_sua" || rec.status === "cho_giao",
+        sort: { column: "promised_at", direction: "asc" },
         limit: 8,
       },
     ],
@@ -374,9 +380,30 @@ export default defineIndustry({
             const ready = orders.filter((r) => r.status === "cho_giao").length;
             return {
               stats: [
-                { label: "Đang tiếp nhận và chẩn đoán", value: diagnosing, format: "number", icon: "clock", color: "info" },
-                { label: "Đang sửa trên cầu nâng", value: repairing, format: "number", icon: "gear", color: "warning" },
-                { label: "Sẵn sàng bàn giao khách", value: ready, format: "number", icon: "check", color: "success" },
+                {
+                  label: "Đang tiếp nhận và chẩn đoán",
+                  value: diagnosing,
+                  format: "number",
+                  icon: "clock",
+                  color: "info",
+                  description: "Đang kiểm tra lỗi và lập dự toán",
+                },
+                {
+                  label: "Đang sửa trên cầu nâng",
+                  value: repairing,
+                  format: "number",
+                  icon: "gear",
+                  color: "warning",
+                  description: "Đang thay phụ tùng và căn chỉnh kỹ thuật",
+                },
+                {
+                  label: "Sẵn sàng bàn giao khách",
+                  value: ready,
+                  format: "number",
+                  icon: "check",
+                  color: "success",
+                  description: "Đã nghiệm thu chạy thử, chờ chủ xe nhận",
+                },
               ],
             };
           },
