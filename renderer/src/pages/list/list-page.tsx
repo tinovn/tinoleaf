@@ -1,8 +1,19 @@
 // List page of a resource (docs/quy-cach-bang.md of tino-ui): PageHeader with "Tạo …", filter row, DataTable in
 // server mode on `_rows/{resource}`. Search, filters, sort and page live on the URL (use-list-params.ts).
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Download, Eye, Pencil, Plus, RotateCcw, SlidersHorizontal, Trash2, Upload } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ChevronDown,
+  Download,
+  Eye,
+  PanelRightOpen,
+  Pencil,
+  Plus,
+  RotateCcw,
+  SlidersHorizontal,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
   Breadcrumbs,
   Button,
@@ -10,6 +21,7 @@ import {
   EmptyState,
   Menu,
   PageHeader,
+  RowButton,
   StatusBadge,
   setPage,
   useTinoLink,
@@ -49,6 +61,7 @@ import type { Page, Row, Table } from "../../schema";
 import { clusterBreadcrumb, resourceNavIcon } from "../../shell/cluster-nav";
 import { ApiErrorView } from "../../states/api-error-view";
 import { ListFilters } from "./list-filters";
+import { QuickViewDrawer } from "./quick-view-drawer";
 import { buildSummaryTableFooter, hasSummaryColumns, summaryTableClassName } from "./selection-summary-bar";
 import { ShortcutsBar, useSavedViews } from "./shortcuts-bar";
 import { TableCustomizerDrawer } from "./table-customizer-drawer";
@@ -56,6 +69,7 @@ import {
   PER_PAGE,
   resetListFilters,
   resolveSavedViewVisibleColumns,
+  setPreviewKey,
   toRowsParams,
   useListParams,
 } from "./use-list-params";
@@ -532,6 +546,87 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
       </>
     ) : undefined;
 
+  const quickViewInfolist = table.quick_view ? page.infolist : undefined;
+  const quickViewEnabled = Boolean(quickViewInfolist);
+  const activePreviewKey = quickViewEnabled ? (state.preview ?? null) : null;
+  const openedPreviewFromListRef = useRef(false);
+  useEffect(() => {
+    if (activePreviewKey === null) {
+      openedPreviewFromListRef.current = false;
+    }
+  }, [activePreviewKey]);
+  const viewableRows = useMemo(
+    () => (quickViewEnabled ? tableReorder.displayRows.filter((row) => Boolean(row._can.view)) : []),
+    [quickViewEnabled, tableReorder.displayRows],
+  );
+  const openPreview = useCallback(
+    (key: string) => {
+      if (!quickViewEnabled) return;
+      if (activePreviewKey === null) {
+        openedPreviewFromListRef.current = true;
+        setState(setPreviewKey(state, key), { replace: false });
+      } else if (activePreviewKey !== key) {
+        setState(setPreviewKey(state, key), { replace: true });
+      }
+    },
+    [quickViewEnabled, activePreviewKey, setState, state],
+  );
+  const stepPreview = useCallback(
+    (nextKey: string) => {
+      if (!quickViewEnabled || activePreviewKey === nextKey) return;
+      setState(setPreviewKey(state, nextKey), { replace: true });
+    },
+    [quickViewEnabled, activePreviewKey, setState, state],
+  );
+  const closePreview = useCallback(() => {
+    if (activePreviewKey === null) return;
+    if (openedPreviewFromListRef.current) {
+      openedPreviewFromListRef.current = false;
+      window.history.back();
+      return;
+    }
+    setState(setPreviewKey(state, null), { replace: true });
+  }, [activePreviewKey, setState, state]);
+  const handleTableKeyDown = useCallback(
+    (e: KeyboardEvent<HTMLDivElement>) => {
+      if (
+        !quickViewEnabled ||
+        e.key !== " " ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        e.shiftKey ||
+        activePreviewKey !== null ||
+        deleting ||
+        forceDeleting ||
+        custom.dialog ||
+        importOpen ||
+        customizerOpen
+      ) {
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      if (!target || target.tagName !== "TR") return;
+      const tr = target as HTMLTableRowElement;
+      if (tr.parentElement?.tagName !== "TBODY") return;
+      const row = tableReorder.displayRows[tr.sectionRowIndex];
+      if (!row || !row._can.view) return;
+      e.preventDefault();
+      openPreview(row._key);
+    },
+    [
+      quickViewEnabled,
+      activePreviewKey,
+      deleting,
+      forceDeleting,
+      custom.dialog,
+      importOpen,
+      customizerOpen,
+      tableReorder.displayRows,
+      openPreview,
+    ],
+  );
+
   return (
     <>
       {page.cluster && <Breadcrumbs className="mb-3" items={[...clusterBreadcrumb(page), [page.page.title]]} />}
@@ -588,7 +683,10 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
           }
         />
         {tableReorder.hintText && <ReorderBlockedHint text={tableReorder.hintText} />}
-        <div className={tableReorder.enabled ? REORDER_TABLE_WRAPPER_CLASS : undefined}>
+        <div
+          className={tableReorder.enabled ? REORDER_TABLE_WRAPPER_CLASS : undefined}
+          onKeyDown={quickViewEnabled ? handleTableKeyDown : undefined}
+        >
           <DataTable
             className={summaryTableClassName({
               hasBulk,
@@ -603,6 +701,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
             columns={displayColumns}
             rows={tableReorder.displayRows}
             rowKey={(row) => row._key}
+            activeRowKey={activePreviewKey ?? undefined}
             state={state}
             onStateChange={setState}
             filtered={Boolean(state.trashed) || hasRules}
@@ -646,6 +745,19 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
               text: t,
             })}
             rowHref={rowHref}
+            onRowClick={quickViewEnabled && !actions.has("view") && !actions.has("edit") ? () => {} : undefined}
+            rowButtons={
+              quickViewEnabled
+                ? (row) =>
+                    row._can.view ? (
+                      <RowButton
+                        label={t.quickViewRowLabel(nameOf(row))}
+                        icon={<PanelRightOpen aria-hidden="true" strokeWidth={2} />}
+                        onClick={() => openPreview(row._key)}
+                      />
+                    ) : null
+                : undefined
+            }
             rowActions={
               tableReorder.enabled ||
               actions.has("view") ||
@@ -728,6 +840,18 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
             if (activeView) setEditedColumnsViewId(activeView.id);
             void prefs.reset();
           }}
+        />
+      )}
+      {quickViewInfolist && (
+        <QuickViewDrawer
+          page={page}
+          table={table}
+          infolist={quickViewInfolist}
+          recordKey={activePreviewKey}
+          viewableRows={viewableRows}
+          rowNameOf={nameOf}
+          onStep={stepPreview}
+          onClose={closePreview}
         />
       )}
     </>

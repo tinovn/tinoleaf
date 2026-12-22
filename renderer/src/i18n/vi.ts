@@ -552,6 +552,15 @@ export const vi = {
   // Khác biệt Việt Nam & che dữ liệu nhạy cảm (1.19)
   csvExportMaskedOption: "Xuất CSV (đã che dữ liệu nhạy cảm)",
   csvExportUnmaskedOption: "Xuất CSV (dữ liệu gốc)",
+  // Ngăn kéo xem nhanh trên danh sách (1.20)
+  quickViewButton: "Xem nhanh",
+  quickViewRowLabel: (name: string) => `Xem nhanh: ${name}`,
+  quickViewPrev: "Bản ghi trước",
+  quickViewNext: "Bản ghi tiếp theo",
+  quickViewOpenDetail: "Mở trang chi tiết",
+  quickViewPosition: (index: number, total: number) => `${index} / ${total}`,
+  quickViewClose: "Đóng",
+  quickViewLoading: "Đang tải chi tiết bản ghi",
 };
 
 export type Text = typeof vi;

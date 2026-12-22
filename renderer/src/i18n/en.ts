@@ -541,4 +541,13 @@ export const en: Text = {
   // Vietnam localization & sensitive data masking (1.19)
   csvExportMaskedOption: "Export CSV (masked sensitive data)",
   csvExportUnmaskedOption: "Export CSV (original unmasked data)",
+  // Quick-view drawer on list page (1.20)
+  quickViewButton: "Quick view",
+  quickViewRowLabel: (name) => `Quick view: ${name}`,
+  quickViewPrev: "Previous record",
+  quickViewNext: "Next record",
+  quickViewOpenDetail: "Open detail page",
+  quickViewPosition: (index, total) => `${index} / ${total}`,
+  quickViewClose: "Close",
+  quickViewLoading: "Loading record details",
 };
