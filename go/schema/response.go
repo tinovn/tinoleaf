@@ -113,19 +113,20 @@ const (
 
 // Rows is the paginated response of GET {path}/_rows/{resource}.
 type Rows struct {
-	CurrentPage  int             `json:"current_page"`
-	Data         []Row           `json:"data"`
-	From         *int            `json:"from"`
-	To           *int            `json:"to"`
-	LastPage     int             `json:"last_page"`
-	PerPage      int             `json:"per_page"`
-	Total        int             `json:"total"`
-	Path         *string         `json:"path,omitempty"`
-	FirstPageURL *string         `json:"first_page_url,omitempty"`
-	LastPageURL  *string         `json:"last_page_url,omitempty"`
-	NextPageURL  *string         `json:"next_page_url,omitempty"`
-	PrevPageURL  *string         `json:"prev_page_url,omitempty"`
-	Links        []PaginatorLink `json:"links,omitempty"`
+	CurrentPage  int                           `json:"current_page"`
+	Data         []Row                         `json:"data"`
+	From         *int                          `json:"from"`
+	To           *int                          `json:"to"`
+	LastPage     int                           `json:"last_page"`
+	PerPage      int                           `json:"per_page"`
+	Total        int                           `json:"total"`
+	Path         *string                       `json:"path,omitempty"`
+	FirstPageURL *string                       `json:"first_page_url,omitempty"`
+	LastPageURL  *string                       `json:"last_page_url,omitempty"`
+	NextPageURL  *string                       `json:"next_page_url,omitempty"`
+	PrevPageURL  *string                       `json:"prev_page_url,omitempty"`
+	Links        []PaginatorLink               `json:"links,omitempty"`
+	Summaries    map[string]ColumnSummaryValue `json:"summaries,omitempty"`
 
 	nullFields rowsNullMask
 }
@@ -133,19 +134,20 @@ type Rows struct {
 // MarshalJSONTo encodes Rows, preserving any optional paginator URL keys explicitly set to null on unmarshal.
 func (r Rows) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return json.MarshalEncode(enc, struct {
-		CurrentPage  int             `json:"current_page"`
-		Data         []Row           `json:"data"`
-		From         *int            `json:"from"`
-		To           *int            `json:"to"`
-		LastPage     int             `json:"last_page"`
-		PerPage      int             `json:"per_page"`
-		Total        int             `json:"total"`
-		Path         nullString      `json:"path,omitzero"`
-		FirstPageURL nullString      `json:"first_page_url,omitzero"`
-		LastPageURL  nullString      `json:"last_page_url,omitzero"`
-		NextPageURL  nullString      `json:"next_page_url,omitzero"`
-		PrevPageURL  nullString      `json:"prev_page_url,omitzero"`
-		Links        []PaginatorLink `json:"links,omitempty"`
+		CurrentPage  int                           `json:"current_page"`
+		Data         []Row                         `json:"data"`
+		From         *int                          `json:"from"`
+		To           *int                          `json:"to"`
+		LastPage     int                           `json:"last_page"`
+		PerPage      int                           `json:"per_page"`
+		Total        int                           `json:"total"`
+		Path         nullString                    `json:"path,omitzero"`
+		FirstPageURL nullString                    `json:"first_page_url,omitzero"`
+		LastPageURL  nullString                    `json:"last_page_url,omitzero"`
+		NextPageURL  nullString                    `json:"next_page_url,omitzero"`
+		PrevPageURL  nullString                    `json:"prev_page_url,omitzero"`
+		Links        []PaginatorLink               `json:"links,omitempty"`
+		Summaries    map[string]ColumnSummaryValue `json:"summaries,omitempty"`
 	}{
 		CurrentPage:  r.CurrentPage,
 		Data:         r.Data,
@@ -160,6 +162,7 @@ func (r Rows) MarshalJSONTo(enc *jsontext.Encoder) error {
 		NextPageURL:  nullString{val: r.NextPageURL, set: r.NextPageURL != nil || r.nullFields&rowsNullNextPageURL != 0},
 		PrevPageURL:  nullString{val: r.PrevPageURL, set: r.PrevPageURL != nil || r.nullFields&rowsNullPrevPageURL != 0},
 		Links:        r.Links,
+		Summaries:    r.Summaries,
 	})
 }
 

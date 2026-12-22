@@ -35,6 +35,11 @@ import {
   useTableReorder,
 } from "../reorder/use-table-reorder";
 import { ListFilters } from "../pages/list/list-filters";
+import {
+  buildSummaryTableFooter,
+  hasSummaryColumns,
+  summaryTableClassName,
+} from "../pages/list/selection-summary-bar";
 import { defaultFilters, resetListFilters, serializeFilterQuery, type ListState } from "../pages/list/use-list-params";
 import { isSafeLinkUrl, pageHref, useRouter } from "../router";
 import { isKnownColumn, type Page, type RelationManager, type Row } from "../schema";
@@ -212,6 +217,10 @@ export function RelationTable({
   const canCreate = relation.kind === "has_many" && relation.can.create && Boolean(relation.form);
   const canAttach = relation.kind === "belongs_to_many" && relation.can.attach;
   const canDetach = relation.kind === "belongs_to_many" && relation.can.detach;
+  const hasSummaries = useMemo(
+    () => hasSummaryColumns(relation.table.columns),
+    [relation.table.columns],
+  );
 
   const hasViewAction = (relation.table.actions ?? []).some((a) => a.type === "view");
   const hasEditAction = (relation.table.actions ?? []).some((a) => a.type === "edit");
@@ -445,6 +454,12 @@ export function RelationTable({
         )}
         <div className={tableReorder.enabled ? REORDER_TABLE_WRAPPER_CLASS : undefined}>
           <DataTable
+            className={summaryTableClassName({
+              hasBulk: canDetach,
+              hasSummaries,
+              selectedCount: selected.size,
+              embedded: true,
+            })}
             mode="server"
             embedded
             mobile="cards"
@@ -474,11 +489,11 @@ export function RelationTable({
               />
             }
             selection={
-              canDetach
+              canDetach || hasSummaries
                 ? {
                     selected,
                     onChange: (next) => setSelection({ rowsKey, keys: next }),
-                    bulkActions: (
+                    bulkActions: canDetach ? (
                       <Button
                         kind="danger"
                         size="sm"
@@ -487,10 +502,21 @@ export function RelationTable({
                       >
                         {t.relationDetachSelected}
                       </Button>
-                    ),
+                    ) : undefined,
                   }
                 : undefined
             }
+            footer={buildSummaryTableFooter({
+              columns: relation.table.columns,
+              summaries: rows.data?.summaries,
+              total: rows.data?.total ?? 0,
+              rows: rows.data?.data ?? [],
+              selected,
+              noun: pluralLower,
+              locale,
+              text: t,
+              onClearSelection: () => setSelection({ rowsKey, keys: new Set() }),
+            })}
             rowActions={hasRowMenu ? rowActions : undefined}
           />
         </div>

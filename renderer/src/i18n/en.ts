@@ -469,4 +469,12 @@ export const en: Text = {
   shortcutsSaveFailed: "Could not save shortcut",
   shortcutsDeleteFailed: "Could not delete shortcut",
   shortcutsForbidden: "Your account is not allowed to manage team-shared shortcuts.",
+  // Selection summary bar (1.17)
+  summaryFilteredLead: (count, noun) => `Summary across ${count} ${noun}`,
+  summarySelectedLead: (count) => `Selected ${count} rows`,
+  summaryShowAll: "Show full table summary",
+  summarySum: "Sum",
+  summaryAvg: "Average",
+  summaryMin: "Minimum",
+  summaryMax: "Maximum",
 };

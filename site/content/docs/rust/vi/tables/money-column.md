@@ -70,6 +70,21 @@ MoneyColumn::make(Product::price)
     .editable()
 ```
 
+### `sum`, `avg`, `min`, `max`, `summarize` {#summaries}
+
+Bật thanh tổng hợp kiểu Excel ở chân bảng (tổng hợp toàn truy vấn đã lọc khi chưa chọn dòng và đổi tức thì theo các dòng được đánh dấu).
+
+```rust check="MoneyColumn,SummaryKind,make,label,sum,avg,min,max,summarize"
+MoneyColumn::make(Order::total)
+    .label("Tổng tiền")
+    .sum()
+    .avg();
+
+MoneyColumn::make(Product::price)
+    .label("Giá bán")
+    .summarize([SummaryKind::Avg, SummaryKind::Min, SummaryKind::Max]);
+```
+
 ## Kiểm thử {#kiem-thu}
 
 ```rust check="get,acting_as,assert_ok"
@@ -78,6 +93,7 @@ rows.assert_ok();
 ```
 
 :::cards
+- tables/summaries | Thanh tổng theo lựa chọn | Đối soát Tổng và Trung bình theo bộ lọc hoặc theo các dòng đang tick kiểu Excel.
 - tables/inline-editing | Sửa trực tiếp trong ô | Sửa giá nhanh bằng `Popover` có kiểm lỗi `422` tại chỗ.
 - forms/money-input | MoneyInput | Ô nhập tiền tệ số nguyên trên biểu mẫu.
 - core-concepts/localization-and-money | Tiếng Việt, tiền VND và múi giờ | Quy ước lưu số nguyên tiền tệ trong `schema/v1`.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tinoleaf\Schema;
 
 use JsonSerializable;
+use Tinoleaf\Schema\Attributes\ListOf;
 
 /** Formatted numeric table column with optional decimals and suffix ($defs/NumberColumn). */
 final readonly class NumberColumn implements Column, JsonSerializable
@@ -15,6 +16,7 @@ final readonly class NumberColumn implements Column, JsonSerializable
 
     public string $type;
 
+    /** @param  list<SummaryKind>  $summaries */
     public function __construct(
         public string $name,
         public string $label,
@@ -24,6 +26,8 @@ final readonly class NumberColumn implements Column, JsonSerializable
         public ?int $decimals = null,
         public ?string $suffix = null,
         public ?EditableCellSpec $editable = null,
+        #[ListOf(SummaryKind::class)]
+        public array $summaries = [],
     ) {
         $this->type = self::TYPE;
     }

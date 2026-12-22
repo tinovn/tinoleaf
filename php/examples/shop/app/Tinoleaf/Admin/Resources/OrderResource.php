@@ -151,12 +151,16 @@ final class OrderResource extends Resource
                     ->suffix('món')
                     ->hideBelow(Breakpoint::Md),
             )
+            // docs:start order-column-summaries
             ->column(
                 MoneyColumn::make('total')
                     ->label('Tổng')
                     ->sortable()
-                    ->editable(),
+                    ->editable()
+                    ->sum()
+                    ->avg(),
             )
+            // docs:end
             ->column(self::statusBadge()->editable())
             ->column(DateColumn::make('placed_at')->label('Lúc đặt')->sortable())
             ->column(TextColumn::make('note')->label('Ghi chú')->limit(40))

@@ -728,6 +728,22 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 		t.Fatalf("page.all-kinds.json must cover v1.16 shortcuts fields: tabs=%d defaultTab=%q savedViews=%v",
 			len(page.Table.Tabs), page.Table.DefaultTab, page.Table.SavedViews != nil)
 	}
+	var hasMoneySummaries, hasNumberSummaries bool
+	for _, col := range page.Table.Columns {
+		switch c := col.(type) {
+		case schema.MoneyColumn:
+			if len(c.Summaries) > 0 {
+				hasMoneySummaries = true
+			}
+		case schema.NumberColumn:
+			if len(c.Summaries) > 0 {
+				hasNumberSummaries = true
+			}
+		}
+	}
+	if !hasMoneySummaries || !hasNumberSummaries {
+		t.Fatalf("page.all-kinds.json must cover v1.17 column summaries: money=%v number=%v", hasMoneySummaries, hasNumberSummaries)
+	}
 
 	if !maps.Equal(gotTypes, schemaTypes) {
 		want := slices.Sorted(maps.Keys(schemaTypes))

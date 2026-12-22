@@ -388,6 +388,13 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 check_relation_column(&format!("`{slug}` table"), column).or_else(fail)?;
             }
             check_column_limits(&format!("`{slug}` table"), &table.columns).or_else(fail)?;
+            check_summary_columns(
+                &format!("`{slug}` table"),
+                Some(resource.key_column()),
+                resource.model().0 == resource.user_type().0,
+                &table.columns,
+            )
+            .or_else(fail)?;
             check_editable_columns(
                 slug,
                 resource.key_column(),
@@ -462,6 +469,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             }
             check_column_limits(&format!("widget `{id}`"), widget.0.columns()).or_else(fail)?;
             check_no_editable_columns(&format!("widget `{id}`"), widget.0.columns()).or_else(fail)?;
+            check_no_summary_columns(&format!("widget `{id}`"), widget.0.columns()).or_else(fail)?;
             widget.0.check().or_else(fail)?;
         }
         check_custom_pages(self, &slugs, &cluster_slugs, &registered, &models, &mut widgets).or_else(fail)?;
@@ -1038,6 +1046,89 @@ fn check_no_editable_columns(where_table: &str, columns: &[ColumnSpec]) -> Resul
                 "{where_table}: column `{}` uses `.editable()`, which is only supported on a resource's main \
                  `table()`; remove `.editable()`.",
                 column.schema.name
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn check_no_summary_columns(where_table: &str, columns: &[ColumnSpec]) -> Result<(), String> {
+    for column in columns {
+        if !column.schema.summaries().is_empty() {
+            return Err(format!(
+                "{where_table}: column `{}` declares column summaries, which are only supported on paginated \
+                 tables (`Resource::table`, `RelationManager::table`, or `PageTable`); remove `.sum()`/`.avg()`/`.min()`/`.max()`.",
+                column.schema.name
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn check_summary_columns(
+    where_table: &str,
+    primary_key: Option<&str>,
+    is_user_model: bool,
+    columns: &[ColumnSpec],
+) -> Result<(), String> {
+    for column in columns {
+        let summaries = column.schema.summaries();
+        if summaries.is_empty() {
+            continue;
+        }
+        let name = column.schema.name.as_str();
+        if !matches!(column.schema.kind, ColumnKind::Number { .. } | ColumnKind::Money { .. }) {
+            return Err(format!(
+                "{where_table}: column `{name}` cannot declare column summaries because it is not a numeric or money column."
+            ));
+        }
+        if summaries.len() > 4 {
+            return Err(format!(
+                "{where_table}: column `{name}` declares {} summary operations; at most 4 (`sum`, `avg`, `min`, `max`).",
+                summaries.len()
+            ));
+        }
+        let mut seen = HashSet::new();
+        for kind in summaries {
+            if !seen.insert(*kind) {
+                return Err(format!(
+                    "{where_table}: column `{name}` lists duplicate summary operation `{kind:?}`."
+                ));
+            }
+        }
+        if column.relation.is_some() {
+            return Err(format!(
+                "{where_table}: relationship column `{name}` cannot declare column summaries."
+            ));
+        }
+        if !crate::search::sql::plain_identifier(column.source) {
+            return Err(format!(
+                "{where_table}: summary column `{}` must have a plain identifier name (letters, digits, `_`).",
+                column.source
+            ));
+        }
+        if primary_key.is_some_and(|pk| column.source == pk) {
+            return Err(format!(
+                "{where_table}: primary-key column `{}` cannot declare column summaries.",
+                column.source
+            ));
+        }
+        if column.source.ends_with("_id") {
+            return Err(format!(
+                "{where_table}: foreign-key column `{}` cannot declare column summaries.",
+                column.source
+            ));
+        }
+        if let Some(why) = sensitive_fields::reason(
+            column.source,
+            false,
+            primary_key.is_some_and(|pk| column.source == pk),
+            is_user_model,
+        ) {
+            return Err(format!(
+                "{where_table}: column `{}` is blocked from column summaries because it is sensitive ({}).",
+                column.source,
+                why.text(Lang::En)
             ));
         }
     }
@@ -2030,6 +2121,12 @@ fn check_relation_managers(
         }
         check_column_limits(&format!("`{where_rel}` table"), &rel.table.columns)?;
         check_no_editable_columns(&format!("`{where_rel}` table"), &rel.table.columns)?;
+        check_summary_columns(
+            &format!("`{where_rel}` table"),
+            None,
+            rel.child_model.0 == resource_user.0,
+            &rel.table.columns,
+        )?;
         for filter in &rel.table.filters {
             if let Some(filter_rel) = &filter.relation {
                 check_relation(&where_rel, filter_rel, models)?;
@@ -2490,6 +2587,7 @@ fn check_custom_pages<'a, U: Send + Sync + 'static>(
                         }
                         check_column_limits(&format!("widget `{wid}`"), widget.0.columns())?;
                         check_no_editable_columns(&format!("widget `{wid}`"), widget.0.columns())?;
+                        check_no_summary_columns(&format!("widget `{wid}`"), widget.0.columns())?;
                         widget.0.check()?;
                     }
                 }
@@ -2598,6 +2696,12 @@ fn check_custom_pages<'a, U: Send + Sync + 'static>(
                     }
                     check_column_limits(&where_block, &table.columns)?;
                     check_no_editable_columns(&where_block, &table.columns)?;
+                    check_summary_columns(
+                        &where_block,
+                        Some(target_res.key_column()),
+                        table_block.resource_is_user_model(),
+                        &table.columns,
+                    )?;
                     check_filter_defaults(&where_block, &table.filters)?;
                     check_advanced_filters(&where_block, &where_block, table, models)?;
                     check_empty_action(&where_block, table)?;

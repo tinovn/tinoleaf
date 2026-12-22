@@ -56,6 +56,9 @@ pub struct Rows {
     pub last_page: u64,
     pub per_page: u64,
     pub total: u64,
+    /// Server-computed aggregates across all filtered records (before pagination) for declared summary columns (`schema/v1` 1.17).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub summaries: BTreeMap<String, super::table::ColumnSummaryValue>,
     /// The framework's other keys (`path`, `*_page_url`, `links`), passed through; the renderer does not
     /// need them.
     #[serde(flatten)]

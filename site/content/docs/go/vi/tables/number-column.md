@@ -74,6 +74,22 @@ tinoleaf.NewNumberColumn(&p.Stock).
 	Editable()
 ```
 
+### `Sum`, `Avg`, `Min`, `Max`, `Summarize` {#summaries}
+
+Hiển thị tổng hợp cột số ở chân bảng và đối soát nhanh theo các dòng được đánh dấu.
+
+```go check="NewNumberColumn,Label,Suffix,Sum,Avg,Summarize,SummarySum,SummaryMax"
+tinoleaf.NewNumberColumn(&p.Stock).
+	Label("Tồn kho").
+	Suffix("cái").
+	Sum().
+	Avg()
+
+tinoleaf.NewNumberColumn(&o.ItemsCount).
+	Label("Số món").
+	Summarize(schema.SummarySum, schema.SummaryMax)
+```
+
 ## Kiểm thử {#kiem-thu}
 
 ```go check="ActingAs,Get,AssertOK"
@@ -83,6 +99,7 @@ client.ActingAs(adminUser).
 ```
 
 :::cards
+- tables/summaries | Thanh tổng theo lựa chọn | Tổng hợp trên toàn truy vấn đã lọc và đổi tức thì khi đánh dấu dòng.
 - tables/inline-editing | Sửa trực tiếp trong ô | Sửa nhanh ô số bằng `Popover` và hợp đồng bảo mật `PATCH /_cell`.
 - forms/number-input | NumberInput | Ô nhập số có ngưỡng và đơn vị trên biểu mẫu Go.
 - tables/money-column | MoneyColumn | Cột tiền tệ số nguyên mặc định VND.

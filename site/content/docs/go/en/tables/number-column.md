@@ -74,6 +74,22 @@ tinoleaf.NewNumberColumn(&p.Stock).
 	Editable()
 ```
 
+### `Sum`, `Avg`, `Min`, `Max`, `Summarize` {#summaries}
+
+Renders numeric column aggregates in the table footer and switches instantly to ticked rows.
+
+```go check="NewNumberColumn,Label,Suffix,Sum,Avg,Summarize,SummarySum,SummaryMax"
+tinoleaf.NewNumberColumn(&p.Stock).
+	Label("Stock").
+	Suffix("pcs").
+	Sum().
+	Avg()
+
+tinoleaf.NewNumberColumn(&o.ItemsCount).
+	Label("Items").
+	Summarize(schema.SummarySum, schema.SummaryMax)
+```
+
 ## Testing {#testing}
 
 ```go check="ActingAs,Get,AssertOK"
@@ -83,6 +99,7 @@ client.ActingAs(adminUser).
 ```
 
 :::cards
+- tables/summaries | Selection summary bar | Filtered server aggregates and zero-latency row selection tallies.
 - tables/inline-editing | Inline cell editing | Controlled `Popover` numeric edits and `PATCH /_cell` authorization.
 - forms/number-input | NumberInput | Numeric form input with bounds, steps, and suffixes.
 - tables/money-column | MoneyColumn | Minor-unit integer money column defaulting to VND.

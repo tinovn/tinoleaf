@@ -706,8 +706,15 @@ fn every_kind_equals_the_all_kinds_fixture() {
                 .limit(60)
                 .url(|item: &Item| Some(format!("/admin/items/{}", item.id))),
         )
-        .column(NumberColumn::make(Item::weight).decimals(2).suffix("kg"))
-        .column(MoneyColumn::make(Item::amount).currency("USD").decimals(2))
+        .column(
+            NumberColumn::make(Item::weight)
+                .decimals(2)
+                .suffix("kg")
+                .sum()
+                .min()
+                .max(),
+        )
+        .column(MoneyColumn::make(Item::amount).currency("USD").decimals(2).sum().avg())
         .column(BadgeColumn::make(Item::state).option("on", "On", Color::Success))
         .column(ToggleColumn::make(Item::enabled))
         .column(DateColumn::make(Item::due_on).label("Due"))

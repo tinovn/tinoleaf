@@ -74,6 +74,22 @@ NumberColumn::make('stock')
     ->editable();
 ```
 
+### `sum`, `avg`, `min`, `max`, `summarize` {#summaries}
+
+Renders numeric column aggregates in the table footer and switches instantly to ticked rows.
+
+```php check="NumberColumn,SummaryKind,label,suffix,sum,avg,summarize,Sum,Max"
+NumberColumn::make('stock')
+    ->label('Stock')
+    ->suffix('pcs')
+    ->sum()
+    ->avg();
+
+NumberColumn::make('items_count')
+    ->label('Items')
+    ->summarize([SummaryKind::Sum, SummaryKind::Max]);
+```
+
 ## Testing {#testing}
 
 ```php check="Json,Rows"
@@ -84,6 +100,7 @@ $rows = Json::decode(Rows::class, $response->getContent());
 ```
 
 :::cards
+- tables/summaries | Selection summary bar | Filtered server aggregates and zero-latency row selection tallies.
 - tables/inline-editing | Inline cell editing | Controlled `Popover` numeric edits and `PATCH /_cell` authorization.
 - forms/number-input | NumberInput | Numeric form input with bounds, steps, and suffixes.
 - tables/money-column | MoneyColumn | Minor-unit integer money column defaulting to VND.

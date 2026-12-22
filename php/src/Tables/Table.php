@@ -341,6 +341,7 @@ final class Table
                     decimals: $column->decimals,
                     suffix: $column->suffix,
                     editable: null,
+                    summaries: $column->summaries,
                 );
             } elseif ($column instanceof SchemaMoneyColumn && $column->editable !== null) {
                 $stripped[] = new SchemaMoneyColumn(
@@ -352,6 +353,7 @@ final class Table
                     hide_below: $column->hide_below,
                     decimals: $column->decimals,
                     editable: null,
+                    summaries: $column->summaries,
                 );
             } elseif ($column instanceof SchemaBadgeColumn && $column->editable !== null) {
                 $stripped[] = new SchemaBadgeColumn(

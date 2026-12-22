@@ -70,6 +70,21 @@ tinoleaf.NewMoneyColumn(&p.Price).
 	Editable()
 ```
 
+### `Sum`, `Avg`, `Min`, `Max`, `Summarize` {#summaries}
+
+Bật thanh tổng hợp kiểu Excel ở chân bảng (tổng hợp toàn truy vấn đã lọc khi chưa chọn dòng và đổi tức thì theo các dòng được đánh dấu).
+
+```go check="NewMoneyColumn,Label,Sum,Avg,Summarize,SummaryAvg,SummaryMin,SummaryMax"
+tinoleaf.NewMoneyColumn(&o.Total).
+	Label("Tổng tiền").
+	Sum().
+	Avg()
+
+tinoleaf.NewMoneyColumn(&p.Price).
+	Label("Giá bán").
+	Summarize(schema.SummaryAvg, schema.SummaryMin, schema.SummaryMax)
+```
+
 ## Kiểm thử {#kiem-thu}
 
 ```go check="ActingAs,Get,AssertOK"
@@ -79,6 +94,7 @@ client.ActingAs(adminUser).
 ```
 
 :::cards
+- tables/summaries | Thanh tổng theo lựa chọn | Đối soát Tổng và Trung bình theo bộ lọc hoặc theo các dòng đang tick kiểu Excel.
 - tables/inline-editing | Sửa trực tiếp trong ô | Sửa giá nhanh bằng `Popover` có kiểm lỗi `422` tại chỗ.
 - forms/money-input | MoneyInput | Ô nhập tiền tệ số nguyên trên biểu mẫu Go.
 - core-concepts/localization-and-money | Tiếng Việt, tiền VND và múi giờ | Quy ước lưu số nguyên tiền tệ trong `schema/v1`.

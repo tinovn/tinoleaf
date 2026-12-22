@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tinoleaf\Schema;
 
 use JsonSerializable;
+use Tinoleaf\Schema\Attributes\ListOf;
 
 /** Minor-unit integer money table column formatted with its ISO 4217 currency ($defs/MoneyColumn). */
 final readonly class MoneyColumn implements Column, JsonSerializable
@@ -15,6 +16,7 @@ final readonly class MoneyColumn implements Column, JsonSerializable
 
     public string $type;
 
+    /** @param  list<SummaryKind>  $summaries */
     public function __construct(
         public string $name,
         public string $label,
@@ -24,6 +26,8 @@ final readonly class MoneyColumn implements Column, JsonSerializable
         public ?Breakpoint $hide_below = null,
         public ?int $decimals = null,
         public ?EditableCellSpec $editable = null,
+        #[ListOf(SummaryKind::class)]
+        public array $summaries = [],
     ) {
         $this->type = self::TYPE;
     }

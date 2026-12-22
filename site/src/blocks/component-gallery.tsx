@@ -336,6 +336,21 @@ function MiniPreview({ kind, en }: { kind: DocShowcaseKind; en: boolean }) {
           </div>
         </div>
       );
+    case "table-summaries":
+      return (
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[11.5px]">
+            <span className="font-mono font-medium text-ink">10482</span>
+            <span className="font-semibold text-ink tabular-nums">{en ? "₫515,000" : "515.000 đ"}</span>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-line bg-brand-50 px-2.5 py-1 text-[10.5px]">
+            <span className="font-semibold text-brand-ink">{en ? "Selected 2 rows" : "Đã chọn 2 dòng"}</span>
+            <span className="font-semibold text-ink tabular-nums">
+              {en ? "Sum ₫905,000" : "Tổng 905.000 đ"}
+            </span>
+          </div>
+        </div>
+      );
     case "table-shortcuts":
       return (
         <div className="space-y-1.5">

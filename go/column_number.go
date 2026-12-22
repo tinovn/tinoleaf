@@ -1,6 +1,10 @@
 package tinoleaf
 
-import "github.com/tinovn/tinoleaf/go/schema"
+import (
+	"slices"
+
+	"github.com/tinovn/tinoleaf/go/schema"
+)
 
 // NumberColumn displays a numeric model field: NewNumberColumn(&p.Stock).Suffix("cái").
 type NumberColumn struct {
@@ -26,6 +30,7 @@ func NewNumberColumn[T NumberValue](field *T) *NumberColumn {
 			Decimals:  cloneIntPtr(c.decimals),
 			Suffix:    c.suffix,
 			Editable:  editable,
+			Summaries: slices.Clone(c.def.summaries),
 		}
 	}
 	return c
@@ -68,4 +73,33 @@ func (c *NumberColumn) Suffix(suffix string) *NumberColumn {
 func (c *NumberColumn) Editable() *NumberColumn {
 	c.def.editable = true
 	return c
+}
+
+// Summarize adds one aggregate summary (sum, avg, min, or max) computed across all filtered records
+// on the server and instantly over selected rows in the browser (schema/v1 1.17).
+func (c *NumberColumn) Summarize(kind schema.SummaryKind) *NumberColumn {
+	if !slices.Contains(c.def.summaries, kind) {
+		c.def.summaries = append(c.def.summaries, kind)
+	}
+	return c
+}
+
+// Sum summarizes the sum across all filtered records (and selected rows).
+func (c *NumberColumn) Sum() *NumberColumn {
+	return c.Summarize(schema.SummarySum)
+}
+
+// Avg summarizes the arithmetic average across all filtered records (and selected rows).
+func (c *NumberColumn) Avg() *NumberColumn {
+	return c.Summarize(schema.SummaryAvg)
+}
+
+// Min summarizes the minimum value across all filtered records (and selected rows).
+func (c *NumberColumn) Min() *NumberColumn {
+	return c.Summarize(schema.SummaryMin)
+}
+
+// Max summarizes the maximum value across all filtered records (and selected rows).
+func (c *NumberColumn) Max() *NumberColumn {
+	return c.Summarize(schema.SummaryMax)
 }

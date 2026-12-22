@@ -49,11 +49,11 @@ pub use response::{
 };
 pub use search::{GlobalSearchConfig, GlobalSearchHit, GlobalSearchResponse};
 pub use table::{
-    BadgeOption, Column, ColumnKind, DateFormat, EditableCellKind, EditableCellSpec, EmptyState, EmptyStateAction,
-    Filter, FilterDisplay, FilterFieldKind, FilterFieldSpec, FilterKind, FilterMatch, FilterQuery, FilterRule,
-    FilterRuleOp, ImageRounded, SavedViewItem, SavedViewState, SavedViewsCapability, SavedViewsListResponse, Sort,
-    SortDirection, TabCountsResponse, Table, TableCustomizableSpec, TableDensity, TablePreferencePayload, TableTabSpec,
-    TextLink,
+    BadgeOption, Column, ColumnKind, ColumnSummaryValue, DateFormat, EditableCellKind, EditableCellSpec, EmptyState,
+    EmptyStateAction, Filter, FilterDisplay, FilterFieldKind, FilterFieldSpec, FilterKind, FilterMatch, FilterQuery,
+    FilterRule, FilterRuleOp, ImageRounded, SavedViewItem, SavedViewState, SavedViewsCapability,
+    SavedViewsListResponse, Sort, SortDirection, SummaryKind, TabCountsResponse, Table, TableCustomizableSpec,
+    TableDensity, TablePreferencePayload, TableTabSpec, TextLink,
 };
 pub use widget::{
     ChartRangeOption, ChartSeriesData, ChartValueFormat, ChartVariant, ChartWidgetData, DashboardPeriodSpec,

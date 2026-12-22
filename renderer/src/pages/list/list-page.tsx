@@ -48,6 +48,7 @@ import type { Page, Row, Table } from "../../schema";
 import { clusterBreadcrumb, resourceNavIcon } from "../../shell/cluster-nav";
 import { ApiErrorView } from "../../states/api-error-view";
 import { ListFilters } from "./list-filters";
+import { buildSummaryTableFooter, hasSummaryColumns, summaryTableClassName } from "./selection-summary-bar";
 import { ShortcutsBar, useSavedViews } from "./shortcuts-bar";
 import { TableCustomizerDrawer } from "./table-customizer-drawer";
 import {
@@ -147,6 +148,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   const customBulkActions = useMemo(() => (table.bulk_actions ?? []).filter(isCustomAction), [table.bulk_actions]);
   const customHeaderActions = useMemo(() => table.header_actions ?? [], [table.header_actions]);
   const hasBulk = bulkDelete || bulkRestore || bulkForceDelete || customBulkActions.length > 0 || Boolean(table.csv_export);
+  const hasSummaries = useMemo(() => hasSummaryColumns(prefs.visibleSchemaColumns), [prefs.visibleSchemaColumns]);
   const csvExport = useCsvExport(resource.slug, table.csv_export, table);
   const [importOpen, setImportOpen] = useState(false);
   // Selected keys belong to the rows on screen: another page, sort or filter starts with nothing selected.
@@ -530,6 +532,11 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
         {tableReorder.hintText && <ReorderBlockedHint text={tableReorder.hintText} />}
         <div className={tableReorder.enabled ? REORDER_TABLE_WRAPPER_CLASS : undefined}>
           <DataTable
+            className={summaryTableClassName({
+              hasBulk,
+              hasSummaries,
+              selectedCount: selected.size,
+            })}
             caption={t.listCaption(label)}
             noun={resource.singular_label}
             mode="server"
@@ -562,8 +569,25 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
               />
             }
             selection={
-              hasBulk ? { selected, onChange: (keys) => setSelection({ rowsKey, keys }), bulkActions } : undefined
+              hasBulk || hasSummaries
+                ? {
+                    selected,
+                    onChange: (keys) => setSelection({ rowsKey, keys }),
+                    bulkActions: hasBulk ? bulkActions : undefined,
+                  }
+                : undefined
             }
+            footer={buildSummaryTableFooter({
+              columns: prefs.visibleSchemaColumns,
+              summaries: rows.data?.summaries,
+              total: rows.data?.total ?? 0,
+              rows: visibleRows,
+              selected,
+              noun: label,
+              locale,
+              text: t,
+              onClearSelection: () => setSelection({ rowsKey, keys: new Set() }),
+            })}
             rowHref={rowHref}
             rowActions={
               tableReorder.enabled ||

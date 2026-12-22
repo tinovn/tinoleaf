@@ -33,6 +33,7 @@ export type DocShowcaseKind =
   | "table-reorderable"
   | "table-inline-edit"
   | "table-shortcuts"
+  | "table-summaries"
   | "filter-select"
   | "filter-ternary"
   | "filter-date-range"

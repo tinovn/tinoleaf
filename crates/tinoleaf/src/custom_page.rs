@@ -458,9 +458,15 @@ impl<R: Resource> ErasedPageTable<R::User> for PageTable<R> {
                 builder = narrow(builder, user);
             }
             let builder = rows::filtered::<R>(panel, user, &query, &self.table, builder)?;
+            let summary_builder = builder.clone();
             let page = builder
                 .paginate(rows::page_size(query.per_page, self.table.schema.per_page))
                 .await?;
+            let summaries = if page.total() > 0 {
+                rows::compute_summaries::<R>(&summary_builder, &self.table.columns, page.items().first()).await?
+            } else {
+                std::collections::BTreeMap::new()
+            };
             let mut projected = rows::project::<R>(panel, user, &self.table.columns, page.items()).await?;
             let block_has_view = self.table.schema.actions.contains(&RowAction::View);
             for (row, model) in projected.iter_mut().zip(page.items()) {
@@ -468,7 +474,13 @@ impl<R: Resource> ErasedPageTable<R::User> for PageTable<R> {
             }
             let mut iter = projected.into_iter();
             let page = page.map(|_| iter.next().expect("one projected row per model"));
-            Ok(serde_json::to_value(page)?)
+            let mut payload = serde_json::to_value(page)?;
+            if !summaries.is_empty()
+                && let Value::Object(ref mut obj) = payload
+            {
+                obj.insert("summaries".to_owned(), serde_json::to_value(summaries)?);
+            }
+            Ok(payload)
         })
     }
 }

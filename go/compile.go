@@ -33,6 +33,7 @@ type compiledColumn struct {
 	editable           bool
 	editableOptionsSet bool
 	editableOptions    []schema.Choice
+	summaries          []schema.SummaryKind
 }
 
 type compiledFilter struct {
@@ -327,6 +328,7 @@ func compileTable(t *Table, r resolver) (*compiledTable, error) {
 			editable:           def.editable,
 			editableOptionsSet: def.editableOptionsSet,
 			editableOptions:    slices.Clone(def.editableOptions),
+			summaries:          slices.Clone(def.summaries),
 		}
 		if def.description.valid() {
 			desc, err := r.field(def.description)
