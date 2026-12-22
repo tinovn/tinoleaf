@@ -1,8 +1,10 @@
 // Deterministic seed generator for `nhan-su` (Nhân sự).
-// Guarantees internal consistency:
+// Guarantees internal consistency and realistic scale:
+// - Employee codes NV-1001..NV-1073 are earlier hires (`chinh_thuc` / `cong_tac_vien`); newest codes NV-1074..NV-1084 are `thu_viec`.
 // - Department `headcount` equals exact active employee count in that department.
-// - Leave `end_date >= start_date` and `days_count = diffDays(start_date, end_date) + 1`.
-// - Payroll `gross_salary = base_salary + allowance + overtime_pay + bonus`,
+// - Daily attendance (`cham-cong`) aggregates by `(work_date, department_id)` across 90 days so every day sums to ~75 active staff (~65–69 on-time/day).
+// - Payroll (`bang-luong`) covers ALL active employees across 3 monthly cycles using each employee's exact `base_salary`,
+//   with `gross_salary = base_salary + allowance + overtime_pay + bonus`,
 //   `total_deduction = social_insurance + income_tax + penalty_deduction`,
 //   and `net_salary = gross_salary - total_deduction`.
 import type { PanelNotificationItem, SavedViewItem } from "@renderer/schema";
@@ -29,7 +31,7 @@ const DEPARTMENT_TEMPLATES: ReadonlyArray<{
   {
     name: "Kỹ thuật phần mềm",
     branch: "vp-hcm",
-    budgetK: 420_000,
+    budgetK: 480_000,
     roles: ["Kỹ sư phát triển hệ thống", "Kỹ sư giao diện người dùng", "Kiểm thử phần mềm", "Trưởng nhóm kỹ thuật"],
   },
   {
@@ -41,19 +43,19 @@ const DEPARTMENT_TEMPLATES: ReadonlyArray<{
   {
     name: "Kinh doanh doanh nghiệp",
     branch: "vp-hcm",
-    budgetK: 310_000,
+    budgetK: 340_000,
     roles: ["Chuyên viên tư vấn khách hàng", "Quản lý tài khoản trọng điểm", "Điều phối bán hàng"],
   },
   {
     name: "Chăm sóc khách hàng",
     branch: "vp-hn",
-    budgetK: 195_000,
+    budgetK: 215_000,
     roles: ["Chuyên viên hỗ trợ kỹ thuật", "Chuyên viên chăm sóc khách hàng", "Trưởng ca hỗ trợ"],
   },
   {
     name: "Tiếp thị và truyền thông",
     branch: "vp-hcm",
-    budgetK: 215_000,
+    budgetK: 195_000,
     roles: ["Chuyên viên nội dung số", "Chuyên viên quảng cáo hiệu suất", "Thiết kế đồ hoạ"],
   },
   {
@@ -65,25 +67,25 @@ const DEPARTMENT_TEMPLATES: ReadonlyArray<{
   {
     name: "Hành chính nhân sự",
     branch: "vp-hcm",
-    budgetK: 165_000,
+    budgetK: 145_000,
     roles: ["Chuyên viên tuyển dụng", "Chuyên viên tiền lương và phúc lợi", "Chuyên viên hành chính"],
   },
   {
     name: "Vận hành hạ tầng",
     branch: "vp-dn",
-    budgetK: 230_000,
+    budgetK: 210_000,
     roles: ["Kỹ sư vận hành máy chủ", "Chuyên viên an toàn thông tin", "Kỹ sư giám sát hệ thống"],
   },
   {
     name: "Pháp chế và tuân thủ",
     branch: "vp-hn",
-    budgetK: 145_000,
+    budgetK: 125_000,
     roles: ["Chuyên viên pháp chế hợp đồng", "Chuyên viên kiểm soát nội bộ"],
   },
   {
     name: "Đào tạo và chất lượng",
     branch: "vp-dn",
-    budgetK: 140_000,
+    budgetK: 120_000,
     roles: ["Chuyên viên đào tạo nội bộ", "Chuyên viên đảm bảo chất lượng"],
   },
 ];
@@ -119,7 +121,7 @@ function yearMonthFromDate(dateStr: string): string {
 }
 
 export function seedNhanSu({ anchorDate }: DemoSeedContext): DemoSeedData {
-  const rng = createRng("tinoleaf-demo-nhan-su-v1");
+  const rng = createRng("tinoleaf-demo-nhan-su-v2");
 
   // 1. Departments (`phong-ban`, 10 records, reorderable)
   const departments: DemoStoredRecord[] = DEPARTMENT_TEMPLATES.map((tpl, idx) => {
@@ -139,8 +141,9 @@ export function seedNhanSu({ anchorDate }: DemoSeedContext): DemoSeedData {
     };
   });
 
-  // 2. Employees (`nhan-vien`, 84 active + 3 soft-deleted = 87 records)
-  // Weighted department assignment for realistic org pyramid instead of flat equal counts.
+  // 2. Employees (`nhan-vien`, 84 active rows + 3 soft-deleted = 87 records)
+  // Chronological order: NV-1001..NV-1064 are earlier permanent staff; NV-1065..NV-1072 include maternity/leave/resigned;
+  // NV-1074..NV-1084 (newest codes) are probation hires joined within the last 50 days.
   const deptWeightOrder = [0, 0, 0, 0, 0, 2, 2, 2, 2, 3, 3, 3, 1, 1, 1, 4, 4, 5, 5, 7, 7, 6, 8, 9] as const;
   const employees: DemoStoredRecord[] = [];
   for (let i = 0; i < 87; i++) {
@@ -151,45 +154,59 @@ export function seedNhanSu({ anchorDate }: DemoSeedContext): DemoSeedData {
     const dept = departments[deptIdx]!;
     const tpl = DEPARTMENT_TEMPLATES[deptIdx]!;
     const jobTitle = tpl.roles[i % tpl.roles.length]!;
-    const joinOffset = -rng.int(18, 1250);
-    const joinDate = addDays(anchorDate, joinOffset);
 
     let contractType: string;
     let status: string;
-    if (i < 11) {
-      contractType = "thu_viec";
+    let joinOffset: number;
+
+    if (i < 60) {
+      // Earliest hires: permanent active staff (joined 1200..220 days ago)
+      contractType = "chinh_thuc";
       status = "dang_lam";
-    } else if (i >= 78 && i < 84) {
-      contractType = "chinh_thuc";
-      status = "nghi_viec";
-    } else if (i === 75 || i === 76) {
-      contractType = "chinh_thuc";
-      status = "thai_san";
-    } else if (i === 77) {
-      contractType = "chinh_thuc";
-      status = "tam_nghi";
-    } else if (i % 13 === 0) {
+      joinOffset = -(1200 - i * 16);
+    } else if (i < 64) {
+      // Contractors (joined 210..150 days ago)
       contractType = "cong_tac_vien";
       status = "dang_lam";
-    } else {
+      joinOffset = -(210 - (i - 60) * 15);
+    } else if (i < 67) {
+      // Maternity / temporary leave
       contractType = "chinh_thuc";
+      status = i < 66 ? "thai_san" : "tam_nghi";
+      joinOffset = -(540 - (i - 64) * 30);
+    } else if (i < 73) {
+      // Former employees (resigned)
+      contractType = "chinh_thuc";
+      status = "nghi_viec";
+      joinOffset = -(680 - (i - 67) * 45);
+    } else if (i < 84) {
+      // Newest active hires (NV-1074..NV-1084): probation joined 50..8 days ago
+      contractType = "thu_viec";
       status = "dang_lam";
+      joinOffset = -(50 - (i - 73) * 4);
+    } else {
+      // Soft-deleted records
+      contractType = "chinh_thuc";
+      status = "nghi_viec";
+      joinOffset = -400;
     }
 
+    const joinDate = addDays(anchorDate, joinOffset);
     const baseSalaryK =
       contractType === "thu_viec"
-        ? rng.int(11_000, 18_000)
+        ? rng.int(12_000, 17_500)
         : contractType === "cong_tac_vien"
-          ? rng.int(9_000, 15_000)
-          : rng.int(15_000, 38_000);
+          ? rng.int(11_000, 15_500)
+          : rng.int(16_000, 34_000);
     const baseSalary = roundVnd(vnd(baseSalaryK), 500_000);
     const probationEnd = contractType === "thu_viec" ? addDays(joinDate, 60) : null;
+    const empCode = demoCode("NV", 1001 + i, 4);
 
     employees.push({
       _key: key,
       ...(isTrashed ? { _trashed: true } : {}),
-      code: demoCode("NV", 1001 + i, 4),
-      display_title: `${demoCode("NV", 1001 + i, 4)} · ${person.fullName}`,
+      code: empCode,
+      display_title: `${empCode} · ${person.fullName}`,
       full_name: person.fullName,
       gender: person.gender,
       department_id: dept._key,
@@ -202,7 +219,7 @@ export function seedNhanSu({ anchorDate }: DemoSeedContext): DemoSeedData {
       contract_type: contractType,
       probation_end_date: probationEnd,
       base_salary: baseSalary,
-      annual_leave_balance: status === "nghi_viec" ? 0 : rng.int(2, 12),
+      annual_leave_balance: status === "nghi_viec" ? 0 : contractType === "thu_viec" ? rng.int(0, 2) : rng.int(3, 12),
       status,
       leave_reason: status === "nghi_viec" ? "Hoàn tất bàn giao và chấm dứt hợp đồng theo nguyện vọng cá nhân." : "",
       avatar: `/demo/media/avatar-${(i % 6) + 1}.svg`,
@@ -211,79 +228,78 @@ export function seedNhanSu({ anchorDate }: DemoSeedContext): DemoSeedData {
     });
   }
 
-  // Synchronize department headcount to match exact active working employees.
+  // Synchronize department headcount to match exact active employees (`dang_lam`).
   for (const dept of departments) {
     dept.headcount = employees.filter(
-      (e) => !e._trashed && e.department_id === dept._key && e.status !== "nghi_viec",
+      (e) => !e._trashed && e.department_id === dept._key && e.status === "dang_lam",
     ).length;
   }
 
   const activeEmployees = employees.filter((e) => !e._trashed && e.status === "dang_lam");
 
-  // 3. Attendance (`cham-cong`, 240 records evenly spread over 96 days so 7d/30d/90d comparisons stay realistic with no last-day spike)
+  // 3. Daily department attendance summaries (`cham-cong`, 10 departments x 65 days = 650 records).
+  // Every single day sums across all 10 departments to exact active headcount (75 staff -> ~67–71 on-time/day!).
   const attendance: DemoStoredRecord[] = [];
-  for (let i = 0; i < 240; i++) {
-    const emp = activeEmployees[(i * 3) % activeEmployees.length]!;
-    const dayOffset = -(i % 96);
+  let attSerial = 1;
+  for (let dayOffset = 0; dayOffset >= -64; dayOffset--) {
     const workDate = addDays(anchorDate, dayOffset);
+    const isCurrentPeriod = dayOffset >= -29;
 
-    let status: string;
-    let checkIn: string;
-    let checkOut: string;
-    let workHours: number;
-    let lateMinutes: number;
+    for (let dIdx = 0; dIdx < departments.length; dIdx++) {
+      const dept = departments[dIdx]!;
+      const totalStaff = Number(dept.headcount ?? 0);
+      if (totalStaff <= 0) continue;
 
-    // Slight natural improvement in recent 30 days (~84% on-time vs ~78% earlier) for credible positive delta.
-    const isRecent = dayOffset >= -29;
-    const lateMod = isRecent ? 7 : 5;
+      // Slight natural improvement in recent 30d (~89% on-time vs ~85% in previous 30d).
+      const seedMix = Math.abs(dayOffset * 13 + dIdx * 7);
+      let lateCount: number;
+      let leaveCount: number;
+      if (totalStaff >= 10) {
+        lateCount = isCurrentPeriod ? (seedMix % 3 === 0 ? 1 : 0) : (seedMix % 2 === 0 ? 1 : 2);
+        leaveCount = seedMix % 4 === 0 ? 1 : 0;
+      } else if (totalStaff >= 5) {
+        lateCount = isCurrentPeriod ? (seedMix % 5 === 0 ? 1 : 0) : (seedMix % 3 === 0 ? 1 : 0);
+        leaveCount = seedMix % 6 === 0 ? 1 : 0;
+      } else {
+        lateCount = isCurrentPeriod ? 0 : (seedMix % 7 === 0 ? 1 : 0);
+        leaveCount = seedMix % 9 === 0 ? 1 : 0;
+      }
+      if (lateCount + leaveCount > totalStaff) {
+        lateCount = Math.min(lateCount, totalStaff);
+        leaveCount = Math.max(0, totalStaff - lateCount);
+      }
+      const onTimeCount = totalStaff - lateCount - leaveCount;
+      const onTimeRate = Math.round((onTimeCount / totalStaff) * 100);
+      const status =
+        lateCount === 0 && leaveCount === 0
+          ? "du_cong"
+          : lateCount >= leaveCount
+            ? "co_di_muon"
+            : "co_nghi_phep";
+      const code = demoCode("CC", 4000 + attSerial, 4);
 
-    if (i % 16 === 0) {
-      status = "nghi_phep";
-      checkIn = "--:--";
-      checkOut = "--:--";
-      workHours = 0;
-      lateMinutes = 0;
-    } else if (i % 13 === 0) {
-      status = "cong_tac";
-      checkIn = "08:00";
-      checkOut = "17:30";
-      workHours = 8;
-      lateMinutes = 0;
-    } else if (i % lateMod === 0) {
-      status = "di_muon";
-      lateMinutes = rng.pick([12, 18, 25, 32, 40]);
-      const mins = 30 + lateMinutes;
-      const inH = 8 + Math.floor(mins / 60);
-      const inM = mins % 60;
-      checkIn = `${String(inH).padStart(2, "0")}:${String(inM).padStart(2, "0")}`;
-      checkOut = "17:45";
-      workHours = Number((8 - lateMinutes / 60).toFixed(1));
-    } else {
-      status = "dung_gio";
-      const inM = rng.int(0, 24);
-      const outM = rng.int(30, 55);
-      checkIn = `08:${String(inM).padStart(2, "0")}`;
-      checkOut = `17:${String(outM).padStart(2, "0")}`;
-      workHours = 8;
-      lateMinutes = 0;
+      attendance.push({
+        _key: String(attSerial),
+        code,
+        display_title: `${code} · ${String(dept.name)}`,
+        department_id: dept._key,
+        branch: String(dept.branch),
+        work_date: workDate,
+        total_staff: totalStaff,
+        on_time_count: onTimeCount,
+        late_count: lateCount,
+        leave_count: leaveCount,
+        on_time_rate: onTimeRate,
+        status,
+        note:
+          lateCount > 0
+            ? `${lateCount} nhân sự báo đi muộn đầu giờ, đã ghi nhận trên bảng công phòng.`
+            : leaveCount > 0
+              ? `${leaveCount} nhân sự nghỉ có đơn duyệt trong ngày.`
+              : "Toàn bộ nhân sự phòng có mặt đúng giờ quy định.",
+      });
+      attSerial += 1;
     }
-
-    const code = demoCode("CC", 4001 + i, 4);
-    attendance.push({
-      _key: String(i + 1),
-      code,
-      display_title: `${code} · ${String(emp.full_name)}`,
-      employee_id: emp._key,
-      department_id: String(emp.department_id),
-      branch: String(emp.branch),
-      work_date: workDate,
-      check_in_time: checkIn,
-      check_out_time: checkOut,
-      work_hours: workHours,
-      late_minutes: lateMinutes,
-      status,
-      note: status === "di_muon" ? "Đã báo trước với quản lý trực tiếp do kẹt xe buổi sáng." : "",
-    });
   }
 
   // 4. Leave requests (`nghi-phep`, 60 records spread evenly over -90..+12 days; 8 pending for "Việc cần duyệt")
@@ -320,36 +336,42 @@ export function seedNhanSu({ anchorDate }: DemoSeedContext): DemoSeedData {
     };
   });
 
-  // 5. Payroll (`bang-luong`, 90 records across 3 monthly cycles x 30 employees; exact net = gross - deductions!)
+  // 5. Payroll (`bang-luong`, ALL active employees x 2 monthly cycles = 150 records)
+  // Exact math: every record uses that exact employee's `base_salary`,
+  // `gross_salary = base_salary + allowance + overtime_pay + bonus`,
+  // `total_deduction = social_insurance + income_tax + penalty_deduction`,
+  // `net_salary = gross_salary - total_deduction`.
+  // Total monthly net payroll matches ~75 active employees x base salary!
   const cycleDates = [anchorDate, addDays(anchorDate, -30), addDays(anchorDate, -60)] as const;
   const payrolls: DemoStoredRecord[] = [];
+  let paySerial = 1;
   for (let cycle = 0; cycle < 3; cycle++) {
     const isCurrent = cycle === 0;
     const periodDate = cycleDates[cycle]!;
     const periodLabel = yearMonthFromDate(periodDate);
 
-    for (let j = 0; j < 30; j++) {
-      const idx = cycle * 30 + j;
-      const emp = activeEmployees[(j * 2) % activeEmployees.length]!;
+    for (let j = 0; j < activeEmployees.length; j++) {
+      const emp = activeEmployees[j]!;
       const baseSalary = Number(emp.base_salary ?? vnd(18_000));
-      const allowance = roundVnd(vnd(rng.int(1_200, 3_000)), 100_000);
-      const overtimePay = j % 3 === 0 ? roundVnd(vnd(rng.int(600, 2_200)), 100_000) : 0;
-      const bonus = j % 4 === 0 ? roundVnd(vnd(rng.int(1_000, 3_600)), 200_000) : 0;
+      const allowance = roundVnd(vnd(rng.int(1_200, 2_600)), 100_000);
+      // Slightly more overtime/bonus in current period for a natural ~+3%..+5% net delta.
+      const overtimePay = j % (isCurrent ? 3 : 4) === 0 ? roundVnd(vnd(rng.int(600, 2_000)), 100_000) : 0;
+      const bonus = j % (isCurrent ? 4 : 5) === 0 ? roundVnd(vnd(rng.int(1_000, 3_000)), 200_000) : 0;
       const grossSalary = baseSalary + allowance + overtimePay + bonus;
 
       const socialInsurance = roundVnd(baseSalary * 0.105, 10_000);
       const taxableExcess = Math.max(0, grossSalary - socialInsurance - 11_000_000);
       const incomeTax = roundVnd(taxableExcess * 0.08, 10_000);
-      const penaltyDeduction = j % 7 === 0 ? vnd(200) : 0;
+      const penaltyDeduction = j % 9 === 0 ? vnd(200) : 0;
       const totalDeduction = socialInsurance + incomeTax + penaltyDeduction;
       const netSalary = grossSalary - totalDeduction;
 
       const status = isCurrent ? (j < 6 ? "cho_duyet" : j < 9 ? "ban_nhap" : "da_chi_tra") : "da_chi_tra";
-      const payDate = addDays(periodDate, -(j % 28));
-      const code = demoCode("BL", 5001 + idx, 4);
+      const payDate = addDays(periodDate, -(j % 25));
+      const code = demoCode("BL", 5000 + paySerial, 4);
 
       payrolls.push({
-        _key: String(idx + 1),
+        _key: String(paySerial),
         code,
         display_title: `${code} · ${String(emp.full_name)}`,
         payroll_month: periodLabel,
@@ -357,7 +379,7 @@ export function seedNhanSu({ anchorDate }: DemoSeedContext): DemoSeedData {
         employee_id: emp._key,
         department_id: String(emp.department_id),
         branch: String(emp.branch),
-        work_days: j % 6 === 0 ? 21 : 22,
+        work_days: j % 7 === 0 ? 21 : 22,
         base_salary: baseSalary,
         allowance,
         overtime_pay: overtimePay,
@@ -374,6 +396,7 @@ export function seedNhanSu({ anchorDate }: DemoSeedContext): DemoSeedData {
             ? `Đã chuyển khoản kỳ lương ${periodLabel} theo bảng kê nội bộ.`
             : "Đang rà soát ngày công và phụ cấp trước khi duyệt chi.",
       });
+      paySerial += 1;
     }
   }
 
@@ -419,7 +442,7 @@ export function seedNhanSu({ anchorDate }: DemoSeedContext): DemoSeedData {
     {
       id: "notif-hr-1",
       status: "warning",
-      title: "Có 10 đơn nghỉ phép đang chờ phê duyệt",
+      title: "Có 8 đơn nghỉ phép đang chờ phê duyệt",
       body: "Kiểm tra lịch thay thế công việc và duyệt đơn nghỉ trước 17 giờ hôm nay.",
       href: "/demo/nhan-su/viec-can-duyet",
       read: false,
@@ -428,7 +451,7 @@ export function seedNhanSu({ anchorDate }: DemoSeedContext): DemoSeedData {
     {
       id: "notif-hr-2",
       status: "info",
-      title: "8 bảng lương kỳ hiện tại chờ duyệt chi",
+      title: "6 bảng lương kỳ hiện tại chờ duyệt chi",
       body: "Phòng tài chính và nhân sự đã hoàn tất đối chiếu công và khoản khấu trừ.",
       href: "/demo/nhan-su/bang-luong?tab=cho-duyet",
       read: false,

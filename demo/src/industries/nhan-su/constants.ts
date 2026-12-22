@@ -39,10 +39,9 @@ export const EMPLOYEE_STATUS_CHOICES: Choice[] = EMPLOYEE_STATUS_BADGES.map((b) 
 }));
 
 export const ATTENDANCE_STATUS_BADGES: [BadgeOption, ...BadgeOption[]] = [
-  { value: "dung_gio", label: "Đúng giờ", color: "success" },
-  { value: "di_muon", label: "Đi muộn", color: "warning" },
-  { value: "nghi_phep", label: "Nghỉ có phép", color: "info" },
-  { value: "cong_tac", label: "Đi công tác", color: "neutral" },
+  { value: "du_cong", label: "Đủ công", color: "success" },
+  { value: "co_di_muon", label: "Có đi muộn", color: "warning" },
+  { value: "co_nghi_phep", label: "Có nghỉ phép", color: "info" },
 ];
 
 export const ATTENDANCE_STATUS_CHOICES: Choice[] = ATTENDANCE_STATUS_BADGES.map((b) => ({

@@ -30,8 +30,6 @@ export default defineIndustry({
   description:
     "Quản lý hồ sơ nhân viên, cơ cấu phòng ban, chấm công, phê duyệt nghỉ phép, bảng lương thực lĩnh và tuyển dụng ứng viên.",
   icon: "users",
-  area: "staff",
-  environmentLabel: "Bản dùng thử",
   appearance: {
     palette: "violet",
     font: "nunito",
@@ -128,18 +126,25 @@ export default defineIndustry({
         type: "stats",
         schema: { type: "stats", id: "hr-kpi-overview", span: "full" },
         compute: ({ db, period, previousPeriod, compare, anchorDate }) => {
-          const employees = db.records("nhan-vien");
-          const activeCount = employees.filter((r) => r.status === "dang_lam").length;
-
           const attendance = db.records("cham-cong");
           const curAtt = attendance.filter((r) => isWithinDateRange(r.work_date, period.from, period.to));
           const prevAtt = attendance.filter((r) =>
             isWithinDateRange(r.work_date, previousPeriod.from, previousPeriod.to),
           );
-          const curOnTime = curAtt.filter((r) => r.status === "dung_gio" || r.status === "cong_tac").length;
-          const prevOnTime = prevAtt.filter((r) => r.status === "dung_gio" || r.status === "cong_tac").length;
-          const curRate = curAtt.length > 0 ? (curOnTime / curAtt.length) * 100 : 0;
-          const prevRate = prevAtt.length > 0 ? (prevOnTime / prevAtt.length) * 100 : 0;
+          const curOnTime = curAtt.reduce((s, r) => s + Number(r.on_time_count ?? 0), 0);
+          const prevOnTime = prevAtt.reduce((s, r) => s + Number(r.on_time_count ?? 0), 0);
+          const curCheckedIn = curAtt.reduce(
+            (s, r) => s + Number(r.on_time_count ?? 0) + Number(r.late_count ?? 0),
+            0,
+          );
+          const prevCheckedIn = prevAtt.reduce(
+            (s, r) => s + Number(r.on_time_count ?? 0) + Number(r.late_count ?? 0),
+            0,
+          );
+          const curTotalStaff = curAtt.reduce((s, r) => s + Number(r.total_staff ?? 0), 0);
+          const prevTotalStaff = prevAtt.reduce((s, r) => s + Number(r.total_staff ?? 0), 0);
+          const curRate = curTotalStaff > 0 ? (curOnTime / curTotalStaff) * 100 : 0;
+          const prevRate = prevTotalStaff > 0 ? (prevOnTime / prevTotalStaff) * 100 : 0;
 
           const leaves = db.records("nghi-phep");
           const curLeaves = leaves.filter((r) => isWithinDateRange(r.start_date, period.from, period.to)).length;
@@ -162,9 +167,11 @@ export default defineIndustry({
           for (let d = -6; d <= 0; d++) {
             const day = addDays(anchorDate, d);
             const dayAtt = attendance.filter((r) => toHoChiMinhDate(r.work_date) === day);
-            attCountSpark.push(dayAtt.length);
-            const dayOk = dayAtt.filter((r) => r.status === "dung_gio" || r.status === "cong_tac").length;
-            onTimeSpark.push(dayAtt.length > 0 ? Math.round((dayOk / dayAtt.length) * 100) : 80);
+            const dayOk = dayAtt.reduce((s, r) => s + Number(r.on_time_count ?? 0), 0);
+            const dayLate = dayAtt.reduce((s, r) => s + Number(r.late_count ?? 0), 0);
+            const dayTotal = dayAtt.reduce((s, r) => s + Number(r.total_staff ?? 0), 0);
+            attCountSpark.push(dayOk + dayLate);
+            onTimeSpark.push(dayTotal > 0 ? Math.round((dayOk / dayTotal) * 100) : 88);
             leaveSpark.push(leaves.filter((r) => toHoChiMinhDate(r.start_date) === day).length);
             netSpark.push(
               payrolls
@@ -176,25 +183,25 @@ export default defineIndustry({
           return {
             stats: [
               {
-                label: "Lượt chấm công trong kỳ",
-                value: curAtt.length,
+                label: "Chấm công trong kỳ",
+                value: curCheckedIn,
                 format: "number",
                 icon: "users",
                 color: "info",
                 badge: {
-                  label: formatPercentDelta(curAtt.length, prevAtt.length),
-                  color: curAtt.length >= prevAtt.length ? "success" : "warning",
+                  label: formatPercentDelta(curCheckedIn, prevCheckedIn),
+                  color: curCheckedIn >= prevCheckedIn ? "success" : "warning",
                 },
-                ...(compare ? { previous_value: `${prevAtt.length.toLocaleString("vi-VN")} lượt · ${activeCount} nhân sự` } : {}),
+                ...(compare ? { previous_value: `${prevCheckedIn.toLocaleString("vi-VN")} lượt` } : {}),
                 sparkline: [attCountSpark[0]!, attCountSpark[1]!, ...attCountSpark.slice(2)],
               },
               {
-                label: "Tỉ lệ chấm công đúng giờ",
+                label: "Tỉ lệ đúng giờ",
                 value: Number(curRate.toFixed(1)),
                 format: "percent",
                 decimals: 1,
                 icon: "clock",
-                color: curRate >= 75 ? "success" : "warning",
+                color: curRate >= 80 ? "success" : "warning",
                 badge: {
                   label: formatPercentDelta(curRate, prevRate),
                   color: curRate >= prevRate ? "success" : "warning",
@@ -203,7 +210,7 @@ export default defineIndustry({
                 sparkline: [onTimeSpark[0]!, onTimeSpark[1]!, ...onTimeSpark.slice(2)],
               },
               {
-                label: "Đơn nghỉ phép trong kỳ",
+                label: "Đơn nghỉ trong kỳ",
                 value: curLeaves,
                 format: "number",
                 icon: "calendar",
@@ -216,7 +223,7 @@ export default defineIndustry({
                 sparkline: [leaveSpark[0]!, leaveSpark[1]!, ...leaveSpark.slice(2)],
               },
               {
-                label: "Quỹ lương thực lĩnh trong kỳ",
+                label: "Quỹ lương thực lĩnh",
                 value: curNet,
                 format: "money",
                 currency: "VND",
@@ -239,7 +246,7 @@ export default defineIndustry({
           type: "chart",
           id: "hr-chart-attendance",
           title: "Chấm công theo ngày",
-          subtitle: "So sánh lượt đi làm đúng giờ với lượt đi muộn hoặc nghỉ phép",
+          subtitle: "Tổng lượt đi làm đúng giờ và đi muộn, nghỉ phép toàn công ty",
           span: "main",
           variant: "grouped_bar",
           format: "number",
@@ -258,15 +265,17 @@ export default defineIndustry({
             const day = addDays(period.to, offset);
             labels.push(shortDayMonth(day));
             const dayRows = attendance.filter((r) => toHoChiMinhDate(r.work_date) === day);
-            onTimeValues.push(dayRows.filter((r) => r.status === "dung_gio" || r.status === "cong_tac").length);
-            lateOrLeaveValues.push(dayRows.filter((r) => r.status === "di_muon" || r.status === "nghi_phep").length);
+            onTimeValues.push(dayRows.reduce((s, r) => s + Number(r.on_time_count ?? 0), 0));
+            lateOrLeaveValues.push(
+              dayRows.reduce((s, r) => s + Number(r.late_count ?? 0) + Number(r.leave_count ?? 0), 0),
+            );
           }
 
           const totalOnTime = onTimeValues.reduce((a, b) => a + b, 0);
           return {
             labels,
             series: [
-              { name: "Đúng giờ và công tác", color: "success", values: onTimeValues },
+              { name: "Đúng giờ", color: "success", values: onTimeValues },
               { name: "Đi muộn và nghỉ phép", color: "warning", values: lateOrLeaveValues },
             ],
             summary: `${totalOnTime.toLocaleString("vi-VN")} lượt đúng giờ`,
@@ -310,7 +319,7 @@ export default defineIndustry({
             .slice(0, 5);
           return {
             labels: ranked.map((r) => r.label),
-            series: [{ name: "Nhân sự", color: "info", values: ranked.map((r) => r.count) }],
+            series: [{ name: "Nhân sự", color: "success", values: ranked.map((r) => r.count) }],
             summary: `${employees.length.toLocaleString("vi-VN")} nhân sự`,
           };
         },
