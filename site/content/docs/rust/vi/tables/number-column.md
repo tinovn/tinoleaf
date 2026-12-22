@@ -74,6 +74,22 @@ NumberColumn::make(Product::stock)
     .editable()
 ```
 
+### `sum`, `avg`, `min`, `max`, `summarize` {#summaries}
+
+Hiển thị tổng hợp cột số ở chân bảng và đối soát nhanh theo các dòng được đánh dấu.
+
+```rust check="NumberColumn,SummaryKind,make,label,suffix,sum,avg,summarize"
+NumberColumn::make(Product::stock)
+    .label("Tồn kho")
+    .suffix("cái")
+    .sum()
+    .avg();
+
+NumberColumn::make(Order::items_count)
+    .label("Số món")
+    .summarize([SummaryKind::Sum, SummaryKind::Max]);
+```
+
 ## Kiểm thử {#kiem-thu}
 
 ```rust check="get,acting_as,assert_ok"
@@ -84,6 +100,7 @@ app.get("/admin/_rows/products?sort=stock&dir=desc")
 ```
 
 :::cards
+- tables/summaries | Thanh tổng theo lựa chọn | Tổng hợp trên toàn truy vấn đã lọc và đổi tức thì khi đánh dấu dòng.
 - tables/inline-editing | Sửa trực tiếp trong ô | Sửa nhanh ô số bằng `Popover` và hợp đồng bảo mật `PATCH /_cell`.
 - forms/number-input | NumberInput | Ô nhập số có ngưỡng và đơn vị trên biểu mẫu.
 - tables/money-column | MoneyColumn | Cột tiền tệ số nguyên mặc định VND.

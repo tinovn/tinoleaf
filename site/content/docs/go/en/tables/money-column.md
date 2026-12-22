@@ -70,6 +70,21 @@ tinoleaf.NewMoneyColumn(&p.Price).
 	Editable()
 ```
 
+### `Sum`, `Avg`, `Min`, `Max`, `Summarize` {#summaries}
+
+Enables the Excel-style selection summary bar in the table footer (server-computed across the filtered query when unselected, switching instantly in the browser to ticked rows).
+
+```go check="NewMoneyColumn,Label,Sum,Avg,Summarize,SummaryAvg,SummaryMin,SummaryMax"
+tinoleaf.NewMoneyColumn(&o.Total).
+	Label("Total").
+	Sum().
+	Avg()
+
+tinoleaf.NewMoneyColumn(&p.Price).
+	Label("Price").
+	Summarize(schema.SummaryAvg, schema.SummaryMin, schema.SummaryMax)
+```
+
 ## Testing {#testing}
 
 ```go check="ActingAs,Get,AssertOK"
@@ -79,6 +94,7 @@ client.ActingAs(adminUser).
 ```
 
 :::cards
+- tables/summaries | Selection summary bar | Reconcile Sum and Average across filtered queries or ticked rows in the table footer.
 - tables/inline-editing | Inline cell editing | Controlled `Popover` price edits with inline `422` validation.
 - forms/money-input | MoneyInput | IME-safe integer currency input for Go forms.
 - core-concepts/localization-and-money | Localization, VND and time zones | Minor-unit integer money rules across `schema/v1`.

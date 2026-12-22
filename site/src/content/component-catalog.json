@@ -308,6 +308,17 @@
       "summary": { "vi": "Bấm ô mở Popover sửa nhanh chữ, số, tiền tệ và nhãn trạng thái có nút Huỷ/Lưu và kiểm quyền.", "en": "Click a cell to open a controlled Popover for text, number, money, and status badges with Save/Cancel and policy checks." }
     },
     {
+      "id": "table-summaries",
+      "slug": "tables/summaries",
+      "group": "columns",
+      "schemaType": "summaries",
+      "rustName": "Column::sum / avg",
+      "goName": "(*Column).Sum / Avg",
+      "phpName": "Column::sum / avg",
+      "title": { "vi": "Thanh tổng theo lựa chọn", "en": "Selection summary bar" },
+      "summary": { "vi": "Thanh tổng hợp kiểu Excel ở chân bảng: hiện Tổng, Trung bình, Thấp nhất, Cao nhất của truy vấn đang lọc và đổi tức thì theo các dòng được đánh dấu.", "en": "Excel-style table footer showing filtered Sum, Average, Minimum, and Maximum from the server and switching instantly to ticked rows in the browser." }
+    },
+    {
       "id": "filter-select",
       "slug": "tables/select-filter",
       "group": "filters",
