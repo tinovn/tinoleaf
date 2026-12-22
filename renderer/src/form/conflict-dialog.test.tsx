@@ -12,8 +12,11 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { formExtrasLoader } from "../lazy/loaders";
 import type { Page, RecordConflictError, RecordData, Rows } from "../schema";
 import { fixture, json, renderPanel, type Route } from "../test-utils/render-panel";
+
+await formExtrasLoader.load();
 
 const V_A = "v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const V_B = "v1:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";

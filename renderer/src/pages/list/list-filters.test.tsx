@@ -18,8 +18,11 @@ import { TextProvider } from "../../i18n";
 import type { Page, RecordData, Rows, Table } from "../../schema";
 import { fixture, json, renderPanel, type Route } from "../../test-utils/render-panel";
 import { Button, TinoUIProvider } from "../../tino-ui";
+import { loadDateTimePanels } from "../../tino-ui/components/datetime-panels-loader";
 import { ListFilters } from "./list-filters";
 import type { ListState } from "./use-list-params";
+
+await loadDateTimePanels();
 
 interface AxeViolation {
   id: string;

@@ -1,6 +1,7 @@
 // @vitest-environment node
-// Unit tests for scripts/build-embed.mjs: static initial-load gzip budget calculation, forbidding chunks from
-// importing ../tinoleaf.js, enforcing relative-only bundle imports, and failing when initial static load exceeds budget.
+// Unit tests for scripts/build-embed.mjs: AST-based static initial-load gzip budget calculation (`parseAst` from vite),
+// regex literals containing quotes/backticks before dynamic imports, rejecting non-static dynamic import() arguments,
+// forbidding chunks from importing ../tinoleaf.js, and enforcing relative-only bundle imports.
 import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,7 +29,7 @@ afterEach(() => {
 });
 
 describe("parseModuleImports", () => {
-  it("extracts minified and unminified static imports and dynamic imports while ignoring strings and comments", () => {
+  it("extracts minified and unminified static and dynamic imports via AST while ignoring strings and comments", () => {
     const code = [
       `// import "../tinoleaf.js";`,
       `/* import { fake } from "./comment.js"; */`,
@@ -54,6 +55,23 @@ describe("parseModuleImports", () => {
     ]);
     expect(parsed.dynamicImports).toEqual(["./in-tpl-4444.js", "./lazy-5555.js"]);
   });
+
+  it("handles regex literals containing quotes and backticks right before import('./x.js')", () => {
+    const minifiedWithQuoteRegex =
+      'const r=/["\'`]/,q=/\\/[\\\'"]/g;export const check=(s)=>r.test(s)?import("./x.js"):q.test(s);';
+    const parsed = parseModuleImports(minifiedWithQuoteRegex, "chunks/app-1234.js");
+    expect(parsed.staticImports).toEqual([]);
+    expect(parsed.dynamicImports).toEqual(["./x.js"]);
+  });
+
+  it("rejects dynamic import() whose argument is not a static string literal", () => {
+    expect(() => parseModuleImports(`const p = "./x.js"; export const f = () => import(p);`, "chunks/bad.js")).toThrow(
+      /chunks\/bad\.js uses dynamic import\(\) with a non-static string argument/,
+    );
+    expect(() =>
+      parseModuleImports("export const f = (n) => import(`./${n}.js`);", "chunks/bad-tpl.js"),
+    ).toThrow(/chunks\/bad-tpl\.js uses dynamic import\(\) with a non-static string argument/);
+  });
 });
 
 describe("validateBundleGraph", () => {
@@ -78,13 +96,12 @@ describe("validateBundleGraph", () => {
     const lazyGzip = gzipSize(join(dir, "chunks/dialog-9abc.js"));
     expect(lazyGzip).toBeGreaterThan(2000);
 
-    // Budget is tighter than (expectedInitial + lazyGzip) to prove lazy chunks are excluded from initial budget.
     const result = validateBundleGraph(dir, expectedInitial + 50);
     expect(result.initialFiles).toEqual(["tinoleaf.js", "chunks/app-1234.js", "chunks/shared-5678.js"]);
     expect(result.initialGzip).toBe(expectedInitial);
   });
 
-  it("rejects any chunk that imports ../tinoleaf.js statically or dynamically (with or without query string)", () => {
+  it("rejects any chunk that imports ../tinoleaf.js even after a quote-bearing regex literal", () => {
     const staticBad = makeOutDir({
       "tinoleaf.css": "",
       "tinoleaf.js": `import "./chunks/app-1234.js";`,
@@ -93,13 +110,13 @@ describe("validateBundleGraph", () => {
     });
     expect(() => validateBundleGraph(staticBad)).toThrow(/chunks\/lazy-bad\.js imports \.\.\/tinoleaf\.js/);
 
-    const dynamicBad = makeOutDir({
+    const regexThenDynamicBad = makeOutDir({
       "tinoleaf.css": "",
       "tinoleaf.js": `import "./chunks/app-1234.js";`,
       "chunks/app-1234.js": `export const x = 1;`,
-      "chunks/lazy-dyn.js": `export const reload = () => import("../tinoleaf.js?v=2");`,
+      "chunks/lazy-dyn.js": 'const re=/["\'`]/;export const reload=(s)=>re.test(s)&&import("../tinoleaf.js?v=2");',
     });
-    expect(() => validateBundleGraph(dynamicBad)).toThrow(/chunks\/lazy-dyn\.js imports \.\.\/tinoleaf\.js/);
+    expect(() => validateBundleGraph(regexThenDynamicBad)).toThrow(/chunks\/lazy-dyn\.js imports \.\.\/tinoleaf\.js/);
   });
 
   it("rejects a monolithic tinoleaf.js that does not delegate to chunks/", () => {

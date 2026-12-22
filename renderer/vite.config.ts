@@ -108,6 +108,5 @@ export default defineConfig({
     include: ["src/**/*.test.{ts,tsx}", "dev/**/*.test.mjs"],
     setupFiles: ["src/test-setup.ts"],
     restoreMocks: true,
-    testTimeout: 15_000,
   },
 });

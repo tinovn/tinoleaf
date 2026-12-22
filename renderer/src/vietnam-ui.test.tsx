@@ -16,6 +16,9 @@ import type { ListState } from "./pages/list/use-list-params";
 import type { Page, Row } from "./schema";
 import { fixture, json, renderPanel } from "./test-utils/render-panel";
 import { TinoUIProvider } from "./tino-ui";
+import { loadDateTimePanels } from "./tino-ui/components/datetime-panels-loader";
+
+await loadDateTimePanels();
 
 const baseCellCtx: CellContext = {
   text: viText,
@@ -107,15 +110,12 @@ describe("Vietnam localization UI (schema v1.19)", () => {
     expect(picker.container.textContent).toContain("Âm lịch: Ngày 01 tháng 01 năm Ất Tỵ");
     const openBtn = picker.container.querySelector("button")!;
     await user.click(openBtn);
-    await waitFor(
-      () => {
-        const subs = document.body.querySelectorAll('[data-day-sub="true"]');
-        expect(subs.length).toBeGreaterThan(20);
-        const texts = Array.from(subs, (el) => el.textContent);
-        expect(texts).toContain("1/1");
-      },
-      { timeout: 15_000 },
-    );
+    await waitFor(() => {
+      const subs = document.body.querySelectorAll('[data-day-sub="true"]');
+      expect(subs.length).toBeGreaterThan(20);
+      const texts = Array.from(subs, (el) => el.textContent);
+      expect(texts).toContain("1/1");
+    });
     picker.unmount();
   });
 

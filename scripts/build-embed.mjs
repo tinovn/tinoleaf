@@ -9,6 +9,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join, posix, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
@@ -20,6 +21,9 @@ export const goDistDir = join(root, "go/dist");
 /** The PHP package's copy of distDir, byte for byte. */
 export const phpDistDir = join(root, "php/dist");
 const rendererDir = join(root, "renderer");
+const rendererRequire = createRequire(join(rendererDir, "package.json"));
+const { parseAst } = rendererRequire("vite");
+
 /** Initial static JS load (tinoleaf.js + every chunk it imports statically) after gzip, in bytes. */
 export const JS_GZIP_BUDGET = 275_000;
 
@@ -41,134 +45,72 @@ export const sha256 = (path) => createHash("sha256").update(readFileSync(path)).
 
 export const gzipSize = (path) => gzipSync(readFileSync(path), { level: 9 }).length;
 
+function walkAst(node, visit) {
+  if (!node || typeof node !== "object") return;
+  if (Array.isArray(node)) {
+    for (const item of node) walkAst(item, visit);
+    return;
+  }
+  if (typeof node.type === "string") {
+    visit(node);
+  }
+  for (const [key, value] of Object.entries(node)) {
+    if (key === "start" || key === "end" || key === "loc" || key === "range") continue;
+    if (value && typeof value === "object") {
+      walkAst(value, visit);
+    }
+  }
+}
+
+function readDynamicImportSpecifier(sourceNode, fromFile) {
+  if (sourceNode?.type === "Literal" && typeof sourceNode.value === "string") {
+    return sourceNode.value;
+  }
+  if (
+    sourceNode?.type === "TemplateLiteral" &&
+    Array.isArray(sourceNode.expressions) &&
+    sourceNode.expressions.length === 0 &&
+    Array.isArray(sourceNode.quasis) &&
+    sourceNode.quasis.length === 1 &&
+    typeof sourceNode.quasis[0]?.value?.cooked === "string"
+  ) {
+    return sourceNode.quasis[0].value.cooked;
+  }
+  throw new Error(
+    `${fromFile} uses dynamic import() with a non-static string argument (${sourceNode?.type ?? "unknown"})`,
+  );
+}
+
 /**
- * Replaces comments and template text with spaces and string literals with `"__STR_N__"` tokens so ESM import
- * scanning never matches keywords inside strings or comments while still seeing dynamic `import("...")` inside `${...}`.
+ * Parses an ES module with Vite's ESTree parser (`parseAst`) and extracts static (`ImportDeclaration`,
+ * `ExportNamedDeclaration` / `ExportAllDeclaration` with `source`) and dynamic (`ImportExpression`) specifiers.
  */
-function maskModuleSource(source) {
-  const strings = [];
-  let out = "";
-  const templateDepths = [];
-  let braceDepth = 0;
-
-  for (let i = 0; i < source.length; i++) {
-    const ch = source[i];
-    const next = source[i + 1] ?? "";
-
-    if (ch === "/" && next === "/") {
-      const end = source.indexOf("\n", i + 2);
-      if (end === -1) break;
-      out += "\n";
-      i = end;
-      continue;
-    }
-    if (ch === "/" && next === "*") {
-      const end = source.indexOf("*/", i + 2);
-      const stop = end === -1 ? source.length : end + 2;
-      out += source.slice(i, stop).replace(/[^\n]/g, " ");
-      i = stop - 1;
-      continue;
-    }
-    if (ch === '"' || ch === "'") {
-      const quote = ch;
-      let val = "";
-      i++;
-      while (i < source.length && source[i] !== quote) {
-        if (source[i] === "\\") {
-          val += source[i + 1] ?? "";
-          i += 2;
-        } else {
-          val += source[i];
-          i++;
-        }
-      }
-      const idx = strings.length;
-      strings.push(val);
-      out += `"__STR_${idx}__"`;
-      continue;
-    }
-    if (ch === "`") {
-      out += " ";
-      i = scanTemplateBody(source, i + 1, () => {
-        templateDepths.push(braceDepth);
-        braceDepth++;
-        out += " ";
-      }, (chunk) => {
-        out += chunk.replace(/[^\n]/g, " ");
-      });
-      continue;
-    }
-    if (ch === "{") {
-      braceDepth++;
-      out += ch;
-      continue;
-    }
-    if (ch === "}" && templateDepths.length > 0 && braceDepth - 1 === templateDepths[templateDepths.length - 1]) {
-      braceDepth--;
-      templateDepths.pop();
-      out += " ";
-      i = scanTemplateBody(source, i + 1, () => {
-        templateDepths.push(braceDepth);
-        braceDepth++;
-        out += " ";
-      }, (chunk) => {
-        out += chunk.replace(/[^\n]/g, " ");
-      });
-      continue;
-    }
-    if (ch === "}") {
-      braceDepth = Math.max(0, braceDepth - 1);
-    }
-    out += ch;
-  }
-
-  return { masked: out, strings };
-}
-
-function scanTemplateBody(source, start, onExprStart, onText) {
-  let i = start;
-  let text = "";
-  while (i < source.length) {
-    const ch = source[i];
-    if (ch === "\\") {
-      text += "  ";
-      i += 2;
-      continue;
-    }
-    if (ch === "`") {
-      onText(text);
-      return i;
-    }
-    if (ch === "$" && source[i + 1] === "{") {
-      onText(text);
-      onExprStart();
-      return i + 1;
-    }
-    text += ch;
-    i++;
-  }
-  onText(text);
-  return i;
-}
-
-/** Extracts static (`import ...`, `export ... from`) and dynamic (`import(...)`) specifiers from an ES module. */
-export function parseModuleImports(source) {
-  const { masked, strings } = maskModuleSource(source);
+export function parseModuleImports(source, fromFile = "<module>") {
+  const ast = parseAst(source);
   const staticSet = new Set();
   const dynamicSet = new Set();
 
-  for (const m of masked.matchAll(/(?:^|[;\n\r{}])\s*import\s*"__STR_(\d+)__"/g)) {
-    staticSet.add(strings[Number(m[1])]);
-  }
-  for (const m of masked.matchAll(/(?:^|[;\n\r{}])\s*import(?:\s+|(?=[{*]))(?!\()[\w$*{}\s,]+from\s*"__STR_(\d+)__"/g)) {
-    staticSet.add(strings[Number(m[1])]);
-  }
-  for (const m of masked.matchAll(/(?:^|[;\n\r{}])\s*export\s*(?:\*(?:\s+as\s+[\w$]+)?|\{[^}]*\})\s*from\s*"__STR_(\d+)__"/g)) {
-    staticSet.add(strings[Number(m[1])]);
-  }
-  for (const m of masked.matchAll(/(?<![.\w$])import\s*\(\s*"__STR_(\d+)__"\s*\)/g)) {
-    dynamicSet.add(strings[Number(m[1])]);
-  }
+  walkAst(ast, (node) => {
+    if (node.type === "ImportDeclaration") {
+      if (typeof node.source?.value === "string") {
+        staticSet.add(node.source.value);
+      }
+      return;
+    }
+    if (
+      (node.type === "ExportNamedDeclaration" || node.type === "ExportAllDeclaration") &&
+      node.source !== null &&
+      node.source !== undefined
+    ) {
+      if (typeof node.source.value === "string") {
+        staticSet.add(node.source.value);
+      }
+      return;
+    }
+    if (node.type === "ImportExpression") {
+      dynamicSet.add(readDynamicImportSpecifier(node.source, fromFile));
+    }
+  });
 
   return {
     staticImports: [...staticSet],
@@ -178,7 +120,9 @@ export function parseModuleImports(source) {
 
 function resolveBundleSpecifier(fromFile, specifier) {
   if (!specifier.startsWith("./") && !specifier.startsWith("../")) {
-    throw new Error(`${fromFile} uses non-relative import "${specifier}": bundle imports must be relative for CDN and subpath hosting`);
+    throw new Error(
+      `${fromFile} uses non-relative import "${specifier}": bundle imports must be relative for CDN and subpath hosting`,
+    );
   }
   const clean = specifier.split(/[?#]/, 1)[0];
   const resolved = posix.normalize(posix.join(dirname(fromFile).split(sep).join("/"), clean));
@@ -191,7 +135,7 @@ function resolveBundleSpecifier(fromFile, specifier) {
 /**
  * Verifies the built JS module graph in `outDir`:
  * 1. `tinoleaf.js` and `tinoleaf.css` exist, and `tinoleaf.js` delegates into `chunks/`.
- * 2. Every static and dynamic import in `tinoleaf.js` and `chunks/*.js` is relative and exists in `outDir`.
+ * 2. Every static and dynamic import in `tinoleaf.js` and `chunks/*.js` is a static relative string existing in `outDir`.
  * 3. No chunk under `chunks/` imports `tinoleaf.js` (the HTML shell loads `tinoleaf.js?id=<hash>`, so importing
  *    `../tinoleaf.js` without that query would evaluate the entry a second time and mount the app twice).
  * 4. The total gzip size of `tinoleaf.js` plus every chunk reachable through static imports is within `budget`.
@@ -208,7 +152,7 @@ export function validateBundleGraph(outDir, budget = JS_GZIP_BUDGET) {
   const parsedByFile = new Map();
 
   for (const file of jsFiles) {
-    const parsed = parseModuleImports(readFileSync(join(outDir, file), "utf8"));
+    const parsed = parseModuleImports(readFileSync(join(outDir, file), "utf8"), file);
     const resolvedStatic = parsed.staticImports.map((spec) => resolveBundleSpecifier(file, spec));
     const resolvedDynamic = parsed.dynamicImports.map((spec) => resolveBundleSpecifier(file, spec));
 
