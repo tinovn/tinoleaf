@@ -1,4 +1,4 @@
-// tino-ui 2.21.0 (fb38f53). Không sửa tay: chạy sync
+// tino-ui 2.22.0 (44093aa). Không sửa tay: chạy sync
 import { ChevronRight } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { useTinoLink } from "../context/tino-ui-provider";
@@ -114,28 +114,45 @@ export interface KpiProps {
   tone?: Tone;
   note?: string;
   href?: string;
+  /** (2.22.0) Đường xu hướng thu nhỏ (VD `<Sparkline />`): đặt bên phải ở thẻ rộng, xuống thành dải ngang ở thẻ hẹp. */
+  sparkline?: ReactNode;
   className?: string;
 }
 
 /** Thẻ số liệu: ô icon 36, nhãn 12.5, giá trị co cỡ theo bề rộng thẻ (tối đa 21/650 tabular-nums) và dòng chip/ghi chú. */
-export function Kpi({ label, value, icon, hue, chip, tone = "off", note, href, className }: KpiProps) {
+export function Kpi({ label, value, icon, hue, chip, tone = "off", note, href, sparkline, className }: KpiProps) {
   const { Link } = useTinoLink();
   const cls = cx(
     "@container/kpi flex min-w-0 flex-col justify-between gap-2.5 rounded-card bg-panel p-5 shadow-card transition-transform duration-200 hover:-translate-y-0.5 max-sm:p-4",
     href && FOCUS_RING,
     className,
   );
+  const metricRow = (
+    <div className="flex min-w-0 flex-col items-start gap-2 @min-[168px]/kpi:flex-row @min-[168px]/kpi:items-center @min-[168px]/kpi:gap-3">
+      <IconTile icon={icon} hue={hue} />
+      <div className="w-full min-w-0 @min-[168px]/kpi:w-auto @min-[168px]/kpi:flex-1">
+        <p className="break-words text-[12.5px] leading-snug font-medium text-ink-3 max-md:text-xs">{label}</p>
+        <p className="text-[clamp(15px,13cqi,21px)] leading-tight font-[650] tracking-[-0.03em] whitespace-nowrap tabular-nums">
+          {value}
+        </p>
+      </div>
+    </div>
+  );
   const content = (
     <>
-      <div className="flex min-w-0 flex-col items-start gap-2 @min-[168px]/kpi:flex-row @min-[168px]/kpi:items-center @min-[168px]/kpi:gap-3">
-        <IconTile icon={icon} hue={hue} />
-        <div className="w-full min-w-0 @min-[168px]/kpi:w-auto @min-[168px]/kpi:flex-1">
-          <p className="break-words text-[12.5px] leading-snug font-medium text-ink-3 max-md:text-xs">{label}</p>
-          <p className="text-[clamp(15px,13cqi,21px)] leading-tight font-[650] tracking-[-0.03em] whitespace-nowrap tabular-nums">
-            {value}
-          </p>
+      {sparkline ? (
+        <div className="flex min-w-0 flex-col gap-2.5 @min-[280px]/kpi:flex-row @min-[280px]/kpi:items-center @min-[280px]/kpi:justify-between @min-[280px]/kpi:gap-3">
+          <div className="min-w-0 @min-[280px]/kpi:flex-1">{metricRow}</div>
+          <div
+            data-kpi-sparkline="true"
+            className="h-7 w-full shrink-0 @min-[280px]/kpi:h-8 @min-[280px]/kpi:w-20 [&>svg]:h-full! [&>svg]:w-full!"
+          >
+            {sparkline}
+          </div>
         </div>
-      </div>
+      ) : (
+        metricRow
+      )}
       <p className="flex min-h-5 min-w-0 items-start gap-2 text-xs text-ink-3">
         {chip && (
           <span className={cx("shrink-0 rounded-full px-2 py-0.5 font-semibold", TONE_CLASS[tone])}>

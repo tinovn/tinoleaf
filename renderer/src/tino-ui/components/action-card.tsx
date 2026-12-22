@@ -1,4 +1,4 @@
-// tino-ui 2.21.0 (fb38f53). Không sửa tay: chạy sync
+// tino-ui 2.22.0 (44093aa). Không sửa tay: chạy sync
 import type { ReactNode } from "react";
 import { Tag } from "./badge";
 import { cx } from "./utils";

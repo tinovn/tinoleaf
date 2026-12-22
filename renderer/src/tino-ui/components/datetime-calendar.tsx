@@ -1,11 +1,21 @@
-// tino-ui 2.21.0 (fb38f53). Không sửa tay: chạy sync
+// tino-ui 2.22.0 (44093aa). Không sửa tay: chạy sync
 // Thành phần lịch (react-day-picker 9.x) và hai cột chọn giờ/phút dùng chung cho DateTimeInput và DateRangeInput.
 // Không nhập tệp CSS của react-day-picker; toàn bộ tô bằng token Tailwind trong tino.css.
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import type { ChevronProps, ClassNames, CustomComponents, DropdownProps, Formatters, Labels as RdpLabels } from "react-day-picker";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  DayButton as RdpDayButton,
+  type ChevronProps,
+  type ClassNames,
+  type CustomComponents,
+  type DayButtonProps,
+  type DropdownProps,
+  type Formatters,
+  type Labels as RdpLabels,
+} from "react-day-picker";
 import { enUS, vi as rdpVi } from "react-day-picker/locale";
 import type { Labels } from "../labels/types";
+import type { DateTimeDaySub } from "./datetime-input";
 import { getMinuteOptions, isHourDisabled, isMinuteDisabled, pad2 } from "./datetime-utils";
 import { cx, FOCUS_RING } from "./utils";
 
@@ -37,12 +47,59 @@ export function CalendarDropdown({ options, className, classNames, components: _
   );
 }
 
+export type DaySubResolver = (date: Date) => DateTimeDaySub | undefined;
+
+export const DaySubContext = createContext<DaySubResolver | undefined>(undefined);
+
+/** Ô ngày có thêm dòng phụ ≥ 10 px bên dưới số ngày; đọc kèm nhãn trợ năng và đạt tương phản ở mọi trạng thái. */
+function CalendarDaySubButton({ day, modifiers, children, ...buttonProps }: DayButtonProps) {
+  const daySub = useContext(DaySubContext);
+  const sub = daySub?.(day.date);
+  const subText = sub?.text?.trim();
+  const baseLabel = buttonProps["aria-label"];
+  const srText = baseLabel ? (subText ? `${baseLabel}, ${subText}` : baseLabel) : undefined;
+
+  const subTone = modifiers.selected
+    ? cx("text-on-selected", sub?.highlight && "font-semibold")
+    : modifiers.disabled || modifiers.outside
+      ? "text-ink-3"
+      : sub?.highlight
+        ? "font-semibold text-brand-ink"
+        : "text-ink-3";
+
+  return (
+    <RdpDayButton day={day} modifiers={modifiers} {...buttonProps} aria-label={undefined}>
+      {srText && <span className="sr-only">{srText}</span>}
+      <span aria-hidden={srText ? true : undefined} className="leading-none">
+        {children}
+      </span>
+      {!srText && subText ? " " : null}
+      {subText && (
+        <span
+          aria-hidden={srText ? true : undefined}
+          data-day-sub="true"
+          data-highlight={sub?.highlight ? "true" : undefined}
+          className={cx("max-w-full truncate px-0.5 text-[10px] leading-none tabular-nums", subTone)}
+        >
+          {subText}
+        </span>
+      )}
+    </RdpDayButton>
+  );
+}
+
 export const CALENDAR_COMPONENTS: Partial<CustomComponents> = {
   Chevron: CalendarChevron,
   Dropdown: CalendarDropdown,
 };
 
-export function useCalendarConfig(labels: Labels, isRange: boolean) {
+export const CALENDAR_COMPONENTS_WITH_SUB: Partial<CustomComponents> = {
+  Chevron: CalendarChevron,
+  Dropdown: CalendarDropdown,
+  DayButton: CalendarDaySubButton,
+};
+
+export function useCalendarConfig(labels: Labels, isRange: boolean, hasDaySub = false) {
   return useMemo(() => {
     const locale = labels.dateLocale === "en" ? enUS : rdpVi;
 
@@ -84,10 +141,15 @@ export function useCalendarConfig(labels: Labels, isRange: boolean) {
       weeks: "",
       week: "",
       day: isRange ? "p-0 text-center" : "p-0.5 text-center",
-      day_button: cx(
-        "grid size-9 cursor-pointer place-items-center rounded-lg text-[13.5px] font-medium text-ink tabular-nums transition-colors hover:bg-panel-2 disabled:cursor-not-allowed disabled:hover:bg-transparent",
-        FOCUS_RING,
-      ),
+      day_button: hasDaySub
+        ? cx(
+            "flex h-10 w-9 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg text-[13px] leading-none font-medium text-ink tabular-nums transition-colors hover:bg-panel-2 disabled:cursor-not-allowed disabled:hover:bg-transparent",
+            FOCUS_RING,
+          )
+        : cx(
+            "grid size-9 cursor-pointer place-items-center rounded-lg text-[13.5px] font-medium text-ink tabular-nums transition-colors hover:bg-panel-2 disabled:cursor-not-allowed disabled:hover:bg-transparent",
+            FOCUS_RING,
+          ),
       today:
         "[&:not([data-selected])>button]:font-semibold [&:not([data-selected])>button]:text-brand-ink [&:not([data-selected])>button]:ring-1 [&:not([data-selected])>button]:ring-brand-ink [&:not([data-selected])>button]:ring-inset",
       outside: "[&:not([data-selected])>button]:font-normal [&:not([data-selected])>button]:text-ink-3",
@@ -102,7 +164,7 @@ export function useCalendarConfig(labels: Labels, isRange: boolean) {
     };
 
     return { locale, formatters, rdpLabels, classNames };
-  }, [labels, isRange]);
+  }, [labels, isRange, hasDaySub]);
 }
 
 interface TimeColumnProps {

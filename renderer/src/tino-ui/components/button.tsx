@@ -1,4 +1,4 @@
-// tino-ui 2.21.0 (fb38f53). Không sửa tay: chạy sync
+// tino-ui 2.22.0 (44093aa). Không sửa tay: chạy sync
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, HTMLAttributeAnchorTarget, ReactNode, Ref } from "react";
 import { useTinoLink, type UILinkProps } from "../context/tino-ui-provider";
 import { cx, FOCUS_RING } from "./utils";
