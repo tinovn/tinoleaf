@@ -19,7 +19,7 @@ Tinoleaf::check();
 php artisan tinoleaf:check
 ```
 
-| Hạng mục kiểm tra | Điều kiện bắt buộc ở `0.2.13` |
+| Hạng mục kiểm tra | Điều kiện bắt buộc ở `0.3.0` |
 | --- | --- |
 | Phiên bản schema bộ hiển thị | Tệp `php/dist/BUILD.txt` phải khớp `Tinoleaf::SCHEMA_VERSION` (`1`) |
 | Nhiều panel | Nhiều `PanelProvider` có thể đặt cạnh nhau (ví dụ `/admin` và `/warehouse`); trùng `id`, trùng `path` hoặc `path` lồng nhau (như `/admin` và `/admin/stock`) sẽ dừng khởi động |

@@ -2,7 +2,8 @@
 // against the real Rust, Go, and PHP Shop servers (`E2E_SHOP=rust|go|php`):
 // 1. Orders (`/admin/orders`) renders server `Rows.summaries` (`Tổng` & `Trung bình`) in `tfoot` directly above
 //    pagination; ticking 2 rows updates immediately on the client (zero `/_rows/` requests) to `"Đã chọn 2 dòng"`
-//    with exact sum & average, and `"Xem tổng toàn bảng"` restores full-table summaries in 1 click.
+//    with exact sum & average, and `"Xem tổng toàn bảng"` / `"Xem tổng đã chọn"` toggles full-table vs selected
+//    summaries without clearing ticked rows.
 // 2. Switching to the `"Chờ xử lý"` tab (`?tab=pending`) narrows server `Rows.summaries` to pending orders only.
 // 3. Products (`/admin/products`) renders multi-column summaries (`Giá bán:` `Trung bình` & `Tồn kho:` `Tổng`).
 // 4. Customer detail (`/admin/customers/:id`) `has_many` orders relation table (which has zero `bulk_actions`)
@@ -129,11 +130,32 @@ test.describe.serial("Selection summary bar: server filtered totals and instant 
       await expectNoSideScroll(page, "thanh tổng đơn hàng đã chọn 2 dòng 1440px sáng");
       await expectNoViolations(page, "thanh tổng đơn hàng đã chọn 2 dòng 1440px sáng");
 
-      // Click "Xem tổng toàn bảng" -> clears selection immediately without fetching.
+      // Click "Xem tổng toàn bảng" -> switches bar to full-table summary without clearing ticked rows or fetching.
       await bar.getByRole("button", { name: "Xem tổng toàn bảng" }).click();
       await expect(bar).toHaveAttribute("data-summary-mode", "all");
       await expect(bar).toContainText(`Tổng hợp ${formatIntVi(initialOrders.total)} đơn hàng`);
       await expect(bar).toContainText(formatVndVi(allTotalSum));
+      await expect(bodyCheckboxes.nth(0)).toBeChecked();
+      await expect(bodyCheckboxes.nth(1)).toBeChecked();
+      await expect(bar.getByRole("button", { name: "Xem tổng đã chọn" })).toBeVisible();
+      expect(rowsFetchCountDuringSelection).toBe(0);
+
+      // Click "Xem tổng đã chọn" -> switches right back to selected totals without fetching.
+      await bar.getByRole("button", { name: "Xem tổng đã chọn" }).click();
+      await expect(bar).toHaveAttribute("data-summary-mode", "selected");
+      await expect(bar).toContainText("Đã chọn 2 dòng");
+      await expect(bar).toContainText(formatVndVi(pickedSum));
+      expect(rowsFetchCountDuringSelection).toBe(0);
+
+      // Peek full table again, then unticking a row automatically returns to selected mode; unticking all hides the button.
+      await bar.getByRole("button", { name: "Xem tổng toàn bảng" }).click();
+      await expect(bar).toHaveAttribute("data-summary-mode", "all");
+      await bodyCheckboxes.nth(1).click();
+      await expect(bar).toHaveAttribute("data-summary-mode", "selected");
+      await expect(bar).toContainText("Đã chọn 1 dòng");
+      await bodyCheckboxes.nth(0).click();
+      await expect(bar).toHaveAttribute("data-summary-mode", "all");
+      await expect(bar.getByRole("button")).toHaveCount(0);
       expect(rowsFetchCountDuringSelection).toBe(0);
       page.off("request", onRequest);
 

@@ -21,7 +21,7 @@ pub trait Renderer: 'static {
 ```
 
 - `ID` định danh bộ hiển thị (`"react"` trên `tinoleaf_react::React`).
-- `SCHEMA_VERSION` ghi nhận phiên bản schema JSON chính mà gói giao diện hỗ trợ (`1` ở bản `0.2.13`, phủ các bản mở rộng `v1.0`–`v1.13`).
+- `SCHEMA_VERSION` ghi nhận phiên bản schema JSON chính mà gói giao diện hỗ trợ (`1` ở bản `0.3.0`, phủ các bản mở rộng `v1.0`–`v1.17`).
 - `assets()` trả kho tệp nhúng `laravel::embed::Embedded` chứa `tinoleaf.js`, `tinoleaf.css`, các tệp phông chữ `.woff2` tự host và `BUILD.txt`.
 
 ## Chốt phiên bản schema ngay lúc biên dịch {#chot-phien-ban-bien-dich}

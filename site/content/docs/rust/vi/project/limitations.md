@@ -1,11 +1,11 @@
 ---
-title: Giới hạn đã biết ở 0.2
+title: Giới hạn đã biết ở 0.3
 navTitle: Giới hạn đã biết
-description: Các giới hạn phạm vi và đánh đổi kỹ thuật được chấp nhận ở Tinoleaf 0.2.13, trích từ CHANGELOG.md và docs/quyet-dinh.md.
+description: Các giới hạn phạm vi và đánh đổi kỹ thuật được chấp nhận ở Tinoleaf 0.3.0, trích từ CHANGELOG.md và docs/quyet-dinh.md.
 order: 131
 ---
 
-Tinoleaf `0.2.13` giữ các hợp đồng rõ ràng và dễ kiểm chứng. Mọi ràng buộc dưới đây đều được kiểm trong mã nguồn, chặn lúc khởi động hoặc ghi nhận trong `CHANGELOG.md` và `docs/quyet-dinh.md`.
+Tinoleaf `0.3.0` giữ các hợp đồng rõ ràng và dễ kiểm chứng. Mọi ràng buộc dưới đây đều được kiểm trong mã nguồn, chặn lúc khởi động hoặc ghi nhận trong `CHANGELOG.md` và `docs/quyet-dinh.md`.
 
 ## Framework và trình điều khiển cơ sở dữ liệu {#csdl-va-framework}
 
@@ -16,7 +16,7 @@ Tinoleaf `0.2.13` giữ các hợp đồng rõ ràng và dễ kiểm chứng. M�
 ## Panel, resource, bảng và biểu mẫu {#panel-va-resource}
 
 - **Một resource cho mỗi model trong một panel:** một ứng dụng có thể đăng ký nhiều panel cạnh nhau dùng chung kiểu người dùng (ví dụ `/admin` và `/warehouse`) và mỗi panel có thể có resource riêng cho cùng model. Trong phạm vi **một panel**, tiêu đề quan hệ và `_options` tra resource đích theo kiểu model nên `Panel::check` chỉ cho phép tối đa một resource cho mỗi model trong cùng panel (`crates/tinoleaf/src/panel_check.rs`, `docs/quyet-dinh.md` §9).
-- **Giới hạn trên bảng, form và tải tệp:** chưa có cột tổng hợp hay cột tính toán; `per_page` chỉ nhận `10`, `25`, `50` hoặc `100`; form nhận `1` đến `4` cột (kèm `Tabs` và `Fieldset`), infolist nhận `1` đến `3` cột; `FileUpload` chỉ dùng được trên form chính của resource (không dùng trong quản lý quan hệ hay hộp thoại action), `MultiSelect::belongs_to_many` chỉ dùng trong form resource; ô nhập số nguyên chưa chặn trần `2^53 - 1`, và thao tác sửa chưa khoá dòng bằng `SELECT ... FOR UPDATE` (`CHANGELOG.md`, `docs/quyet-dinh.md` §7, §12, §13).
+- **Giới hạn trên bảng, form và tải tệp:** chưa có cột tổng hợp trên từng dòng theo quan hệ (`withCount`, `withSum`) hay cột tính toán (tổng cột ở chân bảng `sum`/`avg`/`min`/`max` đã hỗ trợ trên `MoneyColumn` và `NumberColumn`); `per_page` chỉ nhận `10`, `25`, `50` hoặc `100`; form nhận `1` đến `4` cột (kèm `Tabs` và `Fieldset`), infolist nhận `1` đến `3` cột; `FileUpload` chỉ dùng được trên form chính của resource (không dùng trong quản lý quan hệ hay hộp thoại action), `MultiSelect::belongs_to_many` chỉ dùng trong form resource; ô nhập số nguyên chưa chặn trần `2^53 - 1`, và thao tác sửa chưa khoá dòng bằng `SELECT ... FOR UPDATE` (`CHANGELOG.md`, `docs/quyet-dinh.md` §7, §12, §13).
 - **Truy vấn widget tổng quan:** closure của `StatsWidget`, `TableWidget` và `ChartWidget` chạy trực tiếp mỗi lần tải trang tổng quan, chưa có lớp cache sẵn (`docs/quyet-dinh.md` §10).
 
 ## Xác thực, hồ sơ và lệnh sinh mã {#xac-thuc-va-sinh-ma}
@@ -30,5 +30,5 @@ Tinoleaf `0.2.13` giữ các hợp đồng rõ ràng và dễ kiểm chứng. M�
 - guides/databases-and-search | Cơ sở dữ liệu và tìm kiếm | Cấu hình SQLite, PostgreSQL, MySQL và đánh chỉ mục tìm tiếng Việt.
 - panels/multiple-panels | Nhiều panel | Đặt nhiều panel cạnh nhau dùng chung kiểu người dùng.
 - access/profile-and-two-factor | Hồ sơ và xác thực hai bước | Bật đổi mật khẩu, 2FA TOTP và quản lý phiên đăng nhập.
-- project/roadmap | Lộ trình | Xem tính năng đã phát hành ở `0.2.13` và kế hoạch cho `0.3+`.
+- project/roadmap | Lộ trình | Xem tính năng đã phát hành ở `0.3.0` và kế hoạch cho `0.4+`.
 :::

@@ -8,11 +8,83 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Panel appearance presets, UI fonts, corner styles, and user customization drawer (schema v1.18):
+- Panel appearance presets, UI fonts, corner styles, dark-surface palette tinting, and user customization drawer (schema v1.18):
   - `Panel::appearance(Appearance::make().palette(..).font(..).corners(..).user_choice())` in Rust, `Panel.Appearance(tinoleaf.NewAppearance().Palette(..).Font(..).Corners(..).UserChoice())` in Go, and `Panel::appearance(Appearance::make()->palette(..)->font(..)->corners(..)->userChoice())` in PHP emit `PanelInfo.appearance` alongside `brand` in both `Boot` and `Page` (omitted completely when unset so existing `Boot` JSON is unchanged). Boot checks reject combining `appearance.palette` with `brand_color` or `chrome_color`.
-  - Eight non-red WCAG 2.1 AA colour palettes (`leaf`, `ocean`, `indigo`, `violet`, `lotus`, `amber`, `teal`, `slate`) routed through the existing `applyBrandColor`, `applyChromeColor`, and `applyHeroColor` CSSOM generators without altering semantic status tokens (`ok`, `warn`, `bad`, `info`).
+  - Eight non-red WCAG 2.1 AA colour palettes (`leaf`, `ocean`, `indigo`, `violet`, `lotus`, `amber`, `teal`, `slate`) routed through the existing `applyBrandColor`, `applyChromeColor`, and `applyHeroColor` CSSOM generators without altering semantic status tokens (`ok`, `warn`, `bad`, `info`). In dark mode, the seven non-`leaf` palettes also subtly tint dark content surfaces (`canvas`, `panel`, `panel-2`, `panel-3`, borders, and shadows) to match the palette hue while keeping light mode, `leaf`, and `brand_color`/`chrome_color`-only panels unchanged.
   - Self-hosted variable `.woff2` subsets (latin + latin-ext + Vietnamese + `₫`, `wght` 400–700, verified equal-width tabular digits) for `Nunito`, `IBM Plex Sans` (`wdth` axis stripped), and `Source Sans 3`, plus `Inter` (default) and `system`, loaded lazily via `<html data-font="…">` under CSP `font-src 'self'`, alongside `round` / `soft` (`data-corner="soft"`) corner styles and `light` / `dark` / `system` mode (deleting `tinoleaf.theme` and reacting live to OS colour-scheme changes).
   - When `user_choice` is enabled, an **Appearance** (`Giao diện`) item next to Profile opens a live-preview `Drawer` persisting only changed keys per panel in `localStorage` (`tinoleaf.appearance.<panel id>`), applied before first paint in `main.tsx` while keeping login, forgot-password, and reset-password screens on panel defaults. Enabled on Shop `/admin` across Rust, Go, and PHP (`/warehouse` unchanged).
+
+## [0.3.0] - 2026-12-22
+
+### Added
+
+- **Custom pages** (`schema/v1` `1.14`, `PageMeta.kind = "custom"`, `Page.blocks`, `_pages/{page}/_tables/{block}`, `_pages/{page}/_forms/{block}`, `_pages/{page}/_actions/{action}`): compose standalone operational or settings screens from widget groups, narrowed resource tables, custom forms (`fill`/`save` with optional read-only mode), and header actions, placed in sidebar groups or menu clusters with explicit `can_access` / `CanAccess` / `canAccess` policy gates:
+  - Rust: `Panel::custom_page(CustomPage::make(slug, title))`, `PageTable::make`, `PageForm::make`, `PageFormContext<U>`.
+  - Go: `Panel.CustomPage(NewCustomPage[U](slug, title))`, `NewPageTable[M, U]`, `NewPageForm[In, U]`, `PageFormContext[U]`.
+  - PHP: `Panel::customPage(CustomPage::make(slug, title))` / `customPages(...)`, `PageTable::make`, `PageForm::make`, `PageFormContext`.
+- **Dashboard period selector & previous-period comparison** (`schema/v1` `1.14`, `Page.period`, `DashboardPeriodSpec`, `Stat.previous_value`, `GET _widgets/{id}?period=&from=&to=&compare=`): panel-level time period presets (`today`, `7d`, `30d`, `quarter`, `year`), optional custom date ranges (`max_days` up to `731`), and previous-period comparison resolved in `panel.timezone`:
+  - Rust: `Panel::dashboard_period(DashboardPeriod::standard() | DashboardPeriod::new())`, `WidgetContext::period()`, `StatValue::previous_value` / `compare_previous`, `TableWidget::query_with_context`.
+  - Go: `Panel.DashboardPeriod(StandardDashboardPeriod() | NewDashboardPeriod())`, `PeriodFromContext(ctx)`, `StatValue.PreviousValue` / `ComparePrevious`, `TableWidget.QueryWithContext`.
+  - PHP: `Panel::dashboardPeriod(DashboardPeriod::standard() | DashboardPeriod::make())`, `ResolvedPeriod`, `StatValue::previousValue` / `comparePrevious`, `TableWidget::queryWithContext`.
+- **Sorting and accent-insensitive search on `belongs_to` columns** (`schema/v1` `1.14`): allow `.sortable()` / `.searchable()` (and `default_sort`) on `belongs_to` relationship text columns across SQLite, PostgreSQL 18, and MySQL 8.4 using target-scoped subqueries (`TargetResource::query(user)` and `deleted_at IS NULL`) with `NULL`s sorted last and deterministic primary-key tie-breaking; columns automatically downgrade to non-sortable/non-searchable when the viewer lacks `viewAny` on the target resource:
+  - Rust: `TextColumn::relationship` / `TextColumn::belongs_to` with `.sortable()` / `.searchable()`.
+  - Go: `TextColumn.Relationship` / `TextColumn.BelongsTo` (and `tinoleaf.BelongsTo`) with `.Sortable()` / `.Searchable()`.
+  - PHP: `TextColumn::relationship` / `TextColumn::belongsTo` with `->sortable()` / `->searchable()`.
+- **Date-range filters and sentence-style advanced filters** (`schema/v1` `1.15`, `DateRangeFilter`, `Table.advanced_filters`, `FilterQuery`, `filter[<name>]=<from>..<to>`, `?rules=`): calendar date-range filters with optional quick presets (`presets`) and timezone-aware half-open boundaries, plus composable `all` / `any` rule builders (up to 10 rules, 2048-byte JSON cap, parenthesized inside `query(user)` and soft-delete scopes) for `_rows`, `_export`, relation tables, and custom page tables:
+  - Rust: `DateRangeFilter::make(col)`, `Table::advanced_filters()`, `Table::advanced_filter_field(FilterField::text|belongs_to|number|money|date|select|boolean)` / `advanced_filter_fields`.
+  - Go: `NewDateRangeFilter(&m.Col)`, `Table.AdvancedFilters()`, `Table.AdvancedFilterField(NewTextFilterField|NewBelongsToFilterField|NewNumberFilterField|NewMoneyFilterField|NewDateFilterField|NewSelectFilterField|NewBooleanFilterField)` / `AdvancedFilterFields`.
+  - PHP: `DateRangeFilter::make('col')`, `Table::advancedFilters()`, `Table::advancedFilterField(AdvancedFilterField::text|belongsTo|number|money|date|select|boolean)` / `advancedFilterFields`.
+- **Customizable tables and per-user preferences** (`schema/v1` `1.15`, `Table.customizable`, `TablePreferencePayload`, `GET|PUT|DELETE _table-preferences/{table_key}`): column reordering (drag-and-drop and keyboard), visibility toggles with pinned `locked_columns` and `default_hidden_columns`, row density (`default` / `compact`), browser storage by default, and optional database persistence isolated by `(panel_id, user_id, table_key)`:
+  - Rust: `Table::customizable()`, `customizable_compact()`, `default_hidden(...)`, `locked_columns(...)`, `Panel::table_preferences()`, `tinoleaf::table_preferences::{create_table, drop_table}`.
+  - Go: `Table.Customizable()`, `CustomizableCompact()`, `DefaultHidden(...)`, `LockedColumns(...)`, `Panel.TablePreferences()`, `tinoleaf.CreateTablePreferencesTable` / `DropTablePreferencesTable`.
+  - PHP: `Table::customizable()`, `customizableCompact()`, `defaultHidden(...)`, `lockedColumns(...)`, `Panel::tablePreferences()`, `TinoleafMigrations::createTablePreferencesTable()`.
+- **Inline cell editing** (`schema/v1` `1.15`, `*.editable`, `RowCan.editable_columns`, `PATCH _records/{resource}/{key}/_cell`): quick popover editing on `TextColumn`, `NumberColumn`, `MoneyColumn`, and `BadgeColumn` reusing the resource form's validation, authorization (`can_update`), `disabled_when` / `visible_when`, and row scoping (disabled on trashed rows):
+  - Rust: `TextColumn::editable()`, `NumberColumn::editable()`, `MoneyColumn::editable()`, `BadgeColumn::editable()` / `editable_options(...)`.
+  - Go: `TextColumn.Editable()`, `NumberColumn.Editable()`, `MoneyColumn.Editable()`, `BadgeColumn.Editable()` / `EditableOptions(...)`.
+  - PHP: `TextColumn::editable()`, `NumberColumn::editable()`, `MoneyColumn::editable()`, `BadgeColumn::editable()` / `editableOptions(...)`.
+- **Shortcuts bar: preset tabs with async badge counts and saved views** (`schema/v1` `1.16`, `Table.tabs`, `Table.default_tab`, `Table.saved_views`, `GET _tab-counts/{resource}`, `GET|POST _views/{resource}`, `PATCH|DELETE _views/{resource}/{id}`): up to 12 developer-defined filter tabs with `?tab=<slug>` narrowing and async counts, plus personal and policy-gated team-shared saved views storing only filter/sort/column parameters and always executing through the viewer's `query(user)`:
+  - Rust: `Table::tab(TableTab::all|make)` / `tabs(...)` / `default_tab(...)`, `Table::saved_views()`, `Panel::saved_views(SavedViews::make().can_share(...))`, `tinoleaf::saved_views::{create_table, drop_table}`.
+  - Go: `Table.Tab(NewAllTableTab|NewTableTab)` / `Tabs(...)` / `DefaultTab(...)`, `Table.SavedViews()`, `Panel.SavedViews(NewSavedViews().CanShare(...))`, `tinoleaf.CreateSavedViewsTable` / `DropSavedViewsTable`.
+  - PHP: `Table::tab(TableTab::all|make)` / `tabs(...)` / `defaultTab(...)`, `Table::savedViews()`, `Panel::savedViews(SavedViews::make()->canShare(...))`, `TinoleafMigrations::createSavedViewsTable()`.
+- **Forgot and reset password** (`schema/v1` `1.16`, `Boot.password_reset`, `POST _forgot-password`, `POST _reset-password`, `{path}/forgot-password`, `{path}/reset-password`): enumeration-safe email reset flow with one-time 32-byte tokens stored only as HMAC-SHA256 digests in cache, links built from `APP_URL` / `base_url` (never `Host`), re-verification of `access` and `login_guard` on reset, session invalidation, and no automatic sign-in:
+  - Rust: `Panel::password_reset(PasswordReset::make().ttl_minutes(...).min_password_length(...).base_url(...).send_using(...))`.
+  - Go: `Panel.PasswordReset(NewPasswordReset[U]().TTLMinutes(...).MinPasswordLength(...).BaseURL(...).SendUsing(...))`.
+  - PHP: `Panel::passwordReset(PasswordReset::make()->ttlMinutes(...)->minPasswordLength(...)->baseUrl(...)->sendUsing(...))` (`Tinoleaf\Auth\PasswordResetMail`).
+- **Column summaries and instant selection summary bar** (`schema/v1` `1.17`, `NumberColumn.summaries`, `MoneyColumn.summaries`, `Rows.summaries`): server-computed `sum`, `avg`, `min`, `max` in a single derived subquery over the viewer's scoped filtered query (omitted when `total == 0`, rejected at boot on keys, relations, sensitive/hidden columns, and `TableWidget`), paired with a table footer bar that switches immediately on the client (zero network requests) to tally ticked rows and lets users toggle full-table vs. selected totals without clearing selection:
+  - Rust: `MoneyColumn::{sum, avg, min, max, summarize(SummaryKind)}`, `NumberColumn::{sum, avg, min, max, summarize(SummaryKind)}`.
+  - Go: `MoneyColumn.{Sum, Avg, Min, Max, Summarize(schema.SummaryKind)}`, `NumberColumn.{Sum, Avg, Min, Max, Summarize(schema.SummaryKind)}`.
+  - PHP: `MoneyColumn::{sum, avg, min, max, summarize(SummaryKind)}`, `NumberColumn::{sum, avg, min, max, summarize(SummaryKind)}`.
+
+### Changed
+
+- **Renderer:** updated tino-ui to `2.21.0` (from `2.20.0`) and raised the embedded renderer gzip bundle budget to `275 KB` for `0.3.0` features.
+- **Renderer layout:** `StatsGrid` stretches rows cleanly when fewer than four stat cards are present; list toolbars, date filter labels, filter popovers, shortcuts row wrapping, and mobile period pickers wrap cleanly without overflow.
+- **Rust public API (`TextColumn::relationship`):** `TextColumn::relationship<R: Model, V: 'static>(title)` now requires `V: 'static` on the related title column type so relationship sorting and search can inspect column types safely (satisfied by all concrete model column types). No other public API signatures changed across Rust, Go, or PHP.
+
+### Upgrade notes
+
+- **All new `0.3.0` features are off by default:** upgrading an existing `0.2.13` panel requires no code or database changes unless you opt into the new capabilities below.
+- **Database migrations (only when enabling DB-persisted table preferences or saved views):**
+  - **Table preferences** (needed only if you call `Panel::table_preferences()` / `Panel.TablePreferences()` / `Panel::tablePreferences()`):
+    - Rust: call `tinoleaf::table_preferences::create_table(tx).await` in a new migration (creates `tinoleaf_table_preferences`).
+    - Go: register `tinoleaf.CreateTablePreferencesTable` in `database/migrations/migrations.go`.
+    - PHP: run `php artisan migrate` (auto-registered from `php/database/migrations/0001_01_01_000003_create_tinoleaf_table_preferences_table.php`; helper `TinoleafMigrations::createTablePreferencesTable()`).
+  - **Saved views** (needed only if you call `Panel::saved_views(..)` / `Panel.SavedViews(..)` / `Panel::savedViews(..)`):
+    - Rust: call `tinoleaf::saved_views::create_table(tx).await` in a new migration (creates `tinoleaf_saved_views`).
+    - Go: register `tinoleaf.CreateSavedViewsTable` in `database/migrations/migrations.go`.
+    - PHP: run `php artisan migrate` (auto-registered from `php/database/migrations/0001_01_01_000004_create_tinoleaf_saved_views_table.php`; helper `TinoleafMigrations::createSavedViewsTable()`).
+- **Password reset requirements (only when enabling `password_reset` / `PasswordReset` / `passwordReset`):**
+  - Requires `APP_KEY` of at least 32 characters (shorter keys fail at boot; an empty key still allows `key:generate` to run and answers `500` on reset endpoints until set) and a valid absolute `http(s)` `APP_URL` (or explicit `base_url` / `BaseURL` / `baseUrl`; the request `Host` header is never used).
+  - **PHP session invalidation:** resetting a password always rotates the user's remember token and logs out the requesting browser session, and deletes other devices' sessions when `SESSION_DRIVER=database`.
+- **No breaking changes** for `0.2.13` panels across PHP, Go, or Rust (other than the `V: 'static` bound on `TextColumn::relationship` in Rust, which concrete model column types already satisfy).
+
+## [go/v0.3.0] - 2026-12-22
+
+The Laravel Go version, same scope as `0.3.0` (`schema/v1` `1.17`, same HTTP contract, byte-identical `go/dist`).
+
+### Added
+
+- Same as `0.3.0`: `Panel.CustomPage` (`NewCustomPage`, `NewPageTable`, `NewPageForm`), `Panel.DashboardPeriod` (`StandardDashboardPeriod`, `NewDashboardPeriod`), sortable and searchable `belongs_to` columns (`TextColumn.BelongsTo`), `NewDateRangeFilter` and `Table.AdvancedFilters` (`New*FilterField`), `Table.Customizable` and `Panel.TablePreferences` (`CreateTablePreferencesTable`), inline cell editing (`.Editable()`), shortcuts tabs (`Table.Tab` / `NewTableTab`) and saved views (`Panel.SavedViews`, `CreateSavedViewsTable`), `Panel.PasswordReset` (`NewPasswordReset`), and column summaries (`MoneyColumn` / `NumberColumn` `.Sum()`, `.Avg()`, `.Min()`, `.Max()`, `.Summarize()`).
 
 ## [0.2.13] - 2026-12-22
 

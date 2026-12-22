@@ -1,11 +1,17 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Full feature scope of Tinoleaf PHP 0.2.13 (schema 1.13) and planned follow-up work.
+description: Full feature scope of Tinoleaf PHP 0.3.0 (schema 1.17) and planned follow-up work.
 order: 132
 ---
 
-This page summarizes what shipped in Tinoleaf PHP `0.2.13` (`v0.2.13`, `schema/v1` `1.13`, aligned with Rust `v0.2.13` and Go `go/v0.2.13`) alongside planned next steps.
+This page summarizes what shipped in Tinoleaf PHP `0.3.0` (`v0.3.0`, `schema/v1` `1.17`, aligned with Rust `v0.3.0` and Go `go/v0.3.0`) alongside planned next steps.
+
+## Shipped in 0.3.0 {#shipped-in-0-3-0}
+
+- **Custom pages, dashboard period selector, and `belongs_to` sort & search:** `Panel::customPage(CustomPage::make(..))` composes standalone pages from widget groups, narrowed resource tables (`PageTable`), and custom forms (`PageForm`); `Panel::dashboardPeriod(DashboardPeriod::standard() | make())` adds preset and custom ranges with previous-period comparison (`ResolvedPeriod`, `StatValue::previousValue`, `comparePrevious`); `TextColumn::relationship` / `belongsTo` supports `->sortable()` and accent-insensitive `->searchable()` scoped by target `Resource::query($user)` across SQLite, PostgreSQL, and MySQL. Schema `v1.14` (`CHANGELOG.md`).
+- **Date-range filters, sentence advanced filters, customizable tables, and inline cell editing:** `DateRangeFilter` with presets and timezone-aware ranges, `Table::advancedFilters()` / `AdvancedFilterField` composable `all`/`any` rules (`?rules=`), `Table::customizable()` with column order/visibility/density (`Panel::tablePreferences()` + auto-registered `tinoleaf_table_preferences` migration), and `->editable()` popover editing on `TextColumn`, `NumberColumn`, `MoneyColumn`, and `BadgeColumn` (`PATCH _records/{resource}/{key}/_cell`). Schema `v1.15` (`CHANGELOG.md`).
+- **Shortcuts bar (tabs with async counts & saved views), forgot/reset password, and column summaries:** `Table::tab(TableTab::all|make)` with async `_tab-counts` and personal/team-shared `Panel::savedViews(SavedViews::make())` (`tinoleaf_saved_views` migration); `Panel::passwordReset(PasswordReset::make())` with enumeration-safe HMAC-signed reset links (`PasswordResetMail`); and `MoneyColumn` / `NumberColumn` `->sum()` / `->avg()` / `->min()` / `->max()` with an instant client-side selection summary bar and full-table toggle. Renderer updated to tino-ui `2.21.0`. Schema `v1.16`–`v1.17` (`CHANGELOG.md`).
 
 ## Shipped in 0.2.13 {#shipped-in-0-2-13}
 
@@ -16,13 +22,12 @@ This page summarizes what shipped in Tinoleaf PHP `0.2.13` (`v0.2.13`, `schema/v
 
 - **Compact top bar, custom sign-in hero, and working-context picker:** `compactTopbar()`, `loginHero()`, and `contextPicker()` with matching boot checks, plus renderer tino-ui 2.20.0. Schema `v1.13` (`CHANGELOG.md`).
 
-## Planned after 0.2 {#planned}
+## Planned after 0.3 {#planned}
 
-- **`0.3` "stronger tables":** custom pages, dashboard period selector, sorting and searching on relationship columns, date-range filters, table customization, inline cell editing, quick shortcuts and saved views, summary rows, and password reset.
-- **Later and cross-edition parity:** `simplePaginate`, accent folding beyond Vietnamese letters, relationship aggregate (`withCount`, `withSum`) and computed columns, server-side widget query caching, `SELECT ... FOR UPDATE` row locking on updates, known-device cookies or unlock commands for the `50 / hour` account rate limit, and keeping `schema/v1` and the shared React renderer aligned across PHP (`tinovn/tinoleaf`), Go, and Rust (`README.md` §Roadmap, `CHANGELOG.md`).
+- **Later and cross-edition parity:** `simplePaginate`, accent folding beyond Vietnamese letters, per-row relationship aggregate (`withCount`, `withSum`) and computed columns, server-side widget query caching, `SELECT ... FOR UPDATE` row locking on updates, known-device cookies or unlock commands for the `50 / hour` account rate limit, and keeping `schema/v1` and the shared React renderer aligned across PHP (`tinovn/tinoleaf`), Go, and Rust (`README.md` §Roadmap, `CHANGELOG.md`).
 - **Under consideration, no date:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), external plugin packaging, public REST / GraphQL generation, built-in AI assistant. Ideas only, not commitments (`README.md` §Roadmap).
 
 :::cards
 - project | Project overview | Review the current compatibility matrix across PHP, Go, and Rust.
-- project/limitations | Known limitations in 0.2 | Current accepted boundaries in `0.2.13`.
+- project/limitations | Known limitations in 0.3 | Current accepted boundaries in `0.3.0`.
 :::

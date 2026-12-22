@@ -484,6 +484,7 @@ export const vi = {
   summaryFilteredLead: (count: string, noun: string) => `Tổng hợp ${count} ${noun}`,
   summarySelectedLead: (count: string) => `Đã chọn ${count} dòng`,
   summaryShowAll: "Xem tổng toàn bảng",
+  summaryShowSelected: "Xem tổng đã chọn",
   summarySum: "Tổng",
   summaryAvg: "Trung bình",
   summaryMin: "Thấp nhất",
