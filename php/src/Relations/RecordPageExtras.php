@@ -35,6 +35,10 @@ final class RecordPageExtras implements RecordPageExtrasContract
         string $resourceClass,
         Model $record,
     ): array {
+        if (RecordScope::isTrashed($resourceClass, $record)) {
+            return [];
+        }
+
         $out = [];
         $slug = $resourceClass::slug();
         /** @var array<string, bool> $warnedActions */
