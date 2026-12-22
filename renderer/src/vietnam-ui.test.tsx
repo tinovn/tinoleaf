@@ -77,7 +77,8 @@ describe("Vietnam localization UI (schema v1.19)", () => {
     const dtCol = { type: "date" as const, name: "placed_at", label: "Đặt lúc", format: "datetime" as const, lunar: true as const };
     const cell = render(<DateCell column={dtCol} value="2025-01-28T18:30:00Z" row={baseRow} ctx={baseCellCtx} />);
     expect(cell.container.textContent).toContain("29/01/2025");
-    expect(cell.container.textContent).toContain("01/01 ÂL");
+    // The calendar maths are their own chunk: the date shows at once, the lunar line when the chunk arrives.
+    await waitFor(() => expect(cell.container.textContent).toContain("01/01 ÂL"));
     cell.unmount();
 
     const entry = render(
