@@ -13,8 +13,8 @@ export const nghiPhepResource: DemoResourceSpec = {
   label: "Nghỉ phép",
   singularLabel: "đơn nghỉ phép",
   icon: "calendar",
-  titleField: "code",
-  subtitleField: "employee.name",
+  titleField: "display_title",
+  subtitleField: "leave_type",
   belongsTo: {
     "employee.name": { resource: "nhan-vien", foreignKey: "employee_id", titleField: "full_name" },
     "department.name": { resource: "phong-ban", foreignKey: "department_id", titleField: "name" },
@@ -55,6 +55,7 @@ export const nghiPhepResource: DemoResourceSpec = {
     const emp = db.find("nhan-vien", String(data.employee_id ?? ""));
     return {
       ...data,
+      display_title: `${String(data.code ?? "NP")} · ${String(emp?.full_name ?? "")}`.trim(),
       days_count: daysCount,
       department_id: String(data.department_id ?? emp?.department_id ?? "1"),
       branch: String(emp?.branch ?? data.branch ?? "vp-hcm"),

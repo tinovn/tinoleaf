@@ -11,8 +11,8 @@ export const bangLuongResource: DemoResourceSpec = {
   label: "Bảng lương",
   singularLabel: "bảng lương",
   icon: "coins",
-  titleField: "code",
-  subtitleField: "employee.name",
+  titleField: "display_title",
+  subtitleField: "payroll_month",
   conflictCheck: true,
   belongsTo: {
     "employee.name": { resource: "nhan-vien", foreignKey: "employee_id", titleField: "full_name" },
@@ -75,6 +75,7 @@ export const bangLuongResource: DemoResourceSpec = {
     const emp = db.find("nhan-vien", String(data.employee_id ?? ""));
     return {
       ...data,
+      display_title: `${String(data.code ?? "BL")} · ${String(emp?.full_name ?? "")}`.trim(),
       department_id: String(data.department_id ?? emp?.department_id ?? "1"),
       branch: String(emp?.branch ?? data.branch ?? "vp-hcm"),
       gross_salary: gross,
@@ -85,7 +86,7 @@ export const bangLuongResource: DemoResourceSpec = {
   table: {
     quick_view: true,
     per_page: 25,
-    default_sort: { column: "pay_date", direction: "desc" },
+    default_sort: { column: "payroll_month", direction: "desc" },
     csv_export: { filename: "bang-luong-nhan-su.csv", max_rows: 5000 },
     tabs: [
       { slug: "tat-ca", label: "Tất cả", is_all: true, badge: true },

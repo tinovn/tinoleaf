@@ -51,7 +51,7 @@ export const ungVienResource: DemoResourceSpec = {
   },
   table: {
     per_page: 25,
-    default_sort: { column: "applied_date", direction: "desc" },
+    default_sort: { column: "code", direction: "desc" },
     csv_export: { filename: "danh-sach-ung-vien.csv", max_rows: 2000 },
     tabs: [
       { slug: "tat-ca", label: "Tất cả", is_all: true, badge: true },

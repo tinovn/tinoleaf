@@ -141,9 +141,11 @@ export default defineIndustry({
           const curRate = curAtt.length > 0 ? (curOnTime / curAtt.length) * 100 : 0;
           const prevRate = prevAtt.length > 0 ? (prevOnTime / prevAtt.length) * 100 : 0;
 
-          const pendingLeaves = db.records("nghi-phep").filter((r) => r.status === "cho_duyet").length;
-          const pendingPayrolls = db.records("bang-luong").filter((r) => r.status === "cho_duyet").length;
-          const pendingTotal = pendingLeaves + pendingPayrolls;
+          const leaves = db.records("nghi-phep");
+          const curLeaves = leaves.filter((r) => isWithinDateRange(r.start_date, period.from, period.to)).length;
+          const prevLeaves = leaves.filter((r) =>
+            isWithinDateRange(r.start_date, previousPeriod.from, previousPeriod.to),
+          ).length;
 
           const payrolls = db.records("bang-luong");
           const curNet = payrolls
@@ -154,22 +156,37 @@ export default defineIndustry({
             .reduce((s, r) => s + Number(r.net_salary ?? 0), 0);
 
           const onTimeSpark: number[] = [];
+          const leaveSpark: number[] = [];
+          const netSpark: number[] = [];
+          const attCountSpark: number[] = [];
           for (let d = -6; d <= 0; d++) {
             const day = addDays(anchorDate, d);
-            onTimeSpark.push(
-              attendance.filter((r) => toHoChiMinhDate(r.work_date) === day && r.status === "dung_gio").length,
+            const dayAtt = attendance.filter((r) => toHoChiMinhDate(r.work_date) === day);
+            attCountSpark.push(dayAtt.length);
+            const dayOk = dayAtt.filter((r) => r.status === "dung_gio" || r.status === "cong_tac").length;
+            onTimeSpark.push(dayAtt.length > 0 ? Math.round((dayOk / dayAtt.length) * 100) : 80);
+            leaveSpark.push(leaves.filter((r) => toHoChiMinhDate(r.start_date) === day).length);
+            netSpark.push(
+              payrolls
+                .filter((r) => toHoChiMinhDate(r.pay_date) === day)
+                .reduce((s, r) => s + Number(r.net_salary ?? 0), 0),
             );
           }
 
           return {
             stats: [
               {
-                label: "Nhân sự đang làm việc",
-                value: activeCount,
+                label: "Lượt chấm công trong kỳ",
+                value: curAtt.length,
                 format: "number",
                 icon: "users",
                 color: "info",
-                description: `${employees.filter((r) => r.contract_type === "thu_viec" && r.status === "dang_lam").length} đang thử việc`,
+                badge: {
+                  label: formatPercentDelta(curAtt.length, prevAtt.length),
+                  color: curAtt.length >= prevAtt.length ? "success" : "warning",
+                },
+                ...(compare ? { previous_value: `${prevAtt.length.toLocaleString("vi-VN")} lượt · ${activeCount} nhân sự` } : {}),
+                sparkline: [attCountSpark[0]!, attCountSpark[1]!, ...attCountSpark.slice(2)],
               },
               {
                 label: "Tỉ lệ chấm công đúng giờ",
@@ -186,12 +203,17 @@ export default defineIndustry({
                 sparkline: [onTimeSpark[0]!, onTimeSpark[1]!, ...onTimeSpark.slice(2)],
               },
               {
-                label: "Hồ sơ đang chờ duyệt",
-                value: pendingTotal,
+                label: "Đơn nghỉ phép trong kỳ",
+                value: curLeaves,
                 format: "number",
-                icon: "clipboard",
-                color: pendingTotal > 0 ? "warning" : "success",
-                description: `${pendingLeaves} đơn nghỉ, ${pendingPayrolls} bảng lương`,
+                icon: "calendar",
+                color: "warning",
+                badge: {
+                  label: formatPercentDelta(curLeaves, prevLeaves),
+                  color: curLeaves <= prevLeaves ? "success" : "warning",
+                },
+                ...(compare ? { previous_value: `${prevLeaves.toLocaleString("vi-VN")} đơn` } : {}),
+                sparkline: [leaveSpark[0]!, leaveSpark[1]!, ...leaveSpark.slice(2)],
               },
               {
                 label: "Quỹ lương thực lĩnh trong kỳ",
@@ -205,6 +227,7 @@ export default defineIndustry({
                   color: curNet >= prevNet ? "info" : "success",
                 },
                 ...(compare ? { previous_value: formatVnd(prevNet) } : {}),
+                sparkline: [netSpark[0]!, netSpark[1]!, ...netSpark.slice(2)],
               },
             ],
           };
@@ -215,7 +238,7 @@ export default defineIndustry({
         schema: {
           type: "chart",
           id: "hr-chart-attendance",
-          title: "Tình hình chấm công theo ngày",
+          title: "Chấm công theo ngày",
           subtitle: "So sánh lượt đi làm đúng giờ với lượt đi muộn hoặc nghỉ phép",
           span: "main",
           variant: "grouped_bar",
@@ -223,22 +246,16 @@ export default defineIndustry({
           y_axis: true,
           table_view: true,
           csv_download: true,
-          ranges: [
-            { key: "7d", label: "7 ngày" },
-            { key: "14d", label: "14 ngày" },
-            { key: "30d", label: "30 ngày" },
-          ],
-          default_range: "14d",
         },
-        compute: ({ db, range, anchorDate }) => {
-          const daysCount = range === "7d" ? 7 : range === "30d" ? 30 : 14;
+        compute: ({ db, period }) => {
           const attendance = db.records("cham-cong");
+          const daysCount = Math.min(31, Math.max(1, period.days));
           const labels: string[] = [];
           const onTimeValues: number[] = [];
           const lateOrLeaveValues: number[] = [];
 
           for (let offset = -(daysCount - 1); offset <= 0; offset++) {
-            const day = addDays(anchorDate, offset);
+            const day = addDays(period.to, offset);
             labels.push(shortDayMonth(day));
             const dayRows = attendance.filter((r) => toHoChiMinhDate(r.work_date) === day);
             onTimeValues.push(dayRows.filter((r) => r.status === "dung_gio" || r.status === "cong_tac").length);
@@ -253,7 +270,7 @@ export default defineIndustry({
               { name: "Đi muộn và nghỉ phép", color: "warning", values: lateOrLeaveValues },
             ],
             summary: `${totalOnTime.toLocaleString("vi-VN")} lượt đúng giờ`,
-            delta: `${daysCount} ngày gần nhất`,
+            delta: `${daysCount} ngày trong kỳ`,
             delta_tone: "info",
           };
         },
@@ -263,26 +280,37 @@ export default defineIndustry({
         schema: {
           type: "chart",
           id: "hr-chart-departments",
-          title: "Quân số theo phòng ban",
-          subtitle: "Nhân sự đang công tác phân bổ theo bộ phận",
+          title: "Quân số phòng ban",
+          subtitle: "Năm phòng ban đông nhân sự nhất",
           span: "side",
           variant: "bar",
           format: "number",
           y_axis: true,
           table_view: true,
-          csv_download: true,
         },
         compute: ({ db }) => {
           const depts = db.records("phong-ban");
           const employees = db.records("nhan-vien").filter((r) => r.status !== "nghi_viec");
-          const topDepts = depts.slice(0, 6);
-          const labels = topDepts.map((d) => String(d.name ?? d.code));
-          const values = topDepts.map(
-            (d) => employees.filter((e) => String(e.department_id) === d._key).length,
-          );
+          const shortLabels: Record<string, string> = {
+            "PB-01": "Kỹ thuật",
+            "PB-02": "Sản phẩm",
+            "PB-03": "Kinh doanh",
+            "PB-04": "Hỗ trợ",
+            "PB-05": "Tiếp thị",
+            "PB-06": "Kế toán",
+            "PB-07": "Nhân sự",
+            "PB-08": "Hạ tầng",
+          };
+          const ranked = depts
+            .map((d) => ({
+              label: shortLabels[String(d.code ?? "")] ?? String(d.code ?? d.name),
+              count: employees.filter((e) => String(e.department_id) === d._key).length,
+            }))
+            .sort((a, b) => b.count - a.count)
+            .slice(0, 5);
           return {
-            labels,
-            series: [{ name: "Nhân sự", color: "info", values }],
+            labels: ranked.map((r) => r.label),
+            series: [{ name: "Nhân sự", color: "info", values: ranked.map((r) => r.count) }],
             summary: `${employees.length.toLocaleString("vi-VN")} nhân sự`,
           };
         },
@@ -359,7 +387,14 @@ export default defineIndustry({
             const offerCandidates = db.records("ung-vien").filter((r) => r.stage === "de_nghi_nhan_viec").length;
             return {
               stats: [
-                { label: "Đơn nghỉ phép chờ duyệt", value: pendingLeaves, format: "number", icon: "calendar", color: "warning" },
+                {
+                  label: "Đơn nghỉ phép chờ duyệt",
+                  value: pendingLeaves,
+                  format: "number",
+                  icon: "calendar",
+                  color: "warning",
+                  description: "Cần phê duyệt trước 17 giờ hôm nay",
+                },
                 {
                   label: "Bảng lương chờ duyệt chi",
                   value: pendingPayrolls.length,
@@ -368,7 +403,14 @@ export default defineIndustry({
                   color: "info",
                   description: `Tổng thực lĩnh ${formatVnd(pendingPayrollTotal)}`,
                 },
-                { label: "Ứng viên chờ nhận việc", value: offerCandidates, format: "number", icon: "user", color: "success" },
+                {
+                  label: "Ứng viên chờ nhận việc",
+                  value: offerCandidates,
+                  format: "number",
+                  icon: "user",
+                  color: "success",
+                  description: "Đang chờ xác nhận thư mời nhận việc",
+                },
               ],
             };
           },

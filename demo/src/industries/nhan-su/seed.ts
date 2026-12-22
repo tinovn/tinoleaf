@@ -140,12 +140,14 @@ export function seedNhanSu({ anchorDate }: DemoSeedContext): DemoSeedData {
   });
 
   // 2. Employees (`nhan-vien`, 84 active + 3 soft-deleted = 87 records)
+  // Weighted department assignment for realistic org pyramid instead of flat equal counts.
+  const deptWeightOrder = [0, 0, 0, 0, 0, 2, 2, 2, 2, 3, 3, 3, 1, 1, 1, 4, 4, 5, 5, 7, 7, 6, 8, 9] as const;
   const employees: DemoStoredRecord[] = [];
   for (let i = 0; i < 87; i++) {
     const key = String(i + 1);
     const isTrashed = i >= 84;
     const person = demoPerson(rng, 200 + i);
-    const deptIdx = i % departments.length;
+    const deptIdx = deptWeightOrder[i % deptWeightOrder.length]!;
     const dept = departments[deptIdx]!;
     const tpl = DEPARTMENT_TEMPLATES[deptIdx]!;
     const jobTitle = tpl.roles[i % tpl.roles.length]!;
@@ -187,6 +189,7 @@ export function seedNhanSu({ anchorDate }: DemoSeedContext): DemoSeedData {
       _key: key,
       ...(isTrashed ? { _trashed: true } : {}),
       code: demoCode("NV", 1001 + i, 4),
+      display_title: `${demoCode("NV", 1001 + i, 4)} · ${person.fullName}`,
       full_name: person.fullName,
       gender: person.gender,
       department_id: dept._key,
@@ -217,11 +220,11 @@ export function seedNhanSu({ anchorDate }: DemoSeedContext): DemoSeedData {
 
   const activeEmployees = employees.filter((e) => !e._trashed && e.status === "dang_lam");
 
-  // 3. Attendance (`cham-cong`, 108 records across past 58 days + today)
+  // 3. Attendance (`cham-cong`, 240 records evenly spread over 96 days so 7d/30d/90d comparisons stay realistic with no last-day spike)
   const attendance: DemoStoredRecord[] = [];
-  for (let i = 0; i < 108; i++) {
+  for (let i = 0; i < 240; i++) {
     const emp = activeEmployees[(i * 3) % activeEmployees.length]!;
-    const dayOffset = i < 18 ? 0 : -rng.int(1, 56);
+    const dayOffset = -(i % 96);
     const workDate = addDays(anchorDate, dayOffset);
 
     let status: string;
@@ -230,21 +233,25 @@ export function seedNhanSu({ anchorDate }: DemoSeedContext): DemoSeedData {
     let workHours: number;
     let lateMinutes: number;
 
-    if (i % 14 === 0) {
+    // Slight natural improvement in recent 30 days (~84% on-time vs ~78% earlier) for credible positive delta.
+    const isRecent = dayOffset >= -29;
+    const lateMod = isRecent ? 7 : 5;
+
+    if (i % 16 === 0) {
       status = "nghi_phep";
       checkIn = "--:--";
       checkOut = "--:--";
       workHours = 0;
       lateMinutes = 0;
-    } else if (i % 11 === 0) {
+    } else if (i % 13 === 0) {
       status = "cong_tac";
       checkIn = "08:00";
       checkOut = "17:30";
       workHours = 8;
       lateMinutes = 0;
-    } else if (i % 5 === 0) {
+    } else if (i % lateMod === 0) {
       status = "di_muon";
-      lateMinutes = rng.pick([12, 18, 25, 35, 42]);
+      lateMinutes = rng.pick([12, 18, 25, 32, 40]);
       const mins = 30 + lateMinutes;
       const inH = 8 + Math.floor(mins / 60);
       const inM = mins % 60;
@@ -261,9 +268,11 @@ export function seedNhanSu({ anchorDate }: DemoSeedContext): DemoSeedData {
       lateMinutes = 0;
     }
 
+    const code = demoCode("CC", 4001 + i, 4);
     attendance.push({
       _key: String(i + 1),
-      code: demoCode("CC", 4001 + i, 4),
+      code,
+      display_title: `${code} · ${String(emp.full_name)}`,
       employee_id: emp._key,
       department_id: String(emp.department_id),
       branch: String(emp.branch),
@@ -277,20 +286,22 @@ export function seedNhanSu({ anchorDate }: DemoSeedContext): DemoSeedData {
     });
   }
 
-  // 4. Leave requests (`nghi-phep`, 48 records; 10 pending so "Việc cần duyệt" is immediately useful)
+  // 4. Leave requests (`nghi-phep`, 60 records spread evenly over -90..+12 days; 8 pending for "Việc cần duyệt")
   const leaveTypes = ["phep_nam", "nghi_om", "viec_rieng", "cong_tac"] as const;
-  const leaveRequests: DemoStoredRecord[] = Array.from({ length: 48 }, (_, idx) => {
+  const leaveRequests: DemoStoredRecord[] = Array.from({ length: 60 }, (_, idx) => {
     const emp = activeEmployees[(idx * 5) % activeEmployees.length]!;
-    const isPending = idx < 10;
-    const startOffset = isPending ? rng.int(1, 14) : -rng.int(1, 50);
-    const spanDays = rng.int(0, 3);
+    const isPending = idx < 8;
+    const startOffset = isPending ? rng.int(1, 12) : -Math.round(((idx - 8) / 51) * 90);
+    const spanDays = rng.int(0, 2);
     const startDate = addDays(anchorDate, startOffset);
     const endDate = addDays(startDate, spanDays);
     const daysCount = diffDays(startDate, endDate) + 1;
-    const status = isPending ? "cho_duyet" : idx % 9 === 0 ? "tu_choi" : idx % 15 === 0 ? "da_huy" : "da_duyet";
+    const status = isPending ? "cho_duyet" : idx % 9 === 0 ? "tu_choi" : idx % 17 === 0 ? "da_huy" : "da_duyet";
+    const code = demoCode("NP", 2001 + idx, 4);
     return {
       _key: String(idx + 1),
-      code: demoCode("NP", 2001 + idx, 4),
+      code,
+      display_title: `${code} · ${String(emp.full_name)}`,
       employee_id: emp._key,
       department_id: String(emp.department_id),
       branch: String(emp.branch),
@@ -309,25 +320,21 @@ export function seedNhanSu({ anchorDate }: DemoSeedContext): DemoSeedData {
     };
   });
 
-  // 5. Payroll (`bang-luong`, 60 records: 30 current period + 30 previous period; exact net = gross - deductions!)
-  const curMonthDate = anchorDate;
-  const prevMonthDate = addDays(anchorDate, -30);
-  const curMonthLabel = yearMonthFromDate(curMonthDate);
-  const prevMonthLabel = yearMonthFromDate(prevMonthDate);
-
+  // 5. Payroll (`bang-luong`, 90 records across 3 monthly cycles x 30 employees; exact net = gross - deductions!)
+  const cycleDates = [anchorDate, addDays(anchorDate, -30), addDays(anchorDate, -60)] as const;
   const payrolls: DemoStoredRecord[] = [];
-  for (let cycle = 0; cycle < 2; cycle++) {
+  for (let cycle = 0; cycle < 3; cycle++) {
     const isCurrent = cycle === 0;
-    const periodDate = isCurrent ? curMonthDate : prevMonthDate;
-    const periodLabel = isCurrent ? curMonthLabel : prevMonthLabel;
+    const periodDate = cycleDates[cycle]!;
+    const periodLabel = yearMonthFromDate(periodDate);
 
     for (let j = 0; j < 30; j++) {
       const idx = cycle * 30 + j;
       const emp = activeEmployees[(j * 2) % activeEmployees.length]!;
       const baseSalary = Number(emp.base_salary ?? vnd(18_000));
       const allowance = roundVnd(vnd(rng.int(1_200, 3_000)), 100_000);
-      const overtimePay = j % 3 === 0 ? roundVnd(vnd(rng.int(600, 2_400)), 100_000) : 0;
-      const bonus = j % 4 === 0 ? roundVnd(vnd(rng.int(1_000, 4_000)), 200_000) : 0;
+      const overtimePay = j % 3 === 0 ? roundVnd(vnd(rng.int(600, 2_200)), 100_000) : 0;
+      const bonus = j % 4 === 0 ? roundVnd(vnd(rng.int(1_000, 3_600)), 200_000) : 0;
       const grossSalary = baseSalary + allowance + overtimePay + bonus;
 
       const socialInsurance = roundVnd(baseSalary * 0.105, 10_000);
@@ -337,12 +344,14 @@ export function seedNhanSu({ anchorDate }: DemoSeedContext): DemoSeedData {
       const totalDeduction = socialInsurance + incomeTax + penaltyDeduction;
       const netSalary = grossSalary - totalDeduction;
 
-      const status = isCurrent ? (j < 8 ? "cho_duyet" : j < 11 ? "ban_nhap" : "da_chi_tra") : "da_chi_tra";
-      const payDate = addDays(periodDate, isCurrent ? -rng.int(0, 6) : -rng.int(0, 4));
+      const status = isCurrent ? (j < 6 ? "cho_duyet" : j < 9 ? "ban_nhap" : "da_chi_tra") : "da_chi_tra";
+      const payDate = addDays(periodDate, -(j % 28));
+      const code = demoCode("BL", 5001 + idx, 4);
 
       payrolls.push({
         _key: String(idx + 1),
-        code: demoCode("BL", 5001 + idx, 4),
+        code,
+        display_title: `${code} · ${String(emp.full_name)}`,
         payroll_month: periodLabel,
         pay_date: payDate,
         employee_id: emp._key,
