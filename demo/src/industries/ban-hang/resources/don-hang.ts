@@ -17,8 +17,8 @@ export const donHangResource: DemoResourceSpec = {
   label: "Đơn hàng",
   singularLabel: "đơn hàng",
   icon: "clipboard",
-  titleField: "code",
-  subtitleField: "customer.name",
+  titleField: "display_title",
+  subtitleField: "code",
   conflictCheck: true,
   createAnother: true,
   belongsTo: {
@@ -26,6 +26,9 @@ export const donHangResource: DemoResourceSpec = {
     "promotion.code": { resource: "khuyen-mai", foreignKey: "promotion_id", titleField: "code" },
     customer_id: { resource: "khach-hang", titleField: "full_name" },
     promotion_id: { resource: "khuyen-mai", titleField: "name" },
+  },
+  belongsToMany: {
+    product_ids: { resource: "san-pham", titleField: "name" },
   },
   dependentOptions: {
     promotion_id: (_req, db) =>
@@ -72,8 +75,19 @@ export const donHangResource: DemoResourceSpec = {
     const channel = String(data.channel ?? "tai_quay");
     const shippingFee = channel === "tai_quay" ? 0 : Number(data.shipping_fee ?? 0);
     const totalAmount = Math.max(0, subtotal - discountAmount + shippingFee);
+    const code = String(data.code ?? "DH-4200");
+    const custName = db.relatedTitle("khach-hang", data.customer_id, "full_name") ?? "Khách lẻ";
+    const productIds = Array.from(
+      new Set(
+        items
+          .map((it) => (typeof it.product_id === "string" ? it.product_id : ""))
+          .filter((id) => id.length > 0 && Boolean(db.find("san-pham", id))),
+      ),
+    );
     return {
       ...data,
+      display_title: `${code} · ${custName}`,
+      ...(productIds.length > 0 ? { product_ids: productIds } : {}),
       item_count: items.length,
       subtotal,
       discount_amount: discountAmount,
@@ -119,6 +133,7 @@ export const donHangResource: DemoResourceSpec = {
     default_sort: { column: "ordered_at", direction: "desc" },
     customizable: {
       locked_columns: ["code", "customer.name"],
+      default_hidden_columns: ["item_count", "discount_amount", "payment_status"],
       default_density: "default",
     },
     csv_export: { filename: "don-hang-ban-le.csv", max_rows: 5000 },
@@ -131,12 +146,12 @@ export const donHangResource: DemoResourceSpec = {
     ],
     default_tab: "tat-ca",
     columns: [
-      { type: "text", name: "code", label: "Mã đơn hàng", mono: true, copyable: true, searchable: true, sortable: true },
+      { type: "text", name: "code", label: "Mã đơn", mono: true, copyable: true, searchable: true, sortable: true },
       { type: "text", name: "customer.name", label: "Khách hàng", searchable: true, sortable: true },
       { type: "badge", name: "channel", label: "Kênh bán", sortable: true, options: CHANNEL_BADGES, hide_below: "md" },
       { type: "date", name: "ordered_at", label: "Thời điểm đặt", format: "datetime", sortable: true },
-      { type: "number", name: "item_count", label: "Số dòng hàng", suffix: "món", sortable: true, hide_below: "lg" },
-      { type: "money", name: "discount_amount", label: "Giảm giá", currency: "VND", sortable: true, summaries: ["sum"], hide_below: "lg" },
+      { type: "number", name: "item_count", label: "Số dòng hàng", suffix: "món", sortable: true },
+      { type: "money", name: "discount_amount", label: "Giảm giá", currency: "VND", sortable: true, summaries: ["sum"] },
       {
         type: "money",
         name: "total_amount",
@@ -151,7 +166,6 @@ export const donHangResource: DemoResourceSpec = {
         label: "Thu tiền",
         sortable: true,
         options: PAYMENT_STATUS_BADGES,
-        hide_below: "md",
         editable: {
           kind: "select",
           required: true,
@@ -496,9 +510,8 @@ export const donHangResource: DemoResourceSpec = {
           { type: "badge", name: "channel", label: "Kênh bán hàng", options: CHANNEL_BADGES },
           { type: "date", name: "ordered_at", label: "Thời điểm đặt", format: "datetime" },
           { type: "number", name: "item_count", label: "Số dòng sản phẩm", suffix: "món" },
-          { type: "text", name: "shipping_address", label: "Địa chỉ giao hàng", span: "full", placeholder: "Nhận trực tiếp tại quầy" },
-          { type: "text", name: "note", label: "Ghi chú", span: "full", placeholder: "Không có ghi chú" },
-          { type: "text", name: "cancel_reason", label: "Lý do huỷ hoặc hoàn tiền", span: "full", placeholder: "Không áp dụng" },
+          { type: "text", name: "shipping_address", label: "Địa chỉ giao hàng", span: "full" },
+          { type: "text", name: "note", label: "Ghi chú giao nhận", span: "full" },
         ],
       },
       {
@@ -506,7 +519,7 @@ export const donHangResource: DemoResourceSpec = {
         aside: true,
         entries: [
           { type: "badge", name: "payment_status", label: "Tình trạng thu tiền", options: PAYMENT_STATUS_BADGES },
-          { type: "text", name: "promotion.code", label: "Mã khuyến mãi", mono: true, placeholder: "Không áp dụng" },
+          { type: "text", name: "promotion.code", label: "Mã khuyến mãi", mono: true, placeholder: "Chưa áp dụng" },
           { type: "money", name: "subtotal", label: "Tạm tính tiền hàng", currency: "VND" },
           { type: "money", name: "discount_amount", label: "Tiền giảm khuyến mãi", currency: "VND" },
           { type: "money", name: "shipping_fee", label: "Phí giao hàng", currency: "VND" },
@@ -515,4 +528,27 @@ export const donHangResource: DemoResourceSpec = {
       },
     ],
   },
+  relations: [
+    {
+      fieldOnParent: "product_ids",
+      hiddenOnEdit: true,
+      schema: {
+        name: "san-pham-trong-don",
+        kind: "belongs_to_many",
+        title: "Sản phẩm trong đơn hàng",
+        icon: "cube",
+        resource: { slug: "san-pham", label: "Sản phẩm", singular_label: "sản phẩm" },
+        can: { create: false, attach: false, detach: false },
+        table: {
+          columns: [
+            { type: "text", name: "code", label: "Mã sản phẩm", mono: true },
+            { type: "text", name: "name", label: "Tên sản phẩm", searchable: true },
+            { type: "text", name: "unit", label: "Đơn vị" },
+            { type: "money", name: "sale_price", label: "Giá bán lẻ", currency: "VND" },
+            { type: "number", name: "stock_qty", label: "Tồn quầy" },
+          ],
+        },
+      },
+    },
+  ],
 };

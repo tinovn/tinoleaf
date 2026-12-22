@@ -17,11 +17,11 @@ export const STOCK_STATUS_CHOICES: [Choice, ...Choice[]] = [
 ];
 
 export const CATEGORY_BADGES: [BadgeOption, ...BadgeOption[]] = [
-  { value: "vat_tu_dien", label: "Vật tư điện công nghiệp", color: "info" },
-  { value: "linh_kien_co_khi", label: "Linh kiện cơ khí", color: "neutral" },
-  { value: "bao_bi_dong_goi", label: "Bao bì và đóng gói", color: "warning" },
-  { value: "phu_kien_lap_rap", label: "Phụ kiện lắp ráp", color: "success" },
-  { value: "thiet_bi_an_toan", label: "Thiết bị an toàn lao động", color: "danger" },
+  { value: "vat_tu_dien", label: "Vật tư điện", color: "info" },
+  { value: "linh_kien_co_khi", label: "Cơ khí", color: "neutral" },
+  { value: "bao_bi_dong_goi", label: "Bao bì", color: "warning" },
+  { value: "phu_kien_lap_rap", label: "Lắp ráp", color: "success" },
+  { value: "thiet_bi_an_toan", label: "Bảo hộ", color: "danger" },
 ];
 
 export const CATEGORY_CHOICES: [Choice, ...Choice[]] = [

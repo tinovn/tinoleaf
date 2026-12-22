@@ -1,9 +1,10 @@
 // `van-chuyen` (Vận chuyển) industry declaration:
 // - Palette `ocean`, font `inter`, corners `soft`.
-// - Dashboard: 4 live logistics KPIs (shipments, on-time success rate, freight revenue, unsettled COD),
-//   Bar chart of daily shipment volume, Donut chart of status distribution, and live active deliveries table.
-// - Custom operational page "Điều phối hôm nay" (`dieu-phoi-hom-nay`) with today's dispatch KPIs,
-//   batch pickup confirmation action, active dispatch table, and shift instruction form.
+// - Dashboard: 4 uniform live logistics KPIs (all with sparkline + delta + previous_value),
+//   Bar chart strictly aligned to the active dashboard period, Donut chart of status distribution,
+//   and chronologically sorted today dispatch table.
+// - Custom operational page "Điều phối hôm nay" (`dieu-phoi-hom-nay`) with uniform stat descriptions,
+//   batch pickup confirmation action, ascending active dispatch table, and shift instruction form.
 import {
   addDays,
   formatPercentDelta,
@@ -12,10 +13,28 @@ import {
   shortDayMonth,
   toHoChiMinhDate,
 } from "../../data";
-import { defineIndustry } from "../types";
+import { defineIndustry, type DemoPeriodWindow } from "../types";
 import { vanChuyenResources } from "./resources";
 import { SHIPMENT_STATUS_BADGES, SHIPMENT_STATUS_CHOICES } from "./resources/shared";
 import { LOGISTICS_HUBS, seedVanChuyen } from "./seed";
+
+function periodBadgeLabel(period: DemoPeriodWindow): string {
+  if (period.days <= 1) return "Hôm nay";
+  return `${period.days} ngày trong kỳ`;
+}
+
+function buildPeriodBuckets(period: DemoPeriodWindow): Array<{ label: string; from: string; to: string }> {
+  const days = Math.max(1, period.days);
+  const step = days <= 10 ? 1 : days <= 35 ? 3 : 10;
+  const buckets: Array<{ label: string; from: string; to: string }> = [];
+  for (let offset = 0; offset < days; offset += step) {
+    const from = addDays(period.from, offset);
+    const endOffset = Math.min(days - 1, offset + step - 1);
+    const to = addDays(period.from, endOffset);
+    buckets.push({ label: shortDayMonth(from), from, to });
+  }
+  return buckets;
+}
 
 export default defineIndustry({
   id: "van-chuyen",
@@ -138,17 +157,23 @@ export default defineIndustry({
             .filter((r) => r.status !== "hoan_hang")
             .reduce((s, r) => s + Number(r.shipping_fee ?? 0), 0);
 
-          const pendingCod = all
-            .filter((r) => r.status === "da_giao" && !r.cod_settled)
-            .reduce((s, r) => s + Number(r.cod_amount ?? 0), 0);
+          const curCod = curDelivered.reduce((s, r) => s + Number(r.cod_amount ?? 0), 0);
+          const prevCod = prevDelivered.reduce((s, r) => s + Number(r.cod_amount ?? 0), 0);
 
+          // Uniform 6-window sparklines across last 30 days
           const volSpark: number[] = [];
+          const rateSpark: number[] = [];
           const freightSpark: number[] = [];
-          for (let d = -6; d <= 0; d++) {
-            const day = addDays(anchorDate, d);
-            const dayList = all.filter((r) => toHoChiMinhDate(r.pickup_at) === day);
-            volSpark.push(dayList.length);
-            freightSpark.push(dayList.reduce((s, r) => s + Number(r.shipping_fee ?? 0), 0));
+          const codSpark: number[] = [];
+          for (let w = 5; w >= 0; w--) {
+            const toDay = addDays(anchorDate, -w * 5);
+            const fromDay = addDays(toDay, -4);
+            const win = all.filter((r) => isWithinDateRange(r.pickup_at, fromDay, toDay));
+            const winDel = win.filter((r) => r.status === "da_giao");
+            volSpark.push(win.length);
+            rateSpark.push(win.length > 0 ? Math.round((winDel.length / win.length) * 100) : 0);
+            freightSpark.push(win.reduce((s, r) => s + Number(r.shipping_fee ?? 0), 0));
+            codSpark.push(winDel.reduce((s, r) => s + Number(r.cod_amount ?? 0), 0));
           }
 
           return {
@@ -173,7 +198,12 @@ export default defineIndustry({
                 decimals: 1,
                 icon: "check",
                 color: curRate >= 75 ? "success" : "warning",
+                badge: {
+                  label: formatPercentDelta(curRate, prevRate),
+                  color: curRate >= prevRate ? "success" : "warning",
+                },
                 ...(compare ? { previous_value: `${prevRate.toFixed(1).replace(".", ",")}%` } : {}),
+                sparkline: [rateSpark[0]!, rateSpark[1]!, ...rateSpark.slice(2)],
               },
               {
                 label: "Tổng cước phí vận chuyển",
@@ -190,12 +220,18 @@ export default defineIndustry({
                 sparkline: [freightSpark[0]!, freightSpark[1]!, ...freightSpark.slice(2)],
               },
               {
-                label: "Tiền thu hộ chờ đối soát",
-                value: pendingCod,
+                label: "Tiền thu hộ đã giao",
+                value: curCod,
                 format: "money",
                 currency: "VND",
                 icon: "coins",
-                color: pendingCod > 0 ? "warning" : "success",
+                color: "warning",
+                badge: {
+                  label: formatPercentDelta(curCod, prevCod),
+                  color: curCod >= prevCod ? "success" : "warning",
+                },
+                ...(compare ? { previous_value: formatVnd(prevCod) } : {}),
+                sparkline: [codSpark[0]!, codSpark[1]!, ...codSpark.slice(2)],
               },
             ],
           };
@@ -206,8 +242,8 @@ export default defineIndustry({
         schema: {
           type: "chart",
           id: "vc-chart-daily-volume",
-          title: "Sản lượng vận đơn tiếp nhận theo ngày",
-          subtitle: "Số lượng vận đơn phát sinh hằng ngày trên toàn tuyến",
+          title: "Sản lượng vận đơn theo kỳ",
+          subtitle: "Số lượng vận đơn phát sinh toàn mạng lưới trong kỳ đang xem",
           span: "main",
           variant: "bar",
           format: "number",
@@ -215,31 +251,22 @@ export default defineIndustry({
           highlight_last: true,
           table_view: true,
           csv_download: true,
-          ranges: [
-            { key: "7d", label: "7 ngày" },
-            { key: "14d", label: "14 ngày" },
-            { key: "30d", label: "30 ngày" },
-          ],
-          default_range: "14d",
         },
-        compute: ({ db, range, anchorDate }) => {
-          const daysCount = range === "7d" ? 7 : range === "30d" ? 30 : 14;
-          const all = db.records("van-don");
-          const labels: string[] = [];
-          const values: number[] = [];
-
-          for (let offset = -(daysCount - 1); offset <= 0; offset++) {
-            const day = addDays(anchorDate, offset);
-            labels.push(shortDayMonth(day));
-            values.push(all.filter((r) => toHoChiMinhDate(r.pickup_at) === day).length);
-          }
-
+        compute: ({ db, period }) => {
+          const inPeriod = db
+            .records("van-don")
+            .filter((r) => isWithinDateRange(r.pickup_at, period.from, period.to));
+          const buckets = buildPeriodBuckets(period);
+          const labels = buckets.map((b) => b.label);
+          const values = buckets.map(
+            (b) => inPeriod.filter((r) => isWithinDateRange(r.pickup_at, b.from, b.to)).length,
+          );
           const total = values.reduce((a, b) => a + b, 0);
           return {
             labels,
             series: [{ name: "Số vận đơn", color: "info", values }],
             summary: `${total.toLocaleString("vi-VN")} vận đơn`,
-            delta: `${daysCount} ngày gần nhất`,
+            delta: periodBadgeLabel(period),
             delta_tone: "info",
           };
         },
@@ -249,8 +276,8 @@ export default defineIndustry({
         schema: {
           type: "chart",
           id: "vc-chart-status-breakdown",
-          title: "Phân bổ vận đơn theo trạng thái",
-          subtitle: "Tỉ trọng hoàn tất và sự cố trong kỳ đang xem",
+          title: "Phân bổ trạng thái giao",
+          subtitle: "Tỉ trọng hoàn tất và sự cố trong kỳ",
           span: "side",
           variant: "donut",
           format: "number",
@@ -268,7 +295,7 @@ export default defineIndustry({
           return {
             labels,
             series: [{ name: "Số vận đơn", values }],
-            summary: `${inPeriod.length.toLocaleString("vi-VN")} vận đơn`,
+            summary: `${inPeriod.length.toLocaleString("vi-VN")} đơn`,
           };
         },
       },
@@ -277,20 +304,20 @@ export default defineIndustry({
         schema: {
           type: "table",
           id: "vc-table-active-dispatch",
-          title: "Vận đơn đang giao và chờ lấy hôm nay",
+          title: "Vận đơn điều phối hôm nay",
           span: "full",
           resource: "van-don",
           columns: [
             { type: "text", name: "code", label: "Mã vận đơn", mono: true },
             { type: "text", name: "recipient_name", label: "Người nhận" },
-            { type: "text", name: "route.name", label: "Tuyến" },
-            { type: "text", name: "driver.name", label: "Tài xế" },
+            { type: "text", name: "route.name", label: "Tuyến", limit: 28 },
+            { type: "date", name: "pickup_at", label: "Giờ lấy hàng", format: "datetime" },
             { type: "money", name: "cod_amount", label: "Tiền thu hộ", currency: "VND" },
             { type: "badge", name: "status", label: "Trạng thái", options: SHIPMENT_STATUS_BADGES },
           ],
         },
-        filter: (rec, db) =>
-          toHoChiMinhDate(rec.pickup_at) === db.anchorDate || rec.status === "dang_giao",
+        filter: (rec, db) => toHoChiMinhDate(rec.pickup_at) === db.anchorDate,
+        sort: { column: "pickup_at", direction: "asc" },
         limit: 8,
       },
     ],
@@ -345,9 +372,31 @@ export default defineIndustry({
             const todayCod = todayList.reduce((s, r) => s + Number(r.cod_amount ?? 0), 0);
             return {
               stats: [
-                { label: "Vận đơn chờ lấy hôm nay", value: waitingPickup, format: "number", icon: "inbox", color: waitingPickup > 0 ? "warning" : "success" },
-                { label: "Vận đơn đang chạy trên tuyến", value: onRoute, format: "number", icon: "send", color: "info" },
-                { label: "Tiền thu hộ dự kiến hôm nay", value: todayCod, format: "money", currency: "VND", icon: "coins", color: "success" },
+                {
+                  label: "Vận đơn chờ lấy hôm nay",
+                  value: waitingPickup,
+                  format: "number",
+                  description: "Cần tài xế qua điểm gửi lấy kiện trong ca chiều",
+                  icon: "inbox",
+                  color: waitingPickup > 0 ? "warning" : "success",
+                },
+                {
+                  label: "Vận đơn đang chạy trên tuyến",
+                  value: onRoute,
+                  format: "number",
+                  description: "Đang được tài xế giao trực tiếp tới người nhận",
+                  icon: "send",
+                  color: "info",
+                },
+                {
+                  label: "Tiền thu hộ dự kiến hôm nay",
+                  value: todayCod,
+                  format: "money",
+                  currency: "VND",
+                  description: "Tổng tiền thu hộ của các vận đơn phát sinh trong ngày",
+                  icon: "coins",
+                  color: "success",
+                },
               ],
             };
           },
@@ -368,16 +417,17 @@ export default defineIndustry({
           type: "table",
           id: "van-don-dieu-phoi-ngay",
           title: "Danh sách vận đơn điều phối trong ngày",
-          description: "Theo dõi tiến độ lấy hàng và giao nhận theo từng tài xế và tuyến.",
+          description: "Xếp theo giờ lấy hàng tăng dần để giám sát tiến độ toàn tuyến.",
           resource: "van-don",
           table: {
             per_page: 10,
+            default_sort: { column: "pickup_at", direction: "asc" },
             columns: [
               { type: "text", name: "code", label: "Mã vận đơn", mono: true, searchable: true, sortable: true },
               { type: "text", name: "recipient_name", label: "Người nhận", searchable: true, sortable: true },
-              { type: "text", name: "route.name", label: "Tuyến", searchable: true },
-              { type: "text", name: "driver.name", label: "Tài xế", searchable: true },
-              { type: "money", name: "cod_amount", label: "Tiền thu hộ", currency: "VND", sortable: true },
+              { type: "text", name: "route.name", label: "Tuyến", limit: 24, searchable: true },
+              { type: "date", name: "pickup_at", label: "Giờ lấy", format: "datetime", sortable: true },
+              { type: "money", name: "cod_amount", label: "Thu hộ", currency: "VND", sortable: true },
               { type: "badge", name: "status", label: "Trạng thái", options: SHIPMENT_STATUS_BADGES },
             ],
             filters: [

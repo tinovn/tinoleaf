@@ -1,9 +1,10 @@
 // `ban-hang` (Cửa hàng bán lẻ) industry declaration:
 // - Palette `leaf`, font `inter`, corners `round`.
-// - Dashboard: 4 live retail KPIs with sparklines, Grouped Bar chart comparing counter vs online revenue,
-//   Donut breakdown of revenue by product category, and table of pending orders needing processing.
-// - Custom operational page "Bán hàng hôm nay" (`ban-hang-hom-nay`) with today's live KPIs, hourly bar chart,
-//   today's order stream, and shift cash closing form.
+// - Dashboard: 4 uniform live retail KPIs (all with sparkline + delta + previous_value),
+//   Grouped Bar chart strictly aligned to the active dashboard period, Donut breakdown by category,
+//   and chronologically sorted pending orders table.
+// - Custom page "Bán hàng hôm nay" (`ban-hang-hom-nay`) with uniform stat descriptions, ascending today stream,
+//   and shift cash closing form.
 import type { RepeaterItem } from "@renderer/schema";
 import {
   addDays,
@@ -13,13 +14,31 @@ import {
   shortDayMonth,
   toHoChiMinhDate,
 } from "../../data";
-import { defineIndustry } from "../types";
+import { defineIndustry, type DemoPeriodWindow } from "../types";
 import { banHangResources } from "./resources";
 import { CHANNEL_BADGES, CHANNEL_CHOICES, ORDER_STATUS_BADGES, ORDER_STATUS_CHOICES } from "./resources/shared";
 import { RETAIL_STORES, seedBanHang } from "./seed";
 
 function isRevenueOrder(status: unknown): boolean {
   return status === "hoan_tat" || status === "dang_giao";
+}
+
+function periodBadgeLabel(period: DemoPeriodWindow): string {
+  if (period.days <= 1) return "Hôm nay";
+  return `${period.days} ngày trong kỳ`;
+}
+
+function buildPeriodBuckets(period: DemoPeriodWindow): Array<{ label: string; from: string; to: string }> {
+  const days = Math.max(1, period.days);
+  const step = days <= 10 ? 1 : days <= 35 ? 5 : 14;
+  const buckets: Array<{ label: string; from: string; to: string }> = [];
+  for (let offset = 0; offset < days; offset += step) {
+    const from = addDays(period.from, offset);
+    const endOffset = Math.min(days - 1, offset + step - 1);
+    const to = addDays(period.from, endOffset);
+    buckets.push({ label: shortDayMonth(from), from, to });
+  }
+  return buckets;
 }
 
 export default defineIndustry({
@@ -155,15 +174,25 @@ export default defineIndustry({
               ? (prevOrders.filter((r) => Number(r.discount_amount ?? 0) > 0).length / prevOrders.length) * 100
               : 0;
 
+          // Build uniform 6-window sparklines across the active period (or last 6x5d windows)
           const revSpark: number[] = [];
           const countSpark: number[] = [];
-          for (let d = -6; d <= 0; d++) {
-            const day = addDays(anchorDate, d);
-            const dayValid = allOrders.filter(
-              (r) => toHoChiMinhDate(r.ordered_at) === day && isRevenueOrder(r.status),
+          const avgSpark: number[] = [];
+          const promoSpark: number[] = [];
+          for (let w = 5; w >= 0; w--) {
+            const toDay = addDays(anchorDate, -w * 5);
+            const fromDay = addDays(toDay, -4);
+            const winAll = allOrders.filter((r) => isWithinDateRange(r.ordered_at, fromDay, toDay));
+            const winValid = winAll.filter((r) => isRevenueOrder(r.status));
+            const winRev = winValid.reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
+            revSpark.push(winRev);
+            countSpark.push(winValid.length);
+            avgSpark.push(winValid.length > 0 ? Math.round(winRev / winValid.length) : 0);
+            promoSpark.push(
+              winAll.length > 0
+                ? Math.round((winAll.filter((r) => Number(r.discount_amount ?? 0) > 0).length / winAll.length) * 100)
+                : 0,
             );
-            revSpark.push(dayValid.reduce((s, r) => s + Number(r.total_amount ?? 0), 0));
-            countSpark.push(dayValid.length);
           }
 
           return {
@@ -202,16 +231,26 @@ export default defineIndustry({
                 currency: "VND",
                 icon: "card",
                 color: "info",
+                badge: {
+                  label: formatPercentDelta(curAvg, prevAvg),
+                  color: curAvg >= prevAvg ? "success" : "warning",
+                },
                 ...(compare ? { previous_value: formatVnd(prevAvg) } : {}),
+                sparkline: [avgSpark[0]!, avgSpark[1]!, ...avgSpark.slice(2)],
               },
               {
-                label: "Tỉ lệ đơn dùng khuyến mãi",
+                label: "Tỉ lệ dùng khuyến mãi",
                 value: Number(curPromoRate.toFixed(1)),
                 format: "percent",
                 decimals: 1,
                 icon: "tag",
                 color: "warning",
+                badge: {
+                  label: formatPercentDelta(curPromoRate, prevPromoRate),
+                  color: curPromoRate >= prevPromoRate ? "info" : "neutral",
+                },
                 ...(compare ? { previous_value: `${prevPromoRate.toFixed(1).replace(".", ",")}%` } : {}),
+                sparkline: [promoSpark[0]!, promoSpark[1]!, ...promoSpark.slice(2)],
               },
             ],
           };
@@ -222,8 +261,8 @@ export default defineIndustry({
         schema: {
           type: "chart",
           id: "bh-chart-channel-revenue",
-          title: "Doanh thu theo kênh bán tại quầy và trực tuyến",
-          subtitle: "So sánh doanh thu ròng hằng ngày giữa bán tại quầy và đơn đặt từ xa",
+          title: "Doanh thu theo kênh bán",
+          subtitle: "So sánh bán tại quầy và đơn đặt từ xa trong kỳ đang xem",
           span: "main",
           variant: "grouped_bar",
           format: "money",
@@ -231,36 +270,24 @@ export default defineIndustry({
           y_axis: true,
           table_view: true,
           csv_download: true,
-          ranges: [
-            { key: "7d", label: "7 ngày" },
-            { key: "14d", label: "14 ngày" },
-            { key: "30d", label: "30 ngày" },
-          ],
-          default_range: "14d",
         },
-        compute: ({ db, range, anchorDate }) => {
-          const daysCount = range === "7d" ? 7 : range === "30d" ? 30 : 14;
-          const validOrders = db.records("don-hang").filter((r) => isRevenueOrder(r.status));
+        compute: ({ db, period }) => {
+          const validOrders = db
+            .records("don-hang")
+            .filter((r) => isRevenueOrder(r.status) && isWithinDateRange(r.ordered_at, period.from, period.to));
+          const buckets = buildPeriodBuckets(period);
 
-          const labels: string[] = [];
-          const counterValues: number[] = [];
-          const onlineValues: number[] = [];
-
-          for (let offset = -(daysCount - 1); offset <= 0; offset++) {
-            const day = addDays(anchorDate, offset);
-            labels.push(shortDayMonth(day));
-            const dayOrders = validOrders.filter((r) => toHoChiMinhDate(r.ordered_at) === day);
-            counterValues.push(
-              dayOrders
-                .filter((r) => r.channel === "tai_quay")
-                .reduce((s, r) => s + Number(r.total_amount ?? 0), 0),
-            );
-            onlineValues.push(
-              dayOrders
-                .filter((r) => r.channel !== "tai_quay")
-                .reduce((s, r) => s + Number(r.total_amount ?? 0), 0),
-            );
-          }
+          const labels = buckets.map((b) => b.label);
+          const counterValues = buckets.map((b) =>
+            validOrders
+              .filter((r) => r.channel === "tai_quay" && isWithinDateRange(r.ordered_at, b.from, b.to))
+              .reduce((s, r) => s + Number(r.total_amount ?? 0), 0),
+          );
+          const onlineValues = buckets.map((b) =>
+            validOrders
+              .filter((r) => r.channel !== "tai_quay" && isWithinDateRange(r.ordered_at, b.from, b.to))
+              .reduce((s, r) => s + Number(r.total_amount ?? 0), 0),
+          );
 
           const total =
             counterValues.reduce((a, b) => a + b, 0) + onlineValues.reduce((a, b) => a + b, 0);
@@ -271,7 +298,7 @@ export default defineIndustry({
               { name: "Trực tuyến và điện thoại", color: "info", values: onlineValues },
             ],
             summary: formatVnd(total),
-            delta: `${daysCount} ngày gần nhất`,
+            delta: periodBadgeLabel(period),
             delta_tone: "info",
           };
         },
@@ -281,8 +308,8 @@ export default defineIndustry({
         schema: {
           type: "chart",
           id: "bh-chart-category-share",
-          title: "Cơ cấu doanh thu theo danh mục",
-          subtitle: "Tổng tiền hàng theo nhóm sản phẩm trong kỳ đang xem",
+          title: "Doanh thu theo danh mục",
+          subtitle: "Phân bổ tiền hàng theo nhóm sản phẩm",
           span: "side",
           variant: "donut",
           format: "money",
@@ -309,10 +336,14 @@ export default defineIndustry({
           const labels = categories.map((c) => String(c.name));
           const values = categories.map((c) => totalsByCat.get(c._key) ?? 0);
           const grandTotal = values.reduce((a, b) => a + b, 0);
+          const compactTotal =
+            grandTotal >= 1_000_000
+              ? `${(grandTotal / 1_000_000).toFixed(1).replace(".", ",")} tr`
+              : formatVnd(grandTotal);
           return {
             labels,
             series: [{ name: "Doanh thu nhóm hàng", values }],
-            summary: formatVnd(grandTotal),
+            summary: compactTotal,
           };
         },
       },
@@ -320,20 +351,21 @@ export default defineIndustry({
         type: "table",
         schema: {
           type: "table",
-          id: "bh-table-pending-orders",
-          title: "Đơn hàng chờ xác nhận và đóng gói",
+          id: "bh-table-today-orders",
+          title: "Đơn hàng phát sinh hôm nay",
           span: "full",
           resource: "don-hang",
           columns: [
-            { type: "text", name: "code", label: "Mã đơn hàng", mono: true },
+            { type: "text", name: "code", label: "Mã đơn", mono: true },
             { type: "text", name: "customer.name", label: "Khách hàng" },
             { type: "badge", name: "channel", label: "Kênh bán", options: CHANNEL_BADGES },
-            { type: "date", name: "ordered_at", label: "Thời điểm đặt", format: "datetime" },
+            { type: "date", name: "ordered_at", label: "Giờ đặt", format: "datetime" },
             { type: "money", name: "total_amount", label: "Thành tiền", currency: "VND" },
             { type: "badge", name: "status", label: "Trạng thái", options: ORDER_STATUS_BADGES },
           ],
         },
-        filter: (rec) => rec.status === "cho_xac_nhan" || rec.status === "dang_dong_goi",
+        filter: (rec, db) => toHoChiMinhDate(rec.ordered_at) === db.anchorDate,
+        sort: { column: "ordered_at", direction: "asc" },
         limit: 8,
       },
     ],
@@ -392,9 +424,31 @@ export default defineIndustry({
             ).length;
             return {
               stats: [
-                { label: "Doanh thu hôm nay", value: todayRevenue, format: "money", currency: "VND", icon: "coins", color: "success" },
-                { label: "Đơn bán tại quầy hôm nay", value: counterCount, format: "number", icon: "card", color: "info" },
-                { label: "Đơn từ xa chờ xử lý", value: waitingOnline, format: "number", icon: "clock", color: waitingOnline > 0 ? "warning" : "success" },
+                {
+                  label: "Doanh thu hôm nay",
+                  value: todayRevenue,
+                  format: "money",
+                  currency: "VND",
+                  description: "Cộng từ các đơn hoàn tất và đang giao",
+                  icon: "coins",
+                  color: "success",
+                },
+                {
+                  label: "Đơn bán tại quầy hôm nay",
+                  value: counterCount,
+                  format: "number",
+                  description: "Đã xuất hoá đơn trực tiếp tại quầy",
+                  icon: "card",
+                  color: "info",
+                },
+                {
+                  label: "Đơn từ xa chờ xử lý",
+                  value: waitingOnline,
+                  format: "number",
+                  description: "Cần xác nhận và đóng gói trong ca chiều",
+                  icon: "clock",
+                  color: waitingOnline > 0 ? "warning" : "success",
+                },
               ],
             };
           },
@@ -414,12 +468,13 @@ export default defineIndustry({
           type: "table",
           id: "don-hang-trong-ngay",
           title: "Đơn hàng phát sinh hôm nay",
-          description: "Lọc theo kênh bán hoặc trạng thái để ưu tiên đóng gói kịp giờ giao.",
+          description: "Xếp theo giờ tăng dần để xử lý theo đúng thứ tự tiếp nhận.",
           resource: "don-hang",
           table: {
             per_page: 10,
+            default_sort: { column: "ordered_at", direction: "asc" },
             columns: [
-              { type: "text", name: "code", label: "Mã đơn hàng", mono: true, searchable: true, sortable: true },
+              { type: "text", name: "code", label: "Mã đơn", mono: true, searchable: true, sortable: true },
               { type: "text", name: "customer.name", label: "Khách hàng", searchable: true, sortable: true },
               { type: "badge", name: "channel", label: "Kênh bán", options: CHANNEL_BADGES },
               { type: "date", name: "ordered_at", label: "Giờ đặt", format: "datetime", sortable: true },

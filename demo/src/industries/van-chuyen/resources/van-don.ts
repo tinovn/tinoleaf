@@ -12,8 +12,8 @@ export const vanDonResource: DemoResourceSpec = {
   label: "Vận đơn",
   singularLabel: "vận đơn",
   icon: "send",
-  titleField: "code",
-  subtitleField: "recipient_name",
+  titleField: "display_title",
+  subtitleField: "code",
   conflictCheck: true,
   createAnother: true,
   maskColumn: {
@@ -26,6 +26,14 @@ export const vanDonResource: DemoResourceSpec = {
     route_id: { resource: "tuyen", titleField: "name" },
     driver_id: { resource: "tai-xe", titleField: "full_name" },
     vehicle_id: { resource: "xe", titleField: "code" },
+  },
+  belongsToMany: {
+    reconciliation_ids: { resource: "doi-soat-thu-ho", titleField: "code" },
+  },
+  beforeSave: (data) => {
+    const code = String(data.code ?? "VD-5200");
+    const recipientName = String(data.recipient_name ?? "Người nhận");
+    return { ...data, display_title: `${code} · ${recipientName}` };
   },
   dependentOptions: {
     driver_id: (req, db) => {
@@ -65,7 +73,6 @@ export const vanDonResource: DemoResourceSpec = {
     "cho-lay-hang": (rec) => rec.status === "cho_lay_hang",
     "dang-giao": (rec) => rec.status === "dang_giao" || rec.status === "da_lay_hang",
     "da-giao": (rec) => rec.status === "da_giao",
-    "giao-that-bai": (rec) => rec.status === "giao_that_bai" || rec.status === "hoan_hang",
   },
   listKpis: {
     spec: {
@@ -98,28 +105,28 @@ export const vanDonResource: DemoResourceSpec = {
     quick_view: true,
     soft_deletes: true,
     per_page: 25,
-    default_sort: { column: "pickup_at", direction: "desc" },
+    default_sort: { column: "promised_at", direction: "desc" },
     customizable: {
       locked_columns: ["code", "recipient_name"],
+      default_hidden_columns: ["driver.name", "promised_at", "weight_kg"],
       default_density: "default",
     },
     csv_export: { filename: "danh-sach-van-don.csv", max_rows: 5000, can_export_unmasked: true },
     tabs: [
       { slug: "tat-ca", label: "Tất cả", is_all: true, badge: true },
       { slug: "hom-nay", label: "Hôm nay", icon: "clock", badge: true, badge_color: "info" },
-      { slug: "cho-lay-hang", label: "Chờ lấy hàng", icon: "inbox", badge: true, badge_color: "warning" },
-      { slug: "dang-giao", label: "Đang luân chuyển", icon: "send", badge: true, badge_color: "info" },
-      { slug: "da-giao", label: "Giao thành công", icon: "check", badge: true, badge_color: "success" },
-      { slug: "giao-that-bai", label: "Sự cố và hoàn", icon: "warning", badge: true, badge_color: "danger" },
+      { slug: "cho-lay-hang", label: "Chờ lấy", icon: "inbox", badge: true, badge_color: "warning" },
+      { slug: "dang-giao", label: "Đang giao", icon: "send", badge: true, badge_color: "info" },
+      { slug: "da-giao", label: "Đã giao", icon: "check", badge: true, badge_color: "success" },
     ],
     default_tab: "tat-ca",
     columns: [
       { type: "text", name: "code", label: "Mã vận đơn", mono: true, copyable: true, searchable: true, sortable: true },
       { type: "text", name: "recipient_name", label: "Người nhận", description: "recipient_phone", searchable: true, sortable: true },
-      { type: "text", name: "route.name", label: "Tuyến vận chuyển", searchable: true, sortable: true, hide_below: "md", limit: 28 },
-      { type: "text", name: "driver.name", label: "Tài xế", searchable: true, sortable: true, hide_below: "lg" },
-      { type: "date", name: "promised_at", label: "Hẹn giao", format: "datetime", sortable: true, hide_below: "md" },
-      { type: "number", name: "weight_kg", label: "Khối lượng", suffix: "kg", decimals: 1, sortable: true, hide_below: "lg", summaries: ["sum", "avg"] },
+      { type: "text", name: "route.name", label: "Tuyến", searchable: true, sortable: true, hide_below: "md", limit: 22 },
+      { type: "text", name: "driver.name", label: "Tài xế", searchable: true, sortable: true },
+      { type: "date", name: "promised_at", label: "Hẹn giao", format: "datetime", sortable: true },
+      { type: "number", name: "weight_kg", label: "Khối lượng", suffix: "kg", decimals: 1, sortable: true, summaries: ["sum", "avg"] },
       {
         type: "money",
         name: "shipping_fee",
@@ -129,7 +136,7 @@ export const vanDonResource: DemoResourceSpec = {
         summaries: ["sum", "avg"],
         editable: { kind: "money", min: 0, max: 50_000_000 },
       },
-      { type: "money", name: "cod_amount", label: "Tiền thu hộ", currency: "VND", sortable: true, summaries: ["sum"] },
+      { type: "money", name: "cod_amount", label: "Thu hộ", currency: "VND", sortable: true, summaries: ["sum"] },
       {
         type: "badge",
         name: "status",
@@ -386,8 +393,7 @@ export const vanDonResource: DemoResourceSpec = {
           { type: "text", name: "driver.name", label: "Tài xế phụ trách" },
           { type: "text", name: "vehicle.code", label: "Mã phương tiện", mono: true },
           { type: "text", name: "recipient_address", label: "Địa chỉ giao hàng", span: "full" },
-          { type: "text", name: "notes", label: "Ghi chú", span: "full", placeholder: "Không có ghi chú" },
-          { type: "text", name: "failure_reason", label: "Lý do sự cố", span: "full", placeholder: "Không áp dụng" },
+          { type: "text", name: "notes", label: "Ghi chú điều phối", span: "full" },
         ],
       },
       {
@@ -405,4 +411,27 @@ export const vanDonResource: DemoResourceSpec = {
       },
     ],
   },
+  relations: [
+    {
+      fieldOnParent: "reconciliation_ids",
+      hiddenOnEdit: true,
+      schema: {
+        name: "bang-doi-soat-lien-quan",
+        kind: "belongs_to_many",
+        title: "Bảng đối soát tiền thu hộ liên quan",
+        icon: "coins",
+        resource: { slug: "doi-soat-thu-ho", label: "Đối soát tiền thu hộ", singular_label: "bảng đối soát" },
+        can: { create: false, attach: false, detach: false },
+        table: {
+          columns: [
+            { type: "text", name: "code", label: "Mã đối soát", mono: true },
+            { type: "text", name: "driver.name", label: "Tài xế nộp tiền" },
+            { type: "date", name: "settlement_date", label: "Ngày đối soát", format: "date" },
+            { type: "money", name: "total_cod", label: "Tổng thu hộ", currency: "VND" },
+            { type: "money", name: "net_payable", label: "Thực trả khách", currency: "VND" },
+          ],
+        },
+      },
+    },
+  ],
 };

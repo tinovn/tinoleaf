@@ -1,6 +1,6 @@
 // Deterministic seed generator for `ban-hang` (Cửa hàng bán lẻ).
-// Guarantees exact order totals (subtotal - discount + shipping), consistent customer spend totals,
-// non-negative stock quantities, valid promotion date windows, and strictly synthetic identifiers.
+// Spreads 108 active orders evenly over 95 days for realistic period-over-period deltas (~+10%..+20%),
+// chronological same-day statuses, weighted category distribution, exact order totals, and synthetic identifiers.
 import type { PanelNotificationItem, RepeaterItem, SavedViewItem } from "@renderer/schema";
 import {
   addDays,
@@ -90,26 +90,38 @@ const PROMOTION_TEMPLATES: ReadonlyArray<{
   readonly durationDays: number;
   readonly status: string;
 }> = [
-  { code: "KM-CUOITUAN", name: "Ưu đãi mua sắm cuối tuần", discountType: "percent", discountValue: 10, maxDiscountK: 150, minOrderK: 400, startOffset: -45, durationDays: 75, status: "dang_chay" },
-  { code: "KM-THANTHIET", name: "Tri ân khách hàng thân thiết", discountType: "percent", discountValue: 12, maxDiscountK: 200, minOrderK: 500, startOffset: -60, durationDays: 90, status: "dang_chay" },
-  { code: "KM-GIADUNG50", name: "Giảm trực tiếp nhóm gia dụng", discountType: "fixed", discountValue: 50_000, maxDiscountK: 50, minOrderK: 350, startOffset: -30, durationDays: 60, status: "dang_chay" },
-  { code: "KM-DONLON100", name: "Giảm giá đơn hàng từ một triệu", discountType: "fixed", discountValue: 100_000, maxDiscountK: 100, minOrderK: 1_000, startOffset: -50, durationDays: 80, status: "dang_chay" },
-  { code: "KM-TRUCTUYEN", name: "Khuyến khích đặt hàng trực tuyến", discountType: "percent", discountValue: 8, maxDiscountK: 120, minOrderK: 300, startOffset: -25, durationDays: 55, status: "dang_chay" },
-  { code: "KM-QUATANG", name: "Ưu đãi hộp quà tặng thủ công", discountType: "percent", discountValue: 15, maxDiscountK: 180, minOrderK: 450, startOffset: -20, durationDays: 45, status: "dang_chay" },
+  { code: "KM-CUOITUAN", name: "Ưu đãi mua sắm cuối tuần", discountType: "percent", discountValue: 10, maxDiscountK: 150, minOrderK: 400, startOffset: -60, durationDays: 95, status: "dang_chay" },
+  { code: "KM-THANTHIET", name: "Tri ân khách hàng thân thiết", discountType: "percent", discountValue: 12, maxDiscountK: 200, minOrderK: 500, startOffset: -70, durationDays: 110, status: "dang_chay" },
+  { code: "KM-GIADUNG50", name: "Giảm trực tiếp nhóm gia dụng", discountType: "fixed", discountValue: 50_000, maxDiscountK: 50, minOrderK: 350, startOffset: -45, durationDays: 80, status: "dang_chay" },
+  { code: "KM-DONLON100", name: "Giảm giá đơn hàng từ một triệu", discountType: "fixed", discountValue: 100_000, maxDiscountK: 100, minOrderK: 1_000, startOffset: -80, durationDays: 120, status: "dang_chay" },
+  { code: "KM-TRUCTUYEN", name: "Khuyến khích đặt hàng trực tuyến", discountType: "percent", discountValue: 8, maxDiscountK: 120, minOrderK: 300, startOffset: -35, durationDays: 75, status: "dang_chay" },
+  { code: "KM-QUATANG", name: "Ưu đãi hộp quà tặng thủ công", discountType: "percent", discountValue: 15, maxDiscountK: 180, minOrderK: 450, startOffset: -25, durationDays: 60, status: "dang_chay" },
   { code: "KM-THANGMOI", name: "Chào đón bộ sưu tập tháng tới", discountType: "percent", discountValue: 10, maxDiscountK: 150, minOrderK: 500, startOffset: 5, durationDays: 30, status: "sap_dien_ra" },
   { code: "KM-DONXUAN", name: "Chương trình mua sắm đầu mùa", discountType: "fixed", discountValue: 80_000, maxDiscountK: 80, minOrderK: 700, startOffset: 10, durationDays: 35, status: "sap_dien_ra" },
-  { code: "KM-DOBEP40", name: "Ưu đãi đồ bếp tuần lễ vàng", discountType: "fixed", discountValue: 40_000, maxDiscountK: 40, minOrderK: 300, startOffset: -70, durationDays: 30, status: "da_ket_thuc" },
-  { code: "KM-MUAHE15", name: "Giảm giá giải nhiệt mùa hè", discountType: "percent", discountValue: 15, maxDiscountK: 200, minOrderK: 600, startOffset: -90, durationDays: 40, status: "da_ket_thuc" },
+  { code: "KM-DOBEP40", name: "Ưu đãi đồ bếp tuần lễ vàng", discountType: "fixed", discountValue: 40_000, maxDiscountK: 40, minOrderK: 300, startOffset: -90, durationDays: 35, status: "da_ket_thuc" },
+  { code: "KM-MUAHE15", name: "Giảm giá giải nhiệt mùa hè", discountType: "percent", discountValue: 15, maxDiscountK: 200, minOrderK: 600, startOffset: -110, durationDays: 40, status: "da_ket_thuc" },
   { code: "KM-VANPHONG", name: "Ưu đãi phụ kiện góc làm việc", discountType: "percent", discountValue: 10, maxDiscountK: 100, minOrderK: 350, startOffset: -18, durationDays: 40, status: "tam_dung" },
-  { code: "KM-COMBO3", name: "Giảm giá mua kèm từ ba sản phẩm", discountType: "fixed", discountValue: 60_000, maxDiscountK: 60, minOrderK: 550, startOffset: -15, durationDays: 45, status: "dang_chay" },
+  { code: "KM-COMBO3", name: "Giảm giá mua kèm từ ba sản phẩm", discountType: "fixed", discountValue: 60_000, maxDiscountK: 60, minOrderK: 550, startOffset: -30, durationDays: 65, status: "dang_chay" },
 ];
 
 const CUSTOMER_TAGS = ["Mua định kỳ", "Thích đặt trực tuyến", "Ưu tiên giao sáng", "Khách mua quà", "Thân thiết lâu năm"] as const;
 const CHANNELS = ["tai_quay", "truc_tuyen", "dien_thoai"] as const;
 const PAYMENT_METHODS = ["tien_mat", "chuyen_khoan", "the_ngan_hang", "vi_dien_tu"] as const;
 
+// Weighted category pool so donut chart has distinct large & small slices (Đồ bếp > Gia dụng > Chăm sóc > Phụ kiện > Quà tặng > Văn phòng).
+const WEIGHTED_CAT_INDEXES = [1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 2, 2, 2, 4, 4, 5, 3] as const;
+
+// Chronological same-day slots: early completed -> midday in-progress -> late waiting.
+const TODAY_ORDER_SLOTS: ReadonlyArray<{ readonly hour: number; readonly minute: number; readonly status: string; readonly channel: string }> = [
+  { hour: 8, minute: 30, status: "hoan_tat", channel: "tai_quay" },
+  { hour: 9, minute: 45, status: "hoan_tat", channel: "truc_tuyen" },
+  { hour: 11, minute: 15, status: "dang_giao", channel: "truc_tuyen" },
+  { hour: 13, minute: 40, status: "dang_dong_goi", channel: "dien_thoai" },
+  { hour: 15, minute: 20, status: "cho_xac_nhan", channel: "truc_tuyen" },
+];
+
 export function seedBanHang({ anchorDate }: DemoSeedContext): DemoSeedData {
-  const rng = createRng("tinoleaf-demo-ban-hang-v1");
+  const rng = createRng("tinoleaf-demo-ban-hang-v2");
 
   // 1. Categories (`danh-muc`, 6 records, reorderable)
   const categories: DemoStoredRecord[] = CATEGORY_TEMPLATES.map((tpl, idx) => ({
@@ -128,10 +140,12 @@ export function seedBanHang({ anchorDate }: DemoSeedContext): DemoSeedData {
     const cat = categories[tpl.catIdx]!;
     const stockQty = idx % 11 === 0 ? 0 : idx % 5 === 0 ? rng.int(2, 7) : rng.int(12, 95);
     const status = stockQty === 0 ? "ngung_ban" : stockQty <= 8 ? "sap_het" : "dang_ban";
+    const code = demoCode("SP", idx + 1, 3);
     return {
       _key: key,
-      code: demoCode("SP", idx + 1, 3),
+      code,
       name: tpl.name,
+      display_title: `${code} · ${tpl.name}`,
       category_id: cat._key,
       unit: tpl.unit,
       cost_price: vnd(tpl.costK),
@@ -144,7 +158,6 @@ export function seedBanHang({ anchorDate }: DemoSeedContext): DemoSeedData {
     };
   });
 
-  // Update category product counts
   for (const cat of categories) {
     cat.product_count = products.filter((p) => p.category_id === cat._key).length;
   }
@@ -153,10 +166,12 @@ export function seedBanHang({ anchorDate }: DemoSeedContext): DemoSeedData {
   const customers: DemoStoredRecord[] = Array.from({ length: 52 }, (_, idx) => {
     const person = demoPerson(rng, 300 + idx);
     const store = RETAIL_STORES[idx % RETAIL_STORES.length]!.value;
+    const code = demoCode("KH", 1001 + idx, 4);
     return {
       _key: String(idx + 1),
-      code: demoCode("KH", 1001 + idx, 4),
+      code,
       full_name: person.fullName,
+      display_title: `${code} · ${person.fullName}`,
       phone: demoPhone(300 + idx),
       email: person.email,
       address: person.address,
@@ -181,6 +196,7 @@ export function seedBanHang({ anchorDate }: DemoSeedContext): DemoSeedData {
       _key: String(idx + 1),
       code: tpl.code,
       name: tpl.name,
+      display_title: `${tpl.code} · ${tpl.name}`,
       discount_type: tpl.discountType,
       discount_value: tpl.discountValue,
       max_discount: vnd(tpl.maxDiscountK),
@@ -196,36 +212,74 @@ export function seedBanHang({ anchorDate }: DemoSeedContext): DemoSeedData {
   });
 
   const activePromos = promotions.filter((p) => p.status === "dang_chay");
-  const sellableProducts = products.filter((p) => Number(p.stock_qty) > 0);
+  const sellableByCat = new Map<string, DemoStoredRecord[]>();
+  for (const prod of products) {
+    if (Number(prod.stock_qty) <= 0) continue;
+    const cid = String(prod.category_id);
+    const arr = sellableByCat.get(cid) ?? [];
+    arr.push(prod);
+    sellableByCat.set(cid, arr);
+  }
 
-  // 5. Orders (`don-hang`, 96 active + 3 soft-deleted = 99 records; 16 on today for "Bán hàng hôm nay")
+  // 5. Orders (`don-hang`, 108 active + 3 soft-deleted = 111 records spread smoothly over 95 days)
+  // Distribution:
+  // - day 0 (today): 5 orders (chronological slots)
+  // - days -1..-29 (current 30d): 35 orders (total 40 in current 30d)
+  // - days -30..-59 (previous 30d): 35 orders (~+14% revenue/count growth)
+  // - days -60..-94 (earlier quarter): 33 orders
+  const dayOffsets: number[] = [];
+  for (let k = 0; k < TODAY_ORDER_SLOTS.length; k++) dayOffsets.push(0);
+  for (let k = 0; k < 35; k++) {
+    const d = -Math.min(29, Math.max(1, Math.round(((k + 0.5) * 29) / 35)));
+    dayOffsets.push(d);
+  }
+  for (let k = 0; k < 35; k++) {
+    const d = -(30 + Math.min(29, Math.floor((k * 30) / 35)));
+    dayOffsets.push(d);
+  }
+  for (let k = 0; k < 33; k++) {
+    const d = -(60 + Math.min(34, Math.floor((k * 35) / 33)));
+    dayOffsets.push(d);
+  }
+  // 3 trashed records
+  dayOffsets.push(-18, -37, -55);
+
   const orders: DemoStoredRecord[] = [];
-  for (let i = 0; i < 99; i++) {
+  for (let i = 0; i < dayOffsets.length; i++) {
     const key = String(i + 1);
-    const isTrashed = i >= 96;
-    const dayOffset = i < 16 ? 0 : -rng.int(1, 58);
+    const isTrashed = i >= 108;
+    const dayOffset = dayOffsets[i]!;
+    const todaySlot = i < TODAY_ORDER_SLOTS.length ? TODAY_ORDER_SLOTS[i] : undefined;
     const customer = customers[(i * 7) % customers.length]!;
     const store = String(customer.store ?? RETAIL_STORES[i % RETAIL_STORES.length]!.value);
-    const channel = CHANNELS[i % CHANNELS.length]!;
+    const channel = todaySlot ? todaySlot.channel : CHANNELS[i % CHANNELS.length]!;
     const paymentMethod = channel === "tai_quay" ? PAYMENT_METHODS[i % 3]! : PAYMENT_METHODS[(i % 3) + 1]!;
 
-    const itemCount = rng.int(1, 4);
-    const pickedProducts = rng.pickMany(sellableProducts, itemCount);
-    const items: RepeaterItem[] = pickedProducts.map((prod, pIdx) => {
-      const qty = rng.int(1, 3);
-      return {
-        item_id: `ord-${i + 1}-${pIdx + 1}`,
-        product_id: prod._key,
-        product_name: String(prod.name),
-        category_id: String(prod.category_id),
-        quantity: qty,
-        unit_price: Number(prod.sale_price),
-      };
-    });
+    // Pick 2..3 distinct products using weighted categories for clear donut hierarchy
+    const itemCount = 2 + (i % 2);
+    const pickedProducts: DemoStoredRecord[] = [];
+    const usedIds = new Set<string>();
+    for (let pIdx = 0; pIdx < itemCount; pIdx++) {
+      const catIdx = WEIGHTED_CAT_INDEXES[(i * 3 + pIdx * 5) % WEIGHTED_CAT_INDEXES.length]!;
+      const pool = sellableByCat.get(String(catIdx + 1)) ?? products.filter((p) => Number(p.stock_qty) > 0);
+      const candidate = pool[(i + pIdx) % pool.length]!;
+      if (!usedIds.has(candidate._key)) {
+        usedIds.add(candidate._key);
+        pickedProducts.push(candidate);
+      }
+    }
+    const items: RepeaterItem[] = pickedProducts.map((prod, pIdx) => ({
+      item_id: `ord-${i + 1}-${pIdx + 1}`,
+      product_id: prod._key,
+      product_name: String(prod.name),
+      category_id: String(prod.category_id),
+      quantity: 1 + ((i + pIdx) % 3),
+      unit_price: Number(prod.sale_price),
+    }));
+    const productIds = pickedProducts.map((p) => p._key);
 
     const subtotal = items.reduce((sum, it) => sum + Number(it.quantity) * Number(it.unit_price), 0);
 
-    // Apply promotion only when eligible (subtotal >= min_order_amount)
     let promotionId: string | null = null;
     let discountAmount = 0;
     if (i % 3 === 0) {
@@ -246,12 +300,11 @@ export function seedBanHang({ anchorDate }: DemoSeedContext): DemoSeedData {
     const totalAmount = Math.max(0, subtotal - discountAmount + shippingFee);
 
     let status: string;
-    if (dayOffset === 0) {
-      const todayStatuses = ["cho_xac_nhan", "dang_dong_goi", "dang_giao", "hoan_tat"] as const;
-      status = channel === "tai_quay" && i % 2 === 0 ? "hoan_tat" : todayStatuses[i % todayStatuses.length]!;
-    } else if (i % 15 === 0) {
+    if (todaySlot) {
+      status = todaySlot.status;
+    } else if (i % 17 === 0) {
       status = "da_huy";
-    } else if (i % 23 === 0) {
+    } else if (i % 29 === 0) {
       status = "hoan_tien";
     } else if (dayOffset >= -2 && i % 4 === 0) {
       status = "dang_giao";
@@ -270,23 +323,25 @@ export function seedBanHang({ anchorDate }: DemoSeedContext): DemoSeedData {
               ? "da_thu"
               : "chua_thu";
 
-    const orderedAt =
-      dayOffset === 0
-        ? workHoursIso(anchorDate, 0, 8 + (i % 10), (i * 15) % 60)
-        : randomWorkHoursIso(rng, anchorDate, dayOffset);
+    const orderedAt = todaySlot
+      ? workHoursIso(anchorDate, 0, todaySlot.hour, todaySlot.minute)
+      : randomWorkHoursIso(rng, anchorDate, dayOffset);
+    const code = demoCode("DH", 4001 + i, 4);
 
     orders.push({
       _key: key,
       ...(isTrashed ? { _trashed: true } : {}),
-      code: demoCode("DH", 4001 + i, 4),
+      code,
+      display_title: `${code} · ${String(customer.full_name)}`,
       customer_id: customer._key,
       store,
       channel,
       payment_method: paymentMethod,
       payment_status: paymentStatus,
       ordered_at: orderedAt,
-      shipping_address: channel === "tai_quay" ? "" : String(customer.address),
+      shipping_address: channel === "tai_quay" ? "Nhận trực tiếp tại quầy" : String(customer.address),
       promotion_id: promotionId,
+      product_ids: productIds,
       items,
       item_count: items.length,
       subtotal,
@@ -300,7 +355,7 @@ export function seedBanHang({ anchorDate }: DemoSeedContext): DemoSeedData {
           : status === "hoan_tien"
             ? "Sản phẩm bị trầy nhẹ khi vận chuyển, đã hoàn tiền đầy đủ."
             : "",
-      note: channel === "truc_tuyen" ? "Gọi xác nhận trước khi giao hàng trong giờ hành chính." : "",
+      note: channel === "truc_tuyen" ? "Gọi xác nhận trước khi giao hàng trong giờ hành chính." : "Khách kiểm tra hàng trực tiếp tại quầy.",
     });
   }
 
@@ -383,21 +438,12 @@ export function seedBanHang({ anchorDate }: DemoSeedContext): DemoSeedData {
     "don-hang": [
       {
         id: "sv-bh-1",
-        name: "Đơn trực tuyến chờ xác nhận",
+        name: "Trực tuyến chờ xử lý",
         is_shared: true,
         can_manage: true,
         state: {
           tab: "cho-xac-nhan",
           filters: { channel: "truc_tuyen" },
-        },
-      },
-      {
-        id: "sv-bh-2",
-        name: "Đơn có áp dụng khuyến mãi",
-        is_shared: false,
-        can_manage: true,
-        state: {
-          tab: "tat-ca",
         },
       },
     ],

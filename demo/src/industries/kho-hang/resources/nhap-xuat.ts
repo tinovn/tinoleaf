@@ -397,7 +397,16 @@ export const phieuXuatResource: DemoResourceSpec = {
         fields: [
           { type: "text", name: "code", label: "Mã phiếu xuất", required: true, mono: true, default: "PX-3099" },
           { type: "select", name: "warehouse", label: "Kho xuất hàng", required: true, default: "kho-bac", options: WAREHOUSE_CHOICES },
-          { type: "select", name: "export_reason", label: "Mục đích xuất", required: true, default: "xuat_ban", options: EXPORT_REASON_CHOICES },
+          {
+            type: "radio",
+            name: "export_reason",
+            label: "Mục đích xuất",
+            required: true,
+            default: "xuat_ban",
+            buttons: true,
+            span: "full",
+            options: EXPORT_REASON_CHOICES,
+          },
           { type: "text", name: "recipient_name", label: "Đơn vị hoặc bộ phận nhận hàng", required: true, max_length: 140 },
           { type: "datetime", name: "dispatched_at", label: "Thời điểm xuất kho", required: true },
           {

@@ -1,8 +1,9 @@
 // `kho-hang` (Kho hàng) industry declaration:
 // - Palette `slate`, font `plex`, corners `soft`.
-// - Dashboard: 4 live inventory KPIs, Line chart comparing daily inbound vs outbound value,
-//   Bar chart of current inventory value by warehouse category, and table of items below minimum stock.
-// - Custom operational page "Hàng sắp hết" (`hang-sap-het`) with replenishment cost estimation,
+// - Dashboard: 4 uniform live inventory KPIs (all with sparkline + delta + previous_value),
+//   Line chart strictly aligned to the active dashboard period, Bar chart of inventory value by category,
+//   and low-stock replenishment table.
+// - Custom operational page "Hàng sắp hết" (`hang-sap-het`) with uniform stat descriptions,
 //   low-stock table, quick purchase-receipt draft generator, and alert configuration form.
 import {
   addDays,
@@ -10,10 +11,9 @@ import {
   formatVnd,
   isWithinDateRange,
   shortDayMonth,
-  toHoChiMinhDate,
   workHoursIso,
 } from "../../data";
-import { defineIndustry } from "../types";
+import { defineIndustry, type DemoPeriodWindow } from "../types";
 import { khoHangResources } from "./resources";
 import {
   CATEGORY_BADGES,
@@ -22,6 +22,24 @@ import {
   STOCK_STATUS_CHOICES,
 } from "./resources/shared";
 import { seedKhoHang, WAREHOUSE_CATEGORIES, WAREHOUSE_SITES } from "./seed";
+
+function periodBadgeLabel(period: DemoPeriodWindow): string {
+  if (period.days <= 1) return "Hôm nay";
+  return `${period.days} ngày trong kỳ`;
+}
+
+function buildPeriodBuckets(period: DemoPeriodWindow): Array<{ label: string; from: string; to: string }> {
+  const days = Math.max(1, period.days);
+  const step = days <= 10 ? 1 : days <= 35 ? 3 : 10;
+  const buckets: Array<{ label: string; from: string; to: string }> = [];
+  for (let offset = 0; offset < days; offset += step) {
+    const from = addDays(period.from, offset);
+    const endOffset = Math.min(days - 1, offset + step - 1);
+    const to = addDays(period.from, endOffset);
+    buckets.push({ label: shortDayMonth(from), from, to });
+  }
+  return buckets;
+}
 
 export default defineIndustry({
   id: "kho-hang",
@@ -144,49 +162,62 @@ export default defineIndustry({
             (sum, r) => sum + Number(r.stock_qty ?? 0) * Number(r.unit_cost ?? 0),
             0,
           );
-          const belowMinCount = goods.filter(
-            (r) => Number(r.stock_qty ?? 0) <= Number(r.min_stock ?? 0),
-          ).length;
 
-          const curIn = inbounds
-            .filter((r) => isWithinDateRange(r.received_at, period.from, period.to))
-            .reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
-          const prevIn = inbounds
-            .filter((r) => isWithinDateRange(r.received_at, previousPeriod.from, previousPeriod.to))
-            .reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
+          const curInList = inbounds.filter((r) => isWithinDateRange(r.received_at, period.from, period.to));
+          const prevInList = inbounds.filter((r) =>
+            isWithinDateRange(r.received_at, previousPeriod.from, previousPeriod.to),
+          );
+          const curOutList = outbounds.filter((r) => isWithinDateRange(r.dispatched_at, period.from, period.to));
+          const prevOutList = outbounds.filter((r) =>
+            isWithinDateRange(r.dispatched_at, previousPeriod.from, previousPeriod.to),
+          );
 
-          const curOut = outbounds
-            .filter((r) => isWithinDateRange(r.dispatched_at, period.from, period.to))
-            .reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
-          const prevOut = outbounds
-            .filter((r) => isWithinDateRange(r.dispatched_at, previousPeriod.from, previousPeriod.to))
-            .reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
+          const curIn = curInList.reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
+          const prevIn = prevInList.reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
+          const curOut = curOutList.reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
+          const prevOut = prevOutList.reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
 
+          const curSlips = curInList.length + curOutList.length;
+          const prevSlips = prevInList.length + prevOutList.length;
+
+          // Approximate inventory value at period start by backing out net in/out over the period
+          const prevInventoryVal = Math.max(0, totalInventoryVal - (curIn - curOut));
+
+          // Uniform 6-window sparklines across last 30 days
           const inSpark: number[] = [];
           const outSpark: number[] = [];
-          for (let d = -6; d <= 0; d++) {
-            const day = addDays(anchorDate, d);
-            inSpark.push(
-              inbounds
-                .filter((r) => toHoChiMinhDate(r.received_at) === day)
-                .reduce((s, r) => s + Number(r.total_amount ?? 0), 0),
-            );
-            outSpark.push(
-              outbounds
-                .filter((r) => toHoChiMinhDate(r.dispatched_at) === day)
-                .reduce((s, r) => s + Number(r.total_amount ?? 0), 0),
-            );
+          const slipsSpark: number[] = [];
+          const valSpark: number[] = [];
+          let runningInv = prevInventoryVal;
+          for (let w = 5; w >= 0; w--) {
+            const toDay = addDays(anchorDate, -w * 5);
+            const fromDay = addDays(toDay, -4);
+            const wInList = inbounds.filter((r) => isWithinDateRange(r.received_at, fromDay, toDay));
+            const wOutList = outbounds.filter((r) => isWithinDateRange(r.dispatched_at, fromDay, toDay));
+            const wIn = wInList.reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
+            const wOut = wOutList.reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
+            runningInv = Math.max(0, runningInv + (wIn - wOut));
+            inSpark.push(wIn);
+            outSpark.push(wOut);
+            slipsSpark.push(wInList.length + wOutList.length);
+            valSpark.push(runningInv);
           }
 
           return {
             stats: [
               {
-                label: "Tổng giá trị tồn kho hiện tại",
+                label: "Tổng giá trị tồn kho",
                 value: totalInventoryVal,
                 format: "money",
                 currency: "VND",
                 icon: "cube",
                 color: "info",
+                badge: {
+                  label: formatPercentDelta(totalInventoryVal, prevInventoryVal),
+                  color: totalInventoryVal >= prevInventoryVal ? "success" : "warning",
+                },
+                ...(compare ? { previous_value: formatVnd(prevInventoryVal) } : {}),
+                sparkline: [valSpark[0]!, valSpark[1]!, ...valSpark.slice(2)],
               },
               {
                 label: "Giá trị nhập kho trong kỳ",
@@ -217,11 +248,17 @@ export default defineIndustry({
                 sparkline: [outSpark[0]!, outSpark[1]!, ...outSpark.slice(2)],
               },
               {
-                label: "Mặt hàng dưới mức tối thiểu",
-                value: belowMinCount,
+                label: "Phiếu xuất nhập hoàn tất",
+                value: curSlips,
                 format: "number",
-                icon: "warning",
-                color: belowMinCount > 0 ? "danger" : "success",
+                icon: "clipboard",
+                color: "success",
+                badge: {
+                  label: formatPercentDelta(curSlips, prevSlips),
+                  color: curSlips >= prevSlips ? "success" : "warning",
+                },
+                ...(compare ? { previous_value: `${prevSlips.toLocaleString("vi-VN")} phiếu` } : {}),
+                sparkline: [slipsSpark[0]!, slipsSpark[1]!, ...slipsSpark.slice(2)],
               },
             ],
           };
@@ -232,8 +269,8 @@ export default defineIndustry({
         schema: {
           type: "chart",
           id: "kh-chart-in-out",
-          title: "Lưu chuyển giá trị nhập và xuất kho theo ngày",
-          subtitle: "Theo dõi cân đối lượng hàng nhập vào và xuất ra trong ngày",
+          title: "Nhập và xuất kho theo kỳ",
+          subtitle: "Đối chiếu lưu chuyển giá trị nhập và xuất trong kỳ đang xem",
           span: "main",
           variant: "line",
           format: "money",
@@ -241,36 +278,27 @@ export default defineIndustry({
           y_axis: true,
           table_view: true,
           csv_download: true,
-          ranges: [
-            { key: "7d", label: "7 ngày" },
-            { key: "14d", label: "14 ngày" },
-            { key: "30d", label: "30 ngày" },
-          ],
-          default_range: "14d",
         },
-        compute: ({ db, range, anchorDate }) => {
-          const daysCount = range === "7d" ? 7 : range === "30d" ? 30 : 14;
-          const inbounds = db.records("phieu-nhap").filter((r) => r.status === "da_nhap_kho");
-          const outbounds = db.records("phieu-xuat").filter((r) => r.status === "da_xuat_kho");
+        compute: ({ db, period }) => {
+          const inbounds = db
+            .records("phieu-nhap")
+            .filter((r) => r.status === "da_nhap_kho" && isWithinDateRange(r.received_at, period.from, period.to));
+          const outbounds = db
+            .records("phieu-xuat")
+            .filter((r) => r.status === "da_xuat_kho" && isWithinDateRange(r.dispatched_at, period.from, period.to));
 
-          const labels: string[] = [];
-          const inValues: number[] = [];
-          const outValues: number[] = [];
-
-          for (let offset = -(daysCount - 1); offset <= 0; offset++) {
-            const day = addDays(anchorDate, offset);
-            labels.push(shortDayMonth(day));
-            inValues.push(
-              inbounds
-                .filter((r) => toHoChiMinhDate(r.received_at) === day)
-                .reduce((s, r) => s + Number(r.total_amount ?? 0), 0),
-            );
-            outValues.push(
-              outbounds
-                .filter((r) => toHoChiMinhDate(r.dispatched_at) === day)
-                .reduce((s, r) => s + Number(r.total_amount ?? 0), 0),
-            );
-          }
+          const buckets = buildPeriodBuckets(period);
+          const labels = buckets.map((b) => b.label);
+          const inValues = buckets.map((b) =>
+            inbounds
+              .filter((r) => isWithinDateRange(r.received_at, b.from, b.to))
+              .reduce((s, r) => s + Number(r.total_amount ?? 0), 0),
+          );
+          const outValues = buckets.map((b) =>
+            outbounds
+              .filter((r) => isWithinDateRange(r.dispatched_at, b.from, b.to))
+              .reduce((s, r) => s + Number(r.total_amount ?? 0), 0),
+          );
 
           const totalIn = inValues.reduce((a, b) => a + b, 0);
           return {
@@ -280,7 +308,7 @@ export default defineIndustry({
               { name: "Giá trị xuất kho", color: "warning", values: outValues },
             ],
             summary: formatVnd(totalIn),
-            delta: `${daysCount} ngày gần nhất`,
+            delta: periodBadgeLabel(period),
             delta_tone: "info",
           };
         },
@@ -290,7 +318,7 @@ export default defineIndustry({
         schema: {
           type: "chart",
           id: "kh-chart-category-value",
-          title: "Giá trị tồn kho theo nhóm vật tư",
+          title: "Tồn kho theo nhóm vật tư",
           subtitle: "Phân bổ vốn lưu kho tại thời điểm hiện tại",
           span: "side",
           variant: "bar",
@@ -302,7 +330,14 @@ export default defineIndustry({
         },
         compute: ({ db }) => {
           const goods = db.records("hang-hoa");
-          const labels = WAREHOUSE_CATEGORIES.map((c) => c.label);
+          const shortLabels: Record<string, string> = {
+            vat_tu_dien: "Điện",
+            linh_kien_co_khi: "Cơ khí",
+            bao_bi_dong_goi: "Bao bì",
+            phu_kien_lap_rap: "Lắp ráp",
+            thiet_bi_an_toan: "Bảo hộ",
+          };
+          const labels = WAREHOUSE_CATEGORIES.map((c) => shortLabels[c.value] ?? c.label);
           const values = WAREHOUSE_CATEGORIES.map((c) =>
             goods
               .filter((r) => r.category === c.value)
@@ -326,9 +361,9 @@ export default defineIndustry({
           resource: "hang-hoa",
           columns: [
             { type: "text", name: "code", label: "Mã hàng", mono: true },
-            { type: "text", name: "name", label: "Tên hàng hoá" },
-            { type: "text", name: "supplier.name", label: "Nhà cung cấp" },
-            { type: "number", name: "stock_qty", label: "Tồn thực tế" },
+            { type: "text", name: "name", label: "Tên hàng hoá", limit: 34 },
+            { type: "text", name: "supplier.name", label: "Nhà cung cấp", limit: 24 },
+            { type: "number", name: "stock_qty", label: "Tồn kho" },
             { type: "number", name: "min_stock", label: "Mức tối thiểu" },
             { type: "badge", name: "stock_status", label: "Mức tồn", options: STOCK_STATUS_BADGES },
           ],
@@ -424,9 +459,31 @@ export default defineIndustry({
             }, 0);
             return {
               stats: [
-                { label: "Mặt hàng đã hết tồn", value: outOfStock.length, format: "number", icon: "flag", color: outOfStock.length > 0 ? "danger" : "success" },
-                { label: "Mặt hàng chạm mức tối thiểu", value: lowOnly.length, format: "number", icon: "warning", color: lowOnly.length > 0 ? "warning" : "success" },
-                { label: "Dự toán ngân sách nhập bù", value: estimatedBudget, format: "money", currency: "VND", icon: "coins", color: "info" },
+                {
+                  label: "Mặt hàng đã hết tồn",
+                  value: outOfStock.length,
+                  format: "number",
+                  description: "Cần đặt hàng khẩn cấp trong ngày",
+                  icon: "flag",
+                  color: outOfStock.length > 0 ? "danger" : "success",
+                },
+                {
+                  label: "Mặt hàng chạm mức tối thiểu",
+                  value: lowOnly.length,
+                  format: "number",
+                  description: "Đang dưới ngưỡng tồn an toàn",
+                  icon: "warning",
+                  color: lowOnly.length > 0 ? "warning" : "success",
+                },
+                {
+                  label: "Dự toán ngân sách nhập bù",
+                  value: estimatedBudget,
+                  format: "money",
+                  currency: "VND",
+                  description: "Tính theo đơn giá vốn lên mức tối đa",
+                  icon: "coins",
+                  color: "info",
+                },
               ],
             };
           },
@@ -453,10 +510,10 @@ export default defineIndustry({
             default_sort: { column: "stock_qty", direction: "asc" },
             columns: [
               { type: "text", name: "code", label: "Mã hàng", mono: true, searchable: true, sortable: true },
-              { type: "text", name: "name", label: "Tên hàng hoá", searchable: true, sortable: true },
-              { type: "badge", name: "category", label: "Nhóm vật tư", options: CATEGORY_BADGES },
-              { type: "text", name: "supplier.name", label: "Nhà cung cấp", searchable: true },
-              { type: "number", name: "stock_qty", label: "Tồn thực tế", sortable: true },
+              { type: "text", name: "name", label: "Tên hàng hoá", limit: 30, searchable: true, sortable: true },
+              { type: "badge", name: "category", label: "Nhóm", options: CATEGORY_BADGES },
+              { type: "text", name: "supplier.name", label: "Nhà cung cấp", limit: 22, searchable: true },
+              { type: "number", name: "stock_qty", label: "Tồn kho", sortable: true },
               { type: "number", name: "min_stock", label: "Tối thiểu", sortable: true },
               { type: "badge", name: "stock_status", label: "Trạng thái", options: STOCK_STATUS_BADGES },
             ],

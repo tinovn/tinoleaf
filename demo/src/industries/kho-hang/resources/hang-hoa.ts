@@ -14,13 +14,16 @@ export const hangHoaResource: DemoResourceSpec = {
   label: "Hàng hoá",
   singularLabel: "mặt hàng",
   icon: "cube",
-  titleField: "name",
+  titleField: "display_title",
   subtitleField: "code",
   conflictCheck: true,
   createAnother: true,
   belongsTo: {
     "supplier.name": { resource: "nha-cung-cap", foreignKey: "supplier_id", titleField: "name" },
     supplier_id: { resource: "nha-cung-cap", titleField: "name" },
+  },
+  belongsToMany: {
+    inbound_ids: { resource: "phieu-nhap", titleField: "code" },
   },
   validate: (input) => {
     const stock = Number(input.stock_qty ?? 0);
@@ -40,8 +43,11 @@ export const hangHoaResource: DemoResourceSpec = {
     const minStock = Math.max(0, Math.round(Number(data.min_stock ?? 10)));
     const maxStock = Math.max(minStock, Math.round(Number(data.max_stock ?? 60)));
     const unitCost = Math.max(0, Number(data.unit_cost ?? 0));
+    const code = String(data.code ?? "HH-1100");
+    const name = String(data.name ?? "Mặt hàng mới");
     return {
       ...data,
+      display_title: `${code} · ${name}`,
       stock_qty: stockQty,
       reserved_qty: reservedQty,
       available_qty: availableQty,
@@ -95,6 +101,7 @@ export const hangHoaResource: DemoResourceSpec = {
     default_sort: { column: "stock_qty", direction: "asc" },
     customizable: {
       locked_columns: ["code", "name"],
+      default_hidden_columns: ["supplier.name", "min_stock", "unit_cost"],
       default_density: "default",
     },
     csv_export: { filename: "ton-kho-hang-hoa.csv", max_rows: 5000 },
@@ -120,19 +127,19 @@ export const hangHoaResource: DemoResourceSpec = {
     default_tab: "tat-ca",
     columns: [
       { type: "text", name: "code", label: "Mã hàng", mono: true, copyable: true, searchable: true, sortable: true },
-      { type: "text", name: "name", label: "Tên hàng hoá", description: "bin_location", searchable: true, sortable: true },
-      { type: "badge", name: "category", label: "Nhóm vật tư", sortable: true, options: CATEGORY_BADGES, hide_below: "md" },
-      { type: "text", name: "supplier.name", label: "Nhà cung cấp", searchable: true, sortable: true, hide_below: "lg", limit: 28 },
+      { type: "text", name: "name", label: "Tên hàng hoá", description: "bin_location", limit: 28, searchable: true, sortable: true },
+      { type: "badge", name: "category", label: "Nhóm", sortable: true, options: CATEGORY_BADGES, hide_below: "md" },
+      { type: "text", name: "supplier.name", label: "Nhà cung cấp", searchable: true, sortable: true, limit: 22 },
       {
         type: "number",
         name: "stock_qty",
-        label: "Tồn thực tế",
+        label: "Tồn kho",
         sortable: true,
         summaries: ["sum"],
         editable: { kind: "number", min: 0, max: 100_000 },
       },
-      { type: "number", name: "min_stock", label: "Tối thiểu", sortable: true, hide_below: "lg" },
-      { type: "money", name: "unit_cost", label: "Đơn giá vốn", currency: "VND", sortable: true, hide_below: "md", summaries: ["avg"] },
+      { type: "number", name: "min_stock", label: "Tối thiểu", sortable: true },
+      { type: "money", name: "unit_cost", label: "Đơn giá vốn", currency: "VND", sortable: true, summaries: ["avg"] },
       { type: "money", name: "inventory_value", label: "Giá trị tồn", currency: "VND", sortable: true, summaries: ["sum"] },
       { type: "badge", name: "stock_status", label: "Mức tồn", sortable: true, options: STOCK_STATUS_BADGES },
     ],
@@ -315,4 +322,27 @@ export const hangHoaResource: DemoResourceSpec = {
       },
     ],
   },
+  relations: [
+    {
+      fieldOnParent: "inbound_ids",
+      hiddenOnEdit: true,
+      schema: {
+        name: "phieu-nhap-gan-day",
+        kind: "belongs_to_many",
+        title: "Phiếu nhập kho liên quan đến mặt hàng",
+        icon: "inbox",
+        resource: { slug: "phieu-nhap", label: "Phiếu nhập", singular_label: "phiếu nhập" },
+        can: { create: false, attach: false, detach: false },
+        table: {
+          columns: [
+            { type: "text", name: "code", label: "Mã phiếu nhập", mono: true },
+            { type: "text", name: "supplier.name", label: "Nhà cung cấp" },
+            { type: "date", name: "received_at", label: "Ngày nhập", format: "datetime" },
+            { type: "number", name: "total_qty", label: "Tổng số lượng" },
+            { type: "money", name: "total_amount", label: "Tổng giá trị", currency: "VND" },
+          ],
+        },
+      },
+    },
+  ],
 };

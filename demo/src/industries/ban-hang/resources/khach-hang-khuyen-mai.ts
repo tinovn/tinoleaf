@@ -252,9 +252,10 @@ export const khuyenMaiResource: DemoResourceSpec = {
             label: "Hình thức giảm giá",
             required: true,
             default: "percent",
+            buttons: true,
             options: [
-              { value: "percent", label: "Giảm theo phần trăm (%)" },
-              { value: "fixed", label: "Giảm số tiền cố định (VND)" },
+              { value: "percent", label: "Theo phần trăm (%)" },
+              { value: "fixed", label: "Tiền cố định (VND)" },
             ],
           },
           { type: "number", name: "discount_value", label: "Mức giảm", required: true, min: 1, default: 10 },

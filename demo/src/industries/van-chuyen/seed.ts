@@ -1,7 +1,7 @@
 // Deterministic seed generator for `van-chuyen` (Vận chuyển).
-// Guarantees promised_at > pickup_at, delivered_at > pickup_at, exact COD reconciliation arithmetic
-// (net_payable = total_cod - total_fee), next_maintenance_date > last_maintenance_date, and zero
-// real-looking Vietnamese license plates or personal identifiers.
+// Spreads 108 active shipments evenly over 95 days for realistic deltas (~+10%..+20%), chronological
+// same-day statuses, promised_at > pickup_at, exact COD reconciliation arithmetic (net_payable = total_cod - total_fee),
+// next_maintenance_date > last_maintenance_date, and zero real-looking Vietnamese license plates or personal IDs.
 import type { PanelNotificationItem, RepeaterItem, SavedViewItem } from "@renderer/schema";
 import {
   addDays,
@@ -61,24 +61,37 @@ const FAILURE_REASONS = [
   "Người nhận đề nghị dời lịch giao sang ngày làm việc kế tiếp.",
 ] as const;
 
+// Chronological same-day shipment slots: early delivered -> midday in-transit -> late waiting pickup.
+const TODAY_SHIPMENT_SLOTS: ReadonlyArray<{ readonly hour: number; readonly minute: number; readonly status: string }> = [
+  { hour: 8, minute: 15, status: "da_giao" },
+  { hour: 9, minute: 30, status: "da_giao" },
+  { hour: 11, minute: 0, status: "dang_giao" },
+  { hour: 13, minute: 45, status: "da_lay_hang" },
+  { hour: 15, minute: 30, status: "cho_lay_hang" },
+];
+
 export function seedVanChuyen({ anchorDate }: DemoSeedContext): DemoSeedData {
-  const rng = createRng("tinoleaf-demo-van-chuyen-v1");
+  const rng = createRng("tinoleaf-demo-van-chuyen-v2");
 
   // 1. Routes (`tuyen`, 10 records, reorderable)
-  const routes: DemoStoredRecord[] = ROUTE_TEMPLATES.map((tpl, idx) => ({
-    _key: String(idx + 1),
-    _order: idx + 1,
-    code: demoCode("TUY", idx + 1, 2),
-    name: tpl.name,
-    origin_area: tpl.origin,
-    destination_area: tpl.destination,
-    distance_km: tpl.distanceKm,
-    estimated_hours: tpl.hours,
-    base_fee: vnd(tpl.baseFeeK),
-    hub: tpl.hub,
-    active: idx !== 9,
-    notes: `Khung giờ xuất bến cố định 08:00 và 13:30 hằng ngày từ ${tpl.origin}.`,
-  }));
+  const routes: DemoStoredRecord[] = ROUTE_TEMPLATES.map((tpl, idx) => {
+    const code = demoCode("TUY", idx + 1, 2);
+    return {
+      _key: String(idx + 1),
+      _order: idx + 1,
+      code,
+      name: tpl.name,
+      display_title: `${code} · ${tpl.name}`,
+      origin_area: tpl.origin,
+      destination_area: tpl.destination,
+      distance_km: tpl.distanceKm,
+      estimated_hours: tpl.hours,
+      base_fee: vnd(tpl.baseFeeK),
+      hub: tpl.hub,
+      active: idx !== 9,
+      notes: `Khung giờ xuất bến cố định 08:00 và 13:30 hằng ngày từ ${tpl.origin}.`,
+    };
+  });
 
   // 2. Vehicles (`xe`, 14 records — strictly synthetic fleet codes, NO Vietnamese license plates)
   const vehicles: DemoStoredRecord[] = Array.from({ length: 14 }, (_, idx) => {
@@ -87,10 +100,13 @@ export function seedVanChuyen({ anchorDate }: DemoSeedContext): DemoSeedData {
     const lastMaint = addDays(anchorDate, -rng.int(15, 75));
     const nextMaint = addDays(lastMaint, 90);
     const status = idx === 11 ? "bao_tri" : idx === 13 ? "du_phong" : "hoat_dong";
+    const code = demoCode("XE", idx + 1, 3);
+    const fleetTag = demoCode("DOI-XE", 101 + idx, 3);
     return {
       _key: String(idx + 1),
-      code: demoCode("XE", idx + 1, 3),
-      fleet_tag: demoCode("DOI-XE", 101 + idx, 3),
+      code,
+      fleet_tag: fleetTag,
+      display_title: `${code} · ${fleetTag}`,
       vehicle_type: spec.type,
       payload_kg: spec.payloadKg,
       hub,
@@ -113,10 +129,12 @@ export function seedVanChuyen({ anchorDate }: DemoSeedContext): DemoSeedData {
     const hubVehicles = vehicles.filter((v) => v.hub === hub && v.status === "hoat_dong");
     const vehicle = hubVehicles[idx % hubVehicles.length] ?? vehicles[idx % vehicles.length]!;
     const status = idx === 16 ? "tam_nghi" : idx % 3 === 0 ? "dang_chay_tuyen" : "san_sang";
+    const code = demoCode("TX", idx + 1, 3);
     return {
       _key: String(idx + 1),
-      code: demoCode("TX", idx + 1, 3),
+      code,
       full_name: person.fullName,
+      display_title: `${code} · ${person.fullName}`,
       phone: demoPhone(800 + idx),
       email: demoEmail(`tai.xe.${person.fullName}`, idx + 1),
       license_class: LICENSE_CLASSES[idx % LICENSE_CLASSES.length]!,
@@ -130,34 +148,46 @@ export function seedVanChuyen({ anchorDate }: DemoSeedContext): DemoSeedData {
     };
   });
 
-  // 4. Shipments (`van-don`, 92 active + 3 soft-deleted = 95 records; 16 on today for "Điều phối hôm nay")
+  // 4. Shipments (`van-don`, 108 active + 3 soft-deleted = 111 records spread evenly over 95 days)
+  // Current 30d (0..-29): 5 today + 35 prior = 40; Previous 30d (-30..-59): 35; Earlier 35d (-60..-94): 33.
+  const dayOffsets: number[] = [];
+  for (let k = 0; k < TODAY_SHIPMENT_SLOTS.length; k++) dayOffsets.push(0);
+  for (let k = 0; k < 35; k++) {
+    dayOffsets.push(-Math.min(29, Math.max(1, Math.round(((k + 0.5) * 29) / 35))));
+  }
+  for (let k = 0; k < 35; k++) {
+    dayOffsets.push(-(30 + Math.min(29, Math.floor((k * 30) / 35))));
+  }
+  for (let k = 0; k < 33; k++) {
+    dayOffsets.push(-(60 + Math.min(34, Math.floor((k * 35) / 33))));
+  }
+  dayOffsets.push(-16, -41, -63); // 3 trashed
+
   const shipments: DemoStoredRecord[] = [];
-  for (let i = 0; i < 95; i++) {
-    const isTrashed = i >= 92;
-    const dayOffset = i < 16 ? 0 : -rng.int(1, 58);
+  for (let i = 0; i < dayOffsets.length; i++) {
+    const isTrashed = i >= 108;
+    const dayOffset = dayOffsets[i]!;
+    const todaySlot = i < TODAY_SHIPMENT_SLOTS.length ? TODAY_SHIPMENT_SLOTS[i] : undefined;
     const route = routes[i % routes.length]!;
     const routeDrivers = drivers.filter((d) => d.route_id === route._key);
     const driver = routeDrivers[i % routeDrivers.length] ?? drivers[i % drivers.length]!;
     const recipient = demoPerson(rng, 900 + i);
     const senderOrg = demoOrganization(i);
 
-    const pickupHour = 8 + (i % 5);
-    const pickupAt =
-      dayOffset === 0
-        ? workHoursIso(anchorDate, 0, pickupHour, i % 2 === 0 ? 0 : 30)
-        : randomWorkHoursIso(rng, anchorDate, dayOffset);
-    // Promised time is strictly after pickup time (+1 or +2 days at 17:00)
+    const pickupHour = todaySlot ? todaySlot.hour : 8 + (i % 5);
+    const pickupAt = todaySlot
+      ? workHoursIso(anchorDate, 0, todaySlot.hour, todaySlot.minute)
+      : randomWorkHoursIso(rng, anchorDate, dayOffset);
     const promisedAt = workHoursIso(anchorDate, dayOffset + (Number(route.distance_km) > 40 ? 2 : 1), 17, 0);
 
     let status: string;
-    if (dayOffset === 0) {
-      const todayStatuses = ["cho_lay_hang", "da_lay_hang", "dang_giao", "da_giao"] as const;
-      status = todayStatuses[i % todayStatuses.length]!;
-    } else if (i % 14 === 0) {
+    if (todaySlot) {
+      status = todaySlot.status;
+    } else if (i % 16 === 0) {
       status = "giao_that_bai";
-    } else if (i % 27 === 0) {
+    } else if (i % 29 === 0) {
       status = "hoan_hang";
-    } else if (dayOffset >= -1 && i % 4 === 0) {
+    } else if (dayOffset >= -2 && i % 4 === 0) {
       status = "dang_giao";
     } else {
       status = "da_giao";
@@ -165,19 +195,21 @@ export function seedVanChuyen({ anchorDate }: DemoSeedContext): DemoSeedData {
 
     const deliveredAt =
       status === "da_giao"
-        ? workHoursIso(anchorDate, dayOffset, Math.min(17, pickupHour + 3), 30)
+        ? workHoursIso(anchorDate, dayOffset, Math.min(17, pickupHour + 2), 45)
         : null;
 
     const weightKg = Number((1.5 + (i % 18) * 1.25).toFixed(1));
     const shippingFee = Number(route.base_fee) + Math.round(weightKg * 3) * 1_000;
-    const hasCod = i % 5 !== 0;
-    const codAmount = hasCod ? vnd(220 + (i % 14) * 135) : 0;
+    const hasCod = i === 0 || i % 5 !== 0; // Ensure #1 always has COD so it links to a reconciliation batch
+    const codAmount = hasCod ? vnd(350 + (i % 14) * 125) : 0;
     const codSettled = status === "da_giao" && codAmount > 0 && dayOffset < -3;
+    const code = demoCode("VD", 5001 + i, 4);
 
     shipments.push({
       _key: String(i + 1),
       ...(isTrashed ? { _trashed: true } : {}),
-      code: demoCode("VD", 5001 + i, 4),
+      code,
+      display_title: `${code} · ${recipient.fullName}`,
       sender_name: senderOrg,
       recipient_name: recipient.fullName,
       recipient_phone: demoPhone(900 + i),
@@ -190,6 +222,7 @@ export function seedVanChuyen({ anchorDate }: DemoSeedContext): DemoSeedData {
       shipping_fee: shippingFee,
       cod_amount: codAmount,
       cod_settled: codSettled,
+      reconciliation_ids: [],
       pickup_at: pickupAt,
       promised_at: promisedAt,
       delivered_at: deliveredAt,
@@ -216,27 +249,35 @@ export function seedVanChuyen({ anchorDate }: DemoSeedContext): DemoSeedData {
 
   // 5. COD reconciliation batches (`doi-soat-thu-ho`, 24 records; net_payable = total_cod - total_fee)
   const codShipments = shipments.filter((s) => !s._trashed && s.status === "da_giao" && Number(s.cod_amount) > 0);
+  const reconIdsByShipment = new Map<string, Set<string>>();
   const reconciliations: DemoStoredRecord[] = Array.from({ length: 24 }, (_, idx) => {
-    const dayOffset = idx < 3 ? 0 : -rng.int(1, 45);
+    const dayOffset = idx < 2 ? 0 : -Math.round(((idx - 1) * 75) / 23);
     const driver = drivers[idx % drivers.length]!;
-    const batchLines: RepeaterItem[] = Array.from({ length: 3 + (idx % 3) }, (_, lIdx) => {
-      const src = codShipments[(idx * 3 + lIdx) % codShipments.length]!;
-      return {
+    const batchLines: RepeaterItem[] = [];
+    const lineCount = 3 + (idx % 3);
+    for (let lIdx = 0; lIdx < lineCount; lIdx++) {
+      const src = idx === 0 && lIdx === 0 ? codShipments[0]! : codShipments[(idx * 3 + lIdx) % codShipments.length]!;
+      batchLines.push({
         item_id: `ds-${idx + 1}-${lIdx + 1}`,
         shipment_code: String(src.code),
         cod_amount: Number(src.cod_amount),
         shipping_fee: Number(src.shipping_fee),
-      };
-    });
+      });
+      const set = reconIdsByShipment.get(src._key) ?? new Set<string>();
+      set.add(String(idx + 1));
+      reconIdsByShipment.set(src._key, set);
+    }
     const totalCod = batchLines.reduce((s, l) => s + Number(l.cod_amount), 0);
     const totalFee = batchLines.reduce((s, l) => s + Number(l.shipping_fee), 0);
     const netPayable = totalCod - totalFee;
     const status =
       idx < 4 ? "cho_doi_soat" : idx < 7 ? "da_xac_nhan" : idx === 8 ? "lech_so_lieu" : "da_chuyen_khoan";
+    const code = demoCode("DS", 7001 + idx, 4);
 
     return {
       _key: String(idx + 1),
-      code: demoCode("DS", 7001 + idx, 4),
+      code,
+      display_title: `${code} · ${String(driver.full_name)}`,
       driver_id: driver._key,
       hub: String(driver.hub),
       settlement_date: addDays(anchorDate, dayOffset),
@@ -253,6 +294,10 @@ export function seedVanChuyen({ anchorDate }: DemoSeedContext): DemoSeedData {
     };
   });
 
+  for (const sh of shipments) {
+    sh.reconciliation_ids = Array.from(reconIdsByShipment.get(sh._key) ?? []);
+  }
+
   const failedCount = shipments.filter((s) => !s._trashed && s.status === "giao_that_bai").length;
   const pendingCodBatches = reconciliations.filter((r) => r.status === "cho_doi_soat").length;
 
@@ -262,7 +307,7 @@ export function seedVanChuyen({ anchorDate }: DemoSeedContext): DemoSeedData {
       status: "warning",
       title: `${failedCount} vận đơn giao thất bại cần hẹn phát lại`,
       body: "Bộ phận điều phối liên hệ người nhận để xác nhận khung giờ giao mới trong ngày.",
-      href: "/demo/van-chuyen/van-don?tab=giao-that-bai",
+      href: "/demo/van-chuyen/van-don",
       read: false,
       created_at: workHoursIso(anchorDate, 0, 8, 40),
     },
@@ -290,7 +335,7 @@ export function seedVanChuyen({ anchorDate }: DemoSeedContext): DemoSeedData {
     "van-don": [
       {
         id: "sv-vc-1",
-        name: "Vận đơn có thu hộ chưa đối soát",
+        name: "Thu hộ chờ đối soát",
         is_shared: true,
         can_manage: true,
         state: {
