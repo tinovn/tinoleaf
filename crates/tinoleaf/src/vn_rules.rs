@@ -243,3 +243,92 @@ pub(crate) fn invalid_unmasked_message(locale: Locale) -> &'static str {
         Locale::En => "The unmasked parameter must be 0, 1, true, or false.",
     }
 }
+
+fn hex_val(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
+}
+
+fn percent_decode_lossy(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%'
+            && i + 2 < bytes.len()
+            && let (Some(hi), Some(lo)) = (hex_val(bytes[i + 1]), hex_val(bytes[i + 2]))
+        {
+            out.push((hi << 4) | lo);
+            i += 3;
+            continue;
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn percent_encode_non_unreserved(input: &str) -> String {
+    let mut out = String::with_capacity(input.len() * 3);
+    for &b in input.as_bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(b as char);
+        } else {
+            use std::fmt::Write;
+            let _ = write!(&mut out, "%{b:02X}");
+        }
+    }
+    out
+}
+
+/// Returns `true` when a generated row link `url` leaks a masked attribute's `raw` value
+/// (plain, percent-encoded/decoded, or digits-only, minimum 6 characters).
+pub fn masked_url_leaks_raw(url: &str, raw: &str) -> bool {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || url.is_empty() {
+        return false;
+    }
+    let decoded = percent_decode_lossy(url);
+    let url_lower = url.to_lowercase();
+    let decoded_lower = decoded.to_lowercase();
+
+    if trimmed.chars().count() >= 6 {
+        let raw_lower = trimmed.to_lowercase();
+        if url_lower.contains(&raw_lower) || decoded_lower.contains(&raw_lower) {
+            return true;
+        }
+        let encoded_lower = percent_encode_non_unreserved(trimmed).to_ascii_lowercase();
+        if url_lower.contains(&encoded_lower) {
+            return true;
+        }
+    }
+
+    let digits: String = trimmed.chars().filter(|c| c.is_ascii_digit()).collect();
+    if digits.len() >= 6 {
+        let stripped_url: String = decoded
+            .chars()
+            .filter(|c| !matches!(c, ' ' | '-' | '.' | '(' | ')'))
+            .collect();
+        if url.contains(&digits) || decoded.contains(&digits) || stripped_url.contains(&digits) {
+            return true;
+        }
+        if let Some(rest) = digits.strip_prefix('0')
+            && rest.len() >= 6
+            && stripped_url.contains(&format!("84{rest}"))
+        {
+            return true;
+        }
+        if let Some(rest) = digits.strip_prefix("84")
+            && rest.len() >= 6
+            && stripped_url.contains(&format!("0{rest}"))
+        {
+            return true;
+        }
+    }
+
+    false
+}

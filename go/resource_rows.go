@@ -631,13 +631,29 @@ func (c *compiledResource[M, U]) projectInner(ctx context.Context, p *Panel[U], 
 		}
 	}
 	var maskBySource map[string]maskSpec
+	var maskedRowRaws [][]string
 	if applyMask {
+		var maskedIndices [][]int
 		for _, col := range columns {
 			if col.relation == nil && col.mask.enabled() {
 				if maskBySource == nil {
 					maskBySource = map[string]maskSpec{}
 				}
 				maskBySource[col.source.Name] = col.mask
+				maskedIndices = append(maskedIndices, col.source.Index)
+			}
+		}
+		if len(maskedIndices) > 0 {
+			maskedRowRaws = make([][]string, len(records))
+			for i := range records {
+				v := reflect.ValueOf(&records[i]).Elem()
+				for _, idx := range maskedIndices {
+					if sc := cell(v.FieldByIndex(idx)); !sc.IsNull() {
+						if s := scalarText(sc); s != "" {
+							maskedRowRaws[i] = append(maskedRowRaws[i], s)
+						}
+					}
+				}
 			}
 		}
 	}
@@ -680,7 +696,11 @@ func (c *compiledResource[M, U]) projectInner(ctx context.Context, p *Panel[U], 
 				}
 				value = title
 			}
+			var rawMaskedVal string
 			if applyMask && col.mask.enabled() {
+				if !value.IsNull() {
+					rawMaskedVal = scalarText(value)
+				}
 				value = maskScalar(value, col.mask)
 			}
 			rows[i].Values[col.name] = value
@@ -695,14 +715,34 @@ func (c *compiledResource[M, U]) projectInner(ctx context.Context, p *Panel[U], 
 			}
 			if col.url != nil {
 				if rawURL := col.url.eval(&records[i]); rawURL != "" {
-					if isSafeRelativeURL(rawURL) {
-						if rows[i].URLs == nil {
-							rows[i].URLs = map[string]string{}
+					leaks := false
+					if applyMask {
+						if rawMaskedVal != "" && MaskedURLLeaksRaw(rawURL, rawMaskedVal) {
+							leaks = true
 						}
-						rows[i].URLs[col.name] = rawURL
-					} else if !warnedURL {
-						warnedURL = true
-						slog.WarnContext(ctx, "tinoleaf: ignored unsafe column URL", "resource", c.m.slug, "column", col.name, "url", rawURL)
+						if i < len(maskedRowRaws) {
+							for _, rowRaw := range maskedRowRaws[i] {
+								if MaskedURLLeaksRaw(rawURL, rowRaw) {
+									leaks = true
+									break
+								}
+							}
+						}
+					}
+					if !leaks {
+						if isSafeRelativeURL(rawURL) {
+							if rows[i].URLs == nil {
+								rows[i].URLs = map[string]string{}
+							}
+							rows[i].URLs[col.name] = rawURL
+						} else if !warnedURL {
+							warnedURL = true
+							if col.mask.enabled() {
+								slog.WarnContext(ctx, "tinoleaf: ignored unsafe column URL on masked column", "resource", c.m.slug, "column", col.name)
+							} else {
+								slog.WarnContext(ctx, "tinoleaf: ignored unsafe column URL", "resource", c.m.slug, "column", col.name, "url", rawURL)
+							}
+						}
 					}
 				}
 			}

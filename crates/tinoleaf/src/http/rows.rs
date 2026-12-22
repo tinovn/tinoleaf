@@ -20,7 +20,7 @@ use crate::column::{ColumnSpec, Relation};
 use crate::commands::sensitive_fields;
 use crate::form::{Form, FormSpec};
 use crate::i18n::Text;
-use crate::link_url::{checked_link_url, checked_optional_url};
+use crate::link_url::checked_optional_url;
 use crate::panel::Panel;
 use crate::resource::Resource;
 use crate::schema::{ColumnKind, ColumnSummaryValue, Row, RowAction, RowCan, SortDirection, SummaryKind};
@@ -547,6 +547,15 @@ async fn project_inner<R: Resource>(
             let mut values = Map::new();
             let mut media = BTreeMap::new();
             let mut urls = BTreeMap::new();
+            let masked_row_raws: Vec<&str> = if apply_mask && !mask_by_source.is_empty() {
+                mask_by_source
+                    .keys()
+                    .filter_map(|src| fields.get(*src).and_then(Value::as_str))
+                    .filter(|s| !s.is_empty())
+                    .collect()
+            } else {
+                Vec::new()
+            };
             for column in columns {
                 let mut value = match &column.relation {
                     Some(relation) => fields
@@ -556,11 +565,13 @@ async fn project_inner<R: Resource>(
                         .unwrap_or(Value::Null),
                     None => fields.get(column.source).cloned().unwrap_or(Value::Null),
                 };
+                let mut raw_masked_col: Option<String> = None;
                 if apply_mask
                     && let Some(mode) = column.mask
                     && let Value::String(raw) = &value
                     && !raw.is_empty()
                 {
+                    raw_masked_col = Some(raw.clone());
                     value = Value::String(mode.apply(raw));
                 }
                 if matches!(column.schema.kind, ColumnKind::Image { .. }) {
@@ -571,9 +582,25 @@ async fn project_inner<R: Resource>(
                     }
                 }
                 if let Some(resolver) = &column.url
-                    && let Some(url) = checked_link_url(resolver, model, &column.schema.name, &mut warned_url_columns)
+                    && let Some(candidate) = resolver.resolve(model)
                 {
-                    urls.insert(column.schema.name.clone(), url);
+                    let leaks = apply_mask
+                        && (raw_masked_col
+                            .as_deref()
+                            .is_some_and(|raw| crate::vn_rules::masked_url_leaks_raw(&candidate, raw))
+                            || masked_row_raws
+                                .iter()
+                                .any(|raw| crate::vn_rules::masked_url_leaks_raw(&candidate, raw)));
+                    if !leaks
+                        && let Some(url) = checked_optional_url(
+                            Some(candidate),
+                            "column",
+                            &column.schema.name,
+                            &mut warned_url_columns,
+                        )
+                    {
+                        urls.insert(column.schema.name.clone(), url);
+                    }
                 }
                 values.insert(column.schema.name.clone(), value);
                 if let ColumnKind::Text {

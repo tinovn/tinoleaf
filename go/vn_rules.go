@@ -298,3 +298,108 @@ func invalidUnmaskedMessage(locale Locale) string {
 	}
 	return "Tham số unmasked chỉ nhận 0, 1, true hoặc false."
 }
+
+func hexNibble(b byte) (byte, bool) {
+	switch {
+	case b >= '0' && b <= '9':
+		return b - '0', true
+	case b >= 'a' && b <= 'f':
+		return b - 'a' + 10, true
+	case b >= 'A' && b <= 'F':
+		return b - 'A' + 10, true
+	default:
+		return 0, false
+	}
+}
+
+func percentDecodeLossy(s string) string {
+	out := make([]byte, 0, len(s))
+	for i := 0; i < len(s); i++ {
+		if s[i] == '%' && i+2 < len(s) {
+			hi, ok1 := hexNibble(s[i+1])
+			lo, ok2 := hexNibble(s[i+2])
+			if ok1 && ok2 {
+				out = append(out, (hi<<4)|lo)
+				i += 2
+				continue
+			}
+		}
+		out = append(out, s[i])
+	}
+	return string(out)
+}
+
+func percentEncodeNonUnreserved(s string) string {
+	const hex = "0123456789ABCDEF"
+	var out strings.Builder
+	out.Grow(len(s) * 3)
+	for i := 0; i < len(s); i++ {
+		b := s[i]
+		if (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') ||
+			b == '-' || b == '_' || b == '.' || b == '~' {
+			out.WriteByte(b)
+		} else {
+			out.WriteByte('%')
+			out.WriteByte(hex[b>>4])
+			out.WriteByte(hex[b&0x0F])
+		}
+	}
+	return out.String()
+}
+
+// MaskedURLLeaksRaw reports whether a generated row link URL embeds a masked attribute's raw value
+// in plain, percent-encoded/decoded, or digits-only form (minimum 6 characters).
+func MaskedURLLeaksRaw(rawURL, rawValue string) bool {
+	trimmed := strings.TrimSpace(rawValue)
+	if trimmed == "" || rawURL == "" {
+		return false
+	}
+	decoded := percentDecodeLossy(rawURL)
+	urlLower := strings.ToLower(rawURL)
+	decodedLower := strings.ToLower(decoded)
+
+	if len([]rune(trimmed)) >= 6 {
+		rawLower := strings.ToLower(trimmed)
+		if strings.Contains(urlLower, rawLower) || strings.Contains(decodedLower, rawLower) {
+			return true
+		}
+		encodedLower := strings.ToLower(percentEncodeNonUnreserved(trimmed))
+		if strings.Contains(urlLower, encodedLower) {
+			return true
+		}
+	}
+
+	var digitsBuilder strings.Builder
+	for i := 0; i < len(trimmed); i++ {
+		if trimmed[i] >= '0' && trimmed[i] <= '9' {
+			digitsBuilder.WriteByte(trimmed[i])
+		}
+	}
+	digits := digitsBuilder.String()
+	if len(digits) >= 6 {
+		var strippedBuilder strings.Builder
+		strippedBuilder.Grow(len(decoded))
+		for _, r := range decoded {
+			switch r {
+			case ' ', '-', '.', '(', ')':
+			default:
+				strippedBuilder.WriteRune(r)
+			}
+		}
+		stripped := strippedBuilder.String()
+		if strings.Contains(rawURL, digits) || strings.Contains(decoded, digits) || strings.Contains(stripped, digits) {
+			return true
+		}
+		if rest, ok := strings.CutPrefix(digits, "0"); ok && len(rest) >= 6 {
+			if strings.Contains(stripped, "84"+rest) {
+				return true
+			}
+		} else if rest, ok := strings.CutPrefix(digits, "84"); ok && len(rest) >= 6 {
+			if strings.Contains(stripped, "0"+rest) {
+				return true
+			}
+		}
+	}
+
+	return false
+}

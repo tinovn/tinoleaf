@@ -230,6 +230,53 @@ final class VnRules
             : 'Tham số unmasked chỉ nhận 0, 1, true hoặc false.';
     }
 
+    /**
+     * Reports whether a generated row link URL embeds a masked attribute's raw value
+     * in plain, percent-encoded/decoded, or digits-only form (minimum 6 characters).
+     */
+    public static function maskedUrlLeaksRaw(string $url, string $raw): bool
+    {
+        $trimmed = self::trimUnicode($raw);
+        if ($trimmed === '' || $url === '') {
+            return false;
+        }
+        $decoded = rawurldecode($url);
+        $urlLower = mb_strtolower($url, 'UTF-8');
+        $decodedLower = mb_strtolower($decoded, 'UTF-8');
+
+        if (mb_strlen($trimmed, 'UTF-8') >= 6) {
+            $rawLower = mb_strtolower($trimmed, 'UTF-8');
+            if (str_contains($urlLower, $rawLower) || str_contains($decodedLower, $rawLower)) {
+                return true;
+            }
+            $encodedLower = strtolower(rawurlencode($trimmed));
+            if (str_contains($urlLower, $encodedLower)) {
+                return true;
+            }
+        }
+
+        $digits = preg_replace('/[^0-9]/', '', $trimmed) ?? '';
+        if (strlen($digits) >= 6) {
+            $strippedUrl = str_replace([' ', '-', '.', '(', ')'], '', $decoded);
+            if (str_contains($url, $digits) || str_contains($decoded, $digits) || str_contains($strippedUrl, $digits)) {
+                return true;
+            }
+            if (str_starts_with($digits, '0') && strlen($digits) >= 7) {
+                $rest = substr($digits, 1);
+                if (str_contains($strippedUrl, '84'.$rest)) {
+                    return true;
+                }
+            } elseif (str_starts_with($digits, '84') && strlen($digits) >= 8) {
+                $rest = substr($digits, 2);
+                if (str_contains($strippedUrl, '0'.$rest)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     private static function isValidEnterprise10(string $s): bool
     {
         if (strlen($s) !== 10 || ! self::isAllAsciiDigits($s)) {

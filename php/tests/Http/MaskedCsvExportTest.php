@@ -291,6 +291,50 @@ final class MaskedCsvExportTest extends TestCase
         $this->assertSame('0101248141', $imported->tax_code);
     }
 
+    public function test_masked_column_drops_urls_leaking_raw_encoded_or_digits_only_values(): void
+    {
+        $admin = self::makeUser(1, self::ADMIN_EMAIL);
+
+        $this->registerPanel(
+            Panel::make('admin')
+                ->access(static fn (Authenticatable $u): bool => true)
+                ->resource(VnHttpLeakingUrlCustomerResource::class),
+        );
+
+        $rTel = VnHttpCustomerModel::query()->create(['name' => 'tel', 'phone' => '0901234567']);
+        $rEnc = VnHttpCustomerModel::query()->create(['name' => 'enc', 'phone' => '0912345678']);
+        $rRaw = VnHttpCustomerModel::query()->create(['name' => 'raw', 'phone' => '0987654321']);
+        $rSafe = VnHttpCustomerModel::query()->create(['name' => 'safe', 'phone' => '0934567890']);
+
+        $res = $this->actingAs($admin)->getJson('/admin/_rows/leak-url-customers')->assertOk();
+        $body = (string) $res->getContent();
+        foreach (['0901234567', '912345678', '0987654321', '0934567890'] as $secret) {
+            $this->assertStringNotContainsString($secret, $body);
+        }
+
+        /** @var list<array<string, mixed>> $data */
+        $data = $res->json('data');
+        $byKey = [];
+        foreach ($data as $row) {
+            $byKey[(string) $row['_key']] = $row;
+        }
+
+        foreach ([
+            [(string) $rTel->id, false],
+            [(string) $rEnc->id, false],
+            [(string) $rRaw->id, false],
+            [(string) $rSafe->id, true],
+        ] as [$id, $expectPhoneUrl]) {
+            $row = $byKey[$id];
+            $this->assertSame("/admin/leak-url-customers/{$id}", $row['_urls']['name'] ?? null);
+            if ($expectPhoneUrl) {
+                $this->assertSame("/admin/leak-url-customers/{$id}", $row['_urls']['phone'] ?? null);
+            } else {
+                $this->assertArrayNotHasKey('phone', $row['_urls'] ?? []);
+            }
+        }
+    }
+
     private function registerPanel(Panel $panel): void
     {
         $provider = new class($this->app, $panel) extends PanelProvider
@@ -361,6 +405,41 @@ final class VnHttpOpenPolicy
     public function delete(Authenticatable $user, Model $record): bool
     {
         return true;
+    }
+}
+
+final class VnHttpLeakingUrlCustomerResource extends Resource
+{
+    protected static string $model = VnHttpCustomerModel::class;
+
+    protected static ?string $slug = 'leak-url-customers';
+
+    protected static ?string $policy = VnHttpOpenPolicy::class;
+
+    public static function query(Authenticatable $user): Builder
+    {
+        return VnHttpCustomerModel::query();
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->column(
+                TextColumn::make('name')
+                    ->label('Tên')
+                    ->url(static fn (VnHttpCustomerModel $m): string => "/admin/leak-url-customers/{$m->id}"),
+            )
+            ->column(
+                TextColumn::make('phone')
+                    ->label('Điện thoại')
+                    ->maskVnPhone()
+                    ->url(static fn (VnHttpCustomerModel $m): string => match ($m->name) {
+                        'tel' => "tel:{$m->phone}",
+                        'enc' => '/admin/call?to=%2B84'.ltrim((string) $m->phone, '0'),
+                        'raw' => "/admin/lookup/{$m->phone}",
+                        default => "/admin/leak-url-customers/{$m->id}",
+                    }),
+            );
     }
 }
 

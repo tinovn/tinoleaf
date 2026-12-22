@@ -804,3 +804,162 @@ async fn masking_covers_all_read_and_export_paths_and_normalizes_writes(app: App
     assert!(unmasked_csv.contains("0101248141,0901234567"));
     assert!(unmasked_csv.contains("'=CMD(),0987654321"));
 }
+
+struct LeakingUrlCustomerResource;
+
+impl Resource for LeakingUrlCustomerResource {
+    type Model = Product;
+    type User = User;
+    type CreateInput = NewProduct;
+    type UpdateInput = EditProduct;
+    const SLUG: &'static str = "leak-url-customers";
+    const ICON: Icon = Icon::Users;
+
+    fn label() -> &'static str {
+        "khách"
+    }
+    fn plural_label() -> &'static str {
+        "Khách"
+    }
+    fn table(table: Table<Product>) -> Table<Product> {
+        table
+            .column(
+                TextColumn::make(Product::name)
+                    .label("Tên")
+                    .url(|p: &Product| Some(format!("/admin/leak-url-customers/{}", p.id))),
+            )
+            .column(
+                TextColumn::make(Product::sku)
+                    .label("Điện thoại")
+                    .mask_vn_phone()
+                    .url(|p: &Product| {
+                        if p.price == 1 {
+                            Some(format!("tel:{}", p.sku))
+                        } else if p.price == 2 {
+                            Some(format!("/admin/call?to=%2B84{}", p.sku.trim_start_matches('0')))
+                        } else if p.price == 3 {
+                            Some(format!("/admin/lookup/{}", p.sku))
+                        } else {
+                            Some(format!("/admin/leak-url-customers/{}", p.id))
+                        }
+                    }),
+            )
+    }
+    fn form(form: Form<Product>) -> Form<Product> {
+        form.field(TextInput::make(Product::name).label("Tên").required())
+            .field(TextInput::make(Product::sku).label("Điện thoại").vn_phone().required())
+    }
+    fn query(_user: &User) -> Builder<Product> {
+        Product::query()
+    }
+    fn can_view_any(_user: &User) -> bool {
+        true
+    }
+    fn can_view(_user: &User, _record: &Product) -> bool {
+        true
+    }
+    fn can_create(_user: &User) -> bool {
+        true
+    }
+    fn can_update(_user: &User, _record: &Product) -> bool {
+        true
+    }
+    fn can_delete(_user: &User, _record: &Product) -> bool {
+        false
+    }
+    async fn create(_input: NewProduct) -> laravel::Result<Product> {
+        Err(laravel::abort_with(501, "unused"))
+    }
+    async fn update(record: Product, _input: EditProduct) -> laravel::Result<Product> {
+        Ok(record)
+    }
+    async fn delete(_record: Product) -> laravel::Result<()> {
+        Ok(())
+    }
+}
+
+fn leak_url_app() -> Application {
+    let provider = tinoleaf::TinoleafServiceProvider::<common::TestRenderer>::new().panel(|| {
+        Panel::make("admin")
+            .path("/admin")
+            .access(common::can_use_panel)
+            .resource::<LeakingUrlCustomerResource>()
+    });
+    common::configure_with(provider).create()
+}
+
+#[laravel::test(app = leak_url_app)]
+async fn masked_column_strips_urls_embedding_raw_encoded_or_digits_only_values(app: Application) {
+    let admin = user("admin").await;
+    let cat = category("N1").await;
+    let r_tel = create!(Product {
+        category_id: cat.id,
+        name: "Khách Tel",
+        sku: "0901234567",
+        price: 1,
+        visible: true,
+    })
+    .await
+    .unwrap();
+    let r_enc = create!(Product {
+        category_id: cat.id,
+        name: "Khách Enc",
+        sku: "0912345678",
+        price: 2,
+        visible: true,
+    })
+    .await
+    .unwrap();
+    let r_raw = create!(Product {
+        category_id: cat.id,
+        name: "Khách Raw",
+        sku: "0987654321",
+        price: 3,
+        visible: true,
+    })
+    .await
+    .unwrap();
+    let r_safe = create!(Product {
+        category_id: cat.id,
+        name: "Khách Safe",
+        sku: "0934567890",
+        price: 4,
+        visible: true,
+    })
+    .await
+    .unwrap();
+
+    let resp = app.get("/admin/_rows/leak-url-customers").acting_as(&admin).await;
+    resp.assert_ok();
+    let text = resp.text();
+    assert!(!text.contains("0901234567"), "tel: leaked raw phone: {text}");
+    assert!(
+        !text.contains("912345678"),
+        "percent-encoded +84 URL leaked digits: {text}"
+    );
+    assert!(!text.contains("0987654321"), "path URL leaked raw phone: {text}");
+    assert!(!text.contains("0934567890"), "safe row leaked raw phone: {text}");
+
+    let data = resp.json()["data"].as_array().unwrap().clone();
+    for (rec_id, expect_sku_url) in [
+        (r_tel.id, false),
+        (r_enc.id, false),
+        (r_raw.id, false),
+        (r_safe.id, true),
+    ] {
+        let key_str = rec_id.to_string();
+        let row = data
+            .iter()
+            .find(|r| r["_key"].as_str() == Some(key_str.as_str()))
+            .expect("row present");
+        assert_eq!(row["_urls"]["name"], format!("/admin/leak-url-customers/{rec_id}"));
+        if expect_sku_url {
+            assert_eq!(row["_urls"]["sku"], format!("/admin/leak-url-customers/{rec_id}"));
+        } else {
+            assert!(
+                row["_urls"].get("sku").is_none(),
+                "expected leaking sku URL to be dropped on row {rec_id}: {row}"
+            );
+        }
+    }
+}

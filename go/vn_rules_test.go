@@ -676,3 +676,103 @@ func TestMaskingCoversAllReadAndExportPathsAndNormalizesWrites(t *testing.T) {
 		t.Fatalf("expected unmasked values with formula defusing: %s", unmaskedCSV)
 	}
 }
+
+func TestMaskedColumnDropsLeakingURLs(t *testing.T) {
+	canPanel := allowRoles("admin", "staff", "viewer")
+	canWrite := allowRoles("admin", "staff")
+	onlyAdmin := allowRoles("admin")
+
+	leakRes := &tinoleaf.Resource[Product, User]{
+		Slug: "leak-url-customers", Icon: tinoschema.IconUsers, Label: "khách", PluralLabel: "Khách",
+		Table: func(p *Product) *tinoleaf.Table {
+			return tinoleaf.NewTable().
+				Column(
+					tinoleaf.NewTextColumn(&p.Name).
+						Label("Tên").
+						URL(func(rec *Product) string {
+							return "/admin/leak-url-customers/" + strconv.FormatInt(rec.ID, 10)
+						}),
+				).
+				Column(
+					tinoleaf.NewTextColumn(&p.SKU).
+						Label("Điện thoại").
+						MaskVNPhone().
+						URL(func(rec *Product) string {
+							switch rec.Price {
+							case 1:
+								return "tel:" + rec.SKU
+							case 2:
+								return "/admin/call?to=%2B84" + strings.TrimPrefix(rec.SKU, "0")
+							case 3:
+								return "/admin/lookup/" + rec.SKU
+							default:
+								return "/admin/leak-url-customers/" + strconv.FormatInt(rec.ID, 10)
+							}
+						}),
+				)
+		},
+		Form: func(p *Product) *tinoleaf.Form {
+			return tinoleaf.NewForm().
+				Field(tinoleaf.NewTextInput(&p.Name).Label("Tên").Required()).
+				Field(tinoleaf.NewTextInput(&p.SKU).Label("Điện thoại").VNPhone().Required())
+		},
+		Query:      func(context.Context, *User) *model.Builder[Product] { return model.Query[Product]() },
+		CanViewAny: canPanel,
+		CanView:    func(*Product) auth.Ability[User] { return canPanel },
+		CanCreate:  canWrite,
+		CanUpdate:  func(*Product) auth.Ability[User] { return canWrite },
+		CanDelete:  func(*Product) auth.Ability[User] { return onlyAdmin },
+	}
+
+	panel := tinoleaf.NewPanel[User]("admin").Access(canPanel).Resource(leakRes)
+	c := newApp(t, panel)
+	admin := c.ActingAs(makeUser(t, c, "url-admin@example.vn", true, false))
+
+	cat := Category{Name: "N1"}
+	if err := model.Create(c.Context(), &cat); err != nil {
+		t.Fatal(err)
+	}
+	rTel := Product{CategoryID: cat.ID, Name: "Khách Tel", SKU: "0901234567", Price: 1, Visible: true}
+	rEnc := Product{CategoryID: cat.ID, Name: "Khách Enc", SKU: "0912345678", Price: 2, Visible: true}
+	rRaw := Product{CategoryID: cat.ID, Name: "Khách Raw", SKU: "0987654321", Price: 3, Visible: true}
+	rSafe := Product{CategoryID: cat.ID, Name: "Khách Safe", SKU: "0934567890", Price: 4, Visible: true}
+	for _, rec := range []*Product{&rTel, &rEnc, &rRaw, &rSafe} {
+		if err := model.Create(c.Context(), rec); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	resp := get(admin, "/admin/_rows/leak-url-customers")
+	resp.AssertStatus(http.StatusOK)
+	assertSchema(t, "Rows", resp.Body)
+	for _, secret := range []string{"0901234567", "912345678", "0987654321", "0934567890"} {
+		if strings.Contains(resp.Body, secret) {
+			t.Fatalf("raw phone %q leaked in _rows: %s", secret, resp.Body)
+		}
+	}
+
+	var parsed tinoschema.Rows
+	if err := json.Unmarshal([]byte(resp.Body), &parsed); err != nil {
+		t.Fatal(err)
+	}
+	wantSKUURL := map[string]bool{
+		strconv.FormatInt(rTel.ID, 10):  false,
+		strconv.FormatInt(rEnc.ID, 10):  false,
+		strconv.FormatInt(rRaw.ID, 10):  false,
+		strconv.FormatInt(rSafe.ID, 10): true,
+	}
+	for _, row := range parsed.Data {
+		wantSafe := "/admin/leak-url-customers/" + row.Key
+		if row.URLs["name"] != wantSafe {
+			t.Fatalf("row %s name URL = %q, want %q", row.Key, row.URLs["name"], wantSafe)
+		}
+		_, hasSKU := row.URLs["sku"]
+		if wantSKUURL[row.Key] {
+			if row.URLs["sku"] != wantSafe {
+				t.Fatalf("row %s safe sku URL = %q, want %q", row.Key, row.URLs["sku"], wantSafe)
+			}
+		} else if hasSKU {
+			t.Fatalf("row %s should have dropped leaking sku URL, got %q", row.Key, row.URLs["sku"])
+		}
+	}
+}
