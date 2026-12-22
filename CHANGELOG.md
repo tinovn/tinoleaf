@@ -25,7 +25,11 @@ Business numbers above lists, a quick-view drawer, and safer forms (`schema/v1` 
 ### Changed
 
 - **Rust and Go: `Radio` rejects values outside its options** with `422`, as PHP already did. Check code that posts other values to a `Radio` field.
-- **Renderer:** tino-ui `2.23.0`. The first load is split: charts, dialogs, drawers, and rarely used fields are separate files loaded on demand.
+- **Renderer:** tino-ui `2.23.0`. The first load is split: charts, dialogs, drawers, and rarely used fields are separate files loaded on demand. A change of appearance or light / dark mode applies at once in other open tabs.
+
+### Project
+
+- **Browser demo of 12 industries** at [tinoleaf.tino.page/demo](https://tinoleaf.tino.page/demo) (`demo/`, not part of the packages): the real renderer on sample data, no server and no sign-in, with a switch for industry and colours.
 
 ## [go/v0.3.3] - 2026-12-22
 

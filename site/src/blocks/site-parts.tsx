@@ -7,7 +7,7 @@ import { ArrowRight, ChevronDown, ChevronRight, ChevronUp, Globe, Moon, Sun } fr
 import { usePathname } from "next/navigation";
 import { useId, useState, type ReactNode } from "react";
 import { GitHubIcon, TinoleafLogo } from "../brand";
-import { DEMO_EMAIL, DEMO_GO_URL, DEMO_PASSWORD, DEMO_RUST_URL, siteText } from "../content/site-text";
+import { DEMO_EMAIL, DEMO_GO_URL, DEMO_INDUSTRIES_URL, DEMO_PASSWORD, DEMO_RUST_URL, siteText } from "../content/site-text";
 import { toggleSiteLangPath, useSiteEnv } from "../env";
 import { useLang } from "../i18n";
 import { TOKEN_CLASS, type HighlightedLine } from "../lib/code-highlight";
@@ -456,6 +456,12 @@ export function SiteFooter({ framed = false, edition }: { framed?: boolean; edit
       </div>
       <div>
         <p className="mb-2.5 text-tl-dim">{s.footerDemo}</p>
+        <Link
+          href={DEMO_INDUSTRIES_URL}
+          className={cx("block rounded-sm py-[3px] text-tl-ink transition-colors hover:text-tl-ac", FOCUS_RING)}
+        >
+          {s.footerIndustries}
+        </Link>
         <Link
           href={DEMO_RUST_URL}
           className={cx("block rounded-sm py-[3px] text-tl-ink transition-colors hover:text-tl-ac", FOCUS_RING)}

@@ -3,6 +3,8 @@ import type { Lang } from "../i18n";
 
 export const DEMO_RUST_URL = "/rust/admin";
 export const DEMO_GO_URL = "/go/admin";
+/** Industry demos that run in the browser without a server (`demo/`, published beside this site). */
+export const DEMO_INDUSTRIES_URL = "/demo";
 export const DEMO_EMAIL = "admin@example.com";
 export const DEMO_PASSWORD = "tinoleaf-demo-2026";
 
@@ -29,6 +31,7 @@ const vi = {
   footerResources: "Resource",
   footerAccess: "Người dùng và quyền",
   footerDemo: "Demo",
+  footerIndustries: "12 ngành mẫu",
   footerShopRust: "Shop bản Rust",
   footerShopGo: "Shop bản Go",
   footerProject: "Dự án",
@@ -123,6 +126,7 @@ const en: SiteText = {
   footerResources: "Resources",
   footerAccess: "Users and access",
   footerDemo: "Demo",
+  footerIndustries: "12 sample industries",
   footerShopRust: "Shop (Rust)",
   footerShopGo: "Shop (Go)",
   footerProject: "Project",

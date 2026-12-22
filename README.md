@@ -20,6 +20,8 @@ Version `0.3.3` (schema v1 `1.20`). The source repository is public under the MI
 - **Laravel for Rust** (`crates/tinoleaf` and `crates/tinoleaf-react`, tag `v0.3.3`): installed via git and not published on crates.io yet.
 - **Laravel Go** (`go/`, module `github.com/tinovn/tinoleaf/go`, tag `go/v0.3.3`): same scope, same schema v1 (`1.20`), same HTTP contract, and byte-identical `go/dist`. See [`go/README.md`](go/README.md).
 
+Try it in the browser: [`tinoleaf.tino.page/demo`](https://tinoleaf.tino.page/demo) has 12 sample industries with the real renderer and no server ([`demo/`](demo/README.md)).
+
 New in `0.3.3` across PHP, Rust, and Go: business numbers above a list, a quick-view drawer, and safer forms (a warning before unsaved input is lost, a save bar that follows long forms, save and add another, choice buttons, character counters).
 
 New in `0.3.2` across PHP, Rust, and Go: a side-by-side warning when two people edit the same record, Vietnamese business data (money in words, tax code / citizen ID / phone checks, masked personal data, lunar dates), ring charts with a table view and CSV download, and trend lines on stat cards.

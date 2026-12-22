@@ -198,6 +198,7 @@ export function getLlmsTxt(): string {
     "> Typed admin panels for Laravel for Rust, Laravel Go, and Laravel PHP. Servers declare resources, tables, forms, policies, and dashboard widgets in typed Rust, Go, or PHP and emit language-neutral JSON schema v1 rendered by an embedded React interface built on Tino Design System v2.",
     "",
     `- Source repository: ${GITHUB_REPO_URL}`,
+    `- 12 sample industries in the browser, no sign-in: ${SITE_URL}/demo`,
     `- Live Rust demo: ${SITE_URL}/rust/admin`,
     `- Live Go demo: ${SITE_URL}/go/admin`,
   ];

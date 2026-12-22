@@ -200,6 +200,7 @@ export interface HomeContent {
   demoBody: string;
   demoPickerAria: string;
   demoShots: DemoShot[];
+  demoIndustriesCta: string;
   demoRustCta: string;
   demoGoCta: string;
   demoAccountLabel: string;
@@ -426,6 +427,7 @@ const vi: HomeContent = {
       alt: "Form sửa sản phẩm: thông tin bên trái, giá và kho bên phải",
     },
   ],
+  demoIndustriesCta: "Thử 12 ngành ngay trong trình duyệt",
   demoRustCta: "Mở demo Laravel for Rust",
   demoGoCta: "Mở demo Laravel Go",
   demoAccountLabel: "Tài khoản demo",
@@ -469,7 +471,7 @@ const vi: HomeContent = {
     {
       id: "faq-demo",
       q: "Có chỗ thử trước không?",
-      a: "Có. Hai bản Shop chạy trực tuyến ở /rust/admin và /go/admin (dữ liệu mẫu tự đặt lại mỗi 30 phút), dùng chung bộ hiển thị React với bản PHP. Bạn có thể chạy Shop PHP tại máy bằng cd php/examples/shop && php artisan serve.",
+      a: "Có. Trang /demo có 12 ngành mẫu (phòng khám, nhà hàng, kho hàng…) chạy ngay trong trình duyệt, không cần đăng nhập, đổi ngành và bộ màu tuỳ ý. Hai bản Shop chạy trực tuyến ở /rust/admin và /go/admin (dữ liệu mẫu tự đặt lại mỗi 30 phút), dùng chung bộ hiển thị React với bản PHP. Bạn có thể chạy Shop PHP tại máy bằng cd php/examples/shop && php artisan serve.",
     },
   ],
   ctaTitle: "Resource đầu tiên của bạn, trong vài phút.",
@@ -690,6 +692,7 @@ const en: HomeContent = {
       alt: "Product edit form: details on the left, pricing and inventory on the right",
     },
   ],
+  demoIndustriesCta: "Try 12 industries in your browser",
   demoRustCta: "Open Laravel for Rust demo",
   demoGoCta: "Open Laravel Go demo",
   demoAccountLabel: "Demo account",
@@ -733,7 +736,7 @@ const en: HomeContent = {
     {
       id: "faq-demo",
       q: "Can I try it before installing?",
-      a: "Yes. Two live Shop demos run at /rust/admin and /go/admin (sample data resets every 30 minutes) and share the same React renderer as PHP. Run the PHP Shop locally with cd php/examples/shop && php artisan serve.",
+      a: "Yes. /demo has 12 sample industries (clinic, restaurant, warehouse, and more) that run in your browser with no sign-in; switch industry and colours as you like. The sample screens are in Vietnamese. Two live Shop demos run at /rust/admin and /go/admin (sample data resets every 30 minutes) and share the same React renderer as PHP. Run the PHP Shop locally with cd php/examples/shop && php artisan serve.",
     },
   ],
   ctaTitle: "Your first resource, in minutes.",

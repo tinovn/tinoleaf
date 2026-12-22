@@ -59,12 +59,13 @@ export function toggleSiteLangPath(pathname: string, next: Lang): string {
 
 /**
  * True only for HTML routes served by Next.js client navigation
- * (excludes external links, `/rust` and `/go` live demos, and raw `.md` / `.txt` / `.xml` / `.json` assets).
+ * (excludes external links, `/rust`, `/go`, and `/demo` live demos, and raw `.md` / `.txt` / `.xml` / `.json` assets).
  */
 export function isInternalSitePath(href: string): boolean {
   if (!href.startsWith("/") || href.startsWith("//")) return false;
   const path = href.split(/[?#]/, 1)[0] ?? "";
   if (path === "/rust" || path.startsWith("/rust/")) return false;
+  if (path === "/demo" || path.startsWith("/demo/")) return false;
   if (path === "/go" || path.startsWith("/go/")) return false;
   if (/\.(?:md|txt|xml|json)$/i.test(path)) return false;
   return true;
