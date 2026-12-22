@@ -513,4 +513,13 @@ export const en: Text = {
   appearanceCornersRound: "Round",
   appearanceCornersSoft: "Soft",
   appearanceReset: "Reset to default",
+  // Donut chart, table view, and CSV download (1.19)
+  chartViewModeLabel: "Chart display mode",
+  chartViewChart: "Chart",
+  chartViewTable: "Table",
+  chartDownloadCsv: "Download CSV",
+  chartColCategory: "Item",
+  chartColShare: "Share",
+  chartOtherSlice: "Other",
+  chartTotalLabel: "Total",
 };
