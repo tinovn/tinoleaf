@@ -74,12 +74,12 @@ Stat::money('Revenue', static fn (WidgetContext $ctx): StatValue => StatValue::o
     ->description('Compared to last month');
 ```
 
-### `StatValue::of`, `trend`, `badge`, `description` {#stat-value}
+### `StatValue::of`, `trend`, `badge`, `description`, `sparkline` {#stat-value}
 
-`StatValue::of` accepts finite numbers (`NAN` or `INF` causes that widget alone to answer `500`). `->trend(float)` adds a signed percent chip (`+12.1%` green, negative red, `0.0%` neutral; `NAN`/`INF` trends omit the chip); `->badge($label, Color)` takes precedence over `->trend(..)`; `->description(..)` overrides `Stat::description`.
+`StatValue::of` accepts finite numbers (`NAN` or `INF` causes that widget alone to answer `500`). `->trend(float)` adds a signed percent chip (`+12.1%` green, negative red, `0.0%` neutral; `NAN`/`INF` trends omit the chip); `->badge($label, Color)` takes precedence over `->trend(..)`; `->description(..)` overrides `Stat::description`; `->sparkline($points)` attaches `2..60` finite trend points drawn inside the KPI card (fewer than `2` points are omitted; `> 60` points or `NAN`/`INF` fails that widget alone with `500`).
 
-```php check="StatValue,of,trend,badge,description,Color"
-$growing = StatValue::of(128400000)->trend(12.1);
+```php check="StatValue,of,trend,badge,description,sparkline,Color"
+$growing = StatValue::of(128400000)->trend(12.1)->sparkline([12500000, 18400000, 15200000, 22100000]);
 $alert = StatValue::of(3)->badge('Low stock', Color::Warning)->description('Items below threshold');
 ```
 

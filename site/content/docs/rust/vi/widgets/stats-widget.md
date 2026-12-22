@@ -74,12 +74,14 @@ Stat::<User>::money("Doanh thu", |_ctx| async { Ok(StatValue::new(128_400_000)) 
     .description("So với tháng trước")
 ```
 
-### `StatValue::new`, `trend`, `badge`, `description` {#stat-value}
+### `StatValue::new`, `trend`, `badge`, `description`, `sparkline` {#stat-value}
 
-`StatValue::new` nhận số hữu hạn (`NaN` hoặc vô cực sẽ khiến riêng widget đó trả `500` để không phát JSON lỗi). `.trend(f64)` gắn chip phần trăm tăng/giảm (`+12,1%` xanh, âm màu đỏ, `0,0%` trung tính; vô cực tự bỏ chip); `.badge(label, Color)` ưu tiên cao hơn `.trend(..)`; `.description(..)` ghi đè chú thích của `Stat`.
+`StatValue::new` nhận số hữu hạn (`NaN` hoặc vô cực sẽ khiến riêng widget đó trả `500` để không phát JSON lỗi). `.trend(f64)` gắn chip phần trăm tăng/giảm (`+12,1%` xanh, âm màu đỏ, `0,0%` trung tính; vô cực tự bỏ chip); `.badge(label, Color)` ưu tiên cao hơn `.trend(..)`; `.description(..)` ghi đè chú thích của `Stat`; `.sparkline(points)` gắn `2..=60` điểm xu hướng hữu hạn vẽ thành đường nhỏ ngay trong thẻ KPI (mảng `< 2` điểm tự lược bỏ, `> 60` điểm hoặc `NaN`/`Inf` trả lỗi `500` cô lập).
 
-```rust check="StatValue,Color,new,trend,badge,description,Warning"
-let growing = StatValue::new(128_400_000).trend(12.1);
+```rust check="StatValue,Color,new,trend,badge,description,sparkline,Warning"
+let growing = StatValue::new(128_400_000)
+    .trend(12.1)
+    .sparkline([12_500_000_i64, 18_400_000, 15_200_000, 22_100_000]);
 let alert = StatValue::new(3)
     .badge("Cần nhập", Color::Warning)
     .description("Mặt hàng dưới định mức");
