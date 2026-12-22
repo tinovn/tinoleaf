@@ -19,7 +19,7 @@ client := tests.New(t)
 | Renderer schema version | Embedded `go/dist/BUILD.txt` must match `tinoleaf.SchemaVersion` (`1`) |
 | Multiple panels | Several panels may share one user type `U` side by side (such as `/admin` and `/warehouse`); duplicate panel IDs, duplicate paths, or nested paths (such as `/admin` and `/admin/stock`) stop boot |
 | Panel `Access`, `Locale`, and `Timezone` | `.Access(..)` must be non-nil; `.Locale(..)` must be `tinoleaf.Vi` or `tinoleaf.En`; `.Timezone(..)` must be a valid IANA time zone loadable by `time.LoadLocation` |
-| Panel `Path`, `BrandColor`, `ChromeColor`, `AssetPrefix`, `LoginHero`, and `ContextPicker` | `Path` looks like `/admin` (lowercase ASCII, digits, `-`, `_`) and is not `/vendor` or under `/vendor/`; `BrandColor` and `ChromeColor` (when set) must be `#rrggbb`; `AssetPrefix` (if non-empty) starts with `/`, does not end with `/`, and contains no `//`, `\`, `?`, `#`, `"`, or whitespace; `.LoginHero(..)` and `.LoginScene()` cannot be combined; `LoginHero` and `ContextPicker` must be non-nil with safe root-relative URLs (`≤ 2048` chars), `1..40` char labels, `1..120` char title, and `1..240` char text |
+| Panel `Path`, `BrandColor`, `ChromeColor`, `Appearance`, `AssetPrefix`, `LoginHero`, and `ContextPicker` | `Path` looks like `/admin` (lowercase ASCII, digits, `-`, `_`) and is not `/vendor` or under `/vendor/`; `BrandColor` and `ChromeColor` (when set) must be `#rrggbb`; `Appearance` must be non-nil with valid `Palette`/`Font`/`Corners` keys and cannot combine `Palette` with `BrandColor` or `ChromeColor`; `AssetPrefix` (if non-empty) starts with `/`, does not end with `/`, and contains no `//`, `\`, `?`, `#`, `"`, or whitespace; `.LoginHero(..)` and `.LoginScene()` cannot be combined; `LoginHero` and `ContextPicker` must be non-nil with safe root-relative URLs (`≤ 2048` chars), `1..40` char labels, `1..120` char title, and `1..240` char text |
 | Profile, notifications, staff, and demo logins | `PasswordMinLength` is `8..128`; `TwoFactor(issuer)` is 1–60 chars without `:`; `NotificationsPollSeconds` is `30..300` and requires `DatabaseNotifications()`; `EnvironmentLabel` is 1–40 chars; at most 5 demo logins with non-empty label, email, and password |
 | Resource `Query` and policies | `Query`, `CanViewAny`, `CanView`, `CanCreate`, `CanUpdate`, and `CanDelete` must all be non-nil |
 | Unique slugs and models | Every `Resource.Slug` must be 1–64 lowercase ASCII/digit/`-` characters and unique (`profile` is reserved when `Panel.Profile` is set); each model struct `M` may have at most one resource per panel |
@@ -34,6 +34,7 @@ client := tests.New(t)
 
 :::cards
 - panels | Panels | Review all `NewPanel` configuration methods.
+- panels/appearance | Panel appearance | Configure palettes, UI fonts, corners, and the user Appearance drawer.
 - panels/custom-pages | Custom pages | Build standalone `NewCustomPage[U]` screens with deny-by-default block gates.
 - panels/multiple-panels | Multiple panels | Run several panels side by side on the same user type.
 - guides/databases-and-search | Databases and search | Accent-insensitive Vietnamese search works across SQLite, PostgreSQL, and MySQL with no startup warning.

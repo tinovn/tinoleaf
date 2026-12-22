@@ -103,6 +103,7 @@ When a panel uses `.locale(Locale::Vi)` (the default), Tinoleaf translates defau
 - Sign-in and sign-out routes (`_login`, `_logout`) keep their own messages and are not rewritten.
 
 :::cards
+- panels/appearance | Panel appearance | Configure default colour palettes, UI fonts, corner styles, and the optional user Appearance drawer.
 - panels/custom-pages | Custom pages | Compose widget strips, resource-backed tables, and typed forms on a standalone `CustomPage<U>`.
 - panels/multiple-panels | Multiple panels in one application | Register several panels, scope per-panel `access`, use the panel switcher, and scaffold with `--panel`.
 - navigation/global-search | Global search (⌘K) | Declare globally searchable columns on resources and customize the Topbar placeholder.
