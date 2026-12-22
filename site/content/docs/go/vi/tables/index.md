@@ -25,6 +25,7 @@ order: 50
 | `.AdvancedFilters()` | Mở khung dựng câu điều kiện nâng cao (`?rules=`, tối đa 10 dòng `và`/`hoặc`) từ các cột không nhạy cảm của bảng; bổ sung hoặc ghi đè bằng `.AdvancedFilterField(..)` / `.AdvancedFilterFields(..)` |
 | `.Tab(..)`, `.Tabs(..)`, `.DefaultTab(..)` | Khai báo tối đa 12 tab lọc định sẵn `TableTab` trên dải `PageTabs`, kèm huy hiệu số đếm bất đồng bộ `.Badge()` theo phạm vi quyền |
 | `.SavedViews()` | Cho phép người dùng lưu, đổi tên, cập nhật và xoá lối tắt cá nhân hoặc chia sẻ nhóm trên cùng dải `PageTabs` (cần `Panel.SavedViews`) |
+| `.QuickView()` | Bật ngăn xem nhanh bên phải (`?preview=<key>`) ngay trên trang danh sách, dùng lại `Infolist`, `CanView` và `HeaderActions` |
 | `.DefaultSort(&p.Col, dir)` | Cột và chiều sắp xếp ban đầu `tinoleaf.Asc` / `tinoleaf.Desc` (mặc định khoá chính giảm dần) |
 | `.Reorderable(&c.Position)` | Bật kéo thả / bàn phím sắp xếp dòng, ghi thứ tự `1..n` vào cột số nguyên và sắp mặc định theo cột đó |
 | `.BeforeReorder(fn)` | Hook chạy trong transaction `_reorder` với danh sách bản ghi theo thứ tự mới; trả `*web.InputError` để chặn `422` |
@@ -93,6 +94,7 @@ tinoleaf.NewTable().
 - tables/columns | Các loại cột | Cấu hình sáu loại cột Go, dòng phụ `.Description(..)`, nhãn màu và ẩn cột trên màn hẹp.
 - tables/search-and-filters | Tìm kiếm và bộ lọc | Tìm tiếng Việt không dấu trên SQLite, PostgreSQL và MySQL, lọc theo quan hệ, chip lọc và sắp xếp.
 - tables/shortcuts-and-tabs | Dải lối tắt và góc nhìn đã lưu | Gộp tab lọc định sẵn có huy hiệu đếm bất đồng bộ và lối tắt cá nhân / chia sẻ nhóm trên một dải PageTabs.
+- tables/quick-view | Ngăn xem nhanh | Tra cứu chi tiết bản ghi, đối chiếu dữ liệu đang che và chạy thao tác ngay trên trang danh sách.
 - tables/summaries | Thanh tổng theo lựa chọn | Hiển thị Tổng, Trung bình, Thấp nhất và Cao nhất của truy vấn đang lọc ở chân bảng và đối soát tức thì theo dòng tick.
 - guides/databases-and-search | Cơ sở dữ liệu và tìm kiếm | Xem biểu thức gấp dấu theo dialect và cách đánh chỉ mục cho bảng lớn.
 - tables/sqlitefold | Gói sqlitefold và fold | Cơ chế tăng tốc tìm tiếng Việt không dấu trên SQLite với `go/sqlitefold` và `go/fold`.

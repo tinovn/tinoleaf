@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Quick-view drawer on list pages** (`Table::quick_view()` in Rust, `Table.QuickView()` in Go, `Table::quickView()` in PHP; off by default, `schema/v1` `1.20`): opens a right-side `Drawer` (`640 px`) directly over the list page via a row **Quick view** button or pressing `Space` on a focused `<tr>`, synced to `?preview=<key>` (`pushState` on open, `replaceState` when stepping Previous/Next across viewable rows on the current page, browser Back or close returns cleanly to the list). Reuses `R::infolist()` (embedded on the list `_schema` when enabled), `R::can_view(user, &record)` (`_can.view` emitted on `_rows` even without `ViewAction`), and record `header_actions()` (returned in `InfolistRecord.title` and `InfolistRecord.actions` only after `can_view` passes, never leaking columns omitted from `infolist`, and stripping `quick_view` on embedded `RelationManager` and `PageTable` tables). Enabled on Shop `CustomerResource` across Rust, Go, and PHP with the `upgrade-vip` header action.
+
 ## [0.3.2] - 2026-12-22
 
 Conflict warnings, Vietnamese business data, and richer charts (`schema/v1` `1.19`, additive). Every feature is opt-in: panels that do not call the new methods keep the exact `0.3.1` JSON.
