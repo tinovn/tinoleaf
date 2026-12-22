@@ -44,6 +44,7 @@ pub(crate) async fn show<U: Authenticatable>(
     let mut relations = Vec::new();
     let mut page_description = None;
     let mut page_blocks = Vec::new();
+    let mut list_kpis = None;
     let (meta, table, form, actions, cluster_slug) = match segments.as_slice() {
         [""] => (
             PageMeta {
@@ -102,6 +103,7 @@ pub(crate) async fn show<U: Authenticatable>(
                         || table.bulk_actions.contains(&BulkAction::BulkDelete),
                 };
                 let cluster_slug = panel.cluster_for_resource(slug).map(|cluster| cluster.slug.as_str());
+                list_kpis = resource.list_kpis_spec(&user, &table);
                 (
                     PageMeta {
                         kind: PageKind::List,
@@ -290,7 +292,7 @@ pub(crate) async fn show<U: Authenticatable>(
                 .map(|period| period.schema(panel.locale)),
             _ => None,
         },
-        list_kpis: None,
+        list_kpis,
     }))
 }
 

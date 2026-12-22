@@ -452,13 +452,13 @@ impl<U: Send + Sync + 'static> Panel<U> {
             check_reorder(&format!("`{slug}` table"), resource.user_type(), &table).or_else(fail)?;
             check_csv(slug, resource.model(), resource.user_type(), &table, &form).or_else(fail)?;
         }
-        let mut widgets = HashSet::new();
+        let mut widgets: HashSet<String> = HashSet::new();
         for widget in &self.widgets {
             let id = widget.0.id();
             if !valid_slug(id) {
                 return fail(format!("widget id `{id}` must use lowercase letters, digits and `-`."));
             }
-            if !widgets.insert(id) {
+            if !widgets.insert(id.to_owned()) {
                 return fail(format!("two widgets use the id `{id}`."));
             }
             if let Some((slug, model)) = widget.0.resource()
@@ -485,6 +485,10 @@ impl<U: Send + Sync + 'static> Panel<U> {
             widget.0.check().or_else(fail)?;
         }
         check_custom_pages(self, &slugs, &cluster_slugs, &registered, &models, &mut widgets).or_else(fail)?;
+        for resource in self.resources() {
+            let table = resource.table();
+            resource.check_list_kpis(&table, &mut widgets).or_else(fail)?;
+        }
         if let Some(period) = &self.dashboard_period {
             period.check().or_else(fail)?;
         }
@@ -2609,13 +2613,13 @@ fn check_csv(
     Ok(())
 }
 
-fn check_custom_pages<'a, U: Send + Sync + 'static>(
-    panel: &'a Panel<U>,
+fn check_custom_pages<U: Send + Sync + 'static>(
+    panel: &Panel<U>,
     resource_slugs: &HashSet<&str>,
     cluster_slugs: &HashSet<&str>,
     registered: &HashMap<&'static str, std::any::TypeId>,
     models: &HashSet<std::any::TypeId>,
-    widget_ids: &mut HashSet<&'a str>,
+    widget_ids: &mut HashSet<String>,
 ) -> Result<(), String> {
     let user_type = (std::any::TypeId::of::<U>(), std::any::type_name::<U>());
     let mut custom_slugs = HashSet::new();
@@ -2693,7 +2697,7 @@ fn check_custom_pages<'a, U: Send + Sync + 'static>(
                         if !valid_slug(wid) {
                             return Err(format!("widget id `{wid}` must use lowercase letters, digits and `-`."));
                         }
-                        if !widget_ids.insert(wid) {
+                        if !widget_ids.insert(wid.to_owned()) {
                             return Err(format!("two widgets use the id `{wid}`."));
                         }
                         if let Some((res_slug, model)) = widget.0.resource()
