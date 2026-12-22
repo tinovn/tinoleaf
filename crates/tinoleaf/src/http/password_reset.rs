@@ -87,6 +87,8 @@ pub(crate) async fn forgot<U: Authenticatable + Serialize>(
     let Some(setup) = panel.password_reset.clone() else {
         return Err(not_found());
     };
+    // The same 500 for every email while the key is missing: no token is made or checked without it.
+    app_key()?;
     let locale = panel.locale;
     let input: ForgotPasswordInput = request.validate().await?;
     let email = input.email.as_deref().map(str::trim).unwrap_or_default();
@@ -175,6 +177,7 @@ pub(crate) async fn reset<U: Authenticatable + Serialize>(
     let Some(setup) = panel.password_reset.clone() else {
         return Err(not_found());
     };
+    app_key()?;
     let locale = panel.locale;
     let min = setup.config.min_length(panel.profile.as_ref());
     let input: ResetPasswordInput = request.validate().await?;
@@ -238,12 +241,20 @@ pub(crate) async fn reset<U: Authenticatable + Serialize>(
 }
 
 /// HMAC-SHA256 with `APP_KEY` of `panel_id \n token \n email`, the email in the form login counters use.
-fn signature(panel_id: &str, token: &str, email: &str) -> laravel::Result<Hmac<Sha256>> {
-    let config = laravel::config();
-    let key = config.app.key.as_deref().unwrap_or_default();
-    if key.is_empty() {
-        return Err(laravel::Error::msg("Tinoleaf: password reset links need APP_KEY"));
+/// `APP_KEY`, which signs reset links: an error while it is missing or shorter than 32 characters. The boot
+/// refuses a short key but lets a missing one through, so that `key:generate` can still run.
+fn app_key() -> laravel::Result<String> {
+    let key = laravel::config().app.key.clone().unwrap_or_default();
+    if key.chars().count() < 32 {
+        return Err(laravel::Error::msg(
+            "Tinoleaf: password reset links need an APP_KEY of at least 32 characters; run `key:generate`",
+        ));
     }
+    Ok(key)
+}
+
+fn signature(panel_id: &str, token: &str, email: &str) -> laravel::Result<Hmac<Sha256>> {
+    let key = app_key()?;
     let mut mac = Hmac::<Sha256>::new_from_slice(key.as_bytes()).expect("HMAC takes any key length");
     mac.update(panel_id.as_bytes());
     mac.update(b"\n");

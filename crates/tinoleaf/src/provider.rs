@@ -150,14 +150,16 @@ fn check_cache_store() -> laravel::Result<()> {
     }
 }
 
-/// Reset links are signed with `APP_KEY`: without a long one anybody could forge them.
+/// Reset links are signed with `APP_KEY`: a short one would let anybody forge them. A missing key does not
+/// stop the boot, so that `key:generate` can run on a fresh install; the reset endpoints then answer 500.
 fn check_app_key(panel: &str) -> laravel::Result<()> {
     let config = laravel::config();
-    if config.app.key.as_deref().unwrap_or_default().chars().count() < 32 {
+    let length = config.app.key.as_deref().unwrap_or_default().chars().count();
+    if length > 0 && length < 32 {
         return Err(laravel::abort_with(
             500,
             format!(
-                "Tinoleaf panel `{panel}`: password_reset signs its links with APP_KEY, which is missing or shorter than 32 characters; run `key:generate`."
+                "Tinoleaf panel `{panel}`: password_reset signs its links with APP_KEY, which is shorter than 32 characters; run `key:generate --force`."
             ),
         ));
     }

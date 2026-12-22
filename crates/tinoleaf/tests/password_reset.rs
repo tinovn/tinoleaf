@@ -385,3 +385,20 @@ async fn the_link_needs_csrf_like_every_other_write(app: Application) {
         .assert_status(403)
         .assert_json_path("message", "CSRF token mismatch.");
 }
+
+fn create_without_app_key() -> Application {
+    configure().with_envs([("APP_KEY", "")]).create()
+}
+
+#[laravel::test(app = create_without_app_key)]
+async fn without_app_key_both_endpoints_fail_the_same_for_every_email(app: Application) {
+    let fake = mail::fake();
+    let admin = user("admin").await;
+    forgot(&app, &admin.email).await.assert_status(500);
+    forgot(&app, "nobody@example.com").await.assert_status(500);
+    reset(&app, &admin.email, &"t".repeat(43)).await.assert_status(500);
+    reset(&app, "nobody@example.com", &"t".repeat(43))
+        .await
+        .assert_status(500);
+    assert!(links(&fake).is_empty());
+}

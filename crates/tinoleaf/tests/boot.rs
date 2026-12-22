@@ -577,4 +577,8 @@ async fn password_reset_needs_a_long_app_key() {
     ))
     .await
     .expect("the test app key is long enough");
+    // A fresh install has no key yet: the boot goes on so that `key:generate` can run.
+    boot(common::configure_with(TinoleafServiceProvider::new().panel(reset_panel)).with_envs([("APP_KEY", "")]))
+        .await
+        .expect("a missing key does not stop the boot");
 }
