@@ -17,7 +17,9 @@ use serde_json::Value;
 use std::sync::Arc;
 
 use super::actions::{BulkInput, MAX_IDS};
-use super::records::{apply_reorder, check_field_relations, find, in_scope, parse_reorder_keys, prepare_write};
+use super::records::{
+    apply_reorder, check_field_relations, find, in_scope, parse_reorder_keys, prepare_write, validate_with_deferred,
+};
 use super::rows::{self, RowsQuery};
 use super::support::{current_user, fields_and_key, forbidden, not_found, parse_key, transaction};
 use super::{conflict, reorder_access, trash};
@@ -134,7 +136,7 @@ pub(crate) async fn has_many<R: Resource>(
             }
             let prepared = prepare_write(panel.locale, &form.fields, request, None)?;
             pin_input(request)?;
-            let input: R::CreateInput = request.validate().await?;
+            let input: R::CreateInput = validate_with_deferred(request, prepared.deferred_errors).await?;
             check_field_relations(panel, &user, &form.fields, &prepared.body).await?;
             let key = transaction::<R::Model, _>(async move || {
                 let mut child = R::create(input).await?;
@@ -183,7 +185,7 @@ pub(crate) async fn has_many<R: Resource>(
                     let (held, _) = fields_and_key(&child, <R::Model as Model>::META.key.name())?;
                     let prepared = prepare_write(panel.locale, &form.fields, request, Some(&held))?;
                     pin_input(request)?;
-                    let input: R::UpdateInput = request.validate().await?;
+                    let input: R::UpdateInput = validate_with_deferred(request, prepared.deferred_errors).await?;
                     check_field_relations(panel, &user, &form.fields, &prepared.body).await?;
                     let mut child = R::update(child, input).await?;
                     foreign.pin(&mut child, parent_key).await?;
@@ -199,7 +201,7 @@ pub(crate) async fn has_many<R: Resource>(
             let (held, _) = fields_and_key(&child, <R::Model as Model>::META.key.name())?;
             let prepared = prepare_write(panel.locale, &form.fields, request, Some(&held))?;
             pin_input(request)?;
-            let input: R::UpdateInput = request.validate().await?;
+            let input: R::UpdateInput = validate_with_deferred(request, prepared.deferred_errors).await?;
             check_field_relations(panel, &user, &form.fields, &prepared.body).await?;
             let key = transaction::<R::Model, _>(async move || {
                 let mut child = R::update(child, input).await?;

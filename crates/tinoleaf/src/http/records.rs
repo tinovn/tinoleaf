@@ -13,7 +13,7 @@ use laravel::auth::{Auth, Authenticatable};
 use laravel::http::{Created, Json, Request, Response, StatusCode};
 use laravel::model::Model;
 use laravel::routing::Params;
-use laravel::validation::{InvalidInput, ValidationError, invalid};
+use laravel::validation::{InvalidInput, ValidatesRequest, ValidationError, invalid};
 use serde_json::{Map, Value};
 use std::sync::Arc;
 
@@ -236,6 +236,68 @@ pub(crate) async fn titles<R: Resource>(
 pub(crate) struct PreparedWrite {
     pub(crate) body: Map<String, Value>,
     pub(crate) option_checks: Vec<PendingOptionCheck>,
+    pub(crate) deferred_errors: InvalidInput,
+}
+
+pub(crate) fn merge_deferred_errors(
+    base: Option<InvalidInput>,
+    deferred: InvalidInput,
+    prefix: &str,
+) -> Option<InvalidInput> {
+    if deferred.errors().is_empty() {
+        return base;
+    }
+    let mut out = base.unwrap_or_default();
+    for (field, msgs) in deferred.errors() {
+        let key = if prefix.is_empty() {
+            field.clone()
+        } else {
+            format!("{prefix}{field}")
+        };
+        if !out.errors().contains_key(&key) {
+            for msg in msgs {
+                out.add(key.clone(), msg.clone());
+            }
+        }
+    }
+    Some(out)
+}
+
+pub(crate) async fn validate_with_deferred<In: serde::de::DeserializeOwned + ValidatesRequest + Send>(
+    request: &Request,
+    deferred: InvalidInput,
+) -> laravel::Result<In> {
+    match request.validate::<In>().await {
+        Ok(input) => match merge_deferred_errors(None, deferred, "") {
+            Some(invalid) => Err(ValidationError::Invalid(invalid).into()),
+            None => Ok(input),
+        },
+        Err(ValidationError::Invalid(invalid)) => {
+            let merged = merge_deferred_errors(Some(invalid), deferred, "").unwrap_or_default();
+            Err(ValidationError::Invalid(merged).into())
+        }
+        Err(ValidationError::Failed(error)) => Err(error),
+    }
+}
+
+pub(crate) fn merge_validation_result_with_deferred<T>(
+    res: laravel::Result<T>,
+    deferred: InvalidInput,
+    prefix: &str,
+) -> laravel::Result<T> {
+    match res {
+        Ok(val) => match merge_deferred_errors(None, deferred, prefix) {
+            Some(invalid) => Err(ValidationError::Invalid(invalid).into()),
+            None => Ok(val),
+        },
+        Err(err) => match err.downcast_ref::<InvalidInput>() {
+            Some(invalid) => {
+                let merged = merge_deferred_errors(Some(invalid.clone()), deferred, prefix).unwrap_or_default();
+                Err(ValidationError::Invalid(merged).into())
+            }
+            None => Err(err),
+        },
+    }
 }
 
 /// Applies `disabled`, `visible_when`, `disabled_when`, `JsonInput`, and `Repeater` rules before
@@ -274,6 +336,7 @@ pub(crate) fn prepare_write(
     Ok(PreparedWrite {
         body,
         option_checks: edits.option_checks,
+        deferred_errors: edits.deferred_errors,
     })
 }
 
@@ -289,12 +352,14 @@ pub(crate) fn prepare_action_data(
         return Ok(PreparedWrite {
             body: data,
             option_checks: Vec::new(),
+            deferred_errors: InvalidInput::new(),
         });
     }
     let edits = prepare_field_map(locale, fields, &mut data, None, true)?;
     Ok(PreparedWrite {
         body: data,
         option_checks: edits.option_checks,
+        deferred_errors: edits.deferred_errors,
     })
 }
 
@@ -302,6 +367,7 @@ struct FieldMapEdits {
     removed: Vec<String>,
     replaced: Map<String, Value>,
     option_checks: Vec<PendingOptionCheck>,
+    deferred_errors: InvalidInput,
 }
 
 fn prepare_field_map(
@@ -370,6 +436,7 @@ fn prepare_field_map(
     }
 
     let mut errors = InvalidInput::new();
+    let mut deferred_errors = InvalidInput::new();
     for (idx, field) in fields.iter().enumerate() {
         let name = &field.schema.name;
         if let Some(storage) = field.json_storage {
@@ -425,17 +492,22 @@ fn prepare_field_map(
         }
         if let FieldKind::Radio { options, .. } = &field.schema.kind
             && !hidden_or_locked[idx]
-            && let Some(submitted) = body.get(name)
+            && let Some(submitted) = body.get(name).cloned()
         {
             match submitted {
                 Value::Null => {}
                 Value::String(s) => {
-                    if !s.is_empty() && !options.iter().any(|o| o.value == *s) {
-                        errors.add(name.clone(), crate::i18n::Text::ChoiceNotAllowed.get(locale));
+                    if !s.is_empty() && !options.iter().any(|o| o.value == s) {
+                        deferred_errors.add(name.clone(), crate::i18n::Text::ChoiceNotAllowed.get(locale));
                     }
                 }
                 _ => {
-                    errors.add(name.clone(), crate::i18n::Text::ChoiceNotAllowed.get(locale));
+                    deferred_errors.add(name.clone(), crate::i18n::Text::ChoiceNotAllowed.get(locale));
+                    let fallback = Value::String(options.first().map(|o| o.value.clone()).unwrap_or_default());
+                    replaced.insert(name.clone(), fallback.clone());
+                    if apply_default_on_static_disabled {
+                        body.insert(name.clone(), fallback);
+                    }
                 }
             }
             continue;
@@ -446,6 +518,11 @@ fn prepare_field_map(
             }
             if let Some(submitted) = body.get(name) {
                 let stored = held.and_then(|h| h.get(name));
+                let target_errors = if submitted.is_array() {
+                    &mut deferred_errors
+                } else {
+                    &mut errors
+                };
                 let normalized = repeater_write::normalize_repeater(
                     locale,
                     name,
@@ -453,7 +530,7 @@ fn prepare_field_map(
                     submitted,
                     stored,
                     &[],
-                    &mut errors,
+                    target_errors,
                     &mut option_checks,
                 );
                 body.insert(name.clone(), normalized.clone());
@@ -466,7 +543,7 @@ fn prepare_field_map(
                     &Value::Null,
                     None,
                     &[],
-                    &mut errors,
+                    &mut deferred_errors,
                     &mut option_checks,
                 );
             }
@@ -496,6 +573,7 @@ fn prepare_field_map(
         removed,
         replaced,
         option_checks,
+        deferred_errors,
     })
 }
 
@@ -570,7 +648,7 @@ pub(crate) async fn store<R: Resource>(
     let fields = R::form(Form::new()).into_spec().fields;
     let prepared = prepare_write(panel.locale, &fields, request, None)?;
     let files = uploads::prepare(panel, user_id, R::SLUG, &fields, request, None).await?;
-    let input: R::CreateInput = request.validate().await?;
+    let input: R::CreateInput = validate_with_deferred(request, prepared.deferred_errors).await?;
     check_field_relations(panel, &user, &fields, &prepared.body).await?;
     options::check_field_options(
         panel.locale,
@@ -640,7 +718,7 @@ pub(crate) async fn update<R: Resource>(
             let (held, _) = fields_and_key(&model, <R::Model as Model>::META.key.name())?;
             let prepared = prepare_write(panel.locale, &fields, request, Some(&held))?;
             let files = uploads::prepare(panel, user_id, R::SLUG, &fields, request, Some(&held)).await?;
-            let input: R::UpdateInput = request.validate().await?;
+            let input: R::UpdateInput = validate_with_deferred(request, prepared.deferred_errors).await?;
             check_field_relations(panel, &user, &fields, &prepared.body).await?;
             let form_for_options = merged_context_form(&fields, &prepared.body, &held);
             options::check_field_options(
@@ -672,7 +750,7 @@ pub(crate) async fn update<R: Resource>(
     let (held, _) = fields_and_key(&model, <R::Model as Model>::META.key.name())?;
     let prepared = prepare_write(panel.locale, &fields, request, Some(&held))?;
     let files = uploads::prepare(panel, user_id, R::SLUG, &fields, request, Some(&held)).await?;
-    let input: R::UpdateInput = request.validate().await?;
+    let input: R::UpdateInput = validate_with_deferred(request, prepared.deferred_errors).await?;
     check_field_relations(panel, &user, &fields, &prepared.body).await?;
     let form_for_options = merged_context_form(&fields, &prepared.body, &held);
     options::check_field_options(

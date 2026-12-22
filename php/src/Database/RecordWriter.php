@@ -1135,6 +1135,44 @@ final class RecordWriter
     }
 
     /**
+     * Merges pre-validation field errors (Repeater subfields, JsonInput syntax, VnFormat) with
+     * Laravel Validator errors on the remaining non-errored fields so one 422 reports all errors.
+     *
+     * @param  array<string, list<string>>  $prepErrors
+     * @param  array<string, mixed>  $validatorData
+     * @param  array<string, mixed>  $rules
+     * @return array<string, list<string>>
+     */
+    public static function mergePrepAndValidatorErrors(
+        array $prepErrors,
+        array $validatorData,
+        array $rules,
+    ): array {
+        $erroredRoots = [];
+        foreach (array_keys($prepErrors) as $errKey) {
+            $root = explode('.', (string) $errKey, 2)[0];
+            $erroredRoots[$root] = true;
+        }
+
+        $remainingRules = [];
+        foreach ($rules as $ruleKey => $ruleSet) {
+            $root = explode('.', (string) $ruleKey, 2)[0];
+            if (! isset($erroredRoots[$root])) {
+                $remainingRules[$ruleKey] = $ruleSet;
+            }
+        }
+
+        $merged = $remainingRules !== [] ? self::runValidator($validatorData, $remainingRules) : [];
+        foreach ($prepErrors as $errKey => $msgs) {
+            foreach ($msgs as $msg) {
+                $merged[$errKey][] = $msg;
+            }
+        }
+
+        return $merged;
+    }
+
+    /**
      * Checks that every `Select::relationship` and `MultiSelect::relationship` choice in `$body` belongs
      * to the target resource's `canViewAny($user)` policy and live `query($user)` scope.
      *
@@ -1531,13 +1569,18 @@ final class RecordWriter
 
         $heldState = $isUpdate ? self::buildHeldState($existingRecord, $fields) : null;
         $prep = self::prepareFields($locale, $fields, $rawBody, $heldState, $isUpdate);
-        if ($prep['errors'] !== []) {
-            return ['response' => ValidationText::response($locale, $prep['errors'], $labels), 'commitHooks' => []];
-        }
-
         $body = $prep['body'];
         $skipped = $prep['skipped'];
         $hidden = $prep['hidden'];
+
+        if ($prep['errors'] !== []) {
+            $validatorData = self::buildValidatorData($fields, $body);
+            $rules = $rulesOverride ?? ($isUpdate ? $resourceClass::updateRules($existingRecord) : $resourceClass::createRules());
+            $rules = self::mergeFieldRules($rules, $fields, $skipped, $isUpdate, $prototype);
+            $mergedPrepErrors = self::mergePrepAndValidatorErrors($prep['errors'], $validatorData, $rules);
+
+            return ['response' => ValidationText::response($locale, $mergedPrepErrors, $labels), 'commitHooks' => []];
+        }
 
         // FileUpload staging / ownership verification via UploadStorageContract.
         /** @var list<Closure(): void> $commitHooks */

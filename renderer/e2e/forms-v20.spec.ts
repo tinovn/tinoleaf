@@ -10,7 +10,7 @@
 // 6. Full 401 session expiry -> re-login in 2nd tab -> focus 1st tab -> CSRF refreshed -> Save once (200), plus
 //    different-user login in 2nd tab locks Save with account-changed reload banner.
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
-import { ADMIN, ADMIN_2, ADMIN_STATE, signIn, signOut } from "./fixtures/login";
+import { ADMIN, ADMIN_STATE, KITCHEN, type Account } from "./fixtures/login";
 
 const JSON_ACCEPT = { Accept: "application/json" };
 
@@ -390,47 +390,170 @@ test.describe.serial("v1.20 form upgrades across Shop panels", () => {
       await page.close();
     }
   });
+
+  test("ContextPicker asks before PUT when form is dirty, reloads form & _options on confirmed store switch, and re-arms leave guard", async () => {
+    const page = await context.newPage();
+    try {
+      await page.goto("/admin/products/create");
+      const nameInput = page.getByRole("textbox", { name: "Tên" });
+      await expect(nameInput).toBeVisible();
+
+      const storePicker = page.getByRole("button", { name: /^Cửa hàng làm việc:/ });
+      await expect(storePicker).toContainText("Tất cả cửa hàng");
+
+      await nameInput.fill("Bánh nháp cửa hàng cũ");
+
+      let putStoreCalls = 0;
+      let optionsFetches = 0;
+      page.on("request", (req) => {
+        const pathname = new URL(req.url()).pathname;
+        if (req.method() === "PUT" && pathname === "/shop/working-store") putStoreCalls += 1;
+        if (pathname === "/admin/_options/products/category_id") optionsFetches += 1;
+      });
+
+      // 1. ContextPicker while dirty: asks BEFORE calling PUT /shop/working-store; choosing Stay keeps original store.
+      await storePicker.click();
+      await page
+        .getByRole("listbox", { name: "Cửa hàng làm việc" })
+        .getByRole("option", { name: /Cửa hàng Quận 1/ })
+        .click();
+      const storeStayDialog = page.getByRole("dialog", { name: "Rời trang khi chưa lưu?" });
+      await expect(storeStayDialog).toBeVisible();
+      expect(putStoreCalls).toBe(0);
+
+      await storeStayDialog.getByRole("button", { name: "Ở lại tiếp tục sửa" }).click();
+      await expect(storeStayDialog).toHaveCount(0);
+      expect(putStoreCalls).toBe(0);
+      await expect(storePicker).toContainText("Tất cả cửa hàng");
+      await expect(nameInput).toHaveValue("Bánh nháp cửa hàng cũ");
+
+      // 2. Confirming ContextPicker switch sends PUT /shop/working-store, discards old draft, refreshes _options,
+      //    and re-arms leave guard for subsequent typing in the new store.
+      const optionsBefore = optionsFetches;
+      await storePicker.click();
+      await page
+        .getByRole("listbox", { name: "Cửa hàng làm việc" })
+        .getByRole("option", { name: /Cửa hàng Quận 1/ })
+        .click();
+      const storeDiscardDialog = page.getByRole("dialog", { name: "Rời trang khi chưa lưu?" });
+      await expect(storeDiscardDialog).toBeVisible();
+      const putStoreDone = page.waitForResponse(
+        (res) => res.request().method() === "PUT" && new URL(res.url()).pathname === "/shop/working-store",
+      );
+      const refreshedOptions = page.waitForResponse(
+        (res) => new URL(res.url()).pathname === "/admin/_options/products/category_id",
+      );
+      await storeDiscardDialog.getByRole("button", { name: "Bỏ thay đổi và rời trang" }).click();
+      expect((await putStoreDone).status()).toBe(204);
+      expect((await refreshedOptions).status()).toBe(200);
+      expect(putStoreCalls).toBe(1);
+      expect(optionsFetches).toBeGreaterThan(optionsBefore);
+      await expect(storePicker).toContainText("Cửa hàng Quận 1");
+      await expect(page.getByRole("textbox", { name: "Tên" })).toHaveValue("");
+
+      // 3. Subsequent edit in new store re-arms the leave guard; clear back to clean and restore "Tất cả cửa hàng".
+      await page.getByRole("textbox", { name: "Tên" }).fill("Nháp mới sau đổi cửa hàng");
+      await page.getByRole("navigation").first().getByRole("link", { name: /Đơn hàng/ }).first().click();
+      const rearmedDialog = page.getByRole("dialog", { name: "Rời trang khi chưa lưu?" });
+      await expect(rearmedDialog).toBeVisible();
+      await rearmedDialog.getByRole("button", { name: "Ở lại tiếp tục sửa" }).click();
+
+      await page.getByRole("textbox", { name: "Tên" }).fill("");
+      await storePicker.click();
+      const resetStoreDone = page.waitForResponse(
+        (res) => res.request().method() === "PUT" && new URL(res.url()).pathname === "/shop/working-store",
+      );
+      await page
+        .getByRole("listbox", { name: "Cửa hàng làm việc" })
+        .getByRole("option", { name: "Tất cả cửa hàng" })
+        .click();
+      expect((await resetStoreDone).status()).toBe(204);
+      await expect(page.getByRole("dialog", { name: "Rời trang khi chưa lưu?" })).toHaveCount(0);
+      await expect(storePicker).toContainText("Tất cả cửa hàng");
+    } finally {
+      await page.request
+        .put("/shop/working-store", { headers: JSON_ACCEPT, data: { store: "all" } })
+        .catch(() => undefined);
+      await page.close();
+    }
+  });
 });
 
-test("401 session expiry -> re-login in 2nd tab refreshes CSRF and saves once; different user locks Save", async ({
+async function signInWarehouse(page: Page, account: Account) {
+  await page.goto("/warehouse/login");
+  await page.getByLabel("Email").fill(account.email);
+  await page.getByLabel("Mật khẩu").fill(account.password);
+  const res = page.waitForResponse((r) => new URL(r.url()).pathname === "/warehouse/_login");
+  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  expect((await res).status()).toBe(204);
+  await expect(page).not.toHaveURL(/\/warehouse\/login/);
+  await expect(page.getByRole("button", { name: /^Tài khoản/ })).toBeVisible();
+}
+
+async function signOutWarehouse(page: Page) {
+  await page.getByRole("button", { name: /^Tài khoản/ }).click();
+  await page.getByRole("menuitem", { name: "Đăng xuất" }).click();
+  await expect(page).toHaveURL(/\/warehouse\/login/);
+}
+
+// Runs on the Bếp & Kho panel at `/warehouse`, whose 20-per-15m IP sign-in counter is separate from `/admin`
+// (as in profile.spec.ts) and which never mutates product names in `/admin`.
+test("401 session expiry -> re-login in 2nd tab refreshes CSRF and saves once; different user locks Save; sign-out asks before POST _logout", async ({
   browser,
 }, testInfo) => {
   const { baseURL, locale, timezoneId, viewport } = testInfo.project.use;
   const isolated = await browser.newContext({ baseURL, locale, timezoneId, viewport });
   try {
     const tab1 = await isolated.newPage();
-    await signIn(tab1, ADMIN);
+    await signInWarehouse(tab1, KITCHEN);
 
-    const rowsRes = await tab1.request.get("/admin/_rows/products?q=BK-0142", { headers: JSON_ACCEPT });
+    const rowsRes = await tab1.request.get("/warehouse/_rows/stock?per_page=10", { headers: JSON_ACCEPT });
     expect(rowsRes.status()).toBe(200);
-    const productKey = String(
-      ((await rowsRes.json()) as { data: Array<{ _key: string | number }> }).data[0]!._key,
-    );
+    const rows = ((await rowsRes.json()) as { data: Array<{ _key: string | number; sku?: string }> }).data;
+    const picked = rows.find((r) => r.sku !== "BK-0142") ?? rows[0]!;
+    const stockKey = String(picked._key);
 
-    await tab1.goto(`/admin/products/${encodeURIComponent(productKey)}/edit`);
-    const nameInput = tab1.getByRole("textbox", { name: "Tên" });
-    await expect(nameInput).toHaveValue("Bánh kem dâu 20 cm");
-    await nameInput.fill("Bánh kem dâu 20 cm (phiên mới)");
+    await tab1.goto(`/warehouse/stock/${encodeURIComponent(stockKey)}/edit`);
+    const stockInput = tab1.getByRole("textbox", { name: "Tồn kho" });
+    await expect(stockInput).toBeVisible();
+    const originalStock = await stockInput.inputValue();
+    const nextStock = String((Number.parseInt(originalStock, 10) || 10) + 1);
 
-    // Open Tab 2 and sign out on the server, invalidating Tab 1's session & CSRF token.
+    // 1. Sign-out while dirty asks BEFORE calling POST /warehouse/_logout; Stay keeps session alive.
+    let logoutCalls = 0;
+    tab1.on("request", (req) => {
+      if (req.method() === "POST" && new URL(req.url()).pathname === "/warehouse/_logout") {
+        logoutCalls += 1;
+      }
+    });
+    await stockInput.fill(nextStock);
+    await tab1.getByRole("button", { name: /^Tài khoản/ }).click();
+    await tab1.getByRole("menuitem", { name: "Đăng xuất" }).click();
+    const logoutStayDialog = tab1.getByRole("dialog", { name: "Rời trang khi chưa lưu?" });
+    await expect(logoutStayDialog).toBeVisible();
+    expect(logoutCalls).toBe(0);
+    await logoutStayDialog.getByRole("button", { name: "Ở lại tiếp tục sửa" }).click();
+    await expect(logoutStayDialog).toHaveCount(0);
+    expect(logoutCalls).toBe(0);
+
+    // 2. Open Tab 2 and sign out on the server, invalidating Tab 1's session & CSRF token.
     const tab2 = await isolated.newPage();
-    await tab2.goto("/admin");
-    await signOut(tab2);
+    await tab2.goto("/warehouse");
+    await signOutWarehouse(tab2);
 
-    // Tab 1 tries to Save -> receives 401 -> stays on form with warning banner and new-tab login link!
+    // Tab 1 tries to Save -> receives 401 -> stays on form with warning banner and new-tab `/warehouse/login` link.
     await tab1.bringToFront();
     await tab1.getByRole("button", { name: "Lưu" }).click();
     const expiredAlert = tab1.getByRole("alert").filter({ hasText: "Phiên đăng nhập đã hết" });
     await expect(expiredAlert).toBeVisible();
-    await expect(expiredAlert.getByRole("link", { name: "Mở trang đăng nhập ở tab mới" })).toHaveAttribute(
-      "target",
-      "_blank",
-    );
-    await expect(nameInput).toHaveValue("Bánh kem dâu 20 cm (phiên mới)");
+    const loginLink = expiredAlert.getByRole("link", { name: "Mở trang đăng nhập ở tab mới" });
+    await expect(loginLink).toHaveAttribute("target", "_blank");
+    await expect(loginLink).toHaveAttribute("href", "/warehouse/login");
+    await expect(stockInput).toHaveValue(nextStock);
 
-    // Re-login as the SAME user (ADMIN) in Tab 2 -> return & focus Tab 1 -> banner disappears -> Save succeeds once!
+    // Re-login as the SAME user (KITCHEN) in Tab 2 -> return & focus Tab 1 -> banner disappears -> Save succeeds once!
     await tab2.bringToFront();
-    await signIn(tab2, ADMIN);
+    await signInWarehouse(tab2, KITCHEN);
 
     await tab1.bringToFront();
     await tab1.evaluate(() => window.dispatchEvent(new Event("focus")));
@@ -440,26 +563,54 @@ test("401 session expiry -> re-login in 2nd tab refreshes CSRF and saves once; d
     tab1.on("response", (res) => {
       if (
         res.request().method() === "PATCH" &&
-        new URL(res.url()).pathname === `/admin/_records/products/${encodeURIComponent(productKey)}`
+        new URL(res.url()).pathname === `/warehouse/_records/stock/${encodeURIComponent(stockKey)}`
       ) {
         patchStatuses.push(res.status());
       }
     });
 
+    const firstPatch = tab1.waitForResponse(
+      (res) =>
+        res.request().method() === "PATCH" &&
+        new URL(res.url()).pathname === `/warehouse/_records/stock/${encodeURIComponent(stockKey)}`,
+    );
     await tab1.getByRole("button", { name: "Lưu" }).click();
+    expect((await firstPatch).status()).toBe(200);
     await expect(tab1.getByText("Đã lưu thay đổi")).toBeVisible();
     expect(patchStatuses).toEqual([200]);
 
-    // Restore original product name before testing account-switch lock.
-    await nameInput.fill("Bánh kem dâu 20 cm");
+    // Restore original stock right away while signed in as KITCHEN.
+    await stockInput.fill(originalStock);
+    const restorePatch = tab1.waitForResponse(
+      (res) =>
+        res.request().method() === "PATCH" &&
+        new URL(res.url()).pathname === `/warehouse/_records/stock/${encodeURIComponent(stockKey)}`,
+    );
     await tab1.getByRole("button", { name: "Lưu" }).click();
-    await expect(tab1.getByText("Đã lưu thay đổi").first()).toBeVisible();
+    expect((await restorePatch).status()).toBe(200);
 
-    // Now make Tab 1 dirty again, sign in as ADMIN_2 (a different account) in Tab 2, and focus Tab 1 -> Save MUST lock!
-    await nameInput.fill("Sửa bởi người thứ nhất");
+    // 3. Confirmed sign-out while dirty navigates once to `/warehouse/login` without a second prompt.
+    await stockInput.fill(nextStock);
+    await tab1.getByRole("button", { name: /^Tài khoản/ }).click();
+    await tab1.getByRole("menuitem", { name: "Đăng xuất" }).click();
+    const logoutDiscardDialog = tab1.getByRole("dialog", { name: "Rời trang khi chưa lưu?" });
+    await expect(logoutDiscardDialog).toBeVisible();
+    expect(logoutCalls).toBe(0);
+    await logoutDiscardDialog.getByRole("button", { name: "Bỏ thay đổi và rời trang" }).click();
+    await expect(tab1).toHaveURL(/\/warehouse\/login$/);
+    expect(logoutCalls).toBe(1);
+    await expect(tab1.getByRole("dialog")).toHaveCount(0);
+
+    // 4. Re-open dirty form as KITCHEN, then sign in as ADMIN (different account) in Tab 2 -> focus Tab 1 -> Save locks!
+    await signInWarehouse(tab1, KITCHEN);
+    await tab1.goto(`/warehouse/stock/${encodeURIComponent(stockKey)}/edit`);
+    await expect(stockInput).toHaveValue(originalStock);
+    await stockInput.fill(nextStock);
+
     await tab2.bringToFront();
-    await signOut(tab2);
-    await signIn(tab2, ADMIN_2);
+    await tab2.goto("/warehouse");
+    await signOutWarehouse(tab2);
+    await signInWarehouse(tab2, ADMIN);
 
     await tab1.bringToFront();
     await tab1.evaluate(() => window.dispatchEvent(new Event("focus")));
@@ -469,115 +620,6 @@ test("401 session expiry -> re-login in 2nd tab refreshes CSRF and saves once; d
     await expect(accountChangedAlert).toBeVisible();
     await expect(accountChangedAlert.getByRole("button", { name: "Tải lại trang" })).toBeVisible();
     await expect(tab1.getByRole("button", { name: "Lưu" }).first()).toBeDisabled();
-  } finally {
-    await isolated.close();
-  }
-});
-
-test("sign-out and ContextPicker ask before calling server when form is dirty, reload form & options on confirmed store switch, and re-arm leave guard", async ({
-  browser,
-}, testInfo) => {
-  const { baseURL, locale, timezoneId, viewport } = testInfo.project.use;
-  const isolated = await browser.newContext({ baseURL, locale, timezoneId, viewport });
-  try {
-    const page = await isolated.newPage();
-    await signIn(page, ADMIN);
-
-    await page.goto("/admin/products/create");
-    const nameInput = page.getByRole("textbox", { name: "Tên" });
-    await expect(nameInput).toBeVisible();
-
-    const storePicker = page.getByRole("button", { name: /^Cửa hàng làm việc:/ });
-    await expect(storePicker).toContainText("Tất cả cửa hàng");
-
-    await nameInput.fill("Bánh nháp cửa hàng cũ");
-
-    let logoutCalls = 0;
-    let putStoreCalls = 0;
-    let optionsFetches = 0;
-    page.on("request", (req) => {
-      const pathname = new URL(req.url()).pathname;
-      if (req.method() === "POST" && pathname === "/admin/_logout") logoutCalls += 1;
-      if (req.method() === "PUT" && pathname === "/shop/working-store") putStoreCalls += 1;
-      if (pathname === "/admin/_options/products/category_id") optionsFetches += 1;
-    });
-
-    // 1. Sign-out while dirty: asks BEFORE calling POST /admin/_logout; choosing Stay keeps session alive.
-    await page.getByRole("button", { name: /^Tài khoản/ }).click();
-    await page.getByRole("menuitem", { name: "Đăng xuất" }).click();
-    const logoutStayDialog = page.getByRole("dialog", { name: "Rời trang khi chưa lưu?" });
-    await expect(logoutStayDialog).toBeVisible();
-    expect(logoutCalls).toBe(0);
-
-    await logoutStayDialog.getByRole("button", { name: "Ở lại tiếp tục sửa" }).click();
-    await expect(logoutStayDialog).toHaveCount(0);
-    expect(logoutCalls).toBe(0);
-    await expect(nameInput).toHaveValue("Bánh nháp cửa hàng cũ");
-
-    // 2. ContextPicker while dirty: asks BEFORE calling PUT /shop/working-store; choosing Stay keeps original store.
-    await storePicker.click();
-    await page
-      .getByRole("listbox", { name: "Cửa hàng làm việc" })
-      .getByRole("option", { name: /Cửa hàng Quận 1/ })
-      .click();
-    const storeStayDialog = page.getByRole("dialog", { name: "Rời trang khi chưa lưu?" });
-    await expect(storeStayDialog).toBeVisible();
-    expect(putStoreCalls).toBe(0);
-
-    await storeStayDialog.getByRole("button", { name: "Ở lại tiếp tục sửa" }).click();
-    await expect(storeStayDialog).toHaveCount(0);
-    expect(putStoreCalls).toBe(0);
-    await expect(storePicker).toContainText("Tất cả cửa hàng");
-    await expect(nameInput).toHaveValue("Bánh nháp cửa hàng cũ");
-
-    // 3. Confirming ContextPicker switch sends PUT /shop/working-store, discards old draft, refreshes _options,
-    //    and re-arms leave guard for subsequent typing in the new store!
-    const optionsBefore = optionsFetches;
-    await storePicker.click();
-    await page
-      .getByRole("listbox", { name: "Cửa hàng làm việc" })
-      .getByRole("option", { name: /Cửa hàng Quận 1/ })
-      .click();
-    const storeDiscardDialog = page.getByRole("dialog", { name: "Rời trang khi chưa lưu?" });
-    await expect(storeDiscardDialog).toBeVisible();
-    const putStoreDone = page.waitForResponse(
-      (res) => res.request().method() === "PUT" && new URL(res.url()).pathname === "/shop/working-store",
-    );
-    const refreshedOptions = page.waitForResponse(
-      (res) => new URL(res.url()).pathname === "/admin/_options/products/category_id",
-    );
-    await storeDiscardDialog.getByRole("button", { name: "Bỏ thay đổi và rời trang" }).click();
-    expect((await putStoreDone).status()).toBe(204);
-    expect((await refreshedOptions).status()).toBe(200);
-    expect(putStoreCalls).toBe(1);
-    expect(optionsFetches).toBeGreaterThan(optionsBefore);
-    await expect(storePicker).toContainText("Cửa hàng Quận 1");
-    await expect(page.getByRole("textbox", { name: "Tên" })).toHaveValue("");
-
-    // Clean form after reload switches back to "Tất cả cửa hàng" immediately without prompting (0.3.2 behavior).
-    await storePicker.click();
-    const resetStoreDone = page.waitForResponse(
-      (res) => res.request().method() === "PUT" && new URL(res.url()).pathname === "/shop/working-store",
-    );
-    await page
-      .getByRole("listbox", { name: "Cửa hàng làm việc" })
-      .getByRole("option", { name: "Tất cả cửa hàng" })
-      .click();
-    expect((await resetStoreDone).status()).toBe(204);
-    await expect(page.getByRole("dialog", { name: "Rời trang khi chưa lưu?" })).toHaveCount(0);
-    await expect(storePicker).toContainText("Tất cả cửa hàng");
-
-    // Subsequent edit re-arms the leave guard -> test confirmed sign-out navigating once without second prompt!
-    await page.getByRole("textbox", { name: "Tên" }).fill("Bánh kem thử đăng xuất");
-    await page.getByRole("button", { name: /^Tài khoản/ }).click();
-    await page.getByRole("menuitem", { name: "Đăng xuất" }).click();
-    const logoutDiscardDialog = page.getByRole("dialog", { name: "Rời trang khi chưa lưu?" });
-    await expect(logoutDiscardDialog).toBeVisible();
-    expect(logoutCalls).toBe(0);
-    await logoutDiscardDialog.getByRole("button", { name: "Bỏ thay đổi và rời trang" }).click();
-    await expect(page).toHaveURL(/\/admin\/login$/);
-    expect(logoutCalls).toBe(1);
-    await expect(page.getByRole("dialog")).toHaveCount(0);
   } finally {
     await isolated.close();
   }

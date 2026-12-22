@@ -438,6 +438,103 @@ final class FormUpgradesV120Test extends TestCase
         ])->assertStatus(422)->assertJsonStructure(['errors' => ['name']]);
     }
 
+    public function test_radio_validation_merges_with_sibling_and_repeater_errors_on_create_and_update(): void
+    {
+        Schema::create('v120_form_categories', static function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->timestamps();
+        });
+
+        Schema::create('v120_form_products', static function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->string('sku');
+            $table->unsignedBigInteger('category_id');
+            $table->bigInteger('price')->default(0);
+            $table->boolean('visible')->default(true);
+            $table->json('groups')->nullable();
+            $table->timestamps();
+        });
+
+        V120FormConfigurableProductResource::$formHook = static fn (Form $form): Form => $form
+            ->field(TextInput::make('name')->label('Tên sản phẩm')->required()->maxLength(40))
+            ->field(
+                Radio::make('sku')
+                    ->label('Kiểu hiển thị')
+                    ->required()
+                    ->buttons()
+                    ->optionButton('featured', 'Nổi bật', Icon::Crown, Color::Warning)
+                    ->optionButton('standard', 'Thông thường', Icon::Cube, Color::Neutral),
+            )
+            ->field(
+                Repeater::make('groups')
+                    ->label('Danh sách nhóm')
+                    ->field(TextInput::make('label')->label('Nhãn')->required()->maxLength(40))
+                    ->field(
+                        Radio::make('display')
+                            ->label('Kiểu nút')
+                            ->required()
+                            ->buttons()
+                            ->optionButton('buttons', 'Nút chọn', Icon::Blocks, Color::Info)
+                            ->optionButton('swatch', 'Ô màu', Icon::Tag, Color::Warning),
+                    ),
+            );
+
+        $this->registerPanels(
+            Panel::make('admin')
+                ->brand('Tiệm bánh Lá')
+                ->access(static fn (Authenticatable $u): bool => true)
+                ->resource(V120FormConfigurableProductResource::class),
+        );
+
+        $cat = V120FormCategoryModel::query()->create(['name' => 'Bánh kem']);
+        $admin = self::makeUser(1, 'admin@example.vn', canCreate: true);
+
+        // Create: invalid sibling + invalid top-level Radio (unknown string and boolean true).
+        $this->actingAs($admin)->postJson('/admin/_records/products', [
+            'name' => '',
+            'sku' => 'not_an_option',
+        ])->assertStatus(422)->assertJsonStructure(['errors' => ['name', 'sku']]);
+
+        $this->actingAs($admin)->postJson('/admin/_records/products', [
+            'name' => '',
+            'sku' => true,
+        ])->assertStatus(422)->assertJsonStructure(['errors' => ['name', 'sku']]);
+
+        // Create: invalid top-level sibling + invalid Repeater sibling + invalid Radio inside Repeater.
+        $this->actingAs($admin)->postJson('/admin/_records/products', [
+            'name' => '',
+            'sku' => 'featured',
+            'groups' => [['label' => '', 'display' => 'bogus_display']],
+        ])->assertStatus(422)->assertJsonStructure([
+            'errors' => ['name', 'groups.0.label', 'groups.0.display'],
+        ]);
+
+        // Valid record -> Update: invalid sibling + invalid top-level Radio AND invalid Radio inside Repeater.
+        $existing = V120FormProductModel::query()->create([
+            'name' => 'Bánh mẫu',
+            'sku' => 'featured',
+            'category_id' => (int) $cat->getKey(),
+            'price' => 100000,
+            'visible' => true,
+            'groups' => [['label' => 'Cỡ bánh', 'display' => 'buttons']],
+        ]);
+        $key = (string) $existing->getKey();
+
+        $this->actingAs($admin)->patchJson("/admin/_records/products/{$key}", [
+            'name' => '',
+            'sku' => 'not_an_option',
+        ])->assertStatus(422)->assertJsonStructure(['errors' => ['name', 'sku']]);
+
+        $this->actingAs($admin)->patchJson("/admin/_records/products/{$key}", [
+            'name' => '',
+            'groups' => [['label' => '', 'display' => 'bogus_display']],
+        ])->assertStatus(422)->assertJsonStructure([
+            'errors' => ['name', 'groups.0.label', 'groups.0.display'],
+        ]);
+    }
+
     private function registerPanels(Panel ...$panels): void
     {
         foreach ($panels as $panel) {
@@ -507,6 +604,7 @@ final class V120FormProductModel extends Model
         'category_id' => 'integer',
         'price' => 'integer',
         'visible' => 'boolean',
+        'groups' => 'array',
     ];
 }
 
