@@ -4,10 +4,11 @@
 //   with controlled state so 422 validation errors and `session-refreshed` keep all typed input intact, attach red
 //   errors to the exact field (focusing the first invalid one), and never close on backdrop click for forms/reasons.
 // - Cancel (`kind="secondary"`) always sits before the primary submit button (DESIGN-SYSTEM §6).
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Banner, Button, ConfirmDialog, Dialog, DuoIcon, TextInput, useLabels } from "../tino-ui";
 import { isApiError } from "../api/errors";
-import { useApi } from "../api/queries";
+import { queryKeys, useApi } from "../api/queries";
 import { checkField } from "../form/client-rules";
 import { resolveFieldStates } from "../form/field-condition";
 import { mapErrors } from "../form/map-errors";
@@ -122,8 +123,13 @@ function ActionDialogInner({
   const labels = useLabels();
   const locale = useLocale();
   const api = useApi();
+  const queryClient = useQueryClient();
   const finish = useFinishCustomAction(resource, panelPath, customPage);
   const dialogId = useId();
+  const [activeExpectedVersion, setActiveExpectedVersion] = useState<string | undefined>(
+    target.kind === "row" ? target.expectedVersion : undefined,
+  );
+  const [conflictWarning, setConflictWarning] = useState<boolean>(Boolean(state.initialConflictWarning));
 
   const rawFields = useMemo(
     () => (action.fields ?? []) as ReadonlyArray<Field | UnknownNode>,
@@ -280,11 +286,26 @@ function ActionDialogInner({
     setSubmitting(true);
     setBanner(null);
     try {
-      const result = await runCustomAction(api, resource, action, target, payload, customPage);
+      const result = await runCustomAction(
+        api,
+        resource,
+        action,
+        target,
+        { ...payload, expectedVersion: activeExpectedVersion },
+        customPage,
+      );
       onClose();
       finish(target, result, (res) => onCompleted?.(res, target));
     } catch (err) {
-      if (isApiError(err, "validation")) {
+      if (target.kind === "row" && isApiError(err, "conflict") && err.conflict) {
+        setActiveExpectedVersion(err.conflict.current_version);
+        setConflictWarning(true);
+        if (customPage === undefined) {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.rowsOf(resource) });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.record(resource, target.key) });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.infolist(resource, target.key) });
+        }
+      } else if (isApiError(err, "validation")) {
         const mapped = mapActionErrors(
           err.fieldErrors,
           knownFields.map((f) => f.name),
@@ -368,6 +389,10 @@ function ActionDialogInner({
     );
   })() : null;
 
+  const conflictBannerView = conflictWarning ? (
+    <Banner tone="warn" role="alert" title={t.conflictActionReloaded} />
+  ) : null;
+
   if (isSimpleConfirm) {
     return (
       <ConfirmDialog
@@ -375,13 +400,14 @@ function ActionDialogInner({
         onClose={handleClose}
         tone={tone}
         busy={submitting}
-        closeOnBackdrop={!submitting}
+        closeOnBackdrop={!submitting && !conflictWarning}
         title={title}
         description={confirm.description}
         confirmLabel={confirmLabel}
         cancelLabel={cancelLabel}
         onConfirm={() => void execute()}
       >
+        {conflictBannerView}
         {bannerView}
       </ConfirmDialog>
     );
@@ -435,6 +461,7 @@ function ActionDialogInner({
           void handleFormSubmit();
         }}
       >
+        {conflictBannerView}
         {bannerView}
         {rawFields.map((field, index) => {
           if (!isKnownField(field)) {

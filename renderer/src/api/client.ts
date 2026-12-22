@@ -26,6 +26,7 @@ import type {
   OptionsRequest,
   Page,
   PasswordChangeRequest,
+  RecordConflictError,
   RecordData,
   RecordInput,
   RecoveryCodesResponse,
@@ -213,9 +214,15 @@ export function createApiClient(options: ApiClientOptions) {
       case 404:
         throw new ApiError("not-found", { status });
       case 409: {
-        const body = await json<{ message?: unknown }>(res).catch(() => undefined);
+        const body = await json<Partial<RecordConflictError> & { message?: unknown }>(res).catch(() => undefined);
         const detail = typeof body?.message === "string" && body.message.trim() ? body.message.trim() : undefined;
-        throw new ApiError("conflict", { status, detail });
+        const conflict =
+          typeof body?.message === "string" &&
+          typeof body?.current_version === "string" &&
+          /^v1:[0-9a-f]{32}$/.test(body.current_version)
+            ? (body as RecordConflictError)
+            : undefined;
+        throw new ApiError("conflict", { status, detail, conflict });
       }
       case 413: {
         const body = await json<{ message?: unknown }>(res).catch(() => undefined);

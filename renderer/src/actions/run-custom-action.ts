@@ -15,18 +15,20 @@ import type { ActionRequest, ActionResult, Color, CustomAction, RecordInput } fr
 import { BULK_MAX, redirectHref } from "./run-bulk-delete";
 
 export type CustomActionTarget =
-  | { kind: "row"; key: string; name: string }
+  | { kind: "row"; key: string; name: string; expectedVersion?: string }
   | { kind: "bulk"; keys: string[] }
   | { kind: "header"; name?: string };
 
 export interface ActionDialogState {
   action: CustomAction;
   target: CustomActionTarget;
+  initialConflictWarning?: boolean;
 }
 
 export interface CustomActionPayload {
   reason?: string;
   data?: RecordInput;
+  expectedVersion?: string;
 }
 
 export function isCustomAction(action: { type: string }): action is CustomAction {
@@ -68,6 +70,8 @@ export function buildActionRequest(
   const body: ActionRequest = {};
   if (target.kind === "row") {
     body.key = target.key;
+    const expectedVer = payload?.expectedVersion ?? target.expectedVersion;
+    if (expectedVer) body.expected_version = expectedVer;
   } else if (target.kind === "bulk") {
     if (target.keys.length < 1 || target.keys.length > BULK_MAX) {
       throw new RangeError(`bulk action takes 1 to ${BULK_MAX} keys, got ${target.keys.length}`);
@@ -168,6 +172,7 @@ export interface UseCustomActionRunnerOptions {
 /** Drives both immediate actions and ActionDialog state on ListPage, FormPage, and CustomPageView. */
 export function useCustomActionRunner({ resource, panelPath, customPage, onCompleted }: UseCustomActionRunnerOptions) {
   const api = useApi();
+  const queryClient = useQueryClient();
   const notifyError = useNotifyActionError();
   const finish = useFinishCustomAction(resource, panelPath, customPage);
   const [dialog, setDialog] = useState<ActionDialogState | null>(null);
@@ -189,6 +194,19 @@ export function useCustomActionRunner({ resource, panelPath, customPage, onCompl
           finish(target, result, (res) => onCompleted?.(target, res));
         })
         .catch((err: unknown) => {
+          if (target.kind === "row" && isApiError(err, "conflict") && err.conflict) {
+            if (customPage === undefined) {
+              void queryClient.invalidateQueries({ queryKey: queryKeys.rowsOf(resource) });
+              void queryClient.invalidateQueries({ queryKey: queryKeys.record(resource, target.key) });
+              void queryClient.invalidateQueries({ queryKey: queryKeys.infolist(resource, target.key) });
+            }
+            setDialog({
+              action: { ...action, confirm: { kind: "confirm", title: action.label } },
+              target: { ...target, expectedVersion: err.conflict.current_version },
+              initialConflictWarning: true,
+            });
+            return;
+          }
           notifyError(err);
         })
         .finally(() => {
@@ -196,7 +214,7 @@ export function useCustomActionRunner({ resource, panelPath, customPage, onCompl
           setRunningKey((current) => (current === key ? null : current));
         });
     },
-    [api, customPage, finish, notifyError, onCompleted, resource],
+    [api, customPage, finish, notifyError, onCompleted, queryClient, resource],
   );
 
   const closeDialog = useCallback(() => {

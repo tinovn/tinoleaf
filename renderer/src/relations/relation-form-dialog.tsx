@@ -6,6 +6,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEven
 import { Banner, Button, Dialog, FormGrid, Skeleton, cx, useLabels } from "../tino-ui";
 import { isApiError } from "../api/errors";
 import { useApi } from "../api/queries";
+import { ConflictDialog } from "../form/conflict-dialog";
 import { initialValues, useFormState, type FormBanner } from "../form/use-form-state";
 import { lowerFirst, retryAfterText, useLocale, useText, type Text } from "../i18n";
 import { FieldNode, type FieldContext, type FieldIds } from "../nodes/fields";
@@ -93,6 +94,7 @@ function rowToRecord(row: Row, fields: readonly Field[]): RecordData {
       update: Boolean(row._can.update),
       delete: Boolean(row._can.delete),
     },
+    ...(row._version ? { version: row._version } : {}),
   };
 }
 
@@ -322,7 +324,7 @@ function RelationFormDialogBody({
   }, [pendingFocus, focusControl]);
 
   const [initial] = useState(() => initialValues(fields, record));
-  const state = useFormState(fields, initial, locale, focusField, mode.kind === "edit");
+  const state = useFormState(fields, initial, locale, focusField, mode.kind === "edit", record);
   const [pendingFields, setPendingFields] = useState<ReadonlySet<string>>(() => new Set());
   const handlePendingChange = useCallback((name: string, pending: boolean) => {
     setPendingFields((prev) => {
@@ -348,8 +350,8 @@ function RelationFormDialogBody({
     text: t,
     resource: relation.resource.slug,
     recordKey: record?.key,
-    labels: record?.labels ?? {},
-    multiLabels: record?.multi_labels ?? {},
+    labels: state.labels,
+    multiLabels: state.multiLabels,
     files: record?.files,
     onPendingChange: handlePendingChange,
     repeater: {
@@ -359,6 +361,17 @@ function RelationFormDialogBody({
       idsOfPath: idsOf,
       errorRevision: state.errorRevision,
     },
+  };
+
+  const finishRelationSave = async () => {
+    notify({
+      status: "success",
+      title: mode.kind === "create" ? t.created(singular) : t.saved,
+    });
+    await queryClient.invalidateQueries({
+      queryKey: relationQueryKeys.all(parentResource, parentKey, relation.name),
+    });
+    onClose();
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -373,14 +386,20 @@ function RelationFormDialogBody({
           : api.relationUpdate(parentResource, parentKey, relation.name, mode.row._key, input),
       );
       if (!saved) return;
-      notify({
-        status: "success",
-        title: mode.kind === "create" ? t.created(singular) : t.saved,
-      });
-      await queryClient.invalidateQueries({
-        queryKey: relationQueryKeys.all(parentResource, parentKey, relation.name),
-      });
-      onClose();
+      await finishRelationSave();
+    } finally {
+      submittingRef.current = false;
+    }
+  };
+
+  const handleOverwriteConflict = async () => {
+    if (mode.kind !== "edit" || submittingRef.current || hasPendingUploads) return;
+    submittingRef.current = true;
+    try {
+      const saved = await state.overwriteConflict((input) =>
+        api.relationUpdate(parentResource, parentKey, relation.name, mode.row._key, input),
+      );
+      if (saved) await finishRelationSave();
     } finally {
       submittingRef.current = false;
     }
@@ -441,6 +460,19 @@ function RelationFormDialogBody({
       }
     >
       <form id={formElementId} noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+        {state.conflict && !state.conflictDialogOpen && (
+          <Banner
+            tone="warn"
+            role="alert"
+            title={t.conflictTitle}
+            text={t.conflictBanner}
+            action={
+              <Button kind="secondary" size="sm" onClick={state.openConflictDialog}>
+                {t.conflictReviewAction}
+              </Button>
+            }
+          />
+        )}
         {banner && (
           <Banner
             tone="bad"
@@ -504,6 +536,21 @@ function RelationFormDialogBody({
           );
         })}
       </form>
+      <ConflictDialog
+        open={state.conflictDialogOpen}
+        fields={fields}
+        baselineValues={state.baseline}
+        userValues={state.values}
+        userLabels={state.labels}
+        userMultiLabels={state.multiLabels}
+        conflict={state.conflict}
+        locale={locale}
+        timezone={timezone}
+        submitting={state.submitting}
+        onBackToForm={state.dismissConflictDialog}
+        onReloadServer={state.reloadFromConflict}
+        onOverwriteMine={() => void handleOverwriteConflict()}
+      />
     </Dialog>
   );
 }

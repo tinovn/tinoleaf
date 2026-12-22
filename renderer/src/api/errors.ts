@@ -1,6 +1,6 @@
 // Errors of the API layer, one kind per way the interface reacts (http-contract.md §6). The server's `message`
 // of 401/403/404/429/500 and the overall `message` of 422 are never kept: the renderer has its own text.
-import type { CsvImportRowError } from "../schema";
+import type { CsvImportRowError, RecordConflictError } from "../schema";
 
 export type ApiErrorKind =
   /** 401, or the session ended while refreshing after a CSRF error. The router goes to /login. */
@@ -40,6 +40,7 @@ export class ApiError extends Error {
   readonly rowErrors: readonly CsvImportRowError[];
   readonly totalErrors: number | undefined;
   readonly detail: string | undefined;
+  readonly conflict: RecordConflictError | undefined;
   readonly retryAfter: number | undefined;
   readonly schemaVersion: unknown;
 
@@ -51,6 +52,7 @@ export class ApiError extends Error {
       rowErrors?: readonly CsvImportRowError[];
       totalErrors?: number;
       detail?: string;
+      conflict?: RecordConflictError;
       retryAfter?: number;
       schemaVersion?: unknown;
       cause?: unknown;
@@ -64,6 +66,7 @@ export class ApiError extends Error {
     this.rowErrors = init.rowErrors ?? [];
     this.totalErrors = init.totalErrors;
     this.detail = init.detail;
+    this.conflict = init.conflict;
     this.retryAfter = init.retryAfter;
     this.schemaVersion = init.schemaVersion;
   }

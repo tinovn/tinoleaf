@@ -318,7 +318,12 @@ export function ViewPage({ page, infolist, headerActions, renderActions }: ViewP
   const canUpdate = Boolean(page.page.can.update && data.can.update);
   const canDelete = Boolean(page.page.can.delete && data.can.delete);
   const pageActions = (page.actions ?? []).filter((a) => !a.link || isSafeLinkUrl(a.url));
-  const target = { kind: "row" as const, key: data.key, name: page.page.title };
+  const target = {
+    kind: "row" as const,
+    key: data.key,
+    name: page.page.title,
+    expectedVersion: data.version,
+  };
   const customActions = renderActions
     ? renderActions({ page, record: data, actions: pageActions })
     : pageActions.length > 0
