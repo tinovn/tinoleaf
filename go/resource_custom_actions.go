@@ -24,10 +24,11 @@ const maxReasonChars = 1000
 // actionBody is the body of POST {path}/_action/{resource}/{action} for a custom action (ActionRequest),
 // with data kept raw for the relationship checks.
 type actionBody struct {
-	Key    *string                   `json:"key"`
-	IDs    []string                  `json:"ids"`
-	Reason string                    `json:"reason"`
-	Data   map[string]jsontext.Value `json:"data"`
+	Key             *string                   `json:"key"`
+	IDs             []string                  `json:"ids"`
+	Reason          string                    `json:"reason"`
+	Data            map[string]jsontext.Value `json:"data"`
+	ExpectedVersion jsontext.Value            `json:"expected_version"`
 }
 
 // customAction answers POST {path}/_action/{resource}/{action} for a custom action, checked in this order:
@@ -63,21 +64,50 @@ func (c *compiledResource[M, U]) customAction(r *web.Request, p *Panel[U], user 
 		if body.Key == nil {
 			return web.Fail(errNotFound)
 		}
-		// Custom actions take only records outside the trash.
-		found, err := c.findIn(r, user, *body.Key, scopeLive)
-		if err != nil {
-			return web.Fail(err)
-		}
-		if ok, err := c.canRunRecordAction(r, user, record, found); err != nil || !ok {
-			return web.Fail(forbiddenOr(err))
-		}
-		recordKey := keyText(reflect.ValueOf(found).Elem().FieldByIndex(c.m.model.Key.Index))
-		reason, input, err := c.actionInput(r, p, user, record, body, recordKey)
-		if err != nil {
-			return failOrOptionsError(err)
+		parsedKey, ok := parseKey(c.m.model.Key.Type, *body.Key)
+		if !ok {
+			return web.Fail(errNotFound)
 		}
 		var outcome ActionOutcome
 		err = db.Transaction(r, func(ctx context.Context) error {
+			// Custom actions take only records outside the trash.
+			q := c.query(ctx, user, scopeLive)
+			if c.m.conflictCheck {
+				q = q.LockForUpdate()
+			}
+			foundVal, err := q.Find(ctx, parsedKey)
+			if db.IsNotFound(err) {
+				return errNotFound
+			}
+			if err != nil {
+				return err
+			}
+			found := &foundVal
+			if ok, err := c.canRunRecordAction(ctx, user, record, found); err != nil || !ok {
+				return forbiddenOr(err)
+			}
+			expected, hasExpected, err := parseExpectedVersionRaw(p.locale, body.ExpectedVersion, "expected_version")
+			if err != nil {
+				return err
+			}
+			if c.m.conflictCheck && hasExpected {
+				currentVersion, err := c.computeRecordVersion(ctx, p.id, found)
+				if err != nil {
+					return err
+				}
+				if !versionsMatch(expected, currentVersion) {
+					conflictErr, err := c.buildActionConflictError(ctx, p, user, found, currentVersion, expected)
+					if err != nil {
+						return err
+					}
+					return &conflictAbortError{err: conflictErr}
+				}
+			}
+			recordKey := keyText(reflect.ValueOf(found).Elem().FieldByIndex(c.m.model.Key.Index))
+			reason, input, err := c.actionInput(r.WithContext(ctx), p, user, record, body, recordKey)
+			if err != nil {
+				return err
+			}
 			var runErr error
 			if outcome, runErr = c.runRecordAction(actx(ctx, reason), record, found, input); runErr != nil {
 				return runErr
@@ -91,7 +121,7 @@ func (c *compiledResource[M, U]) customAction(r *web.Request, p *Panel[U], user 
 			return nil
 		})
 		if err != nil {
-			return web.Fail(err)
+			return respondOrFail(err, nil)
 		}
 		result := outcome.Result()
 		result.FillForm = c.filterFillForm(result.FillForm)

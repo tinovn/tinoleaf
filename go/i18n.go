@@ -81,6 +81,8 @@ const (
 	textSavedViewInvalidPayload
 	textSavedViewNameRequired
 	textSavedViewLimitReached
+	textRecordConflict
+	textInvalidExpectedVersion
 )
 
 var texts = map[text][2]string{ // {vi, en}
@@ -295,6 +297,14 @@ var texts = map[text][2]string{ // {vi, en}
 	textSavedViewLimitReached: {
 		"Đã đạt giới hạn tối đa 50 lối tắt cho bảng này.",
 		"Reached the maximum of 50 shortcuts for this table.",
+	},
+	textRecordConflict: {
+		"Bản ghi này vừa được cập nhật ở phiên khác. Vui lòng kiểm tra trước khi lưu.",
+		"This record was updated in another session. Please review the latest values before saving.",
+	},
+	textInvalidExpectedVersion: {
+		"Mã phiên bản bản ghi không hợp lệ.",
+		"The record version token is invalid.",
 	},
 }
 

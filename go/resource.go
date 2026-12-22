@@ -80,6 +80,11 @@ type Resource[M any, U auth.Authenticatable] struct {
 	// Routes, pages, permissions, global search, and relation targets stay active.
 	HiddenInNavigation bool
 
+	// ConflictCheck enables optimistic concurrency checks (HTTP 409 RecordConflictError) on form
+	// updates, inline cell edits, single-record custom actions, and has_many child updates targeting
+	// this resource. Default: false (off).
+	ConflictCheck bool
+
 	// Relations declares related-records managers (has_many and belongs_to_many) shown below the edit
 	// and view pages of this resource.
 	Relations []RelationOf[M, U]

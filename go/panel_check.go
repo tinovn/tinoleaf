@@ -1055,6 +1055,9 @@ func checkForm(slug string, cf *compiledForm, userType reflect.Type, allowOption
 	}
 	seenFields := map[string]bool{}
 	for _, f := range cf.fields {
+		if f.name == "_expected_version" {
+			return fmt.Errorf("`%s` form: field `_expected_version` is reserved for optimistic concurrency checks; rename the field.", slug)
+		}
 		if seenFields[f.name] {
 			return fmt.Errorf("`%s` form: duplicate field `%s`.", slug, f.name)
 		}
