@@ -176,8 +176,8 @@ final class ConflictHttpTest extends TestCase
         $record = static fn (string $bytes): ConflictCakeModel => (new ConflictCakeModel)
             ->setRawAttributes(['id' => 1, 'name' => 'Bánh su', 'public_id' => $bytes]);
 
-        $first = RecordConflict::computeVersion('admin', ConflictCakeResource::class, $record("\xff\x00\xfe\x01"));
-        $second = RecordConflict::computeVersion('admin', ConflictCakeResource::class, $record("\xff\x00\xfe\x02"));
+        $first = RecordConflict::computeVersion('admin', ConflictPlainCakeResource::class, $record("\xff\x00\xfe\x01"));
+        $second = RecordConflict::computeVersion('admin', ConflictPlainCakeResource::class, $record("\xff\x00\xfe\x02"));
 
         $this->assertTrue(RecordConflict::isValidVersion($first));
         $this->assertNotSame($first, $second);

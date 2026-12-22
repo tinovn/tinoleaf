@@ -53,8 +53,8 @@ test.beforeAll(async ({ browser }) => {
   await page.goto("/admin/products/create");
   await page.getByRole("textbox", { name: "Tên" }).fill(NAME);
   await page.getByRole("textbox", { name: "SKU" }).fill(SKU);
-  await page.getByRole("combobox", { name: "Danh mục" }).click();
-  await page.getByRole("option").first().click();
+  await page.getByRole("combobox", { name: "Danh mục" }).fill("banh");
+  await page.getByRole("option", { name: "Bánh kem" }).click();
   await page.getByRole("textbox", { name: "Giá bán" }).fill("100000");
   await page.getByRole("textbox", { name: "Tồn kho" }).fill("10");
   await page.getByRole("button", { name: "Tạo sản phẩm" }).click();
