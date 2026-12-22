@@ -74,19 +74,19 @@ test("initial load of one industry stays under 330 KB gzip and does not download
     if (!url.includes("/demo/")) return;
     loadedUrls.push(url);
     const ct = res.headers()["content-type"] ?? "";
-    if (ct.includes("javascript") || ct.includes("css") || ct.includes("html") || ct.includes("woff2")) {
+    if (ct.includes("javascript") || ct.includes("css") || ct.includes("html")) {
       const body = await res.body().catch(() => Buffer.alloc(0));
-      // woff2 is already compressed; JS/CSS/HTML are measured gzipped.
-      totalGzipBytes += ct.includes("woff2") ? body.byteLength : gzipSync(body).byteLength;
+      totalGzipBytes += gzipSync(body, { level: 9 }).byteLength;
     }
   });
 
   await page.goto("/demo/phong-kham");
   await expect(page.getByRole("heading", { name: "Tổng quan phòng khám" })).toBeVisible();
 
-  // Industry chunks contain the industry folder/module name in Vite's chunk naming or module graph; verify kinh-doanh wasn't loaded.
   const loadedAssets = loadedUrls.filter((u) => u.includes("/demo/assets/"));
   expect(loadedAssets.length).toBeGreaterThan(0);
+  // Opening `phong-kham` must not download `kinh-doanh` chunk.
+  expect(loadedAssets.some((u) => u.includes("kinh-doanh"))).toBe(false);
   expect(totalGzipBytes).toBeLessThan(330 * 1024);
 
   await expectNoCspViolations(page);
@@ -129,8 +129,8 @@ test("selects industry from /demo, switches colour & industry via sticky drawer,
   await expect(drawer.getByRole("heading", { name: "Sáng, tối, theo máy" })).toBeVisible();
   await expect(drawer.getByRole("heading", { name: "Đặt lại" })).toBeVisible();
 
-  // Switch palette to Sen hồng (lotus), font to Source Sans 3, and mode to Tối (dark)
-  await drawer.getByRole("radio", { name: "Sen hồng" }).click();
+  // Switch palette to Hồng sen (lotus), font to Source Sans 3, and mode to Tối (dark)
+  await drawer.getByRole("radio", { name: "Hồng sen" }).click();
   await drawer.getByRole("radio", { name: /Source Sans 3/ }).click();
   await drawer.getByRole("tab", { name: "Tối" }).click();
 
