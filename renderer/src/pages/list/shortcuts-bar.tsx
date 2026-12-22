@@ -259,9 +259,9 @@ export function ShortcutsBar({
     } else if (isDirty) {
       trailing = (
         <Button
-          kind="ghost"
+          kind="secondary"
           size="sm"
-          className="text-brand-ink"
+          className="text-brand-ink!"
           onClick={() => setDialogTarget({ mode: "create" })}
         >
           {t.shortcutsSaveNew}
@@ -279,7 +279,7 @@ export function ShortcutsBar({
           onChange={handleTabChange}
           tabs={tabItems}
           trailing={trailing}
-          className="mb-0!"
+          className="mb-0! max-md:[&_[role=tab]]:px-2"
         />
       ) : null}
       <SaveShortcutDialog

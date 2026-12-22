@@ -324,26 +324,36 @@ export function ListFilters({
             { value: "month", label: t.filterPresetThisMonth },
             ...(activePreset === "custom" ? [{ value: "custom", label: t.filterPresetCustom(f.label), disabled: true }] : []),
           ];
+          const activePresetLabel =
+            presetOptions.find((o) => o.value === activePreset)?.label ?? presetOptions[0]!.label;
 
           return (
             <div key={f.name} className="flex flex-col gap-2 md:flex-row md:items-center">
               <span className="text-xs font-medium text-ink-3 md:text-[13px] md:whitespace-nowrap">{f.label}</span>
               {f.presets && (
-                <SelectInput
-                  variant="filter"
-                  aria-label={t.filterDatePresetLabel(f.label)}
-                  value={activePreset}
-                  options={presetOptions}
-                  onChange={(e) => {
-                    const nextVal = e.target.value;
-                    if (!nextVal) set(f.name)("");
-                    else if (nextVal !== "custom") {
-                      const r = resolveDateRangePreset(nextVal as DateRangePresetKey, timezone, f.min_date, f.max_date);
-                      set(f.name)(encodeDateRangeFilterValue(r.from, r.to));
-                    }
-                  }}
-                  className="md:w-auto md:min-w-36 md:max-w-60 max-md:w-full"
-                />
+                <div className="relative max-md:w-full md:inline-grid md:max-w-60">
+                  <span
+                    aria-hidden="true"
+                    className="invisible inline-flex h-[38px] items-center pr-11 pl-4 text-sm font-medium whitespace-nowrap select-none max-md:hidden"
+                  >
+                    {activePresetLabel}
+                  </span>
+                  <SelectInput
+                    variant="filter"
+                    aria-label={t.filterDatePresetLabel(f.label)}
+                    value={activePreset}
+                    options={presetOptions}
+                    onChange={(e) => {
+                      const nextVal = e.target.value;
+                      if (!nextVal) set(f.name)("");
+                      else if (nextVal !== "custom") {
+                        const r = resolveDateRangePreset(nextVal as DateRangePresetKey, timezone, f.min_date, f.max_date);
+                        set(f.name)(encodeDateRangeFilterValue(r.from, r.to));
+                      }
+                    }}
+                    className="max-md:w-full md:absolute md:inset-0"
+                  />
+                </div>
               )}
               <DateRangeInput
                 variant="filter"
@@ -433,9 +443,9 @@ export function ListFilters({
       )}
 
       {(shortcuts || chipFilter || dateRangeControls) && (
-        <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between md:gap-4">
+        <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-x-4 md:gap-y-2.5">
           {shortcuts ? (
-            <div className="min-w-0 max-md:w-full md:flex-1">{shortcuts}</div>
+            <div className="max-w-full min-w-0 max-md:w-full md:flex-[1_0_auto]">{shortcuts}</div>
           ) : (
             chipFilter && (
               <FilterChips
@@ -443,7 +453,7 @@ export function ListFilters({
                 options={[["", t.filterAll], ...choicesOf(chipFilter).map((c): [string, string] => [c.value, c.label])]}
                 onChange={set(chipFilter.name)}
                 label={chipFilter.label}
-                className="min-w-0 max-md:w-full md:flex-1"
+                className="max-w-full min-w-0 max-md:w-full md:flex-[1_0_auto]"
               />
             )
           )}

@@ -99,6 +99,15 @@ for (const mode of MODES) {
     await expect(saveDialog).toBeVisible();
     await saveDialog.getByLabel("Tên lối tắt").fill("Đơn chờ trên 200k");
     await shoot(page, `luu-loi-tat-${mode.name}`);
+    if (mode.name === "1440-sang") {
+      await page.keyboard.press("Escape");
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await shoot(page, "loc-don-hang-1280-sang");
+      await page.goto("/admin/orders");
+      await expect(page.getByRole("tab", { name: /^Chờ xử lý\s+\d/ })).toBeVisible();
+      await shoot(page, "loi-tat-don-hang-1280-sang");
+    }
     await context.close();
   });
 }

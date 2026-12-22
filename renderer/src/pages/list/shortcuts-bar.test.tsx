@@ -265,6 +265,8 @@ describe("ShortcutsBar & SaveShortcutDialog", () => {
     });
 
     const saveBtn = await screen.findByRole("button", { name: "+ Lưu lối tắt" });
+    expect(saveBtn.className).toContain("bg-panel");
+    expect(saveBtn.className).toContain("text-brand-ink!");
     await user.click(saveBtn);
 
     const dialog = screen.getByRole("dialog", { name: "Lưu lối tắt" });
