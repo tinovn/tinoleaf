@@ -27,4 +27,5 @@ In Tinoleaf for Go, `Resource.Form` describes how the create and edit screens ar
 - forms/sections-and-layout | Sections and layout | Configure one- or two-column grids, titled sections, `.Aside()` panels, and full-width spans.
 - forms/fields | Fields | Reference all eight Go field builders, shared options, and relationship selects.
 - forms/validation | Validation | Write `validation.For` input rules, partial `PATCH` updates, and unique checks.
+- forms/optimistic-locking | Optimistic locking | Prevent concurrent lost updates with `Resource.ConflictCheck` and `409` comparison dialogs.
 :::
