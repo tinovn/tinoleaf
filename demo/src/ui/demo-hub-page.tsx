@@ -27,10 +27,10 @@ const PALETTE_VI_NAMES: Record<Palette, string> = {
   ocean: "Xanh biển",
   indigo: "Chàm",
   violet: "Tím",
-  lotus: "Sen hồng",
-  amber: "Hổ phách",
-  teal: "Xanh cổ vịt",
-  slate: "Xám đá",
+  lotus: "Hồng sen",
+  amber: "Cam",
+  teal: "Xanh ngọc",
+  slate: "Xám mực",
 };
 
 const HUB_PANEL_STUB: PanelInfo = {
