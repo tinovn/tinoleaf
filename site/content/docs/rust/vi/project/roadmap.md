@@ -1,11 +1,17 @@
 ---
 title: Lộ trình
 navTitle: Lộ trình
-description: Các hạng mục đã phát hành từ Tinoleaf 0.2.0 đến 0.3.2 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, CHANGELOG.md và docs/quyet-dinh.md.
+description: Các hạng mục đã phát hành từ Tinoleaf 0.2.0 đến 0.3.3 và kế hoạch cho các bản tiếp theo, tổng hợp trực tiếp và dẫn nguồn từ README.md, CHANGELOG.md và docs/quyet-dinh.md.
 order: 132
 ---
 
-Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` đến `0.3.2` (`v0.3.2` và `go/v0.3.2`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` đến `0.3.3` (`v0.3.3` và `go/v0.3.3`) và các kế hoạch cho phiên bản tiếp theo. Mỗi dòng đều ghi rõ nguồn đối chiếu trong kho mã.
+
+## Đã phát hành ở 0.3.3 {#da-phat-hanh-0-3-3}
+
+- **Số liệu phía trên danh sách:** `Resource::list_kpis` hiện một đến sáu con số cố định tính trên toàn bộ dữ liệu người dùng được xem, chỉ tốn một câu SQL; bấm vào con số thì mở tab lọc tương ứng, và tối đa hai biểu đồ nằm trong phần chỉ nạp khi mở. (`CHANGELOG.md`)
+- **Xem nhanh:** `Table::quick_view()` mở bản ghi trong ngăn bên phải ngay trên danh sách, bằng nút hoặc phím `Space`, có bản ghi trước / sau và đủ thao tác của bản ghi. Địa chỉ trang giữ bản ghi đang mở. (`CHANGELOG.md`)
+- **Biểu mẫu:** cảnh báo khi rời trang còn dữ liệu chưa lưu (tắt bằng `Form::unsaved_warning(false)`), đăng nhập lại ở tab khác mà không mất dữ liệu đang nhập, thanh lưu đi theo biểu mẫu dài (`Form::floating_save_bar(false)`), **Lưu và tạo tiếp** (`Resource::CREATE_ANOTHER`, `.keep_on_create_another()`), nút chọn nhanh (`Radio::buttons()`), bộ đếm ký tự và giới hạn tệp hiện dưới ô tải lên. (`CHANGELOG.md`)
 
 ## Đã phát hành ở 0.3.2 {#da-phat-hanh-0-3-2}
 
@@ -89,6 +95,6 @@ Trang này tổng hợp các hạng mục đã hoàn thiện ở bản `0.2.0` �
 - **Đang cân nhắc, chưa hẹn ngày:** đa tổ chức (`{path}/{tenant}/...`), cộng tác thời gian thực (WebSocket / SSE), hệ plugin đóng gói ngoài, sinh API công khai REST / GraphQL, trợ lý AI tích hợp. Đây là ý tưởng, chưa phải cam kết (`README.md` mục Roadmap).
 
 :::cards
-- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `v0.3.2` và `go/v0.3.2`.
-- project/limitations | Giới hạn đã biết ở 0.3 | Xem các giới hạn phạm vi hiện hành ở `0.3.2`.
+- project | Tổng quan dự án | Xem ma trận tương thích hiện tại của `v0.3.3` và `go/v0.3.3`.
+- project/limitations | Giới hạn đã biết ở 0.3 | Xem các giới hạn phạm vi hiện hành ở `0.3.3`.
 :::

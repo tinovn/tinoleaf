@@ -19,7 +19,7 @@ Tinoleaf::check();
 php artisan tinoleaf:check
 ```
 
-| Check category | Requirement in `0.3.2` |
+| Check category | Requirement in `0.3.3` |
 | --- | --- |
 | Renderer schema version | `php/dist/BUILD.txt` must match `Tinoleaf::SCHEMA_VERSION` (`1`) |
 | Multiple panels | Multiple `PanelProvider` panels may sit side by side (`/admin`, `/warehouse`); duplicate `id`, duplicate `path`, or nested paths (`/admin` and `/admin/stock`) fail at boot |

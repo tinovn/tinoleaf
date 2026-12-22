@@ -1,11 +1,17 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Shipped Tinoleaf go/v0.2.0 to go/v0.3.2 milestones and planned capabilities after go/v0.3.2, compiled directly from README.md, go/README.md, CHANGELOG.md, and docs/quyet-dinh.md.
+description: Shipped Tinoleaf go/v0.2.0 to go/v0.3.3 milestones and planned capabilities after go/v0.3.3, compiled directly from README.md, go/README.md, CHANGELOG.md, and docs/quyet-dinh.md.
 order: 132
 ---
 
-This page tracks what shipped in `go/v0.2.0` to `go/v0.3.2` (synchronized with Rust `v0.3.2` and PHP `v0.3.2`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `go/v0.2.0` to `go/v0.3.3` (synchronized with Rust `v0.3.3` and PHP `v0.3.3`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in go/v0.3.3 {#shipped-in-0-3-3}
+
+- **Business numbers above a list:** `Resource.ListKPIs` shows one to six fixed figures over the whole scoped query, loaded with one SQL query; a figure can open its filter tab, and up to two charts sit in a section that loads only when opened. (`CHANGELOG.md`)
+- **Quick view:** `Table.QuickView()` opens a record in a side drawer over the list, by button or with `Space`, with previous / next and the record's own actions. The address keeps the open record. (`CHANGELOG.md`)
+- **Forms:** a warning before leaving with unsaved input (opt out with `Form.UnsavedWarning(false)`), sign-in again in another tab without losing it, a save bar that follows long forms (`Form.FloatingSaveBar(false)`), **Save and add another** (`Resource.CreateAnother`, `.KeepOnCreateAnother()`), choice buttons (`Radio.Buttons()`), character counters, and file limits shown under upload fields. (`CHANGELOG.md`)
 
 ## Shipped in go/v0.3.2 {#shipped-in-0-3-2}
 
@@ -89,6 +95,6 @@ This page tracks what shipped in `go/v0.2.0` to `go/v0.3.2` (synchronized with R
 - **Under consideration, no date:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant. These are ideas, not commitments (`README.md` §Roadmap).
 
 :::cards
-- project | Project overview | Check current `go/v0.3.2` and `v0.3.2` compatibility.
-- project/limitations | Known limitations in 0.3 | Review current `go/v0.3.2` boundaries and workarounds.
+- project | Project overview | Check current `go/v0.3.3` and `v0.3.3` compatibility.
+- project/limitations | Known limitations in 0.3 | Review current `go/v0.3.3` boundaries and workarounds.
 :::
