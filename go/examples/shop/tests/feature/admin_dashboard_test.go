@@ -41,10 +41,11 @@ func order(t *testing.T, c *laraveltest.Client, code string, total int64, status
 }
 
 type stat struct {
-	Label         string `json:"label"`
+	Label         string    `json:"label"`
 	Value         float64
 	Description   string
-	PreviousValue string `json:"previous_value"`
+	PreviousValue string    `json:"previous_value"`
+	Sparkline     []float64 `json:"sparkline"`
 	Badge         struct{ Label, Color string }
 }
 
@@ -89,6 +90,29 @@ func TestTheNumbersCompareThisMonthWithTheLast(t *testing.T) {
 	check("Đơn hàng", 3, "+50,0%", "", "1 chờ xử lý", "2")
 	check("Giá trị đơn trung bình", 350_000, "0,0%", "neutral", "", "350.000 đ")
 	check("Sắp hết hàng", 2, "Cần nhập", "", "1 hết hẳn", "")
+	if len(stats["Doanh thu"].Sparkline) != 30 || len(stats["Đơn hàng"].Sparkline) != 30 {
+		t.Fatalf("sparkline lengths = (%d, %d), want (30, 30)", len(stats["Doanh thu"].Sparkline), len(stats["Đơn hàng"].Sparkline))
+	}
+
+	// Today (1 day) omits sparkline; year (> 60 days) downsamples to <= 60 points.
+	today := c.ActingAs(&boss).GetJSON("/admin/_widgets/so-lieu?period=today&compare=0").AssertOK()
+	assertSchema(t, "StatsData", today)
+	var todayBody struct{ Stats []stat }
+	if err := json.Unmarshal([]byte(today.Body), &todayBody, json.RejectUnknownMembers(false), json.MatchCaseInsensitiveNames(true)); err != nil {
+		t.Fatal(err)
+	}
+	if len(todayBody.Stats[0].Sparkline) != 0 {
+		t.Fatalf("today sparkline = %v, want empty", todayBody.Stats[0].Sparkline)
+	}
+	quarter := c.ActingAs(&boss).GetJSON("/admin/_widgets/so-lieu?period=quarter&compare=0").AssertOK()
+	assertSchema(t, "StatsData", quarter)
+	var quarterBody struct{ Stats []stat }
+	if err := json.Unmarshal([]byte(quarter.Body), &quarterBody, json.RejectUnknownMembers(false), json.MatchCaseInsensitiveNames(true)); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(quarterBody.Stats[0].Sparkline); n < 2 || n > 60 {
+		t.Fatalf("quarter sparkline len = %d, want 2..=60", n)
+	}
 
 	// Switching compare=0 omits previous_value and trend badge; period=7d narrows to [Dec 9, Dec 16).
 	seven := c.ActingAs(&boss).GetJSON("/admin/_widgets/so-lieu?period=7d&compare=0").AssertOK()
@@ -274,14 +298,30 @@ func TestTheRevenueChartBucketsPaidOrdersInVietnamTimezone(t *testing.T) {
 		t.Fatalf("14d summary = %q, want 1.600.000 đ", data14d.Summary)
 	}
 
-	// Dashboard schema layout: stats, revenue-chart (without duplicate ranges), don-moi, don-cho-xac-nhan.
+	// Donut widget groups orders by status in the active period.
+	donutRes := c.ActingAs(&boss).GetJSON("/admin/_widgets/orders-by-status?period=7d").AssertOK()
+	assertSchema(t, "ChartWidgetData", donutRes)
+	var donutData chartPayload
+	if err := json.Unmarshal([]byte(donutRes.Body), &donutData, json.RejectUnknownMembers(false)); err != nil {
+		t.Fatal(err)
+	}
+	wantStatusLabels := []string{"Đã thanh toán", "Đang giao", "Chờ xử lý", "Đã huỷ", "Hoàn tiền"}
+	wantStatusVals := []float64{3, 1, 1, 1, 1}
+	if !slices.Equal(donutData.Labels, wantStatusLabels) || len(donutData.Series) != 1 || !slices.Equal(donutData.Series[0].Values, wantStatusVals) || donutData.Summary != "7" {
+		t.Fatalf("donut 7d = %+v", donutData)
+	}
+
+	// Dashboard schema layout: stats, revenue-chart (main) + orders-by-status (side), don-moi, don-cho-xac-nhan.
 	res := c.ActingAs(&boss).GetJSON("/admin/_schema?page=").AssertOK()
 	assertSchema(t, "Page", res)
 	var page struct {
 		Widgets []struct {
 			Type         string `json:"type"`
 			ID           string `json:"id"`
+			Variant      string `json:"variant"`
 			Span         string `json:"span"`
+			TableView    bool   `json:"table_view"`
+			CSVDownload  bool   `json:"csv_download"`
 			Ranges       []any  `json:"ranges"`
 			DefaultRange string `json:"default_range"`
 		} `json:"widgets"`
@@ -289,12 +329,15 @@ func TestTheRevenueChartBucketsPaidOrdersInVietnamTimezone(t *testing.T) {
 	if err := json.Unmarshal([]byte(res.Body), &page, json.RejectUnknownMembers(false)); err != nil {
 		t.Fatal(err)
 	}
-	if len(page.Widgets) != 4 ||
+	if len(page.Widgets) != 5 ||
 		page.Widgets[0].ID != "so-lieu" || page.Widgets[0].Span != "full" ||
-		page.Widgets[1].ID != "revenue-chart" || page.Widgets[1].Type != "chart" || page.Widgets[1].Span != "full" ||
+		page.Widgets[1].ID != "revenue-chart" || page.Widgets[1].Type != "chart" || page.Widgets[1].Span != "main" ||
+		!page.Widgets[1].TableView || !page.Widgets[1].CSVDownload ||
 		len(page.Widgets[1].Ranges) != 0 || page.Widgets[1].DefaultRange != "" ||
-		page.Widgets[2].ID != "don-moi" || page.Widgets[2].Span != "full" ||
-		page.Widgets[3].ID != "don-cho-xac-nhan" || page.Widgets[3].Span != "full" {
+		page.Widgets[2].ID != "orders-by-status" || page.Widgets[2].Type != "chart" || page.Widgets[2].Variant != "donut" || page.Widgets[2].Span != "side" ||
+		!page.Widgets[2].TableView || !page.Widgets[2].CSVDownload ||
+		page.Widgets[3].ID != "don-moi" || page.Widgets[3].Span != "full" ||
+		page.Widgets[4].ID != "don-cho-xac-nhan" || page.Widgets[4].Span != "full" {
 		t.Fatalf("dashboard widgets = %+v", page.Widgets)
 	}
 }

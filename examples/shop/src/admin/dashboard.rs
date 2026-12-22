@@ -89,19 +89,27 @@ fn sees_every_number(user: &User) -> bool {
 
 async fn revenue(context: WidgetContext<User>) -> laravel::Result<StatValue> {
     let (current, previous) = active_windows(&context)?;
-    let sum = async |from: Timestamp, to: Timestamp| -> laravel::Result<i64> {
-        let totals = OrderResource::query(&context.user)
-            .filter(Order::placed_at.ge(from))
-            .filter(Order::placed_at.lt(to))
+    let rows = OrderResource::query(&context.user)
+        .filter(Order::placed_at.ge(current.0))
+        .filter(Order::placed_at.lt(current.1))
+        .filter(Order::status.is_in([OrderStatus::New, OrderStatus::Ship, OrderStatus::Paid]))
+        .get()
+        .await?;
+    let now: i64 = rows.iter().map(|item| item.total).sum();
+    let spark = bucket_sparkline(
+        current,
+        context.timezone(),
+        rows.iter().map(|item| (item.placed_at, item.total)),
+    )?;
+    let mut value = StatValue::new(now).sparkline(spark);
+    if let Some((prev_start, prev_end)) = previous {
+        let prev_totals = OrderResource::query(&context.user)
+            .filter(Order::placed_at.ge(prev_start))
+            .filter(Order::placed_at.lt(prev_end))
             .filter(Order::status.is_in([OrderStatus::New, OrderStatus::Ship, OrderStatus::Paid]))
             .pluck(Order::total)
             .await?;
-        Ok(totals.iter().sum())
-    };
-    let now = sum(current.0, current.1).await?;
-    let mut value = StatValue::new(now);
-    if let Some((prev_start, prev_end)) = previous {
-        let before = sum(prev_start, prev_end).await?;
+        let before: i64 = prev_totals.iter().sum();
         value = value.compare_previous(now as f64, before as f64);
     }
     Ok(value)
@@ -109,23 +117,27 @@ async fn revenue(context: WidgetContext<User>) -> laravel::Result<StatValue> {
 
 async fn orders(context: WidgetContext<User>) -> laravel::Result<StatValue> {
     let (current, previous) = active_windows(&context)?;
-    let count = async |from: Timestamp, to: Timestamp| -> laravel::Result<u64> {
-        OrderResource::query(&context.user)
-            .filter(Order::placed_at.ge(from))
-            .filter(Order::placed_at.lt(to))
-            .count()
-            .await
-    };
-    let now = count(current.0, current.1).await?;
-    let waiting = OrderResource::query(&context.user)
+    let rows = OrderResource::query(&context.user)
         .filter(Order::placed_at.ge(current.0))
         .filter(Order::placed_at.lt(current.1))
-        .filter(Order::status.eq(OrderStatus::New))
-        .count()
+        .get()
         .await?;
-    let mut value = StatValue::new(now).description(format!("{waiting} chờ xử lý"));
+    let now = rows.len() as u64;
+    let waiting = rows.iter().filter(|item| item.status == OrderStatus::New).count() as u64;
+    let spark = bucket_sparkline(
+        current,
+        context.timezone(),
+        rows.iter().map(|item| (item.placed_at, 1_i64)),
+    )?;
+    let mut value = StatValue::new(now)
+        .description(format!("{waiting} chờ xử lý"))
+        .sparkline(spark);
     if let Some((prev_start, prev_end)) = previous {
-        let before = count(prev_start, prev_end).await?;
+        let before = OrderResource::query(&context.user)
+            .filter(Order::placed_at.ge(prev_start))
+            .filter(Order::placed_at.lt(prev_end))
+            .count()
+            .await?;
         value = value.compare_previous(now as f64, before as f64);
     }
     Ok(value)
@@ -180,13 +192,55 @@ pub fn revenue_chart() -> ChartWidget<User> {
     ChartWidget::<User>::make("revenue-chart", "Doanh thu theo ngày")
         .subtitle("Đơn đã thanh toán theo múi giờ cửa hàng")
         .bar()
-        .span(WidgetSpan::Full)
+        .span(WidgetSpan::Main)
         .money("VND")
         .y_axis(true)
         .highlight_last(true)
         .every(2)
+        .table_view(true)
+        .csv_download(true)
         .can_view(OrderResource::can_view_any)
         .load(daily_revenue)
+}
+
+/// Cơ cấu đơn hàng theo trạng thái trong kỳ đang chọn (biểu đồ tròn Donut kèm bảng số và tải CSV).
+pub fn orders_by_status() -> ChartWidget<User> {
+    ChartWidget::<User>::make("orders-by-status", "Tỷ trọng đơn theo trạng thái")
+        .donut()
+        .span(WidgetSpan::Side)
+        .number()
+        .table_view(true)
+        .csv_download(true)
+        .can_view(OrderResource::can_view_any)
+        .load(status_breakdown)
+}
+
+async fn status_breakdown(context: WidgetContext<User>) -> laravel::Result<ChartData> {
+    let (current, _) = active_windows(&context)?;
+    let statuses = OrderResource::query(&context.user)
+        .filter(Order::placed_at.ge(current.0))
+        .filter(Order::placed_at.lt(current.1))
+        .pluck(Order::status)
+        .await?;
+
+    let order_statuses = [
+        (OrderStatus::Paid, "Đã thanh toán"),
+        (OrderStatus::Ship, "Đang giao"),
+        (OrderStatus::New, "Chờ xử lý"),
+        (OrderStatus::Cancel, "Đã huỷ"),
+        (OrderStatus::Refund, "Hoàn tiền"),
+    ];
+    let mut counts = [0_i64; 5];
+    for status in statuses {
+        if let Some(idx) = order_statuses.iter().position(|(s, _)| *s == status) {
+            counts[idx] += 1;
+        }
+    }
+    let total: i64 = counts.iter().sum();
+    let labels = order_statuses.iter().map(|(_, label)| *label);
+    Ok(ChartData::new(labels)
+        .summary(format_grouped(total))
+        .series(ChartSeries::new("Số đơn", counts)))
 }
 
 async fn daily_revenue(context: WidgetContext<User>) -> laravel::Result<ChartData> {
@@ -253,7 +307,7 @@ async fn daily_revenue(context: WidgetContext<User>) -> laravel::Result<ChartDat
 }
 // docs:end
 
-fn format_vnd(amount: i64) -> String {
+fn format_grouped(amount: i64) -> String {
     let negative = amount < 0;
     let digits = amount.unsigned_abs().to_string();
     let mut grouped = String::with_capacity(digits.len() + digits.len() / 3);
@@ -265,10 +319,45 @@ fn format_vnd(amount: i64) -> String {
         grouped.push(ch);
     }
     if negative {
-        format!("-{grouped} đ")
+        format!("-{grouped}")
     } else {
-        format!("{grouped} đ")
+        grouped
     }
+}
+
+fn format_vnd(amount: i64) -> String {
+    format!("{} đ", format_grouped(amount))
+}
+
+/// Gom dữ liệu theo ngày trong kỳ `[start, end)` thành tối đa 60 điểm cho `StatValue::sparkline`.
+fn bucket_sparkline(
+    window: Period,
+    tz: &str,
+    items: impl IntoIterator<Item = (Timestamp, i64)>,
+) -> laravel::Result<Vec<i64>> {
+    let start_local = window.0.in_tz(tz)?;
+    let end_local = window.1.in_tz(tz)?;
+    let mut dates = Vec::new();
+    let mut cursor = start_local.start_of_day()?;
+    let end_date = end_local.date();
+    while cursor.date() < end_date && dates.len() < 732 {
+        dates.push(cursor.date());
+        cursor = cursor.checked_add(1.day())?;
+    }
+    let days = dates.len();
+    if days < 2 {
+        return Ok(Vec::new());
+    }
+    let bucket_size = days.div_ceil(60).max(1);
+    let bucket_count = days.div_ceil(bucket_size);
+    let mut buckets = vec![0_i64; bucket_count];
+    for (ts, amount) in items {
+        let local_date = ts.in_tz(tz)?.date();
+        if let Some(day_idx) = dates.iter().position(|d| *d == local_date) {
+            buckets[day_idx / bucket_size] += amount;
+        }
+    }
+    Ok(buckets)
 }
 
 fn format_delta(now: i64, before: i64) -> Option<(String, Color)> {

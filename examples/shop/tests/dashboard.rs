@@ -80,12 +80,18 @@ async fn the_numbers_compare_this_month_with_the_last(app: Application) {
     assert_eq!(revenue["badge"]["label"], "+100,0%");
     assert_eq!(revenue["badge"]["color"], "success");
     assert_eq!(revenue["previous_value"], "350.000 đ");
+    let rev_spark = revenue["sparkline"].as_array().unwrap();
+    assert_eq!(rev_spark.len(), 30);
+    assert_eq!(rev_spark.iter().map(|v| v.as_i64().unwrap()).sum::<i64>(), 700_000);
 
     let orders = stat("Đơn hàng");
     assert_eq!(orders["value"], 3);
     assert_eq!(orders["badge"]["label"], "+50,0%");
     assert_eq!(orders["description"], "1 chờ xử lý");
     assert_eq!(orders["previous_value"], "2");
+    let ord_spark = orders["sparkline"].as_array().unwrap();
+    assert_eq!(ord_spark.len(), 30);
+    assert_eq!(ord_spark.iter().map(|v| v.as_i64().unwrap()).sum::<i64>(), 3);
 
     let avg = stat("Giá trị đơn trung bình");
     assert_eq!(avg["value"], 350_000);
@@ -110,6 +116,26 @@ async fn the_numbers_compare_this_month_with_the_last(app: Application) {
     assert_eq!(seven_rev["value"], 0);
     assert!(seven_rev.get("previous_value").is_none());
     assert!(seven_rev.get("badge").is_none());
+
+    // Today (1 day) omits sparkline (< 2 points); year (> 60 days) downsamples to <= 60 points.
+    let today = app
+        .get("/admin/_widgets/so-lieu?period=today&compare=0")
+        .header("accept", "application/json")
+        .acting_as(&boss)
+        .await;
+    today.assert_status(200);
+    assert_schema("StatsData", &today);
+    assert!(today.json()["stats"][0].get("sparkline").is_none());
+
+    let quarter = app
+        .get("/admin/_widgets/so-lieu?period=quarter&compare=0")
+        .header("accept", "application/json")
+        .acting_as(&boss)
+        .await;
+    quarter.assert_status(200);
+    assert_schema("StatsData", &quarter);
+    let quarter_spark = quarter.json()["stats"][0]["sparkline"].as_array().unwrap().clone();
+    assert!((2..=60).contains(&quarter_spark.len()));
 
     // Invalid period returns 422.
     let bad = app
@@ -284,7 +310,23 @@ async fn the_revenue_chart_buckets_paid_orders_in_vietnam_timezone(app: Applicat
     assert_eq!(data_14d.labels.last().map(String::as_str), Some("15/12"));
     assert_eq!(data_14d.summary.as_deref(), Some("1.600.000 đ"));
 
-    // Dashboard schema layout: stats, revenue-chart (without duplicate ranges), don-moi, don-cho-xac-nhan.
+    // Donut widget groups orders by status in the active period.
+    let donut_7d = app
+        .get("/admin/_widgets/orders-by-status?period=7d")
+        .header("accept", "application/json")
+        .acting_as(boss.as_ref())
+        .await;
+    donut_7d.assert_status(200);
+    assert_schema("ChartWidgetData", &donut_7d);
+    let donut_body = donut_7d.json();
+    assert_eq!(
+        donut_body["labels"],
+        serde_json::json!(["Đã thanh toán", "Đang giao", "Chờ xử lý", "Đã huỷ", "Hoàn tiền"])
+    );
+    assert_eq!(donut_body["series"][0]["values"], serde_json::json!([3, 1, 1, 1, 1]));
+    assert_eq!(donut_body["summary"].as_str(), Some("7"));
+
+    // Dashboard schema layout: stats, revenue-chart (main) + orders-by-status (side), don-moi, don-cho-xac-nhan.
     let schema_res = app
         .get("/admin/_schema?page=")
         .header("accept", "application/json")
@@ -293,7 +335,7 @@ async fn the_revenue_chart_buckets_paid_orders_in_vietnam_timezone(app: Applicat
     schema_res.assert_status(200);
     assert_schema("Page", &schema_res);
     let widgets = schema_res.json()["widgets"].as_array().unwrap().clone();
-    assert_eq!(widgets.len(), 4);
+    assert_eq!(widgets.len(), 5);
     assert_eq!(
         (widgets[0]["id"].as_str(), widgets[0]["span"].as_str()),
         (Some("so-lieu"), Some("full"))
@@ -302,18 +344,44 @@ async fn the_revenue_chart_buckets_paid_orders_in_vietnam_timezone(app: Applicat
         (
             widgets[1]["id"].as_str(),
             widgets[1]["type"].as_str(),
-            widgets[1]["span"].as_str()
+            widgets[1]["span"].as_str(),
+            widgets[1]["table_view"].as_bool(),
+            widgets[1]["csv_download"].as_bool(),
         ),
-        (Some("revenue-chart"), Some("chart"), Some("full"))
+        (
+            Some("revenue-chart"),
+            Some("chart"),
+            Some("main"),
+            Some(true),
+            Some(true)
+        )
     );
     assert!(widgets[1].get("ranges").is_none());
     assert!(widgets[1].get("default_range").is_none());
     assert_eq!(
-        (widgets[2]["id"].as_str(), widgets[2]["span"].as_str()),
-        (Some("don-moi"), Some("full"))
+        (
+            widgets[2]["id"].as_str(),
+            widgets[2]["type"].as_str(),
+            widgets[2]["variant"].as_str(),
+            widgets[2]["span"].as_str(),
+            widgets[2]["table_view"].as_bool(),
+            widgets[2]["csv_download"].as_bool(),
+        ),
+        (
+            Some("orders-by-status"),
+            Some("chart"),
+            Some("donut"),
+            Some("side"),
+            Some(true),
+            Some(true)
+        )
     );
     assert_eq!(
         (widgets[3]["id"].as_str(), widgets[3]["span"].as_str()),
+        (Some("don-moi"), Some("full"))
+    );
+    assert_eq!(
+        (widgets[4]["id"].as_str(), widgets[4]["span"].as_str()),
         (Some("don-cho-xac-nhan"), Some("full"))
     );
 }
