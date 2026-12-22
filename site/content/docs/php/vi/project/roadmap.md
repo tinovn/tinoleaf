@@ -1,11 +1,17 @@
 ---
 title: Lộ trình
 navTitle: Lộ trình
-description: Phạm vi đầy đủ của bản Tinoleaf PHP 0.2.13 (schema 1.13) và các hạng mục kế hoạch cho các bản tiếp theo.
+description: Phạm vi đầy đủ của bản Tinoleaf PHP 0.3.0 (schema 1.17) và các hạng mục kế hoạch cho các bản tiếp theo.
 order: 132
 ---
 
-Trang này tóm tắt các hạng mục đã phát hành ở bản Laravel PHP `0.2.13` (`v0.2.13`, `schema/v1` `1.13`, đồng bộ cùng Rust `v0.2.13` và Go `go/v0.2.13`) và kế hoạch cho giai đoạn tiếp theo.
+Trang này tóm tắt các hạng mục đã phát hành ở bản Laravel PHP `0.3.0` (`v0.3.0`, `schema/v1` `1.17`, đồng bộ cùng Rust `v0.3.0` và Go `go/v0.3.0`) và kế hoạch cho giai đoạn tiếp theo.
+
+## Đã phát hành ở 0.3.0 {#da-phat-hanh-0-3-0}
+
+- **Trang tuỳ biến, bộ chọn kỳ Tổng quan và sắp xếp/tìm theo cột quan hệ `belongs_to`:** `Panel::customPage(CustomPage::make(..))` ghép trang độc lập từ khối widget, bảng tài nguyên thu hẹp (`PageTable`) và biểu mẫu tuỳ biến (`PageForm`); `Panel::dashboardPeriod(DashboardPeriod::standard() | make())` bổ sung mốc kỳ và khoảng tuỳ chọn kèm so sánh kỳ trước (`ResolvedPeriod`, `StatValue::previousValue`, `comparePrevious`); `TextColumn::relationship` / `belongsTo` hỗ trợ `->sortable()` và tìm không dấu `->searchable()` theo đúng `Resource::query($user)` đích trên SQLite, PostgreSQL và MySQL. Schema `v1.14` (`CHANGELOG.md`).
+- **Lọc khoảng ngày, câu điều kiện nâng cao, tuỳ chỉnh bảng và sửa trực tiếp trong ô:** `DateRangeFilter` có mốc nhanh theo múi giờ panel, `Table::advancedFilters()` / `AdvancedFilterField` ghép điều kiện `all`/`any` (`?rules=`), `Table::customizable()` đổi thứ tự/ẩn hiện cột và mật độ dòng (`Panel::tablePreferences()` + migration `tinoleaf_table_preferences` tự đăng ký), cùng `->editable()` sửa nhanh qua popover trên `TextColumn`, `NumberColumn`, `MoneyColumn`, `BadgeColumn` (`PATCH _records/{resource}/{key}/_cell`). Schema `v1.15` (`CHANGELOG.md`).
+- **Dải lối tắt (tab có số đếm & góc nhìn đã lưu), quên mật khẩu và thanh tổng cột:** `Table::tab(TableTab::all|make)` kèm `_tab-counts` bất đồng bộ và `Panel::savedViews(SavedViews::make())` cá nhân/nhóm (migration `tinoleaf_saved_views`); `Panel::passwordReset(PasswordReset::make())` với liên kết ký HMAC chống dò tài khoản (`PasswordResetMail`); và `->sum()` / `->avg()` / `->min()` / `->max()` trên `MoneyColumn` / `NumberColumn` kèm thanh tổng tức thì theo dòng đang chọn (có nút chuyển qua lại tổng toàn bảng mà không bỏ tick). Renderer lên tino-ui `2.21.0`. Schema `v1.16`–`v1.17` (`CHANGELOG.md`).
 
 ## Đã phát hành ở 0.2.13 {#da-phat-hanh-0-2-13}
 
@@ -16,13 +22,12 @@ Trang này tóm tắt các hạng mục đã phát hành ở bản Laravel PHP `
 
 - **Thanh trên gọn, ảnh hero trang đăng nhập và bộ chọn ngữ cảnh làm việc:** `compactTopbar()`, `loginHero()` và `contextPicker()` kèm kiểm tra lúc khởi động, cùng renderer tino-ui 2.20.0. Schema `v1.13` (`CHANGELOG.md`).
 
-## Kế hoạch tiếp theo {#ke-hoach-tiep-theo}
+## Kế hoạch sau 0.3 {#ke-hoach-tiep-theo}
 
-- **`0.3` "bảng mạnh":** trang tuỳ biến, bộ chọn kỳ Tổng quan, sắp xếp/tìm theo cột quan hệ, lọc khoảng ngày, tuỳ chỉnh bảng, sửa trong ô, lối tắt và góc nhìn đã lưu, dòng tổng, quên mật khẩu.
-- **Hạng mục tiếp theo và đồng bộ ba bản:** phân trang rút gọn (`simplePaginate`), gấp dấu mở rộng ngoài chữ cái tiếng Việt, cột tổng hợp qua quan hệ (`withCount`, `withSum`) và cột tính toán, bộ nhớ đệm truy vấn widget phía máy chủ, khoá dòng (`SELECT ... FOR UPDATE`) khi cập nhật, cookie thiết bị đã biết hoặc lệnh mở khoá cho trần `50 lần / giờ` theo tài khoản, và giữ đồng bộ `schema/v1` cùng bộ hiển thị React giữa bản PHP (`tinovn/tinoleaf`), bản Go và bản Rust (`README.md` mục Roadmap, `CHANGELOG.md`).
+- **Hạng mục tiếp theo và đồng bộ ba bản:** phân trang rút gọn (`simplePaginate`), gấp dấu mở rộng ngoài chữ cái tiếng Việt, cột tổng hợp trên từng dòng theo quan hệ (`withCount`, `withSum`) và cột tính toán, bộ nhớ đệm truy vấn widget phía máy chủ, khoá dòng (`SELECT ... FOR UPDATE`) khi cập nhật, cookie thiết bị đã biết hoặc lệnh mở khoá cho trần `50 lần / giờ` theo tài khoản, và giữ đồng bộ `schema/v1` cùng bộ hiển thị React giữa bản PHP (`tinovn/tinoleaf`), bản Go và bản Rust (`README.md` mục Roadmap, `CHANGELOG.md`).
 - **Đang cân nhắc, chưa hẹn ngày:** đa tổ chức (`{path}/{tenant}/...`), cộng tác thời gian thực (WebSocket / SSE), hệ plugin ngoài, sinh API công khai REST / GraphQL, trợ lý AI tích hợp. Đây là ý tưởng, chưa phải cam kết (`README.md` mục Roadmap).
 
 :::cards
 - project | Tổng quan dự án | Xem ma trận tương thích hiện tại của bản PHP, Go và Rust.
-- project/limitations | Giới hạn đã biết ở 0.2 | Xem các giới hạn phạm vi hiện hành ở `0.2.13`.
+- project/limitations | Giới hạn đã biết ở 0.3 | Xem các giới hạn phạm vi hiện hành ở `0.3.0`.
 :::
