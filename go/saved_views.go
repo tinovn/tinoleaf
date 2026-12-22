@@ -172,12 +172,17 @@ func applyTableTab[M any, U auth.Authenticatable](tab compiledTableTab, builder 
 	if tab.schema.IsAll || tab.narrowFn == nil {
 		return builder
 	}
-	if fn, ok := tab.narrowFn.(func(*model.Builder[M], *U) *model.Builder[M]); ok && fn != nil {
-		if next := fn(builder, user); next != nil {
+	fn, ok := tab.narrowFn.(func(*model.Builder[M], *U) *model.Builder[M])
+	if !ok || fn == nil {
+		return builder
+	}
+	// In parentheses, so an OrWhere inside the tab cannot reach past Query(user) or the soft-delete scope.
+	return builder.WhereGroup(func(g *model.Builder[M]) *model.Builder[M] {
+		if next := fn(g, user); next != nil {
 			return next
 		}
-	}
-	return builder
+		return g
+	})
 }
 
 type storedSavedView struct {

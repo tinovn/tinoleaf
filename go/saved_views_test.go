@@ -258,6 +258,12 @@ func newSavedViewsFixture(t *testing.T, withCanShare bool) savedViewsFixture {
 							return q.Where("adv_orders.status", "=", "paid")
 						}),
 				).
+				Tab(
+					tinoleaf.NewTableTab[AdvOrder, User]("closed", "Đã đóng").
+						Query(func(q *model.Builder[AdvOrder], _ *User) *model.Builder[AdvOrder] {
+							return q.Where("adv_orders.status", "=", "paid").OrWhere("adv_orders.status", "=", "cancelled")
+						}),
+				).
 				Column(tinoleaf.NewTextColumn(&o.Code).Label("Mã").Searchable().Sortable()).
 				Column(tinoleaf.NewMoneyColumn(&o.Total).Label("Tổng").Sortable()).
 				Column(
@@ -456,6 +462,12 @@ func TestTabCountsAndTabFilteringRespectUserScopeAndExcludeTrash(t *testing.T) {
 	gotCodes := svOrderCodes(t, f.staffA, "?tab=pending&sort=code&dir=asc")
 	if !slices.Equal(gotCodes, []string{"A-NEW-1", "A-NEW-2"}) {
 		t.Fatalf("unexpected staffA pending codes: %v", gotCodes)
+	}
+
+	// An OrWhere inside a tab stays in parentheses: no other branch, no trashed rows
+	closedCodes := svOrderCodes(t, f.staffA, "?tab=closed&sort=code&dir=asc")
+	if !slices.Equal(closedCodes, []string{"A-PAID-1"}) {
+		t.Fatalf("tab with OrWhere escaped the user scope: %v", closedCodes)
 	}
 
 	// ?tab=paid narrows _export within Query(user)
