@@ -43,20 +43,21 @@ func buildNumberInput(base fieldBase) *NumberInput {
 	f := &NumberInput{fieldBase: base}
 	f.def.build = func(n nodeName) schema.Field {
 		return schema.NumberField{
-			Name:         n.Name,
-			Label:        f.resolvedLabel(n.Label),
-			Required:     f.def.required,
-			Disabled:     f.disabled,
-			DisabledWhen: n.DisabledWhen,
-			VisibleWhen:  n.VisibleWhen,
-			Hint:         f.hint,
-			Placeholder:  f.placeholder,
-			Span:         f.span,
-			Default:      f.defaultVal,
-			Min:          cloneFloat64Ptr(f.min),
-			Max:          cloneFloat64Ptr(f.max),
-			Step:         cloneFloat64Ptr(f.step),
-			Suffix:       f.suffix,
+			Name:                n.Name,
+			Label:               f.resolvedLabel(n.Label),
+			Required:            f.def.required,
+			Disabled:            f.disabled,
+			DisabledWhen:        n.DisabledWhen,
+			VisibleWhen:         n.VisibleWhen,
+			Hint:                f.hint,
+			Placeholder:         f.placeholder,
+			Span:                f.span,
+			Default:             f.defaultVal,
+			Min:                 cloneFloat64Ptr(f.min),
+			Max:                 cloneFloat64Ptr(f.max),
+			Step:                cloneFloat64Ptr(f.step),
+			Suffix:              f.suffix,
+			KeepOnCreateAnother: f.def.keepOnCreateAnother,
 		}
 	}
 	return f
@@ -152,6 +153,12 @@ func (f *NumberInput) Suffix(suffix string) *NumberInput {
 // whole floats as integers. It panics on NaN or infinity.
 func (f *NumberInput) Default[N NumberLiteral](value N) *NumberInput {
 	f.defaultVal = numberScalar(value)
+	return f
+}
+
+// KeepOnCreateAnother retains this field's current value when resetting the create form after "Save and add another".
+func (f *NumberInput) KeepOnCreateAnother() *NumberInput {
+	f.setKeepOnCreateAnother()
 	return f
 }
 

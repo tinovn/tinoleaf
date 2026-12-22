@@ -46,19 +46,20 @@ func buildTagsInput(base fieldBase) *TagsInput {
 			copy(suggestions, f.suggestions)
 		}
 		return schema.TagsField{
-			Name:         n.Name,
-			Label:        f.resolvedLabel(n.Label),
-			Required:     f.def.required,
-			Disabled:     f.disabled,
-			DisabledWhen: n.DisabledWhen,
-			VisibleWhen:  n.VisibleWhen,
-			Hint:         f.hint,
-			Placeholder:  f.placeholder,
-			Span:         f.span,
-			Default:      f.defaultVal,
-			Suggestions:  suggestions,
-			MaxItems:     f.maxItems,
-			MaxTagLength: f.maxTagLength,
+			Name:                n.Name,
+			Label:               f.resolvedLabel(n.Label),
+			Required:            f.def.required,
+			Disabled:            f.disabled,
+			DisabledWhen:        n.DisabledWhen,
+			VisibleWhen:         n.VisibleWhen,
+			Hint:                f.hint,
+			Placeholder:         f.placeholder,
+			Span:                f.span,
+			Default:             f.defaultVal,
+			Suggestions:         suggestions,
+			MaxItems:            f.maxItems,
+			MaxTagLength:        f.maxTagLength,
+			KeepOnCreateAnother: f.def.keepOnCreateAnother,
 		}
 	}
 	return f
@@ -144,5 +145,11 @@ func (f *TagsInput) MaxTagLength(n int) *TagsInput {
 // Default sets the initially selected tags on the create form.
 func (f *TagsInput) Default(values ...string) *TagsInput {
 	f.defaultVal = schema.Strings(values)
+	return f
+}
+
+// KeepOnCreateAnother retains this field's current value when resetting the create form after "Save and add another".
+func (f *TagsInput) KeepOnCreateAnother() *TagsInput {
+	f.setKeepOnCreateAnother()
 	return f
 }

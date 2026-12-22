@@ -84,6 +84,7 @@ type resourceMeta struct {
 	icon                     schema.Icon
 	hiddenInNavigation       bool
 	conflictCheck            bool
+	createAnother            bool
 	model                    modelInfo
 	userType                 reflect.Type
 	table                    *compiledTable
@@ -146,6 +147,7 @@ func (r *Resource[M, U]) compile(p *Panel[U]) (resourceRuntime[U], error) {
 		slug: r.Slug, label: r.Label, pluralLabel: r.PluralLabel, icon: r.Icon,
 		hiddenInNavigation: r.HiddenInNavigation,
 		conflictCheck:      r.ConflictCheck,
+		createAnother:      r.CreateAnother,
 		model:              info,
 		userType:           reflect.TypeFor[U](),
 		creates:            r.Create != nil, updates: r.Update != nil,

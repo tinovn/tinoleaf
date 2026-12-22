@@ -80,6 +80,7 @@ type compiledField struct {
 	repeater             *compiledRepeater
 	vnFormat             schema.VNTextFormat
 	phoneE164            bool
+	keepOnCreateAnother  bool
 }
 
 type compiledRepeater struct {
@@ -478,7 +479,12 @@ func compileTable(t *Table, r resolver) (*compiledTable, error) {
 
 func compileForm(f *Form, r resolver) (*compiledForm, error) {
 	out := &compiledForm{
-		schema:     schema.Form{Columns: f.columns, Sections: []schema.Section{}},
+		schema: schema.Form{
+			Columns:           f.columns,
+			Sections:          []schema.Section{},
+			NoUnsavedWarning:  f.noUnsavedWarning,
+			NoFloatingSaveBar: f.noFloatingSaveBar,
+		},
 		hasColumns: f.hasColumns,
 	}
 	for i, s := range f.sections {
@@ -616,6 +622,7 @@ func compileFormField(fl Field, r resolver) (compiledField, error) {
 		repeater:             compiledRep,
 		vnFormat:             def.vnFormat,
 		phoneE164:            def.phoneE164,
+		keepOnCreateAnother:  def.keepOnCreateAnother,
 		node:                 def.build(n),
 	}, nil
 }

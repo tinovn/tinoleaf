@@ -263,7 +263,7 @@ func (p *Panel[U]) checkPanel() (compiledPanel[U], error) {
 			return fail("`%s` table has no column. Add at least one: NewTable().Column(tinoleaf.NewTextColumn(&p.Name)).", m.slug)
 		}
 		if m.form != nil {
-			if err := checkForm(m.slug, m.form, m.userType, true); err != nil {
+			if err := checkForm(m.slug, m.form, m.model.Type, m.model.Key.Name, m.userType, true); err != nil {
 				return fail("%v", err)
 			}
 		}
@@ -848,7 +848,7 @@ func checkRelationManagers(m *resourceMeta, slugModels map[string]reflect.Type, 
 			}
 		}
 		if rel.form != nil {
-			if err := checkForm(whereRel, rel.form, m.userType, false); err != nil {
+			if err := checkForm(whereRel, rel.form, rel.childModel, "", m.userType, false); err != nil {
 				return err
 			}
 			for _, f := range rel.form.fields {
@@ -1016,7 +1016,27 @@ func validFieldSpan(span schema.FieldSpan) bool {
 	}
 }
 
-func checkForm(slug string, cf *compiledForm, userType reflect.Type, allowOptionsUsing bool) error {
+func checkKeepOnCreateAnother(where string, f compiledField, modelType reflect.Type, keyColName string, userType reflect.Type) error {
+	if !f.keepOnCreateAnother {
+		return nil
+	}
+	if _, isUpload := f.node.(schema.FileUploadField); f.upload != nil || isUpload {
+		return fmt.Errorf("%s: Field `%s` cannot use keep_on_create_another().", where, f.name)
+	}
+	if modelType != nil && len(f.source.Index) > 0 {
+		if modelType.FieldByIndex(f.source.Index).Tag.Get("json") == "-" {
+			return fmt.Errorf("%s: Field `%s` cannot use keep_on_create_another().", where, f.name)
+		}
+	}
+	isPK := keyColName != "" && (f.name == keyColName || f.source.Name == keyColName)
+	isUserModel := modelType != nil && userType != nil && modelType == userType
+	if commands.SensitiveReason(f.name, false, isPK, isUserModel) != commands.ReasonNone {
+		return fmt.Errorf("%s: Field `%s` cannot use keep_on_create_another().", where, f.name)
+	}
+	return nil
+}
+
+func checkForm(slug string, cf *compiledForm, modelType reflect.Type, keyColName string, userType reflect.Type, allowOptionsUsing bool) error {
 	if (cf.hasColumns || cf.schema.Columns != 0) && (cf.schema.Columns < 1 || cf.schema.Columns > 4) {
 		return fmt.Errorf("`%s` form: Columns(%d) must be 1, 2, 3 or 4.", slug, cf.schema.Columns)
 	}
@@ -1081,6 +1101,9 @@ func checkForm(slug string, cf *compiledForm, userType reflect.Type, allowOption
 			if err := f.validate(f.name); err != nil {
 				return fmt.Errorf("`%s` form: %v", slug, err)
 			}
+		}
+		if err := checkKeepOnCreateAnother(fmt.Sprintf("`%s` form", slug), f, modelType, keyColName, userType); err != nil {
+			return err
 		}
 		if err := checkFieldVNFormat(fmt.Sprintf("`%s` form", slug), f); err != nil {
 			return err
@@ -1178,6 +1201,9 @@ func checkRepeater(where string, f compiledField, depth int, userType reflect.Ty
 			if err := sf.validate(sf.name); err != nil {
 				return fmt.Errorf("%s: %v", rWhere, err)
 			}
+		}
+		if err := checkKeepOnCreateAnother(rWhere, *sf, nil, "", userType); err != nil {
+			return err
 		}
 		if err := checkFieldVNFormat(rWhere, *sf); err != nil {
 			return err
@@ -2104,6 +2130,9 @@ func checkCustomPageHeaderAction(pageSlug string, action *compiledAction, userTy
 				return fmt.Errorf("%s: %v", where, err)
 			}
 		}
+		if err := checkKeepOnCreateAnother(where, f, nil, "", userType); err != nil {
+			return err
+		}
 		if err := checkFieldVNFormat(where, f); err != nil {
 			return err
 		}
@@ -2288,7 +2317,7 @@ func (b *PageForm[In, U]) compilePageForm(pageSlug string, userType reflect.Type
 	if err != nil {
 		return nil, err
 	}
-	if err := checkForm(where, compiled, userType, true); err != nil {
+	if err := checkForm(where, compiled, nil, "", userType, true); err != nil {
 		return nil, err
 	}
 	if err := checkPageFormFields(where, compiled.fields, models); err != nil {

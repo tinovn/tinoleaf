@@ -34,6 +34,7 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 		Label:         "sản phẩm",
 		PluralLabel:   "Sản phẩm",
 		ConflictCheck: true,
+		CreateAnother: true,
 		// docs:start product-table
 		Table: func(p *models.Product) *tinoleaf.Table {
 			return tinoleaf.NewTable().
@@ -144,12 +145,13 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 						Section(
 							tinoleaf.NewSection("Thông tin sản phẩm").
 								Columns(3).
-								Field(tinoleaf.NewTextInput(&p.Name).Label("Tên").ColumnSpan(2).Required()).
+								Field(tinoleaf.NewTextInput(&p.Name).Label("Tên").MaxLength(120).ColumnSpan(2).Required()).
 								Field(tinoleaf.NewTextInput(&p.SKU).Label("SKU").Mono().Required()).
 								Field(
 									tinoleaf.NewSelect(&p.CategoryID).
 										Label("Danh mục").
 										Relationship(func(c *models.Category) *string { return &c.Name }).
+										KeepOnCreateAnother().
 										ColumnSpanFull().
 										Required(),
 								).
@@ -212,13 +214,14 @@ func Products() *tinoleaf.Resource[models.Product, models.User] {
 										Columns(2).
 										Field(tinoleaf.NewInputText("name", "Tên nhóm").Required().MaxLength(80)).
 										Field(
-											tinoleaf.NewInputSelect("display", "Kiểu hiển thị").
+											tinoleaf.NewInputRadio("display", "Kiểu hiển thị").
 												Required().
 												DisabledWhen(tinoleaf.WhenUntypedEq("locked", true)).
 												Default("buttons").
-												Option("buttons", "Nút chọn").
-												Option("dropdown", "Danh sách thả").
-												Option("swatch", "Ô màu"),
+												Buttons().
+												OptionButton("buttons", "Nút chọn", schema.IconBlocks, schema.ColorInfo).
+												OptionButton("dropdown", "Danh sách thả", schema.IconList, schema.ColorNeutral).
+												OptionButton("swatch", "Ô màu", schema.IconTag, schema.ColorWarning),
 										).
 										Field(
 											tinoleaf.NewInputText("swatch_note", "Ghi chú ô màu").
@@ -741,7 +744,7 @@ type ProductCreateInput struct {
 func (f *ProductCreateInput) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.CategoryID, rule.Required, model.Exists[models.Category]()),
-		rule.Field(&f.Name, rule.Required, rule.Max(255)),
+		rule.Field(&f.Name, rule.Required, rule.Max(120)),
 		rule.Field(&f.SKU, rule.Required, rule.Max(255), model.Unique[models.Product]()),
 		rule.Field(&f.Price, rule.Required, rule.Min(0)),
 		rule.Field(&f.ComparePrice, rule.Min(0)),
@@ -788,7 +791,7 @@ type ProductUpdateInput struct {
 func (f *ProductUpdateInput) Rules(r *web.Request) (validation.Rules, error) {
 	return validation.For(f,
 		rule.Field(&f.CategoryID, rule.Required, model.Exists[models.Category]()),
-		rule.Field(&f.Name, rule.Required, rule.Max(255)),
+		rule.Field(&f.Name, rule.Required, rule.Max(120)),
 		rule.Field(&f.SKU, rule.Required, rule.Max(255), model.Unique[models.Product]().Ignore(routeKey(r))),
 		rule.Field(&f.Price, rule.Required, rule.Min(0)),
 		rule.Field(&f.ComparePrice, rule.Min(0)),
