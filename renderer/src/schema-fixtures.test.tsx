@@ -18,7 +18,7 @@ import { parseBoot, type Page } from "./schema";
 const dir = `${resolve(process.cwd(), "../schema/v1")}/`;
 const schema = JSON.parse(readFileSync(`${dir}tinoleaf.schema.json`, "utf8")) as object;
 const fixtures = readdirSync(`${dir}fixtures`)
-  .filter((name) => name.endsWith(".json"))
+  .filter((name) => name.endsWith(".json") && name !== "vn-validation-vectors.json")
   .map((name) => [name, JSON.parse(readFileSync(`${dir}fixtures/${name}`, "utf8")) as unknown] as const);
 
 // "page.shop-products-list.json" → $defs/Page; "validation-error.login.json" → $defs/ValidationError.

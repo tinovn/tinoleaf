@@ -111,7 +111,7 @@ async fn rows_of_inner<R: Resource>(
     } else {
         BTreeMap::new()
     };
-    let rows = project_inner::<R>(panel, user, &table.columns, editable_form, page.items()).await?;
+    let rows = project_inner::<R>(panel, user, &table.columns, editable_form, page.items(), true).await?;
     let mut rows = rows.into_iter();
     let page = page.map(|_| rows.next().expect("one row for each model of the page"));
     let mut payload = serde_json::to_value(page)?;
@@ -436,7 +436,17 @@ pub(crate) async fn project<R: Resource>(
     columns: &[ColumnSpec],
     models: &[R::Model],
 ) -> laravel::Result<Vec<Row>> {
-    project_inner::<R>(panel, user, columns, None, models).await
+    project_inner::<R>(panel, user, columns, None, models, true).await
+}
+
+pub(crate) async fn project_with_mask<R: Resource>(
+    panel: &Panel<R::User>,
+    user: &R::User,
+    columns: &[ColumnSpec],
+    models: &[R::Model],
+    apply_mask: bool,
+) -> laravel::Result<Vec<Row>> {
+    project_inner::<R>(panel, user, columns, None, models, apply_mask).await
 }
 
 async fn project_inner<R: Resource>(
@@ -445,6 +455,7 @@ async fn project_inner<R: Resource>(
     columns: &[ColumnSpec],
     editable_form: Option<&FormSpec>,
     models: &[R::Model],
+    apply_mask: bool,
 ) -> laravel::Result<Vec<Row>> {
     let key = <R::Model as Model>::META.key.name();
     // `_can.view` only when the table offers the view action: asked of the policy for each row; and
@@ -519,6 +530,15 @@ async fn project_inner<R: Resource>(
         );
     }
 
+    let mask_by_source: HashMap<&'static str, crate::vn_rules::MaskMode> = if apply_mask {
+        columns
+            .iter()
+            .filter(|c| c.relation.is_none())
+            .filter_map(|c| Some((c.source, c.mask?)))
+            .collect()
+    } else {
+        HashMap::new()
+    };
     let mut warned_url_columns: HashSet<&str> = HashSet::new();
     Ok(models
         .iter()
@@ -536,6 +556,13 @@ async fn project_inner<R: Resource>(
                         .unwrap_or(Value::Null),
                     None => fields.get(column.source).cloned().unwrap_or(Value::Null),
                 };
+                if apply_mask
+                    && let Some(mode) = column.mask
+                    && let Value::String(raw) = &value
+                    && !raw.is_empty()
+                {
+                    value = Value::String(mode.apply(raw));
+                }
                 if matches!(column.schema.kind, ColumnKind::Image { .. }) {
                     value = uploads::first_path(&value);
                     if !value.is_null() {
@@ -554,10 +581,15 @@ async fn project_inner<R: Resource>(
                     ..
                 } = &column.schema.kind
                 {
-                    values.insert(
-                        description.clone(),
-                        fields.get(description).cloned().unwrap_or(Value::Null),
-                    );
+                    let mut desc_val = fields.get(description).cloned().unwrap_or(Value::Null);
+                    if apply_mask
+                        && let Some(mode) = mask_by_source.get(description.as_str())
+                        && let Value::String(raw) = &desc_val
+                        && !raw.is_empty()
+                    {
+                        desc_val = Value::String(mode.apply(raw));
+                    }
+                    values.insert(description.clone(), desc_val);
                 }
             }
             Row {

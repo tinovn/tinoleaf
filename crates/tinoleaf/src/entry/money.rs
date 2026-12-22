@@ -13,6 +13,7 @@ pub struct MoneyEntry<M> {
     base: EntryBase,
     currency: String,
     decimals: Option<u8>,
+    in_words: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -25,6 +26,7 @@ impl<M: Model> MoneyEntry<M> {
             base: EntryBase::new(column.name()),
             currency: "VND".to_owned(),
             decimals: None,
+            in_words: false,
             model: PhantomData,
         }
     }
@@ -42,6 +44,13 @@ impl<M: Model> MoneyEntry<M> {
         self.decimals = Some(decimals);
         self
     }
+
+    /// Displays the amount written out in words beneath the formatted number.
+    #[must_use]
+    pub fn in_words(mut self) -> Self {
+        self.in_words = true;
+        self
+    }
 }
 
 impl<M> From<MoneyEntry<M>> for InfolistEntry<M> {
@@ -50,7 +59,7 @@ impl<M> From<MoneyEntry<M>> for InfolistEntry<M> {
         let kind = EntryKind::Money {
             currency: entry.currency,
             decimals: entry.decimals,
-            in_words: false,
+            in_words: entry.in_words,
         };
         InfolistEntry::new(entry.base.spec(name, kind, None))
     }

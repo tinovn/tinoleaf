@@ -10,6 +10,7 @@ use crate::value::{DateTimeValue, DateValue};
 #[derive(Clone, Debug)]
 pub struct DatePicker<M> {
     base: FieldBase,
+    lunar: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -20,6 +21,7 @@ impl<M: Model> DatePicker<M> {
     pub fn make<T: DateValue>(column: Column<M, T>) -> Self {
         Self {
             base: FieldBase::new(column.name()),
+            lunar: false,
             model: PhantomData,
         }
     }
@@ -30,14 +32,25 @@ impl DatePicker<Untyped> {
     pub fn make_untyped(name: &'static str) -> Self {
         Self {
             base: FieldBase::new(name),
+            lunar: false,
             model: PhantomData,
         }
     }
 }
 
+impl<M> DatePicker<M> {
+    /// Annotates calendar day cells with Vietnamese lunar dates (`UTC+7`) and displays the full lunar
+    /// caption (`Ngày ... tháng ... năm ...`) below the input when a date is selected.
+    #[must_use]
+    pub fn lunar(mut self) -> Self {
+        self.lunar = true;
+        self
+    }
+}
+
 impl<M> From<DatePicker<M>> for FormField<M> {
     fn from(field: DatePicker<M>) -> Self {
-        FormField::new(field.base.spec(FieldKind::Date { lunar: false }, None))
+        FormField::new(field.base.spec(FieldKind::Date { lunar: field.lunar }, None))
     }
 }
 
@@ -52,6 +65,7 @@ impl<M> From<DatePicker<M>> for ActionField {
 #[derive(Clone, Debug)]
 pub struct DateTimePicker<M> {
     base: FieldBase,
+    lunar: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -62,6 +76,7 @@ impl<M: Model> DateTimePicker<M> {
     pub fn make<T: DateTimeValue>(column: Column<M, T>) -> Self {
         Self {
             base: FieldBase::new(column.name()),
+            lunar: false,
             model: PhantomData,
         }
     }
@@ -72,14 +87,25 @@ impl DateTimePicker<Untyped> {
     pub fn make_untyped(name: &'static str) -> Self {
         Self {
             base: FieldBase::new(name),
+            lunar: false,
             model: PhantomData,
         }
     }
 }
 
+impl<M> DateTimePicker<M> {
+    /// Annotates calendar day cells with Vietnamese lunar dates (`UTC+7`) and displays the full lunar
+    /// caption (`Ngày ... tháng ... năm ...`) below the input when a timestamp is selected.
+    #[must_use]
+    pub fn lunar(mut self) -> Self {
+        self.lunar = true;
+        self
+    }
+}
+
 impl<M> From<DateTimePicker<M>> for FormField<M> {
     fn from(field: DateTimePicker<M>) -> Self {
-        FormField::new(field.base.spec(FieldKind::Datetime { lunar: false }, None))
+        FormField::new(field.base.spec(FieldKind::Datetime { lunar: field.lunar }, None))
     }
 }
 

@@ -324,6 +324,7 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
         query: rows::RowsQuery,
         ids: Option<Vec<String>>,
         max_rows: u32,
+        unmasked: bool,
     ) -> BoxFuture<'a, laravel::Result<Vec<u8>>>;
     /// `_import`: one record for each row (line number, cells by column), all or none.
     fn import_csv<'a>(
@@ -783,8 +784,9 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
         query: rows::RowsQuery,
         ids: Option<Vec<String>>,
         max_rows: u32,
+        unmasked: bool,
     ) -> BoxFuture<'a, laravel::Result<Vec<u8>>> {
-        Box::pin(csv::export_rows::<R>(panel, user, query, ids, max_rows))
+        Box::pin(csv::export_rows::<R>(panel, user, query, ids, max_rows, unmasked))
     }
 
     fn import_csv<'a>(

@@ -16,11 +16,12 @@ use crate::panel::Panel;
 use crate::relation_manager::RelationCheckInfo;
 use crate::schema::{
     BulkAction, ColumnKind, ConditionOp, ConditionValue, CustomAction, EntryKind, FieldCondition, FieldKind, FieldSpan,
-    FilterKind, RelationKind, RepeaterField, RowAction, Section as SchemaSection, SectionItem,
+    FilterKind, RelationKind, RepeaterField, RowAction, Section as SchemaSection, SectionItem, VnTextFormat,
 };
 use crate::table::TableSpec;
 use crate::upload_security::{MAX_KB, RASTER_IMAGES, refused_type, valid_directory};
 use crate::value::{MAX_ARRAY_ITEMS, MAX_JSON_BYTES};
+use crate::vn_rules::MaskMode;
 
 /// Why a panel cannot boot.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -396,6 +397,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 check_relation_column(&format!("`{slug}` table"), column).or_else(fail)?;
             }
             check_column_limits(&format!("`{slug}` table"), &table.columns).or_else(fail)?;
+            check_masked_table(&format!("`{slug}` table"), &table).or_else(fail)?;
             check_summary_columns(
                 &format!("`{slug}` table"),
                 Some(resource.key_column()),
@@ -434,6 +436,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             }
             let global_search_columns = resource.globally_searchable_columns();
             check_global_search_columns(slug, &global_search_columns).or_else(fail)?;
+            check_global_search_vn_id(slug, &global_search_columns, &table, &form).or_else(fail)?;
             let actions = resource.action_checks();
             check_actions(slug, resource.user_type(), &actions, &models).or_else(fail)?;
             let relation_managers = resource.relation_checks();
@@ -476,6 +479,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 check_relation(&format!("widget {id}"), relation, &models).or_else(fail)?;
             }
             check_column_limits(&format!("widget `{id}`"), widget.0.columns()).or_else(fail)?;
+            check_masked_columns(&format!("widget `{id}`"), widget.0.columns()).or_else(fail)?;
             check_no_editable_columns(&format!("widget `{id}`"), widget.0.columns()).or_else(fail)?;
             check_no_summary_columns(&format!("widget `{id}`"), widget.0.columns()).or_else(fail)?;
             widget.0.check().or_else(fail)?;
@@ -675,6 +679,15 @@ fn check_field(
         }
     }
     match &field.schema.kind {
+        FieldKind::Text {
+            vn_format,
+            phone_e164: true,
+            ..
+        } if !matches!(vn_format, Some(VnTextFormat::Phone | VnTextFormat::PhoneWithLandline)) => {
+            return Err(format!(
+                "{where_form}: text field `{name}` uses `.vn_phone_e164()` without `.vn_phone()` or `.vn_phone_with_landline()`; add `.vn_phone()` or remove `.vn_phone_e164()`."
+            ));
+        }
         FieldKind::Select {
             options,
             options_from_server,
@@ -1042,6 +1055,106 @@ fn check_column_limits(where_table: &str, columns: &[ColumnSpec]) -> Result<(), 
                     column.schema.name
                 ));
             }
+        }
+    }
+    Ok(())
+}
+
+fn check_masked_columns(where_table: &str, columns: &[ColumnSpec]) -> Result<(), String> {
+    for column in columns {
+        let Some(mode) = column.mask else {
+            continue;
+        };
+        let name = column.schema.name.as_str();
+        if matches!(column.schema.kind, ColumnKind::Text { copyable: true, .. }) {
+            return Err(format!(
+                "{where_table}: masked text column `{name}` cannot use `.copyable()`; remove `.copyable()`."
+            ));
+        }
+        if column.editable {
+            return Err(format!(
+                "{where_table}: masked text column `{name}` cannot use `.editable()`; edit sensitive values on the resource form."
+            ));
+        }
+        if mode == MaskMode::VnId {
+            if column.schema.searchable {
+                return Err(format!(
+                    "{where_table}: `.mask_vn_id()` column `{name}` cannot use `.searchable()` because searching leaks personal ID digits."
+                ));
+            }
+            if column.schema.sortable {
+                return Err(format!(
+                    "{where_table}: `.mask_vn_id()` column `{name}` cannot use `.sortable()` because sorting leaks personal ID prefixes."
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn check_masked_table(where_table: &str, table: &TableSpec) -> Result<(), String> {
+    check_masked_columns(where_table, &table.columns)?;
+    for column in &table.columns {
+        if column.mask != Some(MaskMode::VnId) {
+            continue;
+        }
+        let name = column.schema.name.as_str();
+        if table.default_sort_column == Some(column.source)
+            || table.schema.default_sort.as_ref().is_some_and(|s| s.column == name)
+        {
+            return Err(format!(
+                "{where_table}: `default_sort` cannot target `.mask_vn_id()` column `{name}`."
+            ));
+        }
+        if let Some(filter) = table
+            .filters
+            .iter()
+            .find(|f| f.column == column.source || f.schema.name == name)
+        {
+            return Err(format!(
+                "{where_table}: filter `{}` cannot target `.mask_vn_id()` column `{name}`.",
+                filter.schema.name
+            ));
+        }
+        if let Some(adv) = table
+            .advanced_filters
+            .iter()
+            .find(|a| a.column == column.source || a.schema.name == name)
+        {
+            return Err(format!(
+                "{where_table}: advanced filter `{}` cannot target `.mask_vn_id()` column `{name}`.",
+                adv.schema.name
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn check_global_search_vn_id(
+    slug: &str,
+    columns: &[&'static str],
+    table: &TableSpec,
+    form: &FormSpec,
+) -> Result<(), String> {
+    for &col_name in columns {
+        let is_masked_id = table
+            .columns
+            .iter()
+            .any(|c| c.source == col_name && c.mask == Some(MaskMode::VnId));
+        let is_cccd_field = form.fields.iter().any(|f| {
+            f.schema.name == col_name
+                && matches!(
+                    f.schema.kind,
+                    FieldKind::Text {
+                        vn_format: Some(VnTextFormat::Cccd),
+                        ..
+                    }
+                )
+        });
+        if is_masked_id || is_cccd_field {
+            return Err(format!(
+                "`{slug}` global search: personal ID column `{col_name}` (`mask_vn_id` / `vn_id_card`) cannot be indexed in global search. Remove it from `globally_searchable_columns()`."
+            ));
         }
     }
     Ok(())
@@ -2128,6 +2241,7 @@ fn check_relation_managers(
             }
         }
         check_column_limits(&format!("`{where_rel}` table"), &rel.table.columns)?;
+        check_masked_table(&format!("`{where_rel}` table"), &rel.table)?;
         check_no_editable_columns(&format!("`{where_rel}` table"), &rel.table.columns)?;
         check_summary_columns(
             &format!("`{where_rel}` table"),
@@ -2594,6 +2708,7 @@ fn check_custom_pages<'a, U: Send + Sync + 'static>(
                             check_relation(&format!("widget {wid}"), relation, models)?;
                         }
                         check_column_limits(&format!("widget `{wid}`"), widget.0.columns())?;
+                        check_masked_columns(&format!("widget `{wid}`"), widget.0.columns())?;
                         check_no_editable_columns(&format!("widget `{wid}`"), widget.0.columns())?;
                         check_no_summary_columns(&format!("widget `{wid}`"), widget.0.columns())?;
                         widget.0.check()?;
@@ -2703,6 +2818,7 @@ fn check_custom_pages<'a, U: Send + Sync + 'static>(
                         }
                     }
                     check_column_limits(&where_block, &table.columns)?;
+                    check_masked_table(&where_block, table)?;
                     check_no_editable_columns(&where_block, &table.columns)?;
                     check_summary_columns(
                         &where_block,

@@ -46,6 +46,9 @@ final class FixtureRoundTripTest extends TestCase
         $files = glob(JsonSchema::schemaDirectory().'/fixtures/*.json') ?: [];
         sort($files);
         foreach ($files as $file) {
+            if (basename($file) === 'vn-validation-vectors.json') {
+                continue;
+            }
             yield basename($file) => [$file];
         }
     }
