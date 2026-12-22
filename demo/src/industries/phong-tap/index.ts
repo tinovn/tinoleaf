@@ -30,8 +30,6 @@ export default defineIndustry({
   description:
     "Quản lý thẻ hội viên theo hạn gói tập, danh mục gói tập, lịch lớp tập nhóm, huấn luyện viên cá nhân và phiếu thu gia hạn.",
   icon: "bolt",
-  area: "staff",
-  environmentLabel: "Bản dùng thử",
   appearance: {
     palette: "violet",
     font: "inter",
@@ -72,7 +70,7 @@ export default defineIndustry({
         { page: "", label: "Tổng quan", icon: "gauge" },
         {
           page: "hoi-vien-sap-het-han",
-          label: "Hội viên sắp hết hạn",
+          label: "Sắp hết hạn",
           icon: "clock",
           badge: (db) => db.records("hoi-vien").filter((r) => r.status === "sap_het_han").length,
         },
