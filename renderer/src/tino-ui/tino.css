@@ -1,4 +1,4 @@
-/* tino-ui 2.22.1 (5dbf3c0). Không sửa tay: chạy sync */
+/* tino-ui 2.23.0 (3f28dfe). Không sửa tay: chạy sync */
 /* Tino v2: token cho Tailwind CSS v4 (4.3). Nguồn: design-source/v2-20261210/handoff/tino.css + tino-v2.css.
    Trong CSS của app:   @import "tailwindcss";  @import "./tino-ui/tino.css";  @import "./tino-ui/tino-fonts.css";
    Chỉ có token, variant và biến bố cục. Giao diện viết bằng utility.
@@ -417,4 +417,16 @@
    mờ dần theo transition-colors. */
 :root[data-modality="pointer"] :focus-visible:not(input, textarea, select, [contenteditable]) {
   outline-style: none;
+}
+
+/* Hiệu ứng vào ngắn của SaveBar variant="floating" (2.23.0); tắt khi prefers-reduced-motion. */
+@keyframes tino-savebar-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
