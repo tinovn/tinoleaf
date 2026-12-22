@@ -22,6 +22,13 @@ Trong Tinoleaf bản PHP, `Resource::form(Form $form)` mô tả cách trang tạ
 - **Kiểm tra cấu trúc lúc khởi động và đối chiếu bảng thật:** mọi trường nhận tên cột dạng chuỗi (`TextInput::make('name')`, `MoneyInput::make('price')`), được `Panel::check()` kiểm tra điều kiện, quan hệ, lưới cột ngay lúc khởi động và `php artisan tinoleaf:check` đối chiếu với bảng cơ sở dữ liệu thật.
 - **Gửi dữ liệu tối giản:** form tạo bỏ qua ô để trống; form sửa (`PATCH`) chỉ gửi trường đã đổi, tự động chèn `'sometimes'` cho từng trường cấp 1 qua `Resource::updateRules($record)`.
 - **Trả lỗi đúng từng trường:** lỗi kiểm tra `422` gắn thẳng vào trường tương ứng theo ngôn ngữ của panel.
+- **Cảnh báo rời trang và thanh lưu nổi bật sẵn:** mọi biểu mẫu tự động hỏi xác nhận khi người dùng bấm liên kết SPA, nút Lùi/Tiến, đóng tab hoặc đang tải tệp lên dở, đồng thời tự hiện `SaveBar` nổi khi thanh lưu dưới chân cuộn khuất khỏi khung nhìn trên trang tạo/sửa dài. Có thể tắt từng phần trên từng biểu mẫu:
+
+```php check="Form,unsavedWarning,floatingSaveBar"
+$form = Form::make()
+    ->unsavedWarning(false)
+    ->floatingSaveBar(false);
+```
 
 :::cards
 - forms/sections-and-layout | Khối và bố cục form | Cấu hình lưới 1 đến 4 cột, khối `Section`, `Tab`, `Fieldset`, cột bên `->aside()` và trường trải rộng.

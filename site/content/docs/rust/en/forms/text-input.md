@@ -101,12 +101,13 @@ let phone = TextInput::make(Customer::phone).tel();
 let website = TextInput::make(Customer::website).url();
 ```
 
-### `max_length` {#max-length}
+### `max_length` and `character_count` {#max-length}
 
-Caps the maximum character count accepted in the browser (pair with `max_length` in `#[validate(..)]` on the server).
+Sets the maximum Unicode character length (pair with `max_length` in `#[validate(..)]` on the server) and automatically displays a live `{count} / {max_length}` counter in the field header (highlighting overflow without silently truncating pasted text so operators can edit before saving). Call `.character_count(false)` to hide the counter:
 
-```rust check="TextInput,make,max_length"
-TextInput::make(Product::sku).max_length(40)
+```rust check="TextInput,make,max_length,character_count"
+TextInput::make(Product::name).max_length(120);
+TextInput::make(Product::sku).max_length(40).character_count(false);
 ```
 
 ### `mono` {#mono}

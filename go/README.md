@@ -6,9 +6,9 @@ It emits exactly the same schema v1 and HTTP contract as the Rust version (`crat
 
 ## Status
 
-Version `go/v0.3.2` (schema v1 `1.19`), same scope as Rust and PHP `0.3.2`. Includes conflict warnings when two people edit the same record, Vietnamese money words, tax code / ID / phone checks, masking, lunar dates, ring charts and sparklines, panel appearance (colour palettes, fonts, corners, Appearance drawer), custom pages, dashboard period comparison, `belongs_to` sort and accent-insensitive search, date-range and sentence advanced filters, customizable tables with per-user preferences, inline cell editing, shortcuts tabs and saved views, forgot/reset password, and column summaries with an instant selection summary bar. The repository is public under the MIT license.
+Version `go/v0.3.3` (schema v1 `1.20`), same scope as Rust and PHP `0.3.3`. Includes business numbers above lists, a quick-view drawer, unsaved-input warnings, save and add another, conflict warnings when two people edit the same record, Vietnamese money words, tax code / ID / phone checks, masking, lunar dates, ring charts and sparklines, panel appearance (colour palettes, fonts, corners, Appearance drawer), custom pages, dashboard period comparison, `belongs_to` sort and accent-insensitive search, date-range and sentence advanced filters, customizable tables with per-user preferences, inline cell editing, shortcuts tabs and saved views, forgot/reset password, and column summaries with an instant selection summary bar. The repository is public under the MIT license.
 
-| | Supported in go/v0.3.2 | Tested |
+| | Supported in go/v0.3.3 | Tested |
 |---|---|---|
 | Laravel Go | `go.laravel.com v0.3.0` | v0.3.0 |
 | Go | 1.27 | 1.27.1 |
@@ -22,7 +22,7 @@ Version `go/v0.3.2` (schema v1 `1.19`), same scope as Rust and PHP `0.3.2`. Incl
 Install the module from the public GitHub repository:
 
 ```sh
-go get github.com/tinovn/tinoleaf/go@v0.3.2
+go get github.com/tinovn/tinoleaf/go@v0.3.3
 ```
 
 Register the package in `bootstrap/app.go`. Import `sqlitefold` only when the app uses SQLite (it registers the `tinoleaf_fold` SQL function; without it, SQLite search falls back to nested `replace()` calls; PostgreSQL and MySQL do not need it):

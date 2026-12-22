@@ -98,17 +98,18 @@ func buildJSONInput(base fieldBase, checkCol bool) *JSONInput {
 	}
 	f.def.build = func(n nodeName) schema.Field {
 		return schema.JSONField{
-			Name:         n.Name,
-			Label:        f.resolvedLabel(n.Label),
-			Required:     f.def.required,
-			Disabled:     f.disabled,
-			DisabledWhen: n.DisabledWhen,
-			VisibleWhen:  n.VisibleWhen,
-			Hint:         f.hint,
-			Placeholder:  f.placeholder,
-			Span:         f.span,
-			Default:      f.defaultVal,
-			Rows:         f.rows,
+			Name:                n.Name,
+			Label:               f.resolvedLabel(n.Label),
+			Required:            f.def.required,
+			Disabled:            f.disabled,
+			DisabledWhen:        n.DisabledWhen,
+			VisibleWhen:         n.VisibleWhen,
+			Hint:                f.hint,
+			Placeholder:         f.placeholder,
+			Span:                f.span,
+			Default:             f.defaultVal,
+			Rows:                f.rows,
+			KeepOnCreateAnother: f.def.keepOnCreateAnother,
 		}
 	}
 	return f
@@ -180,6 +181,12 @@ func (f *JSONInput) Rows(rows int) *JSONInput {
 // Default sets the initial JSON text on the create form (e.g. "{}").
 func (f *JSONInput) Default(value string) *JSONInput {
 	f.defaultVal = schema.String(value)
+	return f
+}
+
+// KeepOnCreateAnother retains this field's current value when resetting the create form after "Save and add another".
+func (f *JSONInput) KeepOnCreateAnother() *JSONInput {
+	f.setKeepOnCreateAnother()
 	return f
 }
 

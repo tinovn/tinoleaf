@@ -597,7 +597,8 @@ func prepareWrite[M any](r *web.Request, locale Locale, fields []compiledField, 
 
 func fieldsNeedPrepare(fields []compiledField) bool {
 	return slices.ContainsFunc(fields, func(f compiledField) bool {
-		return f.disabled || f.disabledWhen != nil || f.visibleWhen != nil || f.jsonField || f.repeater != nil || f.vnFormat != ""
+		_, isRadio := f.node.(schema.RadioField)
+		return isRadio || f.disabled || f.disabledWhen != nil || f.visibleWhen != nil || f.jsonField || f.repeater != nil || f.vnFormat != ""
 	})
 }
 
@@ -696,6 +697,29 @@ func prepareFieldMap(
 	}
 
 	var invalid validation.Errors
+	if slices.ContainsFunc(fields, func(f compiledField) bool { _, ok := f.node.(schema.RadioField); return ok }) {
+		for _, f := range fields {
+			if _, ok := f.node.(schema.RadioField); !ok || skipped[f.name] {
+				continue
+			}
+			raw, ok := body[f.name]
+			if !ok || len(raw) == 0 || raw.Kind() == 'n' {
+				continue
+			}
+			if raw.Kind() != '"' {
+				invalid.Add(errorPrefix+f.name, textChoiceNotAllowed.in(locale))
+				continue
+			}
+			var s string
+			if err := json.Unmarshal(raw, &s); err != nil {
+				invalid.Add(errorPrefix+f.name, textChoiceNotAllowed.in(locale))
+				continue
+			}
+			if s != "" && !slices.Contains(f.choices, s) {
+				invalid.Add(errorPrefix+f.name, textChoiceNotAllowed.in(locale))
+			}
+		}
+	}
 	if slices.ContainsFunc(fields, func(f compiledField) bool { return f.vnFormat != "" }) {
 		for _, f := range fields {
 			if f.vnFormat == "" || skipped[f.name] {

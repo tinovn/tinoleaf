@@ -561,6 +561,27 @@ export const en: Text = {
   quickViewPosition: (index, total) => `${index} / ${total}`,
   quickViewClose: "Close",
   quickViewLoading: "Loading record details",
+  // Form upgrades (1.20)
+  formSaveAndCreateAnother: "Save and create another",
+  formCreatedAnother: (singular) =>
+    `${singular.charAt(0).toUpperCase()}${singular.slice(1)} created. Ready for the next entry.`,
+  formOpenCreatedRecord: "Open created record",
+  formLeaveTitle: "Leave with unsaved changes?",
+  formLeaveText: "Your unsaved changes will be lost if you leave this page.",
+  formLeaveUploadText: "In-progress file uploads will be cancelled and unsaved changes will be lost if you leave.",
+  formLeaveStay: "Stay and keep editing",
+  formLeaveDiscard: "Discard changes and leave",
+  formSessionExpiredDiscard: "Discard changes and sign in",
+  formAccountChangedTitle: "Signed in as a different account",
+  formAccountChangedText:
+    "Another account signed in from a different tab. To protect data integrity, these changes cannot be saved under the new account. Reload the page to continue.",
+  formContextChangedTitle: "Working context changed",
+  formContextChangedText:
+    "The active working context changed in another tab. Reload the page before continuing.",
+  formReloadPage: "Reload page",
+  uploadConstraintMaxFiles: (maxFiles) => `Up to ${maxFiles} files`,
+  uploadConstraintFormats: (formats) => `Formats: ${formats}`,
+  uploadConstraintMaxEach: (maxSize) => `Up to ${maxSize} each`,
 };
 
 registerLocaleText("en", en);

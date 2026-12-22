@@ -101,12 +101,13 @@ let phone = TextInput::make(Customer::phone).tel();
 let website = TextInput::make(Customer::website).url();
 ```
 
-### `max_length` {#max-length}
+### `max_length` và `character_count` {#max-length}
 
-Giới hạn số ký tự tối đa gõ được trên trình duyệt (kết hợp cùng `max_length` trong `#[validate(..)]` ở máy chủ).
+Giới hạn số ký tự Unicode tối đa (kết hợp cùng `max_length` trong `#[validate(..)]` ở máy chủ) và tự động hiển thị bộ đếm trực tiếp `{đã gõ} / {tối đa}` ở góc trên bên phải trường (chuyển màu cảnh báo khi vượt ngưỡng mà không cắt cụt chuỗi vừa dán để người dùng tiện biên tập lại). Gọi `.character_count(false)` nếu muốn ẩn bộ đếm trên giao diện:
 
-```rust check="TextInput,make,max_length"
-TextInput::make(Product::sku).max_length(40)
+```rust check="TextInput,make,max_length,character_count"
+TextInput::make(Product::name).max_length(120);
+TextInput::make(Product::sku).max_length(40).character_count(false);
 ```
 
 ### `mono` {#mono}

@@ -22,16 +22,17 @@ func buildToggle(base fieldBase) *Toggle {
 	f := &Toggle{fieldBase: base}
 	f.def.build = func(n nodeName) schema.Field {
 		return schema.ToggleField{
-			Name:         n.Name,
-			Label:        f.resolvedLabel(n.Label),
-			Required:     f.def.required,
-			Disabled:     f.disabled,
-			DisabledWhen: n.DisabledWhen,
-			VisibleWhen:  n.VisibleWhen,
-			Hint:         f.hint,
-			Placeholder:  f.placeholder,
-			Span:         f.span,
-			Default:      f.defaultVal,
+			Name:                n.Name,
+			Label:               f.resolvedLabel(n.Label),
+			Required:            f.def.required,
+			Disabled:            f.disabled,
+			DisabledWhen:        n.DisabledWhen,
+			VisibleWhen:         n.VisibleWhen,
+			Hint:                f.hint,
+			Placeholder:         f.placeholder,
+			Span:                f.span,
+			Default:             f.defaultVal,
+			KeepOnCreateAnother: f.def.keepOnCreateAnother,
 		}
 	}
 	return f
@@ -96,5 +97,11 @@ func (f *Toggle) ColumnSpan(n int) *Toggle {
 // Default sets the initial switch value on the create form.
 func (f *Toggle) Default(value bool) *Toggle {
 	f.defaultVal = schema.Bool(value)
+	return f
+}
+
+// KeepOnCreateAnother retains this field's current value when resetting the create form after "Save and add another".
+func (f *Toggle) KeepOnCreateAnother() *Toggle {
+	f.setKeepOnCreateAnother()
 	return f
 }

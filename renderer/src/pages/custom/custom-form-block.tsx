@@ -21,7 +21,9 @@ import { redirectHref } from "../../actions/run-bulk-delete";
 import { isApiError } from "../../api/errors";
 import { queryKeys, useApi } from "../../api/queries";
 import { snapshotVisibleForm } from "../../form/repeater-utils";
+import { FormUploadTrackerContext, useCreateUploadTracker } from "../../form/upload-tracker";
 import { initialValues, useFormState, type FormBanner } from "../../form/use-form-state";
+import { useUnsavedGuard } from "../../form/use-unsaved-guard";
 import { retryAfterText, useLocale, useText, type Text } from "../../i18n";
 import { FieldNode, type FieldContext, type FieldIds } from "../../nodes/fields";
 import { UnsupportedNode } from "../../nodes/unsupported-node";
@@ -39,6 +41,7 @@ import {
   type UnknownNode,
 } from "../../schema";
 import { ApiErrorView } from "../../states/api-error-view";
+import { CONTEXT_CHANGED_EVENT, type ContextChangedDetail } from "../../shell/context-picker";
 
 type GridCols = 1 | 2 | 3 | 4;
 
@@ -140,6 +143,31 @@ function spanClassOf(field: Field | UnknownNode, gridCols: GridCols): string | u
 }
 
 export function CustomFormBlock({ page, pageId, block }: CustomFormBlockProps) {
+  const pickerEndpoint = page.panel.context_picker?.endpoint;
+  const [contextRevision, setContextRevision] = useState(0);
+  useEffect(() => {
+    if (!pickerEndpoint) return;
+    const onContextChanged = (event: Event) => {
+      const detail = (event as CustomEvent<ContextChangedDetail>).detail;
+      if (detail?.endpoint === pickerEndpoint) {
+        setContextRevision((n) => n + 1);
+      }
+    };
+    window.addEventListener(CONTEXT_CHANGED_EVENT, onContextChanged);
+    return () => window.removeEventListener(CONTEXT_CHANGED_EVENT, onContextChanged);
+  }, [pickerEndpoint]);
+
+  return (
+    <CustomFormBlockLoader
+      key={`${pageId}:${block.id}:${contextRevision}`}
+      page={page}
+      pageId={pageId}
+      block={block}
+    />
+  );
+}
+
+function CustomFormBlockLoader({ page, pageId, block }: CustomFormBlockProps) {
   const api = useApi();
   const t = useText();
   const [openedAt] = useState(() => Date.now());
@@ -277,11 +305,31 @@ function CustomFormBlockInner({
   const [initial] = useState(() => initialValues(fields, record));
   // `editing = false` sends the full visible payload on PUT while still tracking baseline/dirty/reset.
   const state = useFormState(fields, initial, locale, focusField, false);
+  const uploadTracker = useCreateUploadTracker();
+  const [pendingFields, setPendingFields] = useState<ReadonlySet<string>>(() => new Set());
+  const handlePendingChange = useCallback((name: string, pending: boolean) => {
+    setPendingFields((prev) => {
+      if (pending === prev.has(name)) return prev;
+      const next = new Set(prev);
+      if (pending) next.add(name);
+      else next.delete(name);
+      return next;
+    });
+  }, []);
+  const pendingUploadCount =
+    uploadTracker.pendingUploads + (pendingFields.size > 0 && uploadTracker.pendingUploads === 0 ? pendingFields.size : 0);
+  const hasPendingUploads = pendingUploadCount > 0;
 
-  useEffect(() => {
-    if (!canSave || !state.dirty) return;
-    return api.holdPage();
-  }, [api, canSave, state.dirty]);
+  const guard = useUnsavedGuard({
+    panel: page.panel,
+    dirty: state.dirty,
+    pendingUploads: pendingUploadCount,
+    noUnsavedWarning: Boolean(form.no_unsaved_warning),
+    enabled: canSave,
+    abortAllUploads: uploadTracker.abortAllUploads,
+    onSessionRecovered: state.clearUnauthenticatedBanner,
+    onSessionVerifyError: state.reportError,
+  });
 
   const formValues = useMemo(() => snapshotVisibleForm(fields, state.values), [fields, state.values]);
 
@@ -297,6 +345,7 @@ function CustomFormBlockInner({
     files: record.files,
     formValues,
     scopeValues: state.effectiveValues,
+    onPendingChange: handlePendingChange,
     repeater: {
       errorOf: state.errorOf,
       hasErrorUnder: state.hasErrorUnder,
@@ -308,7 +357,8 @@ function CustomFormBlockInner({
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!canSave) return;
+    if (!canSave || hasPendingUploads || guard.isSaveBlocked) return;
+    if (!(await guard.verifySessionBeforeSave())) return;
     const result = await state.submit((input) => api.saveCustomPageForm(pageId, block.id, input));
     if (!result) return;
     notify(result.notification);
@@ -320,7 +370,10 @@ function CustomFormBlockInner({
     void queryClient.invalidateQueries({ queryKey: queryKeys.widgets() });
     void queryClient.invalidateQueries({ queryKey: queryKeys.schemas() });
     const href = redirectHref(path, result.redirect);
-    if (href) router.navigate(href);
+    if (href) {
+      guard.bypassLeaveGuard();
+      router.navigate(href);
+    }
   };
 
   const activeSections = useMemo(() => {
@@ -440,82 +493,92 @@ function CustomFormBlockInner({
     );
   };
 
-  const banner = state.banner ? formBannerText(state.banner, t) : null;
+  const suppressDuplicateUnauthBanner =
+    guard.hasSessionBanner &&
+    state.banner?.kind === "error" &&
+    isApiError(state.banner.error, "unauthenticated");
+  const banner = state.banner && !suppressDuplicateUnauthBanner ? formBannerText(state.banner, t) : null;
   const submitLabel = block.submit_label ?? t.customPageSave;
   const tabsPrefix = `${formId}-tabs`;
+  const saveDisabled = state.submitting || hasPendingUploads || guard.isSaveBlocked;
 
   return (
-    <Card title={block.title} sub={block.description} flush>
-      <form noValidate aria-label={block.title} onSubmit={(e) => void onSubmit(e)} className="flex h-full flex-col">
-        <div className="flex-1 space-y-4 px-5 py-5 max-sm:px-4 max-sm:py-4">
-          {banner && (
-            <Banner
-              tone="bad"
-              role="alert"
-              title={banner.title}
-              text={banner.text}
-              action={
-                state.banner?.kind === "error" && isApiError(state.banner.error, "unauthenticated") ? (
-                  <a
-                    href={loginHref(path)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-sm font-semibold text-brand-ink underline underline-offset-2"
-                  >
-                    {t.sessionEndedSignIn}
-                  </a>
-                ) : undefined
-              }
-            />
-          )}
-          {hasTabs && (
-            <PageTabs
-              label={t.formTabsLabel}
-              idPrefix={tabsPrefix}
-              value={resolvedTab}
-              onChange={setActiveTab}
-              tabs={tabItems}
-            />
-          )}
-          {hasTabs ? (
-            <div {...pageTabPanelProps(tabsPrefix, resolvedTab)} className="space-y-4">
-              {visibleSections.map((section, i) => renderSectionGroup(section, i))}
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {visibleSections.map((section, i) => renderSectionGroup(section, i))}
-            </div>
-          )}
-        </div>
-        {canSave ? (
-          <SaveBar note={state.dirty ? t.formUnsaved : undefined}>
-            {state.canUndo && (
-              <Button
-                kind="secondary"
-                disabled={state.submitting}
-                icon={<Undo2 aria-hidden="true" className="size-[18px]" strokeWidth={2} />}
-                onClick={state.undo}
-              >
-                {t.formUndo}
-              </Button>
+    <FormUploadTrackerContext.Provider value={uploadTracker}>
+      <Card title={block.title} sub={block.description} flush>
+        <form noValidate aria-label={block.title} onSubmit={(e) => void onSubmit(e)} className="flex h-full flex-col">
+          <div className="flex-1 space-y-4 px-5 py-5 max-sm:px-4 max-sm:py-4">
+            {guard.sessionBanner}
+            {banner && (
+              <Banner
+                tone="bad"
+                role="alert"
+                title={banner.title}
+                text={banner.text}
+                action={
+                  state.banner?.kind === "error" && isApiError(state.banner.error, "unauthenticated") ? (
+                    <a
+                      href={loginHref(path)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-sm font-semibold text-brand-ink underline underline-offset-2"
+                    >
+                      {t.sessionEndedSignIn}
+                    </a>
+                  ) : undefined
+                }
+              />
             )}
-            <Button kind="secondary" disabled={!state.dirty || state.submitting} onClick={state.reset}>
-              {t.formCancel}
-            </Button>
-            <Button
-              type="submit"
-              disabled={state.submitting}
-              icon={<Check aria-hidden="true" className="size-[18px]" strokeWidth={2.2} />}
-            >
-              {submitLabel}
-            </Button>
-          </SaveBar>
-        ) : (
-          <div className="border-t border-line bg-panel-2/60 px-5 py-3 text-[13px] text-ink-3 max-sm:px-4">
-            {t.customPageReadOnly}
+            {hasTabs && (
+              <PageTabs
+                label={t.formTabsLabel}
+                idPrefix={tabsPrefix}
+                value={resolvedTab}
+                onChange={setActiveTab}
+                tabs={tabItems}
+              />
+            )}
+            {hasTabs ? (
+              <div {...pageTabPanelProps(tabsPrefix, resolvedTab)} className="space-y-4">
+                {visibleSections.map((section, i) => renderSectionGroup(section, i))}
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {visibleSections.map((section, i) => renderSectionGroup(section, i))}
+              </div>
+            )}
           </div>
-        )}
-      </form>
-    </Card>
+          {canSave ? (
+            <SaveBar note={hasPendingUploads ? t.uploadWaitingSave : state.dirty ? t.formUnsaved : undefined}>
+              {state.canUndo && (
+                <Button
+                  kind="secondary"
+                  disabled={saveDisabled}
+                  icon={<Undo2 aria-hidden="true" className="size-[18px]" strokeWidth={2} />}
+                  onClick={state.undo}
+                >
+                  {t.formUndo}
+                </Button>
+              )}
+              <Button kind="secondary" disabled={!state.dirty || saveDisabled} onClick={state.reset}>
+                {t.formCancel}
+              </Button>
+              <Button
+                type="submit"
+                disabled={saveDisabled}
+                title={hasPendingUploads ? t.uploadWaitingSave : undefined}
+                icon={<Check aria-hidden="true" className="size-[18px]" strokeWidth={2.2} />}
+              >
+                {submitLabel}
+              </Button>
+            </SaveBar>
+          ) : (
+            <div className="border-t border-line bg-panel-2/60 px-5 py-3 text-[13px] text-ink-3 max-sm:px-4">
+              {t.customPageReadOnly}
+            </div>
+          )}
+        </form>
+      </Card>
+      {guard.leaveDialog}
+    </FormUploadTrackerContext.Provider>
   );
 }

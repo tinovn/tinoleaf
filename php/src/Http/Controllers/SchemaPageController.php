@@ -196,7 +196,9 @@ final class SchemaPageController
                         return self::errorResponse(403, 'Forbidden');
                     }
 
-                    $formSchema = $resourceClass::form(Form::make())->toSchema();
+                    $formSchema = $resourceClass::form(Form::make())->toSchema(
+                        createAnother: $resourceClass::hasCreateAnother(),
+                    );
                     $pageMeta = new PageMeta(
                         kind: PageKind::Create,
                         title: I18n::create($locale).' '.$resourceClass::label(),

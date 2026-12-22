@@ -28,6 +28,8 @@ final class TextInput extends Field
 
     private bool $phoneE164 = false;
 
+    private bool $characterCount = true;
+
     public static function make(string $name): self
     {
         return new self($name);
@@ -62,6 +64,18 @@ final class TextInput extends Field
         $this->maxLength = $length;
 
         return $this;
+    }
+
+    public function characterCount(bool $enabled = true): self
+    {
+        $this->characterCount = $enabled;
+
+        return $this;
+    }
+
+    public function hasCharacterCount(): bool
+    {
+        return $this->characterCount;
     }
 
     public function mono(bool $mono = true): self
@@ -212,6 +226,8 @@ final class TextInput extends Field
             suffix: $this->optionalText($this->suffix),
             vn_format: $this->vnFormat,
             phone_e164: $this->phoneE164,
+            no_character_count: ! $this->characterCount,
+            keep_on_create_another: $this->keepOnCreateAnother,
         );
     }
 }

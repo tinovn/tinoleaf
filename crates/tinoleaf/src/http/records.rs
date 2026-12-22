@@ -423,6 +423,23 @@ fn prepare_field_map(
             }
             continue;
         }
+        if let FieldKind::Radio { options, .. } = &field.schema.kind
+            && !hidden_or_locked[idx]
+            && let Some(submitted) = body.get(name)
+        {
+            match submitted {
+                Value::Null => {}
+                Value::String(s) => {
+                    if !s.is_empty() && !options.iter().any(|o| o.value == *s) {
+                        errors.add(name.clone(), crate::i18n::Text::ChoiceNotAllowed.get(locale));
+                    }
+                }
+                _ => {
+                    errors.add(name.clone(), crate::i18n::Text::ChoiceNotAllowed.get(locale));
+                }
+            }
+            continue;
+        }
         if let FieldKind::Repeater(rep) = &field.schema.kind {
             if hidden_or_locked[idx] {
                 continue;

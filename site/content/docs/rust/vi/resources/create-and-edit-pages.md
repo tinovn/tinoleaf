@@ -26,11 +26,25 @@ Mọi lệnh ghi đều chạy qua `Resource::create`, `Resource::update` và `R
 
 {{snippet:category-delete}}
 
+## Lưu và tạo tiếp (`CREATE_ANOTHER`) {#luu-va-tao-tiep}
+
+Bật `const CREATE_ANOTHER: bool = true;` trên `Resource` để trang tạo mới `{path}/{slug}/create` (khi người dùng có quyền `can_create`) hiển thị thêm nút phụ **Lưu và tạo tiếp**. Gắn `.keep_on_create_another()` lên các trường phân loại muốn giữ lại giá trị giữa hai lần nhập liên tiếp (áp dụng cho 14 loại trường không phải tệp; bị chặn ở kiểu dữ liệu và `Panel::check` đối với `FileUpload` và các trường nhạy cảm như mật khẩu, token, khoá bí mật):
+
+```rust check="CREATE_ANOTHER,Select,make,relationship,keep_on_create_another"
+const CREATE_ANOTHER: bool = true;
+
+let category = Select::make(Product::category_id)
+    .relationship(Category::name)
+    .keep_on_create_another();
+```
+
+Sau khi bản ghi mới lưu thành công (`201`), trình duyệt giữ nguyên trang tạo, đặt lại các trường khác về mặc định, tính lại `visible_when` / `disabled_when` theo giá trị được giữ, cập nhật mốc sạch để rời trang ngay không bị hỏi nhầm, đưa tiêu điểm về ô đầu tiên và hiện thông báo có liên kết mở bản ghi vừa tạo.
+
 ## Tiêu đề trang sửa và an toàn phiên trên trình duyệt {#an-toan-phien}
 
 - **Tiêu đề trang sửa:** khi mở `{path}/{slug}/{key}/edit` (cần cả `can_view_any` và `can_view`), Tinoleaf lấy giá trị cột đầu tiên của bảng làm tiêu đề nếu đó là `TextColumn` trực tiếp của model; nếu không sẽ hiển thị nhãn resource kèm khoá.
-- **Kiểm tra đổi tài khoản trước khi ghi:** trước mỗi lệnh `POST`, `PATCH` hoặc `DELETE`, renderer gọi `GET {path}/_me`. Nếu ở một tab khác người dùng đã đăng xuất rồi đăng nhập tài khoản khác, trang sẽ tải lại thay vì ghi nhầm dưới tên người mới.
-- **Giữ dữ liệu nháp khi hết phiên (`401`):** nếu phiên hết hạn khi form đang có nội dung chưa lưu, renderer giữ nguyên chữ trên màn hình, báo hết phiên và mở trang đăng nhập ở tab mới để bạn đăng nhập lại rồi bấm lưu tiếp.
+- **Kiểm tra đổi tài khoản trước khi ghi:** trước mỗi lệnh `POST`, `PATCH` hoặc `DELETE`, renderer gọi `GET {path}/_me`. Nếu ở một tab khác người dùng đã đăng xuất rồi đăng nhập tài khoản khác, trang sẽ chặn lưu và yêu cầu tải lại thay vì ghi nhầm dưới tên người mới.
+- **Giữ dữ liệu nháp khi hết phiên (`401`):** nếu phiên hết hạn khi form đang có nội dung chưa lưu hoặc tệp đang tải lên, renderer giữ nguyên chữ trên màn hình, hiện cảnh báo kèm liên kết mở trang đăng nhập ở tab mới; khi quay lại tab form, renderer tự kiểm `GET {path}/_me` (cùng ngữ cảnh `ContextPicker` nếu có) và làm mới token CSRF để bấm lưu tiếp ngay nếu đúng cùng người dùng.
 - **Bản ghi liên quan dưới trang sửa:** nếu resource khai báo `Resource::relations()`, khối quản lý bản ghi liên quan được vẽ ngay bên dưới `</form>` của trang sửa (không bao giờ hiện trên trang tạo mới) và mở hộp thoại riêng nên thao tác trên bản ghi con không làm mất dữ liệu đang gõ dở trên form cha.
 
 :::cards

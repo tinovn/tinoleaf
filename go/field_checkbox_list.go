@@ -46,21 +46,22 @@ func buildCheckboxList(base fieldBase) *CheckboxList {
 		options := make([]schema.ChoiceWithDescription, len(f.options))
 		copy(options, f.options)
 		return schema.CheckboxListField{
-			Name:           n.Name,
-			Label:          f.resolvedLabel(n.Label),
-			Required:       f.def.required,
-			Disabled:       f.disabled,
-			DisabledWhen:   n.DisabledWhen,
-			VisibleWhen:    n.VisibleWhen,
-			Hint:           f.hint,
-			Placeholder:    f.placeholder,
-			Span:           f.span,
-			Default:        f.defaultVal,
-			Options:        options,
-			Columns:        f.columns,
-			BulkToggleable: f.bulkToggleable,
-			MinItems:       f.minItems,
-			MaxItems:       f.maxItems,
+			Name:                n.Name,
+			Label:               f.resolvedLabel(n.Label),
+			Required:            f.def.required,
+			Disabled:            f.disabled,
+			DisabledWhen:        n.DisabledWhen,
+			VisibleWhen:         n.VisibleWhen,
+			Hint:                f.hint,
+			Placeholder:         f.placeholder,
+			Span:                f.span,
+			Default:             f.defaultVal,
+			Options:             options,
+			Columns:             f.columns,
+			BulkToggleable:      f.bulkToggleable,
+			MinItems:            f.minItems,
+			MaxItems:            f.maxItems,
+			KeepOnCreateAnother: f.def.keepOnCreateAnother,
 		}
 	}
 	return f
@@ -188,5 +189,11 @@ func (f *CheckboxList) MaxItems(n int) *CheckboxList {
 // Default sets the initially checked values on the create form.
 func (f *CheckboxList) Default(values ...string) *CheckboxList {
 	f.defaultVal = schema.Strings(values)
+	return f
+}
+
+// KeepOnCreateAnother retains this field's current value when resetting the create form after "Save and add another".
+func (f *CheckboxList) KeepOnCreateAnother() *CheckboxList {
+	f.setKeepOnCreateAnother()
 	return f
 }

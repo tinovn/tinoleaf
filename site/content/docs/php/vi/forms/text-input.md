@@ -101,12 +101,13 @@ $phone = TextInput::make('phone')->tel();
 $website = TextInput::make('website')->url();
 ```
 
-### `maxLength` {#max-length}
+### `maxLength` và `characterCount` {#max-length}
 
-Giới hạn số ký tự tối đa gõ được trên trình duyệt.
+Giới hạn số ký tự Unicode tối đa và tự động hiển thị bộ đếm trực tiếp `{đã gõ} / {tối đa}` ở góc trên bên phải trường (chuyển màu cảnh báo khi vượt ngưỡng mà không cắt cụt chuỗi vừa dán để người dùng tiện biên tập lại). Gọi `->characterCount(false)` khi muốn ẩn bộ đếm:
 
-```php check="TextInput,maxLength"
-TextInput::make('sku')->maxLength(40);
+```php check="TextInput,maxLength,characterCount"
+TextInput::make('name')->maxLength(120);
+TextInput::make('sku')->maxLength(40)->characterCount(false);
 ```
 
 ### `mono` {#mono}

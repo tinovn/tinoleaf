@@ -5,8 +5,9 @@ import "github.com/tinovn/tinoleaf/go/schema"
 // Textarea is a multi-line text form field: NewTextarea(&p.Description).Rows(5).
 type Textarea struct {
 	fieldBase
-	maxLength uint32
-	rows      uint8
+	maxLength        uint32
+	rows             uint8
+	noCharacterCount bool
 }
 
 // NewTextarea returns a multi-line text field for a string or *string model field pointer.
@@ -24,18 +25,20 @@ func buildTextarea(base fieldBase) *Textarea {
 	f := &Textarea{fieldBase: base}
 	f.def.build = func(n nodeName) schema.Field {
 		return schema.TextareaField{
-			Name:         n.Name,
-			Label:        f.resolvedLabel(n.Label),
-			Required:     f.def.required,
-			Disabled:     f.disabled,
-			DisabledWhen: n.DisabledWhen,
-			VisibleWhen:  n.VisibleWhen,
-			Hint:         f.hint,
-			Placeholder:  f.placeholder,
-			Span:         f.span,
-			Default:      f.defaultVal,
-			MaxLength:    int(f.maxLength),
-			Rows:         int(f.rows),
+			Name:                n.Name,
+			Label:               f.resolvedLabel(n.Label),
+			Required:            f.def.required,
+			Disabled:            f.disabled,
+			DisabledWhen:        n.DisabledWhen,
+			VisibleWhen:         n.VisibleWhen,
+			Hint:                f.hint,
+			Placeholder:         f.placeholder,
+			Span:                f.span,
+			Default:             f.defaultVal,
+			MaxLength:           int(f.maxLength),
+			Rows:                int(f.rows),
+			NoCharacterCount:    f.noCharacterCount,
+			KeepOnCreateAnother: f.def.keepOnCreateAnother,
 		}
 	}
 	return f
@@ -112,5 +115,17 @@ func (f *Textarea) Rows(rows uint8) *Textarea {
 // Default sets the initial value on the create form.
 func (f *Textarea) Default(value string) *Textarea {
 	f.defaultVal = schema.String(value)
+	return f
+}
+
+// CharacterCount shows or hides the {count} / {max_length} counter when MaxLength is set. Default: true.
+func (f *Textarea) CharacterCount(enabled bool) *Textarea {
+	f.noCharacterCount = !enabled
+	return f
+}
+
+// KeepOnCreateAnother retains this field's current value when resetting the create form after "Save and add another".
+func (f *Textarea) KeepOnCreateAnother() *Textarea {
+	f.setKeepOnCreateAnother()
 	return f
 }

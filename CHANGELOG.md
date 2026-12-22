@@ -6,13 +6,38 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-22
+
+Business numbers above lists, a quick-view drawer, and safer forms (`schema/v1` `1.20`, additive).
+
 ### Added
 
-- **Fixed business KPI strip and collapsed detail charts above resource list tables** (`Resource::list_kpis` in Rust, `Resource.ListKPIs` in Go, `Resource::listKpis` in PHP; `schema/v1` `1.20`, opt-in and off by default):
-  - Declares 1 to 6 fixed KPI tiles (`ListKpi` / `ListKPI`, supporting `number`, `money`, `percent`, optional `decimals`, `icon`, `color`, and `filter_tab` linked to a declared `TableTab`) loaded from `GET {path}/_list-kpis/{resource}`.
-  - Supports single-query batch aggregation (`load_batch` / `LoadBatch` / `loadBatch`) over `query(user)` (1 SQL query on list load; 0 extra calls on pagination, sorting, searching, or clicking filter tabs; automatic refresh on resource mutations) and per-tile `.load(..)` with strict error isolation (`200 ListKpisData` with `error: true` per failed tile or on batch failure, reported once server-side without exposing SQL errors).
-  - Optional 0 to 2 detail `ChartWidget`s placed inside a closed-by-default collapsible section (`0` network requests and `0` SQL queries until expanded), reusing `GET {path}/_widgets/{id}` with automatic `R::can_view_any(user)` enforcement.
-- **Quick-view drawer on list pages** (`Table::quick_view()` in Rust, `Table.QuickView()` in Go, `Table::quickView()` in PHP; off by default, `schema/v1` `1.20`): opens a right-side `Drawer` (`640 px`) directly over the list page via a row **Quick view** button or pressing `Space` on a focused `<tr>`, synced to `?preview=<key>` (`pushState` on open, `replaceState` when stepping Previous/Next across viewable rows on the current page, browser Back or close returns cleanly to the list). Reuses `R::infolist()` (embedded on the list `_schema` when enabled), `R::can_view(user, &record)` (`_can.view` emitted on `_rows` even without `ViewAction`), and record `header_actions()` (returned in `InfolistRecord.title` and `InfolistRecord.actions` only after `can_view` passes, never leaking columns omitted from `infolist`, and stripping `quick_view` on embedded `RelationManager` and `PageTable` tables). Enabled on Shop `CustomerResource` across Rust, Go, and PHP with the `upgrade-vip` header action.
+- **Business numbers above a list** (`Resource::list_kpis` in Rust, `Resource.ListKPIs` in Go, `Resource::listKpis` in PHP; off by default): one to six figures (number, money, percent) computed over the viewer's scoped query, not the current page. `load_batch` / `LoadBatch` / `loadBatch` answers all of them with one SQL query. A figure can open a filter tab of the table. Up to two `ChartWidget`s sit in a collapsed section that sends no request until opened. One failing figure shows an error in its own tile and is reported once on the server.
+- **Quick view** (`Table::quick_view()` in Rust, `Table.QuickView()` in Go, `Table::quickView()` in PHP; off by default): a row button or `Space` opens the record's infolist in a drawer over the list, with previous / next, the record's header actions, and `?preview=<key>` in the address. The browser Back button closes it. `can_view` decides per row, and columns that are not in the infolist are never sent. Startup fails when the resource has no infolist.
+- **Forms:**
+  - Warning before unsaved input is lost: links, Back / Forward, closing the tab, sign-out, switching the working context, and uploads in progress. On by default; opt out with `Form::unsaved_warning(false)` (Go `UnsavedWarning`, PHP `unsavedWarning`).
+  - When the session ends while a form has unsaved input, the page stays. After signing in again in another tab, saving works; if a different user or working context took over, saving is locked.
+  - On long create and edit pages the save bar follows the screen while there is unsaved input. Opt out with `Form::floating_save_bar(false)` (Go `FloatingSaveBar`, PHP `floatingSaveBar`).
+  - **Save and add another** (`Resource::CREATE_ANOTHER`, Go `CreateAnother`, PHP `$createAnother`; off by default). `.keep_on_create_another()` keeps a field's value for the next record; startup rejects it on file uploads and sensitive fields.
+  - `Radio` as choice buttons: `buttons()` / `Buttons()`, up to six options with an optional icon and colour.
+  - Character counters on `TextInput` and `Textarea` with a `max_length`, and the accepted file types, size, and count under `FileUpload`. Both can be turned off per field.
+
+### Changed
+
+- **Rust and Go: `Radio` rejects values outside its options** with `422`, as PHP already did. Check code that posts other values to a `Radio` field.
+- **Renderer:** tino-ui `2.23.0`. The first load is split: charts, dialogs, drawers, and rarely used fields are separate files loaded on demand.
+
+## [go/v0.3.3] - 2026-12-22
+
+The Laravel Go version, same scope as `0.3.3` (`schema/v1` `1.20`, same HTTP contract, byte-identical `go/dist`).
+
+### Added
+
+- Same as `0.3.3`: `Resource.ListKPIs`, `Table.QuickView`, `Resource.CreateAnother` with `KeepOnCreateAnother`, `Radio.Buttons`, `Form.UnsavedWarning`, `Form.FloatingSaveBar`, `CharacterCount`, and `ConstraintsHint`.
+
+### Changed
+
+- `Radio` rejects values outside its options with `422`.
 
 ## [0.3.2] - 2026-12-22
 

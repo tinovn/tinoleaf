@@ -26,6 +26,7 @@ type FileUpload struct {
 	maxFiles, maxKB       int
 	hasMaxFiles, hasMaxKB bool
 	accept                []string
+	noConstraintsHint     bool
 }
 
 // NewFileUpload returns a file field for a string, *string or string list model field pointer. It keeps
@@ -37,20 +38,21 @@ func NewFileUpload[T FileValue](field *T) *FileUpload {
 	f.def.validate = f.check
 	f.def.build = func(n nodeName) schema.Field {
 		return schema.FileUploadField{
-			Name:         n.Name,
-			Label:        f.resolvedLabel(n.Label),
-			Required:     f.def.required,
-			Disabled:     f.disabled,
-			DisabledWhen: n.DisabledWhen,
-			VisibleWhen:  n.VisibleWhen,
-			Hint:         f.hint,
-			Placeholder:  f.placeholder,
-			Span:         f.span,
-			Image:        f.image,
-			Multiple:     f.multiple,
-			MaxFiles:     f.maxFiles,
-			MaxKB:        f.kb(),
-			Accept:       f.types(),
+			Name:              n.Name,
+			Label:             f.resolvedLabel(n.Label),
+			Required:          f.def.required,
+			Disabled:          f.disabled,
+			DisabledWhen:      n.DisabledWhen,
+			VisibleWhen:       n.VisibleWhen,
+			Hint:              f.hint,
+			Placeholder:       f.placeholder,
+			Span:              f.span,
+			Image:             f.image,
+			Multiple:          f.multiple,
+			MaxFiles:          f.maxFiles,
+			MaxKB:             f.kb(),
+			Accept:            f.types(),
+			NoConstraintsHint: f.noConstraintsHint,
 		}
 	}
 	return f
@@ -197,5 +199,11 @@ func (f *FileUpload) Disk(name string) *FileUpload {
 // tinoleaf/{resource}/{field}.
 func (f *FileUpload) Directory(directory string) *FileUpload {
 	f.spec.directory, f.spec.hasDirectory = directory, true
+	return f
+}
+
+// ConstraintsHint shows or hides the automatic file-count, format, and size summary below the dropzone. Default: true.
+func (f *FileUpload) ConstraintsHint(enabled bool) *FileUpload {
+	f.noConstraintsHint = !enabled
 	return f
 }

@@ -143,6 +143,7 @@ final class MoneyInput extends Field
             min: $this->min,
             max: $this->max,
             in_words: $this->inWords,
+            keep_on_create_another: $this->keepOnCreateAnother,
         );
     }
 }

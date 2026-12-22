@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use laravel::model::{Column, Model};
 use serde_json::Value;
 
-use super::{ActionField, FieldBase, FormField, Untyped, field_options};
+use super::{ActionField, FieldBase, FormField, Untyped, field_options, keep_on_create_another_option};
 use crate::i18n::{json_invalid, json_too_large};
 use crate::schema::{FieldKind, Locale};
 use crate::value::{JsonStorage, JsonValue, MAX_JSON_BYTES};
@@ -22,6 +22,7 @@ pub struct JsonInput<M> {
 }
 
 field_options!(JsonInput);
+keep_on_create_another_option!(JsonInput);
 
 impl<M: Model> JsonInput<M> {
     /// Takes a JSON or text column (`serde_json::Value`, `laravel::db::Json<T>`, `String`, or `Option`).

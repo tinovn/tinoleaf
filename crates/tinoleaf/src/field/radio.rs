@@ -3,19 +3,22 @@ use std::marker::PhantomData;
 use laravel::model::{Column, Model};
 use serde_json::Value;
 
-use super::{ActionField, FieldBase, FormField, Untyped, field_options};
-use crate::schema::{ChoiceWithDescription, FieldKind};
+use super::{ActionField, FieldBase, FormField, Untyped, field_options, keep_on_create_another_option};
+use crate::schema::{ChoiceWithDescription, Color, FieldKind, Icon};
 
-/// A single-choice radio group, rendered as a vertical radio list or as `RadioCards` (`.cards()`).
+/// A single-choice radio group, rendered as a vertical radio list, `RadioCards` (`.cards()`), or
+/// `ChoiceButtons` (`.buttons()`).
 #[derive(Clone, Debug)]
 pub struct Radio<M> {
     base: FieldBase,
     options: Vec<ChoiceWithDescription>,
     cards: bool,
+    buttons: bool,
     model: PhantomData<fn() -> M>,
 }
 
 field_options!(Radio);
+keep_on_create_another_option!(Radio);
 
 impl<M: Model> Radio<M> {
     /// Takes the model column storing the chosen value (like `Select::make`).
@@ -24,6 +27,7 @@ impl<M: Model> Radio<M> {
             base: FieldBase::new(column.name()),
             options: Vec::new(),
             cards: false,
+            buttons: false,
             model: PhantomData,
         }
     }
@@ -37,6 +41,7 @@ impl Radio<Untyped> {
             base: FieldBase::new(name),
             options: Vec::new(),
             cards: false,
+            buttons: false,
             model: PhantomData,
         }
     }
@@ -128,6 +133,43 @@ impl<M> Radio<M> {
         self
     }
 
+    /// Draws the choices as compact `ChoiceButtons` (`tino-ui 2.23.0`) with optional icon and semantic color.
+    /// Mutually exclusive with `.cards()`; requires 1..=6 options (checked by `Panel::check`).
+    #[must_use]
+    pub fn buttons(mut self) -> Self {
+        self.buttons = true;
+        self
+    }
+
+    /// Appends one choice with icon and semantic color for `.buttons()`.
+    #[must_use]
+    pub fn option_button(
+        mut self,
+        value: impl Into<String>,
+        label: impl Into<String>,
+        icon: Icon,
+        color: Color,
+    ) -> Self {
+        self.options.push(ChoiceWithDescription {
+            value: value.into(),
+            label: label.into(),
+            description: None,
+            icon: Some(icon),
+            color: Some(color),
+        });
+        self
+    }
+
+    /// Replaces the choices from full `ChoiceWithDescription` builders.
+    #[must_use]
+    pub fn choice_options<I>(mut self, options: I) -> Self
+    where
+        I: IntoIterator<Item = ChoiceWithDescription>,
+    {
+        self.options = options.into_iter().collect();
+        self
+    }
+
     /// Value chosen at first on the create form.
     #[must_use]
     pub fn default(mut self, value: impl Into<String>) -> Self {
@@ -141,7 +183,7 @@ impl<M> From<Radio<M>> for FormField<M> {
         let kind = FieldKind::Radio {
             options: field.options,
             cards: field.cards,
-            buttons: false,
+            buttons: field.buttons,
         };
         FormField::new(field.base.spec(kind, None))
     }

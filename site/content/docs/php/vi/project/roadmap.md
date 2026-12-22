@@ -1,11 +1,17 @@
 ---
 title: Lộ trình
 navTitle: Lộ trình
-description: Phạm vi đầy đủ của bản Tinoleaf PHP 0.3.2 (schema 1.19) và các hạng mục kế hoạch cho các bản tiếp theo.
+description: Phạm vi đầy đủ của bản Tinoleaf PHP 0.3.3 (schema 1.20) và các hạng mục kế hoạch cho các bản tiếp theo.
 order: 132
 ---
 
-Trang này tóm tắt các hạng mục đã phát hành ở bản Laravel PHP `0.3.2` (`v0.3.2`, `schema/v1` `1.19`, đồng bộ cùng Rust `v0.3.2` và Go `go/v0.3.2`) và kế hoạch cho giai đoạn tiếp theo.
+Trang này tóm tắt các hạng mục đã phát hành ở bản Laravel PHP `0.3.3` (`v0.3.3`, `schema/v1` `1.20`, đồng bộ cùng Rust `v0.3.3` và Go `go/v0.3.3`) và kế hoạch cho giai đoạn tiếp theo.
+
+## Đã phát hành ở 0.3.3 {#da-phat-hanh-0-3-3}
+
+- **Số liệu phía trên danh sách:** `Resource::listKpis` hiện một đến sáu con số cố định tính trên toàn bộ dữ liệu người dùng được xem, chỉ tốn một câu SQL; bấm vào con số thì mở tab lọc tương ứng, và tối đa hai biểu đồ nằm trong phần chỉ nạp khi mở. (`CHANGELOG.md`)
+- **Xem nhanh:** `Table::quickView()` mở bản ghi trong ngăn bên phải ngay trên danh sách, bằng nút hoặc phím `Space`, có bản ghi trước / sau và đủ thao tác của bản ghi. Địa chỉ trang giữ bản ghi đang mở. (`CHANGELOG.md`)
+- **Biểu mẫu:** cảnh báo khi rời trang còn dữ liệu chưa lưu (tắt bằng `Form::unsavedWarning(false)`), đăng nhập lại ở tab khác mà không mất dữ liệu đang nhập, thanh lưu đi theo biểu mẫu dài (`Form::floatingSaveBar(false)`), **Lưu và tạo tiếp** (`Resource::$createAnother`, `->keepOnCreateAnother()`), nút chọn nhanh (`Radio::buttons()`), bộ đếm ký tự và giới hạn tệp hiện dưới ô tải lên. (`CHANGELOG.md`)
 
 ## Đã phát hành ở 0.3.2 {#da-phat-hanh-0-3-2}
 
@@ -39,5 +45,5 @@ Trang này tóm tắt các hạng mục đã phát hành ở bản Laravel PHP `
 
 :::cards
 - project | Tổng quan dự án | Xem ma trận tương thích hiện tại của bản PHP, Go và Rust.
-- project/limitations | Giới hạn đã biết ở 0.3 | Xem các giới hạn phạm vi hiện hành ở `0.3.2`.
+- project/limitations | Giới hạn đã biết ở 0.3 | Xem các giới hạn phạm vi hiện hành ở `0.3.3`.
 :::

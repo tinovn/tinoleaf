@@ -2,11 +2,11 @@
 title: Radio
 navTitle: Radio
 groupTitle: Trường nhập
-description: Chọn một giá trị trực quan trong PHP dạng danh sách radio hoặc thẻ RadioCards kèm mô tả phụ.
+description: Chọn một giá trị trực quan trong PHP dạng danh sách radio, thẻ RadioCards hoặc dải nút ChoiceButtons có biểu tượng và màu ngữ nghĩa.
 order: 40.83
 ---
 
-`Radio::make($name)` giúp người dùng chọn một giá trị duy nhất khi cần nhìn rõ toàn bộ các phương án kèm mô tả. Gọi `->cards()` để hiển thị bằng `RadioCards` của Tino Design System (tự chiếm trọn hàng trong form nhiều cột); bỏ qua `->cards()` để vẽ danh sách radio dọc hỗ trợ phím mũi tên và phím `Space`.
+`Radio::make($name)` giúp người dùng chọn một giá trị duy nhất khi cần nhìn rõ toàn bộ các phương án ngay trên màn hình. Gọi `->cards()` để hiển thị bằng `RadioCards` của Tino Design System (tự chiếm trọn hàng trong form nhiều cột), gọi `->buttons()` để vẽ dải nút gọn `ChoiceButtons` có biểu tượng và màu ngữ nghĩa (`1..6` phương án), hoặc để mặc định cho danh sách radio dọc hỗ trợ phím mũi tên và phím `Space`.
 
 :::showcase field-radio
 
@@ -56,6 +56,33 @@ Radio::make('tier')
     ->optionWithDescription('regular', 'Thường', 'Tích điểm cơ bản 1%')
     ->optionWithDescription('vip', 'Thân thiết', 'Ưu đãi sinh nhật và miễn phí giao gần')
     ->cards();
+```
+
+### `buttons`, `optionButton`, `icons` và `colors` {#buttons}
+
+Gọi `->buttons()` để vẽ các phương án bằng `ChoiceButtons` của Tino Design System kèm biểu tượng `Icon` và màu ngữ nghĩa `Color` (`1..6` phương án, loại trừ lẫn nhau với `->cards()`, kiểm tra bởi `Panel::check()` lúc khởi động và giữ nguyên kiểm tra giá trị phía máy chủ). Khai báo từng nút bằng `->optionButton(..)` hoặc gắn bản đồ `->icons([..])->colors([..])`:
+
+```php check="Radio,buttons,optionButton,options,icons,colors,Icon,Color"
+$display = Radio::make('display')
+    ->buttons()
+    ->optionButton('buttons', 'Nút chọn', Icon::Blocks, Color::Info)
+    ->optionButton('dropdown', 'Danh sách thả', Icon::List, Color::Neutral)
+    ->optionButton('swatch', 'Ô màu', Icon::Tag, Color::Warning);
+
+$mode = Radio::make('display_mode')
+    ->buttons()
+    ->options([
+        'featured' => 'Nổi bật',
+        'standard' => 'Thông thường',
+    ])
+    ->icons([
+        'featured' => Icon::Crown,
+        'standard' => Icon::Cube,
+    ])
+    ->colors([
+        'featured' => Color::Warning,
+        'standard' => Color::Neutral,
+    ]);
 ```
 
 ### `default` {#default}

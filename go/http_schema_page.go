@@ -129,6 +129,9 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 				return web.Fail(errForbidden)
 			}
 			form := m.form.schema
+			if m.createAnother {
+				form.CreateAnother = true
+			}
 			page.Page = schema.PageMeta{Kind: schema.PageKindCreate, Title: textCreate.in(p.locale) + " " + m.label,
 				Resource: m.schemaMeta(), Can: schema.Can{Create: true}}
 			page.Form = &form

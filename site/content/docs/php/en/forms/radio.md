@@ -2,11 +2,11 @@
 title: Radio
 navTitle: Radio
 groupTitle: Fields
-description: Single-choice vertical radio list or Tino UI RadioCards builder in PHP with per-option descriptions.
+description: Single-choice vertical radio list, Tino UI RadioCards, or compact ChoiceButtons with icons and semantic colors in PHP.
 order: 40.83
 ---
 
-`Radio::make($name)` lets users pick one value while seeing every option and its explanation up front. Call `->cards()` to render Tino Design System `RadioCards` (automatically spanning full width in a multi-column form), or omit it for a vertical radiogroup with Arrow and `Space` keyboard support.
+`Radio::make($name)` lets users pick one value while seeing every option up front. Call `->cards()` to render Tino Design System `RadioCards` (automatically spanning full width in a multi-column form), call `->buttons()` to render compact `ChoiceButtons` with optional icons and semantic colors (`1..6` options), or omit both for a vertical radiogroup with Arrow and `Space` keyboard support.
 
 :::showcase field-radio
 
@@ -56,6 +56,33 @@ Radio::make('tier')
     ->optionWithDescription('regular', 'Regular', 'Standard 1% loyalty points')
     ->optionWithDescription('vip', 'VIP', 'Birthday gift and free nearby delivery')
     ->cards();
+```
+
+### `buttons`, `optionButton`, `icons`, and `colors` {#buttons}
+
+Call `->buttons()` to render `1..6` choices as Tino Design System `ChoiceButtons` with optional `Icon` and semantic `Color` accents (mutually exclusive with `->cards()`, verified by `Panel::check()` at boot while keeping identical server choice validation). Add options inline via `->optionButton(..)` or attach `->icons([..])->colors([..])` maps:
+
+```php check="Radio,buttons,optionButton,options,icons,colors,Icon,Color"
+$display = Radio::make('display')
+    ->buttons()
+    ->optionButton('buttons', 'Buttons', Icon::Blocks, Color::Info)
+    ->optionButton('dropdown', 'Dropdown', Icon::List, Color::Neutral)
+    ->optionButton('swatch', 'Swatches', Icon::Tag, Color::Warning);
+
+$mode = Radio::make('display_mode')
+    ->buttons()
+    ->options([
+        'featured' => 'Featured',
+        'standard' => 'Standard',
+    ])
+    ->icons([
+        'featured' => Icon::Crown,
+        'standard' => Icon::Cube,
+    ])
+    ->colors([
+        'featured' => Color::Warning,
+        'standard' => Color::Neutral,
+    ]);
 ```
 
 ### `default` {#default}

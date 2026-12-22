@@ -59,12 +59,13 @@ Sets the visible height in text rows (defaults to `4`).
 tinoleaf.NewTextarea(&p.Description).Rows(6)
 ```
 
-### `MaxLength` {#max-length}
+### `MaxLength` and `CharacterCount` {#max-length}
 
-Caps the maximum character count and enables the live `typed / max` counter.
+Sets the maximum Unicode character count and enables the live `{count} / {max_length}` code-point counter by default. Call `.CharacterCount(false)` to hide the counter:
 
-```go check="NewTextarea,MaxLength"
+```go check="NewTextarea,MaxLength,CharacterCount"
 tinoleaf.NewTextarea(&p.Description).MaxLength(500)
+tinoleaf.NewTextarea(&o.Note).MaxLength(300).CharacterCount(false)
 ```
 
 ### `Default` {#default}

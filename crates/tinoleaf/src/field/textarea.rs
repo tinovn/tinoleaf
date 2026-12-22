@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use laravel::model::{Column, Model};
 use serde_json::Value;
 
-use super::{ActionField, FieldBase, FormField, Untyped, field_options};
+use super::{ActionField, FieldBase, FormField, Untyped, field_options, keep_on_create_another_option};
 use crate::schema::FieldKind;
 use crate::value::TextValue;
 
@@ -13,10 +13,12 @@ pub struct Textarea<M> {
     base: FieldBase,
     max_length: Option<u32>,
     rows: Option<u8>,
+    character_count: bool,
     model: PhantomData<fn() -> M>,
 }
 
 field_options!(Textarea);
+keep_on_create_another_option!(Textarea);
 
 impl<M: Model> Textarea<M> {
     /// Takes a text column.
@@ -25,6 +27,7 @@ impl<M: Model> Textarea<M> {
             base: FieldBase::new(column.name()),
             max_length: None,
             rows: None,
+            character_count: true,
             model: PhantomData,
         }
     }
@@ -37,6 +40,7 @@ impl Textarea<Untyped> {
             base: FieldBase::new(name),
             max_length: None,
             rows: None,
+            character_count: true,
             model: PhantomData,
         }
     }
@@ -63,6 +67,13 @@ impl<M> Textarea<M> {
         self.base.default = Some(Value::String(value.into()));
         self
     }
+
+    /// Shows or hides the `{count} / {max_length}` counter when `max_length` is set. Default: `true`.
+    #[must_use]
+    pub fn character_count(mut self, enabled: bool) -> Self {
+        self.character_count = enabled;
+        self
+    }
 }
 
 impl<M> From<Textarea<M>> for FormField<M> {
@@ -70,7 +81,7 @@ impl<M> From<Textarea<M>> for FormField<M> {
         let kind = FieldKind::Textarea {
             max_length: field.max_length,
             rows: field.rows,
-            no_character_count: false,
+            no_character_count: !field.character_count,
         };
         FormField::new(field.base.spec(kind, None))
     }

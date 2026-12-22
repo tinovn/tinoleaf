@@ -122,6 +122,7 @@ pub(crate) struct FieldBase {
     pub(crate) placeholder: Option<String>,
     pub(crate) span: Option<FieldSpan>,
     pub(crate) default: Option<Value>,
+    pub(crate) keep_on_create_another: bool,
 }
 
 impl FieldBase {
@@ -139,6 +140,7 @@ impl FieldBase {
             placeholder: None,
             span: None,
             default: None,
+            keep_on_create_another: false,
         }
     }
 
@@ -155,7 +157,7 @@ impl FieldBase {
                 placeholder: self.placeholder,
                 span: self.span,
                 default: self.default,
-                keep_on_create_another: false,
+                keep_on_create_another: self.keep_on_create_another,
                 kind,
             },
             relation,
@@ -245,6 +247,22 @@ macro_rules! field_options {
 }
 pub(crate) use field_options;
 
+/// Adds `keep_on_create_another()` to non-upload field builders.
+macro_rules! keep_on_create_another_option {
+    ($builder:ident) => {
+        impl<M> $builder<M> {
+            /// Retains this field's current value when the user saves via "Save and add another".
+            /// Default: `false` (field resets to its initial default).
+            #[must_use]
+            pub fn keep_on_create_another(mut self) -> Self {
+                self.base.keep_on_create_another = true;
+                self
+            }
+        }
+    };
+}
+pub(crate) use keep_on_create_another_option;
+
 /// A one-line text field: `TextInput::make(Product::name)`.
 #[derive(Clone, Debug)]
 pub struct TextInput<M> {
@@ -255,10 +273,12 @@ pub struct TextInput<M> {
     suffix: Option<String>,
     vn_format: Option<VnTextFormat>,
     phone_e164: bool,
+    character_count: bool,
     model: PhantomData<fn() -> M>,
 }
 
 field_options!(TextInput);
+keep_on_create_another_option!(TextInput);
 
 impl<M: Model> TextInput<M> {
     pub fn make<T: TextValue>(column: Column<M, T>) -> Self {
@@ -270,6 +290,7 @@ impl<M: Model> TextInput<M> {
             suffix: None,
             vn_format: None,
             phone_e164: false,
+            character_count: true,
             model: PhantomData,
         }
     }
@@ -286,6 +307,7 @@ impl TextInput<Untyped> {
             suffix: None,
             vn_format: None,
             phone_e164: false,
+            character_count: true,
             model: PhantomData,
         }
     }
@@ -384,6 +406,13 @@ impl<M> TextInput<M> {
         self.phone_e164 = true;
         self
     }
+
+    /// Shows or hides the `{count} / {max_length}` counter when `max_length` is set. Default: `true`.
+    #[must_use]
+    pub fn character_count(mut self, enabled: bool) -> Self {
+        self.character_count = enabled;
+        self
+    }
 }
 
 impl<M> From<TextInput<M>> for FormField<M> {
@@ -395,7 +424,7 @@ impl<M> From<TextInput<M>> for FormField<M> {
             suffix: field.suffix,
             vn_format: field.vn_format,
             phone_e164: field.phone_e164,
-            no_character_count: false,
+            no_character_count: !field.character_count,
         };
         FormField::new(field.base.spec(kind, None))
     }

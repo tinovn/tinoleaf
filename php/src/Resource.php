@@ -43,6 +43,8 @@ abstract class Resource
 
     protected static bool $conflictCheck = false;
 
+    protected static bool $createAnother = false;
+
     /** @var class-string|null */
     protected static ?string $policy = null;
 
@@ -271,6 +273,11 @@ abstract class Resource
     public static function conflictCheck(): bool
     {
         return static::$conflictCheck;
+    }
+
+    public static function hasCreateAnother(): bool
+    {
+        return static::$createAnother;
     }
 
     /** @return class-string|null */

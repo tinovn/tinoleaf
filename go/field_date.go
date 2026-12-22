@@ -23,17 +23,18 @@ func buildDatePicker(base fieldBase) *DatePicker {
 	f := &DatePicker{fieldBase: base}
 	f.def.build = func(n nodeName) schema.Field {
 		return schema.DateField{
-			Name:         n.Name,
-			Label:        f.resolvedLabel(n.Label),
-			Required:     f.def.required,
-			Disabled:     f.disabled,
-			DisabledWhen: n.DisabledWhen,
-			VisibleWhen:  n.VisibleWhen,
-			Hint:         f.hint,
-			Placeholder:  f.placeholder,
-			Span:         f.span,
-			Default:      f.defaultVal,
-			Lunar:        f.lunar,
+			Name:                n.Name,
+			Label:               f.resolvedLabel(n.Label),
+			Required:            f.def.required,
+			Disabled:            f.disabled,
+			DisabledWhen:        n.DisabledWhen,
+			VisibleWhen:         n.VisibleWhen,
+			Hint:                f.hint,
+			Placeholder:         f.placeholder,
+			Span:                f.span,
+			Default:             f.defaultVal,
+			Lunar:               f.lunar,
+			KeepOnCreateAnother: f.def.keepOnCreateAnother,
 		}
 	}
 	return f
@@ -102,6 +103,12 @@ func (f *DatePicker) Lunar() *DatePicker {
 	return f
 }
 
+// KeepOnCreateAnother retains this field's current value when resetting the create form after "Save and add another".
+func (f *DatePicker) KeepOnCreateAnother() *DatePicker {
+	f.setKeepOnCreateAnother()
+	return f
+}
+
 // DateTimePicker is a date and time form field in the panel time zone, exchanging RFC 3339 timestamps:
 // NewDateTimePicker(&p.PublishedAt).
 type DateTimePicker struct {
@@ -124,17 +131,18 @@ func buildDateTimePicker(base fieldBase) *DateTimePicker {
 	f := &DateTimePicker{fieldBase: base}
 	f.def.build = func(n nodeName) schema.Field {
 		return schema.DatetimeField{
-			Name:         n.Name,
-			Label:        f.resolvedLabel(n.Label),
-			Required:     f.def.required,
-			Disabled:     f.disabled,
-			DisabledWhen: n.DisabledWhen,
-			VisibleWhen:  n.VisibleWhen,
-			Hint:         f.hint,
-			Placeholder:  f.placeholder,
-			Span:         f.span,
-			Default:      f.defaultVal,
-			Lunar:        f.lunar,
+			Name:                n.Name,
+			Label:               f.resolvedLabel(n.Label),
+			Required:            f.def.required,
+			Disabled:            f.disabled,
+			DisabledWhen:        n.DisabledWhen,
+			VisibleWhen:         n.VisibleWhen,
+			Hint:                f.hint,
+			Placeholder:         f.placeholder,
+			Span:                f.span,
+			Default:             f.defaultVal,
+			Lunar:               f.lunar,
+			KeepOnCreateAnother: f.def.keepOnCreateAnother,
 		}
 	}
 	return f
@@ -200,5 +208,11 @@ func (f *DateTimePicker) ColumnSpan(n int) *DateTimePicker {
 // caption below the input when a timestamp is selected.
 func (f *DateTimePicker) Lunar() *DateTimePicker {
 	f.lunar = true
+	return f
+}
+
+// KeepOnCreateAnother retains this field's current value when resetting the create form after "Save and add another".
+func (f *DateTimePicker) KeepOnCreateAnother() *DateTimePicker {
+	f.setKeepOnCreateAnother()
 	return f
 }

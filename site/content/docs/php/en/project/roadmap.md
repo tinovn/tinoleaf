@@ -1,11 +1,17 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Full feature scope of Tinoleaf PHP 0.3.2 (schema 1.19) and planned follow-up work.
+description: Full feature scope of Tinoleaf PHP 0.3.3 (schema 1.20) and planned follow-up work.
 order: 132
 ---
 
-This page summarizes what shipped in Tinoleaf PHP `0.3.2` (`v0.3.2`, `schema/v1` `1.19`, aligned with Rust `v0.3.2` and Go `go/v0.3.2`) alongside planned next steps.
+This page summarizes what shipped in Tinoleaf PHP `0.3.3` (`v0.3.3`, `schema/v1` `1.20`, aligned with Rust `v0.3.3` and Go `go/v0.3.3`) alongside planned next steps.
+
+## Shipped in 0.3.3 {#shipped-in-0-3-3}
+
+- **Business numbers above a list:** `Resource::listKpis` shows one to six fixed figures over the whole scoped query, loaded with one SQL query; a figure can open its filter tab, and up to two charts sit in a section that loads only when opened. (`CHANGELOG.md`)
+- **Quick view:** `Table::quickView()` opens a record in a side drawer over the list, by button or with `Space`, with previous / next and the record's own actions. The address keeps the open record. (`CHANGELOG.md`)
+- **Forms:** a warning before leaving with unsaved input (opt out with `Form::unsavedWarning(false)`), sign-in again in another tab without losing it, a save bar that follows long forms (`Form::floatingSaveBar(false)`), **Save and add another** (`Resource::$createAnother`, `->keepOnCreateAnother()`), choice buttons (`Radio::buttons()`), character counters, and file limits shown under upload fields. (`CHANGELOG.md`)
 
 ## Shipped in 0.3.2 {#shipped-in-0-3-2}
 
@@ -39,5 +45,5 @@ This page summarizes what shipped in Tinoleaf PHP `0.3.2` (`v0.3.2`, `schema/v1`
 
 :::cards
 - project | Project overview | Review the current compatibility matrix across PHP, Go, and Rust.
-- project/limitations | Known limitations in 0.3 | Current accepted boundaries in `0.3.2`.
+- project/limitations | Known limitations in 0.3 | Current accepted boundaries in `0.3.3`.
 :::

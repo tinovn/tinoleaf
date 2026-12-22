@@ -23,6 +23,10 @@ final class Form
     /** @var list<Tab> */
     private array $tabs = [];
 
+    private bool $unsavedWarning = true;
+
+    private bool $floatingSaveBar = true;
+
     private function __construct() {}
 
     public static function make(): self
@@ -110,6 +114,30 @@ final class Form
         return $this;
     }
 
+    public function unsavedWarning(bool $enabled = true): self
+    {
+        $this->unsavedWarning = $enabled;
+
+        return $this;
+    }
+
+    public function floatingSaveBar(bool $enabled = true): self
+    {
+        $this->floatingSaveBar = $enabled;
+
+        return $this;
+    }
+
+    public function hasUnsavedWarning(): bool
+    {
+        return $this->unsavedWarning;
+    }
+
+    public function hasFloatingSaveBar(): bool
+    {
+        return $this->floatingSaveBar;
+    }
+
     public function getColumns(): ?int
     {
         return $this->columns;
@@ -155,19 +183,25 @@ final class Form
         return $out;
     }
 
-    public function toSchema(): SchemaForm
+    public function toSchema(bool $createAnother = false): SchemaForm
     {
         if ($this->tabs !== []) {
             return new SchemaForm(
                 sections: [],
                 columns: $this->columns,
                 tabs: array_map(static fn (Tab $tab): FormTab => $tab->toSchema(), $this->tabs),
+                create_another: $createAnother,
+                no_unsaved_warning: ! $this->unsavedWarning,
+                no_floating_save_bar: ! $this->floatingSaveBar,
             );
         }
 
         return new SchemaForm(
             sections: array_map(static fn (Section $section): SchemaSection => $section->toSchema(), $this->sections),
             columns: $this->columns,
+            create_another: $createAnother,
+            no_unsaved_warning: ! $this->unsavedWarning,
+            no_floating_save_bar: ! $this->floatingSaveBar,
         );
     }
 }

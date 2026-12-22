@@ -21,6 +21,8 @@ pub struct Form<M> {
     columns: Option<u8>,
     sections: Vec<SectionSpec>,
     tabs: Vec<TabSpec>,
+    unsaved_warning: bool,
+    floating_save_bar: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -30,6 +32,8 @@ impl<M> Clone for Form<M> {
             columns: self.columns,
             sections: self.sections.clone(),
             tabs: self.tabs.clone(),
+            unsaved_warning: self.unsaved_warning,
+            floating_save_bar: self.floating_save_bar,
             model: PhantomData,
         }
     }
@@ -41,6 +45,8 @@ impl<M> Default for Form<M> {
             columns: None,
             sections: Vec::new(),
             tabs: Vec::new(),
+            unsaved_warning: true,
+            floating_save_bar: true,
             model: PhantomData,
         }
     }
@@ -87,6 +93,22 @@ impl<M> Form<M> {
         self
     }
 
+    /// Enables or disables the unsaved-changes leave confirmation on this form. Default: `true`.
+    /// Only `false` emits `"no_unsaved_warning": true` in JSON.
+    #[must_use]
+    pub fn unsaved_warning(mut self, enabled: bool) -> Self {
+        self.unsaved_warning = enabled;
+        self
+    }
+
+    /// Enables or disables the floating save bar when the footer SaveBar scrolls out of view
+    /// while the form is dirty. Default: `true`. Only `false` emits `"no_floating_save_bar": true`.
+    #[must_use]
+    pub fn floating_save_bar(mut self, enabled: bool) -> Self {
+        self.floating_save_bar = enabled;
+        self
+    }
+
     /// The form as schema v1.
     pub fn schema(&self) -> schema::Form {
         self.clone().into_spec().schema
@@ -98,8 +120,8 @@ impl<M> Form<M> {
             sections: self.sections.iter().map(section_to_schema).collect(),
             tabs: self.tabs.iter().map(tab_to_schema).collect(),
             create_another: false,
-            no_unsaved_warning: false,
-            no_floating_save_bar: false,
+            no_unsaved_warning: !self.unsaved_warning,
+            no_floating_save_bar: !self.floating_save_bar,
         };
         let mut fields = Vec::new();
         for section in self.sections {

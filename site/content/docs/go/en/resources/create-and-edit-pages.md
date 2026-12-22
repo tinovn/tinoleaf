@@ -24,11 +24,31 @@ On `PATCH {path}/_records/{slug}/{key}`, the renderer sends **only changed field
 
 {{go-snippet:category-delete}}
 
+## Save and add another (`CreateAnother`) {#save-and-add-another}
+
+Set `CreateAnother: true` on `tinoleaf.Resource[M, U]` to add a secondary **Save and add another** button on `{path}/{slug}/create` whenever `CanCreate` allows the user (never emitted on `edit` or custom pages). Call `.KeepOnCreateAnother()` on shared classification fields to retain their values across consecutive creates (supported on all 14 non-upload fields; rejected at compile time and boot on `FileUpload` and sensitive credential fields):
+
+```go check="Resource,CreateAnother,NewSelect,Relationship,KeepOnCreateAnother"
+res := &tinoleaf.Resource[models.Product, models.User]{
+	Slug:          "products",
+	CreateAnother: true,
+	Form: func(p *models.Product) *tinoleaf.Form {
+		return tinoleaf.NewForm().Field(
+			tinoleaf.NewSelect(&p.CategoryID).
+				Relationship(func(c *models.Category) *string { return &c.Name }).
+				KeepOnCreateAnother(),
+		)
+	},
+}
+```
+
+After a `201` response, the renderer stays on the create screen, resets non-kept fields to their defaults, re-evaluates `VisibleWhen` / `DisabledWhen`, updates the clean baseline so leaving immediately does not prompt, focuses the first field, and announces a status link to the newly created record.
+
 ## Edit page titles and browser safeguards {#edit-safeguards}
 
 - **Edit page heading:** opening `{path}/{slug}/{key}/edit` requires both `CanViewAny` and `CanView(record)` and uses the first table column's value when it is a direct `TextColumn` of the model (falling back to `{Label} #{key}`).
-- **Account-switch protection before writes:** before every `POST`, `PATCH`, or `DELETE`, the renderer calls `GET {path}/_me` and reloads without writing if another tab switched users.
-- **Unsaved form preservation on `401`:** if a session expires while a form has unsaved edits, the renderer keeps the form state intact and prompts the user to sign in again in a new tab.
+- **Account-switch protection before writes:** before every `POST`, `PATCH`, or `DELETE`, the renderer calls `GET {path}/_me` and blocks saving with a reload prompt if another tab switched users.
+- **Unsaved form preservation on `401`:** if a session expires while a form has unsaved edits or pending uploads, the renderer keeps the form state intact, shows a warning banner with a new-tab sign-in link, and on window focus verifies `GET {path}/_me` (plus active `ContextPicker` state when configured) and refreshes CSRF so the user can press Save immediately.
 - **Relation managers below the edit page:** when a resource populates `Resource.Relations`, related-records tables render outside `</form>` on the edit page (never on create) so child modals never submit the parent form or lose unsaved input.
 
 :::cards

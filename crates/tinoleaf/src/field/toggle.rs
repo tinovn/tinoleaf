@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use laravel::model::{Column, Model};
 use serde_json::Value;
 
-use super::{ActionField, FieldBase, FormField, Untyped, field_options};
+use super::{ActionField, FieldBase, FormField, Untyped, field_options, keep_on_create_another_option};
 use crate::schema::FieldKind;
 use crate::value::BoolValue;
 
@@ -15,6 +15,7 @@ pub struct Toggle<M> {
 }
 
 field_options!(Toggle);
+keep_on_create_another_option!(Toggle);
 
 impl<M: Model> Toggle<M> {
     /// Takes a `bool` column.

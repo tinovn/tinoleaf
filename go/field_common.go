@@ -74,6 +74,10 @@ func (b *fieldBase) setColumnSpan(n int) {
 	b.def.span = b.span
 }
 
+func (b *fieldBase) setKeepOnCreateAnother() {
+	b.def.keepOnCreateAnother = true
+}
+
 func (b *fieldBase) resolvedLabel(fallback string) string {
 	return resolveLabel(b.label, b.hasLabel, fallback)
 }

@@ -1,11 +1,11 @@
 ---
 title: Giới hạn đã biết ở 0.3
 navTitle: Giới hạn đã biết
-description: Các giới hạn phạm vi và đánh đổi kỹ thuật được chấp nhận ở Tinoleaf bản PHP 0.3.2, trích từ CHANGELOG.md và docs/quyet-dinh.md.
+description: Các giới hạn phạm vi và đánh đổi kỹ thuật được chấp nhận ở Tinoleaf bản PHP 0.3.3, trích từ CHANGELOG.md và docs/quyet-dinh.md.
 order: 131
 ---
 
-Tinoleaf bản PHP (`0.3.2`) chia sẻ cùng hợp đồng `schema/v1` (`1.19`) và phạm vi tính năng với bản Rust và bản Go. Mọi ràng buộc dưới đây đều được kiểm bởi `Panel::check()`, `php artisan tinoleaf:check` hoặc ghi nhận trong `CHANGELOG.md`.
+Tinoleaf bản PHP (`0.3.3`) chia sẻ cùng hợp đồng `schema/v1` (`1.20`) và phạm vi tính năng với bản Rust và bản Go. Mọi ràng buộc dưới đây đều được kiểm bởi `Panel::check()`, `php artisan tinoleaf:check` hoặc ghi nhận trong `CHANGELOG.md`.
 
 ## Framework và cơ sở dữ liệu {#csdl-va-framework}
 
@@ -28,5 +28,5 @@ Tinoleaf bản PHP (`0.3.2`) chia sẻ cùng hợp đồng `schema/v1` (`1.19`) 
 - guides/databases-and-search | Cơ sở dữ liệu và tìm kiếm | Cấu hình SQLite, PostgreSQL, MySQL và đánh chỉ mục tìm tiếng Việt.
 - panels/multiple-panels | Nhiều panel | Đặt nhiều `PanelProvider` cạnh nhau trong một ứng dụng Laravel.
 - access/profile-and-two-factor | Hồ sơ và xác thực hai bước | Bật đổi mật khẩu, 2FA TOTP và quản lý phiên đăng nhập.
-- project/roadmap | Lộ trình | Xem các hạng mục của bản `0.3.2` và kế hoạch tiếp theo.
+- project/roadmap | Lộ trình | Xem các hạng mục của bản `0.3.3` và kế hoạch tiếp theo.
 :::

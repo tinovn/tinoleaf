@@ -75,6 +75,18 @@ FileUpload::make(Order::attachments)
     .accepted_types(["application/pdf", "image/jpeg", "image/png"])
 ```
 
+### `constraints_hint` {#constraints-hint}
+
+Mặc định, `FileUpload` tự ghép dòng tóm tắt số tệp tối đa, định dạng được phép (`JPG`, `PNG`, `WebP`, `GIF`, `PDF`, `ZIP`, `DOCX`, `XLSX`, `PPTX`) và dung lượng `max_kb` ngay bên dưới vùng kéo-thả. Gọi `.constraints_hint(false)` để ẩn dòng tóm tắt tự động này (ví dụ khi đã viết `.hint(..)` riêng). `FileUpload` không hỗ trợ `keep_on_create_another` vì mã tệp tạm chỉ dùng cho một lần tạo:
+
+```rust check="FileUpload,make,image,max_kb,hint,constraints_hint"
+FileUpload::make(Product::image_path)
+    .image()
+    .max_kb(2048)
+    .hint("Ảnh vuông nền sáng cho danh mục cửa hàng.")
+    .constraints_hint(false)
+```
+
 ### `label`, `required`, `disabled`, `hint`, `column_span_full` {#common}
 
 Hỗ trợ đầy đủ các phương thức chung của trường biểu mẫu (`FileUpload` tự động chiếm trọn hàng trong form hai cột; khi `.disabled()`, danh sách tệp chỉ hiển thị để xem và không cho chọn, xoá hay đổi thứ tự).

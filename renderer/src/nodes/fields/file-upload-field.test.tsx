@@ -355,4 +355,31 @@ describe("FileUploadField", () => {
     await user.click(saveBtn);
     await waitFor(() => expect(patchedBody).toEqual({ image_path: STAGED_ITEM.value }));
   });
+
+  it("renders automatic constraints summary from multiple, max_files, accept, and max_kb unless no_constraints_hint is true", () => {
+    const single = setup({ field: imageField });
+    expect(screen.getByText("Định dạng: JPG, PNG, WebP, GIF · Tối đa 2 MB")).toBeTruthy();
+    single.unmount();
+
+    const multi = setup({
+      field: {
+        ...docsField,
+        max_files: 5,
+        max_kb: 5120,
+        accept: [
+          "application/pdf",
+          ".docx",
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          ".pptx",
+          "application/zip",
+        ],
+      },
+    });
+    expect(screen.getByText("Tối đa 5 tệp · Định dạng: PDF, DOCX, XLSX, PPTX, ZIP · Tối đa 5 MB mỗi tệp")).toBeTruthy();
+    multi.unmount();
+
+    setup({ field: { ...imageField, no_constraints_hint: true } });
+    expect(screen.queryByText(/Định dạng:/)).toBeNull();
+    expect(screen.queryByText(/Tối đa 2 MB/)).toBeNull();
+  });
 });

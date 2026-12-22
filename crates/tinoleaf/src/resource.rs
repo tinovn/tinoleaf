@@ -59,6 +59,9 @@ pub trait Resource: Send + Sync + 'static {
     /// edits, single-record custom actions, and `has_many` relation edits targeting this resource.
     /// Default: `false` (off; upgrading from 0.3.0 changes nothing).
     const CONFLICT_CHECK: bool = false;
+    /// Shows the "Save and add another" button on the create page when `can_create(user)` holds.
+    /// Off by default so upgrading from 0.3.2 never changes save UI or JSON schema unexpectedly.
+    const CREATE_ANOTHER: bool = false;
 
     /// Singular, such as `sản phẩm`.
     fn label() -> &'static str;
@@ -162,6 +165,7 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     fn hidden_in_navigation(&self) -> bool;
     #[allow(dead_code)]
     fn conflict_check(&self) -> bool;
+    fn create_another(&self) -> bool;
     fn meta(&self) -> ResourceMeta;
     /// `TypeId` and name of the model, to find the resource of a relationship's model.
     fn model(&self) -> (TypeId, &'static str);
@@ -407,6 +411,10 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
 
     fn conflict_check(&self) -> bool {
         R::CONFLICT_CHECK
+    }
+
+    fn create_another(&self) -> bool {
+        R::CREATE_ANOTHER
     }
 
     fn meta(&self) -> ResourceMeta {

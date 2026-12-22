@@ -24,11 +24,31 @@ Trang tạo mới (`{path}/{slug}/create`) và trang chỉnh sửa (`{path}/{slu
 
 {{go-snippet:category-delete}}
 
+## Lưu và tạo tiếp (`CreateAnother`) {#luu-va-tao-tiep}
+
+Đặt `CreateAnother: true` trên `tinoleaf.Resource[M, U]` để trang tạo mới `{path}/{slug}/create` (khi người dùng qua `CanCreate`) hiển thị thêm nút phụ **Lưu và tạo tiếp**. Gọi `.KeepOnCreateAnother()` trên các trường phân loại muốn giữ lại giá trị giữa hai lần tạo liên tiếp (hỗ trợ trên 14 loại trường không phải tệp; bị chặn lúc biên dịch và kiểm khởi động đối với `FileUpload` cùng các trường nhạy cảm như mật khẩu, token, khoá bí mật):
+
+```go check="Resource,CreateAnother,NewSelect,Relationship,KeepOnCreateAnother"
+res := &tinoleaf.Resource[models.Product, models.User]{
+	Slug:          "products",
+	CreateAnother: true,
+	Form: func(p *models.Product) *tinoleaf.Form {
+		return tinoleaf.NewForm().Field(
+			tinoleaf.NewSelect(&p.CategoryID).
+				Relationship(func(c *models.Category) *string { return &c.Name }).
+				KeepOnCreateAnother(),
+		)
+	},
+}
+```
+
+Sau khi bản ghi mới lưu thành công (`201`), trình duyệt giữ nguyên trang tạo, đặt lại các trường khác về mặc định, tính lại `VisibleWhen` / `DisabledWhen`, cập nhật mốc sạch để rời trang ngay không bị hỏi nhầm, đưa tiêu điểm về ô đầu tiên và hiện thông báo kèm liên kết mở bản ghi vừa tạo.
+
 ## Tiêu đề trang sửa và an toàn phiên trên trình duyệt {#an-toan-phien}
 
 - **Tiêu đề trang sửa:** mở `{path}/{slug}/{key}/edit` đòi hỏi cả `CanViewAny` và `CanView(record)`, lấy giá trị cột đầu tiên của bảng làm tiêu đề nếu đó là `TextColumn` trực tiếp của model (nếu không thì dùng `{Label} #{key}`).
-- **Kiểm tra đổi tài khoản trước khi ghi:** trước mọi `POST`, `PATCH` hoặc `DELETE`, renderer gọi `GET {path}/_me` và tải lại trang nếu tab khác đã đổi người đăng nhập.
-- **Giữ bản nháp khi hết phiên (`401`):** khi phiên hết hạn lúc form còn dữ liệu chưa lưu, renderer giữ nguyên nội dung trên màn hình và mở tab đăng nhập mới để người dùng đăng nhập lại rồi lưu tiếp.
+- **Kiểm tra đổi tài khoản trước khi ghi:** trước mọi `POST`, `PATCH` hoặc `DELETE`, renderer gọi `GET {path}/_me` và chặn lưu kèm yêu cầu tải lại trang nếu tab khác đã đổi người đăng nhập.
+- **Giữ bản nháp khi hết phiên (`401`):** khi phiên hết hạn lúc form còn dữ liệu chưa lưu hoặc tệp đang tải lên, renderer giữ nguyên nội dung trên màn hình, hiện cảnh báo kèm liên kết mở trang đăng nhập ở tab mới, và khi quay lại tab form sẽ tự kiểm `GET {path}/_me` (cùng ngữ cảnh `ContextPicker` nếu có) đồng thời làm mới CSRF để người dùng lưu tiếp ngay.
 - **Bản ghi liên quan dưới trang sửa:** khi resource khai báo `Resource.Relations`, khối quản lý bản ghi liên quan được vẽ bên ngoài `</form>` của trang sửa (không bao giờ hiện trên trang tạo mới) nên thao tác trên bản ghi con không làm mất dữ liệu đang nhập ở form cha.
 
 :::cards

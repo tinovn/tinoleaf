@@ -1,11 +1,17 @@
 ---
 title: Roadmap
 navTitle: Roadmap
-description: Shipped Tinoleaf 0.2.0 to 0.3.2 milestones and planned capabilities after 0.3.2, compiled directly from README.md, CHANGELOG.md, and docs/quyet-dinh.md.
+description: Shipped Tinoleaf 0.2.0 to 0.3.3 milestones and planned capabilities after 0.3.3, compiled directly from README.md, CHANGELOG.md, and docs/quyet-dinh.md.
 order: 132
 ---
 
-This page tracks what shipped in `0.2.0` to `0.3.2` (`v0.3.2` and `go/v0.3.2`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+This page tracks what shipped in `0.2.0` to `0.3.3` (`v0.3.3` and `go/v0.3.3`) and what remains planned for future releases. Each item cites the repository source where it is recorded.
+
+## Shipped in 0.3.3 {#shipped-in-0-3-3}
+
+- **Business numbers above a list:** `Resource::list_kpis` shows one to six fixed figures over the whole scoped query, loaded with one SQL query; a figure can open its filter tab, and up to two charts sit in a section that loads only when opened. (`CHANGELOG.md`)
+- **Quick view:** `Table::quick_view()` opens a record in a side drawer over the list, by button or with `Space`, with previous / next and the record's own actions. The address keeps the open record. (`CHANGELOG.md`)
+- **Forms:** a warning before leaving with unsaved input (opt out with `Form::unsaved_warning(false)`), sign-in again in another tab without losing it, a save bar that follows long forms (`Form::floating_save_bar(false)`), **Save and add another** (`Resource::CREATE_ANOTHER`, `.keep_on_create_another()`), choice buttons (`Radio::buttons()`), character counters, and file limits shown under upload fields. (`CHANGELOG.md`)
 
 ## Shipped in 0.3.2 {#shipped-in-0-3-2}
 
@@ -89,6 +95,6 @@ This page tracks what shipped in `0.2.0` to `0.3.2` (`v0.3.2` and `go/v0.3.2`) a
 - **Under consideration, no date:** multi-tenancy (`{path}/{tenant}/...`), real-time collaboration (WebSocket / SSE), third-party plugin packaging, public REST / GraphQL API generation, built-in AI assistant. These are ideas, not commitments (`README.md` §Roadmap).
 
 :::cards
-- project | Project overview | Check current `v0.3.2` and `go/v0.3.2` compatibility.
-- project/limitations | Known limitations in 0.3 | Review current `0.3.2` boundaries and workarounds.
+- project | Project overview | Check current `v0.3.3` and `go/v0.3.3` compatibility.
+- project/limitations | Known limitations in 0.3 | Review current `0.3.3` boundaries and workarounds.
 :::

@@ -85,6 +85,10 @@ type Resource[M any, U auth.Authenticatable] struct {
 	// this resource. Default: false (off).
 	ConflictCheck bool
 
+	// CreateAnother enables the "Save and add another" button on the create page when CanCreate holds.
+	// Default: false.
+	CreateAnother bool
+
 	// Relations declares related-records managers (has_many and belongs_to_many) shown below the edit
 	// and view pages of this resource.
 	Relations []RelationOf[M, U]

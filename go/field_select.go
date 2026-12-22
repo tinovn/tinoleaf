@@ -53,20 +53,21 @@ func buildSelect(base fieldBase) *Select {
 			dependsOn = slices.Clone(f.def.dependsOn)
 		}
 		return schema.SelectField{
-			Name:              n.Name,
-			Label:             f.resolvedLabel(n.Label),
-			Required:          f.def.required,
-			Disabled:          f.disabled,
-			DisabledWhen:      n.DisabledWhen,
-			VisibleWhen:       n.VisibleWhen,
-			Hint:              f.hint,
-			Placeholder:       f.placeholder,
-			Span:              f.span,
-			Default:           f.defaultVal,
-			Options:           options,
-			Searchable:        f.searchable,
-			OptionsFromServer: f.def.optionsUsing != nil,
-			DependsOn:         dependsOn,
+			Name:                n.Name,
+			Label:               f.resolvedLabel(n.Label),
+			Required:            f.def.required,
+			Disabled:            f.disabled,
+			DisabledWhen:        n.DisabledWhen,
+			VisibleWhen:         n.VisibleWhen,
+			Hint:                f.hint,
+			Placeholder:         f.placeholder,
+			Span:                f.span,
+			Default:             f.defaultVal,
+			Options:             options,
+			Searchable:          f.searchable,
+			OptionsFromServer:   f.def.optionsUsing != nil,
+			DependsOn:           dependsOn,
+			KeepOnCreateAnother: f.def.keepOnCreateAnother,
 		}
 	}
 	return f
@@ -169,5 +170,11 @@ func (f *Select) OptionsUsing[U any](fn func(ctx context.Context, oc *OptionsCon
 // re-fetch server-computed choices via POST _options. Requires OptionsUsing.
 func (f *Select) DependsOn(fields ...string) *Select {
 	f.def.dependsOn = append(f.def.dependsOn, fields...)
+	return f
+}
+
+// KeepOnCreateAnother retains this field's current value when resetting the create form after "Save and add another".
+func (f *Select) KeepOnCreateAnother() *Select {
+	f.setKeepOnCreateAnother()
 	return f
 }

@@ -5,10 +5,12 @@ import "github.com/tinovn/tinoleaf/go/schema"
 // Form declares the create and edit pages of a resource: sections or tabs of fields in 1 to 4 columns.
 // Build it with NewForm in the resource's Form function.
 type Form struct {
-	columns    int
-	hasColumns bool
-	sections   []*Section
-	tabs       []*Tab
+	columns           int
+	hasColumns        bool
+	sections          []*Section
+	tabs              []*Tab
+	noUnsavedWarning  bool
+	noFloatingSaveBar bool
 }
 
 // NewForm returns an empty form in one column.
@@ -43,6 +45,20 @@ func (f *Form) Tabs(tabs ...*Tab) *Form {
 // otherwise to a new untitled section.
 func (f *Form) Field(field Field) *Form {
 	appendField(&f.sections, field)
+	return f
+}
+
+// UnsavedWarning enables or disables the unsaved-changes leave confirmation on this form. Default: true.
+// Only false emits "no_unsaved_warning": true in JSON.
+func (f *Form) UnsavedWarning(enabled bool) *Form {
+	f.noUnsavedWarning = !enabled
+	return f
+}
+
+// FloatingSaveBar enables or disables the floating save bar when the footer SaveBar scrolls out of view
+// while the form is dirty. Default: true. Only false emits "no_floating_save_bar": true in JSON.
+func (f *Form) FloatingSaveBar(enabled bool) *Form {
+	f.noFloatingSaveBar = !enabled
 	return f
 }
 

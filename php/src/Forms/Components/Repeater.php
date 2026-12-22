@@ -351,6 +351,7 @@ final class Repeater extends Field
             min_items: $this->minItems,
             max_items: $this->maxItems,
             columns: $this->columns,
+            keep_on_create_another: $this->keepOnCreateAnother,
         );
     }
 

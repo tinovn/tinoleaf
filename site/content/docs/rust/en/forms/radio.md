@@ -2,11 +2,11 @@
 title: Radio
 navTitle: Radio
 groupTitle: Fields
-description: Single-choice vertical radio list or Tino UI RadioCards builder in Rust with per-option descriptions.
+description: Single-choice vertical radio list, Tino UI RadioCards, or compact ChoiceButtons with icons and semantic colors in Rust.
 order: 40.83
 ---
 
-`Radio` lets users choose a single value while seeing every option and its explanation up front. Call `.cards()` to render Tino Design System `RadioCards` (automatically spanning full width in a two-column form), or omit it for a vertical radiogroup with Arrow and `Space` keyboard support.
+`Radio` lets users choose a single value while seeing every option up front. Call `.cards()` to render Tino Design System `RadioCards` (automatically spanning full width in a two-column form), call `.buttons()` to render compact `ChoiceButtons` with optional icons and semantic colors (`1..=6` options), or omit both for a vertical radiogroup with Arrow and `Space` keyboard support.
 
 :::showcase field-radio
 
@@ -59,6 +59,30 @@ Radio::make(Customer::tier)
         ("vip", "VIP", "Birthday gift and free nearby delivery"),
     ])
     .cards()
+```
+
+### `buttons`, `option_button`, and `choice_options` {#buttons}
+
+Call `.buttons()` to render `1..=6` choices as Tino Design System `ChoiceButtons` with optional `Icon` and semantic `Color` accents (mutually exclusive with `.cards()`, verified by `Panel::check` at boot while keeping identical server choice validation). Add options concisely with `.option_button(..)` or pass `ChoiceWithDescription` structs to `.choice_options(..)`:
+
+```rust check="Radio,make_untyped,buttons,option_button,Icon,Blocks,List,Tag,Color,Info,Neutral,Warning,ChoiceWithDescription,choice_options,new,description,icon,color"
+let display = Radio::make_untyped("display")
+    .buttons()
+    .option_button("buttons", "Buttons", Icon::Blocks, Color::Info)
+    .option_button("dropdown", "Dropdown", Icon::List, Color::Neutral)
+    .option_button("swatch", "Swatches", Icon::Tag, Color::Warning);
+
+let mode = Radio::make(Product::sku)
+    .buttons()
+    .choice_options([
+        ChoiceWithDescription::new("featured", "Featured")
+            .description("Pinned at the top of the catalog")
+            .icon(Icon::Crown)
+            .color(Color::Warning),
+        ChoiceWithDescription::new("standard", "Standard")
+            .icon(Icon::Cube)
+            .color(Color::Neutral),
+    ]);
 ```
 
 ### `default` {#default}

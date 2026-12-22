@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use laravel::model::{Column, Model};
 
-use super::{ActionField, FieldBase, FormField, Untyped, field_options};
+use super::{ActionField, FieldBase, FormField, Untyped, field_options, keep_on_create_another_option};
 use crate::schema::{ChoiceWithDescription, FieldKind};
 use crate::value::{StringListValue, serialize_string_list};
 
@@ -19,6 +19,7 @@ pub struct CheckboxList<M> {
 }
 
 field_options!(CheckboxList);
+keep_on_create_another_option!(CheckboxList);
 
 impl<M: Model> CheckboxList<M> {
     /// Takes a JSON string-list column (`Vec<String>`, `Option<Vec<String>>`, or `Json<Vec<String>>`).

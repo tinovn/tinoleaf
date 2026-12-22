@@ -107,7 +107,7 @@ test("Rust | Go | PHP switcher in hero updates install command, all 6 code pairs
   await expect(heroStack.getByRole("button", { name: "PHP" })).toHaveAttribute("aria-pressed", "false");
   await expect(heroStack.locator('[data-stack-panel="rust"]')).toBeVisible();
   await expect(heroStack.locator('[data-stack-panel="rust"]')).toContainText(
-    "cargo add --git https://github.com/tinovn/tinoleaf --tag v0.3.2 tinoleaf tinoleaf-react",
+    "cargo add --git https://github.com/tinovn/tinoleaf --tag v0.3.3 tinoleaf tinoleaf-react",
   );
   await expect(heroStack.locator('[data-stack-panel="go"]')).toBeHidden();
   await expect(heroStack.locator('[data-stack-panel="php"]')).toBeHidden();
@@ -115,7 +115,7 @@ test("Rust | Go | PHP switcher in hero updates install command, all 6 code pairs
   await heroStack.getByRole("button", { name: "Copy install command" }).click();
   await expect(page.getByRole("status")).toContainText("Install command copied");
   const copiedRust = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copiedRust).toBe("cargo add --git https://github.com/tinovn/tinoleaf --tag v0.3.2 tinoleaf tinoleaf-react");
+  expect(copiedRust).toBe("cargo add --git https://github.com/tinovn/tinoleaf --tag v0.3.3 tinoleaf tinoleaf-react");
 
   for (const [id, rustFile] of pairFiles) {
     const pair = pairsSection.locator(id);
@@ -132,14 +132,14 @@ test("Rust | Go | PHP switcher in hero updates install command, all 6 code pairs
   await expect(heroStack.getByRole("button", { name: "PHP" })).toHaveAttribute("aria-pressed", "false");
   await expect(heroStack.locator('[data-stack-panel="go"]')).toBeVisible();
   await expect(heroStack.locator('[data-stack-panel="go"]')).toContainText(
-    "go get github.com/tinovn/tinoleaf/go@v0.3.2",
+    "go get github.com/tinovn/tinoleaf/go@v0.3.3",
   );
   await expect(heroStack.locator('[data-stack-panel="rust"]')).toBeHidden();
   await expect(heroStack.locator('[data-stack-panel="php"]')).toBeHidden();
 
   await heroStack.locator('[data-stack-panel="go"] button').click();
   const copiedGo = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copiedGo).toBe("go get github.com/tinovn/tinoleaf/go@v0.3.2");
+  expect(copiedGo).toBe("go get github.com/tinovn/tinoleaf/go@v0.3.3");
 
   for (const [id, , goFile] of pairFiles) {
     const pair = pairsSection.locator(id);
@@ -449,14 +449,14 @@ test("prefers-reduced-motion: reduce shows full install command and all 6 live c
   await page.goto("/vi");
 
   await expect(page.locator('[data-typed-install="rust"]')).toHaveText(
-    "cargo add --git https://github.com/tinovn/tinoleaf --tag v0.3.2 tinoleaf tinoleaf-react",
+    "cargo add --git https://github.com/tinovn/tinoleaf --tag v0.3.3 tinoleaf tinoleaf-react",
   );
   await expect(page.locator("[data-live-columns-shown]")).toHaveAttribute("data-live-columns-shown", "6");
   await expect(page.locator("[data-live-columns-shown]")).toHaveText("6 / 6 cột");
 
   await page.locator('[data-stack-section="hero"]').getByRole("button", { name: "Go" }).click();
   await expect(page.locator('[data-typed-install="go"]')).toHaveText(
-    "go get github.com/tinovn/tinoleaf/go@v0.3.2",
+    "go get github.com/tinovn/tinoleaf/go@v0.3.3",
   );
   await expect(page.locator("[data-live-columns-shown]")).toHaveAttribute("data-live-columns-shown", "6");
 
@@ -536,8 +536,8 @@ test("raw static HTML without JS contains SEO tags, pre-highlighted code, .md ex
   const homeHtml = await (await request.get("/")).text();
   expect(homeHtml).toMatch(/<html\b[^>]*\bdata-theme="dark"/);
   expect(homeHtml).toContain("Admin panels for Laravel for Rust, Laravel Go, and Laravel PHP.");
-  expect(homeHtml).toContain("cargo add --git https://github.com/tinovn/tinoleaf --tag v0.3.2 tinoleaf tinoleaf-react");
-  expect(homeHtml).toContain("go get github.com/tinovn/tinoleaf/go@v0.3.2");
+  expect(homeHtml).toContain("cargo add --git https://github.com/tinovn/tinoleaf --tag v0.3.3 tinoleaf tinoleaf-react");
+  expect(homeHtml).toContain("go get github.com/tinovn/tinoleaf/go@v0.3.3");
   expect(homeHtml).toContain("composer require tinovn/tinoleaf");
   expect(homeHtml).not.toContain("GOPRIVATE");
   expect(homeHtml).not.toContain("/php/admin");
