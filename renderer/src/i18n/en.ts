@@ -552,6 +552,15 @@ export const en: Text = {
   listKpisLabel: "Operational metrics",
   listKpisTileError: "Unavailable",
   listKpisToggleCharts: "View detailed charts",
+  // Quick-view drawer on list page (1.20)
+  quickViewButton: "Quick view",
+  quickViewRowLabel: (name) => `Quick view: ${name}`,
+  quickViewPrev: "Previous record",
+  quickViewNext: "Next record",
+  quickViewOpenDetail: "Open detail page",
+  quickViewPosition: (index, total) => `${index} / ${total}`,
+  quickViewClose: "Close",
+  quickViewLoading: "Loading record details",
 };
 
 registerLocaleText("en", en);

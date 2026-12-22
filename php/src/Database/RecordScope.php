@@ -269,7 +269,7 @@ final class RecordScope
         }
 
         $canView = false;
-        if ($includeView && self::tableHasBuiltinRowAction($resolvedTable, RowActionType::View)) {
+        if ($includeView && (self::tableHasBuiltinRowAction($resolvedTable, RowActionType::View) || $resolvedTable->hasQuickView())) {
             $canView = $resourceClass::canView($user, $record);
         }
 

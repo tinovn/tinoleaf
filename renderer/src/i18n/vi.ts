@@ -562,6 +562,15 @@ export const vi = {
   listKpisLabel: "Chỉ số vận hành",
   listKpisTileError: "Không tải được",
   listKpisToggleCharts: "Xem biểu đồ chi tiết",
+  // Ngăn kéo xem nhanh trên danh sách (1.20)
+  quickViewButton: "Xem nhanh",
+  quickViewRowLabel: (name: string) => `Xem nhanh: ${name}`,
+  quickViewPrev: "Bản ghi trước",
+  quickViewNext: "Bản ghi tiếp theo",
+  quickViewOpenDetail: "Mở trang chi tiết",
+  quickViewPosition: (index: number, total: number) => `${index} / ${total}`,
+  quickViewClose: "Đóng",
+  quickViewLoading: "Đang tải chi tiết bản ghi",
 };
 
 export type Text = typeof vi;

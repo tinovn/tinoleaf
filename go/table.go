@@ -49,6 +49,7 @@ type Table struct {
 	tabs                []TableTabDef
 	defaultTab          string
 	savedViews          bool
+	quickView           bool
 }
 
 // NewTable returns an empty table: 25 rows a page, newest record first.
@@ -263,6 +264,14 @@ func (t *Table) DefaultTab(slug string) *Table {
 // Requires Panel.SavedViews(..) to be enabled on the owning panel (checked at boot).
 func (t *Table) SavedViews() *Table {
 	t.savedViews = true
+	return t
+}
+
+// QuickView enables the right-side quick-view drawer on the resource list page (?preview=<key>, schema/v1 1.20),
+// reusing Resource.Infolist, CanView, and record header actions. Panel.Check verifies that Resource.Infolist is
+// non-empty when enabled. Automatically stripped on embedded RelationManager and PageTable tables.
+func (t *Table) QuickView() *Table {
+	t.quickView = true
 	return t
 }
 

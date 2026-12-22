@@ -19,6 +19,7 @@ use Throwable;
 use Tinoleaf\Auth\TwoFactorManager;
 use Tinoleaf\Check\ResourceInspector;
 use Tinoleaf\Contracts\RecordPageExtrasContract;
+use Tinoleaf\Database\RecordScope;
 use Tinoleaf\Forms\Form;
 use Tinoleaf\Http\Middleware\PanelAccess;
 use Tinoleaf\Infolists\Infolist;
@@ -177,6 +178,9 @@ final class SchemaPageController
                 if (count($segments) === 1) {
                     $tableSchema = self::buildListTableSchema($panel, $resourceClass, $user, $canCreate);
                     $listKpisSpec = $resourceClass::listKpis()?->toSchemaForUser($user, $tableSchema);
+                    if ($tableSchema->quick_view && ResourceInspector::hasDeclaredInfolist($resourceClass)) {
+                        $infolistSchema = $resourceClass::infolist(Infolist::make())->toSchema();
+                    }
                     $pageMeta = new PageMeta(
                         kind: PageKind::List,
                         title: $resourceClass::pluralLabel(),
@@ -374,6 +378,7 @@ final class SchemaPageController
             tabs: $built->tabs,
             default_tab: $built->default_tab,
             saved_views: $built->saved_views,
+            quick_view: $built->quick_view,
         );
     }
 
@@ -516,6 +521,10 @@ final class SchemaPageController
             $extras = app(RecordPageExtrasContract::class);
 
             return $extras->pageActions($panel, $user, $resourceClass, $record);
+        }
+
+        if (RecordScope::isTrashed($resourceClass, $record)) {
+            return [];
         }
 
         $out = [];

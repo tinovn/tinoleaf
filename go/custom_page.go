@@ -220,6 +220,7 @@ func (c *compiledPageTable[M, U]) schemaBlock(ctx context.Context, p *Panel[U], 
 	if err != nil {
 		return schema.CustomPageTableBlock{}, err
 	}
+	gated.QuickView = false
 	gated.Customizable = c.table.buildCustomizableSpec(p.tablePreferences)
 	return schema.CustomPageTableBlock{
 		ID:          c.id,

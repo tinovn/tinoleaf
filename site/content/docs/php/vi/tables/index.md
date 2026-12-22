@@ -25,6 +25,7 @@ order: 50
 | `->advancedFilters(..)` | Mở khung dựng câu điều kiện nâng cao (`?rules=`, tối đa 10 dòng `và`/`hoặc`) từ các cột không nhạy cảm của bảng hoặc danh sách `AdvancedFilterField` tường minh (`->advancedFilterField(..)`) |
 | `->tab(..)`, `->tabs([...])`, `->defaultTab(..)` | Khai báo tối đa 12 tab lọc định sẵn `TableTab` trên dải `PageTabs`, kèm huy hiệu số đếm bất đồng bộ `->badge()` theo phạm vi quyền |
 | `->savedViews()` | Cho phép người dùng lưu, đổi tên, cập nhật và xoá lối tắt cá nhân hoặc chia sẻ nhóm trên cùng dải `PageTabs` (cần `$panel->savedViews`) |
+| `->quickView()` | Bật ngăn xem nhanh bên phải (`?preview=<key>`) ngay trên trang danh sách, dùng lại `infolist()`, `canView()` và `headerActions()` |
 | `->defaultSort($col, $dir)` | Cột và chiều sắp xếp ban đầu `SortDirection::Asc` / `SortDirection::Desc` (mặc định khoá chính giảm dần) |
 | `->reorderable($col)` | Bật kéo thả / bàn phím sắp xếp dòng, ghi thứ tự `1..n` vào cột số nguyên và sắp mặc định theo cột đó |
 | `->beforeReorder($fn)` | Hook chạy trong transaction `_reorder` với `Collection` bản ghi theo thứ tự mới; ném `ValidationException` để chặn `422` |
@@ -95,6 +96,7 @@ Table::make()
 - tables/columns | Các loại cột | Cấu hình bảy loại cột PHP, dòng phụ `->description(..)`, nhãn màu và ẩn cột trên màn hẹp.
 - tables/search-and-filters | Tìm kiếm và bộ lọc | Tìm tiếng Việt không dấu trên SQLite, PostgreSQL và MySQL, lọc theo quan hệ, chip lọc và sắp xếp.
 - tables/shortcuts-and-tabs | Dải lối tắt và góc nhìn đã lưu | Gộp tab lọc định sẵn có huy hiệu đếm bất đồng bộ và lối tắt cá nhân / chia sẻ nhóm trên một dải PageTabs.
+- tables/quick-view | Ngăn xem nhanh | Tra cứu chi tiết bản ghi, đối chiếu dữ liệu đang che và chạy thao tác ngay trên trang danh sách.
 - tables/summaries | Thanh tổng theo lựa chọn | Hiển thị Tổng, Trung bình, Thấp nhất và Cao nhất của truy vấn đang lọc ở chân bảng và đối soát tức thì theo dòng tick.
 - guides/databases-and-search | Cơ sở dữ liệu và tìm kiếm | Xem biểu thức gấp dấu theo dialect và cách đánh chỉ mục cho bảng lớn.
 - tables/sqlitefold | Lớp SqliteFold và Fold | Cơ chế tăng tốc tìm tiếng Việt không dấu trên SQLite với `Tinoleaf\Search\SqliteFold` và `Fold`.

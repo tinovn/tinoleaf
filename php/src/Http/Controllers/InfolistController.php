@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 use Tinoleaf\Check\ResourceInspector;
+use Tinoleaf\Contracts\RecordPageExtrasContract;
 use Tinoleaf\Database\RecordConflict;
 use Tinoleaf\Database\RecordScope;
 use Tinoleaf\Http\Middleware\PanelAccess;
@@ -23,12 +24,19 @@ use Tinoleaf\Infolists\Entries\NumberEntry;
 use Tinoleaf\Infolists\Entries\TextEntry;
 use Tinoleaf\Infolists\Infolist;
 use Tinoleaf\Panel;
+use Tinoleaf\Schema\CustomAction;
 use Tinoleaf\Schema\DateFormat;
 use Tinoleaf\Schema\Error as SchemaError;
+use Tinoleaf\Schema\ImageColumn as SchemaImageColumn;
 use Tinoleaf\Schema\InfolistRecord;
 use Tinoleaf\Schema\Json;
+use Tinoleaf\Schema\RowCan;
+use Tinoleaf\Schema\TextColumn as SchemaTextColumn;
 use Tinoleaf\Support\UrlRule;
 use Tinoleaf\Support\Values;
+use Tinoleaf\Tables\Columns\ImageColumn;
+use Tinoleaf\Tables\Columns\TextColumn;
+use Tinoleaf\Tables\Table;
 
 /**
  * Answers `GET {path}/_infolist/{resource}/{key}` (`$defs/InfolistRecord`), projecting exclusively
@@ -147,12 +155,47 @@ final class InfolistController
             ? RecordConflict::computeVersion($panel->getId(), $resourceClass, $record)
             : null;
 
+        $recordKey = Values::key($record->getKey());
+        $table = $resourceClass::table(Table::make());
+        $title = null;
+        /** @var list<CustomAction> $actions */
+        $actions = [];
+
+        if ($table->hasQuickView()) {
+            /** @var array<string, bool> $warnedRowActions */
+            $warnedRowActions = [];
+            [$rowCan] = RecordScope::rowCan(
+                resourceClass: $resourceClass,
+                user: $user,
+                record: $record,
+                table: $table,
+                includeView: false,
+                includeCustomActions: true,
+                panel: $panel,
+                warnedActions: $warnedRowActions,
+            );
+            $can = new RowCan(
+                update: $rowCan->update,
+                delete: $rowCan->delete,
+                view: true,
+                restore: $rowCan->restore,
+                force_delete: $rowCan->force_delete,
+                trashed: $rowCan->trashed,
+                actions: $rowCan->actions,
+                editable_columns: $rowCan->editable_columns,
+            );
+            $title = self::resolveInfolistTitle($resourceClass, $table, $entries, $data, $recordKey);
+            $actions = self::resolveHeaderActions($panel, $user, $resourceClass, $record, $can->trashed);
+        }
+
         $dto = new InfolistRecord(
-            key: Values::key($record->getKey()),
+            key: $recordKey,
             data: $data,
             can: $can,
             _urls: $urls,
             version: $version,
+            title: $title,
+            actions: $actions,
         );
 
         return new Response(
@@ -160,6 +203,118 @@ final class InfolistController
             200,
             ['Content-Type' => 'application/json'],
         );
+    }
+
+    /**
+     * Resolves the quick-view heading exclusively from projected `$data` entries (never reading raw
+     * model columns omitted from `Resource::infolist()`), falling back to `"{label} {key}"`.
+     *
+     * @param  class-string<\Tinoleaf\Resource>  $resourceClass
+     * @param  list<Entry>  $entries
+     * @param  array<string, string|int|float|bool|null>  $data
+     */
+    private static function resolveInfolistTitle(
+        string $resourceClass,
+        Table $table,
+        array $entries,
+        array $data,
+        string $key,
+    ): string {
+        $columns = $table->getColumns();
+        while ($columns !== [] && ($columns[0] instanceof ImageColumn || $columns[0] instanceof SchemaImageColumn)) {
+            array_shift($columns);
+        }
+
+        if ($columns !== []) {
+            $first = $columns[0];
+            $columnName = null;
+            if ($first instanceof TextColumn && $first->getRelationship() === null) {
+                $columnName = $first->column();
+            } elseif ($first instanceof SchemaTextColumn && ! str_contains($first->name, '.')) {
+                $columnName = $first->name;
+            }
+
+            if ($columnName !== null) {
+                foreach ($entries as $entry) {
+                    if ($entry->getRelationship() === null && $entry->column() === $columnName) {
+                        $val = $data[$entry->name()] ?? null;
+                        if ($val !== null) {
+                            $str = is_bool($val) ? ($val ? 'true' : 'false') : (string) $val;
+                            if ($str !== '') {
+                                return $str;
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+
+        return $resourceClass::label().' '.$key;
+    }
+
+    /**
+     * @param  class-string<\Tinoleaf\Resource>  $resourceClass
+     * @return list<CustomAction>
+     */
+    private static function resolveHeaderActions(
+        Panel $panel,
+        Authenticatable $user,
+        string $resourceClass,
+        Model $record,
+        bool $trashed,
+    ): array {
+        if ($trashed) {
+            return [];
+        }
+
+        if (app()->bound(RecordPageExtrasContract::class)) {
+            /** @var RecordPageExtrasContract $extras */
+            $extras = app(RecordPageExtrasContract::class);
+
+            return $extras->pageActions($panel, $user, $resourceClass, $record);
+        }
+
+        $out = [];
+        $slug = $resourceClass::slug();
+        /** @var array<string, bool> $warnedActions */
+        $warnedActions = [];
+
+        foreach ($resourceClass::headerActions() as $action) {
+            $canRun = $action->getCanRun();
+            if ($canRun === null || ! RecordScope::evalAbility($canRun, $user, $record)) {
+                continue;
+            }
+
+            if ($action->isLink()) {
+                $rawUrl = $action->resolveRawUrl($record);
+                if ($rawUrl === null || $rawUrl === '') {
+                    continue;
+                }
+                if (! UrlRule::isSafeRelative($rawUrl)) {
+                    $actionName = $action->getName();
+                    if (! isset($warnedActions[$actionName])) {
+                        $warnedActions[$actionName] = true;
+                        Log::warning('tinoleaf: ignored unsafe action URL', [
+                            'panel' => $panel->getId(),
+                            'resource' => $slug,
+                            'action' => $actionName,
+                            'url' => $rawUrl,
+                        ]);
+                    }
+
+                    continue;
+                }
+
+                $out[] = $action->toSchema($rawUrl);
+
+                continue;
+            }
+
+            $out[] = $action->toSchema();
+        }
+
+        return $out;
     }
 
     private static function projectEntryValue(
