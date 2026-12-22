@@ -30,8 +30,6 @@ export default defineIndustry({
   description:
     "Quản lý toà nhà, quỹ căn hộ, hợp đồng thuê theo kỳ hạn, khách lưu trú và đối soát hoá đơn tiền phòng điện nước hằng tháng.",
   icon: "key",
-  area: "staff",
-  environmentLabel: "Bản dùng thử",
   appearance: {
     palette: "teal",
     font: "source",
@@ -69,7 +67,7 @@ export default defineIndustry({
         { page: "", label: "Tổng quan", icon: "gauge" },
         {
           page: "hop-dong-sap-het-han",
-          label: "Hợp đồng sắp hết hạn",
+          label: "Hợp đồng đến hạn",
           icon: "clock",
           badge: (db) =>
             db.records("hop-dong-thue").filter((r) => {
@@ -99,7 +97,7 @@ export default defineIndustry({
         { page: "hop-dong-thue", label: "Hợp đồng thuê", icon: "doc" },
         {
           page: "hoa-don-thang",
-          label: "Hoá đơn hằng tháng",
+          label: "Hoá đơn tháng",
           icon: "coins",
           badge: (db) => db.records("hoa-don-thang").filter((r) => r.status === "qua_han").length,
         },
@@ -164,7 +162,7 @@ export default defineIndustry({
           return {
             stats: [
               {
-                label: "Tỉ lệ lấp đầy căn hộ",
+                label: "Tỉ lệ lấp đầy",
                 value: Number(occupancyPct.toFixed(1)),
                 format: "percent",
                 decimals: 1,
@@ -178,7 +176,7 @@ export default defineIndustry({
                 sparkline: [occSpark[0]!, occSpark[1]!, ...occSpark.slice(2)],
               },
               {
-                label: "Tiền phòng và dịch vụ đã thu",
+                label: "Tiền thuê đã thu",
                 value: curCollected,
                 format: "money",
                 currency: "VND",
@@ -192,7 +190,7 @@ export default defineIndustry({
                 sparkline: [revSpark[0]!, revSpark[1]!, ...revSpark.slice(2)],
               },
               {
-                label: "Hoá đơn đã thu trong kỳ",
+                label: "Hoá đơn đã thu",
                 value: curPaid.length,
                 format: "number",
                 icon: "check",
@@ -205,7 +203,7 @@ export default defineIndustry({
                 sparkline: [countSpark[0]!, countSpark[1]!, ...countSpark.slice(2)],
               },
               {
-                label: "Tỉ lệ thu đúng hạn trong kỳ",
+                label: "Tỉ lệ thu đúng hạn",
                 value: Number(curCollectionRate.toFixed(1)),
                 format: "percent",
                 decimals: 1,

@@ -231,10 +231,10 @@ export function seedChoThueNha({ anchorDate }: DemoSeedContext): DemoSeedData {
       const serviceFee = Number(bld.service_fee ?? vnd(300));
       const totalAmount = rentAmount + electricityFee + waterFee + serviceFee;
 
-      // Spread issue/payment dates smoothly across each 30-day cycle so daily line chart and 30d comparisons are realistic.
-      const dayInCycle = Math.floor((j / 48) * 28);
-      const issueDate = addDays(baseAnchor, -(dayInCycle + 2));
-      const dueDate = addDays(issueDate, 5);
+      // Spread payment dates across all 30 offsets (0..29) so no leading days drop to zero.
+      const dayInCycle = Math.floor((j / 48) * 30);
+      let issueDate = addDays(baseAnchor, -(dayInCycle + 2));
+      let dueDate = addDays(issueDate, 5);
 
       let status: string;
       let paidDate: string | null;
@@ -245,11 +245,18 @@ export function seedChoThueNha({ anchorDate }: DemoSeedContext): DemoSeedData {
         status = j % 8 === 0 ? "chua_thanh_toan" : "da_thanh_toan";
         paidDate = status === "da_thanh_toan" ? addDays(baseAnchor, -dayInCycle) : null;
       } else if (j % 12 === 3) {
+        // Overdue: due_date MUST be strictly before anchorDate (Rule 12).
         status = "qua_han";
         paidDate = null;
+        const overdueDays = 3 + (j % 10);
+        dueDate = addDays(anchorDate, -overdueDays);
+        issueDate = addDays(dueDate, -5);
       } else if (j % 12 === 9) {
+        // Unpaid, not yet past due: due_date >= anchorDate.
         status = "chua_thanh_toan";
         paidDate = null;
+        dueDate = addDays(anchorDate, 2 + (j % 5));
+        issueDate = addDays(dueDate, -5);
       } else {
         status = "da_thanh_toan";
         paidDate = addDays(baseAnchor, -dayInCycle);
