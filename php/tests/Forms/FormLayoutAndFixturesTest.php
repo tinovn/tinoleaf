@@ -315,6 +315,22 @@ final class FormLayoutAndFixturesTest extends TestCase
     public function test_all_fifteen_field_types_and_layout_match_all_kinds_fixture(): void
     {
         $wantForm = $this->fixtureForm('page.all-kinds.json');
+        // Strip v1.19 P12 schema flags (vn_format, in_words, lunar) whose builders land in P12.
+        foreach ($wantForm['sections'] as &$section) {
+            if (! is_array($section['fields'] ?? null)) {
+                continue;
+            }
+            $kept = [];
+            foreach ($section['fields'] as $field) {
+                if (isset($field['vn_format'])) {
+                    continue;
+                }
+                unset($field['in_words'], $field['lunar']);
+                $kept[] = $field;
+            }
+            $section['fields'] = $kept;
+        }
+        unset($section);
         $noop = static fn (OptionsContext $ctx): array => [];
 
         $sectionsForm = Form::make()
