@@ -92,7 +92,26 @@ test("list KPI strip counts match filtered rows, stays cached on browsing, refre
   await expect(pendingBtn).toHaveAttribute("aria-pressed", "false");
 
   // Paging, sorting, and searching must NOT re-fetch /_list-kpis/orders or /_widgets/orders-list-trend.
-  await page.getByRole("button", { name: /Tổng/ }).click();
+  const table = page.getByRole("table", { name: "Danh sách đơn hàng" });
+  const nextPageBtn = page.getByRole("button", { name: "Trang sau" });
+  if (await nextPageBtn.isEnabled()) {
+    const page2Res = page.waitForResponse(
+      (res) =>
+        res.request().method() === "GET" &&
+        new URL(res.url()).pathname === "/admin/_rows/orders" &&
+        new URL(res.url()).searchParams.get("page") === "2",
+    );
+    await nextPageBtn.click();
+    expect((await page2Res).status()).toBe(200);
+  }
+  const sortRes = page.waitForResponse(
+    (res) =>
+      res.request().method() === "GET" &&
+      new URL(res.url()).pathname === "/admin/_rows/orders" &&
+      new URL(res.url()).searchParams.get("sort") === "total",
+  );
+  await table.getByRole("columnheader", { name: /^Tổng/ }).getByRole("button").click();
+  expect((await sortRes).status()).toBe(200);
   const searchBox = page.getByRole("searchbox");
   await searchBox.fill("1048");
   await expect(page).toHaveURL(/q=1048/);

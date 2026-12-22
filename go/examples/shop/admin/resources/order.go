@@ -576,11 +576,14 @@ func loadOrdersListTrend(w tinoleaf.WidgetContext[models.User]) (tinoleaf.ChartD
 		indexByKey[d.Format("2006-01-02")] = i
 	}
 
+	type placedRow struct {
+		PlacedAt time.Time `db:"placed_at"`
+	}
 	orders, err := orderQuery(w, w.User).
 		Select("placed_at").
 		Where("placed_at", ">=", start.UTC()).
 		Where("placed_at", "<", end.UTC()).
-		Get(w)
+		Get[placedRow](w)
 	if err != nil {
 		return tinoleaf.ChartData{}, err
 	}
