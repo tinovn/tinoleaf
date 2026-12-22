@@ -3,14 +3,29 @@
 import type { Corners, Icon, Palette, PanelFont, Slug } from "@renderer/schema";
 import type { DemoIndustryDefinition } from "./types";
 
+export interface DemoIndustryCardStat {
+  readonly label: string;
+  readonly value: string;
+}
+
+export interface DemoIndustryCardPreview {
+  readonly nav?: readonly string[];
+  readonly stats: readonly [DemoIndustryCardStat, DemoIndustryCardStat, DemoIndustryCardStat];
+  readonly bars?: readonly number[];
+}
+
 export interface DemoIndustryCatalogEntry {
   readonly id: Slug;
   readonly name: string;
+  /** Short sidebar brand name (<= 12 chars, e.g. `"Phòng khám"`). */
+  readonly shortName?: string;
   readonly description: string;
   readonly icon: Icon;
   readonly palette: Palette;
   readonly font: PanelFont;
   readonly corners?: Corners;
+  /** Optional miniature admin preview summary for the `/demo` landing card. */
+  readonly preview?: DemoIndustryCardPreview;
   readonly load: () => Promise<{ readonly default: DemoIndustryDefinition }>;
 }
 
@@ -34,6 +49,7 @@ export const DEMO_INDUSTRIES: readonly DemoIndustryCatalogEntry[] = [
   {
     id: "phong-kham",
     name: "Phòng khám đa khoa",
+    shortName: "Phòng khám",
     description: "Quản lý lịch hẹn theo khung giờ, hồ sơ bệnh nhân, bác sĩ chuyên khoa, danh mục dịch vụ và cấp phát đơn thuốc.",
     icon: "activity",
     palette: "teal",
@@ -44,6 +60,7 @@ export const DEMO_INDUSTRIES: readonly DemoIndustryCatalogEntry[] = [
   {
     id: "kinh-doanh",
     name: "Kinh doanh và hợp đồng",
+    shortName: "Kinh doanh",
     description: "Theo dõi phễu khách hàng doanh nghiệp, lập báo giá nhiều hạng mục, quản lý hiệu lực hợp đồng và thu hồi công nợ theo đợt.",
     icon: "coins",
     palette: "indigo",

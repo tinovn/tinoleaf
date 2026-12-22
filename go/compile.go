@@ -265,6 +265,7 @@ func compileTable(t *Table, r resolver) (*compiledTable, error) {
 			Columns:    []schema.Column{},
 			PerPage:    t.perPage,
 			EmptyState: emptyState,
+			QuickView:  t.quickView,
 		},
 		emptyAction: emptyAction,
 	}
@@ -759,7 +760,7 @@ func (ct *compiledTable) stripEditableColumns() {
 	}
 }
 
-// stripShortcuts removes preset tabs and saved_views when a resource table is inherited by a
+// stripShortcuts removes preset tabs, saved_views, and quick_view when a resource table is inherited by a
 // relation manager without a custom .Table(..).
 func (ct *compiledTable) stripShortcuts() {
 	if ct == nil {
@@ -771,6 +772,7 @@ func (ct *compiledTable) stripShortcuts() {
 	ct.schema.Tabs = nil
 	ct.schema.DefaultTab = ""
 	ct.schema.SavedViews = nil
+	ct.schema.QuickView = false
 }
 
 func buildEditableCellSpec(cc *compiledColumn, field *compiledField) *schema.EditableCellSpec {

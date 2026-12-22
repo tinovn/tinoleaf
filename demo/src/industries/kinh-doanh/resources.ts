@@ -666,6 +666,11 @@ export const kinhDoanhResources: readonly DemoResourceSpec[] = [
     table: {
       per_page: 25,
       default_sort: { column: "signed_date", direction: "desc" },
+      customizable: {
+        locked_columns: ["code", "lead.company_name"],
+        default_hidden_columns: ["auto_renew"],
+        default_density: "default",
+      },
       csv_export: { filename: "danh-sach-hop-dong.csv", max_rows: 5000 },
       columns: [
         { type: "text", name: "code", label: "Số hợp đồng", mono: true, copyable: true, searchable: true, sortable: true },
@@ -681,6 +686,7 @@ export const kinhDoanhResources: readonly DemoResourceSpec[] = [
           sortable: true,
           summaries: ["sum", "avg", "max"],
         },
+        { type: "toggle", name: "auto_renew", label: "Tự gia hạn", sortable: true, hide_below: "lg" },
         { type: "badge", name: "status", label: "Trạng thái", sortable: true, options: CONTRACT_STATUS_BADGES },
       ],
       filters: [
@@ -888,9 +894,82 @@ export const kinhDoanhResources: readonly DemoResourceSpec[] = [
         status,
       };
     },
+    listKpis: {
+      spec: {
+        items: [
+          { id: "cn-kpi-overdue", label: "Khoản quá hạn", format: "number", icon: "warning", color: "danger", filter_tab: "qua-han" },
+          { id: "cn-kpi-due-soon", label: "Sắp đến hạn", format: "number", icon: "clock", color: "warning", filter_tab: "sap-den-han" },
+          { id: "cn-kpi-collected", label: "Đã thu đủ", format: "number", icon: "check", color: "success", filter_tab: "da-thu-du" },
+          { id: "cn-kpi-balance", label: "Tổng dư nợ còn phải thu", format: "money", currency: "VND", icon: "coins", color: "danger" },
+        ],
+        charts_label: "Xem biểu đồ cơ cấu công nợ",
+      },
+      charts: [
+        {
+          type: "chart",
+          schema: {
+            type: "chart",
+            id: "kd-list-chart-receivable-donut",
+            title: "Tỷ trọng theo trạng thái thu",
+            variant: "donut",
+            format: "number",
+          },
+          compute: ({ db }) => {
+            const all = db.records("cong-no");
+            return {
+              labels: RECEIVABLE_STATUS_BADGES.map((b) => b.label),
+              series: [
+                {
+                  name: "Số đợt thu",
+                  values: RECEIVABLE_STATUS_BADGES.map((b) => all.filter((r) => r.status === b.value).length),
+                },
+              ],
+            };
+          },
+        },
+      ],
+      compute: (db) => {
+        const all = db.records("cong-no");
+        const overdueCount = all.filter((r) => r.status === "qua_han").length;
+        const dueSoonCount = all.filter((r) => r.status === "sap_den_han").length;
+        const paidCount = all.filter((r) => r.status === "da_thu_du").length;
+        const totalBalance = all.reduce((sum, r) => sum + Number(r.balance_due ?? 0), 0);
+        return [
+          { id: "cn-kpi-overdue", value: overdueCount, note: "Cần đôn đốc thu hồi ngay" },
+          { id: "cn-kpi-due-soon", value: dueSoonCount, note: "Đến hạn trong 7 ngày tới" },
+          { id: "cn-kpi-collected", value: paidCount, note: "Đã đối soát đủ chứng từ" },
+          { id: "cn-kpi-balance", value: totalBalance, note: "Cộng toàn bộ đợt chưa tất toán" },
+        ];
+      },
+    },
+    quickViewInfolist: {
+      columns: 1,
+      sections: [
+        {
+          title: "Tóm tắt đợt công nợ",
+          columns: 1,
+          entries: [
+            { type: "text", name: "code", label: "Mã công nợ", mono: true, copyable: true },
+            { type: "badge", name: "status", label: "Trạng thái", options: RECEIVABLE_STATUS_BADGES },
+            { type: "text", name: "lead.company_name", label: "Khách hàng" },
+            { type: "text", name: "contract.code", label: "Số hợp đồng", mono: true },
+            { type: "text", name: "installment_label", label: "Đợt thanh toán" },
+            { type: "date", name: "due_date", label: "Hạn thanh toán", format: "date" },
+            { type: "money", name: "amount_due", label: "Số tiền phải thu", currency: "VND" },
+            { type: "money", name: "balance_due", label: "Dư nợ còn lại", currency: "VND" },
+          ],
+        },
+      ],
+    },
     table: {
+      quick_view: true,
       per_page: 25,
       default_sort: { column: "due_date", direction: "asc" },
+      customizable: {
+        locked_columns: ["code", "lead.company_name"],
+        default_hidden_columns: ["amount_paid"],
+        default_density: "default",
+      },
       csv_export: { filename: "doi-soat-cong-no.csv", max_rows: 5000 },
       tabs: [
         { slug: "tat-ca", label: "Tất cả", is_all: true, badge: true },
@@ -901,7 +980,7 @@ export const kinhDoanhResources: readonly DemoResourceSpec[] = [
       default_tab: "tat-ca",
       columns: [
         { type: "text", name: "code", label: "Mã công nợ", mono: true, copyable: true, searchable: true, sortable: true },
-        { type: "text", name: "lead.company_name", label: "Khách hàng", description: "installment_label", searchable: true, sortable: true },
+        { type: "text", name: "lead.company_name", label: "Khách hàng", limit: 30, description: "installment_label", searchable: true, sortable: true },
         { type: "text", name: "contract.code", label: "Hợp đồng", mono: true, searchable: true, sortable: true, hide_below: "md" },
         { type: "date", name: "due_date", label: "Hạn thanh toán", format: "date", sortable: true },
         { type: "money", name: "amount_due", label: "Phải thu", currency: "VND", sortable: true, summaries: ["sum"], hide_below: "lg" },

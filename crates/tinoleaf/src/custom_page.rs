@@ -300,6 +300,7 @@ impl<U: Send + Sync + 'static> CustomPage<U> {
                     if table.can_view_any(user) {
                         let spec = table.table_spec();
                         let mut table_schema = spec.schema.clone();
+                        table_schema.quick_view = false;
                         spec.gate_schema_for_user(panel, user, &mut table_schema);
                         table_schema.customizable = spec.build_customizable_spec(panel.table_preferences);
                         out.push(CustomPageBlock::Table(CustomPageTableBlock {
@@ -384,7 +385,9 @@ impl<R: Resource> PageTable<R> {
     where
         F: FnOnce(Table<R::Model>) -> Table<R::Model>,
     {
-        self.table = build(Table::new()).into_spec();
+        let mut spec = build(Table::new()).into_spec();
+        spec.strip_quick_view();
+        self.table = spec;
         self
     }
 

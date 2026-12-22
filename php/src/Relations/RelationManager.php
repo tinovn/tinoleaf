@@ -286,6 +286,6 @@ abstract class RelationManager
     /** Hook for subclasses to adjust inherited table settings (e.g. belongs_to_many strips reorderable). */
     protected function normalizeTable(Table $table): Table
     {
-        return $table;
+        return $table->withoutQuickView();
     }
 }

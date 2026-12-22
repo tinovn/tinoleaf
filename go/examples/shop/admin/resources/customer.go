@@ -3,6 +3,7 @@ package resources
 import (
 	"context"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -26,6 +27,27 @@ var customerTiers = []customerTierOption{
 	{value: "vip", label: "Thân thiết", color: schema.ColorSuccess},
 	{value: "new", label: "Mới", color: schema.ColorInfo},
 	{value: "regular", label: "Thường", color: schema.ColorNeutral},
+}
+
+func upgradeVipAction() *tinoleaf.Action[models.Customer, models.User] {
+	return tinoleaf.NewAction[models.Customer, models.User]("upgrade-vip", "Nâng hạng Thân thiết").
+		Icon(schema.IconCrown).
+		Color(schema.ColorSuccess).
+		Confirm("Nâng hạng khách hàng?", "Khách sẽ chuyển sang hạng Thân thiết.").
+		CanRun(func(c *models.Customer) auth.Ability[models.User] {
+			return func(ctx context.Context, u *models.User) error {
+				if err := policies.CustomerUpdate(c)(ctx, u); err != nil {
+					return err
+				}
+				return auth.Allow(c.Tier != "vip")
+			}
+		}).
+		Handle(func(ctx tinoleaf.ActionContext[models.User], c *models.Customer) (tinoleaf.ActionOutcome, error) {
+			if err := model.Update(ctx, c, db.Values{"tier": "vip"}); err != nil {
+				return tinoleaf.ActionOutcome{}, err
+			}
+			return tinoleaf.ActionSuccess("Đã nâng hạng Thân thiết."), nil
+		})
 }
 
 // Customers is the admin resource for shop customers.
@@ -66,6 +88,7 @@ func Customers() *tinoleaf.Resource[models.Customer, models.User] {
 				Column(tierCol).
 				Filter(tierFilter.Chips()).
 				DefaultSort(&c.Name, tinoleaf.Asc).
+				QuickView().
 				ViewAction().
 				EditAction().
 				DeleteAction().
@@ -136,6 +159,9 @@ func Customers() *tinoleaf.Resource[models.Customer, models.User] {
 		CanCreate:  policies.CustomerCreate,
 		CanUpdate:  policies.CustomerUpdate,
 		CanDelete:  policies.CustomerDelete,
+		HeaderActions: []tinoleaf.RecordAction[models.Customer, models.User]{
+			upgradeVipAction(),
+		},
 		Create: tinoleaf.CreateWith(func(ctx context.Context, _ *models.User, in CustomerCreateInput) (*models.Customer, error) {
 			c := models.Customer{
 				Name:    in.Name,

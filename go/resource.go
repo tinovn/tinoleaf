@@ -88,6 +88,10 @@ type Resource[M any, U auth.Authenticatable] struct {
 	// Relations declares related-records managers (has_many and belongs_to_many) shown below the edit
 	// and view pages of this resource.
 	Relations []RelationOf[M, U]
+
+	// ListKPIs declares an optional fixed business KPI strip (1..=6 tiles) and collapsed detail charts
+	// (0..=2) shown above the list table (schema/v1 1.20). Nil: disabled.
+	ListKPIs func() *ListKPIs[U]
 }
 
 // Creator stores a record from the input of a create request. Build it with CreateWith.
