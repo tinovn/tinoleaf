@@ -53,13 +53,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Renderer layout:** `StatsGrid` stretches rows cleanly when fewer than four stat cards are present; list toolbars, date filter labels, filter popovers, shortcuts row wrapping, and mobile period pickers wrap cleanly without overflow.
 - **Rust public API (`TextColumn::relationship`):** `TextColumn::relationship<R: Model, V: 'static>(title)` now requires `V: 'static` on the related title column type so relationship sorting and search can inspect column types safely (satisfied by all concrete model column types). No other public API signatures changed across Rust, Go, or PHP.
 
-### Fixed
-
-- **Renderer (selection summary bar):** clicking "Xem tổng toàn bảng" / "Show full table summary" switches the summary bar to full-table totals without clearing ticked rows or affecting the bulk actions bar, turning into "Xem tổng đã chọn" / "Show selected summary" to switch back (ticking or unticking any row returns automatically to selected mode); single-column summary bars omit a duplicate column heading when it matches the metric label.
-- **Rust & Go (`key:generate`):** running `key:generate` succeeds on apps that configure `password_reset` / `PasswordReset` while `APP_KEY` is still empty.
-- **Go:** `TableTab` query predicates are parenthesized inside `Resource.Query(ctx, user)` so `OR` predicates cannot broaden user row scoping; custom page `PageForm` populates `Record.can.update` on `Fill`.
-- **Rust:** advanced filter badge matching ignores the `editable` column property.
-
 ### Upgrade notes
 
 - **All new `0.3.0` features are off by default:** upgrading an existing `0.2.13` panel requires no code or database changes unless you opt into the new capabilities below.
@@ -84,10 +77,6 @@ The Laravel Go version, same scope as `0.3.0` (`schema/v1` `1.17`, same HTTP con
 ### Added
 
 - Same as `0.3.0`: `Panel.CustomPage` (`NewCustomPage`, `NewPageTable`, `NewPageForm`), `Panel.DashboardPeriod` (`StandardDashboardPeriod`, `NewDashboardPeriod`), sortable and searchable `belongs_to` columns (`TextColumn.BelongsTo`), `NewDateRangeFilter` and `Table.AdvancedFilters` (`New*FilterField`), `Table.Customizable` and `Panel.TablePreferences` (`CreateTablePreferencesTable`), inline cell editing (`.Editable()`), shortcuts tabs (`Table.Tab` / `NewTableTab`) and saved views (`Panel.SavedViews`, `CreateSavedViewsTable`), `Panel.PasswordReset` (`NewPasswordReset`), and column summaries (`MoneyColumn` / `NumberColumn` `.Sum()`, `.Avg()`, `.Min()`, `.Max()`, `.Summarize()`).
-
-### Fixed
-
-- Same as `0.3.0`: `key:generate` works with `PasswordReset` before `APP_KEY` is generated, `TableTab` conditions stay parenthesized inside `Resource.Query`, `PageForm` populates `Record.can.update`, and the selection summary bar toggles full-table vs. selected totals without clearing selection.
 
 ## [0.2.13] - 2026-12-22
 
