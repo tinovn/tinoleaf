@@ -552,6 +552,12 @@ export const vi = {
   // Khác biệt Việt Nam & che dữ liệu nhạy cảm (1.19)
   csvExportMaskedOption: "Xuất CSV (đã che dữ liệu nhạy cảm)",
   csvExportUnmaskedOption: "Xuất CSV (dữ liệu gốc)",
+  // Nạp mô-đun giao diện theo yêu cầu
+  chunkLoadFailedTitle: "Không tải được thành phần giao diện",
+  chunkLoadFailedText:
+    "Ứng dụng có thể vừa được cập nhật hoặc kết nối mạng bị gián đoạn. Thử lại hoặc tải lại trang.",
+  chunkRetry: "Thử lại",
+  chunkReloadPage: "Tải lại trang",
   // Ngăn kéo xem nhanh trên danh sách (1.20)
   quickViewButton: "Xem nhanh",
   quickViewRowLabel: (name: string) => `Xem nhanh: ${name}`,

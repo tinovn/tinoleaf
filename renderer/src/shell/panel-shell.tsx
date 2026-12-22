@@ -35,7 +35,8 @@ import { PanelSwitcher } from "./panel-switcher";
 import { useGlobalSearch } from "./use-global-search";
 import type { Theme, ThemeMode } from "./use-theme";
 import type { AppearanceController } from "../theme/appearance";
-import { AppearanceDrawer } from "../theme/appearance-drawer";
+import { LazyOverlay } from "../lazy/lazy-boundary";
+import { accountViewsLoader } from "../lazy/loaders";
 
 const MINI_KEY = "tinoleaf.sidebar-mini";
 const DEFAULT_ICON: DuoIconName = "doc";
@@ -281,14 +282,25 @@ export function PanelShell({
     >
       {children}
       {canCustomizeAppearance && (
-        <AppearanceDrawer
+        <LazyOverlay
           open={appearanceOpen}
           onClose={() => setAppearanceOpen(false)}
-          panel={panel}
-          theme={theme}
-          mode={themeMode}
-          onModeChange={onThemeModeChange}
-          appearance={appearance}
+          kind="drawer"
+          size="md"
+          title={t.appearanceTitle}
+          sub={t.appearanceSub}
+          loader={accountViewsLoader}
+          render={({ AppearanceDrawer }) => (
+            <AppearanceDrawer
+              open={appearanceOpen}
+              onClose={() => setAppearanceOpen(false)}
+              panel={panel}
+              theme={theme}
+              mode={themeMode}
+              onModeChange={onThemeModeChange}
+              appearance={appearance}
+            />
+          )}
         />
       )}
     </AppFrame>

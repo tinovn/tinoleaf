@@ -1,4 +1,5 @@
 // Renderer text, English. Same keys as vi.ts (typed by it).
+import { registerLocaleText } from "./registry";
 import type { Text } from "./vi";
 
 export const en: Text = {
@@ -541,6 +542,12 @@ export const en: Text = {
   // Vietnam localization & sensitive data masking (1.19)
   csvExportMaskedOption: "Export CSV (masked sensitive data)",
   csvExportUnmaskedOption: "Export CSV (original unmasked data)",
+  // On-demand interface chunks
+  chunkLoadFailedTitle: "Could not load interface component",
+  chunkLoadFailedText:
+    "The application may have been updated or the network connection was interrupted. Try again or reload the page.",
+  chunkRetry: "Try again",
+  chunkReloadPage: "Reload page",
   // Quick-view drawer on list page (1.20)
   quickViewButton: "Quick view",
   quickViewRowLabel: (name) => `Quick view: ${name}`,
@@ -551,3 +558,5 @@ export const en: Text = {
   quickViewClose: "Close",
   quickViewLoading: "Loading record details",
 };
+
+registerLocaleText("en", en);

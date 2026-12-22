@@ -24,13 +24,14 @@ import { UnsupportedNode } from "../../nodes/unsupported-node";
 import { isSafeLinkUrl, pageHref } from "../../router";
 import type { CustomPageTableBlock, Page, Row, Table } from "../../schema";
 import { ApiErrorView } from "../../states/api-error-view";
+import { LazyOverlay } from "../../lazy/lazy-boundary";
+import { listOverlaysLoader } from "../../lazy/loaders";
 import { ListFilters } from "../list/list-filters";
 import {
   buildSummaryTableFooter,
   hasSummaryColumns,
   summaryTableClassName,
 } from "../list/selection-summary-bar";
-import { TableCustomizerDrawer } from "../list/table-customizer-drawer";
 import {
   defaultFilters,
   PER_PAGE,
@@ -270,19 +271,30 @@ export function CustomTableBlock({ page, pageId, block }: CustomTableBlockProps)
         rowActionsLabel={(row) => t.rowActions(nameOf(row))}
       />
       {prefs.enabled && (
-        <TableCustomizerDrawer
+        <LazyOverlay
           open={customizerOpen}
           onClose={() => setCustomizerOpen(false)}
-          columns={prefs.orderedColumns}
-          hiddenSet={prefs.hiddenSet}
-          lockedSet={prefs.lockedSet}
-          density={prefs.density}
-          isCustomized={prefs.isCustomized}
-          resetting={prefs.resetting}
-          onDensityChange={prefs.setDensity}
-          onToggleColumn={prefs.toggleColumn}
-          onReorderColumn={prefs.reorderColumn}
-          onReset={() => void prefs.reset()}
+          kind="drawer"
+          size="md"
+          title={t.tableCustomize}
+          sub={t.tableCustomizeSub}
+          loader={listOverlaysLoader}
+          render={({ TableCustomizerDrawer }) => (
+            <TableCustomizerDrawer
+              open={customizerOpen}
+              onClose={() => setCustomizerOpen(false)}
+              columns={prefs.orderedColumns}
+              hiddenSet={prefs.hiddenSet}
+              lockedSet={prefs.lockedSet}
+              density={prefs.density}
+              isCustomized={prefs.isCustomized}
+              resetting={prefs.resetting}
+              onDensityChange={prefs.setDensity}
+              onToggleColumn={prefs.toggleColumn}
+              onReorderColumn={prefs.reorderColumn}
+              onReset={() => void prefs.reset()}
+            />
+          )}
         />
       )}
     </Card>

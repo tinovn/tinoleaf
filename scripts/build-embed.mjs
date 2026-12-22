@@ -8,8 +8,9 @@
 //   …/shared/tools/agy-rgen.sh 'TINOLEAF_SOURCE=<commit> pnpm build:embed' crates/tinoleaf-react/dist go/dist php/dist
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join, posix, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
@@ -20,8 +21,11 @@ export const goDistDir = join(root, "go/dist");
 /** The PHP package's copy of distDir, byte for byte. */
 export const phpDistDir = join(root, "php/dist");
 const rendererDir = join(root, "renderer");
-/** tinoleaf.js after gzip, in bytes (plan tds-04 P6; raised from 250 000 for the 0.3 list and page features). */
-const JS_GZIP_BUDGET = 275_000;
+const rendererRequire = createRequire(join(rendererDir, "package.json"));
+const { parseAst } = rendererRequire("vite");
+
+/** Initial static JS load (tinoleaf.js + every chunk it imports statically) after gzip, in bytes. */
+export const JS_GZIP_BUDGET = 275_000;
 
 /** Every file under `dir`, as sorted `/`-separated paths relative to it. */
 export function filesOf(dir) {
@@ -39,7 +43,159 @@ export function filesOf(dir) {
 
 export const sha256 = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
 
-const gzipSize = (path) => gzipSync(readFileSync(path), { level: 9 }).length;
+export const gzipSize = (path) => gzipSync(readFileSync(path), { level: 9 }).length;
+
+function walkAst(node, visit) {
+  if (!node || typeof node !== "object") return;
+  if (Array.isArray(node)) {
+    for (const item of node) walkAst(item, visit);
+    return;
+  }
+  if (typeof node.type === "string") {
+    visit(node);
+  }
+  for (const [key, value] of Object.entries(node)) {
+    if (key === "start" || key === "end" || key === "loc" || key === "range") continue;
+    if (value && typeof value === "object") {
+      walkAst(value, visit);
+    }
+  }
+}
+
+function readDynamicImportSpecifier(sourceNode, fromFile) {
+  if (sourceNode?.type === "Literal" && typeof sourceNode.value === "string") {
+    return sourceNode.value;
+  }
+  if (
+    sourceNode?.type === "TemplateLiteral" &&
+    Array.isArray(sourceNode.expressions) &&
+    sourceNode.expressions.length === 0 &&
+    Array.isArray(sourceNode.quasis) &&
+    sourceNode.quasis.length === 1 &&
+    typeof sourceNode.quasis[0]?.value?.cooked === "string"
+  ) {
+    return sourceNode.quasis[0].value.cooked;
+  }
+  throw new Error(
+    `${fromFile} uses dynamic import() with a non-static string argument (${sourceNode?.type ?? "unknown"})`,
+  );
+}
+
+/**
+ * Parses an ES module with Vite's ESTree parser (`parseAst`) and extracts static (`ImportDeclaration`,
+ * `ExportNamedDeclaration` / `ExportAllDeclaration` with `source`) and dynamic (`ImportExpression`) specifiers.
+ */
+export function parseModuleImports(source, fromFile = "<module>") {
+  const ast = parseAst(source);
+  const staticSet = new Set();
+  const dynamicSet = new Set();
+
+  walkAst(ast, (node) => {
+    if (node.type === "ImportDeclaration") {
+      if (typeof node.source?.value === "string") {
+        staticSet.add(node.source.value);
+      }
+      return;
+    }
+    if (
+      (node.type === "ExportNamedDeclaration" || node.type === "ExportAllDeclaration") &&
+      node.source !== null &&
+      node.source !== undefined
+    ) {
+      if (typeof node.source.value === "string") {
+        staticSet.add(node.source.value);
+      }
+      return;
+    }
+    if (node.type === "ImportExpression") {
+      dynamicSet.add(readDynamicImportSpecifier(node.source, fromFile));
+    }
+  });
+
+  return {
+    staticImports: [...staticSet],
+    dynamicImports: [...dynamicSet],
+  };
+}
+
+function resolveBundleSpecifier(fromFile, specifier) {
+  if (!specifier.startsWith("./") && !specifier.startsWith("../")) {
+    throw new Error(
+      `${fromFile} uses non-relative import "${specifier}": bundle imports must be relative for CDN and subpath hosting`,
+    );
+  }
+  const clean = specifier.split(/[?#]/, 1)[0];
+  const resolved = posix.normalize(posix.join(dirname(fromFile).split(sep).join("/"), clean));
+  if (resolved.startsWith("../") || resolved === "..") {
+    throw new Error(`${fromFile} imports "${specifier}" outside the bundle directory`);
+  }
+  return resolved;
+}
+
+/**
+ * Verifies the built JS module graph in `outDir`:
+ * 1. `tinoleaf.js` and `tinoleaf.css` exist, and `tinoleaf.js` delegates into `chunks/`.
+ * 2. Every static and dynamic import in `tinoleaf.js` and `chunks/*.js` is a static relative string existing in `outDir`.
+ * 3. No chunk under `chunks/` imports `tinoleaf.js` (the HTML shell loads `tinoleaf.js?id=<hash>`, so importing
+ *    `../tinoleaf.js` without that query would evaluate the entry a second time and mount the app twice).
+ * 4. The total gzip size of `tinoleaf.js` plus every chunk reachable through static imports is within `budget`.
+ */
+export function validateBundleGraph(outDir, budget = JS_GZIP_BUDGET) {
+  for (const entry of ["tinoleaf.js", "tinoleaf.css"]) {
+    if (!existsSync(join(outDir, entry)) || !statSync(join(outDir, entry)).isFile()) {
+      throw new Error(`Missing required bundle entry: ${entry}`);
+    }
+  }
+
+  const allFiles = new Set(filesOf(outDir));
+  const jsFiles = [...allFiles].filter((f) => f === "tinoleaf.js" || (f.startsWith("chunks/") && f.endsWith(".js")));
+  const parsedByFile = new Map();
+
+  for (const file of jsFiles) {
+    const parsed = parseModuleImports(readFileSync(join(outDir, file), "utf8"), file);
+    const resolvedStatic = parsed.staticImports.map((spec) => resolveBundleSpecifier(file, spec));
+    const resolvedDynamic = parsed.dynamicImports.map((spec) => resolveBundleSpecifier(file, spec));
+
+    for (const target of [...resolvedStatic, ...resolvedDynamic]) {
+      if (file.startsWith("chunks/") && target === "tinoleaf.js") {
+        throw new Error(`${file} imports ../tinoleaf.js: keep modules shared with the entry in hashed chunks`);
+      }
+      if (!allFiles.has(target)) {
+        throw new Error(`${file} imports missing bundle file "${target}"`);
+      }
+    }
+
+    parsedByFile.set(file, { resolvedStatic, resolvedDynamic });
+  }
+
+  const entryStatic = parsedByFile.get("tinoleaf.js")?.resolvedStatic ?? [];
+  if (!entryStatic.some((target) => target.startsWith("chunks/"))) {
+    throw new Error("tinoleaf.js must be a thin entry that statically imports the application chunk under chunks/");
+  }
+
+  const initialSet = new Set();
+  const queue = ["tinoleaf.js"];
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (initialSet.has(current)) continue;
+    initialSet.add(current);
+    const info = parsedByFile.get(current);
+    if (!info) continue;
+    for (const next of info.resolvedStatic) {
+      if (!initialSet.has(next)) queue.push(next);
+    }
+  }
+
+  const initialFiles = [...initialSet];
+  const initialGzip = initialFiles.reduce((sum, file) => sum + gzipSize(join(outDir, file)), 0);
+  if (initialGzip > budget) {
+    throw new Error(
+      `Initial JS load (${initialFiles.join(" + ")}) is ${initialGzip} bytes after gzip, over the budget of ${budget}`,
+    );
+  }
+
+  return { initialFiles, initialGzip };
+}
 
 function sourceCommit() {
   if (process.env.TINOLEAF_SOURCE) return process.env.TINOLEAF_SOURCE;
@@ -58,18 +214,7 @@ export function buildInto(outDir) {
     cwd: rendererDir,
     stdio: ["ignore", "inherit", "inherit"],
   });
-  for (const entry of ["tinoleaf.js", "tinoleaf.css"]) statSync(join(outDir, entry));
-  // The shell loads tinoleaf.js with a cache-busting query; a chunk importing "../tinoleaf.js" gets a second copy
-  // of the entry, which mounts the app again and wipes what the user typed. Chunks must not import the entry.
-  for (const f of filesOf(outDir).filter((f) => f.startsWith("chunks/") && f.endsWith(".js"))) {
-    if (/from\s*["']\.\.\/tinoleaf\.js["']|import\s*\(\s*["']\.\.\/tinoleaf\.js["']/.test(readFileSync(join(outDir, f), "utf8"))) {
-      throw new Error(`${f} imports ../tinoleaf.js: keep modules shared with the entry out of lazy chunks`);
-    }
-  }
-  const jsGzip = gzipSize(join(outDir, "tinoleaf.js"));
-  if (jsGzip > JS_GZIP_BUDGET) {
-    throw new Error(`tinoleaf.js is ${jsGzip} bytes after gzip, over the budget of ${JS_GZIP_BUDGET}`);
-  }
+  const summary = validateBundleGraph(outDir, JS_GZIP_BUDGET);
   const workspace = readFileSync(join(root, "Cargo.toml"), "utf8");
   const tinoUi = readFileSync(join(rendererDir, "src/tino-ui/index.ts"), "utf8");
   const schema = readFileSync(join(rendererDir, "src/schema.ts"), "utf8");
@@ -84,6 +229,7 @@ export function buildInto(outDir) {
     }),
   ];
   writeFileSync(join(outDir, "BUILD.txt"), `${lines.join("\n")}\n`);
+  return summary;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

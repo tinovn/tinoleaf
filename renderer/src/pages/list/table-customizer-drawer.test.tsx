@@ -168,7 +168,8 @@ describe("TableCustomizerDrawer & useTablePreferences", () => {
 
     // Open customizer drawer
     await user.click(screen.getByRole("button", { name: "Tuỳ chỉnh bảng" }));
-    const dialog = await screen.findByRole("dialog", { name: "Tuỳ chỉnh bảng" });
+    await screen.findByRole("switch", { name: "Hiển thị cột Mã đơn" });
+    const dialog = screen.getByRole("dialog", { name: "Tuỳ chỉnh bảng" });
 
     // Pinned column switch is disabled and shows "Cố định" badge
     const codeSwitch = within(dialog).getByRole("switch", { name: "Hiển thị cột Mã đơn" });

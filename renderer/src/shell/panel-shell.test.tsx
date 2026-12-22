@@ -162,7 +162,7 @@ describe("panel frame", () => {
     expect(darkMenuAxe.violations).toEqual([]);
 
     await user.click(within(darkMenu).getByRole("menuitemradio", { name: "English" }));
-    expect(document.documentElement.lang).toBe("en");
+    await waitFor(() => expect(document.documentElement.lang).toBe("en"));
     expect(screen.queryByRole("tablist", { name: "Language" })).toBeNull();
   }, 15_000);
 });
