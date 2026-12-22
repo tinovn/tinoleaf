@@ -51,6 +51,16 @@ export const DEMO_INDUSTRIES: readonly DemoIndustryCatalogEntry[] = [
     corners: "round",
     load: () => import("./ban-hang/index.ts"),
   },
+  {
+    id: "kho-hang",
+    name: "Kho hàng",
+    description: "Kiểm soát tồn kho theo vị trí kệ, lập phiếu nhập xuất cập nhật tồn trực tiếp, kiểm kê chênh lệch và cảnh báo hàng sắp hết.",
+    icon: "cube",
+    palette: "slate",
+    font: "plex",
+    corners: "soft",
+    load: () => import("./kho-hang/index.ts"),
+  },
 ];
 
 export const ALL_DEMO_PANEL_IDS: readonly Slug[] = Array.from(
