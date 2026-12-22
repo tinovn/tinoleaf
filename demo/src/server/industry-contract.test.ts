@@ -12,7 +12,7 @@ import { resolve } from "node:path";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, it } from "vitest";
 import { DEMO_INDUSTRIES } from "../industries/catalog";
-import type { DemoIndustryDefinition } from "../industries/types";
+import { defineIndustry, type DemoIndustryDefinition } from "../industries/types";
 import { createIndustryServer } from "./mock-server";
 
 const schemaPath = resolve(process.cwd(), "../schema/v1/tinoleaf.schema.json");
@@ -49,6 +49,11 @@ describe("every registered demo industry (JSON Schema v1.20 + data integrity)", 
       const mod = await entry.load();
       const industry: DemoIndustryDefinition = mod.default;
       expect(industry.id).toBe(entry.id);
+      expect(industry.area, `${industry.id} must not enable staff area on topbar`).toBeUndefined();
+      expect(industry.environmentLabel, `${industry.id} must not set environmentLabel on topbar`).toBeUndefined();
+      if (industry.shortName !== undefined) {
+        expect([...industry.shortName].length, `${industry.id} shortName <= 12 chars`).toBeLessThanOrEqual(12);
+      }
 
       // 1. Deterministic seeding: two runs with the same anchorDate produce identical data.
       const seedA = industry.seed({ anchorDate: FIXED_ANCHOR_DATE });
@@ -247,6 +252,13 @@ describe("every registered demo industry (JSON Schema v1.20 + data integrity)", 
           const kpiRes = await getJson(`_list-kpis/${encodeURIComponent(res.slug)}`);
           expect(kpiRes.status).toBe(200);
           assertSchema("ListKpisData", kpiRes.body, `${industry.id}/${res.slug} ListKpisData`);
+
+          const listPage = listSchema.body as { list_kpis?: { charts?: readonly { id: string }[] } };
+          for (const ch of listPage.list_kpis?.charts ?? []) {
+            const chartRes = await getJson(`_widgets/${encodeURIComponent(ch.id)}`);
+            expect(chartRes.status).toBe(200);
+            assertSchema("ChartWidgetData", chartRes.body, `${industry.id}/${res.slug} listKpis chart ${ch.id}`);
+          }
         }
 
         if (res.table.tabs?.some((t) => t.badge)) {
@@ -319,126 +331,387 @@ describe("every registered demo industry (JSON Schema v1.20 + data integrity)", 
 });
 
 describe("mock server behaviour: search, filters, sorting, CRUD, 422, 409, live KPIs, CSV, uploads, AbortSignal", () => {
-  it("supports accent-insensitive search, filters, advanced rules, belongs_to sorting, and pagination", async () => {
-    const { default: phongKham } = await import("../industries/phong-kham/index.ts");
-    const server = createIndustryServer(phongKham, { anchorDate: FIXED_ANCHOR_DATE, latencyMs: 0 });
+  function createBehaviorTestIndustry(): DemoIndustryDefinition {
+    const statusChoices = [
+      { value: "pending", label: "Chờ xử lý" },
+      { value: "done", label: "Hoàn tất" },
+    ];
+    return defineIndustry({
+      id: "kiem-thu-may-chu",
+      name: "Kiểm thử máy chủ giả",
+      shortName: "Kiểm thử",
+      description: "Ngành nội bộ phục vụ kiểm thử đơn vị của máy chủ giả.",
+      icon: "layers" as const,
+      appearance: { palette: "teal" as const, font: "inter" as const, corners: "round" as const },
+      me: { id: "1", name: "Trần Minh Khoa", email: "kiem.thu@example.com" },
+      navigation: [
+        {
+          items: [
+            { page: "", label: "Tổng quan", icon: "gauge" as const },
+            { page: "ho-so", label: "Hồ sơ", icon: "doc" as const },
+            { page: "danh-muc", label: "Danh mục", icon: "layers" as const },
+          ],
+        },
+      ],
+      dashboard: {
+        title: "Tổng quan kiểm thử",
+        period: {
+          presets: [
+            { value: "today", label: "Hôm nay" },
+            { value: "30d", label: "30 ngày" },
+          ],
+          default_period: "30d",
+          allow_custom: true,
+          allow_compare: true,
+          max_days: 365,
+        },
+        widgets: [
+          {
+            type: "stats" as const,
+            schema: { type: "stats" as const, id: "ft-kpi", span: "full" as const },
+            compute: ({ db, period }: { db: { records: (slug: string) => readonly Record<string, unknown>[] }; period: { from: string; to: string } }) => {
+              const rows = db
+                .records("ho-so")
+                .filter((r) => {
+                  const day = String(r.scheduled_at ?? "").slice(0, 10);
+                  return day >= period.from && day <= period.to;
+                });
+              const doneRevenue = rows
+                .filter((r) => r.status === "done")
+                .reduce((s, r) => s + Number(r.fee ?? 0), 0);
+              return {
+                stats: [
+                  { label: "Số hồ sơ", value: rows.length, format: "number" as const },
+                  { label: "Doanh thu", value: doneRevenue, format: "money" as const, currency: "VND" },
+                ],
+              };
+            },
+          },
+        ],
+      },
+      resources: [
+        {
+          slug: "khach",
+          label: "Khách",
+          singularLabel: "khách",
+          titleField: "full_name",
+          table: {
+            columns: [{ type: "text" as const, name: "full_name", label: "Họ tên", searchable: true, sortable: true }],
+          },
+        },
+        {
+          slug: "danh-muc",
+          label: "Danh mục",
+          singularLabel: "danh mục",
+          titleField: "name",
+          table: {
+            csv_export: { filename: "danh-muc.csv", max_rows: 500 },
+            csv_import: {
+              max_rows: 100,
+              max_kb: 256,
+              columns: [
+                { name: "code", label: "Mã mục", required: true },
+                { name: "name", label: "Tên mục", required: true },
+                { name: "category", label: "Nhóm", required: true },
+                { name: "price", label: "Đơn giá", required: true },
+              ],
+            },
+            columns: [
+              { type: "text" as const, name: "code", label: "Mã mục", searchable: true },
+              { type: "text" as const, name: "name", label: "Tên mục", searchable: true },
+              { type: "money" as const, name: "price", label: "Đơn giá", currency: "VND" },
+            ],
+          },
+          form: {
+            sections: [
+              {
+                fields: [
+                  { type: "text" as const, name: "code", label: "Mã mục", required: true },
+                  { type: "text" as const, name: "name", label: "Tên mục", required: true },
+                  {
+                    type: "select" as const,
+                    name: "category",
+                    label: "Nhóm",
+                    required: true,
+                    options: [{ value: "chuan", label: "Tiêu chuẩn" }],
+                  },
+                  { type: "money" as const, name: "price", label: "Đơn giá", required: true, currency: "VND", min: 0 },
+                ],
+              },
+            ],
+          },
+        },
+        {
+          slug: "ho-so",
+          label: "Hồ sơ",
+          singularLabel: "hồ sơ",
+          titleField: "code",
+          subtitleField: "customer.name",
+          conflictCheck: true,
+          belongsTo: {
+            "customer.name": { resource: "khach", foreignKey: "customer_id", titleField: "full_name" },
+            "item.name": { resource: "danh-muc", foreignKey: "item_id", titleField: "name" },
+            customer_id: { resource: "khach", titleField: "full_name" },
+            item_id: { resource: "danh-muc", titleField: "name" },
+          },
+          listKpis: {
+            spec: {
+              items: [
+                { id: "hs-done", label: "Đã xong", format: "number" as const, filter_tab: "hoan-tat" },
+              ],
+            },
+            compute: (db: { records: (slug: string) => readonly Record<string, unknown>[] }) => [
+              { id: "hs-done", value: db.records("ho-so").filter((r) => r.status === "done").length },
+            ],
+          },
+          tabFilter: {
+            "hoan-tat": (r: Record<string, unknown>) => r.status === "done",
+          },
+          table: {
+            quick_view: true,
+            soft_deletes: true,
+            tabs: [
+              { slug: "tat-ca", label: "Tất cả", is_all: true as const, badge: true },
+              { slug: "hoan-tat", label: "Hoàn tất", badge: true },
+            ],
+            columns: [
+              { type: "text" as const, name: "code", label: "Mã hồ sơ", searchable: true, sortable: true },
+              { type: "text" as const, name: "customer.name", label: "Khách hàng", searchable: true, sortable: true },
+              { type: "text" as const, name: "item.name", label: "Hạng mục", searchable: true },
+              { type: "date" as const, name: "scheduled_at", label: "Ngày hẹn", format: "datetime" as const, sortable: true },
+              { type: "money" as const, name: "fee", label: "Phí", currency: "VND", sortable: true },
+              { type: "toggle" as const, name: "is_priority", label: "Ưu tiên", sortable: true },
+              {
+                type: "badge" as const,
+                name: "status",
+                label: "Trạng thái",
+                options: [
+                  { value: "pending", label: "Chờ xử lý", color: "warning" as const },
+                  { value: "done", label: "Hoàn tất", color: "success" as const },
+                ],
+              },
+            ],
+            filters: [
+              { type: "select" as const, name: "status", label: "Trạng thái", options: statusChoices },
+              { type: "date_range" as const, name: "scheduled_at", label: "Ngày hẹn" },
+            ],
+            advanced_filters: [
+              { name: "fee", label: "Phí", kind: "money" as const, currency: "VND" },
+              { name: "is_priority", label: "Ưu tiên", kind: "boolean" as const },
+            ],
+            actions: [{ type: "view" as const }, { type: "edit" as const }, { type: "delete" as const }],
+          },
+          form: {
+            sections: [
+              {
+                fields: [
+                  { type: "text" as const, name: "code", label: "Mã hồ sơ", required: true },
+                  { type: "select" as const, name: "customer_id", label: "Khách hàng", required: true },
+                  { type: "select" as const, name: "item_id", label: "Hạng mục", required: true },
+                  { type: "datetime" as const, name: "scheduled_at", label: "Ngày hẹn", required: true },
+                  { type: "money" as const, name: "fee", label: "Phí", required: true, currency: "VND", min: 0 },
+                  { type: "select" as const, name: "status", label: "Trạng thái", required: true, options: statusChoices },
+                  { type: "toggle" as const, name: "is_priority", label: "Ưu tiên", default: false },
+                  {
+                    type: "file_upload" as const,
+                    name: "attachment",
+                    label: "Tệp đính kèm",
+                    image: true,
+                    max_kb: 2048,
+                    accept: ["image/png"],
+                  },
+                ],
+              },
+            ],
+          },
+          infolist: {
+            sections: [
+              {
+                title: "Chi tiết",
+                entries: [
+                  { type: "text" as const, name: "code", label: "Mã hồ sơ" },
+                  { type: "text" as const, name: "customer.name", label: "Khách hàng" },
+                ],
+              },
+            ],
+          },
+          headerActions: [
+            { type: "custom" as const, name: "duyet-ho-so", label: "Duyệt hồ sơ", color: "success" as const },
+          ],
+        },
+      ],
+      seed: ({ anchorDate }: { anchorDate: string }) => ({
+        records: {
+          khach: [
+            { _key: "1", full_name: "Nguyễn Văn An" },
+            { _key: "2", full_name: "Trần Thị Bình" },
+            { _key: "3", full_name: "Đặng Minh Châu" },
+          ],
+          "danh-muc": [
+            { _key: "1", code: "DM-01", name: "Khám nội tổng quát", category: "chuan", price: 320_000 },
+            { _key: "2", code: "DM-02", name: "Tư vấn chuyên sâu", category: "chuan", price: 450_000 },
+          ],
+          "ho-so": [
+            {
+              _key: "1",
+              code: "HS-101",
+              customer_id: "2",
+              item_id: "1",
+              scheduled_at: `${anchorDate}T08:30:00+07:00`,
+              fee: 320_000,
+              status: "done",
+              is_priority: true,
+            },
+            {
+              _key: "2",
+              code: "HS-102",
+              customer_id: "1",
+              item_id: "2",
+              scheduled_at: `${anchorDate}T10:00:00+07:00`,
+              fee: 450_000,
+              status: "pending",
+              is_priority: false,
+            },
+            {
+              _key: "3",
+              code: "HS-103",
+              customer_id: "3",
+              item_id: "1",
+              scheduled_at: "2026-12-15T14:00:00+07:00",
+              fee: 320_000,
+              status: "done",
+              is_priority: true,
+            },
+          ],
+        },
+      }),
+    });
+  }
+
+  it("supports accent-insensitive search, filters, advanced rules, belongs_to sorting, quick-view infolist, and pagination", async () => {
+    const server = createIndustryServer(createBehaviorTestIndustry(), { anchorDate: FIXED_ANCHOR_DATE, latencyMs: 0 });
     const base = `https://tinoleaf.tino.page${server.basePath}`;
 
-    // Accent-insensitive search on belongs_to service name ("kham noi" matches "Khám nội tổng quát...")
-    const searchRes = await server.fetch(`${base}/_rows/lich-hen?q=kham%20noi&per_page=10&page=1`);
+    // Accent-insensitive search on belongs_to item name ("kham noi" matches "Khám nội tổng quát")
+    const searchRes = await server.fetch(`${base}/_rows/ho-so?q=kham%20noi&per_page=10&page=1`);
     expect(searchRes.status).toBe(200);
     const searchRows = (await searchRes.json()) as { total: number; per_page: number; data: Array<Record<string, unknown>> };
-    expect(searchRows.total).toBeGreaterThan(0);
+    expect(searchRows.total).toBe(2);
     expect(searchRows.per_page).toBe(10);
-    expect(searchRows.data.length).toBeLessThanOrEqual(10);
+    expect(searchRows.data.length).toBe(2);
 
     // Select filter + date_range filter
     const filterRes = await server.fetch(
-      `${base}/_rows/lich-hen?filter[status]=hoan_tat&filter[scheduled_at]=2026-10-01..2026-12-22`,
+      `${base}/_rows/ho-so?filter[status]=done&filter[scheduled_at]=2026-12-01..2026-12-22`,
     );
     expect(filterRes.status).toBe(200);
     const filtered = (await filterRes.json()) as { data: Array<{ status: string }> };
-    expect(filtered.data.every((r) => r.status === "hoan_tat")).toBe(true);
+    expect(filtered.data.length).toBe(2);
+    expect(filtered.data.every((r) => r.status === "done")).toBe(true);
 
     // Sentence-based FilterQuery (?rules= AND/OR)
     const rulesJson = JSON.stringify({
       match: "all",
       rules: [
         { field: "fee", op: "gte", value: 300_000 },
-        { field: "is_first_visit", op: "eq", value: true },
+        { field: "is_priority", op: "eq", value: true },
       ],
     });
-    const rulesRes = await server.fetch(`${base}/_rows/lich-hen?rules=${encodeURIComponent(rulesJson)}`);
+    const rulesRes = await server.fetch(`${base}/_rows/ho-so?rules=${encodeURIComponent(rulesJson)}`);
     expect(rulesRes.status).toBe(200);
-    const rulesRows = (await rulesRes.json()) as { data: Array<{ fee: number; is_first_visit: boolean }> };
-    expect(rulesRows.data.every((r) => r.fee >= 300_000 && r.is_first_visit === true)).toBe(true);
+    const rulesRows = (await rulesRes.json()) as { data: Array<{ fee: number; is_priority: boolean }> };
+    expect(rulesRows.data.length).toBe(2);
+    expect(rulesRows.data.every((r) => r.fee >= 300_000 && r.is_priority === true)).toBe(true);
 
-    // Sorting on belongs_to column `patient.name` ascending and descending
-    const sortAsc = await server.fetch(`${base}/_rows/lich-hen?sort=patient.name&dir=asc&per_page=10`);
+    // Sorting on belongs_to column `customer.name` ascending
+    const sortAsc = await server.fetch(`${base}/_rows/ho-so?sort=customer.name&dir=asc&per_page=10`);
     expect(sortAsc.status).toBe(200);
     const ascData = ((await sortAsc.json()) as { data: Array<Record<string, string>> }).data;
-    expect(ascData.length).toBeGreaterThan(1);
-    expect(ascData[0]!["patient.name"]!.localeCompare(ascData[ascData.length - 1]!["patient.name"]!, "vi")).toBeLessThanOrEqual(0);
+    expect(ascData.length).toBe(3);
+    expect(ascData[0]!["customer.name"]!.localeCompare(ascData[ascData.length - 1]!["customer.name"]!, "vi")).toBeLessThanOrEqual(0);
+
+    // Quick-view `_infolist` emits formatted `MÃ · Tên` title + record actions
+    const qvRes = await server.fetch(`${base}/_infolist/ho-so/1`);
+    expect(qvRes.status).toBe(200);
+    const qvDoc = (await qvRes.json()) as { title?: string; actions?: Array<{ name: string }> };
+    assertSchema("InfolistRecord", qvDoc, "quick-view InfolistRecord");
+    expect(qvDoc.title).toBe("HS-101 · Trần Thị Bình");
+    expect(qvDoc.actions?.map((a) => a.name)).toEqual(["duyet-ho-so"]);
   });
 
   it("enforces 422 validation errors, 409 optimistic concurrency conflicts, and recalculates dashboard KPIs on CRUD", async () => {
-    const { default: phongKham } = await import("../industries/phong-kham/index.ts");
-    const server = createIndustryServer(phongKham, { anchorDate: FIXED_ANCHOR_DATE, latencyMs: 0 });
+    const server = createIndustryServer(createBehaviorTestIndustry(), { anchorDate: FIXED_ANCHOR_DATE, latencyMs: 0 });
     const base = `https://tinoleaf.tino.page${server.basePath}`;
 
-    // Read initial dashboard stats for today
-    const beforeDash = await server.fetch(`${base}/_widgets/pk-kpi-overview?period=today&compare=1`);
+    const beforeDash = await server.fetch(`${base}/_widgets/ft-kpi?period=today&compare=1`);
     expect(beforeDash.status).toBe(200);
     const beforeStats = (await beforeDash.json()) as { stats: Array<{ value: number }> };
     const initialTodayCount = beforeStats.stats[0]!.value;
     const initialTodayRevenue = beforeStats.stats[1]!.value;
 
     // 1. Missing required fields -> 422 ValidationError matching JSON Schema
-    const badCreate = await server.fetch(`${base}/_records/lich-hen`, {
+    const badCreate = await server.fetch(`${base}/_records/ho-so`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ code: "" }),
     });
     expect(badCreate.status).toBe(422);
-    const badBody: unknown = await badCreate.json();
-    assertSchema("ValidationError", badBody, "422 missing required fields");
+    assertSchema("ValidationError", await badCreate.json(), "422 missing required fields");
 
-    // 2. Valid create on today with status `hoan_tat` -> 201 Saved, and dashboard today stats & revenue update live!
-    const goodCreate = await server.fetch(`${base}/_records/lich-hen`, {
+    // 2. Valid create on today with status `done` -> 201 Saved, and dashboard today stats & revenue update live!
+    const goodCreate = await server.fetch(`${base}/_records/ho-so`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        code: "LH-9901",
-        patient_id: "1",
-        specialty: "noi_tong_quat",
-        doctor_id: "1",
-        service_id: "1",
-        scheduled_at: `${FIXED_ANCHOR_DATE}T10:00:00+07:00`,
-        booking_channel: "dien_thoai",
-        room: "Phòng 101",
+        code: "HS-999",
+        customer_id: "1",
+        item_id: "2",
+        scheduled_at: `${FIXED_ANCHOR_DATE}T15:00:00+07:00`,
         fee: 500_000,
-        status: "hoan_tat",
-        is_first_visit: true,
-        referral_note: "Đặt mới trong test",
-        symptoms: "Kiểm tra tổng quát",
+        status: "done",
+        is_priority: true,
       }),
     });
     expect(goodCreate.status).toBe(201);
     const created = (await goodCreate.json()) as { key: string };
     assertSchema("Saved", created, "201 Saved");
 
-    const afterDash = await server.fetch(`${base}/_widgets/pk-kpi-overview?period=today&compare=1`);
+    const afterDash = await server.fetch(`${base}/_widgets/ft-kpi?period=today&compare=1`);
     const afterStats = (await afterDash.json()) as { stats: Array<{ value: number }> };
     expect(afterStats.stats[0]!.value).toBe(initialTodayCount + 1);
     expect(afterStats.stats[1]!.value).toBe(initialTodayRevenue + 500_000);
 
     // 3. Optimistic concurrency: read version, update once, then send stale version -> 409 RecordConflictError!
-    const recGet = await server.fetch(`${base}/_records/lich-hen/${created.key}`);
+    const recGet = await server.fetch(`${base}/_records/ho-so/${created.key}`);
     expect(recGet.status).toBe(200);
     const recDoc = (await recGet.json()) as { version?: string };
     expect(recDoc.version).toMatch(/^v1:[0-9a-f]{32}$/);
 
-    const firstPatch = await server.fetch(`${base}/_records/lich-hen/${created.key}`, {
+    const firstPatch = await server.fetch(`${base}/_records/ho-so/${created.key}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ room: "Phòng 202", _expected_version: recDoc.version }),
+      body: JSON.stringify({ fee: 550_000, _expected_version: recDoc.version }),
     });
     expect(firstPatch.status).toBe(200);
 
-    const stalePatch = await server.fetch(`${base}/_records/lich-hen/${created.key}`, {
+    const stalePatch = await server.fetch(`${base}/_records/ho-so/${created.key}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ room: "Phòng 301", _expected_version: recDoc.version }),
+      body: JSON.stringify({ fee: 600_000, _expected_version: recDoc.version }),
     });
     expect(stalePatch.status).toBe(409);
-    const conflictBody: unknown = await stalePatch.json();
-    assertSchema("RecordConflictError", conflictBody, "409 RecordConflictError");
+    assertSchema("RecordConflictError", await stalePatch.json(), "409 RecordConflictError");
 
-    // 4. Soft-delete, restore, and force-delete
-    const delRes = await server.fetch(`${base}/_records/lich-hen/${created.key}`, { method: "DELETE" });
+    // 4. Soft-delete suppresses quick-view actions, then restore brings record back
+    const delRes = await server.fetch(`${base}/_records/ho-so/${created.key}`, { method: "DELETE" });
     expect(delRes.status).toBe(204);
 
-    const restoreRes = await server.fetch(`${base}/_action/lich-hen/restore`, {
+    const trashedQv = await server.fetch(`${base}/_infolist/ho-so/${created.key}`);
+    expect(trashedQv.status).toBe(200);
+    const trashedQvDoc = (await trashedQv.json()) as { actions?: unknown[] };
+    expect(trashedQvDoc.actions).toBeUndefined();
+
+    const restoreRes = await server.fetch(`${base}/_action/ho-so/restore`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ key: created.key }),
@@ -446,61 +719,55 @@ describe("mock server behaviour: search, filters, sorting, CRUD, 422, 409, live 
     expect(restoreRes.status).toBe(200);
 
     // 5. Invalid dashboard period returns 422
-    const badPeriod = await server.fetch(`${base}/_widgets/pk-kpi-overview?period=custom&from=2026-12-20&to=2026-12-10`);
+    const badPeriod = await server.fetch(`${base}/_widgets/ft-kpi?period=custom&from=2026-12-20&to=2026-12-10`);
     expect(badPeriod.status).toBe(422);
   });
 
   it("handles CSV export/import, in-memory file upload placeholder, and AbortSignal cancellation", async () => {
-    const { default: phongKham } = await import("../industries/phong-kham/index.ts");
-    const server = createIndustryServer(phongKham, { anchorDate: FIXED_ANCHOR_DATE, latencyMs: [90, 120] });
+    const server = createIndustryServer(createBehaviorTestIndustry(), { anchorDate: FIXED_ANCHOR_DATE, latencyMs: [90, 120] });
     const base = `https://tinoleaf.tino.page${server.basePath}`;
 
-    // AbortSignal cancels an in-flight request during latency
     const controller = new AbortController();
-    const pending = server.fetch(`${base}/_rows/dich-vu`, { signal: controller.signal });
+    const pending = server.fetch(`${base}/_rows/danh-muc`, { signal: controller.signal });
     controller.abort();
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
 
-    // Fast server for CSV & upload checks
-    const fast = createIndustryServer(phongKham, { anchorDate: FIXED_ANCHOR_DATE, latencyMs: 0 });
+    const fast = createIndustryServer(createBehaviorTestIndustry(), { anchorDate: FIXED_ANCHOR_DATE, latencyMs: 0 });
     const fastBase = `https://tinoleaf.tino.page${fast.basePath}`;
 
-    const csvRes = await fast.fetch(`${fastBase}/_export/dich-vu`);
+    const csvRes = await fast.fetch(`${fastBase}/_export/danh-muc`);
     expect(csvRes.status).toBe(200);
     const csvBytes = new Uint8Array(await csvRes.arrayBuffer());
     expect([csvBytes[0], csvBytes[1], csvBytes[2]]).toEqual([0xef, 0xbb, 0xbf]);
     const csvText = new TextDecoder().decode(csvBytes);
-    expect(csvText).toContain("Mã DV,Tên dịch vụ");
+    expect(csvText).toContain("Mã mục,Tên mục");
 
-    // Transactional CSV import: invalid row rolls back entire file with 422 CsvImportFailed
     const badCsv = new File(
-      ["\uFEFFMã dịch vụ,Tên dịch vụ,Chuyên khoa,Thời lượng (phút),Đơn giá (VND)\r\nDV-901,Khám thử,khong_hop_le,30,250000\r\n"],
+      ["\uFEFFMã mục,Tên mục,Nhóm,Đơn giá\r\nDM-91,Mục thử,sai_nhom,250000\r\n"],
       "bad.csv",
       { type: "text/csv" },
     );
     const badForm = new FormData();
     badForm.append("file", badCsv);
-    const badImp = await fast.fetch(`${fastBase}/_import/dich-vu`, { method: "POST", body: badForm });
+    const badImp = await fast.fetch(`${fastBase}/_import/danh-muc`, { method: "POST", body: badForm });
     expect(badImp.status).toBe(422);
     assertSchema("CsvImportFailed", await badImp.json(), "422 CsvImportFailed");
 
-    // Valid CSV import commits and returns 200 CsvImportResult
     const goodCsv = new File(
-      ["\uFEFFMã dịch vụ,Tên dịch vụ,Chuyên khoa,Thời lượng (phút),Đơn giá (VND)\r\nDV-902,Khám tư vấn chuyên sâu,noi_tong_quat,40,390000\r\n"],
+      ["\uFEFFMã mục,Tên mục,Nhóm,Đơn giá\r\nDM-92,Khám tư vấn chuyên sâu,chuan,390000\r\n"],
       "good.csv",
       { type: "text/csv" },
     );
     const goodForm = new FormData();
     goodForm.append("file", goodCsv);
-    const goodImp = await fast.fetch(`${fastBase}/_import/dich-vu`, { method: "POST", body: goodForm });
+    const goodImp = await fast.fetch(`${fastBase}/_import/danh-muc`, { method: "POST", body: goodForm });
     expect(goodImp.status).toBe(200);
     assertSchema("CsvImportResult", await goodImp.json(), "200 CsvImportResult");
 
-    // File upload keeps metadata in memory and points URL to static placeholder SVG
     const imgFile = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "xet-nghiem.png", { type: "image/png" });
     const upForm = new FormData();
     upForm.append("file", imgFile);
-    const upRes = await fast.fetch(`${fastBase}/_uploads/don-thuoc/attachment`, { method: "POST", body: upForm });
+    const upRes = await fast.fetch(`${fastBase}/_uploads/ho-so/attachment`, { method: "POST", body: upForm });
     expect(upRes.status).toBe(200);
     const upItem = (await upRes.json()) as { value: string; url: string; name: string };
     assertSchema("FileItem", upItem, "200 FileItem");

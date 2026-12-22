@@ -304,3 +304,85 @@ test("vietnam localization screens (1920, 1440, 390 light and dark)", async ({ b
     await context.close();
   }
 });
+
+test("list KPIs strip screens (1920, 1440, 390 light and dark)", async ({ browser }) => {
+  const kpiModes = [
+    { name: "1920-sang", width: 1920, height: 1080, scale: 1, theme: "light" },
+    { name: "1920-toi", width: 1920, height: 1080, scale: 1, theme: "dark" },
+    { name: "1440-sang", width: 1440, height: 900, scale: 1, theme: "light" },
+    { name: "1440-toi", width: 1440, height: 900, scale: 1, theme: "dark" },
+    { name: "390-sang", width: 390, height: 844, scale: 2, theme: "light" },
+    { name: "390-toi", width: 390, height: 844, scale: 2, theme: "dark" },
+  ] as const;
+
+  for (const m of kpiModes) {
+    const context = await browser.newContext({
+      viewport: { width: m.width, height: m.height },
+      deviceScaleFactor: m.scale,
+      locale: "vi-VN",
+      timezoneId: "Asia/Ho_Chi_Minh",
+    });
+    await context.addInitScript((t) => window.localStorage.setItem("tinoleaf.theme", t), m.theme);
+    const page = await context.newPage();
+    await page.goto("/admin/login");
+    await signIn(page, ADMIN);
+
+    // 1. Orders list default state: KpiStrip ready + detail chart collapsed
+    await page.goto("/admin/orders");
+    const strip = page.getByRole("region", { name: "Chỉ số vận hành" });
+    await expect(strip).toBeVisible();
+    await expect(strip.getByRole("button", { name: /Chờ xử lý/ })).toContainText(/\d+/);
+    await page.evaluate(() => document.fonts.ready);
+    const overflowClosed = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflowClosed).toBeLessThanOrEqual(0);
+    await shoot(page, `dai-so-don-hang-${m.name}`);
+
+    // 2. Active KPI tile + expanded detail chart
+    await strip.getByRole("button", { name: /Chờ xử lý/ }).click();
+    await expect(strip.getByRole("button", { name: /Chờ xử lý/ })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Xem biểu đồ chi tiết" }).click();
+    await expect(page.getByText("Xu hướng đơn hàng 14 ngày")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const overflowOpen = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflowOpen).toBeLessThanOrEqual(0);
+    await shoot(page, `dai-so-don-hang-mo-bieu-do-${m.name}`);
+
+    await context.close();
+  }
+});
+
+test("quick-view drawer v1.20 (1920, 1440, 390 light and dark)", async ({ browser }) => {
+  const modes = [
+    { name: "1920-sang", width: 1920, height: 1080, scale: 1, theme: "light" },
+    { name: "1920-toi", width: 1920, height: 1080, scale: 1, theme: "dark" },
+    { name: "1440-sang", width: 1440, height: 900, scale: 1, theme: "light" },
+    { name: "1440-toi", width: 1440, height: 900, scale: 1, theme: "dark" },
+    { name: "390-sang", width: 390, height: 844, scale: 2, theme: "light" },
+    { name: "390-toi", width: 390, height: 844, scale: 2, theme: "dark" },
+  ] as const;
+
+  for (const m of modes) {
+    const context = await browser.newContext({
+      viewport: { width: m.width, height: m.height },
+      deviceScaleFactor: m.scale,
+      locale: "vi-VN",
+      timezoneId: "Asia/Ho_Chi_Minh",
+    });
+    await context.addInitScript((t) => window.localStorage.setItem("tinoleaf.theme", t), m.theme);
+    const page = await context.newPage();
+    await page.goto("/admin/login");
+    await signIn(page, ADMIN);
+
+    await page.goto("/admin/customers");
+    const quickBtn = page.getByRole("button", { name: /^Xem nhanh:/ }).first();
+    await expect(quickBtn).toBeVisible();
+    await quickBtn.click();
+    const drawer = page.getByRole("dialog");
+    await expect(drawer).toBeVisible();
+    await expect(drawer).toContainText(/0\d{9}/);
+    await page.evaluate(() => document.fonts.ready);
+    await shoot(page, `xem-nhanh-khach-hang-${m.name}`);
+
+    await context.close();
+  }
+});

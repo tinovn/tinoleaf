@@ -44,6 +44,8 @@ export interface ActionDialogProps {
   timezone: string;
   /** Custom page slug when running a custom page header action (`POST _pages/{page}/_actions/{action}`). */
   customPage?: string;
+  /** Replace the current history entry when navigating to `ActionResult.redirect` (e.g. from QuickViewDrawer). */
+  replaceRedirect?: boolean;
   /** Active custom action and target; null keeps the dialog closed. */
   state: ActionDialogState | null;
   onClose: () => void;
@@ -90,6 +92,7 @@ export function ActionDialog({
   panelPath,
   timezone,
   customPage,
+  replaceRedirect,
   state,
   onClose,
   onCompleted,
@@ -102,6 +105,7 @@ export function ActionDialog({
       panelPath={panelPath}
       timezone={timezone}
       customPage={customPage}
+      replaceRedirect={replaceRedirect}
       state={state}
       onClose={onClose}
       onCompleted={onCompleted}
@@ -114,6 +118,7 @@ function ActionDialogInner({
   panelPath,
   timezone,
   customPage,
+  replaceRedirect,
   state,
   onClose,
   onCompleted,
@@ -124,7 +129,7 @@ function ActionDialogInner({
   const locale = useLocale();
   const api = useApi();
   const queryClient = useQueryClient();
-  const finish = useFinishCustomAction(resource, panelPath, customPage);
+  const finish = useFinishCustomAction(resource, panelPath, customPage, replaceRedirect);
   const dialogId = useId();
   const [activeExpectedVersion, setActiveExpectedVersion] = useState<string | undefined>(
     target.kind === "row" ? target.expectedVersion : undefined,

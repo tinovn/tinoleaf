@@ -338,6 +338,13 @@ final class PanelRoutes
                 ->name($namePrefix.'views.destroy');
         }
 
+        // v1.20: fixed business KPI strip above resource list tables.
+        $listKpisController = 'Tinoleaf\\Http\\Controllers\\ListKpisController';
+        if (class_exists($listKpisController)) {
+            $api->get('/_list-kpis/{resource}', self::controllerAction($listKpisController, '__invoke', 'show'))
+                ->name($namePrefix.'list-kpis');
+        }
+
         // v1.14: standalone custom pages (`kind: "custom"`).
         $customPageController = 'Tinoleaf\\Http\\Controllers\\CustomPageController';
         if (class_exists($customPageController)) {

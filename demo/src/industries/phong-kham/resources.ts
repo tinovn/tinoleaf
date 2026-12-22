@@ -1,6 +1,6 @@
 // Resource declarations for `phong-kham`: Lịch hẹn, Bệnh nhân, Bác sĩ, Dịch vụ, Đơn thuốc.
 import type { BadgeOption, Choice, RepeaterItem } from "@renderer/schema";
-import { maskDemoPhone, toHoChiMinhDate } from "../../data";
+import { addDays, maskDemoPhone, toHoChiMinhDate } from "../../data";
 import type { DemoResourceSpec } from "../types";
 import { CLINIC_SPECIALTIES } from "./seed";
 
@@ -93,7 +93,57 @@ export const phongKhamResources: readonly DemoResourceSpec[] = [
           { id: "kpi-done", label: "Đã hoàn tất khám", format: "number", icon: "check", color: "success", filter_tab: "hoan-tat" },
           { id: "kpi-fee", label: "Doanh thu lịch hoàn tất", format: "money", currency: "VND", icon: "coins", color: "success" },
         ],
+        charts_label: "Xem biểu đồ lịch hẹn",
       },
+      charts: [
+        {
+          type: "chart",
+          schema: {
+            type: "chart",
+            id: "pk-list-chart-daily",
+            title: "Lượt hẹn 14 ngày gần nhất",
+            variant: "bar",
+            format: "number",
+            y_axis: true,
+          },
+          compute: ({ db, anchorDate }) => {
+            const appts = db.records("lich-hen");
+            const labels: string[] = [];
+            const values: number[] = [];
+            for (let d = -13; d <= 0; d++) {
+              const day = addDays(anchorDate, d);
+              labels.push(`${day.slice(8, 10)}/${day.slice(5, 7)}`);
+              values.push(appts.filter((r) => toHoChiMinhDate(r.scheduled_at) === day).length);
+            }
+            return {
+              labels,
+              series: [{ name: "Lịch hẹn", color: "info", values }],
+            };
+          },
+        },
+        {
+          type: "chart",
+          schema: {
+            type: "chart",
+            id: "pk-list-chart-status",
+            title: "Cơ cấu theo trạng thái",
+            variant: "donut",
+            format: "number",
+          },
+          compute: ({ db }) => {
+            const appts = db.records("lich-hen");
+            return {
+              labels: APPOINTMENT_STATUS_BADGES.map((b) => b.label),
+              series: [
+                {
+                  name: "Số lịch",
+                  values: APPOINTMENT_STATUS_BADGES.map((b) => appts.filter((r) => r.status === b.value).length),
+                },
+              ],
+            };
+          },
+        },
+      ],
       compute: (db) => {
         const all = db.records("lich-hen");
         const todayCount = all.filter((r) => toHoChiMinhDate(r.scheduled_at) === db.anchorDate).length;
@@ -101,10 +151,10 @@ export const phongKhamResources: readonly DemoResourceSpec[] = [
         const doneList = all.filter((r) => r.status === "hoan_tat");
         const doneFee = doneList.reduce((sum, r) => sum + Number(r.fee ?? 0), 0);
         return [
-          { id: "kpi-today", value: todayCount, note: `Ngày ${db.anchorDate}` },
-          { id: "kpi-pending", value: pendingCount },
-          { id: "kpi-done", value: doneList.length },
-          { id: "kpi-fee", value: doneFee },
+          { id: "kpi-today", value: todayCount, note: "Ca khám trong ngày" },
+          { id: "kpi-pending", value: pendingCount, note: "Cần lễ tân gọi xác nhận" },
+          { id: "kpi-done", value: doneList.length, note: "Đã kết thúc buổi khám" },
+          { id: "kpi-fee", value: doneFee, note: "Chưa gồm tiền đơn thuốc" },
         ];
       },
     },
@@ -115,6 +165,7 @@ export const phongKhamResources: readonly DemoResourceSpec[] = [
       default_sort: { column: "scheduled_at", direction: "desc" },
       customizable: {
         locked_columns: ["code", "patient.name"],
+        default_hidden_columns: ["is_first_visit"],
         default_density: "default",
       },
       csv_export: { filename: "lich-hen-phong-kham.csv", max_rows: 5000 },
@@ -141,6 +192,7 @@ export const phongKhamResources: readonly DemoResourceSpec[] = [
           summaries: ["sum", "avg"],
           editable: { kind: "money", min: 0, max: 50_000_000 },
         },
+        { type: "toggle", name: "is_first_visit", label: "Khám lần đầu", sortable: true, hide_below: "lg" },
         {
           type: "badge",
           name: "status",
@@ -495,6 +547,30 @@ export const phongKhamResources: readonly DemoResourceSpec[] = [
                 },
               ],
             },
+          ],
+        },
+      ],
+    },
+    infolistEntryVisible: (entryName, record) => {
+      if (entryName === "cancel_reason") return record.status === "da_huy";
+      if (entryName === "referral_note") return typeof record.referral_note === "string" && record.referral_note.trim().length > 0;
+      return true;
+    },
+    quickViewInfolist: {
+      columns: 1,
+      sections: [
+        {
+          title: "Tóm tắt lịch hẹn",
+          columns: 1,
+          entries: [
+            { type: "text", name: "code", label: "Mã lịch hẹn", mono: true, copyable: true },
+            { type: "badge", name: "status", label: "Trạng thái", options: APPOINTMENT_STATUS_BADGES },
+            { type: "text", name: "patient.name", label: "Bệnh nhân" },
+            { type: "text", name: "doctor.name", label: "Bác sĩ phụ trách" },
+            { type: "text", name: "service.name", label: "Dịch vụ khám" },
+            { type: "date", name: "scheduled_at", label: "Thời gian hẹn", format: "datetime", lunar: true },
+            { type: "text", name: "room", label: "Phòng khám" },
+            { type: "money", name: "fee", label: "Phí khám", currency: "VND" },
           ],
         },
       ],

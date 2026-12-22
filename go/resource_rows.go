@@ -76,7 +76,7 @@ func (c *compiledResource[M, U]) rowsInInner(r *web.Request, p *Panel[U], user *
 	if includeEditable && c.m.updates {
 		editableForm = c.m.form
 	}
-	projected, err := c.projectInner(r, p, user, table.columns, editableForm, emitVersionOnUpdate, page.Items(), true)
+	projected, err := c.projectInner(r, p, user, table.columns, editableForm, emitVersionOnUpdate, table.schema.QuickView, page.Items(), true)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -553,11 +553,11 @@ func filterParams(params map[string][]string) map[string][]string {
 // (and descriptions). Titles through a relationship are read through the target resource (its
 // CanViewAny and Query(user), one query per relationship column); without permission the cell is empty.
 func (c *compiledResource[M, U]) project(ctx context.Context, p *Panel[U], user *U, columns []compiledColumn, records []M) ([]schema.Row, error) {
-	return c.projectInner(ctx, p, user, columns, nil, false, records, true)
+	return c.projectInner(ctx, p, user, columns, nil, false, false, records, true)
 }
 
 func (c *compiledResource[M, U]) projectWithMask(ctx context.Context, p *Panel[U], user *U, columns []compiledColumn, records []M, applyMask bool) ([]schema.Row, error) {
-	return c.projectInner(ctx, p, user, columns, nil, false, records, applyMask)
+	return c.projectInner(ctx, p, user, columns, nil, false, false, records, applyMask)
 }
 
 func maskScalar(v schema.Scalar, mode maskSpec) schema.Scalar {
@@ -575,10 +575,10 @@ func maskScalar(v schema.Scalar, mode maskSpec) schema.Scalar {
 	return schema.String(mode.apply(s))
 }
 
-func (c *compiledResource[M, U]) projectInner(ctx context.Context, p *Panel[U], user *U, columns []compiledColumn, editableForm *compiledForm, emitVersionOnUpdate bool, records []M, applyMask bool) ([]schema.Row, error) {
+func (c *compiledResource[M, U]) projectInner(ctx context.Context, p *Panel[U], user *U, columns []compiledColumn, editableForm *compiledForm, emitVersionOnUpdate bool, quickView bool, records []M, applyMask bool) ([]schema.Row, error) {
 	rows := make([]schema.Row, len(records))
-	// _can.view only when the table offers the view action: asked of the policy for each row.
-	hasView := slices.Contains(c.m.table.schema.Actions, schema.RowAction{Type: schema.RowActionView})
+	// _can.view when the table offers the view action or quick-view drawer: asked of the policy for each row.
+	hasView := slices.Contains(c.m.table.schema.Actions, schema.RowAction{Type: schema.RowActionView}) || quickView
 	warnedActionURL := map[string]bool{}
 	for i := range records {
 		record := &records[i]

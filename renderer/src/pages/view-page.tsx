@@ -58,13 +58,16 @@ export interface InfolistViewProps {
   infolist: Infolist;
   data: Readonly<Record<string, EntryValue>>;
   ctx: EntryContext;
+  /** Compact single-column stack for narrow containers such as the 640 px quick-view drawer. */
+  compact?: boolean;
 }
 
-function sectionColumns(section: InfolistSection, infolist: Infolist): 1 | 2 | 3 {
-  if (section.columns === 1 || section.columns === 2 || section.columns === 3) return section.columns;
-  if (section.aside) return 1;
-  if (infolist.columns === 2 || infolist.columns === 3) return infolist.columns;
-  return 1;
+function sectionColumns(section: InfolistSection, infolist: Infolist, compact = false): 1 | 2 | 3 {
+  let cols: 1 | 2 | 3 = 1;
+  if (section.columns === 1 || section.columns === 2 || section.columns === 3) cols = section.columns;
+  else if (section.aside) cols = 1;
+  else if (infolist.columns === 2 || infolist.columns === 3) cols = infolist.columns;
+  return compact && cols === 3 ? 2 : cols;
 }
 
 function InfolistSectionCard({
@@ -72,14 +75,16 @@ function InfolistSectionCard({
   infolist,
   data,
   ctx,
+  compact = false,
 }: {
   section: InfolistSection;
   infolist: Infolist;
   data: Readonly<Record<string, EntryValue>>;
   ctx: EntryContext;
+  compact?: boolean;
 }) {
   const hasHeader = Boolean(section.title || section.description);
-  const cols = sectionColumns(section, infolist);
+  const cols = sectionColumns(section, infolist, compact);
   const entries = section.entries as ReadonlyArray<Entry | UnknownNode>;
 
   return (
@@ -158,12 +163,12 @@ function InfolistSectionCard({
   );
 }
 
-/** Pure layout component rendering infolist sections and entries; reused by documentation showcases. */
-export function InfolistView({ infolist, data, ctx }: InfolistViewProps) {
+/** Pure layout component rendering infolist sections and entries; reused by documentation showcases and quick-view drawer. */
+export function InfolistView({ infolist, data, ctx, compact = false }: InfolistViewProps) {
   const main = infolist.sections.filter((s) => !s.aside);
   const side = infolist.sections.filter((s) => s.aside);
-  const hasSplit = main.length > 0 && side.length > 0;
-  const flat = hasSplit ? [] : main.length > 0 ? main : side;
+  const hasSplit = !compact && main.length > 0 && side.length > 0;
+  const flat = hasSplit ? [] : compact ? [...main, ...side] : main.length > 0 ? main : side;
 
   if (hasSplit) {
     return (
@@ -182,7 +187,7 @@ export function InfolistView({ infolist, data, ctx }: InfolistViewProps) {
     );
   }
 
-  if (flat.length > 1 && (infolist.columns === 2 || infolist.columns === 3)) {
+  if (!compact && flat.length > 1 && (infolist.columns === 2 || infolist.columns === 3)) {
     return (
       <PageGrid cols={infolist.columns === 3 ? 3 : 2}>
         {flat.map((section, i) => (
@@ -195,7 +200,7 @@ export function InfolistView({ infolist, data, ctx }: InfolistViewProps) {
   return (
     <div className="space-y-4">
       {flat.map((section, i) => (
-        <InfolistSectionCard key={i} section={section} infolist={infolist} data={data} ctx={ctx} />
+        <InfolistSectionCard key={i} section={section} infolist={infolist} data={data} ctx={ctx} compact={compact} />
       ))}
     </div>
   );

@@ -14,7 +14,10 @@ use Tinoleaf\Panel;
 use Tinoleaf\PasswordReset;
 use Tinoleaf\Profile;
 use Tinoleaf\Schema\Icon;
+use Tinoleaf\Schema\StatFormat;
 use Tinoleaf\Support\UrlRule;
+use Tinoleaf\Tables\Table;
+use Tinoleaf\Widgets\ListKpis;
 use Tinoleaf\Widgets\TableWidget;
 use Tinoleaf\Widgets\Widget;
 
@@ -209,6 +212,7 @@ final class PanelChecker
         $metaByClass = [];
         foreach ($inspectedResources as [$resourceClass, $meta]) {
             ResourceInspector::inspectBuilders($panel, $resourceClass, $meta, $models);
+            self::checkListKpis($panel->getId(), $resourceClass, $meta['slug']);
             $metaByClass[$resourceClass] = $meta;
         }
 
@@ -345,6 +349,14 @@ final class PanelChecker
                 }
             }
         }
+        foreach ($panelResources as $resourceClass) {
+            $kpis = $resourceClass::listKpis();
+            if ($kpis !== null) {
+                foreach ($kpis->getCharts() as $kpiChart) {
+                    $allWidgets[] = $kpiChart;
+                }
+            }
+        }
 
         foreach ($allWidgets as $widget) {
             $wid = $widget->getId();
@@ -402,6 +414,122 @@ final class PanelChecker
                     columns: $widget->getColumns(),
                 );
             }
+        }
+    }
+
+    /**
+     * @param  class-string<\Tinoleaf\Resource>  $resourceClass
+     */
+    private static function checkListKpis(string $panelId, string $resourceClass, string $slug): void
+    {
+        $kpis = $resourceClass::listKpis();
+        if ($kpis === null) {
+            return;
+        }
+
+        $items = $kpis->getItems();
+        if ($items === [] || count($items) > ListKpis::MAX_ITEMS) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                sprintf('ListKpis on resource `%s` must declare 1 to %d KPI items.', $slug, ListKpis::MAX_ITEMS),
+            );
+        }
+
+        $table = $resourceClass::table(Table::make());
+        $tabsBySlug = [];
+        foreach ($table->getTabs() as $tab) {
+            $tabsBySlug[$tab->getSlug()] = $tab;
+        }
+
+        $seenIds = [];
+        foreach ($items as $item) {
+            $kid = $item->getId();
+            if (! self::isValidSlug($kid)) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "ListKpis on resource `{$slug}`: KPI id `{$kid}` must use lowercase letters, digits and `-`.",
+                );
+            }
+            if (isset($seenIds[$kid])) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "ListKpis on resource `{$slug}`: duplicate KPI id `{$kid}`.",
+                );
+            }
+            $seenIds[$kid] = true;
+
+            if (trim($item->getLabel()) === '') {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "ListKpis on resource `{$slug}`: KPI `{$kid}` needs a non-empty label.",
+                );
+            }
+
+            if ($item->getFormat() === StatFormat::Money) {
+                $currency = $item->getCurrency();
+                if ($currency === null || preg_match('/^[A-Z]{3}$/', $currency) !== 1) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        sprintf(
+                            'ListKpis on resource `%s`: KPI `%s` currency `%s` must be a 3-letter uppercase ISO 4217 code.',
+                            $slug,
+                            $kid,
+                            (string) $currency,
+                        ),
+                    );
+                }
+            }
+
+            $decimals = $item->getDecimals();
+            if ($decimals !== null && ($decimals < 0 || $decimals > 6)) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "ListKpis on resource `{$slug}`: KPI `{$kid}` decimals({$decimals}) must be 0 to 6.",
+                );
+            }
+
+            if ($item->getLoader() === null && ! $kpis->hasBatchLoader()) {
+                throw PanelConfigurationException::forPanel(
+                    $panelId,
+                    "ListKpis on resource `{$slug}`: KPI `{$kid}` has no `->load(..)` handler and no `ListKpis::loadBatch(..)` loader.",
+                );
+            }
+
+            $filterTab = $item->getFilterTab();
+            if ($filterTab !== null) {
+                if (! isset($tabsBySlug[$filterTab])) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "ListKpis on resource `{$slug}`: KPI `{$kid}` references filter_tab `{$filterTab}`, which is not declared on `{$slug}` table tabs.",
+                    );
+                }
+                if ($tabsBySlug[$filterTab]->isAll()) {
+                    throw PanelConfigurationException::forPanel(
+                        $panelId,
+                        "ListKpis on resource `{$slug}`: KPI `{$kid}` cannot use `is_all` tab `{$filterTab}` as filter_tab.",
+                    );
+                }
+            }
+        }
+
+        $charts = $kpis->getCharts();
+        if (count($charts) > ListKpis::MAX_CHARTS) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                sprintf(
+                    'ListKpis on resource `%s` has %d detail charts; at most %d.',
+                    $slug,
+                    count($charts),
+                    ListKpis::MAX_CHARTS,
+                ),
+            );
+        }
+
+        if ($kpis->hasChartsLabel() && trim((string) $kpis->getChartsLabel()) === '') {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "ListKpis on resource `{$slug}`: chartsLabel cannot be empty.",
+            );
         }
     }
 

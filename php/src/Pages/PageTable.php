@@ -129,7 +129,7 @@ final class PageTable
         ?Authenticatable $user = null,
         ?string $ownerModelClass = null,
     ): CustomPageTableBlock {
-        $built = $this->buildTable()->toSchema(
+        $built = $this->buildTable()->withoutQuickView()->toSchema(
             softDeletes: false,
             includeCsvExport: false,
             includeCsvImport: false,

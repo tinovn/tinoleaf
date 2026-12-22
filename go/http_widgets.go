@@ -67,6 +67,13 @@ func (p *Panel[U]) checkWidgets(resources []resourceRuntime[U], customPages ...*
 			}
 		}
 	}
+	for _, res := range resources {
+		for _, ch := range res.listKPIsCharts() {
+			if err := checkOne(ch); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
 }
 
@@ -108,6 +115,7 @@ func (p *Panel[U]) widgetData(r *web.Request) *web.Response {
 	id := r.PathValue("id")
 	var w Widget[U]
 	var ownerPage *compiledCustomPage[U]
+	var ownerResource resourceRuntime[U]
 	for _, candidate := range p.widgets {
 		if candidate.base().id == id {
 			w = candidate
@@ -123,10 +131,29 @@ func (p *Panel[U]) widgetData(r *web.Request) *web.Response {
 		}
 	}
 	if w == nil {
+		for _, res := range p.runtime {
+			for _, ch := range res.listKPIsCharts() {
+				if ch.base().id == id {
+					w = ch
+					ownerResource = res
+					break
+				}
+			}
+			if w != nil {
+				break
+			}
+		}
+	}
+	if w == nil {
 		return web.Fail(errNotFound)
 	}
 	if ownerPage != nil {
 		if ok, err := ownerPage.allows(r, user); err != nil || !ok {
+			return web.Fail(forbiddenOr(err))
+		}
+	}
+	if ownerResource != nil {
+		if ok, err := ownerResource.canViewAny(r, user); err != nil || !ok {
 			return web.Fail(forbiddenOr(err))
 		}
 	}
