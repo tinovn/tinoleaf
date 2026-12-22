@@ -49,6 +49,7 @@ import type { Page, Row, Table } from "../../schema";
 import { clusterBreadcrumb, resourceNavIcon } from "../../shell/cluster-nav";
 import { ApiErrorView } from "../../states/api-error-view";
 import { ListFilters } from "./list-filters";
+import { ListKpiHeader } from "./list-kpi-header";
 import { buildSummaryTableFooter, hasSummaryColumns, summaryTableClassName } from "./selection-summary-bar";
 import { ShortcutsBar, useSavedViews } from "./shortcuts-bar";
 import { TableCustomizerDrawer } from "./table-customizer-drawer";
@@ -536,6 +537,19 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
     <>
       {page.cluster && <Breadcrumbs className="mb-3" items={[...clusterBreadcrumb(page), [page.page.title]]} />}
       <PageHeader title={page.page.title} sub={sub} actions={headerActions} />
+      {page.list_kpis && (
+        <ListKpiHeader
+          key={resource.slug}
+          spec={page.list_kpis}
+          resource={resource.slug}
+          panelPath={path}
+          timezone={timezone}
+          locale={locale}
+          table={table}
+          state={state}
+          setState={setState}
+        />
+      )}
       <div className="space-y-3">
         {unknown.map((type) => (
           <UnsupportedNode key={type} type={type} where="column" />

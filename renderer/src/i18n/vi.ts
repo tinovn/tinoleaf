@@ -552,6 +552,10 @@ export const vi = {
   // Khác biệt Việt Nam & che dữ liệu nhạy cảm (1.19)
   csvExportMaskedOption: "Xuất CSV (đã che dữ liệu nhạy cảm)",
   csvExportUnmaskedOption: "Xuất CSV (dữ liệu gốc)",
+  // Dải số liệu đầu danh sách (1.20)
+  listKpisLabel: "Chỉ số vận hành",
+  listKpisTileError: "Không tải được",
+  listKpisToggleCharts: "Xem biểu đồ chi tiết",
 };
 
 export type Text = typeof vi;

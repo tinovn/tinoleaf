@@ -541,4 +541,8 @@ export const en: Text = {
   // Vietnam localization & sensitive data masking (1.19)
   csvExportMaskedOption: "Export CSV (masked sensitive data)",
   csvExportUnmaskedOption: "Export CSV (original unmasked data)",
+  // List header KPI strip (1.20)
+  listKpisLabel: "Operational metrics",
+  listKpisTileError: "Unavailable",
+  listKpisToggleCharts: "View detailed charts",
 };

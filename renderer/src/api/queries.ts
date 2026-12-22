@@ -14,6 +14,8 @@ export const queryKeys = {
   rowsOf: (resource: string) => ["rows", resource] as const,
   /** Scoped preset tab counts (`/_tab-counts/{resource}`); shares `rowsOf(resource)` prefix so record writes refresh it. */
   tabCounts: (resource: string) => ["rows", resource, "tab-counts"] as const,
+  /** Fixed resource KPI strip (`/_list-kpis/{resource}`); ignores list params so paging/sort/filter never re-fetch, while `rowsOf(resource)` invalidation refreshes on writes. */
+  listKpis: (resource: string) => ["rows", resource, "list-kpis"] as const,
   savedViews: (panel: string, resource: string) => [panel, "saved-views", resource] as const,
   record: (resource: string, key: string) => ["record", resource, key] as const,
   infolist: (resource: string, key: string) => ["infolist", resource, key] as const,
