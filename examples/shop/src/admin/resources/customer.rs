@@ -35,10 +35,7 @@ fn upgrade_vip_action() -> Action<Customer, User> {
         .confirm("Nâng hạng khách hàng?", "Khách sẽ chuyển sang hạng Thân thiết.")
         .can_run(|user, customer: &Customer| CustomerPolicy::update(user, customer) && customer.tier != "vip")
         .handle(|_ctx, mut customer: Customer| async move {
-            update!(customer {
-                tier: "vip".to_owned()
-            })
-            .await?;
+            update!(customer { tier: "vip".to_owned() }).await?;
             Ok(ActionOutcome::success("Đã nâng hạng Thân thiết."))
         })
 }

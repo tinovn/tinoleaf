@@ -84,7 +84,12 @@ impl Resource for QuickProductResource {
         table
             .column(TextColumn::make(Product::name).label("Sản phẩm").sortable())
             // Masked on `_rows` (phone-like PII), exposed in `infolist` for authorized viewers.
-            .column(TextColumn::make(Product::sku).label("Điện thoại").mono().mask_vn_phone())
+            .column(
+                TextColumn::make(Product::sku)
+                    .label("Điện thoại")
+                    .mono()
+                    .mask_vn_phone(),
+            )
             .column(MoneyColumn::make(Product::price).label("Giá"))
             .quick_view()
             .action(EditAction)
@@ -94,21 +99,23 @@ impl Resource for QuickProductResource {
     fn form(form: Form<Product>) -> Form<Product> {
         form.field(TextInput::make(Product::name).label("Tên").required())
             .field(TextInput::make(Product::sku).label("Điện thoại").required())
-            .field(Select::make(Product::category_id).relationship(Category::name).required())
+            .field(
+                Select::make(Product::category_id)
+                    .relationship(Category::name)
+                    .required(),
+            )
             .field(MoneyInput::make(Product::price).label("Giá").required())
             .field(Toggle::make(Product::visible).label("Hiện"))
     }
 
     fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-        infolist
-            .columns(2)
-            .section(
-                InfolistSection::make("Thông tin")
-                    .entry(TextEntry::make(Product::name).label("Tên"))
-                    // Full phone shown in infolist; `owner_id` / `visible` are intentionally omitted.
-                    .entry(TextEntry::make(Product::sku).label("Điện thoại").mono().copyable())
-                    .entry(MoneyEntry::make(Product::price).label("Giá")),
-            )
+        infolist.columns(2).section(
+            InfolistSection::make("Thông tin")
+                .entry(TextEntry::make(Product::name).label("Tên"))
+                // Full phone shown in infolist; `owner_id` / `visible` are intentionally omitted.
+                .entry(TextEntry::make(Product::sku).label("Điện thoại").mono().copyable())
+                .entry(MoneyEntry::make(Product::price).label("Giá")),
+        )
     }
 
     fn header_actions() -> Vec<ResourceAction<Product, User>> {
@@ -593,12 +600,8 @@ fn app() -> Application {
                     CustomPage::<User>::make("ops", "Vận hành")
                         .can_access(can_use_panel)
                         .table(
-                            PageTable::<QuickProductResource>::make("embedded-products", "Sản phẩm nhúng").table(
-                                |t| {
-                                    t.column(TextColumn::make(Product::name).label("Tên"))
-                                        .quick_view()
-                                },
-                            ),
+                            PageTable::<QuickProductResource>::make("embedded-products", "Sản phẩm nhúng")
+                                .table(|t| t.column(TextColumn::make(Product::name).label("Tên")).quick_view()),
                         ),
                 )
         })
@@ -627,7 +630,9 @@ fn panel_check_rejects_quick_view_without_infolist() {
         .brand("Shop")
         .access(can_use_panel)
         .resource::<MissingInfolistResource>();
-    let err = panel.check().expect_err("quick_view without infolist must fail boot check");
+    let err = panel
+        .check()
+        .expect_err("quick_view without infolist must fail boot check");
     assert!(
         err.to_string()
             .contains("Resource `broken-quick` enables Table::quick_view() but declares no infolist()"),
@@ -655,7 +660,12 @@ async fn backwards_compat_without_quick_view_emits_no_v1_20_quick_view_fields(ap
     assert!(rows_body["data"][0]["_can"].get("view").is_none());
 
     // `_infolist` omits `title`, `actions`, `can.view`, and `can.actions`.
-    let info = get(&app, Some(&admin), &format!("/admin/_infolist/plain-categories/{}", cat.id)).await;
+    let info = get(
+        &app,
+        Some(&admin),
+        &format!("/admin/_infolist/plain-categories/{}", cat.id),
+    )
+    .await;
     info.assert_ok();
     let info_body = info.json();
     assert_schema("InfolistRecord", &info_body);
@@ -723,13 +733,17 @@ async fn quick_view_schema_rows_masking_and_permissions(app: Application) {
     // 3. `_infolist` enforces 401 -> 403 panel -> 404 out of scope -> 403 !can_view.
     let path = |id: u64| format!("/admin/_infolist/quick-products/{id}");
     get(&app, None, &path(visible_rec.id)).await.assert_status(401);
-    get(&app, Some(&customer), &path(visible_rec.id)).await.assert_status(403);
+    get(&app, Some(&customer), &path(visible_rec.id))
+        .await
+        .assert_status(403);
     // Out of `staff`'s `query(user)` -> 404.
     get(&app, Some(&staff), &path(visible_rec.id)).await.assert_status(404);
     // In `query(user)` but `!can_view` -> 403, and action `can_run` MUST NOT be called before `can_view`.
     let calls_before = ACTION_CAN_RUN_CALLS.load(Ordering::SeqCst);
     get(&app, Some(&viewer), &path(hidden_rec.id)).await.assert_status(403);
-    get(&app, Some(&list_only), &path(visible_rec.id)).await.assert_status(403);
+    get(&app, Some(&list_only), &path(visible_rec.id))
+        .await
+        .assert_status(403);
     assert_eq!(
         ACTION_CAN_RUN_CALLS.load(Ordering::SeqCst),
         calls_before,
@@ -813,7 +827,12 @@ async fn hidden_or_masked_first_column_never_leaks_into_infolist_or_title(app: A
 
     // `_infolist` omits `sku` (hidden from infolist) AND `title` falls back to `hồ sơ {id}` —
     // zero occurrence of `079195001234` anywhere in the response body!
-    let info = get(&app, Some(&admin), &format!("/secret/_infolist/secret-items/{}", rec.id)).await;
+    let info = get(
+        &app,
+        Some(&admin),
+        &format!("/secret/_infolist/secret-items/{}", rec.id),
+    )
+    .await;
     info.assert_ok();
     let raw_body = info.text();
     assert!(
@@ -857,7 +876,12 @@ async fn embedded_tables_strip_quick_view_and_trashed_records_omit_custom_action
     .expect("slice");
 
     // 1. RelationManager inherits QuickSliceResource (which has quick_view): stripped in schema & rows!
-    let cake_view = get(&app, Some(&admin), &format!("/admin/_schema?page=cakes/{}", live_cake.id)).await;
+    let cake_view = get(
+        &app,
+        Some(&admin),
+        &format!("/admin/_schema?page=cakes/{}", live_cake.id),
+    )
+    .await;
     cake_view.assert_ok();
     let cake_view_body = cake_view.json();
     assert!(
@@ -912,11 +936,7 @@ async fn embedded_tables_strip_quick_view_and_trashed_records_omit_custom_action
         "trashed record must not expose custom actions: {trashed_body}"
     );
 
-    get(
-        &app,
-        Some(&staff),
-        &format!("/admin/_infolist/cakes/{}", live_cake.id),
-    )
-    .await
-    .assert_status(404);
+    get(&app, Some(&staff), &format!("/admin/_infolist/cakes/{}", live_cake.id))
+        .await
+        .assert_status(404);
 }
