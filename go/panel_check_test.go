@@ -741,4 +741,12 @@ func TestPasswordResetNeedsALongAppKey(t *testing.T) {
 	}}); err != nil {
 		t.Fatalf("laravel.New with the test APP_KEY: %v", err)
 	}
+	// A fresh install has no key yet: the app starts so that key:generate can run.
+	missing := laraveltest.Config()
+	missing.App.Key = ""
+	if _, err := laravel.New(laravel.Options{Config: missing, Env: config.NewEnv(nil), Packages: []laravel.Package{
+		New(panel().PasswordReset(NewPasswordReset[checkUser]())),
+	}}); err != nil {
+		t.Fatalf("laravel.New without APP_KEY: %v", err)
+	}
 }

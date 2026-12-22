@@ -26,9 +26,10 @@ func (p *Panel[U]) register(app *laravel.Registrar, all []AnyPanel) error {
 	case "memory":
 		slog.Warn("tinoleaf: the cache store is memory; sign-in counters are lost on restart and not shared between servers. Use database or redis in production.", "panel", p.id)
 	}
-	// Reset links are signed with APP_KEY: without a long one anybody could forge them.
-	if p.passwordReset != nil && utf8.RuneCountInString(app.Config().App.Key) < 32 {
-		return fmt.Errorf("Tinoleaf panel `%s`: PasswordReset signs its links with APP_KEY, which is missing or shorter than 32 characters; run key:generate.", p.id)
+	// Reset links are signed with APP_KEY: a short one would let anybody forge them. A missing key does not
+	// stop the start, so that key:generate can run on a fresh install; the reset endpoints then answer 500.
+	if length := utf8.RuneCountInString(app.Config().App.Key); p.passwordReset != nil && length > 0 && length < 32 {
+		return fmt.Errorf("Tinoleaf panel `%s`: PasswordReset signs its links with APP_KEY, which is shorter than 32 characters; run key:generate --force.", p.id)
 	}
 	p.runtime = cp.resources
 	p.customPages = cp.customPages

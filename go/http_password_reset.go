@@ -83,6 +83,10 @@ func (p *Panel[U]) forgotPassword(r *web.Request) *web.Response {
 	if p.passwordReset == nil {
 		return web.Fail(errNotFound)
 	}
+	// The same 500 for every email while the key is missing: no token is made or checked without it.
+	if _, err := resetKey(r); err != nil {
+		return web.Fail(err)
+	}
 	var in forgotPasswordInput
 	if err := r.ValidateInto(&in); err != nil {
 		return web.Fail(err)
@@ -143,8 +147,7 @@ func (p *Panel[U]) sendResetLink(r *web.Request, user *U) error {
 		return err
 	}
 	token := base64.RawURLEncoding.EncodeToString(raw)
-	cfg := config.From(r)
-	signature, err := resetSignature(cfg.App.Key, p.id, token, me.Email)
+	signature, err := resetSignature(r, p.id, token, me.Email)
 	if err != nil {
 		return err
 	}
@@ -153,7 +156,7 @@ func (p *Panel[U]) sendResetLink(r *web.Request, user *U) error {
 		return err
 	}
 
-	base := cmp.Or(p.passwordReset.baseURL, cfg.App.URL)
+	base := cmp.Or(p.passwordReset.baseURL, config.From(r).App.URL)
 	link := strings.TrimRight(base, "/") + p.path + "/reset-password?token=" + token + "&email=" + encodeComponent(me.Email)
 	var sent error
 	if send := p.passwordReset.sendUsing; send != nil {
@@ -180,6 +183,9 @@ func (p *Panel[U]) sendResetLink(r *web.Request, user *U) error {
 func (p *Panel[U]) resetPassword(r *web.Request) *web.Response {
 	if p.passwordReset == nil {
 		return web.Fail(errNotFound)
+	}
+	if _, err := resetKey(r); err != nil {
+		return web.Fail(err)
 	}
 	minLength := p.passwordReset.minLength(p.profile)
 	var in resetPasswordInput
@@ -244,7 +250,7 @@ func (p *Panel[U]) resetPassword(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	stored, _ := hex.DecodeString(entry.Hash)
-	expected, err := resetSignature(config.From(r).App.Key, p.id, token, me.Email)
+	expected, err := resetSignature(r, p.id, token, me.Email)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -281,11 +287,22 @@ func (p *Panel[U]) resetPassword(r *web.Request) *web.Response {
 	return web.JSON(resetNotice(p.locale, textPasswordResetDone))
 }
 
+// resetKey is APP_KEY, which signs reset links: an error while it is missing or shorter than 32 characters.
+// The start refuses a short key but lets a missing one through, so that key:generate can still run.
+func resetKey(r *web.Request) (string, error) {
+	key := config.From(r).App.Key
+	if utf8.RuneCountInString(key) < 32 {
+		return "", errors.New("tinoleaf: password reset links need an APP_KEY of at least 32 characters; run key:generate")
+	}
+	return key, nil
+}
+
 // resetSignature is HMAC-SHA256 with APP_KEY of "panel_id \n token \n email", the email in the form login
 // counters use.
-func resetSignature(appKey, panelID, token, email string) ([]byte, error) {
-	if appKey == "" {
-		return nil, errors.New("tinoleaf: password reset links need APP_KEY")
+func resetSignature(r *web.Request, panelID, token, email string) ([]byte, error) {
+	appKey, err := resetKey(r)
+	if err != nil {
+		return nil, err
 	}
 	mac := hmac.New(sha256.New, []byte(appKey))
 	mac.Write([]byte(panelID + "\n" + token + "\n" + loginRateKey(email)))

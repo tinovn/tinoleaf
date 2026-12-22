@@ -271,3 +271,16 @@ func TestTheResetEndpointsNeedCSRFLikeEveryOtherWrite(t *testing.T) {
 	c.WithHeader("Sec-Fetch-Site", "cross-site").PostJSON("/admin/_forgot-password", forgotBody("a@example.vn")).
 		AssertForbidden().AssertHeader("X-CSRF-Error", "token-mismatch")
 }
+
+func TestWithoutAppKeyBothEndpointsFailTheSameForEveryEmail(t *testing.T) {
+	c := newAppWithEnv(t, map[string]string{"APP_URL": resetAppURL, "APP_KEY": ""}, resetPanel())
+	sent := mailtest.New(c)
+	makeUser(t, c, "admin@example.vn", true, false)
+	for _, email := range []string{"admin@example.vn", "nobody@example.vn"} {
+		c.PostJSON("/admin/_forgot-password", forgotBody(email)).AssertServerError()
+		c.PostJSON("/admin/_reset-password", resetBody(email, strings.Repeat("t", 43))).AssertServerError()
+	}
+	if emails := sent.Sent[mail.Message](); len(emails) != 0 {
+		t.Errorf("emails %+v", emails)
+	}
+}
