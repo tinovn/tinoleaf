@@ -151,18 +151,21 @@ export function PanelShell({
     page: schema.data,
   });
 
-  const signOut = async () => {
-    try {
-      await api.logout();
-    } catch (err) {
-      if (!isApiError(err, "unauthenticated")) {
-        toast({ tone: "bad", title: t.signOutFailed, duration: 0 });
-        return;
+  const signOut = () => {
+    const target = loginHref(base);
+    router.requestLeave(target, async (commitLeave) => {
+      try {
+        await api.logout();
+      } catch (err) {
+        if (!isApiError(err, "unauthenticated")) {
+          toast({ tone: "bad", title: t.signOutFailed, duration: 0 });
+          return;
+        }
       }
-    }
-    // Nothing of this session may stay on screen or in the cache.
-    queryClient.clear();
-    router.navigate(loginHref(base), { replace: true });
+      // Nothing of this session may stay on screen or in the cache.
+      queryClient.clear();
+      commitLeave(() => router.navigate(target, { replace: true }));
+    });
   };
 
   // Signed in to the app but without `view_panel`: no frame, only the way out.

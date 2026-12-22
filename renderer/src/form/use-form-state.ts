@@ -202,6 +202,8 @@ export interface FormState {
   resetForCreateAnother: () => string | undefined;
   /** Clears an `unauthenticated` submit error banner once the session is restored in another tab. */
   clearUnauthenticatedBanner: () => void;
+  /** Surfaces a pre-flight error banner (such as working-context check failure after session recovery) without clearing input. */
+  reportError: (error: ApiError | Error) => void;
   /** Checks, sends and handles the answer; resolves to the server's result, or undefined when not saved. */
   submit: <T>(send: (input: RecordInput) => Promise<T>) => Promise<T | undefined>;
 }
@@ -623,6 +625,10 @@ export function useFormState(
     );
   }, []);
 
+  const reportError = useCallback((error: ApiError | Error) => {
+    setBanner({ kind: "error", error });
+  }, []);
+
   return {
     values,
     baseline,
@@ -652,6 +658,7 @@ export function useFormState(
     reset,
     resetForCreateAnother,
     clearUnauthenticatedBanner,
+    reportError,
     submit,
   };
 }

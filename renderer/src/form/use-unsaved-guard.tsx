@@ -1,11 +1,12 @@
 // Unsaved-changes protection and 401 / account-switch / working-context-switch recovery for FormPage & CustomFormBlock.
-// Covers all 7 leave situations: (1) SPA links & Cancel, (2) browser Back/Forward popstate, (3) tab close beforeunload,
-// (4) 401 session expiry with new-tab sign-in + window focus user/context verification, (5) 409 ConflictDialog continuity,
-// (6) in-flight file uploads with AbortController cancellation on confirmed leave, and (7) synchronous bypass after save.
+// Covers all 7 leave situations: (1) SPA links, Cancel, sign-out & ContextPicker precheck, (2) browser Back/Forward popstate,
+// (3) tab close beforeunload, (4) 401 session expiry (always held when unsaved, even with no_unsaved_warning) + window focus
+// user/context verification, (5) 409 ConflictDialog continuity, (6) in-flight file uploads with AbortController cancellation
+// on confirmed leave, and (7) synchronous bypass after save/delete/redirect.
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Banner, Button, ConfirmDialog } from "../tino-ui";
-import { isApiError } from "../api/errors";
+import { ApiError, isApiError } from "../api/errors";
 import { queryKeys, useApi } from "../api/queries";
 import { useText } from "../i18n";
 import {
@@ -32,6 +33,7 @@ export interface UseUnsavedGuardOptions {
   enabled?: boolean;
   abortAllUploads?: () => void;
   onSessionRecovered?: () => void;
+  onSessionVerifyError?: (error: ApiError | Error) => void;
 }
 
 export interface UnsavedGuardController {
@@ -42,7 +44,7 @@ export interface UnsavedGuardController {
   hasSessionBanner: boolean;
   /** Synchronously disables SPA & beforeunload leave checks right before programmatic post-save/delete navigation. */
   bypassLeaveGuard: () => void;
-  /** Pre-save check verifying working context did not drift after a 401 recovery before window focus completed. */
+  /** Fail-closed pre-save check verifying working context did not drift in this tab or after a 401 recovery. */
   verifySessionBeforeSave: () => Promise<boolean>;
   sessionBanner: ReactNode;
   leaveDialog: ReactNode;
@@ -61,6 +63,7 @@ export function useUnsavedGuard({
   enabled = true,
   abortAllUploads,
   onSessionRecovered,
+  onSessionVerifyError,
 }: UseUnsavedGuardOptions): UnsavedGuardController {
   const t = useText();
   const api = useApi();
@@ -80,8 +83,13 @@ export function useUnsavedGuard({
   const checkingFocusRef = useRef(false);
 
   const hasUnsavedWork = enabled && (dirty || pendingUploads > 0);
+  const hasUnsavedWorkRef = useRef(hasUnsavedWork);
   const shouldGuard = hasUnsavedWork && !noUnsavedWarning && !bypassed;
   const shouldGuardRef = useRef(shouldGuard);
+
+  useEffect(() => {
+    hasUnsavedWorkRef.current = hasUnsavedWork;
+  }, [hasUnsavedWork]);
 
   useEffect(() => {
     shouldGuardRef.current = shouldGuard;
@@ -102,7 +110,7 @@ export function useUnsavedGuard({
     setPendingLeave(null);
   }, [detachBeforeUnload]);
 
-  // Capture initial working context (if configured on the panel) when the form opens so focus recovery can compare it.
+  // Capture initial working context (if configured on the panel) when the form mounts so cross-tab drift is caught.
   const pickerEndpoint = panel.context_picker?.endpoint;
   useEffect(() => {
     if (!enabled || !pickerEndpoint || !isSafeLinkUrl(pickerEndpoint)) {
@@ -125,7 +133,9 @@ export function useUnsavedGuard({
         }
       })
       .catch(() => undefined);
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+    };
   }, [api, enabled, panel.id, pickerEndpoint, queryClient]);
 
   // Dynamic `beforeunload`: attached only while `shouldGuard` is active so clean pages preserve bfcache.
@@ -149,17 +159,19 @@ export function useUnsavedGuard({
     };
   }, [detachBeforeUnload, shouldGuard]);
 
-  // SPA link & browser Back/Forward blocker.
+  // SPA link, browser Back/Forward, sign-out & ContextPicker blocker.
   useEffect(() => {
     if (!shouldGuard) {
       return;
     }
     return router.registerBlocker({
-      shouldBlock: (nextUrl, _kind, confirm, cancel) => {
+      shouldBlock: (nextUrl, kind, confirm, cancel) => {
         if (!shouldGuardRef.current || bypassRef.current) return false;
-        const nextPathname = normalizeBase(new URL(nextUrl, ORIGIN).pathname);
-        const curPathname = normalizeBase(new URL(router.current(), ORIGIN).pathname);
-        if (nextPathname === curPathname) return false;
+        if (kind !== "action") {
+          const nextPathname = normalizeBase(new URL(nextUrl, ORIGIN).pathname);
+          const curPathname = normalizeBase(new URL(router.current(), ORIGIN).pathname);
+          if (nextPathname === curPathname) return false;
+        }
         setPendingLeave({ confirm, cancel });
         return true;
       },
@@ -173,10 +185,10 @@ export function useUnsavedGuard({
     });
   }, [abortAllUploads, detachBeforeUnload, router, shouldGuard]);
 
-  // Hold the page on 401 whenever the form has unsaved data or an in-flight upload (even if `no_unsaved_warning` is set,
-  // or per §3.2 item 4 when `shouldGuard === true`). Spec §3.2 item 4 specifies holding when `shouldGuard === true`.
+  // Hold the page on 401 whenever `hasUnsavedWork` is true — even when `no_unsaved_warning` disables leave prompts,
+  // preserving 0.3.2 behaviour so typed data is never wiped on session expiry.
   useEffect(() => {
-    if (!shouldGuard && !sessionExpired && mismatch === null) return;
+    if (!hasUnsavedWork && !sessionExpired && mismatch === null) return;
     return api.holdPage({
       onUnauthenticated: () => {
         sessionHadExpiredRef.current = true;
@@ -188,15 +200,20 @@ export function useUnsavedGuard({
         setSessionExpired(false);
       },
     });
-  }, [api, mismatch, sessionExpired, shouldGuard]);
+  }, [api, hasUnsavedWork, mismatch, sessionExpired]);
 
   const checkWorkingContextMatches = useCallback(async (): Promise<boolean> => {
     if (!pickerEndpoint || !isSafeLinkUrl(pickerEndpoint)) return true;
     const expected = initialContextRef.current;
-    if (expected === undefined) return true;
+    if (expected === undefined) {
+      throw new ApiError("bad-response");
+    }
     const raw = await api.contextChoices(pickerEndpoint);
     const parsed = parseContextChoices(raw);
-    if (parsed !== null && parsed.value !== expected) {
+    if (parsed === null) {
+      throw new ApiError("bad-response");
+    }
+    if (parsed.value !== expected) {
       mismatchRef.current = "context";
       setMismatch("context");
       setSessionExpired(false);
@@ -207,12 +224,14 @@ export function useUnsavedGuard({
 
   const verifySessionOnFocus = useCallback(async () => {
     if (checkingFocusRef.current || mismatchRef.current !== null) return;
-    if (!shouldGuardRef.current && !sessionExpired) return;
+    if (!hasUnsavedWorkRef.current && !sessionExpired) return;
     checkingFocusRef.current = true;
     try {
       await api.me();
-      const contextOk = await checkWorkingContextMatches();
-      if (!contextOk) return;
+      if (pickerEndpoint && isSafeLinkUrl(pickerEndpoint) && initialContextRef.current !== undefined) {
+        const contextOk = await checkWorkingContextMatches();
+        if (!contextOk) return;
+      }
       if (sessionExpired || sessionHadExpiredRef.current) {
         setSessionExpired(false);
         onSessionRecovered?.();
@@ -222,17 +241,17 @@ export function useUnsavedGuard({
         mismatchRef.current = "account";
         setMismatch("account");
         setSessionExpired(false);
-      } else if (isApiError(err, "unauthenticated") && shouldGuardRef.current) {
+      } else if (isApiError(err, "unauthenticated") && hasUnsavedWorkRef.current) {
         sessionHadExpiredRef.current = true;
         setSessionExpired(true);
       }
     } finally {
       checkingFocusRef.current = false;
     }
-  }, [api, checkWorkingContextMatches, onSessionRecovered, sessionExpired]);
+  }, [api, checkWorkingContextMatches, onSessionRecovered, pickerEndpoint, sessionExpired]);
 
   useEffect(() => {
-    if (!shouldGuard && !sessionExpired) return;
+    if (!hasUnsavedWork && !sessionExpired) return;
     const onFocus = () => {
       void verifySessionOnFocus();
     };
@@ -247,19 +266,43 @@ export function useUnsavedGuard({
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [sessionExpired, shouldGuard, verifySessionOnFocus]);
+  }, [hasUnsavedWork, sessionExpired, verifySessionOnFocus]);
 
   const verifySessionBeforeSave = useCallback(async (): Promise<boolean> => {
     if (mismatchRef.current !== null) return false;
     if (!pickerEndpoint || !isSafeLinkUrl(pickerEndpoint)) return true;
     if (!sessionHadExpiredRef.current && !sessionExpired) return true;
+
+    // Fail-closed after any 401: verify user identity first, then verify working context matches before allowing Save.
     try {
+      await api.me();
+      if (sessionExpired) {
+        setSessionExpired(false);
+        onSessionRecovered?.();
+      }
       const ok = await checkWorkingContextMatches();
       return ok;
-    } catch {
-      return true;
+    } catch (err) {
+      if (isApiError(err, "user-changed")) {
+        mismatchRef.current = "account";
+        setMismatch("account");
+        setSessionExpired(false);
+      } else if (isApiError(err, "unauthenticated")) {
+        sessionHadExpiredRef.current = true;
+        setSessionExpired(true);
+      } else {
+        onSessionVerifyError?.(err instanceof Error ? err : new Error(String(err)));
+      }
+      return false;
     }
-  }, [checkWorkingContextMatches, pickerEndpoint, sessionExpired]);
+  }, [
+    api,
+    checkWorkingContextMatches,
+    onSessionRecovered,
+    onSessionVerifyError,
+    pickerEndpoint,
+    sessionExpired,
+  ]);
 
   const handleDiscardAndSignIn = useCallback(() => {
     bypassLeaveGuard();

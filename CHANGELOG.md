@@ -15,6 +15,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - **`Radio` choice buttons** (`Radio::buttons()` / `Radio.Buttons()` / `Radio::buttons()`, off by default; `1..=6` options with optional `ChoiceWithDescription.{icon, color}` via `option_button` / `OptionButton` / `optionButton`, `icons`, `colors`), mutually exclusive with `cards` and enforcing identical server choice validation.
   - **Live Unicode character counter and automatic file constraints hint** (on by default): `{count} / {max_length}` code-point counter on `TextInput` and `Textarea` when `max_length` is set (opt-out `character_count(false)` / `CharacterCount(false)` / `characterCount(false)`), and automatic file count, format, and size summary below `FileUpload` (opt-out `constraints_hint(false)` / `ConstraintsHint(false)` / `constraintsHint(false)`).
 
+### Changed
+
+- **`Radio` server validation (Rust and Go):** `POST` and `PATCH` record writes now reject values outside a `Radio` field's declared `options` (and boolean payloads) with `422 ValidationError`, matching the existing PHP behaviour.
+
 ## [0.3.2] - 2026-12-22
 
 Conflict warnings, Vietnamese business data, and richer charts (`schema/v1` `1.19`, additive). Every feature is opt-in: panels that do not call the new methods keep the exact `0.3.1` JSON.

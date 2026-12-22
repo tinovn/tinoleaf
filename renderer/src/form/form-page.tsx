@@ -46,6 +46,7 @@ import {
 import { ApiErrorView } from "../states/api-error-view";
 import { LoadingState } from "../states/loading-state";
 import { clusterBreadcrumb } from "../shell/cluster-nav";
+import { CONTEXT_CHANGED_EVENT, type ContextChangedDetail } from "../shell/context-picker";
 import { TrashedBanner } from "../pages/trashed-banner";
 import { RelationManagersSection } from "../relations/relation-section";
 import { LazyOverlay } from "../lazy/lazy-boundary";
@@ -72,6 +73,17 @@ function formNeedsExtras(form: Form): boolean {
   );
 }
 
+function findScrollParent(el: HTMLElement | null): HTMLElement | null {
+  let cur = el?.parentElement ?? null;
+  while (cur) {
+    if (cur.classList.contains("overflow-y-auto") || cur.classList.contains("overflow-auto")) {
+      return cur;
+    }
+    cur = cur.parentElement;
+  }
+  return null;
+}
+
 export function FormPage({ page, form }: { page: Page; form: Form }) {
   useEffect(() => {
     if (formNeedsExtras(form)) {
@@ -79,13 +91,35 @@ export function FormPage({ page, form }: { page: Page; form: Form }) {
     }
   }, [form]);
 
+  const pickerEndpoint = page.panel.context_picker?.endpoint;
+  const [contextRevision, setContextRevision] = useState(0);
+  useEffect(() => {
+    if (!pickerEndpoint) return;
+    const onContextChanged = (event: Event) => {
+      const detail = (event as CustomEvent<ContextChangedDetail>).detail;
+      if (detail?.endpoint === pickerEndpoint) {
+        setContextRevision((n) => n + 1);
+      }
+    };
+    window.addEventListener(CONTEXT_CHANGED_EVENT, onContextChanged);
+    return () => window.removeEventListener(CONTEXT_CHANGED_EVENT, onContextChanged);
+  }, [pickerEndpoint]);
+
   const resource = page.page.resource;
   const key = page.page.record_key;
   if (!resource) return <FormHeader page={page} />;
   if (page.page.kind === "edit" && key !== undefined) {
-    return <EditForm page={page} form={form} resource={resource} recordKey={key} />;
+    return (
+      <EditForm
+        key={`edit:${key}:${contextRevision}`}
+        page={page}
+        form={form}
+        resource={resource}
+        recordKey={key}
+      />
+    );
   }
-  return <FormBody page={page} form={form} resource={resource} />;
+  return <FormBody key={`create:${contextRevision}`} page={page} form={form} resource={resource} />;
 }
 
 function EditForm({ page, form, resource, recordKey }: { page: Page; form: Form; resource: ResourceMeta; recordKey: string }) {
@@ -359,6 +393,7 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
     noUnsavedWarning: Boolean(form.no_unsaved_warning),
     abortAllUploads: uploadTracker.abortAllUploads,
     onSessionRecovered: state.clearUnauthenticatedBanner,
+    onSessionVerifyError: state.reportError,
   });
 
   const [createResetCount, setCreateResetCount] = useState(0);
@@ -377,12 +412,13 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
     if (!footerEl || form.no_floating_save_bar || typeof IntersectionObserver === "undefined") {
       return;
     }
+    const scrollRoot = findScrollParent(footerEl);
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
         if (entry) setIsFooterVisible(entry.isIntersecting);
       },
-      { root: null, threshold: 0.1 },
+      { root: scrollRoot, threshold: 0.1 },
     );
     observer.observe(footerEl);
     return () => observer.disconnect();
@@ -663,7 +699,16 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
     </SaveBar>
   );
 
-  const footerSaveBar = <div ref={setFooterEl}>{renderSaveBar("footer")}</div>;
+  const footerSaveBar = (
+    <div
+      ref={setFooterEl}
+      data-save-bar="footer"
+      inert={showFloatingSaveBar || undefined}
+      aria-hidden={showFloatingSaveBar || undefined}
+    >
+      {renderSaveBar("footer")}
+    </div>
+  );
 
   const handleFormFocusCapture = (e: FocusEvent<HTMLFormElement>) => {
     if (!showFloatingSaveBar || !floatingBarRef.current) return;
@@ -673,7 +718,8 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
     const barRect = floatingBarRef.current.getBoundingClientRect();
     const targetRect = target.getBoundingClientRect();
     if (barRect.height > 0 && targetRect.bottom > barRect.top - 12) {
-      window.scrollBy({ top: targetRect.bottom - barRect.top + 24 });
+      const scroller = findScrollParent(floatingBarRef.current) ?? window;
+      scroller.scrollBy({ top: targetRect.bottom - barRect.top + 24 });
     }
   };
 

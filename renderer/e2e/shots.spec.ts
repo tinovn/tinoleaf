@@ -304,3 +304,76 @@ test("vietnam localization screens (1920, 1440, 390 light and dark)", async ({ b
     await context.close();
   }
 });
+
+test("form upgrades v1.20: create-another, ChoiceButtons, counters, constraints, floating SaveBar, and leave dialog", async ({
+  browser,
+}) => {
+  const formModes = [
+    { name: "1920-sang", width: 1920, height: 1080, scale: 1, theme: "light" },
+    { name: "1920-toi", width: 1920, height: 1080, scale: 1, theme: "dark" },
+    { name: "1440-sang", width: 1440, height: 900, scale: 1, theme: "light" },
+    { name: "1440-toi", width: 1440, height: 900, scale: 1, theme: "dark" },
+    { name: "390-sang", width: 390, height: 844, scale: 2, theme: "light" },
+    { name: "390-toi", width: 390, height: 844, scale: 2, theme: "dark" },
+  ] as const;
+
+  for (const m of formModes) {
+    const context = await browser.newContext({
+      viewport: { width: m.width, height: m.height },
+      deviceScaleFactor: m.scale,
+      locale: "vi-VN",
+      timezoneId: "Asia/Ho_Chi_Minh",
+    });
+    await context.addInitScript((t) => window.localStorage.setItem("tinoleaf.theme", t), m.theme);
+    const page = await context.newPage();
+    await page.goto("/admin/login");
+    await signIn(page, ADMIN);
+
+    // 1. Product Create: character counter (30 / 120), FileUpload constraints summary, and "Lưu và tạo tiếp" button.
+    await page.goto("/admin/products/create");
+    const nameInput = page.getByRole("textbox", { name: "Tên" });
+    await expect(nameInput).toBeVisible();
+    await nameInput.fill("Bánh mousse chanh dây đặc biệt");
+    await expect(page.getByText("30 / 120")).toBeVisible();
+    await expect(page.getByText("Định dạng: JPG, PNG, WebP, GIF · Tối đa 1 MB")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Lưu và tạo tiếp" })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await shoot(page, `bieu-mau-tao-tiep-${m.name}`);
+
+    // 2. Unsaved leave confirmation dialog (1440 light/dark and 390 light/dark).
+    if (m.name === "1440-sang" || m.name === "1440-toi" || m.name === "390-sang" || m.name === "390-toi") {
+      await page.getByRole("button", { name: "Huỷ" }).first().click();
+      await expect(page.getByRole("dialog", { name: "Rời trang khi chưa lưu?" })).toBeVisible();
+      await page.screenshot({ path: `${dir}/bieu-mau-roi-trang-${m.name}.png`, animations: "disabled" });
+      await page.getByRole("button", { name: "Ở lại tiếp tục sửa" }).click();
+    }
+
+    // 3. Product Edit Tab 2: ChoiceButtons ("Kiểu hiển thị") + sticky floating SaveBar in viewport.
+    const prodRows = await page.request.get("/admin/_rows/products?q=BK-0142", {
+      headers: { Accept: "application/json" },
+    });
+    const prodKey = String(((await prodRows.json()) as { data: { _key: string | number }[] }).data[0]?._key);
+    await page.goto(`/admin/products/${prodKey}/edit`);
+    await expect(page.getByRole("textbox", { name: "Tên" })).toHaveValue("Bánh kem dâu 20 cm");
+    await page.getByRole("textbox", { name: "Tên" }).fill("Bánh kem dâu tươi 20 cm");
+    await page.getByRole("tab", { name: /Mô tả & Tuỳ chọn/ }).click();
+    const addGroupBtn = page.getByRole("button", { name: "Thêm nhóm lựa chọn" });
+    await expect(addGroupBtn).toBeVisible();
+    await addGroupBtn.click();
+    await addGroupBtn.click();
+    const firstChoiceGroup = page.getByRole("radiogroup", { name: "Kiểu hiển thị" }).first();
+    await expect(firstChoiceGroup).toBeVisible();
+    await page.evaluate(() => {
+      const scroller = document.getElementById("noi-dung")?.parentElement ?? document.scrollingElement;
+      scroller?.scrollTo(0, 0);
+    });
+    await expect(page.locator('[data-save-bar="floating"]')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({
+      path: `${dir}/bieu-mau-nut-chon-thanh-noi-${m.name}.png`,
+      animations: "disabled",
+    });
+
+    await context.close();
+  }
+});

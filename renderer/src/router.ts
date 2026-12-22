@@ -130,7 +130,7 @@ export function loginHref(rawBase: string, next?: string | null): string {
   return target ? `${login}?next=${encodeURIComponent(target)}` : login;
 }
 
-export type NavigationKind = "push" | "replace" | "pop";
+export type NavigationKind = "push" | "replace" | "pop" | "action";
 
 export interface NavigationBlocker {
   /** Return `true` to block the transition to `nextUrl`; invoke `confirm` later to discard changes and proceed. */
@@ -144,6 +144,15 @@ export interface Router {
   current(): string;
   subscribe(onChange: () => void): () => void;
   navigate(href: string, options?: { replace?: boolean }): void;
+  /**
+   * Asks active leave blockers before executing an async session/context change (sign-out, ContextPicker).
+   * Calls `proceed(commitLeave)` only if unblocked or once the user confirms discarding changes; if the server
+   * request inside `proceed` fails and returns without calling `commitLeave`, the form's leave guard remains active.
+   */
+  requestLeave(
+    href: string,
+    proceed: (commitLeave: (fn: () => void) => void) => void | Promise<void>,
+  ): void;
   /** Registers an unsaved-changes leave blocker; multiple form blocks on one page can register simultaneously. */
   registerBlocker(blocker: NavigationBlocker): () => void;
   /** Full page load (used when the signed-in user or working context changed). */
@@ -404,6 +413,33 @@ export function createRouter(win: Window = window): Router {
         win.dispatchEvent(new Event(URL_EVENT));
       }
       if (!samePage && !options?.replace) win.scrollTo(0, 0);
+    },
+    requestLeave(href, proceed) {
+      const url = new URL(href, win.location.href);
+      const nextPathSearch = url.origin === win.location.origin ? `${url.pathname}${url.search}` : url.href;
+      const commitLeave = (fn: () => void) => {
+        pendingPopTarget = null;
+        runConfirmLeaveHooks();
+        bypassing = true;
+        try {
+          fn();
+        } finally {
+          bypassing = false;
+        }
+      };
+      if (
+        checkBlockers(
+          nextPathSearch,
+          "action",
+          () => {
+            void proceed(commitLeave);
+          },
+          () => {},
+        )
+      ) {
+        return;
+      }
+      void proceed(commitLeave);
     },
     reload: () => win.location.reload(),
   };

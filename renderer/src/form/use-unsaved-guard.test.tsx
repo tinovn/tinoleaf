@@ -386,4 +386,275 @@ describe("useUnsavedGuard — 7 situations & session integrity (v1.20)", () => {
     await user.click(within(dialogs[0]!).getByRole("button", { name: "Bỏ thay đổi và rời trang" }));
     await waitFor(() => expect(router.current()).toBe("/admin/products"));
   });
+
+  it("asks before sign-out on a dirty form, keeps guard if logout fails, and navigates once without second prompt on success", async () => {
+    const user = userEvent.setup();
+    let logoutStatus = 500;
+    const logoutRoute: Route = (req) => {
+      if (req.method === "POST" && req.url.pathname === "/admin/_logout") {
+        return logoutStatus === 204 ? new Response(null, { status: 204 }) : json({ message: "Server Error" }, 500);
+      }
+      return undefined;
+    };
+
+    const { router, sent } = renderPanel("/admin/products/create", [createSchemaRoute(), logoutRoute]);
+    const nameInput = await screen.findByRole("textbox", { name: "Tên sản phẩm" });
+    await user.type(nameInput, "Bánh đang sửa");
+
+    // 1. Click Account -> Đăng xuất -> dialog opens BEFORE any POST /admin/_logout!
+    await user.click(screen.getByRole("button", { name: /^Tài khoản/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "Đăng xuất" }));
+    const stayDialog = await screen.findByRole("dialog", { name: "Rời trang khi chưa lưu?" });
+    expect(sent("POST", "_logout")).toHaveLength(0);
+
+    // Choose Stay -> session stays alive, zero _logout requests sent, typed value intact!
+    await user.click(within(stayDialog).getByRole("button", { name: "Ở lại tiếp tục sửa" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(sent("POST", "_logout")).toHaveLength(0);
+    expect(router.current()).toBe("/admin/products/create");
+    expect(nameInput).toHaveProperty("value", "Bánh đang sửa");
+
+    // 2. Choose Discard when _logout fails (500) -> stays on form AND leave guard remains active!
+    await user.click(screen.getByRole("button", { name: /^Tài khoản/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "Đăng xuất" }));
+    const failDialog = await screen.findByRole("dialog", { name: "Rời trang khi chưa lưu?" });
+    await user.click(within(failDialog).getByRole("button", { name: "Bỏ thay đổi và rời trang" }));
+    await screen.findByText("Chưa đăng xuất được. Thử lại sau ít phút.");
+    expect(sent("POST", "_logout")).toHaveLength(1);
+    expect(router.current()).toBe("/admin/products/create");
+
+    // Verify leave guard is STILL active after failed logout!
+    await user.click(screen.getByRole("button", { name: "Huỷ" }));
+    const guardStillOn = await screen.findByRole("dialog", { name: "Rời trang khi chưa lưu?" });
+    await user.click(within(guardStillOn).getByRole("button", { name: "Ở lại tiếp tục sửa" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    // 3. Choose Discard when _logout succeeds (204) -> logs out and navigates straight to /admin/login without second dialog!
+    logoutStatus = 204;
+    await user.click(screen.getByRole("button", { name: /^Tài khoản/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "Đăng xuất" }));
+    const okDialog = await screen.findByRole("dialog", { name: "Rời trang khi chưa lưu?" });
+    await user.click(within(okDialog).getByRole("button", { name: "Bỏ thay đổi và rời trang" }));
+    await waitFor(() => expect(router.current()).toBe("/admin/login"));
+    expect(sent("POST", "_logout")).toHaveLength(2);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("asks before ContextPicker switch on dirty form, reloads edit & create forms (including dependent options) for the new store, and re-arms leave guard", async () => {
+    const user = userEvent.setup();
+    let activeStore: string | null = "quan-1";
+    const contextBoot: Boot = {
+      ...boot,
+      panel: {
+        ...boot.panel,
+        context_picker: { label: "Cửa hàng làm việc", endpoint: "/shop/working-store" },
+      },
+    };
+
+    const storeRoutes: Route = (req) => {
+      if (req.url.pathname === "/shop/working-store" && req.method === "GET") {
+        return json({
+          value: activeStore,
+          all_label: "Tất cả cửa hàng",
+          options: [
+            { value: "quan-1", label: "Cửa hàng Quận 1" },
+            { value: "quan-3", label: "Cửa hàng Quận 3" },
+          ],
+        });
+      }
+      if (req.url.pathname === "/shop/working-store" && req.method === "PUT") {
+        activeStore = (req.body as { value: string | null }).value;
+        return new Response(null, { status: 204 });
+      }
+      if (req.url.pathname === "/admin/_schema") {
+        const pageParam = req.url.searchParams.get("page");
+        if (pageParam === "products/create") {
+          const page = fixture("page.shop-products-create") as {
+            panel: Record<string, unknown>;
+            form: Record<string, unknown>;
+          };
+          page.panel.context_picker = { label: "Cửa hàng làm việc", endpoint: "/shop/working-store" };
+          page.form = {
+            sections: [
+              {
+                title: "Tạo theo cửa hàng",
+                fields: [
+                  { type: "text", name: "name", label: "Tên sản phẩm", required: true },
+                  { type: "select", name: "category_id", label: "Danh mục", searchable: true },
+                ],
+              },
+            ],
+          };
+          return json(page);
+        }
+        const page = fixture("page.shop-products-edit") as { panel: Record<string, unknown>; page: { record_key: string } };
+        page.panel.context_picker = { label: "Cửa hàng làm việc", endpoint: "/shop/working-store" };
+        page.page.record_key = "1";
+        return json(page);
+      }
+      if (req.url.pathname === "/admin/_records/products/1" && req.method === "GET") {
+        const rec = fixture("record.shop-product") as { data: Record<string, unknown> };
+        return json({
+          ...rec,
+          data: {
+            ...rec.data,
+            name: activeStore === "quan-3" ? "Bánh kem Quận 3" : "Bánh kem Quận 1",
+          },
+        });
+      }
+      if (req.url.pathname === "/admin/_options/products/category_id") {
+        return json({
+          data:
+            activeStore === "quan-3"
+              ? [{ value: "c3", label: "Kệ bánh Quận 3" }]
+              : [{ value: "c1", label: "Kệ bánh Quận 1" }],
+        });
+      }
+      if (req.method === "PATCH" && req.url.pathname === "/admin/_records/products/1") {
+        return json({ key: "1" });
+      }
+      return undefined;
+    };
+
+    const { requests, router, sent, unmount } = renderPanel("/admin/products/1/edit", [storeRoutes], contextBoot);
+    const nameInput = await screen.findByDisplayValue("Bánh kem Quận 1");
+    const pickerBtn = await screen.findByRole("button", { name: /Cửa hàng làm việc/ });
+    expect(pickerBtn.textContent).toContain("Cửa hàng Quận 1");
+
+    await user.type(nameInput, " nháp");
+
+    // 1. Pick Quận 3 while dirty -> asks BEFORE sending PUT /shop/working-store!
+    await user.click(pickerBtn);
+    await user.click(
+      within(await screen.findByRole("listbox", { name: "Cửa hàng làm việc" })).getByRole("option", {
+        name: /Cửa hàng Quận 3/,
+      }),
+    );
+    const stayDialog = await screen.findByRole("dialog", { name: "Rời trang khi chưa lưu?" });
+    expect(requests.filter((r) => r.method === "PUT" && r.url.pathname === "/shop/working-store")).toHaveLength(0);
+
+    // Choose Stay -> store stays Quận 1, typed draft kept, Save works in Quận 1!
+    await user.click(within(stayDialog).getByRole("button", { name: "Ở lại tiếp tục sửa" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(requests.filter((r) => r.method === "PUT" && r.url.pathname === "/shop/working-store")).toHaveLength(0);
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(await screen.findByText("Đã lưu thay đổi")).toBeTruthy();
+    expect(sent("PATCH", "_records/products/1")).toHaveLength(1);
+
+    // 2. Edit again, pick Quận 3, and confirm Discard -> PUT /shop/working-store succeeds, typed draft is discarded,
+    //    edit form reloads fresh Quận 3 record, and leave guard works normally for subsequent edits!
+    await user.type(screen.getByRole("textbox", { name: "Tên sản phẩm" }), " bỏ");
+    await user.click(screen.getByRole("button", { name: /Cửa hàng làm việc/ }));
+    await user.click(
+      within(await screen.findByRole("listbox", { name: "Cửa hàng làm việc" })).getByRole("option", {
+        name: /Cửa hàng Quận 3/,
+      }),
+    );
+    const confirmDialog = await screen.findByRole("dialog", { name: "Rời trang khi chưa lưu?" });
+    await user.click(within(confirmDialog).getByRole("button", { name: "Bỏ thay đổi và rời trang" }));
+
+    const reloadedInput = await screen.findByDisplayValue("Bánh kem Quận 3");
+    expect(requests.filter((r) => r.method === "PUT" && r.url.pathname === "/shop/working-store")).toHaveLength(1);
+
+    // Subsequent edit on the reloaded form re-arms the leave guard!
+    await user.type(reloadedInput, " sửa mới");
+    act(() => router.navigate("/admin/products"));
+    const rearmedDialog = await screen.findByRole("dialog", { name: "Rời trang khi chưa lưu?" });
+    await user.click(within(rearmedDialog).getByRole("button", { name: "Ở lại tiếp tục sửa" }));
+    unmount();
+
+    // 3. Create page: switching store discards dirty draft, refreshes store-dependent _options, and keeps clean behavior when untouched.
+    activeStore = "quan-1";
+    renderPanel("/admin/products/create", [storeRoutes], contextBoot);
+    const createName = await screen.findByRole("textbox", { name: "Tên sản phẩm" });
+    const categoryBox = screen.getByRole("combobox", { name: "Danh mục" });
+    await user.click(categoryBox);
+    expect(await screen.findByRole("option", { name: "Kệ bánh Quận 1" })).toBeTruthy();
+
+    await user.type(createName, "Nháp Quận 1");
+    await user.click(screen.getByRole("button", { name: /Cửa hàng làm việc/ }));
+    await user.click(
+      within(await screen.findByRole("listbox", { name: "Cửa hàng làm việc" })).getByRole("option", {
+        name: /Cửa hàng Quận 3/,
+      }),
+    );
+    const createDiscard = await screen.findByRole("dialog", { name: "Rời trang khi chưa lưu?" });
+    await user.click(within(createDiscard).getByRole("button", { name: "Bỏ thay đổi và rời trang" }));
+
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Tên sản phẩm" })).toHaveProperty("value", ""));
+    await user.click(screen.getByRole("combobox", { name: "Danh mục" }));
+    expect(await screen.findByRole("option", { name: "Kệ bánh Quận 3" })).toBeTruthy();
+  });
+
+  it("fails closed when context verification fails after 401, and holds 401 even when no_unsaved_warning is true", async () => {
+    const user = userEvent.setup();
+    let sessionExpired = false;
+    let contextDown = false;
+    const contextBoot: Boot = {
+      ...boot,
+      panel: {
+        ...boot.panel,
+        context_picker: { label: "Cửa hàng làm việc", endpoint: "/shop/working-store" },
+      },
+    };
+
+    const routes: Route = (req) => {
+      if (req.url.pathname === "/shop/working-store" && req.method === "GET") {
+        if (contextDown) return json({ message: "Gateway Timeout" }, 503);
+        return json({
+          value: "quan-1",
+          all_label: "Tất cả",
+          options: [
+            { value: "quan-1", label: "Quận 1" },
+            { value: "quan-3", label: "Quận 3" },
+          ],
+        });
+      }
+      if (req.url.pathname === "/admin/_schema") {
+        const page = fixture("page.shop-products-edit") as {
+          panel: Record<string, unknown>;
+          page: { record_key: string };
+          form: Record<string, unknown>;
+        };
+        page.panel.context_picker = { label: "Cửa hàng làm việc", endpoint: "/shop/working-store" };
+        page.page.record_key = "1";
+        // Point 4: even with `no_unsaved_warning: true`, unsaved edits MUST hold the page on 401!
+        page.form.no_unsaved_warning = true;
+        return json(page);
+      }
+      if (req.url.pathname === "/admin/_me" && sessionExpired) {
+        return json({ message: "Unauthenticated." }, 401);
+      }
+      if (req.method === "PATCH" && req.url.pathname === "/admin/_records/products/1") {
+        return json({ key: "1" });
+      }
+      return undefined;
+    };
+
+    const { router, sent } = renderPanel("/admin/products/1/edit", [routes], contextBoot);
+    const nameInput = await screen.findByDisplayValue("Bánh kem dâu 20 cm");
+    await screen.findByRole("button", { name: /Cửa hàng làm việc/ });
+    await user.type(nameInput, " giữ chữ");
+
+    // 401 while dirty with `no_unsaved_warning: true` -> still holds page and preserves typed input!
+    sessionExpired = true;
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Phiên đăng nhập đã hết");
+    expect(router.current()).toBe("/admin/products/1/edit");
+    expect(nameInput).toHaveProperty("value", "Bánh kem dâu 20 cm giữ chữ");
+
+    // Point 3: session recovers, but working-context endpoint fails (503) when clicking Save -> fail-closed (no PATCH sent!),
+    // keeps typed data, shows error banner, and allows saving once context endpoint recovers!
+    sessionExpired = false;
+    contextDown = true;
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Chưa lưu được"));
+    expect(sent("PATCH", "_records/products/1")).toHaveLength(0);
+    expect(nameInput).toHaveProperty("value", "Bánh kem dâu 20 cm giữ chữ");
+
+    contextDown = false;
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(await screen.findByText("Đã lưu thay đổi")).toBeTruthy();
+    expect(sent("PATCH", "_records/products/1")).toHaveLength(1);
+  });
 });

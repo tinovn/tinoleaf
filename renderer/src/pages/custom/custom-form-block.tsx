@@ -41,6 +41,7 @@ import {
   type UnknownNode,
 } from "../../schema";
 import { ApiErrorView } from "../../states/api-error-view";
+import { CONTEXT_CHANGED_EVENT, type ContextChangedDetail } from "../../shell/context-picker";
 
 type GridCols = 1 | 2 | 3 | 4;
 
@@ -142,6 +143,31 @@ function spanClassOf(field: Field | UnknownNode, gridCols: GridCols): string | u
 }
 
 export function CustomFormBlock({ page, pageId, block }: CustomFormBlockProps) {
+  const pickerEndpoint = page.panel.context_picker?.endpoint;
+  const [contextRevision, setContextRevision] = useState(0);
+  useEffect(() => {
+    if (!pickerEndpoint) return;
+    const onContextChanged = (event: Event) => {
+      const detail = (event as CustomEvent<ContextChangedDetail>).detail;
+      if (detail?.endpoint === pickerEndpoint) {
+        setContextRevision((n) => n + 1);
+      }
+    };
+    window.addEventListener(CONTEXT_CHANGED_EVENT, onContextChanged);
+    return () => window.removeEventListener(CONTEXT_CHANGED_EVENT, onContextChanged);
+  }, [pickerEndpoint]);
+
+  return (
+    <CustomFormBlockLoader
+      key={`${pageId}:${block.id}:${contextRevision}`}
+      page={page}
+      pageId={pageId}
+      block={block}
+    />
+  );
+}
+
+function CustomFormBlockLoader({ page, pageId, block }: CustomFormBlockProps) {
   const api = useApi();
   const t = useText();
   const [openedAt] = useState(() => Date.now());
@@ -302,6 +328,7 @@ function CustomFormBlockInner({
     enabled: canSave,
     abortAllUploads: uploadTracker.abortAllUploads,
     onSessionRecovered: state.clearUnauthenticatedBanner,
+    onSessionVerifyError: state.reportError,
   });
 
   const formValues = useMemo(() => snapshotVisibleForm(fields, state.values), [fields, state.values]);

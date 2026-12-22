@@ -14,6 +14,14 @@ const ALL_VALUE = "";
 const ORIGIN = "http://tinoleaf.invalid";
 const MAX_OPTIONS = 500;
 
+export const CONTEXT_CHANGED_EVENT = "tinoleaf:context-changed";
+
+export interface ContextChangedDetail {
+  panelId: string;
+  endpoint: string;
+  value: string | null;
+}
+
 const charCount = (value: string): number => Array.from(value).length;
 
 function isValidString(value: unknown, min: number, max: number): value is string {
@@ -141,50 +149,58 @@ export function ContextPicker({ panelId, base, picker }: ContextPickerProps) {
   const note = selectedOption?.note;
   const currentWire = parsed.value === null ? ALL_VALUE : parsed.value;
 
-  const handleChange = async (nextWire: string) => {
+  const handleChange = (nextWire: string) => {
     if (nextWire === currentWire || switchingRef.current) return;
     const nextValue = nextWire === ALL_VALUE ? null : nextWire;
-    switchingRef.current = true;
-    try {
-      await api.setContextChoice(picker.endpoint, nextValue);
-      queryClient.setQueryData<ContextChoices>(choiceKey, { ...parsed, value: nextValue });
-      await queryClient.invalidateQueries({
-        predicate: (query) => !(query.queryKey[0] === panelId && query.queryKey[1] === "context-choices"),
-      });
-      const currentPathname = new URL(router.current(), ORIGIN).pathname;
-      const latestRoute = parseRoute(currentPathname, base);
-      const latestPageId = pageIdOf(latestRoute);
-      if (latestPageId !== null && latestPageId !== "") {
-        const activePageQueries = queryClient.getQueryCache().findAll({
-          type: "active",
-          predicate: (query) => isOpenPageQuery(query.queryKey, latestRoute, latestPageId),
-        });
-        const deniedOrMissing = activePageQueries.some(
-          (query) =>
-            query.state.status === "error" &&
-            (isApiError(query.state.error, "forbidden") || isApiError(query.state.error, "not-found")),
+    router.requestLeave(router.current(), async (commitLeave) => {
+      if (switchingRef.current) return;
+      switchingRef.current = true;
+      try {
+        await api.setContextChoice(picker.endpoint, nextValue);
+        queryClient.setQueryData<ContextChoices>(choiceKey, { ...parsed, value: nextValue });
+        window.dispatchEvent(
+          new CustomEvent<ContextChangedDetail>(CONTEXT_CHANGED_EVENT, {
+            detail: { panelId, endpoint: picker.endpoint, value: nextValue },
+          }),
         );
-        if (deniedOrMissing) {
-          router.navigate(pageHref(base, ""), { replace: true });
+        await queryClient.invalidateQueries({
+          predicate: (query) => !(query.queryKey[0] === panelId && query.queryKey[1] === "context-choices"),
+        });
+        const currentPathname = new URL(router.current(), ORIGIN).pathname;
+        const latestRoute = parseRoute(currentPathname, base);
+        const latestPageId = pageIdOf(latestRoute);
+        if (latestPageId !== null && latestPageId !== "") {
+          const activePageQueries = queryClient.getQueryCache().findAll({
+            type: "active",
+            predicate: (query) => isOpenPageQuery(query.queryKey, latestRoute, latestPageId),
+          });
+          const deniedOrMissing = activePageQueries.some(
+            (query) =>
+              query.state.status === "error" &&
+              (isApiError(query.state.error, "forbidden") || isApiError(query.state.error, "not-found")),
+          );
+          if (deniedOrMissing) {
+            commitLeave(() => router.navigate(pageHref(base, ""), { replace: true }));
+          }
         }
+      } catch (err) {
+        if (isApiError(err, "unauthenticated") || isApiError(err, "user-changed")) return;
+        const text = isApiError(err, "validation")
+          ? t.contextSwitchInvalid
+          : isApiError(err, "session-refreshed")
+            ? t.sessionRefreshed
+            : isApiError(err, "throttled")
+              ? retryAfterText(t, err.retryAfter)
+              : isApiError(err, "network")
+                ? t.networkErrorText
+                : isApiError(err, "forbidden")
+                  ? t.forbiddenText
+                  : t.serverErrorText;
+        toast({ tone: "bad", title: t.contextSwitchFailed, text, duration: 0 });
+      } finally {
+        switchingRef.current = false;
       }
-    } catch (err) {
-      if (isApiError(err, "unauthenticated") || isApiError(err, "user-changed")) return;
-      const text = isApiError(err, "validation")
-        ? t.contextSwitchInvalid
-        : isApiError(err, "session-refreshed")
-          ? t.sessionRefreshed
-          : isApiError(err, "throttled")
-            ? retryAfterText(t, err.retryAfter)
-            : isApiError(err, "network")
-              ? t.networkErrorText
-              : isApiError(err, "forbidden")
-                ? t.forbiddenText
-                : t.serverErrorText;
-      toast({ tone: "bad", title: t.contextSwitchFailed, text, duration: 0 });
-    } finally {
-      switchingRef.current = false;
-    }
+    });
   };
 
   return (
@@ -195,9 +211,7 @@ export function ContextPicker({ panelId, base, picker }: ContextPickerProps) {
       note={note}
       value={currentWire}
       options={pickerOptions}
-      onChange={(next) => {
-        void handleChange(next);
-      }}
+      onChange={handleChange}
     />
   );
 }
