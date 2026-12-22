@@ -13,6 +13,8 @@ import (
 	"github.com/tinovn/tinoleaf/go/schema"
 )
 
+const maxSparklinePoints = 60
+
 // StatsWidget is a row of numbers on the dashboard:
 //
 //	tinoleaf.NewStatsWidget[User]("tong-quan").
@@ -185,6 +187,10 @@ func (s *Stat[U]) schema(val StatValue, locale Locale) (schema.Stat, error) {
 	if prevVal == "" && val.previousRaw != nil && !math.IsNaN(*val.previousRaw) && !math.IsInf(*val.previousRaw, 0) {
 		prevVal = formatStatValue(*val.previousRaw, s.format, s.currency, s.decimals, locale)
 	}
+	sparkline, err := validateSparkline(s.label, val.sparkline)
+	if err != nil {
+		return schema.Stat{}, err
+	}
 	return schema.Stat{
 		Label:         s.label,
 		Value:         val.value,
@@ -196,7 +202,28 @@ func (s *Stat[U]) schema(val StatValue, locale Locale) (schema.Stat, error) {
 		Icon:          s.icon,
 		Color:         s.color,
 		PreviousValue: prevVal,
+		Sparkline:     sparkline,
 	}, nil
+}
+
+func validateSparkline(label string, raw []float64) ([]float64, error) {
+	if len(raw) > maxSparklinePoints {
+		return nil, fmt.Errorf("the stat %q has %d sparkline points; maximum is %d", label, len(raw), maxSparklinePoints)
+	}
+	out := make([]float64, len(raw))
+	for i, pt := range raw {
+		if math.IsNaN(pt) || math.IsInf(pt, 0) {
+			return nil, fmt.Errorf("the stat %q has a non-finite sparkline value at index %d", label, i)
+		}
+		if pt == 0 {
+			pt = 0
+		}
+		out[i] = pt
+	}
+	if len(out) < 2 {
+		return nil, nil
+	}
+	return out, nil
 }
 
 // StatValue is the value a stat's closure returns: a number, and optionally a trend or a badge and
@@ -212,6 +239,7 @@ type StatValue struct {
 	description   string
 	previousValue string
 	previousRaw   *float64
+	sparkline     []float64
 }
 
 // Value constructs a StatValue from a numeric literal. A NaN or infinite number (such as 0.0/0.0 on
@@ -270,6 +298,19 @@ func (v StatValue) ComparePrevious(current, previous float64) StatValue {
 			v.trend = &pct
 		}
 	}
+	return v
+}
+
+// Sparkline attaches 2..=60 finite trend points drawn as a compact sparkline inside the KPI card.
+// Slices with fewer than 2 points are omitted; > 60 points or NaN/Inf fails the widget with 500.
+func (v StatValue) Sparkline(points []float64) StatValue {
+	if len(points) == 0 {
+		v.sparkline = nil
+		return v
+	}
+	copied := make([]float64, len(points))
+	copy(copied, points)
+	v.sparkline = copied
 	return v
 }
 

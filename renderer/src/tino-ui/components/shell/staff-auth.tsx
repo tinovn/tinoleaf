@@ -1,4 +1,4 @@
-// tino-ui 2.22.0 (44093aa). Không sửa tay: chạy sync
+// tino-ui 2.22.1 (5dbf3c0). Không sửa tay: chạy sync
 // Khối giao diện của khu nhân viên:
 // - StaffBadge: nhãn NHÂN VIÊN. Kiểu "auth" (trang đăng nhập, nền mực chữ trắng) và "topbar" (thanh trên khu
 //   nhân viên, nền neon mờ chữ neon).
@@ -12,9 +12,10 @@ import { cx } from "../utils";
 export function StaffBadge({ variant = "auth" }: { variant?: "auth" | "topbar" }) {
   const labels = useLabels();
   return variant === "topbar" ? (
-    <span className="inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-full bg-adm-cur pr-3 pl-2 text-xs font-[650] tracking-[.05em] whitespace-nowrap text-neon uppercase">
-      <DuoIcon name="badge" className="size-[17px]" />
-      {labels.staffBadge}
+    <span className="inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-full bg-adm-cur pr-3 pl-2 text-xs font-[650] tracking-[.05em] whitespace-nowrap text-neon uppercase max-sm:w-[30px] max-sm:justify-center max-sm:px-0">
+      <DuoIcon name="badge" className="size-[17px] shrink-0" />
+      {/* Dưới 640 px chỉ còn icon để thanh trên khu nhân viên đủ chỗ cho bộ chọn; chữ chuyển sang sr-only. */}
+      <span className="max-sm:sr-only">{labels.staffBadge}</span>
     </span>
   ) : (
     <span className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-adm pr-[11px] pl-[7px] text-[11.5px] font-[650] tracking-[.05em] whitespace-nowrap text-white uppercase max-md:pr-[7px]">

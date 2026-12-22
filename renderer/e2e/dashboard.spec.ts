@@ -59,7 +59,7 @@ test("the revenue chart loads 30 days by default, follows the page period picker
 
   const chart = page.getByRole("region", { name: "Doanh thu theo ngày" });
   // Shop dashboard enables page-level dashboard_period, so the chart has no duplicate local range tabs.
-  await expect(chart.getByRole("tablist")).toHaveCount(0);
+  await expect(chart.getByRole("tablist", { name: "Khoảng thời gian" })).toHaveCount(0);
 
   const periodTabs = page.getByRole("main").getByRole("tablist", { name: "Kỳ thống kê" });
   await expect(periodTabs.getByRole("tab", { name: "30 ngày" })).toHaveAttribute("aria-selected", "true");
@@ -93,7 +93,8 @@ test("a main and a side widget sharing a row have equal height at 1440 and stack
     async (route) => {
       const response = await route.fetch();
       const body = (await response.json()) as { widgets?: { id: string; span?: string }[] };
-      for (const widget of body.widgets ?? []) {
+      body.widgets = (body.widgets ?? []).filter((w) => w.id !== "orders-by-status");
+      for (const widget of body.widgets) {
         if (widget.id === "revenue-chart") widget.span = "main";
         if (widget.id === "don-moi") widget.span = "side";
       }
@@ -145,7 +146,8 @@ test("an area_hero main widget fills stretched row height at 1440 and stacks at 
     async (route) => {
       const response = await route.fetch();
       const body = (await response.json()) as { widgets?: { id: string; span?: string; variant?: string }[] };
-      for (const widget of body.widgets ?? []) {
+      body.widgets = (body.widgets ?? []).filter((w) => w.id !== "orders-by-status");
+      for (const widget of body.widgets) {
         if (widget.id === "revenue-chart") {
           widget.variant = "area_hero";
           widget.span = "main";

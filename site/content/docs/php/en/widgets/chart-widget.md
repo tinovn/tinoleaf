@@ -6,7 +6,7 @@ description: Stacked bar, grouped bar, line, and hero area charts on the PHP das
 order: 73
 ---
 
-`ChartWidget::make($id, $title)` renders time-series charts on the dashboard without any external charting library. The renderer maps four variants (`bar`, `grouped_bar`, `line`, `area_hero`) directly onto `tino-ui`'s `BarChart`, `LineChart`, and `AreaChart`, loads data independently from `GET {path}/_widgets/{id}?range=<key>`, and supports pointer, touch, and keyboard point inspection (`Tab`, `ArrowLeft`, `ArrowRight`, `Home`, `End`).
+`ChartWidget::make($id, $title)` renders dashboard charts without any external charting library. The renderer maps five variants (`bar`, `grouped_bar`, `line`, `area_hero`, `donut`) directly onto `tino-ui`'s `BarChart`, `LineChart`, `AreaChart`, and `DonutChart`, loads data independently from `GET {path}/_widgets/{id}?range=<key>`, supports pointer, touch, and keyboard point inspection (`Tab`, `ArrowLeft`, `ArrowRight`, `Home`, `End`), and optionally exposes a client-side `Chart | Table` toggle and CSV download.
 
 :::showcase widget-chart
 
@@ -18,13 +18,28 @@ order: 73
 
 ### `ChartWidget::make` and variants {#variants}
 
-Create a chart widget with a unique slug `$id` and a non-empty title. The default variant is a stacked vertical bar chart (`->bar()`), and you can switch to grouped bars (`->groupedBar()`), multi-series lines (`->line()`), or the dark hero surface (`->areaHero()`).
+Create a chart widget with a unique slug `$id` and a non-empty title. The default variant is a stacked vertical bar chart (`->bar()`), and you can switch to grouped bars (`->groupedBar()`), multi-series lines (`->line()`), the dark hero surface (`->areaHero()`), or a proportional ring chart (`->donut()`).
 
-```php check="ChartWidget,subtitle,bar,groupedBar,line,areaHero,span,WidgetSpan"
+```php check="ChartWidget,subtitle,bar,groupedBar,line,areaHero,donut,span,WidgetSpan"
 ChartWidget::make('revenue-chart', 'Daily revenue')
     ->subtitle('Paid orders in the store time zone')
     ->bar()
     ->span(WidgetSpan::Main);
+```
+
+### Donut chart, Table view, and CSV download (`donut`, `tableView`, `csvDownload`) {#donut-table-csv}
+
+- `->donut()` draws a proportional ring from a single non-negative series (top `6` slices plus an aggregated `"Other"` slice, with absolute values and `%` on palette-independent hue tokens). Returning more than `1` series or any negative value fails that widget alone with `500`.
+- `->tableView()` (off by default) adds a `Chart | Table` segmented toggle in the card header without refetching from the server (`donut` tables also include a `Share` column).
+- `->csvDownload()` (off by default) adds a client-side `Download CSV` button with UTF-8 BOM and spreadsheet formula neutralization.
+
+```php check="ChartWidget,donut,span,WidgetSpan,number,tableView,csvDownload"
+ChartWidget::make('orders-by-status', 'Orders by status')
+    ->donut()
+    ->span(WidgetSpan::Side)
+    ->number()
+    ->tableView()
+    ->csvDownload();
 ```
 
 ### Value formatting (`number`, `money`, `percent`, `currency`) {#format}

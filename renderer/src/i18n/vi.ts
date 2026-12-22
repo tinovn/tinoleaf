@@ -524,6 +524,15 @@ export const vi = {
   appearanceCornersRound: "Tròn",
   appearanceCornersSoft: "Gọn",
   appearanceReset: "Về mặc định",
+  // Biểu đồ tròn, bảng số và tải CSV (1.19)
+  chartViewModeLabel: "Chế độ hiển thị biểu đồ",
+  chartViewChart: "Biểu đồ",
+  chartViewTable: "Bảng số",
+  chartDownloadCsv: "Tải CSV",
+  chartColCategory: "Mục",
+  chartColShare: "Tỷ trọng",
+  chartOtherSlice: "Khác",
+  chartTotalLabel: "Tổng cộng",
   // Khác biệt Việt Nam & che dữ liệu nhạy cảm (1.19)
   csvExportMaskedOption: "Xuất CSV (đã che dữ liệu nhạy cảm)",
   csvExportUnmaskedOption: "Xuất CSV (dữ liệu gốc)",
