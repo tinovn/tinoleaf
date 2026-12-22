@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use JsonException;
 use RuntimeException;
 use stdClass;
@@ -36,6 +37,7 @@ use Tinoleaf\Forms\Components\Radio;
 use Tinoleaf\Forms\Components\Repeater;
 use Tinoleaf\Forms\Components\Select;
 use Tinoleaf\Forms\Components\TagsInput;
+use Tinoleaf\Forms\Components\TextInput;
 use Tinoleaf\Forms\Components\Toggle;
 use Tinoleaf\Forms\ConditionEvaluator;
 use Tinoleaf\Forms\Form;
@@ -53,9 +55,11 @@ use Tinoleaf\Schema\Locale;
 use Tinoleaf\Schema\Record as SchemaRecord;
 use Tinoleaf\Schema\RepeaterItem;
 use Tinoleaf\Schema\Saved;
+use Tinoleaf\Schema\VnTextFormat;
 use Tinoleaf\Support\I18n;
 use Tinoleaf\Support\ValidationText;
 use Tinoleaf\Support\Values;
+use Tinoleaf\Support\VnRules;
 use Tinoleaf\Tables\Columns\Column;
 use Tinoleaf\Tables\Table;
 
@@ -503,6 +507,8 @@ final class RecordWriter
             $targetField->getLabel(),
             $editableSpec,
             $rawBody['value'],
+            $targetField instanceof TextInput ? $targetField->getVnFormat() : null,
+            $targetField instanceof TextInput && $targetField->isPhoneE164(),
         );
         if ($scalarError !== null) {
             return ValidationText::response(
@@ -610,6 +616,8 @@ final class RecordWriter
         string $label,
         EditableCellSpec $spec,
         mixed $rawValue,
+        ?VnTextFormat $vnFormat = null,
+        bool $phoneE164 = false,
     ): array {
         $requiredMsg = static fn (): string => ValidationText::message(
             $locale,
@@ -628,6 +636,13 @@ final class RecordWriter
                 $trimmed = trim($rawValue);
                 if ($trimmed === '') {
                     return $spec->required ? [null, $requiredMsg()] : [null, null];
+                }
+                if ($vnFormat !== null) {
+                    try {
+                        $trimmed = VnRules::normalize($vnFormat, $phoneE164, $trimmed);
+                    } catch (InvalidArgumentException) {
+                        return [null, VnRules::errorMessage($locale, $vnFormat, $label)];
+                    }
                 }
                 if ($spec->max_length !== null && mb_strlen($trimmed, 'UTF-8') > $spec->max_length) {
                     return [null, I18n::repeaterMaxLength($locale, $spec->max_length)];
@@ -840,6 +855,33 @@ final class RecordWriter
         $hidden = $condRes['hidden'];
         /** @var array<string, list<string>> $errors */
         $errors = [];
+
+        foreach ($fields as $field) {
+            $name = $field->getName();
+            if (! ($field instanceof TextInput) || $field->getVnFormat() === null || isset($skipped[$name])) {
+                continue;
+            }
+            if (! array_key_exists($name, $body) || $body[$name] === null) {
+                continue;
+            }
+            $rawText = $body[$name];
+            if (! is_string($rawText)) {
+                $errors[$errorPrefix.$name][] = I18n::get('repeater_expected_string', $locale);
+
+                continue;
+            }
+            if (mb_trim($rawText) === '') {
+                $body[$name] = null;
+
+                continue;
+            }
+            $vnFmt = $field->getVnFormat();
+            try {
+                $body[$name] = VnRules::normalize($vnFmt, $field->isPhoneE164(), $rawText);
+            } catch (InvalidArgumentException) {
+                $errors[$errorPrefix.$name][] = VnRules::errorMessage($locale, $vnFmt, $field->getLabel());
+            }
+        }
 
         foreach ($fields as $field) {
             $name = $field->getName();

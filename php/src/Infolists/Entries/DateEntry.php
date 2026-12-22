@@ -14,6 +14,8 @@ final class DateEntry extends Entry
 
     private bool $formatExplicit = false;
 
+    private bool $lunar = false;
+
     public static function make(string $column): self
     {
         return new self($column);
@@ -47,6 +49,19 @@ final class DateEntry extends Entry
         return $this->formatExplicit;
     }
 
+    /** Shows the Vietnamese lunar date (`UTC+7`) beside the Gregorian date (`schema/v1` 1.19). */
+    public function lunar(bool $lunar = true): self
+    {
+        $this->lunar = $lunar;
+
+        return $this;
+    }
+
+    public function isLunar(): bool
+    {
+        return $this->lunar;
+    }
+
     public function toSchema(): SchemaDateEntry
     {
         return new SchemaDateEntry(
@@ -54,6 +69,7 @@ final class DateEntry extends Entry
             label: $this->resolvedLabel(),
             format: $this->format,
             span: $this->span,
+            lunar: $this->lunar,
         );
     }
 }

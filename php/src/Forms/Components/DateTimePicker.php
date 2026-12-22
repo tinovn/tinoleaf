@@ -15,6 +15,8 @@ final class DateTimePicker extends Field
 {
     private ?string $default = null;
 
+    private bool $lunar = false;
+
     public static function make(string $name): self
     {
         return new self($name);
@@ -30,6 +32,19 @@ final class DateTimePicker extends Field
     public function getDefault(): ?string
     {
         return $this->default;
+    }
+
+    /** Shows Vietnamese lunar calendar dates (`UTC+7`) in the picker and below the input (`schema/v1` 1.19). */
+    public function lunar(bool $lunar = true): self
+    {
+        $this->lunar = $lunar;
+
+        return $this;
+    }
+
+    public function isLunar(): bool
+    {
+        return $this->lunar;
     }
 
     public function fieldValidationRules(): array
@@ -57,6 +72,7 @@ final class DateTimePicker extends Field
             placeholder: $this->optionalText($this->placeholder),
             span: $this->span,
             default: $this->default,
+            lunar: $this->lunar,
         );
     }
 }

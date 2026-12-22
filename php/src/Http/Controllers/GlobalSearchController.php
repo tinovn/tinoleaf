@@ -22,6 +22,8 @@ use Tinoleaf\Search\Search;
 use Tinoleaf\Support\I18n;
 use Tinoleaf\Support\ValidationText;
 use Tinoleaf\Support\Values;
+use Tinoleaf\Tables\Columns\TextColumn;
+use Tinoleaf\Tables\Table;
 
 /**
  * Answers `GET {path}/_search?q=` (`$defs/GlobalSearchResponse`), searching only resources with
@@ -115,11 +117,20 @@ final class GlobalSearchController
             $slug = $resourceClass::slug();
             $pluralLabel = $resourceClass::pluralLabel();
             $icon = $resourceClass::icon();
-            $titleColumn = RecordScope::resolveTitleColumn($resourceClass);
+            $resourceTable = $resourceClass::table(Table::make());
+            $titleColumn = RecordScope::resolveTitleColumn($resourceClass, $resourceTable);
             $hasInfolist = ResourceInspector::hasDeclaredInfolist($resourceClass)
                 && ! $resourceClass::infolist(Infolist::make())->isEmpty();
             $hasForm = ResourceInspector::hasDeclaredForm($resourceClass)
                 && ! $resourceClass::form(Form::make())->isEmpty();
+
+            /** @var list<TextColumn> $maskedColumns */
+            $maskedColumns = [];
+            foreach ($resourceTable->getColumns() as $tblCol) {
+                if ($tblCol instanceof TextColumn && $tblCol->getRelationship() === null && $tblCol->isMasked()) {
+                    $maskedColumns[] = $tblCol;
+                }
+            }
 
             foreach ($records as $record) {
                 $key = Values::key($record->getKey());
@@ -134,14 +145,31 @@ final class GlobalSearchController
                     $href = "{$basePath}/{$slug}?q={$encodedQuery}";
                 }
 
+                $title = RecordScope::formatRecordTitle($resourceClass, $record, $titleColumn);
                 $rawSubtitle = $resourceClass::globalSearchSubtitle($record);
                 $subtitle = ($rawSubtitle !== null && $rawSubtitle !== '') ? $rawSubtitle : null;
+
+                foreach ($maskedColumns as $maskedCol) {
+                    $rawScalar = Values::scalar($record->getAttribute($maskedCol->column()));
+                    if ($rawScalar === null) {
+                        continue;
+                    }
+                    $rawText = (string) $rawScalar;
+                    if ($rawText === '') {
+                        continue;
+                    }
+                    $maskedText = $maskedCol->applyMask($rawText);
+                    $title = str_replace($rawText, $maskedText, $title);
+                    if ($subtitle !== null) {
+                        $subtitle = str_replace($rawText, $maskedText, $subtitle);
+                    }
+                }
 
                 $hits[] = new GlobalSearchHit(
                     resource: $slug,
                     resource_label: $pluralLabel,
                     key: $key,
-                    title: RecordScope::formatRecordTitle($resourceClass, $record, $titleColumn),
+                    title: $title,
                     href: $href,
                     icon: $icon,
                     subtitle: $subtitle,

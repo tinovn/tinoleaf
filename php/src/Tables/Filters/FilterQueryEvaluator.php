@@ -78,9 +78,25 @@ final class FilterQueryEvaluator
         $hiddenMap = array_fill_keys($hiddenColumns, true);
 
         if ($table->hasAutoAdvancedFilters()) {
+            $maskedIdCols = [];
             foreach ($table->getColumns() as $col) {
+                if ($col instanceof TextColumn && $col->isMaskVnId()) {
+                    $maskedIdCols[$col->column()] = true;
+                    $maskedIdCols[$col->name()] = true;
+                }
+            }
+
+            foreach ($table->getColumns() as $col) {
+                if ($col instanceof TextColumn && $col->isMaskVnId()) {
+                    continue;
+                }
                 $colName = self::columnSourceName($col);
-                if ($colName === '' || isset($hiddenMap[$colName]) || self::isBlockedAdvancedColumn($colName)) {
+                if (
+                    $colName === ''
+                    || isset($hiddenMap[$colName])
+                    || isset($maskedIdCols[$colName])
+                    || self::isBlockedAdvancedColumn($colName)
+                ) {
                     continue;
                 }
                 if (self::hasEntryNamed($entries, $colName)) {
@@ -94,7 +110,12 @@ final class FilterQueryEvaluator
 
             foreach ($table->getFilters() as $flt) {
                 $fltName = self::filterSourceName($flt);
-                if ($fltName === '' || isset($hiddenMap[$fltName]) || self::isBlockedAdvancedColumn($fltName)) {
+                if (
+                    $fltName === ''
+                    || isset($hiddenMap[$fltName])
+                    || isset($maskedIdCols[$fltName])
+                    || self::isBlockedAdvancedColumn($fltName)
+                ) {
                     continue;
                 }
                 if (self::hasEntryNamed($entries, $fltName)) {

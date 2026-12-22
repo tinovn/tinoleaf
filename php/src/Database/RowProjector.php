@@ -66,6 +66,7 @@ final class RowProjector
         ?Table $table = null,
         ?array $columns = null,
         bool $includeEditable = false,
+        bool $applyMask = true,
     ): array {
         $recordList = [];
         foreach ($records as $record) {
@@ -142,6 +143,16 @@ final class RowProjector
             $urlsList[$i] = [];
         }
 
+        /** @var array<string, TextColumn> $maskBySource */
+        $maskBySource = [];
+        if ($applyMask) {
+            foreach ($resolvedColumns as $col) {
+                if ($col instanceof TextColumn && $col->getRelationship() === null && $col->isMasked()) {
+                    $maskBySource[$col->column()] = $col;
+                }
+            }
+        }
+
         foreach ($resolvedColumns as $column) {
             $isImage = $column instanceof ImageColumn || $column instanceof SchemaImageColumn;
             if ($isImage) {
@@ -208,15 +219,24 @@ final class RowProjector
                 if ($relSpec !== null) {
                     $fkScalar = Values::scalar($record->getAttribute($sourceCol));
                     $lookupKey = $fkScalar !== null ? (string) $fkScalar : '';
-                    $valuesList[$i][$colName] = ($fkScalar !== null && array_key_exists($lookupKey, $titles))
+                    $cellVal = ($fkScalar !== null && array_key_exists($lookupKey, $titles))
                         ? $titles[$lookupKey]
                         : null;
                 } else {
-                    $valuesList[$i][$colName] = self::formatCellScalar($column, $record, $sourceCol);
+                    $cellVal = self::formatCellScalar($column, $record, $sourceCol);
                 }
 
+                if ($applyMask && $column instanceof TextColumn && $column->isMasked() && is_string($cellVal) && $cellVal !== '') {
+                    $cellVal = $column->applyMask($cellVal);
+                }
+                $valuesList[$i][$colName] = $cellVal;
+
                 if ($descCol !== null && $descCol !== '') {
-                    $valuesList[$i][$descCol] = Values::scalar($record->getAttribute($descCol));
+                    $descVal = Values::scalar($record->getAttribute($descCol));
+                    if ($applyMask && isset($maskBySource[$descCol]) && is_string($descVal) && $descVal !== '') {
+                        $descVal = $maskBySource[$descCol]->applyMask($descVal);
+                    }
+                    $valuesList[$i][$descCol] = $descVal;
                 }
 
                 if ($column instanceof TextColumn && $column->getUrlResolver() !== null) {

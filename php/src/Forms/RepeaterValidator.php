@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tinoleaf\Forms;
 
+use InvalidArgumentException;
 use Tinoleaf\Forms\Components\CheckboxList;
 use Tinoleaf\Forms\Components\DatePicker;
 use Tinoleaf\Forms\Components\DateTimePicker;
@@ -18,8 +19,10 @@ use Tinoleaf\Forms\Components\Textarea;
 use Tinoleaf\Forms\Components\TextInput;
 use Tinoleaf\Forms\Components\Toggle;
 use Tinoleaf\Schema\Locale;
+use Tinoleaf\Schema\VnTextFormat;
 use Tinoleaf\Support\I18n;
 use Tinoleaf\Support\Values;
+use Tinoleaf\Support\VnRules;
 
 /**
  * Validates one visible, unlocked non-repeater sub-field inside a `Repeater` item (`http-contract.md` §4,
@@ -39,7 +42,16 @@ final class RepeaterValidator
         $required = $subField->isRequired();
 
         return match (true) {
-            $subField instanceof TextInput => self::validateText($locale, $required, $subField->getMaxLength(), $rawValue, $present),
+            $subField instanceof TextInput => self::validateText(
+                $locale,
+                $required,
+                $subField->getMaxLength(),
+                $rawValue,
+                $present,
+                $subField->getLabel(),
+                $subField->getVnFormat(),
+                $subField->isPhoneE164(),
+            ),
             $subField instanceof Textarea => self::validateText($locale, $required, $subField->getMaxLength(), $rawValue, $present),
             $subField instanceof Select,
             $subField instanceof Radio => self::validateChoice($locale, $required, $subField->getStaticChoices(), $rawValue, $present),
@@ -64,6 +76,9 @@ final class RepeaterValidator
         ?int $maxLength,
         mixed $rawValue,
         bool $present,
+        string $label = '',
+        ?VnTextFormat $vnFormat = null,
+        bool $phoneE164 = false,
     ): array {
         if (! $present || $rawValue === null) {
             if ($required) {
@@ -77,7 +92,21 @@ final class RepeaterValidator
             return ['value' => null, 'keep' => false, 'error' => I18n::get('repeater_expected_string', $locale)];
         }
 
-        if ($required && mb_trim($rawValue) === '') {
+        if ($vnFormat !== null) {
+            if (mb_trim($rawValue) === '') {
+                if ($required) {
+                    return ['value' => null, 'keep' => false, 'error' => I18n::get('repeater_required_field', $locale)];
+                }
+
+                return ['value' => null, 'keep' => true, 'error' => null];
+            }
+
+            try {
+                $rawValue = VnRules::normalize($vnFormat, $phoneE164, $rawValue);
+            } catch (InvalidArgumentException) {
+                return ['value' => null, 'keep' => false, 'error' => VnRules::errorMessage($locale, $vnFormat, $label)];
+            }
+        } elseif ($required && mb_trim($rawValue) === '') {
             return ['value' => null, 'keep' => false, 'error' => I18n::get('repeater_required_field', $locale)];
         }
 

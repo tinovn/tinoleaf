@@ -36,13 +36,13 @@ final class ColumnsBuilderTest extends TestCase
         $fixtureColumns = $fixture['table']['columns'];
         $wantColumns = array_values(array_map(
             static function (array $col): array {
-                unset($col['editable'], $col['in_words'], $col['lunar']);
+                unset($col['editable']);
 
                 return $col;
             },
             array_filter(
                 $fixtureColumns,
-                static fn (array $col): bool => $col['type'] !== 'image' && ! isset($col['masked']),
+                static fn (array $col): bool => $col['type'] !== 'image',
             ),
         ));
 
@@ -60,12 +60,16 @@ final class ColumnsBuilderTest extends TestCase
                     ->url(static fn (object $r): string => '/admin/items/1'),
             ],
             [
+                'TextColumn',
+                TextColumn::make('phone')->mono()->maskVnPhone(),
+            ],
+            [
                 'NumberColumn',
                 NumberColumn::make('weight')->decimals(2)->suffix('kg')->sum()->min()->max(),
             ],
             [
                 'MoneyColumn',
-                MoneyColumn::make('amount')->currency('USD')->decimals(2)->sum()->avg(),
+                MoneyColumn::make('amount')->currency('USD')->decimals(2)->sum()->avg()->inWords(),
             ],
             [
                 'BadgeColumn',
@@ -77,7 +81,7 @@ final class ColumnsBuilderTest extends TestCase
             ],
             [
                 'DateColumn',
-                DateColumn::make('due_on')->label('Due')->date(),
+                DateColumn::make('due_on')->label('Due')->date()->lunar(),
             ],
         ];
 
