@@ -52,7 +52,22 @@ for (const mode of MODES) {
     await shoot(page, `trang-tuy-bien-${mode.name}`);
     await page.goto("/admin/orders");
     await expect(page.getByRole("tab", { name: /^Chờ xử lý\s+\d/ })).toBeVisible();
+    await expect(page.getByTestId("selection-summary-bar")).toBeVisible();
     await shoot(page, `loi-tat-don-hang-${mode.name}`);
+    await shoot(page, `thanh-tong-don-hang-${mode.name}`);
+    if (mode.width < 768) {
+      await page.setViewportSize({ width: 1024, height: mode.height });
+    }
+    const orderChecks = page.getByRole("table", { name: "Danh sách đơn hàng" }).locator("tbody").getByRole("checkbox");
+    await orderChecks.nth(0).click();
+    await orderChecks.nth(1).click();
+    if (mode.width < 768) {
+      await page.setViewportSize({ width: mode.width, height: mode.height });
+    }
+    await expect(page.getByTestId("selection-summary-bar")).toHaveAttribute("data-summary-mode", "selected");
+    await shoot(page, `thanh-tong-da-chon-${mode.name}`);
+    await page.getByTestId("selection-summary-bar").getByRole("button", { name: "Xem tổng toàn bảng" }).click();
+    await expect(page.getByTestId("selection-summary-bar")).toHaveAttribute("data-summary-mode", "all");
     await expect(page.getByRole("button", { name: "Tuỳ chỉnh bảng" })).toBeVisible();
     await page.getByRole("button", { name: "Tuỳ chỉnh bảng" }).click();
     await expect(page.getByRole("dialog", { name: "Tuỳ chỉnh bảng" })).toBeVisible();
