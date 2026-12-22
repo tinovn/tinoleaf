@@ -41,6 +41,16 @@ export const DEMO_INDUSTRIES: readonly DemoIndustryCatalogEntry[] = [
     corners: "round",
     load: () => import("./phong-kham/index.ts"),
   },
+  {
+    id: "ban-hang",
+    name: "Cửa hàng bán lẻ",
+    description: "Theo dõi đơn hàng tại quầy và trực tuyến, tồn sản phẩm, phân hạng khách hàng thân thiết và chương trình khuyến mãi.",
+    icon: "tag",
+    palette: "leaf",
+    font: "inter",
+    corners: "round",
+    load: () => import("./ban-hang/index.ts"),
+  },
 ];
 
 export const ALL_DEMO_PANEL_IDS: readonly Slug[] = Array.from(
