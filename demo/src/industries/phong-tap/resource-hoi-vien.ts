@@ -81,11 +81,31 @@ export const hoiVienResource: DemoResourceSpec = {
     spec: {
       items: [
         { id: "pt-kpi-active", label: "Hội viên đang hoạt động", format: "number", icon: "users", color: "success", filter_tab: "dang-hoat-dong" },
-        { id: "pt-kpi-expiring", label: "Sắp hết hạn trong 14 ngày", format: "number", icon: "clock", color: "warning", filter_tab: "sap-het-han" },
+        { id: "pt-kpi-expiring", label: "Sắp hết hạn (14 ngày)", format: "number", icon: "clock", color: "warning", filter_tab: "sap-het-han" },
         { id: "pt-kpi-paused", label: "Đang tạm bảo lưu", format: "number", icon: "hourglass", color: "info", filter_tab: "tam-bao-luu" },
         { id: "pt-kpi-retention", label: "Tỉ lệ thẻ còn hiệu lực", format: "percent", icon: "check", color: "success" },
       ],
+      charts_label: "Xem biểu đồ trạng thái hội viên",
     },
+    charts: [
+      {
+        type: "chart",
+        schema: {
+          type: "chart",
+          id: "pt-list-chart-status",
+          title: "Phân bổ hội viên theo trạng thái thẻ",
+          variant: "donut",
+          format: "number",
+        },
+        compute: ({ db }) => {
+          const all = db.records("hoi-vien");
+          return {
+            labels: MEMBER_STATUS_BADGES.map((b) => b.label),
+            series: [{ name: "Hội viên", values: MEMBER_STATUS_BADGES.map((b) => all.filter((r) => r.status === b.value).length) }],
+          };
+        },
+      },
+    ],
     compute: (db) => {
       const all = db.records("hoi-vien");
       const active = all.filter((r) => r.status === "dang_hoat_dong").length;
@@ -93,12 +113,32 @@ export const hoiVienResource: DemoResourceSpec = {
       const paused = all.filter((r) => r.status === "tam_bao_luu").length;
       const retention = all.length > 0 ? Number((((active + expiring) / all.length) * 100).toFixed(1)) : 0;
       return [
-        { id: "pt-kpi-active", value: active },
-        { id: "pt-kpi-expiring", value: expiring },
-        { id: "pt-kpi-paused", value: paused },
-        { id: "pt-kpi-retention", value: retention },
+        { id: "pt-kpi-active", value: active, note: "Nhấp để lọc thẻ hoạt động" },
+        { id: "pt-kpi-expiring", value: expiring, note: "Nhấp để lọc nhóm sắp hết hạn" },
+        { id: "pt-kpi-paused", value: paused, note: "Nhấp để lọc thẻ tạm bảo lưu" },
+        { id: "pt-kpi-retention", value: retention, note: "Tính trên tổng hội viên hiện hữu" },
       ];
     },
+  },
+  quickViewInfolist: {
+    columns: 1,
+    sections: [
+      {
+        title: "Tóm tắt thẻ hội viên",
+        columns: 1,
+        entries: [
+          { type: "text", name: "code", label: "Mã hội viên", mono: true, copyable: true },
+          { type: "badge", name: "status", label: "Trạng thái thẻ", options: MEMBER_STATUS_BADGES },
+          { type: "text", name: "full_name", label: "Họ và tên" },
+          { type: "text", name: "phone", label: "Số điện thoại", copyable: true },
+          { type: "text", name: "plan.name", label: "Gói tập hiện tại" },
+          { type: "text", name: "trainer.name", label: "Huấn luyện viên" },
+          { type: "date", name: "end_date", label: "Ngày hết hạn", format: "date", lunar: true },
+          { type: "number", name: "remaining_days", label: "Số ngày còn lại", suffix: "ngày" },
+          { type: "number", name: "checkin_count_month", label: "Buổi tập trong tháng", suffix: "buổi" },
+        ],
+      },
+    ],
   },
   table: {
     quick_view: true,

@@ -27,6 +27,7 @@ import {
 export default defineIndustry({
   id: "phong-tap",
   name: "Phòng tập",
+  shortName: "Phòng tập",
   description:
     "Quản lý thẻ hội viên theo hạn gói tập, danh mục gói tập, lịch lớp tập nhóm, huấn luyện viên cá nhân và phiếu thu gia hạn.",
   icon: "bolt",
