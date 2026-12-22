@@ -57,26 +57,38 @@ fn app() -> Application {
                 StatsWidget::make("stats-spark")
                     .stat(
                         Stat::money("Doanh thu", |_| async {
-                            Ok(StatValue::new(140_570_000_i64)
-                                .sparkline([12_500_000_i64, 18_400_000, 15_200_000, 22_100_000]))
+                            Ok(StatValue::new(140_570_000_i64).sparkline([
+                                12_500_000_i64,
+                                18_400_000,
+                                15_200_000,
+                                22_100_000,
+                            ]))
                         })
                         .color(Color::Success),
                     )
                     .stat(Stat::number("Đơn hàng một ngày", |_| async {
                         Ok(StatValue::new(5_i64).sparkline([5_i64]))
                     }))
-                    .stat(Stat::number("Đơn hàng cũ", |_| async { Ok(StatValue::new(10_i64)) })),
+                    .stat(Stat::number("Đơn hàng cũ", |_| async {
+                        Ok(StatValue::new(10_i64))
+                    })),
             )
-            .widget(StatsWidget::make("stats-spark-too-long").stat(Stat::number("Quá dài", |_| async {
-                let points: Vec<i64> = (0..61).collect();
-                Ok(StatValue::new(61_i64).sparkline(points))
-            })))
-            .widget(StatsWidget::make("stats-spark-nan").stat(Stat::number("Có NaN", |_| async {
-                Ok(StatValue::new(10_i64).sparkline([1.0_f64, f64::NAN, 3.0]))
-            })))
-            .widget(StatsWidget::make("stats-spark-inf").stat(Stat::number("Có Inf", |_| async {
-                Ok(StatValue::new(10_i64).sparkline([1.0_f64, f64::INFINITY]))
-            })))
+            .widget(
+                StatsWidget::make("stats-spark-too-long").stat(Stat::number("Quá dài", |_| async {
+                    let points: Vec<i64> = (0..61).collect();
+                    Ok(StatValue::new(61_i64).sparkline(points))
+                })),
+            )
+            .widget(
+                StatsWidget::make("stats-spark-nan").stat(Stat::number("Có NaN", |_| async {
+                    Ok(StatValue::new(10_i64).sparkline([1.0_f64, f64::NAN, 3.0]))
+                })),
+            )
+            .widget(
+                StatsWidget::make("stats-spark-inf").stat(Stat::number("Có Inf", |_| async {
+                    Ok(StatValue::new(10_i64).sparkline([1.0_f64, f64::INFINITY]))
+                })),
+            )
     });
     common::configure_with(provider).create()
 }
@@ -139,7 +151,10 @@ async fn stat_sparkline_emits_valid_omits_short_and_rejects_too_long_or_non_fini
     let ok = widget(&app, &admin, "stats-spark").await.assert_ok().json();
     assert_schema("StatsData", &ok);
     let stats: &Vec<Value> = ok["stats"].as_array().unwrap();
-    assert_eq!(stats[0]["sparkline"], json!([12_500_000, 18_400_000, 15_200_000, 22_100_000]));
+    assert_eq!(
+        stats[0]["sparkline"],
+        json!([12_500_000, 18_400_000, 15_200_000, 22_100_000])
+    );
     // 1-point sparkline is omitted to satisfy minItems: 2.
     assert!(stats[1].get("sparkline").is_none());
     // Default stat without sparkline omits the key completely.

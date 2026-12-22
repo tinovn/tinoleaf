@@ -41,7 +41,7 @@ func order(t *testing.T, c *laraveltest.Client, code string, total int64, status
 }
 
 type stat struct {
-	Label         string    `json:"label"`
+	Label         string `json:"label"`
 	Value         float64
 	Description   string
 	PreviousValue string    `json:"previous_value"`

@@ -318,11 +318,7 @@ fn format_grouped(amount: i64) -> String {
         }
         grouped.push(ch);
     }
-    if negative {
-        format!("-{grouped}")
-    } else {
-        grouped
-    }
+    if negative { format!("-{grouped}") } else { grouped }
 }
 
 fn format_vnd(amount: i64) -> String {
