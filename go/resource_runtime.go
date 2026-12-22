@@ -92,7 +92,7 @@ func (c *compiledResource[M, U]) viewable(ctx context.Context, user *U, raw stri
 	if err != nil {
 		return can, "", nil, nil, err
 	}
-	actions, err := c.pageActionsFor(ctx, user, record)
+	actions, err := c.pageActionsFor(ctx, user, record, can.Trashed)
 	if err != nil {
 		return can, "", nil, nil, err
 	}
@@ -116,8 +116,8 @@ func (c *compiledResource[M, U]) listHeaderActions(ctx context.Context, user *U)
 	return out, nil
 }
 
-func (c *compiledResource[M, U]) pageActionsFor(ctx context.Context, user *U, record *M) ([]schema.CustomAction, error) {
-	if len(c.m.pageHeaderActions) == 0 {
+func (c *compiledResource[M, U]) pageActionsFor(ctx context.Context, user *U, record *M, trashed bool) ([]schema.CustomAction, error) {
+	if trashed || len(c.m.pageHeaderActions) == 0 {
 		return nil, nil
 	}
 	var out []schema.CustomAction

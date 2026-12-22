@@ -410,6 +410,7 @@ func resolveRelationTable[C any, U auth.Authenticatable](
 		compiled.stripEditableColumns()
 		compiled.stripShortcuts()
 	}
+	compiled.schema.QuickView = false
 	return compiled, nil
 }
 
