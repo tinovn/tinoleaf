@@ -138,3 +138,20 @@ it("fills height across states, keeps KPI cards top-aligned, and centers empty/e
   expect(errorCenter?.className).toContain("flex-col");
   expect(errorCenter?.className).toContain("h-full");
 });
+
+it("renders Sparkline inside KPI cards with semantic hue colors and omits it when missing or fewer than 2 points", async () => {
+  const sparkData = fixture<StatsData>("stats-data.shop-sparkline");
+  const { container } = renderWidget(<StatsWidget widget={widget} ctx={ctx} />, () => Promise.resolve(sparkData));
+
+  expect(await screen.findByText("Doanh thu kỳ này")).toBeTruthy();
+  const sparkWraps = container.querySelectorAll('[data-kpi-sparkline="true"]');
+  expect(sparkWraps).toHaveLength(2);
+  expect(sparkWraps[0]?.querySelector("polyline.stroke-hue-green")).toBeTruthy();
+  expect(sparkWraps[1]?.querySelector("polyline.stroke-hue-blue")).toBeTruthy();
+});
+
+it("does not render sparkline wrapper for legacy stats without sparkline points", async () => {
+  const { container } = renderWidget(<StatsWidget widget={widget} ctx={ctx} />, ok);
+  expect(await screen.findByText("Doanh thu tháng")).toBeTruthy();
+  expect(container.querySelectorAll('[data-kpi-sparkline="true"]')).toHaveLength(0);
+});

@@ -47,7 +47,7 @@ final class AdminAccessTest extends TestCase
         $this->assertSame('/admin', $admin->getPath());
         $this->assertSame('/warehouse', $warehouse->getPath());
         $this->assertCount(6, $admin->getResources());
-        $this->assertCount(4, $admin->getWidgets());
+        $this->assertCount(5, $admin->getWidgets());
         $this->assertCount(2, $warehouse->getResources());
     }
 

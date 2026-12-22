@@ -118,6 +118,8 @@ type ChartWidget[U auth.Authenticatable] struct {
 	everySet      bool
 	ranges        []schema.ChartRangeOption
 	defaultRange  string
+	tableView     bool
+	csvDownload   bool
 	fetch         func(ctx WidgetContext[U]) (ChartData, error)
 }
 
@@ -175,6 +177,24 @@ func (w *ChartWidget[U]) Line() *ChartWidget[U] {
 // AreaHero selects the hero dark-surface single-series area chart variant.
 func (w *ChartWidget[U]) AreaHero() *ChartWidget[U] {
 	w.variant = schema.ChartVariantAreaHero
+	return w
+}
+
+// Donut selects the proportional ring chart variant (single non-negative series).
+func (w *ChartWidget[U]) Donut() *ChartWidget[U] {
+	w.variant = schema.ChartVariantDonut
+	return w
+}
+
+// TableView enables or disables the "Biểu đồ | Bảng số" toggle in the card header. Default: false.
+func (w *ChartWidget[U]) TableView(on bool) *ChartWidget[U] {
+	w.tableView = on
+	return w
+}
+
+// CSVDownload enables or disables the client-side CSV download button in the card header. Default: false.
+func (w *ChartWidget[U]) CSVDownload(on bool) *ChartWidget[U] {
+	w.csvDownload = on
 	return w
 }
 
@@ -327,6 +347,8 @@ func (w *ChartWidget[U]) Schema() schema.ChartWidget {
 		Every:         w.every,
 		Ranges:        ranges,
 		DefaultRange:  w.defaultRange,
+		TableView:     w.tableView,
+		CSVDownload:   w.csvDownload,
 	}
 }
 
@@ -439,6 +461,11 @@ func validateChartData(id string, variant schema.ChartVariant, raw ChartData) (s
 			"chart widget `%s` with variant `area_hero` returned %d series; at most 1 is allowed", id, len(raw.series),
 		)
 	}
+	if variant == schema.ChartVariantDonut && len(raw.series) > 1 {
+		return schema.ChartWidgetData{}, fmt.Errorf(
+			"chart widget `%s` with variant `donut` returned %d series; at most 1 is allowed", id, len(raw.series),
+		)
+	}
 
 	labels := make([]string, len(raw.labels))
 	copy(labels, raw.labels)
@@ -463,6 +490,11 @@ func validateChartData(id string, variant schema.ChartVariant, raw ChartData) (s
 			}
 			if v == 0 {
 				v = 0
+			}
+			if variant == schema.ChartVariantDonut && v < 0 {
+				return schema.ChartWidgetData{}, fmt.Errorf(
+					"chart widget `%s` with variant `donut` series %q has a negative value at index %d", id, entry.name, i,
+				)
 			}
 			values[i] = v
 		}
