@@ -121,7 +121,7 @@ describe("ListKpiHeader", () => {
     expect(await within(strip).findByText("12")).toBeTruthy();
     expect(within(strip).getByText("Hôm nay: +3")).toBeTruthy();
     expect(within(strip).getByText("0")).toBeTruthy();
-    expect(within(strip).getByText("140,6\u00a0tr")).toBeTruthy();
+    expect(within(strip).getByText("140,6 tr")).toBeTruthy();
     expect(within(strip).getByText("Không tải được")).toBeTruthy();
     // Table rows remain intact below the strip.
     expect(await screen.findByText("DH-001")).toBeTruthy();

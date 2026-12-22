@@ -3,11 +3,10 @@
 // and network errors without touching the table below, toggles preset TableTabs on click, and mounts optional
 // detail ChartWidgets lazily inside a closed-by-default `Collapsible` (0 chart requests until expanded).
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Collapsible,
   KpiStrip,
-  Skeleton,
   type DuoIconName,
   type Hue,
   type KpiStripItem,
@@ -29,8 +28,7 @@ import type {
   Table,
 } from "../../schema";
 import { resolvedDefaultTab, selectPresetTab, type ListState } from "./use-list-params";
-
-const LazyListKpiHeaderCharts = lazy(() => import("./list-kpi-header-charts"));
+import { ListKpiHeaderCharts } from "./list-kpi-header-charts";
 
 const HUE: Record<Color, Hue> = {
   success: "green",
@@ -83,6 +81,12 @@ export function ListKpiHeader({
   const api = useApi();
   const t = useText();
   const [chartsOpen, setChartsOpen] = useState(false);
+  const [hasOpenedCharts, setHasOpenedCharts] = useState(false);
+
+  const handleChartsOpenChange = (open: boolean) => {
+    setChartsOpen(open);
+    if (open) setHasOpenedCharts(true);
+  };
 
   const query = useQuery({
     queryKey: queryKeys.listKpis(resource),
@@ -217,14 +221,10 @@ export function ListKpiHeader({
       {charts.length > 0 && (
         <Collapsible
           open={chartsOpen}
-          onOpenChange={setChartsOpen}
+          onOpenChange={handleChartsOpenChange}
           title={spec.charts_label ?? t.listKpisToggleCharts}
         >
-          {chartsOpen && (
-            <Suspense fallback={<Skeleton className="h-56 w-full rounded-card" />}>
-              <LazyListKpiHeaderCharts charts={charts} ctx={widgetCtx} />
-            </Suspense>
-          )}
+          {hasOpenedCharts && <ListKpiHeaderCharts charts={charts} ctx={widgetCtx} />}
         </Collapsible>
       )}
     </div>

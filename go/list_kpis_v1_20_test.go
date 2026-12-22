@@ -35,6 +35,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/web"
 
 	tinoleaf "github.com/tinovn/tinoleaf/go"
 	"github.com/tinovn/tinoleaf/go/internal/schematest"
@@ -93,6 +94,7 @@ type kpiFixture struct {
 	c                                    *laraveltest.Client
 	admin, hcm, hn, restricted, customer *laraveltest.Client
 	orderSQLCount                        *atomic.Int64
+	reportedCount                        *atomic.Int64
 }
 
 func newListKPIsApp(t *testing.T) kpiFixture {
@@ -337,10 +339,16 @@ func newListKPIsApp(t *testing.T) kpiFixture {
 		Resource(batchFail)
 
 	orderSQLCount := &atomic.Int64{}
+	reportedCount := &atomic.Int64{}
 	c := laraveltest.New(t, laravel.Options{
 		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
 		Migrations: migrations,
 		Packages:   []laravel.Package{tinoleaf.New(panel)},
+		Errors: web.Errors{
+			Report: func(_ context.Context, _ error) {
+				reportedCount.Add(1)
+			},
+		},
 		QueryListener: func(_ context.Context, q db.ExecutedQuery) {
 			if strings.Contains(strings.ToLower(q.SQL), "adv_orders") {
 				orderSQLCount.Add(1)
@@ -363,6 +371,7 @@ func newListKPIsApp(t *testing.T) kpiFixture {
 		restricted:    c.ActingAs(makeUser(t, c, kpiRestrictedEmail, true, false)),
 		customer:      c.ActingAs(makeUser(t, c, kpiCustomerEmail, false, false)),
 		orderSQLCount: orderSQLCount,
+		reportedCount: reportedCount,
 	}
 }
 
@@ -418,8 +427,12 @@ func TestListKPIsBackwardCompatAndAuthOrder(t *testing.T) {
 func TestListKPIsErrorIsolation(t *testing.T) {
 	f := newListKPIsApp(t)
 
-	// Per-tile errors -> 200 with isolated error: true and no leaked SQL.
+	// Per-tile errors -> 200 with isolated error: true, reported once per failed tile, and no leaked SQL.
+	f.reportedCount.Store(0)
 	body := []byte(f.admin.Get("/admin/_list-kpis/faulty").AssertOK().Body)
+	if got := f.reportedCount.Load(); got != 3 {
+		t.Fatalf("faulty reported %d errors, want 3", got)
+	}
 	schematest.Assert(t, "ListKpisData", body)
 	if strings.Contains(string(body), "secret_col") || strings.Contains(string(body), "private_table") {
 		t.Fatalf("leaked internal error in JSON: %s", body)
@@ -443,8 +456,12 @@ func TestListKPIsErrorIsolation(t *testing.T) {
 		t.Fatalf("item 4 = %+v", data.Items[4])
 	}
 
-	// Whole-batch failure -> always 200 with all tiles error: true and no leaked DB host.
+	// Whole-batch failure -> always 200 with all tiles error: true, reported exactly once, and no leaked DB host.
+	f.reportedCount.Store(0)
 	batchBody := []byte(f.admin.Get("/admin/_list-kpis/batch-fail").AssertOK().Body)
+	if got := f.reportedCount.Load(); got != 1 {
+		t.Fatalf("batch-fail reported %d errors, want 1", got)
+	}
 	schematest.Assert(t, "ListKpisData", batchBody)
 	if strings.Contains(string(batchBody), "secret_db_host") {
 		t.Fatalf("leaked batch error in JSON: %s", batchBody)

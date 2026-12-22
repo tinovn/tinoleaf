@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -442,7 +443,7 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 }
 
 type orderKPICell struct {
-	val float64
+	val int64
 }
 
 func (c *orderKPICell) Scan(src any) error {
@@ -451,34 +452,46 @@ func (c *orderKPICell) Scan(src any) error {
 		return nil
 	}
 	switch v := src.(type) {
-	case float64:
-		c.val = v
-	case float32:
-		c.val = float64(v)
 	case int64:
-		c.val = float64(v)
+		c.val = v
 	case int32:
-		c.val = float64(v)
+		c.val = int64(v)
 	case int:
-		c.val = float64(v)
+		c.val = int64(v)
 	case uint64:
-		c.val = float64(v)
+		if v > math.MaxInt64 {
+			return fmt.Errorf("orderKPICell: uint64 %d overflows int64", v)
+		}
+		c.val = int64(v)
 	case []byte:
-		f, err := strconv.ParseFloat(strings.TrimSpace(string(v)), 64)
+		parsed, err := parseIntegerDecimal(string(v))
 		if err != nil {
 			return err
 		}
-		c.val = f
+		c.val = parsed
 	case string:
-		f, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
+		parsed, err := parseIntegerDecimal(v)
 		if err != nil {
 			return err
 		}
-		c.val = f
+		c.val = parsed
 	default:
 		return fmt.Errorf("orderKPICell: unsupported type %T", src)
 	}
 	return nil
+}
+
+func parseIntegerDecimal(raw string) (int64, error) {
+	s := strings.TrimSpace(raw)
+	intPart, fracPart, hasDot := strings.Cut(s, ".")
+	if hasDot {
+		for i := 0; i < len(fracPart); i++ {
+			if fracPart[i] != '0' {
+				return 0, fmt.Errorf("orderKPICell: non-integer decimal %q", raw)
+			}
+		}
+	}
+	return strconv.ParseInt(intPart, 10, 64)
 }
 
 // docs:start order-list-kpis
@@ -527,10 +540,10 @@ func loadOrderListKPIs(ctx context.Context, w tinoleaf.WidgetContext[models.User
 		return nil, err
 	}
 	return []tinoleaf.ListKPIResult{
-		{ID: "pending", Value: tinoleaf.KPIVal(agg.Pending.val)},
-		{ID: "shipping", Value: tinoleaf.KPIVal(agg.Shipping.val)},
-		{ID: "paid-revenue", Value: tinoleaf.KPIVal(agg.PaidRevenue.val)},
-		{ID: "cancelled", Value: tinoleaf.KPIVal(agg.Cancelled.val)},
+		{ID: "pending", Value: tinoleaf.KPIVal(float64(agg.Pending.val))},
+		{ID: "shipping", Value: tinoleaf.KPIVal(float64(agg.Shipping.val))},
+		{ID: "paid-revenue", Value: tinoleaf.KPIVal(float64(agg.PaidRevenue.val))},
+		{ID: "cancelled", Value: tinoleaf.KPIVal(float64(agg.Cancelled.val))},
 	}, nil
 }
 
@@ -555,18 +568,16 @@ func loadOrdersListTrend(w tinoleaf.WidgetContext[models.User]) (tinoleaf.ChartD
 	start := todayStart.AddDate(0, 0, -(days - 1))
 	end := todayStart.AddDate(0, 0, 1)
 
-	dayKeys := make([]string, days)
 	labels := make([]string, days)
 	indexByKey := make(map[string]int, days)
 	for i := range days {
 		d := start.AddDate(0, 0, i)
-		key := d.Format("2006-01-02")
-		dayKeys[i] = key
 		labels[i] = d.Format("02/01")
-		indexByKey[key] = i
+		indexByKey[d.Format("2006-01-02")] = i
 	}
 
 	orders, err := orderQuery(w, w.User).
+		Select("placed_at").
 		Where("placed_at", ">=", start.UTC()).
 		Where("placed_at", "<", end.UTC()).
 		Get(w)
@@ -583,7 +594,6 @@ func loadOrdersListTrend(w tinoleaf.WidgetContext[models.User]) (tinoleaf.ChartD
 			total++
 		}
 	}
-	_ = dayKeys
 	return tinoleaf.NewChartData(labels).
 		Summary(fmt.Sprintf("%d đơn", total)).
 		Series(tinoleaf.NewChartSeries("Số đơn", counts).Color(schema.ColorInfo)), nil

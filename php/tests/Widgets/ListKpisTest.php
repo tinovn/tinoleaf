@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tinoleaf\Tests\Widgets;
 
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -14,6 +15,7 @@ use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
+use Throwable;
 use Tinoleaf\Exceptions\PanelConfigurationException;
 use Tinoleaf\Panel;
 use Tinoleaf\PanelProvider;
@@ -186,11 +188,22 @@ final class ListKpisTest extends TestCase
             ],
         ], $res->json());
 
+        $reported = [];
+        $handler = $this->app->make(ExceptionHandler::class);
+        if (method_exists($handler, 'reportable')) {
+            $handler->reportable(static function (Throwable $e) use (&$reported): bool {
+                $reported[] = $e;
+
+                return false;
+            });
+        }
+
         $batchRes = $this->actingAs($admin)->getJson('/admin/_list-kpis/batch-fail');
         $batchRes->assertOk();
         $batchRaw = (string) $batchRes->getContent();
         JsonSchema::assert('ListKpisData', $batchRaw);
         $this->assertStringNotContainsString('secret_db_host', $batchRaw);
+        $this->assertCount(1, $reported, 'loadBatch failure must call report() exactly once.');
         $this->assertSame([
             'items' => [
                 ['id' => 'first', 'error' => true],

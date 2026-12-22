@@ -74,20 +74,30 @@ fn decode_i64(row: &DbRow, idx: usize) -> laravel::Result<i64> {
         return Ok(opt.unwrap_or(0));
     }
     if let Ok(opt) = row.try_get::<Option<u64>>(idx) {
-        return Ok(opt.unwrap_or(0) as i64);
+        return match opt {
+            None => Ok(0),
+            Some(v) => i64::try_from(v).map_err(|_| laravel::abort_with(500, "KPI aggregate overflows i64")),
+        };
     }
-    if let Ok(opt) = row.try_get::<Option<Decimal>>(idx) {
-        return Ok(match opt {
-            None => 0,
-            Some(dec) => {
-                let text = dec.to_string();
-                text.parse::<i64>()
-                    .or_else(|_| text.parse::<f64>().map(|v| v as i64))
-                    .unwrap_or(0)
+    match row.try_get::<Option<Decimal>>(idx)? {
+        None => Ok(0),
+        Some(dec) => {
+            let text = dec.to_string();
+            let (int_part, frac_part) = match text.split_once('.') {
+                Some((whole, frac)) => (whole, Some(frac)),
+                None => (text.as_str(), None),
+            };
+            if frac_part.is_some_and(|frac| frac.bytes().any(|b| b != b'0')) {
+                return Err(laravel::abort_with(
+                    500,
+                    format!("KPI aggregate expected integer decimal, got `{text}`"),
+                ));
             }
-        });
+            int_part
+                .parse::<i64>()
+                .map_err(|_| laravel::abort_with(500, format!("KPI aggregate `{text}` overflows i64")))
+        }
     }
-    Ok(row.try_get::<Option<f64>>(idx)?.unwrap_or(0.0) as i64)
 }
 
 /// Resource with `load_batch` (1 SQL query) + 2 detail charts (one WITHOUT explicit `.can_view(..)`
@@ -512,8 +522,16 @@ fn test_panel() -> Panel<User> {
         .resource::<BatchFailResource>()
 }
 
+static REPORTED_ERRORS: AtomicUsize = AtomicUsize::new(0);
+
 fn create_app() -> Application {
-    configure_with(TinoleafServiceProvider::<TestRenderer>::new().panel(test_panel)).create()
+    configure_with(TinoleafServiceProvider::<TestRenderer>::new().panel(test_panel))
+        .with_errors(|errors, _| {
+            errors.report_all(|_| {
+                REPORTED_ERRORS.fetch_add(1, Ordering::SeqCst);
+            });
+        })
+        .create()
 }
 
 async fn seed_order(code: &str, branch: &str, status: &str, total: i64, trashed: bool) -> KpiOrder {
@@ -638,12 +656,18 @@ async fn per_tile_and_whole_batch_error_isolation(app: Application) {
     let admin = user("admin").await;
 
     // Per-tile errors: ok, Err, NaN, Infinity, empty note -> 200 with isolated `error: true` and no leaked SQL.
+    REPORTED_ERRORS.store(0, Ordering::SeqCst);
     let res = app
         .get("/admin/_list-kpis/faulty")
         .header("accept", "application/json")
         .acting_as(&admin)
         .await;
     res.assert_ok();
+    assert_eq!(
+        REPORTED_ERRORS.load(Ordering::SeqCst),
+        3,
+        "err-tile, nan-tile, and inf-tile must each be reported once"
+    );
     let body = res.json();
     assert_schema("ListKpisData", &body);
     let raw = serde_json::to_string(&body).unwrap();
@@ -662,13 +686,19 @@ async fn per_tile_and_whole_batch_error_isolation(app: Application) {
         })
     );
 
-    // Whole-batch failure -> always 200 with every tile `error: true` and no leaked DB host.
+    // Whole-batch failure -> always 200 with every tile `error: true`, reported once, and no leaked DB host.
+    REPORTED_ERRORS.store(0, Ordering::SeqCst);
     let batch_res = app
         .get("/admin/_list-kpis/batch-fail")
         .header("accept", "application/json")
         .acting_as(&admin)
         .await;
     batch_res.assert_ok();
+    assert_eq!(
+        REPORTED_ERRORS.load(Ordering::SeqCst),
+        1,
+        "load_batch failure must be reported exactly once"
+    );
     let batch_body = batch_res.json();
     assert_schema("ListKpisData", &batch_body);
     let batch_raw = serde_json::to_string(&batch_body).unwrap();

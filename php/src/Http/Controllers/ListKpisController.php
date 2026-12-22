@@ -43,7 +43,7 @@ final class ListKpisController
         }
 
         if (! $resourceClass::canViewAny($user)) {
-            return self::errorResponse(403, 'Forbidden');
+            return self::errorResponse(403, 'This action is unauthorized.');
         }
 
         $context = new WidgetContext(

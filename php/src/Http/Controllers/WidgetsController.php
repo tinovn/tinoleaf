@@ -159,7 +159,7 @@ final class WidgetsController
     }
 
     /**
-     * @return array{0: ?Widget, 1: ?CustomPage, 2: ?class-string<resource>}
+     * @return array{0: ?Widget, 1: ?CustomPage, 2: ?class-string<\Tinoleaf\Resource>}
      */
     private static function findWidget(Panel $panel, string $id): array
     {

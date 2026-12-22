@@ -497,20 +497,30 @@ fn decode_kpi_i64(row: &DbRow, idx: usize) -> laravel::Result<i64> {
         return Ok(opt.unwrap_or(0));
     }
     if let Ok(opt) = row.try_get::<Option<u64>>(idx) {
-        return Ok(opt.unwrap_or(0) as i64);
+        return match opt {
+            None => Ok(0),
+            Some(v) => i64::try_from(v).map_err(|_| laravel::abort_with(500, "KPI aggregate overflows i64")),
+        };
     }
-    if let Ok(opt) = row.try_get::<Option<Decimal>>(idx) {
-        return Ok(match opt {
-            None => 0,
-            Some(dec) => {
-                let text = dec.to_string();
-                text.parse::<i64>()
-                    .or_else(|_| text.parse::<f64>().map(|v| v as i64))
-                    .unwrap_or(0)
+    match row.try_get::<Option<Decimal>>(idx)? {
+        None => Ok(0),
+        Some(dec) => {
+            let text = dec.to_string();
+            let (int_part, frac_part) = match text.split_once('.') {
+                Some((whole, frac)) => (whole, Some(frac)),
+                None => (text.as_str(), None),
+            };
+            if frac_part.is_some_and(|frac| frac.bytes().any(|b| b != b'0')) {
+                return Err(laravel::abort_with(
+                    500,
+                    format!("KPI aggregate expected integer decimal, got `{text}`"),
+                ));
             }
-        });
+            int_part
+                .parse::<i64>()
+                .map_err(|_| laravel::abort_with(500, format!("KPI aggregate `{text}` overflows i64")))
+        }
     }
-    Ok(row.try_get::<Option<f64>>(idx)?.unwrap_or(0.0) as i64)
 }
 
 async fn load_order_kpis(
