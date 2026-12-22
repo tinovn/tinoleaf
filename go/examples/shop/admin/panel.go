@@ -19,6 +19,7 @@ func Panel() *tinoleaf.Panel[models.User] {
 	return tinoleaf.NewPanel[models.User]("admin").
 		Path("/admin").
 		Brand("Shop").
+		Appearance(tinoleaf.NewAppearance().UserChoice()).
 		Locale(tinoleaf.Vi).
 		StaffArea().
 		CompactTopbar().

@@ -175,8 +175,10 @@ function darkenStep(rgb: RgbTriplet, factor: number): RgbTriplet {
 /**
  * Pure derivation of the panel's brand CSS tokens from a 6-digit hex colour and active theme.
  * Returns null if `hex` is not a valid 6-digit `#rrggbb` colour.
+ * `inkOnTint` (built-in palettes) darkens light-mode brand text until it also reads on `--color-brand-100`, so a
+ * vivid palette colour keeps its fill and charts; panels that set `brand_color` keep the plain card target.
  */
-export function brandTokens(hex: string, theme: Theme): BrandTokenMap | null {
+export function brandTokens(hex: string, theme: Theme, inkOnTint = false): BrandTokenMap | null {
   const base = parseHexColor(hex);
   if (!base) return null;
 
@@ -184,7 +186,11 @@ export function brandTokens(hex: string, theme: Theme): BrandTokenMap | null {
   const brandHover = toHex(darkenStep(base, 0.91));
   const fillRgb = darkenToContrast(base, WHITE, AA_CONTRAST);
   const fillHoverRgb = darkenStep(fillRgb, 0.85);
-  const inkRgb = theme === "dark" ? lightenToContrast(base, DARK_PANEL, AA_CONTRAST) : darkenToContrast(base, LIGHT_PANEL, AA_CONTRAST);
+  const tint100 = mixRgb(WHITE, base, 0.16);
+  const inkRgb =
+    theme === "dark"
+      ? lightenToContrast(base, DARK_PANEL, AA_CONTRAST)
+      : darkenToContrast(base, inkOnTint ? tint100 : LIGHT_PANEL, AA_CONTRAST);
 
   const brandFill = toHex(fillRgb);
   const brandFillHover = toHex(fillHoverRgb);
@@ -192,7 +198,7 @@ export function brandTokens(hex: string, theme: Theme): BrandTokenMap | null {
   const onBrand = toHex(WHITE);
 
   const brand50 = theme === "dark" ? toAlphaRgb(base, 0.1) : toHex(mixRgb(WHITE, base, 0.08));
-  const brand100 = theme === "dark" ? toAlphaRgb(base, 0.16) : toHex(mixRgb(WHITE, base, 0.16));
+  const brand100 = theme === "dark" ? toAlphaRgb(base, 0.16) : toHex(tint100);
   const brand200 = theme === "dark" ? toAlphaRgb(base, 0.32) : toHex(mixRgb(WHITE, base, 0.3));
   const focusHalo = toAlphaRgb(inkRgb, theme === "dark" ? 0.24 : 0.18);
 
@@ -227,8 +233,9 @@ export function applyBrandColor(
   color: string | undefined,
   theme: Theme,
   root: HTMLElement = document.documentElement,
+  inkOnTint = false,
 ): void {
-  const tokens = color ? brandTokens(color, theme) : null;
+  const tokens = color ? brandTokens(color, theme, inkOnTint) : null;
   if (!tokens) {
     clearBrandColor(root);
     return;

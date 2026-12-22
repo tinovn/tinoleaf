@@ -19,12 +19,12 @@ Tinoleaf::check();
 php artisan tinoleaf:check
 ```
 
-| Check category | Requirement in `0.3.0` |
+| Check category | Requirement in `0.3.1` |
 | --- | --- |
 | Renderer schema version | `php/dist/BUILD.txt` must match `Tinoleaf::SCHEMA_VERSION` (`1`) |
 | Multiple panels | Multiple `PanelProvider` panels may sit side by side (`/admin`, `/warehouse`); duplicate `id`, duplicate `path`, or nested paths (`/admin` and `/admin/stock`) fail at boot |
 | `access`, `locale`, and `timezone` | `->access(...)` is required; `->locale(...)` must be `Locale::Vi` or `Locale::En`; `->timezone(...)` must be a valid IANA timezone |
-| `path`, colors, `assetPrefix`, `loginHero`, and `contextPicker` | `path` must look like `/admin` (ASCII lowercase, digits, `-`, `_`) and never under `/vendor`; `brandColor` / `chromeColor` must be `#rrggbb`; `assetPrefix` must start with `/`, not end with `/`, and exclude `//`, `\`, `?`, `#`, `"`, whitespace; `loginHero()` and `loginScene()` cannot be combined; same-origin URLs ≤ 2048 chars, label `1..40`, title `1..120`, text `1..240` |
+| `path`, colors, `appearance`, `assetPrefix`, `loginHero`, and `contextPicker` | `path` must look like `/admin` (ASCII lowercase, digits, `-`, `_`) and never under `/vendor`; `brandColor` / `chromeColor` must be `#rrggbb`; `Appearance::palette(...)` cannot be combined with `brandColor` or `chromeColor`; `assetPrefix` must start with `/`, not end with `/`, and exclude `//`, `\`, `?`, `#`, `"`, whitespace; `loginHero()` and `loginScene()` cannot be combined; same-origin URLs ≤ 2048 chars, label `1..40`, title `1..120`, text `1..240` |
 | Profile, notifications, staff area, and demo logins | `passwordMinLength` in `8..128`; `twoFactor($issuer)` `1..60` chars without `:`; `notificationsPollSeconds` in `30..300` requires `databaseNotifications()`; `environmentLabel` `1..40` chars; at most 5 `demoLogin(...)` entries |
 | Resource Policy | Every `Resource` must resolve a Policy class (via `$policy` or `Gate::getPolicyFor($model)`) defining `viewAny`, `view`, `create`, `update`, and `delete` |
 | Unique slugs and models | Each `$slug` is `1..64` chars (`a-z`, `0-9`, `-`), unique, and cannot collide with `profile` when `profile()` is enabled; each Eloquent model binds to at most one resource per panel |
@@ -40,6 +40,7 @@ php artisan tinoleaf:check
 
 :::cards
 - panels | Panels | Review all `Panel` configuration methods.
+- panels/appearance | Panel appearance | Configure palettes, UI fonts, corners, and the user Appearance drawer.
 - panels/custom-pages | Custom pages | Build standalone `CustomPage` screens with deny-by-default block gates.
 - panels/multiple-panels | Multiple panels | Mount multiple `PanelProvider` classes side by side.
 - guides/databases-and-search | Databases and search | Accent-insensitive Vietnamese search on SQLite, PostgreSQL, and MySQL.

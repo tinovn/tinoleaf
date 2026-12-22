@@ -14,6 +14,7 @@ use App\Tinoleaf\Admin\Resources\ProductResource;
 use App\Tinoleaf\Admin\Resources\StaffResource;
 use App\Tinoleaf\Admin\Resources\TagResource;
 use App\Tinoleaf\Admin\Widgets\DashboardWidgets;
+use Tinoleaf\Appearance;
 use Tinoleaf\ContextPicker;
 use Tinoleaf\LoginHero;
 use Tinoleaf\Panel;
@@ -36,6 +37,7 @@ final class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('/admin')
             ->brand('Shop')
+            ->appearance(Appearance::make()->userChoice())
             ->locale(Locale::Vi)
             ->staffArea()
             ->compactTopbar()

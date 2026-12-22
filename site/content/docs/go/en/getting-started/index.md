@@ -21,7 +21,7 @@ Tinoleaf installs as a native `laravel.Package` inside a Laravel Go `v0.3.0` app
 
 ## Setup path {#setup-path}
 
-1. **Install the module and scaffold `/admin`:** add `github.com/tinovn/tinoleaf/go@v0.3.0`, register `tinoleaf.New(...)` in `bootstrap/app.go`, and run `go run . tinoleaf:install`.
+1. **Install the module and scaffold `/admin`:** add `github.com/tinovn/tinoleaf/go@v0.3.1`, register `tinoleaf.New(...)` in `bootstrap/app.go`, and run `go run . tinoleaf:install`.
 2. **Generate your first resource:** run `go run . make:tinoleaf-resource Product --generate` to inspect `models/product.go` and generate `admin/resources/product.go` plus `policies/product.go`.
 3. **Open explicit permissions:** edit the generated `auth.Ability[models.User]` functions (which return `auth.Allow(false)` by default).
 4. **Verify with feature tests:** exercise `/admin/_rows/products` and `/admin/_records/products` with `tests.New(t)` and `ActingAs`.

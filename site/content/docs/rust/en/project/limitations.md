@@ -1,11 +1,11 @@
 ---
 title: Known limitations in 0.3
 navTitle: Known limitations
-description: Accepted scope boundaries and technical trade-offs in Tinoleaf 0.3.0, sourced from CHANGELOG.md and docs/quyet-dinh.md.
+description: Accepted scope boundaries and technical trade-offs in Tinoleaf 0.3.1, sourced from CHANGELOG.md and docs/quyet-dinh.md.
 order: 131
 ---
 
-Tinoleaf `0.3.0` keeps its contracts explicit and predictable. Every constraint below is verified in the codebase, enforced at startup, or documented in `CHANGELOG.md` and `docs/quyet-dinh.md`.
+Tinoleaf `0.3.1` keeps its contracts explicit and predictable. Every constraint below is verified in the codebase, enforced at startup, or documented in `CHANGELOG.md` and `docs/quyet-dinh.md`.
 
 ## Framework and database drivers {#database-and-framework}
 
@@ -30,5 +30,5 @@ Tinoleaf `0.3.0` keeps its contracts explicit and predictable. Every constraint 
 - guides/databases-and-search | Databases and search | Configure SQLite, PostgreSQL, and MySQL and index Vietnamese search.
 - panels/multiple-panels | Multiple panels | Run several panels side by side on the same user type.
 - access/profile-and-two-factor | Profile and two-step sign-in | Enable password changes, TOTP 2FA, and signed-in sessions.
-- project/roadmap | Roadmap | See shipped `0.3.0` features and planned items for `0.4+`.
+- project/roadmap | Roadmap | See shipped `0.3.1` features and planned items for `0.4+`.
 :::

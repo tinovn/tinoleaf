@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Shop"
+    },
+    "appearance": {
+      "palette": "ocean",
+      "font": "nunito",
+      "corners": "soft",
+      "user_choice": true
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  }
+}

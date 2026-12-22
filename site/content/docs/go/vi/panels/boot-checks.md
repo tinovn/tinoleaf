@@ -14,12 +14,12 @@ Khi `laravel.New` chạy `tinoleaf.New(panels...)`, Tinoleaf biên dịch trư�
 client := tests.New(t)
 ```
 
-| Hạng mục kiểm tra | Điều kiện bắt buộc ở `go/v0.3.0` |
+| Hạng mục kiểm tra | Điều kiện bắt buộc ở `go/v0.3.1` |
 | --- | --- |
 | Phiên bản schema bộ hiển thị | Tệp nhúng `go/dist/BUILD.txt` phải khớp `tinoleaf.SchemaVersion` (`1`) |
 | Nhiều panel | Nhiều panel có thể dùng chung một kiểu người dùng `U` đặt cạnh nhau (ví dụ `/admin` và `/warehouse`); trùng id, trùng path hoặc path lồng nhau (như `/admin` và `/admin/stock`) sẽ dừng khởi động |
 | `Access`, `Locale` và `Timezone` của panel | `.Access(..)` bắt buộc khác `nil`; `.Locale(..)` là `tinoleaf.Vi` hoặc `tinoleaf.En`; `.Timezone(..)` phải là múi giờ IANA hợp lệ nạp được qua `time.LoadLocation` |
-| `Path`, `BrandColor`, `ChromeColor`, `AssetPrefix`, `LoginHero` và `ContextPicker` | `Path` có dạng `/admin` (chữ thường ASCII, số, `-`, `_`) và không nằm ở `/vendor` hoặc `/vendor/...`; `BrandColor` và `ChromeColor` (nếu đặt) là `#rrggbb`; `AssetPrefix` (nếu đặt) bắt đầu bằng `/`, không kết thúc bằng `/` và không chứa `//`, `\`, `?`, `#`, `"` hoặc khoảng trắng; không gọi đồng thời `.LoginHero(..)` và `.LoginScene()`; `LoginHero` và `ContextPicker` không được `nil`, URL cùng nguồn hợp lệ (`≤ 2048` ký tự), nhãn `1..40` ký tự, tiêu đề `1..120` ký tự và mô tả `1..240` ký tự |
+| `Path`, `BrandColor`, `ChromeColor`, `Appearance`, `AssetPrefix`, `LoginHero` và `ContextPicker` | `Path` có dạng `/admin` (chữ thường ASCII, số, `-`, `_`) và không nằm ở `/vendor` hoặc `/vendor/...`; `BrandColor` và `ChromeColor` (nếu đặt) là `#rrggbb`; `Appearance` không được `nil`, mọi khoá `Palette`/`Font`/`Corners` phải hợp lệ và không kết hợp `Palette` với `BrandColor` hoặc `ChromeColor`; `AssetPrefix` (nếu đặt) bắt đầu bằng `/`, không kết thúc bằng `/` và không chứa `//`, `\`, `?`, `#`, `"` hoặc khoảng trắng; không gọi đồng thời `.LoginHero(..)` và `.LoginScene()`; `LoginHero` và `ContextPicker` không được `nil`, URL cùng nguồn hợp lệ (`≤ 2048` ký tự), nhãn `1..40` ký tự, tiêu đề `1..120` ký tự và mô tả `1..240` ký tự |
 | Hồ sơ, thông báo, khu nhân viên và tài khoản demo | `PasswordMinLength` trong `8..128`; `TwoFactor(issuer)` dài 1–60 ký tự và không có `:`; `NotificationsPollSeconds` trong `30..300` kèm `DatabaseNotifications()`; `EnvironmentLabel` dài 1–40 ký tự; tối đa 5 tài khoản demo đủ nhãn, email và mật khẩu |
 | `Query` và 5 policy của resource | `Query`, `CanViewAny`, `CanView`, `CanCreate`, `CanUpdate` và `CanDelete` đều bắt buộc khác `nil` |
 | Duy nhất slug và model | Mỗi `Resource.Slug` dài 1–64 ký tự (`a-z`, `0-9`, `-`) và không trùng (slug `profile` được giữ riêng khi bật `Panel.Profile`); mỗi struct model `M` chỉ gắn với tối đa một resource trong cùng panel |
@@ -34,6 +34,7 @@ client := tests.New(t)
 
 :::cards
 - panels | Panel | Xem lại toàn bộ phương thức cấu hình `NewPanel`.
+- panels/appearance | Giao diện panel | Đặt bộ màu, phông chữ, kiểu bo góc và ngăn Giao diện cho người dùng.
 - panels/custom-pages | Trang tuỳ biến | Dựng trang `NewCustomPage[U]` với kiểm quyền mặc định từ chối trên từng khối.
 - panels/multiple-panels | Nhiều panel | Đặt nhiều panel cạnh nhau dùng chung kiểu người dùng.
 - guides/databases-and-search | Cơ sở dữ liệu và tìm kiếm | Tìm kiếm tiếng Việt không dấu chạy trên SQLite, PostgreSQL và MySQL mà không ghi cảnh báo khởi động.

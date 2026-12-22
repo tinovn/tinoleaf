@@ -6,12 +6,10 @@ import { createApiClient } from "./api/client";
 import { createQueryClient } from "./api/queries";
 import { createSessionGuard } from "./api/session-guard";
 import { App } from "./app";
-import { applyBrandColor } from "./brand/brand-tokens";
-import { applyChromeColor } from "./brand/chrome-tokens";
-import { applyHeroColor } from "./brand/hero-tokens";
-import { createRouter, goToLogin } from "./router";
-import { applyTheme, initialTheme } from "./shell/use-theme";
+import { createRouter, goToLogin, parseRoute } from "./router";
 import { parseBoot, type Boot } from "./schema";
+import { applyTheme, initialTheme } from "./shell/use-theme";
+import { applyAppearance, isAuthRoute, readStoredAppearance, resolveAppearance } from "./theme/appearance";
 
 function mount(root: HTMLElement, boot: Boot) {
   const base = boot.panel.path;
@@ -25,7 +23,7 @@ function mount(root: HTMLElement, boot: Boot) {
   );
 }
 
-// Before the first paint, so dark mode or a custom brand colour never flashes the default.
+// Before the first paint, so dark mode, custom brand colours, or saved appearance never flash the default.
 const initial = initialTheme();
 applyTheme(initial);
 
@@ -33,9 +31,10 @@ const root = document.getElementById("tinoleaf");
 if (root) {
   try {
     const boot = parseBoot(root.dataset.boot);
-    applyBrandColor(boot.panel.brand.color, initial);
-    applyChromeColor(boot.panel.brand.chrome_color, initial);
-    applyHeroColor(boot.panel.brand.color, boot.panel.brand.chrome_color, initial);
+    const route = parseRoute(window.location.pathname, boot.panel.path, boot.password_reset === true);
+    const stored = boot.panel.appearance?.user_choice ? readStoredAppearance(boot.panel.id) : {};
+    const resolved = resolveAppearance(boot.panel, stored, isAuthRoute(route.name));
+    applyAppearance(resolved, initial);
     mount(root, boot);
   } catch (error) {
     // No React tree to draw an error with: one plain line, never HTML.

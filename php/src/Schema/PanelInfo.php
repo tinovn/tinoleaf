@@ -24,5 +24,6 @@ final readonly class PanelInfo implements JsonSerializable
         #[ValueKind('const_true')]
         public bool $compact_topbar = false,
         public ?ContextPickerRef $context_picker = null,
+        public ?Appearance $appearance = null,
     ) {}
 }

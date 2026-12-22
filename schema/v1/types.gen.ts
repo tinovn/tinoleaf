@@ -140,6 +140,27 @@ export type Currency = string;
  */
 export type Decimals = number;
 /**
+ * Named UI colour palette key (schema/v1 1.18). The server sends only the key; the renderer owns the palette table and falls back to the panel default on unknown keys.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "Palette".
+ */
+export type Palette = "leaf" | "ocean" | "indigo" | "violet" | "lotus" | "amber" | "teal" | "slate";
+/**
+ * UI sans-serif font key (schema/v1 1.18). Absent or inter uses the default Inter font.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "PanelFont".
+ */
+export type PanelFont = "inter" | "nunito" | "plex" | "source" | "system";
+/**
+ * Corner radius style (schema/v1 1.18): round (default) or soft (tino-ui data-corner="soft").
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "Corners".
+ */
+export type Corners = "round" | "soft";
+/**
  * Frame of the panel: staff draws the staff area (badge, environment chip).
  *
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -496,6 +517,21 @@ export interface ContextPickerRef {
   endpoint: string;
 }
 /**
+ * Per-panel appearance defaults and optional user self-customization toggle (schema/v1 1.18).
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "Appearance".
+ */
+export interface Appearance {
+  palette?: Palette;
+  font?: PanelFont;
+  corners?: Corners;
+  /**
+   * Allow signed-in users to customize mode, palette, font, and corners from the account menu; omitted when false.
+   */
+  user_choice?: true;
+}
+/**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "PanelInfo".
  */
@@ -506,6 +542,7 @@ export interface PanelInfo {
    */
   path: string;
   brand: Brand;
+  appearance?: Appearance;
   locale: Locale;
   /**
    * IANA time zone used to show dates, such as Asia/Ho_Chi_Minh.

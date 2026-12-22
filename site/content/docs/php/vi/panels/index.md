@@ -88,6 +88,7 @@ Khi khu quản trị có nhiều resource cấu hình phụ (như danh mục, nh
 Khi panel đặt `->locale(Locale::Vi)` (mặc định), Tinoleaf dùng ngôn ngữ tiếng Việt cho câu lỗi kiểm dữ liệu mặc định của Laravel `Validator` trên các endpoint `_records` và `_action` (`422`), đồng thời gắn tên thuộc tính theo nhãn trường khai báo trong `form()` hoặc hộp thoại action. Khi đặt `->locale(Locale::En)`, thông báo mặc định tiếng Anh được giữ nguyên.
 
 :::cards
+- panels/appearance | Giao diện panel | Đặt bộ màu, phông chữ, kiểu bo góc mặc định và bật ngăn Giao diện cho người dùng tự chỉnh.
 - panels/custom-pages | Trang tuỳ biến | Ghép dải widget, bảng gắn Resource và biểu mẫu độc lập trên một trang `CustomPage`.
 - panels/multiple-panels | Nhiều panel trong một ứng dụng | Đăng ký nhiều `PanelProvider`, phân quyền theo vai trò, bộ chuyển panel và cờ `--panel`.
 - navigation/global-search | Tìm kiếm toàn panel (⌘K) | Khai báo `globallySearchableColumns()` trên Resource và chữ gợi ý trên `Topbar`.

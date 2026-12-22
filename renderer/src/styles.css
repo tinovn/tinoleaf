@@ -1,3 +1,4 @@
 @import "tailwindcss";
 @import "./tino-ui/tino.css";
 @import "./tino-ui/tino-fonts.css";
+@import "./theme/fonts.css";

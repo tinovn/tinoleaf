@@ -67,6 +67,35 @@ func (p *Panel[U]) checkPanel() (compiledPanel[U], error) {
 	if p.chromeColor != "" && !validColor(p.chromeColor) {
 		return fail("chrome colour `%s` must be `#` and six hex digits, such as `#0f2a6e`.", p.chromeColor)
 	}
+	if p.appearanceSet {
+		if p.appearance == nil {
+			return fail("Appearance(..) requires non-nil NewAppearance().")
+		}
+		if p.appearance.palette != "" {
+			switch p.appearance.palette {
+			case PaletteLeaf, PaletteOcean, PaletteIndigo, PaletteViolet, PaletteLotus, PaletteAmber, PaletteTeal, PaletteSlate:
+			default:
+				return fail("appearance palette `%s` is not supported.", p.appearance.palette)
+			}
+			if p.brandColor != "" || p.chromeColor != "" {
+				return fail("cannot combine appearance palette with brand_color or chrome_color; remove one of them.")
+			}
+		}
+		if p.appearance.font != "" {
+			switch p.appearance.font {
+			case FontInter, FontNunito, FontPlex, FontSource, FontSystem:
+			default:
+				return fail("appearance font `%s` is not supported.", p.appearance.font)
+			}
+		}
+		if p.appearance.corners != "" {
+			switch p.appearance.corners {
+			case CornersRound, CornersSoft:
+			default:
+				return fail("appearance corners `%s` is not supported.", p.appearance.corners)
+			}
+		}
+	}
 	if p.loginScene && p.loginHeroSet {
 		return fail("cannot combine LoginHero(..) with LoginScene(); choose one of them.")
 	}

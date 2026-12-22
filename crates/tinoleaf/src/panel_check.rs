@@ -90,6 +90,14 @@ impl<U: Send + Sync + 'static> Panel<U> {
                 "chrome_color `{color}` must be `#` and six hex digits, such as `#0f2a6e`."
             ));
         }
+        if let Some(appearance) = &self.appearance
+            && appearance.palette.is_some()
+            && (self.brand.color.is_some() || self.brand.chrome_color.is_some())
+        {
+            return fail(
+                "cannot combine appearance palette with brand_color or chrome_color; remove one of them.".into(),
+            );
+        }
         if self.brand.login_scene && self.brand.login_hero.is_some() {
             return fail("cannot combine `.login_hero(..)` with `.login_scene()`; choose one of them.".into());
         }

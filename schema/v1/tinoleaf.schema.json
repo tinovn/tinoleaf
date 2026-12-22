@@ -312,6 +312,56 @@
       ],
       "additionalProperties": false
     },
+    "Palette": {
+      "enum": [
+        "leaf",
+        "ocean",
+        "indigo",
+        "violet",
+        "lotus",
+        "amber",
+        "teal",
+        "slate"
+      ],
+      "description": "Named UI colour palette key (schema/v1 1.18). The server sends only the key; the renderer owns the palette table and falls back to the panel default on unknown keys."
+    },
+    "PanelFont": {
+      "enum": [
+        "inter",
+        "nunito",
+        "plex",
+        "source",
+        "system"
+      ],
+      "description": "UI sans-serif font key (schema/v1 1.18). Absent or inter uses the default Inter font."
+    },
+    "Corners": {
+      "enum": [
+        "round",
+        "soft"
+      ],
+      "description": "Corner radius style (schema/v1 1.18): round (default) or soft (tino-ui data-corner=\"soft\")."
+    },
+    "Appearance": {
+      "type": "object",
+      "description": "Per-panel appearance defaults and optional user self-customization toggle (schema/v1 1.18).",
+      "properties": {
+        "palette": {
+          "$ref": "#/$defs/Palette"
+        },
+        "font": {
+          "$ref": "#/$defs/PanelFont"
+        },
+        "corners": {
+          "$ref": "#/$defs/Corners"
+        },
+        "user_choice": {
+          "const": true,
+          "description": "Allow signed-in users to customize mode, palette, font, and corners from the account menu; omitted when false."
+        }
+      },
+      "additionalProperties": false
+    },
     "PanelInfo": {
       "type": "object",
       "properties": {
@@ -326,6 +376,9 @@
         },
         "brand": {
           "$ref": "#/$defs/Brand"
+        },
+        "appearance": {
+          "$ref": "#/$defs/Appearance"
         },
         "locale": {
           "$ref": "#/$defs/Locale"
