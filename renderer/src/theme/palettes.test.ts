@@ -16,6 +16,7 @@ import { CHROME_TOKEN_NAMES, chromeTokens } from "../brand/chrome-tokens";
 import { HERO_TOKEN_NAMES, heroTokens } from "../brand/hero-tokens";
 import type { RgbTriplet } from "../brand/leaf-scene-theme";
 import type { Brand, Palette } from "../schema";
+import { applyAppearance, clearAppearance } from "./appearance";
 import { PALETTES, isKnownPalette, resolvePaletteColors } from "./palettes";
 
 const HASH = String.fromCharCode(35);
@@ -85,7 +86,7 @@ describe("built-in appearance palettes", () => {
       expect(colors.chrome).toBeDefined();
 
       for (const theme of ["light", "dark"] as const) {
-        const b = brandTokens(colors.brand!, theme);
+        const b = brandTokens(colors.brand!, theme, true);
         const c = chromeTokens(colors.chrome!, theme);
         const h = heroTokens(colors.chrome!, theme);
         expect(b).not.toBeNull();
@@ -142,5 +143,28 @@ describe("built-in appearance palettes", () => {
     const brand: Brand = { name: "Bếp & Kho", color: hex("0f766e"), chrome_color: hex("134e4a") };
     expect(resolvePaletteColors(undefined, brand)).toEqual({ brand: hex("0f766e"), chrome: hex("134e4a") });
     expect(resolvePaletteColors("unknown-key" as Palette, brand)).toEqual({ brand: hex("0f766e"), chrome: hex("134e4a") });
+  });
+
+  it("darkens tint text only for palettes, so the fill stays vivid and `brand_color` panels keep their tokens", () => {
+    for (const spec of PALETTES.filter((p) => p.key !== "leaf")) {
+      const color = resolvePaletteColors(spec.key, { name: "Shop" }).brand!;
+      const plain = brandTokens(color, "light")!;
+      const palette = brandTokens(color, "light", true)!;
+      expect({ ...palette, "--color-brand-ink": "", "--color-focus-halo": "" }).toEqual({
+        ...plain,
+        "--color-brand-ink": "",
+        "--color-focus-halo": "",
+      });
+      expect(brandTokens(color, "dark", true)).toEqual(brandTokens(color, "dark"));
+    }
+    const root = document.createElement("div");
+    const brand = hex("d95f0e");
+    applyAppearance(
+      { palette: undefined, font: "inter", corners: "round", brandColor: brand, chromeColor: undefined },
+      "light",
+      root,
+    );
+    expect(root.style.getPropertyValue("--color-brand-ink")).toBe(brandTokens(brand, "light")!["--color-brand-ink"]);
+    clearAppearance(root);
   });
 });

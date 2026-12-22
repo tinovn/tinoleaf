@@ -142,7 +142,7 @@ export function applyAppearance(
 ): void {
   // Clear dark surface overrides before applyHeroColor so non-palette panels keep applyHeroColor's --tino-shadow-hero-ring.
   clearDarkSurfaceTint(root);
-  applyBrandColor(resolved.brandColor, theme, root);
+  applyBrandColor(resolved.brandColor, theme, root, resolved.palette !== undefined);
   applyChromeColor(resolved.chromeColor, theme, doc);
   applyHeroColor(resolved.brandColor, resolved.chromeColor, theme, root);
   if (theme === "dark" && resolved.palette && resolved.palette !== "leaf") {
