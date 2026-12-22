@@ -1,0 +1,44 @@
+{
+  "key": "1",
+  "data": {
+    "name": "Lan Nguyễn",
+    "phone": "0901234567",
+    "id_card": "079195001234",
+    "tier": "standard",
+    "orders_count": 6
+  },
+  "_urls": {
+    "name": "/admin/customers/1"
+  },
+  "can": {
+    "view": true,
+    "update": true,
+    "delete": false,
+    "actions": {
+      "upgrade-vip": true
+    }
+  },
+  "version": "v1:8f3c1e09b2a44d719c6e5a013b8f24d9",
+  "title": "Lan Nguyễn",
+  "actions": [
+    {
+      "type": "custom",
+      "name": "upgrade-vip",
+      "label": "Nâng hạng Thân thiết",
+      "icon": "crown",
+      "color": "success",
+      "confirm": {
+        "kind": "confirm",
+        "title": "Nâng hạng khách hàng?"
+      }
+    },
+    {
+      "type": "custom",
+      "name": "open-orders",
+      "label": "Xem đơn hàng",
+      "icon": "clipboard",
+      "link": true,
+      "url": "/admin/orders?q=Lan"
+    }
+  ]
+}

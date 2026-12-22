@@ -1,0 +1,21 @@
+{
+  "items": [
+    {
+      "id": "pending",
+      "value": 12,
+      "note": "Hôm nay: +3"
+    },
+    {
+      "id": "shipping",
+      "value": 0
+    },
+    {
+      "id": "paid-revenue",
+      "value": 140570000
+    },
+    {
+      "id": "cancel-rate",
+      "error": true
+    }
+  ]
+}

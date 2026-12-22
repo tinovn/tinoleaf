@@ -231,6 +231,12 @@
         },
         "description": {
           "type": "string"
+        },
+        "icon": {
+          "$ref": "#/$defs/Icon"
+        },
+        "color": {
+          "$ref": "#/$defs/Color"
         }
       },
       "required": [
@@ -795,6 +801,9 @@
         },
         "period": {
           "$ref": "#/$defs/DashboardPeriodSpec"
+        },
+        "list_kpis": {
+          "$ref": "#/$defs/ListKpisSpec"
         }
       },
       "required": [
@@ -1779,6 +1788,10 @@
         },
         "saved_views": {
           "$ref": "#/$defs/SavedViewsCapability"
+        },
+        "quick_view": {
+          "const": true,
+          "description": "Enable the quick-view drawer on the resource list page via GET {path}/_infolist/{resource}/{key} (schema/v1 1.20); omitted when false."
         }
       },
       "required": [
@@ -2229,6 +2242,14 @@
         "phone_e164": {
           "const": true,
           "description": "Normalize validated Vietnamese phone numbers to +84... E.164 format instead of local 0... format (schema/v1 1.19); omitted when false."
+        },
+        "no_character_count": {
+          "const": true,
+          "description": "Hide the live {count} / {max_length} counter when max_length is set (schema/v1 1.20); omitted when shown."
+        },
+        "keep_on_create_another": {
+          "const": true,
+          "description": "Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false."
         }
       },
       "required": [
@@ -2289,6 +2310,14 @@
           "type": "integer",
           "minimum": 2,
           "maximum": 20
+        },
+        "no_character_count": {
+          "const": true,
+          "description": "Hide the live {count} / {max_length} counter when max_length is set (schema/v1 1.20); omitted when shown."
+        },
+        "keep_on_create_another": {
+          "const": true,
+          "description": "Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false."
         }
       },
       "required": [
@@ -2364,6 +2393,10 @@
           "maxItems": 10,
           "uniqueItems": true,
           "description": "Sibling field names in the same scope whose changes trigger the renderer to re-fetch choices via POST _options."
+        },
+        "keep_on_create_another": {
+          "const": true,
+          "description": "Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false."
         }
       },
       "required": [
@@ -2415,6 +2448,10 @@
         },
         "default": {
           "$ref": "#/$defs/DefaultValue"
+        },
+        "keep_on_create_another": {
+          "const": true,
+          "description": "Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false."
         }
       },
       "required": [
@@ -2479,6 +2516,10 @@
         },
         "suffix": {
           "type": "string"
+        },
+        "keep_on_create_another": {
+          "const": true,
+          "description": "Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false."
         }
       },
       "required": [
@@ -2546,6 +2587,10 @@
         "in_words": {
           "const": true,
           "description": "Show live money amount in words below the input (schema/v1 1.19); omitted when false."
+        },
+        "keep_on_create_another": {
+          "const": true,
+          "description": "Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false."
         }
       },
       "required": [
@@ -2603,6 +2648,10 @@
         "lunar": {
           "const": true,
           "description": "Show Vietnamese lunar dates (UTC+7) in the calendar picker and below the input (schema/v1 1.19); omitted when false."
+        },
+        "keep_on_create_another": {
+          "const": true,
+          "description": "Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false."
         }
       },
       "required": [
@@ -2659,6 +2708,10 @@
         "lunar": {
           "const": true,
           "description": "Show Vietnamese lunar dates (UTC+7) in the calendar picker and below the input (schema/v1 1.19); omitted when false."
+        },
+        "keep_on_create_another": {
+          "const": true,
+          "description": "Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false."
         }
       },
       "required": [
@@ -2745,6 +2798,10 @@
           "maxItems": 10,
           "uniqueItems": true,
           "description": "Sibling field names in the same scope whose changes trigger the renderer to re-fetch choices via POST _options."
+        },
+        "keep_on_create_another": {
+          "const": true,
+          "description": "Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false."
         }
       },
       "required": [
@@ -2825,6 +2882,10 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 100
+        },
+        "keep_on_create_another": {
+          "const": true,
+          "description": "Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false."
         }
       },
       "required": [
@@ -2889,6 +2950,14 @@
         "cards": {
           "type": "boolean",
           "description": "When true, draw as RadioCards."
+        },
+        "buttons": {
+          "const": true,
+          "description": "When true, draw choices as ChoiceButtons with optional icon and color (schema/v1 1.20); mutually exclusive with cards."
+        },
+        "keep_on_create_another": {
+          "const": true,
+          "description": "Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false."
         }
       },
       "required": [
@@ -2957,6 +3026,10 @@
         "max_tag_length": {
           "type": "integer",
           "minimum": 1
+        },
+        "keep_on_create_another": {
+          "const": true,
+          "description": "Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false."
         }
       },
       "required": [
@@ -3033,6 +3106,10 @@
             "type": "string"
           },
           "minItems": 1
+        },
+        "no_constraints_hint": {
+          "const": true,
+          "description": "Hide the automatic file count, format, and size summary below the dropzone (schema/v1 1.20); omitted when shown."
         }
       },
       "required": [
@@ -3093,6 +3170,10 @@
           "minimum": 4,
           "maximum": 30,
           "description": "Visible text rows. Default 8."
+        },
+        "keep_on_create_another": {
+          "const": true,
+          "description": "Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false."
         }
       },
       "required": [
@@ -3201,6 +3282,10 @@
             4
           ],
           "description": "Grid columns for sub-fields inside each item (1..4). Default 1."
+        },
+        "keep_on_create_another": {
+          "const": true,
+          "description": "Retain the current value when resetting the create form after 'Save and add another' (schema/v1 1.20); omitted when false."
         }
       },
       "required": [
@@ -3369,6 +3454,18 @@
           },
           "minItems": 1,
           "description": "Form tabs; when present, sections is []."
+        },
+        "create_another": {
+          "const": true,
+          "description": "Offer the 'Save and add another' secondary submit action on a create page (schema/v1 1.20); emitted only when page.kind is 'create', page.can.create is true, and the resource opted in."
+        },
+        "no_unsaved_warning": {
+          "const": true,
+          "description": "Disable the unsaved-changes leave confirmation on this form (schema/v1 1.20); omitted when the default warning is active."
+        },
+        "no_floating_save_bar": {
+          "const": true,
+          "description": "Disable the floating SaveBar when the footer SaveBar scrolls out of view on a dirty form (schema/v1 1.20); omitted when active."
         }
       },
       "required": [
@@ -4468,6 +4565,18 @@
         "version": {
           "$ref": "#/$defs/RecordVersion",
           "description": "Opaque record version token emitted when optimistic concurrency checking is enabled on the resource (schema/v1 1.19)."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Record display title resolved via Resource::RECORD_TITLE when quick_view is enabled (schema/v1 1.20)."
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CustomAction"
+          },
+          "description": "Authorized record-level header actions (with per-record link URLs resolved) when quick_view is enabled (schema/v1 1.20); omitted when quick_view is off or no actions are permitted."
         }
       },
       "required": [
@@ -5756,6 +5865,159 @@
           "type": "number"
         }
       },
+      "additionalProperties": false
+    },
+    "ListKpiSpec": {
+      "type": "object",
+      "description": "Static definition of one KPI tile in Page.list_kpis, allowing the renderer to reserve exact tile slots without CLS while GET {path}/_list-kpis/{resource} loads (schema/v1 1.20).",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Slug"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "format": {
+          "enum": [
+            "number",
+            "money",
+            "percent"
+          ]
+        },
+        "currency": {
+          "$ref": "#/$defs/Currency"
+        },
+        "decimals": {
+          "$ref": "#/$defs/Decimals"
+        },
+        "icon": {
+          "$ref": "#/$defs/Icon"
+        },
+        "color": {
+          "$ref": "#/$defs/Color"
+        },
+        "filter_tab": {
+          "$ref": "#/$defs/Slug",
+          "description": "Slug of a declared TableTab on Table.tabs activated when the user clicks this tile."
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "format"
+      ],
+      "additionalProperties": false
+    },
+    "ListKpisSpec": {
+      "type": "object",
+      "description": "Fixed business KPI strip and optional collapsed detail charts declared on Page.list_kpis (schema/v1 1.20).",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ListKpiSpec"
+          },
+          "minItems": 1,
+          "maxItems": 6
+        },
+        "charts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChartWidget"
+          },
+          "minItems": 1,
+          "maxItems": 2,
+          "description": "Detail ChartWidgets rendered inside a closed-by-default Collapsible; not fetched until expanded."
+        },
+        "charts_label": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "ListKpiItemData": {
+      "type": "object",
+      "description": "Computed value or isolated failure state for one tile in ListKpisData (schema/v1 1.20).",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Slug"
+        },
+        "value": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        },
+        "error": {
+          "const": true
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "not": {
+              "required": [
+                "error"
+              ]
+            }
+          },
+          "then": {
+            "required": [
+              "value"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "error"
+            ]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "value"
+                  ]
+                },
+                {
+                  "required": [
+                    "note"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "ListKpisData": {
+      "type": "object",
+      "description": "200 JSON body of GET {path}/_list-kpis/{resource} (schema/v1 1.20).",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ListKpiItemData"
+          },
+          "minItems": 1,
+          "maxItems": 6
+        }
+      },
+      "required": [
+        "items"
+      ],
       "additionalProperties": false
     }
   }
