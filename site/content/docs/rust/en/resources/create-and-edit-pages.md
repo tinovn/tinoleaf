@@ -26,11 +26,25 @@ Writes always execute through your `Resource::create`, `Resource::update`, and `
 
 {{snippet:category-delete}}
 
+## Save and add another (`CREATE_ANOTHER`) {#save-and-add-another}
+
+Set `const CREATE_ANOTHER: bool = true;` on a `Resource` to add a secondary **Save and add another** action on `{path}/{slug}/create` whenever `can_create(user)` holds (never emitted on `edit` or custom pages). Mark shared classification fields with `.keep_on_create_another()` (supported on all 14 non-upload fields; rejected at compile time / `Panel::check` on `FileUpload` and sensitive credential fields):
+
+```rust check="CREATE_ANOTHER,Select,make,relationship,keep_on_create_another"
+const CREATE_ANOTHER: bool = true;
+
+let category = Select::make(Product::category_id)
+    .relationship(Category::name)
+    .keep_on_create_another();
+```
+
+After a `201` response, the renderer stays on the create screen, resets non-kept fields to their defaults, re-evaluates `visible_when` / `disabled_when`, updates the clean baseline so navigating away immediately does not prompt, focuses the first field, and announces a status link to the newly created record.
+
 ## Edit page titles and browser safeguards {#edit-safeguards}
 
 - **Edit page heading:** when opening `{path}/{slug}/{key}/edit` (which checks both `can_view_any` and `can_view`), Tinoleaf uses the first table column's value as the page title if it is a direct `TextColumn` of the model, falling back to `{label} #{key}`.
-- **Account-switch protection before writes:** before every `POST`, `PATCH`, or `DELETE`, the renderer calls `GET {path}/_me`. If another browser tab signed out and signed in as a different user, the renderer reloads instead of submitting under the new user's session.
-- **Unsaved form preservation on `401`:** if a session expires while a form has unsaved edits, the renderer keeps the form values on screen, notifies the user, and opens sign-in in a new tab so work is not lost.
+- **Account-switch protection before writes:** before every `POST`, `PATCH`, or `DELETE`, the renderer calls `GET {path}/_me`. If another browser tab signed out and signed in as a different user, saving is blocked and requires a page reload instead of submitting under the new user's session.
+- **Unsaved form preservation on `401`:** if a session expires while a form has unsaved edits or pending uploads, the renderer keeps the form values on screen, shows a warning banner with a link to sign in from a new tab, and on window focus verifies `GET {path}/_me` (plus active `ContextPicker` state when configured) and refreshes CSRF so the user can press Save immediately.
 - **Relation managers below the edit page:** when a resource declares `Resource::relations()`, related-records tables render outside `</form>` on the edit page (never on create) so modal create, edit, or attach never submits the parent form or clears unsaved edits.
 
 :::cards

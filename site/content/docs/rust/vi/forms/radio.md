@@ -2,11 +2,11 @@
 title: Radio
 navTitle: Radio
 groupTitle: Trường nhập
-description: Chọn một giá trị trực quan trong Rust dạng danh sách radio hoặc thẻ RadioCards kèm mô tả phụ.
+description: Chọn một giá trị trực quan trong Rust dạng danh sách radio, thẻ RadioCards hoặc dải nút ChoiceButtons có biểu tượng và màu ngữ nghĩa.
 order: 40.83
 ---
 
-`Radio` giúp người dùng chọn một giá trị duy nhất khi cần nhìn rõ toàn bộ các phương án kèm mô tả. Bật `.cards()` để hiển thị bằng `RadioCards` của Tino Design System (tự chiếm trọn hàng trong form hai cột); tắt `.cards()` để vẽ danh sách radio dọc hỗ trợ điều hướng bằng phím mũi tên và phím `Space`.
+`Radio` giúp người dùng chọn một giá trị duy nhất khi cần nhìn rõ toàn bộ các phương án ngay trên màn hình. Gọi `.cards()` để hiển thị bằng `RadioCards` của Tino Design System (tự chiếm trọn hàng trong form hai cột), gọi `.buttons()` để vẽ dải nút gọn `ChoiceButtons` có biểu tượng và màu ngữ nghĩa (`1..=6` phương án), hoặc để mặc định cho danh sách radio dọc hỗ trợ phím mũi tên và phím `Space`.
 
 :::showcase field-radio
 
@@ -59,6 +59,30 @@ Radio::make(Customer::tier)
         ("vip", "Thân thiết", "Ưu đãi sinh nhật và miễn phí giao gần"),
     ])
     .cards()
+```
+
+### `buttons`, `option_button` và `choice_options` {#buttons}
+
+Bật `.buttons()` để vẽ các phương án bằng `ChoiceButtons` của Tino Design System kèm biểu tượng `Icon` và màu ngữ nghĩa `Color` (tối đa `6` phương án, không dùng chung với `.cards()`; `Panel::check` kiểm tra ngay lúc khởi động và máy chủ vẫn kiểm chặt tập giá trị cho phép). Dùng `.option_button(..)` cho từng nút hoặc `.choice_options(..)` khi cần thêm cả mô tả phụ trên `ChoiceWithDescription`:
+
+```rust check="Radio,make_untyped,buttons,option_button,Icon,Blocks,List,Tag,Color,Info,Neutral,Warning,ChoiceWithDescription,choice_options,new,description,icon,color"
+let display = Radio::make_untyped("display")
+    .buttons()
+    .option_button("buttons", "Nút chọn", Icon::Blocks, Color::Info)
+    .option_button("dropdown", "Danh sách thả", Icon::List, Color::Neutral)
+    .option_button("swatch", "Ô màu", Icon::Tag, Color::Warning);
+
+let mode = Radio::make(Product::sku)
+    .buttons()
+    .choice_options([
+        ChoiceWithDescription::new("featured", "Nổi bật")
+            .description("Ưu tiên đầu danh sách")
+            .icon(Icon::Crown)
+            .color(Color::Warning),
+        ChoiceWithDescription::new("standard", "Thông thường")
+            .icon(Icon::Cube)
+            .color(Color::Neutral),
+    ]);
 ```
 
 ### `default` {#default}

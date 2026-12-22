@@ -59,12 +59,13 @@ Textarea::make('description')
 Textarea::make('description')->rows(6);
 ```
 
-### `maxLength` {#max-length}
+### `maxLength` và `characterCount` {#max-length}
 
-Giới hạn số ký tự tối đa và bật bộ đếm `đã gõ / tối đa`.
+Giới hạn số ký tự Unicode tối đa và bật sẵn bộ đếm `{đã gõ} / {tối đa}` theo mã điểm Unicode. Gọi `->characterCount(false)` nếu muốn ẩn bộ đếm:
 
-```php check="Textarea,maxLength"
+```php check="Textarea,maxLength,characterCount"
 Textarea::make('description')->maxLength(500);
+Textarea::make('note')->maxLength(300)->characterCount(false);
 ```
 
 ### `default` {#default}

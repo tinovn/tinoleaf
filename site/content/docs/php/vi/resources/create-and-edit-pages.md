@@ -47,11 +47,25 @@ public static function mutateFormDataBeforeSave(Model $record, array $data, Auth
 
 {{php-snippet:category-delete}}
 
+## Lưu và tạo tiếp (`$createAnother`) {#luu-va-tao-tiep}
+
+Khai báo `protected static bool $createAnother = true;` trên `Resource` để trang tạo mới `{path}/{slug}/create` (khi `Policy::create` cho phép) hiển thị thêm nút phụ **Lưu và tạo tiếp**. Gọi `->keepOnCreateAnother()` trên các trường phân loại muốn giữ lại giá trị giữa hai lần tạo liên tiếp (hỗ trợ 14 loại trường không phải tệp; `FileUpload` và các cột nhạy cảm/ẩn bị chặn ngay khi khởi tạo và trong `Panel::check()`):
+
+```php check="Resource,createAnother,Select,relationship,keepOnCreateAnother"
+protected static bool $createAnother = true;
+
+Select::make('category_id')
+    ->relationship(Category::class, 'name')
+    ->keepOnCreateAnother();
+```
+
+Sau khi bản ghi mới lưu thành công (`201`), trình duyệt giữ nguyên trang tạo, đặt lại các trường khác về mặc định, tính lại `visibleWhen` / `disabledWhen`, cập nhật mốc sạch để rời trang ngay không bị hỏi nhầm, đưa tiêu điểm về ô đầu tiên và hiện thông báo có liên kết mở bản ghi vừa tạo.
+
 ## Tiêu đề trang sửa và an toàn phiên trên trình duyệt {#an-toan-phien}
 
 - **Quyền mở trang sửa:** `{path}/{slug}/{key}/edit` đòi đồng thời `viewAny`, `view($record)` và `update($record)` (người chỉ có `view` nhận `403`).
-- **Kiểm tra đổi tài khoản trước khi ghi:** trước mọi `POST`, `PATCH` hoặc `DELETE`, renderer gọi `GET {path}/_me` và tải lại trang nếu tab khác đã đổi tài khoản.
-- **Giữ bản nháp khi hết phiên (`401`):** khi phiên hết hạn lúc form còn dữ liệu chưa lưu, renderer giữ nguyên nội dung đang gõ và mở tab đăng nhập để người dùng đăng nhập lại rồi lưu tiếp.
+- **Kiểm tra đổi tài khoản trước khi ghi:** trước mọi `POST`, `PATCH` hoặc `DELETE`, renderer gọi `GET {path}/_me` và chặn lưu kèm yêu cầu tải lại trang nếu tab khác đã đổi tài khoản.
+- **Giữ bản nháp khi hết phiên (`401`):** khi phiên hết hạn lúc form còn dữ liệu chưa lưu hoặc tệp đang tải lên, renderer giữ nguyên nội dung đang gõ, hiện cảnh báo mở tab đăng nhập mới, và khi quay lại tab form sẽ tự kiểm `GET {path}/_me` (cùng ngữ cảnh `ContextPicker` nếu có) đồng thời làm mới CSRF để người dùng lưu tiếp ngay.
 - **Bản ghi liên quan dưới trang sửa:** khối `relations()` vẽ bên ngoài thẻ `</form>` của trang sửa nên thao tác trên bản ghi con không làm mất dữ liệu form cha.
 
 :::cards

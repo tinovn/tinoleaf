@@ -75,6 +75,18 @@ FileUpload::make('attachments')
     ->acceptedTypes('application/pdf', 'image/jpeg', 'image/png');
 ```
 
+### `constraintsHint` {#constraints-hint}
+
+Mặc định, `FileUpload` tự ghép dòng tóm tắt số tệp tối đa, định dạng được phép (`JPG`, `PNG`, `WebP`, `GIF`, `PDF`, `ZIP`, `DOCX`, `XLSX`, `PPTX`) và dung lượng `maxKb` ngay bên dưới vùng kéo-thả. Gọi `->constraintsHint(false)` để ẩn dòng tóm tắt tự động này khi đã truyền `->hint(..)` riêng. `FileUpload` luôn ném `InvalidArgumentException` nếu gọi `->keepOnCreateAnother()` vì mã tệp tạm chỉ dùng cho một lần tạo:
+
+```php check="FileUpload,image,maxKb,hint,constraintsHint"
+FileUpload::make('image_path')
+    ->image()
+    ->maxKb(2048)
+    ->hint('Ảnh vuông nền sáng cho danh mục cửa hàng.')
+    ->constraintsHint(false);
+```
+
 ### `label`, `required`, `disabled`, `hint`, `columnSpanFull` {#common}
 
 Hỗ trợ các phương thức chung của trường biểu mẫu PHP (`FileUpload` tự động chiếm trọn hàng trong form nhiều cột; khi `->disabled()`, danh sách tệp chỉ hiển thị để xem và không cho chọn, xoá hay đổi thứ tự; `disabledWhen` không dùng trên `FileUpload`).

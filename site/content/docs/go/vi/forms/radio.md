@@ -2,11 +2,11 @@
 title: Radio
 navTitle: Radio
 groupTitle: Trường nhập
-description: Chọn một giá trị trực quan trong Go dạng danh sách radio hoặc thẻ RadioCards kèm mô tả phụ.
+description: Chọn một giá trị trực quan trong Go dạng danh sách radio, thẻ RadioCards hoặc dải nút ChoiceButtons có biểu tượng và màu ngữ nghĩa.
 order: 40.83
 ---
 
-`tinoleaf.NewRadio` giúp người dùng chọn một giá trị duy nhất khi cần nhìn rõ toàn bộ các phương án kèm mô tả. Gọi `.Cards()` để hiển thị bằng `RadioCards` của Tino Design System (tự chiếm trọn hàng trong form hai cột); bỏ qua `.Cards()` để vẽ danh sách radio dọc hỗ trợ phím mũi tên và phím `Space`.
+`tinoleaf.NewRadio` giúp người dùng chọn một giá trị duy nhất khi cần nhìn rõ toàn bộ các phương án ngay trên màn hình. Gọi `.Cards()` để hiển thị bằng `RadioCards` của Tino Design System (tự chiếm trọn hàng trong form hai cột), gọi `.Buttons()` để vẽ dải nút gọn `ChoiceButtons` có biểu tượng và màu ngữ nghĩa (`1..=6` phương án), hoặc để mặc định cho danh sách radio dọc hỗ trợ phím mũi tên và phím `Space`.
 
 :::showcase field-radio
 
@@ -56,6 +56,36 @@ tinoleaf.NewRadio(&c.Tier).
 	OptionWithDescription("regular", "Thường", "Tích điểm cơ bản 1%").
 	OptionWithDescription("vip", "Thân thiết", "Ưu đãi sinh nhật và miễn phí giao gần").
 	Cards()
+```
+
+### `Buttons` và `OptionButton` {#buttons}
+
+Gọi `.Buttons()` để vẽ các phương án bằng `ChoiceButtons` của Tino Design System kèm biểu tượng `schema.Icon` và màu ngữ nghĩa `schema.Color` (`1..=6` phương án, loại trừ lẫn nhau với `.Cards()`, kiểm tra ngay khi khởi động và giữ nguyên kiểm tra giá trị phía máy chủ). Dùng `.OptionButton(..)` hoặc truyền `schema.ChoiceWithDescription` vào `.OptionsWithDescription(..)`:
+
+```go check="NewInputRadio,NewRadio,Buttons,OptionButton,OptionsWithDescription,ChoiceWithDescription,IconBlocks,IconList,IconTag,IconCrown,IconCube,ColorInfo,ColorNeutral,ColorWarning"
+display := tinoleaf.NewInputRadio("display", "Kiểu hiển thị").
+	Buttons().
+	OptionButton("buttons", "Nút chọn", schema.IconBlocks, schema.ColorInfo).
+	OptionButton("dropdown", "Danh sách thả", schema.IconList, schema.ColorNeutral).
+	OptionButton("swatch", "Ô màu", schema.IconTag, schema.ColorWarning)
+
+mode := tinoleaf.NewRadio(&p.SKU).
+	Buttons().
+	OptionsWithDescription(
+		schema.ChoiceWithDescription{
+			Value:       "featured",
+			Label:       "Nổi bật",
+			Description: "Ưu tiên đầu danh sách",
+			Icon:        schema.IconCrown,
+			Color:       schema.ColorWarning,
+		},
+		schema.ChoiceWithDescription{
+			Value: "standard",
+			Label: "Thông thường",
+			Icon:  schema.IconCube,
+			Color: schema.ColorNeutral,
+		},
+	)
 ```
 
 ### `Default` {#default}

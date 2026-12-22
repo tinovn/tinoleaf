@@ -2,11 +2,11 @@
 title: Radio
 navTitle: Radio
 groupTitle: Fields
-description: Single-choice vertical radio list or Tino UI RadioCards builder in Go with per-option descriptions.
+description: Single-choice vertical radio list, Tino UI RadioCards, or compact ChoiceButtons with icons and semantic colors in Go.
 order: 40.83
 ---
 
-`tinoleaf.NewRadio` lets users pick one value while seeing every option and its explanation up front. Call `.Cards()` to render Tino Design System `RadioCards` (automatically spanning full width in a two-column form), or omit it for a vertical radiogroup with Arrow and `Space` keyboard support.
+`tinoleaf.NewRadio` lets users pick one value while seeing every option up front. Call `.Cards()` to render Tino Design System `RadioCards` (automatically spanning full width in a two-column form), call `.Buttons()` to render compact `ChoiceButtons` with optional icons and semantic colors (`1..=6` options), or omit both for a vertical radiogroup with Arrow and `Space` keyboard support.
 
 :::showcase field-radio
 
@@ -56,6 +56,36 @@ tinoleaf.NewRadio(&c.Tier).
 	OptionWithDescription("regular", "Regular", "Standard 1% loyalty points").
 	OptionWithDescription("vip", "VIP", "Birthday gift and free nearby delivery").
 	Cards()
+```
+
+### `Buttons` and `OptionButton` {#buttons}
+
+Call `.Buttons()` to render `1..=6` choices as Tino Design System `ChoiceButtons` with optional `schema.Icon` and semantic `schema.Color` accents (mutually exclusive with `.Cards()`, verified at boot while keeping identical server choice validation). Add options concisely with `.OptionButton(..)` or pass `schema.ChoiceWithDescription` structs to `.OptionsWithDescription(..)`:
+
+```go check="NewInputRadio,NewRadio,Buttons,OptionButton,OptionsWithDescription,ChoiceWithDescription,IconBlocks,IconList,IconTag,IconCrown,IconCube,ColorInfo,ColorNeutral,ColorWarning"
+display := tinoleaf.NewInputRadio("display", "Display style").
+	Buttons().
+	OptionButton("buttons", "Buttons", schema.IconBlocks, schema.ColorInfo).
+	OptionButton("dropdown", "Dropdown", schema.IconList, schema.ColorNeutral).
+	OptionButton("swatch", "Swatches", schema.IconTag, schema.ColorWarning)
+
+mode := tinoleaf.NewRadio(&p.SKU).
+	Buttons().
+	OptionsWithDescription(
+		schema.ChoiceWithDescription{
+			Value:       "featured",
+			Label:       "Featured",
+			Description: "Pinned at the top of the catalog",
+			Icon:        schema.IconCrown,
+			Color:       schema.ColorWarning,
+		},
+		schema.ChoiceWithDescription{
+			Value: "standard",
+			Label: "Standard",
+			Icon:  schema.IconCube,
+			Color: schema.ColorNeutral,
+		},
+	)
 ```
 
 ### `Default` {#default}

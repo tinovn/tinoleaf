@@ -75,6 +75,18 @@ tinoleaf.NewFileUpload(&o.Attachments).
 	AcceptedTypes("application/pdf", "image/jpeg", "image/png")
 ```
 
+### `ConstraintsHint` {#constraints-hint}
+
+Mặc định, `NewFileUpload` tự ghép dòng tóm tắt số tệp tối đa, định dạng được phép (`JPG`, `PNG`, `WebP`, `GIF`, `PDF`, `ZIP`, `DOCX`, `XLSX`, `PPTX`) và dung lượng `MaxKB` ngay bên dưới vùng kéo-thả. Gọi `.ConstraintsHint(false)` để ẩn dòng tóm tắt tự động này khi đã viết `.Hint(..)` riêng. `FileUpload` không hỗ trợ `KeepOnCreateAnother` vì mã tệp tạm chỉ dùng cho một lần tạo:
+
+```go check="NewFileUpload,Image,MaxKB,Hint,ConstraintsHint"
+tinoleaf.NewFileUpload(&p.ImagePath).
+	Image().
+	MaxKB(2048).
+	Hint("Ảnh vuông nền sáng cho danh mục cửa hàng.").
+	ConstraintsHint(false)
+```
+
 ### `Label`, `Required`, `Disabled`, `Hint`, `ColumnSpanFull` {#common}
 
 Hỗ trợ đầy đủ các phương thức chung của trường biểu mẫu Go (`NewFileUpload` tự động chiếm trọn hàng trong form hai cột; khi `.Disabled()`, danh sách tệp chỉ hiển thị để xem và không cho chọn, xoá hay đổi thứ tự).

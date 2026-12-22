@@ -59,12 +59,13 @@ Sets the visible height in text rows (defaults to `4`).
 Textarea::make(Product::description).rows(6)
 ```
 
-### `max_length` {#max-length}
+### `max_length` and `character_count` {#max-length}
 
-Caps the maximum character count in the browser and enables the live `typed / max` counter.
+Sets the maximum Unicode character count and enables the live `{count} / {max_length}` code-point counter by default. Call `.character_count(false)` to hide the counter:
 
-```rust check="Textarea,make,max_length"
-Textarea::make(Product::description).max_length(500)
+```rust check="Textarea,make,max_length,character_count"
+Textarea::make(Product::description).max_length(500);
+Textarea::make(Order::note).max_length(300).character_count(false);
 ```
 
 ### `default` {#default}

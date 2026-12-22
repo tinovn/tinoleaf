@@ -273,7 +273,7 @@ Phân trang: hình JSON phân trang của framework (Rust và Go cùng 13 khoá)
 
 Hai việc renderer làm thêm (14/12/2026, tds-04 P8), máy chủ không đổi:
 - **Kiểm người dùng trước khi ghi.** Trước mỗi `POST`, `PATCH`, `DELETE` (trừ `_login`, `_logout`), renderer gọi `GET {path}/_me`; người dùng khác người lúc mở trang (tab khác đã đăng xuất rồi đăng nhập người khác) thì tải lại trang, không ghi. Lý do: middleware CSRF của framework cho qua `Sec-Fetch-Site: same-origin` mà không kiểm token (§3), nên token cũ của tab không chặn được lệnh ghi dưới tên người mới.
-- **`401` khi form còn chữ chưa lưu**: giữ trang và chữ, báo phiên đăng nhập đã hết, mở trang đăng nhập ở tab mới; đăng nhập lại rồi bấm lưu (vẫn qua bước kiểm người dùng ở trên). Không còn chữ chưa lưu thì sang trang đăng nhập như bảng trên.
+- **`401` khi form còn chữ chưa lưu**: giữ trang và chữ, báo phiên đăng nhập đã hết, mở trang đăng nhập ở tab mới; khi tab form nhận lại tiêu điểm, renderer gọi `GET {path}/_me` (cùng `GET {context_picker.endpoint}` nếu panel bật `context_picker`) để làm mới cookie CSRF và kiểm đúng cùng mã người dùng lẫn cùng ngữ cảnh làm việc trước khi cho bấm lưu (nếu đổi người dùng hoặc đổi ngữ cảnh thì khoá lưu và yêu cầu tải lại trang). Không còn chữ chưa lưu hay tệp đang tải dở thì sang trang đăng nhập như bảng trên.
 - `PATCH` chỉ gửi các trường đã đổi (trường vắng là giữ nguyên, §4).
 
 Renderer **không** hiện nguyên văn `message` của `401`, `403`, `404`, `429`, `500` và `message` tổng của `422`: framework viết tiếng Anh; renderer dùng chữ của chính nó theo ngôn ngữ đang chọn. Chữ trong `errors` của `422` thì hiện (máy chủ Tinoleaf viết theo `panel.locale`).

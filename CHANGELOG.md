@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Form upgrades** (`schema/v1` `1.20`, additive):
+  - **Save and add another** (`Resource::CREATE_ANOTHER` in Rust, `Resource.CreateAnother` in Go, `Resource::$createAnother` in PHP; off by default, emitted only on create pages when `can_create` holds) with `.keep_on_create_another()` / `.KeepOnCreateAnother()` / `->keepOnCreateAnother()` across all 14 non-upload fields (rejected at boot on `FileUpload` and sensitive/hidden columns), accessible post-save status link to the newly created record, clean baseline reset, and focus restoration.
+  - **Unsaved-changes leave protection** (on by default, opt-out via `Form::unsaved_warning(false)` / `Form.UnsavedWarning(false)` / `Form::unsavedWarning(false)`): canonical baseline comparison across all 15 field types, SPA link and browser Back/Forward confirmation, dynamic `beforeunload`, in-flight `FileUpload` abort guard, `409 ConflictDialog` guard continuity, and dirty-form `401` new-tab sign-in recovery with user-ID, `ContextPicker` context, and CSRF verification on tab focus.
+  - **Floating `SaveBar` on long resource forms** (on by default on resource create/edit pages when the footer `SaveBar` scrolls out of view while dirty; opt-out via `Form::floating_save_bar(false)` / `Form.FloatingSaveBar(false)` / `Form::floatingSaveBar(false)`).
+  - **`Radio` choice buttons** (`Radio::buttons()` / `Radio.Buttons()` / `Radio::buttons()`, off by default; `1..=6` options with optional `ChoiceWithDescription.{icon, color}` via `option_button` / `OptionButton` / `optionButton`, `icons`, `colors`), mutually exclusive with `cards` and enforcing identical server choice validation.
+  - **Live Unicode character counter and automatic file constraints hint** (on by default): `{count} / {max_length}` code-point counter on `TextInput` and `Textarea` when `max_length` is set (opt-out `character_count(false)` / `CharacterCount(false)` / `characterCount(false)`), and automatic file count, format, and size summary below `FileUpload` (opt-out `constraints_hint(false)` / `ConstraintsHint(false)` / `constraintsHint(false)`).
+
 ## [0.3.2] - 2026-12-22
 
 Conflict warnings, Vietnamese business data, and richer charts (`schema/v1` `1.19`, additive). Every feature is opt-in: panels that do not call the new methods keep the exact `0.3.1` JSON.

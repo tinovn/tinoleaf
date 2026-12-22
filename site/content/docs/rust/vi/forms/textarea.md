@@ -59,12 +59,13 @@ Textarea::make(Product::description)
 Textarea::make(Product::description).rows(6)
 ```
 
-### `max_length` {#max-length}
+### `max_length` và `character_count` {#max-length}
 
-Giới hạn số ký tự tối đa trên trình duyệt và tự động hiển thị bộ đếm `đã gõ / tối đa` ở góc dưới ô nhập.
+Giới hạn số ký tự Unicode tối đa và tự động hiển thị bộ đếm `{đã gõ} / {tối đa}` theo mã điểm Unicode. Gọi `.character_count(false)` khi muốn ẩn bộ đếm:
 
-```rust check="Textarea,make,max_length"
-Textarea::make(Product::description).max_length(500)
+```rust check="Textarea,make,max_length,character_count"
+Textarea::make(Product::description).max_length(500);
+Textarea::make(Order::note).max_length(300).character_count(false);
 ```
 
 ### `default` {#default}

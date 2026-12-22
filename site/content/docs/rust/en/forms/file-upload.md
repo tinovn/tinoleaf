@@ -75,6 +75,18 @@ FileUpload::make(Order::attachments)
     .accepted_types(["application/pdf", "image/jpeg", "image/png"])
 ```
 
+### `constraints_hint` {#constraints-hint}
+
+By default, `FileUpload` renders an automatic summary of file count, accepted formats (`JPG`, `PNG`, `WebP`, `GIF`, `PDF`, `ZIP`, `DOCX`, `XLSX`, `PPTX`), and `max_kb` size limit beneath the dropzone. Call `.constraints_hint(false)` to hide the automatic summary when supplying your own `.hint(..)`. `FileUpload` never supports `keep_on_create_another` because staged upload tokens are consumed on the first save:
+
+```rust check="FileUpload,make,image,max_kb,hint,constraints_hint"
+FileUpload::make(Product::image_path)
+    .image()
+    .max_kb(2048)
+    .hint("Square light-background photo for the storefront catalog.")
+    .constraints_hint(false)
+```
+
 ### `label`, `required`, `disabled`, `hint`, `column_span_full` {#common}
 
 Supports all shared form field options (`FileUpload` spans the full row in a two-column form by default; when `.disabled()`, existing files are shown read-only with no pick, remove, or reorder buttons).
