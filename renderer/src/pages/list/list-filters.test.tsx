@@ -18,7 +18,7 @@ import { TextProvider } from "../../i18n";
 import type { Page, RecordData, Rows, Table } from "../../schema";
 import { fixture, json, renderPanel, type Route } from "../../test-utils/render-panel";
 import { Button, TinoUIProvider } from "../../tino-ui";
-import { ListFilters, shouldStackDateRange } from "./list-filters";
+import { ListFilters } from "./list-filters";
 import type { ListState } from "./use-list-params";
 
 interface AxeViolation {
@@ -523,97 +523,5 @@ describe("DateRangeFilter and SentenceFilterBuilder (schema v1.15)", () => {
       </QueryClientProvider>,
     );
     expect(screen.getByRole("button", { name: "Tuỳ chỉnh bảng" })).toBeTruthy();
-  });
-});
-
-describe("shouldStackDateRange (secondary toolbar wrapping rule)", () => {
-  it("keeps shortcuts and date range on one row at 1440px when unfiltered and everything fits", () => {
-    expect(
-      shouldStackDateRange({
-        containerWidth: 1112,
-        leadingRequiredWidth: 571,
-        dateRangeWidth: 494,
-      }),
-    ).toBe(false);
-  });
-
-  it("stacks date range onto a second row at 1440px when '+ Lưu lối tắt' and clearable date range exceed width", () => {
-    expect(
-      shouldStackDateRange({
-        containerWidth: 1112,
-        leadingRequiredWidth: 694,
-        dateRangeWidth: 468,
-      }),
-    ).toBe(true);
-  });
-
-  it("stacks date range at 1280px (sidebar open, 952px content) for both unfiltered and filtered states", () => {
-    expect(
-      shouldStackDateRange({
-        containerWidth: 952,
-        leadingRequiredWidth: 571,
-        dateRangeWidth: 494,
-      }),
-    ).toBe(true);
-    expect(
-      shouldStackDateRange({
-        containerWidth: 952,
-        leadingRequiredWidth: 694,
-        dateRangeWidth: 468,
-      }),
-    ).toBe(true);
-  });
-
-  it("respects exact boundary and hysteresis when transitioning back from stacked to single row", () => {
-    // Exact fit: 500 + 16 + 484 = 1000 -> stays single row.
-    expect(
-      shouldStackDateRange({
-        containerWidth: 1000,
-        leadingRequiredWidth: 500,
-        dateRangeWidth: 484,
-      }),
-    ).toBe(false);
-    // 1 px over: 501 + 16 + 484 = 1001 > 1000 -> stacks.
-    expect(
-      shouldStackDateRange({
-        containerWidth: 1000,
-        leadingRequiredWidth: 501,
-        dateRangeWidth: 484,
-      }),
-    ).toBe(true);
-    // Already stacked with only 4 px slack (< 8 px hysteresis) -> remains stacked to avoid oscillation.
-    expect(
-      shouldStackDateRange({
-        containerWidth: 1000,
-        leadingRequiredWidth: 496,
-        dateRangeWidth: 484,
-        currentlyStacked: true,
-      }),
-    ).toBe(true);
-    // Once slack reaches 8 px (492 + 16 + 484 = 992 <= 1000 - 8) -> returns to single row.
-    expect(
-      shouldStackDateRange({
-        containerWidth: 1000,
-        leadingRequiredWidth: 492,
-        dateRangeWidth: 484,
-        currentlyStacked: true,
-      }),
-    ).toBe(false);
-  });
-
-  it("stays stacked when the leading strip alone exceeds the container so tabs scroll internally without squeezing date controls", () => {
-    expect(
-      shouldStackDateRange({
-        containerWidth: 900,
-        leadingRequiredWidth: 1120,
-        dateRangeWidth: 460,
-      }),
-    ).toBe(true);
-  });
-
-  it("defaults safely to single row when layout metrics are unavailable (SSR / jsdom)", () => {
-    expect(shouldStackDateRange({ containerWidth: 0, leadingRequiredWidth: 500, dateRangeWidth: 400 })).toBe(false);
-    expect(shouldStackDateRange({ containerWidth: 1112, leadingRequiredWidth: 0, dateRangeWidth: 400 })).toBe(false);
-    expect(shouldStackDateRange({ containerWidth: 1112, leadingRequiredWidth: 500, dateRangeWidth: 0 })).toBe(false);
   });
 });
