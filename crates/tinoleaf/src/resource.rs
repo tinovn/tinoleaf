@@ -344,6 +344,41 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
 
 pub(crate) type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
+/// Resolves the authorized record-level header actions of `R` for `(user, model)` with link URLs validated.
+/// Shared by `ViewPage` (`GET /_schema?page={slug}/{key}`) and quick-view `InfolistRecord` (`GET /_infolist/{slug}/{key}`).
+/// Trashed records cannot run custom actions, so an empty list is returned when `trashed` is true.
+pub(crate) fn resolve_header_actions<R: Resource>(
+    user: &R::User,
+    model: &R::Model,
+    trashed: bool,
+) -> Vec<CustomAction> {
+    if trashed {
+        return Vec::new();
+    }
+    let header_actions = R::header_actions();
+    let mut warned_action_urls: HashSet<&str> = HashSet::new();
+    let mut actions = Vec::new();
+    for action in &header_actions {
+        if !action.0.can_run(user, model) {
+            continue;
+        }
+        let mut schema = action.schema().clone();
+        if action.0.is_link() {
+            let Some(url) = checked_optional_url(
+                action.0.resolve_url(model),
+                "action",
+                action.name(),
+                &mut warned_action_urls,
+            ) else {
+                continue;
+            };
+            schema.url = Some(url);
+        }
+        actions.push(schema);
+    }
+    actions
+}
+
 pub(crate) struct Erased<R>(PhantomData<fn() -> R>);
 
 impl<R> Erased<R> {
@@ -514,27 +549,7 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
                 return Err(forbidden());
             }
             let title = records::title::<R>(&model)?;
-            let header_actions = R::header_actions();
-            let mut warned_action_urls: HashSet<&str> = HashSet::new();
-            let mut actions = Vec::new();
-            for action in &header_actions {
-                if !action.0.can_run(user, &model) {
-                    continue;
-                }
-                let mut schema = action.schema().clone();
-                if action.0.is_link() {
-                    let Some(url) = checked_optional_url(
-                        action.0.resolve_url(&model),
-                        "action",
-                        action.name(),
-                        &mut warned_action_urls,
-                    ) else {
-                        continue;
-                    };
-                    schema.url = Some(url);
-                }
-                actions.push(schema);
-            }
+            let actions = resolve_header_actions::<R>(user, &model, can.trashed);
             let relations = R::relations()
                 .into_iter()
                 .filter(|relation| (on_view || !relation.hidden_on_edit()) && relation.0.child_can_view_any(user))

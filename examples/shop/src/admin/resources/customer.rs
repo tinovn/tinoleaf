@@ -28,6 +28,21 @@ fn tier_choices() -> impl Iterator<Item = (&'static str, &'static str)> {
     TIERS.iter().map(|(value, label, _)| (*value, *label))
 }
 
+fn upgrade_vip_action() -> Action<Customer, User> {
+    Action::make("upgrade-vip", "Nâng hạng Thân thiết")
+        .icon(Icon::Crown)
+        .color(Color::Success)
+        .confirm("Nâng hạng khách hàng?", "Khách sẽ chuyển sang hạng Thân thiết.")
+        .can_run(|user, customer: &Customer| CustomerPolicy::update(user, customer) && customer.tier != "vip")
+        .handle(|_ctx, mut customer: Customer| async move {
+            update!(customer {
+                tier: "vip".to_owned()
+            })
+            .await?;
+            Ok(ActionOutcome::success("Đã nâng hạng Thân thiết."))
+        })
+}
+
 impl Resource for CustomerResource {
     type Model = Customer;
     type User = User;
@@ -79,6 +94,7 @@ impl Resource for CustomerResource {
                     .chips(),
             )
             .default_sort(Customer::name, SortDirection::Asc)
+            .quick_view()
             .action(ViewAction)
             .action(EditAction)
             .action(DeleteAction)
@@ -199,6 +215,10 @@ impl Resource for CustomerResource {
     async fn delete(record: Customer) -> laravel::Result<()> {
         record.delete().await?;
         Ok(())
+    }
+
+    fn header_actions() -> Vec<ResourceAction<Customer, User>> {
+        vec![upgrade_vip_action().into()]
     }
 
     // docs:start customer-orders-view-only

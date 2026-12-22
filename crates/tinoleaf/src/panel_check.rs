@@ -363,6 +363,11 @@ impl<U: Send + Sync + 'static> Panel<U> {
                      with at least one entry."
                 ));
             }
+            if table.schema.quick_view && infolist.is_empty() {
+                return fail(format!(
+                    "Resource `{slug}` enables Table::quick_view() but declares no infolist()"
+                ));
+            }
             if resource.soft_delete_column().is_none() {
                 for (present, name) in [
                     (table.schema.actions.contains(&RowAction::Restore), "RestoreAction"),
