@@ -62,7 +62,6 @@ import { ApiErrorView } from "../../states/api-error-view";
 import { LazyOverlay } from "../../lazy/lazy-boundary";
 import { listOverlaysLoader } from "../../lazy/loaders";
 import { ListFilters } from "./list-filters";
-import { QuickViewDrawer } from "./quick-view-drawer";
 import { buildSummaryTableFooter, hasSummaryColumns, summaryTableClassName } from "./selection-summary-bar";
 import { ShortcutsBar, useSavedViews } from "./shortcuts-bar";
 import {
@@ -745,7 +744,13 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
               text: t,
             })}
             rowHref={rowHref}
-            onRowClick={quickViewEnabled && !actions.has("view") && !actions.has("edit") ? () => {} : undefined}
+            onRowClick={
+              quickViewEnabled && !actions.has("view") && !actions.has("edit")
+                ? (row) => {
+                    if (row._can.view) openPreview(row._key);
+                  }
+                : undefined
+            }
             rowButtons={
               quickViewEnabled
                 ? (row) =>
@@ -865,15 +870,26 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
         />
       )}
       {quickViewInfolist && (
-        <QuickViewDrawer
-          page={page}
-          table={table}
-          infolist={quickViewInfolist}
-          recordKey={activePreviewKey}
-          viewableRows={viewableRows}
-          rowNameOf={nameOf}
-          onStep={stepPreview}
+        <LazyOverlay
+          open={activePreviewKey !== null}
           onClose={closePreview}
+          kind="drawer"
+          size="lg"
+          title={t.quickViewButton}
+          sub={resource.label}
+          loader={listOverlaysLoader}
+          render={({ QuickViewDrawer }) => (
+            <QuickViewDrawer
+              page={page}
+              table={table}
+              infolist={quickViewInfolist}
+              recordKey={activePreviewKey}
+              viewableRows={viewableRows}
+              rowNameOf={nameOf}
+              onStep={stepPreview}
+              onClose={closePreview}
+            />
+          )}
         />
       )}
     </>

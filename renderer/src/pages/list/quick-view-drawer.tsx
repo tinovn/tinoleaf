@@ -4,7 +4,7 @@
 // `replaceState`, while closing after opening from the list calls `history.back()`.
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, ChevronDown, ChevronUp, Pencil, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Card, Drawer, Skeleton, useTinoLink } from "../../tino-ui";
 import { ActionDialog, actionIcon } from "../../actions/action-dialog";
 import { ConfirmDelete, type DeleteTarget } from "../../actions/confirm-delete";
@@ -74,7 +74,8 @@ export function QuickViewDrawer({
 
   const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
   const [forceDeleting, setForceDeleting] = useState<ForceDeleteTarget | null>(null);
-  const custom = useCustomActionRunner({ resource: resourceSlug, panelPath: path });
+  const navRef = useRef<HTMLDivElement>(null);
+  const custom = useCustomActionRunner({ resource: resourceSlug, panelPath: path, replaceRedirect: true });
 
   const open = recordKey !== null;
 
@@ -256,27 +257,53 @@ export function QuickViewDrawer({
     </>
   ) : undefined;
 
+  const handleStepPrev = () => {
+    if (!prevRow) return;
+    // Move focus to the remaining sibling button before this button becomes disabled at the first row,
+    // so keyboard focus never drops out of the drawer to document.body.
+    if (currentIndex - 1 === 0) {
+      const prevEl = navRef.current?.querySelector<HTMLButtonElement>('[data-qv-nav="prev"]');
+      if (prevEl && document.activeElement === prevEl) {
+        navRef.current?.querySelector<HTMLButtonElement>('[data-qv-nav="next"]')?.focus();
+      }
+    }
+    onStep(prevRow._key);
+  };
+
+  const handleStepNext = () => {
+    if (!nextRow) return;
+    if (currentIndex + 1 === viewableRows.length - 1) {
+      const nextEl = navRef.current?.querySelector<HTMLButtonElement>('[data-qv-nav="next"]');
+      if (nextEl && document.activeElement === nextEl) {
+        navRef.current?.querySelector<HTMLButtonElement>('[data-qv-nav="prev"]')?.focus();
+      }
+    }
+    onStep(nextRow._key);
+  };
+
   return (
     <>
       <Drawer open={open} onClose={onClose} size="lg" title={heading} sub={sub} footer={footer}>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
-          <div className="flex items-center gap-1.5">
+          <div ref={navRef} className="flex items-center gap-1.5">
             <Button
               kind="secondary"
               size="sm"
+              data-qv-nav="prev"
               aria-label={t.quickViewPrev}
               title={t.quickViewPrev}
               disabled={!prevRow}
-              onClick={() => prevRow && onStep(prevRow._key)}
+              onClick={handleStepPrev}
               icon={<ChevronUp aria-hidden="true" className="size-4" strokeWidth={2} />}
             />
             <Button
               kind="secondary"
               size="sm"
+              data-qv-nav="next"
               aria-label={t.quickViewNext}
               title={t.quickViewNext}
               disabled={!nextRow}
-              onClick={() => nextRow && onStep(nextRow._key)}
+              onClick={handleStepNext}
               icon={<ChevronDown aria-hidden="true" className="size-4" strokeWidth={2} />}
             />
             {currentIndex >= 0 && (
@@ -320,6 +347,7 @@ export function QuickViewDrawer({
             resource={resourceSlug}
             panelPath={path}
             timezone={timezone}
+            replaceRedirect
             state={custom.dialog}
             onClose={custom.closeDialog}
             onCompleted={custom.handleDialogCompleted}
@@ -332,9 +360,12 @@ export function QuickViewDrawer({
             target={deleting}
             onClose={() => setDeleting(null)}
             onDeleted={(result) => {
-              onClose();
               const href = redirectHref(path, result?.redirect);
-              if (href) router.navigate(href);
+              if (href) {
+                router.navigate(href, { replace: true });
+              } else {
+                onClose();
+              }
             }}
           />
           <ConfirmForceDelete
@@ -344,9 +375,12 @@ export function QuickViewDrawer({
             target={forceDeleting}
             onClose={() => setForceDeleting(null)}
             onDeleted={(result) => {
-              onClose();
               const href = redirectHref(path, result.redirect);
-              if (href) router.navigate(href);
+              if (href) {
+                router.navigate(href, { replace: true });
+              } else {
+                onClose();
+              }
             }}
           />
         </>

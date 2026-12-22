@@ -151,9 +151,11 @@ function makeInfolistRecord(key: string, name: string, phone: string, tier: stri
 
 interface SetupOptions {
   path?: string;
+  page?: Page;
   rows?: () => Rows;
   onInfolist?: (key: string) => Promise<Response> | Response;
   onAction?: (name: string, body: Record<string, unknown>) => Promise<Response> | Response;
+  onDelete?: (key: string) => Promise<Response> | Response;
 }
 
 function setup(opts: SetupOptions = {}) {
@@ -175,7 +177,12 @@ function setup(opts: SetupOptions = {}) {
       return new Response(JSON.stringify(fixture("me.admin")), { status: 200 });
     }
     if (url.pathname === "/admin/_schema") {
-      return new Response(JSON.stringify(customerListPage), { status: 200 });
+      return new Response(JSON.stringify(opts.page ?? customerListPage), { status: 200 });
+    }
+    if (init?.method === "DELETE" && url.pathname.startsWith("/admin/_records/customers/")) {
+      const key = url.pathname.split("/").pop() ?? "";
+      if (opts.onDelete) return opts.onDelete(key);
+      return new Response(null, { status: 204 });
     }
     if (url.pathname === "/admin/_rows/customers") {
       rowsCallCount++;
@@ -349,10 +356,11 @@ describe("QuickViewDrawer on ListPage", () => {
 
     await screen.findByText("Lan Nguyễn");
     await user.click(screen.getByRole("button", { name: "Xem nhanh: Lan Nguyễn" }));
-    const drawer = await screen.findByRole("dialog");
+    const nextBtn = await screen.findByRole("button", { name: "Bản ghi tiếp theo" });
+    const drawer = screen.getByRole("dialog");
 
     // Click Next twice rapidly while key 1 & key 2 are still pending!
-    await user.click(within(drawer).getByRole("button", { name: "Bản ghi tiếp theo" }));
+    await user.click(nextBtn);
     await user.click(within(drawer).getByRole("button", { name: "Bản ghi tiếp theo" }));
 
     // Key 4 resolves immediately and is shown.
@@ -432,12 +440,169 @@ describe("QuickViewDrawer on ListPage", () => {
     // Background table loads cleanly.
     expect(await screen.findByText("Lan Nguyễn")).toBeTruthy();
     // Drawer shows error inside and Close button uses replaceState (NOT history.back()).
-    const drawer = await screen.findByRole("dialog");
-    expect(await within(drawer).findByText("Không có quyền")).toBeTruthy();
+    expect(await screen.findByText("Không có quyền")).toBeTruthy();
+    const drawer = screen.getByRole("dialog");
     const footerClose = within(drawer).getAllByRole("button", { name: "Đóng" }).at(-1)!;
     await user.click(footerClose);
     expect(backSpy).not.toHaveBeenCalled();
     await waitFor(() => expect(router.current()).toBe("/admin/customers"));
     backSpy.mockRestore();
+  });
+
+  it("keeps focus inside the drawer at both ends when Prev/Next becomes disabled", async () => {
+    const user = userEvent.setup();
+    setup();
+    await screen.findByText("Lan Nguyễn");
+
+    await user.click(screen.getByRole("button", { name: "Xem nhanh: Lan Nguyễn" }));
+    const drawer = await screen.findByRole("dialog", { name: "Lan Nguyễn" });
+    await within(drawer).findByText("0901234567");
+
+    // Step Next twice onto the last viewable row (3 / 3) while Next button has focus.
+    const nextBtn = within(drawer).getByRole("button", { name: "Bản ghi tiếp theo" });
+    const prevBtn = within(drawer).getByRole("button", { name: "Bản ghi trước" });
+    await user.click(nextBtn);
+    await within(drawer).findByText("0912221111");
+    nextBtn.focus();
+    await user.click(nextBtn);
+    await within(drawer).findByText("0934442222");
+    expect((nextBtn as HTMLButtonElement).disabled).toBe(true);
+    expect(document.activeElement).toBe(prevBtn);
+    expect(drawer.contains(document.activeElement)).toBe(true);
+
+    // Step Prev twice back onto the first viewable row (1 / 3) while Prev button has focus.
+    await user.click(prevBtn);
+    await within(drawer).findByText("0912221111");
+    prevBtn.focus();
+    await user.click(prevBtn);
+    await within(drawer).findByText("0901234567");
+    expect((prevBtn as HTMLButtonElement).disabled).toBe(true);
+    expect(document.activeElement).toBe(nextBtn);
+    expect(drawer.contains(document.activeElement)).toBe(true);
+  });
+
+  it("replaces history on redirect after running an action and closes cleanly after plain delete", async () => {
+    const user = userEvent.setup();
+    const { router } = setup({
+      onAction: () =>
+        new Response(
+          JSON.stringify({
+            notification: { status: "success", title: "Đã chuyển trang." },
+            redirect: "orders",
+          }),
+          { status: 200 },
+        ),
+    });
+
+    await screen.findByText("Lan Nguyễn");
+    // Open drawer from list (pushes ?preview=1 onto history stack).
+    await user.click(screen.getByRole("button", { name: "Xem nhanh: Lan Nguyễn" }));
+    const drawer = await screen.findByRole("dialog", { name: "Lan Nguyễn" });
+    await within(drawer).findByText("0901234567");
+
+    // 1. Custom action with redirect replaces ?preview=1 in place -> stays on /admin/orders, Back goes to /admin/customers (no preview).
+    await user.click(within(drawer).getByRole("button", { name: "Nâng hạng Thân thiết" }));
+    const confirm = await screen.findByRole("dialog", { name: "Nâng hạng khách hàng?" });
+    await user.click(within(confirm).getByRole("button", { name: "Nâng hạng Thân thiết" }));
+    await waitFor(() => expect(router.current()).toBe("/admin/orders"));
+    // Flush any queued popstate/timer to verify no late history.back() pulls us back.
+    await new Promise((r) => setTimeout(r, 30));
+    expect(router.current()).toBe("/admin/orders");
+    act(() => window.history.back());
+    await waitFor(() => expect(router.current()).toBe("/admin/customers"));
+
+    // 2. Plain single delete (204 No Content) closes the drawer cleanly back to /admin/customers.
+    await screen.findByText("Lan Nguyễn");
+    await user.click(screen.getByRole("button", { name: "Xem nhanh: Lan Nguyễn" }));
+    const drawer2 = await screen.findByRole("dialog", { name: "Lan Nguyễn" });
+    await within(drawer2).findByText("0901234567");
+    await user.click(within(drawer2).getByRole("button", { name: "Xoá" }));
+    const delDialog = await screen.findByRole("dialog", { name: /Xoá/ });
+    await user.click(within(delDialog).getByRole("button", { name: "Xoá" }));
+    await waitFor(() => expect(router.current()).toBe("/admin/customers"));
+  });
+
+  it("replaces history on redirect after force-deleting a trashed record inside the drawer", async () => {
+    const user = userEvent.setup();
+    const trashedPage: Page = {
+      ...customerListPage,
+      table: {
+        ...customerListPage.table!,
+        soft_deletes: true,
+        actions: [...(customerListPage.table!.actions ?? []), { type: "force_delete" }],
+      },
+    };
+    const { router } = setup({
+      page: trashedPage,
+      onInfolist: (key) =>
+        new Response(
+          JSON.stringify({
+            ...makeInfolistRecord(key, "Lan Nguyễn", "0901234567", "regular"),
+            can: { view: true, update: false, delete: false, trashed: true, restore: true, force_delete: true },
+            actions: [],
+          }),
+          { status: 200 },
+        ),
+      onAction: (name) => {
+        if (name === "force_delete") {
+          return new Response(
+            JSON.stringify({
+              notification: { status: "success", title: "Đã xoá vĩnh viễn." },
+              redirect: "orders",
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(JSON.stringify({ notification: { status: "success", title: "OK" } }), { status: 200 });
+      },
+    });
+
+    await screen.findByText("Lan Nguyễn");
+    await user.click(screen.getByRole("button", { name: "Xem nhanh: Lan Nguyễn" }));
+    const drawer = await screen.findByRole("dialog", { name: "Lan Nguyễn" });
+    await within(drawer).findByText("0901234567");
+
+    await user.click(within(drawer).getByRole("button", { name: "Xoá vĩnh viễn" }));
+    const forceDialog = await screen.findByRole("dialog", { name: /Xoá vĩnh viễn/ });
+    const nameInput = within(forceDialog).getByRole("textbox");
+    await user.type(nameInput, "Lan Nguyễn");
+    await user.click(within(forceDialog).getByRole("button", { name: "Xoá vĩnh viễn" }));
+    await waitFor(() => expect(router.current()).toBe("/admin/orders"));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(router.current()).toBe("/admin/orders");
+    act(() => window.history.back());
+    await waitFor(() => expect(router.current()).toBe("/admin/customers"));
+  });
+
+  it("opens quick view on row click and Enter when table has no ViewAction or EditAction", async () => {
+    const user = userEvent.setup();
+    const quickOnlyPage: Page = {
+      ...customerListPage,
+      table: {
+        ...customerListPage.table!,
+        actions: [],
+      },
+    };
+    const { router } = setup({ page: quickOnlyPage });
+    await screen.findByText("Lan Nguyễn");
+
+    // Clicking a non-viewable row (`_can.view: false`) does NOT open quick view.
+    await user.click(screen.getByText("Khách Bị Ẩn"));
+    expect(router.current()).toBe("/admin/customers");
+
+    // Clicking a viewable row opens quick view.
+    await user.click(screen.getByText("Lan Nguyễn"));
+    await waitFor(() => expect(router.current()).toBe("/admin/customers?preview=1"));
+    const drawer = await screen.findByRole("dialog", { name: "Lan Nguyễn" });
+    await within(drawer).findByText("0901234567");
+
+    // Close and press Enter on the second viewable row -> opens quick view for row 2.
+    await user.click(within(drawer).getByRole("button", { name: "Đóng" }));
+    await waitFor(() => expect(router.current()).toBe("/admin/customers"));
+    const rows = screen.getAllByRole("row");
+    const secondDataRow = rows[2]!;
+    secondDataRow.focus();
+    fireEvent.keyDown(secondDataRow, { key: "Enter" });
+    await waitFor(() => expect(router.current()).toBe("/admin/customers?preview=2"));
   });
 });
