@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Fixed business KPI strip and collapsed detail charts above resource list tables** (`Resource::list_kpis` in Rust, `Resource.ListKPIs` in Go, `Resource::listKpis` in PHP; `schema/v1` `1.20`, opt-in and off by default):
+  - Declares 1 to 6 fixed KPI tiles (`ListKpi` / `ListKPI`, supporting `number`, `money`, `percent`, optional `decimals`, `icon`, `color`, and `filter_tab` linked to a declared `TableTab`) loaded from `GET {path}/_list-kpis/{resource}`.
+  - Supports single-query batch aggregation (`load_batch` / `LoadBatch` / `loadBatch`) over `query(user)` (1 SQL query on list load; 0 extra calls on pagination, sorting, searching, or clicking filter tabs; automatic refresh on resource mutations) and per-tile `.load(..)` with strict error isolation (`200 ListKpisData` with `error: true` per failed tile or on batch failure, reported once server-side without exposing SQL errors).
+  - Optional 0 to 2 detail `ChartWidget`s placed inside a closed-by-default collapsible section (`0` network requests and `0` SQL queries until expanded), reusing `GET {path}/_widgets/{id}` with automatic `R::can_view_any(user)` enforcement.
+
 ## [0.3.2] - 2026-12-22
 
 Conflict warnings, Vietnamese business data, and richer charts (`schema/v1` `1.19`, additive). Every feature is opt-in: panels that do not call the new methods keep the exact `0.3.1` JSON.

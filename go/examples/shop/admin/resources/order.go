@@ -437,9 +437,7 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 			return int64(waiting), err
 		},
 		// docs:end
-		// docs:start order-list-kpis
 		ListKPIs: orderListKPIs,
-		// docs:end
 	}
 }
 
@@ -483,7 +481,7 @@ func (c *orderKPICell) Scan(src any) error {
 	return nil
 }
 
-// docs:start order-list-kpis-def
+// docs:start order-list-kpis
 func orderListKPIs() *tinoleaf.ListKPIs[models.User] {
 	return tinoleaf.NewListKPIs[models.User]().
 		KPI(
