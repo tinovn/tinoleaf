@@ -17,7 +17,7 @@ use serde_json::Value;
 use tinoleaf::prelude::*;
 use tinoleaf::{Renderer, TinoleafServiceProvider};
 
-laravel::db::migrations!(fn migrations = "tests/fixtures/migrations");
+laravel::db::migrations!(pub fn migrations = "tests/fixtures/migrations");
 
 #[model]
 #[derive(Authenticatable)]

@@ -19,7 +19,7 @@ use super::records::{joined_titles, normalize_state_value};
 use super::support::{fields_and_key, related_titles, text};
 use crate::column::ColumnSpec;
 use crate::commands::sensitive_fields::{self, Reason};
-use crate::field::{evaluate_field_states, format_json_for_read};
+use crate::field::{FieldSpec, evaluate_field_states, format_json_for_read};
 use crate::form::{Form, FormSpec};
 use crate::i18n::Text;
 use crate::panel::Panel;
@@ -126,15 +126,11 @@ pub(crate) async fn build_form_conflict_error<R: Resource>(
         current_data.insert(name.to_owned(), value);
     }
 
-    // Evaluate `visible_when` on the server's current state (before masking credentials).
+    // Evaluate `visible_when` on the REAL unmasked server state (`model_fields` + full `raw_joins`),
+    // never on `current_data` where out-of-scope foreign keys were masked to `null` or join keys filtered.
     let mut hidden_names: HashSet<String> = HashSet::new();
     if form.fields.iter().any(|f| f.schema.visible_when.is_some()) {
-        let mut state = Map::with_capacity(form.fields.len());
-        for field in &form.fields {
-            let name = &field.schema.name;
-            let raw_val = current_data.get(name).cloned().unwrap_or(Value::Null);
-            state.insert(name.clone(), normalize_state_value(field, raw_val));
-        }
+        let mut state = real_server_condition_state(&form.fields, &model_fields, &raw_joins);
         let eval = evaluate_field_states(&form.fields, &mut state);
         for (idx, field) in form.fields.iter().enumerate() {
             if eval.hidden[idx] {
@@ -194,9 +190,34 @@ pub(crate) async fn build_form_conflict_error<R: Resource>(
     })
 }
 
+fn real_server_condition_state(
+    fields: &[FieldSpec],
+    model_fields: &Map<String, Value>,
+    raw_joins: &HashMap<String, Vec<String>>,
+) -> Map<String, Value> {
+    let mut state = Map::with_capacity(fields.len());
+    for field in fields {
+        let name = field.schema.name.as_str();
+        let real_val = if let Some(all_joined) = raw_joins.get(name) {
+            Value::Array(all_joined.iter().cloned().map(Value::String).collect())
+        } else {
+            let mut v = model_fields.get(name).cloned().unwrap_or(Value::Null);
+            if matches!(field.schema.kind, FieldKind::Select { .. }) && !v.is_null() {
+                v = Value::String(text(&v));
+            }
+            if let Some(storage) = field.json_storage {
+                v = format_json_for_read(storage, v);
+            }
+            v
+        };
+        state.insert(name.to_owned(), normalize_state_value(field, real_val));
+    }
+    state
+}
+
 /// Builds `409 RecordConflictError` for `PATCH /_records/{resource}/{key}/_cell`: projects ONLY the target
 /// editable table column (never other form fields).
-pub(crate) fn build_cell_conflict_error<R: Resource>(
+pub(crate) async fn build_cell_conflict_error<R: Resource>(
     panel: &Panel<R::User>,
     model: &R::Model,
     col_spec: &ColumnSpec,
@@ -211,11 +232,18 @@ pub(crate) fn build_cell_conflict_error<R: Resource>(
     let is_user_model = TypeId::of::<R::Model>() == TypeId::of::<R::User>();
 
     let is_hidden = if form.fields.iter().any(|f| f.schema.visible_when.is_some()) {
-        let mut state = Map::with_capacity(form.fields.len());
+        let mut raw_joins: HashMap<String, Vec<String>> = HashMap::new();
         for f in &form.fields {
-            let base = normalize_state_value(f, fields.get(&f.schema.name).cloned().unwrap_or(Value::Null));
-            state.insert(f.schema.name.clone(), base);
+            if let Some(join) = &f.join
+                && let Some(table) = join.table::<R::Model>()
+            {
+                let mut keys = table.keys(model).await?;
+                keys.sort();
+                keys.dedup();
+                raw_joins.insert(f.schema.name.clone(), keys);
+            }
         }
+        let mut state = real_server_condition_state(&form.fields, &fields, &raw_joins);
         evaluate_field_states(&form.fields, &mut state).hidden[field_idx]
     } else {
         false

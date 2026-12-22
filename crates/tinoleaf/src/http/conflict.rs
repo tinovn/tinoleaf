@@ -113,7 +113,7 @@ fn derived_signing_key() -> [u8; 32] {
     let secret: &[u8] = if app_key.is_empty() {
         FALLBACK_SECRET.get_or_init(|| {
             let mut buf = [0_u8; 32];
-            let _ = getrandom::fill(&mut buf);
+            getrandom::fill(&mut buf).expect("tinoleaf: OS CSPRNG failed while generating record-version fallback key");
             buf
         })
     } else {

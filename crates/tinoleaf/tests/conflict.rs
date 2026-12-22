@@ -449,8 +449,8 @@ impl Resource for PlainCakeResource {
     }
 }
 
-fn app() -> Application {
-    let provider = tinoleaf::TinoleafServiceProvider::<common::TestRenderer>::new().panel(|| {
+fn conflict_provider() -> tinoleaf::TinoleafServiceProvider<common::TestRenderer> {
+    tinoleaf::TinoleafServiceProvider::<common::TestRenderer>::new().panel(|| {
         Panel::make("admin")
             .path("/admin")
             .brand("Tiệm bánh Lá")
@@ -460,8 +460,11 @@ fn app() -> Application {
             .resource::<CategoryResource>()
             .resource::<PlainCakeResource>()
             .resource::<ConflictSliceResource>()
-    });
-    common::configure_with(provider).create()
+    })
+}
+
+fn app() -> Application {
+    common::configure_with(conflict_provider()).create()
 }
 
 async fn seed_item(cat: &Category, owner: Option<&User>) -> ConflictItem {
@@ -962,33 +965,356 @@ async fn security_ordering_and_409_payload_redaction_hold(app: Application) {
         .assert_status(403);
 }
 
-#[laravel::test(app = app)]
-async fn concurrent_requests_with_same_version_serialize_via_row_lock(app: Application) {
-    let admin = user("admin").await;
-    let cat = category("Cà phê").await;
-    let item = seed_item(&cat, None).await;
-    let rec_url = format!("/admin/_records/items/{}", item.id);
+#[laravel::input(fills = ConflictItem)]
+#[validate(authenticated)]
+pub struct SaveDepConflictItem {
+    pub name: Sometimes<String>,
+    pub category_id: Sometimes<u64>,
+    pub owner_id: Sometimes<Option<u64>>,
+    pub branch: Sometimes<String>,
+}
 
-    let v0 = app.get(&rec_url).acting_as(&admin).await.assert_ok().json()["version"]
+struct DepConflictItemResource;
+
+impl Resource for DepConflictItemResource {
+    type Model = ConflictItem;
+    type User = User;
+    type CreateInput = NewConflictItem;
+    type UpdateInput = SaveDepConflictItem;
+    const SLUG: &'static str = "dep-items";
+    const ICON: Icon = Icon::Cube;
+    const CONFLICT_CHECK: bool = true;
+
+    fn label() -> &'static str {
+        "mục phụ thuộc"
+    }
+    fn plural_label() -> &'static str {
+        "Mục phụ thuộc"
+    }
+    fn table(table: Table<ConflictItem>) -> Table<ConflictItem> {
+        table.column(TextColumn::make(ConflictItem::name).label("Tên"))
+    }
+    fn form(form: Form<ConflictItem>) -> Form<ConflictItem> {
+        form.field(TextInput::make(ConflictItem::name).label("Tên").required())
+            // Controlling relationship: `ConflictTagResource` hides `"Bí mật"` (ID 777) from `staff`.
+            .field(
+                Select::make(ConflictItem::category_id)
+                    .label("Nhãn điều khiển")
+                    .relationship(ConflictTag::name),
+            )
+            // Dependent relationship: hidden when real `category_id == "777"`. If `visible_when` mistakenly
+            // ran on masked `current_data` (`category_id == null`), `null != "777"` would evaluate to `true`
+            // and leak `owner_id` + its `"Cà phê"` label + `changed_fields`!
+            .field(
+                Select::make(ConflictItem::owner_id)
+                    .label("Danh mục phụ thuộc")
+                    .relationship(Category::name)
+                    .visible_when(When::neq(ConflictItem::category_id, "777")),
+            )
+            // Dependent scalar: hidden when real `category_id` is filled, even though masked `category_id` is `null`.
+            .field(
+                TextInput::make(ConflictItem::branch)
+                    .label("Chi nhánh phụ thuộc")
+                    .visible_when(When::blank(ConflictItem::category_id)),
+            )
+    }
+    fn query(_: &User) -> Builder<ConflictItem> {
+        ConflictItem::query()
+    }
+    fn can_view_any(u: &User) -> bool {
+        allow_panel(u)
+    }
+    fn can_view(u: &User, _: &ConflictItem) -> bool {
+        matches!(u.role.as_str(), "admin" | "staff")
+    }
+    fn can_create(u: &User) -> bool {
+        u.role == "admin"
+    }
+    fn can_update(u: &User, _: &ConflictItem) -> bool {
+        matches!(u.role.as_str(), "admin" | "staff")
+    }
+    fn can_delete(u: &User, _: &ConflictItem) -> bool {
+        u.role == "admin"
+    }
+    async fn create(input: NewConflictItem) -> laravel::Result<ConflictItem> {
+        let items = input.items.clone().map(Json);
+        create!(ConflictItem { items, ..input }).await
+    }
+    async fn update(mut record: ConflictItem, input: SaveDepConflictItem) -> laravel::Result<ConflictItem> {
+        update!(record { ..input }).await?;
+        Ok(record)
+    }
+    async fn delete(record: ConflictItem) -> laravel::Result<()> {
+        record.delete().await?;
+        Ok(())
+    }
+}
+
+fn dep_app() -> Application {
+    let provider = tinoleaf::TinoleafServiceProvider::<common::TestRenderer>::new().panel(|| {
+        Panel::make("admin")
+            .path("/admin")
+            .brand("Tiệm bánh Lá")
+            .access(allow_panel)
+            .resource::<DepConflictItemResource>()
+            .resource::<ConflictTagResource>()
+            .resource::<CategoryResource>()
+    });
+    common::configure_with(provider).create()
+}
+
+#[laravel::test(app = dep_app)]
+async fn visible_when_on_out_of_scope_relationship_uses_real_server_value(app: Application) {
+    let admin = user("admin").await;
+    let staff = user("staff").await;
+    let pub_tag = create!(ConflictTag { name: "Công khai" }).await.unwrap();
+    let sec_tag = create!(ConflictTag { name: "Bí mật" }).await.unwrap();
+    let conn_name = std::env::var("TINOLEAF_TEST_DB_CONNECTION")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(
+            || match std::env::var("TINOLEAF_TEST_DATABASE_URL").unwrap_or_default().as_str() {
+                u if u.starts_with("mysql:") || u.starts_with("mariadb:") => "mysql".to_owned(),
+                u if u.starts_with("postgres:") || u.starts_with("postgresql:") => "pgsql".to_owned(),
+                _ => "sqlite".to_owned(),
+            },
+        );
+    laravel::db::connection(&conn_name)
+        .unwrap()
+        .query(laravel::db::AssertSqlSafe(format!(
+            "UPDATE cell_tags SET id = 777 WHERE id = {}",
+            sec_tag.id
+        )))
+        .statement()
+        .await
+        .unwrap();
+
+    let pub_cat = category("Cà phê").await;
+    let item = seed_item(
+        &Category {
+            id: pub_tag.id,
+            ..pub_cat.clone()
+        },
+        None,
+    )
+    .await;
+    let rec_url = format!("/admin/_records/dep-items/{}", item.id);
+
+    let v0 = app.get(&rec_url).acting_as(&staff).await.assert_ok().json()["version"]
         .as_str()
         .unwrap()
         .to_owned();
 
-    let req_a = app
-        .patch(&rec_url)
+    // Admin rotates controlling relationship `category_id` to out-of-scope tag `777` ("Bí mật"),
+    // and sets dependent fields `owner_id` (to in-scope `pub_cat.id`) and `branch` ("hcm").
+    app.patch(&rec_url)
         .acting_as(&admin)
-        .json(json!({ "price": 310_000, "_expected_version": v0 }));
-    let req_b = app
-        .patch(&rec_url)
-        .acting_as(&admin)
-        .json(json!({ "price": 320_000, "_expected_version": v0 }));
+        .json(json!({
+            "category_id": 777,
+            "owner_id": pub_cat.id,
+            "branch": "hcm",
+        }))
+        .await
+        .assert_ok();
 
-    let (res_a, res_b) = tokio::join!(req_a, req_b);
-    let mut statuses = [res_a.status().as_u16(), res_b.status().as_u16()];
-    statuses.sort_unstable();
-    assert_eq!(
-        statuses,
-        [200, 409],
-        "concurrent updates with identical _expected_version must yield one 200 and one 409"
+    let res = app
+        .patch(&rec_url)
+        .acting_as(&staff)
+        .json(json!({ "name": "Sửa bởi staff", "_expected_version": v0 }))
+        .await;
+    res.assert_status(409);
+    let body = res.json();
+    assert_schema("RecordConflictError", &body);
+
+    let data = body["current_data"].as_object().expect("current_data");
+    assert_eq!(data.get("category_id"), Some(&Value::Null));
+    assert!(
+        !data.contains_key("owner_id"),
+        "dependent relationship hidden by real out-of-scope FK leaked in current_data: {body}"
     );
+    assert!(
+        !data.contains_key("branch"),
+        "dependent field hidden by real out-of-scope FK leaked in current_data: {body}"
+    );
+    let labels = body.get("current_labels").and_then(Value::as_object);
+    assert!(
+        labels.is_none_or(|m| !m.contains_key("category_id") && !m.contains_key("owner_id")),
+        "hidden dependent or out-of-scope label leaked in current_labels: {body}"
+    );
+    let changed: Vec<&str> = body["changed_fields"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    assert!(changed.contains(&"category_id"));
+    assert!(
+        !changed.contains(&"owner_id") && !changed.contains(&"branch"),
+        "dependent fields hidden by real server value leaked in changed_fields: {changed:?}"
+    );
+}
+
+fn replace_url_db_name(base_url: &str, new_db: &str) -> String {
+    let (without_query, query) = match base_url.split_once('?') {
+        Some((prefix, q)) => (prefix, Some(q)),
+        None => (base_url, None),
+    };
+    let slash = without_query.rfind('/').expect("database URL slash");
+    let mut out = format!("{}/{new_db}", &without_query[..slash]);
+    if let Some(q) = query {
+        out.push('?');
+        out.push_str(q);
+    }
+    out
+}
+
+fn build_unwrapped_app(db_connection: &str, database_url: &str, with_panel: bool) -> Application {
+    let mut builder = Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_migrations(common::migrations())
+        .with_auth(|auth, _| {
+            auth.session::<laravel::model::Users<User>>();
+        })
+        .with_envs([
+            ("APP_ENV", "testing".to_owned()),
+            ("DB_CONNECTION", db_connection.to_owned()),
+            ("DATABASE_URL", database_url.to_owned()),
+            ("BCRYPT_ROUNDS", "4".to_owned()),
+            ("CACHE_STORE", "memory".to_owned()),
+            ("SESSION_DRIVER", "memory".to_owned()),
+            ("QUEUE_CONNECTION", "sync".to_owned()),
+            ("MAIL_MAILER", "log".to_owned()),
+            ("OTEL_SDK_DISABLED", "true".to_owned()),
+        ]);
+    if with_panel {
+        builder = builder.with_providers(|providers| {
+            providers.add(conflict_provider());
+        });
+    }
+    builder.create()
+}
+
+#[laravel::test(app = app)]
+async fn concurrent_requests_with_same_version_serialize_via_row_lock(sqlite_app: Application) {
+    let ext_url = std::env::var("TINOLEAF_TEST_DATABASE_URL").ok().filter(|u| {
+        u.starts_with("postgres:")
+            || u.starts_with("postgresql:")
+            || u.starts_with("mysql:")
+            || u.starts_with("mariadb:")
+    });
+
+    let Some(base_url) = ext_url else {
+        // Default SQLite run.
+        let admin = user("admin").await;
+        let cat = category("Cà phê").await;
+        let item = seed_item(&cat, None).await;
+        let rec_url = format!("/admin/_records/items/{}", item.id);
+        let v0 = sqlite_app.get(&rec_url).acting_as(&admin).await.assert_ok().json()["version"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+
+        let req_a = sqlite_app
+            .patch(&rec_url)
+            .acting_as(&admin)
+            .json(json!({ "price": 310_000, "_expected_version": v0 }));
+        let req_b = sqlite_app
+            .patch(&rec_url)
+            .acting_as(&admin)
+            .json(json!({ "price": 320_000, "_expected_version": v0 }));
+        let (res_a, res_b) = tokio::join!(req_a, req_b);
+        let mut statuses = [res_a.status().as_u16(), res_b.status().as_u16()];
+        statuses.sort_unstable();
+        assert_eq!(statuses, [200, 409]);
+        return;
+    };
+
+    // PostgreSQL 18 / MySQL 8.4: run WITHOUT `.refresh_database()` on a dedicated database so the
+    // two concurrent PATCH requests acquire separate pooled TCP connections and contend on real
+    // `SELECT ... FOR UPDATE` row locks.
+    let db_conn = if base_url.starts_with("mysql:") || base_url.starts_with("mariadb:") {
+        "mysql"
+    } else {
+        "pgsql"
+    };
+    const RACE_DB: &str = "tinoleaf_lib_p10_rs_race";
+
+    {
+        let admin_db_app = build_unwrapped_app(db_conn, &base_url, false);
+        admin_db_app
+            .scope(async || {
+                let conn = laravel::db::connection(db_conn).expect("admin connection");
+                conn.query(laravel::db::AssertSqlSafe(format!("DROP DATABASE IF EXISTS {RACE_DB}")))
+                    .statement()
+                    .await
+                    .expect("drop previous race db");
+                conn.query(laravel::db::AssertSqlSafe(format!("CREATE DATABASE {RACE_DB}")))
+                    .statement()
+                    .await
+                    .expect("create race db");
+            })
+            .await;
+    }
+
+    let race_url = replace_url_db_name(&base_url, RACE_DB);
+    let test_result = {
+        let race_app = build_unwrapped_app(db_conn, &race_url, true);
+        race_app.command("migrate").await.assert_successful();
+        race_app
+            .scope(async || -> Result<(), String> {
+                let admin = user("admin").await;
+                let cat = category("Cà phê").await;
+                let item = seed_item(&cat, None).await;
+                let rec_url = format!("/admin/_records/items/{}", item.id);
+
+                for round in 0..5_i64 {
+                    let v = race_app.get(&rec_url).acting_as(&admin).await.assert_ok().json()["version"]
+                        .as_str()
+                        .unwrap()
+                        .to_owned();
+                    let price_a = 310_000 + round * 10_000;
+                    let price_b = 315_000 + round * 10_000;
+
+                    let req_a = race_app
+                        .patch(&rec_url)
+                        .acting_as(&admin)
+                        .json(json!({ "price": price_a, "_expected_version": v }));
+                    let req_b = race_app
+                        .patch(&rec_url)
+                        .acting_as(&admin)
+                        .json(json!({ "price": price_b, "_expected_version": v }));
+
+                    let (res_a, res_b) = tokio::join!(req_a, req_b);
+                    let mut statuses = [res_a.status().as_u16(), res_b.status().as_u16()];
+                    statuses.sort_unstable();
+                    if statuses != [200, 409] {
+                        return Err(format!("round {round}: got statuses {statuses:?}, expected [200, 409]"));
+                    }
+                    let stored = ConflictItem::find(item.id).await.unwrap().unwrap();
+                    if stored.price != price_a && stored.price != price_b {
+                        return Err(format!("round {round}: unexpected stored price {}", stored.price));
+                    }
+                }
+                Ok(())
+            })
+            .await
+    };
+
+    {
+        let cleanup_app = build_unwrapped_app(db_conn, &base_url, false);
+        cleanup_app
+            .scope(async || {
+                if let Ok(conn) = laravel::db::connection(db_conn) {
+                    let _ = conn
+                        .query(laravel::db::AssertSqlSafe(format!("DROP DATABASE IF EXISTS {RACE_DB}")))
+                        .statement()
+                        .await;
+                }
+            })
+            .await;
+    }
+
+    if let Err(msg) = test_result {
+        panic!("{msg}");
+    }
 }

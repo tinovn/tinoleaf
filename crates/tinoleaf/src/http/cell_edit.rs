@@ -158,7 +158,8 @@ pub(crate) async fn update_cell<R: Resource>(
                     &form,
                     field_idx,
                     current_version,
-                )?;
+                )
+                .await?;
                 return Err(conflict::abort_conflict(err));
             }
         }
