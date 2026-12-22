@@ -557,3 +557,160 @@ func TestV120CreateAnotherScopingEditableBadgeAndRadioButtonsRuntime(t *testing.
 		t.Fatalf("expected 422 error on sku for boolean true, got %s", badBool.Body)
 	}
 }
+
+type v120EntryCreateInput struct {
+	Title        string                                   `json:"title"`
+	Kind         string                                   `json:"kind"`
+	OptionGroups validation.Sometimes[stdjson.RawMessage] `json:"option_groups"`
+}
+
+func (in *v120EntryCreateInput) Rules() validation.Rules {
+	return validation.For(
+		in,
+		rule.Field(&in.Title, rule.Required, rule.Max(40)),
+		rule.Field(&in.Kind, rule.Required),
+	)
+}
+
+type v120EntryUpdateInput struct {
+	Title        validation.Sometimes[string]             `json:"title"`
+	Kind         validation.Sometimes[string]             `json:"kind"`
+	OptionGroups validation.Sometimes[stdjson.RawMessage] `json:"option_groups"`
+}
+
+func (in *v120EntryUpdateInput) Rules() validation.Rules {
+	return validation.For(
+		in,
+		rule.Field(&in.Title, rule.Required, rule.Max(40)),
+		rule.Field(&in.Kind, rule.Required),
+	)
+}
+
+func TestV120RadioValidationMergesWithSiblingAndRepeaterErrors(t *testing.T) {
+	allow := func(context.Context, *User) error { return auth.Allow(true) }
+
+	entryRes := &tinoleaf.Resource[V18Item, User]{
+		Slug:        "entries",
+		Icon:        tinoschema.IconList,
+		Label:       "mục",
+		PluralLabel: "Mục",
+		Table: func(m *V18Item) *tinoleaf.Table {
+			return tinoleaf.NewTable().Column(tinoleaf.NewTextColumn(&m.Title).Label("Tên mục"))
+		},
+		Form: func(m *V18Item) *tinoleaf.Form {
+			return tinoleaf.NewForm().
+				Field(tinoleaf.NewTextInput(&m.Title).Label("Tên mục").Required().MaxLength(40)).
+				Field(
+					tinoleaf.NewRadio(&m.Kind).
+						Label("Loại mục").
+						Required().
+						Buttons().
+						OptionButton("single", "Một lựa chọn", tinoschema.IconCube, tinoschema.ColorInfo).
+						OptionButton("multi", "Nhiều lựa chọn", tinoschema.IconList, tinoschema.ColorWarning),
+				).
+				Field(
+					tinoleaf.NewRepeater(&m.OptionGroups).
+						Label("Danh sách con").
+						Field(tinoleaf.NewInputText("label", "Nhãn").Required().MaxLength(40)).
+						Field(
+							tinoleaf.NewInputRadio("display", "Kiểu hiển thị").
+								Required().
+								Buttons().
+								OptionButton("buttons", "Nút chọn", tinoschema.IconBlocks, tinoschema.ColorInfo).
+								OptionButton("swatch", "Ô màu", tinoschema.IconTag, tinoschema.ColorWarning),
+						),
+				)
+		},
+		Create: tinoleaf.CreateWith(func(ctx context.Context, _ *User, in v120EntryCreateInput) (*V18Item, error) {
+			rec := V18Item{Title: in.Title, Kind: in.Kind, Status: "active"}
+			if v, ok := in.OptionGroups.Get(); ok && len(v) > 0 {
+				j := db.NewJSON(v)
+				rec.OptionGroups = &j
+			}
+			return &rec, model.Create(ctx, &rec)
+		}),
+		Update: tinoleaf.UpdateWith(func(ctx context.Context, _ *User, rec *V18Item, in v120EntryUpdateInput) error {
+			if v, ok := in.Title.Get(); ok {
+				rec.Title = v
+			}
+			if v, ok := in.Kind.Get(); ok {
+				rec.Kind = v
+			}
+			if v, ok := in.OptionGroups.Get(); ok {
+				j := db.NewJSON(v)
+				rec.OptionGroups = &j
+			}
+			return model.Save(ctx, rec)
+		}),
+		Query:      func(context.Context, *User) *model.Builder[V18Item] { return model.Query[V18Item]() },
+		CanViewAny: allow,
+		CanCreate:  allow,
+		CanView:    func(*V18Item) auth.Ability[User] { return allow },
+		CanUpdate:  func(*V18Item) auth.Ability[User] { return allow },
+		CanDelete:  func(*V18Item) auth.Ability[User] { return allow },
+	}
+
+	p := tinoleaf.NewPanel[User]("admin").Access(allow).Resource(entryRes)
+	c := newApp(t, p)
+	admin := makeUser(t, c, "v120-merge@example.vn", true, false)
+	asAdmin := c.ActingAs(admin)
+
+	assertErrors := func(body string, keys ...string) {
+		t.Helper()
+		var parsed struct {
+			Errors map[string][]string `json:"errors"`
+		}
+		if err := json.Unmarshal([]byte(body), &parsed); err != nil {
+			t.Fatalf("decode 422 body: %v (%s)", err, body)
+		}
+		for _, k := range keys {
+			if len(parsed.Errors[k]) == 0 {
+				t.Fatalf("expected 422 error on %q, got %v", k, parsed.Errors)
+			}
+		}
+	}
+
+	// Create: invalid sibling + invalid top-level Radio (both unknown string and boolean true).
+	resCreateStr := asAdmin.PostJSON("/admin/_records/entries", map[string]any{
+		"title": "",
+		"kind":  "not_an_option",
+	}).AssertUnprocessable()
+	assertErrors(resCreateStr.Body, "title", "kind")
+
+	resCreateBool := asAdmin.PostJSON("/admin/_records/entries", map[string]any{
+		"title": "",
+		"kind":  true,
+	}).AssertUnprocessable()
+	assertErrors(resCreateBool.Body, "title", "kind")
+
+	// Create: invalid top-level sibling + invalid Repeater sibling + invalid Radio inside Repeater.
+	resCreateRep := asAdmin.PostJSON("/admin/_records/entries", map[string]any{
+		"title":         "",
+		"kind":          "single",
+		"option_groups": []map[string]any{{"label": "", "display": "bogus_display"}},
+	}).AssertUnprocessable()
+	assertErrors(resCreateRep.Body, "title", "option_groups.0.label", "option_groups.0.display")
+
+	// Valid create -> Update: invalid sibling + invalid top-level Radio AND invalid Radio inside Repeater.
+	created := asAdmin.PostJSON("/admin/_records/entries", map[string]any{
+		"title":         "Mục hợp lệ",
+		"kind":          "single",
+		"option_groups": []map[string]any{{"label": "Cỡ bánh", "display": "buttons"}},
+	}).AssertCreated()
+	var saved tinoschema.Saved
+	if err := json.Unmarshal([]byte(created.Body), &saved); err != nil {
+		t.Fatal(err)
+	}
+
+	resUpdateStr := asAdmin.PatchJSON("/admin/_records/entries/"+saved.Key, map[string]any{
+		"title": "",
+		"kind":  "not_an_option",
+	}).AssertUnprocessable()
+	assertErrors(resUpdateStr.Body, "title", "kind")
+
+	resUpdateRep := asAdmin.PatchJSON("/admin/_records/entries/"+saved.Key, map[string]any{
+		"title":         "",
+		"option_groups": []map[string]any{{"label": "", "display": "bogus_display"}},
+	}).AssertUnprocessable()
+	assertErrors(resUpdateRep.Body, "title", "option_groups.0.label", "option_groups.0.display")
+}

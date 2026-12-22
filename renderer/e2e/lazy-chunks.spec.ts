@@ -140,6 +140,9 @@ test("recovers in-place via Retry after network abort and after 404 without relo
 
   // 2. HTTP 404 -> error Banner -> restore 200 -> click "Thử lại" opens CSV Dialog in-place without reload (mounts=1).
   await page.getByRole("navigation", { name: "Menu chính" }).getByRole("link", { name: "Sản phẩm" }).click();
+  const leaveDialog = page.getByRole("dialog", { name: "Rời trang khi chưa lưu?" });
+  await expect(leaveDialog).toBeVisible();
+  await leaveDialog.getByRole("button", { name: "Bỏ thay đổi và rời trang" }).click();
   await expect(page.getByRole("table", { name: "Danh sách sản phẩm" })).toBeVisible();
 
   let notFoundAttempts = 0;

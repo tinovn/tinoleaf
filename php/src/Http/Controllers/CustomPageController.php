@@ -217,10 +217,6 @@ final class CustomPageController
         $heldState = $filled['heldState'];
 
         $prep = RecordWriter::prepareFields($locale, $fields, $rawBody, $heldState, true);
-        if ($prep['errors'] !== []) {
-            return ValidationText::response($locale, $prep['errors'], $labels);
-        }
-
         $body = $prep['body'];
         $skipped = $prep['skipped'];
         $hidden = $prep['hidden'];
@@ -242,6 +238,12 @@ final class CustomPageController
 
         $validatorData = self::buildValidatorData($fields, $body);
         $mergedRules = self::mergeStandaloneRules($formBlock->getRules(), $fields, $effectiveSkipped);
+
+        if ($prep['errors'] !== []) {
+            $mergedPrepErrors = RecordWriter::mergePrepAndValidatorErrors($prep['errors'], $validatorData, $mergedRules);
+
+            return ValidationText::response($locale, $mergedPrepErrors, $labels);
+        }
 
         $validatorErrors = RecordWriter::runValidator($validatorData, $mergedRules);
         if ($validatorErrors !== []) {

@@ -279,7 +279,7 @@ func (c *compiledResource[M, U]) actionInput(r *web.Request, p *Panel[U], user *
 		}
 	}
 	input, err := decodeActionInput(nr, action)
-	if err != nil {
+	if err = mergeDeferredValidation(err, prepFields); err != nil {
 		return "", nil, err
 	}
 	if err := p.checkFieldRelations(nr, user, action.fields, data); err != nil {

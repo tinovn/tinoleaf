@@ -313,7 +313,7 @@ func (p *Panel[U]) customPageAction(r *web.Request) *web.Response {
 		}
 	}
 	input, err := decodeActionInput(nr, action)
-	if err != nil {
+	if err = mergeDeferredValidation(err, prepFields); err != nil {
 		return web.Fail(err)
 	}
 	if err := p.checkFieldRelations(nr, user, action.fields, data); err != nil {

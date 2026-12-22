@@ -198,6 +198,138 @@ impl Resource for CreateAnotherProductResource {
     }
 }
 
+#[model(table = "v18_entries")]
+pub struct RepeaterRadioEntry {
+    pub id: u64,
+    pub group_id: u64,
+    pub name: String,
+    #[default]
+    pub kind: String,
+    pub items: Option<Value>,
+    #[default]
+    pub position: i32,
+    #[default]
+    pub locked: bool,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[laravel::input(fills = RepeaterRadioEntry)]
+#[validate(authenticated)]
+pub struct CreateRepeaterRadioEntry {
+    #[validate(required, max_length(40))]
+    pub name: String,
+    #[validate(required)]
+    pub kind: String,
+    #[serde(default)]
+    pub items: Option<Value>,
+}
+
+#[laravel::input(fills = RepeaterRadioEntry)]
+#[validate(authenticated)]
+pub struct UpdateRepeaterRadioEntry {
+    #[validate(required, max_length(40))]
+    pub name: Sometimes<String>,
+    #[validate(required)]
+    pub kind: Sometimes<String>,
+    pub items: Sometimes<Option<Value>>,
+}
+
+struct RepeaterRadioEntryResource;
+
+impl Resource for RepeaterRadioEntryResource {
+    type Model = RepeaterRadioEntry;
+    type User = User;
+    type CreateInput = CreateRepeaterRadioEntry;
+    type UpdateInput = UpdateRepeaterRadioEntry;
+
+    const SLUG: &'static str = "entries";
+    const ICON: Icon = Icon::List;
+
+    fn label() -> &'static str {
+        "mục"
+    }
+
+    fn plural_label() -> &'static str {
+        "Mục"
+    }
+
+    fn table(table: Table<RepeaterRadioEntry>) -> Table<RepeaterRadioEntry> {
+        table.column(TextColumn::make(RepeaterRadioEntry::name).label("Tên"))
+    }
+
+    fn form(form: Form<RepeaterRadioEntry>) -> Form<RepeaterRadioEntry> {
+        form.field(
+            TextInput::make(RepeaterRadioEntry::name)
+                .label("Tên mục")
+                .required()
+                .max_length(40),
+        )
+        .field(
+            Radio::make(RepeaterRadioEntry::kind)
+                .label("Loại mục")
+                .required()
+                .buttons()
+                .option_button("single", "Một lựa chọn", Icon::Cube, Color::Info)
+                .option_button("multi", "Nhiều lựa chọn", Icon::List, Color::Warning),
+        )
+        .field(
+            Repeater::make(RepeaterRadioEntry::items)
+                .label("Danh sách con")
+                .field(TextInput::make_untyped("label").label("Nhãn").required().max_length(40))
+                .field(
+                    Radio::make_untyped("display")
+                        .label("Kiểu hiển thị")
+                        .required()
+                        .buttons()
+                        .option_button("buttons", "Nút chọn", Icon::Blocks, Color::Info)
+                        .option_button("swatch", "Ô màu", Icon::Tag, Color::Warning),
+                ),
+        )
+    }
+
+    fn query(_user: &User) -> Builder<RepeaterRadioEntry> {
+        RepeaterRadioEntry::query()
+    }
+
+    fn can_view_any(_user: &User) -> bool {
+        true
+    }
+
+    fn can_view(_user: &User, _record: &RepeaterRadioEntry) -> bool {
+        true
+    }
+
+    fn can_create(user: &User) -> bool {
+        user.role == "admin"
+    }
+
+    fn can_update(user: &User, _record: &RepeaterRadioEntry) -> bool {
+        user.role == "admin"
+    }
+
+    fn can_delete(user: &User, _record: &RepeaterRadioEntry) -> bool {
+        user.role == "admin"
+    }
+
+    async fn create(input: CreateRepeaterRadioEntry) -> laravel::Result<RepeaterRadioEntry> {
+        create!(RepeaterRadioEntry { group_id: 1, ..input }).await
+    }
+
+    async fn update(
+        mut record: RepeaterRadioEntry,
+        input: UpdateRepeaterRadioEntry,
+    ) -> laravel::Result<RepeaterRadioEntry> {
+        update!(record { ..input }).await?;
+        Ok(record)
+    }
+
+    async fn delete(record: RepeaterRadioEntry) -> laravel::Result<()> {
+        record.delete().await?;
+        Ok(())
+    }
+}
+
 fn app_with_v1_20_forms() -> Application {
     let provider = TinoleafServiceProvider::<TestRenderer>::new()
         .panel(|| {
@@ -207,6 +339,7 @@ fn app_with_v1_20_forms() -> Application {
                 .locale(Locale::Vi)
                 .access(can_use_panel)
                 .resource::<CreateAnotherProductResource>()
+                .resource::<RepeaterRadioEntryResource>()
                 .resource::<CategoryResource>()
                 .custom_page(
                     CustomPage::make("settings", "Cài đặt")
@@ -676,6 +809,131 @@ async fn create_another_schema_scoping_editable_badge_and_radio_buttons_validati
         .await;
     bad_bool.assert_status(422);
     assert!(bad_bool.json()["errors"]["sku"].is_array());
+
+    // 5. Multi-error merging on Create & Update: invalid sibling field + invalid top-level Radio::buttons()
+    //    AND invalid sibling field + invalid Radio::buttons() inside a Repeater must all return in one 422.
+    let create_both_str = app
+        .post("/admin/_records/entries")
+        .acting_as(&admin)
+        .json(json!({
+            "name": "",
+            "kind": "not_an_option",
+        }))
+        .await;
+    create_both_str.assert_status(422);
+    assert!(
+        create_both_str.json()["errors"]["name"].is_array(),
+        "got: {}",
+        create_both_str.json()
+    );
+    assert!(
+        create_both_str.json()["errors"]["kind"].is_array(),
+        "got: {}",
+        create_both_str.json()
+    );
+
+    let create_both_bool = app
+        .post("/admin/_records/entries")
+        .acting_as(&admin)
+        .json(json!({
+            "name": "",
+            "kind": true,
+        }))
+        .await;
+    create_both_bool.assert_status(422);
+    assert!(
+        create_both_bool.json()["errors"]["name"].is_array(),
+        "got: {}",
+        create_both_bool.json()
+    );
+    assert!(
+        create_both_bool.json()["errors"]["kind"].is_array(),
+        "got: {}",
+        create_both_bool.json()
+    );
+
+    let create_rep_merged = app
+        .post("/admin/_records/entries")
+        .acting_as(&admin)
+        .json(json!({
+            "name": "",
+            "kind": "single",
+            "items": [{ "label": "", "display": "bogus_display" }],
+        }))
+        .await;
+    create_rep_merged.assert_status(422);
+    assert!(
+        create_rep_merged.json()["errors"]["name"].is_array(),
+        "got: {}",
+        create_rep_merged.json()
+    );
+    assert!(
+        create_rep_merged.json()["errors"]["items.0.label"].is_array(),
+        "got: {}",
+        create_rep_merged.json()
+    );
+    assert!(
+        create_rep_merged.json()["errors"]["items.0.display"].is_array(),
+        "got: {}",
+        create_rep_merged.json()
+    );
+
+    let created_entry = app
+        .post("/admin/_records/entries")
+        .acting_as(&admin)
+        .json(json!({
+            "name": "Mục hợp lệ",
+            "kind": "single",
+            "items": [{ "label": "Cỡ bánh", "display": "buttons" }],
+        }))
+        .await;
+    created_entry.assert_status(201);
+    let entry_key = created_entry.json()["key"].as_str().unwrap().to_owned();
+
+    let update_both = app
+        .patch(format!("/admin/_records/entries/{entry_key}"))
+        .acting_as(&admin)
+        .json(json!({
+            "name": "",
+            "kind": "not_an_option",
+        }))
+        .await;
+    update_both.assert_status(422);
+    assert!(
+        update_both.json()["errors"]["name"].is_array(),
+        "got: {}",
+        update_both.json()
+    );
+    assert!(
+        update_both.json()["errors"]["kind"].is_array(),
+        "got: {}",
+        update_both.json()
+    );
+
+    let update_rep_merged = app
+        .patch(format!("/admin/_records/entries/{entry_key}"))
+        .acting_as(&admin)
+        .json(json!({
+            "name": "",
+            "items": [{ "label": "", "display": "bogus_display" }],
+        }))
+        .await;
+    update_rep_merged.assert_status(422);
+    assert!(
+        update_rep_merged.json()["errors"]["name"].is_array(),
+        "got: {}",
+        update_rep_merged.json()
+    );
+    assert!(
+        update_rep_merged.json()["errors"]["items.0.label"].is_array(),
+        "got: {}",
+        update_rep_merged.json()
+    );
+    assert!(
+        update_rep_merged.json()["errors"]["items.0.display"].is_array(),
+        "got: {}",
+        update_rep_merged.json()
+    );
 
     Ok(())
 }

@@ -588,9 +588,9 @@ func (f *compiledPageForm[U]) saveForm(r *web.Request, p *Panel[U], pageSlug str
 	}
 
 	input := f.newInput()
-	if err := validateInputWithRepeaters(nr, input, fields, prepBody, func(req *web.Request, dst any) error {
+	if err := mergeDeferredValidation(validateInputWithRepeaters(nr, input, fields, prepBody, func(req *web.Request, dst any) error {
 		return req.ValidateInto(dst)
-	}); err != nil {
+	}), prepFields); err != nil {
 		return web.Fail(err)
 	}
 	if err := p.checkFieldRelations(nr, user, fields, prepBody); err != nil {

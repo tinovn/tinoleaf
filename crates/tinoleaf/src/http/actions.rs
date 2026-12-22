@@ -13,7 +13,7 @@ use laravel::model::Model;
 use laravel::routing::Params;
 use laravel::validation::{InvalidInput, ValidationError, invalid};
 
-use super::records::{check_field_relations, prepare_action_data};
+use super::records::{check_field_relations, merge_validation_result_with_deferred, prepare_action_data};
 use super::support::{current_user, forbidden, not_found, parse_key, transaction};
 use super::{conflict, options, trash};
 use crate::action::{ActionContext, ResolvedAction, resolve_resource_action};
@@ -163,7 +163,11 @@ pub(crate) async fn custom<R: Resource>(
                 }
                 let reason = checked_reason(panel.locale, action.schema(), body.reason.as_deref())?;
                 let prepared = prepare_action_data(panel.locale, action.fields(), data)?;
-                let input = action.validate_input(Some(request), Some(&prepared.body)).await?;
+                let input = merge_validation_result_with_deferred(
+                    action.validate_input(Some(request), Some(&prepared.body)).await,
+                    prepared.deferred_errors,
+                    "data.",
+                )?;
                 check_field_relations(panel, &*user, action.fields(), &prepared.body).await?;
                 options::check_field_options(
                     panel.locale,
@@ -225,7 +229,11 @@ pub(crate) async fn custom<R: Resource>(
             }
             let reason = checked_reason(panel.locale, action.schema(), body.reason.as_deref())?;
             let prepared = prepare_action_data(panel.locale, action.fields(), data)?;
-            let input = action.validate_input(Some(request), Some(&prepared.body)).await?;
+            let input = merge_validation_result_with_deferred(
+                action.validate_input(Some(request), Some(&prepared.body)).await,
+                prepared.deferred_errors,
+                "data.",
+            )?;
             check_field_relations(panel, &*user, action.fields(), &prepared.body).await?;
             options::check_field_options(
                 panel.locale,
@@ -261,7 +269,11 @@ pub(crate) async fn custom<R: Resource>(
             }
             let reason = checked_reason(panel.locale, action.schema(), body.reason.as_deref())?;
             let prepared = prepare_action_data(panel.locale, action.fields(), data)?;
-            let input = action.validate_input(Some(request), Some(&prepared.body)).await?;
+            let input = merge_validation_result_with_deferred(
+                action.validate_input(Some(request), Some(&prepared.body)).await,
+                prepared.deferred_errors,
+                "data.",
+            )?;
             check_field_relations(panel, &*user, action.fields(), &prepared.body).await?;
             options::check_field_options(
                 panel.locale,

@@ -262,9 +262,9 @@ func (c *compiledResource[M, U]) storeChild(r *web.Request, p *Panel[U], user *U
 	}
 	nr, body := prep.req, prep.body
 	input := c.def.Create.newInput()
-	if err := validateInputWithRepeaters(nr, input, rel.form.fields, body, func(req *web.Request, dst any) error {
+	if err := mergeDeferredValidation(validateInputWithRepeaters(nr, input, rel.form.fields, body, func(req *web.Request, dst any) error {
 		return validateChild(req, dst, rel.foreignKey, fk)
-	}); err != nil {
+	}), prep.fields); err != nil {
 		return web.Fail(err)
 	}
 	if body == nil {
@@ -354,9 +354,9 @@ func (c *compiledResource[M, U]) updateChild(r *web.Request, p *Panel[U], user *
 			}
 			nr, body := prep.req, prep.body
 			input := c.def.Update.newInput()
-			if err := validateInputWithRepeaters(nr, input, rel.form.fields, body, func(req *web.Request, dst any) error {
+			if err := mergeDeferredValidation(validateInputWithRepeaters(nr, input, rel.form.fields, body, func(req *web.Request, dst any) error {
 				return validateChild(req, dst, rel.foreignKey, fk)
-			}); err != nil {
+			}), prep.fields); err != nil {
 				return err
 			}
 			if body == nil {
@@ -392,9 +392,9 @@ func (c *compiledResource[M, U]) updateChild(r *web.Request, p *Panel[U], user *
 	}
 	nr, body := prep.req, prep.body
 	input := c.def.Update.newInput()
-	if err := validateInputWithRepeaters(nr, input, rel.form.fields, body, func(req *web.Request, dst any) error {
+	if err := mergeDeferredValidation(validateInputWithRepeaters(nr, input, rel.form.fields, body, func(req *web.Request, dst any) error {
 		return validateChild(req, dst, rel.foreignKey, fk)
-	}); err != nil {
+	}), prep.fields); err != nil {
 		return web.Fail(err)
 	}
 	if body == nil {

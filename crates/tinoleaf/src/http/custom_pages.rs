@@ -23,7 +23,8 @@ use super::actions::{checked_reason, context as action_context};
 use super::options::{MAX_SERVER_CHOICES, OptionsQuery, invalid_field, parse_options_request};
 use super::options_access::at_path;
 use super::records::{
-    check_field_relations, merged_context_form, normalize_state_value, prepare_action_data, prepare_write,
+    check_field_relations, merge_validation_result_with_deferred, merged_context_form, normalize_state_value,
+    prepare_action_data, prepare_write,
 };
 use super::rows::RowsQuery;
 use super::support::{current_user, forbidden, not_found, related_titles, text};
@@ -290,7 +291,9 @@ pub(crate) async fn save_form<U: Authenticatable>(
         &prepared.option_checks,
     )
     .await?;
-    let result = block.validate_and_save(&panel, ctx, &request, &prepared.body).await?;
+    let result = block
+        .validate_and_save(&panel, ctx, &request, &prepared.body, prepared.deferred_errors)
+        .await?;
     Ok(Json(result))
 }
 
@@ -418,15 +421,17 @@ pub(crate) async fn run_action<U: Authenticatable>(
         .iter()
         .map(|f| (f.schema.name.clone(), f.schema.label.clone()))
         .collect();
-    let input = action
-        .validate_input(Some(&request), Some(&prepared.body))
-        .await
-        .map_err(|err| match err.downcast_ref::<InvalidInput>() {
-            Some(invalid) if panel.locale != crate::schema::Locale::En => {
-                translate_invalid_input(panel.locale, &labels, true, invalid).into()
-            }
-            _ => err,
-        })?;
+    let input = merge_validation_result_with_deferred(
+        action.validate_input(Some(&request), Some(&prepared.body)).await,
+        prepared.deferred_errors,
+        "data.",
+    )
+    .map_err(|err| match err.downcast_ref::<InvalidInput>() {
+        Some(invalid) if panel.locale != crate::schema::Locale::En => {
+            translate_invalid_input(panel.locale, &labels, true, invalid).into()
+        }
+        _ => err,
+    })?;
     check_field_relations(&panel, &user, action.fields(), &prepared.body).await?;
     super::options::check_field_options(
         panel.locale,
