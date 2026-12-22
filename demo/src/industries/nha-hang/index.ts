@@ -32,8 +32,6 @@ export default defineIndustry({
   description:
     "Điều phối đặt bàn theo ca trưa tối, theo dõi sơ đồ bàn phục vụ, thực đơn món ăn, hoá đơn thanh toán và tồn kho nguyên liệu bếp.",
   icon: "crown",
-  area: "staff",
-  environmentLabel: "Bản dùng thử",
   appearance: {
     palette: "lotus",
     font: "source",
