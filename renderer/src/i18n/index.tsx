@@ -1,21 +1,35 @@
 // Renderer text by language. The language is the user's choice or panel.locale (use-locale.ts); pages read it with
-// useLocale() for formatting, never page.panel.locale.
-import { createContext, useContext, type ReactNode } from "react";
+// useLocale() for formatting, never page.panel.locale. Vietnamese is bundled eagerly; English loads on demand.
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Locale } from "../schema";
-import { en } from "./en";
+import { ensureLocaleLoaded, getLocaleText, isLocaleLoaded } from "./registry";
 import { vi, type Text } from "./vi";
 
 export type { Text };
-
-const TEXT: Record<Locale, Text> = { vi, en };
 
 const TextContext = createContext<Text>(vi);
 const LocaleContext = createContext<Locale>("vi");
 
 export function TextProvider({ locale, children }: { locale: Locale; children: ReactNode }) {
+  const [, setRevision] = useState(0);
+  const ready = isLocaleLoaded(locale);
+
+  useEffect(() => {
+    if (ready) return;
+    let active = true;
+    void ensureLocaleLoaded(locale)
+      .then(() => {
+        if (active) setRevision((n) => n + 1);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [locale, ready]);
+
   return (
     <LocaleContext.Provider value={locale}>
-      <TextContext.Provider value={TEXT[locale] ?? vi}>{children}</TextContext.Provider>
+      <TextContext.Provider value={getLocaleText(locale)}>{children}</TextContext.Provider>
     </LocaleContext.Provider>
   );
 }

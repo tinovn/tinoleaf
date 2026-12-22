@@ -16,6 +16,9 @@ import type { ListState } from "./pages/list/use-list-params";
 import type { Page, Row } from "./schema";
 import { fixture, json, renderPanel } from "./test-utils/render-panel";
 import { TinoUIProvider } from "./tino-ui";
+import { loadDateTimePanels } from "./tino-ui/components/datetime-panels-loader";
+
+await loadDateTimePanels();
 
 const baseCellCtx: CellContext = {
   text: viText,

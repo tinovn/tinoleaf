@@ -50,7 +50,8 @@ describe("ImportCsvDialog on ListPage", () => {
     expect(exportBtn.compareDocumentPosition(createBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await user.click(importBtn);
-    const dialog = await screen.findByRole("dialog", { name: "Nhập CSV sản phẩm" });
+    await screen.findByText("Tên sản phẩm");
+    const dialog = screen.getByRole("dialog", { name: "Nhập CSV sản phẩm" });
 
     // Clicking backdrop does NOT close because closeOnBackdrop={false}.
     const backdrop = dialog.previousElementSibling as HTMLElement;
@@ -79,7 +80,8 @@ describe("ImportCsvDialog on ListPage", () => {
     const rowsBefore = sent("GET", "_rows/products").length;
 
     await user.click(screen.getByRole("button", { name: "Nhập CSV" }));
-    const dialog = await screen.findByRole("dialog", { name: "Nhập CSV sản phẩm" });
+    await screen.findByRole("link", { name: "Tải tệp mẫu CSV" });
+    const dialog = screen.getByRole("dialog", { name: "Nhập CSV sản phẩm" });
 
     const submitBtn = within(dialog).getByRole("button", { name: "Nhập CSV" }) as HTMLButtonElement;
     expect(submitBtn.disabled).toBe(true);
@@ -123,7 +125,8 @@ describe("ImportCsvDialog on ListPage", () => {
     await screen.findByText("Croissant bơ");
 
     await user.click(screen.getByRole("button", { name: "Nhập CSV" }));
-    const dialog = await screen.findByRole("dialog", { name: "Nhập CSV sản phẩm" });
+    await screen.findByRole("link", { name: "Tải tệp mẫu CSV" });
+    const dialog = screen.getByRole("dialog", { name: "Nhập CSV sản phẩm" });
     const fileInput = dialog.querySelector('input[type="file"]') as HTMLInputElement;
     await user.upload(fileInput, new File(["name,sku\nBánh,BK-1\n"], "loi.csv", { type: "text/csv" }));
     await user.click(within(dialog).getByRole("button", { name: "Nhập CSV" }));
@@ -153,7 +156,8 @@ describe("ImportCsvDialog on ListPage", () => {
     await screen.findByText("Croissant bơ");
 
     await user.click(screen.getByRole("button", { name: "Nhập CSV" }));
-    const dialog = await screen.findByRole("dialog", { name: "Nhập CSV sản phẩm" });
+    await screen.findByRole("link", { name: "Tải tệp mẫu CSV" });
+    const dialog = screen.getByRole("dialog", { name: "Nhập CSV sản phẩm" });
     const fileInput = dialog.querySelector('input[type="file"]') as HTMLInputElement;
     await user.upload(fileInput, new File(["a\n1\n"], "test.csv", { type: "text/csv" }));
 

@@ -47,7 +47,8 @@ import { LoadingState } from "../states/loading-state";
 import { clusterBreadcrumb } from "../shell/cluster-nav";
 import { TrashedBanner } from "../pages/trashed-banner";
 import { RelationManagersSection } from "../relations/relation-section";
-import { ConflictDialog } from "./conflict-dialog";
+import { LazyOverlay } from "../lazy/lazy-boundary";
+import { formExtrasLoader } from "../lazy/loaders";
 import { snapshotVisibleForm } from "./repeater-utils";
 import { initialValues, useFormState, type FormBanner } from "./use-form-state";
 
@@ -61,7 +62,20 @@ const GRID_COLS_CLASS: Record<GridCols, string> = {
   4: "grid grid-cols-1 gap-x-5 gap-y-4 md:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-0",
 };
 
+function formNeedsExtras(form: Form): boolean {
+  const sections = form.tabs?.length ? [...form.sections, ...form.tabs.flatMap((tab) => tab.sections)] : form.sections;
+  return sections.some((section) =>
+    fieldsInSection(section).some((field) => field.type === "file_upload" || field.type === "repeater"),
+  );
+}
+
 export function FormPage({ page, form }: { page: Page; form: Form }) {
+  useEffect(() => {
+    if (formNeedsExtras(form)) {
+      void formExtrasLoader.load().catch(() => undefined);
+    }
+  }, [form]);
+
   const resource = page.page.resource;
   const key = page.page.record_key;
   if (!resource) return <FormHeader page={page} />;
@@ -733,20 +747,33 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
         onClose={custom.closeDialog}
         onCompleted={custom.handleDialogCompleted}
       />
-      <ConflictDialog
-        open={state.conflictDialogOpen}
-        fields={fields}
-        baselineValues={state.baseline}
-        userValues={state.values}
-        userLabels={state.labels}
-        userMultiLabels={state.multiLabels}
-        conflict={state.conflict}
-        locale={locale}
-        timezone={timezone}
-        submitting={state.submitting}
-        onBackToForm={state.dismissConflictDialog}
-        onReloadServer={state.reloadFromConflict}
-        onOverwriteMine={() => void handleOverwriteConflict()}
+      <LazyOverlay
+        open={state.conflictDialogOpen && state.conflict !== null}
+        onClose={() => {
+          if (!state.submitting) state.dismissConflictDialog();
+        }}
+        kind="dialog"
+        closeOnBackdrop={false}
+        dialogClassName="max-w-[720px]!"
+        title={t.conflictTitle}
+        loader={formExtrasLoader}
+        render={({ ConflictDialog }) => (
+          <ConflictDialog
+            open={state.conflictDialogOpen}
+            fields={fields}
+            baselineValues={state.baseline}
+            userValues={state.values}
+            userLabels={state.labels}
+            userMultiLabels={state.multiLabels}
+            conflict={state.conflict}
+            locale={locale}
+            timezone={timezone}
+            submitting={state.submitting}
+            onBackToForm={state.dismissConflictDialog}
+            onReloadServer={state.reloadFromConflict}
+            onOverwriteMine={() => void handleOverwriteConflict()}
+          />
+        )}
       />
     </>
   );
