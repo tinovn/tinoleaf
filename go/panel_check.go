@@ -385,6 +385,9 @@ func (p *Panel[U]) checkPanel() (compiledPanel[U], error) {
 		if err := checkFileFields(m); err != nil {
 			return fail("%v", err)
 		}
+		if err := rt.checkListKPIs(); err != nil {
+			return fail("%v", err)
+		}
 		out = append(out, rt)
 	}
 	compiledPages, err := p.checkCustomPages(out, models)

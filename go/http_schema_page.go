@@ -118,6 +118,9 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 					slices.Contains(table.BulkActions, schema.BulkAction{Type: schema.BulkActionDelete}),
 			}}
 			page.Table = &table
+			if page.ListKPIs, err = res.listKPIsSpec(r, p, user, table); err != nil {
+				return web.Fail(err)
+			}
 		} else {
 			if !canCreate || m.form == nil || !m.creates {
 				return web.Fail(errForbidden)

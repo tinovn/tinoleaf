@@ -4,10 +4,12 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"strings"
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -435,7 +437,158 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 			return int64(waiting), err
 		},
 		// docs:end
+		// docs:start order-list-kpis
+		ListKPIs: orderListKPIs,
+		// docs:end
 	}
+}
+
+type orderKPICell struct {
+	val float64
+}
+
+func (c *orderKPICell) Scan(src any) error {
+	if src == nil {
+		c.val = 0
+		return nil
+	}
+	switch v := src.(type) {
+	case float64:
+		c.val = v
+	case float32:
+		c.val = float64(v)
+	case int64:
+		c.val = float64(v)
+	case int32:
+		c.val = float64(v)
+	case int:
+		c.val = float64(v)
+	case uint64:
+		c.val = float64(v)
+	case []byte:
+		f, err := strconv.ParseFloat(strings.TrimSpace(string(v)), 64)
+		if err != nil {
+			return err
+		}
+		c.val = f
+	case string:
+		f, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
+		if err != nil {
+			return err
+		}
+		c.val = f
+	default:
+		return fmt.Errorf("orderKPICell: unsupported type %T", src)
+	}
+	return nil
+}
+
+// docs:start order-list-kpis-def
+func orderListKPIs() *tinoleaf.ListKPIs[models.User] {
+	return tinoleaf.NewListKPIs[models.User]().
+		KPI(
+			tinoleaf.NewNumberKPI[models.User]("pending", "Chờ xử lý").
+				Icon(schema.IconClock).
+				Color(schema.ColorWarning).
+				FilterTab("pending"),
+			tinoleaf.NewNumberKPI[models.User]("shipping", "Đang giao").
+				Icon(schema.IconSend).
+				Color(schema.ColorInfo).
+				FilterTab("shipping"),
+			tinoleaf.NewMoneyKPI[models.User]("paid-revenue", "Doanh thu đã thanh toán", "VND").
+				Icon(schema.IconCoins).
+				Color(schema.ColorSuccess),
+			tinoleaf.NewNumberKPI[models.User]("cancelled", "Đã huỷ").
+				Icon(schema.IconWarning).
+				Color(schema.ColorNeutral).
+				FilterTab("cancelled"),
+		).
+		LoadBatch(loadOrderListKPIs).
+		Chart(ordersListTrendChart())
+}
+
+// docs:end
+
+func loadOrderListKPIs(ctx context.Context, w tinoleaf.WidgetContext[models.User]) ([]tinoleaf.ListKPIResult, error) {
+	sub := orderQuery(ctx, w.User).Reorder().Select("status", "total")
+	var agg struct {
+		Pending     orderKPICell `db:"pending"`
+		Shipping    orderKPICell `db:"shipping"`
+		PaidRevenue orderKPICell `db:"paid_revenue"`
+		Cancelled   orderKPICell `db:"cancelled"`
+	}
+	err := db.TableSub(sub, "_tl_kpi").
+		SelectRaw(
+			"COUNT(CASE WHEN status = 'new' THEN 1 END) AS pending, "+
+				"COUNT(CASE WHEN status = 'ship' THEN 1 END) AS shipping, "+
+				"COALESCE(SUM(CASE WHEN status = 'paid' THEN total ELSE 0 END), 0) AS paid_revenue, "+
+				"COUNT(CASE WHEN status = 'cancel' THEN 1 END) AS cancelled",
+		).
+		FirstInto(ctx, &agg)
+	if err != nil && !db.IsNotFound(err) {
+		return nil, err
+	}
+	return []tinoleaf.ListKPIResult{
+		{ID: "pending", Value: tinoleaf.KPIVal(agg.Pending.val)},
+		{ID: "shipping", Value: tinoleaf.KPIVal(agg.Shipping.val)},
+		{ID: "paid-revenue", Value: tinoleaf.KPIVal(agg.PaidRevenue.val)},
+		{ID: "cancelled", Value: tinoleaf.KPIVal(agg.Cancelled.val)},
+	}, nil
+}
+
+func ordersListTrendChart() *tinoleaf.ChartWidget[models.User] {
+	return tinoleaf.NewChartWidget[models.User]("orders-list-trend", "Xu hướng đơn hàng 14 ngày").
+		Subtitle("Số đơn theo ngày trong 14 ngày gần nhất").
+		Line().
+		Number().
+		YAxis(true).
+		Every(2).
+		TableView(true).
+		CSVDownload(true).
+		CanView(policies.OrderViewAny).
+		Load(loadOrdersListTrend)
+}
+
+func loadOrdersListTrend(w tinoleaf.WidgetContext[models.User]) (tinoleaf.ChartData, error) {
+	tz := w.Timezone
+	const days = 14
+	now := date.Now(w).In(tz)
+	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, tz)
+	start := todayStart.AddDate(0, 0, -(days - 1))
+	end := todayStart.AddDate(0, 0, 1)
+
+	dayKeys := make([]string, days)
+	labels := make([]string, days)
+	indexByKey := make(map[string]int, days)
+	for i := range days {
+		d := start.AddDate(0, 0, i)
+		key := d.Format("2006-01-02")
+		dayKeys[i] = key
+		labels[i] = d.Format("02/01")
+		indexByKey[key] = i
+	}
+
+	orders, err := orderQuery(w, w.User).
+		Where("placed_at", ">=", start.UTC()).
+		Where("placed_at", "<", end.UTC()).
+		Get(w)
+	if err != nil {
+		return tinoleaf.ChartData{}, err
+	}
+
+	counts := make([]float64, days)
+	total := 0
+	for _, o := range orders {
+		key := o.PlacedAt.In(tz).Format("2006-01-02")
+		if idx, ok := indexByKey[key]; ok {
+			counts[idx]++
+			total++
+		}
+	}
+	_ = dayKeys
+	return tinoleaf.NewChartData(labels).
+		Summary(fmt.Sprintf("%d đơn", total)).
+		Series(tinoleaf.NewChartSeries("Số đơn", counts).Color(schema.ColorInfo)), nil
 }
 
 // OrderCreateInput holds the fields accepted when creating an order.
