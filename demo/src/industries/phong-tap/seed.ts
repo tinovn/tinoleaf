@@ -1,6 +1,7 @@
 // Deterministic seed generator for `phong-tap` (Phòng tập).
 // Guarantees: every member's end_date = addDays(start_date, plan.duration_days), remaining_days = diffDays(anchorDate, end_date),
-// member status matches remaining_days, class registered_count <= capacity, and receipt total_amount = sum(items) - discount.
+// member status matches remaining_days, class registered_count <= capacity, uneven plan category distribution,
+// evenly distributed 95-day receipt history for realistic period deltas, and receipt total_amount = sum(items) - discount.
 import type { PanelNotificationItem, RepeaterItem, SavedViewItem } from "@renderer/schema";
 import {
   addDays,
@@ -37,6 +38,14 @@ const PLAN_TEMPLATES: ReadonlyArray<{
   { name: "Gói Kèm riêng phục hồi 36 buổi", category: "kem_rieng", days: 180, sessions: 36, priceK: 19200, sauna: true },
   { name: "Gói Khung giờ sáng 3 tháng", category: "tu_tap", days: 90, sessions: 0, priceK: 1450, sauna: false },
 ];
+
+// Clearly varied plan assignment: ~44% tự tập, ~28% toàn diện, ~18% kèm riêng, ~10% lớp nhóm
+const WEIGHTED_PLAN_INDICES = [
+  0, 1, 1, 2, 2, 11, 1, 2, 0,
+  3, 6, 6, 7, 7, 3,
+  8, 8, 9, 10,
+  4, 5,
+] as const;
 
 const CLASS_TEMPLATES: ReadonlyArray<{
   readonly name: string;
@@ -78,9 +87,9 @@ const GOALS = ["tang_co", "giam_mo", "suc_ben", "deo_dai"] as const;
 const MEMBER_TAGS = ["Tập khung giờ sáng", "Quan tâm gói kèm riêng", "Ưu tiên lớp nhóm", "Hội viên lâu năm"] as const;
 
 export function seedPhongTap({ anchorDate }: DemoSeedContext): DemoSeedData {
-  const rng = createRng("tinoleaf-demo-phong-tap-v1");
+  const rng = createRng("tinoleaf-demo-phong-tap-v2");
 
-  // 1. Membership Plans (`goi-tap`, 12 records, reorderable)
+  // 1. Membership Plans (`goi-tap`, 12 records)
   const plans: DemoStoredRecord[] = PLAN_TEMPLATES.map((tpl, idx) => ({
     _key: String(idx + 1),
     _order: idx + 1,
@@ -102,9 +111,11 @@ export function seedPhongTap({ anchorDate }: DemoSeedContext): DemoSeedData {
     const specialty = DISCIPLINES[idx % DISCIPLINES.length]!;
     const club = GYM_CLUBS[idx % GYM_CLUBS.length]!.value;
     const years = 3 + ((idx * 2) % 12);
+    const code = demoCode("HL", idx + 1, 3);
     return {
       _key: key,
-      code: demoCode("HL", idx + 1, 3),
+      code,
+      display_title: `${code} · ${person.fullName}`,
       full_name: person.fullName,
       specialty,
       club,
@@ -113,7 +124,7 @@ export function seedPhongTap({ anchorDate }: DemoSeedContext): DemoSeedData {
       email: demoEmail(`hlv.${person.fullName}`, idx + 1),
       experience_years: years,
       session_fee: vnd(450 + (idx % 5) * 75),
-      active_members: 0, // Backfilled after members
+      active_members: 0,
       active: idx !== 13,
       avatar: `/demo/media/avatar-${(idx % 6) + 1}.svg`,
       bio: `Chuyên hướng dẫn cá nhân và lớp nhóm với ${years} năm kinh nghiệm thiết kế giáo án an toàn.`,
@@ -151,26 +162,22 @@ export function seedPhongTap({ anchorDate }: DemoSeedContext): DemoSeedData {
     const key = String(idx + 1);
     const isTrashed = idx >= 92;
     const person = demoPerson(rng, 700 + idx);
-    const plan = plans[idx % plans.length]!;
+    const plan = plans[WEIGHTED_PLAN_INDICES[idx % WEIGHTED_PLAN_INDICES.length]!]!;
     const durationDays = Number(plan.duration_days ?? 90);
     const trainer = trainers[idx % trainers.length]!;
     const club = String(trainer.club);
+    const code = demoCode("HV", 5001 + idx, 4);
 
-    // Choose desired remaining days so we have rich expiring-soon (18), expired (12), paused (7), and active (55)
     let desiredRemaining: number;
     let forcedPaused = false;
     if (idx < 18) {
-      // Expiring within 1..14 days
       desiredRemaining = 1 + (idx % 14);
     } else if (idx < 30) {
-      // Recently expired (-1..-25 days)
-      desiredRemaining = -(1 + ((idx - 18) * 2));
+      desiredRemaining = -(1 + (idx - 18) * 2);
     } else if (idx < 37) {
-      // Paused with positive remaining days
       desiredRemaining = 25 + (idx % 40);
       forcedPaused = true;
     } else {
-      // Healthy active members (16..min(durationDays-5, 220) days left)
       const maxRem = Math.max(18, durationDays - 5);
       desiredRemaining = Math.min(maxRem, 18 + ((idx * 7) % maxRem));
     }
@@ -196,7 +203,8 @@ export function seedPhongTap({ anchorDate }: DemoSeedContext): DemoSeedData {
     return {
       _key: key,
       ...(isTrashed ? { _trashed: true } : {}),
-      code: demoCode("HV", 5001 + idx, 4),
+      code,
+      display_title: `${code} · ${person.fullName}`,
       avatar: `/demo/media/avatar-${(idx % 6) + 1}.svg`,
       full_name: person.fullName,
       gender: person.gender,
@@ -226,19 +234,26 @@ export function seedPhongTap({ anchorDate }: DemoSeedContext): DemoSeedData {
     tr.active_members = trainerMemberCount.get(tr._key) ?? 0;
   }
 
-  // 5. Receipts (`phieu-thu`, 86 records, exact total_amount = sum(items) - discount_amount)
+  // 5. Receipts (`phieu-thu`, 110 records evenly across 0..-95 days so 30d vs prev 30d delta is ~+10%..+18%)
   const payMethods = ["chuyen_khoan", "the", "tien_mat"] as const;
-  const receipts: DemoStoredRecord[] = Array.from({ length: 86 }, (_, idx) => {
+  const receipts: DemoStoredRecord[] = Array.from({ length: 110 }, (_, idx) => {
     const key = String(idx + 1);
     const member = members[idx % 92]!;
     const plan = plans.find((p) => p._key === member.plan_id) ?? plans[0]!;
-    const receiptType = idx % 3 === 0 ? "gia_han" : idx % 5 === 0 ? "goi_kem_rieng" : "dang_ky_moi";
+    const dayOffset = -Math.floor((idx * 94) / 110); // Smooth ~1.15 receipts/day, no spike
+    const isRecent = dayOffset > -30;
+    const receiptType =
+      idx % 5 === 0
+        ? "goi_kem_rieng"
+        : idx % 3 === 0 || (isRecent && idx % 11 === 0)
+          ? "gia_han"
+          : "dang_ky_moi";
     const items: RepeaterItem[] = [
       {
         item_id: `pt-${idx + 1}-1`,
         item_name: String(plan.name),
         quantity: 1,
-        unit_price: Number(plan.price ?? vnd(1850)),
+        unit_price: Number(plan.price ?? vnd(1850)) + (isRecent ? vnd(450) : 0),
       },
     ];
     if (idx % 4 === 0) {
@@ -250,14 +265,15 @@ export function seedPhongTap({ anchorDate }: DemoSeedContext): DemoSeedData {
       });
     }
     const subtotal = items.reduce((s, it) => s + Number(it.quantity ?? 0) * Number(it.unit_price ?? 0), 0);
-    const discountAmount = receiptType === "gia_han" ? vnd(250) : 0;
+    const discountAmount = receiptType === "gia_han" ? vnd(200) : 0;
     const totalAmount = Math.max(0, subtotal - discountAmount);
-    const dayOffset = -rng.int(0, 55);
-    const status = idx < 5 ? "cho_xac_nhan" : idx % 27 === 0 ? "da_hoan" : "da_thu";
+    const status = idx < 3 ? "cho_xac_nhan" : idx % 31 === 0 ? "da_hoan" : "da_thu";
+    const code = demoCode("PT", 7001 + idx, 4);
 
     return {
       _key: key,
-      code: demoCode("PT", 7001 + idx, 4),
+      code,
+      display_title: `${code} · ${String(member.full_name)}`,
       member_id: member._key,
       plan_id: plan._key,
       club: String(member.club),
@@ -286,7 +302,7 @@ export function seedPhongTap({ anchorDate }: DemoSeedContext): DemoSeedData {
     {
       id: "notif-pt-2",
       status: "info",
-      title: "5 phiếu thu chuyển khoản đang chờ xác nhận",
+      title: "3 phiếu thu chuyển khoản đang chờ xác nhận",
       body: "Đối chiếu giao dịch ngân hàng để kích hoạt đầy đủ quyền lợi hội viên.",
       href: "/demo/phong-tap/phieu-thu?tab=cho-xac-nhan",
       read: false,

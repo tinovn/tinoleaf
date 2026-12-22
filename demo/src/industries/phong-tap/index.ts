@@ -1,6 +1,6 @@
 // `phong-tap` (Phòng tập) industry declaration.
 // Palette: violet, Font: inter, Corners: round.
-// Dashboard uses grouped_bar (new signup vs renewal revenue by week) + donut (members by plan category) + expiring members table.
+// Dashboard uses grouped_bar (new signup vs renewal revenue aligned to period) + donut (members by plan category) + expiring members table.
 // Custom page: `hoi-vien-sap-het-han` ("Hội viên sắp hết hạn").
 import {
   addDays,
@@ -118,48 +118,50 @@ export default defineIndustry({
       {
         type: "stats",
         schema: { type: "stats", id: "pt-kpi-overview", span: "full" },
-        compute: ({ db, period, previousPeriod, compare, anchorDate }) => {
-          const members = db.records("hoi-vien");
+        compute: ({ db, period, previousPeriod, compare }) => {
           const receipts = db.records("phieu-thu").filter((r) => r.status === "da_thu");
-          const classes = db.records("lop-tap").filter((c) => c.status !== "tam_hoan");
-
-          const activeMembers = members.filter(
-            (m) => m.status === "dang_hoat_dong" || m.status === "sap_het_han",
-          ).length;
-          const expiringSoon = members.filter((m) => m.status === "sap_het_han").length;
 
           const curReceipts = receipts.filter((r) => isWithinDateRange(r.issued_at, period.from, period.to));
           const prevReceipts = receipts.filter((r) =>
             isWithinDateRange(r.issued_at, previousPeriod.from, previousPeriod.to),
           );
+
           const curRev = curReceipts.reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
           const prevRev = prevReceipts.reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
 
-          const totalCap = classes.reduce((s, c) => s + Number(c.capacity ?? 0), 0);
-          const totalReg = classes.reduce((s, c) => s + Number(c.registered_count ?? 0), 0);
-          const fillRate = totalCap > 0 ? (totalReg / totalCap) * 100 : 0;
+          const curAvg = curReceipts.length > 0 ? Math.round(curRev / curReceipts.length) : 0;
+          const prevAvg = prevReceipts.length > 0 ? Math.round(prevRev / prevReceipts.length) : 0;
 
+          const curRenewals = curReceipts.filter((r) => r.receipt_type === "gia_han").length;
+          const prevRenewals = prevReceipts.filter((r) => r.receipt_type === "gia_han").length;
+          const curRenewalRate = curReceipts.length > 0 ? (curRenewals / curReceipts.length) * 100 : 0;
+          const prevRenewalRate = prevReceipts.length > 0 ? (prevRenewals / prevReceipts.length) * 100 : 0;
+
+          const bucketCount = 6;
+          const step = Math.max(1, Math.ceil(period.days / bucketCount));
           const revSpark: number[] = [];
           const countSpark: number[] = [];
-          for (let d = -6; d <= 0; d++) {
-            const day = addDays(anchorDate, d);
-            const dayRecs = receipts.filter((r) => toHoChiMinhDate(r.issued_at) === day);
-            revSpark.push(dayRecs.reduce((s, r) => s + Number(r.total_amount ?? 0), 0));
-            countSpark.push(dayRecs.length);
+          const avgSpark: number[] = [];
+          const rateSpark: number[] = [];
+          for (let i = 0; i < bucketCount; i++) {
+            const bFrom = addDays(period.from, i * step);
+            const bTo = i === bucketCount - 1 ? period.to : addDays(period.from, (i + 1) * step - 1);
+            const bucket = curReceipts.filter((r) => isWithinDateRange(r.issued_at, bFrom, bTo));
+            const bRev = bucket.reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
+            revSpark.push(bRev);
+            countSpark.push(bucket.length);
+            avgSpark.push(bucket.length > 0 ? Math.round(bRev / bucket.length) : curAvg);
+            rateSpark.push(
+              bucket.length > 0
+                ? Math.round((bucket.filter((r) => r.receipt_type === "gia_han").length / bucket.length) * 100)
+                : 35,
+            );
           }
 
           return {
             stats: [
               {
-                label: "Hội viên đang hiệu lực",
-                value: activeMembers,
-                format: "number",
-                icon: "users",
-                color: "info",
-                sparkline: [countSpark[0]!, countSpark[1]!, ...countSpark.slice(2)],
-              },
-              {
-                label: "Doanh thu phiếu thu trong kỳ",
+                label: "Doanh thu phiếu thu",
                 value: curRev,
                 format: "money",
                 currency: "VND",
@@ -173,19 +175,45 @@ export default defineIndustry({
                 sparkline: [revSpark[0]!, revSpark[1]!, ...revSpark.slice(2)],
               },
               {
-                label: "Hội viên sắp hết hạn (14 ngày)",
-                value: expiringSoon,
+                label: "Phiếu thu đã thanh toán",
+                value: curReceipts.length,
                 format: "number",
-                icon: "clock",
-                color: expiringSoon > 0 ? "warning" : "success",
+                icon: "users",
+                color: "info",
+                badge: {
+                  label: formatPercentDelta(curReceipts.length, prevReceipts.length),
+                  color: curReceipts.length >= prevReceipts.length ? "success" : "warning",
+                },
+                ...(compare ? { previous_value: `${prevReceipts.length.toLocaleString("vi-VN")} phiếu` } : {}),
+                sparkline: [countSpark[0]!, countSpark[1]!, ...countSpark.slice(2)],
               },
               {
-                label: "Tỉ lệ lấp đầy lớp tập nhóm",
-                value: Number(fillRate.toFixed(1)),
+                label: "Giá trị trung bình phiếu",
+                value: curAvg,
+                format: "money",
+                currency: "VND",
+                icon: "clipboard",
+                color: "info",
+                badge: {
+                  label: formatPercentDelta(curAvg, prevAvg),
+                  color: curAvg >= prevAvg ? "success" : "warning",
+                },
+                ...(compare ? { previous_value: formatVnd(prevAvg) } : {}),
+                sparkline: [avgSpark[0]!, avgSpark[1]!, ...avgSpark.slice(2)],
+              },
+              {
+                label: "Tỉ lệ phiếu gia hạn",
+                value: Number(curRenewalRate.toFixed(1)),
                 format: "percent",
                 decimals: 1,
                 icon: "bolt",
-                color: fillRate >= 75 ? "success" : "info",
+                color: curRenewalRate >= 30 ? "success" : "warning",
+                badge: {
+                  label: formatPercentDelta(curRenewalRate, prevRenewalRate),
+                  color: curRenewalRate >= prevRenewalRate ? "success" : "warning",
+                },
+                ...(compare ? { previous_value: `${prevRenewalRate.toFixed(1).replace(".", ",")}%` } : {}),
+                sparkline: [rateSpark[0]!, rateSpark[1]!, ...rateSpark.slice(2)],
               },
             ],
           };
@@ -196,8 +224,8 @@ export default defineIndustry({
         schema: {
           type: "chart",
           id: "pt-chart-signup-vs-renewal",
-          title: "Doanh thu đăng ký mới và gia hạn theo tuần",
-          subtitle: "Theo dõi cơ cấu doanh thu từ hội viên mới so với tỉ lệ tái tục hằng tuần",
+          title: "Thu mới và gia hạn theo kỳ",
+          subtitle: "So sánh doanh thu đăng ký mới với doanh thu gia hạn gói tập trong kỳ",
           span: "main",
           variant: "grouped_bar",
           format: "money",
@@ -205,34 +233,46 @@ export default defineIndustry({
           y_axis: true,
           table_view: true,
           csv_download: true,
-          ranges: [
-            { key: "4w", label: "4 tuần" },
-            { key: "8w", label: "8 tuần" },
-          ],
-          default_range: "8w",
         },
-        compute: ({ db, range, anchorDate }) => {
-          const weeks = range === "4w" ? 4 : 8;
-          const receipts = db.records("phieu-thu").filter((r) => r.status === "da_thu");
+        compute: ({ db, period }) => {
+          const receipts = db
+            .records("phieu-thu")
+            .filter((r) => r.status === "da_thu" && isWithinDateRange(r.issued_at, period.from, period.to));
           const labels: string[] = [];
           const newSignups: number[] = [];
           const renewals: number[] = [];
-          for (let w = weeks - 1; w >= 0; w--) {
-            const toDay = addDays(anchorDate, -w * 7);
-            const fromDay = addDays(toDay, -6);
-            labels.push(`${shortDayMonth(fromDay)}-${shortDayMonth(toDay)}`);
-            const bucket = receipts.filter((r) => isWithinDateRange(r.issued_at, fromDay, toDay));
-            newSignups.push(
-              bucket
-                .filter((r) => r.receipt_type !== "gia_han")
-                .reduce((s, r) => s + Number(r.total_amount ?? 0), 0),
-            );
-            renewals.push(
-              bucket
-                .filter((r) => r.receipt_type === "gia_han")
-                .reduce((s, r) => s + Number(r.total_amount ?? 0), 0),
-            );
+
+          if (period.days <= 10) {
+            for (let i = 0; i < period.days; i++) {
+              const day = addDays(period.from, i);
+              labels.push(shortDayMonth(day));
+              const bucket = receipts.filter((r) => toHoChiMinhDate(r.issued_at) === day);
+              newSignups.push(
+                bucket.filter((r) => r.receipt_type !== "gia_han").reduce((s, r) => s + Number(r.total_amount ?? 0), 0),
+              );
+              renewals.push(
+                bucket.filter((r) => r.receipt_type === "gia_han").reduce((s, r) => s + Number(r.total_amount ?? 0), 0),
+              );
+            }
+          } else {
+            const bucketCount = period.days <= 35 ? 5 : 6;
+            const step = Math.ceil(period.days / bucketCount);
+            for (let i = 0; i < bucketCount; i++) {
+              const fromDay = addDays(period.from, i * step);
+              if (fromDay > period.to) break;
+              const rawTo = addDays(period.from, (i + 1) * step - 1);
+              const toDay = rawTo > period.to ? period.to : rawTo;
+              labels.push(`${shortDayMonth(fromDay)}-${shortDayMonth(toDay)}`);
+              const bucket = receipts.filter((r) => isWithinDateRange(r.issued_at, fromDay, toDay));
+              newSignups.push(
+                bucket.filter((r) => r.receipt_type !== "gia_han").reduce((s, r) => s + Number(r.total_amount ?? 0), 0),
+              );
+              renewals.push(
+                bucket.filter((r) => r.receipt_type === "gia_han").reduce((s, r) => s + Number(r.total_amount ?? 0), 0),
+              );
+            }
           }
+
           const sum = newSignups.reduce((a, b) => a + b, 0) + renewals.reduce((a, b) => a + b, 0);
           return {
             labels,
@@ -241,7 +281,7 @@ export default defineIndustry({
               { name: "Gia hạn gói tập", color: "success", values: renewals },
             ],
             summary: formatVnd(sum),
-            delta: `${weeks} tuần gần nhất`,
+            delta: `${period.days} ngày trong kỳ`,
             delta_tone: "info",
           };
         },
@@ -251,13 +291,12 @@ export default defineIndustry({
         schema: {
           type: "chart",
           id: "pt-chart-plan-categories",
-          title: "Hội viên theo nhóm gói tập",
+          title: "Hội viên theo nhóm gói",
           subtitle: "Phân bổ hội viên đang hoạt động theo loại quyền lợi sử dụng",
           span: "side",
           variant: "donut",
           format: "number",
           table_view: true,
-          csv_download: true,
         },
         compute: ({ db }) => {
           const members = db.records("hoi-vien");
@@ -279,7 +318,7 @@ export default defineIndustry({
           span: "full",
           resource: "hoi-vien",
           columns: [
-            { type: "text", name: "code", label: "Mã hội viên", mono: true },
+            { type: "text", name: "code", label: "Mã thẻ", mono: true },
             { type: "text", name: "full_name", label: "Hội viên" },
             { type: "text", name: "plan.name", label: "Gói đang dùng" },
             { type: "date", name: "end_date", label: "Ngày hết hạn", format: "date" },
@@ -288,7 +327,6 @@ export default defineIndustry({
           ],
         },
         filter: (rec) => rec.status === "sap_het_han",
-        sort: { column: "end_date", direction: "asc" },
         limit: 8,
       },
     ],
@@ -349,9 +387,30 @@ export default defineIndustry({
             const recentlyExpired = members.filter((m) => m.status === "da_het_han").length;
             return {
               stats: [
-                { label: "Hết hạn trong 7 ngày tới", value: within7, format: "number", icon: "warning", color: "danger" },
-                { label: "Hết hạn từ 8 đến 14 ngày", value: days8to14, format: "number", icon: "clock", color: "warning" },
-                { label: "Đã hết hạn cần gọi lại", value: recentlyExpired, format: "number", icon: "users", color: "info" },
+                {
+                  label: "Hết hạn trong 7 ngày tới",
+                  value: within7,
+                  format: "number",
+                  icon: "warning",
+                  color: "danger",
+                  description: "Ưu tiên gọi điện và trao đổi tại quầy",
+                },
+                {
+                  label: "Hết hạn từ 8 đến 14 ngày",
+                  value: days8to14,
+                  format: "number",
+                  icon: "clock",
+                  color: "warning",
+                  description: "Gửi ưu đãi tặng ngày khi gia hạn sớm",
+                },
+                {
+                  label: "Đã hết hạn cần gọi lại",
+                  value: recentlyExpired,
+                  format: "number",
+                  icon: "users",
+                  color: "info",
+                  description: "Mời quay lại tập thử cùng huấn luyện viên",
+                },
               ],
             };
           },
@@ -377,11 +436,11 @@ export default defineIndustry({
             per_page: 10,
             default_sort: { column: "end_date", direction: "asc" },
             columns: [
-              { type: "text", name: "code", label: "Mã hội viên", mono: true, searchable: true },
+              { type: "text", name: "code", label: "Mã thẻ", mono: true, searchable: true },
               { type: "text", name: "full_name", label: "Hội viên", searchable: true, sortable: true },
               { type: "text", name: "plan.name", label: "Gói tập hiện tại", searchable: true },
               { type: "date", name: "end_date", label: "Ngày hết hạn", format: "date", sortable: true },
-              { type: "number", name: "checkin_count_month", label: "Buổi tập tháng", suffix: "buổi", sortable: true },
+              { type: "number", name: "checkin_count_month", label: "Buổi tập", suffix: "buổi", sortable: true },
               { type: "badge", name: "status", label: "Trạng thái", options: MEMBER_STATUS_BADGES },
             ],
             filters: [

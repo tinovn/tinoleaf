@@ -16,7 +16,7 @@ export const hoiVienResource: DemoResourceSpec = {
   label: "Hội viên",
   singularLabel: "hội viên",
   icon: "users",
-  titleField: "full_name",
+  titleField: "display_title",
   subtitleField: "code",
   conflictCheck: true,
   createAnother: true,
@@ -46,8 +46,11 @@ export const hoiVienResource: DemoResourceSpec = {
     else if (remainingDays <= 14) status = "sap_het_han";
     else status = "dang_hoat_dong";
 
+    const code = String(data.code ?? current?.code ?? "HV");
+    const fullName = String(data.full_name ?? current?.full_name ?? "");
     return {
       ...data,
+      display_title: fullName ? `${code} · ${fullName}` : code,
       plan_category: String(plan?.category ?? current?.plan_category ?? "tu_tap"),
       start_date: startDate,
       end_date: endDate,
@@ -101,7 +104,7 @@ export const hoiVienResource: DemoResourceSpec = {
     quick_view: true,
     soft_deletes: true,
     per_page: 25,
-    default_sort: { column: "end_date", direction: "asc" },
+    default_sort: { column: "code", direction: "asc" },
     customizable: {
       locked_columns: ["code", "full_name"],
       default_density: "default",
@@ -117,13 +120,12 @@ export const hoiVienResource: DemoResourceSpec = {
     default_tab: "tat-ca",
     columns: [
       { type: "image", name: "avatar", label: "Ảnh", rounded: "full" },
-      { type: "text", name: "code", label: "Mã hội viên", mono: true, copyable: true, searchable: true, sortable: true },
+      { type: "text", name: "code", label: "Mã thẻ", mono: true, copyable: true, searchable: true, sortable: true },
       { type: "text", name: "full_name", label: "Họ và tên", description: "plan.name", searchable: true, sortable: true },
-      { type: "text", name: "phone", label: "Điện thoại", masked: true, copyable: true, searchable: true },
-      { type: "text", name: "trainer.name", label: "Huấn luyện viên", searchable: true, sortable: true, hide_below: "lg" },
-      { type: "date", name: "end_date", label: "Ngày hết hạn", format: "date", lunar: true, sortable: true },
-      { type: "number", name: "checkin_count_month", label: "Buổi tập tháng", suffix: "buổi", sortable: true, summaries: ["sum", "avg"], hide_below: "md" },
-      { type: "badge", name: "status", label: "Trạng thái thẻ", sortable: true, options: MEMBER_STATUS_BADGES },
+      { type: "text", name: "phone", label: "Điện thoại", masked: true, searchable: true },
+      { type: "date", name: "end_date", label: "Hết hạn", format: "date", lunar: true, sortable: true },
+      { type: "number", name: "checkin_count_month", label: "Buổi tập", suffix: "buổi", sortable: true, summaries: ["sum", "avg"], hide_below: "md" },
+      { type: "badge", name: "status", label: "Trạng thái", sortable: true, options: MEMBER_STATUS_BADGES },
     ],
     filters: [
       { type: "select", name: "status", label: "Trạng thái thẻ", display: "chips", options: MEMBER_STATUS_CHOICES },
@@ -333,7 +335,7 @@ export const hoiVienResource: DemoResourceSpec = {
           { type: "date", name: "end_date", label: "Ngày hết hạn", format: "date", lunar: true },
           { type: "number", name: "remaining_days", label: "Số ngày còn lại", suffix: "ngày" },
           { type: "number", name: "checkin_count_month", label: "Số buổi tập tháng này", suffix: "buổi" },
-          { type: "text", name: "notes", label: "Ghi chú", placeholder: "Không có" },
+          { type: "text", name: "notes", label: "Ghi chú" },
         ],
       },
     ],
