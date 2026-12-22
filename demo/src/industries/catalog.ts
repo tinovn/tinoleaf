@@ -41,6 +41,16 @@ export const DEMO_INDUSTRIES: readonly DemoIndustryCatalogEntry[] = [
     corners: "round",
     load: () => import("./phong-kham/index.ts"),
   },
+  {
+    id: "dao-tao",
+    name: "Trung tâm đào tạo",
+    description: "Điều phối lớp học theo khoá, quản lý hồ sơ học viên, phân công giáo viên, theo dõi công nợ học phí và điểm danh từng buổi.",
+    icon: "blocks",
+    palette: "ocean",
+    font: "nunito",
+    corners: "round",
+    load: () => import("./dao-tao/index.ts"),
+  },
 ];
 
 export const ALL_DEMO_PANEL_IDS: readonly Slug[] = Array.from(
