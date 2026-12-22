@@ -51,6 +51,16 @@ export const DEMO_INDUSTRIES: readonly DemoIndustryCatalogEntry[] = [
     corners: "soft",
     load: () => import("./nhan-su/index.ts"),
   },
+  {
+    id: "cho-thue-nha",
+    name: "Cho thuê căn hộ",
+    description: "Quản lý toà nhà, quỹ căn hộ, hợp đồng thuê theo kỳ hạn, khách lưu trú và đối soát hoá đơn tiền phòng điện nước hằng tháng.",
+    icon: "key",
+    palette: "teal",
+    font: "source",
+    corners: "soft",
+    load: () => import("./cho-thue-nha/index.ts"),
+  },
 ];
 
 export const ALL_DEMO_PANEL_IDS: readonly Slug[] = Array.from(
