@@ -40,6 +40,9 @@ final class PanelChecker
         if ($panel->getUserRolesCallback() !== null) {
             self::checkCallback($id, 'userRoles', $panel->getUserRolesCallback());
         }
+        if ($panel->getSavedViews()?->getCanShareCallback() !== null) {
+            self::checkCallback($id, 'savedViews canShare', $panel->getSavedViews()->getCanShareCallback());
+        }
 
         if (! self::isValidSlug($id)) {
             throw PanelConfigurationException::forPanel(

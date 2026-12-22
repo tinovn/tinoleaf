@@ -25,6 +25,8 @@ final class Tinoleaf
 
     public const string TABLE_PREFERENCES_TABLE = 'tinoleaf_table_preferences';
 
+    public const string SAVED_VIEWS_TABLE = 'tinoleaf_saved_views';
+
     /**
      * Registers an application-wide cipher used to encrypt and decrypt TOTP secrets across all panels.
      */

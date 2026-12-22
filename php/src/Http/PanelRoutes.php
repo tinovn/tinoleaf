@@ -309,6 +309,25 @@ final class PanelRoutes
                 ->name($namePrefix.'table-preferences.destroy');
         }
 
+        // v1.16: preset shortcut tab counts and user-saved table shortcuts.
+        $savedViewsController = 'Tinoleaf\\Http\\Controllers\\SavedViewsController';
+        if (class_exists($savedViewsController)) {
+            $api->get('/_tab-counts/{resource}', [$savedViewsController, 'tabCounts'])
+                ->name($namePrefix.'tab-counts');
+
+            $api->get('/_views/{resource}', [$savedViewsController, 'index'])
+                ->name($namePrefix.'views.index');
+
+            $api->post('/_views/{resource}', [$savedViewsController, 'store'])
+                ->name($namePrefix.'views.store');
+
+            $api->patch('/_views/{resource}/{id}', [$savedViewsController, 'update'])
+                ->name($namePrefix.'views.update');
+
+            $api->delete('/_views/{resource}/{id}', [$savedViewsController, 'destroy'])
+                ->name($namePrefix.'views.destroy');
+        }
+
         // v1.14: standalone custom pages (`kind: "custom"`).
         $customPageController = 'Tinoleaf\\Http\\Controllers\\CustomPageController';
         if (class_exists($customPageController)) {

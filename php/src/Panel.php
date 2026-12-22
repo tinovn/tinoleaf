@@ -16,6 +16,7 @@ use Tinoleaf\Schema\Icon;
 use Tinoleaf\Schema\Locale;
 use Tinoleaf\Schema\PanelArea;
 use Tinoleaf\Schema\PanelInfo;
+use Tinoleaf\Tables\SavedViews;
 use Tinoleaf\Widgets\DashboardPeriod;
 use Tinoleaf\Widgets\Widget;
 
@@ -72,6 +73,8 @@ final class Panel
     private ?int $notificationsPollSeconds = null;
 
     private bool $tablePreferences = false;
+
+    private ?SavedViews $savedViews = null;
 
     private ?PanelArea $area = null;
 
@@ -277,6 +280,13 @@ final class Panel
     public function tablePreferences(bool $enabled = true): self
     {
         $this->tablePreferences = $enabled;
+
+        return $this;
+    }
+
+    public function savedViews(?SavedViews $config = null): self
+    {
+        $this->savedViews = $config ?? SavedViews::make();
 
         return $this;
     }
@@ -559,6 +569,21 @@ final class Panel
     public function hasTablePreferences(): bool
     {
         return $this->tablePreferences;
+    }
+
+    public function hasSavedViews(): bool
+    {
+        return $this->savedViews !== null;
+    }
+
+    public function getSavedViews(): ?SavedViews
+    {
+        return $this->savedViews;
+    }
+
+    public function canShareViews(Authenticatable $user): bool
+    {
+        return $this->savedViews?->allowsShare($user) ?? false;
     }
 
     public function getNotificationsPollSeconds(): ?int

@@ -47,6 +47,7 @@ use Tinoleaf\Relations\BelongsToManyRelation;
 use Tinoleaf\Resource;
 use Tinoleaf\Schema\Breakpoint;
 use Tinoleaf\Schema\Choice;
+use Tinoleaf\Schema\Color;
 use Tinoleaf\Schema\Icon;
 use Tinoleaf\Tables\Columns\DateColumn;
 use Tinoleaf\Tables\Columns\ImageColumn;
@@ -60,6 +61,7 @@ use Tinoleaf\Tables\Filters\SelectFilter;
 use Tinoleaf\Tables\Filters\TernaryFilter;
 use Tinoleaf\Tables\SortDirection;
 use Tinoleaf\Tables\Table;
+use Tinoleaf\Tables\TableTab;
 
 // docs:start product-resource
 
@@ -90,6 +92,16 @@ final class ProductResource extends Resource
     {
         return $table
             ->customizable()
+            ->savedViews()
+            ->tabs([
+                TableTab::all('Tất cả'),
+                TableTab::make('active', 'Đang bán')
+                    ->query(static fn (Builder $q, Authenticatable $user): Builder => $q->where('products.is_visible', true)),
+                TableTab::make('low-stock', 'Sắp hết hàng')
+                    ->query(static fn (Builder $q, Authenticatable $user): Builder => $q->where('products.stock', '<=', 5))
+                    ->badge()
+                    ->badgeColor(Color::Danger),
+            ])
             ->column(ImageColumn::make('image_path')->label('Ảnh'))
             ->column(
                 TextColumn::make('name')

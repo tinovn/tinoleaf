@@ -22,6 +22,7 @@ use Tinoleaf\Profile;
 use Tinoleaf\Schema\Icon;
 use Tinoleaf\Schema\Locale;
 use Tinoleaf\Schema\PeriodPresetKind;
+use Tinoleaf\Tables\SavedViews;
 use Tinoleaf\Widgets\DashboardPeriod;
 
 final class AdminPanelProvider extends PanelProvider
@@ -47,6 +48,9 @@ final class AdminPanelProvider extends PanelProvider
             ->userRoles(static fn (User $user): string => StaffResource::roleLabel($user->role))
             ->databaseNotifications()
             ->tablePreferences()
+            ->savedViews(
+                SavedViews::make()->canShare(static fn (User $user): bool => (bool) $user->is_admin),
+            )
             ->globalSearchPlaceholder('Tìm đơn hàng, sản phẩm, khách hàng')
             ->access([AdminPanelPolicy::class, 'viewPanel'])
             ->loginGuard([AdminPanelPolicy::class, 'loginGuard'])
