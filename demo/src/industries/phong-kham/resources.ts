@@ -130,7 +130,7 @@ export const phongKhamResources: readonly DemoResourceSpec[] = [
         { type: "text", name: "code", label: "Mã lịch", mono: true, copyable: true, searchable: true, sortable: true },
         { type: "text", name: "patient.name", label: "Bệnh nhân", description: "room", searchable: true, sortable: true },
         { type: "text", name: "doctor.name", label: "Bác sĩ phụ trách", searchable: true, sortable: true, hide_below: "md" },
-        { type: "text", name: "service.name", label: "Dịch vụ khám", searchable: true, limit: 34, hide_below: "lg" },
+        { type: "text", name: "service.name", label: "Dịch vụ khám", searchable: true, limit: 24, hide_below: "lg" },
         { type: "date", name: "scheduled_at", label: "Giờ hẹn", format: "datetime", lunar: true, sortable: true },
         {
           type: "money",
@@ -141,7 +141,6 @@ export const phongKhamResources: readonly DemoResourceSpec[] = [
           summaries: ["sum", "avg"],
           editable: { kind: "money", min: 0, max: 50_000_000 },
         },
-        { type: "toggle", name: "is_first_visit", label: "Khám lần đầu", sortable: true, hide_below: "lg" },
         {
           type: "badge",
           name: "status",

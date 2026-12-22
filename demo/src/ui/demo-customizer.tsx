@@ -86,13 +86,16 @@ export function DemoCustomizer({
           aria-expanded={open}
           onClick={() => setOpen(true)}
           className={cx(
-            "group fixed top-1/2 right-0 z-30 flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center gap-0 rounded-l-xl border border-r-0 border-line-strong bg-panel px-2.5 py-2.5 text-ink shadow-pop transition-all hover:bg-panel-2 sm:hover:gap-2 sm:hover:px-3.5 sm:focus-visible:gap-2 sm:focus-visible:px-3.5",
-            open && "pointer-events-none opacity-0",
+            "group fixed top-1/2 right-0 z-30 flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center gap-0 rounded-l-xl border border-r-0 border-line-strong bg-panel px-2.5 py-2.5 text-ink shadow-pop hover:bg-panel-2 sm:hover:gap-2 sm:hover:px-3.5 sm:focus-visible:gap-2 sm:focus-visible:px-3.5",
+            open && "hidden",
             FOCUS_RING,
           )}
         >
           <DuoIcon name="sliders" className="size-5 shrink-0 text-brand-ink" />
-          <span className="max-w-0 overflow-hidden text-[13px] font-semibold whitespace-nowrap text-ink opacity-0 transition-all duration-150 max-sm:hidden sm:group-hover:max-w-44 sm:group-hover:opacity-100 sm:group-focus-visible:max-w-44 sm:group-focus-visible:opacity-100">
+          <span
+            aria-hidden="true"
+            className="hidden text-[13px] font-semibold whitespace-nowrap text-ink sm:group-hover:inline sm:group-focus-visible:inline"
+          >
             Đổi ngành, đổi màu
           </span>
         </button>
@@ -100,7 +103,7 @@ export function DemoCustomizer({
         <Drawer
           open={open}
           onClose={closeDrawer}
-          size="md"
+          size="lg"
           title="Tuỳ chọn bản dùng thử"
           sub="Chuyển nhanh giữa các ngành, thử bộ màu giao diện hoặc khôi phục dữ liệu mẫu."
         >
