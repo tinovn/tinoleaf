@@ -12,6 +12,8 @@ use Tinoleaf\Schema\StatBadge;
 /** Value returned by a Stat callback: a finite number plus optional trend chip, custom badge, and description. */
 final class StatValue
 {
+    public const int MAX_SPARKLINE_POINTS = 60;
+
     private ?float $trend = null;
 
     private ?StatBadge $badge = null;
@@ -21,6 +23,9 @@ final class StatValue
     private ?string $previousValue = null;
 
     private ?float $previousRaw = null;
+
+    /** @var list<int|float> */
+    private array $sparkline = [];
 
     private function __construct(
         private readonly int|float $value,
@@ -100,6 +105,20 @@ final class StatValue
         return $copy;
     }
 
+    /**
+     * Attaches 2..=60 finite trend points drawn as a compact sparkline inside the KPI card.
+     * Lists with fewer than 2 points are omitted; > 60 points or NAN/INF fails the widget with 500.
+     *
+     * @param  list<int|float>  $points
+     */
+    public function sparkline(array $points): self
+    {
+        $copy = clone $this;
+        $copy->sparkline = $points;
+
+        return $copy;
+    }
+
     public function isFinite(): bool
     {
         return $this->finite;
@@ -133,6 +152,12 @@ final class StatValue
     public function getPreviousRaw(): ?float
     {
         return $this->previousRaw;
+    }
+
+    /** @return list<int|float> */
+    public function getSparkline(): array
+    {
+        return $this->sparkline;
     }
 
     /**
