@@ -265,7 +265,6 @@ export function CustomTableBlock({ page, pageId, block }: CustomTableBlockProps)
           noun: lowerTitle,
           locale,
           text: t,
-          onClearSelection: () => setSelection({ rowsKey, keys: new Set() }),
         })}
         rowActions={hasView || hasEdit ? rowActions : undefined}
         rowActionsLabel={(row) => t.rowActions(nameOf(row))}

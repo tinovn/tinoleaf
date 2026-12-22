@@ -47,7 +47,7 @@ Tables that declare at least one summary column **without any bulk actions** (`b
 ## Two modes: full filtered query vs. selected rows {#two-modes}
 
 - **Unselected (`selected.size === 0`):** the renderer formats `Rows.summaries` returned by `GET {path}/_rows/{resource}`, `GET {path}/_relations/{resource}/{key}/{relation}/_rows`, or `GET {path}/_pages/{page}/_tables/{block}`. Values stay identical across page 1 and page 2 of the same query, and narrow automatically with `?tab=`, `?q=`, `?filter[...]`, `?rules=`, and `?trashed=`.
-- **Selected (`selected.size > 0`):** the renderer computes `Sum`, `Average`, `Minimum`, and `Maximum` purely in the browser across the ticked rows on screen with **zero network calls**. Cells holding `null` are excluded from the `Average` denominator so averages are never skewed or `NaN`. Clicking **Show full table summary** clears the selection and restores full-table totals immediately.
+- **Selected (`selected.size > 0`):** the renderer computes `Sum`, `Average`, `Minimum`, and `Maximum` purely in the browser across the ticked rows on screen with **zero network calls**. Cells holding `null` are excluded from the `Average` denominator so averages are never skewed or `NaN`. Clicking **Show full table summary** switches the bar to full-table totals without clearing the ticked rows or changing the bulk action bar, and turns the button into **Show selected summary** to switch back (ticking or unticking another row automatically returns to selected mode).
 - **Empty result (`total == 0`):** the server omits the `summaries` key completely (never emitting misleading `0` totals when no records match) and the renderer hides both the summary bar and pagination.
 
 ## Scope security and boot validation {#security}

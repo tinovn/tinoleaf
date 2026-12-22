@@ -586,7 +586,6 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
               noun: label,
               locale,
               text: t,
-              onClearSelection: () => setSelection({ rowsKey, keys: new Set() }),
             })}
             rowHref={rowHref}
             rowActions={

@@ -47,7 +47,7 @@ Bảng khai ít nhất một cột tổng hợp nhưng **không khai hành độ
 ## Hai chế độ hoạt động: toàn truy vấn và dòng đang chọn {#hai-che-do}
 
 - **Chưa chọn dòng nào (`selected.size === 0`):** bộ hiển thị đọc `Rows.summaries` từ phản hồi của `GET {path}/_rows/{resource}`, `GET {path}/_relations/{resource}/{key}/{relation}/_rows` hoặc `GET {path}/_pages/{page}/_tables/{block}`. Giá trị không đổi khi chuyển giữa trang 1 và trang 2 của cùng một bộ lọc, nhưng tự động thu hẹp theo `?tab=`, `?q=`, `?filter[...]`, `?rules=` và chế độ thùng rác `?trashed=`.
-- **Đã chọn từ 1 dòng trở lên (`selected.size > 0`):** bộ hiển thị tính trực tiếp `Tổng`, `Trung bình`, `Thấp nhất` và `Cao nhất` trên các dòng đã tick của trang hiện tại với **0 lượt gọi mạng**. Những ô có giá trị `null` được bỏ qua khỏi mẫu số của `Trung bình` (không bao giờ chia sai hay sinh `NaN`). Nút **Xem tổng toàn bảng** xoá lựa chọn và trả ngay về số liệu toàn truy vấn.
+- **Đã chọn từ 1 dòng trở lên (`selected.size > 0`):** bộ hiển thị tính trực tiếp `Tổng`, `Trung bình`, `Thấp nhất` và `Cao nhất` trên các dòng đã tick của trang hiện tại với **0 lượt gọi mạng**. Những ô có giá trị `null` được bỏ qua khỏi mẫu số của `Trung bình` (không bao giờ chia sai hay sinh `NaN`). Nút **Xem tổng toàn bảng** chuyển thanh sang số liệu toàn truy vấn mà không bỏ chọn dòng hay ảnh hưởng thanh thao tác hàng loạt, đồng thời đổi thành **Xem tổng đã chọn** để quay lại (tick hoặc bỏ tick thêm dòng sẽ tự về chế độ đã chọn).
 - **Bảng rỗng (`total == 0`):** máy chủ bỏ hoàn toàn khoá `summaries` khỏi JSON (không bao giờ phát số `0` giả khi chưa có đơn hàng khớp điều kiện) và bộ hiển thị ẩn thanh tổng hợp cùng thanh phân trang.
 
 ## Bảo mật phạm vi dữ liệu và kiểm tra lúc khởi động {#bao-mat}

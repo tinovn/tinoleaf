@@ -3,7 +3,7 @@
 // - Selected (`selected.size > 0`): switches immediately on the client (zero network calls) to `sum` / `avg` / `min` / `max`
 //   across the ticked rows on screen, skipping `null` cells in denominators.
 // - Uses phrasing elements only (`<span>`, `<strong>`, `<button>`) so it nests validly inside `DataTable` `<tfoot>` `<span>`.
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { formatMoney, formatNumber } from "../../format";
 import type { Text } from "../../i18n/vi";
 import {
@@ -111,7 +111,6 @@ export interface SelectionSummaryBarProps {
   noun: string;
   locale: Locale;
   text: Text;
-  onClearSelection?: () => void;
 }
 
 function resolveSummaryGroups({
@@ -175,12 +174,24 @@ export function SelectionSummaryBar({
   noun,
   locale,
   text,
-  onClearSelection,
 }: SelectionSummaryBarProps) {
-  if (total <= 0) return null;
   const selectedRows = selected.size > 0 ? rows.filter((row) => selected.has(row._key)) : [];
-  const isSelected = selectedRows.length > 0;
-  const groups = resolveSummaryGroups({ columns, summaries, rows, selectedRows, locale, text });
+  const hasSelected = selectedRows.length > 0;
+  const selectionKey = selectedRows.map((row) => row._key).join("\0");
+  const [peekState, setPeekState] = useState<{ key: string; all: boolean }>({ key: selectionKey, all: false });
+  if (peekState.key !== selectionKey) {
+    setPeekState({ key: selectionKey, all: false });
+  }
+
+  if (total <= 0) return null;
+
+  const allGroups = resolveSummaryGroups({ columns, summaries, rows, selectedRows: [], locale, text });
+  const canPeekAll = hasSelected && allGroups.length > 0;
+  const peekingAll = canPeekAll && peekState.key === selectionKey && peekState.all;
+  const showingSelected = hasSelected && !peekingAll;
+  const groups = showingSelected
+    ? resolveSummaryGroups({ columns, summaries, rows, selectedRows, locale, text })
+    : allGroups;
   if (groups.length === 0) return null;
   const showColumnHeading = (group: SummaryColumnGroupView) => {
     if (groups.length > 1) return true;
@@ -191,21 +202,21 @@ export function SelectionSummaryBar({
   return (
     <span
       data-testid="selection-summary-bar"
-      data-summary-mode={isSelected ? "selected" : "all"}
+      data-summary-mode={showingSelected ? "selected" : "all"}
       aria-live="polite"
       aria-atomic="true"
       className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[13px] leading-5"
     >
       <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-        {isSelected ? (
+        {showingSelected ? (
           <>
             <strong className="font-semibold text-brand-ink tabular-nums">
               {text.summarySelectedLead(formatNumber(selectedRows.length, locale))}
             </strong>
-            {onClearSelection && (
+            {canPeekAll && (
               <button
                 type="button"
-                onClick={onClearSelection}
+                onClick={() => setPeekState({ key: selectionKey, all: true })}
                 className="rounded-md text-xs font-semibold text-brand-ink underline-offset-2 hover:text-ink hover:underline"
               >
                 {text.summaryShowAll}
@@ -213,9 +224,20 @@ export function SelectionSummaryBar({
             )}
           </>
         ) : (
-          <span className="font-medium text-ink-2 tabular-nums">
-            {text.summaryFilteredLead(formatNumber(total, locale), noun)}
-          </span>
+          <>
+            <span className="font-medium text-ink-2 tabular-nums">
+              {text.summaryFilteredLead(formatNumber(total, locale), noun)}
+            </span>
+            {hasSelected && (
+              <button
+                type="button"
+                onClick={() => setPeekState({ key: selectionKey, all: false })}
+                className="rounded-md text-xs font-semibold text-brand-ink underline-offset-2 hover:text-ink hover:underline"
+              >
+                {text.summaryShowSelected}
+              </button>
+            )}
+          </>
         )}
       </span>
       <span className="inline-flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
@@ -285,7 +307,10 @@ export function summaryTableClassName({
       "[&_tfoot_td>div>span:first-child]:min-w-0 [&_tfoot_td>div>span:first-child]:flex-1 [&_tfoot_td>div>span:last-child]:hidden",
     );
     if (selectedCount > 0) {
-      parts.push("[&_tfoot>tr]:bg-brand-50");
+      parts.push("[&_tfoot>tr:has([data-summary-mode='selected'])]:bg-brand-50");
+      if (!embedded) {
+        parts.push("[&_tfoot>tr:has([data-summary-mode='all'])]:bg-panel-2");
+      }
     } else if (!embedded) {
       parts.push("[&_tfoot>tr]:bg-panel-2");
     }
