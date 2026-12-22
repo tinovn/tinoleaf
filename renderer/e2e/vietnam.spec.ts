@@ -43,25 +43,26 @@ test("validates VN tax code/ID/phone on server, masks customer list and default 
     .click();
 
   // 1. Submit invalid 10th check digit MST -> 422 Vietnamese error without echoing raw input.
+  const createBtn = page.getByRole("button", { name: "Tạo khách hàng" });
   const badResPromise = page.waitForResponse(
     (res) => res.request().method() === "POST" && new URL(res.url()).pathname === "/admin/_records/customers",
   );
-  await page.getByRole("button", { name: "Lưu" }).click();
+  await createBtn.click();
   const badRes = await badResPromise;
   expect(badRes.status()).toBe(422);
   const badJson = (await badRes.json()) as { errors?: Record<string, string[]> };
   const taxErr = badJson.errors?.tax_code?.[0] ?? "";
-  expect(taxErr).toContain("Mã số thuế");
+  expect(taxErr).toBe("Trường Mã số thuế không phải mã số thuế Việt Nam hợp lệ.");
   expect(taxErr).not.toContain("0100109109");
   await expect(page.getByRole("textbox", { name: "Mã số thuế" })).toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByText(/Mã số thuế.*kiểm tra/)).toBeVisible();
+  await expect(page.getByText("Trường Mã số thuế không phải mã số thuế Việt Nam hợp lệ.")).toBeVisible();
 
   // Fix MST to valid 0100109106 -> save succeeds (201).
   await page.getByRole("textbox", { name: "Mã số thuế" }).fill("0100109106");
   const okResPromise = page.waitForResponse(
     (res) => res.request().method() === "POST" && new URL(res.url()).pathname === "/admin/_records/customers",
   );
-  await page.getByRole("button", { name: "Lưu" }).click();
+  await createBtn.click();
   const okRes = await okResPromise;
   expect(okRes.status()).toBe(201);
   const createdKey = String(((await okRes.json()) as { key: string | number }).key);
@@ -134,7 +135,7 @@ test("validates VN tax code/ID/phone on server, masks customer list and default 
 
   // Clean up test record via Delete action on Edit page so seeded customer count stays 150.
   await page.getByRole("button", { name: "Xoá" }).click();
-  const confirmDialog = page.getByRole("alertdialog");
+  const confirmDialog = page.getByRole("dialog", { name: "Xoá khách hàng?" });
   await expect(confirmDialog).toBeVisible();
   const delResPromise = page.waitForResponse(
     (res) =>
