@@ -58,9 +58,22 @@ async fn database_seeder_populates_fixed_shop_data(app: Application) -> laravel:
         );
 
         let phone = customer.phone.as_deref().expect("seeded customer must have phone");
-        assert!(phone.contains("***"), "phone must be masked: {phone}");
-        let digits = phone.chars().filter(char::is_ascii_digit).count();
-        assert!(digits <= 7, "phone has too many visible digits ({digits}): {phone}");
+        assert!(
+            phone.len() == 10 && phone.starts_with('0') && phone.chars().all(|c| c.is_ascii_digit()),
+            "phone must be normalized 10-digit VN mobile: {phone}"
+        );
+        if let Some(tax_code) = customer.tax_code.as_deref() {
+            assert!(
+                tax_code.len() == 10 && tax_code.chars().all(|c| c.is_ascii_digit()),
+                "tax_code must be normalized 10-digit MST: {tax_code}"
+            );
+        }
+        if let Some(id_card) = customer.id_card.as_deref() {
+            assert!(
+                id_card.len() == 12 && id_card.chars().all(|c| c.is_ascii_digit()),
+                "id_card must be normalized 12-digit CCCD: {id_card}"
+            );
+        }
     }
 
     // 3. Newest order 10482, stored as snake_case status, total 515 000, customer Lan Nguyễn.

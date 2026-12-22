@@ -51,6 +51,18 @@ func Customers() *tinoleaf.Resource[models.Customer, models.User] {
 						Searchable().
 						Sortable(),
 				).
+				Column(
+					tinoleaf.NewTextColumn(&c.Phone).
+						Label("Điện thoại").
+						Mono().
+						MaskVNPhone(),
+				).
+				Column(
+					tinoleaf.NewTextColumn(&c.IDCard).
+						Label("Số căn cước").
+						Mono().
+						MaskVNID(),
+				).
 				Column(tierCol).
 				Filter(tierFilter.Chips()).
 				DefaultSort(&c.Name, tinoleaf.Asc).
@@ -61,7 +73,8 @@ func Customers() *tinoleaf.Resource[models.Customer, models.User] {
 				ExportCSV(
 					tinoleaf.NewCSVExport[models.User]().
 						Filename("khach-hang.csv").
-						CanExport(policies.CustomerViewAny),
+						CanExport(policies.CustomerViewAny).
+						CanExportUnmasked(policies.CustomerViewAny),
 				)
 		},
 		// docs:end
@@ -76,7 +89,9 @@ func Customers() *tinoleaf.Resource[models.Customer, models.User] {
 			return tinoleaf.NewForm().
 				Field(tinoleaf.NewTextInput(&c.Name).Label("Tên").Required()).
 				Field(tinoleaf.NewTextInput(&c.Email).Label("Email").Email().Required()).
-				Field(tinoleaf.NewTextInput(&c.Phone).Label("Điện thoại").Tel()).
+				Field(tinoleaf.NewTextInput(&c.Phone).Label("Điện thoại").VNPhone()).
+				Field(tinoleaf.NewTextInput(&c.TaxCode).Label("Mã số thuế").Mono().VNTaxCode()).
+				Field(tinoleaf.NewTextInput(&c.IDCard).Label("Số căn cước").Mono().VNIDCard()).
 				Field(tierRadio)
 		},
 		Infolist: func(c *models.Customer) *tinoleaf.Infolist {
@@ -92,6 +107,7 @@ func Customers() *tinoleaf.Resource[models.Customer, models.User] {
 						Entry(tinoleaf.NewTextEntry(&c.Name).Label("Tên")).
 						Entry(tinoleaf.NewTextEntry(&c.Email).Label("Email").Copyable()).
 						Entry(tinoleaf.NewTextEntry(&c.Phone).Label("Điện thoại").Mono().Placeholder("Chưa có")).
+						Entry(tinoleaf.NewTextEntry(&c.TaxCode).Label("Mã số thuế").Mono().Placeholder("Chưa có")).
 						Entry(tierEntry),
 				).
 				Section(
@@ -122,20 +138,24 @@ func Customers() *tinoleaf.Resource[models.Customer, models.User] {
 		CanDelete:  policies.CustomerDelete,
 		Create: tinoleaf.CreateWith(func(ctx context.Context, _ *models.User, in CustomerCreateInput) (*models.Customer, error) {
 			c := models.Customer{
-				Name:  in.Name,
-				Email: in.Email,
-				Phone: in.Phone,
-				Tier:  in.Tier,
+				Name:    in.Name,
+				Email:   in.Email,
+				Phone:   in.Phone,
+				TaxCode: in.TaxCode,
+				IDCard:  in.IDCard,
+				Tier:    in.Tier,
 			}
 			return &c, model.Create(ctx, &c)
 		}),
 		Update: tinoleaf.UpdateWith(func(ctx context.Context, _ *models.User, c *models.Customer, in CustomerUpdateInput) error {
 			// Only the fields the request sent: a column it left out keeps what is in the database now.
 			return model.Update(ctx, c, db.Values{
-				"name":  in.Name,
-				"email": in.Email,
-				"phone": in.Phone,
-				"tier":  in.Tier,
+				"name":     in.Name,
+				"email":    in.Email,
+				"phone":    in.Phone,
+				"tax_code": in.TaxCode,
+				"id_card":  in.IDCard,
+				"tier":     in.Tier,
 			})
 		}),
 	}
@@ -143,10 +163,12 @@ func Customers() *tinoleaf.Resource[models.Customer, models.User] {
 
 // CustomerCreateInput holds the fields accepted when creating a customer.
 type CustomerCreateInput struct {
-	Name  string  `json:"name"`
-	Email string  `json:"email"`
-	Phone *string `json:"phone"`
-	Tier  string  `json:"tier"`
+	Name    string  `json:"name"`
+	Email   string  `json:"email"`
+	Phone   *string `json:"phone"`
+	TaxCode *string `json:"tax_code"`
+	IDCard  *string `json:"id_card"`
+	Tier    string  `json:"tier"`
 }
 
 // Rules validates fields for creating a customer.
@@ -155,16 +177,20 @@ func (f *CustomerCreateInput) Rules() validation.Rules {
 		rule.Field(&f.Name, rule.Required, rule.Max(255)),
 		rule.Field(&f.Email, rule.Required, rule.Max(255), rule.Email, model.Unique[models.Customer]()),
 		rule.Field(&f.Phone, rule.Max(255)),
+		rule.Field(&f.TaxCode, rule.Max(255)),
+		rule.Field(&f.IDCard, rule.Max(255)),
 		rule.Field(&f.Tier, rule.Required, rule.In("vip", "new", "regular")),
 	)
 }
 
 // CustomerUpdateInput holds the fields accepted when partially updating a customer.
 type CustomerUpdateInput struct {
-	Name  validation.Sometimes[string]  `json:"name"`
-	Email validation.Sometimes[string]  `json:"email"`
-	Phone validation.Sometimes[*string] `json:"phone"`
-	Tier  validation.Sometimes[string]  `json:"tier"`
+	Name    validation.Sometimes[string]  `json:"name"`
+	Email   validation.Sometimes[string]  `json:"email"`
+	Phone   validation.Sometimes[*string] `json:"phone"`
+	TaxCode validation.Sometimes[*string] `json:"tax_code"`
+	IDCard  validation.Sometimes[*string] `json:"id_card"`
+	Tier    validation.Sometimes[string]  `json:"tier"`
 }
 
 // Rules validates fields for updating a customer, ignoring the edited record's own email.
@@ -173,6 +199,8 @@ func (f *CustomerUpdateInput) Rules(r *web.Request) (validation.Rules, error) {
 		rule.Field(&f.Name, rule.Required, rule.Max(255)),
 		rule.Field(&f.Email, rule.Required, rule.Max(255), rule.Email, model.Unique[models.Customer]().Ignore(routeKey(r))),
 		rule.Field(&f.Phone, rule.Max(255)),
+		rule.Field(&f.TaxCode, rule.Max(255)),
+		rule.Field(&f.IDCard, rule.Max(255)),
 		rule.Field(&f.Tier, rule.Required, rule.In("vip", "new", "regular")),
 	), nil
 }

@@ -35,6 +35,19 @@ const DESIGN_CUSTOMERS: [(&str, &str); 4] = [
     ("Phương Thảo", "thao.p@example.vn"),
 ];
 
+const MOBILE_PREFIXES: [&str; 8] = ["090", "091", "093", "097", "098", "038", "070", "088"];
+
+const TAX_CODES: [&str; 6] = [
+    "0100109106",
+    "0101248141",
+    "0300588569",
+    "0301448733",
+    "0400101556",
+    "1800155847",
+];
+
+const ID_PROVINCES: [&str; 6] = ["079", "001", "048", "092", "031", "075"];
+
 fn ascii(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
     for ch in name.chars() {
@@ -61,7 +74,7 @@ fn ascii(name: &str) -> String {
     out
 }
 
-/// 150 khách hàng cố định, tên tiếng Việt, email `@example.vn`, số điện thoại che giữa.
+/// 150 khách hàng cố định, tên tiếng Việt, email `@example.vn`, SĐT di động 10 số, MST và căn cước 12 số.
 #[seeder]
 pub async fn customers() -> laravel::Result<()> {
     let now = laravel::now();
@@ -78,7 +91,21 @@ pub async fn customers() -> laravel::Result<()> {
             (name, email)
         };
 
-        let phone = format!("09{:02} *** {:03}", (i * 7) % 100, (i * 37) % 1000);
+        let phone = format!(
+            "{}{:07}",
+            MOBILE_PREFIXES[i % MOBILE_PREFIXES.len()],
+            1_234_500 + i * 7919
+        );
+        let tax_code = (i % 3 == 0).then(|| TAX_CODES[(i / 3) % TAX_CODES.len()].to_owned());
+        let id_card = (i % 5 != 4).then(|| {
+            format!(
+                "{}{}{:02}{:06}",
+                ID_PROVINCES[i % ID_PROVINCES.len()],
+                2 + (i % 2),
+                85 + (i % 15),
+                100_234 + i * 137
+            )
+        });
         let tier = match i % 10 {
             0 | 1 => "vip",
             2 => "new",
@@ -90,6 +117,8 @@ pub async fn customers() -> laravel::Result<()> {
             name,
             email,
             phone,
+            tax_code,
+            id_card,
             tier,
             created_at,
             updated_at: created_at,

@@ -421,22 +421,32 @@ func TestAdminManagesCustomers(t *testing.T) {
 	}).AssertStatus(422)
 	crudAssertValidationField(t, dupEmail.Body, "email")
 
-	// Create valid customer.
+	// Create valid customer with formatted VN phone, tax_code, and id_card.
 	created := admin.PostJSON("/admin/_records/customers", map[string]any{
-		"name":  "Lê Minh Anh",
-		"email": "le.minh.anh@example.vn",
-		"phone": "0901 *** 234",
-		"tier":  "vip",
+		"name":     "Lê Minh Anh",
+		"email":    "le.minh.anh@example.vn",
+		"phone":    "+84 90 123 4567",
+		"tax_code": "0100109106",
+		"id_card":  "079 201 001234",
+		"tier":     "vip",
 	}).AssertStatus(201)
 	schematest.Assert(t, "Saved", []byte(created.Body))
 	var saved tinoschema.Saved
 	crudDecodeJSON(t, created.Body, &saved)
 
+	maskedRows := admin.Get("/admin/_rows/customers?q=L%C3%AA+Minh+Anh").AssertOK()
+	if !strings.Contains(maskedRows.Body, "090***4567") || !strings.Contains(maskedRows.Body, "********1234") {
+		t.Errorf("expected masked phone and id_card in _rows, got: %s", maskedRows.Body)
+	}
+	if strings.Contains(maskedRows.Body, "0901234567") || strings.Contains(maskedRows.Body, "079201001234") {
+		t.Errorf("raw phone or id_card leaked in _rows: %s", maskedRows.Body)
+	}
+
 	path := fmt.Sprintf("/admin/_records/customers/%s", saved.Key)
 	recRes := admin.Get(path).AssertOK()
 	schematest.Assert(t, "Record", []byte(recRes.Body))
 
-	// Partial PATCH updates tier and keeps name, email, phone.
+	// Partial PATCH updates tier and keeps normalized name, email, phone, tax_code, id_card.
 	patchRes := admin.PatchJSON(path, map[string]any{"tier": "new"}).AssertOK()
 	schematest.Assert(t, "Saved", []byte(patchRes.Body))
 
@@ -449,7 +459,9 @@ func TestAdminManagesCustomers(t *testing.T) {
 		t.Fatal(err)
 	}
 	if reloaded.Tier != "new" || reloaded.Name != "Lê Minh Anh" || reloaded.Email != "le.minh.anh@example.vn" ||
-		reloaded.Phone == nil || *reloaded.Phone != "0901 *** 234" {
+		reloaded.Phone == nil || *reloaded.Phone != "0901234567" ||
+		reloaded.TaxCode == nil || *reloaded.TaxCode != "0100109106" ||
+		reloaded.IDCard == nil || *reloaded.IDCard != "079201001234" {
 		t.Errorf("after partial patch: %+v", reloaded)
 	}
 

@@ -21,6 +21,8 @@ final class Customer extends Model
         'name',
         'email',
         'phone',
+        'tax_code',
+        'id_card',
         'tier',
     ];
 

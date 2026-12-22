@@ -90,12 +90,40 @@ async fn an_admin_exports_filtered_paid_orders_as_utf8_bom_csv(app: Application)
     assert!(!body.contains("DH-CANCEL-03"));
 
     // Customers and products also expose their configured CSV filenames.
-    app.get("/admin/_export/customers")
-        .acting_as(&admin)
-        .await
+    // Customer CSV masks phone and id_card by default and reveals raw values only on ?unmasked=1 for admin.
+    let mut lan = lan;
+    laravel::model::update!(lan {
+        phone: Some("0901234567".to_owned()),
+        id_card: Some("079201001234".to_owned()),
+    })
+    .await
+    .unwrap();
+
+    let cust_masked = app.get("/admin/_export/customers").acting_as(&admin).await;
+    cust_masked
         .assert_status(200)
         .assert_header("content-type", "text/csv; charset=utf-8")
         .assert_download("khach-hang.csv");
+    let masked_csv = cust_masked.text();
+    assert!(masked_csv.contains("090***4567"), "masked phone missing: {masked_csv}");
+    assert!(
+        masked_csv.contains("********1234"),
+        "masked id_card missing: {masked_csv}"
+    );
+    assert!(!masked_csv.contains("0901234567"));
+    assert!(!masked_csv.contains("079201001234"));
+
+    let cust_unmasked = app.get("/admin/_export/customers?unmasked=1").acting_as(&admin).await;
+    cust_unmasked
+        .assert_status(200)
+        .assert_header("content-type", "text/csv; charset=utf-8")
+        .assert_download("khach-hang.csv");
+    let unmasked_csv = cust_unmasked.text();
+    assert!(unmasked_csv.contains("0901234567"), "raw phone missing: {unmasked_csv}");
+    assert!(
+        unmasked_csv.contains("079201001234"),
+        "raw id_card missing: {unmasked_csv}"
+    );
     app.get("/admin/_export/products")
         .acting_as(&admin)
         .await

@@ -112,8 +112,13 @@ final class SeedersTest extends TestCase
             $this->assertMatchesRegularExpression('/^[a-z0-9.@_-]+$/', $customer->email);
             $this->assertContains($customer->tier, ['vip', 'new', 'regular']);
             $this->assertNotNull($customer->phone);
-            $this->assertStringContainsString('***', $customer->phone);
-            $this->assertLessThanOrEqual(7, strlen(preg_replace('/\D/', '', $customer->phone) ?? ''));
+            $this->assertMatchesRegularExpression('/^0\d{9}$/', $customer->phone);
+            if ($customer->tax_code !== null) {
+                $this->assertMatchesRegularExpression('/^\d{10}$/', $customer->tax_code);
+            }
+            if ($customer->id_card !== null) {
+                $this->assertMatchesRegularExpression('/^\d{12}$/', $customer->id_card);
+            }
         }
 
         // 3. Newest order 10482, status new, total 515 000, customer Lan Nguyễn, placed 34m before seeding.
