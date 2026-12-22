@@ -32,6 +32,7 @@ php artisan make:tinoleaf-user
 Prompts interactively for name, valid email, and a password of at least 12 characters, hashes it with `Hash::make()`, sets `is_admin = true` and `email_verified_at = now()`, and inserts the user.
 
 :::cards
+- access/password-reset | Forgot password | A one-time reset link by email that never tells which emails have an account, with rate limits.
 - access/security-headers-and-csrf | Security headers and CSRF | CSP, anti-framing headers, and Laravel CSRF cookies.
 - production | Production deployment | Configuring `trustProxies` and shared `CACHE_STORE` for PHP-FPM.
 :::

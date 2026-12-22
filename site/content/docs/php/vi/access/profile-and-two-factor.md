@@ -20,7 +20,7 @@ Trang hồ sơ ở `{path}/profile`, mở từ menu tài khoản. Người dùng
 
 ## Đổi mật khẩu {#doi-mat-khau}
 
-`POST {path}/_profile/password` nhận mật khẩu hiện tại, mật khẩu mới và mật khẩu xác nhận. Sai mật khẩu hiện tại quá `5` lần trong `15` phút trả `429`. Đổi xong, phiên hiện tại xoay ID mới; mọi phiên khác và cookie remember của người dùng bị đăng xuất.
+`POST {path}/_profile/password` nhận mật khẩu hiện tại, mật khẩu mới và mật khẩu xác nhận. Sai mật khẩu hiện tại quá `5` lần trong `15` phút trả `429`. Đổi xong, phiên hiện tại xoay ID mới; mọi phiên khác và cookie remember của người dùng bị đăng xuất. Người quên mật khẩu tự đặt lại từ trang đăng nhập khi panel bật quên mật khẩu (trang "Quên mật khẩu"); độ dài tối thiểu ở đó không thấp hơn ở đây.
 
 ## Xác thực hai bước (TOTP) {#xac-thuc-hai-buoc}
 

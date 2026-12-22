@@ -26,5 +26,6 @@ Sau khi qua cổng panel, mọi thao tác đọc và ghi trên từng resource �
 - access/sign-in-and-sessions | Đăng nhập và giới hạn thử | Luồng `_login` dựng sẵn, ba tầng `RateLimiter` nguyên tử, lỗi `422` đồng nhất và lệnh `make:tinoleaf-user`.
 - access/security-headers-and-csrf | Header bảo mật và CSRF | CSP chỉ `'self'`, chống nhúng khung, cookie `XSRF-TOKEN` mã hoá và kiểm tra đổi người dùng.
 - access/profile-and-two-factor | Hồ sơ và xác thực hai bước | Đổi mật khẩu, TOTP, mã khôi phục, danh sách phiên và khung khu nhân viên.
+- access/password-reset | Quên mật khẩu | Link đặt lại mật khẩu dùng một lần qua email, không lộ email nào có tài khoản, có giới hạn lượt.
 - resources/authorization | Phân quyền resource | Chi tiết 5 quyền cơ bản + 2 quyền xoá mềm của Laravel Policy và cờ `_can`.
 :::

@@ -26,5 +26,6 @@ Once inside the panel, every action on a resource goes through its five required
 - access/sign-in-and-sessions | Sign-in and rate limits | Built-in `_login` flow, three-tier atomic `rate.Attempt` limits, uniform `422` errors, and `make:tinoleaf-user`.
 - access/security-headers-and-csrf | Security headers and CSRF | `'self'`-only CSP, framing protection, encrypted `XSRF-TOKEN` handling, and user-switch checks.
 - access/profile-and-two-factor | Profile and two-step sign-in | Password change, authenticator app codes, recovery codes, the sessions list and the staff area frame.
+- access/password-reset | Forgot password | A one-time reset link by email that never tells which emails have an account, with rate limits.
 - resources/authorization | Authorization | Detailed breakdown of the five resource abilities and `_can` row flags.
 :::

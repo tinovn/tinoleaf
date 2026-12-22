@@ -20,7 +20,7 @@ At boot, Tinoleaf refuses a wrong configuration (a length out of range, an empty
 
 ## Change the password {#change-the-password}
 
-`POST {path}/_profile/password` takes the current password, the new one and its repeat. More than 5 wrong current passwords in 15 minutes answer `429`. Once changed, the session in use gets a new id; the user's other sessions and remember cookies are signed out.
+`POST {path}/_profile/password` takes the current password, the new one and its repeat. More than 5 wrong current passwords in 15 minutes answer `429`. Once changed, the session in use gets a new id; the user's other sessions and remember cookies are signed out. Users who forgot their password reset it from the sign-in page when the panel turns on password reset (the "Forgot password" page); the minimum length there is never lower than here.
 
 ## Two-step sign-in {#two-step-sign-in}
 
