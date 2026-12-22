@@ -67,8 +67,8 @@ Following the Law on Identification 26/2023/QH15 and Decree 70/2024/NĐ-CP:
 
 ### Vietnamese phone numbers (`VNPhone`, `VNPhoneWithLandline`, `VNPhoneE164`) {#phone-numbers}
 
-- **Normalization:** strips spaces, dots `.`, hyphens `-`, and parentheses `( )`, converting leading `+84` or `84` (for 11–12 digit inputs) to `0`. Combining `.VNPhoneE164()` stores validated numbers as `+84...` (`Panel.Register` requires `.VNPhoneE164()` to be paired with `.VNPhone()` or `.VNPhoneWithLandline()`).
-- **Accepted prefixes:** 10-digit mobile numbers under `032..039`, `052`, `055`, `056`, `058`, `059`, `070`, `076..079`, `081..089`, `090..094`, `096..099`. `.VNPhoneWithLandline()` additionally accepts `02...` landlines (10 or 11 digits).
+- **Normalization:** strips spaces, dots `.`, hyphens `-`, and parentheses `( )`, then converts a leading `+84` to `0`. Numbers must start with `0` or `+84`. Combining `.VNPhoneE164()` stores validated numbers as `+84...` (`tinoleaf.New` requires `.VNPhoneE164()` to be paired with `.VNPhone()` or `.VNPhoneWithLandline()`).
+- **Accepted numbers:** 10-digit mobile numbers whose second digit is `3`, `5`, `7`, `8`, or `9` (`03x`, `05x`, `07x`, `08x`, `09x`). `.VNPhoneWithLandline()` additionally accepts 11-digit landlines starting with `02`.
 
 ## Server-side PII masking & unmasked CSV export {#pii-masking}
 
@@ -95,12 +95,12 @@ When a masked column declares `.URL(..)` (such as `tel:...`, `sms:...`, `mailto:
 
 **Unmasked surfaces (design notes):**
 
-- Masking **applies only to tables, global search, and CSV exports**. Both the **View page** (`GET /_infolist/{resource}/{key}`, gated by `CanView`) and the **Edit page** (`GET /_records/{resource}/{key}`, gated by `CanView` and `CanUpdate`) show the **real unmasked values** to authorized users.
+- Masking **applies only to tables, global search, and CSV exports**. Both the **View page** (`GET /_infolist/{resource}/{key}`, gated by `CanView`) and the **Edit page** (`GET /_records/{resource}/{key}`, gated by `CanView`; saving needs `CanUpdate`) show the **real unmasked values** to authorized users.
 - Relationship select options (`GET /_options/...`) and `BelongsTo` labels read the target resource's title column directly—**never use a citizen ID or phone number column as a relationship title column**.
 
-### Boot-time leak guards (`Panel.Register`) {#panel-check}
+### Boot-time leak guards (`tinoleaf.New`) {#panel-check}
 
-`Panel.Register` refuses to start if a masked column is combined with features that leak or corrupt PII:
+`tinoleaf.New` refuses to start if a masked column is combined with features that leak or corrupt PII:
 
 - **On `.MaskVNID()` columns:** blocks `.Searchable()`, `.Sortable()`, `.Editable()`, `.Copyable()`, `.DefaultSort(..)`, table `Filter`s, explicit advanced `FilterField`s on the same attribute (auto-derived advanced filters skip `.MaskVNID()` automatically), and inclusion of `.MaskVNID()` columns or `.VNIDCard()` fields in `GlobalSearchColumns`.
 - **On `.MaskVNPhone()` and `.Mask(..)` columns:** blocks `.Editable()` and `.Copyable()`.

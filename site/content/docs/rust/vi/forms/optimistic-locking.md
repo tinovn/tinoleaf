@@ -12,24 +12,18 @@ Khi hai quản trị viên cùng mở một bản ghi để chỉnh sửa, ngư�
 
 Mặc định `Resource::CONFLICT_CHECK` là `false` để phản hồi JSON và luồng lưu giữ nguyên 100% như cũ. Bạn bật theo từng resource cần bảo vệ:
 
-```rust check="Resource,CONFLICT_CHECK,Form,TextInput,MoneyInput"
-use tinoleaf::prelude::*;
-
+```rust check="Resource,CONFLICT_CHECK"
 impl Resource for ProductResource {
     type Model = Product;
-    type Policy = ProductPolicy;
-    type CreateInput = CreateProduct;
-    type UpdateInput = UpdateProduct;
+    type User = User;
+    type CreateInput = ProductCreateInput;
+    type UpdateInput = ProductUpdateInput;
 
     const SLUG: &'static str = "products";
-    const LABEL: &'static str = "Sản phẩm";
+    const ICON: Icon = Icon::Cube;
     const CONFLICT_CHECK: bool = true;
 
-    fn form() -> Form<Product> {
-        Form::make()
-            .field(TextInput::make(Product::name).label("Tên sản phẩm").required())
-            .field(MoneyInput::make(Product::price).label("Giá bán").vnd().required())
-    }
+    // table, form, query và các hàm can_* giữ nguyên
 }
 ```
 
@@ -44,8 +38,8 @@ Khi `CONFLICT_CHECK` bật, máy chủ phát mã phiên bản dạng `v1:<32 ký
 
 ## Bảo mật giao dịch và lọc thân `409` {#bao-mat-409}
 
-- **Cùng một giao dịch có khoá dòng:** máy chủ mở giao dịch và đọc bản ghi bằng `SELECT ... FOR UPDATE` (PostgreSQL và MySQL) qua `Resource::query(user)`, kiểm `Policy::update` (hoặc `can_run` của action) **trước** khi so sánh phiên bản hằng thời gian. Người không có quyền luôn nhận `404` hoặc `403`, không bao giờ nhận `409` hay `422`.
-- **Chống rò rỉ dữ liệu qua `409 RecordConflictError`:** thân phản hồi `409` chỉ đính kèm `current_data` khi `Policy::view` cho phép; các trường đang ẩn bởi `visible_when` (đánh giá trên giá trị thực của máy chủ), trường thông tin xác thực (`password`, `token`, `secret`, `api_key`) và các bản ghi liên quan nằm ngoài `TargetResource::query(user)` đều bị lược bỏ hoặc che về *"Ngoài phạm vi xem"*.
+- **Cùng một giao dịch có khoá dòng:** máy chủ mở giao dịch và đọc bản ghi bằng `SELECT ... FOR UPDATE` (PostgreSQL và MySQL) qua `Resource::query(user)`, kiểm `can_update` (hoặc `can_run` của action) **trước** khi so sánh phiên bản hằng thời gian. Người không có quyền luôn nhận `404` hoặc `403`, không bao giờ nhận `409` hay `422`.
+- **Chống rò rỉ dữ liệu qua `409 RecordConflictError`:** thân phản hồi `409` chỉ đính kèm `current_data` khi `can_view` cho phép; các trường đang ẩn bởi `visible_when` (đánh giá trên giá trị thực của máy chủ), trường thông tin xác thực (`password`, `token`, `secret`, `api_key`) và các bản ghi liên quan nằm ngoài `TargetResource::query(user)` đều bị lược bỏ hoặc che về *"Ngoài phạm vi xem"*.
 
 ## Cách giao diện xử lý xung đột {#giao-dien-xu-ly}
 

@@ -12,26 +12,16 @@ When two operators edit the same record concurrently, the second save can silent
 
 `Resource::$conflictCheck` defaults to `false` so existing JSON responses and write flows remain byte-for-byte unchanged unless opted in per resource:
 
-```php check="Resource,conflictCheck,Form,TextInput,MoneyInput"
-use Tinoleaf\Forms\Components\MoneyInput;
-use Tinoleaf\Forms\Components\TextInput;
-use Tinoleaf\Forms\Form;
-use Tinoleaf\Resource;
-
+```php check="Resource,conflictCheck"
 final class ProductResource extends Resource
 {
     protected static string $model = Product::class;
-    protected static string $slug = 'products';
-    protected static string $label = 'Products';
+
+    protected static ?string $slug = 'products';
+
     protected static bool $conflictCheck = true;
 
-    public static function form(Form $form): Form
-    {
-        return $form->fields([
-            TextInput::make('name')->label('Product name')->required(),
-            MoneyInput::make('price')->label('Price')->vnd()->required(),
-        ]);
-    }
+    // table(), form(), query() and the policy stay as they are
 }
 ```
 

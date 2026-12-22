@@ -12,18 +12,14 @@ Khi hai quản trị viên cùng mở một bản ghi để chỉnh sửa, ngư�
 
 Mặc định `ConflictCheck` là `false` để phản hồi JSON và luồng lưu giữ nguyên 100% như cũ. Bạn bật theo từng resource cần bảo vệ:
 
-```go check="Resource,ConflictCheck,Form,NewTextInput,NewMoneyInput"
-var ProductResource = &tinoleaf.Resource[models.Product, models.User]{
+```go check="Resource,ConflictCheck"
+return &tinoleaf.Resource[models.Product, models.User]{
 	Slug:          "products",
-	Label:         "Sản phẩm",
+	Icon:          schema.IconCube,
+	Label:         "sản phẩm",
+	PluralLabel:   "Sản phẩm",
 	ConflictCheck: true,
-	Form: func(p *models.Product) *tinoleaf.Form {
-		return tinoleaf.NewForm().Fields(
-			tinoleaf.NewTextInput(&p.Name).Label("Tên sản phẩm").Required(),
-			tinoleaf.NewMoneyInput(&p.Price).Label("Giá bán").VND().Required(),
-		)
-	},
-	// Query, Policy, Create, Update...
+	// Table, Form, Query và các hàm Can* giữ nguyên
 }
 ```
 
@@ -38,7 +34,7 @@ Khi `ConflictCheck` bật, máy chủ phát mã phiên bản dạng `v1:<32 ký 
 
 ## Bảo mật giao dịch và lọc thân `409` {#bao-mat-409}
 
-- **Cùng một giao dịch có khoá dòng:** máy chủ mở giao dịch `db.Tx` và đọc bản ghi bằng `ForUpdate()` (`SELECT ... FOR UPDATE` trên PostgreSQL và MySQL) qua `Resource.Query(ctx, user)`, kiểm `CanUpdate` (hoặc `CanRun` của action) **trước** khi so sánh phiên bản hằng thời gian (`hmac.Equal`). Người không có quyền luôn nhận `404` hoặc `403`, không bao giờ nhận `409` hay `422`.
+- **Cùng một giao dịch có khoá dòng:** máy chủ mở giao dịch và đọc bản ghi bằng `LockForUpdate()` (`SELECT ... FOR UPDATE` trên PostgreSQL và MySQL) qua `Resource.Query(ctx, user)`, kiểm `CanUpdate` (hoặc `CanRun` của action) **trước** khi so sánh phiên bản hằng thời gian (`subtle.ConstantTimeCompare`). Người không có quyền luôn nhận `404` hoặc `403`, không bao giờ nhận `409` hay `422`.
 - **Chống rò rỉ dữ liệu qua `409 RecordConflictError`:** thân phản hồi `409` chỉ đính kèm `current_data` khi `CanView` cho phép; các trường đang ẩn bởi `VisibleWhen` (đánh giá trên giá trị thực của máy chủ), trường thông tin xác thực (`password`, `token`, `secret`, `api_key`) và các bản ghi liên quan nằm ngoài `TargetResource.Query(ctx, user)` đều bị lược bỏ hoặc che về *"Ngoài phạm vi xem"*.
 
 ## Cách giao diện xử lý xung đột {#giao-dien-xu-ly}

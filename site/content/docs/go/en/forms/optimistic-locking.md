@@ -12,18 +12,14 @@ When two operators edit the same record concurrently, the second save can silent
 
 `ConflictCheck` defaults to `false` so existing JSON responses and write flows remain byte-for-byte unchanged unless opted in per resource:
 
-```go check="Resource,ConflictCheck,Form,NewTextInput,NewMoneyInput"
-var ProductResource = &tinoleaf.Resource[models.Product, models.User]{
+```go check="Resource,ConflictCheck"
+return &tinoleaf.Resource[models.Product, models.User]{
 	Slug:          "products",
-	Label:         "Products",
+	Icon:          schema.IconCube,
+	Label:         "product",
+	PluralLabel:   "Products",
 	ConflictCheck: true,
-	Form: func(p *models.Product) *tinoleaf.Form {
-		return tinoleaf.NewForm().Fields(
-			tinoleaf.NewTextInput(&p.Name).Label("Product name").Required(),
-			tinoleaf.NewMoneyInput(&p.Price).Label("Price").VND().Required(),
-		)
-	},
-	// Query, Policy, Create, Update...
+	// Table, Form, Query and the Can* functions stay as they are
 }
 ```
 
@@ -38,7 +34,7 @@ When `ConflictCheck` is enabled, the server emits a `v1:<32 lowercase hex>` toke
 
 ## Transactional locking and `409` redaction {#security-and-redaction}
 
-- **Single `FOR UPDATE` transaction:** writes open a `db.Tx` transaction, lock the row via `ForUpdate()` (`SELECT ... FOR UPDATE` on PostgreSQL and MySQL) scoped by `Resource.Query(ctx, user)`, and verify `CanUpdate` (or the action's `CanRun` gate) **before** comparing version tokens in constant time (`hmac.Equal`). Unauthorized callers always receive `404` or `403`, never `409` or `422`.
+- **Single `FOR UPDATE` transaction:** writes open a database transaction, lock the row via `LockForUpdate()` (`SELECT ... FOR UPDATE` on PostgreSQL and MySQL) scoped by `Resource.Query(ctx, user)`, and verify `CanUpdate` (or the action's `CanRun` gate) **before** comparing version tokens in constant time (`subtle.ConstantTimeCompare`). Unauthorized callers always receive `404` or `403`, never `409` or `422`.
 - **Redacted `409 RecordConflictError` payloads:** `current_data` is included only when `CanView` allows viewing the record. Fields hidden by `VisibleWhen` (evaluated against real unmasked server values), credential columns (`password`, `token`, `secret`, `api_key`), and related records outside `TargetResource.Query(ctx, user)` are omitted or masked so the UI displays *"Outside view scope"* without leaking unrevealed values.
 
 ## Conflict resolution in the renderer {#renderer-resolution}

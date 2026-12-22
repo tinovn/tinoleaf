@@ -67,8 +67,8 @@ Theo Luật Căn cước 26/2023/QH15 và Nghị định 70/2024/NĐ-CP:
 
 ### Số điện thoại Việt Nam (`VNPhone`, `VNPhoneWithLandline`, `VNPhoneE164`) {#so-dien-thoai}
 
-- **Chuẩn hoá:** bỏ khoảng trắng, dấu chấm `.`, gạch ngang `-`, dấu ngoặc `( )`; đổi đầu `+84` hoặc `84` (khi tổng 11–12 chữ số) về `0`. Nếu kết hợp `.VNPhoneE164()`, giá trị sau khi qua kiểm tra được lưu dưới dạng `+84...` (`Panel.Register` bắt buộc `.VNPhoneE164()` phải đi kèm `.VNPhone()` hoặc `.VNPhoneWithLandline()`).
-- **Đầu số hợp lệ:** di động 10 số thuộc các dải `032..039`, `052`, `055`, `056`, `058`, `059`, `070`, `076..079`, `081..089`, `090..094`, `096..099`. Khi dùng `.VNPhoneWithLandline()`, chấp nhận thêm số cố định bắt đầu bằng `02` (10 hoặc 11 chữ số).
+- **Chuẩn hoá:** bỏ khoảng trắng, dấu chấm `.`, gạch ngang `-`, dấu ngoặc `( )`, rồi đổi đầu `+84` về `0`. Số phải bắt đầu bằng `0` hoặc `+84`. Nếu kết hợp `.VNPhoneE164()`, giá trị sau khi qua kiểm tra được lưu dưới dạng `+84...` (`tinoleaf.New` bắt buộc `.VNPhoneE164()` phải đi kèm `.VNPhone()` hoặc `.VNPhoneWithLandline()`).
+- **Số hợp lệ:** di động 10 số có chữ số thứ hai là `3`, `5`, `7`, `8` hoặc `9` (`03x`, `05x`, `07x`, `08x`, `09x`). Khi dùng `.VNPhoneWithLandline()`, chấp nhận thêm số cố định 11 số bắt đầu bằng `02`.
 
 ## Che dữ liệu nhạy cảm ở máy chủ & Xuất CSV dữ liệu gốc {#che-du-lieu}
 
@@ -95,12 +95,12 @@ Khi một cột đã che có gắn `.URL(..)` (ví dụ `tel:...`, `sms:...`, `m
 
 **Phạm vi không che (lưu ý thiết kế):**
 
-- Che dữ liệu **chỉ áp dụng cho bảng, tìm kiếm toàn cục và xuất CSV**. Cả **trang Xem** (`GET /_infolist/{resource}/{key}`, bảo vệ bởi `CanView`) và **trang Sửa** (`GET /_records/{resource}/{key}`, bảo vệ bởi `CanView` và `CanUpdate`) đều hiển thị **giá trị thật** cho người dùng được cấp quyền.
+- Che dữ liệu **chỉ áp dụng cho bảng, tìm kiếm toàn cục và xuất CSV**. Cả **trang Xem** (`GET /_infolist/{resource}/{key}`, bảo vệ bởi `CanView`) và **trang Sửa** (`GET /_records/{resource}/{key}`, bảo vệ bởi `CanView`; muốn lưu cần `CanUpdate`) đều hiển thị **giá trị thật** cho người dùng được cấp quyền.
 - Nhãn của ô chọn quan hệ (`GET /_options/...`) và cột `BelongsTo` lấy trực tiếp theo cột tiêu đề của resource đích — **tuyệt đối không dùng cột số căn cước hay số điện thoại làm cột tiêu đề của quan hệ**.
 
-### Ràng buộc chống rò rỉ lúc khởi động (`Panel.Register`) {#panel-check}
+### Ràng buộc chống rò rỉ lúc khởi động (`tinoleaf.New`) {#panel-check}
 
-`Panel.Register` từ chối khởi động panel nếu cấu hình cột che mở đường suy diễn hoặc ghi đè dữ liệu:
+`tinoleaf.New` từ chối khởi động panel nếu cấu hình cột che mở đường suy diễn hoặc ghi đè dữ liệu:
 
 - **Trên cột `.MaskVNID()`:** cấm `.Searchable()`, `.Sortable()`, `.Editable()`, `.Copyable()`, `.DefaultSort(..)`, mọi bộ lọc bảng (`Filter`), mọi `FilterField` nâng cao cùng thuộc tính (bộ lọc nâng cao tự suy cũng tự bỏ qua cột `.MaskVNID()`), và cấm đưa cột `.MaskVNID()` hoặc trường `.VNIDCard()` vào `GlobalSearchColumns`.
 - **Trên cột `.MaskVNPhone()` và `.Mask(..)`:** cấm `.Editable()` và `.Copyable()`.

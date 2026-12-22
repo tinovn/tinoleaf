@@ -12,26 +12,16 @@ Khi hai quản trị viên cùng mở một bản ghi để chỉnh sửa, ngư�
 
 Mặc định `Resource::$conflictCheck` là `false` để phản hồi JSON và luồng lưu giữ nguyên 100% như cũ. Bạn bật theo từng resource cần bảo vệ:
 
-```php check="Resource,conflictCheck,Form,TextInput,MoneyInput"
-use Tinoleaf\Forms\Components\MoneyInput;
-use Tinoleaf\Forms\Components\TextInput;
-use Tinoleaf\Forms\Form;
-use Tinoleaf\Resource;
-
+```php check="Resource,conflictCheck"
 final class ProductResource extends Resource
 {
     protected static string $model = Product::class;
-    protected static string $slug = 'products';
-    protected static string $label = 'Sản phẩm';
+
+    protected static ?string $slug = 'products';
+
     protected static bool $conflictCheck = true;
 
-    public static function form(Form $form): Form
-    {
-        return $form->fields([
-            TextInput::make('name')->label('Tên sản phẩm')->required(),
-            MoneyInput::make('price')->label('Giá bán')->vnd()->required(),
-        ]);
-    }
+    // table(), form(), query() và policy giữ nguyên
 }
 ```
 

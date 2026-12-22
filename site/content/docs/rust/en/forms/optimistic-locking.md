@@ -12,24 +12,18 @@ When two operators edit the same record concurrently, the second save can silent
 
 `Resource::CONFLICT_CHECK` defaults to `false` so existing JSON responses and write flows remain byte-for-byte unchanged unless opted in per resource:
 
-```rust check="Resource,CONFLICT_CHECK,Form,TextInput,MoneyInput"
-use tinoleaf::prelude::*;
-
+```rust check="Resource,CONFLICT_CHECK"
 impl Resource for ProductResource {
     type Model = Product;
-    type Policy = ProductPolicy;
-    type CreateInput = CreateProduct;
-    type UpdateInput = UpdateProduct;
+    type User = User;
+    type CreateInput = ProductCreateInput;
+    type UpdateInput = ProductUpdateInput;
 
     const SLUG: &'static str = "products";
-    const LABEL: &'static str = "Products";
+    const ICON: Icon = Icon::Cube;
     const CONFLICT_CHECK: bool = true;
 
-    fn form() -> Form<Product> {
-        Form::make()
-            .field(TextInput::make(Product::name).label("Product name").required())
-            .field(MoneyInput::make(Product::price).label("Price").vnd().required())
-    }
+    // table, form, query and the can_* methods stay as they are
 }
 ```
 
@@ -44,8 +38,8 @@ When `CONFLICT_CHECK` is enabled, the server emits a `v1:<32 lowercase hex>` tok
 
 ## Transactional locking and `409` redaction {#security-and-redaction}
 
-- **Single `FOR UPDATE` transaction:** writes open a database transaction, lock the row via `SELECT ... FOR UPDATE` (on PostgreSQL and MySQL) scoped by `Resource::query(user)`, and verify `Policy::update` (or the action's `can_run` gate) **before** comparing version tokens in constant time. Unauthorized callers always receive `404` or `403`, never `409` or `422`.
-- **Redacted `409 RecordConflictError` payloads:** `current_data` is included only when `Policy::view` allows viewing the record. Fields hidden by `visible_when` (evaluated against real unmasked server values), credential columns (`password`, `token`, `secret`, `api_key`), and related records outside `TargetResource::query(user)` are omitted or masked so the UI displays *"Outside view scope"* without leaking unrevealed values.
+- **Single `FOR UPDATE` transaction:** writes open a database transaction, lock the row via `SELECT ... FOR UPDATE` (on PostgreSQL and MySQL) scoped by `Resource::query(user)`, and verify `can_update` (or the action's `can_run` gate) **before** comparing version tokens in constant time. Unauthorized callers always receive `404` or `403`, never `409` or `422`.
+- **Redacted `409 RecordConflictError` payloads:** `current_data` is included only when `can_view` allows viewing the record. Fields hidden by `visible_when` (evaluated against real unmasked server values), credential columns (`password`, `token`, `secret`, `api_key`), and related records outside `TargetResource::query(user)` are omitted or masked so the UI displays *"Outside view scope"* without leaking unrevealed values.
 
 ## Conflict resolution in the renderer {#renderer-resolution}
 
