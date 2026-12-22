@@ -202,23 +202,21 @@ export function QuickViewDrawer({
     : null;
 
   const footer = recordQuery.isError ? (
-    <Button kind="secondary" onClick={onClose}>
+    <Button kind="secondary" className="max-sm:w-full" onClick={onClose}>
       {t.quickViewClose}
     </Button>
   ) : record && (mergedActions.length > 0 || canUpdate || canDelete || canForceDelete) ? (
     <>
       {mergedActions.map((action) =>
         action.link ? (
-          <LinkActionButton
-            key={action.name}
-            action={action}
-            url={action.url}
-            kind={actionButtonKind(action.color)}
-          />
+          <span key={action.name} className="contents [&>a]:max-sm:flex-auto">
+            <LinkActionButton action={action} url={action.url} kind={actionButtonKind(action.color)} />
+          </span>
         ) : (
           <Button
             key={action.name}
             kind={actionButtonKind(action.color)}
+            className="max-sm:flex-auto"
             icon={actionIcon(action.icon, "md")}
             disabled={actionTarget !== null && custom.runningKey === actionRunKey(action.name, actionTarget)}
             onClick={() => actionTarget && custom.trigger(action, actionTarget)}
@@ -230,6 +228,7 @@ export function QuickViewDrawer({
       {canDelete && (
         <Button
           kind="secondary"
+          className="max-sm:flex-auto"
           icon={<Trash2 aria-hidden="true" className="size-[18px]" strokeWidth={2} />}
           onClick={() => setDeleting({ kind: "one", key: record.key, name: heading })}
         >
@@ -239,6 +238,7 @@ export function QuickViewDrawer({
       {canForceDelete && (
         <Button
           kind="danger"
+          className="max-sm:flex-auto"
           icon={<Trash2 aria-hidden="true" className="size-[18px]" strokeWidth={2} />}
           onClick={() => setForceDeleting({ kind: "one", key: record.key, name: heading })}
         >
@@ -249,6 +249,7 @@ export function QuickViewDrawer({
         <Button
           kind="primary"
           href={editHref}
+          className="max-sm:basis-full"
           icon={<Pencil aria-hidden="true" className="size-[18px]" strokeWidth={2} />}
         >
           {t.edit}
