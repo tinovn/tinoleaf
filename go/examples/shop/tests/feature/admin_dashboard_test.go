@@ -90,19 +90,25 @@ func TestTheNumbersCompareThisMonthWithTheLast(t *testing.T) {
 	check("Đơn hàng", 3, "+50,0%", "", "1 chờ xử lý", "2")
 	check("Giá trị đơn trung bình", 350_000, "0,0%", "neutral", "", "350.000 đ")
 	check("Sắp hết hàng", 2, "Cần nhập", "", "1 hết hẳn", "")
-	if len(stats["Doanh thu"].Sparkline) != 30 || len(stats["Đơn hàng"].Sparkline) != 30 {
-		t.Fatalf("sparkline lengths = (%d, %d), want (30, 30)", len(stats["Doanh thu"].Sparkline), len(stats["Đơn hàng"].Sparkline))
+	if len(stats["Doanh thu"].Sparkline) != 30 {
+		t.Fatalf("revenue sparkline len = %d, want 30", len(stats["Doanh thu"].Sparkline))
+	}
+	if len(stats["Đơn hàng"].Sparkline) != 0 {
+		t.Fatalf("orders sparkline = %v, want omitted", stats["Đơn hàng"].Sparkline)
+	}
+	if !slices.Equal(stats["Giá trị đơn trung bình"].Sparkline, []float64{200_000, 500_000}) {
+		t.Fatalf("avg sparkline = %v, want [200000 500000]", stats["Giá trị đơn trung bình"].Sparkline)
 	}
 
-	// Today (1 day) omits sparkline; year (> 60 days) downsamples to <= 60 points.
+	// Today (1 day) omits sparkline; quarter (> 60 days) downsamples to <= 60 points.
 	today := c.ActingAs(&boss).GetJSON("/admin/_widgets/so-lieu?period=today&compare=0").AssertOK()
 	assertSchema(t, "StatsData", today)
 	var todayBody struct{ Stats []stat }
 	if err := json.Unmarshal([]byte(today.Body), &todayBody, json.RejectUnknownMembers(false), json.MatchCaseInsensitiveNames(true)); err != nil {
 		t.Fatal(err)
 	}
-	if len(todayBody.Stats[0].Sparkline) != 0 {
-		t.Fatalf("today sparkline = %v, want empty", todayBody.Stats[0].Sparkline)
+	if len(todayBody.Stats[0].Sparkline) != 0 || len(todayBody.Stats[1].Sparkline) != 0 || len(todayBody.Stats[2].Sparkline) != 0 {
+		t.Fatalf("today sparklines = (%v, %v, %v), want empty", todayBody.Stats[0].Sparkline, todayBody.Stats[1].Sparkline, todayBody.Stats[2].Sparkline)
 	}
 	quarter := c.ActingAs(&boss).GetJSON("/admin/_widgets/so-lieu?period=quarter&compare=0").AssertOK()
 	assertSchema(t, "StatsData", quarter)
@@ -112,6 +118,12 @@ func TestTheNumbersCompareThisMonthWithTheLast(t *testing.T) {
 	}
 	if n := len(quarterBody.Stats[0].Sparkline); n < 2 || n > 60 {
 		t.Fatalf("quarter sparkline len = %d, want 2..=60", n)
+	}
+	if len(quarterBody.Stats[1].Sparkline) != 0 {
+		t.Fatalf("quarter orders sparkline = %v, want empty", quarterBody.Stats[1].Sparkline)
+	}
+	if !slices.Equal(quarterBody.Stats[2].Sparkline, []float64{900_000, 350_000, 200_000, 500_000}) {
+		t.Fatalf("quarter avg sparkline = %v, want [900000 350000 200000 500000]", quarterBody.Stats[2].Sparkline)
 	}
 
 	// Switching compare=0 omits previous_value and trend badge; period=7d narrows to [Dec 9, Dec 16).

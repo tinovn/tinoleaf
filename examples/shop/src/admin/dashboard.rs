@@ -117,27 +117,23 @@ async fn revenue(context: WidgetContext<User>) -> laravel::Result<StatValue> {
 
 async fn orders(context: WidgetContext<User>) -> laravel::Result<StatValue> {
     let (current, previous) = active_windows(&context)?;
-    let rows = OrderResource::query(&context.user)
+    let count = async |from: Timestamp, to: Timestamp| -> laravel::Result<u64> {
+        OrderResource::query(&context.user)
+            .filter(Order::placed_at.ge(from))
+            .filter(Order::placed_at.lt(to))
+            .count()
+            .await
+    };
+    let now = count(current.0, current.1).await?;
+    let waiting = OrderResource::query(&context.user)
         .filter(Order::placed_at.ge(current.0))
         .filter(Order::placed_at.lt(current.1))
-        .get()
+        .filter(Order::status.eq(OrderStatus::New))
+        .count()
         .await?;
-    let now = rows.len() as u64;
-    let waiting = rows.iter().filter(|item| item.status == OrderStatus::New).count() as u64;
-    let spark = bucket_sparkline(
-        current,
-        context.timezone(),
-        rows.iter().map(|item| (item.placed_at, 1_i64)),
-    )?;
-    let mut value = StatValue::new(now)
-        .description(format!("{waiting} chờ xử lý"))
-        .sparkline(spark);
+    let mut value = StatValue::new(now).description(format!("{waiting} chờ xử lý"));
     if let Some((prev_start, prev_end)) = previous {
-        let before = OrderResource::query(&context.user)
-            .filter(Order::placed_at.ge(prev_start))
-            .filter(Order::placed_at.lt(prev_end))
-            .count()
-            .await?;
+        let before = count(prev_start, prev_end).await?;
         value = value.compare_previous(now as f64, before as f64);
     }
     Ok(value)
@@ -145,24 +141,37 @@ async fn orders(context: WidgetContext<User>) -> laravel::Result<StatValue> {
 
 async fn average_order_value(context: WidgetContext<User>) -> laravel::Result<StatValue> {
     let (current, previous) = active_windows(&context)?;
-    let average = async |from: Timestamp, to: Timestamp| -> laravel::Result<i64> {
-        let totals = OrderResource::query(&context.user)
-            .filter(Order::placed_at.ge(from))
-            .filter(Order::placed_at.lt(to))
+    let rows = OrderResource::query(&context.user)
+        .filter(Order::placed_at.ge(current.0))
+        .filter(Order::placed_at.lt(current.1))
+        .filter(Order::status.is_in([OrderStatus::New, OrderStatus::Ship, OrderStatus::Paid]))
+        .get()
+        .await?;
+    let now = if rows.is_empty() {
+        0
+    } else {
+        let sum: i64 = rows.iter().map(|item| item.total).sum();
+        sum / rows.len() as i64
+    };
+    let spark = bucket_average_sparkline(
+        current,
+        context.timezone(),
+        rows.iter().map(|item| (item.placed_at, item.total)),
+    )?;
+    let mut value = StatValue::new(now).sparkline(spark);
+    if let Some((prev_start, prev_end)) = previous {
+        let prev_totals = OrderResource::query(&context.user)
+            .filter(Order::placed_at.ge(prev_start))
+            .filter(Order::placed_at.lt(prev_end))
             .filter(Order::status.is_in([OrderStatus::New, OrderStatus::Ship, OrderStatus::Paid]))
             .pluck(Order::total)
             .await?;
-        let count = totals.len() as i64;
-        if count == 0 {
-            return Ok(0);
-        }
-        let sum: i64 = totals.iter().sum();
-        Ok(sum / count)
-    };
-    let now = average(current.0, current.1).await?;
-    let mut value = StatValue::new(now);
-    if let Some((prev_start, prev_end)) = previous {
-        let before = average(prev_start, prev_end).await?;
+        let before = if prev_totals.is_empty() {
+            0
+        } else {
+            let sum: i64 = prev_totals.iter().sum();
+            sum / prev_totals.len() as i64
+        };
         value = value.compare_previous(now as f64, before as f64);
     }
     Ok(value)
@@ -354,6 +363,46 @@ fn bucket_sparkline(
         }
     }
     Ok(buckets)
+}
+
+/// Tính giá trị đơn trung bình theo từng khoảng trong kỳ `[start, end)` cho `StatValue::sparkline`;
+/// bỏ qua khoảng không có đơn để không vẽ thành 0.
+fn bucket_average_sparkline(
+    window: Period,
+    tz: &str,
+    items: impl IntoIterator<Item = (Timestamp, i64)>,
+) -> laravel::Result<Vec<i64>> {
+    let start_local = window.0.in_tz(tz)?;
+    let end_local = window.1.in_tz(tz)?;
+    let mut dates = Vec::new();
+    let mut cursor = start_local.start_of_day()?;
+    let end_date = end_local.date();
+    while cursor.date() < end_date && dates.len() < 732 {
+        dates.push(cursor.date());
+        cursor = cursor.checked_add(1.day())?;
+    }
+    let days = dates.len();
+    if days < 2 {
+        return Ok(Vec::new());
+    }
+    let bucket_size = days.div_ceil(60).max(1);
+    let bucket_count = days.div_ceil(bucket_size);
+    let mut sums = vec![0_i64; bucket_count];
+    let mut counts = vec![0_i64; bucket_count];
+    for (ts, amount) in items {
+        let local_date = ts.in_tz(tz)?.date();
+        if let Some(day_idx) = dates.iter().position(|d| *d == local_date) {
+            let bucket = day_idx / bucket_size;
+            sums[bucket] += amount;
+            counts[bucket] += 1;
+        }
+    }
+    Ok(sums
+        .into_iter()
+        .zip(counts)
+        .filter(|&(_, count)| count > 0)
+        .map(|(sum, count)| sum / count)
+        .collect())
 }
 
 fn format_delta(now: i64, before: i64) -> Option<(String, Color)> {

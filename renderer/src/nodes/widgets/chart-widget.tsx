@@ -4,7 +4,7 @@
 // export (`csv_download`) on already-loaded data without extra network requests.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AreaChart,
   BarChart,
@@ -37,6 +37,11 @@ const DEFAULT_SERIES_COLORS: readonly Color[] = ["success", "info", "warning", "
 // AreaChart default plot height (104 px) and its axis label row (mt-2 = 8 px, h-4 = 16 px; total 128 px).
 const HERO_MIN_HEIGHT = 104;
 const HERO_AXIS_HEIGHT = 24;
+// BarChart / LineChart default plot height (180 px), x-axis label row (mt-2 + 11.5 px line ≈ 26 px),
+// and legend row (mt-3 + 12.5 px line ≈ 30 px; total 56 px when a legend is shown).
+const CHART_MIN_HEIGHT = 180;
+const CHART_AXIS_HEIGHT = 26;
+const CHART_LEGEND_CHROME_HEIGHT = 56;
 const MAX_DONUT_SLICES = 6;
 
 const BAR_COLOR: Record<Color, string> = {
@@ -241,6 +246,7 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
   const activeRange = chosenRange && ranges.some((r) => r.key === chosenRange) ? chosenRange : initialRange;
   const chartBoxRef = useRef<HTMLDivElement>(null);
   const [chartWidth, setChartWidth] = useState(0);
+  const [chartHeight, setChartHeight] = useState(CHART_MIN_HEIGHT);
   const heroBoxRef = useRef<HTMLDivElement>(null);
   const [heroHeight, setHeroHeight] = useState(HERO_MIN_HEIGHT);
 
@@ -282,34 +288,55 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
   const empty = data !== null && isEmptyChart(data, isDonut);
   const effectiveView = widget.table_view ? viewMode : "chart";
 
-  const hasBarChart =
+  const hasCartesianChart =
     effectiveView === "chart" &&
     data !== null &&
     !empty &&
-    (widget.variant === "bar" || widget.variant === "grouped_bar");
+    (widget.variant === "bar" || widget.variant === "grouped_bar" || widget.variant === "line");
+  const hasCartesianLegend =
+    widget.variant === "line" ||
+    ((widget.variant === "bar" || widget.variant === "grouped_bar") && (data?.series.length ?? 0) > 1);
+  const chartChromeHeight = hasCartesianLegend ? CHART_LEGEND_CHROME_HEIGHT : CHART_AXIS_HEIGHT;
   const hasAreaHero = effectiveView === "chart" && data !== null && !empty && widget.variant === "area_hero";
 
-  useEffect(() => {
-    if (!hasBarChart) {
+  useLayoutEffect(() => {
+    if (!hasCartesianChart) {
       return;
     }
     const el = chartBoxRef.current;
     if (!el) {
       return;
     }
-    const update = () => {
-      setChartWidth(el.clientWidth);
+    const update = (entries?: ReadonlyArray<ResizeObserverEntry>) => {
+      const lastRect = entries?.[entries.length - 1]?.contentRect;
+      const boxWidth = Number.isFinite(lastRect?.width) ? lastRect!.width : el.clientWidth;
+      setChartWidth((prev) => (prev === boxWidth ? prev : boxWidth));
+
+      const boxHeight = Number.isFinite(lastRect?.height)
+        ? lastRect!.height
+        : el.clientHeight || el.getBoundingClientRect().height;
+      const inner = el.firstElementChild as HTMLElement | null;
+      const plot = el.querySelector<HTMLElement>('[role="group"]');
+      const measuredChrome =
+        inner && plot && plot.offsetHeight > 0 && inner.offsetHeight > plot.offsetHeight
+          ? Math.ceil(inner.offsetHeight - plot.offsetHeight)
+          : null;
+      const chrome = measuredChrome !== null ? Math.max(chartChromeHeight, measuredChrome) : chartChromeHeight;
+      const nextHeight = Number.isFinite(boxHeight)
+        ? Math.max(CHART_MIN_HEIGHT, Math.floor(boxHeight - chrome))
+        : CHART_MIN_HEIGHT;
+      setChartHeight((prev) => (prev === nextHeight ? prev : nextHeight));
     };
     update();
     if (typeof ResizeObserver === "undefined") {
       return;
     }
-    const ro = new ResizeObserver(update);
+    const ro = new ResizeObserver((entries) => update(entries));
     ro.observe(el);
     return () => {
       ro.disconnect();
     };
-  }, [hasBarChart, widget.variant]);
+  }, [hasCartesianChart, chartChromeHeight, widget.variant]);
 
   useLayoutEffect(() => {
     if (!hasAreaHero) {
@@ -441,9 +468,18 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
 
   if (failed && leavingPage(query.error)) return null;
 
+  const tableMobile = isDonut || (data?.series.length ?? 0) > 1 ? "cards" : "table";
   const tableElement =
     data && !empty ? (
-      <DataTable bare embedded caption={widget.title} rows={tableRows} rowKey={(r) => r.key} columns={tableColumns} />
+      <DataTable
+        bare
+        embedded
+        mobile={tableMobile}
+        caption={widget.title}
+        rows={tableRows}
+        rowKey={(r) => r.key}
+        columns={tableColumns}
+      />
     ) : null;
 
   if (widget.variant === "area_hero" && data && !empty) {
@@ -582,7 +618,19 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
         values: item.values,
       };
     });
-    body = <LineChart label={widget.title} labels={data.labels} series={lineSeries} format={formatValue} />;
+    body = (
+      <div ref={chartBoxRef} className="relative min-h-[236px] flex-1">
+        <div className="absolute inset-x-0 top-0">
+          <LineChart
+            label={widget.title}
+            labels={data.labels}
+            series={lineSeries}
+            height={chartHeight}
+            format={formatValue}
+          />
+        </div>
+      </div>
+    );
   } else {
     const barSeries: BarSeries[] = data.series.map((item, idx) => ({
       name: item.name,
@@ -591,17 +639,23 @@ export function ChartWidget({ widget, ctx }: { widget: ChartNode; ctx: WidgetCon
     }));
     const every = responsiveEvery(widget.every, data.labels.length, chartWidth);
     body = (
-      <div ref={chartBoxRef}>
-        <BarChart
-          label={widget.title}
-          labels={data.labels}
-          series={barSeries}
-          mode={widget.variant === "grouped_bar" ? "grouped" : "stacked"}
-          yAxis={yAxis}
-          formatValue={formatValue}
-          highlightLast={widget.highlight_last}
-          every={every}
-        />
+      <div
+        ref={chartBoxRef}
+        className={cx("relative flex-1", hasCartesianLegend ? "min-h-[236px]" : "min-h-[206px]")}
+      >
+        <div className="absolute inset-x-0 top-0">
+          <BarChart
+            label={widget.title}
+            labels={data.labels}
+            series={barSeries}
+            mode={widget.variant === "grouped_bar" ? "grouped" : "stacked"}
+            yAxis={yAxis}
+            formatValue={formatValue}
+            highlightLast={widget.highlight_last}
+            height={chartHeight}
+            every={every}
+          />
+        </div>
       </div>
     );
   }

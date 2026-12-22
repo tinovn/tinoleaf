@@ -72,13 +72,13 @@ final class AdminDashboardTest extends TestCase
         $this->assertSame('+50,0%', $stats['Đơn hàng']['badge']['label']);
         $this->assertSame('1 chờ xử lý', $stats['Đơn hàng']['description']);
         $this->assertSame('2', $stats['Đơn hàng']['previous_value']);
-        $this->assertCount(30, $stats['Đơn hàng']['sparkline']);
-        $this->assertEquals(3, array_sum($stats['Đơn hàng']['sparkline']));
+        $this->assertArrayNotHasKey('sparkline', $stats['Đơn hàng']);
 
         $this->assertEquals(350_000, $stats['Giá trị đơn trung bình']['value']);
         $this->assertSame('0,0%', $stats['Giá trị đơn trung bình']['badge']['label']);
         $this->assertSame('neutral', $stats['Giá trị đơn trung bình']['badge']['color']);
         $this->assertSame('350.000 đ', $stats['Giá trị đơn trung bình']['previous_value']);
+        $this->assertEquals([200_000, 500_000], $stats['Giá trị đơn trung bình']['sparkline']);
 
         $this->assertEquals(2, $stats['Sắp hết hàng']['value']);
         $this->assertSame('Cần nhập', $stats['Sắp hết hàng']['badge']['label']);
@@ -93,6 +93,8 @@ final class AdminDashboardTest extends TestCase
         $today = $this->actingAs($boss)->getJson('/admin/_widgets/so-lieu?period=today&compare=0')->assertOk();
         $this->assertSchema('StatsData', $today);
         $this->assertArrayNotHasKey('sparkline', (array) $today->json('stats.0'));
+        $this->assertArrayNotHasKey('sparkline', (array) $today->json('stats.1'));
+        $this->assertArrayNotHasKey('sparkline', (array) $today->json('stats.2'));
 
         $quarter = $this->actingAs($boss)->getJson('/admin/_widgets/so-lieu?period=quarter&compare=0')->assertOk();
         $this->assertSchema('StatsData', $quarter);
@@ -100,6 +102,8 @@ final class AdminDashboardTest extends TestCase
         $this->assertIsArray($quarterSpark);
         $this->assertGreaterThanOrEqual(2, count($quarterSpark));
         $this->assertLessThanOrEqual(60, count($quarterSpark));
+        $this->assertArrayNotHasKey('sparkline', (array) $quarter->json('stats.1'));
+        $this->assertEquals([900_000, 350_000, 200_000, 500_000], $quarter->json('stats.2.sparkline'));
 
         $this->actingAs($boss)->getJson('/admin/_widgets/so-lieu?period=999d')->assertStatus(422);
     }
