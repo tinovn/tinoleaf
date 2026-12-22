@@ -51,6 +51,16 @@ export const DEMO_INDUSTRIES: readonly DemoIndustryCatalogEntry[] = [
     corners: "round",
     load: () => import("./dao-tao/index.ts"),
   },
+  {
+    id: "nha-hang",
+    name: "Nhà hàng",
+    description: "Điều phối đặt bàn theo ca trưa tối, theo dõi sơ đồ bàn phục vụ, thực đơn món ăn, hoá đơn thanh toán và tồn kho nguyên liệu bếp.",
+    icon: "crown",
+    palette: "lotus",
+    font: "source",
+    corners: "round",
+    load: () => import("./nha-hang/index.ts"),
+  },
 ];
 
 export const ALL_DEMO_PANEL_IDS: readonly Slug[] = Array.from(
