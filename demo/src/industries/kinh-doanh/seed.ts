@@ -1,6 +1,7 @@
-// Deterministic seed generator for `kinh-doanh` (Kinh doanh, hợp đồng).
-// Guarantees internal arithmetic consistency: quote totals match discounted line items, contract end_date > signed_date,
-// and every receivable's `balance_due === amount_due - amount_paid`.
+// Deterministic seed generator for `kinh-doanh` (Kinh doanh và hợp đồng).
+// - Spans >= 105 days (-108..+35) so 30-day vs previous-30-day comparisons land in a realistic ~10%..22% range.
+// - Daily contact dates spread smoothly without spiking the final day.
+// - Overdue receivables (`qua_han`) strictly have `due_date < anchorDate`; quote & receivable arithmetic is exact.
 import type { PanelNotificationItem, RepeaterItem, SavedViewItem } from "@renderer/schema";
 import {
   addDays,
@@ -60,24 +61,24 @@ const SOLUTION_ITEMS: ReadonlyArray<{
 ];
 
 export function seedKinhDoanh({ anchorDate }: DemoSeedContext): DemoSeedData {
-  const rng = createRng("tinoleaf-demo-kinh-doanh-v1");
+  const rng = createRng("tinoleaf-demo-kinh-doanh-v2");
 
-  // 1. Leads (`khach-tiem-nang`, 84 active + 2 soft-deleted = 86 rows)
+  // 1. Leads (`khach-tiem-nang`, 92 active + 2 soft-deleted = 94 rows across -95..0 days)
   const leads: DemoStoredRecord[] = [];
-  for (let i = 0; i < 86; i++) {
+  for (let i = 0; i < 94; i++) {
     const key = String(i + 1);
-    const isTrashed = i >= 84;
+    const isTrashed = i >= 92;
     const contact = demoPerson(rng, 400 + i);
     const orgBase = demoOrganization(i);
     const companyName = i < 18 ? orgBase : `${orgBase} — Chi nhánh ${(i % 6) + 1}`;
     const stage =
-      i < 24
+      i < 27
         ? "chot_thanh_cong"
-        : i < 48
+        : i < 53
           ? "da_gui_bao_gia"
-          : i < 68
+          : i < 74
             ? "dang_tu_van"
-            : i < 78
+            : i < 86
               ? "moi_tiep_nhan"
               : "tam_dung";
 
@@ -92,7 +93,10 @@ export function seedKinhDoanh({ anchorDate }: DemoSeedContext): DemoSeedData {
               ? 20
               : 0;
 
-    const dayOffset = i < 10 ? 0 : -rng.int(1, 55);
+    // Evenly distribute `last_contact_at` across -92..0 (~1 lead/day, max 1-2 on today so no final-day spike).
+    const contactOffset = isTrashed ? -40 - (i - 92) * 8 : -Math.floor((i * 91) / 92);
+    const createdOffset = contactOffset - 12 - (i % 14);
+
     leads.push({
       _key: key,
       ...(isTrashed ? { _trashed: true } : {}),
@@ -104,24 +108,27 @@ export function seedKinhDoanh({ anchorDate }: DemoSeedContext): DemoSeedData {
       address: demoAddress(rng),
       source: LEAD_SOURCES[i % LEAD_SOURCES.length]!.value,
       owner_name: SALES_OWNERS[i % SALES_OWNERS.length]!,
-      estimated_value: vnd(25_000 + (i % 12) * 8_500),
+      estimated_value: vnd(24_000 + (i % 10) * 6_500),
       win_probability: winProb,
       is_priority: i % 3 === 0,
       stage,
-      created_date: addDays(anchorDate, -rng.int(3, 75)),
-      last_contact_at: randomWorkHoursIso(rng, anchorDate, dayOffset),
+      created_date: addDays(anchorDate, createdOffset),
+      last_contact_at: randomWorkHoursIso(rng, anchorDate, contactOffset),
       tags: rng.pickMany(["Quy mô vừa", "Chuỗi cửa hàng", "Cần triển khai gấp", "Gia hạn năm"], rng.int(1, 2)),
       pause_reason: stage === "tam_dung" ? "Khách hàng dời ngân sách triển khai sang quý tiếp theo." : "",
       notes: "Đã trao đổi phạm vi công việc và lộ trình bàn giao theo từng giai đoạn.",
     });
   }
 
-  // 2. Quotes (`bao-gia`, 56 rows)
+  // 2. Quotes (`bao-gia`, 64 rows spread evenly across -102..-1 days)
+  // - Current 30d (-29..0): 21 quotes
+  // - Previous 30d (-59..-30): 19 quotes (+10.5% count)
+  // - Older -102..-60: 24 quotes
   const eligibleLeads = leads.filter((l) => !l._trashed && l.stage !== "moi_tiep_nhan");
-  const quotes: DemoStoredRecord[] = Array.from({ length: 56 }, (_, idx) => {
+  const quotes: DemoStoredRecord[] = Array.from({ length: 64 }, (_, idx) => {
     const key = String(idx + 1);
     const lead = eligibleLeads[idx % eligibleLeads.length] ?? leads[0]!;
-    const tier = PACKAGE_TIERS[idx % PACKAGE_TIERS.length]!.value;
+    const tier = PACKAGE_TIERS[(idx * 2 + (idx % 3)) % PACKAGE_TIERS.length]!.value;
     const itemCount = 2 + (idx % 2);
     const pickedItems = rng.pickMany(SOLUTION_ITEMS, itemCount);
     const lineItems: RepeaterItem[] = pickedItems.map((it, itemIdx) => ({
@@ -140,16 +147,25 @@ export function seedKinhDoanh({ anchorDate }: DemoSeedContext): DemoSeedData {
       discountPct === 10 ? "chiet_khau_10" : discountPct === 5 ? "chiet_khau_5" : "khong_chiet_khau";
     const totalAmount = roundVnd(gross * (1 - discountPct / 100), 1000);
 
-    const issuedOffset = -rng.int(1, 45);
-    const validOffset = idx < 8 ? rng.int(1, 6) : issuedOffset + 20;
+    let issuedOffset: number;
+    if (idx < 21) {
+      issuedOffset = -1 - Math.floor((idx * 28) / 21);
+    } else if (idx < 40) {
+      issuedOffset = -30 - Math.floor(((idx - 21) * 29) / 19);
+    } else {
+      issuedOffset = -60 - Math.floor(((idx - 40) * 42) / 24);
+    }
+
+    const isExpiringThisWeek = idx < 6;
+    const validOffset = isExpiringThisWeek ? 1 + idx : issuedOffset + 25;
     const status =
-      idx < 30
-        ? "da_duyet"
-        : validOffset < 0
-          ? "het_han"
-          : idx % 5 === 0
-            ? "ban_nhap"
-            : "da_gui";
+      isExpiringThisWeek
+        ? "da_gui"
+        : idx % 3 !== 2
+          ? "da_duyet"
+          : validOffset < 0
+            ? "het_han"
+            : "ban_nhap";
 
     return {
       _key: key,
@@ -167,24 +183,37 @@ export function seedKinhDoanh({ anchorDate }: DemoSeedContext): DemoSeedData {
     };
   });
 
-  // 3. Contracts (`hop-dong`, 42 rows, end_date always > signed_date)
+  // 3. Contracts (`hop-dong`, 52 rows: 6 `cho_ky` + 46 signed across -102..-1 days)
+  // - Current 30d (-29..0): 16 signed contracts (~+14% vs previous 30d's 14 signed contracts)
+  // - Previous 30d (-59..-30): 14 signed contracts
+  // - Older -102..-60: 16 signed contracts
   const approvedQuotes = quotes.filter((q) => q.status === "da_duyet");
   const paymentSchedules = ["mot_dot", "theo_tien_do", "dinh_ky"] as const;
-  const contracts: DemoStoredRecord[] = Array.from({ length: 42 }, (_, idx) => {
+  const contracts: DemoStoredRecord[] = Array.from({ length: 52 }, (_, idx) => {
     const key = String(idx + 1);
     const quote = approvedQuotes[idx % approvedQuotes.length] ?? quotes[idx]!;
-    const signedOffset = idx < 5 ? 0 : -rng.int(1, 52);
+
+    let signedOffset: number;
+    let status: string;
+    if (idx < 6) {
+      signedOffset = -idx;
+      status = "cho_ky";
+    } else if (idx < 22) {
+      const k = idx - 6;
+      signedOffset = -1 - Math.floor((k * 28) / 16);
+      status = k % 7 === 0 ? "hoan_thanh" : "hieu_luc";
+    } else if (idx < 36) {
+      const k = idx - 22;
+      signedOffset = -30 - Math.floor((k * 29) / 14);
+      status = k % 5 === 0 ? "hoan_thanh" : "hieu_luc";
+    } else {
+      const k = idx - 36;
+      signedOffset = -60 - Math.floor((k * 42) / 16);
+      status = k % 4 === 0 ? "thanh_ly" : "hoan_thanh";
+    }
+
     const signedDate = addDays(anchorDate, signedOffset);
     const endDate = addDays(signedDate, 180 + (idx % 3) * 90);
-    const status =
-      idx < 6
-        ? "cho_ky"
-        : idx % 9 === 0
-          ? "hoan_thanh"
-          : idx % 17 === 0
-            ? "thanh_ly"
-            : "hieu_luc";
-
     const slaJson = JSON.stringify(
       {
         phan_hoi_ho_tro_gio: 2,
@@ -213,38 +242,49 @@ export function seedKinhDoanh({ anchorDate }: DemoSeedContext): DemoSeedData {
     };
   });
 
-  // 4. Receivables (`cong-no`, 64 rows, balance_due === amount_due - amount_paid)
+  // 4. Receivables (`cong-no`, 70 rows, balance_due === amount_due - amount_paid)
+  // - 8 `qua_han`: due_date strictly < anchorDate (-3..-24 days)
+  // - 8 `sap_den_han`: due_date in +1..+7 days
+  // - 42 `da_thu_du`: collected_date spread across -102..-1 (15 in current 30d vs 13 in previous 30d => ~+15%)
+  // - 12 `chua_den_han`: due_date in +12..+45 days
   const activeContracts = contracts.filter((c) => c.status !== "cho_ky");
   const receivables: DemoStoredRecord[] = [];
-  for (let i = 0; i < 64; i++) {
+  for (let i = 0; i < 70; i++) {
     const key = String(i + 1);
     const contract = activeContracts[i % activeContracts.length] ?? contracts[0]!;
     const fullVal = Number(contract.contract_value ?? vnd(30_000));
-    const isFirstHalf = i < activeContracts.length;
-    const amountDue = roundVnd(isFirstHalf ? fullVal * 0.5 : fullVal * 0.5, 1000);
+    const isFirstHalf = i % 2 === 0;
+    const amountDue = roundVnd(fullVal * 0.5, 1000);
 
     let dueOffset: number;
     let status: string;
     let amountPaid: number;
 
-    if (i < 10) {
-      // Overdue
-      dueOffset = -rng.int(2, 18);
+    if (i < 8) {
+      dueOffset = -3 - i * 2;
       amountPaid = i % 2 === 0 ? 0 : roundVnd(amountDue * 0.3, 1000);
       status = "qua_han";
-    } else if (i < 20) {
-      // Due within next 7 days
-      dueOffset = rng.int(0, 6);
+    } else if (i < 16) {
+      dueOffset = 1 + (i - 8) % 7;
       amountPaid = 0;
       status = "sap_den_han";
-    } else if (i < 50) {
-      // Fully collected across past 50 days
-      dueOffset = -rng.int(1, 50);
+    } else if (i < 31) {
+      const k = i - 16;
+      dueOffset = -1 - Math.floor((k * 28) / 15);
+      amountPaid = amountDue;
+      status = "da_thu_du";
+    } else if (i < 44) {
+      const k = i - 31;
+      dueOffset = -30 - Math.floor((k * 29) / 13);
+      amountPaid = amountDue;
+      status = "da_thu_du";
+    } else if (i < 58) {
+      const k = i - 44;
+      dueOffset = -60 - Math.floor((k * 42) / 14);
       amountPaid = amountDue;
       status = "da_thu_du";
     } else {
-      // Future installments not yet due
-      dueOffset = rng.int(10, 40);
+      dueOffset = 12 + (i - 58) * 3;
       amountPaid = 0;
       status = "chua_den_han";
     }
@@ -254,6 +294,7 @@ export function seedKinhDoanh({ anchorDate }: DemoSeedContext): DemoSeedData {
       _key: key,
       code: demoCode("CN", 8001 + i, 4),
       contract_id: contract._key,
+      related_contract_ids: [contract._key],
       lead_id: String(contract.lead_id),
       installment_label: isFirstHalf ? "Đợt 1 — Tạm ứng ký hợp đồng" : "Đợt 2 — Nghiệm thu bàn giao",
       due_date: dueDate,
@@ -262,7 +303,7 @@ export function seedKinhDoanh({ anchorDate }: DemoSeedContext): DemoSeedData {
       amount_paid: amountPaid,
       balance_due: amountDue - amountPaid,
       status,
-      note: status === "qua_han" ? "Cần bộ phận kinh doanh liên hệ kế toán khách hàng đối chiếu lịch thanh toán." : "",
+      note: status === "qua_han" ? "Cần liên hệ bộ phận kế toán khách hàng đối chiếu lịch thanh toán." : "",
     });
   }
 
@@ -270,7 +311,7 @@ export function seedKinhDoanh({ anchorDate }: DemoSeedContext): DemoSeedData {
     {
       id: "notif-kd-1",
       status: "danger",
-      title: "10 khoản công nợ hợp đồng đã quá hạn thanh toán",
+      title: "8 khoản công nợ hợp đồng đã quá hạn thanh toán",
       body: "Kiểm tra danh sách công nợ quá hạn để gửi biên bản đối chiếu trong tuần này.",
       href: "/demo/kinh-doanh/cong-no?tab=qua-han",
       read: false,
@@ -325,7 +366,7 @@ export function seedKinhDoanh({ anchorDate }: DemoSeedContext): DemoSeedData {
         team_lead: "Lê Hoàng Nam",
         weekly_target: vnd(450_000),
         prioritize_overdue: true,
-        focus_note: "Tập trung hoàn tất ký 6 hợp đồng chờ duyệt và thu hồi dứt điểm nhóm công nợ quá hạn trên 7 ngày.",
+        focus_note: "Tập trung hoàn tất ký 6 hợp đồng chờ duyệt và thu hồi dứt điểm nhóm công nợ quá hạn.",
       },
     },
   };

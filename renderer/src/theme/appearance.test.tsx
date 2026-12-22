@@ -9,6 +9,7 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getActiveChromeColor } from "../brand/chrome-tokens";
 import { TextProvider } from "../i18n";
@@ -361,13 +362,23 @@ describe("panel appearance", () => {
 
     const addSpy = vi.spyOn(window, "addEventListener");
     const removeSpy = vi.spyOn(window, "removeEventListener");
+    const errSpy = vi.spyOn(console, "error");
+    const warnSpy = vi.spyOn(console, "warn");
 
-    const treeA = render(<TreeHarness label="tree-a" />);
-    const treeB = render(<TreeHarness label="tree-b" />);
+    const treeA = render(
+      <StrictMode>
+        <TreeHarness label="tree-a" />
+      </StrictMode>,
+    );
+    const treeB = render(
+      <StrictMode>
+        <TreeHarness label="tree-b" />
+      </StrictMode>,
+    );
 
     const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
 
-    // Change palette and mode in Tree B -> Tree A updates immediately without ping-pong writes.
+    // Change palette and mode in Tree B -> Tree A updates immediately without ping-pong writes or React warnings.
     const rootB = screen.getByTestId("tree-b");
     const rootA = screen.getByTestId("tree-a");
     await user.click(within(rootB).getByRole("radio", { name: "Chàm" }));
@@ -381,7 +392,7 @@ describe("panel appearance", () => {
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(setItemSpy).toHaveBeenCalledTimes(1);
 
-    // Reverse direction: Tree A toggles theme and picks font -> Tree B updates immediately.
+    // Reverse direction: Tree A toggles theme and picks font -> Tree B updates immediately without StrictMode render warnings.
     await user.click(within(rootA).getByRole("button", { name: "toggle-tree-a" }));
     expect(rootB.getAttribute("data-mode")).toBe("light");
     expect(document.documentElement.dataset.theme).toBeUndefined();
@@ -389,6 +400,8 @@ describe("panel appearance", () => {
     await user.click(within(rootA).getByRole("radio", { name: /Nunito/ }));
     expect(rootB.getAttribute("data-font")).toBe("nunito");
     expect(document.documentElement.dataset.font).toBe("nunito");
+    expect(errSpy).not.toHaveBeenCalled();
+    expect(warnSpy).not.toHaveBeenCalled();
 
     // Foreign storage keys are ignored.
     setItemSpy.mockClear();

@@ -1,8 +1,9 @@
 // `phong-kham` (Phòng khám đa khoa) industry declaration:
-// - Dashboard with period comparison, 4 live KPIs + sparklines, AreaHero revenue chart, Donut specialty breakdown,
-//   and upcoming appointments table.
-// - Custom operational page "Lễ tân hôm nay" (`le-tan-hom-nay`) with live today stats, today's queue table, and
-//   shift handover form.
+// - Dashboard with period comparison, 4 uniform KPI cards (all with sparkline + delta + previous/note),
+//   period-synced AreaHero revenue chart matching KPI revenue to the đồng, unequal Donut specialty breakdown,
+//   and ascending-time today's appointments table.
+// - Custom operational page "Lễ tân hôm nay" (`le-tan-hom-nay`) with 3 uniform KPI cards (all with description),
+//   ascending-time queue table, and shift handover form.
 // - 5 resources (`lich-hen`, `benh-nhan`, `bac-si`, `dich-vu`, `don-thuoc`).
 import {
   addDays,
@@ -12,9 +13,36 @@ import {
   shortDayMonth,
   toHoChiMinhDate,
 } from "../../data";
-import { defineIndustry } from "../types";
+import { defineIndustry, type DemoPeriodWindow } from "../types";
 import { APPOINTMENT_STATUS_BADGES, phongKhamResources } from "./resources";
 import { CLINIC_BRANCHES, CLINIC_SPECIALTIES, seedPhongKham } from "./seed";
+
+function buildPeriodBuckets(period: DemoPeriodWindow): ReadonlyArray<{ readonly label: string; readonly from: string; readonly to: string }> {
+  if (period.days <= 1) {
+    // 2-day context window ending on period.to? Keep exact period sum by splitting single day into AM/PM or 2 points?
+    // Wait: splitting by date keeps exact period sum if we return [yesterday=0? No!]. Better: for 1 day, split into
+    // morning (< 12:00) vs afternoon (>= 12:00) handled in caller, or for multi-day periods bucket into <= 30 points!
+    return [{ label: shortDayMonth(period.to), from: period.from, to: period.to }];
+  }
+  if (period.days <= 31) {
+    const out: Array<{ label: string; from: string; to: string }> = [];
+    for (let i = 0; i < period.days; i++) {
+      const day = addDays(period.from, i);
+      out.push({ label: shortDayMonth(day), from: day, to: day });
+    }
+    return out;
+  }
+  const bucketCount = 15;
+  const out: Array<{ label: string; from: string; to: string }> = [];
+  for (let b = 0; b < bucketCount; b++) {
+    const startIdx = Math.floor((b * period.days) / bucketCount);
+    const endIdx = Math.floor(((b + 1) * period.days) / bucketCount) - 1;
+    const bFrom = addDays(period.from, startIdx);
+    const bTo = addDays(period.from, Math.max(startIdx, endIdx));
+    out.push({ label: shortDayMonth(bTo), from: bFrom, to: bTo });
+  }
+  return out;
+}
 
 export default defineIndustry({
   id: "phong-kham",
@@ -71,7 +99,7 @@ export default defineIndustry({
               .filter(
                 (r) =>
                   toHoChiMinhDate(r.scheduled_at) === db.anchorDate &&
-                  (r.status === "cho_xac_nhan" || r.status === "dang_kham"),
+                  (r.status === "cho_xac_nhan" || r.status === "da_xac_nhan" || r.status === "dang_kham"),
               ).length,
         },
       ],
@@ -121,7 +149,7 @@ export default defineIndustry({
       {
         type: "stats",
         schema: { type: "stats", id: "pk-kpi-overview", span: "full" },
-        compute: ({ db, period, previousPeriod, compare, anchorDate }) => {
+        compute: ({ db, period, previousPeriod, compare }) => {
           const appts = db.records("lich-hen");
           const rx = db.records("don-thuoc");
 
@@ -146,32 +174,42 @@ export default defineIndustry({
             curRx.reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
           const prevRevenue =
             prevCompleted.reduce((s, r) => s + Number(r.fee ?? 0), 0) +
+            curRx.length * 0 +
             prevRx.reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
 
-          const curRate = inCurAppts.length > 0 ? (curCompleted.length / inCurAppts.length) * 100 : 0;
-          const prevRate = inPrevAppts.length > 0 ? (prevCompleted.length / inPrevAppts.length) * 100 : 0;
+          const curFinishedOrActive = inCurAppts.filter((r) => r.status !== "da_huy");
+          const prevFinishedOrActive = inPrevAppts.filter((r) => r.status !== "da_huy");
+          const curRate = inCurAppts.length > 0 ? (curFinishedOrActive.length / inCurAppts.length) * 100 : 0;
+          const prevRate = inPrevAppts.length > 0 ? (prevFinishedOrActive.length / inPrevAppts.length) * 100 : 0;
 
-          // Build 7-point daily trend sparklines ending on anchorDate.
+          // Build 7 sub-window sparklines across `[period.from, period.to]` for ALL 4 KPI cards.
           const apptSpark: number[] = [];
           const revSpark: number[] = [];
-          for (let d = -6; d <= 0; d++) {
-            const day = addDays(anchorDate, d);
-            const dayAppts = appts.filter((r) => toHoChiMinhDate(r.scheduled_at) === day);
-            apptSpark.push(dayAppts.length);
-            const dayRev =
-              dayAppts
-                .filter((r) => r.status === "hoan_tat")
-                .reduce((s, r) => s + Number(r.fee ?? 0), 0) +
-              rx
-                .filter((r) => r.status === "da_cap_phat" && toHoChiMinhDate(r.prescribed_at) === day)
-                .reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
-            revSpark.push(dayRev);
+          const rxSpark: number[] = [];
+          const rateSpark: number[] = [];
+          const step = Math.max(1, Math.floor(period.days / 7));
+          for (let s = 0; s < 7; s++) {
+            const wTo = addDays(period.to, -(6 - s) * step);
+            const wFrom = addDays(wTo, -(step - 1));
+            const subAppts = appts.filter((r) => isWithinDateRange(r.scheduled_at, wFrom, wTo));
+            const subDone = subAppts.filter((r) => r.status === "hoan_tat");
+            const subRx = rx.filter((r) => r.status === "da_cap_phat" && isWithinDateRange(r.prescribed_at, wFrom, wTo));
+            apptSpark.push(subAppts.length);
+            revSpark.push(
+              subDone.reduce((acc, r) => acc + Number(r.fee ?? 0), 0) +
+                subRx.reduce((acc, r) => acc + Number(r.total_amount ?? 0), 0),
+            );
+            rxSpark.push(subRx.length);
+            const validCount = subAppts.filter((r) => r.status !== "da_huy").length;
+            rateSpark.push(subAppts.length > 0 ? Math.round((validCount / subAppts.length) * 100) : 90);
           }
+
+          const toSpark = (arr: number[]): [number, number, ...number[]] => [arr[0]!, arr[1]!, ...arr.slice(2)];
 
           return {
             stats: [
               {
-                label: "Tổng lịch hẹn trong kỳ",
+                label: "Lịch hẹn trong kỳ",
                 value: inCurAppts.length,
                 format: "number",
                 icon: "calendar",
@@ -180,11 +218,13 @@ export default defineIndustry({
                   label: formatPercentDelta(inCurAppts.length, inPrevAppts.length),
                   color: inCurAppts.length >= inPrevAppts.length ? "success" : "warning",
                 },
-                ...(compare ? { previous_value: `${inPrevAppts.length.toLocaleString("vi-VN")} lịch` } : {}),
-                sparkline: [apptSpark[0]!, apptSpark[1]!, ...apptSpark.slice(2)],
+                ...(compare
+                  ? { previous_value: `${inPrevAppts.length.toLocaleString("vi-VN")} lịch` }
+                  : { description: "Tổng ca đặt lịch trong kỳ" }),
+                sparkline: toSpark(apptSpark),
               },
               {
-                label: "Doanh thu khám và thuốc",
+                label: "Doanh thu khám, thuốc",
                 value: curRevenue,
                 format: "money",
                 currency: "VND",
@@ -194,25 +234,39 @@ export default defineIndustry({
                   label: formatPercentDelta(curRevenue, prevRevenue),
                   color: curRevenue >= prevRevenue ? "success" : "warning",
                 },
-                ...(compare ? { previous_value: formatVnd(prevRevenue) } : {}),
-                sparkline: [revSpark[0]!, revSpark[1]!, ...revSpark.slice(2)],
+                ...(compare ? { previous_value: formatVnd(prevRevenue) } : { description: "Khám hoàn tất và đơn thuốc" }),
+                sparkline: toSpark(revSpark),
               },
               {
-                label: "Đơn thuốc đã cấp phát",
+                label: "Đơn thuốc đã phát",
                 value: curRx.length,
                 format: "number",
                 icon: "clipboard",
                 color: "info",
-                ...(compare ? { previous_value: `${prevRx.length.toLocaleString("vi-VN")} đơn` } : {}),
+                badge: {
+                  label: formatPercentDelta(curRx.length, prevRx.length),
+                  color: curRx.length >= prevRx.length ? "success" : "warning",
+                },
+                ...(compare
+                  ? { previous_value: `${prevRx.length.toLocaleString("vi-VN")} đơn` }
+                  : { description: "Đã cấp phát tại quầy dược" }),
+                sparkline: toSpark(rxSpark),
               },
               {
-                label: "Tỉ lệ hoàn tất lịch khám",
+                label: "Tỉ lệ giữ lịch khám",
                 value: Number(curRate.toFixed(1)),
                 format: "percent",
                 decimals: 1,
                 icon: "check",
-                color: curRate >= 70 ? "success" : "warning",
-                ...(compare ? { previous_value: `${prevRate.toFixed(1).replace(".", ",")}%` } : {}),
+                color: curRate >= 80 ? "success" : "warning",
+                badge: {
+                  label: formatPercentDelta(curRate, prevRate),
+                  color: curRate >= prevRate ? "success" : "warning",
+                },
+                ...(compare
+                  ? { previous_value: `${prevRate.toFixed(1).replace(".", ",")}%` }
+                  : { description: "Lịch không huỷ trên tổng hẹn" }),
+                sparkline: toSpark(rateSpark),
               },
             ],
           };
@@ -223,8 +277,8 @@ export default defineIndustry({
         schema: {
           type: "chart",
           id: "pk-chart-revenue",
-          title: "Doanh thu khám và đơn thuốc theo ngày",
-          subtitle: "Cộng trực tiếp từ các buổi khám hoàn tất và đơn thuốc đã cấp phát",
+          title: "Doanh thu theo ngày",
+          subtitle: "Khớp trực tiếp với kỳ thống kê đang chọn ở đầu trang",
           span: "main",
           variant: "area_hero",
           format: "money",
@@ -233,39 +287,64 @@ export default defineIndustry({
           highlight_last: true,
           table_view: true,
           csv_download: true,
-          ranges: [
-            { key: "7d", label: "7 ngày" },
-            { key: "14d", label: "14 ngày" },
-            { key: "30d", label: "30 ngày" },
-          ],
-          default_range: "14d",
         },
-        compute: ({ db, range, anchorDate }) => {
-          const daysCount = range === "7d" ? 7 : range === "30d" ? 30 : 14;
+        compute: ({ db, period, previousPeriod }) => {
           const appts = db.records("lich-hen").filter((r) => r.status === "hoan_tat");
           const rx = db.records("don-thuoc").filter((r) => r.status === "da_cap_phat");
 
-          const labels: string[] = [];
-          const values: number[] = [];
-          for (let offset = -(daysCount - 1); offset <= 0; offset++) {
-            const day = addDays(anchorDate, offset);
-            labels.push(shortDayMonth(day));
-            const daySum =
-              appts
-                .filter((r) => toHoChiMinhDate(r.scheduled_at) === day)
-                .reduce((s, r) => s + Number(r.fee ?? 0), 0) +
-              rx
-                .filter((r) => toHoChiMinhDate(r.prescribed_at) === day)
+          let labels: string[];
+          let values: number[];
+
+          if (period.days <= 1) {
+            const slots = [
+              { label: "08:00", lo: 0, hi: 9 },
+              { label: "10:00", lo: 9, hi: 12 },
+              { label: "14:00", lo: 12, hi: 15 },
+              { label: "16:30", lo: 15, hi: 24 },
+            ];
+            labels = slots.map((s) => s.label);
+            values = slots.map((slot) => {
+              const hourOf = (iso: unknown) => {
+                const m = /T(\d{2}):/.exec(String(iso ?? ""));
+                return m ? Number(m[1]) : 9;
+              };
+              const aSum = appts
+                .filter((r) => toHoChiMinhDate(r.scheduled_at) === period.to && hourOf(r.scheduled_at) >= slot.lo && hourOf(r.scheduled_at) < slot.hi)
+                .reduce((s, r) => s + Number(r.fee ?? 0), 0);
+              const rSum = rx
+                .filter((r) => toHoChiMinhDate(r.prescribed_at) === period.to && hourOf(r.prescribed_at) >= slot.lo && hourOf(r.prescribed_at) < slot.hi)
                 .reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
-            values.push(daySum);
+              return aSum + rSum;
+            });
+          } else {
+            const buckets = buildPeriodBuckets(period);
+            labels = buckets.map((b) => b.label);
+            values = buckets.map((b) => {
+              const aSum = appts
+                .filter((r) => isWithinDateRange(r.scheduled_at, b.from, b.to))
+                .reduce((s, r) => s + Number(r.fee ?? 0), 0);
+              const rSum = rx
+                .filter((r) => isWithinDateRange(r.prescribed_at, b.from, b.to))
+                .reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
+              return aSum + rSum;
+            });
           }
+
           const total = values.reduce((a, b) => a + b, 0);
+          const prevTotal =
+            appts
+              .filter((r) => isWithinDateRange(r.scheduled_at, previousPeriod.from, previousPeriod.to))
+              .reduce((s, r) => s + Number(r.fee ?? 0), 0) +
+            rx
+              .filter((r) => isWithinDateRange(r.prescribed_at, previousPeriod.from, previousPeriod.to))
+              .reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
+
           return {
             labels,
-            series: [{ name: "Doanh thu ngày", color: "success", values }],
+            series: [{ name: "Doanh thu", color: "success", values }],
             summary: formatVnd(total),
-            delta: `${daysCount} ngày gần nhất`,
-            delta_tone: "info",
+            delta: formatPercentDelta(total, prevTotal),
+            delta_tone: total >= prevTotal ? "success" : "warning",
           };
         },
       },
@@ -275,7 +354,7 @@ export default defineIndustry({
           type: "chart",
           id: "pk-chart-specialty",
           title: "Lượt hẹn theo chuyên khoa",
-          subtitle: "Phân bổ nhu cầu khám trong kỳ đang xem",
+          subtitle: "Phân bổ nhu cầu khám trong kỳ đang chọn",
           span: "side",
           variant: "donut",
           format: "number",
@@ -302,7 +381,7 @@ export default defineIndustry({
         schema: {
           type: "table",
           id: "pk-table-today",
-          title: "Lịch hẹn cần tiếp đón hôm nay",
+          title: "Lịch hẹn hôm nay",
           span: "full",
           resource: "lich-hen",
           columns: [
@@ -315,6 +394,7 @@ export default defineIndustry({
           ],
         },
         filter: (rec, db) => toHoChiMinhDate(rec.scheduled_at) === db.anchorDate,
+        sort: { column: "scheduled_at", direction: "asc" },
         limit: 8,
       },
     ],
@@ -324,7 +404,7 @@ export default defineIndustry({
     {
       slug: "le-tan-hom-nay",
       title: "Lễ tân hôm nay",
-      description: "Theo dõi hàng chờ tiếp đón trong ngày, điều phối phòng khám và ghi nhận bàn giao ca trực.",
+      description: "Theo dõi hàng chờ tiếp đón theo khung giờ tăng dần, điều phối phòng khám và ghi nhận bàn giao ca trực.",
       icon: "clock",
       actions: [
         {
@@ -369,9 +449,30 @@ export default defineIndustry({
             const finished = todayAppts.filter((r) => r.status === "hoan_tat").length;
             return {
               stats: [
-                { label: "Khách chờ vào khám", value: waiting, format: "number", icon: "clock", color: "warning" },
-                { label: "Đang trong phòng khám", value: inRoom, format: "number", icon: "activity", color: "info" },
-                { label: "Đã hoàn tất hôm nay", value: finished, format: "number", icon: "check", color: "success" },
+                {
+                  label: "Khách chờ vào khám",
+                  value: waiting,
+                  format: "number",
+                  icon: "clock",
+                  color: "warning",
+                  description: "Ca hẹn buổi chiều chưa vào phòng",
+                },
+                {
+                  label: "Đang trong phòng khám",
+                  value: inRoom,
+                  format: "number",
+                  icon: "activity",
+                  color: "info",
+                  description: "Bác sĩ chuyên khoa đang tiếp nhận",
+                },
+                {
+                  label: "Đã hoàn tất hôm nay",
+                  value: finished,
+                  format: "number",
+                  icon: "check",
+                  color: "success",
+                  description: "Ca khám buổi sáng đã kết thúc",
+                },
               ],
             };
           },
@@ -391,10 +492,11 @@ export default defineIndustry({
           type: "table",
           id: "hang-cho-hom-nay",
           title: "Danh sách lịch hẹn trong ngày",
-          description: "Tìm nhanh bệnh nhân vừa đến quầy và lọc theo trạng thái khám.",
+          description: "Sắp xếp theo giờ hẹn tăng dần từ đầu ca sáng đến cuối buổi chiều.",
           resource: "lich-hen",
           table: {
             per_page: 10,
+            default_sort: { column: "scheduled_at", direction: "asc" },
             columns: [
               { type: "text", name: "code", label: "Mã lịch", mono: true, searchable: true, sortable: true },
               { type: "text", name: "patient.name", label: "Bệnh nhân", searchable: true, sortable: true },

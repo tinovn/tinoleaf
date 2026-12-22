@@ -51,7 +51,7 @@ const SOURCE_CHOICES: Choice[] = LEAD_SOURCES.map((s) => ({ value: s.value, labe
 const TIER_CHOICES: Choice[] = PACKAGE_TIERS.map((t) => ({ value: t.value, label: t.label }));
 
 export const kinhDoanhResources: readonly DemoResourceSpec[] = [
-  // 1. Khách tiềm năng (84 active rows + 2 trashed)
+  // 1. Khách tiềm năng (92 active rows + 2 trashed)
   {
     slug: "khach-tiem-nang",
     label: "Khách tiềm năng",
@@ -59,6 +59,11 @@ export const kinhDoanhResources: readonly DemoResourceSpec[] = [
     icon: "users",
     titleField: "company_name",
     subtitleField: "contact_person",
+    recordTitle: (r) => `${String(r.code ?? "")} · ${String(r.company_name ?? "")}`,
+    infolistEntryVisible: (entryName, record) => {
+      if (entryName === "pause_reason") return record.stage === "tam_dung";
+      return true;
+    },
     conflictCheck: true,
     createAnother: true,
     maskColumn: {
@@ -112,10 +117,10 @@ export const kinhDoanhResources: readonly DemoResourceSpec[] = [
           .filter((r) => r.stage !== "tam_dung" && r.stage !== "chot_thanh_cong")
           .reduce((sum, r) => sum + Number(r.estimated_value ?? 0), 0);
         return [
-          { id: "kd-kpi-open", value: openCount },
-          { id: "kd-kpi-quoted", value: quotedCount },
-          { id: "kd-kpi-won", value: wonCount },
-          { id: "kd-kpi-pipeline", value: openValue },
+          { id: "kd-kpi-open", value: openCount, note: "Đang trao đổi nhu cầu" },
+          { id: "kd-kpi-quoted", value: quotedCount, note: "Chờ khách phản hồi giá" },
+          { id: "kd-kpi-won", value: wonCount, note: "Đã chuyển sang hợp đồng" },
+          { id: "kd-kpi-pipeline", value: openValue, note: "Ước tính cơ hội đang mở" },
         ];
       },
     },
@@ -126,6 +131,7 @@ export const kinhDoanhResources: readonly DemoResourceSpec[] = [
       default_sort: { column: "last_contact_at", direction: "desc" },
       customizable: {
         locked_columns: ["code", "company_name"],
+        default_hidden_columns: ["source", "is_priority"],
         default_density: "default",
       },
       csv_export: { filename: "khach-tiem-nang.csv", max_rows: 5000, can_export_unmasked: true },
@@ -139,7 +145,7 @@ export const kinhDoanhResources: readonly DemoResourceSpec[] = [
       default_tab: "tat-ca",
       columns: [
         { type: "text", name: "code", label: "Mã KH", mono: true, copyable: true, searchable: true, sortable: true },
-        { type: "text", name: "company_name", label: "Khách hàng doanh nghiệp", description: "contact_person", searchable: true, sortable: true },
+        { type: "text", name: "company_name", label: "Khách hàng doanh nghiệp", limit: 28, description: "contact_person", searchable: true, sortable: true },
         { type: "text", name: "phone", label: "Điện thoại", masked: true, copyable: true, hide_below: "md" },
         { type: "badge", name: "source", label: "Nguồn", sortable: true, hide_below: "lg", options: LEAD_SOURCE_BADGES },
         {
@@ -457,7 +463,7 @@ export const kinhDoanhResources: readonly DemoResourceSpec[] = [
       default_sort: { column: "issued_date", direction: "desc" },
       columns: [
         { type: "text", name: "code", label: "Mã báo giá", mono: true, link: "page", searchable: true, sortable: true },
-        { type: "text", name: "lead.company_name", label: "Khách hàng", searchable: true, sortable: true },
+        { type: "text", name: "lead.company_name", label: "Khách hàng", limit: 28, searchable: true, sortable: true },
         { type: "badge", name: "package_tier", label: "Gói giải pháp", sortable: true, options: PACKAGE_TIER_BADGES },
         { type: "date", name: "valid_until", label: "Hiệu lực đến", format: "date", sortable: true },
         { type: "number", name: "discount_percent", label: "Chiết khấu", suffix: "%", sortable: true, hide_below: "md" },
@@ -629,6 +635,29 @@ export const kinhDoanhResources: readonly DemoResourceSpec[] = [
         },
       ],
     },
+    relations: [
+      {
+        foreignKey: "quote_id",
+        hiddenOnEdit: true,
+        schema: {
+          name: "hop-dong-tu-bao-gia",
+          kind: "has_many",
+          title: "Hợp đồng chuyển đổi từ báo giá",
+          icon: "clipboard",
+          resource: { slug: "hop-dong", label: "Hợp đồng", singular_label: "hợp đồng" },
+          can: { create: false, attach: false, detach: false },
+          table: {
+            columns: [
+              { type: "text", name: "code", label: "Số hợp đồng", mono: true },
+              { type: "date", name: "signed_date", label: "Ngày ký", format: "date" },
+              { type: "date", name: "end_date", label: "Hết hạn", format: "date" },
+              { type: "money", name: "contract_value", label: "Giá trị", currency: "VND" },
+              { type: "badge", name: "status", label: "Trạng thái", options: CONTRACT_STATUS_BADGES },
+            ],
+          },
+        },
+      },
+    ],
   },
 
   // 3. Hợp đồng (42 rows, Radio cards, multiple FileUpload, JsonField/JsonEntry, has_many CongNo, date consistency validation)
@@ -861,6 +890,13 @@ export const kinhDoanhResources: readonly DemoResourceSpec[] = [
       "lead.company_name": { resource: "khach-tiem-nang", foreignKey: "lead_id", titleField: "company_name" },
       contract_id: { resource: "hop-dong", titleField: "code" },
       lead_id: { resource: "khach-tiem-nang", titleField: "company_name" },
+    },
+    belongsToMany: {
+      related_contract_ids: { resource: "hop-dong", titleField: "code" },
+    },
+    infolistEntryVisible: (entryName, record) => {
+      if (entryName === "note") return typeof record.note === "string" && record.note.trim().length > 0;
+      return true;
     },
     tabFilter: {
       "qua-han": (r) => r.status === "qua_han",
@@ -1106,10 +1142,33 @@ export const kinhDoanhResources: readonly DemoResourceSpec[] = [
             { type: "money", name: "amount_due", label: "Số tiền phải thu", currency: "VND" },
             { type: "money", name: "amount_paid", label: "Số tiền đã thu", currency: "VND" },
             { type: "money", name: "balance_due", label: "Dư nợ còn lại", currency: "VND", in_words: true },
-            { type: "text", name: "note", label: "Ghi chú đối soát", span: "full", placeholder: "Chưa có ghi chú" },
+            { type: "text", name: "note", label: "Ghi chú đối soát", span: "full" },
           ],
         },
       ],
     },
+    relations: [
+      {
+        fieldOnParent: "related_contract_ids",
+        hiddenOnEdit: true,
+        schema: {
+          name: "hop-dong-goc",
+          kind: "belongs_to_many",
+          title: "Hợp đồng gốc của đợt công nợ",
+          icon: "clipboard",
+          resource: { slug: "hop-dong", label: "Hợp đồng", singular_label: "hợp đồng" },
+          can: { create: false, attach: false, detach: false },
+          table: {
+            columns: [
+              { type: "text", name: "code", label: "Số hợp đồng", mono: true },
+              { type: "date", name: "signed_date", label: "Ngày ký", format: "date" },
+              { type: "date", name: "end_date", label: "Hết hạn", format: "date" },
+              { type: "money", name: "contract_value", label: "Giá trị hợp đồng", currency: "VND" },
+              { type: "badge", name: "status", label: "Trạng thái", options: CONTRACT_STATUS_BADGES },
+            ],
+          },
+        },
+      },
+    ],
   },
 ];

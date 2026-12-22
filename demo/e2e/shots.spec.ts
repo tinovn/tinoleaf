@@ -46,15 +46,15 @@ for (const mode of MODES) {
     // 2. Tổng quan (phong-kham)
     await page.goto("/demo/phong-kham");
     await expect(page.getByRole("heading", { name: "Tổng quan phòng khám" })).toBeVisible();
-    await expect(page.getByText("Lịch hẹn cần tiếp đón hôm nay")).toBeVisible();
+    await expect(page.getByText("Lịch hẹn hôm nay")).toBeVisible();
     await shoot(page, `tong-quan-${mode.name}`);
 
     // 3. Ngăn đổi ngành và màu
     await page.getByRole("button", { name: "Đổi ngành, đổi màu" }).click();
-    await expect(page.getByRole("dialog", { name: "Tuỳ chọn bản dùng thử" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Đổi ngành, đổi màu" })).toBeVisible();
     await shoot(page, `ngan-doi-nganh-mau-${mode.name}`, false);
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog", { name: "Tuỳ chọn bản dùng thử" })).toBeHidden();
+    await expect(page.getByRole("dialog", { name: "Đổi ngành, đổi màu" })).toBeHidden();
 
     // 4. Danh sách (Lịch hẹn)
     await page.goto("/demo/phong-kham/lich-hen");
@@ -84,13 +84,26 @@ for (const mode of MODES) {
 
       await page.goto("/demo/kinh-doanh");
       await expect(page.getByRole("heading", { name: "Tổng quan kinh doanh và công nợ" })).toBeVisible();
-      await expect(page.getByText("Công nợ quá hạn cần đôn đốc thu hồi")).toBeVisible();
+      await expect(page.getByText("Công nợ quá hạn cần thu")).toBeVisible();
       await shoot(page, `kinh-doanh-tong-quan-${mode.name}`);
 
-      await page.goto("/demo/kinh-doanh/hop-dong");
-      await expect(page.getByRole("heading", { name: "Hợp đồng" })).toBeVisible();
+      await page.goto("/demo/kinh-doanh/cong-no");
+      await expect(page.getByRole("heading", { name: "Công nợ" })).toBeVisible();
       await expect(page.locator("tbody tr").first()).toBeVisible();
       await shoot(page, `kinh-doanh-danh-sach-${mode.name}`);
+
+      if (mode.name === "1440-sang") {
+        // Quick-view drawer open on Lịch hẹn (`?preview=1`)
+        await page.goto("/demo/phong-kham/lich-hen?preview=1");
+        await expect(page.getByText("Tóm tắt lịch hẹn")).toBeVisible();
+        await shoot(page, "xem-nhanh-lich-hen-1440-sang", false);
+
+        // Tablet 820 px `/demo` 2-column grid
+        await page.setViewportSize({ width: 820, height: 1080 });
+        await page.goto("/demo");
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await shoot(page, "chon-nganh-820-sang");
+      }
     }
 
     await context.close();

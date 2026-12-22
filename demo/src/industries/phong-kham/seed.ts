@@ -1,5 +1,8 @@
 // Deterministic seed generator for `phong-kham` (Phòng khám đa khoa).
-// Every monetary total, item count, foreign key, and date offset is derived from a fixed seed anchored to `anchorDate`.
+// - Spans >= 95 days (-95..+5) so 30-day vs previous-30-day deltas stay in a realistic ~10%..20% band.
+// - Today's appointments follow chronological status progression (early done, mid in-room, afternoon waiting) without
+//   spiking final-day revenue.
+// - Specialty distribution has distinct major and minor shares for the donut chart.
 import type { PanelNotificationItem, RepeaterItem, SavedViewItem } from "@renderer/schema";
 import {
   addDays,
@@ -18,8 +21,23 @@ export const CLINIC_SPECIALTIES = [
   { value: "noi_tong_quat", label: "Nội tổng quát" },
   { value: "nhi_khoa", label: "Nhi khoa" },
   { value: "tai_mui_hong", label: "Tai mũi họng" },
-  { value: "da_lieu", label: "Da liễu" },
   { value: "tim_mach", label: "Tim mạch" },
+  { value: "da_lieu", label: "Da liễu" },
+] as const;
+
+// Weighted specialty pool so the donut chart shows clear major/minor slices (~36% / ~27% / ~18% / ~11% / ~8%).
+const WEIGHTED_SPECIALTIES = [
+  "noi_tong_quat",
+  "noi_tong_quat",
+  "noi_tong_quat",
+  "noi_tong_quat",
+  "nhi_khoa",
+  "nhi_khoa",
+  "nhi_khoa",
+  "tai_mui_hong",
+  "tai_mui_hong",
+  "tim_mach",
+  "da_lieu",
 ] as const;
 
 export const CLINIC_BRANCHES = [
@@ -34,23 +52,23 @@ const SERVICE_TEMPLATES: ReadonlyArray<{
   readonly priceK: number;
 }> = [
   { name: "Khám nội tổng quát tiêu chuẩn", specialty: "noi_tong_quat", duration: 30, priceK: 250 },
-  { name: "Tầm soát sức khoẻ định kỳ toàn diện", specialty: "noi_tong_quat", duration: 60, priceK: 850 },
+  { name: "Tầm soát sức khoẻ định kỳ toàn diện", specialty: "noi_tong_quat", duration: 60, priceK: 680 },
   { name: "Siêu âm ổ bụng tổng quát", specialty: "noi_tong_quat", duration: 25, priceK: 320 },
   { name: "Xét nghiệm sinh hoá máu cơ bản", specialty: "noi_tong_quat", duration: 20, priceK: 420 },
-  { name: "Khám nhi tổng quát và tư vấn dinh dưỡng", specialty: "nhi_khoa", duration: 30, priceK: 280 },
+  { name: "Khám nhi tổng quát và dinh dưỡng", specialty: "nhi_khoa", duration: 30, priceK: 280 },
   { name: "Khám hô hấp trẻ em chuyên sâu", specialty: "nhi_khoa", duration: 30, priceK: 310 },
   { name: "Theo dõi tăng trưởng trẻ nhỏ", specialty: "nhi_khoa", duration: 25, priceK: 240 },
   { name: "Nội soi tai mũi họng ống mềm", specialty: "tai_mui_hong", duration: 25, priceK: 380 },
   { name: "Khám và rửa xoang chuyên khoa", specialty: "tai_mui_hong", duration: 30, priceK: 290 },
   { name: "Đo thính lực đơn âm", specialty: "tai_mui_hong", duration: 35, priceK: 350 },
   { name: "Khám và soi da chuyên sâu", specialty: "da_lieu", duration: 30, priceK: 300 },
-  { name: "Chăm sóc phục hồi hàng rào bảo vệ da", specialty: "da_lieu", duration: 45, priceK: 520 },
+  { name: "Phục hồi hàng rào bảo vệ da", specialty: "da_lieu", duration: 45, priceK: 520 },
   { name: "Tư vấn điều trị viêm da cơ địa", specialty: "da_lieu", duration: 30, priceK: 290 },
   { name: "Tầm soát tổn thương sắc tố da", specialty: "da_lieu", duration: 35, priceK: 410 },
   { name: "Khám chuyên khoa tim mạch", specialty: "tim_mach", duration: 35, priceK: 360 },
-  { name: "Đo điện tâm đồ nghỉ ngơi 12 chuyển đạo", specialty: "tim_mach", duration: 20, priceK: 220 },
+  { name: "Đo điện tâm đồ 12 chuyển đạo", specialty: "tim_mach", duration: 20, priceK: 220 },
   { name: "Siêu âm tim màu qua thành ngực", specialty: "tim_mach", duration: 40, priceK: 580 },
-  { name: "Theo dõi huyết áp lưu động 24 giờ", specialty: "tim_mach", duration: 30, priceK: 650 },
+  { name: "Theo dõi huyết áp lưu động 24 giờ", specialty: "tim_mach", duration: 30, priceK: 550 },
 ];
 
 const GENERIC_MEDICINES: ReadonlyArray<{
@@ -85,8 +103,17 @@ const ALLERGY_OPTIONS = ["khong_di_ung", "phan_hoa", "hai_san", "thoi_tiet_lanh"
 const PATIENT_TAGS = ["Khám định kỳ", "Ưu tiên sáng", "Theo dõi huyết áp", "Bệnh nhi", "Cần nhắc lịch"] as const;
 const CHANNELS = ["truc_tiep", "dien_thoai", "truc_tuyen"] as const;
 
+const TODAY_SLOTS: ReadonlyArray<{ readonly hour: number; readonly minute: number; readonly status: string }> = [
+  { hour: 8, minute: 0, status: "hoan_tat" },
+  { hour: 9, minute: 0, status: "hoan_tat" },
+  { hour: 10, minute: 15, status: "dang_kham" },
+  { hour: 10, minute: 45, status: "dang_kham" },
+  { hour: 14, minute: 0, status: "da_xac_nhan" },
+  { hour: 15, minute: 30, status: "cho_xac_nhan" },
+];
+
 export function seedPhongKham({ anchorDate }: DemoSeedContext): DemoSeedData {
-  const rng = createRng("tinoleaf-demo-phong-kham-v1");
+  const rng = createRng("tinoleaf-demo-phong-kham-v2");
 
   // 1. Services (`dich-vu`, 18 records, reorderable)
   const services: DemoStoredRecord[] = SERVICE_TEMPLATES.map((tpl, idx) => {
@@ -112,9 +139,7 @@ export function seedPhongKham({ anchorDate }: DemoSeedContext): DemoSeedData {
     const person = demoPerson(rng, 100 + idx);
     const specialty = CLINIC_SPECIALTIES[idx % CLINIC_SPECIALTIES.length]!.value;
     const degree = titles[idx % titles.length]!;
-    const matchingServices = services
-      .filter((s) => s.specialty === specialty)
-      .map((s) => s._key);
+    const matchingServices = services.filter((s) => s.specialty === specialty).map((s) => s._key);
     const branch = CLINIC_BRANCHES[idx % CLINIC_BRANCHES.length]!.value;
     const scheduleObj = {
       ca_sang: "08:00 - 11:30",
@@ -168,42 +193,56 @@ export function seedPhongKham({ anchorDate }: DemoSeedContext): DemoSeedData {
     };
   });
 
-  // 4. Appointments (`lich-hen`, 90 active + 3 soft-deleted = 93 records; 14 scheduled today so "Lễ tân hôm nay" is rich)
+  // 4. Appointments (`lich-hen`, 112 active + 3 soft-deleted = 115 records across -95..+5 days)
+  // - Current 30d (-29..0): 6 today + 33 past = 39 appointments (~+14.7% vs previous 30d's 34 appointments)
+  // - Previous 30d (-59..-30): 34 appointments
+  // - Older -95..-60: 31 appointments
+  // - Upcoming +1..+5: 8 appointments
   const appointments: DemoStoredRecord[] = [];
-  for (let i = 0; i < 93; i++) {
+  for (let i = 0; i < 115; i++) {
     const key = String(i + 1);
-    const isTrashed = i >= 90;
+    const isTrashed = i >= 112;
     let dayOffset: number;
-    if (i < 14) {
-      dayOffset = 0; // Today
-    } else if (i < 24) {
-      dayOffset = rng.int(1, 6); // Upcoming week
+    let status: string;
+    let scheduledAt: string;
+
+    if (i < 6) {
+      const slot = TODAY_SLOTS[i]!;
+      dayOffset = 0;
+      status = slot.status;
+      scheduledAt = workHoursIso(anchorDate, dayOffset, slot.hour, slot.minute);
+    } else if (i < 14) {
+      dayOffset = 1 + ((i - 6) % 5);
+      status = i % 2 === 0 ? "cho_xac_nhan" : "da_xac_nhan";
+      scheduledAt = randomWorkHoursIso(rng, anchorDate, dayOffset);
+    } else if (i < 47) {
+      const k = i - 14;
+      dayOffset = -1 - Math.floor((k * 29) / 33);
+      status = k % 11 === 0 ? "da_huy" : "hoan_tat";
+      scheduledAt = randomWorkHoursIso(rng, anchorDate, dayOffset);
+    } else if (i < 81) {
+      const k = i - 47;
+      dayOffset = -30 - Math.floor((k * 30) / 34);
+      status = k % 10 === 0 ? "da_huy" : "hoan_tat";
+      scheduledAt = randomWorkHoursIso(rng, anchorDate, dayOffset);
+    } else if (i < 112) {
+      const k = i - 81;
+      dayOffset = -60 - Math.floor((k * 36) / 31);
+      status = k % 10 === 0 ? "da_huy" : "hoan_tat";
+      scheduledAt = randomWorkHoursIso(rng, anchorDate, dayOffset);
     } else {
-      dayOffset = -rng.int(1, 58); // Past 2 months (covers 7d, 30d, and previous 30d comparison!)
+      dayOffset = -12 - (i - 112) * 9;
+      status = "da_huy";
+      scheduledAt = randomWorkHoursIso(rng, anchorDate, dayOffset);
     }
 
-    const specialty = CLINIC_SPECIALTIES[i % CLINIC_SPECIALTIES.length]!.value;
+    const specialty = WEIGHTED_SPECIALTIES[(i * 3 + (i % 4)) % WEIGHTED_SPECIALTIES.length]!;
     const specDoctors = doctors.filter((d) => d.specialty === specialty);
     const doctor = specDoctors[i % specDoctors.length] ?? doctors[0]!;
     const specServices = services.filter((s) => s.specialty === specialty);
     const service = specServices[i % specServices.length] ?? services[0]!;
     const patient = patients[(i * 5) % patients.length]!;
-
-    let status: string;
-    if (dayOffset > 0) {
-      status = i % 3 === 0 ? "cho_xac_nhan" : "da_xac_nhan";
-    } else if (dayOffset === 0) {
-      const todayStatuses = ["cho_xac_nhan", "da_xac_nhan", "dang_kham", "hoan_tat"] as const;
-      status = todayStatuses[i % todayStatuses.length]!;
-    } else {
-      status = i % 11 === 0 ? "da_huy" : "hoan_tat";
-    }
-
     const isFirstVisit = i % 4 === 0;
-    const scheduledAt =
-      dayOffset === 0
-        ? workHoursIso(anchorDate, 0, 8 + (i % 9), i % 2 === 0 ? 0 : 30)
-        : randomWorkHoursIso(rng, anchorDate, dayOffset);
 
     appointments.push({
       _key: key,
@@ -226,11 +265,13 @@ export function seedPhongKham({ anchorDate }: DemoSeedContext): DemoSeedData {
     });
   }
 
-  // 5. Prescriptions (`don-thuoc`, 45 records, total_amount = exact sum of repeater line items)
-  const completedAppointments = appointments.filter((a) => !a._trashed && (a.status === "hoan_tat" || a.status === "dang_kham"));
-  const prescriptions: DemoStoredRecord[] = Array.from({ length: 45 }, (_, idx) => {
+  // 5. Prescriptions (`don-thuoc`, 68 records, linked via `appointment_id` so Lịch hẹn view shows related prescriptions)
+  const completedAppointments = appointments.filter(
+    (a) => !a._trashed && (a.status === "hoan_tat" || a.status === "dang_kham"),
+  );
+  const prescriptions: DemoStoredRecord[] = Array.from({ length: 68 }, (_, idx) => {
     const key = String(idx + 1);
-    const sourceAppt = completedAppointments[idx % completedAppointments.length] ?? appointments[idx]!;
+    const sourceAppt = completedAppointments[idx % completedAppointments.length] ?? appointments[0]!;
     const itemCount = 2 + (idx % 3);
     const chosenMeds = rng.pickMany(GENERIC_MEDICINES, itemCount);
     const items: RepeaterItem[] = chosenMeds.map((med, mIdx) => {
@@ -247,10 +288,13 @@ export function seedPhongKham({ anchorDate }: DemoSeedContext): DemoSeedData {
       (sum, it) => sum + Number(it.quantity ?? 0) * Number(it.unit_price ?? 0),
       0,
     );
-    const status = idx < 6 ? "cho_cap_phat" : idx % 14 === 0 ? "da_huy" : "da_cap_phat";
+    // Today's mid-morning exams wait at pharmacy (`cho_cap_phat`), older completed visits are dispensed (`da_cap_phat`)
+    const isInRoomToday = sourceAppt.status === "dang_kham";
+    const status = isInRoomToday || idx % 13 === 1 ? "cho_cap_phat" : idx % 19 === 4 ? "da_huy" : "da_cap_phat";
     return {
       _key: key,
       code: demoCode("DT", 3001 + idx, 4),
+      appointment_id: sourceAppt._key,
       patient_id: String(sourceAppt.patient_id),
       doctor_id: String(sourceAppt.doctor_id),
       branch: String(sourceAppt.branch ?? "co-so-1"),
@@ -261,7 +305,7 @@ export function seedPhongKham({ anchorDate }: DemoSeedContext): DemoSeedData {
       item_count: items.length,
       total_amount: totalAmount,
       attachment: null,
-      notes: "Tái khám sau 7 ngày nếu triệu chứng chưa thuyên giảm.",
+      notes: idx % 5 === 0 ? "" : "Tái khám sau 7 ngày nếu triệu chứng chưa thuyên giảm.",
     };
   });
 
@@ -277,12 +321,13 @@ export function seedPhongKham({ anchorDate }: DemoSeedContext): DemoSeedData {
     pt.visit_count = Math.max(1, visitCounts.get(pt._key) ?? 1);
   }
 
+  const pendingRxCount = prescriptions.filter((p) => p.status === "cho_cap_phat").length;
   const notifications: PanelNotificationItem[] = [
     {
       id: "notif-pk-1",
       status: "info",
-      title: "Có lịch hẹn mới trong ngày chờ xác nhận",
-      body: "Bàn lễ tân cần gọi điện xác nhận khung giờ khám buổi sáng cho bệnh nhân.",
+      title: "Có lịch hẹn buổi chiều đang chờ xác nhận",
+      body: "Bàn lễ tân gọi điện xác nhận khung giờ khám cho bệnh nhân đặt trực tuyến.",
       href: "/demo/phong-kham/lich-hen?tab=cho-xac-nhan",
       read: false,
       created_at: workHoursIso(anchorDate, 0, 8, 15),
@@ -290,7 +335,7 @@ export function seedPhongKham({ anchorDate }: DemoSeedContext): DemoSeedData {
     {
       id: "notif-pk-2",
       status: "warning",
-      title: "6 đơn thuốc ngoại trú đang chờ cấp phát",
+      title: `${pendingRxCount} đơn thuốc ngoại trú đang chờ cấp phát`,
       body: "Quầy dược kiểm tra liều dùng và hướng dẫn bệnh nhân trước khi giao thuốc.",
       href: "/demo/phong-kham/don-thuoc",
       read: false,

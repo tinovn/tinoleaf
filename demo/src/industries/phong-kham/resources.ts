@@ -599,12 +599,35 @@ export const phongKhamResources: readonly DemoResourceSpec[] = [
           entries: [
             { type: "money", name: "fee", label: "Phí khám", currency: "VND", in_words: true },
             { type: "boolean", name: "is_first_visit", label: "Khám lần đầu", true_label: "Khách mới", false_label: "Tái khám" },
-            { type: "text", name: "referral_note", label: "Ghi chú tiếp đón", placeholder: "Không có" },
-            { type: "text", name: "cancel_reason", label: "Lý do huỷ", placeholder: "Không áp dụng" },
+            { type: "text", name: "referral_note", label: "Ghi chú tiếp đón" },
+            { type: "text", name: "cancel_reason", label: "Lý do huỷ" },
           ],
         },
       ],
     },
+    relations: [
+      {
+        foreignKey: "appointment_id",
+        hiddenOnEdit: true,
+        schema: {
+          name: "don-thuoc-cua-lich",
+          kind: "has_many",
+          title: "Đơn thuốc kê trong buổi khám",
+          icon: "clipboard",
+          resource: { slug: "don-thuoc", label: "Đơn thuốc", singular_label: "đơn thuốc" },
+          can: { create: false, attach: false, detach: false },
+          table: {
+            columns: [
+              { type: "text", name: "code", label: "Mã đơn", mono: true },
+              { type: "date", name: "prescribed_at", label: "Thời điểm kê", format: "datetime" },
+              { type: "number", name: "item_count", label: "Số khoản", suffix: "khoản" },
+              { type: "money", name: "total_amount", label: "Tổng tiền thuốc", currency: "VND", summaries: ["sum"] },
+              { type: "badge", name: "status", label: "Trạng thái", options: PRESCRIPTION_STATUS_BADGES },
+            ],
+          },
+        },
+      },
+    ],
   },
 
   // 2. Bệnh nhân (68 rows, has_many relation to lich-hen & don-thuoc, masked phone, Fieldset, checkbox_list, tags)
@@ -615,6 +638,11 @@ export const phongKhamResources: readonly DemoResourceSpec[] = [
     icon: "users",
     titleField: "full_name",
     subtitleField: "code",
+    recordTitle: (r) => `${String(r.code ?? "")} · ${String(r.full_name ?? "")}`,
+    infolistEntryVisible: (entryName, record) => {
+      if (entryName === "medical_notes") return typeof record.medical_notes === "string" && record.medical_notes.trim().length > 0;
+      return true;
+    },
     maskColumn: {
       phone: maskDemoPhone,
     },
@@ -841,6 +869,7 @@ export const phongKhamResources: readonly DemoResourceSpec[] = [
     icon: "user",
     titleField: "full_name",
     subtitleField: "code",
+    recordTitle: (r) => `${String(r.code ?? "")} · ${String(r.full_name ?? "")}`,
     belongsToMany: {
       service_ids: { resource: "dich-vu", titleField: "name" },
     },
@@ -850,6 +879,11 @@ export const phongKhamResources: readonly DemoResourceSpec[] = [
     table: {
       per_page: 25,
       default_sort: { column: "code", direction: "asc" },
+      customizable: {
+        locked_columns: ["code", "full_name"],
+        default_hidden_columns: ["phone"],
+        default_density: "default",
+      },
       columns: [
         { type: "image", name: "avatar", label: "Ảnh", rounded: "full" },
         { type: "text", name: "code", label: "Mã BS", mono: true, sortable: true, searchable: true },
@@ -941,6 +975,7 @@ export const phongKhamResources: readonly DemoResourceSpec[] = [
     icon: "layers",
     titleField: "name",
     subtitleField: "code",
+    recordTitle: (r) => `${String(r.code ?? "")} · ${String(r.name ?? "")}`,
     rowMedia: (record) => ({
       thumbnail:
         typeof record.thumbnail === "string" && record.thumbnail.startsWith("/")
@@ -1023,6 +1058,7 @@ export const phongKhamResources: readonly DemoResourceSpec[] = [
     belongsTo: {
       "patient.name": { resource: "benh-nhan", foreignKey: "patient_id", titleField: "full_name" },
       "doctor.name": { resource: "bac-si", foreignKey: "doctor_id", titleField: "full_name" },
+      appointment_id: { resource: "lich-hen", titleField: "code" },
       patient_id: { resource: "benh-nhan", titleField: "full_name" },
       doctor_id: { resource: "bac-si", titleField: "full_name" },
     },
@@ -1064,7 +1100,6 @@ export const phongKhamResources: readonly DemoResourceSpec[] = [
           name: "total_amount",
           label: "Tổng tiền thuốc",
           currency: "VND",
-          in_words: true,
           sortable: true,
           summaries: ["sum", "avg"],
         },
@@ -1160,6 +1195,10 @@ export const phongKhamResources: readonly DemoResourceSpec[] = [
           ],
         },
       ],
+    },
+    infolistEntryVisible: (entryName, record) => {
+      if (entryName === "notes") return typeof record.notes === "string" && record.notes.trim().length > 0;
+      return true;
     },
     infolist: {
       columns: 2,

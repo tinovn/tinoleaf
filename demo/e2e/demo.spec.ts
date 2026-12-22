@@ -107,26 +107,40 @@ test("selects industry from /demo, switches colour & industry via sticky drawer,
 
   await runAxe(page);
 
-  // Pick Phòng khám đa khoa from /demo
-  await page.getByRole("link", { name: /Mở ngành Phòng khám đa khoa/ }).click();
+  // Pick Phòng khám đa khoa from /demo (whole card is clickable, no customizer button on /demo)
+  await expect(page.getByRole("button", { name: "Đổi ngành, đổi màu" })).toHaveCount(0);
+  await page.getByRole("link", { name: /Phòng khám đa khoa/ }).click();
   await expect(page).toHaveURL(/\/demo\/phong-kham$/);
   await expect(page.getByRole("heading", { name: "Tổng quan phòng khám" })).toBeVisible();
   await expect(page).toHaveTitle(/Phòng khám đa khoa/);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
 
+  // Law 10: verify topbar account button right edge stays inside viewport at both 1440 and 1280
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const accountBtn = page.getByRole("button", { name: /^Tài khoản/ });
+    await expect(accountBtn).toBeVisible();
+    const box = await accountBtn.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x + box!.width, `Account button overflows right edge at ${width}px`).toBeLessThanOrEqual(width);
+    const sw = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(sw, `Horizontal overflow at ${width}px`).toBeLessThanOrEqual(width);
+  }
+
   // Light mode axe audit on industry dashboard
   await runAxe(page);
 
-  // Open right-edge sticky customizer button and verify keyboard focus return on Escape
+  // Open sidebar-docked customizer button ("Đổi ngành, đổi màu") and verify keyboard focus return on Escape
   const trigger = page.getByRole("button", { name: "Đổi ngành, đổi màu" });
   await expect(trigger).toBeVisible();
   await trigger.click();
 
-  const drawer = page.getByRole("dialog", { name: "Tuỳ chọn bản dùng thử" });
+  const drawer = page.getByRole("dialog", { name: "Đổi ngành, đổi màu" });
   await expect(drawer).toBeVisible();
   await expect(drawer.getByRole("heading", { name: "Ngành" })).toBeVisible();
-  await expect(drawer.getByRole("heading", { name: "Màu và chữ" })).toBeVisible();
   await expect(drawer.getByRole("heading", { name: "Sáng, tối, theo máy" })).toBeVisible();
+  await expect(drawer.getByRole("heading", { name: "Bộ màu" })).toBeVisible();
+  await expect(drawer.getByRole("heading", { name: "Màu và chữ" })).toHaveCount(0);
   await expect(drawer.getByRole("heading", { name: "Đặt lại" })).toBeVisible();
 
   // Switch palette to Hồng sen (lotus), font to Source Sans 3, and mode to Tối (dark)
@@ -147,7 +161,7 @@ test("selects industry from /demo, switches colour & industry via sticky drawer,
 
   // Switch to Kinh doanh và hợp đồng if registered -> opens its Tổng quan while preserving chosen font & dark theme
   await trigger.click();
-  const kdButton = page.getByRole("dialog", { name: "Tuỳ chọn bản dùng thử" }).getByRole("button", {
+  const kdButton = page.getByRole("dialog", { name: "Đổi ngành, đổi màu" }).getByRole("button", {
     name: "Kinh doanh và hợp đồng",
   });
   if ((await kdButton.count()) > 0) {
@@ -163,7 +177,7 @@ test("selects industry from /demo, switches colour & industry via sticky drawer,
   // Reset appearance and data back to defaults
   await trigger.click();
   await page
-    .getByRole("dialog", { name: "Tuỳ chọn bản dùng thử" })
+    .getByRole("dialog", { name: "Đổi ngành, đổi màu" })
     .getByRole("button", { name: "Đặt lại dữ liệu và giao diện" })
     .click();
   await page.keyboard.press("Escape");
@@ -196,9 +210,9 @@ test("creates, edits, exports CSV, deletes a record, and reloads cleanly on sub-
   await page.getByLabel("Tên dịch vụ").fill("Khám kiểm tra hô hấp chuyên sâu");
   await page.getByRole("button", { name: "Tạo dịch vụ" }).click();
 
-  // After create, FormPage navigates directly to `/dich-vu/<key>/edit`
+  // After create, FormPage navigates directly to `/dich-vu/<key>/edit` with `MÃ · Tên` title
   await expect(page).toHaveURL(/\/demo\/phong-kham\/dich-vu\/\d+\/edit$/);
-  await expect(page.getByRole("heading", { name: "Khám kiểm tra hô hấp chuyên sâu" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "DV-888 · Khám kiểm tra hô hấp chuyên sâu" })).toBeVisible();
 
   // Edit the newly created service right on its edit form
   await page.getByLabel("Tên dịch vụ").fill("Khám hô hấp chuyên sâu đã cập nhật");

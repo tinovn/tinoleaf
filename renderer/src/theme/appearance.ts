@@ -229,13 +229,11 @@ export function useAppearance(panel: PanelInfo, theme: Theme, authRoute: boolean
 
   const update = useCallback(
     (updater: (prev: UserAppearance) => UserAppearance) => {
-      setStored((prev) => {
-        const next = updater(prev);
-        writeStoredAppearance(panelId, next);
-        return next;
-      });
+      const next = updater(stored);
+      setStored(next);
+      writeStoredAppearance(panelId, next);
     },
-    [panelId],
+    [panelId, stored],
   );
 
   const setPalette = useCallback(

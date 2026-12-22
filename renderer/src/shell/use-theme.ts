@@ -93,18 +93,16 @@ export function useTheme(): {
   }, []);
 
   const toggle = useCallback(() => {
-    setModeState((currentMode) => {
-      const currentTheme = currentMode === "system" ? systemTheme() : currentMode;
-      const next: Theme = currentTheme === "dark" ? "light" : "dark";
-      try {
-        window.localStorage.setItem(THEME_STORAGE_KEY, next);
-        notifyThemeStorage();
-      } catch {
-        // storage blocked: the choice lasts until reload
-      }
-      return next;
-    });
-  }, []);
+    const currentTheme = mode === "system" ? systemTheme() : mode;
+    const next: Theme = currentTheme === "dark" ? "light" : "dark";
+    setModeState(next);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, next);
+      notifyThemeStorage();
+    } catch {
+      // storage blocked: the choice lasts until reload
+    }
+  }, [mode]);
 
   return { theme, mode, setMode, toggle };
 }

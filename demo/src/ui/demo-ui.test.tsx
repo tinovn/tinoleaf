@@ -114,10 +114,12 @@ describe("DemoHubPage and DemoCustomizer", () => {
     render(<DemoHubPage industries={DEMO_INDUSTRIES} router={router} />);
 
     expect(screen.getByRole("heading", { name: /Chọn ngành để trải nghiệm/ })).toBeTruthy();
+    expect(screen.getByText(/ngành với dữ liệu mẫu, chạy ngay trong trình duyệt/)).toBeTruthy();
+    expect(screen.getByText("Bản dùng thử")).toBeTruthy();
     expect(screen.getByText("Phòng khám đa khoa")).toBeTruthy();
     expect(screen.getByText("Kinh doanh và hợp đồng")).toBeTruthy();
 
-    await user.click(screen.getByRole("link", { name: /Mở ngành Kinh doanh và hợp đồng/ }));
+    await user.click(screen.getByRole("link", { name: /Kinh doanh và hợp đồng/ }));
     expect(window.location.pathname).toBe("/demo/kinh-doanh");
   });
 
@@ -131,7 +133,7 @@ describe("DemoHubPage and DemoCustomizer", () => {
     const panel: PanelInfo = {
       id: "phong-kham",
       path: "/demo/phong-kham",
-      brand: { name: "Phòng khám đa khoa" },
+      brand: { name: "Phòng khám" },
       appearance: { palette: "teal", font: "nunito", corners: "round", user_choice: true },
       locale: "vi",
       timezone: "Asia/Ho_Chi_Minh",
@@ -151,7 +153,8 @@ describe("DemoHubPage and DemoCustomizer", () => {
     const trigger = screen.getByRole("button", { name: "Đổi ngành, đổi màu" });
     await user.click(trigger);
 
-    const dialog = screen.getByRole("dialog", { name: "Tuỳ chọn bản dùng thử" });
+    const dialog = screen.getByRole("dialog", { name: "Đổi ngành, đổi màu" });
+    expect(within(dialog).queryByRole("heading", { name: "Màu và chữ" })).toBeNull();
     await user.click(within(dialog).getByRole("radio", { name: "Cam" }));
     await user.click(within(dialog).getByRole("tab", { name: "Tối" }));
 
@@ -167,7 +170,7 @@ describe("DemoHubPage and DemoCustomizer", () => {
 
     // Reopen and press reset
     await user.click(trigger);
-    const reopened = screen.getByRole("dialog", { name: "Tuỳ chọn bản dùng thử" });
+    const reopened = screen.getByRole("dialog", { name: "Đổi ngành, đổi màu" });
     await user.click(within(reopened).getByRole("button", { name: "Đặt lại dữ liệu và giao diện" }));
     expect(onResetAll).toHaveBeenCalledTimes(1);
     expect(appearanceStorageKey("phong-kham")).toBe("tinoleaf.appearance.phong-kham");
