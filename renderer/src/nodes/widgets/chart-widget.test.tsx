@@ -692,3 +692,207 @@ it("disables Tải CSV button when loading or empty", async () => {
   expect(await screen.findByText(ctx.text.widgetEmpty)).toBeTruthy();
   expect((screen.getByRole("button", { name: "Tải CSV" }) as HTMLButtonElement).disabled).toBe(true);
 });
+
+it("resizes BarChart and LineChart height with ResizeObserver, stays 180px unstretched, and restores after Bảng số toggle", async () => {
+  interface ObserverRecord {
+    targets: Set<Element>;
+    disconnected: boolean;
+    notify: (target: Element, width: number, height: number) => void;
+  }
+  const observers: ObserverRecord[] = [];
+  class FakeResizeObserver {
+    private readonly record: ObserverRecord;
+    constructor(cb: ResizeObserverCallback) {
+      const targets = new Set<Element>();
+      this.record = {
+        targets,
+        disconnected: false,
+        notify: (target: Element, width: number, height: number) => {
+          if (this.record.disconnected || !targets.has(target)) return;
+          cb(
+            [
+              {
+                target,
+                contentRect: {
+                  x: 0,
+                  y: 0,
+                  top: 0,
+                  left: 0,
+                  right: width,
+                  bottom: height,
+                  width,
+                  height,
+                  toJSON: () => ({}),
+                },
+              } as ResizeObserverEntry,
+            ],
+            this as unknown as ResizeObserver,
+          );
+        },
+      };
+      observers.push(this.record);
+    }
+    observe(target: Element) {
+      this.record.targets.add(target);
+    }
+    unobserve(target: Element) {
+      this.record.targets.delete(target);
+    }
+    disconnect() {
+      this.record.disconnected = true;
+      this.record.targets.clear();
+    }
+  }
+
+  vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+  const user = userEvent.setup();
+  try {
+    // Single-series bar chart with table_view toggle.
+    const barWithTable: ChartNode = { ...barWidget, table_view: true };
+    const barView = renderWidget(<ChartWidget widget={barWithTable} ctx={ctx} />, () => Promise.resolve(revenueData));
+    expect(await screen.findByText("140.570.000 đ")).toBeTruthy();
+
+    let barPlot = screen.getByRole("group", { name: "Doanh thu theo ngày" });
+    let barAbsLayer = barPlot.closest("figure")?.parentElement as HTMLElement;
+    let barBox = barAbsLayer.parentElement as HTMLElement;
+
+    expect(barBox.className).toContain("relative");
+    expect(barBox.className).toContain("flex-1");
+    expect(barBox.className).toContain("min-h-[206px]");
+    expect(barAbsLayer.className).toContain("absolute");
+    expect(barAbsLayer.className).toContain("inset-x-0");
+    expect(barAbsLayer.className).toContain("top-0");
+
+    const firstObserver = observers.find((o) => !o.disconnected && o.targets.has(barBox));
+    expect(firstObserver).toBeDefined();
+
+    // Unstretched box (206 px = 180 px plot + 26 px x-axis) stays at 180 px.
+    act(() => firstObserver!.notify(barBox, 720, 206));
+    expect(barPlot.style.height).toBe("180px");
+
+    // Stretched box (380 px) grows BarChart plot to 380 - 26 = 354 px (and y-axis matches).
+    act(() => firstObserver!.notify(barBox, 720, 380));
+    expect(barPlot.style.height).toBe("354px");
+    const yAxis = barView.container.querySelector('[data-bar-yaxis="true"]') as HTMLElement | null;
+    expect(yAxis?.style.height).toBe("354px");
+
+    // Toggle to "Bảng số" disconnects observer; toggling back to "Biểu đồ" re-observes and restores height.
+    await user.click(screen.getByRole("tab", { name: "Bảng số" }));
+    expect(firstObserver!.disconnected).toBe(true);
+    expect(screen.getByRole("table", { name: "Doanh thu theo ngày" })).toBeTruthy();
+
+    await user.click(screen.getByRole("tab", { name: "Biểu đồ" }));
+    barPlot = screen.getByRole("group", { name: "Doanh thu theo ngày" });
+    barAbsLayer = barPlot.closest("figure")?.parentElement as HTMLElement;
+    barBox = barAbsLayer.parentElement as HTMLElement;
+    // Before observer notifies (jsdom clientHeight=0), falls back cleanly to 180 px (no stale loop).
+    expect(barPlot.style.height).toBe("180px");
+    const resumedObserver = observers.find((o) => !o.disconnected && o.targets.has(barBox));
+    expect(resumedObserver).toBeDefined();
+    act(() => resumedObserver!.notify(barBox, 720, 380));
+    expect(barPlot.style.height).toBe("354px");
+    // Smaller box never shrinks below 180 px.
+    act(() => resumedObserver!.notify(barBox, 720, 150));
+    expect(barPlot.style.height).toBe("180px");
+
+    barView.unmount();
+    expect(resumedObserver!.disconnected).toBe(true);
+
+    // Line chart (always has legend chrome = 56 px, min-h-[236px]).
+    const lineWidget: ChartNode = {
+      type: "chart",
+      id: "ty-le-line-fill",
+      title: "Tỷ lệ theo ngày",
+      variant: "line",
+      format: "percent",
+    };
+    const lineView = renderWidget(<ChartWidget widget={lineWidget} ctx={ctx} />, () =>
+      Promise.resolve({
+        labels: ["T2", "T3", "T4"],
+        series: [{ name: "Hoàn tất", color: "success", values: [91, 94, 96] }],
+      }),
+    );
+    const linePlot = await screen.findByRole("group", { name: "Tỷ lệ theo ngày" });
+    const lineAbsLayer = linePlot.closest("figure")?.parentElement as HTMLElement;
+    const lineBox = lineAbsLayer.parentElement as HTMLElement;
+
+    expect(lineBox.className).toContain("relative");
+    expect(lineBox.className).toContain("flex-1");
+    expect(lineBox.className).toContain("min-h-[236px]");
+    expect(lineAbsLayer.className).toContain("absolute");
+
+    const lineObserver = observers.find((o) => !o.disconnected && o.targets.has(lineBox));
+    expect(lineObserver).toBeDefined();
+
+    // Unstretched (236 px) stays 180 px; stretched (400 px) grows to 400 - 56 = 344 px.
+    act(() => lineObserver!.notify(lineBox, 640, 236));
+    expect(linePlot.style.height).toBe("180px");
+    act(() => lineObserver!.notify(lineBox, 640, 400));
+    expect(linePlot.style.height).toBe("344px");
+    act(() => lineObserver!.notify(lineBox, 640, 180));
+    expect(linePlot.style.height).toBe("180px");
+
+    lineView.unmount();
+    expect(lineObserver!.disconnected).toBe(true);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("renders mobile card column labels in Bảng số for donut and multi-series charts", async () => {
+  const user = userEvent.setup();
+
+  // Donut table (3 columns: Mục, Số đơn, Tỷ trọng) renders mobile card labels inside tbody cells.
+  const donutWidget: ChartNode = {
+    type: "chart",
+    id: "orders-by-status-mobile-labels",
+    title: "Tỷ trọng đơn theo trạng thái",
+    variant: "donut",
+    format: "number",
+    table_view: true,
+  };
+  const donutView = renderWidget(<ChartWidget widget={donutWidget} ctx={ctx} />, () => Promise.resolve(donutData));
+  expect(await screen.findByText("Đã thanh toán")).toBeTruthy();
+  await user.click(screen.getByRole("tab", { name: "Bảng số" }));
+
+  const donutTable = screen.getByRole("table", { name: "Tỷ trọng đơn theo trạng thái" });
+  expect(donutTable.className).toContain("max-md:block");
+  const firstDonutRow = donutTable.querySelector("tbody tr") as HTMLElement;
+  const donutLabels = Array.from(firstDonutRow.querySelectorAll("td span.max-md\\:block")).map((el) => el.textContent);
+  expect(donutLabels).toEqual(["Số đơn", "Tỷ trọng"]);
+  donutView.unmount();
+
+  // Multi-series grouped_bar table renders each series header as a mobile card label.
+  const groupedWidget: ChartNode = {
+    type: "chart",
+    id: "kenh-ban-mobile-labels",
+    title: "Doanh thu theo kênh",
+    variant: "grouped_bar",
+    format: "money",
+    currency: "VND",
+    table_view: true,
+  };
+  const groupedView = renderWidget(<ChartWidget widget={groupedWidget} ctx={ctx} />, () =>
+    Promise.resolve(multiSeriesData),
+  );
+  expect(await screen.findByText("42.800.000 đ")).toBeTruthy();
+  await user.click(screen.getByRole("tab", { name: "Bảng số" }));
+
+  const groupedTable = screen.getByRole("table", { name: "Doanh thu theo kênh" });
+  expect(groupedTable.className).toContain("max-md:block");
+  const firstGroupedRow = groupedTable.querySelector("tbody tr") as HTMLElement;
+  const groupedLabels = Array.from(firstGroupedRow.querySelectorAll("td span.max-md\\:block")).map(
+    (el) => el.textContent,
+  );
+  expect(groupedLabels).toEqual(["Online", "Tại cửa hàng"]);
+  groupedView.unmount();
+
+  // Single-series bar chart stays in compact 2-column table layout (no redundant card labels).
+  const singleBar: ChartNode = { ...barWidget, table_view: true };
+  renderWidget(<ChartWidget widget={singleBar} ctx={ctx} />, () => Promise.resolve(revenueData));
+  expect(await screen.findByText("140.570.000 đ")).toBeTruthy();
+  await user.click(screen.getByRole("tab", { name: "Bảng số" }));
+
+  const singleTable = screen.getByRole("table", { name: "Doanh thu theo ngày" });
+  expect(singleTable.className).not.toContain("max-md:block");
+});
