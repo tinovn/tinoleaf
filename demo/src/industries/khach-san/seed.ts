@@ -29,13 +29,8 @@ const CLEANING_STAFF = [
   "Đặng Thị Bình",
 ] as const;
 
-// Weighted room distribution across 30 rooms: 12 tiêu chuẩn, 9 cao cấp, 6 gia đình, 3 hạng sang
-const ROOM_TYPE_DISTRIBUTION = [
-  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-  1, 1, 1, 1, 1, 1, 1, 1, 1,
-  2, 2, 2, 2, 2, 2,
-  3, 3, 3,
-] as const;
+// Weighted room distribution across 10 boutique rooms: 4 tiêu chuẩn, 3 cao cấp, 2 gia đình, 1 hạng sang
+const ROOM_TYPE_DISTRIBUTION = [0, 0, 0, 0, 1, 1, 1, 2, 2, 3] as const;
 
 const EXTRA_SERVICE_TEMPLATES: ReadonlyArray<{
   readonly category: string;
@@ -54,22 +49,22 @@ const EXTRA_SERVICE_TEMPLATES: ReadonlyArray<{
 export function seedKhachSan({ anchorDate }: DemoSeedContext): DemoSeedData {
   const rng = createRng("tinoleaf-demo-khach-san-v2");
 
-  // 1. Rooms (`phong`, 30 records across 5 floors and 2 buildings)
-  const rooms: DemoStoredRecord[] = Array.from({ length: 30 }, (_, idx) => {
+  // 1. Rooms (`phong`, 10 boutique rooms across 2 buildings)
+  const rooms: DemoStoredRecord[] = Array.from({ length: 10 }, (_, idx) => {
     const key = String(idx + 1);
-    const floor = 2 + Math.floor(idx / 6);
-    const unit = (idx % 6) + 1;
+    const floor = idx < 5 ? 2 : 3;
+    const unit = (idx % 5) + 1;
     const roomNo = `${floor}0${unit}`;
-    const building = idx % 2 === 0 ? "toa-bien" : "toa-vuon";
+    const building = idx < 5 ? "toa-bien" : "toa-vuon";
     const rt = ROOM_TYPES[ROOM_TYPE_DISTRIBUTION[idx]!]!;
-    const hkStatuses = ["sach_se", "sach_se", "cho_don", "dang_don", "sach_se", "bao_tri"] as const;
-    const occStatuses = ["trong", "co_khach", "co_khach", "giu_cho", "trong"] as const;
+    const hkStatuses = ["sach_se", "sach_se", "cho_don", "dang_don", "sach_se"] as const;
+    const occStatuses = ["co_khach", "co_khach", "co_khach", "trong", "giu_cho"] as const;
 
     return {
       _key: key,
       _order: idx + 1,
       code: `P.${roomNo}`,
-      name: `Phòng ${roomNo} - ${rt.label}`,
+      name: `Phòng ${roomNo}`,
       building,
       floor,
       room_type: rt.value,
@@ -105,14 +100,14 @@ export function seedKhachSan({ anchorDate }: DemoSeedContext): DemoSeedData {
     };
   });
 
-  // 3. Bookings (`dat-phong`, 96 active + 2 soft-deleted = 98 records)
-  // Chronological today turnovers first (4 check-outs morning -> 4 check-ins afternoon),
-  // then 10 upcoming, then 78 evenly spread over -1..-94 days so 30d vs prev 30d delta is ~+10%..+16% with NO spike on anchorDate!
+  // 3. Bookings (`dat-phong`, 110 active + 2 soft-deleted = 112 records)
+  // 2 check-outs today + 2 check-ins today + 8 upcoming + 100 evenly across -1..-92 days
+  // Yields ~62% occupancy in 30d vs ~56% in previous 30d (~+10%..+14% deltas) and smooth curve with zero end-day spike.
   const sources = ["truc_tiep", "dien_thoai", "trang_chu", "doi_tac"] as const;
-  const bookings: DemoStoredRecord[] = Array.from({ length: 98 }, (_, idx) => {
+  const bookings: DemoStoredRecord[] = Array.from({ length: 112 }, (_, idx) => {
     const key = String(idx + 1);
-    const isTrashed = idx >= 96;
-    const room = rooms[(idx * 7) % rooms.length]!;
+    const isTrashed = idx >= 110;
+    const room = rooms[(idx * 3) % rooms.length]!;
     const guest = guests[(idx * 3) % guests.length]!;
     const code = demoCode("DP", 6001 + idx, 4);
 
@@ -120,36 +115,33 @@ export function seedKhachSan({ anchorDate }: DemoSeedContext): DemoSeedData {
     let checkOutDate: string;
     let status: string;
 
-    if (idx < 4) {
-      // Check-out today: early ones already checked out, midday still checking out
-      const stay = 2 + (idx % 2);
+    if (idx < 2) {
+      const stay = 5 + idx;
       checkInDate = addDays(anchorDate, -stay);
       checkOutDate = anchorDate;
-      status = idx < 2 ? "da_tra_phong" : "dang_o";
-    } else if (idx < 8) {
-      // Check-in today (only 4 check-ins today -> matches normal daily volume, no spike!)
-      const stay = 1 + (idx % 3);
+      status = idx === 0 ? "da_tra_phong" : "dang_o";
+    } else if (idx < 4) {
+      const stay = 5 + (idx - 2);
       checkInDate = anchorDate;
       checkOutDate = addDays(anchorDate, stay);
-      status = idx < 6 ? "dang_o" : "da_dat";
-    } else if (idx < 18) {
-      // Upcoming reservations (+1..+15 days)
-      const startIn = 1 + ((idx - 8) * 3) % 15;
-      const stay = 2 + (idx % 3);
+      status = idx === 2 ? "dang_o" : "da_dat";
+    } else if (idx < 12) {
+      const startIn = 1 + ((idx - 4) * 2) % 12;
+      const stay = 4 + (idx % 3);
       checkInDate = addDays(anchorDate, startIn);
       checkOutDate = addDays(checkInDate, stay);
       status = "da_dat";
     } else {
-      // Past 94 days starting at day -5 so the last 5-day bucket (which already includes the 8 today turnovers) stays balanced with no spike!
-      const pastIdx = idx - 18;
-      const startAgo = 5 + Math.floor((pastIdx * 89) / 80);
-      const stay = 2 + (pastIdx % 2);
+      const pastIdx = idx - 12;
+      const startAgo = 1 + Math.floor((pastIdx * 91) / 100);
+      const isRecent = startAgo <= 30;
+      const stay = isRecent ? 5 + (pastIdx % 2) : 4 + (pastIdx % 3);
       checkInDate = addDays(anchorDate, -startAgo);
       checkOutDate = addDays(checkInDate, stay);
       if (checkOutDate > anchorDate) {
         status = "dang_o";
       } else {
-        status = pastIdx % 21 === 0 ? "da_huy" : "da_tra_phong";
+        status = pastIdx % 29 === 0 ? "da_huy" : "da_tra_phong";
       }
     }
 
@@ -282,7 +274,7 @@ export function seedKhachSan({ anchorDate }: DemoSeedContext): DemoSeedData {
     {
       id: "notif-ks-1",
       status: "info",
-      title: "4 lượt nhận phòng và 4 lượt trả phòng hôm nay",
+      title: "2 lượt nhận phòng và 2 lượt trả phòng hôm nay",
       body: "Kiểm tra danh sách nhận trả phòng để phối hợp sớm giữa tiền sảnh và bộ phận buồng phòng.",
       href: "/demo/khach-san/nhan-tra-phong-hom-nay",
       read: false,
@@ -338,7 +330,7 @@ export function seedKhachSan({ anchorDate }: DemoSeedContext): DemoSeedData {
         front_desk_lead: "Đặng Minh Khôi",
         duty_shift: "sang",
         vip_rooms_inspected: true,
-        front_desk_note: "Phòng 404 đón gia đình có trẻ nhỏ lúc 14:00, đã bố trí sẵn giường phụ và hoa quả chào mừng.",
+        front_desk_note: "Phòng 304 đón gia đình có trẻ nhỏ lúc 14:00, đã bố trí sẵn giường phụ và hoa quả chào mừng.",
       },
     },
   };

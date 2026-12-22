@@ -29,8 +29,6 @@ export default defineIndustry({
   description:
     "Điều hành đặt phòng theo ngày nhận trả, quản lý quỹ phòng và hạng phòng, hồ sơ khách lưu trú, dịch vụ phát sinh và buồng phòng.",
   icon: "key",
-  area: "staff",
-  environmentLabel: "Bản dùng thử",
   appearance: {
     palette: "amber",
     font: "source",
@@ -68,7 +66,7 @@ export default defineIndustry({
         { page: "", label: "Tổng quan", icon: "gauge" },
         {
           page: "nhan-tra-phong-hom-nay",
-          label: "Nhận và trả phòng hôm nay",
+          label: "Nhận, trả phòng",
           icon: "clock",
           badge: (db) =>
             db
@@ -286,7 +284,7 @@ export default defineIndustry({
           const sum = values.reduce((a, b) => a + b, 0);
           return {
             labels,
-            series: [{ name: "Doanh thu lưu trú", color: "warning", values }],
+            series: [{ name: "Doanh thu lưu trú", values }],
             summary: formatVnd(sum),
             delta: `${period.days} ngày trong kỳ`,
             delta_tone: "info",
