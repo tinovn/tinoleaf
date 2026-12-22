@@ -6,8 +6,9 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEven
 import { Banner, Button, Dialog, FormGrid, Skeleton, cx, useLabels } from "../tino-ui";
 import { isApiError } from "../api/errors";
 import { useApi } from "../api/queries";
-import { ConflictDialog } from "../form/conflict-dialog";
 import { initialValues, useFormState, type FormBanner } from "../form/use-form-state";
+import { LazyOverlay } from "../lazy/lazy-boundary";
+import { formExtrasLoader } from "../lazy/loaders";
 import { lowerFirst, retryAfterText, useLocale, useText, type Text } from "../i18n";
 import { FieldNode, type FieldContext, type FieldIds } from "../nodes/fields";
 import { UnsupportedNode } from "../nodes/unsupported-node";
@@ -168,6 +169,15 @@ function RelationFormDialogLoader({
   const locale = useLocale();
   const sections = useMemo(() => collectSections(form), [form]);
   const fields = useMemo(() => collectKnownFields(sections), [sections]);
+  const hasExtraFields = useMemo(
+    () => fields.some((f) => f.type === "file_upload" || f.type === "repeater"),
+    [fields],
+  );
+  useEffect(() => {
+    if (hasExtraFields) {
+      void formExtrasLoader.load().catch(() => undefined);
+    }
+  }, [hasExtraFields]);
   const singular = lowerFirst(relation.resource.singular_label, locale);
   const title = mode.kind === "create" ? t.formCreate(singular) : t.relationEditTitle(singular);
 
@@ -536,20 +546,33 @@ function RelationFormDialogBody({
           );
         })}
       </form>
-      <ConflictDialog
-        open={state.conflictDialogOpen}
-        fields={fields}
-        baselineValues={state.baseline}
-        userValues={state.values}
-        userLabels={state.labels}
-        userMultiLabels={state.multiLabels}
-        conflict={state.conflict}
-        locale={locale}
-        timezone={timezone}
-        submitting={state.submitting}
-        onBackToForm={state.dismissConflictDialog}
-        onReloadServer={state.reloadFromConflict}
-        onOverwriteMine={() => void handleOverwriteConflict()}
+      <LazyOverlay
+        open={state.conflictDialogOpen && state.conflict !== null}
+        onClose={() => {
+          if (!state.submitting) state.dismissConflictDialog();
+        }}
+        kind="dialog"
+        closeOnBackdrop={false}
+        dialogClassName="max-w-[720px]!"
+        title={t.conflictTitle}
+        loader={formExtrasLoader}
+        render={({ ConflictDialog }) => (
+          <ConflictDialog
+            open={state.conflictDialogOpen}
+            fields={fields}
+            baselineValues={state.baseline}
+            userValues={state.values}
+            userLabels={state.labels}
+            userMultiLabels={state.multiLabels}
+            conflict={state.conflict}
+            locale={locale}
+            timezone={timezone}
+            submitting={state.submitting}
+            onBackToForm={state.dismissConflictDialog}
+            onReloadServer={state.reloadFromConflict}
+            onOverwriteMine={() => void handleOverwriteConflict()}
+          />
+        )}
       />
     </Dialog>
   );

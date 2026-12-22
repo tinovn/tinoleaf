@@ -137,7 +137,8 @@ describe("panel appearance", () => {
     expect(profileItem.compareDocumentPosition(appearanceItem) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await user.click(appearanceItem);
-    const dialog = await screen.findByRole("dialog", { name: "Giao diện" });
+    await screen.findByRole("button", { name: "Nút chính" });
+    const dialog = screen.getByRole("dialog", { name: "Giao diện" });
 
     // Preview box is inert and shows real primary button, status badges, and sample order line.
     const previewButton = within(dialog).getByRole("button", { name: "Nút chính" });
@@ -256,7 +257,8 @@ describe("panel appearance", () => {
 
     await user.click(await screen.findByRole("button", { name: /Tài khoản/ }));
     await user.click(screen.getByRole("menuitem", { name: "Giao diện" }));
-    const dialog = await screen.findByRole("dialog", { name: "Giao diện" });
+    await screen.findByRole("tablist", { name: "Chế độ" });
+    const dialog = screen.getByRole("dialog", { name: "Giao diện" });
     const modeGroup = within(dialog).getByRole("tablist", { name: "Chế độ" });
     await user.click(within(modeGroup).getByRole("tab", { name: "Theo máy" }));
 

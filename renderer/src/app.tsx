@@ -1,12 +1,14 @@
 // Root of the panel: data (react-query + API client), renderer text, tino-ui provider wired to the History API
 // router, and the page of the current route.
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import { useMemo } from "react";
-import { labelsEn, TinoUIProvider, ToastProvider, type SearchParamsAdapter } from "./tino-ui";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { TinoUIProvider, ToastProvider, useToast, type SearchParamsAdapter } from "./tino-ui";
 import type { ApiClient } from "./api/client";
 import { ApiContext } from "./api/queries";
-import { TextProvider } from "./i18n";
+import { TextProvider, useText } from "./i18n";
+import { getLocaleUiLabels } from "./i18n/registry";
 import { useLocaleChoice } from "./i18n/use-locale";
+import { reloadCurrentPage } from "./lazy/chunk-loader";
 import { ForgotPasswordPage } from "./pages/forgot-password-page";
 import { LoginPage } from "./pages/login-page";
 import { ResetPasswordPage } from "./pages/reset-password-page";
@@ -26,6 +28,22 @@ export interface AppProps {
   queryClient: QueryClient;
 }
 
+function LocaleLoadErrorToast({ count }: { count: number }) {
+  const toast = useToast();
+  const t = useText();
+  useEffect(() => {
+    if (count === 0) return;
+    toast({
+      tone: "bad",
+      title: t.chunkLoadFailedTitle,
+      text: t.chunkLoadFailedText,
+      duration: 0,
+      action: { label: t.chunkReloadPage, onClick: reloadCurrentPage },
+    });
+  }, [count, toast, t]);
+  return null;
+}
+
 export function App({ boot, router, api, queryClient }: AppProps) {
   const location = useLocation(router);
   const route = parseRoute(location.pathname, boot.panel.path, boot.password_reset === true);
@@ -43,7 +61,9 @@ export function App({ boot, router, api, queryClient }: AppProps) {
   const pageId = pageIdOf(route);
   const { theme, mode, setMode, toggle } = useTheme();
   const appearance = useAppearance(boot.panel, theme, isAuthRoute(route.name));
-  const [locale, setLocale] = useLocaleChoice(boot.panel.locale);
+  const [localeFailCount, setLocaleFailCount] = useState(0);
+  const handleLocaleError = useCallback(() => setLocaleFailCount((n) => n + 1), []);
+  const [locale, setLocale] = useLocaleChoice(boot.panel.locale, handleLocaleError);
   const frame = { boot, theme, onToggleTheme: toggle, onLocale: setLocale };
 
   return (
@@ -54,10 +74,11 @@ export function App({ boot, router, api, queryClient }: AppProps) {
             <TinoUIProvider
               link={link}
               navigate={router.navigate}
-              labels={locale === "en" ? labelsEn : undefined}
+              labels={getLocaleUiLabels(locale)}
               searchParams={searchParams}
             >
               <ToastProvider>
+                <LocaleLoadErrorToast count={localeFailCount} />
                 {route.name === "login" ? (
                   <LoginPage {...frame} router={router} next={location.params.get("next")} />
                 ) : route.name === "forgot-password" ? (

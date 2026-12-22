@@ -2,8 +2,11 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 import type { DateField as Node } from "../../schema";
+import { loadDateTimePanels } from "../../tino-ui/components/datetime-panels-loader";
 import { DateField } from "./date-field";
 import { describedBy, renderField } from "./test-helpers";
+
+await loadDateTimePanels();
 
 const field: Node = { type: "date", name: "released_on", label: "Ngày mở bán" };
 const control = () => screen.getByLabelText("Ngày mở bán") as HTMLInputElement;

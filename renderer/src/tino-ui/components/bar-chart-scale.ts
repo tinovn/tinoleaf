@@ -1,4 +1,4 @@
-// tino-ui 2.22.1 (5dbf3c0). Không sửa tay: chạy sync
+// tino-ui 2.23.0 (3f28dfe). Không sửa tay: chạy sync
 // Tính thang trục dọc đẹp và định dạng số rút gọn cho BarChart (nội bộ, không export ra ngoài gói).
 
 const NICE_STEPS = [1, 2, 2.5, 5, 10] as const;

@@ -12,8 +12,11 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { formExtrasLoader } from "../lazy/loaders";
 import type { Page, RecordConflictError, RecordData, Rows } from "../schema";
 import { fixture, json, renderPanel, type Route } from "../test-utils/render-panel";
+
+await formExtrasLoader.load();
 
 const V_A = "v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const V_B = "v1:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -81,7 +84,8 @@ describe("FormPage optimistic locking & ConflictDialog", () => {
       _expected_version: V_A,
     });
 
-    const dialog = await screen.findByRole("dialog", { name: "Phát hiện thay đổi mới trên máy chủ" });
+    await screen.findByText("Trùng trường đang sửa");
+    const dialog = screen.getByRole("dialog", { name: "Phát hiện thay đổi mới trên máy chủ" });
     expect(within(dialog).getByText("Trùng trường đang sửa")).toBeTruthy();
     expect(within(dialog).getAllByText("Đã đổi trên máy chủ").length).toBeGreaterThanOrEqual(2);
     // Out-of-scope masked FK (`category_id`) AND server-omitted field (`description`) must both say "Ngoài phạm vi xem"
@@ -139,7 +143,8 @@ describe("FormPage optimistic locking & ConflictDialog", () => {
     expect(screen.getByText("Có thay đổi chưa lưu")).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Lưu" }));
-    const dialog = await screen.findByRole("dialog", { name: "Phát hiện thay đổi mới trên máy chủ" });
+    await screen.findByText("Trùng trường đang sửa");
+    const dialog = screen.getByRole("dialog", { name: "Phát hiện thay đổi mới trên máy chủ" });
     await user.click(within(dialog).getByRole("button", { name: "Tải bản mới trên máy chủ" }));
 
     expect(screen.queryByRole("dialog", { name: "Phát hiện thay đổi mới trên máy chủ" })).toBeNull();
