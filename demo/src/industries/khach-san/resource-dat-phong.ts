@@ -88,7 +88,27 @@ export const datPhongResource: DemoResourceSpec = {
         { id: "ks-kpi-staying", label: "Phòng đang lưu trú", format: "number", icon: "users", color: "success", filter_tab: "dang-luu-tru" },
         { id: "ks-kpi-total", label: "Tổng doanh thu lưu trú", format: "money", currency: "VND", icon: "coins", color: "success" },
       ],
+      charts_label: "Xem biểu đồ hạng phòng đã đặt",
     },
+    charts: [
+      {
+        type: "chart",
+        schema: {
+          type: "chart",
+          id: "ks-list-chart-roomtype",
+          title: "Phiếu đặt phòng theo hạng phòng",
+          variant: "donut",
+          format: "number",
+        },
+        compute: ({ db }) => {
+          const all = db.records("dat-phong").filter((r) => r.status !== "da_huy");
+          return {
+            labels: ROOM_TYPE_BADGES.map((b) => b.label),
+            series: [{ name: "Phiếu đặt", values: ROOM_TYPE_BADGES.map((b) => all.filter((r) => r.room_type === b.value).length) }],
+          };
+        },
+      },
+    ],
     compute: (db) => {
       const all = db.records("dat-phong");
       const inToday = all.filter((r) => String(r.check_in_date ?? "") === db.anchorDate && r.status !== "da_huy").length;
@@ -98,12 +118,32 @@ export const datPhongResource: DemoResourceSpec = {
         .filter((r) => r.status === "dang_o" || r.status === "da_tra_phong")
         .reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
       return [
-        { id: "ks-kpi-in", value: inToday },
-        { id: "ks-kpi-out", value: outToday },
-        { id: "ks-kpi-staying", value: staying },
-        { id: "ks-kpi-total", value: rev },
+        { id: "ks-kpi-in", value: inToday, note: "Nhấp để lọc khách nhận hôm nay" },
+        { id: "ks-kpi-out", value: outToday, note: "Nhấp để lọc khách trả hôm nay" },
+        { id: "ks-kpi-staying", value: staying, note: "Nhấp để lọc phòng đang có khách" },
+        { id: "ks-kpi-total", value: rev, note: "Gồm tiền phòng và dịch vụ thêm" },
       ];
     },
+  },
+  quickViewInfolist: {
+    columns: 1,
+    sections: [
+      {
+        title: "Tóm tắt phiếu đặt phòng",
+        columns: 1,
+        entries: [
+          { type: "text", name: "code", label: "Mã đặt phòng", mono: true, copyable: true },
+          { type: "badge", name: "status", label: "Trạng thái", options: BOOKING_STATUS_BADGES },
+          { type: "text", name: "guest.name", label: "Khách lưu trú" },
+          { type: "text", name: "room.name", label: "Phòng nghỉ" },
+          { type: "badge", name: "room_type", label: "Hạng phòng", options: ROOM_TYPE_BADGES },
+          { type: "date", name: "check_in_date", label: "Ngày nhận phòng", format: "date", lunar: true },
+          { type: "date", name: "check_out_date", label: "Ngày trả phòng", format: "date" },
+          { type: "number", name: "nights", label: "Số đêm lưu trú", suffix: "đêm" },
+          { type: "money", name: "total_amount", label: "Tổng cộng hoá đơn", currency: "VND" },
+        ],
+      },
+    ],
   },
   table: {
     quick_view: true,
@@ -112,6 +152,7 @@ export const datPhongResource: DemoResourceSpec = {
     default_sort: { column: "check_in_date", direction: "desc" },
     customizable: {
       locked_columns: ["code", "guest.name"],
+      default_hidden_columns: ["nights"],
       default_density: "default",
     },
     csv_export: { filename: "danh-sach-dat-phong.csv", max_rows: 5000 },
@@ -124,7 +165,7 @@ export const datPhongResource: DemoResourceSpec = {
     ],
     default_tab: "tat-ca",
     columns: [
-      { type: "text", name: "code", label: "Mã đặt phòng", mono: true, copyable: true, searchable: true, sortable: true },
+      { type: "text", name: "code", label: "Mã đặt phòng", mono: true, searchable: true, sortable: true },
       { type: "text", name: "guest.name", label: "Khách lưu trú", description: "room.name", searchable: true, sortable: true },
       { type: "badge", name: "room_type", label: "Hạng phòng", sortable: true, options: ROOM_TYPE_BADGES, hide_below: "lg" },
       { type: "date", name: "check_in_date", label: "Nhận phòng", format: "date", lunar: true, sortable: true },
@@ -213,6 +254,24 @@ export const datPhongResource: DemoResourceSpec = {
     ],
     bulk_actions: [{ type: "bulk_delete" }, { type: "bulk_restore" }, { type: "bulk_force_delete" }],
   },
+  quickViewActions: [
+    {
+      type: "custom",
+      name: "nhan-phong",
+      label: "Nhận phòng",
+      icon: "key",
+      color: "info",
+      confirm: { kind: "confirm", title: "Xác nhận làm thủ tục nhận phòng?", confirm_label: "Nhận phòng" },
+    },
+    {
+      type: "custom",
+      name: "tra-phong",
+      label: "Trả phòng",
+      icon: "check",
+      color: "success",
+      confirm: { kind: "confirm", title: "Xác nhận trả phòng và chuyển phòng sang chờ dọn?", confirm_label: "Trả phòng" },
+    },
+  ],
   headerActions: [
     {
       type: "custom",

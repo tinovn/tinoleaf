@@ -26,6 +26,7 @@ import {
 export default defineIndustry({
   id: "khach-san",
   name: "Khách sạn",
+  shortName: "Khách sạn",
   description:
     "Điều hành đặt phòng theo ngày nhận trả, quản lý quỹ phòng và hạng phòng, hồ sơ khách lưu trú, dịch vụ phát sinh và buồng phòng.",
   icon: "key",
