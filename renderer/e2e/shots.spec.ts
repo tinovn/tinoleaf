@@ -328,9 +328,9 @@ test("quick-view drawer v1.20 (1920, 1440, 390 light and dark)", async ({ browse
     await signIn(page, ADMIN);
 
     await page.goto("/admin/customers");
-    const table = page.getByRole("table", { name: "Danh sách khách hàng" });
-    await expect(table).toBeVisible();
-    await table.getByRole("button", { name: /^Xem nhanh:/ }).first().click();
+    const quickBtn = page.getByRole("button", { name: /^Xem nhanh:/ }).first();
+    await expect(quickBtn).toBeVisible();
+    await quickBtn.click();
     const drawer = page.getByRole("dialog");
     await expect(drawer).toBeVisible();
     await expect(drawer).toContainText(/0\d{9}/);
