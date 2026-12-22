@@ -182,6 +182,11 @@ export function SelectionSummaryBar({
   const isSelected = selectedRows.length > 0;
   const groups = resolveSummaryGroups({ columns, summaries, rows, selectedRows, locale, text });
   if (groups.length === 0) return null;
+  const showColumnHeading = (group: SummaryColumnGroupView) => {
+    if (groups.length > 1) return true;
+    const normalized = group.label.trim().toLowerCase();
+    return !group.metrics.some((m) => m.label.trim().toLowerCase() === normalized);
+  };
 
   return (
     <span
@@ -218,7 +223,7 @@ export function SelectionSummaryBar({
           <Fragment key={group.name}>
             {groupIdx > 0 && <span aria-hidden="true" className="h-3.5 w-px bg-line-2 max-sm:hidden" />}
             <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-              <span className="font-semibold text-ink">{group.label}:</span>
+              {showColumnHeading(group) && <span className="font-semibold text-ink">{group.label}:</span>}
               {group.metrics.map((metric, metricIdx) => (
                 <Fragment key={metric.kind}>
                   {metricIdx > 0 && (
