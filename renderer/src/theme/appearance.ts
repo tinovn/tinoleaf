@@ -10,6 +10,7 @@ import { applyHeroColor, clearHeroColor } from "../brand/hero-tokens";
 import type { Route } from "../router";
 import type { Corners, Palette, PanelFont, PanelInfo } from "../schema";
 import type { Theme } from "../shell/use-theme";
+import { clearDarkSurfaceTint, applyDarkSurfaceTint } from "./dark-surface-tokens";
 import { clearPaletteSwatchSheet, isKnownPalette, resolvePaletteColors } from "./palettes";
 
 export const PANEL_FONTS: readonly PanelFont[] = ["inter", "nunito", "plex", "source", "system"] as const;
@@ -132,16 +133,21 @@ export function resolveAppearance(
   };
 }
 
-/** Applies brand, chrome, hero, font, and corner tokens to the document without flashing or breaking CSP. */
+/** Applies brand, chrome, hero, dark-surface tint, font, and corner tokens to the document without flashing or breaking CSP. */
 export function applyAppearance(
   resolved: ResolvedAppearance,
   theme: Theme,
   root: HTMLElement = document.documentElement,
   doc: Document = document,
 ): void {
+  // Clear dark surface overrides before applyHeroColor so non-palette panels keep applyHeroColor's --tino-shadow-hero-ring.
+  clearDarkSurfaceTint(root);
   applyBrandColor(resolved.brandColor, theme, root);
   applyChromeColor(resolved.chromeColor, theme, doc);
   applyHeroColor(resolved.brandColor, resolved.chromeColor, theme, root);
+  if (theme === "dark" && resolved.palette && resolved.palette !== "leaf") {
+    applyDarkSurfaceTint(resolved.palette, theme, root);
+  }
 
   if (resolved.font && resolved.font !== "inter") {
     root.dataset.font = resolved.font;
@@ -158,6 +164,7 @@ export function applyAppearance(
 
 /** Clears all DOM mutations applied by appearance/palettes (primarily for test teardown). */
 export function clearAppearance(root: HTMLElement = document.documentElement, doc: Document = document): void {
+  clearDarkSurfaceTint(root);
   clearBrandColor(root);
   clearChromeColor(doc);
   clearHeroColor(root);

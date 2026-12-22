@@ -168,6 +168,12 @@ test("appearance drawer and palette/font combinations", async ({ browser }) => {
         (pref) => window.localStorage.setItem("tinoleaf.appearance.admin", JSON.stringify(pref)),
         combo.appearance,
       );
+      if (theme === "dark") {
+        await page.goto("/admin");
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        await shoot(page, `giao-dien-tong-quan-${combo.slug}-${suffix}`);
+      }
       await page.goto("/admin/orders");
       await expect(page.getByRole("table", { name: "Danh sách đơn hàng" })).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
