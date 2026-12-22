@@ -42,6 +42,16 @@ export const DEMO_INDUSTRIES: readonly DemoIndustryCatalogEntry[] = [
     load: () => import("./phong-kham/index.ts"),
   },
   {
+    id: "kinh-doanh",
+    name: "Kinh doanh và hợp đồng",
+    description: "Theo dõi phễu khách hàng doanh nghiệp, lập báo giá nhiều hạng mục, quản lý hiệu lực hợp đồng và thu hồi công nợ theo đợt.",
+    icon: "coins",
+    palette: "indigo",
+    font: "plex",
+    corners: "soft",
+    load: () => import("./kinh-doanh/index.ts"),
+  },
+  {
     id: "ban-hang",
     name: "Cửa hàng bán lẻ",
     description: "Theo dõi đơn hàng tại quầy và trực tuyến, tồn sản phẩm, phân hạng khách hàng thân thiết và chương trình khuyến mãi.",
