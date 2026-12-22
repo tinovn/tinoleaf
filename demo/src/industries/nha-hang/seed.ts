@@ -1,6 +1,7 @@
 // Deterministic seed generator for `nha-hang` (Nhà hàng).
-// Guarantees: bill totals equal exact sum(items) + service_fee - discount, non-negative ingredient stock
-// with stock_value = stock_qty * unit_cost, and every foreign key exists.
+// Guarantees: bill totals equal exact sum(items) + service_fee - discount, non-negative ingredient stock,
+// evenly distributed 95-day billing history (realistic period deltas, no end-day spike), chronological today reservations,
+// uneven menu category distribution, and every foreign key exists.
 import type { PanelNotificationItem, RepeaterItem, SavedViewItem } from "@renderer/schema";
 import {
   addDays,
@@ -54,6 +55,7 @@ const INGREDIENT_TEMPLATES: ReadonlyArray<{
   { name: "Mật ong hoa rừng tự nhiên", group: "pha_che", unit: "Lít", stock: 6, min: 3, costK: 280 },
 ];
 
+// Clearly varied menu distribution: 12 Món chính (40%), 7 Lẩu & nướng (23%), 5 Khai vị (17%), 4 Thức uống (13%), 2 Tráng miệng (7%)
 const DISH_TEMPLATES: ReadonlyArray<{
   readonly name: string;
   readonly category: string;
@@ -76,21 +78,23 @@ const DISH_TEMPLATES: ReadonlyArray<{
   { name: "Cải thìa xào nấm đông cô dầu hào", category: "mon_chinh", prep: 10, priceK: 110, costK: 34, ingIdx: [6, 7, 11] },
   { name: "Tôm sú rang me chua ngọt", category: "mon_chinh", prep: 16, priceK: 295, costK: 132, ingIdx: [1, 16, 11] },
   { name: "Bò lúc lắc khoai tây chiên", category: "mon_chinh", prep: 18, priceK: 255, costK: 108, ingIdx: [0, 10, 15] },
+  { name: "Cá chẽm sốt cà chua thì là", category: "mon_chinh", prep: 20, priceK: 240, costK: 96, ingIdx: [2, 10, 11] },
+  { name: "Sườn non kho tiêu xanh nồi đất", category: "mon_chinh", prep: 22, priceK: 215, costK: 82, ingIdx: [3, 12, 17] },
+  { name: "Mực ống xào cần tỏi kiểu truyền thống", category: "mon_chinh", prep: 15, priceK: 230, costK: 98, ingIdx: [4, 11, 12] },
+  { name: "Gà ta hấp muối lá chanh", category: "mon_chinh", prep: 26, priceK: 310, costK: 122, ingIdx: [5, 12, 17] },
   { name: "Lẩu hải sản chua cay gia truyền", category: "lau_nuong", prep: 25, priceK: 480, costK: 195, sig: true, ingIdx: [1, 4, 16, 19] },
   { name: "Lẩu gà lá giang nồi vừa", category: "lau_nuong", prep: 24, priceK: 390, costK: 155, ingIdx: [5, 19, 12] },
   { name: "Lẩu cá chẽm măng chua", category: "lau_nuong", prep: 22, priceK: 420, costK: 168, ingIdx: [2, 10, 19] },
   { name: "Khay thịt nướng tổng hợp sân vườn", category: "lau_nuong", prep: 26, priceK: 520, costK: 220, sig: true, ingIdx: [0, 3, 15] },
   { name: "Nầm bò nướng tiêu xanh kèm rau", category: "lau_nuong", prep: 20, priceK: 310, costK: 130, ingIdx: [0, 8, 17] },
+  { name: "Lẩu nấm thiên nhiên thanh đạm", category: "lau_nuong", prep: 20, priceK: 360, costK: 140, ingIdx: [6, 7, 11] },
+  { name: "Tôm sú nướng mọi muối ớt", category: "lau_nuong", prep: 18, priceK: 340, costK: 148, ingIdx: [1, 14, 17] },
   { name: "Chè hạt sen long nhãn thanh mát", category: "trang_mieng", prep: 8, priceK: 55, costK: 18, ingIdx: [21] },
-  { name: "Bánh flan sữa tươi caramel", category: "trang_mieng", prep: 6, priceK: 48, costK: 14, ingIdx: [26] },
   { name: "Trái cây tươi theo mùa đĩa lớn", category: "trang_mieng", prep: 10, priceK: 115, costK: 42, ingIdx: [24] },
-  { name: "Tàu hũ lạnh mật ong gừng ấm", category: "trang_mieng", prep: 8, priceK: 52, costK: 16, ingIdx: [27] },
   { name: "Trà đào cam sả ủ lạnh", category: "do_uong", prep: 6, priceK: 58, costK: 18, sig: true, ingIdx: [22, 25] },
   { name: "Trà ô long sen vàng bình ấm", category: "do_uong", prep: 7, priceK: 95, costK: 26, ingIdx: [22, 21] },
   { name: "Nước ép chanh dây mật ong", category: "do_uong", prep: 5, priceK: 55, costK: 17, ingIdx: [24, 27] },
   { name: "Cà phê phin nguyên chất", category: "do_uong", prep: 7, priceK: 48, costK: 14, ingIdx: [23] },
-  { name: "Cà phê sữa tươi đánh nóng", category: "do_uong", prep: 7, priceK: 58, costK: 19, ingIdx: [23, 26] },
-  { name: "Nước suối khoáng đóng chai", category: "do_uong", prep: 2, priceK: 28, costK: 8, ingIdx: [22] },
 ];
 
 const SPECIAL_REQUESTS = [
@@ -102,9 +106,9 @@ const SPECIAL_REQUESTS = [
 ] as const;
 
 export function seedNhaHang({ anchorDate }: DemoSeedContext): DemoSeedData {
-  const rng = createRng("tinoleaf-demo-nha-hang-v1");
+  const rng = createRng("tinoleaf-demo-nha-hang-v2");
 
-  // 1. Ingredients (`nguyen-lieu`, 28 records, stock_qty >= 0, stock_value = stock_qty * unit_cost)
+  // 1. Ingredients (`nguyen-lieu`, 28 records)
   const ingredients: DemoStoredRecord[] = INGREDIENT_TEMPLATES.map((tpl, idx) => {
     const key = String(idx + 1);
     const unitCost = vnd(tpl.costK);
@@ -126,7 +130,7 @@ export function seedNhaHang({ anchorDate }: DemoSeedContext): DemoSeedData {
     };
   });
 
-  // 2. Dining Tables (`ban`, 24 records, reorderable)
+  // 2. Dining Tables (`ban`, 24 records)
   const tables: DemoStoredRecord[] = Array.from({ length: 24 }, (_, idx) => {
     const key = String(idx + 1);
     const zone = idx < 10 ? "tang-tret" : idx < 18 ? "san-vuon" : "phong-rieng";
@@ -147,61 +151,75 @@ export function seedNhaHang({ anchorDate }: DemoSeedContext): DemoSeedData {
     };
   });
 
-  // 3. Dishes (`mon-an`, 28 records)
-  const dishes: DemoStoredRecord[] = DISH_TEMPLATES.map((tpl, idx) => {
-    const key = String(idx + 1);
-    return {
-      _key: key,
-      _order: idx + 1,
-      code: demoCode("MA", idx + 1, 3),
-      name: tpl.name,
-      category: tpl.category,
-      prep_minutes: tpl.prep,
-      unit_price: vnd(tpl.priceK),
-      cost_price: vnd(tpl.costK),
-      is_signature: Boolean(tpl.sig),
-      available: idx !== 26,
-      thumbnail: `/demo/media/service-${(idx % 2) + 1}.svg`,
-      ingredient_ids: tpl.ingIdx.map((i) => String(i + 1)),
-      description: `Chế biến nóng theo đơn gọi món, thời gian ra món dự kiến ${tpl.prep} phút.`,
-    };
-  });
+  // 3. Dishes (`mon-an`, 30 records)
+  const dishes: DemoStoredRecord[] = DISH_TEMPLATES.map((tpl, idx) => ({
+    _key: String(idx + 1),
+    _order: idx + 1,
+    code: demoCode("MA", idx + 1, 3),
+    name: tpl.name,
+    category: tpl.category,
+    prep_minutes: tpl.prep,
+    unit_price: vnd(tpl.priceK),
+    cost_price: vnd(tpl.costK),
+    is_signature: Boolean(tpl.sig),
+    available: true,
+    thumbnail: `/demo/media/service-${(idx % 2) + 1}.svg`,
+    ingredient_ids: tpl.ingIdx.map((i) => String(i + 1)),
+    description: `Chế biến nóng theo đơn gọi món, thời gian ra món dự kiến ${tpl.prep} phút.`,
+  }));
 
-  // 4. Reservations (`dat-ban`, 84 active + 3 soft-deleted = 87 records; 16 on anchorDate)
+  // 4. Reservations (`dat-ban`, 84 active + 3 soft-deleted = 87 records)
+  // First 8 are chronologically ordered today (early lunch completed -> midday dining -> evening confirmed/waiting)
+  const todaySlots: ReadonlyArray<{ readonly h: number; readonly m: number; readonly shift: "trua" | "toi"; readonly status: string }> = [
+    { h: 11, m: 0, shift: "trua", status: "hoan_tat" },
+    { h: 11, m: 30, shift: "trua", status: "hoan_tat" },
+    { h: 12, m: 0, shift: "trua", status: "hoan_tat" },
+    { h: 12, m: 30, shift: "trua", status: "da_nhan_ban" },
+    { h: 13, m: 0, shift: "trua", status: "da_nhan_ban" },
+    { h: 18, m: 0, shift: "toi", status: "da_giu_ban" },
+    { h: 18, m: 30, shift: "toi", status: "da_giu_ban" },
+    { h: 19, m: 30, shift: "toi", status: "cho_xac_nhan" },
+  ];
+
   const occasions = ["thuong", "gia_dinh", "tiep_khach", "sinh_nhat"] as const;
   const reservations: DemoStoredRecord[] = Array.from({ length: 87 }, (_, idx) => {
     const key = String(idx + 1);
     const isTrashed = idx >= 84;
     const person = demoPerson(rng, 300 + idx);
     const table = tables[idx % tables.length]!;
-    const shift: "trua" | "toi" = idx % 2 === 0 ? "toi" : "trua";
+    const code = demoCode("DB", 5001 + idx, 4);
 
-    let dayOffset: number;
-    if (idx < 16) dayOffset = 0;
-    else if (idx < 26) dayOffset = rng.int(1, 7);
-    else dayOffset = -rng.int(1, 45);
-
-    const hour = shift === "trua" ? 11 + (idx % 3) : 18 + (idx % 3);
-    const minute = idx % 2 === 0 ? 0 : 30;
-    const reservedAt = workHoursIso(anchorDate, dayOffset, hour, minute);
-
+    let shift: "trua" | "toi";
+    let reservedAt: string;
     let status: string;
-    if (dayOffset > 0) status = idx % 3 === 0 ? "cho_xac_nhan" : "da_giu_ban";
-    else if (dayOffset === 0) {
-      const todaySt = ["cho_xac_nhan", "da_giu_ban", "da_nhan_ban", "hoan_tat"] as const;
-      status = todaySt[idx % todaySt.length]!;
+
+    if (idx < todaySlots.length) {
+      const slot = todaySlots[idx]!;
+      shift = slot.shift;
+      reservedAt = workHoursIso(anchorDate, 0, slot.h, slot.m);
+      status = slot.status;
+    } else if (idx < 18) {
+      const dayOffset = 1 + (idx - todaySlots.length) % 7;
+      shift = idx % 2 === 0 ? "toi" : "trua";
+      reservedAt = workHoursIso(anchorDate, dayOffset, shift === "trua" ? 11 + (idx % 3) : 18 + (idx % 3), (idx % 2) * 30);
+      status = idx % 3 === 0 ? "cho_xac_nhan" : "da_giu_ban";
     } else {
-      status = idx % 14 === 0 ? "khong_den" : idx % 19 === 0 ? "da_huy" : "hoan_tat";
+      const pastIdx = idx - 18;
+      const dayOffset = -(1 + Math.floor((pastIdx * 90) / 69));
+      shift = idx % 2 === 0 ? "toi" : "trua";
+      reservedAt = workHoursIso(anchorDate, dayOffset, shift === "trua" ? 11 + (idx % 3) : 18 + (idx % 3), (idx % 2) * 30);
+      status = idx % 17 === 0 ? "khong_den" : idx % 23 === 0 ? "da_huy" : "hoan_tat";
     }
 
-    const partySize = Math.min(Number(table.seats ?? 6), 2 + (idx % 9));
+    const partySize = Math.min(Number(table.seats ?? 6), 2 + (idx % 8));
     const occasion = occasions[idx % occasions.length]!;
     const depositAmount = partySize >= 6 || table.zone === "phong-rieng" ? vnd(500 + (idx % 4) * 250) : 0;
 
     return {
       _key: key,
       ...(isTrashed ? { _trashed: true } : {}),
-      code: demoCode("DB", 5001 + idx, 4),
+      code,
+      display_title: `${code} · ${person.fullName}`,
       guest_name: person.fullName,
       guest_phone: demoPhone(300 + idx),
       guest_email: person.email,
@@ -218,13 +236,20 @@ export function seedNhaHang({ anchorDate }: DemoSeedContext): DemoSeedData {
     };
   });
 
-  // 5. Bills (`hoa-don`, 78 records, exact sum(items) + 5% service_fee - discount = total_amount)
+  // 5. Bills (`hoa-don`, 112 records evenly across 0..-92 days so daily line chart is smooth and 30d delta is ~+12%)
   const payMethods = ["chuyen_khoan", "the", "tien_mat"] as const;
-  const bills: DemoStoredRecord[] = Array.from({ length: 78 }, (_, idx) => {
+  const bills: DemoStoredRecord[] = Array.from({ length: 112 }, (_, idx) => {
     const key = String(idx + 1);
-    const resv = reservations[idx % 84]!;
+    // Guarantee reservation #1 has bill #1 linked for view page relation table!
+    const resv = idx === 0 ? reservations[0]! : reservations[(idx % 84)]!;
     const table = tables.find((t) => t._key === resv.table_id) ?? tables[0]!;
-    const itemCount = 3 + (idx % 4);
+    const dayOffset = idx < 2 ? 0 : -Math.floor(((idx - 1) * 93) / 111); // Smooth ~1.2 bills/day, 2 bills today (no spike!)
+    const shift: "trua" | "toi" = idx % 2 === 0 ? "trua" : "toi";
+    const hour = shift === "trua" ? 11 + (idx % 3) : 18 + (idx % 3);
+    const openedAt = workHoursIso(anchorDate, dayOffset, hour, (idx % 2) * 30);
+
+    const isRecent = dayOffset > -30;
+    const itemCount = isRecent ? 4 + (idx % 3) : 3 + (idx % 3);
     const pickedDishes = rng.pickMany(dishes, itemCount);
     const items: RepeaterItem[] = pickedDishes.map((dish, dIdx) => ({
       item_id: `hd-${idx + 1}-${dIdx + 1}`,
@@ -238,23 +263,25 @@ export function seedNhaHang({ anchorDate }: DemoSeedContext): DemoSeedData {
     const totalAmount = Math.max(0, subtotal + serviceFee - discountAmount);
 
     const status =
-      idx < 4
-        ? "dang_mo"
-        : idx < 8
-          ? "cho_thanh_toan"
-          : idx % 23 === 0
+      idx === 1
+        ? "cho_thanh_toan"
+        : idx === 2
+          ? "dang_mo"
+          : idx % 29 === 0
             ? "da_huy"
             : "da_thanh_toan";
+    const code = demoCode("HD", 8001 + idx, 4);
 
     return {
       _key: key,
-      code: demoCode("HD", 8001 + idx, 4),
+      code,
+      display_title: `${code} · ${String(table.name)}`,
       table_id: table._key,
       reservation_id: resv._key,
       zone: String(table.zone),
-      shift: String(resv.shift ?? "toi"),
-      guest_count: Number(resv.party_size ?? 4),
-      opened_at: String(resv.reserved_at),
+      shift,
+      guest_count: 2 + (idx % 6) + (isRecent && idx % 4 === 0 ? 1 : 0),
+      opened_at: openedAt,
       payment_method: payMethods[idx % payMethods.length]!,
       items,
       item_count: items.length,
@@ -280,7 +307,7 @@ export function seedNhaHang({ anchorDate }: DemoSeedContext): DemoSeedData {
     {
       id: "notif-nh-2",
       status: "info",
-      title: "16 bàn đặt trước trong ca trưa và ca tối hôm nay",
+      title: "8 bàn đặt trước trong ca trưa và ca tối hôm nay",
       body: "Kiểm tra phân bổ phòng riêng và các bàn có yêu cầu trang trí tiệc sinh nhật.",
       href: "/demo/nha-hang/dat-ban?tab=hom-nay",
       read: false,

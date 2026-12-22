@@ -2,6 +2,7 @@
 import { maskDemoPhone, toHoChiMinhDate } from "../../data";
 import type { DemoResourceSpec } from "../types";
 import {
+  BILL_STATUS_BADGES,
   OCCASION_CHOICES,
   RESERVATION_STATUS_BADGES,
   RESERVATION_STATUS_CHOICES,
@@ -14,10 +15,18 @@ export const datBanResource: DemoResourceSpec = {
   label: "Đặt bàn",
   singularLabel: "lượt đặt bàn",
   icon: "calendar",
-  titleField: "code",
-  subtitleField: "guest_name",
+  titleField: "display_title",
+  subtitleField: "code",
   conflictCheck: true,
   createAnother: true,
+  beforeSave: (data, { current }) => {
+    const code = String(data.code ?? current?.code ?? "DB");
+    const name = String(data.guest_name ?? current?.guest_name ?? "");
+    return {
+      ...data,
+      display_title: name ? `${code} · ${name}` : code,
+    };
+  },
   belongsTo: {
     "table.name": { resource: "ban", foreignKey: "table_id", titleField: "name" },
     table_id: { resource: "ban", titleField: "name" },
@@ -103,21 +112,11 @@ export const datBanResource: DemoResourceSpec = {
     default_tab: "tat-ca",
     columns: [
       { type: "text", name: "code", label: "Mã đặt bàn", mono: true, copyable: true, searchable: true, sortable: true },
-      { type: "text", name: "guest_name", label: "Khách đặt bàn", description: "special_request", searchable: true, sortable: true },
-      { type: "text", name: "guest_phone", label: "Điện thoại", masked: true, copyable: true, searchable: true },
+      { type: "text", name: "guest_name", label: "Khách đặt bàn", description: "special_request", limit: 28, searchable: true, sortable: true },
+      { type: "text", name: "guest_phone", label: "Điện thoại", masked: true, searchable: true },
       { type: "text", name: "table.name", label: "Bàn bố trí", searchable: true, sortable: true, hide_below: "md" },
       { type: "date", name: "reserved_at", label: "Giờ nhận bàn", format: "datetime", lunar: true, sortable: true },
       { type: "number", name: "party_size", label: "Số khách", suffix: "khách", sortable: true, summaries: ["sum", "avg"] },
-      {
-        type: "money",
-        name: "deposit_amount",
-        label: "Tiền cọc",
-        currency: "VND",
-        sortable: true,
-        summaries: ["sum"],
-        editable: { kind: "money", min: 0, max: 20_000_000 },
-        hide_below: "lg",
-      },
       {
         type: "badge",
         name: "status",
@@ -316,14 +315,44 @@ export const datBanResource: DemoResourceSpec = {
         ],
       },
       {
-        title: "Đặt cọc và trang trí",
+        title: "Đặt cọc và dịp dùng bữa",
         aside: true,
         entries: [
           { type: "money", name: "deposit_amount", label: "Tiền đặt cọc", currency: "VND", in_words: true },
-          { type: "text", name: "guest_email", label: "Thư điện tử", placeholder: "Không có" },
-          { type: "text", name: "decoration_note", label: "Ghi chú trang trí", placeholder: "Không yêu cầu" },
+          {
+            type: "badge",
+            name: "shift",
+            label: "Ca phục vụ",
+            options: [
+              { value: "trua", label: "Ca trưa (10:30 - 14:30)", color: "warning" },
+              { value: "toi", label: "Ca tối (17:00 - 22:00)", color: "info" },
+            ],
+          },
+          { type: "text", name: "guest_email", label: "Thư điện tử" },
         ],
       },
     ],
   },
+  relations: [
+    {
+      foreignKey: "reservation_id",
+      schema: {
+        name: "hoa-don-dat-ban",
+        kind: "has_many",
+        title: "Hoá đơn gắn với lượt đặt bàn",
+        icon: "clipboard",
+        resource: { slug: "hoa-don", label: "Hoá đơn", singular_label: "hoá đơn" },
+        can: { create: false, attach: false, detach: false },
+        table: {
+          columns: [
+            { type: "text", name: "code", label: "Mã hoá đơn", mono: true },
+            { type: "text", name: "table.name", label: "Bàn phục vụ" },
+            { type: "date", name: "opened_at", label: "Giờ mở bàn", format: "datetime" },
+            { type: "money", name: "total_amount", label: "Tổng thanh toán", currency: "VND" },
+            { type: "badge", name: "status", label: "Trạng thái", options: BILL_STATUS_BADGES },
+          ],
+        },
+      },
+    },
+  ],
 };

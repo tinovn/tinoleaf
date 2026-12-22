@@ -1,6 +1,6 @@
 // `nha-hang` (Nhà hàng) industry declaration.
 // Palette: lotus, Font: source, Corners: round.
-// Dashboard uses 2-series line chart (lunch vs dinner shift revenue) + donut (menu category count/revenue) + today's reservations table.
+// Dashboard uses 2-series line chart (lunch vs dinner shift revenue aligned to period) + donut (menu mix) + today's reservations.
 // Custom page: `ca-phuc-vu` ("Ca phục vụ").
 import {
   addDays,
@@ -131,7 +131,7 @@ export default defineIndustry({
       {
         type: "stats",
         schema: { type: "stats", id: "nh-kpi-overview", span: "full" },
-        compute: ({ db, period, previousPeriod, compare, anchorDate }) => {
+        compute: ({ db, period, previousPeriod, compare }) => {
           const bills = db.records("hoa-don").filter((r) => r.status === "da_thanh_toan");
           const curBills = bills.filter((r) => isWithinDateRange(r.opened_at, period.from, period.to));
           const prevBills = bills.filter((r) => isWithinDateRange(r.opened_at, previousPeriod.from, previousPeriod.to));
@@ -145,23 +145,27 @@ export default defineIndustry({
           const curAvgBill = curBills.length > 0 ? Math.round(curRev / curBills.length) : 0;
           const prevAvgBill = prevBills.length > 0 ? Math.round(prevRev / prevBills.length) : 0;
 
-          const lowStock = db
-            .records("nguyen-lieu")
-            .filter((r) => r.status === "sap_het" || r.status === "het_hang").length;
-
+          const bucketCount = 6;
+          const step = Math.max(1, Math.ceil(period.days / bucketCount));
           const revSpark: number[] = [];
           const guestSpark: number[] = [];
-          for (let d = -6; d <= 0; d++) {
-            const day = addDays(anchorDate, d);
-            const dayBills = bills.filter((r) => toHoChiMinhDate(r.opened_at) === day);
-            revSpark.push(dayBills.reduce((s, r) => s + Number(r.total_amount ?? 0), 0));
-            guestSpark.push(dayBills.reduce((s, r) => s + Number(r.guest_count ?? 0), 0));
+          const avgSpark: number[] = [];
+          const billCountSpark: number[] = [];
+          for (let i = 0; i < bucketCount; i++) {
+            const bFrom = addDays(period.from, i * step);
+            const bTo = i === bucketCount - 1 ? period.to : addDays(period.from, (i + 1) * step - 1);
+            const bucket = curBills.filter((r) => isWithinDateRange(r.opened_at, bFrom, bTo));
+            const bRev = bucket.reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
+            revSpark.push(bRev);
+            guestSpark.push(bucket.reduce((s, r) => s + Number(r.guest_count ?? 0), 0));
+            avgSpark.push(bucket.length > 0 ? Math.round(bRev / bucket.length) : curAvgBill);
+            billCountSpark.push(bucket.length);
           }
 
           return {
             stats: [
               {
-                label: "Doanh thu hoá đơn trong kỳ",
+                label: "Doanh thu hoá đơn",
                 value: curRev,
                 format: "money",
                 currency: "VND",
@@ -188,20 +192,31 @@ export default defineIndustry({
                 sparkline: [guestSpark[0]!, guestSpark[1]!, ...guestSpark.slice(2)],
               },
               {
-                label: "Giá trị trung bình mỗi bàn",
+                label: "Trung bình mỗi bàn",
                 value: curAvgBill,
                 format: "money",
                 currency: "VND",
                 icon: "clipboard",
                 color: "info",
+                badge: {
+                  label: formatPercentDelta(curAvgBill, prevAvgBill),
+                  color: curAvgBill >= prevAvgBill ? "success" : "warning",
+                },
                 ...(compare ? { previous_value: formatVnd(prevAvgBill) } : {}),
+                sparkline: [avgSpark[0]!, avgSpark[1]!, ...avgSpark.slice(2)],
               },
               {
-                label: "Nguyên liệu cần nhập gấp",
-                value: lowStock,
+                label: "Hoá đơn đã thanh toán",
+                value: curBills.length,
                 format: "number",
-                icon: "warning",
-                color: lowStock > 0 ? "danger" : "success",
+                icon: "crown",
+                color: "success",
+                badge: {
+                  label: formatPercentDelta(curBills.length, prevBills.length),
+                  color: curBills.length >= prevBills.length ? "success" : "warning",
+                },
+                ...(compare ? { previous_value: `${prevBills.length.toLocaleString("vi-VN")} hoá đơn` } : {}),
+                sparkline: [billCountSpark[0]!, billCountSpark[1]!, ...billCountSpark.slice(2)],
               },
             ],
           };
@@ -212,8 +227,8 @@ export default defineIndustry({
         schema: {
           type: "chart",
           id: "nh-chart-shift-revenue",
-          title: "Doanh thu ca trưa và ca tối theo ngày",
-          subtitle: "Theo dõi nhịp tiêu thụ giữa hai khung giờ phục vụ chính của nhà hàng",
+          title: "Doanh thu hai ca phục vụ",
+          subtitle: "So sánh doanh thu ca trưa và ca tối trong đúng kỳ đang xem",
           span: "main",
           variant: "line",
           format: "money",
@@ -221,26 +236,38 @@ export default defineIndustry({
           y_axis: true,
           table_view: true,
           csv_download: true,
-          ranges: [
-            { key: "7d", label: "7 ngày" },
-            { key: "14d", label: "14 ngày" },
-            { key: "30d", label: "30 ngày" },
-          ],
-          default_range: "14d",
         },
-        compute: ({ db, range, anchorDate }) => {
-          const days = range === "7d" ? 7 : range === "30d" ? 30 : 14;
-          const bills = db.records("hoa-don").filter((r) => r.status === "da_thanh_toan");
+        compute: ({ db, period }) => {
+          const bills = db
+            .records("hoa-don")
+            .filter((r) => r.status === "da_thanh_toan" && isWithinDateRange(r.opened_at, period.from, period.to));
           const labels: string[] = [];
           const lunch: number[] = [];
           const dinner: number[] = [];
-          for (let offset = -(days - 1); offset <= 0; offset++) {
-            const day = addDays(anchorDate, offset);
-            labels.push(shortDayMonth(day));
-            const dayBills = bills.filter((r) => toHoChiMinhDate(r.opened_at) === day);
-            lunch.push(dayBills.filter((b) => b.shift === "trua").reduce((s, b) => s + Number(b.total_amount ?? 0), 0));
-            dinner.push(dayBills.filter((b) => b.shift === "toi").reduce((s, b) => s + Number(b.total_amount ?? 0), 0));
+
+          if (period.days <= 14) {
+            for (let i = 0; i < period.days; i++) {
+              const day = addDays(period.from, i);
+              labels.push(shortDayMonth(day));
+              const dayBills = bills.filter((r) => toHoChiMinhDate(r.opened_at) === day);
+              lunch.push(dayBills.filter((b) => b.shift === "trua").reduce((s, b) => s + Number(b.total_amount ?? 0), 0));
+              dinner.push(dayBills.filter((b) => b.shift === "toi").reduce((s, b) => s + Number(b.total_amount ?? 0), 0));
+            }
+          } else {
+            const bucketCount = period.days <= 35 ? 6 : 8;
+            const step = Math.ceil(period.days / bucketCount);
+            for (let i = 0; i < bucketCount; i++) {
+              const fromDay = addDays(period.from, i * step);
+              if (fromDay > period.to) break;
+              const rawTo = addDays(period.from, (i + 1) * step - 1);
+              const toDay = rawTo > period.to ? period.to : rawTo;
+              labels.push(`${shortDayMonth(fromDay)}-${shortDayMonth(toDay)}`);
+              const bucket = bills.filter((r) => isWithinDateRange(r.opened_at, fromDay, toDay));
+              lunch.push(bucket.filter((b) => b.shift === "trua").reduce((s, b) => s + Number(b.total_amount ?? 0), 0));
+              dinner.push(bucket.filter((b) => b.shift === "toi").reduce((s, b) => s + Number(b.total_amount ?? 0), 0));
+            }
           }
+
           const sumAll = lunch.reduce((a, b) => a + b, 0) + dinner.reduce((a, b) => a + b, 0);
           return {
             labels,
@@ -249,7 +276,7 @@ export default defineIndustry({
               { name: "Ca tối", color: "info", values: dinner },
             ],
             summary: formatVnd(sumAll),
-            delta: `${days} ngày gần nhất`,
+            delta: `${period.days} ngày trong kỳ`,
             delta_tone: "info",
           };
         },
@@ -259,13 +286,12 @@ export default defineIndustry({
         schema: {
           type: "chart",
           id: "nh-chart-menu-mix",
-          title: "Cơ cấu món trong thực đơn",
-          subtitle: "Phân bổ số món đang mở phục vụ theo từng nhóm thực đơn",
+          title: "Cơ cấu nhóm thực đơn",
+          subtitle: "Phân bổ món đang mở phục vụ theo từng nhóm thực đơn",
           span: "side",
           variant: "donut",
           format: "number",
           table_view: true,
-          csv_download: true,
         },
         compute: ({ db }) => {
           const dishes = db.records("mon-an").filter((d) => Boolean(d.available));
@@ -347,10 +373,38 @@ export default defineIndustry({
             const pendingBills = db.records("hoa-don").filter((b) => b.status === "cho_thanh_toan").length;
             return {
               stats: [
-                { label: "Bàn đang phục vụ", value: serving, format: "number", icon: "crown", color: "info" },
-                { label: "Bàn trống sẵn sàng", value: available, format: "number", icon: "check", color: "success" },
-                { label: "Bàn cần dọn gấp", value: toClean, format: "number", icon: "warning", color: "danger" },
-                { label: "Hoá đơn chờ thanh toán", value: pendingBills, format: "number", icon: "coins", color: "warning" },
+                {
+                  label: "Bàn đang phục vụ",
+                  value: serving,
+                  format: "number",
+                  icon: "crown",
+                  color: "info",
+                  description: "Khách đang dùng bữa tại sảnh và vườn",
+                },
+                {
+                  label: "Bàn trống sẵn sàng",
+                  value: available,
+                  format: "number",
+                  icon: "check",
+                  color: "success",
+                  description: "Có thể xếp khách vãng lai ngay",
+                },
+                {
+                  label: "Bàn cần dọn gấp",
+                  value: toClean,
+                  format: "number",
+                  icon: "warning",
+                  color: "danger",
+                  description: "Khách vừa thanh toán, chờ thu dọn",
+                },
+                {
+                  label: "Hoá đơn chờ thanh toán",
+                  value: pendingBills,
+                  format: "number",
+                  icon: "coins",
+                  color: "warning",
+                  description: "Đã in phiếu tạm tính cho khách",
+                },
               ],
             };
           },
