@@ -29,6 +29,7 @@ import {
 export default defineIndustry({
   id: "dao-tao",
   name: "Trung tâm đào tạo",
+  shortName: "Đào tạo",
   description:
     "Điều phối lớp học theo khoá, quản lý hồ sơ học viên, phân công giáo viên, theo dõi công nợ học phí và điểm danh từng buổi.",
   icon: "blocks",

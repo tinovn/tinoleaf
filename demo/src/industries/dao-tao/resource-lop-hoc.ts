@@ -76,9 +76,29 @@ export const lopHocResource: DemoResourceSpec = {
         { id: "dt-kpi-open", label: "Đang tuyển sinh", format: "number", icon: "flag", color: "warning", filter_tab: "tuyen-sinh" },
         { id: "dt-kpi-active", label: "Lớp đang giảng dạy", format: "number", icon: "blocks", color: "info", filter_tab: "dang-hoc" },
         { id: "dt-kpi-students", label: "Tổng học viên ghi danh", format: "number", icon: "users", color: "success" },
-        { id: "dt-kpi-avg-fee", label: "Học phí trung bình mỗi khoá", format: "money", currency: "VND", icon: "coins", color: "info" },
+        { id: "dt-kpi-avg-fee", label: "Học phí bình quân khoá", format: "money", currency: "VND", icon: "coins", color: "info" },
       ],
+      charts_label: "Xem biểu đồ phân bổ lớp học",
     },
+    charts: [
+      {
+        type: "chart",
+        schema: {
+          type: "chart",
+          id: "dt-list-chart-status",
+          title: "Lớp học theo trạng thái",
+          variant: "donut",
+          format: "number",
+        },
+        compute: ({ db }) => {
+          const all = db.records("lop-hoc");
+          return {
+            labels: CLASS_STATUS_BADGES.map((b) => b.label),
+            series: [{ name: "Số lớp", values: CLASS_STATUS_BADGES.map((b) => all.filter((r) => r.status === b.value).length) }],
+          };
+        },
+      },
+    ],
     compute: (db) => {
       const all = db.records("lop-hoc");
       const openCount = all.filter((r) => r.status === "tuyen_sinh").length;
@@ -86,12 +106,32 @@ export const lopHocResource: DemoResourceSpec = {
       const totalStudents = all.reduce((s, r) => s + Number(r.enrolled_count ?? 0), 0);
       const avgFee = all.length > 0 ? Math.round(all.reduce((s, r) => s + Number(r.tuition_fee ?? 0), 0) / all.length) : 0;
       return [
-        { id: "dt-kpi-open", value: openCount },
-        { id: "dt-kpi-active", value: activeCount },
-        { id: "dt-kpi-students", value: totalStudents },
-        { id: "dt-kpi-avg-fee", value: avgFee },
+        { id: "dt-kpi-open", value: openCount, note: "Nhấp để lọc lớp tuyển sinh" },
+        { id: "dt-kpi-active", value: activeCount, note: "Nhấp để lọc lớp đang học" },
+        { id: "dt-kpi-students", value: totalStudents, note: "Khớp tổng sĩ số toàn bộ lớp" },
+        { id: "dt-kpi-avg-fee", value: avgFee, note: "Tính trên toàn bộ khoá học" },
       ];
     },
+  },
+  quickViewInfolist: {
+    columns: 1,
+    sections: [
+      {
+        title: "Tóm tắt lớp học",
+        columns: 1,
+        entries: [
+          { type: "text", name: "code", label: "Mã lớp", mono: true, copyable: true },
+          { type: "badge", name: "status", label: "Trạng thái", options: CLASS_STATUS_BADGES },
+          { type: "badge", name: "program", label: "Bộ môn", options: PROGRAM_BADGES },
+          { type: "text", name: "teacher.name", label: "Giáo viên phụ trách" },
+          { type: "text", name: "room", label: "Phòng học" },
+          { type: "text", name: "schedule_text", label: "Lịch học hằng tuần" },
+          { type: "date", name: "start_date", label: "Ngày khai giảng", format: "date", lunar: true },
+          { type: "number", name: "enrolled_count", label: "Sĩ số hiện tại", suffix: "học viên" },
+          { type: "money", name: "tuition_fee", label: "Học phí trọn khoá", currency: "VND" },
+        ],
+      },
+    ],
   },
   table: {
     quick_view: true,
