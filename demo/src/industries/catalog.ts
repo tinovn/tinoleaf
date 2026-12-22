@@ -61,6 +61,16 @@ export const DEMO_INDUSTRIES: readonly DemoIndustryCatalogEntry[] = [
     corners: "soft",
     load: () => import("./cho-thue-nha/index.ts"),
   },
+  {
+    id: "gara",
+    name: "Gara ô tô",
+    description: "Điều phối phiếu sửa chữa theo cầu nâng, hồ sơ xe của khách, tồn kho phụ tùng, đội ngũ thợ kỹ thuật và lịch hẹn bảo dưỡng.",
+    icon: "gear",
+    palette: "amber",
+    font: "plex",
+    corners: "soft",
+    load: () => import("./gara/index.ts"),
+  },
 ];
 
 export const ALL_DEMO_PANEL_IDS: readonly Slug[] = Array.from(
