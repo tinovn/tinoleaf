@@ -8,5 +8,5 @@ fonts/inter-latin-latin-ext-vietnamese.woff2 115848 bytes, gzip 115826
 fonts/jetbrains-mono-latin-latin-ext-vietnamese.woff2 35812 bytes, gzip 35845
 fonts/nunito-latin-latin-ext-vietnamese.woff2 45128 bytes, gzip 44947
 fonts/source-sans-3-latin-latin-ext-vietnamese.woff2 107176 bytes, gzip 107208
-tinoleaf.css 110800 bytes, gzip 19479
-tinoleaf.js 945961 bytes, gzip 268230
+tinoleaf.css 110868 bytes, gzip 19493
+tinoleaf.js 946933 bytes, gzip 268475
