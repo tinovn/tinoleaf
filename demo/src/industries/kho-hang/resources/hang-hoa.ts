@@ -75,22 +75,48 @@ export const hangHoaResource: DemoResourceSpec = {
   listKpis: {
     spec: {
       items: [
-        { id: "kh-kpi-total", label: "Mặt hàng đang quản lý", format: "number", icon: "cube", color: "info" },
+        { id: "kh-kpi-total", label: "Mặt hàng đang quản lý", format: "number", icon: "cube", color: "info", filter_tab: "tat-ca" },
         { id: "kh-kpi-low", label: "Dưới mức tối thiểu", format: "number", icon: "warning", color: "warning", filter_tab: "sap-het" },
         { id: "kh-kpi-empty", label: "Đã hết tồn kho", format: "number", icon: "flag", color: "danger", filter_tab: "het-hang" },
         { id: "kh-kpi-value", label: "Tổng giá trị tồn kho", format: "money", currency: "VND", icon: "coins", color: "success" },
       ],
+      charts_label: "Xem biểu đồ phân bổ mức tồn",
     },
+    charts: [
+      {
+        type: "chart",
+        schema: {
+          type: "chart",
+          id: "kh-list-chart-stock-status",
+          title: "Phân bổ mặt hàng theo mức tồn",
+          variant: "donut",
+          format: "number",
+        },
+        compute: ({ db }) => {
+          const all = db.records("hang-hoa");
+          return {
+            labels: STOCK_STATUS_BADGES.map((b) => b.label),
+            series: [
+              {
+                name: "Số mặt hàng",
+                values: STOCK_STATUS_BADGES.map((b) => all.filter((r) => r.stock_status === b.value).length),
+              },
+            ],
+            summary: `${all.length.toLocaleString("vi-VN")} mã`,
+          };
+        },
+      },
+    ],
     compute: (db) => {
       const all = db.records("hang-hoa");
       const low = all.filter((r) => Number(r.stock_qty ?? 0) > 0 && Number(r.stock_qty ?? 0) <= Number(r.min_stock ?? 0)).length;
       const empty = all.filter((r) => Number(r.stock_qty ?? 0) <= 0).length;
       const value = all.reduce((s, r) => s + Number(r.stock_qty ?? 0) * Number(r.unit_cost ?? 0), 0);
       return [
-        { id: "kh-kpi-total", value: all.length },
-        { id: "kh-kpi-low", value: low },
-        { id: "kh-kpi-empty", value: empty },
-        { id: "kh-kpi-value", value },
+        { id: "kh-kpi-total", value: all.length, note: "Toàn bộ danh mục đang theo dõi" },
+        { id: "kh-kpi-low", value: low, note: "Cần lên kế hoạch đặt bổ sung" },
+        { id: "kh-kpi-empty", value: empty, note: "Ưu tiên nhập kho khẩn cấp" },
+        { id: "kh-kpi-value", value, note: "Tính theo đơn giá vốn bình quân" },
       ];
     },
   },
@@ -286,6 +312,26 @@ export const hangHoaResource: DemoResourceSpec = {
               { type: "money", name: "unit_cost", label: "Đơn giá vốn bình quân", required: true, currency: "VND", min: 0, default: 150_000, in_words: true },
             ],
           },
+        ],
+      },
+    ],
+  },
+  quickViewInfolist: {
+    columns: 1,
+    sections: [
+      {
+        title: "Tóm tắt tồn kho mặt hàng",
+        columns: 1,
+        entries: [
+          { type: "text", name: "code", label: "Mã hàng hoá", mono: true, copyable: true },
+          { type: "badge", name: "stock_status", label: "Tình trạng tồn", options: STOCK_STATUS_BADGES },
+          { type: "text", name: "name", label: "Tên hàng hoá" },
+          { type: "badge", name: "category", label: "Nhóm vật tư", options: CATEGORY_BADGES },
+          { type: "text", name: "bin_location", label: "Vị trí kệ chứa", mono: true },
+          { type: "text", name: "supplier.name", label: "Nhà cung cấp chính" },
+          { type: "number", name: "stock_qty", label: "Tồn thực tế" },
+          { type: "number", name: "min_stock", label: "Định mức tối thiểu" },
+          { type: "money", name: "inventory_value", label: "Giá trị tồn kho", currency: "VND" },
         ],
       },
     ],

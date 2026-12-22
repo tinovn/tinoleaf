@@ -11,7 +11,6 @@ import {
   demoOrganization,
   demoPerson,
   demoPhone,
-  randomWorkHoursIso,
   vnd,
   workHoursIso,
 } from "../../data";
@@ -176,7 +175,7 @@ export function seedVanChuyen({ anchorDate }: DemoSeedContext): DemoSeedData {
     const pickupHour = todaySlot ? todaySlot.hour : 8 + (i % 5);
     const pickupAt = todaySlot
       ? workHoursIso(anchorDate, 0, todaySlot.hour, todaySlot.minute)
-      : randomWorkHoursIso(rng, anchorDate, dayOffset);
+      : workHoursIso(anchorDate, dayOffset, pickupHour, (i % 2) * 30);
     const promisedAt = workHoursIso(anchorDate, dayOffset + (Number(route.distance_km) > 40 ? 2 : 1), 17, 0);
 
     let status: string;
@@ -194,7 +193,7 @@ export function seedVanChuyen({ anchorDate }: DemoSeedContext): DemoSeedData {
 
     const deliveredAt =
       status === "da_giao"
-        ? workHoursIso(anchorDate, dayOffset, Math.min(17, pickupHour + 2), 45)
+        ? workHoursIso(anchorDate, dayOffset, Math.min(17, pickupHour + 3), 45)
         : null;
 
     const weightKg = Number((35 + (i % 16) * 18.5).toFixed(1));

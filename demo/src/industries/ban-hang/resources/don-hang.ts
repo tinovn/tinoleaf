@@ -107,9 +107,35 @@ export const donHangResource: DemoResourceSpec = {
         { id: "bh-kpi-today", label: "Đơn hàng hôm nay", format: "number", icon: "clock", color: "info", filter_tab: "hom-nay" },
         { id: "bh-kpi-pending", label: "Chờ xác nhận", format: "number", icon: "warning", color: "warning", filter_tab: "cho-xac-nhan" },
         { id: "bh-kpi-processing", label: "Đang gói và giao", format: "number", icon: "send", color: "info", filter_tab: "dang-xu-ly" },
-        { id: "bh-kpi-revenue", label: "Tổng doanh thu hoàn tất", format: "money", currency: "VND", icon: "coins", color: "success" },
+        { id: "bh-kpi-revenue", label: "Doanh thu hoàn tất", format: "money", currency: "VND", icon: "coins", color: "success", filter_tab: "hoan-tat" },
       ],
+      charts_label: "Xem biểu đồ cơ cấu kênh bán",
     },
+    charts: [
+      {
+        type: "chart",
+        schema: {
+          type: "chart",
+          id: "bh-list-chart-channel-donut",
+          title: "Tỉ trọng đơn theo kênh bán",
+          variant: "donut",
+          format: "number",
+        },
+        compute: ({ db }) => {
+          const all = db.records("don-hang");
+          return {
+            labels: CHANNEL_BADGES.map((b) => b.label),
+            series: [
+              {
+                name: "Số đơn hàng",
+                values: CHANNEL_BADGES.map((b) => all.filter((r) => r.channel === b.value).length),
+              },
+            ],
+            summary: `${all.length.toLocaleString("vi-VN")} đơn`,
+          };
+        },
+      },
+    ],
     compute: (db) => {
       const all = db.records("don-hang");
       const todayCount = all.filter((r) => toHoChiMinhDate(r.ordered_at) === db.anchorDate).length;
@@ -119,10 +145,10 @@ export const donHangResource: DemoResourceSpec = {
         .filter((r) => r.status === "hoan_tat")
         .reduce((sum, r) => sum + Number(r.total_amount ?? 0), 0);
       return [
-        { id: "bh-kpi-today", value: todayCount, note: `Ngày ${db.anchorDate}` },
-        { id: "bh-kpi-pending", value: pendingCount },
-        { id: "bh-kpi-processing", value: processingCount },
-        { id: "bh-kpi-revenue", value: revenue },
+        { id: "bh-kpi-today", value: todayCount, note: "Phát sinh trong ngày làm việc" },
+        { id: "bh-kpi-pending", value: pendingCount, note: "Cần xác nhận để chuyển đóng gói" },
+        { id: "bh-kpi-processing", value: processingCount, note: "Đang soạn kiện và giao tới khách" },
+        { id: "bh-kpi-revenue", value: revenue, note: "Tổng thành tiền các đơn hoàn tất" },
       ];
     },
   },
@@ -493,6 +519,30 @@ export const donHangResource: DemoResourceSpec = {
               { type: "textarea", name: "note", label: "Ghi chú đơn hàng", span: "full", rows: 2, max_length: 260 },
             ],
           },
+        ],
+      },
+    ],
+  },
+  infolistEntryVisible: (entryName, record) => {
+    if (entryName === "promotion.code") return Boolean(record.promotion_id);
+    if (entryName === "shipping_fee") return Number(record.shipping_fee ?? 0) > 0;
+    return true;
+  },
+  quickViewInfolist: {
+    columns: 1,
+    sections: [
+      {
+        title: "Tóm tắt đơn hàng",
+        columns: 1,
+        entries: [
+          { type: "text", name: "code", label: "Mã đơn hàng", mono: true, copyable: true },
+          { type: "badge", name: "status", label: "Trạng thái", options: ORDER_STATUS_BADGES },
+          { type: "text", name: "customer.name", label: "Khách hàng" },
+          { type: "badge", name: "channel", label: "Kênh bán", options: CHANNEL_BADGES },
+          { type: "date", name: "ordered_at", label: "Thời điểm đặt", format: "datetime" },
+          { type: "badge", name: "payment_status", label: "Thu tiền", options: PAYMENT_STATUS_BADGES },
+          { type: "money", name: "discount_amount", label: "Tiền giảm khuyến mãi", currency: "VND" },
+          { type: "money", name: "total_amount", label: "Tổng thanh toán", currency: "VND", in_words: true },
         ],
       },
     ],

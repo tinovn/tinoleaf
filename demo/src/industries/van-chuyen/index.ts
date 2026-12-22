@@ -39,6 +39,7 @@ function buildPeriodBuckets(period: DemoPeriodWindow): Array<{ label: string; fr
 export default defineIndustry({
   id: "van-chuyen",
   name: "Vận chuyển",
+  shortName: "Vận chuyển",
   description:
     "Điều phối vận đơn theo tuyến, quản lý đội tài xế và lịch bảo trì xe, cùng quy trình đối soát tiền thu hộ minh bạch.",
   icon: "send",

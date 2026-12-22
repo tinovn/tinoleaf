@@ -44,6 +44,7 @@ function buildPeriodBuckets(period: DemoPeriodWindow): Array<{ label: string; fr
 export default defineIndustry({
   id: "ban-hang",
   name: "Cửa hàng bán lẻ",
+  shortName: "Bán hàng",
   description:
     "Theo dõi đơn hàng tại quầy và trực tuyến, tồn sản phẩm, phân hạng khách hàng thân thiết và chương trình khuyến mãi.",
   icon: "tag",

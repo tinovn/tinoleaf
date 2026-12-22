@@ -78,11 +78,37 @@ export const vanDonResource: DemoResourceSpec = {
     spec: {
       items: [
         { id: "vc-kpi-today", label: "Vận đơn hôm nay", format: "number", icon: "clock", color: "info", filter_tab: "hom-nay" },
-        { id: "vc-kpi-transit", label: "Đang luân chuyển", format: "number", icon: "send", color: "info", filter_tab: "dang-giao" },
-        { id: "vc-kpi-cod-open", label: "Tiền thu hộ chưa đối soát", format: "money", currency: "VND", icon: "coins", color: "warning" },
-        { id: "vc-kpi-freight", label: "Tổng cước phí vận chuyển", format: "money", currency: "VND", icon: "card", color: "success" },
+        { id: "vc-kpi-transit", label: "Đang giao trên tuyến", format: "number", icon: "send", color: "info", filter_tab: "dang-giao" },
+        { id: "vc-kpi-cod-open", label: "Thu hộ chưa đối soát", format: "money", currency: "VND", icon: "coins", color: "warning" },
+        { id: "vc-kpi-freight", label: "Tổng cước vận chuyển", format: "money", currency: "VND", icon: "card", color: "success", filter_tab: "da-giao" },
       ],
+      charts_label: "Xem biểu đồ tiến độ vận đơn",
     },
+    charts: [
+      {
+        type: "chart",
+        schema: {
+          type: "chart",
+          id: "vc-list-chart-status",
+          title: "Cơ cấu trạng thái vận đơn",
+          variant: "donut",
+          format: "number",
+        },
+        compute: ({ db }) => {
+          const all = db.records("van-don");
+          return {
+            labels: SHIPMENT_STATUS_BADGES.map((b) => b.label),
+            series: [
+              {
+                name: "Số vận đơn",
+                values: SHIPMENT_STATUS_BADGES.map((b) => all.filter((r) => r.status === b.value).length),
+              },
+            ],
+            summary: `${all.length.toLocaleString("vi-VN")} đơn`,
+          };
+        },
+      },
+    ],
     compute: (db) => {
       const all = db.records("van-don");
       const todayCount = all.filter((r) => toHoChiMinhDate(r.pickup_at) === db.anchorDate).length;
@@ -94,10 +120,10 @@ export const vanDonResource: DemoResourceSpec = {
         .filter((r) => r.status !== "hoan_hang")
         .reduce((s, r) => s + Number(r.shipping_fee ?? 0), 0);
       return [
-        { id: "vc-kpi-today", value: todayCount, note: `Ngày ${db.anchorDate}` },
-        { id: "vc-kpi-transit", value: inTransit },
-        { id: "vc-kpi-cod-open", value: openCod },
-        { id: "vc-kpi-freight", value: totalFreight },
+        { id: "vc-kpi-today", value: todayCount, note: "Phát sinh lịch lấy trong ngày" },
+        { id: "vc-kpi-transit", value: inTransit, note: "Đang được tài xế vận chuyển" },
+        { id: "vc-kpi-cod-open", value: openCod, note: "Đơn đã giao chờ chốt bảng đối soát" },
+        { id: "vc-kpi-freight", value: totalFreight, note: "Cước phí toàn bộ đơn không hoàn" },
       ];
     },
   },
@@ -373,6 +399,29 @@ export const vanDonResource: DemoResourceSpec = {
               { type: "textarea", name: "notes", label: "Ghi chú điều phối", span: "full", rows: 2 },
             ],
           },
+        ],
+      },
+    ],
+  },
+  infolistEntryVisible: (entryName, record) => {
+    if (entryName === "delivered_at") return Boolean(record.delivered_at);
+    return true;
+  },
+  quickViewInfolist: {
+    columns: 1,
+    sections: [
+      {
+        title: "Tóm tắt vận đơn",
+        columns: 1,
+        entries: [
+          { type: "text", name: "code", label: "Mã vận đơn", mono: true, copyable: true },
+          { type: "badge", name: "status", label: "Trạng thái", options: SHIPMENT_STATUS_BADGES },
+          { type: "text", name: "recipient_name", label: "Người nhận" },
+          { type: "text", name: "recipient_phone", label: "Điện thoại người nhận", copyable: true },
+          { type: "text", name: "route.name", label: "Tuyến vận chuyển" },
+          { type: "text", name: "driver.name", label: "Tài xế phụ trách" },
+          { type: "money", name: "shipping_fee", label: "Cước phí", currency: "VND" },
+          { type: "money", name: "cod_amount", label: "Tiền thu hộ", currency: "VND", in_words: true },
         ],
       },
     ],

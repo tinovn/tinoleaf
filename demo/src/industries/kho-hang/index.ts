@@ -44,6 +44,7 @@ function buildPeriodBuckets(period: DemoPeriodWindow): Array<{ label: string; fr
 export default defineIndustry({
   id: "kho-hang",
   name: "Kho hàng",
+  shortName: "Kho hàng",
   description:
     "Kiểm soát tồn kho theo vị trí kệ, lập phiếu nhập xuất cập nhật tồn trực tiếp, kiểm kê chênh lệch và cảnh báo hàng sắp hết.",
   icon: "cube",
