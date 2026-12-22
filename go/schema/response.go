@@ -293,6 +293,20 @@ type LoginRequest struct {
 	Remember bool   `json:"remember,omitzero"`
 }
 
+// ForgotPasswordRequest is the JSON request body of POST {path}/_forgot-password.
+type ForgotPasswordRequest struct {
+	Email string `json:"email"`
+}
+
+// ResetPasswordRequest is the JSON request body of POST {path}/_reset-password: the email and token of the
+// reset link, and the new password twice.
+type ResetPasswordRequest struct {
+	Email                string `json:"email"`
+	Token                string `json:"token"`
+	Password             string `json:"password"`
+	PasswordConfirmation string `json:"password_confirmation"`
+}
+
 // BulkActionRequest is the JSON request body of POST {path}/_action/{resource}/bulk_delete.
 type BulkActionRequest struct {
 	IDs []string `json:"ids"`

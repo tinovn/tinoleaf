@@ -41,6 +41,10 @@ pub(crate) enum Text {
     NewPasswordTooShort,
     NewPasswordTooLong,
     PasswordConfirmationMismatch,
+    EmailInvalid,
+    ResetLinkSent,
+    ResetLinkInvalid,
+    PasswordResetDone,
     ProfileTitle,
     UnknownBrowser,
     On,
@@ -105,6 +109,14 @@ impl Text {
             (Self::UnknownBrowser, Locale::En) => "Unknown browser",
             (Self::On, Locale::Vi) => "trên",
             (Self::On, Locale::En) => "on",
+            (Self::EmailInvalid, Locale::Vi) => "Email không đúng định dạng.",
+            (Self::EmailInvalid, Locale::En) => "Enter a valid email address.",
+            (Self::ResetLinkSent, Locale::Vi) => "Nếu email có tài khoản, liên kết đặt lại mật khẩu đã được gửi.",
+            (Self::ResetLinkSent, Locale::En) => "If an account has this email, a password reset link has been sent.",
+            (Self::ResetLinkInvalid, Locale::Vi) => "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.",
+            (Self::ResetLinkInvalid, Locale::En) => "This password reset link is invalid or has expired.",
+            (Self::PasswordResetDone, Locale::Vi) => "Đã đặt lại mật khẩu. Đăng nhập bằng mật khẩu mới.",
+            (Self::PasswordResetDone, Locale::En) => "Your password has been reset. Sign in with the new password.",
             (Self::EmailRequired, Locale::Vi) => "Nhập email.",
             (Self::EmailRequired, Locale::En) => "Enter your email.",
             (Self::PasswordRequired, Locale::Vi) => "Nhập mật khẩu.",
@@ -524,5 +536,33 @@ pub(crate) mod repeater {
             Locale::Vi => format!("Mỗi mục dài tối đa {max} ký tự."),
             Locale::En => format!("Each item may have at most {max} characters."),
         }
+    }
+}
+
+/// Subject and plain-text body of the default "reset your password" email.
+pub(crate) fn password_reset_mail(
+    locale: Locale,
+    brand: &str,
+    email: &str,
+    minutes: u32,
+    url: &str,
+) -> (String, String) {
+    match locale {
+        Locale::Vi => (
+            format!("Đặt lại mật khẩu {brand}"),
+            format!(
+                "Xin chào,\n\nCó yêu cầu đặt lại mật khẩu cho tài khoản {email} tại {brand}.\n\n\
+                 Mở liên kết sau để đặt mật khẩu mới. Liên kết hết hạn sau {minutes} phút và chỉ dùng được một lần:\n\
+                 {url}\n\nNếu bạn không yêu cầu, hãy bỏ qua thư này; mật khẩu hiện tại không đổi.\n"
+            ),
+        ),
+        Locale::En => (
+            format!("Reset your {brand} password"),
+            format!(
+                "Hello,\n\nSomeone asked to reset the password of the account {email} at {brand}.\n\n\
+                 Open this link to choose a new password. It expires in {minutes} minutes and works once:\n\
+                 {url}\n\nIf you did not ask for this, ignore this email; your current password stays the same.\n"
+            ),
+        ),
     }
 }

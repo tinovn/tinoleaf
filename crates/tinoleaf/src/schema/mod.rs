@@ -43,8 +43,9 @@ pub use profile::{
 pub use relation::{AttachRequest, DetachRequest, RelationCan, RelationKind, RelationManager};
 pub use response::{
     ActionRequest, ActionResult, BulkActionRequest, CellUpdateRequest, ContextChoices, ContextOption, ErrorBody,
-    FileItem, InfolistRecord, LoginRequest, Me, Notification, NotificationStatus, Options, OptionsRequest, Record,
-    RecordInput, ReorderRequest, Row, RowCan, Rows, Saved, ValidationError,
+    FileItem, ForgotPasswordRequest, InfolistRecord, LoginRequest, Me, Notification, NotificationStatus, Options,
+    OptionsRequest, Record, RecordInput, ReorderRequest, ResetPasswordRequest, Row, RowCan, Rows, Saved,
+    ValidationError,
 };
 pub use search::{GlobalSearchConfig, GlobalSearchHit, GlobalSearchResponse};
 pub use table::{

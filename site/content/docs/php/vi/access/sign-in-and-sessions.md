@@ -34,6 +34,7 @@ php artisan make:tinoleaf-user
 Lệnh tương tác hỏi tên, email (bắt buộc hợp lệ) và mật khẩu tối thiểu 12 ký tự, băm bằng `Hash::make()`, đặt `is_admin = true` và `email_verified_at = now()` rồi lưu vào bảng `users`.
 
 :::cards
+- access/password-reset | Quên mật khẩu | Link đặt lại mật khẩu dùng một lần qua email, không lộ email nào có tài khoản, có giới hạn lượt.
 - access/security-headers-and-csrf | Header bảo mật và CSRF | Xem chi tiết CSP, header chống nhúng khung và cookie CSRF của Laravel.
 - production | Triển khai production | Cấu hình `TrustProxies` và `CACHE_STORE` dùng chung trên máy chủ PHP-FPM.
 :::

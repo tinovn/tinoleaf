@@ -30,12 +30,16 @@ trap 'exit 130' INT TERM
 
 export APP_ENV=local
 export APP_DEBUG=false
+export APP_URL="http://127.0.0.1:$port"
 export APP_BASE_PATH="$shop"
 export DB_CONNECTION=sqlite
 export DATABASE_URL="sqlite://$data/shop.sqlite?mode=rwc"
 export SESSION_DRIVER=database
 export CACHE_STORE=database
 export QUEUE_CONNECTION=sync
+# Emails (the password reset link) go to the log on stderr, where the e2e reads them.
+export MAIL_MAILER=log
+export LOG_CHANNEL=stderr
 export SERVER_HOST=127.0.0.1
 export SERVER_PORT="$port"
 APP_KEY="$("$bin" key:generate --show)"

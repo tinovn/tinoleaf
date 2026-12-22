@@ -172,11 +172,20 @@ func TestPanelMistakesStopTheApp(t *testing.T) {
 		"environment label": {panel().EnvironmentLabel(strings.Repeat("a", 41)), "EnvironmentLabel must be 1 to 40 characters"},
 		"short password":    {panel().Profile(NewProfile().PasswordMinLength(6)), "PasswordMinLength(6) must be 8 to 128"},
 		"issuer colon":      {panel().Profile(NewProfile().TwoFactor("Tiệm: Lá")), "TwoFactor(issuer) needs 1 to 60 characters without `:`"},
-		"same model":        {panel().Resource(products(plainTable)).Resource(func() *Resource[checkProduct, checkUser] { r := products(plainTable); r.Slug = "items"; return r }()), "a model has one resource in a panel"},
-		"no query":          {panel().Resource(noQuery), "no Query"},
-		"per page":          {panel().Resource(products(func(p *checkProduct) *Table { return plainTable(p).PerPage(30) })), "PerPage(30)"},
-		"foreign field":     {panel().Resource(products(func(p *checkProduct) *Table { return NewTable().Column(col(&other.Name)) })), "is not a column field of tinoleaf.checkProduct"},
-		"odd searchable":    {panel().Resource(products(func(p *checkProduct) *Table { return NewTable().Column(col(&p.Odd).searchable()) })), "searchable column `odd-name`"},
+		"reset ttl":         {panel().PasswordReset(NewPasswordReset[checkUser]().TTLMinutes(10)), "TTLMinutes(10) must be 15 to 120"},
+		"reset length":      {panel().PasswordReset(NewPasswordReset[checkUser]().MinPasswordLength(6)), "MinPasswordLength(6) must be 8 to 128"},
+		"reset weaker":      {panel().Profile(NewProfile().PasswordMinLength(14)).PasswordReset(NewPasswordReset[checkUser]().MinPasswordLength(10)), "below the profile's PasswordMinLength(14)"},
+		"reset base url":    {panel().PasswordReset(NewPasswordReset[checkUser]().BaseURL("shop.example.com")), "must be an absolute http(s) URL"},
+		"reset slug": {panel().PasswordReset(NewPasswordReset[checkUser]()).Resource(func() *Resource[checkProduct, checkUser] {
+			r := products(plainTable)
+			r.Slug = "reset-password"
+			return r
+		}()), "the slug `reset-password` is the password reset page's"},
+		"same model":     {panel().Resource(products(plainTable)).Resource(func() *Resource[checkProduct, checkUser] { r := products(plainTable); r.Slug = "items"; return r }()), "a model has one resource in a panel"},
+		"no query":       {panel().Resource(noQuery), "no Query"},
+		"per page":       {panel().Resource(products(func(p *checkProduct) *Table { return plainTable(p).PerPage(30) })), "PerPage(30)"},
+		"foreign field":  {panel().Resource(products(func(p *checkProduct) *Table { return NewTable().Column(col(&other.Name)) })), "is not a column field of tinoleaf.checkProduct"},
+		"odd searchable": {panel().Resource(products(func(p *checkProduct) *Table { return NewTable().Column(col(&p.Odd).searchable()) })), "searchable column `odd-name`"},
 		"non-string searchable relation": {panel().Resource(categories()).Resource(products(func(p *checkProduct) *Table {
 			return NewTable().Column(col(&p.CategoryID).categoryIDTitle().searchable())
 		})), "must target a string field"},
@@ -715,5 +724,29 @@ func TestV113LoginHeroAndContextPickerCheckRules(t *testing.T) {
 		ContextPicker(NewContextPicker(strings.Repeat("đ", 40), "/quan-ly/_don-vi-lam-viec"))
 	if _, err := valid.check(); err != nil {
 		t.Fatalf("valid v1.13 panel failed check: %v", err)
+	}
+}
+
+func TestPasswordResetNeedsALongAppKey(t *testing.T) {
+	short := laraveltest.Config()
+	short.App.Key = "base64:short"
+	_, err := laravel.New(laravel.Options{Config: short, Env: config.NewEnv(nil), Packages: []laravel.Package{
+		New(panel().PasswordReset(NewPasswordReset[checkUser]())),
+	}})
+	if err == nil || !strings.Contains(err.Error(), "shorter than 32 characters") {
+		t.Fatalf("laravel.New with a short APP_KEY: %v", err)
+	}
+	if _, err := laravel.New(laravel.Options{Config: laraveltest.Config(), Env: config.NewEnv(nil), Packages: []laravel.Package{
+		New(panel().PasswordReset(NewPasswordReset[checkUser]())),
+	}}); err != nil {
+		t.Fatalf("laravel.New with the test APP_KEY: %v", err)
+	}
+	// A fresh install has no key yet: the app starts so that key:generate can run.
+	missing := laraveltest.Config()
+	missing.App.Key = ""
+	if _, err := laravel.New(laravel.Options{Config: missing, Env: config.NewEnv(nil), Packages: []laravel.Package{
+		New(panel().PasswordReset(NewPasswordReset[checkUser]())),
+	}}); err != nil {
+		t.Fatalf("laravel.New without APP_KEY: %v", err)
 	}
 }

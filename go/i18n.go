@@ -42,6 +42,10 @@ const (
 	textNewPasswordTooShort
 	textNewPasswordTooLong
 	textPasswordConfirmationMismatch
+	textEmailInvalid
+	textResetLinkSent
+	textResetLinkInvalid
+	textPasswordResetDone
 	textProfileTitle
 	textUnknownBrowser
 	textOn
@@ -101,21 +105,34 @@ var texts = map[text][2]string{ // {vi, en}
 	textNewPasswordTooShort:          {"Mật khẩu mới cần ít nhất %d ký tự.", "The new password needs at least %d characters."},
 	textNewPasswordTooLong:           {"Mật khẩu mới quá dài: tối đa 72 byte (chữ có dấu tính 2 đến 3 byte).", "The new password is too long: at most 72 bytes."},
 	textPasswordConfirmationMismatch: {"Mật khẩu nhập lại không khớp.", "The passwords do not match."},
-	textProfileTitle:                 {"Hồ sơ và bảo mật", "Profile and security"},
-	textUnknownBrowser:               {"Trình duyệt không rõ", "Unknown browser"},
-	textOn:                           {"trên", "on"},
-	textPasswordRequired:             {"Nhập mật khẩu.", "Enter your password."},
-	textNoPanelAccess:                {"Tài khoản này không được vào khu quản trị.", "This account may not use the admin area."},
-	textChoiceNotAllowed:             {"Lựa chọn này không có trong danh sách.", "This choice is not in the list."},
-	textDashboard:                    {"Tổng quan", "Dashboard"},
-	textCreate:                       {"Thêm", "New"},
-	textSearchTooLong:                {"Từ khoá tìm kiếm dài tối đa 100 ký tự.", "The search text may have at most 100 characters."},
-	textUnknownSort:                  {"Bảng không sắp xếp được theo cột này.", "The table cannot be sorted by this column."},
-	textUnknownDirection:             {"Chiều sắp xếp là asc hoặc desc.", "The sort direction is asc or desc."},
-	textUnknownFilter:                {"Bộ lọc hoặc giá trị lọc không hợp lệ.", "The filter or its value is not valid."},
-	textInvalidFilterRules:           {"Điều kiện lọc nâng cao không hợp lệ.", "The advanced filter rules are not valid."},
-	textIdsCount:                     {"Chọn từ 1 đến 100 bản ghi.", "Select from 1 to 100 records."},
-	textReasonTooLong:                {"Lý do dài tối đa 1.000 ký tự.", "The reason may have at most 1,000 characters."},
+	textEmailInvalid:                 {"Email không đúng định dạng.", "Enter a valid email address."},
+	textResetLinkSent: {
+		"Nếu email có tài khoản, liên kết đặt lại mật khẩu đã được gửi.",
+		"If an account has this email, a password reset link has been sent.",
+	},
+	textResetLinkInvalid: {
+		"Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.",
+		"This password reset link is invalid or has expired.",
+	},
+	textPasswordResetDone: {
+		"Đã đặt lại mật khẩu. Đăng nhập bằng mật khẩu mới.",
+		"Your password has been reset. Sign in with the new password.",
+	},
+	textProfileTitle:       {"Hồ sơ và bảo mật", "Profile and security"},
+	textUnknownBrowser:     {"Trình duyệt không rõ", "Unknown browser"},
+	textOn:                 {"trên", "on"},
+	textPasswordRequired:   {"Nhập mật khẩu.", "Enter your password."},
+	textNoPanelAccess:      {"Tài khoản này không được vào khu quản trị.", "This account may not use the admin area."},
+	textChoiceNotAllowed:   {"Lựa chọn này không có trong danh sách.", "This choice is not in the list."},
+	textDashboard:          {"Tổng quan", "Dashboard"},
+	textCreate:             {"Thêm", "New"},
+	textSearchTooLong:      {"Từ khoá tìm kiếm dài tối đa 100 ký tự.", "The search text may have at most 100 characters."},
+	textUnknownSort:        {"Bảng không sắp xếp được theo cột này.", "The table cannot be sorted by this column."},
+	textUnknownDirection:   {"Chiều sắp xếp là asc hoặc desc.", "The sort direction is asc or desc."},
+	textUnknownFilter:      {"Bộ lọc hoặc giá trị lọc không hợp lệ.", "The filter or its value is not valid."},
+	textInvalidFilterRules: {"Điều kiện lọc nâng cao không hợp lệ.", "The advanced filter rules are not valid."},
+	textIdsCount:           {"Chọn từ 1 đến 100 bản ghi.", "Select from 1 to 100 records."},
+	textReasonTooLong:      {"Lý do dài tối đa 1.000 ký tự.", "The reason may have at most 1,000 characters."},
 	textActionNoneAllowed: {
 		"Không bản ghi nào đã chọn được chạy thao tác này.",
 		"None of the selected records may run this action.",
@@ -479,4 +496,16 @@ func periodMaxDaysText(locale Locale, maxDays int) string {
 		return fmt.Sprintf("The date range may span at most %d days.", maxDays)
 	}
 	return fmt.Sprintf("Khoảng thời gian tối đa %d ngày.", maxDays)
+}
+
+// passwordResetMail is the subject and plain-text body of the default "reset your password" email.
+func passwordResetMail(locale Locale, brand, email string, minutes int, link string) (string, string) {
+	if locale == En {
+		return "Reset your " + brand + " password", fmt.Sprintf("Hello,\n\nSomeone asked to reset the password of the account %s at %s.\n\n"+
+			"Open this link to choose a new password. It expires in %d minutes and works once:\n%s\n\n"+
+			"If you did not ask for this, ignore this email; your current password stays the same.\n", email, brand, minutes, link)
+	}
+	return "Đặt lại mật khẩu " + brand, fmt.Sprintf("Xin chào,\n\nCó yêu cầu đặt lại mật khẩu cho tài khoản %s tại %s.\n\n"+
+		"Mở liên kết sau để đặt mật khẩu mới. Liên kết hết hạn sau %d phút và chỉ dùng được một lần:\n%s\n\n"+
+		"Nếu bạn không yêu cầu, hãy bỏ qua thư này; mật khẩu hiện tại không đổi.\n", email, brand, minutes, link)
 }

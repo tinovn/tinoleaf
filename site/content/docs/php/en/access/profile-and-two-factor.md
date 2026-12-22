@@ -20,7 +20,7 @@ The profile page mounts at `{path}/profile` from the account menu. Signed-in use
 
 ## Password change {#password-change}
 
-`POST {path}/_profile/password` accepts current password, new password, and confirmation. More than `5` wrong current-password attempts in `15` minutes return `429`. On success, the current session rotates its ID and all other sessions and remember cookies are revoked.
+`POST {path}/_profile/password` accepts current password, new password, and confirmation. More than `5` wrong current-password attempts in `15` minutes return `429`. On success, the current session rotates its ID and all other sessions and remember cookies are revoked. Users who forgot their password reset it from the sign-in page when the panel turns on password reset (the "Forgot password" page); the minimum length there is never lower than here.
 
 ## Two-factor authentication (TOTP) {#two-factor}
 

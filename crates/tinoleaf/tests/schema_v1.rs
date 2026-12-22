@@ -65,6 +65,8 @@ fn check_rust_type(def: &str, name: &str, value: &Value) {
         "TableWidgetData" => round_trip::<TableWidgetData>(name, value),
         "ChartWidgetData" => round_trip::<ChartWidgetData>(name, value),
         "LoginRequest" => round_trip::<LoginRequest>(name, value),
+        "ForgotPasswordRequest" => round_trip::<ForgotPasswordRequest>(name, value),
+        "ResetPasswordRequest" => round_trip::<ResetPasswordRequest>(name, value),
         "BulkActionRequest" => round_trip::<BulkActionRequest>(name, value),
         "ReorderRequest" => round_trip::<ReorderRequest>(name, value),
         "RecordInput" => round_trip::<RecordInput>(name, value),

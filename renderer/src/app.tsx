@@ -10,7 +10,9 @@ import { useChromeColor } from "./brand/chrome-tokens";
 import { useHeroColor } from "./brand/hero-tokens";
 import { TextProvider } from "./i18n";
 import { useLocaleChoice } from "./i18n/use-locale";
+import { ForgotPasswordPage } from "./pages/forgot-password-page";
 import { LoginPage } from "./pages/login-page";
+import { ResetPasswordPage } from "./pages/reset-password-page";
 import { SchemaPage } from "./pages/schema-page";
 import { PanelShell } from "./shell/panel-shell";
 import { useTheme } from "./shell/use-theme";
@@ -28,7 +30,7 @@ export interface AppProps {
 
 export function App({ boot, router, api, queryClient }: AppProps) {
   const location = useLocation(router);
-  const route = parseRoute(location.pathname, boot.panel.path);
+  const route = parseRoute(location.pathname, boot.panel.path, boot.password_reset === true);
   const link = useMemo(() => createRouterLink(router), [router]);
   const searchParams = useMemo<SearchParamsAdapter>(
     () => ({
@@ -46,6 +48,7 @@ export function App({ boot, router, api, queryClient }: AppProps) {
   useChromeColor(boot.panel.brand.chrome_color, theme);
   useHeroColor(boot.panel.brand.color, boot.panel.brand.chrome_color, theme);
   const [locale, setLocale] = useLocaleChoice(boot.panel.locale);
+  const frame = { boot, theme, onToggleTheme: toggle, onLocale: setLocale };
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -60,14 +63,11 @@ export function App({ boot, router, api, queryClient }: AppProps) {
             >
               <ToastProvider>
                 {route.name === "login" ? (
-                  <LoginPage
-                    boot={boot}
-                    router={router}
-                    next={location.params.get("next")}
-                    theme={theme}
-                    onToggleTheme={toggle}
-                    onLocale={setLocale}
-                  />
+                  <LoginPage {...frame} router={router} next={location.params.get("next")} />
+                ) : route.name === "forgot-password" ? (
+                  <ForgotPasswordPage {...frame} />
+                ) : route.name === "reset-password" ? (
+                  <ResetPasswordPage {...frame} router={router} />
                 ) : (
                   <PanelShell
                     boot={boot}

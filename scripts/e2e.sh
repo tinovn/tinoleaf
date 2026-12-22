@@ -6,6 +6,8 @@
 # E2E_SHOP=go runs the same tests against the Go Shop (go/examples/shop/scripts/run-shop-e2e.sh) instead, and
 # E2E_SHOP=php against the PHP Shop (php/examples/shop/scripts/run-shop-e2e.sh).
 # Extra arguments go to Playwright (a spec file, --grep …).
+# Shop sends its emails to its log (MAIL_MAILER=log); E2E_MAIL_LOG names that file for password-reset.spec.ts:
+# Shop's own output for Rust and Go, storage/logs/laravel.log for PHP.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -20,12 +22,17 @@ pnpm install --frozen-lockfile >/dev/null
 node scripts/build-embed.mjs >/dev/null
 
 log=$(mktemp)
+E2E_MAIL_LOG="$log"
 case "${E2E_SHOP:-rust}" in
   rust) start=examples/shop/scripts/run-shop-e2e.sh ;;
   go) start=go/examples/shop/scripts/run-shop-e2e.sh ;;
-  php) start=php/examples/shop/scripts/run-shop-e2e.sh ;;
+  php)
+    start=php/examples/shop/scripts/run-shop-e2e.sh
+    E2E_MAIL_LOG="$PWD/php/examples/shop/storage/logs/laravel.log"
+    ;;
   *) echo "e2e: E2E_SHOP must be rust, go or php"; exit 2 ;;
 esac
+export E2E_MAIL_LOG
 "$start" "$port" >"$log" 2>&1 &
 shop=$!
 trap 'kill "$shop" 2>/dev/null || true; wait "$shop" 2>/dev/null || true; rm -f "$log"' EXIT

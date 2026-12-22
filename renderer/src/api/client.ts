@@ -14,6 +14,7 @@ import type {
   CsvImportFailed,
   CsvImportResult,
   FileItem,
+  ForgotPasswordRequest,
   GlobalSearchResponse,
   InfolistRecord,
   LoginChallengeResponse,
@@ -28,6 +29,7 @@ import type {
   RecordData,
   RecordInput,
   RecoveryCodesResponse,
+  ResetPasswordRequest,
   Rows,
   Saved,
   SessionsResponse,
@@ -618,6 +620,14 @@ export function createApiClient(options: ApiClientOptions) {
       request<LoginChallengeResponse | undefined>("POST", "_login", { body, guest: true }),
 
     loginTwoFactor: (code: string) => request<void>("POST", "_login/2fa", { body: { code }, guest: true }),
+
+    /** The same 200 whether or not the email has an account (http-contract.md §4). */
+    forgotPassword: (body: ForgotPasswordRequest) =>
+      request<ActionResult>("POST", "_forgot-password", { body, guest: true }),
+
+    /** 200 once the new password is stored; signs nobody in. Every bad link is one 422 on `token`. */
+    resetPassword: (body: ResetPasswordRequest) =>
+      request<ActionResult>("POST", "_reset-password", { body, guest: true }),
 
     changePassword: (body: PasswordChangeRequest) => request<void>("POST", "_profile/password", { body }),
 

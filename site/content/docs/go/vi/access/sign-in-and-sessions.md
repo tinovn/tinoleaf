@@ -36,6 +36,7 @@ go run . make:tinoleaf-user
 Lệnh cắt khoảng trắng email, đòi có `@`, kiểm tra mật khẩu tối thiểu 12 ký tự Unicode (`utf8.RuneCountInString`), băm bằng `hash.Make`, đặt `IsAdmin: true` cùng `EmailVerifiedAt` và tạo bản ghi người dùng.
 
 :::cards
+- access/password-reset | Quên mật khẩu | Link đặt lại mật khẩu dùng một lần qua email, không lộ email nào có tài khoản, có giới hạn lượt.
 - access/security-headers-and-csrf | Header bảo mật và CSRF | Xem chi tiết CSP, header chống nhúng khung và cookie CSRF mã hoá.
 - production | Triển khai production | Cấu hình `m.Proxies` và `CACHE_STORE` dùng chung trên máy chủ.
 :::
