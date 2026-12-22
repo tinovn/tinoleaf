@@ -1,4 +1,4 @@
-// tino-ui 2.22.1 (5dbf3c0). Không sửa tay: chạy sync
+// tino-ui 2.23.0 (3f28dfe). Không sửa tay: chạy sync
 // Tiện ích và kiểu dùng chung của các component.
 
 /** Ghép class, bỏ giá trị rỗng. */
