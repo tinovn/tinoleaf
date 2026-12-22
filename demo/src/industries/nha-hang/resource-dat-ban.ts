@@ -71,11 +71,31 @@ export const datBanResource: DemoResourceSpec = {
     spec: {
       items: [
         { id: "nh-kpi-today", label: "Bàn đặt hôm nay", format: "number", icon: "calendar", color: "info", filter_tab: "hom-nay" },
-        { id: "nh-kpi-guests", label: "Lượt khách dự kiến hôm nay", format: "number", icon: "users", color: "success" },
+        { id: "nh-kpi-guests", label: "Khách dự kiến hôm nay", format: "number", icon: "users", color: "success" },
         { id: "nh-kpi-dining", label: "Bàn đang dùng bữa", format: "number", icon: "crown", color: "info", filter_tab: "dang-dung-bua" },
         { id: "nh-kpi-deposit", label: "Tiền đặt cọc đang giữ", format: "money", currency: "VND", icon: "coins", color: "warning" },
       ],
+      charts_label: "Xem biểu đồ trạng thái đặt bàn",
     },
+    charts: [
+      {
+        type: "chart",
+        schema: {
+          type: "chart",
+          id: "nh-list-chart-status",
+          title: "Phân bổ lượt đặt bàn theo trạng thái",
+          variant: "donut",
+          format: "number",
+        },
+        compute: ({ db }) => {
+          const all = db.records("dat-ban");
+          return {
+            labels: RESERVATION_STATUS_BADGES.map((b) => b.label),
+            series: [{ name: "Lượt đặt", values: RESERVATION_STATUS_BADGES.map((b) => all.filter((r) => r.status === b.value).length) }],
+          };
+        },
+      },
+    ],
     compute: (db) => {
       const all = db.records("dat-ban");
       const todayRows = all.filter((r) => toHoChiMinhDate(r.reserved_at) === db.anchorDate);
@@ -85,12 +105,32 @@ export const datBanResource: DemoResourceSpec = {
         .filter((r) => r.status === "cho_xac_nhan" || r.status === "da_giu_ban" || r.status === "da_nhan_ban")
         .reduce((s, r) => s + Number(r.deposit_amount ?? 0), 0);
       return [
-        { id: "nh-kpi-today", value: todayRows.length },
-        { id: "nh-kpi-guests", value: todayGuests },
-        { id: "nh-kpi-dining", value: diningCount },
-        { id: "nh-kpi-deposit", value: heldDeposits },
+        { id: "nh-kpi-today", value: todayRows.length, note: "Nhấp để xem lịch hôm nay" },
+        { id: "nh-kpi-guests", value: todayGuests, note: "Tổng khách ca trưa và ca tối" },
+        { id: "nh-kpi-dining", value: diningCount, note: "Nhấp để lọc bàn đang phục vụ" },
+        { id: "nh-kpi-deposit", value: heldDeposits, note: "Cọc bàn tiệc và phòng riêng" },
       ];
     },
+  },
+  quickViewInfolist: {
+    columns: 1,
+    sections: [
+      {
+        title: "Tóm tắt lượt đặt bàn",
+        columns: 1,
+        entries: [
+          { type: "text", name: "code", label: "Mã đặt bàn", mono: true, copyable: true },
+          { type: "badge", name: "status", label: "Trạng thái", options: RESERVATION_STATUS_BADGES },
+          { type: "text", name: "guest_name", label: "Khách đặt bàn" },
+          { type: "text", name: "guest_phone", label: "Số điện thoại", copyable: true },
+          { type: "text", name: "table.name", label: "Bàn bố trí" },
+          { type: "date", name: "reserved_at", label: "Giờ nhận bàn", format: "datetime", lunar: true },
+          { type: "number", name: "party_size", label: "Số lượng khách", suffix: "khách" },
+          { type: "money", name: "deposit_amount", label: "Tiền đặt cọc", currency: "VND" },
+          { type: "text", name: "special_request", label: "Yêu cầu phục vụ" },
+        ],
+      },
+    ],
   },
   table: {
     quick_view: true,
