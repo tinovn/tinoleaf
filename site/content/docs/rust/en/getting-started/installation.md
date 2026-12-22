@@ -83,7 +83,7 @@ cargo run
 
 ## Optional package migrations {#optional-migrations}
 
-When enabling database notifications (`.database_notifications()`), two-step sign-in (`Profile::two_factor`), or server-persisted table customization (`.table_preferences()`), add migrations calling `tinoleaf::notifications::create_table(tx)`, `tinoleaf::two_factor::create_table(tx)`, and `tinoleaf::table_preferences::create_table(tx)` (table `tinoleaf_table_preferences`).
+When enabling database notifications (`.database_notifications()`), two-step sign-in (`Profile::two_factor`), server-persisted table customization (`.table_preferences()`), or saved filter shortcuts (`.saved_views(..)`), add migrations calling `tinoleaf::notifications::create_table(tx)`, `tinoleaf::two_factor::create_table(tx)`, `tinoleaf::table_preferences::create_table(tx)` (table `tinoleaf_table_preferences`), and `tinoleaf::saved_views::create_table(tx)` (table `tinoleaf_saved_views`).
 
 ## Troubleshooting startup checks {#troubleshooting}
 

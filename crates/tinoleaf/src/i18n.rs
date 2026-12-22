@@ -60,6 +60,11 @@ pub(crate) enum Text {
     CellRequestInvalid,
     CellColumnNotEditable,
     CellFieldLocked,
+    UnknownTab,
+    SavedViewBodyTooLarge,
+    SavedViewInvalidPayload,
+    SavedViewNameRequired,
+    SavedViewLimitReached,
 }
 
 impl Text {
@@ -165,6 +170,16 @@ impl Text {
             (Self::CellColumnNotEditable, Locale::En) => "This column cannot be edited inline.",
             (Self::CellFieldLocked, Locale::Vi) => "Trường này đang bị khoá trên bản ghi hiện tại.",
             (Self::CellFieldLocked, Locale::En) => "This field is locked on the current record.",
+            (Self::UnknownTab, Locale::Vi) => "Tab lọc không tồn tại trên bảng này.",
+            (Self::UnknownTab, Locale::En) => "This filter tab is not declared on the table.",
+            (Self::SavedViewBodyTooLarge, Locale::Vi) => "Nội dung lối tắt tối đa 16 KB.",
+            (Self::SavedViewBodyTooLarge, Locale::En) => "The shortcut payload may be at most 16 KB.",
+            (Self::SavedViewInvalidPayload, Locale::Vi) => "Dữ liệu lối tắt không hợp lệ.",
+            (Self::SavedViewInvalidPayload, Locale::En) => "The shortcut payload is not valid.",
+            (Self::SavedViewNameRequired, Locale::Vi) => "Nhập tên lối tắt (1 đến 60 ký tự).",
+            (Self::SavedViewNameRequired, Locale::En) => "Enter a shortcut name (1 to 60 characters).",
+            (Self::SavedViewLimitReached, Locale::Vi) => "Đã đạt giới hạn tối đa 50 lối tắt cho bảng này.",
+            (Self::SavedViewLimitReached, Locale::En) => "Reached the maximum of 50 shortcuts for this table.",
             (Self::UnknownTrashed, Locale::Vi) => "Bộ lọc thùng rác không hợp lệ.",
             (Self::UnknownTrashed, Locale::En) => "The trash filter is not valid.",
             (Self::UnknownRange, Locale::Vi) => "Biểu đồ không có khoảng thời gian này.",

@@ -352,6 +352,17 @@
       "summary": { "vi": "Ghép tối đa 10 điều kiện và/hoặc dạng câu tiếng Việt tự nhiên trong nút Bộ lọc, gom ngoặc kín an toàn.", "en": "Composes up to 10 flat all/any natural-language conditions inside the Filters popover with parenthesized SQL scope safety." }
     },
     {
+      "id": "table-shortcuts",
+      "slug": "tables/shortcuts-and-tabs",
+      "group": "filters",
+      "schemaType": "tabs",
+      "rustName": "TableTab & SavedViews",
+      "goName": "NewTableTab & NewSavedViews",
+      "phpName": "TableTab & SavedViews",
+      "title": { "vi": "Dải lối tắt & góc nhìn đã lưu", "en": "Shortcuts bar & saved views" },
+      "summary": { "vi": "Một dải PageTabs gộp các tab lọc định sẵn có huy hiệu đếm bất đồng bộ và các lối tắt cá nhân hoặc chia sẻ nhóm.", "en": "Unified PageTabs strip combining developer preset tabs with async scoped record counts and personal or team-shared shortcuts." }
+    },
+    {
       "id": "entry-text",
       "slug": "infolists/text-entry",
       "group": "entries",

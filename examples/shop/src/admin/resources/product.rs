@@ -41,6 +41,18 @@ impl Resource for ProductResource {
     fn table(table: Table<Product>) -> Table<Product> {
         table
             .customizable()
+            .saved_views()
+            .tab(TableTab::all("Tất cả"))
+            .tab(
+                TableTab::<Product, User>::make("active", "Đang bán")
+                    .query(|q, _user| q.filter(Product::is_visible.eq(true))),
+            )
+            .tab(
+                TableTab::<Product, User>::make("low-stock", "Sắp hết hàng")
+                    .query(|q, _user| q.filter(Product::stock.le(5)))
+                    .badge()
+                    .badge_color(Color::Danger),
+            )
             .column(ImageColumn::make(Product::image_path).label("Ảnh"))
             .column(
                 TextColumn::make(Product::name)

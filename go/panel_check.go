@@ -300,6 +300,9 @@ func (p *Panel[U]) checkPanel() (compiledPanel[U], error) {
 		if err := checkTableCustomizable(fmt.Sprintf("`%s` table", m.slug), m.table); err != nil {
 			return fail("%v", err)
 		}
+		if err := checkTableShortcuts(fmt.Sprintf("`%s` table", m.slug), m.table, m.model.Type, m.userType, p.hasSavedViews()); err != nil {
+			return fail("%v", err)
+		}
 		var relations []*compiledRelation
 		for _, c := range m.table.columns {
 			if c.searchable && !plainIdentifier(c.source.Name) {
@@ -762,6 +765,9 @@ func checkRelationManagers(m *resourceMeta, slugModels map[string]reflect.Type, 
 			return err
 		}
 		if err := checkTableCustomizable(fmt.Sprintf("`%s` table", whereRel), rel.table); err != nil {
+			return err
+		}
+		if err := checkNoTableShortcuts(fmt.Sprintf("`%s` table", whereRel), rel.table); err != nil {
 			return err
 		}
 		if rel.hasEmptyAction {
@@ -1549,6 +1555,65 @@ func checkTableCustomizable(whereTable string, tbl *compiledTable) error {
 	return nil
 }
 
+func checkTableShortcuts(whereTable string, tbl *compiledTable, modelType, userType reflect.Type, panelHasSavedViews bool) error {
+	if tbl.savedViews && !panelHasSavedViews {
+		return fmt.Errorf("%s: enables .SavedViews(), but the panel did not enable .SavedViews(tinoleaf.NewSavedViews[U]()).", whereTable)
+	}
+	if len(tbl.tabs) > savedViewsMaxTabsPerTable {
+		return fmt.Errorf("%s: declares %d tabs; at most %d tabs are allowed per table.", whereTable, len(tbl.tabs), savedViewsMaxTabsPerTable)
+	}
+	seenSlugs := make(map[string]bool, len(tbl.tabs))
+	for i, tab := range tbl.tabs {
+		if tab.nilEntry {
+			return fmt.Errorf("%s: nil TableTab at index %d.", whereTable, i+1)
+		}
+		slug := tab.schema.Slug
+		if !validSlug(slug) {
+			return fmt.Errorf("%s: tab slug `%s` must use lowercase letters, digits, and `-` (1 to 64 chars).", whereTable, slug)
+		}
+		if seenSlugs[slug] {
+			return fmt.Errorf("%s: two tabs use the slug `%s`.", whereTable, slug)
+		}
+		seenSlugs[slug] = true
+		if strings.TrimSpace(tab.schema.Label) == "" {
+			return fmt.Errorf("%s: tab `%s` label cannot be empty.", whereTable, slug)
+		}
+		if modelType != nil && tab.modelType != modelType {
+			return fmt.Errorf("%s: tab `%s` model type `%s` does not match table model `%s`.", whereTable, slug, tab.modelType, modelType)
+		}
+		if userType != nil && tab.userType != userType {
+			return fmt.Errorf("%s: tab `%s` user type `%s` does not match panel user `%s`.", whereTable, slug, tab.userType, userType)
+		}
+		if tab.schema.IsAll {
+			if tab.hasQuery {
+				return fmt.Errorf("%s: tab `%s` is marked as `all` and must not also declare .Query(..).", whereTable, slug)
+			}
+		} else if !tab.hasQuery {
+			return fmt.Errorf("%s: tab `%s` needs .Query(func(q, user) ...) (or use NewAllTableTab(..) for the unfiltered tab).", whereTable, slug)
+		}
+	}
+	if tbl.defaultTabExplicit {
+		def := tbl.schema.DefaultTab
+		if len(tbl.tabs) == 0 {
+			return fmt.Errorf("%s: .DefaultTab(%q) requires at least one .Tab(..) on the same table.", whereTable, def)
+		}
+		if !seenSlugs[def] {
+			return fmt.Errorf("%s: default_tab `%s` does not match any declared tab on this table.", whereTable, def)
+		}
+	}
+	return nil
+}
+
+func checkNoTableShortcuts(whereTable string, tbl *compiledTable) error {
+	if len(tbl.tabs) > 0 || tbl.defaultTabExplicit {
+		return fmt.Errorf("%s: preset .Tab(..) shortcuts are only supported on top-level resource list tables.", whereTable)
+	}
+	if tbl.savedViews {
+		return fmt.Errorf("%s: .SavedViews() is only supported on top-level resource list tables.", whereTable)
+	}
+	return nil
+}
+
 func checkTableEmptyAction(where string, tbl *compiledTable) error {
 	if tbl.emptyAction == nil {
 		return nil
@@ -1918,6 +1983,9 @@ func (b *PageTable[M, U]) compilePageTable(pageSlug string, resources []resource
 		return nil, err
 	}
 	if err := checkTableCustomizable(where, compiled); err != nil {
+		return nil, err
+	}
+	if err := checkNoTableShortcuts(where, compiled); err != nil {
 		return nil, err
 	}
 	isUserModel := runtime.m.model.Type == runtime.m.userType

@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { buildExportCsvParams } from "../../actions/export-csv";
-import type { FilterQuery, Table } from "../../schema";
+import type { FilterQuery, SavedViewItem, Table } from "../../schema";
 import {
+  applySavedViewState,
   defaultFilters,
   hasMissingDefaultFilters,
+  isListStateDirtyFromBaseline,
+  listStateToSavedViewState,
   readListState,
   resetListFilters,
+  selectPresetTab,
   setFilterRules,
   setTrashed,
   toRowsParams,
@@ -263,5 +267,79 @@ describe("DateRangeFilter and FilterQuery (?rules=)", () => {
     const noAdvParams = new URLSearchParams();
     noAdvParams.set("rules", JSON.stringify({ match: "all", rules: [{ field: "note", op: "is_empty" }] }));
     expect(readListState(noAdvParams, table).rules).toBeUndefined();
+  });
+});
+
+describe("preset tabs & saved views URL + baseline helpers (schema 1.16)", () => {
+  const shortcutsTable: Table = {
+    ...table,
+    advanced_filters: [{ name: "price", label: "Giá", kind: "money", currency: "VND" }],
+    tabs: [
+      { slug: "all", label: "Tất cả", badge: true, is_all: true },
+      { slug: "pending", label: "Chờ xử lý", badge: true, badge_color: "warning" },
+    ],
+    default_tab: "all",
+    saved_views: { can_share: true },
+  };
+
+  it("defaults to default_tab, omits default_tab from URL/_rows, and writes non-default ?tab=", () => {
+    const initial = readListState(new URLSearchParams(""), shortcutsTable);
+    expect(initial.tab).toBe("all");
+    expect(writeListState(initial, shortcutsTable).toString()).toBe("");
+    expect(toRowsParams(initial, shortcutsTable).tab).toBeUndefined();
+
+    const switched = selectPresetTab({ ...initial, page: 3 }, shortcutsTable, "pending");
+    expect(switched.tab).toBe("pending");
+    expect(switched.page).toBe(1);
+    expect(writeListState(switched, shortcutsTable).toString()).toBe("tab=pending");
+    expect(toRowsParams(switched, shortcutsTable).tab).toBe("pending");
+    expect(buildExportCsvParams(switched, undefined, shortcutsTable).tab).toBe("pending");
+  });
+
+  it("restores and captures SavedViewState and computes dirty status accurately", () => {
+    const view: SavedViewItem = {
+      id: "42",
+      name: "Giá cao",
+      is_shared: true,
+      can_manage: true,
+      state: {
+        tab: "pending",
+        q: "kem",
+        filters: { visible: "true" },
+        rules: { match: "all", rules: [{ field: "price", op: "gte", value: 100000 }] },
+        sort: "price",
+        dir: "desc",
+      },
+    };
+    const base = readListState(new URLSearchParams("page=4"), shortcutsTable);
+    const applied = applySavedViewState(base, shortcutsTable, view);
+    expect(applied).toMatchObject({
+      page: 1,
+      tab: "pending",
+      view: "42",
+      q: "kem",
+      filters: { visible: "true" },
+      sort: { key: "price", dir: "desc" },
+    });
+    expect(isListStateDirtyFromBaseline(applied, shortcutsTable, view)).toBe(false);
+
+    const modified = { ...applied, q: "kem dâu" };
+    expect(isListStateDirtyFromBaseline(modified, shortcutsTable, view)).toBe(true);
+    expect(listStateToSavedViewState(modified, shortcutsTable)).toEqual({
+      tab: "pending",
+      q: "kem dâu",
+      filters: { visible: "true" },
+      rules: view.state.rules,
+      sort: "price",
+      dir: "desc",
+    });
+
+    // Switching back to a preset tab exits the saved view and clears its filters.
+    const backToAll = selectPresetTab(applied, shortcutsTable, "all");
+    expect(backToAll.view).toBeUndefined();
+    expect(backToAll.tab).toBe("all");
+    expect(backToAll.q).toBe("");
+    expect(backToAll.rules).toBeUndefined();
+    expect(isListStateDirtyFromBaseline(backToAll, shortcutsTable, undefined)).toBe(false);
   });
 });

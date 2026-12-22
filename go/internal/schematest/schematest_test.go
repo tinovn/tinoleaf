@@ -24,6 +24,12 @@ func defOf(file string) string {
 	if strings.HasPrefix(file, "table-preference.") {
 		return "TablePreferencePayload"
 	}
+	if strings.HasPrefix(file, "saved-views-list.") {
+		return "SavedViewsListResponse"
+	}
+	if strings.HasPrefix(file, "tab-counts.") {
+		return "TabCountsResponse"
+	}
 	kebab, _, _ := strings.Cut(strings.TrimSuffix(file, ".json"), ".")
 	var b strings.Builder
 	for _, part := range strings.Split(kebab, "-") {

@@ -1,6 +1,8 @@
 package tinoleaf
 
 import (
+	"context"
+
 	"go.laravel.com/auth"
 
 	"github.com/tinovn/tinoleaf/go/schema"
@@ -57,6 +59,7 @@ type Panel[U auth.Authenticatable] struct {
 	databaseNotifications    bool
 	notificationsPollSeconds int
 	tablePreferences         bool
+	savedViews               *SavedViews[U]
 
 	area             schema.PanelArea
 	environmentLabel string
@@ -201,6 +204,22 @@ func (p *Panel[U]) NotificationsPollSeconds(seconds int) *Panel[U] {
 func (p *Panel[U]) TablePreferences() *Panel[U] {
 	p.tablePreferences = true
 	return p
+}
+
+// SavedViews enables personal and team-shared table shortcuts persisted in the table created by
+// CreateSavedViewsTable (schema/v1 1.16). Team sharing is denied by default unless cfg.CanShare(..) is set.
+func (p *Panel[U]) SavedViews(cfg *SavedViews[U]) *Panel[U] {
+	if cfg == nil {
+		cfg = NewSavedViews[U]()
+	}
+	p.savedViews = cfg
+	return p
+}
+
+func (p *Panel[U]) hasSavedViews() bool { return p.savedViews != nil }
+
+func (p *Panel[U]) canShareViews(ctx context.Context, user *U) (bool, error) {
+	return p.savedViews.allowsShare(ctx, user)
 }
 
 // StaffArea draws the staff area: a staff badge on the top bar and the sign-in page, for panels the shop's

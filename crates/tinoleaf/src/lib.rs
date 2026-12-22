@@ -30,6 +30,7 @@ mod relation_manager;
 pub mod renderer;
 mod request_context;
 mod resource;
+pub mod saved_views;
 pub mod schema;
 mod search;
 mod table;
@@ -70,11 +71,13 @@ pub use relation_manager::{BelongsToManyRelation, ForeignKeyColumn, HasManyRelat
 pub use renderer::Renderer;
 pub use request_context::RequestContext;
 pub use resource::Resource;
+pub use saved_views::SavedViews;
 pub use schema::{
-    Choice, ContextChoices, ContextOption, LoginHero, RepeaterItem, SCHEMA_VERSION, TableCustomizableSpec,
-    TableDensity, TablePreferencePayload,
+    Choice, ContextChoices, ContextOption, LoginHero, RepeaterItem, SCHEMA_VERSION, SavedViewItem, SavedViewState,
+    SavedViewsCapability, SavedViewsListResponse, TabCountsResponse, TableCustomizableSpec, TableDensity,
+    TablePreferencePayload, TableTabSpec,
 };
-pub use table::Table;
+pub use table::{Table, TableTab};
 pub use widget::{
     ChartData, ChartSeries, ChartWidget, DashboardPeriod, DashboardWidget, PeriodKind, PeriodQuery, ResolvedPeriod,
     Stat, StatValue, StatsWidget, TableWidget, WidgetContext,
@@ -96,9 +99,9 @@ pub mod prelude {
         ForceDeleteAction, Form, HeaderAction, ImageColumn, ImageEntry, Infolist, InfolistSection, JsonEntry,
         JsonInput, MoneyColumn, MoneyEntry, MoneyInput, MultiSelect, NoInput, NumberColumn, NumberEntry, NumberInput,
         OptionsContext, PageForm, PageFormContext, PageTable, Panel, PasswordReset, PeriodKind, Profile, Radio,
-        RelationManager, Repeater, ResolvedPeriod, Resource, ResourceAction, RestoreAction, Section, Select,
-        SelectFilter, Stat, StatValue, StatsWidget, Tab, Table, TableWidget, Tabs, TagsInput, TernaryFilter,
-        TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn, TypedInput, Untyped, ViewAction, When,
-        WidgetContext,
+        RelationManager, Repeater, ResolvedPeriod, Resource, ResourceAction, RestoreAction, SavedViews, Section,
+        Select, SelectFilter, Stat, StatValue, StatsWidget, Tab, Table, TableTab, TableWidget, Tabs, TagsInput,
+        TernaryFilter, TextColumn, TextEntry, TextInput, Textarea, Toggle, ToggleColumn, TypedInput, Untyped,
+        ViewAction, When, WidgetContext,
     };
 }

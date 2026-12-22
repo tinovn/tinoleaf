@@ -214,6 +214,26 @@ impl Resource for OrderResource {
         // docs:start order-table-customizable
         table
             .customizable()
+            // docs:start order-shortcuts-tabs
+            .saved_views()
+            .tab(TableTab::all("Tất cả").badge())
+            .tab(
+                TableTab::<Order, User>::make("pending", "Chờ xử lý")
+                    .query(|q, _user| q.filter(Order::status.eq(OrderStatus::New)))
+                    .badge()
+                    .badge_color(Color::Warning),
+            )
+            .tab(
+                TableTab::<Order, User>::make("shipping", "Đang giao")
+                    .query(|q, _user| q.filter(Order::status.eq(OrderStatus::Ship)))
+                    .badge()
+                    .badge_color(Color::Info),
+            )
+            .tab(
+                TableTab::<Order, User>::make("cancelled", "Đã huỷ")
+                    .query(|q, _user| q.filter(Order::status.eq(OrderStatus::Cancel))),
+            )
+            // docs:end
             // docs:start order-table-columns
             // docs:start order-code-link
             .column(
@@ -249,8 +269,7 @@ impl Resource for OrderResource {
             .filter(
                 SelectFilter::make(Order::status)
                     .label("Trạng thái")
-                    .options(status_choices())
-                    .chips(),
+                    .options(status_choices()),
             )
             .filter(DateRangeFilter::make(Order::placed_at).label("Ngày đặt").presets())
             .advanced_filters()

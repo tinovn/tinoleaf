@@ -2,7 +2,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Number, Value};
 
 use super::action::{BulkAction, CustomAction, RowAction};
-use super::common::{Breakpoint, Choice, Color, is_false};
+use super::common::{Breakpoint, Choice, Color, Icon, is_false};
 use super::csv::{CsvExportSpec, CsvImportSpec};
 
 fn deserialize_const_true<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
@@ -379,6 +379,84 @@ pub struct TablePreferencePayload {
     pub density: TableDensity,
 }
 
+/// One developer-defined preset tab in a table's shortcuts bar (`schema/v1` 1.16).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TableTabSpec {
+    pub slug: String,
+    pub label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<Icon>,
+    #[serde(
+        default,
+        skip_serializing_if = "is_false",
+        deserialize_with = "deserialize_const_true"
+    )]
+    pub badge: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub badge_color: Option<Color>,
+    #[serde(
+        default,
+        skip_serializing_if = "is_false",
+        deserialize_with = "deserialize_const_true"
+    )]
+    pub is_all: bool,
+}
+
+/// Capability flags for user-saved shortcuts on `Table.saved_views` (`schema/v1` 1.16).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedViewsCapability {
+    pub can_share: bool,
+}
+
+/// Captured list state stored in a personal or team-shared shortcut (`schema/v1` 1.16).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedViewState {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tab: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub q: Option<String>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub filters: std::collections::BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rules: Option<FilterQuery>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dir: Option<SortDirection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub column_order: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hidden_columns: Vec<String>,
+}
+
+/// One personal or team-shared shortcut returned by `/_views/{resource}` (`schema/v1` 1.16).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedViewItem {
+    pub id: String,
+    pub name: String,
+    pub is_shared: bool,
+    pub can_manage: bool,
+    pub state: SavedViewState,
+}
+
+/// Response of `GET {path}/_views/{resource}` (`schema/v1` 1.16).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedViewsListResponse {
+    pub items: Vec<SavedViewItem>,
+}
+
+/// Response of `GET {path}/_tab-counts/{resource}` (`schema/v1` 1.16).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TabCountsResponse {
+    pub counts: std::collections::BTreeMap<String, u64>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Table {
     pub columns: Vec<Column>,
@@ -415,4 +493,13 @@ pub struct Table {
     /// Column visibility, column ordering, and row density customization configuration.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub customizable: Option<TableCustomizableSpec>,
+    /// Developer-defined preset tabs rendered in the shortcuts bar (`?tab=<slug>`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tabs: Vec<TableTabSpec>,
+    /// Default preset tab slug when `?tab=` is omitted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_tab: Option<String>,
+    /// User-saved shortcut capabilities when both the panel and table enable `saved_views`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saved_views: Option<SavedViewsCapability>,
 }

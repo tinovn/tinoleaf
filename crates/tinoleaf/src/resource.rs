@@ -21,14 +21,15 @@ use crate::field::FieldSpec;
 use crate::form::{Form, FormSpec};
 use crate::http::relations::{self, RelationOp, RelationReply};
 use crate::http::support::{fields_and_key, forbidden};
-use crate::http::{actions, cell_edit, csv, options, records, rows, search, trash, uploads};
+use crate::http::{actions, cell_edit, csv, options, records, rows, saved_views, search, trash, uploads};
 use crate::infolist::{Infolist, InfolistSpec};
 use crate::link_url::checked_optional_url;
 use crate::panel::Panel;
 use crate::relation_manager::{RelationCheckInfo, RelationManager};
 use crate::schema::{
     ActionResult, Choice, CsvImportFailed, CustomAction, GlobalSearchHit, Icon, InfolistRecord, Locale, Record,
-    RelationCan, RelationKind, RelationManager as RelationManagerSchema, ResourceMeta, RowCan, Saved,
+    RelationCan, RelationKind, RelationManager as RelationManagerSchema, ResourceMeta, RowCan, Saved, SavedViewState,
+    TabCountsResponse,
 };
 use crate::table::{Table, TableSpec};
 
@@ -172,6 +173,13 @@ pub(crate) trait ErasedResource<U>: Send + Sync {
     fn can_view_any(&self, user: &U) -> bool;
     fn can_create(&self, user: &U) -> bool;
     fn navigation_badge<'a>(&'a self, user: &'a U) -> BoxFuture<'a, laravel::Result<Option<u64>>>;
+    fn tab_counts<'a>(&'a self, user: &'a U) -> BoxFuture<'a, laravel::Result<TabCountsResponse>>;
+    fn validate_saved_view_state(
+        &self,
+        panel: &Panel<U>,
+        user: &U,
+        raw_state: &Value,
+    ) -> laravel::Result<SavedViewState>;
     fn rows<'a>(
         &'a self,
         panel: &'a Panel<U>,
@@ -447,6 +455,20 @@ impl<R: Resource> ErasedResource<R::User> for Erased<R> {
 
     fn navigation_badge<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, laravel::Result<Option<u64>>> {
         Box::pin(R::navigation_badge(user))
+    }
+
+    fn tab_counts<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, laravel::Result<TabCountsResponse>> {
+        let table = R::table(Table::new()).into_spec();
+        Box::pin(async move { saved_views::tab_counts_for::<R>(user, &table).await })
+    }
+
+    fn validate_saved_view_state(
+        &self,
+        panel: &Panel<R::User>,
+        user: &R::User,
+        raw_state: &Value,
+    ) -> laravel::Result<SavedViewState> {
+        saved_views::validate_state_for::<R>(panel, user, raw_state)
     }
 
     fn rows<'a>(

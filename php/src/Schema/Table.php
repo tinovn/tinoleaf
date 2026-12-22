@@ -21,6 +21,7 @@ final readonly class Table implements JsonSerializable
      * @param  list<BulkAction>  $bulk_actions
      * @param  list<CustomAction>  $header_actions
      * @param  list<FilterFieldSpec>  $advanced_filters
+     * @param  list<TableTabSpec>  $tabs
      */
     public function __construct(
         #[OneOf(Column::class)]
@@ -44,5 +45,9 @@ final readonly class Table implements JsonSerializable
         #[ListOf(FilterFieldSpec::class)]
         public array $advanced_filters = [],
         public ?TableCustomizableSpec $customizable = null,
+        #[ListOf(TableTabSpec::class)]
+        public array $tabs = [],
+        public ?string $default_tab = null,
+        public ?SavedViewsCapability $saved_views = null,
     ) {}
 }

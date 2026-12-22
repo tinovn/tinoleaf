@@ -302,6 +302,13 @@ final class ResourceInspector
             throw PanelConfigurationException::forPanel($panelId, $e->getMessage());
         }
 
+        if ($table->hasSavedViews() && ! $panel->hasSavedViews()) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "`{$slug}` table: enables ->savedViews(), but the panel did not enable ->savedViews(SavedViews::make()).",
+            );
+        }
+
         if ($hasInfolist) {
             self::checkInfolist($panelId, $slug, $infolist, $modelClass, $registeredModels);
         }
@@ -1666,6 +1673,7 @@ final class ResourceInspector
             $childHidden = array_map(strval(...), $childProto->getHidden());
             self::checkColumns($panelId, $whereRel, $relTable->getColumns(), $childModelClass, $registeredModels);
             self::checkNoEditableColumns($panelId, "{$whereRel} table", $relTable->getColumns());
+            self::checkNoTableShortcuts($panelId, "{$whereRel} table", $relTable);
             self::checkFilters($panelId, $whereRel, $relTable->getFilters(), $childModelClass, $registeredModels);
             self::checkAdvancedFilters($panelId, $whereRel, $relTable, $childModelClass, $childHidden, $registeredModels);
 
@@ -1980,6 +1988,22 @@ final class ResourceInspector
         return $out;
     }
 
+    public static function checkNoTableShortcuts(string $panelId, string $whereTable, Table $table): void
+    {
+        if ($table->getTabs() !== [] || $table->getExplicitDefaultTab() !== null) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "{$whereTable}: preset ->tab(..) shortcuts are only supported on top-level resource list tables.",
+            );
+        }
+        if ($table->hasSavedViews()) {
+            throw PanelConfigurationException::forPanel(
+                $panelId,
+                "{$whereTable}: ->savedViews() is only supported on top-level resource list tables.",
+            );
+        }
+    }
+
     /**
      * Validates a standalone `CustomPage` declaration at boot: mandatory `canAccess`, header actions,
      * widget groups, read-only `PageTable`s, `PageForm`s (mandatory `canSave` when `save` is set),
@@ -2203,6 +2227,7 @@ final class ResourceInspector
         } catch (InvalidArgumentException|LogicException $e) {
             throw PanelConfigurationException::forPanel($panelId, $e->getMessage());
         }
+        self::checkNoTableShortcuts($panelId, $where, $table);
 
         if ($table->getColumns() === []) {
             throw PanelConfigurationException::forPanel(

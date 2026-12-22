@@ -4,6 +4,7 @@ use std::future::Future;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
+use laravel::db::Builder;
 use laravel::model::{Column, Model, UpdateBuilder};
 
 use crate::action::{
@@ -17,8 +18,9 @@ use crate::filter::{FilterField, FilterSpec, TableFilter};
 use crate::form::FormSpec;
 use crate::resource::BoxFuture;
 use crate::schema::{
-    self, BulkAction, Choice, ColumnKind, EditableCellKind, EditableCellSpec, EmptyState, EmptyStateAction, FieldKind,
-    RowAction, Sort, SortDirection, TableCustomizableSpec, TableDensity,
+    self, BulkAction, Choice, Color, ColumnKind, EditableCellKind, EditableCellSpec, EmptyState, EmptyStateAction,
+    FieldKind, Icon, RowAction, SavedViewsCapability, Sort, SortDirection, TableCustomizableSpec, TableDensity,
+    TableTabSpec,
 };
 use crate::value::OrderValue;
 
@@ -60,6 +62,9 @@ pub struct Table<M> {
     default_density: TableDensity,
     default_hidden: Vec<String>,
     locked_columns: Vec<String>,
+    tabs: Vec<TabSpec>,
+    default_tab: Option<String>,
+    saved_views: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -88,6 +93,9 @@ impl<M> Default for Table<M> {
             default_density: TableDensity::Default,
             default_hidden: Vec::new(),
             locked_columns: Vec::new(),
+            tabs: Vec::new(),
+            default_tab: None,
+            saved_views: false,
             model: PhantomData,
         }
     }
@@ -95,6 +103,10 @@ impl<M> Default for Table<M> {
 
 impl<M: Model> Table<M> {
     pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn make() -> Self {
         Self::default()
     }
 
@@ -313,6 +325,39 @@ impl<M: Model> Table<M> {
         self
     }
 
+    /// Adds a developer-defined preset tab to the table's `"Lối tắt"` bar (`?tab=<slug>`, schema/v1 1.16).
+    #[must_use]
+    pub fn tab<U: 'static>(mut self, tab: TableTab<M, U>) -> Self {
+        self.tabs.push(tab.spec);
+        self
+    }
+
+    /// Adds multiple developer-defined preset tabs to the table's `"Lối tắt"` bar.
+    #[must_use]
+    pub fn tabs<I, U: 'static>(mut self, tabs: I) -> Self
+    where
+        I: IntoIterator<Item = TableTab<M, U>>,
+    {
+        self.tabs.extend(tabs.into_iter().map(|t| t.spec));
+        self
+    }
+
+    /// Overrides the default active tab slug when the URL omits `?tab=` (defaults to the first declared tab).
+    #[must_use]
+    pub fn default_tab(mut self, slug: impl Into<String>) -> Self {
+        self.default_tab = Some(slug.into());
+        self
+    }
+
+    /// Enables user-saved personal and team-shared shortcuts on this table (`/_views/{resource}`, schema/v1 1.16).
+    ///
+    /// Requires `Panel::saved_views(..)` on the owning panel (checked at boot).
+    #[must_use]
+    pub fn saved_views(mut self) -> Self {
+        self.saved_views = true;
+        self
+    }
+
     /// The table as schema v1.
     pub fn schema(&self) -> schema::Table {
         self.clone().into_spec().schema
@@ -344,6 +389,12 @@ impl<M: Model> Table<M> {
             &self.filters,
             &self.explicit_advanced_filters,
         );
+        let tab_schemas: Vec<TableTabSpec> = self.tabs.iter().map(|t| t.schema.clone()).collect();
+        let default_tab = if tab_schemas.is_empty() {
+            self.default_tab
+        } else {
+            self.default_tab.or_else(|| tab_schemas.first().map(|t| t.slug.clone()))
+        };
         let schema = schema::Table {
             columns: self.columns.iter().map(|c| c.schema.clone()).collect(),
             filters: self.filters.iter().map(|f| f.schema.clone()).collect(),
@@ -359,6 +410,9 @@ impl<M: Model> Table<M> {
             reorderable,
             advanced_filters: advanced_filters.iter().map(|f| f.schema.clone()).collect(),
             customizable: None,
+            tabs: tab_schemas,
+            default_tab,
+            saved_views: None,
         };
         let mut spec = TableSpec {
             schema,
@@ -379,6 +433,8 @@ impl<M: Model> Table<M> {
             default_density: self.default_density,
             default_hidden: self.default_hidden,
             locked_columns: self.locked_columns,
+            tabs: self.tabs,
+            saved_views: self.saved_views,
         };
         spec.schema.customizable = spec.build_customizable_spec(false);
         spec
@@ -501,6 +557,8 @@ pub(crate) struct TableSpec {
     pub(crate) default_density: TableDensity,
     pub(crate) default_hidden: Vec<String>,
     pub(crate) locked_columns: Vec<String>,
+    pub(crate) tabs: Vec<TabSpec>,
+    pub(crate) saved_views: bool,
 }
 
 #[allow(dead_code)] // Typed lookups used by the HTTP action dispatcher, row capability projection, and options endpoint.
@@ -711,5 +769,202 @@ impl TableSpec {
                 *slot = None;
             }
         }
+    }
+
+    /// Removes resource-list-only shortcuts metadata (`tabs`, `default_tab`, `saved_views`) when a
+    /// resource table is inherited by a relation manager.
+    pub(crate) fn strip_shortcuts(&mut self) {
+        self.tabs.clear();
+        self.saved_views = false;
+        self.schema.tabs.clear();
+        self.schema.default_tab = None;
+        self.schema.saved_views = None;
+    }
+
+    /// Builds `Table.saved_views` capability for `_schema` when both panel and table enable `saved_views`.
+    pub(crate) fn build_saved_views_capability<U: Send + Sync + 'static>(
+        &self,
+        panel: &crate::panel::Panel<U>,
+        user: &U,
+    ) -> Option<SavedViewsCapability> {
+        if !self.saved_views || !panel.has_saved_views() {
+            return None;
+        }
+        Some(SavedViewsCapability {
+            can_share: panel.can_share_views(user),
+        })
+    }
+}
+
+pub(crate) trait TabQueryHook<M, U>: Send + Sync {
+    fn apply(&self, builder: Builder<M>, user: &U) -> Builder<M>;
+}
+
+type TabQuerySignature<M, U> = fn(Builder<M>, &U) -> Builder<M>;
+
+struct TypedTabQuery<M, U, F>(F, PhantomData<TabQuerySignature<M, U>>);
+
+impl<M, U, F> TabQueryHook<M, U> for TypedTabQuery<M, U, F>
+where
+    M: 'static,
+    U: Send + Sync + 'static,
+    F: Fn(Builder<M>, &U) -> Builder<M> + Send + Sync + 'static,
+{
+    fn apply(&self, builder: Builder<M>, user: &U) -> Builder<M> {
+        (self.0)(builder, user)
+    }
+}
+
+#[derive(Clone)]
+pub(crate) struct ErasedTabQuery {
+    pub(crate) user_type: (TypeId, &'static str),
+    inner: Arc<dyn Any + Send + Sync>,
+}
+
+impl fmt::Debug for ErasedTabQuery {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ErasedTabQuery")
+            .field("user_type", &self.user_type.1)
+            .finish()
+    }
+}
+
+impl ErasedTabQuery {
+    fn new<M, U, F>(filter: F) -> Self
+    where
+        M: 'static,
+        U: Send + Sync + 'static,
+        F: Fn(Builder<M>, &U) -> Builder<M> + Send + Sync + 'static,
+    {
+        let erased: Arc<dyn TabQueryHook<M, U>> = Arc::new(TypedTabQuery(filter, PhantomData));
+        Self {
+            user_type: (TypeId::of::<U>(), std::any::type_name::<U>()),
+            inner: Arc::new(erased),
+        }
+    }
+
+    fn as_hook<M: 'static, U: 'static>(&self) -> Option<&Arc<dyn TabQueryHook<M, U>>> {
+        self.inner.downcast_ref::<Arc<dyn TabQueryHook<M, U>>>()
+    }
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct TabSpec {
+    pub(crate) schema: TableTabSpec,
+    pub(crate) query: Option<ErasedTabQuery>,
+}
+
+impl TabSpec {
+    pub(crate) fn apply<M: 'static, U: 'static>(&self, builder: Builder<M>, user: &U) -> Builder<M> {
+        let Some(erased) = &self.query else {
+            return builder;
+        };
+        match erased.as_hook::<M, U>() {
+            Some(hook) => hook.apply(builder, user),
+            None => builder,
+        }
+    }
+}
+
+/// Developer-defined preset filter tab in a table's `"Lối tắt"` bar (`schema/v1` 1.16).
+///
+/// ```ignore
+/// Table::make()
+///     .tab(TableTab::all("Tất cả").badge())
+///     .tab(
+///         TableTab::<Order, User>::make("pending", "Chờ xử lý")
+///             .query(|q, _user| q.filter(Order::status.eq(OrderStatus::New)))
+///             .badge()
+///             .badge_color(Color::Warning),
+///     )
+/// ```
+#[derive(Clone, Debug)]
+pub struct TableTab<M, U = ()> {
+    pub(crate) spec: TabSpec,
+    marker: PhantomData<fn() -> (M, U)>,
+}
+
+impl<M: Model> TableTab<M, ()> {
+    /// Declares the unfiltered `"all"` tab (`slug = "all"`, `is_all = true`), showing every live record
+    /// within `R::query(user)`.
+    #[must_use]
+    pub fn all(label: impl Into<String>) -> Self {
+        Self {
+            spec: TabSpec {
+                schema: TableTabSpec {
+                    slug: "all".to_owned(),
+                    label: label.into(),
+                    icon: None,
+                    badge: false,
+                    badge_color: None,
+                    is_all: true,
+                },
+                query: None,
+            },
+            marker: PhantomData,
+        }
+    }
+}
+
+impl<M: Model, U> TableTab<M, U> {
+    /// Declares a named filter tab (`?tab=<slug>`). Combine with [`.query(..)`](Self::query) to narrow
+    /// `R::query(user)` on the server.
+    #[must_use]
+    pub fn make(slug: impl Into<String>, label: impl Into<String>) -> Self {
+        Self {
+            spec: TabSpec {
+                schema: TableTabSpec {
+                    slug: slug.into(),
+                    label: label.into(),
+                    icon: None,
+                    badge: false,
+                    badge_color: None,
+                    is_all: false,
+                },
+                query: None,
+            },
+            marker: PhantomData,
+        }
+    }
+
+    /// Marks this tab as an unfiltered `"all"` tab (when using a custom slug other than `"all"`).
+    #[must_use]
+    pub fn as_all(mut self) -> Self {
+        self.spec.schema.is_all = true;
+        self
+    }
+
+    /// Optional two-tone icon shown before the tab label.
+    #[must_use]
+    pub fn icon(mut self, icon: Icon) -> Self {
+        self.spec.schema.icon = Some(icon);
+        self
+    }
+
+    /// Requests an asynchronous live record count badge from `GET {path}/_tab-counts/{resource}`.
+    #[must_use]
+    pub fn badge(mut self) -> Self {
+        self.spec.schema.badge = true;
+        self
+    }
+
+    /// Sets the semantic badge color (automatically enables the async count badge).
+    #[must_use]
+    pub fn badge_color(mut self, color: Color) -> Self {
+        self.spec.schema.badge = true;
+        self.spec.schema.badge_color = Some(color);
+        self
+    }
+}
+
+impl<M: Model, U: Send + Sync + 'static> TableTab<M, U> {
+    /// Narrows `R::query(user)` when this tab is selected (`?tab=<slug>`) or counted in `/_tab-counts`.
+    #[must_use]
+    pub fn query<F>(mut self, filter: F) -> Self
+    where
+        F: Fn(Builder<M>, &U) -> Builder<M> + Send + Sync + 'static,
+    {
+        self.spec.query = Some(ErasedTabQuery::new::<M, U, F>(filter));
+        self
     }
 }

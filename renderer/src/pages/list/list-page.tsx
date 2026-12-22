@@ -48,8 +48,15 @@ import type { Page, Row, Table } from "../../schema";
 import { clusterBreadcrumb, resourceNavIcon } from "../../shell/cluster-nav";
 import { ApiErrorView } from "../../states/api-error-view";
 import { ListFilters } from "./list-filters";
+import { ShortcutsBar, useSavedViews } from "./shortcuts-bar";
 import { TableCustomizerDrawer } from "./table-customizer-drawer";
-import { PER_PAGE, resetListFilters, toRowsParams, useListParams } from "./use-list-params";
+import {
+  PER_PAGE,
+  resetListFilters,
+  resolveSavedViewVisibleColumns,
+  toRowsParams,
+  useListParams,
+} from "./use-list-params";
 import { useTablePreferences } from "./use-table-preferences";
 
 const NOTHING: ReadonlySet<string> = new Set();
@@ -67,10 +74,28 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   const resource = page.page.resource ?? { slug: "", label: page.page.title, singular_label: page.page.title };
   const can = page.page.can;
 
+  const [state, setState] = useListParams(table);
+  const hasShortcuts = (table.tabs?.length ?? 0) > 0 || Boolean(table.saved_views);
+  const savedViewsQuery = useSavedViews(page.panel.id, resource.slug, Boolean(table.saved_views));
+  const savedViewsItems = useMemo(() => savedViewsQuery.data?.items ?? [], [savedViewsQuery.data?.items]);
+  const activeView = useMemo(
+    () => (state.view ? savedViewsItems.find((item) => item.id === state.view) : undefined),
+    [savedViewsItems, state.view],
+  );
+  const [editedColumnsViewId, setEditedColumnsViewId] = useState<string | null>(null);
+  const overrideColumns = useMemo(
+    () =>
+      activeView && editedColumnsViewId !== activeView.id
+        ? resolveSavedViewVisibleColumns(table, activeView.state)
+        : null,
+    [activeView, editedColumnsViewId, table],
+  );
+
   const prefs = useTablePreferences({
     panelId: page.panel.id,
     tableKey: resource.slug,
     table,
+    overrideColumns,
   });
   const [customizerOpen, setCustomizerOpen] = useState(false);
 
@@ -99,8 +124,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
       ...rest,
     ];
   }, [rawColumns, table.soft_deletes, t.trashedBadge]);
-  const [state, setState] = useListParams(table);
-  const params = toRowsParams(state);
+  const params = toRowsParams(state, table);
   const rows = useQuery({
     queryKey: queryKeys.rows(resource.slug, params),
     queryFn: ({ signal }) => api.rows(resource.slug, params, signal),
@@ -123,7 +147,7 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   const customBulkActions = useMemo(() => (table.bulk_actions ?? []).filter(isCustomAction), [table.bulk_actions]);
   const customHeaderActions = useMemo(() => table.header_actions ?? [], [table.header_actions]);
   const hasBulk = bulkDelete || bulkRestore || bulkForceDelete || customBulkActions.length > 0 || Boolean(table.csv_export);
-  const csvExport = useCsvExport(resource.slug, table.csv_export);
+  const csvExport = useCsvExport(resource.slug, table.csv_export, table);
   const [importOpen, setImportOpen] = useState(false);
   // Selected keys belong to the rows on screen: another page, sort or filter starts with nothing selected.
   const rowsKey = JSON.stringify(params);
@@ -196,6 +220,11 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
     (row: Row) => String(primary && row[primary] !== undefined ? row[primary] : row._key),
     [primary],
   );
+  const activeTabSpec = useMemo(
+    () => table.tabs?.find((item) => item.slug === state.tab),
+    [table.tabs, state.tab],
+  );
+  const narrowedByTab = Boolean(activeTabSpec && !activeTabSpec.is_all);
   const reorderStatus = useMemo(
     () =>
       getTableReorderStatus({
@@ -203,13 +232,13 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
         q: state.q,
         filters: state.filters,
         trashed: state.trashed,
-        hasRules: Boolean(state.rules?.rules.length),
+        hasRules: Boolean(state.rules?.rules.length) || narrowedByTab,
         sort: state.sort,
         total: rows.isPlaceholderData ? undefined : rows.data?.total,
         visibleCount: rows.isPlaceholderData ? 0 : (rows.data?.data.length ?? 0),
         page: state.page,
       }),
-    [table.reorderable, state.q, state.filters, state.trashed, state.rules, state.sort, state.page, rows.isPlaceholderData, rows.data],
+    [table.reorderable, state.q, state.filters, state.trashed, state.rules, narrowedByTab, state.sort, state.page, rows.isPlaceholderData, rows.data],
   );
   const persistReorder = useCallback(
     (keys: string[]) => api.reorder(resource.slug, keys),
@@ -387,7 +416,12 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
   // Sub-title: how many records there are; while searching or filtering the table footer gives the count instead.
   const hasRules = Boolean(state.rules?.rules.length);
   const filtering =
-    state.q.trim() !== "" || Object.keys(state.filters).length > 0 || Boolean(state.trashed) || hasRules;
+    state.q.trim() !== "" ||
+    Object.keys(state.filters).length > 0 ||
+    Boolean(state.trashed) ||
+    hasRules ||
+    narrowedByTab ||
+    Boolean(state.view);
   const sub = rows.data && !filtering ? t.listTotal(formatNumber(rows.data.total, locale), label) : undefined;
   const icon = resourceNavIcon(page, resource.slug);
   const createButton = can.create ? (
@@ -454,6 +488,32 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
           table={table}
           state={state}
           setState={setState}
+          shortcuts={
+            hasShortcuts ? (
+              <ShortcutsBar
+                panelId={page.panel.id}
+                panelPath={path}
+                resource={resource.slug}
+                locale={locale}
+                table={table}
+                state={state}
+                setState={setState}
+                activeView={activeView}
+                savedViewsItems={savedViewsItems}
+                columnSnapshot={
+                  prefs.enabled &&
+                  (prefs.isCustomized ||
+                    Boolean(activeView?.state.column_order || activeView?.state.hidden_columns))
+                    ? {
+                        columnOrder: prefs.orderedColumns.map((col) => col.name),
+                        hiddenColumns: [...prefs.hiddenSet],
+                      }
+                    : undefined
+                }
+                onColumnsCommitted={() => setEditedColumnsViewId(null)}
+              />
+            ) : undefined
+          }
           trailing={
             prefs.enabled ? (
               <Button
@@ -575,9 +635,18 @@ export function ListPage({ page, table }: { page: Page; table: Table }) {
           isCustomized={prefs.isCustomized}
           resetting={prefs.resetting}
           onDensityChange={prefs.setDensity}
-          onToggleColumn={prefs.toggleColumn}
-          onReorderColumn={prefs.reorderColumn}
-          onReset={() => void prefs.reset()}
+          onToggleColumn={(name, visible) => {
+            if (activeView) setEditedColumnsViewId(activeView.id);
+            prefs.toggleColumn(name, visible);
+          }}
+          onReorderColumn={(from, to) => {
+            if (activeView) setEditedColumnsViewId(activeView.id);
+            prefs.reorderColumn(from, to);
+          }}
+          onReset={() => {
+            if (activeView) setEditedColumnsViewId(activeView.id);
+            void prefs.reset();
+          }}
         />
       )}
     </>

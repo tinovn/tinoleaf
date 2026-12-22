@@ -56,6 +56,7 @@ use Tinoleaf\Tables\Filters\DateRangeFilter;
 use Tinoleaf\Tables\Filters\SelectFilter;
 use Tinoleaf\Tables\SortDirection;
 use Tinoleaf\Tables\Table;
+use Tinoleaf\Tables\TableTab;
 use Tinoleaf\Tinoleaf;
 
 final class OrderResource extends Resource
@@ -110,6 +111,22 @@ final class OrderResource extends Resource
         // docs:start order-table-customizable
         return $table
             ->customizable()
+            // docs:start order-shortcuts-tabs
+            ->savedViews()
+            ->tabs([
+                TableTab::all('Tất cả')->badge(),
+                TableTab::make('pending', 'Chờ xử lý')
+                    ->query(static fn (Builder $q, Authenticatable $user): Builder => $q->where('orders.status', Order::STATUS_NEW))
+                    ->badge()
+                    ->badgeColor(Color::Warning),
+                TableTab::make('shipping', 'Đang giao')
+                    ->query(static fn (Builder $q, Authenticatable $user): Builder => $q->where('orders.status', Order::STATUS_SHIP))
+                    ->badge()
+                    ->badgeColor(Color::Info),
+                TableTab::make('cancelled', 'Đã huỷ')
+                    ->query(static fn (Builder $q, Authenticatable $user): Builder => $q->where('orders.status', Order::STATUS_CANCEL)),
+            ])
+            // docs:end
             // docs:start order-table-columns
             // docs:start order-code-link
             ->column(
@@ -147,7 +164,7 @@ final class OrderResource extends Resource
             ->defaultHidden('note')
             // docs:end
             // docs:start order-advanced-filters
-            ->filter($statusFilter->chips())
+            ->filter($statusFilter)
             ->filter(DateRangeFilter::make('placed_at')->label('Ngày đặt')->presets())
             ->advancedFilters()
             ->advancedFilterField(AdvancedFilterField::text('note')->label('Ghi chú'))

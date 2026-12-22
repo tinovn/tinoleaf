@@ -109,6 +109,13 @@ type compiledTable struct {
 	defaultDensity        schema.TableDensity
 	defaultHidden         []string
 	lockedColumns         []string
+	tabs                  []compiledTableTab
+	defaultTabExplicit    bool
+	savedViews            bool
+}
+
+func (ct *compiledTable) hasBadgeTabs() bool {
+	return ct != nil && slices.ContainsFunc(ct.tabs, func(t compiledTableTab) bool { return t.schema.Badge })
 }
 
 func (ct *compiledTable) resolvedLockedColumns() []string {
@@ -423,6 +430,27 @@ func compileTable(t *Table, r resolver) (*compiledTable, error) {
 	out.defaultHidden = slices.Clone(t.defaultHidden)
 	out.lockedColumns = slices.Clone(t.lockedColumns)
 	out.schema.Customizable = out.buildCustomizableSpec(false)
+	out.savedViews = t.savedViews
+	if len(t.tabs) > 0 {
+		out.tabs = make([]compiledTableTab, len(t.tabs))
+		tabSpecs := make([]schema.TableTabSpec, len(t.tabs))
+		for i, tab := range t.tabs {
+			if tab == nil {
+				out.tabs[i] = compiledTableTab{nilEntry: true}
+				continue
+			}
+			ctab := tab.tableTabDef()
+			out.tabs[i] = ctab
+			tabSpecs[i] = ctab.schema
+		}
+		out.schema.Tabs = tabSpecs
+	}
+	if t.defaultTab != "" {
+		out.defaultTabExplicit = true
+		out.schema.DefaultTab = t.defaultTab
+	} else if len(out.tabs) > 0 && !out.tabs[0].nilEntry {
+		out.schema.DefaultTab = out.tabs[0].schema.Slug
+	}
 	if t.csvExport != nil {
 		ce, err := compileCSVExport(t.csvExport, r)
 		if err != nil {
@@ -719,6 +747,20 @@ func (ct *compiledTable) stripEditableColumns() {
 	for i := range ct.schema.Columns {
 		ct.schema.Columns[i] = withColumnEditable(ct.schema.Columns[i], nil)
 	}
+}
+
+// stripShortcuts removes preset tabs and saved_views when a resource table is inherited by a
+// relation manager without a custom .Table(..).
+func (ct *compiledTable) stripShortcuts() {
+	if ct == nil {
+		return
+	}
+	ct.tabs = nil
+	ct.defaultTabExplicit = false
+	ct.savedViews = false
+	ct.schema.Tabs = nil
+	ct.schema.DefaultTab = ""
+	ct.schema.SavedViews = nil
 }
 
 func buildEditableCellSpec(cc *compiledColumn, field *compiledField) *schema.EditableCellSpec {

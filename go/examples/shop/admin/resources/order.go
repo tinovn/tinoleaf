@@ -236,6 +236,32 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 			// docs:start order-table-customizable
 			return tinoleaf.NewTable().
 				Customizable().
+				// docs:start order-shortcuts-tabs
+				SavedViews().
+				Tab(tinoleaf.NewAllTableTab[models.Order, models.User]("Tất cả").Badge()).
+				Tab(
+					tinoleaf.NewTableTab[models.Order, models.User]("pending", "Chờ xử lý").
+						Query(func(q *model.Builder[models.Order], _ *models.User) *model.Builder[models.Order] {
+							return q.Where("orders.status", "=", models.OrderStatusNew)
+						}).
+						Badge().
+						BadgeColor(schema.ColorWarning),
+				).
+				Tab(
+					tinoleaf.NewTableTab[models.Order, models.User]("shipping", "Đang giao").
+						Query(func(q *model.Builder[models.Order], _ *models.User) *model.Builder[models.Order] {
+							return q.Where("orders.status", "=", models.OrderStatusShip)
+						}).
+						Badge().
+						BadgeColor(schema.ColorInfo),
+				).
+				Tab(
+					tinoleaf.NewTableTab[models.Order, models.User]("cancelled", "Đã huỷ").
+						Query(func(q *model.Builder[models.Order], _ *models.User) *model.Builder[models.Order] {
+							return q.Where("orders.status", "=", models.OrderStatusCancel)
+						}),
+				).
+				// docs:end
 				// docs:start order-table-columns
 				// docs:start order-code-link
 				Column(
@@ -274,7 +300,7 @@ func Orders() *tinoleaf.Resource[models.Order, models.User] {
 				DefaultHidden("note").
 				// docs:end
 				// docs:start order-advanced-filters
-				Filter(statusFilter.Chips()).
+				Filter(statusFilter).
 				Filter(tinoleaf.NewDateRangeFilter(&o.PlacedAt).Label("Ngày đặt").Presets()).
 				AdvancedFilters().
 				AdvancedFilterField(tinoleaf.NewTextFilterField(&o.Note).Label("Ghi chú")).

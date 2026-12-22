@@ -467,6 +467,7 @@ impl<M: Model, R: Resource> HasManyRelation<M, R> {
             None => {
                 let mut inherited = R::table(Table::new()).into_spec();
                 inherited.strip_editable_columns();
+                inherited.strip_shortcuts();
                 inherited
             }
         }
@@ -723,6 +724,7 @@ impl<M: Model, R: Resource, J: 'static> BelongsToManyRelation<M, R, J> {
             None => {
                 let mut inherited = R::table(Table::new()).into_spec();
                 inherited.strip_editable_columns();
+                inherited.strip_shortcuts();
                 inherited
             }
         };

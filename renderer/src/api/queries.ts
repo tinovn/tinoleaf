@@ -12,6 +12,9 @@ export const queryKeys = {
   rows: (resource: string, params: RowsParams) => ["rows", resource, params] as const,
   /** Every `_rows` query of a resource, to refresh lists after a write. */
   rowsOf: (resource: string) => ["rows", resource] as const,
+  /** Scoped preset tab counts (`/_tab-counts/{resource}`); shares `rowsOf(resource)` prefix so record writes refresh it. */
+  tabCounts: (resource: string) => ["rows", resource, "tab-counts"] as const,
+  savedViews: (panel: string, resource: string) => [panel, "saved-views", resource] as const,
   record: (resource: string, key: string) => ["record", resource, key] as const,
   infolist: (resource: string, key: string) => ["infolist", resource, key] as const,
   widgets: () => ["widget"] as const,

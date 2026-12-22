@@ -38,6 +38,7 @@ use Tinoleaf\Schema\ImageColumn as SchemaImageColumn;
 use Tinoleaf\Schema\MoneyColumn as SchemaMoneyColumn;
 use Tinoleaf\Schema\NumberColumn as SchemaNumberColumn;
 use Tinoleaf\Schema\RowActionType;
+use Tinoleaf\Schema\SavedViewsCapability;
 use Tinoleaf\Schema\Sort;
 use Tinoleaf\Schema\Table as SchemaTable;
 use Tinoleaf\Schema\TableCustomizableSpec;
@@ -112,6 +113,13 @@ final class Table
 
     /** @var list<string> */
     private array $lockedColumns = [];
+
+    /** @var list<TableTab> */
+    private array $tabs = [];
+
+    private ?string $defaultTab = null;
+
+    private bool $savedViews = false;
 
     private function __construct() {}
 
@@ -489,6 +497,97 @@ final class Table
         return $this;
     }
 
+    public function tab(TableTab $tab): self
+    {
+        $this->tabs[] = $tab;
+
+        return $this;
+    }
+
+    /** @param  list<TableTab>  $tabs */
+    public function tabs(array $tabs): self
+    {
+        foreach ($tabs as $tab) {
+            $this->tab($tab);
+        }
+
+        return $this;
+    }
+
+    public function defaultTab(string $slug): self
+    {
+        $this->defaultTab = $slug;
+
+        return $this;
+    }
+
+    public function savedViews(bool $enabled = true): self
+    {
+        $this->savedViews = $enabled;
+
+        return $this;
+    }
+
+    /**
+     * Strips preset tabs and saved_views capability (used when a RelationManager inherits a child resource's Table).
+     */
+    public function withoutShortcuts(): self
+    {
+        $clone = clone $this;
+        $clone->tabs = [];
+        $clone->defaultTab = null;
+        $clone->savedViews = false;
+
+        return $clone;
+    }
+
+    /** @return list<TableTab> */
+    public function getTabs(): array
+    {
+        return $this->tabs;
+    }
+
+    public function findTab(string $slug): ?TableTab
+    {
+        foreach ($this->tabs as $tab) {
+            if ($tab->getSlug() === $slug) {
+                return $tab;
+            }
+        }
+
+        return null;
+    }
+
+    public function hasBadgeTabs(): bool
+    {
+        foreach ($this->tabs as $tab) {
+            if ($tab->hasBadge()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function getExplicitDefaultTab(): ?string
+    {
+        return $this->defaultTab;
+    }
+
+    public function resolvedDefaultTab(): ?string
+    {
+        if ($this->defaultTab !== null) {
+            return $this->defaultTab;
+        }
+
+        return $this->tabs !== [] ? $this->tabs[0]->getSlug() : null;
+    }
+
+    public function hasSavedViews(): bool
+    {
+        return $this->savedViews;
+    }
+
     public function isCustomizable(): bool
     {
         return $this->customizable;
@@ -820,6 +919,44 @@ final class Table
         }
 
         $this->validateCustomizable($prefix);
+        $this->validateShortcuts($prefix);
+    }
+
+    private function validateShortcuts(string $prefix): void
+    {
+        if (count($this->tabs) > SavedViews::MAX_TABS_PER_TABLE) {
+            throw new InvalidArgumentException(
+                sprintf(
+                    '%sdeclares %d tabs; at most %d tabs are allowed per table.',
+                    $prefix,
+                    count($this->tabs),
+                    SavedViews::MAX_TABS_PER_TABLE,
+                ),
+            );
+        }
+
+        $seenSlugs = [];
+        foreach ($this->tabs as $tab) {
+            $tab->validate($prefix);
+            $slug = $tab->getSlug();
+            if (isset($seenSlugs[$slug])) {
+                throw new InvalidArgumentException("{$prefix}two tabs use the slug `{$slug}`.");
+            }
+            $seenSlugs[$slug] = true;
+        }
+
+        if ($this->defaultTab !== null) {
+            if ($this->tabs === []) {
+                throw new InvalidArgumentException(
+                    "{$prefix}->defaultTab(\"{$this->defaultTab}\") requires at least one ->tab(..) on the same table.",
+                );
+            }
+            if (! isset($seenSlugs[$this->defaultTab])) {
+                throw new InvalidArgumentException(
+                    "{$prefix}`default_tab` `{$this->defaultTab}` does not match any declared tab on this table.",
+                );
+            }
+        }
     }
 
     private function validateCustomizable(string $prefix): void
@@ -971,6 +1108,15 @@ final class Table
             );
         }
 
+        $schemaTabs = [];
+        foreach ($this->tabs as $tab) {
+            $schemaTabs[] = $tab->toSchema();
+        }
+
+        $savedViewsCap = ($this->savedViews && $panel !== null && $user !== null && $panel->hasSavedViews())
+            ? new SavedViewsCapability(can_share: $panel->canShareViews($user))
+            : null;
+
         return new SchemaTable(
             columns: $schemaColumns,
             filters: $schemaFilters,
@@ -986,6 +1132,9 @@ final class Table
             reorderable: $this->reorderColumn !== null,
             advanced_filters: FilterQueryEvaluator::resolveSchemaSpecs($this, $panel, $user, $ownerModelClass),
             customizable: $this->buildCustomizableSpec($includePersisted),
+            tabs: $schemaTabs,
+            default_tab: $this->resolvedDefaultTab(),
+            saved_views: $savedViewsCap,
         );
     }
 

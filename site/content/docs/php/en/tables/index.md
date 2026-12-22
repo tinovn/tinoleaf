@@ -23,6 +23,8 @@ order: 50
 | `->column(..)` / `->columns([...])` | Appends `TextColumn`, `MoneyColumn`, `NumberColumn`, `BadgeColumn`, `ToggleColumn`, `DateColumn`, or `ImageColumn` |
 | `->filter(..)` / `->filters([...])` | Adds `SelectFilter` (dropdown or `->chips()`), `TernaryFilter`, or `DateRangeFilter` above the table |
 | `->advancedFilters(..)` | Enables the sentence-based advanced filter builder (`?rules=`, up to 10 `all`/`any` rules) derived from non-sensitive columns or an explicit `AdvancedFilterField` list (`->advancedFilterField(..)`) |
+| `->tab(..)`, `->tabs([...])`, `->defaultTab(..)` | Declares up to 12 `TableTab` preset tabs on the unified `PageTabs` shortcuts strip with optional async scoped `->badge()` counts |
+| `->savedViews()` | Lets users save, rename, update, and delete personal or team-shared filter shortcuts on the same `PageTabs` strip (requires `$panel->savedViews`) |
 | `->defaultSort($col, $dir)` | Initial sort column and `SortDirection::Asc` / `SortDirection::Desc` (defaults to primary key descending) |
 | `->reorderable($col)` | Enables drag-and-drop and keyboard row reordering, writing `1..n` to an integer column and sorting by it by default |
 | `->beforeReorder($fn)` | Hook called inside the `_reorder` transaction with a `Collection` of records in the requested order; throw `ValidationException` for `422` |
@@ -92,6 +94,7 @@ Table::make()
 :::cards
 - tables/columns | Columns | Configure all seven PHP column types, secondary `->description(..)` lines, badges, and breakpoints.
 - tables/search-and-filters | Search and filters | Enable accent-insensitive Vietnamese search across SQLite, PostgreSQL, and MySQL, plus relationship filters, chips, and sorting.
+- tables/shortcuts-and-tabs | Shortcuts bar and saved views | Combine preset filter tabs with async scoped badge counts and personal or team-shared shortcuts on one PageTabs strip.
 - guides/databases-and-search | Databases and search | Inspect dialect-specific folding SQL and add indexes for large tables.
 - tables/sqlitefold | SqliteFold and Fold | Learn how `Tinoleaf\Search\SqliteFold` and `Fold` accelerate Vietnamese search on SQLite.
 - actions | Actions | Understand row `_can` flags and transactional `bulk_delete`.

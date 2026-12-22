@@ -27,6 +27,7 @@ pub fn panel() -> Panel<User> {
         .user_roles(|user: &User| resources::role_label(&user.role).map(str::to_owned))
         .database_notifications()
         .table_preferences()
+        .saved_views(SavedViews::make().can_share(|user: &User| user.is_admin))
         .global_search_placeholder("Tìm đơn hàng, sản phẩm, khách hàng")
         .access(AdminPolicy::view_panel)
         .login_guard(AdminPolicy::login_guard)

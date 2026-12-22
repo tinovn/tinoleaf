@@ -7,8 +7,10 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	tinoleaf "github.com/tinovn/tinoleaf/go"
 	"github.com/tinovn/tinoleaf/go/examples/shop/models"
 )
 
@@ -114,5 +116,34 @@ func orders(ctx context.Context) error {
 		}
 	}
 
-	return model.InsertMany(ctx, rows)
+	if err := model.InsertMany(ctx, rows); err != nil {
+		return err
+	}
+
+	exists, err := db.Table(tinoleaf.SavedViewsTable).
+		Where("panel_id", "=", "admin").
+		Where("resource", "=", "orders").
+		Where("is_shared", "=", true).
+		Where("name", "=", "Đơn lớn từ 500k").
+		Count(ctx)
+	if err != nil {
+		return err
+	}
+	if exists == 0 {
+		const stateJSON = `{"rules":{"match":"all","rules":[{"field":"total","op":"gte","value":500000}]},"sort":"total","dir":"desc"}`
+		if err := db.Table(tinoleaf.SavedViewsTable).Insert(ctx, db.Values{
+			"panel_id":   "admin",
+			"resource":   "orders",
+			"owner_id":   "system",
+			"name":       "Đơn lớn từ 500k",
+			"is_shared":  true,
+			"state":      stateJSON,
+			"position":   0,
+			"created_at": now,
+			"updated_at": now,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }

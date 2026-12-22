@@ -196,7 +196,7 @@ abstract class RelationManager
             );
         }
 
-        return $this->normalizeTable($fallbackTable->withoutEditableColumns());
+        return $this->normalizeTable($fallbackTable->withoutEditableColumns()->withoutShortcuts());
     }
 
     public function validate(

@@ -96,6 +96,13 @@ func (p *Panel[U]) schemaPage(r *web.Request) *web.Response {
 				return web.Fail(err)
 			}
 			table.Customizable = m.table.buildCustomizableSpec(p.tablePreferences)
+			if m.table.savedViews && p.hasSavedViews() {
+				canShare, err := p.canShareViews(r, user)
+				if err != nil {
+					return web.Fail(err)
+				}
+				table.SavedViews = &schema.SavedViewsCapability{CanShare: canShare}
+			}
 			headerActions, err := res.listHeaderActions(r, user)
 			if err != nil {
 				return web.Fail(err)

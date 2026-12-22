@@ -368,6 +368,9 @@ final class SchemaPageController
             reorderable: $built->reorderable,
             advanced_filters: $built->advanced_filters,
             customizable: $built->customizable,
+            tabs: $built->tabs,
+            default_tab: $built->default_tab,
+            saved_views: $built->saved_views,
         );
     }
 
