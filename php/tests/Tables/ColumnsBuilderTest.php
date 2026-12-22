@@ -61,11 +61,11 @@ final class ColumnsBuilderTest extends TestCase
             ],
             [
                 'NumberColumn',
-                NumberColumn::make('weight')->decimals(2)->suffix('kg'),
+                NumberColumn::make('weight')->decimals(2)->suffix('kg')->sum()->min()->max(),
             ],
             [
                 'MoneyColumn',
-                MoneyColumn::make('amount')->currency('USD')->decimals(2),
+                MoneyColumn::make('amount')->currency('USD')->decimals(2)->sum()->avg(),
             ],
             [
                 'BadgeColumn',
