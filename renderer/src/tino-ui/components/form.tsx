@@ -1,4 +1,4 @@
-// tino-ui 2.22.1 (5dbf3c0). Không sửa tay: chạy sync
+// tino-ui 2.23.0 (3f28dfe). Không sửa tay: chạy sync
 import { Check, ChevronDown, Copy } from "lucide-react";
 import {
   useEffect,
@@ -281,10 +281,48 @@ export function CopyField({ value, className }: CopyFieldProps) {
   );
 }
 
-export type SaveBarProps = { note?: ReactNode; children: ReactNode; className?: string };
+export type SaveBarVariant = "footer" | "floating";
 
-/** Thanh lưu ở chân thẻ form, nền panel-2. */
-export function SaveBar({ note, children, className }: SaveBarProps) {
+export type SaveBarProps = {
+  note?: ReactNode;
+  children: ReactNode;
+  /** (2.23.0) `"footer"` dính chân thẻ (mặc định), `"floating"` thanh nổi `position: sticky` cách đáy 16 px. */
+  variant?: SaveBarVariant;
+  className?: string;
+};
+
+/** Thanh lưu ở chân thẻ form (`footer`, mặc định) hoặc thanh nổi dính đáy vùng nhìn (`floating`). */
+export function SaveBar({ note, children, variant = "footer", className }: SaveBarProps) {
+  if (variant === "floating") {
+    return (
+      <footer
+        data-save-bar="floating"
+        className={cx(
+          "sticky bottom-[calc(16px+env(safe-area-inset-bottom,0px))] z-20 flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5 rounded-card bg-panel px-5 py-3 shadow-pop max-sm:px-4 motion-safe:animate-[tino-savebar-in_180ms_var(--ease-tino)_both] motion-reduce:animate-none",
+          className,
+        )}
+      >
+        {note && (
+          <span
+            role="status"
+            title={typeof note === "string" ? note : undefined}
+            className="min-w-0 flex-[1_1_180px] truncate text-[13px] text-ink-3 max-sm:basis-full"
+          >
+            {note}
+          </span>
+        )}
+        <div
+          className={cx(
+            "flex max-w-full flex-wrap items-center justify-end gap-2.5 max-sm:w-full",
+            !note && "ml-auto",
+          )}
+        >
+          {children}
+        </div>
+      </footer>
+    );
+  }
+
   return (
     <footer className={cx("flex flex-wrap items-center justify-end gap-2.5 rounded-b-card border-t border-line bg-panel-2 px-5 py-3", className)}>
       {note && <span role="status" className="mr-auto text-[13px] text-ink-3">{note}</span>}

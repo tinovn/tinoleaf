@@ -41,6 +41,8 @@ final readonly class FileUploadField implements Field, JsonSerializable
         public bool $image = false,
         public bool $multiple = false,
         public ?int $max_files = null,
+        #[ValueKind('const_true')]
+        public bool $no_constraints_hint = false,
     ) {
         $this->type = self::TYPE;
     }

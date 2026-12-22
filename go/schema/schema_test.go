@@ -191,6 +191,8 @@ func TestEveryFixtureRoundTripsAndPassesSchema(t *testing.T) {
 				roundTripFixture[schema.Boot](t, def, raw)
 			case "Page":
 				roundTripFixture[schema.Page](t, def, raw)
+			case "Form":
+				roundTripFixture[schema.Form](t, def, raw)
 			case "Rows":
 				roundTripFixture[schema.Rows](t, def, raw)
 			case "Record":
@@ -269,6 +271,8 @@ func TestEveryFixtureRoundTripsAndPassesSchema(t *testing.T) {
 				roundTripFixture[schema.SavedViewsListResponse](t, def, raw)
 			case "TabCountsResponse":
 				roundTripFixture[schema.TabCountsResponse](t, def, raw)
+			case "ListKpisData":
+				roundTripFixture[schema.ListKPIsData](t, def, raw)
 			default:
 				t.Fatalf("no Go type mapped for $defs/%s", def)
 			}
@@ -810,6 +814,42 @@ func TestAllKindsFixtureCoversEverySchemaNodeType(t *testing.T) {
 	if !hasMaskedCol || !hasMoneyColInWords || !hasDateColLunar || !page.Table.CSVExport.CanExportUnmasked || !hasPhoneField || !hasMoneyFieldInWords || !hasDateFieldLunar || !hasDatetimeFieldLunar || !hasMoneyEntryInWords || !hasDateEntryLunar || !hasDonutChart {
 		t.Fatalf("page.all-kinds.json must cover v1.19 fields: masked=%v moneyCol=%v dateCol=%v csvUnmasked=%v phone=%v moneyField=%v dateField=%v datetimeField=%v moneyEntry=%v dateEntry=%v donut=%v",
 			hasMaskedCol, hasMoneyColInWords, hasDateColLunar, page.Table.CSVExport.CanExportUnmasked, hasPhoneField, hasMoneyFieldInWords, hasDateFieldLunar, hasDatetimeFieldLunar, hasMoneyEntryInWords, hasDateEntryLunar, hasDonutChart)
+	}
+
+	var hasTextNoCount, hasTextareaNoCount, hasSelectKeep, hasRadioButtons, hasUploadNoHint bool
+	for _, sec := range page.Form.Sections {
+		for _, fld := range sec.Fields {
+			switch f := fld.(type) {
+			case schema.TextField:
+				if f.NoCharacterCount {
+					hasTextNoCount = true
+				}
+			case schema.TextareaField:
+				if f.NoCharacterCount {
+					hasTextareaNoCount = true
+				}
+			case schema.SelectField:
+				if f.KeepOnCreateAnother {
+					hasSelectKeep = true
+				}
+			case schema.RadioField:
+				if f.Buttons && f.KeepOnCreateAnother {
+					for _, opt := range f.Options {
+						if opt.Icon != "" && opt.Color != "" {
+							hasRadioButtons = true
+						}
+					}
+				}
+			case schema.FileUploadField:
+				if f.NoConstraintsHint {
+					hasUploadNoHint = true
+				}
+			}
+		}
+	}
+	if !page.Table.QuickView || page.ListKPIs == nil || !page.Form.CreateAnother || !page.Form.NoUnsavedWarning || !page.Form.NoFloatingSaveBar || !hasTextNoCount || !hasTextareaNoCount || !hasSelectKeep || !hasRadioButtons || !hasUploadNoHint {
+		t.Fatalf("page.all-kinds.json must cover v1.20 fields: quickView=%v listKPIs=%v createAnother=%v noWarn=%v noFloat=%v textNoCount=%v textareaNoCount=%v selectKeep=%v radioButtons=%v uploadNoHint=%v",
+			page.Table.QuickView, page.ListKPIs != nil, page.Form.CreateAnother, page.Form.NoUnsavedWarning, page.Form.NoFloatingSaveBar, hasTextNoCount, hasTextareaNoCount, hasSelectKeep, hasRadioButtons, hasUploadNoHint)
 	}
 
 	if !maps.Equal(gotTypes, schemaTypes) {
@@ -3211,6 +3251,143 @@ func TestV119ContractRoundTrip(t *testing.T) {
 			t.Fatal(err)
 		}
 		roundTripFixture[schema.Stat](t, "Stat", statRaw)
+	})
+}
+
+func TestV120ContractRoundTrip(t *testing.T) {
+	t.Run("P11 form and field flags", func(t *testing.T) {
+		frm := schema.Form{
+			Columns: 2,
+			Sections: []schema.Section{
+				{
+					Title: "Sản phẩm",
+					Fields: schema.Fields{
+						schema.RadioField{
+							Name:                "display_mode",
+							Label:               "Kiểu hiển thị",
+							Buttons:             true,
+							KeepOnCreateAnother: true,
+							Options: []schema.ChoiceWithDescription{
+								{
+									Value:       "featured",
+									Label:       "Nổi bật",
+									Description: "Ưu tiên đầu danh sách",
+									Icon:        schema.IconCrown,
+									Color:       schema.ColorWarning,
+								},
+							},
+						},
+						schema.FileUploadField{
+							Name:              "photos",
+							Label:             "Ảnh",
+							MaxKB:             5120,
+							Accept:            []string{"image/jpeg", "image/png"},
+							NoConstraintsHint: true,
+						},
+					},
+				},
+			},
+			CreateAnother:     true,
+			NoUnsavedWarning:  true,
+			NoFloatingSaveBar: true,
+		}
+		raw, err := json.Marshal(frm)
+		if err != nil {
+			t.Fatal(err)
+		}
+		roundTripFixture[schema.Form](t, "Form", raw)
+	})
+
+	t.Run("P14 list KPIs spec and data", func(t *testing.T) {
+		dec := 1
+		spec := schema.ListKPIsSpec{
+			Items: []schema.ListKPISpec{
+				{
+					ID:        "pending",
+					Label:     "Chờ xử lý",
+					Format:    schema.StatFormatNumber,
+					Icon:      schema.IconClock,
+					Color:     schema.ColorWarning,
+					FilterTab: "pending",
+				},
+				{
+					ID:       "cancel-rate",
+					Label:    "Tỷ lệ huỷ",
+					Format:   schema.StatFormatPercent,
+					Decimals: &dec,
+				},
+			},
+			Charts: []schema.ChartWidget{
+				{
+					ID:      "orders-trend",
+					Title:   "Xu hướng",
+					Variant: schema.ChartVariantLine,
+					Format:  schema.ChartValueFormatNumber,
+				},
+			},
+			ChartsLabel: "Xem biểu đồ chi tiết",
+		}
+		specRaw, err := json.Marshal(spec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		roundTripFixture[schema.ListKPIsSpec](t, "ListKpisSpec", specRaw)
+
+		zero := 0.0
+		data := schema.ListKPIsData{
+			Items: []schema.ListKPIItemData{
+				{ID: "pending", Value: &zero, Note: "Hôm nay: +3"},
+				{ID: "cancel-rate", Error: true},
+			},
+		}
+		dataRaw, err := json.Marshal(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		roundTripFixture[schema.ListKPIsData](t, "ListKpisData", dataRaw)
+	})
+
+	t.Run("P15 infolist record quick view fields", func(t *testing.T) {
+		rec := schema.InfolistRecord{
+			Key:   "1",
+			Data:  map[string]schema.Scalar{"name": schema.String("Lan Nguyễn")},
+			Can:   schema.RowCan{View: true, Update: true},
+			Title: "Lan Nguyễn",
+			Actions: []schema.CustomAction{
+				{
+					Name:  "upgrade-vip",
+					Label: "Nâng hạng",
+					Icon:  schema.IconCrown,
+					Color: schema.ColorSuccess,
+				},
+			},
+		}
+		raw, err := json.Marshal(rec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		roundTripFixture[schema.InfolistRecord](t, "InfolistRecord", raw)
+	})
+
+	t.Run("JSON Schema rejects invalid v1.20 payloads", func(t *testing.T) {
+		invalid := []struct {
+			def  string
+			body string
+		}{
+			{"Form", `{"sections":[{"fields":[{"type":"text","name":"a","label":"A"}]}],"create_another":false}`},
+			{"RadioField", `{"type":"radio","name":"r","label":"R","options":[{"value":"a","label":"A"}],"buttons":false}`},
+			{"FileUploadField", `{"type":"file_upload","name":"f","label":"F","max_kb":1024,"accept":["image/png"],"keep_on_create_another":true}`},
+			{"Table", `{"columns":[{"type":"text","name":"a","label":"A"}],"quick_view":false}`},
+			{"ListKpiItemData", `{"id":"pending"}`},
+			{"ListKpiItemData", `{"id":"pending","value":1,"error":true}`},
+			{"ListKpiItemData", `{"id":"pending","note":"x","error":true}`},
+			{"ListKpisData", `{"items":[]}`},
+		}
+		for _, tc := range invalid {
+			if err := schematest.Check(tc.def, []byte(tc.body)); err == nil {
+				t.Errorf("expected $defs/%s to reject %s", tc.def, tc.body)
+			}
+		}
 	})
 }
 

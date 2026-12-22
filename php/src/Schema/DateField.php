@@ -35,6 +35,8 @@ final readonly class DateField implements Field, JsonSerializable
         public mixed $default = null,
         #[ValueKind('const_true')]
         public bool $lunar = false,
+        #[ValueKind('const_true')]
+        public bool $keep_on_create_another = false,
     ) {
         $this->type = self::TYPE;
     }

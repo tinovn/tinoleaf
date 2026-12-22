@@ -39,6 +39,8 @@ final readonly class TagsField implements Field, JsonSerializable
         public array $suggestions = [],
         public ?int $max_items = null,
         public ?int $max_tag_length = null,
+        #[ValueKind('const_true')]
+        public bool $keep_on_create_another = false,
     ) {
         $this->type = self::TYPE;
     }

@@ -15,5 +15,7 @@ final readonly class ChoiceWithDescription implements JsonSerializable
         public string $value,
         public string $label,
         public ?string $description = null,
+        public ?Icon $icon = null,
+        public ?Color $color = null,
     ) {}
 }

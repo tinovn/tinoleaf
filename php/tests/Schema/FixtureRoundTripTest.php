@@ -17,6 +17,7 @@ use Tinoleaf\Schema\DateField;
 use Tinoleaf\Schema\DatetimeField;
 use Tinoleaf\Schema\Field;
 use Tinoleaf\Schema\Fieldset;
+use Tinoleaf\Schema\FileUploadField;
 use Tinoleaf\Schema\Json;
 use Tinoleaf\Schema\JsonField;
 use Tinoleaf\Schema\MoneyColumn;
@@ -25,6 +26,7 @@ use Tinoleaf\Schema\MoneyField;
 use Tinoleaf\Schema\MultiSelectField;
 use Tinoleaf\Schema\NumberColumn;
 use Tinoleaf\Schema\Page;
+use Tinoleaf\Schema\RadioField;
 use Tinoleaf\Schema\RelationKind;
 use Tinoleaf\Schema\RepeaterField;
 use Tinoleaf\Schema\Section;
@@ -235,5 +237,25 @@ final class FixtureRoundTripTest extends TestCase
         $this->assertTrue(array_any($page->infolist->sections[0]->entries, static fn ($e): bool => $e instanceof MoneyEntry && $e->in_words));
         $this->assertTrue(array_any($page->infolist->sections[0]->entries, static fn ($e): bool => $e instanceof DateEntry && $e->lunar));
         $this->assertTrue(array_any($page->widgets, static fn ($w): bool => $w instanceof ChartWidget && $w->variant === ChartVariant::Donut && $w->table_view && $w->csv_download));
+
+        // v1.20 coverage in page.all-kinds.json (P11 + P14 + P15).
+        $this->assertTrue($page->table->quick_view);
+        $this->assertNotNull($page->list_kpis);
+        $this->assertNotEmpty($page->list_kpis->items);
+        $this->assertNotEmpty($page->list_kpis->charts);
+        $this->assertTrue($page->form->create_another);
+        $this->assertTrue($page->form->no_unsaved_warning);
+        $this->assertTrue($page->form->no_floating_save_bar);
+        $this->assertTrue(array_any($allFields, static fn (Field $f): bool => $f instanceof TextField && $f->no_character_count));
+        $this->assertTrue(array_any($allFields, static fn (Field $f): bool => $f instanceof TextareaField && $f->no_character_count));
+        $this->assertTrue(array_any($allFields, static fn (Field $f): bool => $f instanceof SelectField && $f->keep_on_create_another));
+        $this->assertTrue(array_any(
+            $allFields,
+            static fn (Field $f): bool => $f instanceof RadioField
+                && $f->buttons
+                && $f->keep_on_create_another
+                && array_any($f->options, static fn ($opt): bool => $opt->icon !== null && $opt->color !== null),
+        ));
+        $this->assertTrue(array_any($allFields, static fn (Field $f): bool => $f instanceof FileUploadField && $f->no_constraints_hint));
     }
 }

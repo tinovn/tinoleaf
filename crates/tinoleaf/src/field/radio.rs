@@ -57,6 +57,8 @@ impl<M> Radio<M> {
                 value: value.into(),
                 label: label.into(),
                 description: None,
+                icon: None,
+                color: None,
             })
             .collect();
         self
@@ -79,6 +81,8 @@ impl<M> Radio<M> {
                     value: value.into(),
                     label: label.into(),
                     description: (!description.is_empty()).then_some(description),
+                    icon: None,
+                    color: None,
                 }
             })
             .collect();
@@ -92,6 +96,8 @@ impl<M> Radio<M> {
             value: value.into(),
             label: label.into(),
             description: None,
+            icon: None,
+            color: None,
         });
         self
     }
@@ -109,6 +115,8 @@ impl<M> Radio<M> {
             value: value.into(),
             label: label.into(),
             description: (!description.is_empty()).then_some(description),
+            icon: None,
+            color: None,
         });
         self
     }
@@ -133,6 +141,7 @@ impl<M> From<Radio<M>> for FormField<M> {
         let kind = FieldKind::Radio {
             options: field.options,
             cards: field.cards,
+            buttons: false,
         };
         FormField::new(field.base.spec(kind, None))
     }

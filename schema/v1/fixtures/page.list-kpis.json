@@ -1,0 +1,210 @@
+{
+  "schema": 1,
+  "panel": {
+    "id": "admin",
+    "path": "/admin",
+    "brand": {
+      "name": "Tiệm bánh Lá"
+    },
+    "locale": "vi",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "navigation": [
+    {
+      "items": [
+        {
+          "label": "Tổng quan",
+          "page": "",
+          "icon": "gauge"
+        }
+      ]
+    },
+    {
+      "label": "Bán hàng",
+      "items": [
+        {
+          "label": "Đơn hàng",
+          "page": "orders",
+          "icon": "clipboard",
+          "badge": 38
+        }
+      ]
+    }
+  ],
+  "page": {
+    "kind": "list",
+    "title": "Đơn hàng",
+    "resource": {
+      "slug": "orders",
+      "label": "Đơn hàng",
+      "singular_label": "đơn hàng"
+    },
+    "can": {
+      "create": true,
+      "update": true,
+      "delete": true
+    }
+  },
+  "table": {
+    "columns": [
+      {
+        "type": "text",
+        "name": "code",
+        "label": "Đơn",
+        "sortable": true,
+        "searchable": true,
+        "mono": true
+      },
+      {
+        "type": "text",
+        "name": "customer.name",
+        "label": "Khách hàng",
+        "sortable": true,
+        "searchable": true
+      },
+      {
+        "type": "money",
+        "name": "total",
+        "label": "Tổng",
+        "sortable": true,
+        "currency": "VND"
+      },
+      {
+        "type": "badge",
+        "name": "status",
+        "label": "Trạng thái",
+        "options": [
+          {
+            "value": "new",
+            "label": "Chờ xử lý",
+            "color": "warning"
+          },
+          {
+            "value": "ship",
+            "label": "Đang giao",
+            "color": "info"
+          },
+          {
+            "value": "paid",
+            "label": "Đã thanh toán",
+            "color": "success"
+          },
+          {
+            "value": "cancel",
+            "label": "Đã huỷ",
+            "color": "neutral"
+          }
+        ]
+      }
+    ],
+    "actions": [
+      {
+        "type": "view"
+      },
+      {
+        "type": "edit"
+      }
+    ],
+    "default_sort": {
+      "column": "code",
+      "direction": "desc"
+    },
+    "tabs": [
+      {
+        "slug": "all",
+        "label": "Tất cả",
+        "badge": true,
+        "is_all": true
+      },
+      {
+        "slug": "pending",
+        "label": "Chờ xử lý",
+        "badge": true,
+        "badge_color": "warning"
+      },
+      {
+        "slug": "shipping",
+        "label": "Đang giao",
+        "badge": true,
+        "badge_color": "info"
+      },
+      {
+        "slug": "cancelled",
+        "label": "Đã huỷ"
+      }
+    ],
+    "default_tab": "all",
+    "quick_view": true
+  },
+  "infolist": {
+    "columns": 2,
+    "sections": [
+      {
+        "title": "Thông tin đơn hàng",
+        "entries": [
+          {
+            "type": "text",
+            "name": "code",
+            "label": "Mã đơn",
+            "mono": true,
+            "copyable": true
+          },
+          {
+            "type": "money",
+            "name": "total",
+            "label": "Tổng tiền",
+            "currency": "VND"
+          }
+        ]
+      }
+    ]
+  },
+  "list_kpis": {
+    "items": [
+      {
+        "id": "pending",
+        "label": "Chờ xử lý",
+        "format": "number",
+        "icon": "clock",
+        "color": "warning",
+        "filter_tab": "pending"
+      },
+      {
+        "id": "shipping",
+        "label": "Đang giao",
+        "format": "number",
+        "icon": "send",
+        "color": "info",
+        "filter_tab": "shipping"
+      },
+      {
+        "id": "paid-revenue",
+        "label": "Doanh thu đã thanh toán",
+        "format": "money",
+        "currency": "VND",
+        "icon": "coins",
+        "color": "success"
+      },
+      {
+        "id": "cancel-rate",
+        "label": "Tỷ lệ huỷ",
+        "format": "percent",
+        "decimals": 1,
+        "icon": "warning",
+        "color": "danger",
+        "filter_tab": "cancelled"
+      }
+    ],
+    "charts": [
+      {
+        "type": "chart",
+        "id": "orders-list-trend",
+        "title": "Xu hướng đơn hàng 14 ngày",
+        "variant": "line",
+        "format": "number",
+        "y_axis": true
+      }
+    ],
+    "charts_label": "Xem biểu đồ chi tiết"
+  }
+}

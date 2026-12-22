@@ -373,7 +373,8 @@
     "default_tab": "all",
     "saved_views": {
       "can_share": true
-    }
+    },
+    "quick_view": true
   },
   "form": {
     "sections": [
@@ -394,7 +395,8 @@
             "input": "email",
             "max_length": 10,
             "mono": true,
-            "suffix": "@"
+            "suffix": "@",
+            "no_character_count": true
           },
           {
             "type": "text",
@@ -418,7 +420,8 @@
               "value": "on"
             },
             "max_length": 500,
-            "rows": 3
+            "rows": 3,
+            "no_character_count": true
           },
           {
             "type": "select",
@@ -430,7 +433,8 @@
                 "label": "On"
               }
             ],
-            "default": "on"
+            "default": "on",
+            "keep_on_create_another": true
           },
           {
             "type": "select",
@@ -595,6 +599,29 @@
             "default": "standard"
           },
           {
+            "type": "radio",
+            "name": "display_mode",
+            "label": "Display mode",
+            "options": [
+              {
+                "value": "featured",
+                "label": "Featured",
+                "description": "Highlighted on storefront",
+                "icon": "crown",
+                "color": "warning"
+              },
+              {
+                "value": "standard",
+                "label": "Standard",
+                "icon": "cube",
+                "color": "neutral"
+              }
+            ],
+            "buttons": true,
+            "keep_on_create_another": true,
+            "default": "standard"
+          },
+          {
             "type": "tags",
             "name": "serving_options",
             "label": "Serving options",
@@ -622,7 +649,8 @@
               "image/jpeg",
               "image/png",
               "image/webp"
-            ]
+            ],
+            "no_constraints_hint": true
           },
           {
             "type": "repeater",
@@ -772,7 +800,10 @@
           }
         ]
       }
-    ]
+    ],
+    "create_another": true,
+    "no_unsaved_warning": true,
+    "no_floating_save_bar": true
   },
   "infolist": {
     "columns": 2,
@@ -1122,5 +1153,36 @@
       "submit_label": "Save note",
       "can_save": false
     }
-  ]
+  ],
+  "list_kpis": {
+    "items": [
+      {
+        "id": "active-items",
+        "label": "Active items",
+        "format": "number",
+        "icon": "check",
+        "color": "success",
+        "filter_tab": "active"
+      },
+      {
+        "id": "total-amount",
+        "label": "Total amount",
+        "format": "money",
+        "currency": "USD",
+        "decimals": 2,
+        "icon": "coins",
+        "color": "info"
+      }
+    ],
+    "charts": [
+      {
+        "type": "chart",
+        "id": "items-list-trend",
+        "title": "Items trend",
+        "variant": "line",
+        "format": "number"
+      }
+    ],
+    "charts_label": "Detail charts"
+  }
 }

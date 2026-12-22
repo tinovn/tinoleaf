@@ -220,11 +220,13 @@ type Choice struct {
 	Label string `json:"label"`
 }
 
-// ChoiceWithDescription is one selectable option with an optional helper description.
+// ChoiceWithDescription is one selectable option with an optional helper description, icon, and semantic color.
 type ChoiceWithDescription struct {
 	Value       string `json:"value"`
 	Label       string `json:"label"`
 	Description string `json:"description,omitempty"`
+	Icon        Icon   `json:"icon,omitempty"`
+	Color       Color  `json:"color,omitempty"`
 }
 
 // Scalar holds a single record cell or field value: a JSON string, number,

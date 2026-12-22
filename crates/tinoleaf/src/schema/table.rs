@@ -561,4 +561,11 @@ pub struct Table {
     /// User-saved shortcut capabilities when both the panel and table enable `saved_views`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub saved_views: Option<SavedViewsCapability>,
+    /// Enable the quick-view drawer on the resource list page (`schema/v1` 1.20); omitted when false.
+    #[serde(
+        default,
+        deserialize_with = "deserialize_const_true",
+        skip_serializing_if = "is_false"
+    )]
+    pub quick_view: bool,
 }

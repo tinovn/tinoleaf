@@ -97,6 +97,9 @@ impl<M> Form<M> {
             columns: self.columns,
             sections: self.sections.iter().map(section_to_schema).collect(),
             tabs: self.tabs.iter().map(tab_to_schema).collect(),
+            create_another: false,
+            no_unsaved_warning: false,
+            no_floating_save_bar: false,
         };
         let mut fields = Vec::new();
         for section in self.sections {

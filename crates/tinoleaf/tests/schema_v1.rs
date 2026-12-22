@@ -50,6 +50,7 @@ fn check_rust_type(def: &str, name: &str, value: &Value) {
     match def {
         "Boot" => round_trip::<Boot>(name, value),
         "Page" => round_trip::<Page>(name, value),
+        "Form" => round_trip::<Form>(name, value),
         "Rows" => round_trip::<Rows>(name, value),
         "Record" => round_trip::<Record>(name, value),
         "InfolistRecord" => round_trip::<InfolistRecord>(name, value),
@@ -89,6 +90,7 @@ fn check_rust_type(def: &str, name: &str, value: &Value) {
         "CellUpdateRequest" => round_trip::<CellUpdateRequest>(name, value),
         "SavedViewsListResponse" => round_trip::<SavedViewsListResponse>(name, value),
         "TabCountsResponse" => round_trip::<TabCountsResponse>(name, value),
+        "ListKpisData" => round_trip::<ListKpisData>(name, value),
         other => panic!("{name}: no Rust type for $defs/{other}"),
     }
 }
@@ -527,6 +529,54 @@ fn the_all_kinds_fixture_has_every_node_type_and_the_rust_types_know_them() {
                     && w.get("csv_download") == Some(&json!(true))
             }),
         "page.all-kinds.json must cover v1.19 Vietnam localization and chart extensions"
+    );
+    assert!(
+        page["table"].get("quick_view") == Some(&json!(true))
+            && page.get("list_kpis").is_some()
+            && page["form"].get("create_another") == Some(&json!(true))
+            && page["form"].get("no_unsaved_warning") == Some(&json!(true))
+            && page["form"].get("no_floating_save_bar") == Some(&json!(true))
+            && page["form"]["sections"].as_array().unwrap().iter().any(|sec| {
+                sec["fields"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|f| f["type"] == "text" && f.get("no_character_count") == Some(&json!(true)))
+            })
+            && page["form"]["sections"].as_array().unwrap().iter().any(|sec| {
+                sec["fields"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|f| f["type"] == "textarea" && f.get("no_character_count") == Some(&json!(true)))
+            })
+            && page["form"]["sections"].as_array().unwrap().iter().any(|sec| {
+                sec["fields"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|f| f["type"] == "select" && f.get("keep_on_create_another") == Some(&json!(true)))
+            })
+            && page["form"]["sections"].as_array().unwrap().iter().any(|sec| {
+                sec["fields"].as_array().unwrap().iter().any(|f| {
+                    f["type"] == "radio"
+                        && f.get("buttons") == Some(&json!(true))
+                        && f.get("keep_on_create_another") == Some(&json!(true))
+                        && f["options"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .any(|o| o.get("icon").is_some() && o.get("color").is_some())
+                })
+            })
+            && page["form"]["sections"].as_array().unwrap().iter().any(|sec| {
+                sec["fields"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|f| f["type"] == "file_upload" && f.get("no_constraints_hint") == Some(&json!(true)))
+            }),
+        "page.all-kinds.json must cover v1.20 form upgrades, list KPIs, and quick view"
     );
     assert_eq!(
         used,
@@ -1130,6 +1180,7 @@ fn section_and_form_emit_expected_json_shapes() {
         placeholder: None,
         span,
         default: None,
+        keep_on_create_another: false,
         kind: FieldKind::Text {
             input: None,
             max_length: None,
@@ -1137,6 +1188,7 @@ fn section_and_form_emit_expected_json_shapes() {
             suffix: None,
             vn_format: None,
             phone_e164: false,
+            no_character_count: false,
         },
     };
 
@@ -1184,6 +1236,9 @@ fn section_and_form_emit_expected_json_shapes() {
         columns: Some(2),
         sections: vec![plain_section],
         tabs: Vec::new(),
+        create_another: false,
+        no_unsaved_warning: false,
+        no_floating_save_bar: false,
     };
     let plain_form_json = serde_json::to_value(&plain_form).unwrap();
     assert!(plain_form_json.get("tabs").is_none());
@@ -1200,6 +1255,9 @@ fn section_and_form_emit_expected_json_shapes() {
             icon: Some(Icon::Cube),
             sections: vec![fieldset_section],
         }],
+        create_another: false,
+        no_unsaved_warning: false,
+        no_floating_save_bar: false,
     };
     let tabbed_form_json = serde_json::to_value(&tabbed_form).unwrap();
     assert_eq!(tabbed_form_json["sections"], json!([]));
@@ -1390,6 +1448,7 @@ fn v1_4_types_round_trip_and_omit_unset_optionals() {
             tabs: Vec::new(),
             default_tab: None,
             saved_views: None,
+            quick_view: false,
         },
         form: None,
     };
@@ -1419,12 +1478,14 @@ fn v1_5_types_round_trip_and_omit_unset_optionals() {
         placeholder: None,
         span: None,
         default: None,
+        keep_on_create_another: false,
         kind: FieldKind::FileUpload {
             image: false,
             multiple: false,
             max_files: None,
             max_kb: 2048,
             accept: vec!["application/pdf".to_owned()],
+            no_constraints_hint: false,
         },
     };
     let upload_json = serde_json::to_value(&minimal_upload).unwrap();
@@ -1785,6 +1846,7 @@ fn v1_7_types_round_trip_and_omit_unset_optionals() {
         placeholder: None,
         span: None,
         default: None,
+        keep_on_create_another: false,
         kind: FieldKind::Json { rows: None },
     };
     let json_field_val = serde_json::to_value(&minimal_json_field).unwrap();
@@ -1835,6 +1897,7 @@ fn v1_8_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         placeholder: None,
         span: None,
         default: None,
+        keep_on_create_another: false,
         kind: FieldKind::Text {
             input: None,
             max_length: Some(40),
@@ -1842,6 +1905,7 @@ fn v1_8_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
             suffix: None,
             vn_format: None,
             phone_e164: false,
+            no_character_count: false,
         },
     };
 
@@ -1857,6 +1921,7 @@ fn v1_8_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         placeholder: None,
         span: None,
         default: None,
+        keep_on_create_another: false,
         kind: FieldKind::Repeater(Box::new(RepeaterField {
             fields: vec![leaf_label.clone()],
             add_label: None,
@@ -1920,6 +1985,7 @@ fn v1_8_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         placeholder: None,
         span: Some(FieldSpan::Full),
         default: None,
+        keep_on_create_another: false,
         kind: FieldKind::Repeater(Box::new(RepeaterField {
             fields: vec![leaf_label],
             add_label: Some("Thêm giá trị".to_owned()),
@@ -1974,6 +2040,7 @@ fn v1_8_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         tabs: Vec::new(),
         default_tab: None,
         saved_views: None,
+        quick_view: false,
     };
     let plain_table_val = serde_json::to_value(&plain_table).unwrap();
     assert!(plain_table_val.get("reorderable").is_none());
@@ -2202,6 +2269,7 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         placeholder: None,
         span: None,
         default: None,
+        keep_on_create_another: false,
         kind: FieldKind::Select {
             options: None,
             searchable: false,
@@ -2226,6 +2294,7 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         placeholder: None,
         span: None,
         default: None,
+        keep_on_create_another: false,
         kind: FieldKind::Select {
             options: None,
             searchable: true,
@@ -2250,6 +2319,7 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         placeholder: None,
         span: None,
         default: None,
+        keep_on_create_another: false,
         kind: FieldKind::MultiSelect {
             options: None,
             searchable: false,
@@ -2276,6 +2346,7 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
         placeholder: None,
         span: None,
         default: None,
+        keep_on_create_another: false,
         kind: FieldKind::MultiSelect {
             options: None,
             searchable: true,
@@ -2430,6 +2501,8 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
             ..RowCan::default()
         },
         version: None,
+        title: None,
+        actions: Vec::new(),
     };
     let info_no_urls_val = serde_json::to_value(&info_no_urls).unwrap();
     assert!(info_no_urls_val.get("_urls").is_none());
@@ -2453,6 +2526,8 @@ fn v1_9_types_round_trip_omit_optionals_and_reject_invalid_shapes() {
             ..RowCan::default()
         },
         version: None,
+        title: None,
+        actions: Vec::new(),
     };
     let info_urls_val = serde_json::to_value(&info_with_urls).unwrap();
     assert!(errors(&validator(&root, "InfolistRecord"), &info_urls_val).is_empty());
@@ -3018,6 +3093,7 @@ fn v1_12_cluster_round_trips_omits_optionals_and_rejects_invalid_shapes() {
         description: None,
         blocks: vec![],
         period: None,
+        list_kpis: None,
     };
     let page_no_cluster_val = serde_json::to_value(&page_without_cluster).unwrap();
     assert!(page_no_cluster_val.get("cluster").is_none());
@@ -3418,6 +3494,7 @@ fn v1_14_custom_page_blocks_round_trip_and_reject_invalid_shapes() {
                     placeholder: None,
                     span: None,
                     default: None,
+                    keep_on_create_another: false,
                     kind: FieldKind::Text {
                         input: None,
                         max_length: None,
@@ -3425,11 +3502,15 @@ fn v1_14_custom_page_blocks_round_trip_and_reject_invalid_shapes() {
                         suffix: None,
                         vn_format: None,
                         phone_e164: false,
+                        no_character_count: false,
                     },
                 }],
                 items: vec![],
             }],
             tabs: vec![],
+            create_another: false,
+            no_unsaved_warning: false,
+            no_floating_save_bar: false,
         },
         submit_label: None,
         can_save: false,
@@ -3781,6 +3862,8 @@ fn v1_19_contract_round_trips_and_rejects_invalid_shapes() {
             ..RowCan::default()
         },
         version: Some(version.clone()),
+        title: None,
+        actions: Vec::new(),
     };
     let vi_val = serde_json::to_value(&versioned_infolist).unwrap();
     assert_eq!(vi_val["version"], json!(version));
@@ -3960,5 +4043,296 @@ fn v1_19_contract_round_trips_and_rejects_invalid_shapes() {
     assert!(
         serde_json::from_value::<CellUpdateRequest>(json!({"column": "price", "value": 100, "expected_version": 123}))
             .is_err()
+    );
+}
+
+#[test]
+fn v1_20_contract_validation_and_round_trip() {
+    let root = root_schema();
+
+    // P11: Form flags, ChoiceWithDescription icon/color, RadioField.buttons, no_character_count,
+    // no_constraints_hint, and keep_on_create_another.
+    let v20_form = Form {
+        columns: Some(2),
+        sections: vec![Section {
+            title: Some("Sản phẩm".to_owned()),
+            description: None,
+            aside: false,
+            columns: None,
+            fields: vec![
+                Field {
+                    name: "display_mode".to_owned(),
+                    label: "Kiểu hiển thị".to_owned(),
+                    required: true,
+                    disabled: false,
+                    disabled_when: None,
+                    visible_when: None,
+                    hint: None,
+                    placeholder: None,
+                    span: None,
+                    default: Some(json!("featured")),
+                    keep_on_create_another: true,
+                    kind: FieldKind::Radio {
+                        options: vec![ChoiceWithDescription {
+                            value: "featured".to_owned(),
+                            label: "Nổi bật".to_owned(),
+                            description: Some("Ưu tiên đầu danh sách".to_owned()),
+                            icon: Some(Icon::Crown),
+                            color: Some(Color::Warning),
+                        }],
+                        cards: false,
+                        buttons: true,
+                    },
+                },
+                Field {
+                    name: "photos".to_owned(),
+                    label: "Ảnh".to_owned(),
+                    required: false,
+                    disabled: false,
+                    disabled_when: None,
+                    visible_when: None,
+                    hint: None,
+                    placeholder: None,
+                    span: None,
+                    default: None,
+                    keep_on_create_another: false,
+                    kind: FieldKind::FileUpload {
+                        image: true,
+                        multiple: true,
+                        max_files: Some(5),
+                        max_kb: 5120,
+                        accept: vec!["image/jpeg".to_owned(), "image/png".to_owned()],
+                        no_constraints_hint: true,
+                    },
+                },
+            ],
+            items: Vec::new(),
+        }],
+        tabs: Vec::new(),
+        create_another: true,
+        no_unsaved_warning: true,
+        no_floating_save_bar: true,
+    };
+    let form_val = serde_json::to_value(&v20_form).unwrap();
+    assert_eq!(form_val["create_another"], json!(true));
+    assert_eq!(form_val["no_unsaved_warning"], json!(true));
+    assert_eq!(form_val["no_floating_save_bar"], json!(true));
+    assert!(errors(&validator(&root, "Form"), &form_val).is_empty());
+    round_trip::<Form>("v1_20_form", &form_val);
+
+    // P14: ListKpisSpec and ListKpisData round-trip (ready + zero + error tile).
+    let kpis_spec = ListKpisSpec {
+        items: vec![
+            ListKpiSpec {
+                id: "pending".to_owned(),
+                label: "Chờ xử lý".to_owned(),
+                format: StatFormat::Number,
+                currency: None,
+                decimals: None,
+                icon: Some(Icon::Clock),
+                color: Some(Color::Warning),
+                filter_tab: Some("pending".to_owned()),
+            },
+            ListKpiSpec {
+                id: "paid-revenue".to_owned(),
+                label: "Doanh thu".to_owned(),
+                format: StatFormat::Money,
+                currency: Some("VND".to_owned()),
+                decimals: None,
+                icon: Some(Icon::Coins),
+                color: Some(Color::Success),
+                filter_tab: None,
+            },
+        ],
+        charts: vec![Widget {
+            id: "orders-trend".to_owned(),
+            title: Some("Xu hướng 14 ngày".to_owned()),
+            span: None,
+            kind: WidgetKind::Chart {
+                subtitle: None,
+                variant: ChartVariant::Line,
+                format: Some(ChartValueFormat::Number),
+                currency: None,
+                y_axis: true,
+                highlight_last: false,
+                every: None,
+                ranges: Vec::new(),
+                default_range: None,
+                table_view: false,
+                csv_download: false,
+            },
+        }],
+        charts_label: Some("Xem biểu đồ chi tiết".to_owned()),
+    };
+    let kpis_spec_val = serde_json::to_value(&kpis_spec).unwrap();
+    assert!(errors(&validator(&root, "ListKpisSpec"), &kpis_spec_val).is_empty());
+    round_trip::<ListKpisSpec>("list_kpis_spec", &kpis_spec_val);
+
+    let kpis_data = ListKpisData {
+        items: vec![
+            ListKpiItemData {
+                id: "pending".to_owned(),
+                value: Some(serde_json::Number::from(0)),
+                note: Some("Hôm nay: +3".to_owned()),
+                error: false,
+            },
+            ListKpiItemData {
+                id: "paid-revenue".to_owned(),
+                value: None,
+                note: None,
+                error: true,
+            },
+        ],
+    };
+    let kpis_data_val = serde_json::to_value(&kpis_data).unwrap();
+    assert_eq!(kpis_data_val["items"][0]["value"], json!(0));
+    assert!(kpis_data_val["items"][0].get("error").is_none());
+    assert_eq!(kpis_data_val["items"][1], json!({"id": "paid-revenue", "error": true}));
+    assert!(errors(&validator(&root, "ListKpisData"), &kpis_data_val).is_empty());
+    round_trip::<ListKpisData>("list_kpis_data", &kpis_data_val);
+
+    // P15: InfolistRecord title + actions omitted when empty and round-tripped when set.
+    let quick_infolist = InfolistRecord {
+        key: "1".to_owned(),
+        data: serde_json::Map::from_iter([("name".to_owned(), json!("Lan Nguyễn"))]),
+        urls: BTreeMap::new(),
+        can: RowCan {
+            view: true,
+            update: true,
+            delete: false,
+            ..RowCan::default()
+        },
+        version: Some("v1:8f3c1e09b2a44d719c6e5a013b8f24d9".to_owned()),
+        title: Some("Lan Nguyễn".to_owned()),
+        actions: vec![CustomAction {
+            name: "upgrade-vip".to_owned(),
+            label: "Nâng hạng".to_owned(),
+            icon: Some(Icon::Crown),
+            color: Some(Color::Success),
+            confirm: None,
+            fields: Vec::new(),
+            link: false,
+            url: None,
+            new_tab: false,
+        }],
+    };
+    let qi_val = serde_json::to_value(&quick_infolist).unwrap();
+    assert_eq!(qi_val["title"], json!("Lan Nguyễn"));
+    assert_eq!(qi_val["actions"].as_array().unwrap().len(), 1);
+    assert!(errors(&validator(&root, "InfolistRecord"), &qi_val).is_empty());
+    round_trip::<InfolistRecord>("infolist_record_quick_view", &qi_val);
+
+    // Invalid v1.20 shapes rejected by JSON Schema.
+    for (def, body, why) in [
+        (
+            "Form",
+            json!({"sections": [{"fields": [{"type": "text", "name": "a", "label": "A"}]}], "create_another": false}),
+            "Form.create_another false instead of const true",
+        ),
+        (
+            "Form",
+            json!({"sections": [{"fields": [{"type": "text", "name": "a", "label": "A"}]}], "no_unsaved_warning": false}),
+            "Form.no_unsaved_warning false instead of const true",
+        ),
+        (
+            "Form",
+            json!({"sections": [{"fields": [{"type": "text", "name": "a", "label": "A"}]}], "no_floating_save_bar": false}),
+            "Form.no_floating_save_bar false instead of const true",
+        ),
+        (
+            "RadioField",
+            json!({"type": "radio", "name": "r", "label": "R", "options": [{"value": "a", "label": "A"}], "buttons": false}),
+            "RadioField.buttons false instead of const true",
+        ),
+        (
+            "TextField",
+            json!({"type": "text", "name": "t", "label": "T", "no_character_count": false}),
+            "TextField.no_character_count false instead of const true",
+        ),
+        (
+            "TextareaField",
+            json!({"type": "textarea", "name": "t", "label": "T", "no_character_count": false}),
+            "TextareaField.no_character_count false instead of const true",
+        ),
+        (
+            "FileUploadField",
+            json!({"type": "file_upload", "name": "f", "label": "F", "max_kb": 1024, "accept": ["image/png"], "keep_on_create_another": true}),
+            "keep_on_create_another forbidden on FileUploadField",
+        ),
+        (
+            "FileUploadField",
+            json!({"type": "file_upload", "name": "f", "label": "F", "max_kb": 1024, "accept": ["image/png"], "no_constraints_hint": false}),
+            "FileUploadField.no_constraints_hint false instead of const true",
+        ),
+        (
+            "Table",
+            json!({"columns": [{"type": "text", "name": "a", "label": "A"}], "quick_view": false}),
+            "Table.quick_view false instead of const true",
+        ),
+        (
+            "InfolistRecord",
+            json!({"key": "1", "data": {}, "can": {"update": false, "delete": false}, "title": ""}),
+            "empty InfolistRecord.title",
+        ),
+        (
+            "ListKpiItemData",
+            json!({"id": "pending"}),
+            "ListKpiItemData missing both value and error",
+        ),
+        (
+            "ListKpiItemData",
+            json!({"id": "pending", "value": 1, "error": true}),
+            "ListKpiItemData having both value and error",
+        ),
+        (
+            "ListKpiItemData",
+            json!({"id": "pending", "note": "x", "error": true}),
+            "ListKpiItemData having note alongside error",
+        ),
+        (
+            "ListKpiItemData",
+            json!({"id": "pending", "value": 1, "error": false}),
+            "ListKpiItemData error false",
+        ),
+        ("ListKpisSpec", json!({"items": []}), "empty ListKpisSpec.items"),
+        (
+            "ListKpisSpec",
+            json!({"items": vec![json!({"id": "a", "label": "A", "format": "number"}); 7]}),
+            "> 6 ListKpisSpec.items",
+        ),
+        ("ListKpisData", json!({"items": []}), "empty ListKpisData.items"),
+        (
+            "ListKpisData",
+            json!({"items": vec![json!({"id": "a", "value": 1}); 7]}),
+            "> 6 ListKpisData.items",
+        ),
+    ] {
+        assert!(
+            !errors(&validator(&root, def), &body).is_empty(),
+            "expected $defs/{def} to reject {why}: {body}"
+        );
+    }
+
+    // Const-true and chart-only constraints enforced by Rust deserialization.
+    assert!(
+        serde_json::from_value::<Form>(json!({
+            "sections": [{"fields": [{"type": "text", "name": "a", "label": "A"}]}],
+            "create_another": false
+        }))
+        .is_err()
+    );
+    assert!(
+        serde_json::from_value::<Table>(json!({
+            "columns": [{"type": "text", "name": "a", "label": "A"}],
+            "quick_view": false
+        }))
+        .is_err()
+    );
+    assert!(
+        serde_json::from_value::<ListKpisSpec>(json!({
+            "items": [{"id": "a", "label": "A", "format": "number"}],
+            "charts": [{"type": "stats", "id": "s1"}]
+        }))
+        .is_err()
     );
 }

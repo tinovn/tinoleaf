@@ -38,6 +38,10 @@ final readonly class RadioField implements Field, JsonSerializable
         #[ValueKind('default_value')]
         public mixed $default = null,
         public bool $cards = false,
+        #[ValueKind('const_true')]
+        public bool $buttons = false,
+        #[ValueKind('const_true')]
+        public bool $keep_on_create_another = false,
     ) {
         $this->type = self::TYPE;
     }

@@ -66,6 +66,8 @@ impl<M> CheckboxList<M> {
                 value: value.into(),
                 label: label.into(),
                 description: None,
+                icon: None,
+                color: None,
             })
             .collect();
         self
@@ -88,6 +90,8 @@ impl<M> CheckboxList<M> {
                     value: value.into(),
                     label: label.into(),
                     description: (!description.is_empty()).then_some(description),
+                    icon: None,
+                    color: None,
                 }
             })
             .collect();
@@ -101,6 +105,8 @@ impl<M> CheckboxList<M> {
             value: value.into(),
             label: label.into(),
             description: None,
+            icon: None,
+            color: None,
         });
         self
     }
@@ -118,6 +124,8 @@ impl<M> CheckboxList<M> {
             value: value.into(),
             label: label.into(),
             description: (!description.is_empty()).then_some(description),
+            icon: None,
+            color: None,
         });
         self
     }

@@ -290,6 +290,7 @@ pub(crate) async fn show<U: Authenticatable>(
                 .map(|period| period.schema(panel.locale)),
             _ => None,
         },
+        list_kpis: None,
     }))
 }
 

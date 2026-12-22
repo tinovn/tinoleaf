@@ -50,6 +50,8 @@ final readonly class RepeaterField implements Field, JsonSerializable
         public ?int $min_items = null,
         public ?int $max_items = null,
         public ?int $columns = null,
+        #[ValueKind('const_true')]
+        public bool $keep_on_create_another = false,
     ) {
         $this->type = self::TYPE;
     }

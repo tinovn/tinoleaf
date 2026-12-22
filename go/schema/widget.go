@@ -265,3 +265,35 @@ type ChartWidgetData struct {
 	Delta     string            `json:"delta,omitempty"`
 	DeltaTone Color             `json:"delta_tone,omitempty"`
 }
+
+// ListKPISpec is the static definition of one KPI tile in Page.list_kpis (schema/v1 1.20).
+type ListKPISpec struct {
+	ID        string     `json:"id"`
+	Label     string     `json:"label"`
+	Format    StatFormat `json:"format"`
+	Currency  string     `json:"currency,omitempty"`
+	Decimals  *int       `json:"decimals,omitempty"`
+	Icon      Icon       `json:"icon,omitempty"`
+	Color     Color      `json:"color,omitempty"`
+	FilterTab string     `json:"filter_tab,omitempty"`
+}
+
+// ListKPIsSpec declares the fixed business KPI strip and optional collapsed detail charts on Page.list_kpis (schema/v1 1.20).
+type ListKPIsSpec struct {
+	Items       []ListKPISpec `json:"items"`
+	Charts      []ChartWidget `json:"charts,omitempty"`
+	ChartsLabel string        `json:"charts_label,omitempty"`
+}
+
+// ListKPIItemData holds either a computed KPI value or an isolated failure state for one tile in ListKPIsData (schema/v1 1.20).
+type ListKPIItemData struct {
+	ID    string   `json:"id"`
+	Value *float64 `json:"value,omitempty"`
+	Note  string   `json:"note,omitempty"`
+	Error bool     `json:"error,omitzero"`
+}
+
+// ListKPIsData is the 200 JSON body of GET {path}/_list-kpis/{resource} (schema/v1 1.20).
+type ListKPIsData struct {
+	Items []ListKPIItemData `json:"items"`
+}
