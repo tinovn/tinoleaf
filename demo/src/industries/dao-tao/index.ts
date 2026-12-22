@@ -1,6 +1,6 @@
 // `dao-tao` (Trung tâm đào tạo) industry declaration.
 // Palette: ocean, Font: nunito, Corners: round.
-// Dashboard uses grouped_bar (invoiced vs collected tuition by week) + bar (students by program) + table of upcoming/active classes.
+// Dashboard uses grouped_bar (billed vs collected tuition aligned to period) + bar (students by program) + table of classes.
 // Custom page: `lich-day-hom-nay` ("Lịch dạy hôm nay").
 import {
   addDays,
@@ -123,8 +123,7 @@ export default defineIndustry({
       {
         type: "stats",
         schema: { type: "stats", id: "dt-kpi-overview", span: "full" },
-        compute: ({ db, period, previousPeriod, compare, anchorDate }) => {
-          const classes = db.records("lop-hoc");
+        compute: ({ db, period, previousPeriod, compare }) => {
           const invoices = db.records("hoc-phi");
           const attendance = db.records("diem-danh");
 
@@ -134,39 +133,45 @@ export default defineIndustry({
           );
           const curCollected = curInvoices.reduce((s, r) => s + Number(r.paid_amount ?? 0), 0);
           const prevCollected = prevInvoices.reduce((s, r) => s + Number(r.paid_amount ?? 0), 0);
-          const totalDebt = invoices.reduce((s, r) => s + Number(r.remaining_amount ?? 0), 0);
-          const activeClasses = classes.filter((r) => r.status === "dang_hoc").length;
+          const curBilled = curInvoices.reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
+          const prevBilled = prevInvoices.reduce((s, r) => s + Number(r.total_amount ?? 0), 0);
 
           const curAtt = attendance.filter((r) => isWithinDateRange(r.session_date, period.from, period.to));
           const prevAtt = attendance.filter((r) =>
             isWithinDateRange(r.session_date, previousPeriod.from, previousPeriod.to),
           );
-          const curPresentRate =
-            curAtt.length > 0
-              ? (curAtt.filter((r) => r.status === "co_mat" || r.status === "di_muon").length / curAtt.length) * 100
-              : 0;
-          const prevPresentRate =
-            prevAtt.length > 0
-              ? (prevAtt.filter((r) => r.status === "co_mat" || r.status === "di_muon").length / prevAtt.length) * 100
-              : 0;
+          const curPresent = curAtt.filter((r) => r.status === "co_mat" || r.status === "di_muon").length;
+          const prevPresent = prevAtt.filter((r) => r.status === "co_mat" || r.status === "di_muon").length;
+          const curPresentRate = curAtt.length > 0 ? (curPresent / curAtt.length) * 100 : 0;
+          const prevPresentRate = prevAtt.length > 0 ? (prevPresent / prevAtt.length) * 100 : 0;
 
-          const revSpark: number[] = [];
-          const attSpark: number[] = [];
-          for (let d = -6; d <= 0; d++) {
-            const day = addDays(anchorDate, d);
-            revSpark.push(
-              invoices
-                .filter((r) => toHoChiMinhDate(r.issued_at) === day)
-                .reduce((s, r) => s + Number(r.paid_amount ?? 0), 0),
+          // Build 6 evenly-spaced sparkline buckets across the active period for every tile.
+          const bucketCount = 6;
+          const spanDays = Math.max(1, period.days);
+          const step = Math.max(1, Math.ceil(spanDays / bucketCount));
+          const collectedSpark: number[] = [];
+          const billedSpark: number[] = [];
+          const countSpark: number[] = [];
+          const rateSpark: number[] = [];
+          for (let i = 0; i < bucketCount; i++) {
+            const bFrom = addDays(period.from, i * step);
+            const bTo = i === bucketCount - 1 ? period.to : addDays(period.from, (i + 1) * step - 1);
+            const bInv = curInvoices.filter((r) => isWithinDateRange(r.issued_at, bFrom, bTo));
+            const bAtt = curAtt.filter((r) => isWithinDateRange(r.session_date, bFrom, bTo));
+            collectedSpark.push(bInv.reduce((s, r) => s + Number(r.paid_amount ?? 0), 0));
+            billedSpark.push(bInv.reduce((s, r) => s + Number(r.total_amount ?? 0), 0));
+            countSpark.push(bInv.length);
+            rateSpark.push(
+              bAtt.length > 0
+                ? Math.round((bAtt.filter((r) => r.status === "co_mat" || r.status === "di_muon").length / bAtt.length) * 100)
+                : 88,
             );
-            const dayAtt = attendance.filter((r) => toHoChiMinhDate(r.session_date) === day);
-            attSpark.push(dayAtt.filter((r) => r.status === "co_mat" || r.status === "di_muon").length);
           }
 
           return {
             stats: [
               {
-                label: "Học phí thực thu trong kỳ",
+                label: "Học phí thực thu",
                 value: curCollected,
                 format: "money",
                 currency: "VND",
@@ -177,14 +182,34 @@ export default defineIndustry({
                   color: curCollected >= prevCollected ? "success" : "warning",
                 },
                 ...(compare ? { previous_value: formatVnd(prevCollected) } : {}),
-                sparkline: [revSpark[0]!, revSpark[1]!, ...revSpark.slice(2)],
+                sparkline: [collectedSpark[0]!, collectedSpark[1]!, ...collectedSpark.slice(2)],
               },
               {
-                label: "Lớp đang giảng dạy",
-                value: activeClasses,
+                label: "Học phí phát sinh",
+                value: curBilled,
+                format: "money",
+                currency: "VND",
+                icon: "clipboard",
+                color: "info",
+                badge: {
+                  label: formatPercentDelta(curBilled, prevBilled),
+                  color: curBilled >= prevBilled ? "success" : "warning",
+                },
+                ...(compare ? { previous_value: formatVnd(prevBilled) } : {}),
+                sparkline: [billedSpark[0]!, billedSpark[1]!, ...billedSpark.slice(2)],
+              },
+              {
+                label: "Phiếu học phí đã lập",
+                value: curInvoices.length,
                 format: "number",
                 icon: "blocks",
                 color: "info",
+                badge: {
+                  label: formatPercentDelta(curInvoices.length, prevInvoices.length),
+                  color: curInvoices.length >= prevInvoices.length ? "success" : "warning",
+                },
+                ...(compare ? { previous_value: `${prevInvoices.length.toLocaleString("vi-VN")} phiếu` } : {}),
+                sparkline: [countSpark[0]!, countSpark[1]!, ...countSpark.slice(2)],
               },
               {
                 label: "Tỉ lệ chuyên cần",
@@ -193,16 +218,12 @@ export default defineIndustry({
                 decimals: 1,
                 icon: "check",
                 color: curPresentRate >= 85 ? "success" : "warning",
+                badge: {
+                  label: formatPercentDelta(curPresentRate, prevPresentRate),
+                  color: curPresentRate >= prevPresentRate ? "success" : "warning",
+                },
                 ...(compare ? { previous_value: `${prevPresentRate.toFixed(1).replace(".", ",")}%` } : {}),
-                sparkline: [attSpark[0]!, attSpark[1]!, ...attSpark.slice(2)],
-              },
-              {
-                label: "Công nợ học phí chưa thu",
-                value: totalDebt,
-                format: "money",
-                currency: "VND",
-                icon: "warning",
-                color: totalDebt > 0 ? "warning" : "success",
+                sparkline: [rateSpark[0]!, rateSpark[1]!, ...rateSpark.slice(2)],
               },
             ],
           };
@@ -213,8 +234,8 @@ export default defineIndustry({
         schema: {
           type: "chart",
           id: "dt-chart-tuition-weekly",
-          title: "Học phí phát sinh và thực thu theo tuần",
-          subtitle: "So sánh tổng giá trị phiếu học phí lập mới với số tiền thực thu trong từng tuần",
+          title: "Học phí theo kỳ",
+          subtitle: "So sánh học phí phát sinh và thực thu trong đúng kỳ đang xem",
           span: "main",
           variant: "grouped_bar",
           format: "money",
@@ -222,35 +243,45 @@ export default defineIndustry({
           y_axis: true,
           table_view: true,
           csv_download: true,
-          ranges: [
-            { key: "4w", label: "4 tuần" },
-            { key: "8w", label: "8 tuần" },
-          ],
-          default_range: "8w",
         },
-        compute: ({ db, range, anchorDate }) => {
-          const weeks = range === "4w" ? 4 : 8;
-          const invoices = db.records("hoc-phi");
+        compute: ({ db, period }) => {
+          const invoices = db.records("hoc-phi").filter((r) => isWithinDateRange(r.issued_at, period.from, period.to));
           const labels: string[] = [];
           const billed: number[] = [];
           const collected: number[] = [];
-          for (let w = weeks - 1; w >= 0; w--) {
-            const toDay = addDays(anchorDate, -w * 7);
-            const fromDay = addDays(toDay, -6);
-            labels.push(`${shortDayMonth(fromDay)}-${shortDayMonth(toDay)}`);
-            const bucket = invoices.filter((r) => isWithinDateRange(r.issued_at, fromDay, toDay));
-            billed.push(bucket.reduce((s, r) => s + Number(r.total_amount ?? 0), 0));
-            collected.push(bucket.reduce((s, r) => s + Number(r.paid_amount ?? 0), 0));
+
+          if (period.days <= 10) {
+            for (let i = 0; i < period.days; i++) {
+              const day = addDays(period.from, i);
+              labels.push(shortDayMonth(day));
+              const bucket = invoices.filter((r) => toHoChiMinhDate(r.issued_at) === day);
+              billed.push(bucket.reduce((s, r) => s + Number(r.total_amount ?? 0), 0));
+              collected.push(bucket.reduce((s, r) => s + Number(r.paid_amount ?? 0), 0));
+            }
+          } else {
+            const bucketCount = period.days <= 35 ? 5 : 6;
+            const step = Math.ceil(period.days / bucketCount);
+            for (let i = 0; i < bucketCount; i++) {
+              const fromDay = addDays(period.from, i * step);
+              if (fromDay > period.to) break;
+              const rawTo = addDays(period.from, (i + 1) * step - 1);
+              const toDay = rawTo > period.to ? period.to : rawTo;
+              labels.push(`${shortDayMonth(fromDay)}-${shortDayMonth(toDay)}`);
+              const bucket = invoices.filter((r) => isWithinDateRange(r.issued_at, fromDay, toDay));
+              billed.push(bucket.reduce((s, r) => s + Number(r.total_amount ?? 0), 0));
+              collected.push(bucket.reduce((s, r) => s + Number(r.paid_amount ?? 0), 0));
+            }
           }
+
           const totalCollected = collected.reduce((a, b) => a + b, 0);
           return {
             labels,
             series: [
-              { name: "Học phí phát sinh", color: "info", values: billed },
+              { name: "Học phí phát sinh", color: "warning", values: billed },
               { name: "Thực thu", color: "success", values: collected },
             ],
             summary: formatVnd(totalCollected),
-            delta: `${weeks} tuần gần nhất`,
+            delta: `${period.days} ngày trong kỳ`,
             delta_tone: "info",
           };
         },
@@ -260,18 +291,24 @@ export default defineIndustry({
         schema: {
           type: "chart",
           id: "dt-chart-program-students",
-          title: "Học viên theo chương trình đào tạo",
-          subtitle: "Phân bổ tổng học viên đang theo học tại các bộ môn",
+          title: "Học viên theo bộ môn",
+          subtitle: "Phân bổ học viên ghi danh theo từng nhóm chương trình",
           span: "side",
           variant: "bar",
           format: "number",
           y_axis: true,
           table_view: true,
-          csv_download: true,
         },
         compute: ({ db }) => {
           const classes = db.records("lop-hoc");
-          const labels = TRAINING_PROGRAMS.map((p) => p.label);
+          const shortLabels: Record<string, string> = {
+            tieng_anh: "Tiếng Anh",
+            luyen_thi: "Chứng chỉ",
+            tin_hoc: "Tin học",
+            lap_trinh: "Lập trình",
+            thiet_ke: "Đồ hoạ",
+          };
+          const labels = TRAINING_PROGRAMS.map((p) => shortLabels[p.value] ?? p.label);
           const values = TRAINING_PROGRAMS.map((p) =>
             classes
               .filter((c) => c.program === p.value)
@@ -299,12 +336,11 @@ export default defineIndustry({
             { type: "badge", name: "program", label: "Chương trình", options: PROGRAM_BADGES },
             { type: "text", name: "teacher.name", label: "Giáo viên" },
             { type: "date", name: "start_date", label: "Khai giảng", format: "date" },
-            { type: "number", name: "enrolled_count", label: "Sĩ số", suffix: "học viên" },
+            { type: "number", name: "enrolled_count", label: "Sĩ số", suffix: "người" },
             { type: "badge", name: "status", label: "Trạng thái", options: CLASS_STATUS_BADGES },
           ],
         },
         filter: (rec) => rec.status === "tuyen_sinh" || rec.status === "dang_hoc",
-        sort: { column: "start_date", direction: "desc" },
         limit: 8,
       },
     ],
@@ -366,9 +402,30 @@ export default defineIndustry({
             ).length;
             return {
               stats: [
-                { label: "Lớp có ca dạy hôm nay", value: distinctClasses, format: "number", icon: "blocks", color: "info" },
-                { label: "Học viên đã có mặt", value: presentCount, format: "number", icon: "check", color: "success" },
-                { label: "Lượt vắng cần liên hệ", value: absentCount, format: "number", icon: "warning", color: "warning" },
+                {
+                  label: "Lớp có ca dạy hôm nay",
+                  value: distinctClasses,
+                  format: "number",
+                  icon: "blocks",
+                  color: "info",
+                  description: "Gồm ba khung giờ sáng, chiều và tối",
+                },
+                {
+                  label: "Học viên đã có mặt",
+                  value: presentCount,
+                  format: "number",
+                  icon: "check",
+                  color: "success",
+                  description: "Đã ghi nhận đúng giờ hoặc đi muộn",
+                },
+                {
+                  label: "Lượt vắng cần liên hệ",
+                  value: absentCount,
+                  format: "number",
+                  icon: "warning",
+                  color: "warning",
+                  description: "Cần nhắn phụ huynh xác nhận bài học",
+                },
               ],
             };
           },
@@ -388,12 +445,13 @@ export default defineIndustry({
           type: "table",
           id: "bang-diem-danh-hom-nay",
           title: "Danh sách điểm danh các ca học hôm nay",
-          description: "Lọc nhanh theo ca học hoặc trạng thái chuyên cần để liên hệ kịp thời với học viên vắng mặt.",
+          description: "Sắp xếp theo thứ tự ca học từ sáng đến tối để theo dõi tiến độ chuyên cần trong ngày.",
           resource: "diem-danh",
           table: {
             per_page: 10,
+            default_sort: { column: "code", direction: "asc" },
             columns: [
-              { type: "text", name: "code", label: "Mã phiếu", mono: true, searchable: true },
+              { type: "text", name: "code", label: "Mã phiếu", mono: true, searchable: true, sortable: true },
               { type: "text", name: "class.name", label: "Lớp học", searchable: true },
               { type: "text", name: "student.name", label: "Học viên", searchable: true },
               { type: "text", name: "teacher.name", label: "Giáo viên", searchable: true },

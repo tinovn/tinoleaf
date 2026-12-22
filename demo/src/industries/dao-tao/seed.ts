@@ -1,6 +1,7 @@
 // Deterministic seed generator for `dao-tao` (Trung tâm đào tạo).
 // Guarantees: every class end_date > start_date, enrolled_count <= capacity matching actual students,
-// tuition totals equal exact repeater sums minus scholarships, and every foreign key exists.
+// tuition totals equal exact repeater sums minus scholarships, data evenly spans 95+ days for realistic period deltas,
+// and every foreign key exists.
 import type { PanelNotificationItem, RepeaterItem, SavedViewItem } from "@renderer/schema";
 import {
   addDays,
@@ -40,8 +41,16 @@ const CLASS_TITLES_BY_PROGRAM: Record<string, readonly string[]> = {
   thiet_ke: ["Thiết kế nhận diện thương hiệu", "Bố cục ấn phẩm truyền thông số", "Minh hoạ kỹ thuật số ứng dụng"],
 };
 
+// Weighted program distribution (38% Tiếng Anh, 26% Lập trình, 17% Chứng chỉ, 12% Đồ hoạ, 7% Tin học)
+const WEIGHTED_PROGRAM_INDICES = [
+  0, 0, 0, 0, 0, 0, 0, 0,
+  3, 3, 3, 3, 3,
+  1, 1, 1, 1,
+  4, 4, 4,
+  2,
+] as const;
+
 const DELIVERY_MODES = ["truc_tiep", "truc_tuyen", "ket_hop"] as const;
-const SESSION_SLOTS = ["sang", "chieu", "toi"] as const;
 const LEARNING_GOALS = ["giao_tiep", "thi_chung_chi", "chuyen_nghe", "nang_cao_nghiep_vu"] as const;
 const STUDENT_TAGS = ["Học bổng đầu vào", "Ưu tiên ca tối", "Cần kèm bài tập", "Học viên cũ", "Đăng ký theo nhóm"] as const;
 
@@ -54,7 +63,7 @@ const ATTENDANCE_REMARKS = [
 ] as const;
 
 export function seedDaoTao({ anchorDate }: DemoSeedContext): DemoSeedData {
-  const rng = createRng("tinoleaf-demo-dao-tao-v1");
+  const rng = createRng("tinoleaf-demo-dao-tao-v2");
 
   // 1. Teachers (`giao-vien`, 18 records)
   const teachers: DemoStoredRecord[] = Array.from({ length: 18 }, (_, idx) => {
@@ -63,6 +72,7 @@ export function seedDaoTao({ anchorDate }: DemoSeedContext): DemoSeedData {
     const program = TRAINING_PROGRAMS[idx % TRAINING_PROGRAMS.length]!;
     const campus = TRAINING_CAMPUSES[idx % TRAINING_CAMPUSES.length]!.value;
     const years = 3 + ((idx * 2) % 14);
+    const code = demoCode("GV", idx + 1, 3);
     const scheduleObj = {
       ca_uu_tien: idx % 2 === 0 ? "Buổi tối các ngày trong tuần" : "Cuối tuần và buổi chiều",
       so_lop_toi_da: 4,
@@ -70,7 +80,8 @@ export function seedDaoTao({ anchorDate }: DemoSeedContext): DemoSeedData {
     };
     return {
       _key: key,
-      code: demoCode("GV", idx + 1, 3),
+      code,
+      display_title: `${code} · ${person.fullName}`,
       full_name: person.fullName,
       specialty: program.value,
       degree: DEGREES[idx % DEGREES.length]!,
@@ -90,25 +101,26 @@ export function seedDaoTao({ anchorDate }: DemoSeedContext): DemoSeedData {
   const classes: DemoStoredRecord[] = Array.from({ length: 74 }, (_, idx) => {
     const key = String(idx + 1);
     const isTrashed = idx >= 72;
-    const program = TRAINING_PROGRAMS[idx % TRAINING_PROGRAMS.length]!;
+    const progIdx = WEIGHTED_PROGRAM_INDICES[idx % WEIGHTED_PROGRAM_INDICES.length]!;
+    const program = TRAINING_PROGRAMS[progIdx]!;
     const matchingTeachers = teachers.filter((t) => t.specialty === program.value && Boolean(t.active));
     const teacher = matchingTeachers[idx % matchingTeachers.length] ?? teachers[0]!;
     const campus = String(teacher.campus ?? "co-so-q3");
     const titles = CLASS_TITLES_BY_PROGRAM[program.value]!;
-    const cohortNo = 10 + Math.floor(idx / 5);
+    const cohortNo = 10 + Math.floor(idx / 6);
+    const code = demoCode("LH", 101 + idx, 3);
     const name = `${titles[idx % titles.length]!} - Khoá ${cohortNo}`;
 
-    // Distribute start dates across past 4 months, active now, and upcoming 3 weeks
     let startOffset: number;
     let status: string;
     if (idx < 14) {
-      startOffset = rng.int(1, 21);
+      startOffset = 1 + (idx % 18);
       status = "tuyen_sinh";
     } else if (idx < 46) {
-      startOffset = -rng.int(5, 45);
+      startOffset = -(4 + ((idx - 14) * 2) % 48);
       status = idx === 45 ? "tam_dung" : "dang_hoc";
     } else {
-      startOffset = -rng.int(75, 140);
+      startOffset = -(65 + ((idx - 46) * 3) % 75);
       status = "hoan_thanh";
     }
     const durationDays = program.weeks * 7;
@@ -120,7 +132,8 @@ export function seedDaoTao({ anchorDate }: DemoSeedContext): DemoSeedData {
     return {
       _key: key,
       ...(isTrashed ? { _trashed: true } : {}),
-      code: demoCode("LH", 101 + idx, 3),
+      code,
+      display_title: `${code} · ${name}`,
       name,
       program: program.value,
       teacher_id: teacher._key,
@@ -132,7 +145,7 @@ export function seedDaoTao({ anchorDate }: DemoSeedContext): DemoSeedData {
       start_date: startDate,
       end_date: endDate,
       capacity,
-      enrolled_count: 0, // Backfilled cleanly after students are seeded
+      enrolled_count: 0,
       tuition_fee: vnd(program.defaultFeeK + (idx % 3) * 300),
       status,
       pause_reason: status === "tam_dung" ? "Tạm nghỉ hai tuần để bảo trì phòng máy thực hành." : "",
@@ -142,13 +155,12 @@ export function seedDaoTao({ anchorDate }: DemoSeedContext): DemoSeedData {
 
   const activeClasses = classes.filter((c) => !c._trashed);
 
-  // 3. Students (`hoc-vien`, 96 records)
+  // 3. Students (`hoc-vien`, 112 records distributed weighted by program classes)
   const enrolledMap = new Map<string, number>();
-  const students: DemoStoredRecord[] = Array.from({ length: 96 }, (_, idx) => {
+  const students: DemoStoredRecord[] = Array.from({ length: 112 }, (_, idx) => {
     const key = String(idx + 1);
     const person = demoPerson(rng, 200 + idx);
     const guardian = demoPerson(rng, 500 + idx);
-    // Pick a class that still has capacity
     let chosenClass = activeClasses[idx % activeClasses.length]!;
     for (let step = 0; step < activeClasses.length; step++) {
       const candidate = activeClasses[(idx + step) % activeClasses.length]!;
@@ -163,11 +175,13 @@ export function seedDaoTao({ anchorDate }: DemoSeedContext): DemoSeedData {
     const birthYear = rng.int(1994, 2012);
     const birthMonth = String(rng.int(1, 12)).padStart(2, "0");
     const birthDay = String(rng.int(1, 28)).padStart(2, "0");
-    const enrolledAt = addDays(String(chosenClass.start_date), -rng.int(2, 14));
+    const enrolledAt = addDays(String(chosenClass.start_date), -rng.int(2, 12));
+    const code = demoCode("HV", 1001 + idx, 4);
 
     return {
       _key: key,
-      code: demoCode("HV", 1001 + idx, 4),
+      code,
+      display_title: `${code} · ${person.fullName}`,
       full_name: person.fullName,
       gender: person.gender,
       birth_date: `${birthYear}-${birthMonth}-${birthDay}`,
@@ -182,23 +196,24 @@ export function seedDaoTao({ anchorDate }: DemoSeedContext): DemoSeedData {
       goals: rng.pickMany(LEARNING_GOALS, rng.int(1, 2)),
       tags: rng.pickMany(STUDENT_TAGS, rng.int(1, 2)),
       attendance_rate: 84 + (idx % 16),
-      tuition_status: idx % 11 === 0 ? "bao_luu" : idx % 4 === 0 ? "con_no" : "da_dong_du",
+      tuition_status: idx % 13 === 0 ? "bao_luu" : idx % 5 === 0 ? "con_no" : "da_dong_du",
       study_notes: idx % 5 === 0 ? "Cần bổ sung thêm bài luyện nói cuối tuần để kịp tiến độ lớp." : "",
     };
   });
 
-  // Backfill exact enrolled_count on classes (guaranteeing enrolled_count <= capacity)
   for (const cls of classes) {
     const count = enrolledMap.get(cls._key) ?? 0;
     cls.enrolled_count = Math.min(count, Number(cls.capacity ?? 20));
   }
 
-  // 4. Tuition invoices (`hoc-phi`, 88 records, exact math: subtotal = sum(items), total = subtotal - discount, remaining = total - paid)
-  const tuitionInvoices: DemoStoredRecord[] = Array.from({ length: 88 }, (_, idx) => {
+  // 4. Tuition invoices (`hoc-phi`, 108 records evenly spread over 96 days: ~1.1/day with mild ~+12% recent growth)
+  const tuitionInvoices: DemoStoredRecord[] = Array.from({ length: 108 }, (_, idx) => {
     const key = String(idx + 1);
     const student = students[idx % students.length]!;
     const cls = classes.find((c) => c._key === student.class_id) ?? activeClasses[0]!;
-    const baseFee = Number(cls.tuition_fee ?? vnd(4800));
+    const dayOffset = -Math.floor((idx * 95) / 108); // Uniformly covers 0..-94 with no end-day spike
+    const isRecent = dayOffset > -30;
+    const baseFee = Number(cls.tuition_fee ?? vnd(4800)) + (isRecent && idx % 3 === 0 ? vnd(400) : 0);
     const materialFee = vnd(250 + (idx % 3) * 100);
     const items: RepeaterItem[] = [
       {
@@ -223,19 +238,18 @@ export function seedDaoTao({ anchorDate }: DemoSeedContext): DemoSeedData {
       });
     }
     const subtotal = items.reduce((s, it) => s + Number(it.quantity ?? 0) * Number(it.unit_price ?? 0), 0);
-    const discountAmount = idx % 4 === 0 ? vnd(500) : 0;
+    const discountAmount = idx % 5 === 0 ? vnd(400) : 0;
     const totalAmount = Math.max(0, subtotal - discountAmount);
 
-    const issueOffset = -rng.int(0, 56);
-    const issuedAt = workHoursIso(anchorDate, issueOffset, 9 + (idx % 8), (idx % 2) * 30);
-    const dueDate = addDays(anchorDate, issueOffset + 10);
+    const issuedAt = workHoursIso(anchorDate, dayOffset, 9 + (idx % 8), (idx % 2) * 30);
+    const dueDate = addDays(anchorDate, dayOffset + 10);
 
     let paidAmount: number;
     let status: string;
-    if (student.tuition_status === "da_dong_du" || idx % 5 !== 0) {
+    if (idx % 7 !== 0) {
       paidAmount = totalAmount;
       status = "da_thu_du";
-    } else if (idx % 10 === 0) {
+    } else if (idx % 14 === 0) {
       paidAmount = Math.round(totalAmount / 2 / 100_000) * 100_000;
       status = "thu_mot_phan";
     } else if (dueDate < anchorDate) {
@@ -246,10 +260,12 @@ export function seedDaoTao({ anchorDate }: DemoSeedContext): DemoSeedData {
       status = "chua_thu";
     }
     const remainingAmount = Math.max(0, totalAmount - paidAmount);
+    const code = demoCode("HP", 202600 + idx + 1, 6);
 
     return {
       _key: key,
-      code: demoCode("HP", 202600 + idx + 1, 6),
+      code,
+      display_title: `${code} · ${String(student.full_name)}`,
       student_id: student._key,
       class_id: cls._key,
       campus: String(cls.campus ?? "co-so-q3"),
@@ -267,7 +283,6 @@ export function seedDaoTao({ anchorDate }: DemoSeedContext): DemoSeedData {
     };
   });
 
-  // Sync student tuition_status from actual invoice remaining balance
   const studentDebt = new Map<string, number>();
   for (const inv of tuitionInvoices) {
     const sid = String(inv.student_id);
@@ -279,25 +294,55 @@ export function seedDaoTao({ anchorDate }: DemoSeedContext): DemoSeedData {
     }
   }
 
-  // 5. Attendance (`diem-danh`, 110 records, including 18 records on anchorDate for "Lịch dạy hôm nay")
+  // 5. Attendance (`diem-danh`, 120 records: 12 chronologically ordered today + 108 spread evenly over -1..-92 days)
   const ongoingClasses = activeClasses.filter((c) => c.status === "dang_hoc");
-  const attendance: DemoStoredRecord[] = Array.from({ length: 110 }, (_, idx) => {
+  const todaySpecs: ReadonlyArray<{ readonly slot: "sang" | "chieu" | "toi"; readonly status: string }> = [
+    { slot: "sang", status: "co_mat" },
+    { slot: "sang", status: "co_mat" },
+    { slot: "sang", status: "co_mat" },
+    { slot: "sang", status: "di_muon" },
+    { slot: "chieu", status: "co_mat" },
+    { slot: "chieu", status: "co_mat" },
+    { slot: "chieu", status: "di_muon" },
+    { slot: "chieu", status: "vang_co_phep" },
+    { slot: "toi", status: "co_mat" },
+    { slot: "toi", status: "co_mat" },
+    { slot: "toi", status: "vang_co_phep" },
+    { slot: "toi", status: "vang_khong_phep" },
+  ];
+
+  const attendance: DemoStoredRecord[] = Array.from({ length: 120 }, (_, idx) => {
     const key = String(idx + 1);
     const student = students[idx % students.length]!;
     const cls = classes.find((c) => c._key === student.class_id) ?? ongoingClasses[idx % ongoingClasses.length] ?? activeClasses[0]!;
-    const dayOffset = idx < 18 ? 0 : -rng.int(1, 35);
-    const sessionDate = addDays(anchorDate, dayOffset);
-    const slot = SESSION_SLOTS[idx % SESSION_SLOTS.length]!;
 
+    let dayOffset: number;
+    let slot: string;
     let status: string;
-    if (idx % 13 === 0) status = "vang_khong_phep";
-    else if (idx % 9 === 0) status = "vang_co_phep";
-    else if (idx % 7 === 0) status = "di_muon";
-    else status = "co_mat";
+    if (idx < todaySpecs.length) {
+      dayOffset = 0;
+      slot = todaySpecs[idx]!.slot;
+      status = todaySpecs[idx]!.status;
+    } else {
+      const pastIdx = idx - todaySpecs.length;
+      dayOffset = -(1 + Math.floor((pastIdx * 92) / (120 - todaySpecs.length)));
+      slot = (["sang", "chieu", "toi"] as const)[pastIdx % 3]!;
+      // Slightly higher attendance rate in recent 30 days (~90%) vs previous 30 days (~84%)
+      const isRecent = dayOffset >= -30;
+      if (isRecent) {
+        status = pastIdx % 14 === 0 ? "vang_khong_phep" : pastIdx % 10 === 0 ? "vang_co_phep" : pastIdx % 8 === 0 ? "di_muon" : "co_mat";
+      } else {
+        status = pastIdx % 9 === 0 ? "vang_khong_phep" : pastIdx % 7 === 0 ? "vang_co_phep" : pastIdx % 6 === 0 ? "di_muon" : "co_mat";
+      }
+    }
+
+    const sessionDate = addDays(anchorDate, dayOffset);
+    const code = demoCode("DD", 4001 + idx, 4);
 
     return {
       _key: key,
-      code: demoCode("DD", 4001 + idx, 4),
+      code,
+      display_title: `${code} · ${String(student.full_name)}`,
       class_id: cls._key,
       student_id: student._key,
       teacher_id: String(cls.teacher_id),
@@ -314,7 +359,7 @@ export function seedDaoTao({ anchorDate }: DemoSeedContext): DemoSeedData {
     {
       id: "notif-dt-1",
       status: "info",
-      title: "Có 18 lượt học viên trong lịch dạy hôm nay",
+      title: "Có 12 lượt điểm danh trong lịch dạy hôm nay",
       body: "Bộ phận giáo vụ kiểm tra phòng học và đường dẫn trực tuyến trước giờ vào lớp 15 phút.",
       href: "/demo/dao-tao/lich-day-hom-nay",
       read: false,
@@ -370,7 +415,7 @@ export function seedDaoTao({ anchorDate }: DemoSeedContext): DemoSeedData {
         coordinator_name: "Phạm Thu Hà",
         shift: "toi",
         rooms_ready: true,
-        daily_note: "Phòng thực hành 01 đã cập nhật bộ đề luyện tập mới; cần liên hệ phụ huynh hai học viên vắng không phép ca chiều.",
+        daily_note: "Phòng thực hành 01 đã cập nhật bộ đề luyện tập mới; cần liên hệ phụ huynh hai học viên vắng ca chiều.",
       },
     },
   };

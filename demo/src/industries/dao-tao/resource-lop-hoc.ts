@@ -15,10 +15,18 @@ export const lopHocResource: DemoResourceSpec = {
   label: "Lớp học",
   singularLabel: "lớp học",
   icon: "blocks",
-  titleField: "name",
+  titleField: "display_title",
   subtitleField: "code",
   conflictCheck: true,
   createAnother: true,
+  beforeSave: (data, { current }) => {
+    const code = String(data.code ?? current?.code ?? "LH");
+    const name = String(data.name ?? current?.name ?? "");
+    return {
+      ...data,
+      display_title: name ? `${code} · ${name}` : code,
+    };
+  },
   belongsTo: {
     "teacher.name": { resource: "giao-vien", foreignKey: "teacher_id", titleField: "full_name" },
     teacher_id: { resource: "giao-vien", titleField: "full_name" },
@@ -105,11 +113,10 @@ export const lopHocResource: DemoResourceSpec = {
     default_tab: "tat-ca",
     columns: [
       { type: "text", name: "code", label: "Mã lớp", mono: true, copyable: true, searchable: true, sortable: true },
-      { type: "text", name: "name", label: "Tên lớp học", description: "schedule_text", searchable: true, sortable: true },
+      { type: "text", name: "name", label: "Tên lớp học", description: "teacher.name", limit: 30, searchable: true, sortable: true },
       { type: "badge", name: "program", label: "Chương trình", sortable: true, options: PROGRAM_BADGES, hide_below: "md" },
-      { type: "text", name: "teacher.name", label: "Giáo viên", searchable: true, sortable: true, hide_below: "md" },
       { type: "date", name: "start_date", label: "Khai giảng", format: "date", lunar: true, sortable: true },
-      { type: "number", name: "enrolled_count", label: "Sĩ số", suffix: "học viên", sortable: true, summaries: ["sum", "avg"] },
+      { type: "number", name: "enrolled_count", label: "Sĩ số", suffix: "người", sortable: true, summaries: ["sum", "avg"], hide_below: "lg" },
       {
         type: "money",
         name: "tuition_fee",
@@ -372,8 +379,16 @@ export const lopHocResource: DemoResourceSpec = {
           { type: "number", name: "enrolled_count", label: "Học viên đã ghi danh", suffix: "học viên" },
           { type: "number", name: "capacity", label: "Sĩ số tối đa", suffix: "học viên" },
           { type: "money", name: "tuition_fee", label: "Học phí trọn khoá", currency: "VND", in_words: true },
-          { type: "text", name: "meeting_link", label: "Liên kết học trực tuyến", placeholder: "Chỉ học trực tiếp" },
-          { type: "text", name: "pause_reason", label: "Lý do tạm dừng", placeholder: "Không áp dụng" },
+          {
+            type: "badge",
+            name: "delivery_mode",
+            label: "Hình thức học",
+            options: [
+              { value: "truc_tiep", label: "Học trực tiếp tại lớp", color: "info" },
+              { value: "truc_tuyen", label: "Học trực tuyến", color: "success" },
+              { value: "ket_hop", label: "Kết hợp trực tiếp và trực tuyến", color: "neutral" },
+            ],
+          },
         ],
       },
     ],
