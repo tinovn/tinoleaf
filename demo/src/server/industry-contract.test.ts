@@ -36,11 +36,17 @@ const EMAIL_LIKE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SYNTHETIC_PHONE = /^0900 000 \d{3}$/;
 // Guard against accidental real-looking 12-digit CCCD or Vietnamese license plates like 51A-123.45.
 const REAL_CCCD = /^\d{12}$/;
-const VN_PLATE = /^\d{2}[A-Z]{1,2}-\d{3}\.?\d{2}$/i;
+// Series letter W is never issued, so demo plates use it.
+const VN_PLATE = /^\d{2}[A-VX-Z]{1,2}-\d{3}\.?\d{2}$/i;
 
 describe("every registered demo industry (JSON Schema v1.20 + data integrity)", () => {
   it("registers at least one industry in DEMO_INDUSTRIES", () => {
     expect(DEMO_INDUSTRIES.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("blocks real Vietnamese license plates while allowing synthetic series W demo plates", () => {
+    expect(VN_PLATE.test("51A-123.45")).toBe(true);
+    expect(VN_PLATE.test("51W-001.11")).toBe(false);
   });
 
   it.each(DEMO_INDUSTRIES.map((entry) => [entry.id, entry] as const))(
