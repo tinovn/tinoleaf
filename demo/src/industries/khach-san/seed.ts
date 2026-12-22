@@ -1,7 +1,8 @@
 // Deterministic seed generator for `khach-san` (Khách sạn).
 // Guarantees: every booking has check_out_date > check_in_date, nights = diffDays >= 1,
 // extra_service_total equals exact sum of linked extra services, total_amount = nights * nightly_rate + extra_service_total,
-// and every foreign key exists.
+// evenly distributed 95-day check-in history (realistic period deltas, no end-day spike), chronological today turnovers,
+// weighted room-type distribution, and every foreign key exists.
 import type { PanelNotificationItem, SavedViewItem } from "@renderer/schema";
 import {
   addDays,
@@ -28,6 +29,14 @@ const CLEANING_STAFF = [
   "Đặng Thị Bình",
 ] as const;
 
+// Weighted room distribution across 30 rooms: 12 tiêu chuẩn, 9 cao cấp, 6 gia đình, 3 hạng sang
+const ROOM_TYPE_DISTRIBUTION = [
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  1, 1, 1, 1, 1, 1, 1, 1, 1,
+  2, 2, 2, 2, 2, 2,
+  3, 3, 3,
+] as const;
+
 const EXTRA_SERVICE_TEMPLATES: ReadonlyArray<{
   readonly category: string;
   readonly name: string;
@@ -43,7 +52,7 @@ const EXTRA_SERVICE_TEMPLATES: ReadonlyArray<{
 ];
 
 export function seedKhachSan({ anchorDate }: DemoSeedContext): DemoSeedData {
-  const rng = createRng("tinoleaf-demo-khach-san-v1");
+  const rng = createRng("tinoleaf-demo-khach-san-v2");
 
   // 1. Rooms (`phong`, 30 records across 5 floors and 2 buildings)
   const rooms: DemoStoredRecord[] = Array.from({ length: 30 }, (_, idx) => {
@@ -52,7 +61,7 @@ export function seedKhachSan({ anchorDate }: DemoSeedContext): DemoSeedData {
     const unit = (idx % 6) + 1;
     const roomNo = `${floor}0${unit}`;
     const building = idx % 2 === 0 ? "toa-bien" : "toa-vuon";
-    const rt = ROOM_TYPES[idx % ROOM_TYPES.length]!;
+    const rt = ROOM_TYPES[ROOM_TYPE_DISTRIBUTION[idx]!]!;
     const hkStatuses = ["sach_se", "sach_se", "cho_don", "dang_don", "sach_se", "bao_tri"] as const;
     const occStatuses = ["trong", "co_khach", "co_khach", "giu_cho", "trong"] as const;
 
@@ -78,76 +87,82 @@ export function seedKhachSan({ anchorDate }: DemoSeedContext): DemoSeedData {
   const guests: DemoStoredRecord[] = Array.from({ length: 64 }, (_, idx) => {
     const key = String(idx + 1);
     const person = demoPerson(rng, 400 + idx);
+    const code = demoCode("KH", 3001 + idx, 4);
     return {
       _key: key,
-      code: demoCode("KH", 3001 + idx, 4),
+      code,
+      display_title: `${code} · ${person.fullName}`,
       full_name: person.fullName,
       phone: demoPhone(400 + idx),
       email: person.email,
       nationality: NATIONALITIES[idx % NATIONALITIES.length]!,
       address: person.address,
       loyalty_tier: tiers[idx % tiers.length]!,
-      total_stays: 1, // Synced after bookings
+      total_stays: 1,
       preferences: rng.pickMany(GUEST_PREFS, rng.int(1, 2)),
       building: idx % 2 === 0 ? "toa-bien" : "toa-vuon",
       notes: idx % 5 === 0 ? "Khách thường xuyên đi công tác, cần xuất hoá đơn công ty khi trả phòng." : "",
     };
   });
 
-  // 3. Bookings (`dat-phong`, 86 active + 2 soft-deleted = 88 records)
-  // Carefully distribute today's check-ins (8), today's check-outs (8), currently staying (12), upcoming (12), and past (46)
+  // 3. Bookings (`dat-phong`, 96 active + 2 soft-deleted = 98 records)
+  // Chronological today turnovers first (4 check-outs morning -> 4 check-ins afternoon),
+  // then 10 upcoming, then 78 evenly spread over -1..-94 days so 30d vs prev 30d delta is ~+10%..+16% with NO spike on anchorDate!
   const sources = ["truc_tiep", "dien_thoai", "trang_chu", "doi_tac"] as const;
-  const bookings: DemoStoredRecord[] = Array.from({ length: 88 }, (_, idx) => {
+  const bookings: DemoStoredRecord[] = Array.from({ length: 98 }, (_, idx) => {
     const key = String(idx + 1);
-    const isTrashed = idx >= 86;
-    const room = rooms[idx % rooms.length]!;
+    const isTrashed = idx >= 96;
+    const room = rooms[(idx * 7) % rooms.length]!;
     const guest = guests[(idx * 3) % guests.length]!;
-    const nights = 1 + (idx % 5);
+    const code = demoCode("DP", 6001 + idx, 4);
 
     let checkInDate: string;
     let checkOutDate: string;
     let status: string;
 
-    if (idx < 8) {
-      // Check-in today
-      checkInDate = anchorDate;
-      checkOutDate = addDays(anchorDate, nights);
-      status = idx < 5 ? "da_dat" : "dang_o";
-    } else if (idx < 16) {
-      // Check-out today
-      checkInDate = addDays(anchorDate, -nights);
+    if (idx < 4) {
+      // Check-out today: early ones already checked out, midday still checking out
+      const stay = 2 + (idx % 2);
+      checkInDate = addDays(anchorDate, -stay);
       checkOutDate = anchorDate;
-      status = idx < 12 ? "dang_o" : "da_tra_phong";
-    } else if (idx < 28) {
-      // Currently staying across today
-      const startedAgo = 1 + (idx % 2);
-      const remaining = 1 + (idx % 3);
-      checkInDate = addDays(anchorDate, -startedAgo);
-      checkOutDate = addDays(anchorDate, remaining);
-      status = "dang_o";
-    } else if (idx < 40) {
-      // Upcoming reservations
-      const startIn = rng.int(1, 18);
+      status = idx < 2 ? "da_tra_phong" : "dang_o";
+    } else if (idx < 8) {
+      // Check-in today (only 4 check-ins today -> matches normal daily volume, no spike!)
+      const stay = 1 + (idx % 3);
+      checkInDate = anchorDate;
+      checkOutDate = addDays(anchorDate, stay);
+      status = idx < 6 ? "dang_o" : "da_dat";
+    } else if (idx < 18) {
+      // Upcoming reservations (+1..+15 days)
+      const startIn = 1 + ((idx - 8) * 3) % 15;
+      const stay = 2 + (idx % 3);
       checkInDate = addDays(anchorDate, startIn);
-      checkOutDate = addDays(checkInDate, nights);
+      checkOutDate = addDays(checkInDate, stay);
       status = "da_dat";
     } else {
-      // Past bookings over the last 58 days (for rich 30d & previous 30d comparison)
-      const endedAgo = rng.int(1, 56);
-      checkOutDate = addDays(anchorDate, -endedAgo);
-      checkInDate = addDays(checkOutDate, -nights);
-      status = idx % 15 === 0 ? "da_huy" : "da_tra_phong";
+      // Past 94 days starting at day -5 so the last 5-day bucket (which already includes the 8 today turnovers) stays balanced with no spike!
+      const pastIdx = idx - 18;
+      const startAgo = 5 + Math.floor((pastIdx * 89) / 80);
+      const stay = 2 + (pastIdx % 2);
+      checkInDate = addDays(anchorDate, -startAgo);
+      checkOutDate = addDays(checkInDate, stay);
+      if (checkOutDate > anchorDate) {
+        status = "dang_o";
+      } else {
+        status = pastIdx % 21 === 0 ? "da_huy" : "da_tra_phong";
+      }
     }
 
     const actualNights = Math.max(1, diffDays(checkInDate, checkOutDate));
     const nightlyRate = Number(room.nightly_rate ?? vnd(1500));
     const roomCharge = actualNights * nightlyRate;
-    const depositPaid = status === "da_huy" ? 0 : Math.round(roomCharge * 0.3 / 100_000) * 100_000;
+    const depositPaid = status === "da_huy" ? 0 : Math.round((roomCharge * 0.3) / 100_000) * 100_000;
 
     return {
       _key: key,
       ...(isTrashed ? { _trashed: true } : {}),
-      code: demoCode("DP", 6001 + idx, 4),
+      code,
+      display_title: `${code} · ${String(guest.full_name)}`,
       guest_id: guest._key,
       room_id: room._key,
       building: String(room.building),
@@ -157,8 +172,8 @@ export function seedKhachSan({ anchorDate }: DemoSeedContext): DemoSeedData {
       nights: actualNights,
       adults: Math.min(Number(room.max_guests ?? 2), 1 + (idx % 3)),
       nightly_rate: nightlyRate,
-      extra_service_total: 0, // Backfilled from dich-vu-them
-      total_amount: roomCharge, // Updated after extra services
+      extra_service_total: 0,
+      total_amount: roomCharge,
       deposit_paid: depositPaid,
       source: sources[idx % sources.length]!,
       status,
@@ -169,9 +184,9 @@ export function seedKhachSan({ anchorDate }: DemoSeedContext): DemoSeedData {
     };
   });
 
-  // 4. Extra Services (`dich-vu-them`, 56 records linked to non-cancelled bookings)
+  // 4. Extra Services (`dich-vu-them`, 64 records linked to non-cancelled bookings; booking #1 has service #1)
   const validBookings = bookings.filter((b) => !b._trashed && b.status !== "da_huy");
-  const extraServices: DemoStoredRecord[] = Array.from({ length: 56 }, (_, idx) => {
+  const extraServices: DemoStoredRecord[] = Array.from({ length: 64 }, (_, idx) => {
     const key = String(idx + 1);
     const booking = validBookings[idx % validBookings.length]!;
     const tpl = EXTRA_SERVICE_TEMPLATES[idx % EXTRA_SERVICE_TEMPLATES.length]!;
@@ -204,7 +219,6 @@ export function seedKhachSan({ anchorDate }: DemoSeedContext): DemoSeedData {
     };
   });
 
-  // Sync extra_service_total and total_amount on every booking
   const extraByBooking = new Map<string, number>();
   for (const svc of extraServices) {
     if (svc.status === "da_tinh_vao_phong" || svc.status === "da_phuc_vu") {
@@ -218,7 +232,6 @@ export function seedKhachSan({ anchorDate }: DemoSeedContext): DemoSeedData {
     bk.total_amount = Number(bk.nights ?? 1) * Number(bk.nightly_rate ?? 0) + extra;
   }
 
-  // Sync guest total_stays from actual non-cancelled bookings
   const stayCounts = new Map<string, number>();
   for (const bk of bookings) {
     if (!bk._trashed && bk.status !== "da_huy") {
@@ -230,17 +243,26 @@ export function seedKhachSan({ anchorDate }: DemoSeedContext): DemoSeedData {
     g.total_stays = Math.max(1, stayCounts.get(g._key) ?? 1);
   }
 
-  // 5. Housekeeping tasks (`don-phong`, 42 records, including 12 on anchorDate)
+  // 5. Housekeeping tasks (`don-phong`, 42 records, including 8 chronological today tasks)
   const taskTypes = ["don_tra_phong", "don_hang_ngay", "chuan_bi_khach_den", "kiem_tra_ky_thuat"] as const;
   const hkCheckItems = ["ga_goi", "phong_tam", "nuoc_tra", "dieu_hoa"] as const;
+  const todayHkSchedule: ReadonlyArray<{ readonly h: number; readonly status: string }> = [
+    { h: 9, status: "hoan_tat" },
+    { h: 10, status: "hoan_tat" },
+    { h: 11, status: "cho_kiem_tra" },
+    { h: 11, status: "cho_kiem_tra" },
+    { h: 12, status: "dang_don" },
+    { h: 13, status: "dang_don" },
+    { h: 14, status: "cho_don" },
+    { h: 15, status: "cho_don" },
+  ];
   const cleaningTasks: DemoStoredRecord[] = Array.from({ length: 42 }, (_, idx) => {
     const key = String(idx + 1);
     const room = rooms[idx % rooms.length]!;
-    const dayOffset = idx < 12 ? 0 : -rng.int(1, 20);
-    const status =
-      dayOffset === 0
-        ? (["cho_don", "dang_don", "cho_kiem_tra", "hoan_tat"] as const)[idx % 4]!
-        : "hoan_tat";
+    const isToday = idx < todayHkSchedule.length;
+    const dayOffset = isToday ? 0 : -(1 + Math.floor(((idx - todayHkSchedule.length) * 28) / (42 - todayHkSchedule.length)));
+    const status = isToday ? todayHkSchedule[idx]!.status : "hoan_tat";
+    const hour = isToday ? todayHkSchedule[idx]!.h : 9 + (idx % 7);
     return {
       _key: key,
       code: demoCode("HK", 9001 + idx, 4),
@@ -249,7 +271,7 @@ export function seedKhachSan({ anchorDate }: DemoSeedContext): DemoSeedData {
       task_type: taskTypes[idx % taskTypes.length]!,
       staff_name: CLEANING_STAFF[idx % CLEANING_STAFF.length]!,
       priority: idx % 4 === 0 ? "gap" : "thuong",
-      scheduled_at: workHoursIso(anchorDate, dayOffset, 9 + (idx % 7), (idx % 2) * 30),
+      scheduled_at: workHoursIso(anchorDate, dayOffset, hour, (idx % 2) * 30),
       status,
       checklist: status === "hoan_tat" ? [...hkCheckItems] : rng.pickMany(hkCheckItems, 2),
       notes: idx % 4 === 0 ? "Khách đoàn nhận phòng lúc 14:00, cần hoàn thiện trước 13:15." : "Thực hiện theo quy trình buồng phòng chuẩn.",
@@ -260,7 +282,7 @@ export function seedKhachSan({ anchorDate }: DemoSeedContext): DemoSeedData {
     {
       id: "notif-ks-1",
       status: "info",
-      title: "8 lượt nhận phòng và 8 lượt trả phòng hôm nay",
+      title: "4 lượt nhận phòng và 4 lượt trả phòng hôm nay",
       body: "Kiểm tra danh sách nhận trả phòng để phối hợp sớm giữa tiền sảnh và bộ phận buồng phòng.",
       href: "/demo/khach-san/nhan-tra-phong-hom-nay",
       read: false,
@@ -269,7 +291,7 @@ export function seedKhachSan({ anchorDate }: DemoSeedContext): DemoSeedData {
     {
       id: "notif-ks-2",
       status: "warning",
-      title: "3 phòng đang chờ giám sát buồng phòng duyệt sạch",
+      title: "2 phòng đang chờ giám sát buồng phòng duyệt sạch",
       body: "Duyệt nhanh trạng thái phòng đạt chuẩn để lễ tân giao chìa khoá đúng giờ cho khách đến sớm.",
       href: "/demo/khach-san/don-phong?tab=cho-xu-ly",
       read: false,

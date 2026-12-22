@@ -1,6 +1,6 @@
 // `khach-san` (Khách sạn) industry declaration.
 // Palette: amber, Font: source, Corners: soft.
-// Dashboard uses area_hero (daily room + service revenue) + bar (revenue by room type) + today's check-in/out table.
+// Dashboard uses area_hero (room revenue aligned to period) + bar (revenue by room type) + today's check-in/out table.
 // Custom page: `nhan-tra-phong-hom-nay` ("Nhận và trả phòng hôm nay").
 import {
   addDays,
@@ -131,54 +131,51 @@ export default defineIndustry({
       {
         type: "stats",
         schema: { type: "stats", id: "ks-kpi-overview", span: "full" },
-        compute: ({ db, period, previousPeriod, compare, anchorDate }) => {
+        compute: ({ db, period, previousPeriod, compare }) => {
           const rooms = db.records("phong");
           const bookings = db.records("dat-phong").filter((b) => b.status !== "da_huy");
-
-          const occupied = rooms.filter((r) => r.occupancy_status === "co_khach").length;
-          const occupancyPct = rooms.length > 0 ? (occupied / rooms.length) * 100 : 0;
 
           const curBookings = bookings.filter((b) => isWithinDateRange(b.check_in_date, period.from, period.to));
           const prevBookings = bookings.filter((b) =>
             isWithinDateRange(b.check_in_date, previousPeriod.from, previousPeriod.to),
           );
+
           const curRev = curBookings.reduce((s, b) => s + Number(b.total_amount ?? 0), 0);
           const prevRev = prevBookings.reduce((s, b) => s + Number(b.total_amount ?? 0), 0);
 
-          const todayTurnovers = bookings.filter(
-            (b) => String(b.check_in_date) === anchorDate || String(b.check_out_date) === anchorDate,
-          ).length;
+          const curNights = curBookings.reduce((s, b) => s + Number(b.nights ?? 0), 0);
+          const prevNights = prevBookings.reduce((s, b) => s + Number(b.nights ?? 0), 0);
 
-          const pendingCleaning = db.records("don-phong").filter((t) => t.status !== "hoan_tat").length;
+          const curAdr = curNights > 0 ? Math.round(curRev / curNights) : 0;
+          const prevAdr = prevNights > 0 ? Math.round(prevRev / prevNights) : 0;
 
-          const occSpark: number[] = [];
+          const maxRoomNightsCur = Math.max(1, rooms.length * period.days);
+          const maxRoomNightsPrev = Math.max(1, rooms.length * previousPeriod.days);
+          const curOcc = Math.min(100, (curNights / maxRoomNightsCur) * 100);
+          const prevOcc = Math.min(100, (prevNights / maxRoomNightsPrev) * 100);
+
+          const bucketCount = 6;
+          const step = Math.max(1, Math.ceil(period.days / bucketCount));
           const revSpark: number[] = [];
-          for (let d = -6; d <= 0; d++) {
-            const day = addDays(anchorDate, d);
-            const activeOnDay = bookings.filter(
-              (b) => String(b.check_in_date) <= day && String(b.check_out_date) > day,
-            );
-            occSpark.push(rooms.length > 0 ? Math.round((activeOnDay.length / rooms.length) * 100) : 0);
-            revSpark.push(
-              bookings
-                .filter((b) => String(b.check_in_date) === day)
-                .reduce((s, b) => s + Number(b.total_amount ?? 0), 0),
-            );
+          const nightsSpark: number[] = [];
+          const adrSpark: number[] = [];
+          const occSpark: number[] = [];
+          for (let i = 0; i < bucketCount; i++) {
+            const bFrom = addDays(period.from, i * step);
+            const bTo = i === bucketCount - 1 ? period.to : addDays(period.from, (i + 1) * step - 1);
+            const bucket = curBookings.filter((b) => isWithinDateRange(b.check_in_date, bFrom, bTo));
+            const bRev = bucket.reduce((s, b) => s + Number(b.total_amount ?? 0), 0);
+            const bNights = bucket.reduce((s, b) => s + Number(b.nights ?? 0), 0);
+            revSpark.push(bRev);
+            nightsSpark.push(bNights);
+            adrSpark.push(bNights > 0 ? Math.round(bRev / bNights) : curAdr);
+            occSpark.push(Math.min(100, Math.round((bNights / Math.max(1, rooms.length * step)) * 100)));
           }
 
           return {
             stats: [
               {
-                label: "Công suất phòng hiện tại",
-                value: Number(occupancyPct.toFixed(1)),
-                format: "percent",
-                decimals: 1,
-                icon: "key",
-                color: occupancyPct >= 60 ? "success" : "info",
-                sparkline: [occSpark[0]!, occSpark[1]!, ...occSpark.slice(2)],
-              },
-              {
-                label: "Doanh thu phòng và dịch vụ",
+                label: "Doanh thu lưu trú",
                 value: curRev,
                 format: "money",
                 currency: "VND",
@@ -192,18 +189,45 @@ export default defineIndustry({
                 sparkline: [revSpark[0]!, revSpark[1]!, ...revSpark.slice(2)],
               },
               {
-                label: "Lượt nhận và trả phòng hôm nay",
-                value: todayTurnovers,
+                label: "Số đêm phòng bán ra",
+                value: curNights,
                 format: "number",
                 icon: "calendar",
                 color: "info",
+                badge: {
+                  label: formatPercentDelta(curNights, prevNights),
+                  color: curNights >= prevNights ? "success" : "warning",
+                },
+                ...(compare ? { previous_value: `${prevNights.toLocaleString("vi-VN")} đêm` } : {}),
+                sparkline: [nightsSpark[0]!, nightsSpark[1]!, ...nightsSpark.slice(2)],
               },
               {
-                label: "Phiếu dọn phòng chưa xong",
-                value: pendingCleaning,
-                format: "number",
-                icon: "warning",
-                color: pendingCleaning > 0 ? "warning" : "success",
+                label: "Giá bình quân mỗi đêm",
+                value: curAdr,
+                format: "money",
+                currency: "VND",
+                icon: "clipboard",
+                color: "info",
+                badge: {
+                  label: formatPercentDelta(curAdr, prevAdr),
+                  color: curAdr >= prevAdr ? "success" : "warning",
+                },
+                ...(compare ? { previous_value: formatVnd(prevAdr) } : {}),
+                sparkline: [adrSpark[0]!, adrSpark[1]!, ...adrSpark.slice(2)],
+              },
+              {
+                label: "Công suất khai thác phòng",
+                value: Number(curOcc.toFixed(1)),
+                format: "percent",
+                decimals: 1,
+                icon: "key",
+                color: curOcc >= 20 ? "success" : "warning",
+                badge: {
+                  label: formatPercentDelta(curOcc, prevOcc),
+                  color: curOcc >= prevOcc ? "success" : "warning",
+                },
+                ...(compare ? { previous_value: `${prevOcc.toFixed(1).replace(".", ",")}%` } : {}),
+                sparkline: [occSpark[0]!, occSpark[1]!, ...occSpark.slice(2)],
               },
             ],
           };
@@ -214,8 +238,8 @@ export default defineIndustry({
         schema: {
           type: "chart",
           id: "ks-chart-daily-revenue",
-          title: "Doanh thu đặt phòng theo ngày nhận phòng",
-          subtitle: "Tổng tiền phòng và dịch vụ thêm của các lượt lưu trú hợp lệ",
+          title: "Doanh thu phòng theo kỳ",
+          subtitle: "Tổng tiền phòng và dịch vụ thêm khớp đúng khoảng ngày đang chọn",
           span: "main",
           variant: "area_hero",
           format: "money",
@@ -224,33 +248,47 @@ export default defineIndustry({
           highlight_last: true,
           table_view: true,
           csv_download: true,
-          ranges: [
-            { key: "7d", label: "7 ngày" },
-            { key: "14d", label: "14 ngày" },
-            { key: "30d", label: "30 ngày" },
-          ],
-          default_range: "14d",
         },
-        compute: ({ db, range, anchorDate }) => {
-          const days = range === "7d" ? 7 : range === "30d" ? 30 : 14;
-          const bookings = db.records("dat-phong").filter((b) => b.status !== "da_huy");
+        compute: ({ db, period }) => {
+          const bookings = db
+            .records("dat-phong")
+            .filter((b) => b.status !== "da_huy" && isWithinDateRange(b.check_in_date, period.from, period.to));
           const labels: string[] = [];
           const values: number[] = [];
-          for (let offset = -(days - 1); offset <= 0; offset++) {
-            const day = addDays(anchorDate, offset);
-            labels.push(shortDayMonth(day));
-            values.push(
-              bookings
-                .filter((b) => String(b.check_in_date) === day)
-                .reduce((s, b) => s + Number(b.total_amount ?? 0), 0),
-            );
+
+          if (period.days <= 14) {
+            for (let i = 0; i < period.days; i++) {
+              const day = addDays(period.from, i);
+              labels.push(shortDayMonth(day));
+              values.push(
+                bookings
+                  .filter((b) => String(b.check_in_date) === day)
+                  .reduce((s, b) => s + Number(b.total_amount ?? 0), 0),
+              );
+            }
+          } else {
+            const bucketCount = period.days <= 35 ? 6 : 8;
+            const step = Math.ceil(period.days / bucketCount);
+            for (let i = 0; i < bucketCount; i++) {
+              const fromDay = addDays(period.from, i * step);
+              if (fromDay > period.to) break;
+              const rawTo = addDays(period.from, (i + 1) * step - 1);
+              const toDay = rawTo > period.to ? period.to : rawTo;
+              labels.push(`${shortDayMonth(fromDay)}-${shortDayMonth(toDay)}`);
+              values.push(
+                bookings
+                  .filter((b) => isWithinDateRange(b.check_in_date, fromDay, toDay))
+                  .reduce((s, b) => s + Number(b.total_amount ?? 0), 0),
+              );
+            }
           }
+
           const sum = values.reduce((a, b) => a + b, 0);
           return {
             labels,
-            series: [{ name: "Doanh thu ngày", color: "warning", values }],
+            series: [{ name: "Doanh thu lưu trú", color: "warning", values }],
             summary: formatVnd(sum),
-            delta: `${days} ngày gần nhất`,
+            delta: `${period.days} ngày trong kỳ`,
             delta_tone: "info",
           };
         },
@@ -268,13 +306,18 @@ export default defineIndustry({
           currency: "VND",
           y_axis: true,
           table_view: true,
-          csv_download: true,
         },
         compute: ({ db, period }) => {
           const bookings = db
             .records("dat-phong")
             .filter((b) => b.status !== "da_huy" && isWithinDateRange(b.check_in_date, period.from, period.to));
-          const labels = ROOM_TYPES.map((r) => r.label);
+          const shortLabels: Record<string, string> = {
+            tieu_chuan: "Tiêu chuẩn",
+            cao_cap: "Cao cấp",
+            gia_dinh: "Gia đình",
+            hang_sang: "Hạng sang",
+          };
+          const labels = ROOM_TYPES.map((r) => shortLabels[r.value] ?? r.label);
           const values = ROOM_TYPES.map((r) =>
             bookings.filter((b) => b.room_type === r.value).reduce((s, b) => s + Number(b.total_amount ?? 0), 0),
           );
@@ -362,10 +405,38 @@ export default defineIndustry({
               .filter((t) => t.priority === "gap" && t.status !== "hoan_tat").length;
             return {
               stats: [
-                { label: "Lượt nhận phòng hôm nay", value: checkIns, format: "number", icon: "key", color: "info" },
-                { label: "Lượt trả phòng hôm nay", value: checkOuts, format: "number", icon: "clock", color: "warning" },
-                { label: "Phòng trống đã dọn sạch", value: readyRooms, format: "number", icon: "check", color: "success" },
-                { label: "Phiếu dọn ưu tiên gấp", value: urgentCleaning, format: "number", icon: "warning", color: "danger" },
+                {
+                  label: "Lượt nhận phòng hôm nay",
+                  value: checkIns,
+                  format: "number",
+                  icon: "key",
+                  color: "info",
+                  description: "Khung giờ nhận tiêu chuẩn từ 14:00",
+                },
+                {
+                  label: "Lượt trả phòng hôm nay",
+                  value: checkOuts,
+                  format: "number",
+                  icon: "clock",
+                  color: "warning",
+                  description: "Hoàn tất thanh toán trước 12:00",
+                },
+                {
+                  label: "Phòng trống đã dọn sạch",
+                  value: readyRooms,
+                  format: "number",
+                  icon: "check",
+                  color: "success",
+                  description: "Sẵn sàng giao chìa khoá ngay",
+                },
+                {
+                  label: "Phiếu dọn ưu tiên gấp",
+                  value: urgentCleaning,
+                  format: "number",
+                  icon: "warning",
+                  color: "danger",
+                  description: "Ưu tiên hoàn thiện trước giờ đón đoàn",
+                },
               ],
             };
           },
@@ -387,12 +458,13 @@ export default defineIndustry({
           type: "table",
           id: "danh-sach-nhan-tra-hom-nay",
           title: "Danh sách nhận và trả phòng trong ngày",
-          description: "Tìm nhanh theo tên khách hoặc mã đặt phòng để làm thủ tục ngay tại quầy.",
+          description: "Sắp xếp từ lượt trả phòng buổi sáng tới lượt nhận phòng buổi chiều.",
           resource: "dat-phong",
           table: {
             per_page: 10,
+            default_sort: { column: "code", direction: "asc" },
             columns: [
-              { type: "text", name: "code", label: "Mã đặt phòng", mono: true, searchable: true },
+              { type: "text", name: "code", label: "Mã đặt phòng", mono: true, searchable: true, sortable: true },
               { type: "text", name: "guest.name", label: "Khách lưu trú", searchable: true, sortable: true },
               { type: "text", name: "room.name", label: "Phòng xếp", searchable: true },
               { type: "badge", name: "room_type", label: "Hạng phòng", options: ROOM_TYPE_BADGES },

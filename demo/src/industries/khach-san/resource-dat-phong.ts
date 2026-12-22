@@ -16,8 +16,8 @@ export const datPhongResource: DemoResourceSpec = {
   label: "Đặt phòng",
   singularLabel: "phiếu đặt phòng",
   icon: "calendar",
-  titleField: "code",
-  subtitleField: "guest.name",
+  titleField: "display_title",
+  subtitleField: "code",
   conflictCheck: true,
   createAnother: true,
   belongsTo: {
@@ -43,14 +43,18 @@ export const datPhongResource: DemoResourceSpec = {
     }
     return undefined;
   },
-  beforeSave: (data, { current }) => {
+  beforeSave: (data, { current, db }) => {
     const checkIn = String(data.check_in_date ?? current?.check_in_date ?? "");
     const checkOut = String(data.check_out_date ?? current?.check_out_date ?? "");
     const nights = Math.max(1, diffDays(checkIn, checkOut));
     const nightlyRate = Math.max(0, Number(data.nightly_rate ?? current?.nightly_rate ?? 0));
     const extraTotal = Math.max(0, Number(data.extra_service_total ?? current?.extra_service_total ?? 0));
+    const code = String(data.code ?? current?.code ?? "DP");
+    const guestId = String(data.guest_id ?? current?.guest_id ?? "");
+    const guestName = db.relatedTitle("khach-luu-tru", guestId, "full_name") ?? "";
     return {
       ...data,
+      display_title: guestName ? `${code} · ${guestName}` : code,
       nights,
       extra_service_total: extraTotal,
       total_amount: nights * nightlyRate + extraTotal,
