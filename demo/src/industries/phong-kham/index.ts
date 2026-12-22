@@ -22,8 +22,6 @@ export default defineIndustry({
   description:
     "Quản lý lịch hẹn theo khung giờ, hồ sơ bệnh nhân, bác sĩ chuyên khoa, danh mục dịch vụ và cấp phát đơn thuốc.",
   icon: "activity",
-  area: "staff",
-  environmentLabel: "Bản dùng thử",
   appearance: {
     palette: "teal",
     font: "nunito",

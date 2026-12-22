@@ -22,6 +22,7 @@ export default defineIndustry({
   description:
     "Theo dõi phễu khách hàng doanh nghiệp, lập báo giá nhiều hạng mục, quản lý hiệu lực hợp đồng và thu hồi công nợ theo đợt.",
   icon: "coins",
+  environmentLabel: "Bản dùng thử",
   appearance: {
     palette: "indigo",
     font: "plex",

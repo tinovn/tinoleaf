@@ -669,7 +669,7 @@ export const kinhDoanhResources: readonly DemoResourceSpec[] = [
       csv_export: { filename: "danh-sach-hop-dong.csv", max_rows: 5000 },
       columns: [
         { type: "text", name: "code", label: "Số hợp đồng", mono: true, copyable: true, searchable: true, sortable: true },
-        { type: "text", name: "lead.company_name", label: "Khách hàng", searchable: true, sortable: true },
+        { type: "text", name: "lead.company_name", label: "Khách hàng", limit: 30, searchable: true, sortable: true },
         { type: "text", name: "quote.code", label: "Báo giá gốc", mono: true, hide_below: "lg" },
         { type: "date", name: "signed_date", label: "Ngày ký", format: "date", lunar: true, sortable: true },
         { type: "date", name: "end_date", label: "Hết hạn", format: "date", sortable: true, hide_below: "md" },
@@ -678,11 +678,9 @@ export const kinhDoanhResources: readonly DemoResourceSpec[] = [
           name: "contract_value",
           label: "Giá trị hợp đồng",
           currency: "VND",
-          in_words: true,
           sortable: true,
           summaries: ["sum", "avg", "max"],
         },
-        { type: "toggle", name: "auto_renew", label: "Tự gia hạn", sortable: true, hide_below: "lg" },
         { type: "badge", name: "status", label: "Trạng thái", sortable: true, options: CONTRACT_STATUS_BADGES },
       ],
       filters: [
