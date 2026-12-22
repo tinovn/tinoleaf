@@ -1523,6 +1523,14 @@
         }
       ]
     },
+    "SortDirection": {
+      "type": "string",
+      "enum": [
+        "asc",
+        "desc"
+      ],
+      "description": "Ascending or descending sort order."
+    },
     "Sort": {
       "type": "object",
       "properties": {
@@ -1530,10 +1538,7 @@
           "$ref": "#/$defs/FieldName"
         },
         "direction": {
-          "enum": [
-            "asc",
-            "desc"
-          ]
+          "$ref": "#/$defs/SortDirection"
         }
       },
       "required": [
@@ -1655,6 +1660,22 @@
         },
         "customizable": {
           "$ref": "#/$defs/TableCustomizableSpec"
+        },
+        "tabs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TableTabSpec"
+          },
+          "minItems": 1,
+          "maxItems": 12,
+          "description": "Developer-defined preset filter tabs rendered in the table's shortcuts bar (?tab=<slug>). Omitted when none are declared."
+        },
+        "default_tab": {
+          "$ref": "#/$defs/Slug",
+          "description": "Default tab slug active when the URL has no ?tab= parameter (defaults to the first declared tab)."
+        },
+        "saved_views": {
+          "$ref": "#/$defs/SavedViewsCapability"
         }
       },
       "required": [
@@ -5323,6 +5344,160 @@
         "column_order",
         "hidden_columns",
         "density"
+      ],
+      "additionalProperties": false
+    },
+    "TableTabSpec": {
+      "type": "object",
+      "description": "One developer-defined preset tab in a table's shortcuts bar (?tab=<slug>).",
+      "properties": {
+        "slug": {
+          "$ref": "#/$defs/Slug"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "icon": {
+          "$ref": "#/$defs/Icon"
+        },
+        "badge": {
+          "const": true,
+          "description": "True when the renderer loads the live record count asynchronously from GET {path}/_tab-counts/{resource}. Omitted when false."
+        },
+        "badge_color": {
+          "$ref": "#/$defs/Color"
+        },
+        "is_all": {
+          "const": true,
+          "description": "Marks the unfiltered 'all records' tab (does not narrow R::query(user)). Omitted when false."
+        }
+      },
+      "required": [
+        "slug",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "SavedViewsCapability": {
+      "type": "object",
+      "description": "Capability flags for user-saved shortcuts on a table; present only when both the panel and the table enable saved_views.",
+      "properties": {
+        "can_share": {
+          "type": "boolean",
+          "description": "True when the current user may create, update, or delete team-shared shortcuts on this panel."
+        }
+      },
+      "required": [
+        "can_share"
+      ],
+      "additionalProperties": false
+    },
+    "SavedViewState": {
+      "type": "object",
+      "description": "Captured list state stored in a personal or team-shared shortcut.",
+      "properties": {
+        "tab": {
+          "$ref": "#/$defs/Slug"
+        },
+        "q": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "filters": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "rules": {
+          "$ref": "#/$defs/FilterQuery"
+        },
+        "sort": {
+          "$ref": "#/$defs/FieldName"
+        },
+        "dir": {
+          "$ref": "#/$defs/SortDirection"
+        },
+        "column_order": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldName"
+          },
+          "maxItems": 64
+        },
+        "hidden_columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldName"
+          },
+          "maxItems": 64
+        }
+      },
+      "additionalProperties": false
+    },
+    "SavedViewItem": {
+      "type": "object",
+      "description": "One personal or team-shared shortcut returned by /_views/{resource}.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Key"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "is_shared": {
+          "type": "boolean"
+        },
+        "can_manage": {
+          "type": "boolean"
+        },
+        "state": {
+          "$ref": "#/$defs/SavedViewState"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "is_shared",
+        "can_manage",
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "SavedViewsListResponse": {
+      "type": "object",
+      "description": "Response of GET {path}/_views/{resource}.",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SavedViewItem"
+          }
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "TabCountsResponse": {
+      "type": "object",
+      "description": "Response of GET {path}/_tab-counts/{resource}: live scoped record counts keyed by tab slug for tabs with badge: true.",
+      "properties": {
+        "counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "required": [
+        "counts"
       ],
       "additionalProperties": false
     }

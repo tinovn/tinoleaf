@@ -110,7 +110,7 @@ Lệnh `make:tinoleaf-user` hỏi tên, email và mật khẩu tối thiểu 12 
 
 ## Bảng migration tuỳ chọn {#bang-migration-tuy-chon}
 
-Gói `tinovn/tinoleaf` tự đăng ký sẵn các migration cho bảng `tinoleaf_two_factor`, `tinoleaf_notifications` và `tinoleaf_table_preferences` (dùng khi bật `$panel->tablePreferences()`) thông qua `TinoleafMigrations`; chỉ cần chạy `php artisan migrate`.
+Gói `tinovn/tinoleaf` tự đăng ký sẵn các migration cho bảng `tinoleaf_two_factor`, `tinoleaf_notifications`, `tinoleaf_table_preferences` (dùng khi bật `$panel->tablePreferences()`) và `tinoleaf_saved_views` (dùng khi bật `$panel->savedViews(..)`) thông qua `TinoleafMigrations`; chỉ cần chạy `php artisan migrate`.
 
 ## Đặc điểm thiết kế theo phong cách Laravel PHP {#dac-diem-ban-php}
 

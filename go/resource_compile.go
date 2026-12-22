@@ -3,6 +3,7 @@ package tinoleaf
 import (
 	"cmp"
 	"context"
+	"encoding/json/jsontext"
 	"fmt"
 	"reflect"
 	"strings"
@@ -72,6 +73,9 @@ type resourceRuntime[U auth.Authenticatable] interface {
 	// mayUpload and storedFiles guard _uploads and _files (http_uploads.go).
 	mayUpload(ctx context.Context, user *U, key *string) (bool, error)
 	storedFiles(ctx context.Context, user *U, key string, f *compiledField) ([]string, error)
+	// tabCounts and validateSavedViewState serve _tab-counts and _views (http_saved_views.go).
+	tabCounts(ctx context.Context, user *U) (schema.TabCountsResponse, error)
+	validateSavedViewState(ctx context.Context, p *Panel[U], user *U, rawState jsontext.Value) (schema.SavedViewState, error)
 }
 
 // resourceMeta is what the panel knows of a resource without its model type.

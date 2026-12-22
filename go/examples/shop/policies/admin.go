@@ -30,6 +30,9 @@ func isAdmin(_ context.Context, user *models.User) error {
 	return auth.Allow(user.IsAdmin)
 }
 
+// IsAdmin allows administrators (used for shared table shortcuts and admin-only panel abilities).
+var IsAdmin auth.Ability[models.User] = isAdmin
+
 // isOwner: an administrator with the owner role.
 func isOwner(user *models.User) bool { return user.IsAdmin && user.Role == "owner" }
 

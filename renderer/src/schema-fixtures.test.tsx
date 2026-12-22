@@ -27,6 +27,8 @@ const defOf = (name: string) => {
   if (name.startsWith("global-search.")) return "GlobalSearchResponse";
   if (name.startsWith("notifications-list.")) return "NotificationsListResponse";
   if (name.startsWith("table-preference.")) return "TablePreferencePayload";
+  if (name.startsWith("saved-views-list.")) return "SavedViewsListResponse";
+  if (name.startsWith("tab-counts.")) return "TabCountsResponse";
   return name
     .split(".")[0]!
     .split("-")
@@ -776,6 +778,60 @@ describe("schema/v1 fixtures", () => {
     ).toBe(false);
   });
 
+  it("validates v1.16 TableTabSpec, SavedViewsCapability, SavedViewState, SavedViewItem, and TabCountsResponse", () => {
+    const validateTab = ajv.getSchema("tinoleaf#/$defs/TableTabSpec")!;
+    const validateCap = ajv.getSchema("tinoleaf#/$defs/SavedViewsCapability")!;
+    const validateState = ajv.getSchema("tinoleaf#/$defs/SavedViewState")!;
+    const validateItem = ajv.getSchema("tinoleaf#/$defs/SavedViewItem")!;
+    const validateCounts = ajv.getSchema("tinoleaf#/$defs/TabCountsResponse")!;
+
+    expect(validateTab({ slug: "all", label: "Tất cả", badge: true, is_all: true })).toBe(true);
+    expect(validateTab({ slug: "pending", label: "Chờ xử lý", badge: true, badge_color: "warning" })).toBe(true);
+    expect(validateTab({ slug: "Bad Slug", label: "X" })).toBe(false);
+    expect(validateTab({ slug: "pending", label: "", badge: true })).toBe(false);
+    expect(validateTab({ slug: "pending", label: "X", badge: false })).toBe(false);
+
+    expect(validateCap({ can_share: true })).toBe(true);
+    expect(validateCap({ can_share: false })).toBe(true);
+    expect(validateCap({})).toBe(false);
+
+    expect(
+      validateState({
+        tab: "pending",
+        q: "lan",
+        filters: { placed_at: "2026-12-01..2026-12-22" },
+        rules: { match: "all", rules: [{ field: "total", op: "gte", value: 500000 }] },
+        sort: "total",
+        dir: "desc",
+        column_order: ["code", "total"],
+        hidden_columns: ["note"],
+      }),
+    ).toBe(true);
+    expect(validateState({ dir: "sideways" })).toBe(false);
+
+    expect(
+      validateItem({
+        id: "1",
+        name: "Đơn lớn từ 500k",
+        is_shared: true,
+        can_manage: true,
+        state: { tab: "all" },
+      }),
+    ).toBe(true);
+    expect(
+      validateItem({
+        id: "1",
+        name: "x".repeat(61),
+        is_shared: false,
+        can_manage: true,
+        state: {},
+      }),
+    ).toBe(false);
+
+    expect(validateCounts({ counts: { all: 100, pending: 0 } })).toBe(true);
+    expect(validateCounts({ counts: { all: -1 } })).toBe(false);
+  });
+
   it("boot.shop parses as Boot", () => {
     const boot = fixtures.find(([n]) => n === "boot.shop.json")![1];
     expect(parseBoot(JSON.stringify(boot)).panel.path).toBe("/admin");
@@ -819,7 +875,13 @@ describe("Page fixtures render", () => {
       fetch: async (input) => {
         const url = String(input);
         let body: unknown = page;
-        if (url.includes("/_relations/") && url.includes("/_rows")) {
+        if (url.includes("/_tab-counts/")) {
+          body = { counts: {} };
+        } else if (url.includes("/_views/")) {
+          body = { items: [] };
+        } else if (url.includes("/_table-preferences/")) {
+          body = { column_order: [], hidden_columns: [], density: "default" };
+        } else if (url.includes("/_relations/") && url.includes("/_rows")) {
           body = name === "page.shop-products-view-tags-empty-action.json" ? emptyRows : rows;
         } else if (url.includes("/_rows/")) {
           body =

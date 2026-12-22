@@ -23,6 +23,8 @@ order: 50
 | `.column(..)` | Appends a typed `TextColumn`, `MoneyColumn`, `NumberColumn`, `BadgeColumn`, `ToggleColumn`, or `DateColumn` |
 | `.filter(..)` | Adds a `SelectFilter` (dropdown or `.chips()`), `TernaryFilter`, or `DateRangeFilter` above the table |
 | `.advanced_filters()` | Enables the sentence-based advanced filter builder (`?rules=`, up to 10 `all`/`any` rules) derived from non-sensitive columns; extend or override via `.advanced_filter_field(..)` / `.advanced_filter_fields(..)` |
+| `.tab(..)`, `.tabs(..)`, `.default_tab(..)` | Declares up to 12 `TableTab` preset tabs on the unified `PageTabs` shortcuts strip with optional async scoped `.badge()` counts |
+| `.saved_views()` | Lets users save, rename, update, and delete personal or team-shared filter shortcuts on the same `PageTabs` strip (requires `Panel::saved_views`) |
 | `.default_sort(col, dir)` | Initial sort column and `SortDirection::Asc` / `Desc` (defaults to primary key descending) |
 | `.reorderable(col)` | Enables drag-and-drop row ordering on an integer column (`i16`/`i32`/`i64`/`u16`/`u32`/`u64` or `Option<...>`) via `POST _records/{resource}/_reorder`; defaults `_rows` to `col ASC` then key when URL has no `sort` |
 | `.before_reorder(hook)` | Runs `|ctx: ActionContext<U>, records: Vec<M>| async move { ... }` inside the reorder transaction before updating positions; return `422` (`invalid!`) to reject the entire batch |
@@ -75,6 +77,7 @@ Table::<Category>::new()
 :::cards
 - tables/columns | Columns | Configure all six column types, secondary `.description(..)` lines, badges, and responsive breakpoints.
 - tables/search-and-filters | Search and filters | Enable accent-insensitive Vietnamese search across SQLite, PostgreSQL, and MySQL, plus relationship filters, chips, and sorting.
+- tables/shortcuts-and-tabs | Shortcuts bar and saved views | Combine preset filter tabs with async scoped badge counts and personal or team-shared shortcuts on one PageTabs strip.
 - guides/databases-and-search | Databases and search | Inspect dialect-specific folding SQL and add indexes for large tables.
 - actions | Actions | Understand row `_can` flags and transactional `bulk_delete`.
 - actions/exports-and-imports | Exports and imports (CSV) | Configure `CsvExport` and `CsvImport` on `Table` with mandatory policy checks.

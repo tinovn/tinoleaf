@@ -456,6 +456,30 @@ export const vi = {
   inlineEditSaved: (label: string) => `Đã cập nhật ${label}`,
   inlineEditForbidden: "Tài khoản của bạn không được cập nhật trường này.",
   inlineEditFailed: "Chưa cập nhật được. Thử lại sau ít phút.",
+  // Dải lối tắt & góc nhìn đã lưu (1.16)
+  shortcutsLabel: "Lối tắt",
+  shortcutsSave: "Lưu lối tắt",
+  shortcutsSaveNew: "+ Lưu lối tắt",
+  shortcutsUpdate: "Cập nhật lối tắt",
+  shortcutsRename: "Đổi tên lối tắt",
+  shortcutsDelete: "Xoá lối tắt",
+  shortcutsActionsLabel: (name: string) => `Thao tác lối tắt ${name}`,
+  shortcutsNameField: "Tên lối tắt",
+  shortcutsNamePlaceholder: "Ví dụ: Đơn gấp hôm nay",
+  shortcutsNameRequired: "Nhập tên lối tắt (1 đến 60 ký tự).",
+  shortcutsShareWithTeam: "Chia sẻ cho cả nhóm",
+  shortcutsSharedHint: "Đồng nghiệp chỉ thấy các dòng thuộc phạm vi quyền của họ.",
+  shortcutsSavedToast: (name: string) => `Đã lưu lối tắt "${name}"`,
+  shortcutsUpdatedToast: (name: string) => `Đã cập nhật lối tắt "${name}"`,
+  shortcutsDeletedToast: (name: string) => `Đã xoá lối tắt "${name}"`,
+  shortcutsDeleteConfirmTitle: (name: string) => `Xoá lối tắt "${name}"?`,
+  shortcutsDeleteConfirmSharedText:
+    "Lối tắt chia sẻ này sẽ bị gỡ khỏi dải lối tắt của cả nhóm. Dữ liệu bản ghi không bị ảnh hưởng.",
+  shortcutsDeleteConfirmPersonalText:
+    "Lối tắt này sẽ bị gỡ khỏi dải lối tắt của bạn. Dữ liệu bản ghi không bị ảnh hưởng.",
+  shortcutsSaveFailed: "Chưa lưu được lối tắt",
+  shortcutsDeleteFailed: "Chưa xoá được lối tắt",
+  shortcutsForbidden: "Tài khoản của bạn không được quản lý lối tắt chia sẻ nhóm.",
 };
 
 export type Text = typeof vi;

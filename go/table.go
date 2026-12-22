@@ -46,6 +46,9 @@ type Table struct {
 	defaultDensity      schema.TableDensity
 	defaultHidden       []string
 	lockedColumns       []string
+	tabs                []TableTabDef
+	defaultTab          string
+	savedViews          bool
 }
 
 // NewTable returns an empty table: 25 rows a page, newest record first.
@@ -234,6 +237,32 @@ func (t *Table) DefaultHidden(columns ...string) *Table {
 // (defaults to the first non-image declared column). Requires Customizable or CustomizableCompact.
 func (t *Table) LockedColumns(columns ...string) *Table {
 	t.lockedColumns = append([]string(nil), columns...)
+	return t
+}
+
+// Tab appends one preset filter tab to the table's shortcuts bar (NewAllTableTab or NewTableTab).
+func (t *Table) Tab(tab TableTabDef) *Table {
+	t.tabs = append(t.tabs, tab)
+	return t
+}
+
+// Tabs appends multiple preset filter tabs to the table's shortcuts bar.
+func (t *Table) Tabs(tabs ...TableTabDef) *Table {
+	t.tabs = append(t.tabs, tabs...)
+	return t
+}
+
+// DefaultTab overrides the initially active preset tab slug when the URL omits ?tab= (defaults to the
+// first declared tab).
+func (t *Table) DefaultTab(slug string) *Table {
+	t.defaultTab = slug
+	return t
+}
+
+// SavedViews enables user-saved personal and team-shared shortcuts on this table.
+// Requires Panel.SavedViews(..) to be enabled on the owning panel (checked at boot).
+func (t *Table) SavedViews() *Table {
+	t.savedViews = true
 	return t
 }
 

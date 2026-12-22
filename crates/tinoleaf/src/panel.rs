@@ -9,7 +9,9 @@ use crate::custom_page::CustomPage;
 use crate::password_reset::{PasswordReset, PasswordResetSetup, ResetUsers};
 use crate::profile::Profile;
 use crate::resource::BoxFuture;
-use crate::resource::{Erased, ErasedResource, Resource};
+pub(crate) use crate::resource::ErasedResource;
+use crate::resource::{Erased, Resource};
+use crate::saved_views::SavedViews;
 use crate::schema::{Brand, ContextPickerRef, DemoLogin, Icon, Locale, LoginHero, PanelArea, PanelInfo, PanelLink};
 use crate::two_factor::TotpSecretCipher;
 use crate::widget::{DashboardPeriod, DashboardWidget};
@@ -45,6 +47,7 @@ pub struct Panel<U> {
     pub(crate) database_notifications: bool,
     pub(crate) notifications_poll_seconds: Option<u32>,
     pub(crate) table_preferences: bool,
+    pub(crate) saved_views: Option<SavedViews<U>>,
     pub(crate) area: Option<PanelArea>,
     pub(crate) environment_label: Option<String>,
     pub(crate) compact_topbar: bool,
@@ -235,6 +238,7 @@ impl<U> Clone for Panel<U> {
             database_notifications: self.database_notifications,
             notifications_poll_seconds: self.notifications_poll_seconds,
             table_preferences: self.table_preferences,
+            saved_views: self.saved_views.clone(),
             area: self.area,
             environment_label: self.environment_label.clone(),
             compact_topbar: self.compact_topbar,
@@ -276,6 +280,7 @@ impl<U: Send + Sync + 'static> Panel<U> {
             database_notifications: false,
             notifications_poll_seconds: None,
             table_preferences: false,
+            saved_views: None,
             area: None,
             environment_label: None,
             compact_topbar: false,
@@ -526,6 +531,24 @@ impl<U: Send + Sync + 'static> Panel<U> {
     pub fn table_preferences(mut self) -> Self {
         self.table_preferences = true;
         self
+    }
+
+    /// Enables personal and team-shared table shortcuts stored in the table that
+    /// [`saved_views::create_table`](crate::saved_views::create_table) makes (`schema/v1` 1.16).
+    ///
+    /// Team sharing is denied by default (`false`) unless [`SavedViews::can_share`] is configured.
+    #[must_use]
+    pub fn saved_views(mut self, config: SavedViews<U>) -> Self {
+        self.saved_views = Some(config);
+        self
+    }
+
+    pub(crate) fn has_saved_views(&self) -> bool {
+        self.saved_views.is_some()
+    }
+
+    pub(crate) fn can_share_views(&self, user: &U) -> bool {
+        self.saved_views.as_ref().is_some_and(|sv| sv.allows_share(user))
     }
 
     /// Draws the staff area: a staff badge on the top bar and the sign-in page, for panels the shop's own

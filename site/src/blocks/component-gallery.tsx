@@ -336,6 +336,25 @@ function MiniPreview({ kind, en }: { kind: DocShowcaseKind; en: boolean }) {
           </div>
         </div>
       );
+    case "table-shortcuts":
+      return (
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2 overflow-hidden border-b border-line px-1 pb-1.5 text-[11.5px]">
+            <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-ink">
+              {en ? "Pending" : "Chờ xử lý"}
+              <span className="rounded-full bg-brand-100 px-1.5 py-0.5 text-[10px] leading-none font-semibold text-brand-ink tabular-nums">
+                19
+              </span>
+            </span>
+            <span className="truncate font-medium text-ink-3">
+              {en ? "Orders ≥ 500k" : "Đơn từ 500k"}
+            </span>
+          </div>
+          <div className="flex items-center justify-end text-[10.5px] font-semibold text-brand-ink">
+            {en ? "+ Save shortcut" : "+ Lưu lối tắt"}
+          </div>
+        </div>
+      );
     case "filter-select":
       return (
         <div className="flex flex-wrap items-center gap-1.5">

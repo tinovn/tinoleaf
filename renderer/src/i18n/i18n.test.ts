@@ -124,6 +124,11 @@ const samples: { [K in FnKey]: Args<K>[] } = {
   filterDateToChip: [["Ngày đặt", "22/12/2026"]],
   inlineEditTriggerLabel: [["Giá bán"]],
   inlineEditSaved: [["Giá bán"]],
+  shortcutsActionsLabel: [["Đơn lớn từ 500k"]],
+  shortcutsSavedToast: [["Đơn gấp hôm nay"]],
+  shortcutsUpdatedToast: [["Đơn gấp hôm nay"]],
+  shortcutsDeletedToast: [["Đơn gấp hôm nay"]],
+  shortcutsDeleteConfirmTitle: [["Đơn gấp hôm nay"]],
 };
 
 const call = (fn: unknown, args: readonly unknown[]) => (fn as (...a: readonly unknown[]) => unknown)(...args);

@@ -1,6 +1,7 @@
-use laravel::db::seeder;
+use laravel::db::{self, col, seeder, values};
 use laravel::model::create;
 use laravel::time::{Dates, ToSpan};
+use serde_json::json;
 
 use crate::models::{Customer, Order, OrderStatus};
 
@@ -80,6 +81,42 @@ pub async fn orders() -> laravel::Result<()> {
             updated_at: placed_at,
         })
         .await?;
+    }
+
+    let existing_shortcut = db::table(tinoleaf::saved_views::TABLE)
+        .filter(col("panel_id").eq("admin"))
+        .filter(col("resource").eq("orders"))
+        .filter(col("is_shared").eq(true))
+        .filter(col("name").eq("Đơn lớn từ 500k"))
+        .count()
+        .await?;
+    if existing_shortcut == 0 {
+        let state = json!({
+            "tab": "all",
+            "rules": {
+                "match": "all",
+                "rules": [
+                    { "field": "total", "op": "gte", "value": 500_000 }
+                ]
+            },
+            "sort": "total",
+            "dir": "desc"
+        })
+        .to_string();
+        let ts = now.timestamp();
+        db::table(tinoleaf::saved_views::TABLE)
+            .insert(values! {
+                panel_id: "admin",
+                resource: "orders",
+                owner_id: "system",
+                name: "Đơn lớn từ 500k",
+                is_shared: true,
+                state: state,
+                position: 0i32,
+                created_at: ts,
+                updated_at: ts,
+            })
+            .await?;
     }
 
     Ok(())

@@ -9,6 +9,9 @@ use App\Models\Order;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Tinoleaf\Database\TinoleafMigrations;
 
 final class OrderSeeder extends Seeder
 {
@@ -103,5 +106,28 @@ final class OrderSeeder extends Seeder
             'created_at',
             'updated_at',
         ]);
+
+        if (Schema::hasTable(TinoleafMigrations::SAVED_VIEWS_TABLE)) {
+            $exists = DB::table(TinoleafMigrations::SAVED_VIEWS_TABLE)
+                ->where('panel_id', 'admin')
+                ->where('resource', 'orders')
+                ->where('is_shared', true)
+                ->where('name', 'Đơn lớn từ 500k')
+                ->exists();
+
+            if (! $exists) {
+                DB::table(TinoleafMigrations::SAVED_VIEWS_TABLE)->insert([
+                    'panel_id' => 'admin',
+                    'resource' => 'orders',
+                    'owner_id' => 'system',
+                    'name' => 'Đơn lớn từ 500k',
+                    'is_shared' => true,
+                    'state' => '{"rules":{"match":"all","rules":[{"field":"total","op":"gte","value":500000}]},"sort":"total","dir":"desc"}',
+                    'position' => 0,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+        }
     }
 }

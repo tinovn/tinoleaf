@@ -40,4 +40,5 @@ table
 :::cards
 - tables/columns | Columns | Explore all six typed column builders and responsive breakpoints.
 - tables/search-and-filters | Search and filters | Add accent-insensitive SQLite search, select chips, and ternary filters.
+- tables/shortcuts-and-tabs | Shortcuts bar and saved views | Add preset filter tabs with async scoped badge counts and personal or team-shared saved shortcuts.
 :::

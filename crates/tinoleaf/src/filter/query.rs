@@ -52,6 +52,14 @@ pub(crate) fn evaluate_table_filter(
         _ => return Err(()),
     };
     let filter = filters.iter().find(|f| f.schema.name == name).ok_or(())?;
+    if let crate::schema::FilterKind::Select {
+        options: Some(options), ..
+    } = &filter.schema.kind
+        && !options.is_empty()
+        && !options.iter().any(|opt| opt.value == raw)
+    {
+        return Err(());
+    }
     let expr = col(qualified(model_table, filter.column));
     match filter.evaluator {
         FilterEvaluator::Equals(equals) => equals(expr, raw).map(Some).ok_or(()),

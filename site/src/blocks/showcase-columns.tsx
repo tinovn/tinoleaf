@@ -2,16 +2,24 @@
 // Live interactive showcases for all 6 Table Columns (`renderer/src/nodes/columns`) and 2 Table Filters (`FilterBar`),
 // driven by `schema/v1/fixtures/rows.shop-products.json` and `options.shop-categories.json`.
 import {
+  Button,
   DataTable,
   DateRangeInput,
+  Dialog,
+  FieldRow,
   FilterBar,
+  PageTabs,
+  SearchBox,
   SelectInput,
+  Switch,
+  TextInput,
   type Column as TableColumn,
   type FilterBarActiveItem,
   type MenuItem,
+  type PageTabItem,
 } from "@tino/ui";
-import { ArrowDown, ArrowUp } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { ArrowDown, ArrowUp, Users } from "lucide-react";
+import { useCallback, useId, useMemo, useState } from "react";
 import { ApiError } from "../../../renderer/src/api/errors";
 import { TextProvider } from "../../../renderer/src/i18n";
 import { en as rendererEn } from "../../../renderer/src/i18n/en";
@@ -31,6 +39,7 @@ import type { Column, FilterFieldSpec, FilterQuery, FilterRule, Row, Scalar } fr
 import categoriesFixture from "../../../schema/v1/fixtures/options.shop-categories.json";
 import reorderablePageFixture from "../../../schema/v1/fixtures/page.shop-categories-reorderable.json";
 import orderLinkPageFixture from "../../../schema/v1/fixtures/page.shop-orders-link-column.json";
+import orderShortcutsFixture from "../../../schema/v1/fixtures/page.shop-orders-shortcuts.json";
 import inlineEditPageFixture from "../../../schema/v1/fixtures/page.shop-products-inline-edit.json";
 import orderLinkRowsFixture from "../../../schema/v1/fixtures/rows.shop-orders-links.json";
 import inlineEditRowsFixture from "../../../schema/v1/fixtures/rows.shop-products-inline-edit.json";
@@ -294,6 +303,327 @@ function InlineEditShowcase({ en, text }: { en: boolean; text: typeof rendererVi
   );
 }
 
+interface DemoSavedShortcut {
+  id: string;
+  name: { vi: string; en: string };
+  isShared: boolean;
+  tab: string;
+  q: string;
+  minTotal?: number;
+}
+
+const SHORTCUTS_DEMO_ORDERS: Row[] = [
+  {
+    _key: "10482",
+    _can: { view: true, update: true, delete: false },
+    code: "10482",
+    "customer.name": "Lan Nguyễn",
+    total: 515000,
+    status: "new",
+    placed_at: "2026-12-22T07:26:00+07:00",
+  },
+  {
+    _key: "10481",
+    _can: { view: true, update: true, delete: false },
+    code: "10481",
+    "customer.name": "Hoàng Tú",
+    total: 390000,
+    status: "paid",
+    placed_at: "2026-12-22T03:43:00+07:00",
+  },
+  {
+    _key: "10480",
+    _can: { view: true, update: true, delete: false },
+    code: "10480",
+    "customer.name": "Mai Khanh",
+    total: 268000,
+    status: "ship",
+    placed_at: "2026-12-22T00:00:00+07:00",
+  },
+  {
+    _key: "10479",
+    _can: { view: true, update: true, delete: false },
+    code: "10479",
+    "customer.name": "Phương Thảo",
+    total: 150000,
+    status: "new",
+    placed_at: "2026-12-21T19:26:00+07:00",
+  },
+  {
+    _key: "10475",
+    _can: { view: true, update: true, delete: false },
+    code: "10475",
+    "customer.name": "Hoàng Gia Huy",
+    total: 540000,
+    status: "ship",
+    placed_at: "2026-12-21T03:43:00+07:00",
+  },
+  {
+    _key: "10470",
+    _can: { view: true, update: false, delete: false },
+    code: "10470",
+    "customer.name": "Đặng Thu Hương",
+    total: 180000,
+    status: "cancel",
+    placed_at: "2026-12-20T16:10:00+07:00",
+  },
+];
+
+const INITIAL_DEMO_SHORTCUTS: DemoSavedShortcut[] = [
+  {
+    id: "1",
+    name: { vi: "Đơn lớn từ 500k", en: "Large orders ≥ 500k" },
+    isShared: true,
+    tab: "all",
+    q: "",
+    minTotal: 500000,
+  },
+];
+
+function ShortcutsShowcase({ en, text }: { en: boolean; text: typeof rendererVi }) {
+  const nameInputId = useId();
+  const [activeKey, setActiveKey] = useState("tab:all");
+  const [tab, setTab] = useState("all");
+  const [q, setQ] = useState("");
+  const [minTotal, setMinTotal] = useState<number | undefined>(undefined);
+  const [savedList, setSavedList] = useState<DemoSavedShortcut[]>(() => [...INITIAL_DEMO_SHORTCUTS]);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [draftName, setDraftName] = useState("");
+  const [draftShared, setDraftShared] = useState(false);
+
+  const schemaCols = useMemo<Column[]>(() => {
+    const raw = orderShortcutsFixture.table.columns as unknown as Column[];
+    if (!en) return raw;
+    return raw.map((col) => {
+      if (col.name === "code") return { ...col, label: "Order" };
+      if (col.name === "customer.name") return { ...col, label: "Customer" };
+      if (col.name === "total") return { ...col, label: "Total" };
+      if (col.name === "placed_at") return { ...col, label: "Placed at" };
+      if (col.name === "status" && col.type === "badge") {
+        const opts = col.options.map((o) => ({
+          ...o,
+          label:
+            o.value === "new"
+              ? "Pending"
+              : o.value === "ship"
+                ? "Shipping"
+                : o.value === "paid"
+                  ? "Paid"
+                  : "Cancelled",
+        })) as typeof col.options;
+        return { ...col, label: "Status", options: opts };
+      }
+      return col;
+    });
+  }, [en]);
+
+  const cellCtx = useMemo(
+    () => ({ locale: (en ? "en" : "vi") as "en" | "vi", timezone: "Asia/Ho_Chi_Minh", text }),
+    [en, text],
+  );
+  const columns = useMemo(() => tableColumns(schemaCols, cellCtx).columns, [schemaCols, cellCtx]);
+
+  const counts = useMemo(
+    () => ({
+      all: SHORTCUTS_DEMO_ORDERS.length,
+      pending: SHORTCUTS_DEMO_ORDERS.filter((r) => r.status === "new").length,
+      shipping: SHORTCUTS_DEMO_ORDERS.filter((r) => r.status === "ship").length,
+    }),
+    [],
+  );
+
+  const activeSaved = activeKey.startsWith("view:")
+    ? savedList.find((v) => `view:${v.id}` === activeKey)
+    : undefined;
+
+  const isDirty = activeSaved
+    ? activeSaved.q !== q.trim() || activeSaved.tab !== tab || activeSaved.minTotal !== minTotal
+    : q.trim() !== "" || minTotal !== undefined;
+
+  const tabItems = useMemo<Array<PageTabItem<string>>>(
+    () => [
+      { value: "tab:all", label: en ? "All" : "Tất cả", count: counts.all },
+      { value: "tab:pending", label: en ? "Pending" : "Chờ xử lý", count: counts.pending },
+      { value: "tab:shipping", label: en ? "Shipping" : "Đang giao", count: counts.shipping },
+      { value: "tab:cancelled", label: en ? "Cancelled" : "Đã huỷ" },
+      ...savedList.map((item) => ({
+        value: `view:${item.id}`,
+        label: en ? item.name.en : item.name.vi,
+        icon: item.isShared ? <Users className="size-3.5 text-ink-3" strokeWidth={2} /> : undefined,
+      })),
+    ],
+    [counts, en, savedList],
+  );
+
+  const filteredRows = useMemo(() => {
+    const foldedQ = foldVietnamese(q.trim());
+    return SHORTCUTS_DEMO_ORDERS.filter((row) => {
+      if (tab === "pending" && row.status !== "new") return false;
+      if (tab === "shipping" && row.status !== "ship") return false;
+      if (tab === "cancelled" && row.status !== "cancel") return false;
+      if (minTotal !== undefined && Number(row.total ?? 0) < minTotal) return false;
+      if (foldedQ) {
+        const hay = `${String(row.code ?? "")} ${String(row["customer.name"] ?? "")}`;
+        if (!foldVietnamese(hay).includes(foldedQ)) return false;
+      }
+      return true;
+    });
+  }, [minTotal, q, tab]);
+
+  const selectShortcutOrTab = (nextKey: string) => {
+    setActiveKey(nextKey);
+    if (nextKey.startsWith("tab:")) {
+      const slug = nextKey.slice(4);
+      setTab(slug);
+      if (activeSaved) {
+        setQ("");
+        setMinTotal(undefined);
+      }
+      return;
+    }
+    const viewId = nextKey.slice(5);
+    const found = savedList.find((v) => v.id === viewId);
+    if (found) {
+      setTab(found.tab);
+      setQ(found.q);
+      setMinTotal(found.minTotal);
+    }
+  };
+
+  const resetAll = () => {
+    setActiveKey("tab:all");
+    setTab("all");
+    setQ("");
+    setMinTotal(undefined);
+    setSavedList([...INITIAL_DEMO_SHORTCUTS]);
+    setDialogOpen(false);
+    setDraftName("");
+    setDraftShared(false);
+  };
+
+  return (
+    <ShowcaseFrame
+      valuePreview={{
+        tab,
+        view: activeSaved?.id,
+        q: q.trim() || undefined,
+        rules: minTotal !== undefined ? { match: "all", rules: [{ field: "total", op: "gte", value: minTotal }] } : undefined,
+      }}
+      onReset={resetAll}
+    >
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <SearchBox
+            variant="filter"
+            value={q}
+            onChange={setQ}
+            placeholder={en ? "Type to filter & reveal + Save shortcut…" : "Gõ tìm khách hoặc mã đơn để hiện + Lưu lối tắt…"}
+            className="min-w-0 flex-[0_1_360px]"
+          />
+        </div>
+        <PageTabs
+          label={text.shortcutsLabel}
+          value={activeKey}
+          onChange={selectShortcutOrTab}
+          tabs={tabItems}
+          className="mb-0!"
+          trailing={
+            isDirty ? (
+              <Button
+                kind="ghost"
+                size="sm"
+                className="text-brand-ink"
+                onClick={() => {
+                  setDraftName("");
+                  setDraftShared(false);
+                  setDialogOpen(true);
+                }}
+              >
+                {text.shortcutsSaveNew}
+              </Button>
+            ) : undefined
+          }
+        />
+        <DataTable
+          caption={en ? "Orders" : "Đơn hàng"}
+          mode="client"
+          mobile="cards"
+          columns={columns}
+          rows={filteredRows}
+          rowKey={(r) => r._key}
+          pageSizes={[10]}
+          defaultState={{ pageSize: 10 }}
+          filtered={Boolean(q.trim()) || minTotal !== undefined}
+          onClearFilters={() => {
+            setQ("");
+            setMinTotal(undefined);
+            setActiveKey(`tab:${tab}`);
+          }}
+        />
+      </div>
+      <Dialog
+        open={dialogOpen}
+        onClose={() => setDialogOpen(false)}
+        closeOnBackdrop={false}
+        title={text.shortcutsSave}
+        footer={
+          <>
+            <Button kind="secondary" onClick={() => setDialogOpen(false)}>
+              {text.formCancel}
+            </Button>
+            <Button
+              kind="primary"
+              disabled={!draftName.trim()}
+              onClick={() => {
+                const clean = draftName.trim();
+                if (!clean) return;
+                const nextId = String(savedList.length + 1);
+                const created: DemoSavedShortcut = {
+                  id: nextId,
+                  name: { vi: clean, en: clean },
+                  isShared: draftShared,
+                  tab,
+                  q: q.trim(),
+                  minTotal,
+                };
+                setSavedList((prev) => [...prev, created]);
+                setActiveKey(`view:${nextId}`);
+                setDialogOpen(false);
+              }}
+            >
+              {text.formSave}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <label htmlFor={nameInputId} className="block text-sm font-semibold text-ink">
+              {text.shortcutsNameField}
+            </label>
+            <TextInput
+              id={nameInputId}
+              value={draftName}
+              maxLength={60}
+              placeholder={text.shortcutsNamePlaceholder}
+              onChange={(e) => setDraftName(e.target.value)}
+            />
+          </div>
+          <FieldRow
+            label={text.shortcutsShareWithTeam}
+            hint={text.shortcutsSharedHint}
+            className="border-t-0! py-1!"
+          >
+            {({ id, describedBy }) => (
+              <Switch id={id} checked={draftShared} onChange={setDraftShared} aria-describedby={describedBy} />
+            )}
+          </FieldRow>
+        </div>
+      </Dialog>
+    </ShowcaseFrame>
+  );
+}
+
 export function ColumnAndFilterShowcase({ kind }: { kind: DocShowcaseKind }) {
   const { lang } = useSiteEnv();
   const en = lang === "en";
@@ -420,6 +750,10 @@ export function ColumnAndFilterShowcase({ kind }: { kind: DocShowcaseKind }) {
 
   if (kind === "table-inline-edit") {
     return <InlineEditShowcase en={en} text={text} />;
+  }
+
+  if (kind === "table-shortcuts") {
+    return <ShortcutsShowcase en={en} text={text} />;
   }
 
   if (kind === "column-text") {

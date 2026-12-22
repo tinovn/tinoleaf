@@ -427,6 +427,18 @@ impl Resource for MatrixAdvOrders {
             .column(ToggleColumn::make(MatrixAdvOrder::is_priority).label("Ưu tiên"))
             .column(DateColumn::make(MatrixAdvOrder::placed_at).label("Lúc đặt"))
             .column(DateColumn::make(MatrixAdvOrder::delivery_date).label("Ngày giao"))
+            .saved_views()
+            .tab(TableTab::all("Tất cả").badge())
+            .tab(
+                TableTab::<MatrixAdvOrder, User>::make("pending", "Chờ xử lý")
+                    .query(|q, _user| q.filter(MatrixAdvOrder::status.eq("new")))
+                    .badge()
+                    .badge_color(Color::Warning),
+            )
+            .tab(
+                TableTab::<MatrixAdvOrder, User>::make("paid", "Đã thanh toán")
+                    .query(|q, _user| q.filter(MatrixAdvOrder::status.eq("paid"))),
+            )
             .filter(
                 DateRangeFilter::make(MatrixAdvOrder::placed_at)
                     .label("Ngày đặt")
@@ -489,6 +501,7 @@ fn matrix_app() -> Application {
         Panel::make("admin")
             .timezone("Asia/Ho_Chi_Minh")
             .access(common::can_use_panel)
+            .saved_views(SavedViews::make().can_share(|u: &User| u.role == "admin"))
             .resource::<MatrixProducts>()
             .resource::<MatrixCategories>()
             .resource::<MatrixCombos>()
@@ -934,4 +947,131 @@ async fn advanced_filters_and_date_range_matrix_across_databases(app: Applicatio
         codes(&format!("rules={}", encode(&rules_any))).await,
         ["M-ORD-1", "M-ORD-2"]
     );
+}
+
+#[laravel::test(app = matrix_app)]
+async fn saved_views_and_tab_counts_matrix_across_databases(app: Application) {
+    let admin = user("admin").await;
+    let hcm_staff = user("staff").await;
+
+    let hcm_ts = |y: i16, m: i8, d: i8| {
+        civil::date(y, m, d)
+            .at(9, 0, 0, 0)
+            .in_tz("Asia/Ho_Chi_Minh")
+            .unwrap()
+            .timestamp()
+    };
+
+    // HCM branch: 1 high-value new order (350k), 1 small paid order (50k), 1 trashed high-value order (500k).
+    // HN branch (outside staff scope): 1 high-value new order (420k).
+    create!(MatrixAdvOrder {
+        code: "SV-HCM-BIG",
+        branch: "HCM",
+        status: "new",
+        total: Some(350_000),
+        is_priority: true,
+        placed_at: hcm_ts(2026, 12, 10),
+    })
+    .await
+    .unwrap();
+    create!(MatrixAdvOrder {
+        code: "SV-HCM-SMALL",
+        branch: "HCM",
+        status: "paid",
+        total: Some(50_000),
+        is_priority: false,
+        placed_at: hcm_ts(2026, 12, 10),
+    })
+    .await
+    .unwrap();
+    create!(MatrixAdvOrder {
+        code: "SV-HCM-TRASH",
+        branch: "HCM",
+        status: "new",
+        total: Some(500_000),
+        is_priority: true,
+        placed_at: hcm_ts(2026, 12, 10),
+        deleted_at: Some(Timestamp::now()),
+    })
+    .await
+    .unwrap();
+    create!(MatrixAdvOrder {
+        code: "SV-HN-BIG",
+        branch: "HN",
+        status: "new",
+        total: Some(420_000),
+        is_priority: true,
+        placed_at: hcm_ts(2026, 12, 10),
+    })
+    .await
+    .unwrap();
+
+    // 1. `_tab-counts`: admin sees all live rows (all=3, pending=2); HCM staff sees only HCM live rows (all=2, pending=1).
+    let admin_counts = app
+        .get("/admin/_tab-counts/matrix-adv-orders")
+        .header("accept", "application/json")
+        .acting_as(&admin)
+        .await;
+    admin_counts.assert_ok();
+    assert_schema("TabCountsResponse", &admin_counts.json());
+    assert_eq!(admin_counts.json()["counts"], json!({ "all": 3, "pending": 1 + 1 }));
+
+    let staff_counts = app
+        .get("/admin/_tab-counts/matrix-adv-orders")
+        .header("accept", "application/json")
+        .acting_as(&hcm_staff)
+        .await;
+    staff_counts.assert_ok();
+    assert_schema("TabCountsResponse", &staff_counts.json());
+    assert_eq!(staff_counts.json()["counts"], json!({ "all": 2, "pending": 1 }));
+
+    // 2. Admin creates a team-shared shortcut (`Tổng >= 100.000 ₫`); HCM staff reads & applies it via `_rows`
+    //    and ONLY receives HCM rows (`SV-HCM-BIG`), never HN (`SV-HN-BIG`) or trashed (`SV-HCM-TRASH`) rows.
+    let created = app
+        .post("/admin/_views/matrix-adv-orders")
+        .header("accept", "application/json")
+        .header("sec-fetch-site", "same-origin")
+        .acting_as(&admin)
+        .json(json!({
+            "name": "Đơn từ 100k",
+            "is_shared": true,
+            "state": {
+                "tab": "all",
+                "rules": {
+                    "match": "all",
+                    "rules": [{ "field": "total", "op": "gte", "value": 100_000 }]
+                }
+            }
+        }))
+        .await;
+    created.assert_created();
+    assert_schema("SavedViewItem", &created.json());
+
+    let listed = app
+        .get("/admin/_views/matrix-adv-orders")
+        .header("accept", "application/json")
+        .acting_as(&hcm_staff)
+        .await;
+    listed.assert_ok();
+    assert_schema("SavedViewsListResponse", &listed.json());
+    let item = &listed.json()["items"][0];
+    assert_eq!(item["name"], "Đơn từ 100k");
+    assert_eq!(item["is_shared"], true);
+    assert_eq!(item["can_manage"], false);
+
+    let rules_param = encode(&item["state"]["rules"].to_string());
+    let applied = app
+        .get(format!("/admin/_rows/matrix-adv-orders?tab=all&rules={rules_param}"))
+        .header("accept", "application/json")
+        .acting_as(&hcm_staff)
+        .await;
+    applied.assert_ok();
+    let applied_json = applied.json();
+    let staff_codes: Vec<&str> = applied_json["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["code"].as_str().unwrap())
+        .collect();
+    assert_eq!(staff_codes, ["SV-HCM-BIG"]);
 }

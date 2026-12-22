@@ -1,11 +1,20 @@
 // List state ↔ URL. The URL uses the same names as `_rows` (http-contract.md §5): ?q&sort&dir&page&per_page,
-// trashed=with|only, filter[<name>] and rules=<FilterQuery JSON>, so a list link opens the exact same rows.
-// Filters with `default` are written into the URL when absent, kept as empty `filter[name]=` when explicitly cleared,
-// and restored on clear-all.
+// trashed=with|only, filter[<name>], rules=<FilterQuery JSON>, tab=<slug>, and view=<id>, so a list link opens the
+// exact same rows. Filters with `default` are written into the URL when absent, kept as empty `filter[name]=` when
+// explicitly cleared, and restored on clear-all.
 import { useCallback, useEffect, useMemo } from "react";
 import { useSearchParamsAdapter, type TableState } from "../../tino-ui";
 import type { RowsParams } from "../../api/client";
-import type { Filter, FilterQuery, Table } from "../../schema";
+import {
+  isKnownColumn,
+  type Column,
+  type Filter,
+  type FilterQuery,
+  type SavedViewItem,
+  type SavedViewState,
+  type Table,
+  type UnknownNode,
+} from "../../schema";
 import { parseFilterQuery, serializeFilterQuery } from "./advanced-filter-query-utils";
 
 export { parseFilterQuery, serializeFilterQuery };
@@ -17,6 +26,10 @@ export interface ListState extends TableState {
   trashed?: TrashedFilter;
   /** Sentence-based advanced filter query (`?rules=`, schema v1.15); omitted when inactive. */
   rules?: FilterQuery;
+  /** Active preset tab slug (`?tab=`, schema v1.16); defined when `table.tabs` is non-empty. */
+  tab?: string;
+  /** Active saved shortcut ID (`?view=`, schema v1.16); defined when a saved shortcut is selected. */
+  view?: string;
 }
 
 /** Page sizes the server accepts (§5); any other value falls back to the table's own size. */
@@ -26,6 +39,10 @@ const defaultPerPage = (table: Table) => table.per_page ?? 25;
 
 const defaultSort = (table: Table): TableState["sort"] =>
   table.default_sort ? { key: table.default_sort.column, dir: table.default_sort.direction } : null;
+
+export function resolvedDefaultTab(table: Table): string | undefined {
+  return (table.tabs?.length ?? 0) > 0 ? (table.default_tab ?? table.tabs?.[0]?.slug) : undefined;
+}
 
 export function defaultFilterValue(filter: Filter): string | undefined {
   if (filter.type === "ternary") {
@@ -56,9 +73,212 @@ export function resetListFilters(state: ListState, table: Table): ListState {
     page: 1,
     cursor: null,
   };
+  if (state.view && (table.tabs?.length ?? 0) > 0) {
+    next.tab = resolvedDefaultTab(table);
+    next.sort = defaultSort(table);
+  }
   delete next.trashed;
   delete next.rules;
+  delete next.view;
   return next;
+}
+
+/** Switches to a developer-declared preset tab (`?tab=<slug>`) at page 1, exiting any active saved shortcut. */
+export function selectPresetTab(state: ListState, table: Table, slug: string): ListState {
+  const next: ListState = state.view
+    ? {
+        ...state,
+        q: "",
+        filters: defaultFilters(table),
+        sort: defaultSort(table),
+        page: 1,
+        cursor: null,
+      }
+    : {
+        ...state,
+        page: 1,
+        cursor: null,
+      };
+  if (state.view) {
+    delete next.trashed;
+    delete next.rules;
+  }
+  delete next.view;
+  if ((table.tabs?.length ?? 0) > 0) {
+    next.tab = table.tabs!.some((t) => t.slug === slug) ? slug : resolvedDefaultTab(table);
+  } else {
+    delete next.tab;
+  }
+  return next;
+}
+
+/** Restores full list state (`tab`, `q`, `filters`, `rules`, `sort`, `page: 1`, `view`) from a saved shortcut. */
+export function applySavedViewState(current: ListState, table: Table, view: SavedViewItem): ListState {
+  const sortable = new Set(table.columns.filter((c) => c.sortable).map((c) => c.name));
+  const sort =
+    view.state.sort && sortable.has(view.state.sort)
+      ? { key: view.state.sort, dir: view.state.dir === "desc" ? ("desc" as const) : ("asc" as const) }
+      : defaultSort(table);
+  const declaredFilters = new Set((table.filters ?? []).map((f) => f.name));
+  const filters: Record<string, string> = {};
+  for (const [name, value] of Object.entries(view.state.filters ?? {})) {
+    if (declaredFilters.has(name) && value !== "") {
+      filters[name] = value;
+    }
+  }
+  const next: ListState = {
+    sort,
+    page: 1,
+    pageSize: current.pageSize,
+    cursor: null,
+    filters,
+    q: view.state.q ?? "",
+    view: view.id,
+  };
+  if ((table.tabs?.length ?? 0) > 0) {
+    next.tab =
+      view.state.tab && table.tabs!.some((t) => t.slug === view.state.tab)
+        ? view.state.tab
+        : resolvedDefaultTab(table);
+  }
+  if (view.state.rules && (table.advanced_filters?.length ?? 0) > 0) {
+    const parsed = parseFilterQuery(JSON.stringify(view.state.rules), table);
+    if (parsed) next.rules = parsed;
+  }
+  return next;
+}
+
+/** Captures the active list state as a schema-compliant `SavedViewState` payload for `POST`/`PATCH /_views`. */
+export function listStateToSavedViewState(
+  state: ListState,
+  table: Table,
+  columnConfig?: { columnOrder: readonly string[]; hiddenColumns: readonly string[] },
+): SavedViewState {
+  const out: SavedViewState = {};
+  if ((table.tabs?.length ?? 0) > 0 && state.tab && table.tabs!.some((t) => t.slug === state.tab)) {
+    out.tab = state.tab;
+  }
+  const q = state.q.trim().slice(0, 200);
+  if (q) out.q = q;
+
+  const declaredFilters = new Set((table.filters ?? []).map((f) => f.name));
+  const filters: Record<string, string> = {};
+  for (const [name, value] of Object.entries(state.filters)) {
+    if (declaredFilters.has(name) && value !== "") {
+      filters[name] = value;
+    }
+  }
+  if (Object.keys(filters).length > 0) out.filters = filters;
+
+  if ((table.advanced_filters?.length ?? 0) > 0 && state.rules && state.rules.rules.length > 0) {
+    out.rules = state.rules;
+  }
+
+  const sortable = new Set(table.columns.filter((c) => c.sortable).map((c) => c.name));
+  const fallbackSort = defaultSort(table);
+  if (
+    state.sort &&
+    sortable.has(state.sort.key) &&
+    (state.sort.key !== fallbackSort?.key || state.sort.dir !== fallbackSort?.dir)
+  ) {
+    out.sort = state.sort.key;
+    out.dir = state.sort.dir;
+  }
+
+  if (table.customizable && columnConfig) {
+    const known = (table.columns as ReadonlyArray<Column | UnknownNode>).filter(isKnownColumn);
+    const declaredCols = known.map((c) => c.name);
+    const declaredColSet = new Set(declaredCols);
+    const lockedSet = new Set(
+      table.customizable.locked_columns && table.customizable.locked_columns.length > 0
+        ? table.customizable.locked_columns
+        : [known.find((c) => c.type !== "image")?.name ?? known[0]?.name].filter((v): v is string => Boolean(v)),
+    );
+    const seenOrder = new Set<string>();
+    const columnOrder: string[] = [];
+    for (const col of columnConfig.columnOrder) {
+      if (declaredColSet.has(col) && !seenOrder.has(col)) {
+        seenOrder.add(col);
+        columnOrder.push(col);
+      }
+    }
+    for (const col of declaredCols) {
+      if (!seenOrder.has(col)) {
+        seenOrder.add(col);
+        columnOrder.push(col);
+      }
+    }
+    const hiddenColumns = columnConfig.hiddenColumns.filter(
+      (col, idx, arr) => declaredColSet.has(col) && !lockedSet.has(col) && arr.indexOf(col) === idx,
+    );
+    if (columnOrder.length > 0 && hiddenColumns.length < columnOrder.length) {
+      out.column_order = columnOrder;
+      if (hiddenColumns.length > 0) out.hidden_columns = hiddenColumns;
+    }
+  }
+  return out;
+}
+
+/** Computes temporary visible column names for `useTablePreferences.overrideColumns` when a saved shortcut sets columns. */
+export function resolveSavedViewVisibleColumns(table: Table, saved: SavedViewState): string[] | null {
+  if (!table.customizable || (!saved.column_order && !saved.hidden_columns)) return null;
+  const known = (table.columns as ReadonlyArray<Column | UnknownNode>).filter(isKnownColumn);
+  const declaredCols = known.map((c) => c.name);
+  const declaredSet = new Set(declaredCols);
+  const lockedSet = new Set(
+    table.customizable.locked_columns && table.customizable.locked_columns.length > 0
+      ? table.customizable.locked_columns
+      : [known.find((c) => c.type !== "image")?.name ?? known[0]?.name].filter((v): v is string => Boolean(v)),
+  );
+  const seen = new Set<string>();
+  const ordered: string[] = [];
+  for (const col of saved.column_order ?? []) {
+    if (declaredSet.has(col) && !seen.has(col)) {
+      seen.add(col);
+      ordered.push(col);
+    }
+  }
+  for (const col of declaredCols) {
+    if (!seen.has(col)) {
+      seen.add(col);
+      ordered.push(col);
+    }
+  }
+  const hidden = new Set((saved.hidden_columns ?? []).filter((col) => declaredSet.has(col) && !lockedSet.has(col)));
+  const visible = ordered.filter((col) => !hidden.has(col));
+  return visible.length > 0 ? visible : null;
+}
+
+function sameFilters(a: Record<string, string>, b: Record<string, string>, table: Table): boolean {
+  for (const f of table.filters ?? []) {
+    if ((a[f.name] ?? "") !== (b[f.name] ?? "")) return false;
+  }
+  return true;
+}
+
+/** Returns true when the active list filters/search/rules/sort differ from the active preset tab or saved shortcut. */
+export function isListStateDirtyFromBaseline(
+  state: ListState,
+  table: Table,
+  activeView: SavedViewItem | undefined,
+): boolean {
+  if (activeView) {
+    const baseline = applySavedViewState(state, table, activeView);
+    if ((state.tab ?? "") !== (baseline.tab ?? "")) return true;
+    if (state.q.trim() !== baseline.q.trim()) return true;
+    if (!sameFilters(state.filters, baseline.filters, table)) return true;
+    if ((serializeFilterQuery(state.rules) ?? "") !== (serializeFilterQuery(baseline.rules) ?? "")) return true;
+    if ((state.sort?.key ?? "") !== (baseline.sort?.key ?? "") || (state.sort?.dir ?? "") !== (baseline.sort?.dir ?? "")) {
+      return true;
+    }
+    return Boolean(state.trashed);
+  }
+  if (state.q.trim() !== "") return true;
+  if (state.trashed) return true;
+  if (state.rules && state.rules.rules.length > 0) return true;
+  if (!sameFilters(state.filters, defaultFilters(table), table)) return true;
+  const fallbackSort = defaultSort(table);
+  return (state.sort?.key ?? "") !== (fallbackSort?.key ?? "") || (state.sort?.dir ?? "") !== (fallbackSort?.dir ?? "");
 }
 
 export function hasMissingDefaultFilters(params: URLSearchParams, table: Table): boolean {
@@ -115,14 +335,36 @@ export function readListState(params: URLSearchParams, table: Table): ListState 
   }
   const rules = parseFilterQuery(params.get("rules"), table);
   if (rules) state.rules = rules;
+  if ((table.tabs?.length ?? 0) > 0) {
+    const rawTab = params.get("tab");
+    state.tab = rawTab && table.tabs!.some((t) => t.slug === rawTab) ? rawTab : resolvedDefaultTab(table);
+  }
+  if (table.saved_views) {
+    const rawView = params.get("view")?.trim();
+    if (rawView) state.view = rawView;
+  }
   return state;
 }
 
 /** The list part of the URL for a state; keys of other features are kept. */
 export function writeListState(state: ListState, table: Table, keep?: URLSearchParams): URLSearchParams {
   const next = new URLSearchParams();
+  const hasTabs = (table.tabs?.length ?? 0) > 0;
+  const hasSavedViews = Boolean(table.saved_views);
   for (const [key, value] of keep ?? []) {
-    if (!/^(q|sort|dir|page|per_page|trashed|rules|filter\[.*\])$/.test(key)) next.append(key, value);
+    if (
+      !/^(q|sort|dir|page|per_page|trashed|rules|filter\[.*\])$/.test(key) &&
+      !(hasTabs && key === "tab") &&
+      !(hasSavedViews && key === "view")
+    ) {
+      next.append(key, value);
+    }
+  }
+  if (hasTabs) {
+    const fallbackTab = resolvedDefaultTab(table);
+    if (state.tab && state.tab !== fallbackTab) {
+      next.set("tab", state.tab);
+    }
   }
   if (state.q.trim()) next.set("q", state.q);
   const fallback = defaultSort(table);
@@ -150,12 +392,15 @@ export function writeListState(state: ListState, table: Table, keep?: URLSearchP
     const rules = serializeFilterQuery(state.rules);
     if (rules) next.set("rules", rules);
   }
+  if (hasSavedViews && state.view) {
+    next.set("view", state.view);
+  }
   if (state.pageSize !== defaultPerPage(table)) next.set("per_page", String(state.pageSize));
   if (state.page > 1) next.set("page", String(state.page));
   return next;
 }
 
-export function toRowsParams(state: ListState): RowsParams {
+export function toRowsParams(state: ListState, table?: Table): RowsParams {
   const params: RowsParams = {
     page: state.page,
     per_page: state.pageSize,
@@ -171,6 +416,9 @@ export function toRowsParams(state: ListState): RowsParams {
   const rules = serializeFilterQuery(state.rules);
   if (rules) {
     params.rules = rules;
+  }
+  if (state.tab && (!table || state.tab !== resolvedDefaultTab(table))) {
+    params.tab = state.tab;
   }
   return params;
 }

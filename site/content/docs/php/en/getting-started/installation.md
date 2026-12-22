@@ -110,7 +110,7 @@ php artisan serve
 
 ## Optional package migrations {#optional-migrations}
 
-The `tinovn/tinoleaf` package auto-registers migrations for `tinoleaf_two_factor`, `tinoleaf_notifications`, and `tinoleaf_table_preferences` (used when `$panel->tablePreferences()` is enabled) via `TinoleafMigrations`; run `php artisan migrate` to create them.
+The `tinovn/tinoleaf` package auto-registers migrations for `tinoleaf_two_factor`, `tinoleaf_notifications`, `tinoleaf_table_preferences` (used when `$panel->tablePreferences()` is enabled), and `tinoleaf_saved_views` (used when `$panel->savedViews(..)` is enabled) via `TinoleafMigrations`; run `php artisan migrate` to create them.
 
 ## Laravel PHP design choices {#php-design}
 

@@ -162,6 +162,26 @@ final class I18n
             'Trường này đang bị khoá trên bản ghi hiện tại.',
             'This field is locked on the current record.',
         ],
+        'unknown_tab' => [
+            'Tab lọc không tồn tại trên bảng này.',
+            'This filter tab is not declared on the table.',
+        ],
+        'saved_view_body_too_large' => [
+            'Nội dung lối tắt tối đa 16 KB.',
+            'The shortcut payload may be at most 16 KB.',
+        ],
+        'saved_view_invalid_payload' => [
+            'Dữ liệu lối tắt không hợp lệ.',
+            'The shortcut payload is not valid.',
+        ],
+        'saved_view_name_required' => [
+            'Nhập tên lối tắt (1 đến 60 ký tự).',
+            'Enter a shortcut name (1 to 60 characters).',
+        ],
+        'saved_view_limit_reached' => [
+            'Đã đạt giới hạn tối đa 50 lối tắt cho bảng này.',
+            'Reached the maximum of 50 shortcuts for this table.',
+        ],
         'choose_file' => ['Chọn một tệp.', 'Choose a file.'],
         'file_type' => ['Loại tệp này không được nhận.', 'This type of file is not accepted.'],
         'image_unreadable' => [

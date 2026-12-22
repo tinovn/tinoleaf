@@ -36,7 +36,7 @@ const MAX_CHOICES: u64 = 50;
 
 /// What a request asks of a relation.
 pub(crate) enum RelationOp<'a> {
-    Rows(RowsQuery),
+    Rows(Box<RowsQuery>),
     Create(&'a mut Request),
     Update(&'a str, &'a mut Request),
     Delete(&'a str),
@@ -124,7 +124,7 @@ pub(crate) async fn has_many<R: Resource>(
         RelationOp::Rows(query) => {
             let builder = R::query(&user).filter(of_parent);
             Ok(RelationReply::Rows(
-                rows::rows_of::<R>(panel, &user, query, table, builder).await?,
+                rows::rows_of::<R>(panel, &user, *query, table, builder).await?,
             ))
         }
         RelationOp::Create(request) => {
@@ -213,7 +213,7 @@ pub(crate) async fn belongs_to_many<M: Send + Sync, R: Resource>(
         RelationOp::Rows(query) => {
             let builder = R::query(&user).filter(among::<R>(&joined)?);
             Ok(RelationReply::Rows(
-                rows::rows_of::<R>(panel, &user, query, table, builder).await?,
+                rows::rows_of::<R>(panel, &user, *query, table, builder).await?,
             ))
         }
         RelationOp::AttachOptions(q) => {
@@ -342,7 +342,7 @@ pub(crate) async fn rows<U: Authenticatable>(
     request: Request,
 ) -> laravel::Result<Json<Value>> {
     let query: RowsQuery = request.query().await?;
-    match answer(auth, &panel, path, RelationOp::Rows(query)).await? {
+    match answer(auth, &panel, path, RelationOp::Rows(Box::new(query))).await? {
         RelationReply::Rows(rows) => Ok(Json(rows)),
         _ => Err(unexpected()),
     }

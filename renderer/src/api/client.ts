@@ -32,8 +32,12 @@ import type {
   ResetPasswordRequest,
   Rows,
   Saved,
+  SavedViewItem,
+  SavedViewState,
+  SavedViewsListResponse,
   SessionsResponse,
   StatsData,
+  TabCountsResponse,
   TablePreferencePayload,
   TableWidgetData,
   TwoFactorSetupResponse,
@@ -57,6 +61,8 @@ export interface RowsParams {
   trashed?: "with" | "only";
   /** Compact JSON of FilterQuery (`?rules=`, ≤ 2048 bytes); omitted when inactive. */
   rules?: string;
+  /** Active preset tab slug (`?tab=<slug>`); omitted when on the table's default tab. */
+  tab?: string;
 }
 
 export interface OptionsParams {
@@ -82,6 +88,8 @@ export interface ExportCsvParams {
   trashed?: "with" | "only";
   /** Compact JSON of FilterQuery (`?rules=`, ≤ 2048 bytes); omitted when inactive. */
   rules?: string;
+  /** Active preset tab slug (`?tab=<slug>`); omitted when exporting selected `ids[]` or on default tab. */
+  tab?: string;
   /** Selected record keys (1..=100) to export instead of the full filtered set. */
   ids?: readonly string[];
 }
@@ -315,6 +323,9 @@ export function createApiClient(options: ApiClientOptions) {
       if (params.rules) {
         query.set("rules", params.rules);
       }
+      if (params.tab) {
+        query.set("tab", params.tab);
+      }
       return request<Rows>("GET", `_rows/${segment(resource)}`, { query, signal });
     },
 
@@ -361,6 +372,9 @@ export function createApiClient(options: ApiClientOptions) {
       }
       if (params.rules) {
         query.set("rules", params.rules);
+      }
+      if (params.tab) {
+        query.set("tab", params.tab);
       }
       for (const id of params.ids ?? []) {
         query.append("ids[]", id);
@@ -539,6 +553,26 @@ export function createApiClient(options: ApiClientOptions) {
 
     resetTablePreferences: (tableKey: string) =>
       request<void>("DELETE", `_table-preferences/${segment(tableKey)}`),
+
+    tabCounts: (resource: string, signal?: AbortSignal) =>
+      request<TabCountsResponse>("GET", `_tab-counts/${segment(resource)}`, { signal }),
+
+    listSavedViews: (resource: string, signal?: AbortSignal) =>
+      request<SavedViewsListResponse>("GET", `_views/${segment(resource)}`, { signal }),
+
+    createSavedView: (
+      resource: string,
+      body: { name: string; is_shared: boolean; state: SavedViewState },
+    ) => request<SavedViewItem>("POST", `_views/${segment(resource)}`, { body }),
+
+    updateSavedView: (
+      resource: string,
+      id: string,
+      body: { name?: string; is_shared?: boolean; state?: SavedViewState; position?: number },
+    ) => request<SavedViewItem>("PATCH", `_views/${segment(resource)}/${segment(id)}`, { body }),
+
+    deleteSavedView: (resource: string, id: string) =>
+      request<void>("DELETE", `_views/${segment(resource)}/${segment(id)}`),
 
     contextChoices(endpoint: string, signal?: AbortSignal): Promise<unknown> {
       if (!isSafeLinkUrl(endpoint)) return Promise.reject(new ApiError("bad-response"));

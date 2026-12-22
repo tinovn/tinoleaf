@@ -40,6 +40,8 @@ pub(crate) struct RowsQuery {
     pub trashed: Option<String>,
     /// Sentence-based advanced filter query (`FilterQuery` JSON string, `<= 2048` bytes).
     pub rules: Option<Value>,
+    /// Developer-defined preset tab slug (`?tab=<slug>`, schema/v1 1.16).
+    pub tab: Option<String>,
 }
 
 pub(crate) async fn show<U: Authenticatable>(
@@ -111,7 +113,7 @@ enum SortTarget<'a> {
     Relation(&'a Relation),
 }
 
-fn find_sortable_column<'a>(table: &'a TableSpec, name: &str) -> Option<&'a ColumnSpec> {
+pub(crate) fn find_sortable_column<'a>(table: &'a TableSpec, name: &str) -> Option<&'a ColumnSpec> {
     table
         .columns
         .iter()
@@ -167,6 +169,25 @@ pub(crate) fn filtered<R: Resource>(
         ("" | "without", None) | ("with", Some(_)) => {}
         ("only", Some(deleted_at)) => builder = builder.filter(deleted_at.is_not_null()),
         _ => invalid!(trashed => Text::UnknownTrashed.get(locale)),
+    }
+
+    match query.tab.as_deref() {
+        Some(slug) if !slug.is_empty() => {
+            let Some(tab) = table.tabs.iter().find(|t| t.schema.slug == slug) else {
+                invalid!(tab => Text::UnknownTab.get(locale));
+            };
+            if !tab.schema.is_all {
+                builder = tab.apply::<R::Model, R::User>(builder, user);
+            }
+        }
+        _ => {
+            if let Some(def_slug) = &table.schema.default_tab
+                && let Some(tab) = table.tabs.iter().find(|t| t.schema.slug == *def_slug)
+                && !tab.schema.is_all
+            {
+                builder = tab.apply::<R::Model, R::User>(builder, user);
+            }
+        }
     }
 
     if query.q.chars().count() > MAX_QUERY_CHARS {

@@ -101,6 +101,29 @@ final class ListQueryBuilder
             }
         }
 
+        // Preset shortcut tab (`?tab=<slug>`, or `default_tab` when omitted).
+        $rawTab = $request->query('tab');
+        if ($rawTab !== null && $rawTab !== '') {
+            if (! is_string($rawTab)) {
+                $errors['tab'][] = I18n::get('unknown_tab', $locale);
+            } else {
+                $matchedTab = $resolvedTable->findTab($rawTab);
+                if ($matchedTab === null) {
+                    $errors['tab'][] = I18n::get('unknown_tab', $locale);
+                } elseif (! $matchedTab->isAll() && $matchedTab->getQuery() !== null) {
+                    RecordScope::narrow($query, $matchedTab->getQuery(), $user);
+                }
+            }
+        } else {
+            $defSlug = $resolvedTable->resolvedDefaultTab();
+            if ($defSlug !== null) {
+                $defTab = $resolvedTable->findTab($defSlug);
+                if ($defTab !== null && ! $defTab->isAll() && $defTab->getQuery() !== null) {
+                    RecordScope::narrow($query, $defTab->getQuery(), $user);
+                }
+            }
+        }
+
         $model = $query->getModel();
         $modelClass = $model::class;
 
@@ -482,6 +505,85 @@ final class ListQueryBuilder
         }
 
         return [null, null];
+    }
+
+    /**
+     * Resolves a sortable column name (returning `[schemaColumnName, ?Column]`) for `SavedViewState` validation.
+     *
+     * @return array{0: ?string, 1: ?Column}
+     */
+    public static function findSortableColumnForSavedView(Table $table, string $requested): array
+    {
+        foreach ($table->getColumns() as $column) {
+            if ($column instanceof Column) {
+                if (! $column->isSortable()) {
+                    continue;
+                }
+                if ($column->name() === $requested) {
+                    return [$column->name(), $column];
+                }
+
+                continue;
+            }
+
+            $schemaCol = $column instanceof SchemaColumn ? $column : $column->toSchema();
+            $vars = get_object_vars($schemaCol);
+            $name = isset($vars['name']) && is_string($vars['name']) ? $vars['name'] : '';
+            $sortable = isset($vars['sortable']) && $vars['sortable'] === true;
+            if ($sortable && ! str_contains($name, '.') && $name === $requested) {
+                return [$name, null];
+            }
+        }
+
+        foreach ($table->getColumns() as $column) {
+            if (
+                $column instanceof Column
+                && $column->isSortable()
+                && $column->getRelationship() !== null
+                && $column->column() === $requested
+            ) {
+                return [$column->name(), $column];
+            }
+        }
+
+        return [null, null];
+    }
+
+    /**
+     * Validates one `filters[name] = value` entry for `SavedViewState`.
+     * Returns `true` when valid and non-empty, `null` when an empty `".."` date range (omit), or `false` when invalid.
+     *
+     * @param  Builder<Model>  $probeQuery
+     * @param  class-string<Model>  $modelClass
+     */
+    public static function validateFilterValueForSavedView(
+        Builder $probeQuery,
+        Table $table,
+        Model $prototype,
+        string $modelClass,
+        string $filterName,
+        string $rawVal,
+        string $timezone,
+    ): ?bool {
+        $dateRangeFilter = self::findDateRangeFilter($table, $filterName);
+        if ($dateRangeFilter !== null) {
+            if ($rawVal === '..') {
+                return null;
+            }
+
+            return FilterQueryEvaluator::applyDateRangeFilter(
+                clone $probeQuery,
+                $prototype,
+                $table,
+                $dateRangeFilter,
+                $rawVal,
+                $timezone,
+            );
+        }
+
+        [$matched] = self::parseFilterValue($table, $prototype, $modelClass, $filterName, $rawVal);
+
+        return $matched;
     }
 
     private static function findDateRangeFilter(Table $table, string $filterName): DateRangeFilter|SchemaDateRangeFilter|null

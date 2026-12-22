@@ -28,7 +28,9 @@ test("filter paid orders and export don-hang.csv with UTF-8 BOM and Vietnamese c
     const url = new URL(res.url());
     return url.pathname === "/admin/_rows/orders" && url.searchParams.get("filter[status]") === "paid";
   });
-  await page.getByRole("group", { name: "Trạng thái" }).getByRole("button", { name: "Đã thanh toán", exact: true }).click();
+  await page.getByRole("button", { name: "Bộ lọc", exact: true }).click();
+  await page.getByRole("dialog", { name: "Bộ lọc" }).getByRole("combobox", { name: "Trạng thái" }).selectOption("paid");
+  await page.keyboard.press("Escape");
   expect((await filtered).status()).toBe(200);
   await expect(page).toHaveURL(/filter%5Bstatus%5D=paid|filter\[status\]=paid/);
 

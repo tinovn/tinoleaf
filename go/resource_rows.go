@@ -91,6 +91,24 @@ func (c *compiledResource[M, U]) listQuery(r *web.Request, p *Panel[U], user *U,
 		builder = narrow(builder)
 	}
 
+	if tabSlug := params.Get("tab"); tabSlug != "" {
+		idx := slices.IndexFunc(table.tabs, func(t compiledTableTab) bool {
+			return t.schema.Slug == tabSlug
+		})
+		if idx < 0 {
+			invalid.Add("tab", textUnknownTab.in(p.locale))
+		} else {
+			builder = applyTableTab[M, U](table.tabs[idx], builder, user)
+		}
+	} else if table.schema.DefaultTab != "" {
+		idx := slices.IndexFunc(table.tabs, func(t compiledTableTab) bool {
+			return t.schema.Slug == table.schema.DefaultTab
+		})
+		if idx >= 0 && !table.tabs[idx].schema.IsAll {
+			builder = applyTableTab[M, U](table.tabs[idx], builder, user)
+		}
+	}
+
 	q := params.Get("q")
 	trimmedQ := strings.TrimSpace(q)
 	if utf8.RuneCountInString(q) > maxQueryChars {

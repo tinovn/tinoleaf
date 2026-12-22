@@ -40,4 +40,5 @@ table
 :::cards
 - tables/columns | Các loại cột | Xem chi tiết sáu builder cột có kiểu và ẩn cột trên màn hình hẹp.
 - tables/search-and-filters | Tìm kiếm và bộ lọc | Cấu hình tìm tiếng Việt không dấu, chip lọc và bộ lọc ba trạng thái.
+- tables/shortcuts-and-tabs | Dải lối tắt và góc nhìn đã lưu | Khai báo tab định sẵn có huy hiệu đếm bất đồng bộ và lưu lối tắt cá nhân hoặc chia sẻ nhóm.
 :::

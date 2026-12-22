@@ -329,6 +329,25 @@
         "photo"
       ],
       "default_density": "default"
+    },
+    "tabs": [
+      {
+        "slug": "all",
+        "label": "All",
+        "badge": true,
+        "is_all": true
+      },
+      {
+        "slug": "active",
+        "label": "Active",
+        "icon": "check",
+        "badge": true,
+        "badge_color": "success"
+      }
+    ],
+    "default_tab": "all",
+    "saved_views": {
+      "can_share": true
     }
   },
   "form": {
