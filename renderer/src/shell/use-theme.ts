@@ -6,12 +6,12 @@ import { useCallback, useEffect, useState } from "react";
 export type Theme = "light" | "dark";
 export type ThemeMode = "light" | "dark" | "system";
 
-const KEY = "tinoleaf.theme";
+export const THEME_STORAGE_KEY = "tinoleaf.theme";
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 function storedMode(): Theme | null {
   try {
-    const value = window.localStorage.getItem(KEY);
+    const value = window.localStorage.getItem(THEME_STORAGE_KEY);
     return value === "light" || value === "dark" ? value : null;
   } catch {
     return null; // storage blocked: follow the system
@@ -20,6 +20,11 @@ function storedMode(): Theme | null {
 
 function systemTheme(): Theme {
   return window.matchMedia?.(DARK_QUERY).matches ? "dark" : "light";
+}
+
+function notifyThemeStorage(): void {
+  if (typeof window === "undefined" || typeof StorageEvent === "undefined") return;
+  window.dispatchEvent(new StorageEvent("storage", { key: THEME_STORAGE_KEY }));
 }
 
 export function initialThemeMode(): ThemeMode {
@@ -63,14 +68,25 @@ export function useTheme(): {
     return () => media.removeEventListener?.("change", sync);
   }, []);
 
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== THEME_STORAGE_KEY && event.key !== null) return;
+      const next = initialThemeMode();
+      setModeState((prev) => (prev === next ? prev : next));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
   const setMode = useCallback((next: ThemeMode) => {
     setModeState(next);
     try {
       if (next === "system") {
-        window.localStorage.removeItem(KEY);
+        window.localStorage.removeItem(THEME_STORAGE_KEY);
       } else {
-        window.localStorage.setItem(KEY, next);
+        window.localStorage.setItem(THEME_STORAGE_KEY, next);
       }
+      notifyThemeStorage();
     } catch {
       // storage blocked: the choice lasts until reload
     }
@@ -81,7 +97,8 @@ export function useTheme(): {
       const currentTheme = currentMode === "system" ? systemTheme() : currentMode;
       const next: Theme = currentTheme === "dark" ? "light" : "dark";
       try {
-        window.localStorage.setItem(KEY, next);
+        window.localStorage.setItem(THEME_STORAGE_KEY, next);
+        notifyThemeStorage();
       } catch {
         // storage blocked: the choice lasts until reload
       }
