@@ -109,6 +109,7 @@ final class SchemaPageController
         /** @var list<CustomPageBlock> $customBlocks */
         $customBlocks = [];
         $periodSpec = null;
+        $listKpisSpec = null;
 
         if ($rawPage === '') {
             $pageMeta = new PageMeta(
@@ -175,6 +176,7 @@ final class SchemaPageController
 
                 if (count($segments) === 1) {
                     $tableSchema = self::buildListTableSchema($panel, $resourceClass, $user, $canCreate);
+                    $listKpisSpec = $resourceClass::listKpis()?->toSchemaForUser($user, $tableSchema);
                     $pageMeta = new PageMeta(
                         kind: PageKind::List,
                         title: $resourceClass::pluralLabel(),
@@ -300,6 +302,7 @@ final class SchemaPageController
             description: $pageDescription,
             blocks: $customBlocks,
             period: $periodSpec,
+            list_kpis: $listKpisSpec,
         );
 
         return new Response(

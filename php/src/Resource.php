@@ -20,6 +20,7 @@ use Tinoleaf\Relations\RelationManager;
 use Tinoleaf\Schema\Icon;
 use Tinoleaf\Schema\ResourceMeta;
 use Tinoleaf\Tables\Table;
+use Tinoleaf\Widgets\ListKpis;
 
 /**
  * Base declaration for an Eloquent model's admin resource: row scope, deny-by-default policy bindings,
@@ -173,6 +174,15 @@ abstract class Resource
     }
 
     public static function navigationBadge(Authenticatable $user): ?int
+    {
+        return null;
+    }
+
+    /**
+     * Fixed business KPI strip and optional collapsed detail charts shown above the list table (`schema/v1` 1.20).
+     * Must query through `static::query($ctx->user)` so tenant/branch scoping is always enforced.
+     */
+    public static function listKpis(): ?ListKpis
     {
         return null;
     }

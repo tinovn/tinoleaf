@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Policies\CustomerPolicy;
 use App\Policies\OrderPolicy;
 use App\Providers\AdminPanelProvider;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -58,6 +59,13 @@ use Tinoleaf\Tables\SortDirection;
 use Tinoleaf\Tables\Table;
 use Tinoleaf\Tables\TableTab;
 use Tinoleaf\Tinoleaf;
+use Tinoleaf\Widgets\ChartData;
+use Tinoleaf\Widgets\ChartSeries;
+use Tinoleaf\Widgets\ChartWidget;
+use Tinoleaf\Widgets\ListKpi;
+use Tinoleaf\Widgets\ListKpis;
+use Tinoleaf\Widgets\ListKpiValue;
+use Tinoleaf\Widgets\WidgetContext;
 
 final class OrderResource extends Resource
 {
@@ -480,6 +488,102 @@ final class OrderResource extends Resource
             ->url(static fn (Order $order): string => $order->customer_id !== null
                 ? AdminPanelProvider::adminPath()."/customers/{$order->customer_id}"
                 : '');
+    }
+
+    // docs:end
+
+    // docs:start order-list-kpis
+
+    public static function listKpis(): ?ListKpis
+    {
+        return ListKpis::make()
+            ->kpis([
+                ListKpi::number('pending', 'Chờ xử lý')
+                    ->icon(Icon::Clock)
+                    ->color(Color::Warning)
+                    ->filterTab('pending'),
+                ListKpi::number('shipping', 'Đang giao')
+                    ->icon(Icon::Send)
+                    ->color(Color::Info)
+                    ->filterTab('shipping'),
+                ListKpi::money('paid-revenue', 'Doanh thu đã thanh toán', 'VND')
+                    ->icon(Icon::Coins)
+                    ->color(Color::Success),
+                ListKpi::number('cancelled', 'Đã huỷ')
+                    ->icon(Icon::Warning)
+                    ->color(Color::Neutral)
+                    ->filterTab('cancelled'),
+            ])
+            ->loadBatch(static function (WidgetContext $ctx): array {
+                $eloquent = self::query($ctx->user);
+                $sub = $eloquent->toBase()->cloneWithout(['orders']);
+                $row = $eloquent->getConnection()
+                    ->query()
+                    ->fromSub($sub, '_tl_kpi')
+                    ->selectRaw(
+                        "COUNT(CASE WHEN status = 'new' THEN 1 END) AS pending, ".
+                        "COUNT(CASE WHEN status = 'ship' THEN 1 END) AS shipping, ".
+                        "COALESCE(SUM(CASE WHEN status = 'paid' THEN total ELSE 0 END), 0) AS paid_revenue, ".
+                        "COUNT(CASE WHEN status = 'cancel' THEN 1 END) AS cancelled",
+                    )
+                    ->first();
+
+                return [
+                    'pending' => ListKpiValue::of((int) ($row->pending ?? 0)),
+                    'shipping' => ListKpiValue::of((int) ($row->shipping ?? 0)),
+                    'paid-revenue' => ListKpiValue::of((int) ($row->paid_revenue ?? 0)),
+                    'cancelled' => ListKpiValue::of((int) ($row->cancelled ?? 0)),
+                ];
+            })
+            ->charts([
+                ChartWidget::make('orders-list-trend', 'Xu hướng đơn hàng 14 ngày')
+                    ->subtitle('Số đơn theo ngày trong 14 ngày gần nhất')
+                    ->line()
+                    ->number()
+                    ->yAxis(true)
+                    ->every(2)
+                    ->tableView(true)
+                    ->csvDownload(true)
+                    ->canView([OrderPolicy::class, 'viewAny'])
+                    ->load(static function (WidgetContext $ctx): ChartData {
+                        $days = 14;
+                        $now = CarbonImmutable::now($ctx->timezone);
+                        $todayStart = $now->startOfDay();
+                        $start = $todayStart->subDays($days - 1);
+                        $end = $todayStart->addDay();
+
+                        $labels = [];
+                        $indexByKey = [];
+                        for ($i = 0; $i < $days; $i++) {
+                            $day = $start->addDays($i);
+                            $labels[] = $day->format('d/m');
+                            $indexByKey[$day->format('Y-m-d')] = $i;
+                        }
+
+                        /** @var Collection<int, Order> $orders */
+                        $orders = self::query($ctx->user)
+                            ->where('placed_at', '>=', $start->utc())
+                            ->where('placed_at', '<', $end->utc())
+                            ->get(['placed_at']);
+
+                        $counts = array_fill(0, $days, 0);
+                        $total = 0;
+                        foreach ($orders as $order) {
+                            if ($order->placed_at === null) {
+                                continue;
+                            }
+                            $key = $order->placed_at->copy()->setTimezone($ctx->timezone)->format('Y-m-d');
+                            if (isset($indexByKey[$key])) {
+                                $counts[$indexByKey[$key]]++;
+                                $total++;
+                            }
+                        }
+
+                        return ChartData::make($labels)
+                            ->summary(sprintf('%d đơn', $total))
+                            ->series(ChartSeries::make('Số đơn', $counts)->color(Color::Info));
+                    }),
+            ]);
     }
 
     // docs:end

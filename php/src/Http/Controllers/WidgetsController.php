@@ -51,12 +51,16 @@ final class WidgetsController
             return self::errorResponse(401, 'Unauthenticated.');
         }
 
-        [$widget, $ownerPage] = self::findWidget($panel, $id);
+        [$widget, $ownerPage, $ownerResource] = self::findWidget($panel, $id);
         if ($widget === null) {
             return self::errorResponse(404, 'Not Found');
         }
 
         if ($ownerPage !== null && ! $ownerPage->allows($user)) {
+            return self::errorResponse(403, 'This action is unauthorized.');
+        }
+
+        if ($ownerResource !== null && ! $ownerResource::canViewAny($user)) {
             return self::errorResponse(403, 'This action is unauthorized.');
         }
 
@@ -155,24 +159,36 @@ final class WidgetsController
     }
 
     /**
-     * @return array{0: ?Widget, 1: ?CustomPage}
+     * @return array{0: ?Widget, 1: ?CustomPage, 2: ?class-string<resource>}
      */
     private static function findWidget(Panel $panel, string $id): array
     {
         foreach ($panel->getWidgets() as $candidate) {
             if ($candidate->getId() === $id) {
-                return [$candidate, null];
+                return [$candidate, null, null];
             }
         }
 
         foreach ($panel->getCustomPages() as $customPage) {
             $found = $customPage->findWidget($id);
             if ($found !== null) {
-                return [$found, $customPage];
+                return [$found, $customPage, null];
             }
         }
 
-        return [null, null];
+        foreach ($panel->getResources() as $resourceClass) {
+            $kpis = $resourceClass::listKpis();
+            if ($kpis === null) {
+                continue;
+            }
+            foreach ($kpis->getCharts() as $chart) {
+                if ($chart->getId() === $id) {
+                    return [$chart, null, $resourceClass];
+                }
+            }
+        }
+
+        return [null, null, null];
     }
 
     private static function canViewWidget(Widget $widget, Authenticatable $user): bool
