@@ -893,6 +893,16 @@
         },
         "editable": {
           "$ref": "#/$defs/EditableCellSpec"
+        },
+        "summaries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SummaryKind"
+          },
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "description": "Server-computed aggregates across all filtered records for this column, plus instant browser-side selection summaries."
         }
       },
       "required": [
@@ -933,6 +943,16 @@
         },
         "editable": {
           "$ref": "#/$defs/EditableCellSpec"
+        },
+        "summaries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SummaryKind"
+          },
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "description": "Server-computed aggregates across all filtered records for this column, plus instant browser-side selection summaries."
         }
       },
       "required": [
@@ -4172,6 +4192,16 @@
           "items": {
             "$ref": "#/$defs/PaginatorLink"
           }
+        },
+        "summaries": {
+          "type": "object",
+          "description": "Server-computed aggregates across all filtered records (before pagination) for declared summary columns; omitted when no column declares summaries or total is 0.",
+          "propertyNames": {
+            "$ref": "#/$defs/FieldName"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/ColumnSummaryValue"
+          }
         }
       },
       "required": [
@@ -5499,6 +5529,35 @@
       "required": [
         "counts"
       ],
+      "additionalProperties": false
+    },
+    "SummaryKind": {
+      "type": "string",
+      "enum": [
+        "sum",
+        "avg",
+        "min",
+        "max"
+      ],
+      "description": "Aggregate function declared on a NumberColumn or MoneyColumn."
+    },
+    "ColumnSummaryValue": {
+      "type": "object",
+      "description": "Computed aggregate values across all filtered records for one numeric or money column.",
+      "properties": {
+        "sum": {
+          "type": "number"
+        },
+        "avg": {
+          "type": "number"
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        }
+      },
       "additionalProperties": false
     }
   }

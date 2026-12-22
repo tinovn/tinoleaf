@@ -159,6 +159,13 @@ export type Column = TextColumn | NumberColumn | MoneyColumn | BadgeColumn | Tog
  */
 export type EditableCellKind = "text" | "number" | "money" | "select";
 /**
+ * Aggregate function declared on a NumberColumn or MoneyColumn.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "SummaryKind".
+ */
+export type SummaryKind = "sum" | "avg" | "min" | "max";
+/**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
  * via the `definition` "Filter".
  */
@@ -911,6 +918,17 @@ export interface NumberColumn {
    */
   suffix?: string;
   editable?: EditableCellSpec;
+  /**
+   * Server-computed aggregates across all filtered records for this column, plus instant browser-side selection summaries.
+   *
+   * @minItems 1
+   * @maxItems 4
+   */
+  summaries?:
+    | [SummaryKind]
+    | [SummaryKind, SummaryKind]
+    | [SummaryKind, SummaryKind, SummaryKind]
+    | [SummaryKind, SummaryKind, SummaryKind, SummaryKind];
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -932,6 +950,17 @@ export interface MoneyColumn {
    */
   decimals?: number;
   editable?: EditableCellSpec;
+  /**
+   * Server-computed aggregates across all filtered records for this column, plus instant browser-side selection summaries.
+   *
+   * @minItems 1
+   * @maxItems 4
+   */
+  summaries?:
+    | [SummaryKind]
+    | [SummaryKind, SummaryKind]
+    | [SummaryKind, SummaryKind, SummaryKind]
+    | [SummaryKind, SummaryKind, SummaryKind, SummaryKind];
 }
 /**
  * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
@@ -2336,6 +2365,24 @@ export interface Rows {
   next_page_url?: string | null;
   prev_page_url?: string | null;
   links?: PaginatorLink[];
+  /**
+   * Server-computed aggregates across all filtered records (before pagination) for declared summary columns; omitted when no column declares summaries or total is 0.
+   */
+  summaries?: {
+    [k: string]: ColumnSummaryValue;
+  };
+}
+/**
+ * Computed aggregate values across all filtered records for one numeric or money column.
+ *
+ * This interface was referenced by `TinoleafSchemaV1`'s JSON-Schema
+ * via the `definition` "ColumnSummaryValue".
+ */
+export interface ColumnSummaryValue {
+  sum?: number;
+  avg?: number;
+  min?: number;
+  max?: number;
 }
 /**
  * Metadata and same-origin URL of a stored or staged file; also the 200 response of POST {path}/_uploads/{resource}/{field}.
