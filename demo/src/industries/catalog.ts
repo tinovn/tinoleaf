@@ -41,6 +41,16 @@ export const DEMO_INDUSTRIES: readonly DemoIndustryCatalogEntry[] = [
     corners: "round",
     load: () => import("./phong-kham/index.ts"),
   },
+  {
+    id: "nhan-su",
+    name: "Nhân sự",
+    description: "Quản lý hồ sơ nhân viên, cơ cấu phòng ban, chấm công, phê duyệt nghỉ phép, bảng lương thực lĩnh và tuyển dụng ứng viên.",
+    icon: "users",
+    palette: "violet",
+    font: "nunito",
+    corners: "soft",
+    load: () => import("./nhan-su/index.ts"),
+  },
 ];
 
 export const ALL_DEMO_PANEL_IDS: readonly Slug[] = Array.from(
