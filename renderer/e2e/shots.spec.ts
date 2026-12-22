@@ -390,6 +390,7 @@ test("quick-view drawer v1.20 (1920, 1440, 390 light and dark)", async ({ browse
 test("form upgrades v1.20: create-another, ChoiceButtons, counters, constraints, floating SaveBar, and leave dialog", async ({
   browser,
 }) => {
+  test.setTimeout(90_000);
   const formModes = [
     { name: "1920-sang", width: 1920, height: 1080, scale: 1, theme: "light" },
     { name: "1920-toi", width: 1920, height: 1080, scale: 1, theme: "dark" },
@@ -419,8 +420,12 @@ test("form upgrades v1.20: create-another, ChoiceButtons, counters, constraints,
     await expect(page.getByText("30 / 120")).toBeVisible();
     await expect(page.getByText("Định dạng: JPG, PNG, WebP, GIF · Tối đa 1 MB")).toBeVisible();
     await expect(page.getByRole("button", { name: "Lưu và tạo tiếp" })).toBeVisible();
+    if (m.height <= 900) {
+      await expect(page.locator('[data-save-bar="floating"]')).toBeInViewport({ ratio: 1 });
+    }
     await page.evaluate(() => document.fonts.ready);
-    await shoot(page, `bieu-mau-tao-tiep-${m.name}`);
+    await page.waitForLoadState("networkidle");
+    await page.screenshot({ path: `${dir}/bieu-mau-tao-tiep-${m.name}.png`, animations: "disabled" });
 
     // 2. Unsaved leave confirmation dialog (1440 light/dark and 390 light/dark).
     if (m.name === "1440-sang" || m.name === "1440-toi" || m.name === "390-sang" || m.name === "390-toi") {
@@ -443,14 +448,28 @@ test("form upgrades v1.20: create-another, ChoiceButtons, counters, constraints,
     await expect(addGroupBtn).toBeVisible();
     await addGroupBtn.click();
     await addGroupBtn.click();
-    const firstChoiceGroup = page.getByRole("radiogroup", { name: "Kiểu hiển thị" }).first();
-    await expect(firstChoiceGroup).toBeVisible();
-    await page.evaluate(() => {
-      const scroller = document.getElementById("noi-dung")?.parentElement ?? document.scrollingElement;
-      scroller?.scrollTo(0, 0);
+    await addGroupBtn.click();
+    const unlockedChoiceGroup = page.locator('[role="radiogroup"]:not([aria-disabled="true"])').first();
+    await expect(unlockedChoiceGroup).toBeVisible();
+    await unlockedChoiceGroup.getByRole("radio", { name: "Ô màu" }).click();
+    await unlockedChoiceGroup.evaluate((choice) => {
+      let cur = choice.parentElement;
+      while (cur && cur !== document.body) {
+        const oy = window.getComputedStyle(cur).overflowY;
+        if (oy === "auto" || oy === "scroll") {
+          const scrollerRect = cur.getBoundingClientRect();
+          const choiceRect = choice.getBoundingClientRect();
+          cur.scrollTop = Math.max(0, cur.scrollTop + (choiceRect.top - scrollerRect.top) - 160);
+          break;
+        }
+        cur = cur.parentElement;
+      }
     });
-    await expect(page.locator('[data-save-bar="floating"]')).toBeVisible();
+    await expect(unlockedChoiceGroup).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('[data-save-bar="floating"]')).toBeInViewport({ ratio: 1 });
     await page.evaluate(() => document.fonts.ready);
+    const overflowEdit = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflowEdit).toBeLessThanOrEqual(0);
     await page.screenshot({
       path: `${dir}/bieu-mau-nut-chon-thanh-noi-${m.name}.png`,
       animations: "disabled",

@@ -2,7 +2,7 @@
 // ended session, 403, a fresh record on every visit, and delete with confirmation.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fixture, json, renderPanel, type Route } from "../test-utils/render-panel";
 
 // A create form of fields drawn by the engine's own components (text, money) plus defaults that are not touched.
@@ -662,13 +662,34 @@ describe("create_another & floating SaveBar (v1.20)", () => {
       const { container, unmount } = renderPanel("/admin/products/create", [createAnotherSchema]);
       const nameInput = await screen.findByRole("textbox", { name: "Tên sản phẩm" });
 
-      // Clean + footer hidden -> no floating bar.
-      act(() => observerCb?.([{ isIntersecting: false }]));
+      // Clean + footer hidden (even when batched after an initial intersecting entry) -> no floating bar yet because clean.
+      act(() => observerCb?.([{ isIntersecting: true }, { isIntersecting: false }]));
       expect(container.querySelector('[data-save-bar="floating"]')).toBeNull();
 
-      // Dirty + footer hidden -> floating bar appears!
+      // Dirty + footer hidden -> floating bar appears inside a display:contents wrapper directly under <form>!
       await user.type(nameInput, "Bánh tiramisu");
-      expect(container.querySelector('[data-save-bar="floating"]')).toBeTruthy();
+      const floatingEl = container.querySelector<HTMLElement>('[data-save-bar="floating"]');
+      expect(floatingEl).toBeTruthy();
+      const wrapperEl = floatingEl?.parentElement;
+      expect(wrapperEl?.classList.contains("contents")).toBe(true);
+      expect(wrapperEl?.parentElement?.tagName).toBe("FORM");
+
+      // Focusing an input behind the floating bar measures [data-save-bar="floating"] (not the 0-box contents wrapper)
+      // and scrolls the computed overflowY=auto scroll parent.
+      const scrollHost = container.querySelector<HTMLElement>("#noi-dung")?.parentElement;
+      expect(scrollHost).toBeTruthy();
+      const scrollBySpy = vi.fn();
+      if (scrollHost && wrapperEl && floatingEl) {
+        scrollHost.className = "custom-scroll-host";
+        scrollHost.style.overflowY = "auto";
+        scrollHost.scrollBy = scrollBySpy;
+        vi.spyOn(wrapperEl, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 0, 0));
+        vi.spyOn(floatingEl, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 560, 358, 64));
+        vi.spyOn(nameInput, "getBoundingClientRect").mockReturnValue(new DOMRect(16, 540, 326, 42));
+        nameInput.blur();
+        nameInput.focus();
+        expect(scrollBySpy).toHaveBeenCalledWith({ top: 46 });
+      }
 
       // Dirty + footer enters view -> floating bar disappears (never both visible at once).
       act(() => observerCb?.([{ isIntersecting: true }]));

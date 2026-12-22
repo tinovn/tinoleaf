@@ -9,7 +9,7 @@
 // 5. Unsaved leave dialog: SPA link -> Stay; Browser Back -> Stay; Browser Back -> Discard navigates back.
 // 6. Full 401 session expiry -> re-login in 2nd tab -> focus 1st tab -> CSRF refreshed -> Save once (200), plus
 //    different-user login in 2nd tab locks Save with account-changed reload banner.
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { ADMIN, ADMIN_2, ADMIN_STATE, signIn, signOut } from "./fixtures/login";
 
 const JSON_ACCEPT = { Accept: "application/json" };
@@ -155,9 +155,27 @@ test.describe.serial("v1.20 form upgrades across Shop panels", () => {
   });
 
   test("product create renders constraints summary, Unicode counter, ChoiceButtons, floating SaveBar, and 390px non-overlap", async () => {
+    const assertFloatingBarPinned = async (floatingBar: Locator, viewportHeight: number) => {
+      await expect(floatingBar).toBeInViewport({ ratio: 1 });
+      const box = await floatingBar.boundingBox();
+      expect(box).not.toBeNull();
+      const bottomGap = viewportHeight - (box!.y + box!.height);
+      expect(bottomGap).toBeGreaterThanOrEqual(8);
+      expect(bottomGap).toBeLessThanOrEqual(40);
+    };
+
+    const scrollAppTo = async (ratio: number) => {
+      await page.evaluate((r) => {
+        const scroller = document.getElementById("noi-dung")?.parentElement ?? document.scrollingElement;
+        if (!scroller) return;
+        const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+        scroller.scrollTo(0, Math.floor(maxScroll * r));
+      }, ratio);
+    };
+
     const page = await context.newPage();
     try {
-      await page.setViewportSize({ width: 1280, height: 520 });
+      await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto("/admin/products/create");
 
       const nameInput = page.getByRole("textbox", { name: "Tên" });
@@ -171,23 +189,15 @@ test.describe.serial("v1.20 form upgrades across Shop panels", () => {
       await nameInput.fill("Bánh cốm Hà Nội");
       await expect(page.getByText("15 / 120")).toBeVisible();
 
-      // 3. Floating SaveBar appears when scrolled to top of dirty tall form, and hides when footer SaveBar enters view.
-      await page.evaluate(() => {
-        const scroller = document.getElementById("noi-dung")?.parentElement ?? document.scrollingElement;
-        scroller?.scrollTo(0, 0);
-      });
-      const floatingBar = page.locator('[data-save-bar="floating"]');
-      await expect(floatingBar).toBeVisible();
-
-      await page.locator('[data-save-bar="footer"]').scrollIntoViewIfNeeded();
-      await expect(floatingBar).toHaveCount(0);
-
-      // 4. ChoiceButtons in Tab 2 Repeater ("Nhóm lựa chọn" -> "Kiểu hiển thị"): click & ArrowRight selection.
-      await page.setViewportSize({ width: 1280, height: 800 });
+      // 3. ChoiceButtons in Tab 2 Repeater ("Nhóm lựa chọn" -> "Kiểu hiển thị"): click & ArrowRight selection,
+      //    plus 3 option groups so the form spans multiple screens at both 1440x900 and 390x640.
       await page.getByRole("tab", { name: /Mô tả & Tuỳ chọn/ }).click();
-      await page.getByRole("button", { name: "Thêm nhóm lựa chọn" }).click();
+      const addGroupBtn = page.getByRole("button", { name: "Thêm nhóm lựa chọn" });
+      await addGroupBtn.click();
+      await addGroupBtn.click();
+      await addGroupBtn.click();
 
-      const displayGroup = page.getByRole("radiogroup", { name: "Kiểu hiển thị" });
+      const displayGroup = page.getByRole("radiogroup", { name: "Kiểu hiển thị" }).first();
       await expect(displayGroup).toBeVisible();
       const dropdownRadio = displayGroup.getByRole("radio", { name: "Danh sách thả" });
       const swatchRadio = displayGroup.getByRole("radio", { name: "Ô màu" });
@@ -201,29 +211,63 @@ test.describe.serial("v1.20 form upgrades across Shop panels", () => {
       await expect(swatchRadio).toHaveAttribute("aria-checked", "true");
       await expect(page.getByRole("textbox", { name: "Ghi chú ô màu" })).toBeVisible();
 
-      // 5. At 390x844 mobile viewport: no horizontal overflow, floating SaveBar never obscures focused control,
+      // 4. Floating SaveBar at 1440x900: pinned in viewport at top of page and middle of page (8..40px from bottom),
+      //    and hides when footer SaveBar scrolls into view.
+      const floatingBar = page.locator('[data-save-bar="floating"]');
+      await scrollAppTo(0);
+      await assertFloatingBarPinned(floatingBar, 900);
+
+      await scrollAppTo(0.45);
+      await assertFloatingBarPinned(floatingBar, 900);
+
+      await page.locator('[data-save-bar="footer"]').scrollIntoViewIfNeeded();
+      await expect(floatingBar).toHaveCount(0);
+
+      // 5. At 390x640 mobile viewport: no horizontal overflow, floating SaveBar pinned at top and middle of page,
+      //    focusing an input positioned behind the floating SaveBar scrolls it clear while floating SaveBar stays in viewport,
       //    and hides when footer SaveBar enters view.
-      await page.getByRole("tab", { name: /Thông tin & Giá/ }).click();
       await page.setViewportSize({ width: 390, height: 640 });
-      await page.evaluate(() => {
-        const scroller = document.getElementById("noi-dung")?.parentElement ?? document.scrollingElement;
-        scroller?.scrollTo(0, 0);
-      });
+      await scrollAppTo(0);
       const noHorizontalOverflow = await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
       );
       expect(noHorizontalOverflow).toBe(true);
+      await assertFloatingBarPinned(floatingBar, 640);
 
-      await expect(floatingBar).toBeVisible();
-      const skuInput = page.getByRole("textbox", { name: "SKU" });
-      await skuInput.focus();
+      await scrollAppTo(0.45);
+      await assertFloatingBarPinned(floatingBar, 640);
+
+      const groupNameInput = page.getByRole("textbox", { name: "Tên nhóm" }).first();
+      await page.evaluate(() => {
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      });
+      // Position the first group's "Tên nhóm" input directly underneath the floating SaveBar before focusing it.
+      const placedBehindBar = await groupNameInput.evaluate((target) => {
+        const scroller = document.getElementById("noi-dung")?.parentElement;
+        const bar = document.querySelector<HTMLElement>('[data-save-bar="floating"]');
+        if (!scroller || !bar) return false;
+        const barRect = bar.getBoundingClientRect();
+        const targetRect = target.getBoundingClientRect();
+        scroller.scrollTop += targetRect.bottom - (barRect.top + 24);
+        const afterTarget = target.getBoundingClientRect();
+        const afterBar = bar.getBoundingClientRect();
+        return afterTarget.bottom > afterBar.top + 8;
+      });
+      expect(placedBehindBar).toBe(true);
+      await assertFloatingBarPinned(floatingBar, 640);
+
+      await groupNameInput.focus();
+      await assertFloatingBarPinned(floatingBar, 640);
       const notCovered = await page.evaluate(() => {
         const active = document.activeElement as HTMLElement | null;
         const bar = document.querySelector<HTMLElement>('[data-save-bar="floating"]');
-        if (!active || !bar) return true;
+        if (!active || !bar) return false;
         return active.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top + 2;
       });
       expect(notCovered).toBe(true);
+
+      await page.locator('[data-save-bar="footer"]').scrollIntoViewIfNeeded();
+      await expect(floatingBar).toHaveCount(0);
     } finally {
       await page.close();
     }

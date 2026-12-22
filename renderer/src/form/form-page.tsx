@@ -75,8 +75,9 @@ function formNeedsExtras(form: Form): boolean {
 
 function findScrollParent(el: HTMLElement | null): HTMLElement | null {
   let cur = el?.parentElement ?? null;
-  while (cur) {
-    if (cur.classList.contains("overflow-y-auto") || cur.classList.contains("overflow-auto")) {
+  while (cur && cur !== document.body && cur !== document.documentElement) {
+    const overflowY = window.getComputedStyle(cur).overflowY;
+    if (overflowY === "auto" || overflowY === "scroll") {
       return cur;
     }
     cur = cur.parentElement;
@@ -415,7 +416,7 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
     const scrollRoot = findScrollParent(footerEl);
     const observer = new IntersectionObserver(
       (entries) => {
-        const entry = entries[0];
+        const entry = entries.at(-1);
         if (entry) setIsFooterVisible(entry.isIntersecting);
       },
       { root: scrollRoot, threshold: 0.1 },
@@ -656,6 +657,7 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
   const renderSaveBar = (variant: "footer" | "floating") => (
     <SaveBar
       variant={variant}
+      className={variant === "floating" ? "mt-4" : undefined}
       note={hasPendingUploads ? t.uploadWaitingSave : state.dirty ? t.formUnsaved : undefined}
     >
       {state.canUndo && (
@@ -712,13 +714,15 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
 
   const handleFormFocusCapture = (e: FocusEvent<HTMLFormElement>) => {
     if (!showFloatingSaveBar || !floatingBarRef.current) return;
+    const barEl = floatingBarRef.current.querySelector<HTMLElement>('[data-save-bar="floating"]');
+    if (!barEl) return;
     const target = e.target;
     if (!(target instanceof HTMLElement)) return;
-    if (floatingBarRef.current.contains(target)) return;
-    const barRect = floatingBarRef.current.getBoundingClientRect();
+    if (barEl.contains(target)) return;
+    const barRect = barEl.getBoundingClientRect();
     const targetRect = target.getBoundingClientRect();
     if (barRect.height > 0 && targetRect.bottom > barRect.top - 12) {
-      const scroller = findScrollParent(floatingBarRef.current) ?? window;
+      const scroller = findScrollParent(barEl) ?? window;
       scroller.scrollBy({ top: targetRect.bottom - barRect.top + 24 });
     }
   };
@@ -919,7 +923,11 @@ function FormBody({ page, form, resource, record, onActionCompleted }: FormBodyP
         ) : (
           sectionsLayout
         )}
-        {showFloatingSaveBar && <div ref={floatingBarRef}>{renderSaveBar("floating")}</div>}
+        {showFloatingSaveBar && (
+          <div ref={floatingBarRef} className="contents">
+            {renderSaveBar("floating")}
+          </div>
+        )}
       </form>
       {record && <RelationManagersSection page={page} />}
       <ConfirmDelete
