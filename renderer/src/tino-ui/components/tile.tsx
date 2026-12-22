@@ -1,4 +1,4 @@
-// tino-ui 2.22.0 (44093aa). Không sửa tay: chạy sync
+// tino-ui 2.22.1 (5dbf3c0). Không sửa tay: chạy sync
 import { DuoIcon, type DuoIconName } from "../icons/duo-icon";
 import { cx, HUE_CLASS, type Hue } from "./utils";
 
