@@ -121,6 +121,8 @@ final class Table
 
     private bool $savedViews = false;
 
+    private bool $quickView = false;
+
     private function __construct() {}
 
     public static function make(): self
@@ -533,7 +535,36 @@ final class Table
     }
 
     /**
-     * Strips preset tabs and saved_views capability (used when a RelationManager inherits a child resource's Table).
+     * Enables the right-side quick-view drawer on the resource list page (?preview=<key>, schema/v1 1.20),
+     * reusing Resource::infolist(), canView($user, $record), and record header actions.
+     */
+    public function quickView(bool $enabled = true): self
+    {
+        $this->quickView = $enabled;
+
+        return $this;
+    }
+
+    public function hasQuickView(): bool
+    {
+        return $this->quickView;
+    }
+
+    /** Returns a copy with quick_view disabled (for embedded relation and custom-page tables). */
+    public function withoutQuickView(): self
+    {
+        if (! $this->quickView) {
+            return $this;
+        }
+
+        $clone = clone $this;
+        $clone->quickView = false;
+
+        return $clone;
+    }
+
+    /**
+     * Strips preset tabs, saved_views capability, and quick_view (used when a RelationManager inherits a child resource's Table).
      */
     public function withoutShortcuts(): self
     {
@@ -541,6 +572,7 @@ final class Table
         $clone->tabs = [];
         $clone->defaultTab = null;
         $clone->savedViews = false;
+        $clone->quickView = false;
 
         return $clone;
     }
@@ -1161,6 +1193,7 @@ final class Table
             tabs: $schemaTabs,
             default_tab: $this->resolvedDefaultTab(),
             saved_views: $savedViewsCap,
+            quick_view: $this->quickView,
         );
     }
 

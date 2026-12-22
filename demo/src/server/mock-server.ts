@@ -4,6 +4,7 @@ import { isSafeLinkUrl, normalizeBase } from "@renderer/router";
 import type {
   ActionResult,
   Boot,
+  ChartWidget,
   Choice,
   ClusterNav,
   ClusterSection,
@@ -15,8 +16,11 @@ import type {
   FileItem,
   Form,
   GlobalSearchHit,
+  Infolist,
   InfolistRecord,
+  ListKpiItemData,
   ListKpisData,
+  ListKpisSpec,
   NavGroup,
   NavItem,
   NotificationsListResponse,
@@ -160,7 +164,7 @@ function buildPanelInfo(industry: DemoIndustryDefinition, basePath: string): Pan
     id: industry.id,
     path: basePath,
     brand: {
-      name: industry.name,
+      name: industry.shortName ?? industry.name,
     },
     appearance: {
       palette: industry.appearance.palette,
@@ -225,6 +229,9 @@ export function createIndustryServer(
   for (const w of industry.dashboard.widgets) widgetMap.set(w.schema.id, w);
   for (const cp of industry.customPages ?? []) {
     for (const w of cp.widgets ?? []) widgetMap.set(w.schema.id, w);
+  }
+  for (const res of industry.resources) {
+    for (const ch of res.listKpis?.charts ?? []) widgetMap.set(ch.schema.id, ch);
   }
 
   // Mutable in-memory state reset by `reset()`.
@@ -444,17 +451,36 @@ export function createIndustryServer(
   }
 
   function resolveRecordTitle(resource: DemoResourceSpec, record: DemoStoredRecord): string {
+    if (resource.recordTitle) {
+      const custom = resource.recordTitle(record, db).trim();
+      if (custom.length > 0) return custom;
+    }
     const raw = record[resource.titleField];
-    if (typeof raw === "string" && raw.trim().length > 0) return raw.trim();
-    if (typeof raw === "number") return String(raw);
-    return `${resource.label} #${record._key}`;
+    const primary =
+      typeof raw === "string" && raw.trim().length > 0
+        ? raw.trim()
+        : typeof raw === "number"
+          ? String(raw)
+          : `${resource.label} #${record._key}`;
+    if (resource.subtitleField && resource.subtitleField !== resource.titleField && resource.titleField === "code") {
+      const subVal = resolveRecordCellValue(record, resource.subtitleField, resource, db, { masked: false });
+      const subText = subVal === null || subVal === undefined ? "" : String(subVal).trim();
+      if (subText.length > 0 && !primary.includes(subText)) {
+        return `${primary} · ${subText}`;
+      }
+    }
+    return primary;
   }
 
-  function resolveHeaderActions(resource: DemoResourceSpec, record: DemoStoredRecord): CustomAction[] {
+  function resolveHeaderActions(
+    resource: DemoResourceSpec,
+    record: DemoStoredRecord,
+    sourceActions?: readonly CustomAction[],
+  ): CustomAction[] {
     if (record._trashed) return [];
     const override = resource.canRecord?.(record, db);
     const out: CustomAction[] = [];
-    for (const act of resource.headerActions ?? []) {
+    for (const act of sourceActions ?? resource.headerActions ?? []) {
       const permitted = override?.actions?.[act.name] ?? true;
       if (!permitted) continue;
       if (act.link) {
@@ -466,6 +492,45 @@ export function createIndustryServer(
       }
     }
     return out;
+  }
+
+  function filterInfolistForRecord(infolist: Infolist, resource: DemoResourceSpec, record: DemoStoredRecord): Infolist {
+    const cloned = structuredClone(infolist);
+    if (!resource.infolistEntryVisible) return cloned;
+    const nextSections = cloned.sections
+      .map((sec) => {
+        const visibleEntries = sec.entries.filter((e) => resource.infolistEntryVisible!(e.name, record, db));
+        if (visibleEntries.length === 0) return null;
+        return {
+          ...sec,
+          entries: [visibleEntries[0]!, ...visibleEntries.slice(1)] as typeof sec.entries,
+        };
+      })
+      .filter((s): s is NonNullable<typeof s> => s !== null);
+    if (nextSections.length === 0) return cloned;
+    return {
+      ...cloned,
+      sections: [nextSections[0]!, ...nextSections.slice(1)],
+    };
+  }
+
+  function buildListKpisSpec(resource: DemoResourceSpec, table: Table): ListKpisSpec | undefined {
+    if (!resource.listKpis) return undefined;
+    const spec = structuredClone(resource.listKpis.spec);
+    const validTabs = new Set((table.tabs ?? []).filter((t) => !t.is_all).map((t) => t.slug));
+    spec.items = spec.items.map((item) => {
+      if (item.filter_tab && !validTabs.has(item.filter_tab)) {
+        const copy = { ...item };
+        delete copy.filter_tab;
+        return copy;
+      }
+      return item;
+    }) as typeof spec.items;
+    if (!spec.charts && resource.listKpis.charts && resource.listKpis.charts.length > 0) {
+      const chartSchemas = resource.listKpis.charts.map((c): ChartWidget => structuredClone(c.schema));
+      spec.charts = chartSchemas.length === 1 ? [chartSchemas[0]!] : [chartSchemas[0]!, chartSchemas[1]!];
+    }
+    return spec;
   }
 
   function buildPageRelations(resource: DemoResourceSpec, forKind: "view" | "edit"): [RelationManager, ...RelationManager[]] | undefined {
@@ -645,6 +710,8 @@ export function createIndustryServer(
       const hasDeleteAction = Boolean(
         table.actions?.some((a) => a.type === "delete") || table.bulk_actions?.some((a) => a.type === "bulk_delete"),
       );
+      const quickViewInfolist = resource.quickViewInfolist ?? resource.infolist;
+      const listKpisSpec = buildListKpisSpec(resource, table);
       const page: Page = {
         schema: 1,
         panel: panelInfo,
@@ -660,8 +727,8 @@ export function createIndustryServer(
           },
         },
         table,
-        ...(table.quick_view && resource.infolist ? { infolist: structuredClone(resource.infolist) } : {}),
-        ...(resource.listKpis ? { list_kpis: structuredClone(resource.listKpis.spec) } : {}),
+        ...(table.quick_view && quickViewInfolist ? { infolist: structuredClone(quickViewInfolist) } : {}),
+        ...(listKpisSpec ? { list_kpis: listKpisSpec } : {}),
         ...(clusterNav ? { cluster: clusterNav } : {}),
         ...extras,
       };
@@ -718,7 +785,7 @@ export function createIndustryServer(
           },
           ...(isTrashed ? { trashed: true } : {}),
         },
-        infolist: structuredClone(resource.infolist),
+        infolist: filterInfolistForRecord(resource.infolist, resource, record),
         ...(actions.length > 0 ? { actions } : {}),
         ...(relations ? { relations } : {}),
         ...(clusterNav ? { cluster: clusterNav } : {}),
@@ -870,16 +937,21 @@ export function createIndustryServer(
   }
 
   function buildInfolistResponse(resource: DemoResourceSpec, record: DemoStoredRecord): Response {
-    if (!resource.infolist) return errorResponse(404, "Not found.");
+    const baseInfolist = resource.infolist ?? resource.quickViewInfolist;
+    if (!baseInfolist) return errorResponse(404, "Not found.");
     const override = resource.canRecord?.(record, db);
     if ((override?.view ?? resource.can?.view) === false) return errorResponse(403, "Forbidden.");
 
-    const entries = resource.infolist.sections.flatMap((s) => s.entries);
+    const entries = [
+      ...(resource.infolist?.sections.flatMap((s) => s.entries) ?? []),
+      ...(resource.quickViewInfolist?.sections.flatMap((s) => s.entries) ?? []),
+    ];
     const data: Record<string, Scalar> = {};
     const urls: Record<string, string> = {};
     const rawUrls = resource.rowUrls?.(record, basePath);
 
     for (const entry of entries) {
+      if (Object.prototype.hasOwnProperty.call(data, entry.name)) continue;
       let val = resolveRecordCellValue(record, entry.name, resource, db, { masked: false });
       if (entry.type === "json" && typeof val === "string" && val.trim().length > 0) {
         try {
@@ -896,7 +968,9 @@ export function createIndustryServer(
 
     const isTrashed = Boolean(record._trashed);
     const quickViewOn = Boolean(resource.table.quick_view);
-    const actions = quickViewOn ? resolveHeaderActions(resource, record) : [];
+    const actions = quickViewOn
+      ? resolveHeaderActions(resource, record, resource.quickViewActions ?? resource.headerActions)
+      : [];
 
     const body: InfolistRecord = {
       key: record._key,
@@ -1347,6 +1421,23 @@ export function createIndustryServer(
       const targetRes = resourceMap.get(widgetSpec.schema.resource);
       let recs = [...db.records(widgetSpec.schema.resource)];
       if (widgetSpec.filter) recs = recs.filter((r) => widgetSpec.filter!(r, db));
+      if (widgetSpec.sort) {
+        const { column, direction } = widgetSpec.sort;
+        const mul = direction === "desc" ? -1 : 1;
+        recs.sort((a, b) => {
+          const av = targetRes
+            ? resolveRecordCellValue(a, column, targetRes, db, { masked: false })
+            : (a[column] as Scalar);
+          const bv = targetRes
+            ? resolveRecordCellValue(b, column, targetRes, db, { masked: false })
+            : (b[column] as Scalar);
+          if (av === bv) return 0;
+          if (av === null || av === undefined) return 1;
+          if (bv === null || bv === undefined) return -1;
+          if (typeof av === "number" && typeof bv === "number") return (av - bv) * mul;
+          return String(av).localeCompare(String(bv), "vi") * mul;
+        });
+      }
       const limit = widgetSpec.limit ?? 6;
       const projected = recs.slice(0, limit).map((record) =>
         projectRow({
@@ -1365,10 +1456,25 @@ export function createIndustryServer(
     if (endpoint === "_list-kpis" && method === "GET" && parts.length === 2 && second) {
       const resource = resourceMap.get(second);
       if (!resource || !resource.listKpis) return errorResponse(404, "Not found.");
-      const items = resource.listKpis.compute(db);
-      if (items.length === 0) return errorResponse(404, "Not found.");
+      const declaredIds = resource.listKpis.spec.items.map((item) => item.id);
+      if (declaredIds.length === 0) return errorResponse(404, "Not found.");
+      let computed: ListKpiItemData[];
+      try {
+        const rawItems = resource.listKpis.compute(db);
+        const byId = new Map(rawItems.map((it) => [it.id, it]));
+        computed = declaredIds.map((id) => {
+          const found = byId.get(id);
+          if (!found) return { id, error: true };
+          if ("value" in found && typeof found.value === "number" && !Number.isFinite(found.value)) {
+            return { id, error: true };
+          }
+          return structuredClone(found);
+        });
+      } catch {
+        computed = declaredIds.map((id) => ({ id, error: true }));
+      }
       const body: ListKpisData = {
-        items: [items[0]!, ...items.slice(1)] as ListKpisData["items"],
+        items: [computed[0]!, ...computed.slice(1)] as ListKpisData["items"],
       };
       return jsonResponse(200, body);
     }

@@ -131,6 +131,7 @@ async fn rows_of_inner<R: Resource>(
         &table.columns,
         editable_form,
         emit_version_on_update,
+        table.schema.quick_view,
         page.items(),
         true,
     )
@@ -459,7 +460,7 @@ pub(crate) async fn project<R: Resource>(
     columns: &[ColumnSpec],
     models: &[R::Model],
 ) -> laravel::Result<Vec<Row>> {
-    project_inner::<R>(panel, user, columns, None, false, models, true).await
+    project_inner::<R>(panel, user, columns, None, false, false, models, true).await
 }
 
 pub(crate) async fn project_with_mask<R: Resource>(
@@ -469,23 +470,25 @@ pub(crate) async fn project_with_mask<R: Resource>(
     models: &[R::Model],
     apply_mask: bool,
 ) -> laravel::Result<Vec<Row>> {
-    project_inner::<R>(panel, user, columns, None, false, models, apply_mask).await
+    project_inner::<R>(panel, user, columns, None, false, false, models, apply_mask).await
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn project_inner<R: Resource>(
     panel: &Panel<R::User>,
     user: &R::User,
     columns: &[ColumnSpec],
     editable_form: Option<&FormSpec>,
     emit_version_on_update: bool,
+    quick_view: bool,
     models: &[R::Model],
     apply_mask: bool,
 ) -> laravel::Result<Vec<Row>> {
     let key = <R::Model as Model>::META.key.name();
-    // `_can.view` only when the table offers the view action: asked of the policy for each row; and
-    // `_can.actions` for each custom row action, by its `can_run`.
+    // `_can.view` when the table offers the view action or quick-view drawer: asked of the policy for each row;
+    // and `_can.actions` for each custom row action, by its `can_run`.
     let table = R::table(Table::new()).into_spec();
-    let has_view = table.schema.actions.contains(&RowAction::View);
+    let has_view = table.schema.actions.contains(&RowAction::View) || quick_view;
     let row_actions = table.row_actions::<R::Model, R::User>();
     let mut warned_action_urls: HashSet<&str> = HashSet::new();
     let mut rows = Vec::with_capacity(models.len());

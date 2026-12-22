@@ -19,10 +19,10 @@ import { LEAD_STAGES, seedKinhDoanh } from "./seed";
 export default defineIndustry({
   id: "kinh-doanh",
   name: "Kinh doanh và hợp đồng",
+  shortName: "Kinh doanh",
   description:
     "Theo dõi phễu khách hàng doanh nghiệp, lập báo giá nhiều hạng mục, quản lý hiệu lực hợp đồng và thu hồi công nợ theo đợt.",
   icon: "coins",
-  environmentLabel: "Bản dùng thử",
   appearance: {
     palette: "indigo",
     font: "plex",

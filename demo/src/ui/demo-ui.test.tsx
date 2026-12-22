@@ -65,6 +65,10 @@ describe("reference industries node coverage (phong-kham + kinh-doanh)", () => {
           widgetTypes.add(ch.type);
           chartVariants.add(ch.variant);
         }
+        for (const ch of res.listKpis?.charts ?? []) {
+          widgetTypes.add(ch.schema.type);
+          chartVariants.add(ch.schema.variant);
+        }
       }
     }
 

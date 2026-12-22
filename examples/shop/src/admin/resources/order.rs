@@ -3,9 +3,10 @@
 //!
 //! Không đưa vào bảng, form và input: `id`, `created_at`, `updated_at` (app tự đặt).
 
-use laravel::db::Builder;
+use laravel::db::{self, Builder, Expr, FromRow, Row as DbRow};
 use laravel::model::{Column, create, update};
-use laravel::time::Timestamp;
+use laravel::numeric::Decimal;
+use laravel::time::{Timestamp, ToSpan};
 use laravel::validation::Sometimes;
 use tinoleaf::notifications::PanelNotification;
 use tinoleaf::prelude::*;
@@ -437,6 +438,169 @@ impl Resource for OrderResource {
         Ok(Some(waiting))
     }
     // docs:end
+
+    // docs:start order-list-kpis
+    /// Dải số liệu cố định đầu danh sách đơn hàng (1 câu SQL gộp trên `Self::query`) kèm biểu đồ 14 ngày đóng sẵn.
+    fn list_kpis() -> Option<ListKpis<User>> {
+        Some(
+            ListKpis::new()
+                .kpi(
+                    ListKpi::number("pending", "Chờ xử lý")
+                        .icon(Icon::Clock)
+                        .color(Color::Warning)
+                        .filter_tab("pending"),
+                )
+                .kpi(
+                    ListKpi::number("shipping", "Đang giao")
+                        .icon(Icon::Send)
+                        .color(Color::Info)
+                        .filter_tab("shipping"),
+                )
+                .kpi(
+                    ListKpi::money("paid-revenue", "Tiền đã thu", "VND")
+                        .icon(Icon::Coins)
+                        .color(Color::Success),
+                )
+                .kpi(
+                    ListKpi::number("cancelled", "Đã huỷ")
+                        .icon(Icon::Warning)
+                        .color(Color::Neutral)
+                        .filter_tab("cancelled"),
+                )
+                .load_batch(load_order_kpis)
+                .chart(orders_list_trend_chart()),
+        )
+    }
+    // docs:end
+}
+
+struct OrderKpiAggregateRow {
+    pending: i64,
+    shipping: i64,
+    paid_revenue: i64,
+    cancelled: i64,
+}
+
+impl FromRow for OrderKpiAggregateRow {
+    fn from_row(row: &DbRow) -> laravel::Result<Self> {
+        Ok(Self {
+            pending: decode_kpi_i64(row, 0)?,
+            shipping: decode_kpi_i64(row, 1)?,
+            paid_revenue: decode_kpi_i64(row, 2)?,
+            cancelled: decode_kpi_i64(row, 3)?,
+        })
+    }
+}
+
+fn decode_kpi_i64(row: &DbRow, idx: usize) -> laravel::Result<i64> {
+    if let Ok(opt) = row.try_get::<Option<i64>>(idx) {
+        return Ok(opt.unwrap_or(0));
+    }
+    if let Ok(opt) = row.try_get::<Option<u64>>(idx) {
+        return match opt {
+            None => Ok(0),
+            Some(v) => i64::try_from(v).map_err(|_| laravel::abort_with(500, "KPI aggregate overflows i64")),
+        };
+    }
+    match row.try_get::<Option<Decimal>>(idx)? {
+        None => Ok(0),
+        Some(dec) => {
+            let text = dec.to_string();
+            let (int_part, frac_part) = match text.split_once('.') {
+                Some((whole, frac)) => (whole, Some(frac)),
+                None => (text.as_str(), None),
+            };
+            if frac_part.is_some_and(|frac| frac.bytes().any(|b| b != b'0')) {
+                return Err(laravel::abort_with(
+                    500,
+                    format!("KPI aggregate expected integer decimal, got `{text}`"),
+                ));
+            }
+            int_part
+                .parse::<i64>()
+                .map_err(|_| laravel::abort_with(500, format!("KPI aggregate `{text}` overflows i64")))
+        }
+    }
+}
+
+async fn load_order_kpis(
+    ctx: WidgetContext<User>,
+) -> laravel::Result<Vec<(&'static str, laravel::Result<ListKpiValue>)>> {
+    let base = OrderResource::query(&ctx.user).unordered();
+    let on = base.on.clone();
+    let source = db::sub(base, "_tl_kpi");
+    let row = Builder::<()>::new(on, source)
+        .select([
+            Expr::from(db::raw!("COUNT(CASE WHEN _tl_kpi.status = 'new' THEN 1 END)")).alias("pending"),
+            Expr::from(db::raw!("COUNT(CASE WHEN _tl_kpi.status = 'ship' THEN 1 END)")).alias("shipping"),
+            Expr::from(db::raw!(
+                "COALESCE(SUM(CASE WHEN _tl_kpi.status = 'paid' THEN _tl_kpi.total ELSE 0 END), 0)"
+            ))
+            .alias("paid_revenue"),
+            Expr::from(db::raw!("COUNT(CASE WHEN _tl_kpi.status = 'cancel' THEN 1 END)")).alias("cancelled"),
+        ])
+        .first::<OrderKpiAggregateRow>()
+        .await?
+        .unwrap_or(OrderKpiAggregateRow {
+            pending: 0,
+            shipping: 0,
+            paid_revenue: 0,
+            cancelled: 0,
+        });
+    Ok(vec![
+        ("pending", Ok(ListKpiValue::new(row.pending))),
+        ("shipping", Ok(ListKpiValue::new(row.shipping))),
+        ("paid-revenue", Ok(ListKpiValue::new(row.paid_revenue))),
+        ("cancelled", Ok(ListKpiValue::new(row.cancelled))),
+    ])
+}
+
+fn orders_list_trend_chart() -> ChartWidget<User> {
+    ChartWidget::<User>::make("orders-list-trend", "Xu hướng đơn hàng 14 ngày")
+        .subtitle("Số đơn theo ngày trong 14 ngày gần nhất")
+        .line()
+        .number()
+        .y_axis(true)
+        .every(2)
+        .table_view(true)
+        .csv_download(true)
+        .can_view(OrderResource::can_view_any)
+        .load(load_orders_list_trend)
+}
+
+async fn load_orders_list_trend(ctx: WidgetContext<User>) -> laravel::Result<ChartData> {
+    let tz = ctx.timezone();
+    let days = 14usize;
+    let now = laravel::now().in_tz(tz)?;
+    let today_start = now.start_of_day()?;
+    let start = today_start.checked_sub(((days - 1) as i64).days())?.start_of_day()?;
+    let end = today_start.checked_add(1.day())?.start_of_day()?;
+
+    let mut dates = Vec::with_capacity(days);
+    let mut labels = Vec::with_capacity(days);
+    for offset in 0..days {
+        let day = start.checked_add((offset as i64).days())?;
+        dates.push(day.date());
+        labels.push(format!("{:02}/{:02}", day.day(), day.month()));
+    }
+
+    let placed = OrderResource::query(&ctx.user)
+        .filter(Order::placed_at.ge(start.timestamp()))
+        .filter(Order::placed_at.lt(end.timestamp()))
+        .pluck(Order::placed_at)
+        .await?;
+
+    let mut counts = vec![0_i64; days];
+    for ts in placed {
+        let local_date = ts.in_tz(tz)?.date();
+        if let Some(idx) = dates.iter().position(|d| *d == local_date) {
+            counts[idx] += 1;
+        }
+    }
+    let total: i64 = counts.iter().sum();
+    Ok(ChartData::new(labels)
+        .summary(format!("{total} đơn"))
+        .series(ChartSeries::new("Số đơn", counts).color(Color::Info)))
 }
 
 /// Trường khi tạo: chỉ những trường này được ghi.

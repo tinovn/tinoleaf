@@ -68,6 +68,7 @@ final class BelongsToManyRelation extends RelationManager
     /** belongs_to_many does not support _reorder; strip inherited reorder settings without mutating the source table. */
     protected function normalizeTable(Table $table): Table
     {
+        $table = parent::normalizeTable($table);
         if (! $table->isReorderable() && $table->getBeforeReorder() === null) {
             return $table;
         }
