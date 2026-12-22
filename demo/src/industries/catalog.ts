@@ -61,6 +61,16 @@ export const DEMO_INDUSTRIES: readonly DemoIndustryCatalogEntry[] = [
     corners: "round",
     load: () => import("./nha-hang/index.ts"),
   },
+  {
+    id: "khach-san",
+    name: "Khách sạn",
+    description: "Điều hành đặt phòng theo ngày nhận trả, quản lý quỹ phòng và hạng phòng, hồ sơ khách lưu trú, dịch vụ phát sinh và buồng phòng.",
+    icon: "key",
+    palette: "amber",
+    font: "source",
+    corners: "soft",
+    load: () => import("./khach-san/index.ts"),
+  },
 ];
 
 export const ALL_DEMO_PANEL_IDS: readonly Slug[] = Array.from(
